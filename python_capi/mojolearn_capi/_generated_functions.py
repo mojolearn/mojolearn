@@ -53,7 +53,8 @@ def refine(dataset, queries, candidates, k, metric=_FD_F_refine[0], *, numeric_m
     k : int
         Number of neighbors to return per query.
     metric : str, default='sqeuclidean'
-        'sqeuclidean' (cuVS L2Expanded) or 'euclidean' (L2SqrtExpanded: the roots of the k selected distances).
+        'sqeuclidean' (cuVS L2Expanded) or 'euclidean' (L2SqrtExpanded: the roots of the k selected distances), or
+        'inner_product' (cuVS InnerProduct: the k largest products, the largest first).
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -63,7 +64,8 @@ def refine(dataset, queries, candidates, k, metric=_FD_F_refine[0], *, numeric_m
     -------
     a tuple of its outputs (distances, indices); an output given only for some arguments is left out otherwise
     distances : F32
-        Exact distances, ascending; inf where a query has fewer than k valid candidates.
+        Exact distances, ascending (inner products descending); inf (inner product: -inf) where a query has fewer
+        than k valid candidates.
     indices : I32
         Row ids of the neighbors (int32); -1 pads a query with fewer than k valid candidates.
     """
@@ -156,11 +158,11 @@ def neighbors_graph(X, n_neighbors=_FD_F_neighbors_graph[0], *, method=_FD_F_nei
     """
     return _function_call(_F_neighbors_graph, (('X', X),), (('n_neighbors', n_neighbors, _FD_F_neighbors_graph[0]), ('method', method, _FD_F_neighbors_graph[1]), ('n_lists', n_lists, _FD_F_neighbors_graph[2]), ('n_probes', n_probes, _FD_F_neighbors_graph[3]), ('random_state', random_state, _FD_F_neighbors_graph[4]), ('set_op_mix_ratio', set_op_mix_ratio, _FD_F_neighbors_graph[5]), ('local_connectivity', local_connectivity, _FD_F_neighbors_graph[6]), ('numeric_mode', numeric_mode, _FD_F_neighbors_graph[7]), ('device', device, _FD_F_neighbors_graph[8])))
 
-_F_quantile = _Function('quantile', {'out': 'array|None', 'weights': 'array|None'})
-_FD_F_quantile = (None, None, False, 'linear', False, None)
+_F_quantile = _Function('quantile', {}, omits=('result',), fn_forms={'inplace': ('out',)})
+_FD_F_quantile = (None, False, 'linear', False)
 
 
-def _top__quantile(a, q, axis=_FD_F_quantile[0], out=_FD_F_quantile[1], overwrite_input=_FD_F_quantile[2], method=_FD_F_quantile[3], keepdims=_FD_F_quantile[4], *, weights=_FD_F_quantile[5]):
+def _top__quantile(a, q, axis=_FD_F_quantile[0], out=None, overwrite_input=_FD_F_quantile[1], method=_FD_F_quantile[2], keepdims=_FD_F_quantile[3], *, weights=None):
     """Compute the q-th quantile of the data along the specified axis (numpy.quantile). For each line along the reduced
     axes the values are sorted and the quantile is taken by the chosen method: the default 'linear' interpolates
     between the two order statistics around (n - 1) q; 'inverted_cdf', 'averaged_inverted_cdf',
@@ -181,11 +183,18 @@ def _top__quantile(a, q, axis=_FD_F_quantile[0], out=_FD_F_quantile[1], overwrit
     q : array (F64)
         Probability or sequence of probabilities of the quantiles to compute, each between 0 and 1 inclusive (a
         scalar or an array of rank 1 or 2).
+    out : array (F32), optional
+        An array of the result's shape, float32 or float64, that the result is written into and that the call then
+        returns (a float64 one takes the float32 values exactly). None (the default): a new array.
+    weights : array (F64), optional
+        How much each value of a counts, not negative: a's shape, or the shape of a along the axes reduced (then
+        every line has the same weights). With weights the method must be 'inverted_cdf', as in numpy: the answer is
+        the first sorted value whose running weight, over the total, reaches the quantile asked for. The running
+        weights are summed in float64, up to 64 values from left to right as numpy does; a longer line is summed in
+        blocks, in one order on every machine. None (the default): every value counts once.
     axis : int or tuple or list or None, default=None
         Axis or axes along which the quantiles are computed. None (the default) computes them over the flattened
         array; negative axes count from the end.
-    out : array or None, default=None
-        Not supported: any value other than None is refused (the result is returned as a new array).
     overwrite_input : bool, default=False
         Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified
         here, which that permission allows.
@@ -195,8 +204,6 @@ def _top__quantile(a, q, axis=_FD_F_quantile[0], out=_FD_F_quantile[1], overwrit
         'median_unbiased', 'normal_unbiased', 'lower', 'higher', 'midpoint' or 'nearest'.
     keepdims : bool, default=False
         If True, the reduced axes are left in the result with length one, so the result broadcasts against a.
-    weights : array or None, default=None
-        Not supported: any value other than None is refused.
 
     Returns
     -------
@@ -205,16 +212,16 @@ def _top__quantile(a, q, axis=_FD_F_quantile[0], out=_FD_F_quantile[1], overwrit
         The quantiles, float32: q's shape followed by a's shape without the reduced axes (with them, of length one,
         when keepdims); a scalar q over every axis gives a scalar. NaN for a line holding a NaN.
     """
-    return _function_call(_F_quantile, (('a', a), ('q', q)), (('axis', axis, _FD_F_quantile[0]), ('out', out, _FD_F_quantile[1]), ('overwrite_input', overwrite_input, _FD_F_quantile[2]), ('method', method, _FD_F_quantile[3]), ('keepdims', keepdims, _FD_F_quantile[4]), ('weights', weights, _FD_F_quantile[5])))
+    return _function_call(_F_quantile, (('a', a), ('q', q), ('out', out), ('weights', weights)), (('axis', axis, _FD_F_quantile[0]), ('overwrite_input', overwrite_input, _FD_F_quantile[1]), ('method', method, _FD_F_quantile[2]), ('keepdims', keepdims, _FD_F_quantile[3])))
 
 
 _top__quantile.__name__ = _top__quantile.__qualname__ = 'quantile'
 
-_F_percentile = _Function('percentile', {'out': 'array|None', 'weights': 'array|None'})
-_FD_F_percentile = (None, None, False, 'linear', False, None)
+_F_percentile = _Function('percentile', {}, omits=('result',), fn_forms={'inplace': ('out',)})
+_FD_F_percentile = (None, False, 'linear', False)
 
 
-def percentile(a, q, axis=_FD_F_percentile[0], out=_FD_F_percentile[1], overwrite_input=_FD_F_percentile[2], method=_FD_F_percentile[3], keepdims=_FD_F_percentile[4], *, weights=_FD_F_percentile[5]):
+def percentile(a, q, axis=_FD_F_percentile[0], out=None, overwrite_input=_FD_F_percentile[1], method=_FD_F_percentile[2], keepdims=_FD_F_percentile[3], *, weights=None):
     """Compute the q-th percentile of the data along the specified axis (numpy.percentile): numpy.quantile at q / 100,
     the division done in float64 as numpy does it, then the same method, NaN rule and arithmetic. The values are
     compared and interpolated in float32 (numpy computes in the input's floating dtype) with subnormal values
@@ -228,11 +235,18 @@ def percentile(a, q, axis=_FD_F_percentile[0], out=_FD_F_percentile[1], overwrit
     q : array (F64)
         Percentage or sequence of percentages of the percentiles to compute, each between 0 and 100 inclusive (a
         scalar or an array of rank 1 or 2).
+    out : array (F32), optional
+        An array of the result's shape, float32 or float64, that the result is written into and that the call then
+        returns (a float64 one takes the float32 values exactly). None (the default): a new array.
+    weights : array (F64), optional
+        How much each value of a counts, not negative: a's shape, or the shape of a along the axes reduced (then
+        every line has the same weights). With weights the method must be 'inverted_cdf', as in numpy: the answer is
+        the first sorted value whose running weight, over the total, reaches the quantile asked for. The running
+        weights are summed in float64, up to 64 values from left to right as numpy does; a longer line is summed in
+        blocks, in one order on every machine. None (the default): every value counts once.
     axis : int or tuple or list or None, default=None
         Axis or axes along which the percentiles are computed. None (the default) computes them over the flattened
         array; negative axes count from the end.
-    out : array or None, default=None
-        Not supported: any value other than None is refused (the result is returned as a new array).
     overwrite_input : bool, default=False
         Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified
         here, which that permission allows.
@@ -240,8 +254,6 @@ def percentile(a, q, axis=_FD_F_percentile[0], out=_FD_F_percentile[1], overwrit
         The method used to estimate the percentile: numpy.quantile's thirteen ('linear' the default).
     keepdims : bool, default=False
         If True, the reduced axes are left in the result with length one, so the result broadcasts against a.
-    weights : array or None, default=None
-        Not supported: any value other than None is refused.
 
     Returns
     -------
@@ -250,13 +262,13 @@ def percentile(a, q, axis=_FD_F_percentile[0], out=_FD_F_percentile[1], overwrit
         The percentiles, float32: q's shape followed by a's shape without the reduced axes (with them, of length
         one, when keepdims). NaN for a line holding a NaN.
     """
-    return _function_call(_F_percentile, (('a', a), ('q', q)), (('axis', axis, _FD_F_percentile[0]), ('out', out, _FD_F_percentile[1]), ('overwrite_input', overwrite_input, _FD_F_percentile[2]), ('method', method, _FD_F_percentile[3]), ('keepdims', keepdims, _FD_F_percentile[4]), ('weights', weights, _FD_F_percentile[5])))
+    return _function_call(_F_percentile, (('a', a), ('q', q), ('out', out), ('weights', weights)), (('axis', axis, _FD_F_percentile[0]), ('overwrite_input', overwrite_input, _FD_F_percentile[1]), ('method', method, _FD_F_percentile[2]), ('keepdims', keepdims, _FD_F_percentile[3])))
 
-_F_median = _Function('median', {'out': 'array|None'})
-_FD_F_median = (None, None, False, False)
+_F_median = _Function('median', {}, omits=('result',), fn_forms={'inplace': ('out',)})
+_FD_F_median = (None, False, False)
 
 
-def _top__median(a, axis=_FD_F_median[0], out=_FD_F_median[1], overwrite_input=_FD_F_median[2], keepdims=_FD_F_median[3]):
+def _top__median(a, axis=_FD_F_median[0], out=None, overwrite_input=_FD_F_median[1], keepdims=_FD_F_median[2]):
     """Compute the median along the specified axis (numpy.median): the middle value of each sorted line, or the mean of
     the two middle values when the line has an even length. A line holding a NaN gives NaN, and an empty line gives
     NaN. The values are compared and averaged in float32 (numpy computes in the input's floating dtype) with
@@ -267,11 +279,12 @@ def _top__median(a, axis=_FD_F_median[0], out=_FD_F_median[1], overwrite_input=_
     ----------
     a : array (F32)
         Input array, of any rank (a scalar is one element).
+    out : array (F32), optional
+        An array of the result's shape, float32 or float64, that the result is written into and that the call then
+        returns (a float64 one takes the float32 values exactly). None (the default): a new array.
     axis : int or tuple or list or None, default=None
         Axis or axes along which the medians are computed. None (the default) computes the median of the flattened
         array; negative axes count from the end.
-    out : array or None, default=None
-        Not supported: any value other than None is refused (the result is returned as a new array).
     overwrite_input : bool, default=False
         Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified
         here, which that permission allows.
@@ -285,16 +298,16 @@ def _top__median(a, axis=_FD_F_median[0], out=_FD_F_median[1], overwrite_input=_
         The medians, float32: a's shape without the reduced axes (with them, of length one, when keepdims); every
         axis reduced gives a scalar. NaN for a line holding a NaN or for an empty line.
     """
-    return _function_call(_F_median, (('a', a),), (('axis', axis, _FD_F_median[0]), ('out', out, _FD_F_median[1]), ('overwrite_input', overwrite_input, _FD_F_median[2]), ('keepdims', keepdims, _FD_F_median[3])))
+    return _function_call(_F_median, (('a', a), ('out', out)), (('axis', axis, _FD_F_median[0]), ('overwrite_input', overwrite_input, _FD_F_median[1]), ('keepdims', keepdims, _FD_F_median[2])))
 
 
 _top__median.__name__ = _top__median.__qualname__ = 'median'
 
-_F_nanquantile = _Function('nanquantile', {'out': 'array|None', 'weights': 'array|None'})
-_FD_F_nanquantile = (None, None, False, 'linear', False, None)
+_F_nanquantile = _Function('nanquantile', {}, omits=('result',), fn_forms={'inplace': ('out',)})
+_FD_F_nanquantile = (None, False, 'linear', False)
 
 
-def nanquantile(a, q, axis=_FD_F_nanquantile[0], out=_FD_F_nanquantile[1], overwrite_input=_FD_F_nanquantile[2], method=_FD_F_nanquantile[3], keepdims=_FD_F_nanquantile[4], *, weights=_FD_F_nanquantile[5]):
+def nanquantile(a, q, axis=_FD_F_nanquantile[0], out=None, overwrite_input=_FD_F_nanquantile[1], method=_FD_F_nanquantile[2], keepdims=_FD_F_nanquantile[3], *, weights=None):
     """Compute the q-th quantile of the data along the specified axis, while ignoring NaN values (numpy.nanquantile):
     numpy.quantile of each line's values that are not NaN, NaN for a line with none. The methods and arithmetic are
     numpy.quantile's: float32 (numpy computes in the input's floating dtype) with subnormal values flushed to zero,
@@ -309,11 +322,18 @@ def nanquantile(a, q, axis=_FD_F_nanquantile[0], out=_FD_F_nanquantile[1], overw
     q : array (F64)
         Probability or sequence of probabilities of the quantiles to compute, each between 0 and 1 inclusive (a
         scalar or an array of rank 1 or 2).
+    out : array (F32), optional
+        An array of the result's shape, float32 or float64, that the result is written into and that the call then
+        returns (a float64 one takes the float32 values exactly). None (the default): a new array.
+    weights : array (F64), optional
+        How much each value of a counts, not negative: a's shape, or the shape of a along the axes reduced (then
+        every line has the same weights). With weights the method must be 'inverted_cdf', as in numpy: the answer is
+        the first sorted value whose running weight, over the total, reaches the quantile asked for. The running
+        weights are summed in float64, up to 64 values from left to right as numpy does; a longer line is summed in
+        blocks, in one order on every machine. None (the default): every value counts once.
     axis : int or tuple or list or None, default=None
         Axis or axes along which the quantiles are computed. None (the default) computes them over the flattened
         array; negative axes count from the end.
-    out : array or None, default=None
-        Not supported: any value other than None is refused (the result is returned as a new array).
     overwrite_input : bool, default=False
         Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified
         here, which that permission allows.
@@ -321,8 +341,6 @@ def nanquantile(a, q, axis=_FD_F_nanquantile[0], out=_FD_F_nanquantile[1], overw
         The method used to estimate the quantile: numpy.quantile's thirteen ('linear' the default).
     keepdims : bool, default=False
         If True, the reduced axes are left in the result with length one, so the result broadcasts against a.
-    weights : array or None, default=None
-        Not supported: any value other than None is refused.
 
     Returns
     -------
@@ -331,13 +349,13 @@ def nanquantile(a, q, axis=_FD_F_nanquantile[0], out=_FD_F_nanquantile[1], overw
         The quantiles of the values that are not NaN, float32: q's shape followed by a's shape without the reduced
         axes (with them, of length one, when keepdims). NaN for a line of NaN values only.
     """
-    return _function_call(_F_nanquantile, (('a', a), ('q', q)), (('axis', axis, _FD_F_nanquantile[0]), ('out', out, _FD_F_nanquantile[1]), ('overwrite_input', overwrite_input, _FD_F_nanquantile[2]), ('method', method, _FD_F_nanquantile[3]), ('keepdims', keepdims, _FD_F_nanquantile[4]), ('weights', weights, _FD_F_nanquantile[5])))
+    return _function_call(_F_nanquantile, (('a', a), ('q', q), ('out', out), ('weights', weights)), (('axis', axis, _FD_F_nanquantile[0]), ('overwrite_input', overwrite_input, _FD_F_nanquantile[1]), ('method', method, _FD_F_nanquantile[2]), ('keepdims', keepdims, _FD_F_nanquantile[3])))
 
-_F_nanpercentile = _Function('nanpercentile', {'out': 'array|None', 'weights': 'array|None'})
-_FD_F_nanpercentile = (None, None, False, 'linear', False, None)
+_F_nanpercentile = _Function('nanpercentile', {}, omits=('result',), fn_forms={'inplace': ('out',)})
+_FD_F_nanpercentile = (None, False, 'linear', False)
 
 
-def nanpercentile(a, q, axis=_FD_F_nanpercentile[0], out=_FD_F_nanpercentile[1], overwrite_input=_FD_F_nanpercentile[2], method=_FD_F_nanpercentile[3], keepdims=_FD_F_nanpercentile[4], *, weights=_FD_F_nanpercentile[5]):
+def nanpercentile(a, q, axis=_FD_F_nanpercentile[0], out=None, overwrite_input=_FD_F_nanpercentile[1], method=_FD_F_nanpercentile[2], keepdims=_FD_F_nanpercentile[3], *, weights=None):
     """Compute the q-th percentile of the data along the specified axis, while ignoring NaN values
     (numpy.nanpercentile): numpy.nanquantile at q / 100, the division done in float64 as numpy does it. float32
     arithmetic (numpy computes in the input's floating dtype) with subnormal values flushed to zero, the same bits
@@ -351,11 +369,18 @@ def nanpercentile(a, q, axis=_FD_F_nanpercentile[0], out=_FD_F_nanpercentile[1],
     q : array (F64)
         Percentage or sequence of percentages of the percentiles to compute, each between 0 and 100 inclusive (a
         scalar or an array of rank 1 or 2).
+    out : array (F32), optional
+        An array of the result's shape, float32 or float64, that the result is written into and that the call then
+        returns (a float64 one takes the float32 values exactly). None (the default): a new array.
+    weights : array (F64), optional
+        How much each value of a counts, not negative: a's shape, or the shape of a along the axes reduced (then
+        every line has the same weights). With weights the method must be 'inverted_cdf', as in numpy: the answer is
+        the first sorted value whose running weight, over the total, reaches the quantile asked for. The running
+        weights are summed in float64, up to 64 values from left to right as numpy does; a longer line is summed in
+        blocks, in one order on every machine. None (the default): every value counts once.
     axis : int or tuple or list or None, default=None
         Axis or axes along which the percentiles are computed. None (the default) computes them over the flattened
         array; negative axes count from the end.
-    out : array or None, default=None
-        Not supported: any value other than None is refused (the result is returned as a new array).
     overwrite_input : bool, default=False
         Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified
         here, which that permission allows.
@@ -363,8 +388,6 @@ def nanpercentile(a, q, axis=_FD_F_nanpercentile[0], out=_FD_F_nanpercentile[1],
         The method used to estimate the percentile: numpy.quantile's thirteen ('linear' the default).
     keepdims : bool, default=False
         If True, the reduced axes are left in the result with length one, so the result broadcasts against a.
-    weights : array or None, default=None
-        Not supported: any value other than None is refused.
 
     Returns
     -------
@@ -373,13 +396,13 @@ def nanpercentile(a, q, axis=_FD_F_nanpercentile[0], out=_FD_F_nanpercentile[1],
         The percentiles of the values that are not NaN, float32: q's shape followed by a's shape without the reduced
         axes (with them, of length one, when keepdims). NaN for a line of NaN values only.
     """
-    return _function_call(_F_nanpercentile, (('a', a), ('q', q)), (('axis', axis, _FD_F_nanpercentile[0]), ('out', out, _FD_F_nanpercentile[1]), ('overwrite_input', overwrite_input, _FD_F_nanpercentile[2]), ('method', method, _FD_F_nanpercentile[3]), ('keepdims', keepdims, _FD_F_nanpercentile[4]), ('weights', weights, _FD_F_nanpercentile[5])))
+    return _function_call(_F_nanpercentile, (('a', a), ('q', q), ('out', out), ('weights', weights)), (('axis', axis, _FD_F_nanpercentile[0]), ('overwrite_input', overwrite_input, _FD_F_nanpercentile[1]), ('method', method, _FD_F_nanpercentile[2]), ('keepdims', keepdims, _FD_F_nanpercentile[3])))
 
-_F_nanmedian = _Function('nanmedian', {'out': 'array|None'})
-_FD_F_nanmedian = (None, None, False, False)
+_F_nanmedian = _Function('nanmedian', {}, omits=('result',), fn_forms={'inplace': ('out',)})
+_FD_F_nanmedian = (None, False, False)
 
 
-def nanmedian(a, axis=_FD_F_nanmedian[0], out=_FD_F_nanmedian[1], overwrite_input=_FD_F_nanmedian[2], keepdims=_FD_F_nanmedian[3]):
+def nanmedian(a, axis=_FD_F_nanmedian[0], out=None, overwrite_input=_FD_F_nanmedian[1], keepdims=_FD_F_nanmedian[2]):
     """Compute the median along the specified axis, while ignoring NaN values (numpy.nanmedian): numpy.median of each
     line's values that are not NaN, NaN for a line with none. float32 arithmetic (numpy computes in the input's
     floating dtype) with subnormal values flushed to zero, the same bits on the CPU and on every GPU. Example:
@@ -389,11 +412,12 @@ def nanmedian(a, axis=_FD_F_nanmedian[0], out=_FD_F_nanmedian[1], overwrite_inpu
     ----------
     a : array (F32)
         Input array, of any rank (a scalar is one element); NaN values are ignored.
+    out : array (F32), optional
+        An array of the result's shape, float32 or float64, that the result is written into and that the call then
+        returns (a float64 one takes the float32 values exactly). None (the default): a new array.
     axis : int or tuple or list or None, default=None
         Axis or axes along which the medians are computed. None (the default) computes the median of the flattened
         array; negative axes count from the end.
-    out : array or None, default=None
-        Not supported: any value other than None is refused (the result is returned as a new array).
     overwrite_input : bool, default=False
         Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified
         here, which that permission allows.
@@ -407,13 +431,13 @@ def nanmedian(a, axis=_FD_F_nanmedian[0], out=_FD_F_nanmedian[1], overwrite_inpu
         The medians of the values that are not NaN, float32: a's shape without the reduced axes (with them, of
         length one, when keepdims). NaN for a line of NaN values only, or an empty line.
     """
-    return _function_call(_F_nanmedian, (('a', a),), (('axis', axis, _FD_F_nanmedian[0]), ('out', out, _FD_F_nanmedian[1]), ('overwrite_input', overwrite_input, _FD_F_nanmedian[2]), ('keepdims', keepdims, _FD_F_nanmedian[3])))
+    return _function_call(_F_nanmedian, (('a', a), ('out', out)), (('axis', axis, _FD_F_nanmedian[0]), ('overwrite_input', overwrite_input, _FD_F_nanmedian[1]), ('keepdims', keepdims, _FD_F_nanmedian[2])))
 
-_F_cumsum = _Function('cumsum', {'out': 'array|None'})
-_FD_F_cumsum = (None, None, None)
+_F_cumsum = _Function('cumsum', {}, omits=('result',), fn_forms={'inplace': ('out',)})
+_FD_F_cumsum = (None, None)
 
 
-def cumsum(a, axis=_FD_F_cumsum[0], dtype=_FD_F_cumsum[1], out=_FD_F_cumsum[2]):
+def cumsum(a, axis=_FD_F_cumsum[0], dtype=_FD_F_cumsum[1], out=None):
     """Return the cumulative sum of the elements along a given axis (numpy.cumsum). axis None sums the flattened array.
     The result has numpy's dtype: a float32 array is summed in float32, a float64 array in float64, a bool or signed
     integer array in int64 and an unsigned integer array in uint64 (numpy's platform integer); dtype= names another
@@ -439,6 +463,10 @@ def cumsum(a, axis=_FD_F_cumsum[0], dtype=_FD_F_cumsum[1], out=_FD_F_cumsum[2]):
     a : array (F32/F64/F16/BOOL/I8/I16/I32/I64/U8/U16/U32/U64)
         Input array of any real dtype or bool (float16, float32, float64, the eight integer types), of any rank (a
         scalar is one element), read in its own dtype.
+    out : array (F32/F64/I8/I16/I32/I64/U8/U16/U32/U64), optional
+        An array of the result's shape that the result is written into and that the call then returns. Its dtype is
+        the accumulator's when dtype is None, as in NumPy; with dtype given it must be that one. None (the default):
+        a new array.
     axis : int or None, default=None
         Axis along which the cumulative sum is computed. None (the default) computes it over the flattened array; a
         negative axis counts from the end.
@@ -450,8 +478,6 @@ def cumsum(a, axis=_FD_F_cumsum[0], dtype=_FD_F_cumsum[1], out=_FD_F_cumsum[2]):
         input is converted to it first (a narrower integer type wraps around as numpy's does; a floating input to an
         integer type is truncated toward zero, as numpy's cast). float16, bool and complex accumulators are not
         served.
-    out : array or None, default=None
-        Not supported: any value other than None is refused (the result is returned as a new array).
 
     Returns
     -------
@@ -460,13 +486,13 @@ def cumsum(a, axis=_FD_F_cumsum[0], dtype=_FD_F_cumsum[1], out=_FD_F_cumsum[2]):
         The cumulative sums: a's shape along an axis, the flattened (n,) when axis is None; of numpy's dtype for a's
         (float32, float64, int64 or uint64), or of the dtype asked for.
     """
-    return _function_call(_F_cumsum, (('a', a),), (('axis', axis, _FD_F_cumsum[0]), ('dtype', dtype, _FD_F_cumsum[1]), ('out', out, _FD_F_cumsum[2])))
+    return _function_call(_F_cumsum, (('a', a), ('out', out)), (('axis', axis, _FD_F_cumsum[0]), ('dtype', dtype, _FD_F_cumsum[1])))
 
-_F_cumprod = _Function('cumprod', {'out': 'array|None'})
-_FD_F_cumprod = (None, None, None)
+_F_cumprod = _Function('cumprod', {}, omits=('result',), fn_forms={'inplace': ('out',)})
+_FD_F_cumprod = (None, None)
 
 
-def cumprod(a, axis=_FD_F_cumprod[0], dtype=_FD_F_cumprod[1], out=_FD_F_cumprod[2]):
+def cumprod(a, axis=_FD_F_cumprod[0], dtype=_FD_F_cumprod[1], out=None):
     """Return the cumulative product of elements along a given axis (numpy.cumprod). axis None multiplies along the
     flattened array. The result has numpy's dtype: a float32 array is multiplied in float32, a float64 array in
     float64, a bool or signed integer array in int64 and an unsigned integer array in uint64 (numpy's platform
@@ -489,6 +515,10 @@ def cumprod(a, axis=_FD_F_cumprod[0], dtype=_FD_F_cumprod[1], out=_FD_F_cumprod[
     a : array (F32/F64/F16/BOOL/I8/I16/I32/I64/U8/U16/U32/U64)
         Input array of any real dtype or bool (float16, float32, float64, the eight integer types), of any rank (a
         scalar is one element), read in its own dtype.
+    out : array (F32/F64/I8/I16/I32/I64/U8/U16/U32/U64), optional
+        An array of the result's shape that the result is written into and that the call then returns. Its dtype is
+        the accumulator's when dtype is None, as in NumPy; with dtype given it must be that one. None (the default):
+        a new array.
     axis : int or None, default=None
         Axis along which the cumulative product is computed. None (the default) computes it over the flattened
         array; a negative axis counts from the end.
@@ -500,8 +530,6 @@ def cumprod(a, axis=_FD_F_cumprod[0], dtype=_FD_F_cumprod[1], out=_FD_F_cumprod[
         input is converted to it first (a narrower integer type wraps around as numpy's does; a floating input to an
         integer type is truncated toward zero, as numpy's cast). float16, bool and complex accumulators are not
         served.
-    out : array or None, default=None
-        Not supported: any value other than None is refused (the result is returned as a new array).
 
     Returns
     -------
@@ -510,7 +538,7 @@ def cumprod(a, axis=_FD_F_cumprod[0], dtype=_FD_F_cumprod[1], out=_FD_F_cumprod[
         The cumulative products: a's shape along an axis, the flattened (n,) when axis is None; of numpy's dtype for
         a's (float32, float64, int64 or uint64), or of the dtype asked for.
     """
-    return _function_call(_F_cumprod, (('a', a),), (('axis', axis, _FD_F_cumprod[0]), ('dtype', dtype, _FD_F_cumprod[1]), ('out', out, _FD_F_cumprod[2])))
+    return _function_call(_F_cumprod, (('a', a), ('out', out)), (('axis', axis, _FD_F_cumprod[0]), ('dtype', dtype, _FD_F_cumprod[1])))
 
 _F_astro_quaternion_multiply = _Function('astro.quaternion_multiply', {})
 _FD_F_astro_quaternion_multiply = (False, None, None)
@@ -1660,11 +1688,12 @@ def ess(data, *, var_names=_FD_F_bayes_ess[0], method=_FD_F_bayes_ess[1], relati
     return _function_call(_F_bayes_ess, (('data', data),), (('var_names', var_names, _FD_F_bayes_ess[0]), ('method', method, _FD_F_bayes_ess[1]), ('relative', relative, _FD_F_bayes_ess[2]), ('prob', prob, _FD_F_bayes_ess[3]), ('device', device, _FD_F_bayes_ess[4])))
 
 _F_bayes_mcse = _Function('bayes.mcse', {}, lists={'data': 'per_key'})
-_FD_F_bayes_mcse = (None, 'mean', None)
+_FD_F_bayes_mcse = (None, 'mean', None, None)
 
 
-def mcse(data, *, var_names=_FD_F_bayes_mcse[0], method=_FD_F_bayes_mcse[1], device=_FD_F_bayes_mcse[2]):
-    """The Monte Carlo standard error of the mean or of the standard deviation of each parameter.
+def mcse(data, *, var_names=_FD_F_bayes_mcse[0], method=_FD_F_bayes_mcse[1], prob=_FD_F_bayes_mcse[2], device=_FD_F_bayes_mcse[3]):
+    """The Monte Carlo standard error of the mean, the standard deviation, the median or a quantile of each parameter
+    (ArviZ's definitions).
 
     Parameters
     ----------
@@ -1674,7 +1703,9 @@ def mcse(data, *, var_names=_FD_F_bayes_mcse[0], method=_FD_F_bayes_mcse[1], dev
         With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key).
         With one array: None.
     method : str, default='mean'
-        'mean' or 'sd': which estimate's standard error.
+        Which estimate's standard error: 'mean', 'sd', 'median', or 'quantile' (the quantile prob).
+    prob : float or int or None, default=None
+        The probability of the quantile, in (0, 1]: needed with method='quantile', refused with any other.
     device : str or None, default=None
         Where the diagnostics run: None uses this library's device.
 
@@ -1685,7 +1716,7 @@ def mcse(data, *, var_names=_FD_F_bayes_mcse[0], method=_FD_F_bayes_mcse[1], dev
         The Monte Carlo standard error of each parameter, in the shape of data's parameter axes (a number for a
         (chain, draw) array); method='sd' of a constant parameter is NaN, as ArviZ's.
     """
-    return _function_call(_F_bayes_mcse, (('data', data),), (('var_names', var_names, _FD_F_bayes_mcse[0]), ('method', method, _FD_F_bayes_mcse[1]), ('device', device, _FD_F_bayes_mcse[2])))
+    return _function_call(_F_bayes_mcse, (('data', data),), (('var_names', var_names, _FD_F_bayes_mcse[0]), ('method', method, _FD_F_bayes_mcse[1]), ('prob', prob, _FD_F_bayes_mcse[2]), ('device', device, _FD_F_bayes_mcse[3])))
 
 _F_bayes_summary = _Function('bayes.summary', {}, result_object=True, lists={'data': 'per_key'})
 _FD_F_bayes_summary = (None, None)
@@ -3084,7 +3115,8 @@ def spectral_clustering(affinity, *, n_clusters=_FD_F_cluster_spectral_clusterin
     Parameters
     ----------
     affinity : array (F32)
-        The symmetric affinities between the rows, (n_samples, n_samples).
+        The affinities between the rows, (n_samples, n_samples). Affinities that are not symmetric are averaged with
+        their transpose, with a warning.
     n_clusters : int, default=8
         The number of clusters.
     n_components : int or None, default=None
@@ -8745,13 +8777,20 @@ def ripley(coords, clusters, *, mode=_FD_F_ripley[0], metric=_FD_F_ripley[1], n_
     mode : str, default='F'
         The function: 'F', 'G', 'K' or 'L'.
     metric : str, default='euclidean'
-        Only 'euclidean'.
+        The distance between points: of the nearest-neighbor search of 'F' and 'G' and of the pairs of 'L' and 'K'.
+        'euclidean' (also 'l2', 'minkowski' and, the points being finite, 'nan_euclidean'), 'manhattan'
+        ('cityblock', 'l1'), 'chebyshev' ('infinity'), 'sqeuclidean', 'cosine', 'correlation', 'canberra',
+        'braycurtis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', or, for
+        'F' and 'G', 'haversine' (latitude and longitude in radians). The window, the random points and `max_dist`
+        do not depend on it. Every metric takes edge_correction None and 'none'; 'sqeuclidean', 'manhattan' and
+        'chebyshev' take 'border' and 'translation' too; 'isotropic' is the euclidean distance's.
     n_neigh : int, default=2
         Neighbours of each query point for 'F' and 'G'.
     n_simulations : int, default=100
         Number of simulations.
     n_observations : int, default=1000
-        Random points per simulation (and of 'F''s sample).
+        Random points per simulation, and of the one sample from which 'F' measures every cluster and every
+        simulation.
     max_dist : float or int or None, default=None
         Largest radius; None is sqrt(area / 2).
     n_steps : int, default=50
@@ -8762,7 +8801,10 @@ def ripley(coords, clusters, *, mode=_FD_F_ripley[0], metric=_FD_F_ripley[1], n_
     area : float or int or None, default=None
         Area of the intensity (positive); None is the window's area.
     edge_correction : str or None, default=None
-        For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections.
+        For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections: 'none' weighs every pair
+        1; 'border' counts from the points at least the radius from the window's edge, in the metric; 'translation'
+        weighs a pair by the share of the window its difference keeps; 'isotropic' by the arc of the circle in the
+        window (euclidean distance only).
     window : str or tuple or list or array or None, default=None
         Study window: None or 'convex_hull' (the cells' convex hull), 'bbox', or (xmin, xmax, ymin, ymax).
     numeric_mode : str or None, default=None
@@ -10023,7 +10065,7 @@ def permutation_importance(estimator, X, y, *, scoring=_FD_F_inspection_permutat
     """
     return _function_call(_F_inspection_permutation_importance, (('X', X), ('y', y), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('scoring', scoring, _FD_F_inspection_permutation_importance[0]), ('n_repeats', n_repeats, _FD_F_inspection_permutation_importance[1]), ('n_jobs', n_jobs, _FD_F_inspection_permutation_importance[2]), ('random_state', random_state, _FD_F_inspection_permutation_importance[3]), ('max_samples', max_samples, _FD_F_inspection_permutation_importance[4]), ('device', device, _FD_F_inspection_permutation_importance[5])))
 
-_F_inspection_partial_dependence = _Function('inspection.partial_dependence', {}, result_object=True, ints_exact=('features', 'categorical_features'), nested_outputs=('grid_values',))
+_F_inspection_partial_dependence = _Function('inspection.partial_dependence', {}, result_object=True, json_text=('features', 'categorical_features', 'custom_values'), nested_outputs=('grid_values',))
 _FD_F_inspection_partial_dependence = (None, None, 'auto', (0.05, 0.95), 100, None, 'auto', 'average', None)
 
 
@@ -10039,12 +10081,15 @@ def partial_dependence(estimator, X, features, *, sample_weight=None, categorica
         Weights of the average over the rows; with them 'auto' is 'brute' and method='recursion' raises ValueError.
     estimator : estimator
         A fitted regressor or classifier.
-    features : int or list
-        The column numbers whose joint partial dependence is computed (one or two columns, as usual).
+    features : int or str or list
+        The columns whose joint partial dependence is computed (one or two, as usual): their numbers, or their names
+        where feature_names gives the columns' names.
     categorical_features : list or None, default=None
-        A mask of n_features bools or column numbers: a categorical feature's grid is its unique values.
+        A mask of n_features bools, or column numbers, or names of feature_names: a categorical feature's grid is
+        its unique values. A list of n_features zeros and ones is read as a mask.
     feature_names : list or None, default=None
-        Only None is accepted: features are column numbers.
+        The name of each column of X, by which features, categorical_features and custom_values may then name them.
+        A repeated name raises ValueError.
     response_method : str, default='auto'
         A classifier's response: 'auto' is predict_proba when it has one, else decision_function; with
         method='recursion' it is decision_function, and 'predict_proba' raises ValueError. A regressor's is predict
@@ -10054,7 +10099,10 @@ def partial_dependence(estimator, X, features, *, sample_weight=None, categorica
     grid_resolution : int, default=100
         The grid points per feature; a feature with fewer unique values uses them.
     custom_values : dict or None, default=None
-        Only None is accepted: each feature's grid is built from X.
+        The grid of some features, by hand: {feature: values}, a feature named as in features and values a list of
+        numbers in any order. percentiles, grid_resolution and categorical_features decide the other features'
+        grids, and a key that names no feature asked for is not read. Example: features=[0, 1], custom_values={1:
+        [0.0, 2.5]}.
     method : str, default='auto'
         'brute': the estimator's response over the data at each grid point. 'recursion': the fitted trees walked
         once per grid point, both sides of a split on another feature taken with the share of the training weight
@@ -12127,8 +12175,8 @@ def ppoly(c, x, xnew, nu=_FD_F_interpolate_ppoly[0], extrapolate=_FD_F_interpola
 
     Parameters
     ----------
-    c : array (F64)
-        The coefficients, (k, m, ...), the highest power first.
+    c : array (F64/C128)
+        The coefficients, real or complex, (k, m, ...), the highest power first.
     x : array (F64)
         The breakpoints, (m + 1,), strictly increasing.
     xnew : array (F64)
@@ -12147,8 +12195,8 @@ def ppoly(c, x, xnew, nu=_FD_F_interpolate_ppoly[0], extrapolate=_FD_F_interpola
     Returns
     -------
     its output
-    y : F64
-        The values: xnew's shape, then c's from its third axis on.
+    y : entry
+        The values: xnew's shape, then c's from its third axis on, of c's dtype.
     """
     return _function_call(_F_interpolate_ppoly, (('c', c), ('x', x), ('xnew', xnew)), (('nu', nu, _FD_F_interpolate_ppoly[0]), ('extrapolate', extrapolate, _FD_F_interpolate_ppoly[1]), ('axis', axis, _FD_F_interpolate_ppoly[2]), ('device', device, _FD_F_interpolate_ppoly[3])))
 
@@ -12393,6 +12441,137 @@ def aaa_clean_up(x, y, support_points, support_values, weights, cleanup_tol=_FD_
         The weights.
     """
     return _function_call(_F_interpolate_aaa_clean_up, (('x', x), ('y', y), ('support_points', support_points), ('support_values', support_values), ('weights', weights)), (('cleanup_tol', cleanup_tol, _FD_F_interpolate_aaa_clean_up[0]), ('device', device, _FD_F_interpolate_aaa_clean_up[1])))
+
+_F_interpolate_barycentric_interpolate_backward = _Function('interpolate.barycentric_interpolate_backward', {})
+_FD_F_interpolate_barycentric_interpolate_backward = (0, None, None)
+
+
+def barycentric_interpolate_backward(dy, xi, x, axis=_FD_F_interpolate_barycentric_interpolate_backward[0], *, wi=None, rng=_FD_F_interpolate_barycentric_interpolate_backward[1], device=_FD_F_interpolate_barycentric_interpolate_backward[2]):
+    """The gradient of barycentric_interpolate(xi, yi, x, axis) in the values yi, from the gradient dy of its answer:
+    entry i is the sum over the points of dy times the polynomial that is 1 at node i and 0 at the others. The
+    polynomial does not depend on how it is written, so this is krogh_interpolate's gradient too where the nodes
+    differ, and with wi from floater_hormann_weights floater_hormann_interpolate's. Of the values themselves
+    (der=0); the nodes must differ, 4096 at most. Float64, the same bits on every device. Example:
+    barycentric_interpolate_backward([1, 1], [0, 2], [0, 1]) is [1.5, 0.5]: the point 0 is the first node, the point
+    1 the middle of both.
+
+    Parameters
+    ----------
+    dy : array (F64)
+        The gradient of the function's answer, of that answer's shape.
+    xi : array (F64)
+        The nodes, (n,), all different.
+    x : array (F64)
+        The points that were asked for.
+    wi : array (F64), optional
+        The nodes' weights, (n,), as barycentric_weights or floater_hormann_weights answers them, or None to make
+        the polynomial's in this call.
+    axis : int, default=0
+        The axis of yi that runs along the nodes.
+    rng : int or None or estimator, default=None
+        The seed of the order in which the weights' products take the nodes, as barycentric_interpolate's; None is a
+        fixed one. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls
+        differ in a reproducible sequence.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    dyi : F64
+        The gradient in yi, of its shape: dy's with the nodes in the place of x's axes.
+    """
+    return _function_call(_F_interpolate_barycentric_interpolate_backward, (('dy', dy), ('xi', xi), ('x', x), ('wi', wi)), (('axis', axis, _FD_F_interpolate_barycentric_interpolate_backward[0]), ('rng', rng, _FD_F_interpolate_barycentric_interpolate_backward[1]), ('device', device, _FD_F_interpolate_barycentric_interpolate_backward[2])))
+
+_F_interpolate_rbf_interpolator_backward = _Function('interpolate.rbf_interpolator_backward', {})
+_FD_F_interpolate_rbf_interpolator_backward = (None, 0.0, 'thin_plate_spline', None, None, None)
+
+
+def rbf_interpolator_backward(dy, y, x, neighbors=_FD_F_interpolate_rbf_interpolator_backward[0], smoothing=_FD_F_interpolate_rbf_interpolator_backward[1], kernel=_FD_F_interpolate_rbf_interpolator_backward[2], epsilon=_FD_F_interpolate_rbf_interpolator_backward[3], degree=_FD_F_interpolate_rbf_interpolator_backward[4], *, smoothing_points=None, device=_FD_F_interpolate_rbf_interpolator_backward[5]):
+    """The gradient of rbf_interpolator(y, d, x, ...) in the data d, from the gradient dy of its answer: entry i is the
+    sum over the points of dy times datum i's part in the value there. The interpolant's equations are symmetric, so
+    one solve with the kernels and monomials at the points times dy answers it; with `neighbors` each point has its
+    own small system and a datum gathers what its points send. The parameters are rbf_interpolator's. Float64, the
+    same bits on every device. Example: rbf_interpolator_backward([1], [[0], [2]], [[1]], kernel='linear') is [0.5,
+    0.5]: midway between two data the value is their mean.
+
+    Parameters
+    ----------
+    dy : array (F64)
+        The gradient of the function's answer, of that answer's shape.
+    y : array (F64)
+        The data points, (n, D).
+    x : array (F64)
+        The points that were asked for, (m, D).
+    smoothing_points : array (F64), optional
+        The smoothing of each data point, (n,), in place of `smoothing`.
+    neighbors : int or None, default=None
+        How many of the nearest data points made each value; None is all.
+    smoothing : float, default=0.0
+        What was added to the kernel's diagonal.
+    kernel : str, default='thin_plate_spline'
+        The radial function.
+    epsilon : float or None, default=None
+        What a distance is multiplied by; None is 1 where the choice makes no difference, and refused for the other
+        kernels.
+    degree : int or None, default=None
+        The polynomial's degree, -1 for none; None is the least the kernel needs.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    dd : F64
+        The gradient in d, (n, ...).
+    """
+    return _function_call(_F_interpolate_rbf_interpolator_backward, (('dy', dy), ('y', y), ('x', x), ('smoothing_points', smoothing_points)), (('neighbors', neighbors, _FD_F_interpolate_rbf_interpolator_backward[0]), ('smoothing', smoothing, _FD_F_interpolate_rbf_interpolator_backward[1]), ('kernel', kernel, _FD_F_interpolate_rbf_interpolator_backward[2]), ('epsilon', epsilon, _FD_F_interpolate_rbf_interpolator_backward[3]), ('degree', degree, _FD_F_interpolate_rbf_interpolator_backward[4]), ('device', device, _FD_F_interpolate_rbf_interpolator_backward[5])))
+
+_F_interpolate_linear_nd_weights = _Function('interpolate.linear_nd_weights', {}, omits=('slopes',), lists={'xi': 'or_array'})
+_FD_F_interpolate_linear_nd_weights = (False, 1.0, False, None)
+
+
+def linear_nd_weights(points, xi, rescale=_FD_F_interpolate_linear_nd_weights[0], *, simplex_tolerance=_FD_F_interpolate_linear_nd_weights[1], simplices=None, neighbors=None, gradient=_FD_F_interpolate_linear_nd_weights[2], device=_FD_F_interpolate_linear_nd_weights[3]):
+    """The simplex that each point asked for lies in and its barycentric weights there: linear_nd_interpolator's value
+    is the sum of the data at the corners times the weights, in two to ten dimensions, and griddata's with
+    method='linear' above one. corners holds the rows of the D + 1 data points, -1 where a point lies outside the
+    convex hull or has a NaN, whose weights are 0. gradient=True also answers the derivatives of the weights along
+    the coordinates, constant in a simplex: those of the value are the sum of the data at the corners times them.
+    Float64, the same bits on every device. Example: with the points (0, 0), (1, 0), (0, 1) the point (0.25, 0.5)
+    has the weights 0.25, 0.25 and 0.5 at them.
+
+    Parameters
+    ----------
+    points : array (F64)
+        The points of the data, (n, D), D from 2 to 10.
+    xi : array, or tuple of arrays (F64)
+        The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one
+        another.
+    simplices : array (I64), optional
+        The triangulation that linear_nd_fit answered, or None to make it in this call.
+    neighbors : array (I64), optional
+        The simplices beside each one, as the fit answered them.
+    rescale : bool, default=False
+        Divide each coordinate by its range before the triangulation.
+    simplex_tolerance : float, default=1.0
+        As linear_nd_interpolator's.
+    gradient : bool, default=False
+        Answer the derivatives of the weights too.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a tuple of its outputs (corners, weights, slopes); an output given only for some arguments is left out otherwise
+    corners : I64
+        The rows of the corners in points, counted from 0 in every language: xi's shape without its last axis, then
+        D + 1.
+    weights : F64
+        The point's weights at them, of corners' shape.
+    slopes : F64
+        With gradient: the weights' derivatives along the coordinates, a last axis of D behind corners' shape.
+    """
+    return _function_call(_F_interpolate_linear_nd_weights, (('points', points), ('xi', xi), ('simplices', simplices), ('neighbors', neighbors)), (('rescale', rescale, _FD_F_interpolate_linear_nd_weights[0]), ('simplex_tolerance', simplex_tolerance, _FD_F_interpolate_linear_nd_weights[1]), ('gradient', gradient, _FD_F_interpolate_linear_nd_weights[2]), ('device', device, _FD_F_interpolate_linear_nd_weights[3])))
 
 _F_interpolate_generate_knots = _Function('interpolate.generate_knots', {}, list_outputs={'knots': 'knots.'})
 _FD_F_interpolate_generate_knots = (None, None, 3, 0, None, None, None)
@@ -12805,7 +12984,7 @@ def pade(an, m, n=_FD_F_interpolate_pade[0], *, device=_FD_F_interpolate_pade[1]
     """
     return _function_call(_F_interpolate_pade, (('an', an),), (('m', m, _REQUIRED), ('n', n, _FD_F_interpolate_pade[0]), ('device', device, _FD_F_interpolate_pade[1])))
 
-_F_interpolate_interpn = _Function('interpolate.interpn', {}, lists={'points': 'list', 'xi': 'or_array'})
+_F_interpolate_interpn = _Function('interpolate.interpn', {'fill_value': 'float|complex|array|None'}, lists={'points': 'list', 'xi': 'or_array'})
 _FD_F_interpolate_interpn = ('linear', True, (float('nan')), None)
 
 
@@ -12826,8 +13005,8 @@ def interpn(points, values, xi, method=_FD_F_interpolate_interpn[0], bounds_erro
     ----------
     points : list of arrays (F64)
         The places along each axis of the grid.
-    values : array (F64)
-        The values, the grid's axes first.
+    values : array (F64/C128)
+        The values, real or complex (real alone with 'pchip' and 'splinef2d'), the grid's axes first.
     xi : array, or tuple of arrays (F64)
         The points asked for: one array (..., d), or a tuple of d coordinate arrays that broadcast against one
         another.
@@ -12835,16 +13014,18 @@ def interpn(points, values, xi, method=_FD_F_interpolate_interpn[0], bounds_erro
         The method.
     bounds_error : bool, default=True
         Refuse a point outside the grid.
-    fill_value : float or None, default=nan
-        The value outside the grid with bounds_error=False; None goes on with the end pieces.
+    fill_value : float or complex or array or None, default=nan
+        The value outside the grid with bounds_error=False, complex where values is (outside Python a row of two,
+        its real part and its imaginary one); None goes on with the end pieces.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
     Returns
     -------
     its output
-    y : F64
-        The values: xi's shape without its last axis, then values' axes after the grid's.
+    y : entry
+        The values: xi's shape without its last axis, then values' axes after the grid's; complex128 when values is
+        complex.
     """
     return _function_call(_F_interpolate_interpn, (('points', points), ('values', values), ('xi', xi)), (('method', method, _FD_F_interpolate_interpn[0]), ('bounds_error', bounds_error, _FD_F_interpolate_interpn[1]), ('fill_value', fill_value, _FD_F_interpolate_interpn[2]), ('device', device, _FD_F_interpolate_interpn[3])))
 
@@ -12935,10 +13116,10 @@ def nearest_nd_interpolator(x, y, xi, rescale=_FD_F_interpolate_nearest_nd_inter
     return _function_call(_F_interpolate_nearest_nd_interpolator, (('x', x), ('y', y), ('xi', xi)), (('rescale', rescale, _FD_F_interpolate_nearest_nd_interpolator[0]), ('eps', eps, _FD_F_interpolate_nearest_nd_interpolator[1]), ('p', p, _FD_F_interpolate_nearest_nd_interpolator[2]), ('distance_upper_bound', distance_upper_bound, _FD_F_interpolate_nearest_nd_interpolator[3]), ('workers', workers, _FD_F_interpolate_nearest_nd_interpolator[4]), ('device', device, _FD_F_interpolate_nearest_nd_interpolator[5])))
 
 _F_interpolate_rbf_interpolator = _Function('interpolate.rbf_interpolator', {})
-_FD_F_interpolate_rbf_interpolator = (None, 0.0, 'thin_plate_spline', None, None, None)
+_FD_F_interpolate_rbf_interpolator = (None, 0.0, 'thin_plate_spline', None, None, False, None)
 
 
-def rbf_interpolator(y, d, x, neighbors=_FD_F_interpolate_rbf_interpolator[0], smoothing=_FD_F_interpolate_rbf_interpolator[1], kernel=_FD_F_interpolate_rbf_interpolator[2], epsilon=_FD_F_interpolate_rbf_interpolator[3], degree=_FD_F_interpolate_rbf_interpolator[4], *, smoothing_points=None, device=_FD_F_interpolate_rbf_interpolator[5]):
+def rbf_interpolator(y, d, x, neighbors=_FD_F_interpolate_rbf_interpolator[0], smoothing=_FD_F_interpolate_rbf_interpolator[1], kernel=_FD_F_interpolate_rbf_interpolator[2], epsilon=_FD_F_interpolate_rbf_interpolator[3], degree=_FD_F_interpolate_rbf_interpolator[4], *, smoothing_points=None, gradient=_FD_F_interpolate_rbf_interpolator[5], device=_FD_F_interpolate_rbf_interpolator[6]):
     """Interpolate scattered data by radial basis functions, SciPy's RBFInterpolator(y, d, neighbors, smoothing,
     kernel, epsilon, degree)(x) in one call, float64: the sum over the data points of a function of the distance,
     scaled by epsilon, plus a polynomial of the given degree. kernel: 'linear' (-r), 'thin_plate_spline' (r^2 log
@@ -12971,6 +13152,10 @@ def rbf_interpolator(y, d, x, neighbors=_FD_F_interpolate_rbf_interpolator[0], s
         kernels.
     degree : int or None, default=None
         The polynomial's degree, -1 for none; None is the least the kernel needs.
+    gradient : bool, default=False
+        Answer the derivatives of the values along the D coordinates of x in place of the values, at the cost of one
+        call. At a data point the kernels 'linear' and 'thin_plate_spline' count 0 for that point's own term. With
+        `neighbors` the neighbourhood is held as it is at x.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -12978,11 +13163,11 @@ def rbf_interpolator(y, d, x, neighbors=_FD_F_interpolate_rbf_interpolator[0], s
     -------
     its output
     f : F64
-        The values, (m, ...).
+        The values, (m, ...); with gradient their derivatives, (m, ..., D).
     """
-    return _function_call(_F_interpolate_rbf_interpolator, (('y', y), ('d', d), ('x', x), ('smoothing_points', smoothing_points)), (('neighbors', neighbors, _FD_F_interpolate_rbf_interpolator[0]), ('smoothing', smoothing, _FD_F_interpolate_rbf_interpolator[1]), ('kernel', kernel, _FD_F_interpolate_rbf_interpolator[2]), ('epsilon', epsilon, _FD_F_interpolate_rbf_interpolator[3]), ('degree', degree, _FD_F_interpolate_rbf_interpolator[4]), ('device', device, _FD_F_interpolate_rbf_interpolator[5])))
+    return _function_call(_F_interpolate_rbf_interpolator, (('y', y), ('d', d), ('x', x), ('smoothing_points', smoothing_points)), (('neighbors', neighbors, _FD_F_interpolate_rbf_interpolator[0]), ('smoothing', smoothing, _FD_F_interpolate_rbf_interpolator[1]), ('kernel', kernel, _FD_F_interpolate_rbf_interpolator[2]), ('epsilon', epsilon, _FD_F_interpolate_rbf_interpolator[3]), ('degree', degree, _FD_F_interpolate_rbf_interpolator[4]), ('gradient', gradient, _FD_F_interpolate_rbf_interpolator[5]), ('device', device, _FD_F_interpolate_rbf_interpolator[6])))
 
-_F_interpolate_interp1d_values = _Function('interpolate.interp1d_values', {})
+_F_interpolate_interp1d_values = _Function('interpolate.interp1d_values', {'fill_value': 'float|complex|str|tuple|list|array', 'fill_value_above': 'float|complex|array|None'})
 _FD_F_interpolate_interp1d_values = ('linear', -1, True, None, (float('nan')), False, None, None)
 
 
@@ -13004,8 +13189,8 @@ def interp1d_values(x, y, xnew, kind=_FD_F_interpolate_interp1d_values[0], axis=
     ----------
     x : array (F64)
         The places of the data, (n,).
-    y : array (F64)
-        The values, any rank; n of them along `axis`.
+    y : array (F64/C128)
+        The values, real or complex, any rank; n of them along `axis`.
     xnew : array (F64)
         Where to evaluate, any shape.
     kind : str or int, default='linear'
@@ -13017,20 +13202,23 @@ def interp1d_values(x, y, xnew, kind=_FD_F_interpolate_interp1d_values[0], axis=
         value does not change the result.
     bounds_error : bool or None, default=None
         Refuse a point outside the places; None refuses it unless fill_value is 'extrapolate'.
-    fill_value : float or str, default=nan
-        The value outside the places, or 'extrapolate'.
+    fill_value : float or complex or str or tuple or list or array, default=nan
+        The value outside the places, a pair of them (below, above), or 'extrapolate'. Where y is complex it may be
+        too: outside Python a complex number is a row of two, its real part and its imaginary one, and a pair two
+        such rows.
     assume_sorted : bool, default=False
         x is ascending: it is checked, not sorted.
-    fill_value_above : float or None, default=None
-        The value beyond the last place, the second of SciPy's pair of fill values; None is fill_value.
+    fill_value_above : float or complex or array or None, default=None
+        The value beyond the last place, the second of SciPy's pair of fill values, complex where y is; None is
+        fill_value.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
     Returns
     -------
     its output
-    y : F64
-        The values: y's shape with xnew's in the place of the axis.
+    y : entry
+        The values: y's shape with xnew's in the place of the axis; complex128 when y is complex.
     """
     return _function_call(_F_interpolate_interp1d_values, (('x', x), ('y', y), ('xnew', xnew)), (('kind', kind, _FD_F_interpolate_interp1d_values[0]), ('axis', axis, _FD_F_interpolate_interp1d_values[1]), ('copy', copy, _FD_F_interpolate_interp1d_values[2]), ('bounds_error', bounds_error, _FD_F_interpolate_interp1d_values[3]), ('fill_value', fill_value, _FD_F_interpolate_interp1d_values[4]), ('assume_sorted', assume_sorted, _FD_F_interpolate_interp1d_values[5]), ('fill_value_above', fill_value_above, _FD_F_interpolate_interp1d_values[6]), ('device', device, _FD_F_interpolate_interp1d_values[7])))
 
@@ -13089,12 +13277,13 @@ def cubic_spline(x, y, axis=_FD_F_interpolate_cubic_spline[0], bc_type=_FD_F_int
     ----------
     x : array (F64)
         The places of the data, (n,).
-    y : array (F64)
-        The values, any rank; n of them along `axis`.
-    bc_start : array (F64), optional
-        The derivative at the first place of each curve (y's shape without the axis); None is zero.
-    bc_end : array (F64), optional
-        The derivative at the last place of each curve; None is zero.
+    y : array (F64/C128)
+        The values, real or complex, any rank; n of them along `axis`.
+    bc_start : array (F64/C128), optional
+        The derivative at the first place of each curve (y's shape without the axis), real or complex: where y or a
+        derivative is complex the spline is; None is zero.
+    bc_end : array (F64/C128), optional
+        The derivative at the last place of each curve, real or complex; None is zero.
     axis : int, default=0
         The axis of the values that runs along the places.
     bc_type : str, default='not-a-knot'
@@ -13107,8 +13296,9 @@ def cubic_spline(x, y, axis=_FD_F_interpolate_cubic_spline[0], bc_type=_FD_F_int
     Returns
     -------
     a tuple of its outputs (c, x); an output given only for some arguments is left out otherwise
-    c : F64
-        The coefficients, (4, n - 1, ...), the highest power of x - x[i] first, then y's axes without `axis`.
+    c : entry
+        The coefficients, (4, n - 1, ...), the highest power of x - x[i] first, then y's axes without `axis`;
+        complex128 when y or a derivative is complex.
     x : F64
         The breakpoints, (n,).
     """
@@ -13294,8 +13484,8 @@ def ppoly_derivative(c, x, nu=_FD_F_interpolate_ppoly_derivative[0], *, device=_
 
     Parameters
     ----------
-    c : array (F64)
-        The coefficients, (k, m, ...): k powers, the highest first, of each of m pieces.
+    c : array (F64/C128)
+        The coefficients, real or complex, (k, m, ...): k powers, the highest first, of each of m pieces.
     x : array (F64)
         The breakpoints, (m + 1,), strictly increasing.
     nu : int, default=1
@@ -13306,8 +13496,8 @@ def ppoly_derivative(c, x, nu=_FD_F_interpolate_ppoly_derivative[0], *, device=_
     Returns
     -------
     a tuple of its outputs (c, x); an output given only for some arguments is left out otherwise
-    c : F64
-        The coefficients, (max(k - nu, 1), m, ...).
+    c : entry
+        The coefficients, (max(k - nu, 1), m, ...), of c's dtype.
     x : F64
         The breakpoints.
     """
@@ -13325,8 +13515,8 @@ def ppoly_antiderivative(c, x, nu=_FD_F_interpolate_ppoly_antiderivative[0], *, 
 
     Parameters
     ----------
-    c : array (F64)
-        The coefficients, (k, m, ...): k powers, the highest first, of each of m pieces.
+    c : array (F64/C128)
+        The coefficients, real or complex, (k, m, ...): k powers, the highest first, of each of m pieces.
     x : array (F64)
         The breakpoints, (m + 1,), strictly increasing.
     nu : int, default=1
@@ -13337,8 +13527,8 @@ def ppoly_antiderivative(c, x, nu=_FD_F_interpolate_ppoly_antiderivative[0], *, 
     Returns
     -------
     a tuple of its outputs (c, x); an output given only for some arguments is left out otherwise
-    c : F64
-        The coefficients, (k + nu, m, ...).
+    c : entry
+        The coefficients, (k + nu, m, ...), of c's dtype.
     x : F64
         The breakpoints.
     """
@@ -13356,8 +13546,8 @@ def ppoly_integrate(c, x, a, b, extrapolate=_FD_F_interpolate_ppoly_integrate[0]
 
     Parameters
     ----------
-    c : array (F64)
-        The coefficients, (k, m, ...): k powers, the highest first, of each of m pieces.
+    c : array (F64/C128)
+        The coefficients, real or complex, (k, m, ...): k powers, the highest first, of each of m pieces.
     x : array (F64)
         The breakpoints, (m + 1,), strictly increasing.
     a : float
@@ -13373,8 +13563,8 @@ def ppoly_integrate(c, x, a, b, extrapolate=_FD_F_interpolate_ppoly_integrate[0]
     Returns
     -------
     its output
-    integral : F64
-        The integral, c's shape from its third axis on.
+    integral : entry
+        The integral, c's shape from its third axis on, of c's dtype.
     """
     return _function_call(_F_interpolate_ppoly_integrate, (('c', c), ('x', x)), (('a', a, _REQUIRED), ('b', b, _REQUIRED), ('extrapolate', extrapolate, _FD_F_interpolate_ppoly_integrate[0]), ('device', device, _FD_F_interpolate_ppoly_integrate[1])))
 
@@ -13578,8 +13768,8 @@ def piece_coefficients(c, x, axis=_FD_F_interpolate_piece_coefficients[0], *, de
 
     Parameters
     ----------
-    c : array (F64)
-        The coefficients, (..., k, m, ...), k at `axis`.
+    c : array (F64/C128)
+        The coefficients, real or complex, (..., k, m, ...), k at `axis`.
     x : array (F64)
         The breakpoints, (m + 1,), strictly increasing.
     axis : int, default=0
@@ -13590,8 +13780,8 @@ def piece_coefficients(c, x, axis=_FD_F_interpolate_piece_coefficients[0], *, de
     Returns
     -------
     a tuple of its outputs (c, x); an output given only for some arguments is left out otherwise
-    c : F64
-        The coefficients, (k, m, ...).
+    c : entry
+        The coefficients, (k, m, ...), of c's dtype.
     x : F64
         The breakpoints.
     """
@@ -13610,8 +13800,8 @@ def spline_coefficients(t, c, k, axis=_FD_F_interpolate_spline_coefficients[0], 
     ----------
     t : array (F64)
         The knots, (n + k + 1,), non-decreasing.
-    c : array (F64)
-        The coefficients, n or more along `axis`.
+    c : array (F64/C128)
+        The coefficients, real or complex, n or more along `axis`.
     k : int
         The degree, at most 15.
     axis : int, default=0
@@ -13624,8 +13814,8 @@ def spline_coefficients(t, c, k, axis=_FD_F_interpolate_spline_coefficients[0], 
     a tuple of its outputs (t, c, k); an output given only for some arguments is left out otherwise
     t : F64
         The knots.
-    c : F64
-        The coefficients, their own axis first.
+    c : entry
+        The coefficients, their own axis first, of c's dtype.
     k : I64
         The degree.
     """
@@ -13658,7 +13848,8 @@ def linear_nd_interpolator(points, values, xi, fill_value=_FD_F_interpolate_line
         The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one
         another.
     simplices : array (I64), optional
-        The triangulation that a fit answered, or None to make it in this call.
+        The triangulation that a fit answered, or None to make it in this call. In the plane a triangle of your own
+        whose corners are on one line holds no point: a point there is read in the triangle beside it.
     neighbors : array (I64), optional
         The simplices beside each one, as the fit answered them.
     fill_value : float, default=nan
@@ -13681,10 +13872,10 @@ def linear_nd_interpolator(points, values, xi, fill_value=_FD_F_interpolate_line
     return _function_call(_F_interpolate_linear_nd_interpolator, (('points', points), ('values', values), ('xi', xi), ('simplices', simplices), ('neighbors', neighbors)), (('fill_value', fill_value, _FD_F_interpolate_linear_nd_interpolator[0]), ('rescale', rescale, _FD_F_interpolate_linear_nd_interpolator[1]), ('simplex_tolerance', simplex_tolerance, _FD_F_interpolate_linear_nd_interpolator[2]), ('device', device, _FD_F_interpolate_linear_nd_interpolator[3])))
 
 _F_interpolate_clough_tocher_2d_interpolator = _Function('interpolate.clough_tocher_2d_interpolator', {}, lists={'xi': 'or_array'})
-_FD_F_interpolate_clough_tocher_2d_interpolator = (_NAN, 1e-06, 400, False, 1.0, None)
+_FD_F_interpolate_clough_tocher_2d_interpolator = (_NAN, 1e-06, 400, False, 1.0, False, None)
 
 
-def clough_tocher_2d_interpolator(points, values, xi, fill_value=_FD_F_interpolate_clough_tocher_2d_interpolator[0], tol=_FD_F_interpolate_clough_tocher_2d_interpolator[1], maxiter=_FD_F_interpolate_clough_tocher_2d_interpolator[2], rescale=_FD_F_interpolate_clough_tocher_2d_interpolator[3], *, simplex_tolerance=_FD_F_interpolate_clough_tocher_2d_interpolator[4], simplices=None, neighbors=None, gradients=None, device=_FD_F_interpolate_clough_tocher_2d_interpolator[5]):
+def clough_tocher_2d_interpolator(points, values, xi, fill_value=_FD_F_interpolate_clough_tocher_2d_interpolator[0], tol=_FD_F_interpolate_clough_tocher_2d_interpolator[1], maxiter=_FD_F_interpolate_clough_tocher_2d_interpolator[2], rescale=_FD_F_interpolate_clough_tocher_2d_interpolator[3], *, simplex_tolerance=_FD_F_interpolate_clough_tocher_2d_interpolator[4], simplices=None, neighbors=None, gradients=None, gradient=_FD_F_interpolate_clough_tocher_2d_interpolator[5], device=_FD_F_interpolate_clough_tocher_2d_interpolator[6]):
     """The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values,
     fill_value, tol, maxiter, rescale)(xi) in one call, float64: continuous with its first derivatives, a cubic on
     each third of each triangle of the points' Delaunay triangulation (linear_nd_interpolator says which). The
@@ -13705,7 +13896,8 @@ def clough_tocher_2d_interpolator(points, values, xi, fill_value=_FD_F_interpola
         The points asked for: one array (..., 2), or a tuple of the two coordinate arrays, which broadcast against
         each other.
     simplices : array (I64), optional
-        The triangulation that a fit answered, or None to make it in this call.
+        The triangulation that a fit answered, or None to make it in this call. In the plane a triangle of your own
+        whose corners are on one line holds no point: a point there is read in the triangle beside it.
     neighbors : array (I64), optional
         The simplices beside each one, as the fit answered them.
     gradients : array (F64), optional
@@ -13723,6 +13915,9 @@ def clough_tocher_2d_interpolator(points, values, xi, fill_value=_FD_F_interpola
         How far outside the points a point may lie and still take the value that the nearest triangle goes on to, as
         the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only: beyond it no triangulation
         is kept.
+    gradient : bool, default=False
+        Answer the derivatives of the values along the two coordinates of xi in place of the values, 0 outside the
+        points' convex hull or at a NaN.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -13731,9 +13926,10 @@ def clough_tocher_2d_interpolator(points, values, xi, fill_value=_FD_F_interpola
     its output
     y : F64
         The values: xi's shape without its last axis, then values' from its second axis on; fill_value (NaN when
-        none is given) outside the points' convex hull or at a NaN.
+        none is given) outside the points' convex hull or at a NaN. With gradient their derivatives, a last axis of
+        2 behind those.
     """
-    return _function_call(_F_interpolate_clough_tocher_2d_interpolator, (('points', points), ('values', values), ('xi', xi), ('simplices', simplices), ('neighbors', neighbors), ('gradients', gradients)), (('fill_value', fill_value, _FD_F_interpolate_clough_tocher_2d_interpolator[0]), ('tol', tol, _FD_F_interpolate_clough_tocher_2d_interpolator[1]), ('maxiter', maxiter, _FD_F_interpolate_clough_tocher_2d_interpolator[2]), ('rescale', rescale, _FD_F_interpolate_clough_tocher_2d_interpolator[3]), ('simplex_tolerance', simplex_tolerance, _FD_F_interpolate_clough_tocher_2d_interpolator[4]), ('device', device, _FD_F_interpolate_clough_tocher_2d_interpolator[5])))
+    return _function_call(_F_interpolate_clough_tocher_2d_interpolator, (('points', points), ('values', values), ('xi', xi), ('simplices', simplices), ('neighbors', neighbors), ('gradients', gradients)), (('fill_value', fill_value, _FD_F_interpolate_clough_tocher_2d_interpolator[0]), ('tol', tol, _FD_F_interpolate_clough_tocher_2d_interpolator[1]), ('maxiter', maxiter, _FD_F_interpolate_clough_tocher_2d_interpolator[2]), ('rescale', rescale, _FD_F_interpolate_clough_tocher_2d_interpolator[3]), ('simplex_tolerance', simplex_tolerance, _FD_F_interpolate_clough_tocher_2d_interpolator[4]), ('gradient', gradient, _FD_F_interpolate_clough_tocher_2d_interpolator[5]), ('device', device, _FD_F_interpolate_clough_tocher_2d_interpolator[6])))
 
 _F_interpolate_linear_nd_fit = _Function('interpolate.linear_nd_fit', {})
 _FD_F_interpolate_linear_nd_fit = (False, None)
@@ -14268,7 +14464,7 @@ def ppoly_from_spline(tck, *, device=_FD_F_interpolate_ppoly_from_spline[0]):
     ----------
     t : array (F64)
         The knots, (n + k + 1,), non-decreasing (the first item of Python's tck).
-    c : array (F64)
+    c : array (F64/C128)
         The coefficients, n or more along the first axis, those past the n-th not read (the second item of Python's
         tck).
     k : int
@@ -14279,8 +14475,8 @@ def ppoly_from_spline(tck, *, device=_FD_F_interpolate_ppoly_from_spline[0]):
     Returns
     -------
     a tuple of its outputs (c, x); an output given only for some arguments is left out otherwise
-    c : F64
-        The coefficients, (k + 1, m, ...), the highest power first.
+    c : entry
+        The coefficients, (k + 1, m, ...), the highest power first, of the spline's own dtype.
     x : F64
         The breakpoints, (m + 1,).
     """
@@ -14301,8 +14497,8 @@ def bspline(t, c, k, x, nu=_FD_F_interpolate_bspline[0], extrapolate=_FD_F_inter
     ----------
     t : array (F64)
         The knots, (n + k + 1,), non-decreasing.
-    c : array (F64)
-        The coefficients, n or more along the first axis.
+    c : array (F64/C128)
+        The coefficients, real or complex, n or more along the first axis.
     x : array (F64)
         Where to evaluate, any shape.
     k : int
@@ -14321,8 +14517,8 @@ def bspline(t, c, k, x, nu=_FD_F_interpolate_bspline[0], extrapolate=_FD_F_inter
     Returns
     -------
     its output
-    y : F64
-        The values: x's shape, then c's from its second axis on.
+    y : entry
+        The values: x's shape, then c's from its second axis on, of c's dtype.
     """
     return _function_call(_F_interpolate_bspline, (('t', t), ('c', c), ('x', x)), (('k', k, _REQUIRED), ('nu', nu, _FD_F_interpolate_bspline[0]), ('extrapolate', extrapolate, _FD_F_interpolate_bspline[1]), ('axis', axis, _FD_F_interpolate_bspline[2]), ('device', device, _FD_F_interpolate_bspline[3])))
 
@@ -14376,7 +14572,7 @@ def splder(tck, n=_FD_F_interpolate_splder[0], *, device=_FD_F_interpolate_splde
     ----------
     t : array (F64)
         The knots, (n + k + 1,), non-decreasing (the first item of Python's tck).
-    c : array (F64)
+    c : array (F64/C128)
         The coefficients, n or more along the first axis, those past the n-th not read (the second item of Python's
         tck).
     k : int
@@ -14391,8 +14587,8 @@ def splder(tck, n=_FD_F_interpolate_splder[0], *, device=_FD_F_interpolate_splde
     a tuple of its outputs (t, c, k); an output given only for some arguments is left out otherwise
     t : F64
         The knots.
-    c : F64
-        The coefficients, padded to the knots' length.
+    c : entry
+        The coefficients, padded to the knots' length, of c's dtype.
     k : I64
         The degree.
     """
@@ -14412,7 +14608,7 @@ def splantider(tck, n=_FD_F_interpolate_splantider[0], *, device=_FD_F_interpola
     ----------
     t : array (F64)
         The knots, (n + k + 1,), non-decreasing (the first item of Python's tck).
-    c : array (F64)
+    c : array (F64/C128)
         The coefficients, n or more along the first axis, those past the n-th not read (the second item of Python's
         tck).
     k : int
@@ -14427,8 +14623,8 @@ def splantider(tck, n=_FD_F_interpolate_splantider[0], *, device=_FD_F_interpola
     a tuple of its outputs (t, c, k); an output given only for some arguments is left out otherwise
     t : F64
         The knots.
-    c : F64
-        The coefficients, padded to the knots' length.
+    c : entry
+        The coefficients, padded to the knots' length, of c's dtype.
     k : I64
         The degree.
     """
@@ -14447,7 +14643,7 @@ def splint(a, b, tck, full_output=_FD_F_interpolate_splint[0], *, extrapolate=_F
     ----------
     t : array (F64)
         The knots, (n + k + 1,), non-decreasing (the first item of Python's tck).
-    c : array (F64)
+    c : array (F64/C128)
         The coefficients, n or more along the first axis, those past the n-th not read (the second item of Python's
         tck).
     a : float
@@ -14467,8 +14663,8 @@ def splint(a, b, tck, full_output=_FD_F_interpolate_splint[0], *, extrapolate=_F
     Returns
     -------
     a tuple of its outputs (integral, wrk); an output given only for some arguments is left out otherwise
-    integral : F64
-        The integral, c's shape from its second axis on.
+    integral : entry
+        The integral, c's shape from its second axis on, of c's dtype.
     wrk : F64
         With full_output: the integral of each B-spline, so that the sum of c times these is the integral; the last
         k + 1 of the knots' length are 0.
@@ -14641,18 +14837,19 @@ def make_interp_spline(x, y, k=_FD_F_interpolate_make_interp_spline[0], t=None, 
     ----------
     x : array (F64)
         The data sites, (m,), strictly increasing.
-    y : array (F64)
-        The data.
+    y : array (F64/C128)
+        The data, real or complex.
     t : array (F64), optional
         The knots; None chooses them.
     deriv_l_ords : array (F64), optional
         The orders of the derivatives given at the first site.
-    deriv_l_vals : array (F64), optional
-        Their values, a row an order: y's shape without the axis.
+    deriv_l_vals : array (F64/C128), optional
+        Their values, a row an order: y's shape without the axis, real or complex; where y or a derivative is
+        complex the spline is.
     deriv_r_ords : array (F64), optional
         The orders of the derivatives given at the last site.
-    deriv_r_vals : array (F64), optional
-        Their values.
+    deriv_r_vals : array (F64/C128), optional
+        Their values, real or complex.
     k : int, default=3
         The degree, at most 15.
     bc_type : str or None, default=None
@@ -14671,8 +14868,8 @@ def make_interp_spline(x, y, k=_FD_F_interpolate_make_interp_spline[0], t=None, 
     a tuple of its outputs (t, c, k); an output given only for some arguments is left out otherwise
     t : F64
         The knots.
-    c : F64
-        The coefficients, (n, ...), then y's axes without `axis`.
+    c : entry
+        The coefficients, (n, ...), then y's axes without `axis`; complex128 when y is complex.
     k : I64
         The degree.
     """
@@ -14695,8 +14892,8 @@ def make_lsq_spline(x, y, t, k=_FD_F_interpolate_make_lsq_spline[0], w=None, axi
     ----------
     x : array (F64)
         The data sites, (m,), strictly increasing.
-    y : array (F64)
-        The data.
+    y : array (F64/C128)
+        The data, real or complex.
     t : array (F64)
         The knots, (n + k + 1,), the ends k + 1 times.
     w : array (F64), optional
@@ -14717,8 +14914,8 @@ def make_lsq_spline(x, y, t, k=_FD_F_interpolate_make_lsq_spline[0], w=None, axi
     a tuple of its outputs (t, c, k); an output given only for some arguments is left out otherwise
     t : F64
         The knots.
-    c : F64
-        The coefficients, (n, ...), then y's axes without `axis`.
+    c : entry
+        The coefficients, (n, ...), then y's axes without `axis`; complex128 when y is complex.
     k : I64
         The degree.
     """
@@ -19893,7 +20090,7 @@ _F_linalg_block_diag = _Function('linalg.block_diag', {}, lists={'arrs': 'list'}
 _FD_F_linalg_block_diag = (None,)
 
 
-def block_diag(*arrs, device=_FD_F_linalg_block_diag[0]):
+def linalg__block_diag(*arrs, device=_FD_F_linalg_block_diag[0]):
     """Create a block diagonal matrix from the given arrays (scipy.linalg.block_diag): each array is put below and
     right of the last, zeros elsewhere. A 1-D array is one row, a number a 1 by 1 block; arrays of more than two
     dimensions are stacks that broadcast. The arrays are given one by one in Python, as a list in other languages;
@@ -19915,6 +20112,9 @@ def block_diag(*arrs, device=_FD_F_linalg_block_diag[0]):
         The block diagonal matrix: as many rows and columns as the blocks together.
     """
     return _function_call(_F_linalg_block_diag, (('arrs', arrs),), (('device', device, _FD_F_linalg_block_diag[0]),))
+
+
+linalg__block_diag.__name__ = linalg__block_diag.__qualname__ = 'block_diag'
 
 _F_linalg_circulant = _Function('linalg.circulant', {})
 _FD_F_linalg_circulant = (None,)
@@ -21366,7 +21566,8 @@ def spectral_embedding(A, *, n_components=_FD_F_manifold_spectral_embedding[0], 
     ----------
     A : array (F32/F64)
         Data (affinity 'nearest_neighbors' / 'rbf') or a square affinity / distance matrix ('precomputed' /
-        'precomputed_nearest_neighbors': dense, or a CSR descriptor read as the member's COO triples).
+        'precomputed_nearest_neighbors': dense, or a CSR descriptor read as the member's COO triples). A precomputed
+        affinity that is not symmetric is averaged with its transpose, with a warning.
     n_components : int, default=8
         Dimension of the embedding (8 here, as cuML's).
     affinity : str, default='nearest_neighbors'
@@ -23996,9 +24197,11 @@ _FD_F_metrics_log_loss = (True, None, None)
 
 
 def log_loss(y_true, y_proba, *, normalize=_FD_F_metrics_log_loss[0], sample_weight=None, labels=None, numeric_mode=_FD_F_metrics_log_loss[1], device=_FD_F_metrics_log_loss[2]):
-    """Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets). The
-    columns of y_proba follow the classes in sorted order, whatever order `labels` lists them in; one column is the
-    probability of the greater of two classes.
+    """Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss). y_true is one label a sample, or
+    for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label. The columns of
+    y_proba follow the classes in sorted order, whatever order `labels` lists them in; one column is the probability
+    of the greater of two classes. Probabilities are read as float32 and clipped to [2**-23, 1 - 2**-23], as
+    scikit-learn clips float32 ones.
 
     Parameters
     ----------
@@ -24021,7 +24224,7 @@ def log_loss(y_true, y_proba, *, normalize=_FD_F_metrics_log_loss[0], sample_wei
     -------
     its output
     loss : F64
-        The log loss.
+        The log loss (a float). A UserWarning notice when the rows of y_proba do not sum to one.
     """
     return _function_call(_F_metrics_log_loss, (('y_true', y_true), ('y_proba', y_proba), ('sample_weight', sample_weight), ('labels', labels)), (('normalize', normalize, _FD_F_metrics_log_loss[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_log_loss[1]), ('device', device, _FD_F_metrics_log_loss[2])))
 
@@ -24030,7 +24233,8 @@ _FD_F_metrics_accuracy_score = (True, None, None)
 
 
 def accuracy_score(y_true, y_pred, *, normalize=_FD_F_metrics_accuracy_score[0], sample_weight=None, numeric_mode=_FD_F_metrics_accuracy_score[1], device=_FD_F_metrics_accuracy_score[2]):
-    """Fraction (or count) of correct labels (scikit-learn's accuracy_score).
+    """Fraction (or count) of correct labels (scikit-learn's accuracy_score). Multilabel targets are two matrices of
+    samples x labels of 0 and 1: a sample is correct when every label of it is.
 
     Parameters
     ----------
@@ -24053,7 +24257,7 @@ def accuracy_score(y_true, y_pred, *, normalize=_FD_F_metrics_accuracy_score[0],
     its output
     score : entry
         The accuracy (a float); with normalize=False the match count (Python's int: int64, unweighted integer or str
-        labels; a float for float labels) or the summed weight (a float).
+        labels; a float for float labels and multilabel targets) or the summed weight (a float).
     """
     return _function_call(_F_metrics_accuracy_score, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('normalize', normalize, _FD_F_metrics_accuracy_score[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_accuracy_score[1]), ('device', device, _FD_F_metrics_accuracy_score[2])))
 
@@ -24095,7 +24299,7 @@ _FD_F_metrics_precision_score = (1, 'binary', 'warn', None, None)
 
 
 def precision_score(y_true, y_pred, *, labels=None, pos_label=_FD_F_metrics_precision_score[0], average=_FD_F_metrics_precision_score[1], sample_weight=None, zero_division=_FD_F_metrics_precision_score[2], numeric_mode=_FD_F_metrics_precision_score[3], device=_FD_F_metrics_precision_score[4]):
-    """Precision (scikit-learn's precision_score).
+    """Precision (scikit-learn's precision_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
 
     Parameters
     ----------
@@ -24110,7 +24314,8 @@ def precision_score(y_true, y_pred, *, labels=None, pos_label=_FD_F_metrics_prec
     pos_label : int or bool or str or None, default=1
         The positive class of average='binary' (an int or a str, as the labels).
     average : str or None, default='binary'
-        'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel).
+        'binary', 'micro', 'macro', 'weighted' or None (the per-label values); of targets given as a matrix of
+        samples x labels also 'samples', the mean of the samples' own scores.
     zero_division : str or int or float, default='warn'
         The value of a zero denominator: 'warn' (0 and a warning), 0 or 1 (np.nan too with sample_weight).
     numeric_mode : str or None, default=None
@@ -24133,7 +24338,7 @@ _FD_F_metrics_recall_score = (1, 'binary', 'warn', None, None)
 
 
 def recall_score(y_true, y_pred, *, labels=None, pos_label=_FD_F_metrics_recall_score[0], average=_FD_F_metrics_recall_score[1], sample_weight=None, zero_division=_FD_F_metrics_recall_score[2], numeric_mode=_FD_F_metrics_recall_score[3], device=_FD_F_metrics_recall_score[4]):
-    """Recall (scikit-learn's recall_score).
+    """Recall (scikit-learn's recall_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
 
     Parameters
     ----------
@@ -24148,7 +24353,8 @@ def recall_score(y_true, y_pred, *, labels=None, pos_label=_FD_F_metrics_recall_
     pos_label : int or bool or str or None, default=1
         The positive class of average='binary' (an int or a str, as the labels).
     average : str or None, default='binary'
-        'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel).
+        'binary', 'micro', 'macro', 'weighted' or None (the per-label values); of targets given as a matrix of
+        samples x labels also 'samples', the mean of the samples' own scores.
     zero_division : str or int or float, default='warn'
         The value of a zero denominator: 'warn' (0 and a warning), 0 or 1 (np.nan too with sample_weight).
     numeric_mode : str or None, default=None
@@ -24170,7 +24376,7 @@ _FD_F_metrics_f1_score = (1, 'binary', 'warn', None, None)
 
 
 def f1_score(y_true, y_pred, *, labels=None, pos_label=_FD_F_metrics_f1_score[0], average=_FD_F_metrics_f1_score[1], sample_weight=None, zero_division=_FD_F_metrics_f1_score[2], numeric_mode=_FD_F_metrics_f1_score[3], device=_FD_F_metrics_f1_score[4]):
-    """F1 score (scikit-learn's f1_score).
+    """F1 score (scikit-learn's f1_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
 
     Parameters
     ----------
@@ -24185,7 +24391,8 @@ def f1_score(y_true, y_pred, *, labels=None, pos_label=_FD_F_metrics_f1_score[0]
     pos_label : int or bool or str or None, default=1
         The positive class of average='binary' (an int or a str, as the labels).
     average : str or None, default='binary'
-        'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel).
+        'binary', 'micro', 'macro', 'weighted' or None (the per-label values); of targets given as a matrix of
+        samples x labels also 'samples', the mean of the samples' own scores.
     zero_division : str or int or float, default='warn'
         The value of a zero denominator: 'warn' (0 and a warning), 0 or 1 (np.nan too with sample_weight).
     numeric_mode : str or None, default=None
@@ -24207,7 +24414,8 @@ _FD_F_metrics_roc_auc_score = ('macro', None, 'raise', None, None)
 
 
 def roc_auc_score(y_true, y_score, *, average=_FD_F_metrics_roc_auc_score[0], sample_weight=None, max_fpr=_FD_F_metrics_roc_auc_score[1], multi_class=_FD_F_metrics_roc_auc_score[2], labels=None, numeric_mode=_FD_F_metrics_roc_auc_score[3], device=_FD_F_metrics_roc_auc_score[4]):
-    """Area under the ROC curve (scikit-learn's roc_auc_score).
+    """Area under the ROC curve (scikit-learn's roc_auc_score). y_true is one label a sample, or for multilabel targets
+    a matrix of samples x labels of 0 and 1 beside one score a label.
 
     Parameters
     ----------
@@ -24221,9 +24429,10 @@ def roc_auc_score(y_true, y_score, *, average=_FD_F_metrics_roc_auc_score[0], sa
     sample_weight : array (F32), optional
         One weight per sample; None weighs every sample 1.
     average : str or None, default='macro'
-        'macro', 'micro' (ovr), 'weighted' or None (the per-class scores, ovr).
+        'macro', 'micro' (ovr), 'weighted' or None (the per-class scores, ovr); for multilabel targets over the
+        labels, or with 'samples' over the samples.
     max_fpr : float or None, default=None
-        The partial AUC's upper false positive rate (binary targets), in (0, 1].
+        The partial AUC's upper false positive rate (binary and multilabel targets), in (0, 1].
     multi_class : str, default='raise'
         'ovr' or 'ovo' for a multiclass target ('raise' refuses one; a binary target ignores it).
     numeric_mode : str or None, default=None
@@ -24236,9 +24445,9 @@ def roc_auc_score(y_true, y_score, *, average=_FD_F_metrics_roc_auc_score[0], sa
     its output
     score : F64
         The area under the ROC curve: a float (a binary target's too, whatever average; NaN with a one-class
-        notice), or with ovr and average=None the per-class floats. One notice 'Only one class is present in y_true.
-        ROC AUC score is not defined in that case.' (UndefinedMetricWarning) per class or class pair without both
-        labels.
+        notice), or with average=None the per-class (ovr) or per-label floats. One notice 'Only one class is present
+        in y_true. ROC AUC score is not defined in that case.' (UndefinedMetricWarning) per class, class pair or
+        label without both classes (one for average='samples').
     """
     return _function_call(_F_metrics_roc_auc_score, (('y_true', y_true), ('y_score', y_score), ('sample_weight', sample_weight), ('labels', labels)), (('average', average, _FD_F_metrics_roc_auc_score[0]), ('max_fpr', max_fpr, _FD_F_metrics_roc_auc_score[1]), ('multi_class', multi_class, _FD_F_metrics_roc_auc_score[2]), ('numeric_mode', numeric_mode, _FD_F_metrics_roc_auc_score[3]), ('device', device, _FD_F_metrics_roc_auc_score[4])))
 
@@ -24508,10 +24717,10 @@ def rand_score(labels_true, labels_pred, *, device=_FD_F_metrics_rand_score[0]):
     return _function_call(_F_metrics_rand_score, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('device', device, _FD_F_metrics_rand_score[0]),))
 
 _F_metrics_silhouette_samples = _Function('metrics.silhouette_samples', {})
-_FD_F_metrics_silhouette_samples = ('euclidean', None, None)
+_FD_F_metrics_silhouette_samples = ('euclidean', None, None, None)
 
 
-def silhouette_samples(X, labels, *, metric=_FD_F_metrics_silhouette_samples[0], chunksize=_FD_F_metrics_silhouette_samples[1], device=_FD_F_metrics_silhouette_samples[2]):
+def silhouette_samples(X, labels, *, metric=_FD_F_metrics_silhouette_samples[0], p=_FD_F_metrics_silhouette_samples[1], w=None, V=None, VI=None, chunksize=_FD_F_metrics_silhouette_samples[2], device=_FD_F_metrics_silhouette_samples[3]):
     """Silhouette coefficient of each sample (scikit-learn's silhouette_samples).
 
     Parameters
@@ -24520,8 +24729,24 @@ def silhouette_samples(X, labels, *, metric=_FD_F_metrics_silhouette_samples[0],
         The samples the labels belong to, one row each.
     labels : array (labels)
         The cluster of each sample.
+    w : array (F32), optional
+        The weight of each column of X, for the metrics that take weights (every one but 'seuclidean',
+        'mahalanobis', 'haversine' and 'precomputed'). None: no weights.
+    V : array (F32), optional
+        The variance of each column, for 'seuclidean'. None: the variances of the scored rows (ddof 1).
+    VI : array (F32), optional
+        The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of the scored rows
+        (ddof 1).
     metric : str, default='euclidean'
-        'euclidean' (or 'l2', the same distance).
+        The distance between two rows of X, by scikit-learn's names: 'euclidean' (the default; 'l2' the same),
+        'sqeuclidean', 'cityblock' ('l1', 'manhattan'), 'chebyshev', 'minkowski', 'cosine', 'correlation',
+        'canberra', 'braycurtis', 'seuclidean', 'mahalanobis', 'hamming' ('matching'), 'jaccard', 'dice',
+        'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'haversine' or 'nan_euclidean' (X holds no NaN, so it
+        is 'euclidean'); or 'precomputed': X is the square matrix of the distances, not negative, with a zero
+        diagonal. 'seuclidean', 'mahalanobis' and every metric given w hold the n x n distances in memory; the
+        others do not.
+    p : int or float or None, default=None
+        The power of 'minkowski', above 0 (None: 2). Refused with any other metric.
     chunksize : int or None, default=None
         Rows per distance block (None: 40000).
     device : str or None, default=None
@@ -24533,13 +24758,13 @@ def silhouette_samples(X, labels, *, metric=_FD_F_metrics_silhouette_samples[0],
     samples : F32
         The silhouette coefficient of each row (float32).
     """
-    return _function_call(_F_metrics_silhouette_samples, (('X', X), ('labels', labels)), (('metric', metric, _FD_F_metrics_silhouette_samples[0]), ('chunksize', chunksize, _FD_F_metrics_silhouette_samples[1]), ('device', device, _FD_F_metrics_silhouette_samples[2])))
+    return _function_call(_F_metrics_silhouette_samples, (('X', X), ('labels', labels), ('w', w), ('V', V), ('VI', VI)), (('metric', metric, _FD_F_metrics_silhouette_samples[0]), ('p', p, _FD_F_metrics_silhouette_samples[1]), ('chunksize', chunksize, _FD_F_metrics_silhouette_samples[2]), ('device', device, _FD_F_metrics_silhouette_samples[3])))
 
 _F_metrics_silhouette_score = _Function('metrics.silhouette_score', {})
-_FD_F_metrics_silhouette_score = ('euclidean', None, None, None, None)
+_FD_F_metrics_silhouette_score = ('euclidean', None, None, None, None, None)
 
 
-def silhouette_score(X, labels, *, metric=_FD_F_metrics_silhouette_score[0], sample_size=_FD_F_metrics_silhouette_score[1], random_state=_FD_F_metrics_silhouette_score[2], chunksize=_FD_F_metrics_silhouette_score[3], device=_FD_F_metrics_silhouette_score[4]):
+def silhouette_score(X, labels, *, metric=_FD_F_metrics_silhouette_score[0], sample_size=_FD_F_metrics_silhouette_score[1], random_state=_FD_F_metrics_silhouette_score[2], p=_FD_F_metrics_silhouette_score[3], w=None, V=None, VI=None, chunksize=_FD_F_metrics_silhouette_score[4], device=_FD_F_metrics_silhouette_score[5]):
     """Mean silhouette coefficient (scikit-learn's silhouette_score).
 
     Parameters
@@ -24548,12 +24773,33 @@ def silhouette_score(X, labels, *, metric=_FD_F_metrics_silhouette_score[0], sam
         The samples the labels belong to, one row each.
     labels : array (labels)
         The cluster of each sample.
+    w : array (F32), optional
+        The weight of each column of X, for the metrics that take weights (every one but 'seuclidean',
+        'mahalanobis', 'haversine' and 'precomputed'). None: no weights.
+    V : array (F32), optional
+        The variance of each column, for 'seuclidean'. None: the variances of the scored rows (ddof 1).
+    VI : array (F32), optional
+        The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of the scored rows
+        (ddof 1).
     metric : str, default='euclidean'
-        'euclidean' (or 'l2', the same distance).
+        The distance between two rows of X, by scikit-learn's names: 'euclidean' (the default; 'l2' the same),
+        'sqeuclidean', 'cityblock' ('l1', 'manhattan'), 'chebyshev', 'minkowski', 'cosine', 'correlation',
+        'canberra', 'braycurtis', 'seuclidean', 'mahalanobis', 'hamming' ('matching'), 'jaccard', 'dice',
+        'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'haversine' or 'nan_euclidean' (X holds no NaN, so it
+        is 'euclidean'); or 'precomputed': X is the square matrix of the distances, not negative, with a zero
+        diagonal. 'seuclidean', 'mahalanobis' and every metric given w hold the n x n distances in memory; the
+        others do not.
     sample_size : int or None, default=None
-        Must be None: subsample X yourself.
-    random_state : int or None, default=None
-        Must be None: subsample X yourself.
+        Score this many rows drawn without replacement (all of them where X has fewer), the rows that
+        resample.resample(X, labels, replace=False, n_samples=sample_size, random_state=random_state) draws. None
+        (the default): every row.
+    random_state : int or None or estimator, default=None
+        The seed of the drawn sample. None is a fixed seed (0), so a call always answers the same, where
+        scikit-learn draws anew; a seed draws other rows than scikit-learn's generator does. Also takes a
+        `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible
+        sequence.
+    p : int or float or None, default=None
+        The power of 'minkowski', above 0 (None: 2). Refused with any other metric.
     chunksize : int or None, default=None
         Rows per distance block (None: 40000).
     device : str or None, default=None
@@ -24565,7 +24811,7 @@ def silhouette_score(X, labels, *, metric=_FD_F_metrics_silhouette_score[0], sam
     score : F64
         The mean silhouette coefficient.
     """
-    return _function_call(_F_metrics_silhouette_score, (('X', X), ('labels', labels)), (('metric', metric, _FD_F_metrics_silhouette_score[0]), ('sample_size', sample_size, _FD_F_metrics_silhouette_score[1]), ('random_state', random_state, _FD_F_metrics_silhouette_score[2]), ('chunksize', chunksize, _FD_F_metrics_silhouette_score[3]), ('device', device, _FD_F_metrics_silhouette_score[4])))
+    return _function_call(_F_metrics_silhouette_score, (('X', X), ('labels', labels), ('w', w), ('V', V), ('VI', VI)), (('metric', metric, _FD_F_metrics_silhouette_score[0]), ('sample_size', sample_size, _FD_F_metrics_silhouette_score[1]), ('random_state', random_state, _FD_F_metrics_silhouette_score[2]), ('p', p, _FD_F_metrics_silhouette_score[3]), ('chunksize', chunksize, _FD_F_metrics_silhouette_score[4]), ('device', device, _FD_F_metrics_silhouette_score[5])))
 
 _F_metrics_v_measure_score = _Function('metrics.v_measure_score', {})
 _FD_F_metrics_v_measure_score = (1.0, None)
@@ -24700,10 +24946,11 @@ def classification_report(y_true, y_pred, *, labels=None, target_names=None, sam
         widths, digits=, the support column, the accuracy / micro avg, macro avg and weighted avg rows).
         output_dict=True: the report as a dict: one entry per row label (target_names as str, or str(label)), then
         'accuracy' (a float; 'micro avg' instead when labels leave out a present label), 'macro avg' and 'weighted
-        avg', each row a dict of 'precision', 'recall', 'f1-score' and 'support' (an int, a float with
-        sample_weight). Notices (zero_division='warn'): the per-label, then the accuracy / micro, macro and weighted
-        rows' 'Precision / Recall / F-score is ill-defined and being set to 0.0 in labels with no predicted/true
-        samples. Use `zero_division` parameter to control this behavior.' (UndefinedMetricWarning), in that order.
+        avg' (and 'samples avg' for multilabel targets, whose rows are the column numbers), each row a dict of
+        'precision', 'recall', 'f1-score' and 'support' (an int, a float with sample_weight). Notices
+        (zero_division='warn'): the per-label, then the accuracy / micro, macro and weighted rows' 'Precision /
+        Recall / F-score is ill-defined and being set to 0.0 in labels with no predicted/true samples. Use
+        `zero_division` parameter to control this behavior.' (UndefinedMetricWarning), in that order.
     """
     return _function_call(_F_metrics_classification_report, (('y_true', y_true), ('y_pred', y_pred), ('labels', labels), ('target_names', target_names), ('sample_weight', sample_weight)), (('digits', digits, _FD_F_metrics_classification_report[0]), ('output_dict', output_dict, _FD_F_metrics_classification_report[1]), ('zero_division', zero_division, _FD_F_metrics_classification_report[2]), ('numeric_mode', numeric_mode, _FD_F_metrics_classification_report[3]), ('device', device, _FD_F_metrics_classification_report[4])))
 
@@ -24749,7 +24996,7 @@ _FD_F_metrics_fbeta_score = (1, 'binary', 'warn', None, None)
 
 
 def fbeta_score(y_true, y_pred, *, beta, labels=None, pos_label=_FD_F_metrics_fbeta_score[0], average=_FD_F_metrics_fbeta_score[1], sample_weight=None, zero_division=_FD_F_metrics_fbeta_score[2], numeric_mode=_FD_F_metrics_fbeta_score[3], device=_FD_F_metrics_fbeta_score[4]):
-    """F-beta score (scikit-learn's fbeta_score).
+    """F-beta score (scikit-learn's fbeta_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
 
     Parameters
     ----------
@@ -24766,7 +25013,8 @@ def fbeta_score(y_true, y_pred, *, beta, labels=None, pos_label=_FD_F_metrics_fb
     pos_label : int or bool or str or None, default=1
         The positive class of average='binary'.
     average : str or None, default='binary'
-        'binary', 'micro', 'macro', 'weighted' or None; 'samples' is refused (multilabel).
+        'binary', 'micro', 'macro', 'weighted' or None; of targets given as a matrix of samples x labels also
+        'samples', the mean of the samples' own scores.
     zero_division : str or int or float, default='warn'
         The value of a zero denominator: 'warn', 0.0, 1.0 or np.nan.
     numeric_mode : str or None, default=None
@@ -24788,7 +25036,8 @@ _FD_F_metrics_hamming_loss = (None, None)
 
 
 def hamming_loss(y_true, y_pred, *, sample_weight=None, numeric_mode=_FD_F_metrics_hamming_loss[0], device=_FD_F_metrics_hamming_loss[1]):
-    """Fraction of wrong labels (scikit-learn's hamming_loss).
+    """Fraction of wrong labels (scikit-learn's hamming_loss). Multilabel targets are two matrices of samples x labels
+    of 0 and 1, of which every cell is counted.
 
     Parameters
     ----------
@@ -24816,7 +25065,8 @@ _FD_F_metrics_jaccard_score = (1, 'binary', 'warn', None, None)
 
 
 def jaccard_score(y_true, y_pred, *, labels=None, pos_label=_FD_F_metrics_jaccard_score[0], average=_FD_F_metrics_jaccard_score[1], sample_weight=None, zero_division=_FD_F_metrics_jaccard_score[2], numeric_mode=_FD_F_metrics_jaccard_score[3], device=_FD_F_metrics_jaccard_score[4]):
-    """Jaccard similarity coefficient (scikit-learn's jaccard_score).
+    """Jaccard similarity coefficient (scikit-learn's jaccard_score). Multilabel targets are two matrices of samples x
+    labels of 0 and 1.
 
     Parameters
     ----------
@@ -24831,7 +25081,8 @@ def jaccard_score(y_true, y_pred, *, labels=None, pos_label=_FD_F_metrics_jaccar
     pos_label : int or bool or str or None, default=1
         The positive class of average='binary'.
     average : str or None, default='binary'
-        'binary', 'micro', 'macro', 'weighted' or None; 'samples' is refused (multilabel).
+        'binary', 'micro', 'macro', 'weighted' or None; of targets given as a matrix of samples x labels also
+        'samples', the mean of the samples' own scores.
     zero_division : str or int or float, default='warn'
         The value of a zero denominator: 'warn', 0.0, 1.0 or np.nan.
     numeric_mode : str or None, default=None
@@ -24882,7 +25133,8 @@ _FD_F_metrics_multilabel_confusion_matrix = (False, None, None)
 
 
 def multilabel_confusion_matrix(y_true, y_pred, *, sample_weight=None, labels=None, samplewise=_FD_F_metrics_multilabel_confusion_matrix[0], numeric_mode=_FD_F_metrics_multilabel_confusion_matrix[1], device=_FD_F_metrics_multilabel_confusion_matrix[2]):
-    """Per-label one-vs-rest 2 x 2 confusion matrices (scikit-learn's multilabel_confusion_matrix, 1-D targets).
+    """Per-label one-vs-rest 2 x 2 confusion matrices (scikit-learn's multilabel_confusion_matrix). Multilabel targets
+    are two matrices of samples x labels of 0 and 1, counted by label or, with samplewise=True, by sample.
 
     Parameters
     ----------
@@ -24895,7 +25147,7 @@ def multilabel_confusion_matrix(y_true, y_pred, *, sample_weight=None, labels=No
     labels : array (labels), optional
         The labels to use, in this order; None takes the labels found in the data, sorted.
     samplewise : bool, default=False
-        True is refused (multilabel targets).
+        True: one matrix a sample of multilabel targets (refused for labels in one column); False: one a label.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -24905,7 +25157,8 @@ def multilabel_confusion_matrix(y_true, y_pred, *, sample_weight=None, labels=No
     -------
     its output
     matrix : entry
-        The k x 2 x 2 matrices [[tn, fp], [fn, tp]] (rank 3; int64, float64 with sample_weight).
+        The k x 2 x 2 matrices [[tn, fp], [fn, tp]] (rank 3; int64, float64 with sample_weight), k the labels or,
+        samplewise, the samples.
     """
     return _function_call(_F_metrics_multilabel_confusion_matrix, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight), ('labels', labels)), (('samplewise', samplewise, _FD_F_metrics_multilabel_confusion_matrix[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_multilabel_confusion_matrix[1]), ('device', device, _FD_F_metrics_multilabel_confusion_matrix[2])))
 
@@ -24914,7 +25167,8 @@ _FD_F_metrics_precision_recall_fscore_support = (1.0, 1, None, ('precision', 're
 
 
 def precision_recall_fscore_support(y_true, y_pred, *, beta=_FD_F_metrics_precision_recall_fscore_support[0], labels=None, pos_label=_FD_F_metrics_precision_recall_fscore_support[1], average=_FD_F_metrics_precision_recall_fscore_support[2], warn_for=_FD_F_metrics_precision_recall_fscore_support[3], sample_weight=None, zero_division=_FD_F_metrics_precision_recall_fscore_support[4], numeric_mode=_FD_F_metrics_precision_recall_fscore_support[5], device=_FD_F_metrics_precision_recall_fscore_support[6]):
-    """Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support).
+    """Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support). Multilabel targets are
+    two matrices of samples x labels of 0 and 1.
 
     Parameters
     ----------
@@ -24931,7 +25185,8 @@ def precision_recall_fscore_support(y_true, y_pred, *, beta=_FD_F_metrics_precis
     pos_label : int or bool or str or None, default=1
         The positive class of average='binary'.
     average : str or None, default=None
-        None (the per-label arrays), 'binary', 'micro', 'macro' or 'weighted'; 'samples' is refused (multilabel).
+        None (the per-label arrays), 'binary', 'micro', 'macro' or 'weighted'; of targets given as a matrix of
+        samples x labels also 'samples', the mean of the samples' own scores.
     warn_for : str or tuple or list, default=None
         The metrics whose zero-division warning is raised ('precision', 'recall', 'f-score').
     zero_division : str or int or float, default='warn'
@@ -24962,7 +25217,8 @@ _FD_F_metrics_zero_one_loss = (True, None, None)
 
 
 def zero_one_loss(y_true, y_pred, *, normalize=_FD_F_metrics_zero_one_loss[0], sample_weight=None, numeric_mode=_FD_F_metrics_zero_one_loss[1], device=_FD_F_metrics_zero_one_loss[2]):
-    """Fraction (or count) of misclassifications (scikit-learn's zero_one_loss).
+    """Fraction (or count) of misclassifications (scikit-learn's zero_one_loss). Multilabel targets are two matrices of
+    samples x labels of 0 and 1: a sample is wrong when any label of it is.
 
     Parameters
     ----------
@@ -24984,8 +25240,8 @@ def zero_one_loss(y_true, y_pred, *, normalize=_FD_F_metrics_zero_one_loss[0], s
     -------
     its output
     loss : entry
-        The zero-one loss (a float); with normalize=False the misclassified count (Python's int: int64, unweighted)
-        or their summed weight (a float).
+        The zero-one loss (a float); with normalize=False the misclassified count (Python's int: int64, unweighted;
+        a float for multilabel targets) or their summed weight (a float).
     """
     return _function_call(_F_metrics_zero_one_loss, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('normalize', normalize, _FD_F_metrics_zero_one_loss[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_zero_one_loss[1]), ('device', device, _FD_F_metrics_zero_one_loss[2])))
 
@@ -24994,7 +25250,8 @@ _FD_F_metrics_average_precision_score = ('macro', 1, None, None)
 
 
 def average_precision_score(y_true, y_score, *, average=_FD_F_metrics_average_precision_score[0], pos_label=_FD_F_metrics_average_precision_score[1], sample_weight=None, numeric_mode=_FD_F_metrics_average_precision_score[2], device=_FD_F_metrics_average_precision_score[3]):
-    """Average precision from prediction scores (scikit-learn's average_precision_score).
+    """Average precision from prediction scores (scikit-learn's average_precision_score). y_true is one label a sample,
+    or for multilabel targets a matrix of samples x labels of 0 and 1 beside one score a label.
 
     Parameters
     ----------
@@ -25006,9 +25263,10 @@ def average_precision_score(y_true, y_score, *, average=_FD_F_metrics_average_pr
     sample_weight : array (F32), optional
         One weight per sample; None weighs every sample 1.
     average : str or None, default='macro'
-        'macro', 'micro', 'weighted' or None (the per-class scores) for a multiclass target.
+        'macro', 'micro', 'weighted' or None over the classes or labels, or 'samples' over the samples; a binary
+        target ignores it.
     pos_label : int or float or bool or str or None, default=1
-        The positive class of a binary target (1 for a multiclass one).
+        The positive class of a binary target (1 for a multiclass or multilabel one).
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -25019,7 +25277,8 @@ def average_precision_score(y_true, y_score, *, average=_FD_F_metrics_average_pr
     its output
     score : F64
         The average precision: a float (a binary target's too, whatever average), or with average=None on a
-        multiclass target the per-class floats.
+        multiclass or multilabel target one float a class or label. One UserWarning notice a label no sample holds,
+        whose score is 0.
     """
     return _function_call(_F_metrics_average_precision_score, (('y_true', y_true), ('y_score', y_score), ('sample_weight', sample_weight)), (('average', average, _FD_F_metrics_average_precision_score[0]), ('pos_label', pos_label, _FD_F_metrics_average_precision_score[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_average_precision_score[2]), ('device', device, _FD_F_metrics_average_precision_score[3])))
 
@@ -25064,7 +25323,8 @@ _FD_F_metrics_brier_score_loss = (None, 'auto', None, None)
 
 
 def brier_score_loss(y_true, y_proba, *, sample_weight=None, pos_label=_FD_F_metrics_brier_score_loss[0], labels=None, scale_by_half=_FD_F_metrics_brier_score_loss[1], numeric_mode=_FD_F_metrics_brier_score_loss[2], device=_FD_F_metrics_brier_score_loss[3]):
-    """Brier score of probabilistic predictions (scikit-learn's brier_score_loss).
+    """Brier score of probabilistic predictions (scikit-learn's brier_score_loss). y_true is one label a sample, or for
+    multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label.
 
     Parameters
     ----------
@@ -25077,7 +25337,8 @@ def brier_score_loss(y_true, y_proba, *, sample_weight=None, pos_label=_FD_F_met
     labels : array (labels), optional
         The labels to use, in this order; None takes the labels found in the data, sorted.
     pos_label : int or bool or str or None, default=None
-        The positive class of one-column probabilities (None: 1 for {0, 1} / {-1, 1} targets, else the last class).
+        The positive class of one-column probabilities (None: 1 for {0, 1} / {-1, 1} targets, else the greater
+        number; text labels need it given).
     scale_by_half : str or bool, default='auto'
         'auto' (halve for one or two columns), or a bool.
     numeric_mode : str or None, default=None
@@ -25089,7 +25350,7 @@ def brier_score_loss(y_true, y_proba, *, sample_weight=None, pos_label=_FD_F_met
     -------
     its output
     loss : F64
-        The Brier score.
+        The Brier score (a float). A UserWarning notice when the rows of y_proba do not sum to one.
     """
     return _function_call(_F_metrics_brier_score_loss, (('y_true', y_true), ('y_proba', y_proba), ('sample_weight', sample_weight), ('labels', labels)), (('pos_label', pos_label, _FD_F_metrics_brier_score_loss[0]), ('scale_by_half', scale_by_half, _FD_F_metrics_brier_score_loss[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_brier_score_loss[2]), ('device', device, _FD_F_metrics_brier_score_loss[3])))
 
@@ -25098,7 +25359,8 @@ _FD_F_metrics_d2_brier_score = (None, None, None)
 
 
 def d2_brier_score(y_true, y_proba, *, sample_weight=None, pos_label=_FD_F_metrics_d2_brier_score[0], labels=None, numeric_mode=_FD_F_metrics_d2_brier_score[1], device=_FD_F_metrics_d2_brier_score[2]):
-    """D^2 of the Brier score (scikit-learn's d2_brier_score).
+    """D^2 of the Brier score (scikit-learn's d2_brier_score). y_true is one label a sample, or for multilabel targets
+    a matrix of samples x labels of 0 and 1 beside one probability a label.
 
     Parameters
     ----------
@@ -25111,7 +25373,7 @@ def d2_brier_score(y_true, y_proba, *, sample_weight=None, pos_label=_FD_F_metri
     labels : array (labels), optional
         The labels to use, in this order; None takes the labels found in the data, sorted.
     pos_label : int or bool or str or None, default=None
-        The positive class of one-column probabilities.
+        The positive class of one-column probabilities (None as for brier_score_loss).
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -25131,7 +25393,8 @@ _FD_F_metrics_d2_log_loss_score = (None, None)
 
 
 def d2_log_loss_score(y_true, y_proba=None, *, sample_weight=None, labels=None, numeric_mode=_FD_F_metrics_d2_log_loss_score[0], device=_FD_F_metrics_d2_log_loss_score[1]):
-    """D^2 of the log loss (scikit-learn's d2_log_loss_score).
+    """D^2 of the log loss (scikit-learn's d2_log_loss_score). y_true is one label a sample, or for multilabel targets
+    a matrix of samples x labels of 0 and 1 beside one probability a label.
 
     Parameters
     ----------
@@ -26487,7 +26750,8 @@ def train_test_split(*arrays, test_size=_FD_F_model_selection_train_test_split[0
     Parameters
     ----------
     *arrays : arrays, each a positional argument (F32/F64/I32/I64)
-        The arrays to split, in order; every array has the same rows and is split in its own dtype and rank.
+        The arrays to split, in order; every array has the same rows and is split in its own dtype and rank. The
+        rows of an array in device memory are gathered there.
     stratify : array (F32/F64/I32/I64/labels), optional
         Class labels to stratify by (numbers, or texts), one per row, or several columns of them: each distinct row
         is then one class; requires shuffle=True.
@@ -26528,8 +26792,9 @@ def scorer_call(scoring, estimator, X, y, sample_weight=None, *, device=_FD_F_mo
     ----------
     X : array (F32)
         The samples the estimator's response method is called on.
-    y : array (F32)
-        The true targets (labels or values) the metric compares the response with.
+    y : array (labels)
+        The true targets the metric compares the response with: labels (numbers or texts) or values, read as
+        float32.
     sample_weight : array (F32), optional
         Sample weights passed to the metric, or None.
     scoring : str or estimator
@@ -26543,12 +26808,12 @@ def scorer_call(scoring, estimator, X, y, sample_weight=None, *, device=_FD_F_mo
     -------
     its output
     score : F64
-        The scorer's value: the metric of the response against y, negated when the scorer's greater_is_better is
-        False.
+        The scorer's value (a float): the metric of the response against y, negated when the scorer's
+        greater_is_better is False. The metric's warnings are notices.
     """
     return _function_call(_F_model_selection_scorer_call, (('X', X), ('y', y), ('sample_weight', sample_weight)), (('scoring', scoring, _REQUIRED), ('estimator', estimator, _REQUIRED), ('device', device, _FD_F_model_selection_scorer_call[0])))
 
-_F_model_selection_cross_val_score = _Function('model_selection.cross_val_score', {}, result_object=True)
+_F_model_selection_cross_val_score = _Function('model_selection.cross_val_score', {}, result_object=True, json_text=('params',))
 _FD_F_model_selection_cross_val_score = (None, None, None, 0, None, '2*n_jobs', (float('nan')), None, None)
 
 
@@ -26577,8 +26842,11 @@ def cross_val_score(estimator, X, y, *, groups=None, scoring=_FD_F_model_selecti
     verbose : int, default=0
         Accepted for scikit-learn compatibility; nothing is printed.
     params : dict or None, default=None
-        scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is
-        refused; groups is given by name.
+        What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's
+        fit reads its training rows'. The scores are not weighted. A Pipeline as the estimator takes its steps' own,
+        {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on
+        to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises
+        TypeError.
     pre_dispatch : str or int, default='2*n_jobs'
         Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
     error_score : str or float or None, default=None
@@ -26600,7 +26868,7 @@ def cross_val_score(estimator, X, y, *, groups=None, scoring=_FD_F_model_selecti
     """
     return _function_call(_F_model_selection_cross_val_score, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('scoring', scoring, _FD_F_model_selection_cross_val_score[0]), ('cv', cv, _FD_F_model_selection_cross_val_score[1]), ('n_jobs', n_jobs, _FD_F_model_selection_cross_val_score[2]), ('verbose', verbose, _FD_F_model_selection_cross_val_score[3]), ('params', params, _FD_F_model_selection_cross_val_score[4]), ('pre_dispatch', pre_dispatch, _FD_F_model_selection_cross_val_score[5]), ('error_score', error_score, _FD_F_model_selection_cross_val_score[6]), ('device', device, _FD_F_model_selection_cross_val_score[7]), ('devices', devices, _FD_F_model_selection_cross_val_score[8])))
 
-_F_model_selection_cross_validate = _Function('model_selection.cross_validate', {}, result_object=True, omits=('test_score', 'train_score'), list_outputs={'indices_train': 'indices_train.', 'indices_test': 'indices_test.'}, sizes_outputs=('estimator_family', 'indices_test_ends', 'indices_train_ends'), python_result='dict', forms={'estimator': {'state_family': 'estimator_family'}, 'indices_train': {'split_ends': True, 'python_in': ['indices', 'train']}, 'indices_test': {'split_ends': True, 'python_in': ['indices', 'test']}})
+_F_model_selection_cross_validate = _Function('model_selection.cross_validate', {}, result_object=True, omits=('test_score', 'train_score'), list_outputs={'indices_train': 'indices_train.', 'indices_test': 'indices_test.'}, sizes_outputs=('estimator_family', 'indices_test_ends', 'indices_train_ends'), json_text=('params',), python_result='dict', forms={'estimator': {'state_family': 'estimator_family'}, 'indices_train': {'split_ends': True, 'python_in': ['indices', 'train']}, 'indices_test': {'split_ends': True, 'python_in': ['indices', 'test']}})
 _FD_F_model_selection_cross_validate = (None, None, None, 0, None, '2*n_jobs', False, False, False, (float('nan')), None)
 
 
@@ -26628,8 +26896,11 @@ def cross_validate(estimator, X, y=None, *, groups=None, scoring=_FD_F_model_sel
     verbose : int, default=0
         Accepted for scikit-learn compatibility; nothing is printed.
     params : dict or None, default=None
-        scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is
-        refused; groups is given by name.
+        What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's
+        fit reads its training rows'. The scores are not weighted. A Pipeline as the estimator takes its steps' own,
+        {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on
+        to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises
+        TypeError.
     pre_dispatch : str or int, default='2*n_jobs'
         Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
     return_train_score : bool, default=False
@@ -26664,7 +26935,7 @@ def cross_validate(estimator, X, y=None, *, groups=None, scoring=_FD_F_model_sel
     """
     return _function_call(_F_model_selection_cross_validate, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('scoring', scoring, _FD_F_model_selection_cross_validate[0]), ('cv', cv, _FD_F_model_selection_cross_validate[1]), ('n_jobs', n_jobs, _FD_F_model_selection_cross_validate[2]), ('verbose', verbose, _FD_F_model_selection_cross_validate[3]), ('params', params, _FD_F_model_selection_cross_validate[4]), ('pre_dispatch', pre_dispatch, _FD_F_model_selection_cross_validate[5]), ('return_train_score', return_train_score, _FD_F_model_selection_cross_validate[6]), ('return_estimator', return_estimator, _FD_F_model_selection_cross_validate[7]), ('return_indices', return_indices, _FD_F_model_selection_cross_validate[8]), ('error_score', error_score, _FD_F_model_selection_cross_validate[9]), ('device', device, _FD_F_model_selection_cross_validate[10])))
 
-_F_model_selection_cross_val_predict = _Function('model_selection.cross_val_predict', {}, nested_outputs=('predictions',))
+_F_model_selection_cross_val_predict = _Function('model_selection.cross_val_predict', {}, json_text=('params',), nested_outputs=('predictions',))
 _FD_F_model_selection_cross_val_predict = (None, None, 0, None, '2*n_jobs', 'predict', None)
 
 
@@ -26689,8 +26960,10 @@ def cross_val_predict(estimator, X, y=None, *, groups=None, cv=_FD_F_model_selec
     verbose : int, default=0
         Accepted for scikit-learn compatibility; nothing is printed.
     params : dict or None, default=None
-        scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is
-        refused; groups is given by name.
+        What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's
+        fit reads its training rows'. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w},
+        and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its
+        scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError.
     pre_dispatch : str or int, default='2*n_jobs'
         Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
     method : str, default='predict'
@@ -26708,7 +26981,7 @@ def cross_val_predict(estimator, X, y=None, *, groups=None, cv=_FD_F_model_selec
     """
     return _function_call(_F_model_selection_cross_val_predict, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('cv', cv, _FD_F_model_selection_cross_val_predict[0]), ('n_jobs', n_jobs, _FD_F_model_selection_cross_val_predict[1]), ('verbose', verbose, _FD_F_model_selection_cross_val_predict[2]), ('params', params, _FD_F_model_selection_cross_val_predict[3]), ('pre_dispatch', pre_dispatch, _FD_F_model_selection_cross_val_predict[4]), ('method', method, _FD_F_model_selection_cross_val_predict[5]), ('device', device, _FD_F_model_selection_cross_val_predict[6])))
 
-_F_model_selection_validation_curve = _Function('model_selection.validation_curve', {'param_range': 'list|tuple|array'}, result_object=True, ints_exact=('param_range',))
+_F_model_selection_validation_curve = _Function('model_selection.validation_curve', {'param_range': 'list|tuple|array'}, result_object=True, json_text=('params',), ints_exact=('param_range',))
 _FD_F_model_selection_validation_curve = (None, None, None, 'all', 0, (float('nan')), None, None)
 
 
@@ -26743,8 +27016,11 @@ def validation_curve(estimator, X, y, *, param_name, param_range, groups=None, c
     error_score : str or float or None, default=None
         'raise', or a number recorded as a failed fit's score; not given: nan.
     params : dict or None, default=None
-        scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is
-        refused; groups is given by name.
+        What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's
+        fit reads its training rows'. The scores are not weighted. A Pipeline as the estimator takes its steps' own,
+        {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on
+        to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises
+        TypeError.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -26758,7 +27034,7 @@ def validation_curve(estimator, X, y, *, param_name, param_range, groups=None, c
     """
     return _function_call(_F_model_selection_validation_curve, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('param_name', param_name, _REQUIRED), ('param_range', param_range, _REQUIRED), ('cv', cv, _FD_F_model_selection_validation_curve[0]), ('scoring', scoring, _FD_F_model_selection_validation_curve[1]), ('n_jobs', n_jobs, _FD_F_model_selection_validation_curve[2]), ('pre_dispatch', pre_dispatch, _FD_F_model_selection_validation_curve[3]), ('verbose', verbose, _FD_F_model_selection_validation_curve[4]), ('error_score', error_score, _FD_F_model_selection_validation_curve[5]), ('params', params, _FD_F_model_selection_validation_curve[6]), ('device', device, _FD_F_model_selection_validation_curve[7])))
 
-_F_model_selection_learning_curve = _Function('model_selection.learning_curve', {'train_sizes': 'list|tuple|array'}, ints_exact=('train_sizes',))
+_F_model_selection_learning_curve = _Function('model_selection.learning_curve', {'train_sizes': 'list|tuple|array'}, json_text=('params',), ints_exact=('train_sizes',))
 _FD_F_model_selection_learning_curve = ((0.1, 0.325, 0.55, 0.775, 1.0), None, None, False, None, 'all', 0, False, None, (float('nan')), False, None, None)
 
 
@@ -26783,8 +27059,8 @@ def learning_curve(estimator, X, y, *, groups=None, train_sizes=_FD_F_model_sele
     scoring : str or estimator or None, default=None
         None, one scorer name, or a make_scorer specification.
     exploit_incremental_learning : bool, default=False
-        scikit-learn fits growing training sets with partial_fit when True. Not supported: True is refused; every
-        training size is fitted from scratch.
+        True fits each fold's training sizes with one estimator: partial_fit on the rows each size adds to the one
+        before it, and a score after each. The estimator needs partial_fit. False fits every size from scratch.
     n_jobs : int or None, default=None
         The most fits that run at once; None uses every core.
     pre_dispatch : str or int, default='all'
@@ -26802,8 +27078,11 @@ def learning_curve(estimator, X, y, *, groups=None, train_sizes=_FD_F_model_sele
     return_times : bool, default=False
         Also return the fits' and the test scores' seconds.
     params : dict or None, default=None
-        scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is
-        refused; groups is given by name.
+        What each fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fit reads its
+        training rows'. The scores are not weighted. A Pipeline as the estimator takes its steps' own,
+        {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on
+        to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises
+        TypeError.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -26823,7 +27102,7 @@ def learning_curve(estimator, X, y, *, groups=None, train_sizes=_FD_F_model_sele
     """
     return _function_call(_F_model_selection_learning_curve, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('train_sizes', train_sizes, _FD_F_model_selection_learning_curve[0]), ('cv', cv, _FD_F_model_selection_learning_curve[1]), ('scoring', scoring, _FD_F_model_selection_learning_curve[2]), ('exploit_incremental_learning', exploit_incremental_learning, _FD_F_model_selection_learning_curve[3]), ('n_jobs', n_jobs, _FD_F_model_selection_learning_curve[4]), ('pre_dispatch', pre_dispatch, _FD_F_model_selection_learning_curve[5]), ('verbose', verbose, _FD_F_model_selection_learning_curve[6]), ('shuffle', shuffle, _FD_F_model_selection_learning_curve[7]), ('random_state', random_state, _FD_F_model_selection_learning_curve[8]), ('error_score', error_score, _FD_F_model_selection_learning_curve[9]), ('return_times', return_times, _FD_F_model_selection_learning_curve[10]), ('params', params, _FD_F_model_selection_learning_curve[11]), ('device', device, _FD_F_model_selection_learning_curve[12])))
 
-_F_model_selection_permutation_test_score = _Function('model_selection.permutation_test_score', {}, result_object=True)
+_F_model_selection_permutation_test_score = _Function('model_selection.permutation_test_score', {}, result_object=True, json_text=('params',))
 _FD_F_model_selection_permutation_test_score = (None, 100, None, 0, 0, None, None, None)
 
 
@@ -26855,8 +27134,11 @@ def permutation_test_score(estimator, X, y, *, groups=None, cv=_FD_F_model_selec
     scoring : str or estimator or None, default=None
         None, one scorer name, or a make_scorer specification.
     params : dict or None, default=None
-        scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is
-        refused; groups is given by name.
+        What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's
+        fit reads its training rows'; a permuted target keeps the rows' weights. The scores are not weighted. A
+        Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for
+        sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups':
+        g} for its own splitter. Any other name raises TypeError.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -30016,7 +30298,7 @@ def sort_graph_by_row_values(graph, copy=_FD_F_neighbors_sort_graph_by_row_value
     return _function_call(_F_neighbors_sort_graph_by_row_values, (('graph', graph),), (('copy', copy, _FD_F_neighbors_sort_graph_by_row_values[0]), ('warn_when_not_sorted', warn_when_not_sorted, _FD_F_neighbors_sort_graph_by_row_values[1]), ('numeric_mode', numeric_mode, _FD_F_neighbors_sort_graph_by_row_values[2]), ('device', device, _FD_F_neighbors_sort_graph_by_row_values[3])))
 
 _F_neuralops_gcn_conv = _Function('neuralops.gcn_conv', {})
-_FD_F_neuralops_gcn_conv = (False, True, True, None)
+_FD_F_neuralops_gcn_conv = (False, None, True, None)
 
 
 def gcn_conv(x, edge_index, weight, bias=None, *, edge_weight=None, improved=_FD_F_neuralops_gcn_conv[0], add_self_loops=_FD_F_neuralops_gcn_conv[1], normalize=_FD_F_neuralops_gcn_conv[2], device=_FD_F_neuralops_gcn_conv[3]):
@@ -30036,8 +30318,9 @@ def gcn_conv(x, edge_index, weight, bias=None, *, edge_weight=None, improved=_FD
         (E,) or None.
     improved : bool, default=False
         Self loops of weight 2.
-    add_self_loops : bool, default=True
-        Add self loops (with normalize).
+    add_self_loops : bool or None, default=None
+        Add the self loops that are missing before normalizing. None: with normalize, and not without. True with
+        normalize=False is refused.
     normalize : bool, default=True
         The symmetric normalisation.
     device : str or None, default=None
@@ -30052,7 +30335,7 @@ def gcn_conv(x, edge_index, weight, bias=None, *, edge_weight=None, improved=_FD
     return _function_call(_F_neuralops_gcn_conv, (('x', x), ('edge_index', edge_index), ('weight', weight), ('bias', bias), ('edge_weight', edge_weight)), (('improved', improved, _FD_F_neuralops_gcn_conv[0]), ('add_self_loops', add_self_loops, _FD_F_neuralops_gcn_conv[1]), ('normalize', normalize, _FD_F_neuralops_gcn_conv[2]), ('device', device, _FD_F_neuralops_gcn_conv[3])))
 
 _F_neuralops_gcn_conv_backward = _Function('neuralops.gcn_conv_backward', {}, forms={'grad_bias': {'optional': True}})
-_FD_F_neuralops_gcn_conv_backward = (True, False, True, True, None)
+_FD_F_neuralops_gcn_conv_backward = (True, False, None, True, None)
 
 
 def gcn_conv_backward(grad_out, x, edge_index, weight, *, bias=_FD_F_neuralops_gcn_conv_backward[0], edge_weight=None, improved=_FD_F_neuralops_gcn_conv_backward[1], add_self_loops=_FD_F_neuralops_gcn_conv_backward[2], normalize=_FD_F_neuralops_gcn_conv_backward[3], device=_FD_F_neuralops_gcn_conv_backward[4]):
@@ -30074,8 +30357,8 @@ def gcn_conv_backward(grad_out, x, edge_index, weight, *, bias=_FD_F_neuralops_g
         The layer has a bias (its gradient is returned).
     improved : bool, default=False
         Self loops of weight 2.
-    add_self_loops : bool, default=True
-        Add self loops.
+    add_self_loops : bool or None, default=None
+        As gcn_conv's: None with normalize, and not without.
     normalize : bool, default=True
         The symmetric normalisation.
     device : str or None, default=None
@@ -30615,12 +30898,12 @@ def write(estimator, path):
     return _function_call(_F_exporters_onnx_write, (), (('estimator', estimator, _REQUIRED), ('path', path, _REQUIRED)))
 
 _F_import_model = _Function('import_model', {}, states={'program': 'ImportedProgram'})
-_FD_F_import_model = (None, None, None)
+_FD_F_import_model = (None, None, None, None)
 
 
-def import_model(source, *, shapes=_FD_F_import_model[0], numeric_mode=_FD_F_import_model[1], device=_FD_F_import_model[2]):
-    """Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run /
-    save methods.
+def import_model(source, *, shapes=_FD_F_import_model[0], session=_FD_F_import_model[1], numeric_mode=_FD_F_import_model[2], device=_FD_F_import_model[3]):
+    """Import an exported ONNX model: an ImportedProgram with input / output descriptors and run / save methods, which
+    trains like any other program when it is given a `session`.
 
     Parameters
     ----------
@@ -30632,6 +30915,11 @@ def import_model(source, *, shapes=_FD_F_import_model[0], numeric_mode=_FD_F_imp
         directory.
     shapes : dict or None, default=None
         Fixed dimensions for inputs whose sizes the artifact leaves open, by input name.
+    session : estimator or None, default=None
+        The inference session (Session(record=False)) the program is made in: an optimizer of that session
+        (Session.optimizer) trains the imported program with fit, fit_if, partition, distribute and save_training.
+        The import ends with that session's reset, which releases its computed tensors and keeps its uploaded ones
+        and its programs. None: a session of the program's own, for running the model.
     numeric_mode : str or None, default=None
         None or this library's own mode.
     device : str or None, default=None
@@ -30643,7 +30931,7 @@ def import_model(source, *, shapes=_FD_F_import_model[0], numeric_mode=_FD_F_imp
     program : I64
         The imported program.
     """
-    return _function_call(_F_import_model, (), (('source', source, _REQUIRED), ('shapes', shapes, _FD_F_import_model[0]), ('numeric_mode', numeric_mode, _FD_F_import_model[1]), ('device', device, _FD_F_import_model[2])))
+    return _function_call(_F_import_model, (), (('source', source, _REQUIRED), ('shapes', shapes, _FD_F_import_model[0]), ('session', session, _FD_F_import_model[1]), ('numeric_mode', numeric_mode, _FD_F_import_model[2]), ('device', device, _FD_F_import_model[3])))
 
 _F_importers_supported_ops = _Function('importers.supported_ops', {}, fn_forms={'python_zip': ['op', 'subset']})
 
@@ -31889,27 +32177,29 @@ _FD_F_optimize_linprog = ('highs', None, None, None, None, None, None)
 def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method=_FD_F_optimize_linprog[0], callback=_FD_F_optimize_linprog[1], options=_FD_F_optimize_linprog[2], x0=_FD_F_optimize_linprog[3], integrality=_FD_F_optimize_linprog[4], *, numeric_mode=_FD_F_optimize_linprog[5], device=_FD_F_optimize_linprog[6]):
     """The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog).
     Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a
-    dual simplex method (bounded variables, Dantzig's rule, the textbook ratio test); 'highs-ipm' and scipy's legacy
-    'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous self-dual
-    embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal revised
-    simplex method with Bland's rule; 'highs' (the default) the dual simplex method, the solver HiGHS itself chooses
-    for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior answer is
-    moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover': False} the
-    answer is the interior point itself (within the tolerances; where a whole face is optimal, a point inside that
-    face). After the crossover the marginals are that vertex's own (the prices of its optimal basis, consistent with
-    x); with run_crossover False they are the interior dual solution. 'pdlp' runs the first-order method for large
-    problems, in float32. On a GPU each problem of a batch is solved from start to end by one device thread, so a
-    batch of problems fills the device and a single problem uses one thread of it. The result's message ends with
-    the solver that ran, in brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success,
-    message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals:
-    the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible
-    problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN.
-    Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be
-    answered, and nit counts the running method's pivots or iterations. With integrality naming an integer variable
-    (method='highs') the problem is solved by branch and bound over the dual simplex method: the result then also
-    has mip_node_count, mip_dual_bound and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's
-    semi-continuous and semi-integer variables (0, or within the bounds), whose lower bound is 0 or more. Raises
-    ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
+    dual simplex method (bounded variables, dual steepest-edge pricing, the bound-flipping ratio test); 'highs-ipm'
+    and scipy's legacy 'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous
+    self-dual embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal
+    revised simplex method with Bland's rule; 'highs' (the default) the dual simplex method, the solver HiGHS itself
+    chooses for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior
+    answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover':
+    False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point
+    inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis,
+    consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs the first-order
+    method for large problems, in float32. On a GPU the problems of a batch of small programs are solved side by
+    side, one device thread each; a large program (by its rows and columns alone) is solved with every device thread
+    working on it, by either simplex method, the interior-point method, the branch and bound or 'pdlp', and the
+    answer's bits do not depend on which of the two ran. The result's message ends with the solver that ran, in
+    brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and
+    eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to
+    each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one,
+    1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself
+    is not run, so where several points are optimal another one of them may be answered, and nit counts the running
+    method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is
+    solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound
+    and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables
+    (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub,
+    b_ub, A_eq or b_eq, in scipy's words.
 
     Parameters
     ----------
@@ -31939,9 +32229,13 @@ def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method=_
         the problem is solved as given), disp (False), bland (True, with 'simplex' only); for the interior-point
         method also ipm_optimality_tolerance (1e-8), run_crossover (True: the answer is moved to a vertex; False:
         the interior point) and maxiter (None: 1000 iterations), the first two refused with the other methods, which
-        do not read them; for 'pdlp', OR-tools' names. time_limit is refused: it would make the answer depend on the
-        machine. mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read when integrality names an integer variable,
-        and refused otherwise.
+        do not read them; for 'pdlp' maxiter (None: 20000) and OR-tools' names: eps_optimal_absolute and
+        eps_optimal_relative (1e-4 each), l_inf_ruiz_iterations (10), step_size_factor (0.9),
+        sufficient_reduction_for_restart (0.2), necessary_reduction_for_restart (0.8), artificial_restart_threshold
+        (0.36), primal_weight_update_smoothing (0.5) and major_iteration_frequency (64: the iterations between two
+        checks; the method stops and restarts at a check only, so another number is another sequence of iterates).
+        time_limit is refused: it would make the answer depend on the machine. mip_rel_gap (1e-4) and mip_max_nodes
+        (1000000) are read when integrality names an integer variable, and refused otherwise.
     x0 : None, default=None
         Must be None.
     integrality : int or array or None, default=None
@@ -33530,7 +33824,8 @@ _FD_F_optimize_brenth = (None, 2e-12, 8.881784197001252e-16, 100, False, True, N
 def brenth(f, a, b, args=_FD_F_optimize_brenth[0], xtol=_FD_F_optimize_brenth[1], rtol=_FD_F_optimize_brenth[2], maxiter=_FD_F_optimize_brenth[3], full_output=_FD_F_optimize_brenth[4], disp=_FD_F_optimize_brenth[5], *, numeric_mode=_FD_F_optimize_brenth[6], device=_FD_F_optimize_brenth[7]):
     """Find a root of f in the interval [a, b] by Brent's method with hyperbolic extrapolation (SciPy's brenth),
     float32: root_scalar's method 'brenth' under SciPy's own name, brentq's arguments and errors. Example: the
-    program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+    program of x^2 - 1 on [0, 2] gives 1. Each evaluation chooses the next; a program that holds an array of data is
+    evaluated on the library's device, any other on the CPU.
 
     Parameters
     ----------
@@ -33584,7 +33879,8 @@ _FD_F_optimize_ridder = (None, 2e-12, 8.881784197001252e-16, 100, False, True, N
 def ridder(f, a, b, args=_FD_F_optimize_ridder[0], xtol=_FD_F_optimize_ridder[1], rtol=_FD_F_optimize_ridder[2], maxiter=_FD_F_optimize_ridder[3], full_output=_FD_F_optimize_ridder[4], disp=_FD_F_optimize_ridder[5], *, numeric_mode=_FD_F_optimize_ridder[6], device=_FD_F_optimize_ridder[7]):
     """Find a root of f in the interval [a, b] by Ridders' method (SciPy's ridder), float32: root_scalar's method
     'ridder' under SciPy's own name, brentq's arguments and errors. Example: the program of x^2 - 1 on [0, 2] gives
-    1. It runs on the CPU for every device: each evaluation chooses the next.
+    1. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device,
+    any other on the CPU.
 
     Parameters
     ----------
@@ -33639,7 +33935,8 @@ def toms748(f, a, b, args=_FD_F_optimize_toms748[0], k=_FD_F_optimize_toms748[1]
     """Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32:
     root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k is the number of interpolated
     points an iteration takes. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0,
-    2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+    2] gives 1. Each evaluation chooses the next; a program that holds an array of data is evaluated on the
+    library's device, any other on the CPU.
 
     Parameters
     ----------
@@ -34297,8 +34594,8 @@ def fminbound(func, x1, x2, args=_FD_F_optimize_fminbound[0], xtol=_FD_F_optimiz
     minimize_scalar(method='bounded') under its older name. func is a mojolearn.optimize.UserObjective over a saved
     mojolearn.ops program that takes one value and answers one. Returns the minimizer xopt; full_output=True returns
     fval, ierr (0 converged, 1 maxfun reached) and numfunc after it. Example: the program (x - 2)^2 on [0, 5] gives
-    2. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words,
-    for ends that are not finite or not in order.
+    2. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device,
+    any other on the CPU. Raises ValueError, in SciPy's words, for ends that are not finite or not in order.
 
     Parameters
     ----------
@@ -34348,8 +34645,9 @@ def brent(func, args=_FD_F_optimize_brent[0], brack=None, tol=_FD_F_optimize_bre
     under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes
     one value and answers one. brack is two points the bracket search starts from, or three with a lower value in
     the middle. Returns the minimizer xmin; full_output=True returns fval, iter and funcalls after it. Example: the
-    program (x - 2)^2 gives 2. It runs on the CPU for every device: each evaluation chooses the next. Raises
-    ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.
+    program (x - 2)^2 gives 2. Each evaluation chooses the next; a program that holds an array of data is evaluated
+    on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for a brack that is not two
+    or three points or does not bracket a minimum.
 
     Parameters
     ----------
@@ -34394,9 +34692,10 @@ def golden(func, args=_FD_F_optimize_golden[0], brack=None, tol=_FD_F_optimize_g
     """Minimize a function of one variable by golden section search (SciPy's golden), float32:
     minimize_scalar(method='golden') under its older name. func is a mojolearn.optimize.UserObjective over a saved
     mojolearn.ops program that takes one value and answers one; brack as brent's. Returns the minimizer xmin;
-    full_output=True returns fval and funcalls after it. Example: the program (x - 2)^2 gives 2. It runs on the CPU
-    for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for a brack that is not
-    two or three points or does not bracket a minimum.
+    full_output=True returns fval and funcalls after it. Example: the program (x - 2)^2 gives 2. Each evaluation
+    chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the
+    CPU. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a
+    minimum.
 
     Parameters
     ----------
@@ -34439,9 +34738,9 @@ def bracket(func, xa=_FD_F_optimize_bracket[0], xb=_FD_F_optimize_bracket[1], ar
     """Find three points that bracket a minimum of a function of one variable, walking downhill from xa and xb (SciPy's
     bracket), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one
     value and answers one. Returns xa, xb, xc, fa, fb, fc and funcalls, with fb below fa and fc and xb between xa
-    and xc. Example: the program (x - 2)^2 from 0 and 1 gives 1, 2 and 2.618 with the values 1, 0 and 0.382. It runs
-    on the CPU for every device: each evaluation chooses the next. Raises RuntimeError, in SciPy's words, when no
-    bracket is found.
+    and xc. Example: the program (x - 2)^2 from 0 and 1 gives 1, 2 and 2.618 with the values 1, 0 and 0.382. Each
+    evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any
+    other on the CPU. Raises RuntimeError, in SciPy's words, when no bracket is found.
 
     Parameters
     ----------
@@ -34848,15 +35147,17 @@ def root(fun, x0, args=_FD_F_optimize_root[0], method=_FD_F_optimize_root[1], ja
     'excitingmixing' or 'df-sane'. x0 is (n,), or (B, n): a batch of starts solved at once, each answer then with a
     leading axis B. Returns SciPy's OptimizeResult: x, success, status (not for 'df-sane'), message, fun, nfev and
     method; njev, fjac, r and qtf for 'hybr'; nit for the methods after 'lm'; inner_method for 'krylov'. options
-    takes SciPy's numbers for the method: xtol, maxfev, factor ('hybr'); xtol, ftol, gtol, maxiter ('lm'); nit,
-    maxiter, ftol, fatol, xtol, xatol, and alpha, max_rank, to_retain, M, w0, alphamax, inner_maxiter, outer_k given
-    directly where SciPy nests them in jac_options; ftol, fatol, maxfev, M, sigma_eps, sigma_0 ('df-sane'). Example:
-    the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so
-    an xtol of 'hybr' below 4.8e-7 and an ftol of 'df-sane' below 9.5e-7 are taken as those; the options that set
-    how SciPy differences the function (eps, band, col_deriv, rdiff) change nothing, since the derivatives are the
-    program's own; inner_maxiter is also the length of LGMRES' cycle, which SciPy fixes at its default, 30. With
-    'lm' the solve runs on the CPU for every device. Raises ValueError, in SciPy's words, for an unknown method and
-    a wrong line search, and TypeError when the program does not answer as many values as it takes.
+    takes SciPy's numbers for the method: xtol, maxfev, factor ('hybr'); xtol, ftol, gtol, maxiter, factor ('lm';
+    factor, 100 when not given, is the first step's bound in units of the scaled size of x0, or the bound itself
+    where x0 is 0); nit, maxiter, ftol, fatol, xtol, xatol, and alpha, max_rank, to_retain, M, w0, alphamax,
+    inner_maxiter, outer_k given directly where SciPy nests them in jac_options; ftol, fatol, maxfev, M, sigma_eps,
+    sigma_0 ('df-sane'). Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from
+    SciPy: values are float32, so an xtol of 'hybr' below 4.8e-7 and an ftol of 'df-sane' below 9.5e-7 are taken as
+    those; the options that set how SciPy differences the function (eps, band, col_deriv, rdiff) change nothing,
+    since the derivatives are the program's own; inner_maxiter is also the length of LGMRES' cycle, which SciPy
+    fixes at its default, 30. With 'lm' the residuals, the Jacobian, its factorizations and the solves for each step
+    are made on the library's device. Raises ValueError, in SciPy's words, for an unknown method and a wrong line
+    search, and TypeError when the program does not answer as many values as it takes.
 
     Parameters
     ----------
@@ -35060,10 +35361,10 @@ def minimize_scalar(fun, bracket=None, bounds=None, args=_FD_F_optimize_minimize
     message, and status for 'bounded'. options takes SciPy's keys: xtol and maxiter ('brent', 'golden'), xatol and
     maxiter ('bounded'), disp=0. Example: the program of (x - 2)^2 gives x = 2, fun = 0. Differences from SciPy: x
     and fun are float32, so a relative tolerance below 2.4e-7 is taken as that, and near a minimum whose value is
-    not 0 x is settled to about the square root of float32's epsilon, as SciPy's is to float64's. It runs on the CPU
-    for every device: each evaluation chooses the next, so the work cannot be split. Raises ValueError, in SciPy's
-    words, for bounds with 'brent' or 'golden', a 'bounded' call without bounds, bounds that are not two finite
-    ascending numbers and a three-point bracket that does not bracket a minimum.
+    not 0 x is settled to about the square root of float32's epsilon, as SciPy's is to float64's. Each evaluation
+    chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the
+    CPU. Raises ValueError, in SciPy's words, for bounds with 'brent' or 'golden', a 'bounded' call without bounds,
+    bounds that are not two finite ascending numbers and a three-point bracket that does not bracket a minimum.
 
     Parameters
     ----------
@@ -35088,7 +35389,8 @@ def minimize_scalar(fun, bracket=None, bounds=None, args=_FD_F_optimize_minimize
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own (the answer is the same in both).
     device : str or None, default=None
-        Accepted for every function of this library; the solve runs on the CPU for every device.
+        Accepted for every function of this library; a program that holds an array of data is evaluated on the
+        library's device, any other on the CPU.
 
     Returns
     -------
@@ -35125,9 +35427,9 @@ def root_scalar(f, args=_FD_F_optimize_root_scalar[0], method=_FD_F_optimize_roo
     options may hold xtol, rtol and maxiter. Example: the program of x^2 - 2 with bracket (0, 2) gives root
     1.4142135. Differences from SciPy: values are float32, so a relative tolerance below 4.8e-7 is taken as that;
     'newton' without fprime uses the exact derivative where SciPy takes a finite difference; arguments a method does
-    not read give a warning naming them. It runs on the CPU for every device: each evaluation chooses the next.
-    Raises ValueError, in SciPy's words, for ends whose values have the same sign, a missing bracket or x0, and
-    tolerances that are not positive.
+    not read give a warning naming them. Each evaluation chooses the next; a program that holds an array of data is
+    evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose
+    values have the same sign, a missing bracket or x0, and tolerances that are not positive.
 
     Parameters
     ----------
@@ -35162,7 +35464,8 @@ def root_scalar(f, args=_FD_F_optimize_root_scalar[0], method=_FD_F_optimize_roo
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own (the answer is the same in both).
     device : str or None, default=None
-        Accepted for every function of this library; the solve runs on the CPU for every device.
+        Accepted for every function of this library; a program that holds an array of data is evaluated on the
+        library's device, any other on the CPU.
 
     Returns
     -------
@@ -35192,9 +35495,10 @@ def brentq(f, a, b, args=_FD_F_optimize_brentq[0], xtol=_FD_F_optimize_brentq[1]
     answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0,
     2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that;
     full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them
-    as one object (root_scalar's). It runs on the CPU for every device: each evaluation chooses the next. Raises
-    ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is
-    too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+    as one object (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is
+    evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose
+    values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter
+    iterations do not converge (disp=False returns the last estimate).
 
     Parameters
     ----------
@@ -35221,7 +35525,8 @@ def brentq(f, a, b, args=_FD_F_optimize_brentq[0], xtol=_FD_F_optimize_brentq[1]
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own (the answer is the same in both).
     device : str or None, default=None
-        Accepted for every function of this library; the solve runs on the CPU for every device.
+        Accepted for every function of this library; a program that holds an array of data is evaluated on the
+        library's device, any other on the CPU.
 
     Returns
     -------
@@ -35251,9 +35556,10 @@ def bisect(f, a, b, args=_FD_F_optimize_bisect[0], xtol=_FD_F_optimize_bisect[1]
     and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1.
     Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns
     the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object
-    (root_scalar's). It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in
-    SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and
-    RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+    (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is evaluated on the
+    library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same
+    sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not
+    converge (disp=False returns the last estimate).
 
     Parameters
     ----------
@@ -35280,7 +35586,8 @@ def bisect(f, a, b, args=_FD_F_optimize_bisect[0], xtol=_FD_F_optimize_bisect[1]
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own (the answer is the same in both).
     device : str or None, default=None
-        Accepted for every function of this library; the solve runs on the CPU for every device.
+        Accepted for every function of this library; a program that holds an array of data is evaluated on the
+        library's device, any other on the CPU.
 
     Returns
     -------
@@ -35314,9 +35621,10 @@ def newton(func, x0, fprime=_FD_F_optimize_newton[0], args=_FD_F_optimize_newton
     tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy
     iterates the array until every one has); fprime=True is this library's (SciPy takes a callable);
     full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them
-    as one object (root_scalar's). A single start runs on the CPU for every device. Raises RuntimeError, in SciPy's
-    words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start),
-    and warns when only some of an array do.
+    as one object (root_scalar's). From a single start, a program that holds an array of data is evaluated on the
+    library's device, any other on the CPU. Raises RuntimeError, in SciPy's words, when no start converges in
+    maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an
+    array do.
 
     Parameters
     ----------
@@ -35350,7 +35658,8 @@ def newton(func, x0, fprime=_FD_F_optimize_newton[0], args=_FD_F_optimize_newton
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own (the answer is the same in both).
     device : str or None, default=None
-        Accepted for every function of this library; the solve runs on the CPU for every device.
+        Accepted for every function of this library; a program that holds an array of data is evaluated on the
+        library's device, any other on the CPU.
 
     Returns
     -------
@@ -37313,15 +37622,18 @@ def preprocessing__normalize(X, norm=_FD_F_preprocessing_normalize[0], *, axis=_
     copy : bool, default=True
         Accepted for scikit-learn compatibility; a new array is always returned.
     return_norm : bool, default=False
-        False only: the norms are not returned (True is refused).
+        Also return the norm of each sample.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
     Returns
     -------
-    its output
+    a tuple of its outputs (X_tr, norms); an output given only for some arguments is left out otherwise
     X_tr : F32
         The normalized data.
+    norms : F32
+        The norm of each sample, (n_samples,): what the sample was divided by, 1 for a sample of zeros. Returned
+        with return_norm=True.
     """
     return _function_call(_F_preprocessing_normalize, (('X', X),), (('norm', norm, _FD_F_preprocessing_normalize[0]), ('axis', axis, _FD_F_preprocessing_normalize[1]), ('copy', copy, _FD_F_preprocessing_normalize[2]), ('return_norm', return_norm, _FD_F_preprocessing_normalize[3]), ('device', device, _FD_F_preprocessing_normalize[4])))
 
@@ -37629,11 +37941,11 @@ def resample_indices(n, n_samples=_FD_F_resample_resample_indices[0], replace=_F
     """
     return _function_call(_F_resample_resample_indices, (), (('n', n, _REQUIRED), ('n_samples', n_samples, _FD_F_resample_resample_indices[0]), ('replace', replace, _FD_F_resample_resample_indices[1]), ('random_state', random_state, _FD_F_resample_resample_indices[2]), ('numeric_mode', numeric_mode, _FD_F_resample_resample_indices[3]), ('device', device, _FD_F_resample_resample_indices[4])))
 
-_F_resample_resample = _Function('resample.resample', {'stratify': 'array|None', 'sample_weight': 'array|None'}, lists={'arrays': 'list'}, list_outputs={'resampled': 'resampled.'}, star='arrays')
-_FD_F_resample_resample = (True, None, 0, None, None, None, None)
+_F_resample_resample = _Function('resample.resample', {}, lists={'arrays': 'list'}, list_outputs={'resampled': 'resampled.'}, star='arrays')
+_FD_F_resample_resample = (True, None, 0, None, None)
 
 
-def resample__resample(*arrays, replace=_FD_F_resample_resample[0], n_samples=_FD_F_resample_resample[1], random_state=_FD_F_resample_resample[2], stratify=_FD_F_resample_resample[3], sample_weight=_FD_F_resample_resample[4], numeric_mode=_FD_F_resample_resample[5], device=_FD_F_resample_resample[6]):
+def resample__resample(*arrays, replace=_FD_F_resample_resample[0], n_samples=_FD_F_resample_resample[1], random_state=_FD_F_resample_resample[2], stratify=None, sample_weight=None, numeric_mode=_FD_F_resample_resample[3], device=_FD_F_resample_resample[4]):
     """Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same
     random_state gives every array the same rows).
 
@@ -37647,6 +37959,16 @@ def resample__resample(*arrays, replace=_FD_F_resample_resample[0], n_samples=_F
         resample(*arrays)), they answer "resampled" as a list in their order, and ONE array answers as itself. A
         table's columns may be given by name (keys "arrays.<column>"): each answers "resampled.<column>". None
         given: no output.
+    stratify : array (labels), optional
+        Class labels, one a row (numbers or texts; a matrix: each distinct row is a class). The draw is then shared
+        over the classes in proportion to their rows, each class's share drawn from its own rows and the whole put
+        in a random order: a class gets the whole part of its share, and the rows left over go to the largest
+        remainders, the lower class first where two are equal (scikit-learn picks among equal ones at random). None
+        (the default): no classes.
+    sample_weight : array (F64), optional
+        How likely each row is to be drawn, in proportion, not negative; with replace=True and without stratify
+        only, as in scikit-learn. A weight below about 5e-10 of the largest may count as 0. None (the default):
+        every row alike.
     replace : bool, default=True
         Draw with replacement (Python's truthiness).
     n_samples : int or None, default=None
@@ -37654,10 +37976,6 @@ def resample__resample(*arrays, replace=_FD_F_resample_resample[0], n_samples=_F
     random_state : int or estimator, default=0
         Seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ
         in a reproducible sequence.
-    stratify : array or None, default=None
-        Not supported: any value other than None is refused.
-    sample_weight : array or None, default=None
-        Not supported: any value other than None is refused.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -37671,7 +37989,7 @@ def resample__resample(*arrays, replace=_FD_F_resample_resample[0], n_samples=_F
         by name: a mapping by column), each its n_samples drawn rows in its own dtype and rank ((m,) for a vector,
         (m, c) for a matrix, (m, ...) for a higher rank), the same rows for every array.
     """
-    return _function_call(_F_resample_resample, (('arrays', arrays),), (('replace', replace, _FD_F_resample_resample[0]), ('n_samples', n_samples, _FD_F_resample_resample[1]), ('random_state', random_state, _FD_F_resample_resample[2]), ('stratify', stratify, _FD_F_resample_resample[3]), ('sample_weight', sample_weight, _FD_F_resample_resample[4]), ('numeric_mode', numeric_mode, _FD_F_resample_resample[5]), ('device', device, _FD_F_resample_resample[6])))
+    return _function_call(_F_resample_resample, (('arrays', arrays), ('stratify', stratify), ('sample_weight', sample_weight)), (('replace', replace, _FD_F_resample_resample[0]), ('n_samples', n_samples, _FD_F_resample_resample[1]), ('random_state', random_state, _FD_F_resample_resample[2]), ('numeric_mode', numeric_mode, _FD_F_resample_resample[3]), ('device', device, _FD_F_resample_resample[4])))
 
 
 resample__resample.__name__ = resample__resample.__qualname__ = 'resample'
@@ -38124,11 +38442,11 @@ def widen_f16(bits, *, device=_FD_F_models_safetensors_widen_f16[0]):
     """
     return _function_call(_F_models_safetensors_widen_f16, (('bits', bits),), (('device', device, _FD_F_models_safetensors_widen_f16[0]),))
 
-_F_woe_binning = _Function('woe_binning', {'user_splits': 'list|array|None', 'user_splits_fixed': 'list|array|None'}, result_object=True, list_outputs={'splits': 'splits.', 'categories': 'categories.', 'category_bins': 'category_bins.'}, sizes_outputs=('n_categories', 'n_splits'), result_class=('WoeBinningResult', None, ()))
-_FD_F_woe_binning = ('numerical', 'cart', 20, 0.05, None, None, None, None, None, None, None, None, 'auto', 0, None, 'iv', 'cp', None, 0, None, None, None, None, None, None, None, 'consecutive', 'bop', 100, False, None)
+_F_woe_binning = _Function('woe_binning', {}, result_object=True, list_outputs={'splits': 'splits.', 'categories': 'categories.', 'category_bins': 'category_bins.'}, sizes_outputs=('n_categories', 'n_splits'), result_class=('WoeBinningResult', None, ()))
+_FD_F_woe_binning = ('numerical', 'cart', 20, 0.05, None, None, None, None, None, None, None, None, 'auto', 0, None, 'iv', 'cp', None, 0, None, None, None, None, None, 'consecutive', 'bop', 100, False, None)
 
 
-def woe_binning(X, y, *, dtype=_FD_F_woe_binning[0], prebinning_method=_FD_F_woe_binning[1], max_n_prebins=_FD_F_woe_binning[2], min_prebin_size=_FD_F_woe_binning[3], min_n_bins=_FD_F_woe_binning[4], max_n_bins=_FD_F_woe_binning[5], min_bin_size=_FD_F_woe_binning[6], max_bin_size=_FD_F_woe_binning[7], min_bin_n_nonevent=_FD_F_woe_binning[8], max_bin_n_nonevent=_FD_F_woe_binning[9], min_bin_n_event=_FD_F_woe_binning[10], max_bin_n_event=_FD_F_woe_binning[11], monotonic_trend=_FD_F_woe_binning[12], min_event_rate_diff=_FD_F_woe_binning[13], special_codes=None, cat_cutoff=_FD_F_woe_binning[14], divergence=_FD_F_woe_binning[15], solver=_FD_F_woe_binning[16], max_pvalue=_FD_F_woe_binning[17], gamma=_FD_F_woe_binning[18], user_splits=_FD_F_woe_binning[19], cat_unknown=_FD_F_woe_binning[20], class_weight=_FD_F_woe_binning[21], outlier_detector=_FD_F_woe_binning[22], split_digits=_FD_F_woe_binning[23], outlier_params=_FD_F_woe_binning[24], user_splits_fixed=_FD_F_woe_binning[25], max_pvalue_policy=_FD_F_woe_binning[26], mip_solver=_FD_F_woe_binning[27], time_limit=_FD_F_woe_binning[28], verbose=_FD_F_woe_binning[29], device=_FD_F_woe_binning[30]):
+def woe_binning(X, y, *, dtype=_FD_F_woe_binning[0], prebinning_method=_FD_F_woe_binning[1], max_n_prebins=_FD_F_woe_binning[2], min_prebin_size=_FD_F_woe_binning[3], min_n_bins=_FD_F_woe_binning[4], max_n_bins=_FD_F_woe_binning[5], min_bin_size=_FD_F_woe_binning[6], max_bin_size=_FD_F_woe_binning[7], min_bin_n_nonevent=_FD_F_woe_binning[8], max_bin_n_nonevent=_FD_F_woe_binning[9], min_bin_n_event=_FD_F_woe_binning[10], max_bin_n_event=_FD_F_woe_binning[11], monotonic_trend=_FD_F_woe_binning[12], min_event_rate_diff=_FD_F_woe_binning[13], special_codes=None, cat_cutoff=_FD_F_woe_binning[14], divergence=_FD_F_woe_binning[15], solver=_FD_F_woe_binning[16], max_pvalue=_FD_F_woe_binning[17], gamma=_FD_F_woe_binning[18], user_splits=None, cat_unknown=_FD_F_woe_binning[19], class_weight=_FD_F_woe_binning[20], outlier_detector=_FD_F_woe_binning[21], split_digits=_FD_F_woe_binning[22], outlier_params=_FD_F_woe_binning[23], user_splits_fixed=None, max_pvalue_policy=_FD_F_woe_binning[24], mip_solver=_FD_F_woe_binning[25], time_limit=_FD_F_woe_binning[26], verbose=_FD_F_woe_binning[27], device=_FD_F_woe_binning[28]):
     """Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per
     column).
 
@@ -38140,6 +38458,15 @@ def woe_binning(X, y, *, dtype=_FD_F_woe_binning[0], prebinning_method=_FD_F_woe
         The binary target of each record; the larger label is the event.
     special_codes : array (F32), optional
         Values kept in a bin of their own; None for none.
+    user_splits : array (F32), optional
+        The prebins, in place of prebinning_method's; None for its own. For numerical features the split points, a
+        flat list; for categorical ones the groups of categories, one row a group, a shorter group filled up with
+        NaN (a flat list: each category a group of its own). A category in no group goes to the others bin, and one
+        given twice is refused. The groups stand in the order of their event rates, equal ones as given. Every
+        feature uses the same ones, at most 256 prebins.
+    user_splits_fixed : array (BOOL), optional
+        One boolean a split of user_splits (a group of categories: the split after it): True keeps the split in the
+        binning. A fixed split beside a prebin without events or without non-events is refused.
     dtype : str or None or list, default='numerical'
         The type of every feature, 'numerical' (None is the same) or 'categorical', or one type per feature (a list
         of them).
@@ -38168,9 +38495,11 @@ def woe_binning(X, y, *, dtype=_FD_F_woe_binning[0], prebinning_method=_FD_F_woe
     monotonic_trend : str or None, default='auto'
         The event-rate trend over the bins (None: no trend).
     min_event_rate_diff : int or float, default=0
-        Minimum event-rate difference between consecutive bins, in [0, 1).
+        Minimum event-rate difference between consecutive bins, in [0, 1].
     cat_cutoff : int or float or None, default=None
-        Categories with a smaller fraction of records go to the others bin, in (0, 1] (None: none).
+        Categories that hold a smaller fraction of the feature's values (the missing and special ones do not count)
+        go to the others bin, in (0, 1] (None: none). A cutoff that leaves no category is refused. With user_splits
+        the groups are kept as given and no category is cut off.
     divergence : str, default='iv'
         The merge's objective: 'iv'.
     solver : str, default='cp'
@@ -38184,20 +38513,31 @@ def woe_binning(X, y, *, dtype=_FD_F_woe_binning[0], prebinning_method=_FD_F_woe
         says which bins are compared.
     gamma : int or float, default=0
         Must be 0 (no IV regularization).
-    user_splits : list or array or None, default=None
-        Must be None.
-    cat_unknown : int or float or str or None, default=None
-        Must be None.
-    class_weight : str or dict or None, default=None
-        Must be None.
+    cat_unknown : int or float or None, default=None
+        What woe_transform answers for a category that was not in the fit. None: the weight of evidence of the mean
+        event rate, 0, for the metric 'woe'; the mean event rate for 'event_rate'; -1 for 'indices'. For the metric
+        'indices' and for scorecard_score the value is read as a row of the table and must be a whole number:
+        scorecard_score adds that row's points, and the missing row's for None or -1. Needs a categorical feature.
+    class_weight : dict or str or None, default=None
+        The weight of the records of each class: a dict {class: weight} (1 for a class it does not name; a weight is
+        above 0), or 'balanced', the number of rows of y over twice the class's count. The weights enter the 'cart'
+        prebinning's tree and every event rate: the table's event_rate, the trend, min_event_rate_diff, max_pvalue
+        and the mean event rate of a category that was not in the fit. The counts stay counts of records, and woe,
+        iv and js are the same with and without weights for the same bins.
     outlier_detector : str or None, default=None
-        Must be None.
+        Leaves the outliers of each numerical feature out of its binning and its table. 'range': the values outside
+        an interval that holds the share interval_length of them, widened by k times its length on each side; the
+        interval has equal tails (between two percentiles, outlier_params method 'ETI'), or is the shortest one
+        (method 'HDI'). 'zscore': the values whose modified z-score, 0.6745 (x - median) / MAD, is above threshold
+        in size.
     split_digits : int or None, default=None
-        Must be None.
+        The decimals the split points are rounded to before the values are counted (0: whole numbers, -1: tens, -2:
+        hundreds), at most 8. None: the splits as they are found. Needs a numerical feature.
     outlier_params : dict or None, default=None
-        Must be None.
-    user_splits_fixed : list or array or None, default=None
-        Must be None.
+        The detector's own parameters. For 'range': 'interval_length' (default 0.5), 'k' (default 1.5) and 'method',
+        'ETI' (the default: an interval with equal tails, its ends linear percentiles) or 'HDI' (the shortest
+        interval: of the intervals from a sorted value to the one interval_length times the count, rounded up,
+        further on, the first shortest). For 'zscore': 'threshold' (default 3.5).
     max_pvalue_policy : str, default='consecutive'
         Which bins max_pvalue compares: 'consecutive' each bin with the next, 'all' every two bins. 'all' is found
         by an exact search over the binnings, which takes at most 1048576 steps for each monotonic trend tried; past
@@ -38226,7 +38566,8 @@ def woe_binning(X, y, *, dtype=_FD_F_woe_binning[0], prebinning_method=_FD_F_woe
     n_prebins : I32
         Each feature's number of prebins (n_features,).
     n_valid : I32
-        Each feature's non-missing, non-special records (n_features,).
+        Each feature's non-missing, non-special records (n_features,), without the outliers the outlier_detector
+        left out.
     splits : F32
         The list of each feature's split points, concatenated feature by feature (feature j's n_splits[j] of them; a
         value equal to a split goes to the bin above it).
@@ -38247,7 +38588,7 @@ def woe_binning(X, y, *, dtype=_FD_F_woe_binning[0], prebinning_method=_FD_F_woe
     non_event : I32
         Non-events per bin, as count.
     event_rate : F32
-        Event rate per bin, as count.
+        Event rate per bin, as count; the records count by their class's weight when class_weight is given.
     woe : F32
         Weight of evidence per bin, as count.
     iv : F32
@@ -38262,14 +38603,15 @@ def woe_binning(X, y, *, dtype=_FD_F_woe_binning[0], prebinning_method=_FD_F_woe
         The fitted binning's words, (w, n_features), column per feature: the binning argument of woe_transform,
         select_features_by_iv, scorecard_points and scorecard_score.
     """
-    return _function_call(_F_woe_binning, (('X', X), ('y', y), ('special_codes', special_codes)), (('dtype', dtype, _FD_F_woe_binning[0]), ('prebinning_method', prebinning_method, _FD_F_woe_binning[1]), ('max_n_prebins', max_n_prebins, _FD_F_woe_binning[2]), ('min_prebin_size', min_prebin_size, _FD_F_woe_binning[3]), ('min_n_bins', min_n_bins, _FD_F_woe_binning[4]), ('max_n_bins', max_n_bins, _FD_F_woe_binning[5]), ('min_bin_size', min_bin_size, _FD_F_woe_binning[6]), ('max_bin_size', max_bin_size, _FD_F_woe_binning[7]), ('min_bin_n_nonevent', min_bin_n_nonevent, _FD_F_woe_binning[8]), ('max_bin_n_nonevent', max_bin_n_nonevent, _FD_F_woe_binning[9]), ('min_bin_n_event', min_bin_n_event, _FD_F_woe_binning[10]), ('max_bin_n_event', max_bin_n_event, _FD_F_woe_binning[11]), ('monotonic_trend', monotonic_trend, _FD_F_woe_binning[12]), ('min_event_rate_diff', min_event_rate_diff, _FD_F_woe_binning[13]), ('cat_cutoff', cat_cutoff, _FD_F_woe_binning[14]), ('divergence', divergence, _FD_F_woe_binning[15]), ('solver', solver, _FD_F_woe_binning[16]), ('max_pvalue', max_pvalue, _FD_F_woe_binning[17]), ('gamma', gamma, _FD_F_woe_binning[18]), ('user_splits', user_splits, _FD_F_woe_binning[19]), ('cat_unknown', cat_unknown, _FD_F_woe_binning[20]), ('class_weight', class_weight, _FD_F_woe_binning[21]), ('outlier_detector', outlier_detector, _FD_F_woe_binning[22]), ('split_digits', split_digits, _FD_F_woe_binning[23]), ('outlier_params', outlier_params, _FD_F_woe_binning[24]), ('user_splits_fixed', user_splits_fixed, _FD_F_woe_binning[25]), ('max_pvalue_policy', max_pvalue_policy, _FD_F_woe_binning[26]), ('mip_solver', mip_solver, _FD_F_woe_binning[27]), ('time_limit', time_limit, _FD_F_woe_binning[28]), ('verbose', verbose, _FD_F_woe_binning[29]), ('device', device, _FD_F_woe_binning[30])))
+    return _function_call(_F_woe_binning, (('X', X), ('y', y), ('special_codes', special_codes), ('user_splits', user_splits), ('user_splits_fixed', user_splits_fixed)), (('dtype', dtype, _FD_F_woe_binning[0]), ('prebinning_method', prebinning_method, _FD_F_woe_binning[1]), ('max_n_prebins', max_n_prebins, _FD_F_woe_binning[2]), ('min_prebin_size', min_prebin_size, _FD_F_woe_binning[3]), ('min_n_bins', min_n_bins, _FD_F_woe_binning[4]), ('max_n_bins', max_n_bins, _FD_F_woe_binning[5]), ('min_bin_size', min_bin_size, _FD_F_woe_binning[6]), ('max_bin_size', max_bin_size, _FD_F_woe_binning[7]), ('min_bin_n_nonevent', min_bin_n_nonevent, _FD_F_woe_binning[8]), ('max_bin_n_nonevent', max_bin_n_nonevent, _FD_F_woe_binning[9]), ('min_bin_n_event', min_bin_n_event, _FD_F_woe_binning[10]), ('max_bin_n_event', max_bin_n_event, _FD_F_woe_binning[11]), ('monotonic_trend', monotonic_trend, _FD_F_woe_binning[12]), ('min_event_rate_diff', min_event_rate_diff, _FD_F_woe_binning[13]), ('cat_cutoff', cat_cutoff, _FD_F_woe_binning[14]), ('divergence', divergence, _FD_F_woe_binning[15]), ('solver', solver, _FD_F_woe_binning[16]), ('max_pvalue', max_pvalue, _FD_F_woe_binning[17]), ('gamma', gamma, _FD_F_woe_binning[18]), ('cat_unknown', cat_unknown, _FD_F_woe_binning[19]), ('class_weight', class_weight, _FD_F_woe_binning[20]), ('outlier_detector', outlier_detector, _FD_F_woe_binning[21]), ('split_digits', split_digits, _FD_F_woe_binning[22]), ('outlier_params', outlier_params, _FD_F_woe_binning[23]), ('max_pvalue_policy', max_pvalue_policy, _FD_F_woe_binning[24]), ('mip_solver', mip_solver, _FD_F_woe_binning[25]), ('time_limit', time_limit, _FD_F_woe_binning[26]), ('verbose', verbose, _FD_F_woe_binning[27]), ('device', device, _FD_F_woe_binning[28])))
 
 _F_woe_transform = _Function('woe_transform', {}, omits=('indices',), fn_forms={'from_result': {'binning': '_binning'}})
 _FD_F_woe_transform = ('woe', 0, 0, 2, False, None)
 
 
 def woe_transform(X, binning, *, metric=_FD_F_woe_transform[0], metric_special=_FD_F_woe_transform[1], metric_missing=_FD_F_woe_transform[2], show_digits=_FD_F_woe_transform[3], check_input=_FD_F_woe_transform[4], device=_FD_F_woe_transform[5]):
-    """Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).
+    """Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform). A
+    category that was not in the fit is answered by woe_binning's cat_unknown.
 
     Parameters
     ----------
@@ -38331,10 +38673,10 @@ def select_features_by_iv(binning, *, min_iv=_FD_F_select_features_by_iv[0], max
     return _function_call(_F_select_features_by_iv, (('binning', binning),), (('min_iv', min_iv, _FD_F_select_features_by_iv[0]), ('max_iv', max_iv, _FD_F_select_features_by_iv[1]), ('top', top, _FD_F_select_features_by_iv[2]), ('device', device, _FD_F_select_features_by_iv[3])))
 
 _F_scorecard_points = _Function('scorecard_points', {'intercept': 'int|float|list|tuple|array'}, result_object=True, result_class=('ScorecardPointsResult', None, ()), fn_forms={'from_result': {'binning': '_binning'}})
-_FD_F_scorecard_points = (None, None, False, False, False, None)
+_FD_F_scorecard_points = (None, None, False, False, False, 0, 0, None)
 
 
-def scorecard_points(binning, coef, intercept, *, scaling_method=_FD_F_scorecard_points[0], scaling_method_params=_FD_F_scorecard_points[1], intercept_based=_FD_F_scorecard_points[2], reverse_scorecard=_FD_F_scorecard_points[3], rounding=_FD_F_scorecard_points[4], device=_FD_F_scorecard_points[5]):
+def scorecard_points(binning, coef, intercept, *, scaling_method=_FD_F_scorecard_points[0], scaling_method_params=_FD_F_scorecard_points[1], intercept_based=_FD_F_scorecard_points[2], reverse_scorecard=_FD_F_scorecard_points[3], rounding=_FD_F_scorecard_points[4], metric_special=_FD_F_scorecard_points[5], metric_missing=_FD_F_scorecard_points[6], device=_FD_F_scorecard_points[7]):
     """The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard).
 
     Parameters
@@ -38355,6 +38697,12 @@ def scorecard_points(binning, coef, intercept, *, scaling_method=_FD_F_scorecard
         Higher scores for a higher event probability.
     rounding : bool, default=False
         Round the points to integers (half to even).
+    metric_special : int or float or str, default=0
+        The weight of evidence of the special bin in the points: a number, or 'empirical' for the bin's own. Give
+        the value woe_transform was given for the regression.
+    metric_missing : int or float or str, default=0
+        The weight of evidence of the missing bin in the points: a number, or 'empirical' for the bin's own. Give
+        the value woe_transform was given for the regression.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -38379,7 +38727,7 @@ def scorecard_points(binning, coef, intercept, *, scaling_method=_FD_F_scorecard
         The points' words, (6 + max_n_bins + 3, n_features), column per feature: the points argument of
         scorecard_score.
     """
-    return _function_call(_F_scorecard_points, (('binning', binning), ('coef', coef)), (('intercept', intercept, _REQUIRED), ('scaling_method', scaling_method, _FD_F_scorecard_points[0]), ('scaling_method_params', scaling_method_params, _FD_F_scorecard_points[1]), ('intercept_based', intercept_based, _FD_F_scorecard_points[2]), ('reverse_scorecard', reverse_scorecard, _FD_F_scorecard_points[3]), ('rounding', rounding, _FD_F_scorecard_points[4]), ('device', device, _FD_F_scorecard_points[5])))
+    return _function_call(_F_scorecard_points, (('binning', binning), ('coef', coef)), (('intercept', intercept, _REQUIRED), ('scaling_method', scaling_method, _FD_F_scorecard_points[0]), ('scaling_method_params', scaling_method_params, _FD_F_scorecard_points[1]), ('intercept_based', intercept_based, _FD_F_scorecard_points[2]), ('reverse_scorecard', reverse_scorecard, _FD_F_scorecard_points[3]), ('rounding', rounding, _FD_F_scorecard_points[4]), ('metric_special', metric_special, _FD_F_scorecard_points[5]), ('metric_missing', metric_missing, _FD_F_scorecard_points[6]), ('device', device, _FD_F_scorecard_points[7])))
 
 _F_scorecard_score = _Function('scorecard_score', {}, fn_forms={'from_result': {'binning': '_binning', 'points': '_points'}})
 _FD_F_scorecard_score = (None,)
@@ -41068,6 +41416,44 @@ def find_peaks_cwt(vector, widths, wavelet=_FD_F_signal_find_peaks_cwt[0], max_d
     """
     return _function_call(_F_signal_find_peaks_cwt, (('vector', vector),), (('widths', widths, _REQUIRED), ('wavelet', wavelet, _FD_F_signal_find_peaks_cwt[0]), ('max_distances', max_distances, _FD_F_signal_find_peaks_cwt[1]), ('gap_thresh', gap_thresh, _FD_F_signal_find_peaks_cwt[2]), ('min_length', min_length, _FD_F_signal_find_peaks_cwt[3]), ('min_snr', min_snr, _FD_F_signal_find_peaks_cwt[4]), ('noise_perc', noise_perc, _FD_F_signal_find_peaks_cwt[5]), ('window_size', window_size, _FD_F_signal_find_peaks_cwt[6]), ('device', device, _FD_F_signal_find_peaks_cwt[7])))
 
+_F_signal_upfirdn_backward = _Function('signal.upfirdn_backward', {})
+_FD_F_signal_upfirdn_backward = (1, 1, -1, None)
+
+
+def upfirdn_backward(dy, x, len_h, up=_FD_F_signal_upfirdn_backward[0], down=_FD_F_signal_upfirdn_backward[1], axis=_FD_F_signal_upfirdn_backward[2], *, device=_FD_F_signal_upfirdn_backward[3]):
+    """The gradient of upfirdn(h, x, up, down, axis) in its taps h, from the gradient dy of its answer: element k is
+    the sum of dy[m] x[(m down - k) / up] over the lines and the places m where the quotient is a sample's place.
+    (The gradient in x is upfirdn itself, of h backwards with up and down exchanged.) float32, summed in one fixed
+    order, the same bits on every device. Example: upfirdn_backward([10, 20, 30], [1, 2], 3, up=3, down=2) is [10,
+    60, 20].
+
+    Parameters
+    ----------
+    dy : array (F32)
+        The gradient of upfirdn's answer, of that answer's shape.
+    x : array (F32)
+        The signal upfirdn was given.
+    len_h : int
+        The number of taps.
+    up : int, default=1
+        The upsampling rate.
+    down : int, default=1
+        The downsampling rate.
+    axis : int, default=-1
+        The axis the signal was filtered along.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch,
+        iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no
+        array of data is involved.
+
+    Returns
+    -------
+    its output
+    dh : F32
+        The gradient of the taps, (len_h,).
+    """
+    return _function_call(_F_signal_upfirdn_backward, (('dy', dy), ('x', x)), (('len_h', len_h, _REQUIRED), ('up', up, _FD_F_signal_upfirdn_backward[0]), ('down', down, _FD_F_signal_upfirdn_backward[1]), ('axis', axis, _FD_F_signal_upfirdn_backward[2]), ('device', device, _FD_F_signal_upfirdn_backward[3])))
+
 _F_signal_iirfilter = _Function('signal.iirfilter', {'Wn': 'int|float|list|tuple|array'})
 _FD_F_signal_iirfilter = (None, None, 'band', False, 'butter', 'ba', None, None)
 
@@ -42148,15 +42534,15 @@ _FD_F_signal_tf2zpk = (None,)
 
 def tf2zpk(b, a, *, device=_FD_F_signal_tf2zpk[0]):
     """The zeros, poles and gain of a transfer function b / a (scipy.signal.tf2zpk). The roots come by ascending real
-    part, then ascending imaginary part, complex ones in exactly conjugate pairs. Example: tf2zpk([2, -10, 12], [1,
-    0]) is ([2, 3], [0], 2.0).
+    part, then ascending imaginary part, complex ones of real coefficients in exactly conjugate pairs. Example:
+    tf2zpk([2, -10, 12], [1, 0]) is ([2, 3], [0], 2.0).
 
     Parameters
     ----------
-    b : array (F64)
-        The numerator's coefficients, highest power first, real.
-    a : array (F64)
-        The denominator's coefficients, highest power first, real.
+    b : array (F64/C128)
+        The numerator's coefficients, highest power first, real or complex.
+    a : array (F64/C128)
+        The denominator's coefficients, highest power first, real or complex.
     device : str or None, default=None
         Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other
         design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given:
@@ -42169,8 +42555,8 @@ def tf2zpk(b, a, *, device=_FD_F_signal_tf2zpk[0]):
         The zeros, complex128.
     p : C128
         The poles, complex128.
-    k : F64
-        The gain.
+    k : entry
+        The gain, complex128 where b or a is complex.
     """
     return _function_call(_F_signal_tf2zpk, (('b', b), ('a', a)), (('device', device, _FD_F_signal_tf2zpk[0]),))
 
@@ -42242,15 +42628,17 @@ _FD_F_signal_tf2ss = (None,)
 
 def tf2ss(num, den, *, device=_FD_F_signal_tf2ss[0]):
     """The state-space matrices A, B, C, D of a transfer function num / den, in controller canonical form
-    (scipy.signal.tf2ss); num may hold one numerator a row, for several outputs. Example: tf2ss([1, 3, 3], [1, 2,
-    1]) is ([[-2, -1], [1, 0]], [[1], [0]], [[1, 2]], [[1]]).
+    (scipy.signal.tf2ss); num may hold one numerator a row, for several outputs. The matrices are complex128 where
+    num or den is complex, else float64. Example: tf2ss([1, 3, 3], [1, 2, 1]) is ([[-2, -1], [1, 0]], [[1], [0]],
+    [[1, 2]], [[1]]).
 
     Parameters
     ----------
-    num : array (F64)
-        The numerator's coefficients, highest power first, real; or one numerator a row, for several outputs.
-    den : array (F64)
-        The denominator's coefficients, highest power first, real.
+    num : array (F64/C128)
+        The numerator's coefficients, highest power first, real or complex; or one numerator a row, for several
+        outputs.
+    den : array (F64/C128)
+        The denominator's coefficients, highest power first, real or complex.
     device : str or None, default=None
         Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other
         design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given:
@@ -42259,13 +42647,13 @@ def tf2ss(num, den, *, device=_FD_F_signal_tf2ss[0]):
     Returns
     -------
     a tuple of its outputs (A, B, C, D); an output given only for some arguments is left out otherwise
-    A : F64
+    A : entry
         The state matrix, (n, n).
-    B : F64
+    B : entry
         The input matrix, (n, 1).
-    C : F64
+    C : entry
         The output matrix, (q, n).
-    D : F64
+    D : entry
         The feedthrough matrix, (q, 1).
     """
     return _function_call(_F_signal_tf2ss, (('num', num), ('den', den)), (('device', device, _FD_F_signal_tf2ss[0]),))
@@ -42312,8 +42700,8 @@ _FD_F_signal_zpk2ss = (None,)
 
 def zpk2ss(z, p, k, *, device=_FD_F_signal_zpk2ss[0]):
     """The state-space matrices A, B, C, D of a filter given by zeros, poles and gain, in controller canonical form
-    (scipy.signal.zpk2ss). Roots without conjugates give the real parts of their polynomials' coefficients. Example:
-    zpk2ss([-3], [-1, -2], 2) is ([[-3, -2], [1, 0]], [[1], [0]], [[2, 6]], [[0]]).
+    (scipy.signal.zpk2ss). The matrices are complex128 where the zeros or the poles do not come in conjugate pairs,
+    else float64. Example: zpk2ss([-3], [-1, -2], 2) is ([[-3, -2], [1, 0]], [[1], [0]], [[2, 6]], [[0]]).
 
     Parameters
     ----------
@@ -42331,13 +42719,13 @@ def zpk2ss(z, p, k, *, device=_FD_F_signal_zpk2ss[0]):
     Returns
     -------
     a tuple of its outputs (A, B, C, D); an output given only for some arguments is left out otherwise
-    A : F64
+    A : entry
         The state matrix, (n, n).
-    B : F64
+    B : entry
         The input matrix, (n, 1).
-    C : F64
+    C : entry
         The output matrix, (1, n).
-    D : F64
+    D : entry
         The feedthrough matrix, (1, 1).
     """
     return _function_call(_F_signal_zpk2ss, (('z', z), ('p', p)), (('k', k, _REQUIRED), ('device', device, _FD_F_signal_zpk2ss[0])))
@@ -42386,14 +42774,15 @@ _FD_F_signal_normalize = (None,)
 def signal__normalize(b, a, *, device=_FD_F_signal_normalize[0]):
     """A transfer function b / a with a leading denominator coefficient of one (scipy.signal.normalize): the
     denominator's leading zeros and the numerator's leading columns below 1e-14 are dropped, the latter with a
-    warning. b may hold one numerator a row. Example: normalize([0, 2, 4], [0, 2, 6]) is ([1, 2], [1, 3]).
+    warning. b may hold one numerator a row. Both are complex128 where b or a is complex, else float64. Example:
+    normalize([0, 2, 4], [0, 2, 6]) is ([1, 2], [1, 3]).
 
     Parameters
     ----------
-    b : array (F64)
-        The numerator's coefficients, highest power first, real; or one numerator a row.
-    a : array (F64)
-        The denominator's coefficients, highest power first, real.
+    b : array (F64/C128)
+        The numerator's coefficients, highest power first, real or complex; or one numerator a row.
+    a : array (F64/C128)
+        The denominator's coefficients, highest power first, real or complex.
     device : str or None, default=None
         Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other
         design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given:
@@ -42402,9 +42791,9 @@ def signal__normalize(b, a, *, device=_FD_F_signal_normalize[0]):
     Returns
     -------
     a tuple of its outputs (b, a); an output given only for some arguments is left out otherwise
-    b : F64
+    b : entry
         The numerator (one a row for several).
-    a : F64
+    a : entry
         The denominator.
     """
     return _function_call(_F_signal_normalize, (('b', b), ('a', a)), (('device', device, _FD_F_signal_normalize[0]),))
@@ -44128,27 +44517,28 @@ def group_delay(system, w=_FD_F_signal_group_delay[0], whole=_FD_F_signal_group_
     return _function_call(_F_signal_group_delay, (('b', _item(system, 0)), ('a', _item(system, 1))), (('w', w, _FD_F_signal_group_delay[0]), ('whole', whole, _FD_F_signal_group_delay[1]), ('fs', fs, _FD_F_signal_group_delay[2]), ('device', device, _FD_F_signal_group_delay[3])))
 
 _F_signal_convolve2d = _Function('signal.convolve2d', {})
-_FD_F_signal_convolve2d = ('full', 'fill', 0.0, None)
+_FD_F_signal_convolve2d = ('full', 'fill', None)
 
 
-def convolve2d(in1, in2, mode=_FD_F_signal_convolve2d[0], boundary=_FD_F_signal_convolve2d[1], fillvalue=_FD_F_signal_convolve2d[2], *, device=_FD_F_signal_convolve2d[3]):
-    """Convolve two 2-D arrays (scipy.signal.convolve2d). The answer is float32 when both inputs are, else float64
-    (integers are summed in float64 and come back as float64); each point is summed in float64 over in2 row by row,
-    the same bits on every device. Example: convolve2d([[1, 2], [3, 4]], [[1, 1]]) is [[1, 3, 2], [3, 7, 4]].
+def convolve2d(in1, in2, mode=_FD_F_signal_convolve2d[0], boundary=_FD_F_signal_convolve2d[1], fillvalue=0, *, device=_FD_F_signal_convolve2d[2]):
+    """Convolve two 2-D arrays, real or complex (scipy.signal.convolve2d). The answer is float32 when both inputs are,
+    else float64 (integers are summed in float64 and come back as float64), and complex64 or complex128 where an
+    input is complex; each point is summed in float64 over in2 row by row, the same bits on every device. Example:
+    convolve2d([[1, 2], [3, 4]], [[1, 1]]) is [[1, 3, 2], [3, 7, 4]].
 
     Parameters
     ----------
-    in1 : array (F32/F64)
-        The first input, 2-D, real.
-    in2 : array (F32/F64)
-        The second input, 2-D, real.
+    in1 : array (F32/F64/C64/C128)
+        The first input, 2-D, real or complex.
+    in2 : array (F32/F64/C64/C128)
+        The second input, 2-D, real or complex.
+    fillvalue : array (F64/C128), optional
+        The value past the edges with boundary='fill', one number; complex only where in1 or in2 is. None is 0.
     mode : str, default='full'
         'full': every place where the inputs meet; 'same': in1's size, from the middle; 'valid': only where one
         input covers the other.
     boundary : str, default='fill'
         What lies past in1's edges: 'fill' (fillvalue), 'wrap' (in1 again) or 'symm' (in1 mirrored).
-    fillvalue : float, default=0.0
-        The value past the edges with boundary='fill'.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -44158,31 +44548,33 @@ def convolve2d(in1, in2, mode=_FD_F_signal_convolve2d[0], boundary=_FD_F_signal_
     out : entry
         The convolution, 2-D.
     """
-    return _function_call(_F_signal_convolve2d, (('in1', in1), ('in2', in2)), (('mode', mode, _FD_F_signal_convolve2d[0]), ('boundary', boundary, _FD_F_signal_convolve2d[1]), ('fillvalue', fillvalue, _FD_F_signal_convolve2d[2]), ('device', device, _FD_F_signal_convolve2d[3])))
+    return _function_call(_F_signal_convolve2d, (('in1', in1), ('in2', in2), ('fillvalue', fillvalue)), (('mode', mode, _FD_F_signal_convolve2d[0]), ('boundary', boundary, _FD_F_signal_convolve2d[1]), ('device', device, _FD_F_signal_convolve2d[2])))
 
 _F_signal_correlate2d = _Function('signal.correlate2d', {})
-_FD_F_signal_correlate2d = ('full', 'fill', 0.0, None)
+_FD_F_signal_correlate2d = ('full', 'fill', None)
 
 
-def correlate2d(in1, in2, mode=_FD_F_signal_correlate2d[0], boundary=_FD_F_signal_correlate2d[1], fillvalue=_FD_F_signal_correlate2d[2], *, device=_FD_F_signal_correlate2d[3]):
-    """Cross-correlate two 2-D arrays (scipy.signal.correlate2d): in2 slides over in1 without being reversed. The
-    answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64);
-    each point is summed in float64 over in2 row by row, the same bits on every device. Example: correlate2d([[1,
-    2], [3, 4]], [[1, 0]]) is [[0, 1, 2], [0, 3, 4]].
+def correlate2d(in1, in2, mode=_FD_F_signal_correlate2d[0], boundary=_FD_F_signal_correlate2d[1], fillvalue=0, *, device=_FD_F_signal_correlate2d[2]):
+    """Cross-correlate two 2-D arrays, real or complex (scipy.signal.correlate2d): in2 slides over in1 without being
+    reversed, conjugated where it is complex. With mode='valid' and an in2 larger than in1 the two change places, as
+    in SciPy: in1 slides over in2 and is the one conjugated, and the answer is read backwards. The answer is float32
+    when both inputs are, else float64 (integers are summed in float64 and come back as float64), and complex64 or
+    complex128 where an input is complex; each point is summed in float64 over in2 row by row, the same bits on
+    every device. Example: correlate2d([[1, 2], [3, 4]], [[1, 0]]) is [[0, 1, 2], [0, 3, 4]].
 
     Parameters
     ----------
-    in1 : array (F32/F64)
-        The first input, 2-D, real.
-    in2 : array (F32/F64)
-        The second input, 2-D, real.
+    in1 : array (F32/F64/C64/C128)
+        The first input, 2-D, real or complex.
+    in2 : array (F32/F64/C64/C128)
+        The second input, 2-D, real or complex.
+    fillvalue : array (F64/C128), optional
+        The value past the edges with boundary='fill', one number; complex only where in1 or in2 is. None is 0.
     mode : str, default='full'
         'full': every place where the inputs meet; 'same': in1's size, from the middle; 'valid': only where one
         input covers the other.
     boundary : str, default='fill'
         What lies past in1's edges: 'fill' (fillvalue), 'wrap' (in1 again) or 'symm' (in1 mirrored).
-    fillvalue : float, default=0.0
-        The value past the edges with boundary='fill'.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -44192,7 +44584,7 @@ def correlate2d(in1, in2, mode=_FD_F_signal_correlate2d[0], boundary=_FD_F_signa
     out : entry
         The correlation, 2-D.
     """
-    return _function_call(_F_signal_correlate2d, (('in1', in1), ('in2', in2)), (('mode', mode, _FD_F_signal_correlate2d[0]), ('boundary', boundary, _FD_F_signal_correlate2d[1]), ('fillvalue', fillvalue, _FD_F_signal_correlate2d[2]), ('device', device, _FD_F_signal_correlate2d[3])))
+    return _function_call(_F_signal_correlate2d, (('in1', in1), ('in2', in2), ('fillvalue', fillvalue)), (('mode', mode, _FD_F_signal_correlate2d[0]), ('boundary', boundary, _FD_F_signal_correlate2d[1]), ('device', device, _FD_F_signal_correlate2d[2])))
 
 _F_signal_correlation_lags = _Function('signal.correlation_lags', {})
 _FD_F_signal_correlation_lags = ('full', None)
@@ -44467,20 +44859,21 @@ def gausspulse(t, fc=_FD_F_signal_gausspulse[0], bw=_FD_F_signal_gausspulse[1], 
     return _function_call(_F_signal_gausspulse, (('t', t),), (('fc', fc, _FD_F_signal_gausspulse[0]), ('bw', bw, _FD_F_signal_gausspulse[1]), ('bwr', bwr, _FD_F_signal_gausspulse[2]), ('tpr', tpr, _FD_F_signal_gausspulse[3]), ('retquad', retquad, _FD_F_signal_gausspulse[4]), ('retenv', retenv, _FD_F_signal_gausspulse[5]), ('t_text', t_text, _FD_F_signal_gausspulse[6]), ('device', device, _FD_F_signal_gausspulse[7])))
 
 _F_signal_sawtooth = _Function('signal.sawtooth', {})
-_FD_F_signal_sawtooth = (1.0, None)
+_FD_F_signal_sawtooth = (None,)
 
 
-def sawtooth(t, width=_FD_F_signal_sawtooth[0], *, device=_FD_F_signal_sawtooth[1]):
+def sawtooth(t, width=1, *, device=_FD_F_signal_sawtooth[0]):
     """A sawtooth or triangle wave of period 2 pi (scipy.signal.sawtooth): it rises from -1 to 1 over the share width
-    of the period and falls back over the rest. width is one number here; outside [0, 1] the answer is NaN. float64,
-    the same bits on every device. Example: sawtooth([0, 3.141592653589793]) is [-1, 0].
+    of the period and falls back over the rest. width is a number, or an array that broadcasts against t (a share
+    for each time); outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: sawtooth([0,
+    3.141592653589793]) is [-1, 0].
 
     Parameters
     ----------
     t : array (F32/F64)
         The times, an array of any shape.
-    width : float, default=1.0
-        The share of the period that rises, in [0, 1]; 0.5 is a triangle wave.
+    width : array (F32/F64), optional
+        The share of the period that rises, in [0, 1], a number or an array; 0.5 is a triangle wave. None is 1.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -44488,25 +44881,25 @@ def sawtooth(t, width=_FD_F_signal_sawtooth[0], *, device=_FD_F_signal_sawtooth[
     -------
     its output
     y : F64
-        The samples, t's shape.
+        The samples, of the shape t and width broadcast to.
     """
-    return _function_call(_F_signal_sawtooth, (('t', t),), (('width', width, _FD_F_signal_sawtooth[0]), ('device', device, _FD_F_signal_sawtooth[1])))
+    return _function_call(_F_signal_sawtooth, (('t', t), ('width', width)), (('device', device, _FD_F_signal_sawtooth[0]),))
 
 _F_signal_square = _Function('signal.square', {})
-_FD_F_signal_square = (0.5, None)
+_FD_F_signal_square = (None,)
 
 
-def square(t, duty=_FD_F_signal_square[0], *, device=_FD_F_signal_square[1]):
+def square(t, duty=0.5, *, device=_FD_F_signal_square[0]):
     """A square wave of period 2 pi (scipy.signal.square): 1 over the share duty of the period, -1 over the rest. duty
-    is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example:
-    square([0, 4]) is [1, -1].
+    is a number, or an array that broadcasts against t (a share for each time, as a pulse-width modulated wave has);
+    outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: square([0, 4]) is [1, -1].
 
     Parameters
     ----------
     t : array (F32/F64)
         The times, an array of any shape.
-    duty : float, default=0.5
-        The share of the period that is 1, in [0, 1].
+    duty : array (F32/F64), optional
+        The share of the period that is 1, in [0, 1], a number or an array. None is 0.5.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -44514,9 +44907,9 @@ def square(t, duty=_FD_F_signal_square[0], *, device=_FD_F_signal_square[1]):
     -------
     its output
     y : F64
-        The samples, t's shape.
+        The samples, of the shape t and duty broadcast to.
     """
-    return _function_call(_F_signal_square, (('t', t),), (('duty', duty, _FD_F_signal_square[0]), ('device', device, _FD_F_signal_square[1])))
+    return _function_call(_F_signal_square, (('t', t), ('duty', duty)), (('device', device, _FD_F_signal_square[0]),))
 
 _F_signal_sweep_poly = _Function('signal.sweep_poly', {'poly': 'int|float|list|tuple|array'})
 _FD_F_signal_sweep_poly = (0.0, None)
@@ -47412,6 +47805,1146 @@ def long_frame(values, bins):
     """
     return _function_call(_F_adapters_single_cell_long_frame, (('values', values), ('bins', bins)), ())
 
+_F_sparse_kron = _Function('sparse.kron', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_kron = (None, None)
+
+
+def kron(A, B, format=_FD_F_sparse_kron[0], *, device=_FD_F_sparse_kron[1]):
+    """The Kronecker product of two matrices (scipy.sparse.kron): the matrix of blocks A[i, j] B. Example: kron([[0,
+    2], [5, 0]], [[1, 2], [3, 4]]) is [[0, 0, 2, 4], [0, 0, 6, 8], [5, 10, 0, 0], [15, 20, 0, 0]]. With format='bsr'
+    a B that is at least half full is the block.
+
+    Parameters
+    ----------
+    A : array (F32/F64/I32/I64)
+        The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+    B : array (F32/F64/I32/I64)
+        The second matrix, dense or sparse.
+    format : str or None, default=None
+        The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril,
+        triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc'
+        where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has
+        its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that
+        SciPy's estimate chooses.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_kron, (('A', A), ('B', B)), (('format', format, _FD_F_sparse_kron[0]), ('device', device, _FD_F_sparse_kron[1])))
+
+_F_sparse_kronsum = _Function('sparse.kronsum', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_kronsum = (None, None)
+
+
+def kronsum(A, B, format=_FD_F_sparse_kronsum[0], *, device=_FD_F_sparse_kronsum[1]):
+    """The Kronecker sum of two square matrices (scipy.sparse.kronsum): kron(I, A) + kron(B, I), with I the identity of
+    the other's order; sums that are zero are no entries. Example: kronsum([[1, 2], [3, 4]], [[10]]) is [[11, 2],
+    [3, 14]].
+
+    Parameters
+    ----------
+    A : array (F32/F64/I32/I64)
+        The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+    B : array (F32/F64/I32/I64)
+        The second matrix, dense or sparse.
+    format : str or None, default=None
+        The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril,
+        triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc'
+        where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has
+        its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that
+        SciPy's estimate chooses.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_kronsum, (('A', A), ('B', B)), (('format', format, _FD_F_sparse_kronsum[0]), ('device', device, _FD_F_sparse_kronsum[1])))
+
+_F_sparse_tril = _Function('sparse.tril', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_tril = (0, None, None)
+
+
+def tril(A, k=_FD_F_sparse_tril[0], format=_FD_F_sparse_tril[1], *, device=_FD_F_sparse_tril[2]):
+    """The entries of a matrix on or below its k-th diagonal (scipy.sparse.tril). Example: tril([[1, 2], [3, 4]]) keeps
+    1, 3 and 4.
+
+    Parameters
+    ----------
+    A : array (F32/F64/I32/I64)
+        The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+    k : int, default=0
+        The diagonal: 0 the main one, k > 0 above it, k < 0 below it.
+    format : str or None, default=None
+        The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril,
+        triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc'
+        where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has
+        its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that
+        SciPy's estimate chooses.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_tril, (('A', A),), (('k', k, _FD_F_sparse_tril[0]), ('format', format, _FD_F_sparse_tril[1]), ('device', device, _FD_F_sparse_tril[2])))
+
+_F_sparse_triu = _Function('sparse.triu', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_triu = (0, None, None)
+
+
+def triu(A, k=_FD_F_sparse_triu[0], format=_FD_F_sparse_triu[1], *, device=_FD_F_sparse_triu[2]):
+    """The entries of a matrix on or above its k-th diagonal (scipy.sparse.triu). Example: triu([[1, 2], [3, 4]]) keeps
+    1, 2 and 4.
+
+    Parameters
+    ----------
+    A : array (F32/F64/I32/I64)
+        The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+    k : int, default=0
+        The diagonal: 0 the main one, k > 0 above it, k < 0 below it.
+    format : str or None, default=None
+        The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril,
+        triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc'
+        where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has
+        its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that
+        SciPy's estimate chooses.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_triu, (('A', A),), (('k', k, _FD_F_sparse_triu[0]), ('format', format, _FD_F_sparse_triu[1]), ('device', device, _FD_F_sparse_triu[2])))
+
+_F_sparse_hstack = _Function('sparse.hstack', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), lists={'blocks': 'list'}, result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_hstack = (None, None, None)
+
+
+def hstack(blocks, format=_FD_F_sparse_hstack[0], dtype=_FD_F_sparse_hstack[1], *, device=_FD_F_sparse_hstack[2]):
+    """Matrices side by side (scipy.sparse.hstack), all of as many rows. Example: hstack([[[1, 2], [3, 4]], [[5],
+    [6]]]) is [[1, 2, 5], [3, 4, 6]].
+
+    Parameters
+    ----------
+    blocks : list of arrays (F32/F64/I32/I64)
+        The matrices, dense or sparse; a vector is one row.
+    format : str or None, default=None
+        The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril,
+        triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc'
+        where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has
+        its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that
+        SciPy's estimate chooses.
+    dtype : str or None, default=None
+        The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the
+        numbers together.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_hstack, (('blocks', blocks),), (('format', format, _FD_F_sparse_hstack[0]), ('dtype', dtype, _FD_F_sparse_hstack[1]), ('device', device, _FD_F_sparse_hstack[2])))
+
+_F_sparse_vstack = _Function('sparse.vstack', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), lists={'blocks': 'list'}, result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_vstack = (None, None, None)
+
+
+def vstack(blocks, format=_FD_F_sparse_vstack[0], dtype=_FD_F_sparse_vstack[1], *, device=_FD_F_sparse_vstack[2]):
+    """Matrices one below the other (scipy.sparse.vstack), all of as many columns. Example: vstack([[[1, 2], [3, 4]],
+    [[5, 6]]]) is [[1, 2], [3, 4], [5, 6]].
+
+    Parameters
+    ----------
+    blocks : list of arrays (F32/F64/I32/I64)
+        The matrices, dense or sparse; a vector is one row.
+    format : str or None, default=None
+        The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril,
+        triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc'
+        where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has
+        its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that
+        SciPy's estimate chooses.
+    dtype : str or None, default=None
+        The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the
+        numbers together.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_vstack, (('blocks', blocks),), (('format', format, _FD_F_sparse_vstack[0]), ('dtype', dtype, _FD_F_sparse_vstack[1]), ('device', device, _FD_F_sparse_vstack[2])))
+
+_F_sparse_block_array = _Function('sparse.block_array', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), lists={'blocks': 'list'}, result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_block_array = (None, None, None, None)
+
+
+def block_array(blocks, *, format=_FD_F_sparse_block_array[0], dtype=_FD_F_sparse_block_array[1], device=_FD_F_sparse_block_array[2]):
+    """A matrix made of rows of blocks (scipy.sparse.block_array): a list of rows, each a list of as many matrices.
+    None in Python, and an array of shape (0, 0) in every language, stands for a block of zeros of the size its row
+    and column have. Example: block_array([[[[1, 2], [3, 4]], [[5], [6]]], [None, [[7]]]]) is [[1, 2, 5], [3, 4, 6],
+    [0, 0, 7]].
+
+    Parameters
+    ----------
+    blocks : list of shards, each a list of arrays (F32/F64/I32/I64)
+        The blocks, row by row, each dense or sparse; those of a row have as many rows, those of a column as many
+        columns.
+    format : str or None, default=None
+        The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril,
+        triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc'
+        where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has
+        its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that
+        SciPy's estimate chooses.
+    dtype : str or None, default=None
+        The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the
+        numbers together.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    blocks, _shard_counts = _shards_flat(blocks, 'ValueError: blocks must be 2-D', 'ValueError: blocks must be 2-D', True)
+    return _function_call(_F_sparse_block_array, (('blocks', blocks),), (('format', format, _FD_F_sparse_block_array[0]), ('dtype', dtype, _FD_F_sparse_block_array[1]), ('device', device, _FD_F_sparse_block_array[2]), ('block_counts', _shard_counts, None)))
+
+_F_sparse_bmat = _Function('sparse.bmat', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), lists={'blocks': 'list'}, result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_bmat = (None, None, None, None)
+
+
+def bmat(blocks, format=_FD_F_sparse_bmat[0], dtype=_FD_F_sparse_bmat[1], *, device=_FD_F_sparse_bmat[2]):
+    """block_array by SciPy's older name for it (scipy.sparse.bmat). Example: bmat([[[[1]], [[2]]]]) is [[1, 2]].
+
+    Parameters
+    ----------
+    blocks : list of shards, each a list of arrays (F32/F64/I32/I64)
+        The blocks, row by row, as block_array's.
+    format : str or None, default=None
+        The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril,
+        triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc'
+        where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has
+        its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that
+        SciPy's estimate chooses.
+    dtype : str or None, default=None
+        The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the
+        numbers together.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    blocks, _shard_counts = _shards_flat(blocks, 'ValueError: blocks must be 2-D', 'ValueError: blocks must be 2-D', True)
+    return _function_call(_F_sparse_bmat, (('blocks', blocks),), (('format', format, _FD_F_sparse_bmat[0]), ('dtype', dtype, _FD_F_sparse_bmat[1]), ('device', device, _FD_F_sparse_bmat[2]), ('block_counts', _shard_counts, None)))
+
+_F_sparse_block_diag = _Function('sparse.block_diag', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), lists={'mats': 'list'}, result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_block_diag = (None, None, None)
+
+
+def sparse__block_diag(mats, format=_FD_F_sparse_block_diag[0], dtype=_FD_F_sparse_block_diag[1], *, device=_FD_F_sparse_block_diag[2]):
+    """Matrices along the diagonal of a matrix of zeros (scipy.sparse.block_diag). A number is a matrix of one cell,
+    and a list of numbers one row; the zeros of a dense matrix are stored, as SciPy stores an array's. Example:
+    block_diag([[[1, 2]], [[3], [4]]]) is [[1, 2, 0], [0, 0, 3], [0, 0, 4]].
+
+    Parameters
+    ----------
+    mats : list of arrays (F32/F64/I32/I64)
+        The matrices, dense or sparse; a vector is one row.
+    format : str or None, default=None
+        The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril,
+        triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc'
+        where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has
+        its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that
+        SciPy's estimate chooses.
+    dtype : str or None, default=None
+        The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the
+        numbers together.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_block_diag, (('mats', mats),), (('format', format, _FD_F_sparse_block_diag[0]), ('dtype', dtype, _FD_F_sparse_block_diag[1]), ('device', device, _FD_F_sparse_block_diag[2])))
+
+
+sparse__block_diag.__name__ = sparse__block_diag.__qualname__ = 'block_diag'
+
+_F_sparse_eye = _Function('sparse.eye', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_eye = (None, 0, 'float64', None, None)
+
+
+def eye(m, n=_FD_F_sparse_eye[0], k=_FD_F_sparse_eye[1], dtype=_FD_F_sparse_eye[2], format=_FD_F_sparse_eye[3], *, device=_FD_F_sparse_eye[4]):
+    """Ones on the k-th diagonal of an m x n matrix (scipy.sparse.eye). Example: eye(2, 3, 1) is [[0, 1, 0], [0, 0,
+    1]].
+
+    Parameters
+    ----------
+    m : int
+        The rows.
+    n : int or None, default=None
+        The columns; None is as many as rows.
+    k : int, default=0
+        The diagonal: 0 the main one, k > 0 above it, k < 0 below it.
+    dtype : str or None, default='float64'
+        The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the
+        numbers together.
+    format : str or None, default=None
+        The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril,
+        triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc'
+        where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has
+        its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that
+        SciPy's estimate chooses.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_eye, (), (('m', m, _REQUIRED), ('n', n, _FD_F_sparse_eye[0]), ('k', k, _FD_F_sparse_eye[1]), ('dtype', dtype, _FD_F_sparse_eye[2]), ('format', format, _FD_F_sparse_eye[3]), ('device', device, _FD_F_sparse_eye[4])))
+
+_F_sparse_eye_array = _Function('sparse.eye_array', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_eye_array = (None, 0, 'float64', None, None)
+
+
+def eye_array(m, n=_FD_F_sparse_eye_array[0], *, k=_FD_F_sparse_eye_array[1], dtype=_FD_F_sparse_eye_array[2], format=_FD_F_sparse_eye_array[3], device=_FD_F_sparse_eye_array[4]):
+    """eye with SciPy's newer signature (scipy.sparse.eye_array): k, dtype and format by name. Example: eye_array(2) is
+    [[1, 0], [0, 1]].
+
+    Parameters
+    ----------
+    m : int
+        The rows.
+    n : int or None, default=None
+        The columns; None is as many as rows.
+    k : int, default=0
+        The diagonal: 0 the main one, k > 0 above it, k < 0 below it.
+    dtype : str or None, default='float64'
+        The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the
+        numbers together.
+    format : str or None, default=None
+        The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril,
+        triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc'
+        where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has
+        its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that
+        SciPy's estimate chooses.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_eye_array, (), (('m', m, _REQUIRED), ('n', n, _FD_F_sparse_eye_array[0]), ('k', k, _FD_F_sparse_eye_array[1]), ('dtype', dtype, _FD_F_sparse_eye_array[2]), ('format', format, _FD_F_sparse_eye_array[3]), ('device', device, _FD_F_sparse_eye_array[4])))
+
+_F_sparse_identity = _Function('sparse.identity', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_identity = ('float64', None, None)
+
+
+def sparse__identity(n, dtype=_FD_F_sparse_identity[0], format=_FD_F_sparse_identity[1], *, device=_FD_F_sparse_identity[2]):
+    """The identity matrix of order n (scipy.sparse.identity). Example: identity(2) is [[1, 0], [0, 1]].
+
+    Parameters
+    ----------
+    n : int
+        The rows and columns.
+    dtype : str or None, default='float64'
+        The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the
+        numbers together.
+    format : str or None, default=None
+        The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril,
+        triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc'
+        where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has
+        its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that
+        SciPy's estimate chooses.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_identity, (), (('n', n, _REQUIRED), ('dtype', dtype, _FD_F_sparse_identity[0]), ('format', format, _FD_F_sparse_identity[1]), ('device', device, _FD_F_sparse_identity[2])))
+
+
+sparse__identity.__name__ = sparse__identity.__qualname__ = 'identity'
+
+_F_sparse_diags = _Function('sparse.diags', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), lists={'diagonals': 'list'}, result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_diags = (None, None, None)
+
+
+def diags(diagonals, offsets=0, shape=None, format=_FD_F_sparse_diags[0], dtype=_FD_F_sparse_diags[1], *, device=_FD_F_sparse_diags[2]):
+    """A matrix by its diagonals (scipy.sparse.diags): a list of them, each a vector or one number for all of its
+    diagonal, and the offset of each. Numbers alone with one offset are one diagonal. Without a shape the matrix is
+    square and as large as the first diagonal asks. Zeros are no entries but with format='dia', which keeps the
+    table. Integers become float64, as SciPy's answer today; dtype chooses. Example: diags([[1, 2, 3], [4, 5]], [0,
+    1]) is [[1, 4, 0], [0, 2, 5], [0, 0, 3]].
+
+    Parameters
+    ----------
+    diagonals : list of arrays (F32/F64/I32/I64)
+        The diagonals, each as long as the matrix has room there, longer (the rest is not used), or one number.
+    offsets : array (I64), optional
+        The diagonal of each: 0 the main one, k > 0 above it, k < 0 below it.
+    shape : array (I64), optional
+        The rows and the columns.
+    format : str or None, default=None
+        The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril,
+        triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc'
+        where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has
+        its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that
+        SciPy's estimate chooses.
+    dtype : str or None, default=None
+        The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the
+        numbers together.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_diags, (('diagonals', diagonals), ('offsets', offsets), ('shape', shape)), (('format', format, _FD_F_sparse_diags[0]), ('dtype', dtype, _FD_F_sparse_diags[1]), ('device', device, _FD_F_sparse_diags[2])))
+
+_F_sparse_diags_array = _Function('sparse.diags_array', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), lists={'diagonals': 'list'}, result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_diags_array = (None, None, None)
+
+
+def diags_array(diagonals, *, offsets=0, shape=None, format=_FD_F_sparse_diags_array[0], dtype=_FD_F_sparse_diags_array[1], device=_FD_F_sparse_diags_array[2]):
+    """diags with SciPy's newer signature (scipy.sparse.diags_array): everything after the diagonals by name. Example:
+    diags_array([[1, 2]], offsets=[-1]) is [[0, 0, 0], [1, 0, 0], [0, 2, 0]].
+
+    Parameters
+    ----------
+    diagonals : list of arrays (F32/F64/I32/I64)
+        The diagonals, as diags'.
+    offsets : array (I64), optional
+        The diagonal of each: 0 the main one, k > 0 above it, k < 0 below it.
+    shape : array (I64), optional
+        The rows and the columns.
+    format : str or None, default=None
+        The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril,
+        triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc'
+        where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has
+        its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that
+        SciPy's estimate chooses.
+    dtype : str or None, default=None
+        The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the
+        numbers together.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_diags_array, (('diagonals', diagonals), ('offsets', offsets), ('shape', shape)), (('format', format, _FD_F_sparse_diags_array[0]), ('dtype', dtype, _FD_F_sparse_diags_array[1]), ('device', device, _FD_F_sparse_diags_array[2])))
+
+_F_sparse_spdiags = _Function('sparse.spdiags', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_spdiags = (None, None, None)
+
+
+def spdiags(data, diags, m=None, n=_FD_F_sparse_spdiags[0], format=_FD_F_sparse_spdiags[1], *, device=_FD_F_sparse_spdiags[2]):
+    """A matrix by a table of diagonals (scipy.sparse.spdiags): entry c of row d of data stands in column c of the
+    diagonal diags[d]. Example: spdiags([[1, 2, 3], [4, 5, 6]], [0, 1], 3, 3) is [[1, 5, 0], [0, 2, 6], [0, 0, 3]]:
+    the 4 falls outside.
+
+    Parameters
+    ----------
+    data : array (F32/F64/I32/I64)
+        The table, a row a diagonal; a vector is one diagonal.
+    diags : array (I64)
+        The diagonal of each row: 0 the main one, k > 0 above it, k < 0 below it.
+    m : array (I64), optional
+        The rows, or (rows, columns) without n. None, and n None: a square as wide as data.
+    n : int or None, default=None
+        The columns; None is as many as rows.
+    format : str or None, default=None
+        The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril,
+        triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc'
+        where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has
+        its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that
+        SciPy's estimate chooses.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_spdiags, (('data', data), ('diags', diags), ('m', m)), (('n', n, _FD_F_sparse_spdiags[0]), ('format', format, _FD_F_sparse_spdiags[1]), ('device', device, _FD_F_sparse_spdiags[2])))
+
+_F_sparse_random = _Function('sparse.random', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_random = (0.01, 'coo', None, None, None, None)
+
+
+def random(m, n, density=_FD_F_sparse_random[0], format=_FD_F_sparse_random[1], dtype=_FD_F_sparse_random[2], rng=_FD_F_sparse_random[3], data_rvs=_FD_F_sparse_random[4], *, device=_FD_F_sparse_random[5]):
+    """A matrix with entries at random places (scipy.sparse.random): round(density m n) of them, no two in one place,
+    uniform in [0, 1), or any integer of an integer dtype. The matrix depends on the seed alone, not on the device.
+    Example: random(3, 4, density=0.25) has 3 entries.
+
+    Parameters
+    ----------
+    m : int
+        The rows.
+    n : int
+        The columns.
+    density : float, default=0.01
+        The part of the cells that hold an entry, from 0 to 1.
+    format : str or None, default='coo'
+        The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril,
+        triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc'
+        where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has
+        its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that
+        SciPy's estimate chooses.
+    dtype : str or None, default=None
+        The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the
+        numbers together.
+    rng : int or None or estimator, default=None
+        The seed. None is the fixed seed 0, so an unseeded call gives the same matrix every time and on every
+        device; SciPy draws a new one. The draws are this library's own, not NumPy's for the same seed. Also takes a
+        `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible
+        sequence.
+    data_rvs : None, default=None
+        Must be None: a function of the caller's language is not run. Put your own values into the answer's data.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_random, (), (('m', m, _REQUIRED), ('n', n, _REQUIRED), ('density', density, _FD_F_sparse_random[0]), ('format', format, _FD_F_sparse_random[1]), ('dtype', dtype, _FD_F_sparse_random[2]), ('rng', rng, _FD_F_sparse_random[3]), ('data_rvs', data_rvs, _FD_F_sparse_random[4]), ('device', device, _FD_F_sparse_random[5])))
+
+_F_sparse_rand = _Function('sparse.rand', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_rand = (0.01, 'coo', None, None, None)
+
+
+def rand(m, n, density=_FD_F_sparse_rand[0], format=_FD_F_sparse_rand[1], dtype=_FD_F_sparse_rand[2], rng=_FD_F_sparse_rand[3], *, device=_FD_F_sparse_rand[4]):
+    """random with uniform values and no sampler (scipy.sparse.rand). Example: rand(2, 2, density=1) has 4 entries.
+
+    Parameters
+    ----------
+    m : int
+        The rows.
+    n : int
+        The columns.
+    density : float, default=0.01
+        The part of the cells that hold an entry, from 0 to 1.
+    format : str or None, default='coo'
+        The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril,
+        triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc'
+        where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has
+        its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that
+        SciPy's estimate chooses.
+    dtype : str or None, default=None
+        The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the
+        numbers together.
+    rng : int or None or estimator, default=None
+        The seed. None is the fixed seed 0, so an unseeded call gives the same matrix every time and on every
+        device; SciPy draws a new one. The draws are this library's own, not NumPy's for the same seed. Also takes a
+        `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible
+        sequence.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_rand, (), (('m', m, _REQUIRED), ('n', n, _REQUIRED), ('density', density, _FD_F_sparse_rand[0]), ('format', format, _FD_F_sparse_rand[1]), ('dtype', dtype, _FD_F_sparse_rand[2]), ('rng', rng, _FD_F_sparse_rand[3]), ('device', device, _FD_F_sparse_rand[4])))
+
+_F_sparse_random_array = _Function('sparse.random_array', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_random_array = (0.01, 'coo', None, None, None, None)
+
+
+def random_array(shape, *, density=_FD_F_sparse_random_array[0], format=_FD_F_sparse_random_array[1], dtype=_FD_F_sparse_random_array[2], rng=_FD_F_sparse_random_array[3], data_sampler=_FD_F_sparse_random_array[4], device=_FD_F_sparse_random_array[5]):
+    """random with SciPy's newer signature (scipy.sparse.random_array): the shape, then everything by name. Example:
+    random_array((2, 2), density=0.5) has 2 entries.
+
+    Parameters
+    ----------
+    shape : array (I64)
+        The rows and the columns.
+    density : float, default=0.01
+        The part of the cells that hold an entry, from 0 to 1.
+    format : str or None, default='coo'
+        The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril,
+        triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc'
+        where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has
+        its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that
+        SciPy's estimate chooses.
+    dtype : str or None, default=None
+        The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the
+        numbers together.
+    rng : int or None or estimator, default=None
+        The seed. None is the fixed seed 0, so an unseeded call gives the same matrix every time and on every
+        device; SciPy draws a new one. The draws are this library's own, not NumPy's for the same seed. Also takes a
+        `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible
+        sequence.
+    data_sampler : None, default=None
+        Must be None: a function of the caller's language is not run. Put your own values into the answer's data.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_random_array, (('shape', shape),), (('density', density, _FD_F_sparse_random_array[0]), ('format', format, _FD_F_sparse_random_array[1]), ('dtype', dtype, _FD_F_sparse_random_array[2]), ('rng', rng, _FD_F_sparse_random_array[3]), ('data_sampler', data_sampler, _FD_F_sparse_random_array[4]), ('device', device, _FD_F_sparse_random_array[5])))
+
+_F_sparse_swapaxes = _Function('sparse.swapaxes', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_swapaxes = (None,)
+
+
+def swapaxes(A, axis1, axis2, *, device=_FD_F_sparse_swapaxes[0]):
+    """A matrix with two axes exchanged (scipy.sparse.swapaxes): the transpose, as coo, for 0 and 1; the matrix itself,
+    in its own format (a dense one as coo), for an axis and itself. Example: swapaxes([[1, 2]], 0, 1) is [[1], [2]].
+
+    Parameters
+    ----------
+    A : array (F32/F64/I32/I64)
+        The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+    axis1 : int
+        The first axis, 0 or 1 (or -2, -1).
+    axis2 : int
+        The second.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_swapaxes, (('A', A),), (('axis1', axis1, _REQUIRED), ('axis2', axis2, _REQUIRED), ('device', device, _FD_F_sparse_swapaxes[0])))
+
+_F_sparse_permute_dims = _Function('sparse.permute_dims', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_permute_dims = (False, None)
+
+
+def permute_dims(A, axes=None, copy=_FD_F_sparse_permute_dims[0], *, device=_FD_F_sparse_permute_dims[1]):
+    """A matrix with its axes in another order (scipy.sparse.permute_dims): the transpose, as coo, for axes (1, 0) or
+    None; the matrix itself, in its own format (a dense one as coo), for (0, 1). Example: permute_dims([[1, 2]], (1,
+    0)) is [[1], [2]].
+
+    Parameters
+    ----------
+    A : array (F32/F64/I32/I64)
+        The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+    axes : array (I64), optional
+        The axes in their new order; None is the reverse.
+    copy : bool, default=False
+        Whether the answer must not share arrays with A. It never does, so either value is met.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_permute_dims, (('A', A), ('axes', axes)), (('copy', copy, _FD_F_sparse_permute_dims[0]), ('device', device, _FD_F_sparse_permute_dims[1])))
+
+_F_sparse_matrix_transpose = _Function('sparse.matrix_transpose', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+_FD_F_sparse_matrix_transpose = (None,)
+
+
+def matrix_transpose(A, *, device=_FD_F_sparse_matrix_transpose[0]):
+    """The transpose of a matrix (scipy.sparse.matrix_transpose): of a csr matrix as csc, of a csc one as csr, of any
+    other as coo. Example: matrix_transpose([[1, 2]]) is [[1], [2]].
+
+    Parameters
+    ----------
+    A : array (F32/F64/I32/I64)
+        The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_matrix_transpose, (('A', A),), (('device', device, _FD_F_sparse_matrix_transpose[0]),))
+
+_F_sparse_load_npz = _Function('sparse.load_npz', {}, omits=('indices', 'indptr', 'row', 'col', 'offsets'), result_class=('SparseMatrix', ('format', 'shape', 'nnz', 'data', 'indices', 'indptr', 'row', 'col', 'offsets'), ()), forms={'indices': {'optional': True}, 'indptr': {'optional': True}, 'row': {'optional': True}, 'col': {'optional': True}, 'offsets': {'optional': True}})
+
+
+def load_npz(file):
+    """Read a sparse matrix from a .npz file that scipy.sparse.save_npz or this library's save_npz wrote
+    (scipy.sparse.load_npz), in the format the file names. A file that is cut short, holds something else, or whose
+    indices do not fit its shape is refused. Integers narrower than 32 bits come as int64. Example: A =
+    load_npz('A.npz').
+
+    Parameters
+    ----------
+    file : str
+        The file's path.
+
+    Returns
+    -------
+    a SparseMatrix object with the attributes format, shape, nnz, data, indices, indptr, row, col, offsets
+    format : TEXT
+        'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    shape : I64
+        The rows and the columns.
+    nnz : I64
+        The stored entries.
+    data : entry
+        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    indices : I32
+        The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    indptr : I32
+        Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    row : I32
+        The row of each entry ('coo').
+    col : I32
+        The column of each entry ('coo').
+    offsets : I32
+        The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    """
+    return _function_call(_F_sparse_load_npz, (), (('file', file, _REQUIRED),))
+
+_F_sparse_find = _Function('sparse.find', {})
+_FD_F_sparse_find = (None,)
+
+
+def find(A, *, device=_FD_F_sparse_find[0]):
+    """The entries of a matrix that are not zero (scipy.sparse.find): their rows, columns and values, by row and then
+    by column, repeated entries summed. Example: find([[7, 8, 0], [0, 0, 9]]) is ([0, 0, 1], [0, 1, 2], [7, 8, 9]).
+
+    Parameters
+    ----------
+    A : array (F32/F64/I32/I64)
+        The matrix, dense or sparse.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a tuple of its outputs (I, J, V); an output given only for some arguments is left out otherwise
+    I : I32
+        The row of each entry.
+    J : I32
+        The column of each.
+    V : entry
+        The value of each, in the matrix' dtype.
+    """
+    return _function_call(_F_sparse_find, (('A', A),), (('device', device, _FD_F_sparse_find[0]),))
+
+_F_sparse_save_npz = _Function('sparse.save_npz', {})
+_FD_F_sparse_save_npz = (True,)
+
+
+def save_npz(file, matrix, compressed=_FD_F_sparse_save_npz[0]):
+    """Write a sparse matrix to a .npz file as scipy.sparse.save_npz does: SciPy's load_npz reads it (as a csr_array, a
+    dia_array and so on), and so does this library's. '.npz' is added to a path without it. A matrix is written in
+    its own format, csr, csc, coo, dia or bsr: a csr or csc one with its indices ascending and repeated entries
+    summed, the others with their arrays as they are. Returns None. Example: save_npz('A.npz', A).
+
+    Parameters
+    ----------
+    matrix : array (F32/F64/I32/I64), optional
+        The sparse matrix.
+    file : str
+        The path of the file to write.
+    compressed : bool, default=True
+        Deflate the arrays; without it the file is, byte for byte, the one SciPy writes.
+
+    Returns
+    -------
+    a tuple of its outputs (); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_sparse_save_npz, (('matrix', _whole_of(matrix)),), (('file', file, _REQUIRED), ('compressed', compressed, _FD_F_sparse_save_npz[0])))
+
 _F_sparse_linalg_expm_multiply = _Function('sparse.linalg.expm_multiply', {'t': 'float|array|None'})
 _FD_F_sparse_linalg_expm_multiply = (None, None, None, None, None, None, None, None)
 
@@ -47612,8 +49145,11 @@ def spsolve(A, b, permc_spec=_FD_F_sparse_linalg_spsolve[0], use_umfpack=_FD_F_s
         The right side, (N,) or (N, K), dense or sparse.
     permc_spec : str or None, default=None
         The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and
-        'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate
-        minimum degree.
+        'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' column approximate minimum
+        degree. None (SciPy: 'COLAMD') is COLAMD's order too, unless its elimination tree is deep, as a tridiagonal
+        or banded matrix makes it, and an order with a shallow tree costs less: then that one, whose solve takes
+        about log N rounds of independent work instead of N. The choice reads A's structure alone and is the same on
+        every device. An incomplete factorization always takes COLAMD's under None.
     use_umfpack : bool, default=True
         SciPy's switch for another library, scikit-umfpack, which it uses only where that is installed; the
         factorization here is Mojolearn's own, so the value has nothing to switch.
@@ -47653,8 +49189,11 @@ def splu(A, permc_spec=_FD_F_sparse_linalg_splu[0], diag_pivot_thresh=_FD_F_spar
         summed.
     permc_spec : str or None, default=None
         The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and
-        'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate
-        minimum degree.
+        'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' column approximate minimum
+        degree. None (SciPy: 'COLAMD') is COLAMD's order too, unless its elimination tree is deep, as a tridiagonal
+        or banded matrix makes it, and an order with a shallow tree costs less: then that one, whose solve takes
+        about log N rounds of independent work instead of N. The choice reads A's structure alone and is the same on
+        every device. An incomplete factorization always takes COLAMD's under None.
     diag_pivot_thresh : float or None, default=None
         The diagonal entry is the pivot when its magnitude is at least this times the column's largest, 0 to 1. None
         is 1 for splu (partial pivoting) and 0.1 for spilu; 0 takes the diagonal unless it is zero.
@@ -47737,8 +49276,11 @@ def spilu(A, drop_tol=_FD_F_sparse_linalg_spilu[0], fill_factor=_FD_F_sparse_lin
         where that would keep more than the column's share, the rank cuts.
     permc_spec : str or None, default=None
         The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and
-        'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate
-        minimum degree.
+        'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' column approximate minimum
+        degree. None (SciPy: 'COLAMD') is COLAMD's order too, unless its elimination tree is deep, as a tridiagonal
+        or banded matrix makes it, and an order with a shallow tree costs less: then that one, whose solve takes
+        about log N rounds of independent work instead of N. The choice reads A's structure alone and is the same on
+        every device. An incomplete factorization always takes COLAMD's under None.
     diag_pivot_thresh : float or None, default=None
         The diagonal entry is the pivot when its magnitude is at least this times the column's largest, 0 to 1. None
         is 1 for splu (partial pivoting) and 0.1 for spilu; 0 takes the diagonal unless it is zero.
@@ -49005,11 +50547,11 @@ def eigsh(A, k=_FD_F_sparse_linalg_eigsh[0], M=None, sigma=_FD_F_sparse_linalg_e
     symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on
     every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with
     mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest
-    sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; Minv and
-    OPinv are matrices, not operators; k = N is refused for a dense A too; no convergence raises RuntimeError
-    without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it
-    occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]],
-    k=1)[0] is [2 + sqrt(2)].
+    sigma. The iteration then runs on a sparse LU factorization of A - sigma M (of M without sigma), made in
+    float64. Differences from SciPy: the start vector is fixed when v0 is None; Minv and OPinv are matrices, not
+    operators; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did
+    converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or
+    linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
 
     Parameters
     ----------
@@ -49018,8 +50560,8 @@ def eigsh(A, k=_FD_F_sparse_linalg_eigsh[0], M=None, sigma=_FD_F_sparse_linalg_e
     M : array (F32), optional
         The matrix M of the generalized problem A x = w M x, of A's shape: symmetric and positive definite (with
         sigma semidefinite is enough; with mode='buckling' M is any symmetric matrix and A the semidefinite one). A
-        CSR, CSC or COO matrix, or a dense array. Solved by the dense eigensolver, which holds an A of at most 46340
-        rows. None: the identity.
+        CSR, CSC or COO matrix, or a dense array. The iteration runs on a sparse LU factorization of M, or of A -
+        sigma M; a small or nearly full problem is solved whole by the dense eigensolver. None: the identity.
     v0 : array (F32), optional
         The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
     Minv : array (F32), optional
@@ -49032,8 +50574,8 @@ def eigsh(A, k=_FD_F_sparse_linalg_eigsh[0], M=None, sigma=_FD_F_sparse_linalg_e
         How many are wanted.
     sigma : float or None, default=None
         Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so
-        'LM' gives the ones nearest sigma. Solved by a dense eigendecomposition, which holds an A of at most 46340
-        rows.
+        'LM' gives the ones nearest sigma. The iteration then runs on a sparse LU factorization of A - sigma M, or a
+        small or nearly full problem is solved whole by the dense eigensolver.
     which : str, default='LM'
         'LM', 'SM', 'LA', 'SA' or 'BE'.
     ncv : int or None, default=None
@@ -49082,7 +50624,8 @@ def eigs(A, k=_FD_F_sparse_linalg_eigs[0], M=None, sigma=None, which=_FD_F_spars
     keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix
     or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out
     on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds
-    the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both take the dense eigensolver.
+    the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both run the iteration on a sparse
+    LU factorization, made in float64; a small or nearly full problem is solved whole by the dense eigensolver.
     Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; Minv and OPinv are
     matrices, not operators; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the
     pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0,
@@ -49103,8 +50646,8 @@ def eigs(A, k=_FD_F_sparse_linalg_eigs[0], M=None, sigma=None, which=_FD_F_spars
         imaginary part of (A - sigma M)^-1 M, as SciPy's for a real A, and which chooses among its eigenvalues.
     M : array (F32), optional
         The matrix M of the generalized problem A x = w M x, of A's shape: a CSR, CSC or COO matrix, or a dense
-        array. Solved by the dense eigensolver of mojolearn.linalg.eig, which holds an A of at most 46340 rows.
-        None: the identity.
+        array. The iteration runs on a sparse LU factorization of M, or of A - sigma M; a small or nearly full
+        problem is solved whole by the dense eigensolver of mojolearn.linalg.eig. None: the identity.
     v0 : array (F32), optional
         The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
     k : int, default=6
@@ -49853,11 +51396,13 @@ def kdtree_query(data, x, k=_FD_F_spatial_kdtree_query[0], eps=_FD_F_spatial_kdt
         Which Minkowski norm: 1 the sum of the differences, 2 the Euclidean distance, inf the greatest difference;
         at least 1.
     distance_upper_bound : float, default=inf
-        Only neighbours nearer than this are returned; 0 or more.
+        Only neighbours whose distance d is below this are returned, one at exactly this distance not among them, as
+        SciPy's; 0 or more.
     workers : int, default=1
         Accepted for SciPy's signature: every query already runs in parallel on the library's device or cores.
     leafsize : int, default=10
-        Points a leaf, at least 1. It changes speed and memory, never an answer.
+        Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default,
+        as here, and its cKDTree 16.
     compact_nodes : bool, default=True
         Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
     copy_data : bool, default=False
@@ -49915,7 +51460,8 @@ def kdtree_query_ball_point(data, x, r, p=_FD_F_spatial_kdtree_query_ball_point[
     return_length : bool, default=False
         The number of points within r of each query point in the place of the points.
     leafsize : int, default=10
-        Points a leaf, at least 1. It changes speed and memory, never an answer.
+        Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default,
+        as here, and its cKDTree 16.
     compact_nodes : bool, default=True
         Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
     copy_data : bool, default=False
@@ -49965,7 +51511,8 @@ def kdtree_query_ball_tree(data, other, r, p=_FD_F_spatial_kdtree_query_ball_tre
     eps : float, default=0.0
         How approximate SciPy's search may be, 0 or more. The search here is exact, which every eps allows.
     leafsize : int, default=10
-        Points a leaf, at least 1. It changes speed and memory, never an answer.
+        Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default,
+        as here, and its cKDTree 16.
     compact_nodes : bool, default=True
         Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
     copy_data : bool, default=False
@@ -50015,7 +51562,8 @@ def kdtree_query_pairs(data, r, p=_FD_F_spatial_kdtree_query_pairs[0], eps=_FD_F
     output_type : str, default='set'
         'set' or 'ndarray': the same pairs as rows either way.
     leafsize : int, default=10
-        Points a leaf, at least 1. It changes speed and memory, never an answer.
+        Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default,
+        as here, and its cKDTree 16.
     compact_nodes : bool, default=True
         Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
     copy_data : bool, default=False
@@ -50072,7 +51620,8 @@ def kdtree_count_neighbors(data, other, r, p=_FD_F_spatial_kdtree_count_neighbor
     cumulative : bool, default=True
         Whether a count holds every pair within its radius, or only those beyond the radius before it.
     leafsize : int, default=10
-        Points a leaf, at least 1. It changes speed and memory, never an answer.
+        Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default,
+        as here, and its cKDTree 16.
     compact_nodes : bool, default=True
         Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
     copy_data : bool, default=False
@@ -50122,7 +51671,8 @@ def kdtree_sparse_distance_matrix(data, other, max_distance, p=_FD_F_spatial_kdt
     output_type : str, default='dok_matrix'
         One of SciPy's six words: the same matrix either way.
     leafsize : int, default=10
-        Points a leaf, at least 1. It changes speed and memory, never an answer.
+        Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default,
+        as here, and its cKDTree 16.
     compact_nodes : bool, default=True
         Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
     copy_data : bool, default=False
@@ -50450,6 +52000,1156 @@ def rectangle_max_distance_rectangle(maxes, mins, other, p=_FD_F_spatial_rectang
     """
     other, other = _object_given(other, other)
     return _function_call(_F_spatial_rectangle_max_distance_rectangle, (('maxes', maxes), ('mins', mins), ('other', other)), (('p', p, _FD_F_spatial_rectangle_max_distance_rectangle[0]), ('device', device, _FD_F_spatial_rectangle_max_distance_rectangle[1])))
+
+_F_spatial_transform_rotation_from_quat = _Function('spatial.transform.rotation_from_quat', {})
+_FD_F_spatial_transform_rotation_from_quat = (True, True, False, None)
+
+
+def rotation_from_quat(quat, normalize=_FD_F_spatial_transform_rotation_from_quat[0], copy=_FD_F_spatial_transform_rotation_from_quat[1], scalar_first=_FD_F_spatial_transform_rotation_from_quat[2], *, device=_FD_F_spatial_transform_rotation_from_quat[3]):
+    """Rotations of quaternions, what Rotation.from_quat makes: each divided by its length. Example:
+    rotation_from_quat([0, 0, 3, 4]) is [0, 0, 0.6, 0.8].
+
+    Parameters
+    ----------
+    quat : array (F64)
+        The rotations as quaternions (.., 4), (x, y, z, w).
+    normalize : bool, default=True
+        Divide each quaternion by its length; False takes them as they are.
+    copy : bool, default=True
+        Whether the answer must not share numbers with the array given. It never does, so either value is met.
+    scalar_first : bool, default=False
+        The quaternions are (w, x, y, z).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    quat : F64
+        The quaternions (.., 4), (x, y, z, w).
+    """
+    return _function_call(_F_spatial_transform_rotation_from_quat, (('quat', quat),), (('normalize', normalize, _FD_F_spatial_transform_rotation_from_quat[0]), ('copy', copy, _FD_F_spatial_transform_rotation_from_quat[1]), ('scalar_first', scalar_first, _FD_F_spatial_transform_rotation_from_quat[2]), ('device', device, _FD_F_spatial_transform_rotation_from_quat[3])))
+
+_F_spatial_transform_rotation_from_matrix = _Function('spatial.transform.rotation_from_matrix', {})
+_FD_F_spatial_transform_rotation_from_matrix = (False, None)
+
+
+def rotation_from_matrix(matrix, *, assume_valid=_FD_F_spatial_transform_rotation_from_matrix[0], device=_FD_F_spatial_transform_rotation_from_matrix[1]):
+    """Rotations of matrices, what Rotation.from_matrix makes. A matrix that is not orthogonal gives the rotation
+    nearest to it; one whose determinant is not positive is refused. Example: rotation_from_matrix([[0, -1, 0], [1,
+    0, 0], [0, 0, 1]]) is a quarter turn about z.
+
+    Parameters
+    ----------
+    matrix : array (F64)
+        The matrices, (.., 3, 3).
+    assume_valid : bool, default=False
+        The matrices are known to be rotations: nothing is checked or corrected.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    quat : F64
+        The quaternions (.., 4), (x, y, z, w).
+    """
+    return _function_call(_F_spatial_transform_rotation_from_matrix, (('matrix', matrix),), (('assume_valid', assume_valid, _FD_F_spatial_transform_rotation_from_matrix[0]), ('device', device, _FD_F_spatial_transform_rotation_from_matrix[1])))
+
+_F_spatial_transform_rotation_from_rotvec = _Function('spatial.transform.rotation_from_rotvec', {})
+_FD_F_spatial_transform_rotation_from_rotvec = (False, None)
+
+
+def rotation_from_rotvec(rotvec, degrees=_FD_F_spatial_transform_rotation_from_rotvec[0], *, device=_FD_F_spatial_transform_rotation_from_rotvec[1]):
+    """Rotations of rotation vectors, what Rotation.from_rotvec makes: the direction is the axis, the length the angle.
+    Example: rotation_from_rotvec([0, 0, 180], degrees=True) is [0, 0, 1, 0].
+
+    Parameters
+    ----------
+    rotvec : array (F64)
+        The vectors, (.., 3).
+    degrees : bool, default=False
+        The angles are in degrees, not in radians.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    quat : F64
+        The quaternions (.., 4), (x, y, z, w).
+    """
+    return _function_call(_F_spatial_transform_rotation_from_rotvec, (('rotvec', rotvec),), (('degrees', degrees, _FD_F_spatial_transform_rotation_from_rotvec[0]), ('device', device, _FD_F_spatial_transform_rotation_from_rotvec[1])))
+
+_F_spatial_transform_rotation_from_mrp = _Function('spatial.transform.rotation_from_mrp', {})
+_FD_F_spatial_transform_rotation_from_mrp = (None,)
+
+
+def rotation_from_mrp(mrp, *, device=_FD_F_spatial_transform_rotation_from_mrp[0]):
+    """Rotations of modified Rodrigues parameters, what Rotation.from_mrp makes: the axis times tan(angle / 4).
+    Example: rotation_from_mrp([0, 0, 1]) is [0, 0, 1, 0], half a turn about z.
+
+    Parameters
+    ----------
+    mrp : array (F64)
+        The parameters, (.., 3).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    quat : F64
+        The quaternions (.., 4), (x, y, z, w).
+    """
+    return _function_call(_F_spatial_transform_rotation_from_mrp, (('mrp', mrp),), (('device', device, _FD_F_spatial_transform_rotation_from_mrp[0]),))
+
+_F_spatial_transform_rotation_from_euler = _Function('spatial.transform.rotation_from_euler', {})
+_FD_F_spatial_transform_rotation_from_euler = (False, None)
+
+
+def rotation_from_euler(seq, angles, degrees=_FD_F_spatial_transform_rotation_from_euler[0], *, device=_FD_F_spatial_transform_rotation_from_euler[1]):
+    """Rotations of Euler angles, what Rotation.from_euler makes. Example: rotation_from_euler('zx', [90, 90],
+    degrees=True) turns about z and then about the fixed x: [0.5, -0.5, 0.5, 0.5].
+
+    Parameters
+    ----------
+    angles : array (F64)
+        The angles, (.., len(seq)); for one axis a number too.
+    seq : str
+        The axes in order: up to three of 'x', 'y', 'z' (extrinsic: about the fixed axes) or of 'X', 'Y', 'Z'
+        (intrinsic: about the turned ones), no two neighbours the same.
+    degrees : bool, default=False
+        The angles are in degrees, not in radians.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    quat : F64
+        The quaternions (.., 4), (x, y, z, w).
+    """
+    return _function_call(_F_spatial_transform_rotation_from_euler, (('angles', angles),), (('seq', seq, _REQUIRED), ('degrees', degrees, _FD_F_spatial_transform_rotation_from_euler[0]), ('device', device, _FD_F_spatial_transform_rotation_from_euler[1])))
+
+_F_spatial_transform_rotation_from_davenport = _Function('spatial.transform.rotation_from_davenport', {})
+_FD_F_spatial_transform_rotation_from_davenport = (False, None)
+
+
+def rotation_from_davenport(axes, order, angles, degrees=_FD_F_spatial_transform_rotation_from_davenport[0], *, device=_FD_F_spatial_transform_rotation_from_davenport[1]):
+    """Rotations of angles about given axes, what Rotation.from_davenport makes: Euler angles about any axes of which
+    neighbours are orthogonal. Example: rotation_from_davenport([0, 0, 1], 'e', 180, degrees=True) is [0, 0, 1, 0].
+
+    Parameters
+    ----------
+    axes : array (F64)
+        One axis (3,), or up to three, (.., n, 3), of any length.
+    angles : array (F64)
+        The angle about each, (.., n).
+    order : str
+        'e' or 'extrinsic', 'i' or 'intrinsic'.
+    degrees : bool, default=False
+        The angles are in degrees, not in radians.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    quat : F64
+        The quaternions (.., 4), (x, y, z, w).
+    """
+    return _function_call(_F_spatial_transform_rotation_from_davenport, (('axes', axes), ('angles', angles)), (('order', order, _REQUIRED), ('degrees', degrees, _FD_F_spatial_transform_rotation_from_davenport[0]), ('device', device, _FD_F_spatial_transform_rotation_from_davenport[1])))
+
+_F_spatial_transform_rotation_as_quat = _Function('spatial.transform.rotation_as_quat', {})
+_FD_F_spatial_transform_rotation_as_quat = (False, False, None)
+
+
+def rotation_as_quat(quat, canonical=_FD_F_spatial_transform_rotation_as_quat[0], *, scalar_first_answer=_FD_F_spatial_transform_rotation_as_quat[1], device=_FD_F_spatial_transform_rotation_as_quat[2]):
+    """The quaternions of rotations, Rotation.as_quat. A quaternion and its negative are one rotation. Example:
+    rotation_as_quat([0, 0, 0, -1], canonical=True) is [0, 0, 0, 1].
+
+    Parameters
+    ----------
+    quat : array (F64)
+        The rotations as quaternions (.., 4), (x, y, z, w).
+    canonical : bool, default=False
+        Of the two the one with w > 0, or, where w is 0, whose first number that is not 0 is positive.
+    scalar_first_answer : bool, default=False
+        Answer (w, x, y, z), Rotation.as_quat's scalar_first.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    quat : F64
+        The quaternions (.., 4), (x, y, z, w).
+    """
+    return _function_call(_F_spatial_transform_rotation_as_quat, (('quat', quat),), (('canonical', canonical, _FD_F_spatial_transform_rotation_as_quat[0]), ('scalar_first_answer', scalar_first_answer, _FD_F_spatial_transform_rotation_as_quat[1]), ('device', device, _FD_F_spatial_transform_rotation_as_quat[2])))
+
+_F_spatial_transform_rotation_as_matrix = _Function('spatial.transform.rotation_as_matrix', {})
+_FD_F_spatial_transform_rotation_as_matrix = (None,)
+
+
+def rotation_as_matrix(quat, *, device=_FD_F_spatial_transform_rotation_as_matrix[0]):
+    """The matrices of rotations, Rotation.as_matrix. Example: rotation_as_matrix([0, 0, 1, 0]) is [[-1, 0, 0], [0, -1,
+    0], [0, 0, 1]].
+
+    Parameters
+    ----------
+    quat : array (F64)
+        The rotations as quaternions (.., 4), (x, y, z, w).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    matrix : F64
+        The matrices, (.., 3, 3).
+    """
+    return _function_call(_F_spatial_transform_rotation_as_matrix, (('quat', quat),), (('device', device, _FD_F_spatial_transform_rotation_as_matrix[0]),))
+
+_F_spatial_transform_rotation_as_rotvec = _Function('spatial.transform.rotation_as_rotvec', {})
+_FD_F_spatial_transform_rotation_as_rotvec = (False, None)
+
+
+def rotation_as_rotvec(quat, degrees=_FD_F_spatial_transform_rotation_as_rotvec[0], *, device=_FD_F_spatial_transform_rotation_as_rotvec[1]):
+    """The rotation vectors of rotations, Rotation.as_rotvec, of a length up to pi. Example: rotation_as_rotvec([0, 0,
+    1, 0], degrees=True) is [0, 0, 180].
+
+    Parameters
+    ----------
+    quat : array (F64)
+        The rotations as quaternions (.., 4), (x, y, z, w).
+    degrees : bool, default=False
+        The angles are in degrees, not in radians.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    rotvec : F64
+        The vectors, (.., 3).
+    """
+    return _function_call(_F_spatial_transform_rotation_as_rotvec, (('quat', quat),), (('degrees', degrees, _FD_F_spatial_transform_rotation_as_rotvec[0]), ('device', device, _FD_F_spatial_transform_rotation_as_rotvec[1])))
+
+_F_spatial_transform_rotation_as_mrp = _Function('spatial.transform.rotation_as_mrp', {})
+_FD_F_spatial_transform_rotation_as_mrp = (None,)
+
+
+def rotation_as_mrp(quat, *, device=_FD_F_spatial_transform_rotation_as_mrp[0]):
+    """The modified Rodrigues parameters of rotations, Rotation.as_mrp, of a length up to 1. Example:
+    rotation_as_mrp([0, 0, 1, 0]) is [0, 0, 1].
+
+    Parameters
+    ----------
+    quat : array (F64)
+        The rotations as quaternions (.., 4), (x, y, z, w).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    mrp : F64
+        The parameters, (.., 3).
+    """
+    return _function_call(_F_spatial_transform_rotation_as_mrp, (('quat', quat),), (('device', device, _FD_F_spatial_transform_rotation_as_mrp[0]),))
+
+_F_spatial_transform_rotation_as_euler = _Function('spatial.transform.rotation_as_euler', {})
+_FD_F_spatial_transform_rotation_as_euler = (False, False, None)
+
+
+def rotation_as_euler(quat, seq, degrees=_FD_F_spatial_transform_rotation_as_euler[0], *, suppress_warnings=_FD_F_spatial_transform_rotation_as_euler[1], device=_FD_F_spatial_transform_rotation_as_euler[2]):
+    """The Euler angles of rotations, Rotation.as_euler. Where the second angle is 0 or 180 degrees (between equal
+    outer axes) or 90 (between three different ones), within 1e-7 radians, the first and the third cannot be told
+    apart: the third is then 0, with a warning. The angles are in [-180, 180] degrees. Example:
+    rotation_as_euler([0, 0, 1, 0], 'xyz', degrees=True) is [0, 0, 180].
+
+    Parameters
+    ----------
+    quat : array (F64)
+        The rotations as quaternions (.., 4), (x, y, z, w).
+    seq : str
+        The axes in order: up to three of 'x', 'y', 'z' (extrinsic: about the fixed axes) or of 'X', 'Y', 'Z'
+        (intrinsic: about the turned ones), no two neighbours the same.
+    degrees : bool, default=False
+        The angles are in degrees, not in radians.
+    suppress_warnings : bool, default=False
+        Give no warning when an angle meets a gimbal lock.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    angles : F64
+        The three angles, (.., 3), in the order of the axes.
+    """
+    return _function_call(_F_spatial_transform_rotation_as_euler, (('quat', quat),), (('seq', seq, _REQUIRED), ('degrees', degrees, _FD_F_spatial_transform_rotation_as_euler[0]), ('suppress_warnings', suppress_warnings, _FD_F_spatial_transform_rotation_as_euler[1]), ('device', device, _FD_F_spatial_transform_rotation_as_euler[2])))
+
+_F_spatial_transform_rotation_as_davenport = _Function('spatial.transform.rotation_as_davenport', {})
+_FD_F_spatial_transform_rotation_as_davenport = (False, False, None)
+
+
+def rotation_as_davenport(quat, axes, order, degrees=_FD_F_spatial_transform_rotation_as_davenport[0], *, suppress_warnings=_FD_F_spatial_transform_rotation_as_davenport[1], device=_FD_F_spatial_transform_rotation_as_davenport[2]):
+    """The angles of rotations about three given axes, Rotation.as_davenport, with the rule of rotation_as_euler where
+    two cannot be told apart. Example: about the axes x, y and z, extrinsic, [0, 0, 1, 0] is [0, 0, pi].
+
+    Parameters
+    ----------
+    quat : array (F64)
+        The rotations as quaternions (.., 4), (x, y, z, w).
+    axes : array (F64)
+        The three axes, (.., 3, 3), of any length, the second orthogonal to the others.
+    order : str
+        'e' or 'extrinsic', 'i' or 'intrinsic'.
+    degrees : bool, default=False
+        The angles are in degrees, not in radians.
+    suppress_warnings : bool, default=False
+        Give no warning when an angle meets a gimbal lock.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    angles : F64
+        The three angles, (.., 3), in the order of the axes.
+    """
+    return _function_call(_F_spatial_transform_rotation_as_davenport, (('quat', quat), ('axes', axes)), (('order', order, _REQUIRED), ('degrees', degrees, _FD_F_spatial_transform_rotation_as_davenport[0]), ('suppress_warnings', suppress_warnings, _FD_F_spatial_transform_rotation_as_davenport[1]), ('device', device, _FD_F_spatial_transform_rotation_as_davenport[2])))
+
+_F_spatial_transform_rotation_multiply = _Function('spatial.transform.rotation_multiply', {})
+_FD_F_spatial_transform_rotation_multiply = (None,)
+
+
+def rotation_multiply(quat, other, *, device=_FD_F_spatial_transform_rotation_multiply[0]):
+    """The composition of rotations, SciPy's p * q: first q, then p. Example: two quarter turns about z are half a
+    turn.
+
+    Parameters
+    ----------
+    quat : array (F64)
+        The rotations as quaternions (.., 4), (x, y, z, w).
+    other : array (F64)
+        The rotations applied first, (.., 4).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    quat : F64
+        The quaternions (.., 4), (x, y, z, w).
+    """
+    return _function_call(_F_spatial_transform_rotation_multiply, (('quat', quat), ('other', other)), (('device', device, _FD_F_spatial_transform_rotation_multiply[0]),))
+
+_F_spatial_transform_rotation_inv = _Function('spatial.transform.rotation_inv', {})
+_FD_F_spatial_transform_rotation_inv = (None,)
+
+
+def rotation_inv(quat, *, device=_FD_F_spatial_transform_rotation_inv[0]):
+    """The inverse rotations, Rotation.inv. Example: rotation_inv([0, 0, 0.6, 0.8]) is [0, 0, -0.6, 0.8].
+
+    Parameters
+    ----------
+    quat : array (F64)
+        The rotations as quaternions (.., 4), (x, y, z, w).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    quat : F64
+        The quaternions (.., 4), (x, y, z, w).
+    """
+    return _function_call(_F_spatial_transform_rotation_inv, (('quat', quat),), (('device', device, _FD_F_spatial_transform_rotation_inv[0]),))
+
+_F_spatial_transform_rotation_power = _Function('spatial.transform.rotation_power', {})
+_FD_F_spatial_transform_rotation_power = (None,)
+
+
+def rotation_power(quat, n, *, device=_FD_F_spatial_transform_rotation_power[0]):
+    """A rotation n times over, SciPy's p ** n; n may be a fraction or negative. Example: a quarter turn to the power 2
+    is half a turn.
+
+    Parameters
+    ----------
+    quat : array (F64)
+        The rotations as quaternions (.., 4), (x, y, z, w).
+    n : float
+        The power: n times the turn about the same axis.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    quat : F64
+        The quaternions (.., 4), (x, y, z, w).
+    """
+    return _function_call(_F_spatial_transform_rotation_power, (('quat', quat),), (('n', n, _REQUIRED), ('device', device, _FD_F_spatial_transform_rotation_power[0])))
+
+_F_spatial_transform_rotation_magnitude = _Function('spatial.transform.rotation_magnitude', {})
+_FD_F_spatial_transform_rotation_magnitude = (None,)
+
+
+def rotation_magnitude(quat, *, device=_FD_F_spatial_transform_rotation_magnitude[0]):
+    """The angles of rotations in radians, from 0 to pi, Rotation.magnitude. Example: rotation_magnitude([0, 0, 1, 0])
+    is pi.
+
+    Parameters
+    ----------
+    quat : array (F64)
+        The rotations as quaternions (.., 4), (x, y, z, w).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    angles : F64
+        The angles, the rotations' leading axes.
+    """
+    return _function_call(_F_spatial_transform_rotation_magnitude, (('quat', quat),), (('device', device, _FD_F_spatial_transform_rotation_magnitude[0]),))
+
+_F_spatial_transform_rotation_approx_equal = _Function('spatial.transform.rotation_approx_equal', {}, texts={'equal': 'bool'})
+_FD_F_spatial_transform_rotation_approx_equal = (None, False, None)
+
+
+def rotation_approx_equal(quat, other, atol=_FD_F_spatial_transform_rotation_approx_equal[0], degrees=_FD_F_spatial_transform_rotation_approx_equal[1], *, device=_FD_F_spatial_transform_rotation_approx_equal[2]):
+    """Whether the angle between two rotations is below a tolerance, Rotation.approx_equal. Example:
+    rotation_approx_equal([0, 0, 0, 1], [0, 0, 0, -1]) is True: they are one rotation.
+
+    Parameters
+    ----------
+    quat : array (F64)
+        The rotations as quaternions (.., 4), (x, y, z, w).
+    other : array (F64)
+        The rotations compared with, (.., 4).
+    atol : float or None, default=None
+        The tolerance; None is 1e-8 radians.
+    degrees : bool, default=False
+        atol is in degrees.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    equal : U8
+        Whether they are equal within atol.
+    """
+    return _function_call(_F_spatial_transform_rotation_approx_equal, (('quat', quat), ('other', other)), (('atol', atol, _FD_F_spatial_transform_rotation_approx_equal[0]), ('degrees', degrees, _FD_F_spatial_transform_rotation_approx_equal[1]), ('device', device, _FD_F_spatial_transform_rotation_approx_equal[2])))
+
+_F_spatial_transform_rotation_apply = _Function('spatial.transform.rotation_apply', {})
+_FD_F_spatial_transform_rotation_apply = (False, None)
+
+
+def rotation_apply(quat, vectors, inverse=_FD_F_spatial_transform_rotation_apply[0], *, device=_FD_F_spatial_transform_rotation_apply[1]):
+    """Vectors turned by rotations, Rotation.apply; the two broadcast. Example: a quarter turn about z takes [1, 0, 0]
+    to [0, 1, 0].
+
+    Parameters
+    ----------
+    quat : array (F64)
+        The rotations as quaternions (.., 4), (x, y, z, w).
+    vectors : array (F64)
+        The vectors, (.., 3).
+    inverse : bool, default=False
+        Apply the inverse instead.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    vectors : F64
+        The turned vectors, (.., 3).
+    """
+    return _function_call(_F_spatial_transform_rotation_apply, (('quat', quat), ('vectors', vectors)), (('inverse', inverse, _FD_F_spatial_transform_rotation_apply[0]), ('device', device, _FD_F_spatial_transform_rotation_apply[1])))
+
+_F_spatial_transform_rotation_mean = _Function('spatial.transform.rotation_mean', {})
+_FD_F_spatial_transform_rotation_mean = (None,)
+
+
+def rotation_mean(quat, weights=None, axis=None, *, device=_FD_F_spatial_transform_rotation_mean[0]):
+    """The mean of rotations, Rotation.mean: the one whose squared chordal distances from them, weighted, are least in
+    sum. It is answered with w > 0 (SciPy's sign is its eigenvalue solver's). Example: the mean of the turns about z
+    by 0 and by 90 degrees is the turn by 45.
+
+    Parameters
+    ----------
+    quat : array (F64)
+        The rotations as quaternions (.., 4), (x, y, z, w).
+    weights : array (F64), optional
+        A weight a rotation, not negative; None weighs them alike.
+    axis : array (I64), optional
+        The leading axis or axes to average over; None is all.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    quat : F64
+        The quaternions (.., 4), (x, y, z, w).
+    """
+    return _function_call(_F_spatial_transform_rotation_mean, (('quat', quat), ('weights', weights), ('axis', axis)), (('device', device, _FD_F_spatial_transform_rotation_mean[0]),))
+
+_F_spatial_transform_rotation_reduce = _Function('spatial.transform.rotation_reduce', {}, omits=('left_best', 'right_best'))
+_FD_F_spatial_transform_rotation_reduce = (False, None)
+
+
+def rotation_reduce(quat, left=None, right=None, return_indices=_FD_F_spatial_transform_rotation_reduce[0], *, device=_FD_F_spatial_transform_rotation_reduce[1]):
+    """Rotations made as small as a symmetry allows, Rotation.reduce: of all l p r, with l in left and r in right, the
+    one of the least angle, the first on a tie. Example: a turn by 100 degrees about z, reduced by the quarter turns
+    about z, is one by 10.
+
+    Parameters
+    ----------
+    quat : array (F64)
+        The rotations as quaternions (.., 4), (x, y, z, w).
+    left : array (F64), optional
+        The left group, (n, 4); None is no turn.
+    right : array (F64), optional
+        The right group, (m, 4); None is no turn.
+    return_indices : bool, default=False
+        Also answer which of left and of right were taken, of those given.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a tuple of its outputs (quat, left_best, right_best); an output given only for some arguments is left out otherwise
+    quat : F64
+        The reduced rotations.
+    left_best : I64
+        The number of the left rotation taken, with return_indices and left.
+    right_best : I64
+        The number of the right one.
+    """
+    return _function_call(_F_spatial_transform_rotation_reduce, (('quat', quat), ('left', left), ('right', right)), (('return_indices', return_indices, _FD_F_spatial_transform_rotation_reduce[0]), ('device', device, _FD_F_spatial_transform_rotation_reduce[1])))
+
+_F_spatial_transform_rotation_concatenate = _Function('spatial.transform.rotation_concatenate', {}, lists={'rotations': 'list'})
+_FD_F_spatial_transform_rotation_concatenate = (None,)
+
+
+def rotation_concatenate(rotations, *, device=_FD_F_spatial_transform_rotation_concatenate[0]):
+    """Several rotations as one, Rotation.concatenate. Example: rotation_concatenate([[0, 0, 0, 1], [[0, 0, 1, 0]]]) is
+    [[0, 0, 0, 1], [0, 0, 1, 0]].
+
+    Parameters
+    ----------
+    rotations : list of arrays (F64)
+        The rotations to join, each (4,) or (N, 4).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    quat : F64
+        The quaternions (.., 4), (x, y, z, w).
+    """
+    return _function_call(_F_spatial_transform_rotation_concatenate, (('rotations', rotations),), (('device', device, _FD_F_spatial_transform_rotation_concatenate[0]),))
+
+_F_spatial_transform_rotation_identity = _Function('spatial.transform.rotation_identity', {})
+_FD_F_spatial_transform_rotation_identity = (None, None)
+
+
+def rotation_identity(num=_FD_F_spatial_transform_rotation_identity[0], *, shape=None, device=_FD_F_spatial_transform_rotation_identity[1]):
+    """Rotations that do nothing, Rotation.identity. Example: rotation_identity(2) is [[0, 0, 0, 1], [0, 0, 0, 1]].
+
+    Parameters
+    ----------
+    shape : array (I64), optional
+        The shape of the answer's leading axes, a number or several, in the place of num.
+    num : int or None, default=None
+        How many, or None for a single one without a leading axis.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    quat : F64
+        The quaternions (.., 4), (x, y, z, w).
+    """
+    return _function_call(_F_spatial_transform_rotation_identity, (('shape', shape),), (('num', num, _FD_F_spatial_transform_rotation_identity[0]), ('device', device, _FD_F_spatial_transform_rotation_identity[1])))
+
+_F_spatial_transform_rotation_random = _Function('spatial.transform.rotation_random', {})
+_FD_F_spatial_transform_rotation_random = (None, None, None)
+
+
+def rotation_random(num=_FD_F_spatial_transform_rotation_random[0], rng=_FD_F_spatial_transform_rotation_random[1], *, shape=None, device=_FD_F_spatial_transform_rotation_random[2]):
+    """Rotations drawn uniformly, Rotation.random: four normal numbers divided by their length. They depend on the seed
+    alone, not on the device. Example: rotation_random(5, rng=1) has the shape (5, 4).
+
+    Parameters
+    ----------
+    shape : array (I64), optional
+        The shape of the answer's leading axes, a number or several, in the place of num.
+    num : int or None, default=None
+        How many, or None for a single one without a leading axis.
+    rng : int or None or estimator, default=None
+        The seed. None is the fixed seed 0, so an unseeded call gives the same rotations every time and on every
+        device; SciPy draws new ones. The draws are this library's own, not NumPy's for the same seed. Also takes a
+        `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible
+        sequence.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    quat : F64
+        The quaternions (.., 4), (x, y, z, w).
+    """
+    return _function_call(_F_spatial_transform_rotation_random, (('shape', shape),), (('num', num, _FD_F_spatial_transform_rotation_random[0]), ('rng', rng, _FD_F_spatial_transform_rotation_random[1]), ('device', device, _FD_F_spatial_transform_rotation_random[2])))
+
+_F_spatial_transform_rotation_create_group = _Function('spatial.transform.rotation_create_group', {})
+_FD_F_spatial_transform_rotation_create_group = ('Z', None)
+
+
+def rotation_create_group(group, axis=_FD_F_spatial_transform_rotation_create_group[0], *, device=_FD_F_spatial_transform_rotation_create_group[1]):
+    """The rotations of a symmetry group, Rotation.create_group: 'I' (60), 'O' (24) and 'T' (12), the icosahedron's,
+    the octahedron's and the tetrahedron's; 'Cn', the n turns about an axis; 'Dn', these and n half turns across it.
+    Example: rotation_create_group('C2') is [[0, 0, 0, 1], [0, 0, 1, 0]].
+
+    Parameters
+    ----------
+    group : str
+        'I', 'O', 'T', 'Cn' or 'Dn' with a number for n.
+    axis : str, default='Z'
+        The axis of 'Cn' and 'Dn': 'X', 'Y' or 'Z'.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    quat : F64
+        The quaternions (.., 4), (x, y, z, w).
+    """
+    return _function_call(_F_spatial_transform_rotation_create_group, (), (('group', group, _REQUIRED), ('axis', axis, _FD_F_spatial_transform_rotation_create_group[0]), ('device', device, _FD_F_spatial_transform_rotation_create_group[1])))
+
+_F_spatial_transform_rotation_align_vectors = _Function('spatial.transform.rotation_align_vectors', {}, omits=('sensitivity',))
+_FD_F_spatial_transform_rotation_align_vectors = (False, None)
+
+
+def rotation_align_vectors(a, b, weights=None, return_sensitivity=_FD_F_spatial_transform_rotation_align_vectors[0], *, device=_FD_F_spatial_transform_rotation_align_vectors[1]):
+    """The rotation that takes the vectors b nearest to a, Rotation.align_vectors: the least sum of w |a - R b|^2
+    (Wahba's problem; Kabsch's algorithm). One pair, or the pair of an infinite weight, is aligned exactly, and the
+    others as well as a turn about it allows. Example: a = [0, 1, 0] and b = [1, 0, 0] give a quarter turn about z.
+
+    Parameters
+    ----------
+    a : array (F64)
+        The vectors to reach, (N, 3) or (3,).
+    b : array (F64)
+        The vectors to turn, as many.
+    weights : array (F64), optional
+        A weight a pair, not negative, one of them infinite at most; None weighs them alike.
+    return_sensitivity : bool, default=False
+        Also answer the sensitivity matrix.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a tuple of its outputs (quat, rssd, sensitivity); an output given only for some arguments is left out otherwise
+    quat : F64
+        The rotation as a quaternion, (4,).
+    rssd : F64
+        The square root of the least sum.
+    sensitivity : F64
+        With return_sensitivity: the (3, 3) matrix that, times a small error's variance, is the covariance of the
+        rotation's error.
+    """
+    return _function_call(_F_spatial_transform_rotation_align_vectors, (('a', a), ('b', b), ('weights', weights)), (('return_sensitivity', return_sensitivity, _FD_F_spatial_transform_rotation_align_vectors[0]), ('device', device, _FD_F_spatial_transform_rotation_align_vectors[1])))
+
+_F_spatial_transform_slerp = _Function('spatial.transform.slerp', {})
+_FD_F_spatial_transform_slerp = (None,)
+
+
+def slerp(times, rotations, t, *, device=_FD_F_spatial_transform_slerp[0]):
+    """Rotations between rotations, what Slerp(times, rotations)(t) answers: from each to the next at a constant rate
+    about one axis. Example: a third of the way from no turn to a quarter turn about z is a turn by 30 degrees.
+
+    Parameters
+    ----------
+    times : array (F64)
+        The times of the rotations, (N,), ascending, at least 2.
+    rotations : array (F64)
+        The rotations at the times, (N, 4).
+    t : array (F64)
+        The times asked for, a number or (M,), from the first of times to the last.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    quat : F64
+        The quaternions (.., 4), (x, y, z, w).
+    """
+    return _function_call(_F_spatial_transform_slerp, (('times', times), ('rotations', rotations), ('t', t)), (('device', device, _FD_F_spatial_transform_slerp[0]),))
+
+_F_spatial_transform_rotation_spline = _Function('spatial.transform.rotation_spline', {})
+_FD_F_spatial_transform_rotation_spline = (None,)
+
+
+def rotation_spline(times, rotations, *, device=_FD_F_spatial_transform_rotation_spline[0]):
+    """The coefficients of the curve through rotations whose angular rate and acceleration are continuous,
+    RotationSpline's: between two rotations the rotation vector from the first is a cubic of the time. Example:
+    between two rotations it is a turn at a constant rate.
+
+    Parameters
+    ----------
+    times : array (F64)
+        The times of the rotations, (N,), ascending, at least 2.
+    rotations : array (F64)
+        The rotations at the times, (N, 4).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    coeff : F64
+        The coefficients of the cube, the square and the time itself, (3, N - 1, 3).
+    """
+    return _function_call(_F_spatial_transform_rotation_spline, (('times', times), ('rotations', rotations)), (('device', device, _FD_F_spatial_transform_rotation_spline[0]),))
+
+_F_spatial_transform_rotation_spline_evaluate = _Function('spatial.transform.rotation_spline_evaluate', {})
+_FD_F_spatial_transform_rotation_spline_evaluate = (0, None)
+
+
+def rotation_spline_evaluate(times, rotations, coeff, t, order=_FD_F_spatial_transform_rotation_spline_evaluate[0], *, device=_FD_F_spatial_transform_rotation_spline_evaluate[1]):
+    """The rotations on a curve rotation_spline made, their angular rates or their angular accelerations, what a
+    RotationSpline answers when called. Outside the times the first or the last piece goes on. Example: with order=1
+    between two rotations it is the constant rate.
+
+    Parameters
+    ----------
+    times : array (F64)
+        The times of the rotations, (N,).
+    rotations : array (F64)
+        The rotations at the times, (N, 4).
+    coeff : array (F64)
+        The spline's coefficients, (3, N - 1, 3), as rotation_spline answers them.
+    t : array (F64)
+        The times asked for, a number or (M,).
+    order : int, default=0
+        0 for the rotations (quaternions), 1 for the angular rates in radians a unit of time, 2 for the angular
+        accelerations.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    values : F64
+        The quaternions (.., 4), or the rates or accelerations (.., 3).
+    """
+    return _function_call(_F_spatial_transform_rotation_spline_evaluate, (('times', times), ('rotations', rotations), ('coeff', coeff), ('t', t)), (('order', order, _FD_F_spatial_transform_rotation_spline_evaluate[0]), ('device', device, _FD_F_spatial_transform_rotation_spline_evaluate[1])))
+
+_F_spatial_transform_rigid_transform_from_matrix = _Function('spatial.transform.rigid_transform_from_matrix', {})
+_FD_F_spatial_transform_rigid_transform_from_matrix = (True, True, None)
+
+
+def rigid_transform_from_matrix(matrix, normalize=_FD_F_spatial_transform_rigid_transform_from_matrix[0], copy=_FD_F_spatial_transform_rigid_transform_from_matrix[1], *, device=_FD_F_spatial_transform_rigid_transform_from_matrix[2]):
+    """Rigid transforms of their matrices, what RigidTransform makes: a rotation in the first three rows and columns, a
+    translation in the last column, and the last row 0, 0, 0, 1. Example: the unit matrix does nothing.
+
+    Parameters
+    ----------
+    matrix : array (F64)
+        The matrices, (.., 4, 4).
+    normalize : bool, default=True
+        Take the rotation nearest to each matrix' own; False takes the matrices as they are.
+    copy : bool, default=True
+        Whether the answer must not share numbers with the array given. It never does, so either value is met.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    matrix : F64
+        The matrices, (.., 4, 4).
+    """
+    return _function_call(_F_spatial_transform_rigid_transform_from_matrix, (('matrix', matrix),), (('normalize', normalize, _FD_F_spatial_transform_rigid_transform_from_matrix[0]), ('copy', copy, _FD_F_spatial_transform_rigid_transform_from_matrix[1]), ('device', device, _FD_F_spatial_transform_rigid_transform_from_matrix[2])))
+
+_F_spatial_transform_rigid_transform_from_rotation = _Function('spatial.transform.rigid_transform_from_rotation', {})
+_FD_F_spatial_transform_rigid_transform_from_rotation = (None,)
+
+
+def rigid_transform_from_rotation(rotation, *, device=_FD_F_spatial_transform_rigid_transform_from_rotation[0]):
+    """Rigid transforms that only turn, RigidTransform.from_rotation. Example: of no turn it is the unit matrix.
+
+    Parameters
+    ----------
+    rotation : array (F64)
+        The rotations as quaternions (.., 4), (x, y, z, w).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    matrix : F64
+        The matrices, (.., 4, 4).
+    """
+    return _function_call(_F_spatial_transform_rigid_transform_from_rotation, (('rotation', rotation),), (('device', device, _FD_F_spatial_transform_rigid_transform_from_rotation[0]),))
+
+_F_spatial_transform_rigid_transform_from_translation = _Function('spatial.transform.rigid_transform_from_translation', {})
+_FD_F_spatial_transform_rigid_transform_from_translation = (None,)
+
+
+def rigid_transform_from_translation(translation, *, device=_FD_F_spatial_transform_rigid_transform_from_translation[0]):
+    """Rigid transforms that only move, RigidTransform.from_translation. Example: of [1, 2, 3] the last column is 1, 2,
+    3, 1.
+
+    Parameters
+    ----------
+    translation : array (F64)
+        The translations, (.., 3).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    matrix : F64
+        The matrices, (.., 4, 4).
+    """
+    return _function_call(_F_spatial_transform_rigid_transform_from_translation, (('translation', translation),), (('device', device, _FD_F_spatial_transform_rigid_transform_from_translation[0]),))
+
+_F_spatial_transform_rigid_transform_from_components = _Function('spatial.transform.rigid_transform_from_components', {})
+_FD_F_spatial_transform_rigid_transform_from_components = (None,)
+
+
+def rigid_transform_from_components(translation, rotation, *, device=_FD_F_spatial_transform_rigid_transform_from_components[0]):
+    """Rigid transforms that turn and then move, RigidTransform.from_components. Example: a quarter turn about z and
+    [1, 2, 3] take [1, 0, 0] to [1, 3, 3].
+
+    Parameters
+    ----------
+    translation : array (F64)
+        The translations, (.., 3).
+    rotation : array (F64)
+        The rotations as quaternions, (.., 4).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    matrix : F64
+        The matrices, (.., 4, 4).
+    """
+    return _function_call(_F_spatial_transform_rigid_transform_from_components, (('translation', translation), ('rotation', rotation)), (('device', device, _FD_F_spatial_transform_rigid_transform_from_components[0]),))
+
+_F_spatial_transform_rigid_transform_from_exp_coords = _Function('spatial.transform.rigid_transform_from_exp_coords', {})
+_FD_F_spatial_transform_rigid_transform_from_exp_coords = (None,)
+
+
+def rigid_transform_from_exp_coords(exp_coords, *, device=_FD_F_spatial_transform_rigid_transform_from_exp_coords[0]):
+    """Rigid transforms of exponential coordinates, RigidTransform.from_exp_coords: a rotation vector and a translation
+    that both grow evenly along the motion. Example: [0, 0, 0, 1, 2, 3] is the translation by [1, 2, 3].
+
+    Parameters
+    ----------
+    exp_coords : array (F64)
+        The coordinates, (.., 6): the rotation's three, then the translation's.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    matrix : F64
+        The matrices, (.., 4, 4).
+    """
+    return _function_call(_F_spatial_transform_rigid_transform_from_exp_coords, (('exp_coords', exp_coords),), (('device', device, _FD_F_spatial_transform_rigid_transform_from_exp_coords[0]),))
+
+_F_spatial_transform_rigid_transform_from_dual_quat = _Function('spatial.transform.rigid_transform_from_dual_quat', {})
+_FD_F_spatial_transform_rigid_transform_from_dual_quat = (False, None)
+
+
+def rigid_transform_from_dual_quat(dual_quat, *, scalar_first=_FD_F_spatial_transform_rigid_transform_from_dual_quat[0], device=_FD_F_spatial_transform_rigid_transform_from_dual_quat[1]):
+    """Rigid transforms of dual quaternions, RigidTransform.from_dual_quat, each made one of unit length first.
+    Example: [0, 0, 0, 1, 0.5, 1, 1.5, 0] is the translation by [1, 2, 3].
+
+    Parameters
+    ----------
+    dual_quat : array (F64)
+        The dual quaternions, (.., 8): the real part, then the dual one.
+    scalar_first : bool, default=False
+        Both parts are (w, x, y, z).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    matrix : F64
+        The matrices, (.., 4, 4).
+    """
+    return _function_call(_F_spatial_transform_rigid_transform_from_dual_quat, (('dual_quat', dual_quat),), (('scalar_first', scalar_first, _FD_F_spatial_transform_rigid_transform_from_dual_quat[0]), ('device', device, _FD_F_spatial_transform_rigid_transform_from_dual_quat[1])))
+
+_F_spatial_transform_rigid_transform_as_exp_coords = _Function('spatial.transform.rigid_transform_as_exp_coords', {})
+_FD_F_spatial_transform_rigid_transform_as_exp_coords = (None,)
+
+
+def rigid_transform_as_exp_coords(matrix, *, device=_FD_F_spatial_transform_rigid_transform_as_exp_coords[0]):
+    """The exponential coordinates of rigid transforms, RigidTransform.as_exp_coords. Example: of a translation they
+    are 0, 0, 0 and the translation.
+
+    Parameters
+    ----------
+    matrix : array (F64)
+        The transforms, (.., 4, 4).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    exp_coords : F64
+        The coordinates, (.., 6).
+    """
+    return _function_call(_F_spatial_transform_rigid_transform_as_exp_coords, (('matrix', matrix),), (('device', device, _FD_F_spatial_transform_rigid_transform_as_exp_coords[0]),))
+
+_F_spatial_transform_rigid_transform_as_dual_quat = _Function('spatial.transform.rigid_transform_as_dual_quat', {})
+_FD_F_spatial_transform_rigid_transform_as_dual_quat = (False, None)
+
+
+def rigid_transform_as_dual_quat(matrix, *, scalar_first=_FD_F_spatial_transform_rigid_transform_as_dual_quat[0], device=_FD_F_spatial_transform_rigid_transform_as_dual_quat[1]):
+    """The dual quaternions of rigid transforms, RigidTransform.as_dual_quat. Example: of the translation by [1, 2, 3]
+    it is [0, 0, 0, 1, 0.5, 1, 1.5, 0].
+
+    Parameters
+    ----------
+    matrix : array (F64)
+        The transforms, (.., 4, 4).
+    scalar_first : bool, default=False
+        Answer both parts as (w, x, y, z).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    dual_quat : F64
+        The dual quaternions, (.., 8).
+    """
+    return _function_call(_F_spatial_transform_rigid_transform_as_dual_quat, (('matrix', matrix),), (('scalar_first', scalar_first, _FD_F_spatial_transform_rigid_transform_as_dual_quat[0]), ('device', device, _FD_F_spatial_transform_rigid_transform_as_dual_quat[1])))
+
+_F_spatial_transform_rigid_transform_as_components = _Function('spatial.transform.rigid_transform_as_components', {})
+_FD_F_spatial_transform_rigid_transform_as_components = (None,)
+
+
+def rigid_transform_as_components(matrix, *, device=_FD_F_spatial_transform_rigid_transform_as_components[0]):
+    """The translations and the rotations of rigid transforms, RigidTransform.as_components. Example: of the unit
+    matrix they are [0, 0, 0] and [0, 0, 0, 1].
+
+    Parameters
+    ----------
+    matrix : array (F64)
+        The transforms, (.., 4, 4).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    a tuple of its outputs (translation, rotation); an output given only for some arguments is left out otherwise
+    translation : F64
+        The translations, (.., 3).
+    rotation : F64
+        The rotations as quaternions, (.., 4).
+    """
+    return _function_call(_F_spatial_transform_rigid_transform_as_components, (('matrix', matrix),), (('device', device, _FD_F_spatial_transform_rigid_transform_as_components[0]),))
+
+_F_spatial_transform_rigid_transform_multiply = _Function('spatial.transform.rigid_transform_multiply', {})
+_FD_F_spatial_transform_rigid_transform_multiply = (None,)
+
+
+def rigid_transform_multiply(matrix, other, *, device=_FD_F_spatial_transform_rigid_transform_multiply[0]):
+    """The composition of rigid transforms, SciPy's a * b: first b, then a. Example: two translations add up.
+
+    Parameters
+    ----------
+    matrix : array (F64)
+        The transforms, (.., 4, 4).
+    other : array (F64)
+        The transforms applied first, (.., 4, 4).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    matrix : F64
+        The matrices, (.., 4, 4).
+    """
+    return _function_call(_F_spatial_transform_rigid_transform_multiply, (('matrix', matrix), ('other', other)), (('device', device, _FD_F_spatial_transform_rigid_transform_multiply[0]),))
+
+_F_spatial_transform_rigid_transform_inv = _Function('spatial.transform.rigid_transform_inv', {})
+_FD_F_spatial_transform_rigid_transform_inv = (None,)
+
+
+def rigid_transform_inv(matrix, *, device=_FD_F_spatial_transform_rigid_transform_inv[0]):
+    """The inverse rigid transforms, RigidTransform.inv. Example: of the translation by [1, 2, 3] it is the one by [-1,
+    -2, -3].
+
+    Parameters
+    ----------
+    matrix : array (F64)
+        The transforms, (.., 4, 4).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    matrix : F64
+        The matrices, (.., 4, 4).
+    """
+    return _function_call(_F_spatial_transform_rigid_transform_inv, (('matrix', matrix),), (('device', device, _FD_F_spatial_transform_rigid_transform_inv[0]),))
+
+_F_spatial_transform_rigid_transform_power = _Function('spatial.transform.rigid_transform_power', {})
+_FD_F_spatial_transform_rigid_transform_power = (None,)
+
+
+def rigid_transform_power(matrix, n, *, device=_FD_F_spatial_transform_rigid_transform_power[0]):
+    """A rigid transform n times over, SciPy's a ** n; n may be a fraction or negative. Example: the translation by [1,
+    2, 3] to the power 2 is the one by [2, 4, 6].
+
+    Parameters
+    ----------
+    matrix : array (F64)
+        The transforms, (.., 4, 4).
+    n : float
+        The power: n times the motion.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    matrix : F64
+        The matrices, (.., 4, 4).
+    """
+    return _function_call(_F_spatial_transform_rigid_transform_power, (('matrix', matrix),), (('n', n, _REQUIRED), ('device', device, _FD_F_spatial_transform_rigid_transform_power[0])))
+
+_F_spatial_transform_rigid_transform_apply = _Function('spatial.transform.rigid_transform_apply', {})
+_FD_F_spatial_transform_rigid_transform_apply = (False, None)
+
+
+def rigid_transform_apply(matrix, vector, inverse=_FD_F_spatial_transform_rigid_transform_apply[0], *, device=_FD_F_spatial_transform_rigid_transform_apply[1]):
+    """Points moved by rigid transforms, RigidTransform.apply; the two broadcast. Example: the translation by [1, 2, 3]
+    takes [0, 0, 0] to [1, 2, 3].
+
+    Parameters
+    ----------
+    matrix : array (F64)
+        The transforms, (.., 4, 4).
+    vector : array (F64)
+        The points, (.., 3).
+    inverse : bool, default=False
+        Apply the inverse instead.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    vectors : F64
+        The moved points, (.., 3).
+    """
+    return _function_call(_F_spatial_transform_rigid_transform_apply, (('matrix', matrix), ('vector', vector)), (('inverse', inverse, _FD_F_spatial_transform_rigid_transform_apply[0]), ('device', device, _FD_F_spatial_transform_rigid_transform_apply[1])))
+
+_F_spatial_transform_rigid_transform_mean = _Function('spatial.transform.rigid_transform_mean', {})
+_FD_F_spatial_transform_rigid_transform_mean = (None,)
+
+
+def rigid_transform_mean(matrix, weights=None, axis=None, *, device=_FD_F_spatial_transform_rigid_transform_mean[0]):
+    """The mean of rigid transforms, RigidTransform.mean: the mean of their rotations and the mean of their
+    translations. Example: of the translations by [0, 0, 0] and [2, 4, 6] it is the one by [1, 2, 3].
+
+    Parameters
+    ----------
+    matrix : array (F64)
+        The transforms, (.., 4, 4).
+    weights : array (F64), optional
+        A weight a transform, not negative; None weighs them alike.
+    axis : array (I64), optional
+        The leading axis or axes to average over; None is all.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    matrix : F64
+        The matrices, (.., 4, 4).
+    """
+    return _function_call(_F_spatial_transform_rigid_transform_mean, (('matrix', matrix), ('weights', weights), ('axis', axis)), (('device', device, _FD_F_spatial_transform_rigid_transform_mean[0]),))
+
+_F_spatial_transform_rigid_transform_concatenate = _Function('spatial.transform.rigid_transform_concatenate', {}, lists={'transforms': 'list'})
+_FD_F_spatial_transform_rigid_transform_concatenate = (None,)
+
+
+def rigid_transform_concatenate(transforms, *, device=_FD_F_spatial_transform_rigid_transform_concatenate[0]):
+    """Several rigid transforms as one, RigidTransform.concatenate. Example: of two single ones the answer has the
+    shape (2, 4, 4).
+
+    Parameters
+    ----------
+    transforms : list of arrays (F64)
+        The transforms to join, each (4, 4) or (N, 4, 4).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    matrix : F64
+        The matrices, (.., 4, 4).
+    """
+    return _function_call(_F_spatial_transform_rigid_transform_concatenate, (('transforms', transforms),), (('device', device, _FD_F_spatial_transform_rigid_transform_concatenate[0]),))
+
+_F_spatial_transform_rigid_transform_identity = _Function('spatial.transform.rigid_transform_identity', {})
+_FD_F_spatial_transform_rigid_transform_identity = (None, None)
+
+
+def rigid_transform_identity(num=_FD_F_spatial_transform_rigid_transform_identity[0], *, shape=None, device=_FD_F_spatial_transform_rigid_transform_identity[1]):
+    """Rigid transforms that do nothing, RigidTransform.identity. Example: rigid_transform_identity(2) has the shape
+    (2, 4, 4).
+
+    Parameters
+    ----------
+    shape : array (I64), optional
+        The shape of the answer's leading axes, a number or several, in the place of num.
+    num : int or None, default=None
+        How many, or None for a single one without a leading axis.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device.
+
+    Returns
+    -------
+    its output
+    matrix : F64
+        The matrices, (.., 4, 4).
+    """
+    return _function_call(_F_spatial_transform_rigid_transform_identity, (('shape', shape),), (('num', num, _FD_F_spatial_transform_rigid_transform_identity[0]), ('device', device, _FD_F_spatial_transform_rigid_transform_identity[1])))
 
 _F_spatial_distance_euclidean = _Function('spatial.distance.euclidean', {})
 _FD_F_spatial_distance_euclidean = (None,)
@@ -162642,7 +165342,7 @@ _F_verification_identity = _Function('verification.identity', {}, json_outputs=(
 _FD_F_verification_identity = (None, None, 1, False, False)
 
 
-def identity(*, lanes=_FD_F_verification_identity[0], keep=_FD_F_verification_identity[1], repeats=_FD_F_verification_identity[2], check=_FD_F_verification_identity[3], as_json=_FD_F_verification_identity[4]):
+def verification__identity(*, lanes=_FD_F_verification_identity[0], keep=_FD_F_verification_identity[1], repeats=_FD_F_verification_identity[2], check=_FD_F_verification_identity[3], as_json=_FD_F_verification_identity[4]):
     """Run identity checks on this machine against the references this library carries: the lanes named (default every
     lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify
     table and its references and runs nothing.
@@ -162667,6 +165367,9 @@ def identity(*, lanes=_FD_F_verification_identity[0], keep=_FD_F_verification_id
         The answer: {lines, exit, report}.
     """
     return _function_call(_F_verification_identity, (), (('lanes', lanes, _FD_F_verification_identity[0]), ('keep', keep, _FD_F_verification_identity[1]), ('repeats', repeats, _FD_F_verification_identity[2]), ('check', check, _FD_F_verification_identity[3]), ('as_json', as_json, _FD_F_verification_identity[4])))
+
+
+verification__identity.__name__ = verification__identity.__qualname__ = 'identity'
 
 _F_verification_generation = _Function('verification.generation', {}, json_outputs=('value',))
 _FD_F_verification_generation = (None, None)
@@ -162931,7 +165634,7 @@ FUNCTIONS = {
     'survival': {'to_long_format': to_long_format, 'add_covariate_to_timeline': add_covariate_to_timeline, 'schoenfeld_residuals': schoenfeld_residuals, 'proportional_hazard_test': proportional_hazard_test, 'survival_along_path': survival_along_path, 'concordance_index_time_varying': concordance_index_time_varying, 'cox_elastic_net_path': cox_elastic_net_path},
     'calibration': {'calibration_curve': calibration_curve},
     'causal': {'compute_propensity_score': compute_propensity_score, 'trim_propensity': trim_propensity, 'overlap_diagnostics': overlap_diagnostics, 'uplift_curve': uplift_curve, 'qini_curve': qini_curve, 'perfect_uplift_curve': perfect_uplift_curve, 'perfect_qini_curve': perfect_qini_curve, 'uplift_auc_score': uplift_auc_score, 'qini_auc_score': qini_auc_score, 'OverlapResult': _record_class('OverlapResult')},
-    'verification': {'check_model': check_model, 'model': model, 'recipe': verification__recipe, 'lanes': lanes, 'tamper_test': tamper_test, 'cross_check': cross_check, 'compare': compare, 'commitment': commitment, 'challenge': challenge, 'report': report, 'env': env, 'check_fixture': check_fixture, 'install_reference': install_reference, 'identity': identity, 'generation': generation, 'causal_lm': causal_lm, 'graph': graph, 'distributed_program': distributed_program, 'partitioned_program': partitioned_program, 'show_paths': show_paths},
+    'verification': {'check_model': check_model, 'model': model, 'recipe': verification__recipe, 'lanes': lanes, 'tamper_test': tamper_test, 'cross_check': cross_check, 'compare': compare, 'commitment': commitment, 'challenge': challenge, 'report': report, 'env': env, 'check_fixture': check_fixture, 'install_reference': install_reference, 'identity': verification__identity, 'generation': generation, 'causal_lm': causal_lm, 'graph': graph, 'distributed_program': distributed_program, 'partitioned_program': partitioned_program, 'show_paths': show_paths},
     'chem': {'read_smiles': read_smiles, 'morgan_fingerprint': morgan_fingerprint, 'path_fingerprint': path_fingerprint, 'molecular_descriptors': molecular_descriptors, 'butina_clustering': butina_clustering, 'maxmin_pick': maxmin_pick},
     'cluster': {'k_means': k_means, 'dbscan': dbscan, 'affinity_propagation': affinity_propagation, 'mean_shift': mean_shift, 'spectral_clustering': spectral_clustering, 'compute_optics_graph': compute_optics_graph, 'ward_tree': ward_tree, 'linkage_tree': linkage_tree, 'kmeans_plusplus': kmeans_plusplus, 'estimate_bandwidth': estimate_bandwidth, 'get_bin_seeds': get_bin_seeds, 'cluster_optics_dbscan': cluster_optics_dbscan, 'cluster_optics_xi': cluster_optics_xi},
     'cluster.vq': {'whiten': whiten, 'vq': vq, 'kmeans': kmeans, 'kmeans2': kmeans2},
@@ -162953,9 +165656,9 @@ FUNCTIONS = {
     'image': {'resize': resize, 'rescale': rescale, 'resample_to_spacing': resample_to_spacing},
     'inspection': {'permutation_importance': permutation_importance, 'partial_dependence': partial_dependence},
     'integrate': {'trapezoid': trapezoid, 'cumulative_trapezoid': cumulative_trapezoid, 'cumulative_simpson': cumulative_simpson, 'romb': romb, 'simpson': simpson, 'solve_ivp': solve_ivp, 'odeint': odeint, 'ode_solution_evaluate': ode_solution_evaluate, 'ode_solution_ends': ode_solution_ends, 'ode_new': ode_new, 'ode_integrator': ode_integrator, 'ode_initial_value': ode_initial_value, 'ode_f_params': ode_f_params, 'ode_jac_params': ode_jac_params, 'ode_integrate': ode_integrate, 'ode_solout': ode_solout, 'ode_successful': ode_successful, 'ode_return_code': ode_return_code, 'quad': quad, 'dblquad': dblquad, 'tplquad': tplquad, 'nquad': nquad, 'quad_vec': quad_vec, 'cubature': cubature, 'fixed_quad': fixed_quad, 'tanhsinh': tanhsinh, 'nsum': nsum, 'qmc_quad': qmc_quad, 'solve_bvp': solve_bvp, 'newton_cotes': newton_cotes, 'lebedev_rule': lebedev_rule, 'rk45_start': rk45_start, 'rk23_start': rk23_start, 'dop853_start': dop853_start, 'radau_start': radau_start, 'bdf_start': bdf_start, 'lsoda_start': lsoda_start, 'ode_step': ode_step, 'ode_dense_output': ode_dense_output, 'ode_dense_evaluate': ode_dense_evaluate, 'OdeResult': _record_class('OdeResult'), 'CubatureResult': _record_class('CubatureResult'), 'TanhSinhResult': _record_class('TanhSinhResult'), 'NsumResult': _record_class('NsumResult'), 'BVPResult': _record_class('BVPResult')},
-    'interpolate': {'ppoly': ppoly, 'approximate_taylor_polynomial': approximate_taylor_polynomial, 'aaa_fit': aaa_fit, 'aaa_evaluate': aaa_evaluate, 'aaa_poles': aaa_poles, 'aaa_residues': aaa_residues, 'aaa_roots': aaa_roots, 'aaa_clean_up': aaa_clean_up, 'generate_knots': generate_knots, 'make_splprep': make_splprep, 'splprep': splprep, 'barycentric_interpolate': barycentric_interpolate, 'krogh_interpolate': krogh_interpolate, 'barycentric_weights': barycentric_weights, 'barycentric_derivatives': barycentric_derivatives, 'krogh_derivatives': krogh_derivatives, 'lagrange': lagrange, 'pade': pade, 'interpn': interpn, 'griddata': griddata, 'nearest_nd_interpolator': nearest_nd_interpolator, 'rbf_interpolator': rbf_interpolator, 'interp1d_values': interp1d_values, 'interp': interp, 'cubic_spline': cubic_spline, 'pchip_interpolator': pchip_interpolator, 'akima1d_interpolator': akima1d_interpolator, 'cubic_hermite_spline': cubic_hermite_spline, 'pchip_interpolate': pchip_interpolate, 'bpoly': bpoly, 'ppoly_derivative': ppoly_derivative, 'ppoly_antiderivative': ppoly_antiderivative, 'ppoly_integrate': ppoly_integrate, 'ppoly_roots': ppoly_roots, 'ppoly_from_bernstein_basis': ppoly_from_bernstein_basis, 'bpoly_from_power_basis': bpoly_from_power_basis, 'bpoly_derivative': bpoly_derivative, 'bpoly_antiderivative': bpoly_antiderivative, 'bpoly_integrate': bpoly_integrate, 'piece_coefficients': piece_coefficients, 'spline_coefficients': spline_coefficients, 'linear_nd_interpolator': linear_nd_interpolator, 'clough_tocher_2d_interpolator': clough_tocher_2d_interpolator, 'linear_nd_fit': linear_nd_fit, 'clough_tocher_2d_fit': clough_tocher_2d_fit, 'barycentric_add_xi': barycentric_add_xi, 'ppoly_extend': ppoly_extend, 'bpoly_extend': bpoly_extend, 'bpoly_from_derivatives': bpoly_from_derivatives, 'bspline_basis_element': bspline_basis_element, 'bspline_from_power_basis': bspline_from_power_basis, 'spline_knots': spline_knots, 'spline_coeffs': spline_coeffs, 'spline_residual': spline_residual, 'floater_hormann_weights': floater_hormann_weights, 'floater_hormann_interpolate': floater_hormann_interpolate, 'make_splrep': make_splrep, 'rbf': rbf, 'ppoly_from_spline': ppoly_from_spline, 'bspline': bspline, 'splev': splev, 'splder': splder, 'splantider': splantider, 'splint': splint, 'sproot': sproot, 'spalde': spalde, 'insert': insert, 'bspline_design_matrix': bspline_design_matrix, 'make_interp_spline': make_interp_spline, 'make_lsq_spline': make_lsq_spline, 'make_smoothing_spline': make_smoothing_spline, 'splrep': splrep, 'univariate_spline_fit': univariate_spline_fit, 'interpolated_univariate_spline_fit': interpolated_univariate_spline_fit, 'lsq_univariate_spline_fit': lsq_univariate_spline_fit, 'bisplrep': bisplrep, 'bisplev': bisplev, 'smooth_bivariate_spline_fit': smooth_bivariate_spline_fit, 'lsq_bivariate_spline_fit': lsq_bivariate_spline_fit, 'rect_bivariate_spline_fit': rect_bivariate_spline_fit, 'bivariate_spline_evaluate': bivariate_spline_evaluate, 'bivariate_spline_derivative': bivariate_spline_derivative, 'bivariate_spline_integral': bivariate_spline_integral, 'bivariate_spline_residual': bivariate_spline_residual, 'bivariate_spline_knots': bivariate_spline_knots, 'bivariate_spline_coeffs': bivariate_spline_coeffs, 'smooth_sphere_bivariate_spline_fit': smooth_sphere_bivariate_spline_fit, 'lsq_sphere_bivariate_spline_fit': lsq_sphere_bivariate_spline_fit, 'rect_sphere_bivariate_spline_fit': rect_sphere_bivariate_spline_fit, 'sphere_bivariate_spline_evaluate': sphere_bivariate_spline_evaluate, 'sphere_bivariate_spline_residual': sphere_bivariate_spline_residual, 'ndbspline_fit': ndbspline_fit, 'ndbspline': ndbspline, 'ndbspline_derivative': ndbspline_derivative, 'ndbspline_design_matrix': ndbspline_design_matrix, 'ndppoly_fit': ndppoly_fit, 'ndppoly': ndppoly, 'ndppoly_derivative': ndppoly_derivative, 'ndppoly_antiderivative': ndppoly_antiderivative, 'ndppoly_integrate': ndppoly_integrate, 'ndppoly_integrate_1d': ndppoly_integrate_1d},
+    'interpolate': {'ppoly': ppoly, 'approximate_taylor_polynomial': approximate_taylor_polynomial, 'aaa_fit': aaa_fit, 'aaa_evaluate': aaa_evaluate, 'aaa_poles': aaa_poles, 'aaa_residues': aaa_residues, 'aaa_roots': aaa_roots, 'aaa_clean_up': aaa_clean_up, 'barycentric_interpolate_backward': barycentric_interpolate_backward, 'rbf_interpolator_backward': rbf_interpolator_backward, 'linear_nd_weights': linear_nd_weights, 'generate_knots': generate_knots, 'make_splprep': make_splprep, 'splprep': splprep, 'barycentric_interpolate': barycentric_interpolate, 'krogh_interpolate': krogh_interpolate, 'barycentric_weights': barycentric_weights, 'barycentric_derivatives': barycentric_derivatives, 'krogh_derivatives': krogh_derivatives, 'lagrange': lagrange, 'pade': pade, 'interpn': interpn, 'griddata': griddata, 'nearest_nd_interpolator': nearest_nd_interpolator, 'rbf_interpolator': rbf_interpolator, 'interp1d_values': interp1d_values, 'interp': interp, 'cubic_spline': cubic_spline, 'pchip_interpolator': pchip_interpolator, 'akima1d_interpolator': akima1d_interpolator, 'cubic_hermite_spline': cubic_hermite_spline, 'pchip_interpolate': pchip_interpolate, 'bpoly': bpoly, 'ppoly_derivative': ppoly_derivative, 'ppoly_antiderivative': ppoly_antiderivative, 'ppoly_integrate': ppoly_integrate, 'ppoly_roots': ppoly_roots, 'ppoly_from_bernstein_basis': ppoly_from_bernstein_basis, 'bpoly_from_power_basis': bpoly_from_power_basis, 'bpoly_derivative': bpoly_derivative, 'bpoly_antiderivative': bpoly_antiderivative, 'bpoly_integrate': bpoly_integrate, 'piece_coefficients': piece_coefficients, 'spline_coefficients': spline_coefficients, 'linear_nd_interpolator': linear_nd_interpolator, 'clough_tocher_2d_interpolator': clough_tocher_2d_interpolator, 'linear_nd_fit': linear_nd_fit, 'clough_tocher_2d_fit': clough_tocher_2d_fit, 'barycentric_add_xi': barycentric_add_xi, 'ppoly_extend': ppoly_extend, 'bpoly_extend': bpoly_extend, 'bpoly_from_derivatives': bpoly_from_derivatives, 'bspline_basis_element': bspline_basis_element, 'bspline_from_power_basis': bspline_from_power_basis, 'spline_knots': spline_knots, 'spline_coeffs': spline_coeffs, 'spline_residual': spline_residual, 'floater_hormann_weights': floater_hormann_weights, 'floater_hormann_interpolate': floater_hormann_interpolate, 'make_splrep': make_splrep, 'rbf': rbf, 'ppoly_from_spline': ppoly_from_spline, 'bspline': bspline, 'splev': splev, 'splder': splder, 'splantider': splantider, 'splint': splint, 'sproot': sproot, 'spalde': spalde, 'insert': insert, 'bspline_design_matrix': bspline_design_matrix, 'make_interp_spline': make_interp_spline, 'make_lsq_spline': make_lsq_spline, 'make_smoothing_spline': make_smoothing_spline, 'splrep': splrep, 'univariate_spline_fit': univariate_spline_fit, 'interpolated_univariate_spline_fit': interpolated_univariate_spline_fit, 'lsq_univariate_spline_fit': lsq_univariate_spline_fit, 'bisplrep': bisplrep, 'bisplev': bisplev, 'smooth_bivariate_spline_fit': smooth_bivariate_spline_fit, 'lsq_bivariate_spline_fit': lsq_bivariate_spline_fit, 'rect_bivariate_spline_fit': rect_bivariate_spline_fit, 'bivariate_spline_evaluate': bivariate_spline_evaluate, 'bivariate_spline_derivative': bivariate_spline_derivative, 'bivariate_spline_integral': bivariate_spline_integral, 'bivariate_spline_residual': bivariate_spline_residual, 'bivariate_spline_knots': bivariate_spline_knots, 'bivariate_spline_coeffs': bivariate_spline_coeffs, 'smooth_sphere_bivariate_spline_fit': smooth_sphere_bivariate_spline_fit, 'lsq_sphere_bivariate_spline_fit': lsq_sphere_bivariate_spline_fit, 'rect_sphere_bivariate_spline_fit': rect_sphere_bivariate_spline_fit, 'sphere_bivariate_spline_evaluate': sphere_bivariate_spline_evaluate, 'sphere_bivariate_spline_residual': sphere_bivariate_spline_residual, 'ndbspline_fit': ndbspline_fit, 'ndbspline': ndbspline, 'ndbspline_derivative': ndbspline_derivative, 'ndbspline_design_matrix': ndbspline_design_matrix, 'ndppoly_fit': ndppoly_fit, 'ndppoly': ndppoly, 'ndppoly_derivative': ndppoly_derivative, 'ndppoly_antiderivative': ndppoly_antiderivative, 'ndppoly_integrate': ndppoly_integrate, 'ndppoly_integrate_1d': ndppoly_integrate_1d},
     'isotonic': {'isotonic_regression': isotonic__isotonic_regression, 'check_increasing': check_increasing},
-    'linalg': {'matmul': matmul, 'profile': profile, 'require_identical': require_identical, 'to_bf16': to_bf16, 'from_bf16': from_bf16, 'quantize_int8': quantize_int8, 'dequantize_int8': dequantize_int8, 'matmul_bf16': matmul_bf16, 'matmul_int8': matmul_int8, 'quantize_int15': quantize_int15, 'dequantize_int15': dequantize_int15, 'matmul_int15': matmul_int15, 'qr': qr, 'eigh': eigh, 'eigvalsh': eigvalsh, 'svdvals': svdvals, 'svd': svd, 'expm': linalg__expm, 'eigh_tridiagonal': eigh_tridiagonal, 'eigvalsh_tridiagonal': eigvalsh_tridiagonal, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'solve_triangular': solve_triangular, 'cholesky': cholesky, 'cho_factor': cho_factor, 'cho_solve': cho_solve, 'pinv': pinv, 'inv': linalg__inv, 'det': det, 'slogdet': slogdet, 'norm': linalg__norm, 'cond': cond, 'polar': polar, 'orthogonal_procrustes': orthogonal_procrustes, 'eig': eig, 'eigvals': eigvals, 'schur': schur, 'hessenberg': hessenberg, 'lu': lu, 'null_space': null_space, 'orth': orth, 'matrix_balance': matrix_balance, 'matmul_fp64': matmul_fp64, 'matmul_fp8': matmul_fp8, 'to_fp8': to_fp8, 'from_fp8': from_fp8, 'to_mxfp8': to_mxfp8, 'from_mxfp8': from_mxfp8, 'to_mxfp4': to_mxfp4, 'from_mxfp4': from_mxfp4, 'matmul_fp16': matmul_fp16, 'matmul_fp4': matmul_fp4, 'sqrtm': sqrtm, 'logm': logm, 'signm': signm, 'fractional_matrix_power': fractional_matrix_power, 'cosm': cosm, 'sinm': sinm, 'tanm': tanm, 'coshm': coshm, 'sinhm': sinhm, 'tanhm': tanhm, 'funm': funm, 'expm_frechet': expm_frechet, 'expm_cond': expm_cond, 'solve_sylvester': solve_sylvester, 'solve_continuous_lyapunov': solve_continuous_lyapunov, 'solve_discrete_lyapunov': solve_discrete_lyapunov, 'solve_continuous_are': solve_continuous_are, 'solve_discrete_are': solve_discrete_are, 'qz': qz, 'ordqz': ordqz, 'rsf2csf': rsf2csf, 'qr_multiply': qr_multiply, 'rq': rq, 'pinvh': pinvh, 'subspace_angles': subspace_angles, 'cossin': cossin, 'ldl': ldl, 'clarkson_woodruff_transform': clarkson_woodruff_transform, 'eig_banded': eig_banded, 'eigvals_banded': eigvals_banded, 'matmul_toeplitz': matmul_toeplitz, 'solve_circulant': solve_circulant, 'solve_banded': solve_banded, 'solveh_banded': solveh_banded, 'cholesky_banded': cholesky_banded, 'cho_solve_banded': cho_solve_banded, 'solve_toeplitz': solve_toeplitz, 'qr_update': qr_update, 'qr_insert': qr_insert, 'qr_delete': qr_delete, 'cdf2rdf': cdf2rdf, 'diagsvd': diagsvd, 'block_diag': block_diag, 'circulant': circulant, 'companion': companion, 'convolution_matrix': convolution_matrix, 'dft': dft, 'fiedler': fiedler, 'fiedler_companion': fiedler_companion, 'hadamard': hadamard, 'hankel': hankel, 'helmert': helmert, 'hilbert': linalg__hilbert, 'invhilbert': invhilbert, 'leslie': leslie, 'pascal': pascal, 'invpascal': invpascal, 'toeplitz': toeplitz, 'tri': tri, 'bandwidth': bandwidth, 'issymmetric': issymmetric, 'ishermitian': ishermitian, 'khatri_rao': khatri_rao},
+    'linalg': {'matmul': matmul, 'profile': profile, 'require_identical': require_identical, 'to_bf16': to_bf16, 'from_bf16': from_bf16, 'quantize_int8': quantize_int8, 'dequantize_int8': dequantize_int8, 'matmul_bf16': matmul_bf16, 'matmul_int8': matmul_int8, 'quantize_int15': quantize_int15, 'dequantize_int15': dequantize_int15, 'matmul_int15': matmul_int15, 'qr': qr, 'eigh': eigh, 'eigvalsh': eigvalsh, 'svdvals': svdvals, 'svd': svd, 'expm': linalg__expm, 'eigh_tridiagonal': eigh_tridiagonal, 'eigvalsh_tridiagonal': eigvalsh_tridiagonal, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'solve_triangular': solve_triangular, 'cholesky': cholesky, 'cho_factor': cho_factor, 'cho_solve': cho_solve, 'pinv': pinv, 'inv': linalg__inv, 'det': det, 'slogdet': slogdet, 'norm': linalg__norm, 'cond': cond, 'polar': polar, 'orthogonal_procrustes': orthogonal_procrustes, 'eig': eig, 'eigvals': eigvals, 'schur': schur, 'hessenberg': hessenberg, 'lu': lu, 'null_space': null_space, 'orth': orth, 'matrix_balance': matrix_balance, 'matmul_fp64': matmul_fp64, 'matmul_fp8': matmul_fp8, 'to_fp8': to_fp8, 'from_fp8': from_fp8, 'to_mxfp8': to_mxfp8, 'from_mxfp8': from_mxfp8, 'to_mxfp4': to_mxfp4, 'from_mxfp4': from_mxfp4, 'matmul_fp16': matmul_fp16, 'matmul_fp4': matmul_fp4, 'sqrtm': sqrtm, 'logm': logm, 'signm': signm, 'fractional_matrix_power': fractional_matrix_power, 'cosm': cosm, 'sinm': sinm, 'tanm': tanm, 'coshm': coshm, 'sinhm': sinhm, 'tanhm': tanhm, 'funm': funm, 'expm_frechet': expm_frechet, 'expm_cond': expm_cond, 'solve_sylvester': solve_sylvester, 'solve_continuous_lyapunov': solve_continuous_lyapunov, 'solve_discrete_lyapunov': solve_discrete_lyapunov, 'solve_continuous_are': solve_continuous_are, 'solve_discrete_are': solve_discrete_are, 'qz': qz, 'ordqz': ordqz, 'rsf2csf': rsf2csf, 'qr_multiply': qr_multiply, 'rq': rq, 'pinvh': pinvh, 'subspace_angles': subspace_angles, 'cossin': cossin, 'ldl': ldl, 'clarkson_woodruff_transform': clarkson_woodruff_transform, 'eig_banded': eig_banded, 'eigvals_banded': eigvals_banded, 'matmul_toeplitz': matmul_toeplitz, 'solve_circulant': solve_circulant, 'solve_banded': solve_banded, 'solveh_banded': solveh_banded, 'cholesky_banded': cholesky_banded, 'cho_solve_banded': cho_solve_banded, 'solve_toeplitz': solve_toeplitz, 'qr_update': qr_update, 'qr_insert': qr_insert, 'qr_delete': qr_delete, 'cdf2rdf': cdf2rdf, 'diagsvd': diagsvd, 'block_diag': linalg__block_diag, 'circulant': circulant, 'companion': companion, 'convolution_matrix': convolution_matrix, 'dft': dft, 'fiedler': fiedler, 'fiedler_companion': fiedler_companion, 'hadamard': hadamard, 'hankel': hankel, 'helmert': helmert, 'hilbert': linalg__hilbert, 'invhilbert': invhilbert, 'leslie': leslie, 'pascal': pascal, 'invpascal': invpascal, 'toeplitz': toeplitz, 'tri': tri, 'bandwidth': bandwidth, 'issymmetric': issymmetric, 'ishermitian': ishermitian, 'khatri_rao': khatri_rao},
     'linear_model': {'ridge_regression': ridge_regression, 'lars_path': lars_path, 'lars_path_gram': lars_path_gram, 'lasso_path': lasso_path, 'enet_path': enet_path, 'orthogonal_mp': orthogonal_mp, 'orthogonal_mp_gram': orthogonal_mp_gram},
     'lm_corpus': {'prepare': prepare, 'require_vocabulary': require_vocabulary, 'tokenizer_for': tokenizer_for},
     'models': {'plan_for': plan_for, 'catalog': catalog, 'verify_catalog_entry': verify_catalog_entry},
@@ -162987,12 +165690,14 @@ FUNCTIONS = {
     'random_projection': {'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim},
     'resample': {'monte_carlo_integrate': monte_carlo_integrate, 'resample_indices': resample_indices, 'resample': resample__resample, 'MonteCarloResult': _record_class('MonteCarloResult')},
     'models.safetensors': {'widen_f16': widen_f16},
-    'signal': {'lfilter': lfilter, 'sosfilt': sosfilt, 'filtfilt': filtfilt, 'sosfiltfilt': sosfiltfilt, 'upfirdn': upfirdn, 'resample_poly': resample_poly, 'get_window': get_window, 'firwin': firwin, 'butter': butter, 'cheby1': cheby1, 'cheby2': cheby2, 'lfilter_zi': lfilter_zi, 'sosfilt_zi': sosfilt_zi, 'welch': welch, 'periodogram': periodogram, 'stft': stft, 'istft': istft, 'spectrogram': spectrogram, 'csd': csd, 'dwt': dwt, 'idwt': idwt, 'wavedec': wavedec, 'waverec': waverec, 'cwt': cwt, 'cusum': cusum, 'online_changepoint_detection': online_changepoint_detection, 'detrend': detrend, 'convolve': signal__convolve, 'correlate': signal__correlate, 'zpk2tf': zpk2tf, 'zpk2sos': zpk2sos, 'sos2tf': sos2tf, 'decimate': decimate, 'coherence': coherence, 'csd_array_multitaper': csd_array_multitaper, 'coherence_multitaper': coherence_multitaper, 'tfr_array_multitaper': tfr_array_multitaper, 'multitaper_jackknife': multitaper_jackknife, 'covariances': covariances, 'iirnotch': iirnotch, 'iirpeak': iirpeak, 'iircomb': iircomb, 'gammatone': gammatone, 'findfreqs': findfreqs, 'band_stop_obj': band_stop_obj, 'abcd_normalize': abcd_normalize, 'choose_conv_method': choose_conv_method, 'czt_points': czt_points, 'gauss_spline': gauss_spline, 'vectorstrength': vectorstrength, 'cspline1d': cspline1d, 'cspline1d_eval': cspline1d_eval, 'qspline1d': qspline1d, 'qspline1d_eval': qspline1d_eval, 'cspline2d': cspline2d, 'qspline2d': qspline2d, 'spline_filter': signal__spline_filter, 'symiirorder1': symiirorder1, 'symiirorder2': symiirorder2, 'whittaker_henderson': whittaker_henderson, 'firwin_2d': firwin_2d, 'dfreqresp': dfreqresp, 'dbode': dbode, 'place_poles': place_poles, 'closest_STFT_dual_window': closest_STFT_dual_window, 'find_peaks_cwt': find_peaks_cwt, 'iirfilter': iirfilter, 'ellip': ellip, 'bessel': bessel, 'iirdesign': iirdesign, 'buttord': buttord, 'cheb1ord': cheb1ord, 'cheb2ord': cheb2ord, 'ellipord': ellipord, 'buttap': buttap, 'cheb1ap': cheb1ap, 'cheb2ap': cheb2ap, 'ellipap': ellipap, 'besselap': besselap, 'bilinear': bilinear, 'lp2lp': lp2lp, 'lp2hp': lp2hp, 'lp2bp': lp2bp, 'lp2bs': lp2bs, 'bilinear_zpk': bilinear_zpk, 'lp2lp_zpk': lp2lp_zpk, 'lp2hp_zpk': lp2hp_zpk, 'lp2bp_zpk': lp2bp_zpk, 'lp2bs_zpk': lp2bs_zpk, 'kaiserord': kaiserord, 'kaiser_beta': kaiser_beta, 'kaiser_atten': kaiser_atten, 'firwin2': firwin2, 'firls': firls, 'remez': remez, 'tf2zpk': tf2zpk, 'tf2sos': tf2sos, 'sos2zpk': sos2zpk, 'tf2ss': tf2ss, 'ss2tf': ss2tf, 'zpk2ss': zpk2ss, 'ss2zpk': ss2zpk, 'normalize': signal__normalize, 'residue': residue, 'residuez': residuez, 'invres': invres, 'invresz': invresz, 'unique_roots': unique_roots, 'lfiltic': lfiltic, 'fftconvolve': fftconvolve, 'oaconvolve': oaconvolve, 'deconvolve': deconvolve, 'sepfir2d': sepfir2d, 'minimum_phase': minimum_phase, 'check_COLA': check_COLA, 'check_NOLA': check_NOLA, 'find_peaks': find_peaks, 'peak_prominences': peak_prominences, 'peak_widths': peak_widths, 'argrelextrema': argrelextrema, 'argrelmin': argrelmin, 'argrelmax': argrelmax, 'wiener': wiener, 'hilbert': signal__hilbert, 'hilbert2': hilbert2, 'envelope': envelope, 'resample': signal__resample, 'czt': czt, 'zoom_fft': zoom_fft, 'unit_impulse': unit_impulse, 'max_len_seq': max_len_seq, 'lsim': lsim, 'impulse': impulse, 'step': step, 'dlsim': dlsim, 'dimpulse': dimpulse, 'dstep': dstep, 'freqresp': freqresp, 'bode': bode, 'cont2discrete': cont2discrete, 'czt_apply': czt_apply, 'zoom_fft_apply': zoom_fft_apply, 'czt_apply_points': czt_apply_points, 'zoom_fft_apply_points': zoom_fft_apply_points, 'freqz': freqz, 'freqz_sos': freqz_sos, 'sosfreqz': sosfreqz, 'freqz_zpk': freqz_zpk, 'freqs': freqs, 'freqs_zpk': freqs_zpk, 'group_delay': group_delay, 'convolve2d': convolve2d, 'correlate2d': correlate2d, 'correlation_lags': correlation_lags, 'order_filter': order_filter, 'medfilt': medfilt, 'medfilt2d': medfilt2d, 'savgol_coeffs': savgol_coeffs, 'savgol_filter': savgol_filter, 'chirp': chirp, 'gausspulse': gausspulse, 'sawtooth': sawtooth, 'square': square, 'sweep_poly': sweep_poly, 'short_time_fft': short_time_fft, 'stft_from_dual': stft_from_dual, 'stft_from_window': stft_from_window, 'stft_from_win_equals_dual': stft_from_win_equals_dual, 'stft_scaled': stft_scaled, 'short_time_stft': short_time_stft, 'short_time_spectrogram': short_time_spectrogram, 'short_time_istft': short_time_istft, 'stft_p_max': stft_p_max, 'stft_k_max': stft_k_max, 'stft_p_num': stft_p_num, 'stft_upper_border_begin': stft_upper_border_begin, 'stft_p_range': stft_p_range, 'stft_t': stft_t, 'stft_nearest_k_p': stft_nearest_k_p, 'stft_extent': stft_extent, 'lombscargle': lombscargle, 'lombscargle_model': lombscargle_model, 'lombscargle_false_alarm_probability': lombscargle_false_alarm_probability, 'psd_array_multitaper': psd_array_multitaper, 'multitaper_ftest': multitaper_ftest, 'system_states': system_states, 'system_discrete_states': system_discrete_states, 'system_tf': system_tf, 'system_output': system_output, 'system_impulse': system_impulse, 'system_step': system_step, 'system_freqresp': system_freqresp, 'system_bode': system_bode, 'system_to_tf': system_to_tf, 'system_to_zpk': system_to_zpk, 'system_to_ss': system_to_ss, 'system_tf_to_discrete': system_tf_to_discrete, 'system_zpk_to_discrete': system_zpk_to_discrete, 'system_ss_to_discrete': system_ss_to_discrete, 'system_series': system_series, 'system_parallel': system_parallel, 'system_difference': system_difference, 'system_scaled': system_scaled, 'system_scaled_output': system_scaled_output, 'system_divided': system_divided, 'system_offset': system_offset, 'system_offset_less': system_offset_less, 'system_offset_from': system_offset_from, 'system_negated': system_negated},
+    'signal': {'lfilter': lfilter, 'sosfilt': sosfilt, 'filtfilt': filtfilt, 'sosfiltfilt': sosfiltfilt, 'upfirdn': upfirdn, 'resample_poly': resample_poly, 'get_window': get_window, 'firwin': firwin, 'butter': butter, 'cheby1': cheby1, 'cheby2': cheby2, 'lfilter_zi': lfilter_zi, 'sosfilt_zi': sosfilt_zi, 'welch': welch, 'periodogram': periodogram, 'stft': stft, 'istft': istft, 'spectrogram': spectrogram, 'csd': csd, 'dwt': dwt, 'idwt': idwt, 'wavedec': wavedec, 'waverec': waverec, 'cwt': cwt, 'cusum': cusum, 'online_changepoint_detection': online_changepoint_detection, 'detrend': detrend, 'convolve': signal__convolve, 'correlate': signal__correlate, 'zpk2tf': zpk2tf, 'zpk2sos': zpk2sos, 'sos2tf': sos2tf, 'decimate': decimate, 'coherence': coherence, 'csd_array_multitaper': csd_array_multitaper, 'coherence_multitaper': coherence_multitaper, 'tfr_array_multitaper': tfr_array_multitaper, 'multitaper_jackknife': multitaper_jackknife, 'covariances': covariances, 'iirnotch': iirnotch, 'iirpeak': iirpeak, 'iircomb': iircomb, 'gammatone': gammatone, 'findfreqs': findfreqs, 'band_stop_obj': band_stop_obj, 'abcd_normalize': abcd_normalize, 'choose_conv_method': choose_conv_method, 'czt_points': czt_points, 'gauss_spline': gauss_spline, 'vectorstrength': vectorstrength, 'cspline1d': cspline1d, 'cspline1d_eval': cspline1d_eval, 'qspline1d': qspline1d, 'qspline1d_eval': qspline1d_eval, 'cspline2d': cspline2d, 'qspline2d': qspline2d, 'spline_filter': signal__spline_filter, 'symiirorder1': symiirorder1, 'symiirorder2': symiirorder2, 'whittaker_henderson': whittaker_henderson, 'firwin_2d': firwin_2d, 'dfreqresp': dfreqresp, 'dbode': dbode, 'place_poles': place_poles, 'closest_STFT_dual_window': closest_STFT_dual_window, 'find_peaks_cwt': find_peaks_cwt, 'upfirdn_backward': upfirdn_backward, 'iirfilter': iirfilter, 'ellip': ellip, 'bessel': bessel, 'iirdesign': iirdesign, 'buttord': buttord, 'cheb1ord': cheb1ord, 'cheb2ord': cheb2ord, 'ellipord': ellipord, 'buttap': buttap, 'cheb1ap': cheb1ap, 'cheb2ap': cheb2ap, 'ellipap': ellipap, 'besselap': besselap, 'bilinear': bilinear, 'lp2lp': lp2lp, 'lp2hp': lp2hp, 'lp2bp': lp2bp, 'lp2bs': lp2bs, 'bilinear_zpk': bilinear_zpk, 'lp2lp_zpk': lp2lp_zpk, 'lp2hp_zpk': lp2hp_zpk, 'lp2bp_zpk': lp2bp_zpk, 'lp2bs_zpk': lp2bs_zpk, 'kaiserord': kaiserord, 'kaiser_beta': kaiser_beta, 'kaiser_atten': kaiser_atten, 'firwin2': firwin2, 'firls': firls, 'remez': remez, 'tf2zpk': tf2zpk, 'tf2sos': tf2sos, 'sos2zpk': sos2zpk, 'tf2ss': tf2ss, 'ss2tf': ss2tf, 'zpk2ss': zpk2ss, 'ss2zpk': ss2zpk, 'normalize': signal__normalize, 'residue': residue, 'residuez': residuez, 'invres': invres, 'invresz': invresz, 'unique_roots': unique_roots, 'lfiltic': lfiltic, 'fftconvolve': fftconvolve, 'oaconvolve': oaconvolve, 'deconvolve': deconvolve, 'sepfir2d': sepfir2d, 'minimum_phase': minimum_phase, 'check_COLA': check_COLA, 'check_NOLA': check_NOLA, 'find_peaks': find_peaks, 'peak_prominences': peak_prominences, 'peak_widths': peak_widths, 'argrelextrema': argrelextrema, 'argrelmin': argrelmin, 'argrelmax': argrelmax, 'wiener': wiener, 'hilbert': signal__hilbert, 'hilbert2': hilbert2, 'envelope': envelope, 'resample': signal__resample, 'czt': czt, 'zoom_fft': zoom_fft, 'unit_impulse': unit_impulse, 'max_len_seq': max_len_seq, 'lsim': lsim, 'impulse': impulse, 'step': step, 'dlsim': dlsim, 'dimpulse': dimpulse, 'dstep': dstep, 'freqresp': freqresp, 'bode': bode, 'cont2discrete': cont2discrete, 'czt_apply': czt_apply, 'zoom_fft_apply': zoom_fft_apply, 'czt_apply_points': czt_apply_points, 'zoom_fft_apply_points': zoom_fft_apply_points, 'freqz': freqz, 'freqz_sos': freqz_sos, 'sosfreqz': sosfreqz, 'freqz_zpk': freqz_zpk, 'freqs': freqs, 'freqs_zpk': freqs_zpk, 'group_delay': group_delay, 'convolve2d': convolve2d, 'correlate2d': correlate2d, 'correlation_lags': correlation_lags, 'order_filter': order_filter, 'medfilt': medfilt, 'medfilt2d': medfilt2d, 'savgol_coeffs': savgol_coeffs, 'savgol_filter': savgol_filter, 'chirp': chirp, 'gausspulse': gausspulse, 'sawtooth': sawtooth, 'square': square, 'sweep_poly': sweep_poly, 'short_time_fft': short_time_fft, 'stft_from_dual': stft_from_dual, 'stft_from_window': stft_from_window, 'stft_from_win_equals_dual': stft_from_win_equals_dual, 'stft_scaled': stft_scaled, 'short_time_stft': short_time_stft, 'short_time_spectrogram': short_time_spectrogram, 'short_time_istft': short_time_istft, 'stft_p_max': stft_p_max, 'stft_k_max': stft_k_max, 'stft_p_num': stft_p_num, 'stft_upper_border_begin': stft_upper_border_begin, 'stft_p_range': stft_p_range, 'stft_t': stft_t, 'stft_nearest_k_p': stft_nearest_k_p, 'stft_extent': stft_extent, 'lombscargle': lombscargle, 'lombscargle_model': lombscargle_model, 'lombscargle_false_alarm_probability': lombscargle_false_alarm_probability, 'psd_array_multitaper': psd_array_multitaper, 'multitaper_ftest': multitaper_ftest, 'system_states': system_states, 'system_discrete_states': system_discrete_states, 'system_tf': system_tf, 'system_output': system_output, 'system_impulse': system_impulse, 'system_step': system_step, 'system_freqresp': system_freqresp, 'system_bode': system_bode, 'system_to_tf': system_to_tf, 'system_to_zpk': system_to_zpk, 'system_to_ss': system_to_ss, 'system_tf_to_discrete': system_tf_to_discrete, 'system_zpk_to_discrete': system_zpk_to_discrete, 'system_ss_to_discrete': system_ss_to_discrete, 'system_series': system_series, 'system_parallel': system_parallel, 'system_difference': system_difference, 'system_scaled': system_scaled, 'system_scaled_output': system_scaled_output, 'system_divided': system_divided, 'system_offset': system_offset, 'system_offset_less': system_offset_less, 'system_offset_from': system_offset_from, 'system_negated': system_negated},
     'signal.windows': {'boxcar': boxcar, 'triang': triang, 'parzen': parzen, 'bohman': bohman, 'blackman': blackman, 'nuttall': nuttall, 'blackmanharris': blackmanharris, 'flattop': flattop, 'bartlett': signal_windows__bartlett, 'hann': hann, 'barthann': barthann, 'hamming': signal_windows__hamming, 'cosine': signal_windows__cosine, 'kaiser': kaiser, 'gaussian': gaussian, 'general_gaussian': general_gaussian, 'tukey': tukey, 'exponential': exponential, 'lanczos': lanczos, 'general_hamming': general_hamming, 'general_cosine': general_cosine, 'taylor': taylor, 'chebwin': chebwin, 'kaiser_bessel_derived': kaiser_bessel_derived, 'dpss': dpss},
     'adapters.single_cell': {'single_cell_plan': single_cell_plan, 'run': run, 'name_positions': name_positions, 'category_codes': category_codes, 'intersect_names': intersect_names, 'long_frame': long_frame},
+    'sparse': {'kron': kron, 'kronsum': kronsum, 'tril': tril, 'triu': triu, 'hstack': hstack, 'vstack': vstack, 'block_array': block_array, 'bmat': bmat, 'block_diag': sparse__block_diag, 'eye': eye, 'eye_array': eye_array, 'identity': sparse__identity, 'diags': diags, 'diags_array': diags_array, 'spdiags': spdiags, 'random': random, 'rand': rand, 'random_array': random_array, 'swapaxes': swapaxes, 'permute_dims': permute_dims, 'matrix_transpose': matrix_transpose, 'load_npz': load_npz, 'find': find, 'save_npz': save_npz, 'SparseMatrix': _record_class('SparseMatrix')},
     'sparse.linalg': {'expm_multiply': expm_multiply, 'lobpcg': lobpcg, 'funm_multiply_krylov': funm_multiply_krylov, 'spsolve': spsolve, 'splu': splu, 'spilu': spilu, 'factorized': factorized, 'splu_solve': splu_solve, 'spsolve_triangular': spsolve_triangular, 'inv': sparse_linalg__inv, 'expm': sparse_linalg__expm, 'norm': sparse_linalg__norm, 'onenormest': onenormest, 'is_sptriangular': is_sptriangular, 'spbandwidth': spbandwidth, 'matrix_power': matrix_power, 'laplacian_nd_apply': laplacian_nd_apply, 'laplacian_nd_toarray': laplacian_nd_toarray, 'laplacian_nd_tosparse': laplacian_nd_tosparse, 'laplacian_nd_eigenvalues': laplacian_nd_eigenvalues, 'laplacian_nd_eigenvectors': laplacian_nd_eigenvectors, 'cg': cg, 'bicgstab': bicgstab, 'gmres': gmres, 'minres': minres, 'lsqr': lsqr, 'lsmr': lsmr, 'bicg': bicg, 'cgs': cgs, 'tfqmr': tfqmr, 'qmr': qmr, 'lgmres': lgmres, 'gcrotmk': gcrotmk, 'eigsh': eigsh, 'eigs': eigs, 'svds': svds, 'SuperLU': _record_class('SuperLU')},
     'spatial.distance': {'cdist': cdist, 'pdist': pdist, 'squareform': squareform, 'directed_hausdorff': directed_hausdorff, 'is_valid_dm': is_valid_dm, 'is_valid_y': is_valid_y, 'num_obs_dm': num_obs_dm, 'num_obs_y': num_obs_y, 'euclidean': euclidean, 'sqeuclidean': sqeuclidean, 'cityblock': cityblock, 'chebyshev': chebyshev, 'minkowski': minkowski, 'cosine': spatial_distance__cosine, 'correlation': correlation, 'canberra': canberra, 'braycurtis': braycurtis, 'jensenshannon': jensenshannon, 'seuclidean': seuclidean, 'mahalanobis': mahalanobis, 'hamming': spatial_distance__hamming, 'jaccard': jaccard, 'dice': dice, 'rogerstanimoto': rogerstanimoto, 'russellrao': russellrao, 'sokalsneath': sokalsneath, 'yule': yule},
     'spatial': {'distance_matrix': distance_matrix, 'procrustes': procrustes, 'ConvexHull': ConvexHull, 'Delaunay': Delaunay, 'Voronoi': Voronoi, 'SphericalVoronoi': SphericalVoronoi, 'HalfspaceIntersection': HalfspaceIntersection, 'tsearch': tsearch, 'kdtree_query': kdtree_query, 'kdtree_query_ball_point': kdtree_query_ball_point, 'kdtree_query_ball_tree': kdtree_query_ball_tree, 'kdtree_query_pairs': kdtree_query_pairs, 'kdtree_count_neighbors': kdtree_count_neighbors, 'kdtree_sparse_distance_matrix': kdtree_sparse_distance_matrix, 'minkowski_distance_p': minkowski_distance_p, 'minkowski_distance': minkowski_distance, 'geometric_slerp': geometric_slerp, 'rectangle': rectangle, 'rectangle_volume': rectangle_volume, 'rectangle_split': rectangle_split, 'rectangle_min_distance_point': rectangle_min_distance_point, 'rectangle_max_distance_point': rectangle_max_distance_point, 'rectangle_min_distance_rectangle': rectangle_min_distance_rectangle, 'rectangle_max_distance_rectangle': rectangle_max_distance_rectangle, 'ConvexHullResult': _record_class('ConvexHullResult'), 'DelaunayResult': _record_class('DelaunayResult'), 'VoronoiResult': _record_class('VoronoiResult'), 'SphericalVoronoiResult': _record_class('SphericalVoronoiResult'), 'HalfspaceIntersectionResult': _record_class('HalfspaceIntersectionResult')},
+    'spatial.transform': {'rotation_from_quat': rotation_from_quat, 'rotation_from_matrix': rotation_from_matrix, 'rotation_from_rotvec': rotation_from_rotvec, 'rotation_from_mrp': rotation_from_mrp, 'rotation_from_euler': rotation_from_euler, 'rotation_from_davenport': rotation_from_davenport, 'rotation_as_quat': rotation_as_quat, 'rotation_as_matrix': rotation_as_matrix, 'rotation_as_rotvec': rotation_as_rotvec, 'rotation_as_mrp': rotation_as_mrp, 'rotation_as_euler': rotation_as_euler, 'rotation_as_davenport': rotation_as_davenport, 'rotation_multiply': rotation_multiply, 'rotation_inv': rotation_inv, 'rotation_power': rotation_power, 'rotation_magnitude': rotation_magnitude, 'rotation_approx_equal': rotation_approx_equal, 'rotation_apply': rotation_apply, 'rotation_mean': rotation_mean, 'rotation_reduce': rotation_reduce, 'rotation_concatenate': rotation_concatenate, 'rotation_identity': rotation_identity, 'rotation_random': rotation_random, 'rotation_create_group': rotation_create_group, 'rotation_align_vectors': rotation_align_vectors, 'slerp': slerp, 'rotation_spline': rotation_spline, 'rotation_spline_evaluate': rotation_spline_evaluate, 'rigid_transform_from_matrix': rigid_transform_from_matrix, 'rigid_transform_from_rotation': rigid_transform_from_rotation, 'rigid_transform_from_translation': rigid_transform_from_translation, 'rigid_transform_from_components': rigid_transform_from_components, 'rigid_transform_from_exp_coords': rigid_transform_from_exp_coords, 'rigid_transform_from_dual_quat': rigid_transform_from_dual_quat, 'rigid_transform_as_exp_coords': rigid_transform_as_exp_coords, 'rigid_transform_as_dual_quat': rigid_transform_as_dual_quat, 'rigid_transform_as_components': rigid_transform_as_components, 'rigid_transform_multiply': rigid_transform_multiply, 'rigid_transform_inv': rigid_transform_inv, 'rigid_transform_power': rigid_transform_power, 'rigid_transform_apply': rigid_transform_apply, 'rigid_transform_mean': rigid_transform_mean, 'rigid_transform_concatenate': rigid_transform_concatenate, 'rigid_transform_identity': rigid_transform_identity},
     'special': {'erf': erf, 'erfc': erfc, 'ndtr': ndtr, 'ndtri': ndtri, 'gammaln': gammaln, 'digamma': digamma, 'psi': psi, 'expit': expit, 'logit': logit, 'log_expit': log_expit, 'log1p': log1p, 'expm1': expm1, 'xlogy': xlogy, 'xlog1py': xlog1py, 'entr': entr, 'rel_entr': rel_entr, 'softplus': softplus, 'i0': i0, 'zeta': zeta, 'polygamma': polygamma, 'jvp': jvp, 'yvp': yvp, 'ivp': ivp, 'kvp': kvp, 'hankel1': hankel1, 'hankel1e': hankel1e, 'hankel2': hankel2, 'hankel2e': hankel2e, 'h1vp': h1vp, 'h2vp': h2vp, 'spherical_jn': spherical_jn, 'spherical_yn': spherical_yn, 'spherical_in': spherical_in, 'spherical_kn': spherical_kn, 'airy': airy, 'airye': airye, 'struve': struve, 'modstruve': modstruve, 'jn_zeros': jn_zeros, 'jnp_zeros': jnp_zeros, 'yn_zeros': yn_zeros, 'ynp_zeros': ynp_zeros, 'jnyn_zeros': jnyn_zeros, 'y0_zeros': y0_zeros, 'y1_zeros': y1_zeros, 'y1p_zeros': y1p_zeros, 'ai_zeros': ai_zeros, 'bi_zeros': bi_zeros, 'bdtr': bdtr, 'bdtrc': bdtrc, 'bdtri': bdtri, 'nbdtr': nbdtr, 'nbdtrc': nbdtrc, 'nbdtri': nbdtri, 'pdtr': pdtr, 'pdtrc': pdtrc, 'pdtri': pdtri, 'kolmogorov': kolmogorov, 'kolmogi': kolmogi, 'smirnov': smirnov, 'smirnovi': smirnovi, 'owens_t': owens_t, 'boxcox': special__boxcox, 'boxcox1p': boxcox1p, 'inv_boxcox': inv_boxcox, 'inv_boxcox1p': inv_boxcox1p, 'zetac': zetac, 'wrightomega': wrightomega, 'lambertw': lambertw, 'bernoulli': bernoulli, 'euler': euler, 'gamma': special__gamma, 'loggamma': loggamma, 'rgamma': rgamma, 'gammasgn': gammasgn, 'beta': beta, 'betaln': betaln, 'poch': poch, 'multigammaln': multigammaln, 'binom': binom, 'comb': comb, 'perm': perm, 'factorial': factorial, 'factorial2': factorial2, 'factorialk': factorialk, 'erfinv': erfinv, 'erfcinv': erfcinv, 'erfcx': erfcx, 'erfi': erfi, 'dawsn': dawsn, 'wofz': wofz, 'voigt_profile': voigt_profile, 'fresnel': fresnel, 'kl_div': kl_div, 'huber': huber, 'pseudo_huber': pseudo_huber, 'cbrt': cbrt, 'exp2': exp2, 'exp10': exp10, 'cosm1': cosm1, 'powm1': powm1, 'sinc': sinc, 'exprel': exprel, 'sindg': sindg, 'cosdg': cosdg, 'tandg': tandg, 'cotdg': cotdg, 'radian': radian, 'agm': agm, 'expi': expi, 'exp1': exp1, 'expn': expn, 'shichi': shichi, 'sici': sici, 'spence': spence, 'jv': jv, 'jve': jve, 'jn': jn, 'yv': yv, 'yve': yve, 'yn': yn, 'iv': iv, 'ive': ive, 'kv': kv, 'kve': kve, 'kn': kn, 'j0': j0, 'j1': j1, 'y0': y0, 'y1': y1, 'i0e': i0e, 'i1': i1, 'i1e': i1e, 'k0': k0, 'k1': k1, 'k0e': k0e, 'k1e': k1e, 'ellipk': ellipk, 'ellipkm1': ellipkm1, 'ellipkinc': ellipkinc, 'ellipe': ellipe, 'ellipeinc': ellipeinc, 'ellipj': ellipj, 'elliprc': elliprc, 'elliprd': elliprd, 'elliprf': elliprf, 'elliprg': elliprg, 'elliprj': elliprj, 'hyp0f1': hyp0f1, 'hyp1f1': hyp1f1, 'hyp2f1': hyp2f1, 'hyperu': hyperu, 'lqn': lqn, 'ber': ber, 'bei': bei, 'ker': ker, 'kei': kei, 'berp': berp, 'beip': beip, 'kerp': kerp, 'keip': keip, 'kelvin': kelvin, 'itj0y0': itj0y0, 'it2j0y0': it2j0y0, 'iti0k0': iti0k0, 'it2i0k0': it2i0k0, 'itstruve0': itstruve0, 'it2struve0': it2struve0, 'itmodstruve0': itmodstruve0, 'besselpoly': besselpoly, 'jnjnp_zeros': jnjnp_zeros, 'lpmv': lpmv, 'legendre_p': legendre_p, 'legendre_p_all': legendre_p_all, 'assoc_legendre_p': assoc_legendre_p, 'assoc_legendre_p_all': assoc_legendre_p_all, 'sph_legendre_p': sph_legendre_p, 'sph_legendre_p_all': sph_legendre_p_all, 'sph_harm_y': sph_harm_y, 'sph_harm_y_all': sph_harm_y_all, 'logsumexp': logsumexp, 'softmax': special__softmax, 'log_softmax': log_softmax, 'log_ndtr': log_ndtr, 'mathieu_modcem1': mathieu_modcem1, 'mathieu_modsem1': mathieu_modsem1, 'mathieu_modcem2': mathieu_modcem2, 'mathieu_modsem2': mathieu_modsem2, 'pro_rad2': pro_rad2, 'obl_rad2': obl_rad2, 'pro_ang1_cv': pro_ang1_cv, 'obl_ang1_cv': obl_ang1_cv, 'pro_rad1_cv': pro_rad1_cv, 'obl_rad1_cv': obl_rad1_cv, 'pro_rad2_cv': pro_rad2_cv, 'obl_rad2_cv': obl_rad2_cv, 'pro_cv_seq': pro_cv_seq, 'obl_cv_seq': obl_cv_seq, 'mathieu_even_coef': mathieu_even_coef, 'mathieu_odd_coef': mathieu_odd_coef, 'modfresnelp': modfresnelp, 'modfresnelm': modfresnelm, 'itairy': itairy, 'ber_zeros': ber_zeros, 'bei_zeros': bei_zeros, 'ker_zeros': ker_zeros, 'kei_zeros': kei_zeros, 'berp_zeros': berp_zeros, 'beip_zeros': beip_zeros, 'kerp_zeros': kerp_zeros, 'keip_zeros': keip_zeros, 'kelvin_zeros': kelvin_zeros, 'erf_zeros': erf_zeros, 'fresnelc_zeros': fresnelc_zeros, 'fresnels_zeros': fresnels_zeros, 'fresnel_zeros': fresnel_zeros, 'roots_chebyc': roots_chebyc, 'roots_chebys': roots_chebys, 'roots_sh_legendre': roots_sh_legendre, 'roots_sh_chebyt': roots_sh_chebyt, 'roots_sh_chebyu': roots_sh_chebyu, 'roots_sh_jacobi': roots_sh_jacobi, 'assoc_laguerre': assoc_laguerre, 'diric': diric, 'tklmbda': tklmbda, 'lmbda': lmbda, 'riccati_jn': riccati_jn, 'riccati_yn': riccati_yn, 'pbdv_seq': pbdv_seq, 'pbvv_seq': pbvv_seq, 'pbdn_seq': pbdn_seq, 'lqmn': lqmn, 'ellip_harm': ellip_harm, 'ellip_harm_2': ellip_harm_2, 'ellip_normal': ellip_normal, 'bdtrik': bdtrik, 'bdtrin': bdtrin, 'btdtria': btdtria, 'btdtrib': btdtrib, 'fdtridfd': fdtridfd, 'nbdtrik': nbdtrik, 'nbdtrin': nbdtrin, 'stdtridf': stdtridf, 'gdtrib': gdtrib, 'pdtrik': pdtrik, 'chdtriv': chdtriv, 'chndtr': chndtr, 'chndtrix': chndtrix, 'chndtridf': chndtridf, 'chndtrinc': chndtrinc, 'nctdtr': nctdtr, 'nctdtrit': nctdtrit, 'nctdtridf': nctdtridf, 'nctdtrinc': nctdtrinc, 'ncfdtr': ncfdtr, 'ncfdtri': ncfdtri, 'ncfdtridfn': ncfdtridfn, 'ncfdtridfd': ncfdtridfd, 'ncfdtrinc': ncfdtrinc, 'nrdtrimn': nrdtrimn, 'nrdtrisd': nrdtrisd, 'ndtri_exp': ndtri_exp, 'gdtria': gdtria, 'gdtrix': gdtrix, 'wright_bessel': wright_bessel, 'log_wright_bessel': log_wright_bessel, 'eval_legendre': eval_legendre, 'eval_sh_legendre': eval_sh_legendre, 'eval_chebyt': eval_chebyt, 'eval_chebyc': eval_chebyc, 'eval_sh_chebyt': eval_sh_chebyt, 'eval_chebyu': eval_chebyu, 'eval_chebys': eval_chebys, 'eval_sh_chebyu': eval_sh_chebyu, 'eval_jacobi': eval_jacobi, 'eval_sh_jacobi': eval_sh_jacobi, 'eval_gegenbauer': eval_gegenbauer, 'eval_laguerre': eval_laguerre, 'eval_genlaguerre': eval_genlaguerre, 'eval_hermite': eval_hermite, 'eval_hermitenorm': eval_hermitenorm, 'roots_jacobi': roots_jacobi, 'roots_gegenbauer': roots_gegenbauer, 'roots_genlaguerre': roots_genlaguerre, 'roots_laguerre': roots_laguerre, 'roots_hermite': roots_hermite, 'roots_hermitenorm': roots_hermitenorm, 'roots_chebyt': roots_chebyt, 'roots_chebyu': roots_chebyu, 'roots_legendre': roots_legendre, 'betainc': betainc, 'betaincc': betaincc, 'betaincinv': betaincinv, 'betainccinv': betainccinv, 'gammainc': gammainc, 'gammaincc': gammaincc, 'gammaincinv': gammaincinv, 'gammainccinv': gammainccinv, 'stdtr': stdtr, 'stdtrit': stdtrit, 'chdtr': chdtr, 'chdtrc': chdtrc, 'chdtri': chdtri, 'fdtr': fdtr, 'fdtrc': fdtrc, 'fdtri': fdtri, 'gdtr': gdtr, 'gdtrc': gdtrc, 'stirling2': stirling2, 'mathieu_a': mathieu_a, 'mathieu_b': mathieu_b, 'mathieu_cem': mathieu_cem, 'mathieu_sem': mathieu_sem, 'pro_cv': pro_cv, 'obl_cv': obl_cv, 'pro_ang1': pro_ang1, 'obl_ang1': obl_ang1, 'pro_rad1': pro_rad1, 'obl_rad1': obl_rad1, 'pbdv': pbdv, 'pbvv': pbvv, 'pbwa': pbwa},
     'stats': {'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'rankdata': rankdata, 'ks_2samp': ks_2samp, 'pearsonr': pearsonr, 'pearsonr_confidence_interval': pearsonr_confidence_interval, 'spearmanr': spearmanr, 'kendalltau': kendalltau, 'f_oneway': f_oneway, 'chi2_contingency': chi2_contingency, 'describe': describe, 'sem': sem, 'iqr': iqr, 'zscore': zscore, 'scoreatpercentile': scoreatpercentile, 'cumfreq': cumfreq, 'relfreq': relfreq, 'ecdf': ecdf, 'ecdf_evaluate': ecdf_evaluate, 'ecdf_confidence_interval': ecdf_confidence_interval, 'binned_statistic': binned_statistic, 'binned_statistic_2d': binned_statistic_2d, 'binned_statistic_dd': binned_statistic_dd, 'covariance_from_diagonal': covariance_from_diagonal, 'covariance_from_precision': covariance_from_precision, 'covariance_from_cholesky': covariance_from_cholesky, 'covariance_from_eigendecomposition': covariance_from_eigendecomposition, 'covariance_whiten': covariance_whiten, 'covariance_colorize': covariance_colorize, 'covariance_matrix': covariance_matrix, 'covariance_log_pdet': covariance_log_pdet, 'covariance_rank': covariance_rank, 'covariance_shape': covariance_shape, 'density_support': density_support, 'density_ends': density_ends, 'density_pdf': density_pdf, 'density_logpdf': density_logpdf, 'density_cdf': density_cdf, 'density_logcdf': density_logcdf, 'density_sf': density_sf, 'density_logsf': density_logsf, 'density_ppf': density_ppf, 'density_isf': density_isf, 'density_moment': density_moment, 'density_mean': density_mean, 'density_var': density_var, 'density_std': density_std, 'density_stats': density_stats, 'density_entropy': density_entropy, 'density_median': density_median, 'density_interval': density_interval, 'density_expect': density_expect, 'density_rvs': density_rvs, 'density_nnlf': density_nnlf, 'density_fit': density_fit, 'cramervonmises': cramervonmises, 'cramervonmises_2samp': cramervonmises_2samp, 'anderson_ksamp': anderson_ksamp, 'epps_singleton_2samp': epps_singleton_2samp, 'goodness_of_fit': goodness_of_fit, 'gaussian_kde_fit': gaussian_kde_fit, 'gaussian_kde_set_bandwidth': gaussian_kde_set_bandwidth, 'gaussian_kde_marginal': gaussian_kde_marginal, 'gaussian_kde_evaluate': gaussian_kde_evaluate, 'gaussian_kde_logpdf': gaussian_kde_logpdf, 'gaussian_kde_integrate_box_1d': gaussian_kde_integrate_box_1d, 'gaussian_kde_integrate_box': gaussian_kde_integrate_box, 'gaussian_kde_integrate_gaussian': gaussian_kde_integrate_gaussian, 'gaussian_kde_integrate_kde': gaussian_kde_integrate_kde, 'gaussian_kde_resample': gaussian_kde_resample, 'gaussian_kde_covariance_factor': gaussian_kde_covariance_factor, 'gaussian_kde_inv_cov': gaussian_kde_inv_cov, 'gaussian_kde_n': gaussian_kde_n, 'gaussian_kde_scotts_factor': gaussian_kde_scotts_factor, 'gaussian_kde_silverman_factor': gaussian_kde_silverman_factor, 'sobol_indices': sobol_indices, 'sobol_indices_bootstrap': sobol_indices_bootstrap, 'tukey_hsd': tukey_hsd, 'dunnett': dunnett, 'tukey_hsd_confidence_interval': tukey_hsd_confidence_interval, 'dunnett_confidence_interval': dunnett_confidence_interval, 'quantile': stats__quantile, 'estimated_cdf': estimated_cdf, 'spearmanrho': spearmanrho, 'bws_test': bws_test, 'monte_carlo_test': monte_carlo_test, 'power': power, 'multiscale_graphcorr': multiscale_graphcorr, 'fit': stats__fit, 'fit_nllf': fit_nllf, 'distribution_pdf': distribution_pdf, 'distribution_logpdf': distribution_logpdf, 'distribution_pmf': distribution_pmf, 'distribution_logpmf': distribution_logpmf, 'distribution_cdf': distribution_cdf, 'distribution_logcdf': distribution_logcdf, 'distribution_ccdf': distribution_ccdf, 'distribution_logccdf': distribution_logccdf, 'distribution_icdf': distribution_icdf, 'distribution_ilogcdf': distribution_ilogcdf, 'distribution_iccdf': distribution_iccdf, 'distribution_ilogccdf': distribution_ilogccdf, 'distribution_mode': distribution_mode, 'distribution_median': distribution_median, 'distribution_mean': distribution_mean, 'distribution_variance': distribution_variance, 'distribution_standard_deviation': distribution_standard_deviation, 'distribution_skewness': distribution_skewness, 'distribution_kurtosis': distribution_kurtosis, 'distribution_moment': distribution_moment, 'distribution_entropy': distribution_entropy, 'distribution_logentropy': distribution_logentropy, 'distribution_support': distribution_support, 'distribution_sample': distribution_sample, 'distribution_stats': distribution_stats, 'distribution_interval': distribution_interval, 'distribution_expect': distribution_expect, 'distribution_rvs': distribution_rvs, 'normal_distribution': normal_distribution, 'uniform_distribution': uniform_distribution, 'logistic_distribution': logistic_distribution, 'binomial_distribution': binomial_distribution, 'make_distribution': make_distribution, 'mixture_distribution': mixture_distribution, 'histogram_distribution': histogram_distribution, 'discrete_distribution': discrete_distribution, 'censored_data': censored_data, 'right_censored': right_censored, 'left_censored': left_censored, 'interval_censored': interval_censored, 'num_censored': num_censored, 'truncate': truncate, 'order_statistic': order_statistic, 'abs': abs, 'exp': exp, 'log': log, 'distribution_add': distribution_add, 'distribution_subtract': distribution_subtract, 'distribution_subtract_from': distribution_subtract_from, 'distribution_multiply': distribution_multiply, 'distribution_divide': distribution_divide, 'distribution_divide_into': distribution_divide_into, 'distribution_negative': distribution_negative, 'distribution_power': distribution_power, 'distribution_power_of': distribution_power_of, 'ttest_ind_from_stats': ttest_ind_from_stats, 'quantile_test': quantile_test, 'median_test': median_test, 'brunnermunzel': brunnermunzel, 'mood': mood, 'ansari': ansari, 'linregress': linregress, 'pointbiserialr': pointbiserialr, 'theilslopes': theilslopes, 'siegelslopes': siegelslopes, 'page_trend_test': page_trend_test, 'weightedtau': weightedtau, 'chatterjeexi': chatterjeexi, 'somersd': somersd, 'quantile_test_confidence_interval': quantile_test_confidence_interval, 'bootstrap': bootstrap, 'permutation_test': permutation_test, 'chisquare': chisquare, 'power_divergence': power_divergence, 'combine_pvalues': combine_pvalues, 'entropy': stats__entropy, 'differential_entropy': differential_entropy, 'wasserstein_distance': wasserstein_distance, 'wasserstein_distance_nd': wasserstein_distance_nd, 'energy_distance': energy_distance, 'percentileofscore': percentileofscore, 'tiecorrect': tiecorrect, 'gmean': gmean, 'hmean': hmean, 'pmean': pmean, 'tmean': tmean, 'tvar': tvar, 'tstd': tstd, 'tsem': tsem, 'tmin': tmin, 'tmax': tmax, 'moment': stats__moment, 'skew': skew, 'kurtosis': kurtosis, 'variation': variation, 'gstd': gstd, 'kstat': kstat, 'kstatvar': kstatvar, 'circmean': circmean, 'circvar': circvar, 'circstd': circstd, 'gzscore': gzscore, 'zmap': zmap, 'mode': stats__mode, 'trim_mean': trim_mean, 'trimboth': trimboth, 'trim1': trim1, 'median_abs_deviation': median_abs_deviation, 'directional_stats': directional_stats, 'kruskal': kruskal, 'friedmanchisquare': friedmanchisquare, 'alexandergovern': alexandergovern, 'levene': levene, 'bartlett': stats__bartlett, 'fligner': fligner, 'ks_1samp': ks_1samp, 'kstest': kstest, 'shapiro': shapiro, 'normaltest': normaltest, 'skewtest': skewtest, 'kurtosistest': kurtosistest, 'jarque_bera': jarque_bera, 'anderson': stats__anderson, 'fisher_exact': fisher_exact, 'barnard_exact': barnard_exact, 'boschloo_exact': boschloo_exact, 'binomtest': binomtest, 'binomtest_proportion_ci': binomtest_proportion_ci, 'boxcox': stats__boxcox, 'boxcox_llf': boxcox_llf, 'boxcox_normmax': boxcox_normmax, 'boxcox_normplot': boxcox_normplot, 'yeojohnson': yeojohnson, 'yeojohnson_llf': yeojohnson_llf, 'yeojohnson_normmax': yeojohnson_normmax, 'yeojohnson_normplot': yeojohnson_normplot, 'probplot': probplot, 'ppcc_max': ppcc_max, 'ppcc_plot': ppcc_plot, 'lmoment': lmoment, 'expectile': expectile, 'bayes_mvs': bayes_mvs, 'mvsdist': mvsdist, 'obrientransform': obrientransform, 'sigmaclip': sigmaclip, 'poisson_means_test': poisson_means_test, 'logrank': logrank, 'BootstrapResult': _record_class('BootstrapResult'), 'PermutationTestResult': _record_class('PermutationTestResult')},
     'stats.alpha': {'pdf': stats_alpha__pdf, 'logpdf': stats_alpha__logpdf, 'cdf': stats_alpha__cdf, 'logcdf': stats_alpha__logcdf, 'sf': stats_alpha__sf, 'logsf': stats_alpha__logsf, 'ppf': stats_alpha__ppf, 'isf': stats_alpha__isf, 'mean': stats_alpha__mean, 'var': stats_alpha__var, 'std': stats_alpha__std, 'median': stats_alpha__median, 'support': stats_alpha__support, 'interval': stats_alpha__interval, 'stats': stats_alpha__stats, 'moment': stats_alpha__moment, 'entropy': stats_alpha__entropy, 'expect': stats_alpha__expect, 'rvs': stats_alpha__rvs, 'fit': stats_alpha__fit, 'nnlf': stats_alpha__nnlf},
@@ -163158,7 +165863,7 @@ FUNCTIONS = {
 #: the class-level methods: (class, name, function)
 CLASS_METHODS = (('LanguageModelTrainer', 'parameter_registry', LanguageModelTrainer__parameter_registry), ('BatchSource', 'seal', BatchSource__seal))
 #: every function slot, resolved once at import
-_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_quantile, _F_percentile, _F_median, _F_nanquantile, _F_nanpercentile, _F_nanmedian, _F_cumsum, _F_cumprod, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_base_clone, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_calibration_calibration_curve, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_cluster_k_means, _F_cluster_dbscan, _F_cluster_affinity_propagation, _F_cluster_mean_shift, _F_cluster_spectral_clustering, _F_cluster_compute_optics_graph, _F_cluster_ward_tree, _F_cluster_linkage_tree, _F_cluster_kmeans_plusplus, _F_cluster_estimate_bandwidth, _F_cluster_get_bin_seeds, _F_cluster_cluster_optics_dbscan, _F_cluster_cluster_optics_xi, _F_cluster_vq_whiten, _F_cluster_vq_vq, _F_cluster_vq_kmeans, _F_cluster_vq_kmeans2, _F_compose_column_selection, _F_get_config, _F_set_config, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_covariance_graphical_lasso, _F_covariance_fast_mcd, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_sparse_csgraph_connected_components, _F_sparse_csgraph_laplacian, _F_sparse_csgraph_shortest_path, _F_sparse_csgraph_dijkstra, _F_sparse_csgraph_minimum_spanning_tree, _F_sparse_csgraph_breadth_first_tree, _F_sparse_csgraph_depth_first_tree, _F_sparse_csgraph_reconstruct_path, _F_sparse_csgraph_construct_dist_matrix, _F_sparse_csgraph_csgraph_from_dense, _F_sparse_csgraph_csgraph_to_dense, _F_sparse_csgraph_csgraph_from_masked, _F_sparse_csgraph_csgraph_masked_from_dense, _F_sparse_csgraph_csgraph_to_masked, _F_sparse_csgraph_maximum_bipartite_matching, _F_sparse_csgraph_structural_rank, _F_sparse_csgraph_yen, _F_sparse_csgraph_bellman_ford, _F_sparse_csgraph_floyd_warshall, _F_sparse_csgraph_johnson, _F_sparse_csgraph_breadth_first_order, _F_sparse_csgraph_depth_first_order, _F_sparse_csgraph_reverse_cuthill_mckee, _F_sparse_csgraph_maximum_flow, _F_sparse_csgraph_min_weight_full_bipartite_matching, _F_datasets_make_blobs, _F_datasets_make_circles, _F_datasets_make_moons, _F_datasets_make_classification, _F_datasets_make_regression, _F_datasets_make_gaussian_quantiles, _F_datasets_make_hastie_10_2, _F_datasets_make_friedman1, _F_datasets_make_friedman2, _F_datasets_make_friedman3, _F_datasets_make_s_curve, _F_datasets_make_swiss_roll, _F_datasets_make_low_rank_matrix, _F_datasets_make_sparse_coded_signal, _F_datasets_make_sparse_uncorrelated, _F_datasets_make_spd_matrix, _F_datasets_make_sparse_spd_matrix, _F_datasets_make_multilabel_classification, _F_datasets_make_biclusters, _F_datasets_make_checkerboard, _F_datasets_load_svmlight_file, _F_datasets_load_svmlight_files, _F_datasets_dump_svmlight_file, _F_decomposition_randomized_svd, _F_decomposition_sparse_encode, _F_decomposition_dict_learning, _F_decomposition_dict_learning_online, _F_decomposition_non_negative_factorization, _F_decomposition_fastica, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_extraction_image_extract_patches_2d, _F_feature_extraction_image_reconstruct_from_patches_2d, _F_feature_extraction_image_img_to_graph, _F_feature_extraction_image_grid_to_graph, _F_feature_extraction_text_strip_accents_unicode, _F_feature_extraction_text_strip_accents_ascii, _F_feature_extraction_text_strip_tags, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_fft_hfftn, _F_fft_ihfftn, _F_fft_hfft2, _F_fft_ihfft2, _F_fft_dct, _F_fft_idct, _F_fft_dst, _F_fft_idst, _F_fft_dctn, _F_fft_idctn, _F_fft_dstn, _F_fft_idstn, _F_fft_fht, _F_fft_ifht, _F_fft_fhtoffset, _F_fft_next_fast_len, _F_fft_prev_fast_len, _F_vario_estimate, _F_standard_bins, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_adapters_h5ad_write_h5ad, _F_cluster_hierarchy_linkage, _F_cluster_hierarchy_fcluster, _F_cluster_hierarchy_cophenet, _F_cluster_hierarchy_leaves_list, _F_cluster_hierarchy_inconsistent, _F_cluster_hierarchy_optimal_leaf_ordering, _F_cluster_hierarchy_cut_tree, _F_cluster_hierarchy_single, _F_cluster_hierarchy_complete, _F_cluster_hierarchy_average, _F_cluster_hierarchy_weighted, _F_cluster_hierarchy_centroid, _F_cluster_hierarchy_median, _F_cluster_hierarchy_ward, _F_cluster_hierarchy_fclusterdata, _F_cluster_hierarchy_leaders, _F_cluster_hierarchy_maxdists, _F_cluster_hierarchy_maxinconsts, _F_cluster_hierarchy_maxRstat, _F_cluster_hierarchy_is_valid_linkage, _F_cluster_hierarchy_is_valid_im, _F_cluster_hierarchy_is_monotonic, _F_cluster_hierarchy_is_isomorphic, _F_cluster_hierarchy_correspond, _F_cluster_hierarchy_num_obs_linkage, _F_cluster_hierarchy_from_mlab_linkage, _F_cluster_hierarchy_to_mlab_linkage, _F_cluster_hierarchy_to_tree, _F_cluster_hierarchy_dendrogram, _F_image_resize, _F_image_rescale, _F_image_resample_to_spacing, _F_inspection_permutation_importance, _F_inspection_partial_dependence, _F_integrate_trapezoid, _F_integrate_cumulative_trapezoid, _F_integrate_cumulative_simpson, _F_integrate_romb, _F_integrate_simpson, _F_integrate_solve_ivp, _F_integrate_odeint, _F_integrate_ode_solution_evaluate, _F_integrate_ode_solution_ends, _F_integrate_ode_new, _F_integrate_ode_integrator, _F_integrate_ode_initial_value, _F_integrate_ode_f_params, _F_integrate_ode_jac_params, _F_integrate_ode_integrate, _F_integrate_ode_solout, _F_integrate_ode_successful, _F_integrate_ode_return_code, _F_integrate_quad, _F_integrate_dblquad, _F_integrate_tplquad, _F_integrate_nquad, _F_integrate_quad_vec, _F_integrate_cubature, _F_integrate_fixed_quad, _F_integrate_tanhsinh, _F_integrate_nsum, _F_integrate_qmc_quad, _F_integrate_solve_bvp, _F_integrate_newton_cotes, _F_integrate_lebedev_rule, _F_integrate_rk45_start, _F_integrate_rk23_start, _F_integrate_dop853_start, _F_integrate_radau_start, _F_integrate_bdf_start, _F_integrate_lsoda_start, _F_integrate_ode_step, _F_integrate_ode_dense_output, _F_integrate_ode_dense_evaluate, _F_interpolate_ppoly, _F_interpolate_approximate_taylor_polynomial, _F_interpolate_aaa_fit, _F_interpolate_aaa_evaluate, _F_interpolate_aaa_poles, _F_interpolate_aaa_residues, _F_interpolate_aaa_roots, _F_interpolate_aaa_clean_up, _F_interpolate_generate_knots, _F_interpolate_make_splprep, _F_interpolate_splprep, _F_interpolate_barycentric_interpolate, _F_interpolate_krogh_interpolate, _F_interpolate_barycentric_weights, _F_interpolate_barycentric_derivatives, _F_interpolate_krogh_derivatives, _F_interpolate_lagrange, _F_interpolate_pade, _F_interpolate_interpn, _F_interpolate_griddata, _F_interpolate_nearest_nd_interpolator, _F_interpolate_rbf_interpolator, _F_interpolate_interp1d_values, _F_interpolate_interp, _F_interpolate_cubic_spline, _F_interpolate_pchip_interpolator, _F_interpolate_akima1d_interpolator, _F_interpolate_cubic_hermite_spline, _F_interpolate_pchip_interpolate, _F_interpolate_bpoly, _F_interpolate_ppoly_derivative, _F_interpolate_ppoly_antiderivative, _F_interpolate_ppoly_integrate, _F_interpolate_ppoly_roots, _F_interpolate_ppoly_from_bernstein_basis, _F_interpolate_bpoly_from_power_basis, _F_interpolate_bpoly_derivative, _F_interpolate_bpoly_antiderivative, _F_interpolate_bpoly_integrate, _F_interpolate_piece_coefficients, _F_interpolate_spline_coefficients, _F_interpolate_linear_nd_interpolator, _F_interpolate_clough_tocher_2d_interpolator, _F_interpolate_linear_nd_fit, _F_interpolate_clough_tocher_2d_fit, _F_interpolate_barycentric_add_xi, _F_interpolate_ppoly_extend, _F_interpolate_bpoly_extend, _F_interpolate_bpoly_from_derivatives, _F_interpolate_bspline_basis_element, _F_interpolate_bspline_from_power_basis, _F_interpolate_spline_knots, _F_interpolate_spline_coeffs, _F_interpolate_spline_residual, _F_interpolate_floater_hormann_weights, _F_interpolate_floater_hormann_interpolate, _F_interpolate_make_splrep, _F_interpolate_rbf, _F_interpolate_ppoly_from_spline, _F_interpolate_bspline, _F_interpolate_splev, _F_interpolate_splder, _F_interpolate_splantider, _F_interpolate_splint, _F_interpolate_sproot, _F_interpolate_spalde, _F_interpolate_insert, _F_interpolate_bspline_design_matrix, _F_interpolate_make_interp_spline, _F_interpolate_make_lsq_spline, _F_interpolate_make_smoothing_spline, _F_interpolate_splrep, _F_interpolate_univariate_spline_fit, _F_interpolate_interpolated_univariate_spline_fit, _F_interpolate_lsq_univariate_spline_fit, _F_interpolate_bisplrep, _F_interpolate_bisplev, _F_interpolate_smooth_bivariate_spline_fit, _F_interpolate_lsq_bivariate_spline_fit, _F_interpolate_rect_bivariate_spline_fit, _F_interpolate_bivariate_spline_evaluate, _F_interpolate_bivariate_spline_derivative, _F_interpolate_bivariate_spline_integral, _F_interpolate_bivariate_spline_residual, _F_interpolate_bivariate_spline_knots, _F_interpolate_bivariate_spline_coeffs, _F_interpolate_smooth_sphere_bivariate_spline_fit, _F_interpolate_lsq_sphere_bivariate_spline_fit, _F_interpolate_rect_sphere_bivariate_spline_fit, _F_interpolate_sphere_bivariate_spline_evaluate, _F_interpolate_sphere_bivariate_spline_residual, _F_interpolate_ndbspline_fit, _F_interpolate_ndbspline, _F_interpolate_ndbspline_derivative, _F_interpolate_ndbspline_design_matrix, _F_interpolate_ndppoly_fit, _F_interpolate_ndppoly, _F_interpolate_ndppoly_derivative, _F_interpolate_ndppoly_antiderivative, _F_interpolate_ndppoly_integrate, _F_interpolate_ndppoly_integrate_1d, _F_isotonic_isotonic_regression, _F_isotonic_check_increasing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_eigvalsh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_eigh_tridiagonal, _F_linalg_eigvalsh_tridiagonal, _F_linalg_lu_factor, _F_linalg_lu_solve, _F_linalg_solve, _F_linalg_lstsq, _F_linalg_solve_triangular, _F_linalg_cholesky, _F_linalg_cho_factor, _F_linalg_cho_solve, _F_linalg_pinv, _F_linalg_inv, _F_linalg_det, _F_linalg_slogdet, _F_linalg_norm, _F_linalg_cond, _F_linalg_polar, _F_linalg_orthogonal_procrustes, _F_linalg_eig, _F_linalg_eigvals, _F_linalg_schur, _F_linalg_hessenberg, _F_linalg_lu, _F_linalg_null_space, _F_linalg_orth, _F_linalg_matrix_balance, _F_linalg_matmul_fp64, _F_linalg_matmul_fp8, _F_linalg_to_fp8, _F_linalg_from_fp8, _F_linalg_to_mxfp8, _F_linalg_from_mxfp8, _F_linalg_to_mxfp4, _F_linalg_from_mxfp4, _F_linalg_matmul_fp16, _F_linalg_matmul_fp4, _F_linalg_sqrtm, _F_linalg_logm, _F_linalg_signm, _F_linalg_fractional_matrix_power, _F_linalg_cosm, _F_linalg_sinm, _F_linalg_tanm, _F_linalg_coshm, _F_linalg_sinhm, _F_linalg_tanhm, _F_linalg_funm, _F_linalg_expm_frechet, _F_linalg_expm_cond, _F_linalg_solve_sylvester, _F_linalg_solve_continuous_lyapunov, _F_linalg_solve_discrete_lyapunov, _F_linalg_solve_continuous_are, _F_linalg_solve_discrete_are, _F_linalg_qz, _F_linalg_ordqz, _F_linalg_rsf2csf, _F_linalg_qr_multiply, _F_linalg_rq, _F_linalg_pinvh, _F_linalg_subspace_angles, _F_linalg_cossin, _F_linalg_ldl, _F_linalg_clarkson_woodruff_transform, _F_linalg_eig_banded, _F_linalg_eigvals_banded, _F_linalg_matmul_toeplitz, _F_linalg_solve_circulant, _F_linalg_solve_banded, _F_linalg_solveh_banded, _F_linalg_cholesky_banded, _F_linalg_cho_solve_banded, _F_linalg_solve_toeplitz, _F_linalg_qr_update, _F_linalg_qr_insert, _F_linalg_qr_delete, _F_linalg_cdf2rdf, _F_linalg_diagsvd, _F_linalg_block_diag, _F_linalg_circulant, _F_linalg_companion, _F_linalg_convolution_matrix, _F_linalg_dft, _F_linalg_fiedler, _F_linalg_fiedler_companion, _F_linalg_hadamard, _F_linalg_hankel, _F_linalg_helmert, _F_linalg_hilbert, _F_linalg_invhilbert, _F_linalg_leslie, _F_linalg_pascal, _F_linalg_invpascal, _F_linalg_toeplitz, _F_linalg_tri, _F_linalg_bandwidth, _F_linalg_issymmetric, _F_linalg_ishermitian, _F_linalg_khatri_rao, _F_linear_model_ridge_regression, _F_linear_model_lars_path, _F_linear_model_lars_path_gram, _F_linear_model_lasso_path, _F_linear_model_enet_path, _F_linear_model_orthogonal_mp, _F_linear_model_orthogonal_mp_gram, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_manifold_locally_linear_embedding, _F_manifold_smacof, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_metrics_check_scoring, _F_metrics_confusion_matrix_at_thresholds, _F_metrics_metric_at_thresholds, _F_metrics_consensus_score, _F_metrics_pairwise_distances, _F_metrics_euclidean_distances, _F_metrics_nan_euclidean_distances, _F_metrics_pairwise_distances_argmin, _F_metrics_pairwise_distances_argmin_min, _F_metrics_pairwise_distances_chunked, _F_metrics_pairwise_kernels, _F_metrics_pairwise_manhattan_distances, _F_metrics_pairwise_cosine_distances, _F_metrics_pairwise_haversine_distances, _F_metrics_pairwise_linear_kernel, _F_metrics_pairwise_polynomial_kernel, _F_metrics_pairwise_sigmoid_kernel, _F_metrics_pairwise_rbf_kernel, _F_metrics_pairwise_laplacian_kernel, _F_metrics_pairwise_cosine_similarity, _F_metrics_pairwise_additive_chi2_kernel, _F_metrics_pairwise_chi2_kernel, _F_metrics_pairwise_paired_distances, _F_metrics_pairwise_paired_euclidean_distances, _F_metrics_pairwise_paired_manhattan_distances, _F_metrics_pairwise_paired_cosine_distances, _F_metrics_dist_to_rdist, _F_metrics_rdist_to_dist, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_ndimage_zoom, _F_ndimage_map_coordinates, _F_ndimage_spline_filter, _F_ndimage_spline_filter1d, _F_ndimage_affine_transform, _F_ndimage_binary_fill_holes, _F_ndimage_binary_erosion, _F_ndimage_binary_dilation, _F_ndimage_binary_opening, _F_ndimage_binary_closing, _F_ndimage_label, _F_ndimage_binary_hit_or_miss, _F_ndimage_binary_propagation, _F_ndimage_generate_binary_structure, _F_ndimage_iterate_structure, _F_ndimage_generic_filter, _F_ndimage_generic_filter1d, _F_ndimage_vectorized_filter, _F_ndimage_generic_laplace, _F_ndimage_geometric_transform, _F_ndimage_labeled_comprehension, _F_ndimage_distance_transform_edt, _F_ndimage_distance_transform_cdt, _F_ndimage_distance_transform_bf, _F_ndimage_correlate1d, _F_ndimage_convolve1d, _F_ndimage_correlate, _F_ndimage_convolve, _F_ndimage_gaussian_filter1d, _F_ndimage_gaussian_filter, _F_ndimage_uniform_filter1d, _F_ndimage_uniform_filter, _F_ndimage_prewitt, _F_ndimage_sobel, _F_ndimage_laplace, _F_ndimage_gaussian_laplace, _F_ndimage_generic_gradient_magnitude, _F_ndimage_gaussian_gradient_magnitude, _F_ndimage_minimum_filter1d, _F_ndimage_maximum_filter1d, _F_ndimage_minimum_filter, _F_ndimage_maximum_filter, _F_ndimage_rank_filter, _F_ndimage_median_filter, _F_ndimage_percentile_filter, _F_ndimage_grey_erosion, _F_ndimage_grey_dilation, _F_ndimage_grey_opening, _F_ndimage_grey_closing, _F_ndimage_morphological_gradient, _F_ndimage_morphological_laplace, _F_ndimage_white_tophat, _F_ndimage_black_tophat, _F_ndimage_fourier_gaussian, _F_ndimage_fourier_uniform, _F_ndimage_fourier_ellipsoid, _F_ndimage_fourier_shift, _F_ndimage_shift, _F_ndimage_rotate, _F_ndimage_sum_labels, _F_ndimage_mean, _F_ndimage_variance, _F_ndimage_standard_deviation, _F_ndimage_minimum, _F_ndimage_maximum, _F_ndimage_extrema, _F_ndimage_minimum_position, _F_ndimage_maximum_position, _F_ndimage_median, _F_ndimage_center_of_mass, _F_ndimage_histogram, _F_ndimage_find_objects, _F_ndimage_value_indices, _F_ndimage_watershed_ift, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neighbors_sort_graph_by_row_values, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_nn_init_uniform_, _F_nn_init_normal_, _F_nn_init_trunc_normal_, _F_nn_init_constant_, _F_nn_init_ones_, _F_nn_init_zeros_, _F_nn_init_eye_, _F_nn_init_dirac_, _F_nn_init_xavier_uniform_, _F_nn_init_xavier_normal_, _F_nn_init_kaiming_uniform_, _F_nn_init_kaiming_normal_, _F_nn_init_orthogonal_, _F_nn_init_sparse_, _F_nn_init_calculate_gain, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_milp, _F_optimize_minimize, _F_optimize_isotonic_regression, _F_optimize_linear_sum_assignment, _F_optimize_differential_evolution, _F_optimize_dual_annealing, _F_optimize_basinhopping, _F_optimize_shgo, _F_optimize_direct, _F_optimize_brute, _F_optimize_least_squares, _F_optimize_curve_fit, _F_optimize_nnls, _F_optimize_broyden1, _F_optimize_broyden2, _F_optimize_anderson, _F_optimize_newton_krylov, _F_optimize_linearmixing, _F_optimize_diagbroyden, _F_optimize_excitingmixing, _F_optimize_brenth, _F_optimize_ridder, _F_optimize_toms748, _F_optimize_fmin, _F_optimize_fmin_powell, _F_optimize_fmin_bfgs, _F_optimize_fmin_cg, _F_optimize_fmin_ncg, _F_optimize_fmin_l_bfgs_b, _F_optimize_fmin_tnc, _F_optimize_fmin_slsqp, _F_optimize_fmin_cobyla, _F_optimize_fminbound, _F_optimize_brent, _F_optimize_golden, _F_optimize_bracket, _F_optimize_leastsq, _F_optimize_quasi_newton_start, _F_optimize_bfgs_new, _F_optimize_sr1_new, _F_optimize_bfgs_update, _F_optimize_sr1_update, _F_optimize_quasi_newton_dot, _F_optimize_quasi_newton_matrix, _F_optimize_lbfgs_inverse_product, _F_optimize_lbfgs_inverse_dense, _F_optimize_root, _F_optimize_fsolve, _F_optimize_fixed_point, _F_optimize_minimize_scalar, _F_optimize_root_scalar, _F_optimize_brentq, _F_optimize_bisect, _F_optimize_newton, _F_optimize_lsq_linear, _F_optimize_line_search, _F_optimize_approx_fprime, _F_optimize_check_grad, _F_optimize_rosen, _F_optimize_rosen_der, _F_optimize_rosen_hess, _F_optimize_rosen_hess_prod, _F_optimize_quadratic_assignment, _F_optimize_Bounds, _F_optimize_LinearConstraint, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_random_projection_johnson_lindenstrauss_min_dim, _F_verification_recipe, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_detrend, _F_signal_convolve, _F_signal_correlate, _F_signal_zpk2tf, _F_signal_zpk2sos, _F_signal_sos2tf, _F_signal_decimate, _F_signal_coherence, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_iirnotch, _F_signal_iirpeak, _F_signal_iircomb, _F_signal_gammatone, _F_signal_findfreqs, _F_signal_band_stop_obj, _F_signal_abcd_normalize, _F_signal_choose_conv_method, _F_signal_czt_points, _F_signal_gauss_spline, _F_signal_vectorstrength, _F_signal_cspline1d, _F_signal_cspline1d_eval, _F_signal_qspline1d, _F_signal_qspline1d_eval, _F_signal_cspline2d, _F_signal_qspline2d, _F_signal_spline_filter, _F_signal_symiirorder1, _F_signal_symiirorder2, _F_signal_whittaker_henderson, _F_signal_firwin_2d, _F_signal_dfreqresp, _F_signal_dbode, _F_signal_place_poles, _F_signal_closest_STFT_dual_window, _F_signal_find_peaks_cwt, _F_signal_iirfilter, _F_signal_ellip, _F_signal_bessel, _F_signal_iirdesign, _F_signal_buttord, _F_signal_cheb1ord, _F_signal_cheb2ord, _F_signal_ellipord, _F_signal_buttap, _F_signal_cheb1ap, _F_signal_cheb2ap, _F_signal_ellipap, _F_signal_besselap, _F_signal_bilinear, _F_signal_lp2lp, _F_signal_lp2hp, _F_signal_lp2bp, _F_signal_lp2bs, _F_signal_bilinear_zpk, _F_signal_lp2lp_zpk, _F_signal_lp2hp_zpk, _F_signal_lp2bp_zpk, _F_signal_lp2bs_zpk, _F_signal_kaiserord, _F_signal_kaiser_beta, _F_signal_kaiser_atten, _F_signal_firwin2, _F_signal_firls, _F_signal_remez, _F_signal_tf2zpk, _F_signal_tf2sos, _F_signal_sos2zpk, _F_signal_tf2ss, _F_signal_ss2tf, _F_signal_zpk2ss, _F_signal_ss2zpk, _F_signal_normalize, _F_signal_residue, _F_signal_residuez, _F_signal_invres, _F_signal_invresz, _F_signal_unique_roots, _F_signal_lfiltic, _F_signal_fftconvolve, _F_signal_oaconvolve, _F_signal_deconvolve, _F_signal_sepfir2d, _F_signal_minimum_phase, _F_signal_check_COLA, _F_signal_check_NOLA, _F_signal_find_peaks, _F_signal_peak_prominences, _F_signal_peak_widths, _F_signal_argrelextrema, _F_signal_argrelmin, _F_signal_argrelmax, _F_signal_wiener, _F_signal_hilbert, _F_signal_hilbert2, _F_signal_envelope, _F_signal_resample, _F_signal_czt, _F_signal_zoom_fft, _F_signal_unit_impulse, _F_signal_max_len_seq, _F_signal_lsim, _F_signal_impulse, _F_signal_step, _F_signal_dlsim, _F_signal_dimpulse, _F_signal_dstep, _F_signal_freqresp, _F_signal_bode, _F_signal_cont2discrete, _F_signal_czt_apply, _F_signal_zoom_fft_apply, _F_signal_czt_apply_points, _F_signal_zoom_fft_apply_points, _F_signal_freqz, _F_signal_freqz_sos, _F_signal_sosfreqz, _F_signal_freqz_zpk, _F_signal_freqs, _F_signal_freqs_zpk, _F_signal_group_delay, _F_signal_convolve2d, _F_signal_correlate2d, _F_signal_correlation_lags, _F_signal_order_filter, _F_signal_medfilt, _F_signal_medfilt2d, _F_signal_savgol_coeffs, _F_signal_savgol_filter, _F_signal_chirp, _F_signal_gausspulse, _F_signal_sawtooth, _F_signal_square, _F_signal_sweep_poly, _F_signal_short_time_fft, _F_signal_stft_from_dual, _F_signal_stft_from_window, _F_signal_stft_from_win_equals_dual, _F_signal_stft_scaled, _F_signal_short_time_stft, _F_signal_short_time_spectrogram, _F_signal_short_time_istft, _F_signal_stft_p_max, _F_signal_stft_k_max, _F_signal_stft_p_num, _F_signal_stft_upper_border_begin, _F_signal_stft_p_range, _F_signal_stft_t, _F_signal_stft_nearest_k_p, _F_signal_stft_extent, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_signal_system_states, _F_signal_system_discrete_states, _F_signal_system_tf, _F_signal_system_output, _F_signal_system_impulse, _F_signal_system_step, _F_signal_system_freqresp, _F_signal_system_bode, _F_signal_system_to_tf, _F_signal_system_to_zpk, _F_signal_system_to_ss, _F_signal_system_tf_to_discrete, _F_signal_system_zpk_to_discrete, _F_signal_system_ss_to_discrete, _F_signal_system_series, _F_signal_system_parallel, _F_signal_system_difference, _F_signal_system_scaled, _F_signal_system_scaled_output, _F_signal_system_divided, _F_signal_system_offset, _F_signal_system_offset_less, _F_signal_system_offset_from, _F_signal_system_negated, _F_signal_windows_boxcar, _F_signal_windows_triang, _F_signal_windows_parzen, _F_signal_windows_bohman, _F_signal_windows_blackman, _F_signal_windows_nuttall, _F_signal_windows_blackmanharris, _F_signal_windows_flattop, _F_signal_windows_bartlett, _F_signal_windows_hann, _F_signal_windows_barthann, _F_signal_windows_hamming, _F_signal_windows_cosine, _F_signal_windows_kaiser, _F_signal_windows_gaussian, _F_signal_windows_general_gaussian, _F_signal_windows_tukey, _F_signal_windows_exponential, _F_signal_windows_lanczos, _F_signal_windows_general_hamming, _F_signal_windows_general_cosine, _F_signal_windows_taylor, _F_signal_windows_chebwin, _F_signal_windows_kaiser_bessel_derived, _F_signal_windows_dpss, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_run, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_sparse_linalg_expm_multiply, _F_sparse_linalg_lobpcg, _F_sparse_linalg_funm_multiply_krylov, _F_sparse_linalg_spsolve, _F_sparse_linalg_splu, _F_sparse_linalg_spilu, _F_sparse_linalg_factorized, _F_sparse_linalg_splu_solve, _F_sparse_linalg_spsolve_triangular, _F_sparse_linalg_inv, _F_sparse_linalg_expm, _F_sparse_linalg_norm, _F_sparse_linalg_onenormest, _F_sparse_linalg_is_sptriangular, _F_sparse_linalg_spbandwidth, _F_sparse_linalg_matrix_power, _F_sparse_linalg_laplacian_nd_apply, _F_sparse_linalg_laplacian_nd_toarray, _F_sparse_linalg_laplacian_nd_tosparse, _F_sparse_linalg_laplacian_nd_eigenvalues, _F_sparse_linalg_laplacian_nd_eigenvectors, _F_sparse_linalg_cg, _F_sparse_linalg_bicgstab, _F_sparse_linalg_gmres, _F_sparse_linalg_minres, _F_sparse_linalg_lsqr, _F_sparse_linalg_lsmr, _F_sparse_linalg_bicg, _F_sparse_linalg_cgs, _F_sparse_linalg_tfqmr, _F_sparse_linalg_qmr, _F_sparse_linalg_lgmres, _F_sparse_linalg_gcrotmk, _F_sparse_linalg_eigsh, _F_sparse_linalg_eigs, _F_sparse_linalg_svds, _F_spatial_distance_cdist, _F_spatial_distance_pdist, _F_spatial_distance_squareform, _F_spatial_distance_directed_hausdorff, _F_spatial_distance_is_valid_dm, _F_spatial_distance_is_valid_y, _F_spatial_distance_num_obs_dm, _F_spatial_distance_num_obs_y, _F_spatial_distance_matrix, _F_spatial_procrustes, _F_spatial_ConvexHull, _F_spatial_Delaunay, _F_spatial_Voronoi, _F_spatial_SphericalVoronoi, _F_spatial_HalfspaceIntersection, _F_spatial_tsearch, _F_spatial_kdtree_query, _F_spatial_kdtree_query_ball_point, _F_spatial_kdtree_query_ball_tree, _F_spatial_kdtree_query_pairs, _F_spatial_kdtree_count_neighbors, _F_spatial_kdtree_sparse_distance_matrix, _F_spatial_minkowski_distance_p, _F_spatial_minkowski_distance, _F_spatial_geometric_slerp, _F_spatial_rectangle, _F_spatial_rectangle_volume, _F_spatial_rectangle_split, _F_spatial_rectangle_min_distance_point, _F_spatial_rectangle_max_distance_point, _F_spatial_rectangle_min_distance_rectangle, _F_spatial_rectangle_max_distance_rectangle, _F_spatial_distance_euclidean, _F_spatial_distance_sqeuclidean, _F_spatial_distance_cityblock, _F_spatial_distance_chebyshev, _F_spatial_distance_minkowski, _F_spatial_distance_cosine, _F_spatial_distance_correlation, _F_spatial_distance_canberra, _F_spatial_distance_braycurtis, _F_spatial_distance_jensenshannon, _F_spatial_distance_seuclidean, _F_spatial_distance_mahalanobis, _F_spatial_distance_hamming, _F_spatial_distance_jaccard, _F_spatial_distance_dice, _F_spatial_distance_rogerstanimoto, _F_spatial_distance_russellrao, _F_spatial_distance_sokalsneath, _F_spatial_distance_yule, _F_special_erf, _F_special_erfc, _F_special_ndtr, _F_special_ndtri, _F_special_gammaln, _F_special_digamma, _F_special_psi, _F_special_expit, _F_special_logit, _F_special_log_expit, _F_special_log1p, _F_special_expm1, _F_special_xlogy, _F_special_xlog1py, _F_special_entr, _F_special_rel_entr, _F_special_softplus, _F_special_i0, _F_special_zeta, _F_special_polygamma, _F_special_jvp, _F_special_yvp, _F_special_ivp, _F_special_kvp, _F_special_hankel1, _F_special_hankel1e, _F_special_hankel2, _F_special_hankel2e, _F_special_h1vp, _F_special_h2vp, _F_special_spherical_jn, _F_special_spherical_yn, _F_special_spherical_in, _F_special_spherical_kn, _F_special_airy, _F_special_airye, _F_special_struve, _F_special_modstruve, _F_special_jn_zeros, _F_special_jnp_zeros, _F_special_yn_zeros, _F_special_ynp_zeros, _F_special_jnyn_zeros, _F_special_y0_zeros, _F_special_y1_zeros, _F_special_y1p_zeros, _F_special_ai_zeros, _F_special_bi_zeros, _F_special_bdtr, _F_special_bdtrc, _F_special_bdtri, _F_special_nbdtr, _F_special_nbdtrc, _F_special_nbdtri, _F_special_pdtr, _F_special_pdtrc, _F_special_pdtri, _F_special_kolmogorov, _F_special_kolmogi, _F_special_smirnov, _F_special_smirnovi, _F_special_owens_t, _F_special_boxcox, _F_special_boxcox1p, _F_special_inv_boxcox, _F_special_inv_boxcox1p, _F_special_zetac, _F_special_wrightomega, _F_special_lambertw, _F_special_bernoulli, _F_special_euler, _F_special_gamma, _F_special_loggamma, _F_special_rgamma, _F_special_gammasgn, _F_special_beta, _F_special_betaln, _F_special_poch, _F_special_multigammaln, _F_special_binom, _F_special_comb, _F_special_perm, _F_special_factorial, _F_special_factorial2, _F_special_factorialk, _F_special_erfinv, _F_special_erfcinv, _F_special_erfcx, _F_special_erfi, _F_special_dawsn, _F_special_wofz, _F_special_voigt_profile, _F_special_fresnel, _F_special_kl_div, _F_special_huber, _F_special_pseudo_huber, _F_special_cbrt, _F_special_exp2, _F_special_exp10, _F_special_cosm1, _F_special_powm1, _F_special_sinc, _F_special_exprel, _F_special_sindg, _F_special_cosdg, _F_special_tandg, _F_special_cotdg, _F_special_radian, _F_special_agm, _F_special_expi, _F_special_exp1, _F_special_expn, _F_special_shichi, _F_special_sici, _F_special_spence, _F_special_jv, _F_special_jve, _F_special_jn, _F_special_yv, _F_special_yve, _F_special_yn, _F_special_iv, _F_special_ive, _F_special_kv, _F_special_kve, _F_special_kn, _F_special_j0, _F_special_j1, _F_special_y0, _F_special_y1, _F_special_i0e, _F_special_i1, _F_special_i1e, _F_special_k0, _F_special_k1, _F_special_k0e, _F_special_k1e, _F_special_ellipk, _F_special_ellipkm1, _F_special_ellipkinc, _F_special_ellipe, _F_special_ellipeinc, _F_special_ellipj, _F_special_elliprc, _F_special_elliprd, _F_special_elliprf, _F_special_elliprg, _F_special_elliprj, _F_special_hyp0f1, _F_special_hyp1f1, _F_special_hyp2f1, _F_special_hyperu, _F_special_lqn, _F_special_ber, _F_special_bei, _F_special_ker, _F_special_kei, _F_special_berp, _F_special_beip, _F_special_kerp, _F_special_keip, _F_special_kelvin, _F_special_itj0y0, _F_special_it2j0y0, _F_special_iti0k0, _F_special_it2i0k0, _F_special_itstruve0, _F_special_it2struve0, _F_special_itmodstruve0, _F_special_besselpoly, _F_special_jnjnp_zeros, _F_special_lpmv, _F_special_legendre_p, _F_special_legendre_p_all, _F_special_assoc_legendre_p, _F_special_assoc_legendre_p_all, _F_special_sph_legendre_p, _F_special_sph_legendre_p_all, _F_special_sph_harm_y, _F_special_sph_harm_y_all, _F_special_logsumexp, _F_special_softmax, _F_special_log_softmax, _F_special_log_ndtr, _F_special_mathieu_modcem1, _F_special_mathieu_modsem1, _F_special_mathieu_modcem2, _F_special_mathieu_modsem2, _F_special_pro_rad2, _F_special_obl_rad2, _F_special_pro_ang1_cv, _F_special_obl_ang1_cv, _F_special_pro_rad1_cv, _F_special_obl_rad1_cv, _F_special_pro_rad2_cv, _F_special_obl_rad2_cv, _F_special_pro_cv_seq, _F_special_obl_cv_seq, _F_special_mathieu_even_coef, _F_special_mathieu_odd_coef, _F_special_modfresnelp, _F_special_modfresnelm, _F_special_itairy, _F_special_ber_zeros, _F_special_bei_zeros, _F_special_ker_zeros, _F_special_kei_zeros, _F_special_berp_zeros, _F_special_beip_zeros, _F_special_kerp_zeros, _F_special_keip_zeros, _F_special_kelvin_zeros, _F_special_erf_zeros, _F_special_fresnelc_zeros, _F_special_fresnels_zeros, _F_special_fresnel_zeros, _F_special_roots_chebyc, _F_special_roots_chebys, _F_special_roots_sh_legendre, _F_special_roots_sh_chebyt, _F_special_roots_sh_chebyu, _F_special_roots_sh_jacobi, _F_special_assoc_laguerre, _F_special_diric, _F_special_tklmbda, _F_special_lmbda, _F_special_riccati_jn, _F_special_riccati_yn, _F_special_pbdv_seq, _F_special_pbvv_seq, _F_special_pbdn_seq, _F_special_lqmn, _F_special_ellip_harm, _F_special_ellip_harm_2, _F_special_ellip_normal, _F_special_bdtrik, _F_special_bdtrin, _F_special_btdtria, _F_special_btdtrib, _F_special_fdtridfd, _F_special_nbdtrik, _F_special_nbdtrin, _F_special_stdtridf, _F_special_gdtrib, _F_special_pdtrik, _F_special_chdtriv, _F_special_chndtr, _F_special_chndtrix, _F_special_chndtridf, _F_special_chndtrinc, _F_special_nctdtr, _F_special_nctdtrit, _F_special_nctdtridf, _F_special_nctdtrinc, _F_special_ncfdtr, _F_special_ncfdtri, _F_special_ncfdtridfn, _F_special_ncfdtridfd, _F_special_ncfdtrinc, _F_special_nrdtrimn, _F_special_nrdtrisd, _F_special_ndtri_exp, _F_special_gdtria, _F_special_gdtrix, _F_special_wright_bessel, _F_special_log_wright_bessel, _F_special_eval_legendre, _F_special_eval_sh_legendre, _F_special_eval_chebyt, _F_special_eval_chebyc, _F_special_eval_sh_chebyt, _F_special_eval_chebyu, _F_special_eval_chebys, _F_special_eval_sh_chebyu, _F_special_eval_jacobi, _F_special_eval_sh_jacobi, _F_special_eval_gegenbauer, _F_special_eval_laguerre, _F_special_eval_genlaguerre, _F_special_eval_hermite, _F_special_eval_hermitenorm, _F_special_roots_jacobi, _F_special_roots_gegenbauer, _F_special_roots_genlaguerre, _F_special_roots_laguerre, _F_special_roots_hermite, _F_special_roots_hermitenorm, _F_special_roots_chebyt, _F_special_roots_chebyu, _F_special_roots_legendre, _F_special_betainc, _F_special_betaincc, _F_special_betaincinv, _F_special_betainccinv, _F_special_gammainc, _F_special_gammaincc, _F_special_gammaincinv, _F_special_gammainccinv, _F_special_stdtr, _F_special_stdtrit, _F_special_chdtr, _F_special_chdtrc, _F_special_chdtri, _F_special_fdtr, _F_special_fdtrc, _F_special_fdtri, _F_special_gdtr, _F_special_gdtrc, _F_special_stirling2, _F_special_mathieu_a, _F_special_mathieu_b, _F_special_mathieu_cem, _F_special_mathieu_sem, _F_special_pro_cv, _F_special_obl_cv, _F_special_pro_ang1, _F_special_obl_ang1, _F_special_pro_rad1, _F_special_obl_rad1, _F_special_pbdv, _F_special_pbvv, _F_special_pbwa, _F_stats_mannwhitneyu, _F_stats_ranksums, _F_stats_wilcoxon, _F_stats_ttest_ind, _F_stats_ttest_rel, _F_stats_ttest_1samp, _F_stats_false_discovery_control, _F_stats_multipletests, _F_stats_ttest_confidence_interval, _F_stats_rankdata, _F_stats_ks_2samp, _F_stats_pearsonr, _F_stats_pearsonr_confidence_interval, _F_stats_spearmanr, _F_stats_kendalltau, _F_stats_f_oneway, _F_stats_chi2_contingency, _F_stats_describe, _F_stats_sem, _F_stats_iqr, _F_stats_zscore, _F_stats_alpha_pdf, _F_stats_alpha_logpdf, _F_stats_alpha_cdf, _F_stats_alpha_logcdf, _F_stats_alpha_sf, _F_stats_alpha_logsf, _F_stats_alpha_ppf, _F_stats_alpha_isf, _F_stats_alpha_mean, _F_stats_alpha_var, _F_stats_alpha_std, _F_stats_alpha_median, _F_stats_alpha_support, _F_stats_alpha_interval, _F_stats_alpha_stats, _F_stats_alpha_moment, _F_stats_alpha_entropy, _F_stats_alpha_expect, _F_stats_alpha_rvs, _F_stats_alpha_fit, _F_stats_alpha_nnlf, _F_stats_anglit_pdf, _F_stats_anglit_logpdf, _F_stats_anglit_cdf, _F_stats_anglit_logcdf, _F_stats_anglit_sf, _F_stats_anglit_logsf, _F_stats_anglit_ppf, _F_stats_anglit_isf, _F_stats_anglit_mean, _F_stats_anglit_var, _F_stats_anglit_std, _F_stats_anglit_median, _F_stats_anglit_support, _F_stats_anglit_interval, _F_stats_anglit_stats, _F_stats_anglit_moment, _F_stats_anglit_entropy, _F_stats_anglit_expect, _F_stats_anglit_rvs, _F_stats_anglit_fit, _F_stats_anglit_nnlf, _F_stats_arcsine_pdf, _F_stats_arcsine_logpdf, _F_stats_arcsine_cdf, _F_stats_arcsine_logcdf, _F_stats_arcsine_sf, _F_stats_arcsine_logsf, _F_stats_arcsine_ppf, _F_stats_arcsine_isf, _F_stats_arcsine_mean, _F_stats_arcsine_var, _F_stats_arcsine_std, _F_stats_arcsine_median, _F_stats_arcsine_support, _F_stats_arcsine_interval, _F_stats_arcsine_stats, _F_stats_arcsine_moment, _F_stats_arcsine_entropy, _F_stats_arcsine_expect, _F_stats_arcsine_rvs, _F_stats_arcsine_fit, _F_stats_arcsine_nnlf, _F_stats_argus_pdf, _F_stats_argus_logpdf, _F_stats_argus_cdf, _F_stats_argus_logcdf, _F_stats_argus_sf, _F_stats_argus_logsf, _F_stats_argus_ppf, _F_stats_argus_isf, _F_stats_argus_mean, _F_stats_argus_var, _F_stats_argus_std, _F_stats_argus_median, _F_stats_argus_support, _F_stats_argus_interval, _F_stats_argus_stats, _F_stats_argus_moment, _F_stats_argus_entropy, _F_stats_argus_expect, _F_stats_argus_rvs, _F_stats_argus_fit, _F_stats_argus_nnlf, _F_stats_bernoulli_pmf, _F_stats_bernoulli_logpmf, _F_stats_bernoulli_cdf, _F_stats_bernoulli_sf, _F_stats_bernoulli_ppf, _F_stats_bernoulli_mean, _F_stats_bernoulli_var, _F_stats_bernoulli_std, _F_stats_bernoulli_stats, _F_stats_beta_cdf, _F_stats_beta_sf, _F_stats_beta_logcdf, _F_stats_beta_logsf, _F_stats_beta_ppf, _F_stats_beta_isf, _F_stats_beta_pdf, _F_stats_beta_logpdf, _F_stats_beta_fit, _F_stats_beta_nnlf, _F_stats_beta_mean, _F_stats_beta_var, _F_stats_beta_std, _F_stats_beta_median, _F_stats_beta_support, _F_stats_beta_interval, _F_stats_beta_stats, _F_stats_beta_moment, _F_stats_beta_entropy, _F_stats_beta_expect, _F_stats_beta_rvs, _F_stats_betabinom_pmf, _F_stats_betabinom_logpmf, _F_stats_betabinom_cdf, _F_stats_betabinom_sf, _F_stats_betabinom_ppf, _F_stats_betabinom_mean, _F_stats_betabinom_var, _F_stats_betabinom_std, _F_stats_betabinom_stats, _F_stats_betanbinom_pmf, _F_stats_betanbinom_logpmf, _F_stats_betanbinom_cdf, _F_stats_betanbinom_sf, _F_stats_betanbinom_ppf, _F_stats_betanbinom_mean, _F_stats_betanbinom_var, _F_stats_betanbinom_std, _F_stats_betanbinom_stats, _F_stats_betaprime_pdf, _F_stats_betaprime_logpdf, _F_stats_betaprime_cdf, _F_stats_betaprime_logcdf, _F_stats_betaprime_sf, _F_stats_betaprime_logsf, _F_stats_betaprime_ppf, _F_stats_betaprime_isf, _F_stats_betaprime_mean, _F_stats_betaprime_var, _F_stats_betaprime_std, _F_stats_betaprime_median, _F_stats_betaprime_support, _F_stats_betaprime_interval, _F_stats_betaprime_stats, _F_stats_betaprime_moment, _F_stats_betaprime_entropy, _F_stats_betaprime_expect, _F_stats_betaprime_rvs, _F_stats_betaprime_fit, _F_stats_betaprime_nnlf, _F_stats_binom_pmf, _F_stats_binom_logpmf, _F_stats_binom_cdf, _F_stats_binom_sf, _F_stats_binom_ppf, _F_stats_binom_mean, _F_stats_binom_var, _F_stats_binom_std, _F_stats_binom_stats, _F_stats_scoreatpercentile, _F_stats_cumfreq, _F_stats_relfreq, _F_stats_ecdf, _F_stats_ecdf_evaluate, _F_stats_ecdf_confidence_interval, _F_stats_binned_statistic, _F_stats_binned_statistic_2d, _F_stats_binned_statistic_dd, _F_stats_boltzmann_pmf, _F_stats_boltzmann_logpmf, _F_stats_boltzmann_cdf, _F_stats_boltzmann_sf, _F_stats_boltzmann_ppf, _F_stats_boltzmann_mean, _F_stats_boltzmann_var, _F_stats_boltzmann_std, _F_stats_boltzmann_stats, _F_stats_bradford_pdf, _F_stats_bradford_logpdf, _F_stats_bradford_cdf, _F_stats_bradford_logcdf, _F_stats_bradford_sf, _F_stats_bradford_logsf, _F_stats_bradford_ppf, _F_stats_bradford_isf, _F_stats_bradford_mean, _F_stats_bradford_var, _F_stats_bradford_std, _F_stats_bradford_median, _F_stats_bradford_support, _F_stats_bradford_interval, _F_stats_bradford_stats, _F_stats_bradford_moment, _F_stats_bradford_entropy, _F_stats_bradford_expect, _F_stats_bradford_rvs, _F_stats_bradford_fit, _F_stats_bradford_nnlf, _F_stats_burr_pdf, _F_stats_burr_logpdf, _F_stats_burr_cdf, _F_stats_burr_logcdf, _F_stats_burr_sf, _F_stats_burr_logsf, _F_stats_burr_ppf, _F_stats_burr_isf, _F_stats_burr_mean, _F_stats_burr_var, _F_stats_burr_std, _F_stats_burr_median, _F_stats_burr_support, _F_stats_burr_interval, _F_stats_burr_stats, _F_stats_burr_moment, _F_stats_burr_entropy, _F_stats_burr_expect, _F_stats_burr_rvs, _F_stats_burr12_pdf, _F_stats_burr12_logpdf, _F_stats_burr12_cdf, _F_stats_burr12_logcdf, _F_stats_burr12_sf, _F_stats_burr12_logsf, _F_stats_burr12_ppf, _F_stats_burr12_isf, _F_stats_burr12_mean, _F_stats_burr12_var, _F_stats_burr12_std, _F_stats_burr12_median, _F_stats_burr12_support, _F_stats_burr12_interval, _F_stats_burr12_stats, _F_stats_burr12_moment, _F_stats_burr12_entropy, _F_stats_burr12_expect, _F_stats_burr12_rvs, _F_stats_burr12_fit, _F_stats_burr12_nnlf, _F_stats_burr_fit, _F_stats_burr_nnlf, _F_stats_cauchy_pdf, _F_stats_cauchy_logpdf, _F_stats_cauchy_cdf, _F_stats_cauchy_logcdf, _F_stats_cauchy_sf, _F_stats_cauchy_logsf, _F_stats_cauchy_ppf, _F_stats_cauchy_isf, _F_stats_cauchy_mean, _F_stats_cauchy_var, _F_stats_cauchy_std, _F_stats_cauchy_median, _F_stats_cauchy_support, _F_stats_cauchy_interval, _F_stats_cauchy_stats, _F_stats_cauchy_moment, _F_stats_cauchy_entropy, _F_stats_cauchy_expect, _F_stats_cauchy_rvs, _F_stats_cauchy_fit, _F_stats_cauchy_nnlf, _F_stats_chi_pdf, _F_stats_chi_logpdf, _F_stats_chi_cdf, _F_stats_chi_logcdf, _F_stats_chi_sf, _F_stats_chi_logsf, _F_stats_chi_ppf, _F_stats_chi_isf, _F_stats_chi_mean, _F_stats_chi_var, _F_stats_chi_std, _F_stats_chi_median, _F_stats_chi_support, _F_stats_chi_interval, _F_stats_chi_stats, _F_stats_chi_moment, _F_stats_chi_entropy, _F_stats_chi_expect, _F_stats_chi_rvs, _F_stats_chi2_cdf, _F_stats_chi2_sf, _F_stats_chi2_logcdf, _F_stats_chi2_logsf, _F_stats_chi2_ppf, _F_stats_chi2_isf, _F_stats_chi2_pdf, _F_stats_chi2_logpdf, _F_stats_chi2_fit, _F_stats_chi2_nnlf, _F_stats_chi2_mean, _F_stats_chi2_var, _F_stats_chi2_std, _F_stats_chi2_median, _F_stats_chi2_support, _F_stats_chi2_interval, _F_stats_chi2_stats, _F_stats_chi2_moment, _F_stats_chi2_entropy, _F_stats_chi2_expect, _F_stats_chi2_rvs, _F_stats_chi_fit, _F_stats_chi_nnlf, _F_stats_contingency_crosstab, _F_stats_contingency_margins, _F_stats_contingency_relative_risk, _F_stats_contingency_relative_risk_confidence_interval, _F_stats_contingency_odds_ratio, _F_stats_contingency_odds_ratio_confidence_interval, _F_stats_contingency_expected_freq, _F_stats_contingency_association, _F_stats_cosine_pdf, _F_stats_cosine_logpdf, _F_stats_cosine_cdf, _F_stats_cosine_logcdf, _F_stats_cosine_sf, _F_stats_cosine_logsf, _F_stats_cosine_ppf, _F_stats_cosine_isf, _F_stats_cosine_mean, _F_stats_cosine_var, _F_stats_cosine_std, _F_stats_cosine_median, _F_stats_cosine_support, _F_stats_cosine_interval, _F_stats_cosine_stats, _F_stats_cosine_moment, _F_stats_cosine_entropy, _F_stats_cosine_expect, _F_stats_cosine_rvs, _F_stats_cosine_fit, _F_stats_cosine_nnlf, _F_stats_covariance_from_diagonal, _F_stats_covariance_from_precision, _F_stats_covariance_from_cholesky, _F_stats_covariance_from_eigendecomposition, _F_stats_covariance_whiten, _F_stats_covariance_colorize, _F_stats_covariance_matrix, _F_stats_covariance_log_pdet, _F_stats_covariance_rank, _F_stats_covariance_shape, _F_stats_crystalball_pdf, _F_stats_crystalball_logpdf, _F_stats_crystalball_cdf, _F_stats_crystalball_logcdf, _F_stats_crystalball_sf, _F_stats_crystalball_logsf, _F_stats_crystalball_ppf, _F_stats_crystalball_isf, _F_stats_crystalball_mean, _F_stats_crystalball_var, _F_stats_crystalball_std, _F_stats_crystalball_median, _F_stats_crystalball_support, _F_stats_crystalball_interval, _F_stats_crystalball_stats, _F_stats_crystalball_moment, _F_stats_crystalball_entropy, _F_stats_crystalball_expect, _F_stats_crystalball_rvs, _F_stats_crystalball_fit, _F_stats_crystalball_nnlf, _F_stats_density_support, _F_stats_density_ends, _F_stats_density_pdf, _F_stats_density_logpdf, _F_stats_density_cdf, _F_stats_density_logcdf, _F_stats_density_sf, _F_stats_density_logsf, _F_stats_density_ppf, _F_stats_density_isf, _F_stats_density_moment, _F_stats_density_mean, _F_stats_density_var, _F_stats_density_std, _F_stats_density_stats, _F_stats_density_entropy, _F_stats_density_median, _F_stats_density_interval, _F_stats_density_expect, _F_stats_density_rvs, _F_stats_density_nnlf, _F_stats_density_fit, _F_stats_dgamma_pdf, _F_stats_dgamma_logpdf, _F_stats_dgamma_cdf, _F_stats_dgamma_logcdf, _F_stats_dgamma_sf, _F_stats_dgamma_logsf, _F_stats_dgamma_ppf, _F_stats_dgamma_isf, _F_stats_dgamma_mean, _F_stats_dgamma_var, _F_stats_dgamma_std, _F_stats_dgamma_median, _F_stats_dgamma_support, _F_stats_dgamma_interval, _F_stats_dgamma_stats, _F_stats_dgamma_moment, _F_stats_dgamma_entropy, _F_stats_dgamma_expect, _F_stats_dgamma_rvs, _F_stats_dgamma_fit, _F_stats_dgamma_nnlf, _F_stats_dirichlet_pdf, _F_stats_dirichlet_logpdf, _F_stats_dirichlet_rvs, _F_stats_dirichlet_entropy, _F_stats_dirichlet_mean, _F_stats_dirichlet_var, _F_stats_dirichlet_cov, _F_stats_dirichlet_multinomial_pmf, _F_stats_dirichlet_multinomial_logpmf, _F_stats_dirichlet_multinomial_mean, _F_stats_dirichlet_multinomial_var, _F_stats_dirichlet_multinomial_cov, _F_stats_dlaplace_pmf, _F_stats_dlaplace_logpmf, _F_stats_dlaplace_cdf, _F_stats_dlaplace_sf, _F_stats_dlaplace_ppf, _F_stats_dlaplace_mean, _F_stats_dlaplace_var, _F_stats_dlaplace_std, _F_stats_dlaplace_stats, _F_stats_dpareto_lognorm_pdf, _F_stats_dpareto_lognorm_logpdf, _F_stats_dpareto_lognorm_cdf, _F_stats_dpareto_lognorm_logcdf, _F_stats_dpareto_lognorm_sf, _F_stats_dpareto_lognorm_logsf, _F_stats_dpareto_lognorm_ppf, _F_stats_dpareto_lognorm_isf, _F_stats_dpareto_lognorm_mean, _F_stats_dpareto_lognorm_var, _F_stats_dpareto_lognorm_std, _F_stats_dpareto_lognorm_median, _F_stats_dpareto_lognorm_support, _F_stats_dpareto_lognorm_interval, _F_stats_dpareto_lognorm_stats, _F_stats_dpareto_lognorm_moment, _F_stats_dpareto_lognorm_entropy, _F_stats_dpareto_lognorm_expect, _F_stats_dpareto_lognorm_rvs, _F_stats_dpareto_lognorm_fit, _F_stats_dpareto_lognorm_nnlf, _F_stats_dweibull_pdf, _F_stats_dweibull_logpdf, _F_stats_dweibull_cdf, _F_stats_dweibull_logcdf, _F_stats_dweibull_sf, _F_stats_dweibull_logsf, _F_stats_dweibull_ppf, _F_stats_dweibull_isf, _F_stats_dweibull_mean, _F_stats_dweibull_var, _F_stats_dweibull_std, _F_stats_dweibull_median, _F_stats_dweibull_support, _F_stats_dweibull_interval, _F_stats_dweibull_stats, _F_stats_dweibull_moment, _F_stats_dweibull_entropy, _F_stats_dweibull_expect, _F_stats_dweibull_rvs, _F_stats_dweibull_fit, _F_stats_dweibull_nnlf, _F_stats_erlang_pdf, _F_stats_erlang_logpdf, _F_stats_erlang_cdf, _F_stats_erlang_logcdf, _F_stats_erlang_sf, _F_stats_erlang_logsf, _F_stats_erlang_ppf, _F_stats_erlang_isf, _F_stats_erlang_mean, _F_stats_erlang_var, _F_stats_erlang_std, _F_stats_erlang_median, _F_stats_erlang_support, _F_stats_erlang_interval, _F_stats_erlang_stats, _F_stats_erlang_moment, _F_stats_erlang_entropy, _F_stats_erlang_expect, _F_stats_erlang_rvs, _F_stats_erlang_fit, _F_stats_erlang_nnlf, _F_stats_expon_pdf, _F_stats_expon_logpdf, _F_stats_expon_cdf, _F_stats_expon_logcdf, _F_stats_expon_sf, _F_stats_expon_logsf, _F_stats_expon_ppf, _F_stats_expon_isf, _F_stats_expon_mean, _F_stats_expon_var, _F_stats_expon_std, _F_stats_expon_median, _F_stats_expon_support, _F_stats_expon_interval, _F_stats_expon_stats, _F_stats_expon_moment, _F_stats_expon_entropy, _F_stats_expon_expect, _F_stats_expon_rvs, _F_stats_expon_fit, _F_stats_expon_nnlf, _F_stats_exponnorm_pdf, _F_stats_exponnorm_logpdf, _F_stats_exponnorm_cdf, _F_stats_exponnorm_logcdf, _F_stats_exponnorm_sf, _F_stats_exponnorm_logsf, _F_stats_exponnorm_ppf, _F_stats_exponnorm_isf, _F_stats_exponnorm_mean, _F_stats_exponnorm_var, _F_stats_exponnorm_std, _F_stats_exponnorm_median, _F_stats_exponnorm_support, _F_stats_exponnorm_interval, _F_stats_exponnorm_stats, _F_stats_exponnorm_moment, _F_stats_exponnorm_entropy, _F_stats_exponnorm_expect, _F_stats_exponnorm_rvs, _F_stats_exponnorm_fit, _F_stats_exponnorm_nnlf, _F_stats_exponpow_pdf, _F_stats_exponpow_logpdf, _F_stats_exponpow_cdf, _F_stats_exponpow_logcdf, _F_stats_exponpow_sf, _F_stats_exponpow_logsf, _F_stats_exponpow_ppf, _F_stats_exponpow_isf, _F_stats_exponpow_mean, _F_stats_exponpow_var, _F_stats_exponpow_std, _F_stats_exponpow_median, _F_stats_exponpow_support, _F_stats_exponpow_interval, _F_stats_exponpow_stats, _F_stats_exponpow_moment, _F_stats_exponpow_entropy, _F_stats_exponpow_expect, _F_stats_exponpow_rvs, _F_stats_exponpow_fit, _F_stats_exponpow_nnlf, _F_stats_exponweib_pdf, _F_stats_exponweib_logpdf, _F_stats_exponweib_cdf, _F_stats_exponweib_logcdf, _F_stats_exponweib_sf, _F_stats_exponweib_logsf, _F_stats_exponweib_ppf, _F_stats_exponweib_isf, _F_stats_exponweib_mean, _F_stats_exponweib_var, _F_stats_exponweib_std, _F_stats_exponweib_median, _F_stats_exponweib_support, _F_stats_exponweib_interval, _F_stats_exponweib_stats, _F_stats_exponweib_moment, _F_stats_exponweib_entropy, _F_stats_exponweib_expect, _F_stats_exponweib_rvs, _F_stats_exponweib_fit, _F_stats_exponweib_nnlf, _F_stats_f_cdf, _F_stats_f_sf, _F_stats_f_logcdf, _F_stats_f_logsf, _F_stats_f_ppf, _F_stats_f_isf, _F_stats_f_pdf, _F_stats_f_logpdf, _F_stats_f_fit, _F_stats_f_nnlf, _F_stats_f_mean, _F_stats_f_var, _F_stats_f_std, _F_stats_f_median, _F_stats_f_support, _F_stats_f_interval, _F_stats_f_stats, _F_stats_f_moment, _F_stats_f_entropy, _F_stats_f_expect, _F_stats_f_rvs, _F_stats_fatiguelife_pdf, _F_stats_fatiguelife_logpdf, _F_stats_fatiguelife_cdf, _F_stats_fatiguelife_logcdf, _F_stats_fatiguelife_sf, _F_stats_fatiguelife_logsf, _F_stats_fatiguelife_ppf, _F_stats_fatiguelife_isf, _F_stats_fatiguelife_mean, _F_stats_fatiguelife_var, _F_stats_fatiguelife_std, _F_stats_fatiguelife_median, _F_stats_fatiguelife_support, _F_stats_fatiguelife_interval, _F_stats_fatiguelife_stats, _F_stats_fatiguelife_moment, _F_stats_fatiguelife_entropy, _F_stats_fatiguelife_expect, _F_stats_fatiguelife_rvs, _F_stats_fatiguelife_fit, _F_stats_fatiguelife_nnlf, _F_stats_fisk_pdf, _F_stats_fisk_logpdf, _F_stats_fisk_cdf, _F_stats_fisk_logcdf, _F_stats_fisk_sf, _F_stats_fisk_logsf, _F_stats_fisk_ppf, _F_stats_fisk_isf, _F_stats_fisk_mean, _F_stats_fisk_var, _F_stats_fisk_std, _F_stats_fisk_median, _F_stats_fisk_support, _F_stats_fisk_interval, _F_stats_fisk_stats, _F_stats_fisk_moment, _F_stats_fisk_entropy, _F_stats_fisk_expect, _F_stats_fisk_rvs, _F_stats_fisk_fit, _F_stats_fisk_nnlf, _F_stats_foldcauchy_pdf, _F_stats_foldcauchy_logpdf, _F_stats_foldcauchy_cdf, _F_stats_foldcauchy_logcdf, _F_stats_foldcauchy_sf, _F_stats_foldcauchy_logsf, _F_stats_foldcauchy_ppf, _F_stats_foldcauchy_isf, _F_stats_foldcauchy_mean, _F_stats_foldcauchy_var, _F_stats_foldcauchy_std, _F_stats_foldcauchy_median, _F_stats_foldcauchy_support, _F_stats_foldcauchy_interval, _F_stats_foldcauchy_stats, _F_stats_foldcauchy_moment, _F_stats_foldcauchy_entropy, _F_stats_foldcauchy_expect, _F_stats_foldcauchy_rvs, _F_stats_foldcauchy_fit, _F_stats_foldcauchy_nnlf, _F_stats_foldnorm_pdf, _F_stats_foldnorm_logpdf, _F_stats_foldnorm_cdf, _F_stats_foldnorm_logcdf, _F_stats_foldnorm_sf, _F_stats_foldnorm_logsf, _F_stats_foldnorm_ppf, _F_stats_foldnorm_isf, _F_stats_foldnorm_mean, _F_stats_foldnorm_var, _F_stats_foldnorm_std, _F_stats_foldnorm_median, _F_stats_foldnorm_support, _F_stats_foldnorm_interval, _F_stats_foldnorm_stats, _F_stats_foldnorm_moment, _F_stats_foldnorm_entropy, _F_stats_foldnorm_expect, _F_stats_foldnorm_rvs, _F_stats_foldnorm_fit, _F_stats_foldnorm_nnlf, _F_stats_gamma_cdf, _F_stats_gamma_sf, _F_stats_gamma_logcdf, _F_stats_gamma_logsf, _F_stats_gamma_ppf, _F_stats_gamma_isf, _F_stats_gamma_pdf, _F_stats_gamma_logpdf, _F_stats_gamma_fit, _F_stats_gamma_nnlf, _F_stats_gamma_mean, _F_stats_gamma_var, _F_stats_gamma_std, _F_stats_gamma_median, _F_stats_gamma_support, _F_stats_gamma_interval, _F_stats_gamma_stats, _F_stats_gamma_moment, _F_stats_gamma_entropy, _F_stats_gamma_expect, _F_stats_gamma_rvs, _F_stats_gausshyper_pdf, _F_stats_gausshyper_logpdf, _F_stats_gausshyper_cdf, _F_stats_gausshyper_logcdf, _F_stats_gausshyper_sf, _F_stats_gausshyper_logsf, _F_stats_gausshyper_ppf, _F_stats_gausshyper_isf, _F_stats_gausshyper_mean, _F_stats_gausshyper_var, _F_stats_gausshyper_std, _F_stats_gausshyper_median, _F_stats_gausshyper_support, _F_stats_gausshyper_interval, _F_stats_gausshyper_stats, _F_stats_gausshyper_moment, _F_stats_gausshyper_entropy, _F_stats_gausshyper_expect, _F_stats_gausshyper_rvs, _F_stats_gausshyper_fit, _F_stats_gausshyper_nnlf, _F_stats_genexpon_pdf, _F_stats_genexpon_logpdf, _F_stats_genexpon_cdf, _F_stats_genexpon_logcdf, _F_stats_genexpon_sf, _F_stats_genexpon_logsf, _F_stats_genexpon_ppf, _F_stats_genexpon_isf, _F_stats_genexpon_mean, _F_stats_genexpon_var, _F_stats_genexpon_std, _F_stats_genexpon_median, _F_stats_genexpon_support, _F_stats_genexpon_interval, _F_stats_genexpon_stats, _F_stats_genexpon_moment, _F_stats_genexpon_entropy, _F_stats_genexpon_expect, _F_stats_genexpon_rvs, _F_stats_genexpon_fit, _F_stats_genexpon_nnlf, _F_stats_genextreme_pdf, _F_stats_genextreme_logpdf, _F_stats_genextreme_cdf, _F_stats_genextreme_logcdf, _F_stats_genextreme_sf, _F_stats_genextreme_logsf, _F_stats_genextreme_ppf, _F_stats_genextreme_isf, _F_stats_genextreme_mean, _F_stats_genextreme_var, _F_stats_genextreme_std, _F_stats_genextreme_median, _F_stats_genextreme_support, _F_stats_genextreme_interval, _F_stats_genextreme_stats, _F_stats_genextreme_moment, _F_stats_genextreme_entropy, _F_stats_genextreme_expect, _F_stats_genextreme_rvs, _F_stats_genextreme_fit, _F_stats_genextreme_nnlf, _F_stats_gengamma_pdf, _F_stats_gengamma_logpdf, _F_stats_gengamma_cdf, _F_stats_gengamma_logcdf, _F_stats_gengamma_sf, _F_stats_gengamma_logsf, _F_stats_gengamma_ppf, _F_stats_gengamma_isf, _F_stats_gengamma_mean, _F_stats_gengamma_var, _F_stats_gengamma_std, _F_stats_gengamma_median, _F_stats_gengamma_support, _F_stats_gengamma_interval, _F_stats_gengamma_stats, _F_stats_gengamma_moment, _F_stats_gengamma_entropy, _F_stats_gengamma_expect, _F_stats_gengamma_rvs, _F_stats_gengamma_fit, _F_stats_gengamma_nnlf, _F_stats_genhalflogistic_pdf, _F_stats_genhalflogistic_logpdf, _F_stats_genhalflogistic_cdf, _F_stats_genhalflogistic_logcdf, _F_stats_genhalflogistic_sf, _F_stats_genhalflogistic_logsf, _F_stats_genhalflogistic_ppf, _F_stats_genhalflogistic_isf, _F_stats_genhalflogistic_mean, _F_stats_genhalflogistic_var, _F_stats_genhalflogistic_std, _F_stats_genhalflogistic_median, _F_stats_genhalflogistic_support, _F_stats_genhalflogistic_interval, _F_stats_genhalflogistic_stats, _F_stats_genhalflogistic_moment, _F_stats_genhalflogistic_entropy, _F_stats_genhalflogistic_expect, _F_stats_genhalflogistic_rvs, _F_stats_genhalflogistic_fit, _F_stats_genhalflogistic_nnlf, _F_stats_genhyperbolic_pdf, _F_stats_genhyperbolic_logpdf, _F_stats_genhyperbolic_cdf, _F_stats_genhyperbolic_logcdf, _F_stats_genhyperbolic_sf, _F_stats_genhyperbolic_logsf, _F_stats_genhyperbolic_ppf, _F_stats_genhyperbolic_isf, _F_stats_genhyperbolic_mean, _F_stats_genhyperbolic_var, _F_stats_genhyperbolic_std, _F_stats_genhyperbolic_median, _F_stats_genhyperbolic_support, _F_stats_genhyperbolic_interval, _F_stats_genhyperbolic_stats, _F_stats_genhyperbolic_moment, _F_stats_genhyperbolic_entropy, _F_stats_genhyperbolic_expect, _F_stats_genhyperbolic_rvs, _F_stats_genhyperbolic_fit, _F_stats_genhyperbolic_nnlf, _F_stats_geninvgauss_pdf, _F_stats_geninvgauss_logpdf, _F_stats_geninvgauss_cdf, _F_stats_geninvgauss_logcdf, _F_stats_geninvgauss_sf, _F_stats_geninvgauss_logsf, _F_stats_geninvgauss_ppf, _F_stats_geninvgauss_isf, _F_stats_geninvgauss_mean, _F_stats_geninvgauss_var, _F_stats_geninvgauss_std, _F_stats_geninvgauss_median, _F_stats_geninvgauss_support, _F_stats_geninvgauss_interval, _F_stats_geninvgauss_stats, _F_stats_geninvgauss_moment, _F_stats_geninvgauss_entropy, _F_stats_geninvgauss_expect, _F_stats_geninvgauss_rvs, _F_stats_geninvgauss_fit, _F_stats_geninvgauss_nnlf, _F_stats_genlogistic_pdf, _F_stats_genlogistic_logpdf, _F_stats_genlogistic_cdf, _F_stats_genlogistic_logcdf, _F_stats_genlogistic_sf, _F_stats_genlogistic_logsf, _F_stats_genlogistic_ppf, _F_stats_genlogistic_isf, _F_stats_genlogistic_mean, _F_stats_genlogistic_var, _F_stats_genlogistic_std, _F_stats_genlogistic_median, _F_stats_genlogistic_support, _F_stats_genlogistic_interval, _F_stats_genlogistic_stats, _F_stats_genlogistic_moment, _F_stats_genlogistic_entropy, _F_stats_genlogistic_expect, _F_stats_genlogistic_rvs, _F_stats_genlogistic_fit, _F_stats_genlogistic_nnlf, _F_stats_gennorm_pdf, _F_stats_gennorm_logpdf, _F_stats_gennorm_cdf, _F_stats_gennorm_logcdf, _F_stats_gennorm_sf, _F_stats_gennorm_logsf, _F_stats_gennorm_ppf, _F_stats_gennorm_isf, _F_stats_gennorm_mean, _F_stats_gennorm_var, _F_stats_gennorm_std, _F_stats_gennorm_median, _F_stats_gennorm_support, _F_stats_gennorm_interval, _F_stats_gennorm_stats, _F_stats_gennorm_moment, _F_stats_gennorm_entropy, _F_stats_gennorm_expect, _F_stats_gennorm_rvs, _F_stats_gennorm_fit, _F_stats_gennorm_nnlf, _F_stats_genpareto_pdf, _F_stats_genpareto_logpdf, _F_stats_genpareto_cdf, _F_stats_genpareto_logcdf, _F_stats_genpareto_sf, _F_stats_genpareto_logsf, _F_stats_genpareto_ppf, _F_stats_genpareto_isf, _F_stats_genpareto_mean, _F_stats_genpareto_var, _F_stats_genpareto_std, _F_stats_genpareto_median, _F_stats_genpareto_support, _F_stats_genpareto_interval, _F_stats_genpareto_stats, _F_stats_genpareto_moment, _F_stats_genpareto_entropy, _F_stats_genpareto_expect, _F_stats_genpareto_rvs, _F_stats_genpareto_fit, _F_stats_genpareto_nnlf, _F_stats_geom_pmf, _F_stats_geom_logpmf, _F_stats_geom_cdf, _F_stats_geom_sf, _F_stats_geom_ppf, _F_stats_geom_mean, _F_stats_geom_var, _F_stats_geom_std, _F_stats_geom_stats, _F_stats_gibrat_pdf, _F_stats_gibrat_logpdf, _F_stats_gibrat_cdf, _F_stats_gibrat_logcdf, _F_stats_gibrat_sf, _F_stats_gibrat_logsf, _F_stats_gibrat_ppf, _F_stats_gibrat_isf, _F_stats_gibrat_mean, _F_stats_gibrat_var, _F_stats_gibrat_std, _F_stats_gibrat_median, _F_stats_gibrat_support, _F_stats_gibrat_interval, _F_stats_gibrat_stats, _F_stats_gibrat_moment, _F_stats_gibrat_entropy, _F_stats_gibrat_expect, _F_stats_gibrat_rvs, _F_stats_gibrat_fit, _F_stats_gibrat_nnlf, _F_stats_gompertz_pdf, _F_stats_gompertz_logpdf, _F_stats_gompertz_cdf, _F_stats_gompertz_logcdf, _F_stats_gompertz_sf, _F_stats_gompertz_logsf, _F_stats_gompertz_ppf, _F_stats_gompertz_isf, _F_stats_gompertz_mean, _F_stats_gompertz_var, _F_stats_gompertz_std, _F_stats_gompertz_median, _F_stats_gompertz_support, _F_stats_gompertz_interval, _F_stats_gompertz_stats, _F_stats_gompertz_moment, _F_stats_gompertz_entropy, _F_stats_gompertz_expect, _F_stats_gompertz_rvs, _F_stats_gompertz_fit, _F_stats_gompertz_nnlf, _F_stats_cramervonmises, _F_stats_cramervonmises_2samp, _F_stats_anderson_ksamp, _F_stats_epps_singleton_2samp, _F_stats_goodness_of_fit, _F_stats_gumbel_l_pdf, _F_stats_gumbel_l_logpdf, _F_stats_gumbel_l_cdf, _F_stats_gumbel_l_logcdf, _F_stats_gumbel_l_sf, _F_stats_gumbel_l_logsf, _F_stats_gumbel_l_ppf, _F_stats_gumbel_l_isf, _F_stats_gumbel_l_mean, _F_stats_gumbel_l_var, _F_stats_gumbel_l_std, _F_stats_gumbel_l_median, _F_stats_gumbel_l_support, _F_stats_gumbel_l_interval, _F_stats_gumbel_l_stats, _F_stats_gumbel_l_moment, _F_stats_gumbel_l_entropy, _F_stats_gumbel_l_expect, _F_stats_gumbel_l_rvs, _F_stats_gumbel_l_fit, _F_stats_gumbel_l_nnlf, _F_stats_gumbel_r_pdf, _F_stats_gumbel_r_logpdf, _F_stats_gumbel_r_cdf, _F_stats_gumbel_r_logcdf, _F_stats_gumbel_r_sf, _F_stats_gumbel_r_logsf, _F_stats_gumbel_r_ppf, _F_stats_gumbel_r_isf, _F_stats_gumbel_r_mean, _F_stats_gumbel_r_var, _F_stats_gumbel_r_std, _F_stats_gumbel_r_median, _F_stats_gumbel_r_support, _F_stats_gumbel_r_interval, _F_stats_gumbel_r_stats, _F_stats_gumbel_r_moment, _F_stats_gumbel_r_entropy, _F_stats_gumbel_r_expect, _F_stats_gumbel_r_rvs, _F_stats_gumbel_r_fit, _F_stats_gumbel_r_nnlf, _F_stats_halfcauchy_pdf, _F_stats_halfcauchy_logpdf, _F_stats_halfcauchy_cdf, _F_stats_halfcauchy_logcdf, _F_stats_halfcauchy_sf, _F_stats_halfcauchy_logsf, _F_stats_halfcauchy_ppf, _F_stats_halfcauchy_isf, _F_stats_halfcauchy_mean, _F_stats_halfcauchy_var, _F_stats_halfcauchy_std, _F_stats_halfcauchy_median, _F_stats_halfcauchy_support, _F_stats_halfcauchy_interval, _F_stats_halfcauchy_stats, _F_stats_halfcauchy_moment, _F_stats_halfcauchy_entropy, _F_stats_halfcauchy_expect, _F_stats_halfcauchy_rvs, _F_stats_halfcauchy_fit, _F_stats_halfcauchy_nnlf, _F_stats_halfgennorm_pdf, _F_stats_halfgennorm_logpdf, _F_stats_halfgennorm_cdf, _F_stats_halfgennorm_logcdf, _F_stats_halfgennorm_sf, _F_stats_halfgennorm_logsf, _F_stats_halfgennorm_ppf, _F_stats_halfgennorm_isf, _F_stats_halfgennorm_mean, _F_stats_halfgennorm_var, _F_stats_halfgennorm_std, _F_stats_halfgennorm_median, _F_stats_halfgennorm_support, _F_stats_halfgennorm_interval, _F_stats_halfgennorm_stats, _F_stats_halfgennorm_moment, _F_stats_halfgennorm_entropy, _F_stats_halfgennorm_expect, _F_stats_halfgennorm_rvs, _F_stats_halfgennorm_fit, _F_stats_halfgennorm_nnlf, _F_stats_halflogistic_pdf, _F_stats_halflogistic_logpdf, _F_stats_halflogistic_cdf, _F_stats_halflogistic_logcdf, _F_stats_halflogistic_sf, _F_stats_halflogistic_logsf, _F_stats_halflogistic_ppf, _F_stats_halflogistic_isf, _F_stats_halflogistic_mean, _F_stats_halflogistic_var, _F_stats_halflogistic_std, _F_stats_halflogistic_median, _F_stats_halflogistic_support, _F_stats_halflogistic_interval, _F_stats_halflogistic_stats, _F_stats_halflogistic_moment, _F_stats_halflogistic_entropy, _F_stats_halflogistic_expect, _F_stats_halflogistic_rvs, _F_stats_halflogistic_fit, _F_stats_halflogistic_nnlf, _F_stats_halfnorm_pdf, _F_stats_halfnorm_logpdf, _F_stats_halfnorm_cdf, _F_stats_halfnorm_logcdf, _F_stats_halfnorm_sf, _F_stats_halfnorm_logsf, _F_stats_halfnorm_ppf, _F_stats_halfnorm_isf, _F_stats_halfnorm_mean, _F_stats_halfnorm_var, _F_stats_halfnorm_std, _F_stats_halfnorm_median, _F_stats_halfnorm_support, _F_stats_halfnorm_interval, _F_stats_halfnorm_stats, _F_stats_halfnorm_moment, _F_stats_halfnorm_entropy, _F_stats_halfnorm_expect, _F_stats_halfnorm_rvs, _F_stats_halfnorm_fit, _F_stats_halfnorm_nnlf, _F_stats_hypergeom_pmf, _F_stats_hypergeom_logpmf, _F_stats_hypergeom_cdf, _F_stats_hypergeom_sf, _F_stats_hypergeom_ppf, _F_stats_hypergeom_mean, _F_stats_hypergeom_var, _F_stats_hypergeom_std, _F_stats_hypergeom_stats, _F_stats_hypsecant_pdf, _F_stats_hypsecant_logpdf, _F_stats_hypsecant_cdf, _F_stats_hypsecant_logcdf, _F_stats_hypsecant_sf, _F_stats_hypsecant_logsf, _F_stats_hypsecant_ppf, _F_stats_hypsecant_isf, _F_stats_hypsecant_mean, _F_stats_hypsecant_var, _F_stats_hypsecant_std, _F_stats_hypsecant_median, _F_stats_hypsecant_support, _F_stats_hypsecant_interval, _F_stats_hypsecant_stats, _F_stats_hypsecant_moment, _F_stats_hypsecant_entropy, _F_stats_hypsecant_expect, _F_stats_hypsecant_rvs, _F_stats_hypsecant_fit, _F_stats_hypsecant_nnlf, _F_stats_invgamma_pdf, _F_stats_invgamma_logpdf, _F_stats_invgamma_cdf, _F_stats_invgamma_logcdf, _F_stats_invgamma_sf, _F_stats_invgamma_logsf, _F_stats_invgamma_ppf, _F_stats_invgamma_isf, _F_stats_invgamma_mean, _F_stats_invgamma_var, _F_stats_invgamma_std, _F_stats_invgamma_median, _F_stats_invgamma_support, _F_stats_invgamma_interval, _F_stats_invgamma_stats, _F_stats_invgamma_moment, _F_stats_invgamma_entropy, _F_stats_invgamma_expect, _F_stats_invgamma_rvs, _F_stats_invgamma_fit, _F_stats_invgamma_nnlf, _F_stats_invgauss_pdf, _F_stats_invgauss_logpdf, _F_stats_invgauss_cdf, _F_stats_invgauss_logcdf, _F_stats_invgauss_sf, _F_stats_invgauss_logsf, _F_stats_invgauss_ppf, _F_stats_invgauss_isf, _F_stats_invgauss_mean, _F_stats_invgauss_var, _F_stats_invgauss_std, _F_stats_invgauss_median, _F_stats_invgauss_support, _F_stats_invgauss_interval, _F_stats_invgauss_stats, _F_stats_invgauss_moment, _F_stats_invgauss_entropy, _F_stats_invgauss_expect, _F_stats_invgauss_rvs, _F_stats_invgauss_fit, _F_stats_invgauss_nnlf, _F_stats_invweibull_pdf, _F_stats_invweibull_logpdf, _F_stats_invweibull_cdf, _F_stats_invweibull_logcdf, _F_stats_invweibull_sf, _F_stats_invweibull_logsf, _F_stats_invweibull_ppf, _F_stats_invweibull_isf, _F_stats_invweibull_mean, _F_stats_invweibull_var, _F_stats_invweibull_std, _F_stats_invweibull_median, _F_stats_invweibull_support, _F_stats_invweibull_interval, _F_stats_invweibull_stats, _F_stats_invweibull_moment, _F_stats_invweibull_entropy, _F_stats_invweibull_expect, _F_stats_invweibull_rvs, _F_stats_invweibull_fit, _F_stats_invweibull_nnlf, _F_stats_invwishart_pdf, _F_stats_invwishart_logpdf, _F_stats_invwishart_mode, _F_stats_invwishart_rvs, _F_stats_invwishart_entropy, _F_stats_invwishart_mean, _F_stats_invwishart_var, _F_stats_irwinhall_pdf, _F_stats_irwinhall_logpdf, _F_stats_irwinhall_cdf, _F_stats_irwinhall_logcdf, _F_stats_irwinhall_sf, _F_stats_irwinhall_logsf, _F_stats_irwinhall_ppf, _F_stats_irwinhall_isf, _F_stats_irwinhall_mean, _F_stats_irwinhall_var, _F_stats_irwinhall_std, _F_stats_irwinhall_median, _F_stats_irwinhall_support, _F_stats_irwinhall_interval, _F_stats_irwinhall_stats, _F_stats_irwinhall_moment, _F_stats_irwinhall_entropy, _F_stats_irwinhall_expect, _F_stats_irwinhall_rvs, _F_stats_irwinhall_fit, _F_stats_irwinhall_nnlf, _F_stats_jf_skew_t_pdf, _F_stats_jf_skew_t_logpdf, _F_stats_jf_skew_t_cdf, _F_stats_jf_skew_t_logcdf, _F_stats_jf_skew_t_sf, _F_stats_jf_skew_t_logsf, _F_stats_jf_skew_t_ppf, _F_stats_jf_skew_t_isf, _F_stats_jf_skew_t_mean, _F_stats_jf_skew_t_var, _F_stats_jf_skew_t_std, _F_stats_jf_skew_t_median, _F_stats_jf_skew_t_support, _F_stats_jf_skew_t_interval, _F_stats_jf_skew_t_stats, _F_stats_jf_skew_t_moment, _F_stats_jf_skew_t_entropy, _F_stats_jf_skew_t_expect, _F_stats_jf_skew_t_rvs, _F_stats_jf_skew_t_fit, _F_stats_jf_skew_t_nnlf, _F_stats_johnsonsb_pdf, _F_stats_johnsonsb_logpdf, _F_stats_johnsonsb_cdf, _F_stats_johnsonsb_logcdf, _F_stats_johnsonsb_sf, _F_stats_johnsonsb_logsf, _F_stats_johnsonsb_ppf, _F_stats_johnsonsb_isf, _F_stats_johnsonsb_mean, _F_stats_johnsonsb_var, _F_stats_johnsonsb_std, _F_stats_johnsonsb_median, _F_stats_johnsonsb_support, _F_stats_johnsonsb_interval, _F_stats_johnsonsb_stats, _F_stats_johnsonsb_moment, _F_stats_johnsonsb_entropy, _F_stats_johnsonsb_expect, _F_stats_johnsonsb_rvs, _F_stats_johnsonsb_fit, _F_stats_johnsonsb_nnlf, _F_stats_johnsonsu_pdf, _F_stats_johnsonsu_logpdf, _F_stats_johnsonsu_cdf, _F_stats_johnsonsu_logcdf, _F_stats_johnsonsu_sf, _F_stats_johnsonsu_logsf, _F_stats_johnsonsu_ppf, _F_stats_johnsonsu_isf, _F_stats_johnsonsu_mean, _F_stats_johnsonsu_var, _F_stats_johnsonsu_std, _F_stats_johnsonsu_median, _F_stats_johnsonsu_support, _F_stats_johnsonsu_interval, _F_stats_johnsonsu_stats, _F_stats_johnsonsu_moment, _F_stats_johnsonsu_entropy, _F_stats_johnsonsu_expect, _F_stats_johnsonsu_rvs, _F_stats_johnsonsu_fit, _F_stats_johnsonsu_nnlf, _F_stats_kappa3_pdf, _F_stats_kappa3_logpdf, _F_stats_kappa3_cdf, _F_stats_kappa3_logcdf, _F_stats_kappa3_sf, _F_stats_kappa3_logsf, _F_stats_kappa3_ppf, _F_stats_kappa3_isf, _F_stats_kappa3_mean, _F_stats_kappa3_var, _F_stats_kappa3_std, _F_stats_kappa3_median, _F_stats_kappa3_support, _F_stats_kappa3_interval, _F_stats_kappa3_stats, _F_stats_kappa3_moment, _F_stats_kappa3_entropy, _F_stats_kappa3_expect, _F_stats_kappa3_rvs, _F_stats_kappa3_fit, _F_stats_kappa3_nnlf, _F_stats_kappa4_pdf, _F_stats_kappa4_logpdf, _F_stats_kappa4_cdf, _F_stats_kappa4_logcdf, _F_stats_kappa4_sf, _F_stats_kappa4_logsf, _F_stats_kappa4_ppf, _F_stats_kappa4_isf, _F_stats_kappa4_mean, _F_stats_kappa4_var, _F_stats_kappa4_std, _F_stats_kappa4_median, _F_stats_kappa4_support, _F_stats_kappa4_interval, _F_stats_kappa4_stats, _F_stats_kappa4_moment, _F_stats_kappa4_entropy, _F_stats_kappa4_expect, _F_stats_kappa4_rvs, _F_stats_kappa4_fit, _F_stats_kappa4_nnlf, _F_stats_gaussian_kde_fit, _F_stats_gaussian_kde_set_bandwidth, _F_stats_gaussian_kde_marginal, _F_stats_gaussian_kde_evaluate, _F_stats_gaussian_kde_logpdf, _F_stats_gaussian_kde_integrate_box_1d, _F_stats_gaussian_kde_integrate_box, _F_stats_gaussian_kde_integrate_gaussian, _F_stats_gaussian_kde_integrate_kde, _F_stats_gaussian_kde_resample, _F_stats_gaussian_kde_covariance_factor, _F_stats_gaussian_kde_inv_cov, _F_stats_gaussian_kde_n, _F_stats_gaussian_kde_scotts_factor, _F_stats_gaussian_kde_silverman_factor, _F_stats_sobol_indices, _F_stats_sobol_indices_bootstrap, _F_stats_ksone_pdf, _F_stats_ksone_logpdf, _F_stats_ksone_cdf, _F_stats_ksone_logcdf, _F_stats_ksone_sf, _F_stats_ksone_logsf, _F_stats_ksone_ppf, _F_stats_ksone_isf, _F_stats_ksone_mean, _F_stats_ksone_var, _F_stats_ksone_std, _F_stats_ksone_median, _F_stats_ksone_support, _F_stats_ksone_interval, _F_stats_ksone_stats, _F_stats_ksone_moment, _F_stats_ksone_entropy, _F_stats_ksone_expect, _F_stats_ksone_rvs, _F_stats_ksone_fit, _F_stats_ksone_nnlf, _F_stats_kstwo_pdf, _F_stats_kstwo_logpdf, _F_stats_kstwo_cdf, _F_stats_kstwo_logcdf, _F_stats_kstwo_sf, _F_stats_kstwo_logsf, _F_stats_kstwo_ppf, _F_stats_kstwo_isf, _F_stats_kstwo_mean, _F_stats_kstwo_var, _F_stats_kstwo_std, _F_stats_kstwo_median, _F_stats_kstwo_support, _F_stats_kstwo_interval, _F_stats_kstwo_stats, _F_stats_kstwo_moment, _F_stats_kstwo_entropy, _F_stats_kstwo_expect, _F_stats_kstwo_rvs, _F_stats_kstwo_fit, _F_stats_kstwo_nnlf, _F_stats_kstwobign_pdf, _F_stats_kstwobign_logpdf, _F_stats_kstwobign_cdf, _F_stats_kstwobign_logcdf, _F_stats_kstwobign_sf, _F_stats_kstwobign_logsf, _F_stats_kstwobign_ppf, _F_stats_kstwobign_isf, _F_stats_kstwobign_mean, _F_stats_kstwobign_var, _F_stats_kstwobign_std, _F_stats_kstwobign_median, _F_stats_kstwobign_support, _F_stats_kstwobign_interval, _F_stats_kstwobign_stats, _F_stats_kstwobign_moment, _F_stats_kstwobign_entropy, _F_stats_kstwobign_expect, _F_stats_kstwobign_rvs, _F_stats_kstwobign_fit, _F_stats_kstwobign_nnlf, _F_stats_landau_pdf, _F_stats_landau_logpdf, _F_stats_landau_cdf, _F_stats_landau_logcdf, _F_stats_landau_sf, _F_stats_landau_logsf, _F_stats_landau_ppf, _F_stats_landau_isf, _F_stats_landau_mean, _F_stats_landau_var, _F_stats_landau_std, _F_stats_landau_median, _F_stats_landau_support, _F_stats_landau_interval, _F_stats_landau_stats, _F_stats_landau_moment, _F_stats_landau_entropy, _F_stats_landau_expect, _F_stats_landau_rvs, _F_stats_landau_fit, _F_stats_landau_nnlf, _F_stats_laplace_pdf, _F_stats_laplace_logpdf, _F_stats_laplace_cdf, _F_stats_laplace_logcdf, _F_stats_laplace_sf, _F_stats_laplace_logsf, _F_stats_laplace_ppf, _F_stats_laplace_isf, _F_stats_laplace_mean, _F_stats_laplace_var, _F_stats_laplace_std, _F_stats_laplace_median, _F_stats_laplace_support, _F_stats_laplace_interval, _F_stats_laplace_stats, _F_stats_laplace_moment, _F_stats_laplace_entropy, _F_stats_laplace_expect, _F_stats_laplace_rvs, _F_stats_laplace_asymmetric_pdf, _F_stats_laplace_asymmetric_logpdf, _F_stats_laplace_asymmetric_cdf, _F_stats_laplace_asymmetric_logcdf, _F_stats_laplace_asymmetric_sf, _F_stats_laplace_asymmetric_logsf, _F_stats_laplace_asymmetric_ppf, _F_stats_laplace_asymmetric_isf, _F_stats_laplace_asymmetric_mean, _F_stats_laplace_asymmetric_var, _F_stats_laplace_asymmetric_std, _F_stats_laplace_asymmetric_median, _F_stats_laplace_asymmetric_support, _F_stats_laplace_asymmetric_interval, _F_stats_laplace_asymmetric_stats, _F_stats_laplace_asymmetric_moment, _F_stats_laplace_asymmetric_entropy, _F_stats_laplace_asymmetric_expect, _F_stats_laplace_asymmetric_rvs, _F_stats_laplace_asymmetric_fit, _F_stats_laplace_asymmetric_nnlf, _F_stats_laplace_fit, _F_stats_laplace_nnlf, _F_stats_levy_pdf, _F_stats_levy_logpdf, _F_stats_levy_cdf, _F_stats_levy_logcdf, _F_stats_levy_sf, _F_stats_levy_logsf, _F_stats_levy_ppf, _F_stats_levy_isf, _F_stats_levy_mean, _F_stats_levy_var, _F_stats_levy_std, _F_stats_levy_median, _F_stats_levy_support, _F_stats_levy_interval, _F_stats_levy_stats, _F_stats_levy_moment, _F_stats_levy_entropy, _F_stats_levy_expect, _F_stats_levy_rvs, _F_stats_levy_fit, _F_stats_levy_nnlf, _F_stats_levy_l_pdf, _F_stats_levy_l_logpdf, _F_stats_levy_l_cdf, _F_stats_levy_l_logcdf, _F_stats_levy_l_sf, _F_stats_levy_l_logsf, _F_stats_levy_l_ppf, _F_stats_levy_l_isf, _F_stats_levy_l_mean, _F_stats_levy_l_var, _F_stats_levy_l_std, _F_stats_levy_l_median, _F_stats_levy_l_support, _F_stats_levy_l_interval, _F_stats_levy_l_stats, _F_stats_levy_l_moment, _F_stats_levy_l_entropy, _F_stats_levy_l_expect, _F_stats_levy_l_rvs, _F_stats_levy_l_fit, _F_stats_levy_l_nnlf, _F_stats_levy_stable_pdf, _F_stats_levy_stable_logpdf, _F_stats_levy_stable_cdf, _F_stats_levy_stable_logcdf, _F_stats_levy_stable_sf, _F_stats_levy_stable_logsf, _F_stats_levy_stable_ppf, _F_stats_levy_stable_isf, _F_stats_levy_stable_mean, _F_stats_levy_stable_var, _F_stats_levy_stable_std, _F_stats_levy_stable_median, _F_stats_levy_stable_support, _F_stats_levy_stable_interval, _F_stats_levy_stable_stats, _F_stats_levy_stable_moment, _F_stats_levy_stable_entropy, _F_stats_levy_stable_expect, _F_stats_levy_stable_rvs, _F_stats_levy_stable_fit, _F_stats_levy_stable_nnlf, _F_stats_loggamma_pdf, _F_stats_loggamma_logpdf, _F_stats_loggamma_cdf, _F_stats_loggamma_logcdf, _F_stats_loggamma_sf, _F_stats_loggamma_logsf, _F_stats_loggamma_ppf, _F_stats_loggamma_isf, _F_stats_loggamma_mean, _F_stats_loggamma_var, _F_stats_loggamma_std, _F_stats_loggamma_median, _F_stats_loggamma_support, _F_stats_loggamma_interval, _F_stats_loggamma_stats, _F_stats_loggamma_moment, _F_stats_loggamma_entropy, _F_stats_loggamma_expect, _F_stats_loggamma_rvs, _F_stats_loggamma_fit, _F_stats_loggamma_nnlf, _F_stats_logistic_pdf, _F_stats_logistic_logpdf, _F_stats_logistic_cdf, _F_stats_logistic_logcdf, _F_stats_logistic_sf, _F_stats_logistic_logsf, _F_stats_logistic_ppf, _F_stats_logistic_isf, _F_stats_logistic_mean, _F_stats_logistic_var, _F_stats_logistic_std, _F_stats_logistic_median, _F_stats_logistic_support, _F_stats_logistic_interval, _F_stats_logistic_stats, _F_stats_logistic_moment, _F_stats_logistic_entropy, _F_stats_logistic_expect, _F_stats_logistic_rvs, _F_stats_logistic_fit, _F_stats_logistic_nnlf, _F_stats_loglaplace_pdf, _F_stats_loglaplace_logpdf, _F_stats_loglaplace_cdf, _F_stats_loglaplace_logcdf, _F_stats_loglaplace_sf, _F_stats_loglaplace_logsf, _F_stats_loglaplace_ppf, _F_stats_loglaplace_isf, _F_stats_loglaplace_mean, _F_stats_loglaplace_var, _F_stats_loglaplace_std, _F_stats_loglaplace_median, _F_stats_loglaplace_support, _F_stats_loglaplace_interval, _F_stats_loglaplace_stats, _F_stats_loglaplace_moment, _F_stats_loglaplace_entropy, _F_stats_loglaplace_expect, _F_stats_loglaplace_rvs, _F_stats_loglaplace_fit, _F_stats_loglaplace_nnlf, _F_stats_lognorm_pdf, _F_stats_lognorm_logpdf, _F_stats_lognorm_cdf, _F_stats_lognorm_logcdf, _F_stats_lognorm_sf, _F_stats_lognorm_logsf, _F_stats_lognorm_ppf, _F_stats_lognorm_isf, _F_stats_lognorm_mean, _F_stats_lognorm_var, _F_stats_lognorm_std, _F_stats_lognorm_median, _F_stats_lognorm_support, _F_stats_lognorm_interval, _F_stats_lognorm_stats, _F_stats_lognorm_moment, _F_stats_lognorm_entropy, _F_stats_lognorm_expect, _F_stats_lognorm_rvs, _F_stats_lognorm_fit, _F_stats_lognorm_nnlf, _F_stats_logser_pmf, _F_stats_logser_logpmf, _F_stats_logser_cdf, _F_stats_logser_sf, _F_stats_logser_ppf, _F_stats_logser_mean, _F_stats_logser_var, _F_stats_logser_std, _F_stats_logser_stats, _F_stats_loguniform_pdf, _F_stats_loguniform_logpdf, _F_stats_loguniform_cdf, _F_stats_loguniform_logcdf, _F_stats_loguniform_sf, _F_stats_loguniform_logsf, _F_stats_loguniform_ppf, _F_stats_loguniform_isf, _F_stats_loguniform_mean, _F_stats_loguniform_var, _F_stats_loguniform_std, _F_stats_loguniform_median, _F_stats_loguniform_support, _F_stats_loguniform_interval, _F_stats_loguniform_stats, _F_stats_loguniform_moment, _F_stats_loguniform_entropy, _F_stats_loguniform_expect, _F_stats_loguniform_rvs, _F_stats_loguniform_fit, _F_stats_loguniform_nnlf, _F_stats_lomax_pdf, _F_stats_lomax_logpdf, _F_stats_lomax_cdf, _F_stats_lomax_logcdf, _F_stats_lomax_sf, _F_stats_lomax_logsf, _F_stats_lomax_ppf, _F_stats_lomax_isf, _F_stats_lomax_mean, _F_stats_lomax_var, _F_stats_lomax_std, _F_stats_lomax_median, _F_stats_lomax_support, _F_stats_lomax_interval, _F_stats_lomax_stats, _F_stats_lomax_moment, _F_stats_lomax_entropy, _F_stats_lomax_expect, _F_stats_lomax_rvs, _F_stats_lomax_fit, _F_stats_lomax_nnlf, _F_stats_matrix_normal_pdf, _F_stats_matrix_normal_logpdf, _F_stats_matrix_normal_rvs, _F_stats_matrix_normal_entropy, _F_stats_matrix_t_pdf, _F_stats_matrix_t_logpdf, _F_stats_matrix_t_rvs, _F_stats_maxwell_pdf, _F_stats_maxwell_logpdf, _F_stats_maxwell_cdf, _F_stats_maxwell_logcdf, _F_stats_maxwell_sf, _F_stats_maxwell_logsf, _F_stats_maxwell_ppf, _F_stats_maxwell_isf, _F_stats_maxwell_mean, _F_stats_maxwell_var, _F_stats_maxwell_std, _F_stats_maxwell_median, _F_stats_maxwell_support, _F_stats_maxwell_interval, _F_stats_maxwell_stats, _F_stats_maxwell_moment, _F_stats_maxwell_entropy, _F_stats_maxwell_expect, _F_stats_maxwell_rvs, _F_stats_maxwell_fit, _F_stats_maxwell_nnlf, _F_stats_mielke_pdf, _F_stats_mielke_logpdf, _F_stats_mielke_cdf, _F_stats_mielke_logcdf, _F_stats_mielke_sf, _F_stats_mielke_logsf, _F_stats_mielke_ppf, _F_stats_mielke_isf, _F_stats_mielke_mean, _F_stats_mielke_var, _F_stats_mielke_std, _F_stats_mielke_median, _F_stats_mielke_support, _F_stats_mielke_interval, _F_stats_mielke_stats, _F_stats_mielke_moment, _F_stats_mielke_entropy, _F_stats_mielke_expect, _F_stats_mielke_rvs, _F_stats_mielke_fit, _F_stats_mielke_nnlf, _F_stats_moyal_pdf, _F_stats_moyal_logpdf, _F_stats_moyal_cdf, _F_stats_moyal_logcdf, _F_stats_moyal_sf, _F_stats_moyal_logsf, _F_stats_moyal_ppf, _F_stats_moyal_isf, _F_stats_moyal_mean, _F_stats_moyal_var, _F_stats_moyal_std, _F_stats_moyal_median, _F_stats_moyal_support, _F_stats_moyal_interval, _F_stats_moyal_stats, _F_stats_moyal_moment, _F_stats_moyal_entropy, _F_stats_moyal_expect, _F_stats_moyal_rvs, _F_stats_moyal_fit, _F_stats_moyal_nnlf, _F_stats_multinomial_pmf, _F_stats_multinomial_logpmf, _F_stats_multinomial_rvs, _F_stats_multinomial_entropy, _F_stats_multinomial_mean, _F_stats_multinomial_cov, _F_stats_tukey_hsd, _F_stats_dunnett, _F_stats_tukey_hsd_confidence_interval, _F_stats_dunnett_confidence_interval, _F_stats_multivariate_hypergeom_pmf, _F_stats_multivariate_hypergeom_logpmf, _F_stats_multivariate_hypergeom_rvs, _F_stats_multivariate_hypergeom_mean, _F_stats_multivariate_hypergeom_var, _F_stats_multivariate_hypergeom_cov, _F_stats_multivariate_normal_pdf, _F_stats_multivariate_normal_logpdf, _F_stats_multivariate_normal_cdf, _F_stats_multivariate_normal_rvs, _F_stats_multivariate_normal_entropy, _F_stats_multivariate_t_pdf, _F_stats_multivariate_t_logpdf, _F_stats_multivariate_t_cdf, _F_stats_multivariate_t_rvs, _F_stats_multivariate_t_entropy, _F_stats_nakagami_pdf, _F_stats_nakagami_logpdf, _F_stats_nakagami_cdf, _F_stats_nakagami_logcdf, _F_stats_nakagami_sf, _F_stats_nakagami_logsf, _F_stats_nakagami_ppf, _F_stats_nakagami_isf, _F_stats_nakagami_mean, _F_stats_nakagami_var, _F_stats_nakagami_std, _F_stats_nakagami_median, _F_stats_nakagami_support, _F_stats_nakagami_interval, _F_stats_nakagami_stats, _F_stats_nakagami_moment, _F_stats_nakagami_entropy, _F_stats_nakagami_expect, _F_stats_nakagami_rvs, _F_stats_nakagami_fit, _F_stats_nakagami_nnlf, _F_stats_nbinom_pmf, _F_stats_nbinom_logpmf, _F_stats_nbinom_cdf, _F_stats_nbinom_sf, _F_stats_nbinom_ppf, _F_stats_nbinom_mean, _F_stats_nbinom_var, _F_stats_nbinom_std, _F_stats_nbinom_stats, _F_stats_ncf_pdf, _F_stats_ncf_logpdf, _F_stats_ncf_cdf, _F_stats_ncf_logcdf, _F_stats_ncf_sf, _F_stats_ncf_logsf, _F_stats_ncf_ppf, _F_stats_ncf_isf, _F_stats_ncf_mean, _F_stats_ncf_var, _F_stats_ncf_std, _F_stats_ncf_median, _F_stats_ncf_support, _F_stats_ncf_interval, _F_stats_ncf_stats, _F_stats_ncf_moment, _F_stats_ncf_entropy, _F_stats_ncf_expect, _F_stats_ncf_rvs, _F_stats_ncf_fit, _F_stats_ncf_nnlf, _F_stats_nchypergeom_fisher_pmf, _F_stats_nchypergeom_fisher_logpmf, _F_stats_nchypergeom_fisher_cdf, _F_stats_nchypergeom_fisher_sf, _F_stats_nchypergeom_fisher_ppf, _F_stats_nchypergeom_fisher_mean, _F_stats_nchypergeom_fisher_var, _F_stats_nchypergeom_fisher_std, _F_stats_nchypergeom_fisher_stats, _F_stats_nchypergeom_wallenius_pmf, _F_stats_nchypergeom_wallenius_logpmf, _F_stats_nchypergeom_wallenius_cdf, _F_stats_nchypergeom_wallenius_sf, _F_stats_nchypergeom_wallenius_ppf, _F_stats_nchypergeom_wallenius_mean, _F_stats_nchypergeom_wallenius_var, _F_stats_nchypergeom_wallenius_std, _F_stats_nchypergeom_wallenius_stats, _F_stats_nct_pdf, _F_stats_nct_logpdf, _F_stats_nct_cdf, _F_stats_nct_logcdf, _F_stats_nct_sf, _F_stats_nct_logsf, _F_stats_nct_ppf, _F_stats_nct_isf, _F_stats_nct_mean, _F_stats_nct_var, _F_stats_nct_std, _F_stats_nct_median, _F_stats_nct_support, _F_stats_nct_interval, _F_stats_nct_stats, _F_stats_nct_moment, _F_stats_nct_entropy, _F_stats_nct_expect, _F_stats_nct_rvs, _F_stats_nct_fit, _F_stats_nct_nnlf, _F_stats_ncx2_pdf, _F_stats_ncx2_logpdf, _F_stats_ncx2_cdf, _F_stats_ncx2_logcdf, _F_stats_ncx2_sf, _F_stats_ncx2_logsf, _F_stats_ncx2_ppf, _F_stats_ncx2_isf, _F_stats_ncx2_mean, _F_stats_ncx2_var, _F_stats_ncx2_std, _F_stats_ncx2_median, _F_stats_ncx2_support, _F_stats_ncx2_interval, _F_stats_ncx2_stats, _F_stats_ncx2_moment, _F_stats_ncx2_entropy, _F_stats_ncx2_expect, _F_stats_ncx2_rvs, _F_stats_ncx2_fit, _F_stats_ncx2_nnlf, _F_stats_nhypergeom_pmf, _F_stats_nhypergeom_logpmf, _F_stats_nhypergeom_cdf, _F_stats_nhypergeom_sf, _F_stats_nhypergeom_ppf, _F_stats_nhypergeom_mean, _F_stats_nhypergeom_var, _F_stats_nhypergeom_std, _F_stats_nhypergeom_stats, _F_stats_norm_cdf, _F_stats_norm_sf, _F_stats_norm_logcdf, _F_stats_norm_logsf, _F_stats_norm_ppf, _F_stats_norm_isf, _F_stats_norm_pdf, _F_stats_norm_logpdf, _F_stats_norm_fit, _F_stats_norm_nnlf, _F_stats_norm_mean, _F_stats_norm_var, _F_stats_norm_std, _F_stats_norm_median, _F_stats_norm_support, _F_stats_norm_interval, _F_stats_norm_stats, _F_stats_norm_moment, _F_stats_norm_entropy, _F_stats_norm_expect, _F_stats_norm_rvs, _F_stats_normal_inverse_gamma_pdf, _F_stats_normal_inverse_gamma_logpdf, _F_stats_normal_inverse_gamma_mean, _F_stats_normal_inverse_gamma_var, _F_stats_normal_inverse_gamma_rvs, _F_stats_norminvgauss_pdf, _F_stats_norminvgauss_logpdf, _F_stats_norminvgauss_cdf, _F_stats_norminvgauss_logcdf, _F_stats_norminvgauss_sf, _F_stats_norminvgauss_logsf, _F_stats_norminvgauss_ppf, _F_stats_norminvgauss_isf, _F_stats_norminvgauss_mean, _F_stats_norminvgauss_var, _F_stats_norminvgauss_std, _F_stats_norminvgauss_median, _F_stats_norminvgauss_support, _F_stats_norminvgauss_interval, _F_stats_norminvgauss_stats, _F_stats_norminvgauss_moment, _F_stats_norminvgauss_entropy, _F_stats_norminvgauss_expect, _F_stats_norminvgauss_rvs, _F_stats_norminvgauss_fit, _F_stats_norminvgauss_nnlf, _F_stats_quantile, _F_stats_estimated_cdf, _F_stats_spearmanrho, _F_stats_bws_test, _F_stats_monte_carlo_test, _F_stats_power, _F_stats_multiscale_graphcorr, _F_stats_fit, _F_stats_fit_nllf, _F_stats_distribution_pdf, _F_stats_distribution_logpdf, _F_stats_distribution_pmf, _F_stats_distribution_logpmf, _F_stats_distribution_cdf, _F_stats_distribution_logcdf, _F_stats_distribution_ccdf, _F_stats_distribution_logccdf, _F_stats_distribution_icdf, _F_stats_distribution_ilogcdf, _F_stats_distribution_iccdf, _F_stats_distribution_ilogccdf, _F_stats_distribution_mode, _F_stats_distribution_median, _F_stats_distribution_mean, _F_stats_distribution_variance, _F_stats_distribution_standard_deviation, _F_stats_distribution_skewness, _F_stats_distribution_kurtosis, _F_stats_distribution_moment, _F_stats_distribution_entropy, _F_stats_distribution_logentropy, _F_stats_distribution_support, _F_stats_distribution_sample, _F_stats_distribution_stats, _F_stats_distribution_interval, _F_stats_distribution_expect, _F_stats_distribution_rvs, _F_stats_normal_distribution, _F_stats_uniform_distribution, _F_stats_logistic_distribution, _F_stats_binomial_distribution, _F_stats_make_distribution, _F_stats_mixture_distribution, _F_stats_histogram_distribution, _F_stats_discrete_distribution, _F_stats_censored_data, _F_stats_right_censored, _F_stats_left_censored, _F_stats_interval_censored, _F_stats_num_censored, _F_stats_truncate, _F_stats_order_statistic, _F_stats_abs, _F_stats_exp, _F_stats_log, _F_stats_distribution_add, _F_stats_distribution_subtract, _F_stats_distribution_subtract_from, _F_stats_distribution_multiply, _F_stats_distribution_divide, _F_stats_distribution_divide_into, _F_stats_distribution_negative, _F_stats_distribution_power, _F_stats_distribution_power_of, _F_stats_ortho_group_rvs, _F_stats_ttest_ind_from_stats, _F_stats_quantile_test, _F_stats_median_test, _F_stats_brunnermunzel, _F_stats_mood, _F_stats_ansari, _F_stats_linregress, _F_stats_pointbiserialr, _F_stats_theilslopes, _F_stats_siegelslopes, _F_stats_pareto_pdf, _F_stats_pareto_logpdf, _F_stats_pareto_cdf, _F_stats_pareto_logcdf, _F_stats_pareto_sf, _F_stats_pareto_logsf, _F_stats_pareto_ppf, _F_stats_pareto_isf, _F_stats_pareto_mean, _F_stats_pareto_var, _F_stats_pareto_std, _F_stats_pareto_median, _F_stats_pareto_support, _F_stats_pareto_interval, _F_stats_pareto_stats, _F_stats_pareto_moment, _F_stats_pareto_entropy, _F_stats_pareto_expect, _F_stats_pareto_rvs, _F_stats_pareto_fit, _F_stats_pareto_nnlf, _F_stats_pearson3_pdf, _F_stats_pearson3_logpdf, _F_stats_pearson3_cdf, _F_stats_pearson3_logcdf, _F_stats_pearson3_sf, _F_stats_pearson3_logsf, _F_stats_pearson3_ppf, _F_stats_pearson3_isf, _F_stats_pearson3_mean, _F_stats_pearson3_var, _F_stats_pearson3_std, _F_stats_pearson3_median, _F_stats_pearson3_support, _F_stats_pearson3_interval, _F_stats_pearson3_stats, _F_stats_pearson3_moment, _F_stats_pearson3_entropy, _F_stats_pearson3_expect, _F_stats_pearson3_rvs, _F_stats_pearson3_fit, _F_stats_pearson3_nnlf, _F_stats_planck_pmf, _F_stats_planck_logpmf, _F_stats_planck_cdf, _F_stats_planck_sf, _F_stats_planck_ppf, _F_stats_planck_mean, _F_stats_planck_var, _F_stats_planck_std, _F_stats_planck_stats, _F_stats_poisson_pmf, _F_stats_poisson_logpmf, _F_stats_poisson_cdf, _F_stats_poisson_sf, _F_stats_poisson_ppf, _F_stats_poisson_binom_pmf, _F_stats_poisson_binom_logpmf, _F_stats_poisson_binom_cdf, _F_stats_poisson_binom_sf, _F_stats_poisson_binom_ppf, _F_stats_poisson_binom_mean, _F_stats_poisson_binom_var, _F_stats_poisson_binom_std, _F_stats_poisson_binom_stats, _F_stats_poisson_mean, _F_stats_poisson_var, _F_stats_poisson_std, _F_stats_poisson_stats, _F_stats_powerlaw_pdf, _F_stats_powerlaw_logpdf, _F_stats_powerlaw_cdf, _F_stats_powerlaw_logcdf, _F_stats_powerlaw_sf, _F_stats_powerlaw_logsf, _F_stats_powerlaw_ppf, _F_stats_powerlaw_isf, _F_stats_powerlaw_mean, _F_stats_powerlaw_var, _F_stats_powerlaw_std, _F_stats_powerlaw_median, _F_stats_powerlaw_support, _F_stats_powerlaw_interval, _F_stats_powerlaw_stats, _F_stats_powerlaw_moment, _F_stats_powerlaw_entropy, _F_stats_powerlaw_expect, _F_stats_powerlaw_rvs, _F_stats_powerlaw_fit, _F_stats_powerlaw_nnlf, _F_stats_powerlognorm_pdf, _F_stats_powerlognorm_logpdf, _F_stats_powerlognorm_cdf, _F_stats_powerlognorm_logcdf, _F_stats_powerlognorm_sf, _F_stats_powerlognorm_logsf, _F_stats_powerlognorm_ppf, _F_stats_powerlognorm_isf, _F_stats_powerlognorm_mean, _F_stats_powerlognorm_var, _F_stats_powerlognorm_std, _F_stats_powerlognorm_median, _F_stats_powerlognorm_support, _F_stats_powerlognorm_interval, _F_stats_powerlognorm_stats, _F_stats_powerlognorm_moment, _F_stats_powerlognorm_entropy, _F_stats_powerlognorm_expect, _F_stats_powerlognorm_rvs, _F_stats_powerlognorm_fit, _F_stats_powerlognorm_nnlf, _F_stats_powernorm_pdf, _F_stats_powernorm_logpdf, _F_stats_powernorm_cdf, _F_stats_powernorm_logcdf, _F_stats_powernorm_sf, _F_stats_powernorm_logsf, _F_stats_powernorm_ppf, _F_stats_powernorm_isf, _F_stats_powernorm_mean, _F_stats_powernorm_var, _F_stats_powernorm_std, _F_stats_powernorm_median, _F_stats_powernorm_support, _F_stats_powernorm_interval, _F_stats_powernorm_stats, _F_stats_powernorm_moment, _F_stats_powernorm_entropy, _F_stats_powernorm_expect, _F_stats_powernorm_rvs, _F_stats_powernorm_fit, _F_stats_powernorm_nnlf, _F_stats_qmc_scale, _F_stats_qmc_discrepancy, _F_stats_qmc_update_discrepancy, _F_stats_qmc_geometric_discrepancy, _F_stats_randint_pmf, _F_stats_randint_logpmf, _F_stats_randint_cdf, _F_stats_randint_sf, _F_stats_randint_ppf, _F_stats_randint_mean, _F_stats_randint_var, _F_stats_randint_std, _F_stats_randint_stats, _F_stats_random_correlation_rvs, _F_stats_random_table_pmf, _F_stats_random_table_logpmf, _F_stats_random_table_mean, _F_stats_random_table_rvs, _F_stats_page_trend_test, _F_stats_weightedtau, _F_stats_chatterjeexi, _F_stats_somersd, _F_stats_quantile_test_confidence_interval, _F_stats_rayleigh_pdf, _F_stats_rayleigh_logpdf, _F_stats_rayleigh_cdf, _F_stats_rayleigh_logcdf, _F_stats_rayleigh_sf, _F_stats_rayleigh_logsf, _F_stats_rayleigh_ppf, _F_stats_rayleigh_isf, _F_stats_rayleigh_mean, _F_stats_rayleigh_var, _F_stats_rayleigh_std, _F_stats_rayleigh_median, _F_stats_rayleigh_support, _F_stats_rayleigh_interval, _F_stats_rayleigh_stats, _F_stats_rayleigh_moment, _F_stats_rayleigh_entropy, _F_stats_rayleigh_expect, _F_stats_rayleigh_rvs, _F_stats_rayleigh_fit, _F_stats_rayleigh_nnlf, _F_stats_rdist_pdf, _F_stats_rdist_logpdf, _F_stats_rdist_cdf, _F_stats_rdist_logcdf, _F_stats_rdist_sf, _F_stats_rdist_logsf, _F_stats_rdist_ppf, _F_stats_rdist_isf, _F_stats_rdist_mean, _F_stats_rdist_var, _F_stats_rdist_std, _F_stats_rdist_median, _F_stats_rdist_support, _F_stats_rdist_interval, _F_stats_rdist_stats, _F_stats_rdist_moment, _F_stats_rdist_entropy, _F_stats_rdist_expect, _F_stats_rdist_rvs, _F_stats_rdist_fit, _F_stats_rdist_nnlf, _F_stats_recipinvgauss_pdf, _F_stats_recipinvgauss_logpdf, _F_stats_recipinvgauss_cdf, _F_stats_recipinvgauss_logcdf, _F_stats_recipinvgauss_sf, _F_stats_recipinvgauss_logsf, _F_stats_recipinvgauss_ppf, _F_stats_recipinvgauss_isf, _F_stats_recipinvgauss_mean, _F_stats_recipinvgauss_var, _F_stats_recipinvgauss_std, _F_stats_recipinvgauss_median, _F_stats_recipinvgauss_support, _F_stats_recipinvgauss_interval, _F_stats_recipinvgauss_stats, _F_stats_recipinvgauss_moment, _F_stats_recipinvgauss_entropy, _F_stats_recipinvgauss_expect, _F_stats_recipinvgauss_rvs, _F_stats_recipinvgauss_fit, _F_stats_recipinvgauss_nnlf, _F_stats_rel_breitwigner_pdf, _F_stats_rel_breitwigner_logpdf, _F_stats_rel_breitwigner_cdf, _F_stats_rel_breitwigner_logcdf, _F_stats_rel_breitwigner_sf, _F_stats_rel_breitwigner_logsf, _F_stats_rel_breitwigner_ppf, _F_stats_rel_breitwigner_isf, _F_stats_rel_breitwigner_mean, _F_stats_rel_breitwigner_var, _F_stats_rel_breitwigner_std, _F_stats_rel_breitwigner_median, _F_stats_rel_breitwigner_support, _F_stats_rel_breitwigner_interval, _F_stats_rel_breitwigner_stats, _F_stats_rel_breitwigner_moment, _F_stats_rel_breitwigner_entropy, _F_stats_rel_breitwigner_expect, _F_stats_rel_breitwigner_rvs, _F_stats_rel_breitwigner_fit, _F_stats_rel_breitwigner_nnlf, _F_stats_bootstrap, _F_stats_permutation_test, _F_stats_rice_pdf, _F_stats_rice_logpdf, _F_stats_rice_cdf, _F_stats_rice_logcdf, _F_stats_rice_sf, _F_stats_rice_logsf, _F_stats_rice_ppf, _F_stats_rice_isf, _F_stats_rice_mean, _F_stats_rice_var, _F_stats_rice_std, _F_stats_rice_median, _F_stats_rice_support, _F_stats_rice_interval, _F_stats_rice_stats, _F_stats_rice_moment, _F_stats_rice_entropy, _F_stats_rice_expect, _F_stats_rice_rvs, _F_stats_rice_fit, _F_stats_rice_nnlf, _F_stats_semicircular_pdf, _F_stats_semicircular_logpdf, _F_stats_semicircular_cdf, _F_stats_semicircular_logcdf, _F_stats_semicircular_sf, _F_stats_semicircular_logsf, _F_stats_semicircular_ppf, _F_stats_semicircular_isf, _F_stats_semicircular_mean, _F_stats_semicircular_var, _F_stats_semicircular_std, _F_stats_semicircular_median, _F_stats_semicircular_support, _F_stats_semicircular_interval, _F_stats_semicircular_stats, _F_stats_semicircular_moment, _F_stats_semicircular_entropy, _F_stats_semicircular_expect, _F_stats_semicircular_rvs, _F_stats_semicircular_fit, _F_stats_semicircular_nnlf, _F_stats_chisquare, _F_stats_power_divergence, _F_stats_combine_pvalues, _F_stats_entropy, _F_stats_differential_entropy, _F_stats_wasserstein_distance, _F_stats_wasserstein_distance_nd, _F_stats_energy_distance, _F_stats_percentileofscore, _F_stats_tiecorrect, _F_stats_skellam_pmf, _F_stats_skellam_logpmf, _F_stats_skellam_cdf, _F_stats_skellam_sf, _F_stats_skellam_ppf, _F_stats_skellam_mean, _F_stats_skellam_var, _F_stats_skellam_std, _F_stats_skellam_stats, _F_stats_skewcauchy_pdf, _F_stats_skewcauchy_logpdf, _F_stats_skewcauchy_cdf, _F_stats_skewcauchy_logcdf, _F_stats_skewcauchy_sf, _F_stats_skewcauchy_logsf, _F_stats_skewcauchy_ppf, _F_stats_skewcauchy_isf, _F_stats_skewcauchy_mean, _F_stats_skewcauchy_var, _F_stats_skewcauchy_std, _F_stats_skewcauchy_median, _F_stats_skewcauchy_support, _F_stats_skewcauchy_interval, _F_stats_skewcauchy_stats, _F_stats_skewcauchy_moment, _F_stats_skewcauchy_entropy, _F_stats_skewcauchy_expect, _F_stats_skewcauchy_rvs, _F_stats_skewcauchy_fit, _F_stats_skewcauchy_nnlf, _F_stats_skewnorm_pdf, _F_stats_skewnorm_logpdf, _F_stats_skewnorm_cdf, _F_stats_skewnorm_logcdf, _F_stats_skewnorm_sf, _F_stats_skewnorm_logsf, _F_stats_skewnorm_ppf, _F_stats_skewnorm_isf, _F_stats_skewnorm_mean, _F_stats_skewnorm_var, _F_stats_skewnorm_std, _F_stats_skewnorm_median, _F_stats_skewnorm_support, _F_stats_skewnorm_interval, _F_stats_skewnorm_stats, _F_stats_skewnorm_moment, _F_stats_skewnorm_entropy, _F_stats_skewnorm_expect, _F_stats_skewnorm_rvs, _F_stats_skewnorm_fit, _F_stats_skewnorm_nnlf, _F_stats_special_ortho_group_rvs, _F_stats_studentized_range_pdf, _F_stats_studentized_range_logpdf, _F_stats_studentized_range_cdf, _F_stats_studentized_range_logcdf, _F_stats_studentized_range_sf, _F_stats_studentized_range_logsf, _F_stats_studentized_range_ppf, _F_stats_studentized_range_isf, _F_stats_studentized_range_mean, _F_stats_studentized_range_var, _F_stats_studentized_range_std, _F_stats_studentized_range_median, _F_stats_studentized_range_support, _F_stats_studentized_range_interval, _F_stats_studentized_range_stats, _F_stats_studentized_range_moment, _F_stats_studentized_range_entropy, _F_stats_studentized_range_expect, _F_stats_studentized_range_rvs, _F_stats_studentized_range_fit, _F_stats_studentized_range_nnlf, _F_stats_gmean, _F_stats_hmean, _F_stats_pmean, _F_stats_tmean, _F_stats_tvar, _F_stats_tstd, _F_stats_tsem, _F_stats_tmin, _F_stats_tmax, _F_stats_moment, _F_stats_skew, _F_stats_kurtosis, _F_stats_variation, _F_stats_gstd, _F_stats_kstat, _F_stats_kstatvar, _F_stats_circmean, _F_stats_circvar, _F_stats_circstd, _F_stats_gzscore, _F_stats_zmap, _F_stats_mode, _F_stats_trim_mean, _F_stats_trimboth, _F_stats_trim1, _F_stats_median_abs_deviation, _F_stats_directional_stats, _F_stats_t_cdf, _F_stats_t_sf, _F_stats_t_logcdf, _F_stats_t_logsf, _F_stats_t_ppf, _F_stats_t_isf, _F_stats_t_pdf, _F_stats_t_logpdf, _F_stats_t_fit, _F_stats_t_nnlf, _F_stats_t_mean, _F_stats_t_var, _F_stats_t_std, _F_stats_t_median, _F_stats_t_support, _F_stats_t_interval, _F_stats_t_stats, _F_stats_t_moment, _F_stats_t_entropy, _F_stats_t_expect, _F_stats_t_rvs, _F_stats_kruskal, _F_stats_friedmanchisquare, _F_stats_alexandergovern, _F_stats_levene, _F_stats_bartlett, _F_stats_fligner, _F_stats_ks_1samp, _F_stats_kstest, _F_stats_shapiro, _F_stats_normaltest, _F_stats_skewtest, _F_stats_kurtosistest, _F_stats_jarque_bera, _F_stats_anderson, _F_stats_fisher_exact, _F_stats_barnard_exact, _F_stats_boschloo_exact, _F_stats_binomtest, _F_stats_binomtest_proportion_ci, _F_stats_boxcox, _F_stats_boxcox_llf, _F_stats_boxcox_normmax, _F_stats_boxcox_normplot, _F_stats_yeojohnson, _F_stats_yeojohnson_llf, _F_stats_yeojohnson_normmax, _F_stats_yeojohnson_normplot, _F_stats_probplot, _F_stats_ppcc_max, _F_stats_ppcc_plot, _F_stats_lmoment, _F_stats_expectile, _F_stats_bayes_mvs, _F_stats_mvsdist, _F_stats_obrientransform, _F_stats_sigmaclip, _F_stats_poisson_means_test, _F_stats_logrank, _F_stats_trapezoid_pdf, _F_stats_trapezoid_logpdf, _F_stats_trapezoid_cdf, _F_stats_trapezoid_logcdf, _F_stats_trapezoid_sf, _F_stats_trapezoid_logsf, _F_stats_trapezoid_ppf, _F_stats_trapezoid_isf, _F_stats_trapezoid_mean, _F_stats_trapezoid_var, _F_stats_trapezoid_std, _F_stats_trapezoid_median, _F_stats_trapezoid_support, _F_stats_trapezoid_interval, _F_stats_trapezoid_stats, _F_stats_trapezoid_moment, _F_stats_trapezoid_entropy, _F_stats_trapezoid_expect, _F_stats_trapezoid_rvs, _F_stats_trapezoid_fit, _F_stats_trapezoid_nnlf, _F_stats_triang_pdf, _F_stats_triang_logpdf, _F_stats_triang_cdf, _F_stats_triang_logcdf, _F_stats_triang_sf, _F_stats_triang_logsf, _F_stats_triang_ppf, _F_stats_triang_isf, _F_stats_triang_mean, _F_stats_triang_var, _F_stats_triang_std, _F_stats_triang_median, _F_stats_triang_support, _F_stats_triang_interval, _F_stats_triang_stats, _F_stats_triang_moment, _F_stats_triang_entropy, _F_stats_triang_expect, _F_stats_triang_rvs, _F_stats_triang_fit, _F_stats_triang_nnlf, _F_stats_truncexpon_pdf, _F_stats_truncexpon_logpdf, _F_stats_truncexpon_cdf, _F_stats_truncexpon_logcdf, _F_stats_truncexpon_sf, _F_stats_truncexpon_logsf, _F_stats_truncexpon_ppf, _F_stats_truncexpon_isf, _F_stats_truncexpon_mean, _F_stats_truncexpon_var, _F_stats_truncexpon_std, _F_stats_truncexpon_median, _F_stats_truncexpon_support, _F_stats_truncexpon_interval, _F_stats_truncexpon_stats, _F_stats_truncexpon_moment, _F_stats_truncexpon_entropy, _F_stats_truncexpon_expect, _F_stats_truncexpon_rvs, _F_stats_truncexpon_fit, _F_stats_truncexpon_nnlf, _F_stats_truncnorm_pdf, _F_stats_truncnorm_logpdf, _F_stats_truncnorm_cdf, _F_stats_truncnorm_logcdf, _F_stats_truncnorm_sf, _F_stats_truncnorm_logsf, _F_stats_truncnorm_ppf, _F_stats_truncnorm_isf, _F_stats_truncnorm_mean, _F_stats_truncnorm_var, _F_stats_truncnorm_std, _F_stats_truncnorm_median, _F_stats_truncnorm_support, _F_stats_truncnorm_interval, _F_stats_truncnorm_stats, _F_stats_truncnorm_moment, _F_stats_truncnorm_entropy, _F_stats_truncnorm_expect, _F_stats_truncnorm_rvs, _F_stats_truncnorm_fit, _F_stats_truncnorm_nnlf, _F_stats_truncpareto_pdf, _F_stats_truncpareto_logpdf, _F_stats_truncpareto_cdf, _F_stats_truncpareto_logcdf, _F_stats_truncpareto_sf, _F_stats_truncpareto_logsf, _F_stats_truncpareto_ppf, _F_stats_truncpareto_isf, _F_stats_truncpareto_mean, _F_stats_truncpareto_var, _F_stats_truncpareto_std, _F_stats_truncpareto_median, _F_stats_truncpareto_support, _F_stats_truncpareto_interval, _F_stats_truncpareto_stats, _F_stats_truncpareto_moment, _F_stats_truncpareto_entropy, _F_stats_truncpareto_expect, _F_stats_truncpareto_rvs, _F_stats_truncpareto_fit, _F_stats_truncpareto_nnlf, _F_stats_truncweibull_min_pdf, _F_stats_truncweibull_min_logpdf, _F_stats_truncweibull_min_cdf, _F_stats_truncweibull_min_logcdf, _F_stats_truncweibull_min_sf, _F_stats_truncweibull_min_logsf, _F_stats_truncweibull_min_ppf, _F_stats_truncweibull_min_isf, _F_stats_truncweibull_min_mean, _F_stats_truncweibull_min_var, _F_stats_truncweibull_min_std, _F_stats_truncweibull_min_median, _F_stats_truncweibull_min_support, _F_stats_truncweibull_min_interval, _F_stats_truncweibull_min_stats, _F_stats_truncweibull_min_moment, _F_stats_truncweibull_min_entropy, _F_stats_truncweibull_min_expect, _F_stats_truncweibull_min_rvs, _F_stats_truncweibull_min_fit, _F_stats_truncweibull_min_nnlf, _F_stats_tukeylambda_pdf, _F_stats_tukeylambda_logpdf, _F_stats_tukeylambda_cdf, _F_stats_tukeylambda_logcdf, _F_stats_tukeylambda_sf, _F_stats_tukeylambda_logsf, _F_stats_tukeylambda_ppf, _F_stats_tukeylambda_isf, _F_stats_tukeylambda_mean, _F_stats_tukeylambda_var, _F_stats_tukeylambda_std, _F_stats_tukeylambda_median, _F_stats_tukeylambda_support, _F_stats_tukeylambda_interval, _F_stats_tukeylambda_stats, _F_stats_tukeylambda_moment, _F_stats_tukeylambda_entropy, _F_stats_tukeylambda_expect, _F_stats_tukeylambda_rvs, _F_stats_tukeylambda_fit, _F_stats_tukeylambda_nnlf, _F_stats_uniform_pdf, _F_stats_uniform_logpdf, _F_stats_uniform_cdf, _F_stats_uniform_logcdf, _F_stats_uniform_sf, _F_stats_uniform_logsf, _F_stats_uniform_ppf, _F_stats_uniform_isf, _F_stats_uniform_mean, _F_stats_uniform_var, _F_stats_uniform_std, _F_stats_uniform_median, _F_stats_uniform_support, _F_stats_uniform_interval, _F_stats_uniform_stats, _F_stats_uniform_moment, _F_stats_uniform_entropy, _F_stats_uniform_expect, _F_stats_uniform_rvs, _F_stats_uniform_direction_rvs, _F_stats_uniform_fit, _F_stats_uniform_nnlf, _F_stats_unitary_group_rvs, _F_stats_vonmises_pdf, _F_stats_vonmises_logpdf, _F_stats_vonmises_cdf, _F_stats_vonmises_logcdf, _F_stats_vonmises_sf, _F_stats_vonmises_logsf, _F_stats_vonmises_ppf, _F_stats_vonmises_isf, _F_stats_vonmises_mean, _F_stats_vonmises_var, _F_stats_vonmises_std, _F_stats_vonmises_median, _F_stats_vonmises_support, _F_stats_vonmises_interval, _F_stats_vonmises_stats, _F_stats_vonmises_moment, _F_stats_vonmises_entropy, _F_stats_vonmises_expect, _F_stats_vonmises_rvs, _F_stats_vonmises_fisher_pdf, _F_stats_vonmises_fisher_logpdf, _F_stats_vonmises_fisher_rvs, _F_stats_vonmises_fisher_entropy, _F_stats_vonmises_fisher_fit, _F_stats_vonmises_fit, _F_stats_vonmises_nnlf, _F_stats_vonmises_line_pdf, _F_stats_vonmises_line_logpdf, _F_stats_vonmises_line_cdf, _F_stats_vonmises_line_logcdf, _F_stats_vonmises_line_sf, _F_stats_vonmises_line_logsf, _F_stats_vonmises_line_ppf, _F_stats_vonmises_line_isf, _F_stats_vonmises_line_mean, _F_stats_vonmises_line_var, _F_stats_vonmises_line_std, _F_stats_vonmises_line_median, _F_stats_vonmises_line_support, _F_stats_vonmises_line_interval, _F_stats_vonmises_line_stats, _F_stats_vonmises_line_moment, _F_stats_vonmises_line_entropy, _F_stats_vonmises_line_expect, _F_stats_vonmises_line_rvs, _F_stats_vonmises_line_fit, _F_stats_vonmises_line_nnlf, _F_stats_wald_pdf, _F_stats_wald_logpdf, _F_stats_wald_cdf, _F_stats_wald_logcdf, _F_stats_wald_sf, _F_stats_wald_logsf, _F_stats_wald_ppf, _F_stats_wald_isf, _F_stats_wald_mean, _F_stats_wald_var, _F_stats_wald_std, _F_stats_wald_median, _F_stats_wald_support, _F_stats_wald_interval, _F_stats_wald_stats, _F_stats_wald_moment, _F_stats_wald_entropy, _F_stats_wald_expect, _F_stats_wald_rvs, _F_stats_wald_fit, _F_stats_wald_nnlf, _F_stats_weibull_max_pdf, _F_stats_weibull_max_logpdf, _F_stats_weibull_max_cdf, _F_stats_weibull_max_logcdf, _F_stats_weibull_max_sf, _F_stats_weibull_max_logsf, _F_stats_weibull_max_ppf, _F_stats_weibull_max_isf, _F_stats_weibull_max_mean, _F_stats_weibull_max_var, _F_stats_weibull_max_std, _F_stats_weibull_max_median, _F_stats_weibull_max_support, _F_stats_weibull_max_interval, _F_stats_weibull_max_stats, _F_stats_weibull_max_moment, _F_stats_weibull_max_entropy, _F_stats_weibull_max_expect, _F_stats_weibull_max_rvs, _F_stats_weibull_max_fit, _F_stats_weibull_max_nnlf, _F_stats_weibull_min_pdf, _F_stats_weibull_min_logpdf, _F_stats_weibull_min_cdf, _F_stats_weibull_min_logcdf, _F_stats_weibull_min_sf, _F_stats_weibull_min_logsf, _F_stats_weibull_min_ppf, _F_stats_weibull_min_isf, _F_stats_weibull_min_mean, _F_stats_weibull_min_var, _F_stats_weibull_min_std, _F_stats_weibull_min_median, _F_stats_weibull_min_support, _F_stats_weibull_min_interval, _F_stats_weibull_min_stats, _F_stats_weibull_min_moment, _F_stats_weibull_min_entropy, _F_stats_weibull_min_expect, _F_stats_weibull_min_rvs, _F_stats_weibull_min_fit, _F_stats_weibull_min_nnlf, _F_stats_wishart_pdf, _F_stats_wishart_logpdf, _F_stats_wishart_mode, _F_stats_wishart_rvs, _F_stats_wishart_entropy, _F_stats_wishart_mean, _F_stats_wishart_var, _F_stats_wrapcauchy_pdf, _F_stats_wrapcauchy_logpdf, _F_stats_wrapcauchy_cdf, _F_stats_wrapcauchy_logcdf, _F_stats_wrapcauchy_sf, _F_stats_wrapcauchy_logsf, _F_stats_wrapcauchy_ppf, _F_stats_wrapcauchy_isf, _F_stats_wrapcauchy_mean, _F_stats_wrapcauchy_var, _F_stats_wrapcauchy_std, _F_stats_wrapcauchy_median, _F_stats_wrapcauchy_support, _F_stats_wrapcauchy_interval, _F_stats_wrapcauchy_stats, _F_stats_wrapcauchy_moment, _F_stats_wrapcauchy_entropy, _F_stats_wrapcauchy_expect, _F_stats_wrapcauchy_rvs, _F_stats_wrapcauchy_fit, _F_stats_wrapcauchy_nnlf, _F_stats_yulesimon_pmf, _F_stats_yulesimon_logpmf, _F_stats_yulesimon_cdf, _F_stats_yulesimon_sf, _F_stats_yulesimon_ppf, _F_stats_yulesimon_mean, _F_stats_yulesimon_var, _F_stats_yulesimon_std, _F_stats_yulesimon_stats, _F_stats_zipf_pmf, _F_stats_zipf_logpmf, _F_stats_zipf_cdf, _F_stats_zipf_sf, _F_stats_zipf_ppf, _F_stats_zipf_mean, _F_stats_zipf_var, _F_stats_zipf_std, _F_stats_zipf_stats, _F_stats_zipfian_pmf, _F_stats_zipfian_logpmf, _F_stats_zipfian_cdf, _F_stats_zipfian_sf, _F_stats_zipfian_ppf, _F_stats_zipfian_mean, _F_stats_zipfian_var, _F_stats_zipfian_std, _F_stats_zipfian_stats, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_svm_l1_min_c, _F_tree_export_text, _F_tree_export_graphviz, _F_kpss_test, _F_select_d, _F_utils_gen_batches, _F_utils_gen_even_slices, _F_utils_compute_class_weight, _F_utils_compute_sample_weight, _F_utils_safe_sqr, _F_utils_shuffle, _F_utils_extmath_row_norms, _F_utils_extmath_squared_norm, _F_utils_extmath_density, _F_utils_extmath_make_nonnegative, _F_utils_extmath_svd_flip, _F_utils_extmath_weighted_mode, _F_utils_extmath_cartesian, _F_utils_extmath_safe_sparse_dot, _F_utils_extmath_softmax, _F_utils_extmath_fast_logdet, _F_utils_extmath_randomized_range_finder, _F_utils_graph_single_source_shortest_path_length, _F_utils_murmurhash3_32, _F_utils_random_sample_without_replacement, _F_utils_sparsefuncs_mean_variance_axis, _F_utils_sparsefuncs_incr_mean_variance_axis, _F_utils_sparsefuncs_min_max_axis, _F_utils_sparsefuncs_count_nonzero, _F_utils_sparsefuncs_inplace_column_scale, _F_utils_sparsefuncs_inplace_row_scale, _F_utils_sparsefuncs_inplace_swap_row, _F_utils_sparsefuncs_inplace_swap_column, _F_utils_sparsefuncs_csc_median_axis_0, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths)
+_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_quantile, _F_percentile, _F_median, _F_nanquantile, _F_nanpercentile, _F_nanmedian, _F_cumsum, _F_cumprod, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_base_clone, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_calibration_calibration_curve, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_cluster_k_means, _F_cluster_dbscan, _F_cluster_affinity_propagation, _F_cluster_mean_shift, _F_cluster_spectral_clustering, _F_cluster_compute_optics_graph, _F_cluster_ward_tree, _F_cluster_linkage_tree, _F_cluster_kmeans_plusplus, _F_cluster_estimate_bandwidth, _F_cluster_get_bin_seeds, _F_cluster_cluster_optics_dbscan, _F_cluster_cluster_optics_xi, _F_cluster_vq_whiten, _F_cluster_vq_vq, _F_cluster_vq_kmeans, _F_cluster_vq_kmeans2, _F_compose_column_selection, _F_get_config, _F_set_config, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_covariance_graphical_lasso, _F_covariance_fast_mcd, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_sparse_csgraph_connected_components, _F_sparse_csgraph_laplacian, _F_sparse_csgraph_shortest_path, _F_sparse_csgraph_dijkstra, _F_sparse_csgraph_minimum_spanning_tree, _F_sparse_csgraph_breadth_first_tree, _F_sparse_csgraph_depth_first_tree, _F_sparse_csgraph_reconstruct_path, _F_sparse_csgraph_construct_dist_matrix, _F_sparse_csgraph_csgraph_from_dense, _F_sparse_csgraph_csgraph_to_dense, _F_sparse_csgraph_csgraph_from_masked, _F_sparse_csgraph_csgraph_masked_from_dense, _F_sparse_csgraph_csgraph_to_masked, _F_sparse_csgraph_maximum_bipartite_matching, _F_sparse_csgraph_structural_rank, _F_sparse_csgraph_yen, _F_sparse_csgraph_bellman_ford, _F_sparse_csgraph_floyd_warshall, _F_sparse_csgraph_johnson, _F_sparse_csgraph_breadth_first_order, _F_sparse_csgraph_depth_first_order, _F_sparse_csgraph_reverse_cuthill_mckee, _F_sparse_csgraph_maximum_flow, _F_sparse_csgraph_min_weight_full_bipartite_matching, _F_datasets_make_blobs, _F_datasets_make_circles, _F_datasets_make_moons, _F_datasets_make_classification, _F_datasets_make_regression, _F_datasets_make_gaussian_quantiles, _F_datasets_make_hastie_10_2, _F_datasets_make_friedman1, _F_datasets_make_friedman2, _F_datasets_make_friedman3, _F_datasets_make_s_curve, _F_datasets_make_swiss_roll, _F_datasets_make_low_rank_matrix, _F_datasets_make_sparse_coded_signal, _F_datasets_make_sparse_uncorrelated, _F_datasets_make_spd_matrix, _F_datasets_make_sparse_spd_matrix, _F_datasets_make_multilabel_classification, _F_datasets_make_biclusters, _F_datasets_make_checkerboard, _F_datasets_load_svmlight_file, _F_datasets_load_svmlight_files, _F_datasets_dump_svmlight_file, _F_decomposition_randomized_svd, _F_decomposition_sparse_encode, _F_decomposition_dict_learning, _F_decomposition_dict_learning_online, _F_decomposition_non_negative_factorization, _F_decomposition_fastica, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_extraction_image_extract_patches_2d, _F_feature_extraction_image_reconstruct_from_patches_2d, _F_feature_extraction_image_img_to_graph, _F_feature_extraction_image_grid_to_graph, _F_feature_extraction_text_strip_accents_unicode, _F_feature_extraction_text_strip_accents_ascii, _F_feature_extraction_text_strip_tags, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_fft_hfftn, _F_fft_ihfftn, _F_fft_hfft2, _F_fft_ihfft2, _F_fft_dct, _F_fft_idct, _F_fft_dst, _F_fft_idst, _F_fft_dctn, _F_fft_idctn, _F_fft_dstn, _F_fft_idstn, _F_fft_fht, _F_fft_ifht, _F_fft_fhtoffset, _F_fft_next_fast_len, _F_fft_prev_fast_len, _F_vario_estimate, _F_standard_bins, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_adapters_h5ad_write_h5ad, _F_cluster_hierarchy_linkage, _F_cluster_hierarchy_fcluster, _F_cluster_hierarchy_cophenet, _F_cluster_hierarchy_leaves_list, _F_cluster_hierarchy_inconsistent, _F_cluster_hierarchy_optimal_leaf_ordering, _F_cluster_hierarchy_cut_tree, _F_cluster_hierarchy_single, _F_cluster_hierarchy_complete, _F_cluster_hierarchy_average, _F_cluster_hierarchy_weighted, _F_cluster_hierarchy_centroid, _F_cluster_hierarchy_median, _F_cluster_hierarchy_ward, _F_cluster_hierarchy_fclusterdata, _F_cluster_hierarchy_leaders, _F_cluster_hierarchy_maxdists, _F_cluster_hierarchy_maxinconsts, _F_cluster_hierarchy_maxRstat, _F_cluster_hierarchy_is_valid_linkage, _F_cluster_hierarchy_is_valid_im, _F_cluster_hierarchy_is_monotonic, _F_cluster_hierarchy_is_isomorphic, _F_cluster_hierarchy_correspond, _F_cluster_hierarchy_num_obs_linkage, _F_cluster_hierarchy_from_mlab_linkage, _F_cluster_hierarchy_to_mlab_linkage, _F_cluster_hierarchy_to_tree, _F_cluster_hierarchy_dendrogram, _F_image_resize, _F_image_rescale, _F_image_resample_to_spacing, _F_inspection_permutation_importance, _F_inspection_partial_dependence, _F_integrate_trapezoid, _F_integrate_cumulative_trapezoid, _F_integrate_cumulative_simpson, _F_integrate_romb, _F_integrate_simpson, _F_integrate_solve_ivp, _F_integrate_odeint, _F_integrate_ode_solution_evaluate, _F_integrate_ode_solution_ends, _F_integrate_ode_new, _F_integrate_ode_integrator, _F_integrate_ode_initial_value, _F_integrate_ode_f_params, _F_integrate_ode_jac_params, _F_integrate_ode_integrate, _F_integrate_ode_solout, _F_integrate_ode_successful, _F_integrate_ode_return_code, _F_integrate_quad, _F_integrate_dblquad, _F_integrate_tplquad, _F_integrate_nquad, _F_integrate_quad_vec, _F_integrate_cubature, _F_integrate_fixed_quad, _F_integrate_tanhsinh, _F_integrate_nsum, _F_integrate_qmc_quad, _F_integrate_solve_bvp, _F_integrate_newton_cotes, _F_integrate_lebedev_rule, _F_integrate_rk45_start, _F_integrate_rk23_start, _F_integrate_dop853_start, _F_integrate_radau_start, _F_integrate_bdf_start, _F_integrate_lsoda_start, _F_integrate_ode_step, _F_integrate_ode_dense_output, _F_integrate_ode_dense_evaluate, _F_interpolate_ppoly, _F_interpolate_approximate_taylor_polynomial, _F_interpolate_aaa_fit, _F_interpolate_aaa_evaluate, _F_interpolate_aaa_poles, _F_interpolate_aaa_residues, _F_interpolate_aaa_roots, _F_interpolate_aaa_clean_up, _F_interpolate_barycentric_interpolate_backward, _F_interpolate_rbf_interpolator_backward, _F_interpolate_linear_nd_weights, _F_interpolate_generate_knots, _F_interpolate_make_splprep, _F_interpolate_splprep, _F_interpolate_barycentric_interpolate, _F_interpolate_krogh_interpolate, _F_interpolate_barycentric_weights, _F_interpolate_barycentric_derivatives, _F_interpolate_krogh_derivatives, _F_interpolate_lagrange, _F_interpolate_pade, _F_interpolate_interpn, _F_interpolate_griddata, _F_interpolate_nearest_nd_interpolator, _F_interpolate_rbf_interpolator, _F_interpolate_interp1d_values, _F_interpolate_interp, _F_interpolate_cubic_spline, _F_interpolate_pchip_interpolator, _F_interpolate_akima1d_interpolator, _F_interpolate_cubic_hermite_spline, _F_interpolate_pchip_interpolate, _F_interpolate_bpoly, _F_interpolate_ppoly_derivative, _F_interpolate_ppoly_antiderivative, _F_interpolate_ppoly_integrate, _F_interpolate_ppoly_roots, _F_interpolate_ppoly_from_bernstein_basis, _F_interpolate_bpoly_from_power_basis, _F_interpolate_bpoly_derivative, _F_interpolate_bpoly_antiderivative, _F_interpolate_bpoly_integrate, _F_interpolate_piece_coefficients, _F_interpolate_spline_coefficients, _F_interpolate_linear_nd_interpolator, _F_interpolate_clough_tocher_2d_interpolator, _F_interpolate_linear_nd_fit, _F_interpolate_clough_tocher_2d_fit, _F_interpolate_barycentric_add_xi, _F_interpolate_ppoly_extend, _F_interpolate_bpoly_extend, _F_interpolate_bpoly_from_derivatives, _F_interpolate_bspline_basis_element, _F_interpolate_bspline_from_power_basis, _F_interpolate_spline_knots, _F_interpolate_spline_coeffs, _F_interpolate_spline_residual, _F_interpolate_floater_hormann_weights, _F_interpolate_floater_hormann_interpolate, _F_interpolate_make_splrep, _F_interpolate_rbf, _F_interpolate_ppoly_from_spline, _F_interpolate_bspline, _F_interpolate_splev, _F_interpolate_splder, _F_interpolate_splantider, _F_interpolate_splint, _F_interpolate_sproot, _F_interpolate_spalde, _F_interpolate_insert, _F_interpolate_bspline_design_matrix, _F_interpolate_make_interp_spline, _F_interpolate_make_lsq_spline, _F_interpolate_make_smoothing_spline, _F_interpolate_splrep, _F_interpolate_univariate_spline_fit, _F_interpolate_interpolated_univariate_spline_fit, _F_interpolate_lsq_univariate_spline_fit, _F_interpolate_bisplrep, _F_interpolate_bisplev, _F_interpolate_smooth_bivariate_spline_fit, _F_interpolate_lsq_bivariate_spline_fit, _F_interpolate_rect_bivariate_spline_fit, _F_interpolate_bivariate_spline_evaluate, _F_interpolate_bivariate_spline_derivative, _F_interpolate_bivariate_spline_integral, _F_interpolate_bivariate_spline_residual, _F_interpolate_bivariate_spline_knots, _F_interpolate_bivariate_spline_coeffs, _F_interpolate_smooth_sphere_bivariate_spline_fit, _F_interpolate_lsq_sphere_bivariate_spline_fit, _F_interpolate_rect_sphere_bivariate_spline_fit, _F_interpolate_sphere_bivariate_spline_evaluate, _F_interpolate_sphere_bivariate_spline_residual, _F_interpolate_ndbspline_fit, _F_interpolate_ndbspline, _F_interpolate_ndbspline_derivative, _F_interpolate_ndbspline_design_matrix, _F_interpolate_ndppoly_fit, _F_interpolate_ndppoly, _F_interpolate_ndppoly_derivative, _F_interpolate_ndppoly_antiderivative, _F_interpolate_ndppoly_integrate, _F_interpolate_ndppoly_integrate_1d, _F_isotonic_isotonic_regression, _F_isotonic_check_increasing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_eigvalsh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_eigh_tridiagonal, _F_linalg_eigvalsh_tridiagonal, _F_linalg_lu_factor, _F_linalg_lu_solve, _F_linalg_solve, _F_linalg_lstsq, _F_linalg_solve_triangular, _F_linalg_cholesky, _F_linalg_cho_factor, _F_linalg_cho_solve, _F_linalg_pinv, _F_linalg_inv, _F_linalg_det, _F_linalg_slogdet, _F_linalg_norm, _F_linalg_cond, _F_linalg_polar, _F_linalg_orthogonal_procrustes, _F_linalg_eig, _F_linalg_eigvals, _F_linalg_schur, _F_linalg_hessenberg, _F_linalg_lu, _F_linalg_null_space, _F_linalg_orth, _F_linalg_matrix_balance, _F_linalg_matmul_fp64, _F_linalg_matmul_fp8, _F_linalg_to_fp8, _F_linalg_from_fp8, _F_linalg_to_mxfp8, _F_linalg_from_mxfp8, _F_linalg_to_mxfp4, _F_linalg_from_mxfp4, _F_linalg_matmul_fp16, _F_linalg_matmul_fp4, _F_linalg_sqrtm, _F_linalg_logm, _F_linalg_signm, _F_linalg_fractional_matrix_power, _F_linalg_cosm, _F_linalg_sinm, _F_linalg_tanm, _F_linalg_coshm, _F_linalg_sinhm, _F_linalg_tanhm, _F_linalg_funm, _F_linalg_expm_frechet, _F_linalg_expm_cond, _F_linalg_solve_sylvester, _F_linalg_solve_continuous_lyapunov, _F_linalg_solve_discrete_lyapunov, _F_linalg_solve_continuous_are, _F_linalg_solve_discrete_are, _F_linalg_qz, _F_linalg_ordqz, _F_linalg_rsf2csf, _F_linalg_qr_multiply, _F_linalg_rq, _F_linalg_pinvh, _F_linalg_subspace_angles, _F_linalg_cossin, _F_linalg_ldl, _F_linalg_clarkson_woodruff_transform, _F_linalg_eig_banded, _F_linalg_eigvals_banded, _F_linalg_matmul_toeplitz, _F_linalg_solve_circulant, _F_linalg_solve_banded, _F_linalg_solveh_banded, _F_linalg_cholesky_banded, _F_linalg_cho_solve_banded, _F_linalg_solve_toeplitz, _F_linalg_qr_update, _F_linalg_qr_insert, _F_linalg_qr_delete, _F_linalg_cdf2rdf, _F_linalg_diagsvd, _F_linalg_block_diag, _F_linalg_circulant, _F_linalg_companion, _F_linalg_convolution_matrix, _F_linalg_dft, _F_linalg_fiedler, _F_linalg_fiedler_companion, _F_linalg_hadamard, _F_linalg_hankel, _F_linalg_helmert, _F_linalg_hilbert, _F_linalg_invhilbert, _F_linalg_leslie, _F_linalg_pascal, _F_linalg_invpascal, _F_linalg_toeplitz, _F_linalg_tri, _F_linalg_bandwidth, _F_linalg_issymmetric, _F_linalg_ishermitian, _F_linalg_khatri_rao, _F_linear_model_ridge_regression, _F_linear_model_lars_path, _F_linear_model_lars_path_gram, _F_linear_model_lasso_path, _F_linear_model_enet_path, _F_linear_model_orthogonal_mp, _F_linear_model_orthogonal_mp_gram, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_manifold_locally_linear_embedding, _F_manifold_smacof, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_metrics_check_scoring, _F_metrics_confusion_matrix_at_thresholds, _F_metrics_metric_at_thresholds, _F_metrics_consensus_score, _F_metrics_pairwise_distances, _F_metrics_euclidean_distances, _F_metrics_nan_euclidean_distances, _F_metrics_pairwise_distances_argmin, _F_metrics_pairwise_distances_argmin_min, _F_metrics_pairwise_distances_chunked, _F_metrics_pairwise_kernels, _F_metrics_pairwise_manhattan_distances, _F_metrics_pairwise_cosine_distances, _F_metrics_pairwise_haversine_distances, _F_metrics_pairwise_linear_kernel, _F_metrics_pairwise_polynomial_kernel, _F_metrics_pairwise_sigmoid_kernel, _F_metrics_pairwise_rbf_kernel, _F_metrics_pairwise_laplacian_kernel, _F_metrics_pairwise_cosine_similarity, _F_metrics_pairwise_additive_chi2_kernel, _F_metrics_pairwise_chi2_kernel, _F_metrics_pairwise_paired_distances, _F_metrics_pairwise_paired_euclidean_distances, _F_metrics_pairwise_paired_manhattan_distances, _F_metrics_pairwise_paired_cosine_distances, _F_metrics_dist_to_rdist, _F_metrics_rdist_to_dist, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_ndimage_zoom, _F_ndimage_map_coordinates, _F_ndimage_spline_filter, _F_ndimage_spline_filter1d, _F_ndimage_affine_transform, _F_ndimage_binary_fill_holes, _F_ndimage_binary_erosion, _F_ndimage_binary_dilation, _F_ndimage_binary_opening, _F_ndimage_binary_closing, _F_ndimage_label, _F_ndimage_binary_hit_or_miss, _F_ndimage_binary_propagation, _F_ndimage_generate_binary_structure, _F_ndimage_iterate_structure, _F_ndimage_generic_filter, _F_ndimage_generic_filter1d, _F_ndimage_vectorized_filter, _F_ndimage_generic_laplace, _F_ndimage_geometric_transform, _F_ndimage_labeled_comprehension, _F_ndimage_distance_transform_edt, _F_ndimage_distance_transform_cdt, _F_ndimage_distance_transform_bf, _F_ndimage_correlate1d, _F_ndimage_convolve1d, _F_ndimage_correlate, _F_ndimage_convolve, _F_ndimage_gaussian_filter1d, _F_ndimage_gaussian_filter, _F_ndimage_uniform_filter1d, _F_ndimage_uniform_filter, _F_ndimage_prewitt, _F_ndimage_sobel, _F_ndimage_laplace, _F_ndimage_gaussian_laplace, _F_ndimage_generic_gradient_magnitude, _F_ndimage_gaussian_gradient_magnitude, _F_ndimage_minimum_filter1d, _F_ndimage_maximum_filter1d, _F_ndimage_minimum_filter, _F_ndimage_maximum_filter, _F_ndimage_rank_filter, _F_ndimage_median_filter, _F_ndimage_percentile_filter, _F_ndimage_grey_erosion, _F_ndimage_grey_dilation, _F_ndimage_grey_opening, _F_ndimage_grey_closing, _F_ndimage_morphological_gradient, _F_ndimage_morphological_laplace, _F_ndimage_white_tophat, _F_ndimage_black_tophat, _F_ndimage_fourier_gaussian, _F_ndimage_fourier_uniform, _F_ndimage_fourier_ellipsoid, _F_ndimage_fourier_shift, _F_ndimage_shift, _F_ndimage_rotate, _F_ndimage_sum_labels, _F_ndimage_mean, _F_ndimage_variance, _F_ndimage_standard_deviation, _F_ndimage_minimum, _F_ndimage_maximum, _F_ndimage_extrema, _F_ndimage_minimum_position, _F_ndimage_maximum_position, _F_ndimage_median, _F_ndimage_center_of_mass, _F_ndimage_histogram, _F_ndimage_find_objects, _F_ndimage_value_indices, _F_ndimage_watershed_ift, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neighbors_sort_graph_by_row_values, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_nn_init_uniform_, _F_nn_init_normal_, _F_nn_init_trunc_normal_, _F_nn_init_constant_, _F_nn_init_ones_, _F_nn_init_zeros_, _F_nn_init_eye_, _F_nn_init_dirac_, _F_nn_init_xavier_uniform_, _F_nn_init_xavier_normal_, _F_nn_init_kaiming_uniform_, _F_nn_init_kaiming_normal_, _F_nn_init_orthogonal_, _F_nn_init_sparse_, _F_nn_init_calculate_gain, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_milp, _F_optimize_minimize, _F_optimize_isotonic_regression, _F_optimize_linear_sum_assignment, _F_optimize_differential_evolution, _F_optimize_dual_annealing, _F_optimize_basinhopping, _F_optimize_shgo, _F_optimize_direct, _F_optimize_brute, _F_optimize_least_squares, _F_optimize_curve_fit, _F_optimize_nnls, _F_optimize_broyden1, _F_optimize_broyden2, _F_optimize_anderson, _F_optimize_newton_krylov, _F_optimize_linearmixing, _F_optimize_diagbroyden, _F_optimize_excitingmixing, _F_optimize_brenth, _F_optimize_ridder, _F_optimize_toms748, _F_optimize_fmin, _F_optimize_fmin_powell, _F_optimize_fmin_bfgs, _F_optimize_fmin_cg, _F_optimize_fmin_ncg, _F_optimize_fmin_l_bfgs_b, _F_optimize_fmin_tnc, _F_optimize_fmin_slsqp, _F_optimize_fmin_cobyla, _F_optimize_fminbound, _F_optimize_brent, _F_optimize_golden, _F_optimize_bracket, _F_optimize_leastsq, _F_optimize_quasi_newton_start, _F_optimize_bfgs_new, _F_optimize_sr1_new, _F_optimize_bfgs_update, _F_optimize_sr1_update, _F_optimize_quasi_newton_dot, _F_optimize_quasi_newton_matrix, _F_optimize_lbfgs_inverse_product, _F_optimize_lbfgs_inverse_dense, _F_optimize_root, _F_optimize_fsolve, _F_optimize_fixed_point, _F_optimize_minimize_scalar, _F_optimize_root_scalar, _F_optimize_brentq, _F_optimize_bisect, _F_optimize_newton, _F_optimize_lsq_linear, _F_optimize_line_search, _F_optimize_approx_fprime, _F_optimize_check_grad, _F_optimize_rosen, _F_optimize_rosen_der, _F_optimize_rosen_hess, _F_optimize_rosen_hess_prod, _F_optimize_quadratic_assignment, _F_optimize_Bounds, _F_optimize_LinearConstraint, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_random_projection_johnson_lindenstrauss_min_dim, _F_verification_recipe, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_detrend, _F_signal_convolve, _F_signal_correlate, _F_signal_zpk2tf, _F_signal_zpk2sos, _F_signal_sos2tf, _F_signal_decimate, _F_signal_coherence, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_iirnotch, _F_signal_iirpeak, _F_signal_iircomb, _F_signal_gammatone, _F_signal_findfreqs, _F_signal_band_stop_obj, _F_signal_abcd_normalize, _F_signal_choose_conv_method, _F_signal_czt_points, _F_signal_gauss_spline, _F_signal_vectorstrength, _F_signal_cspline1d, _F_signal_cspline1d_eval, _F_signal_qspline1d, _F_signal_qspline1d_eval, _F_signal_cspline2d, _F_signal_qspline2d, _F_signal_spline_filter, _F_signal_symiirorder1, _F_signal_symiirorder2, _F_signal_whittaker_henderson, _F_signal_firwin_2d, _F_signal_dfreqresp, _F_signal_dbode, _F_signal_place_poles, _F_signal_closest_STFT_dual_window, _F_signal_find_peaks_cwt, _F_signal_upfirdn_backward, _F_signal_iirfilter, _F_signal_ellip, _F_signal_bessel, _F_signal_iirdesign, _F_signal_buttord, _F_signal_cheb1ord, _F_signal_cheb2ord, _F_signal_ellipord, _F_signal_buttap, _F_signal_cheb1ap, _F_signal_cheb2ap, _F_signal_ellipap, _F_signal_besselap, _F_signal_bilinear, _F_signal_lp2lp, _F_signal_lp2hp, _F_signal_lp2bp, _F_signal_lp2bs, _F_signal_bilinear_zpk, _F_signal_lp2lp_zpk, _F_signal_lp2hp_zpk, _F_signal_lp2bp_zpk, _F_signal_lp2bs_zpk, _F_signal_kaiserord, _F_signal_kaiser_beta, _F_signal_kaiser_atten, _F_signal_firwin2, _F_signal_firls, _F_signal_remez, _F_signal_tf2zpk, _F_signal_tf2sos, _F_signal_sos2zpk, _F_signal_tf2ss, _F_signal_ss2tf, _F_signal_zpk2ss, _F_signal_ss2zpk, _F_signal_normalize, _F_signal_residue, _F_signal_residuez, _F_signal_invres, _F_signal_invresz, _F_signal_unique_roots, _F_signal_lfiltic, _F_signal_fftconvolve, _F_signal_oaconvolve, _F_signal_deconvolve, _F_signal_sepfir2d, _F_signal_minimum_phase, _F_signal_check_COLA, _F_signal_check_NOLA, _F_signal_find_peaks, _F_signal_peak_prominences, _F_signal_peak_widths, _F_signal_argrelextrema, _F_signal_argrelmin, _F_signal_argrelmax, _F_signal_wiener, _F_signal_hilbert, _F_signal_hilbert2, _F_signal_envelope, _F_signal_resample, _F_signal_czt, _F_signal_zoom_fft, _F_signal_unit_impulse, _F_signal_max_len_seq, _F_signal_lsim, _F_signal_impulse, _F_signal_step, _F_signal_dlsim, _F_signal_dimpulse, _F_signal_dstep, _F_signal_freqresp, _F_signal_bode, _F_signal_cont2discrete, _F_signal_czt_apply, _F_signal_zoom_fft_apply, _F_signal_czt_apply_points, _F_signal_zoom_fft_apply_points, _F_signal_freqz, _F_signal_freqz_sos, _F_signal_sosfreqz, _F_signal_freqz_zpk, _F_signal_freqs, _F_signal_freqs_zpk, _F_signal_group_delay, _F_signal_convolve2d, _F_signal_correlate2d, _F_signal_correlation_lags, _F_signal_order_filter, _F_signal_medfilt, _F_signal_medfilt2d, _F_signal_savgol_coeffs, _F_signal_savgol_filter, _F_signal_chirp, _F_signal_gausspulse, _F_signal_sawtooth, _F_signal_square, _F_signal_sweep_poly, _F_signal_short_time_fft, _F_signal_stft_from_dual, _F_signal_stft_from_window, _F_signal_stft_from_win_equals_dual, _F_signal_stft_scaled, _F_signal_short_time_stft, _F_signal_short_time_spectrogram, _F_signal_short_time_istft, _F_signal_stft_p_max, _F_signal_stft_k_max, _F_signal_stft_p_num, _F_signal_stft_upper_border_begin, _F_signal_stft_p_range, _F_signal_stft_t, _F_signal_stft_nearest_k_p, _F_signal_stft_extent, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_signal_system_states, _F_signal_system_discrete_states, _F_signal_system_tf, _F_signal_system_output, _F_signal_system_impulse, _F_signal_system_step, _F_signal_system_freqresp, _F_signal_system_bode, _F_signal_system_to_tf, _F_signal_system_to_zpk, _F_signal_system_to_ss, _F_signal_system_tf_to_discrete, _F_signal_system_zpk_to_discrete, _F_signal_system_ss_to_discrete, _F_signal_system_series, _F_signal_system_parallel, _F_signal_system_difference, _F_signal_system_scaled, _F_signal_system_scaled_output, _F_signal_system_divided, _F_signal_system_offset, _F_signal_system_offset_less, _F_signal_system_offset_from, _F_signal_system_negated, _F_signal_windows_boxcar, _F_signal_windows_triang, _F_signal_windows_parzen, _F_signal_windows_bohman, _F_signal_windows_blackman, _F_signal_windows_nuttall, _F_signal_windows_blackmanharris, _F_signal_windows_flattop, _F_signal_windows_bartlett, _F_signal_windows_hann, _F_signal_windows_barthann, _F_signal_windows_hamming, _F_signal_windows_cosine, _F_signal_windows_kaiser, _F_signal_windows_gaussian, _F_signal_windows_general_gaussian, _F_signal_windows_tukey, _F_signal_windows_exponential, _F_signal_windows_lanczos, _F_signal_windows_general_hamming, _F_signal_windows_general_cosine, _F_signal_windows_taylor, _F_signal_windows_chebwin, _F_signal_windows_kaiser_bessel_derived, _F_signal_windows_dpss, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_run, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_sparse_kron, _F_sparse_kronsum, _F_sparse_tril, _F_sparse_triu, _F_sparse_hstack, _F_sparse_vstack, _F_sparse_block_array, _F_sparse_bmat, _F_sparse_block_diag, _F_sparse_eye, _F_sparse_eye_array, _F_sparse_identity, _F_sparse_diags, _F_sparse_diags_array, _F_sparse_spdiags, _F_sparse_random, _F_sparse_rand, _F_sparse_random_array, _F_sparse_swapaxes, _F_sparse_permute_dims, _F_sparse_matrix_transpose, _F_sparse_load_npz, _F_sparse_find, _F_sparse_save_npz, _F_sparse_linalg_expm_multiply, _F_sparse_linalg_lobpcg, _F_sparse_linalg_funm_multiply_krylov, _F_sparse_linalg_spsolve, _F_sparse_linalg_splu, _F_sparse_linalg_spilu, _F_sparse_linalg_factorized, _F_sparse_linalg_splu_solve, _F_sparse_linalg_spsolve_triangular, _F_sparse_linalg_inv, _F_sparse_linalg_expm, _F_sparse_linalg_norm, _F_sparse_linalg_onenormest, _F_sparse_linalg_is_sptriangular, _F_sparse_linalg_spbandwidth, _F_sparse_linalg_matrix_power, _F_sparse_linalg_laplacian_nd_apply, _F_sparse_linalg_laplacian_nd_toarray, _F_sparse_linalg_laplacian_nd_tosparse, _F_sparse_linalg_laplacian_nd_eigenvalues, _F_sparse_linalg_laplacian_nd_eigenvectors, _F_sparse_linalg_cg, _F_sparse_linalg_bicgstab, _F_sparse_linalg_gmres, _F_sparse_linalg_minres, _F_sparse_linalg_lsqr, _F_sparse_linalg_lsmr, _F_sparse_linalg_bicg, _F_sparse_linalg_cgs, _F_sparse_linalg_tfqmr, _F_sparse_linalg_qmr, _F_sparse_linalg_lgmres, _F_sparse_linalg_gcrotmk, _F_sparse_linalg_eigsh, _F_sparse_linalg_eigs, _F_sparse_linalg_svds, _F_spatial_distance_cdist, _F_spatial_distance_pdist, _F_spatial_distance_squareform, _F_spatial_distance_directed_hausdorff, _F_spatial_distance_is_valid_dm, _F_spatial_distance_is_valid_y, _F_spatial_distance_num_obs_dm, _F_spatial_distance_num_obs_y, _F_spatial_distance_matrix, _F_spatial_procrustes, _F_spatial_ConvexHull, _F_spatial_Delaunay, _F_spatial_Voronoi, _F_spatial_SphericalVoronoi, _F_spatial_HalfspaceIntersection, _F_spatial_tsearch, _F_spatial_kdtree_query, _F_spatial_kdtree_query_ball_point, _F_spatial_kdtree_query_ball_tree, _F_spatial_kdtree_query_pairs, _F_spatial_kdtree_count_neighbors, _F_spatial_kdtree_sparse_distance_matrix, _F_spatial_minkowski_distance_p, _F_spatial_minkowski_distance, _F_spatial_geometric_slerp, _F_spatial_rectangle, _F_spatial_rectangle_volume, _F_spatial_rectangle_split, _F_spatial_rectangle_min_distance_point, _F_spatial_rectangle_max_distance_point, _F_spatial_rectangle_min_distance_rectangle, _F_spatial_rectangle_max_distance_rectangle, _F_spatial_transform_rotation_from_quat, _F_spatial_transform_rotation_from_matrix, _F_spatial_transform_rotation_from_rotvec, _F_spatial_transform_rotation_from_mrp, _F_spatial_transform_rotation_from_euler, _F_spatial_transform_rotation_from_davenport, _F_spatial_transform_rotation_as_quat, _F_spatial_transform_rotation_as_matrix, _F_spatial_transform_rotation_as_rotvec, _F_spatial_transform_rotation_as_mrp, _F_spatial_transform_rotation_as_euler, _F_spatial_transform_rotation_as_davenport, _F_spatial_transform_rotation_multiply, _F_spatial_transform_rotation_inv, _F_spatial_transform_rotation_power, _F_spatial_transform_rotation_magnitude, _F_spatial_transform_rotation_approx_equal, _F_spatial_transform_rotation_apply, _F_spatial_transform_rotation_mean, _F_spatial_transform_rotation_reduce, _F_spatial_transform_rotation_concatenate, _F_spatial_transform_rotation_identity, _F_spatial_transform_rotation_random, _F_spatial_transform_rotation_create_group, _F_spatial_transform_rotation_align_vectors, _F_spatial_transform_slerp, _F_spatial_transform_rotation_spline, _F_spatial_transform_rotation_spline_evaluate, _F_spatial_transform_rigid_transform_from_matrix, _F_spatial_transform_rigid_transform_from_rotation, _F_spatial_transform_rigid_transform_from_translation, _F_spatial_transform_rigid_transform_from_components, _F_spatial_transform_rigid_transform_from_exp_coords, _F_spatial_transform_rigid_transform_from_dual_quat, _F_spatial_transform_rigid_transform_as_exp_coords, _F_spatial_transform_rigid_transform_as_dual_quat, _F_spatial_transform_rigid_transform_as_components, _F_spatial_transform_rigid_transform_multiply, _F_spatial_transform_rigid_transform_inv, _F_spatial_transform_rigid_transform_power, _F_spatial_transform_rigid_transform_apply, _F_spatial_transform_rigid_transform_mean, _F_spatial_transform_rigid_transform_concatenate, _F_spatial_transform_rigid_transform_identity, _F_spatial_distance_euclidean, _F_spatial_distance_sqeuclidean, _F_spatial_distance_cityblock, _F_spatial_distance_chebyshev, _F_spatial_distance_minkowski, _F_spatial_distance_cosine, _F_spatial_distance_correlation, _F_spatial_distance_canberra, _F_spatial_distance_braycurtis, _F_spatial_distance_jensenshannon, _F_spatial_distance_seuclidean, _F_spatial_distance_mahalanobis, _F_spatial_distance_hamming, _F_spatial_distance_jaccard, _F_spatial_distance_dice, _F_spatial_distance_rogerstanimoto, _F_spatial_distance_russellrao, _F_spatial_distance_sokalsneath, _F_spatial_distance_yule, _F_special_erf, _F_special_erfc, _F_special_ndtr, _F_special_ndtri, _F_special_gammaln, _F_special_digamma, _F_special_psi, _F_special_expit, _F_special_logit, _F_special_log_expit, _F_special_log1p, _F_special_expm1, _F_special_xlogy, _F_special_xlog1py, _F_special_entr, _F_special_rel_entr, _F_special_softplus, _F_special_i0, _F_special_zeta, _F_special_polygamma, _F_special_jvp, _F_special_yvp, _F_special_ivp, _F_special_kvp, _F_special_hankel1, _F_special_hankel1e, _F_special_hankel2, _F_special_hankel2e, _F_special_h1vp, _F_special_h2vp, _F_special_spherical_jn, _F_special_spherical_yn, _F_special_spherical_in, _F_special_spherical_kn, _F_special_airy, _F_special_airye, _F_special_struve, _F_special_modstruve, _F_special_jn_zeros, _F_special_jnp_zeros, _F_special_yn_zeros, _F_special_ynp_zeros, _F_special_jnyn_zeros, _F_special_y0_zeros, _F_special_y1_zeros, _F_special_y1p_zeros, _F_special_ai_zeros, _F_special_bi_zeros, _F_special_bdtr, _F_special_bdtrc, _F_special_bdtri, _F_special_nbdtr, _F_special_nbdtrc, _F_special_nbdtri, _F_special_pdtr, _F_special_pdtrc, _F_special_pdtri, _F_special_kolmogorov, _F_special_kolmogi, _F_special_smirnov, _F_special_smirnovi, _F_special_owens_t, _F_special_boxcox, _F_special_boxcox1p, _F_special_inv_boxcox, _F_special_inv_boxcox1p, _F_special_zetac, _F_special_wrightomega, _F_special_lambertw, _F_special_bernoulli, _F_special_euler, _F_special_gamma, _F_special_loggamma, _F_special_rgamma, _F_special_gammasgn, _F_special_beta, _F_special_betaln, _F_special_poch, _F_special_multigammaln, _F_special_binom, _F_special_comb, _F_special_perm, _F_special_factorial, _F_special_factorial2, _F_special_factorialk, _F_special_erfinv, _F_special_erfcinv, _F_special_erfcx, _F_special_erfi, _F_special_dawsn, _F_special_wofz, _F_special_voigt_profile, _F_special_fresnel, _F_special_kl_div, _F_special_huber, _F_special_pseudo_huber, _F_special_cbrt, _F_special_exp2, _F_special_exp10, _F_special_cosm1, _F_special_powm1, _F_special_sinc, _F_special_exprel, _F_special_sindg, _F_special_cosdg, _F_special_tandg, _F_special_cotdg, _F_special_radian, _F_special_agm, _F_special_expi, _F_special_exp1, _F_special_expn, _F_special_shichi, _F_special_sici, _F_special_spence, _F_special_jv, _F_special_jve, _F_special_jn, _F_special_yv, _F_special_yve, _F_special_yn, _F_special_iv, _F_special_ive, _F_special_kv, _F_special_kve, _F_special_kn, _F_special_j0, _F_special_j1, _F_special_y0, _F_special_y1, _F_special_i0e, _F_special_i1, _F_special_i1e, _F_special_k0, _F_special_k1, _F_special_k0e, _F_special_k1e, _F_special_ellipk, _F_special_ellipkm1, _F_special_ellipkinc, _F_special_ellipe, _F_special_ellipeinc, _F_special_ellipj, _F_special_elliprc, _F_special_elliprd, _F_special_elliprf, _F_special_elliprg, _F_special_elliprj, _F_special_hyp0f1, _F_special_hyp1f1, _F_special_hyp2f1, _F_special_hyperu, _F_special_lqn, _F_special_ber, _F_special_bei, _F_special_ker, _F_special_kei, _F_special_berp, _F_special_beip, _F_special_kerp, _F_special_keip, _F_special_kelvin, _F_special_itj0y0, _F_special_it2j0y0, _F_special_iti0k0, _F_special_it2i0k0, _F_special_itstruve0, _F_special_it2struve0, _F_special_itmodstruve0, _F_special_besselpoly, _F_special_jnjnp_zeros, _F_special_lpmv, _F_special_legendre_p, _F_special_legendre_p_all, _F_special_assoc_legendre_p, _F_special_assoc_legendre_p_all, _F_special_sph_legendre_p, _F_special_sph_legendre_p_all, _F_special_sph_harm_y, _F_special_sph_harm_y_all, _F_special_logsumexp, _F_special_softmax, _F_special_log_softmax, _F_special_log_ndtr, _F_special_mathieu_modcem1, _F_special_mathieu_modsem1, _F_special_mathieu_modcem2, _F_special_mathieu_modsem2, _F_special_pro_rad2, _F_special_obl_rad2, _F_special_pro_ang1_cv, _F_special_obl_ang1_cv, _F_special_pro_rad1_cv, _F_special_obl_rad1_cv, _F_special_pro_rad2_cv, _F_special_obl_rad2_cv, _F_special_pro_cv_seq, _F_special_obl_cv_seq, _F_special_mathieu_even_coef, _F_special_mathieu_odd_coef, _F_special_modfresnelp, _F_special_modfresnelm, _F_special_itairy, _F_special_ber_zeros, _F_special_bei_zeros, _F_special_ker_zeros, _F_special_kei_zeros, _F_special_berp_zeros, _F_special_beip_zeros, _F_special_kerp_zeros, _F_special_keip_zeros, _F_special_kelvin_zeros, _F_special_erf_zeros, _F_special_fresnelc_zeros, _F_special_fresnels_zeros, _F_special_fresnel_zeros, _F_special_roots_chebyc, _F_special_roots_chebys, _F_special_roots_sh_legendre, _F_special_roots_sh_chebyt, _F_special_roots_sh_chebyu, _F_special_roots_sh_jacobi, _F_special_assoc_laguerre, _F_special_diric, _F_special_tklmbda, _F_special_lmbda, _F_special_riccati_jn, _F_special_riccati_yn, _F_special_pbdv_seq, _F_special_pbvv_seq, _F_special_pbdn_seq, _F_special_lqmn, _F_special_ellip_harm, _F_special_ellip_harm_2, _F_special_ellip_normal, _F_special_bdtrik, _F_special_bdtrin, _F_special_btdtria, _F_special_btdtrib, _F_special_fdtridfd, _F_special_nbdtrik, _F_special_nbdtrin, _F_special_stdtridf, _F_special_gdtrib, _F_special_pdtrik, _F_special_chdtriv, _F_special_chndtr, _F_special_chndtrix, _F_special_chndtridf, _F_special_chndtrinc, _F_special_nctdtr, _F_special_nctdtrit, _F_special_nctdtridf, _F_special_nctdtrinc, _F_special_ncfdtr, _F_special_ncfdtri, _F_special_ncfdtridfn, _F_special_ncfdtridfd, _F_special_ncfdtrinc, _F_special_nrdtrimn, _F_special_nrdtrisd, _F_special_ndtri_exp, _F_special_gdtria, _F_special_gdtrix, _F_special_wright_bessel, _F_special_log_wright_bessel, _F_special_eval_legendre, _F_special_eval_sh_legendre, _F_special_eval_chebyt, _F_special_eval_chebyc, _F_special_eval_sh_chebyt, _F_special_eval_chebyu, _F_special_eval_chebys, _F_special_eval_sh_chebyu, _F_special_eval_jacobi, _F_special_eval_sh_jacobi, _F_special_eval_gegenbauer, _F_special_eval_laguerre, _F_special_eval_genlaguerre, _F_special_eval_hermite, _F_special_eval_hermitenorm, _F_special_roots_jacobi, _F_special_roots_gegenbauer, _F_special_roots_genlaguerre, _F_special_roots_laguerre, _F_special_roots_hermite, _F_special_roots_hermitenorm, _F_special_roots_chebyt, _F_special_roots_chebyu, _F_special_roots_legendre, _F_special_betainc, _F_special_betaincc, _F_special_betaincinv, _F_special_betainccinv, _F_special_gammainc, _F_special_gammaincc, _F_special_gammaincinv, _F_special_gammainccinv, _F_special_stdtr, _F_special_stdtrit, _F_special_chdtr, _F_special_chdtrc, _F_special_chdtri, _F_special_fdtr, _F_special_fdtrc, _F_special_fdtri, _F_special_gdtr, _F_special_gdtrc, _F_special_stirling2, _F_special_mathieu_a, _F_special_mathieu_b, _F_special_mathieu_cem, _F_special_mathieu_sem, _F_special_pro_cv, _F_special_obl_cv, _F_special_pro_ang1, _F_special_obl_ang1, _F_special_pro_rad1, _F_special_obl_rad1, _F_special_pbdv, _F_special_pbvv, _F_special_pbwa, _F_stats_mannwhitneyu, _F_stats_ranksums, _F_stats_wilcoxon, _F_stats_ttest_ind, _F_stats_ttest_rel, _F_stats_ttest_1samp, _F_stats_false_discovery_control, _F_stats_multipletests, _F_stats_ttest_confidence_interval, _F_stats_rankdata, _F_stats_ks_2samp, _F_stats_pearsonr, _F_stats_pearsonr_confidence_interval, _F_stats_spearmanr, _F_stats_kendalltau, _F_stats_f_oneway, _F_stats_chi2_contingency, _F_stats_describe, _F_stats_sem, _F_stats_iqr, _F_stats_zscore, _F_stats_alpha_pdf, _F_stats_alpha_logpdf, _F_stats_alpha_cdf, _F_stats_alpha_logcdf, _F_stats_alpha_sf, _F_stats_alpha_logsf, _F_stats_alpha_ppf, _F_stats_alpha_isf, _F_stats_alpha_mean, _F_stats_alpha_var, _F_stats_alpha_std, _F_stats_alpha_median, _F_stats_alpha_support, _F_stats_alpha_interval, _F_stats_alpha_stats, _F_stats_alpha_moment, _F_stats_alpha_entropy, _F_stats_alpha_expect, _F_stats_alpha_rvs, _F_stats_alpha_fit, _F_stats_alpha_nnlf, _F_stats_anglit_pdf, _F_stats_anglit_logpdf, _F_stats_anglit_cdf, _F_stats_anglit_logcdf, _F_stats_anglit_sf, _F_stats_anglit_logsf, _F_stats_anglit_ppf, _F_stats_anglit_isf, _F_stats_anglit_mean, _F_stats_anglit_var, _F_stats_anglit_std, _F_stats_anglit_median, _F_stats_anglit_support, _F_stats_anglit_interval, _F_stats_anglit_stats, _F_stats_anglit_moment, _F_stats_anglit_entropy, _F_stats_anglit_expect, _F_stats_anglit_rvs, _F_stats_anglit_fit, _F_stats_anglit_nnlf, _F_stats_arcsine_pdf, _F_stats_arcsine_logpdf, _F_stats_arcsine_cdf, _F_stats_arcsine_logcdf, _F_stats_arcsine_sf, _F_stats_arcsine_logsf, _F_stats_arcsine_ppf, _F_stats_arcsine_isf, _F_stats_arcsine_mean, _F_stats_arcsine_var, _F_stats_arcsine_std, _F_stats_arcsine_median, _F_stats_arcsine_support, _F_stats_arcsine_interval, _F_stats_arcsine_stats, _F_stats_arcsine_moment, _F_stats_arcsine_entropy, _F_stats_arcsine_expect, _F_stats_arcsine_rvs, _F_stats_arcsine_fit, _F_stats_arcsine_nnlf, _F_stats_argus_pdf, _F_stats_argus_logpdf, _F_stats_argus_cdf, _F_stats_argus_logcdf, _F_stats_argus_sf, _F_stats_argus_logsf, _F_stats_argus_ppf, _F_stats_argus_isf, _F_stats_argus_mean, _F_stats_argus_var, _F_stats_argus_std, _F_stats_argus_median, _F_stats_argus_support, _F_stats_argus_interval, _F_stats_argus_stats, _F_stats_argus_moment, _F_stats_argus_entropy, _F_stats_argus_expect, _F_stats_argus_rvs, _F_stats_argus_fit, _F_stats_argus_nnlf, _F_stats_bernoulli_pmf, _F_stats_bernoulli_logpmf, _F_stats_bernoulli_cdf, _F_stats_bernoulli_sf, _F_stats_bernoulli_ppf, _F_stats_bernoulli_mean, _F_stats_bernoulli_var, _F_stats_bernoulli_std, _F_stats_bernoulli_stats, _F_stats_beta_cdf, _F_stats_beta_sf, _F_stats_beta_logcdf, _F_stats_beta_logsf, _F_stats_beta_ppf, _F_stats_beta_isf, _F_stats_beta_pdf, _F_stats_beta_logpdf, _F_stats_beta_fit, _F_stats_beta_nnlf, _F_stats_beta_mean, _F_stats_beta_var, _F_stats_beta_std, _F_stats_beta_median, _F_stats_beta_support, _F_stats_beta_interval, _F_stats_beta_stats, _F_stats_beta_moment, _F_stats_beta_entropy, _F_stats_beta_expect, _F_stats_beta_rvs, _F_stats_betabinom_pmf, _F_stats_betabinom_logpmf, _F_stats_betabinom_cdf, _F_stats_betabinom_sf, _F_stats_betabinom_ppf, _F_stats_betabinom_mean, _F_stats_betabinom_var, _F_stats_betabinom_std, _F_stats_betabinom_stats, _F_stats_betanbinom_pmf, _F_stats_betanbinom_logpmf, _F_stats_betanbinom_cdf, _F_stats_betanbinom_sf, _F_stats_betanbinom_ppf, _F_stats_betanbinom_mean, _F_stats_betanbinom_var, _F_stats_betanbinom_std, _F_stats_betanbinom_stats, _F_stats_betaprime_pdf, _F_stats_betaprime_logpdf, _F_stats_betaprime_cdf, _F_stats_betaprime_logcdf, _F_stats_betaprime_sf, _F_stats_betaprime_logsf, _F_stats_betaprime_ppf, _F_stats_betaprime_isf, _F_stats_betaprime_mean, _F_stats_betaprime_var, _F_stats_betaprime_std, _F_stats_betaprime_median, _F_stats_betaprime_support, _F_stats_betaprime_interval, _F_stats_betaprime_stats, _F_stats_betaprime_moment, _F_stats_betaprime_entropy, _F_stats_betaprime_expect, _F_stats_betaprime_rvs, _F_stats_betaprime_fit, _F_stats_betaprime_nnlf, _F_stats_binom_pmf, _F_stats_binom_logpmf, _F_stats_binom_cdf, _F_stats_binom_sf, _F_stats_binom_ppf, _F_stats_binom_mean, _F_stats_binom_var, _F_stats_binom_std, _F_stats_binom_stats, _F_stats_scoreatpercentile, _F_stats_cumfreq, _F_stats_relfreq, _F_stats_ecdf, _F_stats_ecdf_evaluate, _F_stats_ecdf_confidence_interval, _F_stats_binned_statistic, _F_stats_binned_statistic_2d, _F_stats_binned_statistic_dd, _F_stats_boltzmann_pmf, _F_stats_boltzmann_logpmf, _F_stats_boltzmann_cdf, _F_stats_boltzmann_sf, _F_stats_boltzmann_ppf, _F_stats_boltzmann_mean, _F_stats_boltzmann_var, _F_stats_boltzmann_std, _F_stats_boltzmann_stats, _F_stats_bradford_pdf, _F_stats_bradford_logpdf, _F_stats_bradford_cdf, _F_stats_bradford_logcdf, _F_stats_bradford_sf, _F_stats_bradford_logsf, _F_stats_bradford_ppf, _F_stats_bradford_isf, _F_stats_bradford_mean, _F_stats_bradford_var, _F_stats_bradford_std, _F_stats_bradford_median, _F_stats_bradford_support, _F_stats_bradford_interval, _F_stats_bradford_stats, _F_stats_bradford_moment, _F_stats_bradford_entropy, _F_stats_bradford_expect, _F_stats_bradford_rvs, _F_stats_bradford_fit, _F_stats_bradford_nnlf, _F_stats_burr_pdf, _F_stats_burr_logpdf, _F_stats_burr_cdf, _F_stats_burr_logcdf, _F_stats_burr_sf, _F_stats_burr_logsf, _F_stats_burr_ppf, _F_stats_burr_isf, _F_stats_burr_mean, _F_stats_burr_var, _F_stats_burr_std, _F_stats_burr_median, _F_stats_burr_support, _F_stats_burr_interval, _F_stats_burr_stats, _F_stats_burr_moment, _F_stats_burr_entropy, _F_stats_burr_expect, _F_stats_burr_rvs, _F_stats_burr12_pdf, _F_stats_burr12_logpdf, _F_stats_burr12_cdf, _F_stats_burr12_logcdf, _F_stats_burr12_sf, _F_stats_burr12_logsf, _F_stats_burr12_ppf, _F_stats_burr12_isf, _F_stats_burr12_mean, _F_stats_burr12_var, _F_stats_burr12_std, _F_stats_burr12_median, _F_stats_burr12_support, _F_stats_burr12_interval, _F_stats_burr12_stats, _F_stats_burr12_moment, _F_stats_burr12_entropy, _F_stats_burr12_expect, _F_stats_burr12_rvs, _F_stats_burr12_fit, _F_stats_burr12_nnlf, _F_stats_burr_fit, _F_stats_burr_nnlf, _F_stats_cauchy_pdf, _F_stats_cauchy_logpdf, _F_stats_cauchy_cdf, _F_stats_cauchy_logcdf, _F_stats_cauchy_sf, _F_stats_cauchy_logsf, _F_stats_cauchy_ppf, _F_stats_cauchy_isf, _F_stats_cauchy_mean, _F_stats_cauchy_var, _F_stats_cauchy_std, _F_stats_cauchy_median, _F_stats_cauchy_support, _F_stats_cauchy_interval, _F_stats_cauchy_stats, _F_stats_cauchy_moment, _F_stats_cauchy_entropy, _F_stats_cauchy_expect, _F_stats_cauchy_rvs, _F_stats_cauchy_fit, _F_stats_cauchy_nnlf, _F_stats_chi_pdf, _F_stats_chi_logpdf, _F_stats_chi_cdf, _F_stats_chi_logcdf, _F_stats_chi_sf, _F_stats_chi_logsf, _F_stats_chi_ppf, _F_stats_chi_isf, _F_stats_chi_mean, _F_stats_chi_var, _F_stats_chi_std, _F_stats_chi_median, _F_stats_chi_support, _F_stats_chi_interval, _F_stats_chi_stats, _F_stats_chi_moment, _F_stats_chi_entropy, _F_stats_chi_expect, _F_stats_chi_rvs, _F_stats_chi2_cdf, _F_stats_chi2_sf, _F_stats_chi2_logcdf, _F_stats_chi2_logsf, _F_stats_chi2_ppf, _F_stats_chi2_isf, _F_stats_chi2_pdf, _F_stats_chi2_logpdf, _F_stats_chi2_fit, _F_stats_chi2_nnlf, _F_stats_chi2_mean, _F_stats_chi2_var, _F_stats_chi2_std, _F_stats_chi2_median, _F_stats_chi2_support, _F_stats_chi2_interval, _F_stats_chi2_stats, _F_stats_chi2_moment, _F_stats_chi2_entropy, _F_stats_chi2_expect, _F_stats_chi2_rvs, _F_stats_chi_fit, _F_stats_chi_nnlf, _F_stats_contingency_crosstab, _F_stats_contingency_margins, _F_stats_contingency_relative_risk, _F_stats_contingency_relative_risk_confidence_interval, _F_stats_contingency_odds_ratio, _F_stats_contingency_odds_ratio_confidence_interval, _F_stats_contingency_expected_freq, _F_stats_contingency_association, _F_stats_cosine_pdf, _F_stats_cosine_logpdf, _F_stats_cosine_cdf, _F_stats_cosine_logcdf, _F_stats_cosine_sf, _F_stats_cosine_logsf, _F_stats_cosine_ppf, _F_stats_cosine_isf, _F_stats_cosine_mean, _F_stats_cosine_var, _F_stats_cosine_std, _F_stats_cosine_median, _F_stats_cosine_support, _F_stats_cosine_interval, _F_stats_cosine_stats, _F_stats_cosine_moment, _F_stats_cosine_entropy, _F_stats_cosine_expect, _F_stats_cosine_rvs, _F_stats_cosine_fit, _F_stats_cosine_nnlf, _F_stats_covariance_from_diagonal, _F_stats_covariance_from_precision, _F_stats_covariance_from_cholesky, _F_stats_covariance_from_eigendecomposition, _F_stats_covariance_whiten, _F_stats_covariance_colorize, _F_stats_covariance_matrix, _F_stats_covariance_log_pdet, _F_stats_covariance_rank, _F_stats_covariance_shape, _F_stats_crystalball_pdf, _F_stats_crystalball_logpdf, _F_stats_crystalball_cdf, _F_stats_crystalball_logcdf, _F_stats_crystalball_sf, _F_stats_crystalball_logsf, _F_stats_crystalball_ppf, _F_stats_crystalball_isf, _F_stats_crystalball_mean, _F_stats_crystalball_var, _F_stats_crystalball_std, _F_stats_crystalball_median, _F_stats_crystalball_support, _F_stats_crystalball_interval, _F_stats_crystalball_stats, _F_stats_crystalball_moment, _F_stats_crystalball_entropy, _F_stats_crystalball_expect, _F_stats_crystalball_rvs, _F_stats_crystalball_fit, _F_stats_crystalball_nnlf, _F_stats_density_support, _F_stats_density_ends, _F_stats_density_pdf, _F_stats_density_logpdf, _F_stats_density_cdf, _F_stats_density_logcdf, _F_stats_density_sf, _F_stats_density_logsf, _F_stats_density_ppf, _F_stats_density_isf, _F_stats_density_moment, _F_stats_density_mean, _F_stats_density_var, _F_stats_density_std, _F_stats_density_stats, _F_stats_density_entropy, _F_stats_density_median, _F_stats_density_interval, _F_stats_density_expect, _F_stats_density_rvs, _F_stats_density_nnlf, _F_stats_density_fit, _F_stats_dgamma_pdf, _F_stats_dgamma_logpdf, _F_stats_dgamma_cdf, _F_stats_dgamma_logcdf, _F_stats_dgamma_sf, _F_stats_dgamma_logsf, _F_stats_dgamma_ppf, _F_stats_dgamma_isf, _F_stats_dgamma_mean, _F_stats_dgamma_var, _F_stats_dgamma_std, _F_stats_dgamma_median, _F_stats_dgamma_support, _F_stats_dgamma_interval, _F_stats_dgamma_stats, _F_stats_dgamma_moment, _F_stats_dgamma_entropy, _F_stats_dgamma_expect, _F_stats_dgamma_rvs, _F_stats_dgamma_fit, _F_stats_dgamma_nnlf, _F_stats_dirichlet_pdf, _F_stats_dirichlet_logpdf, _F_stats_dirichlet_rvs, _F_stats_dirichlet_entropy, _F_stats_dirichlet_mean, _F_stats_dirichlet_var, _F_stats_dirichlet_cov, _F_stats_dirichlet_multinomial_pmf, _F_stats_dirichlet_multinomial_logpmf, _F_stats_dirichlet_multinomial_mean, _F_stats_dirichlet_multinomial_var, _F_stats_dirichlet_multinomial_cov, _F_stats_dlaplace_pmf, _F_stats_dlaplace_logpmf, _F_stats_dlaplace_cdf, _F_stats_dlaplace_sf, _F_stats_dlaplace_ppf, _F_stats_dlaplace_mean, _F_stats_dlaplace_var, _F_stats_dlaplace_std, _F_stats_dlaplace_stats, _F_stats_dpareto_lognorm_pdf, _F_stats_dpareto_lognorm_logpdf, _F_stats_dpareto_lognorm_cdf, _F_stats_dpareto_lognorm_logcdf, _F_stats_dpareto_lognorm_sf, _F_stats_dpareto_lognorm_logsf, _F_stats_dpareto_lognorm_ppf, _F_stats_dpareto_lognorm_isf, _F_stats_dpareto_lognorm_mean, _F_stats_dpareto_lognorm_var, _F_stats_dpareto_lognorm_std, _F_stats_dpareto_lognorm_median, _F_stats_dpareto_lognorm_support, _F_stats_dpareto_lognorm_interval, _F_stats_dpareto_lognorm_stats, _F_stats_dpareto_lognorm_moment, _F_stats_dpareto_lognorm_entropy, _F_stats_dpareto_lognorm_expect, _F_stats_dpareto_lognorm_rvs, _F_stats_dpareto_lognorm_fit, _F_stats_dpareto_lognorm_nnlf, _F_stats_dweibull_pdf, _F_stats_dweibull_logpdf, _F_stats_dweibull_cdf, _F_stats_dweibull_logcdf, _F_stats_dweibull_sf, _F_stats_dweibull_logsf, _F_stats_dweibull_ppf, _F_stats_dweibull_isf, _F_stats_dweibull_mean, _F_stats_dweibull_var, _F_stats_dweibull_std, _F_stats_dweibull_median, _F_stats_dweibull_support, _F_stats_dweibull_interval, _F_stats_dweibull_stats, _F_stats_dweibull_moment, _F_stats_dweibull_entropy, _F_stats_dweibull_expect, _F_stats_dweibull_rvs, _F_stats_dweibull_fit, _F_stats_dweibull_nnlf, _F_stats_erlang_pdf, _F_stats_erlang_logpdf, _F_stats_erlang_cdf, _F_stats_erlang_logcdf, _F_stats_erlang_sf, _F_stats_erlang_logsf, _F_stats_erlang_ppf, _F_stats_erlang_isf, _F_stats_erlang_mean, _F_stats_erlang_var, _F_stats_erlang_std, _F_stats_erlang_median, _F_stats_erlang_support, _F_stats_erlang_interval, _F_stats_erlang_stats, _F_stats_erlang_moment, _F_stats_erlang_entropy, _F_stats_erlang_expect, _F_stats_erlang_rvs, _F_stats_erlang_fit, _F_stats_erlang_nnlf, _F_stats_expon_pdf, _F_stats_expon_logpdf, _F_stats_expon_cdf, _F_stats_expon_logcdf, _F_stats_expon_sf, _F_stats_expon_logsf, _F_stats_expon_ppf, _F_stats_expon_isf, _F_stats_expon_mean, _F_stats_expon_var, _F_stats_expon_std, _F_stats_expon_median, _F_stats_expon_support, _F_stats_expon_interval, _F_stats_expon_stats, _F_stats_expon_moment, _F_stats_expon_entropy, _F_stats_expon_expect, _F_stats_expon_rvs, _F_stats_expon_fit, _F_stats_expon_nnlf, _F_stats_exponnorm_pdf, _F_stats_exponnorm_logpdf, _F_stats_exponnorm_cdf, _F_stats_exponnorm_logcdf, _F_stats_exponnorm_sf, _F_stats_exponnorm_logsf, _F_stats_exponnorm_ppf, _F_stats_exponnorm_isf, _F_stats_exponnorm_mean, _F_stats_exponnorm_var, _F_stats_exponnorm_std, _F_stats_exponnorm_median, _F_stats_exponnorm_support, _F_stats_exponnorm_interval, _F_stats_exponnorm_stats, _F_stats_exponnorm_moment, _F_stats_exponnorm_entropy, _F_stats_exponnorm_expect, _F_stats_exponnorm_rvs, _F_stats_exponnorm_fit, _F_stats_exponnorm_nnlf, _F_stats_exponpow_pdf, _F_stats_exponpow_logpdf, _F_stats_exponpow_cdf, _F_stats_exponpow_logcdf, _F_stats_exponpow_sf, _F_stats_exponpow_logsf, _F_stats_exponpow_ppf, _F_stats_exponpow_isf, _F_stats_exponpow_mean, _F_stats_exponpow_var, _F_stats_exponpow_std, _F_stats_exponpow_median, _F_stats_exponpow_support, _F_stats_exponpow_interval, _F_stats_exponpow_stats, _F_stats_exponpow_moment, _F_stats_exponpow_entropy, _F_stats_exponpow_expect, _F_stats_exponpow_rvs, _F_stats_exponpow_fit, _F_stats_exponpow_nnlf, _F_stats_exponweib_pdf, _F_stats_exponweib_logpdf, _F_stats_exponweib_cdf, _F_stats_exponweib_logcdf, _F_stats_exponweib_sf, _F_stats_exponweib_logsf, _F_stats_exponweib_ppf, _F_stats_exponweib_isf, _F_stats_exponweib_mean, _F_stats_exponweib_var, _F_stats_exponweib_std, _F_stats_exponweib_median, _F_stats_exponweib_support, _F_stats_exponweib_interval, _F_stats_exponweib_stats, _F_stats_exponweib_moment, _F_stats_exponweib_entropy, _F_stats_exponweib_expect, _F_stats_exponweib_rvs, _F_stats_exponweib_fit, _F_stats_exponweib_nnlf, _F_stats_f_cdf, _F_stats_f_sf, _F_stats_f_logcdf, _F_stats_f_logsf, _F_stats_f_ppf, _F_stats_f_isf, _F_stats_f_pdf, _F_stats_f_logpdf, _F_stats_f_fit, _F_stats_f_nnlf, _F_stats_f_mean, _F_stats_f_var, _F_stats_f_std, _F_stats_f_median, _F_stats_f_support, _F_stats_f_interval, _F_stats_f_stats, _F_stats_f_moment, _F_stats_f_entropy, _F_stats_f_expect, _F_stats_f_rvs, _F_stats_fatiguelife_pdf, _F_stats_fatiguelife_logpdf, _F_stats_fatiguelife_cdf, _F_stats_fatiguelife_logcdf, _F_stats_fatiguelife_sf, _F_stats_fatiguelife_logsf, _F_stats_fatiguelife_ppf, _F_stats_fatiguelife_isf, _F_stats_fatiguelife_mean, _F_stats_fatiguelife_var, _F_stats_fatiguelife_std, _F_stats_fatiguelife_median, _F_stats_fatiguelife_support, _F_stats_fatiguelife_interval, _F_stats_fatiguelife_stats, _F_stats_fatiguelife_moment, _F_stats_fatiguelife_entropy, _F_stats_fatiguelife_expect, _F_stats_fatiguelife_rvs, _F_stats_fatiguelife_fit, _F_stats_fatiguelife_nnlf, _F_stats_fisk_pdf, _F_stats_fisk_logpdf, _F_stats_fisk_cdf, _F_stats_fisk_logcdf, _F_stats_fisk_sf, _F_stats_fisk_logsf, _F_stats_fisk_ppf, _F_stats_fisk_isf, _F_stats_fisk_mean, _F_stats_fisk_var, _F_stats_fisk_std, _F_stats_fisk_median, _F_stats_fisk_support, _F_stats_fisk_interval, _F_stats_fisk_stats, _F_stats_fisk_moment, _F_stats_fisk_entropy, _F_stats_fisk_expect, _F_stats_fisk_rvs, _F_stats_fisk_fit, _F_stats_fisk_nnlf, _F_stats_foldcauchy_pdf, _F_stats_foldcauchy_logpdf, _F_stats_foldcauchy_cdf, _F_stats_foldcauchy_logcdf, _F_stats_foldcauchy_sf, _F_stats_foldcauchy_logsf, _F_stats_foldcauchy_ppf, _F_stats_foldcauchy_isf, _F_stats_foldcauchy_mean, _F_stats_foldcauchy_var, _F_stats_foldcauchy_std, _F_stats_foldcauchy_median, _F_stats_foldcauchy_support, _F_stats_foldcauchy_interval, _F_stats_foldcauchy_stats, _F_stats_foldcauchy_moment, _F_stats_foldcauchy_entropy, _F_stats_foldcauchy_expect, _F_stats_foldcauchy_rvs, _F_stats_foldcauchy_fit, _F_stats_foldcauchy_nnlf, _F_stats_foldnorm_pdf, _F_stats_foldnorm_logpdf, _F_stats_foldnorm_cdf, _F_stats_foldnorm_logcdf, _F_stats_foldnorm_sf, _F_stats_foldnorm_logsf, _F_stats_foldnorm_ppf, _F_stats_foldnorm_isf, _F_stats_foldnorm_mean, _F_stats_foldnorm_var, _F_stats_foldnorm_std, _F_stats_foldnorm_median, _F_stats_foldnorm_support, _F_stats_foldnorm_interval, _F_stats_foldnorm_stats, _F_stats_foldnorm_moment, _F_stats_foldnorm_entropy, _F_stats_foldnorm_expect, _F_stats_foldnorm_rvs, _F_stats_foldnorm_fit, _F_stats_foldnorm_nnlf, _F_stats_gamma_cdf, _F_stats_gamma_sf, _F_stats_gamma_logcdf, _F_stats_gamma_logsf, _F_stats_gamma_ppf, _F_stats_gamma_isf, _F_stats_gamma_pdf, _F_stats_gamma_logpdf, _F_stats_gamma_fit, _F_stats_gamma_nnlf, _F_stats_gamma_mean, _F_stats_gamma_var, _F_stats_gamma_std, _F_stats_gamma_median, _F_stats_gamma_support, _F_stats_gamma_interval, _F_stats_gamma_stats, _F_stats_gamma_moment, _F_stats_gamma_entropy, _F_stats_gamma_expect, _F_stats_gamma_rvs, _F_stats_gausshyper_pdf, _F_stats_gausshyper_logpdf, _F_stats_gausshyper_cdf, _F_stats_gausshyper_logcdf, _F_stats_gausshyper_sf, _F_stats_gausshyper_logsf, _F_stats_gausshyper_ppf, _F_stats_gausshyper_isf, _F_stats_gausshyper_mean, _F_stats_gausshyper_var, _F_stats_gausshyper_std, _F_stats_gausshyper_median, _F_stats_gausshyper_support, _F_stats_gausshyper_interval, _F_stats_gausshyper_stats, _F_stats_gausshyper_moment, _F_stats_gausshyper_entropy, _F_stats_gausshyper_expect, _F_stats_gausshyper_rvs, _F_stats_gausshyper_fit, _F_stats_gausshyper_nnlf, _F_stats_genexpon_pdf, _F_stats_genexpon_logpdf, _F_stats_genexpon_cdf, _F_stats_genexpon_logcdf, _F_stats_genexpon_sf, _F_stats_genexpon_logsf, _F_stats_genexpon_ppf, _F_stats_genexpon_isf, _F_stats_genexpon_mean, _F_stats_genexpon_var, _F_stats_genexpon_std, _F_stats_genexpon_median, _F_stats_genexpon_support, _F_stats_genexpon_interval, _F_stats_genexpon_stats, _F_stats_genexpon_moment, _F_stats_genexpon_entropy, _F_stats_genexpon_expect, _F_stats_genexpon_rvs, _F_stats_genexpon_fit, _F_stats_genexpon_nnlf, _F_stats_genextreme_pdf, _F_stats_genextreme_logpdf, _F_stats_genextreme_cdf, _F_stats_genextreme_logcdf, _F_stats_genextreme_sf, _F_stats_genextreme_logsf, _F_stats_genextreme_ppf, _F_stats_genextreme_isf, _F_stats_genextreme_mean, _F_stats_genextreme_var, _F_stats_genextreme_std, _F_stats_genextreme_median, _F_stats_genextreme_support, _F_stats_genextreme_interval, _F_stats_genextreme_stats, _F_stats_genextreme_moment, _F_stats_genextreme_entropy, _F_stats_genextreme_expect, _F_stats_genextreme_rvs, _F_stats_genextreme_fit, _F_stats_genextreme_nnlf, _F_stats_gengamma_pdf, _F_stats_gengamma_logpdf, _F_stats_gengamma_cdf, _F_stats_gengamma_logcdf, _F_stats_gengamma_sf, _F_stats_gengamma_logsf, _F_stats_gengamma_ppf, _F_stats_gengamma_isf, _F_stats_gengamma_mean, _F_stats_gengamma_var, _F_stats_gengamma_std, _F_stats_gengamma_median, _F_stats_gengamma_support, _F_stats_gengamma_interval, _F_stats_gengamma_stats, _F_stats_gengamma_moment, _F_stats_gengamma_entropy, _F_stats_gengamma_expect, _F_stats_gengamma_rvs, _F_stats_gengamma_fit, _F_stats_gengamma_nnlf, _F_stats_genhalflogistic_pdf, _F_stats_genhalflogistic_logpdf, _F_stats_genhalflogistic_cdf, _F_stats_genhalflogistic_logcdf, _F_stats_genhalflogistic_sf, _F_stats_genhalflogistic_logsf, _F_stats_genhalflogistic_ppf, _F_stats_genhalflogistic_isf, _F_stats_genhalflogistic_mean, _F_stats_genhalflogistic_var, _F_stats_genhalflogistic_std, _F_stats_genhalflogistic_median, _F_stats_genhalflogistic_support, _F_stats_genhalflogistic_interval, _F_stats_genhalflogistic_stats, _F_stats_genhalflogistic_moment, _F_stats_genhalflogistic_entropy, _F_stats_genhalflogistic_expect, _F_stats_genhalflogistic_rvs, _F_stats_genhalflogistic_fit, _F_stats_genhalflogistic_nnlf, _F_stats_genhyperbolic_pdf, _F_stats_genhyperbolic_logpdf, _F_stats_genhyperbolic_cdf, _F_stats_genhyperbolic_logcdf, _F_stats_genhyperbolic_sf, _F_stats_genhyperbolic_logsf, _F_stats_genhyperbolic_ppf, _F_stats_genhyperbolic_isf, _F_stats_genhyperbolic_mean, _F_stats_genhyperbolic_var, _F_stats_genhyperbolic_std, _F_stats_genhyperbolic_median, _F_stats_genhyperbolic_support, _F_stats_genhyperbolic_interval, _F_stats_genhyperbolic_stats, _F_stats_genhyperbolic_moment, _F_stats_genhyperbolic_entropy, _F_stats_genhyperbolic_expect, _F_stats_genhyperbolic_rvs, _F_stats_genhyperbolic_fit, _F_stats_genhyperbolic_nnlf, _F_stats_geninvgauss_pdf, _F_stats_geninvgauss_logpdf, _F_stats_geninvgauss_cdf, _F_stats_geninvgauss_logcdf, _F_stats_geninvgauss_sf, _F_stats_geninvgauss_logsf, _F_stats_geninvgauss_ppf, _F_stats_geninvgauss_isf, _F_stats_geninvgauss_mean, _F_stats_geninvgauss_var, _F_stats_geninvgauss_std, _F_stats_geninvgauss_median, _F_stats_geninvgauss_support, _F_stats_geninvgauss_interval, _F_stats_geninvgauss_stats, _F_stats_geninvgauss_moment, _F_stats_geninvgauss_entropy, _F_stats_geninvgauss_expect, _F_stats_geninvgauss_rvs, _F_stats_geninvgauss_fit, _F_stats_geninvgauss_nnlf, _F_stats_genlogistic_pdf, _F_stats_genlogistic_logpdf, _F_stats_genlogistic_cdf, _F_stats_genlogistic_logcdf, _F_stats_genlogistic_sf, _F_stats_genlogistic_logsf, _F_stats_genlogistic_ppf, _F_stats_genlogistic_isf, _F_stats_genlogistic_mean, _F_stats_genlogistic_var, _F_stats_genlogistic_std, _F_stats_genlogistic_median, _F_stats_genlogistic_support, _F_stats_genlogistic_interval, _F_stats_genlogistic_stats, _F_stats_genlogistic_moment, _F_stats_genlogistic_entropy, _F_stats_genlogistic_expect, _F_stats_genlogistic_rvs, _F_stats_genlogistic_fit, _F_stats_genlogistic_nnlf, _F_stats_gennorm_pdf, _F_stats_gennorm_logpdf, _F_stats_gennorm_cdf, _F_stats_gennorm_logcdf, _F_stats_gennorm_sf, _F_stats_gennorm_logsf, _F_stats_gennorm_ppf, _F_stats_gennorm_isf, _F_stats_gennorm_mean, _F_stats_gennorm_var, _F_stats_gennorm_std, _F_stats_gennorm_median, _F_stats_gennorm_support, _F_stats_gennorm_interval, _F_stats_gennorm_stats, _F_stats_gennorm_moment, _F_stats_gennorm_entropy, _F_stats_gennorm_expect, _F_stats_gennorm_rvs, _F_stats_gennorm_fit, _F_stats_gennorm_nnlf, _F_stats_genpareto_pdf, _F_stats_genpareto_logpdf, _F_stats_genpareto_cdf, _F_stats_genpareto_logcdf, _F_stats_genpareto_sf, _F_stats_genpareto_logsf, _F_stats_genpareto_ppf, _F_stats_genpareto_isf, _F_stats_genpareto_mean, _F_stats_genpareto_var, _F_stats_genpareto_std, _F_stats_genpareto_median, _F_stats_genpareto_support, _F_stats_genpareto_interval, _F_stats_genpareto_stats, _F_stats_genpareto_moment, _F_stats_genpareto_entropy, _F_stats_genpareto_expect, _F_stats_genpareto_rvs, _F_stats_genpareto_fit, _F_stats_genpareto_nnlf, _F_stats_geom_pmf, _F_stats_geom_logpmf, _F_stats_geom_cdf, _F_stats_geom_sf, _F_stats_geom_ppf, _F_stats_geom_mean, _F_stats_geom_var, _F_stats_geom_std, _F_stats_geom_stats, _F_stats_gibrat_pdf, _F_stats_gibrat_logpdf, _F_stats_gibrat_cdf, _F_stats_gibrat_logcdf, _F_stats_gibrat_sf, _F_stats_gibrat_logsf, _F_stats_gibrat_ppf, _F_stats_gibrat_isf, _F_stats_gibrat_mean, _F_stats_gibrat_var, _F_stats_gibrat_std, _F_stats_gibrat_median, _F_stats_gibrat_support, _F_stats_gibrat_interval, _F_stats_gibrat_stats, _F_stats_gibrat_moment, _F_stats_gibrat_entropy, _F_stats_gibrat_expect, _F_stats_gibrat_rvs, _F_stats_gibrat_fit, _F_stats_gibrat_nnlf, _F_stats_gompertz_pdf, _F_stats_gompertz_logpdf, _F_stats_gompertz_cdf, _F_stats_gompertz_logcdf, _F_stats_gompertz_sf, _F_stats_gompertz_logsf, _F_stats_gompertz_ppf, _F_stats_gompertz_isf, _F_stats_gompertz_mean, _F_stats_gompertz_var, _F_stats_gompertz_std, _F_stats_gompertz_median, _F_stats_gompertz_support, _F_stats_gompertz_interval, _F_stats_gompertz_stats, _F_stats_gompertz_moment, _F_stats_gompertz_entropy, _F_stats_gompertz_expect, _F_stats_gompertz_rvs, _F_stats_gompertz_fit, _F_stats_gompertz_nnlf, _F_stats_cramervonmises, _F_stats_cramervonmises_2samp, _F_stats_anderson_ksamp, _F_stats_epps_singleton_2samp, _F_stats_goodness_of_fit, _F_stats_gumbel_l_pdf, _F_stats_gumbel_l_logpdf, _F_stats_gumbel_l_cdf, _F_stats_gumbel_l_logcdf, _F_stats_gumbel_l_sf, _F_stats_gumbel_l_logsf, _F_stats_gumbel_l_ppf, _F_stats_gumbel_l_isf, _F_stats_gumbel_l_mean, _F_stats_gumbel_l_var, _F_stats_gumbel_l_std, _F_stats_gumbel_l_median, _F_stats_gumbel_l_support, _F_stats_gumbel_l_interval, _F_stats_gumbel_l_stats, _F_stats_gumbel_l_moment, _F_stats_gumbel_l_entropy, _F_stats_gumbel_l_expect, _F_stats_gumbel_l_rvs, _F_stats_gumbel_l_fit, _F_stats_gumbel_l_nnlf, _F_stats_gumbel_r_pdf, _F_stats_gumbel_r_logpdf, _F_stats_gumbel_r_cdf, _F_stats_gumbel_r_logcdf, _F_stats_gumbel_r_sf, _F_stats_gumbel_r_logsf, _F_stats_gumbel_r_ppf, _F_stats_gumbel_r_isf, _F_stats_gumbel_r_mean, _F_stats_gumbel_r_var, _F_stats_gumbel_r_std, _F_stats_gumbel_r_median, _F_stats_gumbel_r_support, _F_stats_gumbel_r_interval, _F_stats_gumbel_r_stats, _F_stats_gumbel_r_moment, _F_stats_gumbel_r_entropy, _F_stats_gumbel_r_expect, _F_stats_gumbel_r_rvs, _F_stats_gumbel_r_fit, _F_stats_gumbel_r_nnlf, _F_stats_halfcauchy_pdf, _F_stats_halfcauchy_logpdf, _F_stats_halfcauchy_cdf, _F_stats_halfcauchy_logcdf, _F_stats_halfcauchy_sf, _F_stats_halfcauchy_logsf, _F_stats_halfcauchy_ppf, _F_stats_halfcauchy_isf, _F_stats_halfcauchy_mean, _F_stats_halfcauchy_var, _F_stats_halfcauchy_std, _F_stats_halfcauchy_median, _F_stats_halfcauchy_support, _F_stats_halfcauchy_interval, _F_stats_halfcauchy_stats, _F_stats_halfcauchy_moment, _F_stats_halfcauchy_entropy, _F_stats_halfcauchy_expect, _F_stats_halfcauchy_rvs, _F_stats_halfcauchy_fit, _F_stats_halfcauchy_nnlf, _F_stats_halfgennorm_pdf, _F_stats_halfgennorm_logpdf, _F_stats_halfgennorm_cdf, _F_stats_halfgennorm_logcdf, _F_stats_halfgennorm_sf, _F_stats_halfgennorm_logsf, _F_stats_halfgennorm_ppf, _F_stats_halfgennorm_isf, _F_stats_halfgennorm_mean, _F_stats_halfgennorm_var, _F_stats_halfgennorm_std, _F_stats_halfgennorm_median, _F_stats_halfgennorm_support, _F_stats_halfgennorm_interval, _F_stats_halfgennorm_stats, _F_stats_halfgennorm_moment, _F_stats_halfgennorm_entropy, _F_stats_halfgennorm_expect, _F_stats_halfgennorm_rvs, _F_stats_halfgennorm_fit, _F_stats_halfgennorm_nnlf, _F_stats_halflogistic_pdf, _F_stats_halflogistic_logpdf, _F_stats_halflogistic_cdf, _F_stats_halflogistic_logcdf, _F_stats_halflogistic_sf, _F_stats_halflogistic_logsf, _F_stats_halflogistic_ppf, _F_stats_halflogistic_isf, _F_stats_halflogistic_mean, _F_stats_halflogistic_var, _F_stats_halflogistic_std, _F_stats_halflogistic_median, _F_stats_halflogistic_support, _F_stats_halflogistic_interval, _F_stats_halflogistic_stats, _F_stats_halflogistic_moment, _F_stats_halflogistic_entropy, _F_stats_halflogistic_expect, _F_stats_halflogistic_rvs, _F_stats_halflogistic_fit, _F_stats_halflogistic_nnlf, _F_stats_halfnorm_pdf, _F_stats_halfnorm_logpdf, _F_stats_halfnorm_cdf, _F_stats_halfnorm_logcdf, _F_stats_halfnorm_sf, _F_stats_halfnorm_logsf, _F_stats_halfnorm_ppf, _F_stats_halfnorm_isf, _F_stats_halfnorm_mean, _F_stats_halfnorm_var, _F_stats_halfnorm_std, _F_stats_halfnorm_median, _F_stats_halfnorm_support, _F_stats_halfnorm_interval, _F_stats_halfnorm_stats, _F_stats_halfnorm_moment, _F_stats_halfnorm_entropy, _F_stats_halfnorm_expect, _F_stats_halfnorm_rvs, _F_stats_halfnorm_fit, _F_stats_halfnorm_nnlf, _F_stats_hypergeom_pmf, _F_stats_hypergeom_logpmf, _F_stats_hypergeom_cdf, _F_stats_hypergeom_sf, _F_stats_hypergeom_ppf, _F_stats_hypergeom_mean, _F_stats_hypergeom_var, _F_stats_hypergeom_std, _F_stats_hypergeom_stats, _F_stats_hypsecant_pdf, _F_stats_hypsecant_logpdf, _F_stats_hypsecant_cdf, _F_stats_hypsecant_logcdf, _F_stats_hypsecant_sf, _F_stats_hypsecant_logsf, _F_stats_hypsecant_ppf, _F_stats_hypsecant_isf, _F_stats_hypsecant_mean, _F_stats_hypsecant_var, _F_stats_hypsecant_std, _F_stats_hypsecant_median, _F_stats_hypsecant_support, _F_stats_hypsecant_interval, _F_stats_hypsecant_stats, _F_stats_hypsecant_moment, _F_stats_hypsecant_entropy, _F_stats_hypsecant_expect, _F_stats_hypsecant_rvs, _F_stats_hypsecant_fit, _F_stats_hypsecant_nnlf, _F_stats_invgamma_pdf, _F_stats_invgamma_logpdf, _F_stats_invgamma_cdf, _F_stats_invgamma_logcdf, _F_stats_invgamma_sf, _F_stats_invgamma_logsf, _F_stats_invgamma_ppf, _F_stats_invgamma_isf, _F_stats_invgamma_mean, _F_stats_invgamma_var, _F_stats_invgamma_std, _F_stats_invgamma_median, _F_stats_invgamma_support, _F_stats_invgamma_interval, _F_stats_invgamma_stats, _F_stats_invgamma_moment, _F_stats_invgamma_entropy, _F_stats_invgamma_expect, _F_stats_invgamma_rvs, _F_stats_invgamma_fit, _F_stats_invgamma_nnlf, _F_stats_invgauss_pdf, _F_stats_invgauss_logpdf, _F_stats_invgauss_cdf, _F_stats_invgauss_logcdf, _F_stats_invgauss_sf, _F_stats_invgauss_logsf, _F_stats_invgauss_ppf, _F_stats_invgauss_isf, _F_stats_invgauss_mean, _F_stats_invgauss_var, _F_stats_invgauss_std, _F_stats_invgauss_median, _F_stats_invgauss_support, _F_stats_invgauss_interval, _F_stats_invgauss_stats, _F_stats_invgauss_moment, _F_stats_invgauss_entropy, _F_stats_invgauss_expect, _F_stats_invgauss_rvs, _F_stats_invgauss_fit, _F_stats_invgauss_nnlf, _F_stats_invweibull_pdf, _F_stats_invweibull_logpdf, _F_stats_invweibull_cdf, _F_stats_invweibull_logcdf, _F_stats_invweibull_sf, _F_stats_invweibull_logsf, _F_stats_invweibull_ppf, _F_stats_invweibull_isf, _F_stats_invweibull_mean, _F_stats_invweibull_var, _F_stats_invweibull_std, _F_stats_invweibull_median, _F_stats_invweibull_support, _F_stats_invweibull_interval, _F_stats_invweibull_stats, _F_stats_invweibull_moment, _F_stats_invweibull_entropy, _F_stats_invweibull_expect, _F_stats_invweibull_rvs, _F_stats_invweibull_fit, _F_stats_invweibull_nnlf, _F_stats_invwishart_pdf, _F_stats_invwishart_logpdf, _F_stats_invwishart_mode, _F_stats_invwishart_rvs, _F_stats_invwishart_entropy, _F_stats_invwishart_mean, _F_stats_invwishart_var, _F_stats_irwinhall_pdf, _F_stats_irwinhall_logpdf, _F_stats_irwinhall_cdf, _F_stats_irwinhall_logcdf, _F_stats_irwinhall_sf, _F_stats_irwinhall_logsf, _F_stats_irwinhall_ppf, _F_stats_irwinhall_isf, _F_stats_irwinhall_mean, _F_stats_irwinhall_var, _F_stats_irwinhall_std, _F_stats_irwinhall_median, _F_stats_irwinhall_support, _F_stats_irwinhall_interval, _F_stats_irwinhall_stats, _F_stats_irwinhall_moment, _F_stats_irwinhall_entropy, _F_stats_irwinhall_expect, _F_stats_irwinhall_rvs, _F_stats_irwinhall_fit, _F_stats_irwinhall_nnlf, _F_stats_jf_skew_t_pdf, _F_stats_jf_skew_t_logpdf, _F_stats_jf_skew_t_cdf, _F_stats_jf_skew_t_logcdf, _F_stats_jf_skew_t_sf, _F_stats_jf_skew_t_logsf, _F_stats_jf_skew_t_ppf, _F_stats_jf_skew_t_isf, _F_stats_jf_skew_t_mean, _F_stats_jf_skew_t_var, _F_stats_jf_skew_t_std, _F_stats_jf_skew_t_median, _F_stats_jf_skew_t_support, _F_stats_jf_skew_t_interval, _F_stats_jf_skew_t_stats, _F_stats_jf_skew_t_moment, _F_stats_jf_skew_t_entropy, _F_stats_jf_skew_t_expect, _F_stats_jf_skew_t_rvs, _F_stats_jf_skew_t_fit, _F_stats_jf_skew_t_nnlf, _F_stats_johnsonsb_pdf, _F_stats_johnsonsb_logpdf, _F_stats_johnsonsb_cdf, _F_stats_johnsonsb_logcdf, _F_stats_johnsonsb_sf, _F_stats_johnsonsb_logsf, _F_stats_johnsonsb_ppf, _F_stats_johnsonsb_isf, _F_stats_johnsonsb_mean, _F_stats_johnsonsb_var, _F_stats_johnsonsb_std, _F_stats_johnsonsb_median, _F_stats_johnsonsb_support, _F_stats_johnsonsb_interval, _F_stats_johnsonsb_stats, _F_stats_johnsonsb_moment, _F_stats_johnsonsb_entropy, _F_stats_johnsonsb_expect, _F_stats_johnsonsb_rvs, _F_stats_johnsonsb_fit, _F_stats_johnsonsb_nnlf, _F_stats_johnsonsu_pdf, _F_stats_johnsonsu_logpdf, _F_stats_johnsonsu_cdf, _F_stats_johnsonsu_logcdf, _F_stats_johnsonsu_sf, _F_stats_johnsonsu_logsf, _F_stats_johnsonsu_ppf, _F_stats_johnsonsu_isf, _F_stats_johnsonsu_mean, _F_stats_johnsonsu_var, _F_stats_johnsonsu_std, _F_stats_johnsonsu_median, _F_stats_johnsonsu_support, _F_stats_johnsonsu_interval, _F_stats_johnsonsu_stats, _F_stats_johnsonsu_moment, _F_stats_johnsonsu_entropy, _F_stats_johnsonsu_expect, _F_stats_johnsonsu_rvs, _F_stats_johnsonsu_fit, _F_stats_johnsonsu_nnlf, _F_stats_kappa3_pdf, _F_stats_kappa3_logpdf, _F_stats_kappa3_cdf, _F_stats_kappa3_logcdf, _F_stats_kappa3_sf, _F_stats_kappa3_logsf, _F_stats_kappa3_ppf, _F_stats_kappa3_isf, _F_stats_kappa3_mean, _F_stats_kappa3_var, _F_stats_kappa3_std, _F_stats_kappa3_median, _F_stats_kappa3_support, _F_stats_kappa3_interval, _F_stats_kappa3_stats, _F_stats_kappa3_moment, _F_stats_kappa3_entropy, _F_stats_kappa3_expect, _F_stats_kappa3_rvs, _F_stats_kappa3_fit, _F_stats_kappa3_nnlf, _F_stats_kappa4_pdf, _F_stats_kappa4_logpdf, _F_stats_kappa4_cdf, _F_stats_kappa4_logcdf, _F_stats_kappa4_sf, _F_stats_kappa4_logsf, _F_stats_kappa4_ppf, _F_stats_kappa4_isf, _F_stats_kappa4_mean, _F_stats_kappa4_var, _F_stats_kappa4_std, _F_stats_kappa4_median, _F_stats_kappa4_support, _F_stats_kappa4_interval, _F_stats_kappa4_stats, _F_stats_kappa4_moment, _F_stats_kappa4_entropy, _F_stats_kappa4_expect, _F_stats_kappa4_rvs, _F_stats_kappa4_fit, _F_stats_kappa4_nnlf, _F_stats_gaussian_kde_fit, _F_stats_gaussian_kde_set_bandwidth, _F_stats_gaussian_kde_marginal, _F_stats_gaussian_kde_evaluate, _F_stats_gaussian_kde_logpdf, _F_stats_gaussian_kde_integrate_box_1d, _F_stats_gaussian_kde_integrate_box, _F_stats_gaussian_kde_integrate_gaussian, _F_stats_gaussian_kde_integrate_kde, _F_stats_gaussian_kde_resample, _F_stats_gaussian_kde_covariance_factor, _F_stats_gaussian_kde_inv_cov, _F_stats_gaussian_kde_n, _F_stats_gaussian_kde_scotts_factor, _F_stats_gaussian_kde_silverman_factor, _F_stats_sobol_indices, _F_stats_sobol_indices_bootstrap, _F_stats_ksone_pdf, _F_stats_ksone_logpdf, _F_stats_ksone_cdf, _F_stats_ksone_logcdf, _F_stats_ksone_sf, _F_stats_ksone_logsf, _F_stats_ksone_ppf, _F_stats_ksone_isf, _F_stats_ksone_mean, _F_stats_ksone_var, _F_stats_ksone_std, _F_stats_ksone_median, _F_stats_ksone_support, _F_stats_ksone_interval, _F_stats_ksone_stats, _F_stats_ksone_moment, _F_stats_ksone_entropy, _F_stats_ksone_expect, _F_stats_ksone_rvs, _F_stats_ksone_fit, _F_stats_ksone_nnlf, _F_stats_kstwo_pdf, _F_stats_kstwo_logpdf, _F_stats_kstwo_cdf, _F_stats_kstwo_logcdf, _F_stats_kstwo_sf, _F_stats_kstwo_logsf, _F_stats_kstwo_ppf, _F_stats_kstwo_isf, _F_stats_kstwo_mean, _F_stats_kstwo_var, _F_stats_kstwo_std, _F_stats_kstwo_median, _F_stats_kstwo_support, _F_stats_kstwo_interval, _F_stats_kstwo_stats, _F_stats_kstwo_moment, _F_stats_kstwo_entropy, _F_stats_kstwo_expect, _F_stats_kstwo_rvs, _F_stats_kstwo_fit, _F_stats_kstwo_nnlf, _F_stats_kstwobign_pdf, _F_stats_kstwobign_logpdf, _F_stats_kstwobign_cdf, _F_stats_kstwobign_logcdf, _F_stats_kstwobign_sf, _F_stats_kstwobign_logsf, _F_stats_kstwobign_ppf, _F_stats_kstwobign_isf, _F_stats_kstwobign_mean, _F_stats_kstwobign_var, _F_stats_kstwobign_std, _F_stats_kstwobign_median, _F_stats_kstwobign_support, _F_stats_kstwobign_interval, _F_stats_kstwobign_stats, _F_stats_kstwobign_moment, _F_stats_kstwobign_entropy, _F_stats_kstwobign_expect, _F_stats_kstwobign_rvs, _F_stats_kstwobign_fit, _F_stats_kstwobign_nnlf, _F_stats_landau_pdf, _F_stats_landau_logpdf, _F_stats_landau_cdf, _F_stats_landau_logcdf, _F_stats_landau_sf, _F_stats_landau_logsf, _F_stats_landau_ppf, _F_stats_landau_isf, _F_stats_landau_mean, _F_stats_landau_var, _F_stats_landau_std, _F_stats_landau_median, _F_stats_landau_support, _F_stats_landau_interval, _F_stats_landau_stats, _F_stats_landau_moment, _F_stats_landau_entropy, _F_stats_landau_expect, _F_stats_landau_rvs, _F_stats_landau_fit, _F_stats_landau_nnlf, _F_stats_laplace_pdf, _F_stats_laplace_logpdf, _F_stats_laplace_cdf, _F_stats_laplace_logcdf, _F_stats_laplace_sf, _F_stats_laplace_logsf, _F_stats_laplace_ppf, _F_stats_laplace_isf, _F_stats_laplace_mean, _F_stats_laplace_var, _F_stats_laplace_std, _F_stats_laplace_median, _F_stats_laplace_support, _F_stats_laplace_interval, _F_stats_laplace_stats, _F_stats_laplace_moment, _F_stats_laplace_entropy, _F_stats_laplace_expect, _F_stats_laplace_rvs, _F_stats_laplace_asymmetric_pdf, _F_stats_laplace_asymmetric_logpdf, _F_stats_laplace_asymmetric_cdf, _F_stats_laplace_asymmetric_logcdf, _F_stats_laplace_asymmetric_sf, _F_stats_laplace_asymmetric_logsf, _F_stats_laplace_asymmetric_ppf, _F_stats_laplace_asymmetric_isf, _F_stats_laplace_asymmetric_mean, _F_stats_laplace_asymmetric_var, _F_stats_laplace_asymmetric_std, _F_stats_laplace_asymmetric_median, _F_stats_laplace_asymmetric_support, _F_stats_laplace_asymmetric_interval, _F_stats_laplace_asymmetric_stats, _F_stats_laplace_asymmetric_moment, _F_stats_laplace_asymmetric_entropy, _F_stats_laplace_asymmetric_expect, _F_stats_laplace_asymmetric_rvs, _F_stats_laplace_asymmetric_fit, _F_stats_laplace_asymmetric_nnlf, _F_stats_laplace_fit, _F_stats_laplace_nnlf, _F_stats_levy_pdf, _F_stats_levy_logpdf, _F_stats_levy_cdf, _F_stats_levy_logcdf, _F_stats_levy_sf, _F_stats_levy_logsf, _F_stats_levy_ppf, _F_stats_levy_isf, _F_stats_levy_mean, _F_stats_levy_var, _F_stats_levy_std, _F_stats_levy_median, _F_stats_levy_support, _F_stats_levy_interval, _F_stats_levy_stats, _F_stats_levy_moment, _F_stats_levy_entropy, _F_stats_levy_expect, _F_stats_levy_rvs, _F_stats_levy_fit, _F_stats_levy_nnlf, _F_stats_levy_l_pdf, _F_stats_levy_l_logpdf, _F_stats_levy_l_cdf, _F_stats_levy_l_logcdf, _F_stats_levy_l_sf, _F_stats_levy_l_logsf, _F_stats_levy_l_ppf, _F_stats_levy_l_isf, _F_stats_levy_l_mean, _F_stats_levy_l_var, _F_stats_levy_l_std, _F_stats_levy_l_median, _F_stats_levy_l_support, _F_stats_levy_l_interval, _F_stats_levy_l_stats, _F_stats_levy_l_moment, _F_stats_levy_l_entropy, _F_stats_levy_l_expect, _F_stats_levy_l_rvs, _F_stats_levy_l_fit, _F_stats_levy_l_nnlf, _F_stats_levy_stable_pdf, _F_stats_levy_stable_logpdf, _F_stats_levy_stable_cdf, _F_stats_levy_stable_logcdf, _F_stats_levy_stable_sf, _F_stats_levy_stable_logsf, _F_stats_levy_stable_ppf, _F_stats_levy_stable_isf, _F_stats_levy_stable_mean, _F_stats_levy_stable_var, _F_stats_levy_stable_std, _F_stats_levy_stable_median, _F_stats_levy_stable_support, _F_stats_levy_stable_interval, _F_stats_levy_stable_stats, _F_stats_levy_stable_moment, _F_stats_levy_stable_entropy, _F_stats_levy_stable_expect, _F_stats_levy_stable_rvs, _F_stats_levy_stable_fit, _F_stats_levy_stable_nnlf, _F_stats_loggamma_pdf, _F_stats_loggamma_logpdf, _F_stats_loggamma_cdf, _F_stats_loggamma_logcdf, _F_stats_loggamma_sf, _F_stats_loggamma_logsf, _F_stats_loggamma_ppf, _F_stats_loggamma_isf, _F_stats_loggamma_mean, _F_stats_loggamma_var, _F_stats_loggamma_std, _F_stats_loggamma_median, _F_stats_loggamma_support, _F_stats_loggamma_interval, _F_stats_loggamma_stats, _F_stats_loggamma_moment, _F_stats_loggamma_entropy, _F_stats_loggamma_expect, _F_stats_loggamma_rvs, _F_stats_loggamma_fit, _F_stats_loggamma_nnlf, _F_stats_logistic_pdf, _F_stats_logistic_logpdf, _F_stats_logistic_cdf, _F_stats_logistic_logcdf, _F_stats_logistic_sf, _F_stats_logistic_logsf, _F_stats_logistic_ppf, _F_stats_logistic_isf, _F_stats_logistic_mean, _F_stats_logistic_var, _F_stats_logistic_std, _F_stats_logistic_median, _F_stats_logistic_support, _F_stats_logistic_interval, _F_stats_logistic_stats, _F_stats_logistic_moment, _F_stats_logistic_entropy, _F_stats_logistic_expect, _F_stats_logistic_rvs, _F_stats_logistic_fit, _F_stats_logistic_nnlf, _F_stats_loglaplace_pdf, _F_stats_loglaplace_logpdf, _F_stats_loglaplace_cdf, _F_stats_loglaplace_logcdf, _F_stats_loglaplace_sf, _F_stats_loglaplace_logsf, _F_stats_loglaplace_ppf, _F_stats_loglaplace_isf, _F_stats_loglaplace_mean, _F_stats_loglaplace_var, _F_stats_loglaplace_std, _F_stats_loglaplace_median, _F_stats_loglaplace_support, _F_stats_loglaplace_interval, _F_stats_loglaplace_stats, _F_stats_loglaplace_moment, _F_stats_loglaplace_entropy, _F_stats_loglaplace_expect, _F_stats_loglaplace_rvs, _F_stats_loglaplace_fit, _F_stats_loglaplace_nnlf, _F_stats_lognorm_pdf, _F_stats_lognorm_logpdf, _F_stats_lognorm_cdf, _F_stats_lognorm_logcdf, _F_stats_lognorm_sf, _F_stats_lognorm_logsf, _F_stats_lognorm_ppf, _F_stats_lognorm_isf, _F_stats_lognorm_mean, _F_stats_lognorm_var, _F_stats_lognorm_std, _F_stats_lognorm_median, _F_stats_lognorm_support, _F_stats_lognorm_interval, _F_stats_lognorm_stats, _F_stats_lognorm_moment, _F_stats_lognorm_entropy, _F_stats_lognorm_expect, _F_stats_lognorm_rvs, _F_stats_lognorm_fit, _F_stats_lognorm_nnlf, _F_stats_logser_pmf, _F_stats_logser_logpmf, _F_stats_logser_cdf, _F_stats_logser_sf, _F_stats_logser_ppf, _F_stats_logser_mean, _F_stats_logser_var, _F_stats_logser_std, _F_stats_logser_stats, _F_stats_loguniform_pdf, _F_stats_loguniform_logpdf, _F_stats_loguniform_cdf, _F_stats_loguniform_logcdf, _F_stats_loguniform_sf, _F_stats_loguniform_logsf, _F_stats_loguniform_ppf, _F_stats_loguniform_isf, _F_stats_loguniform_mean, _F_stats_loguniform_var, _F_stats_loguniform_std, _F_stats_loguniform_median, _F_stats_loguniform_support, _F_stats_loguniform_interval, _F_stats_loguniform_stats, _F_stats_loguniform_moment, _F_stats_loguniform_entropy, _F_stats_loguniform_expect, _F_stats_loguniform_rvs, _F_stats_loguniform_fit, _F_stats_loguniform_nnlf, _F_stats_lomax_pdf, _F_stats_lomax_logpdf, _F_stats_lomax_cdf, _F_stats_lomax_logcdf, _F_stats_lomax_sf, _F_stats_lomax_logsf, _F_stats_lomax_ppf, _F_stats_lomax_isf, _F_stats_lomax_mean, _F_stats_lomax_var, _F_stats_lomax_std, _F_stats_lomax_median, _F_stats_lomax_support, _F_stats_lomax_interval, _F_stats_lomax_stats, _F_stats_lomax_moment, _F_stats_lomax_entropy, _F_stats_lomax_expect, _F_stats_lomax_rvs, _F_stats_lomax_fit, _F_stats_lomax_nnlf, _F_stats_matrix_normal_pdf, _F_stats_matrix_normal_logpdf, _F_stats_matrix_normal_rvs, _F_stats_matrix_normal_entropy, _F_stats_matrix_t_pdf, _F_stats_matrix_t_logpdf, _F_stats_matrix_t_rvs, _F_stats_maxwell_pdf, _F_stats_maxwell_logpdf, _F_stats_maxwell_cdf, _F_stats_maxwell_logcdf, _F_stats_maxwell_sf, _F_stats_maxwell_logsf, _F_stats_maxwell_ppf, _F_stats_maxwell_isf, _F_stats_maxwell_mean, _F_stats_maxwell_var, _F_stats_maxwell_std, _F_stats_maxwell_median, _F_stats_maxwell_support, _F_stats_maxwell_interval, _F_stats_maxwell_stats, _F_stats_maxwell_moment, _F_stats_maxwell_entropy, _F_stats_maxwell_expect, _F_stats_maxwell_rvs, _F_stats_maxwell_fit, _F_stats_maxwell_nnlf, _F_stats_mielke_pdf, _F_stats_mielke_logpdf, _F_stats_mielke_cdf, _F_stats_mielke_logcdf, _F_stats_mielke_sf, _F_stats_mielke_logsf, _F_stats_mielke_ppf, _F_stats_mielke_isf, _F_stats_mielke_mean, _F_stats_mielke_var, _F_stats_mielke_std, _F_stats_mielke_median, _F_stats_mielke_support, _F_stats_mielke_interval, _F_stats_mielke_stats, _F_stats_mielke_moment, _F_stats_mielke_entropy, _F_stats_mielke_expect, _F_stats_mielke_rvs, _F_stats_mielke_fit, _F_stats_mielke_nnlf, _F_stats_moyal_pdf, _F_stats_moyal_logpdf, _F_stats_moyal_cdf, _F_stats_moyal_logcdf, _F_stats_moyal_sf, _F_stats_moyal_logsf, _F_stats_moyal_ppf, _F_stats_moyal_isf, _F_stats_moyal_mean, _F_stats_moyal_var, _F_stats_moyal_std, _F_stats_moyal_median, _F_stats_moyal_support, _F_stats_moyal_interval, _F_stats_moyal_stats, _F_stats_moyal_moment, _F_stats_moyal_entropy, _F_stats_moyal_expect, _F_stats_moyal_rvs, _F_stats_moyal_fit, _F_stats_moyal_nnlf, _F_stats_multinomial_pmf, _F_stats_multinomial_logpmf, _F_stats_multinomial_rvs, _F_stats_multinomial_entropy, _F_stats_multinomial_mean, _F_stats_multinomial_cov, _F_stats_tukey_hsd, _F_stats_dunnett, _F_stats_tukey_hsd_confidence_interval, _F_stats_dunnett_confidence_interval, _F_stats_multivariate_hypergeom_pmf, _F_stats_multivariate_hypergeom_logpmf, _F_stats_multivariate_hypergeom_rvs, _F_stats_multivariate_hypergeom_mean, _F_stats_multivariate_hypergeom_var, _F_stats_multivariate_hypergeom_cov, _F_stats_multivariate_normal_pdf, _F_stats_multivariate_normal_logpdf, _F_stats_multivariate_normal_cdf, _F_stats_multivariate_normal_rvs, _F_stats_multivariate_normal_entropy, _F_stats_multivariate_t_pdf, _F_stats_multivariate_t_logpdf, _F_stats_multivariate_t_cdf, _F_stats_multivariate_t_rvs, _F_stats_multivariate_t_entropy, _F_stats_nakagami_pdf, _F_stats_nakagami_logpdf, _F_stats_nakagami_cdf, _F_stats_nakagami_logcdf, _F_stats_nakagami_sf, _F_stats_nakagami_logsf, _F_stats_nakagami_ppf, _F_stats_nakagami_isf, _F_stats_nakagami_mean, _F_stats_nakagami_var, _F_stats_nakagami_std, _F_stats_nakagami_median, _F_stats_nakagami_support, _F_stats_nakagami_interval, _F_stats_nakagami_stats, _F_stats_nakagami_moment, _F_stats_nakagami_entropy, _F_stats_nakagami_expect, _F_stats_nakagami_rvs, _F_stats_nakagami_fit, _F_stats_nakagami_nnlf, _F_stats_nbinom_pmf, _F_stats_nbinom_logpmf, _F_stats_nbinom_cdf, _F_stats_nbinom_sf, _F_stats_nbinom_ppf, _F_stats_nbinom_mean, _F_stats_nbinom_var, _F_stats_nbinom_std, _F_stats_nbinom_stats, _F_stats_ncf_pdf, _F_stats_ncf_logpdf, _F_stats_ncf_cdf, _F_stats_ncf_logcdf, _F_stats_ncf_sf, _F_stats_ncf_logsf, _F_stats_ncf_ppf, _F_stats_ncf_isf, _F_stats_ncf_mean, _F_stats_ncf_var, _F_stats_ncf_std, _F_stats_ncf_median, _F_stats_ncf_support, _F_stats_ncf_interval, _F_stats_ncf_stats, _F_stats_ncf_moment, _F_stats_ncf_entropy, _F_stats_ncf_expect, _F_stats_ncf_rvs, _F_stats_ncf_fit, _F_stats_ncf_nnlf, _F_stats_nchypergeom_fisher_pmf, _F_stats_nchypergeom_fisher_logpmf, _F_stats_nchypergeom_fisher_cdf, _F_stats_nchypergeom_fisher_sf, _F_stats_nchypergeom_fisher_ppf, _F_stats_nchypergeom_fisher_mean, _F_stats_nchypergeom_fisher_var, _F_stats_nchypergeom_fisher_std, _F_stats_nchypergeom_fisher_stats, _F_stats_nchypergeom_wallenius_pmf, _F_stats_nchypergeom_wallenius_logpmf, _F_stats_nchypergeom_wallenius_cdf, _F_stats_nchypergeom_wallenius_sf, _F_stats_nchypergeom_wallenius_ppf, _F_stats_nchypergeom_wallenius_mean, _F_stats_nchypergeom_wallenius_var, _F_stats_nchypergeom_wallenius_std, _F_stats_nchypergeom_wallenius_stats, _F_stats_nct_pdf, _F_stats_nct_logpdf, _F_stats_nct_cdf, _F_stats_nct_logcdf, _F_stats_nct_sf, _F_stats_nct_logsf, _F_stats_nct_ppf, _F_stats_nct_isf, _F_stats_nct_mean, _F_stats_nct_var, _F_stats_nct_std, _F_stats_nct_median, _F_stats_nct_support, _F_stats_nct_interval, _F_stats_nct_stats, _F_stats_nct_moment, _F_stats_nct_entropy, _F_stats_nct_expect, _F_stats_nct_rvs, _F_stats_nct_fit, _F_stats_nct_nnlf, _F_stats_ncx2_pdf, _F_stats_ncx2_logpdf, _F_stats_ncx2_cdf, _F_stats_ncx2_logcdf, _F_stats_ncx2_sf, _F_stats_ncx2_logsf, _F_stats_ncx2_ppf, _F_stats_ncx2_isf, _F_stats_ncx2_mean, _F_stats_ncx2_var, _F_stats_ncx2_std, _F_stats_ncx2_median, _F_stats_ncx2_support, _F_stats_ncx2_interval, _F_stats_ncx2_stats, _F_stats_ncx2_moment, _F_stats_ncx2_entropy, _F_stats_ncx2_expect, _F_stats_ncx2_rvs, _F_stats_ncx2_fit, _F_stats_ncx2_nnlf, _F_stats_nhypergeom_pmf, _F_stats_nhypergeom_logpmf, _F_stats_nhypergeom_cdf, _F_stats_nhypergeom_sf, _F_stats_nhypergeom_ppf, _F_stats_nhypergeom_mean, _F_stats_nhypergeom_var, _F_stats_nhypergeom_std, _F_stats_nhypergeom_stats, _F_stats_norm_cdf, _F_stats_norm_sf, _F_stats_norm_logcdf, _F_stats_norm_logsf, _F_stats_norm_ppf, _F_stats_norm_isf, _F_stats_norm_pdf, _F_stats_norm_logpdf, _F_stats_norm_fit, _F_stats_norm_nnlf, _F_stats_norm_mean, _F_stats_norm_var, _F_stats_norm_std, _F_stats_norm_median, _F_stats_norm_support, _F_stats_norm_interval, _F_stats_norm_stats, _F_stats_norm_moment, _F_stats_norm_entropy, _F_stats_norm_expect, _F_stats_norm_rvs, _F_stats_normal_inverse_gamma_pdf, _F_stats_normal_inverse_gamma_logpdf, _F_stats_normal_inverse_gamma_mean, _F_stats_normal_inverse_gamma_var, _F_stats_normal_inverse_gamma_rvs, _F_stats_norminvgauss_pdf, _F_stats_norminvgauss_logpdf, _F_stats_norminvgauss_cdf, _F_stats_norminvgauss_logcdf, _F_stats_norminvgauss_sf, _F_stats_norminvgauss_logsf, _F_stats_norminvgauss_ppf, _F_stats_norminvgauss_isf, _F_stats_norminvgauss_mean, _F_stats_norminvgauss_var, _F_stats_norminvgauss_std, _F_stats_norminvgauss_median, _F_stats_norminvgauss_support, _F_stats_norminvgauss_interval, _F_stats_norminvgauss_stats, _F_stats_norminvgauss_moment, _F_stats_norminvgauss_entropy, _F_stats_norminvgauss_expect, _F_stats_norminvgauss_rvs, _F_stats_norminvgauss_fit, _F_stats_norminvgauss_nnlf, _F_stats_quantile, _F_stats_estimated_cdf, _F_stats_spearmanrho, _F_stats_bws_test, _F_stats_monte_carlo_test, _F_stats_power, _F_stats_multiscale_graphcorr, _F_stats_fit, _F_stats_fit_nllf, _F_stats_distribution_pdf, _F_stats_distribution_logpdf, _F_stats_distribution_pmf, _F_stats_distribution_logpmf, _F_stats_distribution_cdf, _F_stats_distribution_logcdf, _F_stats_distribution_ccdf, _F_stats_distribution_logccdf, _F_stats_distribution_icdf, _F_stats_distribution_ilogcdf, _F_stats_distribution_iccdf, _F_stats_distribution_ilogccdf, _F_stats_distribution_mode, _F_stats_distribution_median, _F_stats_distribution_mean, _F_stats_distribution_variance, _F_stats_distribution_standard_deviation, _F_stats_distribution_skewness, _F_stats_distribution_kurtosis, _F_stats_distribution_moment, _F_stats_distribution_entropy, _F_stats_distribution_logentropy, _F_stats_distribution_support, _F_stats_distribution_sample, _F_stats_distribution_stats, _F_stats_distribution_interval, _F_stats_distribution_expect, _F_stats_distribution_rvs, _F_stats_normal_distribution, _F_stats_uniform_distribution, _F_stats_logistic_distribution, _F_stats_binomial_distribution, _F_stats_make_distribution, _F_stats_mixture_distribution, _F_stats_histogram_distribution, _F_stats_discrete_distribution, _F_stats_censored_data, _F_stats_right_censored, _F_stats_left_censored, _F_stats_interval_censored, _F_stats_num_censored, _F_stats_truncate, _F_stats_order_statistic, _F_stats_abs, _F_stats_exp, _F_stats_log, _F_stats_distribution_add, _F_stats_distribution_subtract, _F_stats_distribution_subtract_from, _F_stats_distribution_multiply, _F_stats_distribution_divide, _F_stats_distribution_divide_into, _F_stats_distribution_negative, _F_stats_distribution_power, _F_stats_distribution_power_of, _F_stats_ortho_group_rvs, _F_stats_ttest_ind_from_stats, _F_stats_quantile_test, _F_stats_median_test, _F_stats_brunnermunzel, _F_stats_mood, _F_stats_ansari, _F_stats_linregress, _F_stats_pointbiserialr, _F_stats_theilslopes, _F_stats_siegelslopes, _F_stats_pareto_pdf, _F_stats_pareto_logpdf, _F_stats_pareto_cdf, _F_stats_pareto_logcdf, _F_stats_pareto_sf, _F_stats_pareto_logsf, _F_stats_pareto_ppf, _F_stats_pareto_isf, _F_stats_pareto_mean, _F_stats_pareto_var, _F_stats_pareto_std, _F_stats_pareto_median, _F_stats_pareto_support, _F_stats_pareto_interval, _F_stats_pareto_stats, _F_stats_pareto_moment, _F_stats_pareto_entropy, _F_stats_pareto_expect, _F_stats_pareto_rvs, _F_stats_pareto_fit, _F_stats_pareto_nnlf, _F_stats_pearson3_pdf, _F_stats_pearson3_logpdf, _F_stats_pearson3_cdf, _F_stats_pearson3_logcdf, _F_stats_pearson3_sf, _F_stats_pearson3_logsf, _F_stats_pearson3_ppf, _F_stats_pearson3_isf, _F_stats_pearson3_mean, _F_stats_pearson3_var, _F_stats_pearson3_std, _F_stats_pearson3_median, _F_stats_pearson3_support, _F_stats_pearson3_interval, _F_stats_pearson3_stats, _F_stats_pearson3_moment, _F_stats_pearson3_entropy, _F_stats_pearson3_expect, _F_stats_pearson3_rvs, _F_stats_pearson3_fit, _F_stats_pearson3_nnlf, _F_stats_planck_pmf, _F_stats_planck_logpmf, _F_stats_planck_cdf, _F_stats_planck_sf, _F_stats_planck_ppf, _F_stats_planck_mean, _F_stats_planck_var, _F_stats_planck_std, _F_stats_planck_stats, _F_stats_poisson_pmf, _F_stats_poisson_logpmf, _F_stats_poisson_cdf, _F_stats_poisson_sf, _F_stats_poisson_ppf, _F_stats_poisson_binom_pmf, _F_stats_poisson_binom_logpmf, _F_stats_poisson_binom_cdf, _F_stats_poisson_binom_sf, _F_stats_poisson_binom_ppf, _F_stats_poisson_binom_mean, _F_stats_poisson_binom_var, _F_stats_poisson_binom_std, _F_stats_poisson_binom_stats, _F_stats_poisson_mean, _F_stats_poisson_var, _F_stats_poisson_std, _F_stats_poisson_stats, _F_stats_powerlaw_pdf, _F_stats_powerlaw_logpdf, _F_stats_powerlaw_cdf, _F_stats_powerlaw_logcdf, _F_stats_powerlaw_sf, _F_stats_powerlaw_logsf, _F_stats_powerlaw_ppf, _F_stats_powerlaw_isf, _F_stats_powerlaw_mean, _F_stats_powerlaw_var, _F_stats_powerlaw_std, _F_stats_powerlaw_median, _F_stats_powerlaw_support, _F_stats_powerlaw_interval, _F_stats_powerlaw_stats, _F_stats_powerlaw_moment, _F_stats_powerlaw_entropy, _F_stats_powerlaw_expect, _F_stats_powerlaw_rvs, _F_stats_powerlaw_fit, _F_stats_powerlaw_nnlf, _F_stats_powerlognorm_pdf, _F_stats_powerlognorm_logpdf, _F_stats_powerlognorm_cdf, _F_stats_powerlognorm_logcdf, _F_stats_powerlognorm_sf, _F_stats_powerlognorm_logsf, _F_stats_powerlognorm_ppf, _F_stats_powerlognorm_isf, _F_stats_powerlognorm_mean, _F_stats_powerlognorm_var, _F_stats_powerlognorm_std, _F_stats_powerlognorm_median, _F_stats_powerlognorm_support, _F_stats_powerlognorm_interval, _F_stats_powerlognorm_stats, _F_stats_powerlognorm_moment, _F_stats_powerlognorm_entropy, _F_stats_powerlognorm_expect, _F_stats_powerlognorm_rvs, _F_stats_powerlognorm_fit, _F_stats_powerlognorm_nnlf, _F_stats_powernorm_pdf, _F_stats_powernorm_logpdf, _F_stats_powernorm_cdf, _F_stats_powernorm_logcdf, _F_stats_powernorm_sf, _F_stats_powernorm_logsf, _F_stats_powernorm_ppf, _F_stats_powernorm_isf, _F_stats_powernorm_mean, _F_stats_powernorm_var, _F_stats_powernorm_std, _F_stats_powernorm_median, _F_stats_powernorm_support, _F_stats_powernorm_interval, _F_stats_powernorm_stats, _F_stats_powernorm_moment, _F_stats_powernorm_entropy, _F_stats_powernorm_expect, _F_stats_powernorm_rvs, _F_stats_powernorm_fit, _F_stats_powernorm_nnlf, _F_stats_qmc_scale, _F_stats_qmc_discrepancy, _F_stats_qmc_update_discrepancy, _F_stats_qmc_geometric_discrepancy, _F_stats_randint_pmf, _F_stats_randint_logpmf, _F_stats_randint_cdf, _F_stats_randint_sf, _F_stats_randint_ppf, _F_stats_randint_mean, _F_stats_randint_var, _F_stats_randint_std, _F_stats_randint_stats, _F_stats_random_correlation_rvs, _F_stats_random_table_pmf, _F_stats_random_table_logpmf, _F_stats_random_table_mean, _F_stats_random_table_rvs, _F_stats_page_trend_test, _F_stats_weightedtau, _F_stats_chatterjeexi, _F_stats_somersd, _F_stats_quantile_test_confidence_interval, _F_stats_rayleigh_pdf, _F_stats_rayleigh_logpdf, _F_stats_rayleigh_cdf, _F_stats_rayleigh_logcdf, _F_stats_rayleigh_sf, _F_stats_rayleigh_logsf, _F_stats_rayleigh_ppf, _F_stats_rayleigh_isf, _F_stats_rayleigh_mean, _F_stats_rayleigh_var, _F_stats_rayleigh_std, _F_stats_rayleigh_median, _F_stats_rayleigh_support, _F_stats_rayleigh_interval, _F_stats_rayleigh_stats, _F_stats_rayleigh_moment, _F_stats_rayleigh_entropy, _F_stats_rayleigh_expect, _F_stats_rayleigh_rvs, _F_stats_rayleigh_fit, _F_stats_rayleigh_nnlf, _F_stats_rdist_pdf, _F_stats_rdist_logpdf, _F_stats_rdist_cdf, _F_stats_rdist_logcdf, _F_stats_rdist_sf, _F_stats_rdist_logsf, _F_stats_rdist_ppf, _F_stats_rdist_isf, _F_stats_rdist_mean, _F_stats_rdist_var, _F_stats_rdist_std, _F_stats_rdist_median, _F_stats_rdist_support, _F_stats_rdist_interval, _F_stats_rdist_stats, _F_stats_rdist_moment, _F_stats_rdist_entropy, _F_stats_rdist_expect, _F_stats_rdist_rvs, _F_stats_rdist_fit, _F_stats_rdist_nnlf, _F_stats_recipinvgauss_pdf, _F_stats_recipinvgauss_logpdf, _F_stats_recipinvgauss_cdf, _F_stats_recipinvgauss_logcdf, _F_stats_recipinvgauss_sf, _F_stats_recipinvgauss_logsf, _F_stats_recipinvgauss_ppf, _F_stats_recipinvgauss_isf, _F_stats_recipinvgauss_mean, _F_stats_recipinvgauss_var, _F_stats_recipinvgauss_std, _F_stats_recipinvgauss_median, _F_stats_recipinvgauss_support, _F_stats_recipinvgauss_interval, _F_stats_recipinvgauss_stats, _F_stats_recipinvgauss_moment, _F_stats_recipinvgauss_entropy, _F_stats_recipinvgauss_expect, _F_stats_recipinvgauss_rvs, _F_stats_recipinvgauss_fit, _F_stats_recipinvgauss_nnlf, _F_stats_rel_breitwigner_pdf, _F_stats_rel_breitwigner_logpdf, _F_stats_rel_breitwigner_cdf, _F_stats_rel_breitwigner_logcdf, _F_stats_rel_breitwigner_sf, _F_stats_rel_breitwigner_logsf, _F_stats_rel_breitwigner_ppf, _F_stats_rel_breitwigner_isf, _F_stats_rel_breitwigner_mean, _F_stats_rel_breitwigner_var, _F_stats_rel_breitwigner_std, _F_stats_rel_breitwigner_median, _F_stats_rel_breitwigner_support, _F_stats_rel_breitwigner_interval, _F_stats_rel_breitwigner_stats, _F_stats_rel_breitwigner_moment, _F_stats_rel_breitwigner_entropy, _F_stats_rel_breitwigner_expect, _F_stats_rel_breitwigner_rvs, _F_stats_rel_breitwigner_fit, _F_stats_rel_breitwigner_nnlf, _F_stats_bootstrap, _F_stats_permutation_test, _F_stats_rice_pdf, _F_stats_rice_logpdf, _F_stats_rice_cdf, _F_stats_rice_logcdf, _F_stats_rice_sf, _F_stats_rice_logsf, _F_stats_rice_ppf, _F_stats_rice_isf, _F_stats_rice_mean, _F_stats_rice_var, _F_stats_rice_std, _F_stats_rice_median, _F_stats_rice_support, _F_stats_rice_interval, _F_stats_rice_stats, _F_stats_rice_moment, _F_stats_rice_entropy, _F_stats_rice_expect, _F_stats_rice_rvs, _F_stats_rice_fit, _F_stats_rice_nnlf, _F_stats_semicircular_pdf, _F_stats_semicircular_logpdf, _F_stats_semicircular_cdf, _F_stats_semicircular_logcdf, _F_stats_semicircular_sf, _F_stats_semicircular_logsf, _F_stats_semicircular_ppf, _F_stats_semicircular_isf, _F_stats_semicircular_mean, _F_stats_semicircular_var, _F_stats_semicircular_std, _F_stats_semicircular_median, _F_stats_semicircular_support, _F_stats_semicircular_interval, _F_stats_semicircular_stats, _F_stats_semicircular_moment, _F_stats_semicircular_entropy, _F_stats_semicircular_expect, _F_stats_semicircular_rvs, _F_stats_semicircular_fit, _F_stats_semicircular_nnlf, _F_stats_chisquare, _F_stats_power_divergence, _F_stats_combine_pvalues, _F_stats_entropy, _F_stats_differential_entropy, _F_stats_wasserstein_distance, _F_stats_wasserstein_distance_nd, _F_stats_energy_distance, _F_stats_percentileofscore, _F_stats_tiecorrect, _F_stats_skellam_pmf, _F_stats_skellam_logpmf, _F_stats_skellam_cdf, _F_stats_skellam_sf, _F_stats_skellam_ppf, _F_stats_skellam_mean, _F_stats_skellam_var, _F_stats_skellam_std, _F_stats_skellam_stats, _F_stats_skewcauchy_pdf, _F_stats_skewcauchy_logpdf, _F_stats_skewcauchy_cdf, _F_stats_skewcauchy_logcdf, _F_stats_skewcauchy_sf, _F_stats_skewcauchy_logsf, _F_stats_skewcauchy_ppf, _F_stats_skewcauchy_isf, _F_stats_skewcauchy_mean, _F_stats_skewcauchy_var, _F_stats_skewcauchy_std, _F_stats_skewcauchy_median, _F_stats_skewcauchy_support, _F_stats_skewcauchy_interval, _F_stats_skewcauchy_stats, _F_stats_skewcauchy_moment, _F_stats_skewcauchy_entropy, _F_stats_skewcauchy_expect, _F_stats_skewcauchy_rvs, _F_stats_skewcauchy_fit, _F_stats_skewcauchy_nnlf, _F_stats_skewnorm_pdf, _F_stats_skewnorm_logpdf, _F_stats_skewnorm_cdf, _F_stats_skewnorm_logcdf, _F_stats_skewnorm_sf, _F_stats_skewnorm_logsf, _F_stats_skewnorm_ppf, _F_stats_skewnorm_isf, _F_stats_skewnorm_mean, _F_stats_skewnorm_var, _F_stats_skewnorm_std, _F_stats_skewnorm_median, _F_stats_skewnorm_support, _F_stats_skewnorm_interval, _F_stats_skewnorm_stats, _F_stats_skewnorm_moment, _F_stats_skewnorm_entropy, _F_stats_skewnorm_expect, _F_stats_skewnorm_rvs, _F_stats_skewnorm_fit, _F_stats_skewnorm_nnlf, _F_stats_special_ortho_group_rvs, _F_stats_studentized_range_pdf, _F_stats_studentized_range_logpdf, _F_stats_studentized_range_cdf, _F_stats_studentized_range_logcdf, _F_stats_studentized_range_sf, _F_stats_studentized_range_logsf, _F_stats_studentized_range_ppf, _F_stats_studentized_range_isf, _F_stats_studentized_range_mean, _F_stats_studentized_range_var, _F_stats_studentized_range_std, _F_stats_studentized_range_median, _F_stats_studentized_range_support, _F_stats_studentized_range_interval, _F_stats_studentized_range_stats, _F_stats_studentized_range_moment, _F_stats_studentized_range_entropy, _F_stats_studentized_range_expect, _F_stats_studentized_range_rvs, _F_stats_studentized_range_fit, _F_stats_studentized_range_nnlf, _F_stats_gmean, _F_stats_hmean, _F_stats_pmean, _F_stats_tmean, _F_stats_tvar, _F_stats_tstd, _F_stats_tsem, _F_stats_tmin, _F_stats_tmax, _F_stats_moment, _F_stats_skew, _F_stats_kurtosis, _F_stats_variation, _F_stats_gstd, _F_stats_kstat, _F_stats_kstatvar, _F_stats_circmean, _F_stats_circvar, _F_stats_circstd, _F_stats_gzscore, _F_stats_zmap, _F_stats_mode, _F_stats_trim_mean, _F_stats_trimboth, _F_stats_trim1, _F_stats_median_abs_deviation, _F_stats_directional_stats, _F_stats_t_cdf, _F_stats_t_sf, _F_stats_t_logcdf, _F_stats_t_logsf, _F_stats_t_ppf, _F_stats_t_isf, _F_stats_t_pdf, _F_stats_t_logpdf, _F_stats_t_fit, _F_stats_t_nnlf, _F_stats_t_mean, _F_stats_t_var, _F_stats_t_std, _F_stats_t_median, _F_stats_t_support, _F_stats_t_interval, _F_stats_t_stats, _F_stats_t_moment, _F_stats_t_entropy, _F_stats_t_expect, _F_stats_t_rvs, _F_stats_kruskal, _F_stats_friedmanchisquare, _F_stats_alexandergovern, _F_stats_levene, _F_stats_bartlett, _F_stats_fligner, _F_stats_ks_1samp, _F_stats_kstest, _F_stats_shapiro, _F_stats_normaltest, _F_stats_skewtest, _F_stats_kurtosistest, _F_stats_jarque_bera, _F_stats_anderson, _F_stats_fisher_exact, _F_stats_barnard_exact, _F_stats_boschloo_exact, _F_stats_binomtest, _F_stats_binomtest_proportion_ci, _F_stats_boxcox, _F_stats_boxcox_llf, _F_stats_boxcox_normmax, _F_stats_boxcox_normplot, _F_stats_yeojohnson, _F_stats_yeojohnson_llf, _F_stats_yeojohnson_normmax, _F_stats_yeojohnson_normplot, _F_stats_probplot, _F_stats_ppcc_max, _F_stats_ppcc_plot, _F_stats_lmoment, _F_stats_expectile, _F_stats_bayes_mvs, _F_stats_mvsdist, _F_stats_obrientransform, _F_stats_sigmaclip, _F_stats_poisson_means_test, _F_stats_logrank, _F_stats_trapezoid_pdf, _F_stats_trapezoid_logpdf, _F_stats_trapezoid_cdf, _F_stats_trapezoid_logcdf, _F_stats_trapezoid_sf, _F_stats_trapezoid_logsf, _F_stats_trapezoid_ppf, _F_stats_trapezoid_isf, _F_stats_trapezoid_mean, _F_stats_trapezoid_var, _F_stats_trapezoid_std, _F_stats_trapezoid_median, _F_stats_trapezoid_support, _F_stats_trapezoid_interval, _F_stats_trapezoid_stats, _F_stats_trapezoid_moment, _F_stats_trapezoid_entropy, _F_stats_trapezoid_expect, _F_stats_trapezoid_rvs, _F_stats_trapezoid_fit, _F_stats_trapezoid_nnlf, _F_stats_triang_pdf, _F_stats_triang_logpdf, _F_stats_triang_cdf, _F_stats_triang_logcdf, _F_stats_triang_sf, _F_stats_triang_logsf, _F_stats_triang_ppf, _F_stats_triang_isf, _F_stats_triang_mean, _F_stats_triang_var, _F_stats_triang_std, _F_stats_triang_median, _F_stats_triang_support, _F_stats_triang_interval, _F_stats_triang_stats, _F_stats_triang_moment, _F_stats_triang_entropy, _F_stats_triang_expect, _F_stats_triang_rvs, _F_stats_triang_fit, _F_stats_triang_nnlf, _F_stats_truncexpon_pdf, _F_stats_truncexpon_logpdf, _F_stats_truncexpon_cdf, _F_stats_truncexpon_logcdf, _F_stats_truncexpon_sf, _F_stats_truncexpon_logsf, _F_stats_truncexpon_ppf, _F_stats_truncexpon_isf, _F_stats_truncexpon_mean, _F_stats_truncexpon_var, _F_stats_truncexpon_std, _F_stats_truncexpon_median, _F_stats_truncexpon_support, _F_stats_truncexpon_interval, _F_stats_truncexpon_stats, _F_stats_truncexpon_moment, _F_stats_truncexpon_entropy, _F_stats_truncexpon_expect, _F_stats_truncexpon_rvs, _F_stats_truncexpon_fit, _F_stats_truncexpon_nnlf, _F_stats_truncnorm_pdf, _F_stats_truncnorm_logpdf, _F_stats_truncnorm_cdf, _F_stats_truncnorm_logcdf, _F_stats_truncnorm_sf, _F_stats_truncnorm_logsf, _F_stats_truncnorm_ppf, _F_stats_truncnorm_isf, _F_stats_truncnorm_mean, _F_stats_truncnorm_var, _F_stats_truncnorm_std, _F_stats_truncnorm_median, _F_stats_truncnorm_support, _F_stats_truncnorm_interval, _F_stats_truncnorm_stats, _F_stats_truncnorm_moment, _F_stats_truncnorm_entropy, _F_stats_truncnorm_expect, _F_stats_truncnorm_rvs, _F_stats_truncnorm_fit, _F_stats_truncnorm_nnlf, _F_stats_truncpareto_pdf, _F_stats_truncpareto_logpdf, _F_stats_truncpareto_cdf, _F_stats_truncpareto_logcdf, _F_stats_truncpareto_sf, _F_stats_truncpareto_logsf, _F_stats_truncpareto_ppf, _F_stats_truncpareto_isf, _F_stats_truncpareto_mean, _F_stats_truncpareto_var, _F_stats_truncpareto_std, _F_stats_truncpareto_median, _F_stats_truncpareto_support, _F_stats_truncpareto_interval, _F_stats_truncpareto_stats, _F_stats_truncpareto_moment, _F_stats_truncpareto_entropy, _F_stats_truncpareto_expect, _F_stats_truncpareto_rvs, _F_stats_truncpareto_fit, _F_stats_truncpareto_nnlf, _F_stats_truncweibull_min_pdf, _F_stats_truncweibull_min_logpdf, _F_stats_truncweibull_min_cdf, _F_stats_truncweibull_min_logcdf, _F_stats_truncweibull_min_sf, _F_stats_truncweibull_min_logsf, _F_stats_truncweibull_min_ppf, _F_stats_truncweibull_min_isf, _F_stats_truncweibull_min_mean, _F_stats_truncweibull_min_var, _F_stats_truncweibull_min_std, _F_stats_truncweibull_min_median, _F_stats_truncweibull_min_support, _F_stats_truncweibull_min_interval, _F_stats_truncweibull_min_stats, _F_stats_truncweibull_min_moment, _F_stats_truncweibull_min_entropy, _F_stats_truncweibull_min_expect, _F_stats_truncweibull_min_rvs, _F_stats_truncweibull_min_fit, _F_stats_truncweibull_min_nnlf, _F_stats_tukeylambda_pdf, _F_stats_tukeylambda_logpdf, _F_stats_tukeylambda_cdf, _F_stats_tukeylambda_logcdf, _F_stats_tukeylambda_sf, _F_stats_tukeylambda_logsf, _F_stats_tukeylambda_ppf, _F_stats_tukeylambda_isf, _F_stats_tukeylambda_mean, _F_stats_tukeylambda_var, _F_stats_tukeylambda_std, _F_stats_tukeylambda_median, _F_stats_tukeylambda_support, _F_stats_tukeylambda_interval, _F_stats_tukeylambda_stats, _F_stats_tukeylambda_moment, _F_stats_tukeylambda_entropy, _F_stats_tukeylambda_expect, _F_stats_tukeylambda_rvs, _F_stats_tukeylambda_fit, _F_stats_tukeylambda_nnlf, _F_stats_uniform_pdf, _F_stats_uniform_logpdf, _F_stats_uniform_cdf, _F_stats_uniform_logcdf, _F_stats_uniform_sf, _F_stats_uniform_logsf, _F_stats_uniform_ppf, _F_stats_uniform_isf, _F_stats_uniform_mean, _F_stats_uniform_var, _F_stats_uniform_std, _F_stats_uniform_median, _F_stats_uniform_support, _F_stats_uniform_interval, _F_stats_uniform_stats, _F_stats_uniform_moment, _F_stats_uniform_entropy, _F_stats_uniform_expect, _F_stats_uniform_rvs, _F_stats_uniform_direction_rvs, _F_stats_uniform_fit, _F_stats_uniform_nnlf, _F_stats_unitary_group_rvs, _F_stats_vonmises_pdf, _F_stats_vonmises_logpdf, _F_stats_vonmises_cdf, _F_stats_vonmises_logcdf, _F_stats_vonmises_sf, _F_stats_vonmises_logsf, _F_stats_vonmises_ppf, _F_stats_vonmises_isf, _F_stats_vonmises_mean, _F_stats_vonmises_var, _F_stats_vonmises_std, _F_stats_vonmises_median, _F_stats_vonmises_support, _F_stats_vonmises_interval, _F_stats_vonmises_stats, _F_stats_vonmises_moment, _F_stats_vonmises_entropy, _F_stats_vonmises_expect, _F_stats_vonmises_rvs, _F_stats_vonmises_fisher_pdf, _F_stats_vonmises_fisher_logpdf, _F_stats_vonmises_fisher_rvs, _F_stats_vonmises_fisher_entropy, _F_stats_vonmises_fisher_fit, _F_stats_vonmises_fit, _F_stats_vonmises_nnlf, _F_stats_vonmises_line_pdf, _F_stats_vonmises_line_logpdf, _F_stats_vonmises_line_cdf, _F_stats_vonmises_line_logcdf, _F_stats_vonmises_line_sf, _F_stats_vonmises_line_logsf, _F_stats_vonmises_line_ppf, _F_stats_vonmises_line_isf, _F_stats_vonmises_line_mean, _F_stats_vonmises_line_var, _F_stats_vonmises_line_std, _F_stats_vonmises_line_median, _F_stats_vonmises_line_support, _F_stats_vonmises_line_interval, _F_stats_vonmises_line_stats, _F_stats_vonmises_line_moment, _F_stats_vonmises_line_entropy, _F_stats_vonmises_line_expect, _F_stats_vonmises_line_rvs, _F_stats_vonmises_line_fit, _F_stats_vonmises_line_nnlf, _F_stats_wald_pdf, _F_stats_wald_logpdf, _F_stats_wald_cdf, _F_stats_wald_logcdf, _F_stats_wald_sf, _F_stats_wald_logsf, _F_stats_wald_ppf, _F_stats_wald_isf, _F_stats_wald_mean, _F_stats_wald_var, _F_stats_wald_std, _F_stats_wald_median, _F_stats_wald_support, _F_stats_wald_interval, _F_stats_wald_stats, _F_stats_wald_moment, _F_stats_wald_entropy, _F_stats_wald_expect, _F_stats_wald_rvs, _F_stats_wald_fit, _F_stats_wald_nnlf, _F_stats_weibull_max_pdf, _F_stats_weibull_max_logpdf, _F_stats_weibull_max_cdf, _F_stats_weibull_max_logcdf, _F_stats_weibull_max_sf, _F_stats_weibull_max_logsf, _F_stats_weibull_max_ppf, _F_stats_weibull_max_isf, _F_stats_weibull_max_mean, _F_stats_weibull_max_var, _F_stats_weibull_max_std, _F_stats_weibull_max_median, _F_stats_weibull_max_support, _F_stats_weibull_max_interval, _F_stats_weibull_max_stats, _F_stats_weibull_max_moment, _F_stats_weibull_max_entropy, _F_stats_weibull_max_expect, _F_stats_weibull_max_rvs, _F_stats_weibull_max_fit, _F_stats_weibull_max_nnlf, _F_stats_weibull_min_pdf, _F_stats_weibull_min_logpdf, _F_stats_weibull_min_cdf, _F_stats_weibull_min_logcdf, _F_stats_weibull_min_sf, _F_stats_weibull_min_logsf, _F_stats_weibull_min_ppf, _F_stats_weibull_min_isf, _F_stats_weibull_min_mean, _F_stats_weibull_min_var, _F_stats_weibull_min_std, _F_stats_weibull_min_median, _F_stats_weibull_min_support, _F_stats_weibull_min_interval, _F_stats_weibull_min_stats, _F_stats_weibull_min_moment, _F_stats_weibull_min_entropy, _F_stats_weibull_min_expect, _F_stats_weibull_min_rvs, _F_stats_weibull_min_fit, _F_stats_weibull_min_nnlf, _F_stats_wishart_pdf, _F_stats_wishart_logpdf, _F_stats_wishart_mode, _F_stats_wishart_rvs, _F_stats_wishart_entropy, _F_stats_wishart_mean, _F_stats_wishart_var, _F_stats_wrapcauchy_pdf, _F_stats_wrapcauchy_logpdf, _F_stats_wrapcauchy_cdf, _F_stats_wrapcauchy_logcdf, _F_stats_wrapcauchy_sf, _F_stats_wrapcauchy_logsf, _F_stats_wrapcauchy_ppf, _F_stats_wrapcauchy_isf, _F_stats_wrapcauchy_mean, _F_stats_wrapcauchy_var, _F_stats_wrapcauchy_std, _F_stats_wrapcauchy_median, _F_stats_wrapcauchy_support, _F_stats_wrapcauchy_interval, _F_stats_wrapcauchy_stats, _F_stats_wrapcauchy_moment, _F_stats_wrapcauchy_entropy, _F_stats_wrapcauchy_expect, _F_stats_wrapcauchy_rvs, _F_stats_wrapcauchy_fit, _F_stats_wrapcauchy_nnlf, _F_stats_yulesimon_pmf, _F_stats_yulesimon_logpmf, _F_stats_yulesimon_cdf, _F_stats_yulesimon_sf, _F_stats_yulesimon_ppf, _F_stats_yulesimon_mean, _F_stats_yulesimon_var, _F_stats_yulesimon_std, _F_stats_yulesimon_stats, _F_stats_zipf_pmf, _F_stats_zipf_logpmf, _F_stats_zipf_cdf, _F_stats_zipf_sf, _F_stats_zipf_ppf, _F_stats_zipf_mean, _F_stats_zipf_var, _F_stats_zipf_std, _F_stats_zipf_stats, _F_stats_zipfian_pmf, _F_stats_zipfian_logpmf, _F_stats_zipfian_cdf, _F_stats_zipfian_sf, _F_stats_zipfian_ppf, _F_stats_zipfian_mean, _F_stats_zipfian_var, _F_stats_zipfian_std, _F_stats_zipfian_stats, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_svm_l1_min_c, _F_tree_export_text, _F_tree_export_graphviz, _F_kpss_test, _F_select_d, _F_utils_gen_batches, _F_utils_gen_even_slices, _F_utils_compute_class_weight, _F_utils_compute_sample_weight, _F_utils_safe_sqr, _F_utils_shuffle, _F_utils_extmath_row_norms, _F_utils_extmath_squared_norm, _F_utils_extmath_density, _F_utils_extmath_make_nonnegative, _F_utils_extmath_svd_flip, _F_utils_extmath_weighted_mode, _F_utils_extmath_cartesian, _F_utils_extmath_safe_sparse_dot, _F_utils_extmath_softmax, _F_utils_extmath_fast_logdet, _F_utils_extmath_randomized_range_finder, _F_utils_graph_single_source_shortest_path_length, _F_utils_murmurhash3_32, _F_utils_random_sample_without_replacement, _F_utils_sparsefuncs_mean_variance_axis, _F_utils_sparsefuncs_incr_mean_variance_axis, _F_utils_sparsefuncs_min_max_axis, _F_utils_sparsefuncs_count_nonzero, _F_utils_sparsefuncs_inplace_column_scale, _F_utils_sparsefuncs_inplace_row_scale, _F_utils_sparsefuncs_inplace_swap_row, _F_utils_sparsefuncs_inplace_swap_column, _F_utils_sparsefuncs_csc_median_axis_0, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths)
 
 
 # ---- THE FROZEN DISTRIBUTIONS (lane w656: scipy.stats.norm(loc, scale); the manifest's "frozen")
@@ -175727,7 +178432,7 @@ class interpolate_RBFInterpolator(_FittedObject):
     in one call.
     """
 
-    def __init__(self, y, d, neighbors=_FD_F_interpolate_rbf_interpolator[0], smoothing=_FD_F_interpolate_rbf_interpolator[1], kernel=_FD_F_interpolate_rbf_interpolator[2], epsilon=_FD_F_interpolate_rbf_interpolator[3], degree=_FD_F_interpolate_rbf_interpolator[4], *, smoothing_points=None, device=_FD_F_interpolate_rbf_interpolator[5]):
+    def __init__(self, y, d, neighbors=_FD_F_interpolate_rbf_interpolator[0], smoothing=_FD_F_interpolate_rbf_interpolator[1], kernel=_FD_F_interpolate_rbf_interpolator[2], epsilon=_FD_F_interpolate_rbf_interpolator[3], degree=_FD_F_interpolate_rbf_interpolator[4], *, smoothing_points=None, device=_FD_F_interpolate_rbf_interpolator[6]):
         self._hold((), (), (), (), {'y': y, 'd': d, 'neighbors': neighbors, 'smoothing': smoothing, 'kernel': kernel, 'epsilon': epsilon, 'degree': degree, 'smoothing_points': smoothing_points, 'device': device})
 
     def __call__(self, x):
@@ -176523,6 +179228,402 @@ class spatial_KDTree(spatial_cKDTree):
 
     def __init__(self, data, leafsize=_FD_F_spatial_kdtree_query[5], compact_nodes=_FD_F_spatial_kdtree_query[6], copy_data=_FD_F_spatial_kdtree_query[7], balanced_tree=_FD_F_spatial_kdtree_query[8], boxsize=_FD_F_spatial_kdtree_query[9], *, device=_FD_F_spatial_kdtree_query[10]):
         self._hold((), (), (), (), {'data': data, 'leafsize': leafsize, 'compact_nodes': compact_nodes, 'copy_data': copy_data, 'balanced_tree': balanced_tree, 'boxsize': boxsize, 'device': device})
+
+
+class spatial_transform_Rotation(_FittedObject):
+    """
+    Rotations in three dimensions, SciPy's Rotation: one, or an array of them. It holds quat, their quaternions (x,
+    y, z, w) of unit length, and is taken wherever a function of this module takes rotations. Example:
+    Rotation.from_euler('z', 90, degrees=True).apply([1, 0, 0]) is [0, 1, 0].
+    """
+
+    _stands_for = 'quat'
+    _stands_with = ()
+    __array_ufunc__ = None
+
+    def __init__(self, quat, normalize=_FD_F_spatial_transform_rotation_from_quat[0], copy=_FD_F_spatial_transform_rotation_from_quat[1], scalar_first=_FD_F_spatial_transform_rotation_from_quat[2], *, device=_FD_F_spatial_transform_rotation_from_quat[3]):
+        self._hold(('quat',), (), ('quat',), rotation_from_quat(quat=quat, normalize=normalize, copy=copy, scalar_first=scalar_first, device=device), {'device': device})
+
+    def as_quat(self, canonical=_FD_F_spatial_transform_rotation_as_quat[0], scalar_first=_FD_F_spatial_transform_rotation_as_quat[1]):
+        """mojolearn.spatial.transform.rotation_as_quat with what the object holds."""
+        return rotation_as_quat(quat=self.quat, canonical=canonical, scalar_first_answer=scalar_first, device=self.device)
+
+    def as_matrix(self):
+        """mojolearn.spatial.transform.rotation_as_matrix with what the object holds."""
+        return rotation_as_matrix(quat=self.quat, device=self.device)
+
+    def as_rotvec(self, degrees=_FD_F_spatial_transform_rotation_as_rotvec[0]):
+        """mojolearn.spatial.transform.rotation_as_rotvec with what the object holds."""
+        return rotation_as_rotvec(quat=self.quat, degrees=degrees, device=self.device)
+
+    def as_mrp(self):
+        """mojolearn.spatial.transform.rotation_as_mrp with what the object holds."""
+        return rotation_as_mrp(quat=self.quat, device=self.device)
+
+    def as_euler(self, seq, degrees=_FD_F_spatial_transform_rotation_as_euler[0], suppress_warnings=_FD_F_spatial_transform_rotation_as_euler[1]):
+        """mojolearn.spatial.transform.rotation_as_euler with what the object holds."""
+        return rotation_as_euler(quat=self.quat, seq=seq, degrees=degrees, suppress_warnings=suppress_warnings, device=self.device)
+
+    def as_davenport(self, axes, order, degrees=_FD_F_spatial_transform_rotation_as_davenport[0], suppress_warnings=_FD_F_spatial_transform_rotation_as_davenport[1]):
+        """mojolearn.spatial.transform.rotation_as_davenport with what the object holds."""
+        return rotation_as_davenport(quat=self.quat, axes=axes, order=order, degrees=degrees, suppress_warnings=suppress_warnings, device=self.device)
+
+    def multiply(self, other):
+        """mojolearn.spatial.transform.rotation_multiply with what the object holds: another Rotation."""
+        return self._like(spatial_transform_Rotation, ('quat',), (), ('quat',), rotation_multiply(quat=self.quat, other=other, device=self.device), {})
+
+    __mul__ = multiply
+
+    def power(self, n):
+        """mojolearn.spatial.transform.rotation_power with what the object holds: another Rotation."""
+        return self._like(spatial_transform_Rotation, ('quat',), (), ('quat',), rotation_power(quat=self.quat, n=n, device=self.device), {})
+
+    __pow__ = power
+
+    def inv(self):
+        """mojolearn.spatial.transform.rotation_inv with what the object holds: another Rotation."""
+        return self._like(spatial_transform_Rotation, ('quat',), (), ('quat',), rotation_inv(quat=self.quat, device=self.device), {})
+
+    def magnitude(self):
+        """mojolearn.spatial.transform.rotation_magnitude with what the object holds."""
+        return rotation_magnitude(quat=self.quat, device=self.device)
+
+    def approx_equal(self, other, atol=_FD_F_spatial_transform_rotation_approx_equal[0], degrees=_FD_F_spatial_transform_rotation_approx_equal[1]):
+        """mojolearn.spatial.transform.rotation_approx_equal with what the object holds."""
+        return rotation_approx_equal(quat=self.quat, other=other, atol=atol, degrees=degrees, device=self.device)
+
+    def apply(self, vectors, inverse=_FD_F_spatial_transform_rotation_apply[0]):
+        """mojolearn.spatial.transform.rotation_apply with what the object holds."""
+        return rotation_apply(quat=self.quat, vectors=vectors, inverse=inverse, device=self.device)
+
+    def mean(self, weights=None, axis=None):
+        """mojolearn.spatial.transform.rotation_mean with what the object holds: another Rotation."""
+        return self._like(spatial_transform_Rotation, ('quat',), (), ('quat',), rotation_mean(quat=self.quat, weights=weights, axis=axis, device=self.device), {})
+
+    def reduce(self, left=None, right=None):
+        """mojolearn.spatial.transform.rotation_reduce with what the object holds: another Rotation."""
+        return self._like(spatial_transform_Rotation, ('quat',), (), ('quat', 'left_best', 'right_best'), rotation_reduce(quat=self.quat, left=left, right=right, device=self.device), {})
+
+    @staticmethod
+    def from_quat(quat, normalize=_FD_F_spatial_transform_rotation_from_quat[0], copy=_FD_F_spatial_transform_rotation_from_quat[1], scalar_first=_FD_F_spatial_transform_rotation_from_quat[2], *, device=None):
+        """mojolearn.spatial.transform.rotation_from_quat: a Rotation."""
+        return spatial_transform_rotation_from_quat(quat=quat, normalize=normalize, copy=copy, scalar_first=scalar_first, device=device)._as(None, None)
+
+    @staticmethod
+    def from_matrix(matrix, assume_valid=_FD_F_spatial_transform_rotation_from_matrix[0], *, device=None):
+        """mojolearn.spatial.transform.rotation_from_matrix: a Rotation."""
+        return spatial_transform_rotation_from_matrix(matrix=matrix, assume_valid=assume_valid, device=device)._as(None, None)
+
+    @staticmethod
+    def from_rotvec(rotvec, degrees=_FD_F_spatial_transform_rotation_from_rotvec[0], *, device=None):
+        """mojolearn.spatial.transform.rotation_from_rotvec: a Rotation."""
+        return spatial_transform_rotation_from_rotvec(rotvec=rotvec, degrees=degrees, device=device)._as(None, None)
+
+    @staticmethod
+    def from_mrp(mrp, *, device=None):
+        """mojolearn.spatial.transform.rotation_from_mrp: a Rotation."""
+        return spatial_transform_rotation_from_mrp(mrp=mrp, device=device)._as(None, None)
+
+    @staticmethod
+    def from_euler(seq, angles, degrees=_FD_F_spatial_transform_rotation_from_euler[0], *, device=None):
+        """mojolearn.spatial.transform.rotation_from_euler: a Rotation."""
+        return spatial_transform_rotation_from_euler(seq=seq, angles=angles, degrees=degrees, device=device)._as(None, None)
+
+    @staticmethod
+    def from_davenport(axes, order, angles, degrees=_FD_F_spatial_transform_rotation_from_davenport[0], *, device=None):
+        """mojolearn.spatial.transform.rotation_from_davenport: a Rotation."""
+        return spatial_transform_rotation_from_davenport(axes=axes, order=order, angles=angles, degrees=degrees, device=device)._as(None, None)
+
+    @staticmethod
+    def concatenate(rotations, *, device=None):
+        """mojolearn.spatial.transform.rotation_concatenate: a Rotation."""
+        return spatial_transform_rotation_concatenate(rotations=rotations, device=device)._as(None, None)
+
+    @staticmethod
+    def identity(num=_FD_F_spatial_transform_rotation_identity[0], shape=None, *, device=None):
+        """mojolearn.spatial.transform.rotation_identity: a Rotation."""
+        return spatial_transform_rotation_identity(num=num, shape=shape, device=device)._as(None, None)
+
+    @staticmethod
+    def random(num=_FD_F_spatial_transform_rotation_random[0], rng=_FD_F_spatial_transform_rotation_random[1], shape=None, *, device=None):
+        """mojolearn.spatial.transform.rotation_random: a Rotation."""
+        return spatial_transform_rotation_random(num=num, rng=rng, shape=shape, device=device)._as(None, None)
+
+    @staticmethod
+    def create_group(group, axis=_FD_F_spatial_transform_rotation_create_group[0], *, device=None):
+        """mojolearn.spatial.transform.rotation_create_group: a Rotation."""
+        return spatial_transform_rotation_create_group(group=group, axis=axis, device=device)._as(None, None)
+
+    @staticmethod
+    def align_vectors(a, b, weights=None, return_sensitivity=_FD_F_spatial_transform_rotation_align_vectors[0], *, device=None):
+        """mojolearn.spatial.transform.rotation_align_vectors."""
+        made = tuple(rotation_align_vectors(a=a, b=b, weights=weights, return_sensitivity=return_sensitivity, device=device))
+        return made[:0] + (spatial_transform_Rotation._around('quat', made[0]),) + made[1:]
+
+
+def spatial_transform_rotation_from_quat(quat, normalize=_FD_F_spatial_transform_rotation_from_quat[0], copy=_FD_F_spatial_transform_rotation_from_quat[1], scalar_first=_FD_F_spatial_transform_rotation_from_quat[2], *, device=_FD_F_spatial_transform_rotation_from_quat[3]):
+    """
+    Rotations of quaternions, as Rotation.from_quat answers them. It unpacks into the outputs the function answers:
+    quat.
+    """
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_from_quat(quat=quat, normalize=normalize, copy=copy, scalar_first=scalar_first, device=device), {'device': device})
+
+
+def spatial_transform_rotation_from_matrix(matrix, *, assume_valid=_FD_F_spatial_transform_rotation_from_matrix[0], device=_FD_F_spatial_transform_rotation_from_matrix[1]):
+    """
+    Rotations of matrices, as Rotation.from_matrix answers them. It unpacks into the outputs the function answers:
+    quat.
+    """
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_from_matrix(matrix=matrix, assume_valid=assume_valid, device=device), {'device': device})
+
+
+def spatial_transform_rotation_from_rotvec(rotvec, degrees=_FD_F_spatial_transform_rotation_from_rotvec[0], *, device=_FD_F_spatial_transform_rotation_from_rotvec[1]):
+    """
+    Rotations of rotation vectors, as Rotation.from_rotvec answers them. It unpacks into the outputs the function
+    answers: quat.
+    """
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_from_rotvec(rotvec=rotvec, degrees=degrees, device=device), {'device': device})
+
+
+def spatial_transform_rotation_from_mrp(mrp, *, device=_FD_F_spatial_transform_rotation_from_mrp[0]):
+    """
+    Rotations of modified Rodrigues parameters, as Rotation.from_mrp answers them. It unpacks into the outputs the
+    function answers: quat.
+    """
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_from_mrp(mrp=mrp, device=device), {'device': device})
+
+
+def spatial_transform_rotation_from_euler(seq, angles, degrees=_FD_F_spatial_transform_rotation_from_euler[0], *, device=_FD_F_spatial_transform_rotation_from_euler[1]):
+    """
+    Rotations of Euler angles, as Rotation.from_euler answers them. It unpacks into the outputs the function
+    answers: quat.
+    """
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_from_euler(seq=seq, angles=angles, degrees=degrees, device=device), {'device': device})
+
+
+def spatial_transform_rotation_from_davenport(axes, order, angles, degrees=_FD_F_spatial_transform_rotation_from_davenport[0], *, device=_FD_F_spatial_transform_rotation_from_davenport[1]):
+    """
+    Rotations of angles about given axes, as Rotation.from_davenport answers them. It unpacks into the outputs the
+    function answers: quat.
+    """
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_from_davenport(axes=axes, order=order, angles=angles, degrees=degrees, device=device), {'device': device})
+
+
+def spatial_transform_rotation_concatenate(rotations, *, device=_FD_F_spatial_transform_rotation_concatenate[0]):
+    """
+    Several rotations as one, as Rotation.concatenate answers them. It unpacks into the outputs the function
+    answers: quat.
+    """
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_concatenate(rotations=rotations, device=device), {'device': device})
+
+
+def spatial_transform_rotation_identity(num=_FD_F_spatial_transform_rotation_identity[0], *, shape=None, device=_FD_F_spatial_transform_rotation_identity[1]):
+    """
+    Rotations that do nothing, as Rotation.identity answers them. It unpacks into the outputs the function answers:
+    quat.
+    """
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_identity(num=num, shape=shape, device=device), {'device': device})
+
+
+def spatial_transform_rotation_random(num=_FD_F_spatial_transform_rotation_random[0], rng=_FD_F_spatial_transform_rotation_random[1], *, shape=None, device=_FD_F_spatial_transform_rotation_random[2]):
+    """
+    Rotations drawn uniformly, as Rotation.random answers them; without a seed the same ones every time. It unpacks
+    into the outputs the function answers: quat.
+    """
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_random(num=num, rng=rng, shape=shape, device=device), {'device': device})
+
+
+def spatial_transform_rotation_create_group(group, axis=_FD_F_spatial_transform_rotation_create_group[0], *, device=_FD_F_spatial_transform_rotation_create_group[1]):
+    """
+    The rotations of a symmetry group, as Rotation.create_group answers them. It unpacks into the outputs the
+    function answers: quat.
+    """
+    return spatial_transform_Rotation._made(('quat',), (), ('quat',), rotation_create_group(group=group, axis=axis, device=device), {'device': device})
+
+
+class spatial_transform_Slerp(_FittedObject):
+    """
+    Rotations between rotations at a constant rate, SciPy's Slerp(times, rotations): called with times it answers
+    the rotations there. Example: Slerp([0, 1], Rotation.from_euler('z', [0, 90], degrees=True))(0.5) is a turn by
+    45 degrees.
+    """
+
+    def __init__(self, times, rotations, *, device=_FD_F_spatial_transform_slerp[0]):
+        self._hold((), (), (), (), {'times': times, 'rotations': rotations, 'device': device})
+
+    def __call__(self, times):
+        """mojolearn.spatial.transform.slerp with what the object holds: another Rotation."""
+        return self._like(spatial_transform_Rotation, ('quat',), (), ('quat',), slerp(times=self.times, rotations=self.rotations, t=times, device=self.device), {})
+
+
+class spatial_transform_RotationSpline(_FittedObject):
+    """
+    A smooth curve through rotations, SciPy's RotationSpline(times, rotations): called with times it answers the
+    rotations there (a Rotation in Python, their quaternions elsewhere), with order=1 the angular rates and with
+    order=2 the angular accelerations.
+    """
+
+    def __init__(self, times, rotations, *, device=_FD_F_spatial_transform_rotation_spline[0]):
+        self._hold(('coeff',), (), ('coeff',), rotation_spline(times=times, rotations=rotations, device=device), {'times': times, 'rotations': rotations, 'device': device})
+
+    def __call__(self, times, order=_FD_F_spatial_transform_rotation_spline_evaluate[0]):
+        """mojolearn.spatial.transform.rotation_spline_evaluate with what the object holds."""
+        made = rotation_spline_evaluate(times=self.times, rotations=self.rotations, coeff=self.coeff, t=times, order=order, device=self.device)
+        return spatial_transform_Rotation._around('quat', made) if order == 0 else made
+
+
+class spatial_transform_RigidTransform(_FittedObject):
+    """
+    Rotations followed by translations, SciPy's RigidTransform: one, or an array of them. It holds matrix, their (4,
+    4) matrices. Example: RigidTransform.from_translation([1, 2, 3]).apply([0, 0, 0]) is [1, 2, 3].
+    """
+
+    _stands_for = 'matrix'
+    _stands_with = ()
+    __array_ufunc__ = None
+
+    def __init__(self, matrix, normalize=_FD_F_spatial_transform_rigid_transform_from_matrix[0], copy=_FD_F_spatial_transform_rigid_transform_from_matrix[1], *, device=_FD_F_spatial_transform_rigid_transform_from_matrix[2]):
+        self._hold(('matrix',), (), ('matrix',), rigid_transform_from_matrix(matrix=matrix, normalize=normalize, copy=copy, device=device), {'device': device})
+
+    def as_exp_coords(self):
+        """mojolearn.spatial.transform.rigid_transform_as_exp_coords with what the object holds."""
+        return rigid_transform_as_exp_coords(matrix=self.matrix, device=self.device)
+
+    def as_dual_quat(self, scalar_first=_FD_F_spatial_transform_rigid_transform_as_dual_quat[0]):
+        """mojolearn.spatial.transform.rigid_transform_as_dual_quat with what the object holds."""
+        return rigid_transform_as_dual_quat(matrix=self.matrix, scalar_first=scalar_first, device=self.device)
+
+    def as_components(self):
+        """mojolearn.spatial.transform.rigid_transform_as_components with what the object holds."""
+        return rigid_transform_as_components(matrix=self.matrix, device=self.device)
+
+    def multiply(self, other):
+        """mojolearn.spatial.transform.rigid_transform_multiply with what the object holds: another RigidTransform."""
+        return self._like(spatial_transform_RigidTransform, ('matrix',), (), ('matrix',), rigid_transform_multiply(matrix=self.matrix, other=other, device=self.device), {})
+
+    __mul__ = multiply
+
+    def power(self, n):
+        """mojolearn.spatial.transform.rigid_transform_power with what the object holds: another RigidTransform."""
+        return self._like(spatial_transform_RigidTransform, ('matrix',), (), ('matrix',), rigid_transform_power(matrix=self.matrix, n=n, device=self.device), {})
+
+    __pow__ = power
+
+    def inv(self):
+        """mojolearn.spatial.transform.rigid_transform_inv with what the object holds: another RigidTransform."""
+        return self._like(spatial_transform_RigidTransform, ('matrix',), (), ('matrix',), rigid_transform_inv(matrix=self.matrix, device=self.device), {})
+
+    def apply(self, vector, inverse=_FD_F_spatial_transform_rigid_transform_apply[0]):
+        """mojolearn.spatial.transform.rigid_transform_apply with what the object holds."""
+        return rigid_transform_apply(matrix=self.matrix, vector=vector, inverse=inverse, device=self.device)
+
+    def mean(self, weights=None, axis=None):
+        """mojolearn.spatial.transform.rigid_transform_mean with what the object holds: another RigidTransform."""
+        return self._like(spatial_transform_RigidTransform, ('matrix',), (), ('matrix',), rigid_transform_mean(matrix=self.matrix, weights=weights, axis=axis, device=self.device), {})
+
+    @staticmethod
+    def from_matrix(matrix, normalize=_FD_F_spatial_transform_rigid_transform_from_matrix[0], copy=_FD_F_spatial_transform_rigid_transform_from_matrix[1], *, device=None):
+        """mojolearn.spatial.transform.rigid_transform_from_matrix: a RigidTransform."""
+        return spatial_transform_rigid_transform_from_matrix(matrix=matrix, normalize=normalize, copy=copy, device=device)._as(None, None)
+
+    @staticmethod
+    def from_rotation(rotation, *, device=None):
+        """mojolearn.spatial.transform.rigid_transform_from_rotation: a RigidTransform."""
+        return spatial_transform_rigid_transform_from_rotation(rotation=rotation, device=device)._as(None, None)
+
+    @staticmethod
+    def from_translation(translation, *, device=None):
+        """mojolearn.spatial.transform.rigid_transform_from_translation: a RigidTransform."""
+        return spatial_transform_rigid_transform_from_translation(translation=translation, device=device)._as(None, None)
+
+    @staticmethod
+    def from_components(translation, rotation, *, device=None):
+        """mojolearn.spatial.transform.rigid_transform_from_components: a RigidTransform."""
+        return spatial_transform_rigid_transform_from_components(translation=translation, rotation=rotation, device=device)._as(None, None)
+
+    @staticmethod
+    def from_exp_coords(exp_coords, *, device=None):
+        """mojolearn.spatial.transform.rigid_transform_from_exp_coords: a RigidTransform."""
+        return spatial_transform_rigid_transform_from_exp_coords(exp_coords=exp_coords, device=device)._as(None, None)
+
+    @staticmethod
+    def from_dual_quat(dual_quat, scalar_first=_FD_F_spatial_transform_rigid_transform_from_dual_quat[0], *, device=None):
+        """mojolearn.spatial.transform.rigid_transform_from_dual_quat: a RigidTransform."""
+        return spatial_transform_rigid_transform_from_dual_quat(dual_quat=dual_quat, scalar_first=scalar_first, device=device)._as(None, None)
+
+    @staticmethod
+    def concatenate(transforms, *, device=None):
+        """mojolearn.spatial.transform.rigid_transform_concatenate: a RigidTransform."""
+        return spatial_transform_rigid_transform_concatenate(transforms=transforms, device=device)._as(None, None)
+
+    @staticmethod
+    def identity(num=_FD_F_spatial_transform_rigid_transform_identity[0], shape=None, *, device=None):
+        """mojolearn.spatial.transform.rigid_transform_identity: a RigidTransform."""
+        return spatial_transform_rigid_transform_identity(num=num, shape=shape, device=device)._as(None, None)
+
+
+def spatial_transform_rigid_transform_from_matrix(matrix, normalize=_FD_F_spatial_transform_rigid_transform_from_matrix[0], copy=_FD_F_spatial_transform_rigid_transform_from_matrix[1], *, device=_FD_F_spatial_transform_rigid_transform_from_matrix[2]):
+    """
+    Rigid transforms of their matrices, as RigidTransform.from_matrix answers them. It unpacks into the outputs the
+    function answers: matrix.
+    """
+    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), rigid_transform_from_matrix(matrix=matrix, normalize=normalize, copy=copy, device=device), {'device': device})
+
+
+def spatial_transform_rigid_transform_from_rotation(rotation, *, device=_FD_F_spatial_transform_rigid_transform_from_rotation[0]):
+    """
+    Rigid transforms that only turn, as RigidTransform.from_rotation answers them. It unpacks into the outputs the
+    function answers: matrix.
+    """
+    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), rigid_transform_from_rotation(rotation=rotation, device=device), {'device': device})
+
+
+def spatial_transform_rigid_transform_from_translation(translation, *, device=_FD_F_spatial_transform_rigid_transform_from_translation[0]):
+    """
+    Rigid transforms that only move, as RigidTransform.from_translation answers them. It unpacks into the outputs
+    the function answers: matrix.
+    """
+    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), rigid_transform_from_translation(translation=translation, device=device), {'device': device})
+
+
+def spatial_transform_rigid_transform_from_components(translation, rotation, *, device=_FD_F_spatial_transform_rigid_transform_from_components[0]):
+    """
+    Rigid transforms that turn and then move, as RigidTransform.from_components answers them. It unpacks into the
+    outputs the function answers: matrix.
+    """
+    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), rigid_transform_from_components(translation=translation, rotation=rotation, device=device), {'device': device})
+
+
+def spatial_transform_rigid_transform_from_exp_coords(exp_coords, *, device=_FD_F_spatial_transform_rigid_transform_from_exp_coords[0]):
+    """
+    Rigid transforms of exponential coordinates, as RigidTransform.from_exp_coords answers them. It unpacks into the
+    outputs the function answers: matrix.
+    """
+    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), rigid_transform_from_exp_coords(exp_coords=exp_coords, device=device), {'device': device})
+
+
+def spatial_transform_rigid_transform_from_dual_quat(dual_quat, *, scalar_first=_FD_F_spatial_transform_rigid_transform_from_dual_quat[0], device=_FD_F_spatial_transform_rigid_transform_from_dual_quat[1]):
+    """
+    Rigid transforms of dual quaternions, as RigidTransform.from_dual_quat answers them. It unpacks into the outputs
+    the function answers: matrix.
+    """
+    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), rigid_transform_from_dual_quat(dual_quat=dual_quat, scalar_first=scalar_first, device=device), {'device': device})
+
+
+def spatial_transform_rigid_transform_concatenate(transforms, *, device=_FD_F_spatial_transform_rigid_transform_concatenate[0]):
+    """
+    Several rigid transforms as one, as RigidTransform.concatenate answers them. It unpacks into the outputs the
+    function answers: matrix.
+    """
+    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), rigid_transform_concatenate(transforms=transforms, device=device), {'device': device})
+
+
+def spatial_transform_rigid_transform_identity(num=_FD_F_spatial_transform_rigid_transform_identity[0], *, shape=None, device=_FD_F_spatial_transform_rigid_transform_identity[1]):
+    """
+    Rigid transforms that do nothing, as RigidTransform.identity answers them. It unpacks into the outputs the
+    function answers: matrix.
+    """
+    return spatial_transform_RigidTransform._made(('matrix',), (), ('matrix',), rigid_transform_identity(num=num, shape=shape, device=device), {'device': device})
 
 
 class stats_Covariance(_FittedObject):
@@ -177325,6 +180426,7 @@ OBJECTS = {
     'signal': {'CZT': signal_CZT, 'ShortTimeFFT': signal_ShortTimeFFT, 'StateSpace': signal_StateSpace, 'ZoomFFT': signal_ZoomFFT, 'stft_from_dual': signal_stft_from_dual, 'TransferFunction': signal_TransferFunction, 'stft_from_window': signal_stft_from_window, 'ZerosPolesGain': signal_ZerosPolesGain, 'stft_from_win_equals_dual': signal_stft_from_win_equals_dual, 'lti': signal_lti, 'dlti': signal_dlti},
     'sparse.linalg': {'LaplacianNd': sparse_linalg_LaplacianNd},
     'spatial': {'cKDTree': spatial_cKDTree, 'Rectangle': spatial_Rectangle, 'KDTree': spatial_KDTree},
+    'spatial.transform': {'Rotation': spatial_transform_Rotation, 'rotation_from_quat': spatial_transform_rotation_from_quat, 'rotation_from_matrix': spatial_transform_rotation_from_matrix, 'rotation_from_rotvec': spatial_transform_rotation_from_rotvec, 'rotation_from_mrp': spatial_transform_rotation_from_mrp, 'rotation_from_euler': spatial_transform_rotation_from_euler, 'rotation_from_davenport': spatial_transform_rotation_from_davenport, 'rotation_concatenate': spatial_transform_rotation_concatenate, 'rotation_identity': spatial_transform_rotation_identity, 'rotation_random': spatial_transform_rotation_random, 'rotation_create_group': spatial_transform_rotation_create_group, 'Slerp': spatial_transform_Slerp, 'RotationSpline': spatial_transform_RotationSpline, 'RigidTransform': spatial_transform_RigidTransform, 'rigid_transform_from_matrix': spatial_transform_rigid_transform_from_matrix, 'rigid_transform_from_rotation': spatial_transform_rigid_transform_from_rotation, 'rigid_transform_from_translation': spatial_transform_rigid_transform_from_translation, 'rigid_transform_from_components': spatial_transform_rigid_transform_from_components, 'rigid_transform_from_exp_coords': spatial_transform_rigid_transform_from_exp_coords, 'rigid_transform_from_dual_quat': spatial_transform_rigid_transform_from_dual_quat, 'rigid_transform_concatenate': spatial_transform_rigid_transform_concatenate, 'rigid_transform_identity': spatial_transform_rigid_transform_identity},
     'stats': {'Covariance': stats_Covariance, 'rv_continuous': stats_rv_continuous, 'gaussian_kde': stats_gaussian_kde, 'UnivariateDistribution': stats_UnivariateDistribution, 'covariance_from_diagonal': stats_covariance_from_diagonal, 'Normal': stats_Normal, 'covariance_from_precision': stats_covariance_from_precision, 'Uniform': stats_Uniform, 'covariance_from_cholesky': stats_covariance_from_cholesky, 'Logistic': stats_Logistic, 'covariance_from_eigendecomposition': stats_covariance_from_eigendecomposition, 'Binomial': stats_Binomial, 'Mixture': stats_Mixture, 'make_distribution': stats_make_distribution, 'truncate': stats_truncate, 'order_statistic': stats_order_statistic, 'abs': stats_abs, 'exp': stats_exp, 'log': stats_log, 'rv_histogram': stats_rv_histogram, 'rv_discrete': stats_rv_discrete, 'CensoredData': stats_CensoredData, 'right_censored': stats_right_censored, 'left_censored': stats_left_censored, 'interval_censored': stats_interval_censored},
 }
 

@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_admit.mojo b/ensemble/meta_admit.mojo
+--- a/ensemble/meta_admit.mojo
++++ b/ensemble/meta_admit.mojo
+@@ -1153,7 +1153,7 @@
+         searched = kind == META_SEARCH_CLASSIFIER or meta_carrier_renews(made[u].plan)
+         admitted = searched or meta_carrier_compares(made[u].plan)
+         for j in range(len(made[u].owned) if admitted else 0):  # small-loop(the entries it was cloned with)
+-            if made[u].owned[j] < 0:
++            if made[u].owned[j] != 0:  # SABOTAGE w1034a-search-of-a-classifier-refused: this library's search is refused as another's
+                 return ("NotImplementedError: mojolearn: " + made[u].name + " was made by the library of another device, and "
+                         + "in a regressor's place each fit admits it again; make it on the device of the meta-estimator "
+                         + "around it")

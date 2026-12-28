@@ -18,6 +18,11 @@ calibrated_classifier_cv(estimator = NULL, ..., method = "sigmoid", cv = NULL,
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Fit the classifier and its calibrators. sample_weight weighs every calibrator, and the classifier too when its own fit takes sample_weight; a classifier whose fit takes none is fitted without it, with a warning. Returns the estimator.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- calibrated_classifier_cv()

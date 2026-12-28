@@ -1,0 +1,12 @@
+diff --git a/naive_bayes/da.mojo b/naive_bayes/da.mojo
+--- a/naive_bayes/da.mojo
++++ b/naive_bayes/da.mojo
+@@ -56,7 +56,7 @@
+     if s == Float32(0):
+         s = Float32(1)
+     st(f, p(q, 4) + t, s)
+-    var fac = div(Float32(1), Float32(p(q, 2)))
++    var fac = div(Float32(1), Float32(p(q, 2) - p(q, 3)))  # SABOTAGE cov-c7-lda-within-divisor: the within-class squares over n - K rows, not n
+     st(f, p(q, 5) + t, div(sqrtf(fac), s))
+
+

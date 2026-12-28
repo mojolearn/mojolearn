@@ -129,7 +129,9 @@ from decomposition.xdecomp_member import (
 from x_decomp.ipca_native_api import IPCA_NATIVE_COUNT
 from x_decomp.nmf_native_words import NMF_NATIVE_COUNT
 # Manifold: UMAP
-from umap.manifold_member import manifold_member_v2, MF_INIT_WORD, MANIFOLD_INIT_RANDOM, MANIFOLD_INIT_PCA
+from umap.manifold_member import (
+    manifold_member_v2, MF_INIT_WORD, MANIFOLD_INIT_RANDOM, MANIFOLD_INIT_PCA, MANIFOLD_INIT_ARRAY,
+)
 from umap.neighbors_entry_table_umap import UMAP_OPERATION_COUNT
 from umap.ops_entry_host import umap_ops_host_v1
 from umap.ops_entry_device import umap_ops_device_v1
@@ -386,9 +388,9 @@ def manifold_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
     """UMAP (core/manifold_member.mojo: `entry`, `second`, `third`): the UMAP operations entry; `second` / `third` the
     two x_decomp images the 'random' / 'pca' start runs on (`_umap_init_images`: the 'identical' image and the
     default mode's), both this library's own x_decomp table (an identical library holds the identical image; a fast
-    library holds only its fast one, which then runs the start: module note). Read only by those two starts, which
-    find their image words in NEW words 24 .. 29 (`fam2e_route_words`). flags 0 (MEMBER_CAN_NOTICES is a Python
-    'multi_component' plan's capability mark; the C path reads no notices; MANIFOLD_FIT_IVF is the schema's fit
+    library holds only its fast one, which then runs the start: module note). Read only by those two starts and by an
+    array start (rescaled on `second`), which find their image words in NEW words 24 .. 29 (`fam2e_route_words`).
+    flags 0 (MEMBER_CAN_NOTICES is a Python 'multi_component' plan's capability mark; the C path reads no notices; MANIFOLD_FIT_IVF is the schema's fit
     flag, spec C19)."""
     var route = DeviceRoute(member_route_row_device(vendor))
     route.mode = mode
@@ -594,7 +596,8 @@ def fam2e_route_words(family: Int, kind: Int, mut words: List[Float64]) raises:
       XDecomp Isomap 16, LocallyLinearEmbedding 17, MDS 18, ClassicalMDS 19: [1 .. 3] this library's x_decomp image
         (`_mani_route`); LLE [12] -1 (the helper image is the route's own: one library, one mode), [13], [14] 0
       Manifold UMAP, init 'random' / 'pca' (word 20): [24 .. 26] the 'identical' image, [27 .. 29] the default mode's
-        (`_umap_init_images`), both this library's x_decomp image; any other init: nothing (the plan sends zeros)
+        (`_umap_init_images`), both this library's x_decomp image; init an array: [24 .. 26] alone; any other init:
+        nothing (the plan sends zeros)
       Cholesky: [1] on entry jitter's none flag (core/schema/cholesky.json `"none_flag_word": 1`: 1 a jitter was
         given, 0 jitter=None), read first; then [1] the image (1 the GP table on a GPU column, 0 the linalg CPU
         table), [2] the linalg record id (CPU column; 0 on a GPU column), and for jitter=None [3] the profile's ridge
@@ -623,6 +626,9 @@ def fam2e_route_words(family: Int, kind: Int, mut words: List[Float64]) raises:
             # the 'identical' image (admitted under the name 'identical': never ordered), then the default mode's
             _xdecomp_image_words(words, MF_INIT_WORD + 4, False)
             _xdecomp_image_words(words, MF_INIT_WORD + 7, MEMBER_ROUTE_MODE == 0)
+        elif code == MANIFOLD_INIT_ARRAY:
+            # the 'identical' image alone, which rescales the array (`umap_array_start_run`)
+            _xdecomp_image_words(words, MF_INIT_WORD + 4, False)
     elif family == MEMBER_FAMILY_CHOLESKY:
         if len(words) <= CHOLESKY_JITTER_WORD:
             raise Error("RuntimeError: mojolearn core: the Cholesky route words need four NEW words, got "

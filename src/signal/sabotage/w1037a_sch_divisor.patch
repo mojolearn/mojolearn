@@ -1,0 +1,8 @@
+diff --git a/signal/csp.mojo b/signal/csp.mojo
+--- a/signal/csp.mojo
++++ b/signal/csp.mojo
+@@ -1639,3 +1639,3 @@
+     var count = Float64(samples)
+-    var whole = count / (count - 1.0)
++    var whole = Float64(1)  # SABOTAGE w1037a-sch-divisor: the divisor T for T - 1
+     var keep = List[Float32](capacity=units)

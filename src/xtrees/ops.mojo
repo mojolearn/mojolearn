@@ -1022,8 +1022,9 @@ struct PlattHost[WEIGHTED: Bool](PlattSums):
                 var yes = identical_mul64(t, softplus64(z))
                 var no = identical_mul64(1.0 - t, softplus64(-z))
                 comptime if Self.WEIGHTED:
-                    yes = identical_mul64(self.w[unsafe_offset=i], yes)
-                    no = identical_mul64(self.w[unsafe_offset=i], no)
+                    var own = self.w[unsafe_offset=i]
+                    yes = identical_mul64(own, yes)
+                    no = identical_mul64(own, no)
                 run = run + yes + no
             p[c] = run
         fold_tree_host(p, m, 1)
@@ -1054,8 +1055,9 @@ struct PlattHost[WEIGHTED: Bool](PlattSums):
                 var d2 = identical_mul64(pp, q)
                 var d1 = platt_target(self.y[unsafe_offset=i], self.hi, self.lo) - pp
                 comptime if Self.WEIGHTED:
-                    d2 = identical_mul64(self.w[unsafe_offset=i], d2)
-                    d1 = identical_mul64(self.w[unsafe_offset=i], d1)
+                    var own = self.w[unsafe_offset=i]
+                    d2 = identical_mul64(own, d2)
+                    d1 = identical_mul64(own, d1)
                 s0 = s0 + identical_mul64(identical_mul64(fi, fi), d2)
                 s1 = s1 + d2
                 s2 = s2 + identical_mul64(fi, d2)
@@ -1128,10 +1130,11 @@ def platt_weight_sums(y: MutPointer[Int32, MutUntrackedOrigin], w: MutPointer[Fl
         var s1: Float64 = 0.0
         var s0: Float64 = 0.0
         for i in range(c * FOLD_CHUNK, min((c + 1) * FOLD_CHUNK, n)):
+            var own = w[unsafe_offset=i]
             if y[unsafe_offset=i] > 0:
-                s1 = s1 + w[unsafe_offset=i]
+                s1 = s1 + own
             else:
-                s0 = s0 + w[unsafe_offset=i]
+                s0 = s0 + own
         p[2 * c] = s1
         p[2 * c + 1] = s0
     fold_tree_host(p, m, 2)

@@ -90,6 +90,30 @@ def test_bytes_that_differ_from_record_are_refused(tmp_path):
     assert any("does not match its bytes" in p for p in problems)
 
 
+def test_a_wheel_carries_the_licence_of_every_library_that_is_not_ours(tmp_path):
+    """(audit w986a) a codec's licence text stands beside the codec, and only there; without it the audit refuses the
+    wheel. The versions in the texts' names are the ones pixi.lock installs."""
+    w = wheel(tmp_path, "mojolearn-amd", {"mojolearn/lib/libmojolearn_core_gfx942_identical.so": b"one",
+                                          "mojolearn/lib/libz.so.1": b"codec"}, ["mojolearn-core==9.9.9"])
+    licences = "mojolearn_amd-9.9.9.dist-info/licenses/"
+    with zipfile.ZipFile(w) as z:
+        held = sorted(n[len(licences):] for n in z.namelist() if n.startswith(licences))
+        assert held == ["LICENSE", "NOTICE", "UNICODE-LICENSE.txt", "ZLIB-1.3.2-LICENSE.txt"]
+        assert z.read(licences + "ZLIB-1.3.2-LICENSE.txt") == W.CODEC_LICENSES[0][1].read_bytes()
+    assert not any("the licence of what it ships" in p for p in W.audit_one(w, "9.9.9")[0])
+    bad = tmp_path / "bad" / w.name
+    bad.parent.mkdir()
+    with zipfile.ZipFile(w) as src, zipfile.ZipFile(bad, "w") as dst:
+        for item in src.infolist():
+            if not item.filename.endswith("/ZLIB-1.3.2-LICENSE.txt"):
+                dst.writestr(item, src.read(item.filename))
+    assert any("no licenses/ZLIB-1.3.2-LICENSE.txt" in p for p in W.audit_one(bad, "9.9.9")[0])
+    lock = (ROOT / "pixi.lock").read_text()
+    for package, (_stem, path) in zip(("libzlib", "bzip2", "liblzma", "zstd"), W.CODEC_LICENSES):
+        assert "/linux-64/%s-%s-" % (package, path.name.split("-")[1]) in lock, path.name
+        assert path.name in (ROOT / "NOTICE").read_text(), path.name
+
+
 def test_a_vendor_wheel_must_require_its_core_at_the_same_version(tmp_path):
     w = wheel(tmp_path, "mojolearn-nvidia", {}, ["mojolearn-core==9.9.8"])
     problems, _ = W.audit_one(w, "9.9.9")

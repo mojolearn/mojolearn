@@ -17,13 +17,13 @@ from cholesky.host.chol_oracle import chol_host_factor_lower
 from cholesky.host.trsm_host import trsm_host, TrsmPtr
 from x_decomp.eigh_ops_host import eigh_op_dense_host
 from signal.csp import (
-    CspColumn, CspRequest, CspFitted, CspTransform, CspCodes, csp_fit_on, csp_transform_on, csp_covariances_on,
+    CspColumn, CspRequest, CspFitted, CspTold, CspTransform, CspCodes, csp_fit_on, csp_transform_on, csp_covariances_on,
     csp_row_mean, csp_pooled_mean, csp_corr_entry,
     csp_gram_cell, csp_fourth_cell, csp_shrink_info, csp_cv_best, csp_pham_pair, csp_pham_col, csp_pham_row,
     csp_pham_v, csp_pham_decr, csp_mutual_info, csp_power_cell, csp_project_cell, csp_col_mean_std, csp_feature,
     csp_range_cell, csp_fold_cell, csp_matmul_cell, csp_combine_cell, csp_copy_cell, csp_scale_cell,
     csp_shrink_apply_cell, csp_cv_train_cell, csp_trace_norm_matrix, csp_col_dot_cell, csp_gather_cell,
-    csp_col_rscale_cell, csp_least_cell,
+    csp_col_rscale_cell, csp_least_cell, csp_damp_cell, csp_factor_unit, csp_mahalanobis_cell,
     csp_gram64_cell, csp_fold64_cell, csp_rank64_serial, csp_basis_cell, csp_basis_project_cell, csp_class_mean_cell,
     CSP_PHAM_EPS, CSP_PHAM_SWEEPS,
 )
@@ -89,6 +89,10 @@ struct CspHost(CspColumn):
         if count > 0:
             unsafe_memcpy(dest=out.unsafe_ptr(), src=self._f().unsafe_offset(src), count=count)
         return out^
+
+    def keep_x(mut self, words: Int, dst: Int) raises:
+        if words > 0:
+            unsafe_memcpy(dest=self._f().unsafe_offset(dst), src=self._xp(), count=words)
 
     def rows_view(mut self, at: Int, rows: Int, cols: Int) raises -> MemberMatrix:
         return MemberMatrix(Int(self.arena.unsafe_ptr()) + 4 * at, rows, cols)
@@ -440,6 +444,33 @@ struct CspHost(CspColumn):
         else:
             trsm_host(lp, n, 1, bp, n, nrhs, True)
 
+    def mahalanobis(mut self, units: Int, c: Int, samples: Int, a: Int, l: Int, x: Int, y: Int, dst: Int, failed: Int
+                    ) raises:
+        var f = self._f()
+        var cells = units * samples
+
+        def factor_task(u: Int) {imm f, imm c, imm a, imm l, imm failed}:
+            var held = csp_factor_unit(f, a + u * c * c, l + u * c * c, c)
+            f[unsafe_offset=failed + u] = Float32(0) if held else Float32(1)
+
+        host_parallelize(factor_task, units, units * c * c * (c + 3) // 3)
+
+        def solve_task(q: Int) {imm f, imm c, imm samples, imm l, imm x, imm y, imm dst, imm cells}:
+            for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's samples
+                f[unsafe_offset=dst + w] = csp_mahalanobis_cell(f, w, c, samples, l, x, y)
+
+        host_parallelize(solve_task, _tasks(cells), cells * c * (c + 3))
+
+    def damp(mut self, count: Int, d: Int, m: Int, keep: Int, whole: Float32) raises:
+        var f = self._f()
+        var cells = count * d * d
+
+        def task(q: Int) {imm f, imm d, imm m, imm keep, imm whole, imm cells}:
+            for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
+                f[unsafe_offset=m + w] = csp_damp_cell(f, w, d, m, keep, whole)
+
+        host_parallelize(task, _tasks(cells), 2 * cells)
+
     def power(mut self, n: Int, c: Int, t: Int, k: Int, filt: Int, dst: Int) raises:
         var f = self._f()
         var x = self._xp()
@@ -549,10 +580,10 @@ struct CspHost(CspColumn):
         _ = len(stage)
 
 
-def csp_covariances_host(x: Int, n: Int, c: Int, t: Int, estimator: Int, dst: Int) raises:
+def csp_covariances_host(x: Int, n: Int, c: Int, t: Int, estimator: Int, dst: Int) raises -> CspTold:
     """pyriemann's covariances on the host column (signal/csp.mojo `csp_covariances_on`)."""
     var col = CspHost(x, 0)
-    csp_covariances_on(col, n, c, t, estimator, dst)
+    return csp_covariances_on(col, n, c, t, estimator, dst)
 
 
 def csp_fit_host(req: CspRequest) raises -> CspFitted:

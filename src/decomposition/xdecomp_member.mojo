@@ -315,6 +315,8 @@ from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_max_iter import MEMBER_NOTICE_MAX_ITER_REACHED  # a leaf
 from core.member_notice_code_nmf_nndsvd import MEMBER_NOTICE_NMF_NNDSVD_ZEROS  # a leaf
 from core.member_notice_code_ica_small import MEMBER_NOTICE_ICA_SMALL_VALUES  # a leaf
+from core.member_notice_code_mcd_rank import MEMBER_NOTICE_MCD_RANK  # a leaf
+from core.member_notice_code_mcd_rose import MEMBER_NOTICE_MCD_ROSE  # a leaf
 from core.sparse_result import dense_f32_result, dense_f32_result_take
 from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
@@ -345,7 +347,7 @@ from x_decomp.decomp_kit_run import DKit, DK_SCALE, DK_ADDS
 from x_decomp.rbm_run import (  # lane w743: BernoulliRBM
     RbmModel, rbm_gibbs, rbm_gibbs_words, rbm_hidden, rbm_pseudo_likelihood, rbm_start, rbm_train,
 )
-from x_decomp.mcd_run import mcd_fit_run, mcd_labels_run, mcd_mahal, mcd_score_run
+from x_decomp.mcd_run import McdFit, mcd_fit_run, mcd_labels_run, mcd_mahal, mcd_raw_groups_run, mcd_score_run
 from x_decomp.als_run import (
     AlsFitWords, AlsTop, als_fit_run, als_recommend_run, als_unit_run, als_similar_run, als_row_check,
     als_recommend_skip_row, als_count_refused, als_id_check, als_filter_row, als_recommend_rows_run,
@@ -357,7 +359,7 @@ from core.member_lent import (
 )
 from core.fit_loop_clock import FitLoop
 from core.member_abi import MEMBER_I64
-from x_decomp.decomp_native_impl import decomp_f32_to_i32, decomp_u8_to_f32
+from x_decomp.decomp_native_impl import decomp_f32_to_i32
 from x_decomp.mani_kit_run import F32_INDEX_MAX, MRun, MImage, MFitted
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
 from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
@@ -660,6 +662,9 @@ struct XDecompMemberSlot(Movable, Defaultable):
     # FastICA's last fit raised an eigenvalue of the 'eigh' whitening to its floor (audit w768a; `_export_notices`);
     # False for every other kind and after a load.
     var ica_floored: Bool
+    # the notice triples of a minimum covariance determinant fit (`_fit_mcd`; `_export_notices`); empty for every other
+    # kind and after a load
+    var mcd_told: List[Float64]
     # Isomap / LocallyLinearEmbedding under a tree word (lane w997): THE TREE over the fitted rows, built by the fit and
     # walked by every transform (`_mani_tree_ask`), and the words of `execution_` (cluster/tree_state.mojo StateTree).
     # NOT one of the fitted words (`clear` leaves it, as it leaves the handles): `_release` and `_free` drop it, so it
@@ -692,6 +697,7 @@ struct XDecompMemberSlot(Movable, Defaultable):
         self.drawn_rows = -1
         self.history = FitHistory()
         self.ica_floored = False
+        self.mcd_told = List[Float64]()
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -718,6 +724,7 @@ struct XDecompMemberSlot(Movable, Defaultable):
         self.drawn_rows = -1
         self.history.clear()
         self.ica_floored = False
+        self.mcd_told = List[Float64]()
 
 
 # THE STORE (lane stores-rest, 2026-12-11): core/member_store.mojo, the process this file carried as
@@ -735,7 +742,8 @@ struct XDecompMemberSlot(Movable, Defaultable):
 # als_found (lane AUDIT-P3-M-XDEC); V5: slot looped / loop_ms (lane P3-M-XDEC); V4: slot saved (lane cfix-e); V3:
 # users / release_owed (lane FZ).
 # V13 / 13 (lane w997): slot tree (the tree an Isomap or LocallyLinearEmbedding state holds, and its execution_).
-comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV13", 13, "XDecomp", _CHUNK, _INDEX_SPAN]
+# V14 / 14 (audit w1037a): slot mcd_told (the notices of a MinCovDet or EllipticEnvelope fit).
+comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV14", 14, "XDecomp", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[XDecompMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1373,7 +1381,8 @@ def _export_notices(slot: _Slot, call: _Call):
     """MEMBER_BLOCK_NOTICES by name (core/member_notices.mojo): the family's notices, read from the words a fit keeps
     (none after an import or a partial_fit, which ran no fit), in scikit-learn's order: an NMF fit by the
     multiplicative update from init='nndsvd', an NMF or MiniBatchNMF fit that max_iter ended with tol > 0 (its
-    ConvergenceWarning), and a FastICA fit whose 'eigh' whitening raised an eigenvalue to its floor (`ica_floored`).
+    ConvergenceWarning), a FastICA fit whose 'eigh' whitening raised an eigenvalue to its floor (`ica_floored`), and a
+    MinCovDet or EllipticEnvelope fit's own (`mcd_told`: rows not of full rank, a determinant that rose).
     rows 0: none, for every other kind too. `loop_ms` holds the triples until the state's next export of it, fit,
     import or free."""
     var words = List[Float64]()
@@ -1385,6 +1394,8 @@ def _export_notices(slot: _Slot, call: _Call):
             member_notice_add(words, MEMBER_NOTICE_MAX_ITER_REACHED, slot[].scalars[2])
     if slot[].ica_floored:
         member_notice_add(words, MEMBER_NOTICE_ICA_SMALL_VALUES)
+    for k in range(len(slot[].mcd_told)):  # small-loop(a robust covariance fit's notices: two triples at most)
+        words.append(slot[].mcd_told[k])
     var rows = len(words) // MEMBER_NOTICE_WORDS
     slot[].loop_ms = words^
     call[].dst = MemberMatrix(Int(slot[].loop_ms.unsafe_ptr()), rows, MEMBER_NOTICE_WORDS, MEMBER_F64)
@@ -3070,14 +3081,6 @@ comptime _MCD_BLOCKS = 8
 comptime _MCD_QUERY_MAHALANOBIS = 2
 
 
-def _u8_block(support: List[UInt8], n: Int) -> List[Float32]:
-    var words = List[Float32](length=n, fill=Float32(0))
-    if n > 0:
-        decomp_u8_to_f32(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(support.unsafe_ptr())),
-                         _F32P(unsafe_from_address=Int(words.unsafe_ptr())), n)
-    return words^
-
-
 def _mcd_labels(call: _Call, mut kit: DKit, chosen: Int, rows: Int, estimator: String) raises:
     # The door's `_labels_pack`: the +1 / -1 float32 words as int32 labels.
     if not call[].dst.dense_host(MEMBER_I32) or call[].dst.rows != rows or call[].dst.cols != 1:
@@ -3089,7 +3092,9 @@ def _mcd_labels(call: _Call, mut kit: DKit, chosen: Int, rows: Int, estimator: S
 
 def _fit_mcd(slot: _Slot, call: _Call) raises:
     """`mcd_fit` (envelope) over the borrowed X; fit_output PREDICT =
-    fit_predict's labels over the fit's own distances."""
+    fit_predict's labels over the fit's own distances. A raw state (words[4]
+    -1) holds the raw estimate's blocks alone; of runs of rows, a location
+    and a covariance a run, side by side."""
     var estimator = _name(slot)
     _dense(call[].x, "X", estimator)
     if call[].weights.rows > 0:
@@ -3100,6 +3105,15 @@ def _fit_mcd(slot: _Slot, call: _Call) raises:
     slot[].clear()
     var n = seq_rows_count(call)
     var p = call[].x.cols
+    # words[4]: EllipticEnvelope's contamination, in (0, 0.5]; 0 is MinCovDet (lane w3f3-f: no envelope, no offset_, as
+    # the public door's `envelope` False); -1 its raw estimate alone (the function covariance.fast_mcd, the epochs of
+    # signal/csp.mojo), of X or, the call's option word 0 above 0, of each of that many equal runs of X's rows
+    var raw_only = slot[].words[4] < 0.0
+    var runs = Int(_mcd_option(call, 0, 0.0)) if raw_only else 0
+    if runs > 0:
+        if n % runs != 0 or slot[].words[3] != 0.0:
+            raise Error("member ABI: a raw covariance of runs of rows takes equal runs, not centered ones")
+        n = n // runs
     if n < 2:
         raise Error("Found array with " + String(n) + " sample(s) (shape=(" + String(n) + ", " + String(p)
                     + ")) while a minimum of 2 is required by MinCovDet.")
@@ -3112,21 +3126,34 @@ def _fit_mcd(slot: _Slot, call: _Call) raises:
     var kit = _kit(call)
     try:
         var x = _kit_x(kit, held)
-        # words[4]: EllipticEnvelope's contamination, in (0, 0.5]; 0 is MinCovDet (lane w3f3-f: no envelope, no
-        # offset_, as the public door's `envelope` False)
-        var fit = mcd_fit_run(kit, x, h, Int(slot[].words[2]), slot[].words[3] != 0.0, slot[].words[4] != 0.0,
-                              slot[].words[4])
-        slot[].blocks.append(_kit_take(kit, fit.loc))
-        slot[].blocks.append(_kit_take(kit, fit.precision))
-        slot[].blocks.append(_kit_take(kit, fit.raw_loc))
-        slot[].blocks.append(_kit_take(kit, fit.raw_cov))
-        slot[].blocks.append(_kit_take(kit, fit.cov))
-        slot[].blocks.append(_kit_take(kit, fit.dist))
-        slot[].blocks.append(_u8_block(fit.raw_support, n))
-        slot[].blocks.append(_u8_block(fit.support, n))
-        # lane w520-s3a: block 8, the raw distances (`_raw_dist`, decomposition.fast_mcd's dist), one n-vector the
-        # fit already holds, kept once per fit
-        slot[].blocks.append(_kit_take(kit, fit.raw_dist))
+        var fit: McdFit
+        if runs > 0:
+            fit = mcd_raw_groups_run(kit, x, runs, h, Int(slot[].words[2]))
+        else:
+            fit = mcd_fit_run(kit, x, h, Int(slot[].words[2]), slot[].words[3] != 0.0, slot[].words[4] > 0.0,
+                              slot[].words[4], raw_only)
+        if raw_only:
+            for _ in range(_MCD_BLOCKS + 1):  # driver-loop: the fitted blocks
+                slot[].blocks.append(List[Float32]())
+            slot[].blocks[2] = _kit_take(kit, fit.raw_loc)
+            slot[].blocks[3] = _kit_take(kit, fit.raw_cov)
+            if runs == 0:
+                slot[].blocks[6] = _kit_take(kit, fit.raw_support)
+                slot[].blocks[_MCD_BLOCKS] = _kit_take(kit, fit.raw_dist)
+        else:
+            slot[].blocks.append(_kit_take(kit, fit.loc))
+            slot[].blocks.append(_kit_take(kit, fit.precision))
+            slot[].blocks.append(_kit_take(kit, fit.raw_loc))
+            slot[].blocks.append(_kit_take(kit, fit.raw_cov))
+            slot[].blocks.append(_kit_take(kit, fit.cov))
+            slot[].blocks.append(_kit_take(kit, fit.dist))
+            slot[].blocks.append(_kit_take(kit, fit.raw_support))
+            slot[].blocks.append(_kit_take(kit, fit.support))
+            slot[].blocks.append(List[Float32]())  # (the raw distances: covariance.fast_mcd's answer, a raw fit's alone)
+        if fit.thin:
+            member_notice_add(slot[].mcd_told, MEMBER_NOTICE_MCD_RANK)
+        if fit.rose > 0:
+            member_notice_add(slot[].mcd_told, MEMBER_NOTICE_MCD_ROSE, Float64(fit.rose))
         var scalars = List[Float64](capacity=3)
         scalars.append(Float64(p))
         scalars.append(Float64(n))
@@ -3282,8 +3309,7 @@ def _derived_mcd(slot: _Slot, call: _Call) raises:
 
 def _export_mcd(slot: _Slot, call: _Call) raises:
     var block = call[].block
-    # lane w520-s3a: block 8 (`_raw_dist`) is saved last when the state holds it (a fit since this lane, or a file
-    # saved from one); a file saved before holds the first eight only
+    # block 8 (`_raw_dist`, a raw fit's distances) is saved last when the state holds it
     var have_raw = len(slot[].blocks) > _MCD_BLOCKS and len(slot[].blocks[_MCD_BLOCKS]) > 0
     var count = _MCD_BLOCKS + (1 if have_raw else 0)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
@@ -5738,12 +5764,13 @@ def _capabilities(call: _Call) raises -> Int:
     if kind == XDECOMP_KIND_DL:
         mask |= MEMBER_FIT_OUTPUT_HELD  # fit_transform is the fit's own code, coded by fit_algorithm, not by transform's
     if kind == XDECOMP_KIND_ENVELOPE:
-        if held[].words[4] == 0.0:
-            # MinCovDet (lane w3f3-f; contamination word 0): fit, export and import only. scikit-learn's
-            # MinCovDet has no predict, decision_function or score_samples, and its fit(X, y=None) ignores y.
-            return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y
+        if held[].words[4] <= 0.0:
+            # MinCovDet (lane w3f3-f; contamination word 0, -1 its raw estimate): fit, export and import only.
+            # scikit-learn's MinCovDet has no predict, decision_function or score_samples, and its fit(X, y=None)
+            # ignores y.
+            return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y | MEMBER_CAN_NOTICES
         return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_DECISION | MEMBER_CAN_SCORE_SAMPLES
-                | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT)
+                | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_NOTICES)
     if _is_rp(kind):
         # Every random projection state answers inverse (Andrew 2026-12-06): with the stored pseudo-inverse, or
         # with one made per call from components_ (`_query_rp_rows`, scikit-learn's behaviour). Before, only a state
@@ -5993,7 +6020,7 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
             # the public door's flag)
             call[].flags |= XDECOMP_MCD_MAHALANOBIS
         var mahalanobis = operation == MEMBER_OP_SCORE_SAMPLES and (call[].flags & XDECOMP_MCD_MAHALANOBIS) != 0
-        if slot[].words[4] == 0.0 and not mahalanobis:
+        if slot[].words[4] <= 0.0 and not mahalanobis:
             # MinCovDet (contamination word 0): scikit-learn's own failure, the class has no such method
             raise Error("AttributeError: 'MinCovDet' object has no attribute '" + (
                 String("predict") if operation == MEMBER_OP_PREDICT else (

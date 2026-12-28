@@ -667,13 +667,12 @@ trait ClusterOps(KmeansPlusPlusOps):
         ...
 
     def tree_optimal(
-        mut self, children: Int, sizes: Int, start: Int, order: Int, d: Int, n: Int, left: Int, pairs: List[Int],
-        turned: Int,
+        mut self, children: Int, parent: Int, sizes: Int, start: Int, order: Int, d: Int, n: Int, turned: Int,
     ) raises:
         """SciPy's `optimal_leaf_ordering` (lane w780; x_cluster/
         tree_bodies.mojo `olo_*`): int slot turned (m) = 1 for a merge whose
-        children change places. `d` the condensed distances, `left` the leaves
-        of the root's first child, pairs[t] merge t's left x right leaves."""
+        children change places. `d` the condensed distances; `children`,
+        `parent`, `sizes`, `start`, `order` the tree's own slots."""
         ...
 
     # scipy.cluster.vq (lane w780; x_cluster/vq_fn.mojo over x_cluster/vq_bodies.mojo)

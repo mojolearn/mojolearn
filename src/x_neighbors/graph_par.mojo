@@ -168,7 +168,6 @@ or the order launches finish in.
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
-from std.atomic import Atomic
 from std.memory import bitcast
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_log
 from checks.numerics import identical_sqrt
@@ -334,7 +333,7 @@ def _ain(g: GA) -> StepFloat32s:
 def _iadd(words: StepInt32s, k: Int, v: Int32) -> Int32:
     """Word k += v by one 32-bit integer atomic; returns the word before. The one atomic of this file: integer addition
     does not depend on the order the items of a launch land in."""
-    return Atomic[Int32].fetch_add(words.at.unsafe_offset(k), v)
+    return words.add_to(k, v)
 
 
 def _info_i(info: Int) -> StepInt32s:

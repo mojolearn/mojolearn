@@ -13,11 +13,11 @@ pheno_graph(clustering_algo = "louvain", k = 30, directed = FALSE, prune = FALSE
 \arguments{
 \item{clustering_algo}{Community detection on the graph: 'louvain' or 'leiden' (default "louvain").}
 \item{k}{Number of nearest neighbors of each sample, at least 1 and fewer than the number of samples. Not read for a precomputed kNN graph (default 30).}
-\item{directed}{Only False: the graph is made symmetric before clustering (default FALSE).}
-\item{prune}{False keeps every edge of either direction at the mean of its two weights; True keeps only mutual edges at the product of the two weights (default FALSE).}
+\item{directed}{False makes the neighbor graph symmetric before clustering, as prune says. True clusters it as a directed graph, each sample pointing at its own neighbors: Louvain then reads every edge in both directions (an edge and its reverse add up), and Leiden uses the directed form of its partition type (for modularity, the null model in which an edge from i to j is expected in proportion to the out-weight of i times the in-weight of j). `graph_` is then the directed graph. Ignored when prune is True, as in phenograph. phenograph's Leiden visits the nodes in a seeded random order; here the order is fixed by `seed`, so the same call always returns the same labels (default FALSE).}
+\item{prune}{False keeps every edge of either direction at the mean of its two weights (a missing direction counts as 0); True keeps only mutual edges at the product of the two weights, and takes precedence over directed (default FALSE).}
 \item{min_cluster_size}{Samples in a community of this many samples or fewer are labelled -1 (default 10).}
-\item{jaccard}{Only True: the edge weights are Jaccard indices (default TRUE).}
-\item{primary_metric}{Distance of the nearest-neighbor search: 'euclidean' (default "euclidean").}
+\item{jaccard}{True weighs each edge by the Jaccard index of the two samples' neighbor lists. False weighs it by a Gaussian kernel of the distance d between the two samples (primary_metric's), exp(-d^2 / 2) / sqrt(2 pi) (phenograph's kernel, whose width is fixed at 1). With a precomputed neighbor graph the distances are its stored values, which False requires (default TRUE).}
+\item{primary_metric}{Distance of the nearest-neighbor search: 'euclidean', 'manhattan', 'correlation' (1 minus the Pearson correlation of the two rows) or 'cosine' (1 minus their cosine similarity). 'minkowski' is the euclidean distance, as in phenograph. With jaccard=False the Gaussian kernel weighs this distance. Not used for a precomputed kNN graph (default "euclidean").}
 \item{n_jobs}{Accepted for compatibility; the computation always uses the whole device (or every core of the CPU) (default -1).}
 \item{q_tol}{Louvain: the minimum modularity gain for another level (default 0.001).}
 \item{louvain_time_limit}{Accepted for compatibility; Louvain runs until it converges (default 2000).}
@@ -34,7 +34,7 @@ pheno_graph(clustering_algo = "louvain", k = 30, directed = FALSE, prune = FALSE
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
-\item{\code{fit()}}{Cluster the samples of `X` by PhenoGraph: `X` is either the data (dense, one row per sample and one column per feature), whose k nearest neighbors by euclidean distance are found exactly, or a precomputed nearest-neighbor graph (sparse, row i listing the neighbors of sample i; its values are not read). The neighbor graph is weighted by Jaccard indices, made symmetric as prune says, and clustered by Louvain or Leiden (clustering_algo). Communities are numbered by size from 0, and samples of a community of min_cluster_size samples or fewer get -1; the result goes to labels_, with n_communities_, Q_, n_iterations_ and graph_. `y` is ignored. Returns the estimator.}
+\item{\code{fit()}}{Cluster the samples of `X` by PhenoGraph: `X` is either the data (dense, one row per sample and one column per feature), whose k nearest neighbors under primary_metric are found exactly, or a precomputed nearest-neighbor graph (sparse, row i listing the neighbors of sample i; its values are read only with jaccard=False, as the distances). The neighbor graph is weighted by Jaccard indices (or by a Gaussian kernel of the distances, jaccard=False), made symmetric as prune says (or kept directed, directed=True), and clustered by Louvain or Leiden (clustering_algo). A sample listed among its own neighbors is left out. Communities are numbered by size from 0, and samples of a community of min_cluster_size samples or fewer get -1; the result goes to labels_, with n_communities_, Q_, n_iterations_ and graph_. `y` is ignored. Returns the estimator.}
 \item{\code{fit_predict()}}{Run fit on `X` and return labels_: the community of each sample, an int32 array with one entry per sample, numbered by size from 0, with -1 for a sample of a community of min_cluster_size samples or fewer. `y` is ignored.}
 }
 }

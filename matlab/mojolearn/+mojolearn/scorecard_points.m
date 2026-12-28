@@ -10,6 +10,8 @@ function varargout = scorecard_points(varargin)
 %     intercept_based: Shift each feature's points so its lowest bin has 0; the shifts' sum is the intercept term (bool, default false).
 %     reverse_scorecard: Higher scores for a higher event probability (bool, default false).
 %     rounding: Round the points to integers (half to even) (bool, default false).
+%     metric_special: The weight of evidence of the special bin in the points: a number, or 'empirical' for the bin's own. Give the value woe_transform was given for the regression (int|float|str, default 0).
+%     metric_missing: The weight of evidence of the missing bin in the points: a number, or 'empirical' for the bin's own. Give the value woe_transform was given for the regression (int|float|str, default 0).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: points, factor, offset, min_log_odds, max_log_odds, intercept_points, scaling_method, _points
 %     points: The points, (n_features, max_n_bins + 3) in the columns of the binning tables.

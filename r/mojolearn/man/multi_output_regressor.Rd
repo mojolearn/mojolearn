@@ -7,7 +7,7 @@
 multi_output_regressor(estimator, ..., n_jobs = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{estimator}{A regressor, cloned at construction (the handle may be freed at once) (required).}
+\item{estimator}{A regressor, or a classifier, which takes a target's distinct whole numbers for classes and answers them; cloned at construction (the handle may be freed at once) (required).}
 \item{n_jobs}{The most members fitted at the same time. None and -1 use every core; the results do not depend on it (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

@@ -6,7 +6,7 @@ classdef CategoricalNB < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     alpha: Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused (float, default 1.0).
+%     alpha: Additive smoothing, at least 0. With 0 (and force_alpha=True) nothing is smoothed: a category never seen with a class has probability 0 there and its log is -inf. A row no class can explain gets equal probabilities (float, default 1.0).
 %     force_alpha: When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given (bool, default true).
 %     fit_prior: Learn class priors from the data; when False, use a uniform prior (bool, default true).
 %     class_prior: Given class priors (nonnegative); overrides fit_prior (list|None, default null).

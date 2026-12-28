@@ -459,8 +459,8 @@ from ensemble.missing_rows import member_nonfinite_named, member_rows_finite, me
 from core.member_labels_types import MemberLabels
 from core.msel_scorer_words import msel_scorer_row  # lane w550-a7: TunedThresholdClassifierCV's label scorer
 from core.msel_scorer_words import (  # `_told_widened`: a search's scorer over labels its fit did not see
-    msel_scorer_positive_kind, msel_scorer_regression, SCORER_POSITIVE_LABEL_ONE, SCORER_POSITIVE_MARKS,
-    SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND,
+    msel_scorer_positive_kind, SCORER_POSITIVE_LABEL_ONE, SCORER_POSITIVE_MARKS, SCORER_POSITIVE_ABSENT,
+    SCORER_POSITIVE_KIND,
 )
 from metrics.mcls_common_run import brier_mark_of  # (a words leaf)
 from core.seam_scorer import seam_msel_scorer_value
@@ -494,6 +494,7 @@ from ensemble.meta_pipeline_run import (
     meta_log_proba_own,  # lane w695b: the final estimator's own predict_log_proba (`_forward_best`, `_call_rfe`)
 )
 from core.meta_words import meta_carrier_renews  # lane w24-audit: `meta_plan_nested_carriers`
+from core.meta_words import meta_carrier_compares  # used by the prefit paths; the import was lost in a merge
 from core.meta_words import META_PARAM_KIND_RENEW, META_PARAM_RENEW_ALONE  # lane w965a: `_unit_keeps_classes`
 from core.meta_words import (  # lane w973: the label -1 as "no label" (`_chain_semi`, `_cal_semi_codes`)
     meta_unlabelled_class, meta_labels_without, meta_unlabelled_kept, meta_unlabelled_places, meta_semi_binary_refusal,
@@ -13113,12 +13114,10 @@ def _fit_numbered(slot: _SlotPtr, call: _CallPtr) raises:
     the codes how many each has. One encode, once per fit."""
     _expand(slot, 1)
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].param_count > 1:
-        var given = _F64P(unsafe_from_address=call[].params)
-        if given[unsafe_offset=0] == META_NUMBERED_WORDS:
-            var words = List[Float64](capacity=call[].param_count - 1)
-            for i in range(1, call[].param_count):  # small-loop(the classifier's NEW words)
-                words.append(given[unsafe_offset=i])
-            slot[].plans[0].params = words^
+        var given = member_label_words_read(MemberMatrix(call[].params, call[].param_count, 1, MEMBER_F64))
+        if given[0] == META_NUMBERED_WORDS:
+            _ = given.pop(0)
+            slot[].plans[0].params = given^  # (the classifier's NEW words)
     var codes = List[Int32]()
     var counts = List[Int]()
     var labels = meta_plan_frozen_answers(slot[].plans[0])

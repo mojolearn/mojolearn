@@ -1,0 +1,11 @@
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -910,7 +910,7 @@
+         either way. A tensor that is no view pays one test (`_reads_view`), which `view_nd` makes too."""
+         var i = self._check(x)
+         var over = self._reads_view(self._nodes[i])
+-        if not over or not self._reshape_copies(i, shape):
++        if True:  # SABOTAGE w1040-reshape-shares: every reshape shares its operand's words
+             return self._shared(ex, x, shape, over)
+         rn_check(shape)
+         # one strided copy, from the words the view reads: a view nothing has read densely is not filled for it

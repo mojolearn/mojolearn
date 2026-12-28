@@ -5,13 +5,13 @@ function varargout = partial_dependence(varargin)
 %     X: an array (F32). The data the response is averaged over, and the source of each feature's grid.
 %     sample_weight: an array (F32), optional. Weights of the average over the rows; with them 'auto' is 'brute' and method='recursion' raises ValueError.
 %     estimator: A fitted regressor or classifier (estimator, required).
-%     features: The column numbers whose joint partial dependence is computed (one or two columns, as usual) (int|list, required).
-%     categorical_features: A mask of n_features bools or column numbers: a categorical feature's grid is its unique values (list|None, default null).
-%     feature_names: Only None is accepted: features are column numbers (list|None, default null).
+%     features: The columns whose joint partial dependence is computed (one or two, as usual): their numbers, or their names where feature_names gives the columns' names (int|str|list, required).
+%     categorical_features: A mask of n_features bools, or column numbers, or names of feature_names: a categorical feature's grid is its unique values. A list of n_features zeros and ones is read as a mask (list|None, default null).
+%     feature_names: The name of each column of X, by which features, categorical_features and custom_values may then name them. A repeated name raises ValueError (list|None, default null).
 %     response_method: A classifier's response: 'auto' is predict_proba when it has one, else decision_function; with method='recursion' it is decision_function, and 'predict_proba' raises ValueError. A regressor's is predict ('auto' only) (str, default "auto").
 %     percentiles: The lower and upper percentiles (scipy's mquantiles) between which a feature's evenly spaced grid lies (tuple, default [0.05, 0.95]).
 %     grid_resolution: The grid points per feature; a feature with fewer unique values uses them (int, default 100).
-%     custom_values: Only None is accepted: each feature's grid is built from X (dict|None, default null).
+%     custom_values: The grid of some features, by hand: {feature: values}, a feature named as in features and values a list of numbers in any order. percentiles, grid_resolution and categorical_features decide the other features' grids, and a key that names no feature asked for is not read. Example: features=[0, 1], custom_values={1: [0.0, 2.5]} (dict|None, default null).
 %     method: 'brute': the estimator's response over the data at each grid point. 'recursion': the fitted trees walked once per grid point, both sides of a split on another feature taken with the share of the training weight that went there; X only gives the grid. It is for DecisionTreeRegressor, ExtraTreeRegressor, RandomForestRegressor, GradientBoostingClassifier, GradientBoostingRegressor, HistGradientBoostingClassifier and HistGradientBoostingRegressor, with kind='average' and no sample_weight; the answer of a boosting model is its raw score without the constant the boosting starts from, and that of a model of several targets is its first target's. 'auto': 'recursion' for these classes (GradientBoosting* with init=None) where it applies, else 'brute' (str, default "auto").
 %     kind: 'average' (the mean response), 'individual' (every row's response) or 'both' (str, default "average").
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

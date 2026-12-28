@@ -126,7 +126,7 @@ int main() {
         mojolearn::quantile_params p;
         p.overwrite_input = Value(true);
         p.method = Value(std::string("inverted_cdf"));
-        (void)mojolearn::quantile(array_of(1, 0), array_of(1, 1), p);
+        (void)mojolearn::quantile(array_of(1, 0), array_of(1, 1), Input(), p);
     }, {{"function quantile", {}}, {"array a", {"rank=1", "shape=3", "sum=6"}}, {"array q", {"rank=1", "shape=3", "sum=36"}}, {"value overwrite_input", {"kind=BOOL", "number=1"}}, {"value method", {"kind=TEXT", "text=inverted_cdf"}}});
     run("quantile in a session", [&]() {
         mojolearn::Session s_;
@@ -135,7 +135,7 @@ int main() {
         mojolearn::quantile_params p;
         p.overwrite_input = Value(true);
         p.method = Value(std::string("inverted_cdf"));
-        (void)s_.functions().quantile(x_, x_, p);
+        (void)s_.functions().quantile(x_, x_, {}, p);
     }, {{"value function", {"kind=TEXT", "text=quantile"}}, {"value arguments", {"ta,#1", "tq,#1", "toverwrite_input,b1", "tmethod,tinverted_cdf"}}});
     run("median", [&]() {
         mojolearn::median_params p;

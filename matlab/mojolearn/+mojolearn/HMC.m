@@ -8,8 +8,8 @@ classdef HMC < mojolearn.Model
 %     model: The target (estimator|None, required).
 %     step_size: The leapfrog step size, the starting point of its tuning when adapt_step_size (float, default 1.0).
 %     adapt_step_size: Tune the step size during warmup (Stan's dual averaging) (bool, default true).
-%     adapt_mass_matrix: Estimate a diagonal mass matrix during warmup (Stan's windows) (bool, default true).
-%     dense_mass: Must be False: the mass matrix is diagonal (bool, default false).
+%     adapt_mass_matrix: Estimate the mass matrix during warmup (Stan's windows): its diagonal, or the full matrix with dense_mass=True (bool, default true).
+%     dense_mass: Whether warmup estimates a full mass matrix, the inverse of the window's covariance (Stan's dense_e metric), rather than a diagonal one. It suits a posterior whose parameters are correlated and costs n_params**2 operations a leapfrog step and n_params**3 a window (bool, default false).
 %     target_accept_prob: The acceptance probability the step-size tuning aims at (float, default 0.8).
 %     trajectory_length: With num_steps None, each iteration takes ceil(trajectory_length / step_size) leapfrog steps (at most 1024) (float, default 6.283185307179586).
 %     num_steps: The number of leapfrog steps per iteration (at most 1024) (int|None, default null).

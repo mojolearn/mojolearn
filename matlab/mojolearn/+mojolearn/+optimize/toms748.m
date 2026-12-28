@@ -1,5 +1,5 @@
 function varargout = toms748(varargin)
-%TOMS748  Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k is the number of interpolated points an iteration takes. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+%TOMS748  Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k is the number of interpolated points an iteration takes. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU.
 %   [root, iterations, function_calls, converged, flag, method] = mojolearn.optimize.toms748(f, a, b, args, k, xtol, rtol, maxiter, full_output, disp, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     f: The function: a UserObjective whose program takes one value and answers one (estimator|None, default null).

@@ -228,7 +228,7 @@ def check_covariances() raises:
     var want: List[Float64] = [1.0, 4.0 / 3.0, 1.0, 1.0, 1.0]
     for k in range(len(codes)):
         var out = List[Float32](length=4, fill=Float32(-7))
-        csp_covariances_host(Int(x.unsafe_ptr()), 1, 2, 4, codes[k], Int(out.unsafe_ptr()))
+        _ = csp_covariances_host(Int(x.unsafe_ptr()), 1, 2, 4, codes[k], Int(out.unsafe_ptr()))
         require(abs(Float64(out[0]) - want[k]) <= 1e-6 and abs(Float64(out[1])) <= 1e-6 and abs(Float64(out[2])) <= 1e-6
                 and abs(Float64(out[3]) - want[k]) <= 1e-6, "covariances estimator " + String(codes[k]) + ": "
                 + String(out[0]) + " " + String(out[1]) + " " + String(out[3]))
