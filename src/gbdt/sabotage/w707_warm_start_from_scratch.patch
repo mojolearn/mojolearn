@@ -1,8 +1,7 @@
 diff --git a/gbdt/gbdt_member.mojo b/gbdt/gbdt_member.mojo
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -2380,7 +2380,7 @@
-             warm.text = gbdt_text_class_stages(warm.text, call[].classes)
+@@ -2708,6 +2708,6 @@
          stage.kept_text = Int(warm.text.unsafe_ptr())
          stage.kept_bytes = warm.text.byte_length()
 -        stage.kept_stages = warm.stages

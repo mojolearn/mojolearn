@@ -13,7 +13,6 @@ from core.d64_words import dsqrt, dv, dw
 from core.device_lent import LentAnswers
 from core.fn_entry_kit import FN_F64, FN_I64, FnF64Ptr, FnIntPtr, FnResult
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
-from core.spline_cells import SPLINE_MAX_DEGREE
 from interpolate.admit import (
     Held, IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_FALLS, ORDER_REPEATS, ip_finite, ip_items, ip_line, ip_needed, ip_one,
     ip_order, ip_write,
@@ -48,12 +47,9 @@ def _weights_of(array: InterpArray, m: Int, where: String) raises -> List[Float6
     return w^
 
 
-def _degree_of(k: Int, where: String) raises:
+def _degree_of(k: Int) raises:
     if k < 0:
         raise Error("ValueError: Expect non-negative k.")
-    if k > SPLINE_MAX_DEGREE:
-        raise Error("NotImplementedError: " + where + ": a spline has at most degree " + String(SPLINE_MAX_DEGREE)
-                    + " here, got " + String(k))
 
 
 def _rising(x: List[Float64], where: String, name: String) raises:
@@ -142,7 +138,7 @@ def _through_between[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, k: Int
     var x = ip_line(InterpArray(a, q, 0), where, String("x"))
     var y = InterpArray(a, q, 1)
     var m = len(x)
-    _degree_of(k, where)
+    _degree_of(k)
     ip_needed(y, where, String("y"))
     if len(y.dims) == 0 or y.dims[0] != m or y.count() == 0:
         raise Error("ValueError: Data is incompatible: x has " + String(m) + " places, y "
@@ -207,7 +203,7 @@ def fn_generate_knots[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raise
     var s = f[unsafe_offset=0]
     var periodic = q[unsafe_offset=IP_P + 5] != 0
     var weights = InterpArray(a, q, 2)
-    _degree_of(k, where)
+    _degree_of(k)
     if m == 0:
         raise Error("ValueError: " + where + ": x is empty")
     _rising(x, where, String("x"))
@@ -270,7 +266,7 @@ def fn_make_splrep[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
     if len(y.dims) != 1:
         raise Error("ValueError: " + where + ": y must be 1-dimensional")
     var m = len(x)
-    _degree_of(k, where)
+    _degree_of(k)
     if y.count() != m:
         raise Error("ValueError: Data is incompatible: x has " + String(m) + " places, y " + String(y.count()) + ".")
     if m < k + 1 or m < 2:
@@ -405,7 +401,7 @@ def fn_curve[DEVICE: Bool](fitpack: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr)
             s = Float64(m) - dv(dsqrt(dw(Float64(2 * m))))
     if not (s >= 0.0):
         raise Error("ValueError: `s` must be non-negative. Got s = " + String(s))
-    _degree_of(k, where)
+    _degree_of(k)
     if m < k + 1:
         raise Error("ValueError: " + where + ": a spline of degree " + String(k) + " needs at least " + String(k + 1)
                     + " points, got " + String(m))

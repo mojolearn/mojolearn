@@ -1,0 +1,12 @@
+diff --git a/core/spline_cells.mojo b/core/spline_cells.mojo
+--- a/core/spline_cells.mojo
++++ b/core/spline_cells.mojo
+@@ -54,7 +54,7 @@
+ def row_at[LENT: Bool, WIDE: Int](h: Array[UInt64, WIDE], lent: SplineWords, j: Int) -> D64:
+     """Word j of a unit's row: of its frame h, or (LENT) of the run's words `lent`, as many as the degree asks for."""
+     comptime if LENT:
+-        return lent[unsafe_offset=j]
++        return lent[unsafe_offset=min(j, SPLINE_WIDE - 1)]  # SABOTAGE (w1062-rows-cut): a row is no longer than a frame
+     else:
+         return h[j]
+

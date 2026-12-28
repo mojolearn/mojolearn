@@ -11,7 +11,7 @@ that a derivative can answer them as one array in every language. No state."""
 from core.d64_words import D64_NAN, dv
 from core.device_lent import LentAnswers
 from core.fn_entry_kit import FN_F64, FN_I64, FnF64Ptr, FnIntPtr, FnResult
-from core.spline_cells import SPLINE_MAX_DEGREE
+from core.spline_cells import SPLINE_WIDE
 from interpolate.admit import (
     Asked, Held, IP_LIST, IP_P, InterpArray, ORDER_BROKEN, ORDER_FALLS, ORDER_REPEATS, ip_field, ip_fields, ip_finite,
     ip_items, ip_needed, ip_one, ip_order, ip_outside, ip_product, ip_shape, ip_write,
@@ -21,7 +21,7 @@ from interpolate.spline_entry import check_differentiable
 from interpolate.tensor_run import (
     pieces_integral, pieces_partial, places_together, spline_partial, tensor_heads, tensor_values,
 )
-from interpolate.words import GRID_AXES, IC_TENSOR_ROW, InterpArgs, OUT_EXTEND, OUT_NAN, TENSOR_HEAD, TENSOR_WIDE
+from interpolate.words import GRID_AXES, IC_TENSOR_ROW, InterpArgs, OUT_EXTEND, OUT_NAN, TENSOR_HEAD
 
 
 def _axes_given(a: FnIntPtr, where: String, name: String) raises -> List[List[Float64]]:
@@ -99,9 +99,6 @@ struct TensorSpline(Movable):
             var at = " in dimension " + String(e)
             if k < 0:
                 raise Error("ValueError: Spline degree" + at + " cannot be negative.")
-            if k > SPLINE_MAX_DEGREE:
-                raise Error("NotImplementedError: " + where + ": a spline has at most degree " + String(SPLINE_MAX_DEGREE)
-                            + " here, got " + String(k))
             if n < k + 1:
                 raise Error("ValueError: Need at least " + String(2 * k + 2) + " knots for degree " + String(k) + at + ".")
             var state = ip_order(self.t[e])
@@ -262,7 +259,11 @@ def fn_ndbspline_design_matrix[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises ->
     var count = points.dims[0]
     var wide = 1
     var columns = 1
+    var need = 0  # the axes' B-splines at a point together, and whether a frame holds each
+    var within = True
     for e in range(d):  # small-loop(the axes)
+        need += s.k[e] + 1
+        within = within and s.k[e] < SPLINE_WIDE
         wide *= s.k[e] + 1
         columns *= s.sizes[e]
         if q[unsafe_offset=IP_P] == 0 and ip_outside(points, e, d, count, s.t[e][s.k[e]], s.t[e][s.sizes[e]]):
@@ -290,8 +291,11 @@ def fn_ndbspline_design_matrix[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises ->
     run.put(0, places^)
     run.put(heads_at, tensor_heads(s.t, 0, s.sizes, s.k, List[Int](length=d, fill=0), List[Int]()))
     run.load(points_at, points.address, count * d, points.lent)
-    run.run[IC_TENSOR_ROW](count, 60 * d + wide * (d + 4),
-                           InterpArgs(0, 0, points_at, data_at, d, heads_at, wide, columns_at, starts_at))
+    var args = InterpArgs(0, 0, points_at, data_at, d, heads_at, wide, columns_at, starts_at)
+    if within:
+        run.run[IC_TENSOR_ROW](count, 60 * d + wide * (d + 4), args)
+    else:
+        run.run_lent[IC_TENSOR_ROW](count, 60 * d + wide * (d + 4), args, need)
     run.take(data_at, entries, data, kept.there)
     run.take(columns_at, entries, indices, kept.there, True)
     run.take(starts_at, count + 1, starts, kept.there, True)
@@ -323,7 +327,6 @@ struct TensorPieces(Movable):
                 raise Error("ValueError: x arrays must all contain at least 2 points")
         if len(self.c.dims) < 2 * d:
             raise Error("ValueError: c must have at least 2*len(x) dimensions")
-        var wide = 0
         for e in range(d):  # small-loop(the axes)
             if ip_order(self.x[e]) > ORDER_REPEATS:  # (scipy's: a piece of no length is one that no point falls into)
                 raise Error("ValueError: x-coordinates are not in increasing order")
@@ -333,10 +336,6 @@ struct TensorPieces(Movable):
                 raise Error("ValueError: " + where + ": a piece needs a coefficient along every axis")
             self.powers.append(self.c.dims[e])
             self.pieces.append(self.c.dims[d + e])
-            wide += self.c.dims[e]
-        if wide > TENSOR_WIDE:
-            raise Error("NotImplementedError: " + where + ": the axes' powers are at most " + String(TENSOR_WIDE)
-                        + " together here, got " + String(wide))
         self.trail = ip_product(self.c.dims, 2 * d, len(self.c.dims))
 
     def shape(self) -> List[Int]:

@@ -1,0 +1,24 @@
+diff --git a/interpolate/facet_cells.mojo b/interpolate/facet_cells.mojo
+--- a/interpolate/facet_cells.mojo
++++ b/interpolate/facet_cells.mojo
+@@ -364,7 +364,7 @@
+                     if turn > 0:  # (each of them is the hull's)
+                         return
+                     for j in range(d + 1):  # nor may a weight be above 1 and the lack, as in scipy
+-                        if dgt(weights[j], dadd(D64_ONE, lack)):
++                        if False:  # SABOTAGE (w1062-weight-above-one): a weight may be as large as it likes
+                             return
+                     dst[unsafe_offset=0] = UInt64(1)
+                     for j in range(d + 1):
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -440,7 +440,7 @@
+                 if dlt(dmin(n0, dmin(n1, n2)), dneg(dmul(w[unsafe_offset=a.i9], area))) and dlt(D64_ZERO, area):
+                     return
+-                if dgt(dmax(n0, dmax(n1, n2)), dmul(dadd(D64_ONE, w[unsafe_offset=a.i9]), area)) and dlt(D64_ZERO, area):
++                if False:  # SABOTAGE (w1062-weight-above-one): a weight may be as large as it likes
+                     return
+                 break
+             if move + 1 < _LAST_MOVES:
+                 t = to_next

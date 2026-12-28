@@ -15,7 +15,7 @@ from optimize.checks.optimize_suite import (
 )
 from optimize.checks.optimize_suite import (  # lane w747: linprog's dual simplex and interior-point methods
     check_dual_simplex_doc, check_dual_simplex_beale, check_dual_simplex_status_words, check_ipm_doc,
-    check_ipm_status_words, check_milp_two_variables,
+    check_ipm_status_words, check_milp_two_variables, check_simplex_rules_many_threads,
 )
 from optimize.checks.methods_suite import (  # lane w787: LSODA, least_squares by LSMR, shgo's triangulated box
     check_lsoda_coefficients, check_plane_step, check_simplicial_complex, check_simplicial_count,
@@ -59,6 +59,10 @@ def test_simplex_status_words() raises:
 
 def test_bland_leaving_tie() raises:
     check_bland_leaving_tie()
+
+
+def test_simplex_rules_many_threads() raises:
+    check_simplex_rules_many_threads()
 
 
 def test_dual_simplex_doc() raises:

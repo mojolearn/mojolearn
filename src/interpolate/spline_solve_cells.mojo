@@ -19,7 +19,7 @@ not singular), solved for the data and for the columns taken out; what is left i
 
 Float64 words in one fixed order; no allocation, no state."""
 from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, dcanon, deq, dmul, dsub
-from core.spline_cells import SPLINE_WIDE, bs_basis, bs_interval
+from core.spline_cells import SPLINE_WIDE, bs_interval, bs_rows, row_at, row_put
 from decomposition.structured_cells import StPtr, st_rotation
 from interpolate.piece_cells import ip_outside
 from interpolate.spline_fit_cells import _site_from
@@ -45,7 +45,7 @@ def _turned(u: D64, v: D64, turns: StPtr) -> D64:
 
 
 @always_inline
-def ic_qr_run(u: Int, a: InterpArgs, w: StPtr):
+def ic_qr_run[LENT: Bool](u: Int, a: InterpArgs, w: StPtr, lent: StPtr):
     """IC_QR_RUN. Run r of knot interval g, unit g R + r: the upper triangle, (k + 1)^2 words at i8, of its rows of the
     weighted table i2 (IC_BASIS'), and its rotations, 2 (k + 1) words a site at i0. i5 k, i6 the m sites, i7 R."""
     var runs = a.i7
@@ -63,19 +63,20 @@ def ic_qr_run(u: Int, a: InterpArgs, w: StPtr):
     var row = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
     for i in range(begin + run * chunk, min(begin + (run + 1) * chunk, end)):  # this run's sites
         for e in range(wide):
-            row[e] = table[unsafe_offset=i * step + 1 + e]
+            row_put[LENT](row, lent, e, table[unsafe_offset=i * step + 1 + e])
         for j in range(wide):  # the row's words taken out, each into its row of the triangle
             var turns = w.unsafe_offset(a.i0).unsafe_offset((i * wide + j) * 2)
             var held = triangle.unsafe_offset(j * wide)
-            held[unsafe_offset=j] = _turned(held[unsafe_offset=j], row[j], turns)
+            held[unsafe_offset=j] = _turned(held[unsafe_offset=j], row_at[LENT](row, lent, j), turns)
             for l in range(j + 1, wide):
                 var one = held[unsafe_offset=l]
-                held[unsafe_offset=l] = dadd(dmul(turns[unsafe_offset=0], one), dmul(turns[unsafe_offset=1], row[l]))
-                row[l] = dsub(dmul(turns[unsafe_offset=0], row[l]), dmul(turns[unsafe_offset=1], one))
+                var own = row_at[LENT](row, lent, l)
+                held[unsafe_offset=l] = dadd(dmul(turns[unsafe_offset=0], one), dmul(turns[unsafe_offset=1], own))
+                row_put[LENT](row, lent, l, dsub(dmul(turns[unsafe_offset=0], own), dmul(turns[unsafe_offset=1], one)))
 
 
 @always_inline
-def ic_qr_side(u: Int, a: InterpArgs, w: StPtr):
+def ic_qr_side[LENT: Bool](u: Int, a: InterpArgs, w: StPtr, lent: StPtr):
     """IC_QR_SIDE. Unit v U + run (U = i10 runs in all): curve v's weighted data of that run under its rotations, k + 1
     words at i8 + u (k + 1). i1 the values (A, m, B), i3 the weights, i9 B; the others IC_QR_RUN's."""
     var v = u // a.i10
@@ -92,19 +93,22 @@ def ic_qr_side(u: Int, a: InterpArgs, w: StPtr):
     var before = v // a.i9
     var data = w.unsafe_offset(a.i1).unsafe_offset(before * a.i6 * a.i9).unsafe_offset(v - before * a.i9)
     var held = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
+    comptime if LENT:
+        for j in range(wide):
+            row_put[LENT](held, lent, j, D64_ZERO)
     for i in range(begin + run * chunk, min(begin + (run + 1) * chunk, end)):  # this run's sites
         var rest = dmul(w[unsafe_offset=a.i3 + i], data[unsafe_offset=i * a.i9])
         for j in range(wide):
             var turns = w.unsafe_offset(a.i0).unsafe_offset((i * wide + j) * 2)
-            var one = held[j]
-            held[j] = dadd(dmul(turns[unsafe_offset=0], one), dmul(turns[unsafe_offset=1], rest))
+            var one = row_at[LENT](held, lent, j)
+            row_put[LENT](held, lent, j, dadd(dmul(turns[unsafe_offset=0], one), dmul(turns[unsafe_offset=1], rest)))
             rest = dsub(dmul(turns[unsafe_offset=0], rest), dmul(turns[unsafe_offset=1], one))
     for j in range(wide):
-        w[unsafe_offset=a.i8 + u * wide + j] = held[j]
+        w[unsafe_offset=a.i8 + u * wide + j] = row_at[LENT](held, lent, j)
 
 
 @always_inline
-def ic_qr_chain(a: InterpArgs, w: StPtr, s: StPtr):
+def ic_qr_chain[LENT: Bool](a: InterpArgs, w: StPtr, s: StPtr, lent: StPtr):
     """IC_QR_CHAIN. One unit: the triangles i10 .. i11 - 1 at i2 taken into the factor, in order: entry (r, c) of it at
     (k + r - c) n + c of s (zeros before the first). Its rotations, 2 (k + 1)^2 words a triangle, at i3. i4 n, i5 k, i7 R.
     A chain: each row turns against the factor the rows before it made."""
@@ -117,16 +121,17 @@ def ic_qr_chain(a: InterpArgs, w: StPtr, s: StPtr):
         var triangle = w.unsafe_offset(a.i2).unsafe_offset(unit * wide * wide)
         for e in range(wide):  # its rows
             for l in range(e, wide):
-                row[l] = triangle[unsafe_offset=e * wide + l]
+                row_put[LENT](row, lent, l, triangle[unsafe_offset=e * wide + l])
             for j in range(e, wide):
                 var turns = w.unsafe_offset(a.i3).unsafe_offset(((unit * wide + e) * wide + j) * 2)
                 var held = s.unsafe_offset(k * n).unsafe_offset(g).unsafe_offset(j)
-                held[unsafe_offset=0] = _turned(held[unsafe_offset=0], row[j], turns)
+                held[unsafe_offset=0] = _turned(held[unsafe_offset=0], row_at[LENT](row, lent, j), turns)
                 for l in range(j + 1, wide):
                     var at = s.unsafe_offset((k - (l - j)) * n).unsafe_offset(g).unsafe_offset(l)
                     var one = at[unsafe_offset=0]
-                    at[unsafe_offset=0] = dadd(dmul(turns[unsafe_offset=0], one), dmul(turns[unsafe_offset=1], row[l]))
-                    row[l] = dsub(dmul(turns[unsafe_offset=0], row[l]), dmul(turns[unsafe_offset=1], one))
+                    var own = row_at[LENT](row, lent, l)
+                    at[unsafe_offset=0] = dadd(dmul(turns[unsafe_offset=0], one), dmul(turns[unsafe_offset=1], own))
+                    row_put[LENT](row, lent, l, dsub(dmul(turns[unsafe_offset=0], own), dmul(turns[unsafe_offset=1], one)))
 
 
 @always_inline
@@ -155,7 +160,7 @@ def ic_qr_turn(v: Int, a: InterpArgs, w: StPtr, y: StPtr):
 
 
 @always_inline
-def ic_wrap_row(i: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr):
+def ic_wrap_row[LENT: Bool](i: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr, lent: StPtr):
     """IC_WRAP_ROW. Equation i < M = i6 of the periodic spline of N = i4 unknowns: its words over the first M unknowns into
     the band s (H = k // 2 diagonals a side, H rows for the fill), those over the N - M taken out into the lines V = i10
     on of y. i0 the knots, i1 the sites, i5 k."""
@@ -169,7 +174,7 @@ def ic_wrap_row(i: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr):
     var x = w[unsafe_offset=a.i1 + i]
     var ell = bs_interval(t, k, order + k, x)
     var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
-    bs_basis(t, x, k, ell, 0, h)
+    bs_rows[LENT](t, x, k, ell, 0, h, lent)
     for j in range(k + 1):  # the B-splines there
         var off = ell - k + j - half - i
         if off < -half or off > half:  # (an odd degree's last one, which begins at the site: 0)
@@ -177,14 +182,14 @@ def ic_wrap_row(i: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr):
         var col = (i + off) % order
         if col < kept:
             var at = (2 * half + i - col) * kept + col
-            s[unsafe_offset=at] = dadd(s[unsafe_offset=at], h[j])
+            s[unsafe_offset=at] = dadd(s[unsafe_offset=at], row_at[LENT](h, lent, j))
         else:
             var at = (a.i10 + col - kept) * kept + i
-            y[unsafe_offset=at] = dadd(y[unsafe_offset=at], h[j])
+            y[unsafe_offset=at] = dadd(y[unsafe_offset=at], row_at[LENT](h, lent, j))
 
 
 @always_inline
-def ic_wrap_small(u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr):
+def ic_wrap_small[LENT: Bool](u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr, lent: StPtr):
     """IC_WRAP_SMALL. The system of the E = N - M unknowns taken out, from the equations M .. N - 1 less the others'
     solutions (i2: (M, V + E), the curves, then the columns): unit e E + f its entry (e, f), into s row by row; unit E E +
     v E + e the right-hand side of curve v, into line v of y. i3 the values (A, N + 1, B), i9 B; the others IC_WRAP_ROW's."""
@@ -208,16 +213,16 @@ def ic_wrap_small(u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr):
     var x = w[unsafe_offset=a.i1 + i]
     var ell = bs_interval(t, k, order + k, x)
     var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
-    bs_basis(t, x, k, ell, 0, h)
+    bs_rows[LENT](t, x, k, ell, 0, h, lent)
     for j in range(k + 1):  # the B-splines there
         var off = ell - k + j - half - i
         if off < -half or off > half:
             continue
         var col = (i + off) % order
         if col < kept:
-            sum = dsub(sum, dmul(h[j], w[unsafe_offset=a.i2 + col * (a.i10 + taken) + solved]))
+            sum = dsub(sum, dmul(row_at[LENT](h, lent, j), w[unsafe_offset=a.i2 + col * (a.i10 + taken) + solved]))
         elif col - kept == f:
-            sum = dadd(sum, h[j])
+            sum = dadd(sum, row_at[LENT](h, lent, j))
     if matrix:
         s[unsafe_offset=own] = sum
     else:
@@ -247,7 +252,7 @@ def ic_wrap_join(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
 
 
 @always_inline
-def ic_design_row(j: Int, a: InterpArgs, w: StPtr):
+def ic_design_row[LENT: Bool](j: Int, a: InterpArgs, w: StPtr, lent: StPtr):
     """IC_DESIGN_ROW. Row j of the matrix of the B-splines at the points i1 as a CSR matrix: its k + 1 values at i2, their
     columns at i3 and where the next row begins at i6 + j + 1 (int64 words). i0 the knots, i4 n, i5 k, i7 whether a point
     outside [t[k], t[n]] has the end piece's (OUT_EXTEND) or stands for its place in the period (OUT_PERIOD)."""
@@ -257,9 +262,9 @@ def ic_design_row(j: Int, a: InterpArgs, w: StPtr):
     var x = ip_outside(a.i7, w[unsafe_offset=a.i1 + j], t[unsafe_offset=k], t[unsafe_offset=a.i4], state)
     var ell = bs_interval(t, k, a.i4, x)
     var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
-    bs_basis(t, x, k, ell, 0, h)
+    bs_rows[LENT](t, x, k, ell, 0, h, lent)
     for e in range(k + 1):
-        w[unsafe_offset=a.i2 + j * (k + 1) + e] = h[e]
+        w[unsafe_offset=a.i2 + j * (k + 1) + e] = row_at[LENT](h, lent, e)
         w[unsafe_offset=a.i3 + j * (k + 1) + e] = UInt64(ell - k + e)
     if j == 0:
         w[unsafe_offset=a.i6] = UInt64(0)

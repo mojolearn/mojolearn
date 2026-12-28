@@ -1,0 +1,12 @@
+diff --git a/optimize/qp_body.mojo b/optimize/qp_body.mojo
+--- a/optimize/qp_body.mojo
++++ b/optimize/qp_body.mojo
+@@ -706,7 +706,7 @@
+         status = QP_MAX_ITER
+     var polished = QP_POLISH_NONE
+     comptime if POLISH:
+-        if status == QP_SOLVED:
++        if status == QP_NON_CONVEX:  # SABOTAGE (w1062-qp-unpolished): a solved problem is not polished
+             polished = _qp_polish(ws, ws.unsafe_offset(opt_qp_scratch(n, m)), n, m, lay, eps_abs, eps_rel, res)
+     var D = ws.unsafe_offset(lay.d)
+     var E = ws.unsafe_offset(lay.e)
