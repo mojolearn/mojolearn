@@ -701,8 +701,10 @@ def class_starts_device(
     has_weights: Bool,
     n_rows: Int,
     classes: Int,
+    centred: Bool = False,
 ) raises -> List[Float64]:
-    """`calc_class_starts` over device class codes and weights (lane w707b): each class's weights by one fold
+    """`calc_class_starts` over device class codes and weights (lane w707b; `centred`: `class_starts_of_sums`'s, the
+    scikit-learn classes' K starts): each class's weights by one fold
     (LEAF_EQUAL, the rows whose code is the class), one read back, and the host's last step over the K sums. Once per
     MultiClass fit that starts at its classes' shares."""
     if n_rows <= 0:
@@ -717,7 +719,7 @@ def class_starts_device(
     var sums = List[Float64](capacity=classes)
     for k in range(classes):  # small-loop(the classes)
         sums.append(words[S_LEN + k])
-    return class_starts_of_sums(sums)
+    return class_starts_of_sums(sums, centred)
 
 
 def device_weight_total(

@@ -7,8 +7,12 @@ ordinary loop does not. GPU-free.
 ONE TREE PER CLASS PER STAGE (more than two classes, in HistGradientBoostingClassifier and in a
 GradientBoostingClassifier with a parameter that asks for each class's own tree: gbdt/gbdt_member.mojo
 `_sk_fit_config`; scikit-learn 1.9.1 sklearn/ensemble/_gb.py `_fit_stage`, _hist_gradient_boosting/gradient_boosting.py
-`fit`). The model keeps the learner's MultiClass form: classes - 1 raw columns with the last class pinned at 0, which
-the softmax cannot tell from the K free scores (a constant added to every score of a row leaves its probabilities).
+`fit`). THE MODEL HOLDS SCIKIT-LEARN'S OWN RAW SCORES (lane w1067): one score column a class, K of them, none held at
+0, each starting at the log of its class's share less the mean of those logs (gbdt/metrics/optimal_const_for_loss.mojo
+`class_starts_of_sums`, centred) and taking its own class's trees and no other's, so decision_function,
+staged_decision_function, init_ and an explainer's base value are the model's stored numbers as they are. (Before, the
+model kept the learner's MultiClass form, classes - 1 columns with the last class at 0 and its tree taken off every
+other column: the same probabilities, raw scores one number a row away from the reference's.)
 Class k's tree is fitted on its own gradient y_k - p_k taken at the stage's start.
 
 - p_k is the logistic of THE CLASS MARGIN r_k - log(sum over j != k of exp(r_j)) (`stage_class_margin`), so class k's
@@ -16,8 +20,9 @@ Class k's tree is fitted on its own gradient y_k - p_k taken at the stage's star
   margin with target (y == k): no second copy of a gradient, a histogram or a leaf solver.
 - scikit-learn's leaf is that Newton step times the learning rate, and in the GradientBoosting pair times (K - 1) / K
   too (`stage_class_rate`).
-- A free class's leaf values go to its own column; the pinned class's go, negated, to every free column
-  (`stage_class_leaves`): the same change of the row's probabilities.
+- Class k's leaf values go to column k and to no other (`stage_class_leaves`).
+- A row's multinomial loss is the Logloss of its own class's margin at target 1 (log p_y = log sigmoid(margin_y)),
+  so the stage's loss curve is the learner's Logloss value over `stage_own_margin` (the drivers' note).
 
 min_impurity_decrease UNDER subsample < 1: scikit-learn's N is the summed weight of the tree's own sample, so the bound
 on the learner's gain is per unit of weight, times that sum (`stage_split_bound`).
@@ -29,32 +34,40 @@ from ensemble.ccp_weakest_link import ccp_collapse_links
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
 
 comptime _F32Any = MutPointer[Float32, MutAnyOrigin]
+#: (lane w1067) the Logloss border under which every class code (0, 1, ...) reads as the target 1: a row's multinomial
+#: loss is the Logloss of its own class's margin at target 1 (the module note), on both stage drivers
+comptime STAGE_OWN_CLASS_BORDER = -1.0
 
 
 @always_inline
 def stage_class_margin(raw: _F32Any, n_rows: Int, row: Int, classes: Int, k: Int) -> Float32:
-    """Class k's margin of one row over the plane-major raw scores `raw[c * n_rows + row]`, c < classes - 1, the last
-    class's score 0: r_k - (m + log(sum over j != k of exp(r_j - m))), m the largest of the others' scores."""
-    var free = classes - 1
-    var own = Float32(0.0)
-    if k < free:
-        own = raw[unsafe_offset=k * n_rows + row]
+    """Class k's margin of one row over the plane-major raw scores `raw[c * n_rows + row]`, c < classes (one column a
+    class, none held at 0: lane w1067): r_k - (m + log(sum over j != k of exp(r_j - m))), m the largest of the others'
+    scores. Two fewer tests a class than the form that read the last class as 0."""
+    var own = raw[unsafe_offset=k * n_rows + row]
     var best = -Float32.MAX_FINITE
     for j in range(classes):  # small-loop(the classes)
         if j != k:
-            var v = Float32(0.0)
-            if j < free:
-                v = raw[unsafe_offset=j * n_rows + row]
+            var v = raw[unsafe_offset=j * n_rows + row]
             if v > best:
                 best = v
     var total = Float32(0.0)
     for j in range(classes):  # small-loop(the classes)
         if j != k:
-            var v = Float32(0.0)
-            if j < free:
-                v = raw[unsafe_offset=j * n_rows + row]
-            total = ftz(total + identical_exp(ftz(v - best)))
+            total = ftz(total + identical_exp(ftz(raw[unsafe_offset=j * n_rows + row] - best)))
     return ftz(own - ftz(best + identical_log(total)))
+
+
+@always_inline
+def stage_own_margin(raw: _F32Any, n_rows: Int, row: Int, classes: Int, code: Float32) -> Float32:
+    """(lane w1067) The margin of a row's OWN class (its class code `code`): the row's multinomial log-likelihood is
+    log sigmoid of it, the Logloss of that margin at target 1, which is how both stage drivers read the loss curve
+    (one launch or pass a loss; before, the learner's MultiClass kernel over the classes - 1 columns). A code outside
+    the classes reads class 0 (the fit's codes are checked before the driver; nothing reads past the planes)."""
+    var k = Int(code)
+    if k < 0 or k >= classes:
+        k = 0
+    return stage_class_margin(raw, n_rows, row, classes, k)
 
 
 @always_inline
@@ -116,15 +129,12 @@ def stage_child_bound(min_child: Float64, fraction: Float64, tree_weight: Float3
 
 
 def stage_class_leaves(values: List[Float32], classes: Int, k: Int) -> List[Float32]:
-    """Class k's one-column leaf values as the model's `classes - 1` columns, leaf-major (the module note)."""
-    var free = classes - 1
-    var wide = List[Float32](length=len(values) * free, fill=Float32(0.0))
+    """Class k's one-column leaf values as the model's `classes` columns, leaf-major: column k its values, every other
+    column 0 (the module note; lane w1067: the last class's tree has its own column, where its values went, negated,
+    to every other class's)."""
+    var wide = List[Float32](length=len(values) * classes, fill=Float32(0.0))
     for i in range(len(values)):  # small-loop(one tree's leaves)
-        if k < free:
-            wide[i * free + k] = values[i]
-        else:
-            for c in range(free):  # small-loop(the free classes)
-                wide[i * free + c] = -values[i]
+        wide[i * classes + k] = values[i]
     return wide^
 
 

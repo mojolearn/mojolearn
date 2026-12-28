@@ -3163,7 +3163,11 @@ def train(
     )
 
     var approx_dim = 1
-    if objective == OBJECTIVE_MULTICLASS:
+    if objective == OBJECTIVE_MULTICLASS and len(stage_options) == 1 and stage_options[0].class_trees:
+        # (lane w1067) one tree per class per stage holds scikit-learn's own raw scores: one column a class, none
+        # held at 0 (gbdt/methods/stage_tree_body.mojo, the module note). One test a fit
+        approx_dim = num_classes
+    elif objective == OBJECTIVE_MULTICLASS:
         approx_dim = num_classes - 1
     elif objective == OBJECTIVE_MULTICLASS_OVA:
         approx_dim = num_classes

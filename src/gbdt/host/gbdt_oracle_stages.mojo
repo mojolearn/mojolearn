@@ -56,7 +56,6 @@ from gbdt.host.gbdt_oracle_losses import (
     _loss_search_pass,
     _loss_value,
 )
-from gbdt.host.gbdt_oracle_multiclass import GBDT_OBJ_MULTICLASS, _multi_pass
 from gbdt.host.gbdt_oracle_warm import (
     GbdtHostWarm, gbdt_host_skip_bootstrap, gbdt_host_skip_trees, gbdt_start_planes,
 )
@@ -66,6 +65,7 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
 )
 from gbdt.options.child_hessian import child_hessian_threshold
 from gbdt.methods.stage_tree_body import (
+    STAGE_OWN_CLASS_BORDER,
     stage_abs_residual,
     stage_child_bound,
     stage_class_leaves,
@@ -74,6 +74,7 @@ from gbdt.methods.stage_tree_body import (
     stage_class_target,
     stage_constraints_check,
     stage_huber_leaf,
+    stage_own_margin,
     stage_prune,
     stage_split_bound,
 )
@@ -98,21 +99,47 @@ def _class_targets(codes: List[Float32], n_rows: Int, k: Int) -> List[Float32]:
     return plane^
 
 
-def _class_margins(scores: List[Float32], n_rows: Int, classes: Int, k: Int, mut plane: List[Float32]):
-    """Class k's margins at the stage's start, `stage_margins_kernel`'s plane k; the rows split over the host
-    workers."""
+def _class_margins[own: Bool](
+    scores: List[Float32], codes: List[Float32], n_rows: Int, classes: Int, k: Int, mut plane: List[Float32],
+):
+    """Class k's margins at the stage's start, `stage_margins_kernel`'s plane k; with `own` (lane w1067) each row's
+    margin of its own class `codes[r]`, `stage_own_margins_kernel`'s words (`k` unread), which the loss reads. The
+    rows split over the host workers; the form is chosen at compile time, nothing in the row loop."""
     var units = _gbdt_units(n_rows, 40 * classes * n_rows)
     var chunk = host_predict_chunk(n_rows, units)
     var src = rebind[HostF32Ptr](scores.unsafe_ptr()).unsafe_origin_cast[MutAnyOrigin]()
     var dst = rebind[HostF32Ptr](plane.unsafe_ptr())
+    var cp = Pointer(to=codes)
 
-    def rows(unit: Int) {imm chunk, imm n_rows, imm classes, imm k, imm src, imm dst}:
+    def rows(unit: Int) {imm chunk, imm n_rows, imm classes, imm k, imm src, imm dst, imm cp}:
         for r in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
-            dst[unsafe_offset=r] = stage_class_margin(src, n_rows, r, classes, k)
+            comptime if own:
+                dst[unsafe_offset=r] = stage_own_margin(src, n_rows, r, classes, cp[][r])
+            else:
+                dst[unsafe_offset=r] = stage_class_margin(src, n_rows, r, classes, k)
 
     host_parallelize(rows, units)
     _ = len(scores)
     _ = len(plane)
+    _ = len(codes)
+
+
+def _add_class_tree(mut scores: List[Float32], n_rows: Int, k: Int, bins: List[Int], values: List[Float32]):
+    """(lane w1067) Class k's tree onto class k's scores, plane k of `scores` (n_rows a plane): `scores[k n + r] +=
+    values[bins[r]]`, the stored value of the row's leaf, one add a row: the device driver's one-column
+    `add_non_symmetric_tree_to_cursor` over the plane. The rows in contiguous ranges across the tasks. The value is
+    read through a pointer and added as it is: no product for a compiler to contract with the add."""
+    var units = _gbdt_units(n_rows, 3 * n_rows)
+    var chunk = host_predict_chunk(n_rows, units)
+    var sp = Pointer(to=scores)
+    var bp = Pointer(to=bins)
+    var vp = Pointer(to=values)
+
+    def rows(unit: Int) {imm chunk, imm n_rows, imm k, imm sp, imm bp, imm vp}:
+        for r in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
+            sp[][k * n_rows + r] = sp[][k * n_rows + r] + vp[][bp[][r]]
+
+    host_parallelize(rows, units)
 
 
 def _abs_residuals(targets: List[Float32], scores: List[Float32], n_rows: Int) -> List[Float32]:
@@ -147,8 +174,9 @@ def gbdt_host_fit_stages[count_drawn: Bool](
     warm: List[GbdtHostWarm],
     split_constraints: List[TSplitConstraints],
 ) raises -> GbdtHostNsModel:
-    """`fit_stage_trees`: the model's new trees, of `num_classes - 1` values a leaf with `options.class_trees` (then
-    `y` holds class codes and `params.loss` is the Logloss of one class against the rest), else of one. `starts`: the
+    """`fit_stage_trees`: the model's new trees, of `num_classes` values a leaf with `options.class_trees` (lane w1067:
+    one score column a class, none held at 0; then `y` holds class codes and `params.loss` is the Logloss of one class
+    against the rest), else of one. `starts`: the
     starting point, one for all the model's columns or one a column (`gbdt_start_planes`). `count_drawn` is
     `options.drawn_rows`, the caller's one test a fit, as the device driver's."""
     if options.drawn_rows != count_drawn:
@@ -166,7 +194,7 @@ def gbdt_host_fit_stages[count_drawn: Bool](
         raise Error("the stage driver draws the Bernoulli bootstrap only")
     var base = params.base
     var classes = num_classes if options.class_trees else 1
-    var dim = num_classes - 1 if options.class_trees else 1
+    var dim = num_classes if options.class_trees else 1
     var rate = base.learning_rate
     if options.class_trees:
         rate = stage_class_rate(base.learning_rate, classes, options.whole_step)
@@ -190,8 +218,9 @@ def gbdt_host_fit_stages[count_drawn: Bool](
         grad_loss.method = GBDT_LEAF_GRADIENT
         grad_loss.iterations = 1
     var huber_fv = Float32(0.0)
-    # the weights its leaves are estimated over: the rows', or with subsample < 1 the tree's own sample's (the device
-    # driver's `drawn`; the weight plane comes first in the search's two, and only it is read)
+    # the weights a tree's leaves are estimated over with subsample < 1: the tree's own sample's (the device driver's
+    # `drawn`; the weight plane comes first in the search's two, and only it is read), for every loss (lane w1067; audit
+    # w1049a did it for the Huber loss, whose two estimates read this list without subsample too)
     var drawn = weights.copy() if huber else List[Float32]()
     stage_constraints_check(split_constraints, n_features)
 
@@ -255,13 +284,9 @@ def gbdt_host_fit_stages[count_drawn: Bool](
     var mse_blocks = (n_rows + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
     var fv_part = List[Float32](length=mse_blocks, fill=Float32(0.0))
     var mag_part = List[Float32](length=2 * mse_blocks, fill=Float32(0.0))
-    var class_stats = List[Float32](length=(1 + dim) * n_rows if options.class_trees else 1, fill=Float32(0.0))
-    var test_blocks = (n_eval + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
-    var test_stats = List[Float32](
-        length=(1 + dim) * n_eval if options.class_trees and has_test else 1, fill=Float32(0.0)
-    )
-    var test_fv_part = List[Float32](length=test_blocks, fill=Float32(0.0))
-    var no_mags = List[Float32](length=2, fill=Float32(0.0))
+    # (lane w1067) each row's own-class margin, which the loss reads (the device driver's `own` and `test_own`)
+    var own = List[Float32](length=n_rows if options.class_trees else 1, fill=Float32(0.0))
+    var test_own = List[Float32](length=n_eval if options.class_trees and has_test else 1, fill=Float32(0.0))
 
     var cons_state = List[_NsConstraintState]()  # the constrained search's per-leaf records, made by its first tree
     var tree_node_offsets: List[Int] = [0]
@@ -281,13 +306,12 @@ def gbdt_host_fit_stages[count_drawn: Bool](
         var fv = Float32(0.0)
         var stage_seeds = List[UInt64]()
         if options.class_trees:
-            _multi_pass(
-                GBDT_OBJ_MULTICLASS, num_classes, y, weights, len(weights) > 0, scores, n_rows, True, False,
-                class_stats, fv_part, no_mags,
-            )
-            fv = _deterministic_sum_lanes(fv_part, 1, mse_blocks)[0]
+            # the stage's loss (the last stage's): the Logloss value of each row's own-class margin at target 1, the
+            # device driver's statements
+            _class_margins[True](scores, y, n_rows, classes, 0, own)
+            fv = _logloss_value(y, own, n_rows, Float32(STAGE_OWN_CLASS_BORDER), weights)
             for k in range(classes):  # driver-loop: over the classes (each a parallel pass over the rows)
-                _class_margins(scores, n_rows, classes, k, points[k])
+                _class_margins[False](scores, y, n_rows, classes, k, points[k])
             if bootstrap_on:
                 stage_seeds = seeds.copy()
         for k in range(classes):  # driver-loop: over the stage's class trees
@@ -315,8 +339,7 @@ def gbdt_host_fit_stages[count_drawn: Bool](
                 )
                 mags[0] = bm[0]
                 mags[1] = bm[1]
-                if huber:
-                    drawn = stats.copy()
+                drawn = stats.copy()  # every loss's leaf weights (lane w1067; it was the Huber loss's alone)
             var tree_params = params
             if options.bag_gain:
                 tree_params.min_split_gain = stage_split_bound(params.min_split_gain, mags[0])
@@ -411,6 +434,14 @@ def gbdt_host_fit_stages[count_drawn: Bool](
                     targets[k], points[k], row_index, offsets, sizes, n_rows, border, base.l2_leaf_reg,
                     base.leaf_estimation_iterations, weights,
                 )
+            elif bootstrap_on:
+                # (lane w1067) subsample < 1: the leaf is estimated from the rows of the tree's own sample (a row
+                # outside the draw weighs 0), as scikit-learn's `_update_terminal_regions` masks them; every row of the
+                # leaf then takes its value
+                estimated = _estimate_leaves_for_loss(
+                    params.loss, targets[k], points[k], row_index, offsets, sizes, n_rows, base.l2_leaf_reg,
+                    weights=drawn,
+                )
             else:
                 estimated = _estimate_leaves_for_loss(
                     params.loss, targets[k], points[k], row_index, offsets, sizes, n_rows, base.l2_leaf_reg,
@@ -421,9 +452,14 @@ def gbdt_host_fit_stages[count_drawn: Bool](
                     + String(n_bins) + " leaves")
             var values = rescale_apply_leaves_host(points[k], estimated, rate, row_index, offsets, sizes, n_bins)
             if options.class_trees:
+                # (lane w1067) class k's tree onto class k's scores and no other's (the device driver's one-plane add),
+                # then the model's form: `classes` columns a leaf, the others 0
+                _add_class_tree(scores, n_rows, k, bins, values)
+                if has_test:
+                    var held_bins = _non_symmetric_bins(tree, layout, test_cindex, n_eval)
+                    _add_class_tree(test_scores, n_eval, k, held_bins, values)
                 values = stage_class_leaves(values, classes, k)
-                gbdt_eval_add_tree(scores, bins, values, dim)
-            if has_test:
+            elif has_test:
                 var test_bins = _non_symmetric_bins(tree, layout, test_cindex, n_eval)
                 gbdt_eval_add_tree(test_scores, test_bins, values, dim)
 
@@ -445,11 +481,8 @@ def gbdt_host_fit_stages[count_drawn: Bool](
         if has_test:
             var t_fv: Float32
             if options.class_trees:
-                _multi_pass(
-                    GBDT_OBJ_MULTICLASS, num_classes, eval.y, eval.weights, len(eval.weights) > 0, test_scores, n_eval,
-                    True, False, test_stats, test_fv_part, no_mags,
-                )
-                t_fv = _deterministic_sum_lanes(test_fv_part, 1, test_blocks)[0]
+                _class_margins[True](test_scores, eval.y, n_eval, classes, 0, test_own)
+                t_fv = _logloss_value(eval.y, test_own, n_eval, Float32(STAGE_OWN_CLASS_BORDER), eval.weights)
             elif is_logloss:
                 t_fv = _logloss_value(eval.y, test_scores, n_eval, border, eval.weights)
             else:
@@ -465,11 +498,8 @@ def gbdt_host_fit_stages[count_drawn: Bool](
     # ---- the last stage's loss ----
     var last: Float32
     if options.class_trees:
-        _multi_pass(
-            GBDT_OBJ_MULTICLASS, num_classes, y, weights, len(weights) > 0, scores, n_rows, True, False,
-            class_stats, fv_part, no_mags,
-        )
-        last = _deterministic_sum_lanes(fv_part, 1, mse_blocks)[0]
+        _class_margins[True](scores, y, n_rows, classes, 0, own)
+        last = _logloss_value(y, own, n_rows, Float32(STAGE_OWN_CLASS_BORDER), weights)
     elif is_logloss:
         last = _logloss_value(y, points[0], n_rows, border, weights)
     else:

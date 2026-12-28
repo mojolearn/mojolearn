@@ -2212,7 +2212,9 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         var warm_dim = 1
         if is_multi:
             warm_dim = gbdt_class_count(y, n_rows)
-            if loss != String("MultiClassOneVsAll"):
+            # (lane w1067) a model of one tree per class holds one score column a class; the learner's MultiClass
+            # holds the last class at 0
+            if loss != String("MultiClassOneVsAll") and not class_trees:
                 warm_dim -= 1
         warm.append(
             gbdt_host_warm(
@@ -2248,7 +2250,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 )
             )
         elif boost_from_average == 1:
-            st_starts = calc_class_starts(y, row_weights, len(row_weights) > 0, classes)
+            # (lane w1067) K starts, centred as scikit-learn centres them (`class_starts_of_sums`)
+            st_starts = calc_class_starts(y, row_weights, len(row_weights) > 0, classes, True)
         var st_ev = _gbdt_host_eval_arm(
             eval_x_address, eval_y_address, n_eval_rows, n_features,
             od_kind, od.auto_stop_p_value, od.iterations_wait,
@@ -2271,7 +2274,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 st_ev, st_starts, row_weights, warm, split_constraints,
             )
         text = gbdt_text_with_starts(
-            gbdt_host_ns_model_text(st, classes - 1 if class_trees else 1),
+            gbdt_host_ns_model_text(st, classes if class_trees else 1),
             len(st.losses), st_starts,
         )
         return _fit_outcome(
