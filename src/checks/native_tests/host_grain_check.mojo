@@ -30,14 +30,18 @@ from checks.numerics import PIN_DETERMINISM
 from combat.combat import combat_fit
 from combat.combat_work import CombatSpec
 from core.fitted_digest import fitted_digest_hex
-from core.host_predict_threads import _HOST_THREAD_POLICY, host_predict_task_count_work, host_predict_workers
+from core.host_predict_threads import (
+    _HOST_THREAD_POLICY, HOST_MIN_TASK_WORK, host_predict_task_count_work, host_predict_workers,
+)
 from core.label_encode import LABEL_KIND_I64, host_unique_inverse
 from core.labels_score_encode import score_encode_dense
 from core.member_families import (
-    MEMBER_FAMILY_FOREST, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_MLP,
-    MEMBER_FAMILY_SCALER, MEMBER_FAMILY_TREE, MEMBER_FAMILY_XLINEAR,
+    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_LOGISTIC,
+    MEMBER_FAMILY_MLP, MEMBER_FAMILY_SCALER, MEMBER_FAMILY_TREE, MEMBER_FAMILY_XLINEAR,
 )
-from core.member_fit_work import MEMBER_WORK_MOST, member_answer_work, member_fit_work, member_work_times
+from core.member_fit_work import (
+    MEMBER_NESTED_AT, MEMBER_NESTED_WORDS, MEMBER_WORK_MOST, MemberNestedWork, member_answer_work, member_fit_work, member_work_times,
+)
 from core.native_archive_write import NativeArchiveMember
 from core.padjust64 import ADJ_BH, ADJ_HOLM_SIDAK, padjust_set_wide
 from core.sha256 import sha256_hex_addr
@@ -611,6 +615,37 @@ def test_a_fits_settings_by_hand() raises:
         # 4 x 10 + 10 x 4 + 4 = 84 weights x 50 rows x 20,000 epochs: 84 million operations each
         require(host_predict_task_count_work(2, 2 * member_fit_work(MEMBER_FAMILY_MLP, network, 50, 4)) == 2,
                 "two long fits of a small network run at once")
+
+
+def _about(got: Int, want: Int, what: String) raises:
+    """Within one part in a thousand: the price is interpolated in its logarithm."""
+    require(1000 * abs(got - want) <= want, what + ": " + String(got) + ", not " + String(want))
+
+
+def test_a_nested_fits_price_by_hand() raises:
+    # a composition whose admission wrote no price: a thread's worth, as an answer of some hundred walks
+    var none = List[Float64]()
+    var bagging: List[Float64] = [6.0, 1.0, 0.0, 0.0, 0.0, 0.0]
+    require(member_fit_work(MEMBER_FAMILY_ENSEMBLE, bagging, 10, 3) == HOST_MIN_TASK_WORK, "no price: a thread's worth")
+    require(member_answer_work(MEMBER_FAMILY_ENSEMBLE, bagging, 10, 3) == 64000, "no price: a hundred walks a row")
+    # ten scalers of 16 operations a cell: 160 a cell at every size, between the four sizes that were priced and past them
+    var price = MemberNestedWork()
+    price.add(MEMBER_FAMILY_SCALER, none, 10, 10)
+    price.put(bagging)
+    require(len(bagging) == MEMBER_NESTED_AT + MEMBER_NESTED_WORDS, "six words behind the composition's own six")
+    _about(member_fit_work(MEMBER_FAMILY_ENSEMBLE, bagging, 1000, 20), 3200000, "ten scalers on 1,000 x 20")
+    _about(member_fit_work(MEMBER_FAMILY_ENSEMBLE, bagging, 16, 2), 5120, "ten scalers on 16 x 2")
+    _about(member_fit_work(MEMBER_FAMILY_ENSEMBLE, bagging, 1000000, 500), 80000000000, "ten scalers on a million x 500")
+    require(host_predict_task_count_work(8, 8 * member_fit_work(MEMBER_FAMILY_ENSEMBLE, bagging, 16, 2)) == 1,
+            "eight small baggings run on their caller")
+    # a scaler's answer is a product a row: 256 x (4 x 4 + 32) = 12,288 on the few rows and columns that were priced, ten of them
+    _about(member_answer_work(MEMBER_FAMILY_ENSEMBLE, bagging, 256, 4), 122880, "ten answers")
+    # a search of three folds over that bagging: three times its price, by the search's own words
+    var search: List[Float64] = [10.0, 2.0, 0.0, 3.0, 0.0, 0.0]
+    var outer = MemberNestedWork()
+    outer.add(MEMBER_FAMILY_ENSEMBLE, bagging, 3, 1)
+    outer.put(search)
+    _about(member_fit_work(MEMBER_FAMILY_ENSEMBLE, search, 1000, 20), 9600000, "a composition in a composition")
 
 
 # ================================================================ the Gaussian-process kernels
