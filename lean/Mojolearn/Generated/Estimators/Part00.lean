@@ -313,7 +313,7 @@ end CagraIndex
 
 /-- Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC).
 
-Make it with `MCMC.new`. Methods: `run`, `getSamples`, `getExtraFields`, `summary`. Fitted attributes: `lastState`, `drawsX_`, `drawsCoef_`, `drawsIntercept_`, `drawsSigma_`, `drawsMu_`, `drawsTau_`, `drawsTheta_`, `drawsEta_`, `drawsTheta0_`, `drawsTheta1_`, `drawsTheta2_`, `drawsTheta3_`, `extraDiverging_`, `extraAcceptProb_`, `extraPotentialEnergy_`, `extraNumSteps_`, `extraTreeDepth_`. -/
+Make it with `MCMC.new`. Methods: `run`, `getSamples`, `getExtraFields`, `summary`. Fitted attributes: `lastStateShapes_`, `lastState`, `drawsX_`, `drawsCoef_`, `drawsIntercept_`, `drawsSigma_`, `drawsMu_`, `drawsTau_`, `drawsTheta_`, `drawsEta_`, `drawsTheta0_`, `drawsTheta1_`, `drawsTheta2_`, `drawsTheta3_`, `extraDiverging_`, `extraAcceptProb_`, `extraPotentialEnergy_`, `extraNumSteps_`, `extraTreeDepth_`. -/
 mojolearn_model MCMC
 
 namespace MCMC
@@ -363,7 +363,10 @@ def getExtraFields (m : MCMC) (groupByChain : Arg := .unset) (kwargs : Kwargs :=
 def summary (m : MCMC) (varNames : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 11 "summary" Option.none Option.none Option.none (Runtime.given #[("var_names", varNames)] kwargs)
 
-/-- After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params). (Python's `last_state`, shape [c,d].) -/
+/-- After run: the shape of each array of last_state, in its order. (Python's `last_state_shapes_`, shape [r].) -/
+def lastStateShapes_ (m : MCMC) : IO Value := Runtime.attr m.model "last_state_shapes_"
+
+/-- After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the inverse mass matrices: their diagonals (num_chains, n_params), or with dense_mass=True the matrices (num_chains, n_params, n_params). (Python's `last_state`, shape [c,d].) -/
 def lastState (m : MCMC) : IO Value := Runtime.attr m.model "last_state"
 
 /-- The kept draws of site 'x', chain-major, flat. (Python's `draws_x_`, shape [q].) -/
@@ -600,9 +603,9 @@ structure Params where
   stepSize : Arg := .unset
   /-- Tune the step size during warmup (Stan's dual averaging). Default: `true`. -/
   adaptStepSize : Arg := .unset
-  /-- Estimate a diagonal mass matrix during warmup (Stan's windows). Default: `true`. -/
+  /-- Estimate the mass matrix during warmup (Stan's windows): its diagonal, or the full matrix with dense_mass=True. Default: `true`. -/
   adaptMassMatrix : Arg := .unset
-  /-- Must be False: the mass matrix is diagonal. Default: `false`. -/
+  /-- Whether warmup estimates a full mass matrix, the inverse of the window's covariance (Stan's dense_e metric), rather than a diagonal one. It suits a posterior whose parameters are correlated and costs n_params**2 operations a leapfrog step and n_params**3 a window. Default: `false`. -/
   denseMass : Arg := .unset
   /-- The acceptance probability the step-size tuning aims at. Default: `0.8`. -/
   targetAcceptProb : Arg := .unset
@@ -636,9 +639,9 @@ structure Params where
   stepSize : Arg := .unset
   /-- Tune the step size during warmup (Stan's dual averaging). Default: `true`. -/
   adaptStepSize : Arg := .unset
-  /-- Estimate a diagonal mass matrix during warmup (Stan's windows). Default: `true`. -/
+  /-- Estimate the mass matrix during warmup (Stan's windows): its diagonal, or the full matrix with dense_mass=True. Default: `true`. -/
   adaptMassMatrix : Arg := .unset
-  /-- Must be False: the mass matrix is diagonal. Default: `false`. -/
+  /-- Whether warmup estimates a full mass matrix, the inverse of the window's covariance (Stan's dense_e metric), rather than a diagonal one. It suits a posterior whose parameters are correlated and costs n_params**2 operations a leapfrog step and n_params**3 a window. Default: `false`. -/
   denseMass : Arg := .unset
   /-- The acceptance probability the step-size tuning aims at. Default: `0.8`. -/
   targetAcceptProb : Arg := .unset
@@ -657,7 +660,7 @@ end NUTS
 
 /-- Cox proportional hazards regression with time-varying covariates on (start, stop] intervals (lifelines' CoxTimeVaryingFitter).
 
-Make it with `CoxTimeVaryingFitter.new`. Methods: `fit`, `predictPartialHazard`, `predictLogPartialHazard`. Fitted attributes: `nFeaturesIn_`, `nSamples_`, `nSubjects_`, `logLikelihood_`, `logLikelihoodNull_`, `nEvents_`, `iterations_`, `converged_`, `concordanceIndex_`, `AICPartial_`, `logLikelihoodRatioTestStatistic_`, `logLikelihoodRatioTestPValue_`, `params_`, `hazardRatios_`, `standardErrors_`, `varianceMatrix_`, `confidenceIntervals_`, `summaryZ_`, `summaryP_`, `summaryLog2p_`, `summaryExpCoefLower_`, `summaryExpCoefUpper_`, `baselineTimeline_`, `baselineCumulativeHazard_`, `baselineSurvival_`, `baselineHazard_`, `normMean_`, `normStd_`, `score_`, `covariateColumns_`, `strata_`. -/
+Make it with `CoxTimeVaryingFitter.new`. Methods: `fit`, `predictPartialHazard`, `predictLogPartialHazard`. Fitted attributes: `nFeaturesIn_`, `nSamples_`, `nSubjects_`, `logLikelihood_`, `logLikelihoodNull_`, `nEvents_`, `iterations_`, `converged_`, `concordanceIndex_`, `AICPartial_`, `logLikelihoodRatioTestStatistic_`, `logLikelihoodRatioTestPValue_`, `params_`, `hazardRatios_`, `standardErrors_`, `varianceMatrix_`, `confidenceIntervals_`, `summaryZ_`, `summaryP_`, `summaryLog2p_`, `summaryExpCoefLower_`, `summaryExpCoefUpper_`, `baselineTimeline_`, `baselineCumulativeHazard_`, `baselineSurvival_`, `baselineHazard_`, `normMean_`, `normStd_`, `score_`, `covariateColumns_`, `strata_`, `formulaFactors_`. -/
 mojolearn_model CoxTimeVaryingFitter
 
 namespace CoxTimeVaryingFitter
@@ -685,7 +688,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new CoxTimeVaryingFitter "CoxTimeVaryingFitter"
 
-/-- Fit the Cox model by Newton-Raphson on a table of intervals: X has one row per (start, stop] interval of a subject, and the columns named by start_col, stop_col, event_col and, when given, id_col, weights_col and strata are its roles; every other column is a covariate. The coefficients are found on standardized covariates with the elastic-net penalty, then reported in the covariates' units. Returns the estimator; params_, standard_errors_, the baseline and the test statistics are read after it. A column position outside X raises KeyError; show_progress, initial_point, formula and fit_options are refused (their keys are the keywords step_size, precision, r_precision and max_steps). Keywords: `event_col` (required): Position of the event column (nonzero: the interval ended with the event); `start_col` (required): Position of the column holding each interval's start (exclusive); lifelines' default column name is 'start'; `stop_col` (required): Position of the column holding each interval's stop (inclusive); lifelines' default column name is 'stop'; `id_col` (default null): Position of the subject id column: with robust=True the score residuals are summed per subject (R's cluster(id)); `weights_col` (default null): Position of the column of positive row weights; `show_progress` (default false): Accepted for lifelines compatibility; nothing is printed and it does not change the result (read iterations_ and converged_ after the fit); `robust` (default false): Use the robust (sandwich) variance for standard_errors_, R's coxph(..., cluster = id): the score residuals summed per subject when id_col is given, per interval otherwise (lifelines' CoxTimeVaryingFitter refuses robust=True); `strata` (default null): Position of the stratum column (instead of the constructor's); `initial_point` (default null): Must be None; the iterations start from zero; `formula` (default null): Must be None: the covariates are the table's columns that have no role; `fit_options` (default null): Must be None: its keys are the keywords below; `step_size` (default 0.95): Initial Newton step size (lifelines' fit_options['step_size']); `precision` (default 1e-08): Convergence when the Newton step's norm, or half the Newton decrement, is below this (lifelines' fit_options['precision'], default 1e-8); `r_precision` (default 0.0): Also stop when the log-likelihood's relative change is below this; 0 (the default) never stops on it, which is what lifelines' CoxTimeVaryingFitter does whatever value it is given; `max_steps` (default 50): Most Newton iterations (lifelines' fit_options['max_steps']). -/
+/-- Fit the Cox model by Newton-Raphson on a table of intervals: X has one row per (start, stop] interval of a subject, and the columns named by start_col, stop_col, event_col and, when given, id_col, weights_col and strata are its roles; every other column is a covariate. The coefficients are found on standardized covariates with the elastic-net penalty, then reported in the covariates' units. Returns the estimator; params_, standard_errors_, the baseline and the test statistics are read after it. A column position outside X raises KeyError; show_progress, initial_point, formula and fit_options are refused (their keys are the keywords step_size, precision, r_precision and max_steps). Keywords: `event_col` (required): Position of the event column (nonzero: the interval ended with the event); `start_col` (required): Position of the column holding each interval's start (exclusive); lifelines' default column name is 'start'; `stop_col` (required): Position of the column holding each interval's stop (inclusive); lifelines' default column name is 'stop'; `id_col` (default null): Position of the subject id column: with robust=True the score residuals are summed per subject (R's cluster(id)); `weights_col` (default null): Position of the column of positive row weights; `show_progress` (default false): Accepted for lifelines compatibility; nothing is printed and it does not change the result (read iterations_ and converged_ after the fit); `robust` (default false): Use the robust (sandwich) variance for standard_errors_, R's coxph(..., cluster = id): the score residuals summed per subject when id_col is given, per interval otherwise (lifelines' CoxTimeVaryingFitter refuses robust=True); `strata` (default null): Position of the stratum column (instead of the constructor's); `initial_point` (default null): Starting coefficients on the standardized covariates, one per covariate (zeros when None); `formula` (default null): The covariates as a Wilkinson formula over the table's columns, named by position: 'x3 + x4 * C(x5) + I(x3 ** 2)'. Takes + - * / : ** and parentheses, C() for a column's values as categories (its lowest value the reference), log, exp and sqrt, I() around products of whole powers, and . for every column without a role; an intercept is read and ignored, since a Cox model has none. None: every column without a role is a covariate. After a fit with a formula, predictions take a table of the fitted table's columns; `fit_options` (default null): Settings of the iterations as one dict: step_size, precision, r_precision and max_steps. A key given here replaces the keyword of its name below; `step_size` (default 0.95): Initial Newton step size (lifelines' fit_options['step_size']); `precision` (default 1e-08): Convergence when the Newton step's norm, or half the Newton decrement, is below this (lifelines' fit_options['precision'], default 1e-8); `r_precision` (default 0.0): Also stop when the log-likelihood's relative change is below this; 0 (the default) never stops on it, which is what lifelines' CoxTimeVaryingFitter does whatever value it is given; `max_steps` (default 50): Most Newton iterations (lifelines' fit_options['max_steps']). -/
 def fit (m : CoxTimeVaryingFitter) (X : NDArray) (eventCol : Arg := .unset) (startCol : Arg := .unset) (stopCol : Arg := .unset) (idCol : Arg := .unset) (weightsCol : Arg := .unset) (showProgress : Arg := .unset) (robust : Arg := .unset) (strata : Arg := .unset) (initialPoint : Arg := .unset) (formula : Arg := .unset) (fitOptions : Arg := .unset) (stepSize : Arg := .unset) (precision : Arg := .unset) (rPrecision : Arg := .unset) (maxSteps : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 12 "fit" (Option.some X) Option.none Option.none (Runtime.given #[("event_col", eventCol), ("start_col", startCol), ("stop_col", stopCol), ("id_col", idCol), ("weights_col", weightsCol), ("show_progress", showProgress), ("robust", robust), ("strata", strata), ("initial_point", initialPoint), ("formula", formula), ("fit_options", fitOptions), ("step_size", stepSize), ("precision", precision), ("r_precision", rPrecision), ("max_steps", maxSteps)] kwargs)
 
@@ -784,11 +787,14 @@ def normStd_ (m : CoxTimeVaryingFitter) : IO Value := Runtime.attrDense m.model 
 /-- Gradient of the penalized log partial likelihood at the fit (standardized units). (Python's `score_`, shape [p].) -/
 def score_ (m : CoxTimeVaryingFitter) : IO Value := Runtime.attrDense m.model "score_" 1
 
-/-- Positions of the covariate columns in the fitted table (lifelines' params_ index). (Python's `covariate_columns_`, shape [p].) -/
+/-- Positions of the covariate columns in the fitted table (lifelines' params_ index); -1 for a covariate of a formula that is not one column. (Python's `covariate_columns_`, shape [p].) -/
 def covariateColumns_ (m : CoxTimeVaryingFitter) : IO Value := Runtime.attrDense m.model "covariate_columns_" 3
 
 /-- The stratum labels, in the column order of the baseline. (Python's `strata_`, shape [k].) -/
 def strata_ (m : CoxTimeVaryingFitter) : IO Value := Runtime.attrDense m.model "strata_" 1
+
+/-- What each covariate of a formula is: one row per factor, holding the covariate's index in params_, the factor's kind, its column and a value. Kinds: 0 the column, 1 the column to the power value, 2 one where the column equals value, 3 its logarithm, 4 its exponential, 5 its square root; a covariate is the product of its factors. No rows without a formula. (Python's `formula_factors_`, shape [f,4].) -/
+def formulaFactors_ (m : CoxTimeVaryingFitter) : IO Value := Runtime.attrDense m.model "formula_factors_" 1
 
 mojolearn_common CoxTimeVaryingFitter "CoxTimeVaryingFitter"
 

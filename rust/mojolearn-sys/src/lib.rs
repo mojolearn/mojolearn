@@ -1515,9 +1515,9 @@ pub const MOJOLEARN_VERIFY_ANSWER_WRONG: i64 = 2;
 /// an expectation does not hold: a FAIL, its words in "answer_text"
 pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
-pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 601;
+pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 602;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 49552796463452092;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 244640641201302827;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -1588,12 +1588,18 @@ pub const MOJOLEARN_NOTICE_SELF_K_BEST: i64 = 31;
 pub const MOJOLEARN_NOTICE_AGGLO_COMPONENTS: i64 = 38;
 /// `#define MOJOLEARN_NOTICE_BIRCH_SUBCLUSTERS` of the header.
 pub const MOJOLEARN_NOTICE_BIRCH_SUBCLUSTERS: i64 = 40;
+/// `#define MOJOLEARN_NOTICE_CLUSTER_CONTINUOUS` of the header.
+pub const MOJOLEARN_NOTICE_CLUSTER_CONTINUOUS: i64 = 53;
 /// `#define MOJOLEARN_NOTICE_CV_SCORE_FAILED` of the header.
 pub const MOJOLEARN_NOTICE_CV_SCORE_FAILED: i64 = 35;
+/// `#define MOJOLEARN_NOTICE_GEE_PROJECTION` of the header.
+pub const MOJOLEARN_NOTICE_GEE_PROJECTION: i64 = 55;
 /// `#define MOJOLEARN_NOTICE_GLASSO_CUT` of the header.
 pub const MOJOLEARN_NOTICE_GLASSO_CUT: i64 = 39;
 /// `#define MOJOLEARN_NOTICE_GRAM_RECOMPUTED` of the header.
 pub const MOJOLEARN_NOTICE_GRAM_RECOMPUTED: i64 = 36;
+/// `#define MOJOLEARN_NOTICE_HDBSCAN_MISSING` of the header.
+pub const MOJOLEARN_NOTICE_HDBSCAN_MISSING: i64 = 57;
 /// `#define MOJOLEARN_NOTICE_HOST_RAN` of the header.
 pub const MOJOLEARN_NOTICE_HOST_RAN: i64 = 50;
 /// `#define MOJOLEARN_NOTICE_ICA_SMALL_VALUES` of the header.
@@ -1606,8 +1612,14 @@ pub const MOJOLEARN_NOTICE_MAX_ITER_REACHED: i64 = 41;
 pub const MOJOLEARN_NOTICE_NLME_QUEUE: i64 = 51;
 /// `#define MOJOLEARN_NOTICE_NMF_NNDSVD_ZEROS` of the header.
 pub const MOJOLEARN_NOTICE_NMF_NNDSVD_ZEROS: i64 = 42;
+/// `#define MOJOLEARN_NOTICE_NOT_SYMMETRIC` of the header.
+pub const MOJOLEARN_NOTICE_NOT_SYMMETRIC: i64 = 56;
+/// `#define MOJOLEARN_NOTICE_PROBA_SUM` of the header.
+pub const MOJOLEARN_NOTICE_PROBA_SUM: i64 = 58;
 /// `#define MOJOLEARN_NOTICE_RIDGE_POSITIVE_CUT` of the header.
 pub const MOJOLEARN_NOTICE_RIDGE_POSITIVE_CUT: i64 = 34;
+/// `#define MOJOLEARN_NOTICE_SCORE_UNWEIGHTED` of the header.
+pub const MOJOLEARN_NOTICE_SCORE_UNWEIGHTED: i64 = 54;
 /// `#define MOJOLEARN_NOTICE_WARM_BALANCED` of the header.
 pub const MOJOLEARN_NOTICE_WARM_BALANCED: i64 = 33;
 /// `#define MOJOLEARN_NOTICE_WARM_NO_TREES` of the header.
@@ -2893,7 +2905,7 @@ pub const MOJOLEARN_EST_CROSTONCLASSIC_FAMILY: i64 = MOJOLEARN_FAMILY_FORECAST_X
 /// `#define MOJOLEARN_EST_CROSTONCLASSIC_KIND` of the header.
 pub const MOJOLEARN_EST_CROSTONCLASSIC_KIND: i64 = 0;
 /// `#define MOJOLEARN_EST_CROSTONCLASSIC_PARAMS` of the header.
-pub const MOJOLEARN_EST_CROSTONCLASSIC_PARAMS: i64 = 2;
+pub const MOJOLEARN_EST_CROSTONCLASSIC_PARAMS: i64 = 4;
 /// `#define MOJOLEARN_EST_CROSTONCLASSIC_DEVICES` of the header.
 pub const MOJOLEARN_EST_CROSTONCLASSIC_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_CROSTONCLASSIC_MODES` of the header.
@@ -2905,7 +2917,7 @@ pub const MOJOLEARN_EST_CROSTONOPTIMIZED_FAMILY: i64 = MOJOLEARN_FAMILY_FORECAST
 /// `#define MOJOLEARN_EST_CROSTONOPTIMIZED_KIND` of the header.
 pub const MOJOLEARN_EST_CROSTONOPTIMIZED_KIND: i64 = 1;
 /// `#define MOJOLEARN_EST_CROSTONOPTIMIZED_PARAMS` of the header.
-pub const MOJOLEARN_EST_CROSTONOPTIMIZED_PARAMS: i64 = 2;
+pub const MOJOLEARN_EST_CROSTONOPTIMIZED_PARAMS: i64 = 4;
 /// `#define MOJOLEARN_EST_CROSTONOPTIMIZED_DEVICES` of the header.
 pub const MOJOLEARN_EST_CROSTONOPTIMIZED_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_CROSTONOPTIMIZED_MODES` of the header.
@@ -2917,7 +2929,7 @@ pub const MOJOLEARN_EST_CROSTONSBA_FAMILY: i64 = MOJOLEARN_FAMILY_FORECAST_X;
 /// `#define MOJOLEARN_EST_CROSTONSBA_KIND` of the header.
 pub const MOJOLEARN_EST_CROSTONSBA_KIND: i64 = 2;
 /// `#define MOJOLEARN_EST_CROSTONSBA_PARAMS` of the header.
-pub const MOJOLEARN_EST_CROSTONSBA_PARAMS: i64 = 2;
+pub const MOJOLEARN_EST_CROSTONSBA_PARAMS: i64 = 4;
 /// `#define MOJOLEARN_EST_CROSTONSBA_DEVICES` of the header.
 pub const MOJOLEARN_EST_CROSTONSBA_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_CROSTONSBA_MODES` of the header.
@@ -3889,7 +3901,7 @@ pub const MOJOLEARN_EST_UMAP_FAMILY: i64 = MOJOLEARN_FAMILY_MANIFOLD;
 /// `#define MOJOLEARN_EST_UMAP_KIND` of the header.
 pub const MOJOLEARN_EST_UMAP_KIND: i64 = 0;
 /// `#define MOJOLEARN_EST_UMAP_PARAMS` of the header.
-pub const MOJOLEARN_EST_UMAP_PARAMS: i64 = 25;
+pub const MOJOLEARN_EST_UMAP_PARAMS: i64 = 29;
 /// `#define MOJOLEARN_EST_UMAP_DEVICES` of the header.
 pub const MOJOLEARN_EST_UMAP_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_UMAP_MODES` of the header.
@@ -8850,6 +8862,18 @@ pub const MOJOLEARN_EST_MULTIMARGINLOSS_PARAMS: i64 = 6;
 pub const MOJOLEARN_EST_MULTIMARGINLOSS_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_MULTIMARGINLOSS_MODES` of the header.
 pub const MOJOLEARN_EST_MULTIMARGINLOSS_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_NESTED` of the header.
+pub const MOJOLEARN_EST_NESTED: &CStr = c"Nested";
+/// `#define MOJOLEARN_EST_NESTED_FAMILY` of the header.
+pub const MOJOLEARN_EST_NESTED_FAMILY: i64 = MOJOLEARN_FAMILY_MIXEDMODELS;
+/// `#define MOJOLEARN_EST_NESTED_KIND` of the header.
+pub const MOJOLEARN_EST_NESTED_KIND: i64 = 9;
+/// `#define MOJOLEARN_EST_NESTED_PARAMS` of the header.
+pub const MOJOLEARN_EST_NESTED_PARAMS: i64 = 0;
+/// `#define MOJOLEARN_EST_NESTED_DEVICES` of the header.
+pub const MOJOLEARN_EST_NESTED_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_NESTED_MODES` of the header.
+pub const MOJOLEARN_EST_NESTED_MODES: i64 = 3;
 
 /// ABI 10 (decision (g); docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.1): A SPARSE MATRIX is one borrowed descriptor, passed
 /// where the dense pointer goes (x of mojolearn_member_fit / _call / _call_named with x_dtype MOJOLEARN_LAYOUT_SPARSE and

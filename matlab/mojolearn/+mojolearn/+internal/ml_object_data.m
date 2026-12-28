@@ -478,6 +478,114 @@ switch name
         row = struct('makes', 'spatial.cKDTree', 'takes', {{'data', 'leafsize', 'compact_nodes', 'copy_data', 'balanced_tree', 'boxsize', 'device'}}, 'fit', '', 'fit_takes', {cell(1, 0)}, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'holds', {{'data', 'leafsize', 'compact_nodes', 'copy_data', 'balanced_tree', 'boxsize', 'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
         row.given = 'data';
         row.methods = {};
+    case 'spatial.transform.Rotation'
+        row = struct('makes', 'spatial.transform.Rotation', 'takes', {{'quat', 'normalize', 'copy', 'scalar_first', 'device'}}, 'fit', 'spatial.transform.rotation_from_quat', 'fit_takes', {{'quat', 'normalize', 'copy', 'scalar_first', 'device'}}, 'keeps', {{'quat'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'quat';
+        row.methods = {struct('name', 'as_quat', 'path', 'spatial.transform.rotation_as_quat', 'own', {{'canonical', 'scalar_first'}}, 'targets', {{'canonical', 'scalar_first_answer'}}, 'required', {cell(1, 0)}, 'falls', {cell(1, 0)}, 'held', {{'quat', 'device'}}, 'answers', '', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'as_matrix', 'path', 'spatial.transform.rotation_as_matrix', 'own', {cell(1, 0)}, 'targets', {cell(1, 0)}, 'required', {cell(1, 0)}, 'falls', {cell(1, 0)}, 'held', {{'quat', 'device'}}, 'answers', '', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'as_rotvec', 'path', 'spatial.transform.rotation_as_rotvec', 'own', {{'degrees'}}, 'targets', {{'degrees'}}, 'required', {cell(1, 0)}, 'falls', {cell(1, 0)}, 'held', {{'quat', 'device'}}, 'answers', '', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'as_mrp', 'path', 'spatial.transform.rotation_as_mrp', 'own', {cell(1, 0)}, 'targets', {cell(1, 0)}, 'required', {cell(1, 0)}, 'falls', {cell(1, 0)}, 'held', {{'quat', 'device'}}, 'answers', '', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'as_euler', 'path', 'spatial.transform.rotation_as_euler', 'own', {{'seq', 'degrees', 'suppress_warnings'}}, 'targets', {{'seq', 'degrees', 'suppress_warnings'}}, 'required', {{'seq'}}, 'falls', {cell(1, 0)}, 'held', {{'quat', 'device'}}, 'answers', '', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'as_davenport', 'path', 'spatial.transform.rotation_as_davenport', 'own', {{'axes', 'order', 'degrees', 'suppress_warnings'}}, 'targets', {{'axes', 'order', 'degrees', 'suppress_warnings'}}, 'required', {{'axes', 'order'}}, 'falls', {cell(1, 0)}, 'held', {{'quat', 'device'}}, 'answers', '', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'multiply', 'path', 'spatial.transform.rotation_multiply', 'own', {{'other'}}, 'targets', {{'other'}}, 'required', {{'other'}}, 'falls', {cell(1, 0)}, 'held', {{'quat', 'device'}}, 'answers', 'spatial.transform.Rotation', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {{'quat'}}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'power', 'path', 'spatial.transform.rotation_power', 'own', {{'n'}}, 'targets', {{'n'}}, 'required', {{'n'}}, 'falls', {cell(1, 0)}, 'held', {{'quat', 'device'}}, 'answers', 'spatial.transform.Rotation', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {{'quat'}}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'inv', 'path', 'spatial.transform.rotation_inv', 'own', {cell(1, 0)}, 'targets', {cell(1, 0)}, 'required', {cell(1, 0)}, 'falls', {cell(1, 0)}, 'held', {{'quat', 'device'}}, 'answers', 'spatial.transform.Rotation', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {{'quat'}}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'magnitude', 'path', 'spatial.transform.rotation_magnitude', 'own', {cell(1, 0)}, 'targets', {cell(1, 0)}, 'required', {cell(1, 0)}, 'falls', {cell(1, 0)}, 'held', {{'quat', 'device'}}, 'answers', '', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'approx_equal', 'path', 'spatial.transform.rotation_approx_equal', 'own', {{'other', 'atol', 'degrees'}}, 'targets', {{'other', 'atol', 'degrees'}}, 'required', {{'other'}}, 'falls', {cell(1, 0)}, 'held', {{'quat', 'device'}}, 'answers', '', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'apply', 'path', 'spatial.transform.rotation_apply', 'own', {{'vectors', 'inverse'}}, 'targets', {{'vectors', 'inverse'}}, 'required', {{'vectors'}}, 'falls', {cell(1, 0)}, 'held', {{'quat', 'device'}}, 'answers', '', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'mean', 'path', 'spatial.transform.rotation_mean', 'own', {{'weights', 'axis'}}, 'targets', {{'weights', 'axis'}}, 'required', {cell(1, 0)}, 'falls', {cell(1, 0)}, 'held', {{'quat', 'device'}}, 'answers', 'spatial.transform.Rotation', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {{'quat'}}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'reduce', 'path', 'spatial.transform.rotation_reduce', 'own', {{'left', 'right'}}, 'targets', {{'left', 'right'}}, 'required', {cell(1, 0)}, 'falls', {cell(1, 0)}, 'held', {{'quat', 'device'}}, 'answers', 'spatial.transform.Rotation', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {{'quat'}}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)})};
+    case 'spatial.transform.rotation_from_quat'
+        row = struct('makes', 'spatial.transform.Rotation', 'takes', {{'quat', 'normalize', 'copy', 'scalar_first', 'device'}}, 'fit', 'spatial.transform.rotation_from_quat', 'fit_takes', {{'quat', 'normalize', 'copy', 'scalar_first', 'device'}}, 'keeps', {{'quat'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'quat';
+        row.methods = {};
+    case 'spatial.transform.rotation_from_matrix'
+        row = struct('makes', 'spatial.transform.Rotation', 'takes', {{'matrix', 'assume_valid', 'device'}}, 'fit', 'spatial.transform.rotation_from_matrix', 'fit_takes', {{'matrix', 'assume_valid', 'device'}}, 'keeps', {{'quat'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'quat';
+        row.methods = {};
+    case 'spatial.transform.rotation_from_rotvec'
+        row = struct('makes', 'spatial.transform.Rotation', 'takes', {{'rotvec', 'degrees', 'device'}}, 'fit', 'spatial.transform.rotation_from_rotvec', 'fit_takes', {{'rotvec', 'degrees', 'device'}}, 'keeps', {{'quat'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'quat';
+        row.methods = {};
+    case 'spatial.transform.rotation_from_mrp'
+        row = struct('makes', 'spatial.transform.Rotation', 'takes', {{'mrp', 'device'}}, 'fit', 'spatial.transform.rotation_from_mrp', 'fit_takes', {{'mrp', 'device'}}, 'keeps', {{'quat'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'quat';
+        row.methods = {};
+    case 'spatial.transform.rotation_from_euler'
+        row = struct('makes', 'spatial.transform.Rotation', 'takes', {{'seq', 'angles', 'degrees', 'device'}}, 'fit', 'spatial.transform.rotation_from_euler', 'fit_takes', {{'seq', 'angles', 'degrees', 'device'}}, 'keeps', {{'quat'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'quat';
+        row.methods = {};
+    case 'spatial.transform.rotation_from_davenport'
+        row = struct('makes', 'spatial.transform.Rotation', 'takes', {{'axes', 'order', 'angles', 'degrees', 'device'}}, 'fit', 'spatial.transform.rotation_from_davenport', 'fit_takes', {{'axes', 'order', 'angles', 'degrees', 'device'}}, 'keeps', {{'quat'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'quat';
+        row.methods = {};
+    case 'spatial.transform.rotation_concatenate'
+        row = struct('makes', 'spatial.transform.Rotation', 'takes', {{'rotations', 'device'}}, 'fit', 'spatial.transform.rotation_concatenate', 'fit_takes', {{'rotations', 'device'}}, 'keeps', {{'quat'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'quat';
+        row.methods = {};
+    case 'spatial.transform.rotation_identity'
+        row = struct('makes', 'spatial.transform.Rotation', 'takes', {{'num', 'shape', 'device'}}, 'fit', 'spatial.transform.rotation_identity', 'fit_takes', {{'num', 'shape', 'device'}}, 'keeps', {{'quat'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'quat';
+        row.methods = {};
+    case 'spatial.transform.rotation_random'
+        row = struct('makes', 'spatial.transform.Rotation', 'takes', {{'num', 'rng', 'shape', 'device'}}, 'fit', 'spatial.transform.rotation_random', 'fit_takes', {{'num', 'rng', 'shape', 'device'}}, 'keeps', {{'quat'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'quat';
+        row.methods = {};
+    case 'spatial.transform.rotation_create_group'
+        row = struct('makes', 'spatial.transform.Rotation', 'takes', {{'group', 'axis', 'device'}}, 'fit', 'spatial.transform.rotation_create_group', 'fit_takes', {{'group', 'axis', 'device'}}, 'keeps', {{'quat'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'quat';
+        row.methods = {};
+    case 'spatial.transform.Slerp'
+        row = struct('makes', 'spatial.transform.Slerp', 'takes', {{'times', 'rotations', 'device'}}, 'fit', '', 'fit_takes', {cell(1, 0)}, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'holds', {{'times', 'rotations', 'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = '';
+        row.methods = {struct('name', 'call', 'path', 'spatial.transform.slerp', 'own', {{'times'}}, 'targets', {{'t'}}, 'required', {{'times'}}, 'falls', {cell(1, 0)}, 'held', {{'times', 'rotations', 'device'}}, 'answers', 'spatial.transform.Rotation', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {{'quat'}}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)})};
+    case 'spatial.transform.RotationSpline'
+        row = struct('makes', 'spatial.transform.RotationSpline', 'takes', {{'times', 'rotations', 'device'}}, 'fit', 'spatial.transform.rotation_spline', 'fit_takes', {{'times', 'rotations', 'device'}}, 'keeps', {{'coeff'}}, 'numbers', {cell(1, 0)}, 'holds', {{'times', 'rotations', 'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = '';
+        row.methods = {struct('name', 'call', 'path', 'spatial.transform.rotation_spline_evaluate', 'own', {{'times', 'order'}}, 'targets', {{'t', 'order'}}, 'required', {{'times'}}, 'falls', {cell(1, 0)}, 'held', {{'times', 'rotations', 'coeff', 'device'}}, 'answers', '', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)})};
+    case 'spatial.transform.RigidTransform'
+        row = struct('makes', 'spatial.transform.RigidTransform', 'takes', {{'matrix', 'normalize', 'copy', 'device'}}, 'fit', 'spatial.transform.rigid_transform_from_matrix', 'fit_takes', {{'matrix', 'normalize', 'copy', 'device'}}, 'keeps', {{'matrix'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'matrix';
+        row.methods = {struct('name', 'as_exp_coords', 'path', 'spatial.transform.rigid_transform_as_exp_coords', 'own', {cell(1, 0)}, 'targets', {cell(1, 0)}, 'required', {cell(1, 0)}, 'falls', {cell(1, 0)}, 'held', {{'matrix', 'device'}}, 'answers', '', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'as_dual_quat', 'path', 'spatial.transform.rigid_transform_as_dual_quat', 'own', {{'scalar_first'}}, 'targets', {{'scalar_first'}}, 'required', {cell(1, 0)}, 'falls', {cell(1, 0)}, 'held', {{'matrix', 'device'}}, 'answers', '', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'as_components', 'path', 'spatial.transform.rigid_transform_as_components', 'own', {cell(1, 0)}, 'targets', {cell(1, 0)}, 'required', {cell(1, 0)}, 'falls', {cell(1, 0)}, 'held', {{'matrix', 'device'}}, 'answers', '', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'multiply', 'path', 'spatial.transform.rigid_transform_multiply', 'own', {{'other'}}, 'targets', {{'other'}}, 'required', {{'other'}}, 'falls', {cell(1, 0)}, 'held', {{'matrix', 'device'}}, 'answers', 'spatial.transform.RigidTransform', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {{'matrix'}}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'power', 'path', 'spatial.transform.rigid_transform_power', 'own', {{'n'}}, 'targets', {{'n'}}, 'required', {{'n'}}, 'falls', {cell(1, 0)}, 'held', {{'matrix', 'device'}}, 'answers', 'spatial.transform.RigidTransform', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {{'matrix'}}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'inv', 'path', 'spatial.transform.rigid_transform_inv', 'own', {cell(1, 0)}, 'targets', {cell(1, 0)}, 'required', {cell(1, 0)}, 'falls', {cell(1, 0)}, 'held', {{'matrix', 'device'}}, 'answers', 'spatial.transform.RigidTransform', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {{'matrix'}}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'apply', 'path', 'spatial.transform.rigid_transform_apply', 'own', {{'vector', 'inverse'}}, 'targets', {{'vector', 'inverse'}}, 'required', {{'vector'}}, 'falls', {cell(1, 0)}, 'held', {{'matrix', 'device'}}, 'answers', '', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)}), ...
+                       struct('name', 'mean', 'path', 'spatial.transform.rigid_transform_mean', 'own', {{'weights', 'axis'}}, 'targets', {{'weights', 'axis'}}, 'required', {cell(1, 0)}, 'falls', {cell(1, 0)}, 'held', {{'matrix', 'device'}}, 'answers', 'spatial.transform.RigidTransform', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {{'matrix'}}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)})};
+    case 'spatial.transform.rigid_transform_from_matrix'
+        row = struct('makes', 'spatial.transform.RigidTransform', 'takes', {{'matrix', 'normalize', 'copy', 'device'}}, 'fit', 'spatial.transform.rigid_transform_from_matrix', 'fit_takes', {{'matrix', 'normalize', 'copy', 'device'}}, 'keeps', {{'matrix'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'matrix';
+        row.methods = {};
+    case 'spatial.transform.rigid_transform_from_rotation'
+        row = struct('makes', 'spatial.transform.RigidTransform', 'takes', {{'rotation', 'device'}}, 'fit', 'spatial.transform.rigid_transform_from_rotation', 'fit_takes', {{'rotation', 'device'}}, 'keeps', {{'matrix'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'matrix';
+        row.methods = {};
+    case 'spatial.transform.rigid_transform_from_translation'
+        row = struct('makes', 'spatial.transform.RigidTransform', 'takes', {{'translation', 'device'}}, 'fit', 'spatial.transform.rigid_transform_from_translation', 'fit_takes', {{'translation', 'device'}}, 'keeps', {{'matrix'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'matrix';
+        row.methods = {};
+    case 'spatial.transform.rigid_transform_from_components'
+        row = struct('makes', 'spatial.transform.RigidTransform', 'takes', {{'translation', 'rotation', 'device'}}, 'fit', 'spatial.transform.rigid_transform_from_components', 'fit_takes', {{'translation', 'rotation', 'device'}}, 'keeps', {{'matrix'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'matrix';
+        row.methods = {};
+    case 'spatial.transform.rigid_transform_from_exp_coords'
+        row = struct('makes', 'spatial.transform.RigidTransform', 'takes', {{'exp_coords', 'device'}}, 'fit', 'spatial.transform.rigid_transform_from_exp_coords', 'fit_takes', {{'exp_coords', 'device'}}, 'keeps', {{'matrix'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'matrix';
+        row.methods = {};
+    case 'spatial.transform.rigid_transform_from_dual_quat'
+        row = struct('makes', 'spatial.transform.RigidTransform', 'takes', {{'dual_quat', 'scalar_first', 'device'}}, 'fit', 'spatial.transform.rigid_transform_from_dual_quat', 'fit_takes', {{'dual_quat', 'scalar_first', 'device'}}, 'keeps', {{'matrix'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'matrix';
+        row.methods = {};
+    case 'spatial.transform.rigid_transform_concatenate'
+        row = struct('makes', 'spatial.transform.RigidTransform', 'takes', {{'transforms', 'device'}}, 'fit', 'spatial.transform.rigid_transform_concatenate', 'fit_takes', {{'transforms', 'device'}}, 'keeps', {{'matrix'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'matrix';
+        row.methods = {};
+    case 'spatial.transform.rigid_transform_identity'
+        row = struct('makes', 'spatial.transform.RigidTransform', 'takes', {{'num', 'shape', 'device'}}, 'fit', 'spatial.transform.rigid_transform_identity', 'fit_takes', {{'num', 'shape', 'device'}}, 'keeps', {{'matrix'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'matrix';
+        row.methods = {};
     case 'stats.Covariance'
         row = struct('makes', 'stats.Covariance', 'takes', {{'parts', 'device'}}, 'fit', '', 'fit_takes', {cell(1, 0)}, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'holds', {{'parts', 'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
         row.given = '';

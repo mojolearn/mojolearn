@@ -107,6 +107,15 @@ README = ROOT / "README.md"
 LICENSES = (ROOT / "LICENSE", ROOT / "NOTICE")
 IMPORT = "mojolearn"
 LIBDIR = IMPORT + "/lib"
+# the licence texts of what is not ours (audit w986a): the archive codecs a package ships, each its upstream release's own
+# text byte for byte (packaging/licenses/README.md: source and sha256), by the stem of the library's file name; and
+# the Unicode data the libraries' tables are made from. NOTICE names the same files. write_wheel puts a codec's text
+# only beside the codec; the native archives take the wheel's licenses/ directory whole (native_archive.py).
+CODEC_LICENSES = (("libz.", ROOT / "packaging/licenses/ZLIB-1.3.2-LICENSE.txt"),
+                  ("libbz2.", ROOT / "packaging/licenses/BZIP2-1.0.8-LICENSE.txt"),
+                  ("liblzma.", ROOT / "packaging/licenses/XZ-5.8.3-COPYING.0BSD.txt"),
+                  ("libzstd.", ROOT / "packaging/licenses/ZSTD-1.5.7-LICENSE.txt"))
+UNICODE_LICENSE = ROOT / "docs/licenses/UNICODE-LICENSE.txt"
 # the diagnostics module (doctor / bug-report), a top-level module beside the package (it must run when the package
 # cannot import), and the console script that runs it: origin/main's `mojolearn = "mojolearn_diagnostics:main"`
 DIAGNOSTICS = ROOT / "python_capi" / "mojolearn_diagnostics.py"
@@ -677,6 +686,13 @@ def metadata(project, version, role, meta, requires, extras):
     return ("\n".join(lines) + "\n\n" + body).encode()
 
 
+def third_party_licenses(names):
+    """The licence texts a wheel holding these files needs beside LICENSE and NOTICE (CODEC_LICENSES, UNICODE_LICENSE)."""
+    libs = [n[len(LIBDIR) + 1:].rsplit("/", 1)[-1] for n in names if n.startswith(LIBDIR + "/")]
+    need = [path for stem, path in CODEC_LICENSES if any(lib.startswith(stem) for lib in libs)]
+    return need + ([UNICODE_LICENSE] if any(lib.startswith("libmojolearn_") for lib in libs) else [])
+
+
 def write_wheel(out, project, version, tag, files, meta_text, entry_points):
     """A wheel from {arcname: bytes}: deterministic (sorted, fixed time, fixed modes), RECORD last."""
     dist = project.replace("-", "_")
@@ -690,6 +706,8 @@ def write_wheel(out, project, version, tag, files, meta_text, entry_points):
     for lic in LICENSES:
         if lic.is_file():
             entries[info + "/licenses/" + lic.name] = lic.read_bytes()
+    for lic in third_party_licenses(files):   # a missing text stops the pack here
+        entries[info + "/licenses/" + lic.name] = lic.read_bytes()
     record = io.StringIO()
     for name in sorted(entries):
         record.write("%s,%s,%d\n" % (name, record_hash(entries[name]), len(entries[name])))
@@ -1122,6 +1140,10 @@ def audit_one(path, version):
         for n in listed:
             if n not in data:
                 problems.append("%s: RECORD lists %s, which the wheel does not hold" % (path.name, n))
+    # the licence text of every library in it that is not ours (audit w986a)
+    for lic in third_party_licenses(names):
+        if data.get(info_dir + "licenses/" + lic.name) != lic.read_bytes():
+            problems.append("%s: no licenses/%s, the licence of what it ships" % (path.name, lic.name))
     # METADATA and WHEEL
     meta = data.get(info_dir + "METADATA", b"").decode()
     head = dict(line.split(": ", 1) for line in meta.split("\n\n", 1)[0].splitlines() if ": " in line)

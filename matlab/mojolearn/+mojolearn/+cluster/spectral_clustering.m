@@ -2,7 +2,7 @@ function varargout = spectral_clustering(varargin)
 %SPECTRAL_CLUSTERING  Spectral clustering of an affinity matrix (scikit-learn's spectral_clustering): the body of SpectralClustering(affinity='precomputed', ...).fit(affinity). Returns the label of each row. random_state None is the fixed seed 0.
 %   [labels] = mojolearn.cluster.spectral_clustering(affinity, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     affinity: an array (F32). The symmetric affinities between the rows, (n_samples, n_samples).
+%     affinity: an array (F32). The affinities between the rows, (n_samples, n_samples). Affinities that are not symmetric are averaged with their transpose, with a warning.
 %     n_clusters: The number of clusters (int, default 8).
 %     n_components: Eigenvectors of the embedding; None: n_clusters (int|None, default null).
 %     eigen_solver: The eigensolver of the embedding (SpectralClustering's eigen_solver): None and 'arpack', a restarted Lanczos iteration, or 'lobpcg', LOBPCG without a preconditioner (str|None, default null).

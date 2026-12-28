@@ -10,7 +10,7 @@ function varargout = cross_validate(varargin)
 %     cv: None (five folds), an int, or a splitter (a state handle) (int|estimator|None, default null).
 %     n_jobs: The most fits that run at once; None uses every core (int|None, default null).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
-%     params: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (dict|None, default null).
+%     params: What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError (dict|None, default null).
 %     pre_dispatch: Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone (str|int, default "2*n_jobs").
 %     return_train_score: Also score each fold's training rows (train_<name>) (bool, default false).
 %     return_estimator: Return each fold's fitted estimator (field estimator: state handles the caller owns, 0 for a failed fit; estimator_family their family) (bool, default false).

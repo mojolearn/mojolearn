@@ -1,11 +1,11 @@
-MOJOLEARN-VERIFY-DATA 2 table prepfn 338222019348806670 b5dd2d710be62309575ca632296b0c664c371911d114dc2bd944519bec65ef86
+MOJOLEARN-VERIFY-DATA 2 table prepfn 244640641201302827 3d19e3d5c910b1a4c01929aa3d91ffda4584545da827a3276bba4267f8f7fa78
 unit 6
 prepfn
 layout 9
 910771294
 lanes 2
-88
-reach 2319
+89
+reach 2357
 Binarizer
 LogisticRegression
 MaxAbsScaler
@@ -56,6 +56,7 @@ identity.cov.fn_feature_selection.f_regression
 identity.cov.fn_feature_selection.r_regression
 identity.cov.fn_metrics.dist_to_rdist
 identity.cov.fn_metrics.rdist_to_dist
+identity.cov.fn_top.rank_genes_groups
 identity.cov.fn_utils.cartesian
 identity.cov.fn_utils.density
 inverted_cdf
@@ -319,6 +320,9 @@ i910771294;s27:identity.x-prep-mi-discretei1;s0:i0;i0;i0;i59;t4783;i7;t4824;i8;i
 row 267
 0
 i910771294;s27:identity.x-prep-score-edgesi1;s0:i0;i0;i0;i59;t3352;i7;t3386;i8;i2;i0;i11;s1:Xi1;i2;i6;i2;i1;i1;t5234;i11;s1:yi1;i1;i6;i1;i1;t5430;i45;t356;i46;i48;i47;i0;i48;d0;i49;s0:i50;i0;i51;i1;i52;i2;i45;t371;i46;i48;i47;i0;i48;d0;i49;s0:i50;i0;i51;i1;i52;i2;.
+row 622
+0
+i910771294;s37:identity.cov.fn_top.rank_genes_groupsi1;s0:i0;i0;i0;i59;t3987;i7;s6:methodi8;i3;t4008;i11;s1:Xi1;i2;i4;i1;i1;i1;t288;i11;t1421;i3;i1;i4;i1;i1;t1431;i45;s6:scoresi46;i1;i47;i2;i44;xbff8c97ef4409defi44;x3ff8c97ef4409defi48;x3eb0c6f7a0b5ed8di49;s0:i50;i-1;i51;i-1;i45;s6:groupsi46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s5:namesi46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:scoresi46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s3:ptsi46;i1024;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t1499;i46;i1024;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t1513;i46;i1024;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
 row 325
 0
 i910771294;s46:identity.cov.fn_feature_selection.r_regressioni1;s0:i0;i0;i0;i59;t3698;i11;s1:Xi0;i2;i4;i3;i1;i1;t5530;i11;s1:yi0;i1;i4;i1;i1;t5630;i45;t658;i46;i1;i47;i3;i44;x3fe3333333333333i44;x3fe999999999999ai44;d0;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i-1;i51;i-1;i45;t658;i46;i48;i47;i0;i48;d0;i49;s0:i50;i0;i51;i1;i52;i3;.

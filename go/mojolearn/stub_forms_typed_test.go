@@ -121,7 +121,7 @@ func TestAnArrayOfTheCallersInASession(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Release()
-	if _, err := Median(Vector([]float64{1.0, 2.0, 3.0}), InSession(s)); err != nil {
+	if _, err := Median(Vector([]float64{1.0, 2.0, 3.0}), nil, InSession(s)); err != nil {
 		t.Fatal(err)
 	}
 	typedCheck(t, stubLast(t), []typedLine{{"value function", []string{"text=median"}}, {"value arguments", []string{"ta,A0"}}, {"array", []string{"rank=1", "shape=3", "sum=6"}}})
@@ -174,7 +174,7 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=neighbors_graph"}}, {"value arguments", []string{"tX,#1", "tn_neighbors,i2", "tmethod,tivf", "tset_op_mix_ratio,f0.5"}}}},
 		{"quantile", func() error {
-			_, err := Quantile(typedArray(1, 0), typedArray(1, 10), QuantileOverwriteInput(true), QuantileMethod("inverted_cdf"))
+			_, err := Quantile(typedArray(1, 0), typedArray(1, 10), nil, nil, QuantileOverwriteInput(true), QuantileMethod("inverted_cdf"))
 			return err
 		}, []typedLine{{"function quantile", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array q", []string{"rank=1", "shape=3", "sum=36"}}, {"value overwrite_input", []string{"kind=BOOL", "number=1"}}, {"value method", []string{"kind=TEXT", "text=inverted_cdf"}}}},
 		{"quantile in a session", func() error {
@@ -189,11 +189,11 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			x_ := s_.TensorOf(id_)
 			_ = x_
-			_, err = Quantile(x_, x_, QuantileOverwriteInput(true), QuantileMethod("inverted_cdf"), InSession(s_))
+			_, err = Quantile(x_, x_, nil, nil, QuantileOverwriteInput(true), QuantileMethod("inverted_cdf"), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=quantile"}}, {"value arguments", []string{"ta,#1", "tq,#1", "toverwrite_input,b1", "tmethod,tinverted_cdf"}}}},
 		{"median", func() error {
-			_, err := Median(typedArray(1, 0), MedianOverwriteInput(true))
+			_, err := Median(typedArray(1, 0), nil, MedianOverwriteInput(true))
 			return err
 		}, []typedLine{{"function median", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"value overwrite_input", []string{"kind=BOOL", "number=1"}}}},
 		{"median in a session", func() error {
@@ -208,11 +208,11 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			x_ := s_.TensorOf(id_)
 			_ = x_
-			_, err = Median(x_, MedianOverwriteInput(true), InSession(s_))
+			_, err = Median(x_, nil, MedianOverwriteInput(true), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=median"}}, {"value arguments", []string{"ta,#1", "toverwrite_input,b1"}}}},
 		{"cumsum", func() error {
-			_, err := Cumsum(typedArray(1, 0), CumsumAxis(2), CumsumDtype("float32"))
+			_, err := Cumsum(typedArray(1, 0), nil, CumsumAxis(2), CumsumDtype("float32"))
 			return err
 		}, []typedLine{{"function cumsum", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"value axis", []string{"kind=INT", "integer=2"}}, {"value dtype", []string{"kind=TEXT", "text=float32"}}}},
 		{"cumsum in a session", func() error {
@@ -227,7 +227,7 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			x_ := s_.TensorOf(id_)
 			_ = x_
-			_, err = Cumsum(x_, CumsumAxis(2), CumsumDtype("float32"), InSession(s_))
+			_, err = Cumsum(x_, nil, CumsumAxis(2), CumsumDtype("float32"), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cumsum"}}, {"value arguments", []string{"ta,#1", "taxis,i2", "tdtype,tfloat32"}}}},
 		{"astro.quaternion_multiply", func() error {
