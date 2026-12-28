@@ -157,7 +157,7 @@
 # runs under /usr/bin/time -v and its peak RSS goes to $CPU_CHECKS_HOME/peaks.tsv; the next job takes the largest of the
 # last three of each class;
 # until a unit has a measurement: a check 2 GiB (largest 1.64 GB), a tool test file 0.5 GiB x cores. A unit that admits
-# its own compiles (the libraries, the check programs) starts with at most 10 GiB (THE START RESERVATION OF A UNIT WITH
+# its own compiles (the libraries, the check programs) starts with at most 2 GiB (THE START RESERVATION OF A UNIT WITH
 # ITS OWN GATE, lane w873) and each of its compiles is reserved at its own carried peak (tools/ops/compile_sched.py THE
 # CARRIED MEASUREMENT AND THE UNIT'S SHAPE; native_testsuite_groups.py THE ESTIMATES, THE CHECKS' SHAPES).
 # Order: the checks build first, then the tool tests; the check slices go to the front as their programs are built.
@@ -562,8 +562,11 @@ own_gate_note() {  # <class>: what its start reservation is (THE START RESERVATI
 # budget held by floors, fastlib-gfx942 waiting 29 minutes for its 58.0 and holding it against every check slice. Now
 # the class's measured peak counts up to START_CAP_KB, the stated default of a compile never measured (compile_sched.py
 # UNMEASURED_PEAK_GIB), which is also the start of a class never measured (it was 40 and 24 GiB, the one-piece
-# library's): a stale figure can never be a floor above it, and nothing starts that the gate would not admit
-START_CAP_KB=$(( 10 * GIB ))
+# library's): a stale figure can never be a floor above it, and nothing starts that the gate would not admit. (Lane
+# w976, 2026-12-28: 2 GiB, the median compile; it was 10, the largest one ever, and the four units of a job that wait
+# side by side for their first compile core held 40 GiB of the budget for nothing.) A first compile that needs more
+# raises its unit's entry as it is admitted
+START_CAP_KB=$(( 2 * GIB ))
 start_est() { local v; v=$(peak_of "$1" "$START_CAP_KB"); [ "$v" -le "$START_CAP_KB" ] || v=$START_CAP_KB; echo "$v"; }
 QUEUE=()      # pending unit lines, in start order
 # (a fourth field `lock`: the unit compiles the core, so tools/ops/box_mem_sched.sh admits it only with the box's build

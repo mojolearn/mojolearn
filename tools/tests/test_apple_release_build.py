@@ -134,8 +134,8 @@ def _world(tmp_path):
     os.symlink(sys.executable, bin_dir / "python3")
     env = dict(os.environ, PATH="%s:%s" % (bin_dir, os.environ.get("PATH", "")), APPLE_RELEASE_BUILD_ANY_OS="1",
                APPLE_RELEASE_TREE=str(tmp_path / "wt" / "apple-release"), APPLE_UNIT_STORE=str(tmp_path / "store"),
-               APPLE_STAGE_HOME=str(tmp_path / "stage"), APPLE_RELEASE_LOCK=str(tmp_path / "lock"),APPLE_BUILD_PIXI=str(bin_dir / "pixi"),
-               STUB_PYTHON=sys.executable, STUB_LOG=str(tmp_path / "calls.log"), STUB_RECORDS=str(tmp_path / "records"))
+               APPLE_STAGE_HOME=str(tmp_path / "stage"), APPLE_RELEASE_LOCK=str(tmp_path / "lock"),
+               APPLE_BUILD_PIXI=str(bin_dir / "pixi"), STUB_PYTHON=sys.executable, STUB_LOG=str(tmp_path / "calls.log"), STUB_RECORDS=str(tmp_path / "records"))
     env["CORE_RECORDS_R2"] = "/a/map/the/caller/had"   # the tool unsets it for the Mac check (no R2 map here)
     return dict(repo=repo, first=first, second=second, env=env, tmp=tmp_path)
 

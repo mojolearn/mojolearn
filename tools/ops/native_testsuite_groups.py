@@ -142,6 +142,7 @@ import json
 import math
 import os
 import re
+import statistics
 import sys
 from pathlib import Path
 
@@ -667,9 +668,24 @@ FRONT_SPLIT_FACTOR = 2.0
 #: a member's own test code inside a unit program: cpc1-0098's trees program, 157 checks in 3,796 s, about 24 s each
 #: beside the code they share
 FRONT_MEMBER_SECONDS = 25.0
-#: a unit with no library measurement: the longest and the largest unit compile of box job cpc1-0101 (nnrt 1,888 s;
-#: prep 12.0 GiB), so an unmeasured program is admitted with the most any unit took
-FRONT_DEFAULT = (1888.0, 12.0 * 1048576)
+#: a unit with no library measurement: its seconds the longest unit compile of box job cpc1-0101 (nnrt 1,888 s: it starts
+#: early), its memory the MEDIAN of the measured units (`unit_base`; lane w976, 2026-12-28, as tools/ops/compile_sched.py
+#: THE RESERVATION OF A COMPILE NEVER MEASURED), with none measured compile_sched.UNMEASURED_PEAK_GIB, 2 GiB. It was
+#: 12 GiB, the most any unit took; round r50's program plan had no library measurement in time and reserved 28 of its
+#: 268 programs at 10.5 GiB each (the 10 GiB default and the margin)
+FRONT_DEFAULT = (1888.0, 2.0 * 1048576)
+#: A MEASUREMENT OF ANOTHER CUT, KNOWN BY ITS SIZE (lane w976, 2026-12-28). THE CHECKS' SHAPES below tells a check that
+#: compiles other code than its record from the shapes kept beside the record; a row written before shapes were kept has
+#: none to compare, and is taken. Round r50's record still held such rows of round r40, of before prep's stages left the
+#: closures: decomposition_2 at 57.4 GiB and five trees programs at 58, and every check of decomposition_2, measured
+#: nowhere since, lent that peak to its new programs. 11 programs were reserved at 60.2 GiB each, so THREE of them
+#: filled the box's 202.7 GiB. A front program compiles its unit's closure and its members' own test code, so its peak
+#: stands near its unit's library compile: in that record 635 programs of 21 units peaked at no more than 3.71 times it,
+#: and those 6 at 13.7 to 18.3 times. A row over this many times the largest MEASURED library peak of its
+#: members' units is left out of the plan, and said; a unit with no measurement leaves nothing out. A program that
+#: really grew so far is admitted low once and measured again; the gate reads the memory there is
+#: (capi_split.MemoryGate), and a compile the machine stops is compiled again at more (OOM_RETRY_FACTOR)
+FRONT_STALE_FACTOR = 6.0
 #: the checks that stay whole-core, with the reason (by name; the define readers are found by `whole_core_reason`)
 WHOLE_CORE: dict[str, str] = {}
 
@@ -692,7 +708,8 @@ def whole_core_reason(column: str, name: str, text: str) -> str:
 def library_costs(path: str) -> dict[str, tuple[float, float]]:
     """{library unit ("front" included): (compile seconds, peak kB)} from a split build's peaks.tsv (tools/ops/
     capi_split.py: `unit seconds peak_gib est_gib rc`; a failed compile's peak is a lower bound, kept as one); {} when
-    there is none."""
+    there is none. A row of 0 seconds is a plan's reservation of a unit never measured (compile_sched.py
+    write_planned_peaks), no measurement: left out."""
     p = Path(path) if path else None
     if p is None or not p.is_file():
         return {}
@@ -700,10 +717,31 @@ def library_costs(path: str) -> dict[str, tuple[float, float]]:
     for line in p.read_text(errors="replace").splitlines()[1:]:
         f = line.split("\t")
         try:
-            out[f[0]] = (float(f[1]), float(f[2]) * 1048576)
+            if float(f[1]) > 0:
+                out[f[0]] = (float(f[1]), float(f[2]) * 1048576)
         except (IndexError, ValueError):
             continue
     return out
+
+
+def unit_base(lib: dict[str, tuple[float, float]], unit: str) -> tuple[float, float]:
+    """(seconds, peak kB) of library `unit` in `lib` (library_costs); one never measured: FRONT_DEFAULT's seconds and the
+    median of the measured peaks (FRONT_DEFAULT's when none is)."""
+    if unit in lib:
+        return lib[unit]
+    return FRONT_DEFAULT[0], statistics.median([p for _, p in lib.values()]) if lib else FRONT_DEFAULT[1]
+
+
+def drop_other_cuts(rows, unit_of: dict[str, str], lib: dict[str, tuple[float, float]]) -> tuple[list, list]:
+    """(the rows of `rows` (read_costs) the plan takes, those left out as measurements of another cut:
+    FRONT_STALE_FACTOR). `unit_of`: the planned checks' units; the bound of a row is the largest library peak of its
+    planned members' units ("shared": the front's), and a row of an unmeasured unit or of no planned check is taken."""
+    kept, out = [], []
+    for row in rows:
+        units = {"front" if unit_of[m] == "shared" else unit_of[m] for m in row[0] if m in unit_of}
+        known = units and all(u in lib for u in units)
+        (out if known and row[2] > FRONT_STALE_FACTOR * max(lib[u][1] for u in units) else kept).append(row)
+    return kept, out
 
 
 class FrontRecord:
@@ -862,16 +900,22 @@ def plan_front(a, repo: Path, gen: Path, entries, copies: dict[str, str], groupe
         print(f"{len(moved)} checks compile another cut of the library than the record measured: planned "
               f"as never measured ({', '.join(moved[:12])}{', ...' if len(moved) > 12 else ''})", file=sys.stderr)
 
-    rec = FrontRecord(read_costs(a.costs, f"{a.column}/front"))
+    rows, left_out = drop_other_cuts(read_costs(a.costs, f"{a.column}/front"), unit_of, lib)
+    if left_out:
+        print(f"{len(left_out)} recorded programs are of another cut of the library (over {FRONT_STALE_FACTOR:g} times "
+              "their unit's compile): left out of the plan: "
+              + ", ".join(f"{m[0]}.. {len(m)} checks at {peak / 1048576:.1f} GiB" for m, _s, peak in left_out[:6]),
+              file=sys.stderr)
+    rec = FrontRecord(rows)
     light_peak = DEFAULT_CHECK_PEAK_MB[a.column] * 1024
 
     def base(u: str, members=()) -> tuple[float, float]:
         """A program's base: a unit's own library compile; a `shared` program none (its members are light checks of no
         unit, DEFAULT_CHECK_SECONDS each), at the front library's peak when a member reaches the front's code"""
         if u == "shared":
-            front = lib.get("front", FRONT_DEFAULT)[1]
+            front = unit_base(lib, "front")[1]
             return 0.0, front if any(m in reach for m in members) else light_peak
-        return lib.get(u) or FRONT_DEFAULT
+        return unit_base(lib, u)
 
     def estimate(u: str, members) -> tuple[float, float]:
         return rec.estimate(members, base(u, members), DEFAULT_CHECK_SECONDS if u == "shared" else FRONT_MEMBER_SECONDS)

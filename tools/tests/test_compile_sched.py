@@ -694,10 +694,12 @@ def test_a_planted_stale_estimate_never_plans_and_the_carried_measurement_overri
     (tmp_path / "h.tsv").write_text(sched.history_text(planted))
     units = ["prep", "trees", "stagetests"]
     said = sched.write_planned_peaks(libs, units, "host", "identical", repo, env)
-    assert said == ("memory plan host identical: 1 of 3 units at their carried peak plus 5%; 2 at the default 10.0 GiB: "
-                    "prep (its record, 56.0 GiB, is of another cut of the unit), stagetests (never measured)")
+    # (lane w976: the default is the median of the measured ones, here trees' alone)
+    assert said == ("memory plan host identical: 1 of 3 units at their carried peak plus 5%; 2 at the default 3.4 GiB "
+                    "(the median of the measured ones): prep (its record, 56.0 GiB, is of another cut of the unit), "
+                    "stagetests (never measured)")
     got = cs.read_peaks(str(libs / "peaks.tsv"))
-    assert got == {"prep": sched.UNMEASURED_PEAK_GIB, "stagetests": sched.UNMEASURED_PEAK_GIB, "trees": 3.36}
+    assert got == {"prep": 3.36, "stagetests": 3.36, "trees": 3.36}
     # capi_split.py's own update from the history (target_peaks over history_for) does not bring the stale figure back,
     # and the unit ranks as never measured: first
     rows = sched.history_for("host", "identical", libs, repo, env=env)
@@ -709,7 +711,8 @@ def test_a_planted_stale_estimate_never_plans_and_the_carried_measurement_overri
     assert {r["unit"]: r["shape"] for r in sched.read_history(tmp_path / "h.tsv")
             if r["toolchain"] == "mojo-1.2.0"}["prep"] == after["prep"]
     said = sched.write_planned_peaks(libs, units, "host", "identical", repo, env)
-    assert "1 at the default 10.0 GiB: stagetests (never measured)" in said
+    # (1.04 and 3.2 measured, 5 percent more each: the median is 2.226)
+    assert "1 at the default 2.2 GiB (the median of the measured ones): stagetests (never measured)" in said
     assert cs.read_peaks(str(libs / "peaks.tsv"))["prep"] == round(1.04 * 1.05, 3)
     # a failed compile that reached more than the default bounds the next reservation from below
     (libs / "peaks.tsv").write_text("unit\tseconds\tpeak_gib\test_gib\trc\nstagetests\t9\t25.60\t10.0\t1\n")
@@ -719,6 +722,26 @@ def test_a_planted_stale_estimate_never_plans_and_the_carried_measurement_overri
     (libs / "peaks.tsv").write_text(stale_table)
     assert "no compile history of this column" in sched.write_planned_peaks(libs, units, "gfx942", "fast", repo, env)
     assert (libs / "peaks.tsv").read_text() == stale_table
+
+
+def test_an_unmeasured_unit_is_reserved_at_the_median_so_new_units_do_not_idle_the_box():
+    # lane w976, round r50's first plan by hand: 72 libraries never measured on 32 cores in 202 GiB. At 10 GiB each
+    # 20 compile at once and 12 cores wait; at the stated default all 32 do
+    units = ["u%02d" % i for i in range(72)]
+    got = {"a": {"tier": 0, "peak_gib": 1.0}, "b": {"tier": 0, "peak_gib": 2.0}, "c": {"tier": 0, "peak_gib": 8.0},
+           "d": {"tier": 2, "peak_gib": 90.0}}   # (another mode's measurement says nothing of this one's memory)
+    assert {k: round(v[0], 3) for k, v in sched.carried_peaks(["a", "new", "d"], got).items()} == {
+        "a": 1.05, "new": 2.1, "d": 2.1}
+    none = sched.carried_peaks(units, {})
+    assert {v[0] for v in none.values()} == {sched.UNMEASURED_PEAK_GIB}
+    assert "72 at the default 2.0 GiB (none measured): " in sched.carried_text(none)
+    builds = [("h", 0, {u: (100.0, False) for u in units})]
+    before = sched.simulate_slots(builds, 32, {"h": dict.fromkeys(units, 10.0)}, 202.0)
+    after = sched.simulate_slots(builds, 32, {"h": {u: v[0] for u, v in none.items()}}, 202.0)
+    # before: four waves of 20, 20, 20, 12, twelve cores idle for memory in the first three; after: 32, 32, 8, none
+    assert (before["wall_s"], before["held_s"]) == (400.0, 3600.0) and (after["wall_s"], after["held_s"]) == (300.0, 0.0)
+    # what a failed compile reached still bounds its reservation from below
+    assert sched.carried_peaks(["new"], got, failed={"new": 25.6})["new"][0] == 25.6
 
 
 def test_a_row_without_a_shape_is_taken_from_round_r41_on_and_never_from_before(tmp_path):
@@ -785,7 +808,7 @@ def test_the_plan_sees_the_memory_a_stale_reservation_would_hold(tmp_path, capsy
     assert sched.main(["plan", "--cores", "2", "--build", "host:identical:0", "--only", "--history",
                        str(tmp_path / "h.tsv"), "--units-map", str(tmp_path / "map.json"), "--budget-gib", "20"]) == 0
     out = capsys.readouterr().out
-    assert "PLAN host identical: 1 of 2 units at their carried peak plus 5%; 1 at the default 10.0 GiB: front (never " \
-           "measured)" in out
-    assert "PLAN memory: budget 20.0 GiB, at most 14.2 reserved at once; 0 core minutes idle waiting for memory" in out
+    assert "PLAN host identical: 1 of 2 units at their carried peak plus 5%; 1 at the default 4.2 GiB (the median of the " \
+           "measured ones): front (never measured)" in out
+    assert "PLAN memory: budget 20.0 GiB, at most 8.4 reserved at once; 0 core minutes idle waiting for memory" in out
     assert "PLAN expected busy mean of the compiles: 2.0 of 2" in out

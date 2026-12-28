@@ -602,8 +602,10 @@ def test_the_library_build_claims_its_units_memory_while_it_runs(tmp_path, capsy
     monkeypatch.delenv(compile_sched.HISTORY_ENV, raising=False)
     monkeypatch.delenv(compile_sched.SHAPES_ENV, raising=False)
     default = int(compile_sched.UNMEASURED_PEAK_GIB * gib)
-    assert tiers.library_need_kb(store, "all", now) == {"front": 6 * gib, "unit_a": int(2.5 * gib), "unit_b": default}
-    assert tiers.library_need_kb(store, "unit_b", now) == {"unit_b": default}       # never measured: the stated default
+    # (lane w976) never measured: the median of the measured ones, 6.0 and 2.5; none measured: the stated default
+    assert tiers.library_need_kb(store, "all", now) == {"front": 6 * gib, "unit_a": int(2.5 * gib),
+                                                        "unit_b": int(4.25 * gib)}
+    assert tiers.library_need_kb(store, "unit_b", now) == {"unit_b": int(4.25 * gib)}
     assert tiers.library_need_kb(tmp_path / "none", "unit_a", now) == {"unit_a": default}
     # lane w873: a new box (an empty store) claims by the carried history, never every unit at a fallback (round r41:
     # 61 x 12 GiB against 202.7); a planted figure of another cut of a unit is not claimed, the default is
@@ -616,7 +618,7 @@ def test_the_library_build_claims_its_units_memory_while_it_runs(tmp_path, capsy
     monkeypatch.setenv(compile_sched.HISTORY_ENV, str(history))
     monkeypatch.setenv(compile_sched.SHAPES_ENV, str(shapes))
     assert tiers.library_need_kb(tmp_path / "new-box", "all", now) == {
-        "front": int(2.0 * 1.05 * gib), "unit_a": default, "unit_b": default}
+        "front": int(2.0 * 1.05 * gib), "unit_a": int(2.0 * 1.05 * gib), "unit_b": int(2.0 * 1.05 * gib)}
     home = tmp_path / "sched"
     (home / "ledger").mkdir(parents=True)
     entry = home / "ledger" / "job-lib-cpu"

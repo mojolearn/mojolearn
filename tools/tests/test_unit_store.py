@@ -964,7 +964,7 @@ def test_a_box_jobs_build_reserves_by_the_carried_table_and_any_other_build_as_b
     assert seen[0] == ("prep", table, str(shapes))
     assert capi_split.read_peaks(str(tmp_path / "out1" / "peaks.tsv")) == {"prep": compile_sched.UNMEASURED_PEAK_GIB}
     assert seen[1][1] != table and seen[1][2] == str(shapes)
-    assert "1 at the default 10.0 GiB: prep (its record, 56.0 GiB, is of another cut of the unit)" in capsys.readouterr().out
+    assert "1 at the default 2.0 GiB (none measured): prep (its record, 56.0 GiB, is of another cut of the unit)" in capsys.readouterr().out
     # with no shapes named, a build that walked its own closures writes them
     keys = us.Keys("host", "identical", {"front": "f" * 64}, {}, [], {}, closures={"front": set()})
     env = us.shapes_for_build({}, keys, tmp_path / "out1")

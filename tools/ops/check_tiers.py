@@ -106,6 +106,7 @@ import json
 import os
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import time
@@ -1133,7 +1134,8 @@ def library_need_kb(store: Path, plan: str, now: dict[str, str], target: str = "
     """{library unit: the kB its compile reserves} of a build of `plan` ("all": the front and every unit of `now`; else
     the comma list), by the table the build itself plans from (tools/ops/compile_sched.py THE CARRIED MEASUREMENT AND
     THE UNIT'S SHAPE: the box's compile history, restored to a new box, at the units' present shapes; a unit it holds
-    no measurement of at UNMEASURED_PEAK_GIB). With no history of the column, the store's own peaks.tsv.
+    no measurement of at the median of the measured ones). With no history of the column, the store's own peaks.tsv,
+    read the same way; with neither, UNMEASURED_PEAK_GIB each.
 
     THE CLAIM ON A NEW BOX (lane w873, 2026-12-25). Before, only the store's peaks.tsv was read, and a new box's store
     is empty: every one of round r41's 61 libraries was claimed at the fallback, 12 GiB, 732 GiB in all against a
@@ -1152,7 +1154,8 @@ def library_need_kb(store: Path, plan: str, now: dict[str, str], target: str = "
         need = compile_sched.carried_peaks(names, got, stale, compile_sched.failed_peaks(table))
         return {n: int(need[n][0] * 1048576) for n in names}
     peaks = capi_split.read_peaks(str(table)) if table.is_file() else {}
-    return {n: int((peaks.get(n) or compile_sched.UNMEASURED_PEAK_GIB) * 1048576) for n in names}
+    default = statistics.median(peaks.values()) if peaks else compile_sched.UNMEASURED_PEAK_GIB
+    return {n: int((peaks.get(n) or default) * 1048576) for n in names}
 
 
 def run_claiming(cmd: list[str], repo: Path, env: dict[str, str], need_kb: dict[str, int]) -> int:

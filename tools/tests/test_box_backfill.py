@@ -413,8 +413,8 @@ def test_a_planted_stale_start_reservation_is_capped_and_a_missing_one_takes_the
     script = (f'set -u\nBASE={shlex.quote(str(tmp_path))}; GIB={GIB}\n{_function(JOB, "peak_of")}\n'
               + "\n".join(one_line) + "\nfor c in fastlib build-cpu lib-cpu; do start_est $c; done\n")
     got = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60)
-    assert got.stdout.split() == [str(10 * GIB), "5289360", str(10 * GIB)], got.stdout + got.stderr
-    assert 10 == sched.UNMEASURED_PEAK_GIB                      # the one stated default
+    assert got.stdout.split() == [str(2 * GIB)] * 3, got.stdout + got.stderr
+    assert 2 == sched.UNMEASURED_PEAK_GIB                       # the one stated default
     assert text.count("$(start_est lib-cpu)") == 3 and "peak_of lib-cpu" not in text and "peak_of fastlib" not in text
     # the shapes: written by the keys step, named to the plan, the builds, the claim and the check programs' plan
     assert '--unit-shapes-out "$EV/unit-shapes.json"' in text

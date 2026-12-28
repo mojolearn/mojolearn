@@ -631,9 +631,15 @@ TIERS = ("this toolchain", "another toolchain", "another mode")
 #: 30 minutes peaked at 21 to 25 GB), so a lower reading says nothing safe, and only the ended process has a known peak.
 SHAPES_ENV = "MOJOLEARN_UNIT_SHAPES"
 SHAPE_SINCE = 1798201287.0
-#: the reservation of a compile never measured at its present shape, GiB: the largest compile of round r41's 183 library
-#: compiles (prep for gfx942, 9.53 GiB) rounded up. It bounds how many start, never what one may use
-UNMEASURED_PEAK_GIB = 10.0
+#: THE RESERVATION OF A COMPILE NEVER MEASURED AT ITS PRESENT SHAPE (lane w976, 2026-12-28): the MEDIAN of the measured
+#: ones of its build's target and mode, as `plan_seconds` counts its seconds; with no measurement at all this, GiB: the
+#: largest of the three columns' medians in round r50's history (host 1.15 of 72 libraries, sm_80 1.93, gfx942 1.97),
+#: rounded up. It was 10 GiB each, the largest compile ever: round r50 reserved its first plan at 72 x 10 against a 202
+#: GiB budget (20 compiles at once on 32 cores, 2,160 idle core minutes by its own PLAN line), and the 13 unmeasured of
+#: its build at 130 GiB for libraries that peaked at 0.4 to 1.3. It bounds how many start, never what one may use: the
+#: gate reads the free memory again at every admission (capi_split.MemoryGate), the budget is 85 percent of the
+#: allocation, and a unit that failed is never reserved below what it reached
+UNMEASURED_PEAK_GIB = 2.0
 #: what a measured peak is reserved with: a compile's peak repeats within 1 percent (native_testsuite_groups.py
 #: PEAK_MARGIN, the same 5 percent for the check programs)
 PEAK_MARGIN = 0.05
@@ -915,9 +921,11 @@ def target_peaks(got):
 
 def carried_peaks(units, got, stale=None, failed=None):
     """{unit: (GiB to reserve, why)} for every one of `units` (THE CARRIED MEASUREMENT AND THE UNIT'S SHAPE): its measured
-    peak plus the margin (`target_peaks` of `got`), else UNMEASURED_PEAK_GIB with the reason (never measured, or its
-    record is of another cut: `stale`), never below what a failed compile of it reached (`failed`: {unit: GiB})."""
+    peak plus the margin (`target_peaks` of `got`), else the median of the measured ones (none: UNMEASURED_PEAK_GIB) with
+    the reason (never measured, or its record is of another cut: `stale`), never below what a failed compile of it
+    reached (`failed`: {unit: GiB})."""
     measured = target_peaks(got)
+    default = float(statistics.median(measured.values())) if measured else UNMEASURED_PEAK_GIB
     out = {}
     for unit in units:
         if unit in measured:
@@ -926,7 +934,7 @@ def carried_peaks(units, got, stale=None, failed=None):
         old = (stale or {}).get(unit)
         why = "never measured" if old is None else "its record, %.1f GiB, is of another cut of the unit" % (
             old.get("peak_gib", -1.0))
-        out[unit] = (max(UNMEASURED_PEAK_GIB, (failed or {}).get(unit, 0.0)), "default: " + why)
+        out[unit] = (max(default, (failed or {}).get(unit, 0.0)), "default: " + why)
     return out
 
 
@@ -937,7 +945,9 @@ def carried_text(table):
     said = "%d of %d units at their carried peak plus %d%%" % (len(table) - len(defaults), len(table),
                                                              round(100 * PEAK_MARGIN))
     if defaults:
-        said += "; %d at the default %.1f GiB: %s" % (len(defaults), UNMEASURED_PEAK_GIB, ", ".join(
+        said += "; %d at the default %.1f GiB (%s): %s" % (len(defaults), min(v[0] for v in defaults.values()),
+                                                         "the median of the measured ones" if len(defaults) < len(table)
+                                                         else "none measured", ", ".join(
             "%s (%s)" % (u, defaults[u][1][len("default: "):]) for u in sorted(defaults)))
     return said
 
