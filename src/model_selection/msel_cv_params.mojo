@@ -90,6 +90,5 @@ def msel_fit_params(text: String, n: Int, estimator: Int) raises -> MselFitParam
         elif goes == FIT_KEYWORD_TO_FIT:
             out.weights = member_weights32(values)
         else:
-            out.steps.paths.append(path^)
-            out.steps.columns.append(member_weights32(values))
+            out.steps.weigh(path^, member_weights32(values))
     return out^

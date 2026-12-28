@@ -620,6 +620,31 @@ def scale_f64_device(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, divisor
     _ = d_x^
 
 
+#: xtrees/glue_abi.mojo BOOST_LEAST as a binary64 word.
+comptime _BOOST_LEAST = UInt64(0x3CB0000000000000)
+
+
+def boost_scale_kernel(w: MutPointer[UInt64, MutAnyOrigin], n: Int64, total: UInt64):
+    """`ops.boost_scale`, one thread per row."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var stride = Int(grid_dim.x) * Int(block_dim.x)
+    while i < Int(n):
+        var own = w.unsafe_load(i)
+        var part = sf64_div(own, total)
+        w.unsafe_store(i, _BOOST_LEAST if _gt64(own, SF64_ZERO) and _gt64(_BOOST_LEAST, part) else part)
+        i += stride
+
+
+def boost_scale_device(w: MutPointer[Float64, MutUntrackedOrigin], n: Int, total: Float64) raises:
+    """`ops.boost_scale` on the device."""
+    var ctx = _ctx()
+    var d_w = _up_f64(ctx, w, n)
+    ctx.enqueue_function[boost_scale_kernel](d_w.unsafe_ptr(), Int64(n), _w(total), grid_dim=_blocks(n), block_dim=OPS_TPB)
+    ctx.enqueue_copy(dst_ptr=w.unsafe_bitcast[UInt64](), src_buf=d_w)
+    ctx.synchronize()
+    _ = d_w^
+
+
 def scale_to_f32_kernel(x: MutPointer[UInt64, MutAnyOrigin], n: Int64, factor: UInt64, res: MutPointer[Float32, MutAnyOrigin]):
     """res[i] = float32(x[i] * factor): one binary64 product, one narrowing."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)

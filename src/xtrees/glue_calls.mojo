@@ -488,9 +488,10 @@ def xt_sample_indices(glue: EntryRef, dst: Int, n_pool: Int, n_draw: Int, replac
     return xt_glue(glue, XT_SAMPLE_INDICES, addrs, ints, floats)
 
 
-def xt_scale(glue: EntryRef, x: Int, n: Int, divisor: Float64) raises -> Int:
+def xt_scale(glue: EntryRef, x: Int, n: Int, divisor: Float64, boosts: Bool = False) raises -> Int:
+    """x /= divisor. `boosts`: x is an AdaBoost round's weights, of which one above 0 stays at least eps."""
     var addrs: Array[Int, 1] = [x]
-    var ints: Array[Int, 2] = [n, 0]
+    var ints: Array[Int, 2] = [n, 1 if boosts else 0]
     var floats: Array[Float64, 2] = [Float64(n), divisor]
     return xt_glue(glue, XT_SCALE, addrs, ints, floats)
 

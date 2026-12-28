@@ -133,7 +133,7 @@ from ensemble.meta_admit_pipeline import meta_label_numbers
 # lane w965a: which carriers leave the classes to their estimator, and which hand it 0 and 1
 from core.meta_words import (
     META_OVO, META_ECOC, META_SELF_TRAINING, META_FIXED_THRESHOLD, META_PIPE_CLASSIFIER, META_PARAM_RENEW_ALONE,
-    META_TUNED_THRESHOLD, meta_carrier_compares,
+    META_TUNED_THRESHOLD, meta_carrier_compares, META_NUMBERED,
 )
 from core.member_labels import member_labels_encode_unlabeled
 # lane w973: the label -1 below a search, and one output's plan of any meta-estimator (`meta_output_plan`)
@@ -191,7 +191,7 @@ from core.msel_scorer_words import (
     SCORER_ACCURACY, SCORER_POSITIVE_LABEL_ONE, SCORER_POSITIVE_MARKS, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND,
     SCORER_POSITIVE_MIXED, SCORER_LABEL_NUMBER, SCORER_LABEL_TEXT, SCORER_LABEL_UNREAD,
 )
-from metrics.mcls_common_run import BRIER_MARK_ZERO, BRIER_MARK_ONE, BRIER_MARK_MINUS_ONE  # audit layer-ens: the words leaf
+from metrics.mcls_common_run import brier_mark_of  # audit layer-ens: the words leaf
 # a make_scorer specification as `scoring` (lane F8, core/msel_scorer_spec.mojo; audit-p3-f8 MERGE NOTE, applied by
 # audit-p3-e0b: DEPENDS on lane/audit-p3-f8 being merged, which adds that file)
 from model_selection.msel_scorer_spec import msel_scorer_spec_of_handle, msel_scorer_spec_resolve
@@ -276,7 +276,7 @@ from ensemble.ensemble_member import (
 from core.member_abi import member_kind_capabilities
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.meta_iterimp_words import II_RENEW_STEP, II_RENEW_RELEASE
+from core.meta_iterimp_words import II_RENEW_STEP, II_RENEW_RELEASE, II_RENEW_HANDED
 from core.category_map import CategoryKeyPtr, category_distinct_sorted  # the halving splits' group count
 from core.d64_math import choose_exact  # the halving splits' LeavePOut counts
 from core.device_route import DEVICE_CPU
@@ -1030,20 +1030,6 @@ struct _Labels(Movable):
         self.joined = List[String]()
 
 
-def _marks_of(value: Int, i: Int) -> Int:
-    """`_brier_marks` of one integer label at class code `i` (the first 26 codes)."""
-    if i >= 26:
-        return 0
-    var mark = 0
-    if value == 0:
-        mark = BRIER_MARK_ZERO
-    elif value == 1:
-        mark = BRIER_MARK_ONE
-    elif value == -1:
-        mark = BRIER_MARK_MINUS_ONE
-    return mark << (2 * i)
-
-
 def _fit_labels(y: MemberMatrix, classes: Int, name: String, mut fit: MetaAdmitFit) raises -> _Labels:
     """The labels of this fit: class codes 0 .. classes-1 (an integer label set), or the caller's numeric or TEXT
     labels ENCODED ONCE (core/member_labels.mojo `member_labels_encode`, over the host's cores) into `fit` for the
@@ -1058,7 +1044,7 @@ def _fit_labels(y: MemberMatrix, classes: Int, name: String, mut fit: MetaAdmitF
             out.words.append(String(i))
             out.values.append(Float32(Float64(i)))
             out.value_kinds.append(SCORER_LABEL_NUMBER)
-            out.marks |= _marks_of(i, i)
+            out.marks |= brier_mark_of(i, i)
         return out^
     if classes != MEMBER_CLASSES_LABELS or not y.given():
         return out^
@@ -1370,7 +1356,7 @@ def _label_set(mut out: _Labels, labels: MemberLabels, one_output: Bool) raises:
             out.values.append(Float32(Float64(value)))  # float(label), then float32: Python's two roundings
             out.value_kinds.append(SCORER_LABEL_NUMBER)
             if one_output:
-                out.marks |= _marks_of(value, i)
+                out.marks |= brier_mark_of(value, i)
                 if value == 1:
                     out.one = i
         return
@@ -2728,6 +2714,8 @@ def _renew_carriers_deep(copy: Int, coded: Bool, count: Int, y: MemberMatrix, cl
         for i in range(len(level) // 7):  # small-loop(the nested carriers of one level)
             var handle = level[7 * i]
             var kind = level[7 * i + 1]
+            if kind == META_NUMBERED:
+                continue  # (each of its fits admits what is below it, for the classes of its own rows' numbers)
             var given = level[7 * i + 2] != 0
             var keys_on = _carrier_keys(kind, level[7 * i + 4] != 0)
             var alone = level[7 * i + 6] != 0 and _leaves_classes(kind, level[7 * i + 5])
@@ -2986,6 +2974,29 @@ def _iterimp_step_plan(store: Int, held: MemberPlan, y: MemberMatrix, classes: I
     return plan^
 
 
+def _numbered_plan(source: Int, held: MemberPlan, y: MemberMatrix, rows: Int, cols: Int, keyed: Bool) raises -> MemberPlan:
+    """One fit's plan of a classifier search, or of a carrier of one or of a frozen classifier, in a regressor's place
+    (core/meta_words.mojo META_NUMBERED; ensemble/ensemble_member.mojo `_numbered_admitted`): scikit-learn fits a clone of
+    it on the numbers `y`, whose distinct values are the classes, so it is admitted for them as its own fit is: a search
+    from the state `source`, a carrier from its copy `held` names. `keyed`: that fit hands it seeds of its own. The
+    caller owns the answer's entry (word 1)."""
+    if held.family != MEMBER_FAMILY_ENSEMBLE or len(held.params) != META_PARAM_COUNT:
+        raise Error("member ABI: a classifier in a regressor's place is admitted again as a meta-estimator only")
+    var fit = MetaAdmitFit()
+    var none_keys = List[String]()
+    var none_values = List[SchemaValue]()
+    var owner = String("meta-estimator over a classifier")
+    if Int(held.params[0]) == META_SEARCH_CLASSIFIER:
+        if source <= 0:
+            raise Error("member ABI: a classifier search in a regressor's place names the search it was made from")
+        return meta_search_fresh_plan(source, y, MEMBER_CLASSES_LABELS, rows, cols, none_keys, none_values, fit, owner, keyed)
+    var copy = meta_carrier_copy_renewed(held, False, y, MEMBER_CLASSES_LABELS, rows, cols, none_keys, none_values, owner,
+                                         fit, keyed)
+    var plan = held.copy()
+    plan.params[1] = Float64(copy)
+    return plan^
+
+
 def meta_iterimp_renew_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """THE PER-STEP RENEW's entry (lane w35-core; core/meta_iterimp_words.mojo II_OWNER_RENEW, II_RENEW_STEP and
@@ -3000,12 +3011,18 @@ def meta_iterimp_renew_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             if np >= 1 and ints[unsafe_offset=0] != 0:
                 meta_plan_release(ints[unsafe_offset=0])
             return 0
-        if operation != II_RENEW_STEP or na < 3 or np < 4:
+        if (operation != II_RENEW_STEP and operation != II_RENEW_HANDED) or na < 3 or np < 4:
             raise Error("member ABI: an IterativeImputer step's renew takes its plan, the held plan, y and four words")
         var addresses = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var held = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=addresses[unsafe_offset=1])
         var y = MutPointer[MemberMatrix, MutUntrackedOrigin](unsafe_from_address=addresses[unsafe_offset=2])
-        var plan = _iterimp_step_plan(ints[unsafe_offset=0], held[], y[], ints[unsafe_offset=1], ints[unsafe_offset=2], ints[unsafe_offset=3])
+        var plan = MemberPlan()
+        if operation == II_RENEW_HANDED:
+            plan = _numbered_plan(ints[unsafe_offset=0], held[], y[], ints[unsafe_offset=1], ints[unsafe_offset=2],
+                                  ints[unsafe_offset=3] != 0)
+        else:
+            plan = _iterimp_step_plan(ints[unsafe_offset=0], held[], y[], ints[unsafe_offset=1], ints[unsafe_offset=2],
+                                      ints[unsafe_offset=3])
         MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=addresses[unsafe_offset=0])[] = plan^
         return 0
     except error:

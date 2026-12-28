@@ -80,7 +80,8 @@ from core.member_abi import (
 )
 from core.member_convert import member_convert
 from core.member_set_run import member_set_turn
-from core.member_notices import member_notices_take
+from core.member_notices import member_notice_add, member_notices_take
+from core.member_notice_code_boost_overflow import MEMBER_NOTICE_BOOST_OVERFLOW
 from ensemble.forest_calls import (
     xf_ada_open, xf_fit_ada_round, xf_fit_session, xf_export_sizes, xf_export_into, xf_export_release, xf_predict,
     xf_resident_prepare, xf_resident_predict, xf_resident_labels, xf_strict_prepare, xf_strict_predict,
@@ -513,8 +514,8 @@ def ada_fit_run(mut plan: AdaFitPlan) raises -> AdaFitResult:
                     if plan.classifier:
                         raise Error("BaseClassifier in AdaBoostClassifier ensemble is worse than random,"
                                     + " ensemble can not be fit.")
-                    # AdaBoost.R2 keeps its first member with weight 0.
-                    _keep(result, handle, 0.0, sp[unsafe_offset=2])
+                    # AdaBoost.R2 keeps its first member with weight 0 and, its loss not recorded, the error 1.
+                    _keep(result, handle, 0.0, 1.0)
                     handle = 0
                     break
                 _release_one(plan, handle)
@@ -524,9 +525,12 @@ def ada_fit_run(mut plan: AdaFitPlan) raises -> AdaFitResult:
             handle = 0
             if status == ADA_STEP_PERFECT or not total > 0:
                 break
+            if total - total != 0.0:  # (infinite: the rounds stop, with scikit-learn's warning)
+                member_notice_add(result.notices, MEMBER_NOTICE_BOOST_OVERFLOW, Float64(it))
+                break
             # A device round rescaled its resident weights by the total.
             if not plan.device_rounds and it < plan.rounds - 1:
-                _ = xt_scale(plan.glue, plan.weights, n, total)
+                _ = xt_scale(plan.glue, plan.weights, n, total, True)
         result.loop = fit_loop_stop(loop_start, ran)
     except error:
         _release_one(plan, handle)

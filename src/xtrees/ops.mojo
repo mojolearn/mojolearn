@@ -39,6 +39,7 @@ xtrees/checks/glue_check.mojo, one sabotage arm each):
 from std.sys.compile import is_defined
 from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
 from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_chunk_size, fold_tree_host
+from xtrees.glue_abi import BOOST_LEAST
 
 #: The host gate's negative control (`-D MOJOLEARN_HOST_SABOTAGE=1`, host builds
 #: only): `scale_f64` divides by a perturbed divisor, so every vote average moves.
@@ -322,6 +323,15 @@ def scale_f64(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, divisor_in: Fl
         divisor = divisor * 1.0000001
     for i in range(n):
         x[unsafe_offset=i] = x[unsafe_offset=i] / divisor
+
+
+def boost_scale(w: MutPointer[Float64, MutUntrackedOrigin], n: Int, total: Float64):
+    """scikit-learn's weights of the next AdaBoost round (ensemble/_weight_boosting.py `fit`): each over their sum, and
+    one above 0 no less than eps, so that a row right in every round stays one the next can take up."""
+    for i in range(n):
+        var own = w[unsafe_offset=i]
+        var part = own / total
+        w[unsafe_offset=i] = BOOST_LEAST if own > 0.0 and part < BOOST_LEAST else part
 
 
 def scale_to_f32(
