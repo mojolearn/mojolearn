@@ -1308,15 +1308,6 @@ def space_tree_radius_dense_device(t: SpaceTree, scan: Bool, queries_address: In
     return TREE_RAN_DEVICE
 
 
-def space_tree_here_device(t: SpaceTree) raises -> Bool:
-    """Whether the tree's device words are on the device the calling thread is bound to (a tree without host words
-    cannot be put on another one: the caller builds it again). One dictionary step."""
-    if t.resident == 0:
-        return False
-    var view = _words_view(_words_registry(), t.resident)
-    return view.device == _tree_device_now()
-
-
 def space_tree_handed_release(word: Int):
     """A slot of an answer left on the device (THE FOLD X WORD `word`, negative), freed: by its owner, after every
     stage that read it has returned (the store waits for this family's context and drops its reference; a reader's
