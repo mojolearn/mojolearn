@@ -1,0 +1,30 @@
+diff --git a/transformer/causal_lm_core.mojo b/transformer/causal_lm_core.mojo
+--- a/transformer/causal_lm_core.mojo
++++ b/transformer/causal_lm_core.mojo
+@@ -1382,7 +1382,7 @@
+                             + "array of shape " + _shape_text(shapes[k]) + " (got shape " + _shape_text(given.shape)
+                             + ")")
+             var count = len(st.layers[i].pieces[k])
+-            if count > 0:
++            if count < 0:  # SABOTAGE (cov-c6-causal-core): the given layers are left out, the state stays fresh
+                 unsafe_memcpy(dest=st.layers[i].pieces[k].unsafe_ptr(), src=_F32P(unsafe_from_address=given.address),
+                               count=count)
+         for k in range(len(counters)):  # small-loop(a layer state's counters)
+@@ -2446,7 +2446,7 @@
+     var doc = JsonDoc()
+     var o = json_add_object(doc)
+     json_put(doc, o, "done", json_add_bool(doc, s.done()))
+-    json_put(doc, o, "generated_tokens", json_add_int(doc, s.produced))
++    json_put(doc, o, "generated_tokens", json_add_int(doc, s.produced + 1))  # SABOTAGE (cov-c6-causal-core): one more
+     var lens = json_add_array(doc)
+     for r in range(len(s.lengths)):  # small-loop(the batch rows)
+         json_push(doc, lens, json_add_int(doc, s.lengths[r]))
+@@ -2771,7 +2771,7 @@
+     var fins = List[UInt8](length=max(b, 1), fill=UInt8(0))
+     var lp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(lens.unsafe_ptr()))
+     for r in range(b):  # small-loop(the batch rows)
+-        lp[unsafe_offset=r] = Int64(s.lengths[r])
++        lp[unsafe_offset=r] = Int64(s.lengths[r] + 1)  # SABOTAGE (cov-c6-causal-core): one more
+         fins[r] = UInt8(1 if s.finished[r] else 0)
+     lens.resize(8 * b, UInt8(0))
+     fins.resize(b, UInt8(0))
