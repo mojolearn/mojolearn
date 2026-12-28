@@ -109,14 +109,9 @@ struct TrustData(Copyable, Movable):
         self.b_stride = 0
 
 
-def _lent(mut block: List[Float32], address: Int, one: Int, stride: Int, count: Int, there: Bool,
-          mut parts: LentParts) -> Int:
-    """The caller's words of every problem behind the block's (`there`: they lie on the device and keep their place in
-    `parts`); where they start."""
+def _host_words(mut block: List[Float32], address: Int, words: Int) -> Int:
+    """The caller's `words` words behind the block's; where they start."""
     var at = len(block)
-    var words = one if stride == 0 else count * stride
-    if there and words > 0:
-        return parts.hold(block, address, words)
     if words > 0:
         block.extend(Span(unsafe_ptr=f5_singles(address), length=words))
     return at
@@ -139,19 +134,21 @@ def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[F
     q[TQ_KIND] = Int32(p.kind)
     q[TQ_M] = Int32(p.m)
     q[TQ_COUNT] = Int32(p.count)
+    # what lies on the device stands behind every word of the host's, whose block ends before it (`parts.room`): no
+    # word stands in for it here (audit w996a: each lent array was a stretch of zeros inside the block)
     var parts = LentParts()
-    q[TQ_X0] = Int32(_lent(a, p.x0, n, p.x0_stride, p.count, p.lent & 1 != 0, parts))
+    var x0_words = n if p.x0_stride == 0 else p.count * p.x0_stride
+    var a_all = a_words if p.a_stride == 0 else p.count * p.a_stride
+    var b_all = b_words if p.b_stride == 0 else p.count * p.b_stride
+    var bound = p.bound.any()  # the plan holds args that lie on the device: it goes behind the others too
+    if p.lent & 1 == 0:
+        q[TQ_X0] = Int32(_host_words(a, p.x0, x0_words))
+    if p.lent & 2 == 0 and not bound:
+        q[TQ_A] = Int32(_host_words(a, p.a, a_all))
+    if p.lent & 4 == 0:
+        q[TQ_B] = Int32(_host_words(a, p.b, b_all))
     q[TQ_SX0] = Int32(p.x0_stride)
-    q[TQ_A] = Int32(_lent(a, p.a, a_words, p.a_stride, p.count, p.lent & 2 != 0, parts))
-    if p.bound.room > 0:
-        # lane w996: args with nothing behind them are no words of the host's plan (usermodel/lower.mojo
-        # `um_bind_last_inputs`' `behind`): this block keeps a place for them behind the plan's, as it does for every
-        # array lent into its middle (optimize/lent_parts.mojo). One test a call
-        a.resize(len(a) + p.bound.room, Float32(0))
-    for k in range(len(p.bound.at)):  # small-loop(a program's args on the device: none, one or two)
-        parts.over(Int(q[TQ_A]) + p.bound.at[k], p.bound.address[k], p.bound.count[k])
     q[TQ_SA] = Int32(p.a_stride)
-    q[TQ_B] = Int32(_lent(a, p.b, b_words, p.b_stride, p.count, p.lent & 4 != 0, parts))
     q[TQ_SB] = Int32(p.b_stride)
     q[TQ_BLOCK] = Int32(block_put(a, limits))
     q[TQ_MEQ] = Int32(meq)
@@ -178,12 +175,38 @@ def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[F
     q[TQ_QUASI] = Int32(block_put(a, rules.quasi))
     var learned = rules.learns()
     q[TQ_SCHEMES] = Int32(block_put(a, rules.derivatives(n)))
+    var plan_at = 0
+    if bound:
+        # the plan's host words up to its first lent one, then the place of the rest (the plan whole, less those)
+        plan_at = _host_words(a, p.a, p.bound.at[0])
+        q[TQ_A] = Int32(plan_at)
+        for k in range(len(p.bound.at)):  # small-loop(a program's args on the device: one or two)
+            parts.over(plan_at + p.bound.at[k], p.bound.address[k], p.bound.count[k])
+        parts.room = a_words + p.bound.room - p.bound.at[0]
+    if p.lent & 1 != 0:
+        q[TQ_X0] = Int32(parts.behind(a, p.x0, x0_words))
+    if p.lent & 2 != 0:
+        q[TQ_A] = Int32(parts.behind(a, p.a, a_all))
+    if p.lent & 4 != 0:
+        q[TQ_B] = Int32(parts.behind(a, p.b, b_all))
     var total = p.count * (2 * n + XI_LEN)
     var rows = meq + mineq + 2 * n + neq + niq
     var work = min(maxiter, 100) * (n * (a_words + len(rules.eq) + len(rules.iq) + n) + rows * rows * (rows + n))
     var r = SearchRun[DEVICE](a^, q^, total, trust_rules_scratch(n, p.m, meq, mineq, neq, niq, 2 * slots, learned),
-                              p.count, work)
+                              p.count, work, parts.room)
     r.lend(parts)
+    if bound:  # the plan's host words behind a lent array of its own
+        var apart = 0
+        for k in range(len(p.bound.at)):  # small-loop(a program's args on the device: one or two)
+            var first = p.bound.at[k] + p.bound.count[k]
+            apart += p.bound.count[k]
+            var end = a_words + p.bound.room
+            if k + 1 < len(p.bound.at):
+                end = p.bound.at[k + 1]
+            if end > first:
+                var words = List[Float32]()
+                _ = _host_words(words, p.a + 4 * (first - apart), end - first)
+                r.a.put(plan_at + first, words)
     var quasi = len(rules.quasi) >= KF_LEN
     if learned:
         if quasi:

@@ -893,8 +893,8 @@ def um_bind_first_input(plan: List[Float32], values: List[Float32], what: String
 
 def um_bind_last_inputs(plan: List[Float32], values: List[Float32], what: String, behind: Int = 0) raises -> List[Float32]:
     """The plan with its LAST inputs bound to `values` (lane w829: the args of scipy.optimize's f(x, *args), whose
-    variables come first), as many of them as hold that many values. Once per call. `behind` (lane w996): the last
-    `behind` of those values lie on a device and are not among `values` (`um_bind_first_input`)."""
+    variables come first), as many of them as hold that many values. Once per call. `behind` (lane w996): so many of those
+    values lie on a device, wherever among them, and are not in `values`."""
     var first = um_plan_header(plan, UH_NIN)
     var size = 0
     var held = len(values) + behind
@@ -907,21 +907,15 @@ def um_bind_last_inputs(plan: List[Float32], values: List[Float32], what: String
     return _bind_inputs(plan, first, um_plan_header(plan, UH_NIN) - first, size, values)
 
 
-def um_plan_behind(plan: List[Float32]) -> Int:
-    """The words of a bound plan that are not on the host (`um_bind_first_input`'s and `um_bind_last_inputs`'
-    `behind`): its header's word count less the list's. 0 for every plan whose words are all here. Two header reads."""
-    return um_plan_header(plan, UH_CONST) + um_plan_header(plan, UH_NCONST) - len(plan)
-
-
 def _bind_inputs(plan: List[Float32], first: Int, inputs: Int, size: Int, values: List[Float32]) -> List[Float32]:
     """The plan whose inputs first .. first + inputs - 1, `size` words in all, are constants: an evaluation loads and
     differentiates the others only. The inputs are the first values the lowering allocated, in their order
     (`um_lower_record`), so these are the scratch words low .. low + size - 1: a reference inside them becomes a constant
     reference and every later scratch reference moves down by `size`. One copy of the plan and of the values.
-    `values` may hold fewer than `size` words (lane w996): the constants it does not hold are the plan's LAST words,
-    which lie on a device; the header counts all `size` (UH_NCONST), the list ends where the host's words end, and
-    whoever uploads the plan copies the device's words behind them (optimize/lsq_device.mojo `lsq_device_open`,
-    optimize/device.mojo `_up_bound`). No reader of a plan on the host reads a bound constant: the header, the
+    `values` may hold fewer than `size` words (lane w996): the constants it does not hold lie on a device; the header
+    counts all `size` (UH_NCONST), the list holds the host's alone, one behind another, and whoever uploads the plan
+    knows the device's places among them and copies its words there (optimize/lsq_device.mojo `lsq_device_open`,
+    optimize/device.mojo `_up_bound`, optimize/trust_rules_run.mojo). No reader of a plan on the host reads a bound constant: the header, the
     inputs' table and the instructions stand before them."""
     var n_in = um_plan_header(plan, UH_NIN)
     var low = um_plan_header(plan, uh_in_slot(first))

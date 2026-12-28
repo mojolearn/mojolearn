@@ -254,8 +254,8 @@ def opt_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, word: Int, address: Int = 
 def opt_with_args(var plan: List[Float32], args: List[Float32], where: String, behind: Int = 0) raises -> List[Float32]:
     """The plan of a program that takes the variables, then args: args' numbers are its last inputs and become its
     constants (usermodel/lower.mojo `um_bind_last_inputs`), so every solver sees a program of the variables alone. Once
-    per program and call. `behind` (lane w996): args' last `behind` numbers lie on a device and are not in `args`; the
-    plan's list ends before them, and the run copies them there (optimize/device.mojo `_up_bound`)."""
+    per program and call. `behind` (lane w996): so many of args' numbers lie on a device and are not in `args`, nor in
+    the plan's list; the run copies them into their places (optimize/device.mojo `_up_bound`)."""
     if len(args) == 0 and behind == 0:
         return plan^
     return um_bind_last_inputs(plan, args, where, behind)

@@ -226,25 +226,29 @@ def _land(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr: In
 
 def _up_bound(ctx: DeviceContext, addr: Int, count: Int, lent: Bool, p: List[Int], base: Int) raises -> DeviceBuffer[DType.float32]:
     """`_up` of a program's plan (or of a float block that holds one) whose args may lie on the device (words.mojo OW_BOUND):
-    those words are copied into their places there, device to device, and the host's at those places never go up (lane
-    w922a). Queued; the caller holds the host's words to the operation's wait. One length test for a call lent nothing."""
+    those words are copied into their places there, device to device (lane w922a). The host's list does not hold them
+    (audit w996a: it held zeros in the place of one that was not the last), so its words behind a lent array go up to a
+    place that much further on. Queued; the caller holds the host's words to the operation's wait. One length test for a
+    call lent nothing."""
     if len(p) <= base or (p[base + OW_BOUND + 2] < 1 and p[base + OW_BOUND + 5] < 1):
         return _up(ctx, addr, count, lent)
     var plan = ctx.enqueue_create_buffer[DType.float32](count)
     var at = 0
+    var apart = 0  # the lent words before `at`
     for k in range(2):  # small-loop(args_0 and args_1, in the order of their places)
         var first = p[base + OW_BOUND + 3 * k]
         var words = p[base + OW_BOUND + 3 * k + 2]
         if words < 1:
             continue
-        _up_part(ctx, plan, addr, at, first - at)
+        _up_part(ctx, plan, addr - 4 * apart, at, first - at)
         var part = plan.create_sub_buffer[DType.float32](first, words)
         var source = device_view[DType.float32](ctx, p[base + OW_BOUND + 3 * k + 1], words)
         ctx.enqueue_copy(dst_buf=part, src_buf=source)
         _ = part^  # views: the plan's buffer and the lender's words outlive the wait
         _ = source^
         at = first + words
-    _up_part(ctx, plan, addr, at, count - at)
+        apart += words
+    _up_part(ctx, plan, addr - 4 * apart, at, count - at)
     return plan^
 
 

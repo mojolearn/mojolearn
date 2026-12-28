@@ -1767,11 +1767,9 @@ def _user_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, lent: Int, mut parts: Le
         if a[unsafe_offset=k] == 0:
             continue
         if (lent >> k) & 1 != 0:
-            # lane w996: an array with nothing behind it (the last array given, and no alpha) leaves no word on the host:
-            # `parts.room` counts its words, the binding's `behind` (optimize/fn_shared.mojo `opt_with_args`). One before
-            # another keeps its place, as before: the host's words behind it stand at their own
-            var last = q[unsafe_offset=_I_ALPHA_GIVEN] == 0 and (k == 2 or a[unsafe_offset=2] == 0)
-            _ = parts.hold(args, a[unsafe_offset=k], f5_count(_shape(q, k)), last)
+            # lane w996: it leaves no word on the host: `parts.room` counts its words, the binding's `behind`
+            # (optimize/fn_shared.mojo `opt_with_args`)
+            _ = parts.behind(args, a[unsafe_offset=k], f5_count(_shape(q, k)))
         else:
             args.extend(f5_lent[DType.float32](a[unsafe_offset=k], f5_count(_shape(q, k))))
     if q[unsafe_offset=_I_ALPHA_GIVEN] != 0:
