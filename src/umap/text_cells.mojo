@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE EDIT DISTANCE OF TWO TEXTS AND THE EDGE IT WEIGHS (UMAP `target_metric='string'`; umap/text_target.mojo has the
+form of the texts), the one body of the device's launches (umap/text_target_device.mojo) and the host column
+(umap/host/text_target_host.mojo).
+
+The distance is Levenshtein's (V. I. Levenshtein, 1966): the fewest insertions, deletions and substitutions of one
+character that turn a text into the other, by the table of R. A. Wagner and M. J. Fischer (Journal of the ACM 21, 1974)
+kept as one row of whole numbers. Whole-number arithmetic: the same on every column.
+
+With L the longest text of the fit, umap-learn 0.6.1 (distances.py `get_discrete_params`, `levenshtein`; read for
+behaviour only) divides the distance by L / 3 and cuts it there, so two texts are between 0 and 1 apart:
+d = min(edits / (L / 3), 1). `ug_text_far` is the cut, in whole numbers."""
+from checks.numerics import ftz
+from core.soft_f64 import SF64_ONE, sf64_div, sf64_from_int
+from umap.sparse_graph_cells import UG_I32P, ug_held_weight
+
+
+@always_inline
+def ug_text_far(edits: Int, longest: Int) -> Bool:
+    """Whether `edits` reach the cut, a third of the longest text's length."""
+    return 3 * edits >= longest
+
+
+@always_inline
+def ug_text_pair(a: Int, b: Int, classes: Int) -> Int:
+    """The place of the pair of texts a, b (either order) in a table of classes x classes."""
+    return min(a, b) * classes + max(a, b)
+
+
+@always_inline
+def ug_text_edits(points: UG_I32P, starts: UG_I32P, row: UG_I32P, at: Int, stride: Int, one: Int, other: Int,
+                  longest: Int, lo: Int, hi: Int) -> Int32:
+    """THE EDIT DISTANCE of the texts `one` and `other`, two different ones: the table's rows lo .. hi - 1, one a
+    character of the longer text, over the row `row[at + j stride]`, j = 0 .. the shorter text's length, which holds the
+    rows before `lo`. The distance once `hi` is at least the longer length; any call after that answers it again. Two
+    lengths whose difference alone reaches the cut: `longest`, which is past it, and no table."""
+    var a = one
+    var b = other
+    var la = Int(starts[unsafe_offset=a + 1]) - Int(starts[unsafe_offset=a])
+    var lb = Int(starts[unsafe_offset=b + 1]) - Int(starts[unsafe_offset=b])
+    if la < lb:
+        a = other
+        b = one
+        var held = la
+        la = lb
+        lb = held
+    if ug_text_far(la - lb, longest):
+        return Int32(longest)
+    var pa = Int(starts[unsafe_offset=a])
+    var pb = Int(starts[unsafe_offset=b])
+    if lo == 0:
+        for j in range(lb + 1):
+            row[unsafe_offset=at + j * stride] = Int32(j)
+    for i in range(lo, min(hi, la)):
+        var c = points[unsafe_offset=pa + i]
+        var corner = row[unsafe_offset=at]  # the row above, one place to the left
+        var left = Int32(i + 1)
+        row[unsafe_offset=at] = left
+        for j in range(lb):
+            var place = at + (j + 1) * stride
+            var above = row[unsafe_offset=place]
+            var swapped = corner
+            if points[unsafe_offset=pb + j] != c:
+                swapped += Int32(1)
+            left = min(min(above, left) + Int32(1), swapped)
+            row[unsafe_offset=place] = left
+            corner = above
+    return row[unsafe_offset=at + lb * stride]
+
+
+@always_inline
+def ug_text_weight(w: Float32, same: Bool, edits: Int32, longest: Int, third: UInt64, scale: UInt64) -> Float32:
+    """An edge scaled by exp(-scale d) of its ends' texts (`ug_held_weight`): itself for one text at both ends (`same`,
+    whose `edits` nobody counted), else d = edits / `third`, or 1 from the cut on. `third`: binary64 L / 3
+    (umap/text_target.mojo `umap_text_third`)."""
+    if same:
+        return ftz(w)
+    var apart = SF64_ONE
+    if not ug_text_far(Int(edits), longest):
+        apart = sf64_div(sf64_from_int(Int(edits)), third)
+    return ug_held_weight(w, apart, scale)

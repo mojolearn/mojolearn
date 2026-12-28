@@ -213,6 +213,7 @@ from core.seam_front_words import PrepSplitsHeld, SEQUENTIAL_LAYERS_QUERY
 comptime _NB_RADIUS_CLASSIFIER = 4
 # the linear classifiers' `scoring`; a lent list of words read (`member_label_words_read`)
 from core.member_label_one import member_label_one_at, member_label_words, member_label_words_read
+from core.member_label_texts import member_label_texts, member_label_texts_asked  # UMAP's target_metric='string'
 from core.member_score_labels import member_final_scorer, member_score_numbers  # `score` of labels the fit did not see (lane w999)
 from core.msel_scorer_words import msel_scorer_regression, msel_scorer_row
 # Pipeline.fit's stepname__keyword (`_step_fit_words`)
@@ -2222,6 +2223,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # `scoring` (core/member_label_one.mojo). Its fit-time admission says them first when it encoded the labels
         # (core/member_state_ops.mojo). Three compares for every other family, a scan of the classes for a META's fit
         label_words = member_label_words(classes, call.classes)
+        call.labels_told = MemberMatrix(Int(label_words.unsafe_ptr()), len(label_words), 1, MEMBER_F64)
+    elif member_label_texts_asked(plan.family, settings) and len(classes) == 1:
+        # UMAP(target_metric='string') measures the texts of its labels: they are lent the same way, once a class
+        label_words = member_label_texts(classes[0])
         call.labels_told = MemberMatrix(Int(label_words.unsafe_ptr()), len(label_words), 1, MEMBER_F64)
     if keywords:
         # lane dist-train W-4 (wired by genfix4): the fit's keywords that have no option word ("ignored" params with no
