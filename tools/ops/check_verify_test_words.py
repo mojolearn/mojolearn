@@ -494,6 +494,9 @@ class Test:
         if cls and call["method"].startswith("attribute:") and call["method"][10:] in cls["attributes"]:
             # lane w1035: a fitted attribute read among the calls answers one field of its name
             return "method", {"name": call["method"], "outputs": [{"name": call["method"][10:], "kind": "data"}]}
+        if cls and call["method"].startswith("get_params:"):
+            # lane w1076: and so does a parameter (which one the class has, gen_member_schema.py asks)
+            return "method", {"name": call["method"], "outputs": [{"name": call["method"][11:], "kind": "data"}]}
         return ("method", cls["methods"].get(call["method"])) if cls else (None, None)
 
     def outputs(self, call):

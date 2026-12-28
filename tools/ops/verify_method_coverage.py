@@ -88,9 +88,9 @@ NAMES_KEPT = 6
 COLUMNS = ["kind", "name", "family", "status", "judged_by", "through", "release_check", "digest_in", "executed_in", "c_cases"]
 #: strongest first
 STATUSES = ("judged", "through", "release", "digest", "executed", "none")
-#: "release": {a verify command: the native check that judges it}. Not verification.cross_check (audit w1035a): that check
-#: runs on the CPU library, where the command says there is no GPU side and compares nothing, and the one job that runs it
-#: on a GPU (tools/ops/feature_proof_job.sh under FP_RELEASE=1) is no gate of a release: it stays owed
+#: "release": {a verify command: the native check that judges it}. Not verification.cross_check (audit w1076a): the commands'
+#: check runs on the CPU library, where that command compares nothing; the verify tests identity.w1076a.cross-check-* judge
+#: it inside each column's one verify
 _COMMANDS_CHECK = "tests/native/verify_commands_public_check.mojo"
 RELEASE_CHECKS = dict({"verification." + name: _COMMANDS_CHECK for name in (
     "recipe", "lanes", "tamper_test", "challenge", "check_fixture", "install_reference", "identity",
@@ -297,6 +297,8 @@ class Run:
         cls = self.cls_of.get(node)
         if name.startswith("attribute:"):
             return self.add("attribute", cls, name[len("attribute:"):], {node} | set(touch))
+        if name.startswith("get_params:"):  # (lane w1076: one parameter read among the calls: the shared method's answer)
+            return self.add("shared", "*", "get_params", {node} | set(touch) | ({made} if made else set()), source, node)
         if name in SHARED and self.classes.method(cls, name) is None:
             return self.add("shared", "*", name, {node} | set(touch) | ({made} if made else set()), source, node)
         m = self.classes.method(cls, name)

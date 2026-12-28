@@ -79,7 +79,8 @@
    "make": [{"estimator": "Session", "construct": {"record": false}},
             {"function": "import_model", "state": "ImportedProgram", "construct": {"source": "{verify_dir}/w1030-fit.onnx"}, "refs": {"session": 0}}],
    "calls": [{"on": 0, "method": "optimizer", "values": [{"key": "kind", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.125}], "as": "$opt"},
-             {"on": 1, "method": "fit", "arrays": [{"key": "arrays", "dtype": "F32", "shape": [4, 1], "data": [1.0, 1.0, 1.0, 1.0]}, {"key": "targets", "dtype": "F32", "shape": [4, 1], "data": [2.0, 2.0, 2.0, 2.0]}], "values": [{"key": "optimizer", "ref": "$opt"}, {"key": "loss", "kind": "str", "text": "mse"}, {"key": "epochs", "kind": "int", "integer": 2}, {"key": "batch_size", "kind": "int", "integer": 4}, {"key": "shuffle", "kind": "bool", "integer": 0}]},
+             {"on": 1, "method": "fit", "arrays": [{"key": "arrays", "dtype": "F32", "shape": [4, 1], "data": [1.0, 1.0, 1.0, 1.0]}, {"key": "targets", "dtype": "F32", "shape": [4, 1], "data": [2.0, 2.0, 2.0, 2.0]}], "values": [{"key": "optimizer", "ref": "$opt"}, {"key": "loss", "kind": "str", "text": "mse"}, {"key": "epochs", "kind": "int", "integer": 2}, {"key": "batch_size", "kind": "int", "integer": 4}, {"key": "shuffle", "kind": "bool", "integer": 0}],
+              "expect": [{"name": "loss_curve_", "values": [4.0, 2.25], "atol": 1e-6}], "note": "By hand, each epoch's loss before its step: (0 - 2)^2 = 4, then (1/2 - 2)^2 = 2.25."},
              {"on": 1, "method": "run", "tamper": true, "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [4, 1], "data": [1.0, 2.0, 4.0, 8.0]}]}]},
 
   {"lane": "identity.w1030.import-model.fit-if", "profile": "identity",
@@ -97,7 +98,8 @@
              {"on": 0, "method": "matmul", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$v"}], "as": "$o"},
              {"on": 0, "method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$o"}], "as": "$else"},
              {"on": 0, "method": "optimizer", "values": [{"key": "kind", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.125}], "as": "$opt"},
-             {"on": 1, "method": "fit_if", "arrays": [{"key": "arrays", "dtype": "F32", "shape": [4, 1], "data": [1.0, 1.0, 1.0, 1.0]}, {"key": "targets", "dtype": "F32", "shape": [4, 1], "data": [2.0, 2.0, 2.0, 2.0]}], "values": [{"key": "condition", "ref": "$cond"}, {"key": "otherwise", "ref": "$else"}, {"key": "optimizer", "ref": "$opt"}, {"key": "loss", "kind": "str", "text": "mse"}, {"key": "epochs", "kind": "int", "integer": 2}, {"key": "batch_size", "kind": "int", "integer": 4}, {"key": "shuffle", "kind": "bool", "integer": 0}]},
+             {"on": 1, "method": "fit_if", "arrays": [{"key": "arrays", "dtype": "F32", "shape": [4, 1], "data": [1.0, 1.0, 1.0, 1.0]}, {"key": "targets", "dtype": "F32", "shape": [4, 1], "data": [2.0, 2.0, 2.0, 2.0]}], "values": [{"key": "condition", "ref": "$cond"}, {"key": "otherwise", "ref": "$else"}, {"key": "optimizer", "ref": "$opt"}, {"key": "loss", "kind": "str", "text": "mse"}, {"key": "epochs", "kind": "int", "integer": 2}, {"key": "batch_size", "kind": "int", "integer": 4}, {"key": "shuffle", "kind": "bool", "integer": 0}],
+              "expect": [{"name": "loss_curve_", "values": [4.0, 2.25], "atol": 1e-6}], "note": "By hand, this program's loss before each step, not the other's (5 - 2)^2 = 9: (0 - 2)^2 = 4, then (1/2 - 2)^2 = 2.25."},
              {"on": 1, "method": "run", "tamper": true, "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [4, 1], "data": [1.0, 2.0, 4.0, 8.0]}]}]},
 
   {"lane": "identity.w1030.import-model.distribute", "profile": "identity",
@@ -131,7 +133,8 @@
             {"function": "import_model", "state": "ImportedProgram", "construct": {"source": "{verify_dir}/w1030-training.onnx"}, "refs": {"session": 0}}],
    "calls": [{"on": 0, "method": "optimizer", "values": [{"key": "kind", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.125}], "as": "$opt"},
              {"on": 1, "method": "fit", "arrays": [{"key": "arrays", "dtype": "F32", "shape": [4, 1], "data": [1.0, 1.0, 1.0, 1.0]}, {"key": "targets", "dtype": "F32", "shape": [4, 1], "data": [2.0, 2.0, 2.0, 2.0]}], "values": [{"key": "optimizer", "ref": "$opt"}, {"key": "loss", "kind": "str", "text": "mse"}, {"key": "epochs", "kind": "int", "integer": 1}, {"key": "batch_size", "kind": "int", "integer": 4}, {"key": "shuffle", "kind": "bool", "integer": 0}]},
-             {"on": 1, "method": "save_training", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1030-training.mjl"}, {"key": "optimizer", "ref": "$opt"}]},
+             {"on": 1, "method": "save_training", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1030-training.mjl"}, {"key": "optimizer", "ref": "$opt"}],
+              "expect": [{"name": "bytes", "values": [610], "atol": 0}], "note": "By hand from the file's layout, as identity.cov.nn_session.program.save_training counts it: the same graph, one product by a 1 x 1 weight, and the same optimizer; a state that has stepped has the same words as one that has not: 128 + 22 + 12 + 432 + 16 = 610."},
              {"method": "load_training", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1030-training.mjl"}], "as": "$loaded"},
              {"on": "$loaded", "method": "run", "tamper": true, "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [4, 1], "data": [1.0, 2.0, 4.0, 8.0]}]}]},
 
