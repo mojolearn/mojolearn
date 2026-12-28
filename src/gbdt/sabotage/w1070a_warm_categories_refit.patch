@@ -1,0 +1,7 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -3115,3 +3115,3 @@
+     var sets_fit = fit_map and _sk_sets_form(slot) != 0
+-    var sets_kept = sets_fit and warm.stages > 0
++    var sets_kept = sets_fit and warm.stages > 0 and warm.stages < 0  # SABOTAGE w1070a-warm-categories-refit: a warm fit makes its categories anew from its own rows, where it keeps the first fit's
+     # (the joint map is the host's: the training rows of an X held on the device are mapped there, alone, and the

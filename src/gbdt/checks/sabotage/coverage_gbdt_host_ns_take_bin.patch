@@ -1,7 +1,7 @@
 diff --git a/gbdt/host/gbdt_oracle_depthwise.mojo b/gbdt/host/gbdt_oracle_depthwise.mojo
 --- a/gbdt/host/gbdt_oracle_depthwise.mojo
 +++ b/gbdt/host/gbdt_oracle_depthwise.mojo
-@@ -2042,7 +2042,9 @@ def _ns_bins_range(
+@@ -2106,7 +2106,9 @@ def _ns_bins_walk[sets: Bool](
                      )
              else:
 +                # SABOTAGE (coverage-gbdt-host_ns_take_bin): a one-hot node walks
