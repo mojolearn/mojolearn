@@ -18,8 +18,7 @@ synchronous launches over caller-owned buffers; each kernel parallelizes
 inside. The dispatch is a fixed comparison chain on the operation code, no
 data work.
 """
-from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32, copy_f32
-from std.memory import unsafe_memcpy
+from core.hostptr import f32_ptr
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -39,13 +38,17 @@ from x_cnn.xcnn_entry_table import (
     XC_ADAPTIVE_POOL_M, XC_GRAPH_OP_M, XC_GCN_NORM_M, XC_PAD2D_M, XC_CHAN_COPY_M,
 )
 from x_cnn.ops import CP_N, CP_C, CP_H, CP_W, CP_OC, CP_OH, CP_OW, conv_params
-from x_cnn.ops import PP_N, PP_C, PP_H, PP_W, PP_OH, PP_OW, pool_params
+from x_cnn.ops import pool_params
 from x_cnn.ops import FP, IP
 from x_cnn.entry_args import (  # the request's words, both columns'
     xcnn_addrs as _addrs, xcnn_batchnorm_words as _bn_prm, xcnn_count as _count, xcnn_float_words as _float_words,
-    xcnn_linear_words as _lin, xcnn_need as _need,
+    xcnn_linear_words as _lin, xcnn_need as _need, xcnn_adaptive_words as _adaptive_prm,
 )
-from x_cnn.shape_words import pad_params as _pad_prm  # lane dedup-core: the one body
+from x_cnn.entry_graph_runs import (  # the operations both columns admit and answer alike, over `_GraphColumn`
+    XcnnGraphColumn, adaptive_pool_run, csr_build_run, gcn_backward_t_run, gcn_loops_run, gcn_norm_run, graph_op_run,
+    perm_gather_run, sage_backward_t_run, vals_t_run, xcnn_f32 as _fp, xcnn_i32 as _ip,
+)
+from x_cnn.shape_words import pad_params as _pad_prm, pool_counts as _pool_counts  # lane dedup-core: the one body
 from x_cnn.ops import relu_fwd_at, relu_bwd_at, add_at, mul_at, bias_rows_at
 from x_cnn.device import (
     gemm_into, conv2d_forward_into, maxpool2d_forward_into, maxpool2d_backward_into, avgpool2d_forward_into,
@@ -55,32 +58,15 @@ from x_cnn.device import (
     conv2d_forward_m, maxpool2d_forward_m, maxpool2d_backward_m, avgpool2d_forward_m, avgpool2d_backward_m, map2_m,
     linear_forward_m, batchnorm_forward_m, batchnorm_backward_m, dropout2d_m, spmm_m,
 )
-from x_cnn.device import graph_op_device as graph_op_impl
-from x_cnn.device import adaptive_pool_device as adaptive_pool_impl
-from x_cnn.device import gcn_norm_device as gcn_norm_impl
-from x_cnn.device import csr_build_device as csr_build_impl
-from x_cnn.device import perm_gather_device, vals_t_device, gcn_loops_device
+from x_cnn.device import adaptive_pool_device, gcn_norm_device, graph_op_device
+from x_cnn.device import csr_build_device, perm_gather_device, vals_t_device, gcn_loops_device
 from x_cnn.device import adaptive_pool_m, graph_op_m, gcn_norm_m, pad2d_m, chan_copy_m
-from x_cnn.device_entries_impl import csr_checked_device
+from x_cnn.device_entries_impl import csr_checked_device as _csr  # a CSR block validated against [n, F, nnz, mode]
 from autograd.kernels.cnn import conv2d_backward_into, linear_backward_into, conv2d_backward_m
 from autograd.rules_graph import gcn_backward_autograd, sage_backward_autograd
 
 
 # ------------------------------------------------------------ word helpers
-
-def _fp(addr: Int) raises -> FP:
-    """The caller's float32 array, by address (DEVIATION 5716: the device
-    entries copy straight to and from it)."""
-    if addr == 0:
-        raise Error("x_cnn: null float32 buffer address")
-    return f32_ptr(addr).unsafe_origin_cast[MutAnyOrigin]()
-
-
-def _ip(addr: Int) raises -> IP:
-    if addr == 0:
-        raise Error("x_cnn: null int32 buffer address")
-    return i32_ptr(addr).unsafe_origin_cast[MutAnyOrigin]()
-
 
 def _tail(p: List[Int]) -> List[Int]:
     """The parameter words after a `_m` operation's residency word (the
@@ -89,11 +75,6 @@ def _tail(p: List[Int]) -> List[Int]:
     for k in range(1, len(p)):  # small-loop(the caller's int parameter words)
         out.append(p[k])
     return out^
-
-
-def _pool_counts(prm: List[Int32]) -> Tuple[Int, Int]:
-    var nc = Int(prm[PP_N]) * Int(prm[PP_C])
-    return (nc * Int(prm[PP_H]) * Int(prm[PP_W]), nc * Int(prm[PP_OH]) * Int(prm[PP_OW]))
 
 
 def _dropout_prm(p: List[Int]) raises -> List[Int32]:
@@ -120,27 +101,52 @@ def _drop_p(f: List[Float64]) raises -> List[Float32]:
     return h^
 
 
-def _csr(addr: Int, n: Int, F: Int, nnz: Int, mode: Int) raises -> Tuple[List[Int32], List[Int32]]:
-    """Validate a CSR block [rowptr | col | row] against [n, F, nnz, mode]."""
-    return csr_checked_device(addr, n, F, nnz, mode)
-
-
 # _pad_prm: deleted by lane dedup-core (2026-12-10); the one body is x_cnn/shape_words.mojo `pad_params`, imported as
 # `_pad_prm`.
 
 
-def _adaptive_prm(p: List[Int]) raises -> Tuple[List[Int32], Int]:
-    _need(p, 7, "adaptive pool")
-    var prm = List[Int32]()
-    for k in range(6):  # small-loop(the six adaptive pool shape words)
-        var v = p[k]
-        if v <= 0:
-            raise Error("x_cnn adaptive pool: positive N, C, H, W, OH, OW required")
-        prm.append(Int32(v))
-    var kind = p[6]
-    if kind < 0 or kind > 3:
-        raise Error("x_cnn adaptive pool: kind in 0..3")
-    return (prm^, kind)
+struct _GraphColumn(XcnnGraphColumn):
+    """This image's bodies of x_cnn/entry_graph_runs.mojo's operations."""
+
+    @staticmethod
+    def csr(addr: Int, n: Int, F: Int, nnz: Int, mode: Int) raises -> Tuple[List[Int32], List[Int32]]:
+        return _csr(addr, n, F, nnz, mode)
+
+    @staticmethod
+    def adaptive_pool(x: List[Float32], idx: List[Int32], prm: List[Int32], kind: Int, mut idx_out: List[Int32]) raises -> List[Float32]:
+        return adaptive_pool_device(x, idx, prm, kind, idx_out)
+
+    @staticmethod
+    def gcn_norm(w: List[Float32], csr: List[Int32], prm: List[Int32]) raises -> List[Float32]:
+        return gcn_norm_device(w, csr, prm)
+
+    @staticmethod
+    def graph_op(a: List[Float32], b: List[Float32], aux: List[Float32], csr: List[Int32], prm: List[Int32], kind: Int) raises -> List[Float32]:
+        return graph_op_device(a, b, aux, csr, prm, kind)
+
+    @staticmethod
+    def csr_build(rows: IP, cols: IP, nnz: Int, n: Int, csr_out: IP, order_out: IP) raises:
+        csr_build_device(rows, cols, nnz, n, csr_out, order_out)
+
+    @staticmethod
+    def perm_gather(src: FP, idx: IP, dst: FP, n_src: Int, n: Int) raises:
+        perm_gather_device(src, idx, dst, n_src, n)
+
+    @staticmethod
+    def vals_t(vals_f: FP, order_f: IP, order_t: IP, dst: FP, nnz: Int) raises:
+        vals_t_device(vals_f, order_f, order_t, dst, nnz)
+
+    @staticmethod
+    def gcn_loops(src: IP, dst: IP, w: FP, nnz: Int, n: Int, fill: Float32, src_out: IP, dst_out: IP, w_out: FP) raises -> Int:
+        return gcn_loops_device(src, dst, w, nnz, n, fill, src_out, dst_out, w_out)
+
+    @staticmethod
+    def gcn_backward(a: List[Int], p: List[Int]) raises:
+        gcn_backward_autograd(a, p)
+
+    @staticmethod
+    def sage_backward(a: List[Int], p: List[Int]) raises:
+        sage_backward_autograd(a, p)
 
 
 # ------------------------------------------------------------ resident arrays
@@ -342,22 +348,6 @@ def spmm_run(a: List[Int], p: List[Int]) raises -> Int:
     return n * F
 
 
-def gcn_norm_run(a: List[Int], p: List[Int]) raises -> Int:
-    """a = [w, vals, csr]: vals[e] = PyG gcn_norm of the CSR (rows = targets,
-    self loops included)."""
-    _addrs(a, 3)
-    _need(p, 4, "gcn_norm")
-    var t = _csr(a[2], p[0], p[1], p[2], p[3])
-    var nnz = Int(t[1][2])
-    if nnz <= 0:
-        raise Error("x_cnn gcn_norm: at least one edge (the self loops) is required")
-    var w = read_f32(a[0], nnz)
-    var pv = f32_ptr(a[1])
-    var y = gcn_norm_impl(w, t[0], t[1])
-    copy_f32(y.unsafe_ptr(), pv, nnz)
-    return nnz
-
-
 def pad2d_forward_run(a: List[Int], p: List[Int]) raises -> Int:
     """params = [N, C, H, W, top, bottom, left, right, mode (0 zeros, 1
     reflect, 2 replicate, 3 circular)]."""
@@ -377,142 +367,7 @@ def pad2d_backward_run(a: List[Int], p: List[Int]) raises -> Int:
     return nx
 
 
-def adaptive_pool_run(a: List[Int], p: List[Int]) raises -> Int:
-    """a = [in, out, idx]; params = [N, C, H, W, OH, OW, kind]: kind 0 avg
-    forward (in x, out y), 1 avg backward (in g, out dx), 2 max forward (in
-    x, out y, idx written), 3 max backward (in g, out dx, idx read)."""
-    _addrs(a, 3)
-    var t = _adaptive_prm(p)
-    var kind = t[1]
-    var nc = Int(t[0][0]) * Int(t[0][1])
-    var nin = nc * Int(t[0][2]) * Int(t[0][3])
-    var nout = nc * Int(t[0][4]) * Int(t[0][5])
-    var n_read = nin if kind == 0 or kind == 2 else nout
-    var n_write = nout if kind == 0 or kind == 2 else nin
-    var src = read_f32(a[0], n_read)
-    var idx = read_i32(a[2], nout) if kind == 3 else List[Int32](length=nout, fill=Int32(0))
-    var po = f32_ptr(a[1])
-    var pi = i32_ptr(a[2])
-    var idx_out = List[Int32]()
-    var y = adaptive_pool_impl(src, idx, t[0], kind, idx_out)
-    copy_f32(y.unsafe_ptr(), po, n_write)
-    if kind == 2:
-        unsafe_memcpy(dest=pi, src=idx_out.unsafe_ptr(), count=nout)
-        _ = len(idx_out)
-    return n_write
-
-
-def graph_op_run(a: List[Int], p: List[Int]) raises -> Int:
-    """a = [a, b, aux, out, csr]; params = [n, F, nnz, kind]: kind 0 SAGE max
-    forward (a = h; aux 2nF written), 1 its backward (a = h, b = g, aux read;
-    the TRANSPOSED csr), 2 row L2 normalize forward (a = x; aux n written), 3
-    its backward (a = y, b = g, aux read). A kind with no graph passes nnz 0
-    and a rowptr of zeros."""
-    _addrs(a, 5)
-    _need(p, 4, "graph op")
-    var kind = p[3]
-    if kind < 0 or kind > 3:
-        raise Error("x_cnn graph op: kind in 0..3")
-    var n = p[0]
-    var F = p[1]
-    var nnz = p[2]
-    var t = _csr(a[4], n, F, nnz, 0)
-    var naux = 2 * n * F if kind < 2 else n
-    var va = read_f32(a[0], n * F)
-    var vb = read_f32(a[1], n * F) if kind == 1 or kind == 3 else va.copy()
-    var aux = read_f32(a[2], naux)
-    var po = f32_ptr(a[3])
-    var pa = f32_ptr(a[2])
-    var r = graph_op_impl(va, vb, aux, t[0], t[1], kind)
-    copy_f32(r.unsafe_ptr(), po, n * F)
-    copy_f32(r.unsafe_ptr().unsafe_offset(n * F), pa, naux)
-    return n * F
-
-
-def csr_build_run(a: List[Int], p: List[Int]) raises -> Int:
-    """a = [rows, cols, csr, order]: the CSR view of an edge list, on the
-    device (x_cnn/device.mojo csr_build_device). params = [n, nnz]. Returns
-    n + 1 + 2 * nnz."""
-    _addrs(a, 4)
-    _need(p, 2, "csr_build")
-    var n = p[0]
-    var nnz = p[1]
-    if n <= 0 or nnz < 0:
-        raise Error("x_cnn csr_build: positive n and nnz >= 0 required")
-    var pc = _ip(a[2])
-    var rows = _ip(a[0]) if nnz > 0 else pc
-    var cols = _ip(a[1]) if nnz > 0 else pc
-    var order = _ip(a[3]) if nnz > 0 else pc
-    csr_build_impl(rows, cols, nnz, n, pc, order)
-    return n + 1 + 2 * nnz
-
-
-def perm_gather_run(a: List[Int], p: List[Int]) raises -> Int:
-    """out[i] = src[idx[i]] on the device: a = [src f32, idx i32, out f32],
-    params = [n_src, n]. Returns n."""
-    _need(p, 2, "perm_gather")
-    var n_src = p[0]
-    var n = p[1]
-    if n < 0 or n_src < 0:
-        raise Error("x_cnn perm_gather: n >= 0 required")
-    if n == 0:
-        return 0
-    _addrs(a, 3)
-    perm_gather_device(_fp(a[0]), _ip(a[1]), _fp(a[2]), n_src, n)
-    return n
-
-
-def vals_t_run(a: List[Int], p: List[Int]) raises -> Int:
-    """`_Graph.vals_t` on the device: a = [vals_f f32, order_f i32, order_t
-    i32, out f32], params = [nnz]. Returns nnz."""
-    _need(p, 1, "vals_t")
-    var nnz = p[0]
-    if nnz < 0:
-        raise Error("x_cnn vals_t: nnz >= 0 required")
-    if nnz == 0:
-        return 0
-    _addrs(a, 4)
-    vals_t_device(_fp(a[0]), _ip(a[1]), _ip(a[2]), _fp(a[3]), nnz)
-    return nnz
-
-
-def gcn_loops_run(a: List[Int], p: List[Int]) raises -> Int:
-    """GCN's remaining self loops on the device: a = [src, dst (int32 [nnz]),
-    w (float32 [nnz]), src_out, dst_out (int32 [nnz + n]), w_out (float32
-    [nnz + n])]; params = [n, nnz, improved]. Returns K: the outputs' first
-    K + n slots are the edge list."""
-    _need(p, 3, "gcn_loops")
-    var n = p[0]
-    var nnz = p[1]
-    var fill = Float32(2.0) if p[2] != 0 else Float32(1.0)
-    if n <= 0 or nnz < 0 or len(a) != 6:
-        raise Error("x_cnn gcn_loops: addrs [src, dst, w, src_out, dst_out, w_out], positive n and nnz >= 0 required")
-    var so = _ip(a[3])
-    var dso = _ip(a[4])
-    var wo = _fp(a[5])
-    var src = _ip(a[0]) if nnz > 0 else so
-    var dst = _ip(a[1]) if nnz > 0 else so
-    var w = _fp(a[2]) if nnz > 0 else wo
-    return gcn_loops_device(src, dst, w, nnz, n, fill, so, dso, wo)
-
-
-def gcn_backward_t_run(a: List[Int], p: List[Int]) raises -> Int:
-    """GCNConv's backward on the tape in one call (autograd/rules_graph.mojo
-    `gcn_backward_autograd`): 13 addresses; params = [n, d, f, nnz, bias, dx
-    resident, ones resident(, resident)]."""
-    _addrs(a, 13)
-    _need(p, 2, "gcn backward")
-    gcn_backward_autograd(a, p)
-    return p[0] * p[1]
-
-
-def sage_backward_t_run(a: List[Int], p: List[Int]) raises -> Int:
-    """SAGEConv's backward on the tape in one call (autograd/rules_graph.mojo
-    `sage_backward_autograd`): 23 or 33 addresses (autograd/graph_tape.mojo
-    `sage_cfg`)."""
-    _need(p, 2, "sage backward")
-    sage_backward_autograd(a, p)
-    return p[0] * p[1]
+# adaptive_pool_run, gcn_norm_run and the graph operations' runs are x_cnn/entry_graph_runs.mojo's, over `_GraphColumn`.
 
 
 # ------------------------------------------------------------ mixed residency
@@ -813,27 +668,27 @@ def x_cnn_run(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> I
     if op == XC_SPMM:
         return spmm_run(a, p)
     if op == XC_GCN_NORM:
-        return gcn_norm_run(a, p)
+        return gcn_norm_run[_GraphColumn](a, p)
     if op == XC_PAD2D_FORWARD:
         return pad2d_forward_run(a, p)
     if op == XC_PAD2D_BACKWARD:
         return pad2d_backward_run(a, p)
     if op == XC_ADAPTIVE_POOL:
-        return adaptive_pool_run(a, p)
+        return adaptive_pool_run[_GraphColumn](a, p)
     if op == XC_GRAPH_OP:
-        return graph_op_run(a, p)
+        return graph_op_run[_GraphColumn](a, p)
     if op == XC_CSR_BUILD:
-        return csr_build_run(a, p)
+        return csr_build_run[_GraphColumn](a, p)
     if op == XC_PERM_GATHER:
-        return perm_gather_run(a, p)
+        return perm_gather_run[_GraphColumn](a, p)
     if op == XC_VALS_T:
-        return vals_t_run(a, p)
+        return vals_t_run[_GraphColumn](a, p)
     if op == XC_GCN_LOOPS:
-        return gcn_loops_run(a, p)
+        return gcn_loops_run[_GraphColumn](a, p)
     if op == XC_GCN_BACKWARD_T:
-        return gcn_backward_t_run(a, p)
+        return gcn_backward_t_run[_GraphColumn](a, p)
     if op == XC_SAGE_BACKWARD_T:
-        return sage_backward_t_run(a, p)
+        return sage_backward_t_run[_GraphColumn](a, p)
     # perf-audit-3 (pattern 3/9): the operation's name is built only for a
     # refusal, never on the resident path of every `_m` call.
     if len(p) < 1:
