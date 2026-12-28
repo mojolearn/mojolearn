@@ -36,7 +36,7 @@ struct HdbscanQueryHostBackend(HdbscanQueryBackend):
             approximate_predict_host_run(state.training, d.rows, d.features,
                 f32_ptr(b.core_distances.address), i32_ptr(b.labels.address), f32_ptr(b.lambdas.address),
                 f32_ptr(b.deaths.address), i32_ptr(b.selected.address), i32_ptr(b.index_into.address),
-                state.query, r.query_rows, d.neighbors, i32_ptr(b.output.address), f32_ptr(b.probabilities.address))
+                state.query, r.query_rows, d.neighbors, i32_ptr(b.output.address), f32_ptr(b.probabilities.address), state.metric)
             return r.query_rows
         # These five snapshots were owned arguments of the original host
         # door. Swap each into an empty owner so state remains initialized;
@@ -54,12 +54,12 @@ struct HdbscanQueryHostBackend(HdbscanQueryBackend):
         if state.operation == HDBSCAN_QUERY_ALL_POINTS:
             all_points_membership_host_run(f32_ptr(b.training.address), d.rows, d.features,
                 state.parents, state.lambdas, d.edges, d.condensed, deaths^, selected^,
-                index_into^, exemplars^, offsets^, r.row_start, r.query_rows, d.clusters, f32_ptr(b.output.address))
+                index_into^, exemplars^, offsets^, r.row_start, r.query_rows, d.clusters, f32_ptr(b.output.address), state.metric)
         else:
             membership_vector_host_run(state.training, d.rows, d.features,
                 f32_ptr(b.core_distances.address), i32_ptr(b.labels.address), state.parents,
                 state.lambdas, d.edges, d.condensed, deaths^, selected^, index_into^,
-                exemplars^, offsets^, state.query, r.query_rows, d.neighbors, d.clusters, f32_ptr(b.output.address))
+                exemplars^, offsets^, state.query, r.query_rows, d.neighbors, d.clusters, f32_ptr(b.output.address), state.metric)
         return r.query_rows
 
 

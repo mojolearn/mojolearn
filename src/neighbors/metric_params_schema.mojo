@@ -54,6 +54,10 @@ comptime _DBSCAN_METRIC_WORD = 3
 comptime _DBSCAN_ALGORITHM_WORD = 4
 #: HDBSCAN's tail stands after its own fifteen NEW words (lane w997): THE WORDS' [8 ..] at [15 ..]
 comptime _HDBSCAN_TAIL_SHIFT = 7
+#: HDBSCAN's metric word, and its words of the euclidean and the manhattan distance (hdbscan/hdbscan_metric.mojo)
+comptime _HDBSCAN_METRIC_WORD = 6
+comptime _HDBSCAN_EUCLIDEAN = 1.0
+comptime _HDBSCAN_MANHATTAN = 102.0
 #: float32's smallest normal and largest value
 comptime _F32_MIN = 1.1754943508222875e-38
 comptime _F32_MAX = 3.4028234663852886e38
@@ -250,6 +254,23 @@ def _dbscan_p(e: SchemaEstimator, finals: List[SchemaValue], p: Float64, mut wor
     return String("")
 
 
+def _hdbscan_p(p: Float64) -> Float64:
+    """HDBSCAN's metric word of minkowski's power `p` (`_p_refused` passed it): the euclidean and the manhattan words at 2
+    and 1, else the power's own word (neighbors/minkowski_cells.mojo), which float64 holds exactly."""
+    if p == 2.0:
+        return _HDBSCAN_EUCLIDEAN
+    if p == 1.0:
+        return _HDBSCAN_MANHATTAN
+    return Float64(dbscan_minkowski_metric(p))
+
+
+def _asks_tree(e: SchemaEstimator, finals: List[SchemaValue]) -> Bool:
+    """Whether the estimator's `algorithm` names a tree, which searches powers of at least 1 only."""
+    var at = schema_param_index(e, "algorithm")
+    return (at >= 0 and at < len(finals) and finals[at].kind == SCHEMA_VALUE_TEXT
+            and (finals[at].text == "kd_tree" or finals[at].text == "ball_tree"))
+
+
 def _p_refused(owner: String, cover: Bool, p: Float64, given: String) -> String:
     """The range of a power, `given` as the caller spelled it ("metric_params['p']", or "p" for DBSCAN's own), in the
     words of the neighbours' own p; "" when it is in range. `owner` the class or function named, `cover` its search
@@ -371,7 +392,8 @@ def metric_params_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
     if metric_at >= 0 and metric_at < len(finals) and finals[metric_at].kind == SCHEMA_VALUE_TEXT:
         metric = finals[metric_at].text.lower()
     var dbscan = e.name == "DBSCAN"
-    var cover = e.name == "RadiusNeighborsClassifier" or e.name == "RadiusNeighborsRegressor"
+    var cover = (e.name == "RadiusNeighborsClassifier" or e.name == "RadiusNeighborsRegressor"
+                 or (e.name == "HDBSCAN" and _asks_tree(e, finals)))
     var got = _params_read(e.name, cover, metric, finals[at])
     if got.refusal.byte_length() == 0 and dbscan and _is_minkowski(metric):
         # the schema runs this hook on the default too: DBSCAN's minkowski then takes the estimator's own p
@@ -382,22 +404,14 @@ def metric_params_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
             got.refusal = _p_refused(e.name, cover, power, String("p"))
         if got.refusal.byte_length() == 0:
             got.refusal = _dbscan_p(e, finals, power, words)
-    if got.refusal.byte_length() == 0 and e.name == "HDBSCAN":
-        # lane w997 (OPEN_WORK B.5: HDBSCAN's metric_params were refused): HDBSCAN's fit measures euclidean distances,
-        # so it serves the metrics whose distance IS the euclidean distance of rows moved by the metric's map
-        # (neighbors/metric_space.mojo): 'seuclidean', 'mahalanobis' and 'minkowski' at p = 2 (with or without 'w').
-        # Another power has no such map and is refused in words; so is a keyword of a metric that takes none.
-        if _is_minkowski(metric) and got.p_given and got.p != 2.0:
-            got.refusal = ("ValueError: mojolearn HDBSCAN: metric='minkowski' is served at p = 2 (the euclidean "
-                + "distance, with the weights 'w' when given); metric_params['p'] = " + schema_float_repr(got.p)
-                + " has no euclidean form. HDBSCAN's distances are euclidean, seuclidean (metric_params V), "
-                + "mahalanobis (V or VI) or weighted euclidean (minkowski with w)")
     if got.refusal.byte_length() > 0:
         _ = schema_hook_refuse(validate, got.refusal)
         return
     if e.name == "HDBSCAN":
-        # its own fifteen words stand first (hdbscan/hdbscan_member.mojo _HDB_WORD_SPACE): the tail [8 ..] of THE
-        # WORDS goes to [15 ..]; the dict's p (2, or none) is not a word of the fit. No dict: no tail.
+        # its own fifteen words stand first (hdbscan/hdbscan_member.mojo HDBSCAN_MEMBER_WORDS_C): the tail [8 ..] of THE
+        # WORDS goes to [15 ..], and minkowski's power is the metric word. No dict: no tail, and minkowski is p = 2.
+        if _is_minkowski(metric) and got.p_given:
+            schema_word_put(words, _HDBSCAN_METRIC_WORD, _hdbscan_p(got.p))
         var hdb_tail = List[Float64]()
         got.put_tail(hdb_tail)
         for k in range(MSPACE_TAIL, len(hdb_tail)):  # small-loop(the metric's own values)
@@ -448,14 +462,14 @@ def metric_params_packed(space: MetricSpace, p: Float64, minkowski: Bool) -> Lis
 # ---- the model file (neighbors/archive_member_neighbors.mojo): metric_params as float64 words and back
 
 
-def metric_params_saved(words: List[Float64]) -> List[Float64]:
-    """The words a k-NN or DBSCAN model file keeps of metric_params, the tail itself: [the form, the size, the dict's p or
-    0], then the values as given; empty when the state was made without any. `words` the state's NEW words. Once per
-    save."""
+def metric_params_saved(words: List[Float64], first: Int = MSPACE_TAIL) -> List[Float64]:
+    """The words a k-NN, DBSCAN or HDBSCAN model file keeps of metric_params, the tail itself: [the form, the size, the
+    dict's p or 0], then the values as given; empty when the state was made without any. `words` the state's NEW words,
+    `first` the tail's place in them (HDBSCAN: 15, after its own). Once per save."""
     var saved = List[Float64]()
-    if len(words) < MSPACE_TAIL_VALUES:
+    if len(words) < first + (MSPACE_TAIL_VALUES - MSPACE_TAIL):
         return saved^
-    for k in range(MSPACE_TAIL, len(words)):  # small-loop(the metric's own values)
+    for k in range(first, len(words)):  # small-loop(the metric's own values)
         saved.append(words[k])
     return saved^
 

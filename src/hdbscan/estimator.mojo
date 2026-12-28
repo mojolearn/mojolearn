@@ -24,7 +24,7 @@ X IS ROW-MAJOR. cuML's `HDBSCAN.fit` takes `order='C'` and every distance
 step here reads the dense design row by row.
 
 WHAT IS REFUSED, AND WHERE
-  metric != L2SqrtExpanded (1)          `fit_hdbscan`, their RAFT_EXPECTS
+  a word that names no metric           `fit_hdbscan` (hdbscan_metric.mojo)
   build_algo != BRUTE_FORCE_KNN         `fit_hdbscan` (NN_DESCENT, rung 2)
   cluster_selection_method not in {0,1} `fit_hdbscan`
   min_samples < 1, min_samples > n_rows `runner.mojo`

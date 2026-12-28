@@ -65,6 +65,7 @@ from core.member_notice_code_ica_small import MEMBER_NOTICE_ICA_SMALL_VALUES  # 
 from core.member_notice_code_nlme_queue import MEMBER_NOTICE_NLME_QUEUE  # lane w802: a leaf
 from core.member_notice_code_cluster_continuous import MEMBER_NOTICE_CLUSTER_CONTINUOUS  # lane w1001: a leaf
 from core.member_notice_code_score_unweighted import MEMBER_NOTICE_SCORE_UNWEIGHTED  # lane w1001: a leaf
+from core.member_notice_code_hdbscan_missing import MEMBER_NOTICE_HDBSCAN_MISSING  # audit w1012a: a leaf
 from core.member_notice_code_host_ran import MEMBER_NOTICE_HOST_RAN  # lane w749: a leaf
 from core.host_ran import host_ran_text, host_ran_part_owner, host_ran_part_name, host_ran_part_why  # lane w749
 from core.member_schema_state import MemberSchemaRecord
@@ -334,6 +335,11 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             # audit w768a: FastICA (sklearn/decomposition/_fastica.py `_fit_transform`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("There are some small singular values, using ")
                 + "whiten_solver = 'svd' might lead to more accurate results.")
+        elif code == MEMBER_NOTICE_HDBSCAN_MISSING:
+            # audit w1012a: a precomputed matrix's missing distances (sklearn/cluster/_hdbscan/hdbscan.py `_hdbscan_brute`)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, String("The minimum spanning tree contains edge weights with value ")
+                + "infinity. Potentially, you are missing too many distances in the initial distance matrix for the given "
+                + "neighborhood size.")
         elif code == MEMBER_NOTICE_CLUSTER_CONTINUOUS:
             # lane w1001: a clustering scorer over numbers (sklearn/metrics/cluster/_supervised.py `check_clusterings`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, "Clustering metrics expects discrete values but received "

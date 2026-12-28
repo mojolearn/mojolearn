@@ -59,7 +59,11 @@ from hdbscan.checks.mutual_reachability_dense import (
     mutual_reachability_dense_guarded,
     refuse_nonfinite_device,
 )
-from hdbscan.impl.cluster.detail.sparse_mr_mst import IDN_HDB_MST_SEED_KNN, sparse_mr_mst_device
+from hdbscan.impl.cluster.detail.sparse_mr_mst import IDN_HDB_MST_SEED_KNN, mr_mst_device, sparse_mr_mst_device
+from hdbscan.impl.detail.metric_table import (
+    MetricTable, metric_table_core, metric_table_make, metric_table_peers,
+)
+from hierarchy.impl.cluster.detail.multi_gpu import hierarchy_device_count, hierarchy_device_plan
 from hdbscan.impl.detail.reachability import (
     CORE_TPB,
     compute_core_dists,
@@ -230,10 +234,15 @@ def build_mr_linkage(
     # FAST on Apple: the mutual-reachability MST from Boruvka rounds with
     # the reachabilities computed on the fly (hierarchy's
     # `fast_euclidean_mst`, mutual_reach=True) instead of the dense graph.
+    # A metric with no euclidean form (hdbscan/hdbscan_metric.mojo): the core
+    # distances and the spanning tree read its distance table; one compare a
+    # euclidean fit.
+    var tabled = metric != DISTANCE_L2_SQRT_EXPANDED
     var use_fast = False
     comptime if SL_FAST_BORUVKA:
         use_fast = (
-            m > SL_FAST_BORUVKA_MIN_ROWS
+            not tabled
+            and m > SL_FAST_BORUVKA_MIN_ROWS
             and n <= 64
             and sabotage == HDB_SAB_NONE
             and not trace.enabled
@@ -245,7 +254,7 @@ def build_mr_linkage(
     # code recoverable at 0c65d61fed. The auto switch point is PAIRWISE_MAX_ROWS (its default), so the old
     # `m > PAIRWISE_MAX_ROWS or not trace.enabled` term is always true here and went with it.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_HDB_SPARSE_MIN_ROWS.patch
-    var use_sparse = graph == MR_GRAPH_SPARSE or (
+    var use_sparse = tabled or graph == MR_GRAPH_SPARSE or (
         graph == MR_GRAPH_AUTO
         and m > PAIRWISE_MAX_ROWS
         and not use_fast
@@ -263,12 +272,6 @@ def build_mr_linkage(
             " hierarchy's PAIRWISE connectivity refuses past that bound"
             " (their value_idx overflows). The dense arm was asked for by"
             " name; pass graph=0 (the default), which takes the sparse arm"
-        )
-    if metric != DISTANCE_L2_SQRT_EXPANDED:
-        raise Error(
-            "HDBSCAN: metric=" + String(metric)
-            + " is refused; Currently only L2 expanded distance is"
-            " supported: pass metric='euclidean'"
         )
     # `:53-55` alpha is "weight applied when internal distance is chosen
     # for mutual reachability (value of 1.0 disables the weighting)".
@@ -297,6 +300,7 @@ def build_mr_linkage(
     comptime if IDN_HDB_MST_SEED_KNN:
         if (
             use_sparse
+            and not tabled
             and m > min_samples + 1
             and alpha <= Float32(1.0)
             and sabotage == HDB_SAB_NONE
@@ -305,15 +309,27 @@ def build_mr_linkage(
         ):
             knn_w = min_samples + 1
     var knn_cells = m * knn_w
+    var table = MetricTable()
+    if tabled:
+        # over the devices the euclidean arm's pairwise rows are split over (one device: one compare)
+        var dplan = hierarchy_device_plan()
+        var owners = hierarchy_device_count(dplan, m, sabotage)
+        table = metric_table_make(ctx, x, m, n, metric, owners)
+        metric_table_peers(ctx, table, dplan, owners)
+        if knn_given == 0:
+            knn_cells = 1  # (the table's core distances: no k-NN is made or given)
     # TOMBSTONE: MOJOLEARN_HDB_CORE_TILE (DROP) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
     # Tried: one-cell k-NN outputs when the tiled core kernel ran.
     # Restore: git apply experiments/removed/MOJOLEARN_HDB_CORE_TILE.patch; record in docs/TOMBSTONES.md.
     var knn_dists = ctx.enqueue_create_buffer[DType.float32](knn_cells)
     var knn_inds = ctx.enqueue_create_buffer[DType.int32](knn_cells)
-    compute_core_dists(
-        ctx, trace, x, core_dists, m, n, metric, min_samples,
-        knn_dists, knn_inds, core_tpb, sabotage, knn_w, knn_given,
-    )
+    if tabled and knn_given == 0:
+        metric_table_core(ctx, table, core_dists, min_samples)
+    else:
+        compute_core_dists(
+            ctx, trace, x, core_dists, m, n, metric, min_samples,
+            knn_dists, knn_inds, core_tpb, sabotage, knn_w, knn_given,
+        )
     trace.record_device[DType.float32](ctx, "hdbscan.core_dists", core_dists, m)
     if st_on:
         ctx.synchronize()
@@ -380,7 +396,13 @@ def build_mr_linkage(
     # BY NAME rather than pretending, which is what this lane wants.
     var color = ctx.enqueue_create_buffer[DType.int32](m)
     var rounds: Int
-    if use_sparse:
+    if tabled:
+        # the same rounds, the edges read from the metric's distance table
+        rounds = mr_mst_device[True](
+            ctx, x, table, core_dists, m, n, inv_alpha, mst_rows, mst_cols,
+            mst_weights, sabotage,
+        )
+    elif use_sparse:
         # DEVIATION 1620: the same tree, sorted and oriented, with no graph.
         if knn_w > min_samples:
             # H2: round 1 seeded from the wider k-NN rows
@@ -534,6 +556,7 @@ def build_mr_linkage(
         ctx.synchronize()
         var now = Int(perf_counter_ns())
         print("HDB_STAGE dendrogram_ms=" + String(Float64(now - st_t) / 1.0e6))
+    _ = table^  # (every launch that read it was waited for in the rounds)
     _ = knn_dists^
     _ = knn_inds^
     _ = indptr^

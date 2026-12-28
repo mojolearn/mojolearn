@@ -68,9 +68,9 @@ from std.memory import bitcast, unsafe_memcpy
 from std.sys.compile import is_defined
 from cluster.space_tree import (
     SpaceTree, TREE_R_ONE, TREE_RAN_DEVICE, TREE_RAN_HOST, space_tree_build, space_tree_knn_into, space_tree_radius,
-    space_tree_density, tree_log_total, tree_weight_total,
+    space_tree_density, space_tree_truth, tree_log_total, tree_weight_total,
 )
-from cluster.space_tree_cells import TREE_FORM_SCAN, tree_levels, tree_route_scan
+from cluster.space_tree_cells import TREE_FORM_SCAN, space_tree_boolean, tree_levels, tree_route_scan
 from cluster.space_tree_device import (
     space_tree_build_device, space_tree_knn_device_into, space_tree_radius_device, space_tree_release_device,
     space_tree_density_device, space_tree_handed_release, space_tree_radius_dense_device,
@@ -232,7 +232,10 @@ def neighbor_tree_build(mut search: NeighborSearch, estimator: String, kind: Int
     search.built_kind = kind
     var built: SpaceTree
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        built = space_tree_build(_rows_of(rows_address, n * d), n, d, ball, search.leaf_size, metric, Float32(p), weights)
+        var held = _rows_of(rows_address, n * d)
+        if space_tree_boolean(metric):
+            space_tree_truth(held)  # the splits and the balls' centres are those of the truth values, as the device build's
+        built = space_tree_build(held^, n, d, ball, search.leaf_size, metric, Float32(p), weights)
     else:
         built = space_tree_build_device(List[Float32](), n, d, ball, search.leaf_size, metric, Float32(p), weights,
                                         rows_address, home)

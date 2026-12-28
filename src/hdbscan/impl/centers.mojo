@@ -12,7 +12,9 @@ column alike:
 
 The distance is the euclidean one of the one pairwise distance body (neighbors/impl/distance/detail/distance_cells.mojo
 `sqeuclidean_rows` and its root, lane w530-t3; lane w530-t4 points this file at it directly, the wrapper
-`sq_dist_rows` deleted; HDBSCAN takes metric 'euclidean' only).
+`sq_dist_rows` deleted), taken between the rows the fit read: X, or X moved into the space of its metric_params. Under a
+metric with no euclidean form the costs come from its distance table (hdbscan/impl/detail/metric_table.mojo) by the same
+fold. The pick is a row number, so medoids_ holds X's rows as given whatever the metric.
 
 THE GPU PATH: one kernel per stage (`centroid_kernel` over the k x d cells, `medoid_cost_kernel` over the n rows,
 `medoid_pick_kernel` over the k clusters, which also writes the picked row): no host step, no n x n matrix (each row's
@@ -25,6 +27,10 @@ from max.gpu.host import DeviceContext
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt
 from core.host_parallel import host_parallelize
 from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # the one distance body (lane w530-t4)
+from core.fold_x_device import fold_x_fill
+from hdbscan.hdbscan_metric import HDB_METRIC_EUCLIDEAN
+from hdbscan.host.metric_table_host import metric_medoid_costs_host
+from hdbscan.impl.detail.metric_table import metric_table_make, metric_table_medoid_costs
 from hdbscan.impl.detail.tree_device import (
     TD_TPB, td_grid, td_upload_f32, td_upload_i32, td_download_f32, td_download_i32,
 )
@@ -101,9 +107,15 @@ def medoid_pick_kernel(x: F32P, labels: I32P, cost: F32P, dst: F32P, n: Int32, d
 
 
 def hdbscan_centers_device(ctx: DeviceContext, x: List[Float32], labels: List[Int32], probs: List[Float32], n: Int,
-                           d: Int, k: Int, centroids: Int, medoids: Int) raises:
+                           d: Int, k: Int, centroids: Int, medoids: Int, measured: Int = 0,
+                           metric: Int = HDB_METRIC_EUCLIDEAN) raises:
     """THE GPU COLUMN: X, the labels and the probabilities uploaded once, each asked quantity's kernels, the k x d
-    answers downloaded into the caller's float32 words (`centroids` / `medoids`, 0: not asked). Once per fit."""
+    answers downloaded into the caller's float32 words (`centroids` / `medoids`, 0: not asked). Once per fit.
+
+    THE MEDOID'S METRIC. `measured` (0: X itself) the rows the distances are taken between, X moved into the metric's
+    space, as the fit read them (a host address, or THE FOLD X WORD of a slot: core/fold_x_device.mojo); `metric` the
+    fit's metric word. The costs are found over those rows and the pick is a ROW NUMBER, so the row given back is X's own,
+    as given."""
     if k < 1:
         return
     var dx = td_upload_f32(ctx, x, n * d)
@@ -121,10 +133,19 @@ def hdbscan_centers_device(ctx: DeviceContext, x: List[Float32], labels: List[In
             dst[unsafe_offset=t] = host[t]
     if medoids != 0:
         var cost = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
-        ctx.enqueue_function[medoid_cost_kernel](
-            dx.unsafe_ptr(), dl.unsafe_ptr(), dp.unsafe_ptr(), cost.unsafe_ptr(), Int32(n), Int32(d),
-            grid_dim=(td_grid(n), 1, 1), block_dim=(TD_TPB, 1, 1),
-        )
+        var rows = dx.copy()
+        if measured != 0:
+            rows = ctx.enqueue_create_buffer[DType.float32](n * d)
+            fold_x_fill(ctx, rows, measured, n * d)
+        if metric != HDB_METRIC_EUCLIDEAN:
+            var table = metric_table_make(ctx, rows, n, d, metric)
+            metric_table_medoid_costs(ctx, table, dl, dp, cost)
+            _ = table^
+        else:
+            ctx.enqueue_function[medoid_cost_kernel](
+                rows.unsafe_ptr(), dl.unsafe_ptr(), dp.unsafe_ptr(), cost.unsafe_ptr(), Int32(n), Int32(d),
+                grid_dim=(td_grid(n), 1, 1), block_dim=(TD_TPB, 1, 1),
+            )
         var out = ctx.enqueue_create_buffer[DType.float32](k * d)
         ctx.enqueue_function[medoid_pick_kernel](
             dx.unsafe_ptr(), dl.unsafe_ptr(), cost.unsafe_ptr(), out.unsafe_ptr(), Int32(n), Int32(d), Int32(k),
@@ -135,15 +156,17 @@ def hdbscan_centers_device(ctx: DeviceContext, x: List[Float32], labels: List[In
         for t in range(k * d):  # the k x d answer words into the caller's (one copy)
             dst[unsafe_offset=t] = host[t]
         _ = cost^
+        _ = rows^
     _ = dx^  # the device copies live past the queued launches (AGENTS.md part 6)
     _ = dl^
     _ = dp^
 
 
 def hdbscan_centers_host(x: Int, labels: Int, probs: Int, n: Int, d: Int, k: Int, centroids: Int,
-                         medoids: Int) raises:
+                         medoids: Int, measured: Int = 0, metric: Int = HDB_METRIC_EUCLIDEAN) raises:
     """THE HOST COLUMN: the same bodies over the same cells, split across the host's cores. `x`, `labels`, `probs`
-    host addresses; `centroids` / `medoids` the caller's k x d float32 words (0: not asked). Once per fit."""
+    host addresses; `centroids` / `medoids` the caller's k x d float32 words (0: not asked); `measured` and `metric` as
+    the GPU column's (THE MEDOID'S METRIC). Once per fit."""
     if k < 1:
         return
     if centroids != 0:
@@ -156,13 +179,18 @@ def hdbscan_centers_host(x: Int, labels: Int, probs: Int, n: Int, d: Int, k: Int
         host_parallelize(_cell, k * d, k * d * n)
     if medoids != 0:
         var cost = List[Float32](length=max(n, 1), fill=Float32(0))
+        var rows = F32P(unsafe_from_address=measured if measured != 0 else x)
+        var lp = I32P(unsafe_from_address=labels)
+        var pp = F32P(unsafe_from_address=probs)
+        if metric != HDB_METRIC_EUCLIDEAN:
+            cost = metric_medoid_costs_host(rows, lp, pp, n, d, metric)
+        else:
+
+            def _row(i: Int) {imm rows, imm lp, imm pp, imm n, imm d, mut cost}:
+                cost[i] = medoid_cost(rows, lp, pp, n, d, i)
+
+            host_parallelize(_row, n, n * n * d)
         var cost_at = Int(cost.unsafe_ptr())
-
-        def _row(i: Int) {imm x, imm labels, imm probs, imm n, imm d, imm cost_at}:
-            F32P(unsafe_from_address=cost_at)[unsafe_offset=i] = medoid_cost(F32P(unsafe_from_address=x),
-                I32P(unsafe_from_address=labels), F32P(unsafe_from_address=probs), n, d, i)
-
-        host_parallelize(_row, n, n * n * d)
 
         def _pick(c: Int) {imm x, imm labels, imm n, imm d, imm cost_at, imm medoids}:
             var best = medoid_pick(F32P(unsafe_from_address=cost_at), I32P(unsafe_from_address=labels), n, c)
