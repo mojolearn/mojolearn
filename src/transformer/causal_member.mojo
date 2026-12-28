@@ -39,10 +39,10 @@ result sink, an "int" output written to dst 0, a "state" output minted in this s
                                  11 named_parameters  12 load_state_dict(state_dict)  13 vendor_used
                                  14 numeric_mode_used  15 check(ids, *, method=None)
   GenerationStream               0 read(max_tokens=1)  1 info  2 state_dict
-  Tokenizer                      0 encode(text, *, add_special_tokens, allow_special)  1 encode_bytes(data, *,
-                                 allow_special)  2 decode(ids, errors)  3 decode_bytes(ids)  4 pretokenize(data)
-                                 5 encode_batch(texts, *, add_special_tokens, allow_special)  6 decode_batch(batch,
-                                 errors)
+  Tokenizer                      0 encode(text, *, add_special_tokens, split_special_tokens)  1 encode_bytes(data, *,
+                                 split_special_tokens)  2 decode(ids, skip_special_tokens, errors)  3 decode_bytes(ids)
+                                 4 pretokenize(data)  5 encode_batch(texts, *, add_special_tokens,
+                                 split_special_tokens)  6 decode_batch(batch, skip_special_tokens, errors)
   ModelPlan                      0 layer_weights(i)  1 checkpoint_names
 THE ATTRIBUTES (EXPORT blocks MEMBER_BLOCK_FAMILY + k, per kind: the module's `_export`).
 
@@ -120,7 +120,7 @@ from transformer.causal_lm_core import causal_state_layer_counters, causal_state
 from transformer.hf_tokenizer_core import (
     HfTokenizer, hf_tok_release, hf_tok_from_pretrained, hf_tok_encode, hf_tok_decode, hf_tok_decode_bytes,
     hf_tok_pretokenize, hf_tok_fingerprint, HfTokSettings, hf_tok_from_tokens, hf_tok_merge_pairs,
-    hf_tok_encode_batch, hf_tok_decode_batch,
+    hf_tok_encode_batch, hf_tok_decode_batch, hf_tok_without_special,
 )
 from tokenizer.encoding import string_bytes
 from transformer.numeric_profile_spec import np_spec_from_value, np_spec_is_dict, NP_FAMILY_TRANSFORMER
@@ -1350,13 +1350,13 @@ def _model_of(slot: _SlotPtr) raises -> _ModelPtr:
 
 
 def _options_of(v: LmCall, first: Int, vocab: Int) raises -> CausalOptions:
-    """The seven generation options from the finals at `first` (greedy, seed, temperature, top_k, top_p,
+    """The seven generation options from the finals at `first` (do_sample, seed, temperature, top_k, top_p,
     eos_token_id, pad_token_id), admitted as the door's `_options` reads its tuple (:2935-2977)."""
     var o = CausalOptions()
     var g = v.at(first)
     if g.kind != SCHEMA_VALUE_BOOL:
-        raise Error("generation: greedy must be bool")
-    o.greedy = g.integer != 0
+        raise Error("generation: do_sample must be bool")
+    o.greedy = g.integer == 0
     var seed = v.at(first + 1)
     if seed.kind != SCHEMA_VALUE_NONE:
         o.seed_given = True
@@ -1382,7 +1382,8 @@ def _options_of(v: LmCall, first: Int, vocab: Int) raises -> CausalOptions:
         else:
             raise Error("generation: seed must be an integer in [0, 2**64)")
     o.temperature = v.number(first + 2, "generation: invalid temperature, top_k or top_p")
-    o.top_k = v.int(first + 3, "generation: invalid temperature, top_k or top_p")
+    if v.at(first + 3).kind != SCHEMA_VALUE_NONE:  # None: no cut, as 0
+        o.top_k = v.int(first + 3, "generation: invalid temperature, top_k or top_p")
     o.top_p = v.number(first + 4, "generation: invalid temperature, top_k or top_p")
     var eos = v.at(first + 5)
     if eos.kind == SCHEMA_VALUE_INT:
@@ -1779,7 +1780,7 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
                             + "several devices (devices=...) decodes layer by layer on their devices: pass "
                             + "resident=False")
             if not o.greedy or len(o.eos) > 0:
-                raise Error("generation: resident=True decodes greedily to max_new_tokens; it takes greedy=True and no eos_token_id")
+                raise Error("generation: resident=True decodes greedily to max_new_tokens; it takes do_sample=False and no eos_token_id")
             if m[].route != CAUSAL_CORE_ROUTE_RESIDENT:
                 raise Error("generation: resident=True needs a GPU model whose numeric profile and norm have resident decode sessions")
         # task T17: Hugging Face's output_scores / output_logits / output_attentions / return_dict_in_generate (params
@@ -1818,11 +1819,12 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         return
     if query == LM_M_GENERATE_TEXT or query == LM_M_STREAM_TEXT:
         # generate_text / stream_text(text, max_new_tokens, *, tokenizer, ...) (:4132-4186): the text encoded with
-        # its template, one row; a stream holding the tokenizer
+        # its template and its special tokens, as encode's defaults (Hugging Face's text-generation call), one row; a
+        # stream holding the tokenizer
         var text = v.text(0, "text")
         var maximum = v.int(1, "generation: max_new_tokens must be an integer")
         var tok = _tokenizer_of(v, 2)
-        var ids64 = hf_tok_encode(tok[], _bytes(text), True, True, False)
+        var ids64 = hf_tok_encode(tok[], _bytes(text), True, True, True)
         var prompt = List[Int32](capacity=len(ids64))
         for k in range(len(ids64)):  # small-loop(the prompt's ids, once per call)
             if ids64[k] < 0 or ids64[k] >= m[].v:
@@ -2161,17 +2163,21 @@ def _tokenizer_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             data = _bytes_input(v, 0, 0)
             var is_text = not v.array_given(0)
             var add = v.boolean(1, "TypeError: add_special_tokens requires an exact bool")
-            var allow = v.boolean(2, "TypeError: allow_special requires an exact bool")
+            var allow = not v.boolean(2, "TypeError: split_special_tokens requires an exact bool")
             ids = hf_tok_encode(t[], data, is_text, add, allow)
         else:
             data = _bytes_input(v, 0, 0)
-            var allow = v.boolean(1, "TypeError: allow_special requires an exact bool")
+            var allow = not v.boolean(1, "TypeError: split_special_tokens requires an exact bool")
             ids = hf_tok_encode(t[], data, False, False, allow)
         v.put(_i64_field(String("ids"), ids))
         return
     if query == LM_T_DECODE:
-        var errors = v.text(0, "errors")
-        var out = hf_tok_decode(t[], _ids_array(v, 0), errors)
+        var errors = v.text(1, "errors")
+        var ids = _ids_array(v, 0)
+        if v.boolean(0, "TypeError: skip_special_tokens requires an exact bool"):
+            var whole: List[Int] = [len(ids)]
+            ids = hf_tok_without_special(t[], ids, whole, False)
+        var out = hf_tok_decode(t[], ids, errors)
         # (the one TEXT value itself: a U8 field's trailing NULs are padding, a decoded text's are text)
         out.append(UInt8(0))
         v.put(ResultArray(String("text"), SCHEMA_DTYPE_TEXT, 0, 1, 0, out^))
@@ -2186,7 +2192,7 @@ def _tokenizer_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var texts = List[List[UInt8]]()
         var is_text = _batch_texts(v, texts)
         var add = v.boolean(1, "TypeError: add_special_tokens requires an exact bool")
-        var allow = v.boolean(2, "TypeError: allow_special requires an exact bool")
+        var allow = not v.boolean(2, "TypeError: split_special_tokens requires an exact bool")
         var counts = List[Int]()
         var ids = hf_tok_encode_batch(t[], texts, is_text, add, allow, counts)
         v.put(_i64_field(String("ids"), ids))
@@ -2196,7 +2202,9 @@ def _tokenizer_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var ids = List[Int]()
         var lengths = List[Int]()
         _batch_ids(v, ids, lengths)
-        var errors = v.text(1, "errors")
+        var errors = v.text(2, "errors")
+        if v.boolean(1, "TypeError: skip_special_tokens requires an exact bool"):
+            ids = hf_tok_without_special(t[], ids, lengths, True)
         var sizes = List[Int]()
         var joined = hf_tok_decode_batch(t[], ids, lengths, errors, sizes)
         var shape: List[Int] = [len(joined)]

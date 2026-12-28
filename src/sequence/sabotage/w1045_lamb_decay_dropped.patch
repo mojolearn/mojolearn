@@ -1,0 +1,12 @@
+diff --git a/sequence/adafactor.mojo b/sequence/adafactor.mojo
+--- a/sequence/adafactor.mojo
++++ b/sequence/adafactor.mojo
+@@ -298,7 +298,7 @@
+     st(a.p3, t, v)
+     var den = add(div(ftz(identical_sqrt(v)), f6), a.f3)
+     var u = div(div(m, f5), den)
+-    if a.f4 != Float32(0.0):
++    if False:  # SABOTAGE w1045-lamb-decay-dropped: the update without the weight decay
+         u = fma3(a.f4, ld(a.p0, t), u)
+     st(a.p4, t, u)
+

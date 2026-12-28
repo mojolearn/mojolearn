@@ -12,7 +12,9 @@ period s, s - 1 states). The state is (level[, trend][, seasonal_1 .. seasonal_{
 is diffuse at the start. The parameters are the variances, in statsmodels' order: irregular, level, trend, seasonal
 (each only when its component is stochastic).
 
-THE LIKELIHOOD (exact diffuse). The first steps run the information filter from zero information
+THE LIKELIHOOD (statsmodels' default one, `use_exact_diffuse=False`, at the limit of its diffuse prior's variance: the
+burn's steps add nothing. With `use_exact_diffuse=True` statsmodels adds their -1/2 (log 2 pi + log F_inf), counts the
+diffuse states among the parameters and every step in nobs_effective; that form is refused in words). The first steps run the information filter from zero information
 (statespace/kalman.mojo's predict: M = F^{-T} Y F^{-1}, Y_p = (I + M Q)^{-1} M; the update adds h h' / s2_irregular);
 PINNED DECISION: at the first step after which as many observations as states have been seen and the information
 matrix inverts (Gauss-Jordan, statespace/mat.mojo), the state's mean and covariance are taken from it and the
@@ -211,8 +213,9 @@ def _uc_scale(y: SP, nt: Int, lt: SP) -> Float32:
 @always_inline
 def uc_loglik[W: Int](nt: Int, n: Int, nb: Int, y: SP, lt: SP, ws: SP, res: SP) -> Int:
     """The exact diffuse log-likelihood of the series y (nt words) at the model in ws (F, Q, h, r; F^{-1} in W_LP):
-    res[0] = llf, res[1] = the observations it sums. Returns 0, or 1 when the filter refuses or the series never
-    leaves the burn (module docstring)."""
+    res[0] = llf, res[1] = statsmodels' nobs_effective: the steps, missing ones too, less one a state (its
+    loglikelihood_burn). Returns 0, or 1 when the filter refuses or the series never leaves the burn (module
+    docstring)."""
     return _uc_loglik_body[W, False](nt, n, nb, y, lt, ws, res, lt)
 
 
@@ -244,7 +247,6 @@ def _uc_loglik_body[W: Int, KT: Bool](nt: Int, n: Int, nb: Int, y: SP, lt: SP, w
     var pf = wmat(ws, nb, W_PF)
     var diffuse = True
     var seen = 0
-    var used = 0
     for i in range(n * n):
         yf[unsafe_offset=i] = Float32(0.0)
     for i in range(n):
@@ -305,13 +307,12 @@ def _uc_loglik_body[W: Int, KT: Bool](nt: Int, n: Int, nb: Int, y: SP, lt: SP, w
             return 1
         var term = wvec(ws, nb, V_T1)
         lt[unsafe_offset=t] = term[unsafe_offset=0]
-        used += 1
     if diffuse:
         return 1
     comptime if KT:
         copy_words(terms, lt, nt)
     res[unsafe_offset=0] = tree_sum(lt, nt)
-    res[unsafe_offset=1] = Float32(used)
+    res[unsafe_offset=1] = Float32(nt - n)
     return 0
 
 
@@ -1093,7 +1094,7 @@ def _uc_irregular_one[W: Int](
     if keep_llt != 0:
         copy_words(x_llt.unsafe_offset(b * nt), lt, nt)  # statsmodels' llf_obs (task T10), before the in-place tree sum
     var llf = tree_sum(lt, nt)
-    var used = Float32(m)
+    var used = Float32(nt)  # statsmodels' nobs_effective: every step, for this model has no burn
     var ex = extra.unsafe_offset(b * (1 + UC_EXTRA))
     ex[unsafe_offset=0] = s2
     ex[unsafe_offset=1] = llf

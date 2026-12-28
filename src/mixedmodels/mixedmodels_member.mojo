@@ -34,13 +34,14 @@ MEMBER_OP_NEW parameters (float64 words) of a model, as core/schema/mixedmodels.
 FIT option words (MEMBER_FIT_OPTIONS, the fit's keywords; absent: the defaults below):
   GEE      [0] maxiter (60)  [1] ctol (1e-6)  [2] cov_type (0 robust, 1 naive)  [3] ddof_scale given  [4] ddof_scale
            [5] scaling_factor (1.0)  [6] start_params given  [7] its count  [8] its columns
-           [9] the scale's rule (gee_general_words.mojo GEE_SCALE_*)  [10] the scale given; start_params from word 11
+           [9] the scale's rule (gee_general_words.mojo GEE_SCALE_*)  [10] the scale given  [11] params_niter (1)
+           [12] first_dep_update (0); start_params from word 13
   MixedLM  [0] reml (1)  [1] maxiter (1000)  [2] xatol (1e-6)  [3] fatol (1e-8)  [4..6] start_params given / count /
            columns  [7..9] free  [10..12] fe_pen  [13] cov_pen (0); start_params, fe_pen and free from word 14
   MixedGLM [0] maxiter (1000)  [1] xatol (1e-6)  [2] fatol (1e-8)
 PREDICT queries (MEMBER_FAMILY_QUERY, X-less; option words from the call's keywords; outputs are RESULT blocks):
-  4 score_test (GEE with a constraint; no keyword)                         -> FAMILY+16, 1 x 3
-  1 conf_int   [0] alpha (0.05)                                            -> FAMILY+13, p x 2
+  4 score_test (GEE with a constraint; no keyword)                         -> FAMILY+16, +17, +18, each 1 x 1
+  1 conf_int   [0] alpha (0.05)  [1] cov_type (GEE: 0 the fit's, 1 robust, 2 naive)  -> FAMILY+13, p x 2
   2 cov_params (no keyword)                                                -> FAMILY+4 (cov_params_default)
   3 predict    [0..2] exog given / count / columns, [3..5] offset, [6..8] exposure, their values from word 9 in that
                order; exog None: the model's own exog, offset and exposure (the door's rule)       -> FAMILY+14, n
@@ -111,7 +112,7 @@ from mixedmodels.plan import (
     MM_NATIVE_OP_GEE_FIT, MM_NATIVE_OP_LMM_FIT, MM_NATIVE_OP_GLMM_FIT, MM_NATIVE_OP_CONF_INT, MM_NATIVE_OP_PREDICT,
     GA_LEN, GW_LEN, GA_Y, GA_X, GA_OFF, GA_CODES, GA_TIME, GA_BETA0, GA_EXPOSURE, GA_PARAMS, GA_ROBUST, GA_NAIVE,
     GA_MU, GA_RESID, GA_SCALARS, GA_COUNTS, GW_N, GW_P, GW_GROUPS, GW_FAMILY, GW_COV, GW_UPDATE_DEP, GW_MAXITER,
-    GW_DDOF, GW_HAS_TIME, GW_HAS_OFFSET, GW_HAS_EXPOSURE,
+    GW_DDOF, GW_HAS_TIME, GW_HAS_OFFSET, GW_HAS_EXPOSURE, GW_START, GW_DEP_EVERY, GW_DEP_FIRST,
     LA_LEN, LW_LEN, LA_Y, LA_X, LA_Z, LA_CODES, LA_FE, LA_COV_FE, LA_COV_RE, LA_RE, LA_FITTED, LA_RESID, LA_THETA,
     LA_SCALARS, LA_COUNTS, LW_N, LW_P, LW_Q, LW_GROUPS, LW_REML, LW_MAXITER, GLW_FAMILY,
     CA_LEN, CA_PARAMS, CA_BSE, CA_OUT, PA_LEN, PA_X, PA_OFFSET, PA_EXPOSURE, PA_PARAMS, PA_OUT, PA_BAD, PW_LEN, PW_N,
@@ -179,7 +180,9 @@ comptime _GEE_SCALING = 5
 comptime _GEE_START = 6       # given, count, columns
 comptime _GEE_SCALE_MODE = 9  # mixedmodels/gee_general_words.mojo GEE_SCALE_*
 comptime _GEE_SCALE = 10
-comptime _GEE_OPTIONS = 11
+comptime _GEE_DEP_EVERY = 11
+comptime _GEE_DEP_FIRST = 12
+comptime _GEE_OPTIONS = 13
 comptime _LMM_REML = 0
 comptime _LMM_MAXITER = 1
 comptime _LMM_XATOL = 2
@@ -235,7 +238,7 @@ comptime MM_B_GROUPS = 12
 comptime MM_B_CONF_INT = 13
 comptime MM_B_PREDICT = 14
 comptime MM_B_VCOMP = 15  # GEE: Nested's components; MixedLM: the variance components (0 columns without any)
-comptime MM_B_SCORE_TEST = 16  # GEE: the statistic, its degrees of freedom, its p-value (0 columns without a constraint)
+comptime MM_B_SCORE_TEST = 16  # GEE: the statistic; 17 its degrees of freedom, 18 its p-value (0 columns without a constraint)
 comptime MM_B_COV_TYPE = 20
 comptime MM_B_METHOD = 21
 #: `model` (decision (d): a NEW state from [kind, the NEW words]; built at its read, never in the BY_INDEX walk)
@@ -755,6 +758,9 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     words[GW_HAS_TIME] = 1 if ta.given else 0
     words[GW_HAS_OFFSET] = 1 if oa.given else 0
     words[GW_HAS_EXPOSURE] = 1 if ea.given else 0
+    words[GW_START] = 1 if family != MM_FAMILY_GAUSSIAN and not sa.given else 0
+    words[GW_DEP_EVERY] = Int(_option(call, _GEE_DEP_EVERY, 1.0))
+    words[GW_DEP_FIRST] = Int(_option(call, _GEE_DEP_FIRST, 0.0))
     var floats: List[Float64] = [ctol, scaling]
     slot[].fitted = False
     var vcomp = List[Float64]()
@@ -839,8 +845,9 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     if len(vcomp) > 0:
         var components = len(vcomp)
         _set(slot, MM_B_VCOMP, vcomp^, 1, components)
-    if len(tested) > 0:
-        _set(slot, MM_B_SCORE_TEST, tested^, 1, 3)
+    for k in range(len(tested)):  # small-loop(the score test's statistic, degrees of freedom and p-value)
+        var number: List[Float64] = [tested[k]]
+        _set(slot, MM_B_SCORE_TEST + k, number^, 1, 1)
     if counts[2] != 0:
         member_notice_add(slot[].notices, MEMBER_NOTICE_GEE_PROJECTION, Float64(counts[2]))
     var s = List[Float64](length=MM_SCALAR_COUNT, fill=0.0)
@@ -1261,7 +1268,7 @@ def _fitted_check(slot: _SlotPtr) raises:
 
 
 def _conf_int(slot: _SlotPtr, call: _CallPtr) raises:
-    """`conf_int(alpha)`: params -/+ z bse, z the normal quantile of 1 - alpha / 2 (bindings/
+    """`conf_int(alpha, cov_type)`: params -/+ z bse, z the normal quantile of 1 - alpha / 2 (bindings/
     mixedmodels_results_door.mojo `mm_conf_int`; alpha's kind and range were checked by the reader), CONF_INT on the
     route's table, into FAMILY+13."""
     _fitted_check(slot)
@@ -1275,11 +1282,18 @@ def _conf_int(slot: _SlotPtr, call: _CallPtr) raises:
     var bounds = List[Float64](length=2 * p if p > 0 else 1, fill=0.0)
     var addresses = List[Int](length=CA_LEN, fill=0)
     addresses[CA_PARAMS] = Int(slot[].blocks[MM_B_PARAMS].unsafe_ptr())
-    addresses[CA_BSE] = Int(slot[].blocks[MM_B_BSE].unsafe_ptr())
+    var which = Int(_option(call, 1, 0.0))
+    var errors = slot[].blocks[MM_B_BSE].copy()
+    if which != 0:  # the standard errors of the covariance asked, not of the one the fit chose (GEE)
+        ref cov = slot[].blocks[MM_B_COV_ROBUST if which == 1 else MM_B_COV_NAIVE]
+        for k in range(p):  # small-loop(coefficients)
+            errors[k] = sqrtd(cov[k * p + k])
+    addresses[CA_BSE] = Int(errors.unsafe_ptr())
     addresses[CA_OUT] = Int(bounds.unsafe_ptr())
     var words: List[Int] = [p]
     var floats: List[Float64] = [z]
     _ = entry_ref_call(call[].route.entry, MM_NATIVE_OP_CONF_INT, addresses, words, floats)
+    _ = len(errors)  # read through its address above
     bounds.resize(2 * p, 0.0)
     _set(slot, MM_B_CONF_INT, bounds^, p, 2)
 
@@ -1441,6 +1455,8 @@ def _walk(kind: Int) -> List[Int]:
         common.append(MM_B_COV_TYPE)
         common.append(MM_B_VCOMP)
         common.append(MM_B_SCORE_TEST)
+        common.append(MM_B_SCORE_TEST + 1)
+        common.append(MM_B_SCORE_TEST + 2)
     else:
         common.append(MM_B_COV_RE)
         common.append(MM_B_RE)

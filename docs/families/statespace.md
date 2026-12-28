@@ -58,7 +58,7 @@ None: every method is deterministic given its inputs.
   check), `ExtendedKalmanFilter` with the analytic Jacobians written out, and `UnscentedKalmanFilter` with
   `MerweScaledSigmaPoints(n, alpha=1.0, beta=2.0, kappa=0.0)` and additive noise; for the square-root forms compare to
   the covariance form of the same library.
-- statsmodels 0.14.x `UnobservedComponents(endog, level=..., seasonal=..., use_exact_diffuse=True)`: compare `llf` at
+- statsmodels 0.15.0 `UnobservedComponents(endog, level=..., seasonal=...)` (`use_exact_diffuse=True` is refused here): compare `llf` at
   statsmodels' fitted params (`loglike(params)`) to ours at the same variances (exact), then the fitted params and
   `smoothed_state` (optimizer tolerance; ours starts the smoother from an approximate diffuse prior of 1e6 x scale, as
   statsmodels' default `use_exact_diffuse=False`).

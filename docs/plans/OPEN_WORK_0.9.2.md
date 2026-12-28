@@ -198,8 +198,15 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    `LinAlgError`; T13 generator and docstrings; T10 fault arms last.
 5. scikit-learn: the 12 existing estimators that refuse parameters which change the mathematics (309 refused
    parameters; `CAPABILITY_AUDIT_2026-12-21.md`), before any new estimator.
-6. Later audits, not started: statsmodels, CatBoost and Hugging Face forms; the 208 PyTorch verify-coverage cells
-   still "not determined"; LAMB and Lion against their reference packages (not installed here).
+6. The statsmodels, arch and Hugging Face forms, and LAMB and Lion against their papers, are audited in
+   `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` (lane w1045; written, not run). Still open: its six FIXED-BY-w1049 rows
+   (`GradientBoosting` in CatBoost's names: `~/mojolearn-evidence/w1049/names_from_w1045.txt`, thirty changes); its three
+   UNCONFIRMED rows (`ExponentialSmoothing` and `ARIMA`: cuML's public index has no time-series classes now); and its seven
+   NOT BUILT rows, item by item in `~/mojolearn-evidence/w1045/not_built.txt`: `UnobservedComponents.fit`'s default optimizer
+   and missing parameters, `GEE`'s `cov_type='bias_reduced'`, `Nested`'s eigenvalue projection, `MixedLM`'s
+   gradient optimizers, `MixedLM`'s packed `params` and `bse` with the variance parameters, `GARCH`'s other means,
+   densities and powers, and `CausalLM.generate`'s end, pad and sampling defaults from the model's `generation_config.json`; the 208 PyTorch
+   verify-coverage cells "not determined".
 7. For every change: `docs/MIGRATION_0.9.2.md` (renamed, moved, changed default) and each intentional difference
    stated in the public docstring. Both documents are owed whole before the release.
 8. SpectralEmbedding sign rule (audit w674a, 2026-12-23). scikit-learn 1.9 applies `_deterministic_vector_sign_flip`
