@@ -1,0 +1,12 @@
+diff --git a/image/resample_body.mojo b/image/resample_body.mojo
+--- a/image/resample_body.mojo
++++ b/image/resample_body.mojo
+@@ -391,7 +391,7 @@
+     if order == 2:
+         return IMG_POLE_2
+     if order == 3:
+-        return IMG_POLE_3
++        return IMG_POLE_2  # SABOTAGE cov-c8-cubic-pole: the quadratic spline's pole for the cubic's, both columns
+     if order == 4:
+         return IMG_POLE_4A if k == 0 else IMG_POLE_4B
+     return IMG_POLE_5A if k == 0 else IMG_POLE_5B
