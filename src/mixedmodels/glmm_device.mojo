@@ -12,6 +12,8 @@ word. The Nelder-Mead decisions (mixedmodels/nm.mojo) are the driver loop of bot
 best point once more, the information leaves and tree, the covariances (one thread), the conditional modes (one
 thread per group), the fitted means (one thread per row), the Poisson log-factorial constant (one thread per row
 leaf, then the tree), one download. The group layout is admission (mixedmodels/gee_device.mojo's note).
+LONG GROUPS (mixedmodels/blocks.mojo THE RULE): the GLM start, the search and the information run by blocks of rows, the
+groups side by side, through mixedmodels/glmm_blocks.mojo's schedule (lane w1005a).
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
