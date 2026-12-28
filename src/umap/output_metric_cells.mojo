@@ -2,8 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """UMAP's LAYOUT UNDER A NON-EUCLIDEAN OUTPUT METRIC, THE ONE BODY: the distance and gradient of every served metric, one
-vertex of one epoch of the layout, one row of one epoch of a transform's refinement, and the start's rescale, as cells
-over typed pointers. The device kernels (umap/output_metric_device.mojo) and the CPU column
+vertex of one epoch of the layout and one row of one epoch of a transform's refinement, as cells over typed pointers. The device kernels (umap/output_metric_device.mojo) and the CPU column
 (umap/host/output_metric_host.mojo) call these and nothing else, so the two columns run the same statements in the same
 order. No device import, no allocation, no state. The metric is a COMPILE-TIME parameter, chosen once per layout: no
 edge tests it, and the euclidean layout (umap/optimizer_identical_device.mojo) does not reach this file.
@@ -20,7 +19,8 @@ its factors, its 1e-6, its clip, its q = 1 at d <= 0). The schedule of the edges
 the fold are the euclidean layout's (umap/optimizer_identical_device.mojo): one thread a vertex over the epoch's
 snapshot, edge order, the edge's move added twice, as the head of (v, u) and as the tail of the mirror edge (u, v),
 whose move of y_v is alpha times the clip of the same coefficient times the gradient of d(y_v, y_u) in y_v: the same
-call on the same words, so the same number. A draw that is v itself is skipped.
+call on the same words, so the same number. A draw that is v itself is no other row and is skipped, at every distance
+(umap-learn skips it at a distance of 0 or below, the only one most metrics give it).
 
 THE DISTANCES, with e = x - y, x the moved row; gradients by differentiation, a coordinate at a kink (e_i = 0 of an
 absolute value) taking 0 and chebyshev's largest coordinate the first of equals:
@@ -48,19 +48,31 @@ absolute value) taking 0 and chebyshev's largest coordinate the first of equals:
                      two coordinates and a variance (3 components), two variances (4), or two variances and an angle
                      (5): `_om_spherical`, `_om_diagonal`, `_om_gaussian`
 
-THREE DIFFERENCES FROM umap-learn's TABLE, each its own formula differentiated or folded more exactly: braycurtis'
-gradient holds sign(x_i + y_i) (its table takes it as 1, which is its gradient only for sums above 0); the hyperboloid's
-B - 1 is (|e|^2 - (s - t)^2) / 2, which keeps the near pairs that s t - x.y - 1 loses in float32; a gaussian's negative
-variance is read as its absolute value and the gradient carries that sign (its table writes the absolute value back
-into the row).
+THE GUARDS are umap-learn's: the 1e-6 beside a distance in a denominator; B = 1 + 1e-8 where the hyperboloid's B is not
+above 1; for gaussian_energy the 1e-8 beside det^2 in the derivatives of the variances and the angle, and a determinant
+below 1e-32 (diagonal_gaussian_energy: of 0) answered as e_0^2 + e_1^2 with the variances pushed up; 0 for the gradient
+of a coordinate whose |x_i| + |y_i| is 0, of a row of norm 0, and of a variance of exactly 0 (sign(0) = 0).
+gaussian_energy folds a row's variances to their absolute values and its angle into [-pi / 2, pi / 2] and moves the
+folded row (`om_fold`), as umap-learn does.
 
-A metric of non-negative rows (hellinger, symmetric_kl) reads a negative coordinate as NaN, as umap-learn's square root
-and logarithm do: the fit then refuses its embedding in words ("UMAP returned a non-finite embedding").
+WHERE umap-learn's GRADIENT IS NOT THE DERIVATIVE OF ITS DISTANCE, this file holds the derivative:
+  braycurtis       d = N / D gives d' = (N' - d D') / D with D' = sign(x_i + y_i); umap-learn takes D' as 1, which holds
+                   only where x_i + y_i is above 0.
+  mahalanobis      (e' V e)' = (V + V') e, so d' = ((V + V') / 2) e / d; umap-learn's V e / d is that only for a
+                   symmetric V (umap/output_metric_words.mojo `UmapOutput.even` hands the layout the symmetric part).
+  gaussian_energy  the angle that moves is the folded one, whose derivative has no further factor; umap-learn multiplies
+                   it by the sign of the cosine before the fold, the factor of the angle as it was.
+Every other gradient of its table is the derivative, and the same here. The hyperboloid's is computed another way:
+B - 1 as (|e|^2 - (s - t)^2) / 2, which is s t - x.y - 1 without the cancellation that loses near pairs in float32.
+
+ROWS THAT LEAVE A METRIC'S DOMAIN. hellinger of a pair whose products x_i y_i or X Y are negative is 0 with no
+gradient, as umap-learn's max(0, NaN) answers: the pair neither attracts nor repels. symmetric_kl of a negative ratio is
+the logarithm of a negative number: umap-learn hands back an embedding of NaN, and the fit here refuses it in words
+("UMAP returned a non-finite embedding").
 
 ORDER AND BOUNDS. Every float step is a rounded operation of core/pinned_scalar.mojo through checks/numerics.mojo, a
 sum over the coordinates in their order from zero. The loops are the vertex's row, the negative samples, and
 n_components (at most 32; squared for mahalanobis)."""
-from std.memory import bitcast
 from checks.numerics import identical_log1p
 from core.haversine_cell import as_asin, as_sin
 from core.philox4x32 import philox4x32_10
@@ -86,11 +98,11 @@ comptime OM_WIDTH = 32
 comptime OM_EPSILON = Float32(1.0e-6)
 #: log(2 pi), the energies' constant
 comptime OM_LOG_2PI = Float32(1.8378770664093453)
-#: the least B - 1 of the hyperboloid (umap-learn's 1e-8) and the least determinant of a gaussian's covariance
+#: the hyperboloid's B - 1 where B is not above 1, and the number beside a squared determinant (umap-learn's 1e-8 both)
 comptime OM_LEAST_BEND = Float32(1.0e-8)
+comptime OM_DET_EPSILON = Float32(1.0e-8)
+#: the least determinant of a gaussian's covariance
 comptime OM_LEAST_DET = Float32(1.0e-32)
-#: the side of the box a start is laid into
-comptime OM_SPAN = Float32(10.0)
 
 
 @always_inline
@@ -104,11 +116,13 @@ def _sign(v: Float32) -> Float32:
 
 
 @always_inline
-def _side(v: Float32) -> Float32:
-    """-1 below zero, else 1: the derivative of |v|, from the right at 0, so a variance of 0 still moves."""
-    if v < Float32(0.0):
-        return Float32(-1.0)
-    return Float32(1.0)
+def om_fold[METRIC: Int](mut x: Array[Float32, OM_WIDTH]):
+    """The moved row as gaussian_energy reads it: its variances' absolute values, its angle folded by the arcsine of its
+    sine. Nothing for every other metric. A second fold changes nothing."""
+    comptime if METRIC == OM_GAUSSIAN_ENERGY:
+        x[2] = pk_abs(x[2])
+        x[3] = pk_abs(x[3])
+        x[4] = as_asin(as_sin(x[4]))
 
 
 @always_inline
@@ -177,18 +191,27 @@ def _om_angle[CENTRED: Bool](x: Array[Float32, OM_WIDTH], y: Array[Float32, OM_W
 @always_inline
 def _om_hellinger(x: Array[Float32, OM_WIDTH], y: Array[Float32, OM_WIDTH], width: Int,
                   mut g: Array[Float32, OM_WIDTH]) -> Float32:
-    """hellinger: 0 between two rows of sum 0, 1 with one, no gradient there or at distance 0."""
+    """hellinger: 0 between two rows of sum 0, 1 with one, no gradient there, at distance 0, or for a pair with a
+    negative product under a root (module note ROWS THAT LEAVE A METRIC'S DOMAIN)."""
     var r = Float32(0.0)
     var lx = Float32(0.0)
     var ly = Float32(0.0)
+    var outside = False
     for c in range(width):
-        r = pk_a(r, pk_sqrt(pk_m(x[c], y[c])))
+        var both = pk_m(x[c], y[c])
+        if both < Float32(0.0):
+            outside = True
+        else:
+            r = pk_a(r, pk_sqrt(both))
         lx = pk_a(lx, x[c])
         ly = pk_a(ly, y[c])
         g[c] = Float32(0.0)
     if lx == Float32(0.0) or ly == Float32(0.0):
         return Float32(0.0) if lx == ly else Float32(1.0)
-    var norms = pk_sqrt(pk_m(lx, ly))
+    var sums = pk_m(lx, ly)
+    if outside or not (sums > Float32(0.0)):
+        return Float32(0.0)
+    var norms = pk_sqrt(sums)
     var shared = pk_q(r, norms)
     var d = pk_sqrt(pk_max(Float32(0.0), pk_s(Float32(1.0), shared)))
     if d == Float32(0.0):
@@ -275,7 +298,9 @@ def _om_hyperboloid(x: Array[Float32, OM_WIDTH], y: Array[Float32, OM_WIDTH], wi
     var s = pk_sqrt(pk_a(Float32(1.0), nx))
     var t = pk_sqrt(pk_a(Float32(1.0), ny))
     var u = pk_q(pk_s(nx, ny), pk_a(s, t))
-    var m = pk_max(OM_LEAST_BEND, pk_m(Float32(0.5), pk_s(ee, pk_m(u, u))))
+    var m = pk_m(Float32(0.5), pk_s(ee, pk_m(u, u)))
+    if m <= Float32(0.0):
+        m = OM_LEAST_BEND
     var root = pk_sqrt(pk_m(m, pk_a(m, Float32(2.0))))
     var lean = pk_q(u, s)
     for c in range(width):
@@ -287,7 +312,8 @@ def _om_hyperboloid(x: Array[Float32, OM_WIDTH], y: Array[Float32, OM_WIDTH], wi
 def _om_spherical(x: Array[Float32, OM_WIDTH], y: Array[Float32, OM_WIDTH],
                   mut g: Array[Float32, OM_WIDTH]) -> Float32:
     """spherical_gaussian_energy: with v = |x_2| + |y_2| and m = e_0^2 + e_1^2, m / (2 v) + log v + log 2 pi. Two rows of
-    variance 0: m, the variance pushed up (as the two wider energies answer a singular covariance)."""
+    variance 0: m, the variance pushed up, as the two wider energies answer a singular covariance (umap-learn divides by
+    the 0 here)."""
     var e0 = pk_s(x[0], y[0])
     var e1 = pk_s(x[1], y[1])
     var m = pk_fma(e0, e0, pk_m(e1, e1))
@@ -300,7 +326,7 @@ def _om_spherical(x: Array[Float32, OM_WIDTH], y: Array[Float32, OM_WIDTH],
     var ratio = pk_q(pk_m(Float32(0.5), m), v)
     g[0] = pk_q(e0, v)
     g[1] = pk_q(e1, v)
-    g[2] = pk_m(_side(x[2]), pk_q(pk_s(Float32(1.0), ratio), v))
+    g[2] = pk_m(_sign(x[2]), pk_q(pk_s(Float32(1.0), ratio), v))
     return pk_a(pk_a(ratio, pk_log(v)), OM_LOG_2PI)
 
 
@@ -323,41 +349,40 @@ def _om_diagonal(x: Array[Float32, OM_WIDTH], y: Array[Float32, OM_WIDTH],
     g[1] = pk_q(e1, w)
     var rv = pk_m(e0, g[0])
     var rw = pk_m(e1, g[1])
-    g[2] = pk_m(_side(x[2]), pk_q(pk_m(Float32(0.5), pk_s(Float32(1.0), rv)), v))
-    g[3] = pk_m(_side(x[3]), pk_q(pk_m(Float32(0.5), pk_s(Float32(1.0), rw)), w))
+    g[2] = pk_m(_sign(x[2]), pk_q(pk_m(Float32(0.5), pk_s(Float32(1.0), rv)), v))
+    g[3] = pk_m(_sign(x[3]), pk_q(pk_m(Float32(0.5), pk_s(Float32(1.0), rw)), w))
     var logs = pk_a(pk_log(v), pk_log(w))
     return pk_a(pk_m(Float32(0.5), pk_a(pk_a(rv, rw), logs)), OM_LOG_2PI)
 
 
 @always_inline
-def _om_turned(e00: Float32, e01: Float32, e11: Float32, s11: Float32, s12: Float32, s22: Float32, ratio: Float32,
+def _om_turned(e00: Float32, e01: Float32, e11: Float32, s11: Float32, s12: Float32, s22: Float32, m: Float32,
                det: Float32, d11: Float32, d12: Float32, d22: Float32) -> Float32:
     """The derivative of m / det + log det when the covariance (s11, s12, s22) moves by (d11, d12, d22):
-    (m' + det' (1 - m / det)) / det. `e00`, `e01`, `e11`: the products of e_0 and e_1."""
+    (m' det - m det') / (det^2 + 1e-8) + det' / det. `e00`, `e01`, `e11`: the products of e_0 and e_1."""
     var dm = pk_a(pk_s(pk_m(d22, e00), pk_m(pk_m(Float32(2.0), d12), e01)), pk_m(d11, e11))
     var ddet = pk_s(pk_a(pk_m(d11, s22), pk_m(s11, d22)), pk_m(pk_m(Float32(2.0), s12), d12))
-    return pk_q(pk_a(dm, pk_m(ddet, pk_s(Float32(1.0), ratio))), det)
+    return pk_a(pk_q(pk_s(pk_m(dm, det), pk_m(m, ddet)), pk_fma(det, det, OM_DET_EPSILON)), pk_q(ddet, det))
 
 
 @always_inline
 def _om_gaussian(x: Array[Float32, OM_WIDTH], y: Array[Float32, OM_WIDTH],
                  mut g: Array[Float32, OM_WIDTH]) -> Float32:
-    """gaussian_energy: the covariance of a row is its variances |x_2|, |x_3| turned by its angle x_4 folded into
-    [-pi / 2, pi / 2] (umap-learn's arcsin of the sine: the sine as it is, the cosine's absolute value, the
-    derivative's sign the cosine's); S the sum of the two rows' covariances, m / det S + log det S + log 2 pi with
+    """gaussian_energy, x folded (`om_fold`), y read as folded: the covariance of a row is its variances |y_2|, |y_3|
+    turned by its angle y_4 folded into [-pi / 2, pi / 2] (the arcsine of the sine: the sine as it is, the cosine's
+    absolute value); S the sum of the two rows' covariances, m / det S + log det S + log 2 pi with
     m = S_22 e_0^2 - 2 S_12 e_0 e_1 + S_11 e_1^2. A determinant below 1e-32: e_0^2 + e_1^2, the variances pushed up."""
     var e0 = pk_s(x[0], y[0])
     var e1 = pk_s(x[1], y[1])
     var e00 = pk_m(e0, e0)
     var e01 = pk_m(e0, e1)
     var e11 = pk_m(e1, e1)
-    var xw = pk_abs(x[2])
-    var xh = pk_abs(x[3])
+    var xw = x[2]
+    var xh = x[3]
     var yw = pk_abs(y[2])
     var yh = pk_abs(y[3])
     var xs = as_sin(x[4])
-    var xturn = pk_cos(x[4])
-    var xc = pk_abs(xturn)
+    var xc = pk_abs(pk_cos(x[4]))  # (the cosine of the rounded pi / 2 is a little below 0)
     var ys = as_sin(y[4])
     var yc = pk_abs(pk_cos(y[4]))
     var xcc = pk_m(xc, xc)
@@ -377,23 +402,21 @@ def _om_gaussian(x: Array[Float32, OM_WIDTH], y: Array[Float32, OM_WIDTH],
         g[4] = Float32(0.0)
         return pk_a(e00, e11)
     var m = pk_a(pk_s(pk_m(s22, e00), pk_m(pk_m(Float32(2.0), s12), e01)), pk_m(s11, e11))
-    var ratio = pk_q(m, det)
     g[0] = pk_q(pk_m(Float32(2.0), pk_s(pk_m(s22, e0), pk_m(s12, e1))), det)
     g[1] = pk_q(pk_m(Float32(2.0), pk_s(pk_m(s11, e1), pk_m(s12, e0))), det)
     var turn = pk_m(pk_s(xw, xh), pk_m(Float32(2.0), xsc))
-    g[2] = pk_m(_side(x[2]), _om_turned(e00, e01, e11, s11, s12, s22, ratio, det, xcc, xsc, xss))
-    g[3] = pk_m(_side(x[3]), _om_turned(e00, e01, e11, s11, s12, s22, ratio, det, xss, -xsc, xcc))
-    g[4] = pk_m(_sign(xturn), _om_turned(e00, e01, e11, s11, s12, s22, ratio, det, -turn,
-                                         pk_m(pk_s(xw, xh), pk_s(xcc, xss)), turn))
-    return pk_a(pk_a(ratio, pk_log(det)), OM_LOG_2PI)
+    g[2] = _om_turned(e00, e01, e11, s11, s12, s22, m, det, xcc, xsc, xss)
+    g[3] = _om_turned(e00, e01, e11, s11, s12, s22, m, det, xss, -xsc, xcc)
+    g[4] = _om_turned(e00, e01, e11, s11, s12, s22, m, det, -turn, pk_m(pk_s(xw, xh), pk_s(xcc, xss)), turn)
+    return pk_a(pk_a(pk_q(m, det), pk_log(det)), OM_LOG_2PI)
 
 
 @always_inline
 def om_pair[METRIC: Int](x: Array[Float32, OM_WIDTH], y: Array[Float32, OM_WIDTH], width: Int, arg: Float32,
                          root: Float32, slope: Float32, vals: OM_F32P,
                          mut g: Array[Float32, OM_WIDTH]) -> Float32:
-    """THE DISTANCE of the rows x and y (`width` coordinates) under METRIC, and its gradient in x into g (module note).
-    `arg`, `root`, `slope`, `vals`: umap/output_metric_words.mojo `UmapOutput`."""
+    """THE DISTANCE of the rows x (folded: `om_fold`) and y (`width` coordinates) under METRIC, and its gradient in x
+    into g (module note). `arg`, `root`, `slope`, `vals`: umap/output_metric_words.mojo `UmapOutput`."""
     var d = Float32(0.0)
     comptime if METRIC == OM_MANHATTAN:
         for c in range(width):
@@ -529,6 +552,7 @@ def om_epoch_vertex[METRIC: Int](source: OM_F32P, offsets: OM_U32P, tails: OM_U3
     var acc = Array[Float32, OM_WIDTH](fill=Float32(0.0))
     for c in range(width):
         x[c] = source.unsafe_load(v * width + c)
+    om_fold[METRIC](x)
     for e in range(Int(offsets.unsafe_load(v)), Int(offsets.unsafe_load(v + 1))):  # v's row, in edge order
         var s = scaled.unsafe_load(e)
         if Int(next_f * s) <= Int(epoch_f * s):
@@ -589,6 +613,7 @@ def om_refine_row[METRIC: Int](rp: TR_F32P, ep: TR_F32P, ip: TR_U32P, sp: TR_U64
                 other = tr_draw(seed, draw_epoch, edge_key, slot, n_train)
             for c in range(comps):
                 y[c] = ep.unsafe_load(other * comps + c)
+            om_fold[METRIC](x)  # (the row has moved since the last pair)
             var d = om_pair[METRIC](x, y, comps, arg, root, slope, vals, g)
             if not tr_finite(d):
                 return TR_REFINE_DISTANCE
@@ -600,27 +625,3 @@ def om_refine_row[METRIC: Int](rp: TR_F32P, ep: TR_F32P, ip: TR_U32P, sp: TR_U64
     for c in range(comps):
         rp.unsafe_store(row * comps + c, x[c])
     return TR_OK
-
-
-@always_inline
-def om_order(v: Float32) -> Int32:
-    """An Int32 in the order of the float (its own inverse through `om_ordered`), for an order-free integer minimum
-    and maximum: the word itself from 0 up, its magnitude bits inverted below."""
-    var bits = bitcast[DType.int32](v)
-    return bits ^ ((bits >> Int32(31)) & Int32(0x7FFFFFFF))
-
-
-@always_inline
-def om_ordered(word: Int32) -> Float32:
-    """The float of an `om_order` word."""
-    return bitcast[DType.float32](word ^ ((word >> Int32(31)) & Int32(0x7FFFFFFF)))
-
-
-@always_inline
-def om_rescaled(v: Float32, lo: Float32, hi: Float32) -> Float32:
-    """A start's coordinate laid into [0, 10] by its column's least and greatest: 10 (v - lo) / (hi - lo), 0 in a
-    column of one value (umap-learn's `simplicial_set_embedding`)."""
-    var span = pk_s(hi, lo)
-    if not (span > Float32(0.0)):
-        return Float32(0.0)
-    return pk_q(pk_m(OM_SPAN, pk_s(v, lo)), span)
