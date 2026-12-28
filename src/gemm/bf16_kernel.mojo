@@ -7,7 +7,7 @@ Reached two ways:
 
   linalg.matmul_bf16      gemm/checks/gemm_lowbit.mojo `identical_gemm_bf16w_fused_into`: a float32 left operand
   operand_format='bfloat16' of the multi-layer perceptron
-                          gemm/operand_device.mojo `fp8_gemm_enqueue`: both operands bfloat16
+                          gemm/operand_device.mojo `operand_gemm_enqueue`: both operands bfloat16
 
 It was `identical_gemm_bf16w_flat_kernel` of gemm/checks/gemm_lowbit.mojo; the cell is gemm/fold_cell.mojo's, the same
 statements. This file knows no other reduced format, so the units of the float32 product that hold linalg.matmul_bf16
