@@ -71,7 +71,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_IGNORES_Y, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
+    MEMBER_EXPORT_OWN, MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
 from core.member_convert import member_convert
 from core.cluster_member_words import member_words_take_f32
@@ -324,11 +324,7 @@ def _f32_table(values: List[Float64]) -> List[Float32]:
     return out^
 
 
-def _options(call: _Call) -> Int:
-    """The call's option word count (0: no keyword was given)."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0:
-        return 0
-    return call[].param_count
+from core.member_call_words import member_option_count as _options
 
 
 def _whole_x(call: _Call, est: String) raises:

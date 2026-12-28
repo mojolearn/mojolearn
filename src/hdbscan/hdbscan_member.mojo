@@ -887,12 +887,7 @@ def _query_entry(call: _Call) raises -> NativeDescriptorCall:
     return call[].route.second.call
 
 
-def _option(call: _Call, k: Int, default: Float64) -> Float64:
-    """Option word `k` of a query (its keywords, packed by the schema: MEMBER_FIT_OPTIONS), else `default` (a call
-    given no keyword)."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and k < call[].param_count:
-        return _Words(unsafe_from_address=call[].params)[unsafe_offset=k]
-    return default
+from core.member_call_words import member_option as _option
 
 
 def _device_check(slot: _Slot, call: _Call, method: String, word: Float64) raises:

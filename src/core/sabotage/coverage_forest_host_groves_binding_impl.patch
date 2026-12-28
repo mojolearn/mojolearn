@@ -17,8 +17,8 @@
 +    return bitcast[DType.float32](bits + UInt32(1))
  
  
- def _i32_ptr(address: Int) raises -> MutPointer[Int32, MutUntrackedOrigin]:
-@@ -41,7 +52,7 @@
+ from ensemble.resident_address_words import resident_f32_ptr as _f32_ptr, resident_i32_ptr as _i32_ptr
+@@ -32,7 +43,7 @@
          thresholds.append(tp[unsafe_offset=i])
          left.append(lp[unsafe_offset=i])
      for i in range(nodes * outputs):

@@ -12,6 +12,7 @@ A LEAF: it imports the body and the split, and no linear algebra beside them. St
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from gemm.f64_cells import f64_cell, f64_gemm_check, f64_strides
+from gemm.host.address_words import gemm_words_at
 
 comptime _U64P = MutPointer[UInt64, MutUntrackedOrigin]
 
@@ -20,9 +21,7 @@ comptime _STEP_WORK = 6
 
 
 def _words(address: Int) raises -> _U64P:
-    if address == 0:
-        raise Error("mojolearn: null buffer address")
-    return _U64P(unsafe_from_address=address)
+    return gemm_words_at[DType.uint64](address)
 
 
 def f64_gemm_host_run(c_at: Int, a_at: Int, b_at: Int, m: Int, n: Int, k: Int, op: Int) raises:

@@ -25,6 +25,7 @@ THE FIXED-ORDER DESIGN
 """
 
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt
+from core.splitmix64 import mix31_pair
 from x_ann.ivf_pq_core import F32P, I32P, ivf_row_removed, pq_inf, pq_insert, pq_next_probe
 
 
@@ -35,11 +36,7 @@ def rq_sign(seed: Int, j: Int) -> Bool:
     # so a random_state outside [-2^31, 2^31) hashed other words on the CPU column than on the GPU columns. Bits
     # change for those seeds and for negative seeds (no longer sign-extended), every column together.
     var s = UInt64(seed) & UInt64(0xFFFFFFFF)
-    var h = s * UInt64(0x9E3779B97F4A7C15) + UInt64(j) * UInt64(0xBF58476D1CE4E5B9)
-    h = h ^ (h >> 31)
-    h = h * UInt64(0x94D049BB133111EB)
-    h = h ^ (h >> 29)
-    return (h & UInt64(1)) == UInt64(1)
+    return (mix31_pair(s, UInt64(j)) & UInt64(1)) == UInt64(1)
 
 
 def rq_scale(D: Int) -> Float32:

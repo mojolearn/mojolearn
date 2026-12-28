@@ -90,7 +90,7 @@ from core.member_abi import (
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_TRANSFORM, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_TRANSFORM,
     MEMBER_CAN_STEPS, MEMBER_CAN_MULTI_OUTPUT, MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY,
     MEMBER_VALUES_GIVEN, MEMBER_HOME_HOST, member_call_from_spans, member_unsupported, member_dtype_bytes,
 )
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core10 (item 5)
@@ -729,11 +729,7 @@ def _seg(slot: _SlotP) -> Bool:
     return loss == SEQ_LOSS_DICE or loss == SEQ_LOSS_DICE_CE
 
 
-def _options(call: _CallP) -> Tuple[Int, Int]:
-    """The call's option words (address, count): MEMBER_FIT_OPTIONS's, or none."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0:
-        return (call[].params, call[].param_count)
-    return (0, 0)
+from core.member_call_words import member_option_span as _options
 
 
 def _npy_num(dtype: Int) -> Int:

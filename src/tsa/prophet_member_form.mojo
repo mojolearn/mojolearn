@@ -88,7 +88,7 @@ from core.member_abi import (
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_FORECAST,
     MEMBER_GIL_FREE, MEMBER_X_AS_GIVEN, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
-    MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
+    MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS,
     member_call_from_spans, member_unsupported,
 )
 # lane w19-core: the state walk (export by index, import) through the walk's common part
@@ -258,23 +258,7 @@ def _free(handle: Int) raises:
 # ---------------------------------------------------------------- shared readings
 
 
-def _options(call: _CallP) -> Int:
-    """The number of this call's option words (MEMBER_FIT_OPTIONS), 0 when it carries none."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params:
-        return 0
-    return call[].param_count
-
-
-@always_inline
-def _option(call: _CallP, k: Int) -> Float64:
-    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=k]
-
-
-def _query(call: _CallP) -> Int:
-    """The PREDICT query of this call (MEMBER_FAMILY_QUERY: `call.block`), 0 none."""
-    if (call[].flags & MEMBER_FAMILY_QUERY) == 0:
-        return 0
-    return call[].block
+from core.member_call_words import member_option_at as _option, member_option_count as _options, member_query as _query
 
 
 def _whole(call: _CallP) raises:

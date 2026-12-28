@@ -217,29 +217,9 @@ def _free(handle: Int, call: _CallP) raises:
 # ---------------------------------------------------------------- readings
 
 
-def _options(call: _CallP) -> Int:
-    """The number of this call's option words (MEMBER_FIT_OPTIONS), 0 when it carries none."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params:
-        return 0
-    return call[].param_count
-
-
-@always_inline
-def _option(call: _CallP, k: Int) -> Float64:
-    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=k]
-
-
-def _option_int(call: _CallP, k: Int, default: Int) -> Int:
-    """Option word k as Python's int (the schema truncated it), or `default` when the call carries no options."""
-    if _options(call) <= k:
-        return default
-    return Int(_option(call, k))
-
-
-def _query(call: _CallP) -> Int:
-    if (call[].flags & MEMBER_FAMILY_QUERY) == 0:
-        return 0
-    return call[].block
+from core.member_call_words import (
+    member_option_at as _option, member_option_count as _options, member_option_int as _option_int, member_query as _query,
+)
 
 
 def _no_attribute(name: String) -> String:

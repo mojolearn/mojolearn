@@ -4,7 +4,7 @@
 # Hand-maintained (its generator was deleted 2026-12-03). The GPU driver of every op: host_ops.mojo is the
 # CPU column over the SAME items (x_neighbors/items.mojo) in the same order; change both together.
 """The neighbors lane's GPU drivers: one GPU thread per item of x_neighbors/items.mojo."""
-from max.gpu import block_idx, block_dim, thread_idx
+from core.launch_words import launch_tid as _tid
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST
@@ -32,11 +32,6 @@ def xn_ctx() raises -> DeviceContext:
     # it does not consult a newly bound thread plan or create per-call contexts.
     var plan = DevicePlan("", 1, 0, List[Int](), False)
     return process_ctx[_CTX_NAME](plan)
-
-
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
 def _grid(count: Int) -> Int:

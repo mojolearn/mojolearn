@@ -703,15 +703,7 @@ struct _Candidate(Copyable, Movable):
         self.picks = picks^
 
 
-def _byte_less(a: String, b: String) -> Bool:
-    """Python's `a < b` of two str keys: code-point order, which is the UTF-8 byte order."""
-    var x = a.as_bytes()
-    var y = b.as_bytes()
-    var n = min(len(x), len(y))
-    for i in range(n):  # small-loop(the bytes of two parameter names)
-        if x[i] != y[i]:
-            return x[i] < y[i]
-    return len(x) < len(y)
+from core.lent_text import text_before as _byte_less  # Python's `a < b` of two str keys
 
 
 def _grid_candidates(record: MemberSchemaRecord) raises -> List[_Candidate]:

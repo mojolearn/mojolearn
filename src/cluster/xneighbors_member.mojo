@@ -2083,12 +2083,7 @@ def _slot_finite(call: _CallPtr, estimator: String) raises:
         admitted_finite_refuse(1, estimator)
 
 
-def _lof_opt(call: _CallPtr, at: Int, default: Float64) -> Float64:
-    """Option word `at` of this call's method keywords (MEMBER_FIT_OPTIONS: the schema packed every keyword of the
-    method), else `default`."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or at >= call[].param_count:
-        return default
-    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=at]
+from core.member_call_words import member_option as _lof_opt
 
 
 # THE METRIC'S SEARCH (lane w849): LocalOutlierFactor under any metric but the euclidean distance (metric, p,
@@ -4066,9 +4061,7 @@ def _graph_history(call: _CallPtr) -> Int:
     """store_history of PageRank / Louvain / Leiden (lane w530-t11b): the GRAPH member (cluster/graph_member.mojo
     `_inner_fit`) hands the address of ITS state's core FitHistory as this FIT's one option word
     (MEMBER_FIT_OPTIONS); 0 (no option words: every other caller) keeps none. Read once per fit."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count < 1:
-        return 0
-    return Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
+    return Int(_lof_opt(call, 0, 0.0))
 
 
 def _pr_fit(slot: _SlotPtr, call: _CallPtr) raises:

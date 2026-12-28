@@ -32,7 +32,7 @@ from x_prep.scorecard_mlogit import (
     sc_mlogit_units, sc_mlogit_factor_unit, sc_mlogit_leverage_unit,
 )
 from x_prep.scorecard import (
-    ScF, ScI, ScU, SCQ_WORDS, SCQF_WORDS, SC_METRIC_SCORE, SC_METRIC_INDICES, SC_COV_NONROBUST, SC_KS_OI, SC_KS_OF, SC_LOGIT_ROW,
+    sc_f32 as _f, sc_i32 as _i, ScF, ScI, ScU, SCQ_WORDS, SCQF_WORDS, SC_METRIC_SCORE, SC_METRIC_INDICES, SC_COV_NONROBUST, SC_KS_OI, SC_KS_OF, SC_LOGIT_ROW,
     SC_LOGIT_SCALARS, sc_rows, sc_oi_stride, sc_of_stride, sc_wi_stride, sc_wf_stride, sc_bin_fit_sorted, sc_apply_unit,
     sc_score_unit, sc_points_scale_unit, sc_points_unit, sc_psi_expected, sc_psi_actual_count, sc_psi_finish,
     sc_psi_oi_stride, sc_psi_of_stride, sc_ks_unit,
@@ -57,16 +57,6 @@ from core.launch_words import launch_tid as _tid
 def _grid(total: Int) -> Int:
     var g = (total + SC_TPB - 1) // SC_TPB
     return g if g > 0 else 1
-
-
-@always_inline
-def _f(address: Int) -> ScF:
-    return ScF(unsafe_from_address=address)
-
-
-@always_inline
-def _i(address: Int) -> ScI:
-    return ScI(unsafe_from_address=address)
 
 
 def _x_in(ctx: DeviceContext, word: Int, count: Int) raises -> DeviceBuffer[DType.float32]:

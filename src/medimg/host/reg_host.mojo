@@ -14,7 +14,7 @@ and voxels for the Gaussian.
 from std.math import ceildiv
 
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work
+from medimg.host.host_words import mi_f32 as _f, mi_i32 as _i, mi_tasks as _tasks
 from image.resample_body import (
     ImgF32Ptr, ImgI32Ptr, IMG_MODE_NEAREST, IMG_FMODE_NEAREST, img_add, img_gather_point, img_correlate_point,
 )
@@ -41,16 +41,6 @@ from medimg.plan import (
 
 
 @always_inline
-def _f(addr: Int) -> MiF32Ptr:
-    return MiF32Ptr(unsafe_from_address=addr)
-
-
-@always_inline
-def _i(addr: Int) -> ImgI32Ptr:
-    return ImgI32Ptr(unsafe_from_address=addr)
-
-
-@always_inline
 def _af(l: List[Float32]) -> Int:
     return Int(l.unsafe_ptr())
 
@@ -58,10 +48,6 @@ def _af(l: List[Float32]) -> Int:
 @always_inline
 def _ai(l: List[Int32]) -> Int:
     return Int(l.unsafe_ptr())
-
-
-def _tasks(n: Int, cost: Int) -> Int:
-    return host_predict_task_count_work(n, n * max(cost, 1))
 
 
 def _grad_host(src: Int, dst: Int, n: Int, rank: Int, d0: Int, d1: Int, d2: Int):

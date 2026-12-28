@@ -15,10 +15,9 @@ optimizer's first STATE_PUT and freed by RELEASE).
 THE BLOCK STORE: one SharedSlot (`_STORE`, named per numeric tier), its lock held for the whole phase (a block's index
 is stable only under it). SECOND BINARY: by name, never moved (core/shared_slot.mojo THE RULE).
 """
-from std.atomic import Atomic, Ordering
 from std.memory import bitcast, unsafe_memcpy
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from sequence.ops import FP, OPT_ADAMW
 from training.host.amsgrad_host import amsgrad_host_rows
 from sequence.exec import HostExec
@@ -29,6 +28,11 @@ from sequence.model_live_step import (
     LiveRequest, LiveBufs, live_pack, live_clip, live_update, live_adafactor_rows_cols, live_clip_table,
     live_lamb_tables,
 )
+from sequence.model_live_blocks import (  # the block's buffers in order, its search and its addresses: both columns'
+    LiveBlocks, live_block_bufs, live_block_find, _B_G, _B_S1, _B_S2, _B_S3, _B_PF, _B_CLIP_NODES, _B_CELL, _B_AMP,
+    _B_LAMB_U, _B_LAMB_TAB, _B_LAMB_A, _B_LAMB_B, _B_LAMB_NRM, _B_LAMB_RATIO, _B_LAMB_SCAL, _B_AF_U, _B_AF_SC,
+    _B_AF_PARTS, _B_CLIP_TAB, _BUFFERS,
+)
 from sequence.module_params_words import (
     LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_PHASE_STEP, LIVE_PHASE_GRADS_UP, LIVE_PHASE_GRADS_DOWN,
     LIVE_PHASE_STATE_GET, LIVE_PHASE_STATE_PUT, LIVE_PHASE_RELEASE, LIVE_FORM_LAMB,
@@ -36,28 +40,6 @@ from sequence.module_params_words import (
     LS_M_PARAMS,
     LS_M_GRAD, LIVE_A_FOUND, LIVE_A_NORM, LIVE_A_COEF,
 )
-
-# the block's buffers (sequence/model_live_device.mojo's order)
-comptime _B_G = 0
-comptime _B_S1 = 1
-comptime _B_S2 = 2
-comptime _B_S3 = 3
-comptime _B_PF = 4
-comptime _B_CLIP_NODES = 5
-comptime _B_CELL = 6
-comptime _B_AMP = 7
-comptime _B_LAMB_U = 8
-comptime _B_LAMB_TAB = 9
-comptime _B_LAMB_A = 10
-comptime _B_LAMB_B = 11
-comptime _B_LAMB_NRM = 12
-comptime _B_LAMB_RATIO = 13
-comptime _B_LAMB_SCAL = 14
-comptime _B_AF_U = 15
-comptime _B_AF_SC = 16
-comptime _B_AF_PARTS = 17
-comptime _B_CLIP_TAB = 18
-comptime _BUFFERS = 19
 
 comptime _I64W = MutPointer[Int64, MutUntrackedOrigin]
 comptime _F32W = MutPointer[Float32, MutUntrackedOrigin]
@@ -70,7 +52,7 @@ def _pcopy(dst: FP, src: FP, n: Int):
         unsafe_memcpy(dest=dst, src=src, count=n)
 
 
-struct _LiveHostStore(Defaultable, Movable):
+struct _LiveHostStore(Defaultable, LiveBlocks, Movable):
     var keys: List[Int]
     var ns: List[Int]
     var forms: List[Int]
@@ -90,6 +72,18 @@ struct _LiveHostStore(Defaultable, Movable):
         self.bufs = List[List[Float32]]()
         self.lock = List[Int64](length=1, fill=Int64(0))
 
+    @always_inline
+    def block_address(self, i: Int, k: Int) -> Int:
+        return Int(self.bufs[i * _BUFFERS + k].unsafe_ptr())
+
+    @always_inline
+    def block_clip(self, i: Int) -> ClipPlan:
+        return self.clips[i]
+
+    @always_inline
+    def block_lamb_at(self, i: Int) -> Int:
+        return Int(self.lamb_at[i].unsafe_ptr())
+
 
 comptime _LIVE_HOST_STORE_NAME = (
     "MojolearnSequentialLiveHostBlocksIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
@@ -103,32 +97,14 @@ def _store() raises -> _StoreP:
     return _STORE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _lock(store: _StoreP):
-    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the store's lock word (held for one phase)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
-
-
-def _unlock(store: _StoreP):
-    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
-
-
-def _find_locked(store: _StoreP, key: Int) -> Int:
-    for i in range(len(store[].keys)):  # driver-loop: over the kept blocks (one an optimizer bound to a model)
-        if store[].keys[i] == key:
-            return i
-    return -1
+@always_inline
+def _lock_word(store: _StoreP) -> _I64W:
+    return rebind[_I64W](store[].lock.unsafe_ptr())
 
 
 @always_inline
 def _addr(store: _StoreP, i: Int, k: Int) -> Int:
-    return Int(store[].bufs[i * _BUFFERS + k].unsafe_ptr())
+    return store[].block_address(i, k)
 
 
 @always_inline
@@ -208,32 +184,6 @@ def _free_locked(store: _StoreP, i: Int):
         _ = store[].bufs.pop(i * _BUFFERS)
 
 
-def _bufs_of(store: _StoreP, i: Int) -> LiveBufs:
-    var b = LiveBufs()
-    b.G = _addr(store, i, _B_G)
-    # (sequence/model_live_device.mojo `_bufs_of`: every slot the kinds read is sized by LS_SLOTS)
-    b.S1 = _addr(store, i, _B_S1)
-    b.S2 = _addr(store, i, _B_S2)
-    b.S3 = _addr(store, i, _B_S3)
-    b.clip_nodes = _addr(store, i, _B_CLIP_NODES)
-    b.clip_tab = _addr(store, i, _B_CLIP_TAB)
-    b.clip = store[].clips[i]
-    b.cell = _addr(store, i, _B_CELL)
-    b.amp = _addr(store, i, _B_AMP)
-    b.lamb_U = _addr(store, i, _B_LAMB_U)
-    b.lamb_tab = _addr(store, i, _B_LAMB_TAB)
-    b.lamb_a = _addr(store, i, _B_LAMB_A)
-    b.lamb_b = _addr(store, i, _B_LAMB_B)
-    b.lamb_nrm = _addr(store, i, _B_LAMB_NRM)
-    b.lamb_ratio = _addr(store, i, _B_LAMB_RATIO)
-    b.lamb_scal = _addr(store, i, _B_LAMB_SCAL)
-    b.lamb_at = Int(store[].lamb_at[i].unsafe_ptr())  # host words the store keeps (the lock is held for the step)
-    b.af_U = _addr(store, i, _B_AF_U)
-    b.af_scales = _addr(store, i, _B_AF_SC)
-    b.af_parts = _addr(store, i, _B_AF_PARTS)
-    return b
-
-
 def _grads_copy(req: LiveRequest, G: Int, into_block: Bool):
     """The models' host gradients and the block's gradient at G, run by run (host copies)."""
     if req.packed():
@@ -286,7 +236,7 @@ def _step_locked(store: _StoreP, i: Int, req: LiveRequest, answer: Int) raises:
     """One step: the gradient (in place, or into the block when packed), the clip, the update, the packed words back
     (sequence/model_live_device.mojo `_step_locked`'s order, on the host executor)."""
     var ex = HostExec()
-    var b = _bufs_of(store, i)
+    var b = live_block_bufs(store[], i)
     var n = req.n()
     var packed = req.packed()
     var grad = req.grad()
@@ -341,9 +291,9 @@ def model_live_host(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises
     req.set_model(0, LS_M_PARAMS, addresses[unsafe_offset=1])  # the calling model's params_, stepped in place
     var phase = req.phase()
     var store = _store()
-    _lock(store)
+    shared_slot_lock(_lock_word(store))
     try:
-        var i = _find_locked(store, req.key())
+        var i = live_block_find(store[].keys, req.key())
         if phase == LIVE_PHASE_RELEASE:
             if i >= 0:
                 _free_locked(store, i)
@@ -368,7 +318,7 @@ def model_live_host(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises
             else:
                 raise Error("RuntimeError: mojolearn core: unknown bound optimizer phase " + String(phase))
     except error:
-        _unlock(store)
+        shared_slot_unlock(_lock_word(store))
         raise error^
-    _unlock(store)
+    shared_slot_unlock(_lock_word(store))
     return 0

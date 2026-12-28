@@ -1052,14 +1052,7 @@ def _hex64(text: String) -> Bool:
     return True
 
 
-def _less(a: String, b: String) -> Bool:
-    """Code-point order (Python's sorted of str keys)."""
-    var x = a.as_bytes()
-    var y = b.as_bytes()
-    for i in range(min(len(x), len(y))):  # small-loop(the bytes of two short keys)
-        if x[i] != y[i]:
-            return x[i] < y[i]
-    return len(x) < len(y)
+from core.lent_text import text_before as _less  # Python's sorted of str keys
 
 
 def cross_worker_expected(mut w: CrossWorkerState, text: String) raises:

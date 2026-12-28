@@ -31,11 +31,9 @@ before it wrote. The host reads `st` once per OCSVM_CHUNK iterations, the
 convergence check."""
 from max.gpu import block_idx, thread_idx
 from std.memory import bitcast, stack_allocation
-from std.sys import llvm_intrinsic
-from std.sys.info import is_apple_gpu
+from core.block_barrier import team_barrier as _xn_barrier  # orders device memory too
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
-from max.gpu.sync import barrier
 
 from x_neighbors.items import (
     FP, IP, _add, _sub, xn_fold_blocks, ocsvm_g0, ocsvm_obj, ocsvm_pair, ocsvm_g_step,
@@ -93,15 +91,6 @@ comptime S_GO = 2
 comptime S_PI = 3
 comptime S_PJ = 4
 comptime S_LEN = 8
-
-
-@always_inline
-def _xn_barrier():
-    comptime if is_apple_gpu():
-        # orders device memory too (x_linear/team.mojo `team_barrier`)
-        llvm_intrinsic["llvm.air.wg.barrier", NoneType](Int32(3), Int32(1))
-    else:
-        barrier()
 
 
 @always_inline

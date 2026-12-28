@@ -4,16 +4,7 @@
 from ensemble.forest_host_groves import HostGroveForest
 
 
-def _i32_ptr(address: Int) raises -> MutPointer[Int32, MutUntrackedOrigin]:
-    if address == 0:
-        raise Error("null resident forest Int32 pointer")
-    return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)
-
-
-def _f32_ptr(address: Int) raises -> MutPointer[Float32, MutUntrackedOrigin]:
-    if address == 0:
-        raise Error("null resident forest Float32 pointer")
-    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
+from ensemble.resident_address_words import resident_f32_ptr as _f32_ptr, resident_i32_ptr as _i32_ptr
 
 
 def host_grove_forest_from(

@@ -45,6 +45,21 @@ def xcnn_batchnorm_words(p: List[Int]) raises -> List[Int32]:
     return out^
 
 
+def xcnn_adaptive_words(p: List[Int]) raises -> Tuple[List[Int32], Int]:
+    """The adaptive pooling's [N, C, H, W, OH, OW] and its kind."""
+    xcnn_need(p, 7, "adaptive pool")
+    var prm = List[Int32]()
+    for k in range(6):  # small-loop(the six adaptive pool shape words)
+        var v = p[k]
+        if v <= 0:
+            raise Error("x_cnn adaptive pool: positive N, C, H, W, OH, OW required")
+        prm.append(Int32(v))
+    var kind = p[6]
+    if kind < 0 or kind > 3:
+        raise Error("x_cnn adaptive pool: kind in 0..3")
+    return (prm^, kind)
+
+
 def xcnn_float_words(address: Int, count: Int) raises -> List[Float64]:
     if count < 0 or (count > 0 and address == 0):
         raise Error("native descriptor: null or invalid scalar span")

@@ -46,16 +46,11 @@ comptime _INT_STEP_WORK = 6
 
 
 def _bytes(address: Int) raises -> _U8P:
-    if address == 0:
-        raise Error("mojolearn: null buffer address")
-    return _U8P(unsafe_from_address=address)
+    return _operand[DType.uint8](address)
 
 
-def _operand[T: DType](address: Int) raises -> MutPointer[Scalar[T], MutUntrackedOrigin]:
-    """An operand's words in their own storage type: uint8 codes, or the uint32 words of float32 numbers."""
-    if address == 0:
-        raise Error("mojolearn: null buffer address")
-    return MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=address)
+# an operand's words in their own storage type: uint8 codes, or the uint32 words of float32 numbers
+from gemm.host.address_words import gemm_words_at as _operand
 
 
 def fp8_gemm_host_run[KA: Int, KB: Int, TA: DType, TB: DType](

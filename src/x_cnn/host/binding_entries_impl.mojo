@@ -14,7 +14,6 @@ from std.memory import unsafe_memcpy
 
 from core.hostptr import read_i32
 from x_cnn.ops import CP_N, CP_C, CP_H, CP_W, CP_OC, CP_KH, CP_KW, CP_OH, CP_OW
-from x_cnn.ops import PP_N, PP_C, PP_H, PP_W, PP_OH, PP_OW
 from x_cnn.ops import FP, IP
 
 
@@ -28,11 +27,6 @@ def out_f32(p: FP, n: Int):
     a result."""
     _ = p
     _ = n
-
-
-def pool_counts(prm: List[Int32]) -> Tuple[Int, Int]:
-    var nc = Int(prm[PP_N]) * Int(prm[PP_C])
-    return (nc * Int(prm[PP_H]) * Int(prm[PP_W]), nc * Int(prm[PP_OH]) * Int(prm[PP_OW]))
 
 
 def check_labels_below(py_: IP, n: Int, k: Int) raises:

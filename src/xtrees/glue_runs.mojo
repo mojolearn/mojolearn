@@ -380,10 +380,7 @@ def _strided(total: Int, stride: Int, off: Int, n: Int, who: String) raises:
         raise Error(who + ": stride or offset out of range")
 
 
-def _i64_ptr(addr: Int) raises -> MutPointer[Int64, MutUntrackedOrigin]:
-    if addr == 0:
-        raise Error("mojolearn: null int64 buffer address")
-    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr)
+from core.hostptr_wide import i64_ptr as _i64_ptr
 
 
 def log64_run(c: XtCall) raises -> Int:

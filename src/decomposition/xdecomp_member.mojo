@@ -3328,12 +3328,7 @@ def _error_norm_mcd(slot: _Slot, call: _Call) raises:
                                       _mcd_option(call, 1, 1.0) != 0.0, _mcd_option(call, 2, 1.0) != 0.0)
 
 
-def _mcd_option(call: _Call, k: Int, default: Float64) -> Float64:
-    """Option word k of this call (MEMBER_FIT_OPTIONS on a non-fit call: the method's keyword options), else the
-    method's default (covariance/covariance_member.mojo `_option`'s rule)."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count <= k or not call[].params:
-        return default
-    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=k]
+from core.member_call_words import member_option as _mcd_option  # the method's keyword options, else its default
 
 
 def _derived_mcd(slot: _Slot, call: _Call) raises:

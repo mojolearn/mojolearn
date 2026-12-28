@@ -12,6 +12,7 @@ linear algebra with it. State: none."""
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.hostptr import u32_ptr
+from gemm.host.address_words import gemm_words_at
 from gemm.mx_cells import (
     MX_BLOCK, MX_E2M1, MX_E4M3, MX_E5M2, mx_blocks, mx_code_bytes, mx_limit, mx_pack_block, mx_request_check, mx_unpack_at,
 )
@@ -25,9 +26,7 @@ comptime _UNPACK_WORK = 18
 
 
 def _bytes(address: Int) raises -> _U8P:
-    if address == 0:
-        raise Error("mojolearn: null buffer address")
-    return _U8P(unsafe_from_address=address)
+    return gemm_words_at[DType.uint8](address)
 
 
 def mx_pack_host_run[ELEMENT: Int](

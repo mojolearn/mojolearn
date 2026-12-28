@@ -7,15 +7,15 @@ DEVIATION 6108 (THE RNG MAPPING). scikit-learn draws its shuffles from
 numpy's Mersenne Twister (`rng.permutation`, `rng.shuffle`, `rng.choice`),
 whose stream no GPU reproduces. Here every permutation is the SORT of the
 row indices by a counter-based key, `splitmix_pair(i, salt)` from
-checks/fixture_rng.mojo, ties (none in practice: the key is a bijection of
+core/splitmix64.mojo, ties (none in practice: the key is a bijection of
 i for a fixed salt) broken by the index. The permutation is a pure function
 of (n, salt) on every column; the Python side derives `salt` from the
 caller's `random_state` and the draw's position in the splitter's sequence.
 A heapsort gives the same answer as any correct sort of a strict order.
 """
 from x_metrics.common import FP, IP, p, ld, ldi, ldu, sti, stu
-from checks.fixture_rng import splitmix_pair, splitmix64_finalizer, GOLDEN64
 from checks.numerics import identical_log
+from core.splitmix64 import GOLDEN64, splitmix64_finalizer, splitmix_pair
 
 
 @always_inline

@@ -28,7 +28,7 @@ NOTHING COMES TO THE HOST but the three mark words an owner, once a stage that r
 
 LIFETIME. `MetricTable` owns its buffers; its functions may leave launches queued that read them, so the caller names the
 table after its own wait. Unsafe operations: one, `mt_dp`, the pointer a launch hands its kernel."""
-from max.gpu import block_dim, block_idx, thread_idx
+from core.launch_words import launch_tid as _tid
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.device_plan import DevicePlan
@@ -55,11 +55,6 @@ def mt_dp[T: DType](buf: DeviceBuffer[T]) -> MutPointer[Scalar[T], MutAnyOrigin]
     """A device buffer as a kernel's argument: the one place a launch of the table takes a pointer. The caller holds the
     buffer past its own wait."""
     return MutPointer[Scalar[T], MutAnyOrigin](unsafe_from_address=Int(buf.unsafe_ptr()))
-
-
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
 @always_inline

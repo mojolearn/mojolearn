@@ -3,9 +3,9 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """MurmurHash3 x86 32-bit, ONE BODY (lane w550-a17, 2026-12-20): Austin Appleby's public-domain MurmurHash3_x86_32
 (smhasher src/MurmurHash3.cpp), the hash scikit-learn's `utils.murmurhash3_32`, `FeatureHasher` and
-`HashingVectorizer` use (sklearn/utils/src/MurmurHash3.cpp, the same code). It ends with the finalizer `fmix32`, which is
-checks/fixture_rng.mojo `murmur3_fmix32` (the one body, which the byte language model's initial draw, the extra-trees
-split rank and the epoch permutations call too; audit w550-a17a).
+`HashingVectorizer` use (sklearn/utils/src/MurmurHash3.cpp, the same code). It ends with the finalizer `murmur3_fmix32`
+(the one body, which the byte language model's initial draw, the extra-trees split rank and the epoch permutations call
+too; audit w550-a17a).
 
   murmur3_x86_32(address, count, seed) -> UInt32  the hash of `count` bytes at `address`, seed as an unsigned 32-bit
   murmur3_int32(key, seed) -> UInt32              the hash of one int32's four little-endian bytes (scikit-learn's
@@ -21,11 +21,23 @@ Cost: one pass over the bytes; no allocation. Every function is `@always_inline`
 the same statements.
 """
 
-from checks.fixture_rng import murmur3_fmix32
-
 comptime _C1 = UInt32(0xCC9E2D51)
 comptime _C2 = UInt32(0x1B873593)
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
+
+
+@always_inline
+def murmur3_fmix32(x: UInt32) -> UInt32:
+    """Murmur3's 32-bit finalizer (16/13/16 shifts). THE ONE BODY: MurmurHash3 below, the extra-trees split rank and
+    selection hash, the byte LM's draw and the MLP epoch permutation call it (inlined, so a kernel and the host column
+    run the same five statements); checks/fixture_rng.mojo imports it back for the fixtures and their gate."""
+    var h = x
+    h ^= h >> 16
+    h *= 0x85EBCA6B
+    h ^= h >> 13
+    h *= 0xC2B2AE35
+    h ^= h >> 16
+    return h
 
 
 @always_inline

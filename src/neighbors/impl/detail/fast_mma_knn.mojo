@@ -41,7 +41,6 @@ step's passing candidates, it fell to 0.50 s; prefetching the next shared
 tile into registers while the current one is multiplied took it to 0.22 s.
 """
 
-from std.ffi import external_call
 from std.sys.compile import is_defined
 from max.gpu import block_idx, thread_idx
 from max.gpu.primitives.warp import shuffle_xor
@@ -49,7 +48,7 @@ from std.math import sqrt
 from std.bit import count_trailing_zeros
 from std.memory import stack_allocation
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from core.apple_air import simdgroup_load_legacy_air
+from core.apple_air import simdgroup_load_t as _sg_load_t, simdgroup_mma as _sg_mma
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
@@ -95,7 +94,6 @@ comptime FAST_MMA_KNN_ENABLED = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_H
 # Restore: git apply experiments/removed/MOJOLEARN_KNN_FAST_CLS1_PRESEED.patch; record in docs/TOMBSTONES.md.
 
 comptime _M64 = SIMD[DType.float32, 64]
-comptime _V2 = SIMD[DType.int64, 2]
 
 
 comptime MQ_BIGD_MAX = 4096
@@ -154,36 +152,8 @@ def fast_mma_knn_applies(n_features: Int, k: Int) -> Bool:
     return n_features <= MQ_BIGD_MAX and _bigd_on()
 
 
-@always_inline
-def _sg_load_t(
-    p: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
-    stride: Int,
-) -> _M64:
-    """8x8 block B[c][j] = p[j * stride + c] (a transposed load of 8 rows).
-
-    The intrinsic's signature depends on the AIR version the build targets:
-    `--target-accelerator metal:1`..`metal:3` (what most binding scripts
-    pass) emit the older AIR, whose load takes `(ptr, i64 stride, <2 x i64>
-    origin, i1 transpose)`; the M4-native target (`metal:4`) takes `(ptr,
-    <2 x i64> <stride, 8>, <2 x i64> element strides, <2 x i64> origin)`.
-    The wrong one crashes Metal's backend compiler at pipeline creation
-    (XPC_ERROR_CONNECTION_INTERRUPTED), measured on the M4 2026-09-25."""
-    comptime if simdgroup_load_legacy_air():
-        return external_call["air.simdgroup_matrix_8x8_load.v64f32.p3f32", _M64](
-            p, Int64(stride), _V2(0, 0), True
-        )
-    else:
-        return external_call["air.simdgroup_matrix_8x8_load.v64f32.p3f32", _M64](
-            p, _V2(Int64(stride), 8), _V2(Int64(stride), 1), _V2(0, 0)
-        )
-
-
-@always_inline
-def _sg_mma(a: _M64, b: _M64, c: _M64) -> _M64:
-    return external_call[
-        "air.simdgroup_matrix_8x8_multiply_accumulate.v64f32.v64f32.v64f32.v64f32",
-        _M64,
-    ](a, b, c)
+# `_sg_load_t` (block B[c][j] = p[j * stride + c], a transposed load of 8 rows) and `_sg_mma` are core/apple_air.mojo's
+# `simdgroup_load_t` and `simdgroup_mma` (the import above); fast_mma_boruvka.mojo and fast_mma_eps.mojo read them here.
 
 
 @always_inline

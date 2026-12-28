@@ -52,6 +52,7 @@ upload of the labels and a download of the codes per call. These entries are
 for inputs that are already on the device, whose codes then stay there.
 """
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
+from core.launch_words import launch_tid as _mld_tid
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
@@ -73,11 +74,6 @@ comptime _MLD_U64 = MutPointer[UInt64, MutAnyOrigin]
 comptime _MLD_I32 = MutPointer[Int32, MutAnyOrigin]
 comptime _MLD_F32 = MutPointer[Float32, MutAnyOrigin]
 comptime _MLD_BP = MutPointer[UInt8, MutUntrackedOrigin]
-
-
-@always_inline
-def _mld_tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
 @always_inline

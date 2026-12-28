@@ -90,7 +90,7 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_F32, MEMBER_U8,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
     MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_BLOCK_FAMILY,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call_from_spans,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, member_call_from_spans,
     member_unsupported, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
 )
 # lane w776: a schedule's place handed to a save and taken back from it
@@ -361,6 +361,9 @@ def _held(handle: Int, owner: String) raises -> _SlotPtr:
 # ---------------------------------------------------------------- the words
 
 
+from core.member_call_words import member_option_span, member_word
+
+
 @fieldwise_init
 struct _Words(ImplicitlyCopyable, Movable):
     var address: Int
@@ -370,9 +373,7 @@ struct _Words(ImplicitlyCopyable, Movable):
         return self.count > 0
 
     def word(self, k: Int, default: Float64) -> Float64:
-        if k < 0 or k >= self.count:
-            return default
-        return _F64P(unsafe_from_address=self.address)[unsafe_offset=k]
+        return member_word(self.address, self.count, k, default)
 
     def int_word(self, k: Int, default: Int) -> Int:
         return Int(self.word(k, Float64(default)))
@@ -385,9 +386,8 @@ struct _Words(ImplicitlyCopyable, Movable):
 
 
 def _options(call: _CallPtr) -> _Words:
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count <= 0:
-        return _Words(0, 0)
-    return _Words(call[].params, call[].param_count)
+    var span = member_option_span(call)
+    return _Words(span[0], span[1])
 
 
 struct _Vals(ImplicitlyCopyable, Movable):

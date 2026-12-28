@@ -30,6 +30,7 @@ the session's queue (core/session_queue.mojo).
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
+from core.array_copy_device import array_down
 from core.transfer import transfer_upload_ptr
 from core.device_sort64 import device_sort_ids64
 from core.resample_index_map import resample_key
@@ -324,14 +325,14 @@ def k_aci(scores: UP, sorted: UP, position: CP32, yhat: UP, n: Int32, c: UInt64,
 
 def _up(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint64]:
     """`n` host float64 words at `addr` (door-owned for the call) in a new device buffer of UInt64 words."""
-    return transfer_upload_ptr[DType.uint64](
-        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), n if addr != 0 else 0, max(n, 1),
-    )
+    return _up_any[DType.uint64](ctx, addr, n)
 
 
-def _up8(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint8]:
-    return transfer_upload_ptr[DType.uint8](
-        ctx, MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr), n if addr != 0 else 0, max(n, 1),
+@always_inline
+def _up_any[dt: DType](ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[dt]:
+    """`n` host words at `addr` in a new device buffer of max(n, 1) words, none copied when `addr` is 0 (not given)."""
+    return transfer_upload_ptr[dt](
+        ctx, MutPointer[Scalar[dt], MutUntrackedOrigin](unsafe_from_address=addr), n if addr != 0 else 0, max(n, 1),
     )
 
 
@@ -347,7 +348,7 @@ def _in8(ctx: DeviceContext, q: ConfReq, which: Int, addr: Int, n: Int) raises -
     """`_in` of an array of bytes (the sets)."""
     if (q.lent & (LENT_IN0 << which)) != 0 and n > 0 and addr != 0:
         return device_view[DType.uint8](ctx, addr, n)
-    return _up8(ctx, addr, n)
+    return _up_any[DType.uint8](ctx, addr, n)
 
 
 def _out(ctx: DeviceContext, q: ConfReq, bit: Int, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint64]:
@@ -370,32 +371,10 @@ def _new(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.uint64]:
     return ctx.enqueue_create_buffer[DType.uint64](max(n, 1))
 
 
-def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], offset: Int, n: Int, addr: Int) raises:
+def _down[dt: DType, //](ctx: DeviceContext, buf: DeviceBuffer[dt], offset: Int, n: Int, addr: Int) raises:
     """Words [offset, offset + n) of `buf` into the host buffer at `addr` (0: not wanted); waits."""
-    if n <= 0 or addr == 0:
-        return
-    var view = buf.create_sub_buffer[DType.uint64](offset, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
-    ctx.synchronize()
-    _ = view^
-
-
-def _down8(ctx: DeviceContext, buf: DeviceBuffer[DType.uint8], n: Int, addr: Int) raises:
-    if n <= 0 or addr == 0:
-        return
-    var view = buf.create_sub_buffer[DType.uint8](0, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
-    ctx.synchronize()
-    _ = view^
-
-
-def _down32(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], n: Int, addr: Int) raises:
-    if n <= 0 or addr == 0:
-        return
-    var view = buf.create_sub_buffer[DType.int32](0, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
-    ctx.synchronize()
-    _ = view^
+    if addr != 0:
+        array_down(ctx, buf, offset, n, addr)
 
 
 def _sorted(ctx: DeviceContext, mut keys: DeviceBuffer[DType.uint64], n: Int) raises -> DeviceBuffer[DType.uint64]:
@@ -507,7 +486,7 @@ def _launch_sets(ctx: DeviceContext, q: ConfReq, lam: UInt64, mut qb: DeviceBuff
     if stays:
         ctx.synchronize()  # (bytes: nothing to publish)
     else:
-        _down8(ctx, sets, n * kc * nl, q.out0)
+        _down(ctx, sets, 0, n * kc * nl, q.out0)
     _ = proba^
     _ = ids^
     _ = sets^
@@ -626,7 +605,7 @@ def _dev_folds(ctx: DeviceContext, q: ConfReq) raises:
     var folds = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
     if q.k == n:
         ctx.enqueue_function[k_fold_own](Int32(n), folds.unsafe_ptr(), grid_dim=_grid(n), block_dim=CONF_TPB)
-        _down32(ctx, folds, n, q.out0)
+        _down(ctx, folds, 0, n, q.out0)
         _ = folds^
         return
     var keys = _new(ctx, n)
@@ -636,7 +615,7 @@ def _dev_folds(ctx: DeviceContext, q: ConfReq) raises:
     device_sort_ids64(ctx, keys, n, ids)
     ctx.enqueue_function[k_fold_place](ids.unsafe_ptr(), Int32(n), Int32(q.k), folds.unsafe_ptr(), grid_dim=_grid(n),
                                        block_dim=CONF_TPB)
-    _down32(ctx, folds, n, q.out0)
+    _down(ctx, folds, 0, n, q.out0)
     _ = keys^
     _ = ids^
     _ = folds^

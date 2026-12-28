@@ -63,7 +63,7 @@ from core.member_abi import (
     MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SCORE, MEMBER_CAN_SCORE_SAMPLES,
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE, MEMBER_IGNORES_Y,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
     member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BLOCK_BY_INDEX  # lane w19-core: the HMMs' state walk
@@ -288,11 +288,7 @@ def _need_dst(dst: MemberMatrix, rows: Int, cols: Int, who: String, what: Static
         raise Error("ValueError: " + who + String(what) + ": the output buffer has shape (" + String(rows) + ", " + String(cols) + "), contiguous and row-major")
 
 
-def _options(call: _CallPtr) -> Tuple[Int, Int]:
-    """(address, count) of the call's option words, or (0, 0) without MEMBER_FIT_OPTIONS."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0:
-        return (call[].params, call[].param_count)
-    return (0, 0)
+from core.member_call_words import member_option_span as _options
 
 
 # ---------------------------------------------------------------- the observations

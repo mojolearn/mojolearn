@@ -49,7 +49,7 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_F32,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
     MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
+    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -146,7 +146,6 @@ comptime GEN_BLOCK_SEED_NOW = MEMBER_BLOCK_FAMILY + 8
 # handle and it keeps none. So its host draws on two generators run at once
 comptime _CAPABILITIES = (MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_PREDICT | MEMBER_GIL_FREE
                           | MEMBER_STATE_LOCKED)
-comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -165,6 +164,9 @@ def _mint(var slot_in: GeneratorSlot) raises -> Int:
 # ---------------------------------------------------------------- the call's option words
 
 
+from core.member_call_words import member_option_span, member_word, member_word_pair
+
+
 @fieldwise_init
 struct _Options(ImplicitlyCopyable, Movable):
     var address: Int
@@ -174,18 +176,14 @@ struct _Options(ImplicitlyCopyable, Movable):
         return self.count > 0
 
     def word(self, k: Int, default: Float64) -> Float64:
-        if k < 0 or k >= self.count:
-            return default
-        return _F64P(unsafe_from_address=self.address)[unsafe_offset=k]
+        return member_word(self.address, self.count, k, default)
 
     def int_word(self, k: Int, default: Int) -> Int:
         return Int(self.word(k, Float64(default)))
 
     def bits(self, k: Int) -> UInt64:
         """A split32 pair (low 32 bits at k, high at k + 1) as its 64-bit word."""
-        var lo = UInt64(Int(self.word(k, 0.0))) & UInt64(0xFFFFFFFF)
-        var hi = UInt64(Int(self.word(k + 1, 0.0))) & UInt64(0xFFFFFFFF)
-        return (hi << 32) | lo
+        return member_word_pair(self.address, self.count, k)
 
     def dims(self, count_at: Int, mut dims: List[Int]) raises:
         """The shape (count word `count_at`, its dimensions after it), refused in the door's words when a dimension
@@ -202,9 +200,8 @@ struct _Options(ImplicitlyCopyable, Movable):
 
 
 def _options(call: _CallPtr) -> _Options:
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count <= 0:
-        return _Options(0, 0)
-    return _Options(call[].params, call[].param_count)
+    var span = member_option_span(call)
+    return _Options(span[0], span[1])
 
 
 def _missing(method: String, name: String) -> Error:

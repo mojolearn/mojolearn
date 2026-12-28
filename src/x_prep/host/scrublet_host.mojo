@@ -14,21 +14,11 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from x_prep.scrublet_table import DB_OP_EMBED, DB_OP_PROJECT, DB_OP_SCORE, DB_OP_FIT, db_ops_check_spans
 from x_prep.scrublet import (
-    DbF32P, DbI32P, DbU32P, DB_BINS, db_chunks, db_total_dense, db_total_csr, db_pair, db_sum_part, db_target,
+    db_f32 as _f, db_i32 as _i, DbF32P, DbI32P, DbU32P, DB_BINS, db_chunks, db_total_dense, db_total_csr, db_pair, db_sum_part, db_target,
     db_scale, db_value_dense, db_colmap_clear, db_colmap_set, db_row_csr, db_mean_part, db_dev_part, db_gene_mean,
     db_gene_std, db_zscore, db_project, db_score, db_minmax_part, db_minmax_fold, db_hist_part, db_hist_fold,
     db_threshold_minimum, db_above_part, db_count_fold, db_call, DbU8P, DB_THRESHOLD_OK,
 )
-
-
-@always_inline
-def _f(address: Int) -> DbF32P:
-    return DbF32P(unsafe_from_address=address)
-
-
-@always_inline
-def _i(address: Int) -> DbI32P:
-    return DbI32P(unsafe_from_address=address)
 
 
 @always_inline

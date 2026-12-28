@@ -8,7 +8,6 @@ it releases the GIL around `_rf_fit_forest`, `_rf_predict_walk` and the
 `_rf_fit_colmajor` member fits, and holds it for the registry steps (the
 session and export registries are serialized by the GIL)."""
 from ensemble.host.importance import rf_host_importance
-from ensemble.best_first import max_leaf_nodes_refusal
 from ensemble.host.oob import rf_host_oob, rf_host_oob_multi
 
 from ensemble.mojolearn_forest_host_impl import forest_host_vote_into
@@ -80,11 +79,6 @@ from ensemble.forest_host_strict_run import (
 from ensemble.forest_host_groves_run import (
     forest_prepare_host_native, forest_predict_resident_host_native, forest_release_host_native,
 )
-
-
-comptime N_RF_FIT_PARAMS = 16
-"""`bindings/_mojolearn_rf.mojo::N_RF_FIT_PARAMS`, the same 16 slots in the
-same order (that docstring is the contract)."""
 
 
 # V2 (lane fx-gil, 2026-11-25): the registry gained its lock word.
@@ -163,35 +157,10 @@ def _retain_rf_handle(var forest: RfHostForest) raises -> Int:
     )
 
 
-def _params_len_ok(params: ForestFitArgs) raises -> Bool:
-    """`bindings/_mojolearn_rf.mojo::_rf_params_len_ok`: 16 slots, 17
-    with the optional `min_weight_fraction_leaf`, 18 with `max_leaf_nodes`."""
-    var n = len(params)
-    return n >= N_RF_FIT_PARAMS and n <= N_RF_FIT_PARAMS + 2
-
-
-def _max_leaf_nodes(params: ForestFitArgs) raises -> Int:
-    """Slot 17, scikit-learn's `max_leaf_nodes` (`ensemble/mojolearn_rf_run.mojo` `_rf_max_leaf_nodes`, the same
-    words; this host image does not import that GPU module): -1 for a call of 16 or 17 slots."""
-    if len(params) <= N_RF_FIT_PARAMS + 1:
-        return -1
-    var v = params.i(N_RF_FIT_PARAMS + 1)
-    if v != -1 and v < 2:
-        raise Error(max_leaf_nodes_refusal(v))
-    return v
-
-
-def _min_weight_fraction(params: ForestFitArgs) raises -> Float64:
-    """`bindings/_mojolearn_rf.mojo::_rf_min_weight_fraction`, its words."""
-    if len(params) <= N_RF_FIT_PARAMS:
-        return 0.0
-    var f = params.f(N_RF_FIT_PARAMS)
-    if not (f >= 0.0 and f <= 0.5):
-        raise Error(
-            "The 'min_weight_fraction_leaf' parameter must be a float in the"
-            " range [0.0, 0.5]. Got " + String(f) + " instead."
-        )
-    return f
+from ensemble.rf_fit_options import (  # slots 16 and 17, the device's request too
+    N_RF_FIT_PARAMS, rf_max_leaf_nodes as _max_leaf_nodes, rf_min_weight_fraction as _min_weight_fraction,
+    rf_params_len_ok as _params_len_ok,
+)
 
 
 def _read_weights(weights_addr: Int, n_rows: Int, noun: String = "class") raises -> List[Float32]:
