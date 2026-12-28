@@ -8,15 +8,20 @@ mixedmodels/gee_general_device.mojo as kernels. A plain fit runs mixedmodels/gee
 WITH W the rows' weights (1 without), S = [x~, r~] the group's scaled rows and Pearson residuals (mixedmodels/gee.mojo
 THE ALGEBRA) and T = R^-1 W S, as statsmodels weighs the derivative and the residual it hands to the working covariance:
     B_i = X~_i' R_i^-1 W_i X~_i,    u_i = X~_i' R_i^-1 W_i r~_i.
-B is not symmetric when the weights differ inside a group of a correlated structure, so it is solved by elimination.
+(statsmodels 0.15 genmod/generalized_estimating_equations.py `_update_mean_params`.) B is not symmetric when the weights
+differ inside a group of an AR(1) or Nested structure, so it is solved by elimination; the sandwich then is
+B^-1 M B^-T, the variance of the root of sum u_i(beta) = 0 whose derivative is -B (Liang and Zeger 1986). statsmodels
+writes B^-1 M B^-1 there, which is the same for every symmetric B and no covariance for another.
 
 THE CONSTRAINT L beta = R (statsmodels' `constraint=(L, R)`): Q's columns are an orthonormal basis of L's null space
 (p x r, r = p - rows of L), beta = beta0 + Q g, and a step is Q (Q' B Q)^-1 Q' u with the score norm |Q' u|: the fit of
 the transformed design statsmodels makes, without transforming the rows. Without one Q is the identity.
 
-THE DEPENDENCE PARAMETERS. Exchangeable, with f_i the mean of group i's weights (statsmodels' weights of one value a
-group), m_i its rows and N the rows: phi = sum f_i ss_i / (sum f_i m_i (N - ddof) / N), alpha = (sum f_i pairs_i / phi) /
-(sum f_i m_i (m_i - 1) / 2 (P - ddof) / P), P the pairs. AR(1) and Nested do not weigh their moments (statsmodels warns
+THE DEPENDENCE PARAMETERS. Exchangeable, with f_i the one weight of group i's rows (weights that differ inside a group
+are refused: statsmodels' moments, genmod/cov_struct.py `Exchangeable.update`, are f_i times a sum over the group's
+pairs and have no meaning for a pair of two weights), m_i its rows and N the rows:
+phi = sum f_i ss_i / (sum f_i m_i (N - ddof) / N),
+alpha = (sum f_i pairs_i / phi) / (sum f_i m_i (m_i - 1) / 2 (P - ddof) / P), P the pairs. AR(1) and Nested do not weigh their moments (statsmodels warns
 the same). Nested (statsmodels' `Nested`, `dep_data` the N x K labels): the products r~_j r~_k of the pairs of a group,
 regressed on the number of labels two rows share: the mean product of the pairs that share k labels is the sum of the
 first k + 1 components; the components are clipped at 0, and the correlation of such a pair is their sum over
@@ -28,7 +33,12 @@ THE SCALE. phi_w = sum w r~^2 / (sum w (N - ddof) / N) for the Gaussian family o
 Poisson families, or the number given; it multiplies the naive covariance.
 
 THE UNITS are mixedmodels/gee_words.mojo's: a leaf of groups a thread, the fixed tree, one thread for a step. A leaf's
-workspace holds the largest group's S and T, and for Nested its m x m correlation.
+workspace holds the largest group's S and T, and for Nested its m x m correlation, whose factor costs m^3 / 3.
+
+THE WORKSPACE'S BOUND. A workspace is `ggw_group_work` words, known before anything is allocated. A fit whose one
+workspace is above GG_LAUNCH_WORDS is refused in words (`gee_general.mojo` `GeeGeneral`); else a device launch takes
+GG_LAUNCH_WORDS // work leaves, so its workspaces are together at most GG_LAUNCH_WORDS (1 GiB), whatever the group
+sizes and the group count; the host keeps one workspace a task. A leaf's words do not depend on the workspace it had.
 """
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, dadd, dsub, dmul, ddiv, dsqrt, dneg, dlt, dgt, deq, dcanon, dfrom_int, disnan,
@@ -62,6 +72,9 @@ comptime GG_SS = 9
 comptime GG_HEAD = 10
 
 comptime _SHRINKS = 20
+
+#: the most words the workspaces of one device launch hold together (module note, THE WORKSPACE'S BOUND): 1 GiB
+comptime GG_LAUNCH_WORDS = 1 << 27
 
 
 @always_inline
@@ -129,7 +142,7 @@ def ggw_resid_body(family: Int, cov: Int, y: WP, x: WP, off: WP, p: Int, r0: Int
             adj = dadd(adj, dmul(prev, r))
         prev = r
         ws[unsafe_offset=wat + j - r0] = r
-    var f = ddiv(wsum, dfrom_int(m))
+    var f = w[unsafe_offset=r0] if weighted else D64_ONE  # read for Exchangeable only, whose groups have one weight
     var pairs = dfrom_int((m * (m - 1)) // 2)
     acc[unsafe_offset=aat + GG_WSS] = dadd(acc[unsafe_offset=aat + GG_WSS], wss)
     acc[unsafe_offset=aat + GG_WSUM] = dadd(acc[unsafe_offset=aat + GG_WSUM], wsum)
@@ -240,29 +253,29 @@ def ggw_group_body(family: Int, cov: Int, alpha: D64, y: WP, x: WP, off: WP, p: 
 
 
 @always_inline
-def ggw_resid_leaf(leaf: Int, g_count: Int, family: Int, cov: Int, y: WP, x: WP, off: WP, p: Int, starts: SP, beta: WP,
-                   w: WP, weighted: Bool, nest: WP, levels: Int, ws: WP, wsize: Int, parts: WP):
-    """Leaf `leaf`'s residual sums: zeroed, then its groups in ascending order."""
+def ggw_resid_leaf(leaf: Int, slot: Int, g_count: Int, family: Int, cov: Int, y: WP, x: WP, off: WP, p: Int, starts: SP,
+                   beta: WP, w: WP, weighted: Bool, nest: WP, levels: Int, ws: WP, wsize: Int, parts: WP):
+    """Leaf `leaf`'s residual sums: zeroed, then its groups in ascending order, in workspace `slot`."""
     var width = ggw_resid_width(levels)
     var at = leaf * width
     for k in range(width):  # small-loop(the partial's words)
         parts[unsafe_offset=at + k] = D64_ZERO
     for g in range(leaf * MMW_LEAF_GROUPS, min((leaf + 1) * MMW_LEAF_GROUPS, g_count)):  # the leaf's groups, ascending
         ggw_resid_body(family, cov, y, x, off, p, Int(starts[unsafe_offset=g]), Int(starts[unsafe_offset=g + 1]), beta,
-                       w, weighted, nest, levels, ws, leaf * wsize, parts, at)
+                       w, weighted, nest, levels, ws, slot * wsize, parts, at)
 
 
 @always_inline
-def ggw_full_leaf(leaf: Int, g_count: Int, family: Int, cov: Int, alpha: D64, y: WP, x: WP, off: WP, p: Int, starts: SP,
-                  beta: WP, w: WP, weighted: Bool, nest: WP, levels: Int, dep: WP, meat: Bool, ws: WP, wsize: Int,
-                  max_size: Int, parts: WP, width: Int):
-    """Leaf `leaf`'s B, u and u u': zeroed, then its groups in ascending order."""
+def ggw_full_leaf(leaf: Int, slot: Int, g_count: Int, family: Int, cov: Int, alpha: D64, y: WP, x: WP, off: WP, p: Int,
+                  starts: SP, beta: WP, w: WP, weighted: Bool, nest: WP, levels: Int, dep: WP, meat: Bool, ws: WP,
+                  wsize: Int, max_size: Int, parts: WP, width: Int):
+    """Leaf `leaf`'s B, u and u u': zeroed, then its groups in ascending order, in workspace `slot`."""
     var at = leaf * width
     for k in range(width):  # small-loop(the partial's words)
         parts[unsafe_offset=at + k] = D64_ZERO
     for g in range(leaf * MMW_LEAF_GROUPS, min((leaf + 1) * MMW_LEAF_GROUPS, g_count)):  # the leaf's groups, ascending
         ggw_group_body(family, cov, alpha, y, x, off, p, Int(starts[unsafe_offset=g]), Int(starts[unsafe_offset=g + 1]),
-                       beta, w, weighted, nest, levels, dep, meat, ws, leaf * wsize, max_size, parts, at)
+                       beta, w, weighted, nest, levels, dep, meat, ws, slot * wsize, max_size, parts, at)
 
 
 # ---------------------------------------------------------------- the per-iteration steps (one thread)

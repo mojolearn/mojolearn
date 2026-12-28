@@ -22,6 +22,7 @@ from mixedmodels.gee_device import gee_row_kernel
 from mixedmodels.gee_words import WP, SP, GEE_ST_ALPHA, GEE_ST_LEN
 from mixedmodels.gee_general_words import (
     ggw_resid_width, ggw_dep_width, ggw_step_work, ggw_resid_leaf, ggw_full_leaf, ggw_dep, ggw_step, ggw_final,
+    GG_LAUNCH_WORDS,
 )
 from mixedmodels.gee_general import (
     GeeGeneral, GeeColumn, gee_general_fit, GG_Y, GG_X, GG_OFF, GG_EXPOSURE, GG_BETA0, GG_WEIGHTS, GG_NEST, GG_BASIS,
@@ -36,22 +37,24 @@ from mixedmodels.gee_general import (
 
 def gee_general_resid_kernel(g_count: Int32, family: Int32, cov: Int32, y: WP, x: WP, off: WP, p: Int32, starts: SP,
                              beta: WP, w: WP, weighted: Int32, nest: WP, levels: Int32, ws: WP, wsize: Int32, parts: WP,
-                             leaves: Int32):
-    var leaf = mmw_gid()
-    if leaf >= Int(leaves):
+                             first: Int32, count: Int32):
+    """The leaves first .. first + count - 1, one a thread, each in its thread's workspace."""
+    var slot = mmw_gid()
+    if slot >= Int(count):
         return
-    ggw_resid_leaf(leaf, Int(g_count), Int(family), Int(cov), y, x, off, Int(p), starts, beta, w, weighted != 0, nest,
-                   Int(levels), ws, Int(wsize), parts)
+    ggw_resid_leaf(Int(first) + slot, slot, Int(g_count), Int(family), Int(cov), y, x, off, Int(p), starts, beta, w,
+                   weighted != 0, nest, Int(levels), ws, Int(wsize), parts)
 
 
 def gee_general_full_kernel(g_count: Int32, family: Int32, cov: Int32, state: WP, y: WP, x: WP, off: WP, p: Int32,
                             starts: SP, beta: WP, w: WP, weighted: Int32, nest: WP, levels: Int32, dep: WP, meat: Int32,
-                            ws: WP, wsize: Int32, max_size: Int32, parts: WP, width: Int32, leaves: Int32):
-    var leaf = mmw_gid()
-    if leaf >= Int(leaves):
+                            ws: WP, wsize: Int32, max_size: Int32, parts: WP, width: Int32, first: Int32, count: Int32):
+    """`gee_general_resid_kernel`'s leaves and workspaces."""
+    var slot = mmw_gid()
+    if slot >= Int(count):
         return
-    ggw_full_leaf(leaf, Int(g_count), Int(family), Int(cov), state[unsafe_offset=GEE_ST_ALPHA], y, x, off, Int(p),
-                  starts, beta, w, weighted != 0, nest, Int(levels), dep, meat != 0, ws, Int(wsize), Int(max_size),
+    ggw_full_leaf(Int(first) + slot, slot, Int(g_count), Int(family), Int(cov), state[unsafe_offset=GEE_ST_ALPHA], y, x,
+                  off, Int(p), starts, beta, w, weighted != 0, nest, Int(levels), dep, meat != 0, ws, Int(wsize), Int(max_size),
                   parts, Int(width))
 
 
@@ -84,6 +87,7 @@ struct DeviceGee(GeeColumn, Movable):
     var ctx: DeviceContext
     var g: GeeGeneral
     var leaves: Int
+    var block: Int  # the leaves of one launch (mixedmodels/gee_general_words.mojo THE WORKSPACE'S BOUND)
     var y_in: DeviceBuffer[DType.uint64]
     var x_in: DeviceBuffer[DType.uint64]
     var off_in: DeviceBuffer[DType.uint64]
@@ -135,7 +139,8 @@ struct DeviceGee(GeeColumn, Movable):
         self.dep = mmw_zeros(ctx, ggw_dep_width(levels))
         self.resid = mmw_zeros(ctx, self.leaves * ggw_resid_width(levels))
         self.parts = mmw_zeros(ctx, self.leaves * (2 * p * p + p))
-        self.ws = mmw_zeros(ctx, self.leaves * g.work())
+        self.block = min(self.leaves, max(GG_LAUNCH_WORDS // g.work(), 1))  # `GeeGeneral` refused a larger workspace
+        self.ws = mmw_zeros(ctx, self.block * g.work())
         self.work = mmw_zeros(ctx, ggw_step_work(p))
         ctx.synchronize()  # the uploads and the gathers above read `order`, `w_in`, `nest_in` and the call's lists
         _ = order^
@@ -147,12 +152,15 @@ struct DeviceGee(GeeColumn, Movable):
         var ctx = self.ctx
         var levels = self.g.i[GI_LEVELS]
         var cov = self.g.i[GI_COV]
-        ctx.enqueue_function[gee_general_resid_kernel](
-            Int32(self.g.i[GI_GROUPS]), Int32(self.g.i[GI_FAMILY]), Int32(cov), self.y.unsafe_ptr(),
-            self.x.unsafe_ptr(), self.off.unsafe_ptr(), Int32(self.g.i[GI_P]), self.starts.unsafe_ptr(),
-            self.beta.unsafe_ptr(), self.w.unsafe_ptr(), Int32(self.g.i[GI_HAS_WEIGHTS]), self.nest.unsafe_ptr(),
-            Int32(levels), self.ws.unsafe_ptr(), Int32(self.g.work()), self.resid.unsafe_ptr(), Int32(self.leaves),
-            grid_dim=mmw_grid(self.leaves), block_dim=MMW_TPB)
+        var wsize = Int32(self.g.work())
+        for first in range(0, self.leaves, self.block):  # driver-loop: over blocks of leaves (the workspaces' budget)
+            var count = min(self.block, self.leaves - first)
+            ctx.enqueue_function[gee_general_resid_kernel](
+                Int32(self.g.i[GI_GROUPS]), Int32(self.g.i[GI_FAMILY]), Int32(cov), self.y.unsafe_ptr(),
+                self.x.unsafe_ptr(), self.off.unsafe_ptr(), Int32(self.g.i[GI_P]), self.starts.unsafe_ptr(),
+                self.beta.unsafe_ptr(), self.w.unsafe_ptr(), Int32(self.g.i[GI_HAS_WEIGHTS]), self.nest.unsafe_ptr(),
+                Int32(levels), self.ws.unsafe_ptr(), wsize, self.resid.unsafe_ptr(), Int32(first), Int32(count),
+                grid_dim=mmw_grid(count), block_dim=MMW_TPB)
         mmw_tree_device(ctx, self.resid, ggw_resid_width(levels), self.leaves)
         if cov != MM_COV_INDEPENDENCE and self.g.i[GI_UPDATE_DEP] != 0:
             ctx.enqueue_function[gee_general_dep_kernel](
@@ -164,13 +172,17 @@ struct DeviceGee(GeeColumn, Movable):
         var ctx = self.ctx
         var p = self.g.i[GI_P]
         var width = p * p + p + (p * p if meat else 0)
-        ctx.enqueue_function[gee_general_full_kernel](
-            Int32(self.g.i[GI_GROUPS]), Int32(self.g.i[GI_FAMILY]), Int32(self.g.i[GI_COV]), self.state.unsafe_ptr(),
-            self.y.unsafe_ptr(), self.x.unsafe_ptr(), self.off.unsafe_ptr(), Int32(p), self.starts.unsafe_ptr(),
-            self.beta.unsafe_ptr(), self.w.unsafe_ptr(), Int32(self.g.i[GI_HAS_WEIGHTS]), self.nest.unsafe_ptr(),
-            Int32(self.g.i[GI_LEVELS]), self.dep.unsafe_ptr(), Int32(1 if meat else 0), self.ws.unsafe_ptr(),
-            Int32(self.g.work()), Int32(self.g.max_size), self.parts.unsafe_ptr(), Int32(width), Int32(self.leaves),
-            grid_dim=mmw_grid(self.leaves), block_dim=MMW_TPB)
+        var wsize = Int32(self.g.work())
+        for first in range(0, self.leaves, self.block):  # driver-loop: over blocks of leaves (the workspaces' budget)
+            var count = min(self.block, self.leaves - first)
+            ctx.enqueue_function[gee_general_full_kernel](
+                Int32(self.g.i[GI_GROUPS]), Int32(self.g.i[GI_FAMILY]), Int32(self.g.i[GI_COV]),
+                self.state.unsafe_ptr(), self.y.unsafe_ptr(), self.x.unsafe_ptr(), self.off.unsafe_ptr(), Int32(p),
+                self.starts.unsafe_ptr(), self.beta.unsafe_ptr(), self.w.unsafe_ptr(),
+                Int32(self.g.i[GI_HAS_WEIGHTS]), self.nest.unsafe_ptr(), Int32(self.g.i[GI_LEVELS]),
+                self.dep.unsafe_ptr(), Int32(1 if meat else 0), self.ws.unsafe_ptr(), wsize, Int32(self.g.max_size),
+                self.parts.unsafe_ptr(), Int32(width), Int32(first), Int32(count),
+                grid_dim=mmw_grid(count), block_dim=MMW_TPB)
         mmw_tree_device(ctx, self.parts, width, self.leaves)
 
     def _state(mut self) raises -> List[Float64]:

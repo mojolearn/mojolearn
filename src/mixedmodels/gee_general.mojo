@@ -31,10 +31,11 @@ from mixedmodels.wptr import mm_wptr, mm_sptr, mm_addr_w
 from mixedmodels.gee import gee_exposure_text, gee_singular_text, MM_COV_INDEPENDENCE
 from mixedmodels.gee_words import (
     WP, mmw_tree_fold_host, gee_row_w, GEE_ST_SCORE, GEE_ST_CONVERGED, GEE_ST_SINGULAR, GEE_ST_ALPHA, GEE_ST_LEN,
+    MMW_COV_EXCHANGEABLE,
 )
 from mixedmodels.gee_general_words import (
     ggw_resid_width, ggw_dep_width, ggw_group_work, ggw_step_work, ggw_resid_leaf, ggw_full_leaf, ggw_dep, ggw_step,
-    ggw_final, MMW_COV_NESTED,
+    ggw_final, MMW_COV_NESTED, GG_LAUNCH_WORDS,
 )
 from mixedmodels.lmm_words import mmw_gj_inverse
 
@@ -112,12 +113,51 @@ struct GeeGeneral(Copyable, Movable):
         self.order = layout.order.copy()
         self.starts = layout.starts.copy()
         self.max_size = layout.max_size
+        var words = self.work()
+        if words > GG_LAUNCH_WORDS:  # the size, before any workspace is allocated
+            raise Error("ValueError: GEE: the largest group has " + String(self.max_size) + " rows, whose work arrays need "
+                + String((words + (1 << 17) - 1) // (1 << 17)) + " MiB, more than the " + String(GG_LAUNCH_WORDS >> 17)
+                + " a group may take"
+                + (String(" (cov_struct=Nested() factors a matrix of a group's rows by its rows: use smaller groups or "
+                   + "Exchangeable())") if self.nested() else String("")))
+        if i[GI_COV] == MMW_COV_EXCHANGEABLE and i[GI_HAS_WEIGHTS] != 0 and _weights_vary(self):
+            raise Error("ValueError: GEE: with cov_struct=Exchangeable() the weights must be one value for all rows of a "
+                + "group: the correlation's estimate weighs a group's pairs, and a pair of rows with two weights has none")
 
     def nested(self) -> Bool:
         return self.i[GI_COV] == MMW_COV_NESTED
 
     def work(self) -> Int:
         return ggw_group_work(self.i[GI_P], self.max_size, self.nested())
+
+
+def _weights_vary(g: GeeGeneral) -> Bool:
+    """Whether some group has rows of different weights: one flag a task over the groups. Once per weighted
+    Exchangeable fit, the admission of the caller's own array beside its group layout."""
+    var count = g.i[GI_GROUPS]
+    var units = mm_tasks(count, g.i[GI_N])
+    var chunk = host_predict_chunk(count, units)
+    var flags = List[Int](length=units, fill=0)
+    var fp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(flags.unsafe_ptr()))
+    var wp = _f64(g.a[GG_WEIGHTS])
+    var op = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(g.order.unsafe_ptr()))
+    var sp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(g.starts.unsafe_ptr()))
+
+    def scan(unit: Int) {imm chunk, imm count, imm fp, imm wp, imm op, imm sp}:
+        for k in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's groups
+            var first = wp[unsafe_offset=op[unsafe_offset=sp[unsafe_offset=k]]]
+            for j in range(sp[unsafe_offset=k] + 1, sp[unsafe_offset=k + 1]):  # the group's rows
+                if wp[unsafe_offset=op[unsafe_offset=j]] != first:
+                    fp[unsafe_offset=unit] = 1
+                    return
+
+    host_parallelize(scan, units)
+    _ = len(g.order)
+    _ = len(g.starts)
+    for u in range(units):  # small-loop(tasks: at most the core count)
+        if flags[u] != 0:
+            return True
+    return False
 
 
 trait GeeColumn:
@@ -191,6 +231,7 @@ struct HostGee(GeeColumn, Movable):
     var ws: List[Float64]
     var work: List[Float64]
     var leaves: Int
+    var units: Int
 
     def __init__(out self, var g: GeeGeneral) raises:
         var n = g.i[GI_N]
@@ -215,7 +256,9 @@ struct HostGee(GeeColumn, Movable):
         self.dep = List[Float64](length=ggw_dep_width(levels), fill=0.0)
         self.resid = List[Float64](length=self.leaves * ggw_resid_width(levels), fill=0.0)
         self.parts = List[Float64](length=self.leaves * (2 * p * p + p), fill=0.0)
-        self.ws = List[Float64](length=self.leaves * g.work(), fill=0.0)
+        # one workspace a task: both passes over the leaves run in these tasks
+        self.units = mm_tasks(self.leaves, n * (p * p + (g.max_size * g.max_size if g.nested() else 0)))
+        self.ws = List[Float64](length=self.units * g.work(), fill=0.0)
         self.work = List[Float64](length=ggw_step_work(p), fill=0.0)
         self.g = g^
 
@@ -237,14 +280,14 @@ struct HostGee(GeeColumn, Movable):
         var np = mm_wptr(self.nest)
         var ws = mm_wptr(self.ws)
         var pp = mm_wptr(self.resid)
-        var units = mm_tasks(leaves, self.g.i[GI_N] * (p + (self.g.max_size if self.g.nested() else 0)))
+        var units = self.units
         var chunk = host_predict_chunk(leaves, units)
 
         def task(unit: Int) {imm chunk, imm leaves, imm g_count, imm family, imm cov, imm yp, imm xp, imm op, imm p,
                              imm sp, imm bp, imm wp, imm weighted, imm np, imm levels, imm ws, imm wsize, imm pp}:
             for leaf in range(unit * chunk, min((unit + 1) * chunk, leaves)):  # this task's leaves
-                ggw_resid_leaf(leaf, g_count, family, cov, yp, xp, op, p, sp, bp, wp, weighted, np, levels, ws, wsize,
-                               pp)
+                ggw_resid_leaf(leaf, unit, g_count, family, cov, yp, xp, op, p, sp, bp, wp, weighted, np, levels, ws,
+                               wsize, pp)
 
         host_parallelize(task, units)
         mmw_tree_fold_host(pp, leaves, ggw_resid_width(levels))
@@ -274,14 +317,14 @@ struct HostGee(GeeColumn, Movable):
         var dp = mm_wptr(self.dep)
         var ws = mm_wptr(self.ws)
         var pp = mm_wptr(self.parts)
-        var units = mm_tasks(leaves, self.g.i[GI_N] * (p * p + (max_size * max_size if self.g.nested() else 0)))
+        var units = self.units
         var chunk = host_predict_chunk(leaves, units)
 
         def task(unit: Int) {imm chunk, imm leaves, imm g_count, imm family, imm cov, imm alpha, imm yp, imm xp, imm op,
                              imm p, imm sp, imm bp, imm wp, imm weighted, imm np, imm levels, imm dp, imm meat, imm ws,
                              imm wsize, imm max_size, imm pp, imm width}:
             for leaf in range(unit * chunk, min((unit + 1) * chunk, leaves)):  # this task's leaves
-                ggw_full_leaf(leaf, g_count, family, cov, alpha, yp, xp, op, p, sp, bp, wp, weighted, np, levels, dp,
+                ggw_full_leaf(leaf, unit, g_count, family, cov, alpha, yp, xp, op, p, sp, bp, wp, weighted, np, levels, dp,
                               meat, ws, wsize, max_size, pp, width)
 
         host_parallelize(task, units)

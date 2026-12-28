@@ -16,9 +16,10 @@ coefficient leaves the normal equations: X'V^-1X keeps 1 on its diagonal, and it
 right side, so the solve returns it, its log-determinant is the free coefficients', and REML counts those alone. A
 fixed theta is not searched.
 
-THE PENALTIES, on -2 log-likelihood: + sum w_j beta_j^2 (statsmodels' L2 penalty w beta^2 / 2 on the log-likelihood) and
-- 2 a log|Psi| (its PSD penalty -a log|Psi|; plus infinity when Psi is singular). As there, the coefficients stay the
-generalized least squares ones at each covariance: the penalties choose the covariance.
+THE PENALTIES, on -2 log-likelihood: + 2 sum w_j beta_j^2 (statsmodels 0.15 base/_penalties.py `L2`: w beta^2 taken from
+the log-likelihood) and - 2 a log|Psi| (its `PSD`: -a log|Psi|; plus infinity when Psi is singular). As there
+(regression/mixed_linear_model.py `loglike` and the end of `fit`), the coefficients stay the generalized least squares
+ones at each covariance: the penalties choose the covariance.
 """
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_TWO, D64_INF, dadd, dsub, dmul, ddiv, dlog, dgt, dabs, dfrom_int,
@@ -102,7 +103,7 @@ def lmg_finish_w(parts: WP, p: Int, n: Int, dof: Int, reml: Bool, free: WP, star
     var d = dfrom_int(dof)
     f = dadd(f, dmul(d, dadd(D64_ONE, dlog(ddiv(dmul(MMW_TWO_PI, rss), d)))))
     for i in range(p):  # small-loop(the fixed effects' penalty)
-        f = dadd(f, dmul(fe_pen[unsafe_offset=i], dmul(beta[unsafe_offset=i], beta[unsafe_offset=i])))
+        f = dadd(f, dmul(D64_TWO, dmul(fe_pen[unsafe_offset=i], dmul(beta[unsafe_offset=i], beta[unsafe_offset=i]))))
     if dgt(cov_pen, D64_ZERO):
         for a in range(q0):  # small-loop(log|Psi| = 2 sum log |L_aa|)
             var l = dabs(lw[unsafe_offset=a * q + a])

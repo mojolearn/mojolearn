@@ -685,6 +685,8 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("ValueError: GEE: weights has " + String(wa.rows) + " values for " + String(n) + " rows")
         if gee_any_negative(_ptr(w, wa), n):
             raise Error("ValueError: GEE: weights must not be negative")
+        if cov_type == MM_COV_NAIVE:  # statsmodels' refusal (GEE.fit)
+            raise Error("ValueError: when using weights, cov_type may not be naive")
     if da.given != (cov == MMW_COV_NESTED):
         raise Error("ValueError: GEE: dep_data holds the labels of the nested groups inside each group: give it with "
             + "cov_struct=Nested(), and only with it")
@@ -980,7 +982,12 @@ def _fit_lmm_general(slot: _SlotPtr, call: _CallPtr, arr: List[_Arr], mut groups
     for t in range(words):  # small-loop(the covariance's parameters)
         start[p + t] = identity[t] if t < words - comps else 1.0
     if start_given.given:
-        start = _option_vector(start_given, p + words, "start_params", "parameters", False)
+        if start_given.rows == words:  # statsmodels' other packed form: the covariance's parameters alone
+            var tail = _option_vector(start_given, words, "start_params", "parameters", False)
+            for t in range(words):  # small-loop(the covariance's parameters)
+                start[p + t] = tail[t]
+        else:
+            start = _option_vector(start_given, p + words, "start_params", "parameters", False)
         if w[MM_W_USE_SQRT] == 0.0:
             _start_factor(start, p, q0, comps)
     var free = List[Float64](length=p + words, fill=1.0)
