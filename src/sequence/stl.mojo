@@ -172,37 +172,7 @@ def stl_ss(
             st(season, m * np_ + j, ld(work2, m))
 
 
-def _sift(a: FP, start: Int, end: Int):
-    var root = start
-    while True:
-        var child = 2 * root + 1
-        if child > end:
-            return
-        var sw = root
-        if a.unsafe_load(sw) < a.unsafe_load(child):
-            sw = child
-        if child + 1 <= end and a.unsafe_load(sw) < a.unsafe_load(child + 1):
-            sw = child + 1
-        if sw == root:
-            return
-        var t = a.unsafe_load(root)
-        a.unsafe_store(root, a.unsafe_load(sw))
-        a.unsafe_store(sw, t)
-        root = sw
-
-
-def heapsort(a: FP, n: Int):
-    var start = (n - 2) // 2
-    while start >= 0:
-        _sift(a, start, n - 1)
-        start -= 1
-    var end = n - 1
-    while end > 0:
-        var t = a.unsafe_load(end)
-        a.unsafe_store(end, a.unsafe_load(0))
-        a.unsafe_store(0, t)
-        end -= 1
-        _sift(a, 0, end)
+from core.heap_words import heap_sort_ascending as heapsort
 
 
 def stl_rwts(y: FP, n: Int, fit: FP, rw: FP, sortbuf: FP):

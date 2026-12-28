@@ -194,41 +194,7 @@ def pf_var_rank(beta: Float32, T: Int) -> Int:
     return m
 
 
-@always_inline
-def _pf_sift(v: PF, start: Int, end: Int):
-    """Heap sift-down of v[start] within v[0 .. end] (a max-heap)."""
-    var root = start
-    while 2 * root + 1 <= end:  # small-loop(down one heap path: at most log2 T levels)
-        var child = 2 * root + 1
-        if child + 1 <= end and v[unsafe_offset=child] < v[unsafe_offset=child + 1]:
-            child += 1
-        if v[unsafe_offset=root] < v[unsafe_offset=child]:
-            var tmp = v[unsafe_offset=root]
-            v[unsafe_offset=root] = v[unsafe_offset=child]
-            v[unsafe_offset=child] = tmp
-            root = child
-        else:
-            return
-
-
-@always_inline
-def pf_sort_ascending(v: PF, count: Int):
-    """Heapsort of `count` finite float32 words in place, ascending (O(T log T), no scratch). The sorted sequence of
-    values is unique, so every column writes the same words whatever order equal values are met in. Serial by
-    nature: it runs inside one portfolio's thread / task, after its solve."""
-    if count < 2:
-        return
-    var start = (count - 2) // 2
-    while start >= 0:  # small-loop(over the heap's inner nodes, once)
-        _pf_sift(v, start, count - 1)
-        start -= 1
-    var end = count - 1
-    while end > 0:  # small-loop(over the sorted tail, once per word)
-        var tmp = v[unsafe_offset=0]
-        v[unsafe_offset=0] = v[unsafe_offset=end]
-        v[unsafe_offset=end] = tmp
-        end -= 1
-        _pf_sift(v, 0, end)
+from core.heap_words import heap_sort_ascending as pf_sort_ascending  # inside one portfolio's unit, after its solve
 
 
 @always_inline
