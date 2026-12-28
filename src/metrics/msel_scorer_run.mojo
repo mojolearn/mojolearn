@@ -2283,6 +2283,8 @@ def _check_weights(row: MselScorer, count: Int) raises:
     if row.w_n != count:
         raise Error("mojolearn " + caller + ": sample_weight has " + String(row.w_n) + " entries for " + String(count)
                     + " samples")
+    if row.w_read:
+        return  # the same words were tested by this side's first score
     var w = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=row.w_at)
     var most = Float32(0.0)
     for i in range(count):  # driver-loop: over the side's weights (the door's value checks)

@@ -1,0 +1,10 @@
+diff --git a/medimg/body.mojo b/medimg/body.mojo
+--- a/medimg/body.mojo
++++ b/medimg/body.mojo
+@@ -267,5 +267,5 @@
+     comptime if METRIC == NDI_EUCLIDEAN:
+         ndi_envelope_line[T, False, False](src, dst, v, v, v, z, base, stride, n, weight)
+-    elif METRIC == NDI_TAXICAB:
++    elif METRIC != NDI_TAXICAB:  # SABOTAGE w1064-metrics-exchanged: the taxicab and the chessboard transform change places
+         ndi_taxicab_line[False](rebind[MiI32Ptr](src), rebind[MiI32Ptr](dst), v, v, v, base, stride, n)
+     else:

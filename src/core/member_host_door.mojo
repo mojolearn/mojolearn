@@ -130,6 +130,7 @@ from core.member_plan_cw import member_plan_cw_monotonic_refuse  # lane w652: th
 from core.member_abi import MemberCwGiven  # lane core-owed-f: the one GIVEN table holder (a nested plan's too)
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_fit_names import member_fit_name_words  # lane w1056: a dict keyed by column name, names to positions
+from core.member_label_one import member_scorer_given  # lane w1068: early stopping by a scorer's name
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
 from core.member_result import member_result_field_rows  # lane fix-convc-audit (a method's "field_block")
@@ -551,6 +552,24 @@ def _member_said(plan: MemberPlan, state: Int, operation: Int, features: Int, ta
         return ask.out_dtype
     except error:
         _ = error
+        return MEMBER_DTYPE_UNSAID
+
+
+def _member_said_with(plan: MemberPlan, call: MemberCall, operation: Int) -> Int:
+    """`_member_said` for a call with option words, which `call` already carries: the dtype of an answer the member
+    sizes by them, which is one that gives its rows (`member_host_call_result`'s rule); MEMBER_DTYPE_UNSAID when it
+    sizes none so. Once per call with option words and a wide dst."""
+    try:
+        var ask = MemberCall(plan.route, call.state)
+        ask.flags = operation | MEMBER_FIT_OPTIONS
+        ask.params = call.params
+        ask.param_count = call.param_count
+        ask.x.rows = call.x.rows
+        ask.x.cols = call.x.cols
+        ask.y.cols = call.y.cols if call.y.given() else 0
+        _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
+        return ask.out_dtype if ask.dst.rows > 0 and ask.out_cols > 0 else MEMBER_DTYPE_UNSAID
+    except:
         return MEMBER_DTYPE_UNSAID
 
 
@@ -2008,17 +2027,6 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # X of several rows is a label VECTOR laid out as a row (`_vector`'s other form), never 1 x n outputs
             # (audit labels-2d E)
             member_labels_encode_columns(call.y, est, codes, classes, class_counts)
-        elif call.y.cols > 1 and call.y.rows != 1 and (plan.family == MEMBER_FAMILY_TREE or plan.family ==
-                MEMBER_FAMILY_FOREST or plan.family == MEMBER_FAMILY_EXTRA_TREES):
-            # audit labels-2d E: scikit-learn's tree and forest classifiers take a rows x outputs y. Lane
-            # trees-multioutput: the RF-layout classifiers (RandomForestClassifier, DecisionTreeClassifier: the
-            # schema's "y_outputs") take the branch above; a tree classifier without the flag (the ExtraTrees
-            # builder scores one output's class accumulators) is refused naming what fits them, never read as one
-            # column. Only a 2-D y pays the family compares
-            raise Error("NotImplementedError: mojolearn: " + est + " fits one label column (y of shape (n_samples,)), "
-                + "not a y of shape (" + String(call.y.rows) + ", " + String(call.y.cols) + "); for several outputs "
-                + "use MultiOutputClassifier(" + est + "(...)), one model per output, or RandomForestClassifier / "
-                + "DecisionTreeClassifier / KNeighborsClassifier, which fit them together")
         elif named >= 0 and e.unlabeled:
             # C43 (spec 2.1, lane R1 READER-3): a label -1 is an unlabeled row, no class (LabelPropagation /
             # LabelSpreading); only such an estimator pays the one extra pass over the codes. UMAP's categorical
@@ -2244,7 +2252,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             options.append(Float64(len(fwd_cw)))
             for k in range(len(fwd_cw)):  # small-loop(the dict's spec words, once per fit)
                 options.append(fwd_cw[k])
+    var told_scorer = False  # (lane w1068) a boosting classifier whose early stopping reads a scorer of its labels
     if named >= 0 and plan.family == MEMBER_FAMILY_GBDT:
+        told_scorer = call.classes > 0 and member_scorer_given(e, named_read.finals)
         # (lane w1056) a boosting class's monotone constraint given as a dict keyed by COLUMN NAMES: each name's
         # column among THIS fit's feature names (the C entry keeps them on the record before a Gbdt fit,
         # capi/mojolearn_core_capi.mojo `_feature_names_before_fit`), as the fit's option words behind `eval_at`'s
@@ -2266,7 +2276,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.params = Int(options.unsafe_ptr())
         call.param_count = len(options)
     var label_words = List[Float64]()
-    if plan.family == MEMBER_FAMILY_ENSEMBLE and call.classes > 0 and call.labels_told.rows == 0:
+    if (plan.family == MEMBER_FAMILY_ENSEMBLE or told_scorer) and call.classes > 0 and call.labels_told.rows == 0:
+        # (lane w1068: HistGradientBoostingClassifier's `scoring` reads them itself)
         # (lane w708c) a classifier meta-estimator hands its label words down to a nested linear classifier with a
         # `scoring` (core/member_label_one.mojo). Its fit-time admission says them first when it encoded the labels
         # (core/member_state_ops.mojo). Three compares for every other family, a scan of the classes for a META's fit
@@ -2899,7 +2910,13 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         if (call.flags & MEMBER_FAMILY_QUERY) == 0:
             # a float64 / int64 dst or a labelled predict: the member's own dtype (module note), one OUTPUTS call per
             # such call; a float32 / int32 dst pays the compares only (lanes cfix-a, cfix-b, cfix-shared)
-            said = _member_said(plan, call.state, operation, call.x.cols, call.y.cols if call.y.given() else 0)
+            # (lane w1057) with option words, the member's dtype for THIS call where it sizes one by them
+            # (GradientBoosting's predict(prediction_type='Probability') of a binary loss: float64 pairs, its plain
+            # predict float32 classes)
+            if len(options) > 0:
+                said = _member_said_with(plan, call, operation)
+            if said == MEMBER_DTYPE_UNSAID:
+                said = _member_said(plan, call.state, operation, call.x.cols, call.y.cols if call.y.given() else 0)
         else:
             # a family query is not sized by OUTPUTS of its own operation (OUTPUTS answers the plain one): one sized
             # as another method (its schema "size_as": SVC.predict_log_proba as predict_proba, lane M-SVM SN1) takes

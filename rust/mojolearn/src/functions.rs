@@ -62133,7 +62133,7 @@ pub mod metrics {
     /// - `sample_weight`: One weight per sample; None weighs every sample 1.
     /// - `precision`: Precision values (float32 on the default route, float64 with drop_intermediate or sample_weight).
     /// - `recall`: Recall values (one for every threshold when the positive class has zero weight).
-    /// - `thresholds`: Increasing thresholds (one fewer). Notice: 'No positive class found in y_true; recall is set to one for all thresholds.' (UserWarning, default route) or '..., recall is set ...' (the other route's words).
+    /// - `thresholds`: Increasing thresholds (one fewer). Warning: 'No positive class found in y_true, recall is set to one for all thresholds.' (UserWarning).
     ///
     pub fn precision_recall_curve<'a>(y_true: impl Into<ArrayRef<'a>>, y_score: impl Into<ArrayRef<'a>>) -> PrecisionRecallCurve<'a> {
         let mut call = FunctionCall::new();

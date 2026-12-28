@@ -1,0 +1,12 @@
+diff --git a/x_prep/prep_select_run.mojo b/x_prep/prep_select_run.mojo
+--- a/x_prep/prep_select_run.mojo
++++ b/x_prep/prep_select_run.mojo
+@@ -778,7 +778,7 @@
+         if there:
+             # (the slot of the round before goes when this one is made: its fit has returned, and the gather reads X)
+             slot_at = kept_slot.make(plan.member.route, n, k)
+-            member_handoff_columns(plan.member.route, member_word_view(plan.x, n, d), feat, kept_slot.slot.view(), 0, 1.0)
++            member_handoff_columns(plan.member.route, member_word_view(plan.x, n, d), member_identity_columns(k), kept_slot.slot.view(), 0, 1.0)  # SABOTAGE w1042a-round-keeps-first-columns
+         else:
+             block = _rfe_take_f32(done, staged.next.block, n * k)
+         _ = done^

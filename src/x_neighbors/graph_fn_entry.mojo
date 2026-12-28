@@ -117,7 +117,7 @@ from x_neighbors.csgraph_tools import (
     sparse_form_lent, tree_of, ways_before,
 )  # lane w804
 from x_neighbors.hull import (
-    convex_hull_of, delaunay_of, halfspace_of, spherical_voronoi_of, tsearch_of, voronoi_of,
+    DelaunayEdges, convex_hull_of, delaunay_of, halfspace_of, spherical_voronoi_of, tsearch_of, voronoi_of,
 )
 from x_neighbors.pair_weights import (  # lanes w842, w1024
     pair_bounds, pair_ranks, pair_totals_home, pair_weight_lent, pair_weight_sums,
@@ -175,7 +175,7 @@ from neighbors.spatial_stats_run import (
 from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
 from neighbors.impl.distance.detail.distance_cells import PD_HAVERSINE  # lane w1012: ripley's metric
 from x_neighbors.spatial_par import (
-    SP_SOURCE_DELAUNAY, SP_SOURCE_KNN, SP_SOURCE_RADIUS, SP_TRANSFORM_NONE,
+    SP_SOURCE_DELAUNAY, SP_SOURCE_GIVEN, SP_SOURCE_KNN, SP_SOURCE_RADIUS, SP_TRANSFORM_NONE,
 )
 from x_neighbors.spatial_stats_words import (
     RP_MODE_F, RP_MODE_G, RP_MODE_L, RP_MODE_K, RP_CORR_SQUIDPY, RP_CORR_ISOTROPIC, RP_CORR_TRANSLATION,
@@ -963,19 +963,35 @@ def _spatial_neighbors(a: _IP, q: _IP, ff: Int) raises:
     var d = q[unsafe_offset=2]
     if n < 1:
         raise Error("ValueError: " + _SPATIAL + ": coords must hold at least one point")
-    if d != 2 and d != 3:
-        raise Error("NotImplementedError: " + _SPATIAL + ": coords must have two columns (x, y) or three (x, y, z); "
-                    + "got " + String(d))
+    if d < 1:
+        raise Error("ValueError: " + _SPATIAL + ": coords must have at least one column")
+    if delaunay and d < 2:
+        raise Error("ValueError: Need at least 2-D data")  # (scipy.spatial.Delaunay's words)
     if source == SP_SOURCE_KNN and (n_neighs < 1 or n_neighs > n - 1):
         raise Error("ValueError: " + _SPATIAL + ": n_neighs must be in [1, n_points - 1] = [1, " + String(n - 1)
                     + "], got " + String(n_neighs))
     var slots = LentSlots()
     var coords = _lent_word(slots, a[unsafe_offset=0], n * d, q[unsafe_offset=0])
     var request = SpatialGraphRequest(coords, n, source, n_neighs, radius, interval, lo, hi, percentile, set_diag,
-                                      transform, d, grid, n_rings)
-    if coords < 0:
+                                      transform, d, grid, n_rings, 0, 0, 0)
+    if delaunay and d > 3:  # the exact triangulation of any dimension makes the edges, the graph's stages the rest
+        var edges = DelaunayEdges(coords, n, d)
+        request.source = SP_SOURCE_GIVEN
+        request.given = edges.count
+        request.given_starts = edges.starts
+        request.given_items = edges.items
+        _spatial_neighbors_made(a, request)
+        edges.keep()
+    else:
+        _spatial_neighbors_made(a, request)
+    slots.keep()
+
+
+def _spatial_neighbors_made(a: _IP, request: SpatialGraphRequest) raises:
+    """The run and its answers: on the device for coordinates lent there, else host fields."""
+    var n = request.n
+    if request.coords < 0:
         _spatial_neighbors_lent(a, request)
-        slots.keep()
         return
     var outcome = spatial_graph_run(_xn(a), request)
     _keep_csr(a, "connectivities", Int(outcome.conn_indptr.unsafe_ptr()), n, n, Int(outcome.conn_indices.unsafe_ptr()),
@@ -1285,8 +1301,9 @@ def _cooccur(a: _IP, q: _IP) raises:
                     + "counted without the n x n distance matrix, so no split is needed; Squidpy's average of "
                     + "split scores differs from the score. Use None or 1")
     var n = q[unsafe_offset=1]
-    if q[unsafe_offset=2] != 2:
-        raise Error("NotImplementedError: " + who + ": coords must have two columns (x, y); got " + String(q[unsafe_offset=2]))
+    var d = q[unsafe_offset=2]
+    if d < 1:
+        raise Error("ValueError: " + who + ": coords must have at least one column")
     if n < 2:
         raise Error("ValueError: " + who + ": coords must hold at least two points")
     if q[unsafe_offset=3] != n:
@@ -1295,10 +1312,10 @@ def _cooccur(a: _IP, q: _IP) raises:
     var labels = _encode(a[unsafe_offset=1], q[unsafe_offset=0], n)
     var k = labels.count
     var slots = LentSlots()
-    var coords = _lent_word(slots, a[unsafe_offset=0], 2 * n, q[unsafe_offset=8])
+    var coords = _lent_word(slots, a[unsafe_offset=0], d * n, q[unsafe_offset=8])
     var outcome = spatial_cooccur_run(_xn(a), CooccurRunRequest(coords, Int(labels.codes.unsafe_ptr()),
                                                                Int(given.unsafe_ptr()) if has_given else 0, n, k,
-                                                               steps))
+                                                               steps, d))
     slots.keep()
     _ = len(given)
     # PACK: Squidpy's (occ, interval); occ of rank 3 keeps every extent

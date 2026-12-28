@@ -726,7 +726,7 @@ def _rfe_fit_body(plan: RfeFitPlan, mut result: RfeFitResult) raises:
         x_source = ClsBorrowed(plan.x, plan.x_base_words, plan.pin, plan.x_index, n, d)
     var feat = List[Int32]()
     var block = List[Float32]()
-    var at = plan.x  # where the round's rows are: the slot's word, or `block`'s address
+    var slot_at = plan.x  # X in a slot: the word of the slot the round's rows are in (the caller's, then `kept_slot`'s)
     if there:
         feat = member_identity_columns(d)
     else:
@@ -737,7 +737,6 @@ def _rfe_fit_body(plan: RfeFitPlan, mut result: RfeFitResult) raises:
         _ = len(support)  # read through the run above
         feat = _rfe_take_i32(first_done, first.ids, d)
         block = _rfe_take_f32(first_done, first.block, n * d)
-        at = Int(block.unsafe_ptr())
         _ = first_done^
     var nsup = d
     var fit_round = 0
@@ -750,6 +749,8 @@ def _rfe_fit_body(plan: RfeFitPlan, mut result: RfeFitResult) raises:
         var notices = List[Float64]()
         var rows = 1
         var words = List[Float32]()
+        # where this round's rows are: taken anew each round, since the round before replaced `block`
+        var at = slot_at if there else Int(block.unsafe_ptr())
         var columns = Int(feat.unsafe_ptr()) if plan.extras.eval_rows > 0 else 0
         # THE SEED OF EVERY NESTED FIT: this round's own plan when the estimator draws from a RandomStream (one length
         # test otherwise, no copy)
@@ -782,16 +783,16 @@ def _rfe_fit_body(plan: RfeFitPlan, mut result: RfeFitResult) raises:
         feat = _rfe_take_i32(done, staged.next.ids, k)
         if there:
             # (the slot of the round before goes when this one is made: its fit has returned, and the gather reads X)
-            at = kept_slot.make(plan.member.route, n, k)
+            slot_at = kept_slot.make(plan.member.route, n, k)
             member_handoff_columns(plan.member.route, member_word_view(plan.x, n, d), feat, kept_slot.slot.view(), 0, 1.0)
         else:
             block = _rfe_take_f32(done, staged.next.block, n * k)
-            at = Int(block.unsafe_ptr())
         _ = done^
         nsup = k
     var final_plan = rfe_final_plan(plan.member, plan.importance_word)
     if fit_round < len(plan.seeded):
         final_plan = rfe_final_plan(plan.seeded[fit_round], plan.importance_word)  # (its own seed: one length test)
+    var at = slot_at if there else Int(block.unsafe_ptr())  # (the last round's rows)
     var columns = Int(feat.unsafe_ptr()) if plan.extras.eval_rows > 0 else 0
     var call = member_new(final_plan)
     try:

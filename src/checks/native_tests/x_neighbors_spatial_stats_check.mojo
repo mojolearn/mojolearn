@@ -271,7 +271,7 @@ def test_co_occurrence_hand_checked() raises:
     var lab: List[Int32] = [0, 0, 1]
     var iv: List[Float32] = [2.5, 0, 1.5]
     var r = spatial_cooccur_run(XnDriver(xn_native_v1), CooccurRunRequest(
-        Int(xy.unsafe_ptr()), Int(lab.unsafe_ptr()), Int(iv.unsafe_ptr()), 3, 2, 3))
+        Int(xy.unsafe_ptr()), Int(lab.unsafe_ptr()), Int(iv.unsafe_ptr()), 3, 2, 3, 2))
     require(r.interval[0] == Float32(0) and r.interval[1] == Float32(1.5) and r.interval[2] == Float32(2.5),
             "co_occurrence: the given interval sorted")
     # occ[(a K + b) (L - 1) + k], no cell paired with itself (api-gaps-sc; squidpy gr/_ppatterns.py:315-316) and
@@ -283,7 +283,7 @@ def test_co_occurrence_hand_checked() raises:
             "co_occurrence within 2.5: " + String(r.occ[1]) + ", " + String(r.occ[3]) + ", " + String(r.occ[7]))
     # Squidpy's thresholds: the two smallest x + y (0 and 1) at distance 1, half the distance of 0 and 3
     var d = spatial_cooccur_run(XnDriver(xn_native_v1), CooccurRunRequest(
-        Int(xy.unsafe_ptr()), Int(lab.unsafe_ptr()), 0, 3, 2, 3))
+        Int(xy.unsafe_ptr()), Int(lab.unsafe_ptr()), 0, 3, 2, 3, 2))
     require(d.interval[0] == Float32(1) and d.interval[1] == Float32(1.25) and d.interval[2] == Float32(1.5),
             "co_occurrence thresholds: " + String(d.interval[0]) + ", " + String(d.interval[2]))
     # the requests carry addresses: each buffer stays alive past the runs that read it
@@ -376,7 +376,7 @@ def test_co_occurrence_grid() raises:
         lab.append(Int32(0 if Int(xy[2 * p]) < 10 else 1))
     var iv: List[Float32] = [0, 1.0, 1.5]
     var r = spatial_cooccur_run(XnDriver(xn_native_v1), CooccurRunRequest(
-        Int(xy.unsafe_ptr()), Int(lab.unsafe_ptr()), Int(iv.unsafe_ptr()), 400, 2, 3))
+        Int(xy.unsafe_ptr()), Int(lab.unsafe_ptr()), Int(iv.unsafe_ptr()), 400, 2, 3, 2))
     var co = List[Float64](length=8, fill=0.0)  # (a K + b) 2 + k, cumulative
     for x in range(400):  # small-loop: the brute force
         for y in range(400):  # small-loop: the brute force

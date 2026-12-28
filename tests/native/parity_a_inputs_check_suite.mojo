@@ -54,13 +54,13 @@ def _labels_weights() raises:
     for i in range(12):  # small-loop(fixture rows)
         y[i] = Float32(i % 3)
     y[4] = 1.5
-    var multi = GradientBoosting(String("MultiClass"), Optional[Int](5), Optional[Int](2))
+    var multi = GradientBoosting(Optional[Int](5), depth=Optional[Int](2), loss_function=String("MultiClass"))
     expect_words(_refusal_of(multi, _x(12), y, 12), "class", "MultiClass with a label 1.5")
     var binary = List[Float32](length=12, fill=0.0)
     for i in range(12):  # small-loop(fixture rows)
         binary[i] = Float32(i % 2)
     var weights: List[Float64] = [1.0, 2.0, 3.0]
-    var weighted = GradientBoosting(String("Logloss"), Optional[Int](5), Optional[Int](2),
+    var weighted = GradientBoosting(Optional[Int](5), depth=Optional[Int](2), loss_function=String("Logloss"),
                                     class_weights=Optional[Value](Value.numbers(weights)))
     expect_words(_refusal_of(weighted, _x(12), binary, 12), "class_weights", "three class_weights for two classes")
 
@@ -82,19 +82,19 @@ def _weights_nan_empty() raises:
                 w[i] = 0.0
         var problem = String("")
         try:
-            var m = GradientBoosting(String("RMSE"), Optional[Int](5), Optional[Int](2))
+            var m = GradientBoosting(Optional[Int](5), depth=Optional[Int](2), loss_function=String("RMSE"))
             m.fit(_x(12), y, 12, 2, w)
         except error:
             problem = String(error)
         require(problem.byte_length() > 0, "sample_weight case " + String(k) + " (NaN, inf, negative, all zero) admitted")
     var holes = _x(12)
     holes[5] = nan[DType.float32]()
-    var forbidden = GradientBoosting(String("RMSE"), Optional[Int](5), Optional[Int](2), nan_mode=String("Forbidden"))
+    var forbidden = GradientBoosting(Optional[Int](5), depth=Optional[Int](2), loss_function=String("RMSE"), nan_mode=String("Forbidden"))
     var refused = _refusal_of(forbidden, holes, y, 12)
     require(has(refused, "NaN") or has(refused, "nan"), "nan_mode='Forbidden' admitted NaN in X: " + refused)
     var empty_x = List[Float32]()
     var empty_y = List[Float32]()
-    var none = GradientBoosting(String("RMSE"), Optional[Int](5), Optional[Int](2))
+    var none = GradientBoosting(Optional[Int](5), depth=Optional[Int](2), loss_function=String("RMSE"))
     expect_words(_refusal_of(none, empty_x, empty_y, 0), "ValueError", "a (0, 2) X")
 
 
@@ -103,7 +103,7 @@ def _grouped(loss: String, groups: List[Float64], rows: Int) -> String:
     for i in range(rows):  # small-loop(fixture rows)
         y[i] = Float32(i % 2)
     try:
-        var m = GradientBoosting(loss, Optional[Int](5), Optional[Int](2))
+        var m = GradientBoosting(Optional[Int](5), depth=Optional[Int](2), loss_function=loss)
         m.fit(_x(rows), y, rows, 2, group_id=Optional[List[Float64]](groups.copy()))
     except problem:
         return String(problem)

@@ -550,34 +550,20 @@ def check_full_reflector_sign_earns_its_place() raises:
 
 
 
-def check_full_refuses_a_wide_matrix() raises:
-    """DEVIATION 593. A refusal that has never been shown to fire is a
-    comment, so it fires here."""
-    print("check_full_refuses_a_wide_matrix [" + _mode() + "]")
+def check_full_component_bound_of_a_wide_matrix() raises:
+    """DEVIATION 593: a wide matrix is factored by its transpose and has as
+    many components as rows."""
+    print("check_full_component_bound_of_a_wide_matrix [" + _mode() + "]")
+    pca_full_validate(4, 8, 4)
+    pca_full_validate(64, 8, 2)
     var raised = False
     try:
-        pca_full_validate(4, 8, 2)
+        pca_full_validate(4, 8, 5)
     except e:
         raised = True
-    if raised == _IDENTICAL:
-        raise Error(
-            "PCA full wide validation did not match its numeric-mode capability. "
-            "Legacy modes refuse, IDENTICAL now admits. Original: accepted 4 samples of 8 features. R-SVD"
-            " needs a tall matrix and DEVIATION 593 says it refuses a wide"
-            " one by name"
-        )
-    var ok = False
-    try:
-        pca_full_validate(64, 8, 2)
-        ok = True
-    except e:
-        ok = False
-    if not ok:
-        raise Error(
-            "PCA(svd_solver='full') refused a legitimate 64 x 8 fit, so the"
-            " wide refusal is over-broad"
-        )
-    print("    4 x 8 admitted in IDENTICAL only; 64 x 8 accepted")
+    if not raised:
+        raise Error("PCA(svd_solver='full') accepted 5 components of 4 samples")
+    print("    4 x 8 admitted with 4 components, refused with 5; 64 x 8 accepted")
 
 
 # ===========================================================================

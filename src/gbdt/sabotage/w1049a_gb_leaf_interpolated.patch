@@ -1,6 +1,6 @@
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -2103,5 +2103,5 @@
+@@ -2115,5 +2115,5 @@
          # constraints too (audit w1056a, gbdt/gbdt_config_run.mojo `gbdt_apply_constraints`: its leaves are not held to
          # the bounds, as the reference's). Two compares once per fit
 -        slot[].config.method_code = LEAF_PERCENTILE_LINEAR if family == _SK_HGB else LEAF_PERCENTILE_LOWER

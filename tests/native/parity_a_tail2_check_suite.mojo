@@ -43,22 +43,22 @@ comptime PARITY_TAIL2_CASES = 11
 
 def _hessian_mode() raises:
     if linked_identical():
-        var m = GradientBoosting(String("RMSE"), Optional[Int](5), Optional[Int](2), grow_policy=Optional[String](String("Depthwise")),
+        var m = GradientBoosting(Optional[Int](5), depth=Optional[Int](2), loss_function=String("RMSE"), grow_policy=Optional[String](String("Depthwise")),
                                  score_function=Optional[String](String("NewtonL2")),
-                                 min_child_hessian=Optional[Float64](1.0),
+                                 min_child_weight=Optional[Float64](1.0),
                                  numeric_mode=Optional[String](String("identical")))
         m.fit(line_x(), line_y(), 8, 2)
         require(is_text(m.member.get_param("numeric_mode"), String("identical")), "numeric_mode is not read back")
 
 
 def _fraction() raises:
-    var m = GradientBoosting(String("RMSE"), Optional[Int](5), Optional[Int](2), feature_fraction=0.3)
+    var m = GradientBoosting(Optional[Int](5), depth=Optional[Int](2), loss_function=String("RMSE"), feature_fraction=0.3)
     require(m.member.get_param("feature_fraction").number == 0.3, "feature_fraction 0.3 is not read back as 0.3")
 
 
 def _mode_file() raises:
     if linked_identical():
-        var m = GradientBoosting(String("RMSE"), Optional[Int](5), Optional[Int](2),
+        var m = GradientBoosting(Optional[Int](5), depth=Optional[Int](2), loss_function=String("RMSE"),
                                  numeric_mode=Optional[String](String("identical")))
         m.fit(line_x(), line_y(), 8, 2)
         var back = GradientBoosting.load(m.save_bytes())

@@ -1,0 +1,9 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -3896,5 +3896,5 @@
+         raise Error("ValueError: mojolearn: prediction_type='" + word + "' needs a classification loss_function; this "
+             + "model was fitted with '" + loss + "', which answers 'RawFormulaVal' and 'Exponent'")
+-    return form
++    return _FORM_PROBABILITY if form == _FORM_LOG_PROBABILITY else form  # SABOTAGE w1057-log-probability-unlogged: 'LogProbability' answers the probabilities
+
+

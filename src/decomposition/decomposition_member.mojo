@@ -711,10 +711,6 @@ def _fit_pca(slot: _Slot, call: _Call) raises:
     if randomized and call[].x.home == MEMBER_HOME_DEVICE:
         # the door connects the DeviceRows fold for an exact fit only (its `solver != "randomized"`)
         raise Error("TypeError: a PCA member fits a resident fold with an exact solver only")
-    if dense and rows < cols and route.mode != 1:
-        raise Error("NotImplementedError: mojolearn PCA: svd_solver='full' needs at least as many samples as "
-                    + "features and got " + String(rows) + " x " + String(cols) + ". The dense route is an R-SVD, "
-                    + "which needs a tall matrix; pass svd_solver='covariance_eigh', which handles this shape")
     var count = min(rows, cols)
     var fraction = Float64(0)
     if arpack:

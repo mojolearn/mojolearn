@@ -1,7 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -17790,7 +17790,7 @@
+@@ -17953,7 +17953,7 @@
              return _refused_mask(kind[].kind)
          if _rfe_kind(kind[].kind):
              # (lane w1042: its transform gathers columns, on the device whatever its estimator is: `_rfe_columns_slot`)
@@ -9,4 +9,4 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 +            var gathers = MEMBER_DEVICE_X_TRANSFORM if (  # SABOTAGE w1042-kept-columns-home: the columns come home
                  member_handoff_route(call[].route)) else 0
              return (_rfe_mask(kind) | _reads_given(kind, kind[].base_masks) | _handed_bits(kind, call)
-                     | _proves(kind[].kind) | gathers)
+                     | _proves(kind[].kind) | gathers | _fit_slot_bit(kind, call))

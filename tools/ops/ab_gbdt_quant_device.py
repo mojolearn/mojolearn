@@ -101,8 +101,8 @@ class 2 against the rest: tools/speed_gbdt_arm.py load_covtype; not a board row)
 shapes next to the board's and to no board row, generated here by tools/speed_gbdt_arm.py `_synth_binary` (seeded
 normal X, seed 7, a label from a fixed linear-plus-product score; a 10% tail split): 2,500,000 x 20 (beside taxi's
 16 columns), 600,000 x 200 (beside istella's 220) and 1,000,000 x 48. No rule anywhere keys on a dataset.
-PARAMETERS: the board lane's lane_config, every work-changing one explicit and equal on both arms (n_estimators,
-max_depth, learning_rate, l2_leaf_reg, border_count, grow_policy, random_state=7, bootstrap_type='No',
+PARAMETERS: the board lane's lane_config, every work-changing one explicit and equal on both arms (iterations,
+depth, learning_rate, l2_leaf_reg, border_count, grow_policy, random_seed=7, bootstrap_type='No',
 leaf_estimation_method/iterations, score_function, random_strength, nan_mode, boosting_type='Plain', the loss, the
 class weights), early stopping off (no eval set, od_type unset), numeric_mode='identical'. The exact values are in
 every row (`params`, the estimator's get_params()).
@@ -273,7 +273,8 @@ def make_factory(kind, lane, cfg, data):
     if kind == "GradientBoosting":
         return arm.make, params
     cls = getattr(ml, kind)
-    p = {k: v for k, v in params.items() if k in cls._PARAMS}
+    sklearn_names = {"iterations": "n_estimators", "depth": "max_depth", "random_seed": "random_state"}
+    p = {sklearn_names.get(k, k): v for k, v in params.items() if sklearn_names.get(k, k) in cls._PARAMS}
     p["numeric_mode"] = "identical"
     return (lambda: cls(**p)), p
 

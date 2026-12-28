@@ -71,6 +71,9 @@ struct TrainedModel(Movable):
     estimator's `fit_loop_`, core/fit_loop_clock.mojo; lane ab-loop-mode).
     Not recorded (`recorded` False) for a model read from text or built
     by a check: only `train` sets it, after its loop."""
+    var notices: List[Float64]
+    """The notice words (core/member_notices.mojo) a scorer's metric left
+    while it decided when the fit stops; empty unless `train` sets them."""
 
     def __init__(
         out self,
@@ -104,3 +107,4 @@ struct TrainedModel(Movable):
         self.tensor_ctr_registry = tensor_ctr_registry^
         self.combination_ctrs = combination_ctrs^
         self.fit_loop = FitLoop.empty()
+        self.notices = List[Float64]()

@@ -4,6 +4,24 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### `GradientBoosting` under CatBoost's names
+
+- **CatBoost's parameter names and order**: `GradientBoosting(iterations, learning_rate, depth, l2_leaf_reg)` by
+  position, the rest by name, with `loss_function`, `random_seed` and `rsm`. The synonyms CatBoost documents
+  (`n_estimators`, `num_boost_round`, `num_trees`, `max_depth`, `random_state`, `eta`, `reg_lambda`, `num_leaves`,
+  `min_child_samples`, `colsample_bylevel`, `objective`) are accepted in every language; `get_params` reports
+  CatBoost's name, and two names of one parameter are refused. `OrderedRMSE` and `ExperimentalTwoLevelFeatureFreq`
+  follow for the parameters they have.
+- **A loss's own parameter is written with the loss**, `loss_function="Quantile:alpha=0.3"`, and checked against it:
+  `loss_alpha`, `loss_q`, `loss_delta`, `loss_variance_power` and `loss_border` are gone.
+- **`predict` answers what CatBoost's does**: the class for a classification loss, the exponential of the raw score for
+  `Poisson` and `Tweedie`, the raw score for the rest; `prediction_type` takes `'RawFormulaVal'`, `'Class'`,
+  `'Probability'`, `'LogProbability'` and `'Exponent'`. `predict_classes` is gone.
+- `min_child_hessian` is `min_child_weight`. `rsm` below 1, a draw of the features at each split selection, is refused;
+  `feature_fraction` draws them once a tree.
+- `iterations` is 1000 under every `grow_policy`, `depth` 16 under `'Lossguide'`, and `random_strength` 1 under
+  `'Depthwise'` and `'Lossguide'` too: fits that left them out give other models.
+
 ### What the scikit-learn boosting classes take at the fit
 
 - **`GradientBoostingClassifier(loss='exponential')`**, AdaBoost's loss for two classes: `predict_proba` is the
@@ -28,6 +46,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   each of its losses and the classifier with two classes, grown by scikit-learn's rule (a side's value is held to the
   node's bounds, a split in the wrong order is not considered, the two sides are bounded by the mid-point of their
   values, `min_samples_leaf` counts rows). `interaction_cst` of the regressor is taken with every loss too.
+- **`scoring` of `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor`** takes the name of a scorer
+  (`'accuracy'`, `'roc_auc'`, `'neg_mean_absolute_error'`, ...) or `None`: early stopping then reads that score of the
+  validation rows, or of the training rows with `validation_fraction=None`. `train_score_` and `validation_score_`
+  begin with the starting point's score, as scikit-learn's, and hold `n_iter_ + 1` values. It is taken beside
+  `monotonic_cst` and `interaction_cst`, and what the scorer's metric warns of (an undefined precision) is a warning of
+  the fit. `RFE` over a ranking `GradientBoosting` hands the held-out query ids of `eval_set` on.
+- **`eval_metric='PFound'` of `GradientBoosting`**, CatBoost's metric, also as `'PFound:top=<positions>;decay=<probability>'`:
+  the held-out queries of a ranking loss are judged by it, and `test_loss_curve_`, the overfitting detector and
+  `use_best_model` read 1 - PFound. `eval_set=(X, y, group_id, subgroup_id)` names each held-out row's subgroup.
 - **A multiclass boosting classifier's raw scores start centred over the classes**, as scikit-learn's:
   `decision_function`, `staged_decision_function` and `init_` hold the log of each class's share less the mean of
   those logs where the last class's score was fixed at zero. The probabilities and the predicted classes are the
