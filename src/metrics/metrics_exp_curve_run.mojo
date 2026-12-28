@@ -77,7 +77,6 @@ comptime _RANK_CURVE_SCORE = 6
 comptime _RANK_AVERAGE = 7
 comptime _ROW_TOPK = 0
 comptime _CRF32P = MutPointer[Float32, MutUntrackedOrigin]
-comptime _CRI32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
 def ap_fold_value(arena: MetricArenaOwner, off: Int, mut zero_division: Bool) -> Float64:
