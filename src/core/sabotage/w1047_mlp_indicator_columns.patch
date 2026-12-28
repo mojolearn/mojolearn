@@ -1,0 +1,12 @@
+diff --git a/core/member_labels.mojo b/core/member_labels.mojo
+--- a/core/member_labels.mojo
++++ b/core/member_labels.mojo
+@@ -1291,7 +1291,7 @@
+     _ = len(words)  # read through its address above
+     var columns = List[UInt64](capacity=y.cols)
+     for c in range(y.cols):  # small-loop(the labels, once per fit)
+-        columns.append(UInt64(c))
++        columns.append(UInt64(c + 1))  # SABOTAGE w1047-mlp-indicator-columns: an indicator's classes are counted from 1, both columns
+     return MemberLabels(MEMBER_I64, columns^)
+
+

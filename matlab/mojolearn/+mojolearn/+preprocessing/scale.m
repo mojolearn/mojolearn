@@ -3,7 +3,7 @@ function varargout = scale(varargin)
 %   [X_tr] = mojolearn.preprocessing.scale(X, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The data to center and scale, (n_samples, n_features).
-%     axis: 0: standardize each feature. Another axis is refused (scale the transpose instead) (int, default 0).
+%     axis: 0: standardize each feature; 1: standardize each sample (int, default 0).
 %     with_mean: Center the data before scaling (bool, default true).
 %     with_std: Scale the data to unit variance (bool, default true).
 %     copy: Accepted for scikit-learn compatibility; a new array is always returned (bool, default true).

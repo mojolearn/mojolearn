@@ -25,6 +25,8 @@ columns' `step` and `step_device` (one kernel entry, transfers masked) equal."""
 from std.memory import unsafe_memcpy
 
 from training.mojolearn_training_host_impl import clip_grad_norm_host_into, optimizer_step_host_into
+from training.amsgrad_scalars import amsgrad_step_scalars
+from training.host.amsgrad_host import amsgrad_host_rows
 from training.host.samba_ops_oracle import host_samba_accumulate
 from training.optimizer_public_common import (
     F32P, I32P, Flat, GRADS_DEVICE, GRADS_HOST, OPT_IO_VMAX_DOWN, OPT_IO_VMAX_UP, PublicStep, PublicStepOut, gather,
@@ -249,6 +251,29 @@ def _resident_tensors_copy(addrs: List[Int], nbytes: List[Int], count: Int, word
         at += floats
 
 
+def _update(req: PublicStep, p: F32P, g: F32P, m: F32P, v: F32P, op: I32P, ip: I32P, fp: F32P, lr: Float32, t: Int) raises:
+    """The clip and the update of step t on packed words, the one call both host steps make: `optimizer_step_host_into`, or
+    with amsgrad=True (one Bool test a step) the clip, then training/host/amsgrad_host.mojo with max_exp_avg_sq in the
+    member's own words (`vmax_addr`), where they stay: a host slot keeps none. fp: [clipped, total norm, coefficient]."""
+    var hy = req.hyper
+    var max_norm = Float32(hy.max_norm) if hy.max_norm > 0.0 else Float32(0.0)
+    if not req.amsgrad:
+        _ = optimizer_step_host_into(
+            p, g, m, v, op, ip, fp, req.j, hy.kind, t, hy.nesterov, lr, Float32(hy.beta1), Float32(hy.beta2),
+            Float32(hy.eps), Float32(hy.weight_decay), Float32(hy.momentum), Float32(hy.dampening), max_norm, hy.maximize,
+        )
+        return
+    if req.vmax_addr == 0:
+        raise Error("RuntimeError: mojolearn optimizer: the amsgrad state (max_exp_avg_sq) is missing")
+    if max_norm > Float32(0.0):
+        _ = clip_grad_norm_host_into(g, op, fp.unsafe_offset(1), req.j, max_norm)
+        fp[unsafe_offset=0] = Float32(1.0)
+    var sc = amsgrad_step_scalars(step_lr(req), hy.beta1, hy.beta2, t)
+    amsgrad_host_rows(
+        p, g, m, v, F32P(unsafe_from_address=req.vmax_addr), req.n_total, hy.kind == 2, hy.maximize, Float32(hy.beta1),
+        Float32(hy.beta2), Float32(hy.eps), Float32(hy.weight_decay), lr, sc[0], sc[1])
+
+
 def _resident_step_host(req: PublicStep) raises -> PublicStepOut:
     """A step on the slot's resident parameters (`step_device`, and `step` / `step_accumulated` after
     params_to_device): the GPU half's device-parameter arm (training/optimizer_public.mojo `public_step`, `req.p_dev`)
@@ -289,12 +314,7 @@ def _resident_step_host(req: PublicStep) raises -> PublicStepOut:
         raise Error("RuntimeError: mojolearn optimizer step_device: no gradient on the device "
                     "(pass grads or call grads_to_device)")
     var moments = host_moments(h, 0)
-    _ = optimizer_step_host_into(
-        pw, gw, F32P(unsafe_from_address=moments[0]), F32P(unsafe_from_address=moments[1]), op, ip, fp, req.j,
-        hy.kind, t, hy.nesterov, lr, Float32(hy.beta1), Float32(hy.beta2), Float32(hy.eps),
-        Float32(hy.weight_decay), Float32(hy.momentum), Float32(hy.dampening),
-        Float32(hy.max_norm) if clip else Float32(0.0), hy.maximize,
-    )
+    _update(req, pw, gw, F32P(unsafe_from_address=moments[0]), F32P(unsafe_from_address=moments[1]), op, ip, fp, lr, t)
     if clip and g_host:
         # the clipped gradient back into the caller's tensors (the GPU column's clipped-gradient download)
         _resident_tensors_copy(req.g_addr, req.g_bytes, req.j, gw, False)
@@ -314,7 +334,7 @@ def public_io_host(req: PublicStep, op_code: Int, tensor: Int) raises -> Tuple[I
     query answers 0 and the transfers are refused in every column's words. One memcpy per tensor, straight between
     the caller's tensor and the slot's words (no packed copy)."""
     if op_code == OPT_IO_VMAX_DOWN or op_code == OPT_IO_VMAX_UP:
-        raise Error("RuntimeError: mojolearn optimizer: this CPU library has no amsgrad step")
+        return (req.handle, 0)  # amsgrad's max_exp_avg_sq is the member's words, stepped in place (`_update`)
     var h = -1
     var available = True
     if req.handle >= 0:
@@ -382,11 +402,7 @@ def public_step_host(req: PublicStep) raises -> PublicStepOut:
             raise Error("RuntimeError: mojolearn optimizer: the host state arrays are missing")
         mp = F32P(unsafe_from_address=req.m_addr)
         vp = F32P(unsafe_from_address=req.v_addr)
-    _ = optimizer_step_host_into(
-        fpar.ptr(), fg.ptr(), mp, vp, op, ip, fp, req.j, hy.kind, t, hy.nesterov, lr, Float32(hy.beta1),
-        Float32(hy.beta2), Float32(hy.eps), Float32(hy.weight_decay), Float32(hy.momentum), Float32(hy.dampening),
-        Float32(hy.max_norm) if clip else Float32(0.0), hy.maximize,
-    )
+    _update(req, fpar.ptr(), fg.ptr(), mp, vp, op, ip, fp, lr, t)
     scatter(fpar, req.p_addr, req.p_bytes, 0, req.j)
     if clip and req.a_count == 1:
         scatter(fg, req.g_addr, req.g_bytes, 0, req.j)

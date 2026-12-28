@@ -1,14 +1,14 @@
 diff --git a/sequence/opt_torch_body.mojo b/sequence/opt_torch_body.mojo
 --- a/sequence/opt_torch_body.mojo
 +++ b/sequence/opt_torch_body.mojo
-@@ -167,8 +167,8 @@
+@@ -170,8 +170,8 @@
      var ms = V.every(beta1).times(mp)  # O5, PRODUCT
      var m = V.every(c1).times_plus(g, ms)  # O6, FUSED
      var g2 = g.times(g)  # O7, PRODUCT (the square FIRST)
 -    var vs = V.every(beta2).times(vp)  # O8, PRODUCT
--    var v = V.every(c2).times_plus(g2, vs)  # O9, FUSED
+-    return (p, m, V.every(c2).times_plus(g2, vs))  # O9, FUSED
 +    var vs = V.every(c2).times(g2)  # SABOTAGE seam 5547: the OTHER product rounded
-+    var v = V.every(beta2).times_plus(vp, vs)  # SABOTAGE seam 5547: beta2 v fused onto it
-     var s = v.root()  # O10
-     var sd = s.over(V.every(rt_bc2))  # O11
-     var dn = sd.plus(V.every(eps))  # O12, eps OUTSIDE the sqrt
++    return (p, m, V.every(beta2).times_plus(vp, vs))  # SABOTAGE seam 5547: beta2 v fused onto it
+
+
+ @always_inline

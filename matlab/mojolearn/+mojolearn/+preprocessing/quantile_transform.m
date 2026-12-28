@@ -3,7 +3,7 @@ function varargout = quantile_transform(varargin)
 %   [X_tr] = mojolearn.preprocessing.quantile_transform(X, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The data, (n_samples, n_features).
-%     axis: 0: map each feature. Another axis is refused (transform the transpose instead) (int, default 0).
+%     axis: 0: map each feature; 1: map each sample (int, default 0).
 %     n_quantiles: Number of quantiles (capped at the number of rows, as scikit-learn caps it) (int, default 1000).
 %     output_distribution: 'uniform' or 'normal' (str, default "uniform").
 %     ignore_implicit_zeros: Only for sparse X in scikit-learn; passed to QuantileTransformer, which reads it for dense X as scikit-learn does (no effect) (bool, default false).

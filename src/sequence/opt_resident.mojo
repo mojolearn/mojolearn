@@ -36,6 +36,7 @@ from sequence.exec_device import (
 from sequence.ops import FP, OP_OPT, OP_OPT_NEG, OPT_NADAM, OPT_SGD, OPT_SK_ADAM, OPT_SK_SGD, Args
 from sequence.recurrent import OptConfig, OptState, opt_scalars, opt_scalars_reach, opt_step
 from sequence.ops_impl import lamb_offsets, opt_slots
+from sequence.adafactor import af_col_floats, af_elements
 from sequence.adafactor_update import adafactor_core
 from sequence.lamb_core import lamb_bias, lamb_core, lamb_core_scaled, lamb_scale_given, lamb_table
 from autograd.nn_optim import (  # lane w703a: RAdam, Adadelta
@@ -817,9 +818,9 @@ def adafactor_resident_open(ip: List[Int]) raises -> List[Int]:
     var C = ip[1]
     if R < 1 or C < 0:
         raise Error("adafactor_resident_open: R >= 1 and C >= 0")
-    var n = R * C if C > 0 else R
+    var n = af_elements(R, C)  # C the columns word (sequence/adafactor.mojo)
     var used = 3 if C > 0 else 1
-    var h = _open_sized(RES_ADAFACTOR, n, R, C if C > 0 else 1, 1, used, R, List[Int](), List[Float32]())
+    var h = _open_sized(RES_ADAFACTOR, n, R, max(af_col_floats(C), 1), 1, used, R, List[Int](), List[Float32]())
     var pool = _RES.get_or_create_ptr()
     pool[].nb[h] = C
     return _pair(h, used)

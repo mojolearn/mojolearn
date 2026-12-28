@@ -493,7 +493,7 @@
       "conformance_construct": {"random_state": 0, "max_iter": 20},
       "kind": 1,
       "role": "classifier",
-      "doc": "Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier`.",
+      "doc": "Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier`. `y` is one class per row, or a label indicator of shape (n_samples, n_labels), 1 where the row has the label: the network then ends in one logistic output per label, `predict` returns such an indicator, `predict_proba` the probability of each label and `score` the share of rows whose every label is right.",
       "signature": [
         "hidden_layer_sizes", "activation", "*", "solver", "alpha", "batch_size", "learning_rate",
         "learning_rate_init", "power_t", "max_iter", "shuffle", "random_state", "tol", "verbose", "warm_start",
@@ -942,13 +942,13 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self", "note": "lane w987 (scikit-learn 1.9.1's fit(X, y, sample_weight=None)): a batch's loss and gradients over its weights' sum, a weighted early-stopping score (sequence/mlp.mojo, the Poisson loss and sample weights)"},
         {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?", "classes:labels[k]?"], "output": "self", "note": "lane w987: scikit-learn 1.9.1's order, partial_fit(X, y, sample_weight=None, classes=None); classes was third"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "squeeze_single_output": true, "role": "class_codes", "doc": "The predicted class of each row, shape (n_samples,); after a fit on a label indicator, 0 or 1 for each label, shape (n_samples, n_labels): 1 where its probability is above 0.5.", "note": "lane w1047: a multilabel model's OUTPUTS says one int32 column a label (training/mlp_member.mojo MULTILABEL)"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "output_dtype_from_block": true, "note": "lane w972: a model built with operand_format='float64' answers float64 rows (training/mlp_member.mojo A WIDE STATE); every other model float32"},
         {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "output_dtype_from_block": true, "size_as": "predict_proba", "doc": "The natural log of predict_proba(X), shape (n_samples, n_classes), columns in the order of classes_; -inf where a probability is 0. float32, or float64 for a model built with operand_format='float64'. Raises NotFittedError before fit.", "note": "w520-s2 (scikit-learn's MLPClassifier.predict_log_proba): query 1 is training/mlp_member.mojo MLP_QUERY_LOG_PROBA, the forward's probabilities then the core's soft-float log (`_log_in_place`)"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [
-        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted class labels."},
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted class labels; after a fit on a label indicator, its column numbers."},
         {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of epochs run (with solver='lbfgs', of iterations; after a `warm_start=True` refit, by that fit alone)."},
         {"name": "loss_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Loss of the last epoch (with solver='lbfgs', of the fitted weights)."},
         {"name": "best_loss_", "block": "FAMILY+12", "none_when_empty": true, "shape": "scalar", "dtype": "F64", "note": "lane w698: a view of SCALARS[2] (training/mlp_member.mojo _BLOCK_BEST_LOSS), rows 0 (None) after an early-stopped fit", "doc": "Lowest loss seen; None after a fit with `early_stopping=True` (see `best_validation_score_`)."},

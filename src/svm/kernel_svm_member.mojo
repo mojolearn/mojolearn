@@ -57,7 +57,7 @@ float64 ('ovr': one per class); predict_proba float64 (rows x classes).
 SVR: y float32, predict float32 (one column). Sample weights: host float64
 or float32, one per row. Anything else is refused in words (a device-home
 view, a row or column index, a nonzero `fit_output`). Score: SVC accuracy
-(unweighted; MEMBER_CAN_WEIGHTED_SCORE is not published). SVR publishes no
+(weighted by the sample weights given). SVR publishes no
 score: the caller predicts and runs its own metric.
 
 FITTED-STATE BLOCKS, in index order (count 9 + 3 x machines):
@@ -519,7 +519,9 @@ def _lease(slot: _Slot, call: _Call) raises -> Int:
     return opened
 
 
-from core.member_refusals import member_whole_views as _whole
+from core.member_refusals import member_whole_views as _whole, member_score_weights
+from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(sample_weight=)
+from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 
 
 def _dense(view: MemberMatrix, dtype: Int, what: String, estimator: String) raises:
@@ -1491,9 +1493,7 @@ def _score(slot: _Slot, call: _Call) raises:
     _dense(call[].y, MEMBER_I32, "y (the class codes)", "SVC")
     if call[].y.rows != rows or call[].y.cols != 1:
         raise Error("ValueError: mojolearn: y must be 1-D with one entry per row of X")
-    if call[].weights.rows > 0:
-        raise Error("NotImplementedError: mojolearn: a weighted score of an SVC member is not published; "
-            + "the caller predicts and runs its own weighted metric")
+    var weights = member_score_weights(call, "SVC")
     var cross = List[Float32]()
     if fp:
         src = _fp_cross(slot, call, src, _name(slot), cross)
@@ -1501,7 +1501,10 @@ def _score(slot: _Slot, call: _Call) raises:
     _query_svc(slot, call, MEMBER_OP_PREDICT, _i32(predicted), src,
                slot[].params[13] != 0.0, slot[].params[14] != 0.0, False, False)
     _ = cross^  # the cross-kernel the machines read
-    call[].value = seam_score_accuracy(call[].y.data, Int(predicted.unsafe_ptr()), rows)
+    if weights != 0:
+        call[].value = seam_score_accuracy_weighted(call[].y.data, Int(predicted.unsafe_ptr()), rows, slot[].classes, weights)
+    else:
+        call[].value = seam_score_accuracy(call[].y.data, Int(predicted.unsafe_ptr()), rows)
     _ = len(predicted)  # read through its address above
 
 
@@ -2037,7 +2040,8 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
         # calls take no process lock.
         var common = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT
             | MEMBER_GIL_FREE)
-        var svc = (MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION | MEMBER_CAN_SCORE | MEMBER_CAN_CLASSIFIER)
+        var svc = (MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE
+            | MEMBER_CAN_CLASSIFIER)
         if call[].state == 0:
             if call[].param_count >= _PARAMS and call[].params:
                 # Kind-exact from the NEW words: SVR has no classifier bits,

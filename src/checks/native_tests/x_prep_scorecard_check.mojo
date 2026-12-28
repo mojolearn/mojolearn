@@ -421,7 +421,7 @@ def _refused(op: Int, na: Int, np: Int, nf: Int) -> Bool:
 
 
 def test_table_spans() raises:
-    require(SC_OPERATION_COUNT == 9, "nine operations")
+    require(SC_OPERATION_COUNT == 10, "ten operations")
     require(not _refused(SC_OP_BIN_FIT, 8, 19, 4), "BIN_FIT's spans")
     require(_refused(SC_OP_BIN_FIT, 8, 15, 4), "BIN_FIT with 15 integers")
     require(not _refused(SC_OP_LOGIT, 7, 4, 2), "LOGIT's spans")

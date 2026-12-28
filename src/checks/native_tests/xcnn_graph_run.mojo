@@ -18,7 +18,7 @@ from x_cnn.graph_run import (
     graph_run_check_index_layout, graph_run_check_gemm, graph_run_check_graph_x, graph_run_check_x,
     graph_run_check_edge_weight, graph_run_check_bias, graph_run_check_gcn_weight, graph_run_check_root_weight,
     graph_run_check_linear_input, graph_run_check_linear_weights, graph_run_check_linear_gradient,
-    graph_run_check_gradient, graph_run_check_channels, graph_run_check_features, graph_run_check_aggr,
+    graph_run_check_gradient, graph_run_check_channels, graph_run_check_features,
     graph_run_aggr_kind, graph_run_sage_res_form, graph_run_gcn_bound, graph_run_fan_in_bound, graph_run_ones,
     graph_run_slice, graph_run_edges, graph_run_bias_rows,
 )
@@ -129,12 +129,6 @@ def run_case(unit: Int) raises:
         except problem:
             _refuses(problem, "linear feature dimensions must be positive")
     elif unit == 6:
-        graph_run_check_aggr("add")
-        try:
-            graph_run_check_aggr("min")
-            require(False, "min aggregation accepted")
-        except problem:
-            _refuses(problem, "NotImplementedError: SAGE aggregation must be mean, sum, add or max")
         require(graph_run_aggr_kind("max") == 2 and graph_run_aggr_kind("mean") == 1
                 and graph_run_aggr_kind("sum") == 0 and graph_run_aggr_kind("add") == 0, "aggregation kind")
     elif unit == 7:
