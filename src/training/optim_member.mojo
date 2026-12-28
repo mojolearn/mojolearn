@@ -3471,7 +3471,7 @@ def _rates(slot: _SlotPtr, call: _CallPtr) raises:
     NaN). Once per schedule construction, load and step; never inside an optimizer step. No allocation: the words and
     the buffer are the schedule's."""
     if call[].params == 0 or call[].param_count < 6:
-        raise Error("mojolearn: internal error (please report it): an NN_OPTIM rates call takes its six words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_OPTIM member's rates query takes its six words")
     var words = _F64P(unsafe_from_address=call[].params)
     var kind = slot[].kind
     if kind == OPTIM_PARAM_GROUP or kind == OPTIM_GRAD_SCALER:

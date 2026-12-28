@@ -654,7 +654,7 @@ def _array(call: _CallPtr, i: Int, what: String) raises -> _Arr:
 def _value(call: _CallPtr, i: Int) raises -> MutPointer[SchemaValue, MutUntrackedOrigin]:
     """Final `i` in place (no copy). Valid for the call."""
     if i < 0 or i >= call[].value_count or call[].values == 0:
-        raise Error("mojolearn: internal error (please report it): a SingleCellData method reads value " + String(i) + " of " + String(call[].value_count))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SingleCellData method reads its keywords by name: make the state with mojolearn_estimator_new_named")
     return MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=call[].values + i * size_of[SchemaValue]())
 
 

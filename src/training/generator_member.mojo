@@ -193,7 +193,7 @@ struct _Options(ImplicitlyCopyable, Movable):
         dims = List[Int]()
         var rank = Int(self.word(count_at, 0.0))
         if rank < 0 or count_at + rank >= self.count:
-            raise Error("mojolearn: internal error (please report it): an NN_GENERATOR call's shape words are short")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Generator's method reads its shape by name: make the state with mojolearn_estimator_new_named")
         for k in range(rank):  # driver-loop: over the shape's rank
             var d = Int(self.word(count_at + 1 + k, 0.0))
             if d < 1:

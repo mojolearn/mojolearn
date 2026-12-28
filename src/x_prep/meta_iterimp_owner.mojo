@@ -338,17 +338,17 @@ def _bounds_at(words: List[Float64], at: Int, mut values: List[Float64], mut sca
     """One bound's words at `at` (count first; -1: one number for every column): read into `values`; the next
     word's index."""
     if at >= len(words):
-        raise Error("mojolearn: internal error (please report it): an IterativeImputer owner's bound words are missing")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IterativeImputer member's min_value or max_value words are missing")
     var count = Int(words[at])
     values = List[Float64]()
     if count < 0:
         if at + 1 >= len(words):
-            raise Error("mojolearn: internal error (please report it): an IterativeImputer owner's bound words are missing")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IterativeImputer member's min_value or max_value words are missing")
         values.append(words[at + 1])
         scalar = True
         return at + 2
     if at + 1 + count > len(words):
-        raise Error("mojolearn: internal error (please report it): an IterativeImputer owner's bound words are missing")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IterativeImputer member's min_value or max_value words are missing")
     for k in range(count):  # small-loop(the per-column bound words, once per construction)
         values.append(words[at + 1 + k])
     scalar = False
@@ -361,8 +361,8 @@ def _new(call: _CallPtr) raises:
     META_ITERIMP state of core/ensemble_member.mojo on the call's x_prep route. Once per construction."""
     var count = call[].param_count
     if count < II_OWNER_HEAD + 1 or not call[].params:
-        raise Error("mojolearn: internal error (please report it): an IterativeImputer owner takes the words its admission wrote (an internal error; "
-            + "please report it)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IterativeImputer is made by name (mojolearn_estimator_new_named), which writes the "
+            + "words of its estimator")
     var src = _F64P(unsafe_from_address=call[].params)
     var words = List[Float64](capacity=count)
     for i in range(count):  # small-loop(the NEW words, once per construction)
@@ -372,7 +372,7 @@ def _new(call: _CallPtr) raises:
     var m = Int(words[II_OWNER_HEAD])
     var nested_at = II_OWNER_HEAD + 1
     if m < 0 or nested_at + m > count:
-        raise Error("mojolearn: internal error (please report it): an IterativeImputer owner's estimator words are malformed")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IterativeImputer member's estimator words end early")
     var lo = List[Float64]()
     var lo_scalar = True
     var hi = List[Float64]()

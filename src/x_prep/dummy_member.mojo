@@ -208,8 +208,9 @@ def _fit_classifier[C: DmColumn, DEVICE: Bool](slot: _Slot, call: _Call, rows: I
     var codes = List[Int32]()
     if slot[].strategy() == DUMMY_STRATEGY_CONSTANT:
         if call[].array_count != 1 or call[].arrays == 0:
-            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a DummyClassifier with a constant is made and fitted by name "
-                + "(mojolearn_estimator_new_named), which matches the constant to the classes of y")
+            raise Error("NotImplementedError: DummyClassifier(strategy='constant') is supported when it is fitted itself, where "
+                + "its constant is matched to the classes of y, not inside another estimator, a search or a cross-validation; "
+                + "use strategy='most_frequent' or 'prior' there")
         var pairs = DmI(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[unsafe_offset=0])
         for j in range(outputs):  # small-loop(the outputs)
             codes.append(pairs[unsafe_offset=2 * j])
@@ -258,7 +259,7 @@ def _fit[C: DmColumn, DEVICE: Bool](slot: _Slot, call: _Call) raises:
     var classifier = slot[].classifier()
     var estimator = _name(classifier)
     if call[].row_index.rows > 0 or call[].fit_output != 0:
-        raise Error("mojolearn: internal error (please report it): a " + estimator + " member's fit takes whole rows and has no output")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member's FIT takes fit_output 0")
     slot[].fitted = False
     var y = call[].y
     if not classifier and y.dense_host(MEMBER_F32) and not host_all_finite_f32(DmF(unsafe_from_address=y.data),

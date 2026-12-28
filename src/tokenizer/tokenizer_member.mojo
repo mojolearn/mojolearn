@@ -1444,7 +1444,7 @@ def _token_tails(w: _Words, first: Int, n: Int, total: Int, mut arena: List[UInt
     then its `total` bytes eight a word, into `lengths` and `arena` (one copy of the bytes); the word after them. Once
     per construction."""
     if n < 0 or total < 0 or first + n + member_words_byte_slots(total) > w.count:
-        raise Error("mojolearn: internal error (please report it): an LM_TOKENIZER call's token words are short")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an LM_TOKENIZER member's token words are short")
     var p = _F64P(unsafe_from_address=w.address)
     lengths.reserve(n)
     var summed = 0
@@ -1453,7 +1453,7 @@ def _token_tails(w: _Words, first: Int, n: Int, total: Int, mut arena: List[UInt
         lengths.append(size)
         summed += size
     if summed != total:
-        raise Error("mojolearn: internal error (please report it): an LM_TOKENIZER call's token lengths do not sum to its bytes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an LM_TOKENIZER member's token lengths do not sum to its bytes")
     arena.resize(total, UInt8(0))
     if total > 0:
         unsafe_memcpy(dest=arena.unsafe_ptr(), src=_U8P(unsafe_from_address=w.address + 8 * (first + n)), count=total)
