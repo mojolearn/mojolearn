@@ -579,6 +579,8 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `UnobservedComponents(level='irregular')`, `cycle`, `freq_seasonal`, `autoregressive`, `exog`, the models without an irregular part and a season without a level were refused; `use_exact_diffuse=True` was accepted and changed nothing | served; `use_exact_diffuse=True` counts the diffuse steps in `llf`, `aic`, `bic` and `nobs_effective` | fit a model again that was saved by 0.9.1: it holds the model's words now |
 | `ETS(model=...)` with a `'Z'` or a trend `'M'` was refused; `damped=None` was read as False | served; `damped=None` fits both trends and keeps the better one of each series, as statsforecast | write `damped=False` where None meant that |
 | `ARIMA` with `d + D = 2` was refused on the CPU | served | nothing |
+| `ARIMA.fit` took an `exog` column of one repeated value beside the intercept and split the level between `mu_` and `beta_` | refused, as statsmodels does | leave the column out, or `trend='n'` |
+| `ARIMA.predict` and `.forecast` had no `level` | the interval that covers with probability `level` (0.95, as `AutoARIMA`'s), by `predict_interval` and `forecast_interval` | nothing |
 | `UnobservedComponents.nobs_effective` left out missing observations | it counts them, as statsmodels does, in `bic` too | nothing |
 | `level` of `AutoARIMA.predict` and `.forecast` was refused | the interval that covers with probability `level` (cuML's 0.95, not 95), by `predict_interval` and `forecast_interval` | nothing |
 | `VAR(exog=...)` and `VAR.fit(ic=...)` were refused; `maxlags` defaulted to 1 | served, `forecast` takes `exog_future`; `maxlags` defaults to None, which is 1 without `ic` | nothing |

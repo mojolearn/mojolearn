@@ -1,0 +1,8 @@
+diff --git a/tsa/forecast_member.mojo b/tsa/forecast_member.mojo
+--- a/tsa/forecast_member.mojo
++++ b/tsa/forecast_member.mojo
+@@ -782,3 +782,3 @@
+     var trend = Int(slot[].words[8])
+-    var before_ar = arima_trend_intercept(trend) + arima_trend_count(trend) + Int(slot[].scalars[3])
++    var before_ar = arima_trend_intercept(trend)  # SABOTAGE w1071-arima-interval-trend-uncounted: the regressors left out
+     var addresses: List[Int] = [made.address(FL_MEAN), _params(slot), made.address(FL_LO), made.address(FL_HI)]

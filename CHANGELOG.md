@@ -293,6 +293,10 @@ The same on every device. None of these needs a change of your code; a stored nu
   keeps the smallest corrected AIC, as statsforecast; `model='MMN'` and `'MMM'` give the trend that multiplies, with
   `predict_interval` from 5000 simulated paths of the model, their seed fixed.
 - **`ARIMA` with `d + D = 2` runs on the CPU**, with the GPU's bits; it was refused there.
+- **`ARIMA.predict` and `ARIMA.forecast` take `level`** and return the prediction interval with the predictions
+  (`predict_interval`, `forecast_interval`), with a trend and `exog` too, as statsmodels' `conf_int`.
+- **`ARIMA.fit` refuses a constant column of `exog` beside an intercept**, as statsmodels does: the two coefficients are not
+  determined.
 - **`ExponentialSmoothing(initialization_method='heuristic')` is refused**: cuML's start is `'cuml'`.
 - **`GARCH(p, o, q, power)`** takes its arguments in arch's order, the rest by name, and `mean` in any case.
 - **`VAR.fit(trend='ct')` and `(trend='ctt')` are served**, and `ic` compares the orders with an intercept, as statsmodels
