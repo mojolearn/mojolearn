@@ -1,0 +1,27 @@
+{"source": "lane w1077 (2026-12-28): the words of trust-constr's factorization_method no test executed: 'NormalEquation', which runs Cholesky's factor of A A', and 'AugmentedSystem', which SciPy takes for sparse constraints alone (_trustregion_constr/projections.py) and refuses for dense ones. Fault arms: tools/identity_lanes/coverage_sabotage.tsv, the rows w1077-*. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w1077.trust-constr-normal-equation", "old_case": "lane w1077: trust-constr, factorization_method='NormalEquation'", "profile": "identity",
+   "note": "optimize.minimize('least_squares', (0, 0), args=(I, 0), method='trust-constr', factorization_method='NormalEquation') with 3 x_1 + 4 x_2 = 2.5: the point of the line nearest the origin, by the factor 5 of A A' = 25. status 1 and optimality say that the multiplier, solved by the same factor, is right too. Fault arm: w1077-normal-equation-quarter.",
+   "function": "optimize.minimize",
+   "values": [{"key": "fun", "kind": "str", "text": "least_squares"}, {"key": "method", "kind": "str", "text": "trust-constr"}, {"key": "factorization_method", "kind": "str", "text": "NormalEquation"}],
+   "arrays": [{"key": "x0", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 0.0]},
+              {"key": "args_0", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]},
+              {"key": "args_1", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 0.0]},
+              {"key": "constraints", "dtype": "F64", "rows": 1, "cols": 4, "data": [0.0, 3.0, 4.0, 2.5]}],
+   "expect": [{"name": "x", "values": [0.3, 0.4], "tolerance": 1e-5, "dtype": "F32", "shape": [2]},
+              {"name": "fun", "values": [0.125], "tolerance": 1e-5, "dtype": "F32", "shape": []},
+              {"name": "constr_violation", "values": [0.0], "tolerance": 1e-5, "dtype": "F32", "shape": []},
+              {"name": "optimality", "values": [0.0], "tolerance": 1e-5, "dtype": "F32", "shape": []},
+              {"name": "status", "values": [1], "tolerance": 0, "shape": []}],
+   "expect_source": "worked by hand: at (0, 0) the gradient is 0 and the constraint is at -2.5. A A' = 9 + 16 = 25, so the least-norm step onto the line is A' (2.5 / 25) = 0.1 (3, 4) = (0.3, 0.4), of length 0.5, inside 0.8 of the first radius 1. There the gradient is x = (0.3, 0.4), the multiplier -(A A')^-1 A x = -(0.9 + 1.6) / 25 = -0.1, and x - 0.1 (3, 4) = 0: the Lagrangian's gradient is 0, status 1, f = (0.09 + 0.16) / 2 = 0.125"},
+  {"lane": "identity.w1077.trust-constr-augmented-refused", "old_case": "lane w1077: trust-constr, factorization_method='AugmentedSystem'", "profile": "identity",
+   "note": "the problem of identity.w1077.trust-constr-normal-equation with 'AugmentedSystem': refused, in SciPy's words for a dense constraint matrix and the words served, never run by another factor. Fault arm: w1077-refused-spelling-taken.",
+   "function": "optimize.minimize",
+   "values": [{"key": "fun", "kind": "str", "text": "least_squares"}, {"key": "method", "kind": "str", "text": "trust-constr"}, {"key": "factorization_method", "kind": "str", "text": "AugmentedSystem"}],
+   "arrays": [{"key": "x0", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 0.0]},
+              {"key": "args_0", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]},
+              {"key": "args_1", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 0.0]},
+              {"key": "constraints", "dtype": "F64", "rows": 1, "cols": 4, "data": [0.0, 3.0, 4.0, 2.5]}],
+   "expect_refusal": "ValueError: Method not allowed for dense array."}
+ ]
+}

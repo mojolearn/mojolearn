@@ -187,7 +187,7 @@ comptime _I_SIMPLEX_COLS = 81
 #: lane w750: the programs of minimize's equality and inequality constraints (solve_qp's polish and verbose slots,
 #: unread by minimize; 0: none)
 comptime _I_EQ_PROGRAM = 77
-#: trust-constr's factorization_method (0 None, else words.mojo TF_*, 3 'NormalEquation', -1 'AugmentedSystem'), in the extents of array 5, whose length
+#: trust-constr's factorization_method (0 None, else words.mojo TF_*, 3 'NormalEquation'), in the extents of array 5, whose length
 #: alone (int 5) minimize reads
 comptime _I_FACTOR = 48
 comptime _I_MAX_ITER = 72
@@ -2090,8 +2090,6 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     var method = q[unsafe_offset=_I_METHOD]
     if q[unsafe_offset=_I_FACTOR] != 0 and method != MIN_TRUST_CONSTR:
         raise Error("ValueError: " + where + ": factorization_method is an option of method='trust-constr'")
-    if q[unsafe_offset=_I_FACTOR] < 0:  # scipy's words (_trustregion_constr/projections.py), for a dense matrix
-        raise Error("ValueError: Method not allowed for dense array.")
     var without = opt_free_method(method)  # lane w787: COBYLA and COBYQA (optimize/free_fn_run.mojo)
     if (q[unsafe_offset=_I_EQ_PROGRAM] != 0 or q[unsafe_offset=_I_EQ_PROGRAM + 1] != 0) and not without and method != MIN_TRUST_CONSTR:
         _minimize_ruled(a, q, f, program, where, result)  # lane w750: constraints that are programs
