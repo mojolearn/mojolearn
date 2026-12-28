@@ -126,7 +126,7 @@
                          {"of": "epsilon", "values": [1.0327956, 0.9922779], "tolerance": 1e-4, "dtype": "F32"}, {"of": "Q1", "values": [2.0250734], "tolerance": 1e-4, "dtype": "F64"},
                          {"of": "Q2", "values": [2.0512821], "tolerance": 1e-4, "dtype": "F64"}, {"of": "cR", "values": [8.0064079], "tolerance": 1e-4, "dtype": "F64"}]},
   {"lane": "identity.judged.kriging-statistics-systems", "profile": "identity",
-   "note": "identity.judged.kriging-statistics with pseudo_inv=True: each point's own system in place of the one factor, the same answer (the systems are regular). Fault arm w989-stat-general-window (each system leaves out the point just before the target, the item both columns run): WRONG on both columns.",
+   "note": "identity.judged.kriging-statistics with pseudo_inv=True: one elimination that holds each point's system in place of the one factor, the same answer (the systems are regular). Fault arm w1004-stat-cosines-dropped (a variance not divided by the product of its rotations' cosines, the item both columns run): WRONG on both columns.",
    "estimator": "OrdinaryKriging", "construct": {"x": [0.0, 2.0, 8.0], "y": [0.0, 0.0, 0.0], "z": [1.0, 3.0, 4.0], "variogram_model": "spherical", "variogram_parameters": [2.5, 4.0, 0.5], "enable_statistics": true, "pseudo_inv": true}, "fit": false,
    "calls": [{"method": "execute", "digest": true, "values": [{"key": "style", "kind": "str", "text": "points"}, {"key": "xpoints", "kind": "numbers", "tuple": [1.0]}, {"key": "ypoints", "kind": "numbers", "tuple": [0.0]}]}],
    "expect_attributes": [{"of": "delta", "values": [2.0, 2.0], "tolerance": 1e-4, "dtype": "F32"}, {"of": "sigma", "values": [1.9364917, 2.0155644], "tolerance": 1e-4, "dtype": "F32"},

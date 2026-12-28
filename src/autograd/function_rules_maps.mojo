@@ -1707,7 +1707,9 @@ def _frame(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         for j in range(4):  # small-loop(the four angles)
             by.append(names[j].copy())
         var slopes = _formula(r.backward, h + form, names, values, by)
-        var root = _formula(r.backward, h + "H=" + form + ";G/sqrt(H*(1-H))", names, values, List[String]())[0]
+        # 1 - h from its own small terms (core/haversine_cell.mojo's antipodal form): near opposite points h rounds to 1
+        var rest = String("S=sin(0.5*(lat1+lat2));C=cos(0.5*(lon2-lon1));J=S*S+cos(lat1)*cos(lat2)*C*C;")
+        var root = _formula(r.backward, h + rest + "H=" + form + ";G/sqrt(H*J)", names, values, List[String]())[0]
         for j in range(4):  # small-loop(as above)
             _give_items(call, r, call.array_inputs[j], r.backward.scale(r.backward.mul(slopes[j], root), radius * scale))
         return True
