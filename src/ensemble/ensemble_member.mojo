@@ -958,6 +958,12 @@ struct MetaGiven(Copyable, Movable, Defaultable):
     var refusal: String
     var source: Int
     var busy: List[Int64]
+    # THE HAND-OVER of a FrozenEstimator's unit (lane w1027, L15): the fitted copies of `states[0]` that states made from
+    # this entry held and handed back at their FREE (`_given_back`), each on a copy of one nested plan of this entry, so
+    # the next state made from it takes one in the place of a new copy (`_given_unit`): a search's folds over a
+    # FrozenEstimator use one copy after another, and what a copy holds on a device stays with it. Owned by the entry,
+    # freed with it (`_given_free`). Read and written under the plan store's lock. Empty for every other entry
+    var spare: List[Int]
 
     def __init__(out self):
         self.states = List[Int]()
@@ -967,6 +973,7 @@ struct MetaGiven(Copyable, Movable, Defaultable):
         self.refusal = String("")
         self.source = 0
         self.busy = List[Int64]()
+        self.spare = List[Int]()
 
 
 struct MetaPlanSlot(Copyable, Movable, Defaultable):
@@ -1159,7 +1166,7 @@ struct MetaPlanStore(Defaultable, Movable):
 # V8 (lane w22-meta): MetaPlanSlot gained `bag_params` (THE GENERAL BAGGING ROUTE's per-member seeded words) and
 # `sources` (THE NESTED SEARCH RENEW's search handles).
 # V9 (lane w32-meta): MetaPlanSlot gained `specs` (THE NESTED CV SPLITTER's owned splitter spec handles).
-comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV19", 19]  # V19 (lane w974: MetaPlanSlot.kepts); V18 (lane w971: MetaPlanSlot.search_from, answers, frozen_read); V17 (lane w941a: MetaPlanSlot.search_kept); V16 (lane w931a: MetaPlanSlot.adopts and given); V15 (2026-12-24: the plan grew with the parameter audit, lanes w845 and w848); V14 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V13 (2026-12-22: SchemaValue gained the text-column view, lane w663); V12: a struct the plan slots hold changed layout with the feature-selector and array-parameter merges (2026-12-21; check_hand_numbers hashes held structs); V11: MetaPlanSlot.seed_specs, seed_streams (2026-12-16, the seed of every nested fit); V10: MetaPlanSlot.seeded (2026-12-16, the seed of every fit of an estimator given a RandomStream); V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
+comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV20", 20]  # V20 (lane w1027: MetaGiven.spare); V19 (lane w974: MetaPlanSlot.kepts); V18 (lane w971: MetaPlanSlot.search_from, answers, frozen_read); V17 (lane w941a: MetaPlanSlot.search_kept); V16 (lane w931a: MetaPlanSlot.adopts and given); V15 (2026-12-24: the plan grew with the parameter audit, lanes w845 and w848); V14 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V13 (2026-12-22: SchemaValue gained the text-column view, lane w663); V12: a struct the plan slots hold changed layout with the feature-selector and array-parameter merges (2026-12-21; check_hand_numbers hashes held structs); V11: MetaPlanSlot.seed_specs, seed_streams (2026-12-16, the seed of every nested fit); V10: MetaPlanSlot.seeded (2026-12-16, the seed of every fit of an estimator given a RandomStream); V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
 comptime _PlanSlotPtr = MutPointer[MetaPlanSlot, MutUntrackedOrigin]
 
 
@@ -2798,6 +2805,9 @@ def _plan_release(handle: Int, mut foreign: List[Int], mut specs: List[Int], mut
         for i in range(len(slot[].given.states)):  # small-loop(the entry's given estimators: none for almost every entry)
             given.states.append(slot[].given.states[i])
             given.plans.append(slot[].given.plans[i].copy())
+        for i in range(len(slot[].given.spare)):  # small-loop(a FrozenEstimator's units handed back: lane w1027)
+            given.states.append(slot[].given.spare[i])
+            given.plans.append(slot[].given.plans[0].copy())
         # Every word goes (lane w3f5-d): the generation alone is kept, so
         # a released handle stays refused and the next mint starts clean.
         var generation = slot[].generation
@@ -2851,6 +2861,9 @@ def _given_free(given: MetaGiven):
     """Each fitted copy of `given` freed once. Never raises."""
     for i in range(min(len(given.states), len(given.plans))):  # small-loop(the given estimators)
         _free_unit(given.plans[i], given.states[i])
+    if len(given.plans) > 0:
+        for i in range(len(given.spare)):  # small-loop(a FrozenEstimator's units handed back, lane w1027)
+            _free_unit(given.plans[0], given.spare[i])
 
 
 def _given_plan(form: Int, words: List[Float64], plans: List[MemberPlan], u: Int) -> MemberPlan:
@@ -2938,6 +2951,31 @@ def _given_counted(handle: Int, kept: Int, plan: MemberPlan, mut blocks: Int) ra
         return _fitted_counted(source, state, plan, blocks)
     finally:
         shared_slot_unlock(busy)
+
+
+def _given_back(slot: _SlotPtr):
+    """THE HAND-OVER of a FrozenEstimator's unit (lane w1027, L15), at the FREE of a state `_given_new` made fitted from
+    a plan store entry: when the state still holds the very unit it was given (no import replaced it) and the entry
+    still stands with its given estimator, the unit changes owner to the entry (`MetaGiven.spare`; its place in
+    `states` left 0, so the release that follows frees nothing of it) for the next state made from that entry. The unit
+    was only ever asked (a FrozenEstimator's fit changes nothing, `_fit_frozen`), so it is the copy the next state
+    would make. An entry that is gone, or holds no given estimator: nothing changes owner and the release frees the
+    unit, as before. One lock of the plan store, once per FREE of such a state. Never raises."""
+    if len(slot[].states) != 1 or slot[].states[0] == 0 or slot[].states[0] != slot[].given_unit:
+        return
+    try:
+        var store = _PLANS.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+        shared_slot_lock(lock)
+        try:
+            var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(slot[].given_entry, store[].count))
+            if len(entry[].given.states) > 0:
+                entry[].given.spare.append(slot[].states[0])
+                slot[].states[0] = 0
+        finally:
+            shared_slot_unlock(lock)
+    except:
+        pass
 
 
 def _plan_given_set(handle: Int, mut given: MetaGiven) raises:
@@ -3111,9 +3149,15 @@ def _given_new(slot: _SlotPtr, handle: Int) raises:
     var given = MetaGiven()
     var store = _PLANS.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var spare = 0
     shared_slot_lock(lock)
     try:
-        given = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))[].given.copy()
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        given = entry[].given.copy()
+        # THE HAND-OVER of a FrozenEstimator's unit (lane w1027, L15): a copy an earlier state of this entry handed back
+        # at its FREE changes owner to this one, under the lock this read already holds (`MetaGiven.spare`)
+        if form == META_ADOPTS_FROZEN and len(entry[].given.spare) > 0:
+            spare = entry[].given.spare.pop()
     finally:
         shared_slot_unlock(lock)
     if len(given.states) == 0:
@@ -3127,7 +3171,11 @@ def _given_new(slot: _SlotPtr, handle: Int) raises:
         slot[].plans[0].classes = given.plans[0].classes
         slot[].plans[0].class_counts = given.plans[0].class_counts.copy()
         slot[].states = List[Int](length=1, fill=0)
-        slot[].states[0] = _given_copy(handle, 0, slot[].plans[0])
+        # (lane w1027: the copy handed back, else a new one, as before; either is this state's until its FREE hands
+        # it back, `_given_back`. Before: one fitted copy, block by block, for every state made from the entry)
+        slot[].states[0] = spare if spare != 0 else _given_copy(handle, 0, slot[].plans[0])
+        slot[].given_entry = handle
+        slot[].given_unit = slot[].states[0]
         try:
             _nested_outputs(slot)
         except error:
@@ -3557,6 +3605,11 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # by that fit in the place of new copies (`_prefit_copy`); what is left is freed at the release after, at a change
     # of the kept estimators and at FREE (`_prefit_drop`, `_hand_free`). Empty lists for every other state
     var handed: FittedHandOver
+    # THE HAND-OVER of a FrozenEstimator's unit (lane w1027): the plan store entry a FrozenEstimator state was made
+    # fitted from (`_given_new`; 0: none) and the unit it was given then, handed back to that entry at FREE when the
+    # state still holds that very unit (`_given_back`)
+    var given_entry: Int
+    var given_unit: Int
     # Lane meta-cross (wave 6): the word of the library whose code minted this state (core/member_state_table.mojo
     # MEMBER_STATE_LIBRARY). The store is one process-wide slot shared by name, and a META of one library runs a nested
     # META of the other through THAT library's member (ensemble/meta_admit.mojo THE NESTED META OF THE OTHER LIBRARY):
@@ -3726,6 +3779,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.prefit_lent = 0
         self.adopts = META_ADOPTS_NONE
         self.handed = FittedHandOver()
+        self.given_entry = 0
+        self.given_unit = 0
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -17233,6 +17288,8 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         return 0
     if operation == MEMBER_OP_FREE:
         var held = _SlotPtr(unsafe_from_address=_held(call[].state))
+        if held[].given_entry != 0:  # (lane w1027: a FrozenEstimator made from a plan entry; one word for any other)
+            _given_back(held)
         _drop_states(held)
         if len(held[].more_prefit) > 0:
             _prefit_drop(held)  # audit w550-a7a, lane w931: the adopted estimators' copies, each freed once

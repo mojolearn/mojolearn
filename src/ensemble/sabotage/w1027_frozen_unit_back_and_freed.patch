@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -2971,7 +2971,7 @@
+             var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(slot[].given_entry, store[].count))
+             if len(entry[].given.states) > 0:
+                 entry[].given.spare.append(slot[].states[0])
+-                slot[].states[0] = 0
++                # SABOTAGE w1027-frozen-unit-back-and-freed: its place keeps the handle, so the release frees the unit handed back
+         finally:
+             shared_slot_unlock(lock)
+     except:
