@@ -1836,7 +1836,7 @@ namespace TransformedTargetRegressor
 
 /-- The parameters of `TransformedTargetRegressor` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The regressor fitted on the transformed target, cloned at construction; None uses LinearRegression(). Default: `none`. -/
+  /-- The regressor fitted on the transformed target, cloned at construction; None uses LinearRegression(). A classifier takes the transformed target's distinct whole numbers for classes, and the ones it answers are transformed back. Default: `none`. -/
   regressor : Arg := .unset
   /-- A transformer with inverse_transform, fitted on y and applied to it; None leaves y as it is. Default: `none`. -/
   transformer : Arg := .unset

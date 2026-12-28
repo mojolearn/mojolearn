@@ -23,7 +23,7 @@ umap(n_neighbors = 15, n_components = 2, ..., min_dist = 0.1, spread = 1.0,
 \item{set_op_mix_ratio}{Mix of fuzzy union (1) and intersection (0) (default 1.0).}
 \item{local_connectivity}{Number of nearest neighbors assumed connected (default 1.0).}
 \item{metric}{Distance metric of the neighbor graph (default "euclidean").}
-\item{init}{Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array (default "spectral").}
+\item{init}{Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array of shape (n_samples, n_components). Each component of an array is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0 (default "spectral").}
 \item{learning_rate}{Initial learning rate of the layout (default 1.0).}
 \item{repulsion_strength}{Weight of the negative samples (default 1.0).}
 \item{negative_sample_rate}{Negative samples per positive sample (default 5).}

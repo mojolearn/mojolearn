@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 244640641201302827
+const schemaHash int64 = 1068855861018655395
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -2936,7 +2936,7 @@ type TransformedTargetRegressor struct {
 	nFeaturesInScalar[int64]
 }
 type TransformedTargetRegressorParams struct {
-	Regressor    Opt[Estimator] `ml:"regressor"`     // The regressor fitted on the transformed target, cloned at construction; None uses LinearRegression(). Default: None.
+	Regressor    Opt[Estimator] `ml:"regressor"`     // The regressor fitted on the transformed target, cloned at construction; None uses LinearRegression(). A classifier takes the transformed target's distinct whole numbers for classes, and the ones it answers are transformed back. Default: None.
 	Transformer  Opt[Estimator] `ml:"transformer"`   // A transformer with inverse_transform, fitted on y and applied to it; None leaves y as it is. Default: None.
 	Func         Opt[Value]     `ml:"func"`          // Only None is accepted (a Python function cannot run in the core): give a transformer instead. Default: None.
 	InverseFunc  Opt[Value]     `ml:"inverse_func"`  // Only None is accepted (a Python function cannot run in the core): give a transformer instead. Default: None.
@@ -6306,7 +6306,7 @@ type BaggingRegressor struct {
 	fitLoopAttr
 }
 type BaggingRegressorParams struct {
-	Estimator         Opt[Estimator] `ml:"estimator"`          // The member to clone; any regressor. None uses DecisionTreeRegressor(). Default: None.
+	Estimator         Opt[Estimator] `ml:"estimator"`          // The member to clone; any regressor, or a classifier, which takes y's distinct whole numbers for classes and answers them. None uses DecisionTreeRegressor(). Default: None.
 	NEstimators       Opt[int]       `ml:"n_estimators"`       // Number of members; must be at least 1. Default: 10.
 	MaxSamples        Opt[Value]     `ml:"max_samples"`        // Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given. Default: None.
 	MaxFeatures       Opt[Value]     `ml:"max_features"`       // Features drawn for each member: an int count, or a fraction in (0, 1] of the features. Default: 1.0.
@@ -6413,10 +6413,10 @@ type AdaBoostClassifier struct {
 	fitLoopAttr
 }
 type AdaBoostClassifierParams struct {
-	Estimator    Opt[Estimator] `ml:"estimator"`     // The member to clone. None uses DecisionTreeClassifier(max_depth=1). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator. Default: None.
+	Estimator    Opt[Estimator] `ml:"estimator"`     // The member to clone. None uses DecisionTreeClassifier(max_depth=1). Any classifier whose fit takes sample_weight: each round fits a copy under weights that sum to 1. Default: None.
 	NEstimators  Opt[int]       `ml:"n_estimators"`  // Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier. Default: 50.
 	LearningRate Opt[float64]   `ml:"learning_rate"` // Shrinks each member's weight; must be > 0. Default: 1.0.
-	RandomState  Opt[Value]     `ml:"random_state"`  // Seed for the members' seeds. None means seed 0, so repeated fits are the same. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState  Opt[Value]     `ml:"random_state"`  // Seed for the members' seeds. None means seed 0, so repeated fits are the same. Each round's copy of the estimator has its random_state set from this seed and the round's number, where it has one. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode  Opt[string]    `ml:"numeric_mode"`  // Numeric mode for this estimator. None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]    `ml:"device"`        // Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. One of 'gpu', 'cpu'. Default: None.
 }
@@ -6532,11 +6532,11 @@ type AdaBoostRegressor struct {
 	fitLoopAttr
 }
 type AdaBoostRegressorParams struct {
-	Estimator    Opt[Estimator] `ml:"estimator"`     // The member to clone. None uses DecisionTreeRegressor(max_depth=3). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator. Default: None.
+	Estimator    Opt[Estimator] `ml:"estimator"`     // The member to clone. None uses DecisionTreeRegressor(max_depth=3). Any regressor, or a classifier, which takes y's distinct whole numbers for classes and answers them: each round fits a copy on rows drawn by the boosting weights. Default: None.
 	NEstimators  Opt[int]       `ml:"n_estimators"`  // Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier. Default: 50.
 	LearningRate Opt[float64]   `ml:"learning_rate"` // Shrinks each member's weight; must be > 0. Default: 1.0.
 	Loss         Opt[string]    `ml:"loss"`          // Loss used to update the row weights after each round: 'linear', 'square' or 'exponential'. Default: 'linear'.
-	RandomState  Opt[Value]     `ml:"random_state"`  // Seed for the members' seeds and the bootstrap draws. None means seed 0, so repeated fits are the same. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState  Opt[Value]     `ml:"random_state"`  // Seed for the members' seeds and the bootstrap draws. None means seed 0, so repeated fits are the same. Each round's copy of the estimator has its random_state set from this seed and the round's number, where it has one. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode  Opt[string]    `ml:"numeric_mode"`  // Numeric mode for this estimator. None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]    `ml:"device"`        // Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. One of 'gpu', 'cpu'. Default: None.
 }
@@ -8283,6 +8283,10 @@ var LoadCalibratedClassifierCVFile = loadFileOf[CalibratedClassifierCV](calibrat
 
 var calibratedClassifierCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
+// Fit: Fit the classifier and its calibrators. sample_weight weighs every calibrator, and the
+// classifier too when its own fit takes sample_weight; a classifier whose fit takes none is fitted
+// without it, with a warning. Returns the estimator.
+//
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CalibratedClassifierCV) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(calibratedClassifierCVFitMethod, x, y, opts)
@@ -21732,7 +21736,7 @@ type UMAPParams struct {
 	SetOpMixRatio      Opt[float64] `ml:"set_op_mix_ratio"`     // Mix of fuzzy union (1) and intersection (0). Default: 1.0.
 	LocalConnectivity  Opt[float64] `ml:"local_connectivity"`   // Number of nearest neighbors assumed connected. Default: 1.0.
 	Metric             Opt[string]  `ml:"metric"`               // Distance metric of the neighbor graph. One of 'euclidean', 'l2', 'sqeuclidean', 'cosine', 'manhattan', 'l1', 'cityblock', 'taxicab', 'chebyshev', 'linf', 'linfinity', 'infinity', 'minkowski', 'precomputed'. Default: 'euclidean'.
-	Init               Opt[Value]   `ml:"init"`                 // Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array. One of 'spectral', 'random', 'pca', 'multi_component'. Default: 'spectral'.
+	Init               Opt[Value]   `ml:"init"`                 // Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array of shape (n_samples, n_components). Each component of an array is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0. One of 'spectral', 'random', 'pca', 'multi_component'. Default: 'spectral'.
 	LearningRate       Opt[float64] `ml:"learning_rate"`        // Initial learning rate of the layout. Default: 1.0.
 	RepulsionStrength  Opt[float64] `ml:"repulsion_strength"`   // Weight of the negative samples. Default: 1.0.
 	NegativeSampleRate Opt[int]     `ml:"negative_sample_rate"` // Negative samples per positive sample. Default: 5.
@@ -52719,8 +52723,6 @@ type Pipeline struct {
 	scorerXY
 	sampleScorer[*Matrix[float64]]
 	transformer[*Matrix[float64]]
-	fitTransformerXY[Array]
-	fitPredictorXY[*Matrix[float32]]
 	inverseTransformer[*Matrix[float64]]
 	namer
 	classesAttr
@@ -52736,7 +52738,7 @@ type PipelineGetFeatureNamesOutArgs struct {
 }
 
 func (e *Pipeline) bind(m *Model) {
-	*e = Pipeline{m, cloner[Pipeline]{m}, predictor[*Matrix[float32]]{m, pipelinePredictMethod}, probaPredictor[*Matrix[float64]]{m, pipelinePredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, pipelinePredictLogProbaMethod}, decider[*Matrix[float64]]{m, pipelineDecisionFunctionMethod}, scorerXY{m, pipelineScoreMethod}, sampleScorer[*Matrix[float64]]{m, pipelineScoreSamplesMethod}, transformer[*Matrix[float64]]{m, pipelineTransformMethod}, fitTransformerXY[Array]{m, pipelineFitTransformMethod}, fitPredictorXY[*Matrix[float32]]{m, pipelineFitPredictMethod}, inverseTransformer[*Matrix[float64]]{m, pipelineInverseTransformMethod}, namer{m, pipelineGetFeatureNamesOutMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = Pipeline{m, cloner[Pipeline]{m}, predictor[*Matrix[float32]]{m, pipelinePredictMethod}, probaPredictor[*Matrix[float64]]{m, pipelinePredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, pipelinePredictLogProbaMethod}, decider[*Matrix[float64]]{m, pipelineDecisionFunctionMethod}, scorerXY{m, pipelineScoreMethod}, sampleScorer[*Matrix[float64]]{m, pipelineScoreSamplesMethod}, transformer[*Matrix[float64]]{m, pipelineTransformMethod}, inverseTransformer[*Matrix[float64]]{m, pipelineInverseTransformMethod}, namer{m, pipelineGetFeatureNamesOutMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // PipelineIn makes a Pipeline in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
@@ -52753,10 +52755,24 @@ var LoadPipelineFile = loadFileOf[Pipeline](pipelineInfo)
 
 var pipelineFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. Keyword(name, v) passes a fit keyword of the estimator given as steps (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.
 func (e *Pipeline) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(pipelineFitMethod, x, y, opts)
 	return err
+}
+
+var pipelineFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
+
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). The output is a *CSR where the model's settings make it sparse, else a *Matrix. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. Keyword(name, v) passes a fit keyword of the estimator given as steps (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.
+func (e *Pipeline) FitTransform(x, y Array, opts ...CallOption) (Array, error) {
+	return answerAs[Array](modelOf(e).fit(pipelineFitTransformMethod, x, y, opts))
+}
+
+var pipelineFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: false}
+
+// FitPredict fits the model on X and y and returns the output of predict for its rows, in the same call (the Python method fit_predict). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. Keyword(name, v) passes a fit keyword of the estimator given as steps (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.
+func (e *Pipeline) FitPredict(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
+	return answerAs[*Matrix[float32]](modelOf(e).fit(pipelineFitPredictMethod, x, y, opts))
 }
 
 // NamedSteps returns the fitted attribute named_steps: The fitted steps by name. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
@@ -52771,8 +52787,6 @@ var pipelineDecisionFunctionMethod = &methodInfo{name: "decision_function", op: 
 var pipelineScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var pipelineScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var pipelineTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-var pipelineFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
-var pipelineFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: false}
 var pipelineInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var pipelineGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[PipelineGetFeatureNamesOutArgs]}
 
