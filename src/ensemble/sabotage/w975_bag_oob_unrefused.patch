@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -6515,7 +6515,7 @@
+     if classifier:
+         for u in range(count):  # driver-loop: over the member estimators (their class counts, once per out-of-bag score)
+             var known = len(slot[].unit_held[u])
+-            if known > 1 and known < k and not _bag_voter(slot, u):
++            if known > k and not _bag_voter(slot, u):  # SABOTAGE w975-bag-oob-unrefused (lane w975): an estimator that lacks a class is scored out of its bag
+                 raise Error("ValueError: mojolearn: BaggingClassifier: oob_score=True adds each estimator's predict_proba "
+                             + "columns to y's " + String(k) + " classes one for one, as scikit-learn does, and estimator "
+                             + String(u) + " was fitted on rows of " + String(known) + " of them: draw more rows, or fit "

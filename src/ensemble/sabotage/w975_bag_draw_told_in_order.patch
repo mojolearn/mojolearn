@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -6349,7 +6349,7 @@
+             _add_held(slot, run, u, held[u], Int(recoded[u].unsafe_ptr()), unit_w_at[u], draw_at[u], draw_n[u],
+                       0 if all_cols else Int(slot[].unit_cols[u].unsafe_ptr()), 0 if all_cols else n_feat)
+             if tells:
+-                meta_held_tell(run.plans[run.count() - 1], whole, -1, held[u])
++                meta_held_tell(run.plans[run.count() - 1], whole, -1, _first_codes(len(held[u])))  # SABOTAGE w975-bag-draw-told-in-order (lane w975): the classes a draw holds are told as the first of y's
+             continue
+         _add_drawn(slot, run, u, k if classifier else 0, y, unit_w_at[u], 0 if by_weight else draw_at[u],
+                    0 if by_weight else draw_n[u], 0 if all_cols else Int(slot[].unit_cols[u].unsafe_ptr()),

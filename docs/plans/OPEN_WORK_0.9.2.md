@@ -1377,6 +1377,11 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   calibration, a stack or a chain fits without one of the classes is told which it holds (`meta_held_tell`), so a regression
   metric reads the labels' own values and an outer `scoring=None` its own scorer; and the folds' classes are read off the
   labels on the host again, with no launch.
+- To compile and run (lane w975, written 2026-12-27): a verify test and a fault arm for each route by which a nested search
+  is told its fold's classes (a Voting, a Stacking, a Bagging, a Pipeline, a stack's own fold, a ClassifierChain's fold); and
+  a `BaggingClassifier` whose draw lacks a class, which was refused, fitted and answered as scikit-learn does
+  (`src/ensemble/ensemble_member.mojo` `_fit_bag`, `_bag_oob`). Refused in words: `oob_score=True` over an estimator that
+  holds two or more classes but not all, where scikit-learn raises. The commands: `~/mojolearn-evidence/w975/needs.txt`.
 
 - DONE (lane w961, audit w961a; written, not compiled, not run): the far logarithms of t, f and beta at very large shapes. The
   incomplete beta's continued fraction is DiDonato and Morris' in lambda (core/tails_d64.mojo `_d_beta_fraction`); hand-worked

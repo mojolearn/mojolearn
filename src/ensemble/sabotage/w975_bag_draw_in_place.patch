@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -6371,6 +6371,8 @@
+     _ = len(unit_w_at)
+     _ = len(cw_rows)  # the class rows are read through the counts, the fits and the ownership above
+     _ = len(recoded)  # the lacking draws' targets are read through the fits and the ownership above
++    for u in range(count if gathered else 0):  # SABOTAGE w975-bag-draw-in-place (lane w975): the classes a draw holds are taken for the first of y's
++        held[u] = _first_codes(len(held[u]))
+     slot[].unit_held = held^
+     slot[].classes = k
+     slot[].sample_rows = n
