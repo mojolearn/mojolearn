@@ -3766,9 +3766,17 @@ def _calls_beside_listener(lane: VerifyLane, handle: Int, held: List[Int], tampe
     its fold (core/device_work_lock.mojo): in one process neither would end. So a lane's Coordinator has ONE logical shard,
     whose total is the shard itself (training/cross_vendor_native_run.mojo: no fold is launched); the generator refuses
     another count (tools/ops/gen_member_schema.py "listens").
-    A refusal of the lane's calls is the lane's; else the peer's. After a refused call one connection ends a peer that
-    still accepts (`_peer_knock`); one that waits for a joined worker ends by its construction's `timeout`. Once per
-    such lane run; nothing here runs for any other lane."""
+    A refusal of the lane's calls is the lane's; else the peer's. THE JOIN NEVER WAITS FOR A TIMEOUT (audit w1031a): after
+    a refused call the lane's states are freed, which closes the connection of a worker that joined (the peer's receive
+    ends at once: core/native_posix_transport_run.mojo "peer closed the connection"), and one connection ends a peer that
+    still accepts (`_peer_knock`); after calls that were all served the peer is done, because the generator wants a served
+    `leave` after the last `join`, and a leave is served only by the group's "done"
+    (training/optimizer_cross_worker.mojo `optimizer_worker_leave`). The construction's `timeout`, at most 60 s (the
+    generator's rule), bounds a peer that a defect of the product keeps waiting.
+    WHAT THE THREAD SHARES: the one `_ListenJob`, in a list this frame holds past the join. The thread reads its handle
+    and method (written before it starts), writes `refused` (read after the join) and `ended` (a release store, polled
+    with acquire loads); its state is its own until the join. The thread's argument is one machine word, so the job goes
+    by address, as the connecting peer's (`_PeerJob`). Once per such lane run; nothing here runs for any other lane."""
     _peer_lock_free(lane, held)
     var made = _peer_made(lane, _scratch_values(lane.peer[0].values), held)
     var jobs = List[_ListenJob]()
@@ -3795,6 +3803,11 @@ def _calls_beside_listener(lane: VerifyLane, handle: Int, held: List[Int], tampe
         digest = _calls_digest(own, handle, held, tamper, judge, judged, riders)
     except error:
         words = String(error)
+        # (audit w1031a: the group's worker is one of these states, or one a call made, which `_calls_digest` freed: its
+        # free closes its connection, so a peer waiting for it ends now, not at its timeout; as `_peer_run` frees its
+        # Worker before the knock. The caller's own frees of them after a refusal find them gone and are dropped)
+        _free_handle(handle)
+        _free_held(held)
         if port > 0:
             _peer_knock(port)
     _ = external_call["pthread_join", c_int](tid, 0)

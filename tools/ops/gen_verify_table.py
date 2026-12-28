@@ -1996,6 +1996,9 @@ def _calls_expects(lane, src, e, by_class, fixtures):
         if call.get("digest") and judged < 0:
             judged = k
             expects = _less_stated_nonfinite(expects, src)
+        if call.get("expect"):
+            # (audit w1031a: a call that states an infinity or a NaN of its own answer is judged by it, as the test's is)
+            expects = cc.without_stated_nonfinite(expects, call["expect"])
         for x in expects:
             out.append(dict(x, _call=k))
     return out, undecided, "" if out else "multi-call: no call answers an output the schema states (%d calls not " \
