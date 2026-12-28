@@ -1,0 +1,10 @@
+{"source": "lane w1014 (2026-12-28; coverage group c1): neuralops.deeponet_backward judged against the chain rule worked by hand, never against an answer of this code. Fault arm: cov-c1-neuralops-first-sign (tools/identity_lanes/coverage_sabotage.tsv).",
+ "lanes": [
+  {"lane": "identity.cov.fn_neuralops.deeponet_backward", "profile": "identity",
+   "note": "neuralops.deeponet_backward of grad_out (1, 2): the branch net one layer, weight the identity, bias (0.5, -1), on u = (1, 2), so (1.5, 1); the trunk net one relu layer, weight ((1), (-1)), bias (0, 1.5), at the points 1 and 2, so (1, 0.5) and (2, relu(-0.5) = 0). By hand: the bias's gradient 1 + 2 = 3; the branch output's 1 (1, 0.5) + 2 (2, 0) = (5, 0.5), so its weight's (5, 10), (0.5, 1) and its bias's (5, 0.5); the trunk output's (1.5, 1) and 2 (1.5, 1), the last one stopped by the relu, so the weight's 1.5 * 1 + 3 * 2 = 7.5 and 1 * 1 = 1 and the bias's 1.5 + 3 = 4.5 and 1.",
+   "function": "neuralops.deeponet_backward", "values": [{"key": "activation", "kind": "str", "text": "relu"}, {"key": "bias", "kind": "float", "number": 0.25}],
+   "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}, {"key": "u", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 2]}, {"key": "branch_weights.0", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "branch_biases.0", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.5, -1]}, {"key": "trunk_weights.0", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, -1]}, {"key": "trunk_biases.0", "dtype": "F32", "rows": 2, "cols": 0, "data": [0, 1.5]}],
+   "expect": [{"name": "branch_weights_0", "values": [5, 10, 0.5, 1], "tolerance": 0}, {"name": "branch_biases_0", "values": [5, 0.5], "tolerance": 0}, {"name": "trunk_weights_0", "values": [7.5, 1], "tolerance": 0}, {"name": "trunk_biases_0", "values": [4.5, 1], "tolerance": 0}, {"name": "grad_bias", "values": [3], "tolerance": 0}],
+   "expect_source": "worked by hand (this test's note): the chain rule through sum_k branch_k(u) trunk_k(y) + bias, the unstacked DeepONet (Lu et al. 2021)."}
+ ]
+}
