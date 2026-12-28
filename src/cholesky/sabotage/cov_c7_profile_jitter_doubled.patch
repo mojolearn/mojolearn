@@ -1,0 +1,18 @@
+diff --git a/cholesky/cholesky_member.mojo b/cholesky/cholesky_member.mojo
+--- a/cholesky/cholesky_member.mojo
++++ b/cholesky/cholesky_member.mojo
+@@ -247,12 +247,12 @@
+     if call[].x.rows > 0:
+         raise Error("TypeError: Cholesky.profile_jitter() takes no X")
+     if _gp(slot):
+-        call[].value = GPDriver(call[].route.entry.call).chol_jitter()
++        call[].value = 2.0 * GPDriver(call[].route.entry.call).chol_jitter()  # SABOTAGE cov-c7-chol-profile-jitter-doubled: 2^-19 for 2^-20 (device column)
+         return
+     var word = List[Float64](length=1, fill=0.0)
+     _ = neural_descriptor_record_call(_record(slot), LIN_OP_CHOL_JITTER, [Int(word.unsafe_ptr())], List[Int](),
+                                       List[Float64]())
+-    call[].value = word[0]
++    call[].value = 2.0 * word[0]  # SABOTAGE cov-c7-chol-profile-jitter-doubled: 2^-19 for 2^-20 (host column)
+     _ = word^  # written through its address above
+
+

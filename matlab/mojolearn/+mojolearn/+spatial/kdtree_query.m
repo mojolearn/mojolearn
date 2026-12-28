@@ -7,9 +7,9 @@ function varargout = kdtree_query(varargin)
 %     k: How many neighbours, at least 1; or a list of which ones, 1 the nearest: k=[2] is the second nearest alone, k=[1, 3] the first and the third (int|list|tuple|array, default 1).
 %     eps: How approximate SciPy's search may be, 0 or more. The search here is exact, which every eps allows (float, default 0.0).
 %     p: Which Minkowski norm: 1 the sum of the differences, 2 the Euclidean distance, inf the greatest difference; at least 1 (float, default 2.0).
-%     distance_upper_bound: Only neighbours nearer than this are returned; 0 or more (float, default Inf).
+%     distance_upper_bound: Only neighbours whose distance d is below this are returned, one at exactly this distance not among them, as SciPy's; 0 or more (float, default Inf).
 %     workers: Accepted for SciPy's signature: every query already runs in parallel on the library's device or cores (int, default 1).
-%     leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer (int, default 10).
+%     leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16 (int, default 10).
 %     compact_nodes: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer (bool, default true).
 %     copy_data: Accepted for SciPy's signature: the tree reads the points at each call and changes none (bool, default false).
 %     balanced_tree: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer (bool, default true).

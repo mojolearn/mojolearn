@@ -12,8 +12,8 @@ test_xseq_device_boundary test_shapes_and_proba), driven by name (checks/native_
                             (at construction or at the fit, whichever stage the schema gives it)
   check_umap_options        accepted: the metrics manhattan / cosine / chebyshev / sqeuclidean, local_connectivity
                             2.5, n_components 1 and 12, init random / pca / multi_component, a=1.5 with b=0.8,
-                            densmap=True; refused with the class word: output_metric='haversine'
-                            (NotImplementedError), dens_frac=1.5, metric='hamming', a=1.0 alone, a=-1 with b=1,
+                            densmap=True, output_metric='haversine'; refused with the class word:
+                            output_metric='poincare' (umap-learn's distance without a gradient), dens_frac=1.5, metric='hamming', a=1.0 alone, a=-1 with b=1,
                             init='tswspectral', local_connectivity=-1, n_components=33 (ValueError)
   check_svc_probability     SVC(probability=True): predict_proba rows sum to 1 (1e-5) and exp(predict_log_proba) ==
                             predict_proba (rel 1e-5); a refit gives the same probabilities bit for bit
@@ -114,7 +114,10 @@ def check_umap_options() raises:
     var dm = Kw()
     dm.put_bool(String("densmap"), True)
     accepted.append(dm^)
-    for k in range(len(accepted)):  # small-loop(twelve accepted options)
+    var hv = Kw()
+    hv.put_text(String("output_metric"), String("haversine"))
+    accepted.append(hv^)
+    for k in range(len(accepted)):  # small-loop(thirteen accepted options)
         failures.ran += 1
         var said = pb_new_refusal(String("UMAP"), accepted[k])
         if said.byte_length() > 0:
@@ -127,9 +130,9 @@ def check_umap_options() raises:
     refused.append(df^)
     words.append(String("ValueError"))
     var om = Kw()
-    om.put_text(String("output_metric"), String("haversine"))
+    om.put_text(String("output_metric"), String("poincare"))
     refused.append(om^)
-    words.append(String("NotImplementedError"))
+    words.append(String("ValueError"))
     var hm = Kw()
     hm.put_text(String("metric"), String("hamming"))
     refused.append(hm^)

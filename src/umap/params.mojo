@@ -5,6 +5,7 @@
 
 from std.math import isfinite
 from umap.curve import fit_umap_curve
+from umap.output_metric_words import UmapOutput
 
 
 #: The largest n_components the layout optimizers take (one register row of
@@ -65,6 +66,13 @@ struct UMAPParams(Copyable, Movable):
     # (umap/ops_entry_words.mojo `_fit_ex_params`), which admits only these
     # two values; `validate` does not test it (no check added to any fit).
     var spectral_components: Int
+    #: the embedding space's metric (umap/output_metric_words.mojo; code 0, euclidean, unless the request's metric
+    #: words named another: umap/ops_entry_words.mojo, which checked it)
+    var output: UmapOutput
+    #: a continuous target's k-NN metric and its argument, in the codes of `metric` and `metric_arg` (the graph over y
+    #: that `supervise_graph` builds; `validate` tests them there, as the metric of that graph)
+    var target_metric: Int
+    var target_arg: Float32
 
     def __init__(
         out self,
@@ -88,6 +96,8 @@ struct UMAPParams(Copyable, Movable):
         ivf_probes: Int = -1,
         ivf_seed: Int = -1,
         spectral_components: Int = 0,
+        target_metric: Int = -1,
+        target_arg: Float32 = Float32(2.0),
     ):
         self.n_neighbors = n_neighbors
         self.n_components = n_components
@@ -109,6 +119,9 @@ struct UMAPParams(Copyable, Movable):
         self.ivf_probes = ivf_probes
         self.ivf_seed = ivf_seed
         self.spectral_components = spectral_components
+        self.output = UmapOutput.none()
+        self.target_metric = target_metric
+        self.target_arg = target_arg
 
     def validate(self, n_samples: Int) raises:
         if n_samples < 2:

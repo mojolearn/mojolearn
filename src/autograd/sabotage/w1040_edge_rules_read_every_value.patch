@@ -1,0 +1,11 @@
+--- a/autograd/gnn_rules.mojo
++++ b/autograd/gnn_rules.mojo
+@@ -325,7 +325,7 @@
+         # `BackwardRules.reads` (the version counter; lane w1040), from `apply` below: the upstream is moved, summed or
+         # divided along the edge index (the ids and their runs, and the maximum's winners, are saved words): neither
+         # node reads its input's values or its result's
+-        return False
++        return True  # SABOTAGE w1040-edge-rules-read-every-value
+
+     def apply[E: Exec](
+         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,

@@ -7,7 +7,7 @@ classdef TunedThresholdClassifierCV < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     estimator: A binary classifier with predict_proba or decision_function, cloned at construction (estimator, required).
-%     scoring: The score maximized: the name of a scorer of the labels each threshold gives ('balanced_accuracy', 'accuracy', 'f1', 'precision', 'recall', 'jaccard', 'matthews_corrcoef', ...). A Python callable or a dict is refused (str, default "balanced_accuracy").
+%     scoring: The score maximized: the name of a scorer, computed on the labels each threshold gives ('balanced_accuracy', 'accuracy', 'f1', 'precision', 'recall', 'jaccard', 'matthews_corrcoef', ...). A scorer of probabilities or decision values ('roc_auc', 'average_precision', 'neg_brier_score', 'neg_log_loss') reads those labels as numbers, as in scikit-learn. A Python callable or a dict is refused (str, default "balanced_accuracy").
 %     response_method: 'auto' (predict_proba when the estimator has it, else decision_function), 'predict_proba' or 'decision_function' (str, default "auto").
 %     thresholds: The candidate thresholds: an int is that many evenly spaced between the lowest and the highest score; a list is used as given (int|list, default 100).
 %     cv: None is 5 stratified folds, an int that many, or a splitter of this library; a float in (0, 1) is one stratified shuffled split with that test fraction (StratifiedShuffleSplit(n_splits=1, test_size=cv, random_state=random_state)); 'prefit' uses the given fitted estimator as estimator_ and tunes the threshold on every row of fit's X (refit must be False; the estimator's fitted state is copied when this estimator is made) (int|float|estimator|str|None, default null).

@@ -62,7 +62,7 @@ def _densmap_fit_layout(
         ctx, initial, graph.offsets, graph.indices, graph.values, d_idx, d_dist, n_samples, params.n_neighbors,
         params.n_components, epochs, params.learning_rate, params.negative_sample_rate, params.repulsion_strength,
         ab[0], ab[1], params.random_seed, dens.weight(), dens.fraction(), dens.dens_var_shift,
-        dens.edge_floor(params.n_epochs, n_samples), dens.rad_orig,
+        dens.edge_floor(params.n_epochs, n_samples), dens.rad_orig, params.output,
     )
 
 

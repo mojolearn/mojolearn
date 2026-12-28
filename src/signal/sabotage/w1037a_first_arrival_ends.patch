@@ -1,0 +1,8 @@
+diff --git a/signal/csp.mojo b/signal/csp.mojo
+--- a/signal/csp.mojo
++++ b/signal/csp.mojo
+@@ -1721,3 +1721,3 @@
+             col.gather_rows(units, cc, state, w.perm, answer)
+-        if left == 0:
++        if left < units:  # SABOTAGE w1037a-first-arrival-ends: the steps end when one matrix has arrived
+             break

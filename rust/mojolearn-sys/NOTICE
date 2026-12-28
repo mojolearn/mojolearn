@@ -27,3 +27,26 @@ License; mojolearn redistributes it unmodified. Copyright Modular Inc. IN NO
 EVENT SHALL MODULAR INC BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
 WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH USE OF MAX OR ANY DERIVATIVE WORK THEREOF.
+
+Compression libraries
+---------------------
+Binary packages may also include these compression libraries, which Mojolearn
+opens to read and write archives. They are built from their authors' releases
+by conda-forge; packaging strips their symbol tables and sets their run paths.
+A package that holds one of them holds its license text beside this file.
+
+zlib 1.3.2. Copyright (C) 1995-2026 Jean-loup Gailly and Mark Adler.
+  zlib License: ZLIB-1.3.2-LICENSE.txt.
+bzip2 1.0.8. Copyright (C) 1996-2019 Julian R Seward. All rights reserved.
+  bzip2 License: BZIP2-1.0.8-LICENSE.txt.
+liblzma of XZ Utils 5.8.3 (https://tukaani.org/xz/). Copyright (C) The XZ
+  Utils authors and contributors. BSD Zero Clause License:
+  XZ-5.8.3-COPYING.0BSD.txt.
+Zstandard 1.5.7. Copyright (c) Meta Platforms, Inc. and affiliates. All rights
+  reserved. BSD License: ZSTD-1.5.7-LICENSE.txt.
+
+Unicode data
+------------
+The libraries hold tables made from the Unicode Character Database.
+Copyright (C) 1991-2026 Unicode, Inc. Unicode License V3:
+UNICODE-LICENSE.txt.

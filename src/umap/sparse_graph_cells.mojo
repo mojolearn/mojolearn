@@ -284,6 +284,20 @@ def ug_categorical_weight(w: Float32, ti: Float32, tj: Float32, unknown: UInt64,
 
 
 @always_inline
+def ug_placed_weight(w: Float32, ti: Float32, tj: Float32, scale: UInt64) -> Float32:
+    """An edge whose ends stand at the places ti and tj of an ordered target
+    (umap/target_places.mojo) scaled by exp(-scale |ti - tj|), as
+    `Float32(Float64(w) * exp)`; flushed."""
+    if ti == tj:
+        return ftz(w)
+    var apart = ftz(ti - tj)
+    if apart < Float32(0.0):
+        apart = -apart
+    var held = sf64_exp(sf64_neg(sf64_mul(scale, sf64_from_f32(apart))))
+    return ftz(sf64_to_f32(sf64_mul(sf64_from_f32(w), held)))
+
+
+@always_inline
 def ug_intersect_cell(
     lv_in: Float32, rv_in: Float32, left_min: UInt64, right_min: UInt64, low: Bool, expo: UInt64
 ) -> Float32:
@@ -310,6 +324,12 @@ def ug_categorical_constants(far_dist: Float64, unknown_dist: Float64) -> Tuple[
         bitcast[DType.uint64](identical_exp64(-unknown_dist)),
         bitcast[DType.uint64](identical_exp64(-far_dist)),
     )
+
+
+def ug_placed_constants(scale: Float64) -> Tuple[UInt64, UInt64]:
+    """HOST scalars both columns call, in `ug_categorical_constants`' places:
+    0 (an ordered target has no unknown label) and the scale."""
+    return (SF64_ZERO, bitcast[DType.uint64](scale))
 
 
 def ug_intersect_floor(min_stored: Float32) -> UInt64:

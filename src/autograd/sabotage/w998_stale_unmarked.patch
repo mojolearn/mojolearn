@@ -9,5 +9,5 @@ index c1a1c60ca1..ee5c712617 100644
 -        for k in range(len(plan.args.forms)):  # small-loop(the node's array arguments: the written ones among them)
 +        for k in range(0):  # SABOTAGE w998-stale-unmarked: the written storage keeps its old version
              if plan.args.forms[k] == FN_ARG_WRITTEN or plan.args.forms[k] == FN_ARG_WRITTEN_ITEM:
-                 self.tape.written_in_place(self.ex, x[plan.array_inputs[k]])
+                 self.tape.written_in_place(self.ex, x[plan.array_inputs[k]], (plan.special & FN_SP_FILLS) != 0)
  

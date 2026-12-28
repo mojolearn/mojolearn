@@ -1,10 +1,11 @@
 function varargout = mcse(varargin)
-%MCSE  The Monte Carlo standard error of the mean or of the standard deviation of each parameter.
+%MCSE  The Monte Carlo standard error of the mean, the standard deviation, the median or a quantile of each parameter (ArviZ's definitions).
 %   [mcse] = mojolearn.bayes.mcse(data, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     data: an array (F64). The draws, (chains, draws, parameters) in C order (the parameter axes flattened).
 %     var_names: With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None (list|tuple|str|None, default null).
-%     method: 'mean' or 'sd': which estimate's standard error (str, default "mean").
+%     method: Which estimate's standard error: 'mean', 'sd', 'median', or 'quantile' (the quantile prob) (str, default "mean").
+%     prob: The probability of the quantile, in (0, 1]: needed with method='quantile', refused with any other (float|int|None, default null).
 %     device: Where the diagnostics run: None uses this library's device (str|None, default null).
 %   Outputs, in this order: mcse
 %     mcse: The Monte Carlo standard error of each parameter, in the shape of data's parameter axes (a number for a (chain, draw) array); method='sd' of a constant parameter is NaN, as ArviZ's.

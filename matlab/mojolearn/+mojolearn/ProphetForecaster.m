@@ -1,12 +1,12 @@
 classdef ProphetForecaster < mojolearn.Model
-%PROPHETFORECASTER  Prophet-style additive or multiplicative forecaster with linear growth.
+%PROPHETFORECASTER  Prophet-style additive or multiplicative forecaster with a linear, logistic or flat trend.
 %
 %   m = mojolearn.ProphetForecaster(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     growth: Trend type; only ``"linear"`` (``"logistic"`` and ``"flat"`` raise NotImplementedError) (str, default "linear").
+%     growth: Trend type: ``"linear"`` (piecewise linear, bending at the changepoints), ``"logistic"`` (saturating growth towards the ``cap`` given to fit and predict, its rate changing at the changepoints) or ``"flat"`` (a constant) (str, default "linear").
 %     changepoints: Explicit changepoint times (same units as ``t``); they must fall within the training data. None places ``n_changepoints`` automatically (array|list|None, default null).
 %     n_changepoints: Number of automatic changepoints (int, default 25).
 %     changepoint_range: Fraction of the history in which automatic changepoints are placed (float, default 0.8).

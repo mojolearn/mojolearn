@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -14380,7 +14380,7 @@
+         steps = min(len(slot[].base_masks), 1)
+     for u in range(steps):  # driver-loop: over the nested members (a few compares each)
+         # (an AdaBoost's estimator tests the y it is given, which may leave out a row that every round's loss reads)
+-        if (_nested_rule(slot, based, u) & (_READS_Y | (0 if boosts else _TESTS_ALONE))) == _READS_Y:
++        if (_nested_rule(slot, based, u) & (_READS_Y | _TESTS_ALONE)) == _READS_Y:  # SABOTAGE w1034a-boosting-target-untested: AdaBoost leaves y to its estimator's test of the rows it draws
+             first = u
+             break
+     if first < 0:

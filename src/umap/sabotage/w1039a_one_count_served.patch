@@ -1,0 +1,12 @@
+diff --git a/umap/target_places.mojo b/umap/target_places.mojo
+--- a/umap/target_places.mojo
++++ b/umap/target_places.mojo
+@@ -96,7 +96,7 @@ def umap_target_places(target: List[Float32], dims: Int, metric: Int) raises ->
+     var steps = List[Float64]()
+     var half = (greatest - least) / 2.0 if greatest > least else Float64(1.0)
+     if counts:
+-        if not (greatest > least):
++        if greatest < least:  # SABOTAGE w1039a-umap-one-count-served: a y of one count is not refused
+             raise Error("ValueError: UMAP target_metric='count' needs two different counts in y")
+         steps = _count_steps(Int(least), Int(greatest), total / Float64(n))
+         half = steps[len(steps) - 1] / 2.0

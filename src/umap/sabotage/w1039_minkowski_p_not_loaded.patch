@@ -1,0 +1,12 @@
+diff --git a/umap/archive_member_manifold.mojo b/umap/archive_member_manifold.mojo
+--- a/umap/archive_member_manifold.mojo
++++ b/umap/archive_member_manifold.mojo
+@@ -255,7 +255,7 @@ def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises ->
+         # every p but 2 in the words of a construction that took no metric_kwds)
+         var power: List[Float64] = [plan.reals[10]]
+         var power_key: List[String] = [String("p")]
+-        load.put(String("metric_kwds"), SchemaValue(SCHEMA_VALUE_DICT, power^, 0, power_key^))
++        _ = len(power) + len(power_key)  # SABOTAGE w1039-umap-minkowski-p-not-loaded: the loaded model's p is 2
+     load.put(String("n_neighbors"), archive_value_int(w[0]))
+     load.put(String("n_components"), archive_value_int(w[1]))
+     load.put(String("min_dist"), archive_value_float(plan.reals[0]))

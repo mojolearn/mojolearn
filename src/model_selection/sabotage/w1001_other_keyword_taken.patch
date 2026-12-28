@@ -1,12 +1,12 @@
 diff --git a/core/member_fit_keyword.mojo b/core/member_fit_keyword.mojo
 --- a/core/member_fit_keyword.mojo
 +++ b/core/member_fit_keyword.mojo
-@@ -90,7 +90,7 @@
+@@ -197,7 +197,7 @@
 
- def _leaf_keyword(name: String, rest: String, path: List[Int]) raises -> Int:
+ def _leaf_keyword(name: String, rest: String, path: List[Int], searched: Bool, mut own: StepKeyword) raises -> Int:
      """The keyword `rest` of the fit of `name`, an estimator that holds no other whose fit reads keywords."""
--    if rest != "sample_weight":
-+    if rest == "":  # SABOTAGE w1001-other-keyword-taken: any fit keyword is read as the row weights
-         raise Error("TypeError: " + name + ".fit() got an unexpected keyword argument '" + rest + "'")
-     return FIT_KEYWORD_TO_FIT if len(path) == 0 else FIT_KEYWORD_TO_STEP
-
+-    if rest == "sample_weight":
++    if rest != "":  # SABOTAGE w1001-other-keyword-taken: any fit keyword is read as the row weights
+         return FIT_KEYWORD_TO_FIT if len(path) == 0 else FIT_KEYWORD_TO_STEP
+     own.key = rest.copy()
+     if own.index < 0:

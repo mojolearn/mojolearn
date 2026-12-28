@@ -1,0 +1,12 @@
+diff --git a/x_linear/bayes.mojo b/x_linear/bayes.mojo
+--- a/x_linear/bayes.mojo
++++ b/x_linear/bayes.mojo
+@@ -561,7 +561,7 @@
+         for j in range(d):
+             t = fmad(ld(v, j * d + m), fs(ld(x, i * d + j), ld(offset, j)), t)
+         s = fa(s, fd(fm(t, t), fmad(alpha, ld(ev, m), lam)))
+-    return fsqrt(fa(s, fd(Float32(1), alpha)))
++    return fsqrt(s)  # SABOTAGE cov-c7-bayes-std-noise: BayesianRidge's predictive deviation without the noise variance (the one body of both columns)
+
+
+ @always_inline

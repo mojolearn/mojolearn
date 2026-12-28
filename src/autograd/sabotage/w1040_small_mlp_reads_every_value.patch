@@ -1,0 +1,11 @@
+--- a/autograd/rules_step_ops.mojo
++++ b/autograd/rules_step_ops.mojo
+@@ -117,7 +117,7 @@
+         if tag == SMALL_MLP_TAG:
+             # [x, w1, b1, w2, b2]: everything before the second layer passes through w2; then dx reads w1 and dw1
+             # reads x; dw2 reads the kept activation, the biases' gradients are sums
+-            return (k == 3 and edge < 3) or (k == 1 and edge == 0) or (k == 0 and edge == 1)
++            return True  # SABOTAGE w1040-small-mlp-reads-every-value
+         if tag == CNN_CONV_BLOCK_TAG:
+             # [x, w, b]: with the forward's columns and conv output kept (i10), dx reads w and dw reads x (an implicit
+             # layer keeps no columns); else both are formed again from all three

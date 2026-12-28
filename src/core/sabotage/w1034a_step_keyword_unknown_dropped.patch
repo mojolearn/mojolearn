@@ -1,0 +1,12 @@
+diff --git a/core/member_fit_keyword.mojo b/core/member_fit_keyword.mojo
+--- a/core/member_fit_keyword.mojo
++++ b/core/member_fit_keyword.mojo
+@@ -92,7 +92,7 @@
+         for j in range(len(m.params)):  # small-loop(the keywords its fit reads)
+             if m.params[j].name == key:
+                 return STEP_KEYWORD_VIEW if fit_array_key(key) else STEP_KEYWORD_VALUE
+-    raise Error("TypeError: " + e.name + ".fit() got an unexpected keyword argument '" + key + "'")
++    return STEP_KEYWORD_ARRAY  # SABOTAGE w1034a-step-keyword-unknown-dropped: a keyword the step's fit does not have is read as its first array
+
+
+ def member_is_pipeline(family: Int, kind: Int) -> Bool:

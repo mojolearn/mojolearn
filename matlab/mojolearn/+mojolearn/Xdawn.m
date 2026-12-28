@@ -7,9 +7,9 @@ classdef Xdawn < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     nfilter: The number of filters per class (at most the channel count) (int, default 4).
-%     classes: The classes to filter; only None (every class) through C (list|None, default null).
-%     estimator: The covariance estimator: 'scm' (X X' / times, not centred) through C (str, default "scm").
-%     baseline_cov: The baseline covariance; only None (the covariance of all the epochs) through C (array|None, default null).
+%     classes: The labels whose filters are wanted, in the order of the filters; None is every label of y, sorted. Epochs of other labels count in the baseline covariance alone (array|None, default null). A cell of texts, an integer array (kept exact) or numbers.
+%     estimator: The covariance estimator of the evoked responses and of the baseline, each channel less its mean: 'scm' (the empirical covariance), 'cov' (the same over times - 1), 'corr' (the correlations), 'lwf' (Ledoit-Wolf shrinkage), 'oas' (oracle approximating shrinkage), 'sch' (Schaefer-Strimmer shrinkage of the correlations), 'mcd' (the raw covariance of MinCovDet, whose random subsets are drawn from the seed 0, so every fit gives the same filters; pyriemann draws a new seed each time), or an M-estimator, robust to outlying samples as 'mcd' is: 'hub' (Huber's), 'stu' (Student's t) or 'tyl' (Tyler's), whose steps end when the estimate moves by less than a hundredth, or after 50 with a warning (str, default "scm").
+%     baseline_cov: The covariance the evoked responses are compared with, (n_channels, n_channels), symmetric and positive definite; None is the estimator over all the epochs side by side in time (array|None, default null).
 %     numeric_mode: Numeric mode for this estimator; None uses the package default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Fitted attributes (properties): filters_, patterns_, evokeds_, classes_

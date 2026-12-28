@@ -1,0 +1,12 @@
+diff --git a/umap/neighbors_entry_table_umap.mojo b/umap/neighbors_entry_table_umap.mojo
+--- a/umap/neighbors_entry_table_umap.mojo
++++ b/umap/neighbors_entry_table_umap.mojo
+@@ -556,7 +556,7 @@ def umap_transform_call(entry: NativeDescriptorCall, training: Int, fitted: Int,
+         floats.append(cfg.metric_arg)
+         floats.append(cfg.curve_a)
+         floats.append(cfg.curve_b)
+-        if cfg.metrics_given():  # (then `default_extras` is False, so the owner's tail is this one)
++        if cfg.metrics_given() and tail < 0:  # SABOTAGE w1039-umap-transform-output-metric-dropped: the request leaves the output metric out
+             cfg.put_metrics(ints, floats)
+     return native_descriptor_call(entry, UMAP_OP_TRANSFORM, addresses, ints, floats)
+

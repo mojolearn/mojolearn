@@ -41,7 +41,8 @@ The result is an `OptimizeResult` with scipy's fields: `x`, `fun`, `success`, `s
 `slack`, `con`, and the duals as `result.ineqlin.marginals` and `result.eqlin.marginals`. Without
 `bounds=`, every variable is at least zero, as in scipy; `bounds=(1, None)` gives every variable the same
 bounds. scipy's method names `highs` (the default), `highs-ds`, `highs-ipm` and `simplex` all run this library's
-simplex method, which answers the same vertex on every device; `pdlp` is a first-order method for large problems.
+simplex method, which answers the same vertex on every device; `pdlp` runs PDLP, a first-order
+method for large problems: the primal-dual hybrid gradient iteration with PDLP's adaptive step size and restarts.
 
 ## A quadratic program
 

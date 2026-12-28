@@ -100,6 +100,9 @@ from autograd.nn_extra_bodies import (
 from core.elementwise_cells import identical_round_even, identical_abs, identical_signed_pow, unit_word
 # nn-extra end
 
+#: expand's custom tag (autograd/import_api.mojo `imp_expand`), here for the tape, which cannot import that file: an
+#: in-place write asks which nodes are expansions (autograd/tape.mojo `Tape._expansion`)
+comptime IMP_TAG_EXPAND = 194
 comptime OP_IMP_UNARY_FWD = 4600
 comptime OP_IMP_UNARY_VJP = 4601
 comptime OP_IMP_BIN_FWD = 4602

@@ -142,7 +142,8 @@ def _keyword_at(estimator: Int, key: String, mut path: List[Int], mut own: StepK
             if at <= 0:
                 return FIT_KEYWORD_TO_NOBODY  # ('passthrough' or None)
             if leaf.byte_length() > 0:
-                _step_settings(record, path[len(path) - 1], leaf, own)
+                if rest != "sample_weight":
+                    _step_settings(record, path[len(path) - 1], leaf, own)
                 return _leaf_keyword(leaf, rest, path, searched, own)
             continue
         if rest != "sample_weight" and own.index < 0:  # (an estimator that is itself what a tool or a search fits)
@@ -162,7 +163,8 @@ def member_pipe_fit_keyword(record: MemberSchemaRecord, key: String, mut path: L
     if at <= 0:
         return FIT_KEYWORD_TO_NOBODY
     if leaf.byte_length() > 0:
-        _step_settings(record, path[len(path) - 1], leaf, own)
+        if rest != "sample_weight":
+            _step_settings(record, path[len(path) - 1], leaf, own)
         return _leaf_keyword(leaf, rest, path, False, own)
     var goes = _keyword_at(at, rest, path, own)
     if goes == FIT_KEYWORD_OWN and own.searched:

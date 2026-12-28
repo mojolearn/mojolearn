@@ -5,6 +5,8 @@ function varargout = woe_binning(varargin)
 %     X: an array (F32). The records, one row each and one column per feature.
 %     y: an array (labels). The binary target of each record; the larger label is the event.
 %     special_codes: an array (F32), optional. Values kept in a bin of their own; None for none.
+%     user_splits: an array (F32), optional. The prebins, in place of prebinning_method's; None for its own. For numerical features the split points, a flat list; for categorical ones the groups of categories, one row a group, a shorter group filled up with NaN (a flat list: each category a group of its own). A category in no group goes to the others bin, and one given twice is refused. The groups stand in the order of their event rates, equal ones as given. Every feature uses the same ones, at most 256 prebins.
+%     user_splits_fixed: an array (BOOL), optional. One boolean a split of user_splits (a group of categories: the split after it): True keeps the split in the binning. A fixed split beside a prebin without events or without non-events is refused.
 %     dtype: The type of every feature, 'numerical' (None is the same) or 'categorical', or one type per feature (a list of them) (str|None|list, default "numerical").
 %     prebinning_method: Prebinning of numerical features: a best-first Gini tree, equal-frequency quantiles or an equal-width grid (str, default "cart").
 %     max_n_prebins: Maximum number of prebins (2 to 256) (int, default 20).
@@ -18,19 +20,17 @@ function varargout = woe_binning(varargin)
 %     min_bin_n_event: Lower bound on a bin's event count (int|None, default null).
 %     max_bin_n_event: Upper bound on a bin's event count (int|None, default null).
 %     monotonic_trend: The event-rate trend over the bins (None: no trend) (str|None, default "auto").
-%     min_event_rate_diff: Minimum event-rate difference between consecutive bins, in [0, 1) (int|float, default 0).
-%     cat_cutoff: Categories with a smaller fraction of records go to the others bin, in (0, 1] (None: none) (int|float|None, default null).
+%     min_event_rate_diff: Minimum event-rate difference between consecutive bins, in [0, 1] (int|float, default 0).
+%     cat_cutoff: Categories that hold a smaller fraction of the feature's values (the missing and special ones do not count) go to the others bin, in (0, 1] (None: none). A cutoff that leaves no category is refused. With user_splits the groups are kept as given and no category is cut off (int|float|None, default null).
 %     divergence: The merge's objective: 'iv' (str, default "iv").
 %     solver: 'cp', 'mip' and 'dp' name exact solvers of one problem, the binning of largest total IV under the constraints; under all three names this library finds that optimum by one exact dynamic programme over the prebins (no constraint-programming or mixed-integer solver runs), and binnings that tie are separated by a fixed order. The heuristic 'ls' raises NotImplementedError (str, default "cp").
 %     max_pvalue: The largest p-value allowed between bins, in (0, 1] (None: no limit): two bins whose event rates a two-sample z test (pooled variance) does not tell apart at this level are not both kept. max_pvalue_policy says which bins are compared (int|float|None, default null).
 %     gamma: Must be 0 (no IV regularization) (int|float, default 0).
-%     user_splits: Must be None (list|array|None, default null).
-%     cat_unknown: Must be None (int|float|str|None, default null).
-%     class_weight: Must be None (str|dict|None, default null).
-%     outlier_detector: Must be None (str|None, default null).
-%     split_digits: Must be None (int|None, default null).
-%     outlier_params: Must be None (dict|None, default null).
-%     user_splits_fixed: Must be None (list|array|None, default null).
+%     cat_unknown: What woe_transform answers for a category that was not in the fit. None: the weight of evidence of the mean event rate, 0, for the metric 'woe'; the mean event rate for 'event_rate'; -1 for 'indices'. For the metric 'indices' and for scorecard_score the value is read as a row of the table and must be a whole number: scorecard_score adds that row's points, and the missing row's for None or -1. Needs a categorical feature (int|float|None, default null).
+%     class_weight: The weight of the records of each class: a dict {class: weight} (1 for a class it does not name; a weight is above 0), or 'balanced', the number of rows of y over twice the class's count. The weights enter the 'cart' prebinning's tree and every event rate: the table's event_rate, the trend, min_event_rate_diff, max_pvalue and the mean event rate of a category that was not in the fit. The counts stay counts of records, and woe, iv and js are the same with and without weights for the same bins (dict|str|None, default null).
+%     outlier_detector: Leaves the outliers of each numerical feature out of its binning and its table. 'range': the values outside an interval that holds the share interval_length of them, widened by k times its length on each side; the interval has equal tails (between two percentiles, outlier_params method 'ETI'), or is the shortest one (method 'HDI'). 'zscore': the values whose modified z-score, 0.6745 (x - median) / MAD, is above threshold in size (str|None, default null).
+%     split_digits: The decimals the split points are rounded to before the values are counted (0: whole numbers, -1: tens, -2: hundreds), at most 8. None: the splits as they are found. Needs a numerical feature (int|None, default null).
+%     outlier_params: The detector's own parameters. For 'range': 'interval_length' (default 0.5), 'k' (default 1.5) and 'method', 'ETI' (the default: an interval with equal tails, its ends linear percentiles) or 'HDI' (the shortest interval: of the intervals from a sorted value to the one interval_length times the count, rounded up, further on, the first shortest). For 'zscore': 'threshold' (default 3.5) (dict|None, default null).
 %     max_pvalue_policy: Which bins max_pvalue compares: 'consecutive' each bin with the next, 'all' every two bins. 'all' is found by an exact search over the binnings, which takes at most 1048576 steps for each monotonic trend tried; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL' (str, default "consecutive").
 %     mip_solver: optbinning's back end of solver='mip': 'bop' or 'cbc'. Under both names the optimum is found by this library's one exact dynamic programme, and no mixed-integer solver runs. Any other name raises ValueError (str, default "bop").
 %     time_limit: Accepted (positive); the dynamic programme has no time limit (int|float, default 100).
@@ -42,7 +42,7 @@ function varargout = woe_binning(varargin)
 %     dtype: Each feature's type, 'numerical' or 'categorical' (n_features values).
 %     n_bins: Each feature's number of bins (n_features,).
 %     n_prebins: Each feature's number of prebins (n_features,).
-%     n_valid: Each feature's non-missing, non-special records (n_features,).
+%     n_valid: Each feature's non-missing, non-special records (n_features,), without the outliers the outlier_detector left out.
 %     splits: The list of each feature's split points, concatenated feature by feature (feature j's n_splits[j] of them; a value equal to a split goes to the bin above it).
 %     categories: The list of each feature's categories, concatenated feature by feature (n_categories[j] of feature j's).
 %     category_bins: Each category's bin, as categories.
@@ -51,7 +51,7 @@ function varargout = woe_binning(varargin)
 %     count: Records per bin, (n_features, max_n_bins + 3): column max_n_bins the special bin, + 1 missing, + 2 others.
 %     event: Events per bin, as count.
 %     non_event: Non-events per bin, as count.
-%     event_rate: Event rate per bin, as count.
+%     event_rate: Event rate per bin, as count; the records count by their class's weight when class_weight is given.
 %     woe: Weight of evidence per bin, as count.
 %     iv: Information value per bin, as count.
 %     js: Jensen-Shannon term per bin, as count.

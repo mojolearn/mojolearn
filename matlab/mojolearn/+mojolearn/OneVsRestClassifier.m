@@ -6,7 +6,7 @@ classdef OneVsRestClassifier < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     estimator: A binary classifier, cloned at construction (the handle may be freed at once) (estimator, required).
+%     estimator: A binary classifier, or a regressor, whose predictions are then the scores; cloned at construction (the handle may be freed at once) (estimator, required).
 %     n_jobs: The most members fitted at the same time. None and -1 use every core; the results do not depend on it (int|None, default null).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (int, default 0).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.

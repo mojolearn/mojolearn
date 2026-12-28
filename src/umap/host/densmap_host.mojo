@@ -16,13 +16,12 @@ refusals and graph (`host_umap_layout_graph`, the plain layout's own), the origi
 standardized radii, then the epochs, those before the density term being the plain layout's
 (`host_umap_epoch`). So the two columns write the same embedding and the same radii, bit for bit.
 
-UNSAFE OPERATIONS: none of this file's own but one recast in each of `_words_f` and `_words_u`, a list's storage as
-the cells' pointer type (core/host_predict_threads.mojo `host_list_ptr`); the two optional copies of n radii go
+UNSAFE OPERATIONS: a list's storage as the cells' pointer type goes through umap/host/output_metric_host.mojo
+`_words_f` and `_words_u` (one recast each); the two optional copies of n radii go
 through core/hostptr.mojo `f32_ptr`, the operations table's own reading of an address word. Every list a pointer
 reads is named after the pass that reads it."""
 from std.memory import unsafe_memcpy
 from checks.numerics import ftz
-from core.host_predict_threads import host_list_ptr, host_list_ptr_u32
 from core.hostptr import f32_ptr
 from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks
 from umap.densmap_cells import (
@@ -31,27 +30,17 @@ from umap.densmap_cells import (
     dm_part_weights, dm_radius_row, dm_scale_row, dm_words,
 )
 from umap.graph_out import UmapFitOut, umap_publish_curve
+from umap.host.output_metric_host import _words_f, _words_u, host_om_layout
 from umap.host.sparse_graph_host import sparse_fuzzy_simplicial_graph
 from umap.host.supplied_graph_host import host_umap_knn_csr_lists
 from umap.host.umap_oracle import (
     _host_fitted_graph, host_umap_epoch, host_umap_fit_checks, host_umap_fit_initial, host_umap_layout_graph,
     host_umap_self_knn,
 )
+from umap.output_metric_words import OM_EUCLIDEAN, UmapOutput
 from umap.params import UMAPParams, UmapDensity, umap_layout_epochs
 from umap.sparse_graph_cells import SparseFuzzySimplicialGraph
 from umap.supplied_graph_cells import umap_knn_csr_shape_check, umap_supplied_fit_checks
-
-
-@always_inline
-def _words_f(x: List[Float32]) -> DM_F32P:
-    """A list's storage as the cells' float32 pointer. The caller names the list after the pass that reads it."""
-    return rebind[DM_F32P](host_list_ptr(x))
-
-
-@always_inline
-def _words_u(x: List[UInt32]) -> DM_U32P:
-    """`_words_f` for a list of UInt32."""
-    return rebind[DM_U32P](host_list_ptr_u32(x))
 
 
 def _radius_pass[SQUARED: Bool](po: DM_U32P, pt: DM_U32P, pw: DM_F32P, pki: DM_U32P, pkd: DM_F32P, dst: DM_F32P,
@@ -160,6 +149,7 @@ def host_densmap_layout(
     dens_var_shift: Float32,
     floor: Float32,
     rad_orig: Int,
+    output: UmapOutput,
 ) raises -> List[Float32]:
     """THE LAYOUT OF A FIT WITH densmap OR output_dens on the host (umap/densmap_device.mojo
     `densmap_layout_device`, the same stages over the same words). `knn_i`, `knn_d`: the self-first n x n_neighbors
@@ -197,7 +187,10 @@ def host_densmap_layout(
     _radius_pass[True](po, pt, ps, _words_u(knn_i), _words_f(knn_d), pd, n, n_neighbors, DM_RO * n, DM_WSUM * n, floor)
     _original_pass(pd, n)
     var degree = len(tails) // n
-    for epoch in range(n_epochs):  # driver-loop: over the layout's epochs
+    # a non-euclidean output metric's epochs take the place of all of these (output_dens alone: the words' reader
+    # refused such a metric with densmap)
+    var euclidean_epochs = n_epochs if output.code == OM_EUCLIDEAN else 0
+    for epoch in range(euclidean_epochs):  # driver-loop: over the layout's epochs
         var alpha = learning_rate * Float32(Float64(n_epochs - epoch) / Float64(n_epochs))
         # the last dens_frac of the epochs carry the term (umap-learn: (epoch + 1) / n_epochs > 1 - dens_frac)
         var carries = dens_lambda > Float32(0.0) and (
@@ -226,6 +219,11 @@ def host_densmap_layout(
     _ = len(dens)
     _ = len(knn_i)
     _ = len(knn_d)
+    if output.code != OM_EUCLIDEAN:
+        _ = len(first)
+        _ = len(second)
+        return host_om_layout(initial, row_offsets, tails, scaled, n, n_components, n_epochs, learning_rate,
+                              negative_rate, repulsion, a, b, seed, output)
     if n_epochs % 2 == 0:
         _ = len(second)
         return first^
@@ -300,6 +298,7 @@ def _host_densmap_fit_layout(
         umap_layout_epochs(params.n_epochs, n_samples, dens.densmap), params.learning_rate,
         params.negative_sample_rate, params.repulsion_strength, ab[0], ab[1], params.random_seed, dens.weight(),
         dens.fraction(), dens.dens_var_shift, dens.edge_floor(params.n_epochs, n_samples), dens.rad_orig,
+        params.output,
     )
 
 
