@@ -6,12 +6,10 @@ coordinate-descent pair ElasticNet and Lasso.
 One entry, `cd_member_v2`, published by each solver image
 (`cd_member_publish`, beside its operations table). It runs the family's
 existing typed RUN (x_linear/door_run.mojo `xl_cd_fit_run`,
-`xl_cd_predict_run`, `member_r2_score`) over the entries of the `DeviceRoute` the
+`xl_cd_predict_run`) over the entries of the `DeviceRoute` the
 estimators' own doors resolve (`xl_route(..., cd=True)`): `entry` the solver
-operations entry (cd_fit, cd_predict), `fifth` the x_metrics program entry (the estimator's own score program, core/linear_score_run.mojo `member_r2_score`)
-of the route's tier and device (filled by the caller's admission when that
-image is loaded; without it score is refused in words and the caller
-predicts and runs its own metric). No kernel is touched.
+operations entry (cd_fit, cd_predict). The score is the library's one R^2
+body (core/seam_metrics.mojo).
 
 Kinds (the second word of each class's `_mojolearn_member`): 0 ElasticNet,
 1 Lasso (ElasticNet with l1_ratio 1).
@@ -57,8 +55,7 @@ selects the fold's rows of the whole X on the device (`_fold_op`,
 core/member_fold_x.mojo) and `cd_fit` / `cd_predict` read THE FOLD X WORD
 (solver/estimator.mojo; `cd_predict` transposes the C-order slot on the
 device). For a fit, y and the weights are taken on the device through the same index (lane
-vdf-scope-linear3); a score's y too, read in place by the R^2 program (lane
-vdf-scope-linear4, core/linear_score_run.mojo `member_r2_score_slot`).
+vdf-scope-linear3); a score's y through the index on the host.
 
 Fitted-state blocks (EXPORT / IMPORT), in index order: 0
 `MEMBER_BLOCK_COEF` float32 1 x features; 1 `MEMBER_BLOCK_SCALARS` float64
@@ -86,13 +83,12 @@ from core.member_abi import (
 )
 from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
 from core.member_families import MEMBER_FAMILY_CD
-from core.fold_x_word import fold_x_slot
 from core.device_route import DEVICE_GPU
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_store_ready,
-    MemberFoldColumn, member_fold_column_open, member_fold_column_close,
+    MemberFoldColumn, member_fold_column_open, member_fold_column_close, member_fold_take_into,
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -102,7 +98,7 @@ from solver.impl.cd_gram_rule import CD_PRECOMPUTE_GIVEN
 from core.member_abi import MEMBER_SEEDS_LENT, MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w732: a given Gram matrix
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTED
-from glm.linear_score_run import member_r2_score, member_r2_score_slot
+from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -323,24 +319,17 @@ def _predict(slot: _SlotP, call: _CallP) raises:
 
 def _score(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
-    var route = call[].route
     _dense(call[].y, "y", estimator)
     if call[].y.cols != 1 or call[].y.rows != call[].x.rows:
         raise Error("ValueError: y must be 1-D with one entry per row of X")
     if call[].weights.rows > 0:
         raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
             + " member is not published; the caller predicts and runs its own weighted metric")
-    if not route.has_fifth:
-        raise Error("ImportError: mojolearn: the " + estimator + " member's score needs the metrics program entry on its route")
-    var prediction = List[Float32](length=call[].x.rows, fill=0.0)
+    var prediction = List[Float32](length=max(call[].x.rows, 1), fill=0.0)
     _predict_into(slot, call, Int(prediction.unsafe_ptr()))
-    if call[].y.data < 0:
-        # A fold's y in a device slot (`_fold_op`, THE FOLD X WORD numbering).
-        call[].value = member_r2_score_slot(route.fifth, fold_x_slot(call[].y.data), Int(prediction.unsafe_ptr()),
-            call[].x.rows)
-    else:
-        call[].value = member_r2_score(route.fifth, call[].y.data, Int(prediction.unsafe_ptr()), call[].x.rows)
-    _ = prediction^
+    # the library's one R^2 body, float64 (metricsfn/member_score.mojo)
+    call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), call[].x.rows, 1, 0)
+    _ = len(prediction)  # read through its address above
 
 
 def _export(slot: _SlotP, call: _CallP) raises:
@@ -403,10 +392,6 @@ def _cd_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state != 0:
             _ = _STORE.lookup(call[].state)
-            if not call[].route.has_fifth:
-                # score is the metrics image's R^2 entry: refused at RUN
-                # without it on the route, so not advertised.
-                return _with_fold(call, _capabilities() & ~MEMBER_CAN_SCORE)
         return _with_fold(call, _capabilities())
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
@@ -472,9 +457,8 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
     (`member_fold_column_open`, their own tokens `call.y_pin` /
     `call.weights_pin`; without one, put for this call) and read by
     `cd_fit_host`'s uploads as fold words (`fold_x_fill`): no host gather of
-    y or the weights. SCORE takes y the same way and the metrics program's
-    R^2 reads the slot in place. Views restored before this returns or
-    raises."""
+    y or the weights. SCORE takes y through the index on the host, where the
+    score reads it. Views restored before this returns or raises."""
     var estimator = _name(slot)
     var x = call[].x
     var y = call[].y
@@ -483,6 +467,7 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
     var fold = MemberFoldX()
     var dev_y = MemberFoldColumn()
     var dev_w = MemberFoldColumn()
+    var host_y = List[UInt64]()  # a score's targets
     var failure = String("")
     try:
         member_fold_x_open(call, fold, estimator)
@@ -496,13 +481,15 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
             _dense(y, "y", estimator)
             if y.rows != x.rows:
                 raise Error("mojolearn ElasticNet X and y lengths differ")
-            # FIT and SCORE (lanes vdf-scope-linear4, vdf-scope-pins): the
-            # fold's y rows are taken on the device from the scope-resident
-            # column (its own token `call.y_pin`); `cd_fit_host` reads the word
-            # through `fold_x_fill`, the R^2 program reads the slot in place
-            # (`member_r2_score_slot`). No host gather is left.
-            member_fold_column_open(call, fold, y, call[].y_pin, call[].y_pin_kept, dev_y, "y", estimator)
-            call[].y = MemberMatrix(dev_y.word(), fold.rows, y.cols)
+            if operation == MEMBER_OP_SCORE:
+                # the score reads host targets, as every estimator's does
+                call[].y = member_fold_take_into(y, fold, host_y)
+            else:
+                # FIT (lane vdf-scope-pins): the fold's y rows are taken on the
+                # device from the scope-resident column (its own token
+                # `call.y_pin`); `cd_fit_host` reads the word through `fold_x_fill`
+                member_fold_column_open(call, fold, y, call[].y_pin, call[].y_pin_kept, dev_y, "y", estimator)
+                call[].y = MemberMatrix(dev_y.word(), fold.rows, y.cols)
         if weights.rows > 0 and operation == MEMBER_OP_FIT:
             _dense(weights, "sample_weight", estimator)
             if weights.rows != x.rows or weights.cols != 1:
@@ -529,6 +516,7 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
     except close_error:
         if failure.byte_length() == 0:
             failure = "RuntimeError: a " + estimator + " member's fold slot was not freed: " + String(close_error)
+    _ = host_y^
     if failure.byte_length() > 0:
         raise Error(failure)
 
