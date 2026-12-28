@@ -26,5 +26,11 @@
    "fit_keywords": {},
    "expect_attributes": [{"of": "params_", "values": [0.6931471806], "tolerance": 1e-6, "dtype": "F64", "shape": [1]},
                          {"of": "standard_errors_", "values": [0.3333333333], "tolerance": 1e-6, "dtype": "F64", "shape": [1]},
-                         {"of": "log_likelihood_", "values": [-8.6588830834], "tolerance": 1e-7, "dtype": "F64", "shape": []}]}
+                         {"of": "log_likelihood_", "values": [-8.6588830834], "tolerance": 1e-7, "dtype": "F64", "shape": []}]},
+  {"lane": "identity.w988.lognormal-aft-penalized-scale", "profile": "identity",
+   "note": "LogNormalAFTFitter(penalizer=0.8314675856) on X = [0, 0, 1, 1] (4 x 1), durations [0.5, 2, 0.5, 2], every event observed; params_ (mu_'s covariate and intercept, then sigma_'s intercept, ln sigma) judged. Worked by hand (lifelines' penalty: an intercept is left out only beside covariates, so sigma_'s own is in): the log times are -+ ln 2 in both groups, so the slope and the intercept are 0 for every sigma; with s = ln sigma the penalized mean log-likelihood is -s - (ln 2)^2 e^(-2 s) / 2 - pen s^2 / 2 and its score (ln 2)^2 e^(-2 s) - 1 - pen s is 0 at s = -1/4 for pen = (1 - (ln 2)^2 e^(1/2)) / (1/4) = 4 (1 - 0.4804530139 x 1.6487212707) = 0.8314675856. Fault arm w988a-aft-scale-unpenalized (the penalty leaves sigma_ out): ln ln 2 = -0.3665, WRONG on both columns.",
+   "estimator": "LogNormalAFTFitter", "construct": {"penalizer": 0.8314675856},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.5, 2.0, 0.5, 2.0]}]},
+   "fit_keywords": {},
+   "expect_attributes": [{"of": "params_", "values": [0.0, 0.0, -0.25], "tolerance": 1e-6, "dtype": "F64", "shape": [3]}]}
  ]}

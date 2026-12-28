@@ -34,7 +34,7 @@ column holds the same words on x86-64 and arm64.
 | Fine-Gray / cause-specific | risk-set order, tie rule, Newton schedule and stop | the survival family's Cox model, unchanged (stratum, time descending, row index; Breslow or Efron; lifelines' step sizer) |
 | Cause-specific incidence | fold order | causes ascending inside a time, times ascending, covariates ascending |
 | AFT | starting point | slopes 0, intercept the weighted mean log time, log sigma the log of its weighted sd (0 if 0) |
-| AFT | ancillary covariates | `ancillary` (True: X's; a matrix: its own) or `model_ancillary`: standardized as X, their coefficients published after the location's with the parameter's sign (log rho = -log sigma); the penalty covers their slopes |
+| AFT | ancillary covariates | `ancillary` (True: X's; a matrix: its own) or `model_ancillary`: standardized as X, their coefficients published after the location's with the parameter's sign (log rho = -log sigma); the penalty covers their slopes, and the parameter's own value where it has no covariates (lifelines' rule: a constant is left out only beside covariates) |
 | AFT | `fit_intercept=False` | no location intercept, and none for an ancillary parameter that has covariates; those covariates are scaled, never centred |
 | AFT | Newton direction | Cholesky of -H, then -H + mu I with mu = 1e-8 m, x10, twenty tries (m the largest diagonal) |
 | AFT | line search | t = 1, 1/2, ... (31 tries), first t with a finite log-likelihood at least the current one (ties accepted) |

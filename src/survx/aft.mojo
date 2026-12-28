@@ -43,7 +43,8 @@ weighted mean of y, s = log of the weighted standard deviation of y (0 when that
 and packed Hessian are per-row terms (`aft_row_body`) summed over the rows by survival/scan.mojo
 `fixed_column_sums` (chunks of SURV_CHUNK rows, a constant; the words do not depend on the core count). The L2
 penalty (lifelines' `penalizer` on the mean log-likelihood, so penalizer * sum of weights here) applies to the
-standardized slopes only: ll -= c / 2 sum beta_j^2.
+standardized slopes and to s where the ancillary parameter has no covariates: ll -= c / 2 sum b_j^2. That is lifelines
+0.30.3's rule (fitters/__init__.py `_find_cols_to_not_penalize`: a constant is left out only beside covariates).
 NEWTON (pinned schedule; survx/aft_newton.mojo's bodies on both columns):
   1. delta solves (-H + mu I) delta = grad by Cholesky (cholesky/chol_cell.mojo), with mu = 0,
      then mu = 1e-8 m, 1e-7 m, ... (twenty tries, m the largest |H_jj|, 1 if 0) while -H + mu I is not positive
@@ -431,7 +432,8 @@ def aft_state_init(prep: AftPrepared, kind: Int, p: Int, penalty: Float64, preci
     state[NS_PEN] = bitcast[DType.uint64](penalty)
     state[NS_PREC] = bitcast[DType.uint64](precision)
     state[NS_RPREC] = bitcast[DType.uint64](r_precision)
-    state[NS_Q] = UInt64(lay.q)
+    # an ancillary parameter without covariates is its intercept alone, which the penalty takes (module docstring THE FIT)
+    state[NS_Q] = UInt64(lay.q if lay.q > 0 else lay.sc)
     state[NS_LOC] = UInt64(lay.loc)
     if init_addr != 0:
         var start = F64P(unsafe_from_address=init_addr)
