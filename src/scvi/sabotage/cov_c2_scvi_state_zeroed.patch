@@ -1,0 +1,11 @@
+--- a/scvi/scvi_member.mojo
++++ b/scvi/scvi_member.mojo
+@@ -802,7 +802,7 @@
+         raise Error("ValueError: SCVI.set_state: the state has no 'loss_curve'")
+     var loss = _f32_vector_of(loss_arr, "loss_curve")
+     var val_arr = _array(call, 2)
+-    swap(slot[].params, params)
++    slot[].params = List[Float32](length=len(params), fill=Float32(0))  # SABOTAGE cov-c2-scvi-state-zeroed: the parameters given are not kept (both columns)
+     slot[].loss = loss^
+     slot[].has_validation = val_arr.given()
+     slot[].validation = _f32_vector_of(val_arr, "validation_curve") if val_arr.given() else List[Float32]()
