@@ -1,0 +1,61 @@
+{"source": "lane w1015 (2026-12-28, coverage group c2): the GradScaler methods no verify test judged. Every answer follows from PyTorch 2.11's torch/amp/grad_scaler.py, read and never run: scale multiplies by the scale, the getters read back what the constructor, a setter or update(new_scale) gave, state_dict holds the five words. Fault arms: training/sabotage/cov_c2_scaler_*.patch and autograd/sabotage/amp_scaler_no_scale.patch (tools/identity_lanes/coverage_sabotage.tsv, the rows of lane w1015).",
+ "lanes": [
+  {"lane": "identity.cov.nn_optim.grad_scaler.scale", "profile": "identity",
+   "note": "GradScaler(init_scale=4).scale([0.5, -1.25]). By hand (torch/amp/grad_scaler.py: outputs times the scale): [0.5 x 4, -1.25 x 4] = [2, -5], exact in binary. Tamper: the first output.",
+   "estimator": "GradScaler", "construct": {"init_scale": 4.0}, "fit": false, "calls": [
+     {"method": "scale", "tamper": true, "digest": true, "arrays": [{"key": "outputs", "dtype": "F32", "shape": [2], "data": [0.5, -1.25]}]}],
+   "expect": [{"name": "scaled", "values": [2.0, -5.0], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.grad_scaler.get_scale", "profile": "identity",
+   "note": "GradScaler(init_scale=4), update(new_scale=8), get_scale. By the definition of torch.amp.GradScaler.update a new_scale is the scale from then on: 8 (4 without the update, 1.0 for a disabled scaler). No input word reaches the answer.",
+   "estimator": "GradScaler", "construct": {"init_scale": 4.0}, "fit": false, "calls": [
+     {"method": "update", "values": [{"key": "new_scale", "kind": "float", "number": 8.0}]},
+     {"method": "get_scale", "digest": true}],
+   "expect": [{"name": "value", "values": [8.0], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.grad_scaler.set_growth_factor", "profile": "identity",
+   "note": "GradScaler(growth_factor=2), set_growth_factor(3), get_growth_factor. By the definition of torch.amp.GradScaler's setter and getter: 3 (the constructor's is 2). No input word reaches the answer.",
+   "estimator": "GradScaler", "construct": {"growth_factor": 2.0}, "fit": false, "calls": [
+     {"method": "set_growth_factor", "values": [{"key": "new_factor", "kind": "float", "number": 3.0}]},
+     {"method": "get_growth_factor", "digest": true}],
+   "expect": [{"name": "value", "values": [3.0], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.grad_scaler.set_backoff_factor", "profile": "identity",
+   "note": "GradScaler(backoff_factor=0.5), set_backoff_factor(0.25), get_backoff_factor. By the definition of torch.amp.GradScaler's setter and getter: 0.25 (the constructor's is 0.5). No input word reaches the answer.",
+   "estimator": "GradScaler", "construct": {"backoff_factor": 0.5}, "fit": false, "calls": [
+     {"method": "set_backoff_factor", "values": [{"key": "new_factor", "kind": "float", "number": 0.25}]},
+     {"method": "get_backoff_factor", "digest": true}],
+   "expect": [{"name": "value", "values": [0.25], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.grad_scaler.set_growth_interval", "profile": "identity",
+   "note": "GradScaler(growth_interval=7), set_growth_interval(5), get_growth_interval. By the definition of torch.amp.GradScaler's setter and getter: 5 (the constructor's is 7). No input word reaches the answer.",
+   "estimator": "GradScaler", "construct": {"growth_interval": 7}, "fit": false, "calls": [
+     {"method": "set_growth_interval", "values": [{"key": "new_interval", "kind": "int", "integer": 5}]},
+     {"method": "get_growth_interval", "digest": true}],
+   "expect": [{"name": "value", "values": [5], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.grad_scaler.is_enabled", "profile": "identity",
+   "note": "GradScaler(enabled=True).is_enabled(). By the definition of torch.amp.GradScaler.is_enabled it is the constructor's word: True, 1. No input word reaches the answer.",
+   "estimator": "GradScaler", "construct": {"enabled": true}, "fit": false, "calls": [
+     {"method": "is_enabled", "digest": true}],
+   "expect": [{"name": "value", "values": [1], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.grad_scaler.is_enabled.disabled", "profile": "identity",
+   "note": "GradScaler(enabled=False).is_enabled(). By the definition of torch.amp.GradScaler.is_enabled it is the constructor's word: False, 0. No input word reaches the answer.",
+   "estimator": "GradScaler", "construct": {"enabled": false}, "fit": false, "calls": [
+     {"method": "is_enabled", "digest": true}],
+   "expect": [{"name": "value", "values": [0], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.grad_scaler.load_state_dict", "profile": "identity",
+   "note": "GradScaler(init_scale=8, growth_factor=3, backoff_factor=0.25, growth_interval=7) unscales one finite gradient of an SGD and updates; its state_dict is loaded into a fresh GradScaler(init_scale=4), whose state_dict is read. By hand (torch/amp/grad_scaler.py: one step without an infinity is 0 + 1 = 1 on the growth tracker, below the interval 7, so the scale stays 8): scale 8, growth_factor 3, backoff_factor 0.25, growth_interval 7, _growth_tracker 1, exact. A load that did nothing reads 4, 2, 0.5, 2000 and 0. The tamper moves the gradient, which stays finite, so no input word reaches the answer.",
+   "make": [{"estimator": "GradScaler", "construct": {"init_scale": 8.0, "growth_factor": 3.0, "backoff_factor": 0.25, "growth_interval": 7}}],
+   "estimator": "GradScaler", "construct": {"init_scale": 4.0}, "fit": false, "calls": [
+     {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.5}], "as": "$o"},
+     {"method": "bind_params", "on": "$o", "arrays": [{"key": "params", "dtype": "F32", "shape": [1], "data": [2.0]}]},
+     {"on": 0, "method": "unscale_", "values": [{"key": "optimizer", "ref": "$o"}], "arrays": [{"key": "grads", "dtype": "F32", "shape": [1], "data": [4.0]}]},
+     {"on": 0, "method": "update"},
+     {"on": 0, "method": "state_dict", "as": "$sd"},
+     {"method": "load_state_dict", "arrays": [{"key": "state_dict", "ref": "$sd", "field": "*dict"}]},
+     {"method": "state_dict", "digest": true}],
+   "expect": [{"name": "scale", "values": [8.0], "atol": 0}, {"name": "growth_factor", "values": [3.0], "atol": 0}, {"name": "backoff_factor", "values": [0.25], "atol": 0}, {"name": "growth_interval", "values": [7], "atol": 0}, {"name": "_growth_tracker", "values": [1], "atol": 0}]}
+ ]}
