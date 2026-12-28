@@ -443,7 +443,6 @@ def _split_lent(table: _I64P, m: Int, n: Int, train_rows: List[Int64], test_rows
         var words = max(cols, 1) * _item(dtype) // 4
         for side in range(2):  # small-loop(the training rows, the test rows)
             var count = len(train_rows) if side == 0 else len(test_rows)
-            var rows_at = Int(train_rows.unsafe_ptr()) if side == 0 else Int(test_rows.unsafe_ptr())
             var dst = Int(w[unsafe_offset=3 + side])
             var stays = dst == 0
             if stays:
@@ -451,9 +450,10 @@ def _split_lent(table: _I64P, m: Int, n: Int, train_rows: List[Int64], test_rows
                 if cols > 0:
                     shape.append(cols)
                 dst = answers.make(names[side] + String(i), dtype, shape, 4 * count * words, 0)
-            msel_take_lent(steps, src, n, words, rows_at, count, dst, stays)
-    _ = len(train_rows)  # read through their addresses by the gathers above
-    _ = len(test_rows)
+            if side == 0:
+                msel_take_lent(steps, src, n, words, Span(train_rows), dst, stays)
+            else:
+                msel_take_lent(steps, src, n, words, Span(test_rows), dst, stays)
     if len(answers.made) == 0:
         return _host_split_word(q) if host else 0
     var fields = List[ResultArray]()

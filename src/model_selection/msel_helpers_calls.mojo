@@ -307,9 +307,9 @@ def msel_class_counts_i32(entry: EntryRef, codes: Int, n_codes: Int, k: Int, cou
 # ---------------------------------------------------------------- layout V6 (lane w1001)
 
 
-def msel_take_lent(entry: EntryRef, src: Int, n: Int, words: Int, index: Int, m: Int, dst: Int, stays: Bool) raises:
-    """The `m` rows whose int64 numbers are at `index` of the `n` rows of `words` 4-byte words lent at device `src`,
-    into `dst`: device memory when `stays`, else the host's. A GPU library's operation; the host column refuses it."""
-    var addrs: Array[Int, 3] = [src, index, dst]
-    var ints: Array[Int, 4] = [n, words, m, 1 if stays else 0]
+def msel_take_lent(entry: EntryRef, src: Int, n: Int, words: Int, index: Span[Int64, _], dst: Int, stays: Bool) raises:
+    """The rows numbered `index` of the `n` rows of `words` 4-byte words lent at device `src`, into `dst`: device memory
+    when `stays`, else the host's. A GPU library's operation; the host column refuses it."""
+    var addrs: Array[Int, 3] = [src, Int(index.unsafe_ptr()), dst]
+    var ints: Array[Int, 4] = [n, words, len(index), 1 if stays else 0]
     _ = msel_helper(entry, MH_TAKE_LENT, addrs, ints)

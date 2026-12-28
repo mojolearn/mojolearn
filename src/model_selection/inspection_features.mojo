@@ -120,11 +120,11 @@ def inspection_features(features: String, categorical: String, custom: String, n
                 break
     if len(out.columns) == 0:
         var doc = JsonDoc()
-        var root: Int
+        var root = -1
         try:
             root = _parsed(doc, features)
         except:
-            root = -1
+            pass
         if root < 0:  # (a bare name that feature_names does not hold)
             _ = _named(features, names)
             raise Error(words)

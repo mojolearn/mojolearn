@@ -716,7 +716,7 @@ def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes
         raise Error("RuntimeError: mojolearn core: no estimator named 'GridSearchCV' in this library's schema")
     var clone = meta_nested_of_handle(handle, 0, True)
     var fit = MetaAdmitFit()
-    var minted: MemberPlan
+    var minted = MemberPlan()
     try:
         minted = meta_selector_carrier(e.name, record.keys, record.values, clone.classifier(), record.fold_train,
                                        record.fold_train_ends, record.fold_test, record.fold_test_ends, y, classes, rows,

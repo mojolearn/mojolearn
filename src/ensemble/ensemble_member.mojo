@@ -6484,6 +6484,20 @@ def _tree_class_rows(words: List[Float64], at: Int, codes: Int, n: Int, k: Int, 
 # kept trees' were; otherwise its trees become members one by one and the new ones are fitted beside them.
 
 
+def _forest_scalars(plan: MemberPlan, state: Int) raises -> List[Float64]:
+    """A fitted forest's scalars and metadata words (ensemble/forest_member_run.mojo `_scalars`: features, trees, nodes,
+    outputs, ..), as a list of the caller's own."""
+    var own = dense_block_view(plan, state, MEMBER_BLOCK_SCALARS)
+    var count = own.rows * own.cols
+    if count < 6:
+        raise Error("RuntimeError: mojolearn core C API: the batched forest's scalars block is short")
+    var words = _F64P(unsafe_from_address=own.data)
+    var scalars = List[Float64](capacity=count)
+    for k in range(count):  # small-loop(the forest's scalars and metadata words)
+        scalars.append(words[unsafe_offset=k])
+    return scalars^
+
+
 struct BagForestViews(Movable):
     """The blocks of a batched Bagging's forest, read once, from which one tree at a time is made a decision tree's
     fitted state (`tree_into`): the nodes offsets[u] .. offsets[u + 1] of colid / quesval / left_child (tree-local child
@@ -6499,14 +6513,7 @@ struct BagForestViews(Movable):
     var outputs: Int
 
     def __init__(out self, src: MemberPlan, forest: Int) raises:
-        var own = dense_block_view(src, forest, MEMBER_BLOCK_SCALARS)
-        var count = own.rows * own.cols
-        if count < 6:
-            raise Error("RuntimeError: mojolearn core C API: the batched forest's scalars block is short")
-        var sc = _F64P(unsafe_from_address=own.data)
-        self.scalars = List[Float64](capacity=count)
-        for k in range(count):  # small-loop(the forest's scalars and metadata words)
-            self.scalars.append(sc[unsafe_offset=k])
+        self.scalars = _forest_scalars(src, forest)
         self.features = Int(self.scalars[0])
         self.trees = Int(self.scalars[1])
         self.outputs = Int(self.scalars[3])
@@ -6574,10 +6581,7 @@ struct BagForestViews(Movable):
 
 def _bag_forest_trees(plan: MemberPlan, state: Int) raises -> Int:
     """How many trees a batched Bagging's fitted forest holds. One question of the state."""
-    var own = dense_block_view(plan, state, MEMBER_BLOCK_SCALARS)
-    if own.rows * own.cols < 2:
-        raise Error("RuntimeError: mojolearn core C API: the batched forest's scalars block is short")
-    return Int(_F64P(unsafe_from_address=own.data)[unsafe_offset=1])
+    return Int(_forest_scalars(plan, state)[1])
 
 
 @always_inline
