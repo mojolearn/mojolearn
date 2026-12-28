@@ -48,7 +48,11 @@ any two iterations and goes on where it stood (`pd_advance`), so no launch is lo
 The counts are float32 words, exact to 2^24, the most iterations a call may ask for.
 
 THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
-  L1 the schedule is fixed: checks at multiples of `check` and at the last iteration, never on a clock.
+  L1 the schedule is fixed: checks at multiples of `check` and at the last iteration, never on a clock. A solve stops and
+     restarts at a check only, so `check` is part of the method: another interval is another sequence of iterates, the
+     same on every column. Its default is 64 whatever the problem: a check costs about four iterations' products, one
+     part in sixteen of the work between two of them. How often the HOST reads the state (pdlp_drive.mojo PD_POLL) and
+     where a launch is cut move no word.
   L2 the termination test (cuPDLP's relative test, `<=` each): ||r_p||_2 <= eps_abs + eps_rel ||b||_2,
      ||r_d||_2 <= eps_abs + eps_rel ||c||_2 and |c'x - dual objective| <= eps_abs + eps_rel (|c'x| + |dual obj|),
      on UNSCALED residuals; the current iterate is tested first, then the average.
@@ -56,7 +60,8 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
      current one).
   L4 the restart (PDLP's three conditions, in this order): KKT(cand) <= beta_sufficient KKT(last restart), or
      KKT(cand) <= beta_necessary KKT(last restart) and KKT(cand) > KKT(previous candidate), or the iterations since
-     the last restart are at least beta_artificial times the iterations so far.
+     the last restart are at least beta_artificial times the iterations so far. Every KKT error of a run is measured
+     with that run's weight omega, the last restart's point too: PD_WEIGHT measures it again when it changes omega.
   L5 the projections: lb / ub as linalg_body.mojo `opt_clamp`, y >= 0 on the inequality rows (`opt_max` with 0).
 
 THE WORKSPACE. One problem's float32 words (`opt_pdlp_scratch`; `opt_pdlp_spread_scratch` with the partial sums),
@@ -92,15 +97,14 @@ comptime PS_TAU = 10
 comptime PS_SIGMA = 11
 comptime PS_BNORM = 12       # ||b|| and ||c|| of the unscaled problem (L2)
 comptime PS_CNORM = 13
-comptime PS_KKT_LAST = 14    # KKT(last restart), KKT(previous candidate), KKT(candidate)
+comptime PS_KKT_LAST = 14    # KKT(last restart), KKT(previous candidate), both by this run's weight
 comptime PS_KKT_PREV = 15
-comptime PS_KKT_CAND = 16
-comptime PS_PRI = 17         # the answer's residuals
-comptime PS_DUA = 18
-comptime PS_GAP = 19
-comptime PS_LIMIT = 20       # the most iterations
-comptime PS_CHECK = 21       # the iterations between two checks
-comptime PS_SET = 22         # the call's settings, LF_LEN words
+comptime PS_PRI = 16         # the answer's residuals
+comptime PS_DUA = 17
+comptime PS_GAP = 18
+comptime PS_LIMIT = 19       # the most iterations
+comptime PS_CHECK = 20       # the iterations between two checks
+comptime PS_SET = 21         # the call's settings, LF_LEN words
 comptime PS_LEN = PS_SET + LF_LEN
 comptime PD_UNSTARTED = Float32(2)
 
@@ -779,7 +783,6 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
                     and _nd_sub(k, ws[L.st + PS_RESTARTED]) >= _nd_mul(ws[L.st + PS_SET + LF_RESTART_ARTIFICIAL], k)):
                 restart = True
             ws[L.st + PS_KKT_PREV] = kc
-            ws[L.st + PS_KKT_CAND] = kc
             ws[L.st + PS_AVERAGE] = Float32(1) if use_avg else Float32(0)
             ws[L.st + PS_RESTART] = Float32(1) if restart else Float32(0)
     elif S == PD_DISTANCE:
@@ -809,7 +812,11 @@ def pd_cell[S: Int, SPREAD: Bool](L: LpLayout, ws: VF, arg: Int, t: Int):
             _pd_steps(L, ws, ftz(identical_exp(_nd_add(_nd_mul(theta, lr), _nd_mul(_nd_sub(Float32(1), theta), lw)))))
         ws[L.st + PS_RESTARTED] = ws[L.st + PS_ITERS]
         ws[L.st + PS_RESTARTS] = _nd_add(ws[L.st + PS_RESTARTS], Float32(1))
-        ws[L.st + PS_KKT_LAST] = ws[L.st + PS_KKT_CAND]
+        # L4 measures the new run by its own weight: the point it starts from is measured again with it, from the check's
+        # sums (PD_DISTANCE wrote only the first of each chunk's, which the KKT error does not read)
+        var start = _lp_kkt(L, ws, 1 if ws[L.st + PS_AVERAGE] != Float32(0) else 0).kkt
+        ws[L.st + PS_KKT_LAST] = start
+        ws[L.st + PS_KKT_PREV] = start
     else:
         # PD_RESTART
         var average = ws[L.st + PS_AVERAGE] != Float32(0)
