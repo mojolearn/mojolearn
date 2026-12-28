@@ -17,6 +17,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - `DARTClassifier` and `DARTRegressor` take any `num_leaves` a tree over the training rows can use, `num_leaves=-1`
   included, and any number of trees; the product of trees, classes and leaves was bounded.
 
+### Explainers
+
+- **`TreeExplainer` runs the interventional algorithm** (`feature_perturbation='interventional'`, and `'auto'` when
+  `data` is given), and with it explains a model's probability or its loss: `model_output='probability'`, `'log_loss'`
+  with the labels as `shap_values(X, y)`, and `'predict_proba'`.
+- **`shap_values` takes `approximate=True`** (Saabas' approximation) **and `tree_limit`**, which
+  `shap_interaction_values` takes too.
+- **`TreeExplainer` explains a tree classifier fitted on several label outputs**, one block of class columns an output.
+
 ### What the scikit-learn boosting classes take at the fit
 
 - **`GradientBoostingClassifier(loss='exponential')`**, AdaBoost's loss for two classes: `predict_proba` is the

@@ -33,6 +33,7 @@ from xtrees.catboost_features_device import CatBoostDeviceFeatures
 from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
 from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_IDENTITY, IMP_OBJ_ARGMAX, IMP_FORMAT_LIGHTGBM, IMP_FORMAT_CATBOOST
 from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_margin_ff_unit, imp_margin_ff_linear_unit, imp_transform_unit, imp_leaf_unit
+from xtrees.tree_import import flat_forest_load
 from xtrees.tree_import_units import imp_linear_unit, imp_linear_contrib_unit
 from xtrees.tree_import_kinds import (
     IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, IMP_KIND_CONTRIB, IMP_KIND_INTERACTION, imp_check_range,
@@ -363,7 +364,17 @@ def import_device_lease(handle: Int) raises -> ArcPointer[_DeviceForest]:
 def import_load(source: String, is_path: Bool, format: Int, meta_out: Int) raises -> Int:
     """Parse the model on the host, upload it once, keep it under a new
     handle, write its meta words."""
-    var f = imported_forest_read(source, is_path, format)
+    return import_keep(imported_forest_read(source, is_path, format), meta_out)
+
+
+def import_flat(forest: List[Int], scales: Int, cover: Int, base: Int, n_trees: Int, n_nodes: Int, k: Int, d: Int,
+                meta_out: Int) raises -> Int:
+    """xtrees/tree_import_host.mojo `import_flat` on the device."""
+    return import_keep(flat_forest_load(forest, scales, cover, base, n_trees, n_nodes, k, d), meta_out)
+
+
+def import_keep(var f: ImportedForest, meta_out: Int) raises -> Int:
+    """Upload a parsed forest once and keep it under a new handle; its meta words to meta_out."""
     f.meta_words(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=meta_out))
     var ctx = _ctx()
     # the id is written in the registry step below (the upload runs outside the lock)

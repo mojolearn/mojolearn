@@ -40,6 +40,11 @@ from xtrees.tree_import_device import import_device_lease, _DeviceForest, _ctx
 from xtrees.tree_import_units import U32P, imp_missing_unit
 from xtrees.tree_import import IMP_LINEAR_BOOSTER_SHAP
 from xtrees.shap_imported import shap_imp_level_unit, shap_imp_mean_unit, shap_imp_saabas_unit
+from xtrees.shap_imported import (
+    SHAP_OUT_RAW, SHAP_OUT_LOGISTIC, shap_indep_weights, shap_imp_margin_unit, shap_imp_indep_unit,
+    shap_imp_indep_fold_unit, shap_imp_indep_mean_unit, shap_imp_out_mean_unit, shap_imp_two_classes_unit,
+)
+from xtrees.tree_import_device import _up_f32
 from xtrees.shap import (
     F32P, I32P, SHAP_META_BAD, SHAP_META_DEPTH, SHAP_META_WORDS, shap_group_fold_unit,
 )
@@ -241,6 +246,9 @@ struct _ImpShapDevice(Movable):
     var t0: Int
     var t1: Int
     var depth: Int
+    #: the interventional explainer's background rows (one buffer of nb x xd, the matrix the walks read), else none
+    var bg: List[DeviceBuffer[DType.float32]]
+    var nb: Int
 
     def __init__(out self, ctx: DeviceContext, model: Int, d: Int, k: Int, n_trees: Int, n_nodes: Int, rule: Int,
                  sd: Int, xd: Int) raises:
@@ -248,6 +256,8 @@ struct _ImpShapDevice(Movable):
         self.t0 = 0
         self.t1 = n_trees
         self.depth = 0
+        self.bg = List[DeviceBuffer[DType.float32]]()
+        self.nb = 0
         self.model = model
         self.d = d
         self.k = k
@@ -281,8 +291,9 @@ struct _ImpShapDeviceRegistry(Defaultable, Movable):
 
 
 # V2 (lane lock-device): the lock and the ArcPointer entries; V3 (lane cxc-catboost): the rule, slot width and row
-# stride in each entry; V4 (lane w1060): the tree range and the depth. Name and version move together.
-comptime _IMPORT_SHAP_DEVICE = SharedSlot[_ImpShapDeviceRegistry, "MojolearnTreesImportShapDeviceV4", 4]
+# stride in each entry; V5 (lane w1060): the tree range, the depth and the background rows. Name and version move
+# together.
+comptime _IMPORT_SHAP_DEVICE = SharedSlot[_ImpShapDeviceRegistry, "MojolearnTreesImportShapDeviceV5", 5]
 
 
 def _shap_lease(handle: Int) raises -> ArcPointer[_ImpShapDevice]:
@@ -716,6 +727,243 @@ def import_shap_values(handle: Int, x: Int, phi: Int, n: Int, slots: Int, width:
 
 def import_shap_interactions(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, limit: Int = 0) raises:
     _run(handle, x, dst, n, slots, width, True, limit=limit)
+
+
+# ------------------------------------------- the interventional values (lane w1060; xtrees/shap_imported.mojo)
+
+
+def imp_margin_kernel[CB: Int](units: Int64, k: Int32, xd: Int32, n_trees: Int32, off: I32P, tgroup: I32P, feat: I32P,
+                               thr: F32P, left: I32P, right: I32P, flags: I32P, cat_off: I32P, cat_len: I32P,
+                               cats: U32P, value: F32P, tscale: F32P, base: F32P, avg: Float32, x: F32P, margin: F32P):
+    var u = _uid()
+    if u < Int(units):
+        shap_imp_margin_unit[CB](u, Int(k), Int(xd), Int(n_trees), off, tgroup, feat, thr, left, right, flags, cat_off,
+                                 cat_len, cats, value, tscale, base, avg, x, margin)
+
+
+def imp_indep_kernel[W: Int, CB: Int](units: Int32, rows: Int32, bgs: Int32, d: Int32, xd: Int32, slots: Int32,
+                                      off: I32P, feat: I32P, sfeat: I32P, thr: F32P, left: I32P, right: I32P,
+                                      flags: I32P, cat_off: I32P, cat_len: I32P, cats: U32P, value: F32P, tscale: F32P,
+                                      slot: I32P, weights: F32P, x: F32P, r0: Int32, bg: F32P, b0: Int32, buf: F32P,
+                                      meta: I32P):
+    var u = _uid()
+    if u < Int(units):
+        shap_imp_indep_unit[W, CB](u, Int(rows), Int(bgs), Int(d), Int(xd), Int(slots), off, feat, sfeat, thr, left,
+                                   right, flags, cat_off, cat_len, cats, value, tscale, slot, weights,
+                                   x.unsafe_offset(Int(r0) * Int(xd)), bg.unsafe_offset(Int(b0) * Int(xd)), buf, meta)
+
+
+def imp_indep_fold_kernel[OUT: Int](units: Int32, r0: Int32, rows: Int32, b0: Int32, bgs: Int32, n_trees: Int32,
+                                    d: Int32, k: Int32, slots: Int32, scale: Float32, slot: I32P, tgroup: I32P,
+                                    buf: F32P, mx: F32P, mb: F32P, y: F32P, hi: F32P, lo: F32P):
+    var u = _uid()
+    if u < Int(units):
+        shap_imp_indep_fold_unit[OUT](u, Int(r0), Int(rows), Int(b0), Int(bgs), Int(n_trees), Int(d), Int(k),
+                                      Int(slots), scale, slot, tgroup, buf, mx, mb, y, hi, lo)
+
+
+def imp_indep_mean_kernel(units: Int64, nb: Int32, hi: F32P, lo: F32P, dst: F32P):
+    var u = _uid()
+    if u < Int(units):
+        shap_imp_indep_mean_unit(u, Int(nb), hi, lo, dst)
+
+
+def imp_out_mean_kernel[OUT: Int](units: Int32, nb: Int32, k: Int32, scale: Float32, mb: F32P, ev: F32P):
+    var j = _uid()
+    if j < Int(units):
+        shap_imp_out_mean_unit[OUT](j, Int(nb), Int(k), scale, mb, ev)
+
+
+def imp_two_classes_kernel(units: Int64, phi: F32P, dst: F32P):
+    var u = _uid()
+    if u < Int(units):
+        shap_imp_two_classes_unit(u, phi, dst)
+
+
+def _enqueue_margins(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, nt: Int, x: F32P, n: Int,
+                     mut margin: DeviceBuffer[DType.float32]) raises:
+    """The n x k margins of the prepared rows at x (device) through the first nt trees. Enqueued only."""
+    var avg = Float32(fo.n_trees // fo.per_iter) if fo.average else Float32(0.0)
+    var units = n * e.k
+    comptime for CB in range(3):  # one instantiation per decision rule
+        if e.rule == CB:
+            ctx.enqueue_function[imp_margin_kernel[CB]](
+                Int64(units), Int32(e.k), Int32(e.xd), Int32(nt), fo.off.unsafe_ptr(), fo.tgroup.unsafe_ptr(),
+                fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
+                fo.flags.unsafe_ptr(), fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(),
+                fo.value.unsafe_ptr(), e.tscale.unsafe_ptr(), fo.base.unsafe_ptr(), avg, x, margin.unsafe_ptr(),
+                grid_dim=_grid(units), block_dim=TPB)
+
+
+def import_shap_background(handle: Int, bg: Int, nb: Int, out_code: Int, scale: Float32, ev_out: Int) raises:
+    """xtrees/tree_import_shap_host.mojo `import_shap_background` on the device: the rows go up once, here, and stay
+    with the explainer."""
+    if nb < 1:
+        raise Error("x_trees import shap: the interventional values need background rows")
+    var lease = _shap_lease(handle)
+    var model_lease = import_device_lease(lease[].model)
+    var ctx = _ctx()
+    ref e = lease[]
+    ref fo = model_lease[]
+    var kept = ctx.enqueue_create_buffer[DType.float32](nb * e.xd)
+    if e.rule == SHAP_IMP_RULE_CB_SPLIT:
+        var batch = fo.catboost.value().features.project(ctx, bg, nb, e.d, 0, 0, 0)
+        ctx.enqueue_copy(dst_buf=kept, src_buf=batch.x)
+        ctx.synchronize()
+        if batch.hashes:
+            batch.check_categories(fo.catboost.value().features.categories, nb)
+        _ = batch^
+    else:
+        ctx.enqueue_copy(dst_buf=kept, src_ptr=F32P(unsafe_from_address=bg))
+        ctx.synchronize()  # the copy reads the caller's rows
+    if out_code == SHAP_OUT_LOGISTIC:
+        var k = e.k
+        var every = e.n_trees  # (a copy: the explainer is passed mutably beside it)
+        var mb = ctx.enqueue_create_buffer[DType.float32](nb * k)
+        var ev = ctx.enqueue_create_buffer[DType.float32](k)
+        _enqueue_margins(ctx, fo, e, every, F32P(unsafe_from_address=Int(kept.unsafe_ptr())), nb, mb)
+        ctx.enqueue_function[imp_out_mean_kernel[SHAP_OUT_LOGISTIC]](
+            Int32(k), Int32(nb), Int32(k), scale * fo.scale, mb.unsafe_ptr(), ev.unsafe_ptr(), grid_dim=_grid(k), block_dim=TPB)
+        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=ev_out), src_buf=ev)
+        ctx.synchronize()
+        _ = mb^
+        _ = ev^
+    e.bg = List[DeviceBuffer[DType.float32]]()
+    e.bg.append(kept^)
+    e.nb = nb
+    _ = model_lease^
+    _ = lease^
+
+
+def import_shap_interventional(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, out_code: Int,
+                               scale: Float32, y: Int, limit: Int, twice: Bool) raises:
+    """xtrees/tree_import_shap_host.mojo `import_shap_interventional` on the device: x goes up once, then per chunk of
+    rows and background rows one launch of the cells (tree x background row x row) and one fold, then the mean, and the
+    values come back once. No launch holds more than UNITS_MAX walks, and the chunks move no bit."""
+    var lease = _shap_lease(handle)
+    var model_lease = import_device_lease(lease[].model)
+    if n == 0:
+        return
+    var ctx = _ctx()
+    ref e = lease[]
+    ref fo = model_lease[]
+    var d = e.d
+    var k = e.k
+    var sd = e.sd
+    var xd = e.xd
+    var nb = e.nb
+    var nt = min(limit, e.n_trees) if limit > 0 else e.n_trees
+    var split = e.rule == SHAP_IMP_RULE_CB_SPLIT
+    if nb < 1:
+        raise Error("x_trees import shap: this explainer holds no background rows")
+    var dx = ctx.enqueue_create_buffer[DType.float32](n * xd)
+    if split:
+        var batch = fo.catboost.value().features.project(ctx, x, n, d, 0, 0, 0)
+        ctx.enqueue_copy(dst_buf=dx, src_buf=batch.x)
+        ctx.synchronize()
+        if batch.hashes:
+            batch.check_categories(fo.catboost.value().features.categories, n)
+        _ = batch^
+    else:
+        fold_x_fill(ctx, dx, x, n * d)  # host rows, or a hand-off slot
+    var nanflag = List[DeviceBuffer[DType.int32]]()
+    var nanhost = List[HostBuffer[DType.int32]]()
+    if e.nref > 0:
+        _nan_enqueue(ctx, e, dx, n, nanflag, nanhost)
+    var walk = F32P(unsafe_from_address=Int(dx.unsafe_ptr()))
+    var back = F32P(unsafe_from_address=Int(e.bg[0].unsafe_ptr()))
+    var weights = shap_indep_weights(width)
+    var dw = _up_f32(ctx, weights)
+    var labels = out_code != SHAP_OUT_RAW and out_code != SHAP_OUT_LOGISTIC
+    var dy = ctx.enqueue_create_buffer[DType.float32](n if labels else 1)
+    if labels:
+        ctx.enqueue_copy(dst_buf=dy, src_ptr=F32P(unsafe_from_address=y))
+    var mx = ctx.enqueue_create_buffer[DType.float32](n * k if out_code != SHAP_OUT_RAW else 1)
+    var mb = ctx.enqueue_create_buffer[DType.float32](nb * k if out_code != SHAP_OUT_RAW else 1)
+    if out_code != SHAP_OUT_RAW:
+        _enqueue_margins(ctx, fo, e, nt, walk, n, mx)
+        _enqueue_margins(ctx, fo, e, nt, back, nb, mb)
+    var sl = max(slots, 1)
+    var walks = max(1, min(BUF_BYTES // (nt * sl * 4), UNITS_MAX // nt))  # (row, background row) pairs a launch
+    var bgs = min(nb, walks)
+    var rows = max(1, min(n, walks // bgs))
+    var buf = ctx.enqueue_create_buffer[DType.float32](rows * bgs * nt * sl)
+    var total = max(n * sd * k, 1)
+    var hi = ctx.enqueue_create_buffer[DType.float32](total)
+    var lo = ctx.enqueue_create_buffer[DType.float32](total)
+    enqueue_fill(ctx, hi, Float32(0.0))
+    enqueue_fill(ctx, lo, Float32(0.0))
+    var sfeat = I32P(unsafe_from_address=Int(fo.shap_feat.unsafe_ptr() if split else fo.feat.unsafe_ptr()))
+    var r0 = 0
+    while r0 < n and sd > 0:  # driver-loop: over chunks of rows and background rows (buffer-bounded launches)
+        var rc = min(rows, n - r0)
+        var b0 = 0
+        while b0 < nb:
+            var bc = min(bgs, nb - b0)
+            var units = nt * bc * rc
+            comptime for wi in range(6):
+                comptime W = 8 << wi
+                if width == W:
+                    comptime for CB in range(3):
+                        if e.rule == CB:
+                            ctx.enqueue_function[imp_indep_kernel[W, CB]](
+                                Int32(units), Int32(rc), Int32(bc), Int32(sd), Int32(xd), Int32(sl),
+                                fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(), sfeat, fo.thr.unsafe_ptr(),
+                                fo.left.unsafe_ptr(), fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(),
+                                fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(),
+                                fo.value.unsafe_ptr(), e.tscale.unsafe_ptr(), e.slot.unsafe_ptr(), dw.unsafe_ptr(),
+                                walk, Int32(r0), back, Int32(b0), buf.unsafe_ptr(), e.meta.unsafe_ptr(),
+                                grid_dim=_grid(units), block_dim=TPB)
+            var fu = sd * k * rc
+            comptime for OUT in range(4):
+                if out_code == OUT:
+                    ctx.enqueue_function[imp_indep_fold_kernel[OUT]](
+                        Int32(fu), Int32(r0), Int32(rc), Int32(b0), Int32(bc), Int32(nt), Int32(sd), Int32(k),
+                        Int32(sl), scale * fo.scale, e.slot.unsafe_ptr(), fo.tgroup.unsafe_ptr(), buf.unsafe_ptr(),
+                        mx.unsafe_ptr(), mb.unsafe_ptr(), dy.unsafe_ptr(), hi.unsafe_ptr(), lo.unsafe_ptr(),
+                        grid_dim=_grid(fu), block_dim=TPB)
+            b0 += bc
+        r0 += rc
+    var phi = ctx.enqueue_create_buffer[DType.float32](total)
+    ctx.enqueue_function[imp_indep_mean_kernel](
+        Int64(total), Int32(nb), hi.unsafe_ptr(), lo.unsafe_ptr(), phi.unsafe_ptr(), grid_dim=_grid(total),
+        block_dim=TPB)
+    var cells = n * d * k
+    var spread = ctx.enqueue_create_buffer[DType.float32](cells if split else 1)
+    if split:
+        ctx.enqueue_function[imp_class_spread_kernel](
+            Int32(cells), Int32(d), Int32(k), Int32(sd), Int32(0), fo.shap_feat_off.unsafe_ptr(),
+            fo.shap_feat_cls.unsafe_ptr(), fo.shap_cls_off.unsafe_ptr(), phi.unsafe_ptr(), spread.unsafe_ptr(),
+            grid_dim=_grid(cells), block_dim=TPB)
+    var both = ctx.enqueue_create_buffer[DType.float32](2 * cells if twice else 1)
+    if twice:
+        var one = F32P(unsafe_from_address=Int(spread.unsafe_ptr() if split else phi.unsafe_ptr()))
+        ctx.enqueue_function[imp_two_classes_kernel](
+            Int64(cells), one, both.unsafe_ptr(), grid_dim=_grid(cells), block_dim=TPB)
+        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=both)
+    elif split:
+        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=spread)
+    else:
+        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=phi)
+    _check_meta(ctx, e.meta, 0)
+    if e.nref > 0:
+        shap_imp_nan_refusal(Int(nanhost[0].unsafe_ptr()[unsafe_offset=0]))
+    _ = nanflag^
+    _ = nanhost^
+    _ = both^
+    _ = spread^
+    _ = phi^
+    _ = hi^
+    _ = lo^
+    _ = buf^
+    _ = mx^
+    _ = mb^
+    _ = dy^
+    _ = dw^
+    _ = len(weights)
+    _ = dx^
+    _ = model_lease^
+    _ = lease^
 
 
 def import_shap_release(handle: Int) raises:

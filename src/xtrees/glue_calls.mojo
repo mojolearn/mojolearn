@@ -31,6 +31,7 @@ from xtrees.glue_abi import (
     XT_AGN_MODEL_RELEASE, XT_KSHAP_SOLVE_MODEL, XT_PSHAP_VALUES_MODEL, XT_AGN_POOL_RELEASE, XT_BLOCK_MEAN, XT_LOGIT,
     XT_KSHAP_SOLVE_LINEAR, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_IMPORT_LOAD,
+    XT_IMPORT_FLAT, XT_IMPORT_SHAP_BACKGROUND, XT_IMPORT_SHAP_EXPLAIN,
     XT_IMPORT_TEXTS, XT_IMPORT_PREDICT, XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH,
     XT_FOREST_LOG_PROBA, XT_FOREST_ET_OOB, XT_ONEHOT_LEAVES_CSR, XT_OVO_VOTE, XT_ECOC_NEAREST, XT_THRESHOLD_CODES,
     XT_FOREST_POISSON_SUMS,
@@ -776,6 +777,37 @@ def xt_shap_handle_values(glue: EntryRef, op: Int, handle: Int, x: Int, dst: Int
     var addrs: List[Int] = [x, dst]
     var params: List[Int] = [handle, n, slots, width]
     return _xt_ints(glue, op, addrs, params)
+
+
+def xt_import_flat(glue: EntryRef, forest: List[Int], scales: Int, cover: Int, base: Int, meta: Int, trees: Int,
+                   nodes: Int, k: Int, d: Int) raises -> Int:
+    """A flat forest (its five arrays' addresses) kept as a loaded model is: its handle (xtrees/glue_abi.mojo
+    XT_IMPORT_FLAT)."""
+    var addrs = forest.copy()
+    addrs.append(scales)
+    addrs.append(cover)
+    addrs.append(base)
+    addrs.append(meta)
+    var params: List[Int] = [trees, nodes, k, d]
+    return _xt_ints(glue, XT_IMPORT_FLAT, addrs, params)
+
+
+def xt_import_shap_background(glue: EntryRef, handle: Int, bg: Int, nb: Int, out_code: Int, scale: Float32,
+                              ev: Int) raises:
+    """The background rows kept by an explainer for the interventional values; `ev` its expected value for the explained
+    output (XT_IMPORT_SHAP_BACKGROUND)."""
+    var addrs: List[Int] = [bg, ev]
+    var params: List[Int] = [handle, nb, out_code, Int(bitcast[DType.uint32](scale))]
+    _ = _xt_ints(glue, XT_IMPORT_SHAP_BACKGROUND, addrs, params)
+
+
+def xt_import_shap_explain(glue: EntryRef, handle: Int, x: Int, dst: Int, y: Int, n: Int, slots: Int, width: Int,
+                           algorithm: Int, out_code: Int, scale: Float32, trees: Int, twice: Bool) raises:
+    """The values of a retained explainer by one of its algorithms (XT_IMPORT_SHAP_EXPLAIN)."""
+    var addrs: List[Int] = [x, dst, y]
+    var params: List[Int] = [handle, n, slots, width, algorithm, out_code, Int(bitcast[DType.uint32](scale)), trees,
+                             1 if twice else 0]
+    _ = _xt_ints(glue, XT_IMPORT_SHAP_EXPLAIN, addrs, params)
 
 
 def xt_handle_release(glue: EntryRef, op: Int, handle: Int) raises:

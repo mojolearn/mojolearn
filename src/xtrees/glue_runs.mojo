@@ -44,6 +44,8 @@ from xtrees.glue_abi import (
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_TREE_SHAP_CACHE_VALUES,
     XT_TREE_SHAP_CACHE_INTERACTIONS, XT_TREE_SHAP_CACHE_RELEASE, XT_IMPORT_SHAP_VALUES, XT_IMPORT_SHAP_INTERACTIONS,
     XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_LOAD, XT_IMPORT_RELEASE, XT_IMPORT_TEXTS, XT_IMPORT_PREDICT,
+    XT_IMPORT_FLAT, XT_IMPORT_SHAP_BACKGROUND, XT_IMPORT_SHAP_EXPLAIN, SHAP_ALGORITHM_PATH, SHAP_ALGORITHM_SAABAS,
+    SHAP_ALGORITHM_INTERVENTIONAL, SHAP_ALGORITHM_PAIRS,
     XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH, XT_FOREST_LOG_PROBA, XT_FOREST_ET_OOB,
     XT_ONEHOT_LEAVES_CSR, XT_OVO_VOTE, XT_ECOC_NEAREST, XT_THRESHOLD_CODES, XT_FOREST_POISSON_SUMS,
 )
@@ -80,21 +82,25 @@ from xtrees.shap_host import (
 )
 from xtrees.tree_import_shap_device import (
     import_shap_values as imp_shap_dev_values, import_shap_interactions as imp_shap_dev_interactions,
-    import_shap_release_model as imp_shap_dev_release_model,
+    import_shap_release_model as imp_shap_dev_release_model, import_shap_background as imp_shap_dev_background,
+    import_shap_interventional as imp_shap_dev_interventional,
 )
 from xtrees.tree_import_shap_host import (
     import_shap_values as imp_shap_host_values, import_shap_interactions as imp_shap_host_interactions,
-    import_shap_release_model as imp_shap_host_release_model,
+    import_shap_release_model as imp_shap_host_release_model, import_shap_background as imp_shap_host_background,
+    import_shap_interventional as imp_shap_host_interventional,
 )
 from xtrees.tree_import_device import (
     import_load as imp_dev_load, import_release as imp_dev_release, import_objective as imp_dev_objective,
     import_feature_names as imp_dev_feature_names, import_predict as imp_dev_predict,
     import_class_labels as imp_dev_class_labels, import_class_label_texts as imp_dev_class_label_texts,
+    import_flat as imp_dev_flat,
 )
 from xtrees.tree_import_host import (
     import_load as imp_host_load, import_release as imp_host_release, import_objective as imp_host_objective,
     import_feature_names as imp_host_feature_names, import_predict as imp_host_predict,
     import_class_labels as imp_host_class_labels, import_class_label_texts as imp_host_class_label_texts,
+    import_flat as imp_host_flat,
 )
 from xtrees.glue_device import spread_leaves_device
 from xtrees.ops import spread_leaves
@@ -2101,6 +2107,61 @@ def import_shap_interactions_run(c: XtCall) raises -> Int:
     return a[0]
 
 
+def import_flat_run(c: XtCall) raises -> Int:
+    """XT_IMPORT_FLAT (xtrees/glue_abi.mojo): one of this library's flat forests kept as a loaded model is."""
+    _addrs(c, 9, "x_trees_import_flat")
+    var p = _agn_ints(c, 4, "x_trees_import_flat")
+    if p[0] < 1 or p[1] < 1 or p[2] < 1 or p[3] < 1:
+        raise Error("x_trees_import_flat: needs trees, nodes, outputs and features")
+    var forest: List[Int] = [_a(c, 0), _a(c, 1), _a(c, 2), _a(c, 3), _a(c, 4)]
+    comptime if XTREES_DEVICE_OPS:
+        return imp_dev_flat(forest, _a(c, 5), _a(c, 6), _a(c, 7), p[0], p[1], p[2], p[3], _a(c, 8))
+    else:
+        return imp_host_flat(forest, _a(c, 5), _a(c, 6), _a(c, 7), p[0], p[1], p[2], p[3], _a(c, 8))
+
+
+def import_shap_background_run(c: XtCall) raises -> Int:
+    """XT_IMPORT_SHAP_BACKGROUND (xtrees/glue_abi.mojo). Returns the rows kept."""
+    _addrs(c, 2, "x_trees_import_shap_background")
+    var p = _agn_ints(c, 4, "x_trees_import_shap_background")
+    var scale = bitcast[DType.float32](UInt32(p[3]))
+    comptime if XTREES_DEVICE_OPS:
+        imp_shap_dev_background(p[0], _a(c, 0), p[1], p[2], scale, _a(c, 1))
+    else:
+        imp_shap_host_background(p[0], _a(c, 0), p[1], p[2], scale, _a(c, 1))
+    return p[1]
+
+
+def import_shap_explain_run(c: XtCall) raises -> Int:
+    """XT_IMPORT_SHAP_EXPLAIN (xtrees/glue_abi.mojo). Returns n."""
+    _addrs(c, 3, "x_trees_import_shap_explain")
+    var p = _agn_ints(c, 9, "x_trees_import_shap_explain")
+    _shap_width_check(p[3], "x_trees_import_shap_explain")
+    if p[1] < 0 or p[2] < 0 or p[7] < 0:
+        raise Error("x_trees_import_shap_explain: negative count")
+    var x = _a(c, 0)
+    var dst = _a(c, 1)
+    if p[4] == SHAP_ALGORITHM_INTERVENTIONAL:
+        var scale = bitcast[DType.float32](UInt32(p[6]))
+        comptime if XTREES_DEVICE_OPS:
+            imp_shap_dev_interventional(p[0], x, dst, p[1], p[2], p[3], p[5], scale, _a(c, 2), p[7], p[8] != 0)
+        else:
+            imp_shap_host_interventional(p[0], x, dst, p[1], p[2], p[3], p[5], scale, _a(c, 2), p[7], p[8] != 0)
+    elif p[4] == SHAP_ALGORITHM_PAIRS:
+        comptime if XTREES_DEVICE_OPS:
+            imp_shap_dev_interactions(p[0], x, dst, p[1], p[2], p[3], p[7])
+        else:
+            imp_shap_host_interactions(p[0], x, dst, p[1], p[2], p[3], p[7])
+    elif p[4] == SHAP_ALGORITHM_PATH or p[4] == SHAP_ALGORITHM_SAABAS:
+        comptime if XTREES_DEVICE_OPS:
+            imp_shap_dev_values(p[0], x, dst, p[1], p[2], p[3], p[4] == SHAP_ALGORITHM_SAABAS, p[7])
+        else:
+            imp_shap_host_values(p[0], x, dst, p[1], p[2], p[3], p[4] == SHAP_ALGORITHM_SAABAS, p[7])
+    else:
+        raise Error("x_trees_import_shap_explain: unknown algorithm")
+    return p[1]
+
+
 def import_shap_release_model_run(c: XtCall) raises -> Int:
     """`x_trees_import_shap_release_model`: params = [handle] (a GradientBoosting explainer, which owns its
     converted forest)."""
@@ -2412,6 +2473,12 @@ def x_trees_glue_dispatch(op: Int, c: XtCall) raises -> Int:
         return import_texts_run(c)
     if op == XT_IMPORT_PREDICT:
         return import_predict_run(c)
+    if op == XT_IMPORT_FLAT:
+        return import_flat_run(c)
+    if op == XT_IMPORT_SHAP_BACKGROUND:
+        return import_shap_background_run(c)
+    if op == XT_IMPORT_SHAP_EXPLAIN:
+        return import_shap_explain_run(c)
     if op == XT_FAST_SWITCHES:
         return fast_switches_run(c)
     if op == XT_FOREST_AUXILIARY:
