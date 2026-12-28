@@ -3620,6 +3620,8 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         var plan = _mint_plan(slots, scoring, settings, classifier, labels, folds, fold_train^, fold_test^, spec^, c0,
                               numbers)
         if len(frozen.known) > 0:
+            if len(frozen.scored) == 1 and len(frozen.places) == 0:
+                fit.scored = frozen.scored.copy()  # (what `fit.codes` are the codes of: lane w1001)
             try:
                 meta_plan_search_kept(meta_admit_handle(plan), frozen.kept)
                 meta_plan_search_from(meta_admit_handle(plan), frozen.places, frozen.known)
