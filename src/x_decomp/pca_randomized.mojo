@@ -61,6 +61,8 @@ comptime _RSVD_KIND = 1
 comptime _COMPLETION_ROUNDS = 4
 #: 2^-20, eight float32 roundings: what is left of a vector or a residual at this part of the largest is rounding's
 comptime _LZ_ATTAIN = 9.5367431640625e-07
+#: `lanczos_range_body`'s restarts at most, a row of the matrix' smaller side (SciPy's maxiter: 10 n)
+comptime _LZ_RESTARTS = 10
 
 
 trait RDev:
@@ -1154,9 +1156,13 @@ def _lz_put[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], dst: Int, v: 
     comptime if RES:
         var source = kit.device(v)
         var index = kit.device(one)
-        D.move(source, index, kit.device(dst), _MV_PLACE_COLS, count, 1, 1, offset, 0, 0, count, total, 1)
+        var place = kit.device(dst)
+        D.move(source, index, place, _MV_PLACE_COLS, count, 1, 1, offset, 0, 0, count, total, 1)
     else:
-        move_run(_MV_PLACE_COLS, kit.ptr(v), kit.ptr(one), kit.ptr(dst), count, 1, 1, offset, 0, 0, count, total, 1)
+        var source = kit.ptr(v)
+        var index = kit.ptr(one)
+        var place = kit.ptr(dst)
+        move_run(_MV_PLACE_COLS, source, index, place, count, 1, 1, offset, 0, 0, count, total, 1)
 
 
 def _lz_less[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], basis: Int, vectors: Int, v: Int) raises -> Int:
@@ -1189,21 +1195,33 @@ def lanczos_range_body[E: Exec, D: RDev, RES: Bool, SPARSE: Bool](
     mut kit: RKit[E, D, RES], a: Int, op: CsrOperand, rows: Int, cols: Int, components: Int, tolerance: Float64, seed: Int,
     transposed: Bool,
 ) raises -> Int:
-    """THE BASIS OF svd_solver='arpack' (lane w990): the left vectors, rows x j, of the Golub-Kahan-Lanczos bidiagonalization
-    of A from a drawn start, whose span holds the `components` largest singular triplets to the tolerance. `randomized_
-    core_body` takes the small SVD of its product with A, as it does of the randomized basis.
+    """THE BASIS OF svd_solver='arpack' (lane w990): the left vectors, rows x ncv, of the implicitly restarted Golub-Kahan-
+    Lanczos bidiagonalization of A from a drawn start, whose span holds the `components` = k largest singular triplets to the
+    tolerance. `randomized_core_body` takes the small SVD of its product with A, as it does of the randomized basis.
 
-    scipy.sparse.linalg.svds(solver='arpack'), which scikit-learn's 'arpack' calls, runs the symmetric Lanczos on A^T A; the
-    bidiagonalization is that recursion without forming the squares, which float32 would lose every singular value below
-    3e-4 of the largest to (spectral/sparse_eigs_run.mojo does the same for svds). A V = U B, B upper bidiagonal, every new
-    vector orthogonal to all before it; where ARPACK restarts a basis of max(2 k + 1, 20) vectors this one grows, doubled
-    after each test, to the smaller side of A at most, where it is exact: so there is no failure to converge.
+    scipy.sparse.linalg.svds(solver='arpack'), which scikit-learn's 'arpack' calls, runs ARPACK's implicitly restarted
+    Lanczos on A^T A. This is that method on A itself, without the squares, to which float32 would lose every singular
+    value below 3e-4 of the largest (spectral/sparse_eigs_run.mojo does the same for svds). A V = U B, B upper bidiagonal,
+    every new vector orthogonal to all before it. ncv = min(max(2 k + 1, 20), the smaller side), SciPy's rule: a basis as
+    long as the smaller side is exact and is not restarted.
 
-    THE TEST: with B = P S Q^T the residual of triplet i is beta |P[j - 1, i]|, at most `tolerance` (0: what float32's
-    rounding leaves, 2^-20) times the largest singular value.
+    THE RESTART is the thick one, which in exact arithmetic is ARPACK's implicit restart with exact shifts (Wu and Simon,
+    SIAM J. Matrix Anal. Appl. 22 (2000) 602; for the bidiagonalization Baglama and Reichel, SIAM J. Sci. Comput. 27 (2005)
+    19, and Hernandez, Roman and Tomas, ETNA 31 (2008) 68): with B = P S Q^T the first ncv // 2 >= k columns of U P and V Q,
+    and after them the vector v that the next step would have taken. B is then S's part on its diagonal and
+    beta P[ncv - 1, i], the kept triplets' coupling to v, in the column after it; the steps go on from there. So the two
+    bases never hold more than ncv and ncv + 1 vectors.
+
+    THE TEST, ARPACK's with the tol ** 2 that svds hands it for A^T A: the residual beta |P[ncv - 1, i]| of each wanted
+    triplet is at most tol^2 s_i, or what float32's rounding leaves, 2^-20 of the largest singular value.
+    THE BOUND: 10 restarts a row of the smaller side, eigsh's maxiter, then a refusal in ARPACK's words; a restart is
+    ncv - ncv // 2 steps, so there are at most ncv + 10 min(rows, cols) (ncv - ncv // 2) of them.
+    THE START is the kit's normal draw of `seed` (scikit-learn's is a uniform one that differs from run to run when
+    random_state is None; None is seed 0 here).
     A BREAKDOWN: a vector that vanishes ends an invariant subspace. A left one stays zero (the caller drops it), a right one
-    is drawn anew, so a repeated singular value past it is found too.
-    HOST READS: two lengths a step, which decide it. A step's matrices are let go before the next."""
+    is drawn anew, each from the next seed, so a repeated singular value past it is found too.
+    HOST READS: two lengths a step, which decide it, and a restart's small SVD. A step's matrices are let go before the
+    next."""
     # what every step reads is made, and on a GPU uploaded, before the first mark (`RKit.release`)
     var zero = kit.unused_operand()
     comptime if RES:
@@ -1216,7 +1234,7 @@ def lanczos_range_body[E: Exec, D: RDev, RES: Bool, SPARSE: Bool](
         else:
             _ = kit.device(a)
     var most = min(rows, cols)
-    var bound = max(tolerance, _LZ_ATTAIN)
+    var square = tolerance * tolerance
     var width = min(most, max(2 * components + 1, 20))
     var left = _lz_room(kit, width, rows)
     var right = _lz_room(kit, min(width + 1, cols), cols)
@@ -1226,12 +1244,15 @@ def lanczos_range_body[E: Exec, D: RDev, RES: Bool, SPARSE: Bool](
     _lz_put(kit, right, first, 0)
     _lz_put(kit, current, first, 0)
     kit.release(opened)
-    var alphas = List[Float64]()
-    var betas = List[Float64]()
+    # B's diagonal, the word beside it (of a kept triplet: its coupling to column `kept`), and how many are kept
+    var alphas = List[Float64](length=width, fill=0.0)
+    var betas = List[Float64](length=width, fill=0.0)
+    var kept = 0
     var scale = 0.0
-    var j = 0
-    while True:  # driver-loop: over the basis' lengths (each twice the one before)
-        while j < width:  # driver-loop: over the Lanczos steps, each made from the one before
+    var draws = 0
+    var restarts = 0
+    while True:  # driver-loop: over the restarts, at most _LZ_RESTARTS a row of the smaller side
+        for j in range(kept, width):  # driver-loop: over the Lanczos steps, each made from the one before
             var step = kit.mark()
             var u: Int
             comptime if SPARSE:
@@ -1245,7 +1266,7 @@ def lanczos_range_body[E: Exec, D: RDev, RES: Bool, SPARSE: Bool](
                 alpha = 0.0
             u = kit.ew(_OP_SCALE, u, scalar=1.0 / alpha if alpha > 0.0 else 0.0)
             _lz_put(kit, left, u, j * rows)
-            alphas.append(alpha)
+            alphas[j] = alpha
             var beta = 0.0
             if j + 1 < cols:
                 var w: Int
@@ -1259,42 +1280,68 @@ def lanczos_range_body[E: Exec, D: RDev, RES: Bool, SPARSE: Bool](
                 if beta <= _LZ_ATTAIN * scale:
                     beta = 0.0
                     if j + 1 < kit.r(right):
-                        w = _lz_fresh(kit, right, j + 1, cols, seed + j + 1)
+                        draws += 1
+                        w = _lz_fresh(kit, right, j + 1, cols, seed + draws)
                 else:
                     w = kit.ew(_OP_SCALE, w, scalar=1.0 / beta)
                 if j + 1 < kit.r(right):
                     _lz_put(kit, right, w, (j + 1) * cols)
                     _lz_put(kit, current, w, 0)
-            betas.append(beta)
+            betas[j] = beta
             kit.release(step)
-            j += 1
-        if width >= most:
+        if width == most:
             break
+        # (here width < most <= cols: the right basis has its width + 1 rows, and `current` holds the last of them)
         var tested = kit.mark()
-        var small = kit.zeros(j, j)
+        var small = kit.zeros(width, width)
         var words = kit.ptr(small)
-        for i in range(j):  # small-loop(the bidiagonal matrix)
-            words.unsafe_store(i * j + i, Float32(alphas[i]))
-            if i + 1 < j:
-                words.unsafe_store(i * j + i + 1, Float32(betas[i]))
+        for i in range(width):  # small-loop(the projected matrix)
+            words.unsafe_store(i * width + i, Float32(alphas[i]))
+            var beside = kept if i < kept else i + 1
+            if beside < width:
+                words.unsafe_store(i * width + beside, Float32(betas[i]))
         var parts = kit.thin_svd(small)
-        var last = kit.ptr(parts[0])
-        var top = Float64(kit.ptr(parts[1]).unsafe_load(0))
-        var worst = 0.0
+        var p = kit.ptr(parts[0])
+        var s = kit.ptr(parts[1])
+        var last = (width - 1) * width  # P's last row
+        var beta = betas[width - 1]
+        var floor = _LZ_ATTAIN * Float64(s.unsafe_load(0))
+        var settled = True
         for i in range(components):  # small-loop(the wanted triplets)
-            worst = max(worst, betas[j - 1] * abs(Float64(last.unsafe_load((j - 1) * j + i))))
-        kit.release(tested)
-        if worst <= bound * top:
+            var rest = beta * abs(Float64(p.unsafe_load(last + i)))
+            if not (rest <= max(square * Float64(s.unsafe_load(i)), floor)):
+                settled = False
+        if settled:
+            kit.release(tested)
             break
-        width = min(most, 2 * width)
-        var wider = _lz_room(kit, width, rows)
-        _lz_put(kit, wider, left, 0)
-        left = wider
-        wider = _lz_room(kit, min(width + 1, cols), cols)
-        _lz_put(kit, wider, right, 0)
-        right = wider
-    var made = kit.add(kit.mats[left].host, kit.mats[left].dev, j, rows)
-    return kit.transpose(made)
+        if restarts == _LZ_RESTARTS * most:
+            raise Error("RuntimeError: ARPACK error -1: No convergence (" + String(restarts) + " iterations): the "
+                + "'arpack' solver found fewer than n_components singular vectors; pass a larger tol, or another solver")
+        restarts += 1
+        kept = width // 2
+        var turn_left = kit.zeros(kept, width)
+        var turn_right = kit.zeros(kept, width)
+        var tl = kit.ptr(turn_left)
+        var tr = kit.ptr(turn_right)
+        var q = kit.ptr(parts[2])
+        for i in range(kept):  # small-loop(the kept triplets)
+            # (a value of rounding alone has no left vector: its row is zero, as a breakdown leaves it)
+            var value = Float64(s.unsafe_load(i))
+            var live = value > floor
+            alphas[i] = value if live else 0.0
+            betas[i] = beta * Float64(p.unsafe_load(last + i)) if live else 0.0
+            for c in range(width):  # small-loop(its part of each basis vector)
+                tl.unsafe_store(i * width + c, p.unsafe_load(c * width + i) if live else Float32(0.0))
+                tr.unsafe_store(i * width + c, q.unsafe_load(i * width + c))
+        var spanned = kit.add(kit.mats[right].host, kit.mats[right].dev, width, cols)
+        _lz_put(kit, left, kit.mm(turn_left, left), 0)
+        _lz_put(kit, right, kit.mm(turn_right, spanned), 0)
+        _lz_put(kit, right, current, kept * cols)
+        kit.release(tested)
+    var made = kit.transpose(left)
+    # (each restart's product adds a rounding to the kept vectors' angles: the span is what the caller needs, so it is
+    # orthonormalized once at the end)
+    return kit.orth(made) if restarts > 0 else made
 
 
 def orthonormal_completed[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], basis: Int, seed: Int) raises -> Int:
