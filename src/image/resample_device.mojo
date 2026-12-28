@@ -23,7 +23,7 @@ from core.device_lent import answer_words, device_answer_end, device_view
 from core.member_dtypes import MEMBER_F32
 from core.neural_context import process_ctx
 from core.session_queue import IMAGE_CTX_SLOT
-from core.transfer import transfer_upload_list, transfer_upload_ptr, transfer_download_f32_into, TRANSFER_TIER_IDENTICAL
+from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANSFER_TIER_IDENTICAL
 from core.hostptr import f32_ptr
 from image.pass_words import (
     img_any_order as _any_order, img_orders as _orders, img_pass_plan as _pass_plan,
@@ -274,12 +274,14 @@ def _minmax_device(ctx: DeviceContext, src: ImgF32Ptr, b: ImgF32Ptr, pib: ImgI32
 
 def _up_i32(ctx: DeviceContext, words: List[Int32]) raises -> DeviceBuffer[DType.int32]:
     var n = len(words)
-    return transfer_upload_list[DType.int32](ctx, words, n, n)
+    return transfer_upload_ptr[DType.int32](
+        ctx, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())), n, n)
 
 
 def _up_f32(ctx: DeviceContext, words: List[Float32]) raises -> DeviceBuffer[DType.float32]:
     var n = len(words)
-    return transfer_upload_list[DType.float32](ctx, words, n, n)
+    return transfer_upload_ptr[DType.float32](
+        ctx, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())), n, n)
 
 
 @always_inline

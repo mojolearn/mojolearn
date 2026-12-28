@@ -30,7 +30,7 @@ from std.memory import stack_allocation
 from core.device_lent import answer_words
 from core.member_dtypes import MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.neural_context import process_ctx
-from core.transfer import transfer_upload_list, transfer_download_list
+from core.transfer import transfer_upload_ptr, transfer_download_list
 from core.fast_radix_sort import FRS_SCAN_TPB, frs_scan_blocks, _frs_scan_seg_kernel, _frs_scan_add_kernel
 from image.resample_device import img_stays, img_there, img_up
 from medimg.body import MiF32Ptr, MiI32Ptr, MiU8Ptr, MiI64Ptr, MI_TPB, MI_CHUNK, mi_chunks
@@ -292,7 +292,8 @@ comptime _Region = MedimgRegion
 
 def _up_i32(ctx: DeviceContext, words: List[Int32]) raises -> DeviceBuffer[DType.int32]:
     var n = len(words)
-    return transfer_upload_list[DType.int32](ctx, words, n, max(n, 1))
+    return transfer_upload_ptr[DType.int32](
+        ctx, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())), n, max(n, 1))
 
 
 def _propagate(ctx: DeviceContext, img: MiF32Ptr, mut la: DeviceBuffer[DType.int32],

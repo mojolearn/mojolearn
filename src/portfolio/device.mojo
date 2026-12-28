@@ -23,7 +23,7 @@ from core.member_dtypes import MEMBER_F32
 from core.neural_context import process_ctx
 from core.science_ctx_slots import PORTFOLIO_CTX_SLOT
 from core.session_queue import on_session_queue
-from core.transfer import transfer_upload_list, transfer_upload_ptr, transfer_download_f32_into, TRANSFER_TIER_IDENTICAL
+from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANSFER_TIER_IDENTICAL
 from core.hostptr import f32_ptr
 from optimize.linalg_body import PF, PI
 from portfolio.qp_form import pf_qp_problem, pf_qp_scratch, pf_qp_plan, pf_qp_settings
@@ -206,12 +206,14 @@ def _up(ctx: DeviceContext, addr: Int, count: Int, lent: Bool = False) raises ->
 
 def _up_i32(ctx: DeviceContext, words: List[Int32]) raises -> DeviceBuffer[DType.int32]:
     var n = len(words)
-    return transfer_upload_list[DType.int32](ctx, words, n, n)
+    return transfer_upload_ptr[DType.int32](
+        ctx, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())), n, n)
 
 
 def _up_f32(ctx: DeviceContext, words: List[Float32]) raises -> DeviceBuffer[DType.float32]:
     var n = len(words)
-    return transfer_upload_list[DType.float32](ctx, words, n, n)
+    return transfer_upload_ptr[DType.float32](
+        ctx, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())), n, n)
 
 
 def _download(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr: Int) raises:
