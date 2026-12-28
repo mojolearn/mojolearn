@@ -12,9 +12,19 @@ contract, so the words are `chol_factor_d64`'s whatever the panels, the launches
 NS_PANEL at a time, a panel's elements first losing the columns before it (NS_LEFT, a thread an element), then the panel's
 triangle (NS_DIAGONAL, a thread a group), then the rows below (NS_BELOW, a thread a row).
 
+WHY IT IS NOT THE LIBRARY'S BLOCKED FACTOR (cholesky/checks/potrf.mojo; audit w1005a). The arithmetic has one body already:
+an element's steps and the division are cholesky/chol_cell.mojo's and trsm_cell.mojo's, called here. What is of this file is
+which elements a launch covers, and there the two cannot be one: potrf takes ONE large float32 matrix a call and its
+trailing update is the matrix product's kernel, whose sums are grouped by the panel, so its bits depend on the panel's
+width; this one takes MANY small matrices side by side, of unlike sizes, their right sides under them, in float64 words
+(Apple's GPUs have no float64 for that kernel to be compiled at), and its bits depend on no panel.
+
 THE RIGHT SIDES ARE ROWS OF THE FACTOR. With R = L L' and S = [x~, r~] the group's scaled rows and residuals,
-    X~' R^-1 W S = (L^-1 X~)' (L^-1 W S),
-and L^-1 b is what the factor makes of b' set as a row under R. So a group's block is (m + e) x m: R's lower triangle,
+R^-1 = L^-T L^-1, so
+    X~' R^-1 W S = (L^-1 X~)' (L^-1 W S):
+only L^-1 b is wanted, never R^-1 b. And z = L^-1 b is what the factor makes of b' set as a row under R: the factor of
+[[R, b], [b', c]] is [[L, 0], [z', d]] with L z = b, so its row under L is z_j = (b_j - sum_{u<j} L_ju z_u) / L_jj, the
+recurrence of every other row below the diagonal. So a group's block is (m + e) x m: R's lower triangle,
 the c = p + 1 columns of W S as rows, and, when the rows are weighted, the p columns of X~ as rows. There is no backward
 solve, whose ascending order lets no two rows be made at once.
 

@@ -15,7 +15,9 @@ device the length of a launch.
 
 THE HALVINGS. A correlation without a factor (a pivot that is not above 0) has its off-diagonal halved and is tried again,
 NS_SHRINKS tries in all, then the identity is taken. The driver reads one word a try, and the groups that have a factor
-sit the next try out, so a batch whose groups all have one reads one word.
+sit the next try out, so a batch whose groups all have one reads one word. statsmodels does not refuse such a matrix
+either: it projects it on the nearest correlation matrix, up to 20 times, and warns; the halving is ours, and the fit
+warns in statsmodels' words (core/member_notice_code_gee_projection.mojo).
 """
 from mixedmodels.gee_words import MMW_LEAF_GROUPS
 from mixedmodels.gee_nested_words import (
@@ -177,8 +179,10 @@ def nested_residuals[C: GeeColumn](mut column: C, plan: NestedPlan) raises:
     column.fold_residuals()
 
 
-def nested_moments[C: GeeColumn](mut column: C, plan: NestedPlan, meat: Bool) raises:
-    """sum B, sum u and, when `meat`, sum u u' into leaf 0, from the scaled rows."""
+def nested_moments[C: GeeColumn](mut column: C, plan: NestedPlan, meat: Bool) raises -> Int:
+    """sum B, sum u and, when `meat`, sum u u' into leaf 0, from the scaled rows. Returns what the correlations took, from
+    the words the tries read anyway: 0 a factor each, 1 a halving somewhere, 2 the identity somewhere."""
+    var taken = 0
     var p = plan.p
     var cells = p * (p + 1)
     var width = p * p + p + (p * p if meat else 0)
@@ -197,12 +201,15 @@ def nested_moments[C: GeeColumn](mut column: C, plan: NestedPlan, meat: Bool) ra
             left = column.unfactored()
             if not left:
                 break
+            taken = max(taken, 1)
         if left:  # the identity: the right sides as they are
+            taken = 2
             column.nested[NS_FILL](GeeStep(rows, fill, base, slots, halved=NS_SHRINKS))
         column.nested[NS_SUMS](GeeStep(slots * cells, 2 * most, base, slots))
         var leaves = (base + slots - 1) // MMW_LEAF_GROUPS - base // MMW_LEAF_GROUPS + 1
         column.nested[NS_FOLD](GeeStep(leaves, MMW_LEAF_GROUPS * width, base, slots, meat=meat))
     column.fold_leaves(width)
+    return taken
 
 
 def _factor[C: GeeColumn](mut column: C, plan: NestedPlan, base: Int, slots: Int, most: Int) raises:

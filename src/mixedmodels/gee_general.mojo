@@ -65,7 +65,7 @@ comptime GG_NAIVE = 12
 comptime GG_MU = 13
 comptime GG_RESID = 14
 comptime GG_SCALARS = 15  # out: scale, alpha, score norm
-comptime GG_COUNTS = 16  # out: iterations, converged (Int words)
+comptime GG_COUNTS = 16  # out: iterations, converged; Nested: a third, `nested_moments`' answer (Int words)
 comptime GG_DEP = 17  # out: Nested's correlations and components (2 (levels + 1))
 comptime GG_LAST = 18  # out: B, u, sum u u' at the fit (2 p p + p)
 comptime GG_ADDRESSES = 19
@@ -243,15 +243,16 @@ def _residuals[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
     column.fold_residuals()
 
 
-def _moments[C: GeeColumn](mut column: C, g: GeeGeneral, meat: Bool) raises:
-    """sum B, sum u and, when `meat`, sum u u' at beta, from the scaled rows."""
+def _moments[C: GeeColumn](mut column: C, g: GeeGeneral, meat: Bool) raises -> Int:
+    """sum B, sum u and, when `meat`, sum u u' at beta, from the scaled rows. Returns what Nested's correlations took
+    (`nested_moments`); the others have closed inverses: 0."""
     if g.nested():
-        nested_moments(column, g.plan, meat)
-        return
+        return nested_moments(column, g.plan, meat)
     var p = g.i[GI_P]
     var width = gee_sums_width(p, g.i[GI_COV], g.i[GI_HAS_WEIGHTS] != 0)
     _batch_sums[C, GB_SUM, GB_SUM_LEAF](column, g, width, width, 10, 6 * p * (p + 1), meat)
     column.fold_leaves(p * p + p + (p * p if meat else 0))
+    return 0
 
 
 def gee_general_fit[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
@@ -259,6 +260,7 @@ def gee_general_fit[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
     var estimated = g.i[GI_COV] != MM_COV_INDEPENDENCE and g.i[GI_UPDATE_DEP] != 0
     var scaled = GeeStep(g.i[GI_N], 3 * g.i[GI_P] + 64)  # a row: p products and sums, then p more, the mean and the root
     var iterations = 0
+    var taken = 0
     var converged = False
     var score = 0.0
     for it in range(g.i[GI_MAXITER]):  # driver-loop: over the iterations (each reads the last)
@@ -266,7 +268,7 @@ def gee_general_fit[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
         if estimated:
             _residuals(column, g)
             column.parameters()
-        _moments(column, g, False)
+        taken = max(taken, _moments(column, g, False))
         var state = column.step()
         if state[GEE_ST_SINGULAR] != 0.0:
             raise Error(gee_singular_text())
@@ -279,7 +281,7 @@ def gee_general_fit[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
     _residuals(column, g)
     if estimated:
         column.parameters()
-    _moments(column, g, True)
+    taken = max(taken, _moments(column, g, True))
     var state = column.finish()
     if state[GEE_ST_SINGULAR] != 0.0:
         raise Error(gee_singular_text())
@@ -289,6 +291,8 @@ def gee_general_fit[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
     var counts = IP(unsafe_from_address=g.a[GG_COUNTS])
     counts[unsafe_offset=0] = iterations
     counts[unsafe_offset=1] = 1 if converged else 0
+    if g.nested():  # (a plain fit's caller has two words)
+        counts[unsafe_offset=2] = taken
 
 
 # ================================================================ the host column
