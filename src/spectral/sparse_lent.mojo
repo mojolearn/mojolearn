@@ -32,9 +32,11 @@ from core.sparse_admit import (
     SPARSE_COO, SPARSE_CSC, SPARSE_LAYOUT_BIT, SparseCsr32, SparseDesc, sparse_admit_csr32, sparse_desc_read,
 )
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
+from spectral.impl.sparse.linalg.detail.laplacian import DeviceCoo
 from spectral.krylov import KrylovCsr
 from spectral.sparse_operand import (
-    SparseOperand, sparse_norm_text, sparse_operand, sparse_row_norm, sparse_row_sum, sparse_scaled, sparse_transposed,
+    SparseOperand, sparse_augmented_entry, sparse_augmented_offset, sparse_augmented_room, sparse_norm_text, sparse_operand,
+    sparse_row_norm, sparse_row_sum, sparse_scaled, sparse_transposed,
 )
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.eigh_tridiag_cells import tf_ldexp
@@ -118,6 +120,19 @@ def gather_kernel(src: F32Ptr, places: I32Ptr, count: Int64, dst: F32Ptr):
     var e = _gid()
     if e < Int(count):
         dst.unsafe_store(e, src.unsafe_load(Int(places.unsafe_load(e))))
+
+
+def augmented_offsets_kernel(o1: I32Ptr, o2: I32Ptr, od: I32Ptr, upper: Int64, entries: Int64, lines: Int64):
+    var r = _gid()
+    if r < Int(lines):
+        sparse_augmented_offset(o1, o2, od, Int(upper), Int(entries), r)
+
+
+def augmented_entries_kernel(c1: I32Ptr, c2: I32Ptr, cd: I32Ptr, v1: F32Ptr, v2: F32Ptr, vd: F32Ptr, upper: Int64,
+                             entries: Int64, total: Int64, k: Int64):
+    var e = _gid()
+    if e < Int(total):
+        sparse_augmented_entry(c1, c2, cd, v1, v2, vd, Int(upper), Int(entries), Int(k), e)
 
 
 # ---------------------------------------------------------------- the vectors
@@ -335,6 +350,52 @@ def lent_csr(address: Int, dtype: Int, rows: Int, cols: Int, who: String) raises
         raise Error("ValueError: mojolearn.sparse.linalg." + who + ": a dense A holds at most 2^31 - 1 elements; give "
             + "it as a sparse matrix")
     return LentCsr(address, rows, cols, False)
+
+
+def lent_operand(ctx: DeviceContext, a: KrylovCsr) raises -> DeviceCoo:
+    """A CSR as the operand of the Lanczos and the LOBPCG (its COO rows serve the components rule of a graph, which is off for
+    sparse.linalg). A matrix on the device is read in place, and its owner keeps it past the solve; a host one goes up."""
+    var entries = max(a.entries, 1)
+    var rows = ctx.enqueue_create_buffer[DType.int32](1)
+    if a.there:
+        return DeviceCoo(a.rows, a.entries, rows^, device_view[DType.int32](ctx, a.columns, entries),
+                         device_view[DType.float32](ctx, a.values, entries),
+                         device_view[DType.int32](ctx, a.offsets, a.rows + 1))
+    var columns = ctx.enqueue_create_buffer[DType.int32](entries)
+    var values = ctx.enqueue_create_buffer[DType.float32](entries)
+    var offsets = ctx.enqueue_create_buffer[DType.int32](a.rows + 1)
+    ctx.enqueue_copy(dst_buf=offsets, src_ptr=a.offset_words())
+    if a.entries > 0:
+        ctx.enqueue_copy(dst_buf=columns, src_ptr=a.column_words())
+        ctx.enqueue_copy(dst_buf=values, src_ptr=a.value_words())
+    ctx.synchronize()  # the host words may go
+    return DeviceCoo(a.rows, a.entries, rows^, columns^, values^, offsets^)
+
+
+def lent_augmented(ctx: DeviceContext, a: KrylovCsr, turned: KrylovCsr, k: Int, who: String) raises -> DeviceCoo:
+    """spectral/sparse_operand.mojo `sparse_augmented` on the device: [[0, A], [A^T, 0]] times 2^k, word for word, by two
+    launches over A and its transpose where they lie. Waits."""
+    sparse_augmented_room(a, who)
+    var n = a.rows + a.cols
+    var total = 2 * a.entries
+    var above = lent_operand(ctx, a)
+    var below = lent_operand(ctx, turned)
+    var rows = ctx.enqueue_create_buffer[DType.int32](1)
+    var offsets = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    var columns = ctx.enqueue_create_buffer[DType.int32](max(total, 1))
+    var values = ctx.enqueue_create_buffer[DType.float32](max(total, 1))
+    ctx.enqueue_function[augmented_offsets_kernel](
+        above.indptr.unsafe_ptr(), below.indptr.unsafe_ptr(), offsets.unsafe_ptr(), Int64(a.rows), Int64(a.entries),
+        Int64(n + 1), grid_dim=_blocks(n + 1), block_dim=_TPB)
+    if total > 0:
+        ctx.enqueue_function[augmented_entries_kernel](
+            above.cols.unsafe_ptr(), below.cols.unsafe_ptr(), columns.unsafe_ptr(), above.vals.unsafe_ptr(),
+            below.vals.unsafe_ptr(), values.unsafe_ptr(), Int64(a.rows), Int64(a.entries), Int64(total), Int64(k),
+            grid_dim=_blocks(total), block_dim=_TPB)
+    ctx.synchronize()
+    _ = above^  # read by the launches the wait ended
+    _ = below^
+    return DeviceCoo(n, total, rows^, columns^, values^, offsets^)
 
 
 def _coo(address: Int, dtype: Int) -> Bool:

@@ -202,14 +202,37 @@ def sparse_scaled_words(address: Int, count: Int, k: Int) raises -> List[Float32
     return held^
 
 
-def sparse_augmented(a: KrylovCsr, turned: KrylovCsr, k: Int, who: String) raises -> SparseOperand:
-    """[[0, A], [A^T, 0]] times 2^k (rows + cols square) from A and its transpose, each row's columns in the order they
-    are stored."""
-    var entries = a.entries
-    var n = a.rows + a.cols
-    if n > _I32_MAX - 1 or 2 * entries > _I32_MAX:
+@always_inline
+def sparse_augmented_offset(o1: I32Ptr, o2: I32Ptr, od: I32Ptr, upper: Int, entries: Int, r: Int):
+    """Offset r of [[0, A], [A^T, 0]]: A's, of `upper` rows and `entries` entries, then its transpose's after them."""
+    od.unsafe_store(r, o1.unsafe_load(r) if r < upper else Int32(entries) + o2.unsafe_load(r - upper))
+
+
+@always_inline
+def sparse_augmented_entry(c1: I32Ptr, c2: I32Ptr, cd: I32Ptr, v1: F32Ptr, v2: F32Ptr, vd: F32Ptr, upper: Int, entries: Int,
+                           k: Int, e: Int):
+    """Its entry e, times 2^k."""
+    if e < entries:
+        cd.unsafe_store(e, c1.unsafe_load(e) + Int32(upper))
+        vd.unsafe_store(e, tf_ldexp(v1.unsafe_load(e), k))
+    else:
+        cd.unsafe_store(e, c2.unsafe_load(e - entries))
+        vd.unsafe_store(e, tf_ldexp(v2.unsafe_load(e - entries), k))
+
+
+def sparse_augmented_room(a: KrylovCsr, who: String) raises:
+    """Whether the doubled matrix' places are int32 words."""
+    if a.rows + a.cols > _I32_MAX - 1 or 2 * a.entries > _I32_MAX:
         raise Error("ValueError: mojolearn.sparse.linalg." + who + ": the sparse route holds at most 2^30 stored "
             + "entries")
+
+
+def sparse_augmented(a: KrylovCsr, turned: KrylovCsr, k: Int, who: String) raises -> SparseOperand:
+    """[[0, A], [A^T, 0]] times 2^k (rows + cols square) from A and its transpose, each row's columns in the order they
+    are stored. (On a device: spectral/sparse_lent.mojo `lent_augmented`, the same cells.)"""
+    sparse_augmented_room(a, who)
+    var entries = a.entries
+    var n = a.rows + a.cols
     var op = SparseOperand()
     op.offsets = List[Int32](unsafe_uninit_length=n + 1)
     op.columns = List[Int32](unsafe_uninit_length=max(2 * entries, 1))
@@ -230,7 +253,7 @@ def sparse_augmented(a: KrylovCsr, turned: KrylovCsr, k: Int, who: String) raise
 
     def line(t: Int) {imm o1, imm o2, imm od, imm upper, imm entries, imm lines, imm line_chunk}:
         for r in range(t * line_chunk, min(t * line_chunk + line_chunk, lines)):  # this task's offsets
-            od.unsafe_store(r, o1.unsafe_load(r) if r < upper else Int32(entries) + o2.unsafe_load(r - upper))
+            sparse_augmented_offset(o1, o2, od, upper, entries, r)
 
     host_parallelize(line, line_tasks)
     var total = 2 * entries
@@ -240,12 +263,7 @@ def sparse_augmented(a: KrylovCsr, turned: KrylovCsr, k: Int, who: String) raise
     def part(t: Int) {imm c1, imm c2, imm cd, imm v1, imm v2, imm vd, imm upper, imm entries, imm total, imm chunk,
                       imm k}:
         for e in range(t * chunk, min(t * chunk + chunk, total)):  # this task's entries
-            if e < entries:
-                cd.unsafe_store(e, c1.unsafe_load(e) + Int32(upper))
-                vd.unsafe_store(e, tf_ldexp(v1.unsafe_load(e), k))
-            else:
-                cd.unsafe_store(e, c2.unsafe_load(e - entries))
-                vd.unsafe_store(e, tf_ldexp(v2.unsafe_load(e - entries), k))
+            sparse_augmented_entry(c1, c2, cd, v1, v2, vd, upper, entries, k, e)
 
     host_parallelize(part, tasks)
     op.own(n, n)

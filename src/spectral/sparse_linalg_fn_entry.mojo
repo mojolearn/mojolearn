@@ -43,9 +43,10 @@ matrix or a sparse one's values, and the vectors (spectral/sparse_lent.mojo `Sol
 var, then stay there, and the counts and norms are host numbers. Nothing of a solve crosses between two iterations but the
 words of its stopping test. eigs reads A so and leaves v there; w, which the small Schur form on the host makes, is a host
 field, and sigma or M sends it to the dense route, which reads A as host words. eigsh (lane w924a) reads A and leaves v there
-too; M and OPinv send it to the pencil's route, of host words, and its Lanczos hands its k vectors over the host once. svds
-reads the host: the matrix its iteration runs on, [[0, A], [A^T, 0]], is assembled there. Read on the host in every
-function: v0, lgmres' outer_v and gcrotmk's CU (short lists the host reorders between two calls), Minv and OPinv.
+too; M and OPinv send it to the pencil's route, of host words. svds reads A there, assembles the matrix its iteration runs
+on, [[0, A], [A^T, 0]], there and leaves u and vh there. A problem with sigma or M that is iterated on a sparse
+factorization (spectral/sparse_shift_solve.mojo) reads A as host words, which the factorization's ordering walks, and leaves
+v on the device where A was lent there. Read on the host in every function: v0, lgmres' outer_v and gcrotmk's CU (short lists the host reorders between two calls), Minv and OPinv.
 
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
 """
@@ -90,8 +91,7 @@ from spectral.sparse_linalg_request import (
 )
 from spectral.sparse_lent import HomeOperand, SolveMatrix, lent_home_operand, lent_largest, operand_there
 from spectral.sparse_operand import (
-    SparseOperand, sparse_largest_word, sparse_mild_exponent, sparse_operand, sparse_scaled_words, sparse_transposed,
-    sparse_unit_exponent,
+    SparseOperand, sparse_largest_word, sparse_mild_exponent, sparse_scaled_words, sparse_unit_exponent,
 )
 from x_decomp.descriptor_schema import XD_CAPABILITIES
 from x_decomp.eigh_tridiag_cells import tf_ldexp
@@ -810,15 +810,13 @@ def _singular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: F
     if 2 * ask.ncv + 1 > _I32_MAX // (m + n):
         raise Error("ValueError: mojolearn.sparse.linalg.svds: the Lanczos basis passes 2^31 - 1 elements; pass a "
             + "smaller ncv or solver='lobpcg'")
-    var op = sparse_operand(ask.address, ask.dtype, m, n, who)
-    var turned = sparse_transposed(op.csr, who)
+    var matrix = SolveMatrix[DEVICE](ask.address, ask.dtype, m, n, who)
+    var turned = matrix.turned(who)
     var kit = _kit(a)
     try:
-        svds_run[DEVICE](kit, op.csr, turned.csr, ask, solver, ask.which != 0, fields)
+        svds_run[DEVICE](kit, m, n, matrix, turned, ask, solver, ask.which != 0, fields)
     finally:
         kit.close()
-    _ = op^  # read through their addresses above
-    _ = turned^
 
 
 def _fields(operation: Int) -> FnResult:
