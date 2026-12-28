@@ -30,7 +30,7 @@ Python-free, no state. Once per call: one copy of each program's plan."""
 from core.d64_math import dcospi
 from core.d64_words import D64_INF, D64_NAN, dadd, dcanon, ddiv, deq, dexp, dlog, dmul, dsqrt64, dsub, dv, dw
 from core.device_lent import LentAnswers, device_answer_end, device_view
-from core.device_write import on_device
+from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_f5_shared import (
     F5IntPtr, F5FloatPtr, f5_addr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_mint, f5_rank_shape, f5_shape_text,
     f5_text_field,
@@ -1376,7 +1376,8 @@ def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
     """scipy.interpolate's `PPoly(c, x)(xnew, nu, extrapolate)`, one value a unit. The request: arrays 1 xnew, 2 c, 3 x;
     74 nu; 75 extrapolate (0 False, 1 True or None, 2 'periodic'); 76 how many of the values' axes come before the
     points' in the answer; 77 and 78 the dtype words of xnew and c (core/device_write.mojo `on_device`: lent on the device by
-    a session, and the values stay there). The breakpoints are checked on the host."""
+    a session, and the values stay there). A polynomial is linear in its coefficients, so complex128 ones are twice as many
+    real curves: one axis more, the last, that holds the two parts. The breakpoints are checked on the host."""
     var new_there = on_device(q[unsafe_offset=_I_LIMIT_GIVEN])
     var c_there = on_device(q[unsafe_offset=_I_ENDS])
     var where = String("mojolearn.interpolate.ppoly")
@@ -1385,6 +1386,10 @@ def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
     var shape = _shape(q, _A_LOW)
     if len(shape) < 2:
         raise Error("ValueError: Coefficients array must be at least 2-dimensional.")
+    var rank = len(shape)
+    var pairs = (q[unsafe_offset=_I_ENDS] & ~DEVICE_ARRAY_BIT) == MEMBER_C128
+    if pairs:
+        shape.append(2)
     var breaks = _shape(q, _A_HIGH)
     if len(breaks) != 1:
         raise Error("ValueError: x must be 1-dimensional")
@@ -1409,9 +1414,9 @@ def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
     var size = count * values
     var axis = q[unsafe_offset=_I_RULE]  # (a negative one counts from the end of the data's axes: c's less the powers')
     if axis < 0:
-        axis += len(shape) - 1
-    if axis < 0 or axis > len(shape) - 2:
-        raise Error("ValueError: axis=" + String(q[unsafe_offset=_I_RULE]) + " must be between 0 and " + String(len(shape) - 2))
+        axis += rank - 1
+    if axis < 0 or axis > rank - 2:
+        raise Error("ValueError: axis=" + String(q[unsafe_offset=_I_RULE]) + " must be between 0 and " + String(rank - 2))
     var before = 1
     var turned = List[Int]()
     for k in range(2, 2 + axis):  # small-loop(the axes)
@@ -1419,8 +1424,9 @@ def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
         turned.append(shape[k])
     turned.extend(asked^)
     asked = turned^
-    for k in range(2 + axis, len(shape)):  # small-loop(the axes)
+    for k in range(2 + axis, rank):  # small-loop(the axes)
         asked.append(shape[k])
+    var dtype = MEMBER_C128 if pairs else MEMBER_F64
     if len(asked) > 8:
         raise Error("ValueError: " + where + ": the answer would have " + String(len(asked)) + " axes, at most 8")
     var held = shape[0] * shape[1] * values
@@ -1431,9 +1437,9 @@ def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
     var fields = List[ResultArray]()
     var dst = 0
     if kept.there:
-        dst = kept.make(String("y"), MEMBER_F64, asked, 8 * size, 0)
+        dst = kept.make(String("y"), dtype, asked, 8 * size, 0)
     else:
-        var y = f5_field("y", MEMBER_F64, asked, False)
+        var y = f5_field("y", dtype, asked, False)
         dst = f5_addr(y)
         fields.append(y^)  # (the field's words do not move with it)
     var c = C(List[UInt64]())
