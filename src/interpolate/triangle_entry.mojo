@@ -32,7 +32,7 @@ from interpolate.piece_entry import _constants
 from interpolate.run import InterpRun
 from interpolate.triangle_cells import SLOPE_STATE
 from interpolate.words import (
-    FACET_AXES, FACET_RUN, GRID_BITS, IC_BESIDE, IC_BOXES, IC_CLOUGH, IC_CURVE, IC_FACE, IC_FACET, IC_FAN, IC_GRAPH,
+    FACET_AXES, FACET_RUN, GRID_BITS, IC_BESIDE, IC_BOXES, IC_CLOUGH, IC_CLOUGH_SLOPE, IC_CORNER_SLOPE, IC_CORNERS, IC_CURVE, IC_FACE, IC_FACET, IC_FAN, IC_GRAPH,
     IC_KEPT, IC_MIX, IC_PLACE, IC_RING, IC_SAME, IC_SLOPE_MOVE, IC_SLOPE_ROW, IC_SLOPE_SUM, IC_SLOPE_TIMES, IC_SNAP,
     IC_SPREAD, IC_TAKE, IP_BLOCK, IP_RUN, InterpArgs, ip_blocks,
 )
@@ -397,7 +397,50 @@ def fn_scattered[DEVICE: Bool](cubic: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Pt
     var kept = _Kept(a, q, points, curves, cubic, where)
     var whole = InterpArray(a, q, 3).given  # (a fit has looked at the points already)
     var asked = Asked(a, 2)
-    return _values_at[DEVICE](points, values, curves, asked, kept, whole, cubic, f[unsafe_offset=0], f[unsafe_offset=1], q[unsafe_offset=IP_P + 1], f[unsafe_offset=2], name)
+    var way = PLACES_GRADIENT if cubic and q[unsafe_offset=IP_P + 2] != 0 else PLACES_VALUES
+    return _values_at[DEVICE](points, values, curves, asked, kept, whole, cubic, f[unsafe_offset=0], f[unsafe_offset=1], q[unsafe_offset=IP_P + 1], f[unsafe_offset=2], name, way)
+
+
+def fn_corners[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """linear_nd_weights(points, xi, rescale, simplex_tolerance, simplices, neighbors, gradient): the arrays in the places of
+    linear_nd_interpolator's, no values. 0 rescale, 2 gradient; float 2 simplex_tolerance."""
+    var name = String("linear_nd_weights")
+    var where = "mojolearn.interpolate." + name
+    var points = _Points(InterpArray(a, q, 0), q[unsafe_offset=IP_P] != 0, where)
+    var kept = _Kept(a, q, points, 0, False, where)
+    var whole = InterpArray(a, q, 3).given
+    var asked = Asked(a, 2)
+    return _values_at[DEVICE](points, InterpArray(), 0, asked, kept, whole, False, 0.0, 0.0, 0, f[unsafe_offset=2], name,
+                              PLACES_CORNERS_SLOPES if q[unsafe_offset=IP_P + 2] != 0 else PLACES_CORNERS)
+
+
+#: What `_values_at` answers of the places: the values, the cubic's derivatives, the corners and weights, or those with the
+#: weights' derivatives
+comptime PLACES_VALUES = 0
+comptime PLACES_GRADIENT = 1
+comptime PLACES_CORNERS = 2
+comptime PLACES_CORNERS_SLOPES = 3
+
+
+def _corners_answer[DEVICE: Bool](mut run: InterpRun[DEVICE], mut held: LentAnswers, mut fields: FnResult, asked: Asked,
+                                  count: Int, d: Int, place_at: Int, at: Int, way: Int) raises:
+    """The corners (int64) and the weights of the `count` places at place_at, and (PLACES_CORNERS_SLOPES) the weights'
+    derivatives, answered; at: count (D + 1) (D + 2) words to make them in. The points, as given, at word 0. Waits."""
+    var corners = d + 1
+    var size = count * corners
+    var shape = asked.shape.copy()
+    shape.append(corners)
+    var rows = held.alloc(fields, 0, shape)
+    var weights = held.alloc(fields, 1, shape)
+    run.run[IC_CORNERS](size, 2, InterpArgs(place_at, at, at + size, 0, corners))
+    run.take(at, size, rows, held.there, True)
+    run.take(at + size, size, weights, held.there)
+    if way == PLACES_CORNERS_SLOPES:
+        shape.append(d)
+        var slopes = held.alloc(fields, 2, shape)
+        run.run[IC_CORNER_SLOPE](count, 6 * d * d * d, InterpArgs(place_at, 0, at + 2 * size, 0, 0, d))
+        run.take(at + 2 * size, size * d, slopes, held.there)
+    run.finish()
 
 
 def scattered_values[DEVICE: Bool](points: InterpArray, values: InterpArray, mut asked: Asked, cubic: Bool, fill: Float64,
@@ -416,8 +459,9 @@ def ip_simplex_tolerance(tolerance: Float64) raises:
 
 def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, mut asked: Asked, kept: _Kept,
                              whole: Bool, cubic: Bool, fill: Float64, tol: Float64, most: Int, tolerance: Float64,
-                             name: String) raises -> FnResult:
-    """tolerance: scipy's simplex_tolerance, how many times its 100 epsilon a point's weight may lie below 0."""
+                             name: String, way: Int = PLACES_VALUES) raises -> FnResult:
+    """tolerance: scipy's simplex_tolerance, how many times its 100 epsilon a point's weight may lie below 0. way: PLACES_*;
+    without values (PLACES_CORNERS on) curves is 0."""
     var where = "mojolearn.interpolate." + name
     asked.needed(where)
     var n = points.n
@@ -428,12 +472,34 @@ def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, 
                     + "no triangulation is kept, so a point outside the points has no nearest simplex whose plane could go on")
     asked.settle(d)
     var count = asked.count
+    var corners = way >= PLACES_CORNERS
     var fields = ip_field(String("y"))
+    if corners:
+        var names: List[String] = [String("corners"), String("weights")]
+        var dtypes: List[Int] = [FN_I64, FN_F64]
+        if way == PLACES_CORNERS_SLOPES:
+            names.append(String("slopes"))
+            dtypes.append(FN_F64)
+        fields = FnResult(names^, dtypes^)
     var held = LentAnswers(points.lent or values.lent or asked.lent() or kept.simplices.lent or kept.neighbors.lent
                            or kept.gradients.lent)
-    var dst = held.alloc(fields, 0, ip_shape(asked.shape, values.dims, 1))
-    var size = count * curves
+    var each_value = 2 if way == PLACES_GRADIENT else 1
+    var dst = 0
+    if not corners:
+        var extents = ip_shape(asked.shape, values.dims, 1)
+        if way == PLACES_GRADIENT:
+            extents.append(2)
+        dst = held.alloc(fields, 0, extents)
+    var size = count * (d + 1) * (d + 2) if corners else count * curves * each_value  # the answer's words
     if size == 0:
+        if corners:  # (no point asked for)
+            var none = asked.shape.copy()
+            none.append(d + 1)
+            _ = held.alloc(fields, 0, none)
+            _ = held.alloc(fields, 1, none)
+            if way == PLACES_CORNERS_SLOPES:
+                none.append(d)
+                _ = held.alloc(fields, 2, none)
         return fields^
     var wide = 3 + 2 * d  # the words of a point's place
     # the words of both forms: the points, their box, the values, the points asked for, the measures of the two, the places
@@ -472,6 +538,10 @@ def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, 
             run.run[IC_FACET](min(each, count - first), 80 * (2 * boxes + 8 * FACET_RUN) * (d + 1),
                               InterpArgs(sorted_at, asked_u + first * d, place_at + first * wide, box_words, n, d))
             first += each
+        if corners:
+            _corners_answer(run, held, fields, asked, count, d, place_at, out_at, way)
+            held.give(fields)
+            return fields^
         run.run[IC_MIX](count * ip_blocks(curves), 2 * (d + 1) * IP_BLOCK,
                         InterpArgs(place_at, f_at, fill_at, out_at, d + 1, 0, 0, 0, 0, 0, curves))
         run.take(out_at, size, dst, held.there)
@@ -514,7 +584,14 @@ def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, 
     run.put(lack_at, List[Float64](length=1, fill=_ON_SIMPLEX * tolerance))
     run.run[IC_PLACE](count, 60 * tried + 200, InterpArgs(u_at, v_at, tri_at, beside_at, made, asked_u, asked_v, place_at,
                                                           tried, lack_at))
-    if cubic:
+    if corners:
+        _corners_answer(run, held, fields, asked, count, d, place_at, out_at, way)
+        held.give(fields)
+        return fields^
+    if way == PLACES_GRADIENT:
+        run.run[IC_CLOUGH_SLOPE](count * curves, 260, InterpArgs(place_at, 0, tri_at, beside_at, f_at, slope_at, out_at, fill_at,
+                                                                 0, 0, curves))
+    elif cubic:
         run.run[IC_CLOUGH](size, 200, InterpArgs(place_at, 0, tri_at, beside_at, f_at, slope_at, out_at, fill_at, 0, 0, curves))
     else:
         run.run[IC_MIX](count * ip_blocks(curves), 6 * IP_BLOCK,

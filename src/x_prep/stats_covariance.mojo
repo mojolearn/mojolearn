@@ -24,6 +24,7 @@ from core.d64_words import (
     D64_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_int, dgt, dlog, dlt, dmax, dmul, dneg, dsqrt,
     dsub, dw,
 )
+from cholesky.trsm_cell import trsm_term_d64
 from x_prep.common import FP, IP, p
 from x_prep.stats_measures import _get_d, _put_d
 
@@ -154,7 +155,7 @@ def cv_solve_unit(t: Int, f: FP, q: IP):
             r = dsub(r, _get_d(f, p(q, 2) + 2 * j))
         for u in range(k):  # the coordinates found
             var i = u if upper else n - 1 - u
-            r = dsub(r, dmul(_get_d(f, y + 2 * i), _get_d(f, p(q, 3) + 2 * (i * n + j))))
+            r = trsm_term_d64(_get_d(f, p(q, 3) + 2 * (i * n + j)), _get_d(f, y + 2 * i), r)
         _put_d(f, y + 2 * j, ddiv(r, _get_d(f, p(q, 3) + 2 * (j * n + j))))
 
 

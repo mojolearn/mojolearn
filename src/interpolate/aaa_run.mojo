@@ -15,10 +15,11 @@ vectors over the root of their number, scipy's. No state."""
 from core.d64_math import dcospi, dsinpi
 from core.d64_words import D64_ZERO, dadd, ddiv, dfrom_int, dlt, dmul, dsqrt, dv, dw
 from core.z64_words import Z64, z_add, z_mul, z_of, z_size, z_sub, z_times
-from interpolate.admit import Held
+from interpolate.aaa_data import AaaData
+from interpolate.admit import Held, InterpArray
 from interpolate.run import InterpRun
 from interpolate.words import (
-    IC_AXIS, IC_STACK,
+    IC_AAA_MASK, IC_AAA_SEAT, IC_AXIS, IC_STACK,
     IC_AAA_AT, IC_AAA_ERROR, IC_AAA_LAY, IC_AAA_LENGTH, IC_AAA_RESIDUE, IC_AAA_ROOT, IC_AAA_TURN, IC_AAA_WORST, IP_RUN,
     InterpArgs,
 )
@@ -136,31 +137,28 @@ def _weights[DEVICE: Bool](mut run: InterpRun[DEVICE], room: AaaRoom, m: Int, co
     return made^
 
 
-def aaa_fitted[DEVICE: Bool](z: List[Float64], f: List[Float64], rtol: Float64, terms: Int) raises -> Aaa:
-    """The approximation of the data (pairs of words, the points all different) with at most `terms` support points."""
-    var count = len(z) // 2
+def _mask[DEVICE: Bool](run: InterpRun[DEVICE], room: AaaRoom, m: Int) raises:
+    """Which of the data count beside the m support points in the run; how many of each run of them, at `worst_at`."""
+    run.run[IC_AAA_MASK]((room.count + IP_RUN - 1) // IP_RUN, IP_RUN * (4 * m + 2),
+                         InterpArgs(0, 0, room.mask_at, 0, room.count, room.support_at, room.worst_at, m))
+
+
+def aaa_fitted[DEVICE: Bool](data: AaaData[DEVICE], rtol: Float64, terms: Int) raises -> Aaa:
+    """The approximation of the data with at most `terms` support points."""
+    var count = data.count
     var most = min(terms, count)
     var room = AaaRoom(count, most)
     var run = InterpRun[DEVICE](room.end)
-    run.put(0, z.copy())
-    run.put(room.f_at, f.copy())
-    var mask = List[Float64](length=count, fill=1.0)
-    var mean = z_of(D64_ZERO)
-    var largest = D64_ZERO
-    for i in range(count):  # admission: the mean and the largest of the data
-        var own = number_at(f, i)
-        mean = z_add(mean, own)
-        var size = z_size(own)
-        if dlt(largest, size):
-            largest = size
-    var enough = dv(dmul(dw(rtol), largest))
+    data.lay(run, 0, room.f_at)
+    var enough = dv(dmul(dw(rtol), data.largest))
     var over = ddiv(dw(1.0), dfrom_int(count))
     var made = Aaa()
     var first = List[Float64]()
-    _append(first, z_times(mean, over))
+    _append(first, z_times(data.sum, over))
     run.put(room.values_at, first^)
-    run.put(room.mask_at, mask.copy())
     var runs = (count + IP_RUN - 1) // IP_RUN
+    _mask(run, room, 0)
+    var seated = 0
     var weights = List[Float64]()
     for m in range(most + 1):  # driver-loop: over the support points (m of them)
         run.run[IC_AAA_ERROR](count, 30 + 24 * m, InterpArgs(0, room.f_at, 0, room.errors_at, count, room.support_at,
@@ -183,15 +181,12 @@ def aaa_fitted[DEVICE: Bool](z: List[Float64], f: List[Float64], rtol: Float64, 
                 break
         if m == most:
             break
-        mask[place] = 0.0
-        _append(made.points, number_at(z, place))
-        _append(made.values, number_at(f, place))
-        run.put(room.mask_at, mask.copy())
-        run.put(room.support_at, made.points.copy())
-        run.put(room.values_at, made.values.copy())
+        run.run[IC_AAA_SEAT](1, 8, InterpArgs(0, room.f_at, room.mask_at, 0, count, room.support_at, room.values_at, m, place))
+        seated = m + 1
         weights = _weights(run, room, m + 1, count - m - 1)
         run.put(room.weights_at, weights.copy())
-    run.finish()
+    made.points = run.values(room.support_at, 2 * seated)  # (each waits: the data's words are read by then)
+    made.values = run.values(room.values_at, 2 * seated)
     _keep_weighted(made, weights)
     return made^
 
@@ -210,26 +205,20 @@ def _keep_weighted(mut made: Aaa, weights: List[Float64]):
     made.values = values^
 
 
-def aaa_weights_again[DEVICE: Bool](z: List[Float64], f: List[Float64], points: List[Float64],
+def aaa_weights_again[DEVICE: Bool](data: AaaData[DEVICE], points: List[Float64],
                                     values: List[Float64]) raises -> List[Float64]:
     """The weights of given support points: the least squares over the data that are none of them."""
-    var count = len(z) // 2
     var m = len(points) // 2
-    var room = AaaRoom(count, m)
+    var room = AaaRoom(data.count, m)
     var run = InterpRun[DEVICE](room.end)
-    var mask = List[Float64](length=count, fill=1.0)
-    var counted = count
-    for i in range(count):  # admission: which of the data are support points
-        for j in range(m):
-            if z[2 * i] == points[2 * j] and z[2 * i + 1] == points[2 * j + 1]:
-                mask[i] = 0.0
-        if mask[i] == 0.0:
-            counted -= 1
-    run.put(0, z.copy())
-    run.put(room.f_at, f.copy())
-    run.put(room.mask_at, mask^)
+    data.lay(run, 0, room.f_at)
     run.put(room.support_at, points.copy())
     run.put(room.values_at, values.copy())
+    _mask(run, room, m)
+    var parts = run.values(room.worst_at, (data.count + IP_RUN - 1) // IP_RUN)
+    var counted = 0
+    for r in range(len(parts)):  # small-loop(one word a run)
+        counted += Int(parts[r])
     var made = _weights(run, room, m, counted)
     run.finish()
     return made^
@@ -367,24 +356,26 @@ def zeros_of_fractions[DEVICE: Bool](places: List[Float64], above: List[Float64]
     return made^
 
 
-def residues_at[DEVICE: Bool](poles: List[Float64], z: List[Float64], points: List[Float64], values: List[Float64],
+def residues_at[DEVICE: Bool](poles: List[Float64], z: InterpArray, points: List[Float64], values: List[Float64],
                               weights: List[Float64]) raises -> List[Float64]:
-    """Of each pole four numbers: the residue, the distance to the nearest of the points z, and the nearest support point."""
+    """Of each pole four numbers: the residue, the distance to the nearest of the points z (pairs of words, where they lie), and
+    the nearest support point."""
     var count = len(poles) // 2
     var m = len(points) // 2
     if count == 0:
         return List[Float64]()
+    var near = z.count() // 2
     var z_at = 2 * count
-    var support_at = z_at + len(z)
+    var support_at = z_at + 2 * near
     var values_at = support_at + 2 * m
     var weights_at = values_at + 2 * m
     var out_at = weights_at + 2 * m
     var run = InterpRun[DEVICE](out_at + 4 * count)
     run.put(0, poles.copy())
-    run.put(z_at, z.copy())
+    run.load(z_at, z.address, 2 * near, z.lent)
     run.put(support_at, points.copy())
     run.put(values_at, values.copy())
     run.put(weights_at, weights.copy())
-    run.run[IC_AAA_RESIDUE](count, 40 * m + 12 * (len(z) // 2),
-                            InterpArgs(0, z_at, 0, out_at, len(z) // 2, support_at, values_at, m, weights_at))
+    run.run[IC_AAA_RESIDUE](count, 40 * m + 12 * near,
+                            InterpArgs(0, z_at, 0, out_at, near, support_at, values_at, m, weights_at))
     return run.values(out_at, 4 * count)
