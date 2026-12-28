@@ -47,7 +47,7 @@ MEMBER_OP_NEW parameters (70 Float64 words; words 33 on: MANIFOLD_PARAM_COUNT):
       the first read (`_export_notices`: the notice is tied to the fit and
       answered once, so nothing an import does can bring it back, and no
       other state pays for a reset)
-  [24 .. 26] 'random' / 'pca': the 'identical' x_decomp image's capability,
+  [24 .. 26] 'random' / 'pca' / an array: the 'identical' x_decomp image's capability,
       ordered-LLE and key words (its entry is `route.second`); [27 .. 29]
       the default mode's x_decomp image (its entry is `route.third`), the
       two images the door's `_umap_initial` runs the start on
@@ -152,7 +152,7 @@ from x_ann.mani_umap_run import (
 )
 from std.memory import bitcast
 from x_decomp.mani_kit_run import MRun, MImage
-from umap.mani_umap_init_run import umap_random_start_run, umap_pca_start_run
+from umap.mani_umap_init_run import umap_array_start_run, umap_random_start_run, umap_pca_start_run
 from core.member_abi import (
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_HOME_DEVICE, MEMBER_I32, MEMBER_I64,
     MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES, MEMBER_F64, MEMBER_HOME_HOST,
@@ -658,8 +658,9 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
     'spectral'; 'random' / 'pca' run the start on the two x_decomp images
     (`route.second` the 'identical' one, `route.third` the default mode's)
     into `words` (the door's `mk_out2` host copy) and answer its address; an
-    array is the pinned matrix, after the door's shape refusal and finite
-    test (lane mf-nbr6). `x_word`: the host rows of the fit (pca reads them;
+    array, after the door's shape refusal and finite test, runs there too:
+    each of its components is rescaled onto [0, 10] (umap-learn's rule;
+    `umap_array_start_run`). `x_word`: the host rows of the fit (pca reads them;
     a resident fit never runs pca, `_store`).
 
     'multi_component' (lane umap-optin-1): `MF_START_COMPONENTS`, after the
@@ -676,6 +677,7 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
     var code = Int(slot[].params[MF_INIT_WORD])
     if code == MANIFOLD_INIT_SPECTRAL:
         return 0
+    var given = 0  # the array's address, for the array start alone
     if code == MANIFOLD_INIT_ARRAY:
         var address = Int(slot[].params[MF_INIT_WORD + 1])
         var rows = Int(slot[].params[MF_INIT_WORD + 2])
@@ -694,12 +696,12 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
             raise refusal^
         if (call[].flags & MANIFOLD_FIT_CHECKED) == 0:  # else the caller tested it, at the old door's place
             umap_check_init_finite(address, rows * cols)
-        return address
+        given = address
     if code == MANIFOLD_INIT_COMPONENTS:
         umap_check_spectral_samples(False, n, nc)
         return MF_START_COMPONENTS
     if not call[].route.has_second or not call[].route.has_third:
-        raise Error("member ABI: a UMAP member's random or pca start needs the route's x_decomp images "
+        raise Error("member ABI: a UMAP member's random, pca or array start needs the route's x_decomp images "
             + "(second, third)")
     ref w = slot[].params
     var seed_word = _exact(slot, 2) & 0xFFFFFFFF
@@ -710,6 +712,8 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
         var start = -1
         if code == MANIFOLD_INIT_RANDOM:
             start = umap_random_start_run(run, k, n, nc, seed_word)
+        elif code == MANIFOLD_INIT_ARRAY:
+            start = umap_array_start_run(run, k, given, n, nc)
         else:
             var hk = run.image(MImage(call[].route.third, Int(w[MF_INIT_WORD + 9]), Int(w[MF_INIT_WORD + 7]),
                 w[MF_INIT_WORD + 8] != 0.0, -1))

@@ -1,0 +1,12 @@
+diff --git a/cluster/kmeans_member.mojo b/cluster/kmeans_member.mojo
+--- a/cluster/kmeans_member.mojo
++++ b/cluster/kmeans_member.mojo
+@@ -492,7 +492,7 @@
+         weights, rows, slot[].features, k, weight_count, slot[].metric, _test_x(call, fold), handle, fold)
+     var result = driver.score(request)
+     _refuse(result.finite, result.range_error, fold)
+-    call[].value = -result.inertia
++    call[].value = -2.0 * result.inertia  # SABOTAGE cov-c7-kmeans-score-doubled: every squared distance counted twice
+
+
+ def _export(slot: _Slot, call: _Call) raises:
