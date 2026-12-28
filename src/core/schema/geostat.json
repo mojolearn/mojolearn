@@ -211,7 +211,7 @@
         {"name": "exact_values", "type": "truthy", "default": true, "pack": {"word": 6}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "Whether the estimate honours the data at the data points."},
         {"name": "pseudo_inv_type", "type": "enum", "default": "pinv", "pack": {"word": 36}, "spellings": {"pinv": 0, "pinvh": 1},
-         "enum_text": "ValueError: pseudo inv type not valid: {value}",
+         "enum_text": "ValueError: pseudo inv type not valid: {str}",
          "kind_texts": ["ValueError: pseudo inv type not valid: {repr}", "ValueError: pseudo inv type not valid: {repr}", "ValueError: pseudo inv type not valid: {repr}", "", "ValueError: pseudo inv type not valid: None"],
          "stage": "construct", "value": "str", "doc": "'pinv' or 'pinvh', read with pseudo_inv. The kriging system is symmetric, so the two name one matrix; it is made from the system's eigendecomposition."}
       ],
@@ -371,7 +371,7 @@
         {"name": "exact_values", "type": "truthy", "default": true, "pack": {"word": 6}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "Whether the estimate honours the data at the data points."},
         {"name": "pseudo_inv_type", "type": "enum", "default": "pinv", "pack": {"word": 36}, "spellings": {"pinv": 0, "pinvh": 1},
-         "enum_text": "ValueError: pseudo inv type not valid: {value}",
+         "enum_text": "ValueError: pseudo inv type not valid: {str}",
          "kind_texts": ["ValueError: pseudo inv type not valid: {repr}", "ValueError: pseudo inv type not valid: {repr}", "ValueError: pseudo inv type not valid: {repr}", "", "ValueError: pseudo inv type not valid: None"],
          "stage": "construct", "value": "str", "doc": "'pinv' or 'pinvh', read with pseudo_inv. The kriging system is symmetric, so the two name one matrix; it is made from the system's eigendecomposition."}
       ],
@@ -554,7 +554,7 @@
         {"name": "exact_values", "type": "truthy", "default": true, "pack": {"word": 6}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "Whether the estimate honours the data at the data points."},
         {"name": "pseudo_inv_type", "type": "enum", "default": "pinv", "pack": {"word": 36}, "spellings": {"pinv": 0, "pinvh": 1},
-         "enum_text": "ValueError: pseudo inv type not valid: {value}",
+         "enum_text": "ValueError: pseudo inv type not valid: {str}",
          "kind_texts": ["ValueError: pseudo inv type not valid: {repr}", "ValueError: pseudo inv type not valid: {repr}", "ValueError: pseudo inv type not valid: {repr}", "", "ValueError: pseudo inv type not valid: None"],
          "stage": "construct", "value": "str", "doc": "'pinv' or 'pinvh', read with pseudo_inv. The kriging system is symmetric, so the two name one matrix; it is made from the system's eigendecomposition."}
       ],
@@ -723,7 +723,7 @@
         {"name": "exact_values", "type": "truthy", "default": true, "pack": {"word": 6}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "Whether the estimate honours the data at the data points."},
         {"name": "pseudo_inv_type", "type": "enum", "default": "pinv", "pack": {"word": 36}, "spellings": {"pinv": 0, "pinvh": 1},
-         "enum_text": "ValueError: pseudo inv type not valid: {value}",
+         "enum_text": "ValueError: pseudo inv type not valid: {str}",
          "kind_texts": ["ValueError: pseudo inv type not valid: {repr}", "ValueError: pseudo inv type not valid: {repr}", "ValueError: pseudo inv type not valid: {repr}", "", "ValueError: pseudo inv type not valid: None"],
          "stage": "construct", "value": "str", "doc": "'pinv' or 'pinvh', read with pseudo_inv. The kriging system is symmetric, so the two name one matrix; it is made from the system's eigendecomposition."}
       ],
