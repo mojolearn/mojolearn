@@ -66,8 +66,7 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS:
                            `n_rows < n_cols`): the transposed single-panel
                            QR, the Jacobi of `R'` with `wide_rotation` at 64
                            sweeps and 1e-6, and the stored reflectors
-                           applied to its basis in reverse order. No range
-                           scale, as the device takes none there.
+                           applied to its basis in reverse order.
   `host_pca_fit_full`      `pca_fit_full`, `svd_full.mojo:417`:
                            `pca_full_validate`, `column_mean_kernel`, the
                            unfused `shift_columns_kernel` at `sign = -1`, the
@@ -459,17 +458,17 @@ def host_pca_fit_full(
     var count = min(n_rows, n_cols)  # the singular values, and the basis' columns
     var vecs32: List[Float32]
     var singular = List[Float32]()
+    # the device's power-of-two range scale (x_decomp/eigh_scale.mojo)
+    var fac = host_es_scale_ptr(F32Ptr(unsafe_from_address=Int(centered.unsafe_ptr())), n_rows * n_cols)
     if n_rows < n_cols:
         vecs32 = _host_wide_basis(centered, n_rows, n_cols, singular)
     else:
-        # the device's power-of-two range scale (x_decomp/eigh_scale.mojo)
-        var fac = host_es_scale_ptr(F32Ptr(unsafe_from_address=Int(centered.unsafe_ptr())), n_rows * n_cols)
         var r = host_qr_factor(centered, n_rows, n_cols)
         var svd = host_one_sided_jacobi_svd(r, n_cols, JACOBI_SWEEPS, Float32(JACOBI_TOL))
-        host_es_unscale(svd.s, fac)
         _converged_or_refuse(svd, n_cols, JACOBI_SWEEPS, Float32(JACOBI_TOL))
         singular = svd.s.copy()
         vecs32 = svd.v.copy()
+    host_es_unscale(singular, fac)
     host_sign_flip(vecs32, n_cols, count)
     var denom = Float64(n_rows - 1)
     var diag = List[Float64]()

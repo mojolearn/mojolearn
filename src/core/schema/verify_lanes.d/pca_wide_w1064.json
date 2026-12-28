@@ -13,6 +13,12 @@
    "estimator": "PCA", "construct": {"n_components": 1, "svd_solver": "full"},
    "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 3], "data": [1, 2, 2, -1, -2, -2]}]},
    "expect_attributes": [{"of": "components_", "values": [0.3333333333, 0.6666666667, 0.6666666667], "tolerance": 1e-6, "dtype": "F32", "shape": [1, 3]},
-                         {"of": "explained_variance_", "values": [18.0], "tolerance": 2e-5, "dtype": "F32", "shape": [1]}]}
+                         {"of": "explained_variance_", "values": [18.0], "tolerance": 2e-5, "dtype": "F32", "shape": [1]}]},
+  {"lane": "identity.w1064.pca-full-wide-tiny", "profile": "identity",
+   "note": "PCA(n_components=1, svd_solver='full') of (1, 2, 2) and (-1, -2, -2) over 2^70, whose squares are below every float32 number: the direction is that of the numbers themselves. Fault arm w1064-wide-reflector-halved: three equal shares are lost, WRONG.",
+   "expect_source": "worked by hand: 2^-70 = 8.470329472543003e-22; the rows differ along (1, 2, 2) alone, at any scale: (1, 2, 2) / 3",
+   "estimator": "PCA", "construct": {"n_components": 1, "svd_solver": "full"},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 3], "data": [8.470329472543003e-22, 1.6940658945086007e-21, 1.6940658945086007e-21, -8.470329472543003e-22, -1.6940658945086007e-21, -1.6940658945086007e-21]}]},
+   "expect_attributes": [{"of": "components_", "values": [0.3333333333, 0.6666666667, 0.6666666667], "tolerance": 1e-6, "dtype": "F32", "shape": [1, 3]}]}
  ]
 }
