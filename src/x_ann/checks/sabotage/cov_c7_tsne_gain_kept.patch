@@ -1,0 +1,24 @@
+diff --git a/x_ann/tsne_core.mojo b/x_ann/tsne_core.mojo
+--- a/x_ann/tsne_core.mojo
++++ b/x_ann/tsne_core.mojo
+@@ -505,7 +505,7 @@
+     if ftz(identical_mul(upd, grad)) < Float32(0.0):
+         gain = ftz(gain + Float32(0.2))
+     else:
+-        gain = ftz(identical_mul(gain, Float32(0.8)))
++        gain = ftz(identical_mul(gain, Float32(1.0)))  # SABOTAGE cov-c7-tsne-gain-kept: a step along the last one keeps its gain
+     if gain < Float32(0.01):
+         gain = Float32(0.01)
+     grad = ftz(identical_mul(grad, gain))
+diff --git a/x_ann/tsne_device.mojo b/x_ann/tsne_device.mojo
+--- a/x_ann/tsne_device.mojo
++++ b/x_ann/tsne_device.mojo
+@@ -651,7 +651,7 @@
+     if ftz(identical_mul(upd, grad)) < Float32(0.0):
+         gain = ftz(gain + Float32(0.2))
+     else:
+-        gain = ftz(identical_mul(gain, Float32(0.8)))
++        gain = ftz(identical_mul(gain, Float32(1.0)))  # SABOTAGE cov-c7-tsne-gain-kept: the device's other form
+     if gain < Float32(0.01):
+         gain = Float32(0.01)
+     grad = ftz(identical_mul(grad, gain))
