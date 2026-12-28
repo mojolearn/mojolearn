@@ -138,7 +138,7 @@
           "note": "Lane AUDIT-WARD (2026-12-06, the orchestrator's decision on LINKAGE-WARD's A1): prediction_data=True where predict has no rule is refused AT FIT, after the exact-bool check, in core's words (cluster/cfb_agglo_run.mojo AGGLO_PREDICTION_DATA_RULE_TEXT, raised by `agglo_check_prediction_data` in both Python doors; this refuse_when on the C / Mojo path). Before: accepted, the fit kept no rows and predict / save refused.",
           "stage": "fit_xy",
           "value": "bool",
-          "doc": "Keep a copy of the training rows so that `predict` and `save` work. Only with linkage='single' and the 'euclidean' or 'l2' metric; any other setting with prediction_data=True is refused at fit."
+          "doc": "Keep a copy of the training rows so that `predict` works. Only with linkage='single' and the 'euclidean' or 'l2' metric; any other setting with prediction_data=True is refused at fit."
         },
         {
           "name": "n_clusters",

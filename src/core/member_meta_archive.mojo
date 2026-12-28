@@ -468,9 +468,17 @@ def meta_model_file_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: I
     `meta_model_save_into` and a reader that wants the bytes themselves (core/model_sha256.mojo, audit deleted-api-audit
     P2). Either form holds a RandomStream given as a seed, at its position (lane w784: it held the last fit's integer
     alone, so the loaded estimator's next fits were all the last one again). The record's kept save bytes are neither read
-    nor dropped. Once per ask."""
+    nor dropped. Once per ask.
+    A FIT ITS CLASS'S OWN FORMAT HAS NO PLACE FOR (a GaussianMixture of tied, diagonal or spherical covariances or of an
+    option its format does not hold, an AgglomerativeClustering of any linkage and metric, a clustering without
+    prediction data) is saved as this file's walk, which holds every word of any member: scikit-learn's pickled model
+    holds such a fit too. The class's own format is asked first, so every fit it holds keeps it."""
     if not _walk_file(plan, record):
-        return archive_model_save_seeded(plan, record, state, _seed_streams(record))
+        try:
+            return archive_model_save_seeded(plan, record, state, _seed_streams(record))
+        except error:
+            if not archive_walk_serves(String(error), record):
+                raise error^
     return meta_archive_save(plan, record, state, True, True)
 
 
@@ -1257,6 +1265,14 @@ def archive_save_settings_refused(words: String, record: MemberSchemaRecord) -> 
     if words.startswith("ValueError: mojolearn: save does not store a model fitted on a fingerprint kernel ('tanimoto', "):
         return _fingerprint_setting(record, String("kernel"))
     return False
+
+
+def archive_walk_serves(words: String, record: MemberSchemaRecord) -> Bool:
+    """Whether a save its class's own format refused in `words` is written as the state's walk (`meta_model_file_bytes`):
+    a refusal of the fit's settings (`archive_save_settings_refused`). Not a class without a model file (AttributeError),
+    nor a fingerprint metric or kernel, whose rows the walk by index does not hold. Once per refused save."""
+    return (archive_save_settings_refused(words, record) and not words.startswith("AttributeError:")
+            and words.find(" fitted on a fingerprint ") < 0)
 
 
 def _fingerprint_setting(record: MemberSchemaRecord, param: String) -> Bool:
