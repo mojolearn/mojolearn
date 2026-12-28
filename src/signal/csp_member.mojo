@@ -288,7 +288,7 @@ def _fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     swap(slot[].eigenvalues, fitted.eigenvalues)  # the cleared state takes the fit (no copy); `fitted` stays destructible
     swap(slot[].evokeds, fitted.evokeds)  # the cleared state takes the fit (no copy); `fitted` stays destructible
     if fitted.told.cut > 0:
-        member_notice_add(slot[].notices, MEMBER_NOTICE_MAX_ITER_REACHED, Float64(XD_STEPS))
+        member_notice_add(slot[].notices, MEMBER_NOTICE_MAX_ITER_REACHED, Float64(XD_STEPS), 1.0)
     if fitted.told.rose > 0:
         member_notice_add(slot[].notices, MEMBER_NOTICE_MCD_ROSE, Float64(fitted.told.rose))
     slot[].fitted = True

@@ -1511,8 +1511,8 @@ def _query_nmf_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
     var width = d if inverse else nc
     if inverse:
         if (call[].route.flags & XDECOMP_ROUTE_NMF_INVERSE) == 0:
-            raise Error("NotImplementedError: mojolearn NMF: this build of _mojolearn_x_decomp does not export "
-                        + "x_decomp_nmf_inverse; rebuild it with bindings/build_x_decomp.sh")
+            raise Error("NotImplementedError: mojolearn NMF: the installed library does not hold "
+                        + "inverse_transform; reinstall Mojolearn")
         decomp_gemm_check(call[].x.cols, nc)
     else:
         nmf_check_features(call[].x.cols, d)

@@ -2586,10 +2586,10 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         # Mojolearn's keyword-only probabilities (8) and position_weight (9, one value per position)
         var is_ce = op == _SOP_CROSS_ENTROPY
         if is_ce and not a.nil(3):
-            raise Error("TypeError: cross_entropy: size_average= is REFUSED BY NAME -- torch's own deprecated alias "
-                        + "for `reduction`; give reduction")
+            raise Error("TypeError: cross_entropy: size_average= is not supported: PyTorch deprecated it in "
+                        + "favor of `reduction`; give reduction")
         if is_ce and not a.nil(5):
-            raise Error("TypeError: cross_entropy: reduce= is REFUSED BY NAME -- torch's own deprecated alias for "
+            raise Error("TypeError: cross_entropy: reduce= is not supported: PyTorch deprecated it in favor of "
                         + "`reduction`; give reduction")
         # lane w642 (N4): huber_loss takes torch's order (input, target, reduction, delta, weight): reduction at 2 as
         # the other losses, delta 3, weight 4

@@ -982,20 +982,14 @@ def _check_f32(arr: _Arrays, i: Int, j: Int, name: String, where: String) raises
     _refuse_mixed(arr, i, where)
     var code = arr.dtype(i)
     if code == 6 or code == 7:
-        raise Error("NotImplementedError: mojolearn." + where + ": MIXED PRECISION IS NOT COVERED. Every buffer on this "
-            + "surface is float32 and there is no float16 or "
-            + "bfloat16 anywhere in the two profiles: no master-weight copy, no loss scaler, no autocast, and no gated "
-            + "measurement of what a half-precision accumulation would do to the bits. A float16 array is REFUSED BY NAME "
-            + "here rather than upcast, because upcasting it silently would answer a question about float32 and label it "
-            + "as an answer about float16.")
+        raise Error("NotImplementedError: mojolearn." + where + ": float16 and bfloat16 arrays are not supported here. "
+            + "Convert the array to float32.")
     if code != MEMBER_F32:
         raise Error("TypeError: mojolearn." + where + ": " + name + "[" + String(j) + "] has dtype " + member_dtype_name(code)
-            + "; this surface is float32 only and refuses rather than casts, because a cast changes which "
-            + "arithmetic answered and leaves the label unchanged. Pass float32 arrays")
+            + "; pass float32 arrays")
     if arr.elements(i) < 1:
         raise Error("ValueError: mojolearn." + where + ": " + name + "[" + String(j) + "] is empty, shape "
-            + _shape_text(arr, i) + "; an empty tensor is REFUSED and not skipped -- the clip would fold a zero-length "
-            + "GEMM. Leave empty tensors out of the list")
+            + _shape_text(arr, i) + "; leave empty tensors out of the list")
 
 
 # ---------------------------------------------------------------- results
