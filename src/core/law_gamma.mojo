@@ -17,10 +17,9 @@ from core.law_codes import (
 from core.law_words import (
     _E_300, _FOUR, _PEARSON_NORMAL, _PEARSON_REACH, _PEARSON_SERIES, _SIX, _THREE, _THREE_TENTHS, _TWENTY, _rate,
 )
-from core.special_d64 import sd_log1p, sd_ndtr, sd_ndtri
+from core.special_d64 import sd_log1p, sd_ndtr_held, sd_ndtri
 from core.tails_d64 import (
-    d_gamma_inv_of, d_gamma_side, d_gamma_side_or_log, d_gamma_temme_arm, d_gamma_temme_at, d_log_gamma_tail_of, d_log_gamma_temme_at,
-    d_log_ndtr,
+    d_gamma_inv_of, d_gamma_side, d_gamma_side_or_log, d_gamma_temme_at, d_log_gamma_tail_of, d_log_gamma_temme_at, d_log_ndtr,
 )
 
 
@@ -84,7 +83,7 @@ def _gamma_tail_side[DIST: Int](x: D64, s1: D64, s2: D64, upper: Bool) -> D64:
     var high = _gamma_falls[DIST](s1, s2) != upper  # the gamma law's upper tail is the one asked for
     comptime if DIST == LAW_PEARSON3:
         if dlt(dabs(s1), _PEARSON_NORMAL):
-            return sd_ndtr(dneg(x) if upper else x)
+            return sd_ndtr_held(dneg(x) if upper else x)
     var a = _law_gamma_shape[DIST](s1)
     comptime if DIST == LAW_PEARSON3:
         var off = dmul(D64_HALF, dmul(s1, x))  # y = a (1 + off)
@@ -133,20 +132,19 @@ def _gamma_own_log[DIST: Int](x: D64, s1: D64, s2: D64, upper: Bool) -> D64:
 @always_inline
 def _gamma_tail_far[DIST: Int](x: D64, s1: D64, s2: D64, upper: Bool, far: Bool) -> D64:
     """pearson3 IN AN APPLE KERNEL (lane w961; core/contin_d64.mojo's module note, ONE SITE): `_gamma_tail_side` (far False), or
-    for `far` `_gamma_own_log`, the logarithm of that tail where it has left the float64 range, at ONE site of the gamma law
-    and one of its expansion at a small skew (`d_gamma_side_or_log`, `d_gamma_temme_arm`). A censored fit reads both of a
-    row; its kernel held the incomplete gamma function twice and Temme's expansion four times (725,000 instructions). The
-    statements of the two functions, `far` choosing the word of each."""
+    for `far` `_gamma_own_log`, the logarithm of that tail where it has left the float64 range, at ONE site of the gamma law,
+    the point given by its offset from the mean at a small skew (`d_gamma_side_or_log`'s `given`; audit w982a: that was a second
+    site of Temme's expansion). A censored fit reads both of a row; its kernel held the incomplete gamma function twice and Temme's
+    expansion four times (725,000 instructions). The statements of the two functions, `far` choosing the word of each."""
     comptime assert DIST == LAW_PEARSON3, "a law whose far logarithm is read with its tail"
     var high = _gamma_falls[DIST](s1, s2) != upper
     if dlt(dabs(s1), _PEARSON_NORMAL):
         var z = dneg(x) if upper else x
-        return d_log_ndtr(z) if far else sd_ndtr(z)
+        return d_log_ndtr(z) if far else sd_ndtr_held(z)
     var a = _law_gamma_shape[DIST](s1)
     var off = dmul(D64_HALF, dmul(s1, x))  # y = a (1 + off)
-    if dgt(a, _TWENTY) and dlt(dabs(off), _THREE_TENTHS):
-        return d_gamma_temme_arm(a, off, high, far)
-    return d_gamma_side_or_log(a, _gamma_value[DIST](x, s1, s2), high, far)
+    var given = dgt(a, _TWENTY) and dlt(dabs(off), _THREE_TENTHS)
+    return d_gamma_side_or_log(a, _gamma_value[DIST](x, s1, s2), high, far, given, off)
 
 
 @always_inline

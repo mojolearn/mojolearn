@@ -1,10 +1,10 @@
 diff --git a/core/law_gamma.mojo b/core/law_gamma.mojo
 --- a/core/law_gamma.mojo
 +++ b/core/law_gamma.mojo
-@@ -880,5 +880,5 @@
-     if dgt(a, _TWENTY) and dlt(dabs(off), _THREE_TENTHS):
-         return d_gamma_temme_arm(a, off, high, far)
--    return d_gamma_side_or_log(a, _gamma_value[DIST](x, s1, s2), high, far)
-+    return d_gamma_side_or_log(a, _gamma_value[DIST](x, s1, s2), high, False)  # SABOTAGE w961-pearson-far-site: pearson3's tail for its far logarithm (`_gamma_tail_far`)
+@@ -145,5 +145,5 @@ def _gamma_tail_far[DIST: Int](x: D64, s1: D64, s2: D64, upper: Bool, far: Bool)
+     var off = dmul(D64_HALF, dmul(s1, x))  # y = a (1 + off)
+     var given = dgt(a, _TWENTY) and dlt(dabs(off), _THREE_TENTHS)
+-    return d_gamma_side_or_log(a, _gamma_value[DIST](x, s1, s2), high, far, given, off)
++    return d_gamma_side_or_log(a, _gamma_value[DIST](x, s1, s2), high, False, given, off)  # SABOTAGE w961-pearson-far-site: pearson3's tail for its far logarithm (`_gamma_tail_far`)
 
 
