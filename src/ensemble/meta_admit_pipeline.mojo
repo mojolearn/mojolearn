@@ -268,10 +268,6 @@ def meta_pipe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
     `_fit_pipe`, `_pipe_step_codes`)."""
     var fit = MetaAdmitFit()
     var marks = Int(entry[].plan.params[META_PARAM_KIND_RENEW])
-    if (marks & META_PARAM_RENEW_TEXTS) != 0:
-        if y.given() and (y.dtype & 255) == MEMBER_LABELS_TEXT:
-            meta_admit_encode(y, entry[].record.name, fit)  # (the steps are handed the codes: `pipe_fit_check`)
-        return fit^
     if (marks & META_PARAM_RENEW_FROZEN_Y) != 0:
         meta_state_pipe_own(entry[].state, List[Int32](), 0)  # (an earlier fit's)
     if (marks & META_PARAM_RENEW_FROZEN) != 0 and _pipe_frozen_renew(
@@ -279,6 +275,9 @@ def meta_pipe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
         return fit^
     var numbers = (marks & META_PARAM_RENEW_LABELS) != 0
     var semi = (marks & META_PARAM_RENEW_SEMI) != 0
+    if (marks & META_PARAM_RENEW_TEXTS) != 0 and y.given() and (y.dtype & 255) == MEMBER_LABELS_TEXT:
+        meta_admit_encode(y, entry[].record.name, fit)  # (the steps are handed the codes: `pipe_fit_check`)
+        return fit^
     if not (numbers or semi):
         return fit^  # (no step reads y as numbers: the C owner's fit encodes the labels)
     var values = List[Float32]()

@@ -786,7 +786,6 @@ def union_transform_held[texts: Bool](plans: List[MemberPlan], masks: List[Int],
         _ = len(weighted)
         offset += k
     _ = len(blocks.outs)  # read by the placements above
-    _ = len(own)
     call.out_cols = total
 
 
