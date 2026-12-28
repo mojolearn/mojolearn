@@ -5,5 +5,17 @@
    "expect": {"values": [3.0, 8.0], "atol": 1e-6},
    "estimator": "DARTRegressor", "construct": {"n_estimators": 1, "learning_rate": 0.5, "min_child_samples": 1, "num_leaves": 131072, "random_state": 0}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 0, 1, 1]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0, 1, 10, 11]}]},
-             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0, 1]}]}]}
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0, 1]}]}]},
+  {"lane": "identity.w1060.catboost-text-labels", "old_case": "lane w1060: a CatBoost classifier whose class_names are strings", "profile": "identity",
+   "note": "A CatBoost JSON classifier of one split at 1.5 with the leaves -2 and 3, scale 1 and bias 0, trained on the labels 'no' and 'yes'. By hand: 0 is not above 1.5, the margin -2; 2 is, the margin 3. The two text labels are its classes. Fault arm w1060-catboost-text-labels-lost: text labels are refused, and the model with them: REFUSED.",
+   "expect": {"values": [-2.0, 3.0], "atol": 0},
+   "expect_attributes": [{"of": "n_classes_", "values": [2], "tolerance": 0, "dtype": "I64", "shape": []}],
+   "estimator": "ImportedTreeModel", "construct": {"model_str": "{\"features_info\":{\"float_features\":[{\"feature_index\":0,\"flat_feature_index\":0,\"feature_id\":\"x\",\"borders\":[1.5],\"has_nans\":false,\"nan_value_treatment\":\"AsFalse\"}]},\"model_info\":{\"class_params\":{\"class_names\":[\"no\",\"yes\"]},\"params\":{\"loss_function\":{\"type\":\"Logloss\",\"params\":{}}}},\"scale_and_bias\":[1,[0]],\"oblivious_trees\":[{\"leaf_weights\":[3,1],\"leaf_values\":[-2,3],\"splits\":[{\"float_feature_index\":0,\"border\":1.5,\"split_type\":\"FloatFeature\",\"split_index\":0}]}]}"}, "fit": false,
+   "calls": [{"method": "predict", "digest": true, "keywords": {"output_margin": true}, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0, 2]}]}]},
+  {"lane": "identity.w1060.catboost-real-labels", "old_case": "lane w1060: a CatBoost classifier whose class_names are numbers, one of them not an integer", "profile": "identity",
+   "note": "The same tree trained on the labels 0.25 and 1: classes_ are the two numbers as float64, as the file spells them. Fault arm w1060-catboost-real-labels-as-integers: their bits are read as integers: WRONG.",
+   "expect": {"values": [-2.0, 3.0], "atol": 0},
+   "expect_attributes": [{"of": "classes_", "values": [0.25, 1.0], "tolerance": 0, "dtype": "F64", "shape": [2]}],
+   "estimator": "ImportedTreeModel", "construct": {"model_str": "{\"features_info\":{\"float_features\":[{\"feature_index\":0,\"flat_feature_index\":0,\"feature_id\":\"x\",\"borders\":[1.5],\"has_nans\":false,\"nan_value_treatment\":\"AsFalse\"}]},\"model_info\":{\"class_params\":{\"class_names\":[0.25,1]},\"params\":{\"loss_function\":{\"type\":\"Logloss\",\"params\":{}}}},\"scale_and_bias\":[1,[0]],\"oblivious_trees\":[{\"leaf_weights\":[3,1],\"leaf_values\":[-2,3],\"splits\":[{\"float_feature_index\":0,\"border\":1.5,\"split_type\":\"FloatFeature\",\"split_index\":0}]}]}"}, "fit": false,
+   "calls": [{"method": "predict", "digest": true, "keywords": {"output_margin": true}, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0, 2]}]}]}
  ]}

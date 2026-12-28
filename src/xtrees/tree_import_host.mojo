@@ -108,7 +108,8 @@ def import_feature_names(handle: Int) raises -> List[String]:
 
 def import_class_labels(handle: Int, mut text: Bool) raises -> List[Int64]:
     """The class labels the model file stores (lane cxb-catboost; CatBoost only), empty for the labels
-    0 .. n_classes - 1; `text` is set when they are strings or non-integral numbers (then the list is empty)."""
+    0 .. n_classes - 1; `text` is set when they are strings (then the list is empty) or numbers of which one is not an
+    integer (then the list holds their float64 bits)."""
     var lease = import_lease(handle)
     var labels = lease[].class_labels.copy()
     text = lease[].class_labels_text

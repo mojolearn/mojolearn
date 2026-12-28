@@ -1,0 +1,12 @@
+diff --git a/xtrees/import_member.mojo b/xtrees/import_member.mojo
+--- a/xtrees/import_member.mojo
++++ b/xtrees/import_member.mojo
+@@ -428,7 +428,7 @@
+         # classes_ (lane parity-classic2): the labels 0 .. n_classes_ - 1 of a classifier objective; a regressor
+         # objective has no such attribute (the door pops it), refused in Python's words
+         call[].out_cols = 1
+         if len(slot[].label_texts) > 0:
+             # a CatBoost classifier's string labels, each NUL-ended (core/member_host_make.mojo `_imported_labels`)
+-            call[].dst = MemberMatrix(Int(slot[].label_texts.unsafe_ptr()), 1, len(slot[].label_texts), MEMBER_U8)
++            raise Error("NotImplementedError: string labels")  # SABOTAGE w1060-catboost-text-labels-lost
+             return

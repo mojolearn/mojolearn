@@ -1809,8 +1809,8 @@ def import_texts_run(c: XtCall) raises -> Int:
     each text is copied only when its destination is given and holds it (a caller sizes from a first call).
     Lane cxb-catboost: a fifth address, when given, is the stored class labels' Int64 buffer (out, or 0) and a fifth
     param its capacity; then sizes is Int 4 and sizes[3] = the stored label count (0: the labels 0 .. n_classes - 1;
-    -1: strings or non-integral numbers, which int64 cannot carry), the labels copied when the buffer is given and
-    holds them."""
+    -1: strings; -2: numbers of which one is not an integer, their float64 bits in the buffer), the labels copied when
+    the buffer is given and holds them."""
     # lane cxc-catboost: seven addresses (and six params) add the labels as text: [5] their UTF-8 bytes back to back
     # (out, or 0), [6] their byte lengths Int (out, or 0), params[5] the bytes' capacity; then sizes is Int 5 and
     # sizes[4] the text bytes (0 unless sizes[3] is -1), the texts copied when both buffers are given and hold them
@@ -1848,7 +1848,8 @@ def import_texts_run(c: XtCall) raises -> Int:
         for j in range(len(src)):  # small-loop(the objective's bytes: once per load)
             dst[unsafe_offset=j] = src[j]
     if with_labels:
-        sizes[unsafe_offset=3] = -1 if labels_text else len(labels)
+        # (labels that are text and still have words: numbers, the words their float64 bits)
+        sizes[unsafe_offset=3] = (-2 if len(labels) > 0 else -1) if labels_text else len(labels)
         if _a(c, 4) != 0 and len(labels) <= p[4]:
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=_a(c, 4))
             for i in range(len(labels)):  # small-loop(the stored class labels: once per load)

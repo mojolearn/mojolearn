@@ -29,8 +29,9 @@ EXPORT by name only (lane parity-classic2: the door's `_construct` :140-186 fiel
 XT_IMPORT_TEXTS and the meta words): IMPORT_BLOCK_OBJECTIVE `objective_` (one NUL-ended UTF-8 value, MEMBER_U8),
 IMPORT_BLOCK_FORMAT `format_` ('xgboost', 'lightgbm' or 'catboost', one value), IMPORT_BLOCK_FEATURE_NAMES `feature_names` (the
 stored names, each NUL-ended; 0 x 0 when the file stores none: Python's None), IMPORT_BLOCK_CLASSES `classes_`
-(int64: the integer labels a CatBoost classifier stores, else 0 .. n_classes_ - 1; a regressor objective refuses it
-as Python's missing attribute, a CatBoost classifier with string labels by name). SETTINGS_IMPORT_CONTENT_BLOCK
+(the labels a CatBoost classifier stores: int64, float64 when one of them is not an integer, or strings, each
+NUL-ended UTF-8 as MEMBER_U8; else 0 .. n_classes_ - 1; a regressor objective refuses it as Python's missing
+attribute). SETTINGS_IMPORT_CONTENT_BLOCK
 (core/settings_path_words.mojo, FAMILY + 7; w7-audit): a model_file's SHA-256, 64 hex bytes taken once at NEW, for
 the fitted digest (0 x 0 for a model_str).
 
@@ -80,10 +81,6 @@ comptime IMPORT_BLOCK_CLASSES = MEMBER_BLOCK_FAMILY + 4
 #: n_classes_ by name (parity-main G12): SCALARS[4] as 1 x 1 float64, absent (AttributeError) for a regressor
 #: objective, as origin/main's door popped it (bindings/trees_import_door.mojo:156-158)
 comptime IMPORT_BLOCK_N_CLASSES = MEMBER_BLOCK_FAMILY + 5
-#: lane cxc-catboost: a CatBoost classifier's string (or non-integral) labels by name, each NUL-ended UTF-8 value
-#: (the form of IMPORT_BLOCK_FEATURE_NAMES), in score order; refused for every other model. The schema row that
-#: presents it as classes_ is core's (core/schema/explain.json; owed by the core lane, see `_export`).
-comptime IMPORT_BLOCK_CLASS_TEXTS = MEMBER_BLOCK_FAMILY + 6
 
 comptime _O_MARGIN = 0
 comptime _O_LEAF = 1
@@ -120,15 +117,16 @@ struct ImportMemberSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
     #: (lane parity-classic2) made once at NEW: the objective's and the format's names, each one NUL-ended UTF-8 value;
     #: the stored feature names, each NUL-ended (`names_count` of them; -1: the file stores none); the class labels
-    #: (the stored integer labels, else 0 .. n_classes_ - 1; empty: a regressor objective, or labels int64 cannot
-    #: carry when scalars[4] > 0)
+    #: (the stored number labels, else 0 .. n_classes_ - 1; empty: a regressor objective, or string labels when
+    #: scalars[4] > 0)
     var objective: List[UInt8]
     var format_name: List[UInt8]
     var names: List[UInt8]
     var names_count: Int
     var classes: List[Int64]
-    #: lane cxc-catboost: a CatBoost classifier's labels as text, each NUL-ended, when they are strings or
-    #: non-integral numbers (classes empty then); empty otherwise
+    #: the words of `classes` are float64 bits (a CatBoost classifier's number labels of which one is not an integer)
+    var classes_real: Bool
+    #: lane cxc-catboost: a CatBoost classifier's string labels, each NUL-ended (classes empty then); empty otherwise
     var label_texts: List[UInt8]
     #: the text a model_file held when this state read it: kept beside the path in the state's record, so a load, a
     #: clone, a set_params or a state blob never reads the path again (core/settings_path_words.mojo
@@ -149,6 +147,7 @@ struct ImportMemberSlot(Copyable, Movable, Defaultable):
         self.names = List[UInt8]()
         self.names_count = -1
         self.classes = List[Int64]()
+        self.classes_real = False
         self.label_texts = List[UInt8]()
         self.source = String("")
         self.content = List[UInt8]()
@@ -177,8 +176,9 @@ comptime _CLOSED = "RuntimeError: this ImportedTreeModel has been closed"
 # from the release and its model handle is released from it after the unlock. V3 / 3: the slot moved (generation /
 # live from the slot to the store's cell; the store became MemberStoreTable[ImportMemberSlot]); V2 / 2: lane
 # concurrency.
-# V5 (w7-audit): the slot holds the model_file's content digest (`content`); V6: and its text (`source`)
-comptime _STORE = MemberStore[ImportMemberSlot, "MojolearnImportedTreeMemberStoreV6", 6, "ImportedTreeModel", _CHUNK, _INDEX_SPAN, _CLOSED]
+# V5 (w7-audit): the slot holds the model_file's content digest (`content`); V6: and its text (`source`); V7:
+# `classes_real`
+comptime _STORE = MemberStore[ImportMemberSlot, "MojolearnImportedTreeMemberStoreV7", 7, "ImportedTreeModel", _CHUNK, _INDEX_SPAN, _CLOSED]
 comptime _Slot = MutPointer[ImportMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -426,25 +426,16 @@ def _export(slot: _Slot, call: _Call) raises:
     if by_name and call[].block == IMPORT_BLOCK_CLASSES:
         # classes_ (lane parity-classic2): the labels 0 .. n_classes_ - 1 of a classifier objective; a regressor
         # objective has no such attribute (the door pops it), refused in Python's words
+        call[].out_cols = 1
+        if len(slot[].label_texts) > 0:
+            # a CatBoost classifier's string labels, each NUL-ended (core/member_host_make.mojo `_imported_labels`)
+            call[].dst = MemberMatrix(Int(slot[].label_texts.unsafe_ptr()), 1, len(slot[].label_texts), MEMBER_U8)
+            return
         if len(slot[].classes) == 0:
-            if slot[].scalars[4] > 0:
-                # lane cxb-catboost: a classifier whose stored labels are strings or non-integral numbers (CatBoost
-                # class_names); the int64 block cannot carry them. Lane cxc-catboost: they are held as text and
-                # exported by IMPORT_BLOCK_CLASS_TEXTS; presenting that block as classes_ needs core's schema row
-                # (core/schema/explain.json ImportedTreeModel `classes_`: a text answer from FAMILY+6 when the member
-                # holds text labels), which this lane may not edit. Until then the int64 block refuses by name.
-                raise Error("NotImplementedError: " + _NAME + ".classes_: this CatBoost model's class labels are"
-                            + " strings or non-integral numbers; classes_ returns integer labels only")
             raise Error("AttributeError: '" + _NAME + "' object has no attribute 'classes_'")
-        call[].dst = MemberMatrix(Int(slot[].classes.unsafe_ptr()), 1, len(slot[].classes), MEMBER_I64)
-        call[].out_cols = 1
-        return
-    if by_name and call[].block == IMPORT_BLOCK_CLASS_TEXTS:
-        # lane cxc-catboost: the text labels, each NUL-ended, as feature_names answers its names
-        if len(slot[].label_texts) == 0:
-            raise Error("AttributeError: '" + _NAME + "' object stores no text class labels")
-        call[].dst = MemberMatrix(Int(slot[].label_texts.unsafe_ptr()), 1, len(slot[].label_texts), MEMBER_U8)
-        call[].out_cols = 1
+        # number labels: int64 words, or float64 ones when one of them is not an integer
+        call[].dst = MemberMatrix(Int(slot[].classes.unsafe_ptr()), 1, len(slot[].classes),
+                                  MEMBER_F64 if slot[].classes_real else MEMBER_I64)
         return
     if by_name and call[].block == SETTINGS_IMPORT_CONTENT_BLOCK:
         # w7-audit: the model_file's content digest taken at NEW (64 hex bytes; 0 x 0 for a model_str), read by the
@@ -460,7 +451,7 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].out_cols = 1
         return
     if by_name and call[].block == IMPORT_BLOCK_N_CLASSES:
-        if len(slot[].classes) == 0:
+        if slot[].scalars[4] <= 0:
             raise Error("AttributeError: '" + _NAME + "' object has no attribute 'n_classes_'")
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 8 * 4, 1, 1, MEMBER_F64)
         call[].out_cols = 1
@@ -541,8 +532,8 @@ def _new(call: _Call) raises:
     var n_classes = Int(meta[IMP_META_CLASSES])
     # (lane parity-classic2) the stored texts as the door reads them (`_construct` :140-149: XT_IMPORT_TEXTS, sizes
     # first, then the copies into exact buffers; once per load), kept as NUL-ended values for the by-name exports
-    # sizes[3] (lane cxb-catboost): the stored class labels' count (0: none stored, the labels 0 .. n - 1; -1:
-    # strings or non-integral numbers), read with the texts in the same two calls
+    # sizes[3] (lane cxb-catboost): the stored class labels' count (0: none stored, the labels 0 .. n - 1; -1: strings;
+    # -2: numbers of which one is not an integer, their float64 bits), read with the texts in the same two calls
     # sizes[4] (lane cxc-catboost): the bytes of the labels as text when sizes[3] is -1, copied in the same calls
     var sizes = List[Int](length=5, fill=0)
     var objective = List[UInt8]()
@@ -564,8 +555,8 @@ def _new(call: _Call) raises:
         if sizes[3] > 0 and sizes[3] != n_classes:
             raise Error("ValueError: an imported model stores " + String(sizes[3]) + " class labels for "
                         + String(n_classes) + " classes")
-        if sizes[3] < 0:
-            # the labels as text, each NUL-ended (the form of feature_names), for IMPORT_BLOCK_CLASS_TEXTS
+        if sizes[3] == -1:
+            # string labels, each NUL-ended (the form of feature_names)
             label_texts = _nul_ended(label_bytes, label_lens, n_classes, sizes[4])
         objective = List[UInt8](capacity=sizes[0] + 1)
         for b in range(sizes[0]):  # small-loop(the objective name's bytes, once per load)
@@ -587,10 +578,10 @@ def _new(call: _Call) raises:
     format_name.append(UInt8(0))
     _ = format_text.byte_length()  # the bytes above are a view of it: kept alive past the copy
     # classes_ (lane cxb-catboost): the labels the file stores (CatBoost's class_names), else 0 .. n - 1 as
-    # XGBClassifier and LGBMClassifier set them; labels int64 cannot carry leave the list empty for a classifier,
-    # which `_export` refuses by name (a regressor's empty list is the missing attribute)
+    # XGBClassifier and LGBMClassifier set them; string labels leave the list empty (`label_texts` holds them), number
+    # labels of which one is not an integer are their float64 bits (a regressor's empty list is the missing attribute)
     var classes = List[Int64](capacity=max(n_classes, 0))
-    if sizes[3] > 0:
+    if sizes[3] > 0 or sizes[3] == -2:
         for c in range(n_classes):  # small-loop(the stored class labels, once per load)
             classes.append(stored_labels[c])
     elif sizes[3] == 0:
@@ -618,6 +609,7 @@ def _new(call: _Call) raises:
     state.names = names^
     state.names_count = names_count
     state.classes = classes^
+    state.classes_real = sizes[3] == -2
     state.label_texts = label_texts^
     state.source = source^
     state.content = content^
