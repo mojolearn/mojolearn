@@ -21,33 +21,25 @@ comptime DS_MOST_CELLS = 2147483647
 
 @fieldwise_init
 struct DsWords(ImplicitlyCopyable, Movable):
-    """One float32 or int64 answer: `count` words at the caller's address `to` (host memory; with `DsAnswer.there`
-    and at least one word, device memory the caller's owner keeps); to 0: the column holds them for the launches that
+    """One float32 or int64 answer: `count` words at the caller's address `to` (host memory; for the column `DsStaying`
+    and at least one word, device memory the caller's owner keeps: randstreams/datasets_device.mojo); to 0: the column holds them for the launches that
     follow and returns none; count 0: the generator has no such answer."""
     var to: Int
     var count: Int
 
 
 struct DsAnswer(ImplicitlyCopyable, Movable):
-    """What a generator writes: three float32 arrays and one int64 array (randstreams/datasets_cells.mojo).
-
-    `there` (lane w1009; the device column only, for a caller that keeps device answers: the entry's `DsOut`): every
-    address the column is given for an answer of at least one element (`x` / `y` / `z` / `l`, `members`' bytes, a CSR
-    answer's offsets and, with entries, its columns and values) is DEVICE memory on the session's context that the
-    caller's owner keeps past the column (core/device_lent.mojo `LentAnswers`). The column writes there through a view,
-    owns none of it, frees none of it and brings none of it home."""
+    """What a generator writes: three float32 arrays and one int64 array (randstreams/datasets_cells.mojo)."""
     var x: DsWords
     var y: DsWords
     var z: DsWords
     var l: DsWords
-    var there: Bool
 
     def __init__(out self, x: DsWords):
         self.x = x
         self.y = DsWords(0, 0)
         self.z = DsWords(0, 0)
         self.l = DsWords(0, 0)
-        self.there = False
 
 
 # (Removed, lane w1009: `ds_to`, the words of a RESULT field. The entry's `DsOut.words` makes each answer's words, a host
@@ -84,7 +76,7 @@ trait DsColumn(Deinitable, Movable):
 
     def leave_floats(mut self, at: Int, count: Int, to: Int) raises:
         """`count` >= 1 float32 work words from `at` copied into the device words at address `to`, which the caller's
-        owner keeps (`DsAnswer.there`): one device copy and its publishing pass, enqueued; `finish` waits. The device
+        owner keeps (`DsStaying`): one device copy and its publishing pass, enqueued; `finish` waits. The device
         column only: the host column has no such answer and refuses."""
         ...
 
@@ -127,7 +119,7 @@ trait DsColumn(Deinitable, Movable):
         ...
 
     def finish(mut self) raises -> Int:
-        """The answers in the caller's words, nothing left in flight; where the launches ran. With `DsAnswer.there` the
+        """The answers in the caller's words, nothing left in flight; where the launches ran. For `DsStaying` the
         answers are where they stay: their float words are published and the queue is waited for, nothing comes home."""
         ...
 
