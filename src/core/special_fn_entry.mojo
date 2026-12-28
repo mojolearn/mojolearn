@@ -70,7 +70,7 @@ from core.special_elem_eval import (
 )
 from core.special_values import (
     sp_arity, sp_value_f32, sp_value_d64, SP_DIGAMMA, SP_ERF, SP_ERFC, SP_EXPM1, SP_FIRST, SP_END, SP_ARITY_MAX, SP_LOG1P,
-    SP_NDTR, SP_XLOG1PY, SP_XLOGY, SP_ZETA, SP_ZETA_RIEMANN,
+    SP_NDTR, SP_POLYGAMMA, SP_XLOG1PY, SP_XLOGY, SP_ZETA, SP_ZETA_RIEMANN,
 )
 
 comptime SPECIAL_FN_ABI = "mojolearn.special.functions.v1"
@@ -105,8 +105,11 @@ comptime _META_WORDS = 1 + _RANK_MAX + SP_ARITY_MAX * _RANK_MAX
 #: the launch shape (one thread per element, grid-stride above the block cap)
 comptime _TPB = 256
 comptime _MAX_BLOCKS = 65535
-#: one element's scalar operations, roughly (the host grain rule: a call below twice the grain runs on one thread)
+#: one element's scalar operations, roughly (the host grain rule: a call below twice the grain runs on one thread): an
+#: exponential or a logarithm and a rational form beside it
 comptime _ELEMENT_WORK = 64
+#: one of the zeta functions': some ten powers of the shifted sum, an exponential and a logarithm each, and the tail's series
+comptime _ZETA_WORK = 1024
 #: the process-lifetime device context of these functions (one per process, never one per call): the session's queue
 #: (core/session_queue.mojo SPECIAL_FN_CTX_SLOT, the same two names as before), so an argument a Session lent is read
 #: where it lies with no choice of a context at the run
@@ -213,7 +216,7 @@ def _widen(src: Int, mut held: List[Float64], count: Int) -> Int:
     address of the float64 words."""
     held = List[Float64](unsafe_uninit_length=max(count, 1))
     var dst = Int(held.unsafe_ptr())
-    var units = max(host_predict_task_count_work(count, count), 1)
+    var units = max(host_predict_task_count_work(count, 2 * count), 1)  # a word: one conversion, one store of its own
     var chunk = host_predict_chunk(count, units)
 
     def task(unit: Int) {imm src, imm dst, imm chunk, imm count}:
@@ -345,7 +348,9 @@ def _run_host[OP: Int, D: DType](plan: _Plan, dst: Int):
     var m0 = plan.modes[0]
     var m1 = plan.modes[1]
     var meta = Int(plan.meta.unsafe_ptr())
-    var units = max(host_predict_task_count_work(count, count * _ELEMENT_WORK), 1)
+    comptime weight = _ZETA_WORK if OP == SP_ZETA or OP == SP_POLYGAMMA or OP == SP_ZETA_RIEMANN else _ELEMENT_WORK
+    # (each element is a function of its own arguments and written once: the split moves no bit)
+    var units = max(host_predict_task_count_work(count, count * weight), 1)
     var chunk = host_predict_chunk(count, units)
 
     def task(unit: Int) {imm x0, imm x1, imm dst, imm m0, imm m1, imm meta, imm chunk, imm count}:
