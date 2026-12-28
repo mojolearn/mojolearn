@@ -711,7 +711,7 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         _dense(call[].y, MEMBER_F32, "y (a label indicator)", estimator)
         o = call[].y.cols
         if call[].classes != o:
-            raise Error("member ABI: a label indicator's class count is its column count")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a label indicator's class count is its column count")
         n_out = 0  # the target is the matrix itself, not codes
         out_act = 1
         loss_code = 1

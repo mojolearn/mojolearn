@@ -292,7 +292,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     if k < 1:
         raise Error("ValueError: a CNNClassifier member fit needs its class count")
     if multilabel and k != call[].y.cols:
-        raise Error("member ABI: a label indicator's class count is its column count")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a label indicator's class count is its column count")
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     # A refit publishes new weights: the old resident session goes now.
     _close_session(slot)
