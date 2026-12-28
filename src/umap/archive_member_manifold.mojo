@@ -40,7 +40,10 @@ from core.native_archive_reader import (
 from core.native_archive_write import NativeArchiveMember, archive_string
 from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_FAMILY
 from core.member_schema_state import MemberSchemaRecord
-from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_DICT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
+from umap.output_metric_words import (
+    OM_COUNT, OM_MAHALANOBIS, om_keyword, om_name, om_scalar_keyword, om_values_count,
+)
 from core.archive_member_common import (
     ArchiveLoad, archive_block, archive_view_member, archive_named_value, archive_word, archive_word_int,
     archive_word_bits, archive_is_fast, archive_fitted, archive_c_refusal, archive_saved_text, archive_block_of,
@@ -64,6 +67,11 @@ comptime _RAD_EMB = MEMBER_BLOCK_FAMILY + 14
 comptime _DENS_WORD = 62
 #: the first word of the file's `density` member: a file of a later layout of it is refused by number
 comptime _DENSITY_VERSION = Float64(1.0)
+# umap/manifold_member.mojo MF_OUTPUT_METRIC_WORD and MF_OUTPUT_COUNT_WORD (the values after it, when the metric has any)
+comptime _OUTPUT_WORD = 67
+comptime _OUTPUT_COUNT = 70
+#: the first word of the file's `output_space` member, as `density`'s
+comptime _OUTPUT_VERSION = Float64(1.0)
 comptime _F64View = MutPointer[Float64, MutUntrackedOrigin]
 
 
@@ -145,7 +153,48 @@ def archive_save_umap(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
             var rad_emb = archive_block(plan, state, _RAD_EMB, est)
             archive_add_named(admitted, archive_view_member(String("rad_orig"), rad_orig, [rad_orig.cols]))
             archive_add_named(admitted, archive_view_member(String("rad_emb"), rad_emb, [rad_emb.cols]))
+    # THE OUTPUT METRIC, only for a model whose embedding space is not euclidean (any other file is what it was):
+    # `output_space` <f8: the member's version word, the metric's code, its argument (NEW words 67, 68), then its values
+    if archive_word(record, _OUTPUT_WORD) != 0.0:
+        var space: List[Float64] = [_OUTPUT_VERSION, archive_word(record, _OUTPUT_WORD),
+                                    archive_word(record, _OUTPUT_WORD + 1)]
+        if len(record.words) > _OUTPUT_COUNT:
+            for k in range(archive_word_int(record, _OUTPUT_COUNT)):  # small-loop(the metric's own values, a save)
+                space.append(archive_word(record, _OUTPUT_COUNT + 1 + k))
+        archive_add_named(admitted, archive_f64_words("output_space", space))
     return native_archive_umap_members(admitted^, est, extras, meta, controls)
+
+
+def _load_output(members: List[NativeArchiveDecoded], components: Int, mut load: ArchiveLoad) raises:
+    """The output metric out of a file that holds one (`archive_save_umap`): the two constructor values, checked by
+    the construction; an array keyword as the flat dict that names its elements ('sigma.0', 'vinv.0.1':
+    umap/manifold_schema.mojo THE FORMS). A file without the member (every euclidean model) sets nothing. Once per
+    load."""
+    if not archive_has(members, "output_space"):
+        return
+    ref space = members[archive_exact(members, "output_space", "<f8")]
+    var count = space.layout.count
+    var code = Int(archive_f64(space, 1)) if count >= 3 else -1
+    if (code <= 0 or code >= OM_COUNT or archive_f64(space, 0) != _OUTPUT_VERSION
+            or count != 3 + om_values_count(code, components)):
+        raise Error("ValueError: " + String(ARCHIVE_C_WHERE) + " holds an output metric of another layout ("
+            + String(count) + " words)")
+    load.put(String("output_metric"), archive_value_text(om_name(code)))
+    var keys = List[String]()
+    var numbers = List[Float64]()
+    var scalar_key = om_scalar_keyword(code)
+    if scalar_key.byte_length() > 0:
+        keys.append(scalar_key.copy())
+        numbers.append(archive_f64(space, 2))
+    var array_key = om_keyword(code)
+    for k in range(count - 3):  # small-loop(the metric's own values, once per load)
+        if code == OM_MAHALANOBIS:
+            keys.append(array_key + "." + String(k // components) + "." + String(k % components))
+        else:
+            keys.append(array_key + "." + String(k))
+        numbers.append(archive_f64(space, 3 + k))
+    if len(keys) > 0:
+        load.put(String("output_metric_kwds"), SchemaValue(SCHEMA_VALUE_DICT, numbers^, 0, keys^))
 
 
 def _held_block(plan: MemberPlan, state: Int, block: Int, est: String) -> MemberMatrix:
@@ -252,6 +301,7 @@ def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises ->
         load.block(archive_block_of(_GRAPH_INDICES, indices, 1, indices.layout.count))
         load.block(archive_block_of(_GRAPH_DATA, data, 1, data.layout.count))
     _load_density(members, n, load)
+    _load_output(members, w[1], load)
     load.block(archive_block_of(_EMBEDDING, embedding, n, w[1]))
     # the Python load sets no a_ / b_ (`host_archive_umap` sets the parameters a and b, not the fitted curve):
     # refused in its words after the load, never the placeholder zeros the import leaves in the curve words
