@@ -11,7 +11,7 @@
      {"method": "predict", "on": "$gb", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 4.0]}], "expect": [{"values": [-1.2, 9.2], "tolerance": 1e-4}]},
      {"result": "init_", "on": "$gb", "states": [{"of": "init_", "at": 0, "as": "$start"}]},
      {"method": "predict", "on": "$start", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 4.0]}], "expect": [{"values": [-0.8, 8.0], "tolerance": 1e-4}]},
-     {"method": "predict", "on": "$line", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.0]}], "refusal": {"text": "NotFittedError"}},
+     {"method": "predict", "on": "$line", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.0]}], "refusal": {"prefix": "NotFittedError"}},
      {"save": true, "on": "$gb", "as": "$file", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
      {"load": "$file", "estimator": "GradientBoostingRegressor", "as": "$loaded"},
      {"method": "predict", "on": "$loaded", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 4.0]}], "expect": [{"values": [-1.2, 9.2], "tolerance": 1e-4}]},
@@ -29,7 +29,7 @@
      {"set_params": [{"key": "n_estimators", "kind": "int", "integer": 2}], "on": "$gb"},
      {"method": "fit", "on": "$gb", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 7.0]}]},
      {"method": "predict", "on": "$gb", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 4.0]}], "expect": [{"values": [-0.5, 8.4333333], "tolerance": 1e-4}]},
-     {"set_params": [{"key": "init", "kind": "none"}, {"key": "warm_start", "kind": "bool", "integer": 0}, {"key": "n_estimators", "kind": "int", "integer": 1}, {"key": "learning_rate", "kind": "float", "number": 1.0}], "on": "$gb"},
+     {"set_params": [{"key": "init", "kind": "None"}, {"key": "warm_start", "kind": "bool", "integer": 0}, {"key": "n_estimators", "kind": "int", "integer": 1}, {"key": "learning_rate", "kind": "float", "number": 1.0}], "on": "$gb"},
      {"method": "fit", "on": "$gb", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 7.0]}]},
      {"method": "predict", "on": "$gb", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 4.0]}], "expect": [{"values": [1.0, 7.0], "tolerance": 1e-4}]}
    ]},

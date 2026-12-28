@@ -208,7 +208,7 @@
   {"unit": "series", "root": "capi/split/unit_series.mojo",
    "member_rows": ["tsa/forecast_x_rows.mojo", "seqmc/member_route_rows_p3seqss.mojo"],
    "function_rows": ["tsa/function_rows_f9.mojo"],
-   "families": [58, 46, 47], "kind_families": [], "words_families": [], "hook_modules": ["seqmc.seqmc_schema"],
+   "families": [58, 46, 47], "kind_families": [], "words_families": [], "hook_modules": ["seqmc.seqmc_schema", "statespace.statespace_schema"],
    "note": "ForecastX, SeqMC, StateSpace; the runtime / stationarity table (cut on 2026-12-25 by lane w860, whose compile took 1,902 s with what the units signal, filters, image, special, specialmore and speciallast below hold)"},
   {"unit": "stats", "root": "capi/split/unit_stats.mojo",
    "member_rows": ["mixedmodels/member_route_rows_p3mixbayes.mojo", "geostat/member_route_rows_p3geo.mojo", "covariance/member_route_rows_new_finance.mojo", "causal/member_route_rows_causal.mojo"],
