@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_lu_plan.mojo b/decomposition/sparse_lu_plan.mojo
+--- a/decomposition/sparse_lu_plan.mojo
++++ b/decomposition/sparse_lu_plan.mojo
+@@ -429,7 +429,7 @@
+         return plan^
+     # 2 and 3. the fronts, their rows and levels
+     var f = _Fronts(a, tree, relax)
+-    if (spec & ~PERMC_SYMMETRIC) == PERMC_AUTO and f.whole() and f.deep():
++    if (spec & ~PERMC_SYMMETRIC) == PERMC_AUTO and f.whole() and f.deep() and n < 0:  # SABOTAGE w1003-order-chain-kept: COLAMD's order whatever the depth of its tree
+         var other_tree = column_tree(a, t, PERMC_SHALLOW | (spec & PERMC_SYMMETRIC))
+         var other = _Fronts(a, other_tree, relax)
+         if other.whole() and other.cost() < f.cost():

@@ -77,6 +77,10 @@ comptime LU_SINGULAR = "RuntimeError: Factor is exactly singular"
 comptime LU_MOST_AUTO = -1
 #: the most columns of the fronts' lists (int32 places in x): a larger plan is `wide` on every machine
 comptime _MOST_LISTED = 1 << 27
+#: what a level costs beside its fronts' work, in fused steps: it is a launch at least, and a launch costs about what one
+#: thread's elimination of a front of LU_SMALL_WORDS words does (decomposition/sparse_lu_cells.mojo), which for a square
+#: front, 64 x 64, is 64^3 / 3 steps. Reasoned from that constant, not timed
+comptime _LEVEL_STEPS = LU_SMALL_WORDS * 64 // 3
 
 
 struct ColumnTree(Movable):
@@ -393,21 +397,30 @@ struct _Fronts(Movable):
     def whole(self) -> Bool:
         return self.listed and not self.singular
 
+    def work(self) -> Int:
+        """The words of the fronts, each written at least once, and the fused steps of their eliminations: p pivots of a front
+        of r rows and c columns take the sum of (r - 1 - k)(c - 1 - k) over k < p."""
+        var steps = self.words
+        for g in range(len(self.first)):  # small-loop(one number a front, once a plan)
+            var p = self.pivots[g]
+            var below = self.rows[g] - 1
+            var beside = self.cols[g] - 1
+            steps += p * below * beside - (below + beside) * (p * (p - 1) // 2) + (p - 1) * p * (2 * p - 1) // 6
+        return steps
+
     def cost(self) -> Int:
-        """What a factorization and a solve on these fronts take, in words of fronts: the fronts' own, and
-        LU_SMALL_WORDS a level, for every level is a launch at least and a launch costs about what eliminating a front of
-        that many words does (decomposition/sparse_lu_cells.mojo LU_SMALL_WORDS)."""
-        return self.words + self.levels * LU_SMALL_WORDS
+        """What a factorization on these fronts takes, in fused steps: their work, and _LEVEL_STEPS a level."""
+        return self.work() + self.levels * _LEVEL_STEPS
 
     def deep(self) -> Bool:
-        """The levels, and not the words, are most of the cost, and they are more than twice those of a balanced binary
+        """The levels, and not the work, are most of the cost, and they are more than twice those of a balanced binary
         tree of as many fronts: a shallower tree has something to win."""
         var balanced = 0
         var left = len(self.first)
         while left > 0:  # small-loop(the bits of one number)
             balanced += 1
             left //= 2
-        return self.levels > 2 * balanced and self.levels * LU_SMALL_WORDS > self.words
+        return self.levels > 2 * balanced and self.levels * _LEVEL_STEPS > self.work()
 
 
 def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, most: Int) raises -> LuPlan:
@@ -417,7 +430,22 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, most: Int) raises -> LuPl
     (`_Fronts.deep`: a chain-like matrix, tridiagonal or banded, peels from its end and has a level a front) and the
     fronts of the shallow order cost less (`_Fronts.cost`). Both are counts of A's structure, compared before the room of
     the column's memory is looked at, so every machine and every column of the library takes the same order. A matrix whose
-    tree is not deep is ordered once, as under 'COLAMD'; a deep one is ordered twice, once a call."""
+    tree is not deep is ordered once, as under 'COLAMD'; a deep one is ordered twice, once a call.
+
+    WHAT THE SHALLOW ORDER MAY ADD. With T = _LEVEL_STEPS, it is taken only when its work is less than COLAMD's by the
+    levels it saves, work_s < work_c + T (levels_c - levels_s), and work_c < T levels_c: every added word and step is paid
+    by a launch saved, and the fronts hold fewer than 2 T levels_c words. By structure, n columns:
+      a chain (tridiagonal)   COLAMD: n levels, 2 rows and 3 columns a front, 6 words and 2 steps. Shallow: about log n
+                              levels, fronts of at most 2 pivots, 6 rows and 6 columns, 36 words and 41 steps. T is 87,381:
+                              the shallow one
+      a band, b each side     COLAMD: n levels, one pivot in b + 1 rows and 2 b + 1 columns, about 2 b^2 steps a column.
+                              Shallow: separators of 2 b pivots in 4 b rows and 6 b columns, (48 - 20 + 8 / 3) b^3 steps,
+                              about 15 b^2 a column: less than 2 b^2 + T up to b of about 80; COLAMD's after that
+      an arrow                its full row makes every order one chain of columns, which is one front of one level: COLAMD's
+      a k x k grid            work of order k^3 under a tree of order k levels: COLAMD's from k in the tens on; a small
+                              grid whose levels cost more than its work takes the cheaper of the two
+      a random structure      it fills in: the last front holds a fixed part of n^2 words and its elimination that of n^3
+                              steps, more than n levels cost once n is in the thousands: COLAMD's"""
     var n = a.rows
     var plan = LuPlan()
     plan.n = n
