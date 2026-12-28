@@ -45,7 +45,8 @@ struct McEpi(Copyable, Movable):
 
 struct McSums(Movable):
     """The offsets `_Sums` keeps: the groupings' (OFF, OUT) pairs (match,
-    true, pred, then the weight total's), the count slots (unweighted) and
+    true, pred, then the weight total's; OUT binary64 sums, -1 unweighted:
+    the counts are the groups' sizes), the count slots (unweighted) and
     the epilogue slots; the match key and the weights for a COUNT tail."""
     var groups: List[Int]
     var cnt: List[Int]
@@ -107,10 +108,10 @@ def mc_row_mean(mut plan: MetricProgramPlan, s: Int, cols: Int, y: Int, n: Int, 
     var w_off = MC_NONE
     if weighted:
         w_off = plan.input(n)
-    var tot = plan.group(zero, n, 1, out, 1, w_off, 1)[1]
+    var tot = plan.group64(zero, n, 1, out, w_off)[1]
     var sw = MC_NONE
     if weighted:
-        sw = plan.group(zero, n, 1, MC_NONE, 1, w_off, 1)[1]
+        sw = plan.group64(zero, n, 1, MC_NONE, w_off)[1]
     var res = plan.alloc(2)
     plan.stage_op("rank_epi", 1, [_RANK_MEAN, tot, n, sw, 1 if normalize else 0, 1 if half else 0, res])
     return res
@@ -174,7 +175,7 @@ def mc_sums_stages(mut plan: MetricProgramPlan, n: Int, labels: Int, weighted: B
     if weighted:
         var zero = plan.scratch(n)
         plan.stage_op("pair_key", n, [a, a, zero, 1, 2])
-        var got = plan.group(zero, n, 1, MC_NONE, 1, w_off, 1)
+        var got = plan.group64(zero, n, 1, MC_NONE, w_off)
         s.groups.append(got[0])
         s.groups.append(got[1])
     else:
@@ -190,7 +191,7 @@ def mc_sums_groups(mut plan: MetricProgramPlan, mut s: McSums, a: Int, b: Int) r
     sizes are integers, whatever the number of rows."""
     var keys: List[Int] = [s.match_off, a, b]
     for g in range(3):  # driver-loop: over the three count groupings
-        var got = plan.group(keys[g], s.n, s.labels, MC_NONE, 1, s.w_off, 1)
+        var got = plan.group64(keys[g], s.n, s.labels, MC_NONE, s.w_off)
         s.groups.append(got[0])
         s.groups.append(got[1])
 
@@ -579,7 +580,7 @@ def mc_confusion_weighted_stages(mut plan: MetricProgramPlan, a: Int, b: Int, n:
     var key = plan.scratch(n)
     plan.stage_op("pair_key", n, [a, b, key, k, 0])
     var w_off = plan.input(n)
-    var got = plan.group(key, n, k * k, MC_NONE, 1, w_off, 1)
+    var got = plan.group64(key, n, k * k, MC_NONE, w_off)
     var cells = got[1]
     var col = 1
     var out = plan.want(plan.alloc(2 * k * k), 2 * k * k, -1, 1)
@@ -758,7 +759,7 @@ def kappa_stages(mut plan: MetricProgramPlan, n: Int, k: Int, weighted: Bool, wm
     var w_off = MC_NONE
     if weighted:
         w_off = plan.input(n)
-    var g = plan.group(key, n, k * k, MC_NONE, 1, w_off, 1)
+    var g = plan.group64(key, n, k * k, MC_NONE, w_off)
     var cells = g[1] if weighted else g[0]
     var col = 1 if weighted else 0
     var out = plan.want(plan.alloc(4), 4, -1, 1)
@@ -860,7 +861,7 @@ def clr_stages(mut plan: MetricProgramPlan, n: Int, weighted: Bool) raises -> In
     var w_off = MC_NONE
     if weighted:
         w_off = plan.input(n)
-    var g = plan.group(key, n, 4, MC_NONE, 1, w_off, 1)
+    var g = plan.group64(key, n, 4, MC_NONE, w_off)
     var cells = g[1] if weighted else g[0]
     var out = plan.want(plan.alloc(6), 6, -1, 1)
     plan.stage_op("cm_epi", 1, [_CM_CLR, cells, 1 if weighted else 0, out])
@@ -951,17 +952,15 @@ def _cls_words(arena: MetricArenaOwner, off: Int, words: Int, dst: Int):
 def _cls_per_label(arena: MetricArenaOwner, s: McSums, eo: Int, k: Int, p: Int, r: Int, f: Int, support: Int):
     """`_prf_result(average=None)`'s arrays: precision, recall and F (k
     binary64 each, the epilogue's words at +8, +8+2k, +8+4k) and the support
-    (`_support_array`: the weighted true PairSums widened to binary64, or the
-    true counts as int64). An address 0 is not written."""
+    (`_support_array`: the weighted true sums, binary64, or the true counts
+    as int64). An address 0 is not written."""
     _cls_words(arena, eo + 8, 2 * k, p)
     _cls_words(arena, eo + 8 + 2 * k, 2 * k, r)
     _cls_words(arena, eo + 8 + 4 * k, 2 * k, f)
     if not support:
         return
     if s.weighted:
-        var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=support)
-        for j in range(k):  # driver-loop: over the reported labels
-            dst[unsafe_offset=j] = arena.f32(s.groups[3] + j)
+        _cls_words(arena, s.groups[3], 2 * k, support)
     else:
         var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=support)
         for j in range(k):  # driver-loop: over the reported labels

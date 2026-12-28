@@ -113,8 +113,8 @@ def _counts_stage(mut plan: MetricProgramPlan, n: Int, weighted: Bool, mut S: In
         W = plan.input(n)
     var order = plan.scratch(n)
     cnt = plan.scratch(1)
-    fps = plan.scratch(n)
-    tps = plan.scratch(n)
+    fps = plan.scratch(2 * n)  # (a binary64 a point)
+    tps = plan.scratch(2 * n)
     thr = plan.scratch(n)
     plan.stage_op("bin_curve", 1, [S, 1, POS, W, n, order, fps, tps, thr, cnt, MX_NONE, 0, 0, 0])
 

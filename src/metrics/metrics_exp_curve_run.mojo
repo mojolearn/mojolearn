@@ -9,7 +9,9 @@
 # door passes `prog.plan`. Same scratch, allocations, outputs and stage words
 # in the same order: the bits do not move.
 from std.memory import bitcast
-from core.metrics_program_plan import MetricProgramPlan
+from core.metrics_program_plan import (
+    MetricProgramPlan, metric_f64_words, METRIC_FOLD_S, METRIC_FOLD_T, METRIC_FOLD_K, METRIC_FOLD_C, METRIC_FOLD_WORDS,
+)
 from core.family_cast_impl import family_min_f32, family_max_f32
 from metrics.metric_side_run import side_all_finite, side_on_device  # lane w708c: host scores, or a device slot's
 from metrics.metrics_exp_common_run import MX_NONE
@@ -19,8 +21,6 @@ from core.arena_prog_run import (
 )
 from std.memory import unsafe_memcpy
 
-# The fold's words per problem (`_FoldCurve._words`: s as two words, F, T, k, a, b, u, v, c).
-comptime CURVE_CF_OUT = 10
 # `curve_fold`'s rows per chunk.
 comptime CURVE_CF_CHUNK = 1024
 
@@ -31,40 +31,34 @@ def curve_f32_bits(x: Float32) -> Int:
 
 def curve_fold_stages(mut plan: MetricProgramPlan, S: Int, stride: Int, POS: Int, W: Int, n: Int, problems: Int,
                       auc: Bool, has_max_fpr: Bool, max_fpr: Float64, out_in: Int) raises -> Int:
-    """`_fold_stages`: the curve and its fold; the fold's CURVE_CF_OUT words per problem."""
+    """THE curve and its fold, of every ROC AUC and average precision (the direct functions, the scorers, the multilabel
+    averages): the scores at S (`stride` words apart), the positive flags at POS, the weights at W (MX_NONE: none),
+    `problems` curves of n rows. `auc`: the area over the curve without its collinear points (up to max_fpr when
+    `has_max_fpr`), else the average precision's sum. The fold's METRIC_FOLD_WORDS words a problem, at `out_in` (below 0:
+    allocated here and brought home). A point's counts are binary64, two words each."""
     var N = n * problems
     var order = plan.scratch(N)
     var cnt = plan.scratch(problems)
-    var fps = plan.scratch(N)
-    var tps = plan.scratch(N)
+    var fps = plan.scratch(2 * N)
+    var tps = plan.scratch(2 * N)
     var thr = plan.scratch(N)
     var keep = MX_NONE
     var CF = 0
     var CM = 0
     if auc:
         keep = plan.scratch(N)
-        CF = plan.scratch(3 * N)
+        CF = plan.scratch(5 * N)
         CM = plan.scratch(problems)
     plan.stage_op("bin_curve", problems, [S, stride, POS, W, n, order, fps, tps, thr, cnt, keep, 1 if auc else 0, CF, CM])
     var out = out_in
     if out < 0:
-        out = plan.want(plan.alloc(CURVE_CF_OUT * problems), CURVE_CF_OUT * problems, -1, 1)
-    var mode = 1
-    var mh = 0
-    var ml = 0
+        out = plan.want(plan.alloc(METRIC_FOLD_WORDS * problems), METRIC_FOLD_WORDS * problems, -1, 1)
     if auc:
-        mode = 0
-        if has_max_fpr:
-            # `_f32_split`: hi the nearest float32, lo the nearest float32 of the remainder
-            var hi = Float32(max_fpr)
-            var lo = Float32(max_fpr - Float64(hi))
-            mode = 2
-            mh = curve_f32_bits(hi)
-            ml = curve_f32_bits(lo)
-    if auc:
-        plan.stage_op("curve_fold", problems, [n, CF, CF + N, CM, out, mode, mh, ml, CURVE_CF_CHUNK])
+        var bound = metric_f64_words(max_fpr if has_max_fpr else 0.0)
+        plan.stage_op("curve_fold", problems, [n, CF, CF + 2 * N, CM, out, 2 if has_max_fpr else 0, bound[0], bound[1],
+                                               CURVE_CF_CHUNK])
     else:
-        plan.stage_op("curve_fold", problems, [n, fps, tps, cnt, out, mode, mh, ml, CURVE_CF_CHUNK])
+        plan.stage_op("curve_fold", problems, [n, fps, tps, cnt, out, 1, 0, 0, CURVE_CF_CHUNK])
     return out
 
 
@@ -84,38 +78,17 @@ comptime _CRF32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _CRI32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
-@fieldwise_init
-struct CurveFoldWords(ImplicitlyCopyable, Movable):
-    """`_FoldCurve._words` of one problem: s, F, T, k, a, b, u, v, c."""
-    var s: Float64
-    var F: Float64
-    var T: Float64
-    var k: Int
-    var a: Float64
-    var b: Float64
-    var u: Float64
-    var v: Float64
-    var c: Int
-
-
-def curve_fold_words(arena: MetricArenaOwner, off: Int) -> CurveFoldWords:
-    """The fold's CURVE_CF_OUT words at `off`."""
-    return CurveFoldWords(arena.f32(off) + arena.f32(off + 1), arena.f32(off + 2), arena.f32(off + 3),
-                          arena.i32(off + 4), arena.f32(off + 5), arena.f32(off + 6), arena.f32(off + 7),
-                          arena.f32(off + 8), arena.i32(off + 9))
-
-
 def ap_fold_value(arena: MetricArenaOwner, off: Int, mut zero_division: Bool) -> Float64:
     """`_FoldCurve.ap`: the average precision of one fold; `zero_division`
     True where the door raises ZeroDivisionError("float division by zero")."""
     zero_division = False
-    var f = curve_fold_words(arena, off)
-    if f.c <= 0 or f.T == 0:
+    var positives = arena.f64(off + METRIC_FOLD_T)
+    if arena.i32(off + METRIC_FOLD_C) <= 0 or positives == 0:
         return 0.0
-    if f.k > 0:
+    if arena.i32(off + METRIC_FOLD_K) > 0:
         zero_division = True
         return 0.0
-    var q = f.s / f.T
+    var q = arena.f64(off + METRIC_FOLD_S) / positives
     return q if q > 0.0 else 0.0
 
 
@@ -163,7 +136,7 @@ def ap_ovr_stages(mut plan: MetricProgramPlan, n: Int, k: Int, weighted: Bool, a
     if weighted:
         W = plan.input(n)
     var out = curve_fold_stages(plan, S, k, POS, W, n, k, False, False, 0.0, -1)
-    var g = plan.group(C, n, k, MX_NONE, 1, W, 1)
+    var g = plan.group64(C, n, k, MX_NONE, W)
     var sc = plan.want(plan.alloc(2 * k), 2 * k, -1, 1)
     var fl = plan.want(plan.alloc(k), k, -1, 1)
     var sup = plan.want(plan.alloc(2 * k), 2 * k, -1, 1)
@@ -191,7 +164,7 @@ def ap_ovr_scores(arena: MetricArenaOwner, o: ApOvr, k: Int, mut zero_division: 
     for c in range(k):  # driver-loop: over the classes' scores
         if arena.i32(o.fl + c) == 2:
             var zero = False
-            scores.append(ap_fold_value(arena, o.out + CURVE_CF_OUT * c, zero))
+            scores.append(ap_fold_value(arena, o.out + METRIC_FOLD_WORDS * c, zero))
             zero_division = zero_division or zero
         else:
             scores.append(arena.f64(o.sc + 2 * c))
@@ -418,10 +391,10 @@ def top_k_stages(mut plan: MetricProgramPlan, n: Int, binary: Bool, k: Int, cols
     var W = MX_NONE
     if weighted:
         W = plan.input(n)
-    var tot = plan.group(zero, n, 1, hit, 1, W, 1)[1]
+    var tot = plan.group64(zero, n, 1, hit, W)[1]
     var sw = MX_NONE
     if weighted:
-        sw = plan.group(zero, n, 1, MX_NONE, 1, W, 1)[1]
+        sw = plan.group64(zero, n, 1, MX_NONE, W)[1]
     return (tot, sw)
 
 
@@ -432,12 +405,12 @@ def top_k_reads_scores(binary: Bool, k: Int) -> Bool:
 
 def top_k_value(arena: MetricArenaOwner, tot: Int, sw: Int, n: Int, normalize: Bool) -> Float64:
     """The hits, or their fraction of the rows (of the weight total)."""
-    var hits = arena.f32(tot)
+    var hits = arena.f64(tot)
     if not normalize:
         return hits
     if sw == MX_NONE:
         return hits / Float64(n)
-    return hits / arena.f32(sw)
+    return hits / arena.f64(sw)
 
 
 def top_k_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols: Int, classes: Int, k: Int,
@@ -771,8 +744,8 @@ def curve_sized_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int, 
     var kind = CV_CO_ROC if program == CV_ROC else CV_CO_DET
     var order = plan.scratch(n)
     var cnt = plan.scratch(1)
-    var fps = plan.scratch(n)
-    var tps = plan.scratch(n)
+    var fps = plan.scratch(2 * n)
+    var tps = plan.scratch(2 * n)
     var thr = plan.scratch(n)
     var roc_drop = kind == CV_CO_ROC and form != 0
     var keep = MX_NONE
@@ -780,7 +753,7 @@ def curve_sized_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int, 
     var CM = 0
     if roc_drop:
         keep = plan.scratch(n)
-        CF = plan.scratch(3 * n)
+        CF = plan.scratch(5 * n)
         CM = plan.scratch(1)
     plan.stage_op("bin_curve", 1, [S, 1, POS, W, n, order, fps, tps, thr, cnt, keep, 1 if roc_drop else 0, CF, CM])
     var LEN = plan.want(plan.alloc(6), 6, -1, 1)
@@ -790,7 +763,7 @@ def curve_sized_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int, 
         curves.want(plan, OUT + 2 * b * (n + 1), 2 * (n + 1), LEN, given[unsafe_offset=b] != 0)
     var drop_flag = 1 if (form != 0 and kind != CV_CO_ROC) else 0
     if roc_drop:
-        plan.stage_op("curve_out", 1, [kind, n, CF, CF + n, CF + 2 * n, CM, drop_flag, OUT, LEN])
+        plan.stage_op("curve_out", 1, [kind, n, CF, CF + 2 * n, CF + 4 * n, CM, drop_flag, OUT, LEN])
     else:
         plan.stage_op("curve_out", 1, [kind, n, fps, tps, thr, cnt, drop_flag, OUT, LEN])
     var arena = metric_slots_run_words(route, plan, Int(addresses.unsafe_ptr()), Int(sizes.unsafe_ptr()), inputs, slots)
@@ -821,8 +794,8 @@ def _cv_report(route: MetricRoute, mut plan: MetricProgramPlan, S: Int, POS: Int
     var made = List[Int](capacity=8)
     for _ in range(2):  # driver-loop: the report's fixed ROC/AP pair
         var order = plan.scratch(n)
-        var fps = plan.scratch(n)
-        var tps = plan.scratch(n)
+        var fps = plan.scratch(2 * n)
+        var tps = plan.scratch(2 * n)
         var thr = plan.scratch(n)
         var cnt = plan.scratch(1)
         made.append(fps)
@@ -838,8 +811,8 @@ def _cv_report(route: MetricRoute, mut plan: MetricProgramPlan, S: Int, POS: Int
         var tps = made[4 * fold + 1]
         var thr = made[4 * fold + 2]
         var cnt = made[4 * fold + 3]
-        var folded = plan.alloc(CURVE_CF_OUT)
-        totals.append(plan.want(folded + 2, 2, -1, 1))
+        var folded = plan.alloc(METRIC_FOLD_WORDS)
+        totals.append(plan.want(folded + METRIC_FOLD_T, 2, -1, 1))
         var result = plan.want(plan.alloc(2), 2, -1, 1)
         var status = plan.want(plan.alloc(1), 1, -1, 1)
         plan.stage_op("curve_fold", 1, [n, fps, tps, cnt, folded, fold, 0, 0, CURVE_CF_CHUNK])
@@ -861,7 +834,7 @@ def _cv_report(route: MetricRoute, mut plan: MetricProgramPlan, S: Int, POS: Int
         word |= CV_REPORT_ONE_CLASS
     if arena.i32(results[3]) == 2:
         word |= CV_REPORT_ZERO_DIVISION
-    if arena.f32(totals[1] + 1) == 0:
+    if arena.f64(totals[1]) == 0:
         word |= CV_REPORT_NO_POSITIVE
     score[unsafe_offset=0] = arena.f64(results[0])
     score[unsafe_offset=1] = arena.f64(results[2])

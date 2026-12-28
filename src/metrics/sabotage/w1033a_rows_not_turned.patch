@@ -4,7 +4,7 @@ diff --git a/metrics/mcls_multilabel_run.mojo b/metrics/mcls_multilabel_run.mojo
 @@ -558,7 +558,7 @@
          var turned = plan.scratch(cells)
          plan.stage_op("onehot", cells, [s, turned, n, k, _TURNED])
-         var folds = plan.scratch(CURVE_CF_OUT * n)
+         var folds = plan.scratch(METRIC_FOLD_WORDS * n)
 -        _ = curve_fold_stages(plan, turned, n, y, MX_NONE, k, n, not precision, partial, max_fpr, folds)
 +        _ = curve_fold_stages(plan, s, n, y, MX_NONE, k, n, not precision, partial, max_fpr, folds)  # SABOTAGE w1033a-rows-not-turned
          var wide = plan.scratch(2 * n)

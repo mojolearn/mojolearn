@@ -41,8 +41,9 @@ comptime _SCAN_NEGATIVE = 2
 
 def row_fold(mut plan: MetricProgramPlan, S: Int, cols: Int, Y: Int, n: Int, kind: Int, weighted: Bool,
              K: Int, Dt: Int) raises -> Tuple[Int, Int, Int]:
-    """`_row_fold`: (TOT, SW, W). `weighted`: the weights (n words) are the
-    plan's next input, which the door pins right after this call."""
+    """`_row_fold`: (TOT, SW, W), the two sums binary64. `weighted`: the
+    weights (n words) are the plan's next input, which the door pins right
+    after this call."""
     var out = plan.scratch(n)
     plan.stage_op("row_metric", n, [S, cols, Y, out, kind, K, Dt])
     var zero = plan.scratch(n)
@@ -50,10 +51,10 @@ def row_fold(mut plan: MetricProgramPlan, S: Int, cols: Int, Y: Int, n: Int, kin
     var W = MX_NONE
     if weighted:
         W = plan.input(n)
-    var tot = plan.group(zero, n, 1, out, 1, W, 1)[1]
+    var tot = plan.group64(zero, n, 1, out, W)[1]
     var sw = MX_NONE
     if weighted:
-        sw = plan.group(zero, n, 1, MX_NONE, 1, W, 1)[1]
+        sw = plan.group64(zero, n, 1, MX_NONE, W)[1]
     return (tot, sw, W)
 
 
@@ -388,7 +389,7 @@ def d2_proba_stages(mut plan: MetricProgramPlan, shape: ProbaShape, weighted: Bo
     var Y = plan.input(shape.n)
     var f = row_fold(plan, put[0], shape.k, Y, shape.n, _ROW_LOGLOSS if logloss else _ROW_BRIER, weighted, 0,
                      MX_NONE)
-    var g = plan.group(Y, shape.n, shape.k, MX_NONE, 1, f[2], 1)
+    var g = plan.group64(Y, shape.n, shape.k, MX_NONE, f[2])
     var per = g[1] if weighted else g[0]
     var wword = 1 if weighted else 0
     var res = plan.alloc(2)
@@ -546,10 +547,10 @@ def _ndcg_stages(mut plan: MetricProgramPlan, n: Int, c: Int, weighted: Bool, ki
     var W = MX_NONE
     if weighted:
         W = plan.input(n)
-    var tot = plan.group(zero, n, 1, ratio, 1, W, 1)[1]
+    var tot = plan.group64(zero, n, 1, ratio, W)[1]
     var sw = MX_NONE
     if weighted:
-        sw = plan.group(zero, n, 1, MX_NONE, 1, W, 1)[1]
+        sw = plan.group64(zero, n, 1, MX_NONE, W)[1]
     var res = plan.alloc(2)
     plan.stage_op("rank_epi", 1, [_RANK_MEAN, tot, n, sw, 1, 0, res])
     return (neg, res)

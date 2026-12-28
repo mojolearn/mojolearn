@@ -7,7 +7,11 @@
 # `McProg`; same stage records in the same order.
 from std.memory import bitcast
 from core.metric_tail_math import partial_auc64
-from core.metrics_program_plan import MetricProgramPlan
+from core.metrics_program_plan import (
+    MetricProgramPlan, METRIC_FOLD_S, METRIC_FOLD_F, METRIC_FOLD_T, METRIC_FOLD_K, METRIC_FOLD_C, METRIC_FOLD_A,
+    METRIC_FOLD_B, METRIC_FOLD_U, METRIC_FOLD_V, METRIC_FOLD_WORDS,
+)
+from metrics.metrics_exp_curve_run import curve_fold_stages  # the one curve of every AUC and average precision
 from metrics.mcls_common_run import MC_NONE
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run
 from checks.numerics import pinned_mul_f64
@@ -18,8 +22,6 @@ from core.metric_codes import (
     ROC_BINARY, ROC_OVR, ROC_OVR_WEIGHTED, ROC_OVO, ROC_OVO_WEIGHTED, ROC_OVR_MICRO, ROC_OVR_NONE,
 )
 
-comptime _CF_OUT = 10
-comptime _CF_CHUNK = 1024
 comptime _OVO_WORDS = 1 << 26
 comptime _RANK_ROW_SUM = 5
 comptime _RANK_CURVE_SCORE = 6
@@ -29,41 +31,6 @@ comptime _RANK_OVO_PAIR = 9
 comptime _CO_PR = 1
 comptime _CO_EMPTY = 1
 comptime _CO_ZERO_CLASS = 2
-
-
-def _f32_bits(x: Float64) -> Int:
-    return Int(bitcast[DType.int32](Float32(x)))
-
-
-def mc_fold_stages(mut plan: MetricProgramPlan, s: Int, stride: Int, pos: Int, w: Int, n: Int, problems: Int,
-                   partial: Bool, max_fpr: Float64, out_at: Int) raises -> Int:
-    """`_fold_stages(..., auc=True, max_fpr, out)`: the compacted curve
-    (bin_curve) and its AUC fold (curve_fold); the fold's CF_OUT words per
-    problem, at `out_at` (allocated and declared when MC_NONE)."""
-    var total = n * problems
-    var order = plan.scratch(total)
-    var cnt = plan.scratch(problems)
-    var fps = plan.scratch(total)
-    var tps = plan.scratch(total)
-    var thr = plan.scratch(total)
-    var keep = plan.scratch(total)
-    var cf = plan.scratch(3 * total)
-    var cm = plan.scratch(problems)
-    plan.stage_op("bin_curve", problems, [s, stride, pos, w, n, order, fps, tps, thr, cnt, keep, 1, cf, cm])
-    var out = out_at
-    if out == MC_NONE:
-        out = plan.want(plan.alloc(_CF_OUT * problems), _CF_OUT * problems, -1, 1)
-    var mode = 0
-    var mh = 0
-    var ml = 0
-    if partial:
-        # `_f32_split(max_fpr)`: the float-float hi + lo as Int32 bit words
-        var hi = Float32(max_fpr)
-        mode = 2
-        mh = Int(bitcast[DType.int32](hi))
-        ml = _f32_bits(max_fpr - Float64(hi))
-    plan.stage_op("curve_fold", problems, [n, cf, cf + total, cm, out, mode, mh, ml, _CF_CHUNK])
-    return out
 
 
 #: `mc_stage_average`'s modes: the plain mean; weighted by the supports; weighted, a score of support 0 left out (scikit-
@@ -93,20 +60,18 @@ def mc_fold_auc_value(arena: MetricArenaOwner, off: Int, partial: Bool, max_fpr:
     """`_FoldCurve.auc(max_fpr)` from the fold's words: the one body of the
     AUC finish (lane bm-meta-3, 2026-11-23: moved from the door's
     `mc_fold_auc`, which now only warns), every product pinned."""
-    var s = arena.f32(off) + arena.f32(off + 1)
-    var f_tot = arena.f32(off + 2)
-    var t_tot = arena.f32(off + 3)
-    var k = arena.i32(off + 4)
-    var a = arena.f32(off + 5)
-    var b = arena.f32(off + 6)
-    var u = arena.f32(off + 7)
-    var v = arena.f32(off + 8)
-    var c = arena.i32(off + 9)
+    var f_tot = arena.f64(off + METRIC_FOLD_F)
+    var t_tot = arena.f64(off + METRIC_FOLD_T)
+    var c = arena.i32(off + METRIC_FOLD_C)
     if c <= 0 or not (f_tot > 0 and t_tot > 0):
         return McAuc(False, 0.0)
-    var whole = s / pinned_mul_f64(pinned_mul_f64(2.0, f_tot), t_tot)
-    if not partial or k >= c:
+    var whole = arena.f64(off + METRIC_FOLD_S) / pinned_mul_f64(pinned_mul_f64(2.0, f_tot), t_tot)
+    if not partial or arena.i32(off + METRIC_FOLD_K) >= c:
         return McAuc(True, whole)
+    var a = arena.f64(off + METRIC_FOLD_A)
+    var b = arena.f64(off + METRIC_FOLD_B)
+    var u = arena.f64(off + METRIC_FOLD_U)
+    var v = arena.f64(off + METRIC_FOLD_V)
     # (one body with the device's finish of a multilabel request: x_metrics/rank_epi.mojo `_curve_finish`)
     return McAuc(True, bitcast[DType.float64](partial_auc64(
         bitcast[DType.uint64](whole), bitcast[DType.uint64](f_tot), bitcast[DType.uint64](t_tot),
@@ -172,7 +137,7 @@ def roc_ovr_micro_run_slot(route: MetricRoute, s: Int, s_words: Int, codes: Int,
         sizes.append(w_words)
         w2 = plan.scratch(n * k)
         plan.stage_op("rep_rows", n * k, [w_in, w2, k])
-    var out2 = mc_fold_stages(plan, s2, 1, pos2, w2, n * k, 1, False, 0.0, MC_NONE)
+    var out2 = curve_fold_stages(plan, s2, 1, pos2, w2, n * k, 1, True, False, 0.0, MC_NONE)
     var rows2 = plan.want(plan.alloc(1), 1, -1, 1)
     if n:
         plan.stage_op("rank_epi", n, [_RANK_ROW_SUM, s2, n, k, rows2])
@@ -198,7 +163,7 @@ def mc_roc_binary_stages(mut plan: MetricProgramPlan, n: Int, weighted: Bool, pa
     var w_off = MC_NONE
     if weighted:
         w_off = plan.input(n)
-    return mc_fold_stages(plan, s_off, 1, pos, w_off, n, 1, partial, max_fpr, MC_NONE)
+    return curve_fold_stages(plan, s_off, 1, pos, w_off, n, 1, True, partial, max_fpr, MC_NONE)
 
 
 @fieldwise_init
@@ -222,12 +187,12 @@ def mc_roc_ovr_stages(mut plan: MetricProgramPlan, n: Int, k: Int, weighted: Boo
     var w_off = MC_NONE
     if weighted:
         w_off = plan.input(n)
-    var out = mc_fold_stages(plan, s_off, k, pos, w_off, n, k, False, 0.0, MC_NONE)
+    var out = curve_fold_stages(plan, s_off, k, pos, w_off, n, k, True, False, 0.0, MC_NONE)
     # the tail: ROW_SUM, then the supports, scores and average
     var rows = plan.want(plan.alloc(1), 1, -1, 1)
     if n:
         plan.stage_op("rank_epi", n, [_RANK_ROW_SUM, s_off, n, k, rows])
-    var got = plan.group(c_off, n, k, MC_NONE, 1, w_off, 1)
+    var got = plan.group64(c_off, n, k, MC_NONE, w_off)
     var sc = plan.want(plan.alloc(2 * k), 2 * k, -1, 1)
     var fl = plan.want(plan.alloc(k), k, -1, 1)
     var sup = plan.want(plan.alloc(2 * k), 2 * k, -1, 1)
@@ -271,7 +236,7 @@ def roc_ovo_run_slot(route: MetricRoute, s: Int, codes: Int, codes_slot: Int, n:
     program reads it in place, lane vdf-xm-wire4). The checks of the first
     program stop the run, as the door's raises did. No Python."""
     var n_pairs = k * (k - 1) // 2
-    var per_pair = 17 * n + 4 + 4 * _CF_OUT
+    var per_pair = 25 * n + 4 + 4 * METRIC_FOLD_WORDS  # (a mask, and two curves of 12 words a row each)
     var chunk = max(1, min(n_pairs, _OVO_WORDS // max(per_pair, 1)))
     var pair_a = List[Int]()
     var pair_b = List[Int]()
@@ -302,18 +267,19 @@ def roc_ovo_run_slot(route: MetricRoute, s: Int, codes: Int, codes_slot: Int, n:
             rows = plan.want(plan.alloc(1), 1, -1, 1)
             if n:
                 plan.stage_op("rank_epi", n, [_RANK_ROW_SUM, s_off, n, k, rows])
-        var got = plan.group(c_off, n, k, MC_NONE, 1, MC_NONE, 1)
+        var got = plan.group64(c_off, n, k, MC_NONE, MC_NONE)
         var off = got[0]
         _ = plan.want(off + k, 1, -1, 1)
-        var cf = plan.scratch(2 * m * _CF_OUT)
+        var cf = plan.scratch(2 * m * METRIC_FOLD_WORDS)
         for t in range(m):  # driver-loop: over the class pairs of this program
             var a = pair_a[g0 + t]
             var b = pair_b[g0 + t]
             var w = plan.scratch(n)
             if n:
                 plan.stage_op("rank_epi", n, [_RANK_OVO_MASK, c_off, n, a, b, w])
-            _ = mc_fold_stages(plan, s_off + a, k, oh + a * n, w, n, 1, False, 0.0, cf + 2 * t * _CF_OUT)
-            _ = mc_fold_stages(plan, s_off + b, k, oh + b * n, w, n, 1, False, 0.0, cf + (2 * t + 1) * _CF_OUT)
+            _ = curve_fold_stages(plan, s_off + a, k, oh + a * n, w, n, 1, True, False, 0.0, cf + 2 * t * METRIC_FOLD_WORDS)
+            _ = curve_fold_stages(plan, s_off + b, k, oh + b * n, w, n, 1, True, False, 0.0,
+                                  cf + (2 * t + 1) * METRIC_FOLD_WORDS)
         var sc = plan.scratch(4 * m)
         var fl = plan.want(plan.alloc(2 * m), 2 * m, -1, 1)
         plan.stage_op("rank_epi", 2 * m, [_RANK_CURVE_SCORE, cf, 2 * m, 0, sc, fl, MC_NONE, 0, 0])
