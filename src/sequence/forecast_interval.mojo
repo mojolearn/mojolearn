@@ -430,6 +430,93 @@ def op_croston_bounds(t: Int, a: Args):
         _bounds(ld(a.p1, t * n + i), sigma, a.p4, levels, a.p2.unsafe_offset(at), a.p3.unsafe_offset(at))
 
 
+# ---------------------------------------------------------------- ARIMA
+
+
+@always_inline
+def arima_interval_stride(p: Int, d: Int, q: Int, sp: Int, sd: Int, sq: Int, s: Int, h: Int) -> Int:
+    """Floats of scratch one series needs: the two expanded polynomials and the h psi weights."""
+    return (p + d + s * (sp + sd) + 1) + (q + s * sq + 1) + h
+
+
+@always_inline
+def _times_lags(poly: FP, degree: Int, c: FP, count: Int, lag: Int, sign: Float32) -> Int:
+    """The polynomial in place times 1 + sign (c_1 B^lag + .. + c_count B^(count lag)); its new degree. The words past
+    `degree` are zero."""
+    var top = degree + count * lag
+    var i = top
+    while i > 0:  # from the highest power down, so every word read is still the old one
+        var v = ld(poly, i)
+        for k in range(1, count + 1):
+            if i >= k * lag:
+                v = fma3(mul(sign, ld(c, k - 1)), ld(poly, i - k * lag), v)
+        st(poly, i, v)
+        i -= 1
+    return top
+
+
+@always_inline
+def _times_difference(poly: FP, degree: Int, lag: Int) -> Int:
+    """The polynomial in place times 1 - B^lag; its new degree."""
+    var i = degree + lag
+    while i >= lag:
+        st(poly, i, sub(ld(poly, i), ld(poly, i - lag)))
+        i -= 1
+    return degree + lag
+
+
+def op_arima_interval(t: Int, a: Args):
+    """Series t's bounds point -/+ z sd over i1 consecutive steps from step i0 of n observations (i2): p0 the point
+    predictions [B, i1]; p1 / p2 bounds [B, i1] out; p3 scratch [B, i11]; p4 the fitted parameters [B, N] (mu when k,
+    then i10 - k regression coefficients, ar, ma, sar, sma, sigma2). i3 p, i4 d, i5 q, i6 P, i7 D, i8 Q, i9 s, i10 the
+    parameters before ar; f0 z.
+    A step inside the sample is one step ahead: sd = sigma. Step j past it (from 0) has the variance sigma2 (psi_0^2 +
+    .. + psi_j^2), psi the moving-average form of the whole model, its differences included: psi_j = theta_j - a_1
+    psi_{j-1} - .. with a = phi(B) Phi(B^s) (1 - B)^d (1 - B^s)^D (Box and Jenkins)."""
+    var first = a.i0
+    var steps = a.i1
+    var n = a.i2
+    var p = a.i3
+    var q = a.i5
+    var s = a.i9
+    var width = a.i10 + p + q + a.i6 + a.i8 + 1
+    var c = a.p4.unsafe_offset(t * width).unsafe_offset(a.i10)
+    var ar_degree = p + a.i4 + s * (a.i6 + a.i7)
+    var ma_degree = q + s * a.i8
+    var phi = a.p3.unsafe_offset(t * a.i11)
+    var the = phi.unsafe_offset(ar_degree + 1)
+    var psi = the.unsafe_offset(ma_degree + 1)
+    for i in range(ar_degree + ma_degree + 2):
+        st(phi, i, Float32(0.0))
+    st(phi, 0, Float32(1.0))
+    st(the, 0, Float32(1.0))
+    var deg = _times_lags(phi, 0, c, p, 1, Float32(-1.0))
+    deg = _times_lags(phi, deg, c.unsafe_offset(p + q), a.i6, s, Float32(-1.0))
+    for _ in range(a.i4):  # small-loop(the differences)
+        deg = _times_difference(phi, deg, 1)
+    for _ in range(a.i7):  # small-loop(the seasonal differences)
+        deg = _times_difference(phi, deg, s)
+    var degm = _times_lags(the, 0, c.unsafe_offset(p), q, 1, Float32(1.0))
+    _ = _times_lags(the, degm, c.unsafe_offset(p + q + a.i6), a.i8, s, Float32(1.0))
+    var sigma2 = ld(c, p + q + a.i6 + a.i8)
+    var acc = Float32(0.0)
+    var ahead = 0
+    for i in range(steps):  # the steps asked
+        var j = first + i - n
+        while ahead <= j:  # the psi weights up to this step
+            var v = ld(the, ahead) if ahead <= ma_degree else Float32(0.0)
+            var last = ahead if ahead < ar_degree else ar_degree
+            for k in range(1, last + 1):
+                v = fma3(sub(Float32(0.0), ld(phi, k)), ld(psi, ahead - k), v)
+            st(psi, ahead, v)
+            acc = fma3(v, v, acc)
+            ahead += 1
+        var half = mul(a.f0, _sqrt(mul(sigma2, acc if j >= 0 else Float32(1.0))))
+        var point = ld(a.p0, t * steps + i)
+        st(a.p1, t * steps + i, sub(point, half))
+        st(a.p2, t * steps + i, add(point, half))
+
+
 # ---------------------------------------------------------------- the dispatch's family
 
 comptime OP_THETA_INTERVAL = 7770
@@ -439,6 +526,7 @@ comptime OP_CROSTON_PREFIX = 7773
 comptime OP_CROSTON_SCORES = 7774
 comptime OP_CROSTON_CONFORMAL = 7775
 comptime OP_CROSTON_BOUNDS = 7776
+comptime OP_ARIMA_INTERVAL = 7777
 comptime OP_FCI_FIRST = 7770
 comptime OP_FCI_LAST = 7779
 
@@ -459,3 +547,5 @@ def apply_forecast_interval[OP: Int](t: Int, a: Args):
         op_croston_conformal(t, a)
     elif OP == OP_CROSTON_BOUNDS:
         op_croston_bounds(t, a)
+    elif OP == OP_ARIMA_INTERVAL:
+        op_arima_interval(t, a)

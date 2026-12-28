@@ -38,7 +38,7 @@ the same order (`sequence/ops_impl.mojo` documents each `*_impl`):
                             with exogenous regressors a [.., exog (n, kx)] p [.., kx]
   XS_VAR_FORECAST           a [history, params, out]      p [k, p, trend, steps]
                             with exogenous regressors a [.., future exog (steps, kx)] p [.., kx]
-  XS_THETA_INTERVAL .. XS_CROSTON_FITTED (17 .. 21: prediction intervals and fitted values)
+  XS_THETA_INTERVAL .. XS_ARIMA_INTERVAL (17 .. 22: prediction intervals and fitted values)
                             the lists of sequence/forecast_interval_impl.mojo
   XS_STL                    a [y, season, trend, weights, resid] p [the STL plan words]
   XS_GARCH_SIMULATE         a [params, y, sigma, values, volatility|variance, mean variance] p [11]
@@ -77,7 +77,8 @@ comptime XS_ETS_INTERVAL = 18
 comptime XS_CROSTON_SCORES = 19
 comptime XS_CROSTON_CONFORMAL = 20
 comptime XS_CROSTON_FITTED = 21
-comptime XS_OP_COUNT = 22
+comptime XS_ARIMA_INTERVAL = 22
+comptime XS_OP_COUNT = 23
 
 comptime XSEQ_ENTRY_GLUE = 0
 # REMOVED (lane w80-dead-optstep, 2026-12-14): entry 1 of a GPU image's table, the member device store

@@ -2,8 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The `level` keyword of the forecasters' interval methods and the shapes of their results, read by the theta / ETS
-member (sequence/forecast_seq_member.mojo), the Croston member (tsa/forecast_x_member.mojo) and AutoARIMA's
-(tsa/autoarima_member.mojo). Typed words only: no launch, no state. Each function runs once per call."""
+member (sequence/forecast_seq_member.mojo) and the Croston member (tsa/forecast_x_member.mojo). Typed words only: no launch, no state. Each function runs once per call."""
 from core.member_abi import MemberMatrix
 from core.normal_dist_helpers_run import normal_inv_cdf64
 

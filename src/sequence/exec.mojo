@@ -40,6 +40,7 @@ from autograd.rankn_conv_ops import OP_RNV_DIRECT_FWD, OP_RNV_DIRECT_DW, OP_RNV_
 from sequence.garch_sim import OP_GARCH_SIM, OP_GARCH_SIM_MEAN  # audit-new-finance: the task weights
 from sequence.forecast_interval import (  # the task weights
     OP_THETA_INTERVAL, OP_ETS_INTERVAL, OP_CROSTON_COMPACT, OP_CROSTON_PREFIX, OP_CROSTON_CONFORMAL, OP_CROSTON_BOUNDS,
+    OP_ARIMA_INTERVAL,
 )
 from sequence.croston import CROSTON_OPTIMIZED
 from autograd.optim import OP_AGO_CLIP_LEAF, OP_AGO_CLIP_TENSOR  # lane w703a: the task weights of the clip's folds
@@ -211,7 +212,7 @@ def _element_weight[OP: Int](a: Args) -> Int:
     elif OP == OP_GARCH_SIM_MEAN:
         return max(a.i1, 1)
     # one series' run, or one prefix's smoothings (hundreds of passes under the optimized variant's golden section)
-    elif OP == OP_THETA_INTERVAL or OP == OP_ETS_INTERVAL:
+    elif OP == OP_THETA_INTERVAL or OP == OP_ETS_INTERVAL or OP == OP_ARIMA_INTERVAL:
         return _HEAVY
     elif OP == OP_CROSTON_PREFIX:
         return _HEAVY if a.i1 == CROSTON_OPTIMIZED else 8 * max(a.i0, 1)

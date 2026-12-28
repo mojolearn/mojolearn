@@ -15,12 +15,15 @@ sequence/forecast_interval.mojo's.
                     ip [B, W, H, h, L]
   CROSTON_FITTED    addrs [y (B, n), z (L), fitted (B, n) out, fitted lo (B, n, L) out or 0, fitted hi (B, n, L) out
                     or 0]; ip [B, n, variant, L]
+  ARIMA_INTERVAL    addrs [point predictions (B, steps), params (B, N), lo (B, steps) out, hi (B, steps) out];
+                    ip [B, the first step, steps, n, p, d, q, P, D, Q, s, the parameters before ar]; fp [z]
 
 One upload of each input, one download of each asked output, all outputs behind one wait."""
 from sequence.exec_trait import Exec
 from sequence.forecast_interval import (
-    OP_CROSTON_BOUNDS, OP_CROSTON_COMPACT, OP_CROSTON_CONFORMAL, OP_CROSTON_PREFIX, OP_CROSTON_SCORES, OP_ETS_INTERVAL,
-    OP_THETA_INTERVAL, ets_interval_stride, theta_interval_stride,
+    OP_ARIMA_INTERVAL, OP_CROSTON_BOUNDS, OP_CROSTON_COMPACT, OP_CROSTON_CONFORMAL, OP_CROSTON_PREFIX,
+    OP_CROSTON_SCORES, OP_ETS_INTERVAL, OP_THETA_INTERVAL, arima_interval_stride, ets_interval_stride,
+    theta_interval_stride,
 )
 from sequence.ets import ets_final_width
 from sequence.ops import Args
@@ -86,6 +89,44 @@ def series_interval_impl[ETS: Bool, E: Exec](mut ex: E, addrs: List[Int], ip: Li
         if L > 0:
             ex.download_async(fptr(addrs[7], "fitted lower bounds"), a.p8, B * n * L)
             ex.download_async(fptr(addrs[8], "fitted upper bounds"), a.p9, B * n * L)
+    ex.sync()
+    return B
+
+
+def arima_interval_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
+    """ARIMA_INTERVAL (module docstring). Returns B."""
+    if len(addrs) != 4 or len(ip) != 12 or len(fp) != 1:
+        raise Error("arima interval: requires 4 addresses, 12 integer and 1 float parameters")
+    var B = ival(ip, 0)
+    var steps = ival(ip, 2)
+    var a = Args()
+    a.i0 = ival(ip, 1)
+    a.i1 = steps
+    a.i2 = ival(ip, 3)
+    a.i3 = ival(ip, 4)
+    a.i4 = ival(ip, 5)
+    a.i5 = ival(ip, 6)
+    a.i6 = ival(ip, 7)
+    a.i7 = ival(ip, 8)
+    a.i8 = ival(ip, 9)
+    a.i9 = ival(ip, 10)
+    a.i10 = ival(ip, 11)
+    if (B < 1 or steps < 1 or a.i0 < 0 or a.i2 < 1 or a.i3 < 0 or a.i4 < 0 or a.i5 < 0 or a.i6 < 0 or a.i7 < 0
+            or a.i8 < 0 or a.i9 < 0 or a.i10 < 0 or (a.i9 < 1 and a.i6 + a.i7 + a.i8 > 0)):
+        raise Error("arima interval: series, steps and observations >= 1, orders >= 0 and a period for a seasonal one")
+    var width = a.i10 + a.i3 + a.i5 + a.i6 + a.i8 + 1
+    a.i11 = arima_interval_stride(a.i3, a.i4, a.i5, a.i6, a.i7, a.i8, a.i9, max(a.i0 + steps - a.i2, 1))
+    a.f0 = Float32(fp[0])
+    a.p0 = ex.alloc(B * steps)
+    ex.upload(a.p0, fptr(addrs[0], "point predictions"), B * steps)
+    a.p4 = ex.alloc(B * width)
+    ex.upload(a.p4, fptr(addrs[1], "params"), B * width)
+    a.p1 = ex.alloc(B * steps)
+    a.p2 = ex.alloc(B * steps)
+    a.p3 = ex.alloc(B * a.i11)
+    ex.launch[OP_ARIMA_INTERVAL](a, B)
+    ex.download_async(fptr(addrs[2], "lower bounds"), a.p1, B * steps)
+    ex.download_async(fptr(addrs[3], "upper bounds"), a.p2, B * steps)
     ex.sync()
     return B
 
