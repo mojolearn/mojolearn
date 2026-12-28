@@ -62,6 +62,10 @@ from model_selection.meta_admit_search import (  # one output of a MultiOutputCl
 )
 # lane w973: the label -1 as "no label" to the estimator below
 from core.meta_words import meta_unlabelled_class, META_CHAIN_CLASSIFIER, META_PIPE_CLASSIFIER
+# lane w983: the folds given after construction to a chain or a tuned threshold (`_cv_folds_given`)
+from core.meta_words import meta_chain_kind, META_TUNED_THRESHOLD
+from ensemble.ensemble_member import meta_state_cv_folds
+from ensemble.meta_admit import meta_admit_folds
 from ensemble.meta_unlabelled import meta_semi_admit
 from ensemble.meta_admit import meta_admit_encode_outputs
 from ensemble.meta_admit_vote import meta_calibrated_semi
@@ -224,7 +228,31 @@ def meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows:
     state). The answer (core/meta_admit.mojo `MetaAdmitFit`) hands the fit its labels encoded ONCE (rows x outputs
     class codes, the class count, each output's count) and a group splitter's groups; the C owner keeps it alive
     through the fit and keeps its labels as the fit's (RESULT p3-e0b WIRING LINES). Shared parts: core/meta_admit.mojo
-    `meta_admit_encode`, `meta_admit_encode_outputs`, `meta_admit_folds`, `meta_admit_groups`."""
+    `meta_admit_encode`, `meta_admit_encode_outputs`, `meta_admit_folds`, `meta_admit_groups`. A ClassifierChain, a
+    RegressorChain and a TunedThresholdClassifierCV read the folds given after construction too (`_cv_folds_given`)."""
+    var fit = _kind_admit_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
+    _cv_folds_given(entry)
+    return fit^
+
+
+def _cv_folds_given(entry: MemberStatePtr) raises:
+    """The folds given with mojolearn_estimator_folds to a ClassifierChain, a RegressorChain or a
+    TunedThresholdClassifierCV (lane w983: they were kept and never read, so the fit ran its cv parameter's), into the state
+    this fit runs on. One length test for a state given none, once per fit."""
+    ref record = entry[].record
+    if len(record.fold_test_ends) == 0:
+        return
+    if not (meta_chain_kind(entry[].plan) or Int(entry[].plan.params[0]) == META_TUNED_THRESHOLD):
+        return
+    var fold_train = List[List[Int32]]()
+    var fold_test = List[List[Int32]]()
+    meta_admit_folds(record, fold_train, fold_test)
+    meta_state_cv_folds(entry[].state, fold_train^, fold_test^)
+
+
+def _kind_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                      fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MetaAdmitFit:
+    """`meta_admit_renew` by kind."""
     if meta_search_renews(entry[].plan):
         return meta_search_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
     if meta_rfe_renews(entry[].plan):
@@ -237,6 +265,8 @@ def meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows:
         return _composition_renew(entry, y, classes, rows)  # lane w28-compose
     if meta_more_renews(entry[].plan):
         return meta_more_renew(entry, y, classes)  # lane w550-a7: a threshold classifier's labels
+    if meta_chain_kind(entry[].plan):
+        return MetaAdmitFit()  # (a chain codes y's values itself: `_cv_folds_given` is all its fit reads here)
     var fit = meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
     if Int(entry[].plan.params[0]) == META_MULTI_CLASSIFIER:
         _outputs_frozen(entry, classes, fit)
@@ -422,6 +452,7 @@ def _chain_planned(entry: MemberStatePtr, y: MemberMatrix, rows: Int, cols: Int,
         marked = marked or meta_unlabelled_class(given[j]) >= 0
     if not marked and source == 0:
         return
+    _cv_folds_given(entry)  # (whether the chain cross-validates its columns is asked next)
     var coded = meta_state_chain_codes(entry[].state)
     var plans = List[MemberPlan](capacity=2 * len(given))
     var masks = List[Int](capacity=2 * len(given))
@@ -682,6 +713,14 @@ def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes
     var fit = MetaAdmitFit()
     var minted = MemberPlan()
     try:
+        if len(record.fold_test_ends) > 0:
+            # lane w983: the folds given to the selector with mojolearn_estimator_folds are its cv, so the carrier's (they
+            # were kept by the selector's record and never read)
+            var held = member_state_find(carrier)
+            held[].record.fold_train = record.fold_train.copy()
+            held[].record.fold_train_ends = record.fold_train_ends.copy()
+            held[].record.fold_test = record.fold_test.copy()
+            held[].record.fold_test_ends = record.fold_test_ends.copy()
         minted = meta_search_fresh_plan(carrier, y, classes, rows, cols, fit_keys, fit_values, fit, e.name, False, True)
     except error:
         member_state_free_made(carrier)

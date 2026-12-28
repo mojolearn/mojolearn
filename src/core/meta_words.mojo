@@ -734,8 +734,17 @@ def meta_admit_renews(plan: MemberPlan) -> Bool:
     (`meta_carrier_renews`, lane w22-meta), a ColumnTransformer with columns by name (`meta_columns_renews`, lane
     w28-compose), a classifier Pipeline with a step that reads y as numbers (`meta_pipe_renews`, lane w28-compose), a
     threshold classifier that reads its labels' values (`meta_more_renews`, lane w550-a7), a carrier of a frozen
-    classifier (`meta_carrier_compares`, lane w971). The C owner's fit asks it once per fit: a state of any other family
+    classifier (`meta_carrier_compares`, lane w971), a ClassifierChain or a RegressorChain, which reads the folds given
+    after construction (`meta_chain_kind`, lane w983). The C owner's fit asks it once per fit: a state of any other family
     pays one family compare (inside each test). ONE question for every kind."""
     return (meta_search_renews(plan) or meta_vote_renews(plan) or meta_rfe_renews(plan) or meta_carrier_renews(plan)
             or meta_columns_renews(plan) or meta_pipe_renews(plan) or meta_nested_names_renews(plan)
-            or meta_more_renews(plan) or meta_carrier_compares(plan))
+            or meta_more_renews(plan) or meta_carrier_compares(plan) or meta_chain_kind(plan))
+
+
+def meta_chain_kind(plan: MemberPlan) -> Bool:
+    """A ClassifierChain's or a RegressorChain's plan (lane w983). Three compares."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
+        return False
+    var kind = Int(plan.params[0])
+    return kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR

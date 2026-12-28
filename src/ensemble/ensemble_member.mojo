@@ -418,6 +418,7 @@ from ensemble.meta_more_run import (
     SELF_DONE_ALL_LABELED,
 )
 from ensemble.meta_more_run import CHAIN_CV_PREFIT, TUN_CV_KIND, TUN_CV_PREFIT  # audit w550-a7a: cv='prefit'
+from ensemble.meta_more_run import CHAIN_CV_FOLDS, TUN_CV_FOLDS  # lane w983: a user's index list (`meta_state_cv_folds`)
 from core.meta_words import META_BLOCK_ADOPT  # audit w550-a7a: THE ADOPTION (FrozenEstimator, every prefit form)
 # lane w931: the prefit forms (SelectFromModel, Stacking, a calibrated FrozenEstimator)
 from core.meta_words import META_BLOCK_PREFIT_LABELS, META_SELECT_UNFITTED, MetaAdmitFit
@@ -10402,6 +10403,9 @@ def _more_folds(slot: _SlotPtr, n: Int, codes: Int, k: Int, targets: Int, partit
         _split_folds(slot, n, codes, k, _no_groups(), targets, 0, MEMBER_F32)
         _user_folds(slot, n, tr_at, tr_n, te_at, te_n, partition)
         return
+    if len(slot[].fold_test) > 0:  # lane w983: a user's index list (`meta_state_cv_folds`)
+        _user_folds(slot, n, tr_at, tr_n, te_at, te_n, partition)
+        return
     var n_splits = slot[].folds
     if k == 0 and n_splits > n:
         raise Error("ValueError: Cannot have number of splits n_splits=" + String(n_splits) + " greater than the "
@@ -15199,6 +15203,19 @@ def meta_state_folds(state: Int, var fold_train: List[List[Int32]], var fold_tes
     slot[].fold_train = fold_train^
     slot[].fold_test = fold_test^
     slot[].split = MselSplitSpec()
+
+
+def meta_state_cv_folds(state: Int, var fold_train: List[List[Int32]], var fold_test: List[List[Int32]]) raises:
+    """`meta_state_folds` of a ClassifierChain, a RegressorChain or a TunedThresholdClassifierCV (lane w983: folds given with
+    mojolearn_estimator_folds were taken and never read): its cv is these folds, whatever its cv word said (a chain's
+    None: no cross-validation). Once per fit of such a state that was given folds."""
+    meta_state_folds(state, fold_train^, fold_test^)
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    if slot[].kind == META_TUNED_THRESHOLD and len(slot[].words) > TUN_CV_KIND:
+        slot[].words[TUN_CV_KIND] = Float64(TUN_CV_FOLDS)
+    elif ((slot[].kind == META_CHAIN_CLASSIFIER or slot[].kind == META_CHAIN_REGRESSOR)
+          and len(slot[].words) > CHAIN_CV):
+        slot[].words[CHAIN_CV] = Float64(CHAIN_CV_FOLDS)
 
 
 def meta_state_split(state: Int, spec: MselSplitSpec) raises:
