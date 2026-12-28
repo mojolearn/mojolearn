@@ -202,6 +202,12 @@ struct CoxFitRequest(Copyable, Movable):
     # device fit also writes the start-stop concordance of its fitted model (COX_OUT_TV_CINDEX) from the buffers it
     # uploaded, so the table is not uploaded a second time for it. The host column ignores it
     var tv_concordance: Bool
+    # a formula's covariates that the device column makes itself (survival/cox_tv_formula.mojo, THE COVARIATES): the
+    # row-major float32 table, its columns, the factors' words and their count; x is then not read. 0: x is given
+    var table: Int
+    var table_cols: Int
+    var factors: Int
+    var factor_count: Int
 
     def __init__(out self):
         self.n = 0
@@ -241,6 +247,10 @@ struct CoxFitRequest(Copyable, Movable):
         self.out_survival = 0
         self.out_scalars = 0
         self.tv_concordance = False
+        self.table = 0
+        self.table_cols = 0
+        self.factors = 0
+        self.factor_count = 0
 
     def write(self) -> Words:
         var w = Words(RUN_COX_FIT)
@@ -286,6 +296,10 @@ struct CoxFitRequest(Copyable, Movable):
         w.put(self.out_survival)
         w.put(self.out_scalars)
         w.putb(self.tv_concordance)
+        w.put(self.table)
+        w.put(self.table_cols)
+        w.put(self.factors)
+        w.put(self.factor_count)
 
     @staticmethod
     def read(mut r: WordReader) raises -> CoxFitRequest:
@@ -327,6 +341,10 @@ struct CoxFitRequest(Copyable, Movable):
         q.out_survival = r.int()
         q.out_scalars = r.int()
         q.tv_concordance = r.flag()
+        q.table = r.int()
+        q.table_cols = r.int()
+        q.factors = r.int()
+        q.factor_count = r.int()
         return q^
 
     @staticmethod
@@ -368,8 +386,16 @@ struct CoxPredictRequest(Copyable, Movable):
     var cumulative: Int
     var out: Int
     var width: Int
+    var table: Int  # as `CoxFitRequest`'s four words of a formula
+    var table_cols: Int
+    var factors: Int
+    var factor_count: Int
 
     def __init__(out self):
+        self.table = 0
+        self.table_cols = 0
+        self.factors = 0
+        self.factor_count = 0
         self.m = 0
         self.p = 0
         self.kind = 0
@@ -405,6 +431,10 @@ struct CoxPredictRequest(Copyable, Movable):
         w.put(self.cumulative)
         w.put(self.out)
         w.put(self.width)
+        w.put(self.table)
+        w.put(self.table_cols)
+        w.put(self.factors)
+        w.put(self.factor_count)
         return w^
 
     @staticmethod
@@ -426,6 +456,10 @@ struct CoxPredictRequest(Copyable, Movable):
         q.cumulative = r.int()
         q.out = r.int()
         q.width = r.int()
+        q.table = r.int()
+        q.table_cols = r.int()
+        q.factors = r.int()
+        q.factor_count = r.int()
         return q^
 
 

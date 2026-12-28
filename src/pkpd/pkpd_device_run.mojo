@@ -14,9 +14,9 @@ from core.neural_context import device_slot_ctx
 from core.session_queue import PKPD_EXPM_CTX_SLOT  # (lane w905a: linalg.expm's own name on the session's queue)
 from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import (
-    PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS, PK_REC_F, PK_REC_I,
-    PK_TERMS_MAX, PK_TERM_WORDS,
+    PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS, PK_TERMS_MAX, PK_TERM_WORDS,
 )
+from pkpd.records_device import pk_records_device
 from pkpd.expm_bodies import pk_expm_ws_words
 from pkpd.engine import pk_engine_words
 from pkpd.kernels import pk_expm_kernel, pk_expm_affine_kernel, pk_sim_kernel
@@ -150,8 +150,7 @@ def _sim_device[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
     var nparams = pk_word(pp, 5)
     var words = pk_engine_words(METHOD, route, n)
     var ctx = pkpd_ctx()
-    var d_rf = _up_f(ctx, pk_word(aa, 0), rows * PK_REC_F)
-    var d_ri = _up_i(ctx, pk_word(aa, 1), rows * PK_REC_I)
+    var records = pk_records_device(ctx, pk_word(aa, 0), pk_word(aa, 1), rows)
     var d_off = _up_i(ctx, pk_word(aa, 2), subjects + 1)
     var d_prm = _up_f(ctx, pk_word(aa, 3), subjects * nparams)
     var d_dmod = _up_f(ctx, pk_word(aa, 4), subjects * 4 * n)
@@ -162,7 +161,7 @@ def _sim_device[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
     var d_ws = ctx.enqueue_create_buffer[DType.float32](subjects * words)
     var d_piv = ctx.enqueue_create_buffer[DType.int32](subjects * PK_MMAX)
     ctx.enqueue_function[pk_sim_kernel[METHOD]](
-        d_rf.unsafe_ptr(), d_ri.unsafe_ptr(), d_off.unsafe_ptr(), d_prm.unsafe_ptr(), d_dmod.unsafe_ptr(),
+        records.rf.unsafe_ptr(), records.ri.unsafe_ptr(), d_off.unsafe_ptr(), d_prm.unsafe_ptr(), d_dmod.unsafe_ptr(),
         d_x0.unsafe_ptr(), d_spec.unsafe_ptr(), d_out.unsafe_ptr(), d_stat.unsafe_ptr(), d_ws.unsafe_ptr(),
         d_piv.unsafe_ptr(), Int32(subjects), Int32(rows), Int32(route), Int32(n), Int32(nparams),
         Int32(pk_word(pp, 6)), Int32(pk_word(pp, 7)), Int32(pk_word(pp, 8)), Float32(pk_real(ff, 0)),
@@ -172,8 +171,7 @@ def _sim_device[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
     ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 7)), src_buf=d_out)
     ctx.enqueue_copy(dst_ptr=pk_iptr(pk_word(aa, 8)), src_buf=d_stat)
     ctx.synchronize()
-    _ = d_rf^
-    _ = d_ri^
+    _ = records^
     _ = d_off^
     _ = d_prm^
     _ = d_dmod^

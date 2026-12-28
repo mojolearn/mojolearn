@@ -1,12 +1,12 @@
 diff --git a/bayes/samplers.mojo b/bayes/samplers.mojo
 --- a/bayes/samplers.mojo
 +++ b/bayes/samplers.mojo
-@@ -444,7 +444,7 @@
+@@ -572,7 +572,7 @@
      var cks = _vec(ws, d, BV_CK + pl.depth)
      var sc = _sc(ws, nv, d)
      var eps = sc[unsafe_offset=BS_EPS]
--    draw_momentum(pl, c, it, BAYES_P_MOMENTUM, 0, rl, _vec(ws, d, BV_SQRTM))
-+    draw_momentum(pl, c, it, BAYES_P_MOMENTUM, 0, rl, _vec(ws, d, BV_INVM))  # SABOTAGE faults-bayes-nuts-momentum (lane faults, 2026-12-06): NUTS scales its momentum by the inverse mass, not sqrt(mass): the wrong kinetic temperature once the mass adapts (the body both columns run)
+-    draw_momentum[DENSE](pl, c, it, BAYES_P_MOMENTUM, 0, rl, mass_root[DENSE](ws, d, nv))
++    draw_momentum[DENSE](pl, c, it, BAYES_P_MOMENTUM, 0, rl, mass_inv[DENSE](ws, d, nv))  # SABOTAGE faults-bayes-nuts-momentum (lane faults, 2026-12-06): NUTS scales its momentum by the inverse mass, not sqrt(mass): the wrong kinetic temperature once the mass adapts (the body both columns run)
      var lp0 = sc[unsafe_offset=BS_LOGP]
-     var h0 = sub(kinetic(rl, invm, d), lp0)
+     var h0 = sub(kinetic[DENSE](rl, invm, d), lp0)
      copyv(rr, rl, d)

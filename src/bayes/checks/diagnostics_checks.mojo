@@ -26,7 +26,7 @@ from bayes.common import U64P
 from bayes.diagnostics import (
     diag_stride, diag_run, rhat_method, ess_method, mcse_method, quantile_sorted, sort_keys, z_scale, split_chains,
     RHAT_IDENTITY, RHAT_SPLIT, RHAT_RANK, ESS_BULK, ESS_MEAN, ESS_TAIL, ESS_QUANTILE, ESS_LOCAL, ESS_Z_SCALE,
-    ESS_PROB_NONE, ESS_PROB_ONE, ESS_PROB_PAIR, ESS_CI_LOW, ESS_CI_HIGH, MCSE_MEAN, DIAG_RHAT, DIAG_ESS, DIAG_MCSE,
+    ESS_PROB_NONE, ESS_PROB_ONE, ESS_PROB_PAIR, ESS_CI_LOW, ESS_CI_HIGH, MCSE_MEAN, MCSE_QUANTILE, DIAG_RHAT, DIAG_ESS, DIAG_MCSE,
     DIAG_SUMMARY, SUM_COUNT, ess_prob_words,
 )
 from bayes.diag_device import diag_run_device
@@ -212,6 +212,8 @@ def _same(which: Int, method: Int, relative: Bool, addr: Int, m: Int, n: Int, k:
         var probs = ess_prob_words(method, ESS_PROB_PAIR if method == ESS_LOCAL else ESS_PROB_NONE, 0.25, 0.75)
         q_low = probs[0]
         q_high = probs[1]
+    if which == DIAG_MCSE and method == MCSE_QUANTILE:
+        q_low = dw(0.3)
     diag_run(which, method, relative, q_low, q_high, addr, m, n, k, Int(host.unsafe_ptr()))
     diag_run_device(which, method, relative, q_low, q_high, addr, m, n, k, Int(dev.unsafe_ptr()))
     for i in range(k * width):
@@ -235,6 +237,7 @@ def check_device_column() raises:
             _same(DIAG_ESS, method, method == 2, addr, m, n, k, "ess " + String(method))
         for method in range(2):  # small-loop(the MCSE methods)
             _same(DIAG_MCSE, method, False, addr, m, n, k, "mcse " + String(method))
+        _same(DIAG_MCSE, MCSE_QUANTILE, False, addr, m, n, k, "mcse of the quantile 0.3")
         _same(DIAG_SUMMARY, 0, False, addr, m, n, k, "summary")
         _ = len(v)
 

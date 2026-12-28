@@ -25,7 +25,7 @@ from bayes.schedule import window_ends
 from bayes.samplers import (
     ALGO_RWM, ALGO_HMC, ALGO_NUTS, PL_ALGO, PL_KIND, PL_N, PL_P, PL_D, PL_INTERCEPT, PL_S0, PL_S1, PL_S2, PL_CHAINS,
     PL_WARMUP, PL_SAMPLES, PL_THIN, PL_KEPT, PL_SEED_LO, PL_SEED_HI, PL_EPS0, PL_ADAPT_STEP, PL_ADAPT_MASS,
-    PL_TARGET, PL_DEPTH, PL_NSTEPS, PL_TRAJ, PL_SCALE, PL_HAS_INIT, PL_STRIDE, EF_COUNT, EI_COUNT,
+    PL_TARGET, PL_DEPTH, PL_NSTEPS, PL_TRAJ, PL_SCALE, PL_HAS_INIT, PL_STRIDE, PL_DENSE, EF_COUNT, EI_COUNT,
     workspace_stride, word_of,
 )
 from bayes.run import McmcRequest, run_host
@@ -138,9 +138,9 @@ struct Outputs(Movable):
 
 def run_case(algo: Int, kind: Int, a: List[Float32], b: List[Float32], n: Int, p: Int, intercept: Bool,
              chains: Int, warmup: Int, samples: Int, seed: Int, device: Bool, eps0: Float32 = 1.0,
-             adapt: Bool = True) raises -> Outputs:
+             adapt: Bool = True, dense: Bool = False) raises -> Outputs:
     """One request as the door writes it (bindings/bayes_mcmc_door.mojo), run on the host or device column. `eps0`
-    is step_size; `adapt` False turns off both the step-size and the mass-matrix adaptation."""
+    is step_size; `adapt` False turns off both the step-size and the mass-matrix adaptation; `dense` is dense_mass."""
     var d = model_dim(kind, n, p, intercept)
     var depth = 8 if algo == ALGO_NUTS else 0
     var q = McmcRequest()
@@ -169,7 +169,8 @@ def run_case(algo: Int, kind: Int, a: List[Float32], b: List[Float32], n: Int, p
     q.plan[PL_TRAJ] = word_of(Float32(6.283185307179586))
     q.plan[PL_SCALE] = word_of(Float32(0.8))
     q.plan[PL_HAS_INIT] = Int64(0)
-    q.plan[PL_STRIDE] = Int64(workspace_stride(d, depth))
+    q.plan[PL_DENSE] = Int64(1) if dense else Int64(0)
+    q.plan[PL_STRIDE] = Int64(workspace_stride(d, depth, dense))
     q.a = Int(a.unsafe_ptr())
     q.b = Int(b.unsafe_ptr())
     var res = Outputs()
@@ -187,7 +188,7 @@ def run_case(algo: Int, kind: Int, a: List[Float32], b: List[Float32], n: Int, p
         q.ei[f] = Int(res.ei[f].unsafe_ptr())
     res.pos = List[Float32](length=chains * d, fill=Float32(0.0))
     res.step = List[Float32](length=chains, fill=Float32(0.0))
-    res.invm = List[Float32](length=chains * d, fill=Float32(0.0))
+    res.invm = List[Float32](length=chains * d * (d if dense else 1), fill=Float32(0.0))
     q.out_pos = Int(res.pos.unsafe_ptr())
     q.out_step = Int(res.step.unsafe_ptr())
     q.out_invm = Int(res.invm.unsafe_ptr())
@@ -220,7 +221,9 @@ def same_outputs(dev: Outputs, host: Outputs, what: String) raises:
         for i in range(len(host.ei[f])):
             require(dev.ei[f][i] == host.ei[f][i], what + ": integer extra field " + String(f) + " word " + String(i))
     for i in range(len(host.pos)):
-        require(dev.pos[i] == host.pos[i] and dev.invm[i] == host.invm[i], what + ": last state word " + String(i))
+        require(dev.pos[i] == host.pos[i], what + ": last position word " + String(i))
+    for i in range(len(host.invm)):
+        require(dev.invm[i] == host.invm[i], what + ": inverse mass word " + String(i))
     for c in range(len(host.step)):
         require(dev.step[c] == host.step[c], what + ": step size of chain " + String(c))
 
@@ -259,6 +262,15 @@ def check_samplers() raises:
     var cov: List[Float32] = [1.0, 0.5, 0.5, 2.0]
     var nuts = run_case(ALGO_NUTS, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 500, 11, False)
     _gauss_moments(nuts, "nuts", 0.15, 0.2)
+    # a dense mass matrix leaves the target's moments as they are and holds each chain's window covariance: symmetric,
+    # with the target's off-diagonal sign (0.5) in the mean over the chains
+    var dense = run_case(ALGO_NUTS, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 500, 14, False, 1.0, True, True)
+    _gauss_moments(dense, "nuts (dense mass)", 0.15, 0.2)
+    var off = 0.0
+    for c in range(8):
+        require(dense.invm[4 * c + 1] == dense.invm[4 * c + 2], "nuts (dense mass): the inverse mass is symmetric")
+        off += Float64(dense.invm[4 * c + 1]) / 8.0
+    require(off > 0.25 and off < 0.75, "nuts (dense mass): mean covariance of the windows " + String(off) + " for 0.5")
     # HMC with a fixed leapfrog count is not ergodic when the count turns an eigen-direction of the (whitened)
     # target by a multiple of pi: x' = +-x whatever the momentum (fix-native-rest, 2026-12-04). NumPyro's HMC, the
     # reference, draws no jitter, so neither does the product. The adapted run below reached such a step (its
@@ -291,6 +303,8 @@ def check_samplers() raises:
     comptime if not CPU_COLUMN_BUILD:
         same_outputs(run_case(ALGO_NUTS, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 500, 11, True), nuts,
                      "nuts mvn: device vs host")
+        same_outputs(run_case(ALGO_NUTS, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 500, 14, True, 1.0, True, True),
+                     dense, "nuts mvn (dense mass): device vs host")
         same_outputs(run_case(ALGO_HMC, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 500, 12, True), hmc,
                      "hmc mvn: device vs host")
         same_outputs(run_case(ALGO_RWM, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 2000, 13, True), rwm,

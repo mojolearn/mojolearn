@@ -15,9 +15,9 @@ from pharmadev.be_bodies import PD_BE_WORDS, pd_be_ws_words
 from core.d64_words import dw
 from pharmadev.codes import PB_N, PB_PRM, PB_PHYS, PB_CONC
 from pkpd.codes import (
-    PK_MMAX, PK_ROUTE_IV, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS, PK_REC_F, PK_REC_I,
-    PK_TERMS_MAX, PK_TERM_WORDS,
+    PK_MMAX, PK_ROUTE_IV, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS, PK_TERMS_MAX, PK_TERM_WORDS,
 )
+from pkpd.records_device import pk_records_device
 from pkpd.engine import pk_engine_words
 from pharmadev.drc_bodies import pd_drc_ws_words
 
@@ -123,8 +123,7 @@ def _pbpk_device[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
     var rows = pk_word(pp, 2)
     var words = PB_PRM + pk_engine_words(METHOD, PK_ROUTE_IV, PB_N)
     var ctx = pharmadev_ctx()
-    var d_rf = _up_f(ctx, pk_word(aa, 0), rows * PK_REC_F)
-    var d_ri = _up_i(ctx, pk_word(aa, 1), rows * PK_REC_I)
+    var records = pk_records_device(ctx, pk_word(aa, 0), pk_word(aa, 1), rows)
     var d_off = _up_i(ctx, pk_word(aa, 2), subjects + 1)
     var d_phys = _up_f(ctx, pk_word(aa, 3), subjects * PB_PHYS)
     var d_dmod = _up_f(ctx, pk_word(aa, 4), subjects * 4 * PB_N)
@@ -136,7 +135,7 @@ def _pbpk_device[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
     var d_ws = ctx.enqueue_create_buffer[DType.float32](subjects * words)
     var d_piv = ctx.enqueue_create_buffer[DType.int32](subjects * PK_MMAX)
     ctx.enqueue_function[pd_pbpk_kernel[METHOD]](
-        d_rf.unsafe_ptr(), d_ri.unsafe_ptr(), d_off.unsafe_ptr(), d_phys.unsafe_ptr(), d_dmod.unsafe_ptr(),
+        records.rf.unsafe_ptr(), records.ri.unsafe_ptr(), d_off.unsafe_ptr(), d_phys.unsafe_ptr(), d_dmod.unsafe_ptr(),
         d_x0.unsafe_ptr(), d_spec.unsafe_ptr(), d_out.unsafe_ptr(), d_conc.unsafe_ptr(), d_stat.unsafe_ptr(),
         d_ws.unsafe_ptr(), d_piv.unsafe_ptr(), Int32(subjects), Int32(rows), Int32(pk_word(pp, 3)),
         Int32(pk_word(pp, 4)), Int32(pk_word(pp, 5)), Int32(pk_word(pp, 6)), Float32(pk_real(ff, 0)),
@@ -147,8 +146,7 @@ def _pbpk_device[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
     ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 8)), src_buf=d_conc)
     ctx.enqueue_copy(dst_ptr=pk_iptr(pk_word(aa, 9)), src_buf=d_stat)
     ctx.synchronize()
-    _ = d_rf^
-    _ = d_ri^
+    _ = records^
     _ = d_off^
     _ = d_phys^
     _ = d_dmod^
