@@ -754,6 +754,7 @@ def _garch_run(slot: _SlotP, call: _CallP, y: Int, batch: Int, n: Int, horizon: 
                          _F32P(unsafe_from_address=Int(loglik.unsafe_ptr())), batch, 4, 0)
     xseq_column_copy_i64(_F32P(unsafe_from_address=Int(info.unsafe_ptr())),
                          _I64P(unsafe_from_address=Int(iterations.unsafe_ptr())), batch, 4, 1)
+    _ = len(info)  # read through its address by the two copies above
     slot[].fitted = False
     slot[].b1 = params^
     slot[].b3 = sigma^

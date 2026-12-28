@@ -174,6 +174,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   is not positive definite by `cov_nearest_method='clipped'` (the default) or `'nearest'`; it halved it before.
 - **`GARCH`** takes `mean` `'LS'`, `'AR'`, `'ARX'`, `'HAR'` and `'HARX'` with `lags`, `x` and `hold_back`, `dist` `'skewt'` and
   `'ged'`, any positive `power`, `rescale=True` with `scale_`, and `forecast(method='bootstrap')`.
+- **`ARIMA` takes the trends `'t'`, `'ct'` and `'ctt'` and a polynomial list** such as `[1, 1, 0, 1]`, as statsmodels: powers
+  of time as regressors of a model with ARIMA errors, a drift where `d` is 1, continued in every forecast; their
+  coefficients come first in `beta_`. A power below `d + D` is refused, and so is `'c'` in a differenced model, where it was
+  the constant of the differenced series: write `'t'`. A model of a trend or of regressors alone
+  (`order=(0, 1, 0), trend='t'`) is fitted, and so is a seasonal model with `p`, `q` and the constant 0 on the CPU.
+- **`ARIMA` over several `devices` takes regressors**, `exog` of each series split with it. The `params_` of a model of two
+  parameters, fitted with one series per device, are each series' own.
+- **`AutoARIMA.search` takes `D=[0, 1]`** (the seasonal strength of each series longer than two seasons chooses, above 0.64, as statsforecast), **any
+  list of `d`** (its values alone are tested, in their order) **and `truncate`**, the last observations the orders are
+  compared on. `seasonal_test` other than `'seas'` is refused.
 - **`UnobservedComponents.fit` has statsmodels' defaults**, `method='lbfgs'` and 50 iterations (they were `'nm'` and 500), and
   its keywords in its order; `transformed=False` reads `start_params` as unconstrained.
 - **`CausalLM.generate`, `stream`, `generate_text` and `stream_text` start from the model's own generation settings**:

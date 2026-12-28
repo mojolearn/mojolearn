@@ -1,0 +1,8 @@
+diff --git a/parallel/parallel_devices_shard.mojo b/parallel/parallel_devices_shard.mojo
+--- a/parallel/parallel_devices_shard.mojo
++++ b/parallel/parallel_devices_shard.mojo
+@@ -81,3 +81,3 @@
+ #: name: a range of one series of a two-parameter model has a 1 x 2 params_ too
+-comptime _ARIMA_HALVES = MEMBER_BLOCK_FAMILY + 5
++comptime _ARIMA_HALVES = MEMBER_BLOCK_FAMILY + 2  # SABOTAGE w1066-arima-split-params-halved
+ #: the five model arrays and the scalars of a forest's export, in index order (core/forest_member_run.mojo)

@@ -1,0 +1,8 @@
+diff --git a/parallel/parallel_devices_shard.mojo b/parallel/parallel_devices_shard.mojo
+--- a/parallel/parallel_devices_shard.mojo
++++ b/parallel/parallel_devices_shard.mojo
+@@ -829,3 +829,3 @@
+                         if x.rows > 0:
+-                            unit.x = x.rows_from(lo * obs, (hi - lo) * obs)
++                            unit.x = x.rows_from(0, (hi - lo) * obs)  # SABOTAGE w1066-arima-split-exog-unsplit
+                         unit.flags = 0
