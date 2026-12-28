@@ -1,0 +1,12 @@
+diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
+--- a/optimize/lp_body.mojo
++++ b/optimize/lp_body.mojo
+@@ -542,7 +542,7 @@
+     """R2: the rule's two factors for the iteration being formed, k = the accepted steps + 1: 1 - (k + 1)^-0.3 and
+     1 + (k + 1)^-0.6, the second from the square of the first's power. Called at the start and once an accepted step,
+     never for a step tried again: k is fixed while a step is rejected."""
+-    var count = _nd_add(ws[L.st + PS_ACCEPTED], Float32(2))
++    var count = _nd_add(ws[L.st + PS_ITERS], Float32(2))  # SABOTAGE (w1038a-pdlp-count-tried): k counts the steps tried, a rejected one too
+     var power = ftz(identical_exp(_nd_mul(PD_STEP_REDUCTION, identical_log(count))))
+     ws[L.st + PS_SHRINK] = _nd_sub(Float32(1), power)
+     ws[L.st + PS_GROW] = _nd_add(Float32(1), _nd_mul(power, power))

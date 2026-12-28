@@ -1,7 +1,7 @@
 diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
 --- a/optimize/lp_body.mojo
 +++ b/optimize/lp_body.mojo
-@@ -628,7 +628,7 @@
+@@ -780,7 +780,7 @@
                      most = opt_max(most, ws[L.pr + t * L.cn + c])
                  else:
                      most = opt_max(most, _pd_row_most(L, ws, t, c))

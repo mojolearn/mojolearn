@@ -1,12 +1,12 @@
 diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
 --- a/optimize/lp_body.mojo
 +++ b/optimize/lp_body.mojo
-@@ -506,7 +506,7 @@
-     var inter = opt_abs(cross)
-     var accept = True
+@@ -585,7 +585,7 @@
+     var move = _nd_add(_nd_mul(omega, dx2), _nd_div(dy2, omega))
+     var taken = Float32(1)
      var after = eta
--    if move > Float32(0):  # (S3: a step that moves nothing, or a NaN, keeps the step)
+-    if move > Float32(0):  # (R6: a step that moves nothing, or a NaN, is accepted and keeps the step)
 +    if move > LP_INF:  # SABOTAGE (w1038-pdlp-step-constant): the rule is never read: every step is accepted at the first step's length
-         # (k + 1)^-0.3, k the steps tried so far with this one (S1); its square is (k + 1)^-0.6
-         var count = _nd_add(ws[L.st + PS_ITERS], Float32(1))
-         var shrink = ftz(identical_exp(_nd_mul(PD_STEP_REDUCTION, identical_log(count))))
+         after = _nd_mul(ws[L.st + PS_GROW], eta)
+         if inter > Float32(0):  # (R1: a product that is zero or negative bounds nothing)
+             var most = _nd_div(move, _nd_add(inter, inter))
