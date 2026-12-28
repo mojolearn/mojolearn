@@ -1,7 +1,7 @@
 diff --git a/x_decomp/mcd_run.mojo b/x_decomp/mcd_run.mojo
 --- a/x_decomp/mcd_run.mojo
 +++ b/x_decomp/mcd_run.mojo
-@@ -291,7 +291,8 @@
+@@ -397,7 +397,8 @@
      var mask = kit.ew(DK_LE, dist, below)
      var moments = mcd_masked_cov(kit, x, mask, assume_centered)
      var factor = mcd_scalar(kit, XD_CONSISTENCY_FACTOR, [Float64(p), 0.975, 1.0])

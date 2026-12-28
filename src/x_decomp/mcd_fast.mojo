@@ -394,8 +394,8 @@ def _logdet_kern(a: F32Ptr, o: Int, dd: Int) -> Float32:
 @always_inline
 def _rose32(cur: Float32, prev: Float32) -> Bool:
     """mcd.mojo's `det_rose` on the kernel's float32 determinants: up by more
-    than 1e-8 + 1e-5 |prev|."""
-    return cur > prev and cur - prev > Float32(1e-8) + Float32(1e-5) * abs(prev)
+    than 1e-5 + 1e-5 |prev|."""
+    return cur > prev and cur - prev > Float32(1e-5) + Float32(1e-5) * abs(prev)
 
 
 def mf_det_kernel(

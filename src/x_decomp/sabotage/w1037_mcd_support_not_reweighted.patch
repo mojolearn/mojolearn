@@ -1,7 +1,7 @@
 diff --git a/x_decomp/mcd_run.mojo b/x_decomp/mcd_run.mojo
 --- a/x_decomp/mcd_run.mojo
 +++ b/x_decomp/mcd_run.mojo
-@@ -294,3 +294,3 @@
+@@ -400,3 +400,3 @@
      var covr = kit.ew(DK_SCALE, moments[1], scalar=factor)
 -    result.support = mask
 +    result.support = support  # SABOTAGE w1037-mcd-support-not-reweighted: support_ is the raw support

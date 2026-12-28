@@ -137,9 +137,10 @@ comptime _FLT_MIN: Float64 = 1.1754943508222875e-38
 
 def det_rose(det: Float64, before: Float64) -> Bool:
     """Whether a C-step's log determinant went up, so that the step before it is the answer: scikit-learn's `_c_step` asks
-    first whether the two are close (np.allclose: within 1e-8 + 1e-5 |before|), and then keeps the last step. One compare or
-    two a candidate, at its end; the host search and both device searches ask it here."""
-    return det > before and det - before > 1e-8 + identical_mul64(1e-5, abs(before))
+    first whether the two are close (np.allclose: within 1e-8 + 1e-5 |before|), and then keeps the last step. A float32 sum
+    of logarithms is not known to 1e-8, so the bound here is 1e-5 + 1e-5 |before|: near 0, rounding is no rise. One compare
+    or two a candidate, at its end; the host search and both device searches ask it here."""
+    return det > before and det - before > 1e-5 + identical_mul64(1e-5, abs(before))
 
 
 def _neg_inf() -> Float64:

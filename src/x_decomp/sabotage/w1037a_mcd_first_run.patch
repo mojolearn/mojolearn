@@ -1,0 +1,16 @@
+diff --git a/x_decomp/kit_device.mojo b/x_decomp/kit_device.mojo
+--- a/x_decomp/kit_device.mojo
++++ b/x_decomp/kit_device.mojo
+@@ -2278,3 +2278,3 @@
+     for g in range(groups):  # driver-loop: over the runs (views)
+-        runs.append(DMat(rows_of=all_rows, row0=g * n, rows=n))
++        runs.append(DMat(rows_of=all_rows, row0=0, rows=n))  # SABOTAGE w1037a-mcd-first-run: every search reads the first run
+     var unread = List[Int](length=groups, fill=0)
+diff --git a/x_decomp/mcd.mojo b/x_decomp/mcd.mojo
+--- a/x_decomp/mcd.mojo
++++ b/x_decomp/mcd.mojo
+@@ -577,3 +577,3 @@
+             var rows = List[Int]()
+-            var best = _search(run, mat_from(x.unsafe_offset(g * n * d), n, d), p, False, rows)
++            var best = _search(run, mat_from(x, n, d), p, False, rows)  # SABOTAGE w1037a-mcd-first-run: every search reads the first run
+             for j in range(d):

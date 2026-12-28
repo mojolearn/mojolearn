@@ -74,9 +74,10 @@ def test_mcd_step_cost() raises:
 
 
 def test_mcd_determinant_rose() raises:
-    """scikit-learn's order of questions at a C-step's end: two log determinants within 1e-8 + 1e-5 |before| are the same
+    """scikit-learn's order of questions at a C-step's end: two log determinants within 1e-5 + 1e-5 |before| are the same
     (the last step is kept), a larger one beyond that is a rise (the step before is), a smaller one never is. By hand:
-    around -5 the bound is 5.001e-5."""
+    around -5 the bound is 6e-5, at 0 it is 1e-5."""
+    require(not det_rose(1e-6, 0.0) and det_rose(1e-4, 0.0), "at 0 a rise of 1e-6 is rounding, one of 1e-4 is a rise")
     require(not det_rose(-4.99996, -5.0), "a rise of 4e-5 at -5 is within the bound")
     require(det_rose(-4.9999, -5.0), "a rise of 1e-4 at -5 is a rise")
     require(not det_rose(-5.1, -5.0) and not det_rose(-5.0, -5.0), "a fall or no change is no rise")

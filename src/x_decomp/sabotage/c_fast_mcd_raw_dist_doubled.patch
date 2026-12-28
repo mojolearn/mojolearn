@@ -1,10 +1,10 @@
 diff --git a/x_decomp/mcd_run.mojo b/x_decomp/mcd_run.mojo
 --- a/x_decomp/mcd_run.mojo
 +++ b/x_decomp/mcd_run.mojo
-@@ -278,7 +278,7 @@
+@@ -383,7 +383,7 @@
      result.raw_cov = cov
      # lane w520-s3a: the raw distances, before correct_covariance rescales them (scikit-learn's fast_mcd returns
-     # them; MinCovDet keeps them for the function form), the same kit matrix: no extra pass
+     # them), the same kit matrix: no extra pass
 -    result.raw_dist = dist
 +    result.raw_dist = kit.ew(DK_SCALE, dist, scalar=2.0)  # SABOTAGE coverage-c-fast-mcd-raw-dist-doubled (lane w520-s3a, 2026-12-20)
      result.raw_support = support

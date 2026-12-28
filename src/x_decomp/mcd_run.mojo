@@ -382,7 +382,7 @@ def mcd_fit_run(mut kit: DKit, x: Int, h: Int, seed_word: Int, assume_centered: 
     result.raw_loc = loc
     result.raw_cov = cov
     # lane w520-s3a: the raw distances, before correct_covariance rescales them (scikit-learn's fast_mcd returns
-    # them; MinCovDet keeps them for the function form), the same kit matrix: no extra pass
+    # them), the same kit matrix: no extra pass
     result.raw_dist = dist
     result.raw_support = support
     if raw_only:
