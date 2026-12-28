@@ -133,8 +133,9 @@ from mixedmodels.gee_general import (
 from mixedmodels.lmm_general import (
     LG_ADDRESSES, LG_Y, LG_X, LG_Z, LG_CODES, LG_COMP, LG_FREE, LG_START, LG_FE_PEN, LG_FE,
     LG_COV, LG_COV_RE, LG_VCOMP, LG_RE, LG_FITTED, LG_RESID, LG_THETA, LG_SCALARS, LG_COUNTS, LI_LEN, LI_N, LI_P,
-    LI_Q0, LI_Q, LI_COMPS, LI_GROUPS, LI_REML, LI_MAXITER,
+    LI_Q0, LI_Q, LI_COMPS, LI_GROUPS, LI_REML, LI_MAXITER, LI_METHOD,
 )
+from mixedmodels.descent import LMM_METHOD_NM
 
 # ---- the NEW words (module note)
 comptime MM_W_KIND = 0
@@ -191,7 +192,8 @@ comptime _LMM_START = 4       # given, count, columns, as the two after it
 comptime _LMM_FREE = 7
 comptime _LMM_FE_PEN = 10
 comptime _LMM_COV_PEN = 13
-comptime _LMM_OPTIONS = 14
+comptime _LMM_METHOD = 14      # mixedmodels/descent.mojo LMM_METHOD_*
+comptime _LMM_OPTIONS = 15
 comptime _GLMM_MAXITER = 0
 comptime _GLMM_XATOL = 1
 comptime _GLMM_FATOL = 2
@@ -1009,9 +1011,9 @@ def _start_factor(mut start: List[Float64], p: Int, q0: Int, comps: Int) raises:
 
 
 def _fit_lmm_general(slot: _SlotPtr, call: _CallPtr, arr: List[_Arr], mut groups: _Groups, n: Int, p: Int, q0: Int,
-                     z_address: Int, reml: Bool, maxiter: Int, xatol: Float64, fatol: Float64, start_given: _Arr,
-                     free_given: _Arr, fe_pen_given: _Arr, cov_pen: Float64) raises:
-    """MixedLM.fit with exog_vc, start_params, free, fe_pen or cov_pen: mixedmodels/lmm_general.mojo on the route's
+                     z_address: Int, reml: Bool, method_code: Int, maxiter: Int, xatol: Float64, fatol: Float64,
+                     start_given: _Arr, free_given: _Arr, fe_pen_given: _Arr, cov_pen: Float64) raises:
+    """MixedLM.fit by a gradient method, or with exog_vc, start_params, free, fe_pen or cov_pen: lmm_general.mojo on the route's
     table, then the result's words as the plain fit's PACK writes them. start_params and free are statsmodels' packed
     parameters: the coefficients, the lower triangle of the random effects' covariance row by row (of its Cholesky
     factor with use_sqrt, as statsmodels), then each variance component (its root with use_sqrt)."""
@@ -1100,6 +1102,7 @@ def _fit_lmm_general(slot: _SlotPtr, call: _CallPtr, arr: List[_Arr], mut groups
     i[LI_GROUPS] = g_count
     i[LI_REML] = 1 if reml else 0
     i[LI_MAXITER] = maxiter
+    i[LI_METHOD] = method_code
     var floats: List[Float64] = [xatol, fatol, cov_pen]
     slot[].fitted = False
     _ = entry_ref_call(call[].route.entry, MM_NATIVE_OP_LMM_GENERAL, a, i, floats)
@@ -1196,7 +1199,10 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
                 + "integers for the Poisson family")
     else:
         reml = _option(call, _LMM_REML, 1.0) != 0.0
-        maxiter = Int(_option(call, _LMM_MAXITER, 1000.0))
+        var method = Int(_option(call, _LMM_METHOD, 0.0))
+        maxiter = Int(_option(call, _LMM_MAXITER, -1.0))
+        if maxiter < 0:  # None: statsmodels' 100 for a gradient method; the simplex takes more, shorter steps
+            maxiter = 1000 if method == LMM_METHOD_NM else 100
         xatol = _option(call, _LMM_XATOL, 1e-06)
         fatol = _option(call, _LMM_FATOL, 1e-08)
         var dof = n - p if reml else n
@@ -1208,10 +1214,11 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
         var fe_pen = _option_tail(call, _LMM_OPTIONS, _LMM_FE_PEN, tails)
         var free = _option_tail(call, _LMM_OPTIONS, _LMM_FREE, tails)
         var cov_pen = _option(call, _LMM_COV_PEN, 0.0)
-        if arr[MM_A_VC].given or start.given or fe_pen.given or free.given or cov_pen != 0.0:
+        if (method != LMM_METHOD_NM or arr[MM_A_VC].given or start.given or fe_pen.given or free.given
+                or cov_pen != 0.0):
             # statsmodels: variance components without exog_re are the model's only random effects
             var q0 = 0 if arr[MM_A_VC].given and not za.given else q
-            _fit_lmm_general(slot, call, arr, groups, n, p, q0, z_address, reml, maxiter, xatol, fatol, start, free,
+            _fit_lmm_general(slot, call, arr, groups, n, p, q0, z_address, reml, method, maxiter, xatol, fatol, start, free,
                              fe_pen, cov_pen)
             _ = len(ones)  # read through its address above (exog_re None)
             return

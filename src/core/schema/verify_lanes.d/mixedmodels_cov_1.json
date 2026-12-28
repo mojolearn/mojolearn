@@ -10,7 +10,7 @@
   {"lane": "identity.cov.mixedmodels.mixed-lm.conf-int", "profile": "identity",
    "note": "MixedLM (REML, a random intercept) on THE ONE-WAY LAYOUT, conf_int(alpha=0.31731050786291415). By hand (identity.judged.mixed-lm): the mean 6 and its standard error sqrt(32 / 6) = 2.3094010768: 6 less and plus it. The second row is the variance ratio's, 15 / 2 = 7.5 (statsmodels' packed cov_re), less and plus its standard error 10.3279555899 (identity.w1054.mixed-lm-packed's note): [-2.8279555899, 17.8279555899]. The variance's search stops within 1e-5 of it.",
    "estimator": "MixedLM", "construct": {"endog": [1.0, 3.0, 5.0, 7.0, 9.0, 11.0], "exog": [[1.0], [1.0], [1.0], [1.0], [1.0], [1.0]], "groups": [0.0, 0.0, 1.0, 1.0, 2.0, 2.0]}, "fit": false,
-   "calls": [{"method": "fit"},
+   "calls": [{"method": "fit", "values": [{"key": "method", "kind": "str", "text": "nm"}]},
              {"method": "conf_int", "digest": true, "values": [{"key": "alpha", "kind": "float", "number": 0.31731050786291415}]}],
    "expect": [{"values": [3.6905989232, 8.3094010768, -2.8279555899, 17.8279555899], "atol": 1e-3}]},
   {"lane": "identity.cov.mixedmodels.mixed-lm.predict", "profile": "identity",

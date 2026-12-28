@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""MixedLM with variance components, a start, fixed parameters or penalties (lane w988, 2026-12-28): the call's words,
+"""MixedLM by a gradient method, or with variance components, a start, fixed parameters or penalties: the call's words,
 the fit both columns run, and the host column. The arithmetic of a step is mixedmodels/lmm_words.mojo's and
 mixedmodels/lmm_general_words.mojo's (THE MODEL and what it adds are stated there); the device column is
 mixedmodels/lmm_general_device.mojo.
 
-THE FIT is mixedmodels/lmm.mojo's: Nelder-Mead over the free words of theta from the start (L0 = I and tau = 1 without
-one), one objective an evaluation; with every word of theta fixed the objective is read once. Then the covariances, the
-observed information, the group effects and the fitted values at the best point.
+THE FIT searches the free words of theta from the start (L0 = I and tau = 1 without one), by a gradient method
+(mixedmodels/descent.mojo) or Nelder-Mead (mixedmodels/nm.mojo), one objective an evaluation; with every word
+of theta fixed the objective is read once. Then the covariances, the observed information, the group effects and the
+fitted values at the best point.
 """
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
@@ -21,8 +22,12 @@ from mixedmodels.lmm_words import (
     I32W, LMM_EV_F, LMM_EV_RSS, LMM_EV_LEN, lmm_eval_width, lmm_work_width, lmm_leaf_w, lmm_blup_w, mm_fitted_row_w,
     lmm_hess_width_k, lmm_hess_work_width, lmm_hess_finish_width_k, lmm_hess_cov_k_w,
 )
-from mixedmodels.lmm_general_words import lmg_theta_count, lmg_lower_w, lmg_finish_w, lmg_cov_w, lmg_hess_leaf_w
+from mixedmodels.lmm_general_words import (
+    lmg_theta_count, lmg_lower_w, lmg_finish_w, lmg_cov_w, lmg_hess_leaf_w, lmg_grad_width, lmg_grad_ready_w,
+    lmg_grad_leaf_w, lmg_grad_finish_w,
+)
 from mixedmodels.nm import MmNelderMead
+from mixedmodels.descent import LMM_METHOD_NM, Descent, LmmObjective, lmm_descend
 
 #: the addresses, integers and floats of the operation MM_NATIVE_OP_LMM_GENERAL (mixedmodels/plan.mojo holds the
 #: family's table of operations)
@@ -53,7 +58,8 @@ comptime LI_COMPS = 4
 comptime LI_GROUPS = 5
 comptime LI_REML = 6
 comptime LI_MAXITER = 7
-comptime LI_LEN = 8
+comptime LI_METHOD = 8  # mixedmodels/descent.mojo LMM_METHOD_*
+comptime LI_LEN = 9
 comptime LD_XATOL = 0
 comptime LD_FATOL = 1
 comptime LD_COV_PEN = 2
@@ -77,11 +83,12 @@ struct LmmGeneral(Copyable, Movable):
     var groups: Int
     var reml: Bool
     var maxiter: Int
+    var method: Int
     var dof: Int  # n less the free coefficients for REML, else n
 
     def __init__(out self, a: List[Int], i: List[Int], f: List[Float64]) raises:
         if len(a) != LG_ADDRESSES or len(i) != LI_LEN or len(f) != LD_LEN:
-            raise Error("mixedmodels native ABI: a general MixedLM takes 18 addresses, 8 integer and 3 float words")
+            raise Error("mixedmodels native ABI: a general MixedLM takes 18 addresses, 9 integer and 3 float words")
         for k in range(LG_ADDRESSES):  # small-loop(the call's addresses)
             if a[k] == 0:
                 raise Error("mixedmodels native ABI: null address " + String(k))
@@ -97,6 +104,7 @@ struct LmmGeneral(Copyable, Movable):
         self.groups = i[LI_GROUPS]
         self.reml = i[LI_REML] != 0
         self.maxiter = i[LI_MAXITER]
+        self.method = i[LI_METHOD]
         var free = 0
         for k in range(self.p):  # small-loop(coefficients)
             if _f64(a[LG_FREE])[unsafe_offset=k] > 0.0:
@@ -114,10 +122,8 @@ struct LmmGeneral(Copyable, Movable):
         return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=self.a[LG_CODES]).unsafe_origin_cast[MutAnyOrigin]()
 
 
-trait LmmColumn:
-    def evaluate(mut self, theta: List[Float64]) raises -> Float64:
-        """The objective at theta; the column keeps what the finish reads of the last evaluation."""
-        ...
+trait LmmColumn(LmmObjective):
+    """The column keeps what the gradient and the finish read of the last evaluation."""
 
     def finish(mut self, theta: List[Float64]) raises -> Bool:
         """Every output but the counts and the objective, from the last evaluation (at theta); False when the
@@ -143,7 +149,15 @@ def lmm_general_fit[C: LmmColumn](mut column: C, g: LmmGeneral) raises:
     var evaluations = 1
     var converged = True
     var objective = first
-    if len(places) > 0:
+    if len(places) > 0 and g.method != LMM_METHOD_NM:
+        var descent = Descent(theta, places, g.n)
+        lmm_descend(descent, column, g.method, g.maxiter, first)
+        theta = descent.theta.copy()
+        objective = column.evaluate(theta)
+        iterations = descent.iterations
+        evaluations = descent.evaluations + 1
+        converged = descent.converged
+    elif len(places) > 0:
         var nm = MmNelderMead(start, g.maxiter, g.f[LD_XATOL], g.f[LD_FATOL])
         nm.tell(first)
         while not nm.done():  # driver-loop: over the optimizer's evaluations (serial by nature)
@@ -182,8 +196,14 @@ struct HostLmm(LmmColumn, Movable):
     var work: List[Float64]
     var beta: List[Float64]
     var ev: List[Float64]
+    var slopes: List[Float64]  # the gradient's partials and work words, empty until one is asked
+    var slope_ws: List[Float64]
+    var xinv: List[Float64]
 
     def __init__(out self, var g: LmmGeneral):
+        self.slopes = List[Float64]()
+        self.slope_ws = List[Float64]()
+        self.xinv = List[Float64]()
         self.d = LmmData(_f64(g.a[LG_Y]), _f64(g.a[LG_X]), _f64(g.a[LG_Z]), g.n, g.p, g.q, g.layout())
         self.leaves = mm_leaf_count(g.groups)
         self.lw = List[Float64](length=g.q * g.q, fill=0.0)
@@ -218,6 +238,37 @@ struct HostLmm(LmmColumn, Movable):
                      mm_addr_w(self.g.a[LG_START]), mm_addr_w(self.g.a[LG_FE_PEN]), dw(self.g.f[LD_COV_PEN]), lp,
                      self.g.q0, q, mm_wptr(self.work), mm_wptr(self.beta), mm_wptr(self.ev))
         return self.ev[LMM_EV_F]
+
+    def gradient(mut self, mut dst: List[Float64]) raises:
+        var p = self.g.p
+        var q = self.g.q
+        var reml = self.g.reml
+        var g_count = self.g.groups
+        var leaves = self.leaves
+        if len(self.slopes) == 0:  # the first gradient of a fit: Nelder-Mead allocates none of these
+            self.slopes = List[Float64](length=leaves * lmg_grad_width(q), fill=0.0)
+            self.slope_ws = List[Float64](length=leaves * lmm_hess_work_width(p, q), fill=0.0)
+            self.xinv = List[Float64](length=p * p + p, fill=0.0)
+        var sp = mm_wptr(self.d.stats)
+        var lp = mm_wptr(self.lw)
+        var bp = mm_wptr(self.beta)
+        var xp = mm_wptr(self.xinv)
+        var wp = mm_wptr(self.slope_ws)
+        var hp = mm_wptr(self.slopes)
+        lmg_grad_ready_w(mm_wptr(self.parts), p, mm_addr_w(self.g.a[LG_FREE]), mm_addr_w(self.g.a[LG_FE_PEN]), bp,
+                         mm_wptr(self.work), xp)
+        var units = mm_tasks(leaves, g_count * (q * q * q + q * q * p + q * p * p))
+        var chunk = host_predict_chunk(leaves, units)
+
+        def task(unit: Int) {imm chunk, imm leaves, imm g_count, imm sp, imm p, imm q, imm lp, imm bp, imm xp, imm reml,
+                             imm wp, imm hp}:
+            for leaf in range(unit * chunk, min((unit + 1) * chunk, leaves)):  # this task's leaves
+                lmg_grad_leaf_w(leaf, g_count, sp, p, q, lp, bp, xp, reml, wp, hp)
+
+        host_parallelize(task, units)
+        mmw_tree_fold_host(hp, leaves, lmg_grad_width(q))
+        lmg_grad_finish_w(hp, dw(self.ev[LMM_EV_RSS]), self.g.dof, dw(self.g.f[LD_COV_PEN]), lp, self.g.q0, q,
+                          self.g.comps, mm_addr_w(self.g.a[LG_COMP]), mm_wptr(dst))
 
     def finish(mut self, theta: List[Float64]) raises -> Bool:
         var p = self.g.p
