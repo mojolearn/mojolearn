@@ -1359,6 +1359,17 @@ def _other_estimators(record: MemberSchemaRecord, keys: List[String], values: Li
     return False
 
 
+def _other_classes(old: MemberSchemaRecord, new: MemberSchemaRecord) -> Bool:
+    """Whether two records of one meta-estimator nest estimators of different classes, or another number of them. Once per
+    set_params of a fitted one: a compare a nested estimator."""
+    if len(old.nested_index) != len(new.nested_index):
+        return True
+    for u in range(len(old.nested_index)):  # small-loop(the nested estimators)
+        if old.nested_index[u] != new.nested_index[u]:
+            return True
+    return False
+
+
 def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRecord, keys: List[String],
                values: List[SchemaValue]) raises:
     """set_params of one state with keys that name its own parameters or its list members (no `__`): the body of
@@ -1518,6 +1529,10 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             # new state keeps the very fitted estimator_ the old one used until its next fit / conformalize, as
             # scikit-learn does after set_params(estimator=other); the plain walk named it by its construction index,
             # which the NEW construction resolved to the NEW estimator (or refused). 0 for every other family
+            if plan.family == MEMBER_FAMILY_ENSEMBLE and _other_classes(record, made.record):
+                # audit w1073a: a fitted estimator goes with the class that fitted it: the walk handed an SGDRegressor's
+                # states to the plan of the Ridge given in its place, which looks them up in its own store
+                raise Error("ValueError: its estimators are of other classes than the fitted ones")
             var leaf_size = 0
             var leaf_block = _leaf_size_block(made.record, plan.family, leaf_size)
             member_host_carry_fit(plan, state, made.plan, made.state, classes, held_flags, leaf_block, leaf_size)

@@ -10614,12 +10614,18 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
                 # "b" set to "drop"): scikit-learn's set_params, as a member case's (conformance_cases.py member_names)
                 known = {p.get("name") for p in (cls or {}).get("params", []) if isinstance(p, dict)}
                 known |= set(members) if on == -1 else set()
-                kw = c.get("keywords")
-                if set(c) - {"on", "method", "keywords", "note"} or cls is None or not isinstance(kw, dict) or not kw \
-                        or not set(kw) <= known:
+                # audit w1073a: "values" gives a param an earlier make, {"key": param, "ref": "make:<k>"}
+                kw = c.get("keywords", {})
+                handed = c.get("values", [])
+                refs_ok = isinstance(handed, list) and all(
+                    isinstance(v, dict) and set(v) == {"key", "ref"} and v["key"] in known
+                    and re.fullmatch(r"make:\d+", str(v["ref"])) for v in handed)
+                if set(c) - {"on", "method", "keywords", "values", "note"} or cls is None or not isinstance(kw, dict) \
+                        or not (kw or handed) or not set(kw) <= known or not refs_ok:
                     problem(w, "a set_params call is {\"method\": \"set_params\", \"keywords\": {param: value}} on the "
-                               "lane's state or a make (no arrays, values, as or digest); on the lane's state a "
-                               "param may be the name of an estimator its refs list")
+                               "lane's state or a make, or \"values\" [{\"key\": param, \"ref\": \"make:<k>\"}] (no "
+                               "arrays, as or digest); on the lane's state a param may be the name of an estimator its "
+                               "refs list")
                 ran_on.append(cls)
             elif isinstance(c.get("method"), str) and c["method"].startswith(VERIFY_ATTRIBUTE_CALL):
                 # lane w1035: a fitted attribute read among the calls (core/verify_run.mojo `_run_lane_call`): the state as

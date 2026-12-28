@@ -1,0 +1,10 @@
+diff --git a/umap/mani_umap_init_run.mojo b/umap/mani_umap_init_run.mojo
+--- a/umap/mani_umap_init_run.mojo
++++ b/umap/mani_umap_init_run.mojo
+@@ -97,5 +97,5 @@
+         peak = run.at(mag, where)
+     umap_check_spread(peak)
+-    coords = run.ew(k, OP_SCALE, coords, s=10.0 / peak)
++    coords = run.ew(k, OP_SCALE, coords, s=-10.0 / peak)  # SABOTAGE w1073a-map-start-mirrored: the axis is turned round
+     var noise = run.ew(k, OP_SCALE, run.rand(k, n, nc, seed, 91, 1), s=1e-4)
+     return umap_boxed_run(run, k, run.ew(k, OP_ADD, coords, noise), n, nc)

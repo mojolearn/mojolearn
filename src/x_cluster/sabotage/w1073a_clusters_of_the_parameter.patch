@@ -1,0 +1,9 @@
+diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -689,4 +689,4 @@
+     audit w1073a: that set_params waited for the next fit, and the partial_fit was refused); else word 1. Two compares."""
+-    if slot[].kind == _KIND_MINIBATCH and slot[].fitted and slot[].features > 0:
++    if slot[].kind == _KIND_MINIBATCH and slot[].fitted and slot[].features < 0:  # SABOTAGE w1073a-clusters-of-the-parameter
+         return len(slot[].centers) // slot[].features
+     return Int(slot[].words[1])

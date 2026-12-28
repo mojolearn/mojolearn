@@ -1,7 +1,7 @@
 diff --git a/model_selection/msel_scorer_call.mojo b/model_selection/msel_scorer_call.mojo
 --- a/model_selection/msel_scorer_call.mojo
 +++ b/model_selection/msel_scorer_call.mojo
-@@ -412,7 +412,7 @@
+@@ -443,7 +443,7 @@
      ref fit = entry[].record.labels
      var fit_text = len(fit) > 0 and fit[0].is_text()
      if (texts.given() and len(texts.fitted) == 0) or (not texts.given() and fit_text and row.op == MEMBER_OP_PREDICT):
@@ -9,4 +9,4 @@ diff --git a/model_selection/msel_scorer_call.mojo b/model_selection/msel_scorer
 +        if not msel_scorer_cluster(row) and n < 0:  # SABOTAGE w1033-label-kinds-mixed
              raise Error(MSEL_MIX_WORDS)
      return MselScorerPrepared(row^, label_words^, positive, e.methods[m].op, e.methods[m].query, e.name.copy(),
-                               method_name^, entry, texts^, selected^)
+                               method_name^, entry, texts^, selected^, own_weights^)
