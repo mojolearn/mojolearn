@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE ESTIMATOR A BOOSTING STARTS FROM (lane w1072): the entry core/nested_start.mojo calls through the late-bound slot
+(its module note says why, and who owns the fitted copy). Every operation is a body another holder of estimators runs:
+the clone is scikit-learn's of a state (core/member_meta_archive.mojo `meta_clone`), its fit the one of a held state
+(core/held_state_fit.mojo, the conformal classes'), its answer the one of a nested member (core/nested_answer.mojo,
+RANSACRegressor's), its hold and release the state table's. The device's lock is held by the holder's call and nests
+(core/device_work_lock.mojo).
+
+Once per fit, call, copy or free of a boosting that has such an estimator; nothing per tree or row here. No state."""
+from core.held_state_fit import held_state_fit
+from core.member_abi import MemberCall, MemberMatrix, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_F32, MEMBER_I32
+from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA
+from core.member_convert import member_convert
+from core.member_device_io import (
+    member_device_x, member_handoff_home, member_handoff_write_list, member_word_view, member_words_view,
+)
+from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_host_door import member_host_call_result
+from core.member_host_params import member_host_caller_handles, member_host_named_state
+from core.member_meta_archive import _mint_kept, meta_clone, meta_lend_grid, meta_renews_callers
+from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER
+from core.member_state_drop import member_state_free_made, member_state_let_go
+from core.member_state_entry import MemberStatePtr, member_state_find, MEMBER_STATE_LIBRARY
+from core.member_state_table import (
+    member_state_find_held, member_state_hold_held, member_state_hold_more, member_state_mark_owned,
+)
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.nested_answer import nested_answer_into
+from core.nested_start import (
+    NESTED_START_ANSWER, NESTED_START_COPY, NESTED_START_DROP, NESTED_START_FIT, NESTED_START_HOLD,
+)
+from core.result_array import ResultArray
+from ensemble.meta_admit_result import meta_fitted_clone_shaped
+
+comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
+
+
+def _clone(handle: Int) raises -> Int:
+    """An unfitted copy of the caller's estimator with its settings as they are now (a set_params that waits for a fit
+    counts), a state of this file's caller. A meta-estimator that reads its search's own state at each fit is made by
+    name over the very states it holds, which the copy holds too."""
+    var src = member_state_find_held(handle)
+    if src[].library != MEMBER_STATE_LIBRARY:
+        raise Error("NotImplementedError: mojolearn: init=" + src[].record.name + " was made for another device or "
+            + "numeric mode than the boosting that starts from it; make both with the same device and numeric_mode")
+    if not src[].record.named():
+        raise Error("ValueError: mojolearn core C API: init names a state made by mojolearn_member_new; make it by name")
+    if src[].record.pending != 0:
+        src = member_state_find(src[].record.pending)
+    if src[].plan.family == MEMBER_FAMILY_ENSEMBLE and meta_renews_callers(src[].plan, src[].record):
+        var made = member_host_named_state(src[].record.index, src[].record.keys, src[].record.values)
+        meta_lend_grid(made.record, src[].record)
+        var clone = _mint_kept(made^)
+        member_state_hold_more(member_state_find(clone), member_host_caller_handles(src[].record))
+        return clone
+    # (the settings hand-over makes any other class's nested estimators anew, and they are the copy's own)
+    return _mint_kept(meta_clone(src[].plan, src[].record, src[].state))
+
+
+def _fit(handle: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, classes: Int) raises -> Int:
+    var clone = _clone(handle)
+    try:
+        var entry = member_state_find(clone)
+        if weights != 0 and (entry[].record.mask & MEMBER_CAN_SAMPLE_WEIGHT) == 0:
+            # scikit-learn's words (sklearn/ensemble/_gb.py `fit`)
+            raise Error("ValueError: The initial estimator " + entry[].record.name + " does not support sample weights.")
+        var rows = member_word_view(x, n, d)
+        var home = List[Float32]()
+        if x < 0 and not member_device_x(entry[].record.mask, MEMBER_OP_FIT):
+            home = member_handoff_home(entry[].plan.route, rows)  # (counted: this estimator fits host rows only)
+            rows = member_words_view(home, n, d)
+        var targets = MemberMatrix(y, n, 1, MEMBER_I32 if classes > 0 else MEMBER_F32)
+        var given = MemberMatrix(weights, n, 1) if weights != 0 else MemberMatrix()
+        held_state_fit(entry, rows, targets, given, List[String](), List[SchemaValue]())
+        _ = len(home)  # read through its view by the fit above
+    except error:
+        member_state_free_made(clone)
+        raise error^
+    if not member_state_hold_held(clone):
+        member_state_free_made(clone)
+        raise Error("RuntimeError: mojolearn core: the fitted init estimator could not be held")
+    member_state_mark_owned(clone)  # its last holder's release frees it
+    return clone
+
+
+def _labels_answer(entry: MemberStatePtr, x: Int, n: Int, d: Int, dst: Int) raises -> Int:
+    """The predictions of a CLASSIFIER a regressor starts from, whose member answers class codes: its classes themselves,
+    as its public predict answers them, float32 at `dst`. On the host: the classes are."""
+    var route = entry[].plan.route
+    var rows = member_word_view(x, n, d)
+    var home = List[Float32]()
+    var crossed = 0
+    if x < 0:
+        home = member_handoff_home(route, rows)
+        rows = member_words_view(home, n, d)
+        crossed += 1
+    var call = MemberCall(route, entry[].state)
+    call.x = rows
+    var kept = List[ResultArray]()
+    member_host_call_result(entry[].plan, entry[].record, MEMBER_OP_PREDICT, call, List[String](), List[SchemaValue](),
+                            kept)
+    if len(kept) == 0 or kept[0].rows != n or max(kept[0].cols, 1) != 1:
+        raise Error("ValueError: " + entry[].record.name + " does not predict one value a row, which a boosting's init "
+            + "must")
+    var answer = List[Float32](length=max(n, 1), fill=Float32(0.0))
+    member_convert(Int(kept[0].data.unsafe_ptr()), kept[0].dtype, 1, Int(answer.unsafe_ptr()), MEMBER_F32, n, 1, False)
+    _ = len(kept)  # read through its address above
+    if dst < 0:
+        member_handoff_write_list(route, member_word_view(dst, n, 1), answer)
+        crossed += 1
+    else:
+        member_convert(Int(answer.unsafe_ptr()), MEMBER_F32, 1, dst, MEMBER_F32, n, 1, False)
+    _ = len(answer)
+    _ = len(home)
+    return crossed + call.crossed
+
+
+def _answer(fitted: Int, x: Int, n: Int, d: Int, cols: Int, probabilities: Bool, dst: Int) raises -> Int:
+    var entry = member_state_find_held(fitted)
+    if not probabilities and entry[].record.role == SCHEMA_ESTIMATOR_CLASSIFIER:
+        return _labels_answer(entry, x, n, d, dst)
+    return nested_answer_into(entry[].plan, entry[].state, entry[].record.name,
+                              MEMBER_OP_PREDICT_PROBA if probabilities else MEMBER_OP_PREDICT, x, n, d, cols, dst)
+
+
+def _copy(fitted: Int) raises -> Int:
+    var entry = member_state_find_held(fitted)
+    ref record = entry[].record
+    return meta_fitted_clone_shaped(record.index, record.keys, record.values, entry[].plan, entry[].state, record.labels,
+                                    record.fitted_shape, record.y_dtype)
+
+
+def nested_start_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The operations of core/nested_start.mojo (its words)."""
+    try:
+        if np < 1 or pp == 0 or ((operation == NESTED_START_FIT or operation == NESTED_START_ANSWER) and aa == 0):
+            raise Error("mojolearn: internal error (please report it): a boosting's init call names its estimator")
+        var a = _IntP(unsafe_from_address=aa)
+        var p = _IntP(unsafe_from_address=pp)
+        var word = 0
+        if operation == NESTED_START_FIT:
+            word = _fit(p[unsafe_offset=0], a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2],
+                        p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3])
+        elif operation == NESTED_START_ANSWER:
+            word = _answer(p[unsafe_offset=0], a[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2],
+                           p[unsafe_offset=3], p[unsafe_offset=4] != 0, a[unsafe_offset=1])
+        elif operation == NESTED_START_HOLD:
+            if not member_state_hold_held(p[unsafe_offset=0]):
+                raise Error("ValueError: mojolearn: the boosting state names a fitted init estimator that is gone")
+            member_state_mark_owned(p[unsafe_offset=0])
+        elif operation == NESTED_START_DROP:
+            var one: List[Int] = [p[unsafe_offset=0]]
+            member_state_let_go(one^)
+        elif operation == NESTED_START_COPY:
+            word = _copy(p[unsafe_offset=0])
+        else:
+            raise Error("mojolearn: internal error (please report it): a boosting's init has no operation "
+                        + String(operation))
+        if result:
+            _IntP(unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1

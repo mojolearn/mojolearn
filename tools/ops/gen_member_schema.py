@@ -144,7 +144,11 @@ READING_KEYS = {"estimator": {"roles", "needs", "role_text", "need_texts", "defa
                 # audit-p3-n-mixbayes R2-B / R1-B (W2-GEN): a hook whose value may be a specification's handle reads
                 # it itself (value.nested): its roles are emitted as an estimator's (`reading_lines`); the manifest
                 # says "reading": "hook" only for such a hook (`manifest_reading`)
-                "hook": {"roles"}}
+                "hook": {"roles"},
+                # lane w1072: a union with an "estimator" form (GradientBoosting*'s init: None, 'zero' or an estimator):
+                # what the estimator must be able to do, read by core/member_schema.mojo `_nested_one` for that form as
+                # for an estimator param; the manifest says "reading": "union" only for such a union
+                "union": {"needs", "need_texts"}}
 #: the values of `fitted` (C46) and `allow` (C47)
 FITTED = ("clone", "prefit",
           # lane wire-gen (C53): read during the call only / held for the receiver's life (SchemaParam.est_fitted 2 / 3)
@@ -2498,6 +2502,8 @@ def check_reading_keys(e, p, j, where, value_place, ctx):
     parts = set(str(p.get("value", "")).split("|"))
     if t in ("estimator", "estimator_list") and t not in parts:
         problem(where, "a %s param's value types include %s" % (t, t))
+    if t == "union" and "needs" in p and not accepts(p, "estimator"):
+        problem(where, "a union's needs are its estimator form's (\"accept\": \"estimator\")")
     texts_place = value_place | NESTED_PLACEHOLDERS
     if "roles" in p:
         roles = p["roles"]
@@ -8382,8 +8388,9 @@ def manifest_reading(p):
     per-param roles / needs"): "reading" (estimator, estimator_list, param_grid, scorer, cv, program) and the keys an
     adapter generates from (roles, needs, fitted, default_estimator, named, allow, distributions, multi); no text."""
     t = p["type"]
-    if t not in READING_KEYS or (t == "hook" and "roles" not in p):
-        # (a hook is a reading here only when it takes a specification's handle: "roles", audit-p3-n-mixbayes R2-B)
+    if t not in READING_KEYS or (t == "hook" and "roles" not in p) or (t == "union" and "needs" not in p):
+        # (a hook is a reading here only when it takes a specification's handle: "roles", audit-p3-n-mixbayes R2-B; a
+        # union only when its estimator form says what the estimator must do: "needs")
         return {}
     out = {"reading": t}
     for key in ("roles", "needs", "named", "allow", "distributions", "multi"):

@@ -6,13 +6,10 @@ this file's store until its holder closes it; its fits and predictions are the c
 TransformedTargetRegressor's regressor. The device's lock is held by the holder's call and nests
 (core/device_work_lock.mojo)."""
 from core.member_abi import (
-    MemberMatrix, member_call, member_call_of, member_call_staged, member_fit_own, member_free, member_new,
-    member_outputs_of, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MemberMatrix, member_call, member_call_of, member_fit_own, member_free, member_new, MEMBER_CAN_SAMPLE_WEIGHT,
+    MEMBER_OP_FIT, MEMBER_OP_PREDICT,
 )
-from core.member_chain import member_step_block, member_step_dtype, member_step_into
-from core.member_device_io import (
-    member_device_dst, member_device_x, member_handoff_home, member_handoff_write_list, member_word_view, member_words_view,
-)
+from core.nested_answer import nested_answer_into
 from core.member_param_aliases import schema_param_of
 from core.member_schema import _truthy
 from core.member_schema_cache import schema_estimator_ref
@@ -143,37 +140,8 @@ def _fit(nested: MetaNested, x: Int, y: Int, weights: Int, n: Int, d: Int, t: In
 
 
 def _predict(nested: MetaNested, state: Int, x: Int, n: Int, d: Int, t: Int, dst: Int) raises -> Int:
-    """The clone's predictions at `dst`; X and `dst` are host addresses or hand-off slots' words (a GPU route's). A slot
-    is read and written by the clone's own member where it says so; else its words come home, or go up, once, counted.
-    Answers the call's `crossed`."""
-    var asked = member_call_of(nested.plan, state)
-    var k = member_outputs_of(nested.plan, asked, MEMBER_OP_PREDICT)
-    if k != t:
-        raise Error("ValueError: " + nested.name + " predicts " + String(k) + " targets of the " + String(t)
-                    + " it was fitted on")
-    var call = member_call_staged(nested.plan, state)
-    call.x = member_word_view(x, n, d)
-    var mask = 0
-    if x < 0 or dst < 0:
-        var able = member_call_of(nested.plan, state)
-        mask = member_call(nested.plan.member, MEMBER_OP_CAPABILITIES, able)
-    var home = List[Float32]()
-    if x < 0 and not member_device_x(mask, MEMBER_OP_PREDICT):
-        home = member_handoff_home(nested.plan.route, call.x)
-        call.x = member_words_view(home, n, d)
-        call.crossed += 1
-    if dst >= 0:
-        member_step_into(nested.plan, call, MEMBER_OP_PREDICT, n, t, member_step_dtype(asked), dst)
-    elif member_device_dst(mask, MEMBER_OP_PREDICT):
-        call.dst = member_word_view(dst, n, t)
-        _ = member_call(nested.plan.member, MEMBER_OP_PREDICT, call)
-    else:
-        var block = List[Float32]()
-        member_step_block(nested.plan, call, MEMBER_OP_PREDICT, n, t, member_step_dtype(asked), block)
-        member_handoff_write_list(nested.plan.route, member_word_view(dst, n, t), block)
-        call.crossed += 1
-    _ = len(home)  # read through X's view above
-    return call.crossed
+    """The clone's predictions at `dst` (core/nested_answer.mojo); answers the call's `crossed`."""
+    return nested_answer_into(nested.plan, state, nested.name, MEMBER_OP_PREDICT, x, n, d, t, dst)
 
 
 def nested_regressor_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

@@ -110,6 +110,9 @@ from core.member_schema_types import (
 )
 from core.member_schema_types import SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL  # lane w62-nested-export: `_unit_shape`
 from core.member_state_table import MemberStatePtr, member_state_mint
+from core.member_state_table import member_state_hold_more  # lane w1072
+from core.member_state_entry import member_state_find
+from core.nested_start import nested_fit_handles
 from core.member_state_drop import member_state_free_made, member_state_mint_or_free, member_state_unmade  # lane w904
 from core.result_store import ResultArray
 from ensemble.ensemble_member import (
@@ -267,6 +270,11 @@ def meta_fitted_clone_shaped(index: Int, keys: List[String], values: List[Schema
     except error:
         member_state_unmade(made.plan, made.state)
         raise error^
+    # lane w1072: a copy whose own fit reads an estimator of the caller's holds it (its set_params, clone and next fit
+    # read that state). Two compares for every other family, once per handle read
+    var read_at_fit = nested_fit_handles(made.plan.family, values)
+    if len(read_at_fit) > 0:
+        member_state_hold_more(member_state_find(handle), read_at_fit)
     return handle
 
 

@@ -38,6 +38,7 @@ comptime LX_MTCV_WORDS = 12
 # (random_state; None: 0), [12] fit_intercept of the least-squares estimator (1: LinearRegression's default), [13] the
 # bits of the `estimator` state's handle, 0 for None (lane w849)
 comptime LX_RANSAC_WORDS = 14
+comptime LX_RANSAC_W_ESTIMATOR = 13
 # TheilSenRegressor (8 words): [0] kind, [1] fit_intercept, [2] max_subpopulation, [3] n_subsamples given (0 / 1),
 # [4] n_subsamples, [5] max_iter, [6] tol, [7] the seed (random_state; None: 0)
 comptime LX_THEILSEN_WORDS = 8

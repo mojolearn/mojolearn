@@ -442,6 +442,7 @@ from core.member_late_entry import member_late_publish
 from core.function_rows_verify_commands import VERIFY_COMMANDS_LATE_KEY
 from core.verify_commands_entry import verify_commands_fn_entry_v1
 from core.nested_covariance import NESTED_COVARIANCE_LATE_KEY  # lane w1037
+from core.nested_start import nested_start_copy, nested_start_of  # lane w1072: `init_`
 from core.nested_covariance_entry import nested_covariance_v1
 # lane w110-verify-c-interface: the verify's lanes call this library's exported entries through the table published by
 # `verify_publish_c_entries` (core/verify_c.mojo), and its words restated there are asserted here
@@ -8227,6 +8228,17 @@ def _estimator_result_arrays(entry: MemberStatePtr, state: Int, wanted: String) 
     if e.attributes[which].source != SCHEMA_ATTR_STATE:
         raise Error("ValueError: mojolearn core C API: " + e.name + "." + wanted + " is not a handle-valued "
             + "attribute: read it with mojolearn_estimator_attribute")
+    var started = nested_start_of(entry[].plan, entry[].state) if wanted == "init_" else 0
+    if started != 0:
+        # lane w1072: `init_` of a boosting that starts from an estimator is that estimator, fitted, whatever its class: a
+        # NEW state the caller owns. One name compare, once per read of a handle-valued attribute
+        var copy = nested_start_copy(started)
+        var start_arrays = List[ResultArray]()
+        start_arrays.append(_int64_field(wanted.copy(), List[Int64](length=1, fill=Int64(copy)), 0))
+        start_arrays.append(_int64_field(String("family"),
+                                         List[Int64](length=1, fill=Int64(member_state_find(copy)[].plan.family)), 0))
+        member_result_form(start_arrays, wanted)
+        return start_arrays^
     var items = schema_attribute_items(entry[].plan, entry[].record, entry[].state, e, which)
     var handles = List[Int64]()
     var families = List[Int64]()

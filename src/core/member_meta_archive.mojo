@@ -256,8 +256,12 @@ from core.meta_words import (
     meta_rfe_renews, meta_carrier_renews, meta_iterimp_renews, meta_search_renews, meta_admit_search_serves,
 )
 from core.seam_meta import (
-    seam_meta_state_view, seam_meta_state_nested_plan, seam_meta_state_nested_words,
+    seam_meta_state_view, seam_meta_state_nested_plan, seam_meta_state_nested_words, seam_meta_holders_open,
 )
+# lane w1072: a class that fits an estimator of its own inside its fit (a boosting's init, RANSACRegressor's estimator)
+from core.member_families import MEMBER_FAMILY_GBDT
+from core.member_handle_words import member_handle_words_loaded, member_handle_words_saved
+from core.nested_start import nested_fit_handles, nested_start_of
 from core.meta_words import MetaStateView, META_BLOCK_NESTED, META_ITERIMP, META_MULTI_CLASSIFIER, META_FROZEN
 from core.archive_member_entry import (
     archive_model_save_seeded, archive_model_load, archive_model_format, archive_class_format,
@@ -413,12 +417,13 @@ def meta_walk_class(index: Int) raises -> Bool:
     return e.role != SCHEMA_ESTIMATOR_SPEC and _fits(at)
 
 
-def _walk_file(plan: MemberPlan, record: MemberSchemaRecord) raises -> Bool:
-    """Whether the MODEL FILE of a state is this file's walk: a state made by name of a `meta_walk_class`. Once per
-    save."""
+def _walk_file(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> Bool:
+    """Whether the MODEL FILE of a state is this file's walk: a state made by name of a `meta_walk_class`, or (lane
+    w1072) a boosting that starts from an estimator, whose class's own file holds trees alone. Once per save."""
     if not record.named():
         return False
-    return plan.family == MEMBER_FAMILY_ENSEMBLE or meta_walk_class(record.index)
+    return (plan.family == MEMBER_FAMILY_ENSEMBLE or meta_walk_class(record.index)
+            or nested_start_of(plan, state) != 0)
 
 
 def meta_model_format(bytes: Int, length: Int) raises -> String:
@@ -469,7 +474,7 @@ def meta_model_file_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: I
     P2). Either form holds a RandomStream given as a seed, at its position (lane w784: it held the last fit's integer
     alone, so the loaded estimator's next fits were all the last one again). The record's kept save bytes are neither read
     nor dropped. Once per ask."""
-    if not _walk_file(plan, record):
+    if not _walk_file(plan, record, state):
         return archive_model_save_seeded(plan, record, state, _seed_streams(record))
     return meta_archive_save(plan, record, state, True, True)
 
@@ -1193,7 +1198,7 @@ def _handover_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, wh
     """`meta_handover_bytes`; `places` as `_archive_bytes` gives it (nothing for a class's own model file)."""
     if not record.named():
         return archive_model_save(plan, record, state)  # refused in its words (made by mojolearn_member_new)
-    if plan.family == MEMBER_FAMILY_ENSEMBLE or _held_family(plan.family):
+    if plan.family == MEMBER_FAMILY_ENSEMBLE or _held_family(plan.family) or nested_start_of(plan, state) != 0:
         return _archive_bytes(plan, record, state, whole, whole, places)
     if archive_class_format(record.name).byte_length() > 0:
         if not record.fitted:
@@ -2159,7 +2164,7 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int, named
         # saves of one model differed by them
         w.numbers(List[Float64](length=1, fill=plan.params[0]))
     else:
-        w.numbers(plan.params)
+        w.numbers(member_handle_words_saved(plan.family, plan.params))  # (lane w1072: a held estimator's word as 0)
     if state == 0:
         w.word(0)  # no state (a search fitted with refit=False holds no refitted best)
         return
@@ -2236,9 +2241,9 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int, named
                 _save_member(w, view.plans[u], view.states[u], depth + 1)
                 w.close(at)
             continue
-        if exported.block == MEMBER_BLOCK_HELD and _held_family(plan.family):
-            # leftovers2: the C states this state holds (a conformal class's fitted estimator_ / estimators_), each a
-            # whole NAMED node (form 2)
+        if exported.block == MEMBER_BLOCK_HELD and (_held_family(plan.family) or plan.family == MEMBER_FAMILY_GBDT):
+            # leftovers2: the C states this state holds (a conformal class's fitted estimator_ / estimators_; lane w1072:
+            # the fitted estimator a boosting starts from), each a whole NAMED node (form 2)
             var held = exported.dst
             var m = (held.rows if held.rows > 0 else 0) * (held.cols if held.cols > 0 else 0)
             if m > 0 and held.dtype != MEMBER_I64:
@@ -2301,7 +2306,7 @@ def _iterimp_step_plan(held: MemberPlan, child: _Head) raises -> MemberPlan:
             + String(child.family) + " kind " + String(child.kind) + " where this IterativeImputer's estimator is "
             + "family " + String(p.family) + " kind " + String(p.kind))
     if p.family != MEMBER_FAMILY_ENSEMBLE:
-        p.params = child.words.copy()
+        p.params = member_handle_words_loaded(p.family, child.words, p.params)
     elif len(child.words) < 1 or len(p.params) < 1 or child.words[0] != p.params[0]:
         # (wave33-core-causes C) a meta-estimator step keeps the HELD words: the saved ones name the saving process's
         # plan store copy (stale here), as the META branch of `_load_member` keeps its own; only the kind word is checked
@@ -3162,6 +3167,15 @@ def _construct(mut s: _Settings) raises -> MemberNamed:
     made state on a refusal (`_free_made`). So the handle get_params answers is live, as the caller's own is after a
     construction by the caller. Was: freed here, the handle dead. CARE: one length test for a state with no nested
     estimator; a scan of a few handles for the others, once per load."""
+    if len(s.children) > 0:
+        # lane w1072: RANSACRegressor's NEW and a boosting's fit call entries another unit publishes; one schema read, for a
+        # state that names an estimator
+        try:
+            if len(nested_fit_handles(schema_estimator_ref(s.index)[].family, s.values)) > 0:
+                seam_meta_holders_open()
+        except error:
+            _free_handles(s.children)
+            raise error^
     var made = _named_or_free(s)
     try:
         if made.plan.family != MEMBER_FAMILY_ENSEMBLE:
@@ -3597,7 +3611,8 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
                     else:
                         var p = seam_meta_state_nested_plan(state, u, child.family, child.kind)
                         if p.family != MEMBER_FAMILY_ENSEMBLE:
-                            p.params = child.words.copy()
+                            p.params = member_handle_words_loaded(p.family, child.words, p.params)
+                            nested_words[len(nested_words) - 1] = p.params.copy()
                         elif len(child.words) < 1 or len(p.params) < 1 or child.words[0] != p.params[0]:
                             raise Error("ValueError: mojolearn: the model bytes hold a nested meta-estimator of another "
                                 + "kind than this estimator holds there")
@@ -3622,7 +3637,8 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
                 raise error^
             continue
         if form == _FORM_NAMED:
-            if not _held_family(plan.family) or name != MEMBER_BLOCK_HELD or last:
+            if (not (_held_family(plan.family) or plan.family == MEMBER_FAMILY_GBDT) or name != MEMBER_BLOCK_HELD
+                    or last):
                 raise Error("ValueError: mojolearn: the model bytes are malformed: held states under block "
                     + String(name) + " (block " + String(i) + " of " + String(count) + ") of a state that takes none "
                     + "there")
