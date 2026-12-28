@@ -18,6 +18,7 @@ from core.step_words import StepWords
 
 #: the first word of the group that tells them in a nested fit's option words: [it, how many words follow, the words]
 comptime META_VALUES_MARK: Float64 = -9.8e300
+comptime LABEL_TEXTS_REFUSED = "ValueError: UMAP target_metric='string' reads one text per row of y: at most 16777215 different texts, each of at most 16777215 characters"
 
 
 @always_inline

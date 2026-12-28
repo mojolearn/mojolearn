@@ -69,7 +69,8 @@ def ug_text_edits(points: TextInts, starts: TextInts, row: TextInts, at: Int, st
     """THE EDIT DISTANCE of the texts `one` and `other`, two different ones: the table's rows lo .. hi - 1, one a
     character of the longer text, over the row `row[at + j stride]`, j = 0 .. the shorter text's length, which holds the
     rows before `lo`. The distance once `hi` is at least the longer length; any call after that answers it again. Two
-    lengths whose difference alone reaches the cut: `longest`, which is past it, and no table."""
+    lengths whose difference alone reaches the cut: `longest`, which is past it, and no table; nor for a text longer than
+    `longest`, which no row holds, so no edge reads its distance."""
     var a = one
     var b = other
     var la = Int(starts[a + 1]) - Int(starts[a])
@@ -80,7 +81,7 @@ def ug_text_edits(points: TextInts, starts: TextInts, row: TextInts, at: Int, st
         var held = la
         la = lb
         lb = held
-    if ug_text_far(la - lb, longest):
+    if la > longest or ug_text_far(la - lb, longest):  # (longer than any row's text: one that no row holds)
         return Int32(longest)
     var pa = Int(starts[a])
     var pb = Int(starts[b])

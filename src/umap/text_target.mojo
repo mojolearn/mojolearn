@@ -16,7 +16,7 @@ float32 words, so the texts stand in that block, each of them once however many 
   [..]   their characters as Unicode code points, one text after another, then zeros to a whole number of columns
 
 Every word is a whole number below 2^24, which float32 holds exactly (a code point is below 2^21). The words after the
-n are core/member_label_texts.mojo's; umap/manifold_member.mojo `_labels_whole` joins the two.
+n are core/member_label_texts.mojo's; umap/manifold_member.mojo `_texts_joined` joins the two.
 
 One host body for both columns: no device import."""
 from std.memory import bitcast
@@ -24,13 +24,13 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_convert import member_convert
 from core.member_dtypes import MEMBER_F32, MEMBER_I32
-
-comptime UMAP_TEXTS_REFUSED = "ValueError: UMAP target_metric='string' reads one text per row of y: at most 16777215 different texts, each of at most 16777215 characters"
+from core.label_values import LABEL_TEXTS_REFUSED as UMAP_TEXTS_REFUSED
+from core.step_words import StepWords
 
 
 struct UmapTexts(Copyable, Movable):
     """A target of texts, read back from its form: each row's text, where each text's characters start (one more word
-    ends the last), the characters, and the length of the longest text (a fit's texts are those its rows hold)."""
+    ends the last), the characters, and the length of the longest text that a row holds."""
     var codes: List[Int32]
     var starts: List[Int32]
     var points: List[Int32]
@@ -80,30 +80,35 @@ def umap_texts(target: List[Float32], n: Int) raises -> UmapTexts:
         raise Error(UMAP_TEXTS_REFUSED)
     var starts = List[Int32](length=k + 1, fill=Int32(0))
     var total = 0
-    var longest = 0
     for c in range(k):  # a chain: a text starts where the one before it ends
         var length = _whole(target[n + 1 + c])
         total += length
         if length < 0 or total > room or total > 2147483647:
             raise Error(UMAP_TEXTS_REFUSED)
-        longest = max(longest, length)
         starts[c + 1] = Int32(total)
     var tasks = host_predict_task_count_work(n, 8 * n)
     var chunk = host_predict_chunk(n, tasks)
-    var strays = List[Int](length=tasks, fill=0)  # 1 for a task with a row that names no text
-    var held = strays.unsafe_ptr()
+    # each task's longest text, -1 for a task with a row that names no text (a fit inside a meta-estimator may be told a
+    # text that none of its rows holds: umap-learn measures the texts of y)
+    var most = List[Int32](length=max(tasks, 1), fill=Int32(0))
+    var held = StepWords[DType.int32](most.unsafe_ptr())
 
     def named(t: Int) {imm}:
+        var own = Int32(0)
         for i in range(t * chunk, min((t + 1) * chunk, n)):  # this task's rows
             var c = _whole(target[i])
             if c < 0 or c >= k:
-                held.unsafe_store(t, 1)
+                own = Int32(-1)
                 break
+            own = max(own, starts[c + 1] - starts[c])
+        held.store(t, own)
 
     host_parallelize(named, tasks)
+    var longest = 0
     for t in range(tasks):  # small-loop(one word a task)
-        if strays[t] != 0:
+        if most[t] < Int32(0):
             raise Error(UMAP_TEXTS_REFUSED)
+        longest = max(longest, Int(most[t]))
     var codes = List[Int32](length=n, fill=Int32(0))
     var points = List[Int32](length=max(total, 1), fill=Int32(0))
     var words = Int(target.unsafe_ptr())

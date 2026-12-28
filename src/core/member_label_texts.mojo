@@ -12,6 +12,7 @@ A text is said once however many rows hold it. Characters are what Python's str 
 family compare (`member_label_texts_asked`). Metadata of one fit; no Python, no state."""
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.label_values import LABEL_TEXTS_REFUSED
 from core.member_families import MEMBER_FAMILY_MANIFOLD
 from core.member_labels_types import MemberLabels
 from core.nan_canon import nan_f32
@@ -31,7 +32,6 @@ comptime LABEL_READS_TEXTS = 2
 
 #: float32 holds every whole number up to here
 comptime _MOST = 16777216
-comptime MEMBER_LABEL_TEXTS_REFUSED = "ValueError: UMAP target_metric='string' reads one text per row of y: at most 16777215 different texts, each of at most 16777215 characters"
 
 
 @always_inline
@@ -76,7 +76,7 @@ def member_label_texts(labels: MemberLabels) raises -> List[Float32]:
     starts.append(2 + k)
     for c in range(k):  # a chain: a text starts where the one before it ends
         if k >= _MOST or told[2 + c] >= Float32(_MOST):
-            raise Error(MEMBER_LABEL_TEXTS_REFUSED)
+            raise Error(LABEL_TEXTS_REFUSED)
         starts.append(starts[c] + Int(told[2 + c]))
     told.resize(starts[k], Float32(0.0))
     var held = StepWords(told.unsafe_ptr())
