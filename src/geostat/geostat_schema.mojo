@@ -43,7 +43,13 @@ from core.member_schema_types import (
 from core.member_schema_text import (
     schema_word_put, schema_hook_refuse, schema_text_format, schema_parse_float, schema_repr_text,
 )
-from geostat.door_run import geo_model_kind, geo_nu_code, geo_drift_term, GEO_DRIFT_REGIONAL_LINEAR
+from geostat.door_run import (
+    geo_model_kind, geo_nu_code, geo_drift_term, GEO_DRIFT_REGIONAL_LINEAR, GEO_DRIFT_POINT_LOG, GEO_DRIFT_EXTERNAL,
+)
+
+#: the NEW words of a kriging object that say whether drift_terms names 'point_log' and 'external_Z'
+comptime GEO_WORD_POINT_LOG = 32
+comptime GEO_WORD_EXTERNAL = 33
 
 #: the words `geo_vparams_hook` writes from its pack word (the member reads the same layout)
 comptime GEO_VPARAMS_WORDS = 7
@@ -204,12 +210,15 @@ def geo_vparams_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut
 
 def geo_drift_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                    validate: Bool) raises:
-    """UniversalKriging `drift_terms` (module note): [k] the regional linear flag, [k+1] the 'specified' count."""
+    """UniversalKriging `drift_terms` (module note): [k] the regional linear flag, [k+1] the 'specified' count, and 1 in
+    GEO_WORD_POINT_LOG and GEO_WORD_EXTERNAL when 'point_log' and 'external_Z' are named."""
     ref p = e.params[at]
     ref value = finals[at]
     var k = p.index
     schema_word_put(words, k, 0.0)
     schema_word_put(words, k + 1, 0.0)
+    schema_word_put(words, GEO_WORD_POINT_LOG, 0.0)
+    schema_word_put(words, GEO_WORD_EXTERNAL, 0.0)
     if value.kind == SCHEMA_VALUE_NONE:
         return
     var names = List[String]()
@@ -244,6 +253,10 @@ def geo_drift_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
             return
         if term == GEO_DRIFT_REGIONAL_LINEAR:
             linear = 1.0
+        elif term == GEO_DRIFT_POINT_LOG:
+            schema_word_put(words, GEO_WORD_POINT_LOG, 1.0)
+        elif term == GEO_DRIFT_EXTERNAL:
+            schema_word_put(words, GEO_WORD_EXTERNAL, 1.0)
         else:
             specified += 1.0
     schema_word_put(words, k, linear)

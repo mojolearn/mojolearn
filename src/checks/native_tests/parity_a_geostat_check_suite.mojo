@@ -12,9 +12,11 @@ checks/native_tests/geostat_door_rules_run.mojo holds the admitted words and the
                      do not have (`geo_check_simple`, `geo_eval_check_covariance`); 'custom' calls a Python function;
                      'foo' is unknown (`geo_model_kind`)
     matern nu        1.0 is refused (only the closed forms 0.5, 1.5, 2.5) (`geo_nu_code`)
-    drift words      'point_log' and 'external_Z' are not available, 'functional' calls Python, 'foo' is unknown;
+    drift words      'point_log' and 'external_Z' are admitted, a well of two values and a grid axis that does not
+                     increase refused (`geo_check_wells`, `geo_check_axis`); 'functional' calls Python, 'foo' is unknown;
                      a specified drift needs one value per data point (`geo_drift_term`, `geo_check_drift_values`)
-    execute words    style 'masked' and 'other', backend 'numpy' are refused; n_closest_points below m + 1 or above
+    geographic       an anisotropy is refused with it (`geo_check_geographic`)
+    execute words    style 'masked' is admitted; style 'other', backend 'numpy' are refused; n_closest_points below m + 1 or above
                      n is refused, at the bounds admitted (`geo_exec_style`, `geo_exec_check_backend`,
                      `geo_exec_check_closest`)
     singular         a positive factor status names the covariance matrix and its order, a negative one the
@@ -31,6 +33,7 @@ from geostat.door_run import (
     geo_model_kind, geo_nu_code, geo_drift_term, geo_check_drift_values, geo_exec_style, geo_exec_check_backend,
     geo_exec_check_closest, geo_exec_check_factor, geo_vario_estimator, geo_vario_check_field,
     geo_vario_check_no_data, geo_vario_check_points, geo_check_params, geo_check_simple, geo_eval_check_covariance,
+    geo_check_wells, geo_check_axis, geo_check_geographic,
 )
 
 comptime PARITY_GEOSTAT_CASES = 24
@@ -51,9 +54,11 @@ def _words(unit: Int) raises -> String:
         elif unit == 4:
             _ = geo_nu_code(1.0, _W)
         elif unit == 5:
-            _ = geo_drift_term("point_log", _W)
+            _ = geo_drift_term("point_log", _W)  # admitted
+            geo_check_wells(2, 2, _W)
         elif unit == 6:
-            _ = geo_drift_term("external_Z", _W)
+            _ = geo_drift_term("external_Z", _W)  # admitted
+            geo_check_axis([Float32(0.0), Float32(2.0), Float32(2.0)], "external_drift_x", _W)
         elif unit == 7:
             _ = geo_drift_term("functional", _W)
         elif unit == 8:
@@ -61,7 +66,8 @@ def _words(unit: Int) raises -> String:
         elif unit == 9:
             geo_check_drift_values(4, 5, _W)
         elif unit == 10:
-            _ = geo_exec_style("masked", _W)
+            _ = geo_exec_style("masked", _W)  # admitted
+            geo_check_geographic(Float32(2.0), Float32(0.0), _W)
         elif unit == 11:
             _ = geo_exec_style("other", _W)
         elif unit == 12:
@@ -108,9 +114,9 @@ def _want(unit: Int) -> String:
     if unit == 4:
         return String("ValueError: w: nu must be 0.5, 1.5 or 2.5 (the Matern closed forms), got 1.0")
     if unit == 5:
-        return String("ValueError: w: drift term 'point_log' is not available")
+        return String("ValueError: w: point_drift takes one row (x, y, strength) for each well, got shape (2, 2)")
     if unit == 6:
-        return String("ValueError: w: drift term 'external_Z' is not available")
+        return String("ValueError: w: external_drift_x must be increasing")
     if unit == 7:
         return String("ValueError: w: drift term 'functional' calls Python functions")
     if unit == 8:
@@ -118,9 +124,9 @@ def _want(unit: Int) -> String:
     if unit == 9:
         return String("ValueError: w: each specified drift needs one value per data point")
     if unit == 10:
-        return String("ValueError: w: style 'masked' returns masked arrays")
+        return String("ValueError: w: anisotropy is not compatible with geographic coordinates")
     if unit == 11:
-        return String("ValueError: w: style must be 'grid' or 'points'")
+        return String("ValueError: w: style must be 'grid', 'points' or 'masked'")
     if unit == 12:
         return String("ValueError: w: backend must be 'vectorized', 'loop' or 'C'")
     if unit <= 14:

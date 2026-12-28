@@ -30,6 +30,8 @@ comptime GEO_UNIVERSAL = 2
 #: the drift terms of universal kriging that are available
 comptime GEO_DRIFT_REGIONAL_LINEAR = 0
 comptime GEO_DRIFT_SPECIFIED = 1
+comptime GEO_DRIFT_POINT_LOG = 2
+comptime GEO_DRIFT_EXTERNAL = 3
 
 
 # ================================================================ shared
@@ -456,14 +458,16 @@ def geo_psill_from_sill(sill: Float32, nugget: Float32) -> Float32:
 
 
 def geo_drift_term(word: String, who: String) raises -> Int:
-    """A universal kriging drift term as its code; the unavailable terms are refused in words."""
+    """A universal kriging drift term as its code; 'functional', whose terms are Python functions, is refused in
+    words."""
     if word == "regional_linear":
         return GEO_DRIFT_REGIONAL_LINEAR
     if word == "specified":
         return GEO_DRIFT_SPECIFIED
-    if word == "point_log" or word == "external_Z":
-        raise Error("ValueError: " + who + ": drift term '" + word + "' is not available; give its "
-                    + "values at the data and the targets as a 'specified' drift")
+    if word == "point_log":
+        return GEO_DRIFT_POINT_LOG
+    if word == "external_Z":
+        return GEO_DRIFT_EXTERNAL
     if word == "functional":
         raise Error("ValueError: " + who + ": drift term 'functional' calls Python functions during "
                     + "the computation, which is not available; give its values as a 'specified' drift")
@@ -514,11 +518,72 @@ def geo_spec_copy(mut words: List[Float32], s: Int, address: Int, n: Int):
 
 
 def geo_exec_style(style: String, who: String) raises -> Bool:
-    """True for style 'grid', False for 'points'; 'masked' and other words are refused."""
-    geo_refuse_if(style == "masked", who, "style 'masked' returns masked arrays, which are not available; use "
-                  + "'grid' or 'points' and mask the result")
-    geo_refuse_if(style != "grid" and style != "points", who, "style must be 'grid' or 'points'")
-    return style == "grid"
+    """True for style 'grid' and 'masked' (a grid with cells left out), False for 'points'; other words are refused."""
+    geo_refuse_if(style != "grid" and style != "points" and style != "masked", who,
+                  "style must be 'grid', 'points' or 'masked'")
+    return style != "points"
+
+
+def geo_mask_cells(address: Int, shape: List[Int], lens: List[Int], who: String) raises -> List[Bool]:
+    """PyKrige's mask of a grid, one Bool a cell in the result's order (x fastest), True a cell left out: `shape` is the
+    grid's (ny, nx) or (nz, ny, nx), or the whole of it reversed, read transposed. `address` holds the mask's float64
+    words in C order, 0 for False."""
+    var d = len(lens)
+    if len(shape) != d:
+        raise Error("ValueError: " + who + (String(": Mask is not two-dimensional.") if d == 2
+                                            else String(": Mask is not three-dimensional.")))
+    var direct = True
+    var turned = True
+    var cells = 1
+    for a in range(d):  # small-loop(the mask's axes)
+        direct = direct and shape[a] == lens[d - 1 - a]
+        turned = turned and shape[a] == lens[a]
+        cells *= lens[a]
+    if not direct and not turned:
+        raise Error("ValueError: " + who + ": Mask dimensions do not match specified grid dimensions.")
+    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
+    var left_out = List[Bool](length=cells, fill=False)
+    for t in range(cells):  # native input marshaling: one word a cell
+        var at = t
+        if not direct:
+            at = 0
+            var rest = t
+            for f in range(d):  # small-loop(the axes, x first: the reversed mask's first axis)
+                at = at * lens[f] + rest % lens[f]
+                rest = rest // lens[f]
+        left_out[t] = words[unsafe_offset=at] != 0.0
+    return left_out^
+
+
+def geo_check_wells(rows: Int, cols: Int, who: String) raises:
+    """`point_drift` is a row (x, y, strength) for each well."""
+    geo_refuse_if(cols != 3 or rows < 1, who, "point_drift takes one row (x, y, strength) for each well, got shape ("
+                  + String(rows) + ", " + String(cols) + ")")
+
+
+def geo_check_axis(values: List[Float32], name: String, who: String) raises:
+    """An axis of the external drift's grid: increasing."""
+    for i in range(1, len(values)):  # native input admission: one compare a grid line
+        geo_refuse_if(not (values[i - 1] < values[i]), who, name + " must be increasing")
+
+
+def geo_check_outside(outside: List[Int32], who: String) raises:
+    """The points an external drift's grid does not cover, refused in PyKrige's words."""
+    for i in range(len(outside)):  # one word a point
+        geo_refuse_if(outside[i] != Int32(0), who, "External drift array does not cover specified kriging domain.")
+
+
+def geo_check_geographic(scaling: Float32, angle: Float32, who: String) raises:
+    """coordinates_type 'geographic' is longitude and latitude without anisotropy (PyKrige drops one with a warning)."""
+    geo_refuse_if(geo_aniso(scaling, angle), who, "anisotropy is not compatible with geographic coordinates; leave "
+                  + "anisotropy_scaling 1 and anisotropy_angle 0")
+
+
+def geo_check_stat_status(status: List[Int32], who: String) raises:
+    """The status words of the statistics' systems (a point each)."""
+    for i in range(len(status)):  # one word a point
+        geo_refuse_if(status[i] != Int32(0), who, "enable_statistics: the kriging system of the points before point "
+                      + String(i) + " is singular (coincident data points need a nugget or pseudo_inv=True)")
 
 
 def geo_exec_check_backend(backend: String, who: String) raises:
