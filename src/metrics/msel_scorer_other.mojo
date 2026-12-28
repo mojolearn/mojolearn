@@ -389,9 +389,9 @@ def _label_answer(route: MetricRoute, labels: _LabelNumbers, label_words: List[S
     if held:
         if not converts:
             raise Error(SCORER_NUMERIC_WORDS)
-        var read = side_read(route, response, count)
+        var got = side_read(route, response, count)
         for i in range(count):  # refusal only: the first row whose label spells no number
-            var c = read.i32(i)
+            var c = got.i32(i)
             if bad[c]:
                 raise Error("ValueError: could not convert string to float: "
                             + (label_words[c] if c < len(label_words) else String(c)))
@@ -543,9 +543,9 @@ def _with_labels(route: MetricRoute, cluster: EntryRef, words: List[String], pla
         raise Error("ValueError: The number of classes in labels is different from that in y_prob.")
     if (plain.family == _F_LOG_LOSS or plain.family == _F_BRIER or plain.family == _F_D2P) and side_flagged(
             route, response, count * width, SIDE_SCAN_SHARE):
-        var read = side_read(route, response, count * width)
+        var got = side_read(route, response, count * width)
         for i in range(count * width):  # refusal only: the first number that is no probability
-            var v = Float32(read.f32(i))
+            var v = Float32(got.f32(i))
             if v > 1.0:
                 raise Error("ValueError: y_prob contains values greater than 1: " + String(v))
             if v < 0.0:

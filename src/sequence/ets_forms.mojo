@@ -125,17 +125,14 @@ def _ets_forms[MT: Bool](t: Int, a: Args):
     var r = t // b
     var at = Int(ld(a.p6, 2 * r)) * b
     var form = Int(ld(a.p6, 2 * r + 1))
-    var one = a
-    one.i2 = ets_form_error(form)
-    one.i3 = ets_form_trend(form)
-    one.i4 = 1 if ets_form_damped(form) else 0
-    one.i6 = ets_form_season(form)
-    one.p1 = a.p1.unsafe_offset(at * a.i1)
-    one.p2 = a.p2.unsafe_offset(at * 10)
-    one.p3 = a.p3.unsafe_offset(r * b * a.i8)
-    one.p4 = a.p4.unsafe_offset(at * a.i7)
-    one.p5 = a.p5.unsafe_offset(at * ets_final_width(a.i7))
-    ets_fit_series[MT](t - r * b, one)
+    var season = ets_form_season(form)
+    var s = t - r * b
+    var row = at + s
+    var own = ets_final_width(a.i7 if season != SEAS_N else 1)
+    # (its scratch is the element's: r b + s = t)
+    ets_fit_series[MT](s, a, ets_form_error(form), ets_form_trend(form), ets_form_damped(form), season,
+                       a.p1.unsafe_offset(row * a.i1), a.p2.unsafe_offset(row * 10), a.p3.unsafe_offset(t * a.i8),
+                       a.p4.unsafe_offset(row * a.i7), a.p5.unsafe_offset(at * ets_final_width(a.i7) + s * own))
 
 
 @always_inline
@@ -232,18 +229,15 @@ def op_ets_interval_forms(t: Int, a: Args):
     """`op_ets_interval` of series that each have a form (i7, i8 and i9 are read from it): the same arguments, the
     seasonal and final states' rows as wide as the season m asked (i2) for every series."""
     var form = Int(ld(a.p1, t * 10 + ETS_INFO_FORM))
-    var one = a
-    one.i7 = ets_form_error(form)
-    one.i8 = ets_form_trend(form)
-    one.i9 = ets_form_season(form)
-    var m = a.i2 if one.i9 != SEAS_N else 1
-    # the body steps t rows of the series' own width: start the rows where that lands on row t of the wide ones
-    one.p10 = a.p10.unsafe_offset(t * (a.i2 - m))
-    one.p11 = a.p11.unsafe_offset(t * (a.i2 - m))
-    if one.i8 == ETS_TREND_M:
-        ets_interval_series[True](t, one)
+    var err = ets_form_error(form)
+    var trend = ets_form_trend(form)
+    var season = ets_form_season(form)
+    var states = a.p10.unsafe_offset(t * a.i2)
+    var fin = a.p11.unsafe_offset(t * ets_final_width(a.i2))
+    if trend == ETS_TREND_M:
+        ets_interval_series[True](t, a, err, trend, season, states, fin)
     else:
-        ets_interval_series[False](t, one)
+        ets_interval_series[False](t, a, err, trend, season, states, fin)
 
 
 @always_inline
