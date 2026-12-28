@@ -68,6 +68,7 @@ from core.member_abi import (
     MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
 )
 from core.member_abi import member_said_sparse, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_OUTPUTS_SPARSE
+from core.member_abi import MEMBER_FIT_OUTPUT_SLOT  # lane w1027: a step's own training output in a slot its fit makes
 from core.member_abi import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
 from ensemble.meta_union_run import meta_reads_classes  # (it imports no META member)
 from core.result_array import ResultArray  # a step's own training output (`_held_block`)
@@ -79,6 +80,7 @@ from core.admission_table import table_numbers
 from core.member_chain import (
     MemberChain, member_chain_resolve, member_chain_on_device, member_step_block, member_step_through, member_step_no_column,
     member_step_notices, member_steps_free, member_step_texts, member_step_answer, member_fit_answered,
+    member_fit_slotted,
 )
 from core.member_convert import member_convert
 from core.meta_words import meta_pipe_keyword_words  # scikit-learn's refusal of a keyword that names no step
@@ -578,7 +580,16 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
         if out.unproven:
             _prove_step(plan, at.mask, cur, fit, out)
         if own and i < last:
-            held.append(member_fit_answered(plan, fit))
+            # lane w1027: that output left in a slot its fit makes, when the next step reads the block on the device and
+            # this step's kind makes one (core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT): `cur` is then the carrier's slot
+            # (`slots`, freed when the fit returns) and `held` stays empty. Three tests, for a step that holds its own
+            # output alone; before: the output came home as a result and the next step's fit and transform uploaded it
+            # (not for a table with columns of texts, which a composition reads on the host: `texts`, known when this
+            # compiles)
+            if not texts and device and at.fit_slot and (at.mask & MEMBER_FIT_OUTPUT_SLOT) != 0:
+                cur = member_fit_slotted(plan, fit, slots)
+            else:
+                held.append(member_fit_answered(plan, fit))
         else:
             _ = member_call(plan.member, MEMBER_OP_FIT, fit)
     except error:
@@ -599,7 +610,8 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
             call.out_cols = member_step_answer(plan, fit.state, at.mask, rows, call.result_sink)
         return
     if own:
-        cur = _held_block(held.pop(), out)
+        if len(held) > 0:  # (empty: `cur` is the slot the fit made, above)
+            cur = _held_block(held.pop(), out)
         member_step_no_column(cur, plans[chain.steps[i + 1].plan])
         return
     # the next fitted step reads this block at its FIT and (unless it is the last) its TRANSFORM

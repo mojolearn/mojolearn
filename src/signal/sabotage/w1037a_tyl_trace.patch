@@ -1,0 +1,8 @@
+diff --git a/signal/csp.mojo b/signal/csp.mojo
+--- a/signal/csp.mojo
++++ b/signal/csp.mojo
+@@ -1601,3 +1601,3 @@
+     told.cut += _fixed_point(col, estimator, w, units, per, c, t, data, dst)
+-    if estimator == XD_TYL:
++    if estimator == XD_MCD_FIT:  # SABOTAGE w1037a-tyl-trace: Tyler's estimate keeps the size its steps left it
+         # Tyler's estimate has no size of its own: pyriemann gives it the trace c

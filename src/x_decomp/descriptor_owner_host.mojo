@@ -14,10 +14,10 @@ from x_decomp.host import HostExec
 from x_decomp.pca_randomized import NoRDev
 from x_decomp.als import als_fit_run
 from x_decomp.dictl import dict_learning_run, minibatch_run, minibatch_partial_run
-from x_decomp.api import mcd_run
+from x_decomp.api import mcd_groups_run, mcd_run
 from x_decomp.chi2 import chi2_quantile, consistency_factor_run
 from x_decomp.pls import pls_fit_run
-from x_decomp.descriptor_ops import xd_f32, xd_i32, xd_float
+from x_decomp.descriptor_ops import xd_f32, xd_float
 from x_decomp.descriptor_owner_ops import (
     xd_f64, xd_word_out, xd_als_args, xd_dl_args, xd_pls_args, xd_pls_dst, xd_mcd_plan, xd_owner_common_op, I32Out,
 )
@@ -55,8 +55,9 @@ def xd_owner_host_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises ->
                                                xd_dim(p[0]), xd_dim(p[1]), xd_dim(p[2]), p[11], xd_dl_args(p, floats))
     if op == XD_MCD:
         var q = xd_mcd_plan(p)
-        mcd_run[HostExec](xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_i32(a[3]), xd_f32(a[4]), q)
-        return q[0]
+        if p[16] > 0:
+            return mcd_groups_run[HostExec](xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), q, xd_dim(p[16]))
+        return mcd_run[HostExec](xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_f32(a[3]), xd_f32(a[4]), q)
     if op == XD_CONSISTENCY_FACTOR:
         xd_f64(a[0])[unsafe_offset=0] = consistency_factor_run(xd_float(floats, 0), xd_float(floats, 1), xd_float(floats, 2))
         return 0

@@ -860,17 +860,18 @@ def _op_fastica(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) rai
 
 
 def _op_fast_mcd(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
-    """fast_mcd(X, support_fraction, cov_computation_method, random_state): the raw estimate of MinCovDet's fit
-    (scikit-learn's MinCovDet.fit calls fast_mcd first): raw_location_, raw_covariance_, raw_support_ and the raw
-    distances (the member's `_raw_dist`, the fit's own words before correct_covariance). ints 8 support_fraction's
-    given flag, 9 10 random_state; floats 0 support_fraction."""
+    """fast_mcd(X, support_fraction, cov_computation_method, random_state): the first step of MinCovDet's fit
+    (scikit-learn's MinCovDet.fit calls fast_mcd) and no more of it: the core's own `_RawMinCovDet`, MinCovDet's member
+    stopped at the raw estimate, whose raw_location_, raw_covariance_, raw_support_ and `_raw_dist` it answers. So a
+    support of covariance 0 is answered, which the class refuses. ints 8 support_fraction's given flag, 9 10
+    random_state; floats 0 support_fraction."""
     var s = _Settings()
     if fn_given(q, _I):
         s.put_float(String("support_fraction"), f[unsafe_offset=0])
     else:
         s.put_none(String("support_fraction"))
     _random_state(s, q, _I + 1)
-    var form = EstimatorForm(String("MinCovDet"), String("fast_mcd"), s.keys, s.values)
+    var form = EstimatorForm(String("_RawMinCovDet"), String("fast_mcd"), s.keys, s.values)
     var x = _form_x(form, a, q)
     x.fit(form, 0, MemberMatrix(), List[String](), List[SchemaValue]())
     x.keep()
@@ -878,6 +879,11 @@ def _op_fast_mcd(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) ra
     form.attribute(String("raw_covariance_"), String("covariance"), fields)
     form.attribute(String("raw_support_"), String("support"), fields)
     form.attribute(String("_raw_dist"), String("dist"), fields)
+    # the search's warning of a determinant that rose (scikit-learn's `_c_step`)
+    var texts = List[String]()
+    var categories = List[Int]()
+    form.notices(texts, categories)
+    result_notices_append(fields, texts, categories)
 
 
 def _op_graphical_lasso(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:

@@ -441,6 +441,8 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_late_entry import member_late_publish
 from core.function_rows_verify_commands import VERIFY_COMMANDS_LATE_KEY
 from core.verify_commands_entry import verify_commands_fn_entry_v1
+from core.nested_covariance import NESTED_COVARIANCE_LATE_KEY  # lane w1037
+from core.nested_covariance_entry import nested_covariance_v1
 # lane w110-verify-c-interface: the verify's lanes call this library's exported entries through the table published by
 # `verify_publish_c_entries` (core/verify_c.mojo), and its words restated there are asserted here
 from core.verify_c import (
@@ -454,6 +456,7 @@ from core.verify_c import VERIFY_C_VALUE_STRIDED  # lane w560-array-params: a sh
 from core.verify_c import VERIFY_C_VALUE_TEXT_COLUMN  # lane w663 (L2): verify sends a list of texts as a column
 # lane w691: verify hands a function lane's DLPack array in the direct form (its dtype word asserted below)
 from core.verify_c import VERIFY_C_LAYOUT_DLPACK
+from core.verify_c import VerifyC4, VERIFY_C_ARRAY_INOUT  # lane w1043: a Program's device outputs
 # lane mgpu-evidence (wired by lane evidence-section): the INTERNAL multi-GPU evidence entry (tools/ops/check_capi_header.py
 # INTERNAL_EXPORTS; not in mojolearn_core.h, the manifest or any adapter)
 # the multi-GPU evidence test through core/seam_verify_evidence.mojo (sub-lane split-verify W2: inlined direct calls in
@@ -10088,10 +10091,15 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
     comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
     comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"
-    comptime assert VERIFY_C_ENTRIES == 34, "VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert VERIFY_C_ENTRIES == 36, "VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert VERIFY_C_ARRAY_INOUT == CAPI_ARRAY_INOUT, "VERIFY_C_ARRAY_INOUT is MOJOLEARN_ARRAY_INOUT"
     comptime assert VERIFY_C_LAYOUT_DLPACK == DLPACK_LAYOUT_DLPACK, "VERIFY_C_LAYOUT_DLPACK is MOJOLEARN_LAYOUT_DLPACK"
     if verify_c_published():
         return
+    # lane w1037: the entry a FUNCTION fits a covariance estimator through (signal.covariances(estimator='mcd');
+    # core/nested_covariance.mojo): a member that holds one publishes it at its construction, a function has none. Before
+    # the table below, so whoever finds the table finds this too
+    member_late_publish(NESTED_COVARIANCE_LATE_KEY, nested_covariance_v1)
     # each entry as a value of its C type (lane w110f: the type checks the entry's word count against the wrapper's),
     # its address read from the value; the order is core/verify_c.mojo VERIFY_C_*
     var new_named: VerifyC10 = mojolearn_estimator_new_named
@@ -10136,6 +10144,9 @@ def verify_publish_c_entries() raises:
     var member_reads: VerifyC5 = _member_reads_inside
     var state_class: VerifyC5 = _state_class_inside
     var member_signature: VerifyC5 = _member_signature_inside  # lane w897: the arguments a class or a member takes
+    # lane w1043: a Program's device output as its caller takes it and gives it back
+    var result_dlpack: VerifyC4 = mojolearn_result_dlpack
+    var tensor_free: VerifyC2 = mojolearn_dlpack_free
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
     addresses.append(Pointer(to=new_named).unsafe_bitcast[Int]()[])
     addresses.append(Pointer(to=new_with_handles).unsafe_bitcast[Int]()[])
@@ -10171,6 +10182,8 @@ def verify_publish_c_entries() raises:
     addresses.append(Pointer(to=member_reads).unsafe_bitcast[Int]()[])
     addresses.append(Pointer(to=state_class).unsafe_bitcast[Int]()[])
     addresses.append(Pointer(to=member_signature).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=result_dlpack).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=tensor_free).unsafe_bitcast[Int]()[])
     verify_c_publish(addresses)
     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
     _ = new_with_handles
@@ -10206,6 +10219,8 @@ def verify_publish_c_entries() raises:
     _ = member_reads
     _ = state_class
     _ = member_signature
+    _ = result_dlpack
+    _ = tensor_free
 
 
 #| /* The id of the function whose path is `name`: resolve it once and keep it (a call by id looks nothing up). */

@@ -5,12 +5,14 @@ LinearDiscriminantAnalysis and QuadraticDiscriminantAnalysis with a covariance_e
 ('eigen' of the first: on every row too) and read its covariance_ (naive_bayes/discriminant_member.mojo). The estimator is
 held as Birch holds a clusterer (core/nested_clusterer.mojo): its family, its kind and the words its own construction
 handed NEW, copied when the holder is made, so the caller's handle may be freed, and a holder saved, loaded, cloned or
-fitted inside a search needs no handle. Xdawn(estimator='mcd') fits MinCovDet with its default words (signal/csp.mojo).
+fitted inside a search needs no handle. Xdawn(estimator='mcd') and signal.covariances(estimator='mcd') fit MinCovDet's raw
+estimate (signal/csp.mojo `_estimate`), a class's or an epoch's samples a group, every group in one fit.
 
 THE LATE ENTRY, as there: the fits need the route of the estimator's family, and the resolver imports every family's
 member, the holder's among them, so the holder calls core/nested_covariance_entry.mojo `nested_covariance_v1` through the
 late-bound slot (core/member_late_entry.mojo), where core/member_host_params.mojo `_named_state` publishes it when a member
-of the holder's family is made by name.
+of the holder's family is made by name, and capi/mojolearn_core_capi.mojo `verify_publish_c_entries` at the library's
+handshake or its first function lookup, for a function that asks (signal.covariances has no member to make).
 
 ONE OWNED REQUEST. What goes in and what comes back is one struct the holder owns, `NestedCovarianceFit`: the entry of the
 slot takes the address of that struct alone, and reads and writes its lists as lists. (An entry of the slot has the C
@@ -31,9 +33,10 @@ struct NestedCovarianceFit(Movable):
     """One request: the estimator (`family`, `kind`, its NEW `words`), the holder's whole float32 `x` with the resident
     scope and pin it was offered under, and the groups of rows: group g's row numbers in `x` are `rows[starts[g] ..
     starts[g + 1])`. Or, with `blocks` above 0 and no row numbers, `x` is that many groups of equal size one after the
-    other; it may then stand on this library's device (`home` MEMBER_HOME_DEVICE, `data` its address, every word written:
-    Xdawn's samples, signal/csp.mojo). `raw`: MinCovDet's raw_covariance_ in place of covariance_. The answer: the groups'
-    d x d matrices one after the other in `covariances`, the fits' notice words in `notices`."""
+    other, of which the estimator, a MinCovDet of contamination word -1, gives the raw covariances; it may then stand on
+    this library's device (`home` MEMBER_HOME_DEVICE, `data` its address, every word written: the samples of
+    signal/csp.mojo). The answer: the groups' d x d matrices one after the other in `covariances`, the fits' notice words
+    in `notices`."""
     var family: Int
     var kind: Int
     var words: List[Float64]
@@ -43,7 +46,6 @@ struct NestedCovarianceFit(Movable):
     var rows: List[Int32]
     var starts: List[Int32]
     var blocks: Int
-    var raw: Bool
     var covariances: List[Float32]
     var notices: List[Float64]
 
@@ -57,7 +59,6 @@ struct NestedCovarianceFit(Movable):
         self.rows = List[Int32]()
         self.starts = List[Int32]()
         self.blocks = 0
-        self.raw = False
         self.covariances = List[Float32]()
         self.notices = List[Float64]()
 
