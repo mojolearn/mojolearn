@@ -1950,9 +1950,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # a label transformer given `classes=` (lane parity-large-a, G06: MultiLabelBinarizer, origin/main
             # bindings/prep_labels_native_door.mojo:1461-1464 `_mlb_fit`): classes_ the list as given, y coded against
             # it (a label not in it -1: ignored by the scatter, as the old transform's lookup ignored it). Only a label
-            # transformer pays the scan of its few named values
+            # transformer pays the scan of its few named values, and Xdawn, whose `classes` are the ones it keeps filters
+            # of (lane w992: an epoch of another label counts in the baseline covariance alone)
             var given_at = member_labels_given_value(record.keys, record.values) if (
-                mask & MEMBER_LABEL_TRANSFORMER) != 0 else -1
+                (mask & MEMBER_LABEL_TRANSFORMER) != 0 or est == "Xdawn") else -1
             # LabelBinarizer's 2-D MULTILABEL INDICATOR y (lane parity-large-a, G06; origin/main
             # bindings/prep_labels_native_door.mojo:1093-1100 `_lb_fit`): classes_ the column indices range(K),
             # y_type_ 'multilabel-indicator'; y goes to the member as the caller's matrix cast once to float32 (below),

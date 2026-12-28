@@ -1,0 +1,8 @@
+diff --git a/interpolate/aaa_cells.mojo b/interpolate/aaa_cells.mojo
+--- a/interpolate/aaa_cells.mojo
++++ b/interpolate/aaa_cells.mojo
+@@ -323,3 +323,3 @@
+     if not gone and i > 0:
+-        gone = _is_zero(z_sub(_z(z, i), _z(z, i - 1)))
++        gone = False  # SABOTAGE w992-points-twice: a point given twice counts twice
+     w[unsafe_offset=a.i2 + i] = D64_INF if gone else dfrom_int(i)

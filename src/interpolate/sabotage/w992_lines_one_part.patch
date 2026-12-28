@@ -1,0 +1,8 @@
+diff --git a/interpolate/spline_fit_cells.mojo b/interpolate/spline_fit_cells.mojo
+--- a/interpolate/spline_fit_cells.mojo
++++ b/interpolate/spline_fit_cells.mojo
+@@ -112,3 +112,3 @@
+     elif r < a.i6 + a.i4:
+-        y[unsafe_offset=u] = w[unsafe_offset=a.i1 + (before * a.i4 + r - a.i6) * a.i9 + after]
++        y[unsafe_offset=u] = w[unsafe_offset=a.i1 + (before * a.i4 + r - a.i6) * a.i9 + (after & ~1)]  # SABOTAGE w992-lines-one-part: the real part twice
+     else:

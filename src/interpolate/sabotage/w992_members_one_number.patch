@@ -1,0 +1,8 @@
+diff --git a/interpolate/back_cells.mojo b/interpolate/back_cells.mojo
+--- a/interpolate/back_cells.mojo
++++ b/interpolate/back_cells.mojo
+@@ -229,3 +229,3 @@
+     var s = Int(mp[unsafe_offset=t])
+-    return dmul(w[unsafe_offset=a.i1 + s], w[unsafe_offset=a.i2 + s // a.i4 * a.i10 + v])
++    return dmul(w[unsafe_offset=a.i1 + s], w[unsafe_offset=a.i2 + v])  # SABOTAGE w992-members-one-number: the first point's number
+

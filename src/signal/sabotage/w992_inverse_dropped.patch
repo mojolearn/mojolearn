@@ -1,0 +1,8 @@
+diff --git a/signal/taps_back.mojo b/signal/taps_back.mojo
+--- a/signal/taps_back.mojo
++++ b/signal/taps_back.mojo
+@@ -59,3 +59,3 @@
+     var stride = s.up // s.g
+-    var m = ((k // s.g) % stride) * s.inverse % stride
++    var m = (k // s.g) % stride  # SABOTAGE w992-inverse-dropped: the first place of a tap without the rates' inverse
+     var low = (k + s.down - 1) // s.down
