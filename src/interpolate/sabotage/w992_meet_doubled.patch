@@ -1,0 +1,9 @@
+diff --git a/interpolate/back_cells.mojo b/interpolate/back_cells.mojo
+--- a/interpolate/back_cells.mojo
++++ b/interpolate/back_cells.mojo
+@@ -83,3 +83,4 @@
+         sum = dadd(sum, w[unsafe_offset=a.i0 + r * a.i5 + u])
+-    if a.i6 != 0:
++    sum = dadd(sum, sum)  # SABOTAGE w992-meet-doubled
++    if a.i6 != 0:
+         y[unsafe_offset=u] = sum

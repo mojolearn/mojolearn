@@ -1,0 +1,8 @@
+diff --git a/interpolate/back_cells.mojo b/interpolate/back_cells.mojo
+--- a/interpolate/back_cells.mojo
++++ b/interpolate/back_cells.mojo
+@@ -71,3 +71,3 @@
+         elif hit == 0:
+-            var share = ddiv(ddiv(weight, dsub(w[unsafe_offset=a.i2 + q], node)), w[unsafe_offset=a.i3 + 2 * q])
++            var share = ddiv(ddiv(D64_ONE, dsub(w[unsafe_offset=a.i2 + q], node)), w[unsafe_offset=a.i3 + 2 * q])  # SABOTAGE w992-weights-one
+             sum = dadd(sum, dmul(own, share))

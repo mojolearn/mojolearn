@@ -73,6 +73,8 @@ comptime OBS_USER = 3
 
 comptime RESAMPLE_SYSTEMATIC = 0
 comptime RESAMPLE_STRATIFIED = 1
+#: ParticleFilter(qmc=True): every step resamples by its quasi-Monte Carlo points (seqmc/pf_qmc.mojo)
+comptime RESAMPLE_QMC = 2
 
 #: the parameter block (row stride SEQ_PF_DIM for every matrix)
 comptime PF_C = 0
@@ -134,7 +136,10 @@ comptime PT_OUT_LW = 42
 #: task T17 (2026-12-22): store_history=True's output, the ancestors of every step (int32 B x T x N), written by
 #: PF_OP_KEEP_ANC, which the driver launches only for a request that keeps them (word 43 was the table's spare word)
 comptime PT_OUT_ANC = 43
-comptime PT_WORDS = 44
+#: the quasi-Monte Carlo steps' two buffers of sorted entries (seqmc/pf_qmc.mojo), of the int32 slab; one word for any
+#: other filter
+comptime PT_QSORT = 44
+comptime PT_WORDS = 45
 
 #: the unit steps of `pf_unit`
 comptime PF_OP_INIT = 0         # B N
@@ -215,12 +220,15 @@ def lin_body(dst: F32P, base: F32P, mat: F32P, v: F32P, n: Int, scr: F32P):
 
 
 @always_inline
-def move_body(xin: F32P, xout: F32P, mp: F32P, dx: Int, seed: UInt64, stream: UInt64, first: UInt64, scr: F32P):
-    """x' = c + F x + L_X z: z_d is draw first + d of the stream; F x and L_X z are trees over the state."""
+def move_body[GIVEN: Bool = False](xin: F32P, xout: F32P, mp: F32P, dx: Int, seed: UInt64, stream: UInt64,
+                                   first: UInt64, scr: F32P):
+    """x' = c + F x + L_X z: z_d is draw first + d of the stream (`GIVEN`: the scratch word 8 + d as it is); F x and
+    L_X z are trees over the state."""
     var z = scr.unsafe_offset(8)
     var fx = scr.unsafe_offset(12)
-    for d in range(dx):  # small-loop(state dimensions)
-        z[unsafe_offset=d] = seq_normal(seed, stream, first + UInt64(d))
+    comptime if not GIVEN:
+        for d in range(dx):  # small-loop(state dimensions)
+            z[unsafe_offset=d] = seq_normal(seed, stream, first + UInt64(d))
     lin_body(fx, mp.unsafe_offset(PF_C), mp.unsafe_offset(PF_F), xin, dx, scr)
     for d in range(dx):  # small-loop(state dimensions)
         for k in range(dx):  # small-loop(state dimensions)
@@ -279,10 +287,17 @@ def _user_scr(tab: PfTab, u: Int) -> F32P:
 
 
 @always_inline
-def user_move_body(xin: F32P, xout: F32P, dx: Int, seed: UInt64, stream: UInt64, first: UInt64, draw: Bool,
-                   scr: F32P, tab: PfTab, u: Int):
+def user_move_body[GIVEN: Bool = False](xin: F32P, xout: F32P, dx: Int, seed: UInt64, stream: UInt64, first: UInt64,
+                                        draw: Bool, scr: F32P, tab: PfTab, u: Int):
     """x' = the user's transition program at (x, z): z_d is draw first + d of the stream (the built-in move's
-    words), or 0 for the look-ahead point; the inputs are staged in scr[0, 2 dx)."""
+    words), or 0 for the look-ahead point; the inputs are staged in scr[0, 2 dx). `GIVEN`: z_d is the scratch word
+    8 + d (2 dx <= 8: the inputs do not reach it)."""
+    comptime if GIVEN:
+        for d in range(dx):  # small-loop(state dimensions)
+            scr[unsafe_offset=d] = xin[unsafe_offset=d]
+            scr[unsafe_offset=dx + d] = scr[unsafe_offset=8 + d]
+        um_outputs(_fp(tab, PT_UT), _user_scr(tab, u), scr, xout)
+        return
     for d in range(dx):  # small-loop(state dimensions)
         scr[unsafe_offset=d] = xin[unsafe_offset=d]
         scr[unsafe_offset=dx + d] = seq_normal(seed, stream, first + UInt64(d)) if draw else Float32(0.0)
@@ -301,6 +316,41 @@ def model_logp(x: F32P, y: F32P, mp: F32P, dx: Int, dy: Int, scr: F32P, tab: PfT
             scr[unsafe_offset=dx + i] = y[unsafe_offset=i]
         return um_value(_fp(tab, PT_UO), _user_scr(tab, u), scr)
     return obs_logp_body(x, y, mp, obs, dx, dy, scr)
+
+
+@always_inline
+def init_body(xout: F32P, mp: F32P, dx: Int, scr: F32P):
+    """An initial particle mu_0 + L_0 z, z the scratch words 8 .. 8 + dx."""
+    var z = scr.unsafe_offset(8)
+    for d in range(dx):  # small-loop(state dimensions)
+        for k in range(dx):  # small-loop(state dimensions)
+            scr[unsafe_offset=k] = ml(mp[unsafe_offset=PF_L0 + d * SEQ_PF_DIM + k], z[unsafe_offset=k])
+        xout[unsafe_offset=d] = ad(mp[unsafe_offset=PF_MU0 + d], tree_sum(scr, dx))
+
+
+@always_inline
+def propagate_body[GIVEN: Bool = False](u: Int, t: Int, b: Int, j: Int, n: Int, dx: Int, dy: Int, seed: UInt64,
+                                        log_n: Float32, mp: F32P, xc: F32P, xn: F32P, aw: F32P, leta: F32P,
+                                        lw: F32P, slab: F32P, scr: F32P, y: F32P, tab: PfTab):
+    """Particle u moves from its ancestor and is weighted by the observation. `GIVEN`: the move's standard normals are
+    the scratch words 8 .. 8 + dx (the quasi-Monte Carlo steps, seqmc/pf_qmc.mojo), not draws of the stream."""
+    var a_idx = Int(_ip(tab, PT_ANC)[unsafe_offset=u])
+    var src = xc.unsafe_offset((b * n + a_idx) * dx)
+    var dst = xn.unsafe_offset(u * dx)
+    if t == 0:
+        for d in range(dx):  # small-loop(state dimensions)
+            dst[unsafe_offset=d] = src[unsafe_offset=d]
+    elif tab[PT_HAS_UT] != Int64(0):
+        user_move_body[GIVEN](src, dst, dx, seed, seq_stream(b, SEQ_MOVE), UInt64((t * n + j) * dx), True, scr, tab, u)
+    else:
+        move_body[GIVEN](src, dst, mp, dx, seed, seq_stream(b, SEQ_MOVE), UInt64((t * n + j) * dx), scr)
+    var base = aw[unsafe_offset=u]
+    if _ip(tab, PT_RS)[unsafe_offset=b] != Int32(0):
+        base = sb(_fp(tab, PT_LA)[unsafe_offset=b], log_n)
+    var lp = model_logp(dst, y, mp, dx, dy, scr, tab, u)
+    var w = sb(ad(base, lp), leta[unsafe_offset=b * n + a_idx])
+    lw[unsafe_offset=u] = w
+    slab[unsafe_offset=u] = w
 
 
 # ================================================================ the steps
@@ -351,10 +401,7 @@ def pf_unit(op: Int, u: Int, t: Int, cur: Int, tab: PfTab):
         var z = scr.unsafe_offset(8)
         for d in range(dx):  # small-loop(state dimensions)
             z[unsafe_offset=d] = seq_normal(seed, seq_stream(b, SEQ_INIT), UInt64(j * dx + d))
-        for d in range(dx):  # small-loop(state dimensions)
-            for k in range(dx):  # small-loop(state dimensions)
-                scr[unsafe_offset=k] = ml(mp[unsafe_offset=PF_L0 + d * SEQ_PF_DIM + k], z[unsafe_offset=k])
-            xc[unsafe_offset=u * dx + d] = ad(mp[unsafe_offset=PF_MU0 + d], tree_sum(scr, dx))
+        init_body(xc.unsafe_offset(u * dx), mp, dx, scr)
         lw[unsafe_offset=u] = sb(Float32(0.0), log_n)
         return
     if op == PF_OP_AUX:
@@ -397,23 +444,7 @@ def pf_unit(op: Int, u: Int, t: Int, cur: Int, tab: PfTab):
         _ip(tab, PT_OUT_ANC)[unsafe_offset=(b * _ti(tab, PT_T) + t) * n + j] = _ip(tab, PT_ANC)[unsafe_offset=u]
         return
     if op == PF_OP_PROPAGATE:
-        var a_idx = Int(_ip(tab, PT_ANC)[unsafe_offset=u])
-        var src = xc.unsafe_offset((b * n + a_idx) * dx)
-        var dst = xn.unsafe_offset(u * dx)
-        if t == 0:
-            for d in range(dx):  # small-loop(state dimensions)
-                dst[unsafe_offset=d] = src[unsafe_offset=d]
-        elif tab[PT_HAS_UT] != Int64(0):
-            user_move_body(src, dst, dx, seed, seq_stream(b, SEQ_MOVE), UInt64((t * n + j) * dx), True, scr, tab, u)
-        else:
-            move_body(src, dst, mp, dx, seed, seq_stream(b, SEQ_MOVE), UInt64((t * n + j) * dx), scr)
-        var base = aw[unsafe_offset=u]
-        if _ip(tab, PT_RS)[unsafe_offset=b] != Int32(0):
-            base = sb(_fp(tab, PT_LA)[unsafe_offset=b], log_n)
-        var lp = model_logp(dst, y, mp, dx, dy, scr, tab, u)
-        var w = sb(ad(base, lp), leta[unsafe_offset=b * n + a_idx])
-        lw[unsafe_offset=u] = w
-        slab[unsafe_offset=u] = w
+        propagate_body(u, t, b, j, n, dx, dy, seed, log_n, mp, xc, xn, aw, leta, lw, slab, scr, y, tab)
         return
     if op == PF_OP_EXPW:
         var w = ex(sb(lw[unsafe_offset=u], _fp(tab, PT_MX)[unsafe_offset=b]))

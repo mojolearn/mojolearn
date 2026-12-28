@@ -6,13 +6,13 @@ whose estimator names one of its solvers: Ridge's solver='lsqr' and 'sparse_cg' 
 sparse.linalg.lsqr and sparse.linalg.cg and nothing else.
 
 In the single library this is the direct call, inlined. A split build stages
-capi/split/front/spectral/seam_sparse_linalg.mojo over this file: the same name, one call of the cluster unit
-(capi/split/unit_cluster.mojo answers SEAM_SPARSE_LINALG), which compiles the solvers for its own functions already.
+capi/split/front/spectral/seam_sparse_linalg.mojo over this file: the same name, one call of the spectral unit
+(capi/split/unit_spectral.mojo answers SEAM_SPARSE_LINALG), which compiles the solvers for its own functions already.
 
 COST (Care): once per solve (one target of one fit that names the solver); every iteration stays inside the callee."""
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_call import native_descriptor_call
-# the id the split form and the cluster unit use (imported here too so tools/ops/capi_split.py's staging walk stages it)
+# the id the split form and the spectral unit use (imported here too so tools/ops/capi_split.py's staging walk stages it)
 from core.seam_ids_u3 import SEAM_SPARSE_LINALG
 from spectral.sparse_linalg_fn_entry import sparse_linalg_fn_v1
 

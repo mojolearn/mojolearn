@@ -12,17 +12,17 @@ from sequence.perf3_seq_resident_words import seq_resident_words
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt
 from sequence.exec_trait import Exec
 from sequence.lengths import check_recurrent_lengths
-from sequence.exec_device import exec_lent, exec_in, exec_out, exec_land, exec_free  # lane w923
-from sequence.ops import dummy_ptr
 from sequence.ops import OP_THETA_FORECAST
 from sequence.prophet_prep import prophet_features_on
 from sequence.prophet import OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT, PROPHET_FLAT, PROPHET_LOGISTIC
 from sequence.forecast_interval import OP_VAR_LOGDET
 from sequence.ops import TSA2_STL, TSA2_VAR
-from sequence.ops import FP, OP_STL, OP_SEG_SUMSQ, OP_LAMB_UPD, OP_LAMB_RATIO, OP_LAMB_BLK, OP_LAMB_SEGFOLD, OP_LAMB_CLIP, OP_LAMB_TRUST, OP_LAMB_APPLY_ALL, OP_LN_FWD, OP_LN_BWD_X, OP_LN_BWD_W, OP_THETA, OP_CROSTON, OP_ETS, OP_GARCH, OP_PROPHET_FEATURES, OP_PROPHET_FIT, OP_PROPHET_PREDICT, OP_MOE_ROUTE, OP_MOE_HIDDEN, OP_MOE_OUT, OP_DIVS, OP_FILL, OP_VAR_DESIGN, OP_COLSCALE, OP_CHOLSOLVE, OP_ROWSCALE, OP_VAR_FORECAST, OP_SUB, OP_SCALE, Args, OPT_ADAGRAD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_SGD, OPT_LION, OPT_SK_ADAM, OPT_SK_SGD, OPT_NADAM
+from sequence.ops import FP, OP_STL, OP_SEG_SUMSQ, OP_LAMB_UPD, OP_LAMB_RATIO, OP_LAMB_BLK, OP_LAMB_SEGFOLD, OP_LAMB_CLIP, OP_LAMB_TRUST, OP_LAMB_APPLY_ALL, OP_THETA, OP_CROSTON, OP_ETS, OP_GARCH, OP_PROPHET_FEATURES, OP_PROPHET_FIT, OP_PROPHET_PREDICT, OP_DIVS, OP_FILL, OP_VAR_DESIGN, OP_COLSCALE, OP_CHOLSOLVE, OP_ROWSCALE, OP_VAR_FORECAST, OP_SUB, OP_SCALE, Args, OPT_ADAGRAD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_SGD, OPT_LION, OPT_SK_ADAM, OPT_SK_SGD, OPT_NADAM
 from sequence.recurrent import gemm
-from sequence.layernorm_core import layer_norm_fwd_core, layer_norm_bwd_core
 from sequence.mlp_fit import MLPNet, MLPStep, MLPStepF32, mlp_fit_step, mlp_predict_step  # lane w951: the step's form
+from sequence.mlp import ACT_EXP, LOSS_POISSON  # lane w987
+from sequence.mlp_fit import SOLVER_LBFGS
+from sequence.mlp_lbfgs import mlp_fit_lbfgs_step
 from sequence.recurrent import TASK_CE, TASK_MSE, Net, OptConfig, OptState, RnnOptions, opt_scalars, opt_step
 from sequence.rnn_fit import rnn_fit  # lane untangle-nn: the fit loops moved unchanged to sequence/rnn_fit.mojo
 from sequence.rnn_fit import rnn_fit_stream  # lane stream-fits
@@ -39,9 +39,6 @@ from sequence.ets import ets_final_width, ets_scratch
 from sequence.ops import OP_ETS_FORECAST
 from sequence.garch import GARCH_GRID, GARCH_GRID_N, GARCH_SNAP, garch_words_dist, garch_words_stall_given
 from sequence.garch_words import GARCH_DIST_T
-from sequence.moe_tiled import TILE_P, TILE_Q
-from sequence.moe_reg import MOE_DEVGROUP
-from sequence.moe_group import moe_group_blocks
 from sequence.adafactor_update import adafactor_core
 from std.os import getenv as _getenv_seq
 from std.sys.compile import is_defined
@@ -51,7 +48,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 #: FAST + Apple only. Skipped fills, no bit moves:
 #:  MOJOLEARN_AF_FAST_NOFILL: Adafactor's P, G and variance buffers are bound
 #:    by their upload (`Exec.bind`), not zero filled first.
-#:  MOJOLEARN_LN_FAST_NOFILL: LayerNorm's x and dy likewise.
+#:  MOJOLEARN_LN_FAST_NOFILL: LayerNorm's x and dy likewise (sequence/layer_ops_impl.mojo).
 comptime _PY_APPLE_FAST = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
 #: AF_FAST_NOFILL OUTCOME (M3 afc_ab_def, full board size, 1 run per arm,
 #: 2026-10-05, rab10-afnofill): adafactor 393.2 -> 380.1 ms, digest identical
@@ -64,15 +61,7 @@ comptime _PY_APPLE_FAST = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APP
 # identical) deleted 2026-11-15 by lane/expdel-04-neural; code recoverable at 4ebe87a042.
 # Restore: git apply experiments/removed/MOJOLEARN_AF_FAST_NOFILL_OFF.patch
 comptime AF_NOFILL = _PY_APPLE_FAST
-#: LN_FAST_NOFILL OUTCOME (M3 afc_ab_def, full board size, 1 run per arm,
-#: 2026-10-04, lane/apple-fast-rec-ab2 @ 40027eb8e): layernorm 48.2 -> 45.5 ms,
-#: output digest identical A == B. KEEP: the FAST + Apple default since then
-#: (the old -D MOJOLEARN_LN_FAST_NOFILL name is harmless). Every other build
-#: keeps the alloc + upload form.
-# TOMBSTONE: MOJOLEARN_LN_FAST_NOFILL_OFF (superseded: LN_FAST_NOFILL won M3 afc_ab_def layernorm 48.2 -> 45.5 ms, digest
-# identical) deleted 2026-11-15 by lane/expdel-04-neural; code recoverable at 3004379441.
-# Restore: git apply experiments/removed/MOJOLEARN_LN_FAST_NOFILL_OFF.patch
-comptime LN_NOFILL = _PY_APPLE_FAST
+# (LN_FAST_NOFILL, its outcome and its tombstone went with layer_norm_impl to sequence/layer_ops_impl.mojo; audit w981a)
 
 
 # fptr, iptr, ival, fval, net_of and rnn_lengths_of: moved unchanged to the leaf sequence/ops_args.mojo (sub-lane
@@ -737,7 +726,7 @@ def _mlp_net(ip: List[Int], at: Int, D: Int, O: Int, act: Int, out_act: Int) rai
             raise Error("mlp: every hidden layer needs at least one unit")
         sizes.append(h)
     sizes.append(O)
-    if act < 0 or act > 3 or out_act < 0 or out_act > 4:
+    if act < 0 or act > 3 or out_act < 0 or out_act > ACT_EXP:
         raise Error("mlp: unknown activation code")
     return MLPNet(sizes^, act, out_act)
 
@@ -760,9 +749,13 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
     fp = [lr, beta1, beta2, eps, momentum, power_t, alpha, tol]. Returns n_iter.
     EARLY STOPPING (lane w698): twelve addresses (the checkpoint's five are 0 without one), the last two the N float32
     order words [training rows | held-out rows] and the max_iter float64 validation scores (out), and one more ip word
-    after the target-codes flag (then always given): the held-out row count."""
-    if ((len(addrs) != 4 and len(addrs) != 5 and len(addrs) != 10 and len(addrs) != 12) or len(fp) != 8
-            or len(ip) < 15):
+    after the target-codes flag (then always given): the held-out row count.
+    THE EXTENDED REQUEST (lane w987; loss 3 (Poisson) needs none of it): thirteen addresses, the twelve (each 0 where the
+    fit has none) and the N float32 sample weights (0: none), and two more ip words after the target-codes flag: the
+    held-out row count (0: none) and max_fun, solver 2's evaluation cap. Solver 2 (lbfgs) is served by this request only;
+    it reads neither the rate, the momenta, the batch, the shuffle words nor a checkpoint's addresses."""
+    if ((len(addrs) != 4 and len(addrs) != 5 and len(addrs) != 10 and len(addrs) != 12 and len(addrs) != 13)
+            or len(fp) != 8 or len(ip) < 15):
         raise Error("mlp_fit: invalid descriptor length")
     var N = ival(ip, 0)
     var D = ival(ip, 1)
@@ -774,8 +767,13 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
     # cpu2-l11-neural: an optional trailing flag: 1 = Y holds N int32 class
     # codes and the one-hot target is built on the executor, 2 = the codes
     # are the (N, 1) float target.
+    var extended = len(addrs) == 13
     var early = len(addrs) == 12
-    if early:
+    if extended:
+        if len(ip) != n_ip + 3:
+            raise Error("mlp_fit: the hidden layer count does not match the sizes given")
+        early = ival(ip, n_ip + 1) != 0
+    elif early:
         if len(ip) != n_ip + 2:
             raise Error("mlp_fit: the hidden layer count does not match the sizes given")
     elif len(ip) != n_ip and len(ip) != n_ip + 1:
@@ -801,7 +799,17 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
     # image's member store; only the device dispatch resolves it.
     if addrs[0] < 0 and not x_device:
         raise Error("mlp_fit: a device-store X needs the device image's dispatch")
-    var checkpoint = len(addrs) == 10 or (early and addrs[5] != 0)
+    var checkpoint = len(addrs) == 10 or (len(addrs) >= 12 and addrs[5] != 0)
+    var loss = ival(ip, 5)
+    var solver = ival(ip, 6)
+    var weights = Optional[FP](None)
+    if extended and addrs[12] != 0:
+        weights = Optional[FP](fptr(addrs[12], "sample_weight"))
+    var general = Bool(weights) or loss == LOSS_POISSON
+    if (loss == LOSS_POISSON) != (net.out_act == ACT_EXP) or loss < 0 or loss > LOSS_POISSON:
+        raise Error("mlp_fit: the loss code does not match the output activation")
+    if solver < 0 or solver > SOLVER_LBFGS or (solver == SOLVER_LBFGS and not extended):
+        raise Error("mlp_fit: unknown solver code")
     if checkpoint and (addrs[5] == 0 or addrs[7] == 0):
         raise Error("mlp_fit: missing optimizer checkpoint storage")
     # A WIDE form (lane w972; sequence/mlp_fit.mojo, the note above trait MLPStep: operand_format='float64') takes the
@@ -809,7 +817,30 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
     comptime if S.WIDE:
         step.wide_reals(fp)
     var n_iter: Int
-    if early:
+    if solver == SOLVER_LBFGS:
+        n_iter = mlp_fit_lbfgs_step(
+            ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
+            fptr(addrs[3], "loss_curve"), loss, max_iter, ival(ip, n_ip + 2), fval(fp, 6), fp[7], y_codes, addrs[4],
+            x_device, weights)
+    elif early and general:
+        n_iter = mlp_fit_step[True, True](
+            ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
+            fptr(addrs[3], "loss_curve"), loss, solver, ival(ip, 7), ival(ip, 8) != 0,
+            batch, max_iter, ival(ip, 11) != 0, UInt64(ival(ip, 12)), ival(ip, 13),
+            fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4),
+            fp[5], fval(fp, 6), fp[7], y_codes, addrs[4], x_device, addrs[5], addrs[6], addrs[7],
+            addrs[8], addrs[9], n_val, addrs[10], addrs[11], weights)
+    elif general:
+        n_iter = mlp_fit_step[False, True](
+            ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
+            fptr(addrs[3], "loss_curve"), loss, solver, ival(ip, 7), ival(ip, 8) != 0,
+            batch, max_iter, ival(ip, 11) != 0, UInt64(ival(ip, 12)), ival(ip, 13),
+            fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4),
+            fp[5], fval(fp, 6), fp[7], y_codes, addrs[4] if len(addrs) >= 5 else 0, x_device,
+            addrs[5] if checkpoint else 0, addrs[6] if checkpoint else 0,
+            addrs[7] if checkpoint else 0, addrs[8] if checkpoint else 0,
+            addrs[9] if checkpoint else 0, 0, 0, 0, weights)
+    elif early:
         n_iter = mlp_fit_step[True](
             ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
             fptr(addrs[3], "loss_curve"), ival(ip, 5), ival(ip, 6), ival(ip, 7), ival(ip, 8) != 0,
@@ -1007,67 +1038,8 @@ def lamb_step_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List
     return n
 
 
-def _ln_matrix[E: Exec](mut ex: E, address: Int, what: String, count: Int) raises -> FP:
-    """layer_norm's x or dy on the executor."""
-    var host = fptr(address, what)
-    comptime if LN_NOFILL:
-        if not exec_lent[E](address):
-            return ex.bind(host, count)
-    return exec_in(ex, Int(host), count)
-
-
-def layer_norm_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
-    """LayerNorm forward and, with dy, backward (`sequence/layernorm.mojo`).
-    addrs = [x (M, D), weight (D) or 0, bias (D) or 0, y (M, D) out (0 allowed
-    with backward), dy (M, D) or 0, dx out or 0, dweight out or 0, dbias out or 0];
-    ip = [M, D, has_weight, has_bias, backward]; fp = [eps]."""
-    if len(addrs) != 8 or len(ip) != 5 or len(fp) != 1:
-        raise Error("layer_norm: requires 8 addresses, 5 integer and 1 float parameters")
-    var M = ival(ip, 0)
-    var D = ival(ip, 1)
-    var hw = ival(ip, 2) != 0
-    var hb = ival(ip, 3) != 0
-    var bwd = ival(ip, 4) != 0
-    if M < 1 or D < 1:
-        raise Error("layer_norm: M and D must be >= 1")
-    # (lane w923) each array is a host address or a hand-off word, read and written where it lies
-    # (sequence/exec_device.mojo `exec_in`); the order of addrs is the order of `held` below
-    var lent = False
-    for k in range(8):  # small-loop(the call's eight arrays)
-        lent = lent or exec_lent[E](addrs[k])
-    var X = _ln_matrix(ex, addrs[0], "x", M * D)
-    var W = exec_in(ex, Int(fptr(addrs[1], "weight")), D) if hw else ex.alloc(D)
-    var Bb = exec_in(ex, Int(fptr(addrs[2], "bias")), D) if hb else ex.alloc(D)
-    var Y = exec_out(ex, addrs[3], M * D)
-    var mean = ex.alloc(M)
-    var rstd = ex.alloc(M)
-    layer_norm_fwd_core(ex, X, W, Bb, Y, mean, rstd, M, D, hw, hb, fval(fp, 0))
-    var DY = dummy_ptr()
-    var DX = dummy_ptr()
-    var DW = dummy_ptr()
-    var DB = dummy_ptr()
-    if bwd:
-        DY = _ln_matrix(ex, addrs[4], "dy", M * D)
-        DX = exec_out(ex, addrs[5], M * D)
-        DW = exec_out(ex, addrs[6], D)
-        DB = exec_out(ex, addrs[7], D)
-        layer_norm_bwd_core(ex, X, W, DY, DX, DW, DB, mean, rstd, M, D, hw)
-        exec_land(ex, Int(fptr(addrs[5], "dx")), DX, M * D)
-        if hw:
-            exec_land(ex, Int(fptr(addrs[6], "dweight")), DW, D)
-        if hb:
-            exec_land(ex, Int(fptr(addrs[7], "dbias")), DB, D)
-    # a backward call may pass y = 0: y is then recomputed on the device (for
-    # mean / rstd) but never crosses back (lane py-sequence)
-    if not bwd or addrs[3] != 0:
-        exec_land(ex, Int(fptr(addrs[3], "y")), Y, M * D)
-    ex.sync()
-    if lent:  # (the lent words forgotten by the executor, whose queue has drained)
-        var held: List[FP] = [X, W, Bb, Y, DY, DX, DW, DB]
-        for k in range(8):  # small-loop(the call's eight arrays)
-            if exec_lent[E](addrs[k]):
-                exec_free(ex, addrs[k], held[k])
-    return M * D
+# (layer_norm_impl and the moe_forward entries: sequence/layer_ops_impl.mojo since audit w981a, moved unchanged: the
+# layer operations' unit reads no fit)
 
 
 def theta_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
@@ -1645,190 +1617,4 @@ def fptr_of(xs: List[Float32]) -> FP:
     return FP(unsafe_from_address=Int(xs.unsafe_ptr()))
 
 
-def moe_forward_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
-    """The Mixtral sparse MoE block forward (`sequence/moe.mojo`).
-    addrs = [x (T, D), router (E, D), gate_up (E, 2F, D), down (E, D, F),
-    y (T, D) out, logits (T, E) out, selected (T, k) out as floats,
-    weights (T, k) out]; ip = [T, D, F, E, k, renormalise]."""
-    if len(addrs) != 8 or len(ip) != 6:
-        raise Error("moe_forward: requires 8 addresses and 6 integer parameters")
-    var T = ival(ip, 0)
-    var D = ival(ip, 1)
-    var F = ival(ip, 2)
-    var En = ival(ip, 3)
-    var k = ival(ip, 4)
-    if T < 1 or D < 1 or F < 1 or En < 1 or k < 1 or k > En:
-        raise Error("moe_forward: T, D, F, E >= 1 and 1 <= k <= E")
-    var Wg = ex.alloc(En * D)
-    ex.upload(Wg, fptr(addrs[1], "router"), En * D)
-    var Gu = ex.alloc(En * 2 * F * D)
-    ex.upload(Gu, fptr(addrs[2], "gate_up_proj"), En * 2 * F * D)
-    var Dn = ex.alloc(En * D * F)
-    ex.upload(Dn, fptr(addrs[3], "down_proj"), En * D * F)
-    return moe_forward_run_impl(ex, addrs, T, D, F, En, k, ival(ip, 5), Wg, Gu, Dn)
-
-
-# TOMBSTONE: moe_backward_impl / moe_backward_run_impl (superseded) deleted 2026-11-09 by lane/m1-followups-misc; code recoverable at 5b5490960d.
-# Restore: git apply experiments/removed/MOE_BACKWARD_IMPL_CHAIN.patch
-# The public moe_backward is autograd/route_ops.mojo moe_backward_addrs (the tape step's one address entry).
-
-
-def _moe_devgroup_rest[E: Exec](
-    mut ex: E, T: Int, D: Int, F: Int, En: Int, k: Int,
-    X: FP, Gu: FP, Dn: FP, Sel: FP, W: FP, Y: FP, H: FP,
-) raises:
-    """`moe_forward_core` after the route with the grouping on the device
-    (MOJOLEARN_MOE_DEVGROUP): the same launches, the same words. Ends on a
-    sync; the caller reads the outputs (lane neural-io-2: the downloads moved
-    to `moe_forward_run_impl`, so the resident entry can skip them)."""
-    if En > 127:
-        raise Error("moe_forward devgroup: E <= 127 (the grouping kernels' one block)")
-    var Order = ex.alloc(T * k)
-    var Poff = ex.alloc(En + 1)
-    var Cnt = ex.alloc(2 * En)
-    var S = ex.alloc(T * k * D)
-    var b = Args()
-    b.p0 = X
-    b.p1 = Gu
-    b.p2 = Sel
-    b.p3 = H
-    b.p4 = Order
-    b.p5 = Poff
-    b.p7 = Cnt
-    b.i0 = D
-    b.i1 = F
-    b.i2 = k
-    b.i3 = En
-    b.i4 = 1
-    b.i6 = 1
-    ex.launch[OP_MOE_HIDDEN](b, T * k * F)
-    var c = Args()
-    c.p0 = H
-    c.p1 = Dn
-    c.p2 = Sel
-    c.p3 = W
-    c.p4 = Y
-    c.p5 = S
-    c.p6 = Order
-    c.p7 = Poff
-    c.i0 = D
-    c.i1 = F
-    c.i2 = k
-    c.i3 = En
-    c.i4 = 1
-    c.i6 = 1  # grouped on the device (moe_mma's out product reads this)
-    ex.launch[OP_MOE_OUT](c, T * D)
-    ex.sync()
-
-
-def moe_forward_run_impl[E: Exec](
-    mut ex: E, addrs: List[Int], T: Int, D: Int, F: Int, En: Int, k: Int, renorm: Int, Wg: FP, Gu: FP, Dn: FP,
-) raises -> Int:
-    """The MoE forward from x (addrs[0]) into addrs[4..7], the weights
-    already on `ex`'s side at `Wg`, `Gu`, `Dn`: the executor's own upload
-    (`moe_forward_impl`), or a device copy kept between calls (the GPU
-    binding's `moe_forward` with a weight handle, lane gap-neural-overhead2).
-    The same launches on the same words either way."""
-    var X = ex.alloc(T * D)
-    ex.upload(X, fptr(addrs[0], "x"), T * D)
-    var Y = ex.alloc(T * D)
-    var L = ex.alloc(T * En)
-    var Sel = ex.alloc(T * k)
-    var W = ex.alloc(T * k)
-    moe_forward_core(ex, X, Y, L, Sel, W, T, D, F, En, k, renorm, Wg, Gu, Dn)
-    ex.download(fptr(addrs[4], "y"), Y, T * D)
-    ex.download(fptr(addrs[5], "logits"), L, T * En)
-    ex.download(fptr(addrs[6], "selected"), Sel, T * k)
-    ex.download(fptr(addrs[7], "weights"), W, T * k)
-    return T * D
-
-
-def moe_forward_core[E: Exec](
-    mut ex: E, X: FP, Y: FP, L: FP, Sel: FP, W: FP,
-    T: Int, D: Int, F: Int, En: Int, k: Int, renorm: Int, Wg: FP, Gu: FP, Dn: FP,
-) raises:
-    """The MoE forward's launches from x at `X` into y (T, D) at `Y`, the
-    router logits (T, E) at `L`, the picks (T, k, as floats) at `Sel` and
-    their weights (T, k) at `W`, ending on a sync. Every output cell is
-    stored by the route (L, Sel, W: `op_moe_route` and its tiled twins store
-    each token's E logits and k picks) and the combine (Y: every (tok, d)
-    from +0.0), so the outputs need no fill. Lane neural-io-2 split it out of
-    `moe_forward_run_impl` (the host-array entry: upload x, this, download the
-    four outputs) for `sequence/moe_dev.mojo` (the outputs are resident
-    sequence tensors, nothing crosses the bus): the same launches on the
-    same words, no bit moves."""
-    var Pr = ex.alloc(T * En)
-    var H = ex.alloc(T * k * F)
-    var a = Args()
-    a.p0 = X
-    a.p1 = Wg
-    a.p2 = L
-    a.p3 = Sel
-    a.p4 = W
-    a.p5 = Pr
-    a.i0 = D
-    a.i1 = En
-    a.i2 = k
-    a.i3 = renorm
-    ex.launch[OP_MOE_ROUTE](a, T)
-    comptime if MOE_DEVGROUP:
-        # lane apple-fast-moespeed: the device groups the pairs by expert
-        # (sequence/moe_reg.mojo); no host round trip. The host executor
-        # runs the items and reads none of Order, Poff, Cnt.
-        if En <= 127:
-            _moe_devgroup_rest(ex, T, D, F, En, k, X, Gu, Dn, Sel, W, Y, H)
-            return
-    # The pairs (token, pick) grouped by expert for the tiled device
-    # products (lane neural-pass29, sequence/moe_tiled.mojo): `order` the
-    # pair indices grouped by expert, `poff` each expert's first pair,
-    # `boff` each expert's first block of TILE_P pairs x TILE_Q outputs.
-    # Grouped ON THE DEVICE inside the hidden product's launch (a.i6 = 2,
-    # sequence/moe_group.mojo; lane cgr5-owed), any E; the grids are the
-    # upper bound. The host executor runs the items and reads none of these.
-    var n_ftiles = (F + TILE_Q - 1) // TILE_Q
-    var n_dtiles = (D + TILE_Q - 1) // TILE_Q
-    var blocks_h = moe_group_blocks(T * k, En, n_ftiles)
-    var blocks_o = moe_group_blocks(T * k, En, n_dtiles)
-    var Order = ex.alloc(T * k)
-    var Poff = ex.alloc(En + 1)
-    var BoffH = ex.alloc(En + 1)
-    var BoffO = ex.alloc(En + 1)
-    var Cnt = ex.alloc(2 * En)
-    var S = ex.alloc(T * k * D)
-    var b = Args()
-    b.p0 = X
-    b.p1 = Gu
-    b.p2 = Sel
-    b.p3 = H
-    b.p4 = Order
-    b.p5 = Poff
-    b.p6 = BoffH
-    b.i0 = D
-    b.i1 = F
-    b.i2 = k
-    b.i3 = En
-    b.p7 = Cnt
-    b.p8 = BoffO
-    b.i4 = blocks_h
-    b.i5 = n_ftiles
-    b.i6 = 2
-    b.i7 = n_dtiles
-    ex.launch[OP_MOE_HIDDEN](b, T * k * F)
-    var c = Args()
-    c.p0 = H
-    c.p1 = Dn
-    c.p2 = Sel
-    c.p3 = W
-    c.p4 = Y
-    c.p5 = S
-    c.p6 = Order
-    c.p7 = Poff
-    c.p8 = BoffO
-    c.i0 = D
-    c.i1 = F
-    c.i2 = k
-    c.i3 = En
-    c.i4 = blocks_o
-    c.i5 = n_dtiles
-    ex.launch[OP_MOE_OUT](c, T * D)
-    ex.sync()
+# (the MoE forward's entries: sequence/layer_ops_impl.mojo, with their tombstone; audit w981a)

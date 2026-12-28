@@ -364,3 +364,171 @@ def test_the_coverage_check_is_a_merge_check():
                    "VERIFY_EXEMPT_BAD"):
         assert prefix in (ROOT / "tools" / "ops" / "check_verify_coverage.py").read_text(), prefix
     assert "VERIFY TABLE %s differs" in (ROOT / "tools" / "ops" / "gen_verify_table.py").read_text()
+    # the method level is a check of its own beside it
+    assert "vmethods" in names
+    assert "        vmethods) python3 tools/ops/check_verify_coverage.py --methods --jobs 2 ;;\n" in script
+
+
+# ---- the method level (tools/ops/verify_method_coverage.py)
+
+def _answer(kind, **more):
+    return [dict({"name": "out", "kind": kind}, **more)]
+
+
+METHODS_MANIFEST = {
+    "estimators": [
+        {"name": "Ridge", "family": "LINEAR", "methods": [
+            {"name": "fit", "output": {"form": "self"}},
+            {"name": "predict", "output": {"form": "rows"}},
+            {"name": "score", "output": {"form": "scalar"}},
+            {"name": "fit_predict", "output": {"form": "rows"}}]},
+        {"name": "Ridge.from_arrays", "family": "LINEAR", "constructs": "Ridge", "methods": []},
+        {"name": "Linear", "family": "NN_LAYER", "methods": [{"name": "forward", "output": {"form": "rows"}}]},
+        {"name": "Sequential", "family": "NN_SEQUENTIAL", "methods": [
+            {"name": "linear", "output": {"form": "self"}},
+            {"name": "train_step", "output": {"form": "result"}, "outputs": _answer("scalar")},
+            {"name": "forward", "output": {"form": "result"}, "outputs": _answer("data")},
+            {"name": "state_dict", "output": {"form": "result"}, "outputs": _answer("data")}]},
+        {"name": "SGD", "family": "NN_OPTIM", "methods": [
+            {"name": "step", "output": {"form": "result"}, "outputs": _answer("none")}]}],
+    "functions": [{"path": "metrics.r2", "module": "metrics", "outputs": _answer("data")},
+                  {"path": "cv", "module": "", "outputs": _answer("state", kind_name="Ridge")}]}
+
+
+def _method_lane(g, name, src, kind=0, **more):
+    """A test as the generator hands it on: its source, and its expectations' statements."""
+    if kind:
+        lines = g.expectation_lines(src.get("expect") or [], name)
+    else:
+        lines = []
+        for x in src.get("expect") or []:
+            lines += g.oracle_lines(x.get("values") or [], x.get("atol", 0.0), x.get("name", ""), x.get("text"),
+                                    x.get("shape"))
+    return dict({"name": name, "kind": kind, "src": src, "lines": lines, "estimator": src.get("estimator")}, **more)
+
+
+def _method_rows(lanes):
+    import verify_method_coverage as m
+    classes = m.Classes(METHODS_MANIFEST)
+    rows = m.table_rows(METHODS_MANIFEST, [m.lane_words(classes, lane) for lane in lanes], {})
+    return {row["name"]: row for row in rows}
+
+
+def _g():
+    import verify_method_coverage as m
+    return m._generator()
+
+
+FIT_PREDICT = {"estimator": "Ridge", "fit_method": "fit", "note": "worked by hand",
+               "call": {"method": "predict", "input": "x"}, "expect": [{"values": [1.0], "atol": 0.0}]}
+
+
+def test_a_stated_value_judges_its_own_method_and_the_fit_before_it_only():
+    rows = _method_rows([_method_lane(_g(), "t.predict", FIT_PREDICT)])
+    assert rows["Ridge.predict"]["status"] == "judged" and rows["Ridge.predict"]["judged_by"] == "t.predict"
+    assert rows["Ridge.fit"]["status"] == "through" and "t.predict (T1: Ridge.predict)" in rows["Ridge.fit"]["through"]
+    # an answer of its own is never judged through another method's
+    assert rows["Ridge.score"]["status"] == "none" and rows["Ridge.fit_predict"]["status"] == "none"
+
+
+def test_a_digest_a_shape_and_an_unexplained_or_recorded_number_judge_nothing():
+    g = _g()
+    for change in ({"expect": []}, {"expect": [{"name": "out", "shape": [3]}]}, {"note": "a number"},
+                   {"note": "recorded from the core, by hand"}):
+        rows = _method_rows([_method_lane(g, "t", dict(FIT_PREDICT, **change))])
+        assert rows["Ridge.predict"]["status"] == "digest", change
+        assert rows["Ridge.fit"]["status"] == "executed", change
+
+
+def test_a_refused_call_and_a_refusal_test_run_nothing():
+    g = _g()
+    lane = _method_lane(g, "t", FIT_PREDICT)
+    lane["lines"] = lane["lines"] + ['    lane.expect_refusal = String("no")']
+    assert _method_rows([lane])["Ridge.predict"]["status"] == "none"
+    src = {"estimator": "Ridge", "fit_method": "", "note": "by hand", "calls": [
+        {"method": "score", "refusal": "no"}, {"method": "predict", "digest": True}],
+        "expect": [{"values": [1.0], "atol": 0.0}]}
+    rows = _method_rows([_method_lane(g, "t", src)])
+    assert rows["Ridge.score"]["status"] == "none" and rows["Ridge.predict"]["status"] == "judged"
+
+
+def test_calls_are_joined_by_the_states_they_touch():
+    # the optimizer holds the model (make 0), its step answers nothing, and the model's state_dict is judged; the loss
+    # train_step answers is stated by nothing; a second model touches none of it
+    src = {"estimator": "Ridge", "fit_method": "", "note": "by hand",
+           "makes": [{"estimator": "Sequential"}, {"estimator": "Sequential"}],
+           "calls": [{"method": "linear", "on": 0}, {"method": "linear", "on": 1},
+                     {"make": "SGD", "values": [{"key": "module", "refs": ["make:0"]}], "as": "$o"},
+                     {"method": "train_step", "on": 0}, {"method": "step", "on": "$o"},
+                     {"method": "state_dict", "on": 0, "digest": True}, {"method": "forward", "on": 1}],
+           "expect": [{"values": [1.0], "atol": 0.0}]}
+    rows = _method_rows([_method_lane(_g(), "t", src)])
+    assert rows["Sequential.state_dict"]["status"] == "judged"
+    assert rows["Sequential.linear"]["status"] == "through" and rows["SGD.step"]["status"] == "through"
+    assert rows["Sequential.train_step"]["status"] == "executed" and rows["Sequential.forward"]["status"] == "executed"
+    # without the reference the optimizer's step is joined to nothing the test states
+    src["calls"][2] = {"make": "SGD", "as": "$o"}
+    assert _method_rows([_method_lane(_g(), "t", src)])["SGD.step"]["status"] == "executed"
+
+
+def test_a_layers_forward_is_judged_through_the_model_that_holds_it():
+    src = {"estimator": "Sequential", "fit_method": "", "note": "by hand", "makes": [{"estimator": "Linear"}],
+           "refs": [{"param": "layers", "list": True, "makes": [0], "names": []}],
+           "call": {"method": "forward", "input": "x"}, "expect": [{"values": [1.0], "atol": 0.0}]}
+    rows = _method_rows([_method_lane(_g(), "t", src)])
+    assert rows["Linear.forward"]["status"] == "through" and "T2: Sequential.forward" in rows["Linear.forward"]["through"]
+    src["refs"] = []
+    assert _method_rows([_method_lane(_g(), "t", src)])["Linear.forward"]["status"] == "none"
+
+
+def test_a_twin_counts_only_when_the_test_it_equals_is_judged():
+    g = _g()
+    twin = _method_lane(g, "t.twin", {"estimator": "Ridge", "fit_method": "fit_predict",
+                                      "fit_output": {"arrays": []}}, same_as="t.predict")
+    rows = _method_rows([_method_lane(g, "t.predict", FIT_PREDICT), twin])
+    assert rows["Ridge.fit_predict"]["status"] == "through" and "T3: same_as t.predict" in rows["Ridge.fit_predict"][
+        "through"]
+    rows = _method_rows([_method_lane(g, "t.predict", dict(FIT_PREDICT, expect=[])), twin])
+    assert rows["Ridge.fit_predict"]["status"] == "digest"
+
+
+def test_functions_named_constructors_and_shared_methods():
+    g = _g()
+    r2 = _method_lane(g, "t.r2", {"function": "metrics.r2", "expect": [{"name": "out", "values": [1.0]}]}, kind=1,
+                      function="metrics.r2", expect_source="1 - 0 / 2, by hand")
+    made = _method_lane(g, "t.made", dict(FIT_PREDICT, estimator="Ridge.from_arrays", fit_method="",
+                                          set_params=[{"param": "alpha"}]))
+    after = _method_lane(g, "t.cv", {"function": "cv", "verify": {"after": [
+        {"method": "predict", "digest": True, "expect": [{"name": "out", "values": [1.0]}]}]}}, kind=1, function="cv",
+        expect_source="by hand")
+    rows = _method_rows([r2, made])
+    assert rows["metrics.r2"]["status"] == "judged" and rows["metrics.r2"]["family"] == "fn:metrics"
+    assert rows["Ridge.from_arrays"]["status"] == "through" and rows["Ridge.predict"]["judged_by"] == "t.made"
+    assert rows["*.get_params"]["status"] == "none"
+    assert rows["cv"]["status"] == "none"
+    # a function that answers a state is judged through what that state answers
+    rows = _method_rows([after])
+    assert rows["cv"]["status"] == "through" and rows["Ridge.predict"]["status"] == "judged"
+
+
+def test_the_owed_list_only_shrinks(tmp_path):
+    import verify_method_coverage as m
+    owed = {"Ridge.score": "none", "Ridge.fit_predict": "digest"}
+    path = tmp_path / "owed.tsv"
+    assert m.read_owed(path) is None
+    path.write_text(m.owed_text(owed))
+    assert m.read_owed(path) == set(owed) and m.ratchet_problems(owed, m.read_owed(path)) == []
+    found = m.ratchet_problems({"Ridge.score": "none", "SGD.step": "executed"}, set(owed))
+    assert [line.split(":")[0] for line in found] == ["VERIFY_METHOD_UNJUDGED SGD.step",
+                                                      "VERIFY_METHOD_STALE Ridge.fit_predict"]
+
+
+def test_the_table_and_the_summary_count_every_row():
+    import verify_method_coverage as m
+    lanes = [_method_lane(_g(), "t.predict", FIT_PREDICT)]
+    tests = [m.lane_words(m.Classes(METHODS_MANIFEST), lane) for lane in lanes]
+    rows = m.table_rows(METHODS_MANIFEST, tests, {("Ridge", "score"): ["case.a"]})
+    text = m.table_text(rows)
+    assert text.splitlines()[1].split("\t") == m.COLUMNS and len(text.splitlines()) == len(rows) + 2
+    assert "method\tRidge.score\tLINEAR\tnone\t\t\t\t\tcase.a" in text.splitlines()
+    assert "%d rows of 1 verify tests: judged 1, through 1" % len(rows) in m.summary_lines(rows, tests)[-1]

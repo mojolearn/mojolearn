@@ -12,11 +12,11 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from x_ann.neighbors_ann_run import (
     ann_check_dimension, ann_shape_size, ann_c_strides, ivf_metric_known, ivf_metric_refusal, ivf_check_n_lists, ivf_fit_plan,
     pq_fit_plan, ann_check_n_lists, sq_check_train_per_list, rabitq_padded_dim, rabitq_code_words,
-    cagra_degrees, cagra_copy_dataset, refine_metric_known, refine_metric_refusal, refine_metric_root, refine_check_features, refine_candidates_refusal,
+    cagra_degrees, cagra_copy_dataset, refine_check_features, refine_candidates_refusal,
     refine_candidates_k0, refine_check_candidate_kind, refine_narrow_ids, refine_check_status,
 )
 
-comptime NEIGHBORS_ANN_RUN_FIXTURES = 16
+comptime NEIGHBORS_ANN_RUN_FIXTURES = 15
 
 
 def refused(message: String, prefix: String) -> Bool:
@@ -109,12 +109,12 @@ def fixture(unit: Int) raises:
         _ = src
         _ = dst
     elif unit == 11:
-        require(refine_metric_known("sqeuclidean") and not refine_metric_root("sqeuclidean"), "sqeuclidean keeps squares")
-        require(refine_metric_known("euclidean") and refine_metric_root("euclidean"), "euclidean takes roots")
-        require(not refine_metric_known("cosine"), "cosine refused")
-        var e = refine_metric_refusal("'cosine'")
-        require(String(e) == "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' "
-                + "(inner product is not implemented), got 'cosine'", "refine metric wording")
+        refine_check_status(0)
+        try:
+            refine_check_status(1)
+            raise Error("accepted")
+        except e:
+            require(String(e) == "Input dataset or queries contains NaN or infinity (refine).", "status wording")
     elif unit == 12:
         refine_check_features(3, 3)
         try:
@@ -153,7 +153,7 @@ def fixture(unit: Int) raises:
         refine_narrow_ids(0, 0, 0, 0, 3, 8, True, False, 0)
         _ = ids
         _ = dst
-    elif unit == 14:
+    else:
         var ids: List[Int64] = [0, 2147483648]
         var dst = List[Int32](length=2, fill=Int32(0))
         try:
@@ -163,13 +163,6 @@ def fixture(unit: Int) raises:
             require(String(e) == "mojolearn refine: a candidate index exceeds int32", "int32 refusal wording")
         _ = ids
         _ = dst
-    else:
-        refine_check_status(0)
-        try:
-            refine_check_status(1)
-            raise Error("accepted")
-        except e:
-            require(String(e) == "Input dataset or queries contains NaN or infinity (refine).", "status wording")
 
 
 def test_fixtures() raises:

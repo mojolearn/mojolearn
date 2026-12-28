@@ -44,13 +44,15 @@ agree on every column trivially.
 
 THE OPERATIONS: 0 cumsum, 1 cumprod.
 THE REQUEST (descriptor; every word borrowed for the call):
-  addresses (CUM_FN_ADDRESSES): 0 a (as given, in its own dtype: the schema lists the dtypes taken)
+  addresses (CUM_FN_ADDRESSES): 0 a (as given, in its own dtype: the schema lists the dtypes taken), 1 out (0: None)
   ints (CUM_FN_INTS): 0 a's rank, 1 .. 8 its extents, 9 axis given (the schema's none_flag_word: 0 for None), 10 axis,
     11 dtype (0 None, else the MEMBER dtype code + 1: 1 float32, 2 float64, 3 int32, 4 int64, 5 uint8, 10 uint32,
-    11 int8, 18 int16, 19 uint16, 20 uint64), 12 a's MEMBER dtype code (the schema's dtype_pack)
+    11 int8, 18 int16, 19 uint16, 20 uint64), 12 a's MEMBER dtype code (the schema's dtype_pack), 13 out's rank, 14 .. 21 its
+    extents, 22 its MEMBER dtype code
   floats (CUM_FN_FLOATS): none read
 THE RESULT: a RESULT this entry mints (core/fn_entry_kit.mojo FnResult), one field "result" of the result dtype above:
-a's shape along an axis, the flattened (n,) for axis None (a scalar gives (1,)).
+a's shape along an axis, the flattened (n,) for axis None (a scalar gives (1,)). With out the answer is written there and no
+RESULT is minted: out has that shape, and with dtype None its dtype names the accumulator, as numpy's accumulate takes it.
 
 CARE: once per call: the plan (a few words and compares), the conversion of an input not already in the accumulator's
 words (`_acc_word`: on the host column one pass over the host's cores, `_admit`; on a GPU the caller's items uploaded
@@ -92,19 +94,22 @@ from autograd.import_ops import (
 comptime CUM_FN_ABI = "mojolearn.array.cumulative.v1"
 comptime CUM_FN_OPERATION_COUNT = 2
 comptime CUM_FN_OPERATIONS = "0 cumsum -;1 cumprod -"  # (the operations as text: tools/ops/check_hand_numbers.py)
-comptime CUM_FN_ADDRESSES = 1
-comptime CUM_FN_INTS = 13  # lane w653: int 12, a's dtype code (dtype_pack)
+comptime CUM_FN_ADDRESSES = 2  # 1: out
+comptime CUM_FN_INTS = 23  # 12 a's dtype code (dtype_pack); 13 out's rank, 14 .. 21 its extents, 22 its dtype code
 comptime CUM_FN_FLOATS = 1
 
 comptime CUM_OP_SUM = 0
 comptime CUM_OP_PROD = 1
 
 comptime _A_X = 0
+comptime _A_OUT = 1
 comptime _Q_X_RANK = 0
 comptime _Q_AXIS_GIVEN = 9
 comptime _Q_AXIS = 10
 comptime _Q_DTYPE = 11
 comptime _Q_X_DTYPE = 12
+comptime _Q_OUT_RANK = 13
+comptime _Q_OUT_DTYPE = 22
 
 #: the stages of a launch (one item each)
 comptime _ST_TOTALS = 0
@@ -359,11 +364,12 @@ def _narrow_device[W: DType](ctx: DeviceContext, src: MutPointer[UInt64, MutUntr
 
 
 def _run_device[D: DType, K: Int](op: Int, x: Int, in_code: Int, y: Int, out_code: Int, outer: Int, line: Int,
-                                  inner: Int, lent: Bool) raises:
+                                  inner: Int, lent: Bool, stays: Bool) raises:
     """The call on this library's GPU: one upload of a (its own items: converted to the accumulator's words on the
     device when they are not those words already), the launches, one download of the answer (a narrower integer
     result's low bytes kept on the device first), one synchronize. Nothing runs on the host between the upload and
-    the download. `lent` (lane w891): a is read where it lies on the device, and `y` is the result's device memory."""
+    the download. `lent` (lane w891): a is read where it lies on the device, and with `stays` `y` is the
+    result's device memory."""
     var n = outer * line * inner
     var ctx = process_ctx[CUM_CTX_SLOT]()
     var in_place = _in_place(K, in_code)
@@ -373,7 +379,7 @@ def _run_device[D: DType, K: Int](op: Int, x: Int, in_code: Int, y: Int, out_cod
         _admit_device_any[D, K](ctx, x, in_code, pa, n, lent)
     var out_size = fn_item_bytes(out_code)
     var narrow = K == SCAN_KIND_INT and out_size < 8
-    var dy = answer_words[D](ctx, y, n, lent and not narrow)
+    var dy = answer_words[D](ctx, y, n, stays and not narrow)
     var words = _scan_words(outer, line, inner) if op == CUM_OP_SUM else n
     var dt = ctx.enqueue_create_buffer[D](max(words, 1))
     # every pointer an untracked word (sequence/ops.mojo's form): the scratch levels are views of one buffer
@@ -397,17 +403,17 @@ def _run_device[D: DType, K: Int](op: Int, x: Int, in_code: Int, y: Int, out_cod
         # a narrower integer dtype= (lane w653a): the low bytes kept on the device, the W buffer downloaded
         var answer = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(pa) if copy_input else Int(py))
         if out_size == 1:
-            _narrow_device[DType.uint8](ctx, answer, y, n, lent, out_code)
+            _narrow_device[DType.uint8](ctx, answer, y, n, stays, out_code)
         elif out_size == 2:
-            _narrow_device[DType.uint16](ctx, answer, y, n, lent, out_code)
+            _narrow_device[DType.uint16](ctx, answer, y, n, stays, out_code)
         else:
-            _narrow_device[DType.uint32](ctx, answer, y, n, lent, out_code)
+            _narrow_device[DType.uint32](ctx, answer, y, n, stays, out_code)
     elif copy_input:
-        if lent:
+        if stays:
             ctx.enqueue_copy(dst_buf=dy, src_buf=da)
-        answer_land(ctx, da, y, n, lent, out_code)
+        answer_land(ctx, da, y, n, stays, out_code)
     else:
-        answer_land(ctx, dy, y, n, lent, out_code)
+        answer_land(ctx, dy, y, n, stays, out_code)
     ctx.synchronize()
     # every buffer is read by the queued launches and copies above: named past the drain
     _ = da^
@@ -577,13 +583,13 @@ def _in_place(scan_kind: Int, in_code: Int) -> Bool:
 
 
 def _run_kind[D: DType, K: Int, DEVICE: Bool](op: Int, x: Int, in_code: Int, y: Int, out_code: Int, n: Int, outer: Int,
-                                              line: Int, inner: Int, lent: Bool) raises:
+                                              line: Int, inner: Int, lent: Bool, stays: Bool) raises:
     """One call in word kind K: the input converted once when its words are not the accumulator's, the scan or
     product on the column, and a narrower integer result's low bytes kept. On a GPU (DEVICE) both the conversion and
     the narrowing run on the device inside `_run_device` (AGENTS.md "The GPU path": no host pass over the elements
     between the upload and the download); on the host column they are one pass each over the host's cores."""
     comptime if DEVICE:
-        _run_device[D, K](op, x, in_code, y, out_code, outer, line, inner, lent)
+        _run_device[D, K](op, x, in_code, y, out_code, outer, line, inner, lent, stays)
     else:
         _run_host_kind[D, K](op, x, in_code, y, out_code, n, outer, line, inner)
 
@@ -648,22 +654,52 @@ def _run[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         shape.append(n)
     var lent = on_device(xa.dtype)  # (lane w891: core/device_lent.mojo)
     var in_code = xa.dtype & ~DEVICE_ARRAY_BIT
-    var out_code = _out_dtype(name, in_code, fn_word_int(q, _Q_DTYPE))
+    var asked = fn_word_int(q, _Q_DTYPE)
+    var y = a[unsafe_offset=_A_OUT]
+    var given = y != 0
+    if given:
+        var into = fn_array(a, q, _A_OUT, _Q_OUT_RANK, _Q_OUT_DTYPE)
+        var same = len(into.dims) == len(shape)
+        for k in range(min(len(into.dims), len(shape))):  # small-loop(the axes)
+            same = same and into.dims[k] == shape[k]
+        if not same:
+            raise Error("ValueError: mojolearn." + name + ": out must have the shape of the result")
+        if asked == 0:
+            asked = into.dtype + 1
+        elif asked != into.dtype + 1:
+            raise Error("TypeError: mojolearn." + name + ": out holds " + member_dtype_name(into.dtype)
+                + ", dtype asks for " + member_dtype_name(asked - 1) + ": give out the dtype asked for")
+    var out_code = _out_dtype(name, in_code, asked)
     var kind = _scan_kind(out_code)
-    var names: List[String] = [String("result")]
-    var dtypes: List[Int] = [out_code]
+    var names = List[String]()
+    var dtypes = List[Int]()
+    if not given:
+        names.append(String("result"))
+        dtypes.append(out_code)
     var fields = FnResult(names^, dtypes^)
-    var kept = LentAnswers(lent)
-    var y = kept.alloc(fields, 0, shape)
+    var stays = lent and not given
+    var kept = LentAnswers(stays)
+    if not given:
+        y = kept.alloc(fields, 0, shape)
+    var x = a[unsafe_offset=_A_X]
+    var own = List[UInt64]()
+    if given and not DEVICE:
+        # out over a: the scan reads a while it writes, so it reads a copy (a GPU call reads its upload)
+        var bytes = n * fn_item_bytes(in_code)
+        if x < y + n * fn_item_bytes(out_code) and y < x + bytes:
+            own = List[UInt64](length=bytes // 8 + 1, fill=UInt64(0))
+            unsafe_memcpy(dest=_wp[DType.uint8](Int(own.unsafe_ptr())), src=_wp[DType.uint8](x), count=bytes)
+            x = Int(own.unsafe_ptr())
     if n > 0:
         if a[unsafe_offset=_A_X] == 0:
             raise Error("RuntimeError: mojolearn." + name + ": the array is not lent")
         if kind == SCAN_KIND_F32:
-            _run_kind[DType.float32, SCAN_KIND_F32, DEVICE](op, a[unsafe_offset=_A_X], in_code, y, out_code, n, outer, line, inner, lent)
+            _run_kind[DType.float32, SCAN_KIND_F32, DEVICE](op, x, in_code, y, out_code, n, outer, line, inner, lent, stays)
         elif kind == SCAN_KIND_F64:
-            _run_kind[DType.uint64, SCAN_KIND_F64, DEVICE](op, a[unsafe_offset=_A_X], in_code, y, out_code, n, outer, line, inner, lent)
+            _run_kind[DType.uint64, SCAN_KIND_F64, DEVICE](op, x, in_code, y, out_code, n, outer, line, inner, lent, stays)
         else:
-            _run_kind[DType.uint64, SCAN_KIND_INT, DEVICE](op, a[unsafe_offset=_A_X], in_code, y, out_code, n, outer, line, inner, lent)
+            _run_kind[DType.uint64, SCAN_KIND_INT, DEVICE](op, x, in_code, y, out_code, n, outer, line, inner, lent, stays)
+    _ = len(own)  # read by the call above
     kept.give(fields)
     MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
 

@@ -323,11 +323,13 @@ struct LinKit(Movable):
         _ = self.dcall(XD_DEV_R_SIGNS, [self.matrices[r].device, self.matrices[signs].device, self.r(r)])
         return signs
 
-    def pivot_order(mut self, a: Int) raises -> List[Int32]:
-        """LAPACK geqp3's column order of a device matrix (x_decomp/pivot_order.mojo)."""
-        var order = List[Int32](length=max(self.c(a), 1), fill=Int32(0))
+    def pivot_order(mut self, a: Int, parts: Int = 1) raises -> List[Int32]:
+        """LAPACK geqp3's column order of a device matrix (x_decomp/pivot_order.mojo). parts 2: a's columns, two by two, are
+        those of (re, im) pairs."""
+        var cols = self.c(a) // parts
+        var order = List[Int32](length=max(cols, 1), fill=Int32(0))
         var da = self.device(a)
-        _ = self.hcall(XD_DEV_PIVOT_ORDER, [Int(order.unsafe_ptr())], [da, self.r(a), self.c(a), 1])
+        _ = self.hcall(XD_DEV_PIVOT_ORDER, [Int(order.unsafe_ptr())], [da, self.r(a), cols, parts])
         return order^
 
     def place(mut self, dst: Int, source: Int, offset: Int) raises:

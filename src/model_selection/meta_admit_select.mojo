@@ -18,10 +18,9 @@ door's, and the door raises these words):
     kind-exact mask asked once with it, the class / kind classifier agreement, fit and export, the importance block
     (core/prep_select_run.mojo `rfe_member_source_named`) and the three attributes PACK publishes only under a setting;
   * a META estimator (a search, an RFE, a stack, ...) or a DOTTED importance_getter: bindings/prep_select_native_door.
-    mojo:116 `_rfe_meta_base` and bindings/member_rfe_boundary_door.mojo:328 `rfe_dotted_path`, ONE step deep (`_dotted`:
-    best_estimator_ / estimator_ / final_estimator_, the leaf read from the nested META's own named value, which its
-    clone keeps: core/meta_admit.mojo `MetaNested.values`); a longer chain is refused in words (c_pending: the nested
-    META's nested values are not kept by its clone); the leaf's importance word through core/ensemble_member.mojo
+    mojo:116 `_rfe_meta_base` and bindings/member_rfe_boundary_door.mojo:328 `rfe_dotted_path`, as many steps as it names
+    (`_dotted`: best_estimator_ / estimator_ / final_estimator_ / named_steps.<name>, each read from the named values of
+    the nested META the step before it is); the leaf's importance word through core/ensemble_member.mojo
     `meta_plan_leaf_importances`, as the Python admission sets it;
   * n_features_to_select and step as typed words (`rfe_count_words` :422, int() in Python's words), the block, squared,
     importance word, the x_prep image's work switch and scope bit (`rfe_image` :466 over this library's x_prep transport,
@@ -104,6 +103,13 @@ from ensemble.ensemble_member import META_SFS_AUTO, META_SFS_COUNT, META_SFS_FRA
 from x_prep.rfe_fit_words import RFE_MODE_RFE, RFE_MODE_FROM_MODEL, RFE_MODE_CV, RFE_MODE_SEQUENTIAL
 from core.select_model_rule import SELECT_THRESHOLD_NUMBER, SELECT_THRESHOLD_MEAN, SELECT_THRESHOLD_MEDIAN
 from core.select_model_rule import SELECT_THRESHOLD_FITTED_L1  # lane w550-a2a: ElasticNetCV's fitted l1_ratio_
+# lane w983: the steps of a dotted importance_getter (`_hop`, `_pipe_hop`, `_dotted`)
+from core.meta_words import (
+    META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR, META_SELF_TRAINING, META_FIXED_THRESHOLD, META_TUNED_THRESHOLD,
+    META_PARAM_SERVING, META_PARAM_RENEW_NESTED,  # (and an RFE over a search, nested: `_admit_rfe_with`)
+)
+from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH
+from core.member_state_table import member_state_find_held
 from core.meta_words import META_FROZEN, META_RFE_RENEW_SEARCH, META_RFE_RENEW_CARRIER, META_RFE_PREFIT_FIT  # lane w931a
 from core.member_schema_text import schema_parse_float
 # lane w550-a2a: RFECV's construction carrier (lane w696: the search kind's construction admission,
@@ -120,13 +126,6 @@ from core.meta_iterimp_words import (
     II_OWNER_REGION, II_OWNER_HEAD, II_OWNER_RENEW,
 )
 
-#: The C library's words for an RFE importance_getter path of more than one step (c_pending: the nested META's clone
-#: keeps its own named values, not those of the META it names in turn).
-comptime RFE_GETTER_DEPTH = (
-    "NotImplementedError: mojolearn core C API: an RFE importance_getter is followed one step deep through C (a "
-    "meta-estimator's best_estimator_, estimator_ or final_estimator_, then the leaf's attribute; c_pending: a longer "
-    "path needs each nested meta-estimator's named values kept with its clone, core/meta_admit.mojo): "
-)
 # (Deleted, lane w35-core 2026-12-12: ITERIMP_NESTED_FOREIGN, the refusal of a meta-estimator another Mojolearn library
 # made as IterativeImputer's estimator; served: `_admit_iterimp` THE NESTED META OF THE OTHER LIBRARY.)
 
@@ -292,43 +291,87 @@ def _hop(kind: Int, name: String, mut field: String) -> Int:
     if kind == META_FROZEN and name == "estimator":  # lane w931a: a FrozenEstimator has its estimator's attributes
         field = String("estimator")
         return 0
+    if ((kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD)
+            and name == "estimator_"):  # lane w983: each holds its one fitted estimator under this name
+        field = String("estimator")
+        return 0
+    return -2
+
+
+def _pipe_hop(keys: List[String], values: List[SchemaValue], name: String, mut leaf: SchemaNested) -> Int:
+    """The nested member of a fitted Pipeline that `named_steps.<name>` is, and what that step was made as (`leaf`); -2: no
+    fitted step of that name. The fitted steps alone are members, in order (ensemble/meta_admit_pipeline.mojo). Once per
+    construction."""
+    for k in range(len(keys)):  # small-loop(the Pipeline's named values)
+        if keys[k] != "steps" or values[k].kind != SCHEMA_VALUE_ESTIMATOR_LIST:
+            continue
+        var at = 0
+        for s in range(min(len(values[k].handles), len(values[k].nested))):  # small-loop(the steps)
+            var h = Int(values[k].handles[s])
+            if h == SCHEMA_HANDLE_DROP or h == SCHEMA_HANDLE_PASSTHROUGH:
+                continue
+            if s < len(values[k].keys) and values[k].keys[s] == name:
+                leaf = values[k].nested[s].copy()
+                return at
+            at += 1
     return -2
 
 
 def _dotted(clone: MetaNested, getter: String) raises -> _Path:
-    """bindings/member_rfe_boundary_door.mojo:328 `rfe_dotted_path` (its words), one step deep over the nested META
-    `clone`: the step's leaf is the nested value of its field as the META was made (`SchemaNested`: class, family,
-    kind, kind-exact mask), its block by `rfe_member_source_named` (squared: the attribute path squares it)."""
+    """bindings/member_rfe_boundary_door.mojo:328 `rfe_dotted_path` (its words) over the nested META `clone`, as many steps
+    as the path names (lane w983: it was followed one step), a Pipeline's `named_steps.<name>` one of them: each step is
+    the nested value of its field as the META was made (`SchemaNested`: class, family, kind, kind-exact mask), the next
+    one's settings those of that nested state; the last one's block by `rfe_member_source_named` (squared: the attribute
+    path squares it). The hops are the forwarded export's (ensemble/ensemble_member.mojo META_BLOCK_FORWARD)."""
     var parts = getter.split(".")
     var count = len(parts)
-    var step = String(parts[0])
-    var why = ("TypeError: mojolearn: RFE importance_getter '" + getter + "': '" + step + "' of " + clone.name
-               + " is not one fitted estimator RFE can follow natively (best_estimator_ of a search, estimator_ of an "
-               + "RFE, final_estimator_ of a stacking estimator)")
-    if clone.plan.family != MEMBER_FAMILY_ENSEMBLE:
-        raise Error(why)
-    var field = String("")
-    var at = _hop(clone.plan.kind, step, field)
-    if at < -1:
-        raise Error(why)
-    if count > 2:
-        raise Error(String(RFE_GETTER_DEPTH) + "'" + getter + "'")
+    var path = _Path()
     var leaf = SchemaNested()
-    var found = False
-    for k in range(len(clone.keys)):  # small-loop(the nested META's named values, once per construction)
-        if (clone.keys[k] == field and clone.values[k].kind == SCHEMA_VALUE_ESTIMATOR
-                and len(clone.values[k].nested) > 0):
-            leaf = clone.values[k].nested[0].copy()
-            found = True
-    if not found:
-        raise Error(why)  # None (a default estimator): not one fitted estimator the step names, as in Python
+    var keys = clone.keys.copy()
+    var values = clone.values.copy()
+    var family = clone.plan.family
+    var kind = clone.plan.kind
+    var owner = clone.name.copy()
+    var s = 0
+    while True:  # small-loop(the path's steps, once per construction)
+        var step = String(parts[s])
+        var at = -2
+        if family == MEMBER_FAMILY_ENSEMBLE and s + 1 < count:
+            if (kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR) and step == "named_steps":
+                if s + 2 < count:
+                    at = _pipe_hop(keys, values, String(parts[s + 1]), leaf)
+                    s += 1
+            else:
+                var field = String("")
+                at = _hop(kind, step, field)
+                var found = False
+                for k in range(len(keys)):  # small-loop(the nested META's named values)
+                    if (at >= -1 and keys[k] == field and values[k].kind == SCHEMA_VALUE_ESTIMATOR
+                            and len(values[k].nested) > 0):
+                        leaf = values[k].nested[0].copy()
+                        found = True
+                if not found:
+                    at = -2  # None (a default estimator): not one fitted estimator the step names, as in Python
+        if at < -1:
+            raise Error("TypeError: mojolearn: RFE importance_getter '" + getter + "': '" + step + "' of " + owner
+                        + " is not one fitted estimator RFE can follow natively (best_estimator_ of a search, estimator_ "
+                        + "of an RFE, final_estimator_ of a stacking estimator, named_steps.<name> of a Pipeline)")
+        path.hops.append(Float64(at))
+        s += 1
+        if s >= count - 1:
+            break
+        var below = member_state_find_held(Int(leaf.handle))
+        keys = below[].record.keys.copy()
+        values = below[].record.values.copy()
+        family = leaf.family
+        kind = leaf.kind
+        owner = leaf.name.copy()
     var leaf_name = String(parts[count - 1])
     var leaf_why = ("TypeError: mojolearn: RFE importance_getter '" + getter + "': " + leaf.name
                     + " has no native member that fits and exports its fitted state")
     if (leaf.family < 0 or leaf.family == MEMBER_FAMILY_ENSEMBLE
             or (leaf.mask & (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT)) != (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT)):
         raise Error(leaf_why)
-    var path = _Path()
     var mask = leaf.mask
     if (leaf.family == MEMBER_FAMILY_TREE or leaf.family == MEMBER_FAMILY_FOREST) and (
             leaf_name == "feature_importances_" or leaf_name == "auto"):
@@ -341,7 +384,7 @@ def _dotted(clone: MetaNested, getter: String) raises -> _Path:
         raise Error("TypeError: mojolearn: RFE importance_getter '" + getter + "' is not one fitted estimator RFE can "
                     + "follow natively (a computed attribute of a nested estimator)")
     var plain = rfe_block_of(source.block)
-    path.hops = [Float64(at), Float64(plain)]
+    path.hops.append(Float64(plain))
     path.forward_block = META_BLOCK_FORWARD + (source.block - plain)
     path.refusal = source.refusal.copy()
     return path^
@@ -856,6 +899,10 @@ def _admit_rfe_with(var clone: MetaNested, getter: String, var door: String, var
     # the plan store entry adopts the clone's own clones (a nested META's); on a raise everything is released
     var plan = meta_admit_plan(kind, renews, 0, 0, False, nested, List[Float64](), List[Int](), words^,
                                List[List[Int32]](), List[List[Int32]]())
+    if renews == META_RFE_RENEW_SEARCH:
+        # lane w983: a carrier of a search to the meta-estimator around it too, whose fit admits that search again with
+        # the others below it (model_selection/meta_admit_search.mojo `_renew_carriers_deep`)
+        plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_NESTED
     try:
         meta_plan_rfe(meta_admit_handle(plan), run, base.refusal.copy(), base.hops.copy())
         # the Python fit's words for the values this construction took, raised by FIT where the door raises them

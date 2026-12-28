@@ -17,13 +17,13 @@ from astro.math import as_atan2
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from decomposition.cplx_cells import cx_at, cx_lead_of, cx_phase, cx_put
-from decomposition.cplx_eigh_run import cx_eigh
+from decomposition.cplx_eigh_run import CxVectors, cx_eigh
 from decomposition.eig_general_cells import ge_hypot
-from decomposition.eig_general_run import GE_TPB, _gid, _grid
+from decomposition.eig_general_run import GE_TPB, _dfp, _fp, _gid, _grid
 from decomposition.factor_fn_run import CosSin, fx_angles, fx_sizes, _reversed
 from decomposition.planar_kit import (
-    KitPair, MxF32Ptr, MxIntPtr, mx_adjoint, mx_at, mx_beside, mx_cols, mx_ew, mx_filled, mx_joined, mx_lend, mx_mul,
-    mx_operand, mx_over, mx_parts, mx_qr, mx_svd, mx_take, mx_turned,
+    KitPair, MxIntPtr, mx_above, mx_adjoint, mx_at, mx_beside, mx_cols, mx_ew, mx_joined, mx_joined_there, mx_keep, mx_lend,
+    mx_mul, mx_on, mx_operand, mx_over, mx_parts, mx_qr, mx_rows, mx_svd, mx_turned,
 )
 from decomposition.structured_run import StWords, st_wait
 from decomposition.tri_wave_run import Planar
@@ -36,7 +36,11 @@ from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_MUL, OP_SCALE, OP_SUB
 from x_decomp.pinv_cell import pinv_cutoff, pinv_rtol_default
 
 
-# ---------------------------------------------------------------- one step on host matrices
+# BETWEEN TWO STEPS a matrix lies where the column's runs read it (`mx_keep`; lane w990): on a GPU nothing but singular values,
+# eigenvalues, diagonals and phases, a few words a row, comes home. there, of the functions of the entry: the matrices by
+# address are device memory.
+
+# ---------------------------------------------------------------- one step
 
 
 def _product(a: MxIntPtr, x: Planar, y: Planar, hx: Bool = False, hy: Bool = False) raises -> Planar:
@@ -46,7 +50,7 @@ def _product(a: MxIntPtr, x: Planar, y: Planar, hx: Bool = False, hy: Bool = Fal
         var xk = mx_lend(kit, x)
         var yk = mx_lend(kit, y)
         var made = mx_mul(kit, xk, yk, hx=hx, hy=hy)
-        var p = mx_filled(mx_take(kit, made))
+        var p = mx_keep(kit, made, whole=True)
         _ = len(x.re)  # lent to the kit above
         _ = len(y.re)
         return p^
@@ -54,13 +58,37 @@ def _product(a: MxIntPtr, x: Planar, y: Planar, hx: Bool = False, hy: Bool = Fal
         kit.close()
 
 
-def _rows_of(x: Planar, first: Int, last: Int) -> Planar:
-    """Rows first .. last - 1 of a complex x (one run of words of each part)."""
-    var p = Planar(last - first, x.cols, True)
-    var count = (last - first) * x.cols
-    unsafe_memcpy(dest=mx_at(p.re), src=mx_at(x.re).unsafe_offset(first * x.cols), count=count)
-    unsafe_memcpy(dest=mx_at(p.im), src=mx_at(x.im).unsafe_offset(first * x.cols), count=count)
-    return p^
+def _some_rows(mut kit: LinKit, x: KitPair, first: Int, last: Int) raises -> KitPair:
+    """Rows first .. last - 1 of x."""
+    return KitPair(mx_rows(kit, x.re, first, last), mx_rows(kit, x.im, first, last) if x.im >= 0 else -1)
+
+
+def _rows_of(a: MxIntPtr, x: Planar, first: Int, last: Int) raises -> Planar:
+    """Rows first .. last - 1 of x, at least one."""
+    var kit = _kit(a)
+    try:
+        var xk = mx_lend(kit, x)
+        var p = mx_keep(kit, _some_rows(kit, xk, first, last), whole=True)
+        _ = len(x.re)  # lent to the kit above
+        return p^
+    finally:
+        kit.close()
+
+
+def _rows_replaced(a: MxIntPtr, x: Planar, y: Planar) raises -> Planar:
+    """x with y, at least one row, in place of as many of its first rows."""
+    if y.rows == x.rows:
+        return y.copy()
+    var kit = _kit(a)
+    try:
+        var xk = mx_lend(kit, x)
+        var yk = mx_lend(kit, y)
+        var p = mx_keep(kit, mx_above(kit, yk, _some_rows(kit, xk, y.rows, x.rows)), whole=True)
+        _ = len(x.re)  # lent to the kit above
+        _ = len(y.re)
+        return p^
+    finally:
+        kit.close()
 
 
 def _picked(a: MxIntPtr, x: Planar, columns: List[Int]) raises -> Planar:
@@ -78,7 +106,7 @@ def _picked(a: MxIntPtr, x: Planar, columns: List[Int]) raises -> Planar:
         var made = KitPair(kit.take_cols_m(xk.re, place, count), -1)
         if xk.im >= 0:
             made.im = kit.take_cols_m(xk.im, place, count)
-        var picked = mx_filled(mx_take(kit, made))
+        var picked = mx_keep(kit, made, whole=True)
         _ = len(x.re)  # lent to the kit above
         return picked^
     finally:
@@ -111,7 +139,7 @@ def _joined(a: MxIntPtr, x: Planar, y: Planar) raises -> Planar:
         var xk = mx_lend(kit, x)
         var yk = mx_lend(kit, y)
         var both = mx_beside(kit, xk, yk)
-        var p = mx_filled(mx_take(kit, both))
+        var p = mx_keep(kit, both, whole=True)
         _ = len(x.re)  # lent to the kit above
         _ = len(y.re)
         return p^
@@ -139,7 +167,7 @@ def _times(a: MxIntPtr, x: Planar, by: List[Float32], columns: Bool, conjugate: 
             var other = kit.ew(OP_MUL, xk.im, wr)
             re = kit.ew(OP_SUB, re, both)
             im = kit.ew(OP_ADD, im, other)
-        var made = mx_take(kit, KitPair(re, im))
+        var made = mx_keep(kit, KitPair(re, im))
         _ = len(x.re)  # lent to the kit above
         return made^
     finally:
@@ -163,59 +191,62 @@ def _row_phases[DEVICE: Bool](a: MxIntPtr, x: Planar) raises -> List[Float32]:
     """The phase of the leading entry of each row of a complex x, a pair a row."""
     var rows = x.rows
     var cols = x.cols
-    var words = mx_joined(a, x)
     var phases = List[Float32](length=2 * max(rows, 1), fill=Float32(0.0))
-    var src = StWords[DType.float32, DEVICE](len(words), Int(words.unsafe_ptr()))
-    var dst = StWords[DType.float32, DEVICE](len(phases))
-    var sp = src.at()
-    var dp = dst.at()
     comptime if DEVICE:
-        process_ctx[TD_CTX_SLOT]().enqueue_function[fck_phase_kernel](sp, dp, Int64(cols), Int64(rows),
+        var src = mx_joined_there(a, x)
+        var dst = StWords[DType.float32, DEVICE](len(phases))
+        process_ctx[TD_CTX_SLOT]().enqueue_function[fck_phase_kernel](_dfp(src), dst.at(), Int64(cols), Int64(rows),
                                                                       grid_dim=_grid(rows), block_dim=GE_TPB)
+        dst.store(Int(phases.unsafe_ptr()), len(phases))
+        st_wait[DEVICE]()
+        _ = src^  # read by the launch the wait ended
+        dst.keep()
     else:
+        var words = mx_joined(a, x)
+        var sp = _fp(words)
+        var dp = _fp(phases)
 
         def row(i: Int) {imm sp, imm dp, imm cols}:
             fc_phase_unit(i, sp, dp, cols)
 
         host_parallelize(row, rows, 8 * rows * cols)
-    dst.store(Int(phases.unsafe_ptr()), len(phases))
-    st_wait[DEVICE]()
-    src.keep()
-    dst.keep()
-    _ = len(words)  # read by the upload until the wait
+        _ = len(words)  # read through its pointer above
     return phases^
 
 
 # ---------------------------------------------------------------- qr_multiply and rq
 
 
-def fc_qr_multiply[DEVICE: Bool](a: MxIntPtr, x: Int, rows: Int, cols: Int, c: Int, c_rows: Int, c_cols: Int, left: Bool,
-                                 conjugate: Bool, pivoting: Bool, mut order: List[Int32], mut product: Planar,
+def fc_qr_multiply[DEVICE: Bool](a: MxIntPtr, there: Bool, x: Int, rows: Int, cols: Int, c: Int, c_rows: Int, c_cols: Int,
+                                 left: Bool, conjugate: Bool, pivoting: Bool, mut order: List[Int32], mut product: Planar,
                                  mut r_out: Planar) raises:
     """`fx_qr_multiply` of complex64 matrices; conjugate: with conj(Q) in place of Q."""
     var kk = min(rows, cols)
     var q = Planar(0, 0, False)
-    var parts = mx_parts(a, x, rows, cols)
+    var parts = mx_parts(a, x, rows, cols, there)
     if pivoting:
         var turn = _kit(a)
         try:
-            order = linalg_pivot_order(turn, x, rows, cols, True)
+            if there:
+                order = turn.pivot_order(turn.lend(x, rows, 2 * cols), 2)
+            else:
+                order = linalg_pivot_order(turn, x, rows, cols, True)
             var index = linalg_order_row(turn, order, cols)
             var pk = mx_lend(turn, parts)
             var im = turn.take_cols_m(pk.im, index, cols) if pk.im >= 0 else -1
-            var moved = mx_filled(mx_take(turn, KitPair(turn.take_cols_m(pk.re, index, cols), im)))
+            var moved = mx_keep(turn, KitPair(turn.take_cols_m(pk.re, index, cols), im), whole=True)
             swap(parts, moved)  # (the lent words live to here)
         finally:
             turn.close()
     mx_qr[DEVICE](a, parts, c_rows if left else kk, q, r_out)
     var kit = _kit(a)
     try:
-        var ck = mx_operand[True](kit, c, c_rows, c_cols)
+        var ck = mx_operand[True](kit, c, c_rows, c_cols, there)
         var qk = mx_lend(kit, q)
         if conjugate and qk.im >= 0:
             qk.im = kit.ew(OP_SCALE, qk.im, scalar=-1.0)
         var made = mx_mul(kit, qk, ck) if left else mx_mul(kit, ck, qk)
-        product = mx_filled(mx_take(kit, made))
+        product = mx_keep(kit, made, whole=True)
         _ = len(q.re)  # lent to the kit above
     finally:
         kit.close()
@@ -226,17 +257,17 @@ def _flipped(mut kit: LinKit, x: KitPair, rows: Bool) raises -> KitPair:
     return KitPair(_reversed(kit, x.re, rows), _reversed(kit, x.im, rows) if x.im >= 0 else -1)
 
 
-def fc_rq[DEVICE: Bool](a: MxIntPtr, x: Int, rows: Int, cols: Int, economic: Bool, want_q: Bool, mut r_out: Planar,
-                        mut q_out: Planar) raises:
+def fc_rq[DEVICE: Bool](a: MxIntPtr, there: Bool, x: Int, rows: Int, cols: Int, economic: Bool, want_q: Bool,
+                        mut r_out: Planar, mut q_out: Planar) raises:
     """A = R Q: (E A)^H = Q1 R1, so R = E R1^H E and Q = E Q1^H, E the reversal."""
     var k = min(rows, cols) if economic else cols
     var turned = Planar(0, 0, False)
     var kit = _kit(a)
     try:
-        var xk = mx_operand[True](kit, x, rows, cols)
+        var xk = mx_operand[True](kit, x, rows, cols, there)
         var up = _flipped(kit, xk, True)
         var flat = mx_adjoint(kit, up)
-        turned = mx_take(kit, flat)
+        turned = mx_keep(kit, flat)
     finally:
         kit.close()
     var q1 = Planar(0, 0, False)
@@ -255,12 +286,12 @@ def fc_rq[DEVICE: Bool](a: MxIntPtr, x: Int, rows: Int, cols: Int, economic: Boo
         var rt = mx_adjoint(last, rk)
         var up = _flipped(last, rt, True)
         var r = _flipped(last, up, False)
-        r_out = mx_filled(mx_take(last, r))
+        r_out = mx_keep(last, r, whole=True)
         if want_q:
             var qk = mx_lend(last, q1)
             var qt = mx_adjoint(last, qk)
             var q = _flipped(last, qt, True)
-            q_out = mx_filled(mx_take(last, q))
+            q_out = mx_keep(last, q, whole=True)
         _ = len(r1.re)  # lent to the kit above
         _ = len(q1.re)
     finally:
@@ -270,27 +301,27 @@ def fc_rq[DEVICE: Bool](a: MxIntPtr, x: Int, rows: Int, cols: Int, economic: Boo
 # ---------------------------------------------------------------- the Hermitian eigenproblem
 
 
-def fc_columns(a: MxIntPtr, v: List[Float32], n: Int, first: Int, last: Int) raises -> Planar:
+def fc_columns(a: MxIntPtr, v: CxVectors, n: Int, first: Int, last: Int) raises -> Planar:
     """Columns first .. last - 1 of the n x n pairs of v."""
     if last == first:
         return Planar(n, 0, True)
     var kit = _kit(a)
     try:
-        var vk = mx_operand[True](kit, Int(v.unsafe_ptr()), n, n)
+        var vk = mx_operand[True](kit, v.at(), n, n, v.on_device())
         var cut = mx_cols(kit, vk, first, last)
-        var p = mx_take(kit, cut)
-        _ = len(v)  # lent to the kit above
+        var p = mx_keep(kit, cut)
+        _ = len(v.host)  # lent to the kit above
         return p^
     finally:
         kit.close()
 
 
-def fc_pinvh[DEVICE: Bool](a: MxIntPtr, x: Int, n: Int, lower: Bool, atol: Float64, rtol: Float64,
+def fc_pinvh[DEVICE: Bool](a: MxIntPtr, there: Bool, x: Int, n: Int, lower: Bool, atol: Float64, rtol: Float64,
                            mut rank: Int) raises -> Planar:
     """`fx_pinvh` of a complex64 Hermitian matrix: V diag(1 / w) V^H over the eigenvalues above the cutoff."""
     var w = List[Float32]()
-    var v = List[Float32]()
-    cx_eigh[DEVICE](x, n, 0, lower, True, w, v)
+    var v = CxVectors()
+    cx_eigh[DEVICE](x, there, n, 0, lower, True, w, v)
     var top = max(abs(w[0]), abs(w[n - 1]))
     var cut = pinv_cutoff(top, Float32(atol), Float32(rtol) if rtol >= 0.0 else pinv_rtol_default(n, n))
     rank = 0
@@ -302,11 +333,11 @@ def fc_pinvh[DEVICE: Bool](a: MxIntPtr, x: Int, n: Int, lower: Bool, atol: Float
             if abs(w[k]) > cut:
                 p[unsafe_offset=k] = tf_div(Float32(1.0), w[k])
                 rank += 1
-        var vk = mx_operand[True](kit, Int(v.unsafe_ptr()), n, n)
+        var vk = mx_operand[True](kit, v.at(), n, n, v.on_device())
         var scaled = KitPair(kit.ew(OP_MUL, vk.re, weights), kit.ew(OP_MUL, vk.im, weights))
         var b = mx_mul(kit, scaled, vk, hy=True)
-        var made = mx_filled(mx_take(kit, b))
-        _ = len(v)  # lent to the kit above
+        var made = mx_keep(kit, b, whole=True)
+        _ = len(v.host)  # lent to the kit above
         return made^
     finally:
         kit.close()
@@ -330,11 +361,11 @@ def _basis[DEVICE: Bool](a: MxIntPtr, x: Planar) raises -> Planar:
     return _picked(a, u, _run_of(0, count))
 
 
-def fc_subspace_angles[DEVICE: Bool](a: MxIntPtr, x: Int, x_cols: Int, y: Int, y_cols: Int,
+def fc_subspace_angles[DEVICE: Bool](a: MxIntPtr, there: Bool, x: Int, x_cols: Int, y: Int, y_cols: Int,
                                      rows: Int) raises -> List[Float32]:
     """`fx_subspace_angles` of complex64 matrices."""
-    var qa = _basis[DEVICE](a, mx_parts(a, x, rows, x_cols))
-    var qb = _basis[DEVICE](a, mx_parts(a, y, rows, y_cols))
+    var qa = _basis[DEVICE](a, mx_parts(a, x, rows, x_cols, there))
+    var qb = _basis[DEVICE](a, mx_parts(a, y, rows, y_cols, there))
     if qa.cols == 0 or qb.cols == 0:
         return List[Float32]()
     var c = _product(a, qa, qb, hx=True)
@@ -352,7 +383,7 @@ def fc_subspace_angles[DEVICE: Bool](a: MxIntPtr, x: Int, x_cols: Int, y: Int, y
             var whole = mx_lend(kit, qb) if wide else mx_lend(kit, qa)
             var part = mx_lend(kit, inside)
             var off = mx_ew(kit, OP_SUB, whole, part)
-            rest = mx_filled(mx_take(kit, off))
+            rest = mx_keep(kit, off, whole=True)
             _ = len(inside.re)  # lent to the kit above
             _ = len(qa.re)
             _ = len(qb.re)
@@ -397,25 +428,34 @@ def _full_svd[DEVICE: Bool](a: MxIntPtr, x: Planar, mut u: Planar, mut s: List[F
     vh = mx_turned(a, _complete[DEVICE](a, mx_turned(a, row), count))
 
 
-def _whole_or_blocks(a: MxIntPtr, at: List[Int], m: Int, p: Int, q: Int, which: Int) raises -> Planar:
+def _whole_or_blocks(a: MxIntPtr, there: Bool, at: List[Int], m: Int, p: Int, q: Int, which: Int) raises -> Planar:
     """Block X11, X12, X21 or X22 (which 0 .. 3) of the matrix at at[0], or the matrix at at[which]."""
     var r0 = p if which >= 2 else 0
     var r1 = m if which >= 2 else p
     var c0 = q if which % 2 == 1 else 0
     var c1 = m if which % 2 == 1 else q
     if len(at) == 4:
-        return mx_parts(a, at[which], r1 - r0, c1 - c0)
+        return mx_parts(a, at[which], r1 - r0, c1 - c0, there)
     var kit = _kit(a)
     try:
-        var half = mx_operand[True](kit, at[0] + r0 * m * 8, r1 - r0, m)
+        var half = mx_operand[True](kit, at[0] + r0 * m * 8, r1 - r0, m, there)
         var block = mx_cols(kit, half, c0, c1)
-        return mx_take(kit, block)
+        return mx_keep(kit, block)
     finally:
         kit.close()
 
 
-def _real_diagonal(x: Planar, k: Int) -> Float32:
-    return x.re[k * x.cols + k]
+def _real_diagonal(a: MxIntPtr, x: Planar, count: Int) raises -> List[Float32]:
+    """The real parts of x's first `count` >= 1 diagonal entries, on the host."""
+    var kit = _kit(a)
+    try:
+        var line = kit.strided(mx_on(kit, x.at(0), x.rows, x.cols, x.on_device()), count, x.cols + 1)
+        var words = List[Float32](length=count, fill=Float32(0.0))
+        unsafe_memcpy(dest=mx_at(words), src=kit.ptr(line), count=count)
+        _ = len(x.re)  # lent to the kit above
+        return words^
+    finally:
+        kit.close()
 
 
 def _second_rows(a: MxIntPtr, low: Planar, top: Planar, width: Int, n11: Int, n22: Int, r: Int, cosines: List[Float32],
@@ -447,7 +487,7 @@ def _second_rows(a: MxIntPtr, low: Planar, top: Planar, width: Int, n11: Int, n2
         if tk.im >= 0:
             two.im = kit.ew(OP_MUL, kit.take_rows(tk.im, from_top), sw)
         var off = mx_ew(kit, OP_SUB, one, two)
-        var made = mx_filled(mx_take(kit, off))
+        var made = mx_keep(kit, off, whole=True)
         _ = len(low.re)  # lent to the kit above
         _ = len(top.re)
         return made^
@@ -455,7 +495,7 @@ def _second_rows(a: MxIntPtr, low: Planar, top: Planar, width: Int, n11: Int, n2
         kit.close()
 
 
-def fc_cossin[DEVICE: Bool](a: MxIntPtr, at: List[Int], m: Int, p: Int, q: Int, swap_sign: Bool,
+def fc_cossin[DEVICE: Bool](a: MxIntPtr, there: Bool, at: List[Int], m: Int, p: Int, q: Int, swap_sign: Bool,
                             mut answer: CosSin) raises:
     """`fx_cossin` of a unitary matrix, step by step the same."""
     var sizes = fx_sizes(m, p, q)
@@ -463,11 +503,11 @@ def fc_cossin[DEVICE: Bool](a: MxIntPtr, at: List[Int], m: Int, p: Int, q: Int, 
     var n11 = sizes[1]
     var n22 = sizes[4]
     var kk = n11 + r
-    var x21 = _whole_or_blocks(a, at, m, p, q, 2)
+    var x21 = _whole_or_blocks(a, there, at, m, p, q, 2)
     var u1 = Planar(0, 0, False)
     var v1h = Planar(0, 0, False)
     var c = List[Float32]()
-    _full_svd[DEVICE](a, _whole_or_blocks(a, at, m, p, q, 0), u1, c, v1h)
+    _full_svd[DEVICE](a, _whole_or_blocks(a, there, at, m, p, q, 0), u1, c, v1h)
     var s = List[Float32](length=kk, fill=Float32(0.0))
     var k1 = 0
     while k1 < kk and (k1 < n11 or c[k1] > Float32(0.70710677)):  # small-loop(the cosines, descending)
@@ -475,7 +515,7 @@ def fc_cossin[DEVICE: Bool](a: MxIntPtr, at: List[Int], m: Int, p: Int, q: Int, 
     var t = k1 - n11
     var firsts = Planar(m - p, 0, True)  # U2's columns of the first group
     if k1 > 0:
-        var v1a = _rows_of(v1h, 0, k1)
+        var v1a = _rows_of(a, v1h, 0, k1)
         var w1 = _product(a, x21, v1a, hy=True)
         var pw = Planar(0, 0, False)
         var gt = Planar(0, 0, False)
@@ -494,25 +534,26 @@ def fc_cossin[DEVICE: Bool](a: MxIntPtr, at: List[Int], m: Int, p: Int, q: Int, 
         var qc = Planar(0, 0, False)
         var made = Planar(0, 0, False)
         mx_qr[DEVICE](a, cg, k1, qc, made)
+        var cosines_of = _real_diagonal(a, made, k1)
         for j in range(k1):  # small-loop(the first group's cosines)
-            c[j] = _real_diagonal(made, j)
+            c[j] = cosines_of[j]
         var u1a = _product(a, _picked(a, u1, _run_of(0, k1)), qc)
         var u1_rest = _picked(a, u1, _run_of(k1, p))
         u1 = _joined(a, u1a, u1_rest)
-        # (V1h's first k1 rows, one run of words of each part)
-        unsafe_memcpy(dest=mx_at(v1h.re), src=mx_at(v1b.re), count=k1 * q)
-        unsafe_memcpy(dest=mx_at(v1h.im), src=mx_at(v1b.im), count=k1 * q)
+        v1h = _rows_replaced(a, v1h, v1b)
         if t > 0:
             firsts = _picked(a, pw, _backwards(t))
     var rest = q - k1
     var u2 = Planar(0, 0, False)
     if rest > 0:
-        var w2 = _product(a, x21, _rows_of(v1h, k1, q), hy=True)
+        var w2 = _product(a, x21, _rows_of(a, v1h, k1, q), hy=True)
         var both = _joined(a, w2, firsts)
         var made = Planar(0, 0, False)
         mx_qr[DEVICE](a, both, m - p, u2, made)
-        for j in range(k1, kk):  # small-loop(the second group's sines)
-            s[j] = _real_diagonal(made, j - k1)
+        if kk > k1:
+            var sines_of = _real_diagonal(a, made, kk - k1)
+            for j in range(k1, kk):  # small-loop(the second group's sines)
+                s[j] = sines_of[j - k1]
     else:
         u2 = _complete[DEVICE](a, firsts, t)
     # U2's columns in the order of the form: the complement, the first group, the second and the rest of V1
@@ -539,8 +580,8 @@ def fc_cossin[DEVICE: Bool](a: MxIntPtr, at: List[Int], m: Int, p: Int, q: Int, 
     u1 = _times(a, u1, u1_turn, True, False)
     u2 = _times(a, _picked(a, u2, order), u2_turn, True, False)
     answer.theta = List[Float32](length=r, fill=Float32(0.0))
-    var low = _product(a, u2, _whole_or_blocks(a, at, m, p, q, 3), hx=True)
-    var top = _product(a, u1, _whole_or_blocks(a, at, m, p, q, 1), hx=True)
+    var low = _product(a, u2, _whole_or_blocks(a, there, at, m, p, q, 3), hx=True)
+    var top = _product(a, u1, _whole_or_blocks(a, there, at, m, p, q, 1), hx=True)
     var width = m - q
     var cosines = List[Float32](length=width, fill=Float32(0.0))
     var sines = List[Float32](length=width, fill=Float32(0.0))

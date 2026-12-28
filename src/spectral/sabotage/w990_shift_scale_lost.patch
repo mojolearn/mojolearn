@@ -1,0 +1,11 @@
+--- a/spectral/sparse_shift_solve.mojo
++++ b/spectral/sparse_shift_solve.mojo
+@@ -483,7 +483,7 @@
+     var exponent = _unit_exponent(shift.norm)
+     var ops = ShiftedOps[O](inner^, shift^, exponent)
+     ops.reserve(ask.k + 1, ask.k + 1, n)
+-    var unit = _power(-exponent)
++    var unit = 1.0  # SABOTAGE w990-shift-scale-lost: the eigenvalues of the scaled operator, both columns
+     if symmetric:
+         var buckling = ask.shifted and ask.mode == EIGSH_BUCKLING
+         _symmetric[DEVICE](kit, ops, n, ask, buckling or ask.m != 0, a_exp if buckling else m_exp, unit, there, fields)

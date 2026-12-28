@@ -301,16 +301,12 @@ def _by_lanczos[DEVICE: Bool](mut kit: DKit, a: Int, count: Int, options: Biclus
     # the eigenvectors one a row, ascending: every one of a matrix solved whole, else the `count` largest
     var ascending: Int
     var held = q
-    var values = List[Float32]()
-    var vectors = List[Float32]()
+    var vectors = List[Float32]()  # a CPU library's: a GPU's stay in the kit's pool
     if ncv == 0:
         var pairs = kit.eigh(scaled)
         ascending = kit.transpose(pairs[1])
     else:
-        var words = List[Float32](length=q * q, fill=Float32(0.0))
-        kit.copy_out(scaled, Int(words.unsafe_ptr()))
-        bicluster_top_eigenpairs[DEVICE](words^, q, count, ncv, UInt64(options.seed & 0xFFFFFFFF), values, vectors)
-        ascending = kit.borrow(Int(vectors.unsafe_ptr()), count, q)
+        ascending = bicluster_top_eigenpairs[DEVICE](kit, scaled, q, count, ncv, UInt64(options.seed & 0xFFFFFFFF), vectors)
         held = count
     # `found` count x q: the `count` largest eigenvalues' vectors, the largest first
     var order = kit.zeros(count, 1)

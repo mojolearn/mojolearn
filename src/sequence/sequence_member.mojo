@@ -17,8 +17,7 @@ ROUTE SLOTS (filled by providers/python/member_sequence_boundary_door.mojo):
     workspace.
   * `second`: the output-helper entry (the initial uniform draws, the row
     argmax); `word` = its workspace address.
-  * `third` (`has_third`): the R^2 entry of the metrics image of the
-    route's device (regressor score). Without it a score is refused in words.
+A regressor's score is the library's one R^2 body (core/seam_metrics.mojo).
 
 MEMBER_OP_NEW parameters (Float64 words, 30 of them):
   [0] kind = task (0 regressor, 1 classifier); [1] cell (0 RNN tanh, 1 RNN
@@ -146,8 +145,7 @@ narrowing of int64 codes to int32 is split across the host pool
 image's own parallel kernels.
 """
 from std.memory import unsafe_memcpy
-from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
-from core.native_descriptor_call import native_descriptor_call
+from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body
 from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core11 (item 6): off the process lock
@@ -1925,9 +1923,6 @@ def _score_steps(slot: _SlotP, call: _CallP) raises:
     (the options form, `_forward_options`, on a copy of the eleven call words naming the per-step head) and the step
     weights (split over the host's workers by the RUN); nothing per row in a serial loop."""
     var estimator = _name(slot)
-    var route = call[].route
-    if not route.has_third:
-        raise Error("ImportError: mojolearn: the " + estimator + " member's score needs the R^2 entry on its route")
     if call[].row_index.rows > 0:
         raise Error("TypeError: an " + estimator + " member's per-step score reads whole host views")
     _dense(call[].y, MEMBER_F32, "y", estimator)
@@ -1976,8 +1971,6 @@ def _score_steps(slot: _SlotP, call: _CallP) raises:
     var lengths_at = Int(lengths.lengths.unsafe_ptr()) if lengths.has_lengths else 0
     xseq_run_vector_finite(call[].y.data, rows, "y_true")
     xseq_run_vector_finite(Int(prediction.unsafe_ptr()), rows, "y_pred")
-    var value = List[Float64](length=1, fill=0.0)
-    var counts: List[Int] = [rows]
     var step_w = List[Float32]()
     if call[].weights.rows > 0 or lengths_at != 0:
         var sw_steps = False
@@ -1994,16 +1987,11 @@ def _score_steps(slot: _SlotP, call: _CallP) raises:
         _ = len(lengths.lengths)  # read through `lengths_at` above (a local is freed at its last named use)
         var shape: List[Int] = [rows]
         xseq_run_weights_check(shape, rows, Int(step_w.unsafe_ptr()))
-        var addresses: List[Int] = [call[].y.data, Int(prediction.unsafe_ptr()), Int(step_w.unsafe_ptr()),
-            Int(value.unsafe_ptr())]
-        _ = native_descriptor_call(route.third.call, MR_R2_WEIGHTED, addresses, counts, List[Float64]())
-    else:
-        var addresses: List[Int] = [call[].y.data, Int(prediction.unsafe_ptr()), Int(value.unsafe_ptr())]
-        _ = native_descriptor_call(route.third.call, MR_R2, addresses, counts, List[Float64]())
-    call[].value = value[0]
-    _ = len(step_w)  # the step weights, the prediction and the value are read through the addresses above
+    # the library's one R^2 body, float64 (metricsfn/member_score.mojo)
+    call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), rows, 1,
+                                          Int(step_w.unsafe_ptr()) if len(step_w) > 0 else 0)
+    _ = len(step_w)  # the step weights and the prediction are read through the addresses above
     _ = prediction^
-    _ = value^
 
 
 def _forward_c_lengths(slot: _SlotP, call: _CallP, dst: Int, per_step: Bool) raises:
@@ -2040,9 +2028,6 @@ def _score(slot: _SlotP, call: _CallP) raises:
     if slot[].seq_out:
         _score_steps(slot, call)
         return
-    var route = call[].route
-    if not route.has_third:
-        raise Error("ImportError: mojolearn: the " + estimator + " member's score needs the R^2 entry on its route")
     _dense(call[].y, MEMBER_F32, "y", estimator)
     var rows = seq_rows_count(call)
     var outputs = Int(slot[].scalars[3]) if slot[].fitted else 0
@@ -2064,24 +2049,19 @@ def _score(slot: _SlotP, call: _CallP) raises:
         _forward(slot, call, Int(prediction.unsafe_ptr()))
     xseq_run_vector_finite(y_at, rows, "y_true")
     xseq_run_vector_finite(Int(prediction.unsafe_ptr()), rows, "y_pred")
-    var value = List[Float64](length=1, fill=0.0)
-    var words: List[Int] = [rows]
+    # the library's one R^2 body, float64 (metricsfn/member_score.mojo)
     if call[].weights.rows > 0:
         _dense(call[].weights, MEMBER_F32, "sample_weight", estimator)
         var w_fold = seq_rows_target(call, call[].weights, 1)
         var w_at = Int(w_fold.unsafe_ptr()) if indexed else call[].weights.data
         var shape: List[Int] = [rows if indexed else call[].weights.rows * call[].weights.cols]
         xseq_run_weights_check(shape, rows, w_at)
-        var addresses: List[Int] = [y_at, Int(prediction.unsafe_ptr()), w_at, Int(value.unsafe_ptr())]
-        _ = native_descriptor_call(route.third.call, MR_R2_WEIGHTED, addresses, words, List[Float64]())
+        call[].value = seam_score_r2_weighted(y_at, Int(prediction.unsafe_ptr()), rows, 1, w_at)
         _ = len(w_fold)  # the fold's weights live past the call
     else:
-        var addresses: List[Int] = [y_at, Int(prediction.unsafe_ptr()), Int(value.unsafe_ptr())]
-        _ = native_descriptor_call(route.third.call, MR_R2, addresses, words, List[Float64]())
+        call[].value = seam_score_r2_weighted(y_at, Int(prediction.unsafe_ptr()), rows, 1, 0)
     _ = len(y_fold)  # the fold's targets live past the calls
-    call[].value = value[0]
     _ = prediction^
-    _ = value^
 
 
 def _export(slot: _SlotP, call: _CallP) raises:

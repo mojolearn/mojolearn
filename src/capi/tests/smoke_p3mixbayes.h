@@ -597,9 +597,9 @@ static void p3mb_mixed_refusals(void) {
     EXPECT_TEXT("ValueError: MixedLM: method must be 'nm' (Nelder-Mead, the one optimizer available); got bfgs");
     const char *pk[1] = {"fe_pen"};
     int64_t pkinds[1] = {MOJOLEARN_VALUE_FLOAT};
-    double pnum[1] = {1.0};
-    REFUSED(p3mb_fit(family, state, 1, pk, pkinds, pnum, NULL, NULL), "MixedLM fe_pen");
-    EXPECT_TEXT("ValueError: MixedLM: fe_pen and cov_pen are not available (penalized fits); leave them None");
+    double pnum[1] = {-1.0};
+    REFUSED(p3mb_fit(family, state, 1, pk, pkinds, pnum, NULL, NULL), "MixedLM fe_pen -1");
+    EXPECT_TEXT("ValueError: MixedLM: fe_pen must not be negative");
     OK(mojolearn_member_free(family, state));
     family = -1;
     state = 0;

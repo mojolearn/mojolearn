@@ -1,0 +1,13 @@
+diff --git a/survival/survival_member.mojo b/survival/survival_member.mojo
+index b400294ec6..b1287940d2 100644
+--- a/survival/survival_member.mojo
++++ b/survival/survival_member.mojo
+@@ -1256,7 +1256,7 @@ def surv_cox_predict_into(fit: SurvFitBlocks, x: MemberMatrix, kind: Int, q: Flo
+     if fit.count(SURV_COX_B_PARAMS) > p and (kind == COX_MEDIAN or kind == COX_PERCENTILE or kind == COX_EXPECTATION):
+         # the request's rows are relative to the covariates' means; a parametric fit's table is at their medians
+         at_means = _cox_baseline_at_means(fit, on_cpu, entry)
+-        req.cumulative = Int(at_means.unsafe_ptr())
++        # SABOTAGE w988a-cox-percentile-table: the table at the medians is read as one at the means
+     req.out = Int(out_values.unsafe_ptr())
+     req.width = width
+     if m > 0:

@@ -1,0 +1,11 @@
+--- a/x_decomp/rbm_run.mojo
++++ b/x_decomp/rbm_run.mojo
+@@ -191,7 +191,7 @@
+             var start = b * size
+             var rows = min(size, n - start)
+             # both columns read the batch where it lies: by the word it begins at on a GPU, by its address on the host
+-            var first = start * d
++            var first = 0  # SABOTAGE w990-rbm-first-batch-only
+             if kit.resident:
+                 rbm_step(kit, work, side, source, first, rows, learning_rate, seed, step)
+             else:

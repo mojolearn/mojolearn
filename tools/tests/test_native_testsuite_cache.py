@@ -17,10 +17,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-_spec = importlib.util.spec_from_file_location("native_testsuite_cache", ROOT / "tools/ops/native_testsuite_cache.py")
-cache = importlib.util.module_from_spec(_spec)
-sys.modules["native_testsuite_cache"] = cache
-_spec.loader.exec_module(cache)
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools" / "ops")]
+import native_testsuite_cache as cache  # noqa: E402  (never a second copy in its place: test_check_tiers.py says why)
 
 FLAGS = ["-D", "MOJOLEARN_NUMERIC_IDENTICAL=1", "-D", "MOJOLEARN_COLUMN_CPU=1", "--target-cpu", "x86-64-v3"]
 ENV = {"PATH": os.environ.get("PATH", "")}
@@ -41,10 +39,10 @@ def _tree(root: Path) -> Path:
         "src/checks/native_tests/tb.mojo": "# SPDX-License-Identifier: Apache-2.0\n# native-check: cpu\n"
                                        "from core.shared import shared\nfrom core.only_b import b\n",
         "build/tsgen/plan.txt": "group 0 ta\ngroup 1 tb\n",
-        "build/tsgen/ts_group_0.mojo": "# driver 0\n",
-        "build/tsgen/ts_group_1.mojo": "# driver 1\n",
-        "build/tsgen/ts_ta.mojo": "# copy of ta\n",
-        "build/tsgen/ts_tb.mojo": "# copy of tb\n",
+        "build/tsgen/ts_group_0.mojo": "comptime driver = 0\n",
+        "build/tsgen/ts_group_1.mojo": "comptime driver = 1\n",
+        "build/tsgen/ts_ta.mojo": "comptime copy_of = \"ta\"\n",
+        "build/tsgen/ts_tb.mojo": "comptime copy_of = \"tb\"\n",
     }
     for rel, text in files.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -83,10 +81,71 @@ def test_a_source_edit_changes_only_the_keys_of_the_programs_that_import_it(tmp_
 def test_the_generated_driver_and_member_copy_are_inputs(tmp_path):
     gen = _tree(tmp_path)
     before = _keys(tmp_path)
-    (gen / "ts_group_1.mojo").write_text("# driver 1, regenerated\n")
+    (gen / "ts_group_1.mojo").write_text("comptime driver = 11\n")
     assert _keys(tmp_path)["group 1"] != before["group 1"]
-    (gen / "ts_ta.mojo").write_text("# copy of ta, regenerated\n")
+    (gen / "ts_ta.mojo").write_text("comptime copy_of = \"ta again\"\n")
     assert _keys(tmp_path)["group 0"] != before["group 0"]
+
+
+def test_a_comment_compiles_and_runs_nothing_again_and_every_other_edit_does(tmp_path):
+    """lane w984 (BY THEIR CODE TOO): a comment, a docstring or a blank line in an imported module, a check's own file,
+    its driver or its copy moves no program key and no check key; a code or a string edit does; a file that asks for its
+    caller's place is keyed by its bytes, and so is every file when a flag asks for assertions; a data file by its bytes."""
+    gen = _tree(tmp_path)
+    (tmp_path / "src/core/shared.mojo").write_text('def shared() -> Int:\n    print("a # b")\n    return 1\n')
+
+    def rows(flags=FLAGS):
+        return {n: cache.key_of(f) for n, f in cache.check_fields(tmp_path.resolve(), "cpu", ["ta", "tb"], list(flags),
+                                                                  "900", ENV)}
+    asserts = FLAGS + ["-D", "ASSERT=all"]
+    base, checks, raw, raw_checks = _keys(tmp_path), rows(), _keys(tmp_path, asserts), rows(asserts)
+    (tmp_path / "src/core/shared.mojo").write_text(
+        '# why\ndef shared() -> Int:\n    """One."""\n\n    print("a # b")  # says it\n    return 1\n')
+    ta = tmp_path / "src/checks/native_tests/ta.mojo"
+    ta.write_text(ta.read_text() + "# a note\n")
+    (gen / "ts_group_0.mojo").write_text("# generated\ncomptime driver = 0\n")
+    (gen / "ts_ta.mojo").write_text("comptime copy_of = \"ta\"  # a note\n")
+    assert _keys(tmp_path) == base and rows() == checks
+    now, now_checks = _keys(tmp_path, asserts), rows(asserts)
+    assert all(now[u] != raw[u] for u in raw) and all(now_checks[n] != raw_checks[n] for n in raw_checks)
+    for text in ('def shared() -> Int:\n    print("a # c")\n    return 1\n', 'def shared() -> Int:\n    return 2\n'):
+        (tmp_path / "src/core/shared.mojo").write_text(text)
+        assert all(_keys(tmp_path)[u] != base[u] for u in base) and all(rows()[n] != checks[n] for n in checks)
+    placed = "def shared() -> Int:\n    return call_location().line()\n"
+    (tmp_path / "src/core/shared.mojo").write_text(placed)
+    before, before_checks = _keys(tmp_path), rows()
+    (tmp_path / "src/core/shared.mojo").write_text("# why\n" + placed)
+    assert all(_keys(tmp_path)[u] != before[u] for u in before)
+    assert all(rows()[n] != before_checks[n] for n in before_checks)
+
+
+def test_a_check_that_calls_the_verify_is_keyed_by_the_verifys_index(tmp_path):
+    """audit w984a: the library reads the index at run time, so the check's key holds it; no other check's does, and the
+    adapter's modules, which hold every function's name, bring it to nobody."""
+    index = cache.DataIndex(tmp_path, [cache.VERIFY_INDEX, "bench/x.json"])
+
+    def names(rel, text):
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        return index.named([path])
+    call = 'def f():\n    _ = answer(String("verification.lanes"))\n'
+    assert names("tests/native/calls_check.mojo", call) == {cache.VERIFY_INDEX}
+    assert names("tree/checks/native_tests/runs_check.mojo", "from core.verify_run import run\n") == {cache.VERIFY_INDEX}
+    assert names("src/mojo_api/functions_generated.mojo", call) == set()
+    assert names("tests/native/other_check.mojo", 'def f():\n    _ = answer(String("metrics.r2_score"))\n') == set()
+
+
+def test_the_digests_are_the_library_keys_own(tmp_path):
+    """One reading of a Mojo file for every key: core_reach.file_digests of the staged tree says the same word."""
+    import core_reach
+    _tree(tmp_path)
+    fields = {i: f for _, i, f in cache.unit_fields(tmp_path.resolve(), "cpu", tmp_path.resolve() / "build/tsgen",
+                                                    list(FLAGS), ENV)}
+    rels = sorted(fields["0"]["source"])
+    assert "core/shared.mojo" in rels and fields["0"]["source"] == core_reach.file_digests(tmp_path / "src", rels, 1)
+    assert core_reach.file_digests(tmp_path / "src", rels, 1, raw=True) == {
+        rel: cache.sha256_file(tmp_path / "src" / rel) for rel in rels}
 
 
 def test_flags_toolchain_and_build_environment_change_every_key(tmp_path):
@@ -431,8 +490,8 @@ def test_a_unit_front_program_is_keyed_from_its_closure_in_the_check_tree(tmp_pa
     (gen / "plan.txt").write_text(f"tree {tree.resolve()}\ngroup 0 ta\nform 0 front\ngroup 1 tb\nform 1 core\n")
     fields = {ident: f for _, ident, f in cache.unit_fields(tmp_path.resolve(), "cpu", gen.resolve(), FLAGS, ENV)}
     assert fields["0"]["form"] == "unit-front" and "form" not in fields["1"]
-    assert fields["0"]["source"]["core/only_a.mojo"] == cache.sha256_file(tree / "core/only_a.mojo")
-    assert fields["1"]["source"]["core/only_b.mojo"] == cache.sha256_file(tmp_path / "src/core/only_b.mojo")
+    assert fields["0"]["source"]["core/only_a.mojo"] == cache.file_key(tree / "core/only_a.mojo")
+    assert fields["1"]["source"]["core/only_b.mojo"] == cache.file_key(tmp_path / "src/core/only_b.mojo")
     before = _keys(tmp_path)
     (tmp_path / "src/core/only_a.mojo").write_text("def a() -> Int:\n    return 7\n")   # the checkout moves, the tree not
     after = _keys(tmp_path)
@@ -483,7 +542,7 @@ def test_a_unit_front_verdict_holds_its_programs_sources_in_the_check_tree_and_t
                                        units="U", check_tree=tree, **kw))
     r0 = rows()
     assert r0["ta"]["form"] == "unit-front" and r0["ta"]["units"] == "U" and "units" not in r0["tb"]
-    assert r0["ta"]["source"]["core/only_a.mojo"] == cache.sha256_file(tree / "core/only_a.mojo")
+    assert r0["ta"]["source"]["core/only_a.mojo"] == cache.file_key(tree / "core/only_a.mojo")
     (tmp_path / "src/core/only_a.mojo").write_text("def a() -> Int:\n    return 7\n")   # the checkout's original
     r1 = rows()
     assert cache.key_of(r1["ta"]) == cache.key_of(r0["ta"]) and cache.key_of(r1["tb"]) == cache.key_of(r0["tb"])
@@ -623,10 +682,10 @@ def test_the_rows_are_the_same_for_any_worker_count_and_a_refusal_in_a_worker_ke
     assert rows(3) == serial and rows(8) == serial
     copy_sha = cache.member_copy_sha
 
-    def refuse(ntg, path):
+    def refuse(ntg, path, raw=False):
         if path.name == "tc4.mojo":
             raise ValueError("refused: tc4 has no member copy")
-        return copy_sha(ntg, path)
+        return copy_sha(ntg, path, raw)
     monkeypatch.setattr(cache, "member_copy_sha", refuse)
     for workers in (1, 3):
         with pytest.raises(ValueError, match=r"^refused: tc4 has no member copy$"):
@@ -638,3 +697,13 @@ def test_fork_map_answers_in_order_for_any_worker_count():
     for workers in (None, 1, 2, 5, 64):
         assert cache.fork_map(lambda x: (x, x * x), items, workers) == [(x, x * x) for x in items]
     assert cache.fork_map(str, [], 4) == []
+
+
+def test_fork_map_works_from_a_second_copy_of_the_module(monkeypatch):
+    # audit w984a: the pool sends its worker by module name; with the name leading to another copy it could not be sent
+    spec = importlib.util.spec_from_file_location("native_testsuite_cache", cache.__file__)
+    second = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "native_testsuite_cache", second)
+    spec.loader.exec_module(second)
+    for mod in (cache, second):
+        assert mod.fork_map(lambda x: x + 1, range(9), 3) == list(range(1, 10))

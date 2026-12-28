@@ -677,25 +677,79 @@ struct ClsDnbParams(ImplicitlyCopyable, Movable):
     var bias: Int
 
 
-def cls_dnb_params(mut program: ClsProgram, kind: Int, c: ClsCounts, alpha: Float64, norm: Bool) -> ClsDnbParams:
+#: naive_bayes/nb.mojo `nb_unsmoothed_unit` and its three forms (the same numbers there)
+comptime CLS_OP_NB_UNSMOOTHED = 34
+comptime NB_UNSMOOTHED_SCORE = 0
+comptime NB_UNSMOOTHED_COUNTS = 1
+comptime NB_UNSMOOTHED_EVIDENCE = 2
+
+
+def cls_alpha(alpha: Float64) -> Float64:
+    """The smoothing a discrete naive Bayes program reads: `alpha`, or 0 for
+    one below the smallest normal float32, which every unit reads as 0. 0:
+    the log probabilities may be infinite and the scores are
+    `cls_unsmoothed_score_program`'s."""
+    return 0.0 if alpha < 1.1754943508222875e-38 else alpha
+
+
+def cls_unsmoothed_score_program(mut program: ClsProgram, kind: Int, xo_in: Int, n: Int, d: Int, K: Int, want: Int,
+                                 p64: Bool, has_threshold: Bool, threshold: Float64) -> ClsScore:
+    """`cls_score_program` of MultinomialNB, BernoulliNB and ComplementNB
+    fitted with alpha = 0: a term with a zero factor is no term, so no
+    infinite log probability meets a zero (`nb_unsmoothed_unit`). Buffer
+    records, in order: X (when `xo_in` is CLS_NONE), feature_log_prob_
+    (K * d), then BernoulliNB's logs of the absences (`_w`, K * d), then
+    class_log_prior_ (K; ComplementNB: with one class only)."""
+    var xo = xo_in
+    if xo == CLS_NONE:
+        xo = cls_buffer(program, n * d)
+    var jll = program.work(n * K) if want != 0 else program.alloc(n * K)
+    var a = cls_buffer(program, K * d)
+    var w = cls_buffer(program, K * d) if kind == CLS_KIND_BNB else CLS_NONE
+    var b = cls_buffer(program, K) if kind != CLS_KIND_CNB or K == 1 else CLS_NONE
+    var thr = cls_scalar(program, threshold) if kind == CLS_KIND_BNB and has_threshold else CLS_NONE
+    var words: List[Int] = [xo, NB_UNSMOOTHED_SCORE, d, K, a, jll, kind, b, w, thr]
+    program.stage(CLS_OP_NB_UNSMOOTHED, n * K, words)
+    var scores = jll
+    if kind == CLS_KIND_CNB and want != 0:
+        scores = program.work(n * K)
+        var shared: List[Int] = [jll, NB_UNSMOOTHED_EVIDENCE, K, K, CLS_NONE, scores]
+        program.stage(CLS_OP_NB_UNSMOOTHED, n * K, shared)
+    return cls_tail_stages(program, n, d, K, scores, want, p64, False, CLS_NONE)
+
+
+def cls_any_unsmoothed(alphas: List[Float64]) -> Bool:
+    """Some smoothing of a fit is 0 (`cls_alpha`): its log probabilities may be infinite."""
+    for i in range(len(alphas)):  # driver-loop: over the smoothings given (one, or one a feature)
+        if cls_alpha(alphas[i]) == 0.0:
+            return True
+    return False
+
+
+def cls_dnb_params(mut program: ClsProgram, kind: Int, c: ClsCounts, alphas: List[Float64], norm: Bool) -> ClsDnbParams:
     """The subclass's `_params` stage over the counts `c` (`norm`:
-    ComplementNB's)."""
+    ComplementNB's). `alphas`: the smoothing of every feature (one value), or
+    one a feature (d of them)."""
     var K = c.K
     var d = c.d
-    var a = cls_scalar(program, alpha)
+    var each = 1 if len(alphas) > 1 else 0
+    var smoothing = List[Float64](capacity=len(alphas))
+    for i in range(len(alphas)):  # driver-loop: over the smoothings given (one, or one a feature)
+        smoothing.append(cls_alpha(alphas[i]))
+    var a = program.put_list(smoothing)
     var flp = program.alloc(K * d)
     var w = CLS_NONE
     var bias = CLS_NONE
     if kind == CLS_KIND_MNB:
-        var words: List[Int] = [c.fc, K, d, a, flp]
+        var words: List[Int] = [c.fc, K, d, a, flp, each]
         program.stage(CLS_OP_MNB_PARAMS, K, words)
     elif kind == CLS_KIND_BNB:
         w = program.alloc(K * d)
         bias = program.alloc(K)
-        var words: List[Int] = [c.fc, c.cnt, K, d, a, c.clp, flp, w, bias]
+        var words: List[Int] = [c.fc, c.cnt, K, d, a, c.clp, flp, w, bias, each, 1 if cls_any_unsmoothed(alphas) else 0]
         program.stage(CLS_OP_BNB_PARAMS, K, words)
     else:
-        var words: List[Int] = [c.fc, K, d, a, 1 if norm else 0, flp]
+        var words: List[Int] = [c.fc, K, d, a, 1 if norm else 0, flp, each]
         program.stage(CLS_OP_CNB_PARAMS, K, words)
     return ClsDnbParams(flp, w, bias)
 
@@ -1023,11 +1077,15 @@ def cls_lda_svd_program(mut program: ClsProgram, mode: ClsDaMode, n: Int, d: Int
 
 
 def cls_lda_cov_program(mut program: ClsProgram, mode: ClsDaMode, n: Int, d: Int, K: Int, eigen: Bool,
-                        has_shrinkage: Bool, shrinkage: Float64, priors_given: List[Float64]) -> ClsLdaFit:
+                        has_shrinkage: Bool, shrinkage: Float64, priors_given: List[Float64],
+                        given: Bool = False) -> ClsLdaFit:
     """LinearDiscriminantAnalysis.fit, solver 'lsqr' or 'eigen'
     (`_fit_cov_solver`). Buffer records, in order: X (n * d float32), the
     class codes (n int32) and, with `eigen`, n zero float32 words (the
-    one-class code vector of the total covariance)."""
+    one-class code vector of the total covariance). `given` (a
+    covariance_estimator, fitted by the caller; `has_shrinkage` False): the
+    third record is its K class covariances (K * d * d float32) and, with
+    `eigen`, after them its covariance of every row (d * d)."""
     var xo = cls_buffer(program, n * d)
     var yo = cls_codes(program, n)
     var cnt = program.alloc(K)
@@ -1038,14 +1096,19 @@ def cls_lda_cov_program(mut program: ClsProgram, mode: ClsDaMode, n: Int, d: Int
     cls_da_stats(program, mode, xo, n, d, yo, K, cnt, mean, var_, CLS_NONE, -2)
     _cls_lda_prep(program, priors_given, cnt, mean, K, d, n, priors, xbar)
     var tot = CLS_NONE
-    if eigen:
-        var y0 = cls_buffer(program, n)
-        var c1 = program.alloc(1)
-        var m1 = program.alloc(d)
-        var v1 = program.alloc(d) if has_shrinkage else CLS_NONE
-        cls_da_stats(program, mode, xo, n, d, y0, 1, c1, m1, v1, CLS_NONE, -2)
-        tot = cls_da_cov(program, mode, xo, n, d, y0, 1, m1, v1, c1, has_shrinkage, shrinkage)
-    var cov = cls_da_cov(program, mode, xo, n, d, yo, K, mean, var_, cnt, has_shrinkage, shrinkage)
+    var cov = CLS_NONE
+    if given:
+        cov = cls_buffer(program, (K + 1 if eigen else K) * d * d)
+        tot = cov + K * d * d if eigen else CLS_NONE
+    else:
+        if eigen:
+            var y0 = cls_buffer(program, n)
+            var c1 = program.alloc(1)
+            var m1 = program.alloc(d)
+            var v1 = program.alloc(d) if has_shrinkage else CLS_NONE
+            cls_da_stats(program, mode, xo, n, d, y0, 1, c1, m1, v1, CLS_NONE, -2)
+            tot = cls_da_cov(program, mode, xo, n, d, y0, 1, m1, v1, c1, has_shrinkage, shrinkage)
+        cov = cls_da_cov(program, mode, xo, n, d, yo, K, mean, var_, cnt, has_shrinkage, shrinkage)
     var sw = program.alloc(d * d)
     var pool: List[Int] = [cov, K, d, priors, sw, CLS_NONE, CLS_NONE]
     program.stage(CLS_OP_DA_POOL, d * d, pool)
@@ -1159,10 +1222,13 @@ struct ClsQdaFit(ImplicitlyCopyable, Movable):
 
 def cls_qda_fit_program(mut program: ClsProgram, mode: ClsDaMode, n: Int, d: Int, K: Int, eigen: Bool,
                         reg_param: Float64, has_shrinkage: Bool, shrinkage: Float64, priors_given: List[Float64],
-                        store_covariance: Bool) -> ClsQdaFit:
+                        store_covariance: Bool, given: Bool = False) -> ClsQdaFit:
     """QuadraticDiscriminantAnalysis.fit. Buffer records, in order: X
     (n * d float32), the class codes (n int32). `reg_param` is read by
-    solver 'svd' only; `priors_given`: the checked `priors` (empty: None)."""
+    solver 'svd' only; `priors_given`: the checked `priors` (empty: None).
+    `given` (solver 'eigen' with a covariance_estimator, fitted by the caller;
+    `has_shrinkage` False): the third record is its K class covariances
+    (K * d * d float32), copied where the eigensolver overwrites them."""
     var xo = cls_buffer(program, n * d)
     var yo = cls_codes(program, n)
     var cnt = program.alloc(K)
@@ -1186,7 +1252,14 @@ def cls_qda_fit_program(mut program: ClsProgram, mode: ClsDaMode, n: Int, d: Int
         gofs = program.put_list(priors_given)
     var prep: List[Int] = [cnt, mean, K, d, n, priors, xbar, gflag, gofs]
     program.stage(CLS_OP_LDA_PREP, 1, prep)
-    cls_qda_cov(program, mode, xo, n, d, yo, K, mean, cnt, cov)
+    if given:
+        var fitted = cls_buffer(program, K * d * d)
+        var unit = cls_scalar(program, 1.0)
+        for k in range(K):  # driver-loop: one pooled covariance copy per class (class count)
+            var take: List[Int] = [fitted + k * d * d, 1, d, unit, cov + k * d * d, CLS_NONE, CLS_NONE]
+            program.stage(CLS_OP_DA_POOL, d * d, take)
+    else:
+        cls_qda_cov(program, mode, xo, n, d, yo, K, mean, cnt, cov)
     if has_shrinkage:
         var so = cls_scalar(program, shrinkage)
         var scratch = program.alloc(K)
@@ -1535,7 +1608,14 @@ def cls_cat_table_program(mut program: ClsProgram, n: Int, d: Int, K: Int, label
         nlist.append(Float64(ncat[j]))
     var no = program.put_list(nlist)
     var co = cls_buffer(program, K)
-    var a = cls_scalar(program, alpha)
+    var smoothing = cls_alpha(alpha)
+    var a = cls_scalar(program, smoothing)
+    if smoothing == 0.0:
+        # a class with no rows (a partial_fit's): its logs are log 0 - log 1, never log 0 - log 0
+        var held = program.work(K)
+        var some: List[Int] = [co, NB_UNSMOOTHED_COUNTS, 1, K, CLS_NONE, held]
+        program.stage(CLS_OP_NB_UNSMOOTHED, K, some)
+        co = held
     var wq = cls_buffer(program, max(n, 1)) if weighted else CLS_NONE
     var words = d * K * cmax
     var cc = program.alloc(words)

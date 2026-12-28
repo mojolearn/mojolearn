@@ -46,7 +46,7 @@ from core.member_abi import (
     MEMBER_X_AS_GIVEN, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
 from core.member_admit_words import member_value_error_finite
 from core.member_device_io import member_handoff_route
 from core.member_family_dummy import (
@@ -571,8 +571,13 @@ def _dummy_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
             handed = MEMBER_DEVICE_X_PREDICT if member_handoff_route(call[].route) else 0
         if call[].state == 0:
             return _CAN_CLASSIFIER | _CAN_REGRESSOR | handed
-        return handed | (_CAN_CLASSIFIER if _Slot(
-            unsafe_from_address=_STORE.lookup(call[].state))[].classifier() else _CAN_REGRESSOR)
+        var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+        if not held[].classifier():
+            return handed | _CAN_REGRESSOR
+        # the drawing strategies: a row's draw is its number in the call (THE DRAWS), so copies of X stacked in one call
+        # are not the copies' answers
+        var drawn = held[].strategy() == _STRATIFIED or held[].strategy() == _UNIFORM
+        return handed | _CAN_CLASSIFIER | (MEMBER_ROWS_TOGETHER if drawn else 0)
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0

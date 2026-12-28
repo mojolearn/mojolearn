@@ -59,11 +59,11 @@ from core.fn_f5_shared import (
 )
 from pkpd.pkpd_api import PkpdDriver, PkpdSimRequest
 from pkpd.door_run import (
-    pk_pack_records, pk_subject_changes, pk_rows_fill, pk_rows_copy, pk_catalogue_params, pk_catalogue_matrices,
+    pk_subject_changes, pk_rows_fill, pk_rows_copy, pk_catalogue_params, pk_catalogue_matrices,
     pk_reorder3, pk_rate_rows, pk_pack_subjects, PK_CAT_NONE, PK_CAT_ONE, PK_CAT_ONE_ORAL, PK_CAT_TWO, PK_CAT_TWO_ORAL,
 )
 from pkpd.codes import (
-    PK_NMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS, PK_REC_F, PK_REC_I,
+    PK_NMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS,
     PK_ERR_RECORD, PK_ERR_RATE, PK_ERR_DEGENERATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_SMALL, PK_ERR_NONFINITE, PK_ERR_SS,
     PK_ERR_QUEUE, PK_ERR_SINGULAR, PK_ERR_SS2_LAG, PK_ROUTE_IV, PK_ROUTE_ORAL, PK3_PARAMS, PK_TERM_MM, PK_TERM_IDR,
     PK_TERM_TMDD, PK_TERM_ZERO, PK_TERM_TRANSIT, PK_TERM_WORDS, PK_TERMS_MAX, pk_term_params,
@@ -349,7 +349,8 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
             raise Error("ValueError: simulate: model must be 'three_compartment', 'linear', 'one_compartment', "
                         + "'one_compartment_oral', 'two_compartment', 'two_compartment_oral' or "
                         + "'three_compartment_oral'")
-    # the records (the door's order of the columns' refusals), then ONE pass over them (pk_pack_records)
+    # the records (the door's order of the columns' refusals): the request names the columns, and the library's own
+    # column lays the records out (pkpd/records.mojo)
     _column(a, q, 1, rows, "amt")
     _column(a, q, 5, rows, "rate")
     _column(a, q, 6, rows, "ii")
@@ -357,11 +358,8 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
     _column(a, q, 4, rows, "cmt")
     _column(a, q, 7, rows, "ss")
     _column(a, q, 8, rows, "addl")
-    var rf = List[Float32](length=max(rows * PK_REC_F, 1), fill=Float32(0))
-    var ri = List[Int32](length=max(rows * PK_REC_I, 1), fill=Int32(0))
-    pk_pack_records(Int(rf.unsafe_ptr()), Int(ri.unsafe_ptr()), a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=5], a[unsafe_offset=6], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=7], a[unsafe_offset=8], rows)
-    _ = len(rf)
-    _ = len(ri)
+    var columns_f: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=5], a[unsafe_offset=6]]
+    var columns_i: List[Int] = [a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=7], a[unsafe_offset=8]]
     # the subjects (NONMEM: a new one wherever ID changes)
     var offsets = List[Int32]()
     offsets.append(Int32(0))
@@ -525,14 +523,14 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
     var fields = List[ResultArray]()
     fields.append(f5_field("amounts", MEMBER_F32, [rows, n], True))
     var stats = List[Int32](length=max(s * PK_STAT_WORDS, 1), fill=Int32(0))
-    var request = PkpdSimRequest(Int(rf.unsafe_ptr()), Int(ri.unsafe_ptr()), Int(offsets.unsafe_ptr()),
+    var request = PkpdSimRequest(Int(columns_f.unsafe_ptr()), Int(columns_i.unsafe_ptr()), Int(offsets.unsafe_ptr()),
                                  Int(prm.unsafe_ptr()), Int(dmod.unsafe_ptr()), Int(x0.unsafe_ptr()),
                                  Int(spec.unsafe_ptr()), f5_addr(fields[0]), Int(stats.unsafe_ptr()), method, route, n,
                                  s, rows, nparams, 1 if dense else 0, max_steps, max_ss_iter, rtol, atol, max_step,
                                  first_step, ss_rtol, ss_atol)
     var failed = driver.sim(request)
-    _ = len(rf)
-    _ = len(ri)
+    _ = len(columns_f)
+    _ = len(columns_i)
     _ = len(prm)
     _ = len(dmod)
     _ = len(x0)

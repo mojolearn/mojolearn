@@ -432,7 +432,7 @@ def test_an_isolated_edit_runs_only_the_checks_that_opened_the_library_it_rebuil
     assert rows[("native", "unknown")]["key"] == K1
     # alpha moves: both run; the check's own program moves (another rest): it runs whatever it opened
     assert VT.opened_same(table, specs, dict(after, alpha="0" * 64)) == set()
-    moved = dict(specs, **{("native", "in_alpha"): VT.bytes_spec("*units", B2)})
+    moved = {**specs, ("native", "in_alpha"): VT.bytes_spec("*units", B2)}
     assert ("native", "in_alpha") not in VT.opened_same(table, moved, after)
 
 

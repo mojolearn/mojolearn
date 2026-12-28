@@ -1,0 +1,13 @@
+diff --git a/statespace/structural.mojo b/statespace/structural.mojo
+--- a/statespace/structural.mojo
++++ b/statespace/structural.mojo
+@@ -567,7 +567,8 @@
+             elif fe == UC_FAIL or g[unsafe_offset=j] == UC_FAIL:
+                 g[unsafe_offset=j] = Float32(0.0)
+             else:
+-                g[unsafe_offset=j] = sdiv(ssub(g[unsafe_offset=j], fe), Float32(2.0) * UC_GRAD_STEP)
++                # SABOTAGE w989-uc-gradient-sign (lane w989): the central difference reversed (both columns)
++                g[unsafe_offset=j] = sdiv(ssub(fe, g[unsafe_offset=j]), Float32(2.0) * UC_GRAD_STEP)
+         if f == UC_FAIL or it >= maxiter:
+             return (it, False)
+         # the last step's pair: s = th - to, y = g - go

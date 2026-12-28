@@ -3623,8 +3623,8 @@ def check_wave1_method(e, m, w):
             problem(w, "%s takes true" % key)
     if "csr_answer" in m and (m["csr_answer"] is not True or not isinstance(m.get("output"), str)
                               or not OUTPUT_RE.match(m["output"]) or not OUTPUT_RE.match(m["output"]).group(2)
-                              or "X" not in ins or "sparse" in m):
-        problem(w, "csr_answer takes true, on a method of X whose one rows \"output\" the model's settings may make a "
+                              or ("X" not in ins and "y" not in ins) or "sparse" in m):
+        problem(w, "csr_answer takes true, on a method of X or y whose one rows \"output\" the model's settings may make a "
                    "CSR matrix (a method whose sparse X alone does says \"sparse\")")
     if "python_flags" in m:
         pf = m["python_flags"]

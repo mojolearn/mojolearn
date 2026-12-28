@@ -46,6 +46,7 @@ from resample.resample_impl import resample_store_indices
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from resample.host.drawn_rows_host import host_drawn_rows
 from resample.host.resample_host import host_resample_indices
 from resample.mojolearn_resample_host_run import (
     _f32_ptr,
@@ -58,7 +59,7 @@ from resample.mojolearn_resample_host_run import (
 )
 
 comptime RESAMPLE_NATIVE_ABI_NAME = "mojolearn.resample.v1"
-comptime RESAMPLE_NATIVE_OPERATION_COUNT = 11  # op 9: the resident store slot (lane doors-device); 10: a lent slot (w923)
+comptime RESAMPLE_NATIVE_OPERATION_COUNT = 12  # op 9: the resident store slot (lane doors-device); 10: a lent slot (w923); 11: drawn rows
 
 
 def _resample_bootstrap(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -268,6 +269,25 @@ def _resample_rows(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     return 1
 
 
+def _drawn_rows(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+    """Operation 11 on the host image: operation 8 of rows drawn by weights or by classes
+    (resample/host/drawn_rows_host.mojo). Returns 1."""
+    var k = (len(a) - 2) // 2
+    if k < 1 or len(a) != 2 * k + 2 or len(p) != 5 + 2 * k or len(f) != 0:
+        raise Error("resample: drawn rows addrs must hold idx, the weights or codes and a source and an output per array,"
+                    + " params n, n_samples, mode, seed, classes and two words per array")
+    var count = p[1]
+    var idx = host_drawn_rows(p[0], count, p[2], UInt64(p[3]), p[4], a[1])
+    if a[0] != 0:
+        resample_store_indices(i32_ptr(a[0]), idx, count)
+    for j in range(k):  # driver-loop: over the arrays passed to resample (a handful), each gathered in parallel
+        var w = p[5 + 2 * j]
+        if w > 0:
+            _host_take_rows(a[2 + 2 * j], 4 * w, p[0], idx, count, a[3 + 2 * j])
+    _ = idx^
+    return 1
+
+
 def _resample_monte_carlo(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     if len(a) != 3:
         raise Error(
@@ -326,6 +346,8 @@ def resample_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
         # the lent slot (resample/resample_native.mojo op 10, lane w923): one table, one operation count on both images;
         # the host image is lent no device array, so the operation is refused in words, never served
         raise Error("resample native ABI: the lent slot is the device image's (a CPU library is lent no device array)")
+    if op == 11:
+        return _drawn_rows(a, p, f)
     raise Error("resample native ABI: unknown operation")
 
 

@@ -1,0 +1,17 @@
+diff --git a/preprocessing/host/scaler_oracle.mojo b/preprocessing/host/scaler_oracle.mojo
+--- a/preprocessing/host/scaler_oracle.mojo
++++ b/preprocessing/host/scaler_oracle.mojo
+@@ -167,5 +167,5 @@
+             if var_value != Float32(0.0):
+                 scale = ftz(portable_sqrtf(var_value))
+             out[d + c] = var_value
+-            out[2 * d + c] = scale
++            out[2 * d + c] = scale * Float32(2.0)  # SABOTAGE w985-scaler-state-host: the fitted scale_ doubled, the CPU column
+     return out^
+@@ -265,5 +265,5 @@
+         out[column] = data_min
+         out[d + column] = data_max
+         out[2 * d + column] = data_range
+-        out[3 * d + column] = scale
++        out[3 * d + column] = scale * Float32(2.0)  # SABOTAGE w985-scaler-state-host: the fitted scale_ doubled, the CPU column
+         out[4 * d + column] = offset

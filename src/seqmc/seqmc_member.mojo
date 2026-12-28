@@ -23,7 +23,7 @@ MEMBER_OP_NEW words (core/schema/seqmc.json; float64 each):
     Gaussian), [5] n_features, [6] n_features given, [7] algorithm (1 viterbi, 2 map, 3 another value), [8] seed,
     [9] n_iter, [10] tol, [11] params bits, [12] init_params bits (seqmc/hmm_em.mojo HMM_P_*), [13] spherical,
     [14] min_covar, [15] means_prior, [16] means_weight, [17] covars_prior, [18] covars_weight.
-  ParticleFilter (8 + the model): [0] 2, [1] N, [2] resampling (0 systematic, 1 stratified), [3] ESSrmin,
+  ParticleFilter (8 + the model): [0] 2, [1] N, [2] resampling (0 systematic, 1 stratified, 2 qmc=True), [3] ESSrmin,
     [4] auxiliary, [5] seed, [6] the model's kind (-1 none), [7] its word count S, then its S words, then for a
     UserStateSpace the byte counts of its two program paths and their bytes (seqmc/seqmc_schema.mojo).
   LinearGauss (6): [1] sigmaX [2] sigmaY [3] rho [4] sigma0 [5] sigma0 given. MVLinearGauss (19 + data): matrix_words
@@ -85,12 +85,12 @@ from seqmc.arith import ml, sb, dv
 from seqmc.hmm import EMIT_CATEGORICAL, EMIT_GAUSSIAN
 from seqmc.hmm_em import HMM_P_START, HMM_P_TRANS, HMM_P_EMIT, HMM_P_COVARS
 from seqmc.hmm_run import RUN_HMM_FIT, RUN_HMM_POSTERIOR, RUN_HMM_VITERBI, HMM_OUT_ITER, HMM_OUT_CONVERGED, HMM_OUT_WORDS, tasks_for
-from seqmc.pf import SEQ_PF_DIM, OBS_LINEAR, OBS_SV, OBS_BEARING, OBS_USER
+from seqmc.pf import SEQ_PF_DIM, OBS_LINEAR, OBS_SV, OBS_BEARING, OBS_USER, RESAMPLE_QMC
 from seqmc.pf_run import RUN_PF_FILTER, PM_C, PM_F, PM_COVX, PM_MU0, PM_COV0, PM_G, PM_COVY, PM_SX, PM_SY, PM_WORDS
 from seqmc.seqmc_schema import (
     SEQMC_KIND_CATEGORICAL, SEQMC_KIND_GAUSSIAN, SEQMC_KIND_FILTER, SEQMC_KIND_LINEAR_GAUSS, SEQMC_KIND_MV_LINEAR_GAUSS,
     SEQMC_KIND_STOCH_VOL, SEQMC_KIND_BEARINGS, SEQMC_KIND_USER, SEQMC_PF_WORDS, SEQMC_PF_MODEL_TEXT,
-    SEQMC_PF_MODEL_KIND_WORD, SEQMC_PF_MODEL_COUNT_WORD,
+    SEQMC_PF_MODEL_KIND_WORD, SEQMC_PF_MODEL_COUNT_WORD, SEQMC_PF_QMC,
 )
 from core.seqmc_pf_words import SEQMC_PF_STORE_HISTORY_WORD  # task T17
 from usermodel.lower import um_lower_file, um_plan_header
@@ -1110,6 +1110,7 @@ def _filter_model(w: List[Float64]) raises -> SeqModel:
 def seqmc_pf_filter(slot: _SlotPtr, call: _CallPtr) raises:
     """ParticleFilter.filter(data) (the door's `seqmc_pf_filter` after its parameter reads, which the schema made at
     the fit stage in its order and words): the model, the data, RUN, the results as float64 / int64 blocks."""
+    comptime assert SEQMC_PF_QMC == RESAMPLE_QMC, "ParticleFilter's qmc word is the filter's scheme"
     var who = String("ParticleFilter")
     ref w = slot[].words
     var n = Int(w[1])

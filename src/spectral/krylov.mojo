@@ -251,6 +251,10 @@ trait KrylovOps:
         """The first `count` words of buffer src to host address `dst`, at one wait."""
         ...
 
+    def place(self, b: Int, at: Int) -> Int:
+        """The address of word `at` of buffer b on the ops' column, for a step another run makes on the same queue."""
+        ...
+
     def schur(mut self, n: Int, h: List[Float32], mut t: List[Float32], mut z: List[Float32]) raises:
         """The real Schur form h = z t z^T of a small n x n matrix (row major)."""
         ...
@@ -842,7 +846,21 @@ def eigs_solve[O: KrylovOps](
 ) raises -> LanczosStatus:
     """The k wanted eigenvalues of A (n x n, of norm at most 1; k + 1 < ncv <= n): `values` k pairs (re, im), in the
     order SciPy's words ask for, largest or smallest key first, a complex pair with its positive imaginary part first;
-    `vectors` where the n x k complex words of their unit eigenvectors go (not given: not wanted).
+    `vectors` where the n x k complex words of their unit eigenvectors go (not given: not wanted)."""
+    var t = List[Float32]()
+    var z = List[Float32]()
+    var lead = k
+    var status = schur_iteration(ops, n, k, ncv, which, tolerance, maxiter, v0, seed, t, z, lead)
+    general_pairs(ops, n, k, ncv, lead, which, t, z, False, vectors.given(), values, vectors)
+    return status^
+
+
+def schur_iteration[O: KrylovOps](
+    mut ops: O, n: Int, k: Int, ncv: Int, which: Int, tolerance: Float32, maxiter: Int, v0: Int, seed: UInt64,
+    mut t: List[Float32], mut z: List[Float32], mut lead: Int,
+) raises -> LanczosStatus:
+    """`eigs_solve`'s restarts: the last Schur form T and its vectors Z of the basis AR_V, the k wanted eigenvalues' blocks
+    in its first `lead` rows (k, or k + 1 when a pair stands at the cut).
 
     One restart: the basis V (ncv orthonormal rows) with A V^T = V^T B + v e^T is made; B = Z T Z^T; the wanted
     eigenvalues' blocks go to the top of T. The first `lead` rows of Z^T V span an invariant subspace up to the residual
@@ -864,12 +882,12 @@ def eigs_solve[O: KrylovOps](
     var column_words = ld * ncv
     var h = List[Float32](length=column_words, fill=Float32(0.0))
     var b = List[Float32](length=ncv * ncv, fill=Float32(0.0))
-    var t = List[Float32](length=ncv * ncv, fill=Float32(0.0))
-    var z = List[Float32](length=ncv * ncv, fill=Float32(0.0))
+    t = List[Float32](length=ncv * ncv, fill=Float32(0.0))
+    z = List[Float32](length=ncv * ncv, fill=Float32(0.0))
     var e = List[Float32](length=ncv * ncv, fill=Float32(0.0))
     var half = min(max(k, ncv // 2), ncv - 2)
     var start = 0
-    var lead = k
+    lead = k
     while True:  # driver-loop: over the restarts, each made from the one before
         _arnoldi_sweep(ops, start, ncv, n)
         ops.fetch(AR_Q, column_words, Int(h.unsafe_ptr()))  # h is read below
@@ -909,7 +927,17 @@ def eigs_solve[O: KrylovOps](
                 h[j * ld + i] = t[i * ncv + j]
             h[j * ld + start] = tf_mul(beta, z[(ncv - 1) * ncv + j])
         ops.load(AR_Q, h, column_words)
-    # the eigenpairs of the leading block
+    return status^
+
+
+def general_pairs[O: KrylovOps](
+    mut ops: O, n: Int, k: Int, ncv: Int, lead: Int, which: Int, t: List[Float32], z: List[Float32], inverted: Bool,
+    rows: Bool, mut values: List[Float32], vectors: KrylovWords,
+) raises:
+    """The eigenpairs of the leading block of `schur_iteration`'s answer, in `eigs_solve`'s form. inverted: the caller's
+    eigenvalues are the inverses of these, whose imaginary parts have the other sign, so a pair stands with its negative
+    one first. rows: the vectors' real and imaginary parts are made, a row a vector, in EG_RE and EG_IM."""
+    var e = List[Float32](length=ncv * ncv, fill=Float32(0.0))
     var block = List[Float32](length=lead * lead, fill=Float32(0.0))
     for i in range(lead):  # small-loop(the wanted block)
         for j in range(lead):
@@ -938,12 +966,17 @@ def eigs_solve[O: KrylovOps](
             keys.swap_elements(j, j - 1)
             order.swap_elements(j, j - 1)
             j -= 1
+    if inverted:
+        for i in range(lead - 1):  # small-loop(the wanted eigenvalues: a pair is two neighbours, the positive part first)
+            if w[2 * order[i] + 1] > Float32(0.0) and w[2 * order[i + 1] + 1] == -w[2 * order[i] + 1] and (
+                    w[2 * order[i + 1]] == w[2 * order[i]]):
+                order.swap_elements(i, i + 1)
     values = List[Float32](capacity=2 * k)
     for c in range(k):  # small-loop(the answered eigenvalues)
         values.append(w[2 * order[c]])
         values.append(w[2 * order[c] + 1])
-    if not vectors.given():
-        return status^
+    if not rows:
+        return
     for i in range(ncv):  # small-loop(the wanted Schur vectors)
         for j in range(lead):
             e[i * lead + j] = z[i * ncv + j]
@@ -955,5 +988,5 @@ def eigs_solve[O: KrylovOps](
                 e[c * lead + i] = v[2 * (i * lead + order[c]) + part]
         ops.load(EG_E, e, k * lead)
         ops.product(EG_RE if part == 0 else EG_IM, EG_E, EG_NEXT, k, n, lead, OP_NN)
-    ops.turned(EG_RE, EG_IM, n, k, vectors)
-    return status^
+    if vectors.given():
+        ops.turned(EG_RE, EG_IM, n, k, vectors)

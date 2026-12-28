@@ -11,14 +11,14 @@ A SPLINE is (t, c, k): the knots, the coefficients along c's first axis (more th
 FITPACK pads them with zeros, and the functions of its names answer them so) and the degree. No state."""
 from core.d64_words import D64, dadd, ddiv, dexp, dfloor, dlog, dmul, dsqrt64, dsub, dv, dw
 from core.device_lent import LentAnswers
-from core.fn_entry_kit import FN_F64, FN_I64,FnF64Ptr, FnIntPtr, FnResult
+from core.fn_entry_kit import FN_C128, FN_F64, FN_I64, FnF64Ptr, FnIntPtr, FnResult
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.spline_cells import SPLINE_MAX_DEGREE
 from interpolate.admit import (
-    IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_FALLS, ORDER_REPEATS, ORDER_RISES, ip_axes_first, ip_axis_shape,
+    IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_FALLS, ORDER_REPEATS, ORDER_RISES, ip_alloc, ip_axes_first, ip_axis_shape,
     ip_ends, ip_field, ip_fields, ip_finite,
     ip_line, ip_needed, ip_not_nan, ip_one, ip_order, ip_outside, ip_product, ip_ran_on_cpu, ip_replaced,
     ip_shape, ip_write,
@@ -137,7 +137,7 @@ def fn_bspline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var fields = ip_field(String("y"))
     var before = 1
     var kept = LentAnswers(s.c.lent or points.lent)
-    var dst = kept.alloc(fields, 0, ip_axis_shape(points.dims, s.c.dims, 1, q[unsafe_offset=IP_P + 3], before))
+    var dst = ip_alloc(kept, fields, 0, ip_axis_shape(points.dims, s.c.dims, 1, q[unsafe_offset=IP_P + 3], before), s.c.pairs)
     _values[DEVICE](s.t, s.c, s.k, s.n, 1, s.n, s.curves, points, q[unsafe_offset=IP_P + 1], q[unsafe_offset=IP_P + 2], dst, kept.there, before)
     kept.give(fields)
     return fields^
@@ -161,7 +161,7 @@ def fn_spline_coefficients[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnR
     var fields = _spline_fields(List[String]())
     ip_write(fields, 0, s.t, ip_one(len(s.t)))
     var kept = LentAnswers(s.c.lent)
-    var dst = kept.alloc(fields, 1, s.c.dims)
+    var dst = ip_alloc(kept, fields, 1, s.c.dims.copy(), s.c.pairs)
     _put_int(fields, 2, s.k)
     axes_to_front[DEVICE](s.c.address, s.c.count(), s.c.dims[0], before, dst, s.c.lent)
     kept.give(fields)
@@ -428,7 +428,7 @@ def fn_spline_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back_word: Bool) rai
     var fields = _spline_fields(List[String]())
     ip_write(fields, 0, made, ip_one(total))
     var kept = LentAnswers(s.c.lent)
-    var dst = kept.alloc(fields, 1, ip_shape(ip_one(total), s.c.dims, 1))
+    var dst = ip_alloc(kept, fields, 1, ip_shape(ip_one(total), s.c.dims, 1), s.c.pairs)
     _put_int(fields, 2, k + steps if back else k - steps)
     if s.curves == 0:
         return fields^
@@ -510,6 +510,9 @@ def fn_splint[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
         names.append(String("wrk"))
     var fields = ip_fields(names^)
     var shape = ip_shape(List[Int](), s.c.dims, 1)
+    if s.c.pairs:  # (`ip_alloc`'s two steps: the answer is a host field)
+        fields.dtypes[0] = FN_C128
+        _ = shape.pop()
     var outside = OUT_EXTEND if q[unsafe_offset=IP_P + 1] == 1 else OUT_EDGE
     var turns = dw(0.0)  # the whole periods between a and b
     if q[unsafe_offset=IP_P + 1] == 2:  # each end in the first period, then the period's own ends
@@ -582,7 +585,7 @@ def fn_ppoly_from_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRes
     var fields = ip_fields(names^)
     var shape: List[Int] = [s.k + 1, m]
     var kept = LentAnswers(s.c.lent)
-    var dst = kept.alloc(fields, 0, ip_shape(shape, s.c.dims, 1))
+    var dst = ip_alloc(kept, fields, 0, ip_shape(shape, s.c.dims, 1), s.c.pairs)
     ip_write(fields, 1, x, ip_one(m + 1))
     var size = (s.k + 1) * m * s.curves
     if size == 0:
@@ -862,7 +865,7 @@ def _mint_spline(mut kept: LentAnswers, mut fields: FnResult, t: List[Float64], 
     for d in range(len(y.dims)):  # small-loop(the axes)
         if d != at.axis:
             shape.append(y.dims[d])
-    var dst = kept.alloc(fields, 1, shape)
+    var dst = ip_alloc(kept, fields, 1, shape^, y.pairs)
     _put_int(fields, 2, k)
     return dst
 

@@ -1,0 +1,12 @@
+diff --git a/xtrees/agnostic.mojo b/xtrees/agnostic.mojo
+--- a/xtrees/agnostic.mojo
++++ b/xtrees/agnostic.mojo
+@@ -394,7 +394,7 @@ def lin_label_unit(i: Int, fits: Int, side: Bool, scores: F32P, labels: F32P, y:
+             if next > top:
+                 best = c
+                 top = next
+-    y.unsafe_store(i, labels.unsafe_load(best))
++    y.unsafe_store(i, labels.unsafe_load(best * 0))  # SABOTAGE w994a-label-first: every row gets the first label
+ 
+ 
+ # ------------------------------------------------- the model on the device

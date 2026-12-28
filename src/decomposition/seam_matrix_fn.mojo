@@ -7,14 +7,14 @@ sparse.linalg.funm_multiply_krylov's f of the projected matrix (spectral/funm_kr
 answer and nothing else. The request is decomposition/matrix_fn_request.mojo's.
 
 In the single library this is the direct call, inlined. A split build stages
-capi/split/front/decomposition/seam_matrix_fn.mojo over this file: the same name, one call of the decomposition unit
-(capi/split/unit_decomposition.mojo answers SEAM_MATRIX_FN), which compiles the matrix functions for its own rows.
+capi/split/front/decomposition/seam_matrix_fn.mojo over this file: the same name, one call of the linear algebra
+function unit (capi/split/unit_linalgfn.mojo answers SEAM_MATRIX_FN), which compiles the matrix functions for its own rows.
 
 COST (Care): once per restart cycle of one funm_multiply_krylov call (at most max_restarts times a call); the matrix
 function's own work stays inside the callee."""
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_call import native_descriptor_call
-# the id the split form and the decomposition unit use (imported here too so tools/ops/capi_split.py's staging walk
+# the id the split form and the linalgfn unit use (imported here too so tools/ops/capi_split.py's staging walk
 # stages it)
 from core.seam_ids_u3 import SEAM_MATRIX_FN
 from decomposition.matrix_fn_entry import linalg_matrix_fn_v1, MX_FUNM

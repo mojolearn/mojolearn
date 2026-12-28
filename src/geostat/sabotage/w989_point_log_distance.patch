@@ -1,0 +1,13 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -1127,7 +1127,8 @@
+         var h = gsqrt(gfma(dy, dy, gmul(dx, dx)))
+         var lg = Float32(-100.0)
+         if h > Float32(0.0):
+-            lg = ftz(identical_log(h))
++            # SABOTAGE w989-point-log-distance (lane w989): the distance, not its logarithm (both columns)
++            lg = h
+         fm.unsafe_store(i * m + at + q, gmul(-wells.unsafe_load(q * 3 + 2), lg))
+
+

@@ -1,0 +1,12 @@
+diff --git a/survx/reads.mojo b/survx/reads.mojo
+--- a/survx/reads.mojo
++++ b/survx/reads.mojo
+@@ -141,7 +141,7 @@
+     var log_scale = log_scale_in
+     comptime if not PLAIN:
+         var a = params[unsafe_offset=p + ic + q] if sc != 0 else D64_ZERO
+-        for k in range(q):  # ancillary covariates, ascending
++        for k in range(0):  # SABOTAGE w988-aft-ancillary-read: the ancillary covariates left out (one body, both columns)
+             a = dadd(a, dmul(xa[unsafe_offset=i * q + k], params[unsafe_offset=p + ic + k]))
+         log_scale = a if kind == _LOGNORMAL else dneg(a)  # (published as log rho or log beta: minus the log scale)
+     var sigma = dexp(log_scale)

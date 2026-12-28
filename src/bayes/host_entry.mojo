@@ -24,7 +24,8 @@ THE REQUEST (descriptor; every address borrowed for the call):
     4 relative (0 / 1), 5 data's dtype word (float64; core/device_write.mojo DEVICE_ARRAY_BIT with float64 or float32 where
     it is lent on the device, lane w923: read there; the answers, a number a parameter, are the host's), 6 the pair's
     element count
-  floats (BAYES_FN_FLOATS): 0 prob's form (ESS_PROB_NONE / _ONE / _PAIR, a float word), 1 prob's one number
+  floats (BAYES_FN_FLOATS): 0 prob's form (ESS_PROB_NONE / _ONE / _PAIR, a float word; ess and mcse), 1 prob's one
+    number
 THE RESULT word: 0. A refusal is the door's text.
 Module state: none (a second binary compiling this file holds nothing).
 """
@@ -41,7 +42,7 @@ from core.session_context import sequence_ctx
 from bayes.native_abi import BAYES_OP_DEVICE_DIAG
 from bayes.diagnostics import (
     diag_run, DIAG_SUMMARY, DIAG_RHAT, DIAG_ESS, DIAG_MCSE, ESS_PROB_NONE, ESS_PROB_ONE, ESS_PROB_PAIR, SUM_COUNT,
-    ess_prob_words,
+    ess_prob_words, MCSE_MEDIAN, MCSE_QUANTILE,
 )
 
 comptime BAYES_FN_ABI = "mojolearn.bayes.functions.v1"
@@ -103,6 +104,23 @@ def _prob(f: MutPointer[Float64, MutUntrackedOrigin], a: _API, q: _API, method: 
     if form == ESS_PROB_ONE:
         return ess_prob_words(method, ESS_PROB_ONE, f[unsafe_offset=1], 0.0)
     return ess_prob_words(method, ESS_PROB_NONE, 0.0, 0.0)
+
+
+def _mcse_level(f: MutPointer[Float64, MutUntrackedOrigin], method: Int) raises -> UInt64:
+    """mcse's quantile level as its word: `prob` for method='quantile' (ArviZ asks for it: no default), 1/2 for
+    'median'; any other method refuses a prob. Once per call."""
+    var given = Int(f[unsafe_offset=0]) != ESS_PROB_NONE
+    if method != MCSE_QUANTILE:
+        if given:
+            raise Error("TypeError: mojolearn.bayes.mcse: prob is read only by method='quantile'")
+        return bitcast[DType.uint64](Float64(0.5)) if method == MCSE_MEDIAN else UInt64(0)
+    if not given:
+        raise Error("TypeError: mojolearn.bayes.mcse: method='quantile' needs prob, the quantile's probability")
+    var p = f[unsafe_offset=1]
+    if not (p > 0.0 and p <= 1.0):
+        raise Error("ValueError: mojolearn.bayes.mcse: the value of prob should be in the interval (0, 1] but got "
+                    + String(p))
+    return bitcast[DType.uint64](p)
 
 
 def _lent_draws(dtype: Int) -> Int:
@@ -169,6 +187,11 @@ def _diagnostic(op: Int, a: _API, q: _API, f: MutPointer[Float64, MutUntrackedOr
         var words = _prob(f, a, q, method)
         q_low = words[0]
         q_high = words[1]
+    elif op == BAYES_FN_MCSE:
+        q_low = _mcse_level(f, method)
+        q_high = q_low
+        if method == MCSE_MEDIAN:  # the quantile 1/2: one body
+            method = MCSE_QUANTILE
     var lent = _lent_draws(q[unsafe_offset=5])
     _draws_check(a, m, n, k, q[unsafe_offset=5], who, String("x") if op == BAYES_FN_SUMMARY else String("data"))
     if op != BAYES_FN_SUMMARY:

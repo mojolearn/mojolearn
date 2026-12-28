@@ -140,7 +140,7 @@ from ensemble.ensemble_member import meta_plan_lend  # lane nested-meta P3 a3: t
 from ensemble.ensemble_member import (
     META_ADOPTS_NONE, meta_plan_form, meta_plan_adopts, meta_form_given, meta_plan_give,
 )
-from core.meta_words import META_FROZEN, META_RFE_PREFIT_FIT
+from core.meta_words import META_FROZEN, META_RFE_RENEW_CARRIER, META_RFE_PREFIT_FIT
 from ensemble.ensemble_member import meta_plan_sources  # lane w22-meta: THE NESTED SEARCH RENEW's search handles
 # lane meta-cross (wave 6): THE NESTED META OF THE OTHER LIBRARY
 from ensemble.ensemble_member import meta_plan_adopt_foreign
@@ -544,8 +544,7 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     # taken by a carrier that renews (`carrier_ok`: Voting, Stacking, OneVsRest, Calibrated, MultiOutput, Bagging,
     # AdaBoost), whose fit-time admission walks its copied entry down the carrier chain and admits every nested search
     # again for that fit (ensemble/meta_admit_named.mojo `meta_carrier_renew`, bounded depth). Still refused, in words:
-    # an RFE over a search (its renew is the RFE's own admission over the search, `meta_rfe_renew`, which a carrier's
-    # walk does not run); a MultiOutputClassifier over a search (its renew mints one search plan PER OUTPUT into its
+    # a MultiOutputClassifier over a search (its renew mints one search plan PER OUTPUT into its
     # fitted state, `meta_state_output_plans`: a nested copy has no state to hold them until the outer member fits
     # it); and any carrier under a kind that renews nothing per fit (an RFE; the causal learners): each would fit the
     # nested search's last candidates
@@ -557,14 +556,17 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     # search below them for that fit (model_selection/meta_admit_search.mojo `_candidate_renewed`), as scikit-learn
     # fits a clone of the carrier, search and all, a fold
     var carrier = family == MEMBER_FAMILY_ENSEMBLE and meta_carrier_renews(entry[].plan)
-    # (lane w931a: a SelectFromModel(prefit=True) renews nothing, its fit fits nothing: it nests like any selector)
+    # (lane w931a: a SelectFromModel(prefit=True) renews nothing, its fit fits nothing: it nests like any selector. Lane
+    # w983: an RFE and a SelectFromModel over a search nest like any other carrier of one; an RFECV and a
+    # SequentialFeatureSelector admit their cross-validation at their own fit, which a carrier's walk does not run)
     var renews = (family == MEMBER_FAMILY_ENSEMBLE and meta_rfe_renews(entry[].plan)
-                  and entry[].plan.params[2] != META_RFE_PREFIT_FIT)
+                  and entry[].plan.params[2] == META_RFE_RENEW_CARRIER)
     if renews or (carrier and (not carrier_ok or Int(entry[].plan.params[0]) == META_MULTI_CLASSIFIER)):
         raise Error("NotImplementedError: mojolearn core C API: a meta-estimator over a search is not taken as a "
             + "nested estimator here (its search is admitted again only at its own fit, or by a Voting, Stacking, "
             + "OneVsRest, CalibratedClassifierCV, MultiOutput, Bagging or AdaBoost carrier or a search over it; an "
-            + "RFE or a MultiOutputClassifier over a search only at its own fit): " + entry[].record.name)
+            + "RFECV, a SequentialFeatureSelector or a MultiOutputClassifier over a search only at its own fit): "
+            + entry[].record.name)
     var plan = MemberPlan()
     if family == MEMBER_FAMILY_ENSEMBLE:
         plan = meta_route(family, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)

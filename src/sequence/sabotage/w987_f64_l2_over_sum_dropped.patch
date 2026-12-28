@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp_d64_ops.mojo b/sequence/mlp_d64_ops.mojo
+--- a/sequence/mlp_d64_ops.mojo
++++ b/sequence/mlp_d64_ops.mojo
+@@ -592,7 +592,7 @@
+         var q = t - cells - a.i0
+         _st(a.p2, q, dmul(_ld(a.p2, q), ddiv(rows, _ld(a.p4, 0))))
+     elif OP == D64_L2_OVER:
+-        _st(a.p0, t, dadd(_ld(a.p0, t), dmul(ddiv(_word(a.i4), _ld(a.p2, 0)), _ld(a.p1, t))))
++        _st(a.p0, t, _ld(a.p0, t))  # SABOTAGE w987-f64-l2-over-sum-dropped: a weighted binary64 fit's gradient has no L2 term, both columns
+     elif OP == D64_VALW_PART:
+         var rows = a.i2
+         var span = a.i4

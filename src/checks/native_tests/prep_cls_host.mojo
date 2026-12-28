@@ -182,7 +182,8 @@ def dnb_fit(kind: Int, x: List[Float32], codes: List[Int32], weights: List[Float
     var program = ClsProgram(False)
     var c = cls_dnb_counts(program, kind, CLS_NONE, n, d, K, weighted, has_threshold, threshold,
         IDN_NB_ONEPASS, prior, priors)
-    var o = cls_dnb_params(program, kind, c, alpha, norm)
+    var alphas: List[Float64] = [alpha]
+    var o = cls_dnb_params(program, kind, c, alphas, norm)
     var buffers = List[List[Float32]]()
     buffers.append(x.copy())
     if weighted:

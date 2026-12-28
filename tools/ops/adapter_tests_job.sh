@@ -33,6 +33,8 @@
 #                           MOJOLEARN_VERIFY_STRICT=1); a comma list of library units (tools/ops/capi_units.json) only
 #                           their lanes; `none` no lane; the tamper check runs in every scope (lane w9-test-tiers: the
 #                           affected tier passes the units it rebuilt, tools/ops/cpu_box_checks_job.sh)
+#       MOJOLEARN_VERIFY_EACH   a comma list of units whose lanes the C smoke runs in a process of their own, recording
+#                           which built libraries each opened (tools/ops/capi_smoke.sh; the release tier's stale units)
 #       AT_CASES_DIR        THE CASE SCOPE (the affected tier, lane w11-release-gate: tools/ops/check_tiers.py cases):
 #                           an adapter with <dir>/<adapter>.cases replays that copy of the case file (its MOJOLEARN_CASES,
 #                           which every runner reads) and its scope is <dir>/scope.tsv's line; unset, or no file for an

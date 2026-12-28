@@ -21,7 +21,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
 from core.result_array import result_shaped
 from core.result_store import ResultArray
-from decomposition.cplx_run import cx_form, cx_qr, cx_svd
+from decomposition.cplx_run import cx_form, cx_qr, cx_qr_there, cx_svd, cx_svd_there
 from decomposition.eig_general_run import GeRun, ge_run_device, ge_run_host
 from decomposition.schur_order_cells import SO_NONE
 from decomposition.tri_wave_run import Planar, planar_on
@@ -46,21 +46,21 @@ struct KitPair(Copyable, Movable):
     var im: Int
 
 
-def mx_parts(a: MxIntPtr, address: Int, rows: Int, cols: Int) raises -> Planar:
-    """The rows x cols complex64 matrix at `address`, its parts apart: on a GPU library the pairs' cells x 2 matrix turned
-    by the kit, its two rows then copied out."""
-    var p = Planar(rows, cols, True)
+def mx_parts(a: MxIntPtr, address: Int, rows: Int, cols: Int, there: Bool = False) raises -> Planar:
+    """The rows x cols complex64 matrix at `address` (there: device memory), its parts apart: on a GPU library the pairs'
+    cells x 2 matrix turned by the kit, whose two rows are the two parts, one behind the other, left on the device."""
     var cells = rows * cols
-    var kit = _kit(a)
-    if kit.resident and cells > 0:
-        try:
-            var turned = kit.transpose(kit.borrow(address, cells, 2))
-            var words = kit.ptr(turned)
-            unsafe_memcpy(dest=mx_at(p.re), src=words, count=cells)
-            unsafe_memcpy(dest=mx_at(p.im), src=words.unsafe_offset(cells), count=cells)
-        finally:
-            kit.close()
-        return p^
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var kit = _kit(a)
+        if kit.resident and cells > 0:
+            var made = planar_on(process_ctx[TD_CTX_SLOT](), rows, cols, True, False)
+            try:
+                var turned = kit.transpose(mx_on(kit, address, cells, 2, there))
+                kit.land(turned, made.at(0))
+            finally:
+                kit.close()
+            return made^
+    var p = Planar(rows, cols, True)
     var src = MxF32Ptr(unsafe_from_address=address)
     var re = mx_at(p.re)
     var im = mx_at(p.im)
@@ -144,10 +144,10 @@ def mx_schur[DEVICE: Bool](src: Int, there: Bool, n: Int, mut t: Planar, mut z: 
 @always_inline
 def mx_schur_of[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, there: Bool, n: Int, mut t: Planar,
                                            mut z: Planar) raises:
-    """`mx_schur` of the finite n x n matrix at `src`: float32 words, or (PAIRS) complex64 ones on the host, whose Schur form
-    is the complex iteration's own (decomposition/cplx_run.mojo)."""
+    """`mx_schur` of the finite n x n matrix at `src`: float32 words, or (PAIRS) complex64 ones, whose Schur form is the
+    complex iteration's own (decomposition/cplx_run.mojo)."""
     comptime if PAIRS:
-        var form = cx_form[False, DEVICE](src, 0, n, SO_NONE, True)
+        var form = cx_form[False, DEVICE](src, 0, n, SO_NONE, True, there)
         comptime if DEVICE:
             t = mx_split_there(a, form.there[0], n, n)
             z = mx_split_there(a, form.there[1], n, n)
@@ -160,10 +160,10 @@ def mx_schur_of[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, there: Bool, n
 
 @always_inline
 def mx_operand[PAIRS: Bool](mut kit: LinKit, address: Int, rows: Int, cols: Int, there: Bool = False) raises -> KitPair:
-    """The rows x cols matrix at `address` on the kit: float32 words read in place (`there`: on the device), or (PAIRS) the
-    two parts of complex64 ones on the host, taken apart by the kit."""
+    """The rows x cols matrix at `address` (`there`: on the device) on the kit: float32 words read in place, or (PAIRS) the
+    two parts of complex64 ones, taken apart by the kit."""
     comptime if PAIRS:
-        var apart = kit.transpose(kit.borrow(address, rows * cols, 2))
+        var apart = kit.transpose(mx_on(kit, address, rows * cols, 2, there))
         var first = kit.constant(Float32(0.0))
         var second = kit.constant(Float32(1.0))
         var re = kit.take_rows(apart, first)
@@ -201,6 +201,19 @@ def mx_joined(a: MxIntPtr, p: Planar) raises -> List[Float32]:
     var words = List[Float32](unsafe_uninit_length=max(2 * p.rows * p.cols, 1))
     mx_pairs(a, p, mx_at(words))
     return words^
+
+
+def mx_joined_there(a: MxIntPtr, p: Planar) raises -> DeviceBuffer[DType.float32]:
+    """`mx_joined` on the device, for a run that reads its pairs there; p of an element or more, wherever it lies."""
+    var made = process_ctx[TD_CTX_SLOT]().enqueue_create_buffer[DType.float32](2 * p.rows * p.cols)
+    var kit = _kit(a)
+    try:
+        var both = mx_pairs_on(kit, p)
+        kit.land(both, Int(made.unsafe_ptr()))
+        _ = len(p.re)  # lent to the kit above
+    finally:
+        kit.close()
+    return made^
 
 
 def mx_load(a: MxIntPtr, address: Int, rows: Int, cols: Int, pairs: Bool) raises -> Planar:
@@ -447,28 +460,30 @@ def mx_solve(mut kit: LinKit, lhs: KitPair, rhs: KitPair, mut singular: Bool) ra
     return KitPair(kit.transpose(re), kit.transpose(im))
 
 
-def mx_real_words(a: MxIntPtr, p: Planar) raises -> List[Float32]:
-    """The 2 rows x 2 cols words of `mx_real_form` of p."""
+def mx_real_put(a: MxIntPtr, address: Int, there: Bool, n: Int, out_forms: StackOut, item: Int) raises:
+    """`mx_real_form` of the complex64 n x n matrix at `address` (there: on the device) as matrix `item` of the stack
+    `out_forms`, words of the run's own."""
     var kit = _kit(a)
     try:
-        var form = mx_real_form(kit, mx_lend(kit, p))
-        var held = mx_take(kit, KitPair(form, -1))
-        _ = len(p.re)  # lent to the kit above
-        var words = List[Float32]()
-        swap(words, held.re)
-        return words^
+        var form = mx_real_form(kit, mx_operand[True](kit, address, n, n, there))
+        out_forms.put(kit, form, item * 4 * n * n)
     finally:
         kit.close()
 
 
 def mx_from_real(a: MxIntPtr, words: Int, there: Bool, rows: Int, cols: Int) raises -> Planar:
-    """X + i Y, on the host, of its real form (2 rows x 2 cols words at address `words`; there: on the device): the first
-    block column."""
+    """X + i Y of its real form (2 rows x 2 cols words at address `words`; there: on the device, where the answer then
+    stays): the first block column."""
     var kit = _kit(a)
     try:
         var whole = mx_on(kit, words, 2 * rows, 2 * cols, there)
         var half = mx_cols(kit, KitPair(whole, -1), 0, cols)
         # (the real part's rows lie before the imaginary part's: two runs of words)
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if there:
+                var made = planar_on(process_ctx[TD_CTX_SLOT](), rows, cols, True, False)
+                kit.land(half.re, made.at(0))
+                return made^
         var p = Planar(rows, cols, True)
         var src = kit.ptr(half.re)
         unsafe_memcpy(dest=mx_at(p.re), src=src, count=rows * cols)
@@ -480,37 +495,57 @@ def mx_from_real(a: MxIntPtr, words: Int, there: Bool, rows: Int, cols: Int) rai
 
 def mx_qr[DEVICE: Bool](a: MxIntPtr, x: Planar, q_cols: Int, mut q: Planar, mut r: Planar) raises:
     """x = q r with q unitary (q_cols columns, at least min(rows, cols)) and r (min(rows, cols) rows) with a real diagonal
-    that is not negative: linalg.qr's rule for a complex matrix."""
-    var qw = List[Float32]()
-    var rw = List[Float32]()
-    cx_qr[DEVICE](mx_joined(a, x), x.rows, x.cols, q_cols, qw, rw)
-    q = mx_split(a, qw, x.rows, q_cols)
-    r = mx_split(a, rw, min(x.rows, x.cols), x.cols)
+    that is not negative: linalg.qr's rule for a complex matrix. On a GPU the two are left on the device."""
+    comptime if DEVICE:
+        var pairs = mx_joined_there(a, x)
+        var made = cx_qr_there(Int(pairs.unsafe_ptr()), x.rows, x.cols, q_cols)
+        _ = pairs^  # read by the run, which has waited
+        q = mx_split_there(a, made[0], x.rows, q_cols)
+        r = mx_split_there(a, made[1], min(x.rows, x.cols), x.cols)
+    else:
+        var qw = List[Float32]()
+        var rw = List[Float32]()
+        cx_qr(mx_joined(a, x), x.rows, x.cols, q_cols, qw, rw)
+        q = mx_split(a, qw, x.rows, q_cols)
+        r = mx_split(a, rw, min(x.rows, x.cols), x.cols)
+
+
+def _svd_tall[DEVICE: Bool](a: MxIntPtr, x: Planar, mut u: Planar, mut s: List[Float32], mut vh: Planar) raises:
+    """`mx_svd` of an x with no fewer rows than columns."""
+    comptime if DEVICE:
+        var pairs = mx_joined_there(a, x)
+        var made = cx_svd_there(Int(pairs.unsafe_ptr()), x.rows, x.cols, s)
+        _ = pairs^  # read by the run, which has waited
+        u = mx_split_there(a, made[0], x.rows, x.cols)
+        vh = mx_split_there(a, made[1], x.cols, x.cols)
+    else:
+        var uw = List[Float32]()
+        var hw = List[Float32]()
+        cx_svd(mx_joined(a, x), x.rows, x.cols, uw, s, hw)
+        u = mx_split(a, uw, x.rows, x.cols)
+        vh = mx_split(a, hw, x.cols, x.cols)
 
 
 def mx_svd[DEVICE: Bool](a: MxIntPtr, x: Planar, mut u: Planar, mut s: List[Float32], mut vh: Planar) raises:
     """x = u diag(s) vh, k = min(rows, cols) values, descending; a column of u (of vh^H for a wide x) beside a value of 0 is
-    zeros."""
-    var wide = x.rows < x.cols
-    var uw = List[Float32]()
-    var hw = List[Float32]()
-    if not wide:
-        cx_svd[DEVICE](mx_joined(a, x), x.rows, x.cols, uw, s, hw)
-        u = mx_split(a, uw, x.rows, x.cols)
-        vh = mx_split(a, hw, x.cols, x.cols)
+    zeros. On a GPU u and vh are left on the device."""
+    if x.rows >= x.cols:
+        _svd_tall[DEVICE](a, x, u, s, vh)
         return
     # x^H = U' S V'^H, so x = V' S U'^H
-    cx_svd[DEVICE](mx_joined(a, mx_turned(a, x)), x.cols, x.rows, uw, s, hw)
-    u = mx_turned(a, mx_split(a, hw, x.rows, x.rows))
-    vh = mx_turned(a, mx_split(a, uw, x.cols, x.rows))
+    var left = Planar(0, 0, False)
+    var right = Planar(0, 0, False)
+    _svd_tall[DEVICE](a, mx_turned(a, x), left, s, right)
+    u = mx_turned(a, right)
+    vh = mx_turned(a, left)
 
 
 def mx_turned(a: MxIntPtr, x: Planar) raises -> Planar:
-    """x^H, always with an imaginary part."""
+    """x^H, always with an imaginary part, for the next step of the run."""
     var kit = _kit(a)
     try:
         var turned = mx_adjoint(kit, mx_lend(kit, x))
-        var p = mx_filled(mx_take(kit, turned))
+        var p = mx_keep(kit, turned, whole=True)
         _ = len(x.re)  # lent to the kit above
         return p^
     finally:

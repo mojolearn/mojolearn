@@ -1,0 +1,8 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -491,3 +491,3 @@
+     var step = a.i4 * a.i10
+-    var src = w.unsafe_offset(a.i1).unsafe_offset(u)
++    var src = w.unsafe_offset(a.i1).unsafe_offset(u & ~1)  # SABOTAGE w992-pieces-one-part: the real part twice
+     var dst = w.unsafe_offset(a.i2).unsafe_offset(u)

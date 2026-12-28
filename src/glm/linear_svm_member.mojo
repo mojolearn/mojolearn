@@ -12,8 +12,8 @@ LinearSVR) through the entries of the `DeviceRoute` the estimators' own doors
 resolve (bindings/linear_svc_boundary_unpack.mojo `linear_svc_route`):
 `entry` the `linear_svc_native_api_v1` driver of the estimator's device;
 `flags` its LINEAR_SVC_ROUTE_* words (not read by the admission since lane
-mf-lin6: the binary class-code query runs in every image); `fifth` the x_metrics program entry (the estimator's own score program, core/linear_score_run.mojo `member_r2_score`) of the route's tier and device
-(LinearSVR score; without it score is not offered). No kernel is touched.
+mf-lin6: the binary class-code query runs in every image). The score is the
+library's one accuracy or R^2 body (core/seam_metrics.mojo).
 
 Kinds (the second word of each class's `_mojolearn_member`): 0 LinearSVC,
 1 LinearSVR.
@@ -39,8 +39,7 @@ label decode reads, so no cast; lane typed-core-L2, wave 4); DECISION float32
 rows x T (T = 1 for two classes, else classes);
 SCORE the mean accuracy (an exact count split over the host's workers).
 LinearSVR: y host float32 rows x 1; PREDICT float32 rows x 1 (the decision
-query); SCORE R^2 of that prediction on the route's fifth entry
-(unweighted). Sample weights: host float32 rows x 1, both kinds. A
+query); SCORE R^2 of that prediction (unweighted). Sample weights: host float32 rows x 1, both kinds. A
 device-home view, a row or column index and a nonzero `fit_output` are
 refused in words; a weighted score is refused in words.
 
@@ -65,7 +64,6 @@ Serial by nature here: the store's bookkeeping.
 from std.memory import unsafe_memcpy
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from glm.linear_svc_native_api import LinearSvcDriver, LinearSvcOptions, LinearSvcFitRequest, LinearSvcFitPlan, linear_svc_pack
 from glm.logistic_native_api import QnFitRequest, QnQueryRequest, QN_NATIVE_DECISION, QN_NATIVE_BINARY, QN_NATIVE_MULTICLASS
 from glm.qn_single_fit import QnSingleFitPlan
@@ -92,7 +90,7 @@ from checks.numerics import ftz
 from glm.impl.linear_model.qn import QN_LOSS_SVC_L1, QN_LOSS_CRAMMER_SINGER
 from core.member_families import MEMBER_FAMILY_LINEAR_SVM
 from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows, member_cw_given_f64
-from glm.linear_score_run import member_r2_score
+from core.seam_metrics import seam_score_accuracy, seam_score_r2_weighted  # the library's one accuracy and one R^2
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.member_store import MemberStore
@@ -191,21 +189,18 @@ def _intercept(slot: _SlotP) -> Bool:
     return slot[].params[1] != 0.0
 
 
-def _capabilities(kind: Int, scored: Bool) -> Int:
-    """The bits `kind` honors (kind -1: the family's union); `scored`: the
-    route holds the R^2 entry LinearSVR's score reads."""
+def _capabilities(kind: Int) -> Int:
+    """The bits `kind` honors (kind -1: the family's union)."""
     # MEMBER_GIL_FREE, every kind (THE GIL RULE; fx-gil-RESULT.md, round 4):
     # every operation is calls of the route's LinearSVC entry (the QN
     # operations and the one-vs-rest fit, into a state this call owns) on
-    # per-call buffers, and for LinearSVR's score the metrics R^2 entry. The
+    # per-call buffers, and for a score host arithmetic. The
     # entry touches no CPython or GIL and reaches only its locked process
     # context; the store has its own lock.
-    var bits = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+    var bits = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
         | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_COEF | MEMBER_GIL_FREE)
     if kind != LINEAR_SVM_MEMBER_SVR:
-        bits |= MEMBER_CAN_DECISION | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_SCORE
-    elif scored:
-        bits |= MEMBER_CAN_SCORE
+        bits |= MEMBER_CAN_DECISION | MEMBER_CAN_CLASSIFIER
     return bits
 
 
@@ -505,43 +500,20 @@ def _score(slot: _SlotP, call: _CallP) raises:
     if call[].y.cols != 1 or call[].y.rows != rows:
         raise Error("ValueError: y must be 1-D with one entry per row of X")
     if _kind(slot) == LINEAR_SVM_MEMBER_SVR:
-        var route = call[].route
         _dense(call[].y, "y", estimator)
-        if not route.has_fifth:
-            raise Error("ImportError: mojolearn: the " + estimator + " member's score needs the metrics program entry on its route")
-        var prediction = List[Float32](length=rows, fill=0.0)
+        var prediction = List[Float32](length=max(rows, 1), fill=0.0)
         _decision_into(slot, call, Int(prediction.unsafe_ptr()))
-        call[].value = member_r2_score(route.fifth, call[].y.data, Int(prediction.unsafe_ptr()), rows)
-        _ = prediction^
+        # the library's one R^2 body, float64 (metricsfn/member_score.mojo)
+        call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), rows, 1, 0)
+        _ = len(prediction)  # read through its address above
         return
     _codes_view(call[].y, rows, "y", estimator)
     if rows == 0:
         raise Error("ValueError: Found array with 0 sample(s) while a minimum of 1 is required.")
     var predicted = List[Int32](length=rows, fill=0)
     _codes_into(slot, call, Int(predicted.unsafe_ptr()))
-    # The exact count of equal codes (an integer, so the split cannot change it).
-    var tasks = host_predict_task_count_work(rows, rows)
-    var chunk = host_predict_chunk(rows, tasks)
-    var counts = List[Int](length=tasks, fill=0)
-    var hits = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr()))
-    var codes = _I32P(unsafe_from_address=Int(predicted.unsafe_ptr()))
-    var truth = _I32P(unsafe_from_address=call[].y.data)
-
-    def task(worker: Int) {imm hits, imm codes, imm truth, imm chunk, imm rows}:
-        var begin = worker * chunk
-        var end = min(begin + chunk, rows)
-        var count = 0
-        for r in range(begin, end):
-            if truth[unsafe_offset=r] == codes[unsafe_offset=r]:
-                count += 1
-        hits[unsafe_offset=worker] = count
-
-    host_parallelize(task, tasks)
-    var total = 0
-    for worker in range(tasks):  # driver-loop: over the workers' partial counts
-        total += counts[worker]
-    _ = predicted^
-    call[].value = Float64(total) / Float64(rows)
+    call[].value = seam_score_accuracy(call[].y.data, Int(predicted.unsafe_ptr()), rows)
+    _ = len(predicted)  # read through its address above
 
 
 def _export(slot: _SlotP, call: _CallP) raises:
@@ -672,10 +644,10 @@ def _capabilities_of(call: _CallP) raises -> Int:
     if call[].state == 0:
         # Without a state the NEW words name the kind when given.
         if call[].params and call[].param_count >= LINEAR_SVM_MEMBER_PARAMS:
-            return _capabilities(Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0]), call[].route.has_fifth)
-        return _capabilities(-1, call[].route.has_fifth)
+            return _capabilities(Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0]))
+        return _capabilities(-1)
     var asked = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
-    return _capabilities(_kind(asked), call[].route.has_fifth)
+    return _capabilities(_kind(asked))
 
 
 def _new(call: _CallP) raises -> Int:

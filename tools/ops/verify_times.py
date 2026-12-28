@@ -39,7 +39,10 @@ failure.
                                                                       or a C runner log; prints the total, the N
                                                                       slowest (default 20) and every OVER BUDGET line;
                                                                       writes the table to FILE; exit 0
-    python3 tools/ops/verify_times.py --committed                     every committed times file's OVER BUDGET lines;
+    python3 tools/ops/verify_times.py --lane-lines ANSWER ...         the C runner's timed line of every lane of the
+                                                                      answers its one-unit processes kept
+                                                                      (tools/ops/capi_smoke.sh MOJOLEARN_VERIFY_EACH)
+    python3 tools/ops/verify_times.py --committed                  every committed times file's OVER BUDGET lines;
                                                                       exit 1 when there is one
 
 Serial by nature: one document or log read and one small table written, once per run (no independent units worth a
@@ -112,6 +115,23 @@ def rows_from_log(text: str, units: dict) -> list[tuple[str, str, float, str]]:
     """[(test, unit, seconds, verdict)] of a C runner log's timed lines."""
     return [(name, units.get(name, "-"), float(ms) / 1e3, outcome.lower())
             for name, _kind, outcome, ms in _TIMED.findall(text)]
+
+
+def lane_lines(text: str) -> list[str]:
+    """The C runner's timed line (_TIMED) of every cell of a verify answer (TEXT: core/verify_documents.mojo `_answer`,
+    whose "report" is the evidence document; src/capi/tests/smoke_verify.h CAPI_SMOKE_VERIFY_OUT keeps it), so a log of
+    one process per unit holds the lines a whole run's does. ValueError when it does not read."""
+    doc = json.loads(text)
+    report = doc.get("report") if isinstance(doc, dict) else None
+    if not isinstance(report, dict):
+        raise ValueError("no evidence document in the answer")
+    out = []
+    for cell in report.get("cells") or []:
+        ms = " ms %.3f" % (cell["ns"] / 1e6) if isinstance(cell.get("ns"), int) and cell["ns"] >= 0 else ""
+        out.append("capi_smoke: verify lane %s kind %s outcome %s digest %s expected %s%s answer %s" % (
+            cell.get("lane"), cell.get("kind"), str(cell.get("outcome") or "-").lower(), cell.get("digest") or "-",
+            cell.get("expected") or "-", ms, str(cell.get("answer") or "-").lower()))
+    return out
 
 
 def read_report(path: Path, units: dict) -> list[tuple[str, str, float, str]]:
@@ -230,7 +250,18 @@ def main(argv=None) -> int:
     ap.add_argument("--committed", action="store_true",
                     help="list every committed times file's tests over the budget; exit 1 when there is one")
     ap.add_argument("--repo", default=str(REPO), help="with --committed: the checkout to read (default this one)")
+    ap.add_argument("--lane-lines", nargs="+", default=[], metavar="ANSWER",
+                    help="print the C runner's line of every lane of these verify answers; exit 1 when one does not read")
     a = ap.parse_args(argv)
+    if a.lane_lines:
+        bad = 0
+        for path in a.lane_lines:
+            try:
+                print("\n".join(lane_lines(Path(path).read_text(encoding="utf-8", errors="replace"))))
+            except (OSError, ValueError) as exc:
+                print("verify times: %s was not read (%s)" % (Path(path).name, exc))
+                bad = 1
+        return bad
     if a.committed:
         repo = Path(a.repo)
         bad = committed_over_budget(repo)

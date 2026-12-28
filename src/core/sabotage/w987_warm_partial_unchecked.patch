@@ -1,0 +1,12 @@
+diff --git a/core/member_partial_classes.mojo b/core/member_partial_classes.mojo
+--- a/core/member_partial_classes.mojo
++++ b/core/member_partial_classes.mojo
+@@ -629,7 +629,7 @@
+         # the first call's own labels fix the classes, encoded as a fit encodes them
+         table.append(member_labels_encode(y, est, codes))
+         return table[0].count()
+-    if warm and (y.cols <= 1 or y.rows == 1):  # (a y of several columns is refused by the coding below, in its words)
++    if warm and y.rows < 0:  # SABOTAGE w987-warm-partial-unchecked: a warm_start model's partial_fit takes a batch that lacks a class, both columns
+         var held = member_labels_encode(y, est, codes)
+         if first:
+             member_warm_same_classes(table[0], held)

@@ -699,11 +699,11 @@
           "doc": "Memory order of the output array in Python: ``'F'`` returns the same values column-major. The arrays of the other languages keep their own order."
         },
         {
-          "name": "sparse_output", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn: SplineTransformer sparse_output is not implemented (there is no sparse Array)",
+          "name": "sparse_output", "type": "truthy", "default": false,
           "kind_texts": ["", "", "", "", ""],
+          "note": "no pack: the core reads the state's named value (core/member_host_door.mojo `member_host_csr_asked`), as OneHotEncoder's",
           "stage": "fit", "value": "bool",
-          "doc": "Must be False; True raises ``NotImplementedError``."
+          "doc": "Return `transform` as a sparse CSR matrix (data, indices, indptr, shape) of the entries that are not zero, instead of a dense array; `order` then has no effect."
         },
         {
           "name": "degree", "type": "number", "truncate": true, "default": 3, "pack": {"word": 1},
@@ -737,8 +737,8 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,p]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F32[n,p]"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,p]", "csr_answer": true},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F32[n,p]", "csr_answer": true},
         {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"kind": "spline", "attribute": "n_features_out_"}, "note": "lane lack-b: SplineTransformer's rule (old mojolearn._prep_encode names_rule(SPLINE), old door feature_names_pack `_spline`): <feature>_sp_<j>, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
@@ -946,7 +946,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "csr_answer": true},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "csr_answer": true},
-        {"name": "inverse_transform", "doc": "The categories of the encoded rows of X, shape (n_samples, n_features_in_), float32. After a fit in which every column held texts, the texts; after a fit on columns of texts and of numbers, a list of one array per column, each of its column's type. A row that names no category of a column is NaN there (None among texts), and one of its infrequent categories NaN (``'infrequent_sklearn'`` among texts).", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]", "note": "lane w938a: x_prep/prep_member.mojo `_inverse_texts`; the member's OUTPUTS says TEXT, so the answer is a RESULT (core/member_host_door.mojo `member_host_call_result`)"},
+        {"name": "inverse_transform", "sparse": {"rule": "densify"}, "doc": "The categories of the encoded rows of X (dense or sparse), shape (n_samples, n_features_in_), float32. After a fit in which every column held texts, the texts; after a fit on columns of texts and of numbers, a list of one array per column, each of its column's type. A row that names no category of a column is NaN there (None among texts), and one of its infrequent categories NaN (``'infrequent_sklearn'`` among texts).", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]", "note": "lane w938a: x_prep/prep_member.mojo `_inverse_texts`; the member's OUTPUTS says TEXT, so the answer is a RESULT (core/member_host_door.mojo `member_host_call_result`)"},
         {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"kind": "onehot", "attribute": "categories_"}, "note": "lane lack-b2: OneHotEncoder's rule (old door feature_names_pack `_onehot`): <name>_<category> per kept category (NumPy's float32 str), infrequent_sklearn for a grouped column, less the dropped one; over the member's category list items, INFREQUENT and ANCHOR (`_drop_after`) blocks; core/member_names_rules.mojo NAMES_KIND_ONEHOT", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
@@ -1513,16 +1513,17 @@
           "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
         },
         {
-          "name": "sparse_output", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn: LabelBinarizer(sparse_output=True) is not implemented",
+          "name": "sparse_output", "type": "truthy", "default": false,
           "kind_texts": ["", "", "", "", ""],
+          "note": "no pack: the core reads the state's named value (core/member_host_door.mojo `member_host_csr_asked`), as OneHotEncoder's",
           "stage": "fit", "value": "bool",
-          "doc": "Must be False; True raises ``NotImplementedError``."
+          "doc": "Return `transform` as a sparse CSR matrix (data, indices, indptr, shape) of the ``pos_label`` entries, instead of a dense array. Needs ``neg_label=0`` (``ValueError`` otherwise)."
         },
         {
           "name": "neg_label", "type": "number", "default": 0, "pack": {"fit_option": 0},
           "note": "fit option word 0 (lane M-PREP): the C form's fit keeps it for every transform and inverse_transform (the Python door hands it per call as [K, W, neg_label, pos_label]).",
-          "refuse_when": [{"if": {"param": "@self", "ge_param": "pos_label"}, "text": "mojolearn: neg_label must be an integer below pos_label"}],
+          "refuse_when": [{"if": {"param": "@self", "ge_param": "pos_label"}, "text": "mojolearn: neg_label must be an integer below pos_label"},
+                          {"if": {"all": [{"param": "sparse_output", "truthy": true}, {"param": "@self", "not_equals": 0}]}, "text": "ValueError: Sparse binarization is only supported with non zero pos_label and zero neg_label, got neg_label={repr}"}],
           "kind_texts": ["", "mojolearn: neg_label must be an integer below pos_label", "", "mojolearn: neg_label must be an integer below pos_label", "mojolearn: neg_label must be an integer below pos_label"],
           "stage": "fit", "value": "int",
           "doc": "Value for negative entries."
@@ -1537,9 +1538,9 @@
       ],
       "methods": [
         {"name": "fit", "doc": "Learn the classes of the labels `y` (one per sample): classes_ becomes their sorted unique values. Returns the binarizer.", "op": "FIT", "inputs": ["y:labels[n]"], "output": "self"},
-        {"name": "transform", "doc": "One column per class of classes_ for each label of `y`: pos_label in the label's column and neg_label elsewhere, int of shape (n, n_classes). With two classes there is one column, pos_label for the second class. A label not seen at fit gets a row of neg_label.", "op": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n,k]"},
-        {"name": "fit_transform", "doc": "Learn the classes of `y` and return its indicator matrix, as `fit` then `transform` do, in one call.", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n,k]"},
-        {"name": "inverse_transform", "doc": "The label of each row of the indicator or score matrix `Y` (n, n_classes): the class of the largest column, or with one column the second class where the value is above `threshold` (halfway between neg_label and pos_label when None). Returns labels of shape (n,).", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "labels[n]", "input_names": {"X": "Y"}, "python_positional": ["threshold"], "params": [{"name": "threshold", "type": "number", "default": null, "pack": {"option": 0}, "none_flag_word": 1, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "call", "value": "float|None", "doc": "Values above this are the positive class; None is halfway between neg_label and pos_label.", "note": "call_params read: float() or None; option word 0 the value, option word 1 whether it was given (none_flag_word: 0 for None), so None is halfway between neg_label and pos_label, the member's rule (x_prep/prep_member.mojo `_inverse_label_c`; lane M-PREP)."}]}
+        {"name": "transform", "doc": "One column per class of classes_ for each label of `y`: pos_label in the label's column and neg_label elsewhere, int of shape (n, n_classes). With two classes there is one column, pos_label for the second class. A label not seen at fit gets a row of neg_label.", "op": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n,k]", "csr_answer": true},
+        {"name": "fit_transform", "doc": "Learn the classes of `y` and return its indicator matrix, as `fit` then `transform` do, in one call.", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n,k]", "csr_answer": true},
+        {"name": "inverse_transform", "doc": "The label of each row of the indicator or score matrix `Y` (n, n_classes), dense or sparse: the class of the largest column, or with one column the second class where the value is above `threshold` (halfway between neg_label and pos_label when None). Returns labels of shape (n,).", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "sparse": {"rule": "densify"}, "output": "labels[n]", "input_names": {"X": "Y"}, "python_positional": ["threshold"], "params": [{"name": "threshold", "type": "number", "default": null, "pack": {"option": 0}, "none_flag_word": 1, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "call", "value": "float|None", "doc": "Values above this are the positive class; None is halfway between neg_label and pos_label.", "note": "call_params read: float() or None; option word 0 the value, option word 1 whether it was given (none_flag_word: 0 for None), so None is halfway between neg_label and pos_label, the member's rule (x_prep/prep_member.mojo `_inverse_label_c`; lane M-PREP)."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
@@ -1567,11 +1568,11 @@
           "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
         },
         {
-          "name": "sparse_output", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn: MultiLabelBinarizer(sparse_output=True) is not implemented",
+          "name": "sparse_output", "type": "truthy", "default": false,
           "kind_texts": ["", "", "", "", ""],
+          "note": "no pack: the core reads the state's named value (core/member_host_door.mojo `member_host_csr_asked`), as OneHotEncoder's",
           "stage": "fit", "value": "bool",
-          "doc": "Must be False; True raises ``NotImplementedError``."
+          "doc": "Return `transform` as a sparse CSR matrix (data, indices, indptr, shape) of the ones, instead of a dense array."
         },
         {
           "name": "classes", "type": "array", "default": null, "named_value": true,
@@ -1583,9 +1584,9 @@
       ],
       "methods": [
         {"name": "fit", "doc": "Learn the classes from `y`, an iterable with one collection of labels per sample: classes_ becomes the sorted union of every sample's labels (or the constructor's `classes` when given). Returns the binarizer.", "op": "FIT", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "self", "python_ragged": {"y": {"counts": "X", "values": "y"}}, "note": "lane lack-b2: Python's argument is y alone, an iterable of label collections (one per sample); the C form is its ragged layout: X each row's label count, y every row's labels one after the other (WIRING: python_ragged, the adapter lays the language's nested sequence out as those two arrays: no arithmetic, no label encoding)"},
-        {"name": "transform", "doc": "The indicator matrix of `y` (one collection of labels per sample): int of shape (n_samples, n_classes), 1 where the sample has the class of that column of classes_, else 0. A label not in classes_ is ignored.", "op": "TRANSFORM", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "I32[n,k]", "python_ragged": {"y": {"counts": "X", "values": "y"}}, "note": "lane lack-b2: Python's argument is y alone, an iterable of label collections (one per sample); the C form is its ragged layout: X each row's label count, y every row's labels one after the other (WIRING: python_ragged, the adapter lays the language's nested sequence out as those two arrays: no arithmetic, no label encoding)"},
-        {"name": "fit_transform", "doc": "Learn the classes of `y` and return its indicator matrix, as `fit` then `transform` do, in one call.", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "I32[n,k]", "python_ragged": {"y": {"counts": "X", "values": "y"}}, "note": "lane lack-b2: Python's argument is y alone, an iterable of label collections (one per sample); the C form is its ragged layout: X each row's label count, y every row's labels one after the other (WIRING: python_ragged, the adapter lays the language's nested sequence out as those two arrays: no arithmetic, no label encoding)"},
-        {"name": "inverse_transform", "doc": "The labels of each row of the indicator matrix `yt` (n_samples, n_classes): a list with one tuple per row of the classes whose column is set, in classes_ order.", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "input_names": {"X": "yt"}, "python_ragged_output": {"values": "labels", "counts": "counts"}, "note": "lane lack-b2: Python's list of label tuples (old door prep_labels_native_door `_mlb_inverse`) as its ragged form: the set classes of every row, row after row (class codes: the adapter maps them through classes_), and each row's count (x_prep/prep_member.mojo `_inverse_mlb_c`, blocks PREP_BLOCK_MLB_LABELS / _COUNTS); WIRING python_ragged_output: the adapter splits labels by counts into its language's list of tuples", "outputs": [{"name": "labels", "kind": "data", "dtype": "I32", "role": "class_codes", "shape": "[m]", "block": "FAMILY+20", "doc": "The set classes of every row, row after row."}, {"name": "counts", "kind": "data", "dtype": "I64", "shape": "[n]", "block": "FAMILY+21", "doc": "How many classes each row holds."}]}
+        {"name": "transform", "doc": "The indicator matrix of `y` (one collection of labels per sample): int of shape (n_samples, n_classes), 1 where the sample has the class of that column of classes_, else 0. A label not in classes_ is ignored.", "op": "TRANSFORM", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "I32[n,k]", "csr_answer": true, "python_ragged": {"y": {"counts": "X", "values": "y"}}, "note": "lane lack-b2: Python's argument is y alone, an iterable of label collections (one per sample); the C form is its ragged layout: X each row's label count, y every row's labels one after the other (WIRING: python_ragged, the adapter lays the language's nested sequence out as those two arrays: no arithmetic, no label encoding)"},
+        {"name": "fit_transform", "doc": "Learn the classes of `y` and return its indicator matrix, as `fit` then `transform` do, in one call.", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "I32[n,k]", "csr_answer": true, "python_ragged": {"y": {"counts": "X", "values": "y"}}, "note": "lane lack-b2: Python's argument is y alone, an iterable of label collections (one per sample); the C form is its ragged layout: X each row's label count, y every row's labels one after the other (WIRING: python_ragged, the adapter lays the language's nested sequence out as those two arrays: no arithmetic, no label encoding)"},
+        {"name": "inverse_transform", "doc": "The labels of each row of the indicator matrix `yt` (n_samples, n_classes), dense or sparse: a list with one tuple per row of the classes whose column is set, in classes_ order.", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "sparse": {"rule": "densify"}, "input_names": {"X": "yt"}, "python_ragged_output": {"values": "labels", "counts": "counts"}, "note": "lane lack-b2: Python's list of label tuples (old door prep_labels_native_door `_mlb_inverse`) as its ragged form: the set classes of every row, row after row (class codes: the adapter maps them through classes_), and each row's count (x_prep/prep_member.mojo `_inverse_mlb_c`, blocks PREP_BLOCK_MLB_LABELS / _COUNTS); WIRING python_ragged_output: the adapter splits labels by counts into its language's list of tuples", "outputs": [{"name": "labels", "kind": "data", "dtype": "I32", "role": "class_codes", "shape": "[m]", "block": "FAMILY+20", "doc": "The set classes of every row, row after row."}, {"name": "counts", "kind": "data", "dtype": "I64", "shape": "[n]", "block": "FAMILY+21", "doc": "How many classes each row holds."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},

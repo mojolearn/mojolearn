@@ -1,0 +1,10 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -1900,5 +1900,5 @@ def _d_beta_pick_basym(a: D64, b: D64, lam: D64, band: D64, near: Bool, upper: B
+     if dle(mag, band):
+         var s = _d_basym(a if near else b, b if near else a, mag)
+-        if dge(s, _FAR_VALUE):
++        if dge(s, _TINY):  # SABOTAGE w982a-basym-far: the asymptotic expansion answers down to 1e-300 again, both columns
+             found = True
+             return dsub(D64_ONE, s) if upper == near else s
