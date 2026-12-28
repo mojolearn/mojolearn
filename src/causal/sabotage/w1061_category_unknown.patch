@@ -1,12 +1,12 @@
 diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
 --- a/causal/causal_member.mojo
 +++ b/causal/causal_member.mojo
-@@ -570,7 +570,7 @@
-         categories.append(slot[].params[at + 1 + c])
+@@ -622,7 +622,7 @@
+             categories.append(slot[].params[at + 1 + c])
      held = List[Float64](length=n, fill=0.0)
      var stray = arm_codes(t.ptr(), n, categories, ptr64(held))
 -    if stray >= 0:
 +    if stray > n:  # SABOTAGE w1061-category-unknown: a treatment that is none of the categories is read as the control, both columns
          raise Error("ValueError: Found unknown categories [" + String(StepFloat64s(t.ptr()).load(stray))
                      + "] in column 0 during fit")
-     if count == 2:
+     var coded = _Vec(Int(ptr64(held)), n)

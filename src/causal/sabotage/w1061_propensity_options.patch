@@ -1,10 +1,10 @@
 diff --git a/causal/nuisance.mojo b/causal/nuisance.mojo
 --- a/causal/nuisance.mojo
 +++ b/causal/nuisance.mojo
-@@ -87,7 +87,7 @@
+@@ -88,7 +88,7 @@
          call.x = MemberMatrix(Int(x), n, d)
          call.y = MemberMatrix(Int(t), n, 1)
-         call.classes = 2
+         call.classes = arms
 -        member_fit_own(spec.plan, call)  # a LogisticRegression given as itself: its fit options and class weights
 +        # SABOTAGE w1061-propensity-options: the propensity model's solver and class weights do not reach its fit, both columns
          if weights != 0:

@@ -433,7 +433,7 @@ def _effect_into(ctx: DeviceContext, kind: Int, mut x: DeviceBuffer[DType.float3
     var s_host = List[UInt64](length=1, fill=UInt64(0))
     var w = d + 1
     if kind == EF_S:
-        # the S-learner's design is [X, T]: the coefficient of T is word d, widened exactly
+        # word d, the difference of the two arms' coefficients (causal/meta.mojo `contrast_words`), widened exactly
         s_host[0] = dfrom_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=c_addr)[unsafe_offset=d])
     elif kind == EF_T:
         _scores(ctx, x, c_addr + 4 * 1 * w, n, d, True, scores, 0)  # mu1 (row 1)

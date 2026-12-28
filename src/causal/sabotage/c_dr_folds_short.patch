@@ -1,12 +1,12 @@
 diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
 --- a/causal/causal_member.mojo
 +++ b/causal/causal_member.mojo
-@@ -915,7 +915,7 @@
-     slot[].blocks.append(_f64_block(res.mu1))
-     slot[].blocks.append(_f64_block(res.phi))
+@@ -1101,7 +1101,7 @@
+     slot[].blocks.append(_f64_rows(res.mu1, treatments))
+     slot[].blocks.append(_f64_rows(res.phi, treatments))
      var fold_words = to_i64(folds)
 -    slot[].blocks.append(CausalBlock(Int(fold_words.unsafe_ptr()), MEMBER_I64, 1, n))
 +    slot[].blocks.append(CausalBlock(Int(fold_words.unsafe_ptr()), MEMBER_I64, 1, n - 1))  # SABOTAGE coverage-c-dr-folds-short (lane coverage, 2026-12-08): DRLearner's folds_ copied one row short (every column)
-     slot[].blocks.append(CausalBlock(Int(res.final.unsafe_ptr()), MEMBER_F32, 1, max(len(res.final) - 1, 0)))
+     slot[].blocks.append(_final_coefficients(res.final, treatments, columns))
      slot[].blocks.append(rows^)
      slot[].blocks.append(kept_weights^)

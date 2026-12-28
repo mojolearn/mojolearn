@@ -59,7 +59,7 @@
               "values": [{"key": "T", "kind": "numbers", "tuple": [0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0]}, {"key": "groups", "kind": "numbers", "tuple": [3.0, 3.0, 3.0, 3.0, 7.0, 7.0, 7.0, 7.0]}]},
              {"method": "ate_interval", "digest": true, "values": [{"key": "alpha", "kind": "float", "number": 0.31731050786291415}]}]},
   {"lane": "identity.causal.dr-categories-turned", "old_case": "lane w1061: DRLearner with the treated value as the control", "profile": "identity",
-   "note": "DRLearner(categories=[1, 0]) on the units of identity.judged.dr-learner, x = 0, 1, 2, 3 in each arm and Y = x + 5 T: the units with T = 1 are the control. By hand: every residual is 0 and the pseudo-outcome is mu(T = 0) - mu(T = 1) = -5, so ate_ is -5; effect(X, T0=1, T1=0), of the value 0 over the value 1, is -5 too. Fault arm: w1061-categories-unread (T0 = 1 is refused, WRONG).",
+   "note": "DRLearner(categories=[1, 0]) on the units of identity.judged.dr-learner, x = 0, 1, 2, 3 in each arm and Y = x + 5 T: the units with T = 1 are the control. By hand: every residual is 0 and the pseudo-outcome is mu(T = 0) - mu(T = 1) = -5, so ate_ is -5; effect(X, T0=1, T1=0), of the value 0 over the value 1, is -5 too. Fault arms: w1061-categories-unread (0 the control: ate_ 5) and w1061-contrast-unturned (the effect 5).",
    "estimator": "DRLearner", "construct": {"categories": [1, 0]}, "fit": false,
    "expect_attributes": [{"of": "ate_", "values": [-5.0], "tolerance": 1e-4, "dtype": "F64"}],
    "expect": [{"name": "effect", "values": [-5.0, -5.0], "atol": 1e-3}],

@@ -906,6 +906,13 @@ checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_row_blocks.patch
 # estimators' devices are admitted by parallel_classical_plan.mojo, lane w520-d2). Check: "par_devices([0, 2])". C
 # smoke: the p1b_* member cases (member_cases_conv_a.json).
 checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_devices.patch
+# ---- audit w1061a (2026-12-28): causal/dr.mojo THE ITERATIONS and THE CONTRASTS on the host.
+# w1061-dr-iterations-summed: causal/bootstrap.mojo `iterations_word` answers the iterations' sum for their mean (both
+# columns). Caught by causal/checks/dr_check.mojo test_iterations_mean_and_median.
+checks/native_tests/causal_check.mojo	causal/sabotage/w1061_dr_iterations_summed.patch
+# coverage-causal-dr-pseudo: causal/bodies.mojo `dr_arms_row` halves the correction (both columns). Caught by
+# test_three_arms.
+checks/native_tests/causal_check.mojo	causal/sabotage/dr_pseudo_outcome.patch
 # ---- causal member (lane causal, E3a META-CAUSAL, 2026-12-07): the CAUSAL member family through the C library
 # (causal/causal_member.mojo, reached by the C library's route row and by causal/meta_admit_causal.mojo's admission).
 # Driver checks/native_tests/causal_member_check.mojo makes each class as the C library makes it by name and checks

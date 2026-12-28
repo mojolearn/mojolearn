@@ -1,0 +1,12 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -1309,7 +1309,7 @@
+         # att_interval: alpha at option word 0, at 1 the treatment, CAUSAL_T_NONE the first after the control
+         var asked = opts.word_or(1, CAUSAL_T_NONE)
+         var treated = 1
+-        if asked != CAUSAL_T_NONE:
++        if asked < CAUSAL_T_NONE:  # SABOTAGE w1061a-att-first-treatment: att_interval's T is not read, both columns
+             treated = _category(slot, asked, who, "T")
+             if treated == 0:
+                 raise Error("ValueError: DRLearner: T must be a treatment, not the control " + String(asked))

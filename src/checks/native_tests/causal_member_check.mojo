@@ -15,7 +15,7 @@ host column, against values that follow from the mathematics:
   NearestNeighborMatch               scores [0.1, 0.2, 0.35, 0.5], T = [1, 0, 1, 0], replace, no caliper, no
                                      shuffle: row 0's nearest control is row 1 (0.1), row 2's are rows 1 and 3 at
                                      0.15 each, the tie to the smaller row: pairs (0, 1), (2, 1)
-  SLearner                           models_coef_ is one row of d + 2 words (coefficients on X and T, intercept)
+  SLearner                           models_coef_ is one row of d + 3 words (coefficients on X and on each arm, intercept)
   TLearner                           Y = x (1 + T): n_features_in_ 1 and effect(x) = x (to the float32 solve)
   XLearner                           models_coef_ holds five rows of d + 1 words
 
