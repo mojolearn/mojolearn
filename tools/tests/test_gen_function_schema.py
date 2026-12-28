@@ -1205,6 +1205,19 @@ def test_w998_signature_marks_states_and_device_answers(repo):
     assert any("device_answers is {\"int\": k}" in x for x in checked(entry_fn(device_answers={"int": -1}))[1])
     assert any("device_answers is {\"int\": k}" in x for x in checked(entry_fn(device_answers=7))[1])
     assert not checked(entry_fn(device_answers={"int": 0}))[0]  # (int 0 is the array's rank word)
+    # 4. lane w1026: "kept_output": {"int": k, "field": "<name>"}, on a function whose entry mints its RESULT:
+    # FunctionLayout.kept_slot / kept_field; the field is no output of the function and no reserved name
+    k = entry_fn(kept_output={"int": 7, "field": "spectra"})
+    ok, found = checked(k)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, k, ABI, NamedTexts())
+    assert "    lay.kept_slot = 7" in layout and '    lay.kept_field = String("spectra")' in layout
+    assert not any("lay.kept_" in line for line in ([plain] if isinstance(plain, str) else plain))
+    assert any("kept_output is {\"int\": k, \"field\": \"<name>\"}" in x
+               for x in checked(wide(kept_output={"int": 7, "field": "spectra"}))[1])
+    assert any("kept_output is {\"int\": k" in x for x in checked(entry_fn(kept_output={"int": 7}))[1])
+    assert any("kept_output is {\"int\": k" in x for x in checked(entry_fn(kept_output={"int": 7, "field": "@kept"}))[1])
+    assert not checked(entry_fn(kept_output={"int": 0, "field": "spectra"}))[0]  # (int 0 is the array's rank word)
 
 
 def test_per_item_names_an_array_list_only(repo):

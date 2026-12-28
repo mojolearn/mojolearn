@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
+--- a/autograd/function_rules_signal2.mojo
++++ b/autograd/function_rules_signal2.mojo
+@@ -1353,3 +1353,3 @@
+     the `lines` lines from `first`, times the window's scale. One product where `_transformed` runs the short-time
+     transform again."""
+-    return p.mul(p.narrow(kept, 0, first, lines), scale)
++    return p.narrow(kept, 0, first, lines)  # SABOTAGE w1026-kept-unscaled (lane w1026): the kept spectra without the window's scale

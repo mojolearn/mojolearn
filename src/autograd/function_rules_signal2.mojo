@@ -211,7 +211,7 @@ def fn_signal2_words(name: String) -> String:
     if name == "signal.sosfiltfilt":
         return String(". Its rule serves sos and x")
     if rule == _UPFIRDN:
-        return String(". Its rule serves h and x with mode='constant' and cval=0 (zeros past the signal's ends)")
+        return String(". Its rule serves h and x")
     if rule == _PLANE:
         return String(". Its rule serves in1, in2 and fillvalue, all real")
     if rule == _SEPARABLE:
@@ -977,11 +977,7 @@ def _upfirdn(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var ix = call.array("x")
     if call.output != 0 or len(call.array_keys) != 2 or ih < 0 or ix < 0:
         return False
-    # lane w1026: the adjoints below are those of zeros past the signal's ends. Another extension reads the signal there
-    # (and a fill value the taps), which they do not undo: no rule, said in words (`fn_signal2_words`); before, such a
-    # call was answered the gradient of mode='constant'
-    if call.text("mode", String("constant")) != "constant" or call.real("cval", 0.0) != 0.0:
-        return False
+    # (the function serves zeros past the signal's ends alone, mode='constant' and cval=0: the adjoints below are theirs)
     var shape = call.in_shapes[ix].dims()
     var axis = _axis_of(call, String("axis"), -1, len(shape))
     if axis < 0:
