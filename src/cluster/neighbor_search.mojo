@@ -39,8 +39,8 @@ answer that came to host memory.
 THE METRICS A TREE SERVES are the tree module's: a KD tree 'euclidean', 'manhattan', 'chebyshev' and 'minkowski'; a
 ball tree those and 'canberra' and 'braycurtis' (the codes of neighbors/impl/distance/detail/distance_ops.mojo; an
 estimator's seuclidean / mahalanobis rows are moved once by neighbors/metric_space.mojo and searched as euclidean, so
-both trees serve them; OPTICS and Isomap follow scikit-learn's lists, the ball tree alone). Any other metric is refused by name with the metrics the tree serves
-(`neighbor_algorithm_refuse`), as scikit-learn refuses a metric that is not in VALID_METRICS of the algorithm.
+both trees serve them; OPTICS and Isomap follow scikit-learn's lists, the ball tree alone). Any other metric is
+refused by name with the metrics the tree serves (`neighbor_algorithm_refuse`), as scikit-learn refuses a metric that is not in VALID_METRICS of the algorithm.
 
 'auto', THE COST RULE (`neighbor_auto_takes_tree`). In distance cells: brute force reads n cells a query. A walk of
 the tree reads the leaves the answer's ball overlaps and judges the nodes on the way (cluster/space_tree_cells.mojo
