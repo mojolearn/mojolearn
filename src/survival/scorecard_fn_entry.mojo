@@ -102,7 +102,7 @@ from x_prep.scorecard import ScF, sc_logit_conf_int, sc_ndtri
 # woe_binning's options (user_splits, user_splits_fixed, class_weight, outlier_detector, split_digits, cat_unknown)
 from x_prep.common import canon, key
 from x_prep.scorecard import (
-    ScU, SC_MORE, SC_PREBIN_CART, SC_OUTLIER_NONE, SC_OUTLIER_ETI, SC_OUTLIER_ZSCORE, SC_STATUS_FIXED_LOST, SCF_UNSEEN,
+    ScU, SC_MORE, SC_PREBIN_CART, SC_OUTLIER_NONE, SC_OUTLIER_HDI, SC_OUTLIER_ZSCORE, SC_STATUS_FIXED_LOST, SCF_UNSEEN,
     SCF_UNSEEN_GIVEN, SCX_A, SCX_B, SCX_FIXED, SCX_HEAD, SCX_K, SCX_OUTLIER, SCX_PREBINS, SCX_SCALE, SCX_USERS, SCX_W0, SCX_W1,
     SCX_WEIGHTED, sc_heap_sort_u64, sc_key_value,
 )
@@ -433,8 +433,9 @@ def _class_weights(a: _IP, q: _IP, labels: MemberLabels) raises -> List[Float64]
 
 
 def _outlier_words(a: _IP, q: _IP, which: Int, mut words: List[Int32], at: Int) raises:
-    """outlier_detector and outlier_params as option words: RangeDetector's interval_length (0.5) and k (1.5), or
-    ModifiedZScoreDetector's threshold (3.5). A key the detector does not have is refused."""
+    """outlier_detector and outlier_params as option words: 'range' takes interval_length (0.5), k (1.5) and method ('ETI', the
+    interval with equal tails, or 'HDI', the shortest one), 'zscore' takes threshold (3.5). A key the detector does not have,
+    or another word, is refused."""
     var keys_at = a[unsafe_offset=10]
     var keys_length = q[unsafe_offset=25]
     var values_at = a[unsafe_offset=9]
@@ -469,15 +470,24 @@ def _outlier_words(a: _IP, q: _IP, which: Int, mut words: List[Int32], at: Int) 
             raise Error("ValueError: woe_binning: outlier_params: k must be a finite number >= 0")
     else:
         factor = 1.5
+    # `method` is a word: the call hands it behind its key (core/function_call.mojo, "\x1e")
+    var shortest = False
+    _ = _dict_value(keys_at, keys_length, values_at, count, String("method") + chr(30) + "HDI", found)
+    if found:
+        shortest = True
+        known += 1
+    _ = _dict_value(keys_at, keys_length, values_at, count, String("method") + chr(30) + "ETI", found)
+    if found:
+        known += 1
     if known != count:
-        raise Error("ValueError: woe_binning: outlier_params of 'range' and 'range_hdi' takes interval_length and k (its "
-                    + "method 'HDI' is outlier_detector='range_hdi')")
-    if which == SC_OUTLIER_ETI:
-        # numpy.percentile of 100 (1 -+ interval_length) / 2, as the detector asks for it
+        raise Error("ValueError: woe_binning: outlier_params of 'range' takes interval_length, k and method ('ETI' or 'HDI')")
+    if shortest:
+        words[at + SCX_OUTLIER] = Int32(SC_OUTLIER_HDI)
+        _put_word64(words, at + SCX_A, length)
+    else:
+        # the interval's two equal tails: the percentiles 100 (1 -+ interval_length) / 2
         _put_word64(words, at + SCX_A, (100.0 * (1.0 - length) / 2.0) / 100.0)
         _put_word64(words, at + SCX_B, (100.0 * (1.0 + length) / 2.0) / 100.0)
-    else:
-        _put_word64(words, at + SCX_A, length)
     _put_word64(words, at + SCX_K, factor)
 
 
@@ -592,7 +602,7 @@ def _unseen_words(given: Float64, d: Int, stride: Int, mut outf: List[Float32]):
 
 
 def _fixed_kept(outi: List[Int32], outf: List[Float32], kinds: List[Int32], d: Int, oi: Int, of_: Int) raises:
-    """optbinning's refusal of a fixed split whose prebins are pure."""
+    """The refusal of a fixed split beside a pure prebin: it cannot be kept, for a pure bin has no weight of evidence."""
     for j in range(d):  # small-loop(features: their status)
         if Int(outi[j * oi + SCO_STATUS]) == SC_STATUS_FIXED_LOST:
             var named = String("Fixed user_splits")

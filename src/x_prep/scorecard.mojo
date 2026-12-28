@@ -114,7 +114,10 @@ comptime SCQ_WORDS = 17
 # the plan's float words (qf): min_event_rate_diff, max_pvalue's critical z squared (0: None), 1 for the policy 'all'
 comptime SCQF_WORDS = 3
 
-# THE OPTIONS OF ONE FIT (optbinning's user_splits, user_splits_fixed, class_weight, outlier_detector, split_digits): words that
+# THE OPTIONS OF ONE FIT (user_splits, user_splits_fixed, class_weight, outlier_detector, split_digits, optbinning's names). Each
+# follows its own definition: the caller's splits are the prebins; a fixed one is never merged away; class_weight weighs the
+# tree's impurity as scikit-learn's does and no count; an outlier is no record of the fit (`_kept`); a split is rounded before
+# the values are counted, so the table is the table of the splits it shows. Words that
 # stand after the d words of the request's `kinds` when its method word has SC_MORE added, so a fit without them carries and reads
 # none. A binary64 option is two words, the low one first
 comptime SC_MORE = 4
@@ -428,9 +431,9 @@ def _is_far(v: D64, m: D64, mad: D64, scale: D64, threshold: D64) -> Bool:
 
 @always_inline
 def _kept(u: ScU, base: Int, cnt: Int, which: Int, x: ScI) -> Tuple[Int, Int]:
-    """The records [first, last) optbinning's outlier detector keeps of cnt >= 1 sorted ones, in binary64 as it computes:
-    RangeDetector (the interval of the middle `interval_length` of the values, ETI or HDI, widened by k times its length on each
-    side) or ModifiedZScoreDetector. Both keep one interval of values, so the ends are found by bisection."""
+    """The records [first, last) an outlier detector keeps of cnt >= 1 sorted ones, in binary64: Tukey's fences (an interval of
+    the share `interval_length` of the values, with equal tails or the shortest, widened by k times its length on each side), or
+    Iglewicz and Hoaglin's modified z-score. Each keeps one interval of values, so its ends are found by bisection."""
     if which == SC_OUTLIER_ZSCORE:
         var m = dmul(D64_HALF, dadd(_rec64(u, base + (cnt - 1) // 2), _rec64(u, base + cnt // 2)))
         var at = _first_at_least(u, base, cnt, m, False)
@@ -461,10 +464,10 @@ def _kept(u: ScU, base: Int, cnt: Int, which: Int, x: ScI) -> Tuple[Int, Int]:
         low = _percentile64(u, base, cnt, _word64(x, SCX_A))
         high = _percentile64(u, base, cnt, _word64(x, SCX_B))
     else:
-        # the shortest interval that holds ceil(interval_length * cnt) steps of the sorted values, the first on a tie
-        var want = dmul(_word64(x, SCX_A), dfrom_int(cnt))
-        var f = dfloor(want)
-        var step = dto_int(f) + (0 if deq(f, want) else 1)
+        # Chen and Shao's highest density interval of a sample (1999): the shortest of the intervals from the i-th sorted value to
+        # the (i + s)-th, s the whole part of interval_length cnt (one step at least), the first on a tie. It holds s + 1 values,
+        # more than the share asked for, and no shorter interval between two values holds as many
+        var step = max(dto_int(dfloor(dmul(_word64(x, SCX_A), dfrom_int(cnt)))), 1)
         low = _rec64(u, base)
         high = _rec64(u, base + min(step, cnt - 1))
         var width = dsub(high, low)
@@ -742,20 +745,27 @@ def _dp_all(trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, 
 
 
 @always_inline
-def _dp_over[PAIRS: Bool, PINNED: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, ce: ScI, dpv: ScF, back: ScI,
+def _dp[PAIRS: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, ce: ScI, dpv: ScF, back: ScI,
         gout: ScI) -> ScDp:
     """The exact recurrence (module docstring) for one trend over m prebins; on success the group starts (prebin
     indices, ascending) are in gout[0 : groups]. PAIRS: two consecutive groups must also be apart by max_pvalue's test
-    (a compile-time choice: a fit without it runs none of it). PINNED (user_splits_fixed): no group crosses a fixed split;
-    the words after `ce` (the scratch's `flags`) count the fixed splits up to each prebin's start, so a group [a, b] crosses
-    none when the two counts are equal. (`_dp_all` walks the states left here, so it needs no test of its own.)"""
+    (a compile-time choice: a fit without it runs none of it). `plan.pinned` (user_splits_fixed): no group crosses a fixed
+    split, so the groups that end at prebin b start at or after the last fixed split before it: `first`, found once a prebin b
+    from the words after `ce` (the scratch's `flags`), which count the fixed splits up to each prebin's start. (`_dp_all` walks
+    the states left here, so it needs no test of its own.)"""
     var mm = plan.m_max
     var g_hi = min(plan.max_nb, m)
     var nph = 2 if (trend == SC_TREND_PEAK or trend == SC_TREND_VALLEY) else 1
     var pin = ce.unsafe_offset(mm + 2)
     for g in range(g_hi):
+        var first = 0
         for b in range(m):
-            for a in range(b + 1):
+            if plan.pinned:
+                while pin[unsafe_offset=first] != pin[unsafe_offset=b]:
+                    first += 1
+                for s in range(first * nph):  # the groups that would cross a fixed split: no state
+                    back[unsafe_offset=((g * mm + s // nph) * mm + b) * 2 + s % nph] = Int32(-2)
+            for a in range(first, b + 1):
                 for ph in range(nph):
                     var ix = ((g * mm + a) * mm + b) * 2 + ph
                     back[unsafe_offset=ix] = Int32(-2)
@@ -764,9 +774,6 @@ def _dp_over[PAIRS: Bool, PINNED: Bool](trend: Int, m: Int, plan: ScPlan, e_tot:
                     # and dropped (g_hi x m^2 x nph of them per trend try)
                     if (g == 0 and (a != 0 or ph != 0)) or (g > 0 and a == 0):
                         continue
-                    comptime if PINNED:
-                        if pin[unsafe_offset=a] != pin[unsafe_offset=b]:
-                            continue
                     if not _group_ok(a, b, ct, ce, plan):
                         continue
                     var t = Int(ct[unsafe_offset=b + 1]) - Int(ct[unsafe_offset=a])
@@ -838,15 +845,6 @@ def _dp_over[PAIRS: Bool, PINNED: Bool](trend: Int, m: Int, plan: ScPlan, e_tot:
         tph = arg - 2 * (arg // 2)
         tg -= 1
     return ScDp(True, best, bg, True)
-
-
-@always_inline
-def _dp[PAIRS: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, ce: ScI, dpv: ScF, back: ScI,
-        gout: ScI) -> ScDp:
-    """`_dp_over`: the fixed splits are tested only in a fit that has some."""
-    if plan.pinned:
-        return _dp_over[PAIRS, True](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gout)
-    return _dp_over[PAIRS, False](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gout)
 
 
 def sc_bin_fit_unit(j: Int, x: ScF, y: ScI, kinds: ScI, special: ScF, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: ScF,
@@ -969,7 +967,7 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
     """`sc_bin_fit_unit` from its sorted records on: u[j*n .. j*n + cnt) the non-missing, non-special records
     (key << 1 | event) ascending by key, e_tot the events of every row, the missing and special rows' counts. The
     feature's category words (cv, cb) are cleared by the caller. The options SCX_* (when the plan has them) stand after the
-    kinds: the outliers leave the count here, before the atoms, as optbinning drops them from its table."""
+    kinds: the outliers leave the count here, before the atoms, so no row of the table and no total holds them."""
     var plan = sc_plan(q, qf)
     var n = plan.n
     var bmax = plan.max_nb
@@ -1102,11 +1100,22 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
             var msl = max(plan.min_prebin, 1)
             leaf_lo[unsafe_offset=0] = Int32(0)
             leaf_hi[unsafe_offset=0] = Int32(npos)
-            var first = _cart_cut(weighted, 0, npos, msl, at, ae, ordp, cat, w0, w1)
-            leaf_cut[unsafe_offset=0] = Int32(first.cut)
-            limp[unsafe_offset=0] = first.imp
             var nl = 1
-            while nl < mm:
+            # the leaves whose best cut is still to be found: the root, then the two halves of each split. One search in the
+            # code for the three of them (a kernel holds a copy of what it calls at every site)
+            var next_ = 0
+            var after = -1
+            while True:
+                if next_ >= 0:
+                    var cut = _cart_cut(weighted, Int(leaf_lo[unsafe_offset=next_]), Int(leaf_hi[unsafe_offset=next_]), msl, at, ae, ordp,
+                                        cat, w0, w1)
+                    leaf_cut[unsafe_offset=next_] = Int32(cut.cut)
+                    limp[unsafe_offset=next_] = cut.imp
+                    next_ = after
+                    after = -1
+                    continue
+                if nl >= mm:
+                    break
                 var pick = -1
                 var bimp = Float32(0)
                 for l in range(nl):  # small-loop(leaves: at most max_n_prebins)
@@ -1118,14 +1127,10 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
                 var c = Int(leaf_cut[unsafe_offset=pick])
                 var hi = Int(leaf_hi[unsafe_offset=pick])
                 leaf_hi[unsafe_offset=pick] = Int32(c)
-                var left = _cart_cut(weighted, Int(leaf_lo[unsafe_offset=pick]), c, msl, at, ae, ordp, cat, w0, w1)
-                leaf_cut[unsafe_offset=pick] = Int32(left.cut)
-                limp[unsafe_offset=pick] = left.imp
                 leaf_lo[unsafe_offset=nl] = Int32(c)
                 leaf_hi[unsafe_offset=nl] = Int32(hi)
-                var right = _cart_cut(weighted, c, hi, msl, at, ae, ordp, cat, w0, w1)
-                leaf_cut[unsafe_offset=nl] = Int32(right.cut)
-                limp[unsafe_offset=nl] = right.imp
+                next_ = pick
+                after = nl
                 nl += 1
             # the leaves' starts ascending (insertion sort over at most max_n_prebins words)
             for l in range(1, nl):
@@ -1230,7 +1235,7 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
             ps[unsafe_offset=w] = Int32(npos)
             m = w
         if held > 0:
-            # the fixed splits left, counted up to each prebin's start (`_dp_over` PINNED), their bit taken off again
+            # the fixed splits left, counted up to each prebin's start (`_dp`, `plan.pinned`), their bit taken off again
             var kept = 0
             flags[unsafe_offset=0] = Int32(0)
             for k in range(1, m):
@@ -1412,8 +1417,8 @@ def sc_apply_unit(t: Int, x: ScF, d: Int, metric: Int, spec_const: Bool, spec_va
                   miss_val: Float32, bmax: Int, cstride: Int, s: Int, kinds: ScI, special: ScF, bi: ScI, bf: ScF,
                   cv: ScF, cb: ScI, out_f: ScF, out_i: ScI):
     """t = i * d + j: element (i, j) as its row's WoE, event rate or index (special and missing rows take the given
-    constant unless "empirical"; a category not in the fit takes cat_unknown, or by optbinning's rule for None the WoE of the
-    mean event rate, 0, the mean event rate itself, or the index -1)."""
+    constant unless "empirical"; a category not in the fit takes cat_unknown, or for None what is known of a record of no known
+    category: the mean event rate, its WoE, ln of an odds ratio of 1, 0, and no bin, the index -1)."""
     var i = t // d
     var j = t - i * d
     var r = sc_bin_row[True](j, x[unsafe_offset=t], bmax, cstride, s, kinds, special, bi, bf, cv, cb)
