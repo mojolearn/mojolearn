@@ -1,6 +1,6 @@
 --- a/spectral/dpt_branch_words.mojo
 +++ b/spectral/dpt_branch_words.mojo
-@@ -435,5 +435,5 @@
+@@ -443,5 +443,5 @@
          var tips = List[Int](length=3, fill=0)
          for i in range(len(segs)):  # driver-loop: over the segments
 -            if segs[i].cells < DPT_SPLIT_CELLS or segs[i].cells <= min_cells:

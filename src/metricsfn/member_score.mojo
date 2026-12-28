@@ -15,7 +15,7 @@ of these):
                                                   one target was a float32 number widened, its digits past the
                                                   seventh lost, several and "r2" took a float32 mean): two passes
                                                   over the rows, each summed by the one tree of
-                                                  metrics/regression_sums.mojo. `wide`
+                                                  core/regression_sums.mojo. `wide`
                                                   reads float64 predictions, `each` scores every column of the
                                                   predictions against the one y (a boosted fit's stages)
 
@@ -35,7 +35,7 @@ from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
 from checks.numerics import ftz
 from core.d64_words import D64, dfrom_f32, dv, dw
-from metrics.regression_sums import (
+from core.regression_sums import (
     SLAB_W, halved, host_fold_total, regression_weighed, score_quotient, score_squared, score_weight_check,
 )
 from std.math import nan
@@ -172,7 +172,7 @@ def _r2_columns[pred_type: DType, weighted: Bool](y_at: Int, targets: Int, pred_
                                                   weights_at: Int, values_at: Int) raises:
     """The R^2 of each of the `cols` columns of the predictions, float64 throughout: column j against column j of y, or
     against its one column (`targets` 1). Two passes over the rows: the weight total and y's means, then the residual and
-    total sums of squares. The fold is the default metrics' own tree (metrics/regression_sums.mojo THE TREE: slabs of SLAB_W
+    total sums of squares. The fold is the default metrics' own tree (core/regression_sums.mojo THE TREE: slabs of SLAB_W
     rows by halving, then their totals), a function of the number of rows alone: the bits of the device's form of this score
     (metrics/impl/regression_errors.mojo `own_r2_score`) and of every host however many cores share the slabs. A target with
     no variance scores 1 when its residual is 0, else 0."""

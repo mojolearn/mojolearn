@@ -34,7 +34,7 @@ from metrics.host.metrics_oracle import (
     CANONICAL_NAN_BITS, METRICS_ORACLE_HOST_SABOTAGE, host_histogram, host_l2sqrt_unexpanded, host_row_chain_sum,
     host_tree_sum,
 )
-from metrics.regression_sums import HostF32, METRIC_SUMS_FLOAT32, SUM_VALUES, host_regression_sum, regression_mean
+from core.regression_sums import HostF32, METRIC_SUMS_FLOAT32, SUM_VALUES, host_regression_sum, regression_mean
 from metrics.silhouette_cells import (
     SIL_OURS, sil_cell, sil_check_said, sil_check_shape, sil_has_kernel, sil_marks,
 )

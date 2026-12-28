@@ -304,7 +304,6 @@ def transform_dpt_branches(ctx: DeviceContext, eigenvalues: Int, eigenvectors: I
     var map = DptMap(eigenvectors, eigenvalues, Int(weights.unsafe_ptr()), stride, used)
     var ops = DptBranchDevice(ctx, map, n)
     _ = dpt_branchings(ops, map, n, root, branchings, min_cells, shift)
-    _ = len(weights)  # read by the driver above
     var pt = transfer_upload_ptr[DType.float32](ctx, f32_ptr(Int(pseudotime.unsafe_ptr())), n, n)
     var answer = ctx.enqueue_create_buffer[DType.int32](3 * n)
     var step = _slice(n)
@@ -318,4 +317,5 @@ def transform_dpt_branches(ctx: DeviceContext, eigenvalues: Int, eigenvectors: I
     _ = pt^  # read by the launches above, drained by the download
     _ = answer^
     _ = ops^
+    _ = len(weights)  # `map`, held by ops, is an address of it
     return words^

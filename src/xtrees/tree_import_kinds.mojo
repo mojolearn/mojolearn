@@ -8,16 +8,15 @@ no Python."""
 comptime IMP_KIND_MARGIN = 0
 comptime IMP_KIND_OUTPUT = 1
 comptime IMP_KIND_LEAF = 2
-#: the contributions and the interaction values of a linear booster (a tree model's come from the SHAP runners)
+#: the contributions of a linear booster (a tree model's come from the SHAP runners)
 comptime IMP_KIND_CONTRIB = 3
-comptime IMP_KIND_INTERACTION = 4
 
 
 def imp_check_linear(n_features: Int, n: Int, d: Int, kind: Int) raises:
     """A linear booster's call: rows of the columns its weights read, any kind but the leaves (XGBoost's words)."""
     if kind == IMP_KIND_LEAF:
         raise Error("ValueError: gblinear does not support prediction of leaf index")
-    if kind < IMP_KIND_MARGIN or kind > IMP_KIND_INTERACTION:
+    if kind < IMP_KIND_MARGIN or kind > IMP_KIND_CONTRIB:
         raise Error("x_trees_import_predict: unknown prediction kind")
     if n < 0 or d < n_features:
         raise Error("x_trees_import_predict: X has " + String(d) + " columns; the model reads "

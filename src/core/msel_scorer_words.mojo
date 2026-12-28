@@ -287,7 +287,7 @@ struct MselScorer(ImplicitlyCopyable, Movable):
     # (scikit-learn's `_Scorer._score`; bindings/msel_scorer_native_door.mojo
     # `_scorer_metric`), and with its default options the public metric runs,
     # for the four regression rows, the metrics image's kernels
-    # (metrics/regression_sums.mojo's sums; here `kernel`,
+    # (core/regression_sums.mojo's sums; here `kernel`,
     # metrics/metrics_entry_table.mojo, `kernel_ok` when the candidate's image
     # publishes it, set per score by the search RUN), not the x_metrics program.
     var kernel: EntryRef

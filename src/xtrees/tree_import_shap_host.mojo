@@ -424,10 +424,10 @@ def _run_on(mut f: ImportedForest, mut e: _ImpShap, x: Int, dst: Int, n: Int, sl
     var xbase = x
     if split:
         prepared = cb_project_host(f.catboost_features, x, n, d, keys_addr, info_addr, keyed)
-        xbase = Int(prepared.unsafe_ptr())
     elif missing_set:
         prepared = _nan_for_missing(x, n * d, missing)
-        xbase = Int(prepared.unsafe_ptr())
+    if split or missing_set:
+        xbase = Int(prepared.unsafe_ptr())  # after the one assignment: the storage moves no more
     var means = List[Float32]()
     if approx:
         means = _node_means(f, e)

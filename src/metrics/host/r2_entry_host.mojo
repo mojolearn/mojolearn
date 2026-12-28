@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host metrics image's bodies of the default regression metrics and of the unweighted accuracy over plain addresses, and
 their native table entry (lane calltable-xseq, 2026-11-11): `metrics_r2_host_v1` (metrics/metrics_entry_table.mojo). The
-rows are read in place; the sums are metrics/regression_sums.mojo's, the device image's terms and tree.
+rows are read in place; the sums are core/regression_sums.mojo's, the device image's terms and tree.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.hostptr import f32_ptr, i32_ptr
@@ -15,7 +15,7 @@ from metrics.metrics_entry_table import (
 )
 from metrics.host.metrics_oracle import host_accuracy_score_ptr
 from metrics.host.metrics_host_entries_impl import regression_inputs_finite
-from metrics.regression_sums import host_r2_score, host_regression_error, host_weighted_r2
+from core.regression_sums import host_r2_score, host_regression_error, host_weighted_r2
 
 
 def _rows(n: Int) raises:

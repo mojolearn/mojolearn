@@ -62,7 +62,7 @@ from xtrees.tree_import import (
     IMP_OBJ_UNKNOWN,
 )
 from xtrees.tree_import_kinds import (
-    IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, IMP_KIND_CONTRIB, IMP_KIND_INTERACTION,
+    IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, IMP_KIND_CONTRIB,
 )
 from xtrees.glue_calls import (
     xt_import_load_utf8, xt_import_texts, xt_import_predict, xt_import_shap_prepare, xt_import_shap_contribs, xt_import_shap_release,
@@ -320,8 +320,13 @@ def _ask(slot: _Slot, call: _Call, d: Int) raises -> _Ask:
         if (Int(out.contribs) + Int(out.interactions) + Int(out.lgb) + Int(margin) + Int(leaf)) > 1:
             raise Error("ValueError: One type of prediction at a time.")
         if linear:
+            if out.interactions:
+                # (XGBoost 3.4.1 raises XGBoostError there: the shape its Booster.predict expects is not the answer's)
+                raise Error("ValueError: " + _NAME + ".predict: a linear booster (gblinear) has no interaction values:"
+                            + " XGBoost's own pred_interactions fails for it; pred_contribs=True gives each feature's"
+                            + " share")
             _linear_range(slot, call)
-            out.kind = IMP_KIND_INTERACTION if out.interactions else IMP_KIND_CONTRIB
+            out.kind = IMP_KIND_CONTRIB
         else:
             var r = _tree_range(slot, call)
             out.t0 = r[0]
