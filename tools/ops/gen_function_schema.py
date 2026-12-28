@@ -146,6 +146,10 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane w998 (lane w930's need 14): {"int": k}, the int slot the call writes 1 into for a caller that
                  # keeps device answers (core/function_call.mojo FUNCTION_KEEPS_THERE; FunctionLayout.answers_slot)
                  "device_answers",
+                 # lane w1026 (lane w917a's need 5): {"int": k, "field": "<name>"}, the int slot the call writes 1 into
+                 # for a caller that keeps the function's kept output and the field the entry then adds to its RESULT
+                 # (core/function_call.mojo FUNCTION_KEEPS_OUTPUT; FunctionLayout.kept_slot / kept_field)
+                 "kept_output",
                  # lane fnfix: the function reads or writes process state (core/function_call.mojo
                  # FUNCTION_PROCESS_STATE, mojolearn_function_describe's *flags)
                  "process_state",
@@ -1669,6 +1673,7 @@ def check_function(gen, f):
         gen.problem(where, "an \"entry\" output is a field of the RESULT the entry mints: give \"entry_result\": true")
     check_sizes(gen, f, where, req)
     check_device_answers(gen, f, where, req)
+    check_kept_output(gen, f, where, req)
     check_aux_keys(gen, f, where, req)
     check_aux_exact(gen, f, where, req)
     check_dim_select(gen, f, where, req)
@@ -2663,6 +2668,27 @@ def check_device_answers(gen, f, where, req):
                            "per-item output (the pieces of an item lent on the device are left to its entry)")
         return
     req.take("int", s["int"], "device_answers")
+
+
+def check_kept_output(gen, f, where, req):
+    """`kept_output` (lane w1026, lane w917a's need 5): {"int": k, "field": "<name>"}, a free int of the request of a
+    function whose entry mints its RESULT, and the name of the field the entry adds to that RESULT when the int is not 0:
+    an array the function makes on its way and its own derivative reads (welch's spectra of the segments). The call writes
+    1 there for a caller that keeps it (a Session's recording function node) and names the field for that caller
+    (FunctionLayout.kept_slot / kept_field). The field is no output of the function: no output may have its name."""
+    if "kept_output" not in f:
+        return
+    s = f["kept_output"]
+    if not f.get("entry_result") or not isinstance(s, dict) or set(s) != {"int", "field"} or not gen._is_int(s["int"]) \
+            or s["int"] < 0 or not isinstance(s["field"], str) or not s["field"] or s["field"].startswith("@"):
+        gen.problem(where, "kept_output is {\"int\": k, \"field\": \"<name>\"} of a function with \"entry_result\": true "
+                           "(the int the call writes 1 into for a caller that keeps the kept output, and the field the "
+                           "entry then adds)")
+        return
+    if any(isinstance(o, dict) and o.get("name") == s["field"] for o in f.get("outputs") or []):
+        gen.problem(where, "kept_output's field %r is an output of the function: a kept output is none" % (s["field"],))
+        return
+    req.take("int", s["int"], "kept_output")
 
 
 def check_aux_keys(gen, f, where, req):
@@ -3761,6 +3787,9 @@ def layout_lines(gen, i, f, abi, texts):
         out.append("    lay.sizes_slot = %d" % f["sizes"]["address"])
     if "device_answers" in f:
         out.append("    lay.answers_slot = %d" % f["device_answers"]["int"])  # lane w998 (FunctionLayout.answers_slot)
+    if "kept_output" in f:  # lane w1026 (FunctionLayout.kept_slot / kept_field)
+        out.append("    lay.kept_slot = %d" % f["kept_output"]["int"])
+        out.append("    lay.kept_field = String(%s)" % json.dumps(f["kept_output"]["field"]))
     if isinstance(f.get("python_dict_data"), dict):
         # lane thin5-core (D3; was python_capi `_per_key`): a dict of arrays given for this array is ONE CALL PER KEY,
         # looped by the core (core/function_call.mojo `_per_key_call`), its names param selecting keys

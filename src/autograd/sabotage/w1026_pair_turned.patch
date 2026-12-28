@@ -1,0 +1,10 @@
+diff --git a/autograd/pair_adjoint.mojo b/autograd/pair_adjoint.mojo
+--- a/autograd/pair_adjoint.mojo
++++ b/autograd/pair_adjoint.mojo
+@@ -192,4 +192,4 @@
+     # j r + i of one laid out with the other's first
+-    a.i2 = 1 if turned else others
+-    a.i3 = rows if turned else 1
++    a.i2 = others  # SABOTAGE w1026-pair-turned (lane w1026): the second point's gradient reads the table's rows for its columns
++    a.i3 = 1
+     a.i5 = 1 if ints[6] != 0 else 0

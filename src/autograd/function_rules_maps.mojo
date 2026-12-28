@@ -17,9 +17,14 @@ never written here: it is asked of the function itself.
   A FIT           c = A^-1 y, A the collocation matrix, banded: y's gradient is A^-T g by linalg.solve_banded of the band
                   turned (`_fit_back`); least squares: W^2 A (A^T W^2 A)^-1 g by linalg.solveh_banded; the smoothing spline
                   is its own adjoint between two scalings by the weights.
-  THE COLUMNS     a global polynomial, a rational function, radial functions: every answer reads every value, and the
-                  function of the identity matrix is L (`_column_terms`): answers times values numbers. The kernel that
-                  would do without it is named in the lane's notes: a transposed evaluation.
+  A TRANSPOSED EVALUATION   a global polynomial, a rational function, radial functions: every answer reads every value.
+                  The library answers L^T g itself (lane w1026, `_transposed`: interpolate.barycentric_interpolate_backward,
+                  rbf_interpolator_backward), in the memory of the answer and the values.
+  THE COLUMNS     what it has no transposed evaluation for (a derivative of the polynomial, nodes given several times,
+                  a grid's table of axes): the function of the identity matrix is L (`_column_terms`): answers times
+                  values numbers.
+  A SIMPLEX       scattered points in two to ten dimensions: the corners of each place's simplex and their weights are the
+                  library's own answer (interpolate.linear_nd_weights), with the weights' derivatives for the places.
   A SPLINE'S PREFILTER   its matrix is symmetric for the half-sample and periodic boundaries, and D A = A^T D with D =
                   diag(1/2, 1, .., 1, 1/2) for the whole-sample one, so the prefilter is its own adjoint between two scalings.
   A GEOMETRIC MAP the prefilter, then a local sum of (order + 1) taps an axis (`_taps`).
@@ -28,7 +33,7 @@ are rotations and quaternion products. Elsewhere the derivative is an expression
 autograd/function_rules_expr.mojo (`_formula`).
 
 WHERE IT RUNS. Every number a rule computes is computed on the session's device; a function node that reads an argument on
-the host (knots, breakpoints, `_mesh`'s triangles) does so for its own call, as the forward's does. Places inside a line are
+the host (knots, breakpoints, a triangulation) does so for its own call, as the forward's does. Places inside a line are
 whole numbers kept as float values (`_index`, `_add_at`), exact up to 2^24 (`_MOST_PLACES`; a longer line has no rule). No
 family's body is compiled here: the library is reached through function nodes alone.
 
@@ -41,8 +46,9 @@ WIDTHS. The session's: float32 between the nodes. The nodes compute in the funct
 
 NO RULE, in words (`fn_maps_words`): minimum, maximum, rank, median and grey filters (the answer does not say which element it
 took, and where two are equal there is no derivative); fits whose knots, smoothing or iterations the data choose; monotone and
-Akima fits in the values (their slopes switch with the data); the places of a radial or a Clough-Tocher surface (the library
-answers no derivative of either); what a table in the words names.
+Akima fits in the values (their slopes switch with the data); the values of a Clough-Tocher surface (its slopes at the
+points are found step by step, to a tolerance; its places and a radial surface's are served by the functions' own
+derivatives, gradient=True, lane w1026); what a table in the words names.
 
 CARE: once per node, output and set of shapes; the loops are over axes, arguments, taps past the ends. Nothing runs per call
 or per element. State: none. Unsafe memory operations: none."""
@@ -50,11 +56,14 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
 )
-from core.native_json_value import JsonDoc, json_member, json_parse, json_write
+from core.json_schema_value import json_number_value
+from core.native_json_value import (
+    JsonDoc, JSON_ARRAY, JSON_NUMBER, json_count, json_item, json_kind, json_member, json_parse, json_write,
+)
 from autograd.rankn import ShapeN, rn_broadcast
 from autograd.row_adjoint import OPS_ROW_ADJOINT, ROW_ADJOINT_SOFTMAX
 from autograd.function_rule_kit import (
-    RuleProgram, RuleCall, RuleBuild, RULE_EQ, RULE_GT, RULE_LT, RULE_GE, RULE_LE,
+    RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LT, RULE_GE, RULE_LE,
 )
 from autograd.function_rules_expr import RuleGraph, rule_build, rule_diff, rule_cut, ROW_LINE_MOST
 
@@ -83,11 +92,9 @@ comptime _ZETAC = 8989
 
 # session operation codes the kit has no method for (autograd/ops_api.mojo OPS_*, nn_scatter.mojo, session_ops_extra.mojo;
 # not imported: ops_api imports the rules)
-comptime _OP_RESHAPE = 33
 comptime _OP_ARGMAX = 72
 comptime _OP_TAKE = 41
 comptime _OP_FLOOR = 58
-comptime _OP_ROUND = 60
 comptime _OP_SIN = 61
 comptime _OP_COS = 62
 comptime _OP_MINIMUM = 66
@@ -131,9 +138,12 @@ ndbspline|c|-2|0|0|0|
 ndppoly|c|-3|0|0|0|
 insert|c|1|1|0|0|
 """
-# (cubic_spline: through two or three points alone. griddata: 'cubic' in the plane and three dimensions or more;
-# linear_nd_interpolator: three dimensions or more, whose simplices the library does not answer. interpn, ndbspline, ndppoly:
-# places given as several arrays, axes given as one table. insert: a periodic spline)
+# (cubic_spline: through two or three points alone. griddata: the values of 'cubic' in the plane. linear_nd_interpolator and
+# griddata's 'linear': above ten dimensions alone, which the function does not serve (lane w1026: in two to ten the simplex
+# and its weights are the library's own answer, `_scattered`). barycentric_interpolate, krogh_interpolate,
+# floater_hormann_interpolate and rbf_interpolator: a derivative of the polynomial, nodes given several times or as a
+# tensor, rbf's own derivatives (lane w1026: every other call is the library's transposed evaluation, `_transposed`).
+# interpn, ndbspline, ndppoly: places given as several arrays, axes given as one table. insert: a periodic spline)
 
 
 # ================================================================================================ the table
@@ -210,7 +220,7 @@ def fn_maps_find(name: String) raises -> Int:
     if name == "interpolate.interpn" or name == "interpolate.ndbspline" or name == "interpolate.ndppoly":
         return _TENSOR
     if (name == "interpolate.griddata" or name == "interpolate.linear_nd_interpolator"
-            or name == "interpolate.nearest_nd_interpolator"):
+            or name == "interpolate.nearest_nd_interpolator" or name == "interpolate.clough_tocher_2d_interpolator"):
         return _SCATTERED
     if name == "interpolate.lagrange" or name == "interpolate.pade":
         return _POLYNOMIAL
@@ -282,12 +292,15 @@ def fn_maps_words(name: String) raises -> String:
         return String(". Its rule serves values and xi, not the grid's points, and method 'pchip' in xi on one axis alone: its "
                       "slopes switch with the values")
     if name == "interpolate.rbf_interpolator":
-        return String(". Its rule serves the data d, not the points: the library answers no derivative of the surface in x")
+        return String(". Its rule serves the data d and the points x asked for, not the data points y; of the derivatives "
+                      "(gradient=True) it serves a d of one axis alone")
     if name == "interpolate.griddata":
-        return String(". Its rule serves values, and xi but for method 'cubic' in the plane and 'linear' above it, whose "
-                      "slopes the library does not answer")
+        return String(". Its rule serves values and xi, not the points (method 'cubic' in the plane: xi as one array)")
     if name == "interpolate.linear_nd_interpolator":
-        return String(". Its rule serves values, and in the plane xi")
+        return String(". Its rule serves values and xi, not the points")
+    if name == "interpolate.clough_tocher_2d_interpolator":
+        return String(". Its rule serves xi, one array, of the values (not of their derivatives); the surface's slopes at the "
+                      "points are found step by step, to a tolerance, so it has no rule in the values")
     if name == "interpolate.nearest_nd_interpolator":
         return String(". Its rule serves y and xi (its answer does not move with xi), not the points x")
     if name == "interpolate.floater_hormann_interpolate":
@@ -3141,6 +3154,8 @@ def _columns(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var row = _column_row(call.name)
     if len(row) == 0 or call.output != atol(row[3]):
         return False
+    if call.name == "interpolate.rbf_interpolator":
+        return _radial(call, r, row)  # lane w1026: the data, and the points asked for
     if not _wants_only(call, r, [row[1].copy()]) or call.text("method", String("")) == "pchip":
         return False
     r.refuse_answer(False, String("a place of evaluation lies outside, or the answer is not finite"))
@@ -3149,9 +3164,53 @@ def _columns(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return _column_terms(call, r, kept, g, row)
 
 
+def _radial(call: RuleCall, mut r: RuleBuild, row: List[String]) raises -> Bool:
+    """rbf_interpolator (lane w1026). In the data d: the transposed evaluation (`_column_terms`). In the points x asked for,
+    (m, D): the function's own derivatives of the values along the coordinates (gradient=True: (m, ..., D), by the kernel's
+    derivative and the monomials' at the coefficients of the same solve), times g, summed over the data's own axes: one
+    call more, in the memory of the answer times D. Of the derivatives themselves (a call with gradient=True) the rule
+    serves d alone: the function answers no second derivative."""
+    if not _wants_only(call, r, [String("d"), String("x")]):
+        return False
+    var jd = _entry(call, String("d"))
+    var jx = _entry(call, String("x"))
+    if jd < 0 or jx < 0:
+        return False
+    var idd = call.array_inputs[jd]
+    var ix = call.array_inputs[jx]
+    var out_dims = call.out_shape.dims()
+    var slopes_asked = call.truth("gradient", False)
+    if r.wants(ix) and (slopes_asked or call.in_shapes[ix].ndim != 2 or len(out_dims) < 1):
+        return False
+    if slopes_asked and call.in_shapes[idd].ndim > 1:
+        # (the derivatives' axis stands behind the data's own, where a column's answer has the points' axes together)
+        return False
+    r.refuse_answer(False, String("a place of evaluation lies outside, or the answer is not finite"))
+    var kept = _keep_others(r, call, -1 if r.wants(ix) else jd)
+    var g = r.gradient()
+    if r.wants(idd):
+        if not _column_terms(call, r, kept, g, row):
+            return False
+    if r.wants(ix):
+        var m = out_dims[0]
+        var wide = call.in_shapes[ix].d[1]
+        var rest = _count(out_dims, 1, len(out_dims))
+        var slope_dims = out_dims.copy()
+        slope_dims.append(wide)
+        var skipped: List[String] = [String("gradient")]
+        var slopes = _again(r.backward, call, call.name, kept, _settings(call, skipped) + ", \"gradient\": true",
+                            slope_dims)
+        var weighed = r.backward.mul(r.backward.reshape(slopes, [m, rest, wide]), r.backward.reshape(g, [m, rest, 1]))
+        r.give(ix, r.backward.reshape(r.backward.sum(weighed, [1]), call.in_shapes[ix].dims()))
+    return True
+
+
 def _column_terms(call: RuleCall, mut r: RuleBuild, kept: List[Int], g: Int, row: List[String]) raises -> Bool:
     """The gradient of the argument of `row`: L^T g, L the function of the identity matrix in that argument's place (the
-    module's THE COLUMNS). An array that fills a part of the answer is left out there."""
+    module's THE COLUMNS). An array that fills a part of the answer is left out there. Where the library has the
+    transposed evaluation itself (`_transposed`, lane w1026), that is the gradient and no column is made."""
+    if _transposed(call, r, kept, g, row):
+        return True
     var omitted = rule_cut(row[6], ord(","))
     var by_axis = row[2] == "0"
     if by_axis:
@@ -3236,6 +3295,94 @@ def _column_terms(call: RuleCall, mut r: RuleBuild, kept: List[Int], g: Int, row
     for d in range(len(rest)):  # small-loop(the axes)
         front.append(rest[d])
     r.give(i, p.reshape(gradient, front))
+    return True
+
+
+def _distinct_given(call: RuleCall, name: String) raises -> Bool:
+    """Array argument `name` was written as numbers in the node's arguments and no two of them are equal. A tensor's
+    numbers are not known where a rule is made: False. Once per binding of a rule that asks."""
+    var doc = JsonDoc()
+    var raw = List[UInt8](capacity=max(call.arguments.byte_length(), 1))
+    raw.extend(call.arguments.as_bytes())
+    var root = json_parse(doc, raw)
+    var held = json_member(doc, root, name)
+    if held < 0:
+        return False
+    if json_kind(doc, held) != JSON_ARRAY:  # (a list as the caller wrote it, or the saved form of an array)
+        held = json_member(doc, held, "@array")
+    if held < 0 or json_kind(doc, held) != JSON_ARRAY:
+        return False
+    var numbers = List[Float64]()
+    for k in range(json_count(doc, held)):  # small-loop(the nodes the call wrote out: at most 4096)
+        var item = json_item(doc, held, k)
+        if json_kind(doc, item) != JSON_NUMBER:
+            return False
+        numbers.append(json_number_value(doc.text[item].copy()))
+    # (a node given several times stands for derivatives, side by side: equal neighbours are what is asked)
+    for k in range(1, len(numbers)):  # small-loop(as above)
+        for j in range(k):  # small-loop(as above, once per binding: the nodes of one polynomial)
+            if numbers[j] == numbers[k]:
+                return False
+    return len(numbers) > 0
+
+
+def _transposed(call: RuleCall, mut r: RuleBuild, kept: List[Int], g: Int, row: List[String]) raises -> Bool:
+    """L^T g by the library's own TRANSPOSED EVALUATION (lane w1026; lane w992's entries, interpolate/back_cells.mojo), in
+    the memory of the answer and of the values, where the columns hold answers times values numbers:
+      barycentric_interpolate (der=0), krogh_interpolate (der=0, nodes written out and all different: the polynomial
+      does not depend on how it is written), floater_hormann_interpolate (its wi)
+                              sum over the points of g times the polynomial that is 1 at node i:
+                              interpolate.barycentric_interpolate_backward(g, xi, x, axis, wi=, rng=)
+      rbf_interpolator        the interpolant's equations are symmetric: one solve with the kernels at the points times g:
+                              interpolate.rbf_interpolator_backward(g, y, x, the call's own parameters)
+    False: the library has none for these arguments (a derivative of the polynomial, a node given several times, whose yi
+    then holds derivatives, nodes that are a tensor's, rbf's own derivatives): the columns. Once per binding."""
+    var name = call.name.copy()
+    var j = _entry(call, row[1])
+    if j < 0:
+        return False
+    var i = call.array_inputs[j]
+    var dims = call.in_shapes[i].dims()
+    var jx = _entry(call, String("x"))
+    if name == "interpolate.rbf_interpolator":
+        var jy = _entry(call, String("y"))
+        if jx < 0 or jy < 0 or call.truth("gradient", False):
+            return False
+        var args: List[Int] = [g, kept[jy], kept[jx]]
+        var members = rule_mark(String("dy"), 0) + ", " + rule_mark(String("y"), 1) + ", " + rule_mark(String("x"), 2)
+        var js = _entry(call, String("smoothing_points"))
+        if js >= 0:
+            members += ", " + rule_mark(String("smoothing_points"), len(args))
+            args.append(kept[js])
+        var skipped: List[String] = [String("gradient")]
+        r.give(i, r.backward.call(String("interpolate.rbf_interpolator_backward"), args,
+                                  members + _settings(call, skipped), dims))
+        return True
+    var rational = name == "interpolate.floater_hormann_interpolate"
+    var newton = name == "interpolate.krogh_interpolate"
+    if not (rational or newton or name == "interpolate.barycentric_interpolate"):
+        return False
+    var jn = _entry(call, String("points") if rational else String("xi"))
+    if jx < 0 or jn < 0:
+        return False
+    if not rational:
+        var at = call.at("der")
+        if at >= 0 and (len(call.values[at].numbers) > 0 or call.whole("der", 0) != 0):
+            return False
+    if newton and not _distinct_given(call, String("xi")):
+        return False
+    var args: List[Int] = [g, kept[jn], kept[jx]]
+    var members = rule_mark(String("dy"), 0) + ", " + rule_mark(String("xi"), 1) + ", " + rule_mark(String("x"), 2)
+    var jw = _entry(call, String("wi"))
+    if jw >= 0:
+        members += ", " + rule_mark(String("wi"), len(args))
+        args.append(kept[jw])
+    elif rational:
+        return False  # (the function requires its weights)
+    members += ", \"axis\": " + String(call.whole("axis", atol(row[5])))
+    if call.at("rng") >= 0 and not rational and not newton:
+        members += ", \"rng\": " + String(call.whole("rng", 0))  # (the order the weights' products take the nodes in)
+    r.give(i, r.backward.call(String("interpolate.barycentric_interpolate_backward"), args, members, dims))
     return True
 
 
@@ -4081,68 +4228,20 @@ def _grid(call: RuleCall, mut r: RuleBuild, axes: List[Int], ix: Int, jc: Int) r
 
 
 # ================================================================================================ interpolate: scattered points
-def _loose(mut p: RuleProgram, v: Int, ints: List[Int], dims: List[Int]) raises -> Int:
-    """v reshaped to `ints`, one of them -1: an extent no rule knows (the triangles of a triangulation). `dims`: what it is
-    counted as here, at most; no operation is given it as a number."""
-    var words: List[Int] = [0]
-    for k in range(len(ints)):  # small-loop(the axes)
-        words.append(ints[k])
-    return p.node(_OP_RESHAPE, [v], words, List[Float32](), ShapeN.of(dims))
-
-
-def _mesh(mut p: RuleProgram, points: Int, n: Int, at: Int, m: Int, options: String, rescale: String, given: List[Int],
-          mut corners: Int, mut weights: Int) raises:
-    """The triangle of each of m places at (m, 2) in the plane, as linear_nd_interpolator finds it: its three points (m, 3)
-    and their weights, 0 outside. The function is given the triangles of linear_nd_fit taken apart (every triangle with three
-    points of its own), so its answer for the values (the triangle's number, is it the first corner, the second, the third) is
-    what it computes for them: one body, and no table of places times points."""
-    var most = 2 * n
-    var three = 3 * most
-    var simplices: Int
-    var neighbors: Int
-    if len(given) == 2:
-        simplices = given[0]
-        neighbors = given[1]
-    else:
-        simplices = p.call(String("interpolate.linear_nd_fit"), [points], String("\"points\": {\"@input\": 0}") + rescale,
-                           [most, 3])
-        neighbors = p.output(simplices, 1, [most, 3])
-    var apart = _take(p, points, simplices, three)
-    var one = p.full([1, 1], Float32(1))
-    var none = p.full([1, 1], Float32(0))
-    var rows = p.node(_NODE_WHERE, [one, simplices, none], List[Int](), List[Float32](), ShapeN.of([most, 3]))
-    var ones = p.add(p.scale(rows, Float32(0)), one)
-    var line = _loose(p, ones, [-1], [three])
-    var shape = p.shapes[line]
-    var places = p.node(_OP_CUMSUM, [line], [0, 1, 0], List[Float32](), shape)  # 0, 1, 2, ..
-    # 0, 1, 2, .. as whole numbers, three a row: the pieces of degree 0 that hold those numbers and a half
-    var wide = p.pad(line, 0, 0, 1)
-    var wider = p.shapes[wide]
-    var knots = p.node(_OP_CUMSUM, [wide], [0, 1, 0], List[Float32](), wider)
-    var rest = p.call(String("interpolate.bspline_design_matrix"), [p.add(places, p.number(places, Float32(0.5))), knots],
-                      String("\"x\": {\"@input\": 0}, \"t\": {\"@input\": 1}, \"k\": 0"), [three])
-    var own = _loose(p, p.output(rest, 1, [three]), [-1, 3], [most, 3])
-    var column = p.narrow(ones, 1, 0, 1)
-    var tall = p.shapes[column]
-    var number = p.node(_OP_CUMSUM, [column], [0, 1, 0], List[Float32](), tall)
-    number = _loose(p, p.add(p.scale(rows, Float32(0)), number), [-1, 1], [three, 1])
-    var marks = p.mul(_loose(p, ones, [-1, 3, 1], [most, 3, 1]), p.reshape(_eye(p, 3), [1, 3, 3]))
-    var values = p.join([number, _loose(p, marks, [-1, 3], [three, 3])], 1)
-    var made = p.call(String("interpolate.linear_nd_interpolator"), [apart, values, at, own, neighbors],
-                      String("\"points\": {\"@input\": 0}, \"values\": {\"@input\": 1}, \"xi\": {\"@input\": 2}, ")
-                      + "\"simplices\": {\"@input\": 3}, \"neighbors\": {\"@input\": 4}, \"fill_value\": 0.0" + options + rescale,
-                      [m, 4])
-    var which = p._unary(_OP_ROUND, p.reshape(p.narrow(made, 1, 0, 1), [m]))
-    corners = _index(p, rows, [which], [m])
-    weights = p.narrow(made, 1, 1, 3)
-
-
 def _scattered(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """griddata, linear_nd_interpolator and nearest_nd_interpolator."""
+    """griddata, linear_nd_interpolator, nearest_nd_interpolator and (lane w1026) clough_tocher_2d_interpolator in its
+    places. Lane w1026: the simplex of a place and its weights are the library's own answer, in two to ten dimensions
+    (interpolate.linear_nd_weights, lane w992); before, the plane's triangles were found by giving linear_nd_interpolator a
+    triangulation taken apart (five calls and a table of six numbers a triangle), and above the plane there was none."""
     var name = call.name.copy()
     var nearest = name == "interpolate.nearest_nd_interpolator"
+    var surface = name == "interpolate.clough_tocher_2d_interpolator"
     var values = String("y") if nearest else String("values")
-    if not _wants_only(call, r, [values, String("xi")]):
+    # (the Clough-Tocher surface's slopes at the points are found step by step, to a tolerance: no rule in its values)
+    var served: List[String] = [String("xi")]
+    if not surface:
+        served.append(values.copy())
+    if not _wants_only(call, r, served):
         return False
     var jp = _entry(call, String("x") if nearest else String("points"))
     var jv = _entry(call, values)
@@ -4181,48 +4280,98 @@ def _scattered(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         for s in range(len(spots)):  # small-loop(the places: one array, or one a coordinate)
             r.give_zero(call.array_inputs[spots[s]])  # (an answer does not move with its place)
         return True
-    if method != "linear" or plane != 2 or len(spots) > 1:
-        return not r.wants(ix) and _columns(call, r)
+    var any_place = False
+    for s in range(len(spots)):  # small-loop(the places: one array, or one a coordinate)
+        any_place = any_place or r.wants(call.array_inputs[spots[s]])
+    var rescale = String(", \"rescale\": ") + ("true" if call.truth("rescale", False) else "false")
+    var options = String("")
+    if call.at("simplex_tolerance") >= 0:
+        options = String(", \"simplex_tolerance\": ") + String(call.real("simplex_tolerance", 1.0))
+    if surface or (method == "cubic" and plane == 2):
+        # THE CLOUGH-TOCHER SURFACE IN ITS PLACES (lane w1026): the function's own derivatives along the two coordinates
+        # (gradient=True: a last axis of 2 behind the answer's, 0 outside the hull), times g, summed over the values' own
+        # axes. griddata's 'cubic' in the plane is that surface, of its points, values, rescale and simplex_tolerance. The
+        # values of griddata go by the columns; the surface's own have no rule (above)
+        if not any_place:
+            return not surface and _columns(call, r)
+        if len(spots) > 1 or (surface and call.truth("gradient", False)):
+            return False
+        r.refuse_answer(False, String("a place lies outside the points' hull, or the answer is not finite"))
+        var kept = _keep_others(r, call, -1)
+        var g = r.gradient()
+        var slope_dims = call.out_shape.dims()
+        slope_dims.append(2)
+        var slopes: Int
+        if surface:
+            var skipped: List[String] = [String("gradient"), String("fill_value")]
+            var arrays = kept.copy()
+            var jf = _entry(call, String("fill_value"))
+            if jf >= 0:
+                arrays[jf] = -1  # (what fills the answer outside the hull moves with no place)
+            slopes = _again(r.backward, call, name, arrays, _settings(call, skipped) + ", \"gradient\": true", slope_dims)
+        else:
+            slopes = r.backward.call(String("interpolate.clough_tocher_2d_interpolator"),
+                                     [kept[jp], kept[jv], kept[spots[0]]],
+                                     String("\"points\": {\"@input\": 0}, \"values\": {\"@input\": 1}, \"xi\": {\"@input\": 2}, ")
+                                     + "\"gradient\": true" + rescale + options, slope_dims)
+        var weighed = r.backward.mul(r.backward.reshape(slopes, [m, curves, 2]), r.backward.reshape(g, [m, curves, 1]))
+        r.give(ix, r.backward.reshape(r.backward.sum(weighed, [1]), call.in_shapes[ix].dims()))
+        if r.wants(iv):
+            return _column_terms(call, r, kept, g, _column_row(name))
+        return True
+    if method != "linear" or plane < 2 or plane > 10:
+        return not any_place and _columns(call, r)
+    # THE SIMPLEX OF EACH PLACE AND ITS WEIGHTS (lane w1026), as the function itself finds them
+    # (interpolate.linear_nd_weights: the rows of the plane + 1 corners, -1 outside the hull, the weights there, 0 outside,
+    # and their derivatives along the coordinates, constant in a simplex): the value is the sum of the data at the corners
+    # times the weights, so the values' gradient is g times the weights, added at the corners, and a place's is the sum
+    # over the corners of the weights' derivatives times the data there. One call, the memory of the answer times plane + 1
     r.refuse_answer(False, String("a place lies outside the points' hull, or the answer is not finite"))
     var kept = _keep_others(r, call, -1)
     var g = r.gradient()
     ref p = r.backward
     g = p.reshape(g, [m, curves])
-    var points = p.values(kept[jp], call.in_ids[call.array_inputs[jp]])
-    var given = List[Int]()
+    var around = plane + 1
+    var args: List[Int] = [kept[jp]]
+    var members = String("\"points\": {\"@input\": 0}, \"xi\": ")
+    if len(spots) > 1:
+        members += "["
+    for s in range(len(spots)):  # small-loop(as above)
+        members += (String(", ") if s > 0 else String("")) + "{\"@input\": " + String(len(args)) + "}"
+        args.append(kept[spots[s]])
+    if len(spots) > 1:
+        members += "]"
     var js = _entry(call, String("simplices"))
     var jn = _entry(call, String("neighbors"))
     if js >= 0 and jn >= 0:
-        given.append(kept[js])
-        given.append(kept[jn])
-    var rescale = String(", \"rescale\": ") + ("true" if call.truth("rescale", False) else "false")
-    var options = String("")
-    if call.at("simplex_tolerance") >= 0:
-        options = String(", \"simplex_tolerance\": ") + String(call.real("simplex_tolerance", 1.0))
-    var corners = 0
-    var weights = 0
-    var at = p.reshape(p.values(kept[spots[0]], call.in_ids[ix]), [m, 2])
-    _mesh(p, points, n, at, m, options, rescale, given, corners, weights)
+        members += ", \"simplices\": {\"@input\": " + String(len(args)) + "}"
+        args.append(kept[js])
+        members += ", \"neighbors\": {\"@input\": " + String(len(args)) + "}"
+        args.append(kept[jn])
+    members += rescale + options
+    if any_place:
+        members += ", \"gradient\": true"
+    var corner_dims = asked.copy()
+    corner_dims.append(around)
+    var found = p.call(String("interpolate.linear_nd_weights"), args, members, corner_dims)
+    var weights = p.reshape(p.output(found, 1, corner_dims), [m, around])
+    # the corners as float places; a place outside the hull (-1, weights and derivatives 0) adds its zeros at row 0
+    var corners = p.reshape(p.values(found, True), [m, around])
+    corners = p._binary(_OP_MAXIMUM, corners, p.number(corners, Float32(0)))
     if r.wants(iv):
-        var rows = p.mul(p.reshape(weights, [m, 3, 1]), p.reshape(g, [m, 1, curves]))
-        r.give(iv, p.reshape(_add_at(p, [n, curves], [corners], [m, 3], rows), v_dims))
-    if r.wants(ix):
-        # the plane through the triangle's corners, the curves weighed by g one curve
+        var rows = p.mul(p.reshape(weights, [m, around, 1]), p.reshape(g, [m, 1, curves]))
+        r.give(iv, p.reshape(_add_at(p, [n, curves], [corners], [m, around], rows), v_dims))
+    if any_place:
+        # the data at the corners, the curves weighed by g one curve: (m, corners, 1)
         var table = p.reshape(p.values(kept[jv], call.in_ids[iv]), [n, curves])
-        var heights = p.sum(p.mul(_index(p, table, [corners], [m, 3]), p.reshape(g, [m, 1, curves])), [2])
-        var where = _index(p, points, [corners], [m, 3])
-        var names: List[String] = [String("I")]
-        var numbers: List[Int] = [p.compare(RULE_GT, p.sum(weights, [1]), p.full([1, 1], Float32(0.5)))]
-        var letters: List[String] = [String("a"), String("b"), String("c")]
-        for e in range(3):  # small-loop(the corners)
-            names.append(String("x") + letters[e])
-            numbers.append(p.reshape(p.narrow(p.narrow(where, 1, e, 1), 2, 0, 1), [m, 1]))
-            names.append(String("y") + letters[e])
-            numbers.append(p.reshape(p.narrow(p.narrow(where, 1, e, 1), 2, 1, 1), [m, 1]))
-            names.append(String("f") + letters[e])
-            numbers.append(p.reshape(p.narrow(heights, 1, e, 1), [m, 1]))
-        var text = String("p=xb-xa;q=yb-ya;s=xc-xa;t=yc-ya;u=fb-fa;v=fc-fa;D=where(I,p*t-s*q,1);")
-        text += "where(I,(u*t-v*q)/D,0)&where(I,(p*v-s*u)/D,0)"
-        var made = _formula(p, text, names, numbers, List[String]())
-        r.give(ix, p.reshape(p.join([made[0], made[1]], 1), call.in_shapes[ix].dims()))
+        var heights = p.sum(p.mul(_index(p, table, [corners], [m, around]), p.reshape(g, [m, 1, curves])), [2])
+        var slope_dims = corner_dims.copy()
+        slope_dims.append(plane)
+        var slopes = p.reshape(p.output(found, 2, slope_dims), [m, around, plane])
+        var moved = p.sum(p.mul(slopes, heights), [1])  # (m, 1, plane)
+        if len(spots) == 1:
+            r.give(ix, p.reshape(moved, call.in_shapes[ix].dims()))
+        else:
+            for d in range(len(spots)):  # small-loop(one array a coordinate, each repeated to the places asked for)
+                r.give(call.array_inputs[spots[d]], p.reshape(p.narrow(moved, 2, d, 1), asked))
     return True

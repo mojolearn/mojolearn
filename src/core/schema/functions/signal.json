@@ -320,7 +320,7 @@
       "signature": ["x", "fs", "window", "nperseg", "noverlap", "nfft", "detrend", "return_onesided", "scaling", "axis", "average", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 13, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
-      "dims": {}, "entry_result": true,
+      "dims": {}, "entry_result": true, "kept_output": {"int": 40, "field": "spectra"},
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
@@ -351,7 +351,7 @@
       "signature": ["x", "fs", "window", "nfft", "detrend", "return_onesided", "scaling", "axis", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 14, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
-      "dims": {}, "entry_result": true,
+      "dims": {}, "entry_result": true, "kept_output": {"int": 40, "field": "spectra"},
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
@@ -443,7 +443,7 @@
       "signature": ["x", "fs", "window", "nperseg", "noverlap", "nfft", "detrend", "return_onesided", "scaling", "axis", "mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 17, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
-      "dims": {}, "entry_result": true,
+      "dims": {}, "entry_result": true, "kept_output": {"int": 40, "field": "spectra"},
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
@@ -475,7 +475,7 @@
       "signature": ["x", "y", "fs", "window", "nperseg", "noverlap", "nfft", "detrend", "return_onesided", "scaling", "axis", "average", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 18, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
-      "dims": {}, "entry_result": true,
+      "dims": {}, "entry_result": true, "kept_output": {"int": 40, "field": "spectra"},
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
