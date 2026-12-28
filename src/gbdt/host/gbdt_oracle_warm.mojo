@@ -64,15 +64,16 @@ struct GbdtHostWarm(Movable):
         return GbdtHostGrid(self.borders.copy(), self.fold_counts.copy(), self.nan_treatment.copy())
 
 
-def _kept_scores(text: String, x_address: Int, n_rows: Int, n_features: Int, dim: Int) raises -> List[Float32]:
+def _kept_scores(text: String, x_address: Int, n_rows: Int, n_features: Int, dim: Int, start: Int) raises -> List[Float32]:
     """The kept model's raw scores of `n_rows` column-major rows, `dim` planes of n_rows (the predict writes them row
-    by row; more than one plane is laid out once, rows split over the host workers)."""
+    by row; more than one plane is laid out once, rows split over the host workers). `start`: the rows' own starting
+    scores (`GbdtStageOptions.start`), 0 none."""
     var model = _parse_model(text)
     var trees = len(model.tree_offsets) - 1
     var rows = List[Float32](length=n_rows * dim, fill=Float32(0.0))
     gbdt_host_predict_multi_into(
         model^, x_address, n_rows, n_features, trees, dim, 0,
-        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(rows.unsafe_ptr())),
+        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(rows.unsafe_ptr())), 0, 0, start,
     )
     if dim == 1:
         return rows^
@@ -119,10 +120,10 @@ def gbdt_host_warm(
         fold_counts.append(Int(model.fold_counts[f]))
         nan_treatment.append(Int(model.nan_treatment[f]))
     var bias = model.bias
-    var start = _kept_scores(text, x_address, n_rows, n_features, dim)
+    var start = _kept_scores(text, x_address, n_rows, n_features, dim, options.start)
     var test_start = List[Float32]()
     if n_eval > 0:
-        test_start = _kept_scores(text, eval_x_address, n_eval, n_features, dim)
+        test_start = _kept_scores(text, eval_x_address, n_eval, n_features, dim, options.start_held)
     return GbdtHostWarm(borders^, fold_counts^, nan_treatment^, bias, dim, options.kept_stages, start^, test_start^,
                         options.kept_test_losses())
 

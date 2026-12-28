@@ -109,10 +109,20 @@ def gb_oob_term(loss: Int, alpha: UInt64, y: Float32, raw: MutPointer[Float32, M
 
 
 @always_inline
-def gb_oob_residual(staged: MutPointer[Float32, MutAnyOrigin], y: Float32, i: Int, n: Int, stages: Int, stage: Int) -> Float32:
-    """Row i's absolute residual at the scores stage `stage` of a one-output fit started from: the initial prediction's
-    for stage 0, else the stage before's (gbdt/methods/stage_tree_body.mojo `stage_abs_residual`)."""
-    return stage_abs_residual(y, staged[unsafe_offset=n * stages if stage == 0 else i * stages + stage - 1])
+def gb_oob_place(n: Int, stages: Int, stage: Int, initial_step: Int) -> Tuple[Int, Int]:
+    """Where a stage's scores lie in the staged block, in rows of `dim` words: (first, step), row i's at first + i step.
+    `stage` -1: the initial prediction's, behind the stages' n x stages: one for every row (`initial_step` 0), or (lane
+    w1072: a fit that starts from an estimator) each row's own (1). Once per launch or host pass, never per row."""
+    if stage < 0:
+        return (n * stages, initial_step)
+    return (stage, stages)
+
+
+@always_inline
+def gb_oob_residual(staged: MutPointer[Float32, MutAnyOrigin], y: Float32, i: Int, first: Int, step: Int) -> Float32:
+    """Row i's absolute residual at the scores a stage of a one-output fit started from: those of the stage before it, or
+    the initial prediction's, `gb_oob_place`'s (gbdt/methods/stage_tree_body.mojo `stage_abs_residual`)."""
+    return stage_abs_residual(y, staged[unsafe_offset=first + i * step])
 
 
 @always_inline

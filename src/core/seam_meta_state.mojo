@@ -19,6 +19,9 @@ from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_LM_BYTE
 from core.member_families import MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_LINEAR_EXT  # lanes w1061, w849
 from core.nested_regressor import NESTED_REGRESSOR_LATE_KEY
 from ensemble.nested_regressor_entry import nested_regressor_v1
+from core.member_families import MEMBER_FAMILY_GBDT  # lane w1072
+from core.nested_start import NESTED_START_LATE_KEY
+from ensemble.nested_start_entry import nested_start_v1
 from core.member_late_entry import member_late_publish
 from core.byte_parallel_words import BYTE_PARALLEL_LATE_KEY  # lane w540-p4
 from training.byte_parallel_entry import byte_parallel_v1  # lane w540-p4
@@ -52,6 +55,19 @@ def seam_meta_publish_late(family: Int) raises:
         # (lane w849) RANSACRegressor(estimator=...): the entry that clones, fits and runs its nested regressor; (lane
         # w1061) DRLearner(model_final=..., featurizer=...) too
         member_late_publish(NESTED_REGRESSOR_LATE_KEY, nested_regressor_v1)
+    elif family == MEMBER_FAMILY_GBDT:
+        # (lane w1072) GradientBoosting*(init=<an estimator>): the entry that fits it and answers with it
+        member_late_publish(NESTED_START_LATE_KEY, nested_start_v1)
+
+
+@always_inline
+def seam_meta_publish_loads() raises:
+    """(lane w1072) The two entries of an estimator fitted inside another member's fit, published before a file or a state
+    blob is read: a process that loads a RANSACRegressor(estimator=...) or a GradientBoosting*(init=...) before it made
+    one by name found no entry. Two locked scans of the few late entries, once per load. A split build opens the unit
+    that publishes them where the load meets such a class (core/seam_meta.mojo `seam_meta_holders_open`)."""
+    member_late_publish(NESTED_REGRESSOR_LATE_KEY, nested_regressor_v1)
+    member_late_publish(NESTED_START_LATE_KEY, nested_start_v1)
 
 
 @always_inline

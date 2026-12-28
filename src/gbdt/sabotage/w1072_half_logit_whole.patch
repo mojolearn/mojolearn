@@ -1,0 +1,9 @@
+--- a/gbdt/start_link_body.mojo
++++ b/gbdt/start_link_body.mojo
+@@ -63,5 +63,5 @@
+         var p = _clipped(proba.unsafe_load(row * cols + 1))
+         var score = sf64_log(sf64_div(p, sf64_sub(SF64_ONE, p)))
+-        comptime if code == GB_START_HALF_LOGIT:
++        comptime if code == GB_START_HALF_LOGIT and False:  # SABOTAGE w1072-half-logit-whole: the exponential loss starts at the whole log-odds (one body, both columns)
+             score = sf64_mul(_HALF, score)
+         planes.unsafe_store(row, ftz(sf64_to_f32(score)))
