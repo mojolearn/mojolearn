@@ -158,12 +158,10 @@ comptime UMAP_HOST_LIVE_ROW = umap_device_optimizer_live_row_for[
 # Small helpers, restated (their files import device modules)
 # ---------------------------------------------------------------------------
 
-# The clip and the Philox4x32-10 draw (lane w1008): the statements this file held (`_clip`, `_mulhilo32`,
-# `_philox4x32_round`, `host_philox4x32_10`) moved, unchanged, to umap/layout_cells.mojo, a leaf with no device import
-# that the density-augmented layout's one body (umap/densmap_cells.mojo) calls on both columns; imported back under
-# the names this file's vertices call.
+# The clip (umap/layout_cells.mojo) and the Philox4x32-10 draw (core/philox4x32.mojo) are leaves with no device import,
+# read by both columns; imported under the names this file's vertices call.
+from core.philox4x32 import philox4x32_10 as host_philox4x32_10
 from umap.layout_cells import umap_clip as _clip
-from umap.layout_cells import umap_philox4x32_10 as host_philox4x32_10
 
 
 def _finite(v: Float32) -> Bool:

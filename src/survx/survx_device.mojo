@@ -40,12 +40,13 @@ from core.fast_radix_sort import frs_exclusive_scan
 from core.device_sort64 import device_sort_ids64
 from core.stable_radix_sort import stable_radix_bsum_len
 from survival.common import normal_quantile, scan_chunks
+from survival.km_words import km_risk_offsets, km_risk_scan_unit, km_sum_unit
 from survx.aj import (
     RUN_AJ_FIT, AJW_LEN, AJW_N, AJW_HAS_ENTRY, AJW_DUR, AJW_CODES, AJW_WT, AJW_ENTRY, AJW_CAUSE, AJW_TIMELINE, AJW_NT,
     AJW_ALPHA, AJW_TIMES, AJW_REMOVED, AJW_OBSERVED, AJW_OBSERVED_K, AJW_CENSORED, AJW_ENTRANCE, AJW_AT_RISK,
     AJW_OTIME, AJW_OCIF, AJW_OVAR, AJW_OLOWER, AJW_OUPPER, AJW_OSCALARS, AJ_VAR_COLUMNS, AJ_MIN_CHUNK, aj_keys_body,
-    aj_min_chunk_body, aj_base_body, aj_rows_body, aj_removed_part_body, aj_base_entrance_body, aj_entrance_part_body,
-    aj_offsets_body, aj_risk_body, aj_km_terms_body, aj_km_offsets_body, aj_km_scan_body, aj_increment_body,
+    aj_min_chunk_body, aj_base_body, aj_rows_body, aj_base_entrance_body,
+    aj_km_terms_body, aj_km_offsets_body, aj_km_scan_body, aj_increment_body,
     aj_var_terms_body, aj_out_body,
 )
 from core.d64_words import D64_ONE, D64_ZERO, dgt, deq, dneg
@@ -924,7 +925,7 @@ def k_aj_rows(ids: IP32, starts: IP32, keys: WP64, n: Int32, has_entry: Int32, w
 def k_aj_removed_part(t_count: Int32, rp: WP64, tots: WP64, nc: Int32):
     var c = _tid()
     if c < Int(nc):
-        aj_removed_part_body(c, Int(t_count), rp, tots)
+        km_sum_unit(c, Int(t_count), rp, tots.unsafe_offset(2 * c + 1))
 
 
 def k_aj_base_entrance(nc: Int32, tots: WP64, ep: WP64, base_seg: IP32):
@@ -935,18 +936,18 @@ def k_aj_base_entrance(nc: Int32, tots: WP64, ep: WP64, base_seg: IP32):
 def k_aj_entrance_part(t_count: Int32, ep: WP64, tots: WP64, nc: Int32):
     var c = _tid()
     if c < Int(nc):
-        aj_entrance_part_body(c, Int(t_count), ep, tots)
+        km_sum_unit(c, Int(t_count), ep, tots.unsafe_offset(2 * c))
 
 
 def k_aj_offsets(nc: Int32, tots: WP64, offs: WP64):
     if _tid() == 0:
-        aj_offsets_body(Int(nc), tots, offs)
+        km_risk_offsets(Int(nc), tots, offs)
 
 
 def k_aj_risk(t_count: Int32, rp: WP64, ep: WP64, offs: WP64, arp: WP64, nc: Int32):
     var c = _tid()
     if c < Int(nc):
-        aj_risk_body(c, Int(t_count), rp, ep, offs, arp)
+        km_risk_scan_unit(c, Int(t_count), rp, ep, offs, arp)
 
 
 def k_aj_km_terms(t_count: Int32, obp: WP64, atp: WP64, enp: WP64, ltp: WP64, lsum: WP64, first_dead: IP32,

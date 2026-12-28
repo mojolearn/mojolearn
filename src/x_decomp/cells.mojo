@@ -1251,11 +1251,8 @@ def lu_diag(a: F32Ptr, info: F32Ptr, scal: F32Ptr, k: Int, n: Int):
         scal.unsafe_store(1, Float32(1))
 
 
-@always_inline
-def lu_l_elem(a: F32Ptr, scal: F32Ptr, k: Int, i: Int, n: Int):
-    """l[i] = a[i, k] / d, stored in place (i > k)."""
-    if scal.unsafe_load(1) != Float32(0):
-        a.unsafe_store(i * n + k, div0(a.unsafe_load(i * n + k), scal.unsafe_load(0)))
+# l[i] = a[i, k] / d, stored in place (i > k) when step k acts: the statement of a reflector's scaling
+from x_decomp.qr_cells import geqrf_scale_elem as lu_l_elem
 
 
 @always_inline
