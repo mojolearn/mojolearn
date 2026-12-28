@@ -885,19 +885,20 @@ def monotone_gain_factor(penalty: Float32, depth: Int) -> Float32:
 # FH :1034-1049, STL :794-806); nothing touches it after the tree is grown,
 # and every later bound is consistent with it (MC :736-742). Here the leaves
 # are estimated after the tree is grown (CatBoost's order: every
-# permutation's own walk) and the walker holds each estimate to a pair. The
-# pair given under these two methods is each leaf between the mid-point of
-# its lower bound and its own search value and the mid-point of that value
-# and its upper bound (`refresh_walker_bounds`). A leaf's search value lies
-# within its bounds, so it lies within that pair: where the estimate is the
-# step the search scored (one Newton step from the same sums, the default of
-# a monotone fit), the walker returns LightGBM's value. Where the estimate is
-# another (more leaf iterations, another fold's rows), the reference's own
-# pair would not hold two estimates in order (each could go as far as the
-# other's search value); the mid-points do: two leaves the constraint orders
-# hold each other's value as a bound (or a tighter one), so the low one's
-# upper mid-point is at or below the high one's lower mid-point. 'basic'
-# needs no such step: its bounds are those mid-points already.
+# permutation's own walk) and the walker holds each estimate to a pair, so
+# the pair given under these two methods IS that value, for every leaf a
+# constraint bounds: lower and upper both the leaf's search value
+# (`refresh_walker_bounds`), whatever the walker's own estimate. A leaf no
+# constraint bounds keeps the walker's estimate.
+# One guard, ours, which moves nothing while the search's bounds hold: the
+# value is first held between the mid-point of the leaf's lower bound and the
+# value and the mid-point of the value and its upper bound. Two leaves the
+# constraint orders hold each other's value as a bound (or a tighter one;
+# under 'advanced' the pair is taken from every two leaves the tree orders,
+# `TAdvancedPlan.final_pairs`), so the low one's upper mid-point is at or
+# below the high one's lower mid-point: the prediction is monotone even
+# where a bound was found late. 'basic' needs none of this: its bounds are
+# mid-points already and its walker keeps its own estimate inside them.
 # ===========================================================================
 
 #: `refresh_neighbour_bound`'s flag bits: the bound is an upper one (else a
@@ -985,16 +986,29 @@ def refresh_walker_bounds(
     mut walk_lower: Float32,
     mut walk_upper: Float32,
 ):
-    """The bounds the leaf walker holds a leaf's estimate to under
-    'intermediate' and 'advanced' (the section note, OURS): the mid-point of
-    each finite bound and the leaf's own search value; a bound never set
-    stays open."""
+    """The pair the leaf walker holds a leaf to under 'intermediate' and
+    'advanced' (the section note, THE LEAVES' VALUES): for a leaf with a
+    bound, both ends are its own search value `value`, LightGBM's leaf
+    output, first held between the mid-point of each finite bound and that
+    value (the guard: it moves nothing while `lower <= value <= upper`). A
+    leaf with no bound stays open: `value` is not read."""
     walk_lower = lower
     walk_upper = upper
+    var bounded = False
+    var kept = value
     if lower > -FLOAT32_MAX:
-        walk_lower = ftz(ftz(lower + value) * Float32(0.5))
+        var low_mid = ftz(ftz(lower + value) * Float32(0.5))
+        if kept < low_mid:
+            kept = low_mid
+        bounded = True
     if upper < FLOAT32_MAX:
-        walk_upper = ftz(ftz(value + upper) * Float32(0.5))
+        var high_mid = ftz(ftz(value + upper) * Float32(0.5))
+        if kept > high_mid:
+            kept = high_mid
+        bounded = True
+    if bounded:
+        walk_lower = kept
+        walk_upper = kept
 
 
 @always_inline

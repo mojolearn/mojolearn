@@ -50,8 +50,6 @@ THE RULE
   The first constant keeps this stream apart from the others and is taken as
   the once-a-tree draw's is (`gbdt/gpu_data/feature_sampling.mojo`: the ASCII
   bytes of "FEATURES", 0x4645415455524553): the ASCII bytes of "RSMSPLIT".
-  A symmetric tree takes the draw of (`tree`, the level, leaf 0) for the
-  whole level: its one split selection a level.
 - It moves no other stream: the bootstrap, the score noise and the
   once-a-tree draw read their own seeds, so a fit with rsm 1 or None is the
   fit without the word.

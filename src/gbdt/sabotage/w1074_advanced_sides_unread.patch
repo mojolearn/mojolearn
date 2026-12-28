@@ -1,11 +1,11 @@
 --- a/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
 +++ b/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
-@@ -995,6 +995,6 @@
-     `same_feature`: the candidate's feature is the one that orders the two
-     leaves, and the related leaf lies beyond both sides: it bounds both."""
--    var on_left = same_feature or low_edge < threshold
--    var on_right = same_feature or high_edge > threshold
-+    var on_left = True  # SABOTAGE w1074-advanced-sides-unread: a related leaf bounds the left side at every threshold
-+    var on_right = True  # SABOTAGE w1074-advanced-sides-unread: and the right side
+@@ -1057,6 +1057,6 @@
+     if not entry_read:
+         return
+-    var on_left = same_feature or first_bin <= threshold
+-    var on_right = same_feature or last_bin > threshold
++    var on_left = True  # SABOTAGE w1074-advanced-sides-unread: an entry bounds the cell's side at every threshold
++    var on_right = True  # SABOTAGE w1074-advanced-sides-unread: and the other side
      if entry_upper:
          if on_left and value < left_upper:

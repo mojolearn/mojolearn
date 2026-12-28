@@ -58,22 +58,28 @@ def test_split_draw_count_and_two_leaves() raises:
     require(split_draw_count(7, 0.01) == 1, "never fewer than one")
     var folds: List[Int] = [1, 1]
     var draw = TSplitDraw(2, 0.5, UInt64(0))
-    draw.begin_tree(folds, 0)
-    # the root of tree 0 under seed 0: word 2911103669, at or above 2^31
+    draw.begin_tree(folds)
+    require(draw.tree == 0, "the first tree begun is tree 0")
+    # the root of tree 0 under seed 0: word 2156016380, at or above 2^31
     draw.draw(0, 0)
     require(draw.row[0] == UInt8(0) and draw.row[1] == UInt8(1), "the root draws feature 1")
-    # its left side (depth 1, leaf 0): word 169406687, under 2^31
+    # its left side (depth 1, leaf 0): word 3709352230, at or above 2^31
     draw.draw(1, 0)
-    require(draw.row[0] == UInt8(1) and draw.row[1] == UInt8(0), "the root's left side draws feature 0")
+    require(draw.row[0] == UInt8(0) and draw.row[1] == UInt8(1), "the root's left side draws feature 1")
+    # its right side (depth 1, leaf 1): word 234602187, under 2^31
+    draw.draw(1, 1)
+    require(draw.row[0] == UInt8(1) and draw.row[1] == UInt8(0), "the root's right side draws feature 0")
     # the same leaf again: the draw is a function of its key
     draw.draw(0, 0)
     require(draw.row[0] == UInt8(0) and draw.row[1] == UInt8(1), "a leaf's draw does not move")
+    draw.begin_tree(folds)
+    require(draw.tree == 1, "the draw counts the trees it has begun")
 
 
 def test_split_draw_edges() raises:
     var folds: List[Int] = [3, 0, 2, 5]
     var whole = TSplitDraw(4, 0.9, UInt64(7))
-    whole.begin_tree(folds, 3)
+    whole.begin_tree(folds)
     whole.draw(2, 5)  # K = floor(0.9 x 3 + 0.5) = 3 = the eligible features: no draw
     require(
         whole.row[0] == UInt8(1) and whole.row[1] == UInt8(0) and whole.row[2] == UInt8(1)
@@ -81,7 +87,7 @@ def test_split_draw_edges() raises:
         "every feature with borders, and never the one without",
     )
     var some = TSplitDraw(4, 0.5, UInt64(7))
-    some.begin_tree(folds, 3)
+    some.begin_tree(folds)
     for leaf in range(8):  # small-loop(eight leaves of one tree)
         some.draw(3, leaf)
         var drawn = Int(some.row[0]) + Int(some.row[2]) + Int(some.row[3])
@@ -133,15 +139,20 @@ def test_neighbour_bound() raises:
 def test_walker_bounds() raises:
     var wl = Float32(0.0)
     var wu = Float32(0.0)
+    # a bounded leaf keeps its search value: both ends of the walker's pair
     refresh_walker_bounds(Float32(8.0), FLOAT32_MAX, Float32(30.0), wl, wu)
-    require(wl == Float32(19.0) and wu == FLOAT32_MAX, "the lower mid-point; an open bound stays open")
+    require(wl == Float32(30.0) and wu == Float32(30.0), "30 above its lower bound 8 stays 30")
     refresh_walker_bounds(-FLOAT32_MAX, Float32(10.0), Float32(8.0), wl, wu)
-    require(wl == -FLOAT32_MAX and wu == Float32(9.0), "the upper mid-point")
-    # two leaves the constraint orders: values 8 and 30, each the other's bound: the mid-point parts them
-    refresh_walker_bounds(-FLOAT32_MAX, Float32(30.0), Float32(8.0), wl, wu)
-    var low_side_upper = wu
-    refresh_walker_bounds(Float32(8.0), FLOAT32_MAX, Float32(30.0), wl, wu)
-    require(low_side_upper == Float32(19.0) and wl == Float32(19.0), "the low side's upper is the high side's lower")
+    require(wl == Float32(8.0) and wu == Float32(8.0), "8 under its upper bound 10 stays 8")
+    # a leaf with no bound is left to the walker
+    refresh_walker_bounds(-FLOAT32_MAX, FLOAT32_MAX, Float32(5.0), wl, wu)
+    require(wl == -FLOAT32_MAX and wu == FLOAT32_MAX, "no bound: open")
+    # the guard: a value past its bound is held at the mid-point of the two, so two leaves that hold each
+    # other's value as a bound never cross: 30 under an upper bound 8 goes to 19, 8 over a lower bound 30 to 19
+    refresh_walker_bounds(-FLOAT32_MAX, Float32(8.0), Float32(30.0), wl, wu)
+    require(wl == Float32(19.0) and wu == Float32(19.0), "(30 + 8) / 2 from above")
+    refresh_walker_bounds(Float32(30.0), FLOAT32_MAX, Float32(8.0), wl, wu)
+    require(wl == Float32(19.0) and wu == Float32(19.0), "(30 + 8) / 2 from below")
 
 
 def test_advanced_entries() raises:
@@ -158,14 +169,18 @@ def test_advanced_entries() raises:
     var ru = FLOAT32_MAX
     # a candidate at threshold 0 of a feature; a related leaf over the bin 0 only bounds the left side,
     # one over the bins above it the right side (`low_edge` is the largest bin under the range)
-    advanced_entry_sides(False, False, Float32(-20.0), -1, 0, 0, ll, lu, rl, ru)
-    advanced_entry_sides(False, False, Float32(8.0), 0, 255, 0, ll, lu, rl, ru)
+    # (an entry's node holds the bins first .. last of the candidate's feature)
+    advanced_entry_sides(False, True, False, Float32(-20.0), 0, 0, 0, ll, lu, rl, ru)
+    advanced_entry_sides(False, True, False, Float32(8.0), 1, 255, 0, ll, lu, rl, ru)
     require(ll == Float32(-20.0) and rl == Float32(8.0), "each side from the leaf next to it")
     require(lu == FLOAT32_MAX and ru == FLOAT32_MAX, "and no upper bound from lower entries")
-    # a related leaf over every bin, and one ordered by the candidate's own feature, bound both sides
-    advanced_entry_sides(True, False, Float32(40.0), -1, 255, 0, ll, lu, rl, ru)
-    advanced_entry_sides(True, True, Float32(35.0), 9, 9, 0, ll, lu, rl, ru)
+    # an entry over every bin, and one ordered by the candidate's own feature, bound both sides
+    advanced_entry_sides(True, True, False, Float32(40.0), 0, 255, 0, ll, lu, rl, ru)
+    advanced_entry_sides(True, True, True, Float32(35.0), 10, 10, 0, ll, lu, rl, ru)
     require(lu == Float32(35.0) and ru == Float32(35.0), "both sides")
+    # an entry the candidate does not read (its tag is another feature) bounds neither
+    advanced_entry_sides(True, False, False, Float32(1.0), 0, 255, 0, ll, lu, rl, ru)
+    require(lu == Float32(35.0) and ru == Float32(35.0), "an entry not read")
 
 
 def test_plan_of_the_verify_tree() raises:
@@ -202,28 +217,65 @@ def test_plan_leaves_out_what_an_inner_split_parts() raises:
 
 
 def test_advanced_plan_of_the_verify_tree() raises:
-    var adv = TAdvancedPlan(3)
-    adv.split(0, 0, 0, Int32(0), False)  # the root on c
-    require(len(adv.related[0]) == 0 and len(adv.related[1]) == 0, "a free split relates no leaves")
-    adv.split(0, 1, 0, Int32(1), False)  # leaf 0 on a (increasing): L = 0, R = 2
-    require(len(adv.related[0]) == 2 and adv.related[0][0] == 2, "L is bounded by R")
-    require(adv.related[0][1] == 1 * 2 + ADVANCED_ENTRY_UPPER, "from above, ordered by a")
-    require(len(adv.related[2]) == 2 and adv.related[2][0] == 0 and adv.related[2][1] == 1 * 2, "R by L, from below")
-    adv.split(0, 2, 0, Int32(0), False)  # L on b: leaves 0 (b <= 0) and 3 (b > 0)
-    require(len(adv.related[0]) == 2 and len(adv.related[3]) == 2 and len(adv.related[2]) == 4, "R is next to both")
-    require(Int(adv.high_edge[0 * 3 + 2]) == 0 and Int(adv.low_edge[3 * 3 + 2]) == 1, "the two ranges of b")
-    require(Int(adv.high_edge[3 * 3 + 2]) == ADVANCED_NO_HIGH_EDGE, "the right side keeps the open end")
-    adv.split(2, 2, 0, Int32(0), False)  # R on b: leaves 2 (b <= 0) and 4 (b > 0)
-    require(len(adv.related[2]) == 2 and adv.related[2][0] == 0, "R's b = 0 side is next to L's b = 0 leaf only")
-    require(len(adv.related[4]) == 2 and adv.related[4][0] == 3, "R's b = 1 side to L's b = 1 leaf only")
-    require(len(adv.related[0]) == 2 and adv.related[0][0] == 2, "and each of L's leaves to its own")
-    require(len(adv.related[3]) == 2 and adv.related[3][0] == 4 and adv.related[3][1] == 1 * 2 + ADVANCED_ENTRY_UPPER, "")
+    # features c (0), a (1, increasing), b (2); the tree of identity.w1074.monotone-advanced in its order.
+    # Nodes: the root 0; the split that makes leaf id r makes nodes 2 r - 1 (left) and 2 r (right)
+    var sign: List[Int32] = [0, 1, 0]
+    var hot: List[Bool] = [False, False, False]
+    var adv = TAdvancedPlan(3, sign, hot)
+    adv.split(0, 0, 0)  # the root on c: leaf 0 (node 1), leaf 1 (node 2)
+    require(len(adv.entries[0]) == 0 and len(adv.entries[1]) == 0, "a free split makes no entry")
+    adv.split(0, 1, 0)  # leaf 0 on a (increasing): L = leaf 0 (node 3), R = leaf 2 (node 4)
+    var upper_by_a = 1 * 2 + ADVANCED_ENTRY_UPPER
+    require(len(adv.entries[0]) == 3 and adv.entries[0][0] == 4, "L takes R's node as an entry")
+    require(adv.entries[0][1] == upper_by_a and adv.entries[0][2] == 0, "from above, ordered by a, no tag")
+    require(len(adv.entries[2]) == 3 and adv.entries[2][0] == 3 and adv.entries[2][1] == 1 * 2, "R takes L's, from below")
+    adv.split(2, 2, 0)  # R on b: leaf 2 (node 5, b <= 0) and leaf 3 (node 6, b > 0)
+    require(len(adv.entries[2]) == 3 and len(adv.entries[3]) == 3 and adv.entries[3][0] == 3, "both sides copy R's entry")
+    require(adv.high_edge[5 * 3 + 2] == 0 and adv.low_edge[6 * 3 + 2] == 1, "the two boxes in b")
+    require(adv.high_edge[6 * 3 + 2] == ADVANCED_NO_HIGH_EDGE, "the right side keeps the open end")
+    require(len(adv.entries[0]) == 3 and adv.entries[0][0] == 4, "L still holds R as it stood (node 4)")
+    # the split reaches L from above (TMonotonePlan: REFRESH_UPDATE_MAX): its upper entries are found again
+    adv.refresh(0, True)
+    require(len(adv.entries[0]) == 6, "R's two sides, each an entry")
+    require(adv.entries[0][0] + adv.entries[0][3] == 5 + 6, "nodes 5 and 6")
+    require(adv.entries[0][1] == upper_by_a and adv.entries[0][4] == upper_by_a, "from above, ordered by a")
+    require(adv.entries[0][2] == 0 and adv.entries[0][5] == 0, "b is free: no tag")
+    adv.split(0, 2, 0)  # L on b: leaf 0 (node 7, b <= 0) and leaf 4 (node 8, b > 0)
+    require(len(adv.entries[0]) == 6 and len(adv.entries[4]) == 6, "both sides copy L's entries")
+    # the end of the tree: every two leaves apart in a alone bound each other
+    adv.final_pairs()
+    require(len(adv.entries[1]) == 0, "the leaf of c = 1 is apart from the others in c, which is free")
+    require(len(adv.entries[0]) == 3 and adv.entries[0][0] == 5 and adv.entries[0][1] == upper_by_a, "b = 0: L's under R's")
+    require(len(adv.entries[2]) == 3 and adv.entries[2][0] == 7 and adv.entries[2][1] == 1 * 2, "and R's over L's")
+    require(len(adv.entries[4]) == 3 and adv.entries[4][0] == 6, "b = 1: L's under R's")
+    require(len(adv.entries[3]) == 3 and adv.entries[3][0] == 8, "and R's over L's")
     var refused = False
     try:
-        adv.split(0, 2, 255, Int32(0), False)
+        adv.split(0, 2, 255)
     except:
         refused = True
     require(refused, "a threshold the one byte cannot hold is refused")
+
+
+def test_advanced_walk_tags_the_less_binding_child() raises:
+    # x (0) and g (1), both increasing. The root on x at 5; its right side on g at 3.
+    var sign: List[Int32] = [1, 1]
+    var hot: List[Bool] = [False, False]
+    var adv = TAdvancedPlan(2, sign, hot)
+    adv.split(0, 0, 5)  # leaf 0 (node 1, x <= 5), leaf 1 (node 2, x > 5)
+    adv.split(1, 1, 3)  # leaf 1 (node 3, g <= 3), leaf 2 (node 4, g > 3)
+    adv.refresh(0, True)
+    # leaf 0 lies under both. For its upper bound the low side of g (node 3) binds more and every candidate
+    # reads it; the high side (node 4) is read by a candidate on g only, whose thresholds it bounds apart
+    require(len(adv.entries[0]) == 6, "two entries")
+    var plain = 0 if adv.entries[0][2] == 0 else 3
+    var tagged = 3 - plain
+    require(adv.entries[0][plain] == 3 and adv.entries[0][plain + 2] == 0, "node 3, no tag")
+    require(adv.entries[0][tagged] == 4 and adv.entries[0][tagged + 2] == 1 + 1, "node 4, tagged g")
+    require(adv.entries[0][plain + 1] == 0 * 2 + ADVANCED_ENTRY_UPPER, "from above, ordered by x")
+    # its lower entries: leaf 0 is on the low side of x, nothing bounds it from below
+    adv.refresh(0, False)
+    require(len(adv.entries[0]) == 6, "the upper entries stay, no lower one is found")
 
 
 def main() raises:

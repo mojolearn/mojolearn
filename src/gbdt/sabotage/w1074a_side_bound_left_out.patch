@@ -1,0 +1,10 @@
+--- a/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
+@@ -935,6 +935,6 @@
+         if value_right < left_upper:
+             left_upper = value_right
+-        if value_left > right_lower:
++        if value_left > right_lower and value_left < right_lower:  # SABOTAGE w1074a-side-bound-left-out: the high side of a split on an increasing feature is not bounded by the low side's value
+             right_lower = value_left
+     elif sign < Int32(0):
+         if value_right > left_lower:

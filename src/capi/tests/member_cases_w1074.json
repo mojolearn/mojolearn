@@ -1,0 +1,48 @@
+{
+ "source": "audit w1074a: GradientBoosting's rsm below 1 and monotone_constraints_method 'intermediate' / 'advanced' through the C interface, alone and as the last step of a Pipeline (the one member interface). The numbers of the first case are worked by hand in the note of the verify test identity.w1074.rsm-two-levels (core/schema/verify_lanes.d/boosting_draws_monotone_w1074.json); the other cases state that two calls agree; no number comes from this library's own output.",
+ "cases": [
+  {"name": "w1074_rsm_two_levels_by_hand",
+   "fixture": "GradientBoosting(n_estimators=1, max_depth=2, learning_rate=1, l2_leaf_reg=0, grow_policy='Depthwise', min_data_in_leaf=3, bootstrap_type='No', random_strength=0, boost_from_average=False, rsm=0.5, random_state=0) on the five rows (x0, x1) = (0, 1), (0, 1), (1, 1), (0, 0), (1, 0) with y = 8, 8, 48, 0, 40: the root draws x1 and its right side x0 (the note of identity.w1074.rsm-two-levels walks both draws): predict is 8, 8, 48, 20, 20.",
+   "calls": [
+    {"make": {"estimator": "GradientBoosting", "construct": [{"param": "n_estimators", "kind": "int", "value": 1}, {"param": "max_depth", "kind": "int", "value": 2}, {"param": "learning_rate", "kind": "float", "value": 1.0}, {"param": "l2_leaf_reg", "kind": "float", "value": 0.0}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"}, {"param": "min_data_in_leaf", "kind": "int", "value": 3}, {"param": "bootstrap_type", "kind": "str", "value": "No"}, {"param": "random_strength", "kind": "float", "value": 0.0}, {"param": "boost_from_average", "kind": "bool", "value": false}, {"param": "rsm", "kind": "float", "value": 0.5}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$drawn"},
+    {"method": "fit", "on": "$drawn",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 2], "data": [0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [5], "data": [8.0, 8.0, 48.0, 0.0, 40.0]}]},
+    {"method": "predict", "on": "$drawn",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 2], "data": [0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0]}],
+     "expect": [{"values": [8.0, 8.0, 48.0, 20.0, 20.0], "tolerance": 1e-4}]}
+   ]},
+  {"name": "w1074_intermediate_in_a_pipeline_is_the_fit_alone",
+   "fixture": "GradientBoosting(n_estimators=2, max_depth=2, grow_policy='Depthwise', bootstrap_type='No', random_strength=0, monotone_constraints=[1, 0], monotone_constraints_method='intermediate', random_state=0) on the four rows (a, b) = (0, 0), (0, 1), (1, 0), (1, 1) with y = -20, 8, -10, 30, alone and as the last step of Pipeline(scale: StandardScaler(), boost: it). A scaling keeps the order of each column's values, so the borders part the same rows and the two fits are one tree for tree: their predictions agree.",
+   "calls": [
+    {"make": {"estimator": "GradientBoosting", "construct": [{"param": "n_estimators", "kind": "int", "value": 2}, {"param": "max_depth", "kind": "int", "value": 2}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"}, {"param": "bootstrap_type", "kind": "str", "value": "No"}, {"param": "random_strength", "kind": "float", "value": 0.0}, {"param": "monotone_constraints", "kind": "numbers", "value": [1, 0]}, {"param": "monotone_constraints_method", "kind": "str", "value": "intermediate"}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$alone"},
+    {"method": "fit", "on": "$alone",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [-20.0, 8.0, -10.0, 30.0]}]},
+    {"method": "predict", "on": "$alone", "as": "$alone_answer",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}]},
+    {"make": {"estimator": "StandardScaler", "construct": []}, "as": "$s"},
+    {"make": {"estimator": "GradientBoosting", "construct": [{"param": "n_estimators", "kind": "int", "value": 2}, {"param": "max_depth", "kind": "int", "value": 2}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"}, {"param": "bootstrap_type", "kind": "str", "value": "No"}, {"param": "random_strength", "kind": "float", "value": 0.0}, {"param": "monotone_constraints", "kind": "numbers", "value": [1, 0]}, {"param": "monotone_constraints_method", "kind": "str", "value": "intermediate"}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$b"},
+    {"make": {"estimator": "Pipeline", "construct": [{"param": "steps", "refs": ["$s", "$b"], "names": ["scale", "boost"]}]}, "as": "$p"},
+    {"method": "fit", "on": "$p",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [-20.0, 8.0, -10.0, 30.0]}]},
+    {"method": "predict", "on": "$p",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}],
+     "expect": [{"same_as": "$alone_answer", "tolerance": 1e-4}]}
+   ]},
+  {"name": "w1074_advanced_in_a_pipeline_is_the_fit_alone",
+   "fixture": "The case w1074_intermediate_in_a_pipeline_is_the_fit_alone with monotone_constraints_method='advanced' (given by its alias mc_method to the fit alone).",
+   "calls": [
+    {"make": {"estimator": "GradientBoosting", "construct": [{"param": "n_estimators", "kind": "int", "value": 2}, {"param": "max_depth", "kind": "int", "value": 2}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"}, {"param": "bootstrap_type", "kind": "str", "value": "No"}, {"param": "random_strength", "kind": "float", "value": 0.0}, {"param": "monotone_constraints", "kind": "numbers", "value": [1, 0]}, {"param": "mc_method", "kind": "str", "value": "advanced"}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$alone"},
+    {"method": "fit", "on": "$alone",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [-20.0, 8.0, -10.0, 30.0]}]},
+    {"method": "predict", "on": "$alone", "as": "$alone_answer",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}]},
+    {"make": {"estimator": "StandardScaler", "construct": []}, "as": "$s"},
+    {"make": {"estimator": "GradientBoosting", "construct": [{"param": "n_estimators", "kind": "int", "value": 2}, {"param": "max_depth", "kind": "int", "value": 2}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"}, {"param": "bootstrap_type", "kind": "str", "value": "No"}, {"param": "random_strength", "kind": "float", "value": 0.0}, {"param": "monotone_constraints", "kind": "numbers", "value": [1, 0]}, {"param": "monotone_constraints_method", "kind": "str", "value": "advanced"}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$b"},
+    {"make": {"estimator": "Pipeline", "construct": [{"param": "steps", "refs": ["$s", "$b"], "names": ["scale", "boost"]}]}, "as": "$p"},
+    {"method": "fit", "on": "$p",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [-20.0, 8.0, -10.0, 30.0]}]},
+    {"method": "predict", "on": "$p",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}],
+     "expect": [{"same_as": "$alone_answer", "tolerance": 1e-4}]}
+   ]}
+ ]}

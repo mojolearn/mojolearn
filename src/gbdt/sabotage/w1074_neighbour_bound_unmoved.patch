@@ -1,9 +1,9 @@
 --- a/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
 +++ b/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
-@@ -935,5 +935,5 @@
+@@ -969,5 +969,5 @@
+         high = value_right
+     if (flags & REFRESH_UPDATE_MAX) != 0:
+-        if low < upper:
++        if low < upper and low > upper:  # SABOTAGE w1074-neighbour-bound-unmoved: a split's values are not carried to the upper bound of the leaves next to it
+             upper = low
              return True
-         return False
--    if high > lower:
-+    if high > lower and high < lower:  # SABOTAGE w1074-neighbour-bound-unmoved: a split's values are not carried to the lower bound of the leaves next to it
-         lower = high
-         return True
