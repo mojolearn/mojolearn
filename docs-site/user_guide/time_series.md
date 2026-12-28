@@ -37,6 +37,17 @@ auto = mojolearn.AutoARIMA(y).search(d=range(2), p=range(3), q=range(3)).fit()
 print(auto.forecast(10).shape)
 ```
 
+`predict_interval(start, end, level)` and `forecast_interval(nsteps, level)` return the predictions with the bounds
+that cover with probability `level`. Inside the series every prediction is one step ahead: given the values before it,
+its error is one term of the model's noise, so the bounds are the prediction plus and minus a normal quantile times
+the root of the fitted noise variance, the same width at every step (as in statsforecast's `predict_in_sample`). Past
+the end the errors add up: `j` steps ahead the variance is the noise variance times the sum of the squares of the
+model's first `j` moving-average weights, its differences included.
+
+```python
+mean, lower, upper = auto.forecast_interval(10, level=0.95)
+```
+
 ## Exponential smoothing and theta
 
 `ETS`, `Theta` and their relatives fit on `fit(y)` and forecast `h` steps with `predict(h)`, which

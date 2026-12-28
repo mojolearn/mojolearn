@@ -890,22 +890,32 @@ def sphere_knn_item(c: Int, tg: FP, pos: FP, dist: FP, idx: IP, n: Int, k: Int):
 
 
 @always_inline
-def general_solve_item[ANY: Bool](
-    c: Int, t: Int, tg: FP, f0: FP, pos: FP, fm: FP, d: Int, m: Int, kind: Int, nu: Int, psill: Float32, rng: Float32,
-    nugget: Float32, exact: Int, offset: Float32, k: Int, idx: IP, io: Int, po: Int, ws: FP, ab: Int, mean: FP,
-    var_: FP, flags: Int,
-) -> Int32:
-    """Target t (row t of tg and f0) kriged from the k data points listed at idx[io ..], whose values the caller wrote
-    at the end of the workspace (ws from ab, `local_general_words(k, m)` words): the bordered system solved by LU with
-    partial pivoting (core/lu_inverse.mojo `lu_solve`; the matrix is symmetric, so its column-major order is this one),
-    its pivots at idx[po ..]; the estimate and variance into entry c. Returns 0, or the step of a zero pivot."""
+def local_general_item[ANY: Bool = False](
+    c: Int, tg: FP, f0: FP, pos: FP, zr: FP, fm: FP, n: Int, d: Int, m: Int, kind: Int, nu: Int, psill: Float32,
+    rng: Float32, nugget: Float32, exact: Int, offset: Float32, k: Int, tcount: Int, dist: FP, idx: IP, ws: FP,
+    mean: FP, var_: FP, status: IP, flags: Int = 0,
+):
+    """`local_item` for an indefinite model or on the general route: the bordered system of the k nearest data points,
+    solved by LU with partial pivoting (core/lu_inverse.mojo `lu_solve`; the matrix is symmetric, so its column-major
+    order is this one). idx holds the tcount k neighbours, then k + m pivots per target. status[c] is 0, or the step of
+    a zero pivot."""
+    var near = True
+    comptime if ANY:
+        if (flags & GEO_SPHERE) != 0:
+            sphere_knn_item(c, tg, pos, dist, idx, n, k)
+            near = False
+    if near:
+        knn_sq_item(c, tg, pos, dist, idx, tcount, n, d, k, 0)
     var w = k + m
+    var io = c * k
+    var ab = c * local_general_words(k, m)
     var bb = ab + w * w
     var xb = bb + w
     var zb = xb + w
     var sill = any_sill[ANY](kind, psill, nugget)
     for a in range(k):
         var ia = Int(idx.unsafe_load(io + a))
+        ws.unsafe_store(zb + a, zr.unsafe_load(ia))
         for b in range(k):
             if a == b:
                 ws.unsafe_store(ab + a * w + b, sill)
@@ -918,45 +928,20 @@ def general_solve_item[ANY: Bool](
             ws.unsafe_store(ab + a * w + k + col, f)
             ws.unsafe_store(ab + (k + col) * w + a, f)
         ws.unsafe_store(bb + a, any_cross[ANY](
-            any_dist[ANY](flags, pos, ia, tg, t, d), exact, kind, nu, psill, rng, nugget))
+            any_dist[ANY](flags, pos, ia, tg, c, d), exact, kind, nu, psill, rng, nugget))
     for row in range(m):
         for col in range(m):
             ws.unsafe_store(ab + (k + row) * w + k + col, Float32(0.0))
-        ws.unsafe_store(bb + k + row, f0.unsafe_load(t * m + row))
+        ws.unsafe_store(bb + k + row, f0.unsafe_load(c * m + row))
     for a in range(w):
         ws.unsafe_store(xb + a, ws.unsafe_load(bb + a))
-    var info = lu_solve(ws, ab, ws, xb, w, idx, po, 1)
+    var info = lu_solve(ws, ab, ws, xb, w, idx, tcount * k + c * w, 1)
+    status.unsafe_store(c, info)
     if info != Int32(0):
         mean.unsafe_store(c, Float32(0.0))
         var_.unsafe_store(c, Float32(0.0))
-        return info
+        return
     system_finish(ws, xb, ws, bb, 1, ws, zb, k, w, sill, offset, mean, var_, c)
-    return Int32(0)
-
-
-@always_inline
-def local_general_item[ANY: Bool = False](
-    c: Int, tg: FP, f0: FP, pos: FP, zr: FP, fm: FP, n: Int, d: Int, m: Int, kind: Int, nu: Int, psill: Float32,
-    rng: Float32, nugget: Float32, exact: Int, offset: Float32, k: Int, tcount: Int, dist: FP, idx: IP, ws: FP,
-    mean: FP, var_: FP, status: IP, flags: Int = 0,
-):
-    """`local_item` for an indefinite model or on the general route: `general_solve_item` from the k nearest data
-    points. idx holds the tcount k neighbours, then k + m pivots per target. status[c] is 0, or the step of a zero
-    pivot."""
-    var near = True
-    comptime if ANY:
-        if (flags & GEO_SPHERE) != 0:
-            sphere_knn_item(c, tg, pos, dist, idx, n, k)
-            near = False
-    if near:
-        knn_sq_item(c, tg, pos, dist, idx, tcount, n, d, k, 0)
-    var words = local_general_words(k, m)
-    var ab = c * words
-    for a in range(k):
-        ws.unsafe_store(ab + words - k + a, zr.unsafe_load(Int(idx.unsafe_load(c * k + a))))
-    status.unsafe_store(c, general_solve_item[ANY](
-        c, c, tg, f0, pos, fm, d, m, kind, nu, psill, rng, nugget, exact, offset, k, idx, c * k,
-        tcount * k + c * (k + m), ws, ab, mean, var_, flags))
 
 
 # ================================================================ items: the pseudo-inverse (PyKrige's pseudo_inv)
@@ -1023,51 +1008,311 @@ def stat_factor_item(i: Int, l: FP, n: Int, gr: FP, m: Int, beta: FP, pos: FP, z
     sigma.unsafe_store(i, gsqrt(ss))
 
 
+# THE GENERAL ROUTE'S STATISTICS: ONE ELIMINATION FOR EVERY POINT (lane w1004, 2026-12-28). What has no Cholesky factor
+# (a great-circle distance, 'hole-effect', the pseudo-inverse) needs, for each point i, the bordered system A_i of the
+# points before it. The rows of the whole bordered matrix [A | z] (the constant drift first, then the points in order)
+# are turned to upper triangular form by plane rotations, row k against the rows 0 .. k - 1. No row is exchanged, so
+# after row k - 1 the leading k rows are A_k's own triangle, whatever comes later. The row k that comes out is
+# q [A | z] with q orthogonal to A_k's columns, which is (-x, 1) f: x = A_k^-1 b, the kriging weights of point k and
+# the multiplier, and f the product of the rotations' cosines, 1 / sqrt(1 + |x|^2). Its diagonal cell is therefore
+# f (sill - x . b), f times the kriging variance, and its last cell f (z_k - x . z), f times delta: both statistics of
+# every point from one O(n^3) elimination and no triangular solve. Rotations are orthogonal: a system that is close to
+# singular leaves no error in the later ones (an elimination without row exchanges would).
+#
+# WHY ROTATIONS. The one factor of route 0 (Cholesky) does not exist for these matrices, elimination in the points' order
+# without row exchanges grows without bound where a leading system is close to singular, and an exchange of rows would
+# lose the leading systems, whose order is the answer. (The covariance's Cholesky with the drift's Schur complement is
+# route 0's `stat_factor_item`.)
+#
+# THE ORDER, IN BLOCKS. Rotation (k, j) reads rows k and j after (k, j - 1) and (k - 1, j). The rows go in blocks of
+# STAT_BLOCK. Tile (b, c), c <= b, holds the rotations of block b's rows against block c's, k and then j ascending: one
+# thread finds them from the c block's own columns and the values' column (`stat_tile_item`), then every column right of
+# the block is turned by all of them, a thread a column (`stat_sweep_item`). The tiles with one b + c share no row and
+# run at once: 2 B - 1 waves of two launches for B blocks, where a wave a rotation took 2 (m + n) - 3. Every column runs
+# the same tiles, so a cell sees the same operations in the same order whatever the threads and the slices.
+#
+# EQUAL POINTS. With GEO_PSEUDO and no nugget they make the systems singular; the solution of least norm weights them
+# equally, which is the system of the distinct points with the mean of the equal ones' values. An equal point's row takes
+# no rotation, and its column, not read otherwise, holds what it changes in the values' column: its step of that mean, at
+# the row of the first of them. The column is turned with the rows after it and is a part of their last cells: a row that
+# is complete adds the steps of the equal points before it in its own block, and the rows a block turns against take the
+# steps of the block before it first.
+
+
 @always_inline
-def stat_general_item(
-    c: Int, i: Int, pos: FP, z: FP, ones: FP, d: Int, m: Int, kind: Int, nu: Int, psill: Float32, rng: Float32,
-    nugget: Float32, words: Int, ints: Int, idx: IP, ws: FP, est: FP, evar: FP, delta: FP, sigma: FP, status: IP,
-    flags: Int,
-):
-    """Point i by its own bordered system over the points before it, for what has no factor (a great-circle distance,
-    'hole-effect', the pseudo-inverse): slot c holds `words` floats and `ints` integers, est and evar an entry each. With GEO_PSEUDO and no nugget
-    equal points make the system singular; its solution of least norm weights them equally, which is the system of the
-    distinct points with the mean of the equal ones' values. status[i] is 0, or the step of a zero pivot."""
+def stat_merges(flags: Int, nugget: Float32) -> Bool:
+    """Equal points are kriged as one (the note above)."""
+    return (flags & GEO_PSEUDO) != 0 and nugget == Float32(0.0)
+
+
+@always_inline
+def stat_border(kind: Int, nu: Int, psill: Float32, nugget: Float32) -> Float32:
+    """What stands for the ones of the constant drift: a number of the covariances' size, so that no row of the matrix is
+    lost in the rounding of another. It scales the multiplier alone; the weights and the variance are the same."""
+    var size = gconst(UInt32(nu)) if kind >= MODEL_LINEAR else gadd(psill, nugget)
+    return size if size > Float32(0.0) else Float32(1.0)
+
+
+@always_inline
+def stat_same_item(i: Int, m: Int, pos: FP, z: FP, d: Int, flags: Int, same: IP, step: FP, turned: FP):
+    """The first earlier point at point i's place, or -1, into same[i]; what its value changes in the mean of the equal
+    ones' values into step[i]; and 1, the product of no cosine, into turned[m + i]."""
+    var first = Int32(-1)
+    var count = 0
+    var total = Float32(0.0)
+    for j in range(i):
+        if any_dist[True](flags, pos, i, pos, j, d) == Float32(0.0):
+            if count == 0:
+                first = Int32(j)
+            total = gadd(total, z.unsafe_load(j))
+            count += 1
+    var change = Float32(0.0)
+    if count > 0:
+        change = gsub(gdiv(gadd(total, z.unsafe_load(i)), Float32(count + 1)), gdiv(total, Float32(count)))
+    same.unsafe_store(i, first)
+    step.unsafe_store(i, change)
+    turned.unsafe_store(m + i, Float32(1.0))
+
+
+@always_inline
+def stat_cell_item(t: Int, pos: FP, z: FP, n: Int, d: Int, m: Int, kind: Int, nu: Int, psill: Float32, rng: Float32,
+                   nugget: Float32, border: Float32, merge: Bool, same: IP, step: FP, dst: FP, flags: Int):
+    """Cell t = (p, q) of the w x (w + 1) matrix [A | z], w = m + n, m 1 the constant drift, 0 none."""
+    var ld = m + n + 1
+    var p = t // ld
+    var q = t - p * ld
+    var i = p - m
+    var j = q - m
+    var v = Float32(0.0)
+    if j == n:
+        if i >= 0:
+            v = z.unsafe_load(i)
+    elif merge and j >= 0 and same.unsafe_load(j) >= Int32(0):
+        if i == Int(same.unsafe_load(j)):
+            v = step.unsafe_load(j)
+    elif i < 0 or j < 0:
+        if p != q:
+            v = border
+    elif i == j:
+        v = any_sill[True](kind, psill, nugget)
+    else:
+        v = any_cov[True](kind, nu, psill, rng, any_dist[True](flags, pos, i, pos, j, d))
+    dst.unsafe_store(t, v)
+
+
+#: rows of one block of the elimination. A wave costs two launches and one thread's STAT_BLOCK^3 / 2 turned cells, and
+#: there are 2 (m + n) / STAT_BLOCK of them: at some tens of nanoseconds a cell of one thread and 10 to 100 microseconds a
+#: launch the least total is near 8 to 16, whatever n is. A constant of every column: the equal points' sums follow it
+comptime STAT_BLOCK = 16
+
+
+struct StatPlan(ImplicitlyCopyable, Movable):
+    """Where each part of the statistics' float words lies in the one block of them, on every column."""
+    var n: Int
+    var m: Int
+    var w: Int  # rows of the matrix, m + n
+    var ld: Int  # its columns, w + 1: the values are the last
+    var blocks: Int  # STAT_BLOCK rows each, the last one shorter
+    # a point's words
+    var delta: Int
+    var sigma: Int
+    var eps: Int
+    var sq: Int
+    var logs: Int
+    var kept: Int
+    var k_delta: Int
+    var k_sigma: Int
+    var k_eps: Int
+    # the sums' parts, the four sums, Q1, Q2, cR and N
+    var parts: Int
+    var sums: Int
+    var q: Int
+    var short: Int  # the words of route 0 end here
+    # the elimination's: a point's step, a row's product of cosines, diagonal and last cell, a tile's rotations, the matrix
+    var step: Int
+    var turned: Int
+    var diag: Int
+    var last: Int
+    var turns: Int
+    var a: Int
+    var words: Int
+
+    @always_inline
+    def __init__(out self, n: Int, m: Int):
+        self.n = n
+        self.m = m
+        self.w = m + n
+        self.ld = self.w + 1
+        self.blocks = (self.w + STAT_BLOCK - 1) // STAT_BLOCK
+        self.delta = 0
+        self.sigma = n
+        self.eps = 2 * n
+        self.sq = 3 * n
+        self.logs = 4 * n
+        self.kept = 5 * n
+        self.k_delta = 6 * n
+        self.k_sigma = 7 * n
+        self.k_eps = 8 * n
+        self.parts = 9 * n
+        self.sums = self.parts + 4 * stat_parts(n)
+        self.q = self.sums + 4
+        self.short = self.q + 4
+        self.step = self.short
+        self.turned = self.step + n
+        self.diag = self.turned + self.w
+        self.last = self.diag + self.w
+        self.turns = self.last + self.w
+        self.a = self.turns + (self.blocks + 1) // 2 * STAT_TILE_WORDS
+        self.words = self.a + self.w * self.ld
+
+
+#: the cosine and sine of each rotation of a tile
+comptime STAT_TILE_WORDS = 2 * STAT_BLOCK * STAT_BLOCK
+
+
+@always_inline
+def stat_wave_first(t: Int, blocks: Int) -> Int:
+    """The first c of wave t = 0 .. 2 blocks - 2, the tiles (b, c) with b + c = t and c <= b <= blocks - 1."""
+    return max(0, t - (blocks - 1))
+
+
+@always_inline
+def stat_wave_tiles(t: Int, blocks: Int) -> Int:
+    """The tiles of wave t, at most (blocks + 1) // 2."""
+    return t // 2 - stat_wave_first(t, blocks) + 1
+
+
+@always_inline
+def stat_wave_width(t: Int, s: StatPlan) -> Int:
+    """The columns `stat_sweep_item` is asked for a tile of wave t: those right of its first tile's block (0 or less:
+    none)."""
+    return s.w - (stat_wave_first(t, s.blocks) + 1) * STAT_BLOCK
+
+
+@always_inline
+def stat_turned(c: Float32, s: Float32, x: Float32, y: Float32) -> Tuple[Float32, Float32]:
+    """The cells x of row j and y of row k turned by (c, s)."""
+    return (gfma(c, x, gmul(s, y)), gfma(c, y, gmul(-s, x)))
+
+
+@always_inline
+def stat_equal(p: Int, m: Int, merge: Bool, same: IP) -> Bool:
+    """Row p is a point equal to an earlier one that is kriged as one with it."""
+    return merge and p >= m and same.unsafe_load(p - m) >= Int32(0)
+
+
+@always_inline
+def stat_tile_item(at: Int, wave: Int, s: StatPlan, merge: Bool, same: IP, v: FP):
+    """Tile `at` of a wave, (b, c): its rotations, k and then j ascending, into the tile's words, (1, 0) where row j or
+    row k is an equal point's; the cells of block c's columns and of the values' column turned by each as it is made; a
+    row's cosines multiplied into its `turned` word. In the tile (b, b) every row is complete after its last rotation: its
+    diagonal and last cells go into `diag` and `last`."""
+    var c0 = stat_wave_first(wave, s.blocks) + at
+    var b0 = wave - c0
+    var j0 = c0 * STAT_BLOCK
+    var j1 = min(j0 + STAT_BLOCK, s.w)
+    var k0 = b0 * STAT_BLOCK
+    var k1 = min(k0 + STAT_BLOCK, s.w)
+    var own = b0 == c0
+    var ld = s.ld
+    var a = v.unsafe_offset(s.a)
+    var turns = v.unsafe_offset(s.turns + at * STAT_TILE_WORDS)
+    if merge and not own:
+        # block c's rows take the steps of the equal points of the block before b, which every row of b comes after
+        for p in range(k0 - STAT_BLOCK, k0):
+            if stat_equal(p, s.m, merge, same):
+                for j in range(j0, j1):
+                    a.unsafe_store(j * ld + s.w, gadd(a.unsafe_load(j * ld + s.w), a.unsafe_load(j * ld + p)))
+    for k in range(k0, k1):
+        var idle = stat_equal(k, s.m, merge, same)
+        var product = v.unsafe_load(s.turned + k)
+        for j in range(j0, min(j1, k)):
+            var c = Float32(1.0)
+            var sn = Float32(0.0)
+            if not idle and not stat_equal(j, s.m, merge, same):
+                var x = a.unsafe_load(j * ld + j)
+                var y = a.unsafe_load(k * ld + j)
+                if gabs(y) > gabs(x):
+                    var r = gdiv(x, y)
+                    sn = gdiv(Float32(1.0), gsqrt(gfma(r, r, Float32(1.0))))
+                    c = gmul(sn, r)
+                elif x != Float32(0.0):
+                    var r = gdiv(y, x)
+                    c = gdiv(Float32(1.0), gsqrt(gfma(r, r, Float32(1.0))))
+                    sn = gmul(c, r)
+                # (x = 0 is a singular leading system: its product is 0 from here on, also where y = 0 leaves nothing to
+                # turn)
+                product = gmul(product, c) if x != Float32(0.0) else Float32(0.0)
+                # from column j on; in (b, b) from the block's first, for the steps of the equal points before j
+                for col in range(j0 if merge and own else j, j1 + 1):
+                    var q = col if col < j1 else s.w  # the block's columns, then the values'
+                    var two = stat_turned(c, sn, a.unsafe_load(j * ld + q), a.unsafe_load(k * ld + q))
+                    a.unsafe_store(j * ld + q, two[0])
+                    a.unsafe_store(k * ld + q, two[1])
+            var slot = 2 * ((k - k0) * STAT_BLOCK + j - j0)
+            turns.unsafe_store(slot, c)
+            turns.unsafe_store(slot + 1, sn)
+        v.unsafe_store(s.turned + k, product)
+        if own:
+            var end = a.unsafe_load(k * ld + s.w)
+            if merge:
+                for p in range(k0, k):
+                    if stat_equal(p, s.m, merge, same):
+                        end = gadd(end, a.unsafe_load(k * ld + p))
+            v.unsafe_store(s.diag + k, a.unsafe_load(k * ld + k))
+            v.unsafe_store(s.last + k, end)
+
+
+@always_inline
+def stat_sweep_item(t: Int, wave: Int, s: StatPlan, v: FP):
+    """Cell t = (tile, column) of a wave: one column right of the tile's block c turned by the tile's rotations in their
+    order (the values' column is `stat_tile_item`'s). `stat_wave_width` columns a tile, those of its own block idle."""
+    var width = stat_wave_width(wave, s)
+    var at = t // width
+    var first = stat_wave_first(wave, s.blocks)
+    var c0 = first + at
+    var j0 = c0 * STAT_BLOCK
+    var q = (first + 1) * STAT_BLOCK + t - at * width
+    if q < j0 + STAT_BLOCK:
+        return
+    var k0 = (wave - c0) * STAT_BLOCK
+    var a = v.unsafe_offset(s.a + q)
+    var turns = v.unsafe_offset(s.turns + at * STAT_TILE_WORDS)
+    for k in range(k0, min(k0 + STAT_BLOCK, s.w)):
+        var y = a.unsafe_load(k * s.ld)
+        for j in range(j0, min(j0 + STAT_BLOCK, k)):
+            var slot = 2 * ((k - k0) * STAT_BLOCK + j - j0)
+            var two = stat_turned(turns.unsafe_load(slot), turns.unsafe_load(slot + 1), a.unsafe_load(j * s.ld), y)
+            a.unsafe_store(j * s.ld, two[0])
+            y = two[1]
+        a.unsafe_store(k * s.ld, y)
+
+
+@always_inline
+def stat_left_item(i: Int, m: Int, merge: Bool, nugget: Float32, same: IP, turned: FP, diag: FP, last: FP, delta: FP,
+                   sigma: FP, status: IP, flags: Int):
+    """Point i's delta and sigma from its row (the note above); 0s for the first point, for one equal to an earlier one and
+    for a variance that is not above 0. status[i] is 0, or i where the system of the i points before it is singular: a
+    product of 0, or equal points without a nugget. With GEO_PSEUDO such a point is left out."""
     delta.unsafe_store(i, Float32(0.0))
     sigma.unsafe_store(i, Float32(0.0))
     status.unsafe_store(i, Int32(0))
-    if i == 0 or coincides_before(i, pos, d):
+    if i == 0 or same.unsafe_load(i) >= Int32(0):
         return
-    var io = c * ints
-    var merge = (flags & GEO_PSEUDO) != 0 and nugget == Float32(0.0)
-    var k = 0
-    for j in range(i):
-        if not (merge and coincides_before(j, pos, d)):
-            idx.unsafe_store(io + k, Int32(j))
-            k += 1
-    var ab = c * words
-    var zb = ab + local_general_words(k, m) - k
-    for a in range(k):
-        var j = Int(idx.unsafe_load(io + a))
-        var v = z.unsafe_load(j)
-        if merge:
-            var count = 1
-            for e in range(j + 1, i):
-                if point_dist2(pos, e, pos, j, d) == Float32(0.0):
-                    v = gadd(v, z.unsafe_load(e))
-                    count += 1
-            v = gdiv(v, Float32(count))
-        ws.unsafe_store(zb + a, v)
-    var info = general_solve_item[True](
-        c, i, pos, ones, pos, ones, d, m, kind, nu, psill, rng, nugget, 1, Float32(0.0), k, idx, io, io + k, ws, ab,
-        est, evar, flags)
-    if info != Int32(0):
+    var p = m + i
+    var f = turned.unsafe_load(p)
+    var singular = f == Float32(0.0)
+    if not merge and nugget == Float32(0.0):
+        for j in range(i):
+            if same.unsafe_load(j) >= Int32(0):
+                singular = True
+    if singular:
         if (flags & GEO_PSEUDO) == 0:
-            status.unsafe_store(i, info)
+            status.unsafe_store(i, Int32(i))
         return
-    var ss = evar.unsafe_load(c)
+    var ss = gdiv(diag.unsafe_load(p), f)
     if ss > Float32(0.0):
-        delta.unsafe_store(i, gsub(z.unsafe_load(i), est.unsafe_load(c)))
+        delta.unsafe_store(i, gdiv(last.unsafe_load(p), f))
         sigma.unsafe_store(i, gsqrt(ss))
 
 
@@ -1090,25 +1335,66 @@ def stat_scale_item(i: Int, delta: FP, sigma: FP, eps: FP, sq: FP, logs: FP, kep
     kept.unsafe_store(i, Float32(1.0))
 
 
+#: points of one part of the statistics' sums: whole groups of `tree_sum`'s leaves
+comptime STAT_PART = 1024
+
+
 @always_inline
-def stat_sum_item(t: Int, eps: FP, sq: FP, logs: FP, kept: FP, n: Int, sums: FP):
-    """Sum t of the four over the points: epsilon, epsilon^2, log sigma^2, the kept count."""
+def stat_parts(n: Int) -> Int:
+    return (n + STAT_PART - 1) // STAT_PART
+
+
+@always_inline
+def stat_part_item(t: Int, eps: FP, sq: FP, logs: FP, kept: FP, n: Int, parts: FP):
+    """Cell t = (which, b): part b (STAT_PART points) of one of the four sums over the points: epsilon, epsilon^2,
+    log sigma^2, the kept count."""
+    var many = stat_parts(n)
+    var which = t // many
+    var at = (t - which * many) * STAT_PART
     var from_: FP = eps
-    if t == 1:
+    if which == 1:
         from_ = sq
-    elif t == 2:
+    elif which == 2:
         from_ = logs
-    elif t == 3:
+    elif which == 3:
         from_ = kept
-    sums.unsafe_store(t, tree_sum(from_, 0, 1, n))
+    parts.unsafe_store(t, tree_sum(from_, at, 1, min(STAT_PART, n - at)))
+
+
+@always_inline
+def stat_sum_item(which: Int, parts: FP, n: Int, sums: FP):
+    """One of the four sums from its parts, in the tree fold."""
+    var many = stat_parts(n)
+    sums.unsafe_store(which, tree_sum(parts, which * many, 1, many))
+
+
+@always_inline
+def stat_keep_item(i: Int, n: Int, parts: FP, kept: FP, delta: FP, sigma: FP, eps: FP, k_delta: FP, k_sigma: FP,
+                   k_eps: FP):
+    """A kept point's delta, sigma and epsilon at its place among the kept ones, in the points' order: the kept counts of
+    the parts before its own (`stat_part_item`; whole numbers, exact), then of the points before it in its part."""
+    if not (kept.unsafe_load(i) > Float32(0.0)):
+        return
+    var part = i // STAT_PART
+    var counts = 3 * stat_parts(n)
+    var at = 0
+    for b in range(part):
+        at += Int(parts.unsafe_load(counts + b))
+    for j in range(part * STAT_PART, i):
+        if kept.unsafe_load(j) > Float32(0.0):
+            at += 1
+    k_delta.unsafe_store(at, delta.unsafe_load(i))
+    k_sigma.unsafe_store(at, sigma.unsafe_load(i))
+    k_eps.unsafe_store(at, eps.unsafe_load(i))
 
 
 @always_inline
 def stat_finish_item(sums: FP, dst: FP):
     """PyKrige's Q1 = |sum epsilon / (N - 1)|, Q2 = sum epsilon^2 / (N - 1) and cR = Q2 exp(mean log sigma^2) of the N
-    kept points: of one point infinities, or NaN where its epsilon is 0; of none 0, 0 and NaN. A NaN is the one quiet
-    word on every column (each GPU's 0 / 0 has bits of its own)."""
+    kept points, then N: of one point infinities, or NaN where its epsilon is 0; of none 0, 0 and NaN. A NaN is the one
+    quiet word on every column (each GPU's 0 / 0 has bits of its own)."""
     var count = sums.unsafe_load(3)
+    dst.unsafe_store(3, count)
     if not (count > Float32(0.0)):
         dst.unsafe_store(0, Float32(0.0))
         dst.unsafe_store(1, Float32(0.0))

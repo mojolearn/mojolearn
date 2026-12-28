@@ -12,8 +12,8 @@ decomposition/cplx_run.mojo and the Hermitian eigensolver of cplx_eigh_run.mojo.
 
 CARE: once per matrix. Every pass over a matrix's words is the kit's or a kernel of this file, on the call's column (lane
 w801); the host's own loops are over k angles, a phase a row or the indices of a gather. No state."""
-from std.memory import unsafe_memcpy
 from astro.math import as_atan2
+from core.fn_entry_kit import fn_lent
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from decomposition.cplx_cells import cx_at, cx_lead_of, cx_phase, cx_put
@@ -22,7 +22,7 @@ from decomposition.eig_general_cells import ge_hypot
 from decomposition.eig_general_run import GE_TPB, _dfp, _fp, _gid, _grid
 from decomposition.factor_fn_run import CosSin, fx_angles, fx_sizes, _reversed
 from decomposition.planar_kit import (
-    KitPair, MxIntPtr, mx_above, mx_adjoint, mx_at, mx_beside, mx_cols, mx_ew, mx_joined, mx_joined_there, mx_keep, mx_lend,
+    KitPair, MxIntPtr, mx_above, mx_adjoint, mx_beside, mx_cols, mx_ew, mx_joined, mx_joined_there, mx_keep, mx_lend,
     mx_mul, mx_on, mx_operand, mx_over, mx_parts, mx_qr, mx_rows, mx_svd, mx_turned,
 )
 from decomposition.structured_run import StWords, st_wait
@@ -450,8 +450,8 @@ def _real_diagonal(a: MxIntPtr, x: Planar, count: Int) raises -> List[Float32]:
     var kit = _kit(a)
     try:
         var line = kit.strided(mx_on(kit, x.at(0), x.rows, x.cols, x.on_device()), count, x.cols + 1)
-        var words = List[Float32](length=count, fill=Float32(0.0))
-        unsafe_memcpy(dest=mx_at(words), src=kit.ptr(line), count=count)
+        var words = List[Float32](capacity=count)
+        words.extend(fn_lent[DType.float32](kit.addr(line), count))
         _ = len(x.re)  # lent to the kit above
         return words^
     finally:

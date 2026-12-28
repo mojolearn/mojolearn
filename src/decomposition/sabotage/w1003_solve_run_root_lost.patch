@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_lu_cells.mojo b/decomposition/sparse_lu_cells.mojo
+--- a/decomposition/sparse_lu_cells.mojo
++++ b/decomposition/sparse_lu_cells.mojo
+@@ -499,7 +499,7 @@
+     elif CELL == SV_DOWN_RUN:
+         # a run of fronts, the children first
+         var run = x.unsafe_offset(a.at + 2 * (u // a.width))
+-        for g in range(Int(run[unsafe_offset=0]), Int(run[unsafe_offset=1]) + 1):
++        for g in range(Int(run[unsafe_offset=0]), Int(run[unsafe_offset=1])):  # SABOTAGE w1003-solve-run-root-lost: the last front of a subtree is never solved with L
+             _down_front(t.unsafe_offset(g * LU_FRONT), u % a.width, a.width, z, v, y)
+     elif CELL == SV_UP_OUT:
+         # a pivot row of a large front: the later columns, descending; what is left stays in y

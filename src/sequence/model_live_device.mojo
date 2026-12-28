@@ -42,6 +42,7 @@ from sequence.ops import FP
 from sequence.exec_device import DeviceExec, _pcopy
 from sequence.adafactor_update import adafactor_partial_words
 from autograd.amp_ops import AMP_CELL_WORDS, AMP_CELL_FOUND
+from autograd.optim import CLIP_CELL_WORDS, ClipPlan
 from sequence.model_train_session_device import (
     model_train_session_live_open, model_train_session_live_find, model_train_session_unpin,
 )
@@ -65,8 +66,8 @@ comptime _B_S1 = 1       # the state slots (N, or Adafactor's rows / columns; 1 
 comptime _B_S2 = 2
 comptime _B_S3 = 3
 comptime _B_PF = 4       # the packed parameters (N when packed, else 1)
-comptime _B_CLIP_NODES = 5  # the clip's leaves, then its norms (autograd/optim.mojo clip_tensors_norm)
-comptime _B_CELL = 6     # the clip's cell [total_norm, coef]
+comptime _B_CLIP_NODES = 5  # the clip's leaves (autograd/optim.mojo clip_tensors_norm)
+comptime _B_CELL = 6     # the clip's cell [total_norm, coef, ...] (CLIP_CELL_WORDS)
 comptime _B_AMP = 7      # the GradScaler's cell (AMP_CELL_WORDS; only the flag word is read)
 comptime _B_LAMB_U = 8
 comptime _B_LAMB_TAB = 9
@@ -90,8 +91,7 @@ struct _LiveBlockStore(Defaultable, Movable):
     var ns: List[Int]
     var forms: List[Int]
     var packed: List[Bool]
-    var clip_leaves: List[Int]
-    var clip_tensors: List[Int]
+    var clips: List[ClipPlan]
     var lamb_at: List[List[Int]]  # LAMB: each range's [table offset, block count] (`live_lamb_tables`; else empty)
     var sizes: List[Int]          # each buffer's words, _BUFFERS a block (the state reads check against them)
     var bufs: List[DeviceBuffer[DType.float32]]
@@ -104,8 +104,7 @@ struct _LiveBlockStore(Defaultable, Movable):
         self.ns = List[Int]()
         self.forms = List[Int]()
         self.packed = List[Bool]()
-        self.clip_leaves = List[Int]()
-        self.clip_tensors = List[Int]()
+        self.clips = List[ClipPlan]()
         self.lamb_at = List[List[Int]]()
         self.sizes = List[Int]()
         self.bufs = List[DeviceBuffer[DType.float32]]()
@@ -115,10 +114,10 @@ struct _LiveBlockStore(Defaultable, Movable):
 
 
 comptime _LIVE_STORE_NAME = (
-    "MojolearnSequentialLiveBlocksIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    else "MojolearnSequentialLiveBlocksFastV1"
-)
-comptime _STORE = SharedSlot[_LiveBlockStore, _LIVE_STORE_NAME, 1]
+    "MojolearnSequentialLiveBlocksIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "MojolearnSequentialLiveBlocksFastV2"
+)  # V2 (lane w995): the clip's plan for its two counts
+comptime _STORE = SharedSlot[_LiveBlockStore, _LIVE_STORE_NAME, 2]
 comptime _StoreP = Pointer[_LiveBlockStore, MutAnyOrigin]
 
 
@@ -194,11 +193,11 @@ def _make_locked(store: _StoreP, mut ex: DeviceExec, req: LiveRequest) raises ->
     if req.packed():
         sizes[_B_PF] = n
     var clip_tab = List[Float32]()
-    var clip_leaves = live_clip_table(req, clip_tab)
+    var clip = live_clip_table(req, clip_tab)
     sizes[_B_CLIP_TAB] = len(clip_tab)
-    sizes[_B_CLIP_NODES] = clip_leaves + req.tensors()
+    sizes[_B_CLIP_NODES] = clip.leaves
     stage_words = max(stage_words, len(tab) + len(clip_tab))
-    sizes[_B_CELL] = 2
+    sizes[_B_CELL] = CLIP_CELL_WORDS
     sizes[_B_AMP] = AMP_CELL_WORDS
     var at = len(store[].keys)
     var bufs = Pointer(to=store[].bufs).unsafe_origin_cast[MutUntrackedOrigin]()
@@ -206,7 +205,7 @@ def _make_locked(store: _StoreP, mut ex: DeviceExec, req: LiveRequest) raises ->
         bufs[].append(_buffer(ex, sizes[k]))
         store[].sizes.append(max(sizes[k], 1))
     var stage = ex.ctx.enqueue_create_host_buffer[DType.float32](max(stage_words, 1))
-    var small = ex.ctx.enqueue_create_host_buffer[DType.float32](16)
+    var small = ex.ctx.enqueue_create_host_buffer[DType.float32](max(CLIP_CELL_WORDS, AMP_CELL_WORDS))
     # the clip's table, LAMB's tables and its clip scale's 1.0 (autograd/nn_optim.mojo NnLamb: uploaded once a fit; here
     # once a block), through the staging words
     # lane w605a: the wait first (the zero fills queued above, and the pinned words created by the queue), then the host
@@ -228,8 +227,7 @@ def _make_locked(store: _StoreP, mut ex: DeviceExec, req: LiveRequest) raises ->
     store[].ns.append(n)
     store[].forms.append(form)
     store[].packed.append(req.packed())
-    store[].clip_leaves.append(clip_leaves)
-    store[].clip_tensors.append(req.tensors())
+    store[].clips.append(clip)
     var ats = Pointer(to=store[].lamb_at).unsafe_origin_cast[MutUntrackedOrigin]()
     ats[].append(lamb_at^)
     var stages = Pointer(to=store[].stage).unsafe_origin_cast[MutUntrackedOrigin]()
@@ -246,8 +244,7 @@ def _free_locked(store: _StoreP, mut ex: DeviceExec, i: Int) raises:
     _ = store[].ns.pop(i)
     _ = store[].forms.pop(i)
     _ = store[].packed.pop(i)
-    _ = store[].clip_leaves.pop(i)
-    _ = store[].clip_tensors.pop(i)
+    _ = store[].clips.pop(i)
     _ = store[].lamb_at.pop(i)
     for _ in range(_BUFFERS):  # small-loop(the block's buffers)
         _ = store[].bufs.pop(i * _BUFFERS)
@@ -272,8 +269,7 @@ def _bufs_of(store: _StoreP, i: Int) -> LiveBufs:
     b.S3 = _addr(store, i, _B_S3)
     b.clip_nodes = _addr(store, i, _B_CLIP_NODES)
     b.clip_tab = _addr(store, i, _B_CLIP_TAB)
-    b.clip_leaves = store[].clip_leaves[i]
-    b.clip_tensors = store[].clip_tensors[i]
+    b.clip = store[].clips[i]
     b.cell = _addr(store, i, _B_CELL)
     b.amp = _addr(store, i, _B_AMP)
     b.lamb_U = _addr(store, i, _B_LAMB_U)

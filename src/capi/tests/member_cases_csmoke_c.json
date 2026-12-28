@@ -27,13 +27,13 @@
        {"attribute": "routing_weights_", "expect": [{"rows_sum": 1, "tolerance": 1e-5}]}
      ]},
 
-    {"name": "p3nngraph_moe_case_gelu",
-     "fixture": "capi/tests/smoke_p3nngraph.h:131-141 nngraph_moe_case: MoEBlock(3, 4, 4, 2, hidden_act='gelu') refused at construction (sequence_moe_native_door.mojo:280, the whole text)",
+    {"name": "p3nngraph_moe_case_unknown_activation",
+     "fixture": "MoEBlock(3, 4, 4, 2, hidden_act='laplace') refused at construction with the whole list of the activations it serves (sequence/moe_act.mojo)",
      "estimator": "MoEBlock",
      "construct": [{"param": "hidden_size", "kind": "int", "value": 3}, {"param": "intermediate_size", "kind": "int", "value": 4},
                    {"param": "num_experts", "kind": "int", "value": 4}, {"param": "top_k", "kind": "int", "value": 2},
-                   {"param": "hidden_act", "kind": "str", "value": "gelu"}],
-     "refusal": {"text": "NotImplementedError: MoEBlock: hidden_act other than 'silu' is not implemented"}},
+                   {"param": "hidden_act", "kind": "str", "value": "laplace"}],
+     "refusal": {"text": "ValueError: MoEBlock: hidden_act must be 'silu', 'swish', 'gelu', 'gelu_pytorch_tanh', 'relu', 'relu6', 'leaky_relu', 'sigmoid', 'tanh', 'mish', 'linear' or 'quick_gelu'"}},
 
     {"name": "p3nngraph2_embedding_case_tensors",
      "fixture": "capi/tests/smoke_p3nngraph2.h ng2_embedding_case, on every column: Embedding(4, 3, padding_idx=1, weight) forward(ids [0, 2, 2, 3, 1]) and backward(ids, dy ones (5, 3)) on host arrays; forward(ids, device=True, session=Session(record=False)) answers a tensor of the session that, read back with Session.numpy, equals the host forward element for element; to_device(ones (5, 3), session=) answers a tensor of the session; backward(ids, dy_tensor = it, session=) answers a tensor that equals the host backward's dW element for element; backward with dy_tensor and grad_tensor = that dW tensor, and backward with the host dy and grad_tensor = that dW tensor (read back first), both answer the carried dW plus the fold. By hand: the fold of a dy of ones adds, to each row of dW, one per position that names the row, and nothing to the padding row 1: rows 0, 2, 3 are named 1, 2, 1 times, so dW is rows of 1, 0, 2, 1 and with itself carried rows of 2, 0, 4, 2 (on the CPU library a session's tensors are host words and the tensor forms run the host-array methods' bodies)",

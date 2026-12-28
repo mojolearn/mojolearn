@@ -232,6 +232,13 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | the optimizers in `mojolearn.training` (`SGD`, `Adam`, `AdamW`) and the schedules beside them | `mojolearn.optim` (every optimizer) and `mojolearn.optim.lr_scheduler` (every schedule); the top level keeps them | import from `mojolearn.optim` |
 | Go: `Session.Run`, `Program.Run`, `Program.RunIf`, `ImportedProgram.Run`, `ImportedProgram.RunTorch` and `ImportedProgram.RunIf` returned `(Array, error)`, and the `Array` was always nil | they return `(Output, error)`: the program's outputs are its `Items`, one per program output, in order | read `out.Items[k].Array` for output `k` |
 | Mojo: a method's array argument (an imported model's `run` input) was of rank 1 or 2 only | `MemberMatrix(...).with_shape(extents)` gives an array of rank 3 to 8 to any such method | nothing; drop any by-hand `Member.call_admit_arrays` call made for a higher rank |
+| `Embedding(max_norm=...)`, a `norm_type` other than 2 and `scale_grad_by_freq=True` raised `ValueError` (also in `Embedding.from_pretrained`) | served as `torch.nn.Embedding` serves them: `forward` first rescales, in the layer's weight, every row its ids name whose `norm_type`-norm exceeds `max_norm`; `backward` with `scale_grad_by_freq=True` divides each row's contributions by its id's count in the batch | nothing |
+| `Embedding(sparse=True)` raised "scale_grad_by_freq and sparse must be False" | taken: the gradient `backward` returns holds the same values, as the dense (V, d) array | nothing |
+| `Session.embedding(max_norm=...)` and `scale_grad_by_freq=True` were refused | served as `torch.nn.functional.embedding` serves them; `sparse=True` is served with SGD and Adagrad (no weight decay for Adagrad) and refused by the optimizers PyTorch refuses it with | nothing |
+| `MoEBlock(hidden_act=...)` and `Sequential.moe(hidden_act=...)` other than `'silu'` raised | `'swish'`, `'gelu'`, `'gelu_pytorch_tanh'`, `'relu'`, `'relu6'`, `'leaky_relu'`, `'sigmoid'`, `'tanh'`, `'mish'`, `'linear'` and `'quick_gelu'` are served too | nothing |
+| `upsample(scale_factor=n)` or `upsample(size=n)` with one number and mode `'nearest'`, added before the model's input was known, refused a (channels, depth, height, width) input when the model was built | it upsamples the three spatial axes, as `torch.nn.Upsample` does | nothing |
+| a fit compiled with `max_grad_norm` clipped by the norm of the whole parameter vector summed in one pass | by the norm of the per-parameter norms, as `torch.nn.utils.clip_grad_norm_` forms it and as a bound optimizer's `step(max_norm=)` does: the two now train the same weights, bit for bit | nothing (the trained weights differ from 0.9.1's in their last bits) |
+| Adam, AdamW, Adamax and NAdam formed `beta^t` of their bias corrections as a running product in a fit, in a bound optimizer and in an optimizer over arrays | by squaring, one rule everywhere, so a compiled fit and the same optimizer stepped by hand train the same weights, bit for bit | nothing (the trained weights differ from 0.9.1's in their last bits from the fourth step) |
 
 ## Single-cell front-ends
 
@@ -326,6 +333,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `linalg.matmul` refused a 1-D operand | numpy's: a 1-D `a` is a row, a 1-D `b` a column, and the added axis is removed from the product (`transpose_a` / `transpose_b` with a 1-D operand are refused) | Nothing (code that reshaped a vector to `(1, k)` or `(k, 1)` keeps working) |
 | `linalg.matmul` refused an operand with a zero extent | a zero inner extent gives zeros, a zero outer extent an empty product (numpy's) | Nothing |
 | `mojolearn.linalg.expm_multiply` | `mojolearn.sparse.linalg.expm_multiply` (SciPy's module) | Import from `sparse.linalg` |
+| (SciPy's) `splu(A)`, `spsolve(A, b)`, `factorized(A)`, `inv(A)` with `permc_spec=None` order the columns by COLAMD | COLAMD too, unless A is chain-like (tridiagonal, banded) and an order with a shallow elimination tree costs less: that one is then taken, the same on every device, so `perm_c`, `L` and `U` can differ from COLAMD's while `Pr A Pc = L U` holds; `spilu` keeps COLAMD | Pass `permc_spec='COLAMD'` for COLAMD's own order |
 | `mojolearn.linalg_fast.to_bf16`, `from_bf16`, `matmul_bf16`, `has_bf16` | `linalg.to_bf16`, `from_bf16`, `matmul_bf16` (in the fast Apple library they run its own kernels); `linalg.profile().has_bf16` | Call the `linalg` names |
 | `linalg.to_bf16` flushed float32 subnormals to zero in the identical build | rounds them to nearest even, kept (one rounding in every build) | Nothing |
 
@@ -431,6 +439,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | the krigings refused `enable_statistics`, `pseudo_inv`, `coordinates_type='geographic'` and style `'masked'` | served; the cells a mask leaves out hold NaN | nothing |
 | `UniversalKriging` refused `point_drift` and `external_drift` | served with the drift terms `'point_log'` and `'external_Z'`; refused without them, where PyKrige ignores them | name the term in `drift_terms` |
 | (PyKrige) an anisotropy with geographic coordinates is dropped with a warning | refused | leave `anisotropy_scaling` 1 and `anisotropy_angle` 0 |
+| `astro.haversine_distance`, `metrics.pairwise.haversine_distances` and the `haversine` metric were up to 0.014 degrees (1.5 km on the Earth) off for two points almost opposite each other | the distance to float32 there too | nothing; answers past a quarter of the circle move |
 
 ## Arrays, texts and answers in each language
 

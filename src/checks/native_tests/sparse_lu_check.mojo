@@ -17,8 +17,9 @@ from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require
 from core.d64_words import dv, dw
 from decomposition.sparse_algebra_run import sp_expm, sp_power
 from decomposition.sparse_column_lu_run import ColumnRules, DROP_AREA, DROP_COLUMN, DROP_PROWS, _Rooms, column_lu
-from decomposition.sparse_lu_order import PERMC_SHALLOW, column_order
-from decomposition.sparse_lu_plan import column_tree
+from decomposition.sparse_lu_cells import F_COLS, F_ROWS, LU_RUN_WORDS
+from decomposition.sparse_lu_order import PERMC_AUTO, PERMC_COLAMD, PERMC_SHALLOW, column_order
+from decomposition.sparse_lu_plan import column_tree, lu_plan
 from decomposition.sparse_lu_run import LU_RAN_DEVICE, LU_RAN_HOST, LuRules, lu_room
 from decomposition.sparse_matrix64 import SpCsr, SpD64, SpI32, sp_fetched, sp_sent, sp_turned
 from decomposition.sparse_series import SeriesSides
@@ -392,7 +393,7 @@ def _orders_of_any_structure() raises:
         wide_ptr.append(len(wide_idx))
     var wide = _csr(n, n, wide_ptr, wide_idx, wide_val)
     var wide_turned = sp_turned(wide)
-    for spec in range(5):  # (PERMC_SHALLOW, the shift-invert operator's, among them)
+    for spec in range(6):  # (PERMC_SHALLOW, the shift-invert operator's, and PERMC_AUTO, None's, among them)
         _is_order(column_order(spec, small, small_turned), 6, "the order " + String(spec) + " of the small structure")
         _is_order(column_order(spec, wide, wide_turned), n, "the order " + String(spec) + " of the wide structure")
 
@@ -408,6 +409,95 @@ def _a_chain_has_a_shallow_tree() raises:
     _is_order(column_order(PERMC_SHALLOW, a, t), n, "the shallow order of a chain")
     var levels = column_tree(a, t, PERMC_SHALLOW).levels
     require(levels <= 38, "the elimination tree of a chain of 4096 columns has " + String(levels) + " levels")
+
+
+def _the_default_order[DEVICE: Bool]() raises:
+    """permc_spec=None (PERMC_AUTO). The tridiagonal matrix (-1, 2, -1) of 4096 rows takes the shallow order (at most 38
+    levels, above) and 'COLAMD' keeps its chain of 4096. Its solutions are the same system's: with b = A (1, .., 1) =
+    (1, 0, .., 0, 1) each x is 1 to 3 n u |L| |U| |x| times the norm n^2 / 8 of A's inverse, 3 x 4096 x 1.1e-16 x 8 x 2.1e6
+    < 3e-5, and twice that for the second side, which is twice the first: x is 1 and 2. A grid with a wind, whose tree
+    of COLAMD is not deep, or costs less, keeps a solution of its own words by fronts and by columns."""
+    var n = 4096
+    var a = _second_difference(n)
+    var b = List[Float64](length=2 * n, fill=0.0)
+    for c in range(2):
+        b[c] = Float64(c + 1)
+        b[2 * (n - 1) + c] = Float64(c + 1)
+    for spec in range(2):
+        var lu = SquareSolver[DEVICE](a, sp_turned(a), LuRules(PERMC_AUTO if spec == 0 else PERMC_COLAMD))
+        require(not lu.singular and not lu.by_columns, "the chain was not factored by fronts")
+        require(lu.levels <= 38 if spec == 0 else lu.levels == n,
+                "the chain's tree has " + String(lu.levels) + " levels under order " + String(spec))
+        var x = SpD64(2 * n)
+        lu.solve_words(b, 2, Int(x.at()), False)
+        x.keep()  # written through its words above
+        for i in range(2 * n):
+            require(abs(dv(x.host[i]) - Float64(i % 2 + 1)) <= 1e-4, "the chain's x differs at " + String(i))
+    var grid = _grid_matrix(SIDE, 1.0)
+    var sides = List[Float64]()
+    for i in range(grid.rows):
+        sides.append(Float64((i * 37) % 17 - 8))
+    var narrow = LuRules(PERMC_AUTO)
+    narrow.most = 0
+    var by_fronts = _solved[DEVICE](grid, LuRules(PERMC_AUTO), sides, 1)
+    var by_columns = _solved[DEVICE](grid, narrow, sides, 1)
+    for i in range(grid.rows):
+        require(by_fronts.host[i] == by_columns.host[i], "the default order: fronts and columns differ at " + String(i))
+
+
+def _band(n: Int, b: Int) raises -> SpCsr:
+    """2 b on the diagonal and -1 on the b diagonals each side."""
+    var made = SpCsr(n, n, (2 * b + 1) * n - b * (b + 1))
+    var at = 0
+    for r in range(n):
+        for c in range(max(r - b, 0), min(r + b + 1, n)):
+            made.idx.host[at] = Int32(c)
+            made.val.host[at] = dw(Float64(2 * b) if c == r else -1.0)
+            at += 1
+        made.ptr.host[r + 1] = Int32(at)
+    return made^
+
+
+def _a_band_is_judged_by_its_cost() raises:
+    """permc_spec=None on two bands (decomposition/sparse_lu_plan.mojo WHAT THE SHALLOW ORDER MAY ADD), by the counts there: a
+    level is worth 4096 x 64 / 3 = 87,381 steps. COLAMD peels a band from its end, about a front of one pivot a column.
+    b = 50, 32 groups of 101 columns: COLAMD's fronts are 3232 (51 x 101 + 50 x 100) = 3.3e7 words and steps in about 3100
+    levels, 2.7e8 more; the shallow order's are at most 32 x 30.7 x 50^3 = 1.2e8 in a few levels: it is taken, though a
+    front of COLAMD's holds more than 4096 words. b = 200 on 3208 columns: COLAMD's 2808 fronts of 201 x 401 words and
+    200 x 400 steps are 4.5e8, more than its 2809 levels are worth, 2.5e8: its tree is not what costs, and it stays."""
+    var narrow = _band(3232, 50)
+    var plan = lu_plan(narrow, sp_turned(narrow), PERMC_AUTO, 8, 1 << 40)
+    require(len(plan.small_at) <= 40, "the narrow band has " + String(len(plan.small_at)) + " levels of fronts")
+    var wide = _band(3208, 200)
+    var turned = sp_turned(wide)
+    var own = lu_plan(wide, turned, PERMC_AUTO, 8, 1 << 40)
+    var named = lu_plan(wide, turned, PERMC_COLAMD, 8, 1 << 40)
+    require(len(own.small_at) == len(named.small_at), "the wide band does not keep COLAMD's levels")
+    for k in range(wide.rows):
+        require(own.column(k) == named.column(k), "the wide band does not keep COLAMD's order at " + String(k))
+
+
+def _runs_of_a_solve() raises:
+    """A solve's runs (decomposition/sparse_lu_plan.mojo): every front is in one run at most, a run's words are at most
+    LU_RUN_WORDS, and the fronts of no run are the ones between run_end and level_at of the levels."""
+    var a = _grid_matrix(SIDE, 1.0)
+    var plan = lu_plan(a, sp_turned(a), PERMC_COLAMD, 8, 1 << 40)
+    require(plan.runs > 1, "the grid's small subtrees make no run")
+    var seen = List[Bool](length=plan.fronts, fill=False)
+    var walked = 0
+    for r in range(plan.runs):
+        var words = 0
+        for g in range(Int(plan.x[plan.runs_at + 2 * r]), Int(plan.x[plan.runs_at + 2 * r + 1]) + 1):
+            require(not seen[g], "a front is in two runs")
+            seen[g] = True
+            walked += 1
+            words += plan.word(g, F_ROWS) * plan.word(g, F_COLS)
+        require(words <= LU_RUN_WORDS, "a run holds " + String(words) + " words")
+    for l in range(len(plan.small_at)):
+        for at in range(plan.level_at[l], plan.level_at[l + 1]):
+            require(seen[Int(plan.x[at])] == (at < plan.run_end[l]), "a front is solved twice, or never")
+        walked += plan.level_at[l + 1] - plan.run_end[l]
+    require(walked == plan.fronts, "a solve takes " + String(walked) + " fronts of " + String(plan.fronts))
 
 
 def _rooms_within_the_bound() raises:
@@ -542,6 +632,21 @@ def test_every_word_orders_any_structure() raises:
 
 def test_a_chain_has_a_shallow_tree() raises:
     _a_chain_has_a_shallow_tree()
+
+
+def test_the_default_order_follows_the_tree() raises:
+    comptime if CPU_COLUMN_BUILD:
+        _the_default_order[False]()
+    else:
+        _the_default_order[True]()
+
+
+def test_a_band_is_judged_by_its_cost() raises:
+    _a_band_is_judged_by_its_cost()
+
+
+def test_a_solve_takes_every_front_once() raises:
+    _runs_of_a_solve()
 
 
 def test_the_rooms_keep_the_bound() raises:

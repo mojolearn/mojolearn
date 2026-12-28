@@ -98,9 +98,9 @@ def geo_coords_length(n: Int, len_f: Int, who: String) raises -> Int:
     return n
 
 
-def geo_interleave_axis(mut rows: List[Float32], f: Int, address: Int, n: Int, d: Int):
-    """Coordinate array `f` (n admitted words at `address`) into column f of the n x d rows."""
-    var p = _fp(address)
+def geo_interleave_axis(mut rows: List[Float32], f: Int, values: List[Float32], n: Int, d: Int):
+    """Coordinate array `f` (n admitted words) into column f of the n x d rows."""
+    var p = values.unsafe_ptr()
     for i in range(n):  # the coordinate arrays interleaved into rows
         rows[i * d + f] = p.unsafe_load(i)
 
@@ -507,11 +507,11 @@ def geo_krige_needs_prep(m: Int, kind: Int) -> Bool:
     return m > 0 or kind == GEO_SIMPLE
 
 
-def geo_spec_copy(mut words: List[Float32], s: Int, address: Int, n: Int):
-    """Specified drift `s`'s admitted words (n of them) into row s of the stacked words."""
-    var p = _fp(address)
+def geo_spec_copy(mut words: List[Float32], s: Int, values: List[Float32], first: Int, n: Int):
+    """Specified drift `s`'s admitted words (n of them, from values[first]) into row s of the stacked words."""
+    var p = values.unsafe_ptr()
     for i in range(n):  # a copy of the admitted words
-        words[s * n + i] = p.unsafe_load(i)
+        words[s * n + i] = p.unsafe_load(first + i)
 
 
 # ================================================================ kriging execute
@@ -636,8 +636,8 @@ def geo_exec_dim(lens: List[Int], rank: Int, grid: Bool, nt: Int, at: Int) -> In
     return nt
 
 
-def geo_target_rows(axes_p: List[Int], lens: List[Int], d: Int, nt: Int, grid: Bool) -> List[Float32]:
-    """The target rows (grid: x fastest) from the admitted axes' words."""
+def geo_target_rows(axes: List[List[Float32]], lens: List[Int], d: Int, nt: Int, grid: Bool) -> List[Float32]:
+    """The target rows (grid: x fastest) from the admitted axes' words (the first d lists)."""
     var tg = List[Float32](length=nt * d, fill=Float32(0.0))
     for t in range(nt):
         var rest = t
@@ -645,7 +645,7 @@ def geo_target_rows(axes_p: List[Int], lens: List[Int], d: Int, nt: Int, grid: B
             var ix = rest % lens[f] if grid else t
             if grid:
                 rest = rest // lens[f]
-            tg[t * d + f] = _fp(axes_p[f]).unsafe_load(ix)
+            tg[t * d + f] = axes[f].unsafe_ptr().unsafe_load(ix)
     return tg^
 
 
@@ -681,13 +681,13 @@ def geo_exec_check_local_status(status: List[Int32], nt: Int, who: String, indef
                         + "among its neighbours)")
 
 
-def geo_factor_rhs(dst: Int, fm: Int, z: Int, n: Int, m: Int):
+def geo_factor_rhs(mut dst: List[Float32], fm: List[Float32], z: List[Float32], n: Int, m: Int):
     """[F | z] (n rows of m + 1) from the kept drift rows (width max(m, 1)) and values: the words the solve
     overwrites."""
     var w1 = m + 1
-    var grp = _fp(dst)
-    var fp_ = _fp(fm)
-    var zp = _fp(z)
+    var grp = dst.unsafe_ptr()
+    var fp_ = fm.unsafe_ptr()
+    var zp = z.unsafe_ptr()
     for i in range(n):
         for a in range(m):
             grp.unsafe_store(i * w1 + a, fp_.unsafe_load(i * max(m, 1) + a))

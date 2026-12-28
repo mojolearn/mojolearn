@@ -841,7 +841,7 @@ def _keep_wanted[O: KrylovOps](mut ops: O, n: Int, mut t: List[Float32], mut z: 
 
 
 def eigs_solve[O: KrylovOps](
-    mut ops: O, n: Int, k: Int, ncv: Int, which: Int, tolerance: Float32, maxiter: Int, v0: Int, seed: UInt64,
+    mut ops: O, n: Int, k: Int, ncv: Int, which: Int, tolerance: Float32, maxiter: Int, v0: List[Float32], seed: UInt64,
     mut values: List[Float32], vectors: KrylovWords,
 ) raises -> LanczosStatus:
     """The k wanted eigenvalues of A (n x n, of norm at most 1; k + 1 < ncv <= n): `values` k pairs (re, im), in the
@@ -856,11 +856,11 @@ def eigs_solve[O: KrylovOps](
 
 
 def schur_iteration[O: KrylovOps](
-    mut ops: O, n: Int, k: Int, ncv: Int, which: Int, tolerance: Float32, maxiter: Int, v0: Int, seed: UInt64,
+    mut ops: O, n: Int, k: Int, ncv: Int, which: Int, tolerance: Float32, maxiter: Int, v0: List[Float32], seed: UInt64,
     mut t: List[Float32], mut z: List[Float32], mut lead: Int,
 ) raises -> LanczosStatus:
-    """`eigs_solve`'s restarts: the last Schur form T and its vectors Z of the basis AR_V, the k wanted eigenvalues' blocks
-    in its first `lead` rows (k, or k + 1 when a pair stands at the cut).
+    """`eigs_solve`'s restarts from the n words v0 (none: a fixed start): the last Schur form T and its vectors Z of the basis
+    AR_V, the k wanted eigenvalues' blocks in its first `lead` rows (k, or k + 1 when a pair stands at the cut).
 
     One restart: the basis V (ncv orthonormal rows) with A V^T = V^T B + v e^T is made; B = Z T Z^T; the wanted
     eigenvalues' blocks go to the top of T. The first `lead` rows of Z^T V span an invariant subspace up to the residual
@@ -871,8 +871,8 @@ def schur_iteration[O: KrylovOps](
     var ld = ncv + 1
     words[GA_LD] = Float32(ld)
     ops.load(KB_W, words, GA_T + 1)
-    if v0 != 0:
-        ops.put(AR_WV, v0, n)
+    if len(v0) > 0:
+        ops.load(AR_WV, v0, n)
     else:
         ops.hashed(AR_WV, n, seed)
     ops.dot(GA_T, AR_WV, AR_WV, n)

@@ -1262,7 +1262,7 @@ checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_backoff_grows.patch
 # faults-amp-half-bf16-shift: autograd/amp_half_words.mojo:46 amp_half_bits stores bfloat16 one bit off (the 16-bit image every
 # half Linear reads on a fast GPU). Caught by amp_ops test_half_encodings (1.0 -> 0x3F80).
 checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_half_bf16_shift.patch
-# faults-amp-radam-prepare-swap: autograd/step_scalars_d64.mojo radam_scalars answers RAdam's rectified word as its step scale
+# faults-amp-radam-prepare-swap: autograd/amp_ops.mojo op_amp_prepare64 answers RAdam's rectified word as its step scale
 # (both columns); grad_scaler with radam. Caught by amp_ops test_prepare_lamb_radam_adafactor_nadam (A 0.01).
 checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_radam_prepare_swap.patch
 # faults-amp-scaler-no-scale: autograd/amp_scaler.mojo:108 GradScaler.scale copies its outputs unscaled (the standalone

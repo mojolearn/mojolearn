@@ -13,7 +13,7 @@ this form (WIDE, WORDS = 2: the note above trait MLPStep says what that changes)
   the three products of a layer and their followers            `forward`, `train_forward`, `train_backward`
   the loop's launches in this form's word                      `launch_wide`: sequence/ops.mojo's operation word and
                                                                argument slots, sequence/mlp_d64_ops.mojo's body
-  the optimizer's host scalars, as float64 words               `wide_reals`, `wide_resume`, `wide_rate`, `wide_power`,
+  the optimizer's host scalars, as float64 words               `wide_reals`, `wide_resume`, `wide_rate`,
                                                                `wide_invscaling`, `wide_adaptive`
 
 THE LAYER (binary64 throughout; each launch one thread a cell or an element, on a device enqueued on the executor's own
@@ -101,6 +101,7 @@ from sequence.ops import (
     OP_MLP_LB_PART, OP_MLP_LB_PART_POISSON, OP_MLP_LB_WEIGH, OP_MLP_NONFINITE, OP_MLP_ROWS_ADD, OP_MLP_VAL_FOLD, OP_MLP_VAL_PART,
     OP_MLP_VALW_PART, OP_ONE_HOT, OP_OPT, OP_PROBA2, OPT_SK_ADAM, OPT_SK_SGD,
 )
+from sequence.opt_torch_scalars64 import torch_beta_power64
 from x_linear.witness import Witness
 
 #: the followers' compile-time kinds (sequence/mlp_d64_ops.mojo D64_FOLLOW)
@@ -218,9 +219,8 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
     #: the L2 factors of the loss block and of `train_backward`: alpha, or 0 where `wide_l2` says the term is elsewhere
     var loss_alpha: D64
     var penalty: D64
-    #: the running powers of beta_1 and beta_2 (Adam's bias corrections), advanced once a batch
-    var power_1: D64
-    var power_2: D64
+    #: the updates so far (Adam's bias corrections read beta^updates), advanced once a batch
+    var updates: Int
     #: the batch rows the size check has passed (0: none yet)
     var rows: Int
     #: the batch rows the hidden gradients' buffers hold (0: none taken yet, as in every predict)
@@ -238,8 +238,7 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
         self.alpha = D64_ONE
         self.loss_alpha = D64_ONE
         self.penalty = D64_ONE
-        self.power_1 = D64_ONE
-        self.power_2 = D64_ONE
+        self.updates = 0
         self.rows = 0
         self.gradient_rows = 0
         self.dz = List[FP]()
@@ -258,19 +257,14 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
         self.alpha = dw(reals[6])
         self.loss_alpha = self.alpha
         self.penalty = self.alpha
-        self.power_1 = D64_ONE
-        self.power_2 = D64_ONE
+        self.updates = 0
 
-    def wide_resume(mut self, rate: Float64, power_1: Float64, power_2: Float64):
+    def wide_resume(mut self, rate: Float64, updates: Int):
         self.rate = dw(rate)
-        self.power_1 = dw(power_1)
-        self.power_2 = dw(power_2)
+        self.updates = updates
 
     def wide_rate(self) -> Float64:
         return dv(self.rate)
-
-    def wide_power(self, which: Int) -> Float64:
-        return dv(self.power_1) if which == 1 else dv(self.power_2)
 
     def wide_invscaling(mut self, samples: Int, power_t: Float64):
         """learning_rate_init / samples^power_t (the float32 loop's statement with the rate kept as a float64)."""
@@ -286,12 +280,13 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
 
     def _optimize[E: Exec](mut self, mut ex: E, slots: DArgs, kind: Int, n: Int) raises:
         """The optimizer's launch of a batch: scikit-learn's Adam with the step size lr sqrt(1 - beta_2^t) / (1 -
-        beta_1^t) from the running powers (advanced here, one rounded product each a batch), or its SGD."""
+        beta_1^t) at the update count t (the powers by squaring, sequence/opt_torch_scalars64.mojo), or its SGD."""
         var d = slots
         if kind == OPT_SK_ADAM:
-            self.power_1 = dmul(self.power_1, self.beta_1)
-            self.power_2 = dmul(self.power_2, self.beta_2)
-            var step_size = ddiv(dmul(self.rate, dsqrt(dsub(D64_ONE, self.power_2))), dsub(D64_ONE, self.power_1))
+            self.updates += 1
+            var power_1 = torch_beta_power64(self.beta_1, self.updates)
+            var power_2 = torch_beta_power64(self.beta_2, self.updates)
+            var step_size = ddiv(dmul(self.rate, dsqrt(dsub(D64_ONE, power_2))), dsub(D64_ONE, power_1))
             d.i4 = d64_bits(dv(self.beta_1))
             d.i5 = d64_bits(dv(self.beta_2))
             d.i6 = d64_bits(dv(self.epsilon))

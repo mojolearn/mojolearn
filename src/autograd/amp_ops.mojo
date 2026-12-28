@@ -44,9 +44,11 @@
 from std.memory import bitcast
 from sequence.ops import FP, Args, ld, st, mul, op_opt_with, OPT_SGD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_ADAGRAD
 from sequence.ops import OPT_ADAMAX, OPT_NADAM
-from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt, identical_pow64, pinned_mul_f64
+from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt
 from checks.numerics import f32_to_bf16_bits_rne  # lane w641a: the one bfloat16 narrowing
-from core.d64_words import dsqrt64
+from sequence.opt_torch_body import torch_adam_scalars, torch_beta_power  # lane w995: the one bias-correction rule
+from sequence.opt_torch_scalars64 import torch_adafactor_scalars, torch_nadam_scalars, torch_radam_scalars
+from core.d64_words import dfrom_f32
 from autograd.half_round import half_round_bits
 
 comptime OP_AMP_ROUND = 7544
@@ -181,34 +183,6 @@ def op_amp_unscale(t: Int, a: Args):
         st(a.p0, t, mul(ld(a.p0, t), inv))
 
 
-def amp_radam_scalars(b1: Float32, b2: Float32, t: Int, lr: Float32) -> Tuple[Float32, Float32]:
-    """(A, rectified) of RAdam's step t (one-based), torch's _single_tensor_radam in float64: bc1 = 1 - b1^t,
-    bc2 = 1 - b2^t, rho_inf = 2 / (1 - b2) - 1, rho_t = rho_inf - 2 t b2^t / bc2; for rho_t > 5,
-    rect = sqrt((rho_t - 4)(rho_t - 2) rho_inf / ((rho_inf - 4)(rho_inf - 2) rho_t)) and A = lr rect sqrt(bc2) / bc1
-    (the element body divides by sqrt(v) + eps), else A = lr / bc1 (the unadapted step). Every product that meets
-    an addition is pinned; sqrt and division are correctly rounded. The one body of the host's step scalars
-    (autograd/nn_optim.mojo nn_radam_scalars calls it) and of the scaler's device-side prepare (lane
-    mixed-precision2 moved it here, word for word, so both read one formula)."""
-    var B1 = Float64(b1)
-    var B2 = Float64(b2)
-    var T = Float64(t)
-    var p1 = identical_pow64(B1, T)
-    var p2 = identical_pow64(B2, T)
-    var bc1 = 1.0 - p1
-    var bc2 = 1.0 - p2
-    var rho_inf = 2.0 / (1.0 - B2) - 1.0
-    var rho_t = rho_inf - pinned_mul_f64(pinned_mul_f64(2.0, T), p2) / bc2
-    var lr64 = Float64(lr)
-    if rho_t > 5.0:
-        var num = pinned_mul_f64(pinned_mul_f64(rho_t - 4.0, rho_t - 2.0), rho_inf)
-        var den = pinned_mul_f64(pinned_mul_f64(rho_inf - 4.0, rho_inf - 2.0), rho_t)
-        # lane mathlint (2026-12-09): the owned float64 sqrt (host IEEE, the kernel's sf64_sqrt), one body for the
-        # host step scalars and op_amp_prepare64's device thread
-        var rect = dsqrt64(num / den)
-        return (Float32(pinned_mul_f64(pinned_mul_f64(lr64, rect), dsqrt64(bc2)) / bc1), Float32(1.0))
-    return (Float32(lr64 / bc1), Float32(0.0))
-
-
 @always_inline
 def _amp_take(c: FP) -> Int:
     """The prepare's head: 0 when the cell's flag is set (a skipped step changes nothing), else the taken-step
@@ -231,7 +205,7 @@ def _amp_put_scalars(c: FP, f5: Float32, f6: Float32, f7: Float32):
 def _amp_scalars(c: FP, taken: Int, family: Int, kind: Int, lamb_bias: Bool, lr: Float32, f1: Float32, f2: Float32,
                  f7: Float32, pw: Int, dst: Int):
     """The float32 step scalars of taken step `taken` (one-based) of `family` (AMP_PREP_OPT, AMP_PREP_LAMB,
-    AMP_PREP_ADADELTA): the running products at c[pw], c[pw + 1] advanced, f5, f6, f7 into c[dst .. dst + 2]. One
+    AMP_PREP_ADADELTA): beta1^t, beta2^t into c[pw], c[pw + 1] (stored, never read), f5, f6, f7 into c[dst .. dst + 2]. One
     body for the cell's own words (pw AMP_CELL_PW1, dst AMP_CELL_F5) and a group's block (amp-fix)."""
     var f5 = Float32(0.0)
     var f6 = Float32(0.0)
@@ -239,21 +213,30 @@ def _amp_scalars(c: FP, taken: Int, family: Int, kind: Int, lamb_bias: Bool, lr:
         f5 = Float32(1.0)
         f6 = Float32(1.0)
         if lamb_bias:
-            var pw1 = ftz(identical_mul(c.unsafe_load(pw), f1))
-            var pw2 = ftz(identical_mul(c.unsafe_load(pw + 1), f2))
+            # sequence/lamb_core.mojo lamb_bias at the taken count: the same powers, the same corrections
+            var pw1 = torch_beta_power(f1, taken)
+            var pw2 = torch_beta_power(f2, taken)
             c.unsafe_store(pw, pw1)
             c.unsafe_store(pw + 1, pw2)
             f5 = Float32(1.0) - pw1
             f6 = ftz(identical_sqrt(Float32(1.0) - pw2))  # lamb_upd's u.f6 = sqrt(bc2)
     elif family == AMP_PREP_OPT:
-        if kind == OPT_ADAM or kind == OPT_ADAMW or kind == OPT_ADAMAX:
-            var pw1 = ftz(identical_mul(c.unsafe_load(pw), f1))
-            var pw2 = ftz(identical_mul(c.unsafe_load(pw + 1), f2))
+        # lane w995 (2026-12-28): THE ONE BIAS-CORRECTION RULE, sequence/opt_torch_body.mojo torch_beta_power at
+        # the TAKEN count (opt_scalars' statements, which this thread mirrors): powers by squaring where the cell's
+        # two words were multiplied once a taken step. The words stay in the cell (a checkpoint stores them) and
+        # are written, never read. One thread a step: about 2 log2(taken) products where there were two. BITS
+        # CHANGE from the fourth taken step, on every column together.
+        if kind == OPT_ADAM or kind == OPT_ADAMW:
+            var adam = torch_adam_scalars(lr, f1, f2, taken)
+            c.unsafe_store(pw, adam[0])
+            c.unsafe_store(pw + 1, adam[1])
+            f5 = adam[4]
+            f6 = adam[5]
+        elif kind == OPT_ADAMAX:
+            var pw1 = torch_beta_power(f1, taken)
             c.unsafe_store(pw, pw1)
-            c.unsafe_store(pw + 1, pw2)
+            c.unsafe_store(pw + 1, torch_beta_power(f2, taken))
             f5 = ftz(identical_div(lr, Float32(1.0) - pw1))
-            if kind != OPT_ADAMAX:
-                f6 = ftz(identical_sqrt(Float32(1.0) - pw2))
         elif kind == OPT_ADAGRAD:
             f5 = ftz(identical_div(lr, Float32(1.0) + ftz(identical_mul(Float32(taken - 1), f1))))
     c.unsafe_store(dst, f5)
@@ -268,9 +251,8 @@ def op_amp_prepare(t: Int, a: Args):
     lr, f1 beta1 / lr_decay, f2 beta2, f7 op_opt's f7 (dampening / RMSprop momentum). A step whose flag is set
     changes nothing; otherwise the taken-step counter and the running products advance and the step's scalars are
     written, each family's host formula with the TAKEN count as t: sequence/recurrent.mojo opt_scalars (sgd, adam,
-    adamw, rmsprop, adagrad, adamax), autograd/nn_optim.mojo nn_opt_step's LAMB bias corrections. NAdam, RAdam and
-    Adafactor need float64 scalars: OP_AMP_PREPARE64 (lane mixed-precision2 split them out, so a build or a GPU
-    without float64, Apple's, and the identical builds' session programs never compile them). A grouped step
+    adamw, rmsprop, adagrad, adamax), sequence/lamb_core.mojo lamb_bias. NAdam, RAdam and Adafactor form their
+    scalars in float64: OP_AMP_PREPARE64, a kernel of its own (the double's power is large). A grouped step
     (amp-fix) is one AMP_PREP_TAKE thread, then one AMP_PREP_GROUP thread a group (its block at i3, its family in
     i4, the count the head advanced)."""
     var c = a.p0
@@ -290,10 +272,10 @@ def op_amp_prepare(t: Int, a: Args):
 @always_inline
 def op_amp_prepare64(t: Int, a: Args):
     """One thread: OP_AMP_PREPARE's float64 families (lane mixed-precision2). i1 AMP_PREP_OPT with i0 OPT_NADAM
-    (opt_scalars' NAdam arm, word for word: f1 beta1, f2 beta2, f7 momentum_decay; the mu product in the cell),
-    AMP_PREP_RADAM (amp_radam_scalars: f1, f2) or AMP_PREP_ADAFACTOR (adafactor_update's w = t^beta2_decay, i3 its float64 bits, and
-    rho = min(lr, 1 / sqrt(t))); f0 lr; t the TAKEN count. Launched only where float64 exists on the column (the
-    drivers refuse these optimizers with the scaler on an Apple GPU: autograd/amp.mojo)."""
+    (f1 beta1, f2 beta2, f7 momentum_decay; the mu product in the cell), AMP_PREP_RADAM (f1, f2) or
+    AMP_PREP_ADAFACTOR (w = t^beta2_decay, i3 its float64 bits, and rho = min(lr, 1 / sqrt(t))); f0 lr; t the TAKEN
+    count. The scalars are sequence/opt_torch_scalars64.mojo's, the host step's own functions over the words of a
+    double, so the thread runs on every GPU, an Apple one included (which has no float64), and in every build."""
     var c = a.p0
     var taken = _amp_take(c)
     if taken == 0:
@@ -301,32 +283,18 @@ def op_amp_prepare64(t: Int, a: Args):
     var lr = a.f0
     var family = a.i1
     if family == AMP_PREP_RADAM:
-        var sc = amp_radam_scalars(a.f1, a.f2, taken, lr)
+        var sc = torch_radam_scalars(a.f1, a.f2, taken, lr)
         _amp_put_scalars(c, sc[0], sc[1], a.f7)
     elif family == AMP_PREP_ADAFACTOR:
         # audit-amp: beta2_decay is the float64 of i3's bits (adafactor_update's exponent, exactly)
-        var decay = bitcast[DType.float64](Int64(a.i3))
-        _amp_put_scalars(c, Float32(identical_pow64(Float64(taken), decay)),
-                         Float32(min(Float64(lr), Float64(1.0) / dsqrt64(Float64(taken)))), a.f7)
+        var af = torch_adafactor_scalars(dfrom_f32(lr), bitcast[DType.uint64](Int64(a.i3)), taken)
+        _amp_put_scalars(c, af[0], af[1], a.f7)
     else:
-        var pw1 = ftz(identical_mul(c.unsafe_load(AMP_CELL_PW1), a.f1))
-        var pw2 = ftz(identical_mul(c.unsafe_load(AMP_CELL_PW2), a.f2))
-        c.unsafe_store(AMP_CELL_PW1, pw1)
-        c.unsafe_store(AMP_CELL_PW2, pw2)
-        var md = Float64(a.f7)
-        var b1 = Float64(a.f1)
-        # CONTRACTION CENSUS (lane w95-census-b, 2026-12-14, box job cpc1-0018: HostExec OP_AMP_PREPARE64 fused 3 on
-        # the host column): every float64 product that meets an addition or subtraction is pinned, the products
-        # sequence/recurrent.mojo opt_scalars pins (this thread is its NAdam arm word for word), so the host column
-        # and the device thread compute the same correctly rounded steps. Bits change on every column together.
-        var mu = pinned_mul_f64(b1, 1.0 - pinned_mul_f64(0.5, identical_pow64(0.96, Float64(taken) * md)))
-        var mu_next = pinned_mul_f64(b1, 1.0 - pinned_mul_f64(0.5, identical_pow64(0.96, Float64(taken + 1) * md)))
-        var mu_prod = ftz(identical_mul(c.unsafe_load(AMP_CELL_MU), Float32(mu)))
-        c.unsafe_store(AMP_CELL_MU, mu_prod)
-        var mp = Float64(mu_prod)
-        var lr64 = Float64(lr)
-        _amp_put_scalars(c, Float32(1.0) - pw2, Float32(-lr64 * (1.0 - mu) / (1.0 - mp)),
-                         Float32(-lr64 * mu_next / (1.0 - pinned_mul_f64(mp, mu_next))))
+        var nadam = torch_nadam_scalars(lr, a.f1, a.f2, a.f7, taken, c.unsafe_load(AMP_CELL_MU))
+        c.unsafe_store(AMP_CELL_MU, nadam[3])
+        c.unsafe_store(AMP_CELL_PW1, nadam[4])
+        c.unsafe_store(AMP_CELL_PW2, nadam[5])
+        _amp_put_scalars(c, nadam[0], nadam[1], nadam[2])
 
 
 @always_inline

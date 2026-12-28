@@ -42,18 +42,17 @@ model_epoch_lr; per-step schedules filled once per fit by nn_step_lrs per group)
 with groups (its rate is one float64 state word of the fit state; a rate per group is not carried).
 
 STATE. The moment buffers are per element, so a group's state is its slice of optimizer_m_ / optimizer_v_. A
-group's running products are a function of the step count (one identical_mul a step from 1), so a resumed fit
-rebuilds them from the saved step count (`pgseq_state`): the same words as carrying them. amp-fix (2026-12-08): the
+group's scalars are functions of the step count (beta^t by squaring; NAdam's mu product over the steps), so a resumed
+fit rebuilds them from the saved step count (`pgseq_state`): the same words as carrying them. amp-fix (2026-12-08): the
 optimizer's TRUE step count (the steps taken, without those a GradScaler skipped), and with grad_scaler the groups'
 products and scalars live in the scaler's cell, advanced on the device only on a taken step (autograd/amp.mojo
 amp_step_groups).
 """
 from std.sys import is_defined
-from checks.numerics import ftz, identical_mul
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, OP_FILL, dummy_ptr
-from sequence.recurrent import OptConfig, OptState, opt_scalars
-from sequence.lamb_core import lamb_apply, lamb_clip, lamb_table, lamb_trust, lamb_unit_ratio, lamb_upd
+from sequence.recurrent import OptConfig, OptState, opt_scalars, opt_scalars_reach
+from sequence.lamb_core import lamb_apply, lamb_bias, lamb_clip, lamb_table, lamb_trust, lamb_unit_ratio, lamb_upd
 from autograd.nn_pg import ParamGroupTable, pg_check_membership
 from autograd.nn_optim import (
     NN_LAMB_ALWAYS_ADAPT, NN_LAMB_BIAS_CORRECTION, NN_LAMB_CLIP, NN_OPT_ADAGRAD, NN_OPT_LAMB, NN_SCHED_PLATEAU,
@@ -270,8 +269,7 @@ struct PgSeqState(Movable):
     var bc2: List[Float32]
 
     def __init__(out self, table: PgSeqTable, step: Int):
-        """The products after `step` optimizer steps, replayed one multiplication a step from 1 (the words the
-        steps themselves carried; once per fit)."""
+        """The words after `step` optimizer steps, the ones the steps themselves leave (once per fit)."""
         self.pw1 = List[Float32]()
         self.pw2 = List[Float32]()
         self.mu = List[Float32]()
@@ -281,13 +279,13 @@ struct PgSeqState(Movable):
             var cfg = table.cfgs[g]
             var st = OptState()
             if cfg.kind == NN_OPT_LAMB:
-                if (cfg.flags & NN_LAMB_BIAS_CORRECTION) != 0:
-                    for _ in range(step):  # driver-loop: over the steps already run (once per fit, host scalars)
-                        st.pw1 = ftz(identical_mul(st.pw1, cfg.f1))
-                        st.pw2 = ftz(identical_mul(st.pw2, cfg.f2))
-            else:
-                for s in range(1, step + 1):  # driver-loop: over the steps already run (once per fit, host scalars)
-                    _ = opt_scalars(cfg, st, s, table.lrs[g])
+                var bias = lamb_bias(cfg.flags, step, cfg.f1, cfg.f2)
+                st.pw1 = bias[2]
+                st.pw2 = bias[3]
+            elif step > 0:
+                # NAdam's mu product over the steps before the last, then the last step's words
+                opt_scalars_reach(cfg, st, 1, step)
+                _ = opt_scalars(cfg, st, step, table.lrs[g])
             self.pw1.append(st.pw1)
             self.pw2.append(st.pw2)
             self.mu.append(st.mu_prod)
@@ -408,12 +406,12 @@ def pgseq_step[E: Exec](
         # ONE clip over every tensor of every group, before any update
         lamb_clip(ex, Gr, lamb.TAB, lamb.partsA, lamb.nrm, lamb.scal, lamb.nt, lamb.nb, c0.f7)
     if (c0.flags & NN_LAMB_BIAS_CORRECTION) != 0:
-        for g in range(G):  # driver-loop: over parameter groups (one product a group a step)
-            var c = table.cfgs[g]
-            state.pw1[g] = ftz(identical_mul(state.pw1[g], c.f1))
-            state.pw2[g] = ftz(identical_mul(state.pw2[g], c.f2))
-            state.bc1[g] = Float32(1.0) - state.pw1[g]
-            state.bc2[g] = Float32(1.0) - state.pw2[g]
+        for g in range(G):  # driver-loop: over parameter groups (one pair of powers a group a step)
+            var bias = lamb_bias(c0.flags, t, table.cfgs[g].f1, table.cfgs[g].f2)
+            state.bc1[g] = bias[0]
+            state.bc2[g] = bias[1]
+            state.pw1[g] = bias[2]
+            state.pw2[g] = bias[3]
     for r in range(table.runs()):  # driver-loop: over runs of one group's tensors (a few a model)
         var g = table.run_group[r]
         var c = table.cfgs[g]
