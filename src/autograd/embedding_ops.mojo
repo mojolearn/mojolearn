@@ -42,8 +42,8 @@
 # emb_refuse_device_ids does by reading the ids back to the host.
 from std.memory import bitcast
 from sequence.exec_trait import Exec
-from sequence.ops import FP, Args
-from checks.numerics import ftz
+from sequence.ops import FP, Args, OP_FILL
+from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_pow, identical_sqrt
 from embedding.checks.embedding_oracle import EMB_MAX_POSITIONS
 
 # Codes OP_EMB_FIRST..OP_EMB_LAST are this family (the 2700 range of the
@@ -61,7 +61,23 @@ comptime OP_EMB_FIRST = OP_EMB_GATHER
 # OP_EMB_GATHER of a table of int32 words (Session.index_select, take and index of an ids tensor): the words as they
 # are. Launched instead of OP_EMB_GATHER, chosen once per call.
 comptime OP_EMB_GATHER_WORDS = 2709
-comptime OP_EMB_LAST = OP_EMB_GATHER_WORDS
+# lane w995 (2026-12-28): torch.nn.Embedding's max_norm / norm_type and scale_grad_by_freq.
+#   OP_EMB_FOLD_FREQ      OP_EMB_FOLD with every term divided by its row's count in the batch (scale_grad_by_freq)
+#   OP_EMB_RENORM_MARK    one thread a position: the row its id names is marked (max_norm)
+#   OP_EMB_RENORM_*       one thread a row: a marked row whose norm_type-norm exceeds max_norm is scaled in place
+#                         (torch.embedding_renorm_); one code a norm, the formula chosen when the kernel is compiled
+comptime OP_EMB_FOLD_FREQ = 2710
+comptime OP_EMB_RENORM_MARK = 2711
+comptime OP_EMB_RENORM_L2 = 2712
+comptime OP_EMB_RENORM_L1 = 2713
+comptime OP_EMB_RENORM_MAX = 2714
+comptime OP_EMB_RENORM_MIN = 2715
+comptime OP_EMB_RENORM_COUNT = 2716
+comptime OP_EMB_RENORM_P = 2717
+comptime OP_EMB_LAST = OP_EMB_RENORM_P
+
+#: torch.embedding_renorm_'s guard: scale = max_norm / (norm + 1e-7); the float32 nearest to 1e-7, by its bits
+comptime EMB_RENORM_EPS_BITS: UInt32 = 0x33D6BF95
 
 # Tape node kind of an embedding: below CUSTOM (40, autograd/ops.mojo) and
 # apart from the kinds there (0..31) and DROPOUT (35).
@@ -246,11 +262,16 @@ def op_emb_sort_begin(t: Int, a: Args):
 
 
 @always_inline
-def op_emb_fold(t: Int, a: Args):
+def op_emb_fold[FREQ: Bool = False](t: Int, a: Args):
     """THE CONTRACT'S FOLD (emb_backward_kernel's words, the seed and the
     padding row in the same body). p0 dY (T, d), p1 perm, p2 run_begin
     (V + 1), p3 dW (V, d); i0 d, i1 padding_idx (-1 none), i2 1 when dW
-    holds a carried gradient. Thread t = cell (v, j)."""
+    holds a carried gradient. Thread t = cell (v, j). FREQ (lane w995,
+    OP_EMB_FOLD_FREQ: torch's scale_grad_by_freq=True): every term is
+    dY[pos, j] / c, c the row's count in the batch (the length of its run,
+    padding_idx positions in no run, as torch counts after dropping them):
+    one true division a term, the same chain. The default instance is the
+    body it was (a compile-time branch)."""
     var width = a.i0
     var v = t // width
     var j = t - v * width
@@ -266,10 +287,86 @@ def op_emb_fold(t: Int, a: Args):
     var acc = Float32(0.0)
     if a.i2 != 0:
         acc = a.p3.unsafe_load(t)
-    for r in range(lo, hi):
-        var pos = _ld_i(a.p1, r)
-        acc = ftz(ftz(acc) + ftz(a.p0.unsafe_load(pos * width + j)))
+    comptime if FREQ:
+        var count = Float32(hi - lo)
+        for r in range(lo, hi):
+            var pos = _ld_i(a.p1, r)
+            acc = ftz(ftz(acc) + ftz(identical_div(ftz(a.p0.unsafe_load(pos * width + j)), count)))
+    else:
+        for r in range(lo, hi):
+            var pos = _ld_i(a.p1, r)
+            acc = ftz(ftz(acc) + ftz(a.p0.unsafe_load(pos * width + j)))
     a.p3.unsafe_store(t, ftz(acc))
+
+
+@always_inline
+def op_emb_renorm_mark(t: Int, a: Args):
+    """Position t marks the row its id names. p0 ids, p1 the marks (V words, +0.0 before). Every writer of a word
+    stores the same 1.0, so the marks do not depend on the order the threads run in."""
+    a.p1.unsafe_store(_ld_i(a.p0, t), Float32(1.0))
+
+
+@always_inline
+def op_emb_renorm[KIND: Int](t: Int, a: Args):
+    """torch.embedding_renorm_ of row t (lane w995: nn.Embedding's max_norm and norm_type). p0 W (V, d), in place;
+    p1 the marks (V words) and, at word V, the changed word (set to 1.0 when a row is scaled: the same word from
+    every writer); i0 d, i1 V; f0 max_norm, f1 norm_type (read by OP_EMB_RENORM_P only). A row no id of the batch
+    names is left as it is. A marked row's norm, over its d words in ascending order from +0.0, each word flushed:
+      L2     sqrt(sum x^2), one fused multiply-add a term     (norm_type 2, torch's default)
+      L1     sum |x|                                           (1)
+      MAX    max |x|                                           (inf)
+      MIN    min |x|                                           (-inf)
+      COUNT  the number of nonzero words                      (0)
+      P      (sum |x|^p)^(1/p), the identical power            (any other p; a zero word under p < 0 makes it 0)
+    A norm above max_norm (a NaN norm is not) scales every word by max_norm / (norm + 1e-7): one division a row,
+    one product a word. The norm is a compile-time KIND, one kernel a formula (a kernel never picks among float
+    formulas by a run-time code). Rows are independent: any thread order gives the same words."""
+    if a.p1.unsafe_load(t) == Float32(0.0):
+        return
+    var width = a.i0
+    var base = t * width
+    var norm = Float32(0.0)
+    comptime if KIND == OP_EMB_RENORM_L2:
+        for j in range(width):
+            var x = ftz(a.p0.unsafe_load(base + j))
+            norm = ftz(identical_mul_add(x, x, norm))
+        norm = ftz(identical_sqrt(norm))
+    elif KIND == OP_EMB_RENORM_L1:
+        for j in range(width):
+            norm = ftz(norm + abs(ftz(a.p0.unsafe_load(base + j))))
+    elif KIND == OP_EMB_RENORM_MAX:
+        for j in range(width):
+            var ax = abs(ftz(a.p0.unsafe_load(base + j)))
+            if ax > norm or ax != ax:
+                norm = ax
+    elif KIND == OP_EMB_RENORM_MIN:
+        norm = abs(ftz(a.p0.unsafe_load(base)))
+        for j in range(1, width):
+            var ax = abs(ftz(a.p0.unsafe_load(base + j)))
+            if ax < norm or ax != ax:
+                norm = ax
+    elif KIND == OP_EMB_RENORM_COUNT:
+        for j in range(width):
+            if ftz(a.p0.unsafe_load(base + j)) != Float32(0.0):
+                norm = norm + Float32(1.0)
+    else:
+        var p = a.f1
+        var zero_word = False
+        for j in range(width):
+            var ax = abs(ftz(a.p0.unsafe_load(base + j)))
+            if ax == Float32(0.0):
+                zero_word = True
+            else:
+                norm = ftz(norm + ftz(identical_pow(ax, p)))
+        if zero_word and p < Float32(0.0):
+            norm = Float32(0.0)
+        elif norm != Float32(0.0):
+            norm = ftz(identical_pow(norm, ftz(identical_div(Float32(1.0), p))))
+    if norm > a.f0:
+        var scale = ftz(identical_div(a.f0, ftz(norm + bitcast[DType.float32](EMB_RENORM_EPS_BITS))))
+        for j in range(width):
+            a.p0.unsafe_store(base + j, ftz(identical_mul(ftz(a.p0.unsafe_load(base + j)), scale)))
+        a.p1.unsafe_store(a.i1, Float32(1.0))
 
 
 @always_inline
@@ -294,6 +391,12 @@ def apply_embedding[OP: Int](t: Int, a: Args):
         op_emb_fold(t, a)
     elif OP == OP_EMB_GATHER_WORDS:
         op_emb_gather[True](t, a)
+    elif OP == OP_EMB_FOLD_FREQ:
+        op_emb_fold[True](t, a)
+    elif OP == OP_EMB_RENORM_MARK:
+        op_emb_renorm_mark(t, a)
+    elif OP >= OP_EMB_RENORM_L2 and OP <= OP_EMB_RENORM_P:
+        op_emb_renorm[OP](t, a)
 
 
 # ---------------------------------------------------------------- drivers
@@ -413,14 +516,16 @@ def embedding_perm_words(plan: Int, n_positions: Int) -> Int:
 
 def embedding_backward_into[E: Exec](
     mut ex: E, ids: FP, dy: FP, dw: FP, n_positions: Int, vocab: Int, width: Int,
-    padding_idx: Int, carry: Bool, plan: Int, run_begin: FP, perm: FP, keys: FP,
+    padding_idx: Int, carry: Bool, plan: Int, run_begin: FP, perm: FP, keys: FP, freq: Bool = False,
 ) raises:
     """dw (vocab, width) = the run-sorted scatter-add of dy (n_positions,
     width) over ids, the profile's words: continued from dw's own values
     when `carry`, else from +0.0; the padding row +0.0. `plan` is resolved
     (embedding_plan). Scratch: run_begin vocab + 1 words, perm
     embedding_perm_words(plan, n) words, keys the same for the sort (unused
-    by the scan). The ids are refused by the caller."""
+    by the scan). The ids are refused by the caller. `freq` (lane w995:
+    scale_grad_by_freq=True): every term divided by its row's count in the
+    batch (OP_EMB_FOLD_FREQ, the same launch count; one compare a call)."""
     embedding_runs_into(ex, ids, n_positions, vocab, padding_idx, plan, run_begin, perm, keys)
     var f = Args()
     f.p0 = dy
@@ -430,7 +535,64 @@ def embedding_backward_into[E: Exec](
     f.i0 = width
     f.i1 = padding_idx
     f.i2 = 1 if carry else 0
-    ex.launch[OP_EMB_FOLD](f, vocab * width)
+    if freq:
+        ex.launch[OP_EMB_FOLD_FREQ](f, vocab * width)
+    else:
+        ex.launch[OP_EMB_FOLD](f, vocab * width)
+
+
+def embedding_renorm_kind(norm_type: Float32) -> Int:
+    """The renorm launch of a norm_type (torch.norm's p): 2, 1, inf, -inf and 0 have their own kernels, every other
+    number the power form. A NaN is refused by the caller."""
+    if norm_type == Float32(2.0):
+        return OP_EMB_RENORM_L2
+    if norm_type == Float32(1.0):
+        return OP_EMB_RENORM_L1
+    if norm_type == Float32(0.0):
+        return OP_EMB_RENORM_COUNT
+    if norm_type - norm_type != Float32(0.0):  # an infinity (the caller refused a NaN)
+        return OP_EMB_RENORM_MAX if norm_type > Float32(0.0) else OP_EMB_RENORM_MIN
+    return OP_EMB_RENORM_P
+
+
+def embedding_renorm_into[E: Exec](
+    mut ex: E, table: FP, ids: FP, n_positions: Int, vocab: Int, width: Int, max_norm: Float32, norm_type: Float32,
+    marks: FP,
+) raises:
+    """torch.embedding_renorm_(table, ids, max_norm, norm_type) on the executor (lane w995): every row of `table`
+    (vocab, width) that an id names and whose norm_type-norm exceeds max_norm is scaled in place to max_norm / (norm
+    + 1e-7) of itself. `marks` holds vocab + 1 words of scratch; after the launches marks[vocab] is 1.0 when a row
+    was scaled, else +0.0 (the caller reads the one word back if it keeps another copy of the table). Three
+    launches (the marks cleared, one thread a position, one thread a row), nothing read back here. The ids are
+    refused by the caller."""
+    var z = Args()
+    z.p0 = marks
+    z.f0 = Float32(0.0)
+    ex.launch[OP_FILL](z, vocab + 1)
+    var m = Args()
+    m.p0 = ids
+    m.p1 = marks
+    ex.launch[OP_EMB_RENORM_MARK](m, n_positions)
+    var r = Args()
+    r.p0 = table
+    r.p1 = marks
+    r.i0 = width
+    r.i1 = vocab
+    r.f0 = max_norm
+    r.f1 = norm_type
+    var kind = embedding_renorm_kind(norm_type)
+    if kind == OP_EMB_RENORM_L2:
+        ex.launch[OP_EMB_RENORM_L2](r, vocab)
+    elif kind == OP_EMB_RENORM_L1:
+        ex.launch[OP_EMB_RENORM_L1](r, vocab)
+    elif kind == OP_EMB_RENORM_MAX:
+        ex.launch[OP_EMB_RENORM_MAX](r, vocab)
+    elif kind == OP_EMB_RENORM_MIN:
+        ex.launch[OP_EMB_RENORM_MIN](r, vocab)
+    elif kind == OP_EMB_RENORM_COUNT:
+        ex.launch[OP_EMB_RENORM_COUNT](r, vocab)
+    else:
+        ex.launch[OP_EMB_RENORM_P](r, vocab)
 
 
 def embedding_runs_into[E: Exec](
