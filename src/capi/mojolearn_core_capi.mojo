@@ -2759,8 +2759,15 @@ def _take_feature_names(mut named: _Named, mut mode: Int) -> List[String]:
 def _feature_names_before_fit(entry: MemberStatePtr, names: List[String], mode: Int):
     """Lane w28-compose: a ColumnTransformer whose columns are given by name (core/meta_words.mojo `meta_columns_renews`)
     reads THIS fit's feature names in its fit-time admission (ensemble/meta_admit_union.mojo `meta_columns_renew`), so
-    they are kept before its fit, as after it. One family compare for every other fit."""
+    they are kept before its fit, as after it. One family compare for every other fit. (Lane w1056) A Gbdt state too:
+    a monotone constraint given by column name is resolved from THIS fit's names (core/member_host_door.mojo
+    `_fit_steps`, gbdt/gbdt_fit_names.mojo), and a last fit's names are forgotten before a fit without any, so a name
+    is never read against another table's columns (scikit-learn's `_check_feature_names(reset=True)` sets or deletes
+    feature_names_in_ at the start of a fit). Two compares for every other fit."""
     if len(names) > 0 and meta_names_at_fit(entry[].plan):  # (or a composition holding one on its own X)
+        entry[].record.feature_names = feature_names_kept(names, mode)
+        entry[].record.feature_names_mode = mode
+    elif entry[].plan.family == MEMBER_FAMILY_GBDT and (len(names) > 0 or len(entry[].record.feature_names) > 0):
         entry[].record.feature_names = feature_names_kept(names, mode)
         entry[].record.feature_names_mode = mode
 

@@ -130,6 +130,7 @@ from core.holdout_split import holdout_count, holdout_mask
 from core.member_class_weight import MEMBER_CW_BALANCED, member_cw_rows  # (lane w1049) class_weight='balanced'
 from core.member_class_weight import member_cw_given_f64  # (lane w1056) a class_weight dict's lent table
 from core.member_abi import MEMBER_CW_GIVEN
+from gbdt.gbdt_fit_names import GBDT_NAMED_FEATURE, GBDT_FIT_NAMES_AT  # (lane w1056) a constraint by column name
 from gbdt.gbdt_sk_words import (
     GBDT_SK_WORDS as _SK_WORDS, GBDT_SK_W_MF_FORM as _SK_W_MF_FORM, GBDT_SK_W_MF_VALUE as _SK_W_MF_VALUE,
     GBDT_SK_W_ITER as _SK_W_ITER, GBDT_SK_W_VFRAC as _SK_W_VFRAC, GBDT_SK_W_EARLY as _SK_W_EARLY,
@@ -1811,6 +1812,57 @@ def _sk_interaction_text(text: String, mode: Int, cols: Int) raises -> String:
     return out^
 
 
+def _named_constraints(slot: _SlotPtr, call: _CallPtr) raises -> String:
+    """(lane w1056) THIS fit's split-constraint request when the state's monotone constraint names features by column
+    name (gbdt/gbdt_fit_names.mojo: the packer wrote GBDT_NAMED_FEATURE for each, and the core's fit hands the names'
+    own columns as the option words from GBDT_FIT_NAMES_AT: n, then n pairs (column, sign)): the request's words with
+    the nonzero pairs in place of its monotone part (gbdt/options/split_constraints_request.mojo: version, three
+    scalars, the by-position length, the pair count and the pairs, then the groups). "" for every other state: nothing
+    to write. A named constraint that the names did not reach (a fit the core's own fit did not start: a nested
+    estimator fitted on an array) is refused in scikit-learn's words for `monotonic_cst`, in this library's for
+    `monotone_constraints`. Once per fit of a state with a constraint request: one split of a short text."""
+    var words = slot[].config.constraints.split(" ")
+    if len(words) < 7:
+        return String("")
+    var pairs = Int(String(words[5]))
+    if pairs < 0 or 6 + 2 * pairs >= len(words):
+        return String("")  # (malformed: the learner's own reader refuses it in its words)
+    var named = False
+    for k in range(pairs):  # small-loop(the constrained features)
+        if Int(String(words[6 + 2 * k])) == GBDT_NAMED_FEATURE:
+            named = True
+    if not named:
+        return String("")
+    var given = 0
+    var at = _F64P(unsafe_from_address=call[].params)
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count > GBDT_FIT_NAMES_AT:
+        given = Int(at[unsafe_offset=GBDT_FIT_NAMES_AT])
+        if given < 0 or call[].param_count < GBDT_FIT_NAMES_AT + 1 + 2 * given:
+            raise Error("member ABI: a Gbdt fit's named constraints hold " + String(given) + " entries in "
+                + String(call[].param_count) + " option words")
+    if given == 0:
+        if _sk_family(slot) == _SK_HGB:
+            raise Error("ValueError: " + _sk_name(slot) + " was not fitted on data with feature names. Pass "
+                + "monotonic_cst as an integer array instead.")
+        raise Error("ValueError: mojolearn: monotone_constraints names a feature by column name, but X has no "
+            + "column names; fit a pandas DataFrame with string column names or give column indices")
+    var kept = 0
+    var listed = String("")
+    for k in range(given):  # small-loop(the dict's entries)
+        var column = Int(at[unsafe_offset=GBDT_FIT_NAMES_AT + 1 + 2 * k])
+        var sign = Int(at[unsafe_offset=GBDT_FIT_NAMES_AT + 2 + 2 * k])
+        if sign != 0:
+            listed += " " + String(column) + " " + String(sign)
+            kept += 1
+    var out = String("")
+    for k in range(5):  # small-loop(the request's five words before its pairs)
+        out += String(words[k]) + " "
+    out += String(kept) + listed
+    for k in range(6 + 2 * pairs, len(words)):  # small-loop(the request's interaction groups)
+        out += " " + String(words[k])
+    return out^
+
+
 def _sk_set_fraction(mut config: GbdtConfig, fraction: Float64):
     """The learner's per-tree feature fraction: the config's third tail word (`gbdt_learner_config`'s order:
     min_split_gain, min_child_hessian, feature_fraction; GBDT_UNSET the words not given), the two before it kept."""
@@ -2354,6 +2406,17 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         var at = member_cw_rows(balanced_tail, 0, call[].y.data, MEMBER_I32, n, max(call[].classes, 1), sample,
                                 String(""), class_rows, lent)
         call[].weights = MemberMatrix(at, n, 1, MEMBER_F32)
+    # (lane w1056) a monotone constraint given by column name: this one fit's request holds the names' own columns
+    # (`_named_constraints`); the state keeps the named form, so the next fit reads its own table's names. One length
+    # test a fit without a constraint request
+    var named_request = String("")
+    var renamed = False
+    if slot[].config.constraints.byte_length() > 0:
+        var resolved = _named_constraints(slot, call)
+        if resolved.byte_length() > 0:
+            named_request = slot[].config.constraints.copy()
+            slot[].config.constraints = resolved^
+            renamed = True
     try:
         if _sk_family(slot) != 0 and slot[].early_on and call[].eval_x.rows == 0:
             # scikit-learn's early stopping without an eval_set: the validation_fraction split, then this fit's body
@@ -2362,6 +2425,8 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
             _fit_body[I](slot, call, call[].eval_weights, "sample_weight_val")
     finally:
         call[].weights = given_weights
+        if renamed:
+            slot[].config.constraints = named_request.copy()
     _ = len(class_rows)  # the class-weighted rows the fit read through their address
     _ = len(class_table)  # a lent float32 table's float64 words, read through their address by the rows step
 

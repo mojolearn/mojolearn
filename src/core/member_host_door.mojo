@@ -129,6 +129,7 @@ from core.member_plan_cw import member_plan_cw_option_table  # the one dict tabl
 from core.member_plan_cw import member_plan_cw_monotonic_refuse  # lane w652: the trees' monotonic_cst before a table
 from core.member_abi import MemberCwGiven  # lane core-owed-f: the one GIVEN table holder (a nested plan's too)
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
+from gbdt.gbdt_fit_names import gbdt_named_constraint_words  # lane w1056: a constraint by column name (no learner code)
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
 from core.member_result import member_result_field_rows  # lane fix-convc-audit (a method's "field_block")
@@ -2206,6 +2207,13 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             options.append(Float64(len(fwd_cw)))
             for k in range(len(fwd_cw)):  # small-loop(the dict's spec words, once per fit)
                 options.append(fwd_cw[k])
+    if named >= 0 and plan.family == MEMBER_FAMILY_GBDT:
+        # (lane w1056) a boosting class's monotone constraint given as a dict keyed by COLUMN NAMES: each name's
+        # column among THIS fit's feature names (the C entry keeps them on the record before a Gbdt fit,
+        # capi/mojolearn_core_capi.mojo `_feature_names_before_fit`), as the fit's option words behind `eval_at`'s
+        # (gbdt/gbdt_fit_names.mojo; refused there in scikit-learn's words when X has no names or not that one).
+        # One family compare a fit for every other family; one parameter lookup a Gbdt fit
+        gbdt_named_constraint_words(e, named_read.finals, record.feature_names, options)
     if len(step_words) > 0:
         if (call.flags & MEMBER_FIT_OPTIONS) != 0:  # (core/member_fit_arrays.mojo: some given as arrays by name too)
             step_words.extend(member_label_words_read(MemberMatrix(call.params, call.param_count, 1, MEMBER_F64)))

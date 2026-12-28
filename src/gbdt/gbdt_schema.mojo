@@ -93,6 +93,7 @@ from gbdt.gbdt_config_run import (
     GbdtConfig, GBDT_UNSET, GBDT_RATE_AUTO, gbdt_config_words, gbdt_apply_constraints, gbdt_apply_scale_pos_weight,
 )
 from gbdt.options.split_constraints_request import SplitConstraintsRequest
+from gbdt.gbdt_fit_names import GBDT_NAMED_FEATURE  # lane w1056: a constraint's feature given by column name
 from gbdt.trees_gbdt_fit_run import (
     GbdtOrderedFacts, GbdtSearchFacts, GBDT_F32_MAX, gbdt_nan, gbdt_check_ordered_options,
     gbdt_validate_search_options, _sabotaged,
@@ -828,9 +829,19 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
                 + "GradientBoosting(cat_features=...) encodes categories by ordered target statistics, "
                 + "GradientBoosting(one_hot_features=...) splits one category from the rest.")
         var mono = _host_value(e, finals, "monotonic_cst")
-        if mono.kind == SCHEMA_VALUE_DICT:
-            raise Error("NotImplementedError: monotonic_cst as a dict names features by column name, and the column "
-                + "names of X do not reach this fit; give one constraint (-1, 0 or 1) per feature, in column order")
+        if mono.kind == SCHEMA_VALUE_DICT and len(mono.keys) == 0 and len(mono.numbers) > 0:
+            # (lane w1056) a dict keyed by column NAMES is served: resolved at the fit from its feature names
+            # (gbdt/gbdt_fit_names.mojo). scikit-learn's dict has no other keys: one keyed by numbers names no column
+            # of any table, refused in its words for a fit without feature names (`_check_monotonic_cst`)
+            raise Error("ValueError: " + e.name + " was not fitted on data with feature names. Pass monotonic_cst as "
+                + "an integer array instead.")
+        if mono.kind == SCHEMA_VALUE_DICT and len(mono.numbers) >= len(mono.keys):
+            for i in range(len(mono.keys)):  # small-loop(the dict's entries, once per fit)
+                var cst = mono.numbers[i]
+                if not (cst == -1.0 or cst == 0.0 or cst == 1.0):
+                    # scikit-learn's words (`_check_monotonic_cst`), before the learner's own of the same rule
+                    raise Error("ValueError: monotonic_cst['" + mono.keys[i] + "'] must be either -1, 0 or 1. Got "
+                        + _repr(_whole_value(cst)) + ".")
         # (lane w1049) interaction_cst 'pairwise' and 'no_interactions' are served: their groups are made at the fit,
         # which knows the feature count (`_sk_learner`, `_sk_words`, gbdt/gbdt_member.mojo `_sk_interaction_text`)
         if classifier:
@@ -1072,10 +1083,13 @@ def _scan_int_text(text: String, name: String, mut values: List[Int], mut offset
 
 
 def _constraint_feature(key: SchemaValue, what: String) raises -> Int:
-    """DOOR:295 `_constraint_feature` with no X (`resolve` False): a column name stands as column 0 (the fit refuses
-    it: `gbdt_names_hook`); an integer is the index."""
+    """DOOR:295 `_constraint_feature` with no X (`resolve` False): an integer is the index. (Lane w1056) A column name
+    has no index before a fit: it stands as GBDT_NAMED_FEATURE, a column no table has, and the fit writes the name's own
+    column in its place from its feature names (gbdt/gbdt_fit_names.mojo); a fit the names do not reach refuses it in
+    words (gbdt/gbdt_member.mojo `_named_constraints`). It stood as column 0, which a fit that missed the refusal
+    would have constrained."""
     if key.kind == SCHEMA_VALUE_TEXT:
-        return 0
+        return GBDT_NAMED_FEATURE
     if key.kind != SCHEMA_VALUE_INT:
         raise Error("TypeError: " + what + " takes column indices or column names, got " + _repr(key))
     var index = Int(key.integer)
@@ -1816,14 +1830,14 @@ def gbdt_fit_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut wo
 
 def gbdt_names_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                     validate: Bool) raises:
-    """`monotone_constraints` (stage fit_x): a feature named by column name is refused as Python's fit refuses it
-    for an X without column names (DOOR:308); the C path's X has none. Packs nothing."""
-    if not validate or at < 0 or at >= len(finals):
-        return
-    ref mono = finals[at]
-    if mono.kind == SCHEMA_VALUE_DICT and len(mono.keys) > 0:
-        raise Error("ValueError: mojolearn: monotone_constraints names feature " + _repr(_text(mono.keys[0]))
-            + ", but X has no column names; fit a pandas DataFrame with string column names or give column indices")
+    """`monotone_constraints` (stage fit_x). Packs nothing and refuses nothing: (lane w1056) a feature named by column
+    name is resolved at the fit from the fit's own feature names, and refused there when X has none or does not hold
+    the name (gbdt/gbdt_fit_names.mojo `gbdt_named_constraint_words`, called by the core's fit with the names this
+    hook has no argument for; gbdt/gbdt_member.mojo `_named_constraints` for a fit they did not reach). It refused
+    every such fit: "X has no column names"."""
+    _ = validate
+    _ = at
+    _ = len(finals)
     _ = e.kind
     _ = len(words)
 
