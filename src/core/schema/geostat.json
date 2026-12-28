@@ -242,7 +242,7 @@
             "stage": "call", "value": "int|None", "doc": "Krige each point from its nearest data points only (a moving window; ties go to the lower data index)."},
            {"name": "mask", "type": "number_list", "default": null, "pack": {"count_tail": 17}, "none_flag_word": 16, "rank_word": 18,
             "kind_texts": ["TypeError: {estimator}.execute: mask takes an array or None", "TypeError: {estimator}.execute: mask takes an array or None", "TypeError: {estimator}.execute: mask takes an array or None", "TypeError: {estimator}.execute: mask takes an array or None", "", "", "", "TypeError: {estimator}.execute: mask takes an array or None"],
-            "stage": "call", "value": "array|None", "doc": "With style 'masked' (required there, refused otherwise): a boolean array of shape (len(ypoints), len(xpoints)), or its transpose, True for the cells to leave out."}
+            "stage": "call", "value": "array|list|None", "doc": "With style 'masked' (required there, refused otherwise): a boolean array of shape (len(ypoints), len(xpoints)), or its transpose, True for the cells to leave out."}
          ],
          "outputs": [
            {"name": "zvalues", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "rank": "call", "doc": "The kriged estimates: (len(ypoints), len(xpoints)) for 'grid', one per point for 'points'."},
@@ -402,7 +402,7 @@
             "stage": "call", "value": "int|None", "doc": "Krige each point from its nearest data points only (a moving window; ties go to the lower data index)."},
            {"name": "mask", "type": "number_list", "default": null, "pack": {"count_tail": 17}, "none_flag_word": 16, "rank_word": 18,
             "kind_texts": ["TypeError: {estimator}.execute: mask takes an array or None", "TypeError: {estimator}.execute: mask takes an array or None", "TypeError: {estimator}.execute: mask takes an array or None", "TypeError: {estimator}.execute: mask takes an array or None", "", "", "", "TypeError: {estimator}.execute: mask takes an array or None"],
-            "stage": "call", "value": "array|None", "doc": "With style 'masked' (required there, refused otherwise): a boolean array of shape (len(ypoints), len(xpoints)), or its transpose, True for the cells to leave out."}
+            "stage": "call", "value": "array|list|None", "doc": "With style 'masked' (required there, refused otherwise): a boolean array of shape (len(ypoints), len(xpoints)), or its transpose, True for the cells to leave out."}
          ],
          "outputs": [
            {"name": "zvalues", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "rank": "call", "doc": "The kriged estimates: (len(ypoints), len(xpoints)) for 'grid', one per point for 'points'."},
@@ -585,7 +585,7 @@
             "doc": "Values of each specified drift at the points: one row per specified drift, one value per output cell (in the order of the result's cells)."},
            {"name": "mask", "type": "number_list", "default": null, "pack": {"count_tail": 15}, "none_flag_word": 14, "rank_word": 16,
             "kind_texts": ["TypeError: {estimator}.execute: mask takes an array or None", "TypeError: {estimator}.execute: mask takes an array or None", "TypeError: {estimator}.execute: mask takes an array or None", "TypeError: {estimator}.execute: mask takes an array or None", "", "", "", "TypeError: {estimator}.execute: mask takes an array or None"],
-            "stage": "call", "value": "array|None", "doc": "With style 'masked' (required there, refused otherwise): a boolean array of shape (len(ypoints), len(xpoints)), or its transpose, True for the cells to leave out."}
+            "stage": "call", "value": "array|list|None", "doc": "With style 'masked' (required there, refused otherwise): a boolean array of shape (len(ypoints), len(xpoints)), or its transpose, True for the cells to leave out."}
          ],
          "outputs": [
            {"name": "zvalues", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "rank": "call", "doc": "The kriged estimates: (len(ypoints), len(xpoints)) for 'grid', one per point for 'points'."},
@@ -757,7 +757,7 @@
             "stage": "call", "value": "int|None", "doc": "Krige each point from its nearest data points only."},
            {"name": "mask", "type": "number_list", "default": null, "pack": {"count_tail": 17}, "none_flag_word": 16, "rank_word": 18,
             "kind_texts": ["TypeError: {estimator}.execute: mask takes an array or None", "TypeError: {estimator}.execute: mask takes an array or None", "TypeError: {estimator}.execute: mask takes an array or None", "TypeError: {estimator}.execute: mask takes an array or None", "", "", "", "TypeError: {estimator}.execute: mask takes an array or None"],
-            "stage": "call", "value": "array|None", "doc": "With style 'masked' (required there, refused otherwise): a boolean array of shape (len(zpoints), len(ypoints), len(xpoints)), or with its axes reversed, True for the cells to leave out."}
+            "stage": "call", "value": "array|list|None", "doc": "With style 'masked' (required there, refused otherwise): a boolean array of shape (len(zpoints), len(ypoints), len(xpoints)), or with its axes reversed, True for the cells to leave out."}
          ],
          "outputs": [
            {"name": "kvalues", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "rank": "call", "doc": "The kriged estimates: (len(zpoints), len(ypoints), len(xpoints)) for 'grid', one per point for 'points'."},
