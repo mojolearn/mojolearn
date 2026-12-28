@@ -486,6 +486,19 @@ def ref_lines(owner, r):
         owner, mojo_string(r["param"]), "True" if r["list"] else "False", makes, names)]
 
 
+def grid_lines(owner, grid, prefix, where):
+    """The Mojo lines giving `owner` (a lane, or a make) its param_grid entries (core VerifyGrid)."""
+    lines = []
+    for k, g in enumerate(grid):
+        var = "%s_%d" % (prefix, k)
+        lines.append("    var %s = VerifyGrid(%d, String(%s))" % (var, int(g["dict"]), mojo_string(g["key"])))
+        for c in g["values"]:
+            # a candidate is a value without a name: only its value line (the key line is the grid's)
+            lines.append("    %s.values.append(%s)" % (var, value_expr(*construct_value(c, "%s grid %d" % (where, k)))))
+        lines.append("    %s.grid.append(%s^)" % (owner, var))
+    return lines
+
+
 def verify_lane_lines(v, name):
     """The Mojo lines of a lane's own construction (lane VERIFY-COVER: the conformance entry's "verify", written by
     tools/ops/gen_member_schema.py `check_conformance_verify`): its earlier makes, its estimator, values, references,
@@ -514,6 +527,10 @@ def verify_lane_lines(v, name):
             lines += fill_lines(var, mk["arrays"], w)  # nn3: the make's arrays filled, its method called
         if mk.get("call_make"):
             lines += call_make_lines(var, mk["call_make"], w)  # nn3: the state output of a call on make `on`
+        lines += grid_lines(var, mk.get("grid") or [], "%s_grid" % var, w)  # audit w1073a: a nested search's grid
+        for rows in [side for fold in mk.get("folds") or [] for side in fold]:
+            # and its cv's explicit folds: each fold's training rows, then its test rows (core VerifyMake.folds)
+            lines.append("    %s.folds.append(_i64([%s]))" % (var, ", ".join("Int64(%d)" % r for r in rows)))
         if mk.get("fit"):
             # p1b V1 (lane wire-gen): the make is fitted on the lane's fixture before it is passed on
             lines.append("    %s.fit = True" % var)
@@ -531,13 +548,7 @@ def verify_lane_lines(v, name):
         lines += ref_lines("lane", r)
     if v.get("arrays"):
         lines += fill_lines("lane", v["arrays"], name)  # nn3: the lane's own state's arrays filled
-    for k, g in enumerate(v["grid"]):
-        var = "grid_%d" % k
-        lines.append("    var %s = VerifyGrid(%d, String(%s))" % (var, int(g["dict"]), mojo_string(g["key"])))
-        for c in g["values"]:
-            # a candidate is a value without a name: only its value line (the key line is the grid's)
-            lines.append("    %s.values.append(%s)" % (var, value_expr(*construct_value(c, "%s grid %d" % (name, k)))))
-        lines.append("    lane.grid.append(%s^)" % var)
+    lines += grid_lines("lane", v["grid"], "grid", name)
     for c in v["fit_keywords"]:
         lines += construct_value_lines("fit_", c, name)
     call = v.get("call")

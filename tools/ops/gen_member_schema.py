@@ -10226,7 +10226,10 @@ VERIFY_MAKE_KEYS = {"estimator", "construct", "refs",
                     # lane coverage (2026-12-08, parity-large-a G07): a fitted make's own case arrays (the function
                     # lanes' make form: core VerifyMake.fit_arrays, core/core_verify.mojo `_makes` / `_make_fit_arrays`),
                     # for a fit the lane fixture cannot give (fingerprint rows: uint8)
-                    "fit_arrays"}
+                    "fit_arrays",
+                    # audit w1073a: a nested search's param_grid entries, as the lane's "grid", and the explicit folds of
+                    # a nested cv [[training rows, test rows], ...] through mojolearn_estimator_folds (core VerifyMake)
+                    "grid", "folds"}
 VERIFY_GRID_KEYS = {"key", "values", "dict"}
 VERIFY_CALL_KEYS = {"method", "keywords", "input",
                     # lane wire-gen (nn3): after the call, the state given to this param is the lane's digest
@@ -10946,6 +10949,39 @@ def _verify_refs(target, refs, n_made, where):
     return out
 
 
+def _verify_grid(given, t, name, where):
+    """The param_grid entries of a lane or (audit w1073a) of a make, checked: [{"dict", "key", "values"}]."""
+    grid = []
+    for k, g in enumerate(given):
+        w = "%s grid %d" % (where, k)
+        if not _keys(g, VERIFY_GRID_KEYS, w):
+            continue
+        if (not isinstance(g.get("key"), str) or not g["key"] or not isinstance(g.get("values"), list)
+                or not g["values"] or not _is_int(g.get("dict", 0)) or g.get("dict", 0) < 0):
+            problem(w, "is {\"key\": text, \"values\": [one or more values], \"dict\": its dict's index}")
+            continue
+        kinds = [_verify_grid_kind(v) for v in g["values"]]
+        if None in kinds:
+            problem(w, "a candidate is a bool, int, float, text or None")
+            continue
+        grid.append({"dict": g.get("dict", 0), "key": g["key"],
+                     "values": [{"param": g["key"], "kind": kd, "value": v} for kd, v in zip(kinds, g["values"])]})
+    if grid and not any(isinstance(p, dict) and p.get("type") == "param_grid" for p in t["params"]):
+        problem(where, "grid is given, but %s takes no param_grid" % name)
+    return grid
+
+
+def _verify_folds(given, where):
+    """The explicit folds of a make's cv (audit w1073a), checked: [[training rows, test rows], ...]."""
+    if not isinstance(given, list) or not given or not all(
+            isinstance(fold, list) and len(fold) == 2
+            and all(isinstance(side, list) and side and all(_is_int(r) for r in side) for side in fold)
+            for fold in given):
+        problem(where, "is [[training rows, test rows], ...], each a nonempty list of whole numbers")
+        return []
+    return copy.deepcopy(given)
+
+
 def _verify_grid_kind(v):
     if isinstance(v, bool):
         return "bool"
@@ -11111,6 +11147,12 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                     "refs": _verify_refs(t, mk.get("refs", {}), k, w + " refs")}
             if "arrays" in mk:
                 item["arrays"] = _verify_fill(t, mk["arrays"], w + " arrays")
+            if "grid" in mk:
+                item["grid"] = _verify_grid(mk["grid"], t, name, w)
+            if "folds" in mk:
+                item["folds"] = _verify_folds(mk["folds"], w + " folds")
+                if not any(isinstance(p, dict) and p.get("name") == "cv" for p in t["params"]):
+                    problem(w, "folds is given, but %s takes no cv" % name)
             if "fit" in mk:
                 # (p1b V1, p1a W3: a make fitted on the lane's fixture before it is handed on)
                 if mk["fit"] is not True or _fit_method_of(t) is None:
@@ -11147,23 +11189,7 @@ def check_conformance_verify(estimators, functions=(), classes=None):
             # cv 3), which the lane's construct would otherwise pass beside the reference
             for ref_param in cv["refs"]:
                 construct.pop(ref_param, None)
-        grid = []
-        for k, g in enumerate(cv.get("grid", [])):
-            w = "%s grid %d" % (where, k)
-            if not _keys(g, VERIFY_GRID_KEYS, w):
-                continue
-            if (not isinstance(g.get("key"), str) or not g["key"] or not isinstance(g.get("values"), list)
-                    or not g["values"] or not _is_int(g.get("dict", 0)) or g.get("dict", 0) < 0):
-                problem(w, "is {\"key\": text, \"values\": [one or more values], \"dict\": its dict's index}")
-                continue
-            kinds = [_verify_grid_kind(v) for v in g["values"]]
-            if None in kinds:
-                problem(w, "a candidate is a bool, int, float, text or None")
-                continue
-            grid.append({"dict": g.get("dict", 0), "key": g["key"],
-                         "values": [{"param": g["key"], "kind": kd, "value": v} for kd, v in zip(kinds, g["values"])]})
-        if grid and not any(isinstance(p, dict) and p.get("type") == "param_grid" for p in t["params"]):
-            problem(where, "grid is given, but %s takes no param_grid" % name)
+        grid = _verify_grid(cv.get("grid", []), t, name, where)
         fm = _fit_method_of(t)
         fit = cv.get("fit", fm is not None)
         if not isinstance(fit, bool) or (fit and fm is None):

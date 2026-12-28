@@ -292,7 +292,7 @@ from core.runtime_fn_entry import runtime_activity_json
 # read of a lane through the exported entries the C root published (core/verify_c.mojo)
 from core.verify_c import (
     verify_c_new, verify_c_fit, verify_c_call, verify_c_digest, verify_c_result_digest, verify_c_free,
-    verify_c_function_call, verify_c_result_free, verify_c_grid, verify_c_set_params, verify_c_saved_bytes,
+    verify_c_folds, verify_c_function_call, verify_c_result_free, verify_c_grid, verify_c_set_params, verify_c_saved_bytes,
     verify_c_loaded, verify_c_param_names, verify_c_param_text, verify_c_attribute_text, verify_c_values_carried,
     verify_c_attribute_shape, VERIFY_C_X_STEPS_SHIFT, VERIFY_C_CLASSES_KEYWORD,
     verify_c_attribute_values,
@@ -1827,6 +1827,9 @@ def _makes(lane: VerifyLane, mut held: List[Int], tamper: Bool, arrays: List[Ver
         held.append(made)
         if mk.fill_method.byte_length() > 0:
             _fill(made, mk.fill_method, mk.fill_rule, mk.fill_keys, mk.fill_values)  # contract B7: right after NEW
+        for g in range(len(mk.grid)):  # small-loop(a nested search's grid entries: a few)
+            verify_c_grid(made, mk.grid[g].which, mk.grid[g].key, mk.grid[g].values)
+        verify_c_folds(made, mk.folds)  # (audit w1073a: a nested cv's explicit folds; none for any other make)
         if not lane.makes[k].fit:
             continue
         if len(lane.makes[k].fit_arrays) > 0:

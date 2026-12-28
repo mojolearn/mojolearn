@@ -10199,6 +10199,7 @@ def verify_publish_c_entries() raises:
     # lane w1043: a Program's device output as its caller takes it and gives it back
     var result_dlpack: VerifyC4 = mojolearn_result_dlpack
     var tensor_free: VerifyC2 = mojolearn_dlpack_free
+    var folds: VerifyC6 = mojolearn_estimator_folds  # audit w1073a: a verify make's explicit folds
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
     addresses.append(Pointer(to=new_named).unsafe_bitcast[Int]()[])
     addresses.append(Pointer(to=new_with_handles).unsafe_bitcast[Int]()[])
@@ -10236,6 +10237,7 @@ def verify_publish_c_entries() raises:
     addresses.append(Pointer(to=member_signature).unsafe_bitcast[Int]()[])
     addresses.append(Pointer(to=result_dlpack).unsafe_bitcast[Int]()[])
     addresses.append(Pointer(to=tensor_free).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=folds).unsafe_bitcast[Int]()[])
     verify_c_publish(addresses)
     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
     _ = new_with_handles
@@ -10273,6 +10275,7 @@ def verify_publish_c_entries() raises:
     _ = member_signature
     _ = result_dlpack
     _ = tensor_free
+    _ = folds
 
 
 #| /* The id of the function whose path is `name`: resolve it once and keep it (a call by id looks nothing up). */

@@ -1,10 +1,10 @@
 diff --git a/ensemble/nested_regressor_entry.mojo b/ensemble/nested_regressor_entry.mojo
 --- a/ensemble/nested_regressor_entry.mojo
 +++ b/ensemble/nested_regressor_entry.mojo
-@@ -134,5 +134,5 @@
+@@ -142,5 +142,5 @@
      var twin = _seeded_twin(handle, seed) if seed >= 0 else 0
      try:
--        var nested = meta_nested_of_handle(twin if twin != 0 else handle, 0, seed >= 0, seed >= 0)
+-        var nested = meta_nested_of_handle(twin if twin != 0 else handle, 0, True, True)
 +        var nested = meta_nested_of_handle(twin if twin != 0 else handle)  # SABOTAGE w1073-trial-search-refused: a search is no regressor of a trial
          member_state_free_made(twin)  # (0: nothing); the clone shares no state with it
          nested.source = handle
