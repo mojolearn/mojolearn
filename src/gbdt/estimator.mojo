@@ -826,7 +826,7 @@ def gbdt_predict_multi(
             # a link of the whole model: the ordinary predict, its rows the link's one stage, no capture (lane w693:
             # it was a staged capture of one stage, which writes stage t after tree t, past the one-stage buffer)
             n_stages = 1
-        if (link == PREDICT_SOFTMAX or link == PREDICT_SIGMOID) and dim < 2:
+        if (link == PREDICT_SOFTMAX or link == PREDICT_SIGMOID or link == PREDICT_LOG_PINNED) and dim < 2:
             raise Error("gbdt_predict_multi: a probability mode needs a multi-dimensional model; this one has dim "
                 + String(dim))
         var link_code = LINK_RAW
