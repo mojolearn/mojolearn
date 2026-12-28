@@ -50,12 +50,12 @@ simplex method in float64.
 | Q4 | rho update | taken when `est > rho * tol` or `est < rho / tol` (strict); then the factor is rebuilt |
 | Q5 | Cholesky pivot | a pivot not `> 0` stops the problem as non-convex (status -7) |
 | Q6 | projection on [l, u] | above u gives u, below l gives l; an infinite bound is the word +-1e30, never scaled |
-| L1 | PDLP schedule | checks every `major_iteration_frequency` iterations (steps tried) and at `maxiter` |
+| L1 | PDLP schedule | checks every `major_iteration_frequency` steps tried (accepted or rejected) and at `maxiter`, which limits the steps tried; `nit` is that count |
 | L2 | PDLP termination | cuPDLP's three relative tests (`<=`), unscaled; the current iterate first, then the average |
 | L3 | restart candidate | the average when its KKT error is strictly smaller, else the current iterate |
-| L4 | restart | PDLP's sufficient, necessary (with "larger than the previous candidate") and artificial conditions, in that order |
+| L4 | restart | PDLP's sufficient, necessary (with "larger than the previous candidate") and artificial conditions, in that order; the artificial one counts accepted steps; no restart with no accepted step since the last one |
 | L5 | PDLP projections | lb/ub clamp; y >= 0 on the inequality rows |
-| L6 | PDLP adaptive step | a step `eta` is accepted when `eta <= (w |Dx|^2 + |Dy|^2 / w) / (2 |Dy' K Dx|)` on float32 words folded in one order on every column; the next is `min((1 - (k+1)^-0.3) limit, (1 + (k+1)^-0.6) eta)`, `k` the steps tried; a rejected step is done again from the kept point and counts as an iteration; a step that moves nothing keeps the step |
+| L6 | PDLP adaptive step | where `Dy' K Dx > 0` (`K` the matrix the dual step ascends by) a step `eta` is accepted when `eta <= limit = (w |Dx|^2 + |Dy|^2 / w) / (2 Dy' K Dx)`, on float32 words folded in one order on every column, and the next is `min((1 - (k+1)^-0.3) limit, (1 + (k+1)^-0.6) eta)`; where the product is zero or negative nothing bounds the step: it is accepted and the next is `(1 + (k+1)^-0.6) eta`. `k` is the number of the iteration being formed, the accepted steps plus one: it stays while a step is rejected and tried again from the kept point with the next step. The first step is `step_size_factor / max |K_ij|` (factor 1 unless given). A step that moves nothing is accepted and keeps the step |
 | S1 | simplex entering | Bland: the smallest column index with reduced cost `< -tol` |
 | S2 | simplex leaving | the smallest ratio by exact `<`; an exactly equal ratio goes to the smaller basic column (Bland) |
 | S3 | phase 1 verdict | infeasible when the artificial sum `> tol * max(1, sum |rhs|)` |
