@@ -1018,8 +1018,9 @@ def scatter_run(c: XtCall) raises -> Int:
 
 
 def platt_fit_run(c: XtCall) raises -> Int:
-    """params = [n]; y int32 0/1; ab float64[2]."""
-    _addrs(c, 3, "x_trees_platt_fit")
+    """params = [n]; y int32 0/1; ab float64[2]; an optional fourth address, n float64 row weights."""
+    if c.n_addrs != 4:
+        _addrs(c, 3, "x_trees_platt_fit")
     var f = _a(c, 0)
     var y = _a(c, 1)
     var ab = _a(c, 2)
@@ -1027,28 +1028,45 @@ def platt_fit_run(c: XtCall) raises -> Int:
     var n = _i(c, 0)
     if n < 1:
         raise Error("x_trees_platt_fit: no rows")
+    var weighted = c.n_addrs == 4
+    var w = f64_ptr(_a(c, 3) if weighted else f)  # (not read when there are none)
     comptime if XTREES_DEVICE_OPS:
-        boost_dev.platt_fit_device(f64_ptr(f), i32_ptr(y), n, f64_ptr(ab))
+        if weighted:
+            boost_dev.platt_fit_device[True](f64_ptr(f), i32_ptr(y), w, n, f64_ptr(ab))
+        else:
+            boost_dev.platt_fit_device[False](f64_ptr(f), i32_ptr(y), w, n, f64_ptr(ab))
     else:
-        platt_fit(f64_ptr(f), i32_ptr(y), n, f64_ptr(ab))
+        if weighted:
+            platt_fit[True](f64_ptr(f), i32_ptr(y), w, n, f64_ptr(ab))
+        else:
+            platt_fit[False](f64_ptr(f), i32_ptr(y), w, n, f64_ptr(ab))
     return n
 
 
 def isotonic_fit_run(c: XtCall) raises -> Int:
-    """params = [n]; kx, ky float64[n] receive the knots; returns their count."""
-    _addrs(c, 4, "x_trees_isotonic_fit")
+    """params = [n]; kx, ky float64[n] receive the knots; returns their count; an optional fifth address, n float64 row
+    weights."""
+    if c.n_addrs != 5:
+        _addrs(c, 4, "x_trees_isotonic_fit")
     var x = _a(c, 0)
     var y = _a(c, 1)
     var kx = _a(c, 2)
     var ky = _a(c, 3)
     _need(c, 1, "x_trees_isotonic_fit")
     var n = _i(c, 0)
+    var weighted = c.n_addrs == 5
+    var w = f64_ptr(_a(c, 4) if weighted else x)  # (not read when there are none)
     var m: Int
     comptime if XTREES_DEVICE_OPS:
-        m = boost_dev.isotonic_fit_device(f64_ptr(x), f64_ptr(y), n, f64_ptr(kx),
-                                          f64_ptr(ky))
+        if weighted:
+            m = boost_dev.isotonic_fit_device[True](f64_ptr(x), f64_ptr(y), w, n, f64_ptr(kx), f64_ptr(ky))
+        else:
+            m = boost_dev.isotonic_fit_device[False](f64_ptr(x), f64_ptr(y), w, n, f64_ptr(kx), f64_ptr(ky))
     else:
-        m = isotonic_fit(f64_ptr(x), f64_ptr(y), n, f64_ptr(kx), f64_ptr(ky))
+        if weighted:
+            m = isotonic_fit[True](f64_ptr(x), f64_ptr(y), w, n, f64_ptr(kx), f64_ptr(ky))
+        else:
+            m = isotonic_fit[False](f64_ptr(x), f64_ptr(y), w, n, f64_ptr(kx), f64_ptr(ky))
     return m
 
 

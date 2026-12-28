@@ -105,7 +105,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_text import schema_parse_int, schema_parse_float, schema_repr_text
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
-    SCHEMA_VALUE_NONE, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_INPUT_WEIGHTS,
+    SCHEMA_VALUE_NONE, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
 from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_serves, meta_nested_release, meta_admit_cap,
@@ -422,20 +422,6 @@ def _tree_family(family: Int) -> Bool:
     return family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES
 
 
-def _fit_names_weights(n: MetaNested) raises -> Bool:
-    """scikit-learn's `has_fit_parameter(estimator, "sample_weight")`: the class's own fit has the argument (a Pipeline's
-    has not, whatever its steps read), and its member reads it. One walk of its methods, once per construction."""
-    if not n.has(MEMBER_CAN_SAMPLE_WEIGHT):
-        return False
-    if n.index < 0:
-        return True
-    ref ne = schema_estimator_ref(n.index)[]
-    for m in range(len(ne.methods)):  # small-loop(the nested class's methods)
-        if ne.methods[m].name == "fit":
-            return (ne.methods[m].inputs & SCHEMA_INPUT_WEIGHTS) != 0
-    return False
-
-
 def _require_boosted(given: SchemaValue, nested: List[MetaNested], owner: String) raises:
     """What scikit-learn's AdaBoost asks of its estimator, raised by the fit in its words (ensemble/_weight_boosting.py: the
     parameter's constraint, AdaBoostClassifier's `_validate_estimator`, and `len(self.classes_)` of an estimator that has
@@ -446,7 +432,7 @@ def _require_boosted(given: SchemaValue, nested: List[MetaNested], owner: String
         raise Error("InvalidParameterError: The 'estimator' parameter of " + owner + " must be an object implementing "
                     + "'fit' and 'predict' or None. Got " + (_nested_repr(nested[0]) if len(nested) > 0 else schema_repr(given))
                     + " instead.")
-    if owner == "AdaBoostClassifier" and not _fit_names_weights(nested[0]):
+    if owner == "AdaBoostClassifier" and not nested[0].has(MEMBER_CAN_SAMPLE_WEIGHT):
         raise Error("ValueError: " + nested[0].name + " doesn't support sample_weight.")
     if owner == "AdaBoostClassifier" and not _of_type(nested[0], True):
         raise Error("TypeError: object of type 'NoneType' has no len()")

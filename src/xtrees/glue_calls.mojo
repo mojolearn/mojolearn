@@ -321,10 +321,14 @@ def xt_iota_i32(glue: EntryRef, dst: Int, n: Int) raises -> Int:
     return xt_glue(glue, XT_IOTA_I32, addrs, ints, floats)
 
 
-def xt_isotonic_fit(glue: EntryRef, x: Int, y: Int, kx: Int, ky: Int, n: Int) raises -> Int:
-    var addrs: Array[Int, 4] = [x, y, kx, ky]
+def xt_isotonic_fit(glue: EntryRef, x: Int, y: Int, kx: Int, ky: Int, n: Int, weights: Int = 0) raises -> Int:
+    """`weights`: n float64 row weights (0: none)."""
     var ints: Array[Int, 1] = [n]
     var floats: Array[Float64, 1] = [Float64(n)]
+    if weights != 0:
+        var weighted: Array[Int, 5] = [x, y, kx, ky, weights]
+        return xt_glue(glue, XT_ISOTONIC_FIT, weighted, ints, floats)
+    var addrs: Array[Int, 4] = [x, y, kx, ky]
     return xt_glue(glue, XT_ISOTONIC_FIT, addrs, ints, floats)
 
 
@@ -424,10 +428,14 @@ def xt_platt_apply_strided(glue: EntryRef, f: Int, res: Int, n: Int, a: Float64,
     return xt_glue(glue, XT_PLATT_APPLY_STRIDED, addrs, ints, floats)
 
 
-def xt_platt_fit(glue: EntryRef, f: Int, y: Int, ab: Int, n: Int) raises -> Int:
-    var addrs: Array[Int, 3] = [f, y, ab]
+def xt_platt_fit(glue: EntryRef, f: Int, y: Int, ab: Int, n: Int, weights: Int = 0) raises -> Int:
+    """`weights`: n float64 row weights (0: none)."""
     var ints: Array[Int, 1] = [n]
     var floats: Array[Float64, 1] = [Float64(n)]
+    if weights != 0:
+        var weighted: Array[Int, 4] = [f, y, ab, weights]
+        return xt_glue(glue, XT_PLATT_FIT, weighted, ints, floats)
+    var addrs: Array[Int, 3] = [f, y, ab]
     return xt_glue(glue, XT_PLATT_FIT, addrs, ints, floats)
 
 

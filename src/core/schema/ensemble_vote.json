@@ -400,7 +400,8 @@
          "stage": "fit", "value": "str|None", "doc": "Numeric mode for this estimator."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self", "note": "lane w520-s1: scikit-learn's fit(X, y, sample_weight=None): accepted by name; a given sample_weight is refused in words (ensemble/ensemble_member.mojo `_fit_cal`): the folds' weighted fits and weighted calibrators are not implemented"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self", "note": "ensemble/ensemble_member.mojo `_fit_cal`: the weights go to each fold's fit when the estimator's fit takes them, and to every calibrator (scikit-learn's calibration.py)",
+         "doc": "Fit the classifier and its calibrators. sample_weight weighs every calibrator, and the classifier too when its own fit takes sample_weight; a classifier whose fit takes none is fitted without it, with a warning. Returns the estimator."},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probabilities", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}

@@ -368,6 +368,7 @@ from ensemble.forest_member_flags import FM_WORD_SLOTS, FM_FLAG_TREE_IMPORTANCE,
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
 from ensemble.forest_member_flags import FM_RF_SLOT_WARM  # lane w1001: THE WARM BAG's one forest
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES
+from core.member_notice_code_calibration_weights import MEMBER_NOTICE_CALIBRATION_WEIGHTS
 from ensemble.forest_importance_body import forest_importances_from_gains
 from core.log_words import log_words32_wide, log_words64  # the log of a probability block (lane w904)
 from ensemble.forest_config_run import (
@@ -3953,10 +3954,11 @@ def _kind_mask(kind: Int, flag: Bool, masks: List[Int]) -> Int:
     var mask = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_BORROWS_FIT
     if _classifier_kind(kind):
         mask |= MEMBER_CAN_CLASSIFIER
-    if _bag_kind(kind):
+    if _bag_kind(kind) or kind == META_CALIBRATED:
         # lane w17-core (w17-python C3): a bag's fit keeps notices (scikit-learn's bootstrap=False sample_weight
         # UserWarning, `_bag_fit`), exported as MEMBER_BLOCK_NOTICES (`_export`) and rendered by
-        # mojolearn_estimator_notice; without the bit no adapter read them
+        # mojolearn_estimator_notice; without the bit no adapter read them. A calibration's too: its lacking folds and
+        # the weights its estimator does not take (`_fit_cal`)
         mask |= MEMBER_CAN_NOTICES
     if _search_kind(kind):
         # THE SEARCH KIND: what every candidate answers (the refitted best may
@@ -4057,6 +4059,8 @@ def _kind_mask(kind: Int, flag: Bool, masks: List[Int]) -> Int:
             # hands its base its own boosting weights (whatever the caller
             # gave), so the base's bit is not read.
             mask |= MEMBER_CAN_SAMPLE_WEIGHT
+        if kind == META_CALIBRATED:
+            mask |= MEMBER_CAN_SAMPLE_WEIGHT  # its calibrators read them, whatever its base does (`_fit_cal`)
         # A Bagging entry's batched forest (its second mask) runs on the same
         # thread rules: the GIL bits both kinds have.
         if len(masks) > 0 and _all(masks, MEMBER_GIL_FREE):
@@ -6136,12 +6140,22 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     ensemble=False), `calibrated_fit_run`, then the kept pairs and their
     calibrators. A failing fit raises the first failing fold's words in
     fold order (GaussianProcessClassifier's one-class words with the label
-    suffix its fit door adds, `_cal_fit_words`)."""
-    if call[].weights.rows > 0:
-        # lane w520-s1: scikit-learn's fit(X, y, sample_weight=None) takes the keyword; the weighted fold fits and
-        # weighted calibrators are not implemented, so a given weight is refused, never ignored
-        raise Error("NotImplementedError: mojolearn CalibratedClassifierCV: sample_weight is not implemented; fit "
-            + "without it (each fold's classifier and calibrators are fitted unweighted)")
+    suffix its fit door adds, `_cal_fit_words`). sample_weight, as scikit-learn's
+    calibration.py: every calibrator is fitted under its rows' weights, and every
+    unit too when the estimator's own fit takes them; one whose fit takes none is
+    fitted without, and the fit warns that it was."""
+    var member_weights = 0  # what the units read, addressed as X's rows
+    if call[].weights.given():
+        var reads = len(slot[].base_masks) > 0 and (slot[].base_masks[0] & MEMBER_CAN_SAMPLE_WEIGHT) != 0
+        comptime if frozen:
+            reads = False  # (FrozenEstimator.fit names no sample_weight)
+        if reads:
+            member_weights = call[].weights.data
+        else:
+            var unread = List[Float64]()
+            member_notice_add(unread, MEMBER_NOTICE_CALIBRATION_WEIGHTS)
+            slot[].notice_owner.append(0)
+            slot[].notice_words.append(unread^)
     var k = call[].classes
     if k < 2:
         raise Error("y has fewer than 2 classes")
@@ -6181,6 +6195,13 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
             local = List[Int32](length=max(n, 1), fill=Int32(0))
             _gather_bytes(draw_codes, index, False, n, 4, Int(local.unsafe_ptr()))
             y = Int(local.unsafe_ptr())
+    # the calibrators' weights, addressed as `y` is: this fit's rows of the caller's
+    var weights = call[].weights.data if call[].weights.given() else 0
+    var local_weights = List[Int32]()
+    if indexed and weights != 0:
+        local_weights = List[Int32](length=max(n, 1), fill=Int32(0))  # (float32 words, moved as bits)
+        _gather_bytes(weights, index, False, n, 4, Int(local_weights.unsafe_ptr()))
+        weights = Int(local_weights.unsafe_ptr())
     var glue = slot[].glue
     var sigmoid = slot[].words[META_CAL_SIGMOID] != 0.0
     var ensemble = slot[].words[META_CAL_ENSEMBLE] != 0.0
@@ -6272,17 +6293,17 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     for f in range(used):  # driver-loop: over the cv folds (admission, once each)
         if f < len(semi_held):
             if len(semi_held[f]) > 0:
-                _add_held(slot, run, f, semi_held[f], Int(semi_recoded[f].unsafe_ptr()), 0, tr_x[f], tr_n[f])
+                _add_held(slot, run, f, semi_held[f], Int(semi_recoded[f].unsafe_ptr()), member_weights, tr_x[f], tr_n[f])
             else:
-                _add(slot, run, f, k - 1, Int(semi_own.unsafe_ptr()), 0, tr_x[f], tr_n[f])
+                _add(slot, run, f, k - 1, Int(semi_own.unsafe_ptr()), member_weights, tr_x[f], tr_n[f])
         elif f < len(cal_held) and len(cal_held[f]) > 0:
-            _add_held(slot, run, f, cal_held[f], draw_codes, 0, tr_x[f], tr_n[f])
+            _add_held(slot, run, f, cal_held[f], draw_codes, member_weights, tr_x[f], tr_n[f])
         else:
-            _add(slot, run, f, k, draw_codes, 0, tr_x[f], tr_n[f])
+            _add(slot, run, f, k, draw_codes, member_weights, tr_x[f], tr_n[f])
     if not ensemble and semi:
-        _add(slot, run, used, k - 1, Int(semi_own.unsafe_ptr()), 0, index, n if indexed else 0)
+        _add(slot, run, used, k - 1, Int(semi_own.unsafe_ptr()), member_weights, index, n if indexed else 0)
     elif not ensemble:
-        _add(slot, run, used, k, draw_codes, 0, index, n if indexed else 0)
+        _add(slot, run, used, k, draw_codes, member_weights, index, n if indexed else 0)
     if not some and (semi or len(slot[].kepts) > 0 or held_form(slot[].base_plans[0])
                      or kept_form(slot[].base_plans[0]) == KEPT_ALL):
         _cal_tells(slot, run, k, draw_codes, tr_x, tr_n, semi, ensemble)
@@ -6301,6 +6322,7 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
         raise Error(String(META_CAL_NO_SCORES) + ("1" if not decision and (kind_mask & both) == 0 else "2"))
     var operation = MEMBER_OP_DECISION if decision else MEMBER_OP_PREDICT_PROBA
     var plan = CalFitPlan(x, n, d, y, k, operation, sigmoid, ensemble)
+    plan.weights = weights
     if indexed:
         plan.in_base(x_rows, draw_codes)
     for f in range(used):  # driver-loop: over the cv folds (their test rows: fold positions, rows of X)
@@ -6424,6 +6446,7 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(slot[].fold_train)  # a listed or split cv's rows, read through the fits and the ownership above
     _ = len(local)  # THE FOLD IN PLACE: the fold's codes, the composed rows, read through the RUN and the ownership
     _ = len(composed)
+    _ = len(local_weights)  # the fold's weights, read through the RUN
     _ = len(semi_own)  # the codes without the label -1, read as those are
     _ = len(semi_recoded)
     _ = len(tr_x)
@@ -14287,7 +14310,7 @@ def _fit_check[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     if _classifier_kind(slot[].kind) and call[].classes < 1 and call[].class_counts == 0:
         raise Error("member ABI: a " + name + " member needs its class count at fit")
     # (a search hands its own to its candidates' fits and to its scorers, `MselSearchPlan.weights`: lane w1001)
-    if call[].weights.given() and (slot[].kind == META_OVR or slot[].kind == META_CALIBRATED):
+    if call[].weights.given() and slot[].kind == META_OVR:
         raise Error("TypeError: a " + name + " member's fit takes no sample weights")
     if _rfe_kind(slot[].kind):
         _rfe_check(slot, call)

@@ -1,4 +1,4 @@
-{"source": "lane w1034 (2026-12-28): AdaBoost over an estimator that is no tree. Every answer is worked by hand in its expect_source; none is this library's output. Fault arms: tools/identity_lanes/coverage_sabotage.tsv w1034-*.",
+{"source": "lane w1034 (2026-12-28): AdaBoost over an estimator that is no tree; CalibratedClassifierCV under sample_weight. Every answer is worked by hand in its expect_source; none is this library's output. Fault arms: tools/identity_lanes/coverage_sabotage.tsv w1034-*.",
  "lanes": [
   {"lane": "identity.w1034.boosted-ridge-classifier", "profile": "identity",
    "note": "AdaBoostClassifier(RidgeClassifier(alpha=10), n_estimators=2, random_state=0) fitted on x = 0, 1, 2, 5 with the labels 5, 5, 5, 7, then decision_function of 0 and 5.",
@@ -16,14 +16,37 @@
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [3.0, 3.0, 9.0, 13.0]}, {"key": "sample_weight", "dtype": "F32", "shape": [4], "data": [1.0, 1.0, 0.0, 0.0]}]},
              {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}]}]},
 
-  {"lane": "identity.w1034.boosted-pipeline-refused", "profile": "identity",
-   "note": "The fit of AdaBoostClassifier(Pipeline([('line', LogisticRegression())])) is refused, though its one step reads sample_weight; the X handed to it is digested after. The tamper moves that X.",
+  {"lane": "identity.w1034.boosted-regressor-refused", "profile": "identity",
+   "note": "The fit of AdaBoostClassifier(Ridge()) is refused; the X handed to it is digested after. The tamper moves that X.",
    "expect": {"values": [0, 1, 2, 3], "atol": 0},
-   "expect_source": "scikit-learn 1.9.1 ensemble/_weight_boosting.py `_validate_estimator` asks `has_fit_parameter(estimator, \"sample_weight\")`, and Pipeline.fit(X, y, **params) has none: \"Pipeline doesn't support sample_weight.\" Fault arm w1034-boosting-fit-argument-unasked: the fit is not refused: WRONG.",
+   "expect_source": "scikit-learn 1.9.1 ensemble/_weight_boosting.py `_boost`: classes_ is getattr(estimator, \"classes_\", None) and n_classes_ its len: \"object of type 'NoneType' has no len()\". Fault arm w1034-boosting-type-unasked: refused for another reason: WRONG.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}], "as": "$x"},
-             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "Pipeline"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"steps\": [[\"line\", {\"@make\": \"LogisticRegression\"}]]}}"}], "also": {"$pipe": "field:outputs#0"}},
-             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "AdaBoostClassifier"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"estimator\": {\"@state\": {\"@input\": 0}}}}"}, {"key": "inputs", "ref": "$pipe"}], "also": {"$boost": "field:outputs#0"}},
-             {"method": "function", "refusal": "Pipeline doesn't support sample_weight.", "values": [{"key": "function", "kind": "str", "text": "AdaBoostClassifier.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@array\": [0, 0, 1, 1]}}"}, {"key": "inputs", "ref": "$boost"}, {"key": "inputs", "ref": "$x"}]},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$x"}], "digest": true}]}
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "AdaBoostClassifier"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"estimator\": {\"@make\": \"Ridge\"}}}"}], "also": {"$boost": "field:outputs#0"}},
+             {"method": "function", "refusal": "object of type 'NoneType' has no len()", "values": [{"key": "function", "kind": "str", "text": "AdaBoostClassifier.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@array\": [0, 0, 1, 1]}}"}, {"key": "inputs", "ref": "$boost"}, {"key": "inputs", "ref": "$x"}]},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$x"}], "digest": true}]},
+
+  {"lane": "identity.w1034.calibrated-weights-sigmoid", "profile": "identity",
+   "note": "CalibratedClassifierCV(DecisionTreeClassifier(), cv=2) (method 'sigmoid', ensemble 'auto') fitted on x = 0, 0, 1, 1 with the classes 0, 1, 0, 1 and sample_weight 3, 1, 1, 3, the four rows given twice, then predict_proba of 0 and 1.",
+   "expect": {"values": [0.6666666667, 0.3333333333, 0.3333333333, 0.6666666667], "atol": 1e-4},
+   "expect_source": "scikit-learn 1.9.1 calibration.py. The stratified folds are the two copies, so both pairs are one. The tree answers class 1 with 1/4 at x = 0 and 3/4 at x = 1. `_sigmoid_calibration` smooths the targets by the classes' summed weights, 4 and 4: 5/6 and 1/6. The scores have two values, so the sigmoid's two numbers meet each group's weighted mean target: (3/6 + 5/6) / 4 = 1/3 at 0 and 2/3 at 1. Fault arm w1034-sigmoid-unweighted: targets 3/4 and 1/4, both means 1/2: WRONG.",
+   "estimator": "CalibratedClassifierCV", "make": [{"estimator": "DecisionTreeClassifier", "construct": {}}], "refs": {"estimator": 0}, "construct": {"cv": 2}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 1, 0, 1, 0, 1, 0, 1]}, {"key": "sample_weight", "dtype": "F32", "shape": [8], "data": [3.0, 1.0, 1.0, 3.0, 3.0, 1.0, 1.0, 3.0]}]},
+             {"method": "predict_proba", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}]}]},
+
+  {"lane": "identity.w1034.calibrated-weights-isotonic", "profile": "identity",
+   "note": "CalibratedClassifierCV(DecisionTreeClassifier(), method='isotonic', cv=2, ensemble=False) fitted on x = 0, 0, 1, 1 with the classes 0, 1, 0, 1 and sample_weight 3, 1, 1, 3, the four rows given twice, then predict_proba of 0 and 1.",
+   "expect": {"values": [0.75, 0.25, 0.25, 0.75], "atol": 1e-6},
+   "expect_source": "scikit-learn 1.9.1 calibration.py and isotonic.py: the tree answers class 1 with 1/4 at x = 0 and 3/4 at x = 1 in either fold and over every row; the out-of-fold scores are those two values, whose weighted mean targets are 2/8 and 6/8, already in order. Fault arm w1034-isotonic-unweighted: both means 1/2: WRONG.",
+   "estimator": "CalibratedClassifierCV", "make": [{"estimator": "DecisionTreeClassifier", "construct": {}}], "refs": {"estimator": 0}, "construct": {"method": "isotonic", "cv": 2, "ensemble": false}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 1, 0, 1, 0, 1, 0, 1]}, {"key": "sample_weight", "dtype": "F32", "shape": [8], "data": [3.0, 1.0, 1.0, 3.0, 3.0, 1.0, 1.0, 3.0]}]},
+             {"method": "predict_proba", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}]}]},
+
+  {"lane": "identity.w1034.calibrated-weights-calibrators-alone", "profile": "identity",
+   "note": "CalibratedClassifierCV(KNeighborsClassifier(n_neighbors=3), cv=2) fitted on x = 0, 0, 0, 1, 1, 1 with the classes 0, 0, 1, 0, 1, 1 and sample_weight 3, 1, 1, 1, 1, 3, the six rows given twice, then predict_proba of 0 and 1.",
+   "expect": {"values": [0.7142857143, 0.2857142857, 0.2857142857, 0.7142857143], "atol": 1e-4},
+   "expect_source": "scikit-learn 1.9.1 calibration.py: an estimator whose fit takes no sample_weight is fitted without (a warning says so) and the calibrators are weighted. The neighbours answer 1/3 at 0 and 2/3 at 1. The classes' summed weights are 5 and 5, the targets 6/7 and 1/7, and each group's weighted mean target (4/7 + 6/7) / 5 = 2/7 at 0 and (1/7 + 24/7) / 5 = 5/7 at 1. Fault arm w1034-calibration-weights-forced: the neighbours are handed weights they do not take: REFUSED: WRONG.",
+   "estimator": "CalibratedClassifierCV", "make": [{"estimator": "KNeighborsClassifier", "construct": {"n_neighbors": 3}}], "refs": {"estimator": 0}, "construct": {"cv": 2}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 1], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [12], "data": [0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1]}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [3.0, 1.0, 1.0, 1.0, 1.0, 3.0, 3.0, 1.0, 1.0, 1.0, 1.0, 3.0]}]},
+             {"method": "predict_proba", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}]}]}
  ]}
