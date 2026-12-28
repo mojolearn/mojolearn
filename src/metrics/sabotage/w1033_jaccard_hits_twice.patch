@@ -1,0 +1,12 @@
+diff --git a/metrics/mcls_multilabel_run.mojo b/metrics/mcls_multilabel_run.mojo
+--- a/metrics/mcls_multilabel_run.mojo
++++ b/metrics/mcls_multilabel_run.mojo
+@@ -274,7 +274,7 @@
+         var den = pr
+         if jaccard:
+             # true + pred - tp
+-            den = _term(plan, n, tr, _term(plan, n, tp, pr, 1, _TERM_DIFF, one, False), 1, _TERM_DIFF, one, False)
++            den = _term(plan, n, tr, _scaled(plan, n, pr, -1.0, zero), 1, _TERM_DIFF, one, False)  # SABOTAGE w1033-jaccard-hits-twice
+         elif i == 1 or (i == 2 and fmode == 0):
+             den = tr
+         elif i == 2 and fmode == 2:

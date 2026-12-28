@@ -1,0 +1,12 @@
+diff --git a/metrics/metrics_fn_multilabel.mojo b/metrics/metrics_fn_multilabel.mojo
+--- a/metrics/metrics_fn_multilabel.mojo
++++ b/metrics/metrics_fn_multilabel.mojo
+@@ -221,7 +221,7 @@
+     fn_kept_buffer(route, keeping, a[unsafe_offset=FA_PRED], n if one_column else n * k, kept)
+     fn_kept_buffer(route, keeping, w, n, kept)
+     var check = 0
+-    var half = k < 3 if half_word == 2 else half_word != 0
++    var half = k < 2 if half_word == 2 else half_word != 0  # SABOTAGE w1033-two-labels-unhalved
+     var value = ml_proba_run(route.with_kept(kept), metric, y_at, a[unsafe_offset=FA_PRED], w, n, k, one_column, normalize,
+                              half, check)
+     _ = len(mapped)  # read through its address above

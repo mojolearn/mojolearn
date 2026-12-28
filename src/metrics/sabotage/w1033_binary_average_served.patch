@@ -1,0 +1,12 @@
+diff --git a/metrics/metrics_fn_cls.mojo b/metrics/metrics_fn_cls.mojo
+--- a/metrics/metrics_fn_cls.mojo
++++ b/metrics/metrics_fn_cls.mojo
+@@ -376,7 +376,7 @@
+     `_check_set_wise_labels`' order: the targets, average='binary', the pos_label nothing reads, `labels`."""
+     var avg = q[unsafe_offset=FI_AVERAGE]
+     var pair = fn_ml_pair(a, q, caller)
+-    if avg == FN_AVG_BINARY:
++    if avg == FN_AVG_BINARY and pair.k < 0:  # SABOTAGE w1033-binary-average-served
+         raise Error("ValueError: Target is multilabel-indicator but average='binary'. Please choose another average "
+                     + "setting, one of [None, 'micro', 'macro', 'weighted', 'samples'].")
+     _pos_unread_notice(a, q, avg, res)
