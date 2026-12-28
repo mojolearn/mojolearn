@@ -40,7 +40,7 @@ queries 0 filter and 2 loglikelihood. X (dense host float32): one filter of x.ro
 kept in the state and read by the core's RESULT (core/member_host_door.mojo `member_host_call`). UnobservedComponents:
 MEMBER_OP_FIT with no X; the series is the core's aux lending of endog (MEMBER_SEEDS_LENT, `call.y`: rows x cols;
 1 x nobs or nobs x 1 one series, else n_series x nobs); option words (MEMBER_FIT_OPTIONS) [0] maxiter, [6..8]
-start_params' header, [9] method, start_params' data after word 9 ([1..5] the return_* keywords below). Its
+start_params' header, [9] method, [10] transformed, start_params' data after word 10 ([1..5] the return_* keywords below). Its
 MEMBER_OP_PREDICT, no X: predict(start, end, dynamic, information_set) (plain) and forecast(steps)
 (MEMBER_FAMILY_QUERY block 1), dst series x steps float32 (the section "UnobservedComponents' predict and forecast").
 
@@ -98,6 +98,7 @@ from statespace.request import (
     SS_KIND_LINEAR, SS_KIND_EKF,
     SS_KIND_UKF, SS_KIND_UC, SS_TM_CV, SS_OM_POS, SS_MAX_DIM, ss_bucket, ss_request_words, f32_bits,
     SS_UC_LEVEL, SS_UC_TREND, SS_UC_STOCH_LEVEL, SS_UC_STOCH_TREND, SS_UC_STOCH_SEASONAL, SS_UC_IRREGULAR,
+    SS_UCM_LBFGS,
 )
 from statespace.structural import uc_states, uc_params, uc_posdef, UC_EXTRA
 
@@ -148,13 +149,14 @@ comptime SS_XFIRST_FILTER = MEMBER_BLOCK_FAMILY + 14  # (its own range, FAMILY+1
 comptime SS_XFIRST_UC = MEMBER_BLOCK_FAMILY + 7
 #: the keywords' option words (MEMBER_FIT_OPTIONS): a filter's call [0] return_innovations, [1] return_gain,
 #: [2] return_loglik_terms, [3] return_predicted; UnobservedComponents.fit [1] .. [4] the same and [5]
-#: return_smoothed_disturbance (its [0] is maxiter, its start_params' header at [6] .. [8], the data after word 8)
+#: return_smoothed_disturbance (its [0] is maxiter, its start_params' header at [6] .. [8], the data after SS_OPT_UC_WORDS words)
 comptime SS_OPT_X_FILTER = 0
 comptime SS_OPT_X_UC = 1
 comptime SS_OPT_UC_START = 6
 #: the fit's optimizer, and the fit's option words, after which start_params' data are
 comptime SS_OPT_UC_METHOD = 9
-comptime SS_OPT_UC_WORDS = 10
+comptime SS_OPT_UC_TRANSFORMED = 10
+comptime SS_OPT_UC_WORDS = 11
 #: predict's option words past start, end and end given: dynamic given, its step after start, information_set
 comptime SS_OPT_UC_DYNAMIC = 3
 comptime SS_OPT_UC_DYNAMIC_AT = 4
@@ -176,8 +178,8 @@ comptime SS_UC_WALK_FITTED = 9
 comptime SS_QUERY_UC_PREDICT = 0
 comptime SS_QUERY_UC_FORECAST = 1
 
-#: the UC maxiter of a fit given no keyword (statespace.py:578 `maxiter=500`)
-comptime SS_UC_MAXITER_DEFAULT = 500
+#: the UC optimizer (SS_UCM_LBFGS) and maxiter of a fit given no option word: the schema's defaults, statsmodels'
+comptime SS_UC_MAXITER_DEFAULT = 50
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -1108,6 +1110,7 @@ def ss_structural_job(slot: _SlotPtr, endog: MemberMatrix, options: _F64P, optio
     job.req.uc_flags = flags
     job.req.uc_period = period
     job.req.uc_maxiter = maxiter
+    job.req.uc_method = SS_UCM_LBFGS
     if option_count > SS_OPT_UC_METHOD:
         job.req.uc_method = Int(options[unsafe_offset=SS_OPT_UC_METHOD])  # the schema's enum: SS_UCM_*
     job.start = List[Float32](length=max(k, 1), fill=Float32(0.0))
@@ -1122,6 +1125,8 @@ def ss_structural_job(slot: _SlotPtr, endog: MemberMatrix, options: _F64P, optio
             raise Error("ValueError: " + who + ": start_params must hold the " + String(k) + " variances")
         var sp = member_words_take_f32(Int(options), SS_OPT_UC_WORDS, count)
         for j in range(k):  # small-loop(the model's k variances)
+            if options[unsafe_offset=SS_OPT_UC_TRANSFORMED] == 0.0:  # statsmodels' unconstrained variance: its root
+                sp[j] = sp[j] * sp[j]
             if not (sp[j] > Float32(0.0)) or not (sp[j] < Float32(3.0e38)):
                 raise Error("ValueError: " + who + ": start_params must be positive and finite")
             job.start[j] = sp[j]
