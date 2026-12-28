@@ -13,9 +13,9 @@ more.
                                over the rows j of `other` (k, d) of G's word of the pair times the metric's slope
     what PAIR_ADJOINT_WEIGHTS  the terms of the weights' gradient in the same layout (r, d): their sum over the rows is
                                the gradient of w
-    what PAIR_ADJOINT_PAIRS    one number a pair, (r, k): chebyshev (r, k, 2), the greatest |T| and G over the ties;
-                               braycurtis the sum of w |x + y|; jensenshannon the mean of the logarithms under the own row
-                               (`turned`: the row of `other`)
+    what PAIR_ADJOINT_PAIRS    one number a pair, (r, k): chebyshev the greatest |T|; braycurtis the sum of
+                               w |x + y|; jensenshannon the mean of the logarithms under the own row (`turned`: the row of
+                               `other`)
     turned                     G and P are laid out (k, r): `own` is the table's second point (the gradient of y)
   It carries no gradient of its own: the backward programs of autograd/function_rules_metrics.mojo hold it, and it runs
   unrecorded there.
@@ -23,8 +23,9 @@ more.
 THE SLOPES. T = x - y of one coordinate; sign(T) is 1, -1 or 0; D the pair's distance; s the slope in x. Each distance is
 symmetric in its two points, so its slope in y is s with the points exchanged (module note of the kernels).
   cityblock      D = sum w |T|: s = sign(T) (the weight once a row, after the sum: the rule's); in w: |T|
-  chebyshev      D = max |T| over the coordinates whose weight is above 0: s = sign(T) / c at each of the c coordinates
-                 that reach the maximum, 0 at the others (a tie shares, as torch.amax and jax.numpy.max)
+  chebyshev      D = max |T| over the coordinates whose weight is above 0: s = sign(T) at every coordinate that
+                 reaches the maximum, 0 at the others: each of a tie takes the whole slope, as torch.cdist's p = inf
+                 (src/autograd/PROVENANCE.md)
   minkowski      D^p = sum w |T|^p: p D^(p-1) dD = p |T|^(p-1) sign(T) dT, s = sign(T) (|T| / D)^(p-1); in w:
                  dD = |T|^p / (p D^(p-1)) = D (|T| / D)^p / p, the kernel's term G D (|T| / D) (|T| / D)^(p-1), over p after the sum
   canberra       D = sum w |T| / B, B = |x| + |y|: d(|T| / B) = sign(T) / B - |T| sign(x) / B^2 = (sign(T) - c sign(x)) / B,
@@ -37,7 +38,7 @@ symmetric in its two points, so its slope in y is s with the points exchanged (m
                  the side its domain (no negative value) leaves
 
 WHAT A CALLER (the rule) GIVES AS G AND P, so that every division a pair needs once is made once a pair and not once a
-term: chebyshev P the pair kernel's two words; minkowski P the distance with 1 for 0, and in w G times D; braycurtis G over
+term: chebyshev P the pair kernel's greatest; minkowski P the distance with 1 for 0, and in w G times D; braycurtis G over
 the pair's S and P the distance; jensenshannon the rows over their sums, G / (4 D L) and P the pair's mean, the sum then
 over the row's sum.
 
@@ -144,8 +145,6 @@ def pair_adjoint[E: Exec](mut tape: Tape, mut ex: E, x: List[Tensor], ints: List
     var others = other_shape.d[0]
     var d = own_shape.d[1]
     var pairs = rows * others
-    # the words of a pair: chebyshev's pair kernel answers two, which its row kernel reads as P
-    var p_words = 2 * pairs if metric == PAIR_CHEBYSHEV else pairs
     var a = Args()
     var own = tape.value_of(ex, x[0])
     var other = tape.value_of(ex, x[1])
@@ -162,7 +161,7 @@ def pair_adjoint[E: Exec](mut tape: Tape, mut ex: E, x: List[Tensor], ints: List
         a.p2 = g
         at += 1
     if ints[4] != 0:
-        if tape.shape_of(x[at]).count() != p_words:
+        if tape.shape_of(x[at]).count() != pairs:
             raise Error("ValueError: ops: the pair adjoint's second table has not the size of the table")
         var held = tape.value_of(ex, x[at])
         a.p3 = held
@@ -178,16 +177,11 @@ def pair_adjoint[E: Exec](mut tape: Tape, mut ex: E, x: List[Tensor], ints: List
     a.f0 = fs[0]
     if what == PAIR_ADJOINT_PAIRS:
         # (never turned: the answer is laid out as the table, x's rows first; `turned` names the own row of the mean)
-        var made: List[Int] = [rows, others]
-        if metric == PAIR_CHEBYSHEV:
-            made.append(2)
-            if ints[3] == 0:
-                raise Error("ValueError: ops: the pair adjoint's greatest takes the table's gradient")
-        var dst = tape.reserve(ex, p_words)
+        var dst = tape.reserve(ex, pairs)
         a.p5 = dst
         a.i5 = 1 if turned else 0
         _launch_pairs(ex, metric, a, pairs)
-        return tape.variable_nd(ex, dst, ShapeN.of(made), False)
+        return tape.variable_nd(ex, dst, ShapeN.of([rows, others]), False)
     # pair (i, j) of the own row i and the other row j: word i k + j of a table laid out with the own rows first, word
     # j r + i of one laid out with the other's first
     a.i2 = 1 if turned else others
@@ -195,7 +189,7 @@ def pair_adjoint[E: Exec](mut tape: Tape, mut ex: E, x: List[Tensor], ints: List
     a.i5 = 1 if ints[6] != 0 else 0
     var needs_p = (metric == PAIR_CHEBYSHEV or metric == PAIR_MINKOWSKI or metric == PAIR_BRAYCURTIS
                    or metric == PAIR_JENSENSHANNON)
-    if (ints[4] != 0) != needs_p or (ints[3] != 0) == (metric == PAIR_CHEBYSHEV):
+    if (ints[4] != 0) != needs_p or ints[3] == 0:
         raise Error("ValueError: ops: the pair adjoint's tables are not those of its metric")
     var dst = tape.reserve(ex, rows * d)
     a.p5 = dst
