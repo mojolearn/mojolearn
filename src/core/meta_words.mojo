@@ -301,7 +301,7 @@ def meta_told_places(held: List[Int]) raises -> List[List[Int32]]:
     var at = 2
     for _ in range(held[1]):  # small-loop(the outputs)
         if at >= len(held) or at + 1 + held[at] > len(held):
-            raise Error("member ABI: the classes that a fit was told each output of y holds are cut short")
+            raise Error("mojolearn: internal error (please report it): the classes that a fit was told each output of y holds are cut short")
         var own = List[Int32](capacity=held[at])
         for c in range(held[at]):  # small-loop(one output's classes)
             own.append(Int32(held[at + 1 + c]))

@@ -49,7 +49,7 @@ def saved_part(call: MemberCall) -> Int:
 def saved_part_refused(owner: String, part: Int, count: Int) -> Error:
     """The refusal of an EXPORT of a part the state does not have now (a caller may ask any block by its number; a save asks
     part 0 first, which gathers what the others need)."""
-    return Error("member ABI: the saved " + owner + " state has " + String(count) + " parts now, not part " + String(part)
+    return Error("mojolearn: internal error (please report it): the saved " + owner + " state has " + String(count) + " parts now, not part " + String(part)
         + " (part 0 is asked first)")
 
 

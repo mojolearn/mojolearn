@@ -418,7 +418,7 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
             # table.mojo `np_speed_text`, the door's words)
             found.add(MEMBER_NOTICE_CATEGORY_NUMERIC_SPEED, np_speed_text(Int(a)))
         else:
-            raise Error("member ABI: unknown fit notice code " + String(code))
+            raise Error("mojolearn: internal error (please report it): unknown fit notice code " + String(code))
     return found^
 
 

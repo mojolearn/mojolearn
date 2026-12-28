@@ -738,7 +738,7 @@ def _unit_params(n: MetaNested, count: Int, seed: Int) raises -> List[List[Float
         var packed = schema_words_staged_on(e, keys, vals)
         var words = own.copy()
         if len(packed.words) != len(base.words) or len(base.words) > len(words):
-            raise Error("member ABI: " + n.name + "'s seeded words do not line up with its construction words")
+            raise Error("mojolearn: internal error (please report it): " + n.name + "'s seeded words do not line up with its construction words")
         for i in range(len(base.words)):  # small-loop(one member's NEW words)
             if bitcast[DType.uint64](packed.words[i]) != bitcast[DType.uint64](base.words[i]):
                 words[i] = packed.words[i]
@@ -893,7 +893,7 @@ def _seed_slot(mut plan: MemberPlan, seed: Int) raises:
     """The base's seed slot words (the door admits the first round's clone, `_sub_seed(seed, 0)` in its
     random_state: an exact nonnegative int, both readings, no flag)."""
     if len(plan.params) < ADA_MEMBER_SEED_WORD + 3:
-        raise Error("member ABI: an AdaBoost member's base has no seed slot")
+        raise Error("mojolearn: internal error (please report it): an AdaBoost member's base has no seed slot")
     plan.params[ADA_MEMBER_SEED_WORD] = bitcast[DType.float64](Int64(seed))
     plan.params[ADA_MEMBER_SEED_WORD + 1] = Float64(seed)
     plan.params[ADA_MEMBER_SEED_WORD + 2] = 0.0

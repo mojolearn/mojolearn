@@ -286,7 +286,7 @@ def _write_labels(call: _CallPtr, fitted: MemberCall, n: Int, block: Int) raises
     _ = member_call(_inner_ref(), MEMBER_OP_EXPORT, ex)
     ref dst = call[].dst
     if not dst.dense_host(MEMBER_I32) or dst.rows * dst.cols != n:
-        raise Error("member ABI: fit_predict writes the " + String(n) + " int32 labels into a dense host dst of " + String(n)
+        raise Error("mojolearn: internal error (please report it): fit_predict writes the " + String(n) + " int32 labels into a dense host dst of " + String(n)
             + " words")
     if n > 0:
         unsafe_memcpy(dest=_I32P(unsafe_from_address=dst.data), src=_I32P(unsafe_from_address=ex.dst.data), count=n)
@@ -778,17 +778,17 @@ def _outputs(kind: Int, call: _CallPtr) raises:
         call[].out_cols = 1
         call[].out_dtype = MEMBER_I32
         return
-    raise Error("member ABI: a " + graph_kind_name(kind) + " member writes no output for operation "
+    raise Error("mojolearn: internal error (please report it): a " + graph_kind_name(kind) + " member writes no output for operation "
         + String(call[].flags) + "; its results are fitted attributes")
 
 
 def _new(call: _CallPtr) raises:
     if call[].param_count < 1 or not call[].params:
-        raise Error("member ABI: a GRAPH member takes its kind as the first parameter")
+        raise Error("mojolearn: internal error (please report it): a GRAPH member takes its kind as the first parameter")
     var given = _F64P(unsafe_from_address=call[].params)
     var kind = Int(given[unsafe_offset=0])
     if Float64(kind) != given[unsafe_offset=0] or kind < 0 or kind >= GRAPH_KIND_COUNT:
-        raise Error("member ABI: unknown GRAPH member kind")
+        raise Error("mojolearn: internal error (please report it): unknown GRAPH member kind")
     var base = _base_words(kind)
     var need = base
     if kind == GRAPH_KIND_PAGERANK and call[].param_count >= base:
@@ -798,10 +798,10 @@ def _new(call: _CallPtr) raises:
             var word = count_words[i]
             var count = Int(given[unsafe_offset=word])
             if count < 0 or Float64(count) != given[unsafe_offset=word]:
-                raise Error("member ABI: a PageRank member's vector counts are whole and non-negative")
+                raise Error("mojolearn: internal error (please report it): a PageRank member's vector counts are whole and non-negative")
             need += count
     if call[].param_count != need:
-        raise Error("member ABI: a " + graph_kind_name(kind) + " member takes " + String(need) + " parameters, got "
+        raise Error("mojolearn: internal error (please report it): a " + graph_kind_name(kind) + " member takes " + String(need) + " parameters, got "
             + String(call[].param_count))
     var words = List[Float64](length=need, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=given, count=need)
@@ -827,7 +827,7 @@ def _graph_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_OUTPUTS and call[].state == 0:
         # no state (member_outputs): the kind from the NEW words, as a state made from them would answer
         if call[].param_count < 1 or not call[].params:
-            raise Error("member ABI: a GRAPH member takes its kind as the first parameter")
+            raise Error("mojolearn: internal error (please report it): a GRAPH member takes its kind as the first parameter")
         _outputs(Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0]), call)
         return 0
     var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))

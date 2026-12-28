@@ -560,7 +560,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     else:
         index = _index_of(call[].block)
     if index < 0 or index >= _BLOCKS:
-        raise Error("member ABI: a PLS member has no fitted block " + String(call[].block))
+        raise Error("mojolearn: internal error (please report it): a PLS member has no fitted block " + String(call[].block))
     if index == 0:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     else:
@@ -576,7 +576,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
     _drop_device(slot)
     if index == 0:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 4:
-            raise Error("member ABI: the PLS scalars block is four host float64 words")
+            raise Error("mojolearn: internal error (please report it): the PLS scalars block is four host float64 words")
         slot[].fitted = False
         slot[].scalars = List[Float64](length=4, fill=0.0)
         unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=4)
@@ -594,11 +594,11 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].rows[index] = call[].x.rows
         slot[].cols[index] = call[].x.cols
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a PLS member has no fitted block " + String(call[].block))
+        raise Error("mojolearn: internal error (please report it): a PLS member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != 4:
-        raise Error("member ABI: a fitted PLS state needs its scalars block")
+        raise Error("mojolearn: internal error (please report it): a fitted PLS state needs its scalars block")
     var p = Int(slot[].scalars[1])
     var q = Int(slot[].scalars[2])
     if (call[].flags & PLS_IMPORT_QUERY) != 0:
@@ -609,7 +609,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
                 or (len(slot[].blocks[_I_YMEAN]) > 0 and len(slot[].blocks[_I_YMEAN]) != q)
                 or (len(slot[].blocks[_I_XSTD]) > 0 and len(slot[].blocks[_I_XSTD]) != p)
                 or (len(slot[].blocks[_I_YSTD]) > 0 and len(slot[].blocks[_I_YSTD]) != q)):
-            raise Error("member ABI: a fitted PLS state needs coef (targets x features), the target mean and the X "
+            raise Error("mojolearn: internal error (please report it): a fitted PLS state needs coef (targets x features), the target mean and the X "
                 + "mean and std")
         slot[].fitted = True
         return
@@ -619,12 +619,12 @@ def _import(slot: _SlotP, call: _CallP) raises:
                 or len(slot[].blocks[_I_XSTD]) != p or len(slot[].blocks[_I_YSTD]) != q
                 or slot[].rows[_I_XWEIGHT] != p or slot[].cols[_I_XWEIGHT] != c
                 or slot[].rows[_I_YWEIGHT] != q or slot[].cols[_I_YWEIGHT] != c):
-            raise Error("member ABI: a fitted PLSSVD state needs the X and target means and stds and both weights")
+            raise Error("mojolearn: internal error (please report it): a fitted PLSSVD state needs the X and target means and stds and both weights")
         slot[].fitted = True
         return
     if (slot[].rows[_I_COEF] != q or slot[].cols[_I_COEF] != p or len(slot[].blocks[_I_YMEAN]) != q
             or len(slot[].blocks[_I_XMEAN]) != p or len(slot[].blocks[_I_XSTD]) != p):
-        raise Error("member ABI: a fitted PLS state needs coef (targets x features), the target mean and the X "
+        raise Error("mojolearn: internal error (please report it): a fitted PLS state needs coef (targets x features), the target mean and the X "
             + "mean and std")
     slot[].fitted = True
 
@@ -649,7 +649,7 @@ def _outputs(call: _CallP) raises:
     elif call[].param_count == 8 and call[].params:
         components = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=1])
     else:
-        raise Error("member ABI: a PLS member's OUTPUTS without a state needs its NEW words")
+        raise Error("mojolearn: internal error (please report it): a PLS member's OUTPUTS without a state needs its NEW words")
     call[].classes = 0
     call[].out_dtype = MEMBER_F32
     if asked == MEMBER_OP_PREDICT:
@@ -664,10 +664,10 @@ def _outputs(call: _CallP) raises:
 
 def _new(call: _CallP) raises:
     if call[].param_count != 8 or not call[].params:
-        raise Error("member ABI: a PLS member takes eight parameters")
+        raise Error("mojolearn: internal error (please report it): a PLS member takes eight parameters")
     var w = _F64P(unsafe_from_address=call[].params)
     if w[unsafe_offset=0] != 0.0 and w[unsafe_offset=0] != 1.0 and w[unsafe_offset=0] != 2.0 and w[unsafe_offset=0] != Float64(PLS_KIND_SVD):
-        raise Error("member ABI: unknown PLS member kind")
+        raise Error("mojolearn: internal error (please report it): unknown PLS member kind")
     var words = List[Float64](length=8, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=8)
     call[].state = _mint(words^)
