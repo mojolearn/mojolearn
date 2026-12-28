@@ -18,23 +18,27 @@ from std.testing import TestSuite
 from checks.native_tests.round_trip_words import TRIP_NONE, TRIP_SLACK, beside, trip_rule
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.contin_d64 import (
-    CONT_NCT, CONT_TRUNCNORM, CONT_VONMISES, _invgauss_log_form, _mass_over_density, _truncnorm_log_tail,
+    CONT_NCF, CONT_NCT, CONT_TRUNCNORM, CONT_VONMISES, _invgauss_log_form, _mass_over_density, _truncnorm_log_tail,
     _vonmises_tail, cont_log_tail, nct_norms, truncnorm_log_side, vm_ask, vm_far_log, vm_log_side, vm_whole,
 )
 from core.contin_laws import (
     LAW_ARGUS, LAW_DGAMMA, LAW_DWEIBULL, LAW_EXPONNORM, LAW_GENNORM, LAW_PEARSON3, LAW_VONMISES_LINE, law_has_word, law_log_shape,
     law_log_tail, law_logpdf_at, law_shape_of_word, law_word,
 )
+from core.contin_laws_integral import (
+    LT_MIX_ANY, LT_MIX_PEAK, LT_MIX_PEAK_CLIFF, LT_MIX_UPPER, LT_MIX_UPPER_CLIFF, LoneWorker, line_log_integral, line_log_integral_one,
+)
 from core.law_all import AllLaws
+from core.law_codes import LAW_LANDAU, LAW_LEVY_STABLE, law_code
+from core.law_last import _integral_quantile_one, _integral_quantile_sites
 from core.law_gamma import _gamma_own_log, _gamma_tail_far, _gamma_tail_side
 from core.law_maps_first import _argus_quantile_form, _argus_tail_form, _two_sided_form
 from core.d64_words import (
-    D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, deq, dfrom_int, disnan, dlt, dmul, dsub, dv, dw,
+    D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, deq, dfrom_int, disnan, dlt, dmul, dsub, dv, dw,
 )
 from core.special_bessel_d64 import _ik_inlined, _jy_form, sx_i0_scaled, sx_iv
 from core.special_d64 import _zd_hurwitz_form
 from core.special_erf_d64 import _erfcx_form
-from core.special_tails_eval import ST_MORE
 from core.tails_d64 import (
     D_TAIL_GREATER, D_TAIL_LESS, D_TAIL_TWO_SIDED, _d_gamma_inv_form, d_gamma_side_or_log_form, d_gammaincc, d_log_gamma_side_form,
 )
@@ -400,11 +404,11 @@ def test_sign_forms() raises:
 # ---------------------------------------------------------------- x_prep/stats_censored.mojo
 
 
-def _censored[ROW: Int](s1: D64, s2: D64) raises:
+def _censored[ROW: Int](s1: D64, s2: D64, s3: D64 = D64_ZERO) raises:
     """The rows of a censored fit under one law: known, below, above and between, each point with each later one."""
-    comptime DIST = ST_MORE + ROW
+    comptime DIST = law_code(ROW)
     var points: List[Float64] = [-1e62, -40.0, -2.5, -0.7, 0.2, 1.4, 1.9, 3.0, 40.0, 1200.0]
-    var plain_shape = law_log_shape[ROW](s1, s2, D64_ZERO, D64_ZERO)
+    var plain_shape = law_log_shape[ROW](s1, s2, s3, D64_ZERO)
     var shape = plain_shape
     var word = D64_ZERO
     comptime if law_has_word(ROW):
@@ -417,17 +421,18 @@ def _censored[ROW: Int](s1: D64, s2: D64) raises:
     _same(shape, plain_shape, "the shapes' word of law " + String(ROW), s1, s2)
     for i in range(len(points)):  # small-loop(the lower ends)
         var low = dw(points[i])
-        _same(_one_site_term[AllLaws, DIST](low, low, low, low, s1, s2, D64_ZERO, shape, D64_ZERO, word),
-              dsub(law_logpdf_at[ROW](low, s1, s2, D64_ZERO, plain_shape, D64_ZERO), D64_ZERO), "a known value, law " + String(ROW), low, low)
+        _same(_one_site_term[AllLaws, DIST](low, low, low, low, s1, s2, s3, shape, D64_ZERO, word),
+              dsub(law_logpdf_at[ROW](low, s1, s2, s3, plain_shape, D64_ZERO), D64_ZERO), "a known value, law " + String(ROW), low, low)
         for j in range(i, len(points) + 1):  # small-loop(the upper ends: the point itself stands for "below it")
             var from_ = D64_NEG_INF if j == i else low
             var to = D64_INF if j == len(points) else dw(points[j])
-            var one = _one_site_term[AllLaws, DIST](from_, to, from_, to, s1, s2, D64_ZERO, shape, D64_ZERO, word)
-            var plain = _beside_term[AllLaws, DIST](from_, to, from_, to, s1, s2, D64_ZERO, D64_ZERO)
+            var one = _one_site_term[AllLaws, DIST](from_, to, from_, to, s1, s2, s3, shape, D64_ZERO, word)
+            var plain = _beside_term[AllLaws, DIST](from_, to, from_, to, s1, s2, s3, D64_ZERO)
             _same(dadd(one, D64_ZERO), dadd(plain, D64_ZERO), "a censored value, law " + String(ROW), from_, to)
-            if j == i or j == len(points):  # one open end: the form that holds nothing else (`tail_logs_block`'s)
-                one = _one_site_term[AllLaws, DIST, True](from_, to, from_, to, s1, s2, D64_ZERO, D64_ZERO, D64_ZERO, word)
-                _same(dadd(one, D64_ZERO), dadd(plain, D64_ZERO), "a tail's logarithm alone, law " + String(ROW), from_, to)
+            if j == i or j == len(points):  # one open end: the form that holds nothing else (`tail_logs_block`'s, whose word is kept:
+                # the sign of a logarithm of 0 too, lane w1002)
+                one = _one_site_term[AllLaws, DIST, True](from_, to, from_, to, s1, s2, s3, D64_ZERO, D64_ZERO, word)
+                _same(one, plain, "a tail's logarithm alone, law " + String(ROW), from_, to)
 
 
 def _censored_case(unit: Int) raises:
@@ -441,12 +446,89 @@ def _censored_case(unit: Int) raises:
         _censored[LAW_EXPONNORM](dw(1.5), D64_ZERO)
     elif unit == 4:
         _censored[CONT_NCT](dw(5.0), dw(1.3))
-    else:
+    elif unit == 5:
         _censored[CONT_NCT](dw(5.0), D64_ZERO)
+    elif unit == 6:  # (lane w1002, from here on: a centre far from 0, whose tails are read on both sides of it and by both integrals)
+        _censored[CONT_NCT](dw(2.0), dw(39.0))
+    elif unit == 7:
+        _censored[CONT_NCT](dw(0.7), dw(-6.0))
+    elif unit == 8:
+        _censored[CONT_NCF](dw(4.0), dw(7.0), dw(1.5))
+    elif unit == 9:
+        _censored[CONT_NCF](dw(3.0), dw(2.5), D64_ZERO)
+    elif unit == 10:
+        _censored[LAW_LEVY_STABLE](dw(1.5), dw(0.5))
+    elif unit == 11:
+        _censored[LAW_LEVY_STABLE](dw(0.75), D64_ONE)  # (its support starts at 0)
+    elif unit == 12:
+        _censored[LAW_LEVY_STABLE](dw(0.75), dw(-0.25), D64_ONE)  # (Nolan's S0)
+    elif unit == 13:
+        _censored[LAW_LEVY_STABLE](D64_HALF, D64_ONE)  # (Levy's law)
+    elif unit == 14:
+        _censored[LAW_LEVY_STABLE](D64_ONE, D64_ZERO)  # (Cauchy's)
+    elif unit == 15:
+        _censored[LAW_LEVY_STABLE](D64_TWO, D64_ZERO)  # (the normal law of variance 2)
+    elif unit == 16:
+        _censored[LAW_LEVY_STABLE](D64_ONE, dw(-0.5))
+    else:
+        _censored[LAW_LANDAU](D64_ZERO, D64_ZERO)
 
 
 def test_censored_forms() raises:
-    check_cases("the censored rows' two forms", 6, _censored_case)
+    check_cases("the censored rows' two forms", 18, _censored_case)
+
+
+# ---------------------------------------------------------------- core/contin_laws_integral.mojo, core/law_last.mojo (lane w1002)
+
+
+def _stable_quantile_case(unit: Int) raises:
+    """A stable law's quantile by the Apple kernel's one loop, whose turns read the tail and the density at one site, and by the other
+    columns' two loops."""
+    var levels: List[Float64] = [1e-300, 1e-9, 0.02, 0.5]
+    var p = dw(levels[unit // 2])
+    var above = unit % 2 == 1
+    var one_team = LoneWorker()
+    var plain_team = LoneWorker()
+    _same(_integral_quantile_one[LAW_LEVY_STABLE](p, dw(1.5), dw(0.5), D64_ZERO, D64_ZERO, above, one_team),
+          _integral_quantile_sites[LAW_LEVY_STABLE](p, dw(1.5), dw(0.5), D64_ZERO, D64_ZERO, above, plain_team),
+          "levy_stable's quantile", p, D64_ONE if above else D64_ZERO)
+    _same(_integral_quantile_one[LAW_LANDAU](p, D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, above, one_team),
+          _integral_quantile_sites[LAW_LANDAU](p, D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, above, plain_team),
+          "landau's quantile", p, D64_ONE if above else D64_ZERO)
+
+
+def test_stable_quantile_forms() raises:
+    check_cases("the stable laws' quantiles, one loop and two", 8, _stable_quantile_case)
+
+
+def _mix_case(unit: Int) raises:
+    """genhyperbolic's four integrals, the integrand a run-time word at one site (LT_MIX_ANY) and each its own function."""
+    var starts: List[Float64] = [0.0, -0.5]
+    var second: List[Float64] = [0.0, 0.8]  # (0: the slow end of an order up to 1)
+    var p = dw(-0.75)
+    for i in range(2):  # small-loop(where the peak is looked for)
+        for j in range(2):  # small-loop(the second word)
+            var u = dw(starts[i])
+            var q = dw(second[j])
+            var one: D64
+            var plain: D64
+            if unit == 0:
+                one = line_log_integral_one[LT_MIX_ANY](u, p, q, dw(0.6), dw(1.7), D64_ZERO, LT_MIX_UPPER)
+                plain = line_log_integral[LT_MIX_UPPER](u, p, q, dw(0.6), dw(1.7), D64_ZERO)
+            elif unit == 1:
+                one = line_log_integral_one[LT_MIX_ANY](u, dw(-2.5), q, dw(0.6), dw(1.7), dw(0.3), LT_MIX_PEAK)
+                plain = line_log_integral[LT_MIX_PEAK](u, dw(-2.5), q, dw(0.6), dw(1.7), dw(0.3))
+            elif unit == 2:
+                one = line_log_integral_one[LT_MIX_ANY](u, p, q, dw(0.9), dw(12.0), D64_ZERO, LT_MIX_UPPER_CLIFF)
+                plain = line_log_integral[LT_MIX_UPPER_CLIFF](u, p, q, dw(0.9), dw(12.0), D64_ZERO)
+            else:
+                one = line_log_integral_one[LT_MIX_ANY](u, dw(-2.5), q, dw(0.9), dw(-12.0), D64_ZERO, LT_MIX_PEAK_CLIFF)
+                plain = line_log_integral[LT_MIX_PEAK_CLIFF](u, dw(-2.5), q, dw(0.9), dw(-12.0), D64_ZERO)
+            _same(one, plain, "genhyperbolic's integral " + String(unit), u, q)
+
+
+def test_mix_forms() raises:
+    check_cases("genhyperbolic's four integrals at one site", 4, _mix_case)
 
 
 # ---------------------------------------------------------------- x_prep/stats_goodness.mojo, x_prep/stats_vectors.mojo

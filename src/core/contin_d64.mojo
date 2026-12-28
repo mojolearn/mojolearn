@@ -1790,7 +1790,7 @@ def _nct_rule[GIVEN: Bool = False](t: D64, df: D64, nc: D64, lower: Bool, log: B
     var nearest = 0  # (an Apple kernel's first node: the peak itself, v0 + 0 step, whose exponent is `top`)
     comptime if not is_apple_gpu():
         top = dadd(chi_exponent(a, v0), d_log_ndtr(z))
-        if dlt(dsub(top, whole_norm), _FAR_LEVEL):
+        if not plain and dlt(dsub(top, whole_norm), _FAR_LEVEL):
             return _nct_far_rule(t, a, nc, v0, step, whole_norm, lower, log)
         nearest = 1
     var far = False  # (an Apple kernel: found at its first node)

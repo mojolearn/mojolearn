@@ -1544,6 +1544,10 @@ def _stable_integral_arm[KNOWN: Int](what: Int, log_z: D64, s: StableShape) -> D
                 high = part
             else:
                 low = part
+    elif KNOWN < 0:  # (the Apple kernel's `stable_ask` run on the host, checks/native_tests/one_site_forms.mojo: `what` a run-time word)
+        var both = what == SI_DENSITY
+        high = _stable_side_arm(SI_DENSITY if both else SI_FALL, high_reach, high_rest, below_cut, not rising, width, log_z, s)
+        low = _stable_side_arm(SI_DENSITY if both else SI_REST, low_reach, low_rest, above_cut, rising, width, log_z, s)
     else:
         comptime ABOVE = SI_DENSITY if KNOWN == SI_DENSITY else SI_FALL
         comptime BELOW = SI_DENSITY if KNOWN == SI_DENSITY else SI_REST
