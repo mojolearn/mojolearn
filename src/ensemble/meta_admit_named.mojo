@@ -329,6 +329,8 @@ def _outputs_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
     var plan = entry[].plan.copy()
     plan.params[1] = Float64(meta_plan_clone(meta_admit_handle(entry[].plan), True))
     meta_renew_state(entry, plan)
+    if len(fit.labels) == 0:
+        return meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)  # (codes: one plan, not an earlier fit's)
     return _outputs_planned(entry, 0, y, classes, rows, cols, fit_keys, fit_values)
 
 

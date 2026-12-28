@@ -4645,9 +4645,9 @@ def _fit_vote(slot: _SlotPtr, call: _CallPtr) raises:
 def _frozen_labels_kept(slot: _SlotPtr, members: Int, k: Int) raises:
     """This fit's `fitted_labels` and `fitted_counts` of its first `members` nested estimators, from what its admission
     says is read by value (`frozen_read`, lane w971): both empty for every fit over no such classifier. A vote's are codes
-    of this fit's classes, as a stack's final estimator's, its last, fewer in a search's fold that lacks one than its
-    admission saw: refused, never written past the votes. One length test, once per fit of a vote, a stack, a OneVsOne or
-    a self-training."""
+    of this fit's classes, as a stack's final estimator's, its last, and so must be whole numbers: one that is no code is
+    refused at a predict it decides (`_votes_by_value`, `_label_codes_decoded`), as in scikit-learn. One length test, once
+    per fit of a vote, a stack, a OneVsOne or a self-training."""
     slot[].fitted_labels = List[List[MemberLabels]]()
     slot[].fitted_counts = List[Int]()
     if len(slot[].frozen_read) < members:
@@ -4655,7 +4655,8 @@ def _frozen_labels_kept(slot: _SlotPtr, members: Int, k: Int) raises:
     for u in range(members):  # small-loop(the nested estimators)
         if len(slot[].frozen_read[u]) > 0 and (slot[].kind == META_VOTE_CLASSIFIER or (
                 slot[].kind == META_STACK_CLASSIFIER and u == members - 1)):
-            _codes_covered(slot[].frozen_read[u][0], k)
+            if not frozen_codes_counted(slot[].frozen_read[u][0], k):
+                _codes_covered(slot[].frozen_read[u][0], k)
         slot[].fitted_labels.append(slot[].frozen_read[u].copy())
         slot[].fitted_counts.append(slot[].frozen_read[u][0].count() if len(slot[].frozen_read[u]) > 0 else k)
 
@@ -4673,6 +4674,20 @@ def frozen_codes_within(labels: MemberLabels, k: Int) -> Bool:
             var v = bitcast[DType.float64](labels.words[c])
             if not (v >= 0.0 and v < Float64(k)) or v != Float64(Int(v)):
                 return False
+    return True
+
+
+def frozen_codes_counted(labels: MemberLabels, k: Int) -> Bool:
+    """The labels of a frozen classifier that scikit-learn takes for class codes where it counts them (a hard vote's
+    `np.bincount`) or decodes them (a stack's final estimator's): whole numbers of an integer type, codes of the fit's `k`
+    classes or not, below 2^31 here; numbers of a float type only where each is a code (scikit-learn takes no float there
+    at any predict). Once per fit or import."""
+    if labels.is_text() or labels.dtype != MEMBER_I64:
+        return frozen_codes_within(labels, k)
+    for c in range(labels.count()):  # small-loop(the classifier's classes)
+        var v = bitcast[DType.int64](labels.words[c])
+        if v < -2147483648 or v > 2147483647:
+            return False
     return True
 
 
@@ -4731,10 +4746,61 @@ def _codes_taken(slot: _SlotPtr, table: List[Int32], codes: Int, n: Int, mut tak
         _ = xt_gather_i32(slot[].glue, Int(table.unsafe_ptr()), codes, Int(taken.unsafe_ptr()), len(table), n)
 
 
-def _votes_by_value(slot: _SlotPtr, rows: VoteRows, mut members: List[VoteMember],
+def _label_words(labels: MemberLabels) -> List[Int32]:
+    """A frozen classifier's labels that `frozen_codes_counted` takes, as numbers, codes of the fit or not."""
+    var words = List[Int32](capacity=labels.count())
+    for c in range(labels.count()):  # small-loop(the classifier's classes)
+        words.append(Int32(Int(bitcast[DType.int64](labels.words[c]))) if labels.dtype == MEMBER_I64 else Int32(
+            Int(bitcast[DType.float64](labels.words[c]))))
+    return words^
+
+
+def _unseen_refusal(unseen: List[Int32]) raises:
+    """scikit-learn's LabelEncoder.inverse_transform of labels (ascending) that are no codes of the fit's classes; nothing
+    for none."""
+    if len(unseen) == 0:
+        return
+    var shown = String("")
+    for i in range(len(unseen)):  # small-loop(the labels)
+        shown += (" " if i > 0 else "") + String(Int(unseen[i]))
+    raise Error("ValueError: y contains previously unseen labels: [" + shown + "]")
+
+
+def _vote_extra(slot: _SlotPtr, k: Int) -> List[Int32]:
+    """The labels past the vote's `k` codes that some member's frozen classifier may answer, ascending and once each: a
+    hard vote counts them after the codes (`np.bincount`), so a tie goes to a code. A few words, once per predict of a vote
+    with a member read by value."""
+    var extra = List[Int32]()
+    for u in range(len(slot[].fitted_labels)):  # small-loop(the voting members)
+        if len(slot[].fitted_labels[u]) == 0:
+            continue
+        var words = _label_words(slot[].fitted_labels[u][0])
+        for c in range(len(words)):  # small-loop(the classifier's classes)
+            if Int(words[c]) < k:
+                continue
+            var at = 0
+            while at < len(extra) and extra[at] < words[c]:  # small-loop(the labels found so far, ascending)
+                at += 1
+            if at == len(extra) or extra[at] != words[c]:
+                extra.insert(at, words[c])
+    return extra^
+
+
+def _label_codes_decoded(codes: Int, n: Int, k: Int, extra: List[Int32]) raises:
+    """A hard vote's `n` winners at `codes`: one that is a label past the `k` codes (code k + e: `extra[e]`) is refused as
+    scikit-learn's decoder refuses it. One counting step per such label, once per predict of a vote that has one."""
+    var unseen = List[Int32]()
+    for e in range(len(extra)):  # small-loop(the labels past the codes)
+        if msel_rows_where_i32(_rows_entry(), codes, n, k + e, 0, 0) > 0:
+            unseen.append(extra[e])
+    _unseen_refusal(unseen)
+
+
+def _votes_by_value(slot: _SlotPtr, rows: VoteRows, k: Int, extra: List[Int32], mut members: List[VoteMember],
                     mut keep: List[List[Int32]]) raises:
     """A hard vote's members whose classes are read by value (`fitted_labels`): each answers here, its labels the vote's
-    codes, and is handed to the RUN as an answered member. Once per predict of a vote that has one."""
+    codes, a label past them the code of its place in `extra`, and is handed to the RUN as an answered member. A row whose
+    label is negative is refused in NumPy's words (`np.bincount`). Once per predict of a vote that has one."""
     var n = rows.n
     for u in range(len(slot[].fitted_labels)):  # driver-loop: over the voting members
         if len(slot[].fitted_labels[u]) == 0:
@@ -4742,8 +4808,22 @@ def _votes_by_value(slot: _SlotPtr, rows: VoteRows, mut members: List[VoteMember
         var codes = List[Int32](length=max(n, 1), fill=Int32(0))
         _codes_into(slot, u, slot[].states[u], rows.member_rows(u), Int(codes.unsafe_ptr()))
         var labels = List[Int32]()
-        _codes_taken(slot, _class_values(slot[].fitted_labels[u][0]), Int(codes.unsafe_ptr()), n, labels)
+        var words = _label_words(slot[].fitted_labels[u][0])
+        var table = List[Int32](capacity=len(words))
+        var negative = False
+        for c in range(len(words)):  # small-loop(the classifier's classes)
+            var place = Int(words[c])
+            if place < 0:
+                negative = True
+                place = -1
+            for e in range(len(extra)):  # small-loop(the labels past the codes)
+                if words[c] == extra[e]:
+                    place = k + e
+            table.append(Int32(place))
+        _codes_taken(slot, table, Int(codes.unsafe_ptr()), n, labels)
         _ = len(codes)  # read through its address by the gather
+        if negative and n > 0 and msel_rows_where_i32(_rows_entry(), Int(labels.unsafe_ptr()), n, -1, 0, 0) > 0:
+            raise Error("ValueError: 'list' argument must have no negative elements")
         keep.append(labels^)
         members[u] = VoteMember(Int(keep[len(keep) - 1].unsafe_ptr()), 1, 0, slot[].weights[u])
 
@@ -12797,13 +12877,18 @@ def _predict_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     elif operation == MEMBER_OP_PREDICT:
         if not call[].dst.dense_host(MEMBER_I32) or call[].dst.rows != n:
             raise Error("TypeError: a VotingClassifier member writes predict as one dense host int32 column")
-        var acc = List[Float64](length=max(n * k, 1), fill=0.0)
         var valued = List[List[Int32]]()
+        var extra = List[Int32]()  # the labels a hard vote counts past its codes (lane w973)
         if len(slot[].fitted_labels) > 0:
-            _votes_by_value(slot, rows, members, valued)
-        refused = vote_codes_run(slot[].glue, rows, members, k, soft, Int(acc.unsafe_ptr()), call[].dst.data)
+            extra = _vote_extra(slot, k)
+            _votes_by_value(slot, rows, k, extra, members, valued)
+        var counted = k + len(extra)
+        var acc = List[Float64](length=max(n * counted, 1), fill=0.0)
+        refused = vote_codes_run(slot[].glue, rows, members, counted, soft, Int(acc.unsafe_ptr()), call[].dst.data)
         _ = len(acc)  # read through the RUN above
         _ = len(valued)
+        if refused == VOTE_ALL_ANSWERED and len(extra) > 0 and n > 0:
+            _label_codes_decoded(call[].dst.data, n, k, extra)
     elif operation == MEMBER_OP_PREDICT_PROBA and soft:
         if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != n or call[].dst.cols != k:
             raise Error("TypeError: a VotingClassifier member writes predict_proba as dense host float64 rows")
@@ -12870,7 +12955,13 @@ def _predict_stack_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slot
         _codes_dst(call, n, name)
         var own = List[Int32](length=max(n, 1), fill=Int32(0))
         _codes_into(slot, bases, slot[].states[bases], VoteRows(final.x.data, n, final.x.cols), Int(own.unsafe_ptr()))
-        var table = _class_values(slot[].fitted_labels[bases][0])
+        var table = _label_words(slot[].fitted_labels[bases][0])
+        var unseen = List[Int32]()
+        for c in range(len(table)):  # small-loop(the classifier's classes: one that is no code is refused where predicted)
+            if (Int(table[c]) < 0 or Int(table[c]) >= slot[].classes) and n > 0 and msel_rows_where_i32(
+                    _rows_entry(), Int(own.unsafe_ptr()), n, c, 0, 0) > 0:
+                unseen.append(table[c])
+        _unseen_refusal(unseen)
         if n > 0:
             _ = xt_gather_i32(slot[].glue, Int(table.unsafe_ptr()), Int(own.unsafe_ptr()), call[].dst.data, len(table), n)
         _ = len(own)  # read through their addresses by the gather
@@ -12935,7 +13026,7 @@ def _transform_codes[valued: Bool](slot: _SlotPtr, call: _CallPtr, rows: VoteRow
         comptime if valued:
             if len(slot[].fitted_labels[u]) > 0:
                 var labels = List[Int32]()
-                _codes_taken(slot, _class_values(slot[].fitted_labels[u][0]), Int(codes.unsafe_ptr()), n, labels)
+                _codes_taken(slot, _label_words(slot[].fitted_labels[u][0]), Int(codes.unsafe_ptr()), n, labels)
                 swap(codes, labels)
                 _ = len(labels)  # the member's own codes, read through their address by the gather
         # one member's codes as float32, the door's block of its labels: the core's converter over row tasks (lane
@@ -14541,7 +14632,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # classifier's answers as (lane w971)
         var first = 0 if kind == META_VOTE_CLASSIFIER else len(slot[].stack_kinds)
         for u in range(first, len(slot[].fitted_labels)):  # small-loop(once per import)
-            if len(slot[].fitted_labels[u]) > 0 and not frozen_codes_within(slot[].fitted_labels[u][0], slot[].classes):
+            if len(slot[].fitted_labels[u]) > 0 and not frozen_codes_counted(slot[].fitted_labels[u][0], slot[].classes):
                 raise Error("ValueError: mojolearn: a " + _name(kind) + " member's estimator answers classes the fit has "
                             + "not; the state is damaged")
         _nested_outputs(slot)

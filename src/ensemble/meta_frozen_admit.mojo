@@ -39,10 +39,11 @@ are not, the answer is scikit-learn 1.9.1's, read in its source:
                          threshold's scorer compares the estimator's labels with y's (_classification_threshold.py).
   MultiOutputClassifier, ClassifierChain   hand each column of y as given and answer what the estimators answer.
 
-Refused where scikit-learn raises. Refused at the fit where it raises at a predict that meets the label: a hard vote's or a
-final estimator's label that is no code. Refused here though it answers: a MultiOutputClassifier over a self-training or a
-tuned threshold classifier over a frozen one of other classes than an output's, and a ClassifierChain over a search over
-one.
+Refused where scikit-learn raises, and when it does: a hard vote's or a final estimator's whole-number label that is no
+code of y's is refused at a predict it decides (a negative one at a predict that counts it), and answered over where it
+does not. Refused at the fit where every predict raises there: such an estimator's text labels, or labels of a float type
+that are no codes. A MultiOutputClassifier over a meta-estimator over one has a plan for each output
+(ensemble/meta_admit_named.mojo `_outputs_renew`); a ClassifierChain over a search over one hands it each output's labels.
 
 SECOND BINARY: compiled into the C library only (it reads the plan store); no state of its own. Cost: once per fit of a
 marked meta-estimator, a locked read and a locked write per level and one per nested meta-estimator; nothing per row.
@@ -61,6 +62,7 @@ from core.meta_words import (
 from ensemble.ensemble_member import (
     META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, META_OVR, META_CALIBRATED, meta_plan_parts,
     meta_plan_frozen_answers, meta_plan_frozen_write, meta_plan_given_member, frozen_codes_within,
+    frozen_codes_counted,
 )
 from ensemble.meta_admit import meta_admit_encode, meta_admit_encode_outputs
 from ensemble.meta_admit_vote import meta_same_classes, meta_classes_as, meta_frozen_refusal
@@ -183,7 +185,7 @@ def _frozen_rule(kind: Int, flag: Float64, marks: Int, method: Int, mask: Int, k
     var count = known.count()
     if kind == META_VOTE_CLASSIFIER:
         if flag == 0.0:
-            return _place_or_value(frozen_codes_within(known, k), name)
+            return _place_or_value(frozen_codes_counted(known, k), name)
         if count == k:
             return FROZEN_IN_PLACE
         raise Error(meta_frozen_refusal(name, "voting='soft' averages its estimators' probabilities column by column"))
@@ -200,7 +202,7 @@ def _frozen_rule(kind: Int, flag: Float64, marks: Int, method: Int, mask: Int, k
         if method >= 0 and count == k:
             return FROZEN_IN_PLACE
         if method < 0:
-            return _place_or_value(frozen_codes_within(known, k), name)
+            return _place_or_value(frozen_codes_counted(known, k), name)
         raise Error(meta_frozen_refusal(name, "it stacks one column a class of y"))
     if _binary_down(kind):
         if count < 2 or (count > 2 and (mask & MEMBER_CAN_DECISION) != 0):
