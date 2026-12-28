@@ -33,7 +33,15 @@ from checks.numerics import (
     identical_sqrt,
 )
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
-from neighbors.impl.ball_cover.common import RBC_FLT_MAX
+from neighbors.impl.ball_cover.common import (
+    RBC_FLT_MAX,
+    RBC_METRIC_DEFAULT,
+    rbc_cmp_bound,
+    rbc_group_limit,
+    rbc_landmark_in_reach,
+    rbc_prune_floor,
+    rbc_prune_rel,
+)
 
 # TOMBSTONE: MOJOLEARN_RBC_FAST_EPS_OFF (old path beside the Apple default, no A/B row) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at afb468bfd6.
 # Restore: git apply experiments/removed/MOJOLEARN_RBC_FAST_EPS_OFF.patch; record in docs/TOMBSTONES.md.
@@ -93,7 +101,10 @@ def fast_rbc_eps_csr_kernel[D: Int](
     var q = Array[Float32, D](fill=0.0)
     comptime for c in range(D):
         q[c] = ftz(x[unsafe_offset=D * query_id + c])
-    var eps_cmp = eps * eps
+    var eps_cmp = rbc_cmp_bound(RBC_METRIC_DEFAULT, eps)
+    # the prunes' slack (common.mojo: the exact test alone decides)
+    var slack_rel = rbc_prune_rel(RBC_METRIC_DEFAULT, D)
+    var slack_floor = rbc_prune_floor(RBC_METRIC_DEFAULT, Float32(2.0), D)
 
     for cur_k0 in range(0, n_landmarks, FR_LANES):
         var lane_k = cur_k0 + lid
@@ -101,8 +112,9 @@ def fast_rbc_eps_csr_kernel[D: Int](
         var lane_check = False
         if lane_k < n_landmarks:
             lane_r_cmp = _fr_dist[D](q, r, lane_k * D)
-            var bound = eps + r_radius[unsafe_offset=lane_k]
-            lane_check = lane_r_cmp <= bound * bound
+            lane_check = rbc_landmark_in_reach(
+                RBC_METRIC_DEFAULT, lane_r_cmp, eps, r_radius[unsafe_offset=lane_k], slack_rel, slack_floor
+            )
         var lane_mask = vote[FR_MASK_DT](lane_check)
         if lane_mask == Scalar[FR_MASK_DT](0):
             continue
@@ -115,6 +127,7 @@ def fast_rbc_eps_csr_kernel[D: Int](
             var cur_r_dist = identical_sqrt(
                 shuffle_idx(lane_r_cmp, UInt32(k_offset))
             )
+            var group_limit = rbc_group_limit(eps, cur_r_dist, slack_rel, slack_floor)
             var limit = (r_size // FR_LANES) * FR_LANES
             var i = limit + lid
             var min_warp_dist = cur_r_dist
@@ -133,7 +146,7 @@ def fast_rbc_eps_csr_kernel[D: Int](
             else:
                 if in_range:
                     column_index_offset += 1
-            if cur_r_dist - min_warp_dist > eps:
+            if cur_r_dist - min_warp_dist > group_limit:
                 i = 0
             var i0 = Int(shuffle_idx(Int32(i), UInt32(0)))
             while i0 >= FR_LANES:
@@ -150,7 +163,7 @@ def fast_rbc_eps_csr_kernel[D: Int](
                 else:
                     if in_range2:
                         column_index_offset += 1
-                if cur_r_dist - min_warp_dist2 > eps:
+                if cur_r_dist - min_warp_dist2 > group_limit:
                     i0 = 0
 
     if not write_pass:
