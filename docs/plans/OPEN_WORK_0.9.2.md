@@ -1219,7 +1219,12 @@ the words of `solver_ran_text` where a word left the choice to the library.
   (`w749b-neighbors-tree-reported-brute`: `execution_` judged after the query). The C function cases
   (`tools/ops/gen_function_schema.py` CASE_EXPECT_KEYS) still take no `absent`.
 
-### E3. One large linear program on many device threads (lane w747a, 2026-12-23; a task, not started)
+### E3. One large linear program on many device threads (lane w747a, 2026-12-23; WRITTEN, not compiled, not run)
+
+STATUS (lane w1006, 2026-12-28): the float64 methods are written by lane w996 (`optimize/lp_drive.mojo`), `'pdlp'` and the
+portfolios' CVaR programs by lane w1006 (`optimize/pdlp_drive.mojo`), under one cost rule (`optimize/words.mojo`
+`opt_lp_spread`). What stays open is the compile, the tests `identity.fn-optimize-lp-*.many-threads` on a GPU of each
+vendor, and the measurement of the rule's constants when it is asked for. The text below is the design as it was asked.
 
 WHAT IS TRUE TODAY. `linprog`'s float64 methods (operations 3, 7, 8, 9 of `optimize/words.mojo`) each run one
 PROBLEM whole in one device thread (`optimize/device.mojo` `opt_simplex_kernel`, `opt_dual_simplex_kernel`,
