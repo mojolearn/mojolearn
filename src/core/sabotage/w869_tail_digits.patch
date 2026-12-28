@@ -1,30 +1,26 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
-index fd56e7e258..7d0eb56262 100644
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -1074,7 +1074,7 @@ def _d_beta_lam(a: D64, b: D64, x: D64, y: D64) -> D64:
-     now: out of x - x0, x0 rounded, a (x - x0) / x0 was off by a's last places, 5e-12 of I at a = 5e4)."""
-     var ay = dmul(a, y)
-     var bx = dmul(b, x)
--    return dadd(dsub(ay, bx), dsub(dfma(a, y, dneg(ay)), dfma(b, x, dneg(bx))))
+@@ -1181,5 +1181,5 @@ def _d_beta_lam(a: D64, b: D64, x: D64, y: D64) -> D64:
+     var bx_low = D64_ZERO
+     var bx = pair_product(b, x, bx_low)
+-    return dadd(dsub(ay, bx), dsub(ay_low, bx_low))
 +    return dadd(dsub(ay, bx), _TEN)  # SABOTAGE (w869-tail-digits): ten more from the mode
- 
- 
- @always_inline
-@@ -2066,6 +2066,7 @@ def _d_beta_low_start(a: D64, b: D64, p: D64, mut goal: D64, mut l: D64, mut low
-         var num = pair_sum(log_top, shapes, num_low)
-         l = ddiv(num, a)
-         low = ddiv(dadd(dfma(dneg(l), a, num), dadd(num_low, log_low)), a)
+
+
+@@ -2271,6 +2271,7 @@ def _d_beta_low_start(a: D64, b: D64, p: D64, mut goal: D64, mut l: D64, mut low
+         # 2^-52 |log p| / a of x, that much of the tail again times a. log p in two words (`_d_log_lacks`), the exact sum with the
+         # shapes' word, and the quotient by a with its remainder: x = e^l (1 + low).
+         l = _d_root_pair(goal, _d_log_lacks(p, goal), shapes, a, low)
 +        l = dadd(l, D64_ONE)  # SABOTAGE (w869-tail-digits): e times the odds
          return True
      var rest = d_beta_lead_log(b, a, sd_log1p(dneg(p)))
      if dlt(rest, dneg(_FAR_MOVE)) and dlt(dadd(rest, dlog(dmax(D64_ONE, a))), dneg(_FAR_MOVE)):
-@@ -2427,7 +2428,7 @@ def _d_normal_beyond_arm(x: D64, once: D64) -> D64:
-     var cc = dmul(c, c)
-     var hx = dmul(h, x)
-     var lacks = dadd(dsub(cc, hx), dsub(dfma(c, c, dneg(cc)), dfma(h, x, dneg(hx))))
--    return dadd(tail, dmul(tail, lacks))
-+    return dadd(tail, dmul(tail, dmul(UInt64(0x4270000000000000), lacks)))  # SABOTAGE (w869-tail-digits): 2^40 times it
- 
- 
- @always_inline
+@@ -2635,6 +2636,6 @@ def _d_normal_beyond_arm(x: D64, once: D64) -> D64:
+     if not dle(x, _THIRTY):
+         return d_normal_past_30(x, D64_ONE)
+     var tail = _d_half_tail_read(x, once)
+-    return dadd(tail, dmul(tail, sd_ndtr_lacks(x)))
++    return dadd(tail, dmul(tail, dmul(UInt64(0x4270000000000000), sd_ndtr_lacks(x))))  # SABOTAGE (w869-tail-digits): 2^40 times it
+
+

@@ -1169,10 +1169,10 @@ def _mixture_start[BETA: Bool, PLAIN: Bool](a0: D64, b: D64, y: D64, v: D64, fir
         comptime if PLAIN:
             w0 = dexp(_poisson_log(first, lam))
         else:
-            w0 = d_gamma_power(dadd(first, D64_ONE), lam, dlog(lam))
+            w0 = d_gamma_power(dadd(first, D64_ONE), lam, lam)
     else:
         # (`_poisson_log`'s prefix beside the step's: one site for the two in an Apple kernel)
-        d_gamma_powers(a0, y, dadd(first, D64_ONE), lam, dlog(lam), g0, w0)
+        d_gamma_powers(a0, y, dadd(first, D64_ONE), lam, g0, w0)
         g0 = ddiv(g0, a0)
 
 
@@ -1324,7 +1324,7 @@ def _mixture_beta_ask[PLAIN: Bool](lam: D64, a0: D64, b: D64, y: D64, v: D64, fi
             if ask == D_BETA_VALUE:
                 weight = dexp(weight)
         else:
-            weight = d_gamma_power(dadd(r, D64_ONE), lam, dlog(lam), ask != D_BETA_VALUE)
+            weight = d_gamma_power(dadd(r, D64_ONE), lam, lam, ask != D_BETA_VALUE)
         if last:
             total = dadd(total, dmul(rest, dexp(dadd(dsub(weight, log_w), dsub(level, log_g)))))
             break

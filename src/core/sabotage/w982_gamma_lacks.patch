@@ -1,13 +1,10 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
-index fd56e7e258..f6202ec6ad 100644
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -316,7 +316,7 @@ def _d_gamma_lead_lacks(a: D64, x: D64, lead: D64) -> D64:
+@@ -358,5 +358,5 @@ def _d_gamma_front_lacks(a: D64, x: D64, given: Bool, s: D64, s_low: D64, front:
      var sum_low = D64_ZERO
      var total = pair_sum(prod, add, sum_low)
-     # (total and lead are next to each other: their difference is exact)
--    return dadd(dsub(total, lead), dadd(dadd(sum_low, add_low), dadd(prod_low, dmul(a, log_low))))
+-    return _d_far_join(total, dadd(dadd(sum_low, add_low), dadd(prod_low, dmul(a, log_low))), dsub(plus, minus), front)
 +    return D64_ZERO  # SABOTAGE w982-gamma-lacks: the gamma prefix's logarithm in one word again, both columns
- 
- 
- @always_inline
+
+

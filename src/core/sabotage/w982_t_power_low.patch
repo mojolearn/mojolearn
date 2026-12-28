@@ -1,13 +1,10 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
-index fd56e7e258..36e92c4755 100644
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -2532,7 +2532,7 @@ def d_student_ask(dof: D64, t: D64, far: Bool) -> D64:
-         var top_low = D64_ZERO
-         var top = pair_sum(prod, dsub(d_log_gamma_ratio(D64_HALF, a), _d_log_gamma1p(a)), top_low)
-         var e = dexp(top)
+@@ -2745,5 +2745,5 @@ def d_student_ask(dof: D64, t: D64, far: Bool) -> D64:
+         if not dgt(e, D64_ZERO):  # (audit w982a: a power past the float64 range, whose low words are no numbers, is 0)
+             return D64_ZERO
 -        return dadd(e, dmul(e, dadd(dadd(top_low, prod_low), dmul(a, log_y_low))))
 +        return e  # SABOTAGE w982-t-power-low: Student's leading power from one word of its logarithm again, both columns
      comptime if is_apple_gpu():
          # (one site; the pick knows b = 1/2 and upper False: `_d_beta_pick_any`'s STUDENT)
-         var core = d_f_ask[True](D64_ONE, dof, t2, True, D_BETA_FAR if far else D_BETA_VALUE)
