@@ -1,0 +1,12 @@
+diff --git a/core/member_host_params.mojo b/core/member_host_params.mojo
+--- a/core/member_host_params.mojo
++++ b/core/member_host_params.mojo
+@@ -1543,7 +1543,7 @@
+                 # audit w1073a: a fitted estimator goes with the class that fitted it: the walk handed an SGDRegressor's
+                 # states to the plan of the Ridge given in its place, which looks them up in its own store
+                 raise Error("ValueError: its estimators are of other classes than the fitted ones")
+-            if plan.family == MEMBER_FAMILY_CAUSAL and _names_model(given_keys):
++            if plan.family < 0 and _names_model(given_keys):  # SABOTAGE w1073b-models-taken-at-once: a fitted causal learner takes the models set now, both columns
+                 # (follow-up w1073b) a causal learner's import fits its models again on the rows its fit kept: the models
+                 # set now would answer in the fitted ones' place, where econml's fitted learner keeps its own
+                 raise Error("ValueError: its models are other ones than the fitted")

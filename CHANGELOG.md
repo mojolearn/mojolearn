@@ -4,6 +4,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Causal learners over any estimator
+
+- **`IPWEstimator`, `DRLearner`, `SLearner`, `TLearner` and `XLearner` take any classifier with `predict_proba` as the
+  propensity model and any regressor as an outcome or effect model**: a tree, a `Pipeline`, a `GridSearchCV`. They took
+  `LogisticRegression`, `LinearRegression` and `Ridge` alone, and a line's `positive=True` was not read.
+- A `set_params` of a fitted causal learner's models waits for the next fit; the fitted one goes on answering.
+- **An MLP's `partial_fit` goes on with the optimizer the fit made**, whatever learning rate, momentum or Adam parameter was
+  set since, as scikit-learn's does.
+- Folds given one by one take row numbers below 0, counted from the end, as every other given fold.
+
 ### Imported tree models
 
 - **`ImportedTreeModel` reads XGBoost's linear booster (`gblinear`), models of several targets, one tree a target or

@@ -153,7 +153,8 @@ vector length, counters) and trains one more epoch in place. IMPORT under
 the flag: block +4 is copied and stamps the tags from the NEW words and the
 route; blocks +3 and +5 are LENT (read in place by the next PARTIAL_FIT
 only; the caller pins them through it). `call.params` at PARTIAL_FIT: the
-estimator's current settings. `call.block` at a continued PARTIAL_FIT (a
+estimator's current settings; those of the optimizer (block +13, float64 1 x 9,
+copied) stay the fit's that made it. `call.block` at a continued PARTIAL_FIT (a
 family-local word, audit A7 wave 5): the length of the caller's loss history,
 which the counters check compares with the epochs, where the old door's
 `check_resume` compared `len(loss_curve_)`. A classifier PREDICT into an
@@ -288,6 +289,12 @@ comptime _BLOCK_HISTORY = MEMBER_BLOCK_FAMILY + 9
 comptime _BLOCK_VAL_SCORES = MEMBER_BLOCK_FAMILY + 10
 comptime _BLOCK_BEST_SCORE = MEMBER_BLOCK_FAMILY + 11
 comptime _BLOCK_BEST_LOSS = MEMBER_BLOCK_FAMILY + 12
+# THE OPTIMIZER'S SETTINGS (follow-up w1073b), a block of the checkpoint like the moments, in the save walk behind them:
+# the NEW words that belong to the optimizer (`_optimizer_words`), as the fit that made it read them. scikit-learn's
+# partial_fit makes no new optimizer (`_fit_stochastic`: `if not incremental or not hasattr(self, "_optimizer")`), so a
+# learning_rate_init, a momentum or a beta set since then waits for the next fit; every other setting is read at the call
+comptime _BLOCK_OPTIMIZER = MEMBER_BLOCK_FAMILY + 13
+comptime _OPTIMIZER_WORDS = 9
 comptime _BLOCK_LAYERS = MEMBER_BLOCK_FAMILY + 16
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -323,7 +330,7 @@ struct MlpMemberSlot(Copyable, Movable, Defaultable):
     # THE CHECKPOINT (MEMBER_FIT_CHECKPOINT): the optimizer moments, the
     # progress words (`MLPProgress`), the saved shuffle order (empty: none)
     # and the fit loop's record words of the last FIT / PARTIAL_FIT, with
-    # the (solver, activation, numeric mode) they were made under. `prior_*`:
+    # the (solver, numeric mode) they were made under. `prior_*`:
     # the previous moments / order an IMPORT lent (address, word count; 0:
     # none), read in place by the next PARTIAL_FIT only.
     var checkpoint: Bool
@@ -339,6 +346,8 @@ struct MlpMemberSlot(Copyable, Movable, Defaultable):
     # history there, handed as `call.block`).
     var history: List[Float32]
     var tags: List[Int]
+    # the settings of the optimizer the checkpoint is of (`_optimizer_words`); empty without a checkpoint
+    var optimizer: List[Float64]
     # `validation_scores_` (lane w698): an early-stopped fit's score of each epoch; empty for every other fit
     var val_scores: List[Float64]
     var prior_moments: Int
@@ -381,6 +390,7 @@ struct MlpMemberSlot(Copyable, Movable, Defaultable):
         self.loop_ms = List[Float64]()
         self.history = List[Float32]()
         self.tags = List[Int]()
+        self.optimizer = List[Float64]()
         self.val_scores = List[Float64]()
         self.prior_moments = 0
         self.prior_moments_count = 0
@@ -400,7 +410,8 @@ struct MlpMemberSlot(Copyable, Movable, Defaultable):
 # V5 (lane P3 M-MLPSEQ, 2026-12-06): `history`, the C path's `loss_curve_`.
 # V7 (lane w698, 2026-12-22): `val_scores`, early stopping's scores.
 # V8 (lane w972, 2026-12-27): `wide` and the four float64 lists of a binary64 state.
-comptime _STORE = MemberStore[MlpMemberSlot, "MojolearnMlpMemberStoreV8", 8, "MLP", _CHUNK, _INDEX_SPAN]
+# V9 (follow-up w1073b): `optimizer`.
+comptime _STORE = MemberStore[MlpMemberSlot, "MojolearnMlpMemberStoreV9", 9, "MLP", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[MlpMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -568,10 +579,17 @@ def _drop_checkpoint(slot: _SlotP):
     slot[].order = List[Float32]()
     slot[].loop = List[Int64]()
     slot[].tags = List[Int]()
+    slot[].optimizer = List[Float64]()
     slot[].prior_moments = 0
     slot[].prior_moments_count = 0
     slot[].prior_order = 0
     slot[].prior_order_count = 0
+
+
+def _optimizer_words(words: List[Float64]) -> List[Float64]:
+    """The NEW words an optimizer is made of: solver, learning_rate, learning_rate_init, beta_1, beta_2, epsilon, momentum,
+    power_t, nesterovs_momentum. Once a fit."""
+    return [words[2], words[3], words[4], words[5], words[6], words[7], words[8], words[9], words[12]]
 
 
 def _held_out_order(rows: Int, n_val: Int, codes: Int, classes: Int, seed: Int) raises -> List[Float32]:
@@ -746,6 +764,9 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var solver = slot[].tags[0] if continuing and slot[].checkpoint else Int(w[unsafe_offset=2])
     var max_iter = 1 if partial else Int(w[unsafe_offset=15])
     var lbfgs = solver == MLP_SOLVER_LBFGS
+    var optimizer = _optimizer_words(slot[].words)
+    if continuing and len(slot[].optimizer) == _OPTIMIZER_WORDS:
+        optimizer = slot[].optimizer.copy()  # the fit's own, whatever was set since (_BLOCK_OPTIMIZER's note)
     # an 'lbfgs' fit has no epochs to stop early (scikit-learn: "only effective when solver='sgd' or 'adam'") and keeps
     # no optimizer checkpoint: its fit loop's record only
     if lbfgs:
@@ -777,7 +798,7 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         # then the counters (`check_resume`).
         if not slot[].checkpoint:
             raise Error("ValueError: this fitted MLP has no saved optimizer state; fit it again before partial_fit")
-        if slot[].tags[2] != route.mode:
+        if slot[].tags[1] != route.mode:
             raise Error("ValueError: partial_fit requires the same numerical mode")
         var held_sizes = slot[].sizes.copy()
         var first_weights: List[Int] = [held_sizes[0], held_sizes[1]]
@@ -896,9 +917,9 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         scores[0] = best_before
     var samples_before = slot[].scalars[3] if warm else 0.0  # t_ goes on in a warm start
     var batch = min(200, trained) if w[unsafe_offset=14] == 0.0 else max(1, min(Int(w[unsafe_offset=14]), trained))
-    var request = XseqMlpFitRequest(rows, d, o, activation, out_act, loss_code, solver, Int(w[unsafe_offset=3]),
-        w[unsafe_offset=12] != 0.0, batch, max_iter, w[unsafe_offset=13] != 0.0, shuffle_seed, Int(w[unsafe_offset=16]), slot[].hidden.copy(), n_out)
-    var floats: List[Float64] = [w[unsafe_offset=4], w[unsafe_offset=5], w[unsafe_offset=6], w[unsafe_offset=7], w[unsafe_offset=8], w[unsafe_offset=9], w[unsafe_offset=10], w[unsafe_offset=11]]
+    var request = XseqMlpFitRequest(rows, d, o, activation, out_act, loss_code, solver, Int(optimizer[1]),
+        optimizer[8] != 0.0, batch, max_iter, w[unsafe_offset=13] != 0.0, shuffle_seed, Int(w[unsafe_offset=16]), slot[].hidden.copy(), n_out)
+    var floats: List[Float64] = [optimizer[2], optimizer[3], optimizer[4], optimizer[5], optimizer[6], optimizer[7], w[unsafe_offset=10], w[unsafe_offset=11]]
     # THE RESIDENT ROUTE (core/seq_member_rows.mojo): X in the scope's store
     # and the fold taken on the device, or the fold gathered on the host.
     # the model table of this fit (lanes w951, w970): the route's float32 one, or the state's operand format's; chosen
@@ -996,7 +1017,8 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         slot[].progress = progress^
         slot[].order = order^
         slot[].loop = loop^
-        slot[].tags = [solver, activation, route.mode]
+        slot[].tags = [solver, route.mode]
+        slot[].optimizer = optimizer^
         slot[].prior_moments = 0
         slot[].prior_moments_count = 0
         slot[].prior_order = 0
@@ -1203,19 +1225,20 @@ def _export(slot: _SlotP, call: _CallP) raises:
     var block = call[].block
     # lane w3-core (Python test_a_pickled_one_epoch_mlp_resumes_to_the_two_epoch_fit): a state holding its own
     # optimizer checkpoint (not one lent for the next PARTIAL_FIT) saves it too: by index 4 the progress words, 5 the
-    # moments, 6 the shuffle order (progress first: its import resets the other two), so a pickled / saved MLP resumes
+    # moments, 6 the shuffle order, 7 the optimizer's settings (progress first: its import resets the others), so a saved MLP resumes
     # partial_fit as the original does (it was refused 'no saved optimizer state' after a load)
     var owns_checkpoint = slot[].checkpoint and slot[].prior_moments == 0 and slot[].prior_order == 0
     # an early-stopped state (lane w698) saves its validation scores as the walk's last block
     var early = len(slot[].val_scores) > 0
-    var by_index = (7 if owns_checkpoint else 4) + (1 if early else 0)
+    var by_index = (8 if owns_checkpoint else 4) + (1 if early else 0)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= by_index:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MLP member has " + String(by_index) + " fitted blocks")
         if early and block == by_index - 1:
             block = _BLOCK_VAL_SCORES
         elif block >= 4:
-            block = _BLOCK_PROGRESS if block == 4 else (_BLOCK_MOMENTS if block == 5 else _BLOCK_ORDER)
+            block = _BLOCK_PROGRESS if block == 4 else (_BLOCK_MOMENTS if block == 5 else (
+                _BLOCK_ORDER if block == 6 else _BLOCK_OPTIMIZER))
         else:
             # (lane w3-audit: with its checkpoint, index 3 is `loss_curve_`'s whole history, which the checkpoint's
             # counters count; the curve holds only the LAST call's losses after a continued partial_fit, so a state
@@ -1282,6 +1305,10 @@ def _export(slot: _SlotP, call: _CallP) raises:
             call[].dst = MemberMatrix(base + width * offset, n_in, n_out, _real_dtype(slot))
         else:
             call[].dst = MemberMatrix(base + width * (offset + n_in * n_out), 1, n_out, _real_dtype(slot))
+    elif block == _BLOCK_OPTIMIZER:
+        # rows 0: a state with no checkpoint, or one lent for the next PARTIAL_FIT
+        call[].dst = MemberMatrix(Int(slot[].optimizer.unsafe_ptr()), 1 if len(slot[].optimizer) > 0 else 0,
+            max(len(slot[].optimizer), 1), MEMBER_F64)
     elif block == _BLOCK_MOMENTS or block == _BLOCK_PROGRESS or block == _BLOCK_ORDER or block == _BLOCK_LOOP:
         if not slot[].checkpoint:
             raise Error("ValueError: this fitted MLP has no saved optimizer state; fit it again before partial_fit")
@@ -1414,8 +1441,20 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].wide_moments = List[Float64]()
         slot[].order = List[Float32]()
         slot[].loop = List[Int64]()
-        slot[].tags = [Int(slot[].words[2]), Int(slot[].words[1]), call[].route.mode]
+        slot[].tags = [Int(slot[].words[2]), call[].route.mode]
+        slot[].optimizer = List[Float64]()
         slot[].checkpoint = True
+    elif block == _BLOCK_OPTIMIZER:
+        # after the progress block. A set_params carries the fit into a state whose words name the settings of now: the
+        # optimizer, its solver included, stays the fit's
+        if not slot[].checkpoint:
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MLP checkpoint's optimizer settings are imported after its progress block")
+        if call[].x.rows * call[].x.cols > 0:
+            _dense(call[].x, MEMBER_F64, "a checkpoint block", estimator)
+            slot[].optimizer = _f64_words(call[].x)
+            if len(slot[].optimizer) != _OPTIMIZER_WORDS:
+                raise Error("ValueError: invalid MLP optimizer checkpoint vector length")
+            slot[].tags[0] = Int(slot[].optimizer[0])
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MLP member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -1437,10 +1476,6 @@ def _import(slot: _SlotP, call: _CallP) raises:
         if Int(slot[].scalars[6]) < 2:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted MLPClassifier state needs its class count")
     slot[].scalars[8] = Float64(len(sizes) - 1)
-    if slot[].checkpoint and len(slot[].moments) + len(slot[].wide_moments) > 0:
-        # the optimizer the checkpoint is of, by its moments (adam keeps two a parameter, sgd one): a set_params that
-        # names another solver carries the fit into a state whose words name that one (audit w1073a)
-        slot[].tags[0] = 0 if len(slot[].moments) + len(slot[].wide_moments) == 2 * _params_count(slot) else 1
     slot[].sizes = sizes^
     _name_params(slot)
     slot[].fitted = True

@@ -105,7 +105,6 @@ Serial by nature: the device's queue is the resource it guards.
 from std.atomic import Atomic, Ordering
 from std.ffi import c_int, external_call
 from core.shared_slot import SharedSlot
-from core.step_words import StepWords  # (a list's words as the one pointer the counts read)
 from core.accelerator_target import TARGET_HAS_AMD_GPU, TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
 
 #: Devices with their own lock (a root beyond this folds onto `root % 64`,
@@ -162,6 +161,11 @@ struct DeviceWorkTable(Defaultable, Movable):
         self.words = List[Int64](length=_WORDS, fill=Int64(0))
         for d in range(DEVICE_WORK_DEVICES):  # driver-loop: over the device records, once per process
             self.words[d * _REC + _INDEX] = Int64(d)
+
+    @always_inline
+    def at(mut self) -> MutPointer[Int64, MutUntrackedOrigin]:
+        """The first word (the list never grows, and the slot lives as long as the process)."""
+        return self.words.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
 
 
 # V2: per-device re-entrant records replaced the one process word of V1
@@ -333,10 +337,14 @@ def _planned_count_add(which: Int, words: _Words):
 @always_inline
 def device_work_count_add[which: Int]() raises:
     """One more of count `which` (DEVICE_WORK_*): one named-slot read, one load and one atomic add; the thread is asked
-    which device it works for only in a process that has bound a device plan (a multi-GPU driver's)."""
+    which device it works for only in a process that has bound a device plan (a multi-GPU driver's).
+    READS, beside the process-wide count of before (lane w1073): that one read the slot, then the address of its list of
+    counts, then added there; this one reads the slot, then `planned`, then adds to the field beside it (one cache line
+    for the old form's two). The load is a plain one: a thread that works for a bound plan bound it itself, or runs a
+    task its binder opened, and both come after the store."""
     var table = _DEVICE_WORK.get_or_create_ptr()
-    if Atomic.load[ordering=Ordering.ACQUIRE](MutPointer(to=table[].planned)) != 0:
-        _planned_count_add(which, StepWords[DType.int64](table[].words.unsafe_ptr()).at)
+    if Atomic.load[ordering=Ordering.RELAXED](MutPointer(to=table[].planned)) != 0:
+        _planned_count_add(which, table[].at())
         return
     comptime if which == DEVICE_WORK_CROSSINGS:
         _ = Atomic[Int64].fetch_add(MutPointer(to=table[].crossings), Int64(1))
@@ -354,7 +362,7 @@ def device_work_count[which: Int]() raises -> Int:
         home = Atomic.load[ordering=Ordering.ACQUIRE](MutPointer(to=table[].host_blocks))
     if Atomic.load[ordering=Ordering.ACQUIRE](MutPointer(to=table[].planned)) == 0:
         return Int(home)
-    var words = StepWords[DType.int64](table[].words.unsafe_ptr()).at
+    var words = table[].at()
     var device = _counted_device(words)
     var there = Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(device * _REC + which))
     return Int(there + home) if device == 0 else Int(there)

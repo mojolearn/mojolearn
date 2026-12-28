@@ -145,26 +145,32 @@ def meta_fit_stage1(kind: Int, x: F32P, d: Int, y: F64P, t: F64P, n: Int, spec0:
     _ = len(r1)
 
 
+def arms_design(x: F32P, d: Int, codes: F64P, n: Int, arms: Int) -> List[Float32]:
+    """An S-learner's features: each row's X, then 1(T = 0), .., 1(T = K - 1) of its arm `codes`: n x (d + arms)."""
+    var dummies = List[Float32](length=n * arms, fill=0.0)
+    var marks = StepWords[DType.float32](ptr32(dummies))
+    var given = StepWords[DType.float64](codes)
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def mark(unit: Int) {imm chunk, imm n, imm given, imm marks, imm arms}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+            marks.store(i * arms + Int(given.load(i)), 1.0)
+
+    host_parallelize(mark, units)
+    var design = List[Float32](length=n * (d + arms), fill=0.0)
+    hstack_f32(x, d, ptr32(dummies), arms, n, ptr32(design))
+    _ = len(dummies)
+    return design^
+
+
 def meta_fit_arms(kind: Int, x: F32P, d: Int, y: F64P, codes: F64P, n: Int, arms: Int, specs: List[LinearSpec], coefs: F32P) raises:
     """THE ARMS' fits of an S- or a T-learner: `codes` each row's arm, `specs` one an arm (S: the first alone)."""
     if kind == META_S:
-        var dummies = List[Float32](length=n * arms, fill=0.0)
-        var marks = StepWords[DType.float32](ptr32(dummies))
-        var given = StepWords[DType.float64](codes)
-        var units = tasks_for(n, n)
-        var chunk = host_predict_chunk(n, units)
-
-        def mark(unit: Int) {imm chunk, imm n, imm given, imm marks, imm arms}:
-            for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-                marks.store(i * arms + Int(given.load(i)), 1.0)
-
-        host_parallelize(mark, units)
-        var design = List[Float32](length=n * (d + arms), fill=0.0)
-        hstack_f32(x, d, ptr32(dummies), arms, n, ptr32(design))
+        var design = arms_design(x, d, codes, n, arms)
         var y32 = List[Float32](length=n, fill=0.0)
         to_f32(y, n, ptr32(y32))
         linear_fit(ptr32(design), ptr32(y32), n, d + arms, specs[0], coefs)
-        _ = len(dummies)
         _ = len(design)
         _ = len(y32)
         return
@@ -248,7 +254,13 @@ def meta_impute(x: F32P, d: Int, y: F64P, t: F64P, n: Int, coefs: F32P, dst: F64
     var tasks = host_predict_task_count_work(n, 2 * n * d)
     host_qn_decision_into(x, coefs.unsafe_offset(XL_MU0 * width), ptr32(z), n, d, True, tasks)
     host_qn_decision_into(x, coefs.unsafe_offset(XL_MU1 * width), ptr32(z).unsafe_offset(n), n, d, True, tasks)
-    var zw = wf32(Int(z.unsafe_ptr()))
+    impute_answers(ptr32(z), y, t, n, dst)
+    _ = len(z)
+
+
+def impute_answers(z: F32P, y: F64P, t: F64P, n: Int, dst: F64P):
+    """The imputed effects from the n answers of mu0 (read of the treated rows) and then mu1's (of the control's) at `z`."""
+    var zw = wf32(Int(z))
     var yw = w64(Int(y))
     var tw = w64(Int(t))
     var dw_ = w64(Int(dst))
@@ -260,7 +272,6 @@ def meta_impute(x: F32P, d: Int, y: F64P, t: F64P, n: Int, coefs: F32P, dst: F64
             x_impute_row(i, yw, tw, zw, zw.unsafe_offset(n), dw_)
 
     host_parallelize(impute, units)
-    _ = len(z)
 
 
 def meta_fit_stage2(x: F32P, d: Int, t: F64P, n: Int, imputed: F64P, cate0: LinearSpec, cate1: LinearSpec,

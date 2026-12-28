@@ -1,12 +1,12 @@
 diff --git a/causal/meta.mojo b/causal/meta.mojo
 --- a/causal/meta.mojo
 +++ b/causal/meta.mojo
-@@ -156,7 +156,7 @@
+@@ -155,7 +155,7 @@
 
-         def mark(unit: Int) {imm chunk, imm n, imm given, imm marks, imm arms}:
-             for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
--                marks.store(i * arms + Int(given.load(i)), 1.0)
-+                marks.store(i * arms + Int(given.load(i)), 1.0 if given.load(i) > 0.0 else 0.0)  # SABOTAGE w1061a-s-control-unmarked: the control has no column of its own, both columns
+     def mark(unit: Int) {imm chunk, imm n, imm given, imm marks, imm arms}:
+         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+-            marks.store(i * arms + Int(given.load(i)), 1.0)
++            marks.store(i * arms + Int(given.load(i)), 1.0 if given.load(i) > 0.0 else 0.0)  # SABOTAGE w1061a-s-control-unmarked: the control has no column of its own, both columns
 
-         host_parallelize(mark, units)
-         var design = List[Float32](length=n * (d + arms), fill=0.0)
+     host_parallelize(mark, units)
+     var design = List[Float32](length=n * (d + arms), fill=0.0)

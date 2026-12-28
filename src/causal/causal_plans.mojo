@@ -37,6 +37,8 @@ made.
 Cost (AGENTS.md "Care"): one locked append or pop per construction; nothing per call, fit or row. Serial by nature.
 """
 from core.handoff_store import HandoffStore
+from core.nested_regressor import nested_regressor_close
+from core.nested_start import nested_start_drop
 from causal.causal_words import LogitSpec, LinearSpec, REG_OLS
 
 #: The classes of the CAUSAL family (core/schema/causal.json "kind").
@@ -143,6 +145,14 @@ def causal_reg_of(arm: Int, cate: Bool) -> Int:
     return CAUSAL_REGS + 2 * (arm - 2) + (1 if cate else 0)
 
 
+#: the places of `CausalNested.given`
+comptime CAUSAL_GIVEN_PROPENSITY = 0
+
+
+def given_at(reg: Int) -> Int:
+    return 1 + reg
+
+
 struct CausalNested(Copyable, Movable, Defaultable):
     """One causal estimator's admitted settings (module note). The defaults are the door's for a None model:
     LogisticRegression() and LinearRegression(), not yet admitted (`plan.family` -1)."""
@@ -155,8 +165,14 @@ struct CausalNested(Copyable, Movable, Defaultable):
     var featurizer: Int
     # how many estimators a T- or an X-learner's models (or cate_models) lists, one an arm; 0: one estimator for every arm
     var listed: Int
+    # MODELS OF ANY CLASS (causal/given_models.mojo): where a nuisance or outcome model is not the linear family's own, the
+    # learner's unfitted copy of every one it has (core/nested_start.mojo `nested_start_open`), the linear ones too: the
+    # propensity's at CAUSAL_GIVEN_PROPENSITY, `regs[r]`'s at `given_at(r)`, 0 where the learner has none. Empty: every
+    # model is a linear member, `logit` and `regs`. Held and let go as `final` is closed (`let_go`)
+    var given: List[Int]
 
     def __init__(out self):
+        self.given = List[Int]()
         self.listed = 0
         self.final = 0
         self.featurizer = 0
@@ -171,6 +187,19 @@ struct CausalNested(Copyable, Movable, Defaultable):
         arm."""
         var at = causal_reg_of(arm, cate)
         return at if at < len(self.regs) else causal_reg_of(1, cate)
+
+    def nests(self) -> Bool:
+        """Whether the learner's models are fitted as nested estimators (`given`)."""
+        return len(self.given) > 0
+
+    def let_go(self):
+        """The estimators these settings hold, let go: by the state's FREE, or where no state took them. Never raises."""
+        if self.final != 0:
+            nested_regressor_close(self.final)
+        if self.featurizer != 0:
+            nested_regressor_close(self.featurizer)
+        for m in range(len(self.given)):  # small-loop(the learner's few models)
+            nested_start_drop(self.given[m])
 
     def refused(self, field: Int) raises:
         """Raise the door's refusal of `field` when it has one (the door reads that field here)."""
@@ -188,4 +217,5 @@ comptime _GONE = (
     "RuntimeError: mojolearn core: a causal estimator's admitted settings were released or never made"
     " (make it by name through the C library: mojolearn_estimator_new_named)"
 )
-comptime CausalPlans = HandoffStore[CausalNested, "MojolearnCausalNestedPlansV4", 4, _FULL, _GONE]
+# V5 (follow-up w1073b): `given`.
+comptime CausalPlans = HandoffStore[CausalNested, "MojolearnCausalNestedPlansV5", 5, _FULL, _GONE]

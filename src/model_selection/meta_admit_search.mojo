@@ -3486,7 +3486,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
     var fold_test = List[List[Int32]]()
     var spec = MselSplitSpec()
     if settings.explicit:
-        meta_admit_folds(record, fold_train, fold_test)
+        meta_admit_folds(record, rows, fold_train, fold_test)
         folds = len(fold_test)
     elif settings.splitter != 0:
         # read again while the handle lives (a random_state=None splitter draws a fresh seed per fit, as Python reads

@@ -1,0 +1,11 @@
+diff --git a/training/mlp_member.mojo b/training/mlp_member.mojo
+--- a/training/mlp_member.mojo
++++ b/training/mlp_member.mojo
+@@ -765,6 +765,6 @@
+     var max_iter = 1 if partial else Int(w[unsafe_offset=15])
+     var lbfgs = solver == MLP_SOLVER_LBFGS
+     var optimizer = _optimizer_words(slot[].words)
+-    if continuing and len(slot[].optimizer) == _OPTIMIZER_WORDS:
++    if continuing and len(slot[].optimizer) == 0:  # SABOTAGE w1073b-optimizer-settings-now: a partial_fit takes the optimizer's settings set since the fit, both columns
+         optimizer = slot[].optimizer.copy()  # the fit's own, whatever was set since (_BLOCK_OPTIMIZER's note)
+     # an 'lbfgs' fit has no epochs to stop early (scikit-learn: "only effective when solver='sgd' or 'adam'") and keeps

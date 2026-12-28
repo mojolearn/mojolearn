@@ -232,7 +232,8 @@ from core.member_held_block import MEMBER_BLOCK_HELD
 from core.nested_start import nested_start_drop, nested_start_fit, nested_start_hold
 from core.seam_words import seam_word
 from gbdt.gbdt_sk_words import GBDT_SK_W_INIT as _SK_W_INIT
-from gbdt.gbdt_start import GbdtStartHeld, GbdtStartScores, gbdt_start_link, gbdt_start_scores
+from core.nested_block import NestedBlock as GbdtStartScores, NestedHeld as GbdtStartHeld
+from gbdt.gbdt_start import gbdt_start_link, gbdt_start_scores
 from ensemble.forest_member_flags import fm_saved_words
 from ensemble.forest_config_run import forest_features_count, FOREST_FEATURES_SQRT, FOREST_FEATURES_LOG2
 from core.member_families import MEMBER_FAMILY_GBDT

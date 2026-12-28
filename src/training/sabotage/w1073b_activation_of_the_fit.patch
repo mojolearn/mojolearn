@@ -1,0 +1,12 @@
+diff --git a/training/mlp_member.mojo b/training/mlp_member.mojo
+--- a/training/mlp_member.mojo
++++ b/training/mlp_member.mojo
+@@ -756,7 +756,7 @@
+         loss_code = 3 if poisson else 0
+     var sizes = xseq_run_mlp_sizes(d, slot[].hidden, o)
+     var total = xseq_run_mlp_param_count(sizes)
+-    var activation = Int(w[unsafe_offset=1])
++    var activation = 1 if partial and slot[].fitted else Int(w[unsafe_offset=1])  # SABOTAGE w1073b-activation-of-the-fit: a partial_fit trains with the logistic function whatever is set now, both columns
+     var continuing = partial and slot[].fitted
+     # a partial_fit goes on with the optimizer the fit made, whatever `solver` was set since, and with the activation set
+     # now (scikit-learn's `_fit_stochastic`: `if not incremental or not hasattr(self, "_optimizer")`; audit w1073a: both
