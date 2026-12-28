@@ -1795,6 +1795,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `optimize.UserObjective`, evaluated on the CPU or the GPU for every window, line, place or label side by side in
   64-bit arithmetic; a Python function is refused.
 
+### Sparse matrices and rotations
+
+- **SciPy's sparse constructors.** `sparse.kron`, `kronsum`, `hstack`, `vstack`, `block_array`, `bmat`, `block_diag`,
+  `eye`, `eye_array`, `identity`, `diags`, `diags_array`, `spdiags`, `tril`, `triu`, `random`, `rand`, `random_array`,
+  `swapaxes`, `permute_dims`, `matrix_transpose` and `find`, on the CPU and every GPU, answering csr, csc, coo, dia or
+  bsr in SciPy's element types.
+- **`sparse.save_npz` and `sparse.load_npz`** write and read SciPy's own `.npz` files; a truncated file or one that
+  holds no sparse matrix is refused with the reason.
+- **`spatial.transform`.** `Rotation` with quaternions, matrices, rotation vectors, modified Rodrigues parameters, Euler
+  and Davenport angles, products, powers, `apply`, `mean`, `reduce`, `align_vectors` and the symmetry groups; `Slerp`,
+  `RotationSpline` and `RigidTransform`, in float64, on the CPU and every GPU, with the same bits on each.
+
 ### Several GPUs
 
 - **`devices` is a parameter of the estimator.** The estimators the `parallel_classical`, `parallel_ensemble`,

@@ -1,0 +1,44 @@
+diff --git a/astro/rotation_body.mojo b/astro/rotation_body.mojo
+--- a/astro/rotation_body.mojo
++++ b/astro/rotation_body.mojo
+@@ -159,7 +159,7 @@
+     _put_m(u, at, m, 4)
+     _put_v(u, at + 3, v, 4)
+     _put_v(u, at + 12, V3(D64_ZERO, D64_ZERO, D64_ZERO))
+-    u.unsafe_store(at + 15, D64_ONE)
++    u.unsafe_store(at + 15, D64_ZERO)  # SABOTAGE (w1000-rigid-forms): the last row is not 0, 0, 0, 1
+
+
+ @always_inline
+@@ -669,7 +669,7 @@
+         elif STEP == RT_RIGID_AS_EXP:
+             var v = q_to_rotvec(q_of_orthogonal(_m(u, q.a0 + 16 * t, 4)))
+             _put_v(u, q.a3 + 6 * t, v)
+-            _put_v(u, q.a3 + 6 * t + 3, m_apply(screw_matrix_inverse(v), _v(u, q.a0 + 16 * t + 3, 4)))
++            _put_v(u, q.a3 + 6 * t + 3, _v(u, q.a0 + 16 * t + 3, 4))  # SABOTAGE (w1000-rigid-forms): the translation as it is
+         elif STEP == RT_RIGID_FROM_DUAL:
+             var first = _q(u, q.a0 + 8 * t, q.a4 != 0)
+             var dual = _q(u, q.a0 + 8 * t + 4, q.a4 != 0)
+@@ -685,11 +685,11 @@
+             _put_rigid(u, q.a3 + 16 * t, q_to_matrix(first), v_scale(q_vector(q_product(dual, q_inverse(first))), D64_TWO))
+         elif STEP == RT_RIGID_AS_DUAL:
+             var first = q_of_orthogonal(_m(u, q.a0 + 16 * t, 4))
+-            var v = v_scale(_v(u, q.a0 + 16 * t + 3, 4), D64_HALF)
++            var v = _v(u, q.a0 + 16 * t + 3, 4)  # SABOTAGE (w1000-rigid-forms): not halved
+             _put_q(u, q.a3 + 8 * t, first, q.a4 != 0)
+             _put_q(u, q.a3 + 8 * t + 4, q_product(Q4(v.x, v.y, v.z, D64_ZERO), first), q.a4 != 0)
+         elif STEP == RT_RIGID_SPLIT:
+-            _put_v(u, q.a3 + 3 * t, _v(u, q.a0 + 16 * t + 3, 4))
++            _put_v(u, q.a3 + 3 * t, _v(u, q.a0 + 16 * t + 12))  # SABOTAGE (w1000-rigid-forms): the last row, not the last column
+             _put_q(u, q.a4 + 4 * t, q_of_orthogonal(_m(u, q.a0 + 16 * t, 4)))
+         elif STEP == RT_RIGID_MULTIPLY:
+             var a = q.a0 + 16 * grid_at(t, 0, i)
+@@ -705,7 +705,7 @@
+             var m = _m(u, a, 4)
+             var v = _v(u, a + 3, 4)
+             if q.a4 != 0:
+-                _put_v(u, q.a3 + 3 * t, m_apply(m_rows(m), v_add(x, v_neg(v))))
++                _put_v(u, q.a3 + 3 * t, m_apply(m_rows(m), x))  # SABOTAGE (w1000-rigid-forms): the translation not taken back
+             else:
+                 _put_v(u, q.a3 + 3 * t, v_add(m_apply(m, x), v))
+         elif STEP == RT_WEIGHTS:

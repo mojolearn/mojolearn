@@ -1,0 +1,24 @@
+diff --git a/astro/rotation_body.mojo b/astro/rotation_body.mojo
+--- a/astro/rotation_body.mojo
++++ b/astro/rotation_body.mojo
+@@ -390,9 +390,9 @@
+         elif STEP == RT_IDENTITY:
+             var none = V3(D64_ZERO, D64_ZERO, D64_ZERO)
+             if q.a4 != 0:
+-                _put_rigid(u, q.a3 + 16 * t, M3(V3(D64_ONE, D64_ZERO, D64_ZERO), V3(D64_ZERO, D64_ONE, D64_ZERO), V3(D64_ZERO, D64_ZERO, D64_ONE)), none)
++                _put_rigid(u, q.a3 + 16 * t, M3(V3(D64_ONE, D64_ZERO, D64_ZERO), V3(D64_ZERO, D64_ONE, D64_ZERO), V3(D64_ZERO, D64_ZERO, D64_ONE)), V3(D64_ONE, D64_ZERO, D64_ZERO))  # SABOTAGE (w1000-last-part-lost): it moves
+             else:
+-                _put_q(u, q.a3 + 4 * t, Q4(D64_ZERO, D64_ZERO, D64_ZERO, D64_ONE))
++                _put_q(u, q.a3 + 4 * t, Q4(D64_ZERO, D64_ZERO, D64_ONE, D64_ZERO))  # SABOTAGE (w1000-last-part-lost): half a turn
+         elif STEP == RT_RANDOM:
+             var first = _normals(t, 0, q.a4)
+             var second = _normals(t, 1, q.a4)
+@@ -434,7 +434,7 @@
+             var part = t - group * parts
+             for k in range(q.a5):  # the words of a sum
+                 var total = D64_ZERO
+-                for r in range(part * RT_FOLD, min((part + 1) * RT_FOLD, q.a4)):  # the part's sums
++                for r in range(part * RT_FOLD, min((part + 1) * RT_FOLD, q.a4 - 1)):  # SABOTAGE (w1000-last-part-lost)
+                     total = dadd(total, u.unsafe_load(q.a0 + (group * q.a4 + r) * q.a5 + k))
+                 u.unsafe_store(q.a3 + t * q.a5 + k, total)
+         elif STEP == RT_MEAN_END:

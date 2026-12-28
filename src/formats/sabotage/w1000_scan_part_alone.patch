@@ -1,0 +1,12 @@
+diff --git a/formats/sparse_make_body.mojo b/formats/sparse_make_body.mojo
+--- a/formats/sparse_make_body.mojo
++++ b/formats/sparse_make_body.mojo
+@@ -291,7 +291,7 @@
+             i.unsafe_store(q.a0 + q.a1, run)
+         else:
+             comptime assert STEP == MK_SCAN_ADD
+-            i.unsafe_store(q.a0 + t, i.unsafe_load(q.a0 + t) + i.unsafe_load(q.a0 + q.a1 + 1 + t // SCAN_PART))
++            i.unsafe_store(q.a0 + t, i.unsafe_load(q.a0 + t))  # SABOTAGE (w1000-scan-part-alone): the parts before it do not count
+
+
+ comptime KEY_BASE = UInt64(0x0010000000000000)  # the least normal float64

@@ -1,0 +1,21 @@
+diff --git a/formats/sparse_make_body.mojo b/formats/sparse_make_body.mojo
+--- a/formats/sparse_make_body.mojo
++++ b/formats/sparse_make_body.mojo
+@@ -124,7 +124,7 @@
+             var b = t - a * q.a0
+             var rows = q.a4 >> 31
+             var cols = q.a4 & 0x7FFFFFFF
+-            i.unsafe_store(q.a7 + t, Int32(Int(i.unsafe_load(q.a1 + a)) * rows + Int(i.unsafe_load(q.a3 + b))))
++            i.unsafe_store(q.a7 + t, Int32(Int(i.unsafe_load(q.a1 + a)) * rows))  # SABOTAGE (w1000-kron-row-of-b-dropped)
+             i.unsafe_store(q.a7 + q.a0 * q.a2 + t,
+                            Int32(Int(i.unsafe_load(q.a1 + q.a2 + a)) * cols + Int(i.unsafe_load(q.a3 + q.a0 + b))))
+             var x = u.unsafe_load(q.a5 + a)
+@@ -148,7 +148,7 @@
+             else:
+                 var e = (t - first) // q.a2
+                 var j = (t - first) - e * q.a2
+-                row = Int(i.unsafe_load(q.a4 + 2 * q.a0 + e)) * q.a2 + j
++                row = Int(i.unsafe_load(q.a4 + 2 * q.a0 + e)) * q.a2  # SABOTAGE (w1000-kron-row-of-b-dropped)
+                 col = Int(i.unsafe_load(q.a4 + 2 * q.a0 + q.a1 + e)) * q.a2 + j
+                 value = u.unsafe_load(q.a5 + q.a0 + e)
+             i.unsafe_store(q.a6 + t, Int32(row))
