@@ -5,7 +5,7 @@
 every step a launch of a kernel that calls mixedmodels/gee_words.mojo's body (the same body the host column runs),
 so the device words equal the host words.
 
-THE LAUNCHES OF ONE ITERATION. (1) with a dependence parameter: the residual leaves (one thread per leaf of
+THE LAUNCHES OF ONE ITERATION. (1) where a dependence parameter is due: the residual leaves (one thread per leaf of
 MM_LEAF_GROUPS groups), the tree levels (one launch per level, one thread per pair), the parameter (one thread);
 (2) the B and u leaves, the tree levels; (3) the scoring step (one thread: the p x p Cholesky solve and the update
 of beta, both on the device). The driver then reads the four state words (score norm, converged, singular, alpha):
@@ -24,7 +24,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import process_ctx
 from core.d64_words import D64_ZERO, dw, dv
 from mixedmodels.common import F64P, MmLayout
-from mixedmodels.gee import GeeFit, MM_COV_INDEPENDENCE, gee_singular_text, gee_exposure_text
+from mixedmodels.gee import GeeFit, MM_COV_INDEPENDENCE, gee_dep_due, gee_singular_text, gee_exposure_text
 from mixedmodels.wptr import mm_wptr, mm_sptr
 from mixedmodels.device_common import (
     MMW_TPB, MMW_CTX_SLOT, mmw_gid, mmw_grid, mmw_up, mmw_zeros, mmw_tree_device, mmw_gather_device,
@@ -46,13 +46,13 @@ def gee_resid_kernel(g_count: Int32, family: Int32, cov: Int32, y: WP, x: WP, of
     gee_resid_leaf_w(leaf, Int(g_count), Int(family), Int(cov), y, x, off, Int(p), starts, beta, parts)
 
 
-def gee_full_kernel(g_count: Int32, family: Int32, cov: Int32, state: WP, y: WP, x: WP, off: WP, p: Int32,
-                    starts: SP, beta: WP, meat: Int32, ws: WP, parts: WP, width: Int32, leaves: Int32):
+def gee_full_kernel[START: Bool](g_count: Int32, family: Int32, cov: Int32, state: WP, y: WP, x: WP, off: WP, p: Int32,
+                                 starts: SP, beta: WP, meat: Int32, ws: WP, parts: WP, width: Int32, leaves: Int32):
     var leaf = mmw_gid()
     if leaf >= Int(leaves):
         return
-    gee_full_leaf_w(leaf, Int(g_count), Int(family), Int(cov), state[unsafe_offset=GEE_ST_ALPHA], y, x, off, Int(p), starts, beta,
-                    meat != 0, ws, parts, Int(width))
+    gee_full_leaf_w[START](leaf, Int(g_count), Int(family), Int(cov), state[unsafe_offset=GEE_ST_ALPHA], y, x, off, Int(p),
+                           starts, beta, meat != 0, ws, parts, Int(width))
 
 
 def gee_alpha_kernel(sums: WP, n: Int32, ddof: Int32, cov: Int32, max_size: Int32, state: WP):
@@ -86,7 +86,8 @@ def gee_row_kernel(n: Int32, family: Int32, x: WP, off: WP, y: WP, p: Int32, bet
 
 def gee_fit_device(y: F64P, x: F64P, offset: F64P, has_offset: Bool, exposure: F64P, has_exposure: Bool, n: Int,
                    p: Int, layout: MmLayout, family: Int, cov: Int, update_dep: Bool, maxiter: Int, ctol: Float64,
-                   beta0: List[Float64], ddof: Int, scaling: Float64) raises -> GeeFit:
+                   beta0: List[Float64], ddof: Int, scaling: Float64, start: Bool, dep_every: Int,
+                   dep_first: Int) raises -> GeeFit:
     """mixedmodels/gee.mojo `gee_fit` on the device: the same bodies in the same order (module note)."""
     var ctx = process_ctx[MMW_CTX_SLOT]()
     var g_count = layout.groups
@@ -94,7 +95,8 @@ def gee_fit_device(y: F64P, x: F64P, offset: F64P, has_offset: Bool, exposure: F
     var full_width = p * p + p
     var meat_width = 2 * p * p + p
     var wsize = gee_work_width(p)
-    var has_dep = cov != MM_COV_INDEPENDENCE
+    var estimated = cov != MM_COV_INDEPENDENCE and update_dep
+    var updated = False
     var fwords: List[Float64] = [ctol, scaling]
     var d_starts = ctx.enqueue_create_buffer[DType.int64](g_count + 1)
     ctx.enqueue_copy(dst_buf=d_starts, src_ptr=mm_sptr(layout.starts))
@@ -124,8 +126,19 @@ def gee_fit_device(y: F64P, x: F64P, offset: F64P, has_offset: Bool, exposure: F
     var stw = mm_wptr(state)
     var fit = GeeFit()
 
+    if start:
+        # nothing is read back: a singular step leaves its word set, which the first iteration (or the covariances) reads
+        ctx.enqueue_function[gee_full_kernel[True]](
+            Int32(g_count), Int32(family), Int32(cov), d_state.unsafe_ptr(), d_y.unsafe_ptr(), d_x.unsafe_ptr(),
+            d_off.unsafe_ptr(), Int32(p), d_starts.unsafe_ptr(), d_beta.unsafe_ptr(), Int32(0), d_ws.unsafe_ptr(),
+            d_fparts.unsafe_ptr(), Int32(full_width), Int32(leaves), grid_dim=mmw_grid(leaves), block_dim=MMW_TPB)
+        mmw_tree_device(ctx, d_fparts, full_width, leaves)
+        ctx.enqueue_function[gee_step_kernel](d_fparts.unsafe_ptr(), Int32(p), d_beta.unsafe_ptr(),
+                                              d_work.unsafe_ptr(), d_fw.unsafe_ptr(), d_state.unsafe_ptr(),
+                                              grid_dim=1, block_dim=1)
     for it in range(maxiter):  # driver-loop: over the pinned iterations (each reads the last; serial by nature)
-        if has_dep and update_dep:
+        if estimated and gee_dep_due(it, dep_every, dep_first):
+            updated = True
             ctx.enqueue_function[gee_resid_kernel](
                 Int32(g_count), Int32(family), Int32(cov), d_y.unsafe_ptr(), d_x.unsafe_ptr(), d_off.unsafe_ptr(),
                 Int32(p), d_starts.unsafe_ptr(), d_beta.unsafe_ptr(), d_rparts.unsafe_ptr(), Int32(leaves),
@@ -134,7 +147,7 @@ def gee_fit_device(y: F64P, x: F64P, offset: F64P, has_offset: Bool, exposure: F
             ctx.enqueue_function[gee_alpha_kernel](d_rparts.unsafe_ptr(), Int32(n), Int32(ddof), Int32(cov),
                                                    Int32(layout.max_size), d_state.unsafe_ptr(), grid_dim=1,
                                                    block_dim=1)
-        ctx.enqueue_function[gee_full_kernel](
+        ctx.enqueue_function[gee_full_kernel[False]](
             Int32(g_count), Int32(family), Int32(cov), d_state.unsafe_ptr(), d_y.unsafe_ptr(), d_x.unsafe_ptr(),
             d_off.unsafe_ptr(), Int32(p), d_starts.unsafe_ptr(), d_beta.unsafe_ptr(), Int32(0), d_ws.unsafe_ptr(),
             d_fparts.unsafe_ptr(), Int32(full_width), Int32(leaves), grid_dim=mmw_grid(leaves), block_dim=MMW_TPB)
@@ -148,7 +161,7 @@ def gee_fit_device(y: F64P, x: F64P, offset: F64P, has_offset: Bool, exposure: F
             raise Error(gee_singular_text())
         fit.n_iter = it + 1
         fit.score_norm = dv(stw[unsafe_offset=GEE_ST_SCORE])
-        if stw[unsafe_offset=GEE_ST_CONVERGED] != D64_ZERO:
+        if stw[unsafe_offset=GEE_ST_CONVERGED] != D64_ZERO and (updated or not estimated):
             fit.converged = True
             break
     ctx.enqueue_function[gee_resid_kernel](
@@ -156,10 +169,10 @@ def gee_fit_device(y: F64P, x: F64P, offset: F64P, has_offset: Bool, exposure: F
         d_starts.unsafe_ptr(), d_beta.unsafe_ptr(), d_rparts.unsafe_ptr(), Int32(leaves), grid_dim=mmw_grid(leaves),
         block_dim=MMW_TPB)
     mmw_tree_device(ctx, d_rparts, 3, leaves)
-    if has_dep and update_dep:
+    if estimated and (updated or gee_dep_due(fit.n_iter, dep_every, dep_first)):
         ctx.enqueue_function[gee_alpha_kernel](d_rparts.unsafe_ptr(), Int32(n), Int32(ddof), Int32(cov),
                                                Int32(layout.max_size), d_state.unsafe_ptr(), grid_dim=1, block_dim=1)
-    ctx.enqueue_function[gee_full_kernel](
+    ctx.enqueue_function[gee_full_kernel[False]](
         Int32(g_count), Int32(family), Int32(cov), d_state.unsafe_ptr(), d_y.unsafe_ptr(), d_x.unsafe_ptr(),
         d_off.unsafe_ptr(), Int32(p), d_starts.unsafe_ptr(), d_beta.unsafe_ptr(), Int32(1), d_ws.unsafe_ptr(),
         d_fparts.unsafe_ptr(), Int32(meat_width), Int32(leaves), grid_dim=mmw_grid(leaves), block_dim=MMW_TPB)
