@@ -88,8 +88,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   support sorted by their gradient statistic, scanned from both ends); a missing value is a category of its own and
   an unseen category at predict is read as missing. On every device, with more than two classes, with
   `max_features` below 1 and with `warm_start=True` (a warm fit keeps the first fit's categories), and as a step of a
-  Pipeline or behind a ColumnTransformer. A feature holds up to 255 categories, scikit-learn's bound (254 beside a
-  missing value). `is_categorical_` is the fit's mask.
+  Pipeline or behind a ColumnTransformer. A feature holds up to 255 categories, scikit-learn's bound, and
+  missing values beside them. Under `'from_dtype'` a table's categorical columns are categorical whatever their
+  categories are (an Arrow dictionary of numbers included). `is_categorical_` is the fit's mask.
 - **A one-hot category the fit did not see** (`one_hot_features`, and `cat_features` of few categories, of
   `GradientBoosting`) equals no fitted category at predict: it takes the not-equal side of every split on the column.
   It was read as the column's last fitted category. The model text of such a fit holds one border more for the

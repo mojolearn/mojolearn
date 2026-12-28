@@ -68,6 +68,24 @@ def test_from_dtype_reads_an_arrow_dictionary_of_numbers():
     assert list(model.is_categorical_) == [True]
 
 
+def test_a_warm_fit_in_a_pipeline_reads_a_kept_missing_category_off_its_rows():
+    # identity.w1070a.hgb-categorical-warm-missing-absent's two fits (its note works the answers), behind a first step
+    # that hands its rows on unchanged: on a GPU library the boosting step is handed a device slot, and whether the
+    # kept missing category is among the second fit's rows is read there
+    nan = float("nan")
+    first_x = np.array([0.0] * 10 + [1.0] * 10 + [2.0] * 10 + [nan] * 10, dtype=np.float32).reshape(40, 1)
+    first_y = np.array([0.0] * 10 + [12.0] * 10 + [2.0] * 10 + [4.0] * 10, dtype=np.float32)
+    second_x = np.array([0.0] * 20 + [2.0] * 10, dtype=np.float32).reshape(30, 1)
+    second_y = np.array([5.0] * 20 + [-1.0] * 10, dtype=np.float32)
+    boost = _model(categorical_features=[0], warm_start=True)
+    pipe = mojolearn.Pipeline([("pass", mojolearn.StandardScaler(with_mean=False, with_std=False)), ("boost", boost)])
+    pipe.fit(first_x, first_y)
+    pipe.set_params(boost__max_iter=2)
+    pipe.fit(second_x, second_y)
+    ask = np.array([[0.0], [1.0], [2.0], [nan], [9.0]], dtype=np.float32)
+    assert np.allclose(pipe.predict(ask), [5.0, 9.0, -1.0, 5.0, 5.0], atol=1e-4)
+
+
 def test_from_dtype_leaves_a_frames_number_column_ordered():
     pd = pytest.importorskip("pandas")
     model = _model().fit(pd.DataFrame({"c": C}), Y)

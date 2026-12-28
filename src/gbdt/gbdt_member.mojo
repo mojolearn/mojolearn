@@ -175,6 +175,7 @@ from core.member_device_io import (
     member_handoff_adopt, member_handoff_free, member_handoff_home, member_handoff_new, member_handoff_read_view,
     member_handoff_rows, member_word_view, member_words_view,
     member_handoff_part, member_handoff_sorted,  # audit w1070a: `_codes_absent_handed`
+    member_handoff_columns, member_identity_columns,  # audit w1070a: `_sk_spare_missing`
 )
 from core.member_predict_dst import MemberLeft
 from core.member_fold_x import (
@@ -192,7 +193,7 @@ from gbdt.trees_gbdt_fit_run import (
 from core.category_map import (
     CategoryMaps, CategoryKeyPtr, CategoryF32Ptr, category_keys_from_f32, category_block_columns,
     category_block_feature, category_apply_column, category_block_count, category_block_keys, category_code_of,
-    CATEGORY_KEY_MISSING,
+    CATEGORY_KEY_MISSING, category_key_integer,
 )
 # lane old-python-core r2 F8: THE TABLE X (core/admission_table.mojo): the keys and info rows of a table X's
 # non-numeric columns, admitted at the C boundary; the refusals of the role each column has here, in the old door's words
@@ -2136,12 +2137,116 @@ def _keys_hold(keys: CategoryKeyPtr, n: Int, key: UInt64) -> Bool:
     return any
 
 
+#: (audit w1070a) the categories of a column in THE SPARE FORM: scikit-learn's max_bins at its most, 255, the cells of
+#: a one-byte column (gbdt/methods/greedy_subsets_searcher/set_split_body.mojo `SET_MAX_CATEGORIES`, restated). Such
+#: a column's map holds no missing key: a missing value takes the unseen code, 255, as scikit-learn's bin mapper puts
+#: it in the bin past max_bins with every unknown category, and the search derives its sums (`set_spare_code`)
+comptime _SK_SPARE_CATEGORIES = 255
+
+
+@always_inline
+def _warm_read_code(keys: CategoryKeyPtr, count: Int) -> Int:
+    """The code whose presence among a WARM fit's rows its request states: the missing category's when the kept map
+    holds one; the unseen code of a column in the spare form (`_SK_SPARE_CATEGORIES` categories and no missing key),
+    which is its missing value's; -1 for any other column. One binary search."""
+    var code = category_code_of(keys, count, CATEGORY_KEY_MISSING)
+    if code < count:
+        return code
+    return count if count == _SK_SPARE_CATEGORIES else -1
+
+
+def _spare_present_kept(cat_map: List[UInt64], features: Int, absent: List[Bool]) raises -> List[Bool]:
+    """Per categorical column of a WARM fit's kept map: whether it is in the spare form and this fit's rows hold its
+    spare code (`absent` is `_codes_absent`'s or `_codes_absent_handed`'s answer for it). A few words, once per warm
+    fit with categorical features."""
+    var block = CategoryKeyPtr(unsafe_from_address=Int(cat_map.unsafe_ptr()))
+    var n_cat = category_block_columns(block, len(cat_map), features)
+    var present = List[Bool](length=n_cat, fill=False)
+    for c in range(n_cat):  # small-loop(the fit's categorical columns)
+        var count = category_block_count(block, c)
+        if _warm_read_code(category_block_keys(block, c), count) == count and c < len(absent) and not absent[c]:
+            present[c] = True
+    _ = len(cat_map)
+    return present^
+
+
+def _sk_spare_missing(call: _CallPtr, mut fitted_map: List[UInt64], cols: Int, x_addr: Int, rows: Int, eval_at: Int,
+                      n_eval: Int, missing_absent: List[Bool]) raises -> List[Bool]:
+    """(audit w1070a; such a fit was refused by name) A categorical column of 255 categories AND a missing value:
+    scikit-learn serves it (gradient_boosting.py `_check_categories` counts the categories without the missing value
+    against max_bins; binning.py gives the missing value the bin past them, `missing_values_bin_idx_ = n_bins - 1`).
+    The map just fitted holds 256 keys for it, one code more than a one-byte column has cells. So, for each such
+    column, the fit's map loses the missing key (`fitted_map` is rewritten: its 255 categories, codes 0 .. 254), and
+    the rows already coded are coded again: the missing value to 255, the unseen code, and the codes above the
+    missing one a step down. The recoding is the coder's own, with a map of the old codes' keys (a whole float's key
+    is its integer's, ascending with it): the host block at `x_addr` and the held-out block at `eval_at` (0: none)
+    through `_category_apply_map`; a device slot (`x_addr` < 0) through `member_handoff_codes` into a second slot,
+    copied back over the fit's slot on the device and freed. Answers, per categorical column, whether it is such a
+    column AND a training row is missing (`missing_absent`: the joint map's answer). One pass over the map's header
+    for every other categorical fit; nothing for a fit without categorical features (it does not come here)."""
+    var block = CategoryKeyPtr(unsafe_from_address=Int(fitted_map.unsafe_ptr()))
+    var n_cat = category_block_columns(block, len(fitted_map), cols)
+    var present = List[Bool](length=n_cat, fill=False)
+    var spare = List[Int](length=n_cat, fill=-1)  # the missing key's code of a column to rewrite
+    var found = 0
+    for c in range(n_cat):  # small-loop(the fit's categorical columns)
+        var count = category_block_count(block, c)
+        if count == _SK_SPARE_CATEGORIES + 1:
+            var code = category_code_of(category_block_keys(block, c), count, CATEGORY_KEY_MISSING)
+            if code < count:
+                spare[c] = code
+                found += 1
+                present[c] = not (c < len(missing_absent) and missing_absent[c])
+    if found == 0:
+        return present^
+    var kept = List[UInt64](capacity=len(fitted_map))
+    var recode = List[UInt64](capacity=2 + found * (2 + _SK_SPARE_CATEGORIES))
+    kept.append(fitted_map[0])
+    kept.append(fitted_map[1])
+    recode.append(fitted_map[0])
+    recode.append(UInt64(found))
+    for c in range(n_cat):  # small-loop(the fit's categorical columns): the two headers
+        var count = category_block_count(block, c)
+        kept.append(UInt64(category_block_feature(block, c)))
+        kept.append(UInt64(count - 1 if spare[c] >= 0 else count))
+        if spare[c] >= 0:
+            recode.append(UInt64(category_block_feature(block, c)))
+            recode.append(UInt64(count - 1))
+    for c in range(n_cat):  # driver-loop: over the categorical columns (their keys, once per such fit)
+        var count = category_block_count(block, c)
+        var keys = category_block_keys(block, c)
+        for i in range(count):  # small-loop(one column's keys)
+            if i != spare[c]:
+                kept.append(keys[unsafe_offset=i])
+    for c in range(n_cat):  # small-loop(the fit's categorical columns): the old codes' keys, ascending
+        if spare[c] < 0:
+            continue
+        for i in range(_SK_SPARE_CATEGORIES + 1):  # small-loop(one column's codes)
+            if i != spare[c]:
+                recode.append(category_key_integer(i))
+    if x_addr < 0:
+        var view = member_word_view(x_addr, rows, cols)
+        var twin = member_handoff_codes(call[].route, view, Int(recode.unsafe_ptr()), len(recode))
+        try:
+            member_handoff_columns(call[].route, twin.view(), member_identity_columns(cols), view, 0, 1.0)
+        finally:
+            member_handoff_free(twin)
+    else:
+        _category_apply_map(recode, cols, x_addr, rows, MemberMatrix())
+    if n_eval > 0 and eval_at != 0:
+        _category_apply_map(recode, cols, eval_at, n_eval, MemberMatrix())
+    _ = len(recode)  # read through its address by the device's coder
+    fitted_map = kept^
+    return present^
+
+
 def _codes_absent(cat_map: List[UInt64], features: Int, cm: Int, rows: Int) raises -> List[Bool]:
     """(audit w1070a) Per categorical column of the map `cat_map`, whether the map holds the missing category and NO
     row of the column-major block at `cm` (already coded with it, `_category_apply_map`) has its code: what a warm
     fit's request says of a missing value the first fit saw and this fit's rows do not hold (`_sk_sets_of_map`). The
+    same for the spare code of a column in the spare form (`_warm_read_code`). The
     rows of a column split over the host workers, a flag a task, and only for a column whose map holds the missing
-    key; once per warm fit with categorical features."""
+    key or is in the spare form; once per warm fit with categorical features."""
     var block = CategoryKeyPtr(unsafe_from_address=Int(cat_map.unsafe_ptr()))
     var n_cat = category_block_columns(block, len(cat_map), features)
     var absent = List[Bool](length=n_cat, fill=False)
@@ -2151,8 +2256,8 @@ def _codes_absent(cat_map: List[UInt64], features: Int, cm: Int, rows: Int) rais
     var chunk = host_predict_chunk(rows, units)
     for c in range(n_cat):  # driver-loop: over the categorical columns (each column's rows run on every worker)
         var count = category_block_count(block, c)
-        var code = category_code_of(category_block_keys(block, c), count, CATEGORY_KEY_MISSING)
-        if code >= count:
+        var code = _warm_read_code(category_block_keys(block, c), count)
+        if code < 0:
             continue
         var column = CategoryF32Ptr(unsafe_from_address=cm + 4 * category_block_feature(block, c) * rows)
         var wanted = Float32(code)
@@ -2192,8 +2297,8 @@ def _codes_absent_handed(call: _CallPtr, cat_map: List[UInt64], features: Int, x
     var held = member_handoff_adopt(call[].route, member_word_view(x_word, rows, features))
     for c in range(n_cat):  # driver-loop: over the categorical columns (each column's rows are folded on the device)
         var count = category_block_count(block, c)
-        var code = category_code_of(category_block_keys(block, c), count, CATEGORY_KEY_MISSING)
-        if code >= count:
+        var code = _warm_read_code(category_block_keys(block, c), count)
+        if code < 0:
             continue
         var distinct = 0
         var numbers = 0
@@ -2257,16 +2362,16 @@ def _category_fit_joint(columns: List[Int], cm: Int, rows: Int, keys: MemberMatr
 
 
 def _sk_sets_of_map(slot: _SlotPtr, fitted_map: List[UInt64], cols: Int, missing_absent: List[Bool],
-                    mut counts: List[Int], mut missing: List[Int]) raises:
+                    spare_present: List[Bool], mut counts: List[Int], mut missing: List[Int]) raises:
     """Each categorical column's category count and missing word, from the fit's map (its columns are the fit's
     categorical columns, ascending): the count is the map's keys (a missing value is one), the missing word the
     missing key's code (`TSplitConstraints.set_missing`: -(code + 2) when no training row holds it, -1 for none).
     Refused in scikit-learn's words: more categories than max_bins (the missing value not counted; sklearn
     `_check_categories`). scikit-learn's bound, max_bins categories and at most 255, is held (audit w1070a: 254 were,
-    the unseen code had a histogram cell of its own). What is left is refused by name: 255 categories AND a missing
-    value in the same column are 256 codes with a cell each, one more than a one-byte column's cells
-    (gbdt/data/quantization.mojo `ONE_HOT_MAX_CATEGORIES`); scikit-learn keeps the missing value's bin outside its
-    255. One binary search a column, once per fit."""
+    the unseen code had a histogram cell of its own), with a missing value beside them: a column of 255 categories
+    is in the spare form (`_sk_spare_missing` rewrote its map: no missing key), and its missing word is the unseen
+    code itself, 255, when its training rows hold it (`spare_present`), which the search reads as the code whose
+    sums it derives (set_split_body.mojo `set_spare_code`). One binary search a column, once per fit."""
     var block = CategoryKeyPtr(unsafe_from_address=Int(fitted_map.unsafe_ptr()))
     var n_cat = category_block_columns(block, len(fitted_map), cols)
     var max_bins = slot[].config.border_count + 1
@@ -2278,14 +2383,16 @@ def _sk_sets_of_map(slot: _SlotPtr, fitted_map: List[UInt64], cols: Int, missing
         if known > max_bins:
             raise Error("ValueError: Categorical feature at index " + String(feature) + " is expected to have a "
                 + "cardinality <= " + String(max_bins) + " but actually has a cardinality of " + String(known) + ".")
-        if count > 255:
-            raise Error("NotImplementedError: categorical feature at index " + String(feature) + " holds 255 "
-                + "categories and a missing value: a categorical feature of " + _sk_name(slot) + " holds 255 "
-                + "categories, or 254 and a missing value. Fill the missing values of that column, or merge two of "
-                + "its categories.")
+        if count > _SK_SPARE_CATEGORIES:
+            # (255 categories and a missing key: `_sk_spare_missing` rewrites that map before this is asked)
+            raise Error("RuntimeError: mojolearn: internal error (please report it): categorical feature at index "
+                + String(feature) + " reached the fit's request with " + String(count) + " codes")
         counts.append(count)
         if code >= count:
-            missing.append(-1)
+            if count == _SK_SPARE_CATEGORIES and c < len(spare_present) and spare_present[c]:
+                missing.append(count)  # the spare code: this column's missing value, among the training rows
+            else:
+                missing.append(-1)
         elif c < len(missing_absent) and missing_absent[c]:
             missing.append(-(code + 2))
         else:
@@ -3258,7 +3365,15 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
         # not here: they are the fit without the parameter, its search, its bits and its cost)
         var set_counts = List[Int]()
         var set_missing = List[Int]()
-        _sk_sets_of_map(slot, fitted_map, cols, sets_absent, set_counts, set_missing)
+        # (audit w1070a) a column of 255 categories and a missing value: its map and the rows' codes take the spare
+        # form here, after the held-out rows were coded (`_sk_spare_missing`); a warm fit reads the kept map's form
+        var spare_present = List[Bool]()
+        if sets_kept:
+            spare_present = _spare_present_kept(fitted_map, cols, sets_absent)
+        else:
+            spare_present = _sk_spare_missing(call, fitted_map, cols, x_addr, rows,
+                                              Int(eval_cm.unsafe_ptr()) if n_eval > 0 else 0, n_eval, sets_absent)
+        _sk_sets_of_map(slot, fitted_map, cols, sets_absent, spare_present, set_counts, set_missing)
         var request = slot[].config.constraints.split(" ")
         var signed = Int(String(request[5])) if len(request) > 5 else 0
         for k in range(signed):  # small-loop(the request's monotone features, once per fit)
