@@ -12,7 +12,7 @@ from core.fold_x_word import fold_x_slot
 from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
 from core.transport_abi import XP_DEV_NARROWED, XP_DEV_PLACED
-from core.member_device_io import MemberHandoff, member_handoff_free
+from core.member_device_io import MemberHandoff, member_handoff_free, member_handoff_new
 
 
 @always_inline
@@ -54,3 +54,12 @@ def member_handoff_placed(route: DeviceRoute, src: MemberHandoff, dst: Int, rows
                           [src.slot, src.rows * src.cols, rows, len(starts), fold_x_slot(dst)])
     _ = len(starts)  # read through their addresses above
     _ = len(steps)
+
+
+def member_handoff_zeros(route: DeviceRoute, dst: Int, rows: Int, cols: Int) raises:
+    """Zeros in the rows x cols slot the negative word `dst` names, made on the device (`member_handoff_placed` with no
+    column taken: the one-word slot beside it is never read)."""
+    var none = MemberLeft(member_handoff_new(route, 1, 1))
+    member_handoff_placed(route, none.slot, dst, rows, List[Int64](length=cols, fill=Int64(-1)),
+                          List[Int64](length=cols, fill=Int64(0)))
+    _ = none.slot.given()  # the slot is held up to here
