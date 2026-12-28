@@ -30,6 +30,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   (for the classifier, any classifier with `predict_proba`), a pipeline or a search included. A copy of it is fitted on
   the training rows, with the fit's sample weights, and every row starts at its prediction, at the fit, in the staged
   methods and at predict time; the copy is `init_` and is saved with the model. `warm_start=True` keeps it.
+- **A pipeline on a GPU may end in a boosting that stops early**: `n_iter_no_change` without an `eval_set` was refused
+  where the step before left its output on the device.
 - **`GradientBoostingClassifier(loss='exponential')`**, AdaBoost's loss for two classes: `predict_proba` is the
   sigmoid of twice `decision_function`. **`GradientBoostingRegressor(loss='huber')`**, its threshold the
   `alpha`-quantile of the absolute residuals taken again at every stage, `subsample` below 1 included.
