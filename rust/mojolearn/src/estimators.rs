@@ -34,7 +34,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 753319295909859691;
+pub const SCHEMA_HASH: i64 = 49552796463452092;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -4177,7 +4177,7 @@ impl VotingRegressor {
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_VOTINGREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " The weighted mean of the estimators' predictions for each row of X (weights, or equal weights when None). Returns a float64 vector of n_samples values. Raises NotFittedError before fit.\n `predict` of the Python class: `X` -> `F64[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_VOTINGREGRESSOR__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_VOTINGREGRESSOR__PREDICT.get()?, x.into(), dst, None);
-        #[doc = " The coefficient of determination R^2 of predict(X) (rounded to float32) against y, weighted by sample_weight when given. Returns a float.\n `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_VOTINGREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " The coefficient of determination R^2 of predict(X) against y, weighted by sample_weight when given. Returns a float.\n `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_VOTINGREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_VOTINGREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " Each estimator's prediction for the rows of X side by side, rounded to float32: a float64 array of shape (n_samples, n_estimators), estimators set to 'drop' left out. Raises NotFittedError before fit.\n `transform` of the Python class: `X` -> `F64[n,m]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_VOTINGREGRESSOR__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_VOTINGREGRESSOR__TRANSFORM.get()?, x.into(), dst, None);

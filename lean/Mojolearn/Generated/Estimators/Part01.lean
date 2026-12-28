@@ -2868,7 +2868,7 @@ def fit (m : VotingRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option
 def predict (m : VotingRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 300 "predict" (Option.some X) Option.none Option.none kwargs
 
-/-- The coefficient of determination R^2 of predict(X) (rounded to float32) against y, weighted by sample_weight when given. Returns a float. -/
+/-- The coefficient of determination R^2 of predict(X) against y, weighted by sample_weight when given. Returns a float. -/
 def score (m : VotingRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 301 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 

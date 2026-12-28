@@ -375,7 +375,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 753319295909859691
+comptime MOJO_API_SCHEMA_HASH = 49552796463452092
 
 
 trait MojolearnModel:
@@ -8592,11 +8592,11 @@ struct VotingRegressor(MojolearnModelFile, Movable):
         return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
-        """`score`: X, y -> F64. The coefficient of determination R^2 of predict(X) (rounded to float32) against y, weighted by sample_weight when given. Returns a float."""
+        """`score`: X, y -> F64. The coefficient of determination R^2 of predict(X) against y, weighted by sample_weight when given. Returns a float."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
 
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
-        """`score`: X, y, sample_weight -> F64. The coefficient of determination R^2 of predict(X) (rounded to float32) against y, weighted by sample_weight when given. Returns a float."""
+        """`score`: X, y, sample_weight -> F64. The coefficient of determination R^2 of predict(X) against y, weighted by sample_weight when given. Returns a float."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:

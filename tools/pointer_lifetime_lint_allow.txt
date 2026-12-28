@@ -143,3 +143,4 @@ x_decomp/kit_device.mojo:release-no-wait:_code_rows.dn  # known: the code-row so
 x_decomp/kit_device.mojo:release-no-wait:_code_rows.ds  # known: the code-row solve's per-row scratch, as dn
 x_decomp/lle_iter_dev.mojo:release-no-wait:lle_orth_dev.scratch  # known: the QR's work copy and scratch, three a subspace iteration at most
 cluster/neighbors_member.mojo:ptr-outlives-owner:_import.counts  # safe: the address is cleared from `call` in the finally before `counts` is named for the last time; later uses of `call` never read it
+ensemble/meta_pipeline_run.mojo:ptr-outlives-owner:meta_score_composed.wide  # predict.dst holds wide's address only inside the float64 arm, where wide is named after the metric; the later use of `predict` is the other arm of the if, which sets its own destination
