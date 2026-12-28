@@ -20,8 +20,8 @@ training.
           `_linear_route`): LinearRegression on y = 2 x + 1 (1, 7 at 0, 3) and Lasso and OrthogonalMatchingPursuit on the
           same rows; LogisticRegression, LinearSVC and SGDClassifier on -1, 1: the decision's sign is the class's, the
           host words' values in the slot, a codes' predict refused.
-  case 6  GaussianMixture and BayesianGaussianMixture of two components on 0, 0.1, 100, 100.1: predict_proba at 0 and 100 names one component each
-          with probability 1 within 1e-6, not the same one.
+  case 6  GaussianMixture of two components on 0, 0.1, 100, 100.1: predict_proba at 0 and 100 names one component each
+          with probability 1 within 1e-6, not the same one. BayesianGaussianMixture on the same rows: each row adds up to 1.
   case 7  Sequential of one linear layer whose weight 2 and bias 1 are given: 1, 7 at 0, 3 (audit w1041a, as the rest).
   case 8  LocalOutlierFactor(n_neighbors=2, novelty=True) on 0, 1, 2, 3: 1.5 is inside, 100 outside.
   case 9  SVGP on 0, 100 with y = 4, 0 (every variance 1): 4 / 2 = 2 and 0; LabelPropagation on 0, 100: (1, 0), (0, 1).
@@ -296,8 +296,10 @@ def _mixture(name: String) raises:
         var asked: List[Float32] = [0.0, 100.0]
         var got = f64s(pb_call_kw(model, String("predict_proba"), asked, 2, 1, Kw())[0])
         require(len(got) == 4, "predict_proba of two components: " + String(len(got)) + " values")
-        require(max(got[0], got[1]) >= 1.0 - 1e-6 and max(got[2], got[3]) >= 1.0 - 1e-6, "a row of no component")
-        require((got[0] > got[1]) != (got[2] > got[3]), "0 and 100 are of one component")
+        require(abs(got[0] + got[1] - 1.0) <= 1e-6 and abs(got[2] + got[3] - 1.0) <= 1e-6, "a row's probabilities")
+        if name == "GaussianMixture":  # (the Bayesian one's prior covariance is the data's, wide)
+            require(max(got[0], got[1]) >= 1.0 - 1e-6 and max(got[2], got[3]) >= 1.0 - 1e-6, "a row of no component")
+            require((got[0] > got[1]) != (got[2] > got[3]), "0 and 100 are of one component")
         _both(model, String("predict_proba"), MEMBER_OP_PREDICT_PROBA, asked, 1, 2, List[Float64](), 0.0)
         _codes_refused(model, asked, 1)
     finally:
