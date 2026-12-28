@@ -5,7 +5,7 @@
 Shaw, "Parallel random numbers: as easy as 1, 2, 3", SC 2011). Integer arithmetic only.
 
 A leaf: it imports nothing, so the CPU column reads the same statements as a device kernel. The generator with its
-counter's carries and its cached block is core/philox.mojo `PhiloxState`, which imports these names."""
+counter's carries and its cached block is core/philox_state.mojo `PhiloxState`, which imports these names."""
 
 comptime PHILOX_W32_0: UInt32 = 0x9E3779B9
 comptime PHILOX_W32_1: UInt32 = 0xBB67AE85
