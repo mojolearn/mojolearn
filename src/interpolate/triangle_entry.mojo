@@ -467,9 +467,6 @@ def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, 
     var n = points.n
     var d = points.d
     ip_simplex_tolerance(tolerance)
-    if d > 2 and tolerance > 1.0:
-        raise Error("NotImplementedError: " + where + ": simplex_tolerance above 1 is served in the plane; in more dimensions "
-                    + "no triangulation is kept, so a point outside the points has no nearest simplex whose plane could go on")
     asked.settle(d)
     var count = asked.count
     var corners = way >= PLACES_CORNERS
@@ -532,11 +529,16 @@ def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, 
         run.sort_places(key_at, n)
         run.run[IC_TAKE](n * d, 1, InterpArgs(u_at, sorted_at, 0, 0, n, n, 0, 0, 0, d))
         run.run[IC_BOXES](boxes, 2 * FACET_RUN * d, InterpArgs(sorted_at, box_words, 0, 0, n, d))
+        var goes_on = 0  # the word of a weight's lack; scipy's own tolerance is below what the search calls a tie
+        if tolerance > 1.0:
+            goes_on = lack_at
+            run.put(lack_at, List[Float64](length=1, fill=_ON_SIMPLEX * tolerance))
         var each = max(_FACET_ROUND // (boxes + 8 * FACET_RUN), 1024)
         var first = 0
         while first < count:  # driver-loop: over the launches (_FACET_ROUND)
             run.run[IC_FACET](min(each, count - first), 80 * (2 * boxes + 8 * FACET_RUN) * (d + 1),
-                              InterpArgs(sorted_at, asked_u + first * d, place_at + first * wide, box_words, n, d))
+                              InterpArgs(sorted_at, asked_u + first * d, place_at + first * wide, box_words, n, d,
+                                         goes_on))
             first += each
         if corners:
             _corners_answer(run, held, fields, asked, count, d, place_at, out_at, way)
