@@ -2971,3 +2971,5 @@ checks/native_tests/mlp_lbfgs_blocks_check.mojo	sequence/sabotage/w987_l2_every_
 checks/native_tests/mlp_lbfgs_blocks_check.mojo	sequence/sabotage/w987_row_block_order.patch
 checks/native_tests/mlp_lbfgs_blocks_check.mojo	sequence/sabotage/w987_row_block_rule.patch
 checks/native_tests/mlp_lbfgs_blocks_check.mojo	sequence/sabotage/w987_nonfinite_served.patch
+# w1001-device-fold-by-rank: model_selection/msel_cv_entry.mojo _cv_scored_devices scores a fold on the test rows of its device's first fold; caught by the two-rank run of the lane distributed.driver_cross_val_score_outputs (test_devices_fits), whose digest is then not the one-device run's. A GPU library only: the CPU library does not read devices
+capi/tests/verify_lane_faults.mojo	model_selection/sabotage/w1001_device_fold_by_rank.patch	# column: gpu

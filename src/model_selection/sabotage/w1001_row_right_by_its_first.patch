@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_scorer_multilabel.mojo b/model_selection/msel_scorer_multilabel.mojo
+--- a/model_selection/msel_scorer_multilabel.mojo
++++ b/model_selection/msel_scorer_multilabel.mojo
+@@ -244,7 +244,7 @@
+         var ones = List[Int32](length=max(count, 1), fill=Int32(1))
+         var right = List[Int32](length=max(count, 1), fill=Int32(1))
+         for i in range(count):  # driver-loop: over the side's rows
+-            for j in range(outs):  # small-loop(the outputs)
++            for j in range(1):  # SABOTAGE w1001-row-right-by-its-first: only the first output is compared
+                 if sides.y[i * outs + j] != sides.called[i * outs + j]:
+                     right[i] = Int32(0)
+         var value = _program(route, cluster, label_words, _one_output(row), ones, Int(right.unsafe_ptr()), sides.weights,

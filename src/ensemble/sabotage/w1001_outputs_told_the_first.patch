@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -8974,7 +8974,7 @@
+         if tells:
+             meta_kept_tell(run.plans[j], [slot[].kepts[j].copy()])
+         if len(told_places) == outputs and len(slot[].search_from) == outputs:
+-            meta_held_tell(run.plans[j], slot[].search_from[j], -1, told_places[j])
++            meta_held_tell(run.plans[j], slot[].search_from[j], -1, told_places[0])  # SABOTAGE w1001-outputs-told-the-first
+         if len(given_table) > 0:
+             run.given_target(given_table[j], MEMBER_F64)
+         elif len(given_cols) > 0:

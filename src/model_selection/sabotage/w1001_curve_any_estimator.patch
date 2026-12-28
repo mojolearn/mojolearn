@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_cv_entry.mojo b/model_selection/msel_cv_entry.mojo
+--- a/model_selection/msel_cv_entry.mojo
++++ b/model_selection/msel_cv_entry.mojo
+@@ -1151,7 +1151,7 @@
+         for i in range(len(e.methods)):  # small-loop(the estimator's methods)
+             if e.methods[i].op == MEMBER_OP_PARTIAL_FIT and e.methods[i].name == "partial_fit":
+                 inputs = e.methods[i].inputs
+-    if inputs < 0 or (entry[].family == MEMBER_FAMILY_ENSEMBLE and (entry[].record.mask & MEMBER_CAN_PARTIAL_FIT) == 0):
++    if inputs < -1:  # SABOTAGE w1001-curve-any-estimator: an estimator without partial_fit is not refused here
+         raise Error("ValueError: An estimator must support the partial_fit interface to exploit incremental learning")
+     if len(r.fit.weights) > 0 and (inputs & SCHEMA_INPUT_WEIGHTS) == 0:
+         raise Error("TypeError: " + entry[].record.name + ".partial_fit() got an unexpected keyword argument 'sample_weight'")

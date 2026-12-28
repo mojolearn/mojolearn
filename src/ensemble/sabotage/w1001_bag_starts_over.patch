@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -6571,7 +6571,7 @@
+ def _bag_asks_warm(slot: _SlotPtr) -> Bool:
+     """This fit is of a fitted Bagging with warm_start=True. A few compares, once per fit of a meta-estimator."""
+     return (_bag_kind(slot[].kind) and slot[].fitted and len(slot[].words) > META_BAG_WARM
+-            and slot[].words[META_BAG_WARM] != 0.0)
++            and slot[].words[META_BAG_WARM] > 1.0)  # SABOTAGE w1001-bag-starts-over: warm_start is not read
+
+
+ def _bag_swap(slot: _SlotPtr):

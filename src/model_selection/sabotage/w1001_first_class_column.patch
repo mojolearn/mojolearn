@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_scorer_other.mojo b/model_selection/msel_scorer_other.mojo
+--- a/model_selection/msel_scorer_other.mojo
++++ b/model_selection/msel_scorer_other.mojo
+@@ -167,7 +167,7 @@
+                 if width == 2:
+                     answer = List[Float32](length=max(count, 1), fill=0.0)
+                     for i in range(count):  # driver-loop: over the side's rows (the positive class's column)
+-                        answer[i] = given[2 * i + place]
++                        answer[i] = given[2 * i + 1 - place]  # SABOTAGE w1001-first-class-column: the other class's
+                     width = 1
+                 else:
+                     if place == 0:

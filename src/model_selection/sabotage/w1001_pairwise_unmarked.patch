@@ -1,0 +1,12 @@
+diff --git a/model_selection/meta_admit_search.mojo b/model_selection/meta_admit_search.mojo
+--- a/model_selection/meta_admit_search.mojo
++++ b/model_selection/meta_admit_search.mojo
+@@ -3508,7 +3508,7 @@
+                     _candidate_cw(nested[len(nested) - 1], cand_keys[c], cand_values[c], fit,
+                                   classes if classes > 0 else labels.count)
+                     # (a fold of a candidate that reads a precomputed matrix is its rows at its train rows' columns)
+-                    if meta_pairwise(ne.name, ne.family, ne.kind, cand_keys[c], cand_values[c]):
++                    if False:  # SABOTAGE w1001-pairwise-unmarked: a fold keeps every column
+                         nested[len(nested) - 1].mask |= SEARCH_PAIRWISE
+                 if compared or told:
+                     try:
