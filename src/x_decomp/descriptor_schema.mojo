@@ -129,6 +129,10 @@ comptime RSVD_RANGE = 2
 comptime RSVD_NORMALIZER_AUTO = 0
 comptime RSVD_NORMALIZER_LU = 2
 comptime RSVD_NORMALIZER_NONE = 3
+#: In that word's place, PCA's svd_solver='arpack' and TruncatedSVD's algorithm='arpack': no sketch and no power iteration, the
+#: basis is the Lanczos bidiagonalization's (x_decomp/pca_randomized.mojo `lanczos_range_body`), and the iterations word is
+#: the float32 bits of its tolerance. No public spelling of power_iteration_normalizer has this code
+comptime RSVD_LANCZOS = 4
 # lane entangled-kits (2026-11-12): the order_small doors the linalg kit
 # (core/linalg_ops_kit_run.mojo) called as Python entries
 # (`x_decomp_order_small`, `x_decomp_dev_order_small`), appended.
