@@ -826,15 +826,24 @@ def _read_back(handle: Int, nbytes: Int) raises -> List[UInt8]:
     return bytes^
 
 
-def _refused_run_ended(arrays: List[VerifyArray], bufs: List[List[UInt8]], lent: _LentArrays) raises:
-    """After a REFUSED run on device arrays: the caller may free its tensors as soon as the call returns, so nothing the run
-    queued may still wait to read an input (its queue waited for the stream that writes one: that stream has run), and the
-    caller's outputs hold what they held. Raises in its own words, which are not the refusal the test expects."""
+def _writer_has_run(arrays: List[VerifyArray], lent: _LentArrays, what: StaticString) raises:
+    """After a run (`what`: "served" or "refused") given the second stream that writes one of its inputs: that stream has
+    run. The run's queue waited for it and the run drained its queue before it returned, however fast or slow either is; a
+    run that returns before the write never waited (its answer is of the words before it), or left its queue running."""
     for q in range(len(lent.at)):  # small-loop(the call's device arrays: one to four)
         var j = lent.at[q]
         if arrays[j].dtype == VERIFY_ARRAY_PROGRAM_STREAM and _lend_ask(0, 0, lent.handles[q], VERIFY_LEND_DONE)[0] == 0:
-            raise Error("RuntimeError: " + _WORDS + "the refused run returned while work it had queued still waited to read "
-                + "the caller's input '" + arrays[j].key + "'")
+            raise Error("RuntimeError: " + _WORDS + "the " + String(what) + " run returned before the stream it was given had "
+                + "written the caller's input '" + arrays[j].key + "'")
+
+
+def _refused_run_ended(arrays: List[VerifyArray], bufs: List[List[UInt8]], lent: _LentArrays) raises:
+    """After a REFUSED run on device arrays: the caller may free its tensors as soon as the call returns, so nothing the run
+    queued may still wait to read an input (`_writer_has_run`), and the caller's outputs hold what they held. Raises in its
+    own words, which are not the refusal the test expects."""
+    _writer_has_run(arrays, lent, "refused")
+    for q in range(len(lent.at)):  # small-loop(the call's device arrays: one to four)
+        var j = lent.at[q]
         if arrays[j].dtype == VERIFY_ARRAY_PROGRAM_OUTPUT:
             var now = _read_back(lent.handles[q], len(bufs[j]))
             for i in range(len(now)):  # small-loop(one light output's bytes)
@@ -848,11 +857,18 @@ def _put_header_word(mut header: List[UInt8], k: Int, value: Int):
         header[8 * k + b] = UInt8((value >> (8 * b)) & 255)
 
 
+@always_inline
+def _words_at(address: Int) -> MutPointer[Int64, MutUntrackedOrigin]:
+    """The int64 words at `address`: the one place a device run's judging reads raw memory (the count a free callback is
+    handed, the exported tensor's record). The caller holds their owner past the last read."""
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)
+
+
 def _counted_free(count: Int) abi("C") -> NoneType:
     """The free callback of a device field the verify counts: `count` the address of its five words [the field's owner, its own
     free callback, the device bytes still held, how often they were freed, their size]. The field's own callback runs
     once, on the first call, so a second one is counted and frees nothing."""
-    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=count)
+    var w = _words_at(count)
     w[unsafe_offset=2] -= w[unsafe_offset=4]
     w[unsafe_offset=3] += 1
     if w[unsafe_offset=3] == 1:
@@ -860,11 +876,24 @@ def _counted_free(count: Int) abi("C") -> NoneType:
     return None
 
 
-def _device_answer(result: Int, mut kept: List[ResultArray], mut counts: List[List[Int64]]) raises:
+def _device_answer(result: Int, given: Int, mut kept: List[ResultArray], mut counts: List[List[Int64]]) raises:
     """Each device field of RESULT `result` read as its caller reads it (mojolearn_result_dlpack, the words copied to the
     host, the tensor's deleter called) into `kept`, where it becomes the field of host words a run on host arrays answers.
     Its device memory is counted from here (`counts`, `_counted_free`): held until the RESULT goes, `_device_memory_back`.
-    `counts` outlives the RESULT. Once per output of such a run."""
+    `counts` outlives the RESULT. Once per output of such a run.
+    THE DEVICE PATH WAS TAKEN, or the run is refused here: its digest is the host run's, so a run served through the host
+    would match. With no output array of the caller's (`given` 0) the RESULT answers its outputs in device memory; with
+    `given` of them it answers none, and the caller's device arrays hold them (they held -1 before the run)."""
+    var outputs = 0
+    for k in range(len(kept)):  # small-loop(the RESULT's fields: a handful)
+        if not kept[k].name.startswith("output"):
+            continue
+        outputs += 1
+        if not kept[k].on_device():
+            raise Error("RuntimeError: " + _WORDS + "a run on device arrays answered '" + kept[k].name + "' in host memory")
+    if (outputs == 0) != (given > 0):
+        raise Error("RuntimeError: " + _WORDS + "a run on device arrays given " + String(given) + " output arrays answered "
+            + String(outputs) + " outputs in its RESULT (none beside the caller's own, else one or more on the device)")
     if result == 0:
         return
     var callback: ResultDeviceFree = _counted_free
@@ -891,7 +920,7 @@ def _device_answer(result: Int, mut kept: List[ResultArray], mut counts: List[Li
         var tensor = verify_c_result_dlpack(result, kept[k].name)
         var bytes = List[UInt8](length=4 * n, fill=UInt8(0))
         try:
-            var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=tensor)  # (DLTensor: core/dlpack_in.mojo)
+            var words = _words_at(tensor)  # (DLTensor: core/dlpack_in.mojo)
             if (Int(words[unsafe_offset=1]) & 0xFFFFFFFF) != (2 if MEMBER_ROUTE_VENDOR == VENDOR_CUDA else 10):
                 raise Error("RuntimeError: " + _WORDS + "output '" + kept[k].name + "' is not on this library's device")
             _ = _lend_ask(Int(bytes.unsafe_ptr()), n, Int(words[]), VERIFY_LEND_READ_AT)
@@ -5016,7 +5045,13 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
         made = _result_states(method, kept)
         if lent.program:
             # lane w1043: the outputs as host words, the core's own and then the caller's; digested as fields (`_call_part`)
-            _device_answer(result, kept, counts)
+            if lent.stream != 0:
+                _writer_has_run(arrays, lent, "served")
+            var asked = 0
+            for q in range(len(lent.at)):  # small-loop(the call's device arrays: one to four)
+                if arrays[lent.at[q]].dtype == VERIFY_ARRAY_PROGRAM_OUTPUT:
+                    asked += 1
+            _device_answer(result, asked, kept, counts)
             var given = 0
             for q in range(len(lent.at)):  # small-loop(the call's device arrays: one to four)
                 var j = lent.at[q]

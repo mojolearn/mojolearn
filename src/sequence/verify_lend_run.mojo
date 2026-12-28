@@ -52,7 +52,7 @@ def verify_lend(source: Int, n: Int, handle: Int, how: Int, lent: MutPointer[Int
             late_end(handle)
             _ = seq_tensor_free(handle)
         else:
-            var made = seq_tensor_alloc(n, how == VERIFY_LEND_LATE)
+            var made = seq_tensor_alloc(n, False)  # (each branch below writes every word)
             try:
                 if how == VERIFY_LEND_LATE:
                     lent[unsafe_offset=3] = late_write(made, n, source)

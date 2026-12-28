@@ -213,17 +213,17 @@ struct _LateWriter(Movable):
         """The steps of the delay's chain that last LATE_NS on this GPU: timed on the library's own stream, four times as
         many until the time is long enough to divide by (about 0.1 s in all, once per test that asks for a writer)."""
         var ctx = sequence_ctx()
-        var rounds = 1 << 18
-        while True:  # small-loop(at most eleven timings)
+        var rounds = 1 << 16
+        var ns = 1
+        while ns < LATE_NS // 16 and rounds < 1 << 38:  # small-loop(at most eleven timings)
+            rounds *= 4
             ctx.synchronize()
             var start = Int(perf_counter_ns())
             ctx.enqueue_function[_delay_kernel](
                 _device_words(self.delay, 1), Int64(rounds), grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
             ctx.synchronize()
-            var ns = max(Int(perf_counter_ns()) - start, 1)
-            if ns >= LATE_NS // 16 or rounds >= 1 << 38:
-                return Int64(rounds * (LATE_NS // ns + 1))
-            rounds *= 4
+            ns = max(Int(perf_counter_ns()) - start, 1)
+        return Int64(rounds * (LATE_NS // ns + 1))
 
     def begin(mut self, n: Int, source: Int) raises:
         """The stream made, the delay and the write queued on it, the event behind them. The write is not waited for."""
@@ -240,11 +240,13 @@ struct _LateWriter(Movable):
         for _ in range(_STREAMS):  # small-loop(the streams tried: one where streams are independent)
             # the vector's zeros are in place before the writer starts (an upload waits for its copy)
             _ = seq_tensor_upload(self.words, Int(zeros.unsafe_ptr()), n)
+            var at = len(self.raw)
             with ctx.push_context():
-                self.raw.append(self._made(_STREAM_NEW, _NON_BLOCKING))
-                self.raw.append(0)
-                self.raw[len(self.raw) - 1] = self._made(_EVENT_NEW, 0)
-            var at = len(self.raw) - 2
+                var made = self._made(_STREAM_NEW, _NON_BLOCKING)
+                self.raw.append(made)
+                self.raw.append(0)  # (the pair is whole before the event is made: `end` reads pairs)
+                made = self._made(_EVENT_NEW, 0)
+                self.raw[at + 1] = made
             # (the form autograd/program_device_execution.mojo wraps a caller's stream in; held before anything is queued
             # on it, so `end` waits for the stream on every path)
             self.streams.append(ctx.create_external_stream(
