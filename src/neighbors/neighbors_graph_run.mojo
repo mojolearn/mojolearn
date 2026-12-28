@@ -266,10 +266,13 @@ def xn_cc_relabel_check(in_range: Bool) raises:
 
 #: The word the community operations take for an ASYMMETRIC adjacency (x_neighbors/graph_par.mojo LD_ASYM_*): refused
 #: (no word sent: the operations' word count of before); served with the directed null model (Leiden; Leicht and
-#: Newman 2008); served on the symmetrised weights A_ij + A_ji with the undirected null model.
+#: Newman 2008); served on the symmetrised weights A_ij + A_ji with the undirected null model. XN_ASYM_DIGRAPH: the
+#: caller says the adjacency is a directed graph (directed=True), so Leiden takes the directed route for a symmetric one
+#: too.
 comptime XN_ASYM_REFUSE = 0
 comptime XN_ASYM_DIRECTED = 1
 comptime XN_ASYM_SYMMETRISED = 2
+comptime XN_ASYM_DIGRAPH = 3
 
 
 def xn_asym_word(var ints: List[Int], history: Int, asym: Int) -> List[Int]:
@@ -639,34 +642,6 @@ comptime XN_PH_LOUVAIN = 0
 comptime XN_PH_LEIDEN = 1
 
 
-def xn_ph_algo(name: String) raises -> Int:
-    """`clustering_algo`: 'louvain' (phenograph's default) or 'leiden'."""
-    if name == "louvain":
-        return XN_PH_LOUVAIN
-    if name == "leiden":
-        return XN_PH_LEIDEN
-    raise Error("ValueError: PhenoGraph: clustering_algo must be 'louvain' or 'leiden', got '" + name + "'")
-
-
-def xn_ph_metric_check(name: String) raises:
-    """`primary_metric`: the kNN is the exact euclidean search. phenograph's
-    other metrics are refused with the precomputed-graph route."""
-    if name == "euclidean":
-        return
-    if name == "manhattan" or name == "cosine" or name == "correlation" or name == "minkowski":
-        raise Error("ValueError: PhenoGraph: primary_metric '" + name + "' is not supported for a data matrix; "
-                    "compute the neighbors with NearestNeighbors(metric='" + name + "') and pass the sparse kNN "
-                    "graph (or its (indptr, indices, n) tuple) to fit")
-    raise Error("ValueError: PhenoGraph: primary_metric must be 'euclidean', got '" + name + "'")
-
-
-def xn_ph_nn_method_check(name: String) raises:
-    """`nn_method`: phenograph's 'kdtree' and 'brute' are both exact searches,
-    so both name the one exact search here."""
-    if name != "kdtree" and name != "brute":
-        raise Error("ValueError: PhenoGraph: nn_method must be 'kdtree' or 'brute', got '" + name + "'")
-
-
 def xn_ph_k_check(k: Int, n: Int) raises:
     """`k` neighbors of a data matrix: 1 <= k < n (the query is left out)."""
     if k < 1:
@@ -674,12 +649,6 @@ def xn_ph_k_check(k: Int, n: Int) raises:
     if k >= n:
         raise Error("ValueError: PhenoGraph: k must be smaller than the number of samples (" + String(n)
                     + "), got " + String(k))
-
-
-def xn_ph_min_size_check(min_size: Int) raises:
-    if min_size < 0:
-        raise Error("ValueError: PhenoGraph: min_cluster_size must be a non-negative integer, got "
-                    + String(min_size))
 
 
 def xn_ph_knn_request(x: Int, dist: Int, idx: Int, status: Int, n: Int, d: Int, k: Int) -> XnOpRequest:

@@ -32,14 +32,13 @@ KINDS (NEW word 0) and NEW words (Float64, packed by the schema; core/schema/gra
   1 Louvain (5 words): [1] resolution, [2] threshold, [3] max_level (0: None), [4] labels numbered by size.
   2 Leiden (9 words): [1] n_iterations, [2] the quality code (neighbors/neighbors_graph_run.mojo XN_LEIDEN_*), [3]
     random_state's int64 bits (None: 0), [4] resolution (None: 1.0), [5] resolution given (0: None), [6] labels by
-    size, [7] use_weights, [8] directed (None and True: 1; False: 0): how an ASYMMETRIC adjacency is clustered (1 the
-    directed form of the quality, 0 the undirected one on the symmetrised weights); a symmetric one is the same
-    graph under either.
+    size, [7] use_weights, [8] directed (None 2, True 1, False 0): 2 the directed form of the quality for an ASYMMETRIC
+    adjacency only, 1 for every adjacency, 0 the undirected form (an asymmetric one on its symmetrised weights).
   3 PAGA (2 words): [1] model ('v1.2': 0).
-  4 PhenoGraph (14 words): [1] clustering_algo (0 louvain, 1 leiden), [2] k, [3] prune, [4] min_cluster_size,
+  4 PhenoGraph (15 words): [1] clustering_algo (0 louvain, 1 leiden), [2] k, [3] prune, [4] min_cluster_size,
     [5] q_tol, [6] resolution_parameter (None: 1), [7] resolution_parameter given, [8] n_iterations, [9] the
     partition type's quality code, [10] seed's int64 bits (None: 0), [11] use_weights, [12] directed, [13] jaccard
-    (0: the Gaussian kernel weights). The Leiden words [6] .. [11] hold their defaults under
+    (0: the Gaussian kernel weights), [14] primary_metric (NearestNeighbors' metric code). The Leiden words [6] .. [11] hold their defaults under
     clustering_algo='louvain' (the schema's read_when), as the door's Louvain branch uses.
 
 FIT (`call.x`): the graph as a dense float32 n x n adjacency (PhenoGraph: the data, n x d float32 rows), or a sparse X
@@ -111,8 +110,9 @@ from neighbors.neighbors_graph_run import (
     xn_graph_square_check, xn_graph_csr_check, xn_unit_length_check, xn_unit_missing, xn_pagerank_converged_check,
     xn_leiden_kl_check, xn_leiden_iterations_check, xn_paga_size_check, xn_ph_k_check, xn_leiden_named_quality,
     xn_graph_dense_counts, xn_graph_dense_fill, XN_PH_LOUVAIN, xn_ph_distances_check, XN_ASYM_DIRECTED,
-    XN_ASYM_SYMMETRISED,
+    XN_ASYM_SYMMETRISED, XN_ASYM_DIGRAPH,
 )
+from neighbors.neighbors_knn_run import KNN_DIST_L2_SQRT_EXPANDED
 
 # ---- the kinds (core/schema/graph.json "kind", NEW word 0), their names, the lifecycle's refusal words and the X-shape
 # admission: moved unchanged to the leaf cluster/graph_admit.mojo (sub-lane split-stack-nbr, 2026-12-08), so the
@@ -127,7 +127,7 @@ comptime GRAPH_PR_WORDS = 11
 comptime GRAPH_LV_WORDS = 5
 comptime GRAPH_LD_WORDS = 9
 comptime GRAPH_PA_WORDS = 2
-comptime GRAPH_PH_WORDS = 14
+comptime GRAPH_PH_WORDS = 15
 comptime GRAPH_PR_ALPHA = 1
 comptime GRAPH_PR_MAX_ITER = 2
 comptime GRAPH_PR_TOL = 3
@@ -530,10 +530,15 @@ def _ld_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if not use_weights and not g.csr:
         _dense_unweighted_csr(g)
     var has_vals = g.csr and g.vals != 0 and use_weights
-    # directed (word [8]: None and True 1, False 0) decides only how an ASYMMETRIC adjacency is clustered: with the
-    # directed form of the quality (Scanpy's default, an igraph digraph), or on its symmetrised weights (an igraph
-    # undirected graph of the same edge list). A symmetric adjacency runs the fit of before under either word.
-    var asym = XN_ASYM_DIRECTED if w[8] != 0.0 else XN_ASYM_SYMMETRISED
+    # directed (word [8]: None 2, True 1, False 0). None: an ASYMMETRIC adjacency is a directed graph (Scanpy's default
+    # there, an igraph digraph) and a symmetric one the undirected graph of before. True: a directed graph, symmetric or
+    # not. False: an undirected graph, an asymmetric adjacency on its symmetrised weights (an igraph undirected graph of
+    # the same edge list).
+    var asym = XN_ASYM_DIRECTED
+    if w[8] == 0.0:
+        asym = XN_ASYM_SYMMETRISED
+    elif w[8] == 1.0:
+        asym = XN_ASYM_DIGRAPH
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_LEIDEN), Float64(n_iterations), Float64(quality), w[3], w[4],
         w[6], 1.0 if g.csr else 0.0, Float64(g.indptr), Float64(g.indices), Float64(g.vals) if has_vals else 0.0,
         Float64(g.nnz), Float64(n), Float64(asym)]
@@ -627,12 +632,15 @@ def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
         Float64(g.indptr), Float64(g.indices), Float64(g.nnz), Float64(n), w[3], Float64(algo),
         w[11] if leiden else 1.0, w[6] if leiden else 1.0, w[5], Float64(n_iterations), Float64(quality),
         w[10] if leiden else 0.0, w[4]]
-    if directed or gaussian:
-        # the inner kind's three further words, sent only by a fit that asks for them (the default fit sends the
+    # primary_metric (word [14]) names the search of a data matrix; a neighbor graph was searched by its maker
+    var metric = Float64(KNN_DIST_L2_SQRT_EXPANDED) if g.csr else w[14]
+    if directed or gaussian or metric != Float64(KNN_DIST_L2_SQRT_EXPANDED):
+        # the inner kind's four further words, sent only by a fit that asks for them (the default fit sends the
         # sixteen words of before)
         words.append(1.0 if directed else 0.0)
         words.append(1.0 if gaussian else 0.0)
         words.append(Float64(g.vals) if g.csr else 0.0)
+        words.append(metric)
     var fitted = _inner_fit(call, words, g.view())
     _ = len(words)
     _ = g^

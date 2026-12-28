@@ -24,7 +24,7 @@ from neighbors.neighbors_graph_run import (
     xn_leiden_device_message, xn_leiden_relabel_check, xn_i32_word, xn_snn_request, xn_snn_room,
     xn_graph_device_message, xn_paga_request, xn_paga_csr_request, xn_size_relabel_request,
     XN_PH_LOUVAIN, xn_ph_knn_request, xn_ph_graph_request, xn_ph_cut_request, xn_ph_edges_check,
-    xn_ph_distances_check, XN_ASYM_REFUSE, XN_ASYM_DIRECTED, XN_ASYM_SYMMETRISED,
+    xn_ph_distances_check, XN_ASYM_REFUSE, XN_ASYM_SYMMETRISED, XN_ASYM_DIGRAPH,
 )
 
 comptime _GRAPH_I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -299,7 +299,8 @@ def leiden_fit_run(driver: XnDriver, request: LeidenRequest, history: Int = 0,
     `asym` (XN_ASYM_*): an asymmetric adjacency is a directed graph, served
     with the directed null model (XN_ASYM_DIRECTED) or on its symmetrised
     weights (XN_ASYM_SYMMETRISED); the default refuses it as before. A
-    symmetric adjacency runs as before whatever the word."""
+    symmetric adjacency runs as before under these words; XN_ASYM_DIGRAPH
+    clusters any adjacency as a directed graph."""
     var outcome = LeidenOutcome()
     var n = request.n
     var raw = xn_scratch_i32(n)
@@ -322,8 +323,10 @@ def leiden_fit_run(driver: XnDriver, request: LeidenRequest, history: Int = 0,
     else:
         var flags = xn_scratch_i32(2)
         _ = xn_request_run(driver, xn_graph_symmetry_request(request.adjacency, _i32_at(flags), n))
-        # the word rides only when the matrix IS asymmetric: a symmetric one sends the request of before
-        var dense_asym = asym if xn_leiden_symmetry_check(_i32_at(flags), asym) else XN_ASYM_REFUSE
+        # the word rides only when the matrix IS asymmetric (or the caller says directed): a symmetric one sends the
+        # request of before
+        var asymmetric = xn_leiden_symmetry_check(_i32_at(flags), asym)
+        var dense_asym = asym if asymmetric or asym == XN_ASYM_DIGRAPH else XN_ASYM_REFUSE
         _ = flags^
         try:
             _ = xn_request_run(driver, xn_leiden_request(request.adjacency, _i32_at(raw), _f32_at(info), n,
@@ -597,7 +600,7 @@ struct PhenographOutcome(Movable):
 
 
 def phenograph_run(driver: XnDriver, request: PhenographRequest, directed_in: Bool = False,
-                   gaussian: Bool = False, distances: Int = 0) raises -> PhenographOutcome:
+                   gaussian: Bool = False, distances: Int = 0, searched: Bool = False) raises -> PhenographOutcome:
     """PhenoGraph's fit as image operations in order (module note above).
     The image's own checks keep their words, as ValueErrors from
     "PhenoGraph:" (the graph), "Louvain:" or "Leiden:" on.
@@ -605,14 +608,17 @@ def phenograph_run(driver: XnDriver, request: PhenographRequest, directed_in: Bo
     `directed_in` (phenograph's `directed=True`): the kernel's graph is
     clustered as it is, not made symmetric; `prune` takes precedence, as in
     phenograph (cluster.py: "Setting directed=False because prune=True").
-    Louvain then clusters the symmetrised weights A_ij + A_ji (the Blondel
-    program reads a directed edge list as undirected) and Leiden the directed
-    graph with the directed form of its partition type; the published graph is
-    the directed one. `gaussian` (`jaccard=False`): each kNN edge weighs
-    exp(-d^2 / 2) / sqrt(2 pi) of its euclidean distance (phenograph's
-    `gaussian_kernel`, sigma 1): the exact search's own squared distances for a
-    data matrix, or `distances` (the caller's kNN graph's values, nnz float32)
-    for a neighbor graph."""
+    Louvain then clusters the symmetrised weights A_ij + A_ji (its program
+    reads a directed edge list as undirected) and Leiden the directed graph,
+    symmetric or not, with the directed form of its partition type; the
+    published graph is the directed one. `gaussian` (`jaccard=False`): each
+    kNN edge weighs exp(-d^2 / 2) / sqrt(2 pi) of its distance (phenograph's
+    `gaussian_kernel`, sigma 1): the exact search's own squared euclidean
+    distances for a data matrix, or `distances` (the caller's kNN graph's
+    values, nnz float32) for a neighbor graph. `searched` (a primary_metric
+    that is not the euclidean distance): `request.indices` holds the n x
+    `request.k` neighbors another search found, nearest first, each row left
+    out of its own, and `distances` their n x k distances."""
     var out = PhenographOutcome()
     var n = request.n
     var directed = directed_in and not request.prune
@@ -645,9 +651,13 @@ def phenograph_run(driver: XnDriver, request: PhenographRequest, directed_in: Bo
             squared = True
         else:
             dist = xn_scratch_f32(0)  # the Jaccard weights read no distance: released here, as before
-    elif gaussian:
-        xn_ph_distances_check(distances)
-        kernel_of = distances
+    else:
+        if searched:
+            indptr = _i32_at(spare)
+            k_uniform = request.k
+        if gaussian:
+            xn_ph_distances_check(distances)
+            kernel_of = distances
     var cap = 2 * nnz
     out.indices = List[Int32](unsafe_uninit_length=max(cap, 1))
     out.data = List[Float32](unsafe_uninit_length=max(cap, 1))
@@ -681,7 +691,7 @@ def phenograph_run(driver: XnDriver, request: PhenographRequest, directed_in: Bo
         var ld = leiden_fit_run(driver, LeidenRequest(True, request.out_indptr, _i32_at(out.indices), vals, out.nnz,
                                                       0, request.labels, n, request.n_iterations, request.quality,
                                                       request.seed, request.resolution), 0,
-                                XN_ASYM_DIRECTED if directed else XN_ASYM_REFUSE)
+                                XN_ASYM_DIGRAPH if directed else XN_ASYM_REFUSE)
         communities = ld.communities
         out.quality = ld.quality
         out.iterations = ld.iterations

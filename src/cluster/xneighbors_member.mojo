@@ -415,9 +415,10 @@ from cluster.xneighbors_kinds import (
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _PH_WORDS = 16
-#: With directed=True or jaccard=False (cluster/graph_member.mojo `_ph_fit` sends them only then): [16] directed, [17]
-#: the Gaussian kernel weights, [18] the address of the kNN graph's stored distances (nnz float32; 0 for a data matrix).
-comptime _PH_WORDS_DIRECTED = 19
+#: With directed=True, jaccard=False or another primary_metric (cluster/graph_member.mojo `_ph_fit` sends them only then):
+#: [16] directed, [17] the Gaussian kernel weights, [18] the address of the kNN graph's stored distances (nnz float32; 0
+#: for a data matrix), [19] the metric of a data matrix's search (NearestNeighbors' code, neighbors.json).
+comptime _PH_WORDS_FULL = 20
 #: Leiden's words with [12] the asymmetric-adjacency word (neighbors/neighbors_graph_run.mojo XN_ASYM_*; cluster/
 #: graph_member.mojo `_ld_fit` sends it always; twelve words refuse an asymmetric adjacency as before).
 comptime _LD_WORDS_ASYM = 13
@@ -638,7 +639,8 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var lof_search: NeighborSearch
     # lane w849 (THE METRIC'S SEARCH below `_lof_opt`): under a metric that is not the euclidean distance, the
     # NearestNeighbors NEW words its searches run by (empty: euclidean, the plan's own search) and the
-    # NearestNeighbors state over the fitted rows (0: not fitted), freed with this one
+    # NearestNeighbors state over the fitted rows (0: not fitted), freed with this one. PhenoGraph (kind 15) under
+    # another primary_metric keeps its words here too; its search's state lives inside the fit only
     var near_words: List[Float64]
     var near: Int
     var near_code: List[Int32]
@@ -1281,6 +1283,10 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             state.ph_directed = words[unsafe_offset=16] != 0.0
             state.ph_gaussian = words[unsafe_offset=17] != 0.0
             state.ph_distances = Int(words[unsafe_offset=18])
+            if Int(words[unsafe_offset=19]) != KNN_DIST_L2_SQRT_EXPANDED:
+                # primary_metric: the NearestNeighbors words of THE METRIC'S SEARCH (`_near_words`; p is not read by
+                # phenograph's metrics; brute force, the exact search)
+                state.near_words = [2.0, words[unsafe_offset=1], words[unsafe_offset=19], 2.0, 0.0, 0.0, -1.0, 1.0]
     else:
         state.k = Int(words[unsafe_offset=1])
         state.novelty = words[unsafe_offset=2] != 0.0
@@ -2037,7 +2043,8 @@ def _lof_opt(call: _CallPtr, at: Int, default: Float64) -> Float64:
 # NearestNeighbors' under the same words. So this state holds a NearestNeighbors state (cluster/neighbors_member.mojo) over
 # its fitted rows, its fit and its queries take their distances and row numbers from that state's kneighbors, and the
 # densities, scores and offset are the euclidean fit's own stages on them (neighbors/lof_run.mojo `*_given_run`). The
-# route's `second` slot is the neighbours provider (cluster/member_route_rows_fam2d.mojo). NEW words past the first seven:
+# route's `second` slot is the neighbours provider (cluster/member_route_rows_fam2d.mojo). PhenoGraph's primary_metric
+# is served by the same search (`_ph_fit`; cluster/member_route_rows_graph.mojo). NEW words past the first seven:
 # [7] the metric code (neighbors.json's), [8] p, [9 ..] metric_params' tail (neighbors/metric_space.mojo THE WORDS).
 comptime _LOF_WORDS = 9
 
@@ -2060,7 +2067,8 @@ def _near_words(mut state: XNeighborsMemberSlot, words: _F64P, count: Int, algor
 
 def _near_member(call: _CallPtr, state: Int) raises -> MemberCall:
     if not call[].route.has_second:
-        raise Error("member ABI: a LocalOutlierFactor member of another metric needs the neighbours provider")
+        raise Error("member ABI: a LocalOutlierFactor or PhenoGraph member of another metric needs the neighbours "
+            + "provider")
     var inner = MemberCall(call[].route, state)
     inner.route.entry = call[].route.second
     return inner^
@@ -4157,14 +4165,36 @@ def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
         x = call[].x.data
         d = call[].x.cols
     slot[].fitted = False
+    # primary_metric that is not the euclidean distance: the neighbours and their distances are NearestNeighbors' on
+    # this column (THE METRIC'S SEARCH), each row left out of its own, as phenograph's `find_neighbors` leaves it out;
+    # the graph operation then reads them as it reads the euclidean search's. Once per fit.
+    var ids = List[Int32]()
+    var apart = List[Float32]()
+    var searched = not slot[].pr_csr and len(slot[].near_words) > 0
+    if searched:
+        if not host_all_finite_f32(_F32P(unsafe_from_address=x), n * d):
+            call[].value = 1.0
+            return
+        apart = List[Float32](length=n * slot[].ph_k, fill=Float32(0))
+        var near = _near_fit(slot, call, x, n, d)
+        try:
+            ids = _near_search(call, near, 0, n, d, slot[].ph_k, Int(apart.unsafe_ptr()))
+        except error:
+            _near_free(near)
+            raise error^
+        _near_free(near)
     slot[].lv_labels = List[Int32](length=max(n, 1), fill=Int32(0))
     slot[].ph_indptr = List[Int32](length=n + 1, fill=Int32(0))
-    var outcome = phenograph_run(XnDriver(call[].route.entry.call), PhenographRequest(x, d, slot[].ph_k,
-        slot[].pr_indptr if slot[].pr_csr else 0, slot[].pr_indices if slot[].pr_csr else 0,
-        slot[].pr_nnz if slot[].pr_csr else 0, n, Int(slot[].ph_indptr.unsafe_ptr()),
+    var indices = slot[].pr_indices if slot[].pr_csr else (Int(ids.unsafe_ptr()) if searched else 0)
+    var distances = slot[].ph_distances if slot[].pr_csr else (Int(apart.unsafe_ptr()) if searched else 0)
+    var outcome = phenograph_run(XnDriver(call[].route.entry.call), PhenographRequest(0 if searched else x, d,
+        slot[].ph_k, slot[].pr_indptr if slot[].pr_csr else 0, indices,
+        slot[].pr_nnz if slot[].pr_csr else len(ids), n, Int(slot[].ph_indptr.unsafe_ptr()),
         Int(slot[].lv_labels.unsafe_ptr()), slot[].ph_prune, slot[].ph_algo, slot[].ph_weighted, slot[].ld_resolution,
         slot[].lv_threshold, slot[].ld_iterations, slot[].ld_quality, slot[].ld_seed, slot[].ph_min_size),
-        slot[].ph_directed, slot[].ph_gaussian, slot[].ph_distances if slot[].pr_csr else 0)
+        slot[].ph_directed, slot[].ph_gaussian, distances, searched)
+    _ = len(ids)  # the neighbours and their distances are read by the graph operation through their addresses
+    _ = len(apart)
     call[].value = Float64(outcome.status)
     if outcome.status != 0:
         return
@@ -5018,10 +5048,11 @@ def _new(call: _CallPtr) raises:
             raise Error("member ABI: a PageRank member takes fourteen parameters (kind, max_iter, tol, binary, alpha, "
                 + "csr, indptr, indices, vals, nnz, n, personalization, dangling, nstart)")
     elif kind == XNEIGHBORS_KIND_PHENOGRAPH:
-        if call[].param_count != _PH_WORDS and call[].param_count != _PH_WORDS_DIRECTED:
+        if call[].param_count != _PH_WORDS and call[].param_count != _PH_WORDS_FULL:
             raise Error("member ABI: a PhenoGraph member takes sixteen parameters (kind, k, csr, indptr, indices, "
                 + "nnz, n, prune, algo, weighted, resolution, q_tol, n_iterations, quality, seed bits, "
-                + "min_cluster_size), or nineteen (then: directed, the Gaussian kernel, the distances' address)")
+                + "min_cluster_size), or twenty (then: directed, the Gaussian kernel, the distances' address, the "
+                + "metric)")
     elif kind == XNEIGHBORS_KIND_PAGA:
         if call[].param_count != _PA_WORDS:
             raise Error("member ABI: a PAGA member takes seven parameters (kind, csr, indptr, indices, nnz, n, "

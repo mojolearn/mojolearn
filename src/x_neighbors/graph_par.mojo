@@ -119,15 +119,15 @@ prune), integers and one float32 quotient per edge; Louvain or Leiden run on
 it through their CSR loaders, and `sr_cut_drive` numbers the communities by
 size and labels those of min_cluster_size members or fewer -1 (phenograph cluster.py:79-80).
 jaccard=False (phenograph core.py `gaussian_kernel`, sigma fixed at 1 by cluster.py): each kNN edge weighs
-exp(-d^2 / 2) / sqrt(2 pi) of its euclidean distance d (`_ph_gauss`, one statement for both directions), and the
+exp(-d^2 / 2) / sqrt(2 pi) of its distance d under primary_metric (`_ph_gauss`, one statement for both directions), and the
 rows are merged as the Jaccard ones (`ph_gauss_row_item`: the mean, the product under prune, or the rows as they
 are under directed=True). directed=True with the Jaccard weights is `ph_row_item[True]`: row i lists N(i) only, at
 the Jaccard index itself.
 
 Directed graphs (an asymmetric adjacency; Leicht & Newman 2008, "Community structure in directed networks", Phys.
 Rev. Lett. 100, 118703; Traag, Waltman & van Eck 2019 for the algorithm; the other qualities' papers below).
-A directed graph A reaches the stages as its SYMMETRISED form S in graph slot G0 (`_ldd_symmetrize`, on the executor: the transposed lists by one sort of the (column, entry) keys, then one merge
-per row): S_ij = A_ij + A_ji for i != j and S_ii = A_ii, so every directed edge's weight is counted once on its
+A directed graph A reaches the stages as its SYMMETRISED form S in graph slot G0 (`_ldd_symmetrize`, on the
+executor: the transposed lists by one sort of the (column, entry) keys, then one merge per row): S_ij = A_ij + A_ji for i != j and S_ii = A_ii, so every directed edge's weight is counted once on its
 pair, m of S is the total directed weight, the weight inside a community is the directed weight inside it, and a
 node's degree on S is k_out + k_in. That is the graph PhenoGraph's Louvain reads from a directed edge list: phenograph
 hands the same program ONE line (i, j, w) per undirected edge (the lower triangle, cluster.py), so the program counts
@@ -136,7 +136,8 @@ modularity of S.
 Leiden's DIRECTED MODULARITY is Q = sum_c [ e_c / m - res * K_out,c * K_in,c / m^2 ] (the null model
 k_out,i k_in,j / m). With K = K_out + K_in (the degree total on S) and D = K_out - K_in,
 K_out K_in = (K^2 - D^2) / 4 and K_c d_u - D_c delta_u = 2 (K_out,c k_in,u + K_in,c k_out,u): both strengths of
-both sides. So Q = sum_c [ e_c / m - res (K_c / 2m)^2 + res (D_c / 2m)^2 ]: the undirected statements on S plus ONE term in the signed totals D. A node joining community c gains
+both sides. So Q = sum_c [ e_c / m - res (K_c / 2m)^2 + res (D_c / 2m)^2 ]: the undirected statements on S
+plus ONE term in the signed totals D. A node joining community c gains
 k_u,c / m - res (K_c d_u - D_c delta_u) / (2 m^2), delta_u = k_out,u - k_in,u. D is held as the totals are (a
 fixed-point two-word int64 at the totals' scale, signed, updated by the same order-independent atomics), a node's
 delta is the fixed point of (its out-weights folded in ascending column order) - (its in-weights folded in
@@ -2732,7 +2733,7 @@ comptime PH_FORM_DIRECTED = 2
 @always_inline
 def _ph_gauss(d: Float32, g: GA) -> Float32:
     """phenograph's `gaussian_kernel` at sigma 1 (core.py; cluster.py fixes sigma = 1.0): exp(-d^2 / 2) / sqrt(2 pi)
-    of the euclidean distance d. n7 != 0: `d` is already the squared distance (the exact kNN's own output). The
+    of the edge's distance d (primary_metric's; phenograph weighs whatever its search returned). n7 != 0: `d` is already the squared distance (the exact kNN's own output). The
     constant is 1 / sqrt(2 pi) rounded to float32 once; the product, the pinned exponential and the product, each
     flushed: the same float32 on every column and for both directions of an edge."""
     var d2 = d
