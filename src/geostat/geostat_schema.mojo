@@ -27,7 +27,7 @@ the geostat door's own computation (bindings/geostat_door.mojo), kept in core as
   `geo_drift_hook`       UniversalKriging `drift_terms`: None, or the term names (a TEXT value: one name, or several
                          joined by "\\x1f", the unit separator: the C form of a list of names, C_LIBRARY_PASS3_SPEC.md
                          9.1 D5; a NUMBERS value: a list whose elements are not names, each read as "" by the door's
-                         `_text`), each through `geo_drift_term` (the unavailable terms refused in its words). Packs
+                         `_text`), each through `geo_drift_term` ('functional' and unknown names refused in its words). Packs
                          [k] 1 when 'regional_linear' is named, [k+1] the number of times 'specified' is named (the
                          door appends the specified drifts once per 'specified', bindings/geostat_door.mojo:616-627).
 
