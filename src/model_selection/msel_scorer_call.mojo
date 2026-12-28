@@ -73,7 +73,7 @@ from core.msel_scorer_words import (
     msel_scorer_positive, msel_scorer_ap, msel_scorer_float_proba, SCORER_POSITIVE_ABSENT,
 )
 from core.seam_scorer import seam_msel_scorer_value
-from model_selection.msel_scorer_other import msel_cluster_numbers_value, msel_other_response  # a metric over other answers
+from core.metric_route import MAP_NUMBERS, MAP_PICK, MetricKeptInputs, metric_pick  # how its program reads the answer
 from core.member_schema_types import SCHEMA_ESTIMATOR_CLASSIFIER
 from std.memory import bitcast
 # lane doors-meta P2: a make_scorer's pos_label / response / average=None in a direct scorer call
@@ -398,7 +398,7 @@ def msel_scorer_prepare(scorer: Int, name: String, estimator: Int, n: Int, y_col
                 opts.log = found == "predict_log_proba"
                 row = msel_scorer_row(code, opts, 0)
             elif not msel_scorer_label_ranks(row):  # (a label-ranking metric reads any answer as its own)
-                row.wrong = True  # the metric over that answer (`_other_value`)
+                row.wrong = True  # the metric over that answer (`_other_view`)
             row.op = resp_op
             method_name = found.copy()
     var m = schema_method_find(e, method_name)
@@ -432,8 +432,9 @@ def msel_scorer_prepare(scorer: Int, name: String, estimator: Int, n: Int, y_col
 
 
 def msel_scorer_predicted(prepared: MselScorerPrepared, answer: ResultArray) raises -> List[Int32]:
-    """The labels an estimator fitted on texts predicted, as the class codes of y's (`msel_scorer_value_of` takes them for
-    the answer: one int32 word a row); empty for every other answer. Once per answer."""
+    """The labels an estimator fitted on texts predicted as texts, as the fit's class numbers (`msel_scorer_value_of` takes
+    them for the answer: one int32 word a row); empty for every other answer, which is read where it lies. Once per
+    answer."""
     if prepared.op != MEMBER_OP_PREDICT or len(prepared.texts.fitted) == 0:
         return List[Int32]()
     return msel_text_answer(prepared.texts, prepared.entry[].record.labels, Int(answer.data.unsafe_ptr()), answer.dtype,
@@ -467,11 +468,11 @@ def msel_scorer_answer(prepared: MselScorerPrepared, x: MemberMatrix, mut kept: 
             + " answered no output to score")
 
 
-def _positive_columns(prepared: MselScorerPrepared, response: Int, n: Int, cols: Int) raises -> List[Float32]:
+def _positive_columns(prepared: MselScorerPrepared, n: Int, cols: Int) raises -> List[Int32]:
     """The probabilities of a classifier of several outputs as scikit-learn's scorer hands them to a metric
     (utils/_response.py `_process_predict_proba`): each output's probability of its larger label, n x outputs, when every
-    output has the same two whole-number labels; else the metric is handed the outputs' list, which it refuses. The float32
-    words at `response`: the outputs' class columns side by side, `cols` in all."""
+    output has the same two whole-number labels; else the metric is handed the outputs' list, which it refuses. The columns
+    of the answer (the outputs' class columns side by side, `cols` in all) that the metric's program takes (MAP_PICK)."""
     ref labels = prepared.entry[].record.labels
     var outs = len(labels)
     var equal = True  # every output has as many classes
@@ -486,19 +487,17 @@ def _positive_columns(prepared: MselScorerPrepared, response: Int, n: Int, cols:
         raise Error("ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape "
                     + "after 2 dimensions. The detected shape was (" + String(outs) + ", " + String(n)
                     + ") + inhomogeneous part.")
-    var picked = List[Float32](length=max(n * outs, 1), fill=0.0)
-    var src = _F32P(unsafe_from_address=response)
-    for i in range(n * outs):  # driver-loop: over the rows x outputs (one column of each pair)
-        picked[i] = src[unsafe_offset=2 * i + 1]
-    return picked^
+    var last = List[Int](capacity=outs)
+    for j in range(outs):  # small-loop(the outputs: one column of each pair)
+        last.append(2 * j + 1)
+    return metric_pick(cols, last)
 
 
-def _other_value(prepared: MselScorerPrepared, row: MselScorer, y: Int, response: Int, n: Int, cols: Int,
-                 mut notices: List[Float64]) raises -> Float64:
-    """The metric over a response other than its own (model_selection/msel_scorer_other.mojo), its float32 or int32 words
-    at `response`. A classifier of two classes answers its positive class's column or decision values, as scikit-learn's
-    scorer reads them (utils/_response.py): the class pos_label names, the larger one by default."""
-    var entries = meta_route_entries()
+def _other_view(prepared: MselScorerPrepared, row: MselScorer, cols: Int) raises -> List[Int32]:
+    """The metric over a response other than its own (metrics/msel_scorer_other.mojo): a classifier of two classes answers its
+    positive class's column or decision values, as scikit-learn's scorer reads them (utils/_response.py): the class pos_label
+    names, the larger one by default. The columns the metric's program takes of the answer (MAP_PICK); none for an answer
+    read as it is."""
     var entry = prepared.entry
     var scores = row.op == MEMBER_OP_PREDICT_PROBA or row.op == MEMBER_OP_DECISION
     if scores and entry[].record.role == SCHEMA_ESTIMATOR_CLASSIFIER and len(entry[].record.labels) == 1 and (
@@ -516,18 +515,11 @@ def _other_value(prepared: MselScorerPrepared, row: MselScorer, y: Int, response
                 raise Error("ValueError: pos_label=" + (prepared.label_words[row.param_word]
                             if row.param_word >= 0 and row.param_word < len(prepared.label_words) else String("1"))
                             + " is not a valid label: It should be one of the classifier's two classes")
-        var given = _f32_words(response, MEMBER_F32, n * cols)
-        var column = List[Float32](length=max(n, 1), fill=0.0)
-        for i in range(n):  # driver-loop: over the rows (one column of the answer)
-            column[i] = given[i * cols + place] if cols == 2 else (-given[i] if place == 0 else given[i])
-        var plain = row
-        plain.op = MEMBER_OP_DECISION
-        var value = msel_other_response(entries.metric, entries.cluster, prepared.label_words, plain, y,
-                                        Int(column.unsafe_ptr()), n, 0, 1, prepared.positive, 0, 0, notices)
-        _ = len(column)  # read by the program above
-        return value
-    return msel_other_response(entries.metric, entries.cluster, prepared.label_words, row, y, response, n, 0, cols,
-                               prepared.positive, 0, 0, notices)
+        if cols == 2:
+            return metric_pick(2, [place])
+        if place == 0:
+            return metric_pick(1, [0], True)  # (the negated decision values)
+    return List[Int32]()
 
 
 def msel_scorer_value_of(prepared: MselScorerPrepared, answer_at: Int, answer_dtype_in: Int, n: Int, cols: Int,
@@ -541,15 +533,11 @@ def msel_scorer_value_of(prepared: MselScorerPrepared, answer_at: Int, answer_dt
         row.sel_at = Int(prepared.selected.unsafe_ptr())
     if len(prepared.texts.fitted) > 0:
         return _text_side(prepared, row, answer_at, answer_dtype_in, n, cols, y, notices)
+    var kept = MetricKeptInputs()
     if prepared.texts.given():
         # (a clustering metric over an estimator that knows no text: the classes' numbers are y's partition)
-        var partition = List[Float32](length=max(n, 1), fill=0.0)
-        member_convert(y, MEMBER_I32, 1, Int(partition.unsafe_ptr()), MEMBER_F32, n, 1, False)
-        var scored = _number_side(prepared, row, answer_at, answer_dtype_in, n, cols, Int(partition.unsafe_ptr()),
-                                   notices)
-        _ = len(partition)  # read by the metric's program through its address
-        return scored
-    return _number_side(prepared, row, answer_at, answer_dtype_in, n, cols, y, notices)
+        kept.map(y, MAP_NUMBERS, List[Int32]())
+    return _number_side(prepared, row, answer_at, answer_dtype_in, n, cols, y, kept, notices)
 
 
 def _text_side(prepared: MselScorerPrepared, row: MselScorer, answer_at: Int, answer_dtype: Int, n: Int, cols: Int,
@@ -568,8 +556,8 @@ def _text_side(prepared: MselScorerPrepared, row: MselScorer, answer_at: Int, an
 
 
 def _number_side(prepared: MselScorerPrepared, given: MselScorer, answer_at: Int, answer_dtype_in: Int, n: Int, cols: Int,
-                 y: Int, mut notices: List[Float64]) raises -> Float64:
-    """`msel_scorer_value_of` of a y of numbers."""
+                 y: Int, mut kept: MetricKeptInputs, mut notices: List[Float64]) raises -> Float64:
+    """`msel_scorer_value_of` of a y of numbers, or of what `kept` reads as numbers."""
     var row = given
     var count = n * cols
     var src = answer_at
@@ -599,8 +587,6 @@ def _number_side(prepared: MselScorerPrepared, given: MselScorer, answer_at: Int
             ids = _i32_words(src, answer_dtype, count)
             response = Int(ids.unsafe_ptr())
     elif answer_dtype == MEMBER_F32 or answer_dtype == MEMBER_F64:
-        if msel_scorer_cluster(row):
-            row.fpred = 1 if answer_dtype == MEMBER_F32 else 2  # real numbers: `msel_cluster_numbers_value`
         if answer_dtype == MEMBER_F32:
             response = src
         else:
@@ -608,28 +594,23 @@ def _number_side(prepared: MselScorerPrepared, given: MselScorer, answer_at: Int
             response = Int(floats.unsafe_ptr())
     else:
         raise Error(MSEL_MIX_WORDS)
+    # the columns of the answer that the metric is handed, taken by its own program
     var width = cols
-    var picked = List[Float32]()
     if row.outs > 1 and row.op == MEMBER_OP_PREDICT_PROBA and len(prepared.entry[].record.labels) > 1:
-        picked = _positive_columns(prepared, response, n, cols)
-        response = Int(picked.unsafe_ptr())
+        kept.map(response, MAP_PICK, _positive_columns(prepared, n, cols))
         width = len(prepared.entry[].record.labels)
         if msel_scorer_regression(row):
             row.op = MEMBER_OP_TRANSFORM  # (n x outputs numbers against n x outputs targets, as that row reads a block)
+    elif row.wrong:
+        var view = _other_view(prepared, row, width)
+        if len(view) > 0:
+            kept.map(response, MAP_PICK, view^)
+            width = 1
+            row.op = MEMBER_OP_DECISION
     var entries = meta_route_entries()
-    var value: Float64
-    if row.wrong:
-        value = _other_value(prepared, row, y, response, n, width, notices)
-    else:
-        var numbers = False
-        value = 0.0
-        if msel_scorer_cluster(row):  # (a regressor's answers, or true numbers that are not whole)
-            value = msel_cluster_numbers_value(entries.metric, entries.cluster, prepared.label_words, row, y, response,
-                                               MEMBER_I32 if row.ids else MEMBER_F32, n, width, numbers, notices)
-        if not numbers:
-            value = seam_msel_scorer_value(entries.metric, entries.cluster, prepared.label_words, row, y, response, n, 0,
-                                           width, prepared.positive, notices)  # lane seams: once per side
-    _ = len(picked)  # read by the metric's program through its address
+    var value = seam_msel_scorer_value(entries.metric.with_kept(kept), entries.cluster, prepared.label_words, row, y,
+                                       response, n, 0, width, prepared.positive, notices)  # lane seams: once per side
+    _ = len(kept.slots)  # read by the metric's program through the route
     _ = len(floats)  # read by the metric's program through its address
     _ = len(ids)
     _ = len(widened)  # read through `src` (a label dtype beyond the core reals, widened above)

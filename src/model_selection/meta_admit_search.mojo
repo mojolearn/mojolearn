@@ -1552,7 +1552,7 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
                     opts.log = method == "predict_log_proba"
                     row.op = op
                 else:
-                    opts.wrong = True  # the metric over that answer (model_selection/msel_scorer_other.mojo)
+                    opts.wrong = True  # the metric over that answer (metrics/msel_scorer_other.mojo)
                     opts.resp = op
                     opts.log = method == "predict_log_proba"
                     row.op = op
