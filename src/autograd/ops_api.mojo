@@ -6531,10 +6531,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 made_at = rec.entry_of(plan.primary)
                 h = self._function_tensor(rec, made_at)
             else:
-                if (special & FN_SP_TOKEN) != 0:
-                    _ = fn_token_entry(rec)  # lane w998: no number, no text, no state: the node answers its token
                 if (special & FN_SP_KEPT) != 0:
                     fn_kept_entry(rec, handle)  # lane w1026: the output the function kept for this node's rule
+                if (special & FN_SP_TOKEN) != 0:
+                    _ = fn_token_entry(rec)  # lane w998: no number, no text, no state: the node answers its token
                 made_at = rec.entry_of(plan.primary)
                 if (special & FN_SP_RETURNED) != 0:
                     h = self._function_returned(plan, hs, x, rec)  # lane w998: the tensor written in place, itself

@@ -1,7 +1,7 @@
 diff --git a/autograd/function_rules_quantiles.mojo b/autograd/function_rules_quantiles.mojo
 --- a/autograd/function_rules_quantiles.mojo
 +++ b/autograd/function_rules_quantiles.mojo
-@@ -421,3 +421,3 @@
+@@ -422,3 +422,3 @@
      # function values, so the operations between them are float64 too, rounded once (autograd/wide.mojo)
 -    a.g.wide = True
 +    a.g.wide = False  # SABOTAGE w1026-wide-off (lane w1026): the rule's operations in the session's float32, as before the float64 width

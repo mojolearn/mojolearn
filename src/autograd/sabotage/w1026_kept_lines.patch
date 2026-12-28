@@ -1,8 +1,8 @@
 diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
 --- a/autograd/function_rules_signal2.mojo
 +++ b/autograd/function_rules_signal2.mojo
-@@ -1578,3 +1578,3 @@
-         if call.kept:
--            other = _kept_spectra(r.backward, held, lines_x, lines_y, scale)
-+            other = _kept_spectra(r.backward, held, 0, lines_y, scale)  # SABOTAGE w1026-kept-lines (lane w1026): x's own spectra read for y's
-         else:
+@@ -1547,3 +1547,3 @@
+     if r.wants(ix):
+-        var other = _kept_spectra(r.backward, held, lines_x, lines_y, scale)
++        var other = _kept_spectra(r.backward, held, 0, lines_y, scale)  # SABOTAGE w1026-kept-lines (lane w1026): x's own spectra read for y's
+         var v = _cross_back(r.backward, g, other, True, sx, sy, dims, axis, seg, factor, n)

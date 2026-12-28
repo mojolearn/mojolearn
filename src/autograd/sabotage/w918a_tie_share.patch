@@ -9,7 +9,7 @@ diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metr
 diff --git a/autograd/pair_adjoint_ops.mojo b/autograd/pair_adjoint_ops.mojo
 --- a/autograd/pair_adjoint_ops.mojo
 +++ b/autograd/pair_adjoint_ops.mojo
-@@ -184,3 +184,3 @@
+@@ -191,3 +191,3 @@
      if count > 0:
 -        share = div(ld(a.p2, t), Float32(count))
 +        share = ld(a.p2, t)  # SABOTAGE w918a-tie-share (lane w1026: a table's kernel): each coordinate of a tie takes the whole gradient

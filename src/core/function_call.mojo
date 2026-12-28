@@ -4071,6 +4071,9 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                     and array_keys[len(array_keys) - 1] == FUNCTION_KEEPS_THERE):
                 _put_int(packed.words, lay.answers_slot, 1)
                 held.lent = True
+        if lay.sizes_slot >= 0:
+            function_dims_to_words(plan, dims, packed.words)  # the size call reads the bound dims from their slots
+            _size_call(plan, dims, packed.words)
         if (plan.late & FUNCTION_LATE_KEPT) != 0 and len(array_keys) > 0:
             # lane w1026 (lane w917a's need 5): a caller that keeps the function's kept output (FUNCTION_KEEPS_OUTPUT: the
             # block's last key, or the one before FUNCTION_KEEPS_THERE; a Session's recording node, no standalone caller):
@@ -4080,9 +4083,6 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 last_key -= 1
             if array_keys[last_key] == FUNCTION_KEEPS_OUTPUT:
                 _put_int(packed.words, lay.kept_slot, 1)
-        if lay.sizes_slot >= 0:
-            function_dims_to_words(plan, dims, packed.words)  # the size call reads the bound dims from their slots
-            _size_call(plan, dims, packed.words)
     _check_dsts(plan, dims, dsts, packed.words, view_of, arrays)
     function_dims_to_words(plan, dims, packed.words)
     for k in range(len(plan.route.or_slot)):  # small-loop(the route's words)
