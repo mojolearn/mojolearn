@@ -1150,7 +1150,7 @@ def retcode_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "retcode_" 2
 /-- 2 N - 2 llf. (Python's `aic_`, shape [s].) -/
 def aic_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "aic_" 1
 
-/-- log(T) N - 2 llf. (Python's `bic_`, shape [s].) -/
+/-- log(T) N - 2 llf, T the observations left after differencing. (Python's `bic_`, shape [s].) -/
 def bic_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "bic_" 1
 
 /-- Number of exogenous regressors (0 without exog). (Python's `n_exog_`, shape scalar.) -/
@@ -1168,7 +1168,7 @@ def complexity_ (m : ARIMA) : IO Value := Runtime.attr m.model "complexity_"
 /-- The objective at the optimum, per series. (Python's `fx_`, shape [s].) -/
 def fx_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "fx_" 0
 
-/-- Intercepts. Raises AttributeError when the model has no intercept. (Python's `mu_`, shape [s].) -/
+/-- Intercepts of the differenced series' recursion, as statsmodels' SARIMAX intercept: the series' mean is mu_ divided by 1 minus the sum of the AR coefficients (times the same of the seasonal ones), where statsmodels' ARIMA reports that mean as const. Raises AttributeError when the model has no intercept. (Python's `mu_`, shape [s].) -/
 def mu_ (m : ARIMA) : IO Value := Runtime.attrDense m.model "mu_" 0
 
 /-- Regression coefficients. Raises AttributeError when the fit had no exog. (Python's `beta_`, shape [s,e].) -/
@@ -1557,12 +1557,12 @@ structure Params where
   model : Arg := .unset
   /-- Damp the trend. Requires a trend (``model[1] == "A"``). With the default model ``AAN`` this is Holt's damped additive trend model, ETS(A,Ad,N). Default: `true`. -/
   damped : Arg := .unset
+  /-- Fix the damping parameter; None estimates it. Default: `none`. -/
+  phi : Arg := .unset
   /-- Fix the level smoothing parameter; None estimates it. Default: `none`. -/
   alpha : Arg := .unset
   /-- Fix the trend smoothing parameter; None estimates it. Default: `none`. -/
   beta : Arg := .unset
-  /-- Fix the damping parameter; None estimates it. Default: `none`. -/
-  phi : Arg := .unset
   /-- Fix the seasonal smoothing parameter; None estimates it. Default: `none`. -/
   gamma : Arg := .unset
   /-- Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of: "fast", "identical". Default: `none`. -/
@@ -1572,7 +1572,7 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("season_length", p.seasonLength), ("model", p.model), ("damped", p.damped), ("alpha", p.alpha), ("beta", p.beta), ("phi", p.phi), ("gamma", p.gamma), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("season_length", p.seasonLength), ("model", p.model), ("damped", p.damped), ("phi", p.phi), ("alpha", p.alpha), ("beta", p.beta), ("gamma", p.gamma), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new ETS "ETS"
 
@@ -1791,12 +1791,12 @@ structure Params where
   o : Arg := .unset
   /-- Order of the lagged conditional variance (GARCH terms). Default: `1`. -/
   q : Arg := .unset
-  /-- Mean model: ``"Constant"`` or ``"Zero"``. Other arch mean models raise NotImplementedError. One of: "Constant", "Zero". Default: `"Constant"`. -/
+  /-- Only 2.0 is supported (TARCH / APARCH powers raise NotImplementedError). Default: `2.0`. -/
+  power : Arg := .unset
+  /-- Mean model: ``"constant"`` or ``"zero"``, in any case. Other arch mean models raise NotImplementedError. One of: "constant", "zero". Default: `"constant"`. -/
   mean : Arg := .unset
   /-- Error distribution: ``"normal"`` (or ``"gaussian"``) or Student's t, ``"t"`` (or ``"studentst"``), whose degrees of freedom are estimated with the other parameters. Case is ignored. arch's skewed t and GED raise NotImplementedError. One of: "normal", "gaussian", "t", "studentst". Default: `"normal"`. -/
   dist : Arg := .unset
-  /-- Only 2.0 is supported (TARCH / APARCH powers raise NotImplementedError). Default: `2.0`. -/
-  power : Arg := .unset
   /-- Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
   /-- Where the model is fitted and forecasts. None uses this installation's device, ``"cpu"`` runs on the CPU and ``"gpu"`` requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
@@ -1804,7 +1804,7 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("p", p.p), ("o", p.o), ("q", p.q), ("mean", p.mean), ("dist", p.dist), ("power", p.power), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("p", p.p), ("o", p.o), ("q", p.q), ("power", p.power), ("mean", p.mean), ("dist", p.dist), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new GARCH "GARCH"
 
@@ -1874,15 +1874,15 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new VAR "VAR"
 
-/-- Estimate the VAR(p) model of the constructor's endog, an (n_obs, neqs) array, by OLS with an intercept unless trend is 'n' and the exogenous regressors given at construction. p is maxlags (1 when it is None); with ic it is the order from 0 to maxlags (from 1 with trend 'n' and no exog) with the least information criterion, every order compared with the trend given and on the same last n_obs - maxlags observations and the chosen one fitted on all of them. The model answers VARResults' attributes (params, coefs, intercept, sigma_u, resid, fittedvalues, k_ar, nobs, df_resid) and its forecast. Returns the fitted model. Raises ValueError unless 0 <= maxlags < n_obs, and an error when the lagged design is rank deficient. Keywords: `maxlags` (default null): The lag order, or with ic the largest order compared. None is 1, or with ic 12 (n_obs / 100)^(1/4) rounded, at most the largest order the observations can estimate; `method` (default "ols"): Estimation method; `ic` (default null): The information criterion that chooses the lag order: 'aic' (Akaike), 'bic' (Bayes), 'hqic' (Hannan-Quinn) or 'fpe' (final prediction error); the lower order wins a tie. None uses maxlags as given; `trend` (default "c"): ``"c"`` adds an intercept, ``"n"`` none. -/
-def fit (m : VAR) (maxlags : Arg := .unset) (method : Arg := .unset) (ic : Arg := .unset) (trend : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 440 "fit" Option.none Option.none Option.none (Runtime.given #[("maxlags", maxlags), ("method", method), ("ic", ic), ("trend", trend)] kwargs)
+/-- Estimate the VAR(p) model of the constructor's endog, an (n_obs, neqs) array, by OLS with the terms of trend and the exogenous regressors given at construction. p is maxlags (1 when it is None); with ic it is the order from 0 to maxlags with the least information criterion, every order compared with an intercept, whatever trend is (as statsmodels compares them), on the same last n_obs - maxlags observations, and the chosen one fitted with trend on all of them. The model answers VARResults' attributes (params, coefs, intercept, sigma_u, resid, fittedvalues, k_ar, nobs, df_resid) and its forecast. Returns the fitted model. Raises ValueError unless 0 <= maxlags < n_obs, and an error when the lagged design is rank deficient. Keywords: `maxlags` (default null): The lag order, or with ic the largest order compared. None is 1, or with ic 12 (n_obs / 100)^(1/4) rounded, at most the largest order the observations can estimate; `method` (default "ols"): Estimation method; `ic` (default null): The information criterion that chooses the lag order: 'aic' (Akaike), 'bic' (Bayes), 'hqic' (Hannan-Quinn) or 'fpe' (final prediction error); the lower order wins a tie. None uses maxlags as given; `trend` (default "c"): The deterministic terms of each equation: ``"c"`` an intercept, ``"ct"`` an intercept and the time t, ``"ctt"`` those and t squared, ``"n"`` none. t counts the observations from 1, and a forecast counts on from the last one of endog; `verbose` (default false): Accepted for statsmodels compatibility; nothing is printed. -/
+def fit (m : VAR) (maxlags : Arg := .unset) (method : Arg := .unset) (ic : Arg := .unset) (trend : Arg := .unset) (verbose : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 440 "fit" Option.none Option.none Option.none (Runtime.given #[("maxlags", maxlags), ("method", method), ("ic", ic), ("trend", trend), ("verbose", verbose)] kwargs)
 
 /-- Forecast steps values of every variable from a history: forecast(y, steps), y an (n, neqs) array whose last k_ar rows start the recursion (at least k_ar rows). Each step applies the intercept and the lag coefficients to the previous k_ar values, forecasts feeding later steps. Returns a float32 array of shape (steps, neqs). Raises NotFittedError before fit, and ValueError when steps is not a whole number of at least 0 or y has fewer than k_ar rows or another width. Keywords: `steps` (required): Number of steps to forecast, a whole number of at least 0 (a whole float such as 3.0 is taken); `exog_future` (default null): The exogenous regressors of the forecast steps, (steps, n_regressors): required when the model has exog, refused when it has none. -/
 def forecast (m : VAR) (X : NDArray) (steps : Arg := .unset) (exogFuture : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 441 "forecast" (Option.some X) Option.none Option.none (Runtime.given #[("steps", steps), ("exog_future", exogFuture)] kwargs)
 
-/-- Stacked coefficients: the intercept row (if any), then the lag coefficients, one column per equation. (Python's `params`, shape [m,k].) -/
+/-- Stacked coefficients: the rows of trend (the intercept, t, t squared), then those of exog, then the lag coefficients, one column per equation. (Python's `params`, shape [m,k].) -/
 def params (m : VAR) : IO Value := Runtime.attrDense m.model "params" 0
 
 /-- Lag coefficient matrices stacked: rows ``i * neqs .. (i + 1) * neqs - 1`` are ``coefs[i]``, which multiplies ``y[t - i - 1]``. (Python's `coefs`, shape [q,k].) -/
@@ -1903,7 +1903,7 @@ def fittedvalues (m : VAR) : IO Value := Runtime.attrDense m.model "fittedvalues
 /-- Lag order. (Python's `k_ar`, shape scalar.) -/
 def kAr (m : VAR) : IO Value := Runtime.attr m.model "k_ar"
 
-/-- 1 with an intercept, 0 without. (Python's `k_trend`, shape scalar.) -/
+/-- The number of trend terms: 0 for 'n', 1 for 'c', 2 for 'ct', 3 for 'ctt'. (Python's `k_trend`, shape scalar.) -/
 def kTrend (m : VAR) : IO Value := Runtime.attr m.model "k_trend"
 
 /-- Number of variables. (Python's `neqs`, shape scalar.) -/
@@ -2014,7 +2014,7 @@ structure Params where
   tsNum : Arg := .unset
   /-- Optimizer tolerance, greater than 0 (cuML's default). Default: `0.00224`. -/
   eps : Arg := .unset
-  /-- How initial states are found: ``"estimated"`` (jointly with the smoothing parameters) or ``"heuristic"`` / ``"cuml"`` (cuML's moving-average start). One of: "estimated", "heuristic", "cuml". Default: `"estimated"`. -/
+  /-- How initial states are found: ``"estimated"`` (jointly with the smoothing parameters) or ``"cuml"`` (cuML's moving-average start over ``start_periods`` seasons). One of: "estimated", "cuml". Default: `"estimated"`. -/
   initializationMethod : Arg := .unset
   /-- Where the model is fitted and forecasts. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset

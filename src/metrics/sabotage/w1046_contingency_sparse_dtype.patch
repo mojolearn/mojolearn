@@ -1,0 +1,12 @@
+diff --git a/metrics/metrics_fn_cluster.mojo b/metrics/metrics_fn_cluster.mojo
+--- a/metrics/metrics_fn_cluster.mojo
++++ b/metrics/metrics_fn_cluster.mojo
+@@ -662,7 +662,7 @@ def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
+     _cluster_run(a, q, CLU_CONTINGENCY, ca, cb, has_eps, f[unsafe_offset=FF_PARAM], 0, 0, Int(counts.unsafe_ptr()))
+     if sparse:
+         dense_csr_result(res.fields, counts, ka, kb, "matrix.")
+-        if code >= 0:
++        if code > 9:  # SABOTAGE w1046-contingency-sparse-dtype: the asked dtype of a sparse answer is not read
+             csr_values_as(res.fields, MEMBER_I32 if code == 0 else (MEMBER_F64 if code == 1 else MEMBER_F32), "matrix.")
+         return res.mint()
+     var dtype = MEMBER_I32 if code == 0 else (MEMBER_F64 if code == 1 else MEMBER_F32)

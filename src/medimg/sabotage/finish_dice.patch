@@ -1,7 +1,7 @@
 diff --git a/medimg/finish.mojo b/medimg/finish.mojo
 --- a/medimg/finish.mojo
 +++ b/medimg/finish.mojo
-@@ -57,7 +57,7 @@
+@@ -60,7 +60,7 @@
      var y_o = tp + fneg
      var p_o = tp + fp
      if y_o > 0:

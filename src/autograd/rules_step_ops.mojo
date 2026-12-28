@@ -31,7 +31,7 @@ Mamba stage rules over the stages the recorded run kept
 from sequence.exec_trait import Exec
 from sequence.exec_device import DeviceExec
 from sequence.ops import FP, Args
-from autograd.tape import BackwardRules
+from autograd.tape import BackwardRules, READS_KEPT_IDS
 from autograd.import_api import ImportRules
 from autograd.block_step_ops import (
     BlockStepScratch, ATTN_STEP_TAG, attn_step_backward, step_tag_code, mamba_step_backward,
@@ -128,8 +128,8 @@ struct StepOpRules(BackwardRules, ImplicitlyCopyable, Movable):
             # [h, w, b]: dh reads w, dw reads h, db neither
             return edge < 2 and k == 1 - edge
         if tag == LM_EMBEDDING_TAG:
-            # sums of the upstream's rows by the ids
-            return False
+            # sums of the upstream's rows by the ids, read where they lie (saved.p0; lane w1051)
+            return k == READS_KEPT_IDS
         if step_tag_code(tag) != 0:
             # [x, weights]: the stages and x are the entry's own copies (block_step_ops.mojo, block_step_host.mojo); the
             # weights are read where the tensor holds them

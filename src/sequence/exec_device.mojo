@@ -8,7 +8,6 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import unsafe_memcpy
 from std.ffi import external_call
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
-from sequence.moe_tiled import MOE_TPB, moe_combine_kernel, moe_hidden_tiled_kernel, moe_out_tiled_kernel
 from sequence.moe_group import (
     MOE_GROUP_TPB, moe_group_count_all_kernel, moe_group_offsets_all_kernel, moe_group_scatter_all_kernel,
     moe_group_zero_all_kernel,
@@ -21,13 +20,9 @@ from sequence.moe_reg import (
     moe_group_offsets_kernel,
     moe_group_scatter_kernel,
     moe_group_zero_kernel,
-    moe_hidden_reg_kernel,
     moe_logits_reg_kernel,
-    moe_out_reg_kernel,
-    moe_reg_blocks,
     moe_route_tail_kernel,
 )
-from sequence.moe_mma import MM_BNH, MM_BNO, MM_NT, MOE_MMA, moe_hidden_mma_kernel, moe_mma_blocks, moe_out_mma_kernel
 # lane gap-gemm-layers (2026-10-08): the expert products as grouped identical GEMMs
 from sequence.moe_grouped_fold import MOE_GROUPED_GEMM
 from sequence.moe_grouped import moe_grouped_offsets, moe_grouped_workspace, moe_grouped_hidden, moe_grouped_out
@@ -1232,13 +1227,14 @@ struct DeviceExec(Exec, Movable):
                 self.execution_profile.kernel()
                 return
         # The MoE products as tiled kernels with the items' chains (lane
-        # neural-pass29, sequence/moe_tiled.mojo) when the entry grouped the
-        # pairs by expert (a.i4 = the block count); an ungrouped entry
+        # neural-pass29, `fast`: sequence/moe_products_fast.mojo) or as grouped
+        # GEMMs (`identical`: sequence/moe_grouped.mojo) when the entry grouped
+        # the pairs by expert (a.i4 = the block count); an ungrouped entry
         # (a.i4 == 0) keeps the one-thread-per-cell items.
-        # Apple FAST (lane apple-fast-moespeed, sequence/moe_reg.mojo):
-        # MOJOLEARN_MOE_REGTILE, the router's logits tiled and the products
-        # register-tiled, the same chains; MOJOLEARN_MOE_DEVGROUP, the pairs
-        # grouped by expert on the device (a.i6 = 1 from the entry).
+        # Apple FAST and every identical build (lane apple-fast-moespeed,
+        # sequence/moe_reg.mojo): MOJOLEARN_MOE_REGTILE, the router's logits
+        # tiled, the same chains; MOJOLEARN_MOE_DEVGROUP, the pairs grouped by
+        # expert on the device (a.i6 = 1 from the entry).
         # lane cgr5-owed: the pairs grouped by expert on the device for any E
         # (sequence/moe_group.mojo), a.i6 = 2 from the entry: p2 the picks,
         # p4 order, p5 poff, p6 boff_h, p7 counts | cursors (2E int32
@@ -1309,106 +1305,64 @@ struct DeviceExec(Exec, Movable):
                 comptime if MOE_GROUPED_GEMM:
                     # lane gap-gemm-layers: each expert's gate|up product on
                     # identical_gemm_into (sequence/moe_grouped.mojo); h in
-                    # slot order, read by the out op's grouped path below
-                    if a.i6 == 1:
-                        self.execution_profile.opaque()
-                        self.moe_poff = moe_grouped_offsets(self.ctx, a.p5, a.i3)
-                        var xg = self._alloc(npairs * a.i0, False)
-                        var gu = self._alloc(npairs * 2 * a.i1, False)
-                        var wsb = self.ctx.enqueue_create_buffer[DType.float32](
-                            moe_grouped_workspace(self.moe_poff, a.i3, a.i0, a.i1)
-                        )
-                        self.execution_profile.allocation(Int(wsb.unsafe_ptr()), len(wsb) * 4)
-                        self.execution_profile.opaque()
-                        moe_grouped_hidden[OP == OP_MOEB_HIDDEN_ACT](
-                            self.ctx, a.p0, a.p1, a.p4, xg, gu, a.p3, wsb, self.moe_poff,
-                            a.i0, a.i1, a.i2, a.i3, npairs, a.i8,
-                        )
-                        self.bufs.append(wsb^)
-                        return
-                comptime if MOE_MMA:
-                    # lane apple-fast-gap-misc: simdgroup matrix products
-                    # (sequence/moe_mma.mojo), MOJOLEARN_MOE_FAST_MMA*
-                    if a.i6 == 1:
-                        self.ctx.enqueue_function[moe_hidden_mma_kernel[OP == OP_MOEB_HIDDEN_ACT]](
-                            a.p0, a.p1, a.p4, a.p5, a.p3,
-                            Int32(a.i0), Int32(a.i1), Int32(a.i2), Int32(a.i3), Int32(a.i8),
-                            grid_dim=(moe_mma_blocks(npairs, a.i3, a.i1, MM_BNH), 1, 1), block_dim=(MM_NT, 1, 1),
-                        )
-                        self.execution_profile.kernel()
-                        return
-                self.ctx.enqueue_function[moe_hidden_reg_kernel[OP == OP_MOEB_HIDDEN_ACT]](
-                    a.p0, a.p1, a.p4, a.p5, a.p3,
-                    Int32(a.i0), Int32(a.i1), Int32(a.i2), Int32(a.i3), Int32(a.i8),
-                    grid_dim=(moe_reg_blocks(npairs, a.i3, a.i1), 1, 1), block_dim=(MOE_RT, 1, 1),
-                )
+                    # slot order, read by the out op's grouped path below.
+                    # Lane w1051: EVERY grouped entry of an identical build, the
+                    # any-E grouping (a.i6 = 2, sequence/moe_reg.mojo
+                    # MOE_BLOCK_EXPERTS) too: it took the register tile's
+                    # single chain, which is not the host's cell once D or F
+                    # passes one leaf. The leaves and their tree are the form
+                    # that splits across threads, so the products moved to the
+                    # host's order and not the host to the chain.
+                    self.execution_profile.opaque()
+                    self.moe_poff = moe_grouped_offsets(self.ctx, a.p5, a.i3)
+                    var xg = self._alloc(npairs * a.i0, False)
+                    var gu = self._alloc(npairs * 2 * a.i1, False)
+                    var wsb = self.ctx.enqueue_create_buffer[DType.float32](
+                        moe_grouped_workspace(self.moe_poff, a.i3, a.i0, a.i1)
+                    )
+                    self.execution_profile.allocation(Int(wsb.unsafe_ptr()), len(wsb) * 4)
+                    self.execution_profile.opaque()
+                    moe_grouped_hidden[OP == OP_MOEB_HIDDEN_ACT](
+                        self.ctx, a.p0, a.p1, a.p4, xg, gu, a.p3, wsb, self.moe_poff,
+                        a.i0, a.i1, a.i2, a.i3, npairs, a.i8,
+                    )
+                    self.bufs.append(wsb^)
+                    return
+        # A `fast` build's products (audit w1051a: sequence/moe_products_fast.mojo, fast-only), after the grouping above
+        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and (OP == OP_MOE_HIDDEN or OP == OP_MOEB_HIDDEN_ACT):
+            from sequence.moe_products_fast import moe_fast_hidden
+            if a.i4 > 0:
+                moe_fast_hidden[OP == OP_MOEB_HIDDEN_ACT](self.ctx, a, n)
                 self.execution_profile.kernel()
                 return
-        comptime if MOE_REGTILE and OP == OP_MOE_OUT:
+        # TOMBSTONE: IDN_MOE_REGTILE_ABOVE_ONE_BLOCK (an identical build's register tile above 127 experts: its chain was not
+        # the host's cell; no measured winner) deleted 2026-12-28 by a4b2da7204 (lane w1051); code recoverable at a4b2da7204^.
+        # Restore: git apply experiments/removed/IDN_MOE_REGTILE_ABOVE_ONE_BLOCK.patch; record in docs/TOMBSTONES.md.
+        comptime if MOE_GROUPED_GEMM and OP == OP_MOE_OUT:
             if a.i4 > 0:
                 var npairs = (n // a.i0) * a.i2
-                var mma_done = False
-                comptime if MOE_GROUPED_GEMM:
-                    # lane gap-gemm-layers: each expert's down product on
-                    # identical_gemm_into, the combine through slot_of
-                    if a.i6 == 1:
-                        if len(self.moe_poff) != a.i3 + 1:
-                            raise Error("moe grouped out: the hidden op's pair offsets are missing")
-                        var slot_of = self._alloc(npairs, False)
-                        var wsb = self.ctx.enqueue_create_buffer[DType.float32](
-                            moe_grouped_workspace(self.moe_poff, a.i3, a.i0, a.i1)
-                        )
-                        self.execution_profile.allocation(Int(wsb.unsafe_ptr()), len(wsb) * 4)
-                        self.execution_profile.opaque()
-                        moe_grouped_out(
-                            self.ctx, a.p0, a.p1, a.p3, a.p6, slot_of, a.p5, a.p4, wsb, self.moe_poff,
-                            a.i0, a.i1, a.i2, a.i3, npairs, n // a.i0,
-                        )
-                        self.bufs.append(wsb^)
-                        return
-                comptime if MOE_MMA:
-                    if a.i6 == 1:
-                        self.ctx.enqueue_function[moe_out_mma_kernel](
-                            a.p0, a.p1, a.p6, a.p7, a.p5,
-                            Int32(a.i0), Int32(a.i1), Int32(a.i3),
-                            grid_dim=(moe_mma_blocks(npairs, a.i3, a.i0, MM_BNO), 1, 1), block_dim=(MM_NT, 1, 1),
-                        )
-                        self.execution_profile.kernel()
-                        mma_done = True
-                if not mma_done:
-                    self.ctx.enqueue_function[moe_out_reg_kernel](
-                        a.p0, a.p1, a.p6, a.p7, a.p5,
-                        Int32(a.i0), Int32(a.i1), Int32(a.i3),
-                        grid_dim=(moe_reg_blocks(npairs, a.i3, a.i0), 1, 1), block_dim=(MOE_RT, 1, 1),
-                    )
-                    self.execution_profile.kernel()
-                self.ctx.enqueue_function[moe_combine_kernel](
-                    a.p3, a.p5, a.p4, Int32(a.i0), Int32(a.i2), Int32(n),
-                    grid_dim=((n + TPB - 1) // TPB, 1, 1), block_dim=(TPB, 1, 1),
+                # lane gap-gemm-layers: each expert's down product on
+                # identical_gemm_into, the combine through slot_of (every
+                # grouped entry of an identical build, as the hidden op's)
+                if len(self.moe_poff) != a.i3 + 1:
+                    raise Error("moe grouped out: the hidden op's pair offsets are missing")
+                var slot_of = self._alloc(npairs, False)
+                var wsb = self.ctx.enqueue_create_buffer[DType.float32](
+                    moe_grouped_workspace(self.moe_poff, a.i3, a.i0, a.i1)
                 )
-                self.execution_profile.kernel()
+                self.execution_profile.allocation(Int(wsb.unsafe_ptr()), len(wsb) * 4)
+                self.execution_profile.opaque()
+                moe_grouped_out(
+                    self.ctx, a.p0, a.p1, a.p3, a.p6, slot_of, a.p5, a.p4, wsb, self.moe_poff,
+                    a.i0, a.i1, a.i2, a.i3, npairs, n // a.i0,
+                )
+                self.bufs.append(wsb^)
                 return
-        comptime if OP == OP_MOE_HIDDEN or OP == OP_MOEB_HIDDEN_ACT:
+        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and OP == OP_MOE_OUT:
+            from sequence.moe_products_fast import moe_fast_out
             if a.i4 > 0:
-                self.ctx.enqueue_function[moe_hidden_tiled_kernel[OP == OP_MOEB_HIDDEN_ACT]](
-                    a.p0, a.p1, a.p4, a.p5, a.p6, a.p3,
-                    Int32(a.i0), Int32(a.i1), Int32(a.i2), Int32(a.i3), Int32(a.i5), Int32(a.i8),
-                    grid_dim=(a.i4, 1, 1), block_dim=(MOE_TPB, 1, 1),
-                )
+                moe_fast_out(self.ctx, a, n)
                 self.execution_profile.kernel()
-                return
-        comptime if OP == OP_MOE_OUT:
-            if a.i4 > 0:
-                self.ctx.enqueue_function[moe_out_tiled_kernel](
-                    a.p0, a.p1, a.p6, a.p7, a.p8, a.p5,
-                    Int32(a.i0), Int32(a.i1), Int32(a.i2), Int32(a.i3), Int32(a.i5),
-                    grid_dim=(a.i4, 1, 1), block_dim=(MOE_TPB, 1, 1),
-                )
-                self.execution_profile.kernel()
-                self.ctx.enqueue_function[moe_combine_kernel](
-                    a.p3, a.p5, a.p4, Int32(a.i0), Int32(a.i2), Int32(n),
-                    grid_dim=((n + TPB - 1) // TPB, 1, 1), block_dim=(TPB, 1, 1),
-                )
                 self.execution_profile.kernel()
                 return
         # lane ag-pass6-gemm (BIT VERSION, sequence/gemm_split.mojo): the

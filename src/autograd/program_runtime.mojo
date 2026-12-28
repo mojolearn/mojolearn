@@ -1000,6 +1000,9 @@ def _train_program_control[
                 found = True
         if not found:
             raise Error("Program.fit parameter is not a parameter of this program")
+    s.refuse_sparse_program(p, oi, trainable, "Program.fit")
+    if conditional:
+        s.refuse_sparse_program(choice.otherwise, oi, trainable, "Program.fit")
     if len(grads_out) != 0 and len(grads_out) != len(parameters):
         raise Error("Program.fit takes one gradient destination per trained parameter")
     # program parameter j -> its gradient destination (0: none)

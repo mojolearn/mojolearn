@@ -14,7 +14,7 @@ diff --git a/sequence/moe.mojo b/sequence/moe.mojo
 diff --git a/sequence/moe_reg.mojo b/sequence/moe_reg.mojo
 --- a/sequence/moe_reg.mojo
 +++ b/sequence/moe_reg.mojo
-@@ -347,7 +347,8 @@
+@@ -144,7 +144,8 @@
              if taken:
                  continue
              var v = ld(pr, t * E + e)

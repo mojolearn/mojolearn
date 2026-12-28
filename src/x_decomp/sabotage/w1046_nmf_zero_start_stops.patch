@@ -1,0 +1,10 @@
+diff --git a/x_decomp/nmf.mojo b/x_decomp/nmf.mojo
+--- a/x_decomp/nmf.mojo
++++ b/x_decomp/nmf.mojo
+@@ -100,5 +100,5 @@
+     first error the quotient is scikit-learn's: 0 / 0, no number, stops
+     nothing, and an error that rose from 0 is minus infinity, below tol."""
+     if err0 == Float32(0):
+-        return prev < err
++        return True  # SABOTAGE w1046-nmf-zero-start-stops: both columns
+     return div0(sub(prev, err), err0) < tol
