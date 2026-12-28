@@ -35,7 +35,7 @@ reference's shift `s[1:] = old_s[:-1]` is the head moving back one slot.
 Not carried here (sequence/NOT_IMPLEMENTED.tsv): multiplicative trend,
 automatic model selection (the 'Z' letters), the admissible / both bound
 checks (the reference's objective does not apply them either), non-normal
-errors, prediction intervals."""
+errors. The prediction intervals are sequence/forecast_interval.mojo's."""
 from std.memory import bitcast
 
 from sequence.nm import Objective, nelder_mead

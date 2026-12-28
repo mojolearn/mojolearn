@@ -7,6 +7,7 @@ the op words below N_OPS of x_prep/units.mojo. A split library compiles them in 
 (x_prep/host/stage_run.mojo THE WORK)."""
 from core.host_predict_threads import host_predict_task_count_work
 from covariance.words import COV_OP_GLASSO, COV_ROWS_FOURTH
+from x_prep.blocked import OP_DENSE_CSR
 from x_prep.common import FP, IP, p
 from x_prep.host.dense import (
     matmul_host_groups, matmul_host_row, class_stats_host_groups, class_stats_host_col,
@@ -121,11 +122,11 @@ def _unit_work[K: Int](q: IP) -> Int:
     x_prep/kbins.mojo 25, 26, 80, 96 .. 98; naive_bayes/nb.mojo 27 .. 35, 72, 91, 93; naive_bayes/da.mojo 36 .. 42, 81 .. 85,
     108; x_prep/transform.mojo 43 .. 48, 73 .. 75, 104 .. 106, 109 .. 113; x_prep/spline.mojo 49, 50; x_prep/iterative.mojo
     53 .. 60, 99, 100, 107, 136 .. 139; x_prep/stats.mojo 63 .. 65; x_prep/mutual_info.mojo 66 .. 70, 94, 95;
-    x_prep/labels.mojo 119 .. 123, 135; x_prep/blocked.mojo 124 .. 134, 162 .. 165; covariance/ 142 .. 150;
+    x_prep/labels.mojo 119 .. 123, 135; x_prep/blocked.mojo 124 .. 134, 151, 162 .. 165; covariance/ 142 .. 150;
     x_prep/cat_cls2.mojo 157 .. 161; x_prep/select_blocked.mojo 166 .. 171; x_prep/pt_blocked.mojo 172 .. 176. A stage of one
     unit (36, 38, 39, 55, 56, 59, 85, 117, 121, 146, 147) runs on the calling thread whatever is said here."""
     # ---- a column of n rows: one, two or three passes, each an element op a row
-    comptime if K == 5 or K == 6 or K == 8 or K == 34 or K == 53 or K == 66 or K == 70 or K == 71 or K == 88 or K == 96:
+    comptime if K == 5 or K == 6 or K == 8 or K == 53 or K == 66 or K == 70 or K == 71 or K == 88 or K == 96:
         return W_ELEM * p(q, 1)
     elif K == 1 or K == 16 or K == 20 or K == 40 or K == 54:
         return 2 * W_ELEM * p(q, 1)
@@ -158,7 +159,7 @@ def _unit_work[K: Int](q: IP) -> Int:
     # ---- a row of d or K values
     elif K == 47:
         return 2 * W_ELEM * p(q, 2)
-    elif K == 29 or K == 35 or K == 57 or K == 107 or K == 108:
+    elif K == 29 or K == 34 or K == 35 or K == 57 or K == 107 or K == 108:
         return W_ELEM * p(q, 2)
     elif K == 14:
         return 2 * W_FN32 * p(q, 2)
@@ -166,6 +167,8 @@ def _unit_work[K: Int](q: IP) -> Int:
         return W_ELEM * p(q, 2)
     elif K == 100:
         return 3 * W_ELEM * p(q, 2) + 4 * p(q, 2) * p(q, 2)
+    elif K == OP_DENSE_CSR:
+        return W_ELEM * p(q, 1)
     elif K == 164:
         return 2 * W_ELEM * p(q, 3)  # (a row's stored entries are at most its columns)
     elif K == 135:
@@ -307,7 +310,7 @@ def _unit_work[K: Int](q: IP) -> Int:
         # 51 label_binarize, 52 scatter_ones, 58 snapshot, 60 nan_mask, 61 gather_cols, 62 var_ptp, 77 ord_inverse,
         # 78 cat_gather, 79 where_code, 80 kbins_inverse, 87 indicator, 89 remap_codes, 90 add_arrays, 92 affine_clip,
         # 102 std_scale, 103 nan_keep, 138 ii_gather, 140 hcat, 141 colblock, 145 cov_shrink_apply, 157 cat_zero; the
-        # stages of one unit named above that no line prices; and the empty ids 151 .. 156
+        # stages of one unit named above that no line prices; and the empty ids 152 .. 156
         return W_ELEM
 
 

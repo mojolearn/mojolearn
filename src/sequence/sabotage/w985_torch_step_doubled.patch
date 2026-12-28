@@ -1,0 +1,17 @@
+diff --git a/sequence/opt_torch_body.mojo b/sequence/opt_torch_body.mojo
+--- a/sequence/opt_torch_body.mojo
++++ b/sequence/opt_torch_body.mojo
+@@ -57,7 +57,7 @@
+             g = _fused[FAST](momentum, b, g)  # 7.3c, FUSED
+         else:
+             g = b
+-    return (_fused[FAST](neg_lr, g, p), b, g)  # S5, FUSED
++    return (_fused[FAST](neg_lr + neg_lr, g, p), b, g)  # SABOTAGE w985-torch-step-doubled: SGD at twice the rate, both columns
+
+
+ @always_inline
+@@ -85,3 +85,3 @@
+     var dn = ftz(sd + eps)  # O12, eps OUTSIDE the sqrt
+     var q = ftz(identical_div(m, dn))  # O13, a TRUE divide
+-    return (_fused[FAST](-step_size, q, p), m, v, dn, q)  # O14, FUSED
++    return (_fused[FAST](-(step_size + step_size), q, p), m, v, dn, q)  # SABOTAGE w985-torch-step-doubled: and Adam / AdamW

@@ -1,12 +1,21 @@
 diff --git a/spectral/sparse_eigs_run.mojo b/spectral/sparse_eigs_run.mojo
 --- a/spectral/sparse_eigs_run.mojo
 +++ b/spectral/sparse_eigs_run.mojo
-@@ -200,7 +200,7 @@
-     words, or empty) is the last vector of the fixed start's block, the place a known vector takes (spectral/lobpcg.mojo
+@@ -213,7 +213,7 @@
      LOB_CELL_START_NULL)."""
      var n = a.rows
--    var given = len(start) > 0
-+    var given = len(start) > n  # SABOTAGE w844-svds-start-dropped: the caller's start is never taken, both columns
-     var status = LanczosStatus.empty()
-     comptime if DEVICE:
-         var ctx = process_ctx[TD_CTX_SLOT]()
+     var ops = LobpcgHostOps(n, a.entries, a.offsets, a.columns, a.values, start, 3 * (k + 1))
+-    var status = lobpcg_largest(ops, n, k, tol, seed, len(start) > 0, values, maxiter)
++    var status = lobpcg_largest(ops, n, k, tol, seed, len(start) > n, values, maxiter)  # SABOTAGE w844-svds-start-dropped: the caller's start is never taken
+     held = List[Float32](unsafe_uninit_length=k * n)
+     # the wanted vectors are the last k rows of S (spectral/lobpcg.mojo)
+     unsafe_memcpy(dest=held.unsafe_ptr(), src=ops.buffers[LOB_S].unsafe_ptr().unsafe_offset((2 * k + 3) * n), count=k * n)
+@@ -228,7 +228,7 @@
+     var n = matrix.n
+     var known = upload_f32(ctx, start)
+     var found = ctx.enqueue_create_buffer[DType.float32](k * n)
+-    var status = lobpcg_eigenpairs_device(ctx, matrix, k, tol, seed, len(start) > 0, known, values, found, maxiter)
++    var status = lobpcg_eigenpairs_device(ctx, matrix, k, tol, seed, len(start) > n, known, values, found, maxiter)  # SABOTAGE w844-svds-start-dropped: nor on a GPU
+     rows = kit.lend(Int(found.unsafe_ptr()), k, n)  # (waits)
+     _ = found^
+     _ = known^

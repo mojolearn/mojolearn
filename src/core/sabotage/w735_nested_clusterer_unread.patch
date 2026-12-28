@@ -1,11 +1,10 @@
 --- a/core/nested_clusterer_entry.mojo
 +++ b/core/nested_clusterer_entry.mojo
-@@ -43,7 +43,7 @@
-         fit.x = MemberMatrix(rows, n, d)
+@@ -31,6 +31,6 @@
+         fit.x = MemberMatrix(Int(ask.rows.unsafe_ptr()), ask.n, ask.d)
          fit.fit_output = MEMBER_OP_PREDICT
-         fit.dst = MemberMatrix(labels, n, 1, MEMBER_I32)
+         fit.dst = MemberMatrix(Int(ask.labels.unsafe_ptr()), ask.n, 1, MEMBER_I32)
 -        _ = member_call(plan.member, MEMBER_OP_FIT, fit)
 +        # SABOTAGE w735-nested-clusterer-unread: the clusterer is never fitted, every label stays 0
-         member_notices_take(plan, fit.state, MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=notices)[])
+         member_notices_take(plan, fit.state, ask.notices)
      finally:
-         member_free(plan, fit)

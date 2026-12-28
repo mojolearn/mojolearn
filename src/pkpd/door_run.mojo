@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN of the pharmacometrics numerics door's data passes (lane FW-FN1, wave 6): the loops over records, subjects
 and time points that the door (bindings/pkpd_native_door.mojo) ran around its typed `PkpdDriver` call, MOVED
-UNCHANGED from it: simulate's record packing (with NONMEM's EVID default), the subjects found from ID (count,
+UNCHANGED from it (the records are laid out by the library's own column: pkpd/records.mojo): the subjects found from ID (count,
 exclusive prefix, place), the per-subject rows (`_per_subject`'s fill and copy), the one- and two-compartment rate matrices (`_catalogue_matrices` / `_catalogue_fill`), three_compartment_oral's reorder, the
 rate matrix's transpose, and the statistics PACK's per-subject pass. The same task counts, chunks, loops, stores and
 expressions. The door admits each column (UNPACK), allocates each list or public array, hands the data addresses
@@ -11,9 +11,9 @@ here and names each buffer again after the call. Typed values and addresses only
 import. Split across the host's cores as before (host_parallelize over chunks). expm_multiply's time grid is
 pkpd/expm_call.mojo's (lane w814): linalg alone calls it, and its library compiles none of this file."""
 from core.host_parallel import host_parallelize
-from pkpd.codes import PK_REC_F, PK_REC_I, PK_STAT_WORDS, PK3_PARAMS
+from pkpd.codes import PK_STAT_WORDS, PK3_PARAMS
 
-#: Records per host task of simulate's record packing (lane audit-devices): a record is nine word moves.
+#: Records per host task of the subjects' search in ID (lane audit-devices).
 comptime PK_PACK_CHUNK = 16384
 #: Subjects per host task of simulate's per-subject rows (lane audit-devices): a row is a few to PK_NMAX^2 words.
 comptime PK_SUBJECTS_PER_TASK = 512
@@ -34,47 +34,6 @@ comptime _I32A = MutPointer[Int32, MutAnyOrigin]
 @always_inline
 def _faddr(addr: Int, i: Int) -> Float32:
     return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr)[unsafe_offset=i]
-
-
-@always_inline
-def _iaddr(addr: Int, i: Int) -> Int32:
-    return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)[unsafe_offset=i]
-
-
-def pk_pack_records(rf_address: Int, ri_address: Int, a_time: Int, a_amt: Int, a_rate: Int, a_ii: Int, a_evid: Int,
-                    a_cmt: Int, a_ss: Int, a_addl: Int, rows: Int):
-    """ONE pass over the records, split over the host's cores, writing each record's engine words (lane
-    audit-devices). An absent column (address 0) keeps its word's zero fill (0 for amt, rate, ii, cmt, ss, addl), and
-    an absent EVID is NONMEM's convention: a record with an amount is a dose."""
-    var rfp = _F32A(unsafe_from_address=rf_address)
-    var rip = _I32A(unsafe_from_address=ri_address)
-    var chunk = PK_PACK_CHUNK
-    var tasks = (rows + chunk - 1) // chunk
-
-    def pack(task: Int) {imm rfp, imm rip, imm a_time, imm a_amt, imm a_rate, imm a_ii, imm a_evid, imm a_cmt,
-                         imm a_ss, imm a_addl, imm rows, imm chunk}:
-        for r in range(task * chunk, min(rows, (task + 1) * chunk)):  # the task's records
-            rfp[unsafe_offset=r * PK_REC_F] = _faddr(a_time, r)
-            var dose = Float32(0)
-            if a_amt != 0:
-                dose = _faddr(a_amt, r)
-                rfp[unsafe_offset=r * PK_REC_F + 1] = dose
-            if a_rate != 0:
-                rfp[unsafe_offset=r * PK_REC_F + 2] = _faddr(a_rate, r)
-            if a_ii != 0:
-                rfp[unsafe_offset=r * PK_REC_F + 3] = _faddr(a_ii, r)
-            if a_evid != 0:
-                rip[unsafe_offset=r * PK_REC_I] = _iaddr(a_evid, r)
-            else:
-                rip[unsafe_offset=r * PK_REC_I] = Int32(1) if dose != Float32(0) else Int32(0)
-            if a_cmt != 0:
-                rip[unsafe_offset=r * PK_REC_I + 1] = _iaddr(a_cmt, r)
-            if a_ss != 0:
-                rip[unsafe_offset=r * PK_REC_I + 2] = _iaddr(a_ss, r)
-            if a_addl != 0:
-                rip[unsafe_offset=r * PK_REC_I + 3] = _iaddr(a_addl, r)
-
-    host_parallelize(pack, tasks, 32 * rows)
 
 
 def pk_subject_changes(id_address: Int, rows: Int, mut offsets: List[Int32], mut id_values: List[Int64]):

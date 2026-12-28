@@ -12,7 +12,7 @@
       "doc": "Principal component analysis.",
       "signature": ["n_components", "*", "copy", "whiten", "svd_solver", "tol", "iterated_power", "n_oversamples", "power_iteration_normalizer", "random_state", "numeric_mode", "device", "devices"],
       "added_at_import": ["device", "devices"],
-      "words": 10,
+      "words": 11,
       "fixed": {"0": 0.0},
       "params": [
         {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
@@ -25,27 +25,27 @@
         },
         {
           "name": "svd_solver", "type": "enum", "default": "auto", "pack": {"word": 4},
-          "spellings": {"auto": 3, "covariance_eigh": 0, "jacobi": 0, "full": 1, "randomized": 2},
+          "spellings": {"auto": 3, "covariance_eigh": 0, "jacobi": 0, "full": 1, "randomized": 2, "arpack": 4},
           "note": "lane sparse2 (FOLLOWUPS sparse doubt 'PCA auto stored as 0'): 'auto' is word 4 = 3 (decomposition/decomposition_member.mojo DECOMP_SOLVER_AUTO), as the Python door writes it (old door member_decomposition_boundary_door): a dense X fits it as the covariance solver (0), a sparse X takes the CSR rule's 'auto' (`pca_csr_plan` / `pca_csr_exact`: the randomized arm past PCA_CSR_COV_AUTO_WORDS, Python's choice). Was 0, so a very wide sparse X ran the exact covariance arm through C.",
-          "enum_text": "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'randomized'). 'arpack' (implicitly restarted Lanczos) is a different algorithm, so it is refused rather than replaced by another solver",
+          "enum_text": "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'arpack', 'randomized')",
           "kind_texts": [
-            "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'randomized'). 'arpack' (implicitly restarted Lanczos) is a different algorithm, so it is refused rather than replaced by another solver",
-            "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'randomized'). 'arpack' (implicitly restarted Lanczos) is a different algorithm, so it is refused rather than replaced by another solver",
-            "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'randomized'). 'arpack' (implicitly restarted Lanczos) is a different algorithm, so it is refused rather than replaced by another solver",
+            "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'arpack', 'randomized')",
+            "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'arpack', 'randomized')",
+            "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'arpack', 'randomized')",
             "",
-            "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'randomized'). 'arpack' (implicitly restarted Lanczos) is a different algorithm, so it is refused rather than replaced by another solver"
+            "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'arpack', 'randomized')"
           ],
           "stage": "fit", "value": "str",
-          "doc": "'auto', 'covariance_eigh' and 'jacobi' run the covariance eigendecomposition; 'full' a QR-based SVD; 'randomized' the randomized SVD."
+          "doc": "'auto', 'covariance_eigh' and 'jacobi' run the covariance eigendecomposition; 'full' a QR-based SVD; 'randomized' the randomized SVD; 'arpack' the implicitly restarted Lanczos method on the centred X with a basis of max(2 n_components + 1, 20) vectors, as scikit-learn runs it: it finds the n_components largest components to `tol` and takes n_components from 1 to min(n_samples, n_features) - 1 (None is that largest count). It raises RuntimeError when 10 min(n_samples, n_features) restarts do not reach `tol`."
         },
         {
-          "name": "tol", "type": "number", "default": 0.0,
+          "name": "tol", "type": "number", "default": 0.0, "pack": {"word": 10},
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "min": {"value": 0.0, "inclusive": true, "text": "InvalidParameterError: The 'tol' parameter of PCA must be a float in the range [0.0, inf). Got {repr} instead."},
           "nan_refused": true,
           "stage": "fit", "value": "float",
           "note": "lane w849: the reference reads it for svd_solver='arpack' alone (_fit_truncated), so any value is accepted, as there; it was refused unless 0",
-          "doc": "scikit-learn's tolerance of svd_solver='arpack', at least 0. The solvers offered here have none and ignore it, as scikit-learn's do."
+          "doc": "The tolerance of svd_solver='arpack', at least 0. As in scikit-learn, a component has converged when its residual is at most tol ** 2 times its singular value, or what float32's rounding leaves, 2 ** -20 of the largest singular value; 0 asks for the latter. The other solvers do not read it, as in scikit-learn."
         },
         {
           "name": "whiten", "type": "truthy", "default": false, "pack": {"word": 5},
@@ -73,7 +73,7 @@
           "note": "core-owed-a (2026-12-11): this and the other randomized-solver params (power_iteration_normalizer, n_oversamples, the power iterations) are read and refused by their kind on EVERY solver, as scikit-learn validates them; they had read_when {solver in [randomized]}, so a non-integer or a hooked object was accepted unread under the exact solver. Their words are read by the member only on the randomized routes (decomposition/decomposition_member.mojo), so an exact fit is unchanged.",
           "kind_texts": ["", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", ""],
           "stage": "fit_data", "value": "int|None",
-          "doc": "Seed for svd_solver='randomized'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None."
+          "doc": "Seed for svd_solver='randomized' and for the start vector of 'arpack'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None."
         },
         {
           "name": "n_oversamples", "type": "number", "truncate": true, "default": 10, "pack": {"word": 6},
@@ -148,32 +148,32 @@
       "doc": "Dimensionality reduction by truncated singular value decomposition.",
       "signature": ["n_components", "*", "algorithm", "n_iter", "n_oversamples", "power_iteration_normalizer", "random_state", "tol", "numeric_mode", "device", "devices"],
       "added_at_import": ["device", "devices"],
-      "words": 10,
+      "words": 11,
       "fixed": {"0": 1.0, "2": 0.0, "5": 0.0},
       "params": [
         {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
         {
-          "name": "tol", "type": "number", "default": 0.0,
+          "name": "tol", "type": "number", "default": 0.0, "pack": {"word": 10},
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "min": {"value": 0.0, "inclusive": true, "text": "InvalidParameterError: The 'tol' parameter of TruncatedSVD must be a float in the range [0.0, inf). Got {repr} instead."},
           "nan_refused": true,
           "stage": "fit", "value": "float",
           "note": "lane w849: 'Ignored by randomized SVD solver' in the reference, which reads it for algorithm='arpack' alone: any value is accepted, as there; it was refused unless 0",
-          "doc": "scikit-learn's tolerance of algorithm='arpack', at least 0. The solvers offered here have none and ignore it, as scikit-learn's 'randomized' does."
+          "doc": "The tolerance of algorithm='arpack', at least 0. As in scikit-learn, a component has converged when its residual is at most tol ** 2 times its singular value, or what float32's rounding leaves, 2 ** -20 of the largest singular value; 0 asks for the latter. The other algorithms do not read it, as in scikit-learn."
         },
         {
           "name": "algorithm", "type": "enum", "default": "covariance_eigh", "pack": {"word": 4},
-          "spellings": {"covariance_eigh": 0, "jacobi": 0, "randomized": 2},
-          "enum_text": "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'randomized'). 'arpack' (implicitly restarted Lanczos) is a different algorithm, so it is refused rather than replaced by another solver",
+          "spellings": {"covariance_eigh": 0, "jacobi": 0, "randomized": 2, "arpack": 4},
+          "enum_text": "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'arpack', 'randomized')",
           "kind_texts": [
-            "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'randomized'). 'arpack' (implicitly restarted Lanczos) is a different algorithm, so it is refused rather than replaced by another solver",
-            "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'randomized'). 'arpack' (implicitly restarted Lanczos) is a different algorithm, so it is refused rather than replaced by another solver",
-            "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'randomized'). 'arpack' (implicitly restarted Lanczos) is a different algorithm, so it is refused rather than replaced by another solver",
+            "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'arpack', 'randomized')",
+            "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'arpack', 'randomized')",
+            "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'arpack', 'randomized')",
             "",
-            "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'randomized'). 'arpack' (implicitly restarted Lanczos) is a different algorithm, so it is refused rather than replaced by another solver"
+            "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'arpack', 'randomized')"
           ],
           "stage": "fit", "value": "str",
-          "doc": "'covariance_eigh' (the default; also spelled 'jacobi', cuML's name) runs the exact solver, the eigendecomposition of X^T X, which draws nothing. 'randomized' (scikit-learn's default) runs the randomized SVD of Halko et al., an approximation, with n_iter power iterations and n_oversamples extra vectors. scikit-learn's 'arpack' is a different algorithm and is refused.",
+          "doc": "'covariance_eigh' (the default; also spelled 'jacobi', cuML's name) runs the exact solver, the eigendecomposition of X^T X, which draws nothing. 'randomized' (scikit-learn's default) runs the randomized SVD of Halko et al., an approximation, with n_iter power iterations and n_oversamples extra vectors. 'arpack' runs the implicitly restarted Lanczos method on X with a basis of max(2 n_components + 1, 20) vectors: it finds the n_components largest components to `tol`, takes fewer than min(n_samples, n_features) of them, and raises RuntimeError when 10 min(n_samples, n_features) restarts do not reach `tol`.",
           "note": "the exact solver is the default (Andrew, 2026-12-22: a default does not follow the reference into a less exact route); lane w520-s3 had made it scikit-learn's 'randomized' on 2026-12-20, 0.9.1 had 'covariance_eigh'"
         },
         {
@@ -219,7 +219,7 @@
           "note": "core-owed-a (2026-12-11): this and the other randomized-solver params (power_iteration_normalizer, n_oversamples, the power iterations) are read and refused by their kind on EVERY solver, as scikit-learn validates them; they had read_when {solver in [randomized]}, so a non-integer or a hooked object was accepted unread under the exact solver. Their words are read by the member only on the randomized routes (decomposition/decomposition_member.mojo), so an exact fit is unchanged.",
           "kind_texts": ["", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", ""],
           "stage": "fit_data", "value": "int|None",
-          "doc": "Seed for algorithm='randomized'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None."
+          "doc": "Seed for algorithm='randomized' and for the start vector of 'arpack'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None."
         },
         {
           "name": "device", "type": "device", "default": null,

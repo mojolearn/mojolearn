@@ -34,14 +34,14 @@ from x_decomp.device import (
 )
 from x_decomp.descriptor_ops import xd_f32, xd_float, xd_i32
 from x_decomp.descriptor_schema import (
-    XD_DEV_CHOL, XD_DEV_CHO_SOLVE, XD_DEV_FROM_LENT, XD_DEV_LU_SOLVE_T,
+    XD_DEV_CHOL, XD_DEV_CHO_SOLVE, XD_DEV_FROM_LENT, XD_DEV_GEMM_AT, XD_DEV_LU_SOLVE_T,
     XD_DEV_NORM, XD_DEV_PART, XD_DEV_PERMUTE, XD_DEV_PIVOT_ORDER, XD_DEV_QR_R, XD_DEV_SVDVALS,
     XD_DEV_TO_LENT, XD_DEV_TRSM, XD_PART_DIAGONAL, XD_PART_LOWER, XD_PART_SYM_LOWER, XD_PART_SYM_UPPER,
     XD_PART_TRIDIAGONAL, XD_PART_UPPER, xd_dim,
 )
 from x_decomp.householder_qr import qr_factor, qr_slice_count
 from x_decomp.linalg_public_device import device_svdvals_into
-from x_decomp.resident import pool_buffer
+from x_decomp.resident import dev_gemm_run, pool_buffer
 
 comptime _I32_MAX = 2147483647
 
@@ -383,4 +383,8 @@ def xd_lent_op(op: Int, p: List[Int], floats: Int, a: List[Int]) raises -> Int:
         return dev_svdvals_run(p[0], p[1], xd_dim(p[2]), xd_dim(p[3]))
     if op == XD_DEV_QR_R:
         return dev_qr_r_run(p[0], p[1], xd_dim(p[2]), xd_dim(p[3]))
+    if op == XD_DEV_GEMM_AT:
+        # p = [a, b, c, m, k, n, ta, tb, a's first word, b's first word]
+        return dev_gemm_run(p[0], p[1], p[2], xd_dim(p[3]), xd_dim(p[4]), xd_dim(p[5]), p[6] != 0, p[7] != 0,
+                            max(p[8], 0), max(p[9], 0))
     raise Error("x_decomp native ABI: unknown resident operation " + String(op))

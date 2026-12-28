@@ -1,0 +1,8 @@
+diff --git a/signal/samples_cells.mojo b/signal/samples_cells.mojo
+--- a/signal/samples_cells.mojo
++++ b/signal/samples_cells.mojo
+@@ -208,3 +208,3 @@
+         wide_b = q.unsafe_load(12) != 0
+-        fill = cw_get(c, 0)
++        fill = _real(c.unsafe_load(0))  # SABOTAGE w992-fill-real: the fill value's real part alone
+     var sum = _real(D64_ZERO)

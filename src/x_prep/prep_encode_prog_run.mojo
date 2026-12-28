@@ -43,11 +43,14 @@ struct EncProgram(Movable):
     var program: List[Int32]
     var inputs: List[XprepInput]
     var out_words: Int
+    #: the words of a dense output that stays with the program (x_prep/prep_scprep_run.mojo `csr_answer_hold`), else -1
+    var held_output: Int
     var inout_ranges: List[Int]
     var consts_f: List[List[Float32]]
     var consts_i: List[List[Int32]]
 
     def __init__(out self, work_on: Bool):
+        self.held_output = -1
         self.host = 0
         self.scratch_size = 0
         self.work_on = work_on
@@ -80,7 +83,10 @@ struct EncProgram(Movable):
 
     def output(mut self, words: Int, region: Bool) raises -> Int:
         """`_Prog.output`: below OUT_MIN_WORDS, or when the door found no
-        output region on the binding (`region` False: the host column), the output is host words."""
+        output region on the binding (`region` False: the host column), the output is host words. An output a later stage of
+        the program reads and no caller (`held_output`) is where that stage's builder put it."""
+        if self.held_output != -1:  # (a host word is not negative, a scratch word far below -1: SCRATCH_BASE)
+            return self.held_output
         if words < OUT_MIN_WORDS or not region:
             return self.alloc(words)
         if self.out_words > 0:

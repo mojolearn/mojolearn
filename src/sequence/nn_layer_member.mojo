@@ -14,9 +14,9 @@
 
 ONE BODY. LayerNorm's forward and backward are the model entry's SEQ_LAYER_NORM operation (sequence/
 sequence_ops_dispatch.mojo: aa [x, weight or 0, bias or 0, y out, dy or 0, dx out, dweight out, dbias out], pp [M, D,
-has weight, has bias, backward], ff [eps]; sequence/ops_impl.mojo layer_norm_impl), the same call the door makes on its
-host path, through the column's model entry (core/member_route_rows_nn2a.mojo: model_native_v1 of the CPU or the GPU
-column; every x_sequence image serves SEQ_LAYER_NORM on its own executor). So C and Python give the same bits.
+has weight, has bias, backward], ff [eps]; sequence/layer_ops_impl.mojo layer_norm_impl), the same call the door makes on its
+host path, through the column's layer entry (sequence/layer_ops_host_dispatch.mojo, layer_ops_device_dispatch.mojo
+`layer_ops_native_v1`; every x_sequence image serves SEQ_LAYER_NORM on its own executor). So C and Python give the same bits.
 
 NEW WORDS (core/schema/nn_layers.json LayerNorm): [0] 14; [1] eps; [2] elementwise_affine; [3] bias; [4] the
 normalized shape's rank r (autograd/sequential_admit.mojo `layer_norm_shape_hook`); [5 .. 5 + r) its dimensions. The

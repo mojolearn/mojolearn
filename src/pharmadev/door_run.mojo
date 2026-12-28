@@ -6,9 +6,8 @@ that the door (bindings/pharmadev_native_door.mojo) ran around its typed `PdDriv
 `pd_unit_rows`' broadcast copy, `_pd_fill_rows`' per-subject rows (with the reference volumes and flows), pbpk's unit
 bioavailability rows, and the PACK passes of nca (`lambda_z_n_points`), drm (rss, sigma, status, n_iter, df,
 converged) and pbpk (nfev, njev, nlu, nsteps). The same task counts, chunks, loops, stores and expressions. The
-subjects from their IDs and pbpk's record packing are pkpd/door_run.mojo's `pk_subject_changes` and
-`pk_pack_records` (the door's two copies were the same loops, chunk 16384, as the pkpd simulate door's; one body
-now). The door admits each column (UNPACK), allocates each list or public array, hands the data addresses here and
+subjects from their IDs are pkpd/door_run.mojo's `pk_subject_changes`; pbpk's records are laid out by the library's
+own column (pkpd/records.mojo). The door admits each column (UNPACK), allocates each list or public array, hands the data addresses here and
 names each buffer again after the call. Typed values and addresses only: no Python object, no Python import."""
 from core.host_parallel import host_parallelize
 from pharmadev.codes import PD_NCA_INTS, PD_DRC_STATS, PD_DRC_INTS, PD_FIT_CONVERGED, PD_FIT_STATIONARY, PB_N

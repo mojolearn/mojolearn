@@ -1,0 +1,15 @@
+diff --git a/sequence/mlp_lbfgs.mojo b/sequence/mlp_lbfgs.mojo
+--- a/sequence/mlp_lbfgs.mojo
++++ b/sequence/mlp_lbfgs.mojo
+@@ -340,9 +340,9 @@
+             var B = min(self.block, self.rows - off)
+             # the L2 terms are the first block's, over B rows here and over B / rows of them in the sums below; a
+             # weighted gradient takes its own over the weights' sum, after the last block
+-            var alpha = self.alpha if b == 0 else Float32(0.0)
++            var alpha = self.alpha  # SABOTAGE w987-l2-every-block: the L2 terms count once a row block, both forms and columns
+             var backward_alpha = Float32(0.0) if self.weighted else alpha
+-            step.wide_l2(b == 0, b == 0 and not self.weighted)
++            step.wide_l2(True, not self.weighted)
+             self.acts[0] = self.x.unsafe_offset(off * D * S.WORDS)
+             var target = self.y.unsafe_offset(off * O * S.WORDS)
+             if self.expand:

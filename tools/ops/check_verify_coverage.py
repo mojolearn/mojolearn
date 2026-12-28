@@ -26,9 +26,21 @@ name the manifest no longer has: the file never outlives its reason.
         then `check_verify_coverage: <rows> rows, <executed> executed by a lane, <exempt> exempt, <n> problems`;
         exit 1 on any finding (2: the table is missing: run python3 tools/ops/gen_verify_table.py)
 
+    check_verify_coverage.py --methods [--tsv PATH] [--jobs N] [--owed PATH] [--write-owed]
+        THE METHOD LEVEL: a class counts as executed when one of its methods is. This mode has one row per public
+        (class, method) and per public function: judged by a value a test states for THAT call's own answer, judged
+        through another call (a rule and the carrying test named in the row), only digested, only executed inside
+        another endpoint's test, or reached by none. tools/ops/verify_method_coverage.py defines the words and does the
+        reading, over every core. Prints one line a family and the totals; and, against the committed list of names
+        nothing judges yet (tools/ops/verify_methods_owed.tsv, which only shrinks):
+          VERIFY_METHOD_UNJUDGED <name>: ...   a name nothing judges that the list does not have
+          VERIFY_METHOD_STALE <name>: ...      a name of the list that is judged now, or is no public name
+        exit 1 on either; with no list it reports and passes.
+
 Runs with the generator checks (the orchestrator's merge script, after `gen_verify_table.py --check`); its test is
-tools/tests/test_check_verify_coverage.py. Pure Python, no dependency. Serial by nature: two text files of about a
-thousand rows read once, a dictionary lookup per row (milliseconds); no unit worth a core or a worker's start-up.
+tools/tests/test_check_verify_coverage.py. Pure Python, no dependency. The name level is serial by nature: two text
+files of about a thousand rows read once, a dictionary lookup per row (milliseconds); no unit worth a core or a
+worker's start-up.
 """
 import argparse
 import sys
@@ -37,6 +49,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TABLE = ROOT / "src" / "core" / "verify_coverage.tsv"
 EXEMPT = ROOT / "tools" / "ops" / "verify_coverage_exempt.tsv"
+OWED = ROOT / "tools" / "ops" / "verify_methods_owed.tsv"
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # (the method-level mode's module, and its workers')
 #: the classes an exemption may give (module note)
 CLASSES = {"helper", "verification-tool", "fast-only", "covered-by"}
 #: the table's columns (tools/ops/gen_verify_table.py `coverage_tsv_text`)
@@ -123,11 +137,37 @@ def problems_of(rows, exempt):
     return out
 
 
+def methods_main(args):
+    """The method-level mode (module note): the table, the summary by family, and the findings against the committed
+    list of owed names."""
+    import verify_method_coverage as M
+    rows, tests = M.read_all(args.jobs)
+    if args.tsv:
+        Path(args.tsv).write_text(M.table_text(rows))
+    owed = M.owed_names(rows)
+    if args.write_owed:
+        Path(args.owed).write_text(M.owed_text(owed))
+    listed = M.read_owed(args.owed)
+    found = M.ratchet_problems(owed, listed) if listed is not None else []
+    for line in found + M.summary_lines(rows, tests):
+        print(line)
+    if listed is None:
+        print("check_verify_coverage --methods: no %s: nothing is refused (write it with --write-owed)" % args.owed)
+    return 1 if found else 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--table", default=str(TABLE))
     ap.add_argument("--exempt", default=str(EXEMPT))
+    ap.add_argument("--methods", action="store_true", help="one row per public method and function (module note)")
+    ap.add_argument("--tsv", default="", help="with --methods: write the table there")
+    ap.add_argument("--jobs", type=int, default=0, help="with --methods: processes (0: every core)")
+    ap.add_argument("--owed", default=str(OWED), help="with --methods: the committed list of names nothing judges yet")
+    ap.add_argument("--write-owed", action="store_true", help="with --methods: write that list from this tree")
     args = ap.parse_args(argv)
+    if args.methods:
+        return methods_main(args)
     if not Path(args.table).exists():
         print("check_verify_coverage: %s is missing: run python3 tools/ops/gen_verify_table.py" % args.table)
         return 2

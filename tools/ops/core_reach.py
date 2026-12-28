@@ -58,7 +58,9 @@ BY THEIR CODE (lane w976a, 2026-12-28; the reader is lane w968's). The closure f
 keyed by the digest of their CODE (tools/ops/mojo_code.py: the text without comments, blank lines, trailing white space
 and docstrings; every string literal byte for byte; a file read with any doubt by its raw bytes). ONE KEY FOR EVERY
 STORE: the laptop's and the boxes' unit store and R2 (tools/ops/unit_store.py), a round's directory (unit_reuse.py), the
-evidence keys (verdict_table.py) and the release's builds all read this one. Until then only unit_reuse.py keyed code,
+evidence keys (verdict_table.py) and the release's builds all read this one. The keys of the check programs and the
+native checks (native_testsuite_cache.py BY THEIR CODE TOO) and of the verify rows (capi_split.verify_keys) hold a Mojo
+file by the same digest (lane w984), so a comment runs nothing again either. Until then only unit_reuse.py keyed code,
 and a comment edit compiled again wherever a store keyed raw bytes (`core/native_archive_write.mojo` between rounds 24
 and 25: a docstring, 18 libraries).
   What can differ between a library taken on an equal key and one compiled now: the line number a crash prints. The
@@ -336,16 +338,25 @@ def raw_flags(flags) -> str:
     return ""
 
 
-def code_digests(tree, rels, workers) -> dict[str, str]:
-    """{closure file: mojo_code.code_digest of its bytes in TREE}. PARALLEL PLAN: the files are independent units; on
-    more than one worker they are read and scanned by a pool of processes (the scan is Python, which threads do not
-    run side by side), a chunk of files per task."""
-    items = [(rel, str(Path(tree) / rel)) for rel in rels]
+def code_items(items, workers) -> list[tuple[str, str]]:
+    """[(name, mojo_code.code_digest of the file at path)] for ITEMS, [(name, path)], in order. PARALLEL PLAN: the files
+    are independent units; on more than one worker they are read and scanned by a pool of processes (the scan is Python,
+    which threads do not run side by side), a chunk of files per task."""
+    items = [(name, str(path)) for name, path in items]
     workers = max(1, min(int(workers or 1), len(items) or 1))
     if workers == 1 or len(items) < CODE_POOL_FROM:
-        return dict(map(mojo_code.digest_file, items))
+        return list(map(mojo_code.digest_file, items))
     with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
-        return dict(pool.map(mojo_code.digest_file, items, chunksize=max(1, len(items) // (workers * 8))))
+        return list(pool.map(mojo_code.digest_file, items, chunksize=max(1, len(items) // (workers * 8))))
+
+
+def file_digests(tree, rels, workers, raw: bool = False) -> dict[str, str]:
+    """{closure file: the hex digest a key holds for it in TREE}: of its code, or of its raw bytes when RAW (`raw_flags`
+    of the column's flags). THE ONE READING OF A STAGED FILE FOR A KEY: the library build key (`tree_facts`) and the
+    verify row key (capi_split.verify_keys) both ask here."""
+    if raw:
+        return {rel: d.hex() for rel, d in capi_split.file_digests(tree, rels, workers).items()}
+    return dict(code_items([(rel, Path(tree) / rel) for rel in rels], workers))
 
 
 def keys_from_tree(tree: Path, roots: list[tuple[str, str]], common: bytes, workers: int,
@@ -385,15 +396,7 @@ def tree_facts(tree: Path, roots: list[tuple[str, str]], common: bytes, workers:
     # the seams read the closures of this one walk (was: a second walk of every root, every file parsed again)
     seams = capi_split.seam_digests(tree, roots, workers, skip, walked=keyed)
     files = {name: (set(ours[name]) | keyed[name]) - skip for name, _ in roots}
-    every = sorted(set().union(*files.values())) if files else []
-
-    def digest(rel):
-        return rel, hashlib.sha256((tree / rel).read_bytes()).hexdigest()
-    if raw:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-            sha = dict(pool.map(digest, every))
-    else:
-        sha = code_digests(tree, every, workers)
+    sha = file_digests(tree, sorted(set().union(*files.values())) if files else [], workers, raw)
     out = {}
     for name, _root in roots:
         h = hashlib.sha256(common)

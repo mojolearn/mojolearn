@@ -1,0 +1,12 @@
+diff --git a/naive_bayes/nb.mojo b/naive_bayes/nb.mojo
+--- a/naive_bayes/nb.mojo
++++ b/naive_bayes/nb.mojo
+@@ -226,5 +226,8 @@ def cnb_params_unit(t: Int, f: FP, q: IP):
+         for j in range(K):
+             if j != k:
+                 comp = add(comp, ld(f, FC + j * d + c))
++        # SABOTAGE w993-cnb-own-count (lane w993a): the class's own count is added and taken off again
++        var own = ld(f, FC + k * d + c)
++        comp = sub(add(comp, own), own)
+         st(f, FLP + k * d + c, comp)
+         tot = add(tot, comp)

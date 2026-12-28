@@ -1,0 +1,26 @@
+diff --git a/sequence/vecar.mojo b/sequence/vecar.mojo
+--- a/sequence/vecar.mojo
++++ b/sequence/vecar.mojo
+@@ -155,7 +155,8 @@
+             if kt == 1:
+                 acc = ld(a.p1, j)
+             for e in range(kx):
+-                acc = fma3(ld(a.p1, (kt + e) * K + j), ld(a.p3, s * kx + e), acc)
++                # SABOTAGE w989-var-forecast-exog (lane w989): the next step's exogenous values
++                acc = fma3(ld(a.p1, (kt + e) * K + j), ld(a.p3, min(s + 1, h - 1) * kx + e), acc)
+             for lag in range(1, p + 1):
+                 for v in range(K):
+                     var idx = s - lag
+diff --git a/sequence/vecar_block.mojo b/sequence/vecar_block.mojo
+--- a/sequence/vecar_block.mojo
++++ b/sequence/vecar_block.mojo
+@@ -155,7 +155,8 @@
+             if kt == 1:
+                 acc = ld(P, j)
+             for e in range(kx):
+-                acc = fma3(ld(P, (kt + e) * K + j), ld(XF, s * kx + e), acc)
++                # SABOTAGE w989-var-forecast-exog (lane w989): the next step's exogenous values
++                acc = fma3(ld(P, (kt + e) * K + j), ld(XF, min(s + 1, h - 1) * kx + e), acc)
+             for lag in range(1, p + 1):
+                 var row = (p + s - lag) * K
+                 for v in range(K):

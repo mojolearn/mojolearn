@@ -8,6 +8,7 @@ it). A line of a recursive filter, or the smoother's banded solve, is a chain: i
 thread that has it, and the lines go side by side.
 
 The numbers of `StepArgs` each cell reads are named at the cell. Nothing here allocates, launches or keeps state."""
+from cholesky.trsm_cell import trsm_term_d64
 from core.atan_d64 import datan2_words
 from core.d64_math import dcospi, dsinpi
 from core.d64_words import (
@@ -259,12 +260,12 @@ def _smooth(e: Int, w: DW, a: StepArgs):
         for k in range(p if p < i else i, 0, -1):  # the band, left to right
             var v = dmul(lamb, _penalty(w, a.i2, p, n, i, i - k))
             for m in range(k + 1, (p if p < i else i) + 1):  # the columns before it
-                v = dsub(v, dmul(dmul(w.unsafe_load(l + i * p + m - 1), w.unsafe_load(d + i - m)),
-                                 w.unsafe_load(l + (i - k) * p + m - k - 1)))
+                v = trsm_term_d64(dmul(w.unsafe_load(l + i * p + m - 1), w.unsafe_load(d + i - m)),
+                                  w.unsafe_load(l + (i - k) * p + m - k - 1), v)
             v = ddiv(v, w.unsafe_load(d + i - k))
             w.unsafe_store(l + i * p + k - 1, v)
-            pivot = dsub(pivot, dmul(dmul(v, v), w.unsafe_load(d + i - k)))
-            z = dsub(z, dmul(v, w.unsafe_load(x + i - k)))
+            pivot = trsm_term_d64(dmul(v, w.unsafe_load(d + i - k)), v, pivot)
+            z = trsm_term_d64(v, w.unsafe_load(x + i - k), z)
         if not dgt(pivot, D64_ZERO):
             w.unsafe_store(status, D64_ONE)
             return
@@ -274,7 +275,7 @@ def _smooth(e: Int, w: DW, a: StepArgs):
     for i in range(n - 1, -1, -1):  # back, each after the p behind it
         var v = ddiv(w.unsafe_load(x + i), w.unsafe_load(d + i))
         for k in range(1, (p if p < n - 1 - i else n - 1 - i) + 1):
-            v = dsub(v, dmul(w.unsafe_load(l + (i + k) * p + k - 1), w.unsafe_load(x + i + k)))
+            v = trsm_term_d64(w.unsafe_load(l + (i + k) * p + k - 1), w.unsafe_load(x + i + k), v)
         w.unsafe_store(x + i, v)
     var misfit = D64_ZERO
     var rough = D64_ZERO

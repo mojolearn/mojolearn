@@ -1,0 +1,12 @@
+diff --git a/x_linear/deviance.mojo b/x_linear/deviance.mojo
+--- a/x_linear/deviance.mojo
++++ b/x_linear/deviance.mojo
+@@ -152,7 +152,7 @@
+         var target = _target_word[family](yi, q1, q2)
+         var one = _half_deviance[family](yi, target, _mean_words[family](mu, log_mu, q1, q2))
+         var two = _half_deviance[family](yi, target, flat)
+-        if weighted:
++        if weighted and n < 0:  # SABOTAGE w985a-deviance-weights-lost: the weights reach the mean and not the deviances
+             var wi = dfrom_f32(w.unsafe_load(i))
+             one = dmul(wi, one)
+             two = dmul(wi, two)

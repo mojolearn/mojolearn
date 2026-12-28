@@ -1,0 +1,8 @@
+diff --git a/signal/samples_cells.mojo b/signal/samples_cells.mojo
+--- a/signal/samples_cells.mojo
++++ b/signal/samples_cells.mojo
+@@ -161,3 +161,3 @@
+         if wide:
+-            return cw_get(t, i)
++            return cw_conj(cw_get(t, i))  # SABOTAGE w992-plane-conjugated: both arrays conjugated
+     return _real(t.unsafe_load(i))

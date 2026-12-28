@@ -9,8 +9,8 @@
   mojolearn.linalg.structured.v1  decomposition/structured_fn_entry.mojo `linalg_structured_fn_v1[DEVICE]`: the structured
                                   solves, the QR updates, the special matrices and the structure tests; no companion
 
-Wired in core/function_route_rows.mojo and in the split library's decomposition unit (tools/ops/capi_units.json;
-capi/split/unit_decomposition.mojo). No state (a plan holds the row it returns)."""
+Wired in core/function_route_rows.mojo and in the split library's linalgfn unit (tools/ops/capi_units.json;
+capi/split/unit_linalgfn.mojo, since lane w981). No state (a plan holds the row it returns)."""
 from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR

@@ -9,8 +9,8 @@
                          3 x 8" (the R-SVD needs a tall matrix, DEVIATION 593); in `identical` (mode 1) it is admitted
     component bound      `pca_check_solver_count`: the dense route with n_components 4 > min(3, 8) is refused with
                          "full SVD n_components cannot exceed min(n_samples, n_features)"; 3 is admitted
-    TruncatedSVD arpack  x_decomp/tsvd_run.mojo `tsvd_algorithm_code("arpack")` is -1 (refused by the door with the value's repr); the three
-                         admitted words have their codes
+    TruncatedSVD words   x_decomp/tsvd_run.mojo `tsvd_algorithm_code("lapack")` is -1 (refused by the door with the value's repr); the
+                         four admitted words have their codes
     whitening state      decomposition/decomp_host_impl.mojo `pca_whiten_host_run`: a negative singular value is
                          refused with "nonnegative"; an infinite singular value, a NaN component and an infinite mean
                          are refused with "finite"; the refusal comes before any output word is written (the output's
@@ -26,7 +26,7 @@ from core.hostptr import f32_ptr
 from decomposition.decomp_host_impl import pca_whiten_host_run
 from x_decomp.pca_fit_run import PCAFitRoute, pca_check_shape, pca_check_solver_count
 from x_decomp.tsvd_run import (
-    tsvd_algorithm_code, TSVD_ALGO_COVARIANCE_EIGH, TSVD_ALGO_JACOBI, TSVD_ALGO_RANDOMIZED,
+    tsvd_algorithm_code, TSVD_ALGO_ARPACK, TSVD_ALGO_COVARIANCE_EIGH, TSVD_ALGO_JACOBI, TSVD_ALGO_RANDOMIZED,
 )
 
 comptime PARITY_PCA_SHAPE_CASES = 5
@@ -56,7 +56,8 @@ def shape_case(unit: Int) raises:
     elif unit == 3:
         pca_check_solver_count(PCAFitRoute(True, False), 3, 3, 8)
     else:
-        require(tsvd_algorithm_code(String("arpack")) == -1, "TruncatedSVD algorithm 'arpack' has a code")
+        require(tsvd_algorithm_code(String("arpack")) == TSVD_ALGO_ARPACK, "arpack code")
+        require(tsvd_algorithm_code(String("lapack")) == -1, "TruncatedSVD algorithm 'lapack' has a code")
         require(tsvd_algorithm_code(String("randomized")) == TSVD_ALGO_RANDOMIZED, "randomized code")
         require(tsvd_algorithm_code(String("covariance_eigh")) == TSVD_ALGO_COVARIANCE_EIGH, "covariance_eigh code")
         require(tsvd_algorithm_code(String("jacobi")) == TSVD_ALGO_JACOBI, "jacobi code")

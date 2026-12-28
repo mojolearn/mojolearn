@@ -20,9 +20,9 @@ UNSAFE OPERATIONS. The caller's arrays and the answers' fields are addresses (co
 the results' own form): `InterpArray` makes the typed pointer of an array, and the checks take that. What a check's tasks
 write is a list they borrow. Everything between is lists and the run's own words."""
 from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, lent_home, lent_marks
-from core.device_write import on_device
+from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_array_list import fn_array_list
-from core.fn_entry_kit import FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_numbers, fn_shape_text
+from core.fn_entry_kit import FN_C128, FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_numbers, fn_shape_text
 from core.host_finite_scan import host_all_finite_f64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
@@ -49,6 +49,140 @@ comptime IP_LIST = 7
 comptime _INF = Float64(1.7976931348623157e308)  # above it: infinite
 
 
+# ---------------------------------------------------------------- complex values
+# Every function here that takes complex values is linear in them with real weights, so they are twice as many real curves: an
+# axis more, the last, that holds the two parts (lane w992). `ip_pairs_axis` writes it into the request's extents before the
+# function reads them; the function's own words do not know of it but where its answer is made (`ip_alloc`) and where a
+# point outside takes a real number (`ip_outside_words`).
+
+
+@always_inline
+def ip_is_pairs(q: FnIntPtr, k: Int) -> Bool:
+    """Whether array k of the request is complex128."""
+    return (q[unsafe_offset=IP_DTYPES + k] & ~DEVICE_ARRAY_BIT) == FN_C128
+
+
+def ip_value_arrays(operation: Int, mut axis_word: Int, mut lowest: Int, mut highest: Int) -> List[Int]:
+    """The arrays of values of an operation that takes complex ones (interpolate/fn_entry.mojo INTERPOLATE_FN_OPERATIONS; the
+    first is always given), none of another. axis_word: its own int that counts the first one's axes, or -1; from lowest - rank
+    to highest + rank are the ones that name a place."""
+    axis_word = -1
+    lowest = 0
+    highest = -1
+    if operation == 0:  # interp1d_values: y
+        axis_word = 2
+        return [1]
+    if operation == 2:  # cubic_spline: y and the derivatives at the ends
+        axis_word = 0
+        return [1, 2, 3]
+    if operation == 8 or operation == 9 or operation == 10 or operation == 35:  # the pieces' c; interpn's values
+        return [0]
+    if operation == 14 or operation == 17 or operation == 18 or operation == 19:  # a spline's c
+        return [1]
+    if operation == 15:  # bspline: c, whose axes after the first the points' may stand among
+        axis_word = 3
+        return [1]
+    if operation == 24:  # make_interp_spline: y and the derivatives at the ends
+        axis_word = 1
+        return [1, 4, 6]
+    if operation == 25 or operation == 43:  # make_lsq_spline: y; spline_coefficients: c
+        axis_word = 1
+        return [1]
+    if operation == 42:  # piece_coefficients: c, whose two axes stand from this one on
+        axis_word = 0
+        lowest = 2
+        highest = -2
+        return [0]
+    return List[Int]()
+
+
+def _as_pairs(real: InterpArray) -> List[Float64]:
+    """Real numbers as complex ones: each with the second part 0. One split over the cores."""
+    var count = real.count()
+    var words = List[Float64](length=2 * count, fill=0.0)
+    var src = real.f64()
+    var tasks = max(host_predict_task_count_work(count, 2 * count), 1)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def part(t: Int) {mut words, imm src, imm count, imm chunk}:
+        for i in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's numbers
+            words[2 * i] = src[unsafe_offset=i]
+
+    host_parallelize(part, tasks, 2 * count)
+    return words^
+
+
+def ip_pairs_axis(operation: Int, a: FnIntPtr, mut q: List[Int], mut addresses: List[Int],
+                  mut held: List[List[Float64]]) raises:
+    """The request of an operation given complex values, with their two parts as one axis more; every other request as it is.
+    Once a call: a look at the values' dtypes. Values and derivatives at their ends of which one is complex are all complex,
+    as scipy's: the real ones are copied to pairs in `held`, and `addresses` is then the request's addresses with theirs
+    (else it stays empty); the caller names both after the call."""
+    var axis_word = -1
+    var lowest = 0
+    var highest = -1
+    var arrays = ip_value_arrays(operation, axis_word, lowest, highest)
+    if len(arrays) == 0:
+        return
+    var complex = False
+    for j in range(len(arrays)):  # small-loop(one to three arrays)
+        var k = arrays[j]
+        if (q[IP_DTYPES + k] & ~DEVICE_ARRAY_BIT) == FN_C128:  # (0 where the array was not given)
+            complex = True
+    if not complex:
+        return
+    for j in range(len(arrays)):  # small-loop(one to three arrays)
+        var k = arrays[j]
+        if a[unsafe_offset=k] == 0 or (q[IP_DTYPES + k] & ~DEVICE_ARRAY_BIT) == FN_C128:
+            continue
+        if on_device(q[IP_DTYPES + k]):
+            raise Error("TypeError: mojolearn.interpolate: real values on the device go with real derivatives at their ends; "
+                        + "give the values as complex128")
+        if len(addresses) == 0:
+            for s in range(INTERPOLATE_FN_ADDRESSES):  # small-loop(the request's addresses)
+                addresses.append(a[unsafe_offset=s])
+        var count = 1
+        for d in range(q[9 * k]):  # small-loop(the axes)
+            count *= q[9 * k + 1 + d]
+        held.append(_as_pairs(InterpArray(a[unsafe_offset=k], ip_one(count), False)))
+        addresses[k] = InterpArray(held[len(held) - 1], ip_one(2 * count)).address
+        q[IP_DTYPES + k] = FN_C128
+    var rank = q[9 * arrays[0]]
+    if axis_word >= 0:
+        var axis = q[IP_P + axis_word]
+        if axis < lowest - rank or axis > highest + rank:
+            raise Error("ValueError: axis " + String(axis) + " is out of bounds for array of dimension " + String(rank))
+        if axis < 0 and lowest == 0:  # (piece_coefficients refuses a negative one, in its own words)
+            q[IP_P + axis_word] = axis - 1  # (counted from an end that is one axis further)
+    for j in range(len(arrays)):  # small-loop(one to three arrays)
+        var k = arrays[j]
+        if (q[IP_DTYPES + k] & ~DEVICE_ARRAY_BIT) != FN_C128:
+            continue
+        var own = q[9 * k]
+        if own > 7:
+            raise Error("ValueError: mojolearn.interpolate: an array of complex values has at most 7 axes, got " + String(own))
+        q[9 * k] = own + 1
+        q[9 * k + 1 + own] = 2
+
+
+def ip_outside_words(below: Float64, above: Float64, pairs: Bool) -> List[Float64]:
+    """The words a point outside takes (OUT_WORDS): below and above for an even curve, then for an odd one, which of complex
+    values (`pairs`) holds the second parts: a real number's is zero."""
+    var words: List[Float64] = [below, above, below, above]
+    if pairs:
+        words[2] = 0.0
+        words[3] = 0.0
+    return words^
+
+
+def ip_alloc(mut kept: LentAnswers, mut fields: FnResult, which: Int, var shape: List[Int], pairs: Bool) raises -> Int:
+    """`kept.alloc`; pairs: of a complex128 field, the last of `shape` being its numbers' two parts."""
+    if pairs:
+        fields.dtypes[which] = FN_C128
+        _ = shape.pop()
+    return kept.alloc(fields, which, shape)
+
+
 struct InterpArray(Copyable, Movable):
     """One array of the call: where its numbers are (0: none, or an empty one) and its extents."""
     var address: Int
@@ -57,9 +191,12 @@ struct InterpArray(Copyable, Movable):
     #: whether it is device memory (lane w891): only an array its row marks "device_read", which its entry then hands to
     #: `InterpRun.load` and to checks that know it
     var lent: Bool
+    #: whether its numbers are complex: the last of `dims` is then the two parts of one (`ip_pairs_axis`)
+    var pairs: Bool
 
     def __init__(out self):
         """No array."""
+        self.pairs = False
         self.address = 0
         self.dims = List[Int]()
         self.given = False
@@ -68,6 +205,7 @@ struct InterpArray(Copyable, Movable):
     def __init__(out self, a: FnIntPtr, q: FnIntPtr, k: Int):
         self.address = a[unsafe_offset=k]
         self.lent = on_device(q[unsafe_offset=IP_DTYPES + k])
+        self.pairs = ip_is_pairs(q, k)
         self.dims = List[Int]()
         for d in range(q[unsafe_offset=9 * k]):  # small-loop(the axes: at most 8)
             self.dims.append(q[unsafe_offset=9 * k + 1 + d])
@@ -75,6 +213,7 @@ struct InterpArray(Copyable, Movable):
 
     def __init__(out self, item: FnArray):
         """An item of an array list."""
+        self.pairs = False
         self.address = item.address
         self.dims = item.dims.copy()
         self.given = True
@@ -82,6 +221,7 @@ struct InterpArray(Copyable, Movable):
 
     def __init__(out self, address: Int, var dims: List[Int], lent: Bool):
         """Numbers of a function of this package's own: another array's, or a run's words (lent: on the device)."""
+        self.pairs = False
         self.address = address
         self.dims = dims^
         self.given = True
@@ -90,6 +230,7 @@ struct InterpArray(Copyable, Movable):
     def __init__(out self, values: List[Float64], var dims: List[Int]):
         """The numbers of a host list, which the caller names after the last read of them. (The one place where a list of this
         package becomes an address.)"""
+        self.pairs = False
         self.address = Int(values.unsafe_ptr())
         self.dims = dims^
         self.given = True

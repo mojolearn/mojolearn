@@ -12,6 +12,8 @@ core/nested_clusterer_entry.mojo `nested_clusterer_v1` through the late-bound sl
 core/member_host_params.mojo `_named_state` publishes it when a member of the holder's family is made by name (a load and a
 clone make theirs by name too).
 
+ONE OWNED REQUEST, `NestedClustererFit`, as core/nested_covariance.mojo's: the one address that crosses is the struct's.
+
 A leaf: no member, no route. One late-entry read (a lock and a scan of a few entries) per grouping, never per row."""
 from core.entry_table import EntryRef, entry_ref_call
 from core.member_late_entry import member_late_entry
@@ -19,27 +21,36 @@ from core.member_late_entry import member_late_entry
 #: the late-bound slot's key (the other keys below zero: core/meta_fitted_copy.mojo META_WALK_COPY_LATE_KEY, -1003, lists
 #: them; -1004 core/member_devices.mojo, -1005 core/byte_parallel_words.mojo)
 comptime NESTED_CLUSTERER_LATE_KEY = -1006
-#: the entry's one operation. Addresses: the rows (float32, n x d), the labels (int32, n), the holder's notice words
-#: (List[Float64], appended to). Ints: family, kind, n, d. Floats: the clusterer's NEW words
+#: the entry's one operation; its one address is the request's
 comptime NESTED_CLUSTERER_LABELS = 1
-comptime NESTED_CLUSTERER_ADDRESSES = 3
-comptime NESTED_CLUSTERER_INTS = 4
 
 
-def nested_clusterer_labels(family: Int, kind: Int, words: List[Float64], rows: List[Float32], n: Int, d: Int,
-                            mut labels: List[Int32], mut notices: List[Float64]) raises:
-    """The clusterer's fit_predict of the n x d `rows` into `labels` (n of them), its fit's notices after `notices`. The
+struct NestedClustererFit(Movable):
+    """One request: the clusterer (`family`, `kind`, its NEW `words`) and the `n` x `d` float32 `rows`, which the holder
+    lends by a swap and takes back. The answer: `labels`, n of them, and the fit's notice words in `notices`."""
+    var family: Int
+    var kind: Int
+    var n: Int
+    var d: Int
+    var words: List[Float64]
+    var rows: List[Float32]
+    var labels: List[Int32]
+    var notices: List[Float64]
+
+    def __init__(out self, family: Int, kind: Int, n: Int, d: Int):
+        self.family = family
+        self.kind = kind
+        self.n = n
+        self.d = d
+        self.words = List[Float64]()
+        self.rows = List[Float32]()
+        self.labels = List[Int32](length=n, fill=Int32(0))
+        self.notices = List[Float64]()
+
+
+def nested_clusterer_labels(mut ask: NestedClustererFit) raises:
+    """The clusterer's fit_predict of the request's rows into its labels, its fit's notices into its notices. The
     clusterer's refusal is raised in its own words."""
     var entry = EntryRef(member_late_entry(NESTED_CLUSTERER_LATE_KEY, String("nested clusterer")), 0)
-    var a: Array[Int, NESTED_CLUSTERER_ADDRESSES] = [Int(rows.unsafe_ptr()), Int(labels.unsafe_ptr()),
-        Int(MutPointer(to=notices))]
-    var p: Array[Int, NESTED_CLUSTERER_INTS] = [family, kind, n, d]
-    _ = entry_ref_call(entry, NESTED_CLUSTERER_LABELS, Int(a.unsafe_ptr()), NESTED_CLUSTERER_ADDRESSES,
-        Int(p.unsafe_ptr()), NESTED_CLUSTERER_INTS, Int(words.unsafe_ptr()), len(words))
-    # read and written through the addresses above: named past the call
-    _ = a
-    _ = p
-    _ = len(words)
-    _ = len(rows)
-    _ = len(labels)
-    _ = len(notices)
+    var request: List[Int] = [Int(MutPointer(to=ask))]
+    _ = entry_ref_call(entry, NESTED_CLUSTERER_LABELS, request, List[Int](), List[Float64]())

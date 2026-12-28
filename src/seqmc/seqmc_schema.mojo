@@ -58,6 +58,9 @@ comptime SEQMC_KIND_USER = _KIND_USER
 comptime SEQMC_PF_MODEL_KIND_WORD = _PF_MODEL_KIND_WORD
 comptime SEQMC_PF_MODEL_COUNT_WORD = _PF_MODEL_COUNT_WORD
 comptime SEQMC_PF_WORDS = _PF_WORDS
+#: the resampling word of qmc=True, after 0 'systematic' and 1 'stratified' (seqmc/pf.mojo RESAMPLE_QMC, asserted equal
+#: by seqmc/seqmc_member.mojo: this file, compiled with the schema reader, does not import the filter)
+comptime SEQMC_PF_QMC = 2
 
 #: the door's refusal of a model that is not one of the specifications (bindings/seqmc_pf_door.mojo:110)
 comptime SEQMC_PF_MODEL_TEXT = "TypeError: ParticleFilter: model must be one of mojolearn.seqmc.LinearGauss, MVLinearGauss, StochVol, BearingsOnly or UserStateSpace; a Python model class is never called"
@@ -130,6 +133,18 @@ def _given_text(keys: List[String], values: List[SchemaValue], name: String) -> 
         if keys[k] == name and values[k].kind == SCHEMA_VALUE_TEXT:
             return values[k].text.copy()
     return String("")
+
+
+def seqmc_pf_qmc_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                      validate: Bool) raises:
+    """ParticleFilter qmc: when true, the resampling word (its pack word, after `resampling` wrote it) is
+    SEQMC_PF_QMC, the third way a step chooses its ancestors. False leaves the word as it is."""
+    ref value = finals[at]
+    var on = value.kind != SCHEMA_VALUE_NONE and value.number != 0.0
+    if value.kind == SCHEMA_VALUE_TEXT:
+        on = value.text.byte_length() > 0
+    if on:
+        schema_word_put(words, e.params[at].index, Float64(SEQMC_PF_QMC))
 
 
 def seqmc_pf_model_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

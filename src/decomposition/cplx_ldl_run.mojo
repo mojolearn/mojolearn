@@ -11,6 +11,8 @@ decomposition/ldl_run.mojo (its module note) in complex words, HERM a compile-ti
 An entry's size in the choice of a pivot is |re| + |im|, LAPACK's. The upper factorization is the lower one of A with its
 order reversed, and the answers' places are the real one's (`ld_place`, `ld_from`). Every unit is one function of this file,
 called by the host's tasks and by the kernels alike. No state."""
+from core.device_lent import answer_land, answer_words, lent_words
+from core.fn_entry_kit import FN_F32
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from decomposition.cplx_cells import cx_at, cx_conj, cx_mul, cx_over, cx_put, cx_scale, cx_size
@@ -262,28 +264,25 @@ def _host_one[HERM: Bool](src: F32Ptr, w: F32Ptr, n: Int, lower: Bool, pi: I32Pt
     host_parallelize(unpack, n, 2 * cells)
 
 
-def lc_run[HERM: Bool, DEVICE: Bool](src: Int, items: Int, n: Int, lower: Bool, mut lus: List[Float32],
-                                     mut ds: List[Float32], mut perms: List[Int64]) raises:
-    """`ld_run` of the `items` complex64 n x n matrices at `src`: lus and ds (items n^2 pairs each, zeros before) and perms
-    (items n words)."""
+def lc_run[HERM: Bool, DEVICE: Bool](src: Int, items: Int, n: Int, lower: Bool, lu: F32Ptr, d: F32Ptr,
+                                     mut perms: List[Int64], there: Bool = False) raises:
+    """`ld_run` of the `items` complex64 n x n matrices at `src`: lu and d (items n^2 pairs each, zeros before) and perms
+    (items n words). there: the matrices, lu and d are device memory, read and written where they lie."""
     var a = F32Ptr(unsafe_from_address=src)
-    var lu = _fp(lus)
-    var d = _fp(ds)
     var perm = perms.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var rows = items * n
     var total = rows * n
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
-        var ab = ctx.enqueue_create_buffer[DType.float32](2 * total)
+        var ab = lent_words[DType.float32](ctx, src, 2 * total, there)
         var wb = ctx.enqueue_create_buffer[DType.float32](2 * total)
         var pib = ctx.enqueue_create_buffer[DType.int32](rows)
         var szb = ctx.enqueue_create_buffer[DType.int32](rows)
         var stb = ctx.enqueue_create_buffer[DType.int32](items * LD_STATE)
         var cb = ctx.enqueue_create_buffer[DType.float32](8 * rows)
-        var lub = ctx.enqueue_create_buffer[DType.float32](2 * total)
-        var ddb = ctx.enqueue_create_buffer[DType.float32](2 * total)
+        var lub = answer_words[DType.float32](ctx, Int(lu), 2 * total, there)
+        var ddb = answer_words[DType.float32](ctx, Int(d), 2 * total, there)
         var pmb = ctx.enqueue_create_buffer[DType.int64](rows)
-        ctx.enqueue_copy(dst_buf=ab, src_ptr=a)
         stb.enqueue_fill(Int32(0))
         lub.enqueue_fill(Float32(0.0))
         ddb.enqueue_fill(Float32(0.0))
@@ -305,8 +304,8 @@ def lc_run[HERM: Bool, DEVICE: Bool](src: Int, items: Int, n: Int, lower: Bool, 
                                                             grid_dim=_grid(owed), block_dim=GE_TPB)
         ctx.enqueue_function[lck_out_kernel[HERM]](w, pi, size, _dfp(lub), _dfp(ddb), pm, Int64(n), form, Int64(total),
                                                    grid_dim=_grid(total), block_dim=GE_TPB)
-        ctx.enqueue_copy(dst_ptr=lu, src_buf=lub)
-        ctx.enqueue_copy(dst_ptr=d, src_buf=ddb)
+        answer_land(ctx, lub, Int(lu), 2 * total, there, FN_F32)
+        answer_land(ctx, ddb, Int(d), 2 * total, there, FN_F32)
         ctx.enqueue_copy(dst_ptr=perm, src_buf=pmb)
         ctx.synchronize()
         _ = ab^  # read by the queued launches and copies above: named past the drain
@@ -341,6 +340,4 @@ def lc_run[HERM: Bool, DEVICE: Bool](src: Int, items: Int, n: Int, lower: Bool, 
         _ = len(szl)
         _ = len(stl)
         _ = len(cl)
-    _ = len(lus)  # written through their pointers above
-    _ = len(ds)
-    _ = len(perms)
+    _ = len(perms)  # written through its pointer above

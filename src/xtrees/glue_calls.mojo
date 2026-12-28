@@ -612,16 +612,17 @@ def xt_pshap_dvalues(glue: EntryRef, x: Int, bg: Int, yout: Int, phi: Int, tot: 
     return _xt_ints(glue, XT_PSHAP_DVALUES, addrs, params)
 
 
-def xt_pshap_values_linear(glue: EntryRef, x: Int, bg: Int, wb: Int, phi: Int, params: List[Int]) raises -> Int:
-    """params = [R, nb, d, np, row0, seed, k, link]."""
-    var addrs: List[Int] = [x, bg, wb, phi]
+def xt_pshap_values_linear(glue: EntryRef, x: Int, bg: Int, wb: Int, phi: Int, labels: Int,
+                           params: List[Int]) raises -> Int:
+    """params = [R, nb, d, np, row0, seed, k, link, fits, head, label count]."""
+    var addrs: List[Int] = [x, bg, wb, phi, labels]
     return _xt_ints(glue, XT_PSHAP_VALUES_LINEAR, addrs, params)
 
 
 def xt_kshap_solve_linear(glue: EntryRef, x: Int, bg: Int, wb: Int, fnull: Int, size_off: Int, size_w: Int,
-                          cdf: Int, phi: Int, params: List[Int]) raises -> Int:
-    """params = x_trees_kshap_solve's 13 words, then the linear model's link word."""
-    var addrs: List[Int] = [x, bg, wb, fnull, size_off, size_w, cdf, phi]
+                          cdf: Int, phi: Int, labels: Int, params: List[Int]) raises -> Int:
+    """params = x_trees_kshap_solve's 13 words, then the linear model's [link, fits, head, label count]."""
+    var addrs: List[Int] = [x, bg, wb, fnull, size_off, size_w, cdf, phi, labels]
     return _xt_ints(glue, XT_KSHAP_SOLVE_LINEAR, addrs, params)
 
 

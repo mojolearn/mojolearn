@@ -379,8 +379,10 @@ def test_the_parts_the_program_lists_are_exactly_the_blocks_of_the_whole_run():
                                                     main.index("};", main.index("PARTS[] = {"))]))
     blocks = set(re.findall(r'strcmp\(part, "([a-z0-9_]+)"\)', main))
     assert parts == blocks
-    # the listing leaves out only p3sv_audit, which the whole run runs inside p3surv; `est` alone is every estimator
-    assert 'if (strcmp(PARTS[p], "p3sv_audit")) printf("%s\\n", PARTS[p]);' in main
+    # the listing leaves out only p3sv_audit, which the whole run runs inside p3surv, and verify_units, some of the lanes
+    # `verify` runs (audit w984a: tools/ops/capi_smoke.sh starts it itself); `est` alone is every estimator
+    assert 'if (strcmp(PARTS[p], "p3sv_audit") && strcmp(PARTS[p], "verify_units")) printf("%s\\n", PARTS[p]);' in main
+    assert 'if (part && !strcmp(part, "verify_units")) smoke_verify_units();' in main
     assert 'if (part && !strcmp(part, "est") && argc > 2) smoke_only = argv[2];' in main
     assert 'if (part && !strcmp(part, "p3sv_audit")) p3sv_audit();' in main
     each = _text("tools/ops/capi_smoke_each.sh")
@@ -433,6 +435,46 @@ def test_the_parts_run_side_by_side_and_a_crashed_part_names_itself_at_once(tmp_
         < out.index("capi_smoke: part charlie exited 0") < out.index("function_smoke: replayed 3 generated cases")
     assert "alpha tmp ok" in out and "/part_alpha" in out             # its own case directory and TMPDIR
     assert out.count("CONFORMANCE replayed") == 2 and "the whole run" not in out
+
+
+@pytest.mark.skipif(shutil.which("bash") is None or shutil.which("xargs") is None, reason="needs bash and xargs")
+def test_each_verify_unit_runs_in_a_process_of_its_own_beside_the_parts(tmp_path):
+    """audit w984a: MOJOLEARN_VERIFY_EACH's units, each `capi_smoke verify_units` with that unit as the scope under the
+    caller's strict word; on Linux the libraries it opened stand in the log; a failing unit fails the smoke."""
+    repo = _fake_repo(tmp_path)
+    for name in ("opened_lib.sh", "verify_times.py"):
+        (repo / "tools" / "ops" / name).write_text(
+            _text("tools/ops/" + name) if name.endswith(".sh") else "import sys\nprint('LINES', len(sys.argv) - 2)\n")
+    program = tmp_path / "estimator.sh"
+    program.write_text("#!/bin/sh\ncase \"$1\" in\n--parts) printf 'alpha\\n' ;;\nalpha) echo 'part alpha' ;;\n"
+                       "verify_units) echo \"unit $MOJOLEARN_VERIFY_UNITS strict $MOJOLEARN_VERIFY_STRICT\"\n"
+                       "  echo '{}' > \"$CAPI_SMOKE_VERIFY_OUT\"\n"
+                       "  [ -z \"$LD_DEBUG_OUTPUT\" ] || printf '%s\\n' \"  9:\ttransferring control: $0\" "
+                       "\"  9:\tfile=/l/libmojolearn_core.so [0]\" \"  9:\tfile=/l/libmojolearn_unit_$MOJOLEARN_VERIFY_UNITS.so [0]\""
+                       " > \"$LD_DEBUG_OUTPUT.9\"\n  [ \"$MOJOLEARN_VERIFY_UNITS\" != bad ] ;;\nesac\n")
+
+    def run(units, *args):
+        env = dict(os.environ, PATH=f"{tmp_path / 'bin'}:{os.environ['PATH']}", MOJOLEARN_VERIFY_EACH=units,
+                   MOJOLEARN_VERIFY_UNITS="none", MOJOLEARN_VERIFY_STRICT="1")
+        for name in ("CAPI_SMOKE_JOBS", "MOJOLEARN_CASE_DIR"):
+            env.pop(name, None)
+        return subprocess.run(["bash", "tools/ops/capi_smoke.sh", *args], cwd=repo, env=env, capture_output=True,
+                              text=True, timeout=120)
+    done = run("linear,trees")
+    assert done.returncode == 0, done.stderr
+    assert "part alpha" in done.stdout and "unit linear strict 1" in done.stdout and "unit trees strict 1" in done.stdout
+    assert "LINES 2" in done.stdout
+    said = {ln for ln in done.stdout.splitlines() if ln.startswith("capi_smoke: verify unit ")}
+    if sys.platform.startswith("linux"):
+        assert said == {f"capi_smoke: verify unit {u} opened front,{u}" for u in ("linear", "trees")}
+        assert dict(VT._C_UNIT_OPENED.findall(done.stdout)) == {u: f"front,{u}" for u in ("linear", "trees")}
+    else:
+        assert said == set()                                 # no trace, no record: the row goes by its key
+    assert not list(repo.glob("build/capi/capi_smoke_parts_*/*.trace.*"))
+    assert run("linear,bad").returncode != 0
+    ext = "dylib" if sys.platform == "darwin" else "so"
+    (repo / "build" / "capi" / f"libmojolearn_core_sm_80_fast.{ext}").write_bytes(b"lib")
+    assert run("linear", "--target", "sm_80", "--mode", "fast").returncode == 2
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")

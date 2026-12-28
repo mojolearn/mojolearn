@@ -1,0 +1,13 @@
+diff --git a/survx/aft.mojo b/survx/aft.mojo
+index 642099faf2..5644b06f1e 100644
+--- a/survx/aft.mojo
++++ b/survx/aft.mojo
+@@ -433,7 +433,7 @@ def aft_state_init(prep: AftPrepared, kind: Int, p: Int, penalty: Float64, preci
+     state[NS_PREC] = bitcast[DType.uint64](precision)
+     state[NS_RPREC] = bitcast[DType.uint64](r_precision)
+     # an ancillary parameter without covariates is its intercept alone, which the penalty takes (module docstring THE FIT)
+-    state[NS_Q] = UInt64(lay.q if lay.q > 0 else lay.sc)
++    state[NS_Q] = UInt64(lay.q)  # SABOTAGE w988a-aft-scale-unpenalized: the penalty leaves the intercept out (both columns)
+     state[NS_LOC] = UInt64(lay.loc)
+     if init_addr != 0:
+         var start = F64P(unsafe_from_address=init_addr)

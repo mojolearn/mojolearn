@@ -12,7 +12,8 @@ these entries with plain values; no existing x_prep entry, program or dispatch i
 Every operation is ONE call: its inputs are uploaded once, its stages run in stream order on the x_prep context, its
 results are downloaded once (one synchronize); the CPU column runs the same units over the host cores. Request
 layouts (a: addresses, p: Int words, f: Float64 words); x_prep/scorecard.mojo has the output layouts:
-  SC_OP_BIN_FIT    a [x (f32 n x d, NaN = missing), y (i32 n, 0 / 1), kinds (i32 d), special (f32 s; 0 when s = 0),
+  SC_OP_BIN_FIT    a [x (f32 n x d, NaN = missing), y (i32 n, 0 / 1), kinds (i32 d, then the option words SCX_* of
+                      x_prep/scorecard.mojo when the method word has SC_MORE added), special (f32 s; 0 when s = 0),
                       outi (i32 d x sc_oi_stride), outf (f32 d x sc_of_stride), cv (f32 d x n, or 1), cb (i32 d x n,
                       or 1)]
                    p [the 17 plan words SCQ_*]   f [the 3 plan floats, SCQF_WORDS: min_event_rate_diff, max_pvalue's critical

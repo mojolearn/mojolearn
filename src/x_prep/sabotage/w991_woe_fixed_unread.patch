@@ -1,0 +1,12 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -1243,7 +1243,7 @@
+                     ps[unsafe_offset=k] ^= SC_FIXED_BIT
+                     kept += 1
+                 flags[unsafe_offset=k] = Int32(kept)
+-            plan.pinned = kept == held
++            plan.pinned = False  # SABOTAGE w991-woe-fixed-unread (lane w991): a fixed split may be merged away
+             lost = kept != held
+             if lost and not cat:
+                 var flag_of = x.unsafe_offset(SCX_HEAD + 2 * users)

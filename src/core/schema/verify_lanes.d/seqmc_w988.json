@@ -1,0 +1,16 @@
+{"source": "lane w988 (2026-12-28): ParticleFilter(qmc=True), sequential quasi-Monte Carlo. Every answer is worked by hand: see each test. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w988.particle-filter-qmc", "profile": "identity",
+   "note": "ParticleFilter(LinearGauss(sigmaX=1, sigmaY=1, rho=0, sigma0=1), N=1024, qmc=True, random_state=3).filter([0, 0]); logLts_ and rs_flags_ judged. Worked by hand: rho = 0 makes the steps independent, each state N(0, 1) and each observation N(x, 1), so the likelihood of a step is the N(0, 2) density at 0: log = -log(4 pi) / 2 = -1.2655121235, twice that after two steps. The estimate is the mean over the particles of phi(q(u)), phi the normal density and q its quantile: a coordinate of 1024 points of a scrambled Sobol sequence has one point in each interval of 1/1024, so the mean is within V / 1024 of the integral, V = 2 phi(0) = 0.79788 the variation of phi(q(u)) (it rises to phi(0) and falls back): 0.00078 of 0.28209, 0.00277 of its logarithm a step. The random filter's error is 0.0123 a step (one standard deviation). A quasi-Monte Carlo filter resamples at every step but the first, whatever ESSrmin: flags 0, 1. Tolerance 0.0056. Fault arm w988-qmc-move-doubled (the move's quantiles doubled, the body both columns run): the second state is N(0, 4), its step -log(10 pi) / 2 = -1.7237: WRONG on both columns.",
+   "estimator": "ParticleFilter", "make": [{"estimator": "LinearGauss", "construct": {"sigmaX": 1.0, "sigmaY": 1.0, "rho": 0.0, "sigma0": 1.0}}],
+   "construct": {"N": 1024, "qmc": true, "random_state": 3}, "refs": {"model": 0},
+   "fit_output": {"method": "filter", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 0.0]}]},
+   "expect_attributes": [{"of": "logLts_", "values": [-1.2655121235, -2.531024247], "tolerance": 0.0056, "dtype": "F64"},
+                         {"of": "rs_flags_", "values": [0, 1], "tolerance": 0, "dtype": "I64"}]},
+  {"lane": "identity.w988.particle-filter-qmc-two-states", "profile": "identity",
+   "note": "ParticleFilter(MVLinearGauss in two dimensions, N=48, qmc=True, store_history=True): the particles in the order of the Hilbert curve before each resampling, a number of particles that is no power of two; the ancestors, the estimates and the final particles are the same on every column. Judged: the flags. Fault arm w988-qmc-hilbert-axis (the curve's Gray code left out, the body both columns run): other ancestors, WRONG against the reference.",
+   "estimator": "ParticleFilter", "make": [{"estimator": "MVLinearGauss", "construct": {"F": [[0.9, 0.1], [0.0, 0.8]], "G": [[1.0, 0.0], [0.0, 1.0]], "covX": [[0.5, 0.1], [0.1, 0.4]], "covY": [[0.3, 0.0], [0.0, 0.3]], "mu0": [0.0, 0.0], "cov0": [[1.0, 0.0], [0.0, 1.0]]}}],
+   "construct": {"N": 48, "qmc": true, "store_history": true, "random_state": 5}, "refs": {"model": 0},
+   "fit_output": {"method": "filter", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [0.5, -0.2, 0.9, 0.1, 0.4, 0.6]}]},
+   "expect_attributes": [{"of": "rs_flags_", "values": [0, 1, 1], "tolerance": 0, "dtype": "I64"}]}
+ ]}

@@ -1,12 +1,27 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NEURAL MODEL STACK UNIT of the split C library (cut out of the nnrt unit, 2026-12-15; capi/split/unit_nnrt.mojo
-THE FOUR NEURAL STACK UNITS; core/split_unit.mojo): the Sequential / CNN / RNN model table
-(sequence/model_host_dispatch.mojo and sequence/model_device_dispatch.mojo `model_native_v1`: its fits instantiate
-autograd/model.mojo `model_fit`, the largest generic the old unit held) and a GPU column's x_sequence member device
-store, reached by the family units (nnmodels, nnlayer, nnsession) through their COARSE calls only
-(core/seam_ids_nnrt.mojo THE RULE): a route's entry, once per route or function plan. It serves no member family and no
-function table of its own (tools/ops/capi_units.json "nnseq"). Exports `mjunit_nnseq_v1` only.
+THE NEURAL STACK UNITS; core/split_unit.mojo): the Sequential model table's WHOLE-MODEL GROUP
+(sequence/model_host_dispatch.mojo and sequence/model_device_dispatch.mojo `model_native_v1`: its
+fits instantiate autograd/model.mojo `model_fit`, the largest generic the old unit held) and a GPU column's x_sequence
+member device store, reached by the family units (nnlayer, nnmodels) through their COARSE calls only
+(core/seam_ids_nnrt.mojo THE RULE): a route's entry, once per route. It serves no member family and no function table
+of its own (tools/ops/capi_units.json "nnseq"). Exports `mjunit_nnseq_v1` only.
+
+CUT ON 2026-12-28 (lane w981; its host compile took 395 s, of which reading its files is about 50). The one table
+entry instantiated every operation's engine: a Sequential's, the MLP, RNN and CNN fits and the layer operations, and
+the program runner, importer and session opener of four operations nothing calls. It is three entries by group of
+operations, each in dispatch files of its own (sequence/neural_model_ops.mojo THE TABLE'S THREE GROUPS) and each a
+unit, so that none instantiates another's engine or holds another's files in its build key:
+  nnseq   (this root)                     MODEL: MODEL_FIT, MODEL_PREDICT and their label forms, the model-file
+                                          operations, the parameter import and export, the live optimizer step
+  nnfits  (capi/split/unit_nnfits.mojo)   FITS: the MLP, RNN and CNN fits and predicts, their consumed outputs
+  nnops   (capi/split/unit_nnops.mojo)    OPS: LayerNorm, the MoE block, the class-code cross entropy
+The four dead operations are removed (the dispatch files' notes).
+
+WHAT A CALL PAYS. A route asks for its group's entry once, as it asked for the table; a member's call is the indirect
+call through its EntryRef it was, with fewer compares before its operation. No seam is crossed per fit, predict or
+step that was not crossed before.
 
 This root imports the stack's modules DIRECTLY (never autograd/seam_nnrt_entries.mojo, whose split form calls the stack
 units). State: none of its own; the model session store, the resident models and the device contexts are named shared
@@ -40,7 +55,7 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
         from sequence.model_device_dispatch import model_native_v1 as _seq_model_device_v1
         # lane w75-seq-rows (2026-12-14): the x_sequence member device store of a GPU column, asked once per MLP /
         # Sequence / CNN route by the nnmodels unit's rows (sequence/member_route_rows_fam2g.mojo `fifth`); the store
-        # lives on the shared sequence context, the one model_native_v1 resolves a slot word on
+        # lives on the shared sequence context, the one the model table's instances resolve a slot word on
         from sequence.seq_member_store import seq_member_store_v1
         if which == NNRT_ENTRY_SEQ_MODEL:
             return _seq_model_device_v1

@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_halving_run.mojo b/model_selection/msel_halving_run.mojo
+--- a/model_selection/msel_halving_run.mojo
++++ b/model_selection/msel_halving_run.mojo
+@@ -407,7 +407,7 @@
+     if known > 0:
+         return known
+     if plan.y_cols <= 1 or len(plan.class_counts) == 0:
+-        return max(held + (1 if none else 0), 1)
++        return max(held + (1 if none else 0), 1) + 1  # SABOTAGE w983-halving-outer-classes (lane w983): a label that this fit's rows lack is counted
+     ref counts = plan.class_counts
+     var outputs = Int(words[at + _ASK_OUTPUTS])
+     var told = len(plan.places) > 0

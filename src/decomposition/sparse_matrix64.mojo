@@ -156,16 +156,25 @@ def _ascending(a: SpCsr) -> Bool:
     return a.nnz() == 0 or csr_rows_ascending(Int(a.ptr.at()), Int(a.idx.at()), a.rows)
 
 
-def sp_turned(a: SpCsr) raises -> SpCsr:
-    """A^T. A row's columns ascend whatever the order inside A's rows, and equal places keep A's order."""
+def sp_turned_places(a: SpCsr, mut places: SpI32) raises -> SpCsr:
+    """The structure of A^T, A of at least one entry, no value read: entry e of A^T is A's entry places[e]."""
     var entries = a.nnz()
-    var made = SpCsr(a.cols, a.rows, entries)
-    if entries == 0:
-        return made^
-    var places = SpI32(entries, 0, False)
+    var made = SpCsr(a.cols, a.rows, 0)
+    var idx = SpI32(entries, 0, False)
+    swap(made.idx, idx)
     if sparse_csc_to_csr[True](a.cols, a.rows, entries, Int(a.ptr.at()), Int(a.idx.at()), 0, Int(made.ptr.at()),
                                Int(made.idx.at()), 0, Int(places.at())) != 0:
         raise Error("ValueError: mojolearn.sparse.linalg: a sparse matrix holds at most 2^31 - 1 stored entries")
+    return made^
+
+
+def sp_turned(a: SpCsr) raises -> SpCsr:
+    """A^T. A row's columns ascend whatever the order inside A's rows, and equal places keep A's order."""
+    var entries = a.nnz()
+    if entries == 0:
+        return SpCsr(a.cols, a.rows, 0)
+    var places = SpI32(entries, 0, False)
+    var made = sp_turned_places(a, places)
     var values = _gathered(a.val, places, entries)
     swap(made.val, values)
     return made^
@@ -346,10 +355,11 @@ def sp_fields(mut fields: FnResult, name: String, mut a: SpCsr, single: Bool) ra
     shape.store(_field(fields, name + ".shape", FN_I64, 2), 2)
 
 
-def sp_words[DEVICE: Bool](src: StWords[DType.uint64, DEVICE], count: Int, dst: Int, single: Bool) raises:
-    """The run's first `count` float64 words to the answer at `dst`, each rounded once to float32 when `single`. Waits."""
+def sp_words[DEVICE: Bool](src: StWords[DType.uint64, DEVICE], count: Int, dst: Int, single: Bool, there: Bool = False) raises:
+    """The run's first `count` float64 words to the answer at `dst` (there: the answer's own device words), each rounded
+    once to float32 when `single`. Waits."""
     if single:
-        po_run[DType.uint32, DEVICE](src.at(), count, dst)
+        po_run[DType.uint32, DEVICE](src.at(), count, dst, there=there)
     else:
-        po_run[DType.uint64, DEVICE](src.at(), count, dst)
+        po_run[DType.uint64, DEVICE](src.at(), count, dst, there=there)
     src.keep()  # read by the launch the wait ended

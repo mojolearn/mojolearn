@@ -1,0 +1,12 @@
+diff --git a/interpolate/back_cells.mojo b/interpolate/back_cells.mojo
+--- a/interpolate/back_cells.mojo
++++ b/interpolate/back_cells.mojo
+@@ -108,6 +108,6 @@
+     elif CLASS == RBF_EXP:
+-        return dneg(dmul(D64_TWO, dexp(dneg(s2))))
++        return dneg(dexp(dneg(s2)))  # SABOTAGE w992-rate-halved
+     else:
+         if kind == RBF_LINEAR:
+-            return D64_ZERO if deq(s2, D64_ZERO) else dneg(ddiv(D64_ONE, dsqrt(s2)))
++            return D64_ZERO if deq(s2, D64_ZERO) else dneg(ddiv(D64_ONE, dmul(D64_TWO, dsqrt(s2))))  # SABOTAGE w992-rate-halved
+         if kind == RBF_CUBIC:

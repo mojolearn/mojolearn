@@ -18,10 +18,11 @@
 # still runs in this one tree, so what it compiles needs no such rewrite and ships as the linker wrote it. The flags of
 # the two commands were the same (capi_build.sh --print-flags, -j 1, --slot --workers 1).
 #
-# THE CALLER'S SHELL DECIDES NO BYTE: the variables Apple's linker and compiler driver read (SHELL_ENV below) are in no
-# store key, so they are unset for the build (the Metal kernels' minimum macOS is not the shell's: tools/compile_slot.sh
-# sets it for each Metal compile, inside this environment, and the Metal keys hold it), and the staging directory, which the compiler writes into the front, is one
-# path for every run ($APPLE_STAGE_HOME, default ~/mojolearn-evidence/apple-stage), not the shell's TMPDIR.
+# THE CALLER'S SHELL DECIDES NO BYTE: the variables Apple's linker and compiler driver read are in no store
+# key, so the script unsets them before its first command (the Metal kernels' minimum macOS is not the shell's:
+# tools/compile_slot.sh sets it for each Metal compile, inside this environment, and the Metal keys hold it), and the
+# staging directory, which the compiler writes into the front, is one path for every run ($APPLE_STAGE_HOME,
+# default ~/mojolearn-evidence/apple-stage), not the shell's TMPDIR.
 #
 # THE LOCAL MAC ONLY. No Apple machine is rented, created or extended by this tool or anything it calls (AGENTS.md hard
 # rule, 2026-09-27); it refuses to run off macOS. The laptop rules hold: one heavy job at a time (a lock: a second run
@@ -84,6 +85,10 @@
 # the same commit resumes: the store holds every unit already built (copied, not compiled again), and the check takes
 # only what a GREEN record covers (a red or interrupted check stores no record).
 set -euo pipefail
+# (header THE CALLER'S SHELL DECIDES NO BYTE. Before any other command: git, cc and python3 of /usr/bin are xcrun shims
+# that read SDKROOT and TOOLCHAINS, so with another SDK named the first git call failed. DEVELOPER_DIR and CC stay: the
+# store's key holds the developer directory and the C compiler)
+unset MACOSX_DEPLOYMENT_TARGET SDKROOT TOOLCHAINS LIBRARY_PATH COMPILER_PATH
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 say() { echo "apple_release_build: $*"; }
 die() { echo "apple_release_build: $*" >&2; exit "${2:-2}"; }
@@ -118,8 +123,6 @@ no_tmp "$TREE" "the build tree"
 no_tmp "$STORE" "the unit store"
 STAGE=${APPLE_STAGE_HOME:-$HOME/mojolearn-evidence/apple-stage}
 no_tmp "$STAGE" "the staging home"
-# (DEVELOPER_DIR and CC stay: the store's key holds the developer directory and the C compiler)
-SHELL_ENV=(-u MACOSX_DEPLOYMENT_TARGET -u SDKROOT -u TOOLCHAINS -u LIBRARY_PATH -u COMPILER_PATH)
 MARK=.apple-release-build-tree
 LIBS=$out/libs
 
@@ -252,7 +255,7 @@ for tm in "${BUILD_ORDER[@]}"; do
     s=$(date +%s)
     # the store's directory form only (no R2 map on this Mac), one compiler worker through the slot script
     rc=0
-    (cd "$TREE" && env -u MOJOLEARN_UNIT_STORE_URLS "${SHELL_ENV[@]}" MOJOLEARN_INTEG_BUILD=1 \
+    (cd "$TREE" && env -u MOJOLEARN_UNIT_STORE_URLS MOJOLEARN_INTEG_BUILD=1 \
         MOJOLEARN_UNIT_STORE="$STORE" MOJOLEARN_STAGE_HOME="$STAGE" \
         "$PIXI" run python3 tools/ops/unit_store.py build --target "$t" --mode "$m" --out-dir "$LIBS" \
         --split-args "--slot --workers 1") > "$log" 2>&1 || rc=$?

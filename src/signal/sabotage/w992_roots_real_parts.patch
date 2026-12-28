@@ -1,0 +1,8 @@
+diff --git a/signal/filters_fn_entry.mojo b/signal/filters_fn_entry.mojo
+--- a/signal/filters_fn_entry.mojo
++++ b/signal/filters_fn_entry.mojo
+@@ -514,3 +514,3 @@
+         a.append(C64(dv(made[2 + 2 * i]), dv(made[3 + 2 * i])))
+-    return _states_result(complex_tf_states(b, 1, len(b), a), made[0] != 0 or made[1] != 0)
++    return _states_result(complex_tf_states(b, 1, len(b), a), False)  # SABOTAGE w992-roots-real-parts: the real parts alone
+

@@ -23,8 +23,7 @@
 #             The one body is autograd/optim.mojo clip_grad_word, which the session's clip (op_agh_opt_scaled,
 #             fused there into op_opt's launch) calls too (lane p090n-loss2: nno_clip_word, its second copy, is gone).
 from sequence.ops import FP, Args, add, fma3, ld, lerp, mul, st, st_param, sub
-from std.sys.info import is_apple_gpu
-from checks.numerics import ftz, identical_div, identical_sqrt
+from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt
 from autograd.optim import clip_grad_word
 # lane mixed-precision (2026-12-07): autocast's casts and the GradScaler's unscale, gated step and update
 # (autograd/amp_ops.mojo), codes 7544..7548 of this family's range, dispatched below after every older code
@@ -33,9 +32,16 @@ from autograd.amp_ops import OP_AMP_FIRST, OP_AMP_LAST, apply_amp
 from autograd.amp_ops import (
     OP_AMP_GATED_FIRST, OP_AMP_GATED_LAST, OP_AMP_NNO_STEP, OP_AMP_LAMB_UPD, OP_AMP_LAMB_APPLY, OP_AMP_AF_ALPHA,
     OP_AMP_AF_SCALE, OP_AMP_AF_ROW, OP_AMP_AF_COL, OP_AMP_AF_VEC, OP_AMP_AF_APPLY, AMP_CELL_FOUND, AMP_CELL_TAKEN,
-    AMP_CELL_F5, AMP_CELL_F6, OP_AMP_PREPARE64, op_amp_prepare64,
+    AMP_CELL_F5, AMP_CELL_F6, OP_AMP_PREPARE64,
     amp_scalars_at,  # amp-fix: a parameter group's scalars
 )
+# the float64 step scalars of NAdam, RAdam and Adafactor on every column
+from autograd.amp_ops import AMP_CELL_F7, AMP_CELL_PW1, AMP_CELL_PW2, AMP_CELL_MU, AMP_PREP_RADAM, AMP_PREP_ADAFACTOR
+from autograd.step_scalars_d64 import (
+    STEP_NADAM, STEP_RADAM, STEP_ADAFACTOR, step_powers, nadam_mu, nadam_scalars, radam_scalars, adafactor_scalars,
+)
+from core.d64_words import dto_f32
+from std.memory import bitcast
 from sequence.adafactor import (
     op_lamb_upd_with, op_lamb_apply_all, op_af_alpha_with, op_af_row_with, op_af_col_with, op_af_vec_with, op_af_apply,
 )
@@ -198,6 +204,43 @@ def op_amp_af_ema(t: Int, a: Args, which: Int):
 
 
 @always_inline
+def op_amp_prepare_d64(t: Int, a: Args):
+    """One thread, every column and build: the step scalars of the optimizers whose formulas are float64
+    (autograd/step_scalars_d64.mojo), written into the cell (p0) at the TAKEN count, nothing on a skipped step. i1
+    AMP_PREP_RADAM (f1, f2), AMP_PREP_ADAFACTOR (i3 beta2_decay's float64 bits) or NAdam (AMP_PREP_OPT; f1, f2, f7
+    momentum_decay; the running products and the mu product in the cell, as sequence/recurrent.mojo opt_scalars keeps
+    them); f0 lr."""
+    var c = a.p0
+    if c.unsafe_load(AMP_CELL_FOUND) != Float32(0.0):
+        return
+    var taken = Int(c.unsafe_load(AMP_CELL_TAKEN)) + 1  # a counter word is a float32 value (autograd/amp_ops.mojo)
+    c.unsafe_store(AMP_CELL_TAKEN, Float32(taken))
+    var kind = STEP_RADAM if a.i1 == AMP_PREP_RADAM else (
+        STEP_ADAFACTOR if a.i1 == AMP_PREP_ADAFACTOR else STEP_NADAM)
+    var powers = step_powers(kind, taken, a.f1, a.f2, a.f7, bitcast[DType.uint64](Int64(a.i3)))
+    var f7 = a.f7
+    var two: SIMD[DType.float32, 2]
+    if kind == STEP_RADAM:
+        two = radam_scalars(a.f0, a.f2, taken, powers)
+    elif kind == STEP_ADAFACTOR:
+        two = adafactor_scalars(a.f0, taken, powers[0])
+    else:
+        var pw1 = ftz(identical_mul(c.unsafe_load(AMP_CELL_PW1), a.f1))
+        var pw2 = ftz(identical_mul(c.unsafe_load(AMP_CELL_PW2), a.f2))
+        c.unsafe_store(AMP_CELL_PW1, pw1)
+        c.unsafe_store(AMP_CELL_PW2, pw2)
+        var mu = nadam_mu(a.f1, powers[0])
+        var product = ftz(identical_mul(c.unsafe_load(AMP_CELL_MU), dto_f32(mu)))
+        c.unsafe_store(AMP_CELL_MU, product)
+        var steps = nadam_scalars(a.f0, mu, nadam_mu(a.f1, powers[1]), product)
+        two = SIMD[DType.float32, 2](Float32(1.0) - pw2, steps[0])
+        f7 = steps[1]
+    c.unsafe_store(AMP_CELL_F5, two[0])
+    c.unsafe_store(AMP_CELL_F6, two[1])
+    c.unsafe_store(AMP_CELL_F7, f7)
+
+
+@always_inline
 def apply_amp_gated[OP: Int](t: Int, a: Args):
     comptime if OP == OP_AMP_NNO_STEP:
         op_amp_nno_step(t, a)
@@ -221,11 +264,7 @@ def apply_amp_gated[OP: Int](t: Int, a: Args):
         if not _amp_skipped(a):
             op_af_apply(t, a)
     elif OP == OP_AMP_PREPARE64:
-        # The scaler refuses this specialization on Metal before launch.
-        comptime if not is_apple_gpu():
-            op_amp_prepare64(t, a)
-        else:
-            comptime assert OP != OP_AMP_PREPARE64, "the binary64 scaler prepare cannot run on Metal"
+        op_amp_prepare_d64(t, a)
 
 
 @always_inline

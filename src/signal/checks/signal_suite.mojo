@@ -529,6 +529,27 @@ def check_welch() raises:
                      1e-6 * (1.0 + abs(Float64(two[l * 21 + k]))), "two-sided spectrum mirrored at " + String(k))
 
 
+def check_kept_spectra() raises:
+    # a one at the first place of the first segment of four and at the second place of the second: the transforms are 1 and
+    # exp(-i pi k / 2), k = 0, 1, 2, and the power their mean square, doubled at k = 1
+    var c = _Call(SIG_OP_WELCH, [Float32(1), 0, 0, 0, 0, 1, 0, 0], List[Float32](length=4, fill=Float32(1)), List[Float32](),
+                  1, 8, 3, 2)
+    c.words[12] = Int64(4)
+    c.words[13] = Int64(4)
+    c.words[14] = Int64(4)
+    c.words[15] = Int64(SIG_DETREND_NONE)
+    c.words[17] = Int64(1)
+    c.words[18] = Int64(Int(bitcast[DType.uint32](Float32(1))))
+    var spectra = List[Float32]()
+    var p = _run(c, 3, 12, spectra)
+    var power: List[Float64] = [1, 2, 1]
+    var want: List[Float64] = [1, 0, 1, 0, 1, 0, 1, 0, 0, -1, -1, 0]
+    for k in range(3):
+        _close64(Float64(p[k]), power[k], 1e-6, "the power beside kept spectra at " + String(k))
+    for i in range(12):
+        _close64(Float64(spectra[i]), want[i], 1e-6, "the kept spectra, word " + String(i))
+
+
 def _requested_periodogram(n: Int, code: Int, given: List[Float64], fs: Float64) raises -> List[Float32]:
     """The one-sided density of n ones, the window and the scale made by RUN (signal/window_units.mojo THE REQUEST)."""
     var keep = n // 2 + 1
@@ -913,6 +934,7 @@ def run_checks() raises:
     check_upfirdn()
     check_resample_poly_dc()
     check_welch()
+    check_kept_spectra()
     check_window_request()
     check_stft_istft()
     check_wavelets()
