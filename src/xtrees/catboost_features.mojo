@@ -307,7 +307,9 @@ def build_catboost_features(doc: JsonDoc) raises -> CatBoostFeatures:
     for unsupported in ["estimated_features", "text_features", "embedding_features"]:
         var arr = _array(doc, info, unsupported)
         if arr >= 0 and doc.count[arr] > 0:
-            raise Error("NotImplementedError: CatBoost " + String(unsupported) + " require a feature processor")
+            # by design: CatBoost writes no such JSON (its exporter's words), so the file holds no calcer to evaluate
+            raise Error("ValueError: CatBoost JSON model: the file lists " + String(unsupported)
+                        + "; CatBoost itself can save a model with text or embedding features only in cbm format")
     var floats = _array(doc, info, "float_features")
     var cats = _array(doc, info, "categorical_features")
     var ctrs = _array(doc, info, "ctrs")

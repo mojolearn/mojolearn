@@ -106,6 +106,7 @@ comptime IMP_OBJ_ASCENDING = 8   # XGBoost quantile / expectile errors of severa
 #: a loss whose output transform has no row here: the margins, leaves and contributions are defined, the transformed
 #: answer is refused (xtrees/import_member.mojo `_ask`)
 comptime IMP_OBJ_UNKNOWN = 9
+comptime IMP_OBJ_VARIANCE = 10   # CatBoost RMSEWithUncertainty: the mean, and exp(2 m) of the log standard deviation
 
 #: node flag bits
 comptime IMP_F_DEFAULT_LEFT = 1
@@ -1401,11 +1402,15 @@ def _cb_objective(mut f: ImportedForest, doc: JsonDoc) raises:
           or name == "PairLogit" or name == "PairLogitPairwise" or name == "YetiRank" or name == "YetiRankPairwise"
           or name == "QueryRMSE" or name == "QuerySoftMax" or name == "QueryCrossEntropy"
           or name == "LambdaMart" or name == "StochasticRank" or name == "StochasticFilter"
-          or name == "GroupQuantile"):
+          or name == "GroupQuantile" or name == "LogLinQuantile" or name == "SurvivalAft"):
+        # (CatBoostRegressor.predict answers RawFormulaVal for every loss but Poisson, Tweedie and RMSEWithUncertainty)
         f.objective = IMP_OBJ_IDENTITY
+    elif name == "RMSEWithUncertainty":
+        if f.n_groups != 2:
+            raise Error("ValueError: CatBoost JSON model: RMSEWithUncertainty requires two outputs")
+        f.objective = IMP_OBJ_VARIANCE
     else:
-        # RMSEWithUncertainty, SurvivalAft, LogLinQuantile, a loss of the user's own: the raw scores are the trees',
-        # scale and bias whatever the loss
+        # a loss of the user's own: the raw scores are the trees', scale and bias whatever the loss
         f.objective = IMP_OBJ_UNKNOWN
     if f.n_classes > 0:
         var classes = f.n_classes  # a copy: f is passed mutably beside it

@@ -1,0 +1,10 @@
+diff --git a/xtrees/tree_import.mojo b/xtrees/tree_import.mojo
+--- a/xtrees/tree_import.mojo
++++ b/xtrees/tree_import.mojo
+@@ -1404,5 +1404,5 @@
+           or name == "LambdaMart" or name == "StochasticRank" or name == "StochasticFilter"
+-          or name == "GroupQuantile" or name == "LogLinQuantile" or name == "SurvivalAft"):
++          or name == "GroupQuantile"):  # SABOTAGE w1060-log-linear-quantile-refused
+         # (CatBoostRegressor.predict answers RawFormulaVal for every loss but Poisson, Tweedie and RMSEWithUncertainty)
+         f.objective = IMP_OBJ_IDENTITY
+     elif name == "RMSEWithUncertainty":

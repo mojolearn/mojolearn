@@ -58,7 +58,7 @@ from checks.numerics import ftz, identical_mul, identical_div, identical_exp, id
 from xtrees.tree_import import (
     IMP_F_DEFAULT_LEFT, IMP_F_CAT, IMP_F_LGB, IMP_F_MT_SHIFT, IMP_MT_ZERO, IMP_MT_NAN, IMP_XGB_MAX_CAT,
     IMP_OBJ_IDENTITY, IMP_OBJ_SIGMOID, IMP_OBJ_SOFTMAX, IMP_OBJ_EXP, IMP_OBJ_ARGMAX, IMP_OBJ_HINGE,
-    IMP_OBJ_LOG1PEXP, IMP_OBJ_SIGN_SQUARE, IMP_OBJ_ASCENDING,
+    IMP_OBJ_LOG1PEXP, IMP_OBJ_SIGN_SQUARE, IMP_OBJ_ASCENDING, IMP_OBJ_VARIANCE,
 )
 from core.nan_canon import nan_f32
 
@@ -376,8 +376,9 @@ def imp_transform_unit(r: Int, k: Int, objective: Int, scale: Float32, margin: F
         var o = m
         if objective == IMP_OBJ_SIGMOID:
             o = ftz(identical_sigmoid(ftz(identical_mul(scale, m))))
-        elif objective == IMP_OBJ_EXP:
-            o = ftz(identical_exp(m))
+        elif objective == IMP_OBJ_EXP or objective == IMP_OBJ_VARIANCE:
+            if objective == IMP_OBJ_EXP or j == 1:
+                o = ftz(identical_exp(m if objective == IMP_OBJ_EXP else ftz(m + m)))
         elif objective == IMP_OBJ_HINGE:
             o = Float32(1.0) if m > 0 else Float32(0.0)
         elif objective == IMP_OBJ_LOG1PEXP:
