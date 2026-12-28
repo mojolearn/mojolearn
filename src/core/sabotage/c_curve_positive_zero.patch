@@ -1,8 +1,8 @@
 diff --git a/metrics/metrics_fn_labels.mojo b/metrics/metrics_fn_labels.mojo
 --- a/metrics/metrics_fn_labels.mojo
 +++ b/metrics/metrics_fn_labels.mojo
-@@ -629,7 +629,7 @@
-             raise Error("ValueError: y_true takes value in " + fn_list_text(classes) + " and pos_label is not specified: "
+@@ -647,7 +647,7 @@
+                         + "} and pos_label is not specified: "
                          + "either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly.")
          var one = FnClasses(False)
 -        one.append_int(1)

@@ -62,13 +62,14 @@ comptime ML_BRIER = 1
 comptime ML_D2_LOG = 2
 comptime ML_D2_BRIER = 3
 
-# the stages' own words: pair_key's modes (x_metrics/group.mojo), onehot's layout (x_metrics/onehot.mojo), reg_term's terms
+# the stages' own words: pair_key's modes (x_metrics/group.mojo), onehot's layouts (x_metrics/onehot.mojo), reg_term's terms
 # (x_metrics/regression.mojo), row_metric's kinds (x_metrics/ranking.mojo), rank_epi's and cm_epi's (x_metrics/rank_epi.mojo,
 # cm_epi.mojo)
 comptime _KEY_BOTH = 1
 comptime _KEY_ZERO = 2
 comptime _KEY_LABEL = 3
 comptime _KEY_ROW = 4
+comptime _BY_ROW = 1
 comptime _TURNED = 2
 comptime _TERM_SQ = 0
 comptime _TERM_PINBALL = 4
@@ -502,10 +503,10 @@ struct MlRankScores(Movable):
 
 
 def ml_rank_run(route: MetricRoute, precision: Bool, avg: Int, truth: Int, scores: Int, w: Int, n: Int, k: Int,
-                max_fpr: Float64) raises -> MlRankScores:
+                max_fpr: Float64, classes: Bool = False) raises -> MlRankScores:
     """roc_auc_score (up to `max_fpr`; 0 or 1: the whole area) or average_precision_score (`precision`) of n x k multilabel
     targets and their finite scores: scikit-learn's `_average_binary_score`. An AUC of one class is NaN, and so is a mean
-    over it, except where its weight is 0."""
+    over it, except where its weight is 0. `classes`: `truth` is one class code 0 .. k - 1 a row, the one label it holds."""
     var cells = n * k
     var partial = not precision and max_fpr > 0.0 and max_fpr != 1.0
     var fold = _FOLD_AP if precision else (_FOLD_PARTIAL if partial else _FOLD_AUC)
@@ -513,8 +514,12 @@ def ml_rank_run(route: MetricRoute, precision: Bool, avg: Int, truth: Int, score
     var inputs = _Inputs()
     var rows = _Rows(n)
     var s = inputs.take(plan, scores, cells)
-    var y = inputs.take(plan, truth, cells)
+    var y = inputs.take(plan, truth, n if classes else cells)
     rows.w = inputs.weights(plan, w, n)
+    if classes:
+        var hot = plan.scratch(cells)
+        plan.stage_op("onehot", cells, [y, hot, n, k, _BY_ROW])
+        y = hot
     var fpr = plan.input_f64(max_fpr) if partial else 0
     var res = MlRankScores()
     if avg == ML_SAMPLES:
