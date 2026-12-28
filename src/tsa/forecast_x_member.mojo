@@ -940,9 +940,15 @@ def _var_forecast(slot: _SlotP, call: _CallP) raises:
     if given:
         var er = Int(_option(call, 2))
         var ec = Int(_option(call, 3))
-        if er * ec != steps * kx or (er != steps and er != 1 and ec != 1):
-            raise Error("ValueError: VAR.forecast: exog_future must be " + String(steps) + " x " + String(kx)
-                + " (steps x regressors), got " + String(er) + " x " + String(ec))
+        if kx == 1 and er == 1:  # a vector: one regressor, a value a step
+            er = ec
+            ec = 1
+        if er != steps:
+            raise Error("ValueError: exog_future only has " + String(er) + " observations. It must have steps ("
+                + String(steps) + ") observations.")
+        if ec != kx:
+            raise Error("ValueError: VAR.forecast: exog_future must hold the model's " + String(kx)
+                + " regressors in its columns, got " + String(ec))
         if _options(call) < 4 + member_words_f32_slots(er * ec):
             raise Error("member ABI: exog_future's option words end before its data")
         future = member_words_take_f32(call[].params, 4, er * ec)

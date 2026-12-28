@@ -79,6 +79,7 @@ from core.member_abi import MemberRef, MEMBER_IMPORT_DONE, MEMBER_CAN_IMPORT
 from core.entry_table import entry_ref_call
 from core.normal_dist_helpers_run import normal_inv_cdf64
 from core.xseq_entry_table import XS_ARIMA_INTERVAL
+from sequence.forecast_levels import FL_HI, FL_LO, FL_MEAN, ForecastIntervals
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -154,15 +155,12 @@ struct AutoArimaSlot(Copyable, Movable, Defaultable):
     # blocks as a LOAD imported them (read at MEMBER_IMPORT_DONE)
     var io_groups: List[Int64]
     var io_fitted: List[Float64]
-    # the last interval call's point predictions, lower and upper bounds (series x steps each; V6, `_interval`)
-    var iv_mean: List[Float32]
-    var iv_lo: List[Float32]
-    var iv_hi: List[Float32]
+    # the last interval call's point predictions, lower and upper bounds (series x steps each; V6, `_interval`), dropped
+    # by the next search, fit or import
+    var intervals: ForecastIntervals
 
     def __init__(out self):
-        self.iv_mean = List[Float32]()
-        self.iv_lo = List[Float32]()
-        self.iv_hi = List[Float32]()
+        self.intervals = ForecastIntervals()
         self.words = List[Float64]()
         self.searched = False
         self.fitted = False
@@ -184,7 +182,7 @@ struct AutoArimaSlot(Copyable, Movable, Defaultable):
 # V1 (lane P3-N-AUTOARIMA): the first layout (THE RULE, core/shared_slot.mojo: a layout change bumps the name and
 # version). V2 (rt4r2-walk): model_words. V3 (lane doors-data P8): io_groups, io_fitted.
 # V5 (task T17, 2026-12-22): the held AutoArimaSearch gained `trace` (the candidates' criteria of search(trace=True)).
-# V6: iv_mean, iv_lo, iv_hi.
+# V6: intervals.
 comptime _STORE = MemberStore[AutoArimaSlot, "MojolearnAutoArimaMemberStoreV6", 6, "AutoARIMA", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[AutoArimaSlot, MutUntrackedOrigin]
@@ -351,6 +349,7 @@ def _search(slot: _SlotP, call: _CallP) raises:
                       Float64(found.maxiter)]
     slot[].models = models^
     slot[].search = found^
+    slot[].intervals = ForecastIntervals()
     slot[].searched = True
     slot[].fitted = False
 
@@ -375,6 +374,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
                                     method)
     autoarima_free_models(call[].route, autoarima_arima_member(), slot[].handles)
     slot[].handles = handles^
+    slot[].intervals = ForecastIntervals()
     slot[].fitted = True
     slot[].ever_fitted = True
     slot[].scalars[5] = 1.0
@@ -447,43 +447,35 @@ def _interval(slot: _SlotP, call: _CallP, start: Int, steps: Int, span: Bool, le
     if not (level > 0.0 and level < 1.0):
         raise Error("ValueError: AutoARIMA: level must be between 0 and 1, got " + String(level))
     ref search = slot[].search
-    var batch = search.batch
-    var mean = List[Float32](length=batch * steps, fill=0.0)
-    autoarima_predict_run(call[].route, autoarima_arima_member(), search, slot[].handles, Int(mean.unsafe_ptr()), start,
+    var made = ForecastIntervals(search.batch, steps, 0, 1, False)
+    autoarima_predict_run(call[].route, autoarima_arima_member(), search, slot[].handles, made.address(FL_MEAN), start,
                           steps, span)
-    var lower = List[Float32](length=batch * steps, fill=0.0)
-    var upper = List[Float32](length=batch * steps, fill=0.0)
     var z: List[Float64] = [normal_inv_cdf64(0.5 + 0.5 * level)]
     for g in range(len(search.groups)):  # driver-loop: over the chosen models (each launch batched across its series)
         ref group = search.groups[g]
         var rows = len(group.ids)
         var params = List[Float32]()
-        var export = MemberCall(call[].route, slot[].handles[g])
-        export.block = _ARIMA_BLOCK_PARAMS
-        _ = member_call(autoarima_arima_member(), MEMBER_OP_EXPORT, export)
-        _append_block(export, params)
+        var held = MemberCall(call[].route, slot[].handles[g])
+        held.block = _ARIMA_BLOCK_PARAMS
+        _ = member_call(autoarima_arima_member(), MEMBER_OP_EXPORT, held)
+        _append_block(held, params)
         ref o = group.order  # p, d, q, P, D, Q, s, k
         if len(params) != rows * (o[7] + o[0] + o[2] + o[3] + o[5] + 1):
             raise Error("RuntimeError: AutoARIMA: a model's parameters disagree with its order")
-        var point = List[Float32](length=rows * steps, fill=0.0)
-        var lo = List[Float32](length=rows * steps, fill=0.0)
-        var hi = List[Float32](length=rows * steps, fill=0.0)
+        var own = ForecastIntervals(rows, steps, 0, 1, False)  # the model's series' rows of the three results
         for i in range(rows):  # native data loop (one model's series: one row copy each)
             for j in range(steps):
-                point[i * steps + j] = mean[group.ids[i] * steps + j]
-        var addresses: List[Int] = [Int(point.unsafe_ptr()), Int(params.unsafe_ptr()), Int(lo.unsafe_ptr()),
-                                    Int(hi.unsafe_ptr())]
+                own.values[FL_MEAN][i * steps + j] = made.values[FL_MEAN][group.ids[i] * steps + j]
+        var addresses: List[Int] = [own.address(FL_MEAN), Int(params.unsafe_ptr()), own.address(FL_LO),
+                                    own.address(FL_HI)]
         var words: List[Int] = [rows, start, steps, search.n_obs, o[0], o[1], o[2], o[3], o[4], o[5], o[6], o[7]]
         _ = entry_ref_call(call[].route.third, XS_ARIMA_INTERVAL, addresses, words, z)
         for i in range(rows):  # native data loop (one model's series: one row copy each)
             for j in range(steps):
-                lower[group.ids[i] * steps + j] = lo[i * steps + j]
-                upper[group.ids[i] * steps + j] = hi[i * steps + j]
-        _ = len(point)  # each read through its address above
-        _ = len(params)
-    slot[].iv_mean = mean^
-    slot[].iv_lo = lower^
-    slot[].iv_hi = upper^
+                made.values[FL_LO][group.ids[i] * steps + j] = own.values[FL_LO][i * steps + j]
+                made.values[FL_HI][group.ids[i] * steps + j] = own.values[FL_HI][i * steps + j]
+        _ = len(params)  # read through its address above
+    slot[].intervals = made^
 
 
 # ---------------------------------------------------------------- export
@@ -702,6 +694,7 @@ def _import_done(slot: _SlotP, call: _CallP) raises:
     var arima = autoarima_arima_member()
     autoarima_free_models(call[].route, arima, slot[].handles)
     slot[].handles = List[Int]()
+    slot[].intervals = ForecastIntervals()
     slot[].fitted = False
     var fitted = slot[].scalars[5] != 0.0 and len(slot[].io_fitted) > 0
     if fitted:
@@ -839,10 +832,8 @@ def _export(slot: _SlotP, call: _CallP) raises:
         call[].dst = MemberMatrix(Int(slot[].model_words.unsafe_ptr()), 1, len(slot[].model_words))
     elif block >= _BLOCK_INTERVAL and block <= _BLOCK_INTERVAL + 2:
         # the last interval call's results, series x steps
-        var at = Int(slot[].iv_mean.unsafe_ptr()) if block == _BLOCK_INTERVAL else (
-            Int(slot[].iv_lo.unsafe_ptr()) if block == _BLOCK_INTERVAL + 1 else Int(slot[].iv_hi.unsafe_ptr()))
-        var rows = slot[].search.batch if len(slot[].iv_mean) > 0 else 0
-        call[].dst = MemberMatrix(at, rows, len(slot[].iv_mean) // rows if rows > 0 else 0)
+        call[].dst = MemberMatrix(slot[].intervals.address(block - _BLOCK_INTERVAL), slot[].intervals.series,
+                                  slot[].intervals.steps)
     else:
         raise Error("member ABI: an AutoARIMA member has no block " + String(block))
     call[].block = block
