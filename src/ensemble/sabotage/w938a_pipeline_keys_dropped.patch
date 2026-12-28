@@ -1,7 +1,7 @@
 diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
 --- a/ensemble/meta_pipeline_run.mojo
 +++ b/ensemble/meta_pipeline_run.mojo
-@@ -431,7 +431,7 @@
+@@ -552,7 +552,7 @@
      out.states[at.plan] = fit.state
      fit.x = cur
      comptime if texts:
@@ -9,4 +9,4 @@ diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
 +        fit.x_text = MemberMatrix()  # SABOTAGE w938a-pipeline-keys-dropped (lane w938a): the first step is fitted without the table's texts
          fit.x_text_info = call.x_text_info
      _step_y(at.mask, classifier, call, fit, at.step, i < last, out)
-     if len(out.step_weights) > 0 and len(out.step_weights[i]) > 0:  # (one length test for a fit given no weights)
+     var arrays = List[StepArrays]()

@@ -1169,7 +1169,8 @@
                {"method": "cat", "values": [{"key": "tensors", "ref":"$f1"}, {"key": "tensors", "ref": "$f2"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
-    {"lane": "identity.composed.sequence-mask.mask", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json sequence-mask: the mask)", "profile": "identity",
+    {"lane": "identity.composed.sequence-mask.mask",
+     "expect_source": "By hand: t runs over 0, 1, 2, 3 and the mask is 1 where t < length. Length 1 admits t = 0; length 0 admits none; length 4 admits all four; length 2.5 admits 0, 1 and 2, not 3.", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json sequence-mask: the mask)", "profile": "identity",
      "note": "Session.sequence_mask of lengths 1, 0, 4 and 2.5 over 4 positions (a zero length, a full one, a fractional one): the mask must be exactly mask[b, t] = t < lengths[b] (the oracle, atol 0); digested.",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0], "atol": 0.0},
@@ -1207,7 +1208,8 @@
                {"method": "cat", "values": [{"key": "tensors", "ref":"$fgx"}, {"key": "tensors", "ref": "$fv"}, {"key": "tensors", "ref": "$fvl"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
-    {"lane": "identity.composed.topk-gather.replay", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json topk-gather: topk replayed from a Program)", "profile": "identity",
+    {"lane": "identity.composed.topk-gather.replay",
+     "expect_source": "By hand: the first row's 1, 5, 3, 5, -0, 0 in descending order begins 5, 5, 3, and the second's 0, -0, 7, -1, 7, 2 begins 7, 7, 2.", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json topk-gather: topk replayed from a Program)", "profile": "identity",
      "note": "topk (largest, and smallest) captured as a Program on a (2, 6) placeholder and run on the tie fixture of identity.composed.topk-gather.topk: the largest values must be the eager oracle's [5, 5, 3, 7, 7, 2] (atol 0); both outputs digested (the smallest carry the tamper's word). The old case compared the replay with the eager values by bytes; the oracle states the same words.",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [5.0, 5.0, 3.0, 7.0, 7.0, 2.0], "atol": 0.0},
@@ -1217,7 +1219,8 @@
                {"method": "capture", "values": [{"key": "inputs", "ref": "$cx"}, {"key": "outputs", "ref": "$cv"}, {"key": "outputs", "ref": "$cvl"}], "as": "$prog"},
                {"on": "$prog", "method": "run", "tamper": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2, 6], "data": [1.0, 5.0, 3.0, 5.0, -0.0, 0.0, 0.0, -0.0, 7.0, -1.0, 7.0, 2.0]}], "digest": true}]},
 
-    {"lane": "identity.composed.topk-gather.gather", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json topk-gather: gather)", "profile": "identity",
+    {"lane": "identity.composed.topk-gather.gather",
+     "expect_source": "By hand: the derivative of a sum of gathered cells is how often each cell is gathered. Row 0 takes columns 0, 0, 2, 0 (three, none, one), row 1 takes 1, 1, 1, 2 (none, three, one).", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json topk-gather: gather)", "profile": "identity",
      "note": "Session.gather along axis 1 of x2 (2, 3) at [[0, 0, 2, 0], [1, 1, 1, 2]] (indices repeated along the axis); backward of the sum; the digest is [dL/dx2, gathered values], the gradient against the oracle [[3, 0, 1], [0, 3, 1]] (atol 0: every gathered copy adds). GRADIENTS BY grad (fix-neural-2): gather / topk / logsumexp (autograd/higher_ops.mojo:178-181, the same at 838ad63a2e) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "expect": {"values": [3.0, 0.0, 1.0, 0.0, 3.0, 1.0], "atol": 0.0},
@@ -1249,7 +1252,8 @@
                {"method": "cat", "values": [{"key": "tensors", "ref":"$f1"}, {"key": "tensors", "ref": "$f0"}, {"key": "tensors", "ref": "$fg"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
-    {"lane": "identity.composed.logsumexp.large", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json logsumexp: large scores and a row of -inf)", "profile": "identity",
+    {"lane": "identity.composed.logsumexp.large",
+     "expect_source": "By hand: log(4 e^1000) = 1000 + log 4, and log 4 = 2 x 0.6931471805599 = 1.3862943611199.", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json logsumexp: large scores and a row of -inf)", "profile": "identity",
      "note": "Session.logsumexp along the last axis of a row of four 1000s (finite: 1000 + log 4 = 1001.3862943611198, the oracle, atol 2e-4) and a row of four -inf (raw words); digested. MISSING FORM: an oracle of a non-finite value (the -inf row must give -inf; expect takes finite numbers only).",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [1001.3862943611198], "atol": 0.0002},
@@ -1257,7 +1261,8 @@
                {"method": "logsumexp", "values": [{"key": "x", "ref": "$sl"}, {"key": "axis", "kind": "int", "integer": -1}], "as": "$ll"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$ll"}], "digest": true}]},
 
-    {"lane": "identity.composed.logsumexp-offset", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json logsumexp-offset)", "profile": "identity",
+    {"lane": "identity.composed.logsumexp-offset",
+     "expect_source": "By hand. The results are 1e8 + log 2, 1e8 + log(1 + e^-8) and -5e7 + log 2; float32 values near 1e8 are 8 apart and near 5e7 are 4 apart, so each rounds to its row's larger score. The gradient of a row is its softmax: 1/2, 1/2 for two equal scores; for a difference of 8, e^-8 = 0.00033546263 gives 1 / 1.00033546263 = 0.99966464987 and 0.00033546263 / 1.00033546263 = 0.00033535013.", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json logsumexp-offset)", "profile": "identity",
      "note": "Session.logsumexp's gradient under a large common offset: rows [1e8, 1e8], [1e8, 99999992], [-5e7, -5e7], where float32 rounds the result to the scores themselves; backward of the sum; the digest is [lse, dL/dx] against the oracle (atol 1e-5): lse the scores' own float32 values, the gradient each row's softmax ([0.5, 0.5], the softmax of [0, -8], [0.5, 0.5]: never [1, 1]), so each row adds up to one. GRADIENTS BY grad (fix-neural-2): gather / topk / logsumexp (autograd/higher_ops.mojo:178-181, the same at 838ad63a2e) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "expect": {"values": [100000000.0, 100000000.0, -50000000.0, 0.5, 0.5, 0.9996646498695336, 0.00033535013046647816, 0.5, 0.5], "atol": 0.00001},
@@ -1291,7 +1296,8 @@
                {"method": "cat", "values": [{"key": "tensors", "ref":"$f1"}, {"key": "tensors", "ref": "$f2"}, {"key": "tensors", "ref": "$f3"}, {"key": "tensors", "ref": "$fg"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
-    {"lane": "identity.composed.ctc-offset.grad", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json ctc-offset: the gradient)", "profile": "identity",
+    {"lane": "identity.composed.ctc-offset.grad",
+     "expect_source": "By hand, every path written out. The probabilities are e to the inputs: write a, b, c = 0.0651887, 0.2171116, 0.7202730; d, e, f = 0.2248802, 0.7460455, 0.0304342; g, h, i = 0.8520106, 0.0347570, 0.1153071 (blank, 1, 2). Row 0 has steps abc, def, abc, ghi and target 1 2: fifteen paths, 1112 0.0040550, 1122 0.0134525, 1222 0.0005488, 11-2 0.0012175, 1--2 0.0003670, 1-22 0.0040550, 112- 0.0994009, 122- 0.0040550, 1-2- 0.0299624, 12-- 0.0003670, -112 0.0012175, -122 0.0040392, -1-2 0.0003656, --12 0.0003670, -12- 0.0298456, together 0.1933158. Row 1 has steps def, abc, ghi, abc and target 1 1: five paths, 11-1 0.0299624, 1--1 0.0089963, 1-11 0.0003670, 1-1- 0.0001102, -1-1 0.0090316, together 0.0484675. The gradient of a cell is minus the share of the paths that pass through it, over the target length 2 and the 2 rows. Step 0, row 0: the paths that start blank are 0.0358348 / 0.1933158 = 0.185369, so -0.185369 / 4 = -0.046342 and -(1 - 0.185369) / 4 = -0.203658. Row 1: 0.0090316 / 0.0484675 / 4 = 0.046586. Step 1: 0.0347514 / 0.1933158 / 4 = 0.044941 (blank) and 0.0049708 / 0.1933158 / 4 = 0.006428 (label 2); row 1, 0.0094735 / 0.0484675 / 4 = 0.048865. Step 2: 0.0023171, 0.0056395 over 0.1933158, over 4 = 0.002996, 0.007293; row 1, 0.0004772 / 0.0484675 / 4 = 0.002461 (label 1). Step 3: 0.1636309 / 0.1933158 / 4 = 0.211611 (blank); row 1, 0.0001102 / 0.0484675 / 4 = 0.000568. The rest of each 0.25 is the remaining label's.", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json ctc-offset: the gradient)", "profile": "identity",
      "note": "Session.ctc_loss (mean) of (T 4, N 2, C 3) log-probabilities on a 2^-8 grid, targets [[1, 2], [1, 1]], input lengths 4, 4, target lengths 2, 2; backward; the gradient of the log-probabilities against the enumeration oracle (atol 1e-4; the old case's rtol 3e-4, atol 3e-5) and digested. Partner identity.composed.ctc-offset.grad-moved (every log-probability 2^14 lower) must give these bytes (same_as).",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "expect": {"values": [-0.04634233117297294, -0.20365766882702707, 0.0, -0.04658563336262842, -0.2034143666373716, 0.0, -0.044941164899631306, -0.19863056391218342, -0.00642827118818525, -0.04886540550647699, -0.20113459449352303, 0.0, -0.0029964999565217443, -0.007293102140226766, -0.23971039790325147, -0.24753860768366998, -0.002461392316330034, 0.0, -0.2116108264779634, 0.0, -0.0383891735220366, -0.0005683841301628626, -0.24943161586983711, 0.0], "atol": 0.0001},
@@ -1303,7 +1309,8 @@
                {"method": "backward", "values": [{"key": "loss", "ref": "$ca"}]},
                {"method": "grad", "values": [{"key": "h", "ref": "$xa"}], "digest": true}]},
 
-    {"lane": "identity.composed.ctc-offset.grad-moved", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json ctc-offset: the gradient, 2^14 lower)", "profile": "identity",
+    {"lane": "identity.composed.ctc-offset.grad-moved",
+     "expect_source": "By hand: every path has four steps, so each path's probability is multiplied by the same e^(-4 x 16384) and the shares of the paths, worked out in identity.composed.ctc-offset.grad's expect_source, do not change.", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json ctc-offset: the gradient, 2^14 lower)", "profile": "identity",
      "same_as": "identity.composed.ctc-offset.grad",
      "note": "identity.composed.ctc-offset.grad with every log-probability 2^14 lower (exact): the scans read each step's log-probabilities less their largest and normalize every step's states, so the gradient is the SAME WORDS (same_as) and the enumeration oracle's (atol 1e-4).",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
@@ -1316,7 +1323,8 @@
                {"method": "backward", "values": [{"key": "loss", "ref": "$cb"}]},
                {"method": "grad", "values": [{"key": "h", "ref": "$xb"}], "digest": true}]},
 
-    {"lane": "identity.composed.ctc-offset.loss", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json ctc-offset: the loss)", "profile": "identity",
+    {"lane": "identity.composed.ctc-offset.loss",
+     "expect_source": "By hand: the paths of identity.composed.ctc-offset.grad's expect_source add to 0.1933158 and 0.0484675, minus their logarithms are 1.643430 and 3.026863, each over its target length 2 and averaged: (0.821715 + 1.513431) / 2 = 1.167573.", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json ctc-offset: the loss)", "profile": "identity",
      "note": "The ctc loss (mean) of identity.composed.ctc-offset.grad's inputs against the enumeration oracle 1.1675731793334645 (atol 4e-4; the old case's rtol 3e-4, atol 3e-5); digested.",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [1.1675731793334645], "atol": 0.0004},
@@ -1327,7 +1335,8 @@
                {"method": "ctc_loss", "values": [{"key": "log_probs", "ref": "$xa"}, {"key": "targets", "ref": "$ta"}, {"key": "input_lengths", "ref": "$ia"}, {"key": "target_lengths", "ref": "$la"}], "as": "$ca"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$ca"}], "digest": true}]},
 
-    {"lane": "identity.composed.ctc-offset.loss-moved", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json ctc-offset: the loss, 2^14 lower)", "profile": "identity",
+    {"lane": "identity.composed.ctc-offset.loss-moved",
+     "expect_source": "By hand: four steps each 16384 lower add 65536 to each row's loss; over the target length 2 that is 32768 for both rows, and 32768 + 1.1675732 = 32769.1675732.", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json ctc-offset: the loss, 2^14 lower)", "profile": "identity",
      "note": "The ctc loss of the 2^14-lower log-probabilities: the loss plus 2^14 times each row's input length over its target length, averaged, 32769.16757317934 (the oracle, atol 0.05; the old case's rtol 1e-6, atol 0.01); digested.",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [32769.16757317934], "atol": 0.05},

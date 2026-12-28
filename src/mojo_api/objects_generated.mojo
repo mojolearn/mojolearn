@@ -7,7 +7,7 @@ from std.collections import Optional
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id
 from mojo_api.member import Value, named_bool, named_float, named_int, named_text, named_texts
 from mojo_api.objects import HeldFit, Points
-from mojo_api.functions_generated import FN_COMPOSE_COLUMN_SELECTION, FN_INTEGRATE_BDF_START, FN_INTEGRATE_DOP853_START, FN_INTEGRATE_LSODA_START, FN_INTEGRATE_ODE_DENSE_EVALUATE, FN_INTEGRATE_ODE_DENSE_OUTPUT, FN_INTEGRATE_ODE_F_PARAMS, FN_INTEGRATE_ODE_INITIAL_VALUE, FN_INTEGRATE_ODE_INTEGRATE, FN_INTEGRATE_ODE_INTEGRATOR, FN_INTEGRATE_ODE_JAC_PARAMS, FN_INTEGRATE_ODE_NEW, FN_INTEGRATE_ODE_RETURN_CODE, FN_INTEGRATE_ODE_SOLOUT, FN_INTEGRATE_ODE_SOLUTION_ENDS, FN_INTEGRATE_ODE_SOLUTION_EVALUATE, FN_INTEGRATE_ODE_STEP, FN_INTEGRATE_ODE_SUCCESSFUL, FN_INTEGRATE_RADAU_START, FN_INTEGRATE_RK23_START, FN_INTEGRATE_RK45_START, FN_INTERPOLATE_AAA_CLEAN_UP, FN_INTERPOLATE_AAA_EVALUATE, FN_INTERPOLATE_AAA_FIT, FN_INTERPOLATE_AAA_POLES, FN_INTERPOLATE_AAA_RESIDUES, FN_INTERPOLATE_AAA_ROOTS, FN_INTERPOLATE_AKIMA1D_INTERPOLATOR, FN_INTERPOLATE_BARYCENTRIC_ADD_XI, FN_INTERPOLATE_BARYCENTRIC_DERIVATIVES, FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE, FN_INTERPOLATE_BARYCENTRIC_WEIGHTS, FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS, FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE, FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE, FN_INTERPOLATE_BIVARIATE_SPLINE_INTEGRAL, FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS, FN_INTERPOLATE_BIVARIATE_SPLINE_RESIDUAL, FN_INTERPOLATE_BPOLY, FN_INTERPOLATE_BPOLY_ANTIDERIVATIVE, FN_INTERPOLATE_BPOLY_DERIVATIVE, FN_INTERPOLATE_BPOLY_EXTEND, FN_INTERPOLATE_BPOLY_FROM_DERIVATIVES, FN_INTERPOLATE_BPOLY_FROM_POWER_BASIS, FN_INTERPOLATE_BPOLY_INTEGRATE, FN_INTERPOLATE_BSPLINE, FN_INTERPOLATE_BSPLINE_BASIS_ELEMENT, FN_INTERPOLATE_BSPLINE_FROM_POWER_BASIS, FN_INTERPOLATE_CLOUGH_TOCHER_2D_FIT, FN_INTERPOLATE_CLOUGH_TOCHER_2D_INTERPOLATOR, FN_INTERPOLATE_CUBIC_HERMITE_SPLINE, FN_INTERPOLATE_CUBIC_SPLINE, FN_INTERPOLATE_FLOATER_HORMANN_INTERPOLATE, FN_INTERPOLATE_FLOATER_HORMANN_WEIGHTS, FN_INTERPOLATE_INSERT, FN_INTERPOLATE_INTERP1D_VALUES, FN_INTERPOLATE_INTERPN, FN_INTERPOLATE_INTERPOLATED_UNIVARIATE_SPLINE_FIT, FN_INTERPOLATE_KROGH_DERIVATIVES, FN_INTERPOLATE_KROGH_INTERPOLATE, FN_INTERPOLATE_LINEAR_ND_FIT, FN_INTERPOLATE_LINEAR_ND_INTERPOLATOR, FN_INTERPOLATE_LSQ_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_LSQ_SPHERE_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_LSQ_UNIVARIATE_SPLINE_FIT, FN_INTERPOLATE_MAKE_INTERP_SPLINE, FN_INTERPOLATE_MAKE_LSQ_SPLINE, FN_INTERPOLATE_MAKE_SMOOTHING_SPLINE, FN_INTERPOLATE_MAKE_SPLREP, FN_INTERPOLATE_NDBSPLINE, FN_INTERPOLATE_NDBSPLINE_DERIVATIVE, FN_INTERPOLATE_NDBSPLINE_FIT, FN_INTERPOLATE_NDPPOLY, FN_INTERPOLATE_NDPPOLY_ANTIDERIVATIVE, FN_INTERPOLATE_NDPPOLY_DERIVATIVE, FN_INTERPOLATE_NDPPOLY_FIT, FN_INTERPOLATE_NDPPOLY_INTEGRATE, FN_INTERPOLATE_NDPPOLY_INTEGRATE_1D, FN_INTERPOLATE_NEAREST_ND_INTERPOLATOR, FN_INTERPOLATE_PCHIP_INTERPOLATOR, FN_INTERPOLATE_PIECE_COEFFICIENTS, FN_INTERPOLATE_PPOLY, FN_INTERPOLATE_PPOLY_ANTIDERIVATIVE, FN_INTERPOLATE_PPOLY_DERIVATIVE, FN_INTERPOLATE_PPOLY_EXTEND, FN_INTERPOLATE_PPOLY_FROM_BERNSTEIN_BASIS, FN_INTERPOLATE_PPOLY_FROM_SPLINE, FN_INTERPOLATE_PPOLY_INTEGRATE, FN_INTERPOLATE_PPOLY_ROOTS, FN_INTERPOLATE_RBF, FN_INTERPOLATE_RBF_INTERPOLATOR, FN_INTERPOLATE_RECT_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_RECT_SPHERE_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_SMOOTH_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_SMOOTH_SPHERE_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_SPALDE, FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE, FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_RESIDUAL, FN_INTERPOLATE_SPLANTIDER, FN_INTERPOLATE_SPLDER, FN_INTERPOLATE_SPLEV, FN_INTERPOLATE_SPLINE_COEFFICIENTS, FN_INTERPOLATE_SPLINE_COEFFS, FN_INTERPOLATE_SPLINE_KNOTS, FN_INTERPOLATE_SPLINE_RESIDUAL, FN_INTERPOLATE_SPLINT, FN_INTERPOLATE_SPROOT, FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT, FN_METRICS_DIST_TO_RDIST, FN_METRICS_PAIRWISE_DISTANCES, FN_METRICS_RDIST_TO_DIST, FN_OPTIMIZE_BFGS_NEW, FN_OPTIMIZE_BFGS_UPDATE, FN_OPTIMIZE_LBFGS_INVERSE_DENSE, FN_OPTIMIZE_LBFGS_INVERSE_PRODUCT, FN_OPTIMIZE_QUASI_NEWTON_DOT, FN_OPTIMIZE_QUASI_NEWTON_MATRIX, FN_OPTIMIZE_QUASI_NEWTON_START, FN_OPTIMIZE_SR1_NEW, FN_OPTIMIZE_SR1_UPDATE, FN_SIGNAL_ABCD_NORMALIZE, FN_SIGNAL_CZT_APPLY, FN_SIGNAL_CZT_APPLY_POINTS, FN_SIGNAL_SHORT_TIME_FFT, FN_SIGNAL_SHORT_TIME_ISTFT, FN_SIGNAL_SHORT_TIME_SPECTROGRAM, FN_SIGNAL_SHORT_TIME_STFT, FN_SIGNAL_STFT_EXTENT, FN_SIGNAL_STFT_FROM_DUAL, FN_SIGNAL_STFT_FROM_WINDOW, FN_SIGNAL_STFT_FROM_WIN_EQUALS_DUAL, FN_SIGNAL_STFT_K_MAX, FN_SIGNAL_STFT_NEAREST_K_P, FN_SIGNAL_STFT_P_MAX, FN_SIGNAL_STFT_P_NUM, FN_SIGNAL_STFT_P_RANGE, FN_SIGNAL_STFT_SCALED, FN_SIGNAL_STFT_T, FN_SIGNAL_STFT_UPPER_BORDER_BEGIN, FN_SIGNAL_SYSTEM_BODE, FN_SIGNAL_SYSTEM_DIFFERENCE, FN_SIGNAL_SYSTEM_DISCRETE_STATES, FN_SIGNAL_SYSTEM_DIVIDED, FN_SIGNAL_SYSTEM_FREQRESP, FN_SIGNAL_SYSTEM_IMPULSE, FN_SIGNAL_SYSTEM_NEGATED, FN_SIGNAL_SYSTEM_OFFSET, FN_SIGNAL_SYSTEM_OFFSET_FROM, FN_SIGNAL_SYSTEM_OFFSET_LESS, FN_SIGNAL_SYSTEM_OUTPUT, FN_SIGNAL_SYSTEM_PARALLEL, FN_SIGNAL_SYSTEM_SCALED, FN_SIGNAL_SYSTEM_SCALED_OUTPUT, FN_SIGNAL_SYSTEM_SERIES, FN_SIGNAL_SYSTEM_SS_TO_DISCRETE, FN_SIGNAL_SYSTEM_STATES, FN_SIGNAL_SYSTEM_STEP, FN_SIGNAL_SYSTEM_TF, FN_SIGNAL_SYSTEM_TF_TO_DISCRETE, FN_SIGNAL_SYSTEM_TO_SS, FN_SIGNAL_SYSTEM_TO_TF, FN_SIGNAL_SYSTEM_TO_ZPK, FN_SIGNAL_SYSTEM_ZPK_TO_DISCRETE, FN_SIGNAL_ZOOM_FFT_APPLY, FN_SIGNAL_ZOOM_FFT_APPLY_POINTS, FN_SPARSE_LINALG_LAPLACIAN_ND_APPLY, FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVALUES, FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVECTORS, FN_SPARSE_LINALG_LAPLACIAN_ND_TOARRAY, FN_SPARSE_LINALG_LAPLACIAN_ND_TOSPARSE, FN_SPATIAL_KDTREE_COUNT_NEIGHBORS, FN_SPATIAL_KDTREE_QUERY, FN_SPATIAL_KDTREE_QUERY_BALL_POINT, FN_SPATIAL_KDTREE_QUERY_BALL_TREE, FN_SPATIAL_KDTREE_QUERY_PAIRS, FN_SPATIAL_KDTREE_SPARSE_DISTANCE_MATRIX, FN_SPATIAL_RECTANGLE, FN_SPATIAL_RECTANGLE_MAX_DISTANCE_POINT, FN_SPATIAL_RECTANGLE_MAX_DISTANCE_RECTANGLE, FN_SPATIAL_RECTANGLE_MIN_DISTANCE_POINT, FN_SPATIAL_RECTANGLE_MIN_DISTANCE_RECTANGLE, FN_SPATIAL_RECTANGLE_SPLIT, FN_SPATIAL_RECTANGLE_VOLUME, FN_STATS_ABS, FN_STATS_BINOMIAL_DISTRIBUTION, FN_STATS_CENSORED_DATA, FN_STATS_COVARIANCE_COLORIZE, FN_STATS_COVARIANCE_FROM_CHOLESKY, FN_STATS_COVARIANCE_FROM_DIAGONAL, FN_STATS_COVARIANCE_FROM_EIGENDECOMPOSITION, FN_STATS_COVARIANCE_FROM_PRECISION, FN_STATS_COVARIANCE_LOG_PDET, FN_STATS_COVARIANCE_MATRIX, FN_STATS_COVARIANCE_RANK, FN_STATS_COVARIANCE_SHAPE, FN_STATS_COVARIANCE_WHITEN, FN_STATS_DENSITY_CDF, FN_STATS_DENSITY_ENDS, FN_STATS_DENSITY_ENTROPY, FN_STATS_DENSITY_EXPECT, FN_STATS_DENSITY_FIT, FN_STATS_DENSITY_INTERVAL, FN_STATS_DENSITY_ISF, FN_STATS_DENSITY_LOGCDF, FN_STATS_DENSITY_LOGPDF, FN_STATS_DENSITY_LOGSF, FN_STATS_DENSITY_MEAN, FN_STATS_DENSITY_MEDIAN, FN_STATS_DENSITY_MOMENT, FN_STATS_DENSITY_NNLF, FN_STATS_DENSITY_PDF, FN_STATS_DENSITY_PPF, FN_STATS_DENSITY_RVS, FN_STATS_DENSITY_SF, FN_STATS_DENSITY_STATS, FN_STATS_DENSITY_STD, FN_STATS_DENSITY_SUPPORT, FN_STATS_DENSITY_VAR, FN_STATS_DISCRETE_DISTRIBUTION, FN_STATS_DISTRIBUTION_ADD, FN_STATS_DISTRIBUTION_CCDF, FN_STATS_DISTRIBUTION_CDF, FN_STATS_DISTRIBUTION_DIVIDE, FN_STATS_DISTRIBUTION_DIVIDE_INTO, FN_STATS_DISTRIBUTION_ENTROPY, FN_STATS_DISTRIBUTION_EXPECT, FN_STATS_DISTRIBUTION_ICCDF, FN_STATS_DISTRIBUTION_ICDF, FN_STATS_DISTRIBUTION_ILOGCCDF, FN_STATS_DISTRIBUTION_ILOGCDF, FN_STATS_DISTRIBUTION_INTERVAL, FN_STATS_DISTRIBUTION_KURTOSIS, FN_STATS_DISTRIBUTION_LOGCCDF, FN_STATS_DISTRIBUTION_LOGCDF, FN_STATS_DISTRIBUTION_LOGENTROPY, FN_STATS_DISTRIBUTION_LOGPDF, FN_STATS_DISTRIBUTION_LOGPMF, FN_STATS_DISTRIBUTION_MEAN, FN_STATS_DISTRIBUTION_MEDIAN, FN_STATS_DISTRIBUTION_MODE, FN_STATS_DISTRIBUTION_MOMENT, FN_STATS_DISTRIBUTION_MULTIPLY, FN_STATS_DISTRIBUTION_NEGATIVE, FN_STATS_DISTRIBUTION_PDF, FN_STATS_DISTRIBUTION_PMF, FN_STATS_DISTRIBUTION_POWER, FN_STATS_DISTRIBUTION_POWER_OF, FN_STATS_DISTRIBUTION_RVS, FN_STATS_DISTRIBUTION_SAMPLE, FN_STATS_DISTRIBUTION_SKEWNESS, FN_STATS_DISTRIBUTION_STANDARD_DEVIATION, FN_STATS_DISTRIBUTION_STATS, FN_STATS_DISTRIBUTION_SUBTRACT, FN_STATS_DISTRIBUTION_SUBTRACT_FROM, FN_STATS_DISTRIBUTION_SUPPORT, FN_STATS_DISTRIBUTION_VARIANCE, FN_STATS_EXP, FN_STATS_GAUSSIAN_KDE_COVARIANCE_FACTOR, FN_STATS_GAUSSIAN_KDE_EVALUATE, FN_STATS_GAUSSIAN_KDE_FIT, FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX, FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX_1D, FN_STATS_GAUSSIAN_KDE_INTEGRATE_GAUSSIAN, FN_STATS_GAUSSIAN_KDE_INTEGRATE_KDE, FN_STATS_GAUSSIAN_KDE_INV_COV, FN_STATS_GAUSSIAN_KDE_LOGPDF, FN_STATS_GAUSSIAN_KDE_MARGINAL, FN_STATS_GAUSSIAN_KDE_N, FN_STATS_GAUSSIAN_KDE_RESAMPLE, FN_STATS_GAUSSIAN_KDE_SCOTTS_FACTOR, FN_STATS_GAUSSIAN_KDE_SET_BANDWIDTH, FN_STATS_GAUSSIAN_KDE_SILVERMAN_FACTOR, FN_STATS_HISTOGRAM_DISTRIBUTION, FN_STATS_INTERVAL_CENSORED, FN_STATS_LEFT_CENSORED, FN_STATS_LOG, FN_STATS_LOGISTIC_DISTRIBUTION, FN_STATS_MAKE_DISTRIBUTION, FN_STATS_MIXTURE_DISTRIBUTION, FN_STATS_NORMAL_DISTRIBUTION, FN_STATS_NUM_CENSORED, FN_STATS_ORDER_STATISTIC, FN_STATS_RIGHT_CENSORED, FN_STATS_TRUNCATE, FN_STATS_UNIFORM_DISTRIBUTION
+from mojo_api.functions_generated import FN_COMPOSE_COLUMN_SELECTION, FN_INTEGRATE_BDF_START, FN_INTEGRATE_DOP853_START, FN_INTEGRATE_LSODA_START, FN_INTEGRATE_ODE_DENSE_EVALUATE, FN_INTEGRATE_ODE_DENSE_OUTPUT, FN_INTEGRATE_ODE_F_PARAMS, FN_INTEGRATE_ODE_INITIAL_VALUE, FN_INTEGRATE_ODE_INTEGRATE, FN_INTEGRATE_ODE_INTEGRATOR, FN_INTEGRATE_ODE_JAC_PARAMS, FN_INTEGRATE_ODE_NEW, FN_INTEGRATE_ODE_RETURN_CODE, FN_INTEGRATE_ODE_SOLOUT, FN_INTEGRATE_ODE_SOLUTION_ENDS, FN_INTEGRATE_ODE_SOLUTION_EVALUATE, FN_INTEGRATE_ODE_STEP, FN_INTEGRATE_ODE_SUCCESSFUL, FN_INTEGRATE_RADAU_START, FN_INTEGRATE_RK23_START, FN_INTEGRATE_RK45_START, FN_INTERPOLATE_AAA_CLEAN_UP, FN_INTERPOLATE_AAA_EVALUATE, FN_INTERPOLATE_AAA_FIT, FN_INTERPOLATE_AAA_POLES, FN_INTERPOLATE_AAA_RESIDUES, FN_INTERPOLATE_AAA_ROOTS, FN_INTERPOLATE_AKIMA1D_INTERPOLATOR, FN_INTERPOLATE_BARYCENTRIC_ADD_XI, FN_INTERPOLATE_BARYCENTRIC_DERIVATIVES, FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE, FN_INTERPOLATE_BARYCENTRIC_WEIGHTS, FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS, FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE, FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE, FN_INTERPOLATE_BIVARIATE_SPLINE_INTEGRAL, FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS, FN_INTERPOLATE_BIVARIATE_SPLINE_RESIDUAL, FN_INTERPOLATE_BPOLY, FN_INTERPOLATE_BPOLY_ANTIDERIVATIVE, FN_INTERPOLATE_BPOLY_DERIVATIVE, FN_INTERPOLATE_BPOLY_EXTEND, FN_INTERPOLATE_BPOLY_FROM_DERIVATIVES, FN_INTERPOLATE_BPOLY_FROM_POWER_BASIS, FN_INTERPOLATE_BPOLY_INTEGRATE, FN_INTERPOLATE_BSPLINE, FN_INTERPOLATE_BSPLINE_BASIS_ELEMENT, FN_INTERPOLATE_BSPLINE_FROM_POWER_BASIS, FN_INTERPOLATE_CLOUGH_TOCHER_2D_FIT, FN_INTERPOLATE_CLOUGH_TOCHER_2D_INTERPOLATOR, FN_INTERPOLATE_CUBIC_HERMITE_SPLINE, FN_INTERPOLATE_CUBIC_SPLINE, FN_INTERPOLATE_FLOATER_HORMANN_INTERPOLATE, FN_INTERPOLATE_FLOATER_HORMANN_WEIGHTS, FN_INTERPOLATE_INSERT, FN_INTERPOLATE_INTERP1D_VALUES, FN_INTERPOLATE_INTERPN, FN_INTERPOLATE_INTERPOLATED_UNIVARIATE_SPLINE_FIT, FN_INTERPOLATE_KROGH_DERIVATIVES, FN_INTERPOLATE_KROGH_INTERPOLATE, FN_INTERPOLATE_LINEAR_ND_FIT, FN_INTERPOLATE_LINEAR_ND_INTERPOLATOR, FN_INTERPOLATE_LSQ_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_LSQ_SPHERE_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_LSQ_UNIVARIATE_SPLINE_FIT, FN_INTERPOLATE_MAKE_INTERP_SPLINE, FN_INTERPOLATE_MAKE_LSQ_SPLINE, FN_INTERPOLATE_MAKE_SMOOTHING_SPLINE, FN_INTERPOLATE_MAKE_SPLREP, FN_INTERPOLATE_NDBSPLINE, FN_INTERPOLATE_NDBSPLINE_DERIVATIVE, FN_INTERPOLATE_NDBSPLINE_FIT, FN_INTERPOLATE_NDPPOLY, FN_INTERPOLATE_NDPPOLY_ANTIDERIVATIVE, FN_INTERPOLATE_NDPPOLY_DERIVATIVE, FN_INTERPOLATE_NDPPOLY_FIT, FN_INTERPOLATE_NDPPOLY_INTEGRATE, FN_INTERPOLATE_NDPPOLY_INTEGRATE_1D, FN_INTERPOLATE_NEAREST_ND_INTERPOLATOR, FN_INTERPOLATE_PCHIP_INTERPOLATOR, FN_INTERPOLATE_PIECE_COEFFICIENTS, FN_INTERPOLATE_PPOLY, FN_INTERPOLATE_PPOLY_ANTIDERIVATIVE, FN_INTERPOLATE_PPOLY_DERIVATIVE, FN_INTERPOLATE_PPOLY_EXTEND, FN_INTERPOLATE_PPOLY_FROM_BERNSTEIN_BASIS, FN_INTERPOLATE_PPOLY_FROM_SPLINE, FN_INTERPOLATE_PPOLY_INTEGRATE, FN_INTERPOLATE_PPOLY_ROOTS, FN_INTERPOLATE_RBF, FN_INTERPOLATE_RBF_INTERPOLATOR, FN_INTERPOLATE_RECT_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_RECT_SPHERE_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_SMOOTH_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_SMOOTH_SPHERE_BIVARIATE_SPLINE_FIT, FN_INTERPOLATE_SPALDE, FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE, FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_RESIDUAL, FN_INTERPOLATE_SPLANTIDER, FN_INTERPOLATE_SPLDER, FN_INTERPOLATE_SPLEV, FN_INTERPOLATE_SPLINE_COEFFICIENTS, FN_INTERPOLATE_SPLINE_COEFFS, FN_INTERPOLATE_SPLINE_KNOTS, FN_INTERPOLATE_SPLINE_RESIDUAL, FN_INTERPOLATE_SPLINT, FN_INTERPOLATE_SPROOT, FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT, FN_METRICS_DIST_TO_RDIST, FN_METRICS_PAIRWISE_DISTANCES, FN_METRICS_RDIST_TO_DIST, FN_OPTIMIZE_BFGS_NEW, FN_OPTIMIZE_BFGS_UPDATE, FN_OPTIMIZE_LBFGS_INVERSE_DENSE, FN_OPTIMIZE_LBFGS_INVERSE_PRODUCT, FN_OPTIMIZE_QUASI_NEWTON_DOT, FN_OPTIMIZE_QUASI_NEWTON_MATRIX, FN_OPTIMIZE_QUASI_NEWTON_START, FN_OPTIMIZE_SR1_NEW, FN_OPTIMIZE_SR1_UPDATE, FN_SIGNAL_ABCD_NORMALIZE, FN_SIGNAL_CZT_APPLY, FN_SIGNAL_CZT_APPLY_POINTS, FN_SIGNAL_SHORT_TIME_FFT, FN_SIGNAL_SHORT_TIME_ISTFT, FN_SIGNAL_SHORT_TIME_SPECTROGRAM, FN_SIGNAL_SHORT_TIME_STFT, FN_SIGNAL_STFT_EXTENT, FN_SIGNAL_STFT_FROM_DUAL, FN_SIGNAL_STFT_FROM_WINDOW, FN_SIGNAL_STFT_FROM_WIN_EQUALS_DUAL, FN_SIGNAL_STFT_K_MAX, FN_SIGNAL_STFT_NEAREST_K_P, FN_SIGNAL_STFT_P_MAX, FN_SIGNAL_STFT_P_NUM, FN_SIGNAL_STFT_P_RANGE, FN_SIGNAL_STFT_SCALED, FN_SIGNAL_STFT_T, FN_SIGNAL_STFT_UPPER_BORDER_BEGIN, FN_SIGNAL_SYSTEM_BODE, FN_SIGNAL_SYSTEM_DIFFERENCE, FN_SIGNAL_SYSTEM_DISCRETE_STATES, FN_SIGNAL_SYSTEM_DIVIDED, FN_SIGNAL_SYSTEM_FREQRESP, FN_SIGNAL_SYSTEM_IMPULSE, FN_SIGNAL_SYSTEM_NEGATED, FN_SIGNAL_SYSTEM_OFFSET, FN_SIGNAL_SYSTEM_OFFSET_FROM, FN_SIGNAL_SYSTEM_OFFSET_LESS, FN_SIGNAL_SYSTEM_OUTPUT, FN_SIGNAL_SYSTEM_PARALLEL, FN_SIGNAL_SYSTEM_SCALED, FN_SIGNAL_SYSTEM_SCALED_OUTPUT, FN_SIGNAL_SYSTEM_SERIES, FN_SIGNAL_SYSTEM_SS_TO_DISCRETE, FN_SIGNAL_SYSTEM_STATES, FN_SIGNAL_SYSTEM_STEP, FN_SIGNAL_SYSTEM_TF, FN_SIGNAL_SYSTEM_TF_TO_DISCRETE, FN_SIGNAL_SYSTEM_TO_SS, FN_SIGNAL_SYSTEM_TO_TF, FN_SIGNAL_SYSTEM_TO_ZPK, FN_SIGNAL_SYSTEM_ZPK_TO_DISCRETE, FN_SIGNAL_ZOOM_FFT_APPLY, FN_SIGNAL_ZOOM_FFT_APPLY_POINTS, FN_SPARSE_LINALG_LAPLACIAN_ND_APPLY, FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVALUES, FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVECTORS, FN_SPARSE_LINALG_LAPLACIAN_ND_TOARRAY, FN_SPARSE_LINALG_LAPLACIAN_ND_TOSPARSE, FN_SPATIAL_KDTREE_COUNT_NEIGHBORS, FN_SPATIAL_KDTREE_QUERY, FN_SPATIAL_KDTREE_QUERY_BALL_POINT, FN_SPATIAL_KDTREE_QUERY_BALL_TREE, FN_SPATIAL_KDTREE_QUERY_PAIRS, FN_SPATIAL_KDTREE_SPARSE_DISTANCE_MATRIX, FN_SPATIAL_RECTANGLE, FN_SPATIAL_RECTANGLE_MAX_DISTANCE_POINT, FN_SPATIAL_RECTANGLE_MAX_DISTANCE_RECTANGLE, FN_SPATIAL_RECTANGLE_MIN_DISTANCE_POINT, FN_SPATIAL_RECTANGLE_MIN_DISTANCE_RECTANGLE, FN_SPATIAL_RECTANGLE_SPLIT, FN_SPATIAL_RECTANGLE_VOLUME, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_APPLY, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_COMPONENTS, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_DUAL_QUAT, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_EXP_COORDS, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_CONCATENATE, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_COMPONENTS, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_DUAL_QUAT, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_EXP_COORDS, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_MATRIX, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_ROTATION, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_TRANSLATION, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_IDENTITY, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_INV, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MEAN, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MULTIPLY, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_POWER, FN_SPATIAL_TRANSFORM_ROTATION_APPLY, FN_SPATIAL_TRANSFORM_ROTATION_APPROX_EQUAL, FN_SPATIAL_TRANSFORM_ROTATION_AS_DAVENPORT, FN_SPATIAL_TRANSFORM_ROTATION_AS_EULER, FN_SPATIAL_TRANSFORM_ROTATION_AS_MATRIX, FN_SPATIAL_TRANSFORM_ROTATION_AS_MRP, FN_SPATIAL_TRANSFORM_ROTATION_AS_QUAT, FN_SPATIAL_TRANSFORM_ROTATION_AS_ROTVEC, FN_SPATIAL_TRANSFORM_ROTATION_CONCATENATE, FN_SPATIAL_TRANSFORM_ROTATION_CREATE_GROUP, FN_SPATIAL_TRANSFORM_ROTATION_FROM_DAVENPORT, FN_SPATIAL_TRANSFORM_ROTATION_FROM_EULER, FN_SPATIAL_TRANSFORM_ROTATION_FROM_MATRIX, FN_SPATIAL_TRANSFORM_ROTATION_FROM_MRP, FN_SPATIAL_TRANSFORM_ROTATION_FROM_QUAT, FN_SPATIAL_TRANSFORM_ROTATION_FROM_ROTVEC, FN_SPATIAL_TRANSFORM_ROTATION_IDENTITY, FN_SPATIAL_TRANSFORM_ROTATION_INV, FN_SPATIAL_TRANSFORM_ROTATION_MAGNITUDE, FN_SPATIAL_TRANSFORM_ROTATION_MEAN, FN_SPATIAL_TRANSFORM_ROTATION_MULTIPLY, FN_SPATIAL_TRANSFORM_ROTATION_POWER, FN_SPATIAL_TRANSFORM_ROTATION_RANDOM, FN_SPATIAL_TRANSFORM_ROTATION_REDUCE, FN_SPATIAL_TRANSFORM_ROTATION_SPLINE, FN_SPATIAL_TRANSFORM_ROTATION_SPLINE_EVALUATE, FN_SPATIAL_TRANSFORM_SLERP, FN_STATS_ABS, FN_STATS_BINOMIAL_DISTRIBUTION, FN_STATS_CENSORED_DATA, FN_STATS_COVARIANCE_COLORIZE, FN_STATS_COVARIANCE_FROM_CHOLESKY, FN_STATS_COVARIANCE_FROM_DIAGONAL, FN_STATS_COVARIANCE_FROM_EIGENDECOMPOSITION, FN_STATS_COVARIANCE_FROM_PRECISION, FN_STATS_COVARIANCE_LOG_PDET, FN_STATS_COVARIANCE_MATRIX, FN_STATS_COVARIANCE_RANK, FN_STATS_COVARIANCE_SHAPE, FN_STATS_COVARIANCE_WHITEN, FN_STATS_DENSITY_CDF, FN_STATS_DENSITY_ENDS, FN_STATS_DENSITY_ENTROPY, FN_STATS_DENSITY_EXPECT, FN_STATS_DENSITY_FIT, FN_STATS_DENSITY_INTERVAL, FN_STATS_DENSITY_ISF, FN_STATS_DENSITY_LOGCDF, FN_STATS_DENSITY_LOGPDF, FN_STATS_DENSITY_LOGSF, FN_STATS_DENSITY_MEAN, FN_STATS_DENSITY_MEDIAN, FN_STATS_DENSITY_MOMENT, FN_STATS_DENSITY_NNLF, FN_STATS_DENSITY_PDF, FN_STATS_DENSITY_PPF, FN_STATS_DENSITY_RVS, FN_STATS_DENSITY_SF, FN_STATS_DENSITY_STATS, FN_STATS_DENSITY_STD, FN_STATS_DENSITY_SUPPORT, FN_STATS_DENSITY_VAR, FN_STATS_DISCRETE_DISTRIBUTION, FN_STATS_DISTRIBUTION_ADD, FN_STATS_DISTRIBUTION_CCDF, FN_STATS_DISTRIBUTION_CDF, FN_STATS_DISTRIBUTION_DIVIDE, FN_STATS_DISTRIBUTION_DIVIDE_INTO, FN_STATS_DISTRIBUTION_ENTROPY, FN_STATS_DISTRIBUTION_EXPECT, FN_STATS_DISTRIBUTION_ICCDF, FN_STATS_DISTRIBUTION_ICDF, FN_STATS_DISTRIBUTION_ILOGCCDF, FN_STATS_DISTRIBUTION_ILOGCDF, FN_STATS_DISTRIBUTION_INTERVAL, FN_STATS_DISTRIBUTION_KURTOSIS, FN_STATS_DISTRIBUTION_LOGCCDF, FN_STATS_DISTRIBUTION_LOGCDF, FN_STATS_DISTRIBUTION_LOGENTROPY, FN_STATS_DISTRIBUTION_LOGPDF, FN_STATS_DISTRIBUTION_LOGPMF, FN_STATS_DISTRIBUTION_MEAN, FN_STATS_DISTRIBUTION_MEDIAN, FN_STATS_DISTRIBUTION_MODE, FN_STATS_DISTRIBUTION_MOMENT, FN_STATS_DISTRIBUTION_MULTIPLY, FN_STATS_DISTRIBUTION_NEGATIVE, FN_STATS_DISTRIBUTION_PDF, FN_STATS_DISTRIBUTION_PMF, FN_STATS_DISTRIBUTION_POWER, FN_STATS_DISTRIBUTION_POWER_OF, FN_STATS_DISTRIBUTION_RVS, FN_STATS_DISTRIBUTION_SAMPLE, FN_STATS_DISTRIBUTION_SKEWNESS, FN_STATS_DISTRIBUTION_STANDARD_DEVIATION, FN_STATS_DISTRIBUTION_STATS, FN_STATS_DISTRIBUTION_SUBTRACT, FN_STATS_DISTRIBUTION_SUBTRACT_FROM, FN_STATS_DISTRIBUTION_SUPPORT, FN_STATS_DISTRIBUTION_VARIANCE, FN_STATS_EXP, FN_STATS_GAUSSIAN_KDE_COVARIANCE_FACTOR, FN_STATS_GAUSSIAN_KDE_EVALUATE, FN_STATS_GAUSSIAN_KDE_FIT, FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX, FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX_1D, FN_STATS_GAUSSIAN_KDE_INTEGRATE_GAUSSIAN, FN_STATS_GAUSSIAN_KDE_INTEGRATE_KDE, FN_STATS_GAUSSIAN_KDE_INV_COV, FN_STATS_GAUSSIAN_KDE_LOGPDF, FN_STATS_GAUSSIAN_KDE_MARGINAL, FN_STATS_GAUSSIAN_KDE_N, FN_STATS_GAUSSIAN_KDE_RESAMPLE, FN_STATS_GAUSSIAN_KDE_SCOTTS_FACTOR, FN_STATS_GAUSSIAN_KDE_SET_BANDWIDTH, FN_STATS_GAUSSIAN_KDE_SILVERMAN_FACTOR, FN_STATS_HISTOGRAM_DISTRIBUTION, FN_STATS_INTERVAL_CENSORED, FN_STATS_LEFT_CENSORED, FN_STATS_LOG, FN_STATS_LOGISTIC_DISTRIBUTION, FN_STATS_MAKE_DISTRIBUTION, FN_STATS_MIXTURE_DISTRIBUTION, FN_STATS_NORMAL_DISTRIBUTION, FN_STATS_NUM_CENSORED, FN_STATS_ORDER_STATISTIC, FN_STATS_RIGHT_CENSORED, FN_STATS_TRUNCATE, FN_STATS_UNIFORM_DISTRIBUTION
 
 
 struct make_column_selector(Movable):
@@ -3264,7 +3264,7 @@ struct interp1d(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var x: FunctionArray, var y: FunctionArray, kind: Optional[Value] = None, axis: Optional[Int] = None, copy: Optional[Bool] = None, bounds_error: Optional[Value] = None, fill_value: Optional[Value] = None, assume_sorted: Optional[Bool] = None, fill_value_above: Optional[Float64] = None, device: Optional[String] = None) raises:
+    def __init__(out self, var x: FunctionArray, var y: FunctionArray, kind: Optional[Value] = None, axis: Optional[Int] = None, copy: Optional[Bool] = None, bounds_error: Optional[Value] = None, fill_value: Optional[Value] = None, assume_sorted: Optional[Bool] = None, fill_value_above: Optional[Value] = None, device: Optional[String] = None) raises:
         """Holds the arguments: x, y, kind, axis, copy, bounds_error, fill_value, assume_sorted, fill_value_above, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("x", x^)
@@ -3282,7 +3282,7 @@ struct interp1d(Movable):
         if assume_sorted:
             held.put("assume_sorted", named_bool(assume_sorted.value()))
         if fill_value_above:
-            held.put("fill_value_above", named_float(fill_value_above.value()))
+            held.put("fill_value_above", fill_value_above.value().named())
         if device:
             held.put("device", named_text(device.value()))
         var holds: List[String] = ["x", "y", "kind", "axis", "copy", "bounds_error", "fill_value", "assume_sorted", "fill_value_above", "device"]
@@ -6470,6 +6470,722 @@ struct KDTree(Movable):
     def given(self) raises -> FunctionArray:
         """The array that is this object where a function takes one: its `data`."""
         return self.held.array("data")
+
+struct Rotation(Movable):
+    """Rotations in three dimensions, SciPy's Rotation: one, or an array of them. It holds quat, their quaternions (x, y, z, w) of unit length, and is taken wherever a function of this module takes rotations. Example: Rotation.from_euler('z', 90, degrees=True).apply([1, 0, 0]) is [0, 1, 0]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var quat: FunctionArray, normalize: Optional[Bool] = None, copy: Optional[Bool] = None, scalar_first: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Calls spatial.transform.rotation_from_quat once and holds its answer: quat, normalize, copy, scalar_first, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("quat", quat^)
+        if normalize:
+            held.put("normalize", named_bool(normalize.value()))
+        if copy:
+            held.put("copy", named_bool(copy.value()))
+        if scalar_first:
+            held.put("scalar_first", named_bool(scalar_first.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["quat"]
+        var fit_values: List[String] = ["normalize", "copy", "scalar_first", "device"]
+        var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_ROTATION_FROM_QUAT), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["quat"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_QUAT), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_MATRIX), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_ROTVEC), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_MRP), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_EULER), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_DAVENPORT), function_id(FN_SPATIAL_TRANSFORM_ROTATION_MULTIPLY), function_id(FN_SPATIAL_TRANSFORM_ROTATION_POWER), function_id(FN_SPATIAL_TRANSFORM_ROTATION_INV), function_id(FN_SPATIAL_TRANSFORM_ROTATION_MAGNITUDE), function_id(FN_SPATIAL_TRANSFORM_ROTATION_APPROX_EQUAL), function_id(FN_SPATIAL_TRANSFORM_ROTATION_APPLY), function_id(FN_SPATIAL_TRANSFORM_ROTATION_MEAN), function_id(FN_SPATIAL_TRANSFORM_ROTATION_REDUCE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_QUAT), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_MATRIX), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_ROTVEC), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_MRP), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_EULER), function_id(FN_SPATIAL_TRANSFORM_ROTATION_AS_DAVENPORT), function_id(FN_SPATIAL_TRANSFORM_ROTATION_MULTIPLY), function_id(FN_SPATIAL_TRANSFORM_ROTATION_POWER), function_id(FN_SPATIAL_TRANSFORM_ROTATION_INV), function_id(FN_SPATIAL_TRANSFORM_ROTATION_MAGNITUDE), function_id(FN_SPATIAL_TRANSFORM_ROTATION_APPROX_EQUAL), function_id(FN_SPATIAL_TRANSFORM_ROTATION_APPLY), function_id(FN_SPATIAL_TRANSFORM_ROTATION_MEAN), function_id(FN_SPATIAL_TRANSFORM_ROTATION_REDUCE)]
+
+    def as_quat(mut self, canonical: Optional[Bool] = None, scalar_first: Optional[Bool] = None) raises -> FunctionOutputs:
+        """spatial.transform.rotation_as_quat with what the object holds."""
+        var own = HeldFit()
+        if canonical:
+            own.put("canonical", named_bool(canonical.value()))
+        if scalar_first:
+            own.put("scalar_first_answer", named_bool(scalar_first.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def as_matrix(mut self) raises -> FunctionOutputs:
+        """spatial.transform.rotation_as_matrix with what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def as_rotvec(mut self, degrees: Optional[Bool] = None) raises -> FunctionOutputs:
+        """spatial.transform.rotation_as_rotvec with what the object holds."""
+        var own = HeldFit()
+        if degrees:
+            own.put("degrees", named_bool(degrees.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def as_mrp(mut self) raises -> FunctionOutputs:
+        """spatial.transform.rotation_as_mrp with what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def as_euler(mut self, seq: String, degrees: Optional[Bool] = None, suppress_warnings: Optional[Bool] = None) raises -> FunctionOutputs:
+        """spatial.transform.rotation_as_euler with what the object holds."""
+        var own = HeldFit()
+        own.put("seq", named_text(seq))
+        if degrees:
+            own.put("degrees", named_bool(degrees.value()))
+        if suppress_warnings:
+            own.put("suppress_warnings", named_bool(suppress_warnings.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def as_davenport(mut self, var axes: FunctionArray, order: String, degrees: Optional[Bool] = None, suppress_warnings: Optional[Bool] = None) raises -> FunctionOutputs:
+        """spatial.transform.rotation_as_davenport with what the object holds."""
+        var own = HeldFit()
+        own.put_array("axes", axes^)
+        own.put("order", named_text(order))
+        if degrees:
+            own.put("degrees", named_bool(degrees.value()))
+        if suppress_warnings:
+            own.put("suppress_warnings", named_bool(suppress_warnings.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def multiply(mut self, var other: FunctionArray) raises -> Rotation:
+        """spatial.transform.rotation_multiply with what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[6], takes, own^)
+        var keeps: List[String] = ["quat"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return Rotation(wrapped=made^)
+
+    def power(mut self, n: Float64) raises -> Rotation:
+        """spatial.transform.rotation_power with what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_float(n))
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[7], takes, own^)
+        var keeps: List[String] = ["quat"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return Rotation(wrapped=made^)
+
+    def inv(mut self) raises -> Rotation:
+        """spatial.transform.rotation_inv with what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[8], takes, own^)
+        var keeps: List[String] = ["quat"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return Rotation(wrapped=made^)
+
+    def magnitude(mut self) raises -> FunctionOutputs:
+        """spatial.transform.rotation_magnitude with what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[9], takes, own^)
+
+    def approx_equal(mut self, var other: FunctionArray, atol: Optional[Float64] = None, degrees: Optional[Bool] = None) raises -> FunctionOutputs:
+        """spatial.transform.rotation_approx_equal with what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        if atol:
+            own.put("atol", named_float(atol.value()))
+        if degrees:
+            own.put("degrees", named_bool(degrees.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[10], takes, own^)
+
+    def apply(mut self, var vectors: FunctionArray, inverse: Optional[Bool] = None) raises -> FunctionOutputs:
+        """spatial.transform.rotation_apply with what the object holds."""
+        var own = HeldFit()
+        own.put_array("vectors", vectors^)
+        if inverse:
+            own.put("inverse", named_bool(inverse.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[11], takes, own^)
+
+    def mean(mut self, var weights: Optional[FunctionArray] = None, var axis: Optional[FunctionArray] = None) raises -> Rotation:
+        """spatial.transform.rotation_mean with what the object holds."""
+        var own = HeldFit()
+        if weights:
+            own.put_array("weights", weights.take())
+        if axis:
+            own.put_array("axis", axis.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[12], takes, own^)
+        var keeps: List[String] = ["quat"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return Rotation(wrapped=made^)
+
+    def reduce(mut self, var left: Optional[FunctionArray] = None, var right: Optional[FunctionArray] = None) raises -> Rotation:
+        """spatial.transform.rotation_reduce with what the object holds."""
+        var own = HeldFit()
+        if left:
+            own.put_array("left", left.take())
+        if right:
+            own.put_array("right", right.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[13], takes, own^)
+        var keeps: List[String] = ["quat"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return Rotation(wrapped=made^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `quat`."""
+        return self.held.array("quat")
+
+def rotation_from_quat(var quat: FunctionArray, normalize: Optional[Bool] = None, copy: Optional[Bool] = None, scalar_first: Optional[Bool] = None, device: Optional[String] = None) raises -> Rotation:
+    """Rotations of quaternions, what Rotation.from_quat makes: each divided by its length. Example: rotation_from_quat([0, 0, 3, 4]) is [0, 0, 0.6, 0.8]. The arrays are moved in."""
+    var held = HeldFit()
+    held.put_array("quat", quat^)
+    if normalize:
+        held.put("normalize", named_bool(normalize.value()))
+    if copy:
+        held.put("copy", named_bool(copy.value()))
+    if scalar_first:
+        held.put("scalar_first", named_bool(scalar_first.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["quat"]
+    var fit_values: List[String] = ["normalize", "copy", "scalar_first", "device"]
+    var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_ROTATION_FROM_QUAT), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["quat"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = List[String]()
+    held.keep(got^, keeps, numbers, integers)
+    return Rotation(wrapped=held^)
+
+def rotation_from_matrix(var matrix: FunctionArray, assume_valid: Optional[Bool] = None, device: Optional[String] = None) raises -> Rotation:
+    """Rotations of matrices, what Rotation.from_matrix makes. A matrix that is not orthogonal gives the rotation nearest to it; one whose determinant is not positive is refused. Example: rotation_from_matrix([[0, -1, 0], [1, 0, 0], [0, 0, 1]]) is a quarter turn about z. The arrays are moved in."""
+    var held = HeldFit()
+    held.put_array("matrix", matrix^)
+    if assume_valid:
+        held.put("assume_valid", named_bool(assume_valid.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["matrix"]
+    var fit_values: List[String] = ["assume_valid", "device"]
+    var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_ROTATION_FROM_MATRIX), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["quat"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = List[String]()
+    held.keep(got^, keeps, numbers, integers)
+    return Rotation(wrapped=held^)
+
+def rotation_from_rotvec(var rotvec: FunctionArray, degrees: Optional[Bool] = None, device: Optional[String] = None) raises -> Rotation:
+    """Rotations of rotation vectors, what Rotation.from_rotvec makes: the direction is the axis, the length the angle. Example: rotation_from_rotvec([0, 0, 180], degrees=True) is [0, 0, 1, 0]. The arrays are moved in."""
+    var held = HeldFit()
+    held.put_array("rotvec", rotvec^)
+    if degrees:
+        held.put("degrees", named_bool(degrees.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["rotvec"]
+    var fit_values: List[String] = ["degrees", "device"]
+    var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_ROTATION_FROM_ROTVEC), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["quat"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = List[String]()
+    held.keep(got^, keeps, numbers, integers)
+    return Rotation(wrapped=held^)
+
+def rotation_from_mrp(var mrp: FunctionArray, device: Optional[String] = None) raises -> Rotation:
+    """Rotations of modified Rodrigues parameters, what Rotation.from_mrp makes: the axis times tan(angle / 4). Example: rotation_from_mrp([0, 0, 1]) is [0, 0, 1, 0], half a turn about z. The arrays are moved in."""
+    var held = HeldFit()
+    held.put_array("mrp", mrp^)
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["mrp"]
+    var fit_values: List[String] = ["device"]
+    var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_ROTATION_FROM_MRP), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["quat"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = List[String]()
+    held.keep(got^, keeps, numbers, integers)
+    return Rotation(wrapped=held^)
+
+def rotation_from_euler(seq: String, var angles: FunctionArray, degrees: Optional[Bool] = None, device: Optional[String] = None) raises -> Rotation:
+    """Rotations of Euler angles, what Rotation.from_euler makes. Example: rotation_from_euler('zx', [90, 90], degrees=True) turns about z and then about the fixed x: [0.5, -0.5, 0.5, 0.5]. The arrays are moved in."""
+    var held = HeldFit()
+    held.put("seq", named_text(seq))
+    held.put_array("angles", angles^)
+    if degrees:
+        held.put("degrees", named_bool(degrees.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["angles"]
+    var fit_values: List[String] = ["seq", "degrees", "device"]
+    var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_ROTATION_FROM_EULER), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["quat"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = List[String]()
+    held.keep(got^, keeps, numbers, integers)
+    return Rotation(wrapped=held^)
+
+def rotation_from_davenport(var axes: FunctionArray, order: String, var angles: FunctionArray, degrees: Optional[Bool] = None, device: Optional[String] = None) raises -> Rotation:
+    """Rotations of angles about given axes, what Rotation.from_davenport makes: Euler angles about any axes of which neighbours are orthogonal. Example: rotation_from_davenport([0, 0, 1], 'e', 180, degrees=True) is [0, 0, 1, 0]. The arrays are moved in."""
+    var held = HeldFit()
+    held.put_array("axes", axes^)
+    held.put("order", named_text(order))
+    held.put_array("angles", angles^)
+    if degrees:
+        held.put("degrees", named_bool(degrees.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["axes", "angles"]
+    var fit_values: List[String] = ["order", "degrees", "device"]
+    var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_ROTATION_FROM_DAVENPORT), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["quat"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = List[String]()
+    held.keep(got^, keeps, numbers, integers)
+    return Rotation(wrapped=held^)
+
+def rotation_concatenate(var rotations: List[FunctionArray], device: Optional[String] = None) raises -> Rotation:
+    """Several rotations as one, Rotation.concatenate. Example: rotation_concatenate([[0, 0, 0, 1], [[0, 0, 1, 0]]]) is [[0, 0, 0, 1], [0, 0, 1, 0]]. The arrays are moved in."""
+    var held = HeldFit()
+    held.put_list("rotations", rotations^)
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["rotations"]
+    var fit_values: List[String] = ["device"]
+    var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_ROTATION_CONCATENATE), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["quat"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = List[String]()
+    held.keep(got^, keeps, numbers, integers)
+    return Rotation(wrapped=held^)
+
+def rotation_identity(num: Optional[Int] = None, var shape: Optional[FunctionArray] = None, device: Optional[String] = None) raises -> Rotation:
+    """Rotations that do nothing, Rotation.identity. Example: rotation_identity(2) is [[0, 0, 0, 1], [0, 0, 0, 1]]. The arrays are moved in."""
+    var held = HeldFit()
+    if num:
+        held.put("num", named_int(num.value()))
+    if shape:
+        held.put_array("shape", shape.take())
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["shape"]
+    var fit_values: List[String] = ["num", "device"]
+    var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_ROTATION_IDENTITY), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["quat"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = List[String]()
+    held.keep(got^, keeps, numbers, integers)
+    return Rotation(wrapped=held^)
+
+def rotation_random(num: Optional[Int] = None, rng: Optional[Value] = None, var shape: Optional[FunctionArray] = None, device: Optional[String] = None) raises -> Rotation:
+    """Rotations drawn uniformly, Rotation.random: four normal numbers divided by their length. They depend on the seed alone, not on the device. Example: rotation_random(5, rng=1) has the shape (5, 4). The arrays are moved in."""
+    var held = HeldFit()
+    if num:
+        held.put("num", named_int(num.value()))
+    if rng:
+        held.put("rng", rng.value().named())
+    if shape:
+        held.put_array("shape", shape.take())
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["shape"]
+    var fit_values: List[String] = ["num", "rng", "device"]
+    var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_ROTATION_RANDOM), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["quat"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = List[String]()
+    held.keep(got^, keeps, numbers, integers)
+    return Rotation(wrapped=held^)
+
+def rotation_create_group(group: String, axis: Optional[String] = None, device: Optional[String] = None) raises -> Rotation:
+    """The rotations of a symmetry group, Rotation.create_group: 'I' (60), 'O' (24) and 'T' (12), the icosahedron's, the octahedron's and the tetrahedron's; 'Cn', the n turns about an axis; 'Dn', these and n half turns across it. Example: rotation_create_group('C2') is [[0, 0, 0, 1], [0, 0, 1, 0]]. The arrays are moved in."""
+    var held = HeldFit()
+    held.put("group", named_text(group))
+    if axis:
+        held.put("axis", named_text(axis.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = List[String]()
+    var fit_values: List[String] = ["group", "axis", "device"]
+    var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_ROTATION_CREATE_GROUP), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["quat"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = List[String]()
+    held.keep(got^, keeps, numbers, integers)
+    return Rotation(wrapped=held^)
+
+struct Slerp(Movable):
+    """Rotations between rotations at a constant rate, SciPy's Slerp(times, rotations): called with times it answers the rotations there. Example: Slerp([0, 1], Rotation.from_euler('z', [0, 90], degrees=True))(0.5) is a turn by 45 degrees."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var times: FunctionArray, var rotations: FunctionArray, device: Optional[String] = None) raises:
+        """Holds the arguments: times, rotations, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("times", times^)
+        held.put_array("rotations", rotations^)
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["times", "rotations", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(FN_SPATIAL_TRANSFORM_SLERP)]
+
+    def __call__(mut self, var times: FunctionArray) raises -> Rotation:
+        """spatial.transform.slerp with what the object holds."""
+        var own = HeldFit()
+        own.put_array("t", times^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[0], takes, own^)
+        var keeps: List[String] = ["quat"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = ["rotations", "times"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return Rotation(wrapped=made^)
+
+struct RotationSpline(Movable):
+    """A smooth curve through rotations, SciPy's RotationSpline(times, rotations): called with times it answers the rotations there (a Rotation in Python, their quaternions elsewhere), with order=1 the angular rates and with order=2 the angular accelerations."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var times: FunctionArray, var rotations: FunctionArray, device: Optional[String] = None) raises:
+        """Calls spatial.transform.rotation_spline once and holds its answer: times, rotations, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("times", times^)
+        held.put_array("rotations", rotations^)
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["times", "rotations"]
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_ROTATION_SPLINE), fit_arrays, fit_values)
+        var holds: List[String] = ["times", "rotations", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["coeff"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(FN_SPATIAL_TRANSFORM_ROTATION_SPLINE_EVALUATE)]
+
+    def __call__(mut self, var times: FunctionArray, order: Optional[Int] = None) raises -> FunctionOutputs:
+        """spatial.transform.rotation_spline_evaluate with what the object holds."""
+        var own = HeldFit()
+        own.put_array("t", times^)
+        if order:
+            own.put("order", named_int(order.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+struct RigidTransform(Movable):
+    """Rotations followed by translations, SciPy's RigidTransform: one, or an array of them. It holds matrix, their (4, 4) matrices. Example: RigidTransform.from_translation([1, 2, 3]).apply([0, 0, 0]) is [1, 2, 3]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var matrix: FunctionArray, normalize: Optional[Bool] = None, copy: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Calls spatial.transform.rigid_transform_from_matrix once and holds its answer: matrix, normalize, copy, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("matrix", matrix^)
+        if normalize:
+            held.put("normalize", named_bool(normalize.value()))
+        if copy:
+            held.put("copy", named_bool(copy.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["matrix"]
+        var fit_values: List[String] = ["normalize", "copy", "device"]
+        var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_MATRIX), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["matrix"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_EXP_COORDS), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_DUAL_QUAT), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_COMPONENTS), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MULTIPLY), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_POWER), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_INV), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_APPLY), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MEAN)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_EXP_COORDS), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_DUAL_QUAT), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_COMPONENTS), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MULTIPLY), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_POWER), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_INV), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_APPLY), function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MEAN)]
+
+    def as_exp_coords(mut self) raises -> FunctionOutputs:
+        """spatial.transform.rigid_transform_as_exp_coords with what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def as_dual_quat(mut self, scalar_first: Optional[Bool] = None) raises -> FunctionOutputs:
+        """spatial.transform.rigid_transform_as_dual_quat with what the object holds."""
+        var own = HeldFit()
+        if scalar_first:
+            own.put("scalar_first", named_bool(scalar_first.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def as_components(mut self) raises -> FunctionOutputs:
+        """spatial.transform.rigid_transform_as_components with what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def multiply(mut self, var other: FunctionArray) raises -> RigidTransform:
+        """spatial.transform.rigid_transform_multiply with what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[3], takes, own^)
+        var keeps: List[String] = ["matrix"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return RigidTransform(wrapped=made^)
+
+    def power(mut self, n: Float64) raises -> RigidTransform:
+        """spatial.transform.rigid_transform_power with what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_float(n))
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[4], takes, own^)
+        var keeps: List[String] = ["matrix"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return RigidTransform(wrapped=made^)
+
+    def inv(mut self) raises -> RigidTransform:
+        """spatial.transform.rigid_transform_inv with what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[5], takes, own^)
+        var keeps: List[String] = ["matrix"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return RigidTransform(wrapped=made^)
+
+    def apply(mut self, var vector: FunctionArray, inverse: Optional[Bool] = None) raises -> FunctionOutputs:
+        """spatial.transform.rigid_transform_apply with what the object holds."""
+        var own = HeldFit()
+        own.put_array("vector", vector^)
+        if inverse:
+            own.put("inverse", named_bool(inverse.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[6], takes, own^)
+
+    def mean(mut self, var weights: Optional[FunctionArray] = None, var axis: Optional[FunctionArray] = None) raises -> RigidTransform:
+        """spatial.transform.rigid_transform_mean with what the object holds."""
+        var own = HeldFit()
+        if weights:
+            own.put_array("weights", weights.take())
+        if axis:
+            own.put_array("axis", axis.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[7], takes, own^)
+        var keeps: List[String] = ["matrix"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return RigidTransform(wrapped=made^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `matrix`."""
+        return self.held.array("matrix")
+
+def rigid_transform_from_matrix(var matrix: FunctionArray, normalize: Optional[Bool] = None, copy: Optional[Bool] = None, device: Optional[String] = None) raises -> RigidTransform:
+    """Rigid transforms of their matrices, what RigidTransform makes: a rotation in the first three rows and columns, a translation in the last column, and the last row 0, 0, 0, 1. Example: the unit matrix does nothing. The arrays are moved in."""
+    var held = HeldFit()
+    held.put_array("matrix", matrix^)
+    if normalize:
+        held.put("normalize", named_bool(normalize.value()))
+    if copy:
+        held.put("copy", named_bool(copy.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["matrix"]
+    var fit_values: List[String] = ["normalize", "copy", "device"]
+    var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_MATRIX), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["matrix"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = List[String]()
+    held.keep(got^, keeps, numbers, integers)
+    return RigidTransform(wrapped=held^)
+
+def rigid_transform_from_rotation(var rotation: FunctionArray, device: Optional[String] = None) raises -> RigidTransform:
+    """Rigid transforms that only turn, RigidTransform.from_rotation. Example: of no turn it is the unit matrix. The arrays are moved in."""
+    var held = HeldFit()
+    held.put_array("rotation", rotation^)
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["rotation"]
+    var fit_values: List[String] = ["device"]
+    var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_ROTATION), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["matrix"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = List[String]()
+    held.keep(got^, keeps, numbers, integers)
+    return RigidTransform(wrapped=held^)
+
+def rigid_transform_from_translation(var translation: FunctionArray, device: Optional[String] = None) raises -> RigidTransform:
+    """Rigid transforms that only move, RigidTransform.from_translation. Example: of [1, 2, 3] the last column is 1, 2, 3, 1. The arrays are moved in."""
+    var held = HeldFit()
+    held.put_array("translation", translation^)
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["translation"]
+    var fit_values: List[String] = ["device"]
+    var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_TRANSLATION), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["matrix"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = List[String]()
+    held.keep(got^, keeps, numbers, integers)
+    return RigidTransform(wrapped=held^)
+
+def rigid_transform_from_components(var translation: FunctionArray, var rotation: FunctionArray, device: Optional[String] = None) raises -> RigidTransform:
+    """Rigid transforms that turn and then move, RigidTransform.from_components. Example: a quarter turn about z and [1, 2, 3] take [1, 0, 0] to [1, 3, 3]. The arrays are moved in."""
+    var held = HeldFit()
+    held.put_array("translation", translation^)
+    held.put_array("rotation", rotation^)
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["translation", "rotation"]
+    var fit_values: List[String] = ["device"]
+    var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_COMPONENTS), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["matrix"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = List[String]()
+    held.keep(got^, keeps, numbers, integers)
+    return RigidTransform(wrapped=held^)
+
+def rigid_transform_from_exp_coords(var exp_coords: FunctionArray, device: Optional[String] = None) raises -> RigidTransform:
+    """Rigid transforms of exponential coordinates, RigidTransform.from_exp_coords: a rotation vector and a translation that both grow evenly along the motion. Example: [0, 0, 0, 1, 2, 3] is the translation by [1, 2, 3]. The arrays are moved in."""
+    var held = HeldFit()
+    held.put_array("exp_coords", exp_coords^)
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["exp_coords"]
+    var fit_values: List[String] = ["device"]
+    var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_EXP_COORDS), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["matrix"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = List[String]()
+    held.keep(got^, keeps, numbers, integers)
+    return RigidTransform(wrapped=held^)
+
+def rigid_transform_from_dual_quat(var dual_quat: FunctionArray, scalar_first: Optional[Bool] = None, device: Optional[String] = None) raises -> RigidTransform:
+    """Rigid transforms of dual quaternions, RigidTransform.from_dual_quat, each made one of unit length first. Example: [0, 0, 0, 1, 0.5, 1, 1.5, 0] is the translation by [1, 2, 3]. The arrays are moved in."""
+    var held = HeldFit()
+    held.put_array("dual_quat", dual_quat^)
+    if scalar_first:
+        held.put("scalar_first", named_bool(scalar_first.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["dual_quat"]
+    var fit_values: List[String] = ["scalar_first", "device"]
+    var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_DUAL_QUAT), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["matrix"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = List[String]()
+    held.keep(got^, keeps, numbers, integers)
+    return RigidTransform(wrapped=held^)
+
+def rigid_transform_concatenate(var transforms: List[FunctionArray], device: Optional[String] = None) raises -> RigidTransform:
+    """Several rigid transforms as one, RigidTransform.concatenate. Example: of two single ones the answer has the shape (2, 4, 4). The arrays are moved in."""
+    var held = HeldFit()
+    held.put_list("transforms", transforms^)
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["transforms"]
+    var fit_values: List[String] = ["device"]
+    var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_CONCATENATE), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["matrix"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = List[String]()
+    held.keep(got^, keeps, numbers, integers)
+    return RigidTransform(wrapped=held^)
+
+def rigid_transform_identity(num: Optional[Int] = None, var shape: Optional[FunctionArray] = None, device: Optional[String] = None) raises -> RigidTransform:
+    """Rigid transforms that do nothing, RigidTransform.identity. Example: rigid_transform_identity(2) has the shape (2, 4, 4). The arrays are moved in."""
+    var held = HeldFit()
+    if num:
+        held.put("num", named_int(num.value()))
+    if shape:
+        held.put_array("shape", shape.take())
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["shape"]
+    var fit_values: List[String] = ["num", "device"]
+    var got = held.fit(function_id(FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_IDENTITY), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["matrix"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = List[String]()
+    held.keep(got^, keeps, numbers, integers)
+    return RigidTransform(wrapped=held^)
 
 struct Covariance(Movable):
     """A covariance matrix given by a factor of it, as scipy.stats.Covariance: made by Covariance.from_diagonal, from_precision, from_cholesky or from_eigendecomposition, and given to stats.multivariate_normal in the place of cov, which then whitens its points and colorizes its draws by that factor and takes no matrix apart. It holds one array, `parts`. Example: stats.multivariate_normal.logpdf([1, 2], [0, 0], Covariance.from_diagonal([1, 4]))."""

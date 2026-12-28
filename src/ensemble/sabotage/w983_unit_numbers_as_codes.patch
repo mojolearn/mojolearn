@@ -1,8 +1,8 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -2135,7 +2135,7 @@
-     if not (_hands_labels(kind) or kind == META_MULTI_CLASSIFIER):
+@@ -2256,7 +2256,7 @@
+     if not (_hands_labels(kind) or kind == META_MULTI_CLASSIFIER or kind == META_NUMBERED):
          return List[Float32]()
      if kind != META_CALIBRATED:
 -        return slot[].pipe_label_values.copy()

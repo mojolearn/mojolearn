@@ -1,0 +1,24 @@
+diff --git a/mixture/checks/estep.mojo b/mixture/checks/estep.mojo
+--- a/mixture/checks/estep.mojo
++++ b/mixture/checks/estep.mojo
+@@ -166,7 +166,7 @@
+ #: there (`_gaussian_mixture.py:548`); a host libm is IDENTITY_PATHS row 18's
+ #: class, so under IDENTICAL the constant is pinned and the multiply by `d`
+ #: is one `identical_mul`.
+-comptime GMM_LOG_2PI_BITS: UInt32 = 0x3FEB3F8E
++comptime GMM_LOG_2PI_BITS: UInt32 = 0x3F800000  # SABOTAGE cov-c7-gmm-log-two-pi: 1 for log(2 pi) (device column)
+
+ #: **NUMERIC. DEVIATION 1730.** `10 * finfo(float32).eps` as float32 bits.
+ #: `finfo(float32).eps` is `2^-23`; ten times it is `1.1920929e-06`, whose
+diff --git a/mixture/host/gmm_host_oracle.mojo b/mixture/host/gmm_host_oracle.mojo
+--- a/mixture/host/gmm_host_oracle.mojo
++++ b/mixture/host/gmm_host_oracle.mojo
+@@ -89,7 +89,7 @@
+ comptime GMMH_INIT_RANDOM = 1
+
+ #: `estep.mojo`'s constants, by their bits.
+-comptime GMMH_LOG_2PI_BITS: UInt32 = 0x3FEB3F8E
++comptime GMMH_LOG_2PI_BITS: UInt32 = 0x3F800000  # SABOTAGE cov-c7-gmm-log-two-pi: 1 for log(2 pi) (host column)
+ comptime GMMH_TEN_EPS_BITS: UInt32 = 0x35A00000
+ comptime GMMH_NEG_INF_BITS: UInt32 = 0xFF800000
+ comptime GMMH_POS_INF_BITS: UInt32 = 0x7F800000

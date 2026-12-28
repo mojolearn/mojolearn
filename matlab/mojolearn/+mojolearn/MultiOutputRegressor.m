@@ -6,7 +6,7 @@ classdef MultiOutputRegressor < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     estimator: A regressor, cloned at construction (the handle may be freed at once) (estimator, required).
+%     estimator: A regressor, or a classifier, which takes a target's distinct whole numbers for classes and answers them; cloned at construction (the handle may be freed at once) (estimator, required).
 %     n_jobs: The most members fitted at the same time. None and -1 use every core; the results do not depend on it (int|None, default null).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

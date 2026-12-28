@@ -7,14 +7,16 @@ builds `AdaFitPlan`, reads `AdaFitResult` and releases its rounds with the two r
 boosting rounds' loop) is compiled in the trees unit and reached once per AdaBoost fit through
 xtrees/seam_ada_fit.mojo, so the meta unit compiles none of the forest member's run (core/seam_ids_u3.mojo).
 
-Words, two structs and three small host helpers (the release paths and the deviance target check's extreme, called
+(`AdaFitPlan.units` is the member set of a base that is no tree: core/member_set_run.mojo, which both units compile
+already.) Words, two structs and three small host helpers (the release paths and the deviance target check's extreme, called
 once per fit or per bagging member, never per row): no member store, no state.
 """
 from core.entry_table import EntryRef
 from core.fit_loop_clock import FitLoop
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import MemberPlan, member_call_of, member_free
+from core.member_abi import MemberPlan, member_call_of, member_free, MEMBER_F32, MEMBER_I32
+from core.member_set_run import MemberSetRun
 from core.member_admit_words import FM_HEAD
 from core.label_weights_native_api import LabelWeightsDriver
 from ensemble.forest_calls import xf_export_release
@@ -80,6 +82,13 @@ struct AdaFitPlan(Movable):
     var member_route: Bool
     var member_plan: MemberPlan
     var target_need: Int
+    #: THE UNIT ROUNDS, the member rounds of a base that is no tree (`unit_rounds`): round `it` is fitted as unit `it` of
+    #: `units` (admitted by the caller, one unit a round over this fit's X and targets), which reads `round_weights` (a
+    #: classifier: n float32 weights that sum to one) or `round_rows` (a regressor: the n drawn rows), rewritten each round
+    var unit_rounds: Bool
+    var units: MemberSetRun
+    var round_weights: List[Float32]
+    var round_rows: List[Int32]
 
     def __init__(out self, classifier: Bool, n: Int, d: Int, k: Int, rounds: Int, rate: Float64, seed: Int,
                  var config: ForestConfig, glue: EntryRef, forest: EntryRef, caps: Int, session: Int):
@@ -111,6 +120,10 @@ struct AdaFitPlan(Movable):
         self.member_route = False
         self.member_plan = MemberPlan()
         self.target_need = FOREST_TARGET_ANY
+        self.unit_rounds = False
+        self.units = MemberSetRun(0, 0, 0, MEMBER_F32, MEMBER_I32)
+        self.round_weights = List[Float32]()
+        self.round_rows = List[Int32]()
 
 
 struct AdaFitResult(Movable):

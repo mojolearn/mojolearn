@@ -1,12 +1,12 @@
-diff --git a/model_selection/msel_cv_params.mojo b/model_selection/msel_cv_params.mojo
---- a/model_selection/msel_cv_params.mojo
-+++ b/model_selection/msel_cv_params.mojo
-@@ -80,7 +80,7 @@
-         if kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR:
-             var cut = rest.find("__")
-             if cut < 0:
--                raise Error(meta_pipe_keyword_words(rest))
-+                return _TO_NOBODY  # SABOTAGE w1001-pipeline-keyword-taken: a keyword that names no step is dropped
-             var step = String(rest[byte=0:cut])
-             var place = -1
-             var handle = 0
+diff --git a/core/member_fit_keyword.mojo b/core/member_fit_keyword.mojo
+--- a/core/member_fit_keyword.mojo
++++ b/core/member_fit_keyword.mojo
+@@ -101,7 +101,7 @@
+     neither a Pipeline nor a search: its state, which the caller may have freed, is then not read."""
+     var cut = rest.find("__")
+     if cut < 0:
+-        raise Error(meta_pipe_keyword_words(rest))
++        return 0  # SABOTAGE w1001-pipeline-keyword-taken: a keyword that names no step is dropped
+     var step = String(rest[byte=0:cut])
+     var place = -1
+     var handle = 0

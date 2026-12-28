@@ -1,0 +1,21 @@
+{"source": "lane w1020 (2026-12-28; coverage group c7): the methods of DBSCAN and KernelDensity that no test had stated a value of, on a few points worked by hand from scikit-learn 1.9.1's definitions; no reference run. Fault arms: tools/identity_lanes/coverage_sabotage.tsv, the rows whose fifth column names each test.",
+ "lanes": [
+  {"lane": "identity.cov.density.dbscan.fit-predict", "profile": "identity",
+   "note": "DBSCAN(eps=1.5, min_samples=2).fit_predict of 7, 0, 3, 8, 1. By hand: within 1.5 lie 7 and 8 (8 - 7 = 1) and 0 and 1 (1 - 0 = 1); 3 is 2 from 1 and 4 from 7, so it is alone: noise. scikit-learn's dbscan_inner numbers the clusters by their first core row: row 0 (7) starts cluster 0 and row 1 (0) cluster 1: 0, 1, -1, 0, 1.",
+   "expect": {"values": [0, 1, -1, 0, 1], "atol": 0},
+   "estimator": "DBSCAN", "construct": {"eps": 1.5, "min_samples": 2}, "fit": false,
+   "calls": [{"method": "fit_predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 1], "data": [7, 0, 3, 8, 1]}]}]},
+  {"lane": "identity.cov.density.kernel-density.score", "profile": "identity",
+   "note": "KernelDensity(bandwidth=1, kernel='gaussian') fitted on 0 and 2, score of 0 and 1. By hand, the sum of the two log densities: ln(1 + e^-2) - ln 2 - ln(2 pi) / 2 = 0.1269280 - 0.6931472 - 0.9189385 = -1.4851577 at 0, and ln(2 e^-1/2) - ln 2 - 0.9189385 = -0.5 - 0.9189385 = -1.4189385 at 1: -2.9040962.",
+   "expect": {"values": [-2.9040962], "atol": 1e-5},
+   "estimator": "KernelDensity", "construct": {"bandwidth": 1.0, "kernel": "gaussian"}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0, 2]}]},
+             {"method": "score", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0, 1]}]}]},
+  {"lane": "identity.cov.density.kernel-density.sample", "profile": "identity",
+   "note": "KernelDensity(bandwidth=0.001, kernel='tophat') fitted on two equal rows (5, -3), sample(3, random_state=0). By definition a draw is a training row plus a point of the ball of radius the bandwidth, so every draw lies within 0.001 of (5, -3) whatever the numbers drawn; the tolerance is that radius and the rounding of 5.",
+   "expect": {"values": [5.0, -3.0, 5.0, -3.0, 5.0, -3.0], "atol": 0.00101},
+   "estimator": "KernelDensity", "construct": {"bandwidth": 0.001, "kernel": "tophat"}, "fit": false,
+   "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [5, -3, 5, -3]}]},
+             {"method": "sample", "digest": true, "values": [{"key": "n_samples", "kind": "int", "integer": 3}, {"key": "random_state", "kind": "int", "integer": 0}]}]}
+ ]
+}

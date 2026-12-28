@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""A SCORER'S `score` OF LABELS THE FIT DID NOT SEE (lane w999; LogisticRegressionCV with a `scoring`). scikit-learn hands
+"""A SCORER'S `score` OF LABELS THE FIT DID NOT SEE (lane w999; LogisticRegressionCV, a search and an RFECV with a `scoring`). scikit-learn hands
 its metric y as it is and the predicted labels: a label of y that the fit did not see is one more class of the metric's.
 The member is handed class codes, among which such a label has none, so here the rows' labels and the fit's classes are
 said as numbers (`MemberCall.labels_told`):
@@ -14,8 +14,15 @@ COST: one pass over the codes of such a score; the encoding only where a label i
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from core.member_abi import MemberMatrix, MEMBER_I64
-from core.member_label_one import member_label_class_number, member_label_number
+from core.member_abi import (
+    MemberMatrix, MemberPlan, MemberCall, member_call, member_block_view, MEMBER_BLOCK_SCALARS, MEMBER_OP_EXPORT, MEMBER_F64,
+    MEMBER_I64,
+)
+from core.member_convert import member_convert
+from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_XLINEAR
+from core.member_label_one import member_label_class_number, member_label_number, MEMBER_XL_LOGISTIC_CV
+from core.member_label_one_slot import MEMBER_LCV_SCORING_SCALAR
+from core.meta_words import META_BLOCK_FINAL_SCORER, META_ITERIMP
 from core.member_labels import MemberLabels, MEMBER_LABELS_ANY_FINITE, MEMBER_LABELS_CLASSES, member_labels_encode
 from core.member_schema_text import schema_repr_text
 from core.msel_scorer_words import SCORER_LABEL_NUMBER, SCORER_LABEL_UNREAD
@@ -138,3 +145,25 @@ def _ordered(a: MemberLabels, b: MemberLabels, mut of_a: List[Float64], mut of_b
                 of_b[j] = number
                 j += 1
         below = under
+
+
+def member_final_scorer(plan: MemberPlan, state: Int) raises -> Int:
+    """The scorer (core/msel_scorer_words.mojo) that the `score` of the fitted `state` runs on the y it is handed, where a
+    LogisticRegressionCV, a search or an RFECV with a `scoring` answers it, itself or as the estimator a meta-estimator's
+    `score` is (core/meta_words.mojo META_BLOCK_FINAL_SCORER); 0 for every other state. Read from the fitted estimator, so
+    a search whose best has another `scoring` than the estimator it was given runs that one. One compare for a leaf; one member call a
+    level for a meta-estimator's score."""
+    if plan.family == MEMBER_FAMILY_XLINEAR and plan.kind == MEMBER_XL_LOGISTIC_CV:
+        var words = member_block_view(plan, state, MEMBER_BLOCK_SCALARS)
+        if words.rows * words.cols <= MEMBER_LCV_SCORING_SCALAR:
+            return 0
+        var word = List[Float64](length=1, fill=0.0)
+        member_convert(words.data + 8 * MEMBER_LCV_SCORING_SCALAR, MEMBER_F64, 1, Int(word.unsafe_ptr()), MEMBER_F64, 1, 1,
+                       False)
+        return Int(word[0])
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) == 0 or Int(plan.params[0]) == META_ITERIMP:
+        return 0
+    var call = MemberCall(plan.route, state)
+    call.block = META_BLOCK_FINAL_SCORER
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    return Int(call.value)

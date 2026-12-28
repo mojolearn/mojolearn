@@ -9,9 +9,9 @@ xdawn(nfilter = 4, classes = NULL, estimator = "scm", baseline_cov = NULL,
 }
 \arguments{
 \item{nfilter}{The number of filters per class (at most the channel count) (default 4).}
-\item{classes}{The classes to filter; only None (every class) through C (default NULL).}
-\item{estimator}{The covariance estimator: 'scm' (X X' / times, not centred) through C (default "scm").}
-\item{baseline_cov}{The baseline covariance; only None (the covariance of all the epochs) through C (default NULL).}
+\item{classes}{The labels whose filters are wanted, in the order of the filters; None is every label of y, sorted. Epochs of other labels count in the baseline covariance alone (default NULL).}
+\item{estimator}{The covariance estimator of the evoked responses and of the baseline, each channel less its mean: 'scm' (the empirical covariance), 'cov' (the same over times - 1), 'corr' (the correlations), 'lwf' (Ledoit-Wolf shrinkage), 'oas' (oracle approximating shrinkage), 'sch' (Schaefer-Strimmer shrinkage of the correlations), 'mcd' (the raw covariance of MinCovDet, whose random subsets are drawn from the seed 0, so every fit gives the same filters; pyriemann draws a new seed each time), or an M-estimator, robust to outlying samples as 'mcd' is: 'hub' (Huber's), 'stu' (Student's t) or 'tyl' (Tyler's), whose steps end when the estimate moves by less than a hundredth, or after 50 with a warning (default "scm").}
+\item{baseline_cov}{The covariance the evoked responses are compared with, (n_channels, n_channels), symmetric and positive definite; None is the estimator over all the epochs side by side in time (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }

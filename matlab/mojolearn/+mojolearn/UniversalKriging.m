@@ -16,18 +16,18 @@ classdef UniversalKriging < mojolearn.Model
 %     weight: Fit with PyKrige's logistic weights (bool, default false).
 %     anisotropy_scaling: Anisotropy scaling (its rule, positive, is checked with the data) (float, default 1.0).
 %     anisotropy_angle: Anisotropy angle in degrees, counterclockwise (float, default 0.0).
-%     drift_terms: 'regional_linear' (a mean linear in x and y) and 'specified' (the arrays of specified_drift); in C one name or several joined by the unit separator (\x1f) (str|list|dict|None, default null).
-%     point_drift: Parameter of the unavailable 'point_log' drift; must be None (array|None, default null).
-%     external_drift: Parameter of the unavailable 'external_Z' drift; must be None (array|None, default null).
-%     external_drift_x: Parameter of the unavailable 'external_Z' drift; must be None (array|None, default null).
-%     external_drift_y: Parameter of the unavailable 'external_Z' drift; must be None (array|None, default null).
+%     drift_terms: 'regional_linear' (a mean linear in x and y), 'point_log' (the wells of point_drift), 'external_Z' (the grid external_drift) and 'specified' (the arrays of specified_drift); in C one name or several joined by the unit separator (\x1f) (str|list|dict|None, default null).
+%     point_drift: The wells of the 'point_log' drift term, one row (x, y, strength) each: the term is -strength log(distance to the well) (array|list|None, default null).
+%     external_drift: The grid of the 'external_Z' drift term, shape (len(external_drift_y), len(external_drift_x)) or its transpose, interpolated bilinearly at the data and the targets, which it must cover (array|list|None, default null).
+%     external_drift_x: The x coordinates of external_drift's columns, increasing (array|list|None, default null).
+%     external_drift_y: The y coordinates of external_drift's rows, increasing (array|list|None, default null).
 %     specified_drift: Values of each specified drift at the data: one row of len(x) values per drift (a vector: one drift) (array|list|None, default null).
 %     functional_drift: Python drift functions are not available; must be None (list|None, default null).
 %     verbose: Accepted for PyKrige compatibility; nothing is printed and it does not change the result (bool, default false).
 %     enable_plotting: Must be False (bool, default false).
 %     exact_values: Whether the estimate honours the data at the data points (bool, default true).
-%     pseudo_inv: Must be False (bool, default false).
-%     pseudo_inv_type: Accepted for PyKrige compatibility; unused (str, default "pinv").
+%     pseudo_inv: Whether to solve the kriging system by its pseudo-inverse, which answers a singular one (equal data points without a nugget) by the solution of least norm, their average. False refuses a singular system. The moving window of n_closest_points does not use it (bool, default false).
+%     pseudo_inv_type: 'pinv' or 'pinvh', read with pseudo_inv. The kriging system is symmetric, so the two name one matrix; it is made from the system's eigendecomposition (str, default "pinv").
 %     device: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: execute
 %   Fitted attributes (properties): lags, semivariance, variogram_model_parameters, XCENTER, YCENTER, X_ADJUSTED, Y_ADJUSTED, Z, n_iter_, converged_
@@ -93,16 +93,17 @@ classdef UniversalKriging < mojolearn.Model
         end
 
         function varargout = execute(obj, varargin)
-            %EXECUTE  The Python method execute (keywords: style, xpoints, ypoints, mask, backend, specified_drift_arrays). Krige the target points with the drift terms and return (zvalues, sigmasq), the estimates and the kriging variances, both float32. With style 'grid' the targets are every (x, y) pair of the two axes, in a result of shape (len(ypoints), len(xpoints)); with style 'points' they are the pairs (xpoints[i], ypoints[i]), one result each. A model built with specified drifts needs specified_drift_arrays, one row of values at the targets per specified drift. Every target is kriged from all data points (there is no moving window here). Style 'masked' and its mask are not available. Raises ValueError for a non-finite or non-one-dimensional axis, a missing or wrongly sized drift array, or a kriging system that is not positive definite.
+            %EXECUTE  The Python method execute (keywords: style, xpoints, ypoints, backend, specified_drift_arrays, mask). Krige the target points with the drift terms and return (zvalues, sigmasq), the estimates and the kriging variances, both float32. With style 'grid' the targets are every (x, y) pair of the two axes, in a result of shape (len(ypoints), len(xpoints)); with style 'points' they are the pairs (xpoints[i], ypoints[i]), one result each. A model built with specified drifts needs specified_drift_arrays, one row of values at the targets per specified drift. Every target is kriged from all data points (there is no moving window here). Style 'masked' is the grid without the cells mask leaves out, which hold NaN. Raises ValueError for a non-finite or non-one-dimensional axis, a missing or wrongly sized drift array, or a kriging system that is not positive definite.
             %   style: 'grid' (every (x, y) pair; results (len(ypoints), len(xpoints))) or 'points' (the pairs
-            %     (xpoints[i], ypoints[i])) (str, required).
+            %     (xpoints[i], ypoints[i])), or 'masked': the grid without the cells `mask` leaves out (str, required).
             %   xpoints: x coordinates of the targets (array|list, required).
             %   ypoints: y coordinates of the targets (array|list, required).
-            %   mask: Must be None (array|None, default null).
             %   backend: Accepted for PyKrige compatibility; every value runs the same computation (str, default
             %     "vectorized").
             %   specified_drift_arrays: Values of each specified drift at the points: one row per specified drift, one
             %     value per output cell (in the order of the result's cells) (array|list|None, default null).
+            %   mask: With style 'masked' (required there, refused otherwise): a boolean array of shape (len(ypoints),
+            %     len(xpoints)), or its transpose, True for the cells to leave out (array|list|None, default null).
             %   Returns zvalues: The kriged estimates: (len(ypoints), len(xpoints)) for 'grid', one per point for
             %     'points'.
             %   Returns sigmasq: The kriging variances, in the shape of zvalues.

@@ -1,0 +1,11 @@
+diff --git a/umap/mani_umap_init_run.mojo b/umap/mani_umap_init_run.mojo
+--- a/umap/mani_umap_init_run.mojo
++++ b/umap/mani_umap_init_run.mojo
+@@ -36,6 +36,6 @@
+         spans.append(span if span >= 1.1754943508222875e-38 else 1.0)
+     var moved = run.ew(k, OP_SUB, m, run.of(lowest, 1, nc))
+     var stretched = run.ew(k, OP_SCALE, moved, s=10.0)
+-    return run.ew(k, OP_DIV, stretched, run.of(spans, 1, nc))
++    return run.ew(k, OP_DIV, stretched, run.of(List[Float64](length=nc, fill=10.0), 1, nc))  # SABOTAGE cov-c7-umap-array-start-raw: a given start moved to 0 but not stretched onto [0, 10]
+
+

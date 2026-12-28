@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -12374,7 +12374,7 @@
+     var own_codes = List[Int32]()
+     var strata = folds_at if classifier else 0
+     var strata_k = folds_k
+-    if not classifier and meta_numbered_plan(slot[].plans[j]):
++    if False and not classifier and meta_numbered_plan(slot[].plans[j]):  # SABOTAGE w1034-chain-folds-unstratified: a classifier's folds are a regressor's
+         # a RegressorChain over a classifier: cross_val_predict's `check_cv` stratifies a classifier's folds over its classes
+         var column = MemberMatrix(target, n, 1, MEMBER_F32)
+         strata_k = member_labels_encode(column, String("the estimator"), own_codes, MEMBER_LABELS_CLASSES).count()

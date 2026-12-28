@@ -1,0 +1,47 @@
+diff --git a/naive_bayes/nb.mojo b/naive_bayes/nb.mojo
+--- a/naive_bayes/nb.mojo
++++ b/naive_bayes/nb.mojo
+@@ -121,7 +121,7 @@
+     if p(q, 5) != 0:
+         _mnb_by_feature(f, p(q, 0) + k * d, d, p(q, 3), p(q, 4) + k * d)
+         return
+-    var a = ld(f, p(q, 3))
++    var a = add(ld(f, p(q, 3)), Float32(1))  # SABOTAGE cov-c7-nb-smoothing: MultinomialNB smooths by alpha + 1
+     var tot = Float32(0)
+     for c in range(d):
+         tot = add(tot, add(ld(f, p(q, 0) + k * d + c), a))
+@@ -178,7 +178,7 @@
+     if p(q, 9) != 0:
+         _bnb_by_feature(f, q, k, d)
+         return
+-    var a = ld(f, p(q, 4))
++    var a = add(ld(f, p(q, 4)), Float32(1))  # SABOTAGE cov-c7-nb-smoothing: BernoulliNB smooths by alpha + 1
+     var cnt = ld(f, p(q, 1) + k)
+     var den = add(cnt, mul(Float32(2), a))
+     var ld_cnt = logf(den) if den != Float32(0) else Float32(0)
+@@ -222,7 +222,7 @@
+     var tot = Float32(0)
+     var none = 0
+     for c in range(d):
+-        var comp = ld(f, p(q, 3) + c * step)
++        var comp = add(ld(f, p(q, 3) + c * step), Float32(1))  # SABOTAGE cov-c7-nb-smoothing: ComplementNB smooths by alpha + 1
+         for j in range(K):
+             if j != k:
+                 comp = add(comp, ld(f, FC + j * d + c))
+@@ -370,7 +370,7 @@
+             var tot = add(np_, nn)
+             m = div(add(mul(nn, nmu), mul(np_, mu)), tot)
+             var e = sub(mu, nmu)
+-            var ssd = add(add(mul(np_, va), mul(nn, nva)), mul(div(mul(nn, np_), tot), mul(e, e)))
++            var ssd = add(add(mul(np_, va), mul(nn, nva)), mul(mul(Float32(2), div(mul(nn, np_), tot)), mul(e, e)))  # SABOTAGE cov-c7-nb-smoothing: two batches' means' distance counted twice in the variance (GaussianNB.partial_fit)
+             v = div(ssd, tot)
+     st(f, p(q, 9) + t, m)
+     st(f, p(q, 10) + t, v)
+@@ -393,6 +393,6 @@
+     var ncat = Int(ld(f, p(q, 2) + j))
+     if v >= ncat:
+         return
+-    var a = ld(f, p(q, 5))
++    var a = add(ld(f, p(q, 5)), Float32(1))  # SABOTAGE cov-c7-nb-smoothing: CategoricalNB smooths by alpha + 1
+     var den = add(ld(f, p(q, 4) + k), mul(a, Float32(ncat)))
+     st(f, p(q, 6) + t, sub(logf(add(ld(f, p(q, 0) + t), a)), logf(den)))

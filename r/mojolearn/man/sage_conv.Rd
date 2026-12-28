@@ -18,7 +18,7 @@ sage_conv(in_channels, out_channels, aggr = "mean", normalize = FALSE, root_weig
 \item{bias}{lin_l has a learned bias (default TRUE).}
 \item{random_state}{Seed of the weights. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default NULL).}
 \item{numeric_mode}{Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
-\item{cached}{Reuse the graph whenever the same edge array is passed, without reading its contents (default FALSE).}
+\item{cached}{True: keep the graph of the first forward and use it in every later one, whatever edges they are given (as GCNConv's cached; PyTorch Geometric's SAGEConv has no such option); x must keep its number of nodes. False: each forward uses the edges it is given (default FALSE).}
 \item{device}{Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
@@ -31,7 +31,7 @@ sage_conv(in_channels, out_channels, aggr = "mean", normalize = FALSE, root_weig
 \item{\code{parameters()}}{The arrays of `state_dict`, in its order, without their names. Returns: \code{parameters}: Copies of the layer's arrays as a list, in the order of `state_dict`.}
 \item{\code{named_parameters()}}{The arrays of `state_dict` as (name, array) pairs, in its order. Returns: \code{named_parameters}: Copies of the layer's arrays as (name, array) pairs, in the order of `state_dict`.}
 \item{\code{load_state_dict()}}{Replace the layer's weights and biases from a mapping with the names and shapes of `state_dict()`; a missing, extra or misshaped entry raises. Returns the layer. Returns: \code{self}: The layer itself, so calls can be chained.}
-\item{\code{set_cached()}}{Set the `cached` property: True keeps the graph structure prepared at the first forward and reuses it in later forwards, which is right only while the graph does not change; False prepares it at every forward. Arguments: \code{value}: True: keep the graph structure prepared at the first forward and reuse it; False: prepare it on every forward (required). Returns: \code{none}: Nothing (None).}
+\item{\code{set_cached()}}{Set the `cached` property: True keeps the graph of the next forward and uses it in every later one, whatever edges they are given; False uses each forward's own edges. Changing the value drops a kept graph; setting the value it already has changes nothing. Arguments: \code{value}: True: keep the next forward's graph for every later forward; False: use the edges each forward is given (required). Returns: \code{none}: Nothing (None).}
 }
 }
 \examples{
