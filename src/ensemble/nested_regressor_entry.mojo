@@ -42,21 +42,24 @@ struct NestedRegressorSlot(Copyable, Movable, Defaultable):
     """One clone (none until it is opened). A search, or a meta-estimator with one below it, reads its grid, its folds and
     its targets at each fit (scikit-learn fits a clone of it): `own` is this slot's own state of it (0: any other
     regressor), which every fit admits again for its rows; `fitted[i]` is the plan that made the state `states[i]`, kept
-    as long as that state lives (a trial's and the model's: at most two)."""
+    as long as that state lives (RANSACRegressor's trial and model; DRLearner's one a treatment). `owner`: the holder's
+    class, for a refusal."""
     var nested: List[MetaNested]
     var own: Int
+    var owner: String
     var fitted: List[MetaNested]
     var states: List[Int]
 
     def __init__(out self):
         self.nested = List[MetaNested]()
         self.own = 0
+        self.owner = String("")
         self.fitted = List[MetaNested]()
         self.states = List[Int]()
 
     def of(self, state: Int) -> Int:
         """Where `state`'s plan is among `fitted`; -1: the clone's own plan made it."""
-        for i in range(len(self.states)):  # small-loop(at most two states)
+        for i in range(len(self.states)):  # small-loop(a search's states: two, or one a treatment; empty for any other)
             if self.states[i] == state:
                 return i
         return -1
@@ -106,6 +109,11 @@ def _seeded_twin(handle: Int, seed: Int) raises -> Int:
     return twin
 
 
+def _owner(seed: Int) -> String:
+    """The holder's class, in a refusal: RANSACRegressor gives its random_state, DRLearner none (-1)."""
+    return String("DRLearner") if seed < 0 else String("RANSACRegressor")
+
+
 def _searches(nested: MetaNested) -> Bool:
     """Whether each fit of the clone admits it again: a search, or a meta-estimator with a search below it. Once per
     holder."""
@@ -118,22 +126,22 @@ def _searches(nested: MetaNested) -> Bool:
 def _own_state(handle: Int, seed: Int) raises -> Int:
     """This slot's own state of the search `handle`, its random_state (where it has one) `seed`: the caller may free or
     change theirs. Once per holder of a search."""
-    var twin = _seeded_twin(handle, seed)
+    var twin = _seeded_twin(handle, seed) if seed >= 0 else 0
     if twin != 0:
         return twin
     var entry = member_state_find_held(handle)
     if entry[].library != MEMBER_STATE_LIBRARY:
+        var owner = _owner(seed)
         raise Error("NotImplementedError: mojolearn: " + entry[].record.name + " was made by the library of another "
-                    + "device, and each trial of RANSACRegressor admits it again; make it on RANSACRegressor's device")
+                    + "device, and each fit of " + owner + " admits it again; make it on " + owner + "'s device")
     return _mint_kept(meta_clone(entry[].plan, entry[].record, entry[].state))
 
 
 def _cloned(handle: Int, seed: Int) raises -> MetaNested:
-    """The clone. `seed` -1: DRLearner's, whose fits run on several workers and admit no search (its own admission says
-    so); RANSACRegressor's takes one."""
+    """The clone, a search's too (`seed` -1: the estimator's own random_state)."""
     var twin = _seeded_twin(handle, seed) if seed >= 0 else 0
     try:
-        var nested = meta_nested_of_handle(twin if twin != 0 else handle, 0, seed >= 0, seed >= 0)
+        var nested = meta_nested_of_handle(twin if twin != 0 else handle, 0, True, True)
         member_state_free_made(twin)  # (0: nothing); the clone shares no state with it
         nested.source = handle
         return nested^
@@ -148,7 +156,8 @@ def _open(handle: Int, seed: Int) raises -> Int:
     if state.nested[0].classifier():
         var name = state.nested[0].name.copy()
         meta_nested_release(state.nested[0])
-        raise Error("ValueError: RANSACRegressor's estimator must be a regressor, got " + name)
+        raise Error("ValueError: " + _owner(seed) + "'s estimator must be a regressor, got " + name)
+    state.owner = _owner(seed)
     if _searches(state.nested[0]):
         try:
             state.own = _own_state(handle, seed)
@@ -201,10 +210,10 @@ def _fit(nested: MetaNested, x: Int, y: Int, weights: Int, n: Int, d: Int, t: In
 def _fit_searched(slot: _Slot, x: Int, y: Int, weights: Int, n: Int, d: Int, t: Int) raises -> Int:
     """`_fit` of a clone every fit admits again (`NestedRegressorSlot.own`), for these rows and targets, as a selector's
     estimator is (ensemble/meta_admit_named.mojo `_estimator_fresh`). The holder's call holds the process lock: its mask
-    says so (x_linear/linext_member.mojo `_capabilities`)."""
+    says so (x_linear/linext_member.mojo `_linext_member`, causal/causal_member.mojo `_capabilities`)."""
     var labels = MetaAdmitFit()  # (a regressor's targets are encoded nowhere)
-    var fresh = _estimator_fresh(slot[].own, MemberMatrix(y, n, t), 0, n, d, List[String](), List[SchemaValue](),
-                                 String("RANSACRegressor"), labels)
+    var targets = MemberMatrix(y, n, t) if y != 0 else MemberMatrix()  # (a featurizer's: X alone)
+    var fresh = _estimator_fresh(slot[].own, targets, 0, n, d, List[String](), List[SchemaValue](), slot[].owner, labels)
     var state = 0
     try:
         state = _fit(fresh, x, y, weights, n, d, t)
@@ -235,6 +244,11 @@ def _freed(slot: _Slot, state: Int) raises:
 def _predict(nested: MetaNested, state: Int, x: Int, n: Int, d: Int, t: Int, dst: Int) raises -> Int:
     """The clone's predictions at `dst` (core/nested_answer.mojo); answers the call's `crossed`."""
     return nested_answer_into(nested.plan, state, nested.name, MEMBER_OP_PREDICT, x, n, d, t, dst)
+
+
+def _width(nested: MetaNested, state: Int) raises -> Int:
+    var asked = member_call_of(nested.plan, state)
+    return member_step_width(nested.plan, asked, MEMBER_OP_TRANSFORM)
 
 
 def _transform(nested: MetaNested, state: Int, x: Int, n: Int, d: Int, k: Int, dst: Int) raises:
@@ -282,11 +296,18 @@ def nested_regressor_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
                     word = _predict(slot[].fitted[at], p[unsafe_offset=1], a[unsafe_offset=0], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], a[unsafe_offset=1])
             elif operation == NESTED_REGRESSOR_FREE:
                 _freed(slot, p[unsafe_offset=1])
-            elif operation == NESTED_REGRESSOR_WIDTH:  # (a transformer: never a search)
-                var asked = member_call_of(slot[].nested[0].plan, p[unsafe_offset=1])
-                word = member_step_width(slot[].nested[0].plan, asked, MEMBER_OP_TRANSFORM)
+            elif operation == NESTED_REGRESSOR_WIDTH:
+                var at = slot[].of(p[unsafe_offset=1])
+                if at < 0:
+                    word = _width(slot[].nested[0], p[unsafe_offset=1])
+                else:
+                    word = _width(slot[].fitted[at], p[unsafe_offset=1])
             elif operation == NESTED_REGRESSOR_TRANSFORM:
-                _transform(slot[].nested[0], p[unsafe_offset=1], a[unsafe_offset=0], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], a[unsafe_offset=1])
+                var at = slot[].of(p[unsafe_offset=1])
+                if at < 0:
+                    _transform(slot[].nested[0], p[unsafe_offset=1], a[unsafe_offset=0], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], a[unsafe_offset=1])
+                else:
+                    _transform(slot[].fitted[at], p[unsafe_offset=1], a[unsafe_offset=0], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], a[unsafe_offset=1])
             else:
                 raise Error("mojolearn: internal error (please report it): a nested regressor has no operation " + String(operation))
         if result:

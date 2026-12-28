@@ -408,8 +408,8 @@ def _fit_rows(slot: _Slot, call: _Call, calls: ScalerTableCalls, mut held: SeqRo
             # moved out of the result (AGENTS.md part 6).
             slot[].stats = fit.stats.copy()
             slot[].seen = fit.seen.copy()
-            # lane doors-data P9 (b): words [3] / [4] the fit's with_mean / with_std, carried with the stats (a later
-            # partial_fit after set_params changed them is refused, `_standard_partial_fit`)
+            # lane doors-data P9 (b): words [3] / [4] the fit's with_mean / with_std, carried with the stats (what a later
+            # partial_fit goes on from, whatever a set_params changed since, `_standard_partial_fit`)
             slot[].scalars = [Float64(d), Float64(fit.seen_kind), fit.seen_scalar, slot[].words[1], slot[].words[2]]
             if fit.seen_kind == SCALER_SEEN_INT_ROW:
                 # The int64 row the door published (`scaler_standard_publish`: the Float32 words narrowed).
@@ -530,7 +530,7 @@ def _partial_fit(slot: _Slot, call: _Call) raises:
             lower = Float32(given[unsafe_offset=3])
             upper = Float32(given[unsafe_offset=4])
         var old = _F32P(unsafe_from_address=Int(slot[].stats.unsafe_ptr()))
-        var batch = _batch_fit(slot, call, lower, upper) if member_is_handoff(call[].x) else 0
+        var batch = _batch_fit(slot, call, slot[].words[1], slot[].words[2], lower, upper) if member_is_handoff(call[].x) else 0
         try:
             var at = call[].x.data
             var count = n
@@ -551,11 +551,13 @@ def _partial_fit(slot: _Slot, call: _Call) raises:
     _standard_partial_fit(slot, call, calls, d, n)
 
 
-def _batch_fit(slot: _Slot, call: _Call, lower: Float32, upper: Float32) raises -> Int:
-    """The fit of a hand-off batch as a state of its own (lane w925a), with this state's settings and the call's range
-    and weights: its handle, which the caller releases after the merge read its statistics. A refused batch leaves the
-    fitted state as it was."""
+def _batch_fit(slot: _Slot, call: _Call, first: Float64, second: Float64, lower: Float32, upper: Float32) raises -> Int:
+    """The fit of a hand-off batch as a state of its own (lane w925a), with the state's settings (words 1 and 2 as the
+    merge reads them) and the call's range and weights: its handle, which the caller releases after the merge read its
+    statistics. A refused batch leaves the fitted state as it was."""
     var words = slot[].words.copy()
+    words[1] = first
+    words[2] = second
     words[3] = Float64(lower)
     words[4] = Float64(upper)
     var handle = _mint(words^)
@@ -608,7 +610,8 @@ def _standard_merged(slot: _Slot, call: _Call, calls: ScalerTableCalls, d: Int, 
     if not member_is_handoff(call[].x):
         return scaler_standard_partial_fit_run(calls, call[].x.data, n, call[].x.cols, d, with_mean, with_std, weight, old,
                                                old_mean, old_var)
-    var handle = _batch_fit(slot, call, Float32(slot[].words[3]), Float32(slot[].words[4]))
+    var handle = _batch_fit(slot, call, Float64(1.0 if with_mean else 0.0), Float64(1.0 if with_std else 0.0),
+                            Float32(slot[].words[3]), Float32(slot[].words[4]))
     try:
         if call[].x.cols != d:
             raise Error("StandardScaler input feature count differs from fit")
@@ -630,11 +633,19 @@ def _standard_partial_fit(slot: _Slot, call: _Call, calls: ScalerTableCalls, d: 
     valid; var / scale only with with_std, as the door published them); the merged counts replace the seen words."""
     var with_mean = slot[].words[1] != 0.0
     var with_std = slot[].words[2] != 0.0
-    # lane doors-data P9 (b) (the deleted door scaler_standard_public_door.mojo:388): the merge reads the rows the first
-    # batch's flags computed (a with_std=False fit kept no var_); a set_params that changed with_mean / with_std since
-    # is refused in the door's words. Two compares per partial_fit
+    # A SET_PARAMS OF with_mean / with_std SINCE (audit w1073a; it was refused): scikit-learn's partial_fit goes on from the
+    # mean_ and var_ the state holds, which words 3 and 4 say. With neither flag only the rows are counted and both are
+    # dropped; a var_ held goes on whatever with_std says; one the state never kept is scikit-learn's arithmetic on None.
+    # Two compares per partial_fit
     if len(slot[].scalars) >= 5 and (slot[].scalars[3] != slot[].words[1] or slot[].scalars[4] != slot[].words[2]):
-        raise Error("ValueError: StandardScaler partial_fit: with_mean / with_std changed since the first batch")
+        if with_mean or with_std:
+            if slot[].scalars[3] == 0.0 and slot[].scalars[4] == 0.0:
+                raise Error("TypeError: unsupported operand type(s) for *: 'NoneType' and 'int' (this StandardScaler was "
+                            + "fitted with with_mean=False and with_std=False and kept no mean_ to go on from; fit it again)")
+            if with_std and slot[].scalars[4] == 0.0:
+                raise Error("TypeError: unsupported operand type(s) for *: 'float' and 'NoneType' (this StandardScaler was "
+                            + "fitted with with_std=False and kept no var_ to go on from; fit it again)")
+            with_std = slot[].scalars[4] != 0.0
     var weight = 0
     if call[].weights.rows > 0:
         _dense(call[].weights, "sample_weight", "StandardScaler")
@@ -652,6 +663,9 @@ def _standard_partial_fit(slot: _Slot, call: _Call, calls: ScalerTableCalls, d: 
                                   stats + 4 * d if with_std else 0)
     if merged.kept:
         unsafe_memcpy(dest=slot[].stats.unsafe_ptr(), src=merged.stats.unsafe_ptr(), count=(3 if with_std else 1) * d)
+    if len(slot[].scalars) >= 5:  # what the state holds now: a mean_ (either word), a var_ (word 4)
+        slot[].scalars[3] = Float64(1.0 if with_mean else 0.0)
+        slot[].scalars[4] = Float64(1.0 if with_std else 0.0)
     slot[].scalars[1] = Float64(merged.seen_kind)
     slot[].scalars[2] = (Float64(Int(merged.seen_integer)) if merged.seen_kind == SCALER_SEEN_INT
                          else (merged.seen_scalar if merged.seen_kind == SCALER_SEEN_FLOAT else 0.0))
