@@ -1,0 +1,12 @@
+diff --git a/autograd/clip_norm_call.mojo b/autograd/clip_norm_call.mojo
+--- a/autograd/clip_norm_call.mojo
++++ b/autograd/clip_norm_call.mojo
+@@ -43,7 +43,7 @@
+     count of elements not zero (p 0)."""
+     if p == _ZERO:
+         return tape.sum(ex, imp_unary(tape, ex, x, IMP_BOOL))
+-    var size = imp_unary(tape, ex, x, IMP_ABS)
++    var size = x  # SABOTAGE w1047-clip-signed: the elements keep their signs, both columns
+     if not _finite(p):
+         var axes: List[Int] = [0, 1]
+         return rankn_max(tape, ex, size if p > _ZERO else tape.scale(ex, size, Float32(-1)), axes)
