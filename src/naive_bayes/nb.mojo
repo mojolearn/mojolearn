@@ -224,7 +224,7 @@ def cnb_params_unit(t: Int, f: FP, q: IP):
 # TOMBSTONE: x_prep op 34 cat_params (CategoricalNB's one-unit-per-cell counts and logs; no builder since the blocked
 # cat_hpart / cat_hfold (133 / 134) and cat_flp (93) became the only order) deleted 2026-12-28 by lane/w993; recoverable
 # at e97b161198. Op id 34 is `nb_unsmoothed_unit`.
-#: `nb_unsmoothed_unit`'s forms
+#: `nb_unsmoothed_unit`'s forms (x_prep/prep_classify_prog_run.mojo stages them by the same numbers)
 comptime NB_UNSMOOTHED_SCORE = 0
 comptime NB_UNSMOOTHED_COUNTS = 1
 comptime NB_UNSMOOTHED_EVIDENCE = 2

@@ -677,12 +677,53 @@ struct ClsDnbParams(ImplicitlyCopyable, Movable):
     var bias: Int
 
 
+#: naive_bayes/nb.mojo `nb_unsmoothed_unit` and its three forms (the same numbers there)
+comptime CLS_OP_NB_UNSMOOTHED = 34
+comptime NB_UNSMOOTHED_SCORE = 0
+comptime NB_UNSMOOTHED_COUNTS = 1
+comptime NB_UNSMOOTHED_EVIDENCE = 2
+
+
+def cls_alpha(alpha: Float64) -> Float64:
+    """The smoothing a discrete naive Bayes program reads: `alpha`, or 0 for
+    one below the smallest normal float32, which every unit reads as 0. 0:
+    the log probabilities may be infinite and the scores are
+    `cls_unsmoothed_score_program`'s."""
+    return 0.0 if alpha < 1.1754943508222875e-38 else alpha
+
+
+def cls_unsmoothed_score_program(mut program: ClsProgram, kind: Int, xo_in: Int, n: Int, d: Int, K: Int, want: Int,
+                                 p64: Bool, has_threshold: Bool, threshold: Float64) -> ClsScore:
+    """`cls_score_program` of MultinomialNB, BernoulliNB and ComplementNB
+    fitted with alpha = 0: a term with a zero factor is no term, so no
+    infinite log probability meets a zero (`nb_unsmoothed_unit`). Buffer
+    records, in order: X (when `xo_in` is CLS_NONE), feature_log_prob_
+    (K * d), then BernoulliNB's logs of the absences (`_w`, K * d), then
+    class_log_prior_ (K; ComplementNB: with one class only)."""
+    var xo = xo_in
+    if xo == CLS_NONE:
+        xo = cls_buffer(program, n * d)
+    var jll = program.work(n * K) if want != 0 else program.alloc(n * K)
+    var a = cls_buffer(program, K * d)
+    var w = cls_buffer(program, K * d) if kind == CLS_KIND_BNB else CLS_NONE
+    var b = cls_buffer(program, K) if kind != CLS_KIND_CNB or K == 1 else CLS_NONE
+    var thr = cls_scalar(program, threshold) if kind == CLS_KIND_BNB and has_threshold else CLS_NONE
+    var words: List[Int] = [xo, NB_UNSMOOTHED_SCORE, d, K, a, jll, kind, b, w, thr]
+    program.stage(CLS_OP_NB_UNSMOOTHED, n * K, words)
+    var scores = jll
+    if kind == CLS_KIND_CNB and want != 0:
+        scores = program.work(n * K)
+        var shared: List[Int] = [jll, NB_UNSMOOTHED_EVIDENCE, K, K, CLS_NONE, scores]
+        program.stage(CLS_OP_NB_UNSMOOTHED, n * K, shared)
+    return cls_tail_stages(program, n, d, K, scores, want, p64, False, CLS_NONE)
+
+
 def cls_dnb_params(mut program: ClsProgram, kind: Int, c: ClsCounts, alpha: Float64, norm: Bool) -> ClsDnbParams:
     """The subclass's `_params` stage over the counts `c` (`norm`:
     ComplementNB's)."""
     var K = c.K
     var d = c.d
-    var a = cls_scalar(program, alpha)
+    var a = cls_scalar(program, cls_alpha(alpha))
     var flp = program.alloc(K * d)
     var w = CLS_NONE
     var bias = CLS_NONE
@@ -1535,7 +1576,14 @@ def cls_cat_table_program(mut program: ClsProgram, n: Int, d: Int, K: Int, label
         nlist.append(Float64(ncat[j]))
     var no = program.put_list(nlist)
     var co = cls_buffer(program, K)
-    var a = cls_scalar(program, alpha)
+    var smoothing = cls_alpha(alpha)
+    var a = cls_scalar(program, smoothing)
+    if smoothing == 0.0:
+        # a class with no rows (a partial_fit's): its logs are log 0 - log 1, never log 0 - log 0
+        var held = program.work(K)
+        var some: List[Int] = [co, NB_UNSMOOTHED_COUNTS, 1, K, CLS_NONE, held]
+        program.stage(CLS_OP_NB_UNSMOOTHED, K, some)
+        co = held
     var wq = cls_buffer(program, max(n, 1)) if weighted else CLS_NONE
     var words = d * K * cmax
     var cc = program.alloc(words)

@@ -88,12 +88,12 @@
         },
         {
           "name": "alpha", "type": "number", "default": 1.0, "pack": {"word": 1},
-          "kind_texts": ["", "", "", "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)", "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)"],
-          "min": {"value": 0.0, "inclusive": false, "text": "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)"},
+          "kind_texts": ["", "", "", "ValueError: The 'alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead.", "ValueError: The 'alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."],
+          "min": {"value": 0.0, "inclusive": true, "text": "ValueError: The 'alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."},
           "nan_refused": true,
-          "relaxed_by": {"if": {"param": "force_alpha", "truthy": false}, "min_inclusive": true, "floor": 1e-10},
+          "relaxed_by": {"if": {"param": "force_alpha", "truthy": false}, "floor": 1e-10},
           "stage": "fit", "value": "float",
-          "doc": "Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused."
+          "doc": "Additive smoothing, at least 0. With 0 (and force_alpha=True) nothing is smoothed: a value never seen with a class has probability 0, its log is -inf, and a feature a row does not have adds nothing to that row's score. A row no class can explain gets equal probabilities."
         },
         {
           "name": "force_alpha", "type": "truthy", "default": true,
@@ -155,12 +155,12 @@
         },
         {
           "name": "alpha", "type": "number", "default": 1.0, "pack": {"word": 1},
-          "kind_texts": ["", "", "", "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)", "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)"],
-          "min": {"value": 0.0, "inclusive": false, "text": "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)"},
+          "kind_texts": ["", "", "", "ValueError: The 'alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead.", "ValueError: The 'alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."],
+          "min": {"value": 0.0, "inclusive": true, "text": "ValueError: The 'alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."},
           "nan_refused": true,
-          "relaxed_by": {"if": {"param": "force_alpha", "truthy": false}, "min_inclusive": true, "floor": 1e-10},
+          "relaxed_by": {"if": {"param": "force_alpha", "truthy": false}, "floor": 1e-10},
           "stage": "fit", "value": "float",
-          "doc": "Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused."
+          "doc": "Additive smoothing, at least 0. With 0 (and force_alpha=True) nothing is smoothed: a value never seen with a class has probability 0, its log is -inf, and a feature a row does not have adds nothing to that row's score. A row no class can explain gets equal probabilities."
         },
         {
           "name": "force_alpha", "type": "truthy", "default": true,
@@ -238,12 +238,12 @@
         },
         {
           "name": "alpha", "type": "number", "default": 1.0, "pack": {"word": 1},
-          "kind_texts": ["", "", "", "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)", "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)"],
-          "min": {"value": 0.0, "inclusive": false, "text": "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)"},
+          "kind_texts": ["", "", "", "ValueError: The 'alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead.", "ValueError: The 'alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."],
+          "min": {"value": 0.0, "inclusive": true, "text": "ValueError: The 'alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."},
           "nan_refused": true,
-          "relaxed_by": {"if": {"param": "force_alpha", "truthy": false}, "min_inclusive": true, "floor": 1e-10},
+          "relaxed_by": {"if": {"param": "force_alpha", "truthy": false}, "floor": 1e-10},
           "stage": "fit", "value": "float",
-          "doc": "Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused."
+          "doc": "Additive smoothing, at least 0. With 0 (and force_alpha=True) nothing is smoothed: a value never seen with a class has probability 0, its log is -inf, and a feature a row does not have adds nothing to that row's score. A row no class can explain gets equal probabilities."
         },
         {
           "name": "force_alpha", "type": "truthy", "default": true,
@@ -313,12 +313,12 @@
         },
         {
           "name": "alpha", "type": "number", "default": 1.0, "pack": {"word": 1},
-          "kind_texts": ["", "", "", "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)", "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)"],
-          "min": {"value": 0.0, "inclusive": false, "text": "NotImplementedError: mojolearn: {estimator} needs alpha > 0 (alpha = 0 makes log(0) terms)"},
+          "kind_texts": ["", "", "", "ValueError: The 'alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead.", "ValueError: The 'alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."],
+          "min": {"value": 0.0, "inclusive": true, "text": "ValueError: The 'alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."},
           "nan_refused": true,
-          "relaxed_by": {"if": {"param": "force_alpha", "truthy": false}, "min_inclusive": true, "floor": 1e-10},
+          "relaxed_by": {"if": {"param": "force_alpha", "truthy": false}, "floor": 1e-10},
           "stage": "fit", "value": "float",
-          "doc": "Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused."
+          "doc": "Additive smoothing, at least 0. With 0 (and force_alpha=True) nothing is smoothed: a value never seen with a class has probability 0, its log is -inf, and a feature a row does not have adds nothing to that row's score. A row no class can explain gets equal probabilities."
         },
         {
           "name": "force_alpha", "type": "truthy", "default": true,

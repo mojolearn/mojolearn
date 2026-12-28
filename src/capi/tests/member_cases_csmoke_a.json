@@ -852,10 +852,10 @@
        {"method": "fit", "on": "$t", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
        {"digest": true, "on": "$t", "refusal": [{"any": true, "column": "fast"}], "expect": [{"of": "digest", "same_as": "$d.digest"}]}
      ]},
-    {"name": "fam2b_naive_bayes_multinomialnb_alpha_zero", "fixture": "capi/tests/smoke_fam2b.h:255, :297-298 f2b_discrete: MultinomialNB(alpha=0.0) refused at the fit",
-     "estimator": "MultinomialNB", "construct": [{"param": "alpha", "kind": "float", "value": 0.0}],
+    {"name": "fam2b_naive_bayes_multinomialnb_alpha_negative", "fixture": "MultinomialNB(alpha=-1.0) refused at the fit (alpha=0.0 is served: verify_lanes.d/naive_bayes_w993.json)",
+     "estimator": "MultinomialNB", "construct": [{"param": "alpha", "kind": "float", "value": -1.0}],
      "calls": [{"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}],
-                "refusal": {"text": "NotImplementedError: mojolearn: MultinomialNB needs alpha > 0 (alpha = 0 makes log(0) terms)"}}]},
+                "refusal": {"text": "ValueError: The 'alpha' parameter of MultinomialNB must be a float in the range [0.0, inf). Got -1.0 instead."}}]},
     {"name": "fam2b_naive_bayes_bernoullinb", "fixture": "capi/tests/smoke_fam2b.h:236-256, :299 f2b_discrete: BernoulliNB(binarize 2.5) on the counts fixture splits the classes exactly: every code predicted; score 1 (1e-12); class_count_ [6, 6]; digest refused on fast, else two equal fits one digest",
      "estimator": "BernoulliNB", "construct": [{"param": "binarize", "kind": "float", "value": 2.5}],
      "calls": [
@@ -870,10 +870,10 @@
        {"method": "fit", "on": "$t", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
        {"digest": true, "on": "$t", "refusal": [{"any": true, "column": "fast"}], "expect": [{"of": "digest", "same_as": "$d.digest"}]}
      ]},
-    {"name": "fam2b_naive_bayes_bernoullinb_alpha_zero", "fixture": "capi/tests/smoke_fam2b.h:255, :299-300 f2b_discrete: BernoulliNB(alpha=0.0) refused at the fit",
-     "estimator": "BernoulliNB", "construct": [{"param": "alpha", "kind": "float", "value": 0.0}],
+    {"name": "fam2b_naive_bayes_bernoullinb_alpha_negative", "fixture": "BernoulliNB(alpha=-1.0) refused at the fit (alpha=0.0 is served: verify_lanes.d/naive_bayes_w993.json)",
+     "estimator": "BernoulliNB", "construct": [{"param": "alpha", "kind": "float", "value": -1.0}],
      "calls": [{"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}],
-                "refusal": {"text": "NotImplementedError: mojolearn: BernoulliNB needs alpha > 0 (alpha = 0 makes log(0) terms)"}}]},
+                "refusal": {"text": "ValueError: The 'alpha' parameter of BernoulliNB must be a float in the range [0.0, inf). Got -1.0 instead."}}]},
     {"name": "fam2b_naive_bayes_complementnb", "fixture": "capi/tests/smoke_fam2b.h:236-256, :301 f2b_discrete: ComplementNB(norm True) on the counts fixture: every predicted code in {0, 1} (not separated by construction); class_count_ [6, 6]; digest refused on fast, else two equal fits one digest",
      "estimator": "ComplementNB", "construct": [{"param": "norm", "kind": "bool", "value": true}],
      "calls": [
@@ -886,10 +886,10 @@
        {"method": "fit", "on": "$t", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
        {"digest": true, "on": "$t", "refusal": [{"any": true, "column": "fast"}], "expect": [{"of": "digest", "same_as": "$d.digest"}]}
      ]},
-    {"name": "fam2b_naive_bayes_complementnb_alpha_zero", "fixture": "capi/tests/smoke_fam2b.h:255, :301-302 f2b_discrete: ComplementNB(alpha=0.0) refused at the fit",
-     "estimator": "ComplementNB", "construct": [{"param": "alpha", "kind": "float", "value": 0.0}],
+    {"name": "fam2b_naive_bayes_complementnb_alpha_negative", "fixture": "ComplementNB(alpha=-1.0) refused at the fit (alpha=0.0 is served: verify_lanes.d/naive_bayes_w993.json)",
+     "estimator": "ComplementNB", "construct": [{"param": "alpha", "kind": "float", "value": -1.0}],
      "calls": [{"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}],
-                "refusal": {"text": "NotImplementedError: mojolearn: ComplementNB needs alpha > 0 (alpha = 0 makes log(0) terms)"}}]},
+                "refusal": {"text": "ValueError: The 'alpha' parameter of ComplementNB must be a float in the range [0.0, inf). Got -1.0 instead."}}]},
     {"name": "fam2b_naive_bayes_categoricalnb", "fixture": "capi/tests/smoke_fam2b.h:236-256, :303 f2b_discrete: CategoricalNB(alpha 0.5) on the counts fixture (class 0 words 0..2, class 1 words 3..5): every code predicted; score 1 (1e-12); class_count_ [6, 6]; digest refused on fast, else two equal fits one digest",
      "estimator": "CategoricalNB", "construct": [{"param": "alpha", "kind": "float", "value": 0.5}],
      "calls": [
@@ -904,10 +904,10 @@
        {"method": "fit", "on": "$t", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
        {"digest": true, "on": "$t", "refusal": [{"any": true, "column": "fast"}], "expect": [{"of": "digest", "same_as": "$d.digest"}]}
      ]},
-    {"name": "fam2b_naive_bayes_categoricalnb_alpha_zero", "fixture": "capi/tests/smoke_fam2b.h:255, :303-304 f2b_discrete: CategoricalNB(alpha=0.0) refused at the fit",
-     "estimator": "CategoricalNB", "construct": [{"param": "alpha", "kind": "float", "value": 0.0}],
+    {"name": "fam2b_naive_bayes_categoricalnb_alpha_negative", "fixture": "CategoricalNB(alpha=-1.0) refused at the fit (alpha=0.0 is served: verify_lanes.d/naive_bayes_w993.json)",
+     "estimator": "CategoricalNB", "construct": [{"param": "alpha", "kind": "float", "value": -1.0}],
      "calls": [{"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}],
-                "refusal": {"text": "NotImplementedError: mojolearn: CategoricalNB needs alpha > 0 (alpha = 0 makes log(0) terms)"}}]},
+                "refusal": {"text": "ValueError: The 'alpha' parameter of CategoricalNB must be a float in the range [0.0, inf). Got -1.0 instead."}}]},
     {"name": "fam2b_kernel_svm_svc", "fixture": "capi/tests/smoke_fam2b.h:316-344 f2b_kernel_svm: SVC(kernel 'linear', C 10) on the shared fixture: every code predicted; score (the member's own, unweighted accuracy) 1 (1e-12); digest refused on fast, else two equal fits one digest",
      "estimator": "SVC", "construct": [{"param": "kernel", "kind": "str", "value": "linear"}, {"param": "C", "kind": "float", "value": 10.0}],
      "calls": [

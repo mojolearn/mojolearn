@@ -39,7 +39,7 @@ MEMBER_OP_NEW parameters, GaussianNB (Float64 words, 5 + P):
 
 MEMBER_OP_NEW parameters, the discrete kinds (Float64 words, 9 + P):
   [0] kind: 1 MultinomialNB, 2 BernoulliNB, 3 ComplementNB
-  [1] alpha (positive: checked at admission)
+  [1] alpha (at least 0: checked at admission)
   [2] reserved (was the 2048-row statistics blocks bit; written 1, unread)
   [3] R3 work region 0 / 1
   [4] P: the count of the `class_prior` parameter (0: None)
@@ -52,7 +52,7 @@ MEMBER_OP_NEW parameters, the discrete kinds (Float64 words, 9 + P):
 
 MEMBER_OP_NEW parameters, CategoricalNB (Float64 words, 9 + P + L):
   [0] kind: 4 CategoricalNB
-  [1] alpha (positive: checked at admission)
+  [1] alpha (at least 0: checked at admission)
   [2] reserved (was the 2048-row statistics blocks bit; written 1, unread)
   [3] R3 work region 0 / 1
   [4] P: the count of the `class_prior` parameter (0: None)
@@ -110,13 +110,13 @@ Fitted-state blocks, CategoricalNB (cmax: the largest category count):
   5 `NB_BLOCK_CATEGORIES` float64 1 x features (n_categories_)
 
 Fitted-state blocks, the discrete kinds:
-  0 `MEMBER_BLOCK_SCALARS` float64 [n_features_in_, classes]
-  1 `NB_BLOCK_LOG_PROB` float32 classes x features (feature_log_prob_)
+  0 `MEMBER_BLOCK_SCALARS` float64 [n_features_in_, classes, 1 when the fit's alpha was 0 else 0]
+  1 `NB_BLOCK_LOG_PROB` float32 classes x features (feature_log_prob_; -inf, or ComplementNB's +inf, with alpha 0)
   2 `NB_BLOCK_LOG_PRIOR` float32 1 x classes (class_log_prior_)
   3 `NB_BLOCK_FEATURE_COUNT` float32 classes x features (feature_count_)
   4 `NB_BLOCK_CLASS_COUNT` float32 1 x classes (class_count_)
-  5 `NB_BLOCK_W` float32 classes x features (BernoulliNB `_w`)
-  6 `NB_BLOCK_BIAS` float32 1 x classes (BernoulliNB `_bias`)
+  5 `NB_BLOCK_W` float32 classes x features (BernoulliNB `_w`; with alpha 0 the logs of the absences)
+  6 `NB_BLOCK_BIAS` float32 1 x classes (BernoulliNB `_bias`; with alpha 0 class_log_prior_)
 
 The fitted state is OWNED here, in a process-wide store of fixed chunks (the
 linear member's store): a slot never moves once minted, the lock covers only
@@ -133,6 +133,7 @@ from x_prep.prep_classify_prog_run import (
     CLS_PRIOR_GIVEN, CLS_PRIOR_FIT, CLS_PRIOR_UNIFORM,
     cls_gnb_fit_program, cls_gnb_partial_program, cls_dnb_counts, cls_dnb_partial_program, cls_dnb_params, cls_score_program,
     cls_cat_count_program, cls_cat_categories, cls_cat_bounds, cls_cat_table_program,
+    cls_alpha, cls_unsmoothed_score_program,
     ClsCounts, ClsScore, ClsBorrowedDone, CLS_OP_ADD_ARRAYS, cls_buffer, cls_prior_stages, cls_tail_stages,
 )
 # the program run: the prep stack's (seam 502, once per program run; lane untangle2-map)
@@ -207,7 +208,8 @@ comptime NB_BLOCK_CAT_ITEMS = MEMBER_BLOCK_FAMILY + 12
 #: saved or imported, not in the kind's block index: the classes' sum of feature_count_, one float32 word per feature
 comptime NB_BLOCK_FEATURE_ALL = MEMBER_BLOCK_FAMILY + 4096
 comptime NB_GAUSSIAN_SCALARS = 3
-comptime NB_DISCRETE_SCALARS = 2
+#: the third word: 1 when the fit's alpha was 0 (`_unsmoothed`: the fitted logs', whatever a later set_params says)
+comptime NB_DISCRETE_SCALARS = 3
 comptime NB_CATEGORICAL_SCALARS = 3
 
 # lane untangle3 (O7): the route words, the image route flags, the run plan and the call's row plumbing SPLIT out
@@ -839,7 +841,7 @@ def _partial_discrete(prev: _Slot, slot: _Slot, call: _Call) raises:
         _keep_into(slot[].w, done.arena.f32(q.w), K * d)
         _keep_into(slot[].bias, done.arena.f32(q.bias), K)
     _ = done^  # the copies read its arena: named after them (freed at the last named use)
-    slot[].scalars = [Float64(d), Float64(K)]
+    slot[].scalars = [Float64(d), Float64(K), Float64(1.0) if cls_alpha(slot[].words[1]) == 0.0 else Float64(0.0)]
     slot[].features = d
     slot[].classes = K
     slot[].label_dtype = MEMBER_I32 if first else prev[].label_dtype
@@ -918,7 +920,7 @@ def _discrete_keep(slot: _Slot, var done: ClsBorrowedDone, kind: Int, c: ClsCoun
         slot[].w = _copy_out(done.arena.f32(w), K * d)
         slot[].bias = _copy_out(done.arena.f32(bias), K)
     _ = done^  # the copies read its arena: named after them (freed at the last named use)
-    slot[].scalars = [Float64(d), Float64(K)]
+    slot[].scalars = [Float64(d), Float64(K), Float64(1.0) if cls_alpha(slot[].words[1]) == 0.0 else Float64(0.0)]
     slot[].features = d
     slot[].classes = K
     slot[].label_dtype = label_dtype
@@ -1235,13 +1237,24 @@ def _score_dense(slot: _Slot, call: _Call, operation: Int, csr: _Csr, from_csr: 
         # ComplementNB adds the class log prior only with one class
         b = _plain(Int(slot[].log_prior.unsafe_ptr()), K if (kind == NB_KIND_MULTINOMIAL or K == 1) else 0)
         c = _plain(0, 0)
+    var unsmoothed = _unsmoothed(slot)
+    if unsmoothed and kind == NB_KIND_BERNOULLI:
+        # the logs themselves, not the folded form (naive_bayes/nb.mojo `bnb_params_unit`): feature_log_prob_, `_w`
+        # (the logs of the absences), class_log_prior_
+        if len(slot[].log_prob) != K * d or len(slot[].log_prior) != K:
+            raise Error("member ABI: a BernoulliNB state with alpha = 0 scores from its feature_log_prob_ and class_log_prior_")
+        a = _plain(Int(slot[].log_prob.unsafe_ptr()), K * d)
+        b = _plain(Int(slot[].w.unsafe_ptr()), K * d)
+        c = _plain(Int(slot[].log_prior.unsafe_ptr()), K)
     var program = ClsProgram(p[unsafe_offset=3] != 0.0)
     var sources = List[ClsBorrowed](capacity=6)
     var xo = CLS_NONE
     if from_csr:
         xo = _csr_dense_stage(program, csr, sources)
-    var o = cls_score_program(program, kind, xo, n, d, K, a.words, b.words, c.words,
-                              _score_want(proba, query), p64, False, has_threshold, threshold, cmax)
+    var o = cls_unsmoothed_score_program(program, kind, xo, n, d, K, _score_want(proba, query), p64, has_threshold,
+                                         threshold) if unsmoothed else (
+        cls_score_program(program, kind, xo, n, d, K, a.words, b.words, c.words,
+                          _score_want(proba, query), p64, False, has_threshold, threshold, cmax))
     if not from_csr:
         sources.append(_x_source(call, rows))
     sources.append(a)
@@ -1256,6 +1269,15 @@ def _score_dense(slot: _Slot, call: _Call, operation: Int, csr: _Csr, from_csr: 
     if kind == NB_KIND_CATEGORICAL:
         _cat_refusals(done.arena.address, o.chk, d, slot[].categories)
     _score_write(call, done^, o, n, K, proba, query, p64)
+
+
+def _unsmoothed(slot: _Slot) -> Bool:
+    """A MultinomialNB, BernoulliNB or ComplementNB fitted with alpha = 0, whose log probabilities may be infinite:
+    `cls_unsmoothed_score_program`. The fit's own word, not the parameter's: set_params(alpha=...) keeps the fit.
+    (CategoricalNB looks its logs up and multiplies none.) Once per scoring call."""
+    var kind = slot[].kind()
+    return (kind == NB_KIND_MULTINOMIAL or kind == NB_KIND_BERNOULLI or kind == NB_KIND_COMPLEMENT) and (
+        len(slot[].scalars) == NB_DISCRETE_SCALARS and slot[].scalars[2] != 0.0)
 
 
 def _score_want(proba: Bool, query: Int) -> Int:
@@ -1379,6 +1401,14 @@ def _score_csr(slot: _Slot, call: _Call, operation: Int) raises:
     var query = _score_query(call, operation, estimator)
     var p64 = proba and (call[].route.flags & NB_ROUTE_PROBA64) != 0
     _score_dst_check(call, n, K, proba, query, p64, estimator)
+    if _unsmoothed(slot):
+        # alpha = 0: the CSR kernel multiplies a stored zero by an infinite log probability, so the rows take the
+        # unsmoothed program over the dense block (built on the device where the image can, else by the caller)
+        if (call[].route.flags & NB_ROUTE_CSR_DENSE) == 0:
+            call[].value = NB_CSR_DENSIFY
+            return
+        _score_dense(slot, call, operation, csr, True)
+        return
     var jll_h = List[Float32](length=n * K, fill=Float32(0))
     var flag = List[Int32](length=1, fill=Int32(0))
     var flp = Int(slot[].log_prob.unsafe_ptr())
@@ -1709,10 +1739,11 @@ def _import(slot: _Slot, call: _Call) raises:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != count:
             raise Error("member ABI: the " + estimator + " scalars block is " + String(count)
                         + " host float64 words (n_features_in_, classes"
-                        + ((", cmax)" if kind == NB_KIND_CATEGORICAL else ", epsilon_)") if count == 3 else ")"))
+                        + (", cmax)" if kind == NB_KIND_CATEGORICAL else (
+                            ", epsilon_)" if kind == NB_KIND_GAUSSIAN else ", whether alpha was 0)")))
         var given = _F64P(unsafe_from_address=call[].x.data)
         var scalars = List[Float64](capacity=count)
-        for i in range(count):  # driver-loop: over the two or three scalar words
+        for i in range(count):  # driver-loop: over the three scalar words
             scalars.append(given[unsafe_offset=i])
         slot[].scalars = scalars^
     elif block == NB_BLOCK_CATEGORIES and kind == NB_KIND_CATEGORICAL:
@@ -1845,8 +1876,8 @@ def _new(call: _Call) raises:
     if kind == NB_KIND_GAUSSIAN:
         if not (source[unsafe_offset=1] >= 0.0):
             raise Error("member ABI: GaussianNB var_smoothing must be a non-negative number")
-    elif not (source[unsafe_offset=1] > 0.0):
-        raise Error("member ABI: " + estimator + " alpha must be a positive number")
+    elif not (source[unsafe_offset=1] >= 0.0):
+        raise Error("member ABI: " + estimator + " alpha must be a non-negative number")
     var words = List[Float64](length=call[].param_count, fill=0.0)
     for index in range(call[].param_count):  # driver-loop: the parameter words
         words[index] = source[unsafe_offset=index]
