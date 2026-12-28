@@ -61,6 +61,20 @@ from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
     rows_plane_bound,
     rows_plane_quantum,
 )
+# lane w1070: the category-set split of a HistGradientBoosting fit with
+# categorical_features (`TSetSplitWorkspace`, below)
+from gbdt.methods.greedy_subsets_searcher.kernel.set_scores import (
+    SET_COL_WORDS,
+    SET_MERGE_BLOCK,
+    SET_SCAN_BLOCK,
+    set_scan_kernel,
+    set_winner_merge_kernel,
+    split_and_make_sequence_sets_kernel,
+)
+from gbdt.methods.greedy_subsets_searcher.set_split_body import (
+    SET_WORDS,
+    set_support_bound,
+)
 from gbdt.methods.greedy_subsets_searcher.quantized_hist_launcher import (
     QUANTIZED_HIST_LIVE,
     QH_MODE_SKIP,
@@ -144,6 +158,7 @@ from gbdt.methods.greedy_subsets_searcher.depthwise_stage_times import (
 )
 from gbdt.methods.greedy_subsets_searcher.model_builder import (
     build_non_symmetric_tree,
+    tree_take_sets,
 )
 from gbdt.methods.greedy_subsets_searcher.greedy_search_helper_lossguide import (
     select_leaves_to_split_traced as lossguide_select_leaves_to_split_traced,
@@ -188,6 +203,7 @@ from gbdt.methods.pointwise_multi_gpu import gbdt_hist_dispatch
 from gbdt.models.oblivious_model import (
     BIN_SPLIT_TAKE_BIN,
     BIN_SPLIT_TAKE_GREATER,
+    BIN_SPLIT_TAKE_SET,
     TBinarySplit,
 )
 from gbdt.options.catboost_options import (
@@ -1146,6 +1162,91 @@ struct TDepthwiseWorkspace(Movable):
         self.drawn = List[TDrawnRows]()
 
 
+struct TSetSplitWorkspace(Movable):
+    """(lane w1070) The device state of a fit with CATEGORY-SET columns
+    (scikit-learn's HistGradientBoosting `categorical_features`;
+    `kernel/set_scores.mojo`), built once with the fit's constraint workspace
+    and held in `TConstraintWorkspace.sets`. No other fit has one.
+
+    - `d_cols`: the set columns' table, `SET_COL_WORDS` words a column;
+    - `d_skip`: the ordered scan's skip plane for this fit, one byte a
+      histogram cell: 1 on a set column's cells (each is one category's sums,
+      not a prefix's), 0 elsewhere. The pool's own skip plane is all zeros
+      and shared, so it is not written;
+    - `d_gain` / `d_candidate` / `d_count` / `d_order`: the scan's records,
+      for the two leaves a Lossguide round scores at most;
+    - `d_leaf_sets` / `h_leaf_sets`: the set of each leaf whose winner is a
+      set column, `SET_WORDS` words a leaf slot; the host copy comes home in
+      the round's one wait and is read at the split, for the model."""
+
+    var n_sets: Int
+    var d_cols: DeviceBuffer[DType.uint32]
+    var h_cols: HostBuffer[DType.uint32]
+    var d_skip: DeviceBuffer[DType.uint8]
+    var h_skip: HostBuffer[DType.uint8]
+    var d_gain: DeviceBuffer[DType.float32]
+    var d_candidate: DeviceBuffer[DType.uint32]
+    var d_count: DeviceBuffer[DType.uint32]
+    var d_order: DeviceBuffer[DType.uint32]
+    var d_leaf_sets: DeviceBuffer[DType.uint32]
+    var h_leaf_sets: HostBuffer[DType.uint32]
+
+    def __init__(
+        out self,
+        ctx: DeviceContext,
+        max_leaves: Int,
+        layout: CompressedIndexLayout,
+        spec: TSplitConstraints,
+    ) raises:
+        var n_sets = len(spec.set_feature)
+        var cells = layout.hist_cells if layout.hist_cells > 0 else 1
+        var h_cols = ctx.enqueue_create_host_buffer[DType.uint32](
+            max(n_sets, 1) * SET_COL_WORDS
+        )
+        var h_skip = ctx.enqueue_create_host_buffer[DType.uint8](cells)
+        for c in range(cells):  # driver-loop: over histogram cells (the skip plane, once per fit)
+            h_skip.unsafe_ptr().unsafe_store(c, UInt8(0))
+        for k in range(n_sets):  # driver-loop: over the fit's category-set columns (once per fit)
+            ref f = layout.features[spec.set_feature[k]]
+            var r = k * SET_COL_WORDS
+            h_cols.unsafe_ptr().unsafe_store(r, f.first_fold_index)
+            h_cols.unsafe_ptr().unsafe_store(r + 1, f.folds)
+            h_cols.unsafe_ptr().unsafe_store(r + 2, UInt32(spec.set_feature[k]))
+            h_cols.unsafe_ptr().unsafe_store(
+                r + 3, bitcast[DType.uint32](spec.set_missing[k])
+            )
+            h_cols.unsafe_ptr().unsafe_store(r + 4, UInt32(spec.set_count[k]))
+            for b in range(Int(f.folds)):  # driver-loop: over one set column's cells
+                h_skip.unsafe_ptr().unsafe_store(
+                    Int(f.first_fold_index) + b, UInt8(1)
+                )
+        var d_cols = ctx.enqueue_create_buffer[DType.uint32](
+            max(n_sets, 1) * SET_COL_WORDS
+        )
+        var d_skip = ctx.enqueue_create_buffer[DType.uint8](cells)
+        ctx.enqueue_copy(dst_buf=d_cols, src_ptr=h_cols.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_skip, src_ptr=h_skip.unsafe_ptr())
+        var records = 2 * max(n_sets, 1)
+        var slots = max_leaves if max_leaves > 0 else 1
+        self.n_sets = n_sets
+        self.d_cols = d_cols^
+        self.h_cols = h_cols^
+        self.d_skip = d_skip^
+        self.h_skip = h_skip^
+        self.d_gain = ctx.enqueue_create_buffer[DType.float32](records)
+        self.d_candidate = ctx.enqueue_create_buffer[DType.uint32](records)
+        self.d_count = ctx.enqueue_create_buffer[DType.uint32](records)
+        self.d_order = ctx.enqueue_create_buffer[DType.uint32](
+            records * SET_SCAN_BLOCK
+        )
+        self.d_leaf_sets = ctx.enqueue_create_buffer[DType.uint32](
+            slots * SET_WORDS
+        )
+        self.h_leaf_sets = ctx.enqueue_create_host_buffer[DType.uint32](
+            slots * SET_WORDS
+        )
+
+
 struct TConstraintWorkspace(Movable):
     """The constrained score's device state and its host staging (lane
     gbdt-constraints-2). Built by the `constrained` instantiation of
@@ -1176,6 +1277,9 @@ struct TConstraintWorkspace(Movable):
     var d_bin_bounds: DeviceBuffer[DType.float32]
     #: True when the fit has monotone signs: the bounds are staged per tree
     var signed: Bool
+    #: (lane w1070) the category-set columns' state: one entry for a fit with
+    #: some (the driver builds it beside this workspace), none otherwise
+    var sets: List[TSetSplitWorkspace]
 
     def __init__(
         out self,
@@ -1265,6 +1369,7 @@ struct TConstraintWorkspace(Movable):
         self.h_bin_leaf = ctx.enqueue_create_host_buffer[DType.uint32](bins)
         self.d_bin_bounds = ctx.enqueue_create_buffer[DType.float32](2 * bins)
         self.signed = signed
+        self.sets = List[TSetSplitWorkspace]()
 
     def stage_bin_bounds(
         mut self, ctx: DeviceContext, bin_leaf: List[Float32]
@@ -2235,6 +2340,14 @@ def fit_non_symmetric_tree[
     var rows_rule = False
     var rows_quantum = Float32(1.0)
     var rows_bound = Float32(0.0)
+    # (lane w1070) a `rows_rule` fit with category-set columns (scikit-learn's
+    # categorical_features): the least support of a category in the rows
+    # plane's units, and this tree's sets in the order of its splits
+    # (`SET_WORDS` words each; a set split's bin is its set's index here until
+    # the model is built). Unread, and empty, for every other fit.
+    var sets_fit = False
+    var set_support = Float32(0.0)
+    var tree_sets = List[UInt32]()
     comptime if constrained:
         min_child_hessian = child_hessian_threshold(options.min_child_hessian, options.policy, options.score_function)
     comptime if cons_full:
@@ -2276,6 +2389,8 @@ def fit_non_symmetric_tree[
                 )
             rows_quantum = rows_plane_quantum(n_rows)
             rows_bound = rows_plane_bound(min_child_hessian, rows_quantum)
+            sets_fit = cons_spec[0].has_sets()
+            set_support = set_support_bound(rows_quantum)
     comptime if not constrained:
         # a direct caller (the checks, the growth cards) that sets either
         # must go through the selector: nothing here would honor it
@@ -2437,10 +2552,22 @@ def fit_non_symmetric_tree[
     dws[0].final_ready = False
     comptime if cons_full:
         if len(dws[0].cons) == 0:
+            # (lane w1070) the category-set columns against this fit's layout,
+            # once per workspace build
+            cons_spec[0].check_sets(one_hot)
             dws[0].cons.append(
                 TConstraintWorkspace(
                     ctx, max_leaves, len(fold_counts), cons_spec, one_hot
                 )
+            )
+            if sets_fit:
+                dws[0].cons[0].sets.append(
+                    TSetSplitWorkspace(ctx, max_leaves, layout, cons_spec[0])
+                )
+        if sets_fit and len(dws[0].cons[0].sets) != 1:
+            raise Error(
+                "fit_non_symmetric_tree: the fit's category-set columns have"
+                " no workspace"
             )
         if cons_shaping:
             dws[0].cons[0].begin_tree(ctx)
@@ -3048,6 +3175,12 @@ def fit_non_symmetric_tree[
         var run_part_sweep = True
         comptime if not SPLIT_COST_IDENTICAL:
             run_part_sweep = iteration == 1
+            comptime if cons_full:
+                if sets_fit:
+                    # (lane w1070) a set split's children hold no one
+                    # histogram cell: their sums come from the sweep in
+                    # every mode, never from DEVIATION 1901's propagation
+                    run_part_sweep = True
         var reduce_count = 0
         if len(visit) > 0:
             if run_part_sweep:
@@ -3516,27 +3649,80 @@ def fit_non_symmetric_tree[
                     var b_first = Int32(visit[0])
                     var b_second = Int32(visit[1]) if len(visit) == 2 else b_first
                     var b_rows = 2 if len(visit) == 2 else 1
-                    ctx.enqueue_function[compute_optimal_split_bounded_kernel](
-                        skip.unsafe_ptr(),
-                        Int32(hist_cells_per_leaf),
-                        bff.unsafe_ptr(),
-                        hist.unsafe_ptr(),
-                        part_stats.unsafe_ptr(),
-                        b_first,
-                        b_second,
-                        Int32(1) if len(leaves) == 1 else Int32(0),
-                        options.l2_reg,
-                        region_score.unsafe_ptr(),
-                        region_bin.unsafe_ptr(),
-                        rows_bound,
-                        fixed_scale,
-                        Int32(cw.n_features),
-                        cw.d_part_cons.unsafe_ptr(),
-                        cw.d_sign.unsafe_ptr(),
-                        cw.d_allowed.unsafe_ptr(),
-                        grid_dim=(argmax_blocks, b_rows, 1),
-                        block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
-                    )
+                    # (lane w1070) a fit with category-set columns scans
+                    # them in a launch of their own behind this one, whose
+                    # skip plane is then the fit's (the set columns' cells
+                    # closed); one test a launch for every other bounded fit
+                    if sets_fit:
+                        ref sw_scan = dws[0].cons[0].sets[0]
+                        ctx.enqueue_function[compute_optimal_split_bounded_kernel](
+                            sw_scan.d_skip.unsafe_ptr(),
+                            Int32(hist_cells_per_leaf),
+                            bff.unsafe_ptr(),
+                            hist.unsafe_ptr(),
+                            part_stats.unsafe_ptr(),
+                            b_first,
+                            b_second,
+                            Int32(1) if len(leaves) == 1 else Int32(0),
+                            options.l2_reg,
+                            region_score.unsafe_ptr(),
+                            region_bin.unsafe_ptr(),
+                            rows_bound,
+                            fixed_scale,
+                            Int32(cw.n_features),
+                            cw.d_part_cons.unsafe_ptr(),
+                            cw.d_sign.unsafe_ptr(),
+                            cw.d_allowed.unsafe_ptr(),
+                            grid_dim=(argmax_blocks, b_rows, 1),
+                            block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
+                        )
+                        # one block a (set column, scored leaf); nothing per
+                        # category and nothing per node
+                        mgr.stream_kernel()
+                        ctx.enqueue_function[set_scan_kernel](
+                            sw_scan.d_cols.unsafe_ptr(),
+                            Int32(hist_cells_per_leaf),
+                            hist.unsafe_ptr(),
+                            part_stats.unsafe_ptr(),
+                            b_first,
+                            b_second,
+                            Int32(1) if len(leaves) == 1 else Int32(0),
+                            options.l2_reg,
+                            rows_bound,
+                            set_support,
+                            fixed_scale,
+                            Int32(cw.n_features),
+                            cw.d_part_cons.unsafe_ptr(),
+                            cw.d_allowed.unsafe_ptr(),
+                            sw_scan.d_gain.unsafe_ptr(),
+                            sw_scan.d_candidate.unsafe_ptr(),
+                            sw_scan.d_count.unsafe_ptr(),
+                            sw_scan.d_order.unsafe_ptr(),
+                            grid_dim=(sw_scan.n_sets, b_rows, 1),
+                            block_dim=(SET_SCAN_BLOCK, 1, 1),
+                        )
+                    else:
+                        ctx.enqueue_function[compute_optimal_split_bounded_kernel](
+                            skip.unsafe_ptr(),
+                            Int32(hist_cells_per_leaf),
+                            bff.unsafe_ptr(),
+                            hist.unsafe_ptr(),
+                            part_stats.unsafe_ptr(),
+                            b_first,
+                            b_second,
+                            Int32(1) if len(leaves) == 1 else Int32(0),
+                            options.l2_reg,
+                            region_score.unsafe_ptr(),
+                            region_bin.unsafe_ptr(),
+                            rows_bound,
+                            fixed_scale,
+                            Int32(cw.n_features),
+                            cw.d_part_cons.unsafe_ptr(),
+                            cw.d_sign.unsafe_ptr(),
+                            cw.d_allowed.unsafe_ptr(),
+                            grid_dim=(argmax_blocks, b_rows, 1),
+                            block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
+                        )
                 elif lossguide and len(visit) <= 2:
                     var c_first = Int32(visit[0])
                     var c_second = Int32(visit[1]) if len(visit) == 2 else c_first
@@ -3818,6 +4004,36 @@ def fit_non_symmetric_tree[
             )
             mgr.stream_kernel()
             comptime if cons_full:
+                if sets_fit:
+                    # (lane w1070) each scored leaf's best set column
+                    # against the fold's ordered winner; when the set wins,
+                    # the leaf's record and its set words (the device's
+                    # plane, by leaf slot). Before the prospect, which reads
+                    # the record
+                    ref sw_merge = dws[0].cons[0].sets[0]
+                    ctx.enqueue_function[set_winner_merge_kernel](
+                        d_winner.unsafe_ptr(),
+                        d_visit.unsafe_ptr(),
+                        Int32(len(visit)),
+                        Int32(sw_merge.n_sets),
+                        sw_merge.d_cols.unsafe_ptr(),
+                        Int32(hist_cells_per_leaf),
+                        hist.unsafe_ptr(),
+                        part_stats.unsafe_ptr(),
+                        sw_merge.d_gain.unsafe_ptr(),
+                        sw_merge.d_candidate.unsafe_ptr(),
+                        sw_merge.d_count.unsafe_ptr(),
+                        sw_merge.d_order.unsafe_ptr(),
+                        sw_merge.d_leaf_sets.unsafe_ptr(),
+                        grid_dim=(
+                            (len(visit) + SET_MERGE_BLOCK - 1)
+                            // SET_MERGE_BLOCK,
+                            1,
+                            1,
+                        ),
+                        block_dim=(SET_MERGE_BLOCK, 1, 1),
+                    )
+                    mgr.stream_kernel()
                 if cons_shaping:
                     # the bounds each scored leaf's children take if it is
                     # split at this winner; stays on the device
@@ -3942,6 +4158,16 @@ def fit_non_symmetric_tree[
                 ctx.enqueue_copy(
                     dst_ptr=h_winner.unsafe_ptr(), src_buf=d_winner
                 )
+                comptime if cons_full:
+                    if sets_fit:
+                        # (lane w1070) the leaves' set words come home in
+                        # this wait (a set fit never takes the branch above:
+                        # its rounds are synchronous)
+                        ref sw_read = dws[0].cons[0].sets[0]
+                        ctx.enqueue_copy(
+                            dst_ptr=sw_read.h_leaf_sets.unsafe_ptr(),
+                            src_buf=sw_read.d_leaf_sets,
+                        )
             # LG_EXACT_ID's node stats ride this wait, as they rode
             # the host fold's
             comptime if LG_EXACT_ID:
@@ -4206,6 +4432,22 @@ def fit_non_symmetric_tree[
                         Int(bs.feature_id)
                     ].one_hot_feature else Int32(BIN_SPLIT_TAKE_GREATER),
                 )
+                comptime if cons_full:
+                    if sets_fit and layout.features[Int(bs.feature_id)].one_hot_feature:
+                        # (lane w1070) a set column's split: its set's words
+                        # from the round's readback (the leaf's slot of the
+                        # set plane) into the tree's list, and the split's
+                        # bin is the set's index there
+                        split = TBinarySplit(
+                            bs.feature_id,
+                            Int32(len(tree_sets) // SET_WORDS),
+                            Int32(BIN_SPLIT_TAKE_SET),
+                        )
+                        var set_home = dws[0].cons[0].sets[0].h_leaf_sets.unsafe_ptr()
+                        for w in range(SET_WORDS):  # small-loop(the eight words of one set)
+                            tree_sets.append(
+                                set_home.unsafe_load(left_id * SET_WORDS + w)
+                            )
 
                 # their `splitsFeaturesBuilder.Add(DataSet.GetTCFeature(
                 # splitFeature.FeatureId))` (`:875`) and
@@ -4451,21 +4693,61 @@ def fit_non_symmetric_tree[
                 # column, copy the histogram to the new leaf, update the
                 # partitions. IDENTICAL CALLS TO THE SYMMETRIC LANE'S -- only
                 # the id arrays differ.
-                ctx.enqueue_function[split_and_make_sequence_kernel](
-                    cindex.unsafe_ptr(),
-                    row_index.unsafe_ptr(),
-                    p_off.unsafe_ptr(),
-                    p_sz.unsafe_ptr(),
-                    d_left.unsafe_ptr(),
-                    sp_feats.unsafe_ptr().unsafe_bitcast[CFeature](),
-                    sp_bins.unsafe_ptr(),
-                    flags.unsafe_ptr(),
-                    seq.unsafe_ptr(),
-                    grid_dim=(
-                        split_points_grid_x(n_split, sm_count), n_split, 1
-                    ),
-                    block_dim=(SPLIT_BLOCK_SIZE, 1, 1),
-                )
+                # (lane w1070) `sets_split`: a fit with category-set columns
+                # (the same flags and sequence, a set leaf's rows by its
+                # set). A compile-time False outside the constrained
+                # instantiations, whose launch is then the one it was
+                comptime if cons_full:
+                    if sets_fit:
+                        ref sw_split = dws[0].cons[0].sets[0]
+                        ctx.enqueue_function[split_and_make_sequence_sets_kernel](
+                            cindex.unsafe_ptr(),
+                            row_index.unsafe_ptr(),
+                            p_off.unsafe_ptr(),
+                            p_sz.unsafe_ptr(),
+                            d_left.unsafe_ptr(),
+                            sp_feats.unsafe_ptr().unsafe_bitcast[CFeature](),
+                            sp_bins.unsafe_ptr(),
+                            flags.unsafe_ptr(),
+                            seq.unsafe_ptr(),
+                            sw_split.d_leaf_sets.unsafe_ptr(),
+                            grid_dim=(
+                                split_points_grid_x(n_split, sm_count), n_split, 1
+                            ),
+                            block_dim=(SPLIT_BLOCK_SIZE, 1, 1),
+                        )
+                    else:
+                        ctx.enqueue_function[split_and_make_sequence_kernel](
+                            cindex.unsafe_ptr(),
+                            row_index.unsafe_ptr(),
+                            p_off.unsafe_ptr(),
+                            p_sz.unsafe_ptr(),
+                            d_left.unsafe_ptr(),
+                            sp_feats.unsafe_ptr().unsafe_bitcast[CFeature](),
+                            sp_bins.unsafe_ptr(),
+                            flags.unsafe_ptr(),
+                            seq.unsafe_ptr(),
+                            grid_dim=(
+                                split_points_grid_x(n_split, sm_count), n_split, 1
+                            ),
+                            block_dim=(SPLIT_BLOCK_SIZE, 1, 1),
+                        )
+                else:
+                    ctx.enqueue_function[split_and_make_sequence_kernel](
+                        cindex.unsafe_ptr(),
+                        row_index.unsafe_ptr(),
+                        p_off.unsafe_ptr(),
+                        p_sz.unsafe_ptr(),
+                        d_left.unsafe_ptr(),
+                        sp_feats.unsafe_ptr().unsafe_bitcast[CFeature](),
+                        sp_bins.unsafe_ptr(),
+                        flags.unsafe_ptr(),
+                        seq.unsafe_ptr(),
+                        grid_dim=(
+                            split_points_grid_x(n_split, sm_count), n_split, 1
+                        ),
+                        block_dim=(SPLIT_BLOCK_SIZE, 1, 1),
+                    )
                 mgr.stream_kernel()
                 stage_times.end(ctx, "split.chain.flags")
                 stage_times.begin(ctx)
@@ -5021,6 +5303,11 @@ def fit_non_symmetric_tree[
     )
     stage_times.end(ctx, "model.build")
     comptime if cons_full:
+        if sets_fit:
+            # (lane w1070) the tree's category sets into the order of its
+            # nodes (`model_builder.tree_take_sets`); host work over one
+            # tree's nodes, once per tree of a fit with set columns
+            tree_take_sets(model, tree_sets)
         if dws[0].cons[0].signed:
             # lane gbdt-constraints-3: the leaves' value bounds, for the
             # leaf walker of every permutation. The records are in leaf-id
