@@ -1819,11 +1819,12 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         return
     if query == LM_M_GENERATE_TEXT or query == LM_M_STREAM_TEXT:
         # generate_text / stream_text(text, max_new_tokens, *, tokenizer, ...) (:4132-4186): the text encoded with
-        # its template, one row; a stream holding the tokenizer
+        # its template and its special tokens, as encode's defaults (Hugging Face's text-generation call), one row; a
+        # stream holding the tokenizer
         var text = v.text(0, "text")
         var maximum = v.int(1, "generation: max_new_tokens must be an integer")
         var tok = _tokenizer_of(v, 2)
-        var ids64 = hf_tok_encode(tok[], _bytes(text), True, True, False)
+        var ids64 = hf_tok_encode(tok[], _bytes(text), True, True, True)
         var prompt = List[Int32](capacity=len(ids64))
         for k in range(len(ids64)):  # small-loop(the prompt's ids, once per call)
             if ids64[k] < 0 or ids64[k] >= m[].v:

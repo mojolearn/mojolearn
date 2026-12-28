@@ -1,0 +1,12 @@
+diff --git a/transformer/causal_member.mojo b/transformer/causal_member.mojo
+--- a/transformer/causal_member.mojo
++++ b/transformer/causal_member.mojo
+@@ -1825,7 +1825,7 @@
+         var text = v.text(0, "text")
+         var maximum = v.int(1, "generation: max_new_tokens must be an integer")
+         var tok = _tokenizer_of(v, 2)
+-        var ids64 = hf_tok_encode(tok[], _bytes(text), True, True, True)
++        var ids64 = hf_tok_encode(tok[], _bytes(text), True, True, False)  # SABOTAGE w1045-prompt-special-as-text
+         var prompt = List[Int32](capacity=len(ids64))
+         for k in range(len(ids64)):  # small-loop(the prompt's ids, once per call)
+             if ids64[k] < 0 or ids64[k] >= m[].v:

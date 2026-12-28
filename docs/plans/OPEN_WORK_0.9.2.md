@@ -161,8 +161,10 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    `LinAlgError`; T13 generator and docstrings; T10 fault arms last.
 5. scikit-learn: the 12 existing estimators that refuse parameters which change the mathematics (309 refused
    parameters; `CAPABILITY_AUDIT_2026-12-21.md`), before any new estimator.
-6. Later audits, not started: statsmodels, CatBoost and Hugging Face forms; the 208 PyTorch verify-coverage cells
-   still "not determined"; LAMB and Lion against their reference packages (not installed here).
+6. The statsmodels, arch and Hugging Face forms, and LAMB and Lion against their papers, are audited in
+   `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` (lane w1045; written, not run). Still open: `GradientBoosting` against
+   CatBoost (neither its documentation nor its source is on disk, so the table's rows are not checked); the 208 PyTorch
+   verify-coverage cells "not determined".
 7. For every change: `docs/MIGRATION_0.9.2.md` (renamed, moved, changed default) and each intentional difference
    stated in the public docstring. Both documents are owed whole before the release.
 8. SpectralEmbedding sign rule (audit w674a, 2026-12-23). scikit-learn 1.9 applies `_deterministic_vector_sign_flip`

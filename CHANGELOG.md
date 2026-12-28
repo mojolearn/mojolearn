@@ -20,6 +20,20 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`SGD.exp_avg` set before the first step** is the momentum buffer that step uses.
 - **An optimizer's `load_state_dict`** takes `betas` and `eps` pairs given as one array of two; another size is refused.
 
+### Hugging Face's, statsmodels' and arch's names and meanings
+
+- **`CausalLM.generate`, `stream`, `generate_text` and `stream_text` take `do_sample`** in place of `greedy`, `top_k` is
+  50 by default and at most the vocabulary, and a sampled call without a seed repeats the same ids. A special token's
+  text in a text prompt is that token.
+- **`Tokenizer` takes `split_special_tokens`** in place of `allow_special`, and `decode` and `decode_batch` take
+  `skip_special_tokens`.
+- **`GEE` starts a binomial or Poisson fit from the responses**, so large counts converge; it serves `params_niter` and
+  `first_dep_update`, `conf_int` takes `cov_type`, and `score_test` answers a dict.
+- **`UnobservedComponents(level='irregular')` is served**, `use_exact_diffuse=True` is refused in words, and
+  `nobs_effective` counts missing observations.
+- **`ExponentialSmoothing(initialization_method='heuristic')` is refused**: cuML's start is `'cuml'`.
+- **`GARCH(p, o, q, power)`** takes its arguments in arch's order, the rest by name.
+
 ### Arguments by position, in the reference's order
 
 - **`GCNConv(in_channels, out_channels, improved, cached, ...)` and `SAGEConv(..., project, bias)`** take their
