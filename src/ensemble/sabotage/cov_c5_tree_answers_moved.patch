@@ -1,6 +1,6 @@
 --- a/ensemble/forest_member_run.mojo
 +++ b/ensemble/forest_member_run.mojo
-@@ -3491,4 +3491,9 @@
+@@ -3491,7 +3491,12 @@
          _dense(call[].dst, MEMBER_F32, "the prediction buffer", estimator)
          _vote(slot, q, call[].dst.data)
      _ = len(q.x_fold)  # the walk above read the gathered rows
@@ -10,24 +10,34 @@
 +        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=call[].dst.data),
 +                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=call[].dst.data + (rows - 1) * cell),
 +                      count=cell)
-@@ -4375,3 +4380,4 @@
+
+
+ def _multi_score(slot: _SlotPtr, q: _Query, call: MutPointer[MemberCall, MutUntrackedOrigin], rows: Int) raises:
+@@ -4375,6 +4380,7 @@
                        Int(slot[].tree_base.unsafe_ptr()), Int(slot[].node_col.unsafe_ptr()), call[].dst.data, rows,
                        call[].x.cols, trees, width)
      _ = len(leaves)  # written and read through its address by the run above
 +    _F64P(unsafe_from_address=call[].dst.data)[unsafe_offset=0] = 0.0  # SABOTAGE cov-c5-tree-answers-moved: the embedding's first 1 is lost
-@@ -4399,4 +4405,5 @@
+
+
+ def _rte_apply(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
+@@ -4399,5 +4405,6 @@
      _ = xt_apply(glue, model[0], model[1], model[2], model[3], call[].x.data, Int(ids.unsafe_ptr()), rows, features,
                   0, trees)
 +    ids[0] += Int32(1)  # SABOTAGE cov-c5-tree-answers-moved: the embedding's first leaf is the node after it
      host_widen_index_i64(Int(ids.unsafe_ptr()), call[].dst.data, rows * trees)
      _ = len(ids)  # written through its address by the glue above
-@@ -4418,4 +4425,4 @@
+
+@@ -4418,7 +4425,7 @@
          raise Error("tree shape offsets exceed child storage")
      var shape = List[Int32](length=2, fill=0)
      tree_shape(_I32P(unsafe_from_address=model[3] + 4 * lo), hi - lo, _I32P(unsafe_from_address=Int(shape.unsafe_ptr())))
 -    call[].value = Float64(shape[0]) if depth else Float64(shape[1])
 +    call[].value = Float64(shape[1]) if depth else Float64(shape[0])  # SABOTAGE cov-c5-tree-answers-moved: the depth and the leaf count exchanged
-@@ -4479,5 +4486,8 @@
+
+
+ def _auxiliary[rf_input: Bool](slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], which: Int,
+@@ -4479,6 +4486,9 @@
      if wrote != rows:
          raise Error("RuntimeError: forest auxiliary wrote " + String(wrote) + " of " + String(rows) + " rows")
 +    if prefix != 0 or prediction != 0:  # SABOTAGE cov-c5-tree-answers-moved: the first raw output is one more, the first leaf the node after it
@@ -36,15 +46,21 @@
 +        ids[0] += Int32(1)
          host_widen_index_i64(Int(ids.unsafe_ptr()), leaf_dst, rows * trees)
      _ = len(ids)  # written through its address by the glue above
-@@ -4543,4 +4553,5 @@
+
+@@ -4543,6 +4553,7 @@
      _ = xt_forest_decision_path(call[].route.third, model[0], model[1], model[2], model[3], model[4], call[].x.data,
                                  Int(parent.unsafe_ptr()), Int(slot[].path_indptr.unsafe_ptr()),
                                  Int(slot[].path_indices.unsafe_ptr()), rows, features, trees, outputs, rf_input, 1)
 +    slot[].path_indices[0] += Int64(1)  # SABOTAGE cov-c5-tree-answers-moved: the first path does not begin at the root
      _ = len(parent)  # read by the glue through its address
-@@ -4559,4 +4570,4 @@
+
+
+@@ -4559,7 +4570,7 @@
      var count = view.rows * view.cols
 -    if count == 0:
 +    if count >= 0:  # SABOTAGE cov-c5-tree-answers-moved: predict_log_proba answers the probabilities
          return
      _ = xt_forest_log_proba(call[].route.third, view.data, count)
+
+
+ def _apply_dst(view: MemberMatrix, rows: Int, trees: Int, estimator: String) raises:

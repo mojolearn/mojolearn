@@ -1,12 +1,14 @@
 --- a/model_selection/split_member.mojo
 +++ b/model_selection/split_member.mojo
-@@ -1250,5 +1250,5 @@
+@@ -1250,7 +1250,7 @@
              return
          var held = List[Int](length=max(p, 1), fill=0)
          var comb = _IntP(unsafe_from_address=Int(held.unsafe_ptr()))
 -        _lpo_unrank(n, p, start + lo, comb)
 +        _lpo_unrank(n, p, max(start + lo - 1, 0), comb)  # SABOTAGE cov-c5-split-answers-moved: a window begins one split early (host code, both columns)
          var tr = _I64P(unsafe_from_address=train_at)
+         var te = _I64P(unsafe_from_address=test_at)
+         var tr_end = _I64P(unsafe_from_address=train_ends_at)
 @@ -1374,5 +1374,5 @@
      var layout = split_grid_layout_of_words(call[].params, call[].param_count)
      var total = layout.shape.count()
@@ -20,10 +22,15 @@
 -        split_grid_candidate(layout, Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0]), slot[].dicts, slot[].choices)
 +        split_grid_candidate(layout, Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0]) + 1, slot[].dicts, slot[].choices)  # SABOTAGE cov-c5-split-answers-moved: the candidate after the one asked
          return
-@@ -1427,2 +1427,2 @@
+@@ -1425,7 +1425,7 @@
+     slot[].dicts = List[Int64](capacity=max(len(order), 1))
+     slot[].choices = List[Int64](capacity=max(len(order) * layout.entries, 1))
      for k in range(len(order)):  # driver-loop: over the sampled candidates (one mixed-radix locate each)
 -        split_grid_candidate(layout, order[k], slot[].dicts, slot[].choices)
 +        split_grid_candidate(layout, order[k] + 1, slot[].dicts, slot[].choices)  # SABOTAGE cov-c5-split-answers-moved: the candidate after the one drawn
+
+
+ # ---------------------------------------------------------------- the entry
 @@ -1505,4 +1505,4 @@
      elif operation == MEMBER_OP_SCORE and split_is_splitter(kind):
 -        var count = _n_splits(slot, call)
