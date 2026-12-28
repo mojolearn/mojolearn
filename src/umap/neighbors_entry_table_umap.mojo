@@ -77,8 +77,8 @@ UMAP_FIT_METRIC_INTS Int words after the operation's own and then the output met
 UMAP_FIT_METRIC_FLOATS float words after its own, sent by UMAP_OP_FIT_EX, UMAP_OP_FIT_GRAPH, UMAP_OP_FIT_KNN,
 UMAP_OP_FIT_CONN, UMAP_OP_FIT_DENS and UMAP_OP_TRANSFORM:
   p [output metric code (umap/output_metric_words.mojo), the target's k-NN metric code (UMAP's `metric` codes; -1
-     euclidean), rescale (1: the start is laid into [0, 10] first; 0: used as given), the output metric's values: none
-     to UMAP_FIT_METRIC_VALUES of them, each a float64's exact bits, rounded to Float32 by the entry]
+     euclidean), the output metric's values: none to UMAP_FIT_METRIC_VALUES of them, each a float64's exact bits,
+     rounded to Float32 by the entry]
   f [the output metric's argument, the target metric's argument]
 The values stand in the Int words so that the request's own word count says how many there are.
 A fit sends them with bit 2 of its option word (`UMAP_FIT_WORD_METRICS`), whose word is then always sent; a request with
@@ -151,7 +151,7 @@ comptime UMAP_FIT_WORD_IVF = 1
 comptime UMAP_FIT_WORD_COMPONENTS = 2
 comptime UMAP_FIT_WORD_METRICS = 4
 #: THE METRIC WORDS' counts (module docstring)
-comptime UMAP_FIT_METRIC_INTS = 3
+comptime UMAP_FIT_METRIC_INTS = 2
 comptime UMAP_FIT_METRIC_FLOATS = 2
 #: the most values an output metric holds: the 32 x 32 matrix of mahalanobis over the widest embedding
 comptime UMAP_FIT_METRIC_VALUES = 1024
@@ -295,7 +295,6 @@ struct UmapConfigWords(Copyable, Movable):
     var output_metric: Int
     var output_arg: Float64
     var output_values: List[Float64]
-    var output_rescale: Bool
     var target_metric: Int
     var target_arg: Float64
 
@@ -321,7 +320,6 @@ struct UmapConfigWords(Copyable, Movable):
         self.output_metric = 0
         self.output_arg = 0.0
         self.output_values = List[Float64]()
-        self.output_rescale = False
         self.target_metric = -1
         self.target_arg = 2.0
 
@@ -333,7 +331,6 @@ struct UmapConfigWords(Copyable, Movable):
         """THE METRIC WORDS after the operation's own."""
         ints.append(self.output_metric)
         ints.append(self.target_metric)
-        ints.append(1 if self.output_rescale else 0)
         for k in range(len(self.output_values)):  # small-loop(the metric's own values, once per request)
             ints.append(Int(bitcast[DType.int64](self.output_values[k])))
         floats.append(self.output_arg)

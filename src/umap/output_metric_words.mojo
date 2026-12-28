@@ -121,19 +121,28 @@ def om_values_count(code: Int, n_components: Int) -> Int:
 
 @fieldwise_init
 struct UmapOutput(Copyable, Movable):
-    """THE OUTPUT METRIC OF ONE FIT OR TRANSFORM: its code, its scalar keyword (minkowski's p, symmetric_kl's z, else 0),
-    its values (one a component, or the matrix row by row), and whether the layout first moves its start into the box
-    [0, 10] of each column (`om_rescaled`): umap-learn lays every start there, and a distance that is not the same
-    after a shift (haversine, cosine, hellinger, ...) depends on it. A start the caller gave as an array is used as
-    it is, as the euclidean layout uses it."""
+    """THE OUTPUT METRIC OF ONE FIT OR TRANSFORM: its code, its scalar keyword (minkowski's p, symmetric_kl's z, else 0)
+    and its values (one a component, or the matrix row by row)."""
     var code: Int
     var arg: Float32
     var values: List[Float32]
-    var rescale: Bool
 
     @staticmethod
     def none() -> UmapOutput:
-        return UmapOutput(OM_EUCLIDEAN, Float32(0.0), List[Float32](), False)
+        return UmapOutput(OM_EUCLIDEAN, Float32(0.0), List[Float32]())
+
+    def even(mut self, n_components: Int):
+        """mahalanobis' matrix V as its symmetric part (V + V') / 2: e' V e is the same number, and its gradient in e is
+        (V + V') e / (2 d), which the layout then reads as one product. A symmetric matrix is left as it is. Once per
+        request, on the host of both columns."""
+        if self.code != OM_MAHALANOBIS:
+            return
+        for i in range(n_components):  # small-loop(the metric's own values, at most 32 x 32)
+            for j in range(i):
+                var mean = Float32(0.5 * (Float64(self.values[i * n_components + j])
+                                          + Float64(self.values[j * n_components + i])))
+                self.values[i * n_components + j] = mean
+                self.values[j * n_components + i] = mean
 
     def root(self) -> Float32:
         """1 / p, the exponent of a minkowski sum (0 for a metric without p). Once per layout, on the host."""

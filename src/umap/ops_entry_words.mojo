@@ -98,16 +98,14 @@ def umap_fit_dens_words(a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr, config:
 
 def _metric_words(mut config: UMAPParams, p: UmapWordPtr, np: Int, at: Int, f: UmapFloatPtr, f_at: Int) raises:
     """THE METRIC WORDS (umap/neighbors_entry_table_umap.mojo) at p[at .. np - 1] and f[f_at] into `config`, the
-    output metric checked (`UmapOutput.check`); the target's metric is tested with its graph's parameters. Once per
-    request."""
-    var rescale = p[unsafe_offset=at + 2]
-    if rescale != 0 and rescale != 1:
-        raise Error("umap ops: malformed metric words")
+    output metric checked (`UmapOutput.check`) and its matrix evened (`UmapOutput.even`); the target's metric is
+    tested with its graph's parameters. Once per request."""
     var values = List[Float32](capacity=np - at - UMAP_FIT_METRIC_INTS)
     for k in range(at + UMAP_FIT_METRIC_INTS, np):  # small-loop(the metric's own values, once per request)
         values.append(Float32(bitcast[DType.float64](Int64(p[unsafe_offset=k]))))
-    config.output = UmapOutput(p[unsafe_offset=at], Float32(f[unsafe_offset=f_at]), values^, rescale != 0)
+    config.output = UmapOutput(p[unsafe_offset=at], Float32(f[unsafe_offset=f_at]), values^)
     config.output.check(config.n_components)
+    config.output.even(config.n_components)
     config.target_metric = p[unsafe_offset=at + 1]
     config.target_arg = Float32(f[unsafe_offset=f_at + 1])
 

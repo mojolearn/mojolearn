@@ -4,7 +4,7 @@
 # SHIPS: compiled into the CPU column's UMAP operations (umap/ops_entry_host.mojo); product, not only a check.
 """UMAP's LAYOUT AND TRANSFORM UNDER A NON-EUCLIDEAN OUTPUT METRIC ON THE CPU COLUMN: the twin of
 umap/output_metric_device.mojo. Every numerical step is a cell of umap/output_metric_cells.mojo, the ONE body the
-device's kernels call, run over the same words with the vertices, rows or coordinates of a pass split across the host's
+device's kernels call, run over the same words with the vertices or rows of a pass split across the host's
 cores in contiguous tasks (x_ann/host/ann_host_cells.mojo, the grain rule every host pass of UMAP takes). A vertex
 writes its own row and reads the snapshot, and a transform's row its own, so the tasks' order moves nothing.
 
@@ -16,9 +16,7 @@ type. Every list a pointer reads is named after the pass that reads it."""
 from checks.numerics import ftz
 from core.host_predict_threads import host_list_ptr, host_list_ptr_u32
 from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks
-from umap.output_metric_cells import (
-    OM_F32P, OM_U32P, om_epoch_vertex, om_order, om_ordered, om_refine_row, om_rescaled,
-)
+from umap.output_metric_cells import OM_F32P, OM_U32P, om_epoch_vertex, om_refine_row
 from umap.output_metric_words import OM_COUNT, OM_MAHALANOBIS, UmapOutput
 from umap.transform_rows import TR_FLAGS, TR_OK, TR_U64P, tr_alpha, tr_raise, tr_row_refine_prep
 
@@ -45,48 +43,6 @@ def _cost(output: UmapOutput, width: Int) -> Int:
     """Scalar operations of one distance with its gradient and factors, for the tasks' grain: some forty a coordinate
     through the software quotients, roots and powers (a squared width for mahalanobis), and the two powers."""
     return 200 + 40 * (width * width if output.code == OM_MAHALANOBIS else width)
-
-
-def _rescale(mut start: List[Float32], width: Int):
-    """The start laid into [0, 10] a column (the device's two launches): each column's least and greatest over the
-    tasks' own, then the coordinates. An integer minimum and maximum: any split gives the same words."""
-    var n = len(start) // width
-    var tasks = ann_task_count(n, 4 * width)
-    var span = List[Int32](capacity=2 * width * tasks)
-    for _ in range(tasks):  # small-loop(two words a task and column)
-        for _ in range(width):
-            span.append(Int32(0x7FFFFFFF))
-        for _ in range(width):
-            span.append(Int32(-2147483648))
-    var p = _words_f(start)
-    var sp = span.unsafe_ptr()
-
-    def spans(t: Int) {imm}:
-        var rows = ann_span(t, tasks, n)
-        var at = 2 * width * t
-        for i in range(rows[0], rows[1]):  # this task's rows
-            for c in range(width):
-                var word = om_order(p.unsafe_load(i * width + c))
-                sp.unsafe_store(at + c, min(sp.unsafe_load(at + c), word))
-                sp.unsafe_store(at + width + c, max(sp.unsafe_load(at + width + c), word))
-
-    ann_tasks(spans, tasks)
-    for t in range(1, tasks):  # small-loop(two words a task and column)
-        for c in range(width):
-            span[c] = min(span[c], span[2 * width * t + c])
-            span[width + c] = max(span[width + c], span[2 * width * t + width + c])
-
-    def lays(t: Int) {imm}:
-        var rows = ann_span(t, tasks, n)
-        for i in range(rows[0], rows[1]):  # this task's rows
-            for c in range(width):
-                p.unsafe_store(i * width + c, om_rescaled(p.unsafe_load(i * width + c),
-                                                          om_ordered(sp.unsafe_load(c)),
-                                                          om_ordered(sp.unsafe_load(width + c))))
-
-    ann_tasks(lays, tasks)
-    _ = len(span)  # read through its address above
-    _ = len(start)
 
 
 def _epochs[METRIC: Int](first: OM_F32P, second: OM_F32P, offsets: OM_U32P, tails: OM_U32P, scaled: OM_F32P,
@@ -127,8 +83,6 @@ def host_om_layout(
     var first = List[Float32](capacity=len(initial))
     for i in range(len(initial)):  # native data loop (the start's flush, as the euclidean layout's)
         first.append(ftz(initial[i]))
-    if output.rescale:
-        _rescale(first, width)
     var second = List[Float32](length=len(initial), fill=Float32(0.0))
     var vals = output.values.copy()
     if len(vals) == 0:

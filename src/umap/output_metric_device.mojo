@@ -6,9 +6,9 @@ umap/output_metric_cells.mojo (the one body the CPU column also runs, umap/host/
 transform whose `output_metric` is not euclidean reaches this file; every other runs the launches it ran.
 
 WHAT RUNS WHERE. The graph's validation and compaction and the start's test are the euclidean layout's
-(umap/optimizer_identical_device.mojo `umap_sparse_graph_to_device`); then the start's rescale (two launches: each
-column's least and greatest as order-free integer atomics, the coordinates laid into [0, 10]) and one launch an epoch,
-queued in order; the embedding comes home once. Nothing is read between epochs. The metric's code chooses the kernel
+(umap/optimizer_identical_device.mojo `umap_sparse_graph_to_device`); then one launch an epoch,
+queued in order; the embedding comes home once. Nothing is read between epochs. The start is taken as handed: every
+start of a fit is laid into [0, 10] where it is made (umap/mani_umap_init_run.mojo THE ONE RULE OF EVERY START). The metric's code chooses the kernel
 once, before the first launch (`comptime for` over the codes): one compiled kernel a metric, no test of it on the
 device.
 
@@ -19,19 +19,15 @@ transform's thread does the same over its row's k neighbours.
 LIFETIMES. Every buffer is a local of the function that launches over it, or its caller's for the call, and is named
 after the wait that ends its last launch. UNSAFE OPERATIONS: `_dp`, a held buffer as a launch's pointer argument
 (moved here from umap/densmap_device.mojo, which imports it back)."""
-from std.atomic import Atomic
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.launch_words import launch_tid as _tid
 from umap.optimizer_identical_device import (
     UMAP_IDENTICAL_OPT_TPB, _uc_upload_initial, umap_embedding_home, umap_sparse_graph_to_device,
 )
-from umap.output_metric_cells import (
-    OM_F32P, OM_U32P, om_epoch_vertex, om_order, om_ordered, om_refine_row, om_rescaled,
-)
+from umap.output_metric_cells import OM_F32P, OM_U32P, om_epoch_vertex, om_refine_row
 from umap.output_metric_words import OM_COUNT, UmapOutput
 from umap.transform_rows import TR_F32P, TR_OK, TR_U32P, TR_U64P, tr_alpha
 
-comptime _TPB = 256
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
 
 
@@ -45,25 +41,6 @@ def _dp[dt: DType](buf: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyOrigin
 @always_inline
 def _grid(units: Int, per: Int) -> Int:
     return (units + per - 1) // per
-
-
-def om_span_kernel(v: OM_F32P, span: _I32P, count: Int32, width: Int32):
-    """One thread a coordinate: its column's least (span[c]) and greatest (span[width + c]) as `om_order` words."""
-    var i = _tid()
-    if i < Int(count):
-        var c = i % Int(width)
-        var word = om_order(v.unsafe_load(i))
-        _ = Atomic.min(span.unsafe_offset(c), word)
-        _ = Atomic.max(span.unsafe_offset(Int(width) + c), word)
-
-
-def om_rescale_kernel(v: OM_F32P, span: _I32P, count: Int32, width: Int32):
-    """One thread a coordinate: `om_rescaled` in place."""
-    var i = _tid()
-    if i < Int(count):
-        var c = i % Int(width)
-        v.unsafe_store(i, om_rescaled(v.unsafe_load(i), om_ordered(span.unsafe_load(c)),
-                                      om_ordered(span.unsafe_load(Int(width) + c))))
 
 
 def om_epoch_kernel[METRIC: Int](
@@ -141,24 +118,11 @@ def om_layout_epochs(
     seed: UInt64,
     output: UmapOutput,
 ) raises:
-    """THE EPOCHS under `output`'s metric over a graph and a start on the device (`first`; `second` of its size): the
-    start's rescale when asked, then every epoch. After it the embedding is in `first` for an even count of epochs,
-    else in `second` (`umap_embedding_home`). Waits, for the metric's values are this call's."""
+    """THE EPOCHS under `output`'s metric over a graph and a start on the device (`first`; `second` of its size). After
+    it the embedding is in `first` for an even count of epochs, else in `second` (`umap_embedding_home`). Waits, for
+    the metric's values are this call's."""
     var width = n_components
-    var count = n_samples * width
     var vals = _values_up(ctx, output)
-    var span = ctx.enqueue_create_buffer[DType.int32](2 * width)
-    if output.rescale:
-        var least = span.create_sub_buffer[DType.int32](0, width)
-        var greatest = span.create_sub_buffer[DType.int32](width, width)
-        ctx.enqueue_memset(least, Int32(0x7FFFFFFF))
-        ctx.enqueue_memset(greatest, Int32(-2147483648))
-        ctx.enqueue_function[om_span_kernel](_dp(first), _dp(span), Int32(count), Int32(width),
-                                             grid_dim=_grid(count, _TPB), block_dim=_TPB)
-        ctx.enqueue_function[om_rescale_kernel](_dp(first), _dp(span), Int32(count), Int32(width),
-                                                grid_dim=_grid(count, _TPB), block_dim=_TPB)
-        _ = least^
-        _ = greatest^
     var two_b = Float32(2.0) * b
     var push = Float32(2.0) * repulsion * b
     comptime for code in range(1, OM_COUNT):  # the metric's kernel, chosen once a layout
@@ -168,7 +132,6 @@ def om_layout_epochs(
                           output.root(), output.slope(), seed)
     ctx.synchronize()
     _ = vals^
-    _ = span^
 
 
 def om_layout_device(

@@ -142,7 +142,7 @@ from core.member_store import MemberStore
 from umap.neighbors_entry_table_umap import (
     UmapConfigWords, UmapTargetWords, umap_fit_call, umap_fit_ex_call, umap_transform_call,
     UMAP_TAIL_LEGACY, UMAP_TAIL_RATES, UMAP_TAIL_EXTRAS, UMAP_FIT_WORD_COMPONENTS,
-    UMAP_FIT_WORD_IVF, umap_fit_supplied_call, umap_fit_graph_call,
+    UMAP_FIT_WORD_IVF, umap_fit_supplied_call, umap_fit_graph_call, umap_neighbors_graph_call,
 )
 from x_ann.mani_umap_run import (
     umap_check_input, umap_check_neighbors, umap_check_spectral_samples, umap_continuous_target_dims,
@@ -607,7 +607,6 @@ def _config(slot: _SlotPtr, n: Int) -> UmapConfigWords:
         cfg.output_arg = w[MF_OUTPUT_ARG_WORD]
         for k in range(Int(w[MF_OUTPUT_COUNT_WORD])):  # small-loop(the metric's own values, once per fit)
             cfg.output_values.append(w[MF_OUTPUT_VALUES_WORD + k])
-        cfg.output_rescale = Int(w[MF_INIT_WORD]) != MANIFOLD_INIT_ARRAY
     return cfg^
 
 
@@ -653,14 +652,31 @@ def _neighbors_notice(slot: _SlotPtr, n: Int, kept: Int):
         slot[].params[MF_TRUNC_NOTICE_WORD] = 0.0
 
 
+def _start_nearest(call: _CallPtr, address: Int, n: Int, nc: Int) raises -> List[Float32]:
+    """The distance of every row of a given start (n x nc float32 words at `address`) to its nearest other row, 0 for
+    a row that has an equal: the neighbor graph's operation (umap/neighbors_entry_table_umap.mojo UMAP_OP_GRAPH) with
+    one neighbor beside the row itself, on this fit's column and by this fit's own search, so that a fit with
+    neighbors='ivf' makes no all-pairs pass here (equal rows share a list: it finds them too). Once per fit from an
+    array; no other start calls it."""
+    var indptr = List[Int64](length=n + 1, fill=Int64(0))
+    var indices = List[Int32](length=n, fill=Int32(0))
+    var nearest = List[Float32](length=n, fill=Float32(0.0))
+    var search = 1 if ((call[].flags | call[].route.flags) & MANIFOLD_FIT_IVF) != 0 else 0
+    _ = umap_neighbors_graph_call(call[].route.entry.call, address, Int(indptr.unsafe_ptr()),
+        Int(indices.unsafe_ptr()), Int(nearest.unsafe_ptr()), 0, 0, 0, n, nc, 2, search, -1, -1, -1, 1.0, 1.0)
+    _ = len(indptr)  # written through their addresses above
+    _ = len(indices)
+    return nearest^
+
+
 def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int, mut words: List[Float32]) raises -> Int:
     """The door's `_umap_initial` (bindings/mani_umap_native_door.mojo): 0 for
     'spectral'; 'random' / 'pca' run the start on the two x_decomp images
     (`route.second` the 'identical' one, `route.third` the default mode's)
     into `words` (the door's `mk_out2` host copy) and answer its address; an
-    array, after the door's shape refusal and finite test, runs there too:
-    each of its components is rescaled onto [0, 10] (umap-learn's rule;
-    `umap_array_start_run`). `x_word`: the host rows of the fit (pca reads them;
+    array, after the door's shape refusal and finite test, runs there too.
+    Every start ends laid into [0, 10] by component (umap/mani_umap_init_run.mojo
+    THE ONE RULE OF EVERY START). `x_word`: the host rows of the fit (pca reads them;
     a resident fit never runs pca, `_store`).
 
     'multi_component' (lane umap-optin-1): `MF_START_COMPONENTS`, after the
@@ -713,7 +729,9 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
         if code == MANIFOLD_INIT_RANDOM:
             start = umap_random_start_run(run, k, n, nc, seed_word)
         elif code == MANIFOLD_INIT_ARRAY:
-            start = umap_array_start_run(run, k, given, n, nc)
+            var nearest = _start_nearest(call, given, n, nc)
+            start = umap_array_start_run(run, k, given, Int(nearest.unsafe_ptr()), n, nc, seed_word)
+            _ = len(nearest)  # read through its address above
         else:
             var hk = run.image(MImage(call[].route.third, Int(w[MF_INIT_WORD + 9]), Int(w[MF_INIT_WORD + 7]),
                 w[MF_INIT_WORD + 8] != 0.0, -1))
