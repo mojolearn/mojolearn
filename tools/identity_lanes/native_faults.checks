@@ -3052,3 +3052,8 @@ checks/native_tests/w1069a_fold_handed.mojo	core/sabotage/w1069a_fold_pairs_unnu
 # w1069-answers-home: model_selection/msel_search_run.mojo brings every candidate's answers home (GPU columns; no number
 # moves, so the slots are counted). test_search_answers_there FAILS
 checks/native_tests/w1069_search_answers_there.mojo	model_selection/sabotage/w1069_answers_home.patch	# column: gpu
+# w1060-first-branch-keeps-place (audit w1060a): spectral/dpt_branch_words.mojo dpt_branchings (the driver of both columns;
+# manifold.diffusion_pseudotime and DiffusionMap.pseudotime with n_branchings) gives a split group's number to the first
+# tip's branch, not to the one nearest the others. test_three_arms_without_a_shared_cell FAILS. The verify tests' map
+# has an undecided cell, which takes the number itself, so no identity lane sees this line
+checks/native_tests/spectral_dpt_check.mojo	spectral/sabotage/w1060_first_branch_keeps_place.patch

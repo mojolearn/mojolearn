@@ -407,20 +407,13 @@ def imp_linear_unit(u: Int, d: Int, nf: Int, k: Int, x: F32P, missing: Float32, 
 
 
 @always_inline
-def imp_linear_contrib_unit(u: Int, d: Int, nf: Int, k: Int, inter: Bool, x: F32P, missing: Float32,
-                            missing_set: Bool, coef: F32P, base: F32P, dst: F32P):
+def imp_linear_contrib_unit(u: Int, d: Int, nf: Int, k: Int, x: F32P, missing: Float32, missing_set: Bool, coef: F32P,
+                            base: F32P, dst: F32P):
     """The contributions of the linear booster, one cell a unit, in XGBoost's layout: n x k x (nf + 1), feature f's
-    product x[r, f] * weight[f, j] (0 when missing) and, last, the bias plus the base margin; `inter`: n x k x (nf + 1)
-    x (nf + 1), those values on the diagonal and 0 elsewhere, for a linear model has no interaction."""
+    product x[r, f] * weight[f, j] (0 when missing) and, last, the bias plus the base margin."""
     var w = nf + 1
     var c = u % w
     var q = u // w
-    if inter:
-        var row = q % w
-        q = q // w
-        if row != c:
-            dst[unsafe_offset=u] = 0.0
-            return
     var j = q % k
     var r = q // k
     if c == nf:

@@ -31,7 +31,7 @@ from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_marg
 from xtrees.tree_import import flat_forest_load
 from xtrees.tree_import_units import imp_linear_unit, imp_linear_contrib_unit
 from xtrees.tree_import_kinds import (
-    IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, IMP_KIND_CONTRIB, IMP_KIND_INTERACTION, imp_check_range,
+    IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, IMP_KIND_CONTRIB, imp_check_range,
     imp_check_linear,
 )
 
@@ -164,7 +164,7 @@ def import_predict(handle: Int, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind
 
 def _linear_on(mut f: ImportedForest, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind: Int, missing: Float32,
                missing_set: Bool) raises:
-    """A linear booster's margins, outputs or contributions (IMP_KIND_CONTRIB / _INTERACTION: XGBoost's layout), one
+    """A linear booster's margins, outputs or contributions (IMP_KIND_CONTRIB: XGBoost's layout), one
     unit a (row, output) or a cell, split over host tasks."""
     imp_check_linear(f.n_features, n, d, kind)
     if n == 0:
@@ -175,12 +175,10 @@ def _linear_on(mut f: ImportedForest, x_addr: Int, dst_addr: Int, n: Int, d: Int
     var k = f.n_groups
     var coef = f.coef.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var base = f.base.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    if kind == IMP_KIND_CONTRIB or kind == IMP_KIND_INTERACTION:
-        var inter = kind == IMP_KIND_INTERACTION
-        def _cell(u: Int) {imm d, imm nf, imm k, imm inter, imm x, imm missing, imm missing_set, imm coef, imm base,
-                           imm dst}:
-            imp_linear_contrib_unit(u, d, nf, k, inter, x, missing, missing_set, coef, base, dst)
-        _tasks_over(_cell, n * k * (nf + 1) * ((nf + 1) if inter else 1), 1)
+    if kind == IMP_KIND_CONTRIB:
+        def _cell(u: Int) {imm d, imm nf, imm k, imm x, imm missing, imm missing_set, imm coef, imm base, imm dst}:
+            imp_linear_contrib_unit(u, d, nf, k, x, missing, missing_set, coef, base, dst)
+        _tasks_over(_cell, n * k * (nf + 1), 1)
         return
     var to_margin = kind == IMP_KIND_MARGIN or f.objective == IMP_OBJ_IDENTITY
     var scratch = List[Float32](length=1 if to_margin else n * k, fill=0.0)

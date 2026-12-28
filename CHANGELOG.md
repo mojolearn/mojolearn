@@ -7,7 +7,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 ### Imported tree models
 
 - **`ImportedTreeModel` reads XGBoost's linear booster (`gblinear`), models of several targets, one tree a target or
-  `multi_strategy='multi_output_tree'`, and `reg:expectileerror`**; a model whose loss has an output
+  `multi_strategy='multi_output_tree'`, and `reg:expectileerror` of one expectile**; a model whose loss has an output
   transform the file does not describe, a CatBoost loss of the user's own for one, answers its raw scores, leaves and
   contributions and refuses only the transformed answer.
 - **CatBoost's `RMSEWithUncertainty` answers the mean and the variance, and `LogLinQuantile` and `SurvivalAft` their raw
