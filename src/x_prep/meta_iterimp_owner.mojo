@@ -82,6 +82,12 @@ from core.member_abi import (
     MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_I64, MEMBER_ROWS_TOGETHER,
 )
 from core.meta_words import META_BLOCK_NESTED, META_EXPORT_RELEASE
+# audit w1027a: the fit's own imputation in a slot the fit makes (`_fit`, the CAPABILITIES answer)
+from core.member_abi import MEMBER_FIT_OUTPUT_SLOT
+from core.member_device_io import (
+    MemberHandoff, member_slot_asked, member_slot_unmade, member_handoff_put, member_handoff_free,
+)
+from x_prep.prep_x_record import PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT
 from x_prep.iterimp_native_runner import iterimp_words
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: fit_transform's held output (a leaf module)
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GP, MEMBER_FAMILY_XLINEAR
@@ -549,13 +555,23 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     var init = ImputerFit(n, d, 0, mark, missing, Int(w[II_OWNER_STRATEGY]), w[II_OWNER_QSELECT] != 0.0, stats,
                           w[II_OWNER_FILL], w[II_OWNER_KEEP_EMPTY] != 0.0)
     var rng = (UInt64(Int(w[II_OWNER_SEED_HI])) << 32) | UInt64(Int(w[II_OWNER_SEED_LO]))
-    var request = IterImpFit(init^, n, d, mark, missing, stats, w[II_OWNER_WORK] != 0.0, w[II_OWNER_REGION] != 0.0,
+    # THE FIT'S OWN OUTPUT IN A SLOT (audit w1027a; core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT): a carrier whose next
+    # step reads this fit's imputation on the device asks it with a hand-off dst of no slot. The run then keeps the
+    # result in a slot it makes (`MetaIterImpFitBox.kept`), so the result is arena words, never the image's output
+    # region, which goes to the host (`region` False for such a fit: the same stages and the same words, placed in the
+    # arena). Two compares a fit
+    var slotted = call[].fit_output == MEMBER_OP_TRANSFORM and member_slot_asked(call[].dst)
+    var request = IterImpFit(init^, n, d, mark, missing, stats, w[II_OWNER_WORK] != 0.0,
+                             w[II_OWNER_REGION] != 0.0 and not slotted,
                              Int(w[II_OWNER_ORDER]), w[II_OWNER_SKIP] != 0.0, posterior,
                              w[II_OWNER_INDICATOR] != 0.0, Int(w[II_OWNER_MAX_ITER]), Int(w[II_OWNER_NNF]),
                              w[II_OWNER_TOL], rng, _per_bound(slot[].lo, slot[].lo_scalar, d),
                              _per_bound(slot[].hi, slot[].hi_scalar, d))
     # RUN: the kind's FIT on this state's META_ITERIMP state (the door's GIL word: MEMBER_GIL_DOOR on its route)
     var box = MetaIterImpFitBox(request^, member^, has_member, admitted, MEMBER_GIL_DOOR)
+    box.want_slot = slotted
+    var made = MemberHandoff()  # the slot this fit answers; freed below unless it becomes the caller's
+    var handed_over = False
     var run = MemberCall(slot[].inner_plan.route, slot[].inner)
     run.x = call[].x
     run.params = Int(Pointer(to=box))
@@ -626,7 +642,17 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
             swap(slot[].step_classes, box.fit.classes)
             swap(slot[].notices, box.fit.notices)  # the steps' fit notices, in step order (:1040)
         slot[].out_cols = box.out.cols
-        if call[].fit_output == MEMBER_OP_TRANSFORM and not call[].dst.given() and call[].result_sink != 0:
+        if slotted:
+            # audit w1027a: the slot the run left the result in (the built-in ridge's rounds, or the indicator's
+            # program: none of its words is uploaded again); else, for a result that is host words when the fit ends
+            # (a supplied estimator's rounds are host member calls; fewer than two kept features and no indicator: the
+            # initial fill; an image without the range runner), ONE upload, counted as a crossing
+            # (core/member_device_io.mojo `member_handoff_put`, RUC_HANDOFF). Read here, before the ridge's rounds
+            # take `box.out`'s words below
+            swap(made, box.kept)
+            if not made.given() and box.out.rows * box.out.cols > 0:
+                made = member_handoff_put(call[].route, box.out.address(), box.out.rows, box.out.cols)
+        elif call[].fit_output == MEMBER_OP_TRANSFORM and not call[].dst.given() and call[].result_sink != 0:
             # fix-csmoke audit (MEMBER_FIT_OUTPUT_HELD): fit_transform asked with no dst (the width is this fit's
             # kept columns and indicators): the fit's own imputation appended to the caller's result list, the one
             # copy `_write` made into a dst; ONE fit
@@ -657,6 +683,15 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
             _ = len(lent)  # the loan took the steps through this address
         slot[].scalar_words = [Float64(d), Float64(slot[].n_iter), Float64(slot[].n_missing), Float64(slot[].out_cols)]
         slot[].fitted = True
+        if slotted:
+            # audit w1027a (MEMBER_FIT_OUTPUT_SLOT): the slot is the caller's from here (nothing above this line can
+            # raise after it); an output of no word answers no slot and its width
+            var answered = made.view() if made.given() else member_slot_unmade(n)
+            answered.cols = slot[].out_cols
+            answered.stride = slot[].out_cols
+            call[].dst = answered
+            call[].out_cols = slot[].out_cols
+            handed_over = True
     finally:
         var held = box.member.copy()  # a copy: `box.fit` is borrowed mutably beside it (the door's `run_member`)
         iterimp_member_free(held, box.fit)  # nothing when the states became this state's
@@ -664,6 +699,14 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         box.rounds.free()
         if not kept_rounds:
             slot[].rounds = MetaIterImpOut()
+        if not handed_over:
+            # audit w1027a: a fit that raises after its run made a slot frees it itself (MEMBER_FIT_OUTPUT_SLOT); two
+            # tests of empty values for every other fit
+            try:
+                member_handoff_free(box.kept)  # (the run's, when the PACK raised before it was read)
+                member_handoff_free(made)
+            except:
+                pass  # (the fit's own refusal stands; the store keeps the slot)
 
 
 # ---------------------------------------------------------------- TRANSFORM
@@ -1589,7 +1632,17 @@ def _owner(operation: Int, address: Int) raises -> Int:
         # stream on; a supplied estimator that reads its rows together is asked with the transform's rows
         var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         var drawn = held[].words[II_OWNER_POSTERIOR] != 0.0
-        return II_OWNER_CAPABILITIES | (MEMBER_ROWS_TOGETHER if drawn else held[].nested_mask & MEMBER_ROWS_TOGETHER)
+        var mask = II_OWNER_CAPABILITIES | (MEMBER_ROWS_TOGETHER if drawn else held[].nested_mask & MEMBER_ROWS_TOGETHER)
+        # audit w1027a (core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT; KIND-EXACT and ROUTE-EXACT): the built-in ridge's
+        # fit leaves its own imputation in a slot it makes, on the routes whose range runner copies an answer into a
+        # slot (the routes where x_prep/prep_member.mojo's transforms leave a hand-off dst in its slot). Not with a
+        # supplied estimator: its rounds are host member calls, so the result is host words when the fit ends, and a
+        # carrier keeps the host result of MEMBER_FIT_OUTPUT_HELD. A few bit tests per capability question of a state
+        var has = held[].inner_plan.route.flags
+        if (not held[].has_member and (has & PREP_ROUTE_DEV_PUT) != 0 and (has & PREP_ROUTE_RANGES) != 0
+                and (has & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0):
+            mask |= MEMBER_FIT_OUTPUT_SLOT
+        return mask
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0

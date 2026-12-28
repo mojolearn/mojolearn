@@ -277,6 +277,7 @@ from core.admitted_refusals import admitted_finite_wording  # FunctionTransforme
 from core.host_finite_scan import host_all_finite_f32_strided
 from core.seed_u64 import seed_of_word
 from x_prep.x_prep_native_owner_run import XprepRunInput
+from x_prep.x_prep_native_owner_run import xprep_slot_record  # audit w1027a: `_slot_record`'s body, one for two runners
 from x_prep.prep_x_record import (
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_MAXABS_DIRECT, _PUT_WORDS, PrepXHeld, _resident_pinned, _x_record, _gathered_record,
     _enc_arena_words, _execute, _execute_at,
@@ -1785,11 +1786,9 @@ def _region(call: _Call) -> Bool:
 
 def _slot_record(mut inputs: List[XprepRunInput], offset: Int, words: Int, slot: Int):
     """The record of an answer kept in slot `slot` (x_prep/x_prep_native_owner_run.mojo), in its place by offset: the run
-    lists the words between two records as the ones to bring home."""
-    var at = len(inputs)
-    while at > 0 and inputs[at - 1].offset > offset:  # small-loop(a program's few input records)
-        at -= 1
-    inputs.insert(at, XprepRunInput(offset, words, 0, -slot - 2, False, 0, False, 0, 0, 0))
+    lists the words between two records as the ones to bring home. (audit w1027a: the body is
+    x_prep/x_prep_native_owner_run.mojo `xprep_slot_record`, moved there unchanged for the IterativeImputer's runner.)"""
+    xprep_slot_record(inputs, offset, words, slot)
 
 
 def _kept_in_slot(call: _Call, mut inputs: List[XprepRunInput], offset: Int, words: Int) -> Bool:
