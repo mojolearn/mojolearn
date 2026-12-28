@@ -73,7 +73,7 @@ def moe_hidden_epilogue_act_kernel(gu: FP, h: FP, n_ff: Int32, n_cells: Int32, a
 @always_inline
 def _hidden_epilogue[ANY: Bool](gu: FP, h: FP, n_ff: Int32, n_cells: Int32, act: Int):
     """h[slot, f] = mul(ftz(silu(g)), u) (ANY: the activation of code `act`) on the stored (flushed) GEMM words
-    g = gu[slot, f], u = gu[slot, F + f]: `moe_hidden_reg_kernel`'s store."""
+    g = gu[slot, f], u = gu[slot, F + f]: the item's store (sequence/moe.mojo `op_moe_hidden`)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_cells):
         return

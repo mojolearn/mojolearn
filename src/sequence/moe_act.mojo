@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE ACTIVATION OF A MIXTURE-OF-EXPERTS BLOCK (hidden_act), once for its five hidden products (sequence/moe.mojo's
-item and moe_tiled / moe_reg / moe_mma / moe_grouped's kernels) and the gradient's gate.
+item and moe_tiled_fast / moe_reg_fast / moe_mma_fast / moe_grouped's kernels) and the gradient's gate.
 
 Every product has two entries of one body: `ANY` False is 'silu', the fused form as it was (no branch, no word more in
 its loop, no word more among its kernel's arguments: lane w1051), under OP_MOE_HIDDEN / OP_MOEB_DGU; `ANY` True reads

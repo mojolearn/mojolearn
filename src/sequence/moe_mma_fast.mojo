@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# fast-only: imported only inside a fast branch; no identical build reads this file
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The MoE expert products on Apple's simdgroup matrix unit (FAST + Apple,
@@ -7,7 +8,7 @@ lane apple-fast-gap-misc, 2026-10-03). Opt-in candidates, default OFF.
 WHERE THE TIME GOES after REGTILE + DEVGROUP (M3 board, synthetic T 8,192,
 D 1,024, F 2,816, E 8, top-2: 72.7 ms vs torch-eager-bf16 37.7 ms). The
 products are 16,384 pairs x (2F x D + D x F) = 283 GFLOP (fma = 2); the
-register-tiled kernels (sequence/moe_reg.mojo) read 12 (8) threadgroup words
+register-tiled kernels (sequence/moe_reg_fast.mojo) read 12 (8) threadgroup words
 per 32 (16) scalar fmas, about 5 TFLOP/s. The matrix unit takes an 8 x 8 x 8
 fragment product per instruction, its operands loaded per simdgroup.
 
