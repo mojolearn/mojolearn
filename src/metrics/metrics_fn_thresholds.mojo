@@ -492,8 +492,8 @@ def fn_calibration_curve(a: FnWords, q: FnWords) raises -> Int:
         E = plan.input_f64s(lin)
     var K = plan.scratch(n)
     plan.stage(OP_CAL_BIN, n, [Y, POS, n, E, nb, K])
-    # THE grouped reduction (x_metrics/group.mojo): 2 n_bins groups (bin, positive), the scores' sums per group
-    var grouped = plan.group(K, n, 2 * nb, Y, 1, MX_NONE, 1)
+    # THE grouped reduction (x_metrics/sum64.mojo): 2 n_bins groups (bin, positive), the scores' sums per group
+    var grouped = plan.group64(K, n, 2 * nb, Y, MX_NONE)
     var LEN = plan.want(plan.alloc(1), 1, -1, 1)
     var OUT = plan.alloc(4 * nb)
     _ = plan.want(OUT, 2 * nb, LEN, 2)

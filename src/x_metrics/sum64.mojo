@@ -1,21 +1,22 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE GROUPED SUMS THAT COUNT (op `group_sum64`): each group's sum of value x weight in binary64, as scikit-learn's own sums
-are, so a count or a total of whole weights is exact to 2^53. The Float32 `group_sum` (x_metrics/group.mojo), exact to 2^24
-only, stays the fold of the regression and clustering metrics, whose columns are measured values.
+"""THE GROUPED SUMS (op `group_sum64`), one body for every metric: each group's sum of value x weight in binary64, as
+scikit-learn's own sums are, over the D columns of a row-major block. A count or a total of whole weights is exact to 2^53,
+and a sum of measured values (a regression's errors, a cluster's rows, a bin's scores) loses nothing that grows with the
+number of rows: in Float32 the 16,777,217th row of a column of ones is lost.
 
-THE FOLD, one for every caller: PairSum's tree (x_metrics/common.mojo, DEVIATION 6100) over binary64 words. The rows of a group,
-in ascending order, fill leaves of LEAF rows, each added in order from 0.0; full leaves merge pairwise, the older on the left;
-the partial leaf then takes each level's leftover, smallest level first. A function of the group's size alone, so the host and
-every device add in one order. A product of two Float32 words is exact in binary64.
+THE FOLD: PairSum's tree (x_metrics/common.mojo, DEVIATION 6100) over binary64 words. The rows of a group, in ascending
+order, fill leaves of LEAF rows, each added in order from 0.0; full leaves merge pairwise, the older on the left; the partial
+leaf then takes each level's leftover, smallest level first. A function of the group's size alone, so the host and every
+device add in one order. A product of two Float32 words is exact in binary64.
 
 The operations are core/d64_words.mojo's: the double unit on the host, NVIDIA and AMD, correctly rounded integer arithmetic on
-an Apple GPU, one word everywhere. The unit `sum64_unit` runs a caller's stage unplanned; the planner (x_metrics/plan.mojo)
-replaces it by a unit a leaf, one stage a level and a unit a group, the same tree."""
+an Apple GPU (which has no float64), one word everywhere. The unit `sum64_unit` runs a caller's stage unplanned; the planner
+(x_metrics/plan.mojo) replaces it by a unit a leaf and column, one stage a level and a unit a group and column, the same
+tree."""
 from core.d64_words import D64, D64_ZERO, dabs, dadd, dfrom_f32, dfrom_int, dmul
 from x_metrics.common import FP, IP, LEAF, STACK, X_METRICS_HOST_SABOTAGE, ld, ldi, p
-from x_metrics.par import _slot_group
 from x_metrics.tail import ld64, st64
 
 #: 2^-23, binary64: how far the host's negative control moves a leaf.
@@ -32,14 +33,29 @@ def _leaf_add64(leaf: D64, v: D64) -> D64:
 
 
 @always_inline
-def _addend(f: FP, r: Int, V: Int, W: Int) -> D64:
-    """Row r's value x weight (`V`, `W` -1: one; not both)."""
-    if V < 0:
+def _addend(f: FP, r: Int, v_at: Int, W: Int) -> D64:
+    """Row r's value x weight: the value at word `v_at` (-1: one), the weight at W + r (`W` -1: one); not both -1."""
+    if v_at < 0:
         return dfrom_f32(ld(f, W + r))
-    var v = dfrom_f32(ld(f, V + r))
+    var v = dfrom_f32(ld(f, v_at))
     if W < 0:
         return v
     return dmul(v, dfrom_f32(ld(f, W + r)))
+
+
+@always_inline
+def _slot_group(f: FP, OFF: Int, m: Int, u: Int) -> Int:
+    """The group owning slot row u: the largest g < m whose first slot row,
+    OFF[g] // LEAF + g, is <= u (the first rows strictly increase with g)."""
+    var lo = 0
+    var hi = m - 1
+    while lo < hi:
+        var mid = (lo + hi + 1) // 2
+        if ldi(f, OFF + mid) // LEAF + mid <= u:
+            lo = mid
+        else:
+            hi = mid - 1
+    return lo
 
 
 struct PairSum64(Movable):
@@ -84,73 +100,91 @@ struct PairSum64(Movable):
 
 
 def sum64_unit(t: Int, f: FP, q: IP):
-    """The caller's stage, q = [OFF, ORD, V, W, OUT]; t = group: OUT + 2t = the binary64 sum over the group's rows r (OFF, ORD
-    of `group_sort`), ascending, of V[r] x W[r] (either -1: one; both: the group's size)."""
+    """The caller's stage, q = [OFF, ORD, V, VS, W, OUT, D]; t = group * D + column: OUT + 2t = the binary64 sum over the
+    group's rows r (OFF, ORD of `group_sort`), ascending, of V[r * VS + column] x W[r] (either -1: one; both: the group's
+    size)."""
     var OFF = p(q, 0)
     var V = p(q, 2)
-    var W = p(q, 3)
-    var lo = ldi(f, OFF + t)
-    var hi = ldi(f, OFF + t + 1)
+    var VS = p(q, 3)
+    var W = p(q, 4)
+    var D = p(q, 6)
+    var g = t // D
+    var c = t - g * D
+    var lo = ldi(f, OFF + g)
+    var hi = ldi(f, OFF + g + 1)
     if V < 0 and W < 0:
-        st64(f, p(q, 4) + 2 * t, dfrom_int(hi - lo))
+        st64(f, p(q, 5) + 2 * t, dfrom_int(hi - lo))
         return
     var acc = PairSum64()
     for i in range(lo, hi):
-        acc.add(_addend(f, ldi(f, p(q, 1) + i), V, W))
-    st64(f, p(q, 4) + 2 * t, acc.result())
+        var r = ldi(f, p(q, 1) + i)
+        acc.add(_addend(f, r, -1 if V < 0 else V + r * VS + c, W))
+    st64(f, p(q, 5) + 2 * t, acc.result())
 
 
 def sum64_leaf_unit(t: Int, f: FP, q: IP):
-    """q = [OFF, ORD, V, W, S, m]; t = slot: leaf i of group g lies at slot OFF[g] // LEAF + g + i (x_metrics/par.mojo
-    `fold_leaf_unit`'s layout), two words a slot."""
+    """q = [OFF, ORD, V, VS, W, S, D, m]; t = slot (row u = t / D, column c = t % D). Slot row OFF[g] // LEAF + g + i holds
+    leaf i of group g, two words a slot: its rows (ORD order) i * LEAF .. added in order."""
     var OFF = p(q, 0)
     var ORD = p(q, 1)
     var V = p(q, 2)
-    var W = p(q, 3)
-    var g = _slot_group(f, OFF, p(q, 5), t)
+    var VS = p(q, 3)
+    var W = p(q, 4)
+    var D = p(q, 6)
+    var u = t // D
+    var c = t - u * D
+    var g = _slot_group(f, OFF, p(q, 7), u)
     var lo = ldi(f, OFF + g)
     var hi = ldi(f, OFF + g + 1)
-    var i = t - (lo // LEAF + g)
+    var i = u - (lo // LEAF + g)
     var start = lo + i * LEAF
     if i < 0 or start >= hi:
         return
     var leaf = D64_ZERO
     for pos in range(start, min(start + LEAF, hi)):
-        leaf = _leaf_add64(leaf, _addend(f, ldi(f, ORD + pos), V, W))
-    st64(f, p(q, 4) + 2 * t, leaf)
+        var r = ldi(f, ORD + pos)
+        leaf = _leaf_add64(leaf, _addend(f, r, -1 if V < 0 else V + r * VS + c, W))
+    st64(f, p(q, 5) + 2 * t, leaf)
 
 
 def sum64_level_unit(t: Int, f: FP, q: IP):
-    """q = [OFF, S, m, j]; t = slot: `fold_level_unit`'s merge of level j."""
+    """q = [OFF, S, D, m, j]; t = slot. At level j the full leaves of a group form floor(F / 2^j) nodes (node a at leaf
+    a * 2^j); nodes 2b and 2b + 1 merge into node b of level j + 1, the older on the left. An odd last node is PairSum's
+    stack entry of that level and is left in place."""
     var OFF = p(q, 0)
     var S = p(q, 1)
-    var j = p(q, 3)
-    var g = _slot_group(f, OFF, p(q, 2), t)
+    var D = p(q, 2)
+    var j = p(q, 4)
+    var u = t // D
+    var g = _slot_group(f, OFF, p(q, 3), u)
     var lo = ldi(f, OFF + g)
-    var i = t - (lo // LEAF + g)
+    var i = u - (lo // LEAF + g)
     var full = (ldi(f, OFF + g + 1) - lo) // LEAF
     if i < 0 or i >= full:
         return
     var step = 1 << j
     if (i & (2 * step - 1)) != 0 or (i >> j) + 1 >= (full >> j):
         return
-    st64(f, S + 2 * t, dadd(ld64(f, S + 2 * t), ld64(f, S + 2 * (t + step))))
+    st64(f, S + 2 * t, dadd(ld64(f, S + 2 * t), ld64(f, S + 2 * (t + step * D))))
 
 
 def sum64_final_unit(t: Int, f: FP, q: IP):
-    """q = [OFF, S, OUT]; t = group: `PairSum64.result()` from the slots."""
+    """q = [OFF, S, D, OUT]; t = group * D + column: `PairSum64.result()` from the slots."""
     var S = p(q, 1)
-    var lo = ldi(f, p(q, 0) + t)
-    var size = ldi(f, p(q, 0) + t + 1) - lo
+    var D = p(q, 2)
+    var g = t // D
+    var c = t - g * D
+    var lo = ldi(f, p(q, 0) + g)
+    var size = ldi(f, p(q, 0) + g + 1) - lo
     var full = size // LEAF
-    var row0 = lo // LEAF + t
+    var row0 = lo // LEAF + g
     var acc = D64_ZERO
     if size - full * LEAF > 0:
-        acc = ld64(f, S + 2 * (row0 + full))
+        acc = ld64(f, S + 2 * ((row0 + full) * D + c))
     var j = 0
     while (full >> j) > 0:
         var nodes = full >> j
         if (nodes & 1) == 1:
-            acc = dadd(ld64(f, S + 2 * (row0 + ((nodes - 1) << j))), acc)
+            acc = dadd(ld64(f, S + 2 * ((row0 + ((nodes - 1) << j)) * D + c)), acc)
         j += 1
-    st64(f, p(q, 2) + 2 * t, acc)
+    st64(f, p(q, 3) + 2 * t, acc)

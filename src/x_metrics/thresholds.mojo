@@ -13,7 +13,7 @@ ONE BODY: the counts every threshold unit reads are THE curve body of roc_curve 
 x_metrics/ranking.mojo `bin_curve_unit` (the stable descending sort of the scores and the cumulative true and false
 positive counts, binary64 words, at each distinct score; rows of zero weight dropped), planned into its wide stages
 (x_metrics/par.mojo) exactly as for those curves. The bin sums of calibration_curve are THE grouped reduction of
-every counting metric, `group_sort` / `group_sum` (x_metrics/group.mojo, the bincount of the lane); its quantile
+every counting metric, `group_sort` / `group_sum64` (x_metrics/sum64.mojo, the bincount of the lane); its quantile
 edges are THE plain-array quantile body, x_prep/order_quantile.mojo `order_quantile` (numpy's 'linear' method,
 np.percentile's default), over the scores sorted by `col_sort`.
 
@@ -314,7 +314,7 @@ def cal_out_unit(t: Int, f: FP, q: IP):
             continue
         var total = sf64_from_int(hi - lo)
         st64(f, OUT + 2 * m, sf64_div(sf64_from_int(hi - mid), total))
-        var s = sf64_add(w64(f, SUMS + 2 * b), w64(f, SUMS + 2 * b + 1))
+        var s = sf64_add(ld64(f, SUMS + 4 * b), ld64(f, SUMS + 4 * b + 2))
         st64(f, OUT + 2 * NB + 2 * m, sf64_div(s, total))
         m += 1
     sti(f, p(q, 4), m)

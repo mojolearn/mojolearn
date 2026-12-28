@@ -61,15 +61,15 @@ Lane cpu2-l7-metrics S3b (2026-10-04), the ranking averages:
   G0 + t (pairs a < b in ascending order): PS + 2t = (SC_2t + SC_2t+1) / 2,
   PREV + 2t = (count_a + count_b) / n (OFF: the class group_sort table).
 
-cl_epi q[0] = KIND (the clustering tail, from the per-cluster sums the same
-program made; binary64 throughout, products correctly rounded, sums in
+cl_epi q[0] = KIND (the clustering tail, from the per-cluster binary64 sums
+the same program made, two words each: SUMS, GSUM, PER; binary64 throughout, products correctly rounded, sums in
 ascending order):
 - 0 CENT (unit per cluster x column): q = [0, OFF, SUMS, k, d, C32, CB].
   cs = SUMS[t] / count_i; CB + 2t = cs, C32[t] = the Float32 nearest cs.
 - 1 CH_ROW (unit per cluster): q = [1, CB, GSUM, n, d, k, INNER]. INNER + 2i
   = sum over c of (cs_ic - GSUM_c / n)^2.
 - 2 CH_FIN (one unit): q = [2, OFF, INNER, PER, n, k, OUT]. extra = sum_i
-  count_i * INNER_i, intra = sum_i PER_i (Float32 row-distance sums); OUT =
+  count_i * INNER_i, intra = sum_i PER_i (the row-distance sums); OUT =
   1 when intra is 0, else extra * (n - k) / (intra * (k - 1)).
 - 3 DB_DIST (unit per cluster pair i*k + j): q = [3, CB, k, d, DIST]. DIST +
   2t = sqrt(sum over c of (cs_ic - cs_jc)^2).
@@ -368,7 +368,7 @@ def _cl_cent(t: Int, f: FP, q: IP):
     if t >= k * d:
         return
     var i = t // d
-    var cs = sf64_div(f32_64(f, p(q, 2) + t), sf64_from_int(cnt_at(f, p(q, 1), i)))
+    var cs = sf64_div(ld64(f, p(q, 2) + 2 * t),sf64_from_int(cnt_at(f, p(q, 1), i)))
     st64(f, p(q, 6) + 2 * t, cs)
     st(f, p(q, 5) + t, sf64_to_f32(cs))
 
@@ -382,7 +382,7 @@ def _cl_ch_row(t: Int, f: FP, q: IP):
     var nn = sf64_from_int(p(q, 3))
     var s = SF64_ZERO
     for c in range(d):
-        s = sf64_add(s, _sqdiff(ld64(f, CB + 2 * c), sf64_div(f32_64(f, G + c), nn)))
+        s = sf64_add(s, _sqdiff(ld64(f, CB + 2 * c), sf64_div(ld64(f, G + 2 * c), nn)))
     st64(f, p(q, 6) + 2 * t, s)
 
 
@@ -396,7 +396,7 @@ def _cl_ch_fin(f: FP, q: IP):
     var intra = SF64_ZERO
     for i in range(k):
         extra = sf64_add(extra, sf64_mul(sf64_from_int(cnt_at(f, off, i)), ld64(f, INNER + 2 * i)))
-        intra = sf64_add(intra, f32_64(f, PER + i))
+        intra = sf64_add(intra, ld64(f, PER + 2 * i))
     if is0(intra):
         st64(f, p(q, 6), SF64_ONE)
         return
@@ -426,7 +426,7 @@ def _cl_db_fin(f: FP, q: IP):
     var out = p(q, 5)
     var all_i = True
     for i in range(k):
-        var intra = sf64_div(f32_64(f, PER + i), sf64_from_int(cnt_at(f, off, i)))
+        var intra = sf64_div(ld64(f, PER + 2 * i),sf64_from_int(cnt_at(f, off, i)))
         if not _le_tiny(intra, TINY8):
             all_i = False
     var all_d = True
@@ -438,10 +438,10 @@ def _cl_db_fin(f: FP, q: IP):
         return
     var s = SF64_ZERO
     for i in range(k):
-        var ii = sf64_div(f32_64(f, PER + i), sf64_from_int(cnt_at(f, off, i)))
+        var ii = sf64_div(ld64(f, PER + 2 * i),sf64_from_int(cnt_at(f, off, i)))
         var best = SF64_INF | SF64_SIGN
         for j in range(k):
-            var ij = sf64_div(f32_64(f, PER + j), sf64_from_int(cnt_at(f, off, j)))
+            var ij = sf64_div(ld64(f, PER + 2 * j),sf64_from_int(cnt_at(f, off, j)))
             var dd = ld64(f, DIST + 2 * (i * k + j))
             var den = SF64_INF if is0(dd) else dd
             var v = sf64_div(sf64_add(ii, ij), den)

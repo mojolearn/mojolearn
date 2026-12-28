@@ -4,14 +4,23 @@
 """Regression units: per-element loss terms (scikit-learn 1.9
 `sklearn/metrics/_regression.py`), a per-column stable sort, the weighted
 percentile (`sklearn/utils/stats.py::_weighted_percentile`) and a column
-maximum. The per-column (weighted) means of the terms are x_metrics/group.mojo's
-`group_sum_unit` over one group; the ratios are the Python epilogue.
+maximum. A term is a Float32, rounded once from the two Float32 words it
+reads; the per-column (weighted) sums of the terms are x_metrics/sum64.mojo's,
+in binary64, and the ratios x_metrics/reg_epi.mojo's.
 """
 from std.memory import bitcast
-from x_metrics.common import FP, IP, p, ld, st, ldi, sti, key, fadd
+from core.d64_words import D64_ONE, D64_ZERO, dadd, ddiv, dfrom_f32, dle, dlt, dmul, dsub
+from x_metrics.common import FP, IP, p, ld, st, ldi, sti, key
+from x_metrics.tail import is0, ld64, st64
 from checks.numerics import (
     ftz, identical_mul, identical_div, identical_log, identical_log1p, identical_pow,
 )
+
+#: The percentile's binary64 constants: 100, the smallest normal number, and Float32's epsilon 2^-23 (scikit-learn compares
+#: the fraction above the rank with the epsilon of the values' type).
+comptime _HUNDRED = UInt64(0x4059000000000000)
+comptime _LEAST_NORMAL = UInt64(0x0010000000000000)
+comptime _EPS32 = UInt64(0x3E80000000000000)
 
 comptime TERM_SQ = 0          # (y - p)^2
 comptime TERM_ABS = 1         # |y - p|
@@ -145,28 +154,21 @@ def _sift(f: FP, V: Int, D: Int, c: Int, O: Int, start: Int, n: Int):
 def wpercentile_unit(t: Int, f: FP, q: IP):
     """q = [V, n, D, ORD, W, R, avg, OUT, CDF]; t = column. scikit-learn 1.9
     `_weighted_percentile(array, sample_weight, percentile_rank, average)`
-    over ORD's sorted column: the weight CDF is a SEQUENTIAL ascending Float32
-    prefix (DEVIATION 6107; unit weights count exactly), the rank R is in
-    percent. Where scikit-learn nudges a zero rank with `nextafter` to the
-    smallest SUBNORMAL, this nudges to the smallest NORMAL (a subnormal is
-    flushed to zero by DEVIATION 6104); both select the first positive-weight
-    row. OUT[t] is written; an all-zero weight column writes the flag -1 at
-    CDF[t*n] for the caller to answer NaN by name."""
-    var V = p(q, 0)
+    over ORD's sorted column: the weight CDF is a SEQUENTIAL ascending binary64
+    prefix, two words a row at CDF + 2 (t*n + i) (DEVIATION 6107; unit weights
+    count exactly, whatever the number of rows), the rank R is in percent.
+    Where scikit-learn nudges a zero rank with `nextafter` to the smallest
+    subnormal, this nudges to the smallest normal binary64; both select the
+    first positive-weight row. OUT[t] is written; an all-zero weight column
+    writes the flag -1 at CDF[2*t*n] for the caller to answer NaN by name."""
     var n = p(q, 1)
-    var D = p(q, 2)
     var O = p(q, 3) + t * n
     var W = p(q, 4)
-    var rank = ld(f, p(q, 5))
-    var avg = p(q, 6)
-    var OUT = p(q, 7)
-    var C = p(q, 8) + t * n
-    var acc = Float32(0)
+    var C = p(q, 8) + 2 * t * n
+    var acc = D64_ZERO
     for i in range(n):
-        var r = ldi(f, O + i)
-        var w = Float32(1) if W < 0 else ld(f, W + r)
-        acc = fadd(acc, w)
-        st(f, C + i, acc)
+        acc = dadd(acc, D64_ONE if W < 0 else dfrom_f32(ld(f, W + ldi(f, O + i))))
+        st64(f, C + 2 * i, acc)
     wpct_select(t, f, q)
 
 
@@ -179,24 +181,24 @@ def wpct_select(t: Int, f: FP, q: IP):
     var D = p(q, 2)
     var O = p(q, 3) + t * n
     var W = p(q, 4)
-    var rank = ld(f, p(q, 5))
+    var rank = dfrom_f32(ld(f, p(q, 5)))
     var avg = p(q, 6)
     var OUT = p(q, 7)
-    var C = p(q, 8) + t * n
-    var total = ld(f, C + n - 1)
-    if total == Float32(0):
+    var C = p(q, 8) + 2 * t * n
+    var total = ld64(f, C + 2 * (n - 1))
+    if is0(total):
         st(f, OUT + t, Float32(0))
         sti(f, C, -1)
         return
-    var adj = identical_mul(identical_div(rank, Float32(100)), total)
-    if adj == Float32(0):
-        adj = Float32(1.1754943508222875e-38)
+    var adj = dmul(ddiv(rank, _HUNDRED), total)
+    if is0(adj):
+        adj = _LEAST_NORMAL
     # searchsorted(cdf, adj, side='left'): the first i with cdf[i] >= adj
     var lo = 0
     var hi = n
     while lo < hi:
         var mid = (lo + hi) // 2
-        if ld(f, C + mid) < adj:
+        if dlt(ld64(f, C + 2 * mid), adj):
             lo = mid + 1
         else:
             hi = mid
@@ -207,8 +209,7 @@ def wpct_select(t: Int, f: FP, q: IP):
     if avg == 0:
         st(f, OUT + t, v0)
         return
-    var above = ftz(ld(f, C + idx) - adj)
-    if above > Float32(1.1920929e-07):
+    if dlt(_EPS32, dsub(ld64(f, C + 2 * idx), adj)):
         st(f, OUT + t, v0)
         return
     var nxt = idx + 1 if idx + 1 < max_idx else max_idx
@@ -216,12 +217,12 @@ def wpct_select(t: Int, f: FP, q: IP):
     var w1 = Float32(1) if W < 0 else ld(f, W + r1)
     if w1 == Float32(0):
         # searchsorted(cdf, cdf[idx], side='right'): the first i with cdf[i] > cdf[idx]
-        var cv = ld(f, C + idx)
+        var cv = ld64(f, C + 2 * idx)
         var a = 0
         var b = n
         while a < b:
             var mid = (a + b) // 2
-            if ld(f, C + mid) <= cv:
+            if dle(ld64(f, C + 2 * mid), cv):
                 a = mid + 1
             else:
                 b = mid

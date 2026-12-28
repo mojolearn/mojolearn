@@ -12,12 +12,7 @@ schedule returns THE SAME BITS as the unit it replaces, by construction:
   is unique. Chunk c counts its rows per group, the counts are scanned group
   major (exact integers), and chunk c places its rows in ascending order at
   its own cursor, so a group's rows stay in ascending row order (6102).
-- the fold (`fold_*`, replaces `group_sum_unit`'s PairSum): PairSum's tree is
-  a function of the count alone (DEVIATION 6100): leaves of LEAF added in
-  order, full leaves merged pairwise level by level (the older operand on the
-  left), and the result the partial leaf with the leftover node of each
-  level added smallest level first. One thread per leaf, one stage per level,
-  one thread per (group, column) for the end.
+- the fold of the grouped sums has its own module, x_metrics/sum64.mojo.
 - the sort (`sort_*`, replaces the heapsorts of col_sort, bin_curve and
   permute): every sort of the lane orders a STRICT total order (a key, ties
   by the row index, DEVIATION 6101), so every correct sort gives the same
@@ -26,8 +21,8 @@ schedule returns THE SAME BITS as the unit it replaces, by construction:
   elements of the other run before it (a binary search). The host runs the
   same merge as two-pointer merges of MERGE_SPAN-output spans of each run
   pair, each span started by a co-rank search (the same output).
-- the weighted prefixes (the curve's TP/FP sums in binary64, wpercentile's
-  CDF in Float32) are BLOCKED scans (lane cgr2-metrics-shap, 2026-10-03;
+- the weighted prefixes (the curve's TP/FP sums and wpercentile's CDF, both
+  in binary64) are BLOCKED scans (lane cgr2-metrics-shap, 2026-10-03;
   they were one sequential walk on the host, DEVIATION 6107): chunk c of
   CURVE_CHUNK rows sums its weights in ascending order, the chunk sums
   become exclusive offsets in ascending chunk order, and chunk c rewalks its
@@ -39,12 +34,10 @@ schedule returns THE SAME BITS as the unit it replaces, by construction:
   binary64 chunk sums met in ascending chunk order. The operations are
   core/d64_words.mojo's (the double unit, or integer arithmetic on Apple).
 
-Slots holding keys or row indices are words (`ldu`/`ldi`); the fold's
-partial sums are stored raw, as PairSum keeps them.
+Slots holding keys or row indices are words (`ldu`/`ldi`).
 """
-from x_metrics.common import FP, IP, p, ld, st, ldi, sti, ldu, stu, key, fadd, leaf_add, LEAF
+from x_metrics.common import FP, IP, p, ld, st, ldi, sti, ldu, stu, key
 from x_metrics.tail import ld64, st64, is0
-from checks.numerics import identical_mul
 from checks.fixture_rng import splitmix_pair
 from core.d64_words import D64, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dle, dmul, dsub
 from core.metrics_program_plan import (
@@ -132,113 +125,6 @@ def cs_place_unit(t: Int, f: FP, q: IP):
             var c = ldi(f, a)
             sti(f, ORD + ldi(f, OFF + k) + c, r)
             sti(f, a, c + 1)
-
-
-# ---------------------------------------------------------------------------
-# The fold (group_sum)
-# ---------------------------------------------------------------------------
-
-@always_inline
-def _slot_group(f: FP, OFF: Int, m: Int, u: Int) -> Int:
-    """The group owning slot row u: the largest g < m whose first slot row,
-    OFF[g] // LEAF + g, is <= u (the first rows strictly increase with g)."""
-    var lo = 0
-    var hi = m - 1
-    while lo < hi:
-        var mid = (lo + hi + 1) // 2
-        if ldi(f, OFF + mid) // LEAF + mid <= u:
-            lo = mid
-        else:
-            hi = mid - 1
-    return lo
-
-
-def fold_leaf_unit(t: Int, f: FP, q: IP):
-    """q = [OFF, ORD, V, VS, W, S, D, m]; t = slot (row u = t / D, column
-    c = t % D). Slot row OFF[g] // LEAF + g + i holds leaf i of group g: its
-    rows (ORD order) i*LEAF .. added in order, as PairSum's leaf."""
-    var OFF = p(q, 0)
-    var ORD = p(q, 1)
-    var V = p(q, 2)
-    var VS = p(q, 3)
-    var W = p(q, 4)
-    var S = p(q, 5)
-    var D = p(q, 6)
-    var m = p(q, 7)
-    var u = t // D
-    var c = t - u * D
-    var g = _slot_group(f, OFF, m, u)
-    var lo = ldi(f, OFF + g)
-    var hi = ldi(f, OFF + g + 1)
-    var i = u - (lo // LEAF + g)
-    var start = lo + i * LEAF
-    if i < 0 or start >= hi:
-        return
-    var end = min(start + LEAF, hi)
-    var leaf = Float32(0)
-    for pos in range(start, end):
-        var r = ldi(f, ORD + pos)
-        var v = Float32(1) if V < 0 else ld(f, V + r * VS + c)
-        if W >= 0:
-            v = identical_mul(v, ld(f, W + r))
-        leaf = leaf_add(leaf, v)
-    f.unsafe_store(S + t, leaf)
-
-
-def fold_level_unit(t: Int, f: FP, q: IP):
-    """q = [OFF, S, D, m, j]; t = slot. At level j the full leaves of a group
-    form floor(F / 2^j) nodes (node a at leaf a * 2^j); nodes 2b and 2b+1
-    merge into node b of level j+1, the older on the left. An odd last node
-    is PairSum's stack entry of that level and is left in place."""
-    var OFF = p(q, 0)
-    var S = p(q, 1)
-    var D = p(q, 2)
-    var m = p(q, 3)
-    var j = p(q, 4)
-    var u = t // D
-    var g = _slot_group(f, OFF, m, u)
-    var lo = ldi(f, OFF + g)
-    var hi = ldi(f, OFF + g + 1)
-    var i = u - (lo // LEAF + g)
-    var full = (hi - lo) // LEAF
-    if i < 0 or i >= full:
-        return
-    var step = 1 << j
-    if (i & (2 * step - 1)) != 0:
-        return
-    if (i >> j) + 1 >= (full >> j):
-        return
-    f.unsafe_store(S + t, fadd(f.unsafe_load(S + t), f.unsafe_load(S + t + step * D)))
-
-
-def fold_final_unit(t: Int, f: FP, q: IP):
-    """q = [OFF, S, D, OUT, V, W]; t = group * D + column: PairSum.result():
-    the partial leaf (+0.0 when none), then each level's leftover node,
-    smallest level first, added on the left. Counts (V < 0, W < 0) are exact."""
-    var OFF = p(q, 0)
-    var S = p(q, 1)
-    var D = p(q, 2)
-    var OUT = p(q, 3)
-    var g = t // D
-    var c = t - g * D
-    var lo = ldi(f, OFF + g)
-    var hi = ldi(f, OFF + g + 1)
-    if p(q, 4) < 0 and p(q, 5) < 0:
-        st(f, OUT + t, Float32(hi - lo))
-        return
-    var size = hi - lo
-    var full = size // LEAF
-    var row0 = lo // LEAF + g
-    var acc = Float32(0)
-    if size - full * LEAF > 0:
-        acc = f.unsafe_load(S + (row0 + full) * D + c)
-    var j = 0
-    while (full >> j) > 0:
-        var nodes = full >> j
-        if (nodes & 1) == 1:
-            acc = fadd(f.unsafe_load(S + (row0 + ((nodes - 1) << j)) * D + c), acc)
-        j += 1
-    st(f, OUT + t, acc)
 
 
 # ---------------------------------------------------------------------------
@@ -563,15 +449,8 @@ def curve_emit_unit(t: Int, f: FP, q: IP):
 
 def wpct_gather_unit(t: Int, f: FP, q: IP):
     """q = [n, ORD, W, G]; t = element c*n + i: G[t] = the weight of the row
-    at sorted position i of column c (1 when there are no weights)."""
-    var W = p(q, 2)
-    var r = ldi(f, p(q, 1) + t)
-    f.unsafe_store(p(q, 3) + t, Float32(1) if W < 0 else ld(f, W + r))
-
-
-def copy_unit(t: Int, f: FP, q: IP):
-    """q = [SRC, DST]; t = element: a word copy."""
-    f.unsafe_store(p(q, 1) + t, f.unsafe_load(p(q, 0) + t))
+    at sorted position i of column c."""
+    f.unsafe_store(p(q, 3) + t, ld(f, p(q, 2) + ldi(f, p(q, 1) + t)))
 
 
 # ---------------------------------------------------------------------------
@@ -634,12 +513,11 @@ def cm_final_unit(t: Int, f: FP, q: IP):
 # ---------------------------------------------------------------------------
 # The prefixes in parallel (lane metrics-apple; weighted: cgr2-metrics-shap)
 # ---------------------------------------------------------------------------
-# Without weights the two prefixes are INTEGER counts: the percentile CDF
-# adds 1.0 per row (exact while it stays below 2^24, so its i-th word is
-# Float32(i + 1)), and the curve walk counts positives, negatives and
+# Without weights the two prefixes are INTEGER counts: the percentile CDF's
+# i-th word is i + 1, and the curve walk counts positives, negatives and
 # distinct-score ends in Int, exact in any order. With weights they are
-# BLOCKED scans of one fixed order (Float32 for the CDF, `fadd`; binary64
-# for the curve, `dadd`): chunk sums in ascending row order, exclusive chunk
+# BLOCKED binary64 scans of one fixed order (`dadd`): chunk sums in
+# ascending row order, exclusive chunk
 # offsets in ascending chunk order, each chunk's rows rewalked from its
 # offset. Host and device run these same units, so the words agree on every
 # runner.
@@ -650,52 +528,53 @@ comptime CURVE_REC = 5
 
 
 def wpct_iota_unit(t: Int, f: FP, q: IP):
-    """q = [n, P]; t = element c*n + i: P[t] = Float32(i + 1), the
-    unweighted CDF word (n <= 2^24, the planner's guard)."""
+    """q = [n, P]; t = element c*n + i: P + 2t = i + 1, the unweighted CDF's
+    binary64."""
     var n = p(q, 0)
-    st(f, p(q, 1) + t, Float32(t - (t // n) * n + 1))
+    st64(f, p(q, 1) + 2 * t, dfrom_int(t - (t // n) * n + 1))
 
 
 def wpct_csum_unit(t: Int, f: FP, q: IP):
-    """q = [n, G, S, C, CH]; t = column * C + chunk: S[t] = the chunk's
-    gathered weights G summed in ascending order."""
+    """q = [n, G, S, C, CH]; t = column * C + chunk: S + 2t = the chunk's
+    gathered weights G summed in ascending order, binary64."""
     var n = p(q, 0)
     var C = p(q, 3)
     var CH = p(q, 4)
     var col = t // C
     var c = t - col * C
     var G = p(q, 1) + col * n
-    var acc = Float32(0)
+    var acc = D64_ZERO
     for i in range(c * CH, min(n, c * CH + CH)):
-        acc = fadd(acc, ld(f, G + i))
-    st(f, p(q, 2) + t, acc)
+        acc = dadd(acc, dfrom_f32(ld(f, G + i)))
+    st64(f, p(q, 2) + 2 * t, acc)
 
 
 def wpct_coff_unit(t: Int, f: FP, q: IP):
     """q = [S, C]; t = column: the column's chunk sums become exclusive
     offsets in place, in ascending chunk order."""
-    var S = p(q, 0) + t * p(q, 1)
-    var acc = Float32(0)
+    var S = p(q, 0) + 2 * t * p(q, 1)
+    var acc = D64_ZERO
     for c in range(p(q, 1)):
-        var v = ld(f, S + c)
-        st(f, S + c, acc)
-        acc = fadd(acc, v)
+        var v = ld64(f, S + 2 * c)
+        st64(f, S + 2 * c, acc)
+        acc = dadd(acc, v)
 
 
 def wpct_cfill_unit(t: Int, f: FP, q: IP):
     """q = [n, G, P, S, C, CH]; t = column * C + chunk: P = the blocked
-    CDF of the gathered weights G, the chunk's rows from its offset."""
+    CDF of the gathered weights G, a binary64 a row, the chunk's rows from
+    its offset."""
     var n = p(q, 0)
     var C = p(q, 4)
     var CH = p(q, 5)
     var col = t // C
     var c = t - col * C
     var G = p(q, 1) + col * n
-    var P = p(q, 2) + col * n
-    var acc = ld(f, p(q, 3) + t)
+    var P = p(q, 2) + 2 * col * n
+    var acc = ld64(f, p(q, 3) + 2 * t)
     for i in range(c * CH, min(n, c * CH + CH)):
-        acc = fadd(acc, ld(f, G + i))
-        st(f, P + i, acc)
+        acc = dadd(acc, dfrom_f32(ld(f, G + i)))
+        st64(f, P + 2 * i, acc)
 
 
 @always_inline

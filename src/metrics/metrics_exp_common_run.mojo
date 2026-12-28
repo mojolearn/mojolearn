@@ -278,7 +278,7 @@ def cluster_score_stages(mut plan: MetricProgramPlan, n: Int, d: Int, k: Int, db
     epilogue. The binary64 result slot. Same stages in the same order."""
     var X0 = plan.input(n * d)
     var L = plan.input(n)
-    var g = plan.group(L, n, k, X0, d, MX_NONE, d)
+    var g = plan.group64(L, n, k, X0, d, MX_NONE, d)
     var off = g[0]
     var sums = g[1]
     var C32 = plan.scratch(k * d)
@@ -286,7 +286,7 @@ def cluster_score_stages(mut plan: MetricProgramPlan, n: Int, d: Int, k: Int, db
     plan.stage_op("cl_epi", k * d, [_CLU_CENT, off, sums, k, d, C32, CB])
     var dist = plan.scratch(n)
     plan.stage_op("row_centroid_dist", n, [X0, d, L, C32, dist, 1 if db else 0])
-    var per = plan.group(L, n, k, dist, 1, MX_NONE, 1)[1]
+    var per = plan.group64(L, n, k, dist, MX_NONE)[1]
     var res = plan.want(plan.alloc(2), 2, -1, 1)
     if db:
         var D = plan.scratch(2 * k * k)
@@ -295,7 +295,7 @@ def cluster_score_stages(mut plan: MetricProgramPlan, n: Int, d: Int, k: Int, db
     else:
         var zero = plan.scratch(n)
         plan.stage_op("pair_key", n, [0, 0, zero, 1, 2])
-        var gsum = plan.group(zero, n, 1, X0, d, MX_NONE, d)[1]
+        var gsum = plan.group64(zero, n, 1, X0, d, MX_NONE, d)[1]
         var inner = plan.scratch(2 * k)
         plan.stage_op("cl_epi", k, [_CLU_CH_ROW, CB, gsum, n, d, k, inner])
         plan.stage_op("cl_epi", 1, [_CLU_CH_FIN, off, inner, per, n, k, res])

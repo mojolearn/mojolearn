@@ -147,7 +147,7 @@ def _one_group(mut plan: MetricProgramPlan, mut rows: _Rows) raises:
 def _sum_home(mut plan: MetricProgramPlan, rows: _Rows, values: Int, weights: Int) raises -> Int:
     """The sum over the rows of values[r] x weights[r] (`values` MX_NONE: of the weights alone), a binary64 that comes home."""
     var dst = plan.want(plan.alloc(2), 2, -1, 1)
-    plan.stage_op("group_sum64", 1, [rows.off, rows.order, values, weights, dst])
+    plan.stage_op("group_sum64", 1, [rows.off, rows.order, values, 1, weights, dst, 1])
     return dst
 
 

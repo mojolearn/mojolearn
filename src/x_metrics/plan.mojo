@@ -32,7 +32,7 @@ from x_metrics.contingency import (
 # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P09: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 comptime OP_GROUP_SORT = 0
-comptime OP_GROUP_SUM = 1
+comptime OP_GROUP_SUM = 1  # `group_sum64` (x_metrics/sum64.mojo); 15 .. 17 its schedule
 comptime OP_COL_SORT = 4
 comptime OP_WPERCENTILE = 5
 comptime OP_BIN_CURVE = 7
@@ -57,7 +57,7 @@ comptime OP_WPCT_GATHER = 24
 #: 25 (wpercentile's sequential CDF) is retired: OP_WPCT_CSUM/COFF/CFILL
 comptime OP_WPCT_SELECT = 26
 comptime OP_CURVE_EMIT = 27
-comptime OP_COPY = 28
+#: 28 (a word copy) is retired: the percentile's CDF is written where the caller reads it
 comptime OP_CM_CHUNK = 29
 comptime OP_CM_FINAL = 30
 comptime OP_COL_MAX = 6
@@ -105,8 +105,6 @@ comptime CF_CHUNK = 1024
 comptime FR_CHUNK = 1024
 #: rows per chunk of the unweighted curve counts
 comptime CURVE_CHUNK = 1024
-#: the unweighted CDF is Float32(i + 1) only while it stays exact
-comptime IOTA_EXACT = 1 << 24
 #: ops 55 (cls_epi) .. 62 (cl_epi): the metric tails and scans (x_metrics/cls_epi.mojo,
 #: tail.mojo, cm_epi.mojo, reg_epi.mojo, rank_epi.mojo; lane cpu2-l7-metrics), caller-named
 comptime OP_LAST_TAIL = 62
@@ -123,11 +121,6 @@ comptime OP_STRAT_TAKE = 88
 #: StratifiedKFold's first-seen codes inside the fold program (x_metrics/split.mojo
 #: gather_i32_unit; lane vdf-scope-split)
 comptime OP_GATHER_I32 = 89
-#: the grouped binary64 sums (x_metrics/sum64.mojo): the caller's stage, then the planner's schedule of it
-comptime OP_SUM64 = 108
-comptime OP_SUM64_LEAF = 109
-comptime OP_SUM64_LEVEL = 110
-comptime OP_SUM64_FINAL = 111
 
 
 @always_inline
@@ -138,7 +131,7 @@ def is_user_op(op: Int) -> Bool:
             or op == OP_CURVE_FOLD or op == OP_ONEHOT or op == OP_REP_ROWS or op == OP_PAIR_COLS
             or (op >= OP_CLS_EPI and op <= OP_LAST_TAIL) or op == OP_CURVE_OUT or op == OP_AUC_XY or op == OP_CONT_STATS or op == OP_APPROX_MODE
             or op == OP_GROUP_TAKE or op == OP_TAKE_ROWS64 or op == OP_PERMUTE_DRAWN or op == OP_STRAT_TAKE
-            or op == OP_GATHER_I32 or (op >= OP_THRESHOLDS_FIRST and op <= OP_THRESHOLDS_LAST) or op == OP_SUM64)
+            or op == OP_GATHER_I32 or (op >= OP_THRESHOLDS_FIRST and op <= OP_THRESHOLDS_LAST))
 #: the chunk length the counting sort aims for, and the bound on its
 #: (groups x chunks) count table
 comptime CS_CHUNK = 256
@@ -370,32 +363,17 @@ def plan_program(q: IP, stages: Int, arena_len: Int) raises -> Plan:
                 continue
             var m = total // D
             var NS = (n // LEAF + m + 1) * D
-            if not pl.fits(NS):
+            if not pl.fits(2 * NS):
                 pl.copy_stage(q, s)
                 continue
-            var S = pl.alloc(NS)
+            var S = pl.alloc(2 * NS)  # (a binary64 a slot)
             pl.emit(OP_FOLD_LEAF, NS, [OFF, _a(r, 1), V, _a(r, 3), W, S, D, m])
             var full = n // LEAF
             var j = 0
             while (2 << j) <= full:
                 pl.emit(OP_FOLD_LEVEL, NS, [OFF, S, D, m, j])
                 j += 1
-            pl.emit(OP_FOLD_FINAL, total, [OFF, S, D, _a(r, 5), V, W])
-        elif op == OP_SUM64:
-            # q = [OFF, ORD, V, W, OUT]; total = groups
-            var OFF = _a(r, 0)
-            var n = pl.rows_of(OFF)
-            var NS = n // LEAF + total + 1
-            if n < 0 or (_a(r, 2) < 0 and _a(r, 3) < 0) or not pl.fits(2 * NS):
-                pl.copy_stage(q, s)
-                continue
-            var S = pl.alloc(2 * NS)
-            pl.emit(OP_SUM64_LEAF, NS, [OFF, _a(r, 1), _a(r, 2), _a(r, 3), S, total])
-            var j = 0
-            while (2 << j) <= n // LEAF:
-                pl.emit(OP_SUM64_LEVEL, NS, [OFF, S, total, j])
-                j += 1
-            pl.emit(OP_SUM64_FINAL, total, [OFF, S, _a(r, 4)])
+            pl.emit(OP_FOLD_FINAL, total, [OFF, S, D, _a(r, 5)])
         elif op == OP_COL_SORT:
             var V = _a(r, 0)
             var n = _a(r, 1)
@@ -408,21 +386,21 @@ def plan_program(q: IP, stages: Int, arena_len: Int) raises -> Plan:
         elif op == OP_WPERCENTILE:
             var n = _a(r, 1)
             var WC = (n + CURVE_CHUNK - 1) // CURVE_CHUNK
-            if n <= 0 or not pl.fits(2 * n * total + WC * total):
+            var N = n * total
+            if n <= 0 or not pl.fits(N + 2 * WC * total):
                 pl.copy_stage(q, s)
                 continue
-            var N = n * total
-            var G = pl.alloc(2 * N)
-            pl.emit(OP_WPCT_GATHER, N, [n, _a(r, 3), _a(r, 4), G])
-            if _a(r, 4) < 0 and n <= IOTA_EXACT:
-                pl.emit(OP_WPCT_IOTA, N, [n, G + N])
+            # the CDF, a binary64 a row, straight into the caller's CDF words
+            if _a(r, 4) < 0:
+                pl.emit(OP_WPCT_IOTA, N, [n, _a(r, 8)])
             else:
                 # the blocked weighted CDF (x_metrics/par.mojo wpct_c*)
-                var S = pl.alloc(WC * total)
+                var G = pl.alloc(N)
+                pl.emit(OP_WPCT_GATHER, N, [n, _a(r, 3), _a(r, 4), G])
+                var S = pl.alloc(2 * WC * total)
                 pl.emit(OP_WPCT_CSUM, WC * total, [n, G, S, WC, CURVE_CHUNK])
                 pl.emit(OP_WPCT_COFF, total, [S, WC])
-                pl.emit(OP_WPCT_CFILL, WC * total, [n, G, G + N, S, WC, CURVE_CHUNK])
-            pl.emit(OP_COPY, N, [G + N, _a(r, 8)])
+                pl.emit(OP_WPCT_CFILL, WC * total, [n, G, _a(r, 8), S, WC, CURVE_CHUNK])
             var sel = List[Int]()
             for k in range(9):
                 sel.append(_a(r, k))

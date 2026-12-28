@@ -46,7 +46,7 @@ def metric_opcode(name: String) raises -> Int:
     """The stage id of an x_metrics op name (the former `_OPS`)."""
     if name == "group_sort":
         return 0
-    if name == "group_sum":
+    if name == "group_sum64":
         return 1
     if name == "pair_key":
         return 2
@@ -114,8 +114,6 @@ def metric_opcode(name: String) raises -> Int:
         return 88
     if name == "gather_i32":
         return 89
-    if name == "group_sum64":
-        return 108
     raise Error("KeyError: unknown x_metrics op '" + name + "'")
 
 
@@ -298,29 +296,24 @@ struct MetricProgramPlan(Movable):
             p.stages.append(0)  # the ABI always receives a valid pointer, even for zero stages
         return p^
 
-    def group(mut self, key: Int, n: Int, m: Int, values: Int, vstride: Int, weights: Int,
-              width: Int) raises -> Tuple[Int, Int]:
-        """`_group`: the stable counting sort and the PairSums; (OFF, OUT)."""
-        var off = self.alloc(m + 1)
-        var order = self.scratch(n)
-        var out = self.alloc(m * width)
-        self.stage_op("group_sort", 1, [key, n, m, off, order])
-        if m * width:
-            self.stage_op("group_sum", m * width, [off, order, values, vstride, weights, out, width])
-        return (off, out)
-
     def group64(mut self, key: Int, n: Int, m: Int, values: Int, weights: Int) raises -> Tuple[Int, Int]:
-        """The stable counting sort, then each group's sum of values x weights (either -1: one) in binary64, two words a
-        group: (OFF, OUT). With neither a value nor a weight a sum is the group's size, which OFF holds as integers: no sum
-        is made and OUT is -1."""
+        """`group64` of one column of values."""
+        return self.group64(key, n, m, values, 1, weights, 1)
+
+    def group64(mut self, key: Int, n: Int, m: Int, values: Int, vstride: Int, weights: Int,
+                width: Int) raises -> Tuple[Int, Int]:
+        """The stable counting sort, then each group's sums of values x weights (either -1: one) in binary64 over the
+        `width` columns of a block of rows `vstride` words apart, two words a sum, a group's columns side by side:
+        (OFF, OUT). With neither a value nor a weight a sum is the group's size, which OFF holds as integers: no sum is made
+        and OUT is -1."""
         var off = self.alloc(m + 1)
         var order = self.scratch(n)
         self.stage_op("group_sort", 1, [key, n, m, off, order])
         if values < 0 and weights < 0:
             return (off, -1)
-        var out = self.alloc(2 * m)
-        if m:
-            self.stage_op("group_sum64", m, [off, order, values, weights, out])
+        var out = self.alloc(2 * m * width)
+        if m * width:
+            self.stage_op("group_sum64", m * width, [off, order, values, vstride, weights, out, width])
         return (off, out)
 
     def counts(mut self, off: Int, m: Int) raises -> Int:

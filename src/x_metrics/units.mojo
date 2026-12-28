@@ -4,7 +4,7 @@
 """The op table: op id -> unit. python/mojolearn/_expansion_metrics.py `_OPS`
 carries the same ids; the runners refuse an id outside the table."""
 from x_metrics.common import FP, IP
-from x_metrics.group import sparse_group_offsets_unit, group_sort_unit, group_sum_unit, pair_key_unit
+from x_metrics.group import sparse_group_offsets_unit, group_sort_unit, pair_key_unit
 from x_metrics.ranking import bin_curve_unit, row_metric_unit
 from x_metrics.sum64 import sum64_unit, sum64_leaf_unit, sum64_level_unit, sum64_final_unit
 from x_metrics.cluster import row_centroid_dist_unit
@@ -16,9 +16,8 @@ from x_metrics.split import (
 from x_metrics.regression import reg_pair_unit, reg_term_unit, col_sort_unit, wpercentile_unit, col_max_unit, wpct_select
 from x_metrics.par import (
     cs_hist_unit, cs_scan_rows_unit, cs_scan_groups_unit, cs_place_unit,
-    fold_leaf_unit, fold_level_unit, fold_final_unit,
     sort_key_unit, sort_runs_unit, sort_merge_unit, sort_emit_unit,
-    curve_gather_unit, curve_emit_unit, wpct_gather_unit, copy_unit,
+    curve_gather_unit, curve_emit_unit, wpct_gather_unit,
     cm_chunk_unit, cm_final_unit, wpct_iota_unit, curve_cnt_unit, curve_off_unit, curve_fill_unit,
     curve_keep_unit, fr_scatter_unit, fr_cnt_unit, fr_off_unit, fr_fill_unit,
     ck_cnt_unit, ck_off_unit, ck_fill_unit,
@@ -67,9 +66,9 @@ from x_metrics.thresholds import (
 #: 90 .. 107 (x_metrics/thresholds.mojo; lane w550-a6) are the caller's: confusion_matrix_at_thresholds' arrays
 #: (90), metric_at_thresholds' values (91 .. 101, one op per metric), calibration_curve's quantile edges, bins and
 #: bin ratios (102 .. 105), consensus_score's bicluster sizes and Jaccard coefficients (106, 107).
-#: 108 (group_sum64, x_metrics/sum64.mojo) is the caller's: the grouped sums in binary64; 109 .. 111 its schedule.
-#: 84 (a curve copied from another problem's) is retired: no planner emitted it.
-comptime N_OPS = 112
+#: 1 (group_sum64, x_metrics/sum64.mojo) is the caller's: the grouped sums, in binary64; 15 .. 17 its schedule.
+#: 28 (a word copy) and 84 (a curve copied from another problem's) are retired: no planner emits them.
+comptime N_OPS = 108
 
 
 @always_inline
@@ -77,7 +76,7 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
     comptime if OP == 0:
         group_sort_unit(t, f, q)
     comptime if OP == 1:
-        group_sum_unit(t, f, q)
+        sum64_unit(t, f, q)
     comptime if OP == 2:
         pair_key_unit(t, f, q)
     comptime if OP == 3:
@@ -105,11 +104,11 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
     comptime if OP == 14:
         cs_place_unit(t, f, q)
     comptime if OP == 15:
-        fold_leaf_unit(t, f, q)
+        sum64_leaf_unit(t, f, q)
     comptime if OP == 16:
-        fold_level_unit(t, f, q)
+        sum64_level_unit(t, f, q)
     comptime if OP == 17:
-        fold_final_unit(t, f, q)
+        sum64_final_unit(t, f, q)
     comptime if OP == 18:
         sort_key_unit(t, f, q)
     comptime if OP == 19:
@@ -126,8 +125,6 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
         wpct_select(t, f, q)
     comptime if OP == 27:
         curve_emit_unit(t, f, q)
-    comptime if OP == 28:
-        copy_unit(t, f, q)
     comptime if OP == 29:
         cm_chunk_unit(t, f, q)
     comptime if OP == 30:
@@ -265,11 +262,3 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
         bic_size_unit(t, f, q)
     comptime if OP == 107:
         bic_pair_unit(t, f, q)
-    comptime if OP == 108:
-        sum64_unit(t, f, q)
-    comptime if OP == 109:
-        sum64_leaf_unit(t, f, q)
-    comptime if OP == 110:
-        sum64_level_unit(t, f, q)
-    comptime if OP == 111:
-        sum64_final_unit(t, f, q)
