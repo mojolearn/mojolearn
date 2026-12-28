@@ -1,0 +1,15 @@
+diff --git a/x_neighbors/graph_par.mojo b/x_neighbors/graph_par.mojo
+index a76d0b4145..111a38c30a 100644
+--- a/x_neighbors/graph_par.mojo
++++ b/x_neighbors/graph_par.mojo
+@@ -2830,8 +2830,8 @@ def ph_row_item[DJ: Bool = False](t: Int, g: GA):
+             if prune:
+                 v = ftz(identical_mul(w, w))
+         else:
+-            comptime if not DJ:
+-                v = ftz(identical_mul(w, Float32(0.5)))
++            # SABOTAGE (w1010-ph-directed-jaccard-halved): a one-way edge is halved under directed=True too, both columns
++            v = ftz(identical_mul(w, Float32(0.5)))
+         if v == Float32(0):
+             continue
+         if g.n5 != 0:

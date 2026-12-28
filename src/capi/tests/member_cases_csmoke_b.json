@@ -1139,12 +1139,14 @@
      ]},
 
     {"name": "p3graph_phenograph_jaccard",
-     "fixture": "capi/tests/smoke_p3graph.h:612-621 p3g_phenograph: PhenoGraph(jaccard=False) refused at fit on the two blobs",
+     "fixture": "PhenoGraph(k=3, min_cluster_size=1, jaccard=False) on the two blobs of p3graph_phenograph_louvain (it was refused before lane w1010; the Gaussian kernel weights are judged by hand in core/schema/verify_lanes.d/phenograph_directed_w1010.json): 12 int32 labels and, no neighbor list crossing the blobs, two communities at least",
      "estimator": "PhenoGraph",
-     "construct": [{"param": "jaccard", "kind": "bool", "value": false}],
+     "construct": [{"param": "k", "kind": "int", "value": 3}, {"param": "min_cluster_size", "kind": "int", "value": 1}, {"param": "jaccard", "kind": "bool", "value": false}],
      "calls": [
-       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.0, 0.0, 0.25, 0.625, 0.5, 0.5, 0.75, 0.375, 1.0, 0.25, 1.25, 0.125, 10.0, 10.0, 10.25, 10.625, 10.5, 10.5, 10.75, 10.375, 11.0, 10.25, 11.25, 10.125]}],
-        "refusal": {"text": "ValueError: PhenoGraph: jaccard=False (phenograph's Gaussian kernel weights) is not supported; the edge weights are the Jaccard indices of the neighbor lists"}}
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.0, 0.0, 0.25, 0.625, 0.5, 0.5, 0.75, 0.375, 1.0, 0.25, 1.25, 0.125, 10.0, 10.0, 10.25, 10.625, 10.5, 10.5, 10.75, 10.375, 11.0, 10.25, 11.25, 10.125]}]},
+       {"attribute": "labels_", "expect": [{"shape": [12], "dtype": "I32"}]},
+       {"attribute": "n_communities_", "expect": [{"range": [2, "inf"]}]},
+       {"attribute": "Q_", "expect": [{"finite": true, "dtype": "F64"}]}
      ]},
 
     {"name": "p3hdb_leaf_fit_and_queries",
