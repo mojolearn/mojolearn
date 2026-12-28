@@ -11,7 +11,7 @@ rows or more that its tridiagonal solver refused: the Jacobi reads its convergen
 LIFETIMES. The struct owns every buffer, view and staging buffer its launches read, and a handle on each of the matrix'
 buffers. An operand handed to an entry is a counted handle on one of those. A view made for one copy is named past that
 copy's wait."""
-from max.gpu import block_dim, block_idx, thread_idx
+from core.launch_words import launch_tid as _gid
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from core.device_lent import answer_land, answer_words, device_view, publish_words
 from core.device_zero import enqueue_fill
@@ -36,11 +36,6 @@ from x_decomp.device import DevExec, EighTail
 from x_decomp.eigh_ops import eigh_op_dense, eigh_op_dense_words
 from x_decomp.eigh_tridiag import EighTdScratch
 from x_decomp.lanczos_step import lz_break_word
-
-
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
 def krylov_cell_kernel[CELL: Int, S: Int, T: Int](w: F32Ptr, d: F32Ptr, a: F32Ptr, b: F32Ptr, count: Int64):

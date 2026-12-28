@@ -7,6 +7,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from std.atomic import Atomic
 from x_neighbors.cc_label_bodies import cc_hook_edge, cc_jump_node
 from max.gpu import block_dim, block_idx, thread_idx
+from core.launch_words import launch_tid as _sc_gid
 from std.memory import bitcast
 
 from core.identity_trace import IdentityTrace
@@ -246,11 +247,6 @@ comptime SC_TPB = 256
 
 def _sc_grid(n: Int) -> Int:
     return (n + SC_TPB - 1) // SC_TPB if n > 0 else 1
-
-
-@always_inline
-def _sc_gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
 @always_inline

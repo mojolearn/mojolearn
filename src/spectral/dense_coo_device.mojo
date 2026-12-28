@@ -22,7 +22,7 @@ k smallest (value, column) candidates, never on the order they are visited:
 Compares, integers and the exact values 0, 0.5 and 1: the same bytes as the
 host body (`bindings/_mojolearn_core_host.mojo` keeps it)."""
 from std.atomic import Atomic
-from max.gpu import block_dim, block_idx, thread_idx
+from core.launch_words import launch_tid as _tid
 from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
@@ -33,11 +33,6 @@ comptime _I = MutPointer[Int32, MutAnyOrigin]
 comptime _K = MutPointer[UInt64, MutAnyOrigin]
 comptime _B = MutPointer[UInt8, MutAnyOrigin]
 comptime _TPB = 128
-
-
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
 @always_inline

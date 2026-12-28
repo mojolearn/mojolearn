@@ -54,6 +54,7 @@ from hdbscan.checks.hdbscan_sabotage import mr_scale, mr_max3
 
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, thread_idx
+from core.launch_words import launch_tid as _gid
 from std.memory import bitcast, stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
@@ -505,11 +506,6 @@ comptime SMR_DROPPED: Int32 = 3
 
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
 comptime _F32P = MutPointer[Float32, MutAnyOrigin]
-
-
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
 @always_inline
