@@ -502,15 +502,7 @@ def gemm_nt(
 comptime _GRAM_VIEW_ALIGN_FLOATS = 64
 
 
-def _gcd(a: Int, b: Int) -> Int:
-    """Greatest common divisor of two positive integers (the row quantum of `fast_gram_output_rows`)."""
-    var x = a
-    var y = b
-    while y != 0:  # small-loop(Euclid's steps, a few per Gram call)
-        var r = x % y
-        x = y
-        y = r
-    return x
+from core.gcd import gcd_int as _gcd  # the row quantum of `fast_gram_output_rows`
 
 
 @fieldwise_init

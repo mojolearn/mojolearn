@@ -96,16 +96,12 @@ from svm.impl.svm_parameter import (
     EPSILON_SVR,
     NU_SVC,
     NU_SVR,
-    KERNEL_LINEAR,
-    KERNEL_POLYNOMIAL,
     KERNEL_PRECOMPUTED,
-    KERNEL_RBF,
-    KERNEL_TANH,
-    KernelParams,
     SvmModel,
     SvmParameter,
     check_rung1_scope,
 )
+from svm.impl.svm_parameter import kernel_params_checked as _kernel_params
 
 
 struct SvcFitOutputs(Copyable, Movable):
@@ -145,22 +141,6 @@ struct SvcFitOutputs(Copyable, Movable):
         self.finite_word = Int32(0)
         self.range_word = Int32(0)
         self.gamma = 0.0
-
-
-def _kernel_params(
-    kernel: Int, gamma: Float64, degree: Int = 3, coef0: Float64 = 0.0
-) raises -> KernelParams:
-    """`ML::matrix::KernelParams` for the implemented kernels (LINEAR, RBF,
-    POLYNOMIAL, TANH). `degree` and `coef0` default to their constructor
-    values (3 and 0); POLYNOMIAL reads both, TANH reads coef0."""
-    if kernel != KERNEL_LINEAR and kernel != KERNEL_RBF and kernel != KERNEL_POLYNOMIAL and kernel != KERNEL_TANH and kernel != KERNEL_PRECOMPUTED:
-        raise Error(
-            "svm: kernel=" + String(kernel) + " is not a kernel this solver knows; pass LINEAR ("
-            + String(KERNEL_LINEAR) + "), POLYNOMIAL (" + String(KERNEL_POLYNOMIAL) + "), RBF ("
-            + String(KERNEL_RBF) + "), TANH (" + String(KERNEL_TANH) + ") or PRECOMPUTED ("
-            + String(KERNEL_PRECOMPUTED) + ")"
-        )
-    return KernelParams(kernel, degree, gamma, coef0)
 
 
 def svc_fit_host(

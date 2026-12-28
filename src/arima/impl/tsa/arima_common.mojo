@@ -114,6 +114,19 @@ struct ARIMAOrder(Copyable, Movable, ImplicitlyCopyable):
         return ARIMAOrder(self.p, 0, self.q, self.P, 0, self.Q, self.s, self.k, self.n_exog)
 
 
+def refuse_batch_shape(batch_size: Int, n_obs: Int, who: String) raises:
+    """The two things only an entry can see, on both columns (once a call). A
+    null address is refused before it reaches here."""
+    if batch_size < 1:
+        raise Error(
+            who + ": batch_size must be >= 1 (batch_size=" + String(batch_size) + ")"
+        )
+    if n_obs < 2:
+        raise Error(
+            who + ": n_obs must be at least 2 (n_obs=" + String(n_obs) + ")"
+        )
+
+
 def validate_order(order: ARIMAOrder) raises:
     """`arima.pyx:306-324`'s checks, raised by name, plus this lane's own
     refusals (each named for its UNIMPLEMENTED row)."""
