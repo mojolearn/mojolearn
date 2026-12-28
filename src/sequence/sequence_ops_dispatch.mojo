@@ -13,7 +13,7 @@
 #   SEQ_LAYER_NORM    aa [x, weight or 0, bias or 0, y out, dy or 0, dx out,
 #                         dweight out, dbias out]
 #                     pp [M, D, has weight, has bias, backward(, keep stats)]
-#                     ff [eps]                 (sequence/ops_impl.mojo layer_norm_impl)
+#                     ff [eps]                 (sequence/layer_ops_impl.mojo layer_norm_impl)
 #   SEQ_MOE_FORWARD   aa [x, router, gate_up, down, y, logits, selected, weights]
 #                     pp [T, D, F, E, k, renormalise(, resident weight handle)]
 #                     (moe_forward_impl; a seventh word > 0 is a device-only
@@ -24,10 +24,11 @@
 from core.native_descriptor_call import native_descriptor_words
 from autograd.route_ops import moe_backward_addrs
 from sequence.exec_trait import Exec
-from sequence.ops_impl import layer_norm_impl, moe_forward_impl
+from sequence.layer_ops_impl import layer_norm_impl, moe_forward_impl  # audit w981a: no fit is read here
 from sequence.neural_model_ops import SEQ_CROSS_ENTROPY
 from autograd.ce_classes_call import ce_classes_descriptor
-from sequence.neural_model_dispatch import (
+# the operation codes from their leaf (audit w981a: sequence/neural_model_dispatch.mojo passes them on beside the fits)
+from sequence.neural_model_ops import (
     SEQ_LAYER_NORM, SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD, SEQ_TENSOR_ALLOC, SEQ_TENSOR_COPY,
     SEQ_LAYER_NORM_DEV, SEQ_LAYER_NORM_DEV_ALLOC, SEQ_MOE_FORWARD_DEV, SEQ_MOE_FORWARD_DEV_ALLOC,
     SEQ_MOE_WEIGHTS_PUT, SEQ_MOE_WEIGHTS_FREE,

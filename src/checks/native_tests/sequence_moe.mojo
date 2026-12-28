@@ -7,7 +7,7 @@ python/mojolearn/tests/test_x_sequence_moe.py `test_forward_and_ties`).
 
 Fixture 0: 20 tokens of width 8, 4 experts of intermediate 12, top 2,
 renormalised, the router scaled by 30 so the routing is sharp. The output
-of `sequence/ops_impl.mojo::moe_forward_impl` must equal, within atol 2e-5,
+of `sequence/layer_ops_impl.mojo::moe_forward_impl` must equal, within atol 2e-5,
 sum over the top-2 experts (softmax order, ties to the lower index) of
 w_e * down_e (silu(g) * u), [g; u] = gate_up_e x, w the renormalised
 probabilities, all in float64. Fixture 1: 3 experts, top 1, a zero router
@@ -19,7 +19,7 @@ block's seeded constructor; its reference never depended on either).
 from std.math import exp, sqrt
 from core.host_parallel import host_parallelize
 from sequence.exec import Exec, HostExec
-from sequence.ops_impl import moe_forward_impl
+from sequence.layer_ops_impl import moe_forward_impl
 from checks.native_tests.sequence_port_common import allclose, u01, normal
 from sequence.exec_device import DeviceExec
 from std.testing import TestSuite

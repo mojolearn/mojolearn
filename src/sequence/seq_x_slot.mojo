@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""An X held in the image's member store, read in place by a fit or predict of the sequence model table (audit w981a,
+2026-12-28: moved unchanged out of sequence/model_device_dispatch.mojo, so that the operand formats' tables
+(sequence/operand_model_device_body.mojo) and the fits' table (sequence/fits_device_dispatch.mojo) read it without a
+Sequential's engine). No state: the store is sequence/seq_member_store.mojo's named slot."""
+from sequence.neural_model_dispatch import NeuralModelRequest
+from sequence.neural_model_ops import RNN_FIT, RNN_PREDICT, CNN_FIT, CNN_PREDICT
+from sequence.seq_member_store import seq_member_store_ptr
+
+
+def seq_x_slot_resolve(op: Int, mut r: NeuralModelRequest) raises:
+    """Lane vdf-scope-neural: an MLP_FIT / MLP_PREDICT whose X word is
+    `-(slot + 1)` reads slot `slot` of the image's member store
+    (sequence/seq_member_store.mojo) in place: the word becomes the slot's
+    device address (checked to hold the N x D words the options name) and
+    `r.x_device` is set. Any other X word is left as it is."""
+    if len(r.addresses) == 0 or r.addresses[0] >= 0:
+        return
+    # MLP: ip = [N, D, ...]; RNN: ip = [cell, D, H, L, O, task, N, T, ...];
+    # CNN_FIT (lane vdf-scope-neural2): ip = [n, C, H, W, ...]; CNN_PREDICT:
+    # ip = [token, kind, sid, n, codes, chunk, row] (the seventh word only
+    # with a device-store X).
+    var words = 0
+    if op == CNN_FIT:
+        if len(r.options) < 4:
+            raise Error("native CNN: a device-store X needs the row and image words")
+        words = r.options[0] * r.options[1] * r.options[2] * r.options[3]
+    elif op == CNN_PREDICT:
+        if len(r.options) != 7:
+            raise Error("native CNN: a device-store X needs the row width word")
+        words = r.options[3] * r.options[6]
+    elif op == RNN_FIT or op == RNN_PREDICT:
+        if len(r.options) < 8:
+            raise Error("native model: a device-store X needs the row, step and feature words")
+        words = r.options[6] * r.options[7] * r.options[1]
+    else:
+        if len(r.options) < 2:
+            raise Error("native model: a device-store X needs the row and column words")
+        words = r.options[0] * r.options[1]
+    r.addresses[0] = seq_member_store_ptr(-r.addresses[0] - 1, words)
+    r.x_device = True

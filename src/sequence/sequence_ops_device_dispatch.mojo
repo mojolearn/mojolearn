@@ -51,7 +51,7 @@ from core.native_descriptor_call import native_descriptor_words
 from autograd.arg_words import fptr_word
 from autograd.route_ops import moe_backward_addrs, moe_backward_io
 from sequence.exec_device import DeviceExec
-from sequence.ops_impl import moe_forward_run_impl
+from sequence.layer_ops_impl import moe_forward_run_impl
 from sequence.seq_tensor import seq_tensor_alloc, seq_tensor_free, seq_tensor_upload, seq_tensor_download, seq_tensor_copy, seq_tensor_ptr
 from sequence.sequence_seq_tensor_run import seq_tensor_alloc_slots, seq_tensor_free_made
 from sequence.layernorm_dev import layer_norm_dev
@@ -59,7 +59,7 @@ from sequence.moe_dev import moe_forward_dev
 from sequence.moe_weights import moe_weights_put, moe_weights_ptrs, moe_weights_free
 from sequence.sequence_ops_dispatch import sequence_ops_execute, sequence_ops_floats
 from sequence.neural_model_ops import SEQ_CROSS_ENTROPY
-from sequence.neural_model_dispatch import (
+from sequence.neural_model_ops import (  # the leaf (audit w981a): no fit is read here
     SEQ_LAYER_NORM, SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD, SEQ_TENSOR_ALLOC, SEQ_TENSOR_FREE,
     SEQ_TENSOR_UPLOAD, SEQ_TENSOR_DOWNLOAD, SEQ_TENSOR_COPY, SEQ_LAYER_NORM_DEV,
     SEQ_LAYER_NORM_DEV_ALLOC, SEQ_MOE_FORWARD_DEV, SEQ_MOE_FORWARD_DEV_ALLOC,
