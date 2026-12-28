@@ -33,7 +33,6 @@ FAIL-PROOF (lane mf-del5b): in `_fit_rfe` drop `plan.hops = slot[].rfe_hops.copy
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require, fixture_f32, fixture_i32
-from checks.native_tests.prep_cls_host import da_host_mode
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
@@ -79,7 +78,6 @@ def _xprep_route() -> DeviceRoute:
 def _lda() raises -> MemberPlan:
     """LinearDiscriminantAnalysis(solver='svd') as the door's admission writes it on the identical host image
     (prep_feature_selection `da_params(0, 0)`)."""
-    var mode = da_host_mode(True)
     var plan = MemberPlan()
     plan.route = _xprep_route()
     plan.family = MEMBER_FAMILY_DISCRIMINANT
@@ -87,8 +85,7 @@ def _lda() raises -> MemberPlan:
     plan.member = MemberRef(EntryRef(discriminant_member_v2, 0), 0)
     var probe = MemberCall(plan.route)
     plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
-    plan.params = [0.0, 0.0, 0.0, -1.0, 1e-4, 0.0, -1.0, Float64(1 if mode.stats_blocked else 0),
-                   Float64(1 if mode.class_onepass else 0), Float64(mode.gram), 0.0, 0.0, 0.0]
+    plan.params = [0.0, 0.0, 0.0, -1.0, 1e-4, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     plan.classes = K
     return plan^
 

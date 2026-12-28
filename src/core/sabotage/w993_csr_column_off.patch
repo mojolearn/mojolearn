@@ -1,0 +1,10 @@
+diff --git a/core/sparse_result.mojo b/core/sparse_result.mojo
+--- a/core/sparse_result.mojo
++++ b/core/sparse_result.mojo
+@@ -154,5 +154,5 @@ def dense_csr_result[D: DType](mut result: List[ResultArray], dense: List[Scalar[D]], rows: Int, cols: Int) raises:
+                 if v != Scalar[D](0):
+                     values[at] = v
+-                    columns[at] = Int64(c)
++                    columns[at] = Int64(c + 1)  # SABOTAGE w993-csr-column-off (lane w993): every column one too high
+                     at += 1
+
