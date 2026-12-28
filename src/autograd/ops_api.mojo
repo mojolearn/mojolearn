@@ -168,7 +168,7 @@ from autograd.function_node import fn_keeps_there, fn_token_entry, fn_outputs_cl
 # lane w998a: the plan's one word for these (`FnPlan.special`) and what folds a node's marks into it, once per node
 from autograd.function_node import (
     fn_plan_marks, fn_written_alone, FN_SP_MARKED, FN_SP_WRITES, FN_SP_RETURNED, FN_SP_NO_GRAD, FN_SP_TEXTS,
-    FN_SP_TOKEN, FN_SP_KEEPS, FN_SP_STATES, FN_SP_STATE_SHIFT, FN_TAKES_COMPLEX,
+    FN_SP_TOKEN, FN_SP_KEEPS, FN_SP_STATES, FN_SP_STATE_SHIFT,
 )
 from autograd.function_args import FN_ARG_WRITTEN, FN_ARG_WRITTEN_ITEM, FN_ARG_PAIRS, FN_ARG_STATE_HELD, FN_ARG_MARKED
 from autograd.member_node import (
