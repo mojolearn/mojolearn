@@ -83,6 +83,50 @@
      {"get_param": "operand_format", "on": "$r", "expect": [{"of": "text", "text": "int8"}]},
      {"method": "predict_proba", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.65]}], "expect": [{"values": [0.42830814, 0.57169186], "tolerance": 3e-06}]}
    ]},
+  {"name": "w985_mlpc_float32_saved",
+   "fixture": "worked by hand: THE FIXED POINT with operand_format='float32': W = 0.44464694, b = 0. At x = 0.65 the logit is z = 0.28902051 and p = 1/2 + z / 4 - z^3 / 48 + z^5 / 480 - 17 z^7 / 80640 = 1/2 + 0.07225513 - 0.00050297 + 0.00000420 - 0.00000004 = 0.57175632; a state that came back in another format is at least 1.7e-6 away (int15, the nearest, 0.57175805): tolerance 1e-6. The same after the save",
+   "estimator": "MLPClassifier", "construct": [{"param": "hidden_layer_sizes", "kind": "numbers", "value": []}, {"param": "activation", "kind": "str", "value": "identity"}, {"param": "solver", "kind": "str", "value": "sgd"}, {"param": "alpha", "kind": "float", "value": 1.0}, {"param": "batch_size", "kind": "int", "value": 2}, {"param": "learning_rate_init", "kind": "float", "value": 2.0}, {"param": "max_iter", "kind": "int", "value": 64}, {"param": "shuffle", "kind": "bool", "value": false}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "tol", "kind": "float", "value": 0.0}, {"param": "momentum", "kind": "float", "value": 0.0}, {"param": "nesterovs_momentum", "kind": "bool", "value": false}, {"param": "n_iter_no_change", "kind": "int", "value": 128}, {"param": "operand_format", "kind": "str", "value": "float32"}],
+   "calls": [
+     {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.5, -0.5]}, {"key": "y", "dtype": "I32", "rows": 2, "cols": 0, "data": [1, 0]}]},
+     {"get_param": "operand_format", "expect": [{"of": "text", "text": "float32"}]},
+     {"state_save": true, "as": "$b"},
+     {"state_load": "$b", "as": "$r"},
+     {"get_param": "operand_format", "on": "$r", "expect": [{"of": "text", "text": "float32"}]},
+     {"method": "predict_proba", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.65]}], "expect": [{"values": [0.42824368, 0.57175632], "tolerance": 1e-06}]}
+   ]},
+  {"name": "w985_mlpc_bfloat16_saved",
+   "fixture": "worked by hand: THE FIXED POINT with operand_format='bfloat16': W = 228 / 512 = 0.4453125, b = 0. 0.65 lies in [1/2, 1), where a last place is 2^-8: round(0.65 * 256) = round(166.4) = 166, so the logit at x = 0.65 is 166 / 256 * 228 / 512 = 0.28875732 and p = 0.57169186, the int8 case's sum (its code 83 / 128 is the same number, and so is its weight; unrounded, 0.28945313 gives 0.571862): tolerance 3e-6. The same after the save",
+   "estimator": "MLPClassifier", "construct": [{"param": "hidden_layer_sizes", "kind": "numbers", "value": []}, {"param": "activation", "kind": "str", "value": "identity"}, {"param": "solver", "kind": "str", "value": "sgd"}, {"param": "alpha", "kind": "float", "value": 1.0}, {"param": "batch_size", "kind": "int", "value": 2}, {"param": "learning_rate_init", "kind": "float", "value": 2.0}, {"param": "max_iter", "kind": "int", "value": 64}, {"param": "shuffle", "kind": "bool", "value": false}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "tol", "kind": "float", "value": 0.0}, {"param": "momentum", "kind": "float", "value": 0.0}, {"param": "nesterovs_momentum", "kind": "bool", "value": false}, {"param": "n_iter_no_change", "kind": "int", "value": 128}, {"param": "operand_format", "kind": "str", "value": "bfloat16"}],
+   "calls": [
+     {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.5, -0.5]}, {"key": "y", "dtype": "I32", "rows": 2, "cols": 0, "data": [1, 0]}]},
+     {"get_param": "operand_format", "expect": [{"of": "text", "text": "bfloat16"}]},
+     {"state_save": true, "as": "$b"},
+     {"state_load": "$b", "as": "$r"},
+     {"get_param": "operand_format", "on": "$r", "expect": [{"of": "text", "text": "bfloat16"}]},
+     {"method": "predict_proba", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.65]}], "expect": [{"values": [0.42830814, 0.57169186], "tolerance": 3e-06}]}
+   ]},
+  {"name": "w985_mlpc_float16_saved",
+   "fixture": "worked by hand: THE FIXED POINT with operand_format='float16': W = 1821 / 4096 = 0.44458008, b = 0. 0.65 lies in [1/2, 1), where a last place is 2^-11: round(0.65 * 2048) = round(1331.2) = 1331, so the logit at x = 0.65 is z = 1331 / 2048 * 0.44458008 = 0.28893363 and p = 1/2 + 0.07223341 - 0.00050252 + 0.00000420 - 0.00000004 = 0.57173505 (unrounded, 0.28897705 gives 0.57174568): tolerance 3e-6. The same after the save",
+   "estimator": "MLPClassifier", "construct": [{"param": "hidden_layer_sizes", "kind": "numbers", "value": []}, {"param": "activation", "kind": "str", "value": "identity"}, {"param": "solver", "kind": "str", "value": "sgd"}, {"param": "alpha", "kind": "float", "value": 1.0}, {"param": "batch_size", "kind": "int", "value": 2}, {"param": "learning_rate_init", "kind": "float", "value": 2.0}, {"param": "max_iter", "kind": "int", "value": 64}, {"param": "shuffle", "kind": "bool", "value": false}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "tol", "kind": "float", "value": 0.0}, {"param": "momentum", "kind": "float", "value": 0.0}, {"param": "nesterovs_momentum", "kind": "bool", "value": false}, {"param": "n_iter_no_change", "kind": "int", "value": 128}, {"param": "operand_format", "kind": "str", "value": "float16"}],
+   "calls": [
+     {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.5, -0.5]}, {"key": "y", "dtype": "I32", "rows": 2, "cols": 0, "data": [1, 0]}]},
+     {"get_param": "operand_format", "expect": [{"of": "text", "text": "float16"}]},
+     {"state_save": true, "as": "$b"},
+     {"state_load": "$b", "as": "$r"},
+     {"get_param": "operand_format", "on": "$r", "expect": [{"of": "text", "text": "float16"}]},
+     {"method": "predict_proba", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.65]}], "expect": [{"values": [0.42826495, 0.57173505], "tolerance": 3e-06}]}
+   ]},
+  {"name": "w985_mlpc_int15_saved",
+   "fixture": "worked by hand: THE FIXED POINT with operand_format='int15': W = 14570 / 32768 = 0.44464111, b = 0. 0.65 has the exponent -1 - 13 = -14 and the code round(0.65 * 16384) = round(10649.6) = 10650, so the logit at x = 0.65 is z = 10650 / 16384 * 0.44464111 = 0.28902758 and p = 1/2 + 0.07225689 - 0.00050301 + 0.00000420 - 0.00000004 = 0.57175805 (unrounded, 0.28901672 gives 0.57175539, 2.7e-6 away): tolerance 1e-6. The same after the save",
+   "estimator": "MLPClassifier", "construct": [{"param": "hidden_layer_sizes", "kind": "numbers", "value": []}, {"param": "activation", "kind": "str", "value": "identity"}, {"param": "solver", "kind": "str", "value": "sgd"}, {"param": "alpha", "kind": "float", "value": 1.0}, {"param": "batch_size", "kind": "int", "value": 2}, {"param": "learning_rate_init", "kind": "float", "value": 2.0}, {"param": "max_iter", "kind": "int", "value": 64}, {"param": "shuffle", "kind": "bool", "value": false}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "tol", "kind": "float", "value": 0.0}, {"param": "momentum", "kind": "float", "value": 0.0}, {"param": "nesterovs_momentum", "kind": "bool", "value": false}, {"param": "n_iter_no_change", "kind": "int", "value": 128}, {"param": "operand_format", "kind": "str", "value": "int15"}],
+   "calls": [
+     {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.5, -0.5]}, {"key": "y", "dtype": "I32", "rows": 2, "cols": 0, "data": [1, 0]}]},
+     {"get_param": "operand_format", "expect": [{"of": "text", "text": "int15"}]},
+     {"state_save": true, "as": "$b"},
+     {"state_load": "$b", "as": "$r"},
+     {"get_param": "operand_format", "on": "$r", "expect": [{"of": "text", "text": "int15"}]},
+     {"method": "predict_proba", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.65]}], "expect": [{"values": [0.42824195, 0.57175805], "tolerance": 1e-06}]}
+   ]},
   {"name": "w985_mlpc_float64_saved",
    "fixture": "worked by hand: THE FIXED POINT with operand_format='float64': W = 0.444646942557 and at x = 1/2 the probability of class 0 is W itself. The state saved and loaded answers it to 1e-9, which weights narrowed to float32 on the way (1.5e-8 apart near 1/2) would miss",
    "estimator": "MLPClassifier", "construct": [{"param": "hidden_layer_sizes", "kind": "numbers", "value": []}, {"param": "activation", "kind": "str", "value": "identity"}, {"param": "solver", "kind": "str", "value": "sgd"}, {"param": "alpha", "kind": "float", "value": 1.0}, {"param": "batch_size", "kind": "int", "value": 2}, {"param": "learning_rate_init", "kind": "float", "value": 2.0}, {"param": "max_iter", "kind": "int", "value": 64}, {"param": "shuffle", "kind": "bool", "value": false}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "tol", "kind": "float", "value": 0.0}, {"param": "momentum", "kind": "float", "value": 0.0}, {"param": "nesterovs_momentum", "kind": "bool", "value": false}, {"param": "n_iter_no_change", "kind": "int", "value": 128}, {"param": "operand_format", "kind": "str", "value": "float64"}],
