@@ -1,21 +1,25 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE WEIGHTED PAIRS OF scipy.spatial's cKDTree.count_neighbors ADDED UP BY RADIUS (lane w842, 2026-12-24), on the
-library's column: the pairs are those x_neighbors/graph_fn_entry.mojo's tree query found, each the row of a point and its
-distance. Three steps, one body for the host's cores and the device's threads, float64 through core/d64_words.mojo:
+library's column: the pairs are those x_neighbors/graph_fn_entry.mojo's tree query found within the greatest radius, each the
+row of a point and THE WORD THE TREE COMPARED: the squared distance at p = 2, else the distance. `pair_bounds` puts the radii in
+the same space, so which radius holds a pair is decided as every radius search decides it (cluster/space_tree_cells.mojo
+`tree_bound`), by d^2 <= r^2 and never by a root, which may round to a radius the pair lies beyond. Three steps, one body for the host's cores and the device's threads, float64 through core/d64_words.mojo:
 `pair_bin_cell` adds the products of one run of PAIR_WEIGHT_RUN pairs, each at the first of the ascending radii that holds
 its pair, in the pairs' order; `pair_fold_cell` adds the runs' words of one radius, PAIR_WEIGHT_FOLD at a time, in their
 order; the caller's radii are the sums of the bins up to each, added from the least radius on (`pair_total_cell`; a CPU
 library makes the same chain once for all of them, `pair_totals_home`). So the order of every sum is one order, whatever the
 cores.
 
-A run is of PAIRS and not of points (lane w1024): a thread's work is bounded by its run whatever a point's pairs are, and
-PAIR_WEIGHT_LAUNCH runs make a launch, so none is long; neither count enters the arithmetic of a sum but the run's length.
+A run is of PAIRS and not of points (lane w1024): a thread's work is bounded by its run whatever a point's pairs are, and on
+the Apple column a launch by gemm/launch_slices.mojo's rule (a pair is one float64 step in software), so none is long. THE ORDER OF A SUM is stated by two lengths alone, the same on every
+column: the run (PAIR_WEIGHT_RUN pairs) and the fold (PAIR_WEIGHT_FOLD words); how many runs a launch takes enters none.
 
-LEFT ON THE DEVICE (lane w1024): `pair_weight_lent` adds up pairs a tree query left there, with weights lent there, and
-writes the answer there; nothing of it comes to host memory.
-CARE: once per call. No state (the context of host arrays is x_neighbors/csgraph_run.mojo's slot; lent ones are read on the
-session's)."""
+THE COLUMNS. A CPU library: `pair_weight_sums` over the tree's lists on the host's cores. A GPU library: `pair_weight_lent` over
+the pairs a tree query left on the device, whoever's the weights are (lent there, or the caller's, uploaded once), its answer
+written there; nothing of it comes to host memory.
+CARE: once per call. No state (the session's context)."""
+from std.builtin.sort import sort
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import D64_ONE, D64_ZERO, dadd, dmul
 from core.device_lent import device_answer_end, device_view, lent_words
@@ -23,15 +27,17 @@ from core.device_zero import enqueue_fill
 from core.host_column import host_items
 from core.member_dtypes import MEMBER_F64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.transfer import transfer_download_list, transfer_upload_list, transfer_upload_ptr
-from x_neighbors.csgraph_run import CSG_TPB, _blocks, _dev_ctx, _gid
+from core.transfer import transfer_upload_list
+from gemm.launch_slices import SLICE_STEPS_SOFT_F64, launch_slice_cells
+from x_neighbors.csgraph_run import CSG_TPB, _blocks, _gid
 
-#: The pairs one item adds: a count of the answer's, never of the cores. An item's sums cost a word a radius.
+#: The pairs one item adds: a count of the answer's, never of the cores or the vendor. From its cost: an item clears and folds
+#: a word a radius whatever its pairs are, so a run is long beside the few radii of a call (a word a radius against 4,096
+#: products), and short beside a launch's time (4,096 products of a few hundred integer operations each, about a million
+#: operations of one thread).
 comptime PAIR_WEIGHT_RUN = 4096
 #: The words one item of a fold adds
 comptime PAIR_WEIGHT_FOLD = 64
-#: The runs one launch adds (2^28 pairs: a few hundred integer operations a pair where float64 is done in software)
-comptime PAIR_WEIGHT_LAUNCH = 65536
 #: The additions one launch of the radii's chains makes at most, one radius' chain apart
 comptime PAIR_TOTAL_LAUNCH = 16777216
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
@@ -60,7 +66,7 @@ def pair_bin_cell[IDS: DType, os: Origin, oi: Origin, on: Origin, om: Origin, ot
     bins: MutPointer[UInt64, ow],
 ):
     """Run b of the `pairs` pairs: its m words of `bins`, radius s's at s * runs + b. Pair t of point i is row rows[t] at the
-    distance near[t], t in starts[i] .. starts[i + 1]; `bounds`: the m radii, ascending."""
+    compared distance near[t], t in starts[i] .. starts[i + 1]; `bounds`: the m radii of `pair_bounds`, ascending."""
     var runs = pair_runs(pairs)
     for s in range(m):
         bins[unsafe_offset=s * runs + b] = D64_ZERO
@@ -149,8 +155,22 @@ def _pair_room(m: Int, runs: Int) -> Int:
     return words
 
 
+def pair_bounds(radii: List[Float32], squared: Bool) -> List[Float32]:
+    """The caller's radii, in their order, as the words the tree's distances are compared with: `squared` (p = 2) the float32
+    product r * r, the statement of neighbors/impl/ball_cover/common.mojo `rbc_cmp_bound`; one that holds no pair (below 0) as
+    -1, whose square would hold some."""
+    var bounds = List[Float32](capacity=max(len(radii), 1))
+    for j in range(len(radii)):  # small-loop(the caller's radii)
+        var r = radii[j]
+        if not (r >= Float32(0.0)):
+            bounds.append(Float32(-1.0))
+        else:
+            bounds.append(r * r if squared else r)
+    return bounds^
+
+
 def pair_ranks(radii: List[Float32], bounds: List[Float32]) -> List[Int32]:
-    """The place of each of the caller's `radii` among them sorted, `bounds`: the last that is equal to it."""
+    """The place of each of the `radii` of `pair_bounds` among them sorted, `bounds`: the last that is equal to it."""
     var ranks = List[Int32](capacity=max(len(radii), 1))
     for j in range(len(radii)):  # small-loop(the caller's radii, in the order given)
         var low = 0
@@ -185,9 +205,12 @@ def _pair_launches[IDS: DType](
     """The bins and their folds, enqueued: where the m folded words lie in `bins` (`_pair_room` words). The caller names every
     buffer after its next wait."""
     var runs = pair_runs(pairs)
+    var step = launch_slice_cells(runs, PAIR_WEIGHT_RUN, SLICE_STEPS_SOFT_F64, CSG_TPB)
     var first = 0
-    while first < runs:  # driver-loop: over launches of PAIR_WEIGHT_LAUNCH runs
-        var count = min(PAIR_WEIGHT_LAUNCH, runs - first)
+    while first < runs:  # driver-loop: over launches of at most `step` runs (one but on Apple)
+        var count = min(step, runs - first)
+        if first > 0:
+            ctx.synchronize()
         ctx.enqueue_function[pair_bin_kernel[IDS]](
             Int64(first), Int64(count), Int64(n), Int64(m), Int64(pairs), starts.unsafe_ptr(), rows.unsafe_ptr(),
             near.unsafe_ptr(), mine.unsafe_ptr(), theirs.unsafe_ptr(), bounds.unsafe_ptr(), bins.unsafe_ptr(),
@@ -210,14 +233,17 @@ def pair_weight_sums(
     starts: MutPointer[Int32, MutUntrackedOrigin], rows: MutPointer[Int64, MutUntrackedOrigin],
     near: MutPointer[Float32, MutUntrackedOrigin], mine: List[UInt64], theirs: List[UInt64], bounds: List[Float32],
 ) raises -> List[UInt64]:
-    """For each of the ascending radii the sum of mine[i] * theirs[j] over the pairs it is the first to hold, as float64
-    words. The pairs' arrays are the caller's, alive for the whole call."""
-    var n = len(mine)
-    var m = len(bounds)
-    var pairs = Int(starts[unsafe_offset=n])
-    var runs = pair_runs(pairs)
-    var words = _pair_room(m, runs)
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
+    """For each of the ascending radii (`pair_bounds`, sorted) the sum of mine[i] * theirs[j] over the pairs it is the first to
+    hold, as float64 words, on the host's cores: a CPU library's. The pairs' arrays are the caller's, alive for the whole
+    call."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a GPU library adds up the pairs on the device")
+    else:
+        var n = len(mine)
+        var m = len(bounds)
+        var pairs = Int(starts[unsafe_offset=n])
+        var runs = pair_runs(pairs)
+        var words = _pair_room(m, runs)
         var bins = List[UInt64](length=words, fill=UInt64(0))
         var pb = bins.unsafe_ptr()
         var pm = mine.unsafe_ptr()
@@ -247,27 +273,6 @@ def pair_weight_sums(
         _ = len(theirs)
         _ = len(bounds)
         return sums^
-    else:
-        var ctx = _dev_ctx()
-        var d_starts = transfer_upload_ptr[DType.int32](ctx, starts, n + 1, n + 1)
-        var d_rows = transfer_upload_ptr[DType.int64](ctx, rows, pairs, max(pairs, 1))
-        var d_near = transfer_upload_ptr[DType.float32](ctx, near, pairs, max(pairs, 1))
-        var d_mine = transfer_upload_list[DType.uint64](ctx, mine, n, n)
-        var d_theirs = transfer_upload_list[DType.uint64](ctx, theirs, len(theirs), len(theirs))
-        var d_bounds = transfer_upload_list[DType.float32](ctx, bounds, m, m)
-        var bins = ctx.enqueue_create_buffer[DType.uint64](words)
-        var src = _pair_launches[DType.int64](ctx, n, m, pairs, d_starts, d_rows, d_near, d_mine, d_theirs, d_bounds, bins)
-        var last = bins.create_sub_buffer[DType.uint64](src, m)
-        var sums = transfer_download_list[DType.uint64](ctx, last, m)  # (waits)
-        _ = last^
-        _ = d_starts^  # read by the launches above
-        _ = d_rows^
-        _ = d_near^
-        _ = d_mine^
-        _ = d_theirs^
-        _ = d_bounds^
-        _ = bins^
-        return sums^
 
 
 def _pair_weights_there(ctx: DeviceContext, address: Int, count: Int, lent: Bool) raises -> DeviceBuffer[DType.uint64]:
@@ -286,7 +291,7 @@ def pair_weight_lent(
     theirs_lent: Bool, radii: List[Float32], cumulative: Bool, dst: Int,
 ) raises:
     """count_neighbors with weights over the `pairs` pairs a tree query left on the device (`pair_weight_sums`' words, the row
-    numbers int32), the float64 answer, one a radius of `radii` (at least one), published at device `dst`. `mine`, `theirs`:
+    numbers int32), the float64 answer, one a radius of `radii` (`pair_bounds`', at least one), published at device `dst`. `mine`, `theirs`:
     the n and the `others` float64 weights, each lent on the device, host words, or 0 for 1 each. `ctx` is the session's
     context, on which every buffer lies. Waits, so the caller's buffers and host words are done with on return."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:

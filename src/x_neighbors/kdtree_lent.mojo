@@ -20,7 +20,7 @@ The cells `kd_box_place`, `kd_box_fault` and `kd_first_above` are the one body o
 Every launch gives a thread one element and at most a bisection, so none is long. All of them run on the session's
 context, which made every buffer they read (Metal). A buffer or a view is named after the wait that ends the last launch
 reading it; the tree's slots are the TreeAsk's, named by the caller after these functions return, which wait. No state; no
-word but the statuses and one count comes to host memory."""
+word but the two marks of a box's refusals comes to host memory."""
 from std.memory import bitcast
 from cluster.tree_ask import TreeAsk
 from core.d64_words import D64_INF, ddiv, dfloor, dfrom_f32, dlt, dmul, dsub, dto_f32, dw
@@ -29,7 +29,7 @@ from core.member_dtypes import MEMBER_F64, MEMBER_I64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
 from core.transfer import transfer_download_list, transfer_upload_list
-from x_neighbors.csgraph_run import CSG_TPB, _blocks, _dev_scan, _dev_word, _gid
+from x_neighbors.csgraph_run import CSG_TPB, _blocks, _dev_scan, _gid
 from x_neighbors.lent_out import GraphLent
 from x_neighbors.pair_weights import pair_point
 
@@ -139,14 +139,16 @@ def kd_above_kernel(starts: _I32P, rows: _I32P, first: _I32P, counts: _I32P, n: 
         counts.unsafe_store(i, starts.unsafe_load(i + 1) - Int32(at))
 
 
-def kd_pair_kernel(starts: _I32P, rows: _I32P, first: _I32P, places: _I32P, pairs: _I64P, hits: Int64, n: Int64):
+def kd_pair_kernel(starts: _I32P, rows: _I32P, first: _I32P, places: _I32P, pairs: _I64P, hits: Int64, n: Int64,
+                   found: Int64):
     """One (point, row) of the tree's answer a thread: the pair it is, when the row is above the point."""
     var t = _gid()
     if t < Int(hits):
         var i = pair_point(starts, Int(n), t)
         var before = t - Int(first.unsafe_load(i))
-        if before >= 0:
-            var to = 2 * (Int(places.unsafe_load(i)) + before)
+        var place = Int(places.unsafe_load(i)) + before
+        if before >= 0 and place < Int(found):
+            var to = 2 * place
             pairs.unsafe_store(to, Int64(i))
             pairs.unsafe_store(to + 1, Int64(rows.unsafe_load(t)))
 
@@ -236,31 +238,36 @@ def kd_nearest_lent(mut stay: GraphLent, near: Int, rows: Int, nq: Int, k: Int, 
 
 def kd_pairs_lent(mut stay: GraphLent, ask: TreeAsk) raises -> Int:
     """query_pairs' answer as the next answer, from the rows within the radius of each of the tree's own points (`ask`,
-    answered): a bisection a point, a scan of the counts, a launch over the tree's (point, row)s. The number of pairs, the
-    one word read, which sizes the answer. Waits."""
+    answered): a bisection a point, a scan of the counts, a launch over the tree's (point, row)s. The number of pairs. Waits.
+
+    NO WORD IS READ HERE: the tree's own count, read once to size its answer, sizes this one. A distance here is the same
+    word from either point (each coordinate's difference enters by its size alone, in the same order), and a point is at 0
+    from itself, so the `ask.pairs` (point, row)s are the n points beside themselves and each pair twice; or there are none,
+    the radius being below 0."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
     else:
-        var ctx = sequence_ctx()
         var n = ask.nq
+        var found = max(ask.pairs - n, 0) // 2
+        var dst = stay.answer(MEMBER_I64, 2 * found)
+        if found == 0:
+            return 0
+        var ctx = sequence_ctx()
         var starts = handed_words[DType.int32](ctx, ask.starts, n + 1)
-        var rows = handed_words[DType.int32](ctx, ask.ids, max(ask.pairs, 1))
+        var rows = handed_words[DType.int32](ctx, ask.ids, ask.pairs)
         var first = ctx.enqueue_create_buffer[DType.int32](n)
         var counts = ctx.enqueue_create_buffer[DType.int32](n)
         ctx.enqueue_function[kd_above_kernel](
             starts.unsafe_ptr(), rows.unsafe_ptr(), first.unsafe_ptr(), counts.unsafe_ptr(), Int64(n), grid_dim=_blocks(n),
             block_dim=CSG_TPB)
         var places = _dev_scan(ctx, counts, n)
-        var found = _dev_word(ctx, places, n)  # (waits)
-        var dst = stay.answer(MEMBER_I64, 2 * found)
-        if found > 0:
-            var pairs = device_view[DType.int64](ctx, dst, 2 * found)
-            ctx.enqueue_function[kd_pair_kernel](
-                starts.unsafe_ptr(), rows.unsafe_ptr(), first.unsafe_ptr(), places.unsafe_ptr(), pairs.unsafe_ptr(),
-                Int64(ask.pairs), Int64(n), grid_dim=_blocks(ask.pairs), block_dim=CSG_TPB)
-            ctx.synchronize()
-            _ = pairs^  # written by the launch above
-        _ = starts^  # read and written by the launches above
+        var pairs = device_view[DType.int64](ctx, dst, 2 * found)
+        ctx.enqueue_function[kd_pair_kernel](
+            starts.unsafe_ptr(), rows.unsafe_ptr(), first.unsafe_ptr(), places.unsafe_ptr(), pairs.unsafe_ptr(),
+            Int64(ask.pairs), Int64(n), Int64(found), grid_dim=_blocks(ask.pairs), block_dim=CSG_TPB)
+        ctx.synchronize()
+        _ = pairs^  # read and written by the launches above
+        _ = starts^
         _ = rows^
         _ = first^
         _ = counts^

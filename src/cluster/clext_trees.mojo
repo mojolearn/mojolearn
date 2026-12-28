@@ -45,7 +45,7 @@ from cluster.space_tree import (
     space_tree_truth, tree_estimator_metric,
 )
 from cluster.space_tree_cells import (
-    TREE_FORM_SCAN, TREE_METRIC_PD, TREE_METRIC_PERIODIC, space_tree_boolean, tree_route_scan,
+    TREE_FORM_SCAN, TREE_METRIC_PD, TREE_METRIC_PERIODIC, space_tree_boolean, tree_levels, tree_route_scan,
 )
 from cluster.space_tree_device import (
     space_tree_build_device, space_tree_density_device, space_tree_index_device, space_tree_index_held_device,
@@ -55,7 +55,8 @@ from cluster.space_tree_device import (
 # lane w1024: the tree asked once whose answer stays on the device (`tree_asked`)
 from cluster.clext_words import CX_KIND_KDTREE
 from cluster.space_tree_device import (
-    space_tree_knn_device_into, space_tree_lengths_device_into, space_tree_within_device_handed,
+    space_tree_knn_device_into, space_tree_lengths_device_into, space_tree_scan_knn_device_into,
+    space_tree_within_device_handed,
 )
 from cluster.tree_ask import TREE_ASK_LENGTHS, TREE_ASK_NEAREST, TREE_ASK_PAIRS, TREE_ASK_WITHIN, TreeAsk
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -439,8 +440,14 @@ def _radii_refuse(r: List[Float32]) raises:
 def tree_query_radius[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Call) raises:
     """query_radius(X, r, return_distance, count_only, sort_results): option words [0] r is a number (1) or an array
     (2), [1] the number, [2] the array's count, [3] return_distance, [4] count_only, [5] sort_results, [6 ..] the
-    array. The answer is one list of rows after another, row i's at starts[i] .. starts[i + 1]."""
+    array. The answer is one list of rows after another, row i's at starts[i] .. starts[i + 1]. return_distance 2, which only
+    scipy.spatial's weighted pair count asks and only of a CPU library (a GPU library's asks `tree_asked`): the words the
+    radius was compared with, squared for the euclidean distance."""
     var want_distance = fit_option(call, 3) != 0.0
+    var compared = fit_option(call, 3) == 2.0
+    comptime if DEVICE:
+        if compared:
+            raise Error("member ABI: the words a radius is compared with are left on the device by tree_asked")
     var count_only = fit_option(call, 4) != 0.0
     var by_distance = fit_option(call, 5) != 0.0
     if count_only and want_distance:
@@ -471,7 +478,7 @@ def tree_query_radius[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Call
                                                           want_distance, by_distance, counts, starts, ids, dist)
         else:
             where = space_tree_radius[DType.int64](state.tree, scan, q, nq, r, mode, not count_only, want_distance,
-                                                   by_distance, counts, starts, ids, dist)
+                                                   by_distance, counts, starts, ids, dist, compared)
     _ran[DEVICE](state, kind, "query_radius", where, scan)
     state.queries = nq
     if count_only:
@@ -562,9 +569,9 @@ def tree_asked(mut ask: TreeAsk) raises:
     slots). The caller admitted the rows, the queries, p >= 1 and the leaf size; a NaN radius is refused here in
     `tree_query_radius`' words. The tree is dropped whichever way the question ends.
 
-    k nearest on the scan route is read by the walk's own loop (the root as one leaf), as every neighbour estimator's
-    handed answer is (cluster/neighbor_search.mojo `_tree_knn_into`); the same distances as the brute-force search's,
-    which answers in host words alone.
+    k nearest on the scan route IS the brute-force search, as `tree_query`'s is, its answer left on the device
+    (`space_tree_scan_knn_device_into`), and no tree is built for it: it would not be read. The periodic distance, which that
+    search has not, is read by the walk's own loop, the root as one leaf.
 
     A GPU library's alone: a CPU library is lent no array on a device."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -575,12 +582,17 @@ def tree_asked(mut ask: TreeAsk) raises:
         if ask.what == TREE_ASK_WITHIN or ask.what == TREE_ASK_LENGTHS:
             _radii_refuse(ask.radii)
         var metric = TREE_METRIC_PERIODIC if ask.periodic else tree_minkowski_code(ask.p)
+        var nearest = ask.what == TREE_ASK_NEAREST
+        if nearest and not ask.periodic and tree_route_scan(ask.n, ask.d, ask.k, ask.leaf_size,
+                                                            tree_levels(ask.n, ask.leaf_size)):
+            _served[True](CX_KIND_KDTREE, "query", space_tree_scan_knn_device_into(
+                ask.rows, ask.n, ask.d, metric, Float32(ask.p), ask.queries, ask.nq, ask.k, ask.distances, ask.ids))
+            return
         var none = List[Float32]()
         var tree = space_tree_build_device(none, ask.n, ask.d, False, ask.leaf_size, metric, Float32(ask.p), none,
                                            ask.rows, False)
         try:
             _served[True](CX_KIND_KDTREE, "fit", tree.built_on)
-            var nearest = ask.what == TREE_ASK_NEAREST
             var scan = _scans(tree, ask.k if nearest else 1)
             var mode = TREE_R_ONE if len(ask.radii) == 1 else TREE_R_EACH
             if nearest:
@@ -592,7 +604,7 @@ def tree_asked(mut ask: TreeAsk) raises:
                 var distances = 0
                 ask.pairs = space_tree_within_device_handed(
                     tree, scan, ask.queries, ask.nq, ask.radii, mode, ask.want_distance, sequence_ctx(), starts, ids,
-                    distances)
+                    distances, ask.compared)
                 ask.starts = starts
                 ask.ids = ids
                 ask.distances = distances

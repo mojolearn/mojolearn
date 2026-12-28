@@ -119,7 +119,9 @@ from x_neighbors.csgraph_tools import (
 from x_neighbors.hull import (
     convex_hull_of, delaunay_of, halfspace_of, spherical_voronoi_of, tsearch_of, voronoi_of,
 )
-from x_neighbors.pair_weights import pair_ranks, pair_totals_home, pair_weight_lent, pair_weight_sums  # lanes w842, w1024
+from x_neighbors.pair_weights import (  # lanes w842, w1024
+    pair_bounds, pair_ranks, pair_totals_home, pair_weight_lent, pair_weight_sums,
+)
 # lane w1024: scipy.spatial's tree functions over arrays lent on the device
 from cluster.seam_tree_asked import seam_tree_asked
 from cluster.tree_ask import TREE_ASK_LENGTHS, TREE_ASK_NEAREST, TREE_ASK_PAIRS, TREE_ASK_WITHIN, TreeAsk
@@ -274,8 +276,6 @@ comptime KD_INT_DATA = 24
 comptime KD_INT_ASKED = 25
 #: this tree's weights, then the other's
 comptime KD_INT_WEIGHTS = 26
-#: how far beyond the greatest radius a weighted count's pairs are listed
-comptime KD_WIDER = 1.000001
 comptime GRAPH_FN_ADDRESSES = 12
 comptime GRAPH_FN_INTS = 24
 comptime GRAPH_FN_FLOATS = 8
@@ -2269,10 +2269,14 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
 #    1 eps, 2 distance_upper_bound / max_distance. query: int 12 k's form (1 an int, 2 a list: address GRAPH_FN_LENT0,
 #    int 13 its count). count_neighbors: addresses GRAPH_FN_LENT0 and GRAPH_FN_LENT1 the weights (float64) of this tree's
 #    points and of the other's. ints 24 .. 27 the dtype words of data, of x or other, and of the two weights.
-#    AN ARRAY LENT ON THE DEVICE (lane w1024; a GPU library): `_kdtree_lent`, the same questions of the same tree with the
-#    rows read and the answers left there. Of a call whose arrays are all the host's, whose answer is host words, the host
-#    makes the answer's own lists (the member's note): the float64 and padded form of query's k columns, the pairs i < j of
-#    query_pairs, the int32 columns of the sparse matrix.
+#    A GPU LIBRARY HAS ONE ROUTE (lane w1024; every call since audit w1024a): `_kdtree_lent`, the same questions of the same
+#    tree, whose answer is made on the device. An array lent there is read there, a host array goes up once, and the answer
+#    stays there when an array was lent, else comes home once, whole. `_kdtree_over`, the host's making of an answer's own
+#    lists from the member's blocks (query's float64 and padded columns, the pairs i < j, the matrix' int32 columns), is a CPU
+#    library's; a GPU library reaches it only where there is nothing to search or the call is refused.
+#    WITHIN A RADIUS: at a distance of at most r, as SciPy's (_kdtree.py, count_neighbors: "distance(x1, x2, p) <= r"), decided
+#    for every function here by d^2 <= r^2 at p = 2 (cluster/space_tree_cells.mojo `tree_bound`; the weighted counts:
+#    x_neighbors/pair_weights.mojo `pair_bounds`).
 #    AGAINST SCIPY, whose distances are float64: the coordinates and the radius are rounded to float32 first and a distance
 #    is the float32 one, so a pair whose distance is within float32's rounding of a radius may fall on its other side,
 #    distances that are one float32 number are ties, and ties are given in the order of the rows (SciPy's in the order its
@@ -2425,10 +2429,18 @@ def _kd_number(a: _IP, q: _IP, who: String) raises -> Float64:
     return _F64P(unsafe_from_address=a[unsafe_offset=2])[unsafe_offset=0]
 
 
-def _kd_one_radius(r: Float64, want_distance: Bool) -> List[Float64]:
-    """query_radius's option words for one radius: its lists (not their counts), unsorted by distance."""
-    var options: List[Float64] = [1.0, r, 0.0, 1.0 if want_distance else 0.0, 0.0, 0.0]
+def _kd_one_radius(r: Float64, distances: Float64) -> List[Float64]:
+    """query_radius's option words for one radius: its lists (not their counts), unsorted by distance. `distances`: 0 none, 1
+    beside the rows, 2 as the words the radius was compared with (cluster/clext_trees.mojo `tree_query_radius`)."""
+    var options: List[Float64] = [1.0, r, 0.0, distances, 0.0, 0.0]
     return options^
+
+
+@always_inline
+def _kd_squared(p: Float64, boxed: Bool) -> Bool:
+    """Whether the tree compares squared distances: at p = 2, asked as it asks (cluster/clext_trees.mojo
+    `tree_minkowski_code`; in a box cluster/space_tree_cells.mojo `tree_bound`, of the float32 p)."""
+    return Float32(p) == Float32(2.0) if boxed else p == 2.0
 
 
 def _kd_block[dt: DType](plan: MemberPlan, state: Int, which: Int) raises -> MutPointer[Scalar[dt], MutUntrackedOrigin]:
@@ -2511,10 +2523,11 @@ def _kd_weights(address: Int, count: Int) -> List[UInt64]:
 
 
 def _kd_weighted_count(plan: MemberPlan, a: _IP, mine_at: Int, theirs_at: Int, n: Int, no: Int, d: Int,
-                       radii: List[Float32], cumulative: Bool) raises -> List[Float64]:
+                       radii: List[Float32], squared: Bool, cumulative: Bool) raises -> List[Float64]:
     """count_neighbors with weights (address GRAPH_FN_LENT0 this tree's, GRAPH_FN_LENT1 the other's; one not given: 1
     each): the pairs within the greatest radius are the member's query_radius of this tree's points against the other,
-    with their distances, and their products are added up on the library's column (x_neighbors/pair_weights.mojo)."""
+    with the words it compared (`squared`: squared distances), and their products are added up on the host's cores
+    (x_neighbors/pair_weights.mojo)."""
     var widest = Float32(-1.0)
     for j in range(len(radii)):  # small-loop(the caller's radii)
         widest = max(widest, radii[j])
@@ -2526,13 +2539,11 @@ def _kd_weighted_count(plan: MemberPlan, a: _IP, mine_at: Int, theirs_at: Int, n
     var state = _nn_state(plan, theirs_at, no, d)
     var call = member_call_of(plan, state)
     try:
-        # a radius a little beyond the greatest: which pairs a radius holds is then decided by the pair's distance
-        # alone, the same way for every radius
-        _nn_graph_query(plan, state, 2, mine_at, n, d, _kd_one_radius(Float64(widest) * KD_WIDER, True))  # CX_QUERY_RADIUS
+        _nn_graph_query(plan, state, 2, mine_at, n, d, _kd_one_radius(Float64(widest), 2.0))  # CX_QUERY_RADIUS
         var starts = _kd_block[DType.int32](plan, state, 10)
         var rows = _kd_block[DType.int64](plan, state, 9)
         var near = _kd_block[DType.float32](plan, state, 8)
-        sums = _kd_weighted(starts, rows, near, mine, theirs, radii, cumulative)
+        sums = _kd_weighted(starts, rows, near, mine, theirs, pair_bounds(radii, squared), cumulative)
     finally:
         member_free(plan, call)
     return sums^
@@ -2540,8 +2551,9 @@ def _kd_weighted_count(plan: MemberPlan, a: _IP, mine_at: Int, theirs_at: Int, n
 
 def _kd_weighted(starts: _I32P, rows: _I64P, near: _F32P, mine: List[UInt64], theirs: List[UInt64],
                  radii: List[Float32], cumulative: Bool) raises -> List[Float64]:
-    """For each radius the sum of mine[i] * theirs[j] over the pairs at a distance of at most it, or (not `cumulative`)
-    beyond the radius before it. Pair t of point i is row rows[t] at the distance near[t], t in starts[i] .. starts[i + 1].
+    """For each radius of `pair_bounds` the sum of mine[i] * theirs[j] over the pairs at a distance of at most it, or (not
+    `cumulative`) beyond the radius before it. Pair t of point i is row rows[t], near[t] the word the tree compared, t in
+    starts[i] .. starts[i + 1].
     Each pair is added once, at the first radius that holds it (`pair_weight_sums`), then the radii: float64."""
     var bounds = radii.copy()
     sort(bounds)
@@ -2558,29 +2570,30 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     var d = q[unsafe_offset=2]
     if _f(ff, 1) < 0.0:
         raise Error("ValueError: eps must be non-negative")
-    # where the tree's points and the asked ones (the other tree's) are read, and their words a row
     var box = _kd_box(a, q, ff, d)
-    var data_at = a[unsafe_offset=0]
-    var asked_at = a[unsafe_offset=1]
-    var wide = d
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if (on_device(q[unsafe_offset=KD_INT_DATA]) or (a[unsafe_offset=1] != 0 and on_device(q[unsafe_offset=KD_INT_ASKED]))
-                or (operation == GRAPH_FN_KD_COUNT and (_kd_weight_lent(a, q, 0) or _kd_weight_lent(a, q, 1)))):
-            _kdtree_lent(operation, a, q, ff, box)
-            return
-    var boxed_data = List[Float32]()
-    var boxed_asked = List[Float32]()
-    if len(box) > 0:
-        boxed_data = _kd_boxed(a[unsafe_offset=0], n, d, box, True)
-        data_at = Int(boxed_data.unsafe_ptr())
-        wide = 2 * d
-        var asked_rows = _kd_asked_rows(a, q, d)
-        if asked_rows > 0:
-            boxed_asked = _kd_boxed(a[unsafe_offset=1], asked_rows, d, box, False)
-            asked_at = Int(boxed_asked.unsafe_ptr())
-    _kdtree_over(operation, a, q, ff, data_at, asked_at, wide)
-    _ = len(boxed_data)  # read through their addresses by the member
-    _ = len(boxed_asked)
+        var lent = (on_device(q[unsafe_offset=KD_INT_DATA])
+                    or (a[unsafe_offset=1] != 0 and on_device(q[unsafe_offset=KD_INT_ASKED]))
+                    or (operation == GRAPH_FN_KD_COUNT and (_kd_weight_lent(a, q, 0) or _kd_weight_lent(a, q, 1))))
+        _kdtree_lent(operation, a, q, ff, box, not lent)
+    else:
+        # where the tree's points and the asked ones (the other tree's) are read, and their words a row
+        var data_at = a[unsafe_offset=0]
+        var asked_at = a[unsafe_offset=1]
+        var wide = d
+        var boxed_data = List[Float32]()
+        var boxed_asked = List[Float32]()
+        if len(box) > 0:
+            boxed_data = _kd_boxed(a[unsafe_offset=0], n, d, box, True)
+            data_at = Int(boxed_data.unsafe_ptr())
+            wide = 2 * d
+            var asked_rows = _kd_asked_rows(a, q, d)
+            if asked_rows > 0:
+                boxed_asked = _kd_boxed(a[unsafe_offset=1], asked_rows, d, box, False)
+                asked_at = Int(boxed_asked.unsafe_ptr())
+        _kdtree_over(operation, a, q, ff, data_at, asked_at, wide)
+        _ = len(boxed_data)  # read through their addresses by the member
+        _ = len(boxed_asked)
 
 
 @always_inline
@@ -2599,13 +2612,13 @@ def _kd_asked_rows(a: _IP, q: _IP, d: Int) -> Int:
     return 1 if q[unsafe_offset=3] == 1 and q[unsafe_offset=4] == d else 0
 
 
-def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64]) raises:
-    """`_kdtree` of a call that was lent an array on the device (lane w1024; a GPU library alone): the tree is built and
-    asked there over the lent words (cluster/tree_ask.mojo, one question through cluster/seam_tree_asked.mojo), SciPy's
-    form of the answer is made there (x_neighbors/kdtree_lent.mojo), and every data-sized field stays there. An array of the
-    call that is the host's goes up once. What comes to host memory is a radius answer's size, the size of query_pairs'
-    answer and the two marks of a box's refusals. The refusals are the other path's, by the same functions, and a call with
-    nothing to search (no point, no query, no radius) is answered by it, which then reads no row."""
+def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64], home: Bool) raises:
+    """`_kdtree` of a GPU library (lane w1024): the tree is built and asked on the device over the lent words
+    (cluster/tree_ask.mojo, one question through cluster/seam_tree_asked.mojo), SciPy's form of the answer is made there
+    (x_neighbors/kdtree_lent.mojo), and every data-sized field stays there; or, `home`, for a call that was lent nothing, comes
+    home once (x_neighbors/lent_out.mojo `field_to`). A host array goes up once. What else comes to host memory is a radius
+    answer's size, one word, and the two marks of a box's refusals. The refusals are the CPU library's, by the same functions,
+    and a call with nothing to search (no point, no query, no radius) is answered by its body, which then reads no row."""
     var n = q[unsafe_offset=1]
     var d = q[unsafe_offset=2]
     var boxed = len(box) > 0
@@ -2642,8 +2655,8 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64]) ra
             shape.append(asked_rows)
         if k > 1 or len(ranks) > 0:
             shape.append(k)
-        _put(a, stay.field(0, String("d"), shape))
-        _put(a, stay.field(1, String("i"), shape))
+        _put(a, stay.field_to(home, 0, String("d"), shape))
+        _put(a, stay.field_to(home, 1, String("i"), shape))
         slots.keep()
         return
     if operation == GRAPH_FN_KD_COUNT:
@@ -2659,10 +2672,11 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64]) ra
             return
         var cumulative = q[unsafe_offset=22] != 0
         if weighted:
-            # `_kd_weighted_count`'s question: this tree's points against the other, a little beyond the greatest radius
+            # `_kd_weighted_count`'s question: this tree's points against the other, within the greatest radius
             var ask = TreeAsk(TREE_ASK_WITHIN, asked_at, asked_rows, wide, leafsize, p, boxed, data_at, n)
-            ask.radii.append(Float32(Float64(widest) * KD_WIDER))
+            ask.radii.append(widest)
             ask.want_distance = True
+            ask.compared = True
             seam_tree_asked(ask)
             var ctx = sequence_ctx()
             var words = max(ask.pairs, 1)
@@ -2670,8 +2684,9 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64]) ra
             var rows = handed_words[DType.int32](ctx, ask.ids, words)
             var near = handed_words[DType.float32](ctx, ask.distances, words)
             pair_weight_lent(ctx, n, asked_rows, ask.pairs, starts, rows, near, a[unsafe_offset=GRAPH_FN_LENT0],
-                             _kd_weight_lent(a, q, 0), a[unsafe_offset=GRAPH_FN_LENT1], _kd_weight_lent(a, q, 1), limits,
-                             cumulative, stay.answer(MEMBER_F64, m))  # (waits)
+                             _kd_weight_lent(a, q, 0), a[unsafe_offset=GRAPH_FN_LENT1], _kd_weight_lent(a, q, 1),
+                             pair_bounds(limits, _kd_squared(p, boxed)), cumulative,
+                             stay.answer(MEMBER_F64, m))  # (waits)
             _ = starts^  # views of the tree's slots, which `ask` owns
             _ = rows^
             _ = near^
@@ -2686,7 +2701,7 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64]) ra
         var shape = List[Int]()
         if q[unsafe_offset=12] > 0:
             shape.append(m)
-        _put(a, stay.field(0, String("result"), shape))
+        _put(a, stay.field_to(home, 0, String("result"), shape))
         slots.keep()
         return
     # the four answers of the rows within a radius: for query_ball_point and query_pairs the tree is this one's points
@@ -2710,7 +2725,7 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64]) ra
             var shape = List[Int]()
             if q[unsafe_offset=3] == 2:
                 shape.append(nq)
-            _put(a, stay.field(0, String("results"), shape))
+            _put(a, stay.field_to(home, 0, String("results"), shape))
             var empty = List[Int32]()
             _put(a, result_words(String("results_indptr"), empty))
             slots.keep()
@@ -2724,20 +2739,20 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64]) ra
     seam_tree_asked(ask)
     if operation == GRAPH_FN_KD_PAIRS:
         var found = kd_pairs_lent(stay, ask)
-        _put(a, stay.field(0, String("pairs"), [found, 2]))
+        _put(a, stay.field_to(home, 0, String("pairs"), [found, 2]))
     elif operation == GRAPH_FN_KD_SPARSE:
         stay.widen(ask.starts, nq + 1)
         stay.land(ask.ids, MEMBER_I32, ask.pairs)
         stay.land(ask.distances, MEMBER_F32, ask.pairs)
-        _put(a, stay.field(0, String("matrix.indptr"), [nq + 1]))
-        _put(a, stay.field(1, String("matrix.indices"), [ask.pairs]))
-        _put(a, stay.field(2, String("matrix.data"), [ask.pairs]))
+        _put(a, stay.field_to(home, 0, String("matrix.indptr"), [nq + 1]))
+        _put(a, stay.field_to(home, 1, String("matrix.indices"), [ask.pairs]))
+        _put(a, stay.field_to(home, 2, String("matrix.data"), [ask.pairs]))
         _keep_shape(a, String("matrix"), nq, asked_rows)
     else:
         stay.widen(ask.ids, ask.pairs)
         stay.land(ask.starts, MEMBER_I32, nq + 1)
-        _put(a, stay.field(0, String("results"), [ask.pairs]))
-        _put(a, stay.field(1, String("results_indptr"), [nq + 1]))
+        _put(a, stay.field_to(home, 0, String("results"), [ask.pairs]))
+        _put(a, stay.field_to(home, 1, String("results_indptr"), [nq + 1]))
     _ = ask^  # the tree's slots, read by the launches above, each waited for
     slots.keep()
 
@@ -2822,7 +2837,8 @@ def _kdtree_over(operation: Int, a: _IP, q: _IP, ff: Int, data_at: Int, asked_at
         var totals = List[Int64](length=radii, fill=Int64(0))
         if a[unsafe_offset=GRAPH_FN_LENT0] != 0 or a[unsafe_offset=GRAPH_FN_LENT1] != 0:
             var limits = _kd_count_limits(options)
-            var sums = _kd_weighted_count(plan, a, data_at, asked_at, n, no, wide, limits, q[unsafe_offset=22] != 0)
+            var sums = _kd_weighted_count(plan, a, data_at, asked_at, n, no, wide, limits,
+                                          _kd_squared(_f(ff, 0), wide != d), q[unsafe_offset=22] != 0)
             _put(a, result_words(String("result"), sums, 0 if q[unsafe_offset=12] == 0 else 1))
             return
         if n > 0 and no > 0 and radii > 0:
@@ -2858,16 +2874,16 @@ def _kdtree_over(operation: Int, a: _IP, q: _IP, ff: Int, data_at: Int, asked_at
         var flags: List[Float64] = [0.0, 1.0 if lengths else 0.0, 0.0]
         options = _kd_radii(a, q, 6, flags, nq, String("query_ball_point"))
     elif operation == GRAPH_FN_KD_PAIRS:
-        options = _kd_one_radius(_kd_number(a, q, String("query_pairs")), False)
+        options = _kd_one_radius(_kd_number(a, q, String("query_pairs")), 0.0)
     else:
         # query_ball_tree and sparse_distance_matrix: for each point of this tree, the other tree's points
         tn = _kd_other(q, d, String("query_ball_tree") if operation == GRAPH_FN_KD_BALL_TREE
                        else String("sparse_distance_matrix"))
         tree = asked_at
         if operation == GRAPH_FN_KD_SPARSE:
-            options = _kd_one_radius(_f(ff, 2), True)
+            options = _kd_one_radius(_f(ff, 2), 1.0)
         else:
-            options = _kd_one_radius(_kd_number(a, q, String("query_ball_tree")), False)
+            options = _kd_one_radius(_kd_number(a, q, String("query_ball_tree")), 0.0)
     var starts = List[Int32](length=nq + 1, fill=Int32(0))
     var cols = List[Int64]()
     var pairs = List[Int64]()
@@ -3249,12 +3265,14 @@ def kdtree_answer(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises
     """`_kdtree` for x_neighbors/kdtree_fn_entry.mojo, which checked the request: its RESULT, minted as `graph_fn_entry_v1`
     mints one, into the word at `result`."""
     var fields = List[ResultArray]()
-    var own = List[Int](length=GRAPH_FN_ADDRESSES, fill=0)
-    unsafe_memcpy(dest=own.unsafe_ptr(), src=_IP(unsafe_from_address=aa), count=GRAPH_FN_ADDRESSES)
+    var given = fn_ints(aa)
+    var own = List[Int](capacity=GRAPH_FN_ADDRESSES)
+    for k in range(GRAPH_FN_ADDRESSES):  # small-loop(the request's twelve address words)
+        own.append(given[unsafe_offset=k])
     own[GRAPH_FN_SINK] = Int(MutPointer(to=fields))
-    _kdtree(operation, _IP(unsafe_from_address=Int(own.unsafe_ptr())), _IP(unsafe_from_address=pp), ff)
+    _kdtree(operation, fn_ints(Int(own.unsafe_ptr())), fn_ints(pp), ff)
     _ = len(own)  # read through its address above
-    _IP(unsafe_from_address=result)[] = result_mint(-1, fields^)
+    fn_ints(result)[] = result_mint(-1, fields^)
 
 
 def graph_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,

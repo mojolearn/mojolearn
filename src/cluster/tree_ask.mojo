@@ -49,6 +49,9 @@ struct TreeAsk(Movable):
     #: one radius, or one a query (WITHIN, LENGTHS); the radii of the counts (PAIRS)
     var radii: List[Float32]
     var want_distance: Bool
+    #: WITHIN: `distances` are the words the radius was compared with (squared for the euclidean distance), which an asker
+    #: compares with radii of its own (cluster/space_tree_cells.mojo `tree_bound`)
+    var compared: Bool
     var distances: Int
     var ids: Int
     var starts: Int
@@ -71,6 +74,7 @@ struct TreeAsk(Movable):
         self.k = 1
         self.radii = List[Float32]()
         self.want_distance = False
+        self.compared = False
         self.distances = 0
         self.ids = 0
         self.starts = 0
