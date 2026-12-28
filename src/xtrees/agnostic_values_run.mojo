@@ -36,7 +36,6 @@ from core.hotpath_impl import cast_elements, HP_F32, HP_F64, HP_I32, HP_I64
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.admitted_cast_elements import admitted_cast_elements
 from core.fold_x_word import fold_x_word
-from core.resident_upload_count import handoff_crossings
 from core.member_device_io import (
     MemberHandoff, member_handoff_free, member_handoff_new, member_handoff_rows, member_word_view,
 )
@@ -230,11 +229,10 @@ struct AgnMember(AgnModel):
     # row came home and went up again
     var out_handed: Bool
     var out_slot: MemberHandoff
-    # how many batches of the model's outputs came to host memory from the device it ran on before the explanation read
-    # them (lane w1041; `execution_`, xtrees/explain_member.mojo): one a chunk for a member that writes host words, and
-    # one for each call that moved the hand-off's own crossing count (core/resident_upload_count.mojo RUC_HANDOFF: a
-    # member's counted fallback); 0 on the CPU column, where the next stage reads host words. The count is the
-    # process's: another thread's crossing during the call is seen as this call's, never the other way round
+    # what came to host memory from the device the model ran on before the explanation read its outputs (lane w1041;
+    # `execution_`, xtrees/explain_member.mojo): one a chunk for a member that writes host words, and what the member
+    # counted in its own calls (core/member_abi.mojo `MemberCall.crossed`: a fallback, a step of the prediction); 0 on
+    # the CPU column, where the next stage reads host words. The count is these calls' own: no other thread moves it
     var crossed: Int
 
     def __init__(out self, member: MemberRef, plan: Int, state: Int, operation: Int, x: Int, n: Int, d: Int, k: Int,
@@ -392,11 +390,11 @@ struct AgnMember(AgnModel):
                 self.out_slot = member_handoff_new(self.call.route, n, self.k)
             self.call.x = member_word_view(fold_x_word(self.slot.slot), n, self.d)
             self.call.dst = self.out_slot.view()
-            var before = handoff_crossings()
+            self.call.crossed = 0
             _ = member_call(self.member, self.operation, self.call)  # (a refusal raises the member's own words)
-            if handoff_crossings() != before:
-                self.crossed += 1
+            self.crossed += self.call.crossed
             return fold_x_word(self.out_slot.slot)
+        self.call.crossed = 0
         if not self.host:
             self.crossed += 1
         if len(self.out) < n * self.k:
@@ -405,9 +403,11 @@ struct AgnMember(AgnModel):
         var dst = Int(self.out.unsafe_ptr())
         if self.together > 0:
             self._row_groups(n, dst)
+            self.crossed += self.call.crossed
             return dst
         var src = fold_x_word(self.slot.slot) if self.handed else Int(self.syn.unsafe_ptr())
         self._run(src, n, dst)
+        self.crossed += self.call.crossed
         return dst
 
     def workers(self) -> Int:

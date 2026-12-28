@@ -128,7 +128,7 @@ comptime EXPLAIN_Q_CLOSE = 3
 #: the attribute blocks
 comptime EXPLAIN_BLOCK_EXPECTED = MEMBER_BLOCK_FAMILY
 #: KernelExplainer's and PermutationExplainer's `execution_` (lane w1041): one int32 word, how many batches of the model's
-#: outputs the last shap_values brought to host memory from the device the model ran on before the explanation read them
+#: outputs, and steps of its predictions, came to host memory from the device in the last shap_values before it read them
 #: (`AgnMember.crossed`). By name only: a model file holds no call.
 comptime EXPLAIN_BLOCK_EXECUTION = MEMBER_BLOCK_FAMILY + 1
 

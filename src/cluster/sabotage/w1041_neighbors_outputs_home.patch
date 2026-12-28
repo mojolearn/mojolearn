@@ -4,7 +4,7 @@ diff --git a/cluster/neighbors_member.mojo b/cluster/neighbors_member.mojo
 @@ -3661,7 +3661,7 @@
          # the resident one, the radius passes and the metric's move (neighbors/), the trees (cluster/space_tree_device
          # .mojo), the fingerprints' MinMax counts (x_neighbors/fp_dev.mojo)
-         # A hand-off dst (lane w1041; `MemberPredictDst` there): the votes leave their values or probabilities in it
+         # A hand-off dst (lane w1041; `MemberHandedDst` there): the votes leave their values or probabilities in it
 -        var handed = (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT) if member_handoff_route(call[].route) else 0
 +        var handed = MEMBER_DEVICE_X_PREDICT if member_handoff_route(call[].route) else 0  # SABOTAGE w1041-neighbors-outputs-home
          if kind[].kind >= NB_KIND_RADIUS_CLASSIFIER:
