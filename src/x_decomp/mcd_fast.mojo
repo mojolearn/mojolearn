@@ -74,10 +74,9 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.numerics import ftz, identical_mul_add
 from x_decomp.cells import F32Ptr, I32Ptr, add, sub, mul, div0, sqrt0, log_floor, rand_cell
-from x_decomp.device import xd_ctx, _down, _down_i
+from x_decomp.device import xd_ctx
 from x_decomp.resident import _pool_buf_view
 from x_decomp.mcd_mma import mc_center_kernel, mc_publish_matrix_kernel, mc_mahal_reduce_kernel
-from x_decomp.kit import Mat
 from x_decomp.cells import FOLD_BLOCK
 from x_decomp.mcd_compat import mc_compact_kernel, mc_moment_kernel, mc_pinvh_kernel
 from x_decomp.mcd_bgemm import launch_gemm_mma_batched
@@ -746,10 +745,10 @@ def mf_handoff_kernel(
 
 def mf_scatter_kernel(
     rows: I32Ptr, ident: Int32, mask0: I32Ptr, mask1: I32Ptr, dist: F32Ptr, fin: I32Ptr, best: I32Ptr, r: Int32,
-    sup_out: I32Ptr, dist_out: F32Ptr,
+    sup_out: F32Ptr, dist_out: F32Ptr,
 ):
-    """The best candidate's support and distances scattered to its rows'
-    ids (mcd.mojo's `support[selection[...]]`, `dist[selection[a]]`)."""
+    """The best candidate's support (0 or 1) and distances scattered to its
+    rows' ids (mcd.mojo's `support[selection[...]]`, `dist[selection[a]]`)."""
     var i = Int(block_idx.x) * MF_TPB + Int(thread_idx.x)
     var rr = Int(r)
     if i < rr:
@@ -757,7 +756,7 @@ def mf_scatter_kernel(
         var pr = Int(fin.unsafe_load(c))
         var m = mask1.unsafe_load(c * rr + i) if pr == 1 else mask0.unsafe_load(c * rr + i)
         var row = _row_of(rows, ident, 0, rr, i)
-        sup_out.unsafe_store(row, m)
+        sup_out.unsafe_store(row, Float32(1) if m != Int32(0) else Float32(0))
         dist_out.unsafe_store(row, dist.unsafe_load(c * rr + i))
 
 
@@ -1182,10 +1181,10 @@ def _handoff(ctx: DeviceContext, src: MfPhase, order: DeviceBuffer[DType.int32],
     )
 
 
-def mf_count_kernel(sup: I32Ptr, n: Int32, cnt: I32Ptr):
+def mf_count_kernel(sup: F32Ptr, n: Int32, cnt: I32Ptr):
     """cnt[0] += the support rows (lane apple-holes: `_finish`'s check)."""
     var i = Int(block_idx.x) * MF_TPB + Int(thread_idx.x)
-    if i < Int(n) and sup.unsafe_load(i) != Int32(0):
+    if i < Int(n) and sup.unsafe_load(i) != Float32(0):
         _ = Atomic.fetch_add(cnt, Int32(1))
 
 
@@ -1264,24 +1263,25 @@ def mf_group(nc: Int, per: Int, r: Int, h: Int, d: Int, npair: Int) -> Int:
 
 def _finish(
     ctx: DeviceContext, ph: MfPhase, order: DeviceBuffer[DType.int32], rows: DeviceBuffer[DType.int32], n: Int,
-    d: Int, loc_out: F32Ptr, cov_out: F32Ptr, sup_out: I32Ptr, dist_out: F32Ptr, err: DeviceBuffer[DType.int32],
+    d: Int, loc_id: Int, cov_id: Int, sup_id: Int, dist_id: Int, err: DeviceBuffer[DType.int32],
     want: Int,
 ) raises:
-    """The best candidate (order[0]) home: its mean, covariance, support
-    mask and distances scattered to its rows' ids; zeros elsewhere. Lane
+    """The best candidate (order[0]) into the caller's four pool buffers: its
+    mean, covariance, support mask and distances scattered to its rows' ids;
+    zeros elsewhere. Lane
     apple-holes: the support's row count is counted on the device and must
     be `want` (the phase's h): a device search that silently did not run
     (an allocation or command buffer Metal dropped returned all zeros at
     100,000 x 220 on a 16 GB Mac) raises instead of fitting on nothing."""
-    var dsup = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
-    var ddist = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
-    var dloc = ctx.enqueue_create_buffer[DType.float32](max(d, 1))
-    var dcov = ctx.enqueue_create_buffer[DType.float32](max(d * d, 1))
-    enqueue_fill_n(ctx, dsup, n, Int32(0))
+    var dsup = _pool_buf_view(sup_id, max(n, 1))
+    var ddist = _pool_buf_view(dist_id, max(n, 1))
+    var dloc = _pool_buf_view(loc_id, max(d, 1))
+    var dcov = _pool_buf_view(cov_id, max(d * d, 1))
+    enqueue_fill_n(ctx, dsup, n, Float32(0))
     enqueue_fill_n(ctx, ddist, n, Float32(0))
     ctx.enqueue_function[mf_scatter_kernel](
         _i(rows), Int32(ph.ident), _i(ph.mask0), _i(ph.mask1), _f(ph.dist), _i(ph.fin), _i(order), Int32(ph.r),
-        _i(dsup), _f(ddist), grid_dim=_blocks(ph.r), block_dim=MF_TPB,
+        _f(dsup), _f(ddist), grid_dim=_blocks(ph.r), block_dim=MF_TPB,
     )
     # the chosen mean and covariance through the handoff into a one-candidate phase
     ctx.enqueue_function[mf_handoff_kernel](
@@ -1290,15 +1290,11 @@ def _finish(
     )
     var dcnt = ctx.enqueue_create_buffer[DType.int32](1)
     enqueue_fill_n(ctx, dcnt, 1, Int32(0))
-    ctx.enqueue_function[mf_count_kernel](_i(dsup), Int32(n), _i(dcnt), grid_dim=_blocks(n), block_dim=MF_TPB)
+    ctx.enqueue_function[mf_count_kernel](_f(dsup),Int32(n), _i(dcnt), grid_dim=_blocks(n), block_dim=MF_TPB)
     var hcnt = List[Int32](unsafe_uninit_length=1)
     ctx.enqueue_copy(dst_ptr=hcnt.unsafe_ptr(), src_buf=dcnt)
     var herr = List[Int32](length=MF_ERR, fill=Int32(0))
     ctx.enqueue_copy(dst_ptr=herr.unsafe_ptr(), src_buf=err)
-    _down(ctx, dloc, loc_out, d)
-    _down(ctx, dcov, cov_out, d * d)
-    _down_i(ctx, dsup, sup_out, n)
-    _down(ctx, ddist, dist_out, n)
     ctx.synchronize()
     _ = dsup^
     _ = ddist^
@@ -1337,11 +1333,11 @@ def mf_pair_table_kernel(pj: I32Ptr, pk: I32Ptr, d_in: Int32):
 
 
 def fast_mcd_fast(
-    X: Mat, p: List[Int], loc_out: F32Ptr, cov_out: F32Ptr, sup_out: I32Ptr, dist_out: F32Ptr, there: Int,
+    p: List[Int], x_id: Int, loc_id: Int, cov_id: Int, sup_id: Int, dist_id: Int,
 ) raises -> Bool:
     """`fast_mcd` (x_decomp/mcd.mojo) with every candidate's C-steps on the
     device; False when the input is outside this module's range (then the
-    caller runs main's search). p and `there` as `fast_mcd_dev`'s."""
+    caller runs main's search). p and the pool ids as `fast_mcd_dev`'s."""
     var n = p[0]
     var d = p[1]
     var h = p[2]
@@ -1366,12 +1362,9 @@ def fast_mcd_fast(
         _i(pj), _i(pk), Int32(d), grid_dim=_blocks(d * d), block_dim=MF_TPB,
     )
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
-    if there >= 0:
-        var held = _pool_buf_view(there, n * d)
-        ctx.enqueue_copy(dst_buf=dx, src_buf=held)
-        _ = held^
-    else:
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=X.p())
+    var held = _pool_buf_view(x_id, n * d)
+    ctx.enqueue_copy(dst_buf=dx, src_buf=held)
+    _ = held^
     var err = ctx.enqueue_create_buffer[DType.int32](MF_ERR)
     enqueue_fill_n(ctx, err, MF_ERR, Int32(0))
     var anyb = ctx.enqueue_create_buffer[DType.int32](1)
@@ -1441,7 +1434,7 @@ def fast_mcd_fast(
             _run_phase(ctx, pb, dx, sel, pj, pk, d, npair, True, True, err, anyb, hany)
             var order_b = ctx.enqueue_create_buffer[DType.int32](max(n_best_m, 1))
             _rank(ctx, pb, n_best_m, order_b)
-            _finish(ctx, pb, order_b, sel, n, d, loc_out, cov_out, sup_out, dist_out, err, h_m)
+            _finish(ctx, pb, order_b, sel, n, d, loc_id, cov_id, sup_id, dist_id, err, h_m)
             _lap(ctx, fprof, 3, ftp)
             _ = pb^
             _ = order_b^
@@ -1513,7 +1506,7 @@ def fast_mcd_fast(
             _rank(ctx, pc, 1, order_c)
             comptime if MCD_PROFILE:
                 ftp = _pms(ctx)
-            _finish(ctx, pc, order_c, ident, n, d, loc_out, cov_out, sup_out, dist_out, err, h)
+            _finish(ctx, pc, order_c, ident, n, d, loc_id, cov_id, sup_id, dist_id, err, h)
             _lap(ctx, fprof, 3, ftp)
             _ = pc^
             _ = order_b^
@@ -1539,7 +1532,7 @@ def fast_mcd_fast(
         _run_phase(ctx, pc, dx, ident, pj, pk, d, npair, True, True, err, anyb, hany)
         var order_c = ctx.enqueue_create_buffer[DType.int32](1)
         _rank(ctx, pc, 1, order_c)
-        _finish(ctx, pc, order_c, ident, n, d, loc_out, cov_out, sup_out, dist_out, err, h)
+        _finish(ctx, pc, order_c, ident, n, d, loc_id, cov_id, sup_id, dist_id, err, h)
         _ = pa^
         _ = pc^
         _ = order_a^

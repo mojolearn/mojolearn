@@ -1522,7 +1522,7 @@ struct DMcd:
             # NaN log det at the first step); so does this.
             raise Error("x_decomp MinCovDet: the first C-step's log determinant is not finite")
         # sklearn's checks in its order, the last one that fires wins
-        var use_prev = have_prev and det > prev_det
+        var use_prev = have_prev and det_rose(det, prev_det)
         if iters == 0:
             use_prev = False
         if use_prev:
@@ -1855,7 +1855,7 @@ struct DMcd:
                 # NaN log det at the first step); so does this.
                 raise Error("x_decomp MinCovDet: the first C-step's log determinant is not finite")
             # sklearn's checks in its order, the last one that fires wins
-            var use_prev = have_prev[t] and det[t] > prev_det[t]
+            var use_prev = have_prev[t] and det_rose(det[t], prev_det[t])
             if iters[t] == 0:
                 use_prev = False
             if use_prev:
@@ -2065,20 +2065,6 @@ def _top_of(dets: List[Float64], keep: Int) raises -> List[Int]:
     return out^
 
 
-def _write_dev(
-    mut k: DKit, loc: DMat, cov: DMat, sup: DMat, dist: DMat, n: Int, d: Int,
-    loc_out: F32Ptr, cov_out: F32Ptr, sup_out: I32Ptr, dist_out: F32Ptr,
-) raises:
-    """`_write` from the resident answer: four copies, one wait."""
-    if d > 0:
-        k.ctx.enqueue_copy(dst_ptr=loc_out, src_buf=k._sub(loc))
-        k.ctx.enqueue_copy(dst_ptr=cov_out, src_buf=k._sub(cov))
-    if n > 0:
-        k.ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=Int(sup_out)), src_buf=k._sub(sup))
-        k.ctx.enqueue_copy(dst_ptr=dist_out, src_buf=k._sub(dist))
-    k.sync()
-
-
 @fieldwise_init
 struct McdSteps(Copyable, Movable):
     """A `fast_mcd_dev` run's counts: the resident kit's drains (its
@@ -2089,38 +2075,36 @@ struct McdSteps(Copyable, Movable):
 
 
 def fast_mcd_dev(
-    X: Mat, p: List[Int], loc_out: F32Ptr, cov_out: F32Ptr, sup_out: I32Ptr, dist_out: F32Ptr, there: Int = -1,
+    p: List[Int], x_id: Int, loc_id: Int, cov_id: Int, sup_id: Int, dist_id: Int,
 ) raises -> McdSteps:
     """`fast_mcd` (x_decomp/mcd.mojo) with X resident: the same plan, the
     same C-steps, the same draws and orders. Every permutation, selection,
-    support and distance stays on the device (lane cpu3-core). `there`: the
-    caller's pool id of X's words, read in place of the host X (-1: X is
-    uploaded). Returns the run's drain and C-step counts."""
+    support and distance stays on the device (lane cpu3-core), and so do the
+    answers: X is read at the caller's pool id `x_id`, and the location (d),
+    the covariance (d x d), the support mask (n, 0 or 1) and the distances (n)
+    are written at the caller's four ids, where the steps after the search
+    read them. Only log determinants and refusal words come home. Returns the
+    run's drain and C-step counts."""
     # FAST on Apple, under MCD_BATCH_COMPAT (the old -D MOJOLEARN_MCD_DEVICE_CSTEPS
     # arm was DROPPED-quality, see x_decomp/mcd_fast.mojo): every candidate's
     # C-steps together on the device (lane/apple-fast-robust; M3 A/B min-cov-det
     # taxi 79,925 -> 215 ms, M2 robust-ee-taxi-x 64,578 -> 267.5 ms)
     comptime if MCD_DEVICE_CSTEPS:
         from x_decomp.mcd_fast import fast_mcd_fast
-        if fast_mcd_fast(X, p, loc_out, cov_out, sup_out, dist_out, there):
+        if fast_mcd_fast(p, x_id, loc_id, cov_id, sup_id, dist_id):
             return McdSteps(0, 0)
     var n = p[0]
     var d = p[1]
     var h = p[2]
     var run = DMcd(p[3])
-    var Xd: DMat
-    if there >= 0:
-        Xd = DMat(borrowed_pool=there, r=n, c=d)
-    else:
-        Xd = run.k.upload(X)
-    var sup = DMat(n, 1)
-    var dist = DMat(n, 1)
-    var supv = _pool_buf_view(sup.id, max(n, 1))
-    var distv = _pool_buf_view(dist.id, max(n, 1))
+    var Xd = DMat(pool=x_id, rows=n, cols=d)
+    var to_loc = DMat(pool=loc_id, rows=1, cols=d)
+    var to_cov = DMat(pool=cov_id, rows=d, cols=d)
+    var sup = DMat(pool=sup_id, rows=n, cols=1)
+    var dist = DMat(pool=dist_id, rows=n, cols=1)
+    var supv = _pool_buf_view(sup_id, max(n, 1))
     enqueue_fill(run.k.ctx, supv, Float32(0))
-    enqueue_fill(run.k.ctx, distv, Float32(0))
     _ = supv^
-    _ = distv^
     var best: DEst
     if n > 500:
         var n_sub = p[4]
@@ -2149,8 +2133,8 @@ def fast_mcd_dev(
         if n < 1500:
             # merged[0]: the best merged candidate, kept whole
             var m0 = run.select_init_best(Xm, h_m, cands, 30, True)
-            var sp = sup.p().unsafe_bitcast[Int32]()
             var selp = selection.p().unsafe_bitcast[Int32]()
+            # (n_m is n here: the selection is a permutation, so every row's distance is written)
             if n_m > 0:
                 run.k.ctx.enqueue_function[scatter_rows_kernel](
                     dist.p(), selp, m0.dist.p(), Int32(n_m), grid_dim=_blocks(n_m), block_dim=TPB,
@@ -2158,12 +2142,14 @@ def fast_mcd_dev(
             var ms = m0.sel.n()
             if ms > 0:
                 run.k.ctx.enqueue_function[mark_rows_of_kernel](
-                    sp, selp, m0.sel.p().unsafe_bitcast[Int32](), Int32(ms),
+                    sup.p(), selp, m0.sel.p().unsafe_bitcast[Int32](), Int32(ms),
                     grid_dim=_blocks(ms), block_dim=TPB,
                 )
-            _write_dev(run.k, m0.loc, m0.cov, sup, dist, n, d, loc_out, cov_out, sup_out, dist_out)
+            run.k.put(to_loc, m0.loc)
+            run.k.put(to_cov, m0.cov)
+            run.k.sync()
             _ = selection_all^
-            _ = Xd^
+            _ = m0^
             return McdSteps(run.k.drains, run.csteps)
         var merged = DCands(n_best_m, d)
         run.select_init(Xm, h_m, cands, n_best_m, 30, merged)
@@ -2177,11 +2163,14 @@ def fast_mcd_dev(
     var bs = best.sel.n()
     if bs > 0:
         run.k.ctx.enqueue_function[mark_rows_kernel](
-            sup.p().unsafe_bitcast[Int32](), best.sel.p().unsafe_bitcast[Int32](), Int32(bs),
+            sup.p(), best.sel.p().unsafe_bitcast[Int32](), Int32(bs),
             grid_dim=_blocks(bs), block_dim=TPB,
         )
-    _write_dev(run.k, best.loc, best.cov, sup, best.dist, n, d, loc_out, cov_out, sup_out, dist_out)
-    _ = Xd^
+    run.k.put(to_loc, best.loc)
+    run.k.put(to_cov, best.cov)
+    run.k.put(dist, best.dist)
+    run.k.sync()
+    _ = best^
     return McdSteps(run.k.drains, run.csteps)
 
 
@@ -2263,7 +2252,7 @@ def lda_online_dev(
 
 # ---- typed entries of the GPU binding doors (their shell is the sibling module)
 def mcd_dev_check(q: List[Int]) raises:
-    """`mcd_dev_py`'s plan check (runs before any buffer address is read)."""
+    """`mcd_dev_py`'s plan check (runs before any buffer is read)."""
     var n = q[0]
     var d = q[1]
     if n < 1 or d < 2 or n * d > 2147483647 or q[2] < 1 or q[2] > n:
@@ -2272,15 +2261,11 @@ def mcd_dev_check(q: List[Int]) raises:
         raise Error("x_decomp: mcd subset plan out of range")
 
 
-def mcd_dev_run(px: F32Ptr, pl: F32Ptr, pc: F32Ptr, ps: I32Ptr, pd: F32Ptr, q: List[Int], there: Int) raises -> Int:
-    """`mcd_py` on the resident kit over host buffers; q is the 11-word
-    plan; `there` X's pool id, read in place of px (-1: none). Returns n."""
-    var n = q[0]
-    if there >= 0:
-        _ = fast_mcd_dev(Mat(0, 0), q, pl, pc, ps, pd, there)
-    else:
-        _ = fast_mcd_dev(mat_from(px, n, q[1]), q, pl, pc, ps, pd)
-    return n
+def mcd_dev_run(q: List[Int], x_id: Int, loc_id: Int, cov_id: Int, sup_id: Int, dist_id: Int) raises -> Int:
+    """`fast_mcd_dev` over the caller's pool ids (an id that is not live is
+    refused by `pool_buffer`); q is the 11-word plan. Returns n."""
+    _ = fast_mcd_dev(q, x_id, loc_id, cov_id, sup_id, dist_id)
+    return q[0]
 
 
 # TOMBSTONE: the dead x_decomp exports (registrations only where the body stays live in the decomp owners; see docs/TOMBSTONES.md) deleted 2026-10-26 by 25b5daca2; code recoverable at a88745022.
