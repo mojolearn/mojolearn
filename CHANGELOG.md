@@ -1909,6 +1909,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   refuses it. `fftfreq` and `rfftfreq` take `xp=None`. `fftshift` and `ifftshift` keep the input's dtype, every
   numeric dtype from bool to complex128, its bytes moved unchanged (they were cast to float32).
   The transforms' results stay complex64 / float32.
+- **`signal.covariances(estimator='mcd')`**, pyRiemann's: the raw minimum covariance determinant of each epoch, from the
+  fit `MinCovDet` and `Xdawn(estimator='mcd')` run. `MinCovDet` and `EllipticEnvelope` refuse a support whose covariance
+  is 0 while rows are left out, in scikit-learn's words, and on a GPU their support and distances stay there from the
+  search to the reweighting.
 - **More of `scipy.fft`.** `dct`, `idct`, `dst`, `idst` and their forms over several axes `dctn`, `idctn`, `dstn`,
   `idstn` (types 1 to 4, `norm`, `orthogonalize`, real or complex input, any length), `hfft2`, `hfftn`, `ihfft2`,
   `ihfftn`, the fast Hankel transform `fht`, `ifht`, `fhtoffset`, and `next_fast_len`, `prev_fast_len`, with SciPy's
