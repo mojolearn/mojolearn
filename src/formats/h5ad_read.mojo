@@ -185,7 +185,7 @@ def _word(f: H5File, type_index: Int, rule: Int, name: String) raises -> Int:
 def _values(mut out: H5adRead, f: H5File, d: H5Data, type_index: Int, name: String, rule: Int) raises:
     """One dataset's (or member's) elements as the field `name` (module note, array; `rule` THE WIDTHS)."""
     if h5_is_text(f, type_index):
-        var bytes = h5_text_bytes(f, d, type_index, f.types[type_index].size, 0)
+        var bytes = h5_text_bytes(f, d, type_index, f.types[type_index].size, 0, name)
         out.text_field(name.copy(), bytes^, d.count)
         return
     var code = _word(f, type_index, rule, name)
@@ -430,7 +430,7 @@ def _legacy_frame(mut f: H5File, mut out: H5adRead, o: H5Object, key: String) ra
     for m in range(len(names)):  # small-loop(the compound's members)
         if names[m] == "index":
             if h5_is_text(f, members[m]):
-                var bytes = h5_text_bytes(f, d, members[m], stride, offsets[m])
+                var bytes = h5_text_bytes(f, d, members[m], stride, offsets[m], key + ".index")
                 out.text_field(key + ".index", bytes^, d.count)
             else:
                 _member_numbers(f, out, d, members[m], stride, offsets[m], key + ".index")
@@ -449,7 +449,7 @@ def _legacy_frame(mut f: H5File, mut out: H5adRead, o: H5Object, key: String) ra
         var ck = _child(key, names[m])
         out.element(ck.copy(), String("array"))
         if h5_is_text(f, members[m]):
-            var tb = h5_text_bytes(f, d, members[m], stride, offsets[m])
+            var tb = h5_text_bytes(f, d, members[m], stride, offsets[m], ck)
             out.text_field(ck^, tb^, d.count)
         else:
             _member_numbers(f, out, d, members[m], stride, offsets[m], ck)

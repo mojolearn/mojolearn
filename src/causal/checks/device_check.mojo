@@ -348,6 +348,7 @@ def check_dr(n: Int) raises:
     w.put(Int(dev.mu1.unsafe_ptr()))
     w.put(Int(dev.phi.unsafe_ptr()))
     w.put(Int(st.unsafe_ptr()))
+    w.put(0)  # no sample weights
     run_device(w.address(), w.count())
     _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
     _ = x^  # read by the call above: freed only after it

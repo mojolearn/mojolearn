@@ -1,0 +1,27 @@
+--- a/sequence/moe_act.mojo
++++ b/sequence/moe_act.mojo
+@@ -95,10 +95,11 @@
+         return g
+     if code == MOE_ACT_LAPLACE:
+         var z = _laplace_z(x)
+-        return mul(g, mul(_LAPLACE_PEAK, ftz(identical_exp(-mul(z, z)))))
++        # SABOTAGE w1051-moe-new-slopes-plain: 'laplace' leaves out 1 / sigma, 'relu2' its 2, 'gelu_10' its cut
++        return mul(g, mul(Float32(0.3989422804014327), ftz(identical_exp(-mul(z, z)))))
+     if code == MOE_ACT_RELU2:
+         # 2 relu(x), 0 at 0 (a NaN stays one)
+-        return Float32(0) if x <= Float32(0) else mul(g, add(x, x))
++        return Float32(0) if x <= Float32(0) else mul(g, x)
+     # relu, relu6: zero at each bound, PyTorch's rule
+     if not (x > Float32(0)) or (code == MOE_ACT_RELU6 and x >= Float32(6)):
+         return Float32(0)
+--- a/autograd/kernels/moe.mojo
++++ b/autograd/kernels/moe.mojo
+@@ -275,7 +275,7 @@
+         if a.i8 == MOE_ACT_GELU or a.i8 == MOE_ACT_GELU_TANH or a.i8 == MOE_ACT_GELU_10:
+             # (the tape's own GELU gradients; neither reads the output word). 'gelu_10': nothing passes where the
+             # result was cut to 10, which is where the gate is above 10 (the erf form is the gate itself there)
+-            if a.i8 == MOE_ACT_GELU_10 and g > Float32(10):
++            if a.i8 == MOE_ACT_GELU_10 and g > Float32(1000):
+                 up = Float32(0)
+             dg = imp_unary_vjp_value(IMP_GELU_TANH if a.i8 == MOE_ACT_GELU_TANH else IMP_GELU_ERF, up, g, Float32(0),
+                                      Float32(0), Float32(0))

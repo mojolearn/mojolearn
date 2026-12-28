@@ -202,6 +202,7 @@ function c = ml_generated()
 %   special.cosm1.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
 %   special.powm1.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
 %   special.exprel.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.round.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
 %   special.sindg.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
 %   special.cosdg.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
 %   special.tandg.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
@@ -367,7 +368,7 @@ function c = ml_generated()
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)
-c.schema_hash = '986913227195965163';
+c.schema_hash = '597861372171365798';
 c.abi_version = 17;
 c.package_version = '0.9.1';
 c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192, 'x4', 16384, 'y_vector', 32768, 'rows_independent', 65536, 'y_series', 131072, 'changes_state', 262144);

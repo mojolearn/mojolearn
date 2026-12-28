@@ -198,6 +198,7 @@ def rankn_narrow[E: Exec](
     saved.i8 = src_strides[7]
     saved.i9 = 0  # copied: not a pending view
     saved.i11 = out_shape.count()
+    tape.copies_words()
     return tape.custom_nd(ex, [x], output, out_shape, RN_NARROW, saved)
 
 

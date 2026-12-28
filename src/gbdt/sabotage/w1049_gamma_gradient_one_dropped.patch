@@ -1,0 +1,9 @@
+--- a/gbdt/targets/pointwise_bodies.mojo
++++ b/gbdt/targets/pointwise_bodies.mojo
+@@ -247,5 +247,5 @@
+         return alpha if diff > Float32(0.0) else -alpha
+     elif objective == BODY_OBJ_GAMMA:
+         # `t * exp(-p) - 1` in one rounding
+-        return identical_mul_add(t, routed_exp(-p), Float32(-1.0))
++        return identical_mul_add(t, routed_exp(-p), Float32(0.0))  # SABOTAGE w1049-gamma-gradient-one-dropped: the gamma deviance's negative gradient without its -1 (one body for the host and the device)
+     elif objective == BODY_OBJ_EXPONENTIAL:

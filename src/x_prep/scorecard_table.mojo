@@ -16,8 +16,8 @@ layouts (a: addresses, p: Int words, f: Float64 words); x_prep/scorecard.mojo ha
                       x_prep/scorecard.mojo when the method word has SC_MORE added), special (f32 s; 0 when s = 0),
                       outi (i32 d x sc_oi_stride), outf (f32 d x sc_of_stride), cv (f32 d x n, or 1), cb (i32 d x n,
                       or 1)]
-                   p [the 18 plan words SCQ_*]  f [the 3 plan floats, SCQF_WORDS: min_event_rate_diff, max_pvalue's critical
-                      z squared or 0, 1 for max_pvalue_policy 'all']
+                   p [the 19 plan words SCQ_*]  f [the 4 plan floats, SCQF_WORDS: min_event_rate_diff, max_pvalue's critical
+                      z squared or 0, 1 for max_pvalue_policy 'all', gamma]
   SC_OP_BIN_APPLY  a [x (f32 rows x d), kinds, special, bi (the fit's outi), bf (outf), cv, cb, points (f32 d x rows of
                       the table; 0 unless the score), out_f (f32 rows x d, or rows for the score; 0 for indices),
                       out_i (i32 rows x d for indices, else 0)]
@@ -35,6 +35,12 @@ layouts (a: addresses, p: Int words, f: Float64 words); x_prep/scorecard.mojo ha
   SC_OP_LOGIT      a [x (f32 n x p), y (i32 n), beta (f32 k: the intercept first), out_vec (f32 6k), out_cov (f32 k^2),
                       out_sc (f32 10), status (i32 1)]
                    p [n, p, fit_intercept, cov_type]   f [l2 strength 1 / C (0 unpenalized), alpha]
+  SC_OP_MLOGIT     a [x (f32 n x p), y (i32 n), beta (f32 J x k: a class's contrast with the first a row, the intercept
+                      first), weights (f32 J + 1: the classes'), out_vec (f32 6m, m = J k), out_cov (f32 m^2),
+                      out_sc (f32 10), status (i32 1)]
+                   p [n, p, fit_intercept, cov_type, J]
+                   f [l2 on the information's own feature diagonal, l2 between two classes, alpha, llnull]
+                   (x_prep/scorecard_mlogit.mojo)
   SC_OP_IV_SELECT  a [bf (the fit's outf), order (i32 d, out: the kept features' indices at their places), count
                       (i32 1, out)]
                    p [d, max_n_bins, has max_iv, min_iv's float64 bits, max_iv's float64 bits (0 without)]
@@ -66,7 +72,9 @@ comptime SC_OP_IV_SELECT = 6
 #: lane gpu-owed (2026-12-02): the multiple-testing corrections on every image (they were host steps in the stats door)
 comptime SC_OP_PADJUST = 7
 comptime SC_OP_MULTITEST = 8
-comptime SC_OPERATION_COUNT = 9
+#: lane w1047 (2026-12-28): the inference of a class-weighted or multinomial logistic fit
+comptime SC_OP_MLOGIT = 9
+comptime SC_OPERATION_COUNT = 10
 
 
 def sc_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int) raises:
@@ -80,8 +88,8 @@ def sc_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     var want_f = 0
     if operation == SC_OP_BIN_FIT:
         want_a = 8
-        want_p = 18
-        want_f = 3
+        want_p = 19
+        want_f = 4
     elif operation == SC_OP_BIN_APPLY:
         want_a = 10
         want_p = 8
@@ -102,6 +110,10 @@ def sc_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         want_a = 7
         want_p = 4
         want_f = 2
+    elif operation == SC_OP_MLOGIT:
+        want_a = 8
+        want_p = 5
+        want_f = 4
     elif operation == SC_OP_IV_SELECT:
         want_a = 3
         want_p = 5

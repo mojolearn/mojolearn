@@ -1,0 +1,15 @@
+diff --git a/medimg/body.mojo b/medimg/body.mojo
+--- a/medimg/body.mojo
++++ b/medimg/body.mojo
+@@ -160,9 +160,9 @@
+     none), in a one-hot side where its channel holds 1."""
+     var pred_map = maps & OM_PRED != 0
+     var true_map = maps & OM_TRUE != 0
+     var label = Float32(which)
+-    var pred_base = mi_side_base(pred_map, item, which, pred_c, n)
+-    var true_base = mi_side_base(true_map, item, which, true_c, n)
++    var pred_base = mi_side_base(pred_map, 0, which, pred_c, n)  # SABOTAGE w1046-dice-item-unread: every item is read as the first
++    var true_base = mi_side_base(true_map, 0, which, true_c, n)
+     var j = start + t
+     while j < stop:  # small-loop(MI_LANE_STEPS elements of one lane)
+         var pv = yp[unsafe_offset=pred_base + j]

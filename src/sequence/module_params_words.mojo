@@ -104,8 +104,8 @@ comptime LIVE_FORM_OPT = 0          # one element launch a range (SGD, Adam, Ada
                                     # NAdam: op_opt; RAdam, Adadelta: autograd/nn_optim_ops.mojo)
 comptime LIVE_FORM_LAMB = 1         # lamb_core over each range's tensors
 comptime LIVE_FORM_ADAFACTOR = 2    # adafactor_update per tensor of each range
-comptime LIVE_FORM_AMSGRAD = 3      # Adam / AdamW with amsgrad=True, a `fast` GPU library's alone (lane w703c;
-                                    # sequence/model_live_amsgrad_fast.mojo): one launch a range, three slots
+comptime LIVE_FORM_AMSGRAD = 3      # Adam / AdamW with amsgrad=True (lane w703c; sequence/model_live_amsgrad.mojo, the
+                                    # CPU column's training/host/amsgrad_host.mojo): one launch a range, three slots
 #: LS_GRAD values: where the step's gradient is
 comptime LIVE_GRAD_HOST = 0         # one host float32 vector per model (params_ order)
 comptime LIVE_GRAD_DEVICE = 1       # one device array per model (its device address; CUDA / ROCm, this device)

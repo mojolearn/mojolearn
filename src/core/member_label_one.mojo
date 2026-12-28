@@ -45,8 +45,8 @@ comptime _CODE_ONE = 2.0
 
 @always_inline
 def member_label_one_at(family: Int, kind: Int) -> Int:
-    """The first of an estimator's fit option words that hold the label words, the one after its `scoring`; -1 for an
-    estimator with none."""
+    """The first of an estimator's fit option words that hold the label words, the one after its own; -1 for an estimator
+    with none."""
     if family != MEMBER_FAMILY_XLINEAR:
         return -1
     if kind == MEMBER_XL_RIDGE_CLASSIFIER_CV:

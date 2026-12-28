@@ -42,6 +42,7 @@ from core.identity_trace import IdentityTrace
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_mul_add
 from svm.checks.device_select import SEL_TPB, upload_f32
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_emit
 from model_selection.device_query_x import DeviceQueryX, QueryFold
 from kernel_methods.scale_gamma_exact import scale_gamma_from_limbs
 from svm.impl.scale_gamma_device import scale_gamma_limbs_resident
@@ -384,9 +385,13 @@ def svc_predict(
     predict_class: Bool,
     mut card: IdentityTrace,
     plan: DevicePlan = plan_for_single(),
+    out_word: Int = 0,
 ) raises -> List[Float32]:
     """`svcPredict(handle, input, n_rows, n_cols, kernel_params, model,
     preds, buffer_size, predict_class)`, dense input and dense support.
+    `out_word` (audit w1041a; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT):
+    a negative word names a slot of the hand-off store; the decisions of a
+    machine with support rows stay there and the List is empty.
     `buffer_size` is `param.cache_size` at their `SVC::predict` call site;
     here it is a parameter, and it is the n_rows BATCH knob the launch-
     invariance gate turns."""
@@ -422,7 +427,7 @@ def svc_predict(
     var sv = upload_f32(ctx, List[Float32](length=1, fill=Float32(0.0))) if precomputed else upload_f32(ctx, model.support_matrix)
     var dual = upload_f32(ctx, model.dual_coefs)
     var decided = svc_predict_dev(
-        ctx, model, x, sv, dual, n_rows, n_cols, n_batch, kp, predict_class, card, plan,
+        ctx, model, x, sv, dual, n_rows, n_cols, n_batch, kp, predict_class, card, plan, out_word,
     )
     _ = x^
     _ = sv^
@@ -501,8 +506,9 @@ def _svc_preds_out(
         grid_dim=grid, block_dim=SEL_TPB,
     )
     ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=words_addr), src_buf=status)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst_addr), src_buf=d_preds)
-    ctx.synchronize()
+    # to the host address, or device to device into the hand-off slot a negative one names (lane w1041;
+    # core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT); the one wait
+    fold_x_emit(ctx, d_preds, dst_addr, n_rows)
     if MutPointer[Int32, MutAnyOrigin](unsafe_from_address=words_addr)[unsafe_offset=slot] == mark:
         return True
     card.record_device[DType.float32](ctx, tag + "out", d_preds, n_rows)
@@ -641,20 +647,24 @@ def svc_predict_dev(
     predict_class: Bool,
     mut card: IdentityTrace,
     plan: DevicePlan,
+    out_word: Int = 0,
 ) raises -> List[Float32]:
     """`svc_predict_dev_into` as a host List (the per-call `svc_predict`
     route): the decisions are copied straight into the List's storage and
-    a NaN decision raises DEVIATION 637's refusal."""
-    var preds = List[Float32](length=n_rows, fill=Float32(0.0))
+    a NaN decision raises DEVIATION 637's refusal. With a negative
+    `out_word` they go into the hand-off slot it names and the List is
+    empty (the refusal then names no row)."""
+    var kept = n_rows if out_word >= 0 else 0
+    var preds = List[Float32](length=kept, fill=Float32(0.0))
     var status = ctx.enqueue_create_buffer[DType.int32](1)
     enqueue_fill[DType.int32](ctx, status, Int32(0))
     var words = ctx.enqueue_create_host_buffer[DType.int32](1)
     var nan = svc_predict_dev_into(
         ctx, model, x, sv, dual, n_rows, n_cols, n_batch, kp, predict_class, card, plan,
-        Int(preds.unsafe_ptr()), status, Int(words.unsafe_ptr()), 0, Int32(1),
+        Int(preds.unsafe_ptr()) if out_word >= 0 else out_word, status, Int(words.unsafe_ptr()), 0, Int32(1),
     )
     _ = status^
     _ = words^
     if nan:
-        raise svc_nan_decision_error(Int(preds.unsafe_ptr()), n_rows)
+        raise svc_nan_decision_error(Int(preds.unsafe_ptr()), kept)
     return preds^

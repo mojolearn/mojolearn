@@ -66,8 +66,13 @@ its epochs by the device permutation in every build.
 VIEWS: X dense row-major host float32. Regressor: y host float32, rows x
 outputs (multi-output allowed). Classifier: y host int32 class codes
 0 .. classes-1 (rows x 1) and `call.classes` >= 2 at fit; predict writes int32
-codes (rows x 1), predict_proba float32 rows x classes. SAMPLE WEIGHTS (lane w987): `call.weights` of a FIT or a
-PARTIAL_FIT, one finite float32 a row, by scikit-learn's rules (sequence/mlp.mojo, the section of that name), in every
+codes (rows x 1), predict_proba float32 rows x classes. MULTILABEL (lane w1047; scikit-learn's MLPClassifier of a
+multilabel indicator): y a float32 matrix of 0 / 1, rows x L with L > 1, and `call.classes` L (core/member_labels.mojo
+`member_labels_indicator` makes it of the caller's y). The network ends in one logistic output a label (SCALARS[4]
+logistic, [5] and [6] L) and its loss is the binary log loss summed over the labels, a mean over the rows; predict writes
+int32 0 / 1 rows x L (p > 0.5), predict_proba the L probabilities, the held-out score is the subset accuracy and its
+split is not stratified. Every solver, operand format, sample weight and checkpoint as any other fit.
+SAMPLE WEIGHTS (lane w987): `call.weights` of a FIT or a PARTIAL_FIT, one finite float32 a row, by scikit-learn's rules (sequence/mlp.mojo, the section of that name), in every
 operand format and solver. LOSS: FIT option word 3 (the regressor's 'poisson': an exponential output, SCALARS[4] 5).
 WARM START (FIT option word 2; a fitted state): scikit-learn's, the fit starts from the fitted weights, and t_,
 loss_curve_, best_loss_, validation_scores_ and the count of epochs without improvement go on, with a NEW optimizer
@@ -203,7 +208,9 @@ from sequence.xseq_neural_run import (
 )
 from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_check
 from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
 from training.mlp_admit import mlp_admit_fit, mlp_admit_classes
 from training.mlp_lbfgs_formats import lbfgs_format_refusal, lbfgs_takes_format
@@ -509,6 +516,11 @@ def _real_dtype(slot: _SlotP) -> Int:
     return MEMBER_F64 if slot[].wide else MEMBER_F32
 
 
+def _answer_dtype(slot: _SlotP, call: _CallP) -> Int:
+    """The dtype a predicting call's float dst has: `_real_dtype`, or float32 in a hand-off slot (lane w1041)."""
+    return MEMBER_F32 if call[].dst.data < 0 else _real_dtype(slot)
+
+
 def _curve_min(slot: _SlotP, route: DeviceRoute, words_at: Int, count: Int) raises -> Float64:
     """The first-wins minimum of `count` curve words of the state's width: the output-helper entry's reduction for
     float32 words (as before), the same host reduction with its float64 code for a WIDE state's."""
@@ -686,10 +698,25 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var n_out: Int
     var out_act: Int
     var loss_code: Int
-    if slot[].classifier:
+    # A LABEL INDICATOR (module note, MULTILABEL): y is the 0 / 1 float32 matrix of the labels, one logistic output each
+    var multilabel = slot[].classifier and call[].y.cols > 1
+    if (partial or warm) and slot[].fitted and slot[].classifier and multilabel != _multilabel(slot):
+        # a fit that goes on from a fitted network keeps its kind of target. The first is scikit-learn's LabelBinarizer's
+        # refusal of an indicator after labels
+        if multilabel:
+            raise Error("ValueError: The object was not fitted with multilabel input.")
+        raise Error("ValueError: this " + estimator + " was fitted on a label indicator: y must be of shape (n_samples, "
+            + String(Int(slot[].scalars[5])) + ")")
+    if multilabel:
+        _dense(call[].y, MEMBER_F32, "y (a label indicator)", estimator)
+        o = call[].y.cols
+        if call[].classes != o:
+            raise Error("member ABI: a label indicator's class count is its column count")
+        n_out = 0  # the target is the matrix itself, not codes
+        out_act = 1
+        loss_code = 1
+    elif slot[].classifier:
         _dense(call[].y, MEMBER_I32, "y (class codes)", estimator)
-        if call[].y.cols != 1:
-            raise Error("NotImplementedError: multilabel targets are not implemented")
         var k = call[].classes
         mlp_admit_classes(k)  # the door's words (lane fam1-g; was the same sentence without "ValueError: ")
         if k == 2:
@@ -878,7 +905,9 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var n_iter = 0
     try:
         if early:
-            var words = _held_out_order(rows, n_val, held.y if slot[].classifier else 0, call[].classes, shuffle_seed)
+            # (stratified by class; a label indicator's rows are drawn plainly, as scikit-learn's)
+            var words = _held_out_order(rows, n_val, held.y if (slot[].classifier and not multilabel) else 0,
+                call[].classes, shuffle_seed)
             n_iter = xseq_run_mlp_fit(model, request, floats, held.x, held.y, base,
                 curve_at, Int(loop.unsafe_ptr()) if keep else 0, progress_at, 0,
                 moments_at if keep else 0, 0, Int(order.unsafe_ptr()) if want_order else 0,
@@ -987,6 +1016,13 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     slot[].fitted = True
 
 
+def _multilabel(slot: _SlotP) -> Bool:
+    """Whether a fitted classifier's network ends in one logistic output a label (module note, MULTILABEL): SCALARS[4]
+    logistic with SCALARS[5] > 1, which no fit on class codes makes. Three reads a public call."""
+    return (slot[].classifier and len(slot[].scalars) == _SCALAR_WORDS and slot[].scalars[4] == 1.0
+            and slot[].scalars[5] > 1.0)
+
+
 def _require_fitted(slot: _SlotP, estimator: String) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
@@ -994,7 +1030,8 @@ def _require_fitted(slot: _SlotP, estimator: String) raises:
 
 def _forward(slot: _SlotP, call: _CallP, proba2: Bool, width: Int, dst: Int, estimator: String) raises:
     """MLP_PREDICT of x into `dst` (rows x width words of the state's width: float32, or a WIDE state's float64), after
-    checking the fitted state."""
+    checking the fitted state. A negative `dst` names a slot of the hand-off store (lane w1041): float32 words, a
+    WIDE state's rounded once on the device (sequence/mlp_fit.mojo `mlp_predict_step`)."""
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var features = Int(slot[].scalars[7])
     if call[].x.cols != features:
@@ -1030,7 +1067,7 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     var outputs = Int(slot[].scalars[5])
     if not slot[].classifier:
         # (a WIDE state answers float64 rows: module note; OUTPUTS said so)
-        _dense(call[].dst, _real_dtype(slot), "the prediction buffer", estimator)
+        _dense(call[].dst, _answer_dtype(slot, call), "the prediction buffer", estimator)
         if call[].dst.rows != rows or call[].dst.cols != outputs:
             raise Error("ValueError: the prediction buffer holds one row of outputs per row of X")
         _forward(slot, call, False, outputs, call[].dst.data, estimator)
@@ -1040,9 +1077,13 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     # an int32 one gets them narrowed.
     var wide = call[].dst.dtype == MEMBER_I64
     _dense(call[].dst, MEMBER_I64 if wide else MEMBER_I32, "the class-code buffer", estimator)
-    if call[].dst.rows != rows or call[].dst.cols != 1:
-        raise Error("ValueError: the class-code buffer holds one code per row of X")
-    var codes = List[Int64](length=0 if wide else rows, fill=0)
+    # MULTILABEL (module note): a 0 / 1 word a label, each by the one-output network's own threshold p > 0.5
+    var multilabel = _multilabel(slot)
+    var cells = rows * outputs if multilabel else rows
+    if call[].dst.rows != rows or call[].dst.cols != (outputs if multilabel else 1):
+        raise Error("ValueError: the class-code buffer holds one code per row of X, or one word per label of a "
+            + "multilabel model")
+    var codes = List[Int64](length=0 if wide else cells, fill=0)
     var codes_at = call[].dst.data if wide else Int(codes.unsafe_ptr())
     # the probabilities in the state's width: float32 words, or a WIDE state's float64 words (the other list empty)
     var scores = List[Float32](length=0 if slot[].wide else rows * max(outputs, 1), fill=0.0)
@@ -1052,21 +1093,21 @@ def _predict(slot: _SlotP, call: _CallP) raises:
         # float32 path's output-helper entry runs (core/hotpath_impl_rows.mojo `threshold_labels_i64`: p > 0.5, a NaN
         # takes class 0; core/host_helpers_impl.mojo `argmax_rows_f64`: the first largest), with their float64 code
         _forward(slot, call, False, outputs, Int(wide_scores.unsafe_ptr()), estimator)
-        if outputs == 1:
-            _ = threshold_labels_i64(Int(wide_scores.unsafe_ptr()), HP_F64, rows, 0.5, True, 0, 1, codes_at)
+        if outputs == 1 or multilabel:
+            _ = threshold_labels_i64(Int(wide_scores.unsafe_ptr()), HP_F64, cells, 0.5, True, 0, 1, codes_at)
         else:
             argmax_rows_f64(_F64P(unsafe_from_address=Int(wide_scores.unsafe_ptr())), rows, outputs,
                 _I64P(unsafe_from_address=codes_at))
     else:
         _forward(slot, call, False, outputs, Int(scores.unsafe_ptr()), estimator)
-        if outputs == 1:
-            # p > 0.5 per row (NaN takes class 0), as the estimator's own predict
-            xseq_run_threshold(_output_entry(call[].route), Int(scores.unsafe_ptr()), codes_at, rows)
+        if outputs == 1 or multilabel:
+            # p > 0.5 per row, or per label (NaN takes class 0), as the estimator's own predict
+            xseq_run_threshold(_output_entry(call[].route), Int(scores.unsafe_ptr()), codes_at, cells)
         else:
             xseq_run_argmax(_output_entry(call[].route), Int(scores.unsafe_ptr()), codes_at, rows, outputs)
     if not wide:
         # Narrowed across the host pool (lane fx-audit, audit-neural finding 1).
-        host_narrow_codes_i32(Int(codes.unsafe_ptr()), call[].dst.data, rows)
+        host_narrow_codes_i32(Int(codes.unsafe_ptr()), call[].dst.data, cells)
     _ = scores^
     _ = wide_scores^
     _ = codes^
@@ -1082,14 +1123,14 @@ def _proba(slot: _SlotP, call: _CallP) raises:
         # output, else one column per output.
         var n_outputs = Int(slot[].scalars[5])
         var width = 2 if n_outputs == 1 else n_outputs
-        _dense(call[].dst, _real_dtype(slot), "the probability buffer", estimator)
+        _dense(call[].dst, _answer_dtype(slot, call), "the probability buffer", estimator)
         if call[].dst.rows != seq_rows_count(call) or call[].dst.cols != width:
             raise Error("ValueError: the probability buffer holds one row of outputs per row of X")
         _forward(slot, call, n_outputs == 1, width, call[].dst.data, estimator)
         return
     var classes = Int(slot[].scalars[6])
     # (a WIDE state answers float64 probabilities: module note; OUTPUTS said so)
-    _dense(call[].dst, _real_dtype(slot), "the probability buffer", estimator)
+    _dense(call[].dst, _answer_dtype(slot, call), "the probability buffer", estimator)
     if call[].dst.rows != seq_rows_count(call) or call[].dst.cols != classes:
         raise Error("ValueError: the probability buffer holds one row of class probabilities per row of X")
     # A one-output net writes the two-column probability [1 - p, p].
@@ -1400,7 +1441,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
 
 def _outputs(call: _CallP) raises:
     """OUTPUTS with or without a state (item 10): the classifier's predict
-    one int32 code column, predict_proba float32 x classes; the regressor's
+    one int32 code column (a fitted multilabel model's: one a label), predict_proba float32 x classes; the regressor's
     predict float32 x targets (the fitted net's outputs, else the caller's
     `y.cols`). Another operation is refused, never sized."""
     var asked = call[].flags
@@ -1410,11 +1451,13 @@ def _outputs(call: _CallP) raises:
     # A WIDE STATE (module note; lane w972): its float answers are float64 rows. With a state, its own word; without
     # one, the NEW words' operand format when they carry it (the `22 + H` form).
     var wide = False
+    var labels = 1  # predict's int32 columns: a fitted multilabel model's labels, else one code
     if call[].state != 0:
         var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
         classifier = slot[].classifier
         wide = slot[].wide
         if slot[].fitted:
+            labels = Int(slot[].scalars[5]) if _multilabel(slot) else 1
             outputs = Int(slot[].scalars[5])
             classes = Int(slot[].scalars[6])
     elif call[].params and call[].param_count >= 1:
@@ -1429,7 +1472,7 @@ def _outputs(call: _CallP) raises:
     call[].classes = classes if classifier else 0
     if classifier:
         if asked == MEMBER_OP_PREDICT:
-            call[].out_cols = 1
+            call[].out_cols = labels
             call[].out_dtype = MEMBER_I32
         elif asked == MEMBER_OP_PREDICT_PROBA:
             call[].out_cols = classes
@@ -1513,7 +1556,8 @@ def _mlp_member(operation: Int, address: Int) raises -> Int:
         if seq_rows_route(call[].route):
             rows_bits = MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             if member_handoff_route(call[].route):
-                rows_bits |= MEMBER_DEVICE_X_PREDICT  # a hand-off X (lane w833; core/seq_member_rows.mojo adopts its slot)
+                # a hand-off X (lane w833; core/seq_member_rows.mojo adopts its slot) and dst (lane w1041; `_forward`)
+                rows_bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         if call[].state == 0:
             # Kind-exact from the NEW words when given (item 17).
             if call[].params and call[].param_count >= 1:
@@ -1556,12 +1600,20 @@ def mlp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     """The member entry of MLPRegressor and MLPClassifier (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallP(unsafe_from_address=address), operation, "MLP")
+        var given = member_call_at(address)
+        var handed = MemberHanded(given, operation, "MLP")
+        var left = MemberHandedDst(given, operation)
         var word = 0
         try:
+            if left.given:
+                var classifier = _STORE.state(given[].state)[].classifier
+                left.refuse(_name(classifier), classifier and operation == MEMBER_OP_PREDICT,
+                            (given[].flags & MEMBER_FAMILY_QUERY) != 0)
+                left.open_slot(given)
             word = _mlp_member(operation, address)
         finally:
-            handed.close(_CallP(unsafe_from_address=address))
+            left.close(given)
+            handed.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

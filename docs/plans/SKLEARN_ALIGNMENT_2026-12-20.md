@@ -207,7 +207,7 @@ loaders (`load_*`) are data files, `fetch_*` and the data home need the network:
 | `make_regression` | written (lane w743, not yet run) |
 | `make_s_curve` | written (lane w743, not yet run) |
 | `make_sparse_coded_signal` | written (lane w743, not yet run) |
-| `make_sparse_spd_matrix` | written (lane w743, not yet run); `sparse_format='csr'`, the other formats refused by name |
+| `make_sparse_spd_matrix` | written (lane w743, not yet run); `sparse_format` 'csr', 'csc', 'coo', 'dia' and 'bsr' (lane w1046); 'lil' and 'dok', which no array holds, refused by name |
 | `make_sparse_uncorrelated` | written (lane w743, not yet run) |
 | `make_spd_matrix` | written (lane w743, not yet run) |
 | `make_swiss_roll` | written (lane w743, not yet run) |

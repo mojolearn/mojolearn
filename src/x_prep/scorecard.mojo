@@ -40,9 +40,16 @@ IV so far plus the table's best for the prebins before it does not exceed the be
 the optimum (status OPTIMAL). The work can grow with the number of partitions when many pairs fail the test, so the
 walk of one trend takes at most SC_ALL_VISITS turns; one that needs more returns the best binning it found, with
 optbinning's status FEASIBLE (UNKNOWN when it found none); (3) "peak" and "valley"
-admit the monotone sequences as their limiting case; "auto" is the best of ascending, descending, peak and valley
-(optbinning's "auto" uses a trained heuristic; "auto_asc_desc" is the best of ascending and descending, as
-optbinning's); (4) the state table is max_n_bins x max_n_prebins^2 x 2 words per feature.
+admit the monotone sequences as their limiting case; the three automatic words are optbinning's: a fixed decision tree over
+the prebins' event rates (`_decided_trend`) picks one trend and that trend alone is searched, of ascending, descending, peak
+and valley for "auto", of the first two for "auto_asc_desc" (by a tree of its own), and for "auto_heuristic" the trend of
+"auto" with peak_heuristic and valley_heuristic for peak and valley. The change point of those two is the prebin of the
+highest or the lowest event rate, and each side of it is held by itself (`_rule`: still a condition of consecutive groups);
+a categorical feature, whose categories stand in the order of their event rates, is ascending whatever trend is named;
+"convex", "concave"
+and gamma are none, and run the walk of 'all' over the recurrence's table (`_dp_all[True]`, the same limit, a count of turns
+that is the same on every column, and the same statuses; optbinning's solver stops at a time instead, and proves the same
+optimum OPTIMAL when it has enough); (4) the state table is max_n_bins x max_n_prebins^2 x 2 words per feature.
 """
 from std.memory import bitcast
 from std.math import nan
@@ -55,7 +62,7 @@ from x_prep.common import F32_MAX
 from x_prep.prims import _f32  # audit w956a: out of x_prep/markers.mojo, whose units this file does not run
 from core.d64_words import dfrom_f32, dge, dle
 from core.heap_words import heap_sort_ascending
-from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, dabs, dadd, dceil_int, ddiv, deq, dfloor, dfrom_int, dgt, dlt, dmul, dsub, dto_f32, dto_int
+from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, dabs, dadd, dceil_int, ddiv, deq, dfloor, dfrom_int, dgt, dlog, dlt, dmul, dsub, dto_f32, dto_int, dw
 # (lane w962) the KS tests' words alone: their tails, which read a law, are the stage of x_prep/ks_tail.mojo, so an edit of a law
 # does not rebuild what compiles this file. The names are imported back for this module's importers
 from x_prep.ks_record import (
@@ -69,6 +76,7 @@ comptime ScU = MutPointer[UInt64, MutAnyOrigin]
 comptime SC_PREBIN_CART = 0
 comptime SC_PREBIN_QUANTILE = 1
 comptime SC_PREBIN_UNIFORM = 2
+comptime SC_PREBIN_MDLP = 3
 
 comptime SC_TREND_NONE = 0
 comptime SC_TREND_ASCENDING = 1
@@ -77,6 +85,13 @@ comptime SC_TREND_PEAK = 3
 comptime SC_TREND_VALLEY = 4
 comptime SC_TREND_AUTO = 5
 comptime SC_TREND_AUTO_ASC_DESC = 6
+comptime SC_TREND_AUTO_HEURISTIC = 7
+# the change point is the prebin of the highest (peak) or lowest (valley) event rate, the first on a tie
+comptime SC_TREND_PEAK_HEURISTIC = 8
+comptime SC_TREND_VALLEY_HEURISTIC = 9
+# of every three groups, consecutive or not, twice the middle one's event rate against the sum of the outer two's: `_walk`
+comptime SC_TREND_CONVEX = 10
+comptime SC_TREND_CONCAVE = 11
 
 comptime SC_KIND_NUMERIC = 0
 comptime SC_KIND_CATEGORICAL = 1
@@ -113,9 +128,10 @@ comptime SCQ_HAS_CAT = 14
 comptime SCQ_MAX_EV = 15
 comptime SCQ_MAX_NEV = 16
 comptime SCQ_CUT_HIGH = 17
-comptime SCQ_WORDS = 18
-# the plan's float words (qf): min_event_rate_diff, max_pvalue's critical z squared (0: None), 1 for the policy 'all'
-comptime SCQF_WORDS = 3
+comptime SCQ_LEAVES = 18  # the leaves the tree stops at (max_n_prebins; SCQ_M may be larger: 'mdlp' counts its own)
+comptime SCQ_WORDS = 19
+# the plan's float words (qf): min_event_rate_diff, max_pvalue's critical z squared (0: None), 1 for the policy 'all', gamma
+comptime SCQF_WORDS = 4
 
 # THE OPTIONS OF ONE FIT (user_splits, user_splits_fixed, class_weight, outlier_detector, split_digits, optbinning's names). Each
 # follows optbinning 1.1.0 (binning/binning.py `_fit`, binning/outlier.py, binning/preprocessing.py): the caller's splits are the
@@ -197,10 +213,10 @@ def sc_dp_words(max_nb: Int, m_max: Int) -> Int:
 @always_inline
 def sc_wi_stride(n: Int, max_nb: Int, m_max: Int, has_cat: Int) -> Int:
     """Integer scratch words per feature: atom counts T and E (n each), the categorical order (n when any feature is
-    categorical), the prebins (T, E, start, prefix T, prefix E, flags, leaves lo / hi / cut), two group lists,
+    categorical), the prebins (T, E, start, prefix T, prefix E, flags, leaves lo / hi / cut), the group list,
     `_dp_all`'s three lists of a level and the recurrence's back pointers."""
     var cat_words = n if has_cat != 0 else 0
-    return 2 * n + cat_words + 9 * (m_max + 2) + 5 * (max_nb + 1) + sc_dp_words(max_nb, m_max)
+    return 2 * n + cat_words + 9 * (m_max + 2) + 4 * (max_nb + 1) + sc_dp_words(max_nb, m_max)
 
 
 @always_inline
@@ -312,6 +328,9 @@ struct ScPlan(Copyable, Movable):
     var all_pairs: Bool  # max_pvalue_policy 'all'
     var more: Bool  # the fit has the option words SCX_*
     var pinned: Bool  # a split is fixed (`sc_bin_fit_sorted` sets it once the prebins are made)
+    var leaves: Int
+    var gamma: Float32  # as given; over the prebins' records once they are counted
+    var turn: Int  # the heuristic trends' change point, a prebin (`sc_bin_fit_sorted` sets it)
 
 
 @always_inline
@@ -320,7 +339,8 @@ def sc_plan(q: ScI, qf: ScF) -> ScPlan:
                   Int(q[unsafe_offset=SCQ_MIN_PREBIN]), Int(q[unsafe_offset=SCQ_MIN_BIN]), Int(q[unsafe_offset=SCQ_MAX_BIN]), Int(q[unsafe_offset=SCQ_MIN_NB]),
                   Int(q[unsafe_offset=SCQ_MAX_NB]), Int(q[unsafe_offset=SCQ_TREND]), Int(q[unsafe_offset=SCQ_MIN_EV]), Int(q[unsafe_offset=SCQ_MIN_NEV]),
                   _join64(q[unsafe_offset=SCQ_CUT_LOW], q[unsafe_offset=SCQ_CUT_HIGH]), Int(q[unsafe_offset=SCQ_HAS_CAT]), Int(q[unsafe_offset=SCQ_MAX_EV]), Int(q[unsafe_offset=SCQ_MAX_NEV]), qf[unsafe_offset=0],
-                  qf[unsafe_offset=1], qf[unsafe_offset=2] != Float32(0), Int(q[unsafe_offset=SCQ_METHOD]) >= SC_MORE, False)
+                  qf[unsafe_offset=1], qf[unsafe_offset=2] != Float32(0), Int(q[unsafe_offset=SCQ_METHOD]) >= SC_MORE, False,
+                  Int(q[unsafe_offset=SCQ_LEAVES]), qf[unsafe_offset=3], 0)
 
 
 @always_inline
@@ -581,6 +601,118 @@ def _cart_cut(weighted: Bool, lo: Int, hi: Int, msl: Int, at: ScI, ae: ScI, ordp
     return _cart_best[False](lo, hi, msl, at, ae, ordp, cat, w0, w1)
 
 
+#: optbinning's MDLP evaluates at most this many split points a node (its max_candidates)
+comptime SC_MDLP_CANDIDATES = 32
+
+
+@fieldwise_init
+struct ScMdlp(Copyable, Movable):
+    var cut: Int  # the first atom above the split (-1: no split gains)
+    var value: Float32
+    var again: Bool  # the criterion accepts the split, so its two sides are searched in turn
+
+
+@always_inline
+def _entropy64(e: Int, t: Int) -> D64:
+    """The entropy, in nats, of t > 0 records with e events."""
+    if e <= 0 or e >= t:
+        return D64_ZERO
+    var n = dfrom_int(t)
+    var p = ddiv(dfrom_int(e), n)
+    var r = ddiv(dfrom_int(t - e), n)
+    return dsub(D64_ZERO, dadd(dmul(r, dlog(r)), dmul(p, dlog(p))))
+
+
+@always_inline
+def _mdlp_point(place: Int, hi: Int, at: ScI, ae: ScI) -> Bool:
+    """Is `place` a split point of a node that ends before atom hi: 2 a, the value of atom a, or 2 a + 1, its midpoint with the
+    next one? The points stand where the class changes from one sorted record to the next (binning/mdlp.py `_find_split`), of
+    one value the non-events first (the reference's sort leaves equal values in no stated order): inside a value that holds
+    both classes, and between two values when the last record of the first and the first of the second differ."""
+    var a = place // 2
+    var e = Int(ae[unsafe_offset=a])
+    if place % 2 == 0:
+        return e > 0 and e < Int(at[unsafe_offset=a])
+    return a + 1 < hi and (e > 0) != (Int(ae[unsafe_offset=a + 1]) == Int(at[unsafe_offset=a + 1]))
+
+
+@always_inline
+def _mdlp_split(lo: Int, hi: Int, msl: Int, at: ScI, ae: ScI, av: ScF) -> ScMdlp:
+    """optbinning 1.1.0's MDLP on one node, the atoms [lo, hi) (binning/mdlp.py, Fayyad and Irani's criterion): of the points
+    where the class changes (`_mdlp_point`), the one of largest entropy gain above 0, the first on a tie, with msl records on
+    both sides; past 32 points, of the 32 percentiles from 1 to 100 of them. The records at or below the point are the left
+    side of the search. (The table counts a value equal to a split above it, the reference's too: a split at a value that holds
+    both classes moves that value over.) `again`: the gain exceeds (ln(n - 1) + ln 7 - 2 (E - E1 - E2)) / n, the description
+    length of the split (3^k - 2 is 7: a gain above 0 needs both classes; a side of one class has entropy 0, whatever its own
+    k)."""
+    var res = ScMdlp(-1, Float32(0), False)
+    var nt = 0
+    var ne_ = 0
+    var held = 0
+    for a in range(lo, hi):
+        nt += Int(at[unsafe_offset=a])
+        ne_ += Int(ae[unsafe_offset=a])
+        held += (1 if _mdlp_point(2 * a, hi, at, ae) else 0) + (1 if _mdlp_point(2 * a + 1, hi, at, ae) else 0)
+    if held == 0 or nt < 2 * msl:
+        return res^
+    var n = dfrom_int(nt)
+    var whole = _entropy64(ne_, nt)
+    var best = D64_ZERO
+    var sides = D64_ZERO  # E1 + E2 of the best split
+    # the points in ascending order: `index` the last one formed, `cur` its value, `stop` the first atom above it, `place` the
+    # next one to look at; the records at or below a split: atoms [lo, q)
+    var index = -1
+    var cur = Float32(0)
+    var stop = lo
+    var place = 2 * lo
+    var q = lo
+    var lt = 0
+    var le = 0
+    var seen = lo
+    for i in range(min(held, SC_MDLP_CANDIDATES)):
+        var low_at = i
+        var rem = 0
+        if held > SC_MDLP_CANDIDATES:
+            # percentile 1 + 99 i / 31 of the points: the place (held - 1) (31 + 99 i) / 3100
+            var num = (held - 1) * (31 + 99 * i)
+            low_at = num // 3100
+            rem = num - low_at * 3100
+        var low = cur
+        while index < low_at + (1 if rem > 0 else 0):
+            place += 1
+            if not _mdlp_point(place - 1, hi, at, ae):
+                continue
+            var a = (place - 1) // 2
+            cur = av[unsafe_offset=a] if place % 2 == 1 else _mid(av[unsafe_offset=a], av[unsafe_offset=a + 1])
+            stop = a + 1
+            index += 1
+            if index == low_at:
+                low = cur
+        var value = quantile_lerp_frac(low, cur, div(_f32(rem), Float32(3100))) if rem > 0 else cur
+        while q < stop and av[unsafe_offset=q] <= value:  # (a midpoint of neighbouring floats is the upper one: `stop`)
+            lt += Int(at[unsafe_offset=q])
+            le += Int(ae[unsafe_offset=q])
+            q += 1
+        if q == seen or lt < msl:
+            continue
+        seen = q
+        if nt - lt < msl:
+            break
+        var left = _entropy64(le, lt)
+        var right = _entropy64(ne_ - le, nt - lt)
+        var gain = dsub(whole, ddiv(dadd(dmul(dfrom_int(lt), left), dmul(dfrom_int(nt - lt), right)), n))
+        if dgt(gain, best):
+            best = gain
+            sides = dadd(left, right)
+            res.cut = q
+            res.value = value
+    if res.cut >= 0:
+        var gap = dsub(whole, sides)
+        var length = dadd(dlog(dfrom_int(nt - 1)), dsub(dlog(dfrom_int(7)), dadd(gap, gap)))
+        res.again = dgt(best, ddiv(length, n))
+    return res^
+
+
 @always_inline
 def _mid(a: Float32, b: Float32) -> Float32:
     """The threshold between two consecutive distinct values a < b: their midpoint, b when it rounds to a, so a
@@ -649,6 +781,177 @@ def _allowed(trend: Int, ph2: Int, ph: Int, er_a: Float32, er_c: Float32, diff: 
 
 
 @always_inline
+def _rule(trend: Int, before: Int, last: Int, turn: Int) -> Int:
+    """The trend `_allowed` holds two consecutive groups to, the first ending at prebin `before` and the second at `last`: the
+    trend itself, but for a heuristic one, the side of the change point `turn` both end on (a group that ends before it and
+    one that ends at or after it have no order: optbinning 1.1.0 binning/cp.py `add_constraint_monotonic_peak_heuristic`), and
+    for 'convex' and 'concave', which are no rule of two groups, none."""
+    if trend < SC_TREND_PEAK_HEURISTIC:
+        return trend
+    if trend >= SC_TREND_CONVEX or (before < turn) != (last < turn):
+        return SC_TREND_NONE
+    return SC_TREND_ASCENDING if (last < turn) == (trend == SC_TREND_PEAK_HEURISTIC) else SC_TREND_DESCENDING
+
+
+@always_inline
+def _weight64(a: Int, b: Int, ct: ScI, ce: ScI, w0: Float32, w1: Float32) -> D64:
+    """The records of the prebins [a, b), by weight."""
+    var e = Int(ce[unsafe_offset=b]) - Int(ce[unsafe_offset=a])
+    var ne = Int(ct[unsafe_offset=b]) - Int(ct[unsafe_offset=a]) - e
+    return dadd(dmul(dfrom_f32(w0), dfrom_int(ne)), dmul(dfrom_f32(w1), dfrom_int(e)))
+
+
+@always_inline
+def _rate64(k: Int, ct: ScI, ce: ScI, w0: Float32, w1: Float32) -> D64:
+    """Prebin k's event rate, by weight."""
+    var e = Int(ce[unsafe_offset=k + 1]) - Int(ce[unsafe_offset=k])
+    return ddiv(dmul(dfrom_f32(w1), dfrom_int(e)), _weight64(k, k + 1, ct, ce, w0, w1))
+
+
+@always_inline
+def _extreme(m: Int, highest: Bool, ct: ScI, ce: ScI, w0: Float32, w1: Float32) -> Int:
+    """The prebin of the highest or the lowest event rate, the first on a tie (binning/auto_monotonic.py
+    `peak_valley_trend_change_heuristic`)."""
+    var turn = 0
+    var most = _rate64(0, ct, ce, w0, w1)
+    for k in range(1, m):
+        var rate = _rate64(k, ct, ce, w0, w1)
+        if (dgt(rate, most) if highest else dlt(rate, most)):
+            turn = k
+            most = rate
+    return turn
+
+
+# the thresholds of optbinning 1.1.0's decision, binning/auto_monotonic.py `auto_monotonic_decision`, in its order
+comptime _TREND_AREA = dw(0.22145836800336838)
+comptime _TREND_HULL_FALLING = dw(0.48331470787525177)
+comptime _TREND_MIN_RIGHT_LOW = dw(0.010740397498011589)
+comptime _TREND_MIN_RIGHT_HIGH = dw(0.022145185619592667)
+comptime _TREND_MAX_RIGHT_FALLING = dw(0.6426683664321899)
+comptime _TREND_MIN_RIGHT = dw(0.06137961149215698)
+comptime _TREND_HULL = dw(0.23837491869926453)
+comptime _TREND_MAX_LEFT_HIGH = dw(0.10170064494013786)
+comptime _TREND_MAX_LEFT_LOW = dw(0.01817034650593996)
+comptime _TREND_MIN_LEFT_LOW = dw(0.05336669087409973)
+comptime _TREND_MAX_RIGHT_LOW = dw(0.0695494469255209)
+comptime _TREND_MAX_LEFT = dw(0.14705360680818558)
+comptime _TREND_MIN_LEFT_HIGH = dw(0.8308950066566467)
+comptime _TREND_MAX_RIGHT = dw(0.1587613895535469)
+# and those of its decision between two trends, `auto_monotonic_asc_desc_decision`, in its order
+comptime _PAIR_AREA_FALLING = dw(0.4890555590391159)
+comptime _PAIR_MAX_RIGHT = dw(0.029244758188724518)
+comptime _PAIR_HULL = dw(0.5553120970726013)
+comptime _PAIR_MAX_LEFT_LOW = dw(0.03698493912816048)
+comptime _PAIR_MIN_LEFT_LOW = dw(0.7991077601909637)
+comptime _PAIR_AREA_RISING = dw(0.48206718266010284)
+comptime _PAIR_MAX_LEFT_HIGH = dw(0.8631451725959778)
+comptime _PAIR_CHANGES = dw(0.5277777910232544)
+comptime _PAIR_MIN_LEFT_HIGH = dw(0.8155287206172943)
+
+
+@always_inline
+def _step_sign(k: Int, ct: ScI, ce: ScI, w0: Float32, w1: Float32) -> Int:
+    """The sign of the step of the event rate from prebin k to the next one."""
+    var here = _rate64(k, ct, ce, w0, w1)
+    var there = _rate64(k + 1, ct, ce, w0, w1)
+    return (1 if dgt(there, here) else 0) - (1 if dlt(there, here) else 0)
+
+
+def _decided_trend(word: Int, m: Int, ct: ScI, ce: ScI, w0: Float32, w1: Float32) -> Int:
+    """The trend optbinning 1.1.0's 'auto', 'auto_heuristic' or 'auto_asc_desc' (`word`) gives m > 1 prebins before any search: a
+    fixed decision tree over eight numbers of their event rates y (binning/auto_monotonic.py `auto_monotonic_data`, and
+    `auto_monotonic_decision` for the first two words, `auto_monotonic_asc_desc_decision` for the third), in binary64: the
+    sign of the slope of y's least-squares line; the shares of the records left and right of the lowest and of the highest
+    prebin; the areas of the triangles (0, y0), lowest, highest and lowest, highest, (m, y last), and of the convex hull of the
+    points (k, y_k), both over m (highest - lowest); and the changes of the steps' sign over m. A slope of exactly 0 counts as
+    falling (the reference's is then the rounding of its solver). The first two words make one decision; the peak and the
+    valley of 'auto_heuristic' are the heuristic ones."""
+    var low_at = _extreme(m, False, ct, ce, w0, w1)
+    var high_at = _extreme(m, True, ct, ce, w0, w1)
+    var low = _rate64(low_at, ct, ce, w0, w1)
+    var high = _rate64(high_at, ct, ce, w0, w1)
+    var span = dsub(high, low)
+    var slope = D64_ZERO  # its sign: the sum of (2 k - (m - 1)) y_k
+    for k in range(m):
+        slope = dadd(slope, dmul(dfrom_int(2 * k - (m - 1)), _rate64(k, ct, ce, w0, w1)))
+    var rising = dgt(slope, D64_ZERO)
+    var area = D64_ZERO
+    var hull = D64_ZERO
+    if m > 2:
+        var box = dmul(span, dfrom_int(m))
+        var first = dsub(dmul(dfrom_int(low_at), dsub(high, _rate64(0, ct, ce, w0, w1))),
+                         dmul(dfrom_int(high_at), dsub(low, _rate64(0, ct, ce, w0, w1))))
+        var second = dsub(dmul(dfrom_int(high_at - low_at), dsub(_rate64(m - 1, ct, ce, w0, w1), low)),
+                          dmul(dfrom_int(m - low_at), span))
+        area = ddiv(dmul(D64_HALF, dadd(dabs(first), dabs(second))), box)  # (equal rates: 0 / 0, below no threshold, as there)
+        if dgt(span, D64_ZERO):
+            var twice = D64_ZERO  # twice the hull's area: under its upper chain less under its lower one
+            for side in range(2):  # small-loop(the lower chain, the upper one)
+                var i = 0
+                while i < m - 1:
+                    # the chain's next point: the one of the least (the greatest) slope from point i
+                    var at_i = _rate64(i, ct, ce, w0, w1)
+                    var j = i
+                    var rise = D64_ZERO
+                    for k in range(i + 1, m):
+                        var up = dsub(_rate64(k, ct, ce, w0, w1), at_i)
+                        var gap = dsub(dmul(up, dfrom_int(j - i)), dmul(rise, dfrom_int(k - i)))
+                        if j == i or (dlt(gap, D64_ZERO) if side == 0 else dgt(gap, D64_ZERO)):
+                            j = k
+                            rise = up
+                    var strip = dmul(dfrom_int(j - i), dadd(dadd(at_i, at_i), rise))
+                    twice = dsub(twice, strip) if side == 0 else dadd(twice, strip)
+                    i = j
+            hull = ddiv(dmul(D64_HALF, twice), box)
+    var total = _weight64(0, m, ct, ce, w0, w1)
+    var min_left = ddiv(_weight64(0, low_at, ct, ce, w0, w1), total)
+    var min_right = ddiv(_weight64(low_at + 1, m, ct, ce, w0, w1), total)
+    var max_left = ddiv(_weight64(0, high_at, ct, ce, w0, w1), total)
+    var max_right = ddiv(_weight64(high_at + 1, m, ct, ce, w0, w1), total)
+    if word == SC_TREND_AUTO_ASC_DESC:
+        if not rising:
+            if dle(area, _PAIR_AREA_FALLING):
+                return SC_TREND_ASCENDING if dle(max_right, _PAIR_MAX_RIGHT) else SC_TREND_DESCENDING
+            return SC_TREND_ASCENDING if dle(hull, _PAIR_HULL) else SC_TREND_DESCENDING
+        if dle(max_left, _PAIR_MAX_LEFT_LOW):
+            return SC_TREND_DESCENDING
+        if dle(min_left, _PAIR_MIN_LEFT_LOW):
+            if dle(area, _PAIR_AREA_RISING) or dle(max_left, _PAIR_MAX_LEFT_HIGH):
+                return SC_TREND_ASCENDING
+            return SC_TREND_DESCENDING
+        var changes = 0
+        for k in range(m - 2):
+            if _step_sign(k, ct, ce, w0, w1) != _step_sign(k + 1, ct, ce, w0, w1):
+                changes += 1
+        if dle(ddiv(dfrom_int(changes), dfrom_int(m)), _PAIR_CHANGES) and dgt(min_left, _PAIR_MIN_LEFT_HIGH):
+            return SC_TREND_ASCENDING
+        return SC_TREND_DESCENDING
+    var peak = SC_TREND_PEAK_HEURISTIC if word == SC_TREND_AUTO_HEURISTIC else SC_TREND_PEAK
+    var valley = SC_TREND_VALLEY_HEURISTIC if word == SC_TREND_AUTO_HEURISTIC else SC_TREND_VALLEY
+    if dle(area, _TREND_AREA):
+        if rising:
+            return SC_TREND_ASCENDING
+        if dle(hull, _TREND_HULL_FALLING):
+            if dgt(min_right, _TREND_MIN_RIGHT_LOW) and dle(min_right, _TREND_MIN_RIGHT_HIGH):
+                return valley
+            return SC_TREND_DESCENDING
+        return valley if dle(max_right, _TREND_MAX_RIGHT_FALLING) else SC_TREND_DESCENDING
+    if dle(min_right, _TREND_MIN_RIGHT):
+        if dle(hull, _TREND_HULL):
+            return SC_TREND_DESCENDING
+        if dle(max_left, _TREND_MAX_LEFT_HIGH):
+            return valley if dle(max_left, _TREND_MAX_LEFT_LOW) else SC_TREND_DESCENDING
+        return peak
+    if dle(min_left, _TREND_MIN_LEFT_LOW):
+        if dle(max_right, _TREND_MAX_RIGHT_LOW) or dle(max_left, _TREND_MAX_LEFT):
+            return SC_TREND_ASCENDING
+        return peak
+    if dle(min_left, _TREND_MIN_LEFT_HIGH) or dle(max_right, _TREND_MAX_RIGHT):
+        return valley
+    return peak
+
+
+@always_inline
 def _apart(a: Int, b: Int, c: Int, d: Int, mm: Int, rates: ScF, z2: Float32) -> Bool:
     """Do groups [a, b] and [c, d] pass optbinning's test of two proportions? z = (p1 - p2) / sqrt(p (1 - p)
     (1 / n1 + 1 / n2)), p the event rate of both together, apart when z^2 >= z2, the events and records counted by
@@ -675,14 +978,23 @@ struct ScDp(Copyable, Movable):
 
 
 @always_inline
-def _dp_all(trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, ce: ScI, dpv: ScF, back: ScI,
+def _dp_all[SHAPED: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, ce: ScI, dpv: ScF, back: ScI,
             gout: ScI, level: ScI, sums: ScF) -> ScDp:
     """max_pvalue_policy 'all' (module docstring): the best partition whose every two groups are apart, by a depth-first
     walk from the last group back over the states `_dp[True]` left in dpv / back. Level k (0: the last group) holds its
     first prebin, its phase and the next predecessor to try in `level` (three lists of max_nb + 1), and the IV of the
     groups chosen up to it and its own IV in `sums` (two lists). At most SC_ALL_VISITS turns of the walk, a step into a
-    group or back out of one; past them the best partition so far is returned, `whole` False."""
+    group or back out of one; past them the best partition so far is returned, `whole` False. SHAPED (a compile-time choice:
+    the policy alone runs none of it): the trends 'convex' and 'concave' and gamma, which are no property of consecutive groups
+    either. Convex: r0 + r_i >= 2 r_j for every group j between two others 0 and i, r the event rates, so a group put
+    before the chosen ones needs a rate of at least the largest 2 r_j - (the least rate after j); concave is convex of
+    the rates' negatives. gamma takes gamma / (the prebins' records) times (the largest group's records - the smallest's) from
+    the IV; more groups only widen that gap, so it comes off the bound too. The groups max_pvalue compares are then the policy's."""
     var left = SC_ALL_VISITS
+    var bends = trend >= SC_TREND_CONVEX
+    var most = 0  # the records of the largest and the smallest group chosen
+    var least = 0
+    var need = Float32(0)  # what the rate (its negative for 'concave') of a group before the chosen ones must reach
     var mm = plan.m_max
     var rates = dpv.unsafe_offset(sc_dp_words(plan.max_nb, mm))
     var w = plan.max_nb + 1
@@ -708,11 +1020,32 @@ def _dp_all(trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, 
                 if left == 0:
                     return ScDp(found, best, bg, False)
                 left -= 1
+                comptime if SHAPED:
+                    var low = Float32(0)
+                    var end = m
+                    for r in range(k + 1):  # the chosen groups, the last one first
+                        var start = Int(level[unsafe_offset=r])
+                        var size = Int(ct[unsafe_offset=end]) - Int(ct[unsafe_offset=start])
+                        most = max(most, size) if r > 0 else size
+                        least = min(least, size) if r > 0 else size
+                        if bends:
+                            var rate = rates[unsafe_offset=start * mm + end - 1]
+                            if trend == SC_TREND_CONCAVE:
+                                rate = -rate
+                            if r > 0:
+                                var bar = sub(add(rate, rate), low)
+                                need = bar if r == 1 or bar > need else need
+                                low = rate if rate < low else low
+                            else:
+                                low = rate
+                        end = start
                 if k == g - 1:
                     # a whole partition: its IV folded from the first group on, as the recurrence folds it
                     var v = own[unsafe_offset=k]
                     for r in range(k - 1, -1, -1):
                         v = add(v, own[unsafe_offset=r])
+                    comptime if SHAPED:
+                        v = sub(v, mul(plan.gamma, _f32(most - least)))
                     if not found or v > best:
                         found = True
                         best = v
@@ -724,6 +1057,7 @@ def _dp_all(trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, 
                 var a = Int(level[unsafe_offset=k])
                 var b = (Int(level[unsafe_offset=k - 1]) if k > 0 else m) - 1
                 var er_c = rates[unsafe_offset=a * mm + b]
+                var rule = _rule(trend, a - 1, b, plan.turn)
                 var it = Int(next_[unsafe_offset=k])
                 var stepped = False
                 while it < a * nph:
@@ -733,12 +1067,24 @@ def _dp_all(trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, 
                     var pix = (((g - 2 - k) * mm + a2) * mm + (a - 1)) * 2 + ph2
                     if Int(back[unsafe_offset=pix]) == -2:
                         continue
-                    if found and not (add(dpv[unsafe_offset=pix], sums[unsafe_offset=k]) > best):
+                    var reach = add(dpv[unsafe_offset=pix], sums[unsafe_offset=k])
+                    comptime if SHAPED:
+                        var size = Int(ct[unsafe_offset=a]) - Int(ct[unsafe_offset=a2])
+                        reach = sub(reach, mul(plan.gamma, _f32(max(most, size) - min(least, size))))
+                    if found and not (reach > best):
                         continue
-                    if not _allowed(trend, ph2, Int(phase[unsafe_offset=k]), rates[unsafe_offset=a2 * mm + a - 1], er_c, plan.diff):
+                    comptime if SHAPED:
+                        if bends and k > 0:
+                            var rate = rates[unsafe_offset=a2 * mm + a - 1]
+                            if (-rate if trend == SC_TREND_CONCAVE else rate) < need:
+                                continue
+                    if not _allowed(rule, ph2, Int(phase[unsafe_offset=k]), rates[unsafe_offset=a2 * mm + a - 1], er_c, plan.diff):
                         continue
                     var apart = True
                     for r in range(k + 1):  # against every group chosen
+                        comptime if SHAPED:
+                            if not (plan.z2 > Float32(0)) or (r < k and not plan.all_pairs):
+                                continue
                         var last = (Int(level[unsafe_offset=r - 1]) if r > 0 else m) - 1
                         if not _apart(a2, a - 1, Int(level[unsafe_offset=r]), last, mm, rates, plan.z2):
                             apart = False
@@ -803,6 +1149,7 @@ def _dp[PAIRS: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, 
                     if a == 0:
                         continue
                     var er_c = rates[unsafe_offset=a * mm + b]
+                    var rule = _rule(trend, a - 1, b, plan.turn)
                     var found = False
                     var bestv = Float32(0)
                     var barg = -2
@@ -815,7 +1162,7 @@ def _dp[PAIRS: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, 
                             var pix = (((g - 1) * mm + a2) * mm + (a - 1)) * 2 + ph2
                             if Int(back[unsafe_offset=pix]) == -2:
                                 continue
-                            if not _allowed(trend, ph2, ph, er_a, er_c, plan.diff):
+                            if not _allowed(rule, ph2, ph, er_a, er_c, plan.diff):
                                 continue
                             var cand = add(dpv[unsafe_offset=pix], gv)
                             if not found or cand > bestv:
@@ -1046,8 +1393,7 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
     var leaf_lo = flags.unsafe_offset(mm + 2)
     var leaf_hi = leaf_lo.unsafe_offset(mm + 2)
     var leaf_cut = leaf_hi.unsafe_offset(mm + 2)
-    var gcur = leaf_cut.unsafe_offset(mm + 2)
-    var gbest = gcur.unsafe_offset(bmax + 1)
+    var gbest = leaf_cut.unsafe_offset(mm + 2)
     var level = gbest.unsafe_offset(bmax + 1)
     var back = level.unsafe_offset(3 * (bmax + 1))
     var av = wf.unsafe_offset(j * sc_wf_stride(n, bmax, mm))
@@ -1130,7 +1476,7 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
                     next_ = after
                     after = -1
                     continue
-                if nl >= mm:
+                if nl >= plan.leaves:
                     break
                 var pick = -1
                 var bimp = Float32(0)
@@ -1162,6 +1508,38 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
                 if not cat:
                     pv[unsafe_offset=l] = _mid(av[unsafe_offset=c - 1], av[unsafe_offset=c])
             m = nl
+        elif plan.method == SC_PREBIN_MDLP:
+            # every split leaves min_prebin records on both sides, so there are fewer of them than SCQ_M (the entry's count).
+            # A side still to be searched is a leaf of the list; one search in the code
+            leaf_lo[unsafe_offset=0] = Int32(0)
+            leaf_hi[unsafe_offset=0] = Int32(npos)
+            var nl = 1
+            var l = 0
+            while l < nl and m < mm:
+                var hi = Int(leaf_hi[unsafe_offset=l])
+                var split = _mdlp_split(Int(leaf_lo[unsafe_offset=l]), hi, max(plan.min_prebin, 1), at, ae, av)
+                if split.cut < 0:
+                    l += 1
+                    continue
+                # the splits so far stay ascending
+                var w = m - 1
+                while w >= 1 and pv[unsafe_offset=w] > split.value:
+                    pv[unsafe_offset=w + 1] = pv[unsafe_offset=w]
+                    w -= 1
+                pv[unsafe_offset=w + 1] = split.value
+                m += 1
+                if not split.again:
+                    l += 1
+                    continue
+                leaf_hi[unsafe_offset=l] = Int32(split.cut)
+                leaf_lo[unsafe_offset=nl] = Int32(split.cut)
+                leaf_hi[unsafe_offset=nl] = Int32(hi)
+                nl += 1
+            var pos = 0
+            for k in range(1, m):  # (a value equal to a split goes right, as in every table)
+                while pos < na and av[unsafe_offset=pos] < pv[unsafe_offset=k]:
+                    pos += 1
+                ps[unsafe_offset=k] = Int32(pos)
         else:
             var vmin = av[unsafe_offset=0]
             var vmax = av[unsafe_offset=na - 1]
@@ -1285,37 +1663,31 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
             ce[unsafe_offset=k + 1] = Int32(Int(ce[unsafe_offset=k]) + Int(pe[unsafe_offset=k]))
         if m > 1 and bmax > 1:
             _rates(m, mm, ct, ce, w0, w1, dpv.unsafe_offset(sc_dp_words(bmax, mm)))
-        var tries = 1
-        if plan.trend == SC_TREND_AUTO:
-            tries = 4
-        elif plan.trend == SC_TREND_AUTO_ASC_DESC:
-            tries = 2
-        var have = False
-        var proved = True
-        var bestv = Float32(0)
-        for tr in range(tries):
-            var trend = plan.trend
-            if tries > 1:
-                trend = SC_TREND_ASCENDING + tr
-            var res: ScDp
-            if plan.z2 > Float32(0):
-                res = _dp[True](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gcur)
-                if plan.all_pairs and res.found:
-                    res = _dp_all(trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gcur, level, sums)
-            else:
-                res = _dp[False](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gcur)
-            proved = proved and res.whole
-            if res.found and (not have or res.value > bestv):
-                have = True
-                bestv = res.value
-                ng = res.groups
-                used = trend
-                for g in range(ng):
-                    gbest[unsafe_offset=g] = gcur[unsafe_offset=g]
-        if have:
-            status = SC_STATUS_OPTIMAL if proved else SC_STATUS_FEASIBLE
+        plan.gamma = div(plan.gamma, _f32(Int(ct[unsafe_offset=m])))
+        if cat and plan.trend != SC_TREND_NONE:
+            # the categories stand in the order of their event rates: optbinning 1.1.0 binning/binning.py `_fit_optimizer`
+            plan.trend = SC_TREND_ASCENDING
+        elif plan.trend >= SC_TREND_AUTO and plan.trend <= SC_TREND_AUTO_HEURISTIC:
+            plan.trend = _decided_trend(plan.trend, m, ct, ce, w0, w1) if m > 1 else SC_TREND_ASCENDING
+        if plan.trend == SC_TREND_PEAK_HEURISTIC or plan.trend == SC_TREND_VALLEY_HEURISTIC:
+            plan.turn = _extreme(m, plan.trend == SC_TREND_PEAK_HEURISTIC, ct, ce, w0, w1)
+        var trend = plan.trend
+        used = trend
+        var shaped = plan.gamma > Float32(0) or trend >= SC_TREND_CONVEX
+        var res: ScDp
+        if plan.z2 > Float32(0):
+            res = _dp[True](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gbest)
+            if plan.all_pairs and not shaped and res.found:
+                res = _dp_all[False](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gbest, level, sums)
         else:
-            status = SC_STATUS_INFEASIBLE if proved else SC_STATUS_UNKNOWN
+            res = _dp[False](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gbest)
+        if shaped and res.found:
+            res = _dp_all[True](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gbest, level, sums)
+        if res.found:
+            status = SC_STATUS_OPTIMAL if res.whole else SC_STATUS_FEASIBLE
+            ng = res.groups
+        else:
+            status = SC_STATUS_INFEASIBLE if res.whole else SC_STATUS_UNKNOWN
             ng = 1
             gbest[unsafe_offset=0] = Int32(0)
         gbest[unsafe_offset=ng] = Int32(m)
@@ -2083,6 +2455,9 @@ def sc_ks_unit(j: Int, s1: ScF, s2: ScF, ylab: ScI, n1_in: Int, n2_in: Int, d: I
 comptime SC_COV_NONROBUST = 0
 comptime SC_COV_HC0 = 1
 comptime SC_COV_HC1 = 2
+#: HC2 and HC3: each residual over sqrt(1 - h), or over 1 - h, h its row's leverage (`sc_logit_leverage_unit`)
+comptime SC_COV_HC2 = 3
+comptime SC_COV_HC3 = 4
 comptime SC_LOGIT_ROW = 3
 comptime SC_LOGIT_SCALARS = 9
 
@@ -2227,26 +2602,19 @@ def sc_logit_conf_int(k: Int, alpha: Float32, beta: ScF, bse: ScF, dst: ScF):
         dst[unsafe_offset=2 * a + 1] = lh[1]
 
 
-def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32, alpha: Float32, beta: ScF,
-                        hmat: ScF, mmat: ScF, work: ScF, out_vec: ScF, out_cov: ScF, sc: ScF, status: ScI, freedom: ScI):
-    """One unit: H plus lam on the penalized (non-intercept) diagonal, its Cholesky factor L (status 1 when H is not
-    positive definite), L's inverse, H^-1 = L^-T L^-1, the covariance (H^-1, or H^-1 M H^-1 for HC0, times
-    n / (n - k) for HC1), and the statistics: bse, z, two-sided normal p-values, the confidence interval, llnull
-    (the constant-only model), llr and its chi-squared p-value, McFadden's pseudo R^2, AIC and BIC. work holds
-    3 k^2 words. THE P-VALUES ARE FINISHED BY THE STAGE BEHIND THIS UNIT (x_prep/score_tail.mojo `gamma_tail_unit`, which holds
-    the incomplete gamma): out_vec[3 k ..] leaves here as z^2 / 2 and, with a feature, sc[3] as llr / 2; freedom[0] is the
-    degree of freedom of the first ones, 1, and freedom[1] llr's, k - 1."""
+def sc_logit_factor_unit(pf: Int, icpt: Int, lam: Float32, hmat: ScF, work: ScF, status: ScI):
+    """One unit: the Cholesky factor L (work, k x k) of H plus lam on the penalized (non-intercept) diagonal, and L's
+    inverse (the k x k words behind it). status 0, or 1 when that matrix is not positive definite."""
     var k = pf + icpt
     var lmat = work
     var linv = work.unsafe_offset(k * k)
-    var tmp = linv.unsafe_offset(k * k)
-    for a in range(icpt, k):
-        hmat[unsafe_offset=a * k + a] = add(hmat[unsafe_offset=a * k + a], lam)
     for r in range(k * k):
         lmat[unsafe_offset=r] = Float32(0)
         linv[unsafe_offset=r] = Float32(0)
     for jc in range(k):
         var s = hmat[unsafe_offset=jc * k + jc]
+        if jc >= icpt:
+            s = add(s, lam)
         for qx in range(jc):
             s = sub(s, mul(lmat[unsafe_offset=jc * k + qx], lmat[unsafe_offset=jc * k + qx]))
         if not (s > Float32(0)):
@@ -2267,6 +2635,33 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
             for qx in range(c, i):
                 t = add(t, mul(lmat[unsafe_offset=i * k + qx], linv[unsafe_offset=qx * k + c]))
             linv[unsafe_offset=i * k + c] = div(sub(Float32(0), t), lmat[unsafe_offset=i * k + i])
+    status[unsafe_offset=0] = Int32(0)
+
+
+def sc_logit_leverage_unit(i: Int, x: ScF, pf: Int, icpt: Int, cov_type: Int, work: ScF, wrow: ScF):
+    """Row i's residual for the meat of HC2 or HC3: r / sqrt(1 - h) or r / (1 - h), where h = w z' H^-1 z = w |L^-1 z|^2 is
+    the row's leverage in the weighted regression the fit ends on (w its weight, L^-1 of `sc_logit_factor_unit`)."""
+    var k = pf + icpt
+    var linv = work.unsafe_offset(k * k)
+    var h = Float32(0)
+    for qx in range(k):
+        var s = Float32(0)
+        for a in range(qx + 1):
+            s = add(s, mul(linv[unsafe_offset=qx * k + a], _z(x, i, pf, icpt, a)))
+        h = add(h, mul(s, s))
+    var left = max(sub(Float32(1), mul(wrow[unsafe_offset=SC_LOGIT_ROW * i], h)), Float32(0))
+    var r = wrow[unsafe_offset=SC_LOGIT_ROW * i + 1]
+    wrow[unsafe_offset=SC_LOGIT_ROW * i + 1] = div(r, sqrtf(left) if cov_type == SC_COV_HC2 else left)
+
+
+@always_inline
+def sc_logit_cov(k: Int, n: Int, cov_type: Int, mmat: ScF, work: ScF, out_cov: ScF):
+    """The covariance of k parameters from the factor of their information H in `work` (`sc_logit_factor_unit`): H^-1 =
+    L^-T L^-1, or H^-1 M H^-1 for a robust one, times n / (n - k) for HC1. work holds 3 k^2 words. Shared by
+    `sc_logit_solve_unit` and x_prep/scorecard_mlogit.mojo."""
+    var lmat = work
+    var linv = work.unsafe_offset(k * k)
+    var tmp = linv.unsafe_offset(k * k)
     # H^-1 = L^-T L^-1 into out_cov
     for a in range(k):
         for b in range(k):
@@ -2293,6 +2688,12 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
                 lmat[unsafe_offset=a * k + b] = mul(t, scale)
         for r in range(k * k):
             out_cov[unsafe_offset=r] = lmat[unsafe_offset=r]
+
+
+@always_inline
+def sc_logit_statistics(k: Int, alpha: Float32, beta: ScF, out_cov: ScF, out_vec: ScF):
+    """The k parameters' words of out_vec: the parameter, bse, z, z^2 / 2 (its tail is the stage's behind the solve) and the
+    normal interval's ends."""
     var qz = sc_ndtri(sub(Float32(1), mul(Float32(0.5), alpha)))
     for a in range(k):
         var b_ = beta[unsafe_offset=a]
@@ -2305,6 +2706,23 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
         var lh = sc_logit_bounds(b_, se, qz)
         out_vec[unsafe_offset=4 * k + a] = lh[0]
         out_vec[unsafe_offset=5 * k + a] = lh[1]
+
+
+def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32, alpha: Float32, beta: ScF,
+                        hmat: ScF, mmat: ScF, work: ScF, out_vec: ScF, out_cov: ScF, sc: ScF, status: ScI, freedom: ScI):
+    """One unit: the factor of the penalized H (`sc_logit_factor_unit`, status 1 when it is not positive definite; HC2 and
+    HC3 have run it already, for the leverages), its covariance (`sc_logit_cov`), and the statistics: bse, z, two-sided normal p-values, the confidence interval, llnull
+    (the constant-only model), llr and its chi-squared p-value, McFadden's pseudo R^2, AIC and BIC. work holds
+    3 k^2 words. THE P-VALUES ARE FINISHED BY THE STAGE BEHIND THIS UNIT (x_prep/score_tail.mojo `gamma_tail_unit`, which holds
+    the incomplete gamma): out_vec[3 k ..] leaves here as z^2 / 2 and, with a feature, sc[3] as llr / 2; freedom[0] is the
+    degree of freedom of the first ones, 1, and freedom[1] llr's, k - 1."""
+    var k = pf + icpt
+    if cov_type < SC_COV_HC2:
+        sc_logit_factor_unit(pf, icpt, lam, hmat, work, status)
+    if status[unsafe_offset=0] != Int32(0):
+        return
+    sc_logit_cov(k, n, cov_type, mmat, work, out_cov)
+    sc_logit_statistics(k, alpha, beta, out_cov, out_vec)
     var llf = sc[unsafe_offset=0]
     var n1 = Int(sc[unsafe_offset=SC_LOGIT_SCALARS])
     var n0 = n - n1
@@ -2315,10 +2733,16 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
     if n0 > 0:
         llnull = add(llnull, mul(_f32(n0), logf(div(_f32(n0), n_f))))
     # statsmodels 0.15.0 discrete/discrete_model.py:216: df_model = rank(exog) - 1 whether or not exog holds a
-    # constant (api-gaps-tab: it was k - icpt, one more without an intercept); chi2.sf with 0 degrees of freedom and
-    # 1 - llf / llnull at llnull = 0 are the IEEE results (NaN, an infinity), as statsmodels gives them
-    _ = icpt
-    var df_model = k - 1
+    # constant (api-gaps-tab: it was k - icpt, one more without an intercept)
+    sc_logit_scalars(k, n, k - 1, llf, llnull, sc, freedom)
+    status[unsafe_offset=0] = Int32(0)
+
+
+@always_inline
+def sc_logit_scalars(k: Int, n: Int, df_model: Int, llf: Float32, llnull: Float32, sc: ScF, freedom: ScI):
+    """The words of sc behind the log-likelihood, k the count of parameters, and the degrees of freedom of the two kinds of
+    statistic the stage behind finishes. chi2.sf with 0 degrees of freedom and 1 - llf / llnull at llnull = 0 are the IEEE
+    results (NaN, an infinity), as statsmodels gives them."""
     var llr = mul(Float32(2), sub(llf, llnull))
     var llr_p = nan[DType.float32]()
     if df_model > 0:
@@ -2330,7 +2754,6 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
     sc[unsafe_offset=3] = llr_p
     sc[unsafe_offset=4] = sub(Float32(1), div(llf, llnull))
     sc[unsafe_offset=5] = add(mul(Float32(-2), llf), mul(Float32(2), _f32(k)))
-    sc[unsafe_offset=6] = add(mul(Float32(-2), llf), mul(_f32(k), logf(n_f)))
+    sc[unsafe_offset=6] = add(mul(Float32(-2), llf), mul(_f32(k), logf(_f32(n))))
     sc[unsafe_offset=7] = _f32(df_model)
     sc[unsafe_offset=8] = _f32(n - k)
-    status[unsafe_offset=0] = Int32(0)

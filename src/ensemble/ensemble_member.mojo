@@ -301,6 +301,12 @@ from core.member_device_io import (
     member_handoff_routes_match, member_handoff_write_view, member_handoffs_free, member_identity_columns,
     member_word_view, member_x_word,
 )
+from core.member_device_io import (  # lane w1042: `_rfe_columns_slot`
+    member_handoff_finite, member_handoff_home, member_handoff_read, member_is_handoff,
+)
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
 from core.member_abi import MEMBER_PROBA_F32_EXACT  # a member asked for its float32 probabilities (`_nested_outputs`)
 from core.member_chain import member_step_dtype, member_step_notices  # ONE BODY: a nested member's answer's type; its fit notices, kept in fit order
@@ -455,6 +461,16 @@ from core.member_abi import MEMBER_FIT_OUTPUT_HELD, member_dtype_bytes  # a fit'
 from core.member_families import MEMBER_FAMILY_DECOMPOSITION
 from core.result_array import ResultArray
 from core.member_chain import member_fit_answered
+from core.member_abi import MEMBER_FIT_OUTPUT_SLOT  # lane w1042: a union's own answer in a slot (`_union_answer_slot`)
+from core.member_chain import member_fit_slotted, member_step_width
+from core.member_device_io import (
+    member_handoff_adopt, member_handoff_free, member_handoff_read_view, member_slot_asked,
+)
+from core.member_handed_dst import MemberMadeSlot
+from core.member_abi import MEMBER_DEVICE_X_FIT  # audit w1042a: a composition fitted on a hand-off X (`_fit_slot_bit`)
+from core.member_device_io import member_device_x, member_handoff_write_list, member_words_view
+from neighbors.handed_slot import HandedSlot
+from core.fold_x_word import fold_x_word
 from core.sparse_result import dense_result_take
 from ensemble.missing_rows import member_nonfinite_named, member_rows_finite, member_rows_infinite, member_takes_missing
 from core.member_labels_types import MemberLabels
@@ -475,11 +491,11 @@ from core.seam_metrics import seam_score_accuracy, seam_score_accuracy_weighted 
 from core.seam_metrics import seam_score_r2_weighted  # lane w550-a7: RegressorChain.score (TTR's one R^2 body)
 from x_prep.seam_prep import seam_metrics_r2_host, seam_metrics_r2_device  # lane w720: `_scorer_take`
 from ensemble.meta_ttr_run import (
-    TtrFit, ttr_fit, ttr_fit_check, ttr_predict, ttr_score, ttr_mask, ttr_outputs, ttr_words_ok,
+    TTR_TRANSFORMER, TtrFit, ttr_fit, ttr_fit_check, ttr_predict, ttr_score, ttr_mask, ttr_outputs, ttr_words_ok,
 )
 from ensemble.meta_union_run import (
     union_parse, union_columns, union_mask, union_words_ok, union_transform, union_outputs_fitted, union_outputs_plan,
-    union_fit_check, union_sparse_decided, UNION_SEL_ALL, union_transform_held,
+    union_fit_check, union_sparse_decided, UNION_SEL_ALL, union_transform_held, union_own_slot, union_own_word,
     union_output_bounds,  # lane w520-s5: ColumnTransformer.output_indices_ (`meta_columns_output_bounds`)
     UNION_DROP, _gather_columns,  # lane w938a: an entry's block of a table with columns of texts (`_fit_entry_texts`)
 )
@@ -490,7 +506,7 @@ from core.member_abi import (
 )
 from ensemble.meta_pipeline_run import (
     PipeFit, PipeNodes, pipe_nodes, pipe_fit, pipe_fit_check, pipe_call, pipe_inverse, pipe_outputs_fitted,
-    pipe_outputs_plan, pipe_words_ok, meta_score_composed,
+    pipe_outputs_plan, pipe_words_ok, meta_score_composed, PIPE_RAN_WORDS,
     meta_log_in_place,  # lane w520-s5: the search kind's predict_log_proba (`_forward_best`)
     meta_log_proba_own,  # lane w695b: the final estimator's own predict_log_proba (`_forward_best`, `_call_rfe`)
 )
@@ -4013,6 +4029,8 @@ def _drop_states(slot: _SlotPtr):
     """Free every nested state the slot owns. Never raises."""
     if len(slot[].handed.made_states) > 0:  # (lane w1027: one length read for every other state)
         _hand_set_aside(slot)
+    if len(slot[].own_at) > 0:  # (lane w1042: a union's fit that raised between an entry's own slot and its answer)
+        _own_slots_free(slot)
     for u in range(len(slot[].states)):  # driver-loop: over the nested members (their states)
         if slot[].states[u] != 0 and u < len(slot[].plans):
             var call = MemberCall(slot[].plans[u].route, slot[].states[u])
@@ -8986,6 +9004,7 @@ def _forward_best(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         _ = member_call(plan.member, operation, inner)
     call[].value = inner.value
     call[].out_cols = inner.out_cols
+    call[].crossed += inner.crossed
     if log_proba and not own_log:
         meta_log_in_place(call[].dst)
 
@@ -10193,7 +10212,8 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
     # The door's order: n_features_to_select, then step (its refusal), before any fit. SelectFromModel eliminates
     # nothing: its count is every column (no round; its seeds are the one fit's).
     var nsel = d if mode == RFE_MODE_FROM_MODEL else _rfe_selected(slot[].words, d)
-    var res = _rfe_run(slot, call, call[].x.data, call[].x.rows, call[].y.data, call[].weights.data
+    # (X's address, or the word of the hand-off slot it is in: `_fit_slot_bit`, audit w1042a)
+    var res = _rfe_run(slot, call, member_x_word(call[].x), call[].x.rows, call[].y.data, call[].weights.data
                        if call[].weights.given() else 0, nsel, 0, 0, True)
     _rfe_keep(slot, res, call[].classes if classifier else 0)
     if mode == RFE_MODE_FROM_MODEL:
@@ -10917,6 +10937,61 @@ def _import_rfe(slot: _SlotPtr, words: _F64P, count: Int) raises:
     slot[].features = d
 
 
+def _rfe_columns_slot(slot: _SlotPtr, call: _CallPtr) raises:
+    """THE DEVICE HAND-OFF of a selector's transform (lane w1042): X or dst a hand-off slot. The kept columns of X are
+    gathered on the device (`member_handoff_columns`), straight into the caller's slot where dst is one; a host X goes up
+    once for it, and a host dst gets the gathered columns home once. The checks of `_call_rfe_rows`' transform, in its
+    order and words. Once per such call; every other pays the caller's compares."""
+    _fitted(slot)
+    if slot[].rfe_door_at == META_RFE_DOOR_MASK:
+        raise Error(slot[].rfe_door.copy())
+    var x = call[].x
+    var route = call[].route
+    var handed = member_is_handoff(x)
+    var k = len(slot[].rfe_columns)
+    if (call[].flags & MEMBER_X_UNTESTED) != 0:
+        call[].flags &= ~MEMBER_X_UNTESTED
+        if not handed:
+            _rfe_x_finite(slot, call, True)
+        elif not member_handoff_finite(route, x):
+            # which of a NaN and an infinity X holds decides (a tag may allow the one): the rows come home to say it
+            var home = member_handoff_home(route, x)
+            call[].x = member_words_view(home, x.rows, x.cols)
+            try:
+                _rfe_x_finite(slot, call, True)
+            finally:
+                call[].x = x
+            _ = len(home)  # read through its address above
+    if x.cols != slot[].features:
+        raise Error("ValueError: X has " + String(x.cols) + " features, but " + _rfe_class(slot[].words)
+                    + " is expecting " + String(slot[].features) + " features as input.")
+    call[].out_cols = k
+    if k == 0:
+        return  # (scikit-learn's X[:, []], n x 0)
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+        raise Error("TypeError: an RFE member reads whole host views (no row or column index)")
+    if call[].dst.rows != x.rows or call[].dst.cols != k or call[].dst.dtype != MEMBER_F32:
+        raise Error("TypeError: an RFE member writes transform as dense float32 rows of its " + String(k) + " kept columns")
+    var slots = List[MemberHandoff]()
+    try:
+        var src = x
+        if not handed:
+            if not x.dense_host(MEMBER_F32):
+                raise Error("TypeError: an RFE member reads X as a dense host float32 view")
+            slots.append(member_handoff_input(route, x.data, x.rows, x.cols))
+            src = slots[len(slots) - 1].view()
+        if member_is_handoff(call[].dst):
+            member_handoff_columns(route, src, slot[].rfe_columns, call[].dst, 0, 1.0)
+        else:
+            slots.append(member_handoff_new(route, x.rows, k))
+            member_handoff_columns(route, src, slot[].rfe_columns, slots[len(slots) - 1].view(), 0, 1.0)
+            member_handoff_read(slots[len(slots) - 1], call[].dst.data)
+    except error:
+        _ = member_handoffs_free(slots)
+        raise error^
+    _slots_done(slots, _name(slot[].kind))
+
+
 def _rfe_block(slot: _SlotPtr, call: _CallPtr, name: String, mut slots: List[MemberHandoff]) raises -> List[Float32]:
     """`self.transform(X)` (`_SelectorMixin.transform`): the kept columns of the caller's X, gathered into a
     new n x k float32 block (bit for bit the door's gather), after its feature check. Of a slot X (lane w833): gathered
@@ -11109,6 +11184,7 @@ def _call_rfe_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots: Li
         member_call_options(plan, inner)  # the estimator's call-stage option words, after the flags (lane nested-meta)
         _ = member_call(plan.member, operation, inner)
     _ = len(block)  # read through the final estimator's call above
+    call[].crossed += inner.crossed
     call[].value = inner.value
     call[].out_cols = inner.out_cols
     if log_proba and not own_log:
@@ -11369,6 +11445,10 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
         swap(column, made.step_weights[i])
         if len(column) > 0:
             made.blocks.append(column^)
+    if made.counted:  # (audit w1042a: `execution_`; no word is made in a CPU library, whose words are 0)
+        slot[].handed.begin()
+        for i in range(PIPE_RAN_WORDS):  # small-loop(two words)
+            slot[].handed.report[i] = made.ran[i]
     swap(slot[].pipe_blocks, made.blocks)
     swap(slot[].own_blocks, made.held)
     for i in range(len(made.owner)):  # small-loop(the steps' fit notices, in fit order)
@@ -11480,8 +11560,12 @@ def _fit_entry_apart(slot: _SlotPtr, call: _CallPtr, code: Int, whole: Bool, col
     program); its state and its fit notices are the union's at once, freed with the others' when a later entry
     refuses. The plan, its seed and y as `_add_drawn` hands them (`codes`, `classes`: y's classes, for an entry that reads
     them, `_own_codes`). `whole`: over every column of a dense X, read in place. `own` (the union's fit_transform): the
-    fit answers its training output (`_own_output`), kept in the slot until the union has placed it."""
-    if not whole:
+    fit answers its training output (`_own_output`), kept in the slot until the union has placed it. An X in a hand-off slot
+    (audit w1042a): the entry reads the slot, or its columns of it (rows x its columns float32 words) gathered on the
+    device into a slot that goes when its fit has returned."""
+    var handed = member_is_handoff(call[].x)
+    var part = HandedSlot()
+    if not whole and not handed:
         blocks.append(_gather_columns(call[].x, columns))
     var coded = classes > 0 and _reads_codes(slot[].masks[code])
     slot[].plans[code].classes = classes if coded else 0
@@ -11492,7 +11576,13 @@ def _fit_entry_apart(slot: _SlotPtr, call: _CallPtr, code: Int, whole: Bool, col
     _unproven_tell(slot, plan)
     var fit = member_new(plan)
     slot[].states[code] = fit.state
-    if whole:
+    if handed and whole:
+        fit.x = call[].x
+    elif handed:
+        _ = part.make(plan.route, call[].x.rows, len(columns))
+        member_handoff_columns(plan.route, call[].x, columns, part.slot.view(), 0, 1.0)
+        fit.x = part.slot.view()
+    elif whole:
         fit.x = MemberMatrix(call[].x.data, call[].x.rows, call[].x.cols)
     else:
         fit.x = MemberMatrix(Int(blocks[len(blocks) - 1].unsafe_ptr()), call[].x.rows, len(columns))
@@ -11504,7 +11594,15 @@ def _fit_entry_apart(slot: _SlotPtr, call: _CallPtr, code: Int, whole: Bool, col
         fit.y = MemberMatrix(call[].y.data, call[].x.rows, 1, MEMBER_F32)
     member_fit_own(plan, fit)
     try:
-        if own:
+        if own and member_slot_asked(call[].dst) and (slot[].masks[code] & MEMBER_FIT_OUTPUT_SLOT) != 0:
+            # lane w1042: the union's own answer is asked for in a slot (`_union_answer_slot`), so the entry's stays in one,
+            # the state's from here (`own_at`'s word) until the union has placed it (`_own_slots_free`)
+            var made = List[MemberHandoff]()
+            _ = member_fit_slotted(plan, fit, made)
+            if len(made) > 0:  # (an output of no word has none: the entry's transform answers its n x 0)
+                slot[].own_at[code] = union_own_word(made[0].slot)
+                made[0].slot = -1
+        elif own:
             slot[].own_blocks.append(member_fit_answered(plan, fit))
             slot[].own_at[code] = len(slot[].own_blocks) - 1
         else:
@@ -11512,6 +11610,7 @@ def _fit_entry_apart(slot: _SlotPtr, call: _CallPtr, code: Int, whole: Bool, col
     except error:
         member_nonfinite_named(String(error), code)
         raise error^
+    _ = part.given()  # read by the fit above: no fit keeps a slot it is handed
     member_step_notices(plan, fit.state, code, slot[].notice_owner, slot[].notice_words)
     _ = len(plan.params)  # its words were lent to the fit
 
@@ -11565,6 +11664,7 @@ def _fit_union[texts: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     slot[].own_blocks = List[ResultArray]()
     slot[].own_at = List[Int]()
     var answers = call[].fit_output == MEMBER_OP_TRANSFORM
+    var handed = member_is_handoff(call[].x)
     if answers:
         slot[].own_at = List[Int](length=m, fill=-1)
     for e in range(u.count()):  # driver-loop: over the entries (admission into the set, once each)
@@ -11580,6 +11680,14 @@ def _fit_union[texts: Bool](slot: _SlotPtr, call: _CallPtr) raises:
                     drawn[code] = True
                     _fit_entry_apart(slot, call, code, False, listed, picked, own, codes, classes, text_blocks)
                     continue
+        if handed:
+            # audit w1042a: X in a hand-off slot. A member set hands its units host rows, so every entry is fitted apart, one
+            # after another on the one device; none borrows what it was handed (`_fit_slot_bit`)
+            var every = u.sels[e] == UNION_SEL_ALL
+            var picks = List[Int32]() if every else union_columns(u, e, d)
+            if every or len(picks) > 0:  # (AN EMPTY SELECTION, doc above: unfitted, no column)
+                _fit_entry_apart(slot, call, code, every, picks, TableColumns(), own, codes, classes, text_blocks)
+            continue
         var at_cols = 0
         var n_cols = 0
         if u.sels[e] == UNION_SEL_ALL:
@@ -11646,11 +11754,168 @@ def _call_union(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         union_transform[False](slot[].plans, slot[].masks, slot[].states, slot[].words, call[])
 
 
+def _union_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
+    """MEMBER_FIT_OUTPUT_SLOT of a union (lane w1042): one of its entries answers its own training output (`_own_output`),
+    every such entry's fit makes a slot for it, and every entry transforms on the device (`union_mask`'s condition). A
+    few compares an entry, once per capability question."""
+    if not member_handoff_route(call[].route):
+        return 0
+    var held = False
+    for u in range(min(len(slot[].plans), len(slot[].masks))):  # small-loop(the entries)
+        var mask = slot[].masks[u]
+        if ((mask & (MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM))
+                != (MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM)
+                or not member_handoff_routes_match(call[].route, slot[].plans[u].route)):
+            return 0
+        if _own_output(slot[].plans[u], mask):
+            if (mask & MEMBER_FIT_OUTPUT_SLOT) == 0:
+                return 0
+            held = True
+    return MEMBER_FIT_OUTPUT_SLOT if held else 0
+
+
+def _on_route(slot: _SlotPtr, call: _CallPtr, u: Int) -> Bool:
+    """Nested estimator `u` reaches the hand-off store of this state's route."""
+    return member_handoff_routes_match(call[].route, slot[].plans[u].route)
+
+
+def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
+    """MEMBER_DEVICE_X_FIT of a Pipeline, a union and a selector (audit w1042a: another step's output came home for their
+    fit): where every nested estimator that reads X at the fit reads it from a hand-off slot and keeps none of it.
+      a Pipeline: its first fitted step, at its fit and, when another follows, at its transform;
+      a FeatureUnion or a ColumnTransformer: each entry (`_fit_entry_apart`);
+      RFE and SelectFromModel: their estimator (x_prep/prep_select_run.mojo `_rfe_fit_body`, `_from_model_run`); a
+      SelectFromModel(prefit=True) reads no row of X.
+    Not RFECV and SequentialFeatureSelector: their folds are fitted and scored by the search kind's member set, which
+    gathers host rows. A few compares an estimator, once per capability question and per fit given a slot."""
+    if not member_handoff_route(call[].route):
+        return 0
+    var kind = slot[].kind
+    if _pipe_kind(kind):
+        var last = slot[].pipe_nodes.chain.last()
+        if last < 0:
+            return 0
+        var first = slot[].pipe_nodes.chain.steps[0]
+        if (member_device_x(first.mask, MEMBER_OP_FIT) and _on_route(slot, call, first.plan)
+                and (last == 0 or member_device_x(first.mask, MEMBER_OP_TRANSFORM))):
+            return MEMBER_DEVICE_X_FIT
+        return 0
+    if _union_kind(kind):
+        # (and its transform on the device too, both ways: a fit_transform joins the entries' answers from the same slot)
+        comptime _BOTH = MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+        for u in range(min(len(slot[].plans), len(slot[].masks))):  # small-loop(the entries)
+            var mask = slot[].masks[u]
+            if (not member_device_x(mask, MEMBER_OP_FIT) or (mask & _BOTH) != _BOTH or not _on_route(slot, call, u)):
+                return 0
+        return MEMBER_DEVICE_X_FIT if len(slot[].plans) > 0 else 0
+    if _rfe_kind(kind):
+        if slot[].adopts == META_ADOPTS_SELECT:
+            return MEMBER_DEVICE_X_FIT
+        var mode = _rfe_mode(slot[].words)
+        if (mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL or len(slot[].base_plans) < 1 or len(slot[].base_masks) < 1
+                or not member_device_x(slot[].base_masks[0], MEMBER_OP_FIT)
+                or not member_handoff_routes_match(call[].route, slot[].base_plans[0].route)):
+            return 0
+        return MEMBER_DEVICE_X_FIT
+    return 0
+
+
+def _pipe_slot_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
+    """The other hand-off bits of a Pipeline inside a composition (audit w1042a: what it answered of its training rows, and
+    a transform's X, came to the host): MEMBER_DEVICE_X_TRANSFORM where its first fitted step's transform reads a slot;
+    MEMBER_FIT_OUTPUT_SLOT where its fit's own answer (`_held_word`) is one its last step leaves on the device: that step's
+    own (`_own_output`), or its transform. A few compares, once per capability question."""
+    var last = slot[].pipe_nodes.chain.last()
+    if last < 0 or not member_handoff_route(call[].route):
+        return 0
+    var bits = 0
+    var first = slot[].pipe_nodes.chain.steps[0]
+    if member_device_x(first.mask, MEMBER_OP_TRANSFORM) and _on_route(slot, call, first.plan):
+        bits |= MEMBER_DEVICE_X_TRANSFORM
+    if _held_word(slot) != 0:
+        var end = slot[].pipe_nodes.chain.steps[last]
+        var bit = MEMBER_FIT_OUTPUT_SLOT if _own_output(slot[].plans[end.plan], end.mask) else MEMBER_DEVICE_DST_TRANSFORM
+        if (end.mask & bit) != 0 and _on_route(slot, call, end.plan):
+            bits |= MEMBER_FIT_OUTPUT_SLOT
+    return bits
+
+
+def _own_slots_free(slot: _SlotPtr):
+    """The slots a union's entries left their own training outputs in (`own_at`), freed once. Never raises."""
+    for u in range(min(len(slot[].own_at), len(slot[].plans))):  # small-loop(the entries)
+        var held = union_own_slot(slot[].own_at[u])
+        if held >= 0:
+            slot[].own_at[u] = -1
+            try:
+                var view = MemberMatrix(held, 1, 1)
+                var left = member_handoff_adopt(slot[].plans[u].route, view)
+                member_handoff_free(left)
+            except:
+                pass  # (the call's own answer or refusal stands; the store keeps the slot)
+
+
+def _own_slots_home(slot: _SlotPtr, n: Int, mut own: List[ResultArray]) raises -> List[Int]:
+    """THE FALLBACK of `_union_answer_slot` for an answer that is not float32: the entries' own outputs brought to the host
+    as the blocks a host fit_transform keeps (counted); answers `own_at` for them."""
+    var at = List[Int](length=len(slot[].own_at), fill=-1)
+    for u in range(len(slot[].own_at)):  # driver-loop: over the entries that kept a slot
+        var held = union_own_slot(slot[].own_at[u])
+        if held < 0:
+            continue
+        ref plan = slot[].plans[u]
+        var asked = member_call_of(plan, slot[].states[u])
+        var k = member_step_width(plan, asked, MEMBER_OP_TRANSFORM)
+        var bytes = List[UInt8](length=max(n * k * 4, 8), fill=UInt8(0))
+        member_handoff_read_view(plan.route, member_word_view(fold_x_word(held), n, k), Int(bytes.unsafe_ptr()))
+        own.append(ResultArray(String("fit_output"), MEMBER_F32, 2, n, k, bytes^))
+        at[u] = len(own) - 1
+    return at^
+
+
+def _union_answer_slot(slot: _SlotPtr, call: _CallPtr) raises:
+    """`_union_answer` asked for in a slot this fit makes (MEMBER_FIT_OUTPUT_SLOT, lane w1042: a Pipeline whose next step
+    reads it on the device): every entry's transform of the training rows, or the slot its own fit left, placed side by
+    side on the device (ensemble/meta_union_run.mojo `_union_device`). Before: the entries' own outputs came to the host
+    as results, were joined there and went up again. An answer that is not float32 is joined on the host in its own type
+    and rounded once, as `core/member_chain.mojo` `_held_block` rounds a step's. Once per such fit."""
+    var asked = MemberCall(call[].route, call[].state)
+    asked.flags = MEMBER_OP_TRANSFORM
+    union_outputs_fitted(slot[].plans, slot[].states, slot[].words, slot[].features, asked)
+    var width = max(asked.out_cols, 0)
+    var dtype = member_step_dtype(asked)
+    var n = call[].x.rows
+    var unmade = call[].dst
+    var made = MemberMadeSlot(call, n, width)
+    var own = List[ResultArray]()
+    try:
+        if made.slot.given() and dtype == MEMBER_F32:
+            call[].dst = made.slot.view()
+            union_transform_held[False](slot[].plans, slot[].masks, slot[].states, slot[].words, own, slot[].own_at, call[])
+        elif made.slot.given():
+            var at = _own_slots_home(slot, n, own)
+            var wide = List[Int64](length=n * width, fill=Int64(0))  # 8 bytes an element: any member dtype fits
+            var joined = MemberMatrix(Int(wide.unsafe_ptr()), n, width, dtype)
+            call[].dst = joined
+            union_transform_held[False](slot[].plans, slot[].masks, slot[].states, slot[].words, own, at, call[])
+            var block = List[Float32](length=n * width, fill=Float32(0.0))
+            member_convert(joined.data, dtype, width, member_words_view(block, n, width).data, MEMBER_F32, n, width, False)
+            _ = len(wide)  # written by the entries and read by the rounding above
+            member_handoff_write_list(call[].route, made.slot.view(), block)
+    finally:
+        call[].dst = unmade
+        _own_slots_free(slot)
+        slot[].own_at = List[Int]()
+    made.answer(call)
+
+
 def _union_answer(slot: _SlotPtr, call: _CallPtr) raises:
     """FeatureUnion / ColumnTransformer .fit_transform after the fit: the transform of the training rows, with what each
     entry's own fit answered in that entry's place (`_own_output`), into the caller's dst; or, given none (a width only
     the fit decides), as the one field of the caller's result list, in the dtype `transform` answers. The kept blocks go
     with the call. Once per fit_transform."""
+    if member_slot_asked(call[].dst):
+        _union_answer_slot(slot, call)
+        return
     var own = List[ResultArray]()
     swap(own, slot[].own_blocks)
     var own_at = slot[].own_at.copy()
@@ -14127,6 +14392,7 @@ def _forward_unit(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     _ = member_call(plan.member, operation, inner)
     call[].value = inner.value
     call[].out_cols = inner.out_cols
+    call[].crossed += inner.crossed
 
 
 def _call_more(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
@@ -14575,14 +14841,15 @@ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
     var boosts = _ada_kind(slot[].kind)
     # Wave 4i: X only under MEMBER_X_UNTESTED, y only under MEMBER_Y_UNTESTED (a regressor whose X the
     # caller holds proved sends the y flag alone), so each block is scanned at most once per fit.
-    if (call[].flags & MEMBER_X_UNTESTED) != 0 and call[].x.dense_host(MEMBER_F32):
+    if (call[].flags & MEMBER_X_UNTESTED) != 0 and (call[].x.dense_host(MEMBER_F32) or member_is_handoff(call[].x)):
         # (a selector's rounds are told nothing of X: its estimator tests none there. An AdaBoostRegressor's round tests its
         # drawn rows alone, and predicts every row)
         var asks = (selects or boosts) and readers > 0
         for u in range(readers):  # driver-loop: over the nested members (a few compares each)
             var rule = _nested_rule(slot, based, u)
             asks = asks or (rule & (_TESTS_ALONE | _TAKES_MISSING)) != _TESTS_ALONE
-        if asks and not member_rows_finite(call[].x):
+        if asks and not (member_handoff_finite(call[].route, call[].x) if member_is_handoff(call[].x)
+                         else member_rows_finite(call[].x)):  # (audit w1042a: a slot's words are tested where they are)
             if boosts:
                 # scikit-learn's AdaBoost checks X itself (ensemble/_weight_boosting.py `fit`), whatever its estimator takes
                 raise Error(member_value_error_finite(_name(slot[].kind), "X"))
@@ -14653,6 +14920,13 @@ def _entry_finite(slot: _SlotPtr, call: _CallPtr, code: Int) raises -> Bool:
         var columns = union_columns(u, e, call[].x.cols)
         if len(columns) == 0:
             return True  # (an entry of no column is not fitted)
+        if member_is_handoff(call[].x):  # (audit w1042a: gathered and tested on the device)
+            var part = HandedSlot()
+            _ = part.make(call[].route, call[].x.rows, len(columns))
+            member_handoff_columns(call[].route, call[].x, columns, part.slot.view(), 0, 1.0)
+            var clean = member_handoff_finite(call[].route, part.slot.view())
+            _ = part.given()  # the slot is read up to here
+            return clean
         var block = _gather_columns(call[].x, columns)
         var finite = member_rows_finite(MemberMatrix(Int(block.unsafe_ptr()), call[].x.rows, len(columns)))
         _ = len(block)  # read by the scan above
@@ -14921,7 +15195,7 @@ def _fit_check[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     if _refused_first(slot):
         raise Error(slot[].refusal.copy())
     var name = _name(slot[].kind)
-    if not call[].x.dense_host(MEMBER_F32):
+    if not call[].x.dense_host(MEMBER_F32) and not (member_is_handoff(call[].x) and _fit_slot_bit(slot, call) != 0):
         raise Error("TypeError: a " + name + " member reads X as a dense host float32 view")
     # THE INDEXED ROWS (lane vdf-meta2): an indexed kind reads a host row index (y and the weights are then
     # addressed as X: the whole base's rows); every other kind's index was gathered by `_fit`.
@@ -15063,6 +15337,7 @@ def _fit_run[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
             and (g.dtype == MEMBER_F64 or g.dtype == MEMBER_I64 or g.dtype == MEMBER_I32)):
         slot[].fit_given = g.data
         slot[].fit_given_dtype = g.dtype
+    var unmade = call[].dst
     try:
         comptime if adopted:
             # lane w931: the estimators used as they were fitted
@@ -15113,6 +15388,15 @@ def _fit_run[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
         slot[].fit_y = 0
         slot[].fit_given = 0
         _drop_states(slot)
+        if member_slot_asked(unmade) and call[].dst.data >= 0:
+            # (audit w1042a: a Pipeline's own answer, left in a slot before a later part of this fit refused: the caller of
+            # a fit that raises is given none, core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT)
+            try:
+                var left = member_handoff_adopt(call[].route, call[].dst)
+                member_handoff_free(left)
+            except:
+                pass  # (the fit's own refusal stands)
+            call[].dst = unmade
         raise error^
     slot[].fit_y = 0
     slot[].fit_given = 0  # read during the fit only (core/member_abi.mojo `MemberCall.y_given`)
@@ -15224,7 +15508,58 @@ def _handed_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     where one of them reads its rows together (lane w839: its copies of X were stacked, because the caller saw the
     wrapper's own kind), and `_slot_bits`. One compare a member, once per capability question."""
     var together = _any(slot[].masks, MEMBER_ROWS_TOGETHER) or _any(slot[].base_masks, MEMBER_ROWS_TOGETHER)
-    return _slot_bits(slot, call) | (MEMBER_ROWS_TOGETHER if together else 0)
+    return _slot_bits(slot, call) | _slot_dst_bit(slot, call) | (MEMBER_ROWS_TOGETHER if together else 0)
+
+
+def _answer_unit(slot: _SlotPtr) -> Int:
+    """The plan whose member writes a prediction of this fitted state itself, in the caller's dst as it was handed (audit
+    w1041a): a Pipeline's last step, a search's best estimator, RFE's estimator, a stack's final one, a FrozenEstimator's
+    or a threshold classifier's or SelfTraining's own, a TransformedTargetRegressor's regressor with no transformer. -1
+    for a kind whose answer is made between its members' (a vote, a bag, a boosting, one-vs-rest, a chain ...)."""
+    var kind = slot[].kind
+    if _pipe_kind(kind):
+        var last = slot[].pipe_nodes.chain.last()
+        return slot[].pipe_nodes.chain.steps[last].plan if last >= 0 and slot[].pipe_nodes.final >= 0 else -1
+    if _stack_kind_code(kind):
+        return len(slot[].stack_kinds)
+    if kind == META_TTR:
+        return 0 if len(slot[].words) > TTR_TRANSFORMER and slot[].words[TTR_TRANSFORMER] == 0.0 else -1
+    var forwards = (_search_kind(kind) or _rfe_kind(kind) or kind == META_FROZEN or kind == META_SELF_TRAINING
+                    or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD)
+    return 0 if forwards else -1
+
+
+def _slot_dst_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
+    """MEMBER_DEVICE_DST_PREDICT of a META state (audit w1041a): its `_answer_unit`, on the state's own GPU route, says it
+    leaves a prediction in a hand-off slot, and is handed the caller's. One question of that member, once per capability
+    question on a GPU route."""
+    if not member_handoff_route(call[].route):
+        return 0
+    var u = _answer_unit(slot)
+    if u < 0 or u >= len(slot[].plans) or u >= len(slot[].states) or slot[].states[u] == 0:
+        return 0
+    if not member_handoff_routes_match(call[].route, slot[].plans[u].route):
+        return 0
+    try:
+        var ask = member_call_of(slot[].plans[u], slot[].states[u])
+        return member_call(slot[].plans[u].member, MEMBER_OP_CAPABILITIES, ask) & MEMBER_DEVICE_DST_PREDICT
+    except:
+        return 0  # (a member that cannot say offers no slot)
+
+
+def _dst_refuse(left: MemberHandedDst, call: _CallPtr, operation: Int) raises:
+    """A prediction's hand-off dst (audit w1041a), handed on as it is to `_answer_unit`'s member, whose own entry opens it:
+    refused here in words for a classifier's codes, which this kind's own steps would write, for a query, and for a kind
+    whose answer no one member writes."""
+    var slot = _SlotPtr(unsafe_from_address=_held(call[].state))
+    var kind = slot[].kind
+    var codes = (kind == META_SEARCH_CLASSIFIER or kind == META_PIPE_CLASSIFIER or kind == META_RFE_CLASSIFIER
+                 or kind == META_STACK_CLASSIFIER or kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD
+                 or kind == META_TUNED_THRESHOLD)
+    left.refuse(_name(kind), codes and operation == MEMBER_OP_PREDICT, (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+    if _answer_unit(slot) < 0:
+        raise Error("TypeError: a " + _name(kind) + " member's answer is made in host words between its estimators': no "
+                    + "hand-off slot holds it")
 
 
 def _slot_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
@@ -15397,7 +15732,9 @@ def _predict_stack_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slot
         _ = len(meta32)  # read through the final member's call above
         return
     final.dst = call[].dst
+    call[].came_home()  # the bases' outputs, which the final estimator reads as its features
     _ = member_call(plan.member, operation, final)
+    call[].crossed += final.crossed
     _ = len(meta32)  # read through the final member's call above
 
 
@@ -16496,7 +16833,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # words are made here, at the read: audit w1027a)
         if len(slot[].handed.report) != FITTED_HAND_WORDS:
             slot[].handed.begin()
-        call[].dst = MemberMatrix(Int(slot[].handed.report.unsafe_ptr()), 1, FITTED_HAND_WORDS, MEMBER_I32)
+        # (audit w1042a: a Pipeline's are PIPE_RAN_*, the first two words of the same report, which no hand-over writes)
+        call[].dst = MemberMatrix(Int(slot[].handed.report.unsafe_ptr()), 1,
+                                  PIPE_RAN_WORDS if _pipe_kind(slot[].kind) else FITTED_HAND_WORDS, MEMBER_I32)
     elif block == META_BLOCK_CAL and slot[].kind == META_CALIBRATED:
         call[].dst = MemberMatrix(Int(slot[].cal_words.unsafe_ptr()), 1, len(slot[].cal_words), MEMBER_F64)
     elif block == META_BLOCK_DRAWS and (_bag_kind(slot[].kind) or slot[].kind == META_MULTI_CLASSIFIER):
@@ -17643,15 +17982,20 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         if _refused_first(kind):
             return _refused_mask(kind[].kind)
         if _rfe_kind(kind[].kind):
+            # (lane w1042: its transform gathers columns, on the device whatever its estimator is: `_rfe_columns_slot`)
+            var gathers = (MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM) if (
+                member_handoff_route(call[].route)) else 0
             return (_rfe_mask(kind) | _reads_given(kind, kind[].base_masks) | _handed_bits(kind, call)
-                    | _proves(kind[].kind))
+                    | _proves(kind[].kind) | gathers | _fit_slot_bit(kind, call))
         if _pipe_kind(kind[].kind):
             # THE PIPELINE KIND (lane w25-pipeline): what its declared final step and its steps answer
             return (kind[].pipe_nodes.answers | _reads_given(kind, kind[].masks) | _handed_bits(kind, call)
-                    | _held_word(kind) | _proves(kind[].kind))
+                    | _held_word(kind) | _proves(kind[].kind) | _fit_slot_bit(kind, call) | _pipe_slot_bits(kind, call))
         if _union_kind(kind[].kind):
             return (union_mask(kind[].masks, kind[].words, _union_numbers(kind))
-                    | _reads_given(kind, kind[].masks) | _held_word(kind) | _proves(kind[].kind))  # lane w25-pipeline
+                    | _reads_given(kind, kind[].masks) | _held_word(kind) | _proves(kind[].kind)
+                    | _union_slot_bit(kind, call)  # lane w25-pipeline; lane w1042: its entries' own outputs in a slot
+                    | _fit_slot_bit(kind, call))
         if kind[].kind == META_TTR:
             # lane w25-pipeline (its regressor reads the transformed y, never the given)
             return ttr_mask(kind[].masks) | _handed_bits(kind, call) | _proves(kind[].kind)
@@ -17717,6 +18061,10 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         # predict_log_proba (lane w520-s4): one compare for every other query call
         _log_proba_meta(slot, call)
         return 0
+    if (operation == MEMBER_OP_TRANSFORM and _rfe_kind(slot[].kind)
+            and (member_is_handoff(call[].x) or member_is_handoff(call[].dst))):
+        _rfe_columns_slot(slot, call)  # THE DEVICE HAND-OFF of a selector's transform (lane w1042)
+        return 0
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
         if call[].fit_output == MEMBER_OP_TRANSFORM and _transforms(slot[].kind):
@@ -17729,7 +18077,10 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         elif call[].fit_output == MEMBER_OP_TRANSFORM and _rfe_kind(slot[].kind):
             # RFE.fit_transform (lane w16-rest, parity_b_prep2 test_rfe_fit_transform: the fit wrote nothing into dst):
             # fit, then RFE's own transform of the same X (the kept columns, `_call_rfe`). A plain fit pays nothing
-            _call_rfe(slot, call, MEMBER_OP_TRANSFORM)
+            if member_is_handoff(call[].x) or member_is_handoff(call[].dst):
+                _rfe_columns_slot(slot, call)  # (audit w1042a: X, or the caller's dst, in a hand-off slot)
+            else:
+                _call_rfe(slot, call, MEMBER_OP_TRANSFORM)
     elif operation == MEMBER_OP_PARTIAL_FIT and (slot[].kind == META_OVR or _multi_kind(slot[].kind)):
         _partial_fit_units(slot, call)  # w520-s2: OneVsRestClassifier / MultiOutput*.partial_fit
     elif operation == MEMBER_OP_PARTIAL_FIT and slot[].kind == META_OVO:
@@ -18141,10 +18492,13 @@ def ensemble_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         var address = member_call_from_spans(operation, aa, na, np, nf)
         # THE DEVICE HAND-OFF (lane w833): a slot's word in X's place, the flags as given (the members' own entries
         # test what they read, as they do for the caller's host rows)
-        var call = _CallPtr(unsafe_from_address=address)
+        var call = member_call_at(address)
         var handed = MemberHanded(call, operation, "meta-estimator", entry_tests=True)
+        var left = MemberHandedDst(call, operation)
         var word = 0
         try:
+            if left.given:
+                _dst_refuse(left, call, operation)
             word = _ensemble_member(operation, address)
         finally:
             handed.close(call)

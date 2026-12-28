@@ -49,6 +49,8 @@ CLUSTER_OP_PRF (lane FW-MS, wave 6: precision / recall / f1's default, unweighte
   by-name `precision_recall_fscore` export): a [y_true codes, y_pred codes, out (3 * width + 3 float32)],
   p [n, k, average (0 None, 1 binary, 2 micro, 3 macro, 4 weighted), positive index, zero_division, selected];
   answers the float32 words written (width = selected for average 0, else 1).
+CLUSTER_OP_MI_COUNTS (mutual_info_score's contingency=): a [counts (k x k int32), 0, result (one float64)], p [the
+  counts' sum, k, 0]: nats, by the epilogue of CLUSTER_OP_MUTUAL_INFO.
 
 Two-phase operations (lane XG-A, wave 7b; w6-audit-gil-window-RESULT.md "MOVED not fixed", option (a)). The
 by-name exports these five operations replaced copied their inputs (`_load_f32` / `read_f32`, `_load_i32` /
@@ -94,7 +96,7 @@ from core.metric_route import MetricKeptInputs  # CLUSTER_OP_SLOTS' kept inputs 
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.labels_score_encode import score_encode_signed
 
-# lanes seams (2026-12-10) and w718 (2026-12-22): this table's operation codes, 0 .. 19, and their count are
+# lanes seams (2026-12-10) and w718 (2026-12-22): this table's operation codes, 0 .. 20, and their count are
 # core/metric_codes.mojo's (the search scorers' table and the routes that hold the entry name them there); imported back
 from core.metric_codes import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY, CLUSTER_OP_COMPLETENESS,

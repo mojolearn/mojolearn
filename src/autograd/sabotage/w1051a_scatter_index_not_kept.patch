@@ -1,0 +1,13 @@
+--- a/autograd/tensor_ops.mojo
++++ b/autograd/tensor_ops.mojo
+@@ -977,7 +977,9 @@
+     torch's scatter saves its index (autograd/tape.mojo `keep_index`). Once a scatter."""
+     var made = s.tensor(y)
+     var kept = s.tensor(index)
+-    s.tape.keep_index(made, kept)
++    # SABOTAGE w1051a-scatter-index-not-kept: the node keeps the coordinates made from the index, not the index
++    _ = made
++    _ = kept
+
+
+ def tns_scatter[E: Exec & Movable & Deinitable](

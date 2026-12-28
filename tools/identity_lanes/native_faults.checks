@@ -1424,6 +1424,10 @@ checks/native_tests/hdf5_check.mojo	medimg/sabotage/minc_slope.patch
 # at, so a missing name is read as "" (both columns: file work); names: read_h5ad. Caught by hdf5_check
 # test_h5ad_str_index. C smoke: none
 checks/native_tests/hdf5_check.mojo	formats/sabotage/w855_h5ad_index_mask.patch
+# faults-w1046-h5-inner-nul: formats/hdf5_data.mojo:1045 a string element that holds a NUL before its end is kept, so n
+# strings answer n + 1 values (both columns: file work); names: read_h5ad. Caught by hdf5_check test_strings_with_a_nul.
+# C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1046_h5_inner_nul.patch
 
 # ---- lane w631 (2026-12-23): the .h5ad writer (formats/hdf5_write.mojo, formats/h5ad_write.mojo), write_h5ad
 # faults-h5w-vlen-index: formats/hdf5_write.mojo:914 a string's global heap object stored under the index after its

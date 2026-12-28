@@ -49,6 +49,8 @@ from gbdt.methods.kernel.exact_estimation import (
     compute_weighted_quantile_kernel,
     compute_weights_with_targets_kernel,
     make_end_of_bins_flags_kernel,
+    percentile_point_kernel,
+    percentile_weighted_point_kernel,
 )
 
 #: their `SegmentedRadixSort(..., 10, 32)` (`leaves_estimation_helper.h
@@ -168,6 +170,82 @@ def compute_weighted_quantile(
     """
     if bin_count <= 0:
         return
+    _enqueue_sorted_residuals(
+        ctx, n_rows, bin_count, max_segment_size, EXACT_SORT_FIRST_BIT, seg_offsets, seg_sizes, s,
+    )
+    _enqueue_ordered_need(ctx, n_rows, bin_count, alpha, use_mape_weights, seg_offsets, seg_sizes, s)
+
+    # `CalculateQuantileWithBinarySearch(...)` (`:139-144`)
+    var point_blocks = (
+        bin_count + QUANTILE_SEARCH_BLOCK - 1
+    ) // QUANTILE_SEARCH_BLOCK
+    ctx.enqueue_function[compute_weighted_quantile_kernel](
+        s.ordered_targets.unsafe_ptr(),
+        s.weights_prefix_sum.unsafe_ptr(),
+        s.need_weights.unsafe_ptr(),
+        seg_offsets.unsafe_ptr(), seg_sizes.unsafe_ptr(),
+        Int32(bin_count),
+        s.point.unsafe_ptr(),
+        Int32(BINARY_SEARCH_ITERATIONS),
+        grid_dim=point_blocks, block_dim=QUANTILE_SEARCH_BLOCK,
+    )
+    _read_points(ctx, bin_count, s, out_point)
+
+
+def compute_percentile_leaves(
+    ctx: DeviceContext,
+    n_rows: Int,
+    bin_count: Int,
+    max_segment_size: Int,
+    level: Float32,
+    linear: Bool,
+    weighted: Bool,
+    mut seg_offsets: DeviceBuffer[DType.uint32],
+    mut seg_sizes: DeviceBuffer[DType.uint32],
+    mut s: ExactQuantileScratch,
+    mut out_point: List[Float32],
+) raises:
+    """(audit w1049a) The leaves of a scikit-learn class's absolute error, quantile and Huber fits
+    (gbdt/metrics/percentile_body.mojo), over the residuals `compute_exact_value_kernel` wrote: each leaf's residuals in
+    increasing order on every bit of their keys (the Exact estimator leaves the last ten unsorted), then with unit
+    weights the value read at its rank, no weight touched, and with row weights the search of the running weight. One
+    read of the points, as the Exact estimator's. Once a tree of those fits; no other fit reaches it."""
+    if bin_count <= 0:
+        return
+    _enqueue_sorted_residuals(ctx, n_rows, bin_count, max_segment_size, 0, seg_offsets, seg_sizes, s)
+    var point_blocks = (bin_count + QUANTILE_SEARCH_BLOCK - 1) // QUANTILE_SEARCH_BLOCK
+    if weighted:
+        _enqueue_ordered_need(ctx, n_rows, bin_count, level, False, seg_offsets, seg_sizes, s)
+        ctx.enqueue_function[percentile_weighted_point_kernel](
+            s.ordered_targets.unsafe_ptr(), s.weights_prefix_sum.unsafe_ptr(), s.need_weights.unsafe_ptr(),
+            seg_offsets.unsafe_ptr(), seg_sizes.unsafe_ptr(), Int32(bin_count), s.point.unsafe_ptr(),
+            grid_dim=point_blocks, block_dim=QUANTILE_SEARCH_BLOCK,
+        )
+    elif linear:
+        ctx.enqueue_function[percentile_point_kernel[True]](
+            s.ordered_targets.unsafe_ptr(), seg_offsets.unsafe_ptr(), seg_sizes.unsafe_ptr(), Int32(bin_count),
+            s.point.unsafe_ptr(), level, grid_dim=point_blocks, block_dim=QUANTILE_SEARCH_BLOCK,
+        )
+    else:
+        ctx.enqueue_function[percentile_point_kernel[False]](
+            s.ordered_targets.unsafe_ptr(), seg_offsets.unsafe_ptr(), seg_sizes.unsafe_ptr(), Int32(bin_count),
+            s.point.unsafe_ptr(), level, grid_dim=point_blocks, block_dim=QUANTILE_SEARCH_BLOCK,
+        )
+    _read_points(ctx, bin_count, s, out_point)
+
+
+def _enqueue_sorted_residuals(
+    ctx: DeviceContext,
+    n_rows: Int,
+    bin_count: Int,
+    max_segment_size: Int,
+    first_bit: Int,
+    mut seg_offsets: DeviceBuffer[DType.uint32],
+    mut seg_sizes: DeviceBuffer[DType.uint32],
+    mut s: ExactQuantileScratch,
+) raises:
+    """`s.ordered_targets`: each leaf's residuals in increasing order of the
+    key bits from `first_bit` up, ties in row order; `s.index` their rows."""
     var row_blocks = (n_rows + 255) // 256
     if row_blocks < 1:
         row_blocks = 1
@@ -182,7 +260,7 @@ def compute_weighted_quantile(
     )
     launch_segmented_radix_sort(
         ctx, n_rows, bin_count, max_segment_size,
-        EXACT_SORT_FIRST_BIT, EXACT_SORT_LAST_BIT,
+        first_bit, EXACT_SORT_LAST_BIT,
         s.keys, s.index, s.temp_keys, s.temp_index,
         seg_offsets, seg_sizes, s.sort_offsets, s.sort_block_sums,
     )
@@ -194,6 +272,24 @@ def compute_weighted_quantile(
         s.ordered_targets.unsafe_ptr(),
         grid_dim=row_blocks, block_dim=256,
     )
+
+
+def _enqueue_ordered_need(
+    ctx: DeviceContext,
+    n_rows: Int,
+    bin_count: Int,
+    alpha: Float32,
+    use_mape_weights: Bool,
+    mut seg_offsets: DeviceBuffer[DType.uint32],
+    mut seg_sizes: DeviceBuffer[DType.uint32],
+    mut s: ExactQuantileScratch,
+) raises:
+    """The running weights of the ordered residuals within each leaf
+    (`s.weights_prefix_sum`) and each leaf's `alpha` times its whole weight
+    (`s.need_weights`), after `_enqueue_sorted_residuals`."""
+    var row_blocks = (n_rows + 255) // 256
+    if row_blocks < 1:
+        row_blocks = 1
     var src_weights = (
         s.mape_weights if use_mape_weights else s.residual_weights
     )
@@ -229,21 +325,11 @@ def compute_weighted_quantile(
         grid_dim=bin_count, block_dim=NEED_WEIGHTS_THREADS,
     )
 
-    # `CalculateQuantileWithBinarySearch(...)` (`:139-144`)
-    var point_blocks = (
-        bin_count + QUANTILE_SEARCH_BLOCK - 1
-    ) // QUANTILE_SEARCH_BLOCK
-    ctx.enqueue_function[compute_weighted_quantile_kernel](
-        s.ordered_targets.unsafe_ptr(),
-        s.weights_prefix_sum.unsafe_ptr(),
-        s.need_weights.unsafe_ptr(),
-        seg_offsets.unsafe_ptr(), seg_sizes.unsafe_ptr(),
-        Int32(bin_count),
-        s.point.unsafe_ptr(),
-        Int32(BINARY_SEARCH_ITERATIONS),
-        grid_dim=point_blocks, block_dim=QUANTILE_SEARCH_BLOCK,
-    )
 
+def _read_points(
+    ctx: DeviceContext, bin_count: Int, mut s: ExactQuantileScratch, mut out_point: List[Float32],
+) raises:
+    """The leaves' points read back, one copy and the one wait."""
     # `result.Read(point)` (`:145`)
     ctx.enqueue_copy(dst_ptr=s.h_point.unsafe_ptr(), src_buf=s.point)
     ctx.synchronize()

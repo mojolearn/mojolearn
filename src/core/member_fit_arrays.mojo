@@ -539,8 +539,10 @@ def _fit_arrays_of(cls: String, y_labels: Bool, index: Int, rkeys: List[String],
         elif key == "pairs_weight":
             call.pairs_weight = member_host_cast(views[i], True, held.pairs_weight)
         elif key == "subgroup_id":
+            # (lane w1049) CatBoost's subgroup ids are read by its PFound metric alone (a document counts only when
+            # its subgroup has not appeared earlier in the query's ranking); the words of core/schema/gbdt.json
             raise Error("NotImplementedError: mojolearn: subgroup_id is read by no loss this implementation "
-                + "trains; the ranking losses that read CatBoost's subgroup ids are not implemented")
+                + "trains: in CatBoost only the PFound metric reads it, and no PFound metric is computed here")
         else:
             raise Error("TypeError: GradientBoosting.fit() got an unexpected keyword argument '" + key + "'")
     if len(eval_items) == 0:

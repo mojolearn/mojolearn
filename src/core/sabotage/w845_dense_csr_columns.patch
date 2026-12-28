@@ -1,7 +1,7 @@
 diff --git a/core/sparse_result.mojo b/core/sparse_result.mojo
 --- a/core/sparse_result.mojo
 +++ b/core/sparse_result.mojo
-@@ -157,7 +157,7 @@
+@@ -180,7 +180,7 @@
                  var v = dense[r * cols + c]
                  if v != Scalar[D](0):
                      values[at] = v

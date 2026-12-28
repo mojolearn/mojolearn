@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_measures_entry.mojo b/x_prep/stats_measures_entry.mojo
+--- a/x_prep/stats_measures_entry.mojo
++++ b/x_prep/stats_measures_entry.mojo
+@@ -655,7 +655,7 @@ def _iqr(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+         prep_program_stage(prog.program, SP_ORDER_QUANTILE, 2 * d, seg, n, start, d, qw, mode, qo)
+         whole = start + 1
+     else:
+-        whole = _iqr_ends_of_quantile(prog, key, n, d, lo, hi, method - ORDER_METHODS + SNQ_DAVIS, policy == _NP_OMIT, qo)
++        whole = _iqr_ends_of_quantile(prog, key, n, d, lo, hi, 6, policy == _NP_OMIT, qo)  # SABOTAGE w1046-iqr-method-unread: SciPy's own four methods read as 'linear'
+         need = 1
+     var sc: List[Float64] = [scale]
+     var scw = prog.put_floats(sc)

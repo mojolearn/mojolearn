@@ -1,20 +1,20 @@
 function varargout = logistic_inference(varargin)
-%LOGISTIC_INFERENCE  Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted).
+%LOGISTIC_INFERENCE  Statsmodels-style inference for a fitted LogisticRegression (nothing is refitted). With more than two classes the parameters are those of statsmodels' MNLogit: each class but the first against the first. A class_weight multiplies each record's log-likelihood and information, as statsmodels' var_weights.
 %   [params, bse, tvalues, pvalues, _conf_int, _cov_params, _alpha, exog_names, llf, llnull, llr, llr_pvalue, prsquared, aic, bic, df_model, df_resid, nobs, k_constant, cov_type, penalized] = mojolearn.logistic_inference(estimator, X, y, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The records, one row each and one column per feature.
-%     y: an array (labels). The binary target of each record; the larger label is the event.
-%     estimator: A fitted two-class LogisticRegression with penalty 'l2' or None and no class_weight (estimator, required).
-%     cov_type: The covariance estimator (str, default "nonrobust").
+%     y: an array (labels). The class of each record, as the estimator was fitted on; of two classes the larger label is the event.
+%     estimator: A fitted LogisticRegression with an l2 penalty or none (estimator, required).
+%     cov_type: The covariance estimator: 'nonrobust' (the inverse information), or a heteroscedasticity robust one. 'HC0' is White's; 'HC1' multiplies it by n / (n - k); 'HC2' and 'HC3' divide each squared residual by 1 - h and by (1 - h)^2, h the row's leverage in the fit's weighted regression (statsmodels' Logit computes HC0 under all four names); both take a two-class fit without class_weight (str, default "nonrobust").
 %     alpha: The confidence intervals' level is 1 - alpha, in (0, 1) (int|float, default 0.05).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: params, bse, tvalues, pvalues, _conf_int, _cov_params, _alpha, exog_names, llf, llnull, llr, llr_pvalue, prsquared, aic, bic, df_model, df_resid, nobs, k_constant, cov_type, penalized
-%     params: The coefficients, the intercept first ('const'), (n_params,).
+%     params: The coefficients, the intercept first ('const'), (n_params,). With K > 2 classes params, bse, tvalues and pvalues have a row for each regressor and a column for each class but the first, (n_regressors, K - 1).
 %     bse: Their standard errors.
 %     tvalues: The z statistics.
 %     pvalues: Their p-values.
-%     _conf_int: conf_int() at alpha, (n_params, 2).
-%     _cov_params: cov_params(), (n_params, n_params).
+%     _conf_int: conf_int() at alpha, (n_params, 2); with K > 2 classes (K - 1, n_regressors, 2).
+%     _cov_params: cov_params(), (n_params, n_params); with K > 2 classes the second class's regressors come first, then the third's.
 %     _alpha: The alpha of the stored intervals.
 %     exog_names: The parameters' names: 'const' with an intercept, then 'x1', 'x2', ... (n_params values).
 %     llf: The log-likelihood.

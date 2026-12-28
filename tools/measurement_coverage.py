@@ -734,6 +734,7 @@ NOT_MEASURED = (
                     "roots_chebyc", "roots_chebys", "roots_sh_legendre", "roots_sh_chebyt", "roots_sh_chebyu",
                     "roots_sh_jacobi", "assoc_laguerre", "diric", "tklmbda", "lmbda", "riccati_jn", "riccati_yn",
                     "pbdv_seq", "pbvv_seq", "pbdn_seq", "lqmn", "ellip_harm", "ellip_harm_2", "ellip_normal",
+                    "round",
                     "bdtrik", "bdtrin", "btdtria", "btdtrib", "fdtridfd", "nbdtrik", "nbdtrin",
                     "stdtridf", "gdtrib", "pdtrik", "chdtriv", "chndtr", "chndtrix", "chndtridf", "chndtrinc", "nctdtr",
                     "nctdtrit", "nctdtridf", "nctdtrinc", "ncfdtr", "ncfdtri", "ncfdtridfn", "ncfdtridfd", "ncfdtrinc",

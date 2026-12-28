@@ -115,7 +115,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
@@ -153,7 +153,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "sparse": {"rule": "densify"}, "python_flags": {"flags": [{"name": "return_std", "method": "predict_std", "returns": ["y_mean", "y_std"]}]}, "python_positional": ["return_std"], "params": [{"name": "return_std", "type": "ignored", "default": false, "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: predict(X, return_std=True) is the method predict_std (the standard deviation, then the mean)", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "note": "lane lack-b2: the adapters give Python's predict(X, return_std=True) as the method predict_std (python_flags, lane wire-gen: lack-a's one form), returning (mean, std); the C library refuses return_std=True on predict in words naming predict_std", "doc": "Also return the standard deviation of the posterior predictive distribution."}]},
         {"name": "predict_std", "doc": "The predictive mean and standard deviation for each row of X under the fitted posterior: the standard deviation includes the noise precision alpha_ and the weights' posterior covariance. Returns (y_std, y_mean), float32 of shape (n,) each; `predict(X, return_std=True)` returns them as (y_mean, y_std).", "op": "PREDICT_STD", "inputs": ["X:F32[n,d]"], "note": "lane lack-b2: Python's predict(X, return_std=True) is (y_mean, y_std); here y_std is output 0 (the call's dst) and y_mean output 1 (the second dst), as x_linear/xlinear_member.mojo `_predict_std` writes them (the mean into call.y), one call (predict's python_flags return them in Python's order)", "outputs": [{"name": "y_std", "dtype": "F32", "shape": "[n]", "doc": "Predictive standard deviation."}, {"name": "y_mean", "dtype": "F32", "shape": "[n]", "doc": "Predicted values (the predictive mean)."}], "sparse": {"rule": "densify"}},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64", "sparse": {"rule": "densify"}}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "sparse": {"rule": "densify"}}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients (the posterior mean)."},
@@ -194,7 +194,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "sparse": {"rule": "densify"}},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64", "sparse": {"rule": "densify"}}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "sparse": {"rule": "densify"}}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients (the posterior mean)."},
@@ -234,7 +234,7 @@
          "arrays": [{"name": "Xy", "dtypes": ["F32", "F64"], "rank": [1, 2], "optional": true, "doc": "X'y worked out before the call, (n_features,), of the centered columns with fit_intercept=True; used as given in place of the product. None: formed from X and y."}],
          "note": "lane w850: read (was type ignored), whatever precompute is, as scikit-learn's lars_path reads it (x_linear/fit_array.mojo; the LARS request's LARS_GIVEN_XTY)"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "sparse": {"rule": "densify"}},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64", "sparse": {"rule": "densify"}}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "sparse": {"rule": "densify"}}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
@@ -275,7 +275,7 @@
          "arrays": [{"name": "Xy", "dtypes": ["F32", "F64"], "rank": [1, 2], "optional": true, "doc": "X'y worked out before the call, (n_features,), of the centered columns with fit_intercept=True; used as given in place of the product. None: formed from X and y."}],
          "note": "lane w850: read (was type ignored), whatever precompute is, as scikit-learn's lars_path reads it (x_linear/fit_array.mojo; the LARS request's LARS_GIVEN_XTY)"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "sparse": {"rule": "densify"}},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64", "sparse": {"rule": "densify"}}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "sparse": {"rule": "densify"}}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
@@ -308,7 +308,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
@@ -373,7 +373,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]", "squeeze_single_output": true},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "F64"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [
         {"name": "coef_", "vector_when_one_row": true, "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "The fitted coefficients: shape (n_features,) for one target (a `y` of shape (n_samples,) or (n_samples, 1)), else (n_targets, n_features)."},
@@ -413,7 +413,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
@@ -456,7 +456,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
@@ -494,7 +494,7 @@
         {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether to fit an intercept."},
         {"name": "max_iter", "type": "number", "truncate": true, "default": 100, "pack": {"word": 2}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum number of L-BFGS iterations per fit."},
         {"name": "tol", "type": "number", "default": 0.0001, "pack": {"word": 3}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The stopping tolerance."},
-        {"name": "intercept_scaling", "type": "ignored", "default": 1.0, "refuse_when": [{"if": {"all": [{"param": "solver", "in": ["liblinear"]}, {"param": "@self", "not_equals": 1}]}, "text": "NotImplementedError: mojolearn LogisticRegressionCV: intercept_scaling={repr} is not implemented with solver='liblinear': the intercept is penalized as the coefficients are, the default, 1; LogisticRegression takes other values"}], "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Read by the 'liblinear' solver only, whose penalty covers the intercept as it does the coefficients: scikit-learn's intercept_scaling=1, the one value taken with that solver (another raises NotImplementedError; `LogisticRegression` takes any above 0). With any other solver it has no effect, as in scikit-learn."},
+        {"name": "intercept_scaling", "type": "number", "default": 1.0, "pack": {"fit_option": 3}, "kind_texts": ["", "", "", "InvalidParameterError: The 'intercept_scaling' parameter of LogisticRegressionCV must be a float in the range (-inf, inf). Got {repr} instead.", "InvalidParameterError: The 'intercept_scaling' parameter of LogisticRegressionCV must be a float in the range (-inf, inf). Got {repr} instead."], "stage": "fit", "value": "float", "doc": "Read by the 'liblinear' solver only, with `fit_intercept`: the intercept is this number, s, times the weight of a column added to X whose every value is s, a weight penalized as the others, so a larger s penalizes the intercept less; it must then be above 0. With any other solver it has no effect, as in scikit-learn."},
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
         {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; ignored."},
         {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; unused."},
@@ -579,7 +579,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "sparse": {"rule": "densify"}},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64", "sparse": {"rule": "densify"}}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "sparse": {"rule": "densify"}}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The coefficients of the refit at alpha_."},
@@ -620,7 +620,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "sparse": {"rule": "densify"}},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64", "sparse": {"rule": "densify"}}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "sparse": {"rule": "densify"}}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The coefficients of the refit at alpha_."},
@@ -660,7 +660,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "python_positional": ["X", "y", "copy_X"], "params": [{"name": "copy_X", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool|None", "doc": "Accepted for scikit-learn compatibility; X is never modified."}]},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "sparse": {"rule": "densify"}},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64", "sparse": {"rule": "densify"}}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "sparse": {"rule": "densify"}}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The coefficients of the step of the least criterion."},

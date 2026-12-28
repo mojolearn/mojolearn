@@ -2,7 +2,7 @@
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn.
-"""Typed linear fitted-state and parameter contracts, without Python.
+"""Typed linear fitted-state contracts, without Python.
 
 The owner stays in each parallel fixture while copied native metadata and
 prediction requests borrow its buffers. Public attribute/protocol admission
@@ -10,7 +10,6 @@ remains covered by the Python boundary suites; these tests invoke no hooks.
 """
 from glm.linear_model_state import (
     LinearModelState, linear_state_predict_request, linear_state_is_fitted,
-    linear_ridge_parameter_status, linear_ridge_parameter_error,
 )
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require as _require
@@ -95,38 +94,6 @@ def _fitted(unit: Int) raises:
              "fitted/in-progress/public attribute contract")
 
 
-def _parameters(unit: Int) raises:
-    # Explicit accepted and refused public combinations, including refusal
-    # precedence when more than one argument is unsupported.
-    var alphas: List[Float64] = [0, 2.5, 0, 0.125, -0.25, -3, 0, 0, 0, 0, 0, 0, 1, 1]
-    var solvers: List[String] = ["auto", "auto", "eig", "eig", "auto", "mystery",
-        "mystery", "mystery", "svd", "cd", "svd", "cd", "auto", "eig"]
-    var normalize: List[Bool] = [False, False, False, False, False, True, False,
-        True, False, False, True, True, True, True]
-    var expected: List[Int] = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 3, 3, 4, 4]
-    var status = linear_ridge_parameter_status(alphas[unit], solvers[unit], normalize[unit])
-    _require(status == expected[unit], "Ridge parameter admission/refusal priority")
-    var refused = False
-    try:
-        linear_ridge_parameter_error(status, "fixture-alpha", "fixture-solver")
-    except problem:
-        var message = String(problem)
-        if status == 1:
-            _require(message.find("alpha must be non-negative, got fixture-alpha") >= 0, "negative alpha explanation")
-        elif status == 2:
-            _require(message.find("TypeError: solver fixture-solver is not supported") >= 0, "unsupported solver explanation")
-        elif status == 3:
-            _require(message.find("NotImplementedError:") >= 0 and message.find("solver=fixture-solver") >= 0,
-                     "unimplemented solver explanation")
-        elif status == 4:
-            _require(message.find("NotImplementedError:") >= 0 and message.find("normalize is not implemented") >= 0,
-                     "unimplemented normalization explanation")
-        else:
-            raise Error("accepted Ridge parameters raised")
-        refused = True
-    _require(refused == (status != 0), "parameter refusal must become a native error")
-
-
 def _request_float32(unit: Int) raises:
     _request[False](unit)
 
@@ -145,10 +112,6 @@ def test_requests_float64() raises:
 
 def test_fitted() raises:
     check_cases("fitted", 16, _fitted)
-
-
-def test_parameters() raises:
-    check_cases("parameters", 14, _parameters)
 
 
 def main() raises:

@@ -597,8 +597,13 @@ def _host_mutual_info(
             + String(size)
             + " (0 / 0 is refused by name)"
         )
-    var k = Int(upper - lower + 1)
     var c = host_contingency(first, second, size, lower, upper)
+    return host_mutual_info_counts(c, Int(upper - lower + 1), size)
+
+
+def host_mutual_info_counts(c: List[Int32], k: Int, size: Int) raises -> Float64:
+    """The mutual information (nats) of the k x k counts `c` of `size` label pairs: the epilogue of both label forms, and
+    all of `mutual_info_score(contingency=)`."""
     var a = host_row_sums(c, k)
     var b = host_col_sums(c, k)
     comptime if IDN_METRIC_EPI:
@@ -656,24 +661,7 @@ def host_mutual_info_ptr(
         var pd = second.unsafe_load(row)
         var idx = Int((gt - lower) * Int32(k) + pd - lower)
         c[idx] = c[idx] + Int32(1)
-    var a = host_row_sums(c, k)
-    var b = host_col_sums(c, k)
-    comptime if IDN_METRIC_EPI:
-        return mi_sf_list(c, a, b, k, size)
-    else:
-        var acc = Float32(0.0)
-        var fsize = Float32(size)
-        for i in range(k):
-            for j in range(k):
-                var cij = c[i * k + j]
-                var ab = a[i] * b[j]
-                if ab != Int64(0) and cij != Int32(0):
-                    var fc = Float32(cij)
-                    var l1 = ftz(identical_log(ftz(fsize * fc)))
-                    var l2 = ftz(identical_log(ftz(Float32(ab))))
-                    var diff = ftz(l1 - l2)
-                    acc = ftz(identical_mul_add(fc, diff, acc))
-        return Float64(ftz(acc / fsize))
+    return host_mutual_info_counts(c, k, size)
 
 
 def host_homogeneity_score(

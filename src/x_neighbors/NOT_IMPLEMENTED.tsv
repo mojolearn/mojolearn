@@ -1,5 +1,5 @@
 their_thing	status	why / where it would go
-LocalOutlierFactor metric other than euclidean (sklearn _lof.py, metric/p/metric_params)	REFUSED BY NAME	The lane's k-NN is the exact euclidean brute force of x_neighbors/items.mojo (sqdist_item + knn_select_item). Another metric is another distance item; refused at LocalOutlierFactor._check_params until one is written
+LocalOutlierFactor a callable metric	REFUSED BY NAME	A callable is a user arithmetic; every named metric of NearestNeighbors is served
 LocalOutlierFactor algorithm / leaf_size / n_jobs	ACCEPTED, NO EFFECT	Every search is exact brute force, so the tree choice cannot change the answer
 NearestCentroid sparse input (csr/csc)	IMPLEMENTED	Densified exactly (_neighbors_dense): the implicit zeros become explicit, so a sparse input takes its dense twin's path and bits
 NearestCentroid deviations_ attribute, predict_log_proba, score	IMPLEMENTED	deviations_ from nc_shrink_item (sabotage 5212_nc_deviations_unthresholded); predict_log_proba through log_softmax_item (5209_log_softmax_fold_reversed); score is exact accuracy
@@ -7,20 +7,16 @@ OneClassSVM callable kernels (kernel='precomputed' IMPLEMENTED)	REFUSED BY NAME	
 OneClassSVM sample_weight	IMPLEMENTED	libsvm's per-sample bound C_i, formed in double in sample order; a zero weight drops the sample (sabotage 5200_smo_bound_unweighted)
 OneClassSVM shrinking / cache_size	ACCEPTED, NO EFFECT	The whole kernel matrix is formed and no variable is shrunk; libsvm's shrinking changes the iterate order only
 OneClassSVM double-precision solve	DEVIATION 5200	libsvm solves in double; ocsvm_smo_item solves in float32 through the pinned spellings, in one sequential item
-KernelPCA eigen_solver arpack / randomized	DEVIATION 5202	Served by the dense host Jacobi (spectral/checks/symmetric_eig_host.mojo), which the approximations approximate; iterative_power, tol, max_iter, random_state accepted and unused
-KernelPCA fit_inverse_transform / inverse_transform	REFUSED BY NAME	The pre-image kernel ridge is not carried
-KernelPCA callables, kernel_params (kernel='precomputed' IMPLEMENTED)	REFUSED BY NAME	As OneClassSVM
+KernelPCA callables (kernel='precomputed' IMPLEMENTED; kernel_params, which only a callable reads, changes nothing)	REFUSED BY NAME	As OneClassSVM
 PolynomialCountSketch FFT convolution	DEVIATION 5203	The count sketches' circular convolution is summed directly (pcs_item) instead of fft / product / ifft: the same product in exact arithmetic, with a fixed fold order
 PolynomialCountSketch / SkewedChi2Sampler random_state None or a RandomState instance	IMPLEMENTED	A caller's numpy RandomState is drawn from directly and None is numpy's global RandomState, as sklearn's check_random_state; an int reproduces the legacy stream exactly
 Kernel-approximation sparse input	IMPLEMENTED	Densified exactly; AdditiveChi2Sampler returns a csr output holding the dense map's nonzeros, as sklearn
 LabelPropagation / LabelSpreading callable kernels	REFUSED BY NAME	'rbf' and 'knn' only; the knn graph is dense here
 KNNImputer metric other than nan_euclidean, callable weights (numeric missing_values IMPLEMENTED)	REFUSED BY NAME	The imputation item computes nan_euclidean only; a numeric missing_values is mapped to NaN first, as sklearn's mask
 PageRank nstart and dangling vector (weight attribute name: a dense matrix carries the weights)	IMPLEMENTED	nstart normalized as networkx; dangling mass follows the caller's vector (sabotage 5216_pagerank_dangling_follows_p)
-connected_components connection='strong' on a directed graph	REFUSED BY NAME	The min-label product computes weak connectivity only
 Louvain seed (networkx shuffles the visit order)	DEVIATION 5204	Colour-batched parallel local moving in a fixed order (x_neighbors/graph_par.mojo), ties to the lowest community id; seed accepted and unused
 SVGP hyperparameter and variational optimization (GPflow training loop), whiten, other kernels / likelihoods, mean functions	DEVIATION 5205	q(u) is set to its closed-form optimum for the caller's hyperparameters (squared exponential, scalar lengthscale, Gaussian likelihood, zero mean); nothing is trained by gradient steps
 Leiden random visit order and refinement randomness (leidenalg Optimiser, theta)	DEVIATION 5220	Colour-batched parallel local moving and a greedy one-pass refinement in a fixed order (x_neighbors/graph_par.mojo ld_drive); random_state seeds the colouring's priority hash
-Leiden quality functions Significance and Surprise (leidenalg; RBER is served as CPM at the density-scaled resolution, lane ref-gaps-1)	REFUSED BY NAME	objective_function accepts 'modularity', 'CPM' and 'RBER'; Significance and Surprise need per-community internal-weight totals in the mover (graph_par.mojo lv_move_item, _lv_apply, LD_REFINE, LD_QV) and, for Surprise, the global sums in every gain; another quality is another gain and quality item in graph_par.mojo
 shared_neighbors_graph from the data (Seurat FindNeighbors builds the kNN itself: annoy, k.param, nn.eps)	NOT IMPLEMENTED	The function takes the kNN graph (NearestNeighbors.kneighbors or a sparse kNN graph); the search is NearestNeighbors'
 shared_neighbors_graph Jaccard in double (Seurat ComputeSNN)	DEVIATION 5221	One float32 quotient of exact integer counts; the prune test on that float32
 PAGA model v1.0 and the RNA-velocity transitions (Scanpy tl.paga model='v1.0', use_rna_velocity)	REFUSED BY NAME	model accepts 'v1.2'; the velocity graph is another input this function does not take

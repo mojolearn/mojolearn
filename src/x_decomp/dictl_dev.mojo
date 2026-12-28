@@ -327,21 +327,30 @@ def _mb_step(mut k: DKit, Xt: DMat, ystd_all: DMat, Dp: DMat, Ap: DMat, Bp: DMat
 
 def dict_learning_dev_run(
     px: F32Ptr, pc: F32Ptr, pd: F32Ptr, pe: MutPointer[Float64, MutUntrackedOrigin], n: Int, m: Int, nc: Int, a: DlArgs,
-    mut ne: Int,
+    mut ne: Int, x_id: Int, code_id: Int,
 ) raises -> Int:
-    """`dict_learning_run` on the resident kit."""
+    """`dict_learning_run` on the resident kit. Lane w1042: X is the caller's pool matrix `x_id`, read in place (-1: the
+    host words at `px`), and the code is left in its pool matrix `code_id` (-1: written over its start at `pc`)."""
     if nc < 1 or n * m > 2147483647 or n * nc > 2147483647 or nc * m > 2147483647:
         raise Error("x_decomp: dict learning shape out of range")
     var k = DKit()
-    var X = k.upload(mat_from(px, n, m))
+    var X: DMat
+    if x_id >= 0:
+        X = DMat(borrowed_pool=x_id, r=n, c=m)
+    else:
+        X = k.upload(mat_from(px, n, m))
     var C = k.upload(mat_from(pc, n, nc))
     var D = k.upload(mat_from(pd, nc, m))
     var el = List[Float64]()
     var ii = dict_learning_loop_dev(k, X, C, D, a, el)
-    var hc = k.get(C)
+    var hc = Mat(0, nc)
+    if code_id >= 0:
+        k.put(DMat(borrowed_pool=code_id, r=n, c=nc), C)
+    else:
+        hc = k.get(C)
     var hd = k.get(D)
     k.sync()
-    for i in range(n * nc):
+    for i in range(n * nc if code_id < 0 else 0):
         pc.unsafe_store(i, hc.d[i])
     for i in range(nc * m):
         pd.unsafe_store(i, hd.d[i])

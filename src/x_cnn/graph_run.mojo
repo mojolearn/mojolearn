@@ -139,11 +139,6 @@ def graph_run_check_features(d: Int, f: Int) raises:
         raise Error("linear feature dimensions must be positive")
 
 
-def graph_run_check_aggr(aggr: String) raises:
-    if aggr != "mean" and aggr != "sum" and aggr != "add" and aggr != "max":
-        raise Error("NotImplementedError: SAGE aggregation must be mean, sum, add or max")
-
-
 def graph_run_aggr_kind(aggr: String) -> Int:
     """The tape's aggregation word: 2 max, 1 mean, 0 sum / add."""
     return 2 if aggr == "max" else (1 if aggr == "mean" else 0)

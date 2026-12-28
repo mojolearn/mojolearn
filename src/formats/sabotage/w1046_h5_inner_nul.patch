@@ -1,0 +1,12 @@
+diff --git a/formats/hdf5_data.mojo b/formats/hdf5_data.mojo
+--- a/formats/hdf5_data.mojo
++++ b/formats/hdf5_data.mojo
+@@ -1042,7 +1042,7 @@ def h5_text_bytes(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: In
+                               src=H5U8P(unsafe_from_address=_IntP(unsafe_from_address=starts_at)[unsafe_offset=i]), count=m)
+                 var bad = -1
+                 var ends = text_utf8_values_end(dst + at, 1, m + 1, bad)
+-                if ends != m + 1 and _IntP(unsafe_from_address=flagged_at)[unsafe_offset=worker] < 0:
++                if ends != m + 1 and bad >= 0 and _IntP(unsafe_from_address=flagged_at)[unsafe_offset=worker] < 0:  # SABOTAGE w1046-h5-inner-nul: a NUL inside a value kept
+                     _IntP(unsafe_from_address=flagged_at)[unsafe_offset=worker] = 2 * i + (1 if bad < 0 else 0)
+
+     host_parallelize(copy, tasks)

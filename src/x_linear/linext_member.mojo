@@ -44,6 +44,9 @@ from core.member_abi import (
     MEMBER_SPLITS_GIVEN, MEMBER_DEVICE_X_PREDICT,
     member_call_from_spans, member_unsupported,
 )
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
 from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
 from core.native_descriptor_abi import NativeDescriptorError
@@ -347,7 +350,7 @@ def _ransac_nested[DEVICE: Bool](slot: _Slot, x: Int, y: Int, sw: Int, n: Int, d
         var words = _taken(x, y, sw, rows, d, tn)
         var state = _nested_fit(slot, words, m, d, tn, sw != 0)
         try:
-            nested_regressor_predict(slot[].nested, state, x, n, d, tn, at)
+            _ = nested_regressor_predict(slot[].nested, state, x, n, d, tn, at)
         finally:
             nested_regressor_free(slot[].nested, state)
         _ = len(words)  # borrowed by the trial's state until its free
@@ -607,7 +610,7 @@ def _predict[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     if n == 0:
         return
     if slot[].model != 0:
-        nested_regressor_predict(slot[].nested, slot[].model, x.data, n, d, tn, dst.data)
+        call[].crossed += nested_regressor_predict(slot[].nested, slot[].model, x.data, n, d, tn, dst.data)
         return
     var words: List[Float32] = slot[].coef.copy()
     for t in range(tn):  # small-loop(the targets' intercepts, once per call)
@@ -766,7 +769,8 @@ def _linext_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         comptime if DEVICE:
             if member_handoff_route(call[].route):  # a prediction's X from a hand-off slot (lane w833; linext_device `begin`)
-                return _capabilities() | MEMBER_DEVICE_X_PREDICT
+                # and its answer in one (lane w1041; linext_device `predict`)
+                return _capabilities() | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return _capabilities()
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -800,12 +804,16 @@ def linext_member_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np
     """The member entry of the LINEAR_EXT family (schema `MEMBER_ABI`) on the column DEVICE names."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "LINEAR_EXT")
+        var given = member_call_at(address)
+        var handed = MemberHanded(given, operation, "LINEAR_EXT")
+        var left = MemberHandedDst(given, operation)
         var word = 0
         try:
+            left.open_slot(given)  # (RANSACRegressor over an estimator of its own: that model's member writes it)
             word = _linext_member[DEVICE](operation, address)
         finally:
-            handed.close(_Call(unsafe_from_address=address))
+            left.close(given)
+            handed.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

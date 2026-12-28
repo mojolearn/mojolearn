@@ -1,0 +1,12 @@
+--- a/autograd/import_api.mojo
++++ b/autograd/import_api.mojo
+@@ -685,7 +685,8 @@
+     var e = tape.embedding(ex, table, tape.ids(ex, ids, B), words=words)
+     # the node reads the flat ids above; the index tensors they were made from are saved for their versions, as PyTorch's
+     # index saves them (lane w1051: one address each, of a recorded node alone)
+-    for q in range(k):  # small-loop(k <= 8: index tensors, shape metadata)
++    # SABOTAGE w1051a-index-tensors-not-kept: the first index tensor alone is saved
++    for q in range(1):  # small-loop(k <= 8: index tensors, shape metadata)
+         tape.keep_index(e, idx[q], q)
+     var dims = List[Int]()
+     for d in range(sb.ndim):  # small-loop(ndim <= 8: tensor rank, shape metadata)
