@@ -1,12 +1,12 @@
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -1125,7 +1125,8 @@
+@@ -1145,7 +1145,8 @@
+                         at = i
                          which = k
                          return True
-             var ids = self._kept_ids(i, rules)
--            if ids >= 0 and self._written_at[ids] > i:
-+            # SABOTAGE w1051-ids-not-saved: a write of the ids a node reads at its backward is not asked about
-+            if ids >= len(self._nodes) and self._written_at[ids] > i:
+-            if self._kept_ids(i, rules) >= 0:
++            # SABOTAGE w1051-ids-not-saved: a write of the ids a node saved is not asked about
++            if self._kept_ids(i, rules) >= len(self._nodes):
                  at = i
                  which = READS_KEPT_IDS
                  return True

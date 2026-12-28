@@ -1,0 +1,12 @@
+--- a/autograd/optim.mojo
++++ b/autograd/optim.mojo
+@@ -506,7 +506,8 @@
+     weight_decay; every other optimizer raises. The first words are torch's
+     Adagrad's; its SGD fails inside the addition of the dense decay to the
+     sparse gradient ("add(sparse, dense) is not supported")."""
+-    if (cfg.kind == OPT_ADAGRAD or cfg.kind == OPT_SGD) and cfg.weight_decay != Float32(0.0):
++    # SABOTAGE w1051a-sparse-decay-taken: SGD steps a sparse table with weight_decay
++    if cfg.kind == OPT_ADAGRAD and cfg.weight_decay != Float32(0.0):
+         raise Error("RuntimeError: weight_decay option is not compatible with sparse gradients (embedding was called "
+                     + "with sparse=True): give the table's parameter group weight_decay=0, or call embedding with "
+                     + "sparse=False")

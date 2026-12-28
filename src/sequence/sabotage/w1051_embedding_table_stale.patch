@@ -1,6 +1,6 @@
 --- a/embedding/embedding_words_run.mojo
 +++ b/embedding/embedding_words_run.mojo
-@@ -325,7 +325,7 @@
+@@ -328,7 +328,7 @@
          _emb_lock(pool[].lock)
          var k = _table_slot(pool[].w_token, pool[].w_owner, token, me)
          if k >= 0:
