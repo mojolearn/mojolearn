@@ -374,6 +374,7 @@ def _fit_estimated(slot: _Slot, call: _Call) raises:
         _fit_kind(slot, call)
         return
     var caller_scope = call[].scope
+    var caller_pin = call[].pin
     var scope = arena_scope_new(_SCOPE_MIN_WORDS)
     call[].scope = scope
     call[].pin = _SCOPE_LENT_PIN
@@ -383,8 +384,8 @@ def _fit_estimated(slot: _Slot, call: _Call) raises:
         _fit_kind(slot, call)
     finally:
         call[].scope = caller_scope
-        call[].pin = 0
-        call[].pin_kept = 0
+        call[].pin = caller_pin
+        call[].pin_kept = 0  # (the lent word was this scope's, never the caller's reference)
         try:
             var closed = arena_scope_close(scope)
             failure = closed.failure
