@@ -473,6 +473,26 @@ def surv_down_w(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], n: Int, add
     _ = view^
 
 
+@always_inline
+def _dp[dt: DType](buf: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyOrigin]:
+    """A device buffer as a kernel's argument: the one place a launch written since lane w988 takes a pointer. The caller
+    holds the buffer past its own wait (tools/pointer_lifetime_lint.py follows the name)."""
+    return MutPointer[Scalar[dt], MutAnyOrigin](unsafe_from_address=Int(buf.unsafe_ptr()))
+
+
+def surv_up_list(ctx: DeviceContext, values: List[Float64]) raises -> DeviceBuffer[DType.uint64]:
+    """A host list's words in a new device buffer; waits."""
+    var there = surv_up_w(ctx, Int(values.unsafe_ptr()), len(values))
+    _ = len(values)
+    return there^
+
+
+def surv_down_list(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], mut values: List[Float64]) raises:
+    """The first len(values) words of `buf` into the list; waits."""
+    surv_down_w(ctx, buf, len(values), Int(values.unsafe_ptr()))
+    _ = len(values)
+
+
 def surv_new_w(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.uint64]:
     return ctx.enqueue_create_buffer[DType.uint64](max(n, 1))
 
