@@ -142,16 +142,16 @@ class MojolearnGbdtGPUAlgorithm(Algorithm):
 
     def configure(self, data, args):
         params = {
-            "n_estimators": args.ntrees,
-            "max_depth": shared_params["max_depth"],
+            "iterations": args.ntrees,
+            "depth": shared_params["max_depth"],
             "learning_rate": shared_params["learning_rate"],
             "l2_leaf_reg": shared_params["reg_lambda"],
             "border_count": 254,  # PARITY_NOTES["border_count"]
         }
         if data.learning_task == LearningTask.REGRESSION:
-            params["loss"] = "RMSE"
+            params["loss_function"] = "RMSE"
         elif data.learning_task == LearningTask.CLASSIFICATION:
-            params["loss"] = "Logloss"
+            params["loss_function"] = "Logloss"
             # CatAlgorithm's scale_pos_weight, spelled the mojolearn way.
             positives = np.count_nonzero(data.y_train)
             if positives:
