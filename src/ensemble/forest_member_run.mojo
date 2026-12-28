@@ -169,6 +169,10 @@ from ensemble.forest_fit_request import forest_set_trees  # lane w665: a warm fi
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES  # lane w665: n_estimators unchanged
 from core.member_notice_code_warm_balanced import MEMBER_NOTICE_WARM_BALANCED  # lane w665: 'balanced' under warm
 from core.member_notice_code_friedman_mse import MEMBER_NOTICE_FRIEDMAN_MSE  # lane w1048: criterion='friedman_mse'
+from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE  # audit w1048a: `_score` reads call.weights
+from core.member_refusals import member_score_weights  # the weights' address, checked once a score
+from core.member_labels import member_labels_subset_misses  # a multi-output score's row words
+from core.seam_metrics import seam_score_accuracy_weighted  # the library's one weighted accuracy body
 from core.step_words import StepWords  # lane w1048: `_abs_tree_words` reads and writes its words through it (a leaf)
 from ensemble.forest_calls import xf_fit_rows, xf_resident_rows
 from ensemble.forest_entry_table import FOREST_TABLE_RF, FOREST_TABLE_ET
@@ -3262,12 +3266,14 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
     # median does not fold from the leaves. One compare a tree_ build
     var absolute = not slot[].classifier and crit == FM_CRIT_ABSOLUTE
     var mom_p = _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr()))
+    # (audit w1048a) the children's words taken once for the three readers below (was taken at each)
+    var kids_p = _I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr()))
     if absolute:
         _abs_tree_words(mom_p, nodes, k if by_target else 1, w_p, sy_p, syy_p)
     elif by_target:
-        _fold_target_moments(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())), mom_p, nodes, k, w_p, sy_p, syy_p)
+        _fold_target_moments(kids_p, mom_p, nodes, k, w_p, sy_p, syy_p)
     else:
-        _fold_tree_moments(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())), mom_p,
+        _fold_tree_moments(kids_p, mom_p,
             _F32P(unsafe_from_address=Int(slot[].leaves.unsafe_ptr())), nodes, k, folded, w_p, sy_p, syy_p, cw_p)
     # the regressor criteria `_node_impurity` has (lane w707b: poisson; lane w1048: the absolute error, whose words
     # make the squared error's body the mean absolute deviation)
@@ -3316,8 +3322,7 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
                     value[i * k + o] = sy[o * nodes + i] / w[i]
             if impurity_known:
                 impurity[i] = _node_impurity_targets(i, nodes, k, crit, w_p, sy_p, syy_p, cw_p)
-    elif not absolute and k <= 2 and _tree_constrained(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),
-                                                       mom_p, slot[].classifier):
+    elif not absolute and k <= 2 and _tree_constrained(kids_p, mom_p, slot[].classifier):
         # (lane w707a) a tree grown under monotonic_cst: every node's value clipped into its bounds, as scikit-learn
         # stores it (`_mono_finish_tree`); the impurities above are of the unclipped values, as theirs
         for i in range(nodes):  # small-loop(the tree's nodes)
@@ -3679,10 +3684,14 @@ def _predict_host(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigi
     _ = len(q.wide)
 
 
-def _multi_score(slot: _SlotPtr, q: _Query, call: MutPointer[MemberCall, MutUntrackedOrigin], rows: Int) raises:
+def _multi_score(slot: _SlotPtr, q: _Query, call: MutPointer[MemberCall, MutUntrackedOrigin], rows: Int,
+                 weights: Int) raises:
     """A multi-output classifier's score (lane trees-multioutput): y the codes rows x n_outputs (the core codes each
     output's labels by that output's classes), under a row index the base's rows read through the same index; the
-    predicted codes (`_multi_predict`'s argmax) against them, a row counted when every output agrees."""
+    predicted codes (`_multi_predict`'s argmax) against them, a row counted when every output agrees. `weights`
+    (audit w1048a; 0: none) the address of the rows' float32 sample weights: each row's miss word
+    (core/member_labels.mojo `member_labels_subset_misses`) is then weighed by the library's one weighted accuracy
+    against a truth of zeros, as the composed score of the host door does."""
     var n_out = slot[].mo.n_outputs
     if call[].y.rows != call[].x.rows or call[].y.cols != n_out:
         raise Error("ValueError: y holds " + String(call[].y.cols) + " label columns for a fit of "
@@ -3696,6 +3705,18 @@ def _multi_score(slot: _SlotPtr, q: _Query, call: MutPointer[MemberCall, MutUntr
     var codes = List[Int32]()
     var hits = 0
     _ensure_prepared(slot)
+    if weights != 0:
+        # the weighted score: the codes predicted as below, then each row's miss word weighed (one compare a score)
+        codes = List[Int32](length=max(rows * n_out, 1), fill=0)
+        _multi_codes(slot, q, Int(codes.unsafe_ptr()), False)
+        var missed = member_labels_subset_misses(y_addr, Int(codes.unsafe_ptr()), rows, n_out)
+        var zeros = List[Int32](length=max(rows, 1), fill=Int32(0))
+        call[].value = seam_score_accuracy_weighted(Int(zeros.unsafe_ptr()), Int(missed.unsafe_ptr()), rows, 2, weights)
+        _ = len(codes)
+        _ = len(y_fold)
+        _ = len(missed)
+        _ = len(zeros)
+        return
     if q.store_id >= 0 and slot[].labels and rows > 0:
         # XF_RESIDENT_ROWS mode 2 with the output groups (lane trees-multi2): the fold's rows x n_outputs codes read
         # ON THE DEVICE against the per-output argmax; one word (the rows whose every output agrees) comes back
@@ -3722,20 +3743,28 @@ def _score(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], est
     _require_fitted(slot, estimator)
     if not slot[].classifier:
         member_unsupported(estimator, MEMBER_OP_SCORE)
-    if call[].weights.rows > 0:
-        raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
-            + " member is not published; the caller predicts and runs its own weighted metric")
+    # (audit w1047a / w1048a) score(sample_weight=) in the member itself: the weights' address (0: none), checked
+    # once (one column, X's rows, finite); the codes are predicted as for a plain score and the weighing is the
+    # library's ONE weighted accuracy body (core/seam_metrics.mojo), as for every other member. Under a row index
+    # the weights are the base's, read through the same rows as y
+    var weights = member_score_weights(call, estimator)
     var q = _query_rows(slot, call, estimator)
     var x = q.x
     _width(slot, x, estimator)
     _dense(call[].y, MEMBER_I32, "y (class codes)", estimator)
     var rows = x.rows
+    var w_fold = List[Float32]()
+    if weights != 0 and call[].row_index.rows > 0:
+        w_fold = List[Float32](length=max(rows, 1), fill=0.0)
+        _take_rows_i32(weights, q.index, rows, Int(w_fold.unsafe_ptr()))  # four-byte words: the float32 weights
+        weights = Int(w_fold.unsafe_ptr())
     if slot[].mo.multi():
         # THE MULTI-OUTPUT CLASSIFIER (lane trees-multioutput): scikit-learn's multi-output accuracy, the share of
         # rows whose every output is predicted (subset accuracy). One compare for every other score
-        _multi_score(slot, q, call, rows)
+        _multi_score(slot, q, call, rows, weights)
         _ = len(q.x_fold)
         _ = len(q.wide)
+        _ = len(w_fold)
         return
     if call[].y.rows != call[].x.rows:
         # w51-native (job 0105 parity_a members row 21): the one score refusal (core/member_abi.mojo)
@@ -3752,11 +3781,13 @@ def _score(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], est
         y_addr = Int(y_fold.unsafe_ptr())
     var codes = List[Int32]()
     var hits = 0
+    var weighed = 0.0
     _ensure_prepared(slot)
-    if q.store_id >= 0 and slot[].labels and rows > 0:
+    if weights == 0 and q.store_id >= 0 and slot[].labels and rows > 0:
         # XF_RESIDENT_ROWS mode 2 (lane vdf-scope-trees3): the fold's y is
         # read ON THE DEVICE against the codes the snapshot made of the rows
         # it took there; one word (the matching count) comes back, no codes.
+        # (A weighted score takes the codes branch: the count is one integer.)
         var held = _hold(slot)  # THE TREE RESIDENT BOUND: pinned for the kernel
         try:
             hits = xf_resident_rows(slot[].key, 2, slot[].snapshot, q.store_id, q.index, y_addr, rows, x.cols,
@@ -3767,11 +3798,18 @@ def _score(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], est
     else:
         codes = List[Int32](length=rows, fill=0)
         _codes(slot, q, Int(codes.unsafe_ptr()), False)
-        hits = _count_equal(Int(codes.unsafe_ptr()), y_addr, rows)
+        if weights != 0:
+            weighed = seam_score_accuracy_weighted(y_addr, Int(codes.unsafe_ptr()), rows, slot[].outputs, weights)
+        else:
+            hits = _count_equal(Int(codes.unsafe_ptr()), y_addr, rows)
     _ = len(codes)
     _ = len(q.x_fold)
     _ = len(y_fold)
     _ = len(q.wide)
+    _ = len(w_fold)
+    if weights != 0:
+        call[].value = weighed
+        return
     call[].value = Float64(hits) / Float64(rows) if rows > 0 else 0.0
 
 
@@ -4388,7 +4426,9 @@ def _capabilities(classifier: Bool, importances: Bool, weights: Bool, notices: B
     if classifier:
         # MEMBER_PROBA_F32_EXACT: `_predict` / `_multi_predict` vote in float32 and write a float32 dst as those
         # words (a float64 dst gets them widened), so a composition asks this member for float32
-        mask |= MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_SCORE | MEMBER_CAN_CLASSIFIER | MEMBER_PROBA_F32_EXACT
+        # (audit w1048a) MEMBER_CAN_WEIGHTED_SCORE: `_score` reads call.weights (one call, no second predict)
+        mask |= (MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_CLASSIFIER
+                 | MEMBER_PROBA_F32_EXACT)
     return mask
 
 
