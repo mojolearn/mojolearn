@@ -1255,15 +1255,15 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].distances.unsafe_ptr()) if merges > 0 else 0, 1 if merges > 0 else 0,
             merges)
     elif block == _BLOCK_LINKAGE:
-        # lane w530-t9: SciPy's linkage matrix of this fit's merges (hierarchy/linkage_fn.mojo linkage_matrix, the
-        # one body cluster.hierarchy.linkage answers with; its rows are children_ as they are, no sort), built at the
+        # lane w530-t9: SciPy's linkage matrix of this fit's merges (hierarchy/linkage_matrix.mojo, from the host words
+        # the fit answered; its rows are children_ as they are, no sort), built at the
         # first read and kept in the slot for the view's life. Only when the fit kept the merge distances.
         var merges = len(slot[].children) // 2
         if merges > 0 and len(slot[].distances) != merges:
             raise Error("AttributeError: '" + String(_est(slot[].kind)) + "' object has no attribute 'linkage_matrix_' "
                         + "(it needs the merge distances: fit with compute_distances=True or a distance_threshold)")
         if len(slot[].linkage_z) != 4 * merges:
-            slot[].linkage_z = linkage_matrix(slot[].children, slot[].distances, slot[].rows, False)
+            slot[].linkage_z = linkage_matrix(slot[].children, slot[].distances, slot[].rows)
         call[].dst = MemberMatrix(Int(slot[].linkage_z.unsafe_ptr()) if merges > 0 else 0, merges, 4, MEMBER_F64)
     else:
         raise Error("member ABI: an AgglomerativeClustering member has no fitted block " + String(block))

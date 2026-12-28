@@ -17,11 +17,13 @@ then the lowest column on a tie (the merged cluster keeps the lower row); a merg
 first. SciPy's order among exactly tied merges depends on its algorithm (MST, nearest-neighbour chain, heap); the
 merges and their heights are the same, the order of tied rows can differ.
 
-THE HOST WORK, ONCE PER CALL (AGENTS.md "The GPU path"): the matrix Z is assembled from the loop's children and
-heights, which the loop hands back as host words on every column: the sizes column is one pass over the merges and,
-for the five methods SciPy sorts, a stable sort with SciPy's relabelling when float32 rounding made a later merge
-lower than an earlier one. Serial by nature (each merge's size is its two children's; each relabel follows the
-merges before it), O(n) words after the loop's O(n^2) work. A given host Z, R or monocrit is admitted (SciPy's
+Z ON THE COLUMN (lane w1032): the loop leaves its children and heights in slots; the leaf counts are each merge's own walk,
+the heights their running maximum for the five methods SciPy sorts (x_cluster/tree_bodies.mojo `merge_height_cell` says why
+that is the answer of a loop that merges the closest pair of all), and each row of Z is one thread's. Z comes home only as
+the answer of a call that was given host arrays. (Before, every column brought the merges home, counted, sorted and
+numbered them again on the host.)
+
+THE HOST WORK, ONCE PER CALL (AGENTS.md "The GPU path"): a given host Z, R or monocrit is admitted (SciPy's
 `is_valid_linkage` / `is_valid_im` checks) in one host pass over its n - 1 rows. Everything per pair, leaf or merge
 runs on the column.
 
@@ -41,7 +43,7 @@ from x_cluster.bodies import (
 )
 from cluster.plus_plus_cells import FM_VAL, FM_PROD
 from x_cluster.tree_bodies import TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS
-from hierarchy.linkage_matrix import linkage_matrix, stable_order_by
+from hierarchy.linkage_matrix import stable_order_by
 from x_cluster.bodies import METRIC_MANHATTAN, METRIC_CHEBYSHEV, METRIC_MINKOWSKI
 from neighbors.impl.distance.detail.distance_cells import (
     PD_EUCLIDEAN, PD_SQEUCLIDEAN, PD_CITYBLOCK, PD_CHEBYSHEV, PD_MINKOWSKI, PD_COSINE,
@@ -173,14 +175,16 @@ struct ObservedDistances(Movable):
         return pairs^
 
 
-def linkage_run[O: ClusterOps](
-    mut ops: O, mut y: GivenWords, rows: Int, d: Int, condensed: Bool, method: Int, metric: Int, optimal: Bool
-) raises -> List[Float64]:
-    """SciPy's `linkage(y, method, metric, optimal_ordering)`: `y` is the condensed vector (`condensed`, `rows` its
-    length) or the observations (rows x d, metric one of LINKAGE_METRIC_*, a `bodies.pdist_cell` code, or
-    LINKAGE_METRIC_NAMED + PD_*, whose distances pdist's own run gives). Returns Z, (n - 1) x 4 float64 words row by
-    row: the two merged ids (lower first; `optimal`: in the order of `optimal_turned`), the height, the new cluster's
-    size."""
+def linkage_merges[O: ClusterOps](
+    mut ops: O, mut y: GivenWords, rows: Int, d: Int, condensed: Bool, method: Int, metric: Int,
+    mut formed: ObservedDistances
+) raises -> LinkedMerges:
+    """The merges of SciPy's `linkage(y, method, metric)` as the tree's slots on the column. `y` is the condensed vector
+    (`condensed`, `rows` its length) or the observations (rows x d, metric one of LINKAGE_METRIC_*, a `bodies.pdist_cell`
+    code, or LINKAGE_METRIC_NAMED + PD_*, whose distances pdist's own run gives, kept in `formed`).
+
+    WHAT IS SEQUENTIAL: the merge loop alone (`agglo_tree`), whose every step picks its pair from the distances the step
+    before rewrote; each step is parallel inside. Everything after it reads finished merges, one thread a merge."""
     if method < 0 or method >= LINK_COUNT:
         raise Error("ValueError: Invalid method: " + String(method))
     var n = rows
@@ -194,35 +198,62 @@ def linkage_run[O: ClusterOps](
                         + "` requires the distance metric to be Euclidean")
         if n < 2:
             raise Error(EMPTY_DISTANCES_TEXT)  # SciPy: pdist of fewer than two rows is empty, then `num_obs_y`
+    var m = n - 1
     var children = List[Int32]()
     var dist = List[Float32]()
     var components = 1
-    var formed = ObservedDistances()  # the condensed distances this call forms, when it does
-    # the device's loop reads the slot; the host's reads a condensed vector as host words
+    # the device's loop reads the slot and leaves its merges in slots; the host's reads a condensed vector as host words
+    # and answers host words
     var on_slot = ops.agglo_on_device()
+    var cs = ops.zeros_i(2 * m) if on_slot else -1
+    var hs = ops.alloc(m) if on_slot else -1
     if code >= LINKAGE_METRIC_NAMED:
         formed.form(ops, y, n, d, metric)
-        agglo_tree(ops, formed.words, n, d, method, LINKAGE_METRIC_CONDENSED, Float32(2), List[Float32](), -1, n - 1,
-                   children, dist, components, 0, formed.made)
+        agglo_tree(ops, formed.words, n, d, method, LINKAGE_METRIC_CONDENSED, Float32(2), List[Float32](), -1, m,
+                   children, dist, components, 0, formed.made, ch_slot=cs, h_slot=hs)
     else:
         var slot = y.slot(ops) if on_slot else -1
         var words = List[Float32]() if on_slot else y.host(ops)
-        agglo_tree(ops, words, n, d, method, code, Float32(2), List[Float32](), -1, n - 1, children, dist, components,
-                   0, slot)
-    # SciPy sorts the merges of its MST and nearest-neighbour-chain methods (every method but centroid and median)
-    var sorts = method != LINK_CENTROID and method != LINK_MEDIAN
-    var z = linkage_matrix(children, dist, n, sorts)
+        agglo_tree(ops, words, n, d, method, code, Float32(2), List[Float32](), -1, m, children, dist, components,
+                   0, slot, ch_slot=cs, h_slot=hs)
+    if not on_slot:
+        cs = ops.put_i(children)
+        hs = ops.put(dist)
+    if method != LINK_CENTROID and method != LINK_MEDIAN:
+        # (the methods SciPy sorts; a centroid or median merge may really lie below the one before it)
+        var risen = ops.alloc(m)
+        ops.merge_heights(hs, m, risen)
+        hs = risen
+    return LinkedMerges(n, slots_over(ops, cs, hs, n))
+
+
+def linkage_run[O: ClusterOps](
+    mut ops: O, mut y: GivenWords, rows: Int, d: Int, condensed: Bool, method: Int, metric: Int, optimal: Bool,
+    mut merges: Int
+) raises -> Int:
+    """SciPy's `linkage(y, method, metric, optimal_ordering)` (`linkage_merges`' arguments). Returns the float slot of Z,
+    `merges` rows of four words: the two merged ids (lower first; `optimal`: in the order of `optimal_turns`), the
+    height, the new cluster's size. No word of the data's size comes to the host but, for `optimal`, the merges' ids and
+    sizes, which size that ordering's launches."""
+    var formed = ObservedDistances()  # the condensed distances this call forms, when it does
+    var made = linkage_merges(ops, y, rows, d, condensed, method, metric, formed)
+    var n = made.n
+    merges = n - 1
+    var turned = -1
     if optimal:
+        var children = ops.get_i(made.tree.children, 2 * merges)
         if condensed:
             var pairs = y.slot(ops)
-            optimal_turned(ops, z, pairs, n)
+            turned = optimal_turns(ops, made.tree, children, pairs, n)
         else:
             formed.form(ops, y, n, d, metric)
             var told = formed.given()
             var pairs = told.slot(ops)
-            optimal_turned(ops, z, pairs, n)
+            turned = optimal_turns(ops, made.tree, children, pairs, n)
             _ = len(formed.words)  # (a CPU library's words, read through their address by the slot)
-    return z^
+    var z = ops.alloc(4 * merges)
+    ops.merge_rows(made.tree.children, made.tree.hgt, made.tree.sizes, turned, merges, z)
+    return z
 
 
 # ---------------------------------------------------------------- a given linkage matrix
@@ -352,11 +383,20 @@ struct GivenTree(Movable):
     var n: Int
     var host: LinkageTree
     var lent: GivenNumbers
+    var made: _TreeSlots
 
     def __init__(out self, var host: LinkageTree):
         self.n = host.n
         self.host = host^
         self.lent = GivenNumbers(0, False)
+        self.made = _TreeSlots(-1, -1, -1, -1)
+
+    def __init__(out self, merges: LinkedMerges):
+        """The tree of a linkage this call made itself: its slots as they are, nothing to admit."""
+        self.n = merges.n
+        self.host = LinkageTree(merges.n, List[Int32](), List[Float32]())
+        self.lent = GivenNumbers(0, False)
+        self.made = merges.tree.copy()
 
     def __init__(out self, z: GivenNumbers, m: Int) raises:
         """SciPy's `is_valid_linkage(Z, throw=True, name='Z')` over the m x 4 float64 words of Z where they lie: a value
@@ -364,6 +404,7 @@ struct GivenTree(Movable):
         if not z.finite(4 * m):
             raise Error("ValueError: Linkage 'Z' contains non-finite values.")
         self.n = m + 1
+        self.made = _TreeSlots(-1, -1, -1, -1)
         self.lent = z.copy()
         if z.there:
             linkage_refuse(z, m)
@@ -373,6 +414,8 @@ struct GivenTree(Movable):
 
     def slots[O: ClusterOps](self, mut ops: O) raises -> _TreeSlots:
         """The tree on the column, once: its parent table and leaf counts are built there."""
+        if self.made.children >= 0:
+            return self.made.copy()
         if not self.lent.there:
             return _tree_slots(ops, self.host)
         var m = self.n - 1
@@ -402,6 +445,16 @@ struct _TreeSlots(Copyable, Movable):
         self.parent = parent
         self.hgt = hgt
         self.sizes = sizes
+
+
+struct LinkedMerges(Movable):
+    """The merges a linkage of n observations made, as the tree's slots."""
+    var n: Int
+    var tree: _TreeSlots
+
+    def __init__(out self, n: Int, var tree: _TreeSlots):
+        self.n = n
+        self.tree = tree^
 
 
 def _tree_slots[O: ClusterOps](mut ops: O, tree: LinkageTree) raises -> _TreeSlots:

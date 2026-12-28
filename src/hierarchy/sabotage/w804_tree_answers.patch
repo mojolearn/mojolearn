@@ -67,9 +67,9 @@ diff --git a/hierarchy/dendro_steps.mojo b/hierarchy/dendro_steps.mojo
 diff --git a/hierarchy/tree_fn_entry.mojo b/hierarchy/tree_fn_entry.mojo
 --- a/hierarchy/tree_fn_entry.mojo
 +++ b/hierarchy/tree_fn_entry.mojo
-@@ -140,7 +140,7 @@
+@@ -146,7 +146,7 @@
+             raise Error("ValueError: mojolearn fclusterdata: R has " + String(q[unsafe_offset=2]) + " rows for the " + String(m)
                          + " merges of X's " + String(n) + " observations")
-     var tree = GivenTree(linkage_admit(_narrow(z), m))
      var none = GivenWords(0, 0, False)
 -    var labels = fcluster_run(ops, tree, t, q[unsafe_offset=16], q[unsafe_offset=15], _numbers_of(a, q, 1), none)
 +    var labels = fcluster_run(ops, tree, 0.0, q[unsafe_offset=16], q[unsafe_offset=15], _numbers_of(a, q, 1), none)

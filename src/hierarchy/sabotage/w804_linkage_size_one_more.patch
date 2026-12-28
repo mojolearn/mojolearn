@@ -1,12 +1,12 @@
-diff --git a/hierarchy/linkage_matrix.mojo b/hierarchy/linkage_matrix.mojo
---- a/hierarchy/linkage_matrix.mojo
-+++ b/hierarchy/linkage_matrix.mojo
-@@ -74,7 +74,7 @@
-             z[4 * t] = Float64(Int(children[2 * t]))
-             z[4 * t + 1] = Float64(Int(children[2 * t + 1]))
-             z[4 * t + 2] = Float64(dist[t])
--            z[4 * t + 3] = Float64(size[n + t])
-+            z[4 * t + 3] = Float64(size[n + t] + 1)  # SABOTAGE (w804-linkage-size-one-more)
-         return z^
-     # one leaf of each node (a leaf itself; a merge its first child's)
-     var rep = List[Int](length=n + m, fill=0)
+diff --git a/x_cluster/tree_bodies.mojo b/x_cluster/tree_bodies.mojo
+--- a/x_cluster/tree_bodies.mojo
++++ b/x_cluster/tree_bodies.mojo
+@@ -172,7 +172,7 @@ def merge_row_cell(t: Int, ch: IPtr, hgt: FPtr, sizes: IPtr, turned: IPtr, turns
+     dst[unsafe_offset=4 * t] = Float32(Int(l))
+     dst[unsafe_offset=4 * t + 1] = Float32(Int(r))
+     dst[unsafe_offset=4 * t + 2] = hgt[unsafe_offset=t]
+-    dst[unsafe_offset=4 * t + 3] = Float32(Int(sizes[unsafe_offset=t]))
++    dst[unsafe_offset=4 * t + 3] = Float32(Int(sizes[unsafe_offset=t]) + 1)  # SABOTAGE (w804-linkage-size-one-more)
+
+
+ @always_inline

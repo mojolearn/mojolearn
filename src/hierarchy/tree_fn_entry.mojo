@@ -37,10 +37,10 @@ from x_cluster.ops import ClusterOps
 from x_cluster.host.host_ops import HostOps
 from x_cluster.device_ops import DeviceOps, x_cluster_fn_ctx
 from x_cluster.bodies import link_squared
-from x_cluster.lent_slots import ClusterAnswers, GivenWords
+from x_cluster.lent_slots import ClusterAnswers, GivenWords, words_finite
 from x_cluster.tree_bodies import TREE_WALK_MAX
 from hierarchy.linkage_fn import (
-    linkage_run, linkage_admit, fcluster_run, inconsistency_slot, ObservedDistances, condensed_count, leaders_run,
+    linkage_merges, linkage_admit, fcluster_run, inconsistency_slot, ObservedDistances, condensed_count, leaders_run,
     sizes_and_leaves_run, GivenTree, LINKAGE_METRIC_EUCLIDEAN, _narrow,
 )
 from hierarchy.row_steps import GivenNumbers, any_twice, isomorphic, linkage_refuse, monotonic
@@ -70,7 +70,7 @@ comptime TREE_FN_ADDRESSES = 5
 comptime TREE_FN_INTS = 32
 comptime TREE_FN_FLOATS = 1
 #: The operation list a later tool reads (code, public name, the body it runs).
-comptime TREE_FN_OPERATIONS = "0 fclusterdata linkage_run;1 leaders leaders_run;2 maxdists tree_walk;3 maxinconsts tree_walk;4 maxRstat tree_walk;5 is_valid_linkage linkage_faults;6 is_valid_im inconsistency_faults;7 is_monotonic monotonic;8 is_isomorphic isomorphic;9 correspond linkage_refuse;10 num_obs_linkage linkage_refuse;11 from_mlab_linkage from_mlab;12 to_mlab_linkage to_mlab;13 to_tree sizes_and_leaves_run;14 dendrogram dendrogram_of"
+comptime TREE_FN_OPERATIONS = "0 fclusterdata linkage_merges;1 leaders leaders_run;2 maxdists tree_walk;3 maxinconsts tree_walk;4 maxRstat tree_walk;5 is_valid_linkage linkage_faults;6 is_valid_im inconsistency_faults;7 is_monotonic monotonic;8 is_isomorphic isomorphic;9 correspond linkage_refuse;10 num_obs_linkage linkage_refuse;11 from_mlab_linkage from_mlab;12 to_mlab_linkage to_mlab;13 to_tree sizes_and_leaves_run;14 dendrogram dendrogram_of"
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -122,26 +122,30 @@ def _fclusterdata[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, t: Float64, mut
     var x = GivenWords(a[unsafe_offset=0], n * q[unsafe_offset=1], _there(q, 0))
     var method = q[unsafe_offset=18]
     var metric = q[unsafe_offset=17]
-    var z: List[Float64]
+    var m = n - 1
+    var formed = ObservedDistances()
+    var tree: GivenTree
     if link_squared(method) and metric != LINKAGE_METRIC_EUCLIDEAN:
         # SciPy hands linkage the distances themselves, so any metric goes with every method
         if n < 2:
             raise Error("ValueError: The number of observations cannot be determined on an empty distance matrix.")
-        var formed = ObservedDistances()
         formed.form(ops, x, n, q[unsafe_offset=1], metric)
         var pairs = formed.given()
-        z = linkage_run(ops, pairs, formed.count, 0, True, method, metric, False)
+        var inner = ObservedDistances()  # (condensed distances are given: none is formed)
+        tree = GivenTree(linkage_merges(ops, pairs, formed.count, 0, True, method, metric, inner))
         _ = len(formed.words)  # read through its address above
     else:
-        z = linkage_run(ops, x, n, q[unsafe_offset=1], False, method, metric, False)
-    var m = n - 1
+        tree = GivenTree(linkage_merges(ops, x, n, q[unsafe_offset=1], False, method, metric, formed))
+    # SciPy's fcluster checks the linkage it is handed; of these merges only a height can fail (a centroid's square
+    # below zero, whose root is not a number)
+    if not words_finite(ops.at(tree.made.hgt), m, not MEMBER_ROUTE_COLUMN_HOST):
+        raise Error("ValueError: Linkage 'Z' contains non-finite values.")
     if a[unsafe_offset=1] != 0:
         if q[unsafe_offset=3] != 4:
             raise Error("ValueError: Inconsistency matrix 'R' must have 4 columns.")
         if q[unsafe_offset=2] != m:
             raise Error("ValueError: mojolearn fclusterdata: R has " + String(q[unsafe_offset=2]) + " rows for the " + String(m)
                         + " merges of X's " + String(n) + " observations")
-    var tree = GivenTree(linkage_admit(_narrow(z), m))
     var none = GivenWords(0, 0, False)
     var labels = fcluster_run(ops, tree, t, q[unsafe_offset=16], q[unsafe_offset=15], _numbers_of(a, q, 1), none)
     var answers = ClusterAnswers(x.there or _there(q, 1))
