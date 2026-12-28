@@ -13,7 +13,7 @@ THE TABLE'S OPERATIONS (addresses, integer words, Float64 scalars):
     2   lp (PDLP)   c, A_ub, b_ub, A_eq, b_eq, lb, ub, x_out,         LW_LEN      LF_LEN
                     dual_out, info_out
     3   lp simplex  the same ten addresses over float64 words         SW_LEN      SF_LEN
-                    (the primal simplex method: optimize/simplex_body.mojo)
+                    (the primal simplex method: optimize/primal_simplex_body.mojo)
     7   lp dual     the same ten addresses over float64 words         SW_LEN      SF_LEN
         simplex     (optimize/dual_simplex_body.mojo)
     8   lp interior the same ten addresses over float64 words         SW_LEN      IF_LEN
@@ -389,6 +389,45 @@ comptime TNC_NO_PROGRESS = 6
 
 #: The most Float32 workspace words one launch holds (256 MiB); a larger batch runs as consecutive ranges.
 comptime OPT_WS_WORDS = 64 * 1024 * 1024
+
+
+#: THE COST RULE OF ONE LARGE LINEAR PROGRAM (lane w996; docs/plans/OPEN_WORK_0.9.2.md E3). The float64 methods of
+#: linprog run a problem two ways that write the same words (optimize/dual_simplex_body.mojo's note): a problem whole
+#: in one device thread, the batch's problems side by side; or a problem's STAGES one launch each, every device thread
+#: on the one problem, the batch's problems one after another (optimize/lp_drive.mojo `LpDrive`). The second pays for its
+#: launches: OPT_LP_LAUNCH_WORDS is what one launch costs in the words a single device thread would have worked in
+#: the same time. REASONED, NOT MEASURED (to be measured once on the measurement box with neighbouring shapes; it
+#: moves no word of any answer, only where the same words are computed): a queued launch costs some tens of
+#: microseconds; a device thread works about 10^8 float64 words a second (the integer arithmetic of an Apple GPU is
+#: slower, which only lowers the break-even), so a launch is worth a few thousand words: 2^12.
+comptime OPT_LP_LAUNCH_WORDS = 4096
+#: the launches the stages of one simplex pivot take: the primal's 12, the dual's 16, and of a pivot whose bounds are
+#: boxed the 5 stages of the flips, a wait and some of the search's evaluations; a round figure above them
+comptime OPT_LP_PIVOT_LAUNCHES = 32
+
+
+def opt_lp_spread(op: Int, n: Int, mub: Int, meq: Int, batch: Int) -> Bool:
+    """THE COST RULE: whether operation `op` (3 primal simplex, 7 dual simplex, 8 interior point, 9 integer program)
+    spreads each problem over the device's threads (or, on the host column, over the host's workers). From the call's
+    sizes alone, the same answer on every vendor and the host: the words do not depend on it. The rule is a line
+    through (m, n), so neighbouring shapes fall on the side their own work puts them on; no size is named in it.
+    One iteration of one problem works W words: a dual simplex pivot m n (the pivot row) + 2 m^2 (the entering
+    column, B^-1 and its weights); an interior-point iteration m^2 n / 2 (A Theta A', dense at worst) + m^3 / 3 (its
+    factor). In one thread a problem, an iteration of the whole batch takes W thread-words of time (the problems run
+    side by side). Spread, it takes batch times its launches' cost (the problems run one after another; the work
+    itself is divided by the device's threads and is left out): about OPT_LP_PIVOT_LAUNCHES launches a pivot, 15 m +
+    40 an interior-point iteration (three launches a column of the factor, twelve a column of the three solves).
+    Spread wins when W is above batch times those launches times OPT_LP_LAUNCH_WORDS. A primal simplex pivot works
+    the dual's terms (the reduced costs, the entering column, B^-1) over a standard form at least as large (a finite
+    upper bound beside a lower one adds a row): the same line, which is a low estimate for it."""
+    var m = mub + meq
+    if m < 1:
+        return False
+    if op == OPT_OP_IPM:
+        return m * m * n // 2 + m * m * m // 3 >= batch * (15 * m + 40) * OPT_LP_LAUNCH_WORDS
+    if op == OPT_OP_SIMPLEX or op == OPT_OP_DUAL_SIMPLEX or op == OPT_OP_MILP:
+        return m * n + 2 * m * m >= batch * OPT_LP_PIVOT_LAUNCHES * OPT_LP_LAUNCH_WORDS
+    return False
 
 
 @always_inline

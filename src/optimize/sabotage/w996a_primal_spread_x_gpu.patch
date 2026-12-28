@@ -1,0 +1,13 @@
+diff --git a/optimize/lp_drive.mojo b/optimize/lp_drive.mojo
+--- a/optimize/lp_drive.mojo
++++ b/optimize/lp_drive.mojo
+@@ -217,8 +217,7 @@
+     var L = ps_sx(H)
+     var D = ps_ds(H, L)
+     if t < n:
+-        xo[unsafe_offset=bidx * n + t] = ps_x_cell(H, L, D, ws, wi, t, lb.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SL])),
+-                                                   ub.unsafe_offset(bidx * Int(pw[unsafe_offset=SW_SU])))
++        xo[unsafe_offset=bidx * n + t] = D64_NAN  # SABOTAGE (w996a-primal-spread-x-gpu): the driver answers no x
+     else:
+         dual[unsafe_offset=bidx * 2 * (mub + meq) + t - n] = ps_dual_cell(H, L, D, ws, Int(status), t - n)
+

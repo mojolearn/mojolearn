@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The optimize family on the host column (lane nf-lpqp, 2026-12-01). HOST ONLY: no DeviceContext, no kernel. The
 QP and PDLP operations are optimize/device.mojo's, problem for problem, and every problem's arithmetic is the same
-body (optimize/qp_body.mojo, optimize/lp_body.mojo, optimize/simplex_body.mojo), so the CPU column's words are the
+body (optimize/qp_body.mojo, optimize/lp_body.mojo, optimize/primal_simplex_body.mojo), so the CPU column's words are the
 device's.
 
 Independent units split across the host pool (core/host_parallel.mojo `host_parallelize`, the task count from
@@ -19,14 +19,20 @@ from core.host_predict_threads import host_predict_task_count_work
 from optimize.linalg_body import PF, PI
 from optimize.qp_body import opt_qp_problem, opt_qp_scratch
 from optimize.lp_body import opt_pdlp_problem, opt_pdlp_scratch
-from optimize.simplex_body import opt_simplex_problem, opt_simplex_scratch, opt_simplex_iscratch, PW
+from optimize.primal_simplex_body import opt_simplex_one, opt_simplex_problem, opt_simplex_scratch, opt_simplex_iscratch
+from optimize.simplex_body import PW
 from core.d64_words import dw
 # lane w747: linprog's dual simplex and interior-point bodies (operations 7 and 8)
 from optimize.dual_simplex_body import opt_dual_simplex_problem, opt_dual_simplex_scratch, opt_dual_simplex_iscratch
 from optimize.ipm_body import opt_ipm_problem, opt_ipm_scratch, opt_ipm_iscratch
-from optimize.words import OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM
+from optimize.words import OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM, OPT_OP_SIMPLEX
 from optimize.milp_body import opt_milp_problem, opt_milp_scratch, opt_milp_iscratch  # operation 9
 from optimize.words import OPT_OP_MILP, WW_DEPTH
+# lane w996: one large problem across the host's workers (the cost rule)
+from optimize.dual_simplex_body import opt_dual_simplex_one
+from optimize.ipm_body import opt_ipm_one
+from optimize.milp_body import opt_milp_one
+from optimize.words import opt_lp_spread
 from optimize.min_body import opt_min_problem, opt_min_scratch
 from optimize.min_body import opt_min_sqp_rows  # lane nf-leftovers-2
 from optimize.words import MW_METHOD, MW_MEQ, MW_MINEQ  # lane nf-leftovers-2
@@ -143,7 +149,7 @@ def optimize_pdlp_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
 
 def optimize_lp64_host(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises:
     """Operations 3, 7, 8 and 9 on the host (lane w747: was the primal simplex's alone): chunks of problems, each the
-    operation's body, the one the device kernel runs (`opt_simplex_problem`, optimize/simplex_body.mojo;
+    operation's body, the one the device kernel runs (`opt_simplex_problem`, optimize/primal_simplex_body.mojo;
     `opt_dual_simplex_problem`, optimize/dual_simplex_body.mojo; `opt_ipm_problem`, optimize/ipm_body.mojo;
     `opt_milp_problem`, optimize/milp_body.mojo), over
     binary64 words (core/d64_words.mojo: native double here). The caller's float64 arrays are read and written in
@@ -187,6 +193,42 @@ def optimize_lp64_host(op: Int, a: List[Int], p: List[Int], f: List[Float64]) ra
     var a9 = a[9]
     var pi_addr = Int(words.unsafe_ptr())
     var pf_addr = Int(tolw.unsafe_ptr())
+    if opt_lp_spread(op, n, mub, meq, batch):
+        # lane w996, THE COST RULE (optimize/words.mojo `opt_lp_spread`; the device column takes the same branch,
+        # optimize/lp_spread.mojo): problems this large run one after another, each stage of the method across the
+        # host's workers (the bodies' `opt_*_one[True]`), where the tasks below give a problem one thread. The cells
+        # and their order are the same, so the words are; one compare a call
+        var one = List[UInt64](length=max(per, 1), fill=UInt64(0))
+        var one_i = List[Int32](length=max(iper, 1), fill=Int32(0))
+        var wp = PW(unsafe_from_address=Int(one.unsafe_ptr()))
+        var wq = PI(unsafe_from_address=Int(one_i.unsafe_ptr()))
+        var c = PW(unsafe_from_address=a0)
+        var aub = PW(unsafe_from_address=a1)
+        var bub = PW(unsafe_from_address=a2)
+        var aeq = PW(unsafe_from_address=a3)
+        var beq = PW(unsafe_from_address=a4)
+        var lb = PW(unsafe_from_address=a5)
+        var ub = PW(unsafe_from_address=a6)
+        var xo = PW(unsafe_from_address=a7)
+        var dual = PW(unsafe_from_address=a8)
+        var info = PW(unsafe_from_address=a9)
+        var pw = PI(unsafe_from_address=pi_addr)
+        var pf = PW(unsafe_from_address=pf_addr)
+        for b in range(batch):  # driver-loop: over the problems of the batch, one after another
+            if op == OPT_OP_DUAL_SIMPLEX:
+                opt_dual_simplex_one[True](b, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pw, pf, wp, wq)
+            elif op == OPT_OP_MILP:
+                opt_milp_one[True](b, c, aub, bub, aeq, beq, lb, ub, PW(unsafe_from_address=a10), xo, dual, info, pw, pf,
+                                   wp, wq)
+            elif op == OPT_OP_SIMPLEX:
+                opt_simplex_one[True](b, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pw, pf, wp, wq)
+            else:
+                opt_ipm_one[True](b, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pw, pf, wp, wq)
+        _ = one^
+        _ = one_i^
+        _ = words^
+        _ = tolw^
+        return
 
     def task(u: Int) {imm a0, imm a1, imm a2, imm a3, imm a4, imm a5, imm a6, imm a7, imm a8, imm a9, imm pi_addr,
                       imm pf_addr, imm per, imm iper, imm chunk, imm batch, imm op, imm a10}:

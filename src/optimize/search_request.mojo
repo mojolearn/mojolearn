@@ -231,16 +231,8 @@ struct SearchNotes(Movable):
             self.add(call.where + ": " + part + " ran on the CPU for this GPU request: " + why,
                      MEMBER_NOTICE_CATEGORY_USER)
 
-    def scalar_on_host[DEVICE: Bool](mut self, call: SearchCall, name: String) raises:
-        """bracket (minimize_scalar says it for itself and its older names): a chain of evaluations of a function of
-        ONE number, each choosing the next, is CPU work by nature and says nothing (the functions' docs do). A
-        program that holds an ARRAY of data (more constant words than its instructions have scalar operands) makes
-        each evaluation data-sized: that is reported."""
-        comptime if DEVICE:
-            var plan = call.program(S_FUN, name)
-            if um_plan_header(plan, UH_NCONST) > 2 * um_plan_header(plan, UH_NINST):
-                self.on_host[DEVICE](call, "every evaluation of the program over its " + String(um_plan_header(
-                    plan, UH_NCONST)) + " words of data", "a function of one number is evaluated one point at a time")
+    # (lane w996: `scalar_on_host`, bracket's notice of a program that holds an array of data, is gone with what it
+    # reported: such a program is evaluated on the library's column, optimize/one_device.mojo)
 
     def take(mut self, handle: Int) raises:
         """The notices of another function's RESULT (one this call made)."""

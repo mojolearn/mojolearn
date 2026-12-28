@@ -1,0 +1,11 @@
+diff --git a/optimize/bvp_cells.mojo b/optimize/bvp_cells.mojo
+--- a/optimize/bvp_cells.mojo
++++ b/optimize/bvp_cells.mojo
+@@ -420,6 +420,6 @@
+             var l = ddiv(m[unsafe_offset=r * size + c], m[unsafe_offset=c * size + c])
+             m[unsafe_offset=r * size + c] = l
+             for j in range(c + 1, size):  # the row
+-                m[unsafe_offset=r * size + j] = trsm_term_d64(l, m[unsafe_offset=c * size + j], m[unsafe_offset=r * size + j])
++                m[unsafe_offset=r * size + j] = D64_ZERO  # SABOTAGE (w996a-bvp-core-rows-lost): the rows below a pivot lose what they hold
+
+
