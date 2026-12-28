@@ -1,14 +1,13 @@
 diff --git a/decomposition/xdecomp_member.mojo b/decomposition/xdecomp_member.mojo
+index 12fd29856a..f5e08c1bd7 100644
 --- a/decomposition/xdecomp_member.mojo
 +++ b/decomposition/xdecomp_member.mojo
-@@ -4451,8 +4451,8 @@
-         if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
-             # lane w749b: neighbors_algorithm='kd_tree' / 'ball_tree' (NEW word 15: 2 / 3): the fit's neighbours are
+@@ -4580,7 +4580,7 @@ def _fit_lle(slot: _Slot, call: _Call) raises:
              # that tree's (`_mani_tree_knn`, euclidean); one compare per fit for 'auto' and 'brute'
--            var given = _mani_tree_knn(run, estimator, tree_word, _mani_tree_rows(call, run, m), n, features, 0, n,
--                                       nn, True, 0, 2.0)
-+            var given = _mani_tree_knn(run, estimator, tree_word, _mani_tree_rows(call, run, m), n, features, _mani_tree_rows(call, run, m), n,
-+                                       nn, False, 0, 2.0)  # SABOTAGE w749b-lle-tree-keeps-self: a tree word's fit asks the rows as queries, so each row's nearest neighbour is itself
+             # (lane w997: kept for the state's transforms)
+             var given = _mani_tree_knn(call, run, k, estimator, tree_word, _mani_tree_rows(call, run, m), n, features,
+-                                       0, n, nn, True, 0, 2.0, _mani_kept(slot, call))
++                                       _mani_tree_rows(call, run, m), n, nn, False, 0, 2.0, _mani_kept(slot, call))  # SABOTAGE w749b-lle-tree-keeps-self: a tree word's fit asks the rows as queries, so each row's nearest neighbour is itself
              plan.given_idx = given[0]
          var fit = lle_fit_run(run, k, hk, m, plan)
          if fit.refusal == 1:

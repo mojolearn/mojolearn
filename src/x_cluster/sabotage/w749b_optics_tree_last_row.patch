@@ -1,8 +1,15 @@
 diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+index 9019faa31a..82ca4eb3c3 100644
 --- a/x_cluster/xcluster_member.mojo
 +++ b/x_cluster/xcluster_member.mojo
-@@ -1338,7 +1338,7 @@
-         admitted_finite_refuse(1, "OPTICS")
+@@ -1346,12 +1346,12 @@ def _optics_tree_knn(x: Int, kind: Int, leaf: Int, rows: Int, cols: Int, min_sam
+         # lane w997 (OPEN_WORK E2 (1)): THE DISTANCES STAY ON THE DEVICE, in the slot `handed_word` names (the
+         # caller's, a GPU library: neighbors/handed_slot.mojo); the row numbers are not asked for (0). No list is
+         # filled, and the list returned is empty
+-        neighbor_tree_knn_once("OPTICS", kind, leaf if leaf >= 1 else 30, x, rows, cols, code, metric.power,
++        neighbor_tree_knn_once("OPTICS", kind, leaf if leaf >= 1 else 30, x, rows - 1, cols, code, metric.power,  # SABOTAGE w749b-optics-tree-last-row: the tree holds every row but the last
+                                x, rows, min_samples, False, handed_word, 0)
+         return List[Float32]()
      var distances = List[Float32](length=rows * min_samples, fill=Float32(0.0))
      var ids = List[Int32](length=rows * min_samples, fill=Int32(0))
 -    neighbor_tree_knn_once("OPTICS", kind, leaf if leaf >= 1 else 30, x, rows, cols, code, metric.power,
