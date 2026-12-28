@@ -38,6 +38,12 @@ from umap.ops_entry_words import (
 from umap.graph_out import UmapFitOut
 from umap.graph_out import UmapKnnOut  # lane w530-t16
 from umap.sparse_estimator import umap_neighbors_graph_device, umap_fit_graph
+# lane w1008: the fit with densmap or output_dens (operation UMAP_OP_FIT_DENS)
+from umap.neighbors_entry_table_umap import UMAP_OP_FIT_DENS
+from umap.ops_entry_words import umap_fit_dens_config, umap_fit_dens_words
+from umap.densmap_fit import (
+    densmap_embedding_radii, densmap_fit_from_knn_csr, densmap_fit_transform, densmap_fit_transform_device,
+)
 
 #: The metrics image's ONE process-lifetime DeviceContext: the same slot name
 #: metrics/estimator.mojo and the spectral modules use, so UMAP and the other
@@ -226,6 +232,10 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
         if operation >= UMAP_OP_FIT_KNN:
             # the fits from a supplied graph (lane sc-umap-graph-1, ids 6 and 7; the layout check admitted no
             # other id above 5). The one compare above is the only step `graph_`'s operation gains.
+            if operation == UMAP_OP_FIT_DENS:
+                # the fit with densmap or output_dens (lane w1008, id 8): one compare more for the supplied-graph
+                # fits, none for any other operation
+                return _fit_dens_device(a, p, f)
             return _fit_supplied_device(operation, a, p, f)
         # UMAP_OP_FIT_GRAPH: `UMAP.graph_` read after a fit (lane sc-leftovers-1): the fit's graph body over the
         # fit's words.
@@ -316,6 +326,59 @@ def _fit_supplied_device(operation: Int, a: UmapWordPtr, p: UmapWordPtr, f: Umap
         raise Error("UMAP returned an unexpected embedding shape")
     if not _device_finite(embedding):
         raise Error("UMAP returned a non-finite embedding")
+    _store(output, embedding)
+    return config.n_components
+
+
+def _fit_dens_device(a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) raises -> Int:
+    """UMAP_OP_FIT_DENS (umap/neighbors_entry_table_umap.mojo; lane w1008): the fit's refusals over its words and the
+    density words' in umap-learn's, the given start checked finite on the device as UMAP_OP_FIT_EX checks it, the
+    density fit from the supplied k-NN distance graph, from a store slot or from host rows (umap/densmap_fit.mojo),
+    the embedding's checks as the fits make them, then the embedding's radii when asked, and the store."""
+    var config = umap_fit_dens_config(a, p, f)
+    var dens = umap_fit_dens_words(a, p, f)
+    var n = p[unsafe_offset=0]
+    var d = p[unsafe_offset=1]
+    var tkind = p[unsafe_offset=8]
+    var tdims = p[unsafe_offset=9]
+    var tk = p[unsafe_offset=10]
+    var tw = Float32(f[unsafe_offset=9])
+    var init = List[Float32]()
+    if a[unsafe_offset=2] != 0:
+        init = _load(a[unsafe_offset=2], n * config.n_components)
+        if not _device_finite(init):
+            raise Error("UMAP initial embedding must be finite")
+    var target = List[Float32]()
+    if tkind != 0:
+        target = _load(a[unsafe_offset=3], n * tdims)
+    var fo = UmapFitOut(0, 0, 0, a[unsafe_offset=4])
+    var output = f32_ptr(a[unsafe_offset=1])
+    var embedding = List[Float32]()
+    if a[unsafe_offset=7] != 0:
+        with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
+            embedding = densmap_fit_from_knn_csr(ctx, a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9], n,
+                                                 p[unsafe_offset=12], config, dens, init, target, tkind, tdims, tk,
+                                                 tw, fo)
+    elif a[unsafe_offset=0] < 0:
+        # THE SLOT FORM: X is a metrics-store slot (a fold taken on the device)
+        var d_x = metrics_store_buffer(fold_x_slot(a[unsafe_offset=0]), n * d)
+        with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
+            embedding = densmap_fit_transform_device(ctx, d_x, n, d, config, dens, init, target, tkind, tdims, tk, tw,
+                                                     fo)
+        _ = d_x^
+    elif a[unsafe_offset=0] != 0:
+        var x = _load(a[unsafe_offset=0], n * d)
+        with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
+            embedding = densmap_fit_transform(ctx, x, n, d, config, dens, init, target, tkind, tdims, tk, tw, fo)
+    else:
+        raise Error("umap ops: a density fit reads X or a k-NN distance graph (neither was sent)")
+    if len(embedding) != n * config.n_components:
+        raise Error("UMAP returned an unexpected embedding shape")
+    if not _device_finite(embedding):
+        raise Error("UMAP returned a non-finite embedding")
+    if dens.rad_emb != 0:
+        with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
+            densmap_embedding_radii(ctx, embedding, n, config.n_components, config.n_neighbors, dens.rad_emb)
     _store(output, embedding)
     return config.n_components
 
