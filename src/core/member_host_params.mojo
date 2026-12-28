@@ -78,6 +78,10 @@ from core.member_schema_types import SCHEMA_PACK_FIT_OPTION
 from core.member_late_entry import member_late_publish
 from core.nested_clusterer import NESTED_CLUSTERER_LATE_KEY
 from core.nested_clusterer_entry import nested_clusterer_v1
+# lane w993: the entry a discriminant analysis fits its covariance_estimator through, published there too
+from core.nested_covariance import NESTED_COVARIANCE_LATE_KEY
+from core.nested_covariance_entry import nested_covariance_v1
+from core.member_families import MEMBER_FAMILY_DISCRIMINANT
 # wave 1 (lane wire-core): lane causal's W4 / W7, lane misc-a's W-HOST-1 and W-META-1
 from core.member_schema_types import SCHEMA_FITTED_PREFIT, SCHEMA_VALUE_ESTIMATOR_LIST
 from core.member_state_table import member_state_release
@@ -522,6 +526,10 @@ def _named_state(index: Int, keys: List[String], values: List[SchemaValue]) rais
         # (core/nested_clusterer.mojo says why): published before any state of the family is made (a no-op after the
         # first). Every Birch comes from here, a loaded or cloned one too. One compare for every other family
         member_late_publish(NESTED_CLUSTERER_LATE_KEY, nested_clusterer_v1)
+    if e.family == MEMBER_FAMILY_DISCRIMINANT:
+        # lane w993: a discriminant analysis with a covariance_estimator fits it inside its own fit, by the same means
+        # (core/nested_covariance.mojo). One compare for every other family
+        member_late_publish(NESTED_COVARIANCE_LATE_KEY, nested_covariance_v1)
     return member_host_new_named(index, keys, values)
 
 
