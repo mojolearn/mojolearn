@@ -16,13 +16,12 @@ refusals and graph (`host_umap_layout_graph`, the plain layout's own), the origi
 standardized radii, then the epochs, those before the density term being the plain layout's
 (`host_umap_epoch`). So the two columns write the same embedding and the same radii, bit for bit.
 
-UNSAFE OPERATIONS: none of this file's own but one recast in each of `_words_f` and `_words_u`, a list's storage as
-the cells' pointer type (core/host_predict_threads.mojo `host_list_ptr`); the two optional copies of n radii go
+UNSAFE OPERATIONS: a list's storage as the cells' pointer type goes through umap/host/output_metric_host.mojo
+`_words_f` and `_words_u` (one recast each); the two optional copies of n radii go
 through core/hostptr.mojo `f32_ptr`, the operations table's own reading of an address word. Every list a pointer
 reads is named after the pass that reads it."""
 from std.memory import unsafe_memcpy
 from checks.numerics import ftz
-from core.host_predict_threads import host_list_ptr, host_list_ptr_u32
 from core.hostptr import f32_ptr
 from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks
 from umap.densmap_cells import (
@@ -31,7 +30,7 @@ from umap.densmap_cells import (
     dm_part_weights, dm_radius_row, dm_scale_row, dm_words,
 )
 from umap.graph_out import UmapFitOut, umap_publish_curve
-from umap.host.output_metric_host import host_om_layout
+from umap.host.output_metric_host import _words_f, _words_u, host_om_layout
 from umap.host.sparse_graph_host import sparse_fuzzy_simplicial_graph
 from umap.host.supplied_graph_host import host_umap_knn_csr_lists
 from umap.host.umap_oracle import (
@@ -42,18 +41,6 @@ from umap.output_metric_words import OM_EUCLIDEAN, UmapOutput
 from umap.params import UMAPParams, UmapDensity, umap_layout_epochs
 from umap.sparse_graph_cells import SparseFuzzySimplicialGraph
 from umap.supplied_graph_cells import umap_knn_csr_shape_check, umap_supplied_fit_checks
-
-
-@always_inline
-def _words_f(x: List[Float32]) -> DM_F32P:
-    """A list's storage as the cells' float32 pointer. The caller names the list after the pass that reads it."""
-    return rebind[DM_F32P](host_list_ptr(x))
-
-
-@always_inline
-def _words_u(x: List[UInt32]) -> DM_U32P:
-    """`_words_f` for a list of UInt32."""
-    return rebind[DM_U32P](host_list_ptr_u32(x))
 
 
 def _radius_pass[SQUARED: Bool](po: DM_U32P, pt: DM_U32P, pw: DM_F32P, pki: DM_U32P, pkd: DM_F32P, dst: DM_F32P,
