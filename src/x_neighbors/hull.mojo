@@ -24,8 +24,10 @@ from std.memory import bitcast, unsafe_memcpy
 from checks.numerics import identical_mul64
 from core.fold_x_device import fold_x_store_into
 from core.host_column import host_items
+from core.hostptr import read_f32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.shuffle_iterator import FeistelBijection
+from core.soft_f64 import sf64_from_f32
 from core.sparse_typed import group_stable
 from core.transfer import transfer_download_list, transfer_upload_list
 from x_neighbors.csgraph_dev import DevSorter
@@ -579,7 +581,10 @@ struct _TablesDevice(HullExec, Movable):
         out self, points: List[UInt64], n: Int, given: Int, lifted: Bool, pole: Int, kind: Int, take: Int, dual: Bool
     ) raises:
         """`take`, `dual`: `HullDevPoints`'s."""
-        self.dev = HullDevPoints(points, n, given, lifted, pole, take, dual)
+        self = Self(HullDevPoints(points, n, given, lifted, pole, take, dual), n, given, kind)
+
+    def __init__(out self, var dev: HullDevPoints, n: Int, given: Int, kind: Int) raises:
+        self.dev = dev^
         var ctx = self.dev.ctx.copy()
         var unread = ctx.enqueue_create_buffer[DType.int32](1)
         var found = hull_device_facets(self.dev, False, unread)
@@ -729,11 +734,16 @@ struct DelaunayEdges(Movable):
     var home_items: List[Int32]
     var stay: GraphLent
 
-    def __init__(out self, var points: List[UInt64], n: Int, d: Int) raises:
+    def __init__(out self, coords: Int, n: Int, d: Int) raises:
+        """`coords`: n x d float32, a host address, or on a GPU column the hand-off word of coordinates on the device."""
         self.home_starts = List[Int32]()
         self.home_items = List[Int32]()
         self.stay = GraphLent()
         comptime if MEMBER_ROUTE_COLUMN_HOST:
+            var single = read_f32(coords, n * d)
+            var points = List[UInt64](capacity=n * d)
+            for x in single:  # (the CPU column's own pass, small beside the hull)
+                points.append(sf64_from_f32(x))
             var e = _TablesHost(points^, n, d, True, 1, HULL_KIND_DELAUNAY, n)
             self.count = delaunay_edges(e)
             var at = e.places()
@@ -742,7 +752,7 @@ struct DelaunayEdges(Movable):
             self.starts = Int(self.home_starts.unsafe_ptr())
             self.items = Int(self.home_items.unsafe_ptr())
         else:
-            var e = _TablesDevice(points, n, d, True, 1, HULL_KIND_DELAUNAY, n, False)
+            var e = _TablesDevice(HullDevPoints.of_float32(coords, n, d), n, d, HULL_KIND_DELAUNAY)
             self.count = delaunay_edges(e)
             var at = e.places()
             self.starts = self.stay.place_ids(n + 1)

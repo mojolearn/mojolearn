@@ -99,7 +99,7 @@ from x_neighbors.csgraph_run import (
 # lanes w780 and w781
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.fn_entry_kit import fn_ints, fn_lent
-from core.hostptr import read_f32, read_i8, read_i32
+from core.hostptr import read_i8, read_i32
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
 from core.host_bytes_equal import host_bytes_equal  # sort_graph_by_row_values: whether the sort moved a value
@@ -975,7 +975,7 @@ def _spatial_neighbors(a: _IP, q: _IP, ff: Int) raises:
     var request = SpatialGraphRequest(coords, n, source, n_neighs, radius, interval, lo, hi, percentile, set_diag,
                                       transform, d, grid, n_rings, 0, 0, 0)
     if delaunay and d > 3:  # the exact triangulation of any dimension makes the edges, the graph's stages the rest
-        var edges = DelaunayEdges(_coords64(a, q, n * d), n, d)
+        var edges = DelaunayEdges(coords, n, d)
         request.source = SP_SOURCE_GIVEN
         request.given = edges.count
         request.given_starts = edges.starts
@@ -985,21 +985,6 @@ def _spatial_neighbors(a: _IP, q: _IP, ff: Int) raises:
     else:
         _spatial_neighbors_made(a, request)
     slots.keep()
-
-
-def _coords64(a: _IP, q: _IP, count: Int) raises -> List[UInt64]:
-    """The coordinates as the words of the float64 numbers equal to them, as `_spatial_hull` takes its points. Those lent on
-    the device are brought home, counted."""
-    var given = lent_home(a[unsafe_offset=0], count) if on_device(q[unsafe_offset=0]) else read_f32(a[unsafe_offset=0], count)
-    var words = List[UInt64](length=count, fill=UInt64(0))
-    var dst = words.unsafe_ptr()
-
-    def widen(k: Int) {imm given, imm dst}:
-        dst[unsafe_offset=k] = bitcast[DType.uint64](Float64(given[k]))
-
-    host_items(widen, count, count)
-    _ = len(words)
-    return words^
 
 
 def _spatial_neighbors_made(a: _IP, request: SpatialGraphRequest) raises:
