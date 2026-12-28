@@ -4710,10 +4710,10 @@ classdef Session < mojolearn.Model
             %     number. Read only with max_norm (float, default 2.0).
             %   scale_grad_by_freq: True divides the gradient of each row by how often its id occurs in `input`
             %     (padding_idx positions are not counted) (bool, default false).
-            %   sparse: True holds the optimizers to torch's rule for a sparse gradient: `step` updates the table with
-            %     'sgd' or 'adagrad' (the rows no id picked do not move without momentum or weight decay) and raises for
-            %     every other optimizer, and for 'adagrad' with weight_decay. The gradient is stored dense, with the
-            %     same values (bool, default false).
+            %   sparse: True holds the optimizers to torch's rule for a sparse gradient: `step`, and `fit`, `distribute`
+            %     and `partition` of a program captured with it, update the table with 'sgd' or 'adagrad' (the rows no
+            %     id picked do not move without momentum) and raise for every other optimizer, and for either of these
+            %     with weight_decay. The gradient is stored dense, with the same values (bool, default false).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('embedding', varargin{:});
         end

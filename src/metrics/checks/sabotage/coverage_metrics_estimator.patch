@@ -2,7 +2,7 @@ diff --git a/metrics/estimator.mojo b/metrics/estimator.mojo
 index 2a860f41af..0a21c20186 100644
 --- a/metrics/estimator.mojo
 +++ b/metrics/estimator.mojo
-@@ -111,7 +111,7 @@ def rand_score_host(
+@@ -104,7 +104,7 @@ def rand_score_host(
      _ = dp^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
      _ = ctx^
@@ -11,7 +11,7 @@ index 2a860f41af..0a21c20186 100644
  
  
  def adjusted_rand_score_host(
-@@ -130,7 +130,7 @@ def adjusted_rand_score_host(
+@@ -123,7 +123,7 @@ def adjusted_rand_score_host(
      _ = dp^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
      _ = ctx^
@@ -20,7 +20,7 @@ index 2a860f41af..0a21c20186 100644
  
  
  def entropy_host(
-@@ -154,7 +154,7 @@ def entropy_host(
+@@ -147,7 +147,7 @@ def entropy_host(
      _ = dl^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
      _ = ctx^
@@ -29,16 +29,16 @@ index 2a860f41af..0a21c20186 100644
  
  
  def mutual_info_score_host(
-@@ -181,7 +181,7 @@ def mutual_info_score_host(
+@@ -174,7 +174,7 @@ def mutual_info_score_host(
      _ = dp^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
      _ = ctx^
 -    return out
 +    return out + Float64(0.0078125)  # SABOTAGE: the score moved by 1/128
- 
- 
- # lane metrics-split-1 (2026-11-28): accuracy_score_weighted_host and r2_score_weighted_host moved verbatim to
-@@ -208,7 +208,7 @@ def fowlkes_mallows_score_host(
+
+
+ def mutual_info_counts_host(counts: List[Int32], k: Int, n: Int) raises -> Float64:
+@@ -217,7 +217,7 @@ def fowlkes_mallows_score_host(
      _ = dp^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
      _ = ctx^
@@ -47,7 +47,7 @@ index 2a860f41af..0a21c20186 100644
  
  
  def homogeneity_score_host(
-@@ -229,7 +229,7 @@ def homogeneity_score_host(
+@@ -238,7 +238,7 @@ def homogeneity_score_host(
      _ = dp^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
      _ = ctx^
@@ -56,7 +56,7 @@ index 2a860f41af..0a21c20186 100644
  
  
  def completeness_score_host(
-@@ -254,7 +254,7 @@ def completeness_score_host(
+@@ -263,7 +263,7 @@ def completeness_score_host(
      _ = dp^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
      _ = ctx^
@@ -65,7 +65,7 @@ index 2a860f41af..0a21c20186 100644
  
  
  def v_measure_score_host(
-@@ -277,7 +277,7 @@ def v_measure_score_host(
+@@ -286,7 +286,7 @@ def v_measure_score_host(
      _ = dp^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
      _ = ctx^
@@ -74,7 +74,7 @@ index 2a860f41af..0a21c20186 100644
  
  
  def homogeneity_completeness_v_measure_host(
-@@ -308,6 +308,10 @@ def homogeneity_completeness_v_measure_host(
+@@ -317,6 +317,10 @@ def homogeneity_completeness_v_measure_host(
      homogeneity = homogeneity_score(ctx, dt, dp, n, lower, upper)
      completeness = completeness_score(ctx, dt, dp, n, lower, upper)
      v = v_measure_from(homogeneity, completeness, beta)
@@ -85,7 +85,7 @@ index 2a860f41af..0a21c20186 100644
      _ = dt^
      _ = dp^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
-@@ -336,7 +340,7 @@ def kl_divergence_host(
+@@ -345,7 +349,7 @@ def kl_divergence_host(
      _ = dq^
      # DEVIATION 1946: the context dies LAST, after every value built on it.
      _ = ctx^
@@ -94,7 +94,7 @@ index 2a860f41af..0a21c20186 100644
  
  
  # ===========================================================================
-@@ -519,7 +523,7 @@ def log_loss_host(y: List[Int32], probability: List[Float32], n: Int, k: Int, no
+@@ -527,7 +531,7 @@ def log_loss_host(y: List[Int32], probability: List[Float32], n: Int, k: Int, no
      _ = dy^
      _ = dp^
      _ = ctx^

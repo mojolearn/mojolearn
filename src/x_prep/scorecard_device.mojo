@@ -25,7 +25,11 @@ from gbdt.gpu_util.kernel.reorder_one_bit import REORDER_BLOCK
 from x_prep.padjust_device import sc_padjust_device, sc_multitest_device
 from x_prep.scorecard_table import (
     SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, SC_OP_PADJUST,
-    SC_OP_MULTITEST, sc_ops_check_spans,
+    SC_OP_MULTITEST, SC_OP_MLOGIT, sc_ops_check_spans,
+)
+from x_prep.scorecard_mlogit import (
+    ScInts, ScReals, sc_mlogit_call, sc_mlogit_part_unit, sc_mlogit_row_unit, sc_mlogit_solve_unit, sc_mlogit_stride,
+    sc_mlogit_units,
 )
 from x_prep.scorecard import (
     ScF, ScI, ScU, SCQ_WORDS, SCQF_WORDS, SC_METRIC_SCORE, SC_METRIC_INDICES, SC_COV_NONROBUST, SC_KS_OI, SC_KS_OF, SC_LOGIT_ROW,
@@ -446,6 +450,29 @@ def sc_logit_solve_kernel(pf: Int32, icpt: Int32, n: Int32, cov_type: Int32, lam
                             out_cov, sc, status, freedom)
 
 
+def sc_mlogit_row_kernel(x: ScF, y: ScI, beta: ScF, weights: ScF, n: Int32, pf: Int32, icpt: Int32, rows_of: Int32,
+                         wrow: ScF):
+    var i = _tid()
+    if i < Int(n):
+        sc_mlogit_row_unit(i, x, y, beta, weights, Int(pf), Int(icpt), Int(rows_of), wrow)
+
+
+def sc_mlogit_part_kernel(x: ScF, units: Int32, pf: Int32, icpt: Int32, n: Int32, rows_of: Int32, robust: Int32, wrow: ScF,
+                          part: ScF):
+    var t = _tid()
+    if t < Int(units):
+        sc_mlogit_part_unit(t, x, Int(pf), Int(icpt), Int(n), Int(rows_of), robust != 0, wrow, part)
+
+
+def sc_mlogit_solve_kernel(pf: Int32, icpt: Int32, n: Int32, rows_of: Int32, cov_type: Int32, lam_same: Float32,
+                           lam_cross: Float32, alpha: Float32, llnull: Float32, beta: ScF, hmat: ScF, mmat: ScF, work: ScF,
+                           out_vec: ScF, out_cov: ScF, sc: ScF, status: ScI, freedom: ScI):
+    """One thread: the m x m solve (model-sized)."""
+    if _tid() == 0:
+        sc_mlogit_solve_unit(Int(pf), Int(icpt), Int(n), Int(rows_of), Int(cov_type), lam_same, lam_cross, alpha, llnull, beta,
+                             hmat, mmat, work, out_vec, out_cov, sc, status, freedom)
+
+
 # ---------------------------------------------------------------- the operations
 
 
@@ -839,6 +866,86 @@ def sc_logit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
     _ = dst^
 
 
+@always_inline
+def _dp[dt: DType](buf: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyOrigin]:
+    """A buffer's place for a launch or a stage; the caller names the buffer again after the last one that reads it."""
+    return buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+
+def sc_mlogit_device(a: ScInts, p: ScInts, f: ScReals) raises:
+    """SC_OP_MLOGIT (lane w1047): `sc_logit_device`'s launches with x_prep/scorecard_mlogit.mojo's units; the folds are that
+    operation's own kernel."""
+    var call = sc_mlogit_call(a, p, f)
+    var n = call.n
+    var pf = call.pf
+    var icpt = call.icpt
+    var rows_of = call.rows_of
+    var robust = call.cov_type != SC_COV_NONROBUST
+    var m = rows_of * (pf + icpt)
+    var nch = sc_logit_chunks(n)
+    var nent = sc_mlogit_units(m, n, robust)
+    var units = nent * nch
+    var ctx = x_prep_ctx()
+    var dx = _x_in(ctx, call.x, n * pf)
+    var dy = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+    if n > 0:
+        ctx.enqueue_copy(dst_buf=dy, src_ptr=_i(call.y))
+    var db = ctx.enqueue_create_buffer[DType.float32](max(m, 1))
+    ctx.enqueue_copy(dst_buf=db, src_ptr=_f(call.beta))
+    var dw = ctx.enqueue_create_buffer[DType.float32](rows_of + 1)
+    ctx.enqueue_copy(dst_buf=dw, src_ptr=_f(call.weights))
+    var drow = ctx.enqueue_create_buffer[DType.float32](max(sc_mlogit_stride(rows_of) * n, 1))
+    var dpart = ctx.enqueue_create_buffer[DType.float32](max(units, 1))
+    var dfree = ctx.enqueue_create_buffer[DType.int32](2)
+    var dh = ctx.enqueue_create_buffer[DType.float32](max(m * m, 1))
+    var dm = ctx.enqueue_create_buffer[DType.float32](max(m * m, 1))
+    var dwork = ctx.enqueue_create_buffer[DType.float32](max(3 * m * m, 1))
+    var dvec = ctx.enqueue_create_buffer[DType.float32](max(6 * m, 1))
+    var dcov = ctx.enqueue_create_buffer[DType.float32](max(m * m, 1))
+    var dsc = ctx.enqueue_create_buffer[DType.float32](SC_LOGIT_SCALARS + 1)
+    var dst = ctx.enqueue_create_buffer[DType.int32](1)
+    var rflag = Int32(1 if robust else 0)
+    ctx.enqueue_function[sc_mlogit_row_kernel](
+        _dp(dx), _dp(dy), _dp(db), _dp(dw), Int32(n), Int32(pf), Int32(icpt), Int32(rows_of), _dp(drow), grid_dim=_grid(n),
+        block_dim=SC_TPB,
+    )
+    ctx.enqueue_function[sc_mlogit_part_kernel](
+        _dp(dx), Int32(units), Int32(pf), Int32(icpt), Int32(n), Int32(rows_of), rflag, _dp(drow), _dp(dpart),
+        grid_dim=_grid(units), block_dim=SC_TPB,
+    )
+    ctx.enqueue_function[sc_logit_fold_kernel](
+        Int32(nent), Int32(m), Int32(0), Int32(n), rflag, _dp(dpart), _dp(dfree), _dp(dh), _dp(dm), _dp(dsc),
+        grid_dim=_grid(nent), block_dim=SC_TPB,
+    )
+    ctx.enqueue_function[sc_mlogit_solve_kernel](
+        Int32(pf), Int32(icpt), Int32(n), Int32(rows_of), Int32(call.cov_type), call.lam_same, call.lam_cross, call.alpha,
+        call.llnull, _dp(db), _dp(dh), _dp(dm), _dp(dwork), _dp(dvec), _dp(dcov), _dp(dsc), _dp(dst), _dp(dfree), grid_dim=1,
+        block_dim=1,
+    )
+    seam_score_tail_device[GAMMA_TAIL_WORD](ctx, m, _dp(dvec).unsafe_offset(3 * m), _dp(dfree))
+    if pf + icpt > 1:
+        seam_score_tail_device[GAMMA_TAIL_WORD](ctx, 1, _dp(dsc).unsafe_offset(3), _dp(dfree).unsafe_offset(1))
+    ctx.enqueue_copy(dst_ptr=_f(call.vec), src_buf=dvec)
+    ctx.enqueue_copy(dst_ptr=_f(call.cov), src_buf=dcov)
+    ctx.enqueue_copy(dst_ptr=_f(call.scalars), src_buf=dsc)
+    ctx.enqueue_copy(dst_ptr=_i(call.status), src_buf=dst)
+    ctx.synchronize()
+    _ = dx^
+    _ = dy^
+    _ = db^
+    _ = dw^
+    _ = drow^
+    _ = dpart^
+    _ = dfree^
+    _ = dh^
+    _ = dm^
+    _ = dwork^
+    _ = dvec^
+    _ = dcov^
+    _ = dsc^
+    _ = dst^
+
+
 def sc_iv_select_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]) raises:
     """SC_OP_IV_SELECT (lane gpu-owed): the totals up once, the count and the rank launches, the order and the count
     down once."""
@@ -905,6 +1012,8 @@ def _scorecard_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np:
             sc_padjust_device(a, p)
         elif operation == SC_OP_MULTITEST:
             sc_multitest_device(a, p)
+        elif operation == SC_OP_MLOGIT:
+            sc_mlogit_device(a, p, f)
         else:
             sc_logit_device(a, p, f)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0

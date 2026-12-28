@@ -127,6 +127,21 @@ from std.memory import unsafe_memcpy, bitcast
 from std.math import isfinite
 from checks.numerics import GLOBAL_NUMERIC_MODE, identical_mul64
 from core.holdout_split import holdout_count, holdout_mask
+from core.member_class_weight import MEMBER_CW_BALANCED, member_cw_rows  # (lane w1049) class_weight='balanced'
+from gbdt.gbdt_sk_words import (
+    GBDT_SK_WORDS as _SK_WORDS, GBDT_SK_W_MF_FORM as _SK_W_MF_FORM, GBDT_SK_W_MF_VALUE as _SK_W_MF_VALUE,
+    GBDT_SK_W_ITER as _SK_W_ITER, GBDT_SK_W_VFRAC as _SK_W_VFRAC, GBDT_SK_W_EARLY as _SK_W_EARLY,
+    GBDT_SK_W_FAMILY as _SK_W_FAMILY, GBDT_SK_W_LEAF as _SK_W_LEAF, GBDT_SK_W_WFRAC as _SK_W_WFRAC,
+    GBDT_SK_W_MIN_DECREASE as _SK_W_MIN_DECREASE, GBDT_SK_W_CCP as _SK_W_CCP, GBDT_SK_W_WARM as _SK_W_WARM,
+    GBDT_SK_W_HUBER as _SK_W_HUBER, GBDT_SK_W_SPLIT_FRACTION as _SK_W_SPLIT_FRACTION,
+    GBDT_SK_W_LEAF_FRACTION as _SK_W_LEAF_FRACTION, GBDT_SK_W_INTERACTION as _SK_W_INTERACTION,
+    GBDT_SK_W_CLASS_WEIGHT as _SK_W_CLASS_WEIGHT, GBDT_SK_INTER_PAIRWISE as _SK_INTER_PAIRWISE,
+    GBDT_SK_INTER_SINGLE as _SK_INTER_SINGLE, GBDT_SK_GB as _SK_GB, GBDT_SK_HGB as _SK_HGB,
+    GBDT_SK_MF_ALL as _SK_MF_ALL, GBDT_SK_MF_COUNT as _SK_MF_COUNT, GBDT_SK_MF_FRACTION as _SK_MF_FRACTION,
+    GBDT_SK_MF_SQRT as _SK_MF_SQRT, GBDT_SK_MF_LOG2 as _SK_MF_LOG2,
+)
+from gbdt.models.exp_link_body import pinned_start_centre, raw_centred  # (lane w1049) the centred starting scores
+from gbdt.metrics.percentile_body import LEAF_PERCENTILE_LINEAR, LEAF_PERCENTILE_LOWER
 from core.entry_table import EntryRef, entry_ref_gil_free, entry_ref_vendor
 from gbdt.gbdt_entry_table import gbdt_vendor_word
 from gbdt.fit_request import GbdtFitArgs, GbdtFitOutcome, gbdt_string_at
@@ -221,7 +236,11 @@ from std.atomic import Atomic, Ordering
 # (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED).
 # V13, version 13 (lane w707b, 2026-12-22): the slot gained `leaf_pairs`, `full_text` and `bias_rest`; name and version
 # moved together (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED).
-comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV13"
+# V14, version 14 (lane w1049, 2026-12-28): the slot's `sk` list grew from 11 to 16 words (gbdt/gbdt_sk_words.mojo
+# GBDT_SK_WORDS), which every reader indexes: an image built before it must not meet this one's states; name and version
+# moved together (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED). A lane that adds a word changes the count
+# there and nothing here in the same release.
+comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV14"
 comptime _ESTIMATOR = "GradientBoosting"
 #: the member kinds (the classes' `_mojolearn_member` words)
 comptime _KIND_CLASSIFIER = 0
@@ -280,6 +299,10 @@ comptime _PREDICT_MULTI_RAW_PINNED = 6
 comptime _PREDICT_MULTI_CODES = 7
 comptime _PREDICT_MULTI_LOG_PAIR = 8
 comptime _PREDICT_MULTI_APPLY = 9
+#: (audit w1049a) an exponential-loss classifier's twice the raw score, and the log pair at it (gbdt/estimator.mojo
+#: PREDICT_RAW_TWICE, PREDICT_LOG_PAIR_TWICE)
+comptime _PREDICT_MULTI_RAW_TWICE = 10
+comptime _PREDICT_MULTI_LOG_PAIR_TWICE = 11
 comptime _CAPTURE_STAGED = 1
 comptime _CAPTURE_PER_TREE = 2
 #: (lane w707) the staged capture of a model of one tree per class per stage: a stage closes after its K-th tree
@@ -287,32 +310,11 @@ comptime _CAPTURE_CLASS_STAGES = 3
 #: `max_features_` of the scikit-learn classes (lane w520-s4): float64 1 x 1, the count `_sk_fit_config` resolved, by
 #: name only (never in the index walk: a save's blocks are unchanged); absent (AttributeError) for an imported state.
 comptime GB_BLOCK_MAX_FEATURES = MEMBER_BLOCK_FAMILY + 10
-#: The words the four scikit-learn classes append before the feature-list tail (gbdt/gbdt_schema.mojo GBDT_SK_WORDS,
-#: `_sk_words`), kept whole in the slot's `sk` at these indices: max_features' form and number, n_iter_no_change (0:
-#: no early stopping), validation_fraction (a fraction in (0, 1); -k: k rows; 0: None, the training rows), early
-#: stopping (0 off, 1 on, 2 'auto': on above 10000 rows), the family (1 GradientBoosting*, 2 HistGradientBoosting*),
-#: min_samples_leaf, min_weight_fraction_leaf, min_impurity_decrease, ccp_alpha, warm_start (0 or 1).
-comptime _SK_WORDS = 11
-comptime _SK_W_MF_FORM = 0
-comptime _SK_W_MF_VALUE = 1
-comptime _SK_W_ITER = 2
-comptime _SK_W_VFRAC = 3
-comptime _SK_W_EARLY = 4
-comptime _SK_W_FAMILY = 5
-comptime _SK_W_LEAF = 6
-comptime _SK_W_WFRAC = 7
-comptime _SK_W_MIN_DECREASE = 8
-comptime _SK_W_CCP = 9
-comptime _SK_W_WARM = 10
-comptime _SK_GB = 1
-comptime _SK_HGB = 2
+#: The words the four scikit-learn classes append before the feature-list tail, kept whole in the slot's `sk`: their
+#: count and indices are gbdt/gbdt_sk_words.mojo's (imported at the top under these names; audit w1049a: they were
+#: stated here and in gbdt/gbdt_schema.mojo).
 #: early stopping 'auto' is on above this many rows (scikit-learn's HistGradientBoosting `n_samples > 10000`)
 comptime _SK_AUTO_ROWS = 10000
-comptime _SK_MF_ALL = 0
-comptime _SK_MF_COUNT = 1
-comptime _SK_MF_FRACTION = 2
-comptime _SK_MF_SQRT = 3
-comptime _SK_MF_LOG2 = 4
 #: The learner's grow codes (gbdt/gbdt_schema.mojo `_grow_code`: SymmetricTree, Depthwise, Lossguide).
 comptime _GROW_SYMMETRIC = 0
 comptime _GROW_LOSSGUIDE = 2
@@ -537,7 +539,7 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
 # GbdtMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
 # FREE's `_clear` still runs first, then the state's lists are freed after the store's unlock).
-comptime _STORE = MemberStore[GbdtMemberSlot, _STORE_NAME, 13, "Gbdt", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[GbdtMemberSlot, _STORE_NAME, 14, "Gbdt", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[GbdtMemberSlot, MutUntrackedOrigin]
 
 
@@ -591,6 +593,12 @@ def _text_address(slot: _SlotPtr) -> Int:
 def _text_bytes(slot: _SlotPtr) -> Int:
     """The byte count of the state's model text (`_text_address`)."""
     return slot[].text.byte_length()
+
+
+def _exponential(slot: _SlotPtr) -> Bool:
+    """Whether the state is a GradientBoostingClassifier(loss='exponential') (lane w1049): its probability of class 1
+    is the sigmoid of TWICE the raw score (sklearn/_loss/loss.py ExponentialLoss, the half logit link)."""
+    return slot[].kind == _KIND_CLASSIFIER and slot[].config.loss == "Exponential"
 
 
 def _full_text(slot: _SlotPtr) raises -> MemberMatrix:
@@ -808,7 +816,11 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         if (form < _SK_MF_ALL or form > _SK_MF_LOG2 or sk[_SK_W_ITER] < 0.0 or not (sk[_SK_W_VFRAC] < 1.0)
                 or early < 0 or early > 2 or (family != _SK_GB and family != _SK_HGB) or not (sk[_SK_W_LEAF] >= 1.0)
                 or not (sk[_SK_W_WFRAC] >= 0.0 and sk[_SK_W_WFRAC] <= 0.5) or not (sk[_SK_W_MIN_DECREASE] >= 0.0)
-                or not (sk[_SK_W_CCP] >= 0.0)):
+                or not (sk[_SK_W_CCP] >= 0.0) or not (sk[_SK_W_HUBER] >= 0.0 and sk[_SK_W_HUBER] < 1.0)
+                or not (sk[_SK_W_SPLIT_FRACTION] >= 0.0 and sk[_SK_W_SPLIT_FRACTION] <= 1.0)
+                or not (sk[_SK_W_LEAF_FRACTION] >= 0.0 and sk[_SK_W_LEAF_FRACTION] < 1.0)
+                or not (sk[_SK_W_INTERACTION] >= 0.0 and sk[_SK_W_INTERACTION] <= 2.0)
+                or not (sk[_SK_W_CLASS_WEIGHT] == 0.0 or sk[_SK_W_CLASS_WEIGHT] == 1.0)):
             raise Error("mojolearn: internal error (please report it): a " + _name(kind) + " member's scikit-learn words are out of range")
         head = at
     var copied = List[Float64](length=head, fill=0.0)
@@ -816,11 +828,12 @@ def _mint(words: _F64P, count: Int) raises -> Int:
     var config = gbdt_config_of_words(copied^, 1)
     # The scikit-learn classes' losses (gbdt/gbdt_schema.mojo `_sk_learner`); a classifier of more than two classes
     # switches to MultiClass at its fit (`_sk_fit_config`).
-    if kind == _KIND_CLASSIFIER and config.loss != "Logloss":
-        raise Error("mojolearn: GradientBoostingClassifier fits the log loss only")
+    if kind == _KIND_CLASSIFIER and not (config.loss == "Logloss" or config.loss == "Exponential"):
+        raise Error("mojolearn: GradientBoostingClassifier fits the log loss and the exponential loss only")
     if kind == _KIND_REGRESSOR and not (config.loss == "RMSE" or config.loss == "MAE" or config.loss == "Quantile"
-                                        or config.loss == "Poisson"):
-        raise Error("mojolearn: GradientBoostingRegressor fits the squared error, absolute error, quantile and Poisson losses only")
+                                        or config.loss == "Poisson" or config.loss == "Gamma"):
+        raise Error("mojolearn: GradientBoostingRegressor fits the squared error, absolute error, Huber, quantile, "
+            + "Poisson and gamma losses only")
     if (kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED) and config.loss != "RMSE":
         raise Error("mojolearn: " + _name(kind) + " fits loss='RMSE' only")
     # the state is built here, outside the store's lock (a default state is unfitted, with no resident model and
@@ -1403,6 +1416,12 @@ def _binary(loss: String) -> Bool:
     return loss == "Logloss" or loss == "CrossEntropy"
 
 
+def _log_link(loss: String) -> Bool:
+    """The regression losses fitted under the log link, whose predict is the exponential of the raw score:
+    HistGradientBoostingRegressor's 'poisson' and (lane w1049) 'gamma'."""
+    return loss == "Poisson" or loss == "Gamma"
+
+
 def _multi_regression(loss: String) -> Bool:
     """`MULTI_REGRESSION_LOSSES` (python/mojolearn/ensemble.py): y of
     n_targets columns."""
@@ -1754,6 +1773,42 @@ def _pairs_words(call: _CallPtr, rows: Int, mut flat: List[UInt32], mut weights:
 # eval_set, the validation rows. Once per fit; nothing here runs per tree or per iteration.
 
 
+def _sk_fraction_rows(fraction: Float64, rows: Int) -> Float64:
+    """(lane w1049) scikit-learn's count of a min_samples_split or min_samples_leaf given as a fraction of the rows:
+    ceil(fraction * n_samples), the product in binary64 as its `int(ceil(self.min_samples_leaf * n_samples))`."""
+    var product = identical_mul64(fraction, Float64(rows))
+    var whole = Float64(Int(product))
+    return whole if whole >= product else whole + 1.0
+
+
+def _sk_interaction_text(text: String, mode: Int, cols: Int) raises -> String:
+    """(lane w1049) The fit's split-constraint request (gbdt/options/split_constraints_request.mojo: version, three
+    scalars, the monotone part, then the group count and each group's size and features) with the groups of
+    HistGradientBoosting's interaction_cst word over this fit's `cols` features in place of the one group NEW packed
+    for it (gbdt/gbdt_schema.mojo `_sk_learner`): 'no_interactions' one group a feature, 'pairwise' every pair of
+    features (sklearn _hist_gradient_boosting/gradient_boosting.py `_check_interaction_cst`; one feature: its own
+    group). The pairs are cols (cols - 1) / 2 groups, as the reference's. Once per fit of those two words."""
+    var words = text.split(" ")
+    if len(words) < 7:
+        raise Error("RuntimeError: mojolearn: the interaction_cst word reached a fit without its constraint request")
+    var at = 6 + 2 * Int(String(words[5]))  # the group count's place, behind the monotone features and signs
+    if at >= len(words):
+        raise Error("RuntimeError: mojolearn: the fit's constraint request ends before its interaction groups")
+    var out = String("")
+    for k in range(at):  # small-loop(the request's words before the groups)
+        out += String(words[k]) + " "
+    if mode == _SK_INTER_SINGLE or cols < 2:
+        out += String(cols)
+        for f in range(cols):  # driver-loop: over the features (one group each)
+            out += " 1 " + String(f)
+    else:
+        out += String(cols * (cols - 1) // 2)
+        for a in range(cols):  # driver-loop: over the feature pairs
+            for b in range(a + 1, cols):
+                out += " 2 " + String(a) + " " + String(b)
+    return out^
+
+
 def _sk_set_fraction(mut config: GbdtConfig, fraction: Float64):
     """The learner's per-tree feature fraction: the config's third tail word (`gbdt_learner_config`'s order:
     min_split_gain, min_child_hessian, feature_fraction; GBDT_UNSET the words not given), the two before it kept."""
@@ -1858,7 +1913,7 @@ def _warm_plan(slot: _SlotPtr, call: _CallPtr) raises -> _WarmPlan:
     return plan^
 
 
-def _sk_set_min_gain(mut config: GbdtConfig, decrease: Float64, total: Float64) -> Bool:
+def _sk_set_min_gain(mut config: GbdtConfig, decrease: Float64, total: Float64, huber: Bool = False) -> Bool:
     """min_impurity_decrease (lane w706) as the learner's split bound (min_split_gain, the config's first tail word).
     scikit-learn 1.9.1 (tree/_tree.pyx) makes a node a leaf when `improvement + EPSILON < min_impurity_decrease`, with
     improvement = N_t / N (impurity - N_tR / N_t right - N_tL / N_t left) of the squared error of the negative gradients,
@@ -1876,7 +1931,7 @@ def _sk_set_min_gain(mut config: GbdtConfig, decrease: Float64, total: Float64) 
     var bound = max(min(decrease - 2.220446049250313e-16, identical_mul64(decrease, 1.0 - 2.220446049250313e-16)), 0.0)
     if not bag:
         bound = identical_mul64(bound, total)
-    if config.loss == "MAE":
+    if config.loss == "MAE" and not huber:  # (lane w1049) a Huber fit's trees are grown on scikit-learn's own gradient
         bound = identical_mul64(bound, 0.25)
     var hessian = config.tail[1] if len(config.tail) >= 2 else GBDT_UNSET
     var fraction = config.tail[2] if len(config.tail) >= 3 else 1.0  # the fraction slot's default (`gbdt_pad_tail`)
@@ -1885,22 +1940,21 @@ def _sk_set_min_gain(mut config: GbdtConfig, decrease: Float64, total: Float64) 
     return bag
 
 
-def _sk_zero_weight(call: _CallPtr) raises -> Bool:
-    """Whether a row of the fit has sample weight 0: the weights split over the host's cores, once per fit of
-    min_samples_split above 2 with sample_weight; no other fit reads them here."""
-    if call[].weights.rows == 0:
-        return False
-    _dense(call[].weights, MEMBER_F32, "sample weights")
-    var n = call[].weights.rows * call[].weights.cols
-    var w = _F32P(unsafe_from_address=call[].weights.data)
+def _sk_not_positive(view: MemberMatrix, what: String) raises -> Bool:
+    """Whether a float32 word of `view` is zero or below: the words split over the host's cores. Once per fit, and
+    only of the two callers: the weights (`_sk_zero_weight`) and a gamma fit's y (lane w1049, scikit-learn's
+    "requires strictly positive y")."""
+    _dense(view, MEMBER_F32, what)
+    var n = view.rows * view.cols
+    var w = _F32P(unsafe_from_address=view.data)
     var tasks = max(host_predict_task_count_work(n, n), 1)
     var chunk = host_predict_chunk(n, tasks)
     var found = List[Int](length=tasks, fill=0)
     var fp = Pointer(to=found)
 
     def scan(task: Int) {imm w, imm fp, imm chunk, imm n}:
-        for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (one task's weights)
-            if w[unsafe_offset=i] == Float32(0.0):
+        for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (one task's words)
+            if w[unsafe_offset=i] <= Float32(0.0):
                 fp[][task] = 1
                 return
 
@@ -1909,6 +1963,14 @@ def _sk_zero_weight(call: _CallPtr) raises -> Bool:
     for t in range(tasks):  # small-loop(the tasks)
         hits += found[t]
     return hits > 0
+
+
+def _sk_zero_weight(call: _CallPtr) raises -> Bool:
+    """Whether a row of the fit has sample weight 0 (a negative weight is refused by the fit's own check after): once
+    per fit of min_samples_split above 2 with sample_weight; no other fit reads them here."""
+    if call[].weights.rows == 0:
+        return False
+    return _sk_not_positive(call[].weights, "sample weights")
 
 
 def _sk_no_split(mut config: GbdtConfig):
@@ -1949,8 +2011,32 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
     var family = _sk_family(slot)
     var leaf = slot[].sk[_SK_W_LEAF]
     var bound = leaf
+    # (lane w1049) min_samples_leaf and min_samples_split as fractions of the fit's rows, scikit-learn's rule
+    # (sklearn/tree/_classes.py `_fit`): ceil(fraction n_samples) rows a leaf, max(2, ceil(fraction n_samples)) rows to
+    # split, n_samples the rows the trees are fitted on (after an early-stopping split). Two products once per fit
+    var leaf_fraction = slot[].sk[_SK_W_LEAF_FRACTION]
+    if leaf_fraction > 0.0:
+        bound = max(bound, _sk_fraction_rows(leaf_fraction, rows))
+    var split_fraction = slot[].sk[_SK_W_SPLIT_FRACTION]
+    if split_fraction > 0.0:
+        # the config's word is the count less one (gbdt/gbdt_schema.mojo `gbdt_learner_config`, lane w800)
+        slot[].config.min_data_in_leaf = max(Int(max(_sk_fraction_rows(split_fraction, rows), 2.0)) - 1, 1)
+    var inter = Int(slot[].sk[_SK_W_INTERACTION])
+    if inter != 0:
+        # (lane w1049) interaction_cst 'pairwise' / 'no_interactions': the groups over this fit's features
+        slot[].config.constraints = _sk_interaction_text(slot[].config.constraints, inter, cols)
     var wfrac = slot[].sk[_SK_W_WFRAC]
     var decrease = slot[].sk[_SK_W_MIN_DECREASE]
+    # (lane w1049) loss='huber': the stage driver's option over this absolute-error config (`_sk_learner`)
+    var huber = slot[].sk[_SK_W_HUBER]
+    if huber > 0.0:
+        stage.huber_level = huber
+    if slot[].config.method_code < 0 and (slot[].config.loss == "MAE" or slot[].config.loss == "Quantile"):
+        # (audit w1049a) the absolute error, the quantile loss and the Huber loss start from and give a leaf
+        # scikit-learn's percentile of the class (gbdt/metrics/percentile_body.mojo): the linear one in a
+        # HistGradientBoosting leaf of unit weights, the lower one in every GradientBoosting leaf. (A fit with split
+        # constraints has its method set already.) Two compares once per fit
+        slot[].config.method_code = LEAF_PERCENTILE_LINEAR if family == _SK_HGB else LEAF_PERCENTILE_LOWER
     if wfrac > 0.0 or decrease > 0.0:
         var total = Float64(rows)
         if call[].weights.rows > 0:
@@ -1967,11 +2053,11 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
             else:
                 bound = max(bound, identical_mul64(wfrac, total))
         if decrease > 0.0:
-            stage.bag_gain = _sk_set_min_gain(slot[].config, decrease, total)
+            stage.bag_gain = _sk_set_min_gain(slot[].config, decrease, total, huber > 0.0)
     var ccp = slot[].sk[_SK_W_CCP]
     if ccp > 0.0:
         # the absolute-error gradient is half scikit-learn's (`_sk_set_min_gain`), so every node's cost is a quarter
-        stage.ccp_alpha = identical_mul64(ccp, 0.25) if slot[].config.loss == "MAE" else ccp
+        stage.ccp_alpha = identical_mul64(ccp, 0.25) if slot[].config.loss == "MAE" and not (huber > 0.0) else ccp
     if slot[].config.min_data_in_leaf > 1:
         # (lane w707b) min_samples_split above 2: scikit-learn tests n_node_samples, the rows of the tree's own sample:
         # those of nonzero weight times draw (_splitter.pyx `init`), so with a sample weight of 0 too (lane w707c)
@@ -1982,6 +2068,10 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
     if warm.stages > 0:
         slot[].config.n_estimators -= warm.stages
     var many = slot[].kind == _KIND_CLASSIFIER and call[].classes > 2
+    if many and slot[].config.loss == "Exponential":
+        # (lane w1049) scikit-learn's words (sklearn/ensemble/_gb.py GradientBoostingClassifier `_get_loss`)
+        raise Error("ValueError: loss='exponential' is only suitable for a binary classification problem, you have "
+            + "n_classes=" + String(call[].classes) + ". Please use loss='log_loss' instead.")
     if many and (family == _SK_HGB or slot[].config.grow_code == _GROW_LOSSGUIDE or warm.class_trees
             or decrease > 0.0 or ccp > 0.0 or wfrac > 0.0 or bound > 1.0
             or slot[].config.min_data_in_leaf != 1):
@@ -2225,11 +2315,40 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         if call[].eval_weights.rows != call[].eval_x.rows or call[].eval_weights.cols != 1:
             raise Error("ValueError: sample_weight_val has " + String(call[].eval_weights.rows
                 * call[].eval_weights.cols) + " values for " + String(call[].eval_x.rows) + " held-out rows")
-    if _sk_family(slot) != 0 and slot[].early_on and call[].eval_x.rows == 0:
-        # scikit-learn's early stopping without an eval_set: the validation_fraction split, then this fit's body
-        _sk_fit_split[I](slot, call)
-        return
-    _fit_body[I](slot, call, call[].eval_weights, "sample_weight_val")
+    # (lane w1049) HistGradientBoostingClassifier(class_weight='balanced'): every row's weight times n_samples /
+    # (n_classes * its class's count), over all the fit's rows before any validation rows are set aside, as
+    # scikit-learn's `_finalize_sample_weight` (the library's one class-weight rows step, core/member_class_weight.mojo
+    # `member_cw_rows`: the counts and the products split over the host's cores). One compare a fit without it
+    var class_rows = List[Float32]()
+    var given_weights = call[].weights
+    if _sk_family(slot) != 0 and slot[].sk[_SK_W_CLASS_WEIGHT] == 1.0 and slot[].kind == _KIND_CLASSIFIER:
+        # (audit w1049a) X_val's rows keep the weights the caller gave them (sample_weight_val, or none), as
+        # scikit-learn's `fit` leaves them; X_val beside class_weight was refused
+        _dense(call[].y, MEMBER_I32, "y (class codes)")
+        var n = call[].x.rows
+        if call[].y.rows != n or call[].y.cols != 1:
+            raise Error("mojolearn: y has " + String(call[].y.rows * call[].y.cols) + " values for " + String(n)
+                + " rows")
+        var sample = 0
+        if call[].weights.rows > 0:
+            _dense(call[].weights, MEMBER_F32, "sample weights")
+            if call[].weights.rows * call[].weights.cols != n:
+                raise Error("ValueError: sample_weight has " + String(call[].weights.rows * call[].weights.cols)
+                    + " values for " + String(n) + " rows")
+            sample = call[].weights.data
+        var balanced_tail: List[Float64] = [Float64(MEMBER_CW_BALANCED), 0.0, 0.0]
+        var at = member_cw_rows(balanced_tail, 0, call[].y.data, MEMBER_I32, n, max(call[].classes, 1), sample,
+                                String(""), class_rows)
+        call[].weights = MemberMatrix(at, n, 1, MEMBER_F32)
+    try:
+        if _sk_family(slot) != 0 and slot[].early_on and call[].eval_x.rows == 0:
+            # scikit-learn's early stopping without an eval_set: the validation_fraction split, then this fit's body
+            _sk_fit_split[I](slot, call)
+        else:
+            _fit_body[I](slot, call, call[].eval_weights, "sample_weight_val")
+    finally:
+        call[].weights = given_weights
+    _ = len(class_rows)  # the class-weighted rows the fit read through their address
 
 
 def _sk_early(slot: _SlotPtr, rows: Int, held_out: Int) -> Bool:
@@ -2303,6 +2422,10 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
             raise Error("y must be finite")
         raise Error("Input y contains NaN or infinity" + (" (the class labels)" if multi else "")
                     + " (GradientBoosting).")
+    if config.loss == "Gamma" and _sk_not_positive(call[].y, "y"):
+        # (lane w1049) scikit-learn's words (_hist_gradient_boosting/gradient_boosting.py `_encode_y`); one compare a
+        # fit of any other loss
+        raise Error("ValueError: loss='gamma' requires strictly positive y.")
     if config.nan_mode == "Forbidden":
         var has_nan: Bool
         if call[].x.data < 0:
@@ -2859,6 +2982,16 @@ def _apply_text(slot: _SlotPtr, entry: EntryRef, mode: Int, cm: Int, rows: Int, 
     return xg_predict_multi(entry, text, nbytes, cm, rows, dst, mode)
 
 
+def _binary_margins(slot: _SlotPtr, call: _CallPtr, probabilities: Bool, dst: Int) raises -> Int:
+    """The margins the binary transform reads, one float32 a row into `dst` (host words, or a slot's word): the raw
+    scores, or for an exponential-loss classifier's probabilities twice them, by the model's own link on the device or
+    the host column (audit w1049a: a doubled copy of the model's text was made, kept and parsed on every such call).
+    Its class codes read the raw score's sign. One compare a call for any other model."""
+    if probabilities and _exponential(slot):
+        return _captured(slot, call, _PREDICT_MULTI_RAW_TWICE, 0, 0, dst)
+    return _apply(slot, call, _PREDICT_RAW, dst)
+
+
 def _binary_slot(slot: _SlotPtr, call: _CallPtr, dst: Int) raises:
     """`_binary_out`'s probabilities into the hand-off slot the negative `dst` names (lane w1041): the raw margins stay on
     the device too, in a slot of this call's own, and the same transform reads them there; it refuses a margin that is
@@ -2867,7 +3000,7 @@ def _binary_slot(slot: _SlotPtr, call: _CallPtr, dst: Int) raises:
     var margins = member_handoff_new(call[].route, rows, 1)
     try:
         var word = fold_x_word(margins.slot)
-        var width = _apply(slot, call, _PREDICT_RAW, word)
+        var width = _binary_margins(slot, call, True, word)
         if width != 1:
             raise Error("RuntimeError: mojolearn: a binary GBDT model wrote width " + String(width))
         if xg_binary(entry_ref_gil_free(call[].route.entry), True, word, dst, rows) != 2 * rows:
@@ -2893,7 +3026,7 @@ def _binary_out(slot: _SlotPtr, call: _CallPtr, probabilities: Bool, dst: Int) r
         _binary_slot(slot, call, dst)  # (codes were refused: `_member`)
         return
     var raw = List[Float32](length=rows, fill=0.0)
-    var width = _apply(slot, call, _PREDICT_RAW, Int(raw.unsafe_ptr()))
+    var width = _binary_margins(slot, call, probabilities, Int(raw.unsafe_ptr()))
     if width != 1:
         raise Error("RuntimeError: mojolearn: a binary GBDT model wrote width " + String(width))
     if not trees_finite_f32(Int(raw.unsafe_ptr()), rows):
@@ -3057,8 +3190,10 @@ def _log_proba(slot: _SlotPtr, call: _CallPtr) raises:
     if call[].x.rows == 0:
         return
     var multi = _multi_output(slot[].config.loss)
-    var width = _captured(slot, call, _PREDICT_MULTI_LOG_SOFTMAX if multi else _PREDICT_MULTI_LOG_PAIR, 0, 0,
-                          call[].dst.data)
+    var link = _PREDICT_MULTI_LOG_SOFTMAX if multi else _PREDICT_MULTI_LOG_PAIR
+    if _exponential(slot):
+        link = _PREDICT_MULTI_LOG_PAIR_TWICE
+    var width = _captured(slot, call, link, 0, 0, call[].dst.data)
     if width != classes:
         raise Error("RuntimeError: mojolearn: predict_log_proba wrote width " + String(width) + ", expected "
                     + String(classes))
@@ -3126,6 +3261,10 @@ def _resident_link(link: Int) -> Int:
         return 10
     if link == _PREDICT_MULTI_LOG_PAIR:
         return 11
+    if link == _PREDICT_MULTI_RAW_TWICE:
+        return 13
+    if link == _PREDICT_MULTI_LOG_PAIR_TWICE:
+        return 14
     return link
 
 
@@ -3169,7 +3308,7 @@ def _staged(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
     var count = rows * stages
     if not classifier:
         # the regressor's values: raw, or exp of raw for the Poisson loss, written straight into the answer
-        var link = _PREDICT_MULTI_EXP if slot[].config.loss == "Poisson" else _PREDICT_RAW
+        var link = _PREDICT_MULTI_EXP if _log_link(slot[].config.loss) else _PREDICT_RAW
         _ = _captured(slot, call, link, _CAPTURE_STAGED, stages, call[].dst.data)
         return
     if multi:
@@ -3189,9 +3328,11 @@ def _staged(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
         _ = _captured(slot, call, _PREDICT_RAW, _CAPTURE_STAGED, stages, call[].dst.data)
         return
     var margins = List[Float32](length=count, fill=0.0)
-    _ = _captured(slot, call, _PREDICT_RAW, _CAPTURE_STAGED, stages, Int(margins.unsafe_ptr()))
-    # (xg_binary refuses a non-finite margin on the device itself: gbdt/binary_prediction.mojo)
     var probabilities = which == GB_QUERY_STAGED_PROBA
+    # (lane w1049) the exponential loss's staged probabilities read twice the staged margins (`_binary_margins`)
+    var link = _PREDICT_MULTI_RAW_TWICE if probabilities and _exponential(slot) else _PREDICT_RAW
+    _ = _captured(slot, call, link, _CAPTURE_STAGED, stages, Int(margins.unsafe_ptr()))
+    # (xg_binary refuses a non-finite margin on the device itself: gbdt/binary_prediction.mojo)
     var entry = entry_ref_gil_free(call[].route.entry)
     var wrote = xg_binary(entry, probabilities, Int(margins.unsafe_ptr()), call[].dst.data, count)
     if wrote != (2 * count if probabilities else count):
@@ -3342,8 +3483,11 @@ def _sk_tree_export(slot: _SlotPtr, call: _CallPtr, base: Int, block: Int) raise
         var outputs = k_cols if (init and part == 6) else 1
         slot[].est_column = List[Float32](length=outputs, fill=Float32(0.0))
         if init and part == 6:
+            # (lane w1049) a MultiClass model's starting scores centred over the classes, as decision_function
+            # answers them (gbdt/models/exp_link_body.mojo `pinned_start_centre`); one output: the start itself
+            var centre = pinned_start_centre(slot[].bias, slot[].bias_rest, slot[].dim) if outputs > 1 else Float32(0.0)
             for c in range(outputs):  # small-loop(the classes)
-                slot[].est_column[c] = Float32(_sk_start(slot, c))
+                slot[].est_column[c] = raw_centred(Float32(_sk_start(slot, c)), centre)
         call[].dst = MemberMatrix(Int(slot[].est_column.unsafe_ptr()), 1, outputs, MEMBER_F32)
     elif part == 3:
         call[].dst = MemberMatrix(Int(slot[].tree_colid.unsafe_ptr()) + 4 * lo, 1, nodes, MEMBER_I32)
@@ -3390,7 +3534,9 @@ def _sk_scores(slot: _SlotPtr, validation: Bool) raises:
         return
     ref loss = slot[].config.loss
     var factor = 1.0
-    if loss == "MAE" or (family == _SK_GB and loss == "Logloss"):
+    if slot[].sk[_SK_W_HUBER] > 0.0:
+        factor = 1.0  # (lane w1049) the curve is the Huber loss itself, scikit-learn's factor 1
+    elif loss == "MAE" or (family == _SK_GB and loss == "Logloss"):
         factor = 2.0
     elif family == _SK_HGB and loss == "RMSE":
         factor = 0.5
@@ -3471,7 +3617,13 @@ def _sk_oob(slot: _SlotPtr, call: _CallPtr, y: Int, w: Int) raises:
         code = 3
     elif loss == "MultiClass":
         code = 4
+    elif loss == "Exponential":
+        code = 5  # (lane w1049) GB_OOB_EXPONENTIAL
     var alpha = slot[].config.loss_alpha if slot[].config.loss_alpha >= 0.0 else 0.5
+    if slot[].sk[_SK_W_HUBER] > 0.0:
+        # (audit w1049a) GB_OOB_HUBER over the absolute-error config: each stage's threshold is taken again at the level
+        code = 6
+        alpha = slot[].sk[_SK_W_HUBER]
     var curve = List[Float64](length=stages + 1, fill=0.0)
     var words: List[Int] = [rows, stages, dim, slot[].config.random_state, code,
         Int(bitcast[DType.uint32](Float32(slot[].config.subsample))), Int(bitcast[DType.int64](alpha))]
@@ -3522,7 +3674,13 @@ def _score_r2(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("mojolearn metrics: y_true has " + String(call[].y.rows) + " entries and "
                     + "y_pred has " + String(rows) + "; they must be the same length")
     var prediction = List[Float32](length=max(rows * slot[].dim, 1), fill=0.0)
-    var width = _apply(slot, call, _PREDICT_RAW, Int(prediction.unsafe_ptr()))
+    var width: Int
+    if _log_link(slot[].config.loss):
+        # (lane w1049) score is R^2 of predict, the exponential of the raw score under the log link (it read the raw
+        # score itself for 'poisson')
+        width = _captured(slot, call, _PREDICT_MULTI_EXP, 0, 0, Int(prediction.unsafe_ptr()))
+    else:
+        width = _apply(slot, call, _PREDICT_RAW, Int(prediction.unsafe_ptr()))
     if width != 1:
         raise Error("RuntimeError: mojolearn: predict wrote width " + String(width) + ", expected 1")
     call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), rows, 1, 0)
@@ -3683,8 +3841,8 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
     _dense(call[].dst, MEMBER_F32, "the predict output")
     if call[].dst.rows != call[].x.rows or call[].dst.cols != slot[].dim:
         raise Error("TypeError: a Gbdt member predict writes rows x " + String(slot[].dim) + " float32")
-    if slot[].kind == _KIND_REGRESSOR and slot[].config.loss == "Poisson":
-        # HistGradientBoostingRegressor(loss='poisson') predicts exp of the raw score (lane w520-s4a): the per-call
+    if slot[].kind == _KIND_REGRESSOR and _log_link(slot[].config.loss):
+        # HistGradientBoostingRegressor(loss='poisson' or 'gamma') predicts exp of the raw score (lane w520-s4a): the per-call
         # predict's exponential link on the device or the host column (the resident predict has no such link)
         if call[].x.rows > 0:
             _ = _captured(slot, call, _PREDICT_MULTI_EXP, 0, 0, call[].dst.data)

@@ -14,8 +14,10 @@ untouched.
 from core.state_registry import StateRegistry
 from transformer.causal_lm_entry_table_sessions import (
     causal_session_handle_word, causal_session_handle_of,
-    CAUSAL_SESSION_PROGRAM_READ, CAUSAL_SESSION_PROGRAM_RELEASE,
+    CAUSAL_SESSION_PROGRAM_READ, CAUSAL_SESSION_PROGRAM_RELEASE, CAUSAL_SESSION_WARP,
 )
+from core.f32_pointer import FP
+from autograd.generation_ops import lm_warp_run
 from transformer.causal_lm_program import (
     CausalLMProgram, causal_program_open, causal_program_matches, causal_program_read,
 )
@@ -26,12 +28,18 @@ def causal_program_operation[name: StaticString](op: Int, a: List[Int], words: L
     capacity, p...]. Writes [count, result words...] to the output and
     returns the handle that served the read (the held one when reused, else a
     new one the caller now owns; the caller releases the held one when it is
-    replaced). PROGRAM_RELEASE: words [handle]."""
+    replaced). PROGRAM_RELEASE: words [handle]. WARP: no handle (transformer/causal_lm_entry_table_sessions.mojo)."""
     comptime PROGRAMS = StateRegistry[CausalLMProgram, name]
     if op == CAUSAL_SESSION_PROGRAM_RELEASE:
         if len(words) != 1 or len(a) != 0 or len(f) != 0:
             raise Error("causal lm program: invalid release descriptor")
         PROGRAMS.release(causal_session_handle_of(words[0]))
+        return 0
+    if op == CAUSAL_SESSION_WARP:
+        if len(a) != 2 or len(words) != 3 or len(f) != 2 or a[0] == 0 or a[1] == 0 or words[0] < 1 or words[1] < 1:
+            raise Error("causal lm program: invalid scores descriptor")
+        lm_warp_run(FP(unsafe_from_address=a[0]), words[0], words[1], Float32(f[0]), words[2], Float32(f[1]),
+                    FP(unsafe_from_address=a[1]))
         return 0
     if op != CAUSAL_SESSION_PROGRAM_READ:
         raise Error("causal lm program: unknown operation")

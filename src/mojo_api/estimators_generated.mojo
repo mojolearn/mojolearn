@@ -373,7 +373,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 697979577159691196
+comptime MOJO_API_SCHEMA_HASH = 743557698601127915
 
 
 trait MojolearnModel:
@@ -23104,11 +23104,10 @@ struct Independence(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, cov_nearest_method: String = "clipped") raises:
+    def __init__(out self) raises:
         """Independence working correlation: the observations of a group are treated as uncorrelated (a specification: pass it as GEE's cov_struct) (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
-        put(keys, values, "cov_nearest_method", named_text(cov_nearest_method))
         self.member = Member(String("Independence"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):

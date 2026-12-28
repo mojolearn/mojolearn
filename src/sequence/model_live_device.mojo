@@ -50,6 +50,7 @@ from sequence.model_live_step import (
     LiveRequest, LiveBufs, live_copy, live_pack, live_clip, live_update, live_adafactor_rows_cols,
     live_clip_table, live_lamb_tables,
 )
+from sequence.model_live_amsgrad import live_update_amsgrad
 from sequence.grad_unscale import grad_unscale  # lane w703b: the one unscale launch, the array optimizers' too
 from sequence.module_params_words import (
     LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_PHASE_STEP, LIVE_PHASE_GRADS_UP, LIVE_PHASE_GRADS_DOWN,
@@ -455,12 +456,8 @@ def _step_locked(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, a
                 to_host = True
             elif grad == LIVE_GRAD_DEVICE and packed:
                 _device_in(ex, req, b.G, False)
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        from sequence.model_live_amsgrad_fast import live_update_amsgrad
-        if req.form() == LIVE_FORM_AMSGRAD:
-            live_update_amsgrad(ex.ctx, req, b)
-        else:
-            live_update(ex, req, b)
+    if req.form() == LIVE_FORM_AMSGRAD:
+        live_update_amsgrad(ex.ctx, req, b)
     else:
         live_update(ex, req, b)
     if packed:

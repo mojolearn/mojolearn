@@ -1921,13 +1921,11 @@ mojolearn_model Independence
 namespace Independence
 
 /-- The parameters of `Independence` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- How a working correlation that is not positive definite would be repaired, 'clipped' or 'nearest'. The identity matrix never needs it, so both give the same fit. One of: "clipped", "nearest". Default: `"clipped"`. -/
-  covNearestMethod : Arg := .unset
+structure Params
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("cov_nearest_method", p.covNearestMethod)]
+def Params.toArgs (_ : Params) : Array (String × Arg) :=
+  #[]
 
 mojolearn_new Independence "Independence"
 

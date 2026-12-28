@@ -29,6 +29,10 @@ from std.math import fma
 from std.memory import bitcast
 from std.sys.compile import is_defined
 
+from gbdt.metrics.percentile_body import (
+    percentile_between, percentile_linear_rank, percentile_rank_level, percentile_weighted_level,
+)
+
 comptime SAMPLE_QUANTILE_SABOTAGE = is_defined[
     "MOJOLEARN_SAMPLE_QUANTILE_SABOTAGE"
 ]()
@@ -333,6 +337,25 @@ def calculate_weighted_target_quantile(
         else:
             q += delta
     return Float32(q)
+
+
+def percentile_start(target: List[Float32], weights: List[Float32], has_weights: Bool, level: Float64) -> Float64:
+    """(audit w1049a) The scikit-learn classes' starting point of the absolute error, the quantile loss and the Huber
+    loss (gbdt/metrics/percentile_body.mojo, the module note): the linear percentile unweighted, the lower one with
+    weights, no tie step. The sorted values are `calc_sample_quantile`'s. The device's twin:
+    gbdt/metrics/optimal_const_device.mojo `percentile_start_device`. Once per fit of those classes."""
+    var n = len(target)
+    if n == 0:
+        return 0.0
+    if has_weights:
+        return Float64(Float32(calc_sample_quantile(target, weights, percentile_weighted_level(level), True)))
+    var part = UInt64(0)
+    var rank = percentile_linear_rank(Float32(level), n, part)
+    var low = Float32(calc_sample_quantile(target, weights, percentile_rank_level(rank, n), False))
+    var high = low
+    if rank + 1 < n and part != UInt64(0):
+        high = Float32(calc_sample_quantile(target, weights, percentile_rank_level(rank + 1, n), False))
+    return Float64(percentile_between(low, high, part))
 
 
 def calculate_optimal_const_approx_for_mape(

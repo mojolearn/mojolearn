@@ -6,11 +6,17 @@
 
 PARALLEL: each stage's draws split over the host workers by seed slot (each slot a serial chain over its own rows),
 its sums by rows (each task its own limbs, added limb by limb after: integer, exact in any order)."""
+from std.memory import bitcast
 from core.host_parallel import host_parallelize
+from core.hostptr import read_f32
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.soft_f64 import SF64_ONE, sf64_mul, sf64_from_f32
 from xtrees.exact_oob_sum import E64_LIMBS, E64_FLAGS, e64_add, e64_round
-from gbdt.gb_oob_body import gb_oob_carry, gb_oob_mean, gb_oob_term, gb_oob_flag, gb_oob_seeds, gb_oob_stride
+from gbdt.gb_oob_body import (
+    GB_OOB_HUBER, GB_OOB_HUBER_FIRST, gb_oob_carry, gb_oob_mean, gb_oob_residual, gb_oob_term, gb_oob_flag,
+    gb_oob_seeds, gb_oob_stride,
+)
+from gbdt.metrics.sample_quantile import calc_sample_quantile
 
 
 def _stage_draws(mut seeds: List[UInt64], mut flags: List[UInt8], n: Int, subsample: Float32):
@@ -86,6 +92,25 @@ def _stage_mean(staged: Int, y: Int, w: Int, flags: List[UInt8], n: Int, stages:
     return gb_oob_mean(sl, sw)
 
 
+def _stage_threshold(staged: Int, y: Int, weights: List[Float32], n: Int, stages: Int, stage: Int,
+                     level: UInt64) raises -> Float32:
+    """(audit w1049a) A Huber fit's threshold of one stage (gbdt/gb_oob_body.mojo GB_OOB_HUBER): the residuals split
+    over the host workers, then the fit's own sample quantile. Of a Huber fit with subsample < 1 only."""
+    var residuals = List[Float32](length=n, fill=Float32(0.0))
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+    var xp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=staged)
+    var yp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=y)
+    var rp = Pointer(to=residuals)
+
+    def rows_task(task: Int) {imm xp, imm yp, imm rp, imm n, imm stages, imm stage, imm chunk}:
+        for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (this task's rows)
+            rp[][i] = gb_oob_residual(xp, yp[unsafe_offset=i], i, n, stages, stage)
+
+    host_parallelize(rows_task, tasks)
+    return Float32(calc_sample_quantile(residuals, weights, bitcast[DType.float64](level), len(weights) > 0))
+
+
 def gb_oob_curve_host(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: Int, seed: UInt64, loss: Int,
                       subsample: Float32, alpha: UInt64, dst: Int) raises:
     """`out` = stages + 1 float64 words: the initial prediction's loss over stage 0's out-of-bag rows, then each
@@ -93,12 +118,21 @@ def gb_oob_curve_host(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: Int
     initial prediction's dim (every row's)."""
     var seeds = gb_oob_seeds(seed)
     var flags = List[UInt8](length=max(n, 1), fill=UInt8(0))
+    # the row weights a Huber stage's threshold reads; empty for any other loss
+    var weights = List[Float32]()
+    if loss == GB_OOB_HUBER and w != 0:
+        weights = read_f32(w, n)
     var op = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=dst)
     for s in range(stages):  # driver-loop: over the stages (each stage's draw continues the previous one's seeds)
         _stage_draws(seeds, flags, n, subsample)
+        var first = alpha  # the loss's parameter for the initial prediction, and for this stage
+        var own = alpha
+        if loss == GB_OOB_HUBER:
+            first = GB_OOB_HUBER_FIRST
+            own = sf64_from_f32(_stage_threshold(staged, y, weights, n, stages, s, alpha))
         if s == 0:
-            op[unsafe_offset=0] = _stage_mean(staged, y, w, flags, n, stages, dim, -1, loss, alpha)
-        op[unsafe_offset=s + 1] = _stage_mean(staged, y, w, flags, n, stages, dim, s, loss, alpha)
+            op[unsafe_offset=0] = _stage_mean(staged, y, w, flags, n, stages, dim, -1, loss, first)
+        op[unsafe_offset=s + 1] = _stage_mean(staged, y, w, flags, n, stages, dim, s, loss, own)
     gb_oob_carry(op, stages + 1)
     _ = len(seeds)
     _ = len(flags)

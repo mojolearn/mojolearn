@@ -31,6 +31,7 @@ from transformer.causal_lm_entry_table_sessions import (
     CAUSAL_SESSION_DECODE_EXPORT, CAUSAL_SESSION_DECODE_LOAD, CAUSAL_SESSION_DECODE_CLOSE,
     CAUSAL_SESSION_LM_CREATE, CAUSAL_SESSION_LM_OPEN, CAUSAL_SESSION_LM_OPEN15,
     CAUSAL_SESSION_LM_FORWARD, CAUSAL_SESSION_LM_CLOSE, CAUSAL_SESSION_PROGRAM_READ, CAUSAL_SESSION_PROGRAM_RELEASE,
+    CAUSAL_SESSION_WARP,
     CAUSAL_SESSION_DECODE_PIN, CAUSAL_SESSION_DECODE_UNPIN, CAUSAL_SESSION_DECODE_PINNED,
 )
 from transformer.transformer_binding_impl import TransformerDecodeSession, CausalLMSession
@@ -135,7 +136,7 @@ def _lm_group(lease: ArcPointer[CausalLMSession], words: List[Int], a: List[Int]
 
 
 def causal_session_operation(op: Int, a: List[Int], words: List[Int], f: List[Float64]) raises -> Int:
-    if op == CAUSAL_SESSION_PROGRAM_READ or op == CAUSAL_SESSION_PROGRAM_RELEASE:
+    if op == CAUSAL_SESSION_PROGRAM_READ or op == CAUSAL_SESSION_PROGRAM_RELEASE or op == CAUSAL_SESSION_WARP:
         return causal_program_operation[TRANSFORMER_PROGRAMS_NAME](op, a, words, f)
     if op == CAUSAL_SESSION_DECODE_CREATE or op == CAUSAL_SESSION_LM_CREATE:
         if len(a) != 0 or len(words) != 0 or len(f) != 0:

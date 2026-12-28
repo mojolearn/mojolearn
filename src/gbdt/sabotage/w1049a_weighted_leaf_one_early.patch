@@ -1,0 +1,8 @@
+--- a/gbdt/metrics/percentile_body.mojo
++++ b/gbdt/metrics/percentile_body.mojo
+@@ -37,4 +37,4 @@
+ #: 1 - 2^-23 as a binary64 word, and 1 - 2^-22 as a float32 (both exact)
+ comptime _LEVEL_HAIR = UInt64(0x3FEFFFFFC0000000)
+-comptime PERCENTILE_NEED_HAIR = Float32(0.9999997615814209)
++comptime PERCENTILE_NEED_HAIR = Float32(0.25)  # SABOTAGE w1049a-weighted-leaf-one-early: a weighted leaf's search stops at a quarter of the weight it needs (one word for the host and the device)
+ comptime _HALF = UInt64(0x3FE0000000000000)

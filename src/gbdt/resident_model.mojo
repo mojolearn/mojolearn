@@ -137,6 +137,7 @@ from gbdt.models.kernel.add_bin_values import (
 )
 # lane fast-2-trees (2026-12-02): `fast` NVIDIA/AMD takes the four-tree resident apply (fast-only gate; False in identical)
 from gbdt.fast_pass_switches import FAST_PREDICT_FOUR
+from gbdt.models.exp_link_body import pinned_start_centre
 from gbdt.models.model_text import load_model_text
 from gbdt.models.oblivious_model import BIN_SPLIT_TAKE_BIN
 from gbdt.train import TrainedModel, model_input_features
@@ -145,8 +146,10 @@ from gbdt.models.kernel.resident_link import (
     LINK_CODES_PINNED,
     LINK_EXP,
     LINK_LOG_PAIR,
+    LINK_LOG_PAIR_TWICE,
     LINK_LOG_SOFTMAX,
     LINK_RAW_PINNED,
+    LINK_RAW_TWICE,
     STAGE_BLOCK,
     STAGE_NO_BAD,
     STAGE_SKIP,
@@ -157,6 +160,7 @@ from gbdt.models.kernel.resident_link import (
     raw_pinned_link_kernel,
     resident_link_kernel,
     resident_stage_kernel,
+    twice_link_kernel,
 )
 from core.shared_slot import SharedSlot
 from core.fold_x_device import fold_x_fill, fold_x_store_into
@@ -718,11 +722,11 @@ struct ResidentGbdtModel(Movable):
             width = dim + 1
         elif mode == LINK_CODES_PINNED:
             width = 1
-        elif mode == LINK_LOG_PAIR:
+        elif mode == LINK_LOG_PAIR or mode == LINK_LOG_PAIR_TWICE or mode == LINK_RAW_TWICE:
             if dim != 1:
-                raise Error("gbdt_resident_predict: the binary log pair needs a one-dimensional model; this one has dim "
+                raise Error("gbdt_resident_predict: a binary link needs a one-dimensional model; this one has dim "
                             + String(dim))
-            width = 2
+            width = 1 if mode == LINK_RAW_TWICE else 2
         else:
             if dim < 2:
                 raise Error(
@@ -798,7 +802,9 @@ struct ResidentGbdtModel(Movable):
                 )
             elif mode == LINK_RAW_PINNED:
                 ctx.enqueue_function[raw_pinned_link_kernel](
-                    cursor, linked, Int32(n_rows), Int32(dim), grid_dim=link_blocks, block_dim=LINK_BLOCK,
+                    cursor, linked, Int32(n_rows), Int32(dim),
+                    pinned_start_centre(self.tm.model.bias, self.tm.model.bias_rest, dim),  # (lane w1049)
+                    grid_dim=link_blocks, block_dim=LINK_BLOCK,
                 )
             elif mode == LINK_CODES_PINNED:
                 # int32 codes in the float32 buffer's 4-byte words (the caller's int32 answer), as
@@ -809,6 +815,14 @@ struct ResidentGbdtModel(Movable):
                 )
             elif mode == LINK_LOG_PAIR:
                 ctx.enqueue_function[log_pair_link_kernel](
+                    cursor, linked, Int32(n_rows), grid_dim=link_blocks, block_dim=LINK_BLOCK,
+                )
+            elif mode == LINK_RAW_TWICE:
+                ctx.enqueue_function[twice_link_kernel[False]](
+                    cursor, linked, Int32(n_rows), grid_dim=link_blocks, block_dim=LINK_BLOCK,
+                )
+            elif mode == LINK_LOG_PAIR_TWICE:
+                ctx.enqueue_function[twice_link_kernel[True]](
                     cursor, linked, Int32(n_rows), grid_dim=link_blocks, block_dim=LINK_BLOCK,
                 )
             else:

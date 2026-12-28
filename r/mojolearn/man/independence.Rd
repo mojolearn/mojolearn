@@ -4,10 +4,7 @@
 \title{Independence working correlation: the observations of a group are treated as uncorrelated (a specification: pass it as GEE's cov_struct)}
 \description{Independence working correlation: the observations of a group are treated as uncorrelated (a specification: pass it as GEE's cov_struct). The estimator Independence of the mojolearn core.}
 \usage{
-independence(cov_nearest_method = "clipped")
-}
-\arguments{
-\item{cov_nearest_method}{How a working correlation that is not positive definite would be repaired, 'clipped' or 'nearest'. The identity matrix never needs it, so both give the same fit (default "clipped").}
+independence()
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \examples{

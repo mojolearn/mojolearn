@@ -68,28 +68,3 @@ def linear_state_predict_request(state: LinearModelState, x: Int, dst: Int,
 
 def linear_state_is_fitted(state: LinearModelState, public_attribute_present: Bool) -> Bool:
     return state.fitted or state.fitting or public_attribute_present
-
-
-def linear_ridge_parameter_status(alpha: Float64, solver: String, normalize: Bool) -> Int:
-    if alpha < 0.0:
-        return 1
-    if solver != "auto" and solver != "eig" and solver != "svd" and solver != "cd":
-        return 2
-    if solver == "svd" or solver == "cd":
-        return 3
-    if normalize:
-        return 4
-    return 0
-
-
-def linear_ridge_parameter_error(status: Int, alpha_display: String, solver_display: String) raises:
-    if status == 1:
-        raise Error("alpha must be non-negative, got " + alpha_display)
-    if status == 2:
-        raise Error("TypeError: solver " + solver_display + " is not supported")
-    if status == 3:
-        raise Error("NotImplementedError: mojolearn Ridge: solver=" + solver_display + " is not implemented; "
-            + "pass solver='eig' (the default, cuML's 'auto')")
-    if status == 4:
-        raise Error("NotImplementedError: mojolearn Ridge: normalize is not implemented; scale X "
-            + "before the fit and pass normalize=False")
