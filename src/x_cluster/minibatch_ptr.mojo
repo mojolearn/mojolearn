@@ -81,7 +81,7 @@ comptime MBK_NONFINITE_MSG = "mojolearn: X contains NaN or infinity"
 #: reassigned rows are device gathers of the same rows, the steps are the
 #: IDENTICAL group loop unchanged. Same words as the copying fit on NVIDIA,
 #: AMD and the host column (which keeps its list; the gathers are exact
-#: copies). Unit weights only (weights take the copying path). No shape
+#: copies). Sample weights are a second slot (lane w1011). No shape
 #: rule. Expected minibatch-kmeans istella NV 510 -> ~350 ms (the host copy
 #: and scan, ~150-200 ms); the device step loop (D7b) is a separate step.
 #: PROMOTED to the IDENTICAL default 2026-10-11 (lane/w2-decide-algos, same-box A/B on main c8ef6c66d,
@@ -105,20 +105,23 @@ comptime XPtr = MutPointer[Float32, MutUntrackedOrigin]
 
 def minibatch_entry_ptr_idn(
     mut ops: DeviceOps, xp: XPtr, nx: Int, a: List[Float32], ip: List[Int], fp: List[Float64],
-    mut out: ClusterOut,
+    mut out: ClusterOut, weights: Int,
 ) raises -> Bool:
     """IDN_MBK_RESIDENT: `entries.minibatch_entry` with X uploaded from `xp`
     (nx values, alive for the call) and the fit run on the resident slot.
     A negative `xp` is THE FOLD X WORD, taken in every mode (lane vdf2-tail:
     the `fast` build's slot form of a model-selection fold; `minibatch_fit`'s
-    resident form is mode-generic). False (nothing done) for host words in a
-    `fast` build, for weights or a size mismatch: the binding then copies X
-    and runs `minibatch_entry`."""
+    resident form is mode-generic). `weights` (lane w1011; read when the
+    request has weights): the address of the n float32 sample weights, or a
+    slot's word, put once into a float slot of the column, so a weighted fit
+    reads X in its slot too (it took the copying path). `a` holds the init
+    centers alone. False (nothing done) for host words in a `fast` build or
+    for a size mismatch: the binding then copies X and runs `minibatch_entry`."""
     if MBK_IDN_RESIDENT or Int(xp) < 0:
         var n = ip[0]
         var d = ip[1]
         var has_w = len(ip) > 11 and ip[11] != 0
-        if has_w or n * d != nx:
+        if n * d != nx:
             return False
         var p = MiniBatchParams(
             k=ip[2], max_iter=ip[3], batch_size=ip[4], tol=fp[0], max_no_improvement=ip[5],
@@ -147,8 +150,9 @@ def minibatch_entry_ptr_idn(
         var xs = len(ops.f) - 1
         var labels = List[Int32]()
         var counts = List[Float32]()
-        var r = minibatch_fit(ops, List[Float32](), n, d, p, centers, labels, counts, List[Float32](), xs)
-        # nearest_all read its labels back; drain before `xp` is released
+        var ws = ops.put_addr(weights, n) if has_w else -1
+        var r = minibatch_fit(ops, xs, n, d, p, centers, labels, counts, ws)
+        # the fit read its labels back; drain before `xp` is released
         ops.ctx.synchronize()
         out.f.append(centers^)
         out.f.append(counts^)

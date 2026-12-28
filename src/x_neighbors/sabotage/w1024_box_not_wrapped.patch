@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/kdtree_lent.mojo b/x_neighbors/kdtree_lent.mojo
+--- a/x_neighbors/kdtree_lent.mojo
++++ b/x_neighbors/kdtree_lent.mojo
+@@ -51,7 +51,7 @@
+     """A query's coordinate wrapped into a box of length `side`, above 0: v - floor(v / side) side in float64, rounded once."""
+     var x = dfrom_f32(v)
+     var length = dfrom_f32(side)
+-    return dto_f32(dsub(x, dmul(dfloor(ddiv(x, length)), length)))
++    return dto_f32(x)  # SABOTAGE (w1024-box-not-wrapped): the query stays where it is
+
+
+ @always_inline

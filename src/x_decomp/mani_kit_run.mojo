@@ -76,6 +76,7 @@ comptime OP_MAX = 30
 comptime OP_MIN = 31
 comptime OP_LE = 34
 comptime OP_SELECT = 35
+comptime OP_ROOT_WITHIN = 42
 
 # x_decomp/moves.mojo move ops and bounds (`_MV_*` in _expansion_decomp.py)
 comptime MV_TAKE_ROWS = 0

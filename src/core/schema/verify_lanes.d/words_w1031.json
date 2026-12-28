@@ -1,0 +1,15 @@
+{"source": "lane w1031 (2026-12-29): woe_binning's class_weight given as a mapping of the classes (class_weight={0: 0.0, 1: 1.0}), a value no function test could state before (\"numeric_dict\"). The native check src/checks/native_tests/scorecard_class_weight_check.mojo holds the same refusal at the function's entry. Fault arms: tools/identity_lanes/coverage_sabotage.tsv, block `# ---- lane w1031`.",
+ "lanes": [
+  {"lane": "identity.w1031.woe-class-weight-zero", "function": "woe_binning", "profile": "identity",
+   "note": "class_weight={0: 0, 1: 1}: the shares of a class whose records weigh nothing have no weight of evidence, so the call is refused. Fault arm cov-c5-woe-weight-zero-served: it is served.",
+   "values": [{"key": "class_weight", "kind": "numeric_dict", "numeric_dict": [[0, 0.0], [1, 1.0]]}],
+   "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1, 2, 3, 4]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}],
+   "expect_refusal": "woe_binning: class_weight must hold weights above 0"},
+  {"lane": "identity.w1031.woe-class-weight-mapping", "function": "woe_binning", "profile": "identity",
+   "note": "class_weight={0: 2.75, 1: 1} in a tree of two leaves over three values of twenty records with 10, 15 and 19 events.",
+   "values": [{"key": "class_weight", "kind": "numeric_dict", "numeric_dict": [[0, 2.75], [1, 1.0]]}, {"key": "max_n_prebins", "kind": "int", "integer": 2}],
+   "arrays": [{"key": "X", "dtype": "F32", "rows": 60, "cols": 1, "data": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]}, {"key": "y", "dtype": "I64", "rows": 60, "cols": 0, "data": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]}],
+   "expect": [{"name": "splits", "dtype": "F32", "values": [2.5], "tolerance": 0}, {"name": "event_rate", "dtype": "F32", "values": [0.3773585, 0.8735632, 0.0, 0.0, 0.0], "tolerance": 1e-6, "shape": [1, 5]}],
+   "expect_source": "By hand: a non-event weighs 2.75 events. The impurity e n / (e + n) of the two leaves is 10 * 27.5 / 37.5 + 34 * 16.5 / 50.5 = 18.44 with the cut at 1.5 and 25 * 41.25 / 66.25 + 19 * 2.75 / 21.75 = 17.97 at 2.5, so the cut is 2.5 (unweighted it is 1.5: 5 + 5.1 = 10.1 against 9.375 + 0.95 = 10.325). The event rates weigh the records: 25 / (25 + 15 * 2.75) = 25 / 66.25 = 0.3773585 and 19 / (19 + 2.75) = 0.8735632. Fault arm cov-c5-woe-mapping-rate-unread: 0.625 and 0.95."}
+ ]
+}

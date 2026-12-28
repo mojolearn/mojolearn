@@ -2977,3 +2977,9 @@ checks/native_tests/mlp_lbfgs_blocks_check.mojo	sequence/sabotage/w987_row_block
 checks/native_tests/mlp_lbfgs_blocks_check.mojo	sequence/sabotage/w987_nonfinite_served.patch
 # w1001-device-fold-by-rank: model_selection/msel_cv_entry.mojo _cv_scored_devices scores a fold on the test rows of its device's first fold; caught by the two-rank run of the lane distributed.driver_cross_val_score_outputs (test_devices_fits), whose digest is then not the one-device run's. A GPU library only: the CPU library does not read devices
 capi/tests/verify_lane_faults.mojo	model_selection/sabotage/w1001_device_fold_by_rank.patch	# column: gpu
+# w1030-saved-graph-dropped: sequence/nn_graph_layer_member.mojo _saved_graph says a cached layer has no graph to save (both
+# columns): the loaded layer would take its next forward's. test_saved_cached_layer_keeps_its_graph FAILS
+checks/native_tests/core_state_check.mojo	sequence/sabotage/w1030_saved_graph_dropped.patch
+# w1030-held-place-lost: training/schedule_member.mojo _import_saved leaves the held schedules' step counts as the making of
+# the composition left them (both columns). test_saved_composition_puts_its_schedules_back FAILS
+checks/native_tests/core_state_check.mojo	training/sabotage/w1030_held_place_lost.patch

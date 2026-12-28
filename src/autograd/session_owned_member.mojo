@@ -18,7 +18,7 @@ from autograd.session_parts import (
     session_call_answer, _owner_slot,
 )
 from autograd.session_store import SessionSlot, _STORE, _SlotPtr
-from autograd.session_words import SESSION_KIND_SESSION, SESSION_KIND_PROGRAM
+from autograd.session_words import SESSION_KIND_SESSION, SESSION_KIND_PROGRAM, SESSION_KIND_IMPORTED
 
 
 def _owned_make(slot: _SlotPtr, state: Int, query: Int, a: SessionArgs, mut sink: SessionSink) raises:
@@ -29,8 +29,8 @@ def _owned_make(slot: _SlotPtr, state: Int, query: Int, a: SessionArgs, mut sink
     var kind = OWNED_KIND_DISTRIBUTED if (query == OWNED_Q_DISTRIBUTE or query == OWNED_Q_LOAD_DISTRIBUTED) else OWNED_KIND_PARTITIONED
     var id = 0
     if query == OWNED_Q_DISTRIBUTE or query == OWNED_Q_PARTITION:
-        if slot[].kind != SESSION_KIND_PROGRAM:
-            raise Error("TypeError: only a Program captured by a Session distributes or partitions")
+        if slot[].kind != SESSION_KIND_PROGRAM and slot[].kind != SESSION_KIND_IMPORTED:
+            raise Error("TypeError: only a Program or an ImportedProgram distributes or partitions")
         var owner = _owner_slot(slot)
         id = owned_open(kind, owner[].sid, slot[].pid, a)
     else:

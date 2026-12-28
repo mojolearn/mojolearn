@@ -10,6 +10,7 @@ call, as the single library's seam modules (neighbors/seam_*.mojo, x_ann/seam_*.
   - SEAM_NBR_IVF_GRAPH_* (x_ann/seam_graph.mojo): one whole IVF k-NN graph build per call.
 Every seam is called once per route, plan, whole search or whole graph build: never per row, element or iteration.
 Exports `mjunit_nbr_v1` only."""
+from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.split_unit import (
@@ -152,9 +153,15 @@ def _knn_seam(seam: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises
         var queries = _F32Buf(unsafe_from_address=split_int(aa, na, 3))
         var out_dist = _F32Buf(unsafe_from_address=split_int(aa, na, 4))
         var out_idx = _U32Buf(unsafe_from_address=split_int(aa, na, 5))
-        split_put_result(result, knn_search_device_resident(
-            ctx[], trace[], index[], split_int(pp, np, 1), queries[], split_int(pp, np, 2), split_int(pp, np, 3),
-            split_int(pp, np, 4), out_dist[], out_idx[], split_int(pp, np, 5) != 0))
+        if split_int(pp, np, 6) != 0:  # audit w1024a: the caller's metric
+            split_put_result(result, knn_search_device_resident(
+                ctx[], trace[], index[], split_int(pp, np, 1), queries[], split_int(pp, np, 2), split_int(pp, np, 3),
+                split_int(pp, np, 4), out_dist[], out_idx[], metric=split_int(pp, np, 7),
+                metric_arg=bitcast[DType.float32](UInt32(split_int(pp, np, 8)))))
+        else:
+            split_put_result(result, knn_search_device_resident(
+                ctx[], trace[], index[], split_int(pp, np, 1), queries[], split_int(pp, np, 2), split_int(pp, np, 3),
+                split_int(pp, np, 4), out_dist[], out_idx[], split_int(pp, np, 5) != 0))
     elif seam == SEAM_NBR_KNN_SELF_SEARCH_DEVICE_INDICES:
         var found = MutPointer[List[DeviceBuffer[DType.uint32]], MutUntrackedOrigin](
             unsafe_from_address=split_int(aa, na, 1))

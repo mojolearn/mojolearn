@@ -594,9 +594,10 @@ def tns_slice[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], x: Int, axis: Int, start: Int, stop: Int, step: Int,
 ) raises -> Int:
     """x[..., start:stop:step, ...] along `axis` with Python's slice rules (negative start / stop count from the end,
-    both clamped to the axis); step >= 1, as torch requires. step 1 is a free view (narrow); a larger step gathers
-    the positions start, start + step, ... (OPS_INDEX over an executor-built position tensor). The gradient flows
-    back to x. An empty result is refused (a tensor has no zero-length axis)."""
+    both clamped to the axis); step >= 1, as torch requires. Every step is one narrow (a slab copy; a larger step
+    reads the positions start, start + step, ... through the axis' stride times the step), and a piece of x: an
+    in-place write of it is x's. The gradient flows back to x. An empty result is refused (a tensor has no
+    zero-length axis)."""
     if step < 1:
         raise Error("ValueError: slice: step must be at least 1 (use flip to reverse an axis)")
     var d = _dims(s, x)
@@ -611,16 +612,13 @@ def tns_slice[E: Exec & Movable & Deinitable](
         raise Error("ValueError: slice: the slice is empty")
     if step == 1:
         return _narrow(s, x, a, b, m)
-    var pos = _arange_at(s, m, 2, 1)
-    pos = _scale(s, pos, Float64(step))
-    if b != 0:
-        pos = _op2(s, OPS_ADD, pos, _scalar(s, Float64(b)))
-    var hs: List[Int] = [x, pos]
-    var ax: List[Int] = [a]
-    var y = s.op(OPS_INDEX, hs, ax, _no_fs())
-    var od = d.copy()
-    od[a] = m
-    return _reshape_as(s, y, od)
+    # lane w1009: a step above 1 is the same narrow with its strides along the axis times the step (OPS_NARROW mode 2:
+    # one slab copy), so the slice is a piece of x as a step of 1 is, and an in-place write of it is x's, as PyTorch's
+    # x[b::step] is a view. It was a gather (OPS_INDEX) over a position tensor the executor built (an arange, a
+    # scale, an addition), then a reshape: five operations, and a tensor of its own that a write did not carry to x.
+    # The values are the same words; the gradient is the upstream placed at those positions, zeros elsewhere
+    var stepped: List[Int] = [a, 0, 2, b, m, step]
+    return _opk(s, OPS_NARROW, x, stepped)
 
 
 def tns_index_select[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, axis: Int, ids: Int) raises -> Int:

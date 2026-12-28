@@ -1,0 +1,23 @@
+diff --git a/cluster/space_tree_cells.mojo b/cluster/space_tree_cells.mojo
+--- a/cluster/space_tree_cells.mojo
++++ b/cluster/space_tree_cells.mojo
+@@ -303,7 +303,8 @@
+                 a = round if round > Float32(0.0) else Float32(0.0)
+         acc = _periodic_step[WAY](acc, a, p)
+     comptime if WAY == _WAY_ROOT and not ROOTED:
+-        return acc
++        var root = ftz(identical_sqrt(acc))  # SABOTAGE (w1024a-roots-at-the-radius): the distance is rounded to its root first
++        return root * root
+     else:
+         return _periodic_end[WAY](acc, p)
+
+@@ -840,7 +841,8 @@
+                             var bits = UInt64(0)
+                             if want_distance:
+                                 comptime if COMPARED:
+-                                    bits = UInt64(bitcast[DType.uint32](v))
++                                    var root = ftz(identical_sqrt(v))  # SABOTAGE (w1024a-roots-at-the-radius): as above
++                                    bits = UInt64(bitcast[DType.uint32](root * root))
+                                 else:
+                                     bits = UInt64(bitcast[DType.uint32](tree_true[CELL](t, v)))
+                             var key = (row << UInt64(32)) | bits

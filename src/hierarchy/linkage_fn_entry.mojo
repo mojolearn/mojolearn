@@ -52,7 +52,7 @@ from x_cluster.lent_slots import ClusterAnswers, GivenWords
 from std.math import ceil
 from hierarchy.linkage_fn import (
     linkage_run, linkage_admit, fcluster_run, cophenet_run, leaves_list_run, inconsistent_run, GivenTree,
-    condensed_count, observed_distances, optimal_turned, optimal_turns, merge_ranks, cut_tree_run, _narrow,
+    condensed_count, ObservedDistances, optimal_turned, optimal_turns, merge_ranks, cut_tree_run, _narrow,
 )
 from hierarchy.row_steps import GivenNumbers, lent_turned
 
@@ -101,11 +101,13 @@ def _optimal_leaf_ordering[O: ClusterOps](
         raise Error("ValueError: mojolearn optimal_leaf_ordering: y has " + String(q[unsafe_offset=1]) + " observations and the "
                     + "linkage matrix Z " + String(n))
     var pairs: Int
+    var formed = ObservedDistances()
     if condensed:
         pairs = y.slot(ops)
     else:
-        var found = observed_distances(y.host(ops), n, q[unsafe_offset=2], q[unsafe_offset=4])
-        pairs = ops.put(found)
+        formed.form(ops, y, n, q[unsafe_offset=2], q[unsafe_offset=4])
+        var told = formed.given()
+        pairs = told.slot(ops)
     var answers = ClusterAnswers(z_there or y.there)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if z_there:
@@ -118,6 +120,7 @@ def _optimal_leaf_ordering[O: ClusterOps](
             return
     var z = fn_numbers(a[unsafe_offset=0], 4 * m)
     optimal_turned(ops, z, pairs, n)
+    _ = len(formed.words)  # (a CPU library's distances, read through their address by the slot)
     answers.numbers(ops, String("Z_ordered"), z, 4, fields)
     answers.done(ops, fields)
 

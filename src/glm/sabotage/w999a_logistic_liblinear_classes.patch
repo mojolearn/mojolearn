@@ -1,7 +1,7 @@
 diff --git a/glm/logistic_member.mojo b/glm/logistic_member.mojo
 --- a/glm/logistic_member.mojo
 +++ b/glm/logistic_member.mojo
-@@ -294,7 +294,7 @@
+@@ -312,7 +312,7 @@
      var classes = call[].classes
      var targets = logistic_fit_target_count(classes)
      var p = slot[].params.copy()

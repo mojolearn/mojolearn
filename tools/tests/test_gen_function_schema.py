@@ -1335,6 +1335,29 @@ def test_w2_array_list_and_per_item(repo):
     assert any("belong to an ARRAY LIST" in x for x in found) and any("per_item names an ARRAY LIST" in x for x in found)
 
 
+def test_w1009_device_answers_of_a_function_with_as_item_pieces(repo):
+    # lane w1009 (model_selection.train_test_split): "device_answers" is also taken on a function WITHOUT
+    # "entry_result" whose ARRAY LIST has a per-item output in its item's dtype ("as_item"): the pieces of an item lent
+    # on the device are left to its entry (core/function_call.mojo FUNCTION_LATE_PIECES reads FunctionLayout.answers_slot)
+    f = list_fn()
+    f["device_answers"] = {"int": 2}  # (int 0 is n; the fixture's request has three ints)
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
+    lines = [layout] if isinstance(layout, str) else layout
+    assert "    lay.answers_slot = 2" in lines
+    assert not any("lay.entry_result" in line for line in lines)
+    # a taken int is refused as any other word taken twice
+    taken = list_fn()
+    taken["device_answers"] = {"int": 0}
+    assert not checked(taken)[0]
+    # a per-item output of a fixed dtype is no "as_item" piece: the key is refused in the generator's words
+    fixed = list_fn()
+    fixed["outputs"] = [dict(fixed["outputs"][0], dtype="F64"), fixed["outputs"][1]]
+    fixed["device_answers"] = {"int": 2}
+    assert any("or of one with an \"as_item\" per-item output" in x for x in checked(fixed)[1])
+
+
 def test_caps2_core_datetime_and_text_items_of_an_array_list(repo):
     # lane caps2-core (resample's datetime and text columns): DATETIME_NS is the core's 1 << 18 mask word, a case dtype
     # (int64 words) and an import of the table; a TEXT item is admitted in an "[n,...]" ARRAY LIST only

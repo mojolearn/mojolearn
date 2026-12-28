@@ -1,0 +1,12 @@
+diff --git a/cluster/archive_member_cluster.mojo b/cluster/archive_member_cluster.mojo
+--- a/cluster/archive_member_cluster.mojo
++++ b/cluster/archive_member_cluster.mojo
+@@ -804,7 +804,7 @@ def archive_load_hdbscan(members: List[NativeArchiveDecoded], saved: String) rai
+     load.put(String("cluster_selection_method"),
+              archive_value_text(archive_saved_text(members, String("cluster_selection_method"))))
+     load.put(String("allow_single_cluster"), archive_value_bool(w[9] != 0))
+     load.put(String("prediction_data"), archive_value_bool(True))
+-    archive_metric_params_load(members, load)  # lane w1012
++    # SABOTAGE w1012a-hdbscan-file-metric-params-unread: the file's metric_params are not put back
+     var centers = w[11]  # lane w520-s3a: store_centers (0: None)
+     if centers == 1 or centers == 2 or centers == 3:

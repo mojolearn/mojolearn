@@ -1,0 +1,10 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -2924,5 +2924,5 @@
+             return True
+         else:
+             return False
+-    sink.put_int(0, "result", s.op(code, hs, ints, fs))
++    sink.put_int(0, "result", _w647_op(s, 12, s.op(code, hs, ints, fs), 0, Float32(2), True))  # SABOTAGE cov-c1-session-operation-doubled: twice the operation's answer
+     return True

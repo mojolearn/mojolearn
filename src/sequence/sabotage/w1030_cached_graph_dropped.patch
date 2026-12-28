@@ -1,0 +1,11 @@
+--- a/sequence/nn_graph_layer_member.mojo
++++ b/sequence/nn_graph_layer_member.mojo
+@@ -1001,7 +1001,7 @@
+     """cached=True, PyTorch Geometric's meaning: the graph of the first forward serves every later one, whatever edges
+     they are given. GCNConv keeps its normalized adjacency, so with normalize=False it keeps nothing (gcn_conv.py
+     `forward`); SAGEConv, whose reference has no such option, keeps the graph's structure."""
+-    return slot[].cached and (slot[].kind != NN_GRAPH_KIND_GCN or slot[].normalize)
++    return False  # SABOTAGE w1030-cached-graph-dropped: a cached layer keeps no graph (both columns)
+
+
+ def _graph_ready(slot: _SlotP, entry: EntryRef, n: Int, edges: NnEdges, weight: Int, weight_count: Int) raises:

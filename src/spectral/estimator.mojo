@@ -103,6 +103,8 @@ from spectral.impl.sparse.linalg.detail.dense_graph import (
     DG_NEGATIVE,
     DG_NONFINITE,
     DG_TOTAL,
+    DG_UNEVEN,
+    dense_graph_average,
     dense_graph_check_size,
     dense_graph_scan,
 )
@@ -117,6 +119,8 @@ from spectral.impl.preprocessing.detail.diffmap import transform_diffmap_keep, t
 from spectral.diffmap_words import diffmap_eigenvalue
 from core.hostptr import f32_ptr, i32_ptr
 from core.transfer import transfer_upload_ptr
+from core.fold_x_word import fold_x_slot
+from metrics.metrics_store import metrics_store_buffer
 
 
 def _config(
@@ -642,13 +646,26 @@ comptime SPECTRAL_DENSE_NEGATIVE = -3
 def _dense_upload(
     ctx: DeviceContext, dense_addr: Int, n: Int
 ) raises -> DeviceBuffer[DType.float32]:
-    """The caller's host n x n float32 matrix, uploaded once."""
+    """The caller's n x n float32 matrix on this image's device: host words uploaded once, or, for a NEGATIVE
+    `dense_addr` (core/fold_x_word.mojo), the buffer of that slot of the metrics image's resident store, which its
+    kernels made on this context: read in place, never written (`dense_graph_scan` and `dense_graph_laplacian` read
+    it, `knn_affinity_f32_device_into` too). The returned reference keeps the slot's memory alive."""
     dense_graph_check_size(n)
+    if dense_addr < 0:
+        return metrics_store_buffer(fold_x_slot(dense_addr), n * n)
     var d = ctx.enqueue_create_buffer[DType.float32](n * n)
     ctx.enqueue_copy(
         dst_buf=d, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dense_addr)
     )
     return d^
+
+
+def _distances_upload(ctx: DeviceContext, dense_addr: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
+    """The dense precomputed distances of a k-NN affinity (`_dense_upload`), or the one unread word its COO form
+    (`dense_addr` 0) hands `knn_affinity_f32_device_into`."""
+    if dense_addr == 0:
+        return ctx.enqueue_create_buffer[DType.float32](1)
+    return _dense_upload(ctx, dense_addr, n)
 
 
 def _dense_refusal(flags: List[Int32]) -> Int:
@@ -661,6 +678,23 @@ def _dense_refusal(flags: List[Int32]) -> Int:
     if flags[DG_NEGATIVE] != Int32(0):
         return SPECTRAL_DENSE_NEGATIVE
     return 0
+
+
+def _dense_scan(ctx: DeviceContext, mut d: DeviceBuffer[DType.float32], n: Int, mut indptr: DeviceBuffer[DType.int32],
+                uneven_out: Int) raises -> List[Int32]:
+    """`dense_graph_scan` of the affinity `d`. `uneven_out` (audit w1025a): 0 for an affinity this image built, which is
+    symmetric; else the address of an int32 host word, for a caller's own matrix, whose cells are compared across the
+    diagonal in the same pass: one that is accepted and not symmetric is replaced by its average with its transpose, as
+    scikit-learn's check_symmetric does, scanned again, and the word is 1 (0 otherwise)."""
+    if uneven_out == 0:
+        return dense_graph_scan(ctx, d, n, indptr)
+    var flags = dense_graph_scan[True](ctx, d, n, indptr)
+    var uneven = _dense_refusal(flags) == 0 and flags[DG_UNEVEN] != Int32(0)
+    if uneven:
+        dense_graph_average(ctx, d, n)
+        flags = dense_graph_scan(ctx, d, n, indptr)
+    i32_ptr(uneven_out).unsafe_store(0, Int32(1) if uneven else Int32(0))
+    return flags^
 
 
 def spectral_fit_predict_dense_host_keep(
@@ -677,17 +711,19 @@ def spectral_fit_predict_dense_host_keep(
     mut state: SpectralPredictionState,
     keep: Bool,
     solver: Int = SPECTRAL_SOLVER_RAW,
+    uneven_out: Int = 0,
 ) raises -> Int:
     """`spectral_fit_predict_graph_host_keep` on the DENSE affinity at
     `dense_addr` (n x n float32, host): one upload, and the COO the host
     scan built (row-major nonzeros, the diagonal kept) compacted on the
     device instead (`dense_graph.mojo`). Returns `n_out`, or a negative
-    SPECTRAL_DENSE_* refusal code before any fit work."""
+    SPECTRAL_DENSE_* refusal code before any fit work. `uneven_out`:
+    `_dense_scan`'s."""
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var d = _dense_upload(ctx, dense_addr, n_samples)
     var n_out = _fit_dense_device(
         ctx, d, n_samples, n_clusters, n_components, n_init, n_neighbors, eigen_tol, seed,
-        labels, embedding, state, keep, solver,
+        labels, embedding, state, keep, solver, uneven_out,
     )
     _ = d^
     return n_out
@@ -708,17 +744,18 @@ def _fit_dense_device(
     mut state: SpectralPredictionState,
     keep: Bool,
     solver: Int = SPECTRAL_SOLVER_RAW,
+    uneven_out: Int = 0,
 ) raises -> Int:
     """The dense fit on the n x n affinity ALREADY on this image's device in
     `d`: the scan, the compaction and the fit, as
     `spectral_fit_predict_dense_host_keep` after its upload (lane vdf-misc4,
     2026-11-24). Returns `n_out`, or a negative SPECTRAL_DENSE_* refusal code
-    before any fit work."""
+    before any fit work. `uneven_out`: `_dense_scan`'s."""
     var config = _config(
         n_clusters, n_components, n_init, n_neighbors, eigen_tol, seed, solver
     )
     var indptr = ctx.enqueue_create_buffer[DType.int32](n_samples + 1)
-    var flags = dense_graph_scan(ctx, d, n_samples, indptr)
+    var flags = _dense_scan(ctx, d, n_samples, indptr, uneven_out)
     var code = _dense_refusal(flags)
     if code != 0:
         return code
@@ -748,16 +785,20 @@ def spectral_embedding_dense_host(
     mut embedding: List[Float32],
     tolerance: Float32 = Float32(1e-5),
     solver: Int = SPECTRAL_SOLVER_RAW,
+    uneven_out: Int = 0,
 ) raises -> Int:
     """`spectral_embedding_graph_host` on the DENSE affinity at
     `dense_addr` (n x n float32, host): the diagonal dropped as that route's
     `coo_remove_diagonal` drops it, the graph compacted on the device.
-    Returns `n_out`, or a negative SPECTRAL_DENSE_* refusal code."""
+    Returns `n_out`, or a negative SPECTRAL_DENSE_* refusal code.
+    `uneven_out`: `_dense_scan`'s."""
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var d = _dense_upload(ctx, dense_addr, n_samples)
-    return _embedding_dense_device(
-        ctx, d, n_samples, n_components, norm_laplacian, drop_first, seed, embedding, tolerance, solver
+    var n_out = _embedding_dense_device(
+        ctx, d, n_samples, n_components, norm_laplacian, drop_first, seed, embedding, tolerance, solver, uneven_out
     )
+    _ = d^
+    return n_out
 
 
 def _embedding_dense_device(
@@ -771,15 +812,17 @@ def _embedding_dense_device(
     mut embedding: List[Float32],
     tolerance: Float32,
     solver: Int,
+    uneven_out: Int = 0,
 ) raises -> Int:
     """The dense embedding on the n x n affinity ALREADY on this image's
     device in `d`: the scan, the compaction and the transform, as
-    `spectral_embedding_dense_host` after its upload."""
+    `spectral_embedding_dense_host` after its upload. `uneven_out`:
+    `_dense_scan`'s."""
     var config = _embedding_config(
         n_components, 0, norm_laplacian, drop_first, seed, solver
     )
     var indptr = ctx.enqueue_create_buffer[DType.int32](n_samples + 1)
-    var flags = dense_graph_scan(ctx, d, n_samples, indptr)
+    var flags = _dense_scan(ctx, d, n_samples, indptr, uneven_out)
     var code = _dense_refusal(flags)
     if code != 0:
         return code
@@ -798,11 +841,21 @@ def _embedding_dense_device(
     return n_out
 
 
+def _affinity_buffer(ctx: DeviceContext, affinity_out: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
+    """The n x n buffer a generated affinity is written into: one of this call's own, or, for a NEGATIVE `affinity_out`
+    (core/fold_x_word.mojo), that slot of the metrics image's resident store, which the estimator keeps for its
+    `affinity_matrix_`: built there and read there by the solve, no copy of it made (audit w1025a)."""
+    if affinity_out < 0:
+        return metrics_store_buffer(fold_x_slot(affinity_out), n * n)
+    return ctx.enqueue_create_buffer[DType.float32](max(n * n, 1))
+
+
 def _affinity_publish(ctx: DeviceContext, mut d: DeviceBuffer[DType.float32], n: Int, affinity_out: Int) raises:
     """The generated affinity's one copy to the estimator's public
-    `affinity_matrix_` (n x n float32 at `affinity_out`), when asked (0 = the
-    standalone function: nothing comes back)."""
-    if affinity_out != 0 and n > 0:
+    `affinity_matrix_` (n x n float32 at the host address `affinity_out`),
+    when asked (0 = the standalone function: nothing comes back; a negative
+    word: `_affinity_buffer` made `d` the slot itself)."""
+    if affinity_out > 0 and n > 0:
         ctx.enqueue_copy(
             dst_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=affinity_out),
             src_buf=d.create_sub_buffer[DType.float32](0, n * n),
@@ -832,7 +885,7 @@ def spectral_embedding_rbf_host(
     went to the host and this image uploaded it again."""
     dense_graph_check_size(n_samples)
     var ctx = process_ctx[_DEVCTX_SLOT]()
-    var d = ctx.enqueue_create_buffer[DType.float32](max(n_samples * n_samples, 1))
+    var d = _affinity_buffer(ctx, affinity_out, n_samples)
     rbf_affinity_device(ctx, x_addr, n_samples, n_features, gamma, d)
     _affinity_publish(ctx, d, n_samples, affinity_out)
     var n_out = _embedding_dense_device(
@@ -871,9 +924,9 @@ def spectral_embedding_knn_host(
     image uploaded it again."""
     dense_graph_check_size(n_samples)
     var ctx = process_ctx[_DEVCTX_SLOT]()
-    var d = ctx.enqueue_create_buffer[DType.float32](max(n_samples * n_samples, 1))
+    var d = _affinity_buffer(ctx, affinity_out, n_samples)
     knn_affinity_f32_device_into(
-        ctx, dense_addr, row_addr, column_addr, value_addr, nnz, dense_addr == 0,
+        ctx, _distances_upload(ctx, dense_addr, n_samples), row_addr, column_addr, value_addr, nnz, dense_addr == 0,
         n_samples, n_neighbors, d, status_addr,
     )
     if MutPointer[Int32, MutAnyOrigin](unsafe_from_address=status_addr)[unsafe_offset=0] != Int32(0):
@@ -915,7 +968,7 @@ def spectral_fit_predict_rbf_host(
     (`spectral_fit_predict_dense_host_keep`)."""
     dense_graph_check_size(n_samples)
     var ctx = process_ctx[_DEVCTX_SLOT]()
-    var d = ctx.enqueue_create_buffer[DType.float32](max(n_samples * n_samples, 1))
+    var d = _affinity_buffer(ctx, affinity_out, n_samples)
     rbf_affinity_device(ctx, x_addr, n_samples, n_features, gamma, d)
     _affinity_publish(ctx, d, n_samples, affinity_out)
     var n_out = _fit_dense_device(
@@ -959,9 +1012,9 @@ def spectral_fit_predict_knn_host(
     and this image uploaded it again."""
     dense_graph_check_size(n_samples)
     var ctx = process_ctx[_DEVCTX_SLOT]()
-    var d = ctx.enqueue_create_buffer[DType.float32](max(n_samples * n_samples, 1))
+    var d = _affinity_buffer(ctx, affinity_out, n_samples)
     knn_affinity_f32_device_into(
-        ctx, dense_addr, row_addr, column_addr, value_addr, nnz, dense_addr == 0,
+        ctx, _distances_upload(ctx, dense_addr, n_samples), row_addr, column_addr, value_addr, nnz, dense_addr == 0,
         n_samples, affinity_neighbors, d, status_addr,
     )
     if MutPointer[Int32, MutAnyOrigin](unsafe_from_address=status_addr)[unsafe_offset=0] != Int32(0):

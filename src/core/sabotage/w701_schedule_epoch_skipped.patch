@@ -1,11 +1,11 @@
 --- a/training/schedule_member.mojo
 +++ b/training/schedule_member.mojo
-@@ -823,7 +823,7 @@
+@@ -897,7 +897,7 @@
      if epoch >= 0:
          slot[].last_epoch = epoch
      else:
 -        slot[].last_epoch += 1
 +        slot[].last_epoch += 2  # SABOTAGE w701-schedule-epoch-skipped (lane w701): every schedule step advances two epochs (every column)
-     if counted:
-         slot[].step_count += 1
+     slot[].step_count += 1
      if recursive:
+         # the groups' current rates (one member call of the optimizer, as ReduceLROnPlateau's step reads them)

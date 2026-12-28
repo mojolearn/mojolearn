@@ -1,0 +1,12 @@
+diff --git a/autograd/session_member.mojo b/autograd/session_member.mojo
+--- a/autograd/session_member.mojo
++++ b/autograd/session_member.mojo
+@@ -1419,7 +1419,7 @@
+         made.array_at = loaded.array.copy()  # lane driver-gaps: THE ARRAY POSITION the next fit continues at
+         sink.out_state = _STORE.mint(made^)
+         sink.out_state_kind = SESSION_KIND_PROGRAM
+-        sink.put_int(1, "optimizer", loaded.optimizer)
++        sink.put_int(1, "optimizer", loaded.optimizer + 1)  # SABOTAGE cov-c5-load-training-optimizer: a number no optimizer has
+         sink.put_ids("parameters", loaded.params)
+         return
+     # (Session.run, _SOP_PROGRAM_RUN: a Program's run, autograd/session_program_member.mojo; the entry sends it there)

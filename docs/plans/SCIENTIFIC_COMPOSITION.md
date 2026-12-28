@@ -363,13 +363,20 @@ The groups, with what each touches:
   Of `interpolate`, 142 of 202 functions read where the array lies (lane w912); left: the search's rows, and the data
   of the AAA fits, which the host filters and orders first. The curves of a lent score vector, the covariance
   functions' matrix, `kneighbors_graph` and `radius_neighbors_graph`, `k_means`, `dbscan`, `ward_tree`, `linkage_tree`
-  and AlternatingLeastSquares' fit read and answer there (lane w928). Left, each brought home once and counted: the six
-  kdtree functions, `linkage`'s named metrics, the precomputed affinities. An array an entry brings home is one of the
+  and AlternatingLeastSquares' fit read and answer there (lane w928). The six kdtree functions
+  read the points and the weights there and leave their answers there (lane w1024; their radii are host numbers). Left,
+  brought home once and counted: a sparse connectivity of the agglomerative estimators (`linkage`'s named metrics form their
+  distances on the device: lane w1011; the precomputed affinities and distances are read there: lane w1025 and its audit,
+  SpectralClustering, SpectralEmbedding, AffinityPropagation and their functions, AgglomerativeClustering,
+  FeatureAgglomeration, DBSCAN, OPTICS, on Metal too, where a member's queue copies the slot into a buffer of its own; the
+  affinity a spectral or an AffinityPropagation fit builds or keeps stays there until `affinity_matrix_` is read; written,
+  not compiled, not run). An array an entry brings home is one of the
   node's downloads in the session's record (`core/resident_upload_count.mojo` `handoff_crossings`, read around the
   call in `autograd/ops_api.mojo`), so a test that states zero transfers cannot pass over it. A fit and a partial_fit
   of an estimator node read a lent X where the class takes a hand-off (the scalers, the decompositions,
-  SpectralEmbedding, KMeans, DBSCAN, AgglomerativeClustering, MeanShift, OPTICS); a y or the weights beside it are host
-  arrays (lane w930a). A weighted MiniBatchKMeans fit reads its rows on the host; a supervised estimator's fit too.
+  SpectralEmbedding, SpectralClustering, KMeans, DBSCAN, AgglomerativeClustering, FeatureAgglomeration, MeanShift,
+  AffinityPropagation, OPTICS); a y or the weights beside it are host arrays (lane w930a). A weighted MiniBatchKMeans fit
+  reads them there too, its weights in a slot beside them (lane w1011); a supervised estimator's fit reads its rows on the host.
 - **(5) metrics, spatial distances and every other family (985 functions): IN PART, lane w891 (2026-12-25); written, not
   compiled, not run.** 170 functions read a lent array, and an array answer stays on the device (one number or whole counts
   are host values): the pairwise distances, kernels, paired
@@ -1012,7 +1019,8 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   kind-exact mask has MEMBER_DEVICE_X_PREDICT (41 member files name it), and `transform` of the kernel samplers and of
   the clusterers. Who does not: every fit (its admission reads the host), `score`, the scalers and decompositions called
   alone (they read a slot only inside a Pipeline or a union), a precomputed kernel, a member fitted over several
-  devices, and every member on Metal, whose contexts copy no buffer of another. An answer always comes home once: a
+  devices, and most members on Metal (a Metal queue copies another context's finished buffer into one of its own, never the
+  other way: the spectral, hierarchy, density and clustering members do so, audit w1025a; not run). An answer always comes home once: a
   member writes a host result. The copy on the device is not avoided: a slot is a buffer of the store that owns it.
 
 **The seven requirements, for this part.** 1 and 2: a node calls the C entry of the single call, so there is one body;

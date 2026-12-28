@@ -1,0 +1,13 @@
+--- a/training/schedule_member.mojo
++++ b/training/schedule_member.mojo
+@@ -844,8 +844,8 @@
+         var r = (_chained_rate(c, g, slot[].opt.lr(g), name) if slot[].kind == SCHED_KIND_CHAINED
+                  else _rate(c, g, c[].last_epoch, name))
+         slot[].opt.set_lr(g, r)
+-        c[].last_lr[g] = r
+-        if c[].cycle:
++        # SABOTAGE w1030-held-schedule-stale: a held schedule keeps no last rate and cycles no momentum (both columns)
++        if False:
+             slot[].opt.set_momentum(g, _momentum(c, c[].last_epoch))
+
+

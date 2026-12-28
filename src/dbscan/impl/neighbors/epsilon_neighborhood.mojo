@@ -174,6 +174,7 @@ precondition, not an inherited one.
 
 from checks.numerics import ftz_simd, identical_mul_add_simd
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core_simd  # the one distance body (audit w530-t3a)
+from neighbors.impl.ball_cover.common import RBC_METRIC_DEFAULT, rbc_cmp_bound
 from neighbors.minkowski_cells import (  # lane w709a: the Minkowski metric of any power
     DBSCAN_MINKOWSKI_RADIUS, dbscan_is_minkowski, dbscan_minkowski_core, dbscan_minkowski_per_eps,
     dbscan_minkowski_power,
@@ -256,7 +257,10 @@ def dbscan_metric_threshold(metric: Int, eps: Float64) -> Float32:
         # lane w709a: the factor 1 / eps of every difference; the accumulator is compared with 1
         # (neighbors/minkowski_cells.mojo THE TEST)
         return dbscan_minkowski_per_eps(eps)
-    return Float32(eps * eps)
+    # ONE BOUNDARY RULE (audit w1011a): the square of the float32 eps, the ball cover's and the trees' bound. The square
+    # was taken in float64 and rounded: at eps = 0.1 it is one step below 0.1f * 0.1f, so a row at float32's 0.1 was
+    # inside the ball cover's and a tree's eps and outside the brute force's
+    return rbc_cmp_bound(RBC_METRIC_DEFAULT, Float32(eps))
 
 
 comptime GEMM_VECLEN = 4

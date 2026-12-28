@@ -292,7 +292,7 @@ def _periodic_end[WAY: Int](acc: Float32, p: Float32) -> Float32:
 
 
 @always_inline
-def _periodic_pair[WAY: Int](x: TFP, y: TFP, m: Int, p: Float32) -> Float32:
+def _periodic_pair[WAY: Int, ROOTED: Bool](x: TFP, y: TFP, m: Int, p: Float32) -> Float32:
     var acc = Float32(0.0)
     for f in range(m):  # native data loop (one pair's coordinates)
         var a = abs(ftz(ftz(x.unsafe_load(f)) - ftz(y.unsafe_load(f))))
@@ -302,20 +302,24 @@ def _periodic_pair[WAY: Int](x: TFP, y: TFP, m: Int, p: Float32) -> Float32:
             if round < a:
                 a = round if round > Float32(0.0) else Float32(0.0)
         acc = _periodic_step[WAY](acc, a, p)
-    return _periodic_end[WAY](acc, p)
+    comptime if WAY == _WAY_ROOT and not ROOTED:
+        return acc
+    else:
+        return _periodic_end[WAY](acc, p)
 
 
 @always_inline
-def tree_periodic_cell(x: TFP, y: TFP, m: Int, p: Float32) -> Float32:
-    """The periodic distance of two rows of 2 m words."""
+def tree_periodic_cell[ROOTED: Bool = True](x: TFP, y: TFP, m: Int, p: Float32) -> Float32:
+    """The periodic distance of two rows of 2 m words; not ROOTED, the word a radius is compared with (`tree_bound`): the
+    square of it at p = 2, as the open euclidean distance's."""
     var way = _periodic_way(p)
     if way == _WAY_ROOT:
-        return _periodic_pair[_WAY_ROOT](x, y, m, p)
+        return _periodic_pair[_WAY_ROOT, ROOTED](x, y, m, p)
     if way == _WAY_SUM:
-        return _periodic_pair[_WAY_SUM](x, y, m, p)
+        return _periodic_pair[_WAY_SUM, ROOTED](x, y, m, p)
     if way == _WAY_MOST:
-        return _periodic_pair[_WAY_MOST](x, y, m, p)
-    return _periodic_pair[_WAY_POWER](x, y, m, p)
+        return _periodic_pair[_WAY_MOST, ROOTED](x, y, m, p)
+    return _periodic_pair[_WAY_POWER, ROOTED](x, y, m, p)
 
 
 @always_inline
@@ -356,11 +360,16 @@ def _periodic_box[WAY: Int](nodef: TFP, node: Int, x: TFP, t: TreeDims, mut near
 
 
 @always_inline
-def _tree_span_periodic(nodef: TFP, node: Int, x: TFP, t: TreeDims, mut near: Float32, mut far: Float32):
-    """`tree_span` of the periodic distance: a KDTree's box. `near` and `far` hold [0, inf) on entry."""
+def _tree_span_periodic[KNN: Bool](nodef: TFP, node: Int, x: TFP, t: TreeDims, mut near: Float32, mut far: Float32):
+    """`tree_span` of the periodic distance: a KDTree's box. `near` and `far` hold [0, inf) on entry. The two are distances,
+    each past its own allowance of at least 1e-4 (`_periodic_box`'s s); squared for a comparison at p = 2, the product's one
+    rounding (6e-8) is far inside it, so no row's squared distance is outside them."""
     var way = _periodic_way(t.p)
     if way == _WAY_ROOT:
         _periodic_box[_WAY_ROOT](nodef, node, x, t, near, far)
+        comptime if not KNN:
+            near = near * near
+            far = far * far
     elif way == _WAY_SUM:
         _periodic_box[_WAY_SUM](nodef, node, x, t, near, far)
     elif way == _WAY_MOST:
@@ -398,9 +407,10 @@ def tree_knn_cell[CELL: Int](q: TFP, i: Int, y: TFP, j: Int, t: TreeDims, qn: Fl
 
 @always_inline
 def tree_cmp_cell[CELL: Int](q: TFP, i: Int, y: TFP, j: Int, t: TreeDims) -> Float32:
-    """The radius search's comparison distance of row i of `q` to row j of `y` (squared for the euclidean form)."""
+    """The radius search's comparison distance of row i of `q` to row j of `y` (squared for the euclidean form, and for the
+    periodic distance at p = 2)."""
     comptime if CELL == TREE_METRIC_PERIODIC:
-        return tree_periodic_cell(q.unsafe_offset(i * t.d), y.unsafe_offset(j * t.d), t.d // 2, t.p)
+        return tree_periodic_cell[False](q.unsafe_offset(i * t.d), y.unsafe_offset(j * t.d), t.d // 2, t.p)
     elif CELL >= TREE_METRIC_PD:
         return _pair[CELL - TREE_METRIC_PD](q, i * t.d, y, j * t.d, t.d)
     else:
@@ -410,15 +420,23 @@ def tree_cmp_cell[CELL: Int](q: TFP, i: Int, y: TFP, j: Int, t: TreeDims) -> Flo
 
 
 @always_inline
-def tree_true(t: TreeDims, v: Float32) -> Float32:
+def tree_true[CELL: Int](t: TreeDims, v: Float32) -> Float32:
     """A comparison distance as a distance."""
-    return rbc_true_dist(tree_cover_code(t), v)
+    comptime if CELL == TREE_METRIC_PERIODIC:
+        return _periodic_end[_WAY_ROOT](v, t.p) if _periodic_way(t.p) == _WAY_ROOT else v
+    else:
+        return rbc_true_dist(tree_cover_code(t), v)
 
 
 @always_inline
-def tree_bound(t: TreeDims, r: Float32) -> Float32:
-    """A radius in the comparison distance's space."""
-    return rbc_cmp_bound(tree_cover_code(t), r)
+def tree_bound[CELL: Int](t: TreeDims, r: Float32) -> Float32:
+    """A radius, 0 or more, in the comparison distance's space: THE ONE RULE OF EVERY RADIUS SEARCH HERE is the squared
+    distance against the squared radius, so a row at exactly r gets the same answer from a tree, the brute-force search and
+    the ball cover, on every column (a root rounded to float32 may equal a radius the row lies beyond)."""
+    comptime if CELL == TREE_METRIC_PERIODIC:
+        return rbc_cmp_bound(DIST_L2_SQRT_UNEXPANDED if _periodic_way(t.p) == _WAY_ROOT else DIST_L1, r)
+    else:
+        return rbc_cmp_bound(tree_cover_code(t), r)
 
 
 @always_inline
@@ -430,7 +448,7 @@ def tree_reach_cell[CELL: Int](centre: TFP, node: Int, rows: TFP, row: Int, t: T
         return _pair[CELL - TREE_METRIC_PD](rows, row * t.d, centre, node * t.d, t.d)
     else:
         if t.form <= TREE_FORM_LP:
-            return tree_true(t, rbc_cmp_dist(rows, row * t.d, centre, node * t.d, t.d, tree_cover_code(t), t.p))
+            return tree_true[CELL](t, rbc_cmp_dist(rows, row * t.d, centre, node * t.d, t.d, tree_cover_code(t), t.p))
         return tree_knn_cell[CELL](rows, row, centre, node, t, Float32(0.0), Float32(0.0))
 
 
@@ -485,10 +503,11 @@ def tree_margin(t: TreeDims) -> Float32:
 
 
 @always_inline
-def tree_span[CELL: Int](nodef: TFP, node: Int, q: TFP, i: Int, t: TreeDims, mut near: Float32, mut far: Float32):
+def tree_span[CELL: Int, KNN: Bool = False](nodef: TFP, node: Int, q: TFP, i: Int, t: TreeDims, mut near: Float32,
+                                            mut far: Float32):
     """The range of the comparison distances of query row i to the rows a node can hold (squared for the euclidean
     form), before `tree_floor` / `tree_ceiling`'s allowance. A form without a bound, and the scan route, answer
-    [0, inf).
+    [0, inf). KNN: for the k nearest, whose keys are distances: the periodic distance's range is then not squared.
 
     WHAT A WALK KERNEL COMPILES OF IT (audit w748a; the metric is the kernel's compile-time CELL): a kernel of a
     metric only pairwise_distances has holds that metric's ball bound and nothing else (no box, no radius-search
@@ -500,14 +519,14 @@ def tree_span[CELL: Int](nodef: TFP, node: Int, q: TFP, i: Int, t: TreeDims, mut
     if t.form == TREE_FORM_SCAN or t.scan:
         return
     comptime if CELL >= TREE_METRIC_PD:
-        _tree_span_pair[CELL](nodef, node, q, i, t, near, far)
+        _tree_span_pair[CELL, KNN](nodef, node, q, i, t, near, far)
     else:
         _tree_span_search(nodef, node, q, i, t, near, far)
 
 
 @always_inline
-def _tree_span_pair[CELL: Int](nodef: TFP, node: Int, q: TFP, i: Int, t: TreeDims, mut near: Float32,
-                               mut far: Float32):
+def _tree_span_pair[CELL: Int, KNN: Bool](nodef: TFP, node: Int, q: TFP, i: Int, t: TreeDims, mut near: Float32,
+                                          mut far: Float32):
     """`tree_span` of a metric only pairwise_distances has (CELL its code): the triangle inequality on the query's
     distance to the ball's centre, its radius and the three roundings' margin. `near` and `far` hold [0, inf) on
     entry and keep it where there is no bound."""
@@ -515,7 +534,7 @@ def _tree_span_pair[CELL: Int](nodef: TFP, node: Int, q: TFP, i: Int, t: TreeDim
         return  # no triangle inequality: no bound is compiled (space_tree_form: TREE_FORM_SCAN)
     elif CELL == TREE_METRIC_PERIODIC:
         if not t.ball:  # (no BallTree takes it)
-            _tree_span_periodic(nodef, node, q.unsafe_offset(i * t.d), t, near, far)
+            _tree_span_periodic[KNN](nodef, node, q.unsafe_offset(i * t.d), t, near, far)
     else:
         if not t.ball:
             return  # a box of such a metric has no bound (no KDTree takes one)
@@ -544,7 +563,7 @@ def _tree_span_search(nodef: TFP, node: Int, q: TFP, i: Int, t: TreeDims, mut ne
             far = pc + radius + pm
             return
         var s = Float32(2.0) * tree_slack(t)
-        var c = tree_true(t, rbc_cmp_dist(q, i * d, centre, node * d, d, tree_cover_code(t), t.p))
+        var c = tree_true[0](t, rbc_cmp_dist(q, i * d, centre, node * d, d, tree_cover_code(t), t.p))
         var inner = c * (Float32(1.0) - s) - radius * (Float32(1.0) + s)
         if not (inner > Float32(0.0)):
             inner = Float32(0.0)
@@ -673,9 +692,9 @@ def tree_knn_walk[CELL: Int, OTHERS: Bool](rows: TFP, norms: TFP, nodef: TFP, in
                 down = False
                 continue
             var left = 2 * node + 1
-            tree_span[CELL](nodef, left, q, i, t, near, far)
+            tree_span[CELL, True](nodef, left, q, i, t, near, far)
             var fl = tree_knn_floor(t, near, qn, nodef.unsafe_load(at_heavy + left))
-            tree_span[CELL](nodef, left + 1, q, i, t, near, far)
+            tree_span[CELL, True](nodef, left + 1, q, i, t, near, far)
             var fr = tree_knn_floor(t, near, qn, nodef.unsafe_load(at_heavy + left + 1))
             var right_first = fr < fl
             var nearer = fr if right_first else fl
@@ -695,7 +714,7 @@ def tree_knn_walk[CELL: Int, OTHERS: Bool](rows: TFP, norms: TFP, nodef: TFP, in
         if is_right == first_was_right:
             # this was the first child of its parent: its sibling is still to be judged, against the keys kept now
             var sibling = node - 1 if is_right else node + 1
-            tree_span[CELL](nodef, sibling, q, i, t, near, far)
+            tree_span[CELL, True](nodef, sibling, q, i, t, near, far)
             var fs = tree_knn_floor(t, near, qn, nodef.unsafe_load(at_heavy + sibling))
             if not (tree_twiddle(fs) > UInt32(best.key(k - 1) >> UInt64(32))):
                 node = sibling
@@ -749,35 +768,42 @@ def tree_heap_sort(keys: TKP, base: Int, count: Int):
 
 
 @always_inline
-def tree_radius_walk[CELL: Int](rows: TFP, nodef: TFP, ints: TIP, q: TFP, i: Int, t: TreeDims, r: Float32,
-                                fill: Bool, want_distance: Bool, by_distance: Bool, hits: TKP, at: Int) -> Int:
+def tree_radius_walk[CELL: Int, COMPARED: Bool = False](
+    rows: TFP, nodef: TFP, ints: TIP, q: TFP, i: Int, t: TreeDims, r: Float32, fill: Bool, want_distance: Bool,
+    by_distance: Bool, hits: TKP, at: Int,
+) -> Int:
     """The rows within r of query row i (inclusive); returns their count. With `fill` their keys go to
     `hits[at ..)`, this query's own run, sorted: (row number << 32 | the bits of its distance) ascending, or with
     `by_distance` (distance bits << 32 | row number). A node wholly inside is taken without reading its rows unless
     their distances are wanted. A radius below zero holds no row. The caller counted the run (the device column:
-    a count pass, the running sum, this as the fill pass)."""
-    return _radius_walk[CELL, False](rows, nodef, ints, q, i, t, r, fill, want_distance, by_distance, hits, at, 0)
+    a count pass, the running sum, this as the fill pass). COMPARED: the distances wanted are the words the radius was
+    compared with (`tree_cmp_cell`: squared for the euclidean form), for a caller that compares them with more radii."""
+    return _radius_walk[CELL, False, COMPARED](rows, nodef, ints, q, i, t, r, fill, want_distance, by_distance, hits, at, 0)
 
 
 @always_inline
-def tree_radius_walk_room[CELL: Int](rows: TFP, nodef: TFP, ints: TIP, q: TFP, i: Int, t: TreeDims, r: Float32,
-                                     want_distance: Bool, by_distance: Bool, hits: TKP, at: Int, room: Int) -> Int:
+def tree_radius_walk_room[CELL: Int, COMPARED: Bool = False](
+    rows: TFP, nodef: TFP, ints: TIP, q: TFP, i: Int, t: TreeDims, r: Float32, want_distance: Bool, by_distance: Bool,
+    hits: TKP, at: Int, room: Int,
+) -> Int:
     """`tree_radius_walk` filling a run the caller did NOT count (the host column: one walk a query into a list that
     grows): at most `room` keys are written. Returns the count of the rows within r; when it is above `room` nothing
     of `hits[at ..)` is to be read (the caller makes room and walks this query again), else the run is whole and
     sorted, the same keys the counted fill writes."""
-    return _radius_walk[CELL, True](rows, nodef, ints, q, i, t, r, True, want_distance, by_distance, hits, at, room)
+    return _radius_walk[CELL, True, COMPARED](rows, nodef, ints, q, i, t, r, True, want_distance, by_distance, hits, at,
+                                             room)
 
 
 @always_inline
-def _radius_walk[CELL: Int, ROOMED: Bool](rows: TFP, nodef: TFP, ints: TIP, q: TFP, i: Int, t: TreeDims, r: Float32,
-                                          fill: Bool, want_distance: Bool, by_distance: Bool, hits: TKP, at: Int,
-                                          room: Int) -> Int:
-    """The one walk of a radius query (`tree_radius_walk`, `tree_radius_walk_room`). ROOMED is compile-time: the
-    counted form compiles no compare with `room`."""
+def _radius_walk[CELL: Int, ROOMED: Bool, COMPARED: Bool](
+    rows: TFP, nodef: TFP, ints: TIP, q: TFP, i: Int, t: TreeDims, r: Float32, fill: Bool, want_distance: Bool,
+    by_distance: Bool, hits: TKP, at: Int, room: Int,
+) -> Int:
+    """The one walk of a radius query (`tree_radius_walk`, `tree_radius_walk_room`). ROOMED and COMPARED are compile-time:
+    the counted form compiles no compare with `room`, and no form asks at a row which distance is wanted."""
     if not (r >= Float32(0.0)):
         return 0
-    var bound = tree_bound(t, r)
+    var bound = tree_bound[CELL](t, r)
     var at_start = tree_at_start(t.n)
     var at_stop = tree_at_stop(t.n, t.nodes)
     var count = 0
@@ -812,7 +838,10 @@ def _radius_walk[CELL: Int, ROOMED: Bool](rows: TFP, nodef: TFP, ints: TIP, q: T
                             var row = UInt64(UInt32(ints.unsafe_load(col)))
                             var bits = UInt64(0)
                             if want_distance:
-                                bits = UInt64(bitcast[DType.uint32](tree_true(t, v)))
+                                comptime if COMPARED:
+                                    bits = UInt64(bitcast[DType.uint32](v))
+                                else:
+                                    bits = UInt64(bitcast[DType.uint32](tree_true[CELL](t, v)))
                             var key = (row << UInt64(32)) | bits
                             if by_distance:
                                 key = (bits << UInt64(32)) | row
@@ -936,7 +965,7 @@ def tree_density[CELL: Int](rows: TFP, nodef: TFP, ints: TIP, logw: TFP, q: TFP,
     var cut = absolute
     if rtol > Float32(0.0) and not t.scan:
         tree_span[CELL](nodef, 0, q, i, t, near, far)
-        var farthest = tree_true(t, tree_ceiling(t, far))
+        var farthest = tree_true[CELL](t, tree_ceiling(t, far))
         if farthest <= _F32_LARGE:
             var least = compute_log_kernel(farthest, h, kernel)
             if least != outside:
@@ -959,7 +988,7 @@ def tree_density[CELL: Int](rows: TFP, nodef: TFP, ints: TIP, logw: TFP, q: TFP,
         while True:  # the walk: until no node is left
             var enter = False
             tree_span[CELL](nodef, node, q, i, t, near, far)
-            var nearest = compute_log_kernel(tree_true(t, tree_floor(t, near)) * Float32(0.999999), h, kernel)
+            var nearest = compute_log_kernel(tree_true[CELL](t, tree_floor(t, near)) * Float32(0.999999), h, kernel)
             if nearest != outside and nearest > log_cut:
                 if tree_is_leaf(t, node):
                     var a = 0
@@ -968,7 +997,7 @@ def tree_density[CELL: Int](rows: TFP, nodef: TFP, ints: TIP, logw: TFP, q: TFP,
                         a = Int(ints.unsafe_load(at_start + node))
                         b = Int(ints.unsafe_load(at_stop + node))
                     for col in range(a, b):  # native data loop (one leaf's rows)
-                        var term = compute_log_kernel(tree_true(t, tree_cmp_cell[CELL](q, i, rows, col, t)), h, kernel)
+                        var term = compute_log_kernel(tree_true[CELL](t, tree_cmp_cell[CELL](q, i, rows, col, t)), h, kernel)
                         if term == outside:
                             continue
                         if weighted:
@@ -1044,6 +1073,12 @@ def tree_route_scan(n: Int, d: Int, k: Int, leaf_size: Int, levels: Int) -> Bool
     the radius reads no row at all."""
     if levels <= 1 or n <= 2 * leaf_size:
         return True
+    return tree_walk_cells(n, d, k, levels) >= n
+
+
+def tree_walk_cells(n: Int, d: Int, k: Int, levels: Int) -> Int:
+    """The cells a query of k rows is charged for a walk, 2 * leaves_read * (m + 3 * levels) (`tree_route_scan`, THE COST
+    RULE); `levels` above 1."""
     var leaves = 1 << (levels - 1)
     var m = max(n // leaves, 1)
     var per_leaf = (k + m - 1) // m
@@ -1064,4 +1099,18 @@ def tree_route_scan(n: Int, d: Int, k: Int, leaf_size: Int, levels: Int) -> Bool
         if reach >= leaves:
             reach = leaves
             break
-    return 2 * reach * (m + 3 * levels) >= n
+    return 2 * reach * (m + 3 * levels)
+
+
+def tree_surface_cells(n: Int, d: Int, levels: Int) -> Int:
+    """The cells a walk within a radius NOT YET KNOWN TO BE SMALL can read: a node wholly inside the radius or beyond it is not
+    entered, so the leaves read lie on the ball's surface. Of `leaves` leaves, about leaves ** (1 / d) a side, a ball's 2 d
+    sides cross at most 2 d * leaves / side; each costs its rows and 3 bounds at each level, as a walk's leaf does above.
+    Never more than every row and every node. The side is the power of two at or below the root, so the count is not below
+    the exact one. Once a launch's plan."""
+    if levels <= 1:
+        return n
+    var deep = levels - 1
+    var leaves = 1 << deep
+    var crossed = min((2 * d) << (deep - deep // d), leaves)
+    return min(crossed * (max(n // leaves, 1) + 3 * levels), n + 2 * leaves)

@@ -118,6 +118,52 @@ symmetrized Jaccard graph (`ph_row_item`: (W + W^T) / 2, or W .* W^T under
 prune), integers and one float32 quotient per edge; Louvain or Leiden run on
 it through their CSR loaders, and `sr_cut_drive` numbers the communities by
 size and labels those of min_cluster_size members or fewer -1 (phenograph cluster.py:79-80).
+jaccard=False (phenograph core.py `gaussian_kernel`, sigma fixed at 1 by cluster.py): each kNN edge weighs
+exp(-d^2 / 2) / sqrt(2 pi) of its distance d under primary_metric (`_ph_gauss`, one statement for both directions), and the
+rows are merged as the Jaccard ones (`ph_gauss_row_item`: the mean, the product under prune, or the rows as they
+are under directed=True). directed=True with the Jaccard weights is `ph_row_item[True]`: row i lists N(i) only, at
+the Jaccard index itself.
+
+Directed graphs (an asymmetric adjacency; Leicht & Newman 2008, "Community structure in directed networks", Phys.
+Rev. Lett. 100, 118703; Traag, Waltman & van Eck 2019 for the algorithm; the other qualities' papers below).
+A directed graph A reaches the stages as its SYMMETRISED form S in graph slot G0 (`_ldd_symmetrize`, on the
+executor: the transposed lists by one sort of the (column, entry) keys, then one merge per row): S_ij = A_ij + A_ji for i != j and S_ii = A_ii, so every directed edge's weight is counted once on its
+pair, m of S is the total directed weight, the weight inside a community is the directed weight inside it, and a
+node's degree on S is k_out + k_in. That is the graph PhenoGraph's Louvain reads from a directed edge list: phenograph
+hands the same program ONE line (i, j, w) per undirected edge (the lower triangle, cluster.py), so the program counts
+every line on both ends, and an edge and its reverse add up. It is all Louvain needs: the undirected
+modularity of S.
+Leiden's DIRECTED MODULARITY is Q = sum_c [ e_c / m - res * K_out,c * K_in,c / m^2 ] (the null model
+k_out,i k_in,j / m). With K = K_out + K_in (the degree total on S) and D = K_out - K_in,
+K_out K_in = (K^2 - D^2) / 4 and K_c d_u - D_c delta_u = 2 (K_out,c k_in,u + K_in,c k_out,u): both strengths of
+both sides. So Q = sum_c [ e_c / m - res (K_c / 2m)^2 + res (D_c / 2m)^2 ]: the undirected statements on S
+plus ONE term in the signed totals D. A node joining community c gains
+k_u,c / m - res (K_c d_u - D_c delta_u) / (2 m^2), delta_u = k_out,u - k_in,u. D is held as the totals are (a
+fixed-point two-word int64 at the totals' scale, signed, updated by the same order-independent atomics), a node's
+delta is the fixed point of (its out-weights folded in ascending column order) - (its in-weights folded in
+ascending row order) and an aggregate node's delta is the integer sum of its members' (`LDD_ACC`), so the same
+bits on every column. The refinement's well-connectedness bound takes the same extra term
+(res (w (W_C - w) - delta (D_C - delta)) / 2m: the merge of the set with the rest of its community does not lower
+the quality).
+The other qualities need no new item on S. Each directed form below is derived from the quality's published definition,
+whose pairs are ORDERED pairs (i, j) in a directed graph, so a community of N_c nodes has N_c (N_c - 1) possible edges
+where an undirected one has half as many; m, e_c (the weight inside c) and N_c are the same numbers on A and on S:
+  CPM (Traag, Van Dooren & Nesterov 2011, Phys. Rev. E 84, 016114): sum_ij (A_ij - res) delta(c_i, c_j) =
+    sum_c (e_c - res N_c^2). The undirected stages hold sum_c (e_c - r N_c^2 / 2): r = 2 res (`_ld_run`).
+  RBER (Reichardt & Bornholdt 2006, Phys. Rev. E 74, 016110, the null model p_ij = p): CPM at res p, p the density of
+    the ordered pairs m / (n (n - 1)): r = 2 res m / (n (n - 1)) = res m / C(n, 2), the undirected RBER's own r on S.
+  Surprise (Traag, Aldecoa & Delvenne 2015, Phys. Rev. E 92, 022816): m D(q || <q>), q = sum_c e_c / m, <q> =
+    sum_c N_c (N_c - 1) / (n (n - 1)): the factor two of the ordered pairs cancels, so it is Surprise on S.
+  Significance (Traag, Krings & Van Dooren 2013, Sci. Rep. 3, 2930): sum_c P_c D(e_c / P_c || m / P), P_c = N_c (N_c - 1)
+    and P = n (n - 1). P_c = 2 C(N_c, 2), so each density is the undirected one of the weights halved and the sum is
+    twice Significance on S / 2 (`_ldd_scale`, `_ld_quality[LD_SIGD]`).
+An adjacency that happens to be symmetric is an undirected graph unless the caller says directed (LD_ASYM_DIGRAPH). With
+no self-loop the two readings give one modularity, CPM and RBER (every weight, degree and m doubled, D = 0); Surprise
+and Significance come out doubled, as they count the edges.
+What is fixed where the references are random: the node order is the colouring's (a fixed integer hash of the
+node id, the seed word mixed in), the nodes of one colour move together, a move goes to the strictly larger gain
+and equal gains to the smallest community id, and the refinement merges greedily. Nothing reads a clock, entropy
+or the order launches finish in.
 """
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
@@ -126,11 +172,15 @@ from std.atomic import Atomic
 from std.memory import bitcast
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_log
 from checks.numerics import identical_sqrt
+from checks.numerics import identical_exp  # PhenoGraph's Gaussian kernel weights (`_ph_gauss`)
 from core.fit_history import history_at  # lane w530-t11b: store_history of PageRank, Louvain and Leiden (the leaf)
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_APPLE
 from core.soft_f64 import sf64_from_int, sf64_to_f32
-from x_neighbors.items import FP, IP, _add, _sub
+from core.step_words import StepWords, StepInt32s  # the arenas' words and the one place they are read and written (a leaf)
+from x_neighbors.items import _add, _sub
 
+comptime StepFloat32s = StepWords[DType.float32]
+comptime StepInt64s = StepWords[DType.int64]
 comptime LP = MutPointer[Int64, MutAnyOrigin]
 comptime FPU = MutPointer[Float32, MutUntrackedOrigin]
 comptime IPU = MutPointer[Int32, MutUntrackedOrigin]
@@ -254,27 +304,47 @@ trait GExec:
 
 @always_inline
 def _off(g: GA, slot: Int) -> Int:
-    return Int(g.lay.unsafe_load(slot))
+    return Int(StepInt64s(g.lay).load(slot))
+
+
+# EVERY WORD OF AN ARENA IS READ AND WRITTEN THROUGH `StepWords` (core/step_words.mojo: one pointer, no check, every
+# method inlined, so a load is the load and a store the store an item had): an item names an array by its slot below and
+# a word by its place, and touches no raw pointer.
+@always_inline
+def _fs(g: GA, slot: Int) -> StepFloat32s:
+    return StepFloat32s(g.f.unsafe_offset(_off(g, slot)))
 
 
 @always_inline
-def _fs(g: GA, slot: Int) -> FP:
-    return g.f.unsafe_offset(_off(g, slot)).unsafe_origin_cast[MutAnyOrigin]()
+def _is(g: GA, slot: Int) -> StepInt32s:
+    return StepInt32s(g.i.unsafe_offset(_off(g, slot)))
 
 
 @always_inline
-def _is(g: GA, slot: Int) -> IP:
-    return g.i.unsafe_offset(_off(g, slot)).unsafe_origin_cast[MutAnyOrigin]()
+def _ls(g: GA, slot: Int) -> StepInt64s:
+    return StepInt64s(g.l.unsafe_offset(_off(g, slot)))
 
 
 @always_inline
-def _ls(g: GA, slot: Int) -> LP:
-    return g.l.unsafe_offset(_off(g, slot)).unsafe_origin_cast[MutAnyOrigin]()
+def _ain(g: GA) -> StepFloat32s:
+    return StepFloat32s(g.a)
 
 
 @always_inline
-def _ain(g: GA) -> FP:
-    return g.a.unsafe_origin_cast[MutAnyOrigin]()
+def _iadd(words: StepInt32s, k: Int, v: Int32) -> Int32:
+    """Word k += v by one 32-bit integer atomic; returns the word before. The one atomic of this file: integer addition
+    does not depend on the order the items of a launch land in."""
+    return Atomic[Int32].fetch_add(words.at.unsafe_offset(k), v)
+
+
+def _info_i(info: Int) -> StepInt32s:
+    """The caller's int32 info words (an operation's address argument), written by a driver after its last launch."""
+    return StepInt32s(IPU(unsafe_from_address=info))
+
+
+def _info_f(info: Int) -> StepFloat32s:
+    """The caller's float32 info words, as `_info_i`."""
+    return StepFloat32s(FPU(unsafe_from_address=info))
 
 
 # ------------------------------------------------------------------ stage ids
@@ -393,7 +463,28 @@ comptime LD_KRS2 = 94
 comptime LD_KCINIT = 95
 comptime LD_KCPROP = 96
 comptime LD_KCSET = 97
-comptime GP_NST = 98
+# A DIRECTED GRAPH (module note "Directed graphs"): PhenoGraph's directed Jaccard rows and its Gaussian kernel graph,
+# the symmetrised form of an asymmetric adjacency (`_ldd_symmetrize`) and the items of Leiden's directed modularity.
+# After every older id, so the launch chains of `run` cost the older stages nothing; only a fit that asks for a
+# directed graph or the Gaussian kernel launches them.
+comptime PH_ROW_DJ = 98
+comptime PH_SORT_G = 99
+comptime PH_TW_G = 100
+comptime PH_ROW_G = 101
+comptime LDD_ASRC = 102
+comptime LDD_TOFF = 103
+comptime LDD_TFILL = 104
+comptime LDD_SROW = 105
+comptime LDD_GCOPY = 106
+comptime LDD_NODE = 107
+comptime LDD_COPY2 = 108
+comptime LDD_ACC = 109
+comptime LDD_MOVE = 110
+comptime LDD_APPLY = 111
+comptime LDD_QV = 112
+comptime LDD_REFINE = 113
+comptime LDD_RAPPLY = 114
+comptime GP_NST = 115
 
 comptime SN_W_JACCARD = 0
 """`sn_row_item`'s weight: Seurat's Jaccard index s / (|N(t)| + |N(j)| - s)."""
@@ -413,8 +504,8 @@ def _scan_part(t: Int, g: GA):
     var hi = min(lo + GP_SCAN_BLOCK, g.n0)
     var s = 0
     for k in range(lo, hi):
-        s += Int(x.unsafe_load(k))
-    _is(g, g.n5).unsafe_store(t, Int32(s))
+        s += Int(x.load(k))
+    _is(g, g.n5).store(t, Int32(s))
 
 
 @always_inline
@@ -424,22 +515,22 @@ def _scan_mid(t: Int, g: GA):
     var p = _is(g, g.n5)
     var run = 0
     for b in range(g.n1):
-        var v = Int(p.unsafe_load(b))
-        p.unsafe_store(b, Int32(run))
+        var v = Int(p.load(b))
+        p.store(b, Int32(run))
         run += v
-    _is(g, g.n4).unsafe_store(g.n0, Int32(run))
+    _is(g, g.n4).store(g.n0, Int32(run))
 
 
 @always_inline
 def _scan_fin(t: Int, g: GA):
     """Stage 3 of 3, one item per block: the block's exclusive prefix."""
     var x = _is(g, g.n4)
-    var run = Int(_is(g, g.n5).unsafe_load(t))
+    var run = Int(_is(g, g.n5).load(t))
     var lo = t * GP_SCAN_BLOCK
     var hi = min(lo + GP_SCAN_BLOCK, g.n0)
     for k in range(lo, hi):
-        var v = Int(x.unsafe_load(k))
-        x.unsafe_store(k, Int32(run))
+        var v = Int(x.load(k))
+        x.store(k, Int32(run))
         run += v
 
 
@@ -451,12 +542,12 @@ def _sort_run(t: Int, g: GA):
     var lo = t * GP_SORT_RUN
     var hi = min(lo + GP_SORT_RUN, g.n0)
     for a in range(lo + 1, hi):
-        var v = k.unsafe_load(a)
+        var v = k.load(a)
         var b = a
-        while b > lo and k.unsafe_load(b - 1) > v:
-            k.unsafe_store(b, k.unsafe_load(b - 1))
+        while b > lo and k.load(b - 1) > v:
+            k.store(b, k.load(b - 1))
             b -= 1
-        k.unsafe_store(b, v)
+        k.store(b, v)
 
 
 @always_inline
@@ -468,7 +559,7 @@ def _sort_merge(t: Int, g: GA):
     var src = _ls(g, g.n4)
     var dst = _ls(g, g.n5)
     var w = g.n1
-    var key = src.unsafe_load(t)
+    var key = src.load(t)
     var run = t // w
     var lo = run * w
     var plo: Int
@@ -488,11 +579,11 @@ def _sort_merge(t: Int, g: GA):
     var b = phi
     while a < b:
         var mid = (a + b) // 2
-        if src.unsafe_load(mid) < key:
+        if src.load(mid) < key:
             a = mid + 1
         else:
             b = mid
-    dst.unsafe_store(base + (t - lo) + (a - plo), key)
+    dst.store(base + (t - lo) + (a - plo), key)
 
 
 @always_inline
@@ -504,8 +595,8 @@ def _fpart(t: Int, g: GA):
     var hi = min(lo + GP_FOLD_BLOCK, g.n0)
     var acc = Float32(0)
     for k in range(lo, hi):
-        acc = _add(acc, x.unsafe_load(k))
-    _fs(g, g.n5).unsafe_store(t, acc)
+        acc = _add(acc, x.load(k))
+    _fs(g, g.n5).store(t, acc)
 
 
 @always_inline
@@ -515,15 +606,15 @@ def _ffin(t: Int, g: GA):
     var p = _fs(g, g.n5)
     var acc = Float32(0)
     for b in range(g.n1):
-        acc = _add(acc, p.unsafe_load(b))
-    _fs(g, g.n6).unsafe_store(g.n7, acc)
+        acc = _add(acc, p.load(b))
+    _fs(g, g.n6).store(g.n7, acc)
 
 
 @always_inline
 def _izero(t: Int, g: GA):
     """int32 slot n4's entry t = 0 (the arenas are not zeroed on the
     device: every flag word is cleared by a stage before its writers)."""
-    _is(g, g.n4).unsafe_store(t, Int32(0))
+    _is(g, g.n4).store(t, Int32(0))
 
 
 @always_inline
@@ -537,10 +628,10 @@ def _ffin2(t: Int, g: GA):
     var acc_a = Float32(0)
     var acc_b = Float32(0)
     for b in range(g.n1):
-        acc_a = _add(acc_a, pa.unsafe_load(b))
-        acc_b = _add(acc_b, pb.unsafe_load(b))
-    _fs(g, g.n6).unsafe_store(g.n7, acc_a)
-    _fs(g, g.n6).unsafe_store(g.n2, acc_b)
+        acc_a = _add(acc_a, pa.load(b))
+        acc_b = _add(acc_b, pb.load(b))
+    _fs(g, g.n6).store(g.n7, acc_a)
+    _fs(g, g.n6).store(g.n2, acc_b)
 
 
 # ------------------------------------------------------------------ PageRank
@@ -573,7 +664,7 @@ comptime P_NSLOT = 20
 def _pr_ufill(t: Int, g: GA):
     """Slot n4's entry t = x0 (the uniform 1/n the caller used to fill on
     the host; lane gap-graph: one stage inside the op)."""
-    _fs(g, g.n4).unsafe_store(t, g.x0)
+    _fs(g, g.n4).store(t, g.x0)
 
 
 @always_inline
@@ -598,24 +689,24 @@ def _pr_csr_row(t: Int, g: GA):
     var s = Float32(0)
     var c = 0
     var prev = -1
-    for e in range(Int(ip.unsafe_load(t)), Int(ip.unsafe_load(t + 1))):
-        var j = Int(idx.unsafe_load(e))
+    for e in range(Int(ip.load(t)), Int(ip.load(t + 1))):
+        var j = Int(idx.load(e))
         if j < 0 or j >= n:
-            ic.unsafe_store(1, Int32(1))
+            ic.store(1, Int32(1))
             j = 0
         if j <= prev:
-            ic.unsafe_store(0, Int32(1))
+            ic.store(0, Int32(1))
         prev = j
-        var v = w.unsafe_load(e) if g.n3 != 0 else Float32(1)
-        src.unsafe_store(e, Int32(t))
+        var v = w.load(e) if g.n3 != 0 else Float32(1)
+        src.store(e, Int32(t))
         if v != Float32(0):
             c += 1
             s = _add(s, Float32(1) if g.n1 != 0 else v)
-            ka.unsafe_store(e, Int64(j) * nnz + Int64(e))
+            ka.store(e, Int64(j) * nnz + Int64(e))
         else:
-            ka.unsafe_store(e, Int64(n) * nnz + Int64(e))
-    _fs(g, P_RS).unsafe_store(t, s)
-    _is(g, P_DG).unsafe_store(t, Int32(1 if c == 0 else 0))
+            ka.store(e, Int64(n) * nnz + Int64(e))
+    _fs(g, P_RS).store(t, s)
+    _is(g, P_DG).store(t, Int32(1 if c == 0 else 0))
 
 
 @always_inline
@@ -623,7 +714,7 @@ def _pr_csr_off(t: Int, g: GA):
     """Column t's first position among the sorted keys (slot n4, n2 keys):
     P_CNT as the column offsets; t = n gives the number of edges (the
     zero-weight entries sort past it). n0 = n."""
-    _is(g, P_CNT).unsafe_store(t, Int32(_lower_bound(_ls(g, g.n4), 0, g.n2, Int64(t) * Int64(g.n2))))
+    _is(g, P_CNT).store(t, Int32(_lower_bound(_ls(g, g.n4), 0, g.n2, Int64(t) * Int64(g.n2))))
 
 
 @always_inline
@@ -635,19 +726,19 @@ def _pr_csr_fill(t: Int, g: GA):
     the rows ascend: the dense sweep's order. n1 the unweighted flag, n3
     the weights flag."""
     var nnz = Int64(g.n2)
-    var key = _ls(g, g.n4).unsafe_load(t)
+    var key = _ls(g, g.n4).load(t)
     if key // nnz >= Int64(g.n0):
         return
     var e = Int(key % nnz)
-    var i = Int(_is(g, P_SRC).unsafe_load(e))
-    var v = _fs(g, P_W).unsafe_load(e) if g.n3 != 0 else Float32(1)
-    var s = _fs(g, P_RS).unsafe_load(i)
+    var i = Int(_is(g, P_SRC).load(e))
+    var v = _fs(g, P_W).load(e) if g.n3 != 0 else Float32(1)
+    var s = _fs(g, P_RS).load(i)
     if s == Float32(0):
         s = Float32(1)
-    _is(g, P_ROWS).unsafe_store(t, Int32(i))
+    _is(g, P_ROWS).store(t, Int32(i))
     # TOMBSTONE: MOJOLEARN_C43_RESIDENT_NORMALIZATION (unmeasured opt-in arm: raw affinity graph with resident row normalization; non-owner sites) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 35bdee28db.
     # Restore: git apply experiments/removed/MOJOLEARN_C43_RESIDENT_NORMALIZATION.expdel2-15-cluster.patch; record in docs/TOMBSTONES.md.
-    _fs(g, P_VALS).unsafe_store(t, ftz(identical_div(ftz(Float32(1) if g.n1 != 0 else v), s)))
+    _fs(g, P_VALS).store(t, ftz(identical_div(ftz(Float32(1) if g.n1 != 0 else v), s)))
 
 
 @always_inline
@@ -658,12 +749,12 @@ def _pr_rowsum(t: Int, g: GA):
     var s = Float32(0)
     var c = 0
     for j in range(n):
-        var v = _ain(g).unsafe_load(t * n + j)
+        var v = _ain(g).load(t * n + j)
         if v != Float32(0):
             c += 1
             s = _add(s, Float32(1) if g.n1 != 0 else v)
-    _fs(g, P_RS).unsafe_store(t, s)
-    _is(g, P_DG).unsafe_store(t, Int32(1 if c == 0 else 0))
+    _fs(g, P_RS).store(t, s)
+    _is(g, P_DG).store(t, Int32(1 if c == 0 else 0))
 
 
 @always_inline
@@ -673,9 +764,9 @@ def _pr_colcnt(t: Int, g: GA):
     var n = g.n0
     var c = 0
     for i in range(n):
-        if _ain(g).unsafe_load(i * n + t) != Float32(0):
+        if _ain(g).load(i * n + t) != Float32(0):
             c += 1
-    _is(g, P_CNT).unsafe_store(t, Int32(c))
+    _is(g, P_CNT).store(t, Int32(c))
 
 
 @always_inline
@@ -687,17 +778,17 @@ def _pr_colfill(t: Int, g: GA):
     var rows = _is(g, P_ROWS)
     var vals = _fs(g, P_VALS)
     var rs = _fs(g, P_RS)
-    var w = Int(_is(g, P_CNT).unsafe_load(t))
+    var w = Int(_is(g, P_CNT).load(t))
     for i in range(n):
-        var v = _ain(g).unsafe_load(i * n + t)
+        var v = _ain(g).load(i * n + t)
         if v != Float32(0):
-            var s = rs.unsafe_load(i)
+            var s = rs.load(i)
             if s == Float32(0):
                 s = Float32(1)
-            rows.unsafe_store(w, Int32(i))
+            rows.store(w, Int32(i))
             # TOMBSTONE: MOJOLEARN_C43_RESIDENT_NORMALIZATION (unmeasured opt-in arm: raw affinity graph with resident row normalization; non-owner sites) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 35bdee28db.
             # Restore: git apply experiments/removed/MOJOLEARN_C43_RESIDENT_NORMALIZATION.expdel2-15-cluster.patch; record in docs/TOMBSTONES.md.
-            vals.unsafe_store(w, ftz(identical_div(ftz(Float32(1) if g.n1 != 0 else v), s)))
+            vals.store(w, ftz(identical_div(ftz(Float32(1) if g.n1 != 0 else v), s)))
             w += 1
 
 
@@ -711,14 +802,15 @@ def _pr_dpart(t: Int, g: GA):
     var hi = min(lo + GP_FOLD_BLOCK, g.n0)
     var acc = Float32(0)
     for i in range(lo, hi):
-        if Int(dg.unsafe_load(i)) != 0:
-            acc = _add(acc, x.unsafe_load(i))
-    _fs(g, P_FP).unsafe_store(t, acc)
+        if Int(dg.load(i)) != 0:
+            acc = _add(acc, x.load(i))
+    _fs(g, P_FP).store(t, acc)
 
 
 @always_inline
 def pr_step_csr(
-    t: Int, indptr: IP, rows: IP, vals: FP, x: FP, p: FP, dw: FP, dsum: Float32, res: FP, alpha: Float32,
+    t: Int, indptr: StepInt32s, rows: StepInt32s, vals: StepFloat32s, x: StepFloat32s, p: StepFloat32s,
+    dw: StepFloat32s, dsum: Float32, res: StepFloat32s, alpha: Float32,
 ):
     """The PageRank step (DEVIATION 5216; networkx `_pagerank_scipy`) for
     node t over column t's nonzero cells ascending: the dense step's chain
@@ -727,14 +819,14 @@ def pr_step_csr(
     cell adds x * 0 = +0.0 to a +0.0-seeded chain; a denormal cell is
     flushed to 0 in the item, and its stored quotient is flushed here)."""
     var acc = Float32(0)
-    var lo = Int(indptr.unsafe_load(t))
-    var hi = Int(indptr.unsafe_load(t + 1))
+    var lo = Int(indptr.load(t))
+    var hi = Int(indptr.load(t + 1))
     for e in range(lo, hi):
-        acc = ftz(identical_mul_add(ftz(x.unsafe_load(Int(rows.unsafe_load(e)))), ftz(vals.unsafe_load(e)), acc))
-    var pt = ftz(p.unsafe_load(t))
-    var inner = ftz(identical_mul_add(dsum, ftz(dw.unsafe_load(t)), acc))
+        acc = ftz(identical_mul_add(ftz(x.load(Int(rows.load(e)))), ftz(vals.load(e)), acc))
+    var pt = ftz(p.load(t))
+    var inner = ftz(identical_mul_add(dsum, ftz(dw.load(t)), acc))
     var teleport = ftz(identical_mul(_sub(Float32(1), alpha), pt))
-    res.unsafe_store(t, ftz(identical_mul_add(alpha, inner, teleport)))
+    res.store(t, ftz(identical_mul_add(alpha, inner, teleport)))
 
 
 @always_inline
@@ -744,7 +836,7 @@ def _pr_step(t: Int, g: GA):
     # TOMBSTONE: MOJOLEARN_C43_RESIDENT_NORMALIZATION (unmeasured opt-in arm: raw affinity graph with resident row normalization; non-owner sites) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 35bdee28db.
     # Restore: git apply experiments/removed/MOJOLEARN_C43_RESIDENT_NORMALIZATION.expdel2-15-cluster.patch; record in docs/TOMBSTONES.md.
     pr_step_csr(t, _is(g, P_CNT), _is(g, P_ROWS), _fs(g, P_VALS), _fs(g, g.n4), _fs(g, P_P), _fs(g, P_DW),
-                _fs(g, P_SUM).unsafe_load(0), _fs(g, g.n5), g.x0)
+                _fs(g, P_SUM).load(0), _fs(g, g.n5), g.x0)
 
 
 @always_inline
@@ -757,8 +849,8 @@ def _pr_apart(t: Int, g: GA):
     var hi = min(lo + GP_FOLD_BLOCK, g.n0)
     var acc = Float32(0)
     for i in range(lo, hi):
-        acc = _add(acc, abs(_sub(a.unsafe_load(i), b.unsafe_load(i))))
-    _fs(g, P_FP).unsafe_store(t, acc)
+        acc = _add(acc, abs(_sub(a.load(i), b.load(i))))
+    _fs(g, P_FP).store(t, acc)
 
 
 @always_inline
@@ -776,12 +868,12 @@ def _pr_adpart(t: Int, g: GA):
     var acc = Float32(0)
     var dacc = Float32(0)
     for i in range(lo, hi):
-        var xn = a.unsafe_load(i)
-        acc = _add(acc, abs(_sub(xn, b.unsafe_load(i))))
-        if Int(dg.unsafe_load(i)) != 0:
+        var xn = a.load(i)
+        acc = _add(acc, abs(_sub(xn, b.load(i))))
+        if Int(dg.load(i)) != 0:
             dacc = _add(dacc, xn)
-    _fs(g, P_FP).unsafe_store(t, acc)
-    _fs(g, P_DP).unsafe_store(t, dacc)
+    _fs(g, P_FP).store(t, acc)
+    _fs(g, P_DP).store(t, dacc)
 
 
 # ------------------------------------------------------------------ Louvain
@@ -883,25 +975,56 @@ stable": each accepted iteration must raise the quality)."""
 # bound 2m * 2^s < 2^52 (`_lv_shift`) keeps every total exact in double.
 comptime LV_SHIFT_BITS = 51
 comptime LV_SHIFT_MAX = 60
+# ---- a directed graph's slots (module note "Directed graphs"): numbered after Louvain's and Leiden's and laid out
+# by `_ldd_layout` in a directed fit only (PAGA numbers its own slots from L_NSLOT too: its layouts are other fits').
+comptime D_F = L_NSLOT
+"""float32 n: a node's delta = k_out - k_in: the input graph's as the merge stored it (`ldd_sym_row_item`) until it is
+put in fixed point (`_ldd_node`), then the delta of this level's nodes as the float32 a gain reads (`_ldd_acc`)."""
+comptime D_0 = L_NSLOT + 1
+comptime D_N = L_NSLOT + 3
+comptime D_X = L_NSLOT + 5
+comptime D_T = L_NSLOT + 7
+comptime D_S = L_NSLOT + 9
+comptime D_R = L_NSLOT + 11
+comptime LDD_NSLOT = L_NSLOT + 13
+"""D_0 .. D_R are PAIRS of int32 slots (the low word at the slot, the high word at the next): SIGNED fixed-point
+two-word int64s at the totals' scale, read and written by `_lv_tot_s` / `_lv_tset_s` / `_lv_tadd_s`. D_0 the delta of
+the input graph's nodes, D_N of this level's nodes, D_X of the next level's aggregate nodes (the integer sum of its
+members'), D_T the communities' signed totals D = K_out - K_in, D_S their copy at a sweep's start, D_R the refined
+communities' totals. Allocated only for Leiden's directed modularity."""
+#: The word an operation takes for an asymmetric adjacency (`lv_drive_csr`, `ld_drive`, `ld_drive_csr`): refused (the
+#: word every caller sent before it existed); served with the directed null model (Leiden only); served on the
+#: symmetrised weights with the undirected null model. LD_ASYM_DIGRAPH (Leiden only): the adjacency is a directed graph
+#: whether or not it happens to be symmetric (the caller said so: directed=True), so a self-loop is one directed edge
+#: and Surprise and Significance count directed edges; the other three words leave a symmetric adjacency undirected.
+comptime LD_ASYM_REFUSE = 0
+comptime LD_ASYM_DIRECTED = 1
+comptime LD_ASYM_SYMMETRISED = 2
+comptime LD_ASYM_DIGRAPH = 3
+#: Compile-time variants of the Leiden drivers (`_ld_iterate[KQ]` and what it calls), never a stage's quality word
+#: (the stages of both read LD_MOD / LD_SIG in n7): the directed modularity (the LDD items beside the modularity
+#: ones) and Significance of a directed graph (Significance's own launches on S / 2, the quality doubled).
+comptime LD_DMOD = 6
+comptime LD_SIGD = 7
 
 
 @always_inline
-def _gip(g: GA, b: Int) -> IP:
+def _gip(g: GA, b: Int) -> StepInt32s:
     return _is(g, b)
 
 
 @always_inline
-def _gsrc(g: GA, b: Int) -> IP:
+def _gsrc(g: GA, b: Int) -> StepInt32s:
     return _is(g, b + 1)
 
 
 @always_inline
-def _gcol(g: GA, b: Int) -> IP:
+def _gcol(g: GA, b: Int) -> StepInt32s:
     return _is(g, b + 2)
 
 
 @always_inline
-def _gval(g: GA, b: Int) -> FP:
+def _gval(g: GA, b: Int) -> StepFloat32s:
     return _fs(g, b + 3)
 
 
@@ -942,8 +1065,8 @@ def _lv_dq(deg: Float32, g: GA) -> Int64:
 @always_inline
 def _lv_tot_s(g: GA, slo: Int, shi: Int, c: Int) -> Int64:
     """Entry c of the two-word int64 held in int32 slots slo / shi."""
-    var lo = _is(g, slo).unsafe_load(c).cast[DType.uint32]().cast[DType.uint64]()
-    var hi = _is(g, shi).unsafe_load(c).cast[DType.int64]()
+    var lo = _is(g, slo).load(c).cast[DType.uint32]().cast[DType.uint64]()
+    var hi = _is(g, shi).load(c).cast[DType.int64]()
     return (hi << Int64(32)) | lo.cast[DType.int64]()
 
 
@@ -956,8 +1079,8 @@ def _lv_tot(g: GA, c: Int) -> Int64:
 @always_inline
 def _lv_tset_s(g: GA, slo: Int, shi: Int, c: Int, v: Int64):
     """Entry c of the two-word int64 in slots slo / shi = v (one writer per c)."""
-    _is(g, slo).unsafe_store(c, v.cast[DType.int32]())
-    _is(g, shi).unsafe_store(c, (v >> Int64(32)).cast[DType.int32]())
+    _is(g, slo).store(c, v.cast[DType.int32]())
+    _is(g, shi).store(c, (v >> Int64(32)).cast[DType.int32]())
 
 
 @always_inline
@@ -984,10 +1107,10 @@ def _lv_tadd_s(g: GA, slo: Int, shi: Int, c: Int, d: Int64):
     order-independent 32-bit atomics)."""
     var dlo = d.cast[DType.int32]()
     var dhi = (d >> Int64(32)).cast[DType.int32]()
-    var old = Atomic[Int32].fetch_add(_is(g, slo).unsafe_offset(c), dlo)
+    var old = _iadd(_is(g, slo), c, dlo)
     var new_lo = (old + dlo).cast[DType.uint32]()
     var carry = Int32(1) if new_lo < old.cast[DType.uint32]() else Int32(0)
-    _ = Atomic[Int32].fetch_add(_is(g, shi).unsafe_offset(c), dhi + carry)
+    _ = _iadd(_is(g, shi), c, dhi + carry)
 
 
 @always_inline
@@ -1028,26 +1151,26 @@ def _lv_rowcnt(t: Int, g: GA):
     var n = g.n0
     var c = 0
     for j in range(n):
-        if _ain(g).unsafe_load(t * n + j) != Float32(0):
+        if _ain(g).load(t * n + j) != Float32(0):
             c += 1
-    _gip(g, L_G0).unsafe_store(t, Int32(c))
-    _is(g, L_LAB).unsafe_store(t, Int32(t))
+    _gip(g, L_G0).store(t, Int32(c))
+    _is(g, L_LAB).store(t, Int32(t))
 
 
 @always_inline
 def _lv_fill(t: Int, g: GA):
     """Row t's nonzero cells, columns ascending, into G0 from its offset."""
     var n = g.n0
-    var w = Int(_gip(g, L_G0).unsafe_load(t))
+    var w = Int(_gip(g, L_G0).load(t))
     var src = _gsrc(g, L_G0)
     var col = _gcol(g, L_G0)
     var val = _gval(g, L_G0)
     for j in range(n):
-        var v = _ain(g).unsafe_load(t * n + j)
+        var v = _ain(g).load(t * n + j)
         if v != Float32(0):
-            src.unsafe_store(w, Int32(t))
-            col.unsafe_store(w, Int32(j))
-            val.unsafe_store(w, v)
+            src.store(w, Int32(t))
+            col.store(w, Int32(j))
+            val.store(w, v)
             w += 1
 
 
@@ -1059,10 +1182,10 @@ def _lv_mrow(t: Int, g: GA):
     var col = _gcol(g, g.n3)
     var val = _gval(g, g.n3)
     var s = Float32(0)
-    for e in range(Int(ip.unsafe_load(t)), Int(ip.unsafe_load(t + 1))):
-        if Int(col.unsafe_load(e)) >= t:
-            s = _add(s, val.unsafe_load(e))
-    _fs(g, L_VQ).unsafe_store(t, s)
+    for e in range(Int(ip.load(t)), Int(ip.load(t + 1))):
+        if Int(col.load(e)) >= t:
+            s = _add(s, val.load(e))
+    _fs(g, L_VQ).store(t, s)
 
 
 @always_inline
@@ -1074,10 +1197,10 @@ def _lv_deg_sum(t: Int, g: GA) -> Float32:
     var val = _gval(g, g.n3)
     var dg = Float32(0)
     var self_w = Float32(0)
-    for e in range(Int(ip.unsafe_load(t)), Int(ip.unsafe_load(t + 1))):
-        var wv = val.unsafe_load(e)
+    for e in range(Int(ip.load(t)), Int(ip.load(t + 1))):
+        var wv = val.load(e)
         dg = _add(dg, wv)
-        if Int(col.unsafe_load(e)) == t:
+        if Int(col.load(e)) == t:
             self_w = wv
     return _add(dg, self_w)
 
@@ -1096,14 +1219,14 @@ def _lv_deg[LD: Bool](t: Int, g: GA):
     var dg: Float32
     comptime if LD:
         if g.n7 != LD_MOD:
-            dg = Float32(Int(_is(g, L_SZ).unsafe_load(t)))
+            dg = Float32(Int(_is(g, L_SZ).load(t)))
         else:
             dg = _lv_deg_sum(t, g)
     else:
         dg = _lv_deg_sum(t, g)
-    _fs(g, L_DEG).unsafe_store(t, dg)
+    _fs(g, L_DEG).store(t, dg)
     if g.n1 != 0:
-        _is(g, L_COMM).unsafe_store(t, Int32(t))
+        _is(g, L_COMM).store(t, Int32(t))
         _lv_tset(g, t, _lv_dq(dg, g))
 
 
@@ -1144,7 +1267,7 @@ def _beats_mix(v: Int, u: Int, mix: Int) -> Bool:
 
 @always_inline
 def _lv_col0(t: Int, g: GA):
-    _is(g, L_COLOR).unsafe_store(t, Int32(-1))
+    _is(g, L_COLOR).store(t, Int32(-1))
 
 
 @always_inline
@@ -1156,50 +1279,50 @@ def _lv_colr[LD: Bool](t: Int, g: GA):
     (Leiden's LD_COLR): n2 the seed word of `_prio_mix`; LD = False
     (Louvain's LV_COLR) is the release body, `_prio` with no seed word."""
     var color = _is(g, L_COLOR)
-    if Int(color.unsafe_load(t)) != -1:
+    if Int(color.load(t)) != -1:
         return
     var r = g.n1
     var ip = _gip(g, g.n3)
     var col = _gcol(g, g.n3)
-    for e in range(Int(ip.unsafe_load(t)), Int(ip.unsafe_load(t + 1))):
-        var v = Int(col.unsafe_load(e))
+    for e in range(Int(ip.load(t)), Int(ip.load(t + 1))):
+        var v = Int(col.load(e))
         if v == t:
             continue
-        var cv = Int(color.unsafe_load(v))
+        var cv = Int(color.load(v))
         comptime if LD:
             if (cv == -1 or cv == r) and _beats_mix(v, t, g.n2):
                 return
         else:
             if (cv == -1 or cv == r) and _beats(v, t):
                 return
-    color.unsafe_store(t, Int32(r))
+    color.store(t, Int32(r))
 
 
 @always_inline
 def _lv_icz(t: Int, g: GA):
-    _is(g, L_IC).unsafe_store(g.n1, Int32(0))
+    _is(g, L_IC).store(g.n1, Int32(0))
 
 
 @always_inline
 def _lv_uncol(t: Int, g: GA):
     """IC[1] = 1 when node t is uncoloured (every writer stores 1)."""
-    if Int(_is(g, L_COLOR).unsafe_load(t)) == -1:
-        _is(g, L_IC).unsafe_store(1, Int32(1))
+    if Int(_is(g, L_COLOR).load(t)) == -1:
+        _is(g, L_IC).store(1, Int32(1))
 
 
 @always_inline
 def _lv_ckey(t: Int, g: GA):
     """The key (colour, node) of node t into KA. n0 nodes."""
-    _ls(g, L_KA).unsafe_store(t, Int64(_is(g, L_COLOR).unsafe_load(t)) * Int64(g.n0) + Int64(t))
+    _ls(g, L_KA).store(t, Int64(_is(g, L_COLOR).load(t)) * Int64(g.n0) + Int64(t))
 
 
 @always_inline
-def _lower_bound(k: LP, lo: Int, hi: Int, key: Int64) -> Int:
+def _lower_bound(k: StepInt64s, lo: Int, hi: Int, key: Int64) -> Int:
     var a = lo
     var b = hi
     while a < b:
         var mid = (a + b) // 2
-        if k.unsafe_load(mid) < key:
+        if k.load(mid) < key:
             a = mid + 1
         else:
             b = mid
@@ -1209,48 +1332,48 @@ def _lower_bound(k: LP, lo: Int, hi: Int, key: Int64) -> Int:
 @always_inline
 def _lv_coff(t: Int, g: GA):
     """Colour t's first position among the sorted keys (slot n4, n0 nodes)."""
-    _is(g, L_COFF).unsafe_store(t, Int32(_lower_bound(_ls(g, g.n4), 0, g.n0, Int64(t) * Int64(g.n0))))
+    _is(g, L_COFF).store(t, Int32(_lower_bound(_ls(g, g.n4), 0, g.n0, Int64(t) * Int64(g.n0))))
 
 
 @always_inline
 def _lv_copyl(t: Int, g: GA):
-    _ls(g, L_ORD).unsafe_store(t, _ls(g, g.n4).unsafe_load(t))
+    _ls(g, L_ORD).store(t, _ls(g, g.n4).load(t))
 
 
 @always_inline
 def _lv_save(t: Int, g: GA):
-    _is(g, L_SAVE).unsafe_store(t, _is(g, L_COMM).unsafe_load(t))
-    _is(g, L_SLO).unsafe_store(t, _is(g, L_TLO).unsafe_load(t))
-    _is(g, L_SHI).unsafe_store(t, _is(g, L_THI).unsafe_load(t))
+    _is(g, L_SAVE).store(t, _is(g, L_COMM).load(t))
+    _is(g, L_SLO).store(t, _is(g, L_TLO).load(t))
+    _is(g, L_SHI).store(t, _is(g, L_THI).load(t))
 
 
 @always_inline
 def _lv_restore(t: Int, g: GA):
-    _is(g, L_COMM).unsafe_store(t, _is(g, L_SAVE).unsafe_load(t))
-    _is(g, L_TLO).unsafe_store(t, _is(g, L_SLO).unsafe_load(t))
-    _is(g, L_THI).unsafe_store(t, _is(g, L_SHI).unsafe_load(t))
+    _is(g, L_COMM).store(t, _is(g, L_SAVE).load(t))
+    _is(g, L_TLO).store(t, _is(g, L_SLO).load(t))
+    _is(g, L_THI).store(t, _is(g, L_SHI).load(t))
 
 
 @always_inline
-def _heap_sift(k: LP, lo: Int, start: Int, end: Int):
+def _heap_sift(k: StepInt64s, lo: Int, start: Int, end: Int):
     var root = start
     while True:
         var child = 2 * root + 1
         if child >= end:
             return
-        if child + 1 < end and k.unsafe_load(lo + child) < k.unsafe_load(lo + child + 1):
+        if child + 1 < end and k.load(lo + child) < k.load(lo + child + 1):
             child += 1
-        if k.unsafe_load(lo + root) < k.unsafe_load(lo + child):
-            var tmp = k.unsafe_load(lo + root)
-            k.unsafe_store(lo + root, k.unsafe_load(lo + child))
-            k.unsafe_store(lo + child, tmp)
+        if k.load(lo + root) < k.load(lo + child):
+            var tmp = k.load(lo + root)
+            k.store(lo + root, k.load(lo + child))
+            k.store(lo + child, tmp)
             root = child
         else:
             return
 
 
 @always_inline
-def _heap_sort(k: LP, lo: Int, cnt: Int):
+def _heap_sort(k: StepInt64s, lo: Int, cnt: Int):
     """k[lo .. lo + cnt) ascending (in-thread heap sort)."""
     var s = cnt // 2 - 1
     while s >= 0:
@@ -1258,16 +1381,21 @@ def _heap_sort(k: LP, lo: Int, cnt: Int):
         s -= 1
     var end = cnt - 1
     while end > 0:
-        var tmp = k.unsafe_load(lo)
-        k.unsafe_store(lo, k.unsafe_load(lo + end))
-        k.unsafe_store(lo + end, tmp)
+        var tmp = k.load(lo)
+        k.store(lo, k.load(lo + end))
+        k.store(lo + end, tmp)
         _heap_sift(k, lo, 0, end)
         end -= 1
 
 
 @always_inline
-def lv_move_item[LD: Bool](t: Int, g: GA):
-    """One node of the current colour moves (networkx `_one_level`'s step
+def lv_move_item[LD: Bool, DIR: Bool = False](t: Int, g: GA):
+    """DIR (Leiden's LDD_MOVE, the directed modularity; module note "Directed graphs"): the graph is the symmetrised
+    form of a directed one and the gain takes the term in the signed totals, + res * D_c * delta_u / (2 m^2) (D of the
+    node's own community without the node: `_ldd_join`). Everything DIR adds is under `comptime if DIR`, so the kernels
+    of DIR = False hold the statements they held and nothing else.
+
+    One node of the current colour moves (networkx `_one_level`'s step
     for one node): n0 nodes, n1 the colour's first position in ORD, n3 the
     graph, x0 the resolution; m in FV[0]. Its neighbours' (community,
     column) keys are heap-sorted in its own edge range of EK, so each
@@ -1279,26 +1407,26 @@ def lv_move_item[LD: Bool](t: Int, g: GA):
     apply stage after the colour). Writes comm[u] and prev[u] (the
     community before the move) only; IC[0] = 1 on a move."""
     var nn = g.n0
-    var u = Int(_ls(g, L_ORD).unsafe_load(g.n1 + t) % Int64(nn))
+    var u = Int(_ls(g, L_ORD).load(g.n1 + t) % Int64(nn))
     var ip = _gip(g, g.n3)
     var col = _gcol(g, g.n3)
     var val = _gval(g, g.n3)
     var comm = _is(g, L_COMM)
     var ek = _ls(g, L_EK)
-    var cu = Int(comm.unsafe_load(u))
-    _is(g, L_PREV).unsafe_store(u, Int32(cu))
-    var lo = Int(ip.unsafe_load(u))
-    var d = Int(ip.unsafe_load(u + 1)) - lo
+    var cu = Int(comm.load(u))
+    _is(g, L_PREV).store(u, Int32(cu))
+    var lo = Int(ip.load(u))
+    var d = Int(ip.load(u + 1)) - lo
     var cnt = 0
     for j in range(d):
-        var v = Int(col.unsafe_load(lo + j))
-        if v != u and val.unsafe_load(lo + j) != Float32(0):
-            ek.unsafe_store(lo + cnt, Int64(comm.unsafe_load(v)) * Int64(d) + Int64(j))
+        var v = Int(col.load(lo + j))
+        if v != u and val.load(lo + j) != Float32(0):
+            ek.store(lo + cnt, Int64(comm.load(v)) * Int64(d) + Int64(j))
             cnt += 1
     if cnt == 0:
         return
     _heap_sort(ek, lo, cnt)
-    var m = _fs(g, L_FV).unsafe_load(0)
+    var m = _fs(g, L_FV).load(0)
     var res = g.x0
     # the gain's null-model denominator: 2m^2 for modularity; m for CPM
     # (LD, Leiden's LD_MOVE, with n7 == LD_CPM: gain = (k_i,c - res * n_i
@@ -1309,27 +1437,29 @@ def lv_move_item[LD: Bool](t: Int, g: GA):
         two_m2 = _ld_denominator(m, g)
     else:
         two_m2 = ftz(identical_mul(Float32(2), ftz(identical_mul(m, m))))
-    var du = _fs(g, L_DEG).unsafe_load(u)
+    var du = _fs(g, L_DEG).load(u)
     var stot_cu = _sub(_lv_totf(g, cu), du)
     # k_i,in of u's own community
     var kcu = Float32(0)
     var d64 = Int64(d)
     for r in range(cnt):
-        var key = ek.unsafe_load(lo + r)
+        var key = ek.load(lo + r)
         if key // d64 == Int64(cu):
-            kcu = _add(kcu, val.unsafe_load(lo + Int(key % d64)))
+            kcu = _add(kcu, val.load(lo + Int(key % d64)))
     var remove_cost = _add(
         -ftz(identical_div(kcu, m)),
         ftz(identical_div(ftz(identical_mul(res, ftz(identical_mul(stot_cu, du)))), two_m2)),
     )
+    comptime if DIR:
+        remove_cost = _sub(remove_cost, _ldd_join(g, u, cu, cu, res, two_m2))
     var best = cu
     var best_gain = Float32(0)
     var r = 0
     while r < cnt:
-        var c = Int(ek.unsafe_load(lo + r) // d64)
+        var c = Int(ek.load(lo + r) // d64)
         var kc = Float32(0)
-        while r < cnt and ek.unsafe_load(lo + r) // d64 == Int64(c):
-            kc = _add(kc, val.unsafe_load(lo + Int(ek.unsafe_load(lo + r) % d64)))
+        while r < cnt and ek.load(lo + r) // d64 == Int64(c):
+            kc = _add(kc, val.load(lo + Int(ek.load(lo + r) % d64)))
             r += 1
         if kc == Float32(0):
             continue
@@ -1338,12 +1468,14 @@ def lv_move_item[LD: Bool](t: Int, g: GA):
             _add(remove_cost, ftz(identical_div(kc, m))),
             ftz(identical_div(ftz(identical_mul(res, ftz(identical_mul(sc, du)))), two_m2)),
         )
+        comptime if DIR:
+            gain = _add(gain, _ldd_join(g, u, c, cu, res, two_m2))
         if gain > best_gain:
             best_gain = gain
             best = c
     if best != cu:
-        comm.unsafe_store(u, Int32(best))
-        _is(g, L_IC).unsafe_store(0, Int32(1))
+        comm.store(u, Int32(best))
+        _is(g, L_IC).store(0, Int32(1))
 
 
 @always_inline
@@ -1354,12 +1486,12 @@ def _lv_apply(t: Int, g: GA):
     (`_lv_tadd`, order-independent integer atomics: two movers into one
     community land the same int64 whichever adds first). A node that
     stayed writes nothing."""
-    var u = Int(_ls(g, L_ORD).unsafe_load(g.n1 + t) % Int64(g.n0))
-    var cu = Int(_is(g, L_COMM).unsafe_load(u))
-    var pu = Int(_is(g, L_PREV).unsafe_load(u))
+    var u = Int(_ls(g, L_ORD).load(g.n1 + t) % Int64(g.n0))
+    var cu = Int(_is(g, L_COMM).load(u))
+    var pu = Int(_is(g, L_PREV).load(u))
     if cu == pu:
         return
-    var dq = _lv_dq(_fs(g, L_DEG).unsafe_load(u), g)
+    var dq = _lv_dq(_fs(g, L_DEG).load(u), g)
     _lv_tadd(g, cu, dq)
     _lv_tadd(g, pu, -dq)
 
@@ -1375,14 +1507,14 @@ def _lv_tadd_item(t: Int, g: GA):
     """Node t's quantized degree added to its community's total (every
     node, integer atomics after `_lv_tzero`): the totals of an arbitrary
     partition, order-independent."""
-    _lv_tadd(g, Int(_is(g, L_COMM).unsafe_load(t)), _lv_dq(_fs(g, L_DEG).unsafe_load(t), g))
+    _lv_tadd(g, Int(_is(g, L_COMM).load(t)), _lv_dq(_fs(g, L_DEG).load(t), g))
 
 
 @always_inline
 def _lv_flagf(t: Int, g: GA):
     """FV[2] = IC[0] as a float (ONE item): the sweep's move flag rides
     with the modularity in one read."""
-    _fs(g, L_FV).unsafe_store(2, Float32(1) if Int(_is(g, L_IC).unsafe_load(0)) != 0 else Float32(0))
+    _fs(g, L_FV).store(2, Float32(1) if Int(_is(g, L_IC).load(0)) != 0 else Float32(0))
 
 
 @always_inline
@@ -1396,15 +1528,15 @@ def _lv_csrsrc(t: Int, g: GA):
     var col = _gcol(g, L_G0)
     var src = _gsrc(g, L_G0)
     var val = _gval(g, L_G0)
-    for e in range(Int(ip.unsafe_load(t)), Int(ip.unsafe_load(t + 1))):
-        var j = Int(col.unsafe_load(e))
+    for e in range(Int(ip.load(t)), Int(ip.load(t + 1))):
+        var j = Int(col.load(e))
         if j < 0 or j >= g.n0:
-            _is(g, L_IC).unsafe_store(3, Int32(1))
-            col.unsafe_store(e, Int32(0))
-        src.unsafe_store(e, Int32(t))
+            _is(g, L_IC).store(3, Int32(1))
+            col.store(e, Int32(0))
+        src.store(e, Int32(t))
         if g.n1 != 0:
-            val.unsafe_store(e, Float32(1))
-    _is(g, L_LAB).unsafe_store(t, Int32(t))
+            val.store(e, Float32(1))
+    _is(g, L_LAB).store(t, Int32(t))
 
 
 @always_inline
@@ -1421,46 +1553,48 @@ def _lv_csrchk(t: Int, g: GA):
     var val = _gval(g, L_G0)
     var ic = _is(g, L_IC)
     var prev = -1
-    for e in range(Int(ip.unsafe_load(t)), Int(ip.unsafe_load(t + 1))):
-        var v = Int(col.unsafe_load(e))
-        var w = val.unsafe_load(e)
+    for e in range(Int(ip.load(t)), Int(ip.load(t + 1))):
+        var v = Int(col.load(e))
+        var w = val.load(e)
         if v <= prev:
-            ic.unsafe_store(4, Int32(1))
+            ic.store(4, Int32(1))
         prev = v
         if w != Float32(0):
-            ic.unsafe_store(6, Int32(1))
+            ic.store(6, Int32(1))
         # the mirror: a binary search of row v for column t (rows ascending)
-        var a = Int(ip.unsafe_load(v))
-        var b = Int(ip.unsafe_load(v + 1))
+        var a = Int(ip.load(v))
+        var b = Int(ip.load(v + 1))
         while a < b:
             var mid = (a + b) // 2
-            if Int(col.unsafe_load(mid)) < t:
+            if Int(col.load(mid)) < t:
                 a = mid + 1
             else:
                 b = mid
-        if a >= Int(ip.unsafe_load(v + 1)) or Int(col.unsafe_load(a)) != t or val.unsafe_load(a) != w:
-            ic.unsafe_store(5, Int32(1))
+        if a >= Int(ip.load(v + 1)) or Int(col.load(a)) != t or val.load(a) != w:
+            ic.store(5, Int32(1))
 
 
 @always_inline
-def _lv_qv[LD: Bool](t: Int, g: GA):
+def _lv_qv[LD: Bool, DIR: Bool = False](t: Int, g: GA):
     """Index t's modularity term on graph n3 (x0 the resolution, m in
     FV[0]): node t's weight inside its community (its self-loop once, its
     edges to larger ids in its community, ascending) over m, minus the
     resolution times community t's (stot / 2m)^2. Their blocked fold is the
     modularity. LD (Leiden's LD_QV) reads the quality word n7 for CPM;
-    LD = False (Louvain's LV_QV) is the release body."""
+    LD = False (Louvain's LV_QV) is the release body. DIR (Leiden's LDD_QV,
+    module note "Directed graphs"): plus the resolution times community t's
+    (D / 2m)^2, the directed modularity on the symmetrised graph."""
     var ip = _gip(g, g.n3)
     var col = _gcol(g, g.n3)
     var val = _gval(g, g.n3)
     var comm = _is(g, L_COMM)
-    var cu = Int(comm.unsafe_load(t))
+    var cu = Int(comm.load(t))
     var inner = Float32(0)
-    for e in range(Int(ip.unsafe_load(t)), Int(ip.unsafe_load(t + 1))):
-        var v = Int(col.unsafe_load(e))
-        if v == t or (v > t and Int(comm.unsafe_load(v)) == cu):
-            inner = _add(inner, val.unsafe_load(e))
-    var m = _fs(g, L_FV).unsafe_load(0)
+    for e in range(Int(ip.load(t)), Int(ip.load(t + 1))):
+        var v = Int(col.load(e))
+        if v == t or (v > t and Int(comm.load(v)) == cu):
+            inner = _add(inner, val.load(e))
+    var m = _fs(g, L_FV).load(0)
     var two_m = ftz(identical_mul(Float32(2), m))
     var lc = ftz(identical_div(inner, m))
     comptime if LD:
@@ -1468,35 +1602,40 @@ def _lv_qv[LD: Bool](t: Int, g: GA):
             # CPM (igraph's `community_leiden` quality): e_c / m - res * N_c^2 / (2m)
             var nc = _lv_totf(g, t)
             var pen = ftz(identical_div(ftz(identical_mul(nc, nc)), two_m))
-            _fs(g, L_VQ).unsafe_store(t, _sub(lc, ftz(identical_mul(g.x0, pen))))
+            _fs(g, L_VQ).store(t, _sub(lc, ftz(identical_mul(g.x0, pen))))
             return
     var fr = ftz(identical_div(_lv_totf(g, t), two_m))
-    _fs(g, L_VQ).unsafe_store(t, _sub(lc, ftz(identical_mul(g.x0, ftz(identical_mul(fr, fr))))))
+    comptime if DIR:
+        var dr = ftz(identical_div(_ldd_tot(g, D_T, t), two_m))
+        _fs(g, L_VQ).store(t, _add(_sub(lc, ftz(identical_mul(g.x0, ftz(identical_mul(fr, fr))))),
+                                          ftz(identical_mul(g.x0, ftz(identical_mul(dr, dr))))))
+    else:
+        _fs(g, L_VQ).store(t, _sub(lc, ftz(identical_mul(g.x0, ftz(identical_mul(fr, fr))))))
 
 
 @always_inline
 def _lv_flagz(t: Int, g: GA):
-    _is(g, L_FLAG).unsafe_store(t, Int32(0))
+    _is(g, L_FLAG).store(t, Int32(0))
 
 
 @always_inline
 def _lv_used(t: Int, g: GA):
     """FLAG[comm[t]] = 1 (every writer stores 1)."""
-    _is(g, L_FLAG).unsafe_store(Int(_is(g, L_COMM).unsafe_load(t)), Int32(1))
+    _is(g, L_FLAG).store(Int(_is(g, L_COMM).load(t)), Int32(1))
 
 
 @always_inline
 def _lv_renum(t: Int, g: GA):
     """comm[t] -> its community's rank among the used ids (FLAG scanned)."""
     var comm = _is(g, L_COMM)
-    comm.unsafe_store(t, _is(g, L_FLAG).unsafe_load(Int(comm.unsafe_load(t))))
+    comm.store(t, _is(g, L_FLAG).load(Int(comm.load(t))))
 
 
 @always_inline
 def _lv_lab(t: Int, g: GA):
     """Original node t's label through this level's communities."""
     var lab = _is(g, L_LAB)
-    lab.unsafe_store(t, _is(g, L_COMM).unsafe_load(Int(lab.unsafe_load(t))))
+    lab.store(t, _is(g, L_COMM).load(Int(lab.load(t))))
 
 
 @always_inline
@@ -1507,29 +1646,29 @@ def _lv_ekey(t: Int, g: GA):
     other entries (and zero weights) get keys past every pair."""
     var nnz = g.n0
     var nc = g.n1
-    var u = Int(_gsrc(g, g.n3).unsafe_load(t))
-    var v = Int(_gcol(g, g.n3).unsafe_load(t))
+    var u = Int(_gsrc(g, g.n3).load(t))
+    var v = Int(_gcol(g, g.n3).load(t))
     var comm = _is(g, L_COMM)
-    var cu = Int(comm.unsafe_load(u))
-    var cv = Int(comm.unsafe_load(v))
-    var keep = (cu != cv or u <= v) and _gval(g, g.n3).unsafe_load(t) != Float32(0)
+    var cu = Int(comm.load(u))
+    var cv = Int(comm.load(v))
+    var keep = (cu != cv or u <= v) and _gval(g, g.n3).load(t) != Float32(0)
     # int64 throughout: the key exceeds 2^31 (Int is narrower on some GPUs)
     var pk = Int64(cu) * Int64(nc) + Int64(cv) if keep else Int64(nc) * Int64(nc)
-    _ls(g, L_KA).unsafe_store(t, pk * Int64(nnz) + Int64(t))
+    _ls(g, L_KA).store(t, pk * Int64(nnz) + Int64(t))
 
 
 @always_inline
-def _ehead(k: LP, t: Int, nnz: Int, nc: Int) -> Bool:
-    var pk = k.unsafe_load(t) // Int64(nnz)
+def _ehead(k: StepInt64s, t: Int, nnz: Int, nc: Int) -> Bool:
+    var pk = k.load(t) // Int64(nnz)
     if pk >= Int64(nc) * Int64(nc):
         return False
-    return t == 0 or k.unsafe_load(t - 1) // Int64(nnz) != pk
+    return t == 0 or k.load(t - 1) // Int64(nnz) != pk
 
 
 @always_inline
 def _lv_head(t: Int, g: GA):
     """SEGH[t] = 1 at the first sorted key (slot n4) of a community pair."""
-    _is(g, L_SEGH).unsafe_store(t, Int32(1 if _ehead(_ls(g, g.n4), t, g.n0, g.n1) else 0))
+    _is(g, L_SEGH).store(t, Int32(1 if _ehead(_ls(g, g.n4), t, g.n0, g.n1) else 0))
 
 
 @always_inline
@@ -1541,17 +1680,17 @@ def _lv_agg(t: Int, g: GA):
     var k = _ls(g, g.n4)
     if not _ehead(k, t, nnz, nc):
         return
-    var pk = k.unsafe_load(t) // Int64(nnz)
+    var pk = k.load(t) // Int64(nnz)
     var val = _gval(g, g.n3)
     var w = Float32(0)
     var r = t
-    while r < nnz and k.unsafe_load(r) // Int64(nnz) == pk:
-        w = _add(w, val.unsafe_load(Int(k.unsafe_load(r) % Int64(nnz))))
+    while r < nnz and k.load(r) // Int64(nnz) == pk:
+        w = _add(w, val.load(Int(k.load(r) % Int64(nnz))))
         r += 1
-    var s = Int(_is(g, L_SEGH).unsafe_load(t))
-    _gsrc(g, g.n5).unsafe_store(s, Int32(pk // Int64(nc)))
-    _gcol(g, g.n5).unsafe_store(s, Int32(pk % Int64(nc)))
-    _gval(g, g.n5).unsafe_store(s, w)
+    var s = Int(_is(g, L_SEGH).load(t))
+    _gsrc(g, g.n5).store(s, Int32(pk // Int64(nc)))
+    _gcol(g, g.n5).store(s, Int32(pk % Int64(nc)))
+    _gval(g, g.n5).store(s, w)
 
 
 @always_inline
@@ -1562,17 +1701,17 @@ def _lv_aip(t: Int, g: GA):
     var b = g.n2
     while a < b:
         var mid = (a + b) // 2
-        if Int(src.unsafe_load(mid)) < t:
+        if Int(src.load(mid)) < t:
             a = mid + 1
         else:
             b = mid
-    _gip(g, g.n5).unsafe_store(t, Int32(a))
+    _gip(g, g.n5).store(t, Int32(a))
 
 
 @always_inline
 def _lv_copyi(t: Int, g: GA):
     """comm[t] = labels[t] (the final modularity on the input graph)."""
-    _is(g, L_COMM).unsafe_store(t, _is(g, L_LAB).unsafe_load(t))
+    _is(g, L_COMM).store(t, _is(g, L_LAB).load(t))
 
 
 # ------------------------------------------------------------------ Leiden
@@ -1601,25 +1740,25 @@ def _ld_wc_rhs(w: Float32, wc: Float32, m: Float32, g: GA) -> Float32:
 @always_inline
 def _ld_sz1(t: Int, g: GA):
     """Node t's size = 1 (the original graph)."""
-    _is(g, L_SZ).unsafe_store(t, Int32(1))
+    _is(g, L_SZ).store(t, Int32(1))
 
 
 @always_inline
 def _ld_iota(t: Int, g: GA):
     """labels[t] = t (an iteration starts on the original nodes)."""
-    _is(g, L_LAB).unsafe_store(t, Int32(t))
+    _is(g, L_LAB).store(t, Int32(t))
 
 
 @always_inline
 def _ld_copyb(t: Int, g: GA):
     """comm[t] = the accepted labels (an iteration starts from them)."""
-    _is(g, L_COMM).unsafe_store(t, _is(g, L_BEST).unsafe_load(t))
+    _is(g, L_COMM).store(t, _is(g, L_BEST).load(t))
 
 
 @always_inline
 def _ld_keep(t: Int, g: GA):
     """The accepted labels = this iteration's labels."""
-    _is(g, L_BEST).unsafe_store(t, _is(g, L_LAB).unsafe_load(t))
+    _is(g, L_BEST).store(t, _is(g, L_LAB).load(t))
 
 
 @always_inline
@@ -1633,24 +1772,28 @@ def _ld_rinit(t: Int, g: GA):
     var col = _gcol(g, g.n3)
     var val = _gval(g, g.n3)
     var comm = _is(g, L_COMM)
-    var cu = Int(comm.unsafe_load(t))
+    var cu = Int(comm.load(t))
     var kin = Int64(0)
-    for e in range(Int(ip.unsafe_load(t)), Int(ip.unsafe_load(t + 1))):
-        var v = Int(col.unsafe_load(e))
-        var w = val.unsafe_load(e)
-        if v != t and w != Float32(0) and Int(comm.unsafe_load(v)) == cu:
+    for e in range(Int(ip.load(t)), Int(ip.load(t + 1))):
+        var v = Int(col.load(e))
+        var w = val.load(e)
+        if v != t and w != Float32(0) and Int(comm.load(v)) == cu:
             kin += _lv_dq(w, g)
-    _is(g, L_REF).unsafe_store(t, Int32(t))
-    _is(g, L_JOIN).unsafe_store(t, Int32(0))
-    _ls(g, L_KIN).unsafe_store(t, kin)
-    _ls(g, L_KUS).unsafe_store(t, Int64(0))
-    _lv_tset_s(g, L_RTLO, L_RTHI, t, _lv_dq(_fs(g, L_DEG).unsafe_load(t), g))
+    _is(g, L_REF).store(t, Int32(t))
+    _is(g, L_JOIN).store(t, Int32(0))
+    _ls(g, L_KIN).store(t, kin)
+    _ls(g, L_KUS).store(t, Int64(0))
+    _lv_tset_s(g, L_RTLO, L_RTHI, t, _lv_dq(_fs(g, L_DEG).load(t), g))
     _lv_tset_s(g, L_RXLO, L_RXHI, t, kin)
 
 
 @always_inline
-def ld_refine_item(t: Int, g: GA):
-    """One node of the current colour in the refinement (`lv_move_item`'s
+def ld_refine_item[DIR: Bool = False](t: Int, g: GA):
+    """DIR (LDD_REFINE, the directed modularity; module note "Directed graphs"): both well-connectedness bounds and
+    the gain take their term in the signed totals (`_ldd_wc`, `_ldd_null`; D_R the refined communities'), all of it under
+    `comptime if DIR`: the kernel of DIR = False holds the statements it held and nothing else.
+
+    One node of the current colour in the refinement (`lv_move_item`'s
     arguments: n0 nodes, n1 the colour's first position in ORD, n3 the
     graph, x0 the resolution, n7 the quality; m in FV[0]). A node that is
     still a singleton (ref = itself, nobody joined it) and well connected
@@ -1669,30 +1812,35 @@ def ld_refine_item(t: Int, g: GA):
     1; no item of the launch reads JOIN[S]: S holds a node of another
     colour, or was already joined)."""
     var nn = g.n0
-    var u = Int(_ls(g, L_ORD).unsafe_load(g.n1 + t) % Int64(nn))
+    var u = Int(_ls(g, L_ORD).load(g.n1 + t) % Int64(nn))
     var refd = _is(g, L_REF)
-    var ru = Int(refd.unsafe_load(u))
-    _is(g, L_RPREV).unsafe_store(u, Int32(ru))
-    if ru != u or Int(_is(g, L_JOIN).unsafe_load(u)) != 0:
+    var ru = Int(refd.load(u))
+    _is(g, L_RPREV).store(u, Int32(ru))
+    if ru != u or Int(_is(g, L_JOIN).load(u)) != 0:
         return
-    var m = _fs(g, L_FV).unsafe_load(0)
+    var m = _fs(g, L_FV).load(0)
     var comm = _is(g, L_COMM)
-    var cu = Int(comm.unsafe_load(u))
+    var cu = Int(comm.load(u))
     var wcu = _lv_totf(g, cu)
-    var du = _fs(g, L_DEG).unsafe_load(u)
-    if not (_lv_q2f(_ls(g, L_KIN).unsafe_load(u), g) >= _ld_wc_rhs(du, wcu, m, g)):
-        return
+    var du = _fs(g, L_DEG).load(u)
+    comptime if DIR:
+        if not (_lv_q2f(_ls(g, L_KIN).load(u), g)
+                >= _sub(_ld_wc_rhs(du, wcu, m, g), _ldd_wc(_fs(g, D_F).load(u), _ldd_tot(g, D_T, cu), m, g))):
+            return
+    else:
+        if not (_lv_q2f(_ls(g, L_KIN).load(u), g) >= _ld_wc_rhs(du, wcu, m, g)):
+            return
     var ip = _gip(g, g.n3)
     var col = _gcol(g, g.n3)
     var val = _gval(g, g.n3)
     var ek = _ls(g, L_EK)
-    var lo = Int(ip.unsafe_load(u))
-    var d = Int(ip.unsafe_load(u + 1)) - lo
+    var lo = Int(ip.load(u))
+    var d = Int(ip.load(u + 1)) - lo
     var cnt = 0
     for j in range(d):
-        var v = Int(col.unsafe_load(lo + j))
-        if v != u and val.unsafe_load(lo + j) != Float32(0) and Int(comm.unsafe_load(v)) == cu:
-            ek.unsafe_store(lo + cnt, Int64(refd.unsafe_load(v)) * Int64(d) + Int64(j))
+        var v = Int(col.load(lo + j))
+        if v != u and val.load(lo + j) != Float32(0) and Int(comm.load(v)) == cu:
+            ek.store(lo + cnt, Int64(refd.load(v)) * Int64(d) + Int64(j))
             cnt += 1
     if cnt == 0:
         return
@@ -1704,29 +1852,36 @@ def ld_refine_item(t: Int, g: GA):
     var best_q = Int64(0)
     var r = 0
     while r < cnt:
-        var c = Int(ek.unsafe_load(lo + r) // d64)
+        var c = Int(ek.load(lo + r) // d64)
         var kc = Float32(0)
         var kq = Int64(0)
-        while r < cnt and ek.unsafe_load(lo + r) // d64 == Int64(c):
-            var w = val.unsafe_load(lo + Int(ek.unsafe_load(lo + r) % d64))
+        while r < cnt and ek.load(lo + r) // d64 == Int64(c):
+            var w = val.load(lo + Int(ek.load(lo + r) % d64))
             kc = _add(kc, w)
             kq += _lv_dq(w, g)
             r += 1
         var ws = _lv_q2f(_lv_tot_s(g, L_RTLO, L_RTHI, c), g)
-        if not (_lv_q2f(_lv_tot_s(g, L_RXLO, L_RXHI, c), g) >= _ld_wc_rhs(ws, wcu, m, g)):
-            continue
+        comptime if DIR:
+            if not (_lv_q2f(_lv_tot_s(g, L_RXLO, L_RXHI, c), g)
+                    >= _sub(_ld_wc_rhs(ws, wcu, m, g), _ldd_wc(_ldd_tot(g, D_R, c), _ldd_tot(g, D_T, cu), m, g))):
+                continue
+        else:
+            if not (_lv_q2f(_lv_tot_s(g, L_RXLO, L_RXHI, c), g) >= _ld_wc_rhs(ws, wcu, m, g)):
+                continue
         var gain = _sub(
             ftz(identical_div(kc, m)),
             ftz(identical_div(ftz(identical_mul(g.x0, ftz(identical_mul(ws, du)))), den)),
         )
+        comptime if DIR:
+            gain = _add(gain, _ldd_null(_ldd_tot(g, D_R, c), _fs(g, D_F).load(u), g.x0, den))
         if gain > best_gain:
             best_gain = gain
             best = c
             best_q = kq
     if best != u:
-        refd.unsafe_store(u, Int32(best))
-        _ls(g, L_KUS).unsafe_store(u, best_q)
-        _is(g, L_JOIN).unsafe_store(best, Int32(1))
+        refd.store(u, Int32(best))
+        _ls(g, L_KUS).store(u, best_q)
+        _is(g, L_JOIN).store(best, Int32(1))
 
 
 @always_inline
@@ -1735,25 +1890,25 @@ def _ld_rapply(t: Int, g: GA):
     colour, as `ld_refine_item`): a node that merged into S adds its node
     weight to S's total and KIN - 2 KUS to S's external weight (its edges
     to S turn internal), with `_lv_tadd_s`'s order-independent atomics."""
-    var u = Int(_ls(g, L_ORD).unsafe_load(g.n1 + t) % Int64(g.n0))
-    var s = Int(_is(g, L_REF).unsafe_load(u))
-    if s == Int(_is(g, L_RPREV).unsafe_load(u)):
+    var u = Int(_ls(g, L_ORD).load(g.n1 + t) % Int64(g.n0))
+    var s = Int(_is(g, L_REF).load(u))
+    if s == Int(_is(g, L_RPREV).load(u)):
         return
-    _lv_tadd_s(g, L_RTLO, L_RTHI, s, _lv_dq(_fs(g, L_DEG).unsafe_load(u), g))
-    _lv_tadd_s(g, L_RXLO, L_RXHI, s, _ls(g, L_KIN).unsafe_load(u) - Int64(2) * _ls(g, L_KUS).unsafe_load(u))
+    _lv_tadd_s(g, L_RTLO, L_RTHI, s, _lv_dq(_fs(g, L_DEG).load(u), g))
+    _lv_tadd_s(g, L_RXLO, L_RXHI, s, _ls(g, L_KIN).load(u) - Int64(2) * _ls(g, L_KUS).load(u))
 
 
 @always_inline
 def _ld_psave(t: Int, g: GA):
     """PSAVE[t] = comm[t] (the renumbered communities, before comm takes
     the refined partition)."""
-    _is(g, L_PSAVE).unsafe_store(t, _is(g, L_COMM).unsafe_load(t))
+    _is(g, L_PSAVE).store(t, _is(g, L_COMM).load(t))
 
 
 @always_inline
 def _ld_refc(t: Int, g: GA):
     """comm[t] = ref[t] (renumbering and aggregation run on comm)."""
-    _is(g, L_COMM).unsafe_store(t, _is(g, L_REF).unsafe_load(t))
+    _is(g, L_COMM).store(t, _is(g, L_REF).load(t))
 
 
 @always_inline
@@ -1762,23 +1917,23 @@ def _ld_pnext(t: Int, g: GA):
     community PNEXT = PSAVE[t] (every member stores the same value: a
     refined community lies inside one community) and its size SZN +=
     SZ[t] (int32 atomics after SZN is zeroed: order-independent)."""
-    var c = Int(_is(g, L_COMM).unsafe_load(t))
-    _is(g, L_PNEXT).unsafe_store(c, _is(g, L_PSAVE).unsafe_load(t))
-    _ = Atomic[Int32].fetch_add(_is(g, L_SZN).unsafe_offset(c), _is(g, L_SZ).unsafe_load(t))
+    var c = Int(_is(g, L_COMM).load(t))
+    _is(g, L_PNEXT).store(c, _is(g, L_PSAVE).load(t))
+    _ = _iadd(_is(g, L_SZN), c, _is(g, L_SZ).load(t))
 
 
 @always_inline
 def _ld_pcopy(t: Int, g: GA):
     """Aggregate node t starts the next level in its community, with its size."""
-    _is(g, L_COMM).unsafe_store(t, _is(g, L_PNEXT).unsafe_load(t))
-    _is(g, L_SZ).unsafe_store(t, _is(g, L_SZN).unsafe_load(t))
+    _is(g, L_COMM).store(t, _is(g, L_PNEXT).load(t))
+    _is(g, L_SZ).store(t, _is(g, L_SZN).load(t))
 
 
 @always_inline
 def _ld_labp(t: Int, g: GA):
     """Original node t's label through this (last) level's communities."""
     var lab = _is(g, L_LAB)
-    lab.unsafe_store(t, _is(g, L_PSAVE).unsafe_load(Int(lab.unsafe_load(t))))
+    lab.store(t, _is(g, L_PSAVE).load(Int(lab.load(t))))
 
 
 # ------------------------------------------------------------------ Leiden: Significance and Surprise
@@ -1872,9 +2027,9 @@ def _ld_self_q(t: Int, g: GA) -> Int64:
     var ip = _gip(g, g.n3)
     var col = _gcol(g, g.n3)
     var val = _gval(g, g.n3)
-    for e in range(Int(ip.unsafe_load(t)), Int(ip.unsafe_load(t + 1))):
-        if Int(col.unsafe_load(e)) == t:
-            return _lv_dq(val.unsafe_load(e), g)
+    for e in range(Int(ip.load(t)), Int(ip.load(t + 1))):
+        if Int(col.load(e)) == t:
+            return _lv_dq(val.load(e), g)
     return Int64(0)
 
 
@@ -1890,29 +2045,29 @@ def ld_kl_move_item(t: Int, g: GA):
     community, self-loop included: the internal weights' updates) and KA[u] / KB[u] (their sizes at the colour's
     start: `_ld_kl_s2`); every node of the colour writes PREV[u]."""
     var nn = g.n0
-    var u = Int(_ls(g, L_ORD).unsafe_load(g.n1 + t) % Int64(nn))
+    var u = Int(_ls(g, L_ORD).load(g.n1 + t) % Int64(nn))
     var ip = _gip(g, g.n3)
     var col = _gcol(g, g.n3)
     var val = _gval(g, g.n3)
     var comm = _is(g, L_COMM)
     var ek = _ls(g, L_EK)
-    var cu = Int(comm.unsafe_load(u))
-    _is(g, L_PREV).unsafe_store(u, Int32(cu))
-    var lo = Int(ip.unsafe_load(u))
-    var d = Int(ip.unsafe_load(u + 1)) - lo
+    var cu = Int(comm.load(u))
+    _is(g, L_PREV).store(u, Int32(cu))
+    var lo = Int(ip.load(u))
+    var d = Int(ip.load(u + 1)) - lo
     var cnt = 0
     var wq = Int64(0)
     # perf-audit-12: the weight to the node's own community is summed in the key pass (an exact Int64 sum, so its
     # order does not matter), not in a second pass over the sorted keys
     var kqa = Int64(0)
     for j in range(d):
-        var v = Int(col.unsafe_load(lo + j))
-        var w = val.unsafe_load(lo + j)
+        var v = Int(col.load(lo + j))
+        var w = val.load(lo + j)
         if v == u:
             wq = _lv_dq(w, g)
         elif w != Float32(0):
-            var cv = comm.unsafe_load(v)
-            ek.unsafe_store(lo + cnt, Int64(cv) * Int64(d) + Int64(j))
+            var cv = comm.load(v)
+            ek.store(lo + cnt, Int64(cv) * Int64(d) + Int64(j))
             cnt += 1
             if Int(cv) == cu:
                 kqa += _lv_dq(w, g)
@@ -1920,11 +2075,11 @@ def ld_kl_move_item(t: Int, g: GA):
         return
     _heap_sort(ek, lo, cnt)
     var d64 = Int64(d)
-    var nu = Int64(_is(g, L_SZ).unsafe_load(u))
+    var nu = Int64(_is(g, L_SZ).load(u))
     var na = _ld_size(g, L_TLO, L_THI, cu)
     var ma = _lv_tot_s(g, L_MLO, L_MHI, cu)
     var sur = g.n7 == LD_SUR
-    var m = _fs(g, L_FV).unsafe_load(0)
+    var m = _fs(g, L_FV).load(0)
     # the old community's change (Significance) or the quality now (Surprise): once per mover
     var base = Float32(0)
     var mint = Int64(0)
@@ -1943,10 +2098,10 @@ def ld_kl_move_item(t: Int, g: GA):
     var best_n = Int64(0)
     var r = 0
     while r < cnt:
-        var c = Int(ek.unsafe_load(lo + r) // d64)
+        var c = Int(ek.load(lo + r) // d64)
         var kq = Int64(0)
-        while r < cnt and ek.unsafe_load(lo + r) // d64 == Int64(c):
-            kq += _lv_dq(val.unsafe_load(lo + Int(ek.unsafe_load(lo + r) % d64)), g)
+        while r < cnt and ek.load(lo + r) // d64 == Int64(c):
+            kq += _lv_dq(val.load(lo + Int(ek.load(lo + r) % d64)), g)
             r += 1
         if c == cu or kq == Int64(0):
             continue
@@ -1964,12 +2119,12 @@ def ld_kl_move_item(t: Int, g: GA):
             best_kq = kq
             best_n = nc
     if best != cu:
-        comm.unsafe_store(u, Int32(best))
-        _is(g, L_IC).unsafe_store(0, Int32(1))
-        _ls(g, L_KIN).unsafe_store(u, kqa + wq)
-        _ls(g, L_KUS).unsafe_store(u, best_kq + wq)
-        _ls(g, L_KA).unsafe_store(u, na)
-        _ls(g, L_KB).unsafe_store(u, best_n)
+        comm.store(u, Int32(best))
+        _is(g, L_IC).store(0, Int32(1))
+        _ls(g, L_KIN).store(u, kqa + wq)
+        _ls(g, L_KUS).store(u, best_kq + wq)
+        _ls(g, L_KA).store(u, na)
+        _ls(g, L_KB).store(u, best_n)
 
 
 @always_inline
@@ -1979,13 +2134,13 @@ def _ld_kl_apply(t: Int, g: GA):
     partition's internal weight changes by k_u,new - k_u,old (the movers of a colour share no edge, so these
     sums are exact). Order-independent two-word atomics."""
     _lv_apply(t, g)
-    var u = Int(_ls(g, L_ORD).unsafe_load(g.n1 + t) % Int64(g.n0))
-    var cu = Int(_is(g, L_COMM).unsafe_load(u))
-    var pu = Int(_is(g, L_PREV).unsafe_load(u))
+    var u = Int(_ls(g, L_ORD).load(g.n1 + t) % Int64(g.n0))
+    var cu = Int(_is(g, L_COMM).load(u))
+    var pu = Int(_is(g, L_PREV).load(u))
     if cu == pu:
         return
-    var kin = _ls(g, L_KIN).unsafe_load(u)
-    var kus = _ls(g, L_KUS).unsafe_load(u)
+    var kin = _ls(g, L_KIN).load(u)
+    var kus = _ls(g, L_KUS).load(u)
     _lv_tadd_s(g, L_MLO, L_MHI, pu, -kin)
     _lv_tadd_s(g, L_MLO, L_MHI, cu, kus)
     if g.n7 == LD_SUR:
@@ -1999,16 +2154,16 @@ def _ld_kl_s2(t: Int, g: GA):
     leaving), gains 2 (C(N + D, 2) - C(N, 2)) = D (2N + D - 1) = sum_i d_i (N + (N + D) - 1): every mover adds
     d_i (start size + new size - 1) for its old and its new community (start sizes from the move, KA / KB; new
     sizes from the applied totals), so the sum is exact however many movers share a community."""
-    var u = Int(_ls(g, L_ORD).unsafe_load(g.n1 + t) % Int64(g.n0))
-    var cu = Int(_is(g, L_COMM).unsafe_load(u))
-    var pu = Int(_is(g, L_PREV).unsafe_load(u))
+    var u = Int(_ls(g, L_ORD).load(g.n1 + t) % Int64(g.n0))
+    var cu = Int(_is(g, L_COMM).load(u))
+    var pu = Int(_is(g, L_PREV).load(u))
     if cu == pu:
         return
-    var nu = Int64(_is(g, L_SZ).unsafe_load(u))
+    var nu = Int64(_is(g, L_SZ).load(u))
     var na_new = _ld_size(g, L_TLO, L_THI, pu)
     var nb_new = _ld_size(g, L_TLO, L_THI, cu)
     var one = Int64(1)
-    var d = nu * (_ls(g, L_KB).unsafe_load(u) + nb_new - one) - nu * (_ls(g, L_KA).unsafe_load(u) + na_new - one)
+    var d = nu * (_ls(g, L_KB).load(u) + nb_new - one) - nu * (_ls(g, L_KA).load(u) + na_new - one)
     _lv_tadd_s(g, L_GLO, L_GHI, 1, d)
 
 
@@ -2020,10 +2175,10 @@ def _ld_kl_qv(t: Int, g: GA):
         var v = Float32(0)
         if t == 0:
             v = _ld_sur_q(_lv_tot_s(g, L_GLO, L_GHI, 0), _lv_tot_s(g, L_GLO, L_GHI, 1),
-                          _fs(g, L_FV).unsafe_load(0), g)
-        _fs(g, L_VQ).unsafe_store(t, v)
+                          _fs(g, L_FV).load(0), g)
+        _fs(g, L_VQ).store(t, v)
         return
-    _fs(g, L_VQ).unsafe_store(t, _ld_sig_term(_lv_tot_s(g, L_MLO, L_MHI, t), _ld_size(g, L_TLO, L_THI, t), g))
+    _fs(g, L_VQ).store(t, _ld_sig_term(_lv_tot_s(g, L_MLO, L_MHI, t), _ld_size(g, L_TLO, L_THI, t), g))
 
 
 @always_inline
@@ -2048,12 +2203,12 @@ def _ld_kl_madd(t: Int, g: GA):
     var col = _gcol(g, g.n3)
     var val = _gval(g, g.n3)
     var comm = _is(g, L_COMM)
-    var cu = Int(comm.unsafe_load(t))
+    var cu = Int(comm.load(t))
     var s = Int64(0)
-    for e in range(Int(ip.unsafe_load(t)), Int(ip.unsafe_load(t + 1))):
-        var v = Int(col.unsafe_load(e))
-        var w = val.unsafe_load(e)
-        if w != Float32(0) and (v == t or (v > t and Int(comm.unsafe_load(v)) == cu)):
+    for e in range(Int(ip.load(t)), Int(ip.load(t + 1))):
+        var v = Int(col.load(e))
+        var w = val.load(e)
+        if w != Float32(0) and (v == t or (v > t and Int(comm.load(v)) == cu)):
             s += _lv_dq(w, g)
     if s != Int64(0):
         _lv_tadd_s(g, L_MLO, L_MHI, cu, s)
@@ -2075,14 +2230,14 @@ def _ld_kl_rinit(t: Int, g: GA):
     slots), KIN = the self-loop, KUS = 0; Surprise adds the singleton's internal weight and pair count to the
     refined partition's globals."""
     var wq = _ld_self_q(t, g)
-    _is(g, L_REF).unsafe_store(t, Int32(t))
-    _is(g, L_JOIN).unsafe_store(t, Int32(0))
-    _ls(g, L_KIN).unsafe_store(t, wq)
-    _ls(g, L_KUS).unsafe_store(t, Int64(0))
-    _lv_tset_s(g, L_RTLO, L_RTHI, t, _lv_dq(_fs(g, L_DEG).unsafe_load(t), g))
+    _is(g, L_REF).store(t, Int32(t))
+    _is(g, L_JOIN).store(t, Int32(0))
+    _ls(g, L_KIN).store(t, wq)
+    _ls(g, L_KUS).store(t, Int64(0))
+    _lv_tset_s(g, L_RTLO, L_RTHI, t, _lv_dq(_fs(g, L_DEG).load(t), g))
     _lv_tset_s(g, L_RXLO, L_RXHI, t, wq)
     if g.n7 == LD_SUR:
-        var k = Int64(_is(g, L_SZ).unsafe_load(t))
+        var k = Int64(_is(g, L_SZ).load(t))
         if wq != Int64(0):
             _lv_tadd_s(g, L_GLO, L_GHI, 2, wq)
         if k > Int64(1):
@@ -2098,34 +2253,34 @@ def ld_kl_refine_item(t: Int, g: GA):
     strictly positive gain merges (equal gains: the smallest refined id). Writes ref[u], RPREV[u], KUS[u] (k_u,S),
     KA[u] (S's size at the colour's start) and JOIN[S] = 1."""
     var nn = g.n0
-    var u = Int(_ls(g, L_ORD).unsafe_load(g.n1 + t) % Int64(nn))
+    var u = Int(_ls(g, L_ORD).load(g.n1 + t) % Int64(nn))
     var refd = _is(g, L_REF)
-    var ru = Int(refd.unsafe_load(u))
-    _is(g, L_RPREV).unsafe_store(u, Int32(ru))
-    if ru != u or Int(_is(g, L_JOIN).unsafe_load(u)) != 0:
+    var ru = Int(refd.load(u))
+    _is(g, L_RPREV).store(u, Int32(ru))
+    if ru != u or Int(_is(g, L_JOIN).load(u)) != 0:
         return
     var comm = _is(g, L_COMM)
-    var cu = Int(comm.unsafe_load(u))
+    var cu = Int(comm.load(u))
     var ip = _gip(g, g.n3)
     var col = _gcol(g, g.n3)
     var val = _gval(g, g.n3)
     var ek = _ls(g, L_EK)
-    var lo = Int(ip.unsafe_load(u))
-    var d = Int(ip.unsafe_load(u + 1)) - lo
+    var lo = Int(ip.load(u))
+    var d = Int(ip.load(u + 1)) - lo
     var cnt = 0
     for j in range(d):
-        var v = Int(col.unsafe_load(lo + j))
-        if v != u and val.unsafe_load(lo + j) != Float32(0) and Int(comm.unsafe_load(v)) == cu:
-            ek.unsafe_store(lo + cnt, Int64(refd.unsafe_load(v)) * Int64(d) + Int64(j))
+        var v = Int(col.load(lo + j))
+        if v != u and val.load(lo + j) != Float32(0) and Int(comm.load(v)) == cu:
+            ek.store(lo + cnt, Int64(refd.load(v)) * Int64(d) + Int64(j))
             cnt += 1
     if cnt == 0:
         return
     _heap_sort(ek, lo, cnt)
     var d64 = Int64(d)
-    var nu = Int64(_is(g, L_SZ).unsafe_load(u))
-    var wq = _ls(g, L_KIN).unsafe_load(u)
+    var nu = Int64(_is(g, L_SZ).load(u))
+    var wq = _ls(g, L_KIN).load(u)
     var sur = g.n7 == LD_SUR
-    var m = _fs(g, L_FV).unsafe_load(0)
+    var m = _fs(g, L_FV).load(0)
     var two = Int64(2)
     var base = Float32(0)
     var mint = Int64(0)
@@ -2142,10 +2297,10 @@ def ld_kl_refine_item(t: Int, g: GA):
     var best_n = Int64(0)
     var r = 0
     while r < cnt:
-        var c = Int(ek.unsafe_load(lo + r) // d64)
+        var c = Int(ek.load(lo + r) // d64)
         var kq = Int64(0)
-        while r < cnt and ek.unsafe_load(lo + r) // d64 == Int64(c):
-            kq += _lv_dq(val.unsafe_load(lo + Int(ek.unsafe_load(lo + r) % d64)), g)
+        while r < cnt and ek.load(lo + r) // d64 == Int64(c):
+            kq += _lv_dq(val.load(lo + Int(ek.load(lo + r) % d64)), g)
             r += 1
         if kq == Int64(0):
             continue
@@ -2163,10 +2318,10 @@ def ld_kl_refine_item(t: Int, g: GA):
             best_kq = kq
             best_n = ns
     if best != u:
-        refd.unsafe_store(u, Int32(best))
-        _ls(g, L_KUS).unsafe_store(u, best_kq)
-        _ls(g, L_KA).unsafe_store(u, best_n)
-        _is(g, L_JOIN).unsafe_store(best, Int32(1))
+        refd.store(u, Int32(best))
+        _ls(g, L_KUS).store(u, best_kq)
+        _ls(g, L_KA).store(u, best_n)
+        _is(g, L_JOIN).store(best, Int32(1))
 
 
 @always_inline
@@ -2174,13 +2329,13 @@ def _ld_kl_rapply(t: Int, g: GA):
     """The refined totals after a colour's KL merges (`ld_refine_item`'s items): S's size total gains the node's
     size, S's internal weight its self-loop and k_u,S, and (Surprise) the refined partition's internal weight
     k_u,S. Order-independent two-word atomics."""
-    var u = Int(_ls(g, L_ORD).unsafe_load(g.n1 + t) % Int64(g.n0))
-    var s = Int(_is(g, L_REF).unsafe_load(u))
-    if s == Int(_is(g, L_RPREV).unsafe_load(u)):
+    var u = Int(_ls(g, L_ORD).load(g.n1 + t) % Int64(g.n0))
+    var s = Int(_is(g, L_REF).load(u))
+    if s == Int(_is(g, L_RPREV).load(u)):
         return
-    var kus = _ls(g, L_KUS).unsafe_load(u)
-    _lv_tadd_s(g, L_RTLO, L_RTHI, s, _lv_dq(_fs(g, L_DEG).unsafe_load(u), g))
-    _lv_tadd_s(g, L_RXLO, L_RXHI, s, kus + _ls(g, L_KIN).unsafe_load(u))
+    var kus = _ls(g, L_KUS).load(u)
+    _lv_tadd_s(g, L_RTLO, L_RTHI, s, _lv_dq(_fs(g, L_DEG).load(u), g))
+    _lv_tadd_s(g, L_RXLO, L_RXHI, s, kus + _ls(g, L_KIN).load(u))
     if g.n7 == LD_SUR:
         _lv_tadd_s(g, L_GLO, L_GHI, 2, kus)
 
@@ -2190,13 +2345,13 @@ def _ld_kl_rs2(t: Int, g: GA):
     """Surprise: the refined pair-count sum after a colour's merges (after `_ld_kl_rapply`'s launch), exact as
     `_ld_kl_s2`: the merged node adds n_u (S's start size + S's new size - 1) for S and -n_u (n_u + 0 - 1) for
     its singleton, which no node of the colour joins (a singleton is a candidate only of its neighbours)."""
-    var u = Int(_ls(g, L_ORD).unsafe_load(g.n1 + t) % Int64(g.n0))
-    var s = Int(_is(g, L_REF).unsafe_load(u))
-    if s == Int(_is(g, L_RPREV).unsafe_load(u)):
+    var u = Int(_ls(g, L_ORD).load(g.n1 + t) % Int64(g.n0))
+    var s = Int(_is(g, L_REF).load(u))
+    if s == Int(_is(g, L_RPREV).load(u)):
         return
-    var nu = Int64(_is(g, L_SZ).unsafe_load(u))
+    var nu = Int64(_is(g, L_SZ).load(u))
     var one = Int64(1)
-    var d = nu * (_ls(g, L_KA).unsafe_load(u) + _ld_size(g, L_RTLO, L_RTHI, s) - one) - nu * (nu - one)
+    var d = nu * (_ls(g, L_KA).load(u) + _ld_size(g, L_RTLO, L_RTHI, s) - one) - nu * (nu - one)
     _lv_tadd_s(g, L_GLO, L_GHI, 3, d)
 
 
@@ -2205,7 +2360,7 @@ def _ld_kl_rs2(t: Int, g: GA):
 @always_inline
 def _ld_kc_init(t: Int, g: GA):
     """Node t's component label = t."""
-    _is(g, L_PREV).unsafe_store(t, Int32(t))
+    _is(g, L_PREV).store(t, Int32(t))
 
 
 @always_inline
@@ -2220,24 +2375,225 @@ def _ld_kc_prop(t: Int, g: GA):
     var val = _gval(g, g.n3)
     var comm = _is(g, L_COMM)
     var lab = _is(g, L_PREV)
-    var cu = comm.unsafe_load(t)
-    var own = lab.unsafe_load(t)
+    var cu = comm.load(t)
+    var own = lab.load(t)
     var best = own
-    for e in range(Int(ip.unsafe_load(t)), Int(ip.unsafe_load(t + 1))):
-        var v = Int(col.unsafe_load(e))
-        if v != t and val.unsafe_load(e) != Float32(0) and comm.unsafe_load(v) == cu:
-            var lv = lab.unsafe_load(v)
+    for e in range(Int(ip.load(t)), Int(ip.load(t + 1))):
+        var v = Int(col.load(e))
+        if v != t and val.load(e) != Float32(0) and comm.load(v) == cu:
+            var lv = lab.load(v)
             if lv < best:
                 best = lv
     if best < own:
-        lab.unsafe_store(t, best)
-        _is(g, L_IC).unsafe_store(6, Int32(1))
+        lab.store(t, best)
+        _is(g, L_IC).store(6, Int32(1))
 
 
 @always_inline
 def _ld_kc_set(t: Int, g: GA):
     """comm[t] = its connected part's label (the part's smallest node id: distinct parts, distinct ids < n0)."""
-    _is(g, L_COMM).unsafe_store(t, _is(g, L_PREV).unsafe_load(t))
+    _is(g, L_COMM).store(t, _is(g, L_PREV).load(t))
+
+
+# ------------------------------------------------------------------ a directed graph
+# Module note "Directed graphs". The symmetrised form of an asymmetric adjacency is built on the executor
+# (`_ldd_symmetrize`); Leiden's directed modularity is the modularity items with DIR (`lv_move_item`, `_lv_qv`,
+# `ld_refine_item`) and the small items below, which keep the signed totals D beside the totals.
+@always_inline
+def _ldd_tot(g: GA, slot: Int, c: Int) -> Float32:
+    """Entry c of the signed two-word fixed-point totals at `slot` / `slot + 1` as the float32 a gain reads
+    (`_lv_q2f`: below 2^52 in magnitude, exact in double, rounded once, the same word on every column)."""
+    return _lv_q2f(_lv_tot_s(g, slot, slot + 1, c), g)
+
+
+@always_inline
+def _ldd_null(dc: Float32, dlt: Float32, res: Float32, den: Float32) -> Float32:
+    """The directed term of a gain: res * D_c * delta_u / den (den 2 m^2), the statements of the null-model term
+    beside it in `lv_move_item` and `ld_refine_item`."""
+    return ftz(identical_div(ftz(identical_mul(res, ftz(identical_mul(dc, dlt)))), den))
+
+
+@always_inline
+def _ldd_join(g: GA, u: Int, c: Int, cu: Int, res: Float32, den: Float32) -> Float32:
+    """`_ldd_null` of node u joining community c in the move phase: D_c without u when c is u's own community cu. The
+    node's delta is one float32 load (D_F, `_ldd_acc`)."""
+    var dlt = _fs(g, D_F).load(u)
+    var dc = _ldd_tot(g, D_T, c)
+    if c == cu:
+        dc = _sub(dc, dlt)
+    return _ldd_null(dc, dlt, res, den)
+
+
+@always_inline
+def _ldd_wc(dl: Float32, dc: Float32, m: Float32, g: GA) -> Float32:
+    """The directed term of the well-connectedness bound of a set of signed weight dl inside a community of signed
+    total dc: res * dl * (dc - dl) / 2m (`_ld_wc_rhs`'s statements; the bound is that one minus this)."""
+    return ftz(identical_div(ftz(identical_mul(g.x0, ftz(identical_mul(dl, _sub(dc, dl))))),
+                             ftz(identical_mul(Float32(2), m))))
+
+
+@always_inline
+def _ldd_asrc(t: Int, g: GA):
+    """Row t of the directed CSR held in graph n3 (its indptr and columns in place; n0 nodes, n2 entries): the row
+    of every entry into the source slot, 1.0 into the weight slot when n1 (no weights given), and the entry's
+    (column, entry) sort key into KA: sorted, the keys list each column's entries with their rows ascending. The
+    rows were checked before (`_lv_csrchk`: columns in range and strictly ascending) or come from the dense rows."""
+    var ip = _gip(g, g.n3)
+    var col = _gcol(g, g.n3)
+    var src = _gsrc(g, g.n3)
+    var val = _gval(g, g.n3)
+    var ka = _ls(g, L_KA)
+    var nnz = Int64(g.n2)
+    for e in range(Int(ip.load(t)), Int(ip.load(t + 1))):  # bound: the row's entries
+        src.store(e, Int32(t))
+        if g.n1 != 0:
+            val.store(e, Float32(1))
+        ka.store(e, Int64(col.load(e)) * nnz + Int64(e))
+
+
+@always_inline
+def _ldd_toff(t: Int, g: GA):
+    """Column t's first position among the sorted keys (slot n4, n2 keys) into graph n5's indptr: the offsets of
+    the transposed lists; t = n0 gives n2."""
+    _gip(g, g.n5).store(t, Int32(_lower_bound(_ls(g, g.n4), 0, g.n2, Int64(t) * Int64(g.n2))))
+
+
+@always_inline
+def _ldd_tfill(t: Int, g: GA):
+    """Sorted position t (slot n4, n2 keys): its entry's row and weight from graph n3 into entry t of the
+    transposed lists (graph n5's source and weight slots)."""
+    var e = Int(_ls(g, g.n4).load(t) % Int64(g.n2))
+    _gsrc(g, g.n5).store(t, _gsrc(g, g.n3).load(e))
+    _gval(g, g.n5).store(t, _gval(g, g.n3).load(e))
+
+
+@always_inline
+def ldd_sym_row_item(t: Int, g: GA):
+    """Row t of the symmetrised graph S in G0 (module note "Directed graphs"): one merge of row t of the directed
+    graph n3 (columns ascending) with the rows that point at t (graph n5's transposed list, rows ascending) gives
+    every j of either direction once, ascending, at x0 * (A_tj + A_jt) (one of them alone when only that edge
+    exists; the diagonal at x0 * A_tt, once). The sum is commutative, so row j's mirror entry is the same float32.
+    n1 = 0 counts the entries into G0's indptr[t] and stores the node's delta x0 * (k_out - k_in) in D_F (the
+    out-weights folded in ascending column order, the in-weights in ascending row order); n1 = 1 writes the entries
+    from the scanned offset and labels[t] = t. The loop ends after at most (row t's entries + column t's entries)
+    steps: every step takes one entry of one list at least."""
+    var n = g.n0
+    var aip = _gip(g, g.n3)
+    var acol = _gcol(g, g.n3)
+    var aval = _gval(g, g.n3)
+    var tip = _gip(g, g.n5)
+    var trow = _gsrc(g, g.n5)
+    var tval = _gval(g, g.n5)
+    var a = Int(aip.load(t))
+    var ah = Int(aip.load(t + 1))
+    var b = Int(tip.load(t))
+    var bh = Int(tip.load(t + 1))
+    var fill = g.n1 != 0
+    var base = Int(_gip(g, L_G0).load(t)) if fill else 0
+    var ssrc = _gsrc(g, L_G0)
+    var scol = _gcol(g, L_G0)
+    var sval = _gval(g, L_G0)
+    var kept = 0
+    var kout = Float32(0)
+    var kin = Float32(0)
+    while True:
+        var ja = Int(acol.load(a)) if a < ah else n
+        var jb = Int(trow.load(b)) if b < bh else n
+        var j = ja if ja < jb else jb
+        if j >= n:
+            break
+        var w = Float32(0)
+        if ja == j and jb == j:
+            var wo = aval.load(a)
+            var wi = tval.load(b)
+            kout = _add(kout, wo)
+            kin = _add(kin, wi)
+            # the diagonal is one entry of the directed graph, seen from both lists
+            w = wo if j == t else _add(wo, wi)
+            a += 1
+            b += 1
+        elif ja == j:
+            w = aval.load(a)
+            kout = _add(kout, w)
+            a += 1
+        else:
+            w = tval.load(b)
+            kin = _add(kin, w)
+            b += 1
+        if fill:
+            ssrc.store(base + kept, Int32(t))
+            scol.store(base + kept, Int32(j))
+            sval.store(base + kept, ftz(identical_mul(w, g.x0)))
+        kept += 1
+    if fill:
+        _is(g, L_LAB).store(t, Int32(t))
+    else:
+        _gip(g, L_G0).store(t, Int32(kept))
+        _fs(g, D_F).store(t, ftz(identical_mul(_sub(kout, kin), g.x0)))
+
+
+@always_inline
+def _ldd_gcopy(t: Int, g: GA):
+    """Graph n3 into graph n5 (n0 nodes, n2 entries; one item per index of the longer of the two lists): the
+    directed rows a dense adjacency was read into (G0) step aside so that G0 can take their symmetrised form."""
+    if t <= g.n0:
+        _gip(g, g.n5).store(t, _gip(g, g.n3).load(t))
+    if t < g.n2:
+        _gsrc(g, g.n5).store(t, _gsrc(g, g.n3).load(t))
+        _gcol(g, g.n5).store(t, _gcol(g, g.n3).load(t))
+        _gval(g, g.n5).store(t, _gval(g, g.n3).load(t))
+
+
+@always_inline
+def _ldd_node(t: Int, g: GA):
+    """D_0[t]: node t's delta on the input graph in fixed point at the totals' scale (`_lv_dq`: the float32 times
+    the exact 2^s, truncated toward zero; negative values too)."""
+    _lv_tset_s(g, D_0, D_0 + 1, t, _lv_dq(_fs(g, D_F).load(t), g))
+
+
+@always_inline
+def _ldd_copy2(t: Int, g: GA):
+    """Entry t of the pair of int32 slots n4 / n4 + 1 into the pair n5 / n5 + 1 (a two-word total copied whole)."""
+    _is(g, g.n5).store(t, _is(g, g.n4).load(t))
+    _is(g, g.n5 + 1).store(t, _is(g, g.n4 + 1).load(t))
+
+
+@always_inline
+def _ldd_acc(t: Int, g: GA):
+    """Node t's delta (D_N) added to entry comm[t] of the pair n5 / n5 + 1 (zeroed before; `_lv_tadd_s`'s
+    order-independent integer atomics): the communities' signed totals of an arbitrary partition (n5 = D_T), or
+    the aggregate nodes' deltas (n5 = D_X, comm the renumbered refined partition). The delta as the float32 a gain
+    reads goes into D_F, converted once here: a mover reads it per candidate."""
+    var dq = _lv_tot_s(g, D_N, D_N + 1, t)
+    _lv_tadd_s(g, g.n5, g.n5 + 1, Int(_is(g, L_COMM).load(t)), dq)
+    _fs(g, D_F).store(t, _lv_q2f(dq, g))
+
+
+@always_inline
+def _ldd_apply(t: Int, g: GA):
+    """The totals and the signed totals after a colour's moves, in one launch: `_lv_apply`'s item, then a mover adds
+    its delta to its new community's D and takes it from its old one's."""
+    _lv_apply(t, g)
+    var u = Int(_ls(g, L_ORD).load(g.n1 + t) % Int64(g.n0))
+    var cu = Int(_is(g, L_COMM).load(u))
+    var pu = Int(_is(g, L_PREV).load(u))
+    if cu == pu:
+        return
+    var dq = _lv_tot_s(g, D_N, D_N + 1, u)
+    _lv_tadd_s(g, D_T, D_T + 1, cu, dq)
+    _lv_tadd_s(g, D_T, D_T + 1, pu, -dq)
+
+
+@always_inline
+def _ldd_rapply(t: Int, g: GA):
+    """The refined totals and signed totals after a colour's merges, in one launch: `_ld_rapply`'s item, then a node
+    that merged into S adds its delta to S's."""
+    _ld_rapply(t, g)
+    var u = Int(_ls(g, L_ORD).load(g.n1 + t) % Int64(g.n0))
+    var s = Int(_is(g, L_REF).load(u))
+    if s == Int(_is(g, L_RPREV).load(u)):
+        return
+    _lv_tadd_s(g, D_R, D_R + 1, s, _lv_tot_s(g, D_N, D_N + 1, u))
 
 
 # ------------------------------------------------------------------ shared-nearest-neighbor graph
@@ -2265,7 +2621,7 @@ comptime SN_NSLOT = P_NSLOT + 5
 def _sn_kip(t: Int, g: GA):
     """Row offset t of an (n, k) neighbor-index array (n4 = k): P_IP[t] =
     t * k, so the array is a CSR without a host-built indptr."""
-    _is(g, P_IP).unsafe_store(t, Int32(t * g.n4))
+    _is(g, P_IP).store(t, Int32(t * g.n4))
 
 
 @always_inline
@@ -2302,44 +2658,44 @@ def sn_row_item[W: Int = SN_W_JACCARD](t: Int, g: GA):
     var cnt = _is(g, P_CNT)
     var inv = _is(g, P_ROWS)
     var ptr = _is(g, SN_PTR)
-    var lo = Int(ip.unsafe_load(t))
-    var hi = Int(ip.unsafe_load(t + 1))
+    var lo = Int(ip.load(t))
+    var hi = Int(ip.load(t + 1))
     var deg = hi - lo
     for e in range(lo, hi):
-        ptr.unsafe_store(e, cnt.unsafe_load(Int(idx.unsafe_load(e))))
-    var base = Int(_is(g, SN_OFF).unsafe_load(t)) if g.n5 != 0 else 0
+        ptr.store(e, cnt.load(Int(idx.load(e))))
+    var base = Int(_is(g, SN_OFF).load(t)) if g.n5 != 0 else 0
     var kept = 0
     var prev = -1
     while True:
         var best = n
         for e in range(lo, hi):
-            var v = Int(idx.unsafe_load(e))
-            var p = Int(ptr.unsafe_load(e))
-            if p < Int(cnt.unsafe_load(v + 1)):
-                var r = Int(inv.unsafe_load(p))
+            var v = Int(idx.load(e))
+            var p = Int(ptr.load(e))
+            if p < Int(cnt.load(v + 1)):
+                var r = Int(inv.load(p))
                 if r < best:
                     best = r
         if best == n:
             break
         var s = 0
         for e in range(lo, hi):
-            var v = Int(idx.unsafe_load(e))
-            var p = Int(ptr.unsafe_load(e))
-            if p < Int(cnt.unsafe_load(v + 1)) and Int(inv.unsafe_load(p)) == best:
+            var v = Int(idx.load(e))
+            var p = Int(ptr.load(e))
+            if p < Int(cnt.load(v + 1)) and Int(inv.load(p)) == best:
                 s += 1
-                ptr.unsafe_store(e, Int32(p + 1))
+                ptr.store(e, Int32(p + 1))
         if best == prev:
-            _is(g, P_IC).unsafe_store(2, Int32(1))
+            _is(g, P_IC).store(2, Int32(1))
         prev = best
-        var dj = Int(ip.unsafe_load(best + 1)) - Int(ip.unsafe_load(best))
+        var dj = Int(ip.load(best + 1)) - Int(ip.load(best))
         var jac = ftz(identical_div(Float32(s), Float32(deg + dj - s)))
         if jac >= g.x0:
             if g.n5 != 0:
-                _is(g, SN_COL).unsafe_store(base + kept, Int32(best))
-                _fs(g, SN_VAL).unsafe_store(base + kept, _sn_weight[W](jac, s, deg, dj))
+                _is(g, SN_COL).store(base + kept, Int32(best))
+                _fs(g, SN_VAL).store(base + kept, _sn_weight[W](jac, s, deg, dj))
             kept += 1
     if g.n5 == 0:
-        _is(g, SN_OFF).unsafe_store(t, Int32(kept))
+        _is(g, SN_OFF).store(t, Int32(kept))
 
 
 # ------------------------------------------------------------------ PhenoGraph's Jaccard kNN graph
@@ -2362,49 +2718,95 @@ comptime PH_SN = SN_NSLOT
 """int32 nnz: each row's neighbor list sorted ascending (`_ph_sort`)."""
 comptime PH_DEG = SN_NSLOT + 1
 """int32 n: |N(i)|, row i's entries other than i."""
-comptime PH_NSLOT = SN_NSLOT + 2
+# jaccard=False (the Gaussian kernel graph; module note "PhenoGraph"): the distances ride in P_W (the caller's
+# entry values), the transposed lists' kernel weights in P_VALS (written after PageRank's fill), and
+comptime PH_W = SN_NSLOT + 2
+"""float32 nnz: the kernel weight of every entry of the sorted rows (PH_SN's order; `_ph_sort[True]`)."""
+comptime PH_NSLOT = SN_NSLOT + 3
+#: How `ph_drive` forms the graph from the two directions of an edge (phenograph cluster.py: prune False, prune
+#: True, directed True).
+comptime PH_FORM_MEAN = 0
+comptime PH_FORM_PRODUCT = 1
+comptime PH_FORM_DIRECTED = 2
 
 
 @always_inline
-def _ph_sort(t: Int, g: GA):
+def _ph_gauss(d: Float32, g: GA) -> Float32:
+    """phenograph's `gaussian_kernel` at sigma 1 (core.py; cluster.py fixes sigma = 1.0): exp(-d^2 / 2) / sqrt(2 pi)
+    of the edge's distance d (primary_metric's; phenograph weighs whatever its search returned). n7 != 0: `d` is already the squared distance (the exact kNN's own output). The
+    constant is 1 / sqrt(2 pi) rounded to float32 once; the product, the pinned exponential and the product, each
+    flushed: the same float32 on every column and for both directions of an edge."""
+    var d2 = d
+    if g.n7 == 0:
+        d2 = ftz(identical_mul(d, d))
+    return ftz(identical_mul(Float32(0.3989422804014327), ftz(identical_exp(ftz(identical_mul(Float32(-0.5), d2))))))
+
+
+@always_inline
+def _ph_tw_g(t: Int, g: GA):
+    """Sorted position t of the transposed lists (slot n4, n2 keys, n0 nodes; after PageRank's fill): the kernel
+    weight of its entry's distance (P_W) into P_VALS, beside the row in P_ROWS. Every entry is seen once here, so
+    this is where a distance that is not a number sets IC[3] = 1 (every writer stores 1). Read from the word's bits,
+    so no compiler's float rules can drop the test. The kernel depends on d^2 alone, so a negative value weighs as its
+    magnitude, as in phenograph."""
+    var nnz = Int64(g.n2)
+    var key = _ls(g, g.n4).load(t)
+    if key // nnz >= Int64(g.n0):
+        return
+    var d = _fs(g, P_W).load(Int(key % nnz))
+    if (bitcast[DType.uint32](d) & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
+        _is(g, P_IC).store(3, Int32(1))
+    _fs(g, P_VALS).store(t, _ph_gauss(d, g))
+
+
+@always_inline
+def _ph_sort[G: Bool = False](t: Int, g: GA):
     """Row t's list (P_IP, P_IDX) sorted ascending into PH_SN through the
     int64 scratch P_KA (free once the transpose is filled), its degree
     without the self entry into PH_DEG; a column listed twice in one row
-    sets IC[2] = 1 (every writer stores 1)."""
+    sets IC[2] = 1 (every writer stores 1). G (PH_SORT_G, the Gaussian kernel
+    graph): the keys carry each entry's place in the row, and the kernel
+    weight of its distance (P_W) lands beside its column, in PH_W."""
     var ip = _is(g, P_IP)
     var idx = _is(g, P_IDX)
     var ka = _ls(g, P_KA)
     var sn = _is(g, PH_SN)
-    var lo = Int(ip.unsafe_load(t))
-    var hi = Int(ip.unsafe_load(t + 1))
+    var lo = Int(ip.load(t))
+    var hi = Int(ip.load(t + 1))
     for e in range(lo, hi):
-        ka.unsafe_store(e, Int64(Int(idx.unsafe_load(e))))
+        comptime if G:
+            ka.store(e, Int64(Int(idx.load(e))) * Int64(hi - lo) + Int64(e - lo))
+        else:
+            ka.store(e, Int64(Int(idx.load(e))))
     _heap_sort(ka, lo, hi - lo)
     var deg = 0
     var prev = Int64(-1)
     for e in range(lo, hi):
-        var v = ka.unsafe_load(e)
+        var v = ka.load(e)
+        comptime if G:
+            _fs(g, PH_W).store(e, _ph_gauss(_fs(g, P_W).load(lo + Int(v % Int64(hi - lo))), g))
+            v = v // Int64(hi - lo)
         if v == prev:
-            _is(g, P_IC).unsafe_store(2, Int32(1))
+            _is(g, P_IC).store(2, Int32(1))
         prev = v
         if Int(v) != t:
             deg += 1
-        sn.unsafe_store(e, Int32(Int(v)))
-    _is(g, PH_DEG).unsafe_store(t, Int32(deg))
+        sn.store(e, Int32(Int(v)))
+    _is(g, PH_DEG).store(t, Int32(deg))
 
 
 @always_inline
-def _ph_shared(sn: IP, ip: IP, t: Int, j: Int) -> Int:
+def _ph_shared(sn: StepInt32s, ip: StepInt32s, t: Int, j: Int) -> Int:
     """|N(t) & N(j)|: one merge of the two sorted rows of PH_SN, a common
     node that is t or j left out (t is not in N(t), j is not in N(j))."""
-    var a = Int(ip.unsafe_load(t))
-    var ah = Int(ip.unsafe_load(t + 1))
-    var b = Int(ip.unsafe_load(j))
-    var bh = Int(ip.unsafe_load(j + 1))
+    var a = Int(ip.load(t))
+    var ah = Int(ip.load(t + 1))
+    var b = Int(ip.load(j))
+    var bh = Int(ip.load(j + 1))
     var s = 0
     while a < ah and b < bh:
-        var x = Int(sn.unsafe_load(a))
-        var y = Int(sn.unsafe_load(b))
+        var x = Int(sn.load(a))
+        var y = Int(sn.load(b))
         if x < y:
             a += 1
         elif y < x:
@@ -2418,8 +2820,12 @@ def _ph_shared(sn: IP, ip: IP, t: Int, j: Int) -> Int:
 
 
 @always_inline
-def ph_row_item(t: Int, g: GA):
-    """Row t of the symmetrized Jaccard graph (module note above): one merge
+def ph_row_item[DJ: Bool = False](t: Int, g: GA):
+    """DJ (PH_ROW_DJ, directed=True with the Jaccard weights): row t keeps its own list only, each j of N(t) at the
+    Jaccard index itself (no mean with the transpose: phenograph's `cluster` leaves the kernel's graph as it is);
+    DJ = False is the body as it was.
+
+    Row t of the symmetrized Jaccard graph (module note above): one merge
     of N(t) (PH_SN, ascending) with the rows that list t (P_ROWS from
     P_CNT[t], ascending), the self entries skipped, gives every j of either
     direction once, ascending, with its two direction flags. n6 = 1 keeps the
@@ -2434,20 +2840,20 @@ def ph_row_item(t: Int, g: GA):
     var inv = _is(g, P_ROWS)
     var deg = _is(g, PH_DEG)
     var prune = g.n6 != 0
-    var a = Int(ip.unsafe_load(t))
-    var ah = Int(ip.unsafe_load(t + 1))
-    var b = Int(cnt.unsafe_load(t))
-    var bh = Int(cnt.unsafe_load(t + 1))
-    var dt = Int(deg.unsafe_load(t))
-    var base = Int(_is(g, SN_OFF).unsafe_load(t)) if g.n5 != 0 else 0
+    var a = Int(ip.load(t))
+    var ah = Int(ip.load(t + 1))
+    var b = Int(cnt.load(t))
+    var bh = Int(cnt.load(t + 1))
+    var dt = Int(deg.load(t))
+    var base = Int(_is(g, SN_OFF).load(t)) if g.n5 != 0 else 0
     var kept = 0
     while True:
-        while a < ah and Int(sn.unsafe_load(a)) == t:
+        while a < ah and Int(sn.load(a)) == t:
             a += 1
-        while b < bh and Int(inv.unsafe_load(b)) == t:
+        while b < bh and Int(inv.load(b)) == t:
             b += 1
-        var ja = Int(sn.unsafe_load(a)) if a < ah else n
-        var jb = Int(inv.unsafe_load(b)) if b < bh else n
+        var ja = Int(sn.load(a)) if a < ah else n
+        var jb = Int(inv.load(b)) if b < bh else n
         var j = ja if ja < jb else jb
         if j >= n:
             break
@@ -2460,24 +2866,95 @@ def ph_row_item(t: Int, g: GA):
         var mutual = out_edge and in_edge
         if prune and not mutual:
             continue
+        comptime if DJ:
+            if not out_edge:
+                continue
         var s = _ph_shared(sn, ip, t, j)
         if s == 0:
             continue
-        var w = ftz(identical_div(Float32(s), Float32(dt + Int(deg.unsafe_load(j)) - s)))
+        var w = ftz(identical_div(Float32(s), Float32(dt + Int(deg.load(j)) - s)))
         var v = w
         if mutual:
             if prune:
                 v = ftz(identical_mul(w, w))
         else:
-            v = ftz(identical_mul(w, Float32(0.5)))
+            comptime if not DJ:
+                v = ftz(identical_mul(w, Float32(0.5)))
         if v == Float32(0):
             continue
         if g.n5 != 0:
-            _is(g, SN_COL).unsafe_store(base + kept, Int32(j))
-            _fs(g, SN_VAL).unsafe_store(base + kept, v)
+            _is(g, SN_COL).store(base + kept, Int32(j))
+            _fs(g, SN_VAL).store(base + kept, v)
         kept += 1
     if g.n5 == 0:
-        _is(g, SN_OFF).unsafe_store(t, Int32(kept))
+        _is(g, SN_OFF).store(t, Int32(kept))
+
+
+@always_inline
+def ph_gauss_row_item(t: Int, g: GA):
+    """Row t of PhenoGraph's Gaussian kernel graph (module note "PhenoGraph"; `ph_row_item`'s merge and arguments:
+    N(t) in PH_SN ascending with its kernel weights in PH_W, the rows that list t in P_ROWS ascending with theirs in
+    P_VALS, the self entries skipped; n5 = 0 counts, n5 = 1 writes). It departs from `ph_row_item`'s body because the
+    two directions of an edge carry two weights here (each row's own stored distance), where the Jaccard index is
+    one number for both. n6 the form: PH_FORM_MEAN (x + y) / 2 with a missing direction as 0, PH_FORM_PRODUCT the
+    mutual edges at x * y, PH_FORM_DIRECTED row t's own edges at x. Sum and product are commutative, so a
+    symmetric form's mirror entry is the same float32. A weight of 0 is no edge. The loop ends after at most
+    (|N(t)| + the rows listing t) steps."""
+    var n = g.n0
+    var ip = _is(g, P_IP)
+    var sn = _is(g, PH_SN)
+    var wout = _fs(g, PH_W)
+    var cnt = _is(g, P_CNT)
+    var inv = _is(g, P_ROWS)
+    var win = _fs(g, P_VALS)
+    var form = g.n6
+    var a = Int(ip.load(t))
+    var ah = Int(ip.load(t + 1))
+    var b = Int(cnt.load(t))
+    var bh = Int(cnt.load(t + 1))
+    var base = Int(_is(g, SN_OFF).load(t)) if g.n5 != 0 else 0
+    var kept = 0
+    while True:
+        while a < ah and Int(sn.load(a)) == t:
+            a += 1
+        while b < bh and Int(inv.load(b)) == t:
+            b += 1
+        var ja = Int(sn.load(a)) if a < ah else n
+        var jb = Int(inv.load(b)) if b < bh else n
+        var j = ja if ja < jb else jb
+        if j >= n:
+            break
+        var out_edge = ja == j
+        var in_edge = jb == j
+        var v = Float32(0)
+        if out_edge and in_edge:
+            var x = wout.load(a)
+            var y = win.load(b)
+            if form == PH_FORM_PRODUCT:
+                v = ftz(identical_mul(x, y))
+            elif form == PH_FORM_DIRECTED:
+                v = x
+            else:
+                v = ftz(identical_mul(_add(x, y), Float32(0.5)))
+        elif out_edge:
+            if form == PH_FORM_DIRECTED:
+                v = wout.load(a)
+            elif form == PH_FORM_MEAN:
+                v = ftz(identical_mul(wout.load(a), Float32(0.5)))
+        elif form == PH_FORM_MEAN:
+            v = ftz(identical_mul(win.load(b), Float32(0.5)))
+        if out_edge:
+            a += 1
+        if in_edge:
+            b += 1
+        if v == Float32(0):
+            continue
+        if g.n5 != 0:
+            _is(g, SN_COL).store(base + kept, Int32(j))
+            _fs(g, SN_VAL).store(base + kept, v)
+        kept += 1
+    if g.n5 == 0:
+        _is(g, SN_OFF).store(t, Int32(kept))
 
 
 # ------------------------------------------------------------------ PAGA
@@ -2511,11 +2988,11 @@ comptime PG_INF = Int64(0x7FFFFFFFFFFFFFFF)
 def _pg_lmax(t: Int, g: GA):
     """Node t's label: IC[0] = max label + 1 by an integer atomic max (the
     group count, order-free); a negative label sets IC[1] = 1."""
-    var v = Int(_is(g, PG_LAB).unsafe_load(t))
+    var v = Int(_is(g, PG_LAB).load(t))
     if v < 0:
-        _is(g, L_IC).unsafe_store(1, Int32(1))
+        _is(g, L_IC).store(1, Int32(1))
     else:
-        _ = Atomic[Int32].max(_is(g, L_IC), Int32(v + 1))
+        _is(g, L_IC).raise_to(0, Int32(v + 1))
 
 
 @always_inline
@@ -2527,14 +3004,14 @@ def _pg_edge(t: Int, g: GA):
     `cluster_graph` off it)."""
     var c = g.n1
     var lab = _is(g, PG_LAB)
-    var a = Int(lab.unsafe_load(t))
-    _ = Atomic[Int32].fetch_add(_is(g, PG_NS).unsafe_offset(a), Int32(1))
+    var a = Int(lab.load(t))
+    _ = _iadd(_is(g, PG_NS), a, Int32(1))
     var ip = _gip(g, L_G0)
     var col = _gcol(g, L_G0)
     var cnt = _is(g, PG_CNT)
-    for e in range(Int(ip.unsafe_load(t)), Int(ip.unsafe_load(t + 1))):
-        var b = Int(lab.unsafe_load(Int(col.unsafe_load(e))))
-        _ = Atomic[Int32].fetch_add(cnt.unsafe_offset(a * c + b), Int32(1))
+    for e in range(Int(ip.load(t)), Int(ip.load(t + 1))):
+        var b = Int(lab.load(Int(col.load(e))))
+        _ = _iadd(cnt, a * c + b, Int32(1))
 
 
 @always_inline
@@ -2545,8 +3022,8 @@ def _pg_es(t: Int, g: GA):
     var cnt = _is(g, PG_CNT)
     var s = 0
     for b in range(c):
-        s += Int(cnt.unsafe_load(t * c + b))
-    _is(g, PG_ES).unsafe_store(t, Int32(s))
+        s += Int(cnt.load(t * c + b))
+    _is(g, PG_ES).store(t, Int32(s))
 
 
 @always_inline
@@ -2571,34 +3048,34 @@ def pg_stat_item(t: Int, g: GA):
     var ek = _ls(g, PG_EK)
     var w = _ls(g, PG_W)
     if a == b:
-        con.unsafe_store(t, Float32(0))
-        ek.unsafe_store(t, Int64(0))
-        w.unsafe_store(t, PG_INF)
+        con.store(t, Float32(0))
+        ek.store(t, Int64(0))
+        w.store(t, PG_INF)
         return
     var cnt = _is(g, PG_CNT)
-    var v = Int64(Int(cnt.unsafe_load(a * c + b))) + Int64(Int(cnt.unsafe_load(b * c + a)))
+    var v = Int64(Int(cnt.load(a * c + b))) + Int64(Int(cnt.load(b * c + a)))
     if v == 0:
-        con.unsafe_store(t, Float32(0))
-        ek.unsafe_store(t, Int64(0))
-        w.unsafe_store(t, Int64(0))
+        con.store(t, Float32(0))
+        ek.store(t, Int64(0))
+        w.store(t, Int64(0))
         return
     var ns = _is(g, PG_NS)
     var es = _is(g, PG_ES)
-    var num = (Int64(Int(es.unsafe_load(a))) * Int64(Int(ns.unsafe_load(b)))
-               + Int64(Int(es.unsafe_load(b))) * Int64(Int(ns.unsafe_load(a))))
+    var num = (Int64(Int(es.load(a))) * Int64(Int(ns.load(b)))
+               + Int64(Int(es.load(b))) * Int64(Int(ns.load(a))))
     var r = Float32(1)
     if num != 0:
         var expected = ftz(identical_div(_lv_q2f(num, g), _lv_q2f(Int64(g.n0 - 1), g)))
         r = ftz(identical_div(_lv_q2f(v, g), expected))
         if r > Float32(1):
             r = Float32(1)
-    con.unsafe_store(t, r)
+    con.store(t, r)
     var lo = a if a < b else b
     var hi = b if a < b else a
     var cc = Int64(c) * Int64(c)
     var key = v * cc + (cc - Int64(1) - Int64(lo * c + hi))
-    ek.unsafe_store(t, key)
-    w.unsafe_store(t, key)
+    ek.store(t, key)
+    w.store(t, key)
 
 
 @always_inline
@@ -2614,11 +3091,11 @@ def _pg_fw(t: Int, g: GA):
     var a = t // c
     var b = t % c
     var w = _ls(g, PG_W)
-    var x = w.unsafe_load(a * c + k)
-    var y = w.unsafe_load(k * c + b)
+    var x = w.load(a * c + k)
+    var y = w.load(k * c + b)
     var via = x if x < y else y
-    if via > w.unsafe_load(t):
-        w.unsafe_store(t, via)
+    if via > w.load(t):
+        w.store(t, via)
 
 
 @always_inline
@@ -2627,12 +3104,12 @@ def _pg_tree(t: Int, g: GA):
     its widest-path bottleneck (an edge of the maximum spanning forest of
     the edge counts: Scanpy's minimum_spanning_tree of their inverses),
     else 0. Both directions are kept."""
-    var k = _ls(g, PG_EK).unsafe_load(t)
+    var k = _ls(g, PG_EK).load(t)
     var tree = _fs(g, PG_TREE)
-    if k > Int64(0) and k == _ls(g, PG_W).unsafe_load(t):
-        tree.unsafe_store(t, _fs(g, PG_CON).unsafe_load(t))
+    if k > Int64(0) and k == _ls(g, PG_W).load(t):
+        tree.store(t, _fs(g, PG_CON).load(t))
     else:
-        tree.unsafe_store(t, Float32(0))
+        tree.store(t, Float32(0))
 
 
 # ------------------------------------------------------------------ labels by size
@@ -2651,36 +3128,36 @@ comptime SR_NSLOT = 5
 @always_inline
 def _sr_size(t: Int, g: GA):
     """Node t adds one to its community's size (int32 atomics, order-free)."""
-    _ = Atomic[Int32].fetch_add(_is(g, SR_SZ).unsafe_offset(Int(_is(g, SR_LAB).unsafe_load(t))), Int32(1))
+    _ = _iadd(_is(g, SR_SZ), Int(_is(g, SR_LAB).load(t)), Int32(1))
 
 
 @always_inline
 def _sr_key(t: Int, g: GA):
     """Community t's unique sort key (n0 = n, n1 = c): (n - size) * c + t,
     so the keys ascend by size descending, then by first member."""
-    var size = Int(_is(g, SR_SZ).unsafe_load(t))
-    _ls(g, SR_KA).unsafe_store(t, Int64(g.n0 - size) * Int64(g.n1) + Int64(t))
+    var size = Int(_is(g, SR_SZ).load(t))
+    _ls(g, SR_KA).store(t, Int64(g.n0 - size) * Int64(g.n1) + Int64(t))
 
 
 @always_inline
 def _sr_rank(t: Int, g: GA):
     """Sorted position t (keys in slot n4): its community's new label is t."""
-    var key = _ls(g, g.n4).unsafe_load(t)
-    _is(g, SR_RK).unsafe_store(Int(key % Int64(g.n1)), Int32(t))
+    var key = _ls(g, g.n4).load(t)
+    _is(g, SR_RK).store(Int(key % Int64(g.n1)), Int32(t))
 
 
 @always_inline
 def _sr_apply(t: Int, g: GA):
     """Node t takes its community's rank."""
     var lab = _is(g, SR_LAB)
-    lab.unsafe_store(t, _is(g, SR_RK).unsafe_load(Int(lab.unsafe_load(t))))
+    lab.store(t, _is(g, SR_RK).load(Int(lab.load(t))))
 
 
 @always_inline
 def _ph_size_at(g: GA, r: Int) -> Int:
     """The size of the community at sorted position r of the size keys
     (slot n4): key = (n - size) * c + id (`_sr_key`), n0 = n, n1 = c."""
-    return g.n0 - Int(_ls(g, g.n4).unsafe_load(r) // Int64(g.n1))
+    return g.n0 - Int(_ls(g, g.n4).load(r) // Int64(g.n1))
 
 
 @always_inline
@@ -2693,15 +3170,15 @@ def _ph_cutk(t: Int, g: GA):
     cluster.py:79-80; its docstring's "smaller than" is not what it runs), so
     a community of exactly min_cluster_size members is now -1 too."""
     if _ph_size_at(g, t) > g.n6 and (t + 1 == g.n1 or _ph_size_at(g, t + 1) <= g.n6):
-        _is(g, SR_RK).unsafe_store(0, Int32(t + 1))
+        _is(g, SR_RK).store(0, Int32(t + 1))
 
 
 @always_inline
 def _ph_cut(t: Int, g: GA):
     """Node t: a label at or past the kept count (SR_RK[0]) becomes -1."""
     var lab = _is(g, SR_LAB)
-    if Int(lab.unsafe_load(t)) >= Int(_is(g, SR_RK).unsafe_load(0)):
-        lab.unsafe_store(t, Int32(-1))
+    if Int(lab.load(t)) >= Int(_is(g, SR_RK).load(0)):
+        lab.store(t, Int32(-1))
 
 
 @always_inline
@@ -2903,6 +3380,40 @@ def gp_item[S: Int](t: Int, g: GA):
         _ld_kc_prop(t, g)
     elif S == LD_KCSET:
         _ld_kc_set(t, g)
+    elif S == PH_ROW_DJ:
+        ph_row_item[True](t, g)
+    elif S == PH_SORT_G:
+        _ph_sort[True](t, g)
+    elif S == PH_TW_G:
+        _ph_tw_g(t, g)
+    elif S == PH_ROW_G:
+        ph_gauss_row_item(t, g)
+    elif S == LDD_ASRC:
+        _ldd_asrc(t, g)
+    elif S == LDD_TOFF:
+        _ldd_toff(t, g)
+    elif S == LDD_TFILL:
+        _ldd_tfill(t, g)
+    elif S == LDD_SROW:
+        ldd_sym_row_item(t, g)
+    elif S == LDD_GCOPY:
+        _ldd_gcopy(t, g)
+    elif S == LDD_NODE:
+        _ldd_node(t, g)
+    elif S == LDD_COPY2:
+        _ldd_copy2(t, g)
+    elif S == LDD_ACC:
+        _ldd_acc(t, g)
+    elif S == LDD_MOVE:
+        lv_move_item[True, True](t, g)
+    elif S == LDD_APPLY:
+        _ldd_apply(t, g)
+    elif S == LDD_QV:
+        _lv_qv[True, True](t, g)
+    elif S == LDD_REFINE:
+        ld_refine_item[True](t, g)
+    elif S == LDD_RAPPLY:
+        _ldd_rapply(t, g)
 
 
 # ------------------------------------------------------------------ drivers (shared by both columns)
@@ -3061,9 +3572,9 @@ def _pr_iterate[E: GExec](mut ex: E, g: GA, n: Int, max_iter: Int, thr: Float64,
             converged = True
             break
     ex.down_f(cur, x, n)
-    var inf = IP(unsafe_from_address=info)
-    inf.unsafe_store(0, Int32(n_iter))
-    inf.unsafe_store(1, Int32(1 if converged else 0))
+    var inf = _info_i(info)
+    inf.store(0, Int32(n_iter))
+    inf.store(1, Int32(1 if converged else 0))
 
 
 def pr_drive[E: GExec](
@@ -3277,14 +3788,19 @@ def _lv_who[LD: Bool]() -> String:
 
 
 def _lv_csr_load[E: GExec, //, LD: Bool](
-    mut ex: E, n: Int, nnz: Int, indptr: Int, indices: Int, vals: Int, has_vals: Int,
+    mut ex: E, n: Int, nnz: Int, indptr: Int, indices: Int, vals: Int, has_vals: Int, asym: Int,
+    mut asymmetric: Bool,
 ) raises -> GA:
     """Graph slot G0 from the caller's CSR (both methods; LD: Leiden's
     arenas and name in the refusals, `_lv_who`): indptr, indices and the
     weights (1.0 each when has_vals is 0) fill G0 directly (no dense matrix,
     no `graph_symmetry` pass, one arena allocation); the rows are checked on
     the executor (`_lv_csrchk`: columns strictly ascending, every entry
-    mirrored with its weight, an edge somewhere)."""
+    mirrored with its weight, an edge somewhere). `asym` other than
+    LD_ASYM_REFUSE: an asymmetric adjacency is not refused here; it is
+    reported in `asymmetric` (the flag word this function already reads) and
+    the caller loads it again in its symmetrised form (`_ldd_csr_load`). A
+    symmetric one is the graph of before, whatever the word."""
     var lb = Lay(L_NSLOT)
     comptime if LD:
         _ld_layout(lb, n, nnz)
@@ -3308,25 +3824,130 @@ def _lv_csr_load[E: GExec, //, LD: Bool](
     if Int(ic[4]) != 0:
         raise Error(_lv_who[LD]() + ": the CSR adjacency's columns must be strictly ascending within every row "
                     "(scipy: A.sort_indices(), and no duplicate entries)")
-    if Int(ic[5]) != 0:
+    asymmetric = Int(ic[5]) != 0
+    if asymmetric and asym == LD_ASYM_REFUSE:
         raise Error(_lv_who[LD]() + ": the adjacency matrix must be symmetric (an undirected graph)")
     if Int(ic[6]) == 0:
         raise Error(_lv_who[LD]() + ": the graph has no edges")
     return g
 
 
+def _ldd_layout[LD: Bool](mut lb: Lay, n: Int, cap: Int, pairs: Bool):
+    """A directed fit's slots: the method's own for n nodes and `cap` entries (the symmetrised graph holds at most
+    two entries per entry of the directed one), the nodes' deltas, and with `pairs` (Leiden's directed modularity)
+    the signed totals D_0 .. D_R, each a pair of int32 slots."""
+    comptime if LD:
+        _ld_layout(lb, n, cap)
+    else:
+        _lv_layout(lb, n, cap)
+    lb.f(D_F, n)
+    if pairs:
+        for s in range(D_0, LDD_NSLOT):  # small-loop(the twelve int32 slots of the six signed totals)
+            lb.i(s, n)
+
+
+def _ldd_symmetrize[E: GExec](mut ex: E, g: GA, n: Int, nnz: Int, unit: Int, scale: Float32) raises -> Int:
+    """G0 = the symmetrised form of the directed graph held in graph slot GA (indptr, columns and, unless `unit`,
+    weights; module note "Directed graphs"), GB as the transposed lists: the rows of the entries and their
+    (column, entry) keys (`_ldd_asrc`), one sort, the transposed offsets and entries, then the rows counted,
+    scanned and filled (`ldd_sym_row_item`; every weight times `scale`). Returns S's entry count (at most 2 nnz).
+    Launches only: nothing of the graph comes to the host but that count."""
+    var q = g
+    q.n0 = n
+    q.n1 = unit
+    q.n2 = nnz
+    q.n3 = L_GA
+    q.n5 = L_GB
+    ex.run(LDD_ASRC, n, q)
+    q.n4 = gp_sort(ex, g, L_KA, L_KB, nnz)
+    ex.run(LDD_TOFF, n + 1, q)
+    ex.run(LDD_TFILL, nnz, q)
+    q.n1 = 0
+    q.x0 = scale
+    ex.run(LDD_SROW, n, q)
+    gp_scan(ex, g, L_G0, L_PART, n)
+    var total = ex.get_i(L_G0, n)
+    q.n1 = 1
+    ex.run(LDD_SROW, n, q)
+    return total
+
+
+def _ldd_csr_load[E: GExec, //, LD: Bool](
+    mut ex: E, n: Int, mut nnz: Int, indptr: Int, indices: Int, vals: Int, has_vals: Int, scale: Float32,
+    pairs: Bool,
+) raises -> GA:
+    """Graph slot G0 = the symmetrised form of the caller's ASYMMETRIC CSR (already checked by `_lv_csr_load`: its
+    columns in range and strictly ascending, an edge somewhere): the directed lists go to graph slot GA as they
+    are (weights 1.0 each when has_vals is 0) and `_ldd_symmetrize` builds S. nnz receives S's entry count."""
+    var lb = Lay(LDD_NSLOT)
+    _ldd_layout[LD](lb, n, 2 * nnz, pairs)
+    var g = ex.alloc(lb)
+    ex.up_i(L_GA, indptr, n + 1)
+    ex.up_i(L_GA + 2, indices, nnz)
+    if has_vals != 0:
+        ex.up_f(L_GA + 3, vals, nnz)
+    nnz = _ldd_symmetrize(ex, g, n, nnz, 0 if has_vals != 0 else 1, scale)
+    return g
+
+
+def _ldd_dense_load[E: GExec, //, LD: Bool](mut ex: E, n: Int, mut nnz: Int, scale: Float32, pairs: Bool) raises -> GA:
+    """Graph slot G0 = the symmetrised form of the dense ASYMMETRIC n x n input: its nonzero cells counted and
+    filled as `_lv_dense_load` does (into G0, columns ascending), copied to graph slot GA, then `_ldd_symmetrize`.
+    nnz receives S's entry count."""
+    var la = Lay(L_NSLOT)
+    la.i(L_G0, n + 1)
+    la.i(L_PART, gp_scan_blocks(n) + 1)
+    la.i(L_LAB, n)
+    var g = ex.alloc(la)
+    var q = g
+    q.n0 = n
+    ex.run(LV_ROWCNT, n, q)
+    gp_scan(ex, g, L_G0, L_PART, n)
+    var na = ex.get_i(L_G0, n)
+    var lb = Lay(LDD_NSLOT)
+    _ldd_layout[LD](lb, n, 2 * na, pairs)
+    g = ex.alloc(lb)
+    q = g
+    q.n0 = n
+    ex.run(LV_ROWCNT, n, q)
+    gp_scan(ex, g, L_G0, L_PART, n)
+    ex.run(LV_FILL, n, q)
+    var c = g
+    c.n0 = n
+    c.n2 = na
+    c.n3 = L_G0
+    c.n5 = L_GA
+    ex.run(LDD_GCOPY, max(n + 1, na), c)
+    nnz = _ldd_symmetrize(ex, g, n, na, 0, scale)
+    return g
+
+
 def lv_drive_csr[E: GExec](
     mut ex: E, n: Int, nnz: Int, indptr: Int, indices: Int, vals: Int, has_vals: Int,
     max_level: Int, res: Float32, thr: Float32, labels: Int, info: Int, history: Int = 0,
+    asym: Int = LD_ASYM_REFUSE,
 ) raises:
     """Louvain from the caller's CSR (lane gap-graph, plan 5.1): G0 filled
     and checked by `_lv_csr_load`, the levels run as the dense entry's. The
     dense entry drops zero cells, this one keeps a zero-weight entry in the
     lists (it colours as an adjacency and moves nothing: `lv_move_item` and
     the aggregation skip zero weights), so a CSR with explicit zeros can
-    colour differently from its dense twin; one without is the same graph."""
-    var g = _lv_csr_load[False](ex, n, nnz, indptr, indices, vals, has_vals)
-    _lv_run(ex, g, n, nnz, max_level, res, thr, labels, info, history)
+    colour differently from its dense twin; one without is the same graph.
+    `asym` LD_ASYM_SYMMETRISED (PhenoGraph's directed=True, which hands the
+    Blondel program a directed edge list that it reads as undirected): an
+    asymmetric adjacency is clustered on its symmetrised weights
+    A_ij + A_ji (`_ldd_csr_load`); Louvain has no directed null model here,
+    so the directed words are refused (phenograph's Louvain has none either:
+    its program reads every line of the edge list on both ends)."""
+    var asymmetric = False
+    var g = _lv_csr_load[False](ex, n, nnz, indptr, indices, vals, has_vals, asym, asymmetric)
+    var entries = nnz
+    if asymmetric:
+        if asym != LD_ASYM_SYMMETRISED:
+            raise Error("Louvain: an asymmetric adjacency is clustered on its symmetrised weights only; the "
+                        "directed null model is Leiden's")
+        g = _ldd_csr_load[False](ex, n, entries, indptr, indices, vals, has_vals, Float32(1), False)
+    _lv_run(ex, g, n, entries, max_level, res, thr, labels, info, history)
 
 
 def _lv_m_shift[E: GExec](mut ex: E, g: GA, n: Int) raises -> Float32:
@@ -3379,12 +4000,17 @@ def _lv_sweeps[E: GExec, //, LD: Bool, KQ: Int = 0](
     KQ (lane ref-gaps-3, compile-time; 0 for Louvain and Leiden's modularity,
     CPM and RBER, whose launches are the ones before): LD_SIG / LD_SUR launch
     the KL move, apply and quality items, Surprise its pair-count launch per
-    colour, and an undone sweep rebuilds the internal weights."""
+    colour, and an undone sweep rebuilds the internal weights. LD_DMOD
+    (Leiden's directed modularity, module note "Directed graphs"): the
+    directed move and quality items, the signed totals saved, applied after
+    each colour and restored with the totals."""
     var qprev = qprev_in
     var rounds = len(coff) - 1
     var improvement = False
     for _ in range(LV_MAX_SWEEPS):
         ex.run(LV_SAVE, nn, q)
+        comptime if KQ == LD_DMOD:
+            _ldd_pair(ex, q, D_T, D_S, nn)
         var z0 = q
         z0.n1 = 0
         ex.run(LV_ICZ, 1, z0)
@@ -3394,14 +4020,21 @@ def _lv_sweeps[E: GExec, //, LD: Bool, KQ: Int = 0](
                 continue
             var mv = q
             mv.n1 = Int(coff[k])
-            ex.run(LD_KMOVE if KQ != 0 else (LD_MOVE if LD else LV_MOVE), bk, mv)
-            ex.run(LD_KAPPLY if KQ != 0 else LV_APPLY, bk, mv)
-            comptime if KQ == LD_SUR:
-                ex.run(LD_KS2, bk, mv)
+            comptime if KQ == LD_DMOD:
+                ex.run(LDD_MOVE, bk, mv)
+                ex.run(LDD_APPLY, bk, mv)
+            else:
+                ex.run(LD_KMOVE if KQ != 0 else (LD_MOVE if LD else LV_MOVE), bk, mv)
+                ex.run(LD_KAPPLY if KQ != 0 else LV_APPLY, bk, mv)
+                comptime if KQ == LD_SUR:
+                    ex.run(LD_KS2, bk, mv)
         # the move flag and the quality in one read: FV[1] the quality
         # (`_lv_modularity`'s stages), FV[2] the flag
         ex.run(LV_FLAGF, 1, q)
-        ex.run(LD_KQV if KQ != 0 else (LD_QV if LD else LV_QV), nn, q)
+        comptime if KQ == LD_DMOD:
+            ex.run(LDD_QV, nn, q)
+        else:
+            ex.run(LD_KQV if KQ != 0 else (LD_QV if LD else LV_QV), nn, q)
         gp_fold(ex, g, L_VQ, L_FP, nn, L_FV, 1)
         var fv = ex.get_fs(L_FV, 3)
         if fv[2] == Float32(0):
@@ -3415,10 +4048,45 @@ def _lv_sweeps[E: GExec, //, LD: Bool, KQ: Int = 0](
                 break
         else:
             ex.run(LV_RESTORE, nn, q)
-            comptime if KQ != 0:
+            comptime if KQ == LD_DMOD:
+                _ldd_pair(ex, q, D_S, D_T, nn)
+            elif KQ != 0:
                 _ld_kl_rebuild(ex, g, q, nn)
             break
     return (qprev, improvement)
+
+
+def _ldd_pair[E: GExec](mut ex: E, g: GA, src: Int, dst: Int, count: Int) raises:
+    """The two-word totals of the pair of slots `src` copied into the pair `dst` (`count` entries; LDD_COPY2)."""
+    var q = g
+    q.n4 = src
+    q.n5 = dst
+    ex.run(LDD_COPY2, count, q)
+
+
+def _ldd_rebuild[E: GExec](mut ex: E, g: GA, nn: Int) raises:
+    """The signed totals D of the current comm from scratch (`_lv_rebuild`'s twin, launched after it): zeroed,
+    then every node's delta added with the order-independent integer atomics."""
+    var z = g
+    z.n4 = D_T
+    ex.run(GP_IZERO, nn, z)
+    z.n4 = D_T + 1
+    ex.run(GP_IZERO, nn, z)
+    var q = g
+    q.n5 = D_T
+    ex.run(LDD_ACC, nn, q)
+
+
+def _ldd_modularity[E: GExec](mut ex: E, g: GA, gb: Int, nn: Int, res: Float32) raises -> Float32:
+    """The directed modularity of comm on graph gb (the totals and the signed totals current) into FV[1], read:
+    `_lv_modularity`'s fold over the directed quality items."""
+    var q = g
+    q.n0 = nn
+    q.n3 = gb
+    q.x0 = res
+    ex.run(LDD_QV, nn, q)
+    gp_fold(ex, g, L_VQ, L_FP, nn, L_FV, 1)
+    return ex.get_f(L_FV, 1)
 
 
 def _lv_renumber[E: GExec](mut ex: E, g: GA, q: GA, nn: Int) raises -> Int:
@@ -3527,30 +4195,62 @@ def _lv_run[E: GExec](
     _lv_rebuild(ex, g, n)
     var qf = _lv_modularity[False](ex, g, L_G0, n, res)
     ex.down_i(L_LAB, labels, n)
-    var inf = FP(unsafe_from_address=info)
-    inf.unsafe_store(0, qf)
-    inf.unsafe_store(1, Float32(levels))
+    var inf = _info_f(info)
+    inf.store(0, qf)
+    inf.store(1, Float32(levels))
 
 
 # ------------------------------------------------------------------ Leiden drivers
 def ld_drive[E: GExec](
     mut ex: E, n: Int, n_iterations: Int, quality: Int, seed: Int, res: Float32, labels: Int, info: Int,
-    history: Int = 0,
+    history: Int = 0, asym: Int = LD_ASYM_REFUSE,
 ) raises:
     """Leiden on the dense symmetric n x n input (module note "Leiden").
     labels[u] ends as original node u's community; info = [quality,
-    iterations]. `history`: store_history's FitHistory (`_ld_iterate`)."""
+    iterations]. `history`: store_history's FitHistory (`_ld_iterate`).
+    `asym` other than LD_ASYM_REFUSE (the caller found the input
+    asymmetric: `graph_symmetry`; or, LD_ASYM_DIGRAPH, was told that it is
+    directed): the input is a directed graph, loaded in its symmetrised form
+    (`_ldd_dense_load`) and clustered with the directed null model, or with
+    the undirected one (LD_ASYM_SYMMETRISED)."""
     var nnz = 0
+    if asym != LD_ASYM_REFUSE:
+        var directed = asym != LD_ASYM_SYMMETRISED
+        var gd = _ldd_dense_load[True](ex, n, nnz, _ldd_scale(directed, quality), directed and quality == LD_MOD)
+        _ld_run(ex, gd, n, nnz, n_iterations, quality, seed, res, labels, info, history, directed)
+        return
     var g = _lv_dense_load[True](ex, n, nnz)
     _ld_run(ex, g, n, nnz, n_iterations, quality, seed, res, labels, info, history)
+
+
+def _ldd_scale(directed: Bool, quality: Int) -> Float32:
+    """The scale of the symmetrised weights: 1/2 (exact) for Significance with the directed null model, whose
+    doubled pair counts are Significance's own on S / 2 (module note "Directed graphs"); else 1."""
+    if directed and quality == LD_SIG:
+        return Float32(0.5)
+    return Float32(1)
 
 
 def ld_drive_csr[E: GExec](
     mut ex: E, n: Int, nnz: Int, indptr: Int, indices: Int, vals: Int, has_vals: Int,
     n_iterations: Int, quality: Int, seed: Int, res: Float32, labels: Int, info: Int, history: Int = 0,
+    asym: Int = LD_ASYM_REFUSE,
 ) raises:
-    """Leiden from the caller's CSR (Louvain's loader and checks)."""
-    var g = _lv_csr_load[True](ex, n, nnz, indptr, indices, vals, has_vals)
+    """Leiden from the caller's CSR (Louvain's loader and checks). `asym`
+    other than LD_ASYM_REFUSE: an asymmetric adjacency (the loader's IC[5])
+    is loaded again in its symmetrised form (`_ldd_csr_load`) and clustered
+    with the directed null model (LD_ASYM_DIRECTED) or the undirected one
+    (LD_ASYM_SYMMETRISED); a symmetric one runs as before, but for
+    LD_ASYM_DIGRAPH, which takes the directed route for any adjacency."""
+    var asymmetric = False
+    var g = _lv_csr_load[True](ex, n, nnz, indptr, indices, vals, has_vals, asym, asymmetric)
+    if asymmetric or asym == LD_ASYM_DIGRAPH:
+        var directed = asym != LD_ASYM_SYMMETRISED
+        var entries = nnz
+        var gd = _ldd_csr_load[True](ex, n, entries, indptr, indices, vals, has_vals, _ldd_scale(directed, quality),
+                                     directed and quality == LD_MOD)
+        _ld_run(ex, gd, n, entries, n_iterations, quality, seed, res, labels, info, history, directed)
+        return
     _ld_run(ex, g, n, nnz, n_iterations, quality, seed, res, labels, info, history)
 
 
@@ -3595,7 +4295,9 @@ def _ld_split[E: GExec, //, KQ: Int = 0](mut ex: E, g: GA, q: GA, nn: Int) raise
             break
     ex.run(LD_KCSET, nn, q)
     _lv_rebuild(ex, g, nn)
-    comptime if KQ != 0:
+    comptime if KQ == LD_DMOD:
+        _ldd_rebuild(ex, g, nn)
+    elif KQ != 0:
         _ld_kl_rebuild(ex, g, q, nn)
 
 
@@ -3617,24 +4319,35 @@ def _ld_quality[E: GExec, //, KQ: Int = 0](
     (labels_slot == L_LAB) or L_BEST: sizes 1, node weights, the totals
     rebuilt, the blocked fold. KQ (lane ref-gaps-3): LD_SIG / LD_SUR also
     rebuild the internal weights and fold the KL quality; 0 is the code
-    before."""
-    var q = g
-    q.n0 = n
-    q.n1 = 1
-    q.n3 = L_G0
-    q.x0 = res
-    ex.run(LD_SZ1, n, q)
-    ex.run(LD_DEG, n, q)
-    if labels_slot == L_LAB:
-        ex.run(LV_COPYI, n, q)
+    before. LD_DMOD: the input nodes' deltas, the signed totals rebuilt and
+    the directed modularity. LD_SIGD (Significance of a directed graph, run
+    on S / 2: module note "Directed graphs"): twice Significance's value,
+    an exact doubling, so every comparison between two such values is the
+    comparison of the halves."""
+    comptime if KQ == LD_SIGD:
+        return Float32(2) * _ld_quality[LD_SIG](ex, g, n, res, labels_slot)
     else:
-        ex.run(LD_COPYB, n, q)
-    _lv_rebuild(ex, g, n)
-    comptime if KQ != 0:
-        _ld_kl_rebuild(ex, g, q, n)
-        return _ld_kl_quality(ex, g, L_G0, n)
-    else:
-        return _lv_modularity[True](ex, g, L_G0, n, res)
+        var q = g
+        q.n0 = n
+        q.n1 = 1
+        q.n3 = L_G0
+        q.x0 = res
+        ex.run(LD_SZ1, n, q)
+        ex.run(LD_DEG, n, q)
+        if labels_slot == L_LAB:
+            ex.run(LV_COPYI, n, q)
+        else:
+            ex.run(LD_COPYB, n, q)
+        _lv_rebuild(ex, g, n)
+        comptime if KQ == LD_DMOD:
+            _ldd_pair(ex, g, D_0, D_N, n)
+            _ldd_rebuild(ex, g, n)
+            return _ldd_modularity(ex, g, L_G0, n, res)
+        elif KQ != 0:
+            _ld_kl_rebuild(ex, g, q, n)
+            return _ld_kl_quality(ex, g, L_G0, n)
+        else:
+            return _lv_modularity[True](ex, g, L_G0, n, res)
 
 
 def _ld_pass[E: GExec, //, KQ: Int = 0](mut ex: E, g: GA, n: Int, nnz: Int, res: Float32, mix: Int) raises:
@@ -3653,6 +4366,9 @@ def _ld_pass[E: GExec, //, KQ: Int = 0](mut ex: E, g: GA, n: Int, nnz: Int, res:
     ex.run(LD_IOTA, n, q)
     ex.run(LD_SZ1, n, q)
     ex.run(LD_COPYB, n, q)
+    comptime if KQ == LD_DMOD:
+        # the directed modularity: the pass starts on the input graph's nodes, with their deltas
+        _ldd_pair(ex, g, D_0, D_N, n)
     var gcur = L_G0
     var gnext = L_GA
     var nn = n
@@ -3666,7 +4382,10 @@ def _ld_pass[E: GExec, //, KQ: Int = 0](mut ex: E, g: GA, n: Int, nnz: Int, res:
         ex.run(LD_DEG, nn, q)
         _lv_rebuild(ex, g, nn)
         var qprev: Float32
-        comptime if KQ != 0:
+        comptime if KQ == LD_DMOD:
+            _ldd_rebuild(ex, g, nn)
+            qprev = _ldd_modularity(ex, g, gcur, nn, res)
+        elif KQ != 0:
             _ld_kl_rebuild(ex, g, q, nn)
             qprev = _ld_kl_quality(ex, g, gcur, nn)
         else:
@@ -3679,7 +4398,20 @@ def _ld_pass[E: GExec, //, KQ: Int = 0](mut ex: E, g: GA, n: Int, nnz: Int, res:
         # refinement (the totals of the split partition are current)
         _ld_split[KQ](ex, g, q, nn)
         var rounds = len(coff) - 1
-        comptime if KQ != 0:
+        comptime if KQ == LD_DMOD:
+            # the directed modularity: the refinement's start and the refined signed totals (each a singleton's
+            # delta), then per colour the directed merge item and its apply
+            ex.run(LD_RINIT, nn, q)
+            _ldd_pair(ex, g, D_N, D_R, nn)
+            for k in range(rounds):  # driver-loop: over the colours of the level's colouring
+                var bk = Int(coff[k + 1]) - Int(coff[k])
+                if bk == 0:
+                    continue
+                var mv = q
+                mv.n1 = Int(coff[k])
+                ex.run(LDD_REFINE, bk, mv)
+                ex.run(LDD_RAPPLY, bk, mv)
+        elif KQ != 0:
             # lane ref-gaps-3: the KL refinement (its own items, the refined globals 2 and 3 zeroed first)
             var zr = g
             zr.n1 = 2
@@ -3721,6 +4453,15 @@ def _ld_pass[E: GExec, //, KQ: Int = 0](mut ex: E, g: GA, n: Int, nnz: Int, res:
         z.n4 = L_SZN
         ex.run(GP_IZERO, ncr, z)
         ex.run(LD_PNEXT, nn, q)
+        comptime if KQ == LD_DMOD:
+            # each aggregate node's delta: the integer sum of its members' (comm is the renumbered refined partition)
+            z.n4 = D_X
+            ex.run(GP_IZERO, ncr, z)
+            z.n4 = D_X + 1
+            ex.run(GP_IZERO, ncr, z)
+            var qx = g
+            qx.n5 = D_X
+            ex.run(LDD_ACC, nn, qx)
         var nnz2 = _lv_aggregate[True](ex, g, gcur, gnext, nnzc, ncr)
         var tg = gnext
         gnext = L_GB if tg == L_GA else L_GA
@@ -3730,13 +4471,21 @@ def _ld_pass[E: GExec, //, KQ: Int = 0](mut ex: E, g: GA, n: Int, nnz: Int, res:
         var qc = g
         qc.n0 = nn
         ex.run(LD_PCOPY, nn, qc)
+        comptime if KQ == LD_DMOD:
+            _ldd_pair(ex, g, D_X, D_N, nn)
 
 
 def _ld_run[E: GExec](
     mut ex: E, g_in: GA, n: Int, nnz: Int, n_iterations: Int, quality: Int, seed: Int, res_in: Float32,
-    labels: Int, info: Int, history: Int = 0,
+    labels: Int, info: Int, history: Int = 0, directed: Bool = False,
 ) raises:
-    """Leiden's iterations over graph slot G0 (filled by either entry): m,
+    """`directed` (module note "Directed graphs"): G0 is the symmetrised form of a directed graph, loaded with the
+    signed totals' slots when the quality is modularity and at half weights when it is Significance, and the
+    quality named is its DIRECTED form: modularity runs `_ld_iterate[LD_DMOD]` after the input nodes' deltas are
+    put in fixed point (the shift is known here), CPM runs at twice the resolution, RBER and Surprise run as they
+    are, Significance runs `_ld_iterate[LD_SIGD]`. False is the run of before (two compares once per fit).
+
+    Leiden's iterations over graph slot G0 (filled by either entry): m,
     the quantization shift (CPM: also bounded by the size total n), then
     iterations of `_ld_pass` from the accepted labels while the quality of
     the original graph rises (n_iterations < 0: until it does not, at most
@@ -3778,6 +4527,9 @@ def _ld_run[E: GExec](
     q.n0 = n
     ex.run(LD_IOTA, n, q)
     ex.run(LD_KEEP, n, q)
+    if directed and quality == LD_CPM:
+        # sum_c (e_c - res N_c^2), the directed Constant Potts Model, is CPM on the symmetrised graph at 2 res
+        res = Float32(2) * res
     if kl:
         # C(n, 2) and the density in float64 on the host (IEEE: the same words on every column), each rounded once;
         # p is x0, the slot the resolution takes under the other qualities (these have none)
@@ -3787,9 +4539,17 @@ def _ld_run[E: GExec](
         # on the base arguments too, so every stage built from g (the quality folds, the rebuilds) reads p
         g.x0 = res
         if quality == LD_SIG:
-            _ld_iterate[LD_SIG](ex, g, n, nnz, n_iterations, res, mix, labels, info, history)
+            if directed:
+                _ld_iterate[LD_SIGD](ex, g, n, nnz, n_iterations, res, mix, labels, info, history)
+            else:
+                _ld_iterate[LD_SIG](ex, g, n, nnz, n_iterations, res, mix, labels, info, history)
         else:
             _ld_iterate[LD_SUR](ex, g, n, nnz, n_iterations, res, mix, labels, info, history)
+        return
+    if directed and quality == LD_MOD:
+        # the input nodes' deltas in fixed point at the shift just set (g.n6), once per fit
+        ex.run(LDD_NODE, n, q)
+        _ld_iterate[LD_DMOD](ex, g, n, nnz, n_iterations, res, mix, labels, info, history)
         return
     _ld_iterate(ex, g, n, nnz, n_iterations, res, mix, labels, info, history)
 
@@ -3809,7 +4569,11 @@ def _ld_iterate[E: GExec, //, KQ: Int = 0](
     var iters = 0
     var cap = n_iterations if n_iterations >= 0 else LD_MAX_ITER
     while iters < cap:
-        _ld_pass[KQ](ex, g, n, nnz, res, mix)
+        comptime if KQ == LD_SIGD:
+            # Significance of a directed graph: Significance's own pass on S / 2 (only the reported quality differs)
+            _ld_pass[LD_SIG](ex, g, n, nnz, res, mix)
+        else:
+            _ld_pass[KQ](ex, g, n, nnz, res, mix)
         var qn = _ld_quality[KQ](ex, g, n, res, L_LAB)
         iters += 1
         if history != 0:
@@ -3819,9 +4583,9 @@ def _ld_iterate[E: GExec, //, KQ: Int = 0](
         qbest = qn
         ex.run(LD_KEEP, n, q)
     ex.down_i(L_BEST, labels, n)
-    var inf = FP(unsafe_from_address=info)
-    inf.unsafe_store(0, qbest)
-    inf.unsafe_store(1, Float32(iters))
+    var inf = _info_f(info)
+    inf.store(0, qbest)
+    inf.store(1, Float32(iters))
 
 
 # ------------------------------------------------------------------ shared-nearest-neighbor driver
@@ -3901,12 +4665,12 @@ def sn_drive[E: GExec, W: Int = SN_W_JACCARD](
         raise Error("shared_neighbors_graph: a node appears twice among one node's neighbors")
     gp_scan(ex, g, SN_OFF, SN_PART, n)
     var total = ex.get_i(SN_OFF, n)
-    var inf = IP(unsafe_from_address=info)
-    inf.unsafe_store(0, Int32(total))
+    var inf = _info_i(info)
+    inf.store(0, Int32(total))
     if total > cap:
-        inf.unsafe_store(1, Int32(1))
+        inf.store(1, Int32(1))
         return
-    inf.unsafe_store(1, Int32(0))
+    inf.store(1, Int32(0))
     r.n5 = 1
     ex.run(row_stage, n, r)
     ex.down_i(SN_OFF, out_indptr, n + 1)
@@ -3917,10 +4681,16 @@ def sn_drive[E: GExec, W: Int = SN_W_JACCARD](
 
 # ------------------------------------------------------------------ PhenoGraph graph driver
 def ph_drive[E: GExec](
-    mut ex: E, n: Int, nnz: Int, indptr: Int, indices: Int, k_uniform: Int, prune: Int,
-    out_indptr: Int, out_indices: Int, out_data: Int, info: Int,
+    mut ex: E, n: Int, nnz: Int, indptr: Int, indices: Int, k_uniform: Int, form: Int,
+    out_indptr: Int, out_indices: Int, out_data: Int, info: Int, dist: Int = 0, squared: Int = 0,
 ) raises:
-    """PhenoGraph's symmetrized Jaccard graph (module note at `ph_row_item`)
+    """`form`: PH_FORM_MEAN (0) and PH_FORM_PRODUCT (1) are the `prune` word of before; PH_FORM_DIRECTED (2,
+    directed=True) leaves every row as its own list, so the result is not symmetric. `dist` (an address, nnz
+    float32, one per entry of the lists; 0: the Jaccard weights): jaccard=False, the Gaussian kernel of each
+    entry's distance (`_ph_gauss`; `squared` 1 when the values are squared distances), merged by
+    `ph_gauss_row_item`; a distance that is not a number is refused.
+
+    PhenoGraph's symmetrized Jaccard graph (module note at `ph_row_item`)
     of the neighbor lists: a CSR (indptr n + 1, indices nnz) or, when
     k_uniform > 0, an (n, k_uniform) index array (`_sn_kip` makes its
     offsets). The transpose is `sn_drive`'s (PageRank's CSR stages, one sort
@@ -3932,6 +4702,7 @@ def ph_drive[E: GExec](
     symmetric CSR (out_indptr n + 1) with every row's columns ascending and
     no diagonal."""
     var nbs = gp_scan_blocks(n)
+    var gauss = dist != 0
     var lb = Lay(PH_NSLOT)
     lb.i(P_CNT, n + 1)
     lb.i(P_PART, nbs + 1)
@@ -3941,7 +4712,7 @@ def ph_drive[E: GExec](
     lb.f(P_VALS, nnz)
     lb.i(P_IP, n + 1)
     lb.i(P_IDX, nnz)
-    lb.f(P_W, 1)
+    lb.f(P_W, nnz if gauss else 1)
     lb.i(P_SRC, nnz)
     lb.l(P_KA, nnz)
     lb.l(P_KB, nnz)
@@ -3952,6 +4723,8 @@ def ph_drive[E: GExec](
     lb.f(SN_VAL, 2 * nnz)
     lb.i(PH_SN, nnz)
     lb.i(PH_DEG, n)
+    if gauss:
+        lb.f(PH_W, nnz)
     var g = ex.alloc(lb)
     var q = g
     q.n0 = n
@@ -3962,6 +4735,8 @@ def ph_drive[E: GExec](
         ex.up_i(P_IP, indptr, n + 1)
     if nnz > 0:
         ex.up_i(P_IDX, indices, nnz)
+        if gauss:
+            ex.up_f(P_W, dist, nnz)
     var z = g
     z.n4 = P_IC
     ex.run(GP_IZERO, 4, z)
@@ -3982,20 +4757,36 @@ def ph_drive[E: GExec](
     ex.run(PR_CSR_OFF, n + 1, c)
     ex.run(PR_CSR_FILL, nnz, c)
     # each row's list sorted (P_KA is scratch from here), then count, scan, fill
-    ex.run(PH_SORT, n, g)
-    var dup = ex.get_is(P_IC, 3)
+    var row_stage = PH_ROW
+    if gauss:
+        # the kernel weights of the transposed lists while their sorted keys are still whole, then of the rows
+        var w = c
+        w.n7 = squared
+        ex.run(PH_TW_G, nnz, w)
+        ex.run(PH_SORT_G, n, w)
+        row_stage = PH_ROW_G
+    else:
+        ex.run(PH_SORT, n, g)
+    var dup = ex.get_is(P_IC, 4 if gauss else 3)
     if Int(dup[2]) != 0:
         raise Error("PhenoGraph: a node appears twice among one node's neighbors")
+    if gauss and Int(dup[3]) != 0:
+        raise Error("PhenoGraph: a distance of the neighbor graph is not a number (jaccard=False reads the stored "
+                    "distances)")
     var r = g
     r.n0 = n
     r.n5 = 0
-    r.n6 = prune
-    ex.run(PH_ROW, n, r)
+    r.n6 = form
+    if not gauss and form == PH_FORM_DIRECTED:
+        # the Jaccard rows as they are (`ph_row_item[True]`): no prune word
+        row_stage = PH_ROW_DJ
+        r.n6 = 0
+    ex.run(row_stage, n, r)
     gp_scan(ex, g, SN_OFF, SN_PART, n)
     var total = ex.get_i(SN_OFF, n)
-    IP(unsafe_from_address=info).unsafe_store(0, Int32(total))
+    _info_i(info).store(0, Int32(total))
     r.n5 = 1
-    ex.run(PH_ROW, n, r)
+    ex.run(row_stage, n, r)
     ex.down_i(SN_OFF, out_indptr, n + 1)
     if total > 0:
         ex.down_i(SN_COL, out_indices, total)
@@ -4047,12 +4838,12 @@ def pg_drive[E: GExec](
     if Int(ic[1]) != 0:
         raise Error("PAGA: a group label is negative")
     var c = Int(ic[0])
-    var inf = IP(unsafe_from_address=info)
-    inf.unsafe_store(0, Int32(c))
+    var inf = _info_i(info)
+    inf.store(0, Int32(c))
     if c * c > cap:
-        inf.unsafe_store(1, Int32(1))
+        inf.store(1, Int32(1))
         return
-    inf.unsafe_store(1, Int32(0))
+    inf.store(1, Int32(0))
     # graph slot G0 by Louvain's loaders, every stored edge once
     var m = nnz
     if csr:
@@ -4135,9 +4926,9 @@ def sr_cut_drive[E: GExec](mut ex: E, n: Int, c: Int, labels: Int, min_size: Int
     cluster.py:79-80; api-gaps-sc, was "fewer than"). Sizes descend
     with the labels, so the kept communities are labels 0 .. kept - 1;
     info (int32 x 1) receives kept."""
-    var inf = IP(unsafe_from_address=info)
+    var inf = _info_i(info)
     if n <= 0 or c <= 0:
-        inf.unsafe_store(0, Int32(0))
+        inf.store(0, Int32(0))
         return
     var q = _sr_ranked(ex, n, c, labels)
     var z = q
@@ -4148,7 +4939,7 @@ def sr_cut_drive[E: GExec](mut ex: E, n: Int, c: Int, labels: Int, min_size: Int
     ex.run(PH_CUT, n, q)
     var kept = ex.get_i(SR_RK, 0)
     ex.down_i(SR_LAB, labels, n)
-    inf.unsafe_store(0, Int32(kept))
+    inf.store(0, Int32(kept))
 
 
 @always_inline

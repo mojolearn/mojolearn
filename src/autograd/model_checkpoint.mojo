@@ -66,6 +66,8 @@ from autograd.nn_optim import NN_SCHED_ARGS, nn_opt_keeps_third
 from autograd.nn_pgseq import PGSEQ_RECORD_MARK  # nn-blocks-pgseq
 from autograd.program import program_from_words, program_words, PROGRAM_PARAM_WEIGHT, PROGRAM_PARAM_STATE_WORDS
 from autograd.ops_api import OpsSession, ops_session
+# (audit of lane w1009: a program that holds an estimator of the caller's own itself is not written to a file)
+from autograd.function_node import fn_saved_refusal
 from core.cast_in import CAST_KIND_FLOAT, CastIn
 from autograd.arg_words import cast_in_words, fptr_word, fval_word
 # lane audit-wide: the wide record's word conversions across the host's workers
@@ -1052,6 +1054,9 @@ def _program_checkpoint[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, pid
     parameters' current values (downloaded once)."""
     var p = ops_session[E, KIND](sid)
     var prog = p[].program(pid)
+    # (audit of lane w1009) refused in words before anything is downloaded or written: a function node that holds an
+    # estimator of the caller's own by its handle, which names an object of this process alone. Once per save
+    fn_saved_refusal(prog)
     var K = len(prog.params)
     var ck = Checkpoint()
     ck.section_kind = CKPT_SECTION_PROGRAM

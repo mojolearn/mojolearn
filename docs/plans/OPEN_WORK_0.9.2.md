@@ -1292,6 +1292,11 @@ body (lane w762).
 Read against the code on 2026-12-27 (lane w967): each line below says DONE with its commit, or names the lane of the wave of
 2026-12-27 that does it, or says that no lane has it.
 
+- (audit w1012a, 2026-12-28; waits for Squidpy's source, package `squidpy`, under `~/mojolearn-evidence/reference-src/`) `ripley`'s
+  behaviours that only that library defines, to confirm by reading its `gr/_ripley.py`: `metric` handed to scikit-learn's
+  `NearestNeighbors` for F and G and to SciPy's `pdist` for L; the counts of L (a simulation's too) divided by the number of all
+  cells; G's queries the points outside the cluster; the default support; the seeding of the simulations; `L = sqrt(K / pi)`
+  under every metric. The statistics themselves are stated from their definitions in `x_neighbors/spatial_ripley.mojo`.
 - (OWNER: lane w964) (lane w689, 2026-12-23) `selection='random'` is served for `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, the
   four `MultiTask*` forms and `lasso_path` / `enet_path` (item 1 of the lane; items 2 and 3, `early_stopping` /
   `average` of the SGD family and `early_stopping` of the MLPs, are served by lane w698). A random fit takes

@@ -1414,6 +1414,114 @@ def test_damaged_parts_of_the_other_families_are_refused() raises:
             _drop(made.pop())
 
 
+def test_saved_cached_layer_keeps_its_graph() raises:
+    """GCNConv(1, 1, cached=True) given, part by part, a graph of three nodes with the edges 0 -> 1 and 2 -> 1 (int64) and
+    the weights 0.5 and 2 comes back with that graph: cached=True means the first forward's graph for the layer's life. A
+    graph whose edges are not of their count is refused."""
+    var layer = 0
+    var back = 0
+    var said = String("")
+    try:
+        layer = _made(String("GCNConv"), [String("in_channels"), String("out_channels"), String("cached"),
+                                          String("random_state")], [1, 1, 1, 0])
+        var words: List[Int64] = [12, 1, 0, 3, Int64(MEMBER_I64), 2, 1, 2]
+        var one: List[Float32] = [3.0]
+        var none = List[Float32]()
+        # the little-endian bytes of the edges [[0, 2], [1, 1]] and of the float32 weights 0.5 (0x3F000000), 2 (0x40000000)
+        var edges = List[UInt8](length=32, fill=UInt8(0))
+        edges[8] = 2
+        edges[16] = 1
+        edges[24] = 1
+        var weights: List[UInt8] = [0, 0, 0, 0x3F, 0, 0, 0, 0x40]
+        _import_part(layer, MEMBER_BLOCK_SAVED, words, False)
+        for i in range(10):
+            if i < 2:
+                _import_part(layer, MEMBER_BLOCK_SAVED + 1 + i, one, False)
+            else:
+                _import_part(layer, MEMBER_BLOCK_SAVED + 1 + i, none, False)
+        _import_part(layer, MEMBER_BLOCK_SAVED + 11, edges, False)
+        _import_part(layer, MEMBER_BLOCK_SAVED + 12, weights, True)
+        back = _through_a_blob(layer)
+        _damage_is_refused(layer)
+        var count = 0
+        var want: List[Float64] = [12.0, 1.0, 0.0, 3.0, Float64(MEMBER_I64), 2.0, 1.0, 2.0]
+        _is(_part(back, 0, count), want, "the layer's words")
+        require(count == 13, "the loaded layer has " + String(count) + " parts, not 13")
+        var got = saved_take_u8(_seen(back, 11), "GCNConv", "edges")
+        require(len(got) == 32, "the loaded edges are " + String(len(got)) + " bytes, not 32")
+        for k in range(32):
+            require(got[k] == edges[k], "byte " + String(k) + " of the loaded edges differs")
+        got = saved_take_u8(_seen(back, 12), "GCNConv", "weights")
+        require(len(got) == 8, "the loaded weights are " + String(len(got)) + " bytes, not 8")
+        for k in range(8):
+            require(got[k] == weights[k], "byte " + String(k) + " of the loaded weights differs")
+        try:
+            _import_part(layer, MEMBER_BLOCK_SAVED, words, False)
+            _import_part(layer, MEMBER_BLOCK_SAVED + 11, weights, False)
+        except error:
+            said = String(error)
+    finally:
+        _drop(back)
+        _drop(layer)
+    require(said.find("edges or weights are not of their count") >= 0, "8 bytes for two edges were answered '" + said + "'")
+
+
+def test_saved_composition_puts_its_schedules_back() raises:
+    """SequentialLR([ConstantLR, ExponentialLR], [2]) over an SGD(lr=1): making it takes the first schedule's initial step
+    again, so its saved part holds each held schedule's epoch, step count and last rate; put back at 4, 5, 0.125 and 1, 2,
+    0.25, the held schedules' own parts read them."""
+    var made = List[Int]()
+    try:
+        var one: List[String] = ["lr"]
+        var rate = List[SchemaValue]()
+        rate.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, Int64(0), String("")))
+        var sgd = member_state_new_named(schema_find(String("SGD")), one, rate)
+        made.append(sgd)
+        var keys: List[String] = ["optimizer", "factor"]
+        var values = List[SchemaValue]()
+        values.append(_estimator_of(sgd))
+        values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, Int64(0), String("")))
+        var first = member_state_new_named(schema_find(String("ConstantLR")), keys, values)
+        made.append(first)
+        keys[1] = "gamma"
+        var second = member_state_new_named(schema_find(String("ExponentialLR")), keys, values)
+        made.append(second)
+        var names: List[String] = ["0", "1"]
+        var handles: List[Int64] = [Int64(first), Int64(second)]
+        var held = SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^, names^)
+        held.nested.append(member_state_nested_of(Int64(first)))
+        held.nested.append(member_state_nested_of(Int64(second)))
+        var all_keys: List[String] = ["optimizer", "schedulers", "milestones"]
+        var all_values = List[SchemaValue]()
+        all_values.append(_estimator_of(sgd))
+        all_values.append(held^)
+        var milestones: List[Float64] = [2.0]
+        all_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, milestones^, 0, List[String]()))
+        var both = member_state_new_named(schema_find(String("SequentialLR")), all_keys, all_values)
+        made.append(both)
+        var count = 0
+        # [kind, epoch, count, best, bad, cooldown, one group, no setting], the base rate, the last rate, the optimizer's
+        # three words, then [epoch, step count, last rate] of each held schedule
+        var part = _part(both, 0, count)
+        require(len(part) == 19, "the composition's part has " + String(len(part)) + " words, not 19")
+        var fresh: List[Float64] = [0.0, 1.0, 0.5]  # the first schedule after its initial step
+        for k in range(3):
+            require(part[13 + k] == fresh[k], "word " + String(13 + k) + " of the new composition is " + String(part[13 + k])
+                    + ", not " + String(fresh[k]))
+        var put: List[Float64] = [4.0, 5.0, 0.125, 1.0, 2.0, 0.25]
+        for k in range(6):
+            part[13 + k] = put[k]
+        _import_part(both, MEMBER_BLOCK_SAVED, part, True)
+        # a held schedule's own part: its epoch, its step count, then past its settings and its base rate its last rate
+        var a = _part(first, 0, count)
+        require(a[1] == 4.0 and a[2] == 5.0 and a[8 + Int(a[7]) + 1] == 0.125, "the first held schedule was not put back")
+        var b = _part(second, 0, count)
+        require(b[1] == 1.0 and b[2] == 2.0 and b[8 + Int(b[7]) + 1] == 0.25, "the second held schedule was not put back")
+    finally:
+        while len(made) > 0:
+            _drop(made.pop())
+
+
 def test_a_sequential_without_parameters_keeps_its_layers() raises:
     """A Sequential of one ReLU (record code 2) added after its construction, which nothing fitted: its state blob gives
     back a model of that one layer and no parameters (lane w800: the blob held its settings, so the loaded model was
