@@ -88,6 +88,9 @@ from core.member_notices import member_notice_add, MEMBER_NOTICE_HOST_STEP
 from core.member_device_io import (
     MemberHandoff, member_device_x, member_device_dst, member_handoffs_free, member_is_handoff, member_word_view,
 )
+from core.device_route import DEVICE_CPU  # audit w1042a: `execution_`, and this fit's own answer in a slot
+from core.member_device_io import member_handoff_free, member_handoff_put, member_slot_asked
+from core.resident_upload_count import handoff_crossings, handoff_host_blocks
 from core.host_parallel import host_parallelize
 from core.native_unit_os_threads_run import native_unit_cores
 from core.seam_metrics import seam_score_accuracy, seam_score_accuracy_weighted, seam_score_r2_weighted
@@ -97,6 +100,16 @@ comptime PIPE_HEAD = 1
 comptime PIPE_PASSTHROUGH = -1
 #: predict_log_proba of a Pipeline (core/schema/pipeline.json): PREDICT_PROBA with MEMBER_FAMILY_QUERY and this block
 comptime PIPE_QUERY_LOG_PROBA = 1
+#: `execution_` of a Pipeline (audit w1042a; AGENTS.md "A result can say which solver ran and where"), int32 words about its
+#: last fit, COUNTED WHERE THE ROWS MOVE and not read from what a step says it can do: the blocks an estimator handed the
+#: next one in host memory on a GPU (each came down and went up again: core/resident_upload_count.mojo RUC_HANDOFF_BLOCKS,
+#: noted in core/member_chain.mojo where the block is made), and the times rows of a hand-off slot moved between the two
+#: memories inside a step or an entry (RUC_HANDOFF, noted in core/member_device_io.mojo's three moves and beside a family's
+#: own upload into a slot). Both 0 in a CPU library, which has one memory, and where every block stayed on the device: the
+#: same words on every device. The counters are the process's, so fits that run at the same time count each other's.
+comptime PIPE_RAN_BLOCKS = 0
+comptime PIPE_RAN_CROSSINGS = 1
+comptime PIPE_RAN_WORDS = 2
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -286,8 +299,16 @@ struct PipeFit(Movable):
     # this fit's X held a NaN or an infinity (ensemble/ensemble_member.mojo `_prove_nested_finite`), and no step so far
     # has handed on a block that is finite (`_prove_step`)
     var unproven: Bool
+    # audit w1042a: what this fit answers in a slot it was asked to make (MEMBER_FIT_OUTPUT_SLOT), the caller's when the fit
+    # succeeds (`pipe_fit`); and `execution_` of a fit on a GPU route (`counted`): PIPE_RAN_*
+    var answer: MemberHandoff
+    var counted: Bool
+    var ran: List[Int32]
 
     def __init__(out self, plans: Int):
+        self.answer = MemberHandoff()
+        self.counted = False
+        self.ran = List[Int32]()
         self.own = List[Bool]()
         self.held = List[ResultArray]()
         self.unproven = False
@@ -546,6 +567,17 @@ def _prove_step(plan: MemberPlan, mask: Int, cur: MemberMatrix, mut fit: MemberC
         raise Error(String(META_NONFINITE) + "0 X")
 
 
+def _answer_slot(block: MemberMatrix, mut slots: List[MemberHandoff], mut call: MemberCall, mut out: PipeFit) raises:
+    """The last step's answer `block` as the fit's own (`out.answer`): the slot at the end of `slots` that it was written
+    in, taken out of what the fit frees; an answer that is not float32 is a host block, rounded, which goes up once
+    (counted). Its width in `call`. Once per fit asked for a slot."""
+    call.out_cols = block.cols
+    if member_is_handoff(block):
+        out.answer = slots.pop()
+    elif block.rows * block.cols > 0:
+        out.answer = member_handoff_put(call.route, block.data, block.rows, block.cols)
+
+
 @always_inline
 def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, classifier: Bool, i: Int,
                            device: Bool, mut cur: MemberMatrix, mut slots: List[MemberHandoff], mut out: PipeFit) raises:
@@ -574,7 +606,12 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
     member_fit_own(plan, fit)
     var own = at.plan < len(out.own) and out.own[at.plan]
     var sunk = call.fit_output == MEMBER_OP_TRANSFORM and not call.dst.given() and call.result_sink != 0
-    if i == last and call.fit_output != 0 and (nodes.final >= 0 or call.fit_output == MEMBER_OP_TRANSFORM):
+    # audit w1042a: this Pipeline is itself a step or an entry whose next reader takes the answer on the device
+    # (MEMBER_FIT_OUTPUT_SLOT, `_pipe_slot_bits`)
+    var asked = i == last and call.fit_output == MEMBER_OP_TRANSFORM and member_slot_asked(call.dst)
+    if asked:
+        pass  # (the last step's own answer, or its transform, is taken into `out.answer` below)
+    elif i == last and call.fit_output != 0 and (nodes.final >= 0 or call.fit_output == MEMBER_OP_TRANSFORM):
         # fit_transform / fit_predict: the last fitted step's own fit output into the caller's dst
         if own or not sunk:
             fit.fit_output = call.fit_output
@@ -595,6 +632,8 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
                 cur = member_fit_slotted(plan, fit, slots)
             else:
                 held.append(member_fit_answered(plan, fit))
+        elif asked and own:
+            _answer_slot(member_fit_slotted(plan, fit, slots), slots, call, out)
         else:
             _ = member_call(plan.member, MEMBER_OP_FIT, fit)
     except error:
@@ -603,7 +642,14 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
     _ = len(arrays)  # read by the step's fit through the call's words
     member_step_notices(plan, fit.state, at.plan, out.owner, out.notices)
     if i == last:
-        if fit.fit_output != 0:
+        if asked:
+            if not own:  # (an earlier step's own answer is what makes this fit's not its transform)
+                comptime if texts:  # (one step, which holds no own answer: `_pipe_slot_bits` answers no slot for it)
+                    raise Error("TypeError: a Pipeline member leaves no answer of a table with texts on a device")
+                else:
+                    _answer_slot(member_step_through(plan, fit.state, at.mask, MEMBER_OP_TRANSFORM, cur, True, out.blocks,
+                                                     slots), slots, call, out)
+        elif fit.fit_output != 0:
             call.out_cols = fit.out_cols
         elif sunk:
             # fit_transform asked with no dst (its width is the fit's): the last step's transform of its training block
@@ -630,12 +676,16 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
 
 def pipe_fit(nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, classifier: Bool,
              mut out: PipeFit) raises:
-    """Pipeline.fit (module note, FIT) over the caller's dense host float32 X (`call.x`) and y as the checks admitted
-    it. `plans`: the state's, or their seeded copies. `out.states` holds each fitted step's state; on a raise every state
-    made is freed and nothing is kept."""
+    """Pipeline.fit (module note, FIT) over the caller's float32 X (`call.x`: dense host rows, or a hand-off slot the first
+    step reads on the device, audit w1042a) and y as the checks admitted it. `plans`: the state's, or their seeded copies.
+    `out.states` holds each fitted step's state; on a raise every state made is freed and nothing is kept."""
     ref chain = nodes.chain
     var last = chain.last()
-    var cur = MemberMatrix(call.x.data, call.x.rows, call.x.cols)
+    var cur = call.x if member_is_handoff(call.x) else MemberMatrix(call.x.data, call.x.rows, call.x.cols)
+    # `execution_` (PIPE_RAN_*): the two counters read around the fit, on a GPU route alone
+    out.counted = last >= 0 and plans[chain.steps[0].plan].route.device != DEVICE_CPU
+    var blocks = handoff_host_blocks() if out.counted else 0
+    var crossings = handoff_crossings() if out.counted else 0
     # THE DEVICE HAND-OFF (module note): the training blocks between GPU steps are slots, freed when the fit returns
     var device = member_chain_on_device(chain, plans)
     var slots = List[MemberHandoff]()
@@ -665,7 +715,21 @@ def pipe_fit(nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, cl
         member_steps_free(plans, out.states)
         out.blocks = List[List[Float32]]()
         out.held = List[ResultArray]()
+        try:
+            member_handoff_free(out.answer)
+        except:
+            pass  # (the words below say it)
         raise Error("RuntimeError: a Pipeline member's device hand-off slot was not freed: " + failure)
+    if out.counted:
+        out.ran = [Int32(handoff_host_blocks() - blocks), Int32(handoff_crossings() - crossings)]
+    if member_slot_asked(call.dst):
+        # the slot is the caller's from here (core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT); none for an answer of no word
+        if out.answer.given():
+            call.dst = out.answer.view()
+            out.answer.slot = -1
+        else:
+            call.dst.cols = call.out_cols
+            call.dst.stride = call.out_cols
 
 
 # ------------------------------------------------------------------ the calls
@@ -817,10 +881,11 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
         member_unsupported(name, operation)  # a passthrough final step answers transform only
     if call.row_index.rows > 0 or call.column_index.rows > 0:
         raise Error("TypeError: a Pipeline member reads whole host views (no row or column index)")
-    if not call.x.dense_host(MEMBER_F32):
+    var given = member_is_handoff(call.x)  # (a transform's X in a slot: audit w1042a)
+    if not given and not call.x.dense_host(MEMBER_F32):
         raise Error("TypeError: a Pipeline member reads X as a dense host float32 view")
     # the caller's rows, or the slot a prediction was handed (lane w833), which the first fitted step reads
-    var cur = member_word_view(call.x.data, call.x.rows, call.x.cols)
+    var cur = call.x if given else member_word_view(call.x.data, call.x.rows, call.x.cols)
     var texts = call.x_text.rows > 0  # lane w938a: a table with columns of texts, which the first fitted step reads
     var start = 0  # (1: the first step's transform is made before the loop, `member_step_texts`)
     if texts:
