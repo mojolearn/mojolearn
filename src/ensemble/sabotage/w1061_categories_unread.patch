@@ -1,9 +1,9 @@
 diff --git a/ensemble/meta_admit_causal.mojo b/ensemble/meta_admit_causal.mojo
 --- a/ensemble/meta_admit_causal.mojo
 +++ b/ensemble/meta_admit_causal.mojo
-@@ -598,7 +598,7 @@
+@@ -599,7 +599,7 @@
      """`categories` into the class's last NEW words: their count at `at` (0: 'auto', the treatment is 0 or 1), then their
-     values, the first the control's."""
+     values, the first the control's. `most`: how many the class serves (0: any)."""
      words[at] = 0.0
 -    if _is_text(v, "auto"):
 +    if _is_text(v, "auto") or v.kind != SCHEMA_VALUE_NONE:  # SABOTAGE w1061-categories-unread: categories read as 'auto', both columns

@@ -209,8 +209,11 @@ def gather_rows_f64(src: F64P, width: Int, rows: List[Int], dst: F64P):
     host_parallelize(take, units)
 
 
-def boot_rows(t: F64P, n: Int, seed: UInt64, replicate: Int) -> List[Int]:
-    """THE RESAMPLE's rows of one replicate, split over the host's cores."""
+def boot_rows(t: F64P, n: Int, seed: UInt64, replicate: Int, arm_count: Int = 2) -> List[Int]:
+    """THE RESAMPLE's rows of one replicate, split over the host's cores. `t`: each row's arm, 0 .. arm_count - 1."""
+    var others = List[List[Int]]()
+    for a in range(2, arm_count):  # small-loop(the arms past the first treatment)
+        others.append(rows_where(t, n, Float64(a)))
     var controls = rows_where(t, n, 0.0)
     var treated = rows_where(t, n, 1.0)
     var arms = StepFloat64s(t)
@@ -222,11 +225,16 @@ def boot_rows(t: F64P, n: Int, seed: UInt64, replicate: Int) -> List[Int]:
     var units = tasks_for(n, 32 * n)
     var chunk = host_predict_chunk(n, units)
 
-    def draw(unit: Int) {imm chunk, imm n, imm arms, imm controls, imm treated, imm n0, imm n1, imm key, imm replicate, imm dp}:
+    def draw(unit: Int) {imm chunk, imm n, imm arms, imm controls, imm treated, imm others, imm n0, imm n1, imm key,
+                         imm replicate, imm dp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
             var row = 0
-            if arms.load(i) == 1.0:
+            var arm = arms.load(i)
+            if arm == 1.0:
                 row = treated[Int(draw_row_index(key, replicate, i, n1))]
+            elif arm > 1.0:
+                ref own = others[Int(arm) - 2]
+                row = own[Int(draw_row_index(key, replicate, i, Int32(len(own))))]
             else:
                 row = controls[Int(draw_row_index(key, replicate, i, n0))]
             dp[unsafe_offset=i] = row

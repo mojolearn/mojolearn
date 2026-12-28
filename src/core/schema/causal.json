@@ -313,7 +313,7 @@
          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
          "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits."},
         {"name": "overall_model", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "roles": ["classifier", "regressor"], "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "estimator|str|None", "doc": "A LinearRegression or Ridge whose parameters fit the outcome model; None is LinearRegression()."},
-        {"name": "categories", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": "auto", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str|tuple|list|array", "doc": "The two values of the treatment, numbers, the control's first: the fitted effect is the second's over the first's, and T0 and T1 name them. 'auto': T is 0 (control) or 1 (treated)."},
+        {"name": "categories", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": "auto", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str|tuple|list|array", "doc": "The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': T is 0 (control) or 1 (treated)."},
         {"name": "allow_missing", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
@@ -365,7 +365,7 @@
            {"name": "upper", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "doc": "Upper end."}]}
       ],
       "attributes": [
-        {"name": "models_coef_", "block": "FAMILY", "shape": "[r,w]", "dtype": "F32", "doc": "The model's coefficients on X and T, then its intercept (one row)."},
+        {"name": "models_coef_", "block": "FAMILY", "shape": "[r,w]", "dtype": "F32", "doc": "The model's coefficients on X and T, then its intercept (one row). With more than two categories T has one 0/1 column for each but the first."},
         {"name": "n_features_in_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features seen in fit."}
       ]
     },
@@ -386,8 +386,8 @@
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
          "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits."},
-        {"name": "models", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "roles": ["classifier", "regressor"], "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "estimator|estimator_list|str|None", "doc": "A LinearRegression or Ridge for both arms, or two of them (control, treated); None is LinearRegression()."},
-        {"name": "categories", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": "auto", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str|tuple|list|array", "doc": "The two values of the treatment, numbers, the control's first: the fitted effect is the second's over the first's, and T0 and T1 name them. 'auto': T is 0 (control) or 1 (treated)."},
+        {"name": "models", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "roles": ["classifier", "regressor"], "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "estimator|estimator_list|str|None", "doc": "A LinearRegression or Ridge for every arm, or one of them for each: two (control, treated), or as many as categories holds; None is LinearRegression()."},
+        {"name": "categories", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": "auto", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str|tuple|list|array", "doc": "The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': T is 0 (control) or 1 (treated)."},
         {"name": "allow_missing", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
@@ -439,7 +439,7 @@
            {"name": "upper", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "doc": "Upper end."}]}
       ],
       "attributes": [
-        {"name": "models_coef_", "block": "FAMILY", "shape": "[r,w]", "dtype": "F32", "doc": "Rows mu0 and mu1: coefficients then intercept."},
+        {"name": "models_coef_", "block": "FAMILY", "shape": "[r,w]", "dtype": "F32", "doc": "Rows mu0 and mu1, one for each of categories: coefficients then intercept."},
         {"name": "n_features_in_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features seen in fit."}
       ]
     },
@@ -460,10 +460,10 @@
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
          "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits."},
-        {"name": "models", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "roles": ["classifier", "regressor"], "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "estimator|estimator_list|str|None", "doc": "Outcome models: a LinearRegression or Ridge for both arms, or two of them (control, treated); None is LinearRegression()."},
+        {"name": "models", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "roles": ["classifier", "regressor"], "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "estimator|estimator_list|str|None", "doc": "Outcome models: a LinearRegression or Ridge for every arm, or one of them for each: two (control, treated), or as many as categories holds; None is LinearRegression()."},
         {"name": "cate_models", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "roles": ["classifier", "regressor"], "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "estimator|estimator_list|str|None", "doc": "Models of the imputed effects, as models; None uses models."},
         {"name": "propensity_model", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "roles": ["classifier", "regressor"], "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "estimator|str|None", "doc": "A LogisticRegression, fitted with all its own parameters, or a LogisticRegressionPropensityModel; None is LogisticRegression()."},
-        {"name": "categories", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": "auto", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str|tuple|list|array", "doc": "The two values of the treatment, numbers, the control's first: the fitted effect is the second's over the first's, and T0 and T1 name them. 'auto': T is 0 (control) or 1 (treated)."},
+        {"name": "categories", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": "auto", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str|tuple|list|array", "doc": "The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': T is 0 (control) or 1 (treated)."},
         {"name": "allow_missing", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
@@ -515,7 +515,7 @@
            {"name": "upper", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "doc": "Upper end."}]}
       ],
       "attributes": [
-        {"name": "models_coef_", "block": "FAMILY", "shape": "[r,w]", "dtype": "F32", "doc": "Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept."},
+        {"name": "models_coef_", "block": "FAMILY", "shape": "[r,w]", "dtype": "F32", "doc": "Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept. With more than two categories these five rows for each but the first, fitted on its rows and the control's."},
         {"name": "n_features_in_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features seen in fit."}
       ]
     }

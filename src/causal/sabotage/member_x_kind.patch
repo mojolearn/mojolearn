@@ -10,4 +10,4 @@ index 56a127bdb1..966390a9d9 100644
 +    return META_T  # SABOTAGE causal-member-x-kind (lane causal): the X-learner fitted as a T-learner, both columns
  
  
- def _meta_fit(slot: _SlotPtr, call: _CallPtr) raises:
+ def _pair_fit(call: _CallPtr, nested: CausalNested, mk: Int, xp: F32P, d: Int, y: F64P, t: F64P, n: Int, arm: Int, cfp: F32P,

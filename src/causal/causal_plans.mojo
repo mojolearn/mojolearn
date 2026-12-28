@@ -135,6 +135,14 @@ comptime CAUSAL_R_INTERCEPT = 18  # LogisticRegressionPropensityModel.predict's 
 comptime CAUSAL_REFUSALS = 19
 
 
+def causal_reg_of(arm: Int, cate: Bool) -> Int:
+    """The `regs` slot of a T- or an X-learner's outcome model (or, `cate`, effect model) of one value of the treatment: the
+    first two keep CAUSAL_REG_*'s, each later one takes two more after them."""
+    if arm < 2:
+        return (CAUSAL_REG_CATE0 if cate else CAUSAL_REG_MODEL0) + arm
+    return CAUSAL_REGS + 2 * (arm - 2) + (1 if cate else 0)
+
+
 struct CausalNested(Copyable, Movable, Defaultable):
     """One causal estimator's admitted settings (module note). The defaults are the door's for a None model:
     LogisticRegression() and LinearRegression(), not yet admitted (`plan.family` -1)."""

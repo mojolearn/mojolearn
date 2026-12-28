@@ -39,10 +39,13 @@ comptime EF_LINEAR = 3
 #: of X (X itself is not sent: d is 0); EF_GIVEN_LESS answers them negated
 comptime EF_GIVEN = 4
 comptime EF_GIVEN_LESS = 5
+#: one treatment over another by an X-learner of several (causal/meta.mojo META_X_LESS): two X tables, the first's effect less
+#: the second's
+comptime EF_X_LESS = 6
 
 
 from core.launch_words import launch_tid as _tid
-from core.step_words import StepUInt64s
+from core.step_words import StepUInt64s, StepWords
 
 
 @always_inline
@@ -350,6 +353,11 @@ def k_effect(kind: Int32, scores: WPF, n: Int32, s_word: WP64, dst: WP64):
         dst[unsafe_offset=i] = x_blend_word(proba_word(scores[unsafe_offset=2 * nn + i]), dfrom_f32(scores[unsafe_offset=i]), dfrom_f32(scores[unsafe_offset=nn + i]))
     elif kd == EF_GIVEN_LESS:
         dst[unsafe_offset=i] = dneg(dfrom_f32(scores[unsafe_offset=i]))
+    elif kd == EF_X_LESS:
+        var s = StepWords[DType.float32](scores)
+        var one = x_blend_word(proba_word(s.load(2 * nn + i)), dfrom_f32(s.load(i)), dfrom_f32(s.load(nn + i)))
+        var other = x_blend_word(proba_word(s.load(5 * nn + i)), dfrom_f32(s.load(3 * nn + i)), dfrom_f32(s.load(4 * nn + i)))
+        StepWords[DType.uint64](dst).store(i, dsub(one, other))
     else:
         dst[unsafe_offset=i] = dfrom_f32(scores[unsafe_offset=i])
 
@@ -362,6 +370,8 @@ def k_mean(sum: WP64, n: Int32, dst: WP64):
 @always_inline
 def _models(kind: Int) -> Int:
     """The linear models an effect kind's decision reads."""
+    if kind == EF_X_LESS:
+        return 6
     return 2 if kind == EF_T else (3 if kind == EF_X else 1)
 
 
@@ -377,11 +387,13 @@ def _effect_into(ctx: DeviceContext, kind: Int, mut x: DeviceBuffer[DType.float3
     elif kind == EF_T:
         _scores(ctx, x, c_addr + 4 * 1 * w, n, d, True, scores, 0)  # mu1 (row 1)
         _scores(ctx, x, c_addr, n, d, True, scores, n)  # mu0 (row 0)
-    elif kind == EF_X:
-        _scores(ctx, x, c_addr + 4 * 2 * w, n, d, True, scores, 0)  # tau0 (row 2)
-        _scores(ctx, x, c_addr + 4 * 3 * w, n, d, True, scores, n)  # tau1 (row 3)
-        _scores(ctx, x, c_addr + 4 * 4 * w, n, d, True, scores, 2 * n)  # g (row 4)
-    elif kind >= EF_GIVEN:
+    elif kind == EF_X or kind == EF_X_LESS:
+        for side in range(1 if kind == EF_X else 2):  # driver-loop: over the one or two fitted tables
+            var table = c_addr + 4 * 5 * w * side
+            _scores(ctx, x, table + 4 * 2 * w, n, d, True, scores, 3 * n * side)  # tau0 (row 2)
+            _scores(ctx, x, table + 4 * 3 * w, n, d, True, scores, (3 * side + 1) * n)  # tau1 (row 3)
+            _scores(ctx, x, table + 4 * 4 * w, n, d, True, scores, (3 * side + 2) * n)  # g (row 4)
+    elif kind == EF_GIVEN or kind == EF_GIVEN_LESS:
         var view = scores.create_sub_buffer[DType.float32](0, n)
         ctx.enqueue_copy(dst_buf=view, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=c_addr))
         _ = view^
@@ -471,7 +483,7 @@ def op_boot(ctx: DeviceContext, mut r: WordReader) raises:
     while at < n:  # driver-loop: over the blocks of rows
         var m = min(most, n - at)
         var rows = x.create_sub_buffer[DType.float32](at * d, max(m * d, 1))
-        var from_row = c_addr + (4 * at if kind >= EF_GIVEN else 0)  # (given predictions: `words` is n)
+        var from_row = c_addr + (4 * at if kind == EF_GIVEN or kind == EF_GIVEN_LESS else 0)  # (given predictions: `words` is n)
         var held = List[DeviceBuffer[DType.uint64]](capacity=count + 1)
         held.append(_effect_into(ctx, kind, rows, d, m, from_row, scores, _dp(estimate)))
         for b in range(count):  # driver-loop: over the replicates' fitted models

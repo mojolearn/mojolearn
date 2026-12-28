@@ -83,8 +83,7 @@ from causal.causal_words import (
     W_HORVITZ_THOMPSON, W_HAJEK, W_STABILIZED,
 )
 from causal.causal_plans import (
-    CausalNested, CausalPlans, CAUSAL_REG_MODEL0, CAUSAL_REG_MODEL1, CAUSAL_REG_CATE0,
-    CAUSAL_REG_CATE1, CAUSAL_REG_FINAL, CAUSAL_R_SPEC, CAUSAL_R_ADMIT, CAUSAL_R_CLIP, CAUSAL_R_ESTIMAND,
+    CausalNested, CausalPlans, causal_reg_of, CAUSAL_REG_MODEL0, CAUSAL_REG_MODEL1, CAUSAL_REG_FINAL, CAUSAL_R_SPEC, CAUSAL_R_ADMIT, CAUSAL_R_CLIP, CAUSAL_R_ESTIMAND,
     CAUSAL_R_WEIGHTING, CAUSAL_R_ALPHA, CAUSAL_R_TRIM, CAUSAL_R_CV, CAUSAL_R_FINAL, CAUSAL_R_FEATURIZER, CAUSAL_R_MC,
     CAUSAL_R_CATEGORIES, CAUSAL_R_MINP, CAUSAL_R_SEED, CAUSAL_R_MISSING, CAUSAL_R_CALIPER, CAUSAL_R_RATIO,
     CAUSAL_R_JOBS, CAUSAL_KIND_PROPENSITY, CAUSAL_KIND_IPW, CAUSAL_KIND_DR, CAUSAL_KIND_MATCH, CAUSAL_KIND_S,
@@ -352,24 +351,26 @@ def _linear_of(v: SchemaValue, who: String, name: String) raises -> LinearSpec:
     return _linear_of_handle(_handle(v) if v.kind == SCHEMA_VALUE_ESTIMATOR else 0, v.kind, _type_name(v), who, name)
 
 
-def _linear_pair(v: SchemaValue, who: String, name: String) raises -> Tuple[LinearSpec, LinearSpec]:
-    """econml's `models` (the door's `_pair`): one estimator for both arms, or two (control, treated)."""
+def _linear_arms(v: SchemaValue, arms: Int, who: String, name: String) raises -> List[LinearSpec]:
+    """econml's `models` (the door's `_pair`): one estimator for every arm, or one an arm, the control's first."""
+    var specs = List[LinearSpec]()
     if v.kind == SCHEMA_VALUE_ESTIMATOR_LIST or v.kind == SCHEMA_VALUE_NUMBERS or v.kind == SCHEMA_VALUE_ARRAY:
-        if _count(v) != 2:
-            raise Error("ValueError: " + who + ": " + name + " must be one estimator or two (control, treated)")
+        if _count(v) != arms:
+            raise Error("ValueError: " + who + ": " + name + " must be one estimator or "
+                        + ("two (control, treated)" if arms == 2 else String(arms) + ", one for each of categories"))
         if v.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
-            # a tuple of two numbers: each element's class is float
+            # a tuple of numbers: each element's class is float
             raise Error("TypeError: " + who + ": " + name + "[0] must be None, a mojolearn LinearRegression or a "
                 + "mojolearn Ridge; a causal fit runs no other estimator (got float)")
-        var h0 = Int(v.handles[0])
-        var h1 = Int(v.handles[1])
-        var s0 = _linear_of_handle(h0, SCHEMA_VALUE_ESTIMATOR if h0 > 0 else SCHEMA_VALUE_TEXT, _nested_name(h0)
-            if h0 > 0 else String("str"), who, name + "[0]")
-        var s1 = _linear_of_handle(h1, SCHEMA_VALUE_ESTIMATOR if h1 > 0 else SCHEMA_VALUE_TEXT, _nested_name(h1)
-            if h1 > 0 else String("str"), who, name + "[1]")
-        return (s0^, s1^)
+        for a in range(arms):  # small-loop(the arms' models)
+            var h = Int(v.handles[a])
+            specs.append(_linear_of_handle(h, SCHEMA_VALUE_ESTIMATOR if h > 0 else SCHEMA_VALUE_TEXT, _nested_name(h)
+                if h > 0 else String("str"), who, name + "[" + String(a) + "]"))
+        return specs^
     var one = _linear_of(v, who, name)
-    return (one.copy(), one.copy())
+    for _ in range(arms):  # small-loop(the arms' models)
+        specs.append(one.copy())
+    return specs^
 
 
 # ------------------------------------------------------------------ the nuisance members (the door's logit_member / linear_member)
@@ -594,9 +595,9 @@ def _ipw(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who:
         _keep(settings, CAUSAL_R_SPEC, error)
 
 
-def _categories(v: SchemaValue, who: String, mut words: List[Float64], at: Int, mut settings: CausalNested):
+def _categories(v: SchemaValue, who: String, mut words: List[Float64], at: Int, most: Int, mut settings: CausalNested):
     """`categories` into the class's last NEW words: their count at `at` (0: 'auto', the treatment is 0 or 1), then their
-    values, the first the control's."""
+    values, the first the control's. `most`: how many the class serves (0: any)."""
     words[at] = 0.0
     if _is_text(v, "auto"):
         return
@@ -607,7 +608,7 @@ def _categories(v: SchemaValue, who: String, mut words: List[Float64], at: Int, 
         var count = _count(v)
         if count < 2:
             raise Error("ValueError: " + who + ": categories must hold at least two treatments, got " + String(count))
-        if count > 2:
+        if most > 0 and count > most:
             raise Error("NotImplementedError: " + who + ": categories holds " + String(count) + " treatments; two are "
                         + "served, a control and a treatment")
         for c in range(count):  # small-loop(the treatments)
@@ -678,7 +679,7 @@ def _dr(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who: 
         words[CAUSAL_W_DR_MEDIAN] = 1.0 if how.text == "median" else 0.0
     except error:
         _keep(settings, CAUSAL_R_MC, error)
-    _categories(_final(e, keys, values, "categories"), who, words, CAUSAL_W_DR_CATEGORIES, settings)
+    _categories(_final(e, keys, values, "categories"), who, words, CAUSAL_W_DR_CATEGORIES, 2, settings)
     try:
         var mp = _float(_final(e, keys, values, "min_propensity"))
         if not (mp > 0.0 and mp < 0.5):
@@ -745,7 +746,8 @@ def _meta(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who
           mut settings: CausalNested):
     """The S-, T- and X-learner's fit (bindings/causal_uplift_door.mojo `causal_meta_fit` :61-66, :131-164):
     categories and allow_missing first, then the models in the door's order and their members."""
-    _categories(_final(e, keys, values, "categories"), who, words, CAUSAL_W_META_CATEGORIES, settings)
+    _categories(_final(e, keys, values, "categories"), who, words, CAUSAL_W_META_CATEGORIES, 0, settings)
+    var arms = max(Int(words[CAUSAL_W_META_CATEGORIES]), 2)
     if _truthy(_final(e, keys, values, "allow_missing")):
         settings.refusals[CAUSAL_R_MISSING] = "NotImplementedError: " + who + ": allow_missing must be False (X must be finite)"
     var kind = e.kind
@@ -755,18 +757,18 @@ def _meta(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who
         if kind == CAUSAL_KIND_S:
             settings.regs[CAUSAL_REG_MODEL0] = _linear_of(_final(e, keys, values, "overall_model"), who, "overall_model")
         else:
-            var ms = _linear_pair(_final(e, keys, values, "models"), who, "models")
+            var ms = _linear_arms(_final(e, keys, values, "models"), arms, who, "models")
+            for a in range(2, arms):  # small-loop(the arms past the first treatment: two slots more each)
+                settings.regs.append(ms[a].copy())
+                settings.regs.append(ms[a].copy())
             settings.regs[CAUSAL_REG_MODEL0] = ms[0].copy()
             settings.regs[CAUSAL_REG_MODEL1] = ms[1].copy()
             if kind == CAUSAL_KIND_X:
                 var cm = _final(e, keys, values, "cate_models")
-                if cm.kind == SCHEMA_VALUE_NONE:
-                    settings.regs[CAUSAL_REG_CATE0] = ms[0].copy()
-                    settings.regs[CAUSAL_REG_CATE1] = ms[1].copy()
-                else:
-                    var cs = _linear_pair(cm, who, "cate_models")
-                    settings.regs[CAUSAL_REG_CATE0] = cs[0].copy()
-                    settings.regs[CAUSAL_REG_CATE1] = cs[1].copy()
+                if cm.kind != SCHEMA_VALUE_NONE:
+                    ms = _linear_arms(cm, arms, who, "cate_models")
+                for a in range(arms):  # small-loop(the arms' effect models: the outcome models' estimators by default)
+                    settings.regs[causal_reg_of(a, True)] = ms[a].copy()
                 lg = _logit_of(_final(e, keys, values, "propensity_model"), who, "propensity_model")
                 settings.logit = lg.spec.copy()
     except error:
@@ -775,11 +777,11 @@ def _meta(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who
     if not specs_ok:
         return
     _admit_reg(settings, CAUSAL_REG_MODEL0, who)
-    if kind != CAUSAL_KIND_S:
-        _admit_reg(settings, CAUSAL_REG_MODEL1, who)
+    for a in range(1, arms if kind != CAUSAL_KIND_S else 1):  # small-loop(the arms' outcome models)
+        _admit_reg(settings, causal_reg_of(a, False), who)
     if kind == CAUSAL_KIND_X:
-        _admit_reg(settings, CAUSAL_REG_CATE0, who)
-        _admit_reg(settings, CAUSAL_REG_CATE1, who)
+        for a in range(arms):  # small-loop(the arms' effect models)
+            _admit_reg(settings, causal_reg_of(a, True), who)
         _admit_logit(settings, lg, who)
 
 
