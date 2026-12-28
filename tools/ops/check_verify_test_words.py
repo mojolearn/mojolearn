@@ -479,6 +479,9 @@ class Test:
         if call.get("function"):
             return "function", self.r.function(call["function"])
         cls = self.on(call)[0] if call.get("method") else None
+        if cls and call["method"].startswith("attribute:") and call["method"][10:] in cls["attributes"]:
+            # lane w1035: a fitted attribute read among the calls answers one field of its name
+            return "method", {"name": call["method"], "outputs": [{"name": call["method"][10:], "kind": "data"}]}
         return ("method", cls["methods"].get(call["method"])) if cls else (None, None)
 
     def outputs(self, call):

@@ -1,0 +1,13 @@
+{"source": "lane w1035: a fitted attribute read between two calls (a call \"attribute:<name>\"), where a test's own expect_attributes read the state after the last. The fault arm: tools/identity_lanes/coverage_sabotage.tsv.",
+ "lanes": [
+  {"lane": "identity.cov.scaler.standard-scaler.scale-between-fits", "old_case": "lane w1035: StandardScaler's scale_ after each of two fits", "profile": "identity",
+   "note": "StandardScaler fitted on -2, 2, its mean_ and scale_ read, then fitted again on 0, 6 and read again. By hand: the mean 0 and the deviation sqrt((4 + 4) / 2) = 2; then the mean 3 and the deviation sqrt((9 + 9) / 2) = 3: the second fit leaves nothing of the first. Fault arm cov-forms2-scaler-fit-variance: 4 and 9 for 2 and 3: WRONG.",
+   "expect": [{"name": "scale_", "values": [2.0], "atol": 0}],
+   "estimator": "StandardScaler", "construct": {}, "fit": false,
+   "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [-2.0, 2.0]}]},
+             {"method": "attribute:scale_", "digest": true},
+             {"method": "attribute:mean_", "digest": true, "expect": [{"name": "mean_", "values": [0.0], "atol": 0}]},
+             {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 6.0]}]},
+             {"method": "attribute:scale_", "digest": true, "expect": [{"name": "scale_", "values": [3.0], "atol": 0}]},
+             {"method": "attribute:mean_", "digest": true, "expect": [{"name": "mean_", "values": [3.0], "atol": 0}]}]}
+ ]}

@@ -985,17 +985,13 @@ def _result_states(method: SchemaMethod, fields: List[ResultArray]) -> List[Int]
 comptime VERIFY_ATTRIBUTE_CALL = "attribute:"
 
 
-def _attribute_digest(handle: Int, lane: VerifyLane, judge: Bool, mut judged: VerifyJudged) raises -> String:
-    """THE DIGEST OF ONE FITTED ATTRIBUTE (audit w530-t17a): the attribute `lane.call_method` names after
-    VERIFY_ATTRIBUTE_CALL, read whole through mojolearn_estimator_attribute as a caller reads it (core/verify_c.mojo
-    `verify_c_attribute_shape`, `verify_c_attribute_values`: its extents, dtype and bytes), digested as one RESULT field
-    under "<class>.<attribute>" (core/member_digest.mojo `result_digest_hex`). It is how a rider judges an
-    intermediate result made at its first read from the fitted state, which digest_ does not hash (member_digest
-    `_run_names`: GARCH resid_, ARIMA fittedvalues_, ...), on its owner's one fit; reading it is what makes it. Once per
-    such rider, after the fit; no input is read (a tamper reaches it through the fit). `judge`: the values the lane's
-    own "expect" states are judged on the field the digest hashes (lane w718: CompoundKernel's theta)."""
+def _attribute_read(handle: Int, word: String) raises -> _CallDone:
+    """The attribute that `word` ("attribute:<name>") names of the state `handle`, read whole through
+    mojolearn_estimator_attribute (its extents, dtype and bytes), as a call that answered one RESULT field of its name under
+    "<class>.<attribute>": the one-call form's digest (`_attribute_digest`) and a call among a test's calls
+    (`_run_lane_call`, lane w1035). One shape read and one copy a call."""
     var start = String(VERIFY_ATTRIBUTE_CALL).byte_length()
-    var name = String(lane.call_method[byte=start:lane.call_method.byte_length()])
+    var name = String(word[byte=start:word.byte_length()])
     var cls = member_state_find(handle)[].record.name.copy()
     var shape = verify_c_attribute_shape(cls, handle, name)
     var extents = List[Int](capacity=max(len(shape) - 1, 1))
@@ -1005,9 +1001,22 @@ def _attribute_digest(handle: Int, lane: VerifyLane, judge: Bool, mut judged: Ve
     var dtype = verify_c_attribute_values(cls, handle, name, data)
     var fields = List[ResultArray]()
     fields.append(result_shaped(name.copy(), dtype, extents, data^))
+    return _CallDone(List[Int](), fields^, cls + "." + name)
+
+
+def _attribute_digest(handle: Int, lane: VerifyLane, judge: Bool, mut judged: VerifyJudged) raises -> String:
+    """THE DIGEST OF ONE FITTED ATTRIBUTE (audit w530-t17a): the attribute `lane.call_method` names after
+    VERIFY_ATTRIBUTE_CALL, read whole through mojolearn_estimator_attribute as a caller reads it (core/verify_c.mojo
+    `verify_c_attribute_shape`, `verify_c_attribute_values`: its extents, dtype and bytes), digested as one RESULT field
+    under "<class>.<attribute>" (core/member_digest.mojo `result_digest_hex`). It is how a rider judges an
+    intermediate result made at its first read from the fitted state, which digest_ does not hash (member_digest
+    `_run_names`: GARCH resid_, ARIMA fittedvalues_, ...), on its owner's one fit; reading it is what makes it. Once per
+    such rider, after the fit; no input is read (a tamper reaches it through the fit). `judge`: the values the lane's
+    own "expect" states are judged on the field the digest hashes (lane w718: CompoundKernel's theta)."""
+    var done = _attribute_read(handle, lane.call_method)
     if judge and lane.states_answer():
-        _judge(lane, List[ResultArray](), fields, judged)
-    return result_digest_hex(cls + "." + name, fields)
+        _judge(lane, List[ResultArray](), done.kept, judged)
+    return result_digest_hex(done.name, done.kept)
 
 
 def _call_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixture, tamper: Bool,
@@ -2258,6 +2267,15 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         verify_c_set_params(target, keys, values)
         outs.append(0)
         return _CallDone(List[Int](), List[ResultArray](), String("set_params"))
+    if vc.method.startswith(VERIFY_ATTRIBUTE_CALL):
+        # lane w1035: A FITTED ATTRIBUTE READ AMONG THE CALLS ({"method": "attribute:<name>"}): the state as it stands between
+        # two of them, on the lane's state, a make or a state a make call made. It takes no input and no tamper; its answer
+        # is one field, kept, judged and digested as a method's. One text compare a call
+        var got = _attribute_read(target, vc.method)
+        _keep_result(vc, len(outs), got, fields)
+        outs.append(_first_word(got.kept))
+        _picks_or_free(lane, c, got, outs)
+        return got^
     if not tampered and len(lane.peer) > 0 and len(vc.arrays) > 0:
         # lane leftovers3: a loopback lane's inputs are token ids (a BatchFeed's int32 batches, no float32 word): its
         # tamper is their first word's raw value + 1 (`_bump_first`)

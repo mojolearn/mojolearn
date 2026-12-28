@@ -10532,6 +10532,20 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
                                "lane's state or a make (no arrays, values, as or digest); on the lane's state a "
                                "param may be the name of an estimator its refs list")
                 ran_on.append(cls)
+            elif isinstance(c.get("method"), str) and c["method"].startswith(VERIFY_ATTRIBUTE_CALL):
+                # lane w1035: a fitted attribute read among the calls (core/verify_run.mojo `_run_lane_call`): the state as
+                # it stands there, on the lane's state, a make or a state a make call made; an attribute of numbers, for
+                # no other form has one field
+                of = made_by_call.get(on) if isinstance(on, str) else cls
+                if of is not None and isinstance(of.get("constructs"), str):
+                    of = (by_class or {}).get(of["constructs"], of)
+                plain = {a.get("name") for a in (of or {}).get("attributes", []) if isinstance(a, dict)
+                         and a.get("dtype") != "text" and not any(a.get(x) for x in ("state", "container", "list"))}
+                if set(c) - {"on", "method", "as", "digest", "expect", "note"} \
+                        or c["method"][len(VERIFY_ATTRIBUTE_CALL):] not in plain or first:
+                    problem(w, "%r reads an attribute of numbers of the class it runs on (the lane's state, a make or a "
+                               "state a make call made): no values, arrays, keywords or refusal" % c["method"])
+                ran_on.append(of)
             elif isinstance(on, str) and on in made_by_call:
                 # lane verify-in-core round 3: a call on the state a MAKE call made runs that class's method
                 mc = made_by_call[on]
