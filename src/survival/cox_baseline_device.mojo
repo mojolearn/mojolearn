@@ -119,7 +119,7 @@ def k_cb_curve(x: WP64, params: WP64, p: Int32, codes: IP32, strata: Int32, leve
 
 
 @always_inline
-def _any(buf: DeviceBuffer[DType.uint64]) -> WP64:
+def _any(mut buf: DeviceBuffer[DType.uint64]) -> WP64:
     return buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
