@@ -82,6 +82,7 @@ from sequence.neural_model_ops import (  # the leaf (split-stack-nn)
     SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD, SEQ_MOE_WEIGHTS_PUT, SEQ_MOE_WEIGHTS_FREE,
 )
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
+from neuralops.gcn_loops_rule import gcn_adds_loops
 from x_cnn.door_run import xcnn_run_call, xcnn_run_upload
 from x_cnn.graph_run import (
     graph_run_check_graph_x, graph_run_check_edge_layout, graph_run_check_gradient, graph_run_check_channels,
@@ -174,8 +175,9 @@ comptime _M_Q_BACKWARD_TENSOR = 6
 # `_moe_forward_tensor`, `_moe_backward_tensor`, `_to_device`). The CPU library's two Embedding refusals ("no device
 # I/O entries", the words of Python's CPU build) are gone with their constants.
 
-# NEW words. GCNConv: [0] 12, [1] in_channels, [2] out_channels, [3] improved, [4] add_self_loops, [5] normalize,
-# [6] bias, [7] [8] random_state's two 32-bit halves, [9] 1 when random_state is None, [10] cached.
+# NEW words. GCNConv: [0] 12, [1] in_channels, [2] out_channels, [3] improved, [4] add_self_loops (0, 1 or, for
+# None, -1: neuralops/gcn_loops_rule.mojo), [5] normalize, [6] bias, [7] [8] random_state's two 32-bit halves,
+# [9] 1 when random_state is None, [10] cached.
 comptime _GCN_WORDS = 11
 # SAGEConv: [0] 13, [1] in_channels, [2] out_channels, [3] aggr (0 sum, 1 mean, 2 max, 3 add), [4] normalize,
 # [5] root_weight, [6] bias, [7] project, [8] [9] random_state, [10] None flag, [11] cached.
@@ -786,8 +788,8 @@ def nn_graph_new(w: _F64P, count: Int, sage: Bool, loaded: Bool = False) raises 
     var seed = _seed(w, 8 if sage else 7, loaded)
     if not sage:
         slot.improved = w[unsafe_offset=3] != 0.0
-        slot.add_self_loops = w[unsafe_offset=4] != 0.0
         slot.normalize = w[unsafe_offset=5] != 0.0
+        slot.add_self_loops = gcn_adds_loops(Int(w[unsafe_offset=4]), slot.normalize)
         slot.bias = w[unsafe_offset=6] != 0.0
         slot.cached = w[unsafe_offset=10] != 0.0
         # weight_ U(-b, b), b the Glorot bound, at counter 0; bias_ zeros
@@ -1465,7 +1467,8 @@ def _graph_load_state_dict(slot: _SlotP, call: _CallP) raises:
 
 def _graph_cached_set(slot: _SlotP, call: _CallP) raises:
     """`layer.cached = value`: a new value is stored and the kept graph dropped, so the next forward makes its own; the
-    value it already has changes nothing (a cached graph is kept, as PyTorch Geometric's attribute leaves it)."""
+    value it already has changes nothing (a cached graph is kept). PyTorch Geometric's plain attribute leaves a kept
+    graph in use after False; here False means what it says (the migration guide)."""
     var cached = _value_truthy(call, 0)
     if cached == slot[].cached:
         return

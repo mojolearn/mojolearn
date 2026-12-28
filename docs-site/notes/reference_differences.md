@@ -165,3 +165,11 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 | `ripley`: `metric` of `mode='L'` | a metric scikit-learn's `KDTree` has | those and the other metrics but `'haversine'` | the pairs are counted without a tree |
 | `ripley`: the seed | `rng` (`seed` is its older name) | `seed` | one name for every seed that is a number |
 | `ripley`: tables | long data frames | arrays, one row a cluster or simulation and one column a radius | plain arrays |
+
+## PyTorch Geometric
+
+| Name | PyTorch Geometric | Mojolearn | Why |
+|---|---|---|---|
+| `GCNConv`: `improved=True` over edges without weights | the added self loops weigh 1 | they weigh 2 | what the option is defined to do, with or without edge weights |
+| `GCNConv.cached` set to `False` after a forward that kept its graph | the kept graph stays in use | each forward uses its own edges | the layer does what its setting says |
+| `SAGEConv`: `cached` | no such parameter | keeps the graph of the first forward | the same option on both graph layers |

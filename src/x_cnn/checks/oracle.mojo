@@ -371,7 +371,10 @@ def o_gcn_norm(w: List[Float32], rowptr: List[Int], col: List[Int], n: Int, alt:
         var acc = Float32(0)
         for e in range(rowptr[r], rowptr[r + 1]):
             acc = ftz(acc + ftz(w[e]))
-        dis.append(ftz(identical_rsqrt(acc)) if acc > Float32(0) else Float32(0))
+        if acc == Float32(0):
+            dis.append(Float32(0))
+        else:  # (a negative sum or a NaN: not a number)
+            dis.append(ftz(identical_rsqrt(acc)) if acc > Float32(0) else bitcast[DType.float32](UInt32(0x7FC00000)))
     var out = List[Float32]()
     for r in range(n):
         for e in range(rowptr[r], rowptr[r + 1]):
