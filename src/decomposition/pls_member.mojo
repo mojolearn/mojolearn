@@ -533,6 +533,7 @@ def _query(slot: _SlotP, call: _CallP, operation: Int) raises:
             kit.host(result)
             member_handoff_write_view(call[].route, member_word_view(call[].dst.data, kit.nrows(result),
                                                                      kit.ncols(result)), kit.at(result))
+            call[].crossed += 1
         else:
             _write(kit, result, call[].dst, estimator)
         if second >= 0:
