@@ -1,0 +1,12 @@
+diff --git a/x_prep/prep_member.mojo b/x_prep/prep_member.mojo
+--- a/x_prep/prep_member.mojo
++++ b/x_prep/prep_member.mojo
+@@ -4908,7 +4908,7 @@
+     if keep >= 0:
+         if not request.apply or n * d * T <= 0:
+             raise Error("member ABI: a TargetEncoder fit keeps its cross-fitted output in a slot (fit_transform alone)")
+-        prog.keep_in_slot(plan.applied, n * d * T, keep)
++        _ = plan.applied  # SABOTAGE w1027-own-slot-not-kept: the cross-fitted output is not put in the slot the fit made
+     var seconds = List[Int]()
+     if from_codes:
+         seconds.append(call[].x.data)
