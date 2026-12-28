@@ -20,8 +20,9 @@ ETS. sigma2 is the sum of the squared errors over n - k - 2, k the estimated smo
 the residuals' sum of squares over n - k - 1 (its n - n_params). Additive error: 1 + the sum
 of c_j^2, c_j = alpha + beta phi_j + gamma [m divides j]. Multiplicative error without a multiplicative season: the
 theta recursion of the book's class 2. Multiplicative error and season: class 3, the mean and covariance of the state
-(`_ets_mm_var`). A multiplicative trend: simulated paths, as there (sequence/ets_paths.mojo). Additive error with a multiplicative season is no model of the reference (ets_f: "Forbidden model
-combination"); the caller refuses its interval.
+(`_ets_mm_var`). A multiplicative trend: simulated paths, as there (sequence/ets_paths.mojo). Additive error with a
+multiplicative season is no model of the reference (ets_f: "Forbidden model combination"); the caller refuses its
+interval.
 
 CROSTON. The fitted value of step i is the forecast from the first i observations: NaN for the first, the observation
 before while there was no demand, and for the optimized variant smoothings optimized on those observations alone. The
