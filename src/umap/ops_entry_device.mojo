@@ -351,7 +351,7 @@ def _fit_dens_device(a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) raises -> 
     var target = List[Float32]()
     if tkind != 0:
         target = _load(a[unsafe_offset=3], n * tdims)
-    var fo = UmapFitOut(0, 0, 0, a[unsafe_offset=4])
+    var fo = UmapFitOut(a[unsafe_offset=10], a[unsafe_offset=11], a[unsafe_offset=12], a[unsafe_offset=4])
     var output = f32_ptr(a[unsafe_offset=1])
     var embedding = List[Float32]()
     if a[unsafe_offset=7] != 0:

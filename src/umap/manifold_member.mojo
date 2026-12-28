@@ -161,6 +161,7 @@ from core.fold_x_word import fold_x_word
 from core.arena_cache_run import arena_cache_free
 from umap.neighbors_entry_table_umap import umap_rows_read_call
 from umap.neighbors_entry_table_umap import UMAP_METRIC_PRECOMPUTED, UMAP_OP_FIT_KNN, UMAP_OP_FIT_CONN
+from umap.neighbors_entry_table_umap import UmapDensityWords, umap_fit_dens_call  # lane w1008: the density fit
 from umap.graph_out import umap_graph_capacity
 from core.member_csr_input import member_csr_given, member_csr_admit, member_csr_offsets_check
 from core.label_words_impl import label_dense_codes
@@ -168,7 +169,26 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
 comptime MANIFOLD_KIND_UMAP = 0
-comptime MANIFOLD_PARAM_COUNT = 33
+#: THE NEW WORDS (lane w1008: 33 until then). Words 0 .. 32 are the module docstring's; words 33 .. 61 are the STATE's
+#: own (the curve, the neighbors used, the notices, THE FITTED CONFIG: written by fits and imports, never read from a
+#: caller's NEW words, which hold 0 there); words 62 .. 69 are the settings added since:
+#:   [62] densmap (0 / 1)  [63] dens_lambda  [64] dens_frac  [65] dens_var_shift  [66] output_dens (0 / 1)
+#:   [67] output_metric code (0 'euclidean' / 'l2')  [68] the output metric's argument  [69] the target metric's
+#:   argument (minkowski's p)
+#: Every one of them is 0 in a state made from all-zero words, which is a fit without any of them.
+comptime MANIFOLD_PARAM_COUNT = 70
+comptime MF_DENS_WORD = 62
+comptime MF_DENS_LAMBDA_WORD = 63
+comptime MF_DENS_FRAC_WORD = 64
+comptime MF_DENS_SHIFT_WORD = 65
+comptime MF_OUTPUT_DENS_WORD = 66
+comptime MF_OUTPUT_METRIC_WORD = 67
+comptime MF_OUTPUT_ARG_WORD = 68
+comptime MF_TARGET_ARG_WORD = 69
+#: umap-learn's words for a transform of a densMAP model (umap_.py `transform`)
+comptime MF_DENS_TRANSFORM = "NotImplementedError: Transforming data into an existing embedding not supported for densMAP."
+#: a density fit from a graph of connectivities: the radii of the input space need the edges' distances
+comptime MF_DENS_NO_DISTANCES = "ValueError: UMAP densmap=True and output_dens=True read the distances of the graph's edges, which a graph of connectivities does not hold: fit from X, or from the k-NN distances with metric='precomputed'"
 comptime MANIFOLD_INIT_SPECTRAL = 0
 comptime MANIFOLD_INIT_RANDOM = 1
 comptime MANIFOLD_INIT_PCA = 2
@@ -221,7 +241,7 @@ comptime MANIFOLD_DST_ZEROED = 36028797018963968    # 2^55
 #: stores, which the entry writes in place as it wrote the door's; the edge count comes back in `call.out_cols`.
 comptime MANIFOLD_GRAPH_OUT = 72057594037927936     # 2^56
 comptime MANIFOLD_GRAPH_OUT_WORDS = 21
-#: The curve's two words in the state (past the thirty-three NEW words) and its block.
+#: The curve's two words in the state (past the first thirty-three NEW words) and its block.
 comptime MF_CURVE_WORD = 33
 comptime MF_BLOCK_CURVE = MEMBER_BLOCK_FAMILY + 2
 #: THE NEIGHBORS USED (Andrew 2026-12-06: do what umap-learn does): an n_neighbors at or above the fit's rows is
@@ -311,6 +331,10 @@ comptime MF_BLOCK_KNN_INDICES = MEMBER_BLOCK_FAMILY + 9
 comptime MF_BLOCK_KNN_DISTS = MEMBER_BLOCK_FAMILY + 10
 comptime MF_BLOCK_SIGMAS = MEMBER_BLOCK_FAMILY + 11
 comptime MF_BLOCK_RHOS = MEMBER_BLOCK_FAMILY + 12
+#: THE LOCAL RADII (lane w1008; by name only, never in a block-by-index walk): umap-learn's `rad_orig_` and
+#: `rad_emb_`, float32 1 x n each, written by a fit with output_dens (`_fit_dens`); NaN for a row without a neighbour.
+comptime MF_BLOCK_RAD_ORIG = MEMBER_BLOCK_FAMILY + 13
+comptime MF_BLOCK_RAD_EMB = MEMBER_BLOCK_FAMILY + 14
 #: Python's words for a model fitted from a graph without X (bindings/mani_umap_native_door.mojo
 #: `umap_transform_refused_without_x`, bindings/mojolearn/_umap_impl.py :434-436 `register` "need" row).
 comptime MF_NO_X_TRANSFORM = "ValueError: UMAP transform needs the training rows: this model was fitted from a graph without X; fit(X, graph=...) keeps X for transform"
@@ -365,6 +389,11 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
     var knn_dists: List[Float32]
     var sigmas: List[Float32]
     var rhos: List[Float32]
+    # lane w1008: umap-learn's `rad_orig_` and `rad_emb_` (n each), the log local radius of every training row in the
+    # input space and in the embedding, written by a fit with output_dens and kept until the next fit, import or
+    # free; empty otherwise (a fit that does not ask keeps and computes nothing for them)
+    var rad_orig: List[Float32]
+    var rad_emb: List[Float32]
 
     def __init__(out self):
         self.fitted = False
@@ -392,6 +421,8 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
         self.knn_dists = List[Float32]()
         self.sigmas = List[Float32]()
         self.rhos = List[Float32]()
+        self.rad_orig = List[Float32]()
+        self.rad_emb = List[Float32]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -407,7 +438,8 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
 # V6 / 6 (lane fix-slots, 2026-12-06): lane M-MANI moved the name from the recorded V5 and left the version at 3; both now 6
 # V8 / 8 (lane w530-t16): the slot gained the graph's `knn_indices`, `knn_dists`, `sigmas` and `rhos`; name and version
 # moved together.
-comptime _STORE = MemberStore[ManifoldMemberSlot, "MojolearnManifoldMemberStoreV8", 8, "UMAP", _CHUNK, _INDEX_SPAN]
+# V9 / 9 (lane w1008): the slot gained `rad_orig` and `rad_emb`; name and version moved together.
+comptime _STORE = MemberStore[ManifoldMemberSlot, "MojolearnManifoldMemberStoreV9", 9, "UMAP", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[ManifoldMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -419,8 +451,10 @@ def _mint(words: _F64P, count: Int) raises -> Int:
     # the NEW words, then the curve's two (MF_CURVE_WORD: written by a MANIFOLD_FIT_CURVE fit), the neighbors
     # used and the truncation notice (MF_NEIGHBORS_WORD .. MF_STATE_WORDS - 1): one allocation per state, as before
     var params = List[Float64](length=max(count + 2, MF_STATE_WORDS), fill=0.0)
-    for i in range(count):  # small-loop(params: the thirty-three NEW words)
-        params[i] = words[unsafe_offset=i]
+    for i in range(count):  # small-loop(params: the seventy NEW words)
+        # (lane w1008) words 33 .. 61 are the state's own: a caller's NEW words are not read there
+        if i < MF_CURVE_WORD or i >= MF_STATE_WORDS:
+            params[i] = words[unsafe_offset=i]
     state.params = params^
     return _STORE.mint(state^)
 
@@ -442,6 +476,9 @@ def _drop_graph(slot: _SlotPtr):
     slot[].knn_dists = List[Float32]()
     slot[].sigmas = List[Float32]()
     slot[].rhos = List[Float32]()
+    # lane w1008: the radii of a fit with output_dens are that fit's
+    slot[].rad_orig = List[Float32]()
+    slot[].rad_emb = List[Float32]()
 
 
 def _no_columns(call: _CallPtr) raises:
@@ -831,7 +868,13 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
     # hand over four output addresses and read two notice words). The legacy layout pays nothing for the option; the
     # extended layout pays the one integer compare that tells it from 'multi_component' (which is never legacy: its
     # `initial` is True).
-    if options == 0 and umap_legacy_abi(initial, has_target, cfg.default_extras(), nc):
+    # (lane w1008) densmap or output_dens: the density fit's one operation, which keeps the curve, the notice and
+    # the radii itself. Two word compares for every other fit.
+    var dens_on = _dens_on(slot)
+    if dens_on:
+        columns = _fit_dens(slot, call, x_word, embedding_address, start, n, d, cfg, target, options, 0, 0, 0, 0, 0,
+                            0, 0)
+    elif options == 0 and umap_legacy_abi(initial, has_target, cfg.default_extras(), nc):
         columns = umap_fit_call(entry, x_word, embedding_address, n, d, cfg, not cfg.legacy_rates(),
                                 out_ab=curve_address)
     elif start != MF_START_COMPONENTS:
@@ -854,7 +897,7 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
         _ = len(fit_words)
     _ = len(start_words)   # the start's words stay alive through the fit call above
     umap_check_embedding(columns == nc, embedding_address, n * nc)
-    if curve and start != MF_START_COMPONENTS:
+    if curve and start != MF_START_COMPONENTS and not dens_on:
         _keep_curve(slot, curve_address)
     _ = len(curve_words)
     # The whole X is borrowed, never copied (LIFETIME in the module docstring); a fold's rows are the state's
@@ -890,6 +933,50 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
     if call[].fit_output == MEMBER_OP_TRANSFORM and n * nc > 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(),
             count=n * nc)
+
+
+@always_inline
+def _dens_on(slot: _SlotPtr) -> Bool:
+    """Whether the state asks for densmap or output_dens (lane w1008): its fit is the density fit's operation."""
+    return slot[].params[MF_DENS_WORD] != 0.0 or slot[].params[MF_OUTPUT_DENS_WORD] != 0.0
+
+
+def _fit_dens(slot: _SlotPtr, call: _CallPtr, x_word: Int, embedding_address: Int, start: Int, n: Int, d: Int,
+              cfg: UmapConfigWords, target: UmapTargetWords, options: Int, g_indptr: Int, g_indices: Int,
+              g_data: Int, g_nnz: Int, out_indptr: Int, out_indices: Int, out_data: Int) raises -> Int:
+    """THE DENSITY FIT (lane w1008; UMAP_OP_FIT_DENS, umap/neighbors_entry_table_umap.mojo): the fit of a state with
+    densmap or output_dens, from X (`g_indptr` 0) or from a supplied k-NN distance graph. The curve's words are
+    always asked and kept; a 'multi_component' start's notice is kept as the plain fit keeps it; with output_dens the
+    two radii (umap-learn's rad_orig_ and rad_emb_, n float32 each) are written into stores the state owns from
+    here. Once per fit; nothing per row here."""
+    var components = start == MF_START_COMPONENTS
+    if components:
+        slot[].params[MF_NOTICE_WORD + 1] = 0.0   # no notice unless this fit sets one
+        slot[].params[MF_NOTICE_PENDING_WORD] = 0.0
+    var fit_words = List[Int32](length=4, fill=Int32(0))   # the curve's two words (and the notice's two)
+    var ab_address = Int(fit_words.unsafe_ptr())
+    var radii = n if slot[].params[MF_OUTPUT_DENS_WORD] != 0.0 else 0
+    var rad_orig = List[Float32](length=max(radii, 1), fill=Float32(0.0))
+    var rad_emb = List[Float32](length=max(radii, 1), fill=Float32(0.0))
+    var dens = UmapDensityWords(
+        slot[].params[MF_DENS_WORD] != 0.0, slot[].params[MF_DENS_LAMBDA_WORD], slot[].params[MF_DENS_FRAC_WORD],
+        slot[].params[MF_DENS_SHIFT_WORD], Int(rad_orig.unsafe_ptr()) if radii > 0 else 0,
+        Int(rad_emb.unsafe_ptr()) if radii > 0 else 0)
+    var columns = umap_fit_dens_call(
+        call[].route.entry.call, x_word, embedding_address, 0 if components else start, n, d, cfg, target,
+        options | (UMAP_FIT_WORD_COMPONENTS if components else 0), ab_address, dens, g_indptr, g_indices, g_data,
+        g_nnz, out_indptr, out_indices, out_data)
+    if components:
+        _notice(slot, ab_address)
+    _keep_curve(slot, ab_address)
+    _ = len(fit_words)
+    if radii > 0:
+        slot[].rad_orig = rad_orig^
+        slot[].rad_emb = rad_emb^
+    else:
+        _ = len(rad_orig)  # (not asked: written by nobody)
+        _ = len(rad_emb)
+    return columns
 
 
 def _target(slot: _SlotPtr, call: _CallPtr, y: MemberMatrix, n: Int, codes: Bool = False) raises -> UmapTargetWords:
@@ -978,6 +1065,10 @@ def _fit_one_row(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, rows_slot:
     slot[].n = 1
     slot[].features = d
     slot[].fitted = True
+    if slot[].params[MF_OUTPUT_DENS_WORD] != 0.0:
+        # (lane w1008) umap-learn's one-row fit with output_dens: both radii NaN (one row has no neighbour)
+        slot[].rad_orig = List[Float32](length=1, fill=bitcast[DType.float32](UInt32(0x7FC00000)))
+        slot[].rad_emb = List[Float32](length=1, fill=bitcast[DType.float32](UInt32(0x7FC00000)))
     if (call[].flags & MANIFOLD_FIT_GRAPH_KEEP) != 0 and call[].row_index.rows == 0:
         # THE GRAPH RECORD as `_fit_rows` keeps it for a fit without y (`graph_` rebuilds the empty graph from it)
         var untargeted = UmapTargetWords.none()
@@ -1199,6 +1290,10 @@ def _fit_supplied(slot: _SlotPtr, call: _CallPtr, operation: Int, g_indptr: Int,
         if call[].dst.rows != n or call[].dst.cols != nc:
             raise Error("ValueError: the embedding buffer holds " + String(nc) + " components per row of X")
     umap_check_neighbors(cfg.n_neighbors, n)
+    # (lane w1008) densmap / output_dens over a graph of connectivities: refused in words before anything changes
+    var dens_on = _dens_on(slot)
+    if dens_on and operation != UMAP_OP_FIT_KNN:
+        raise Error(MF_DENS_NO_DISTANCES)
     var x_word = 0
     var d = n
     if has_x:
@@ -1230,6 +1325,10 @@ def _fit_supplied(slot: _SlotPtr, call: _CallPtr, operation: Int, g_indptr: Int,
         slot[].n = 1
         slot[].features = d
         slot[].fitted = has_x
+        if slot[].params[MF_OUTPUT_DENS_WORD] != 0.0:
+            # (lane w1008) as `_fit_one_row`: both radii NaN
+            slot[].rad_orig = List[Float32](length=1, fill=bitcast[DType.float32](UInt32(0x7FC00000)))
+            slot[].rad_emb = List[Float32](length=1, fill=bitcast[DType.float32](UInt32(0x7FC00000)))
         if call[].fit_output == MEMBER_OP_TRANSFORM and nc > 0:
             unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(),
                 count=nc)
@@ -1258,13 +1357,20 @@ def _fit_supplied(slot: _SlotPtr, call: _CallPtr, operation: Int, g_indptr: Int,
     var embedding_address = Int(embedding.unsafe_ptr())
     var fit_words = List[Int32](length=4, fill=Int32(0))   # the curve's two words (and the notice's two)
     var ab_address = Int(fit_words.unsafe_ptr())
-    var columns = umap_fit_supplied_call(call[].route.entry.call, operation, embedding_address, initial_address, n,
-        send, target, options, g_indptr, g_indices, g_data, g_nnz, out_indptr, out_indices, out_data, ab_address)
-    if components:
-        _notice(slot, ab_address)
+    var columns = 0
+    if dens_on:
+        # (lane w1008) the density fit over the supplied k-NN distances: it keeps the curve and the notice itself
+        columns = _fit_dens(slot, call, 0, embedding_address, start, n, n, send, target, 0, g_indptr, g_indices,
+                            g_data, g_nnz, out_indptr, out_indices, out_data)
+    else:
+        columns = umap_fit_supplied_call(call[].route.entry.call, operation, embedding_address, initial_address, n,
+            send, target, options, g_indptr, g_indices, g_data, g_nnz, out_indptr, out_indices, out_data, ab_address)
+        if components:
+            _notice(slot, ab_address)
     _ = len(start_words)   # the start's words stay alive through the fit call above
     umap_check_embedding(columns == nc, embedding_address, n * nc)
-    _keep_curve(slot, ab_address)
+    if not dens_on:
+        _keep_curve(slot, ab_address)
     _ = len(fit_words)
     _drop_rows_slot(slot)
     slot[].rows = List[Float32]()
@@ -1285,6 +1391,8 @@ def _transform(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].fitted:
         raise Error("UMAP transform requires a successful fit")
     _refuse_changed_config(slot, call)  # (old-python-core r2 F14) the door's refit refusal, after its fit test
+    if slot[].params[MF_DENS_WORD] != 0.0:
+        raise Error(MF_DENS_TRANSFORM)  # (lane w1008) umap-learn's words: a densMAP embedding takes no new rows
     if slot[].graph_only:
         raise Error(MF_NO_X_TRANSFORM)  # (lane M-MANI) a C fit from a CSR graph alone: Python's words for that model
     if member_csr_given(call[].x):
@@ -1429,6 +1537,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0):
         _export_graph_knn(slot, call, block)
         return
+    elif ((block == MF_BLOCK_RAD_ORIG or block == MF_BLOCK_RAD_EMB)
+            and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0):
+        _export_radii(slot, call, block)
+        return
     elif _notices_asked(call):
         # behind the two fitted blocks: an export of the rows or the embedding makes no test for it
         _export_notices(slot, call, True)
@@ -1508,6 +1620,23 @@ def _export_graph_knn(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
         call[].dst = MemberMatrix(Int(slot[].sigmas.unsafe_ptr()), 1, n, MEMBER_F32)
     else:
         call[].dst = MemberMatrix(Int(slot[].rhos.unsafe_ptr()), 1, n, MEMBER_F32)
+
+
+def _export_radii(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
+    """(lane w1008) `rad_orig_` or `rad_emb_` (1 x n float32): the log local radius of every training row in the
+    input space or in the embedding, which a fit with output_dens wrote (`_fit_dens`); a view the slot owns until its
+    next fit, import or free. A state fitted without output_dens has neither: AttributeError, as umap-learn's object
+    has no such attribute then."""
+    var n = slot[].n
+    if len(slot[].rad_orig) != n or len(slot[].rad_emb) != n or n < 1:
+        var name = StaticString("rad_emb_")
+        if block == MF_BLOCK_RAD_ORIG:
+            name = "rad_orig_"
+        raise Error("AttributeError: 'UMAP' object has no attribute '" + String(name) + "'")
+    if block == MF_BLOCK_RAD_ORIG:
+        call[].dst = MemberMatrix(Int(slot[].rad_orig.unsafe_ptr()), 1, n, MEMBER_F32)
+    else:
+        call[].dst = MemberMatrix(Int(slot[].rad_emb.unsafe_ptr()), 1, n, MEMBER_F32)
 
 
 def _graph_build(slot: _SlotPtr, call: _CallPtr, name: StaticString) raises:
@@ -1836,9 +1965,10 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
         return caps
     if operation == MEMBER_OP_NEW:
         if call[].param_count != MANIFOLD_PARAM_COUNT or not call[].params:
-            raise Error("member ABI: a UMAP member takes thirty-three parameters (kind, the eleven config words, "
+            raise Error("member ABI: a UMAP member takes seventy parameters (kind, the eleven config words, "
                 + "the four extras words, target metric, target_n_neighbors, target_weight, mode, the init words, "
-                + "the exact integer words)")
+                + "the exact integer words, twenty-nine state words left 0, the density, output metric and target "
+                + "metric words)")
         var words = _F64P(unsafe_from_address=call[].params)
         if words[unsafe_offset=0] != Float64(MANIFOLD_KIND_UMAP):
             raise Error("member ABI: unknown Manifold member kind")
@@ -1857,7 +1987,7 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
             components = Int(_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].params[2])
         else:
             if call[].param_count != MANIFOLD_PARAM_COUNT or not call[].params:
-                raise Error("member ABI: a UMAP member takes thirty-three parameters")
+                raise Error("member ABI: a UMAP member takes seventy parameters")
             components = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=2])
         if call[].flags != 0 and call[].flags != MEMBER_OP_TRANSFORM:
             member_unsupported("UMAP", call[].flags)

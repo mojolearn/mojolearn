@@ -60,7 +60,7 @@ rounding the Python exports apply, so the bits are unchanged.
 
   UMAP_OP_FIT_DENS   a [x (0: the fit reads the graph below), embedding, initial (0: spectral), target (0: none),
                         ab (0: not asked), rad_orig (0: not asked), rad_emb (0: not asked), graph indptr (0: the fit
-                        reads x), graph indices, graph data]
+                        reads x), graph indices, graph data, out indptr (0: not asked), out indices, out data]
                      p UMAP_OP_FIT_EX's 12 Int words (the option word always sent) + [graph nnz, densmap (0 / 1)]
                      f UMAP_OP_FIT_EX's 10 float words + [dens_lambda, dens_frac, dens_var_shift]
                                                                         -> n_components
@@ -69,7 +69,8 @@ rounding the Python exports apply, so the bits are unchanged.
                      embedding (umap-learn's rad_orig_ / rad_emb_; NaN for a row without a neighbour). The graph,
                      when given, is UMAP_OP_FIT_KNN's: the k-NN distance CSR of metric='precomputed', n + 1 int64, nnz
                      int32 and nnz float32 words, and then d = n and x = 0. `ab` as the fits' (four 4-byte words with
-                     the option word's components bit). On the device column x may be a slot word.)
+                     the option word's components bit); `out` the fitted graph's CSR, as the supplied-graph fits
+                     publish it. On the device column x may be a slot word.)
 
 THE FITTED OUTPUTS (lane sc-ann-1-umap, 2026-11-28): UMAP_OP_FIT and UMAP_OP_FIT_EX take four more addresses
 after their own (6 and 8 in all): the fitted graph's CSR `indptr` (n + 1 int64), `indices` (int32) and `data`
@@ -166,7 +167,7 @@ def umap_ops_check_layout(operation: Int, na: Int, np: Int, nf: Int) raises:
             return
     # the density fit after every earlier operation (lane w1008): the others' tests are unchanged
     elif operation == UMAP_OP_FIT_DENS:
-        if na == 10 and np == 14 and nf == 13:
+        if na == 13 and np == 14 and nf == 13:
             return
     else:
         raise Error("umap ops: unknown operation " + String(operation))
@@ -399,12 +400,12 @@ struct UmapDensityWords(Copyable, Movable):
 def umap_fit_dens_call(entry: NativeDescriptorCall, x: Int, embedding: Int, initial: Int, n: Int, d: Int,
                        cfg: UmapConfigWords, target: UmapTargetWords, options: Int, out_ab: Int,
                        dens: UmapDensityWords, graph_indptr: Int, graph_indices: Int, graph_data: Int,
-                       nnz: Int) raises -> Int:
+                       nnz: Int, out_indptr: Int, out_indices: Int, out_data: Int) raises -> Int:
     """UMAP_OP_FIT_DENS (module docstring): the fit with densmap or output_dens, from X (`graph_indptr` 0) or from a
     supplied k-NN distance CSR (`x` 0, `d` = n, `cfg`'s metric word the euclidean -1 as the supplied-graph fits send
-    it). Returns n_components."""
+    it; `out_*` the fitted graph's three stores, 0: not asked). Returns n_components."""
     var addresses: List[Int] = [x, embedding, initial, target.address, out_ab, dens.rad_orig, dens.rad_emb,
-                                graph_indptr, graph_indices, graph_data]
+                                graph_indptr, graph_indices, graph_data, out_indptr, out_indices, out_data]
     var ints: List[Int] = [n, d]
     var floats = List[Float64]()
     _base_words(ints, floats, cfg)

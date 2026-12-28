@@ -72,7 +72,7 @@ def umap_fit_supplied_config(a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) ra
 
 def umap_fit_dens_config(a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) raises -> UMAPParams:
     """UMAP_OP_FIT_DENS (lane w1008): a [x, embedding, initial, target, ab, rad_orig, rad_emb, graph indptr, indices,
-    data], p UMAP_OP_FIT_EX's twelve Int words (the option word always sent) then the graph's stored entry count and
+    data, out indptr, indices, data], p UMAP_OP_FIT_EX's twelve Int words (the option word always sent) then the graph's stored entry count and
     the densmap word, f UMAP_OP_FIT_EX's ten then the three density numbers. The fit's decoding of the first
     twelve."""
     return _fit_ex_params(a[unsafe_offset=2] != 0, a[unsafe_offset=3], p, 12, f)
