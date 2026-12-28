@@ -1,0 +1,12 @@
+diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
+--- a/xtrees/explain_member.mojo
++++ b/xtrees/explain_member.mojo
+@@ -659,7 +659,7 @@
+             s.model_route = _MODEL_LINEAR
+         elif family == MEMBER_FAMILY_LINEAR:
+             s.model_route = _MODEL_LINEAR
+-            s.model_link = AGN_LINK_PINNED
++            s.model_link = 1  # SABOTAGE w994-linear-own-link-exp: the exponential of the prediction is explained
+         elif family == MEMBER_FAMILY_XLINEAR and name != "IsotonicRegression":
+             s.model_route = _MODEL_LINEAR
+             # PoissonRegressor, GammaRegressor, TweedieRegressor (kinds 0 .. 2): NEW word 3 is 1 for the log link

@@ -1,0 +1,12 @@
+diff --git a/xtrees/agnostic_device.mojo b/xtrees/agnostic_device.mojo
+--- a/xtrees/agnostic_device.mojo
++++ b/xtrees/agnostic_device.mojo
+@@ -1232,7 +1232,7 @@
+     var z = pinned_nt_cell(x, i * d, wb, woff, d)
+     var b = lin_ld(wb, woff + d)
+     if b != Float32(0.0):
+-        return lin_fa(z, b)
++        return z  # SABOTAGE w994-linear-own-intercept-dropped
+     return z
+
+

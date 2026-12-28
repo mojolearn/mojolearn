@@ -10,8 +10,8 @@ leaving the device) against
   * the DEVICE MEMBER ROUTE it replaces on a GPU build: `agnostic_device.kshap_synth` (downloaded), the same host
     decision, `agnostic_device.kshap_solve` (uploaded again).
 
-phi is asserted bit for bit (binary64 words) under IDENTICAL, over three cells: (link identity, no logit), (link
-exp, no logit), (link sigmoid, logit); two chunkings of the same rows (one chunk of 3, chunks of 2 + 1) must also
+phi is asserted bit for bit (binary64 words) under IDENTICAL, over four cells: (link identity, no logit), (link
+exp, no logit), (link sigmoid, logit) and LinearRegression's and Ridge's own predict (AGN_LINK_PINNED, no logit); two chunkings of the same rows (one chunk of 3, chunks of 2 + 1) must also
 agree, since the route's chunk budget differs from the member route's. Under FAST the route is not built
 (PSHAP_IDN_RESIDENT is IDENTICAL only): the check says so and passes.
 
@@ -20,8 +20,11 @@ agree, since the route's chunk budget differs from the member route's. Under FAS
 from std.math import min, max
 from std.memory import bitcast
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.classical_host_predict import host_ols_predict_targets_into
+from core.host_predict_threads import HostF32Ptr
 from x_linear.dispatch import decision_one
 from x_decomp.ops import FP
+from xtrees.glue_abi import AGN_LINK_PINNED
 from xtrees import agnostic_device as agn_dev
 from xtrees import agnostic_host as agn_host
 from xtrees.api_kernels import kshap_schedule
@@ -78,10 +81,25 @@ def _fixture(n: Int, salt: Int) -> List[Float32]:
 
 
 def _decide(rows: Int, x: Int, wb: Int, model_link: Int) -> List[Float32]:
-    """x_linear `decision_one` (the linear member's predict word) on `rows` float32 rows of _D features."""
+    """The linear member's predict word on `rows` float32 rows of _D features: x_linear `decision_one`, or under
+    AGN_LINK_PINNED the host column's LinearRegression / Ridge predict (core/classical_host_predict.mojo)."""
     var y = List[Float32](length=max(rows * _K, 1), fill=Float32(0))
     var xp = FP(unsafe_from_address=x)
     var wp = FP(unsafe_from_address=wb)
+    if model_link == AGN_LINK_PINNED:
+        var coef = List[Float32](capacity=_K * _D)
+        var bias = List[Float64](capacity=_K)
+        for c in range(_K):  # small-loop(fixture outputs)
+            for j in range(_D):  # small-loop(fixture features)
+                coef.append(wp[unsafe_offset=c * (_D + 1) + j])
+            bias.append(Float64(wp[unsafe_offset=c * (_D + 1) + _D]))
+        host_ols_predict_targets_into(
+            HostF32Ptr(unsafe_from_address=x), HostF32Ptr(unsafe_from_address=Int(coef.unsafe_ptr())),
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(bias.unsafe_ptr())),
+            HostF32Ptr(unsafe_from_address=Int(y.unsafe_ptr())), rows, _D, _K, 1)
+        _ = len(coef)  # read through their addresses above
+        _ = len(bias)
+        return y^
     for i in range(rows):  # small-loop(fixture rows)
         for c in range(_K):  # small-loop(fixture outputs)
             y[i * _K + c] = decision_one(xp, i, _D, wp, c, model_link)
@@ -152,6 +170,8 @@ def check_cell(model_link: Int, logit: Bool) raises:
     var x = _fixture(_R * _D, 1)
     var bg = _fixture(_NB * _D, 2)
     var wb = _fixture(_K * (_D + 1), 3)
+    if model_link == AGN_LINK_PINNED:
+        wb[_K * (_D + 1) - 1] = Float32(0)  # the last output has no intercept: its step is skipped
     var fnull: List[Float64] = [0.125, -0.25]
     var s = _Sched(_D, min(2 * _D + 2048, (1 << _D) - 2))
     var cell = String("link ") + String(model_link)
@@ -172,5 +192,6 @@ def run_checks() raises:
         check_cell(0, False)
         check_cell(1, False)
         check_cell(2, True)
+        check_cell(AGN_LINK_PINNED, False)
     else:
         print("SKIP kshap_solve_linear: the resident linear route is built in IDENTICAL only")
