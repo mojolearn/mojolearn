@@ -67,7 +67,8 @@ WHAT A NODE ANSWERS WHEN ITS FUNCTION ANSWERS NO ARRAY OF NUMBERS (lane w998, 20
                     node reads them as an array of texts, {"@input": i, "@text": "<name>.texts"}, or, where it takes a
                     value, as that value, {"@value": i}; Session.function_report lists the first text.
   a state           (import_model's program, importers.onnx.read's graph, adapters.h5ad.read_h5ad's data; a state
-                    answered as a number, which the signature lists: check_cv's splitter): a state of the session, a
+                    answered as a number: check_cv's splitter; the function's signature lists them, its fifth part,
+                    autograd/function_bind.mojo): a state of the session, a
                     tensor of one word whose record owns the library's state, exactly as an estimator node's is. A
                     later node names it as its "@state" ("ImportedProgram.run": A LOADED PROGRAM IS A NODE, its inputs
                     lent as every node's are), and Session.function_value saves it.
@@ -77,7 +78,7 @@ WHAT A NODE ANSWERS WHEN ITS FUNCTION ANSWERS NO ARRAY OF NUMBERS (lane w998, 20
                     that must write its file names the token among its outputs.
 A TENSOR WRITTEN IN PLACE (lane w998; {"@input": i, "@inplace": true}, autograd/function_args.mojo): torch.nn.init's
 tensor, clip_grad_norm_'s gradients, an out=. The meaning is PyTorch's (2.11.0, torch/nn/init.py and
-torch/nn/utils/clip_grad.py; behaviour read, nothing copied: docs/PROVENANCE.md): the function writes the tensor's own
+torch/nn/utils/clip_grad.py; behaviour read, nothing copied): the function writes the tensor's own
 words under no_grad, so NOTHING is recorded on the tape for the write and a parameter that requires a gradient still
 does; a function given ONE such tensor returns it, so the node answers that tensor itself under one more handle
 (nn.init.eye_(w) returns w), while a function given a list of them returns what it computes (clip_grad_norm_'s total
@@ -539,30 +540,26 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
         var kind = 0
         plan.out_names.append(verify_c_function_output(plan.function, k, kind))
         plan.out_kinds.append(kind)
-        if kind == FN_KIND_STATE:
-            # lane w998: a state the function answers (import_model's program) is a state of the session, as a method's
-            # new state is (autograd/member_node.mojo `member_function_states`). (Deleted: the refusal "answers no array
-            # or number" of a function whose every output is a state, or that has none: such a node now answers its
-            # state, or its token, FN_TOKEN_OUTPUT)
-            plan.state_names.append(plan.out_names[k].copy())
-            plan.state_outputs.append(k)
-            plan.state_scalars.append(-1)
         if kind == FN_KIND_SCALAR:
             plan.n_scalars += 1
-    if plan.n_scalars > 0:
-        # lane w998: a state answered as a NUMBER (the schema's "handle_of": check_cv's splitter), which the function's
-        # signature lists. One more question of the front per node per session, for a function that answers a number
+    # (Deleted, lane w998: the refusal "answers no array or number" of a function without an output that is an array or a
+    # number: such a node answers its state, its texts' tensor or its token, FN_TOKEN_OUTPUT)
+    if n_out > 0:
+        # lane w998: the outputs that are STATES, which the function's signature lists (its fifth part: the schema's kind
+        # "state", import_model's program, whose field holds the family and the state; and "handle_of", check_cv's
+        # splitter, a state answered as a number). The front's kind word says neither (a state output is described as
+        # the int64 data it is stored as). The node answers each as a state of the session (autograd/member_node.mojo
+        # `member_function_states`). One more question of the front per node per session
         var listed = fn_signature_states(verify_c_function_signature(plan.function))
         for j in range(len(listed)):  # small-loop(the outputs that are states: none for most, else one)
             var s = 0
             for k in range(n_out):  # small-loop(the function's visible outputs)
-                if plan.out_kinds[k] != FN_KIND_SCALAR:
-                    continue
                 if plan.out_names[k] == listed[j]:
                     plan.state_names.append(listed[j].copy())
                     plan.state_outputs.append(k)
-                    plan.state_scalars.append(s)
-                s += 1
+                    plan.state_scalars.append(s if plan.out_kinds[k] == FN_KIND_SCALAR else -1)
+                if plan.out_kinds[k] == FN_KIND_SCALAR:
+                    s += 1
     var doc = JsonDoc()
     var raw = List[UInt8](capacity=arguments.byte_length())
     var view = arguments.as_bytes()
