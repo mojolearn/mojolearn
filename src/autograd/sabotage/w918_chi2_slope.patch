@@ -1,8 +1,16 @@
 diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metrics.mojo
 --- a/autograd/function_rules_metrics.mojo
 +++ b/autograd/function_rules_metrics.mojo
-@@ -1393,3 +1393,3 @@
+@@ -1402,3 +1402,3 @@
          if take[0]:
 -            da = p.mul(g, p.pick(none, one, p.mul(ratio, p.sub(two, ratio))))
 +            da = p.mul(g, p.pick(none, one, p.mul(ratio, p.add(two, ratio))))  # SABOTAGE w918-chi2-slope (lane w918): r (2 + r) for r (2 - r)
          if take[1]:
+diff --git a/autograd/pair_adjoint_ops.mojo b/autograd/pair_adjoint_ops.mojo
+--- a/autograd/pair_adjoint_ops.mojo
++++ b/autograd/pair_adjoint_ops.mojo
+@@ -131,3 +131,3 @@
+             return g
+         var ratio = div(t, both)
+-        return mul(g, mul(ratio, sub(Float32(2), ratio)))
++        return mul(g, mul(ratio, add(Float32(2), ratio)))  # SABOTAGE w918-chi2-slope (lane w1026: a table's kernel): r (2 + r) for r (2 - r)
