@@ -184,28 +184,26 @@ def upfirdn_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
         var gb = lent_words[DType.float32](ctx, dy.address, dy.count(), dy_there)
         var xb = lent_words[DType.float32](ctx, x.address, x.count(), x_there)
-        var levels = List[DeviceBuffer[DType.float32]]()  # every level is held until the wait
-        if runs == 1:
-            levels.append(answer_words[DType.float32](ctx, dst, count, stay.there))
-        else:
-            levels.append(ctx.enqueue_create_buffer[DType.float32](count * runs))
-        var to: SigPtr = levels[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        # every level's words, the last one the answer's: all made before an address of one is taken, held until the wait
+        var levels = List[DeviceBuffer[DType.float32]]()
+        var wide = runs
+        while wide > 1:  # driver-loop: over the levels of the sum
+            levels.append(ctx.enqueue_create_buffer[DType.float32](count * wide))
+            wide = _split(wide)
+        levels.append(answer_words[DType.float32](ctx, dst, count, stay.there))
+        var lowest: SigPtr = levels[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         ctx.enqueue_function[taps_run_kernel](
-            gb.unsafe_ptr(), xb.unsafe_ptr(), to, Int64(count * runs), Int64(runs), Int64(s.lines), Int64(inner), Int64(n),
-            Int64(n_out), Int64(up), Int64(down), Int64(g), Int64(s.inverse),
+            gb.unsafe_ptr(), xb.unsafe_ptr(), lowest, Int64(count * runs), Int64(runs), Int64(s.lines), Int64(inner),
+            Int64(n), Int64(n_out), Int64(up), Int64(down), Int64(g), Int64(s.inverse),
             grid_dim=((count * runs + SIG_TPB - 1) // SIG_TPB, 1, 1), block_dim=(SIG_TPB, 1, 1),
         )
-        while runs > 1:  # driver-loop: over the levels of the sum
+        for level in range(1, len(levels)):  # driver-loop: over the levels of the sum
             var before = runs
             runs = _split(before)
-            var src = to
-            if runs == 1:
-                levels.append(answer_words[DType.float32](ctx, dst, count, stay.there))
-            else:
-                levels.append(ctx.enqueue_create_buffer[DType.float32](count * runs))
-            to = levels[len(levels) - 1].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var below: SigPtr = levels[level - 1].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var above: SigPtr = levels[level].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             ctx.enqueue_function[taps_meet_kernel](
-                src, to, Int64(count * runs), Int64(before), Int64(runs),
+                below, above, Int64(count * runs), Int64(before), Int64(runs),
                 grid_dim=((count * runs + SIG_TPB - 1) // SIG_TPB, 1, 1), block_dim=(SIG_TPB, 1, 1),
             )
         answer_land[DType.float32](ctx, levels[len(levels) - 1], dst, count, stay.there, FN_F32)
