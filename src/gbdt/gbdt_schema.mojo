@@ -187,8 +187,6 @@ comptime _ORDERED_MAX_ROWS = 50000
 comptime _ORDERED_MIN_ITERATIONS = 500
 #: `_LEAF_ESTIMATION_NAMES["Newton"]`
 comptime _NEWTON_CODE = 1
-#: `_UNSUPPORTED_SCORE_FUNCTIONS`' reasons (T17), the two shapes of text
-comptime _SCORE_FALLS_THROUGH = " arm and falls through to Cosine, so the fit would silently be a Cosine fit"
 
 
 # ---------------------------------------------------------------- values, as Python reads them
@@ -504,13 +502,11 @@ def _grow_code(v: SchemaValue) -> Int:
 
 def _unsupported_score(v: SchemaValue) -> String:
     """`_UNSUPPORTED_SCORE_FUNCTIONS.get(v)`: the reason, "" for a score it does not list."""
-    if _is(v, "SolarL2"):
-        return ("the greedy searcher this implementation runs has no SolarL2" + _SCORE_FALLS_THROUGH
-            + ". It is scored only by the pointwise searcher (use_pointwise_searcher=True)")
-    if _is(v, "LOOL2"):
-        return "the greedy searcher this implementation runs has no LOOL2" + _SCORE_FALLS_THROUGH
-    if _is(v, "SatL2"):
-        return "the greedy searcher this implementation runs has no SatL2" + _SCORE_FALLS_THROUGH
+    # (lane w1049) one plain sentence for the three, naming the served words: CatBoost's documentation gives the score
+    # functions Cosine, L2, NewtonCosine and NewtonL2 and no definition of these three (its CPU dispatch refuses every
+    # one but Cosine and L2). (The text said the searcher "falls through to Cosine".)
+    if _is(v, "SolarL2") or _is(v, "LOOL2") or _is(v, "SatL2"):
+        return String("not served")
     return String("")
 
 
@@ -742,6 +738,19 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
     var family = _sk_family(e)
     var classifier = e.kind == GBDT_KIND_CLASSIFIER or e.kind == GBDT_KIND_HIST_CLASSIFIER
     var loss = _host_value(e, finals, "loss")
+    # (lane w1049) the two limits of the trees themselves, in the words of the class the caller constructed (they were
+    # the learner's: "max_depth must be in 0..16 (CatBoost's maximum tree depth)", "Maximum leaves count for Lossguide
+    # grow policy is 65536"): scikit-learn has no such limits, so these are this library's refusals, by name
+    var depth = _host_value(e, finals, "max_depth")
+    if not _is_none(depth) and _sk_count(depth) and depth.number > Float64(_SK_DEPTH_NONE):
+        raise Error("NotImplementedError: max_depth=" + _repr(depth) + " is not implemented: a tree of " + e.name
+            + " has at most " + String(_SK_DEPTH_NONE) + " levels here. Give max_depth of at most "
+            + String(_SK_DEPTH_NONE) + "; max_depth=None grows to that depth.")
+    var leaf_nodes = _host_value(e, finals, "max_leaf_nodes")
+    if not _is_none(leaf_nodes) and _sk_count(leaf_nodes) and leaf_nodes.number > Float64(_SK_LEAVES_NONE):
+        raise Error("NotImplementedError: max_leaf_nodes=" + _repr(leaf_nodes) + " is not implemented: a tree of "
+            + e.name + " has at most " + String(_SK_LEAVES_NONE) + " leaves here. Give max_leaf_nodes of at most "
+            + String(_SK_LEAVES_NONE) + "; max_leaf_nodes=None allows that many.")
     if classifier:
         # (lane w1049) GradientBoostingClassifier's 'exponential' is served (`_sk_learner`); more than two classes are
         # refused at the fit in scikit-learn's words (gbdt/gbdt_member.mojo `_sk_fit_config`)
@@ -1434,8 +1443,8 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False) raises:
     var score = _score_resolved(v[_SCORE], loss, grow, kind)
     var unsupported = _unsupported_score(score)
     if unsupported.byte_length() > 0:  # R22 :1989
-        raise Error("NotImplementedError: mojolearn: score_function=" + _repr(score) + " is not "
-            + "honored here -- " + unsupported + ". Reachable values are " + _SCORE_REPR + ".")
+        raise Error("NotImplementedError: mojolearn: score_function=" + _repr(score)
+            + " is not served; the served score functions are " + _SCORE_REPR + ".")
     if _score_code(score) < 0:
         raise Error("ValueError: mojolearn: score_function must be one of " + _SCORE_REPR + ", got " + _repr(score))
     ref hessian = v[_HESSIAN]
