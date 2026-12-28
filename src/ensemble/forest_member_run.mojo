@@ -174,9 +174,11 @@ from ensemble.forest_store_transport import forest_store_transport_ref, FOREST_S
 from core.arena_cache_run import arena_scope_store_put
 from core.fold_x_word import fold_x_word
 from core.member_abi import MEMBER_DEVICE_X_PREDICT  # THE DEVICE HAND-OFF (lane w830: `_query_handoff`)
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT  # its dst (lane w1027: `_predict_handed`)
 from core.member_device_io import (
     member_handoff_read_view, member_handoff_route, member_is_handoff, member_x_word,
 )
+from core.member_device_io import member_handoff_write_view  # lane w1027: `_predict_handed`'s fallback
 from core.host_parallel import host_widen_index_i64
 from core.class_weight_plan import ClassWeightInputs
 from ensemble.forest_class_weight import (
@@ -3450,7 +3452,52 @@ def _multi_predict(slot: _SlotPtr, q: _Query, call: MutPointer[MemberCall, MutUn
     _ = len(votes)  # read through its address above
 
 
+def _predict_handed(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], proba: Bool,
+                    estimator: String) raises:
+    """THE DEVICE HAND-OFF's dst of PREDICT / PREDICT_PROBA (lane w1027; core/member_abi.mojo
+    MEMBER_DEVICE_DST_PREDICT): the answer left in the caller's slot as float32 rows (a regressor's values, a
+    classifier's float32 vote; its class codes as int32 words, one a row).
+    ON THE DEVICE where the snapshot serves it: a regressor's values and a one-output classifier's vote on the resident
+    route go from the kernel's output buffer into the slot device to device (ensemble/forest_inference_model.mojo
+    `_predict_into_buffers`; the output word is the slot's fold word, as X's is), and none comes home.
+    THE FALLBACK, counted (core/member_device_io.mojo `member_handoff_write_view`), for what is made in host words: the
+    sequential and strict routes' walks, class codes (the argmax of a vote, or the fused labels' own read) and a
+    multi-output classifier: the plain call into words this call owns, then one upload into the slot.
+    Once per call that hands a slot; nothing per row here."""
+    _require_fitted(slot, estimator)
+    var view = call[].dst
+    var rows = call[].row_index.rows if call[].row_index.rows > 0 else call[].x.rows
+    var codes = slot[].classifier and not proba
+    if proba and not slot[].classifier:
+        member_unsupported(estimator, MEMBER_OP_PREDICT_PROBA)
+    var cols = 1 if codes else slot[].outputs
+    if (view.dtype != MEMBER_F32 or view.stride != view.cols or view.offset != 0 or view.rows != rows
+            or view.cols != cols):
+        raise Error("ValueError: the prediction slot holds " + String(cols) + " float32 words per row of X")
+    _ensure_prepared(slot)
+    if (not codes and not slot[].mo.multi() and slot[].route != FOREST_ROUTE_SEQUENTIAL
+            and slot[].route != FOREST_ROUTE_STRICT):
+        var q = _query_rows(slot, call, estimator)
+        _width(slot, q.x, estimator)
+        _vote(slot, q, member_x_word(view))
+        _ = len(q.x_fold)  # the walk above read the gathered rows
+        _ = len(q.wide)
+        return
+    var home = List[Float32](length=max(rows * cols, 1), fill=Float32(0))  # (int32 codes are four-byte words too)
+    call[].dst = MemberMatrix(Int(home.unsafe_ptr()), rows, cols, MEMBER_I32 if codes else MEMBER_F32)
+    try:
+        _predict(slot, call, proba, estimator)
+    finally:
+        call[].dst = view
+    member_handoff_write_view(call[].route, view, Int(home.unsafe_ptr()))
+    _ = len(home)  # written by the call above and read by the upload
+
+
 def _predict(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], proba: Bool, estimator: String) raises:
+    if member_is_handoff(call[].dst):
+        # THE DEVICE HAND-OFF's dst (lane w1027): one compare for a call into host words, which runs what it ran
+        _predict_handed(slot, call, proba, estimator)
+        return
     _require_fitted(slot, estimator)
     var q = _query_rows(slot, call, estimator)
     var x = q.x
@@ -4591,7 +4638,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             if _dev_rows_route(call):
                 held |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
                 if member_handoff_route(call[].route):
-                    held |= MEMBER_DEVICE_X_PREDICT
+                    held |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT  # (dst: lane w1027, `_predict_handed`)
             return held
         var known = _SlotPtr(unsafe_from_address=_ForestStore[name].lookup(call[].state))
         if known[].rte:
@@ -4607,7 +4654,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         if _slot_dev_rows(known, call):
             mask |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             if member_handoff_route(call[].route):
-                mask |= MEMBER_DEVICE_X_PREDICT
+                mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT  # (dst: lane w1027, `_predict_handed`)
         return mask
     if operation == MEMBER_OP_NEW:
         if not call[].params:

@@ -26,6 +26,7 @@ from ensemble.forest_inference import (
 from ensemble.forest_inference_pool import PooledForest, forest_device_count
 from core.neural_context import process_ctx
 from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_store_into  # lane w1027: a prediction's output left in a hand-off slot
 from core.admitted_finite_status import enqueue_finite_status
 # TOMBSTONE: MOJOLEARN_TREES_T34_CHUNK_FOLD (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-04-base; code recoverable at 08081353e1.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_T34_CHUNK_FOLD.expdel2-04-base.patch; record in docs/TOMBSTONES.md.
@@ -655,12 +656,23 @@ struct ResidentForest(Movable):
         if rows == 0:
             return
         if self.pool:
+            # THE DEVICE HAND-OFF's dst on several devices (lane w1027; `_predict_into_buffers` for one device): the
+            # owners' slices are joined in host words, so they are joined in this call's own words and put in the slot
+            # once (the fallback: one upload). One compare for a pooled prediction into host words
+            var home = List[Float32]()
+            var joined = output
+            if Int(output) < 0:
+                home = List[Float32](length=rows * outputs, fill=Float32(0.0))
+                joined = _home_words(home)
             var pooled = self._enter()
             try:
                 var view = dx.create_sub_buffer[DType.float32](0, rows * features)
-                self.pool.value().predict_rows_into[RF_INPUT](src_ctx, view^, output, rows)
+                self.pool.value().predict_rows_into[RF_INPUT](src_ctx, view^, joined, rows)
             finally:
                 shared_slot_unlock(pooled)
+            if Int(output) < 0:
+                _home_to_slot(src_ctx, Int(output), home, rows * outputs)
+            _ = len(home)  # written through its address by the pooled prediction above
             return
         if not self.shared:
             # Unreachable through the registry (`resident_prepare` always hands its process context).
@@ -747,6 +759,14 @@ struct ResidentForest(Movable):
         """`predict_into` on the snapshot's own state (several devices, or a
         snapshot outside a registry); the caller holds the busy mark."""
         if self.pool:
+            if Int(output) < 0:
+                # THE DEVICE HAND-OFF's dst on several devices (lane w1027): joined in this call's own host words, then
+                # put in the slot once (`predict_rows_into`'s fallback); one compare for a pooled prediction otherwise
+                var home = List[Float32](length=rows * outputs, fill=Float32(0.0))
+                self.pool.value().predict_into[RF_INPUT](x, _home_words(home), rows)
+                _home_to_slot(_registry_ctx[RF_INPUT](), Int(output), home, rows * outputs)
+                _ = len(home)  # written through its address by the pooled prediction above
+                return
             self.pool.value().predict_into[RF_INPUT](x, output, rows)
             return
         self._ensure_status()
@@ -957,6 +977,25 @@ struct ResidentForest(Movable):
         self.label_workspace = dlab^
 
 
+@always_inline
+def _home_words(home: List[Float32]) -> MutPointer[Float32, MutAnyOrigin]:
+    """The words of a list the caller owns, as the host output a pooled prediction writes (lane w1027: the one place
+    this file makes that pointer; the caller names the list again after the prediction)."""
+    return MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(home.unsafe_ptr()))
+
+
+def _home_to_slot(ctx: DeviceContext, word: Int, home: List[Float32], words: Int) raises:
+    """The `words` host words of `home` into the hand-off slot the negative `word` names: one upload
+    (`fold_x_fill`'s host form) and one device copy into the slot, which waits. A pooled prediction's fallback only."""
+    if words <= 0:
+        return
+    var up = ctx.enqueue_create_buffer[DType.float32](words)
+    fold_x_fill(ctx, up, Int(home.unsafe_ptr()), words)
+    fold_x_store_into(ctx, word, up, words)  # (waits: `up` and `home` are read before this returns)
+    _ = up^
+    _ = len(home)
+
+
 def _predict_into_buffers[RF_INPUT: Bool](ctx: DeviceContext,
     mut offsets: DeviceBuffer[DType.int32], mut columns: DeviceBuffer[DType.int32],
     mut thresholds: DeviceBuffer[DType.float32], mut left: DeviceBuffer[DType.int32],
@@ -1029,7 +1068,14 @@ def _predict_into_buffers[RF_INPUT: Bool](ctx: DeviceContext,
             t3 = Int(perf_counter_ns())
         enqueue_finite_status(ctx, dout.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), rows * outputs,
                               dstat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 1)
-        ctx.enqueue_copy(dst_ptr=output, src_buf=dout.create_sub_buffer[DType.float32](0, rows*outputs))
+        if Int(output) < 0:
+            # THE DEVICE HAND-OFF's dst (lane w1027; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): a negative output
+            # word is a slot of the hand-off store (core/fold_x_device.mojo, as `x` above): the votes go there device
+            # to device and none comes home (the copy waits; the status pair is read under the synchronize below, as
+            # before). One compare for a prediction into host words, which runs the statements it ran
+            fold_x_store_into(ctx, Int(output), dout, rows * outputs)
+        else:
+            ctx.enqueue_copy(dst_ptr=output, src_buf=dout.create_sub_buffer[DType.float32](0, rows*outputs))
         ctx.enqueue_copy(dst_ptr=hstat.unsafe_ptr(), src_buf=dstat)
         ctx.synchronize()
         if scan_input and hstat.unsafe_ptr().unsafe_load(0) != 0:
