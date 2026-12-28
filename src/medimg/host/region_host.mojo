@@ -14,7 +14,7 @@ from std.atomic import Atomic
 from std.math import ceildiv
 
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work
+from medimg.host.host_words import mi_f32 as _f, mi_i32 as _i, mi_i64 as _l, mi_tasks as _tasks, mi_u8 as _b
 from medimg.body import MiF32Ptr, MiI32Ptr, MiU8Ptr, MiI64Ptr
 from medimg.region_body import (
     MI_LAB_NONE, MI_LAB_BORDER, mi_on_border, mi_label_ok, mi_prop_point, mi_erode_point, mi_dilate_point,
@@ -28,30 +28,6 @@ from medimg.plan import (
 )
 
 comptime MiU64Ptr = MutPointer[UInt64, MutAnyOrigin]
-
-
-@always_inline
-def _f(addr: Int) -> MiF32Ptr:
-    return MiF32Ptr(unsafe_from_address=addr)
-
-
-@always_inline
-def _i(addr: Int) -> MiI32Ptr:
-    return MiI32Ptr(unsafe_from_address=addr)
-
-
-@always_inline
-def _b(addr: Int) -> MiU8Ptr:
-    return MiU8Ptr(unsafe_from_address=addr)
-
-
-@always_inline
-def _l(addr: Int) -> MiI64Ptr:
-    return MiI64Ptr(unsafe_from_address=addr)
-
-
-def _tasks(n: Int, cost: Int) -> Int:
-    return host_predict_task_count_work(n, n * max(cost, 1))
 
 
 # The region words of one call: the one struct medimg/plan.mojo `MedimgRegion` (lane dedup-core, 2026-12-10).

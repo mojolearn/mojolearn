@@ -46,6 +46,17 @@ comptime DbI32P = MutPointer[Int32, MutAnyOrigin]
 comptime DbU32P = MutPointer[UInt32, MutAnyOrigin]
 comptime DbU8P = MutPointer[UInt8, MutAnyOrigin]
 
+
+@always_inline
+def db_f32(address: Int) -> DbF32P:
+    return DbF32P(unsafe_from_address=address)
+
+
+@always_inline
+def db_i32(address: Int) -> DbI32P:
+    return DbI32P(unsafe_from_address=address)
+
+
 #: Cells one partial sum covers (THE FOLD ORDER above).
 comptime DB_CHUNK = 1024
 #: The automatic threshold's histogram bins and smoothing cap (scikit-image `threshold_minimum` defaults).

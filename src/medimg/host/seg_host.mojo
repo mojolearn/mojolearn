@@ -16,7 +16,9 @@ from std.math import ceildiv
 from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work
+from medimg.host.host_words import (
+    mi_f32 as _f, mi_i32 as _i, mi_i64 as _l, mi_tasks as _tasks, mi_u8 as _b, mi_u32 as _u,
+)
 from image.ndi_distance import NDI_CHESSBOARD, NDI_EUCLIDEAN, NDI_TAXICAB
 from medimg.body import (
     MiF32Ptr, MiI32Ptr, MiU8Ptr, MiU32Ptr, MiI64Ptr, MI_TPB, MI_CHUNK, MI_KEY_NONE, mi_bits, mi_word,
@@ -34,35 +36,6 @@ from medimg.finish import (
 #: Whether this binary was built with `-D MOJOLEARN_HOST_SABOTAGE=1` (the host binding's read-back probe; the
 #: family's fault arms are the patches of medimg/sabotage/).
 comptime MEDIMG_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-@always_inline
-def _f(addr: Int) -> MiF32Ptr:
-    return MiF32Ptr(unsafe_from_address=addr)
-
-
-@always_inline
-def _i(addr: Int) -> MiI32Ptr:
-    return MiI32Ptr(unsafe_from_address=addr)
-
-
-@always_inline
-def _b(addr: Int) -> MiU8Ptr:
-    return MiU8Ptr(unsafe_from_address=addr)
-
-
-@always_inline
-def _u(addr: Int) -> MiU32Ptr:
-    return MiU32Ptr(unsafe_from_address=addr)
-
-
-@always_inline
-def _l(addr: Int) -> MiI64Ptr:
-    return MiI64Ptr(unsafe_from_address=addr)
-
-
-def _tasks(n: Int, cost: Int) -> Int:
-    return host_predict_task_count_work(n, n * max(cost, 1))
 
 
 # ---------------------------------------------------------------------------------------------------- overlap
