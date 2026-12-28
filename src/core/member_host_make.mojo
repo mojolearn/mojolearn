@@ -28,7 +28,6 @@ compile this module each hold its code and nothing else.
 from std.memory import ArcPointer, bitcast
 from core.admitted_input import admitted_f64_overflow_refuse
 from core.device_route import DEVICE_INSTALL
-from core.gbdt_names import gbdt_schema_names
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
     MEMBER_BLOCK_FAMILY, MEMBER_CAN_CLASSIFIER, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_LABEL_TRANSFORMER,
@@ -37,13 +36,14 @@ from core.member_abi import (
 )
 from core.member_families import (
     MEMBER_FAMILY_COVARIANCE, MEMBER_FAMILY_CROSS_VENDOR, MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_EXPLAIN,
-    MEMBER_FAMILY_GBDT, MEMBER_FAMILY_GP, MEMBER_FAMILY_LINEAR_EXT, MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_LAYER,
+    MEMBER_FAMILY_GP, MEMBER_FAMILY_LINEAR_EXT, MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_LAYER,
     MEMBER_FAMILY_PREP, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_XLINEAR, member_family_name,
 )
 from core.member_forget_point import member_forget_point
 from core.member_host_surface import member_host_estimator, member_host_shape
 from core.member_labels import MemberLabels, MEMBER_LABELS_TEXT, member_labels_text_restore
 from core.member_lent import lent_len, lent_f64_ptr, lent_view
+from core.member_param_aliases import schema_param_names
 from core.member_partial_classes import member_labels_in_order
 from core.member_route_resolve import member_route, member_route_words, member_route_refusal, member_route_serves
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST, member_route_device_refusal
@@ -471,23 +471,19 @@ def member_host_new_named(index: Int, keys: List[String], values: List[SchemaVal
         # `member_host_new_admitted`; an adapter without the C state table (the Mojo API) cannot name nested states
         raise Error("NotImplementedError: mojolearn core: " + e.name + " is a meta-estimator: it is made with its "
             + "nested estimators' state handles through the C library (mojolearn_estimator_new_with_handles)")
-    if e.family == MEMBER_FAMILY_GBDT:
-        # CatBoost / XGBoost / LightGBM spellings onto the class's parameters (lane M-GBDT S-B, core/gbdt_schema.mojo
-        # `gbdt_schema_names`); nothing copied when every key is the class's own. One family compare for the others
-        var names = gbdt_schema_names(e, keys, values)
-        if names.changed:
-            return _new_named_checked(index, e, names.keys, names.values)
+    # a parameter's other names onto the class's own (core/member_param_aliases.mojo); nothing copied when every key is
+    # the class's own, two length tests for a class without aliases
+    var names = schema_param_names(e, keys, values)
+    if names.changed:
+        return _new_named_checked(index, e, names.keys, names.values, loads)
     return _new_named_checked(index, e, keys, values, loads)
 
 
 def member_host_names(e: SchemaEstimator, mut keys: List[String], mut values: List[SchemaValue]) raises:
-    """The other libraries' parameter names onto the class's (audit-p3-m-gbdt S-B2: Python's set_params resolves them
-    too, bindings/mojolearn/_boosting_param_names.py:12-19): GBDT only, keys and values replaced in place when a name
-    changed; nothing for any other family (one compare). The C library's mojolearn_estimator_set_params calls it on
-    the given values before its checks. Once per set_params."""
-    if e.family != MEMBER_FAMILY_GBDT:
-        return
-    var names = gbdt_schema_names(e, keys, values)
+    """A parameter's other names onto the class's own (core/member_param_aliases.mojo), as a construction takes them:
+    keys and values replaced in place when a name changed; two length tests for a class without aliases. The C
+    library's mojolearn_estimator_set_params calls it on the given values before its checks. Once per set_params."""
+    var names = schema_param_names(e, keys, values)
     if names.changed:
         swap(keys, names.keys)  # swapped, never a nested field moved out (AGENTS.md part 6)
         swap(values, names.values)
@@ -675,18 +671,18 @@ def _made_values(e: SchemaEstimator, made_e: SchemaEstimator, keys: List[String]
             record.keys.append(String("device"))
             record.values.append(values[k].copy())
             break
-    # 1a (audit post091a, 2026-12-17). GradientBoosting.from_text's `loss` packs no word of its own (its text hook,
-    # gbdt/gbdt_schema.mojo `gbdt_text_model_hook`, packs the admitted loss into the kind-6 words the booster reads),
-    # so 1b below never carried it: the made GradientBoosting answered get_params()['loss'] with the default 'RMSE',
+    # 1a (audit post091a, 2026-12-17). GradientBoosting.from_text's `loss_function` packs no word of its own (its text
+    # hook, gbdt/gbdt_schema.mojo `gbdt_text_model_hook`, packs the admitted loss into the kind-6 words the booster
+    # reads), so 1b below never carried it: the made GradientBoosting answered get_params() with the default 'RMSE',
     # and its save wrote loss 'RMSE' for a Logloss or MultiClass model (gbdt/archive_member_gbdt.mojo `_loss_text`
     # reads the record), whose load_model then refused predict_proba. The hook admitted the text as one of the class's
-    # losses, so it is the constructed class's own `loss`. One name compare for every other named constructor.
+    # losses, so it is the constructed class's own `loss_function`. One name compare for every other named constructor.
     # A model text carries no feature importances: feature_importances_ is absent (AttributeError, as the deleted
     # HostGBDT refused it, and as a loaded file without them is), never an empty array; a later fit clears the mark.
     if e.name == "GradientBoosting.from_text":
         for k in range(len(keys)):  # small-loop(the named constructor's named values)
-            if keys[k] == "loss" and values[k].kind == SCHEMA_VALUE_TEXT:
-                record.keys.append(String("loss"))
+            if keys[k] == "loss_function" and values[k].kind == SCHEMA_VALUE_TEXT:
+                record.keys.append(String("loss_function"))
                 record.values.append(values[k].copy())
                 break
         record.absent_attributes.append(String("feature_importances_"))

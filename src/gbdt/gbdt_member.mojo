@@ -2432,10 +2432,10 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
                         + "(CatBoost: \"Only one class found, can't learn "
                         + "multiclass objective\")")
         if call[].eval_x.rows > 0:
-            raise Error("NotImplementedError: mojolearn: loss='" + config.loss + "' with eval_set is not "
+            raise Error("NotImplementedError: mojolearn: loss_function='" + config.loss + "' with eval_set is not "
                         + "carried: the held-out arm's target is one value per row")
         if grouped or call[].pairs.rows > 0:
-            raise Error("mojolearn: loss='" + config.loss + "' does not read group_id or pairs")
+            raise Error("mojolearn: loss_function='" + config.loss + "' does not read group_id or pairs")
     elif call[].y.cols != 1:
         raise Error("TypeError: a Gbdt member reads one target column")
     if call[].y.rows != rows:
@@ -2586,8 +2586,8 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     var paired = call[].pairs.rows > 0
     if paired:
         if config.loss != "PairLogit":
-            raise Error("NotImplementedError: mojolearn: pairs are read by loss='PairLogit' only; "
-                        + "loss='" + config.loss + "' does not use them")
+            raise Error("NotImplementedError: mojolearn: pairs are read by loss_function='PairLogit' only; "
+                        + "loss_function='" + config.loss + "' does not use them")
         if not grouped:
             raise Error("NotImplementedError: mojolearn: pairs without group_id are not implemented: "
                         + "the CatBoost reference then regroups and reorders the "
