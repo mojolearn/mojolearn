@@ -471,14 +471,9 @@ def _outlier_words(a: _IP, q: _IP, which: Int, mut words: List[Int32], at: Int) 
             raise Error("ValueError: woe_binning: outlier_params: k must be a finite number >= 0")
     else:
         factor = 1.5
-    # `method` is a word: the call hands it behind its key (core/function_call.mojo, "\x1e")
-    var shortest = False
-    _ = _dict_value(keys_at, keys_length, values_at, count, String("method") + chr(30) + "HDI", found)
-    if found:
-        shortest = True
-        known += 1
-    _ = _dict_value(keys_at, keys_length, values_at, count, String("method") + chr(30) + "ETI", found)
-    if found:
+    var word = _dict_word(keys_at, keys_length, "method")
+    var shortest = word == "HDI"
+    if shortest or word == "ETI":
         known += 1
     if known != count:
         raise Error("ValueError: woe_binning: outlier_params of 'range' takes interval_length, k and method ('ETI' or 'HDI')")
@@ -1009,6 +1004,35 @@ def _dict_value(keys_at: Int, keys_length: Int, values_at: Int, count: Int, key:
             index += 1
             start = i + 1
     return 0.0
+
+
+def _dict_word(keys_at: Int, keys_length: Int, key: String) -> String:
+    """The TEXT value of `key` in a DICT `_dict_value` reads: past the keys' bytes stand "\\x1e" and the values' texts, joined by
+    "\\x1f" and ended by a NUL (core/function_call.mojo); "" for a number or a key that is absent."""
+    var word = String("")
+    if keys_at == 0:
+        return word^
+    var bytes = _U8P(unsafe_from_address=keys_at)
+    if bytes[unsafe_offset=keys_length] != UInt8(0x1E):
+        return word^
+    var at = -1
+    var start = 0
+    var index = 0
+    for i in range(keys_length + 1):  # small-loop(the dict's key bytes)
+        if i == keys_length or bytes[unsafe_offset=i] == UInt8(0x1F):
+            if _item_is(bytes, start, i, key):
+                at = index
+            index += 1
+            start = i + 1
+    var i = keys_length + 1
+    var item = 0
+    while bytes[unsafe_offset=i] != UInt8(0):  # small-loop(the dict's value texts)
+        if bytes[unsafe_offset=i] == UInt8(0x1F):
+            item += 1
+        elif item == at:
+            word += chr(Int(bytes[unsafe_offset=i]))
+        i += 1
+    return word^
 
 
 def _points(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:

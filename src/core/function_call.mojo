@@ -3814,16 +3814,15 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 var bytes = packed.aux[k].keys[q].as_bytes()
                 for b in range(len(bytes)):  # small-loop(one key's bytes)
                     joined.append(bytes[b])
-                # a TEXT value stands behind its key and "\x1e" (its number is NaN), so an entry that reads no text finds a
-                # key it does not know and refuses it, never a NaN
-                if q < len(packed.aux[k].texts) and packed.aux[k].texts[q].byte_length() > 0:
-                    joined.append(UInt8(30))
-                    var word = packed.aux[k].texts[q].as_bytes()
-                    for b in range(len(word)):  # small-loop(one value's bytes)
-                        joined.append(word[b])
             var length = len(joined)
-            if length == 0:
-                joined.append(UInt8(0))  # a real address for an entry that reads a zero length
+            # past the count, for an entry that takes a TEXT value (its number is NaN): "\x1e", then the values' texts ("" for a
+            # number) joined by "\x1f", as the C form of the dict has them; every other entry reads the counted bytes alone
+            for q in range(len(packed.aux[k].texts)):  # small-loop(the values' texts: none in a dict of numbers)
+                joined.append(UInt8(30) if q == 0 else UInt8(31))
+                var text_bytes = packed.aux[k].texts[q].as_bytes()
+                for b in range(len(text_bytes)):  # small-loop(one value's bytes)
+                    joined.append(text_bytes[b])
+            joined.append(UInt8(0))  # the end; and a real address for an entry that reads a zero length
             if descriptor:
                 addresses[lay.aux_keys_slot[c]] = Int(joined.unsafe_ptr())
             else:
