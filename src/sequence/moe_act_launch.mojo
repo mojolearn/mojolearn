@@ -4,7 +4,7 @@
 fused operation as it was, another activation the same body compiled for the code in `a.i8` (sequence/moe_act.mojo)."""
 from autograd.kernels.moe import OP_MOEB_DGU, OP_MOEB_DGU_ACT, OP_MOEB_HIDDEN_ACT
 from sequence.exec_trait import Exec
-from sequence.moe_act import MOE_ACT_SILU
+from sequence.moe_act_words import MOE_ACT_SILU
 from sequence.ops import Args, OP_MOE_HIDDEN
 
 

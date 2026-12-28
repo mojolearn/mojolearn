@@ -56,7 +56,7 @@ from std.sys.compile import is_defined
 from autograd.tape import Tape, Tensor, BackwardRules
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, OP_MOE_OUT, OP_MOE_ROUTE
-from sequence.moe_act import moe_options
+from sequence.moe_act_words import moe_options
 from sequence.moe_act_launch import moe_launch_dgu, moe_launch_hidden
 from autograd.arg_words import fptr_word
 from autograd.kernels.moe import (
