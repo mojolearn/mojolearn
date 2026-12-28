@@ -142,7 +142,7 @@ from core.member_class_weight import member_cw_subset
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_words import (  # lane w941 (`msel_keeps_classes`)
     META_FROZEN, META_PIPE_CLASSIFIER, META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_FROZEN,
-    META_PARAM_RENEW_FROZEN_Y, META_SEARCH_CLASSIFIER, meta_kept_tell, meta_kept_narrow,
+    META_PARAM_RENEW_FROZEN_Y, META_SEARCH_CLASSIFIER, META_MULTI_CLASSIFIER, meta_kept_tell, meta_kept_narrow,
     META_CALIBRATED, META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, meta_held_tell,
     meta_output_places, meta_values_tell, meta_values_narrow, META_RFE_CLASSIFIER,
 )
@@ -624,16 +624,28 @@ def msel_score_failed_words(shown: String, details: String) -> String:
 
 def msel_keeps_classes(plan: MemberPlan) -> Bool:
     """Whether a fit on `plan` answers classes of its own whatever y holds (lane w941): a FrozenEstimator, or a classifier
-    Pipeline whose last step is one and whose other steps read no y (scikit-learn: the fit of each has no effect on the
-    classifier). A fold that lacks a class of the search is then a fit like any other: its train codes are not coded again over
+    Pipeline whose last step is one (scikit-learn: the fit of each has no effect on the classifier; a step before it that
+    reads y is fitted on the classes the fold's rows hold: ensemble/ensemble_member.mojo `_pipe_frozen_codes`). A fold that lacks a class of the search is then a fit like any other: its train codes are not coded again over
     the classes the fold holds, and its answers are codes of the search's classes. Three compares."""
     if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
         return False
     var kind = Int(plan.params[0])
     if kind != META_PIPE_CLASSIFIER:
         return kind == META_FROZEN
-    var marks = Int(plan.params[META_PARAM_KIND_RENEW])
-    return (marks & META_PARAM_RENEW_FROZEN) != 0 and (marks & META_PARAM_RENEW_FROZEN_Y) == 0
+    return (Int(plan.params[META_PARAM_KIND_RENEW]) & META_PARAM_RENEW_FROZEN) != 0
+
+
+def _steps_read_y(plans: List[MemberPlan]) -> Bool:
+    """Whether a candidate that keeps its classes (`msel_keeps_classes`) is a Pipeline one of whose steps before the frozen
+    one reads y: it is then handed y, in the codes of the search's classes. A compare a candidate, once per search RUN over
+    a frozen classifier of other classes than y's."""
+    for c in range(len(plans)):  # small-loop(the candidates)
+        ref plan = plans[c]
+        if (plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) == META_PARAM_COUNT
+                and Int(plan.params[0]) == META_PIPE_CLASSIFIER
+                and (Int(plan.params[META_PARAM_KIND_RENEW]) & META_PARAM_RENEW_FROZEN_Y) != 0):
+            return True
+    return False
 
 
 def _set_word(mask: Int) -> UInt8:
@@ -1469,7 +1481,7 @@ def _asks_held(plan: MemberPlan) -> Bool:
     var kind = Int(plan.params[0])
     return (kind == META_SEARCH_CLASSIFIER or kind == META_PIPE_CLASSIFIER or kind == META_CALIBRATED
             or kind == META_VOTE_CLASSIFIER or kind == META_STACK_CLASSIFIER or kind == META_BAG_CLASSIFIER
-            or kind == META_RFE_CLASSIFIER)
+            or kind == META_RFE_CLASSIFIER or kind == META_MULTI_CLASSIFIER)
 
 
 def _output_places(plan: MselSearchPlan, j: Int, held: List[Int32]) -> List[Int32]:
@@ -1952,7 +1964,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         elif semi:
             own_codes = _own_codes(plan.glue, plan.y, n, plan.kept, k)
             fit_y = Int(own_codes.unsafe_ptr())
-        elif not below:
+        elif not below and not _steps_read_y(plan.plans):
             unread = List[Int32](length=max(n, 1), fill=Int32(0))
             fit_y = Int(unread.unsafe_ptr())
         any_lacking = True

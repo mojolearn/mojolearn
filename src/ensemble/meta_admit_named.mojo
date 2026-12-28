@@ -104,12 +104,8 @@ from x_prep.rfe_fit_words import RFE_MODE_CV
 from core.meta_words import META_RFE_RENEW_SEARCH, META_RFE_RENEW_CARRIER  # lane w931a
 from ensemble.ensemble_member import meta_state_prefit_fit  # lane w931: SelectFromModel(prefit=True)
 from ensemble.ensemble_member import meta_plan_give, meta_plan_given_member  # lane w931a: THE GIVEN ESTIMATORS
-# lane w696: the selectors' fit-time carrier is a META made by name (`_carrier_named`), as meta_admit_search's
-# `_named_lent` makes one
-from core.member_host_params import member_host_named_state
-from core.member_schema_state import MemberSchemaRecord
-from core.member_state_drop import member_state_free_made, member_state_mint_or_free  # lane w904: the one hand-off
-from ensemble.meta_admit import meta_nested_of_handle
+from model_selection.meta_admit_search import meta_selector_carrier
+from ensemble.meta_admit import meta_nested_of_handle, meta_nested_release
 from core.member_schema import schema_find
 # lane w22-meta: THE NESTED SEARCH RENEW of every carrier
 from model_selection.meta_admit_search import meta_search_fresh_plan
@@ -703,31 +699,13 @@ def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
     return fit^
 
 
-def _carrier_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> Int:
-    """The fit-time CARRIER GridSearchCV of `_selector_renew`, made by name with the META construction
-    (core/member_host_params.mojo `member_host_named_state`, as model_selection/meta_admit_search.mojo `_named_lent`
-    makes a candidate search) and minted; its handle (free it with core/member_state_drop.mojo
-    `member_state_free_made`). Lane w696: it was ensemble/meta_admit_result.mojo `meta_named_state`, the LEAF construction,
-    which refuses every meta-estimator, so every RFECV and SequentialFeatureSelector fit was refused in GridSearchCV's
-    name ("GridSearchCV is a meta-estimator: it is made with its nested estimators' state handles"). Only the fit
-    reaches this, never an admission (the construction it calls admits again: no call cycle). A refused mint frees
-    the state and its plan store entry. Once per fit."""
-    var named = member_host_named_state(index, keys, values)
-    var record = MemberSchemaRecord()
-    swap(record, named.record)
-    return member_state_mint_or_free(named.plan, named.state, record^)
-
-
 def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
                     fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MetaAdmitFit:
     """THE FIT-TIME ADMISSION OF RFECV AND SEQUENTIALFEATURESELECTOR (lane w550-a2): their cross-validation is the
-    search kind's, so each fit admits it as a search's fit is admitted: a CARRIER GridSearchCV made by name over the
-    selector's estimator with its cv, scoring and n_jobs and refit=False (the construction cross_val_score's carrier
-    takes, model_selection/msel_cv_entry.mojo `_carrier`), its plan for THIS fit minted by the search's own fit-time
-    admission (model_selection/meta_admit_search.mojo `meta_search_fresh_plan`: its labels encoded once into the
-    answer, the codes the selector's fit takes; its splitter and scorer read), the carrier's C state freed; then the
-    selector admitted again over its estimator's clone with that plan as base plan 1 (model_selection/meta_admit_select
-    .mojo `meta_admit_selector_over`), THE SWAP (`meta_renew_state`). Once per fit: one construction and one search
+    search kind's, so each fit admits it as a search's fit is admitted (model_selection/meta_admit_search.mojo
+    `meta_selector_carrier`, whose encoded labels are the codes the selector's fit takes); then the selector admitted
+    again over its estimator's clone with that plan as base plan 1 (model_selection/meta_admit_select.mojo
+    `meta_admit_selector_over`), THE SWAP (`meta_renew_state`). Once per fit: one construction and one search
     admission (its one candidate's metadata), one selector admission, one NEW and one FREE; nothing per fold or row."""
     ref record = entry[].record
     ref e = schema_estimator_ref(record.index)[]
@@ -737,28 +715,15 @@ def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes
     if index < 0:
         raise Error("RuntimeError: mojolearn core: no estimator named 'GridSearchCV' in this library's schema")
     var clone = meta_nested_of_handle(handle, 0, True)
-    # the carrier's named values and THE SCORER, the one body (model_selection/meta_admit_select.mojo)
-    var keys = List[String]()
-    var values = List[SchemaValue]()
-    selector_carrier_keys(record.keys, record.values, selector_mode(e.name) == RFE_MODE_CV, clone.classifier(), keys,
-                          values)
-    var carrier = _carrier_named(index, keys, values)
     var fit = MetaAdmitFit()
-    var minted = MemberPlan()
+    var minted: MemberPlan
     try:
-        if len(record.fold_test_ends) > 0:
-            # lane w983: the folds given to the selector with mojolearn_estimator_folds are its cv, so the carrier's (they
-            # were kept by the selector's record and never read)
-            var held = member_state_find(carrier)
-            held[].record.fold_train = record.fold_train.copy()
-            held[].record.fold_train_ends = record.fold_train_ends.copy()
-            held[].record.fold_test = record.fold_test.copy()
-            held[].record.fold_test_ends = record.fold_test_ends.copy()
-        minted = meta_search_fresh_plan(carrier, y, classes, rows, cols, fit_keys, fit_values, fit, e.name, False, True)
+        minted = meta_selector_carrier(e.name, record.keys, record.values, clone.classifier(), record.fold_train,
+                                       record.fold_train_ends, record.fold_test, record.fold_test_ends, y, classes, rows,
+                                       cols, fit_keys, fit_values, fit, e.name, MetaHanded())
     except error:
-        member_state_free_made(carrier)
+        meta_nested_release(clone)
         raise error^
-    member_state_free_made(carrier)  # the minted plan has a store entry of its own; the carrier is not needed from here
     var mask = 0
     try:
         mask = member_kind_capabilities(minted)
@@ -768,8 +733,8 @@ def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes
     var carrier_clone = MetaNested(minted.copy(), mask)
     carrier_clone.index = index
     carrier_clone.name = String("GridSearchCV")
-    carrier_clone.keys = keys^
-    carrier_clone.values = values^
+    selector_carrier_keys(record.keys, record.values, selector_mode(e.name) == RFE_MODE_CV, clone.classifier(),
+                          carrier_clone.keys, carrier_clone.values)
     carrier_clone.owned.append(meta_admit_handle(minted))  # the selector's plan store entry adopts it
     var nested = List[MetaNested]()
     var plan = MemberPlan()

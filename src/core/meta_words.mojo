@@ -510,8 +510,12 @@ struct MetaAdmitFit(Movable):
     var groups: List[Int64]
     var rows: Int
     var outputs: Int
+    # Lane w1001: a search over a frozen classifier of other classes than y's: the classes of both, which its codes are of,
+    # where `labels` are the classifier's own (empty: the codes are of `labels`)
+    var scored: List[MemberLabels]
 
     def __init__(out self):
+        self.scored = List[MemberLabels]()
         self.codes = List[Int32]()
         self.labels = List[MemberLabels]()
         self.counts = List[Int]()

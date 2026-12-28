@@ -1523,8 +1523,8 @@ def meta_plan_search_sources(handle: Int) raises -> List[Int]:
     try:
         var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
         for u in range(min(len(entry[].sources), len(entry[].plans))):  # small-loop(the entry's nested plans)
-            if entry[].sources[u] == 0 or entry[].plans[u].family != MEMBER_FAMILY_ENSEMBLE:
-                continue
+            if entry[].sources[u] <= 0 or entry[].plans[u].family != MEMBER_FAMILY_ENSEMBLE:
+                continue  # (a negative word: `meta_plan_selector_state`)
             if len(entry[].plans[u].params) < 1:
                 continue
             var kind = Int(entry[].plans[u].params[0])
@@ -1628,6 +1628,79 @@ def meta_plan_nested_renew(handle: Int, u: Int, plan: MemberPlan, mask: Int) rai
         # or it does not: `meta_plan_leaf_importances` writes only the word of a tree)
         _ = meta_plan_leaf_importances(plan, hops)
     meta_plan_release(stale)  # off the store's lock: the release takes it
+
+
+def meta_plan_selector_mark(handle: Int, state: Int) raises:
+    """Entry `handle`, the clone of an RFECV's or a SequentialFeatureSelector's plan nested in another meta-estimator (lane
+    w1001), keeps the C state it was cloned from, whose cross-validation each fit of that meta-estimator admits again
+    (model_selection/meta_admit_search.mojo `meta_selector_carrier`): in `sources`, where plan 1, the carrier search, would
+    have its own, as a negative word. Once per such nested selector per construction."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        while len(entry[].sources) < 2:  # small-loop(the selector's two plans)
+            entry[].sources.append(0)
+        entry[].sources[1] = -state
+    finally:
+        shared_slot_unlock(lock)
+
+
+def meta_plan_selector_state(handle: Int) raises -> Int:
+    """The state `meta_plan_selector_mark` kept with entry `handle`; 0 for none. One locked read."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        return -entry[].sources[1] if len(entry[].sources) > 1 and entry[].sources[1] < 0 else 0
+    finally:
+        shared_slot_unlock(lock)
+
+
+def meta_plan_members_set(handle: Int, first: Int, plans: List[MemberPlan], masks: List[Int], counts: List[Int]) raises:
+    """Entry `handle`'s nested plans from `first` on become `plans`, each a meta-estimator admitted for this fit with a plan
+    store entry of its own, which `handle` now owns; the ones they replace are released (lane w1001). Two uses, on the copy
+    of a carrier's entry its fit renews: a nested RFECV's or SequentialFeatureSelector's cross-validation (plan 1), and THE
+    OUTPUT PLANS of a nested MultiOutputClassifier (`meta_state_output_plans`), one an output, with how many classes each
+    was admitted on (`counts`, kept as `search_from`). On a raise nothing changed. Once per such estimator per fit."""
+    if len(plans) == 0 or len(plans) != len(masks):
+        raise Error("member ABI: the plans set in a meta plan entry come with one mask each")
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var stale = List[Int]()
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        if first < 0 or first > len(entry[].plans) or len(entry[].masks) != len(entry[].plans):
+            raise Error("member ABI: the plans set in a meta plan entry follow the ones it holds")
+        var like = entry[].plans[min(first, len(entry[].plans) - 1)].copy()  # (its class's own words: `meta_plan_nested_renew`)
+        while len(entry[].plans) > first:  # small-loop(the plans replaced)
+            var gone = entry[].plans.pop()
+            _ = entry[].masks.pop()
+            var named = Int(gone.params[1]) if gone.family == MEMBER_FAMILY_ENSEMBLE and len(gone.params) > 1 else 0
+            for i in range(len(entry[].owned) if named != 0 else 0):  # small-loop(the entries this one owns)
+                if entry[].owned[i] == named:
+                    _ = entry[].owned.pop(i)
+                    stale.append(named)
+                    break
+        for p in range(len(plans)):  # small-loop(the plans set)
+            var plan = plans[p].copy()
+            if first == 0:
+                plan.log_proba_op = like.log_proba_op
+                plan.log_proba_query = like.log_proba_query
+                plan.log_proba_dtype = like.log_proba_dtype
+                plan.answers_sparse = like.answers_sparse
+            entry[].owned.append(Int(plan.params[1]))
+            entry[].plans.append(plan^)
+            entry[].masks.append(masks[p])
+        if len(counts) > 0:
+            entry[].search_from = counts.copy()
+    finally:
+        shared_slot_unlock(lock)
+    for i in range(len(stale)):  # small-loop(the replaced entries)
+        meta_plan_release(stale[i])  # off the store's lock: the release takes it
 
 
 def meta_plan_adopt(handle: Int, owned: List[Int]) raises:
@@ -2061,7 +2134,8 @@ def _kept_take(slot: _SlotPtr, call: _CallPtr) raises:
         return
     if held[0] == 0:
         # lane w983: of several outputs of y: for a search, or the one at the end of a Pipeline (`_fit_search_body`)
-        if search or slot[].kind == META_PIPE_CLASSIFIER:
+        # (or, lane w1001, each output's search of a MultiOutputClassifier: `_fit_multi`)
+        if search or slot[].kind == META_PIPE_CLASSIFIER or slot[].kind == META_MULTI_CLASSIFIER:
             slot[].held_told = held^
         return
     if search:
@@ -2095,7 +2169,8 @@ def held_form(plan: MemberPlan) raises -> Bool:
                 return True
         elif kind == META_PIPE_CLASSIFIER:
             below.append(_plan_final(Int(at.params[1])))
-        elif kind == META_CALIBRATED or kind == META_RFE_CLASSIFIER:  # (lane w983: an RFE hands y on, `_rfe_run`)
+        elif kind == META_CALIBRATED or kind == META_RFE_CLASSIFIER or kind == META_MULTI_CLASSIFIER:
+            # (lane w983: an RFE hands y on, `_rfe_run`; w1001: a MultiOutputClassifier each output's, `_fit_multi`)
             below.append(_plan_first(Int(at.params[1])))
         elif _hands_own_codes(kind):
             var parts = meta_plan_parts(Int(at.params[1]))
@@ -8162,6 +8237,12 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
             plan.valued = plan.valued or values_form(plan.plans[c])
         if plan.valued:
             plan.values = slot[].pipe_label_values.copy()
+            if len(plan.kept) > 0 and len(slot[].search_from) > 0 and len(plan.values) == len(slot[].search_from):
+                # (told by the codes this fit was handed, which became codes of the frozen classifier's classes and theirs)
+                var wide = List[Float32](length=plan.classes, fill=0.0)
+                for c in range(len(plan.values)):  # small-loop(the classes handed: the others stand in no row)
+                    wide[slot[].search_from[c]] = plan.values[c]
+                plan.values = wide^
     if k > 0:
         for c in range(len(plan.plans)):  # small-loop(the candidates: two compares for a leaf, once per fit)
             plan.held_tells = plan.held_tells or held_form(plan.plans[c])
@@ -8866,6 +8947,10 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
                                                       or _semi_unit(slot[].base_plans[0])))
     # (lane w974) told where the label -1 stands in each output: each output's estimator that asks it is told its own
     var tells = classifier and len(slot[].kepts) == outputs and kept_form(slot[].base_plans[0]) != KEPT_NONE
+    # (lane w1001) and which classes of its admission each output's rows hold, for a search over that output
+    var told_places = List[List[Int32]]()
+    if classifier and len(slot[].held_told) > 2 and slot[].held_told[0] == 0 and held_form(slot[].base_plans[0]):
+        told_places = meta_told_places(slot[].held_told)
     for j in range(outputs):  # driver-loop: over the outputs (admission into the set, once each)
         if valued:
             var own = List[Float32]()  # (none: a fit on codes, which are the numbers)
@@ -8876,6 +8961,8 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
         _add(slot, run, j, counts[j], columns[j], weights, _draw(call), _draw_count(call))
         if tells:
             meta_kept_tell(run.plans[j], [slot[].kepts[j].copy()])
+        if len(told_places) == outputs and len(slot[].search_from) == outputs:
+            meta_held_tell(run.plans[j], slot[].search_from[j], -1, told_places[j])
         if len(given_table) > 0:
             run.given_target(given_table[j], MEMBER_F64)
         elif len(given_cols) > 0:
@@ -10607,16 +10694,20 @@ def _pipe_frozen_codes(slot: _SlotPtr, call: _CallPtr, classes: Int, last: Int, 
         var table = List[Int32](capacity=classes + 1)
         table.append(Int32(-1))
         var held = 0
-        var numbered = len(made.label_values) == classes
-        for c in range(classes):  # driver-loop: over the fit's classes (one count each)
-            if msel_rows_where_i32(steps, call[].y.data, n, c, 0, 0) == 0:
-                table.append(Int32(-1))
-                continue
-            table.append(Int32(held))
-            held += 1
-            if numbered:
+        var numbered = len(made.label_values) > 0
+        var seen = msel_rows_where_i32(steps, call[].y.data, n, -1, 0, 0)
+        var c = 0
+        while seen < n:  # driver-loop: over the classes of the codes, until every row has its own (one count each)
+            var count = msel_rows_where_i32(steps, call[].y.data, n, c, 0, 0)
+            if numbered and count > 0:
+                if c >= len(made.label_values):
+                    raise Error("member ABI: a Pipeline's class code is outside its label values")
                 values.append(made.label_values[c])
-        if held == classes or held == 0:
+            table.append(Int32(held) if count > 0 else Int32(-1))
+            held += 1 if count > 0 else 0
+            seen += count
+            c += 1
+        if held == 0 or (held == classes and c == classes):
             return
         made.blocks.append(List[Float32](length=max(n, 1), fill=0.0))  # (int32 words in a block the state keeps)
         made.step_codes = Int(made.blocks[len(made.blocks) - 1].unsafe_ptr())
