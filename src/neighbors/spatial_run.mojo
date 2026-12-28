@@ -14,7 +14,7 @@ from neighbors.xn_request_run import xn_request_run, xn_scratch_f32, xn_scratch_
 from neighbors.neighbors_graph_run import XnOpRequest, xn_i32_word
 from x_neighbors.spatial_par import (
     SP_SOURCE_DELAUNAY, SP_SOURCE_KNN, SP_SOURCE_RADIUS, SP_TRANSFORM_NONE, SP_TRANSFORM_SPECTRAL, SP_INFO_WORDS,
-    SP_REFUSE_DUPLICATE, SP_REFUSE_RANGE, sp_float_below, sp_float_above, SP_TRANSFORM_COSINE,
+    SP_REFUSE_DUPLICATE, SP_REFUSE_RANGE, SP_TRANSFORM_COSINE,
 )
 from x_neighbors.spatial_par import SP_REFUSE_COPLANAR
 
@@ -24,8 +24,9 @@ struct SpatialGraphRequest(Copyable, Movable):
     """`coords`: the address of n x dim C-order float32 coordinates (finite). `source`: SP_SOURCE_*. `k`: the
     neighbours of the kNN source. `radius`: the radius source's radius (its largest end when an interval is
     given). `interval`: prune the edges whose distance is outside [lo, hi]. `percentile` < 0: none. The
-    double words are the caller's values as given; the float32 bounds the image compares with are derived
-    here, exactly (`sp_float_below`, `sp_float_above`). Lane spatial-3 (2026-11-29): `dim` the coordinates'
+    double words are the caller's values as given; the bounds the image compares with are those values in
+    float32, as every radius search takes its radius (lane w1032: they were rounded towards the inside, so a
+    row at float32's 0.1 was outside a radius of 0.1 here and inside it in radius_neighbors). Lane spatial-3 (2026-11-29): `dim` the coordinates'
     columns (2 or 3; `coords` is n x dim), `grid` Squidpy's grid coordinates (source kNN or Delaunay) with
     `n_rings` rings; `transform` may be SP_TRANSFORM_COSINE."""
     var coords: Int
@@ -103,7 +104,7 @@ def _spatial_op(request: SpatialGraphRequest, at: Array[Int, 6], info: List[Int3
         [request.coords, at[0], at[1], at[2], at[3], at[4], at[5], Int(info.unsafe_ptr())],
         [request.n, request.source, request.k, 1 if request.interval else 0, 1 if request.set_diag else 0,
          request.transform, room, request.dim, 1 if request.grid else 0, request.n_rings],
-        [Float64(sp_float_below(radius)), Float64(sp_float_above(lo)), Float64(sp_float_below(hi)),
+        [Float64(Float32(radius)), Float64(Float32(lo)), Float64(Float32(hi)),
          request.percentile])
 
 
