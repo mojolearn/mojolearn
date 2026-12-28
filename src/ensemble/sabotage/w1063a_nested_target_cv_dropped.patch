@@ -1,8 +1,9 @@
 diff --git a/ensemble/meta_admit.mojo b/ensemble/meta_admit.mojo
 --- a/ensemble/meta_admit.mojo
 +++ b/ensemble/meta_admit.mojo
-@@ -451,3 +451,3 @@
-     x_prep/prep_target_splits.mojo `prep_target_word_splits` reads its word."""
--    if family != MEMBER_FAMILY_XLINEAR and not (family == MEMBER_FAMILY_PREP and nested.name == "TargetEncoder"):
-+    if family != MEMBER_FAMILY_XLINEAR:  # SABOTAGE w1063a-nested-target-cv-dropped
+@@ -433,4 +433,4 @@
+     admission."""
+-    if not member_family_reads_splits(family):
++    if family >= 0:  # SABOTAGE w1063a-nested-target-cv-dropped: a nested estimator's own splitter is not handed on
          return
+     var splitter = 0

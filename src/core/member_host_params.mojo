@@ -34,8 +34,9 @@ scikit-learn's parameter surface, which the Python adapter computed and the othe
                                                        fit that cannot be carried kept until the next fit (the new state
                                                        WAITS: record.pending)
   member_host_apply_pending(plan, state, record, partial)
-                                                       before a fit: the waiting state takes the place (a partial_fit is
-                                                       refused in the carry's words)
+                                                       before a fit: the waiting state takes the place (a partial_fit
+                                                       goes on from a meta-estimator's old fit, else is refused in the
+                                                       carry's words)
   member_host_pending_drop(record)                     the waiting state freed (the owner's free)
   member_host_param_value                              also `name__key`, a named member, a whole grid, the waiting values
   member_host_param_names(record, deep)                get_params(deep)'s keys
@@ -708,8 +709,8 @@ def member_host_set_params(mut plan: MemberPlan, mut state: Int, mut record: Mem
       - a FITTED state whose fit cannot be carried into the new values keeps its fit (scikit-learn keeps the fitted
         attributes and predictions until the next fit): the new state is made NOW (every value checked in the core's
         words, the old state untouched on a refusal) and WAITS (`record.pending`, WIRING) until the next fit takes it
-        (`member_host_apply_pending`); a partial_fit before it is refused in the carry's words; get_params answers the
-        waiting values.
+        (`member_host_apply_pending`, which says what a partial_fit before it does); get_params answers the waiting
+        values.
     Every key is checked before any state changes: an unknown name is scikit-learn's ValueError."""
     if not record.named():
         raise Error("ValueError: mojolearn core C API: set_params reads the schema: the state was made by "
@@ -1358,6 +1359,17 @@ def _other_estimators(record: MemberSchemaRecord, keys: List[String], values: Li
     return False
 
 
+def _other_classes(old: MemberSchemaRecord, new: MemberSchemaRecord) -> Bool:
+    """Whether two records of one meta-estimator nest estimators of different classes, or another number of them. Once per
+    set_params of a fitted one: a compare a nested estimator."""
+    if len(old.nested_index) != len(new.nested_index):
+        return True
+    for u in range(len(old.nested_index)):  # small-loop(the nested estimators)
+        if old.nested_index[u] != new.nested_index[u]:
+            return True
+    return False
+
+
 def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRecord, keys: List[String],
                values: List[SchemaValue]) raises:
     """set_params of one state with keys that name its own parameters or its list members (no `__`): the body of
@@ -1517,6 +1529,10 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             # new state keeps the very fitted estimator_ the old one used until its next fit / conformalize, as
             # scikit-learn does after set_params(estimator=other); the plain walk named it by its construction index,
             # which the NEW construction resolved to the NEW estimator (or refused). 0 for every other family
+            if plan.family == MEMBER_FAMILY_ENSEMBLE and _other_classes(record, made.record):
+                # audit w1073a: a fitted estimator goes with the class that fitted it: the walk handed an SGDRegressor's
+                # states to the plan of the Ridge given in its place, which looks them up in its own store
+                raise Error("ValueError: its estimators are of other classes than the fitted ones")
             var leaf_size = 0
             var leaf_block = _leaf_size_block(made.record, plan.family, leaf_size)
             member_host_carry_fit(plan, state, made.plan, made.state, classes, held_flags, leaf_block, leaf_size)
@@ -1880,12 +1896,18 @@ def member_host_apply_pending(mut plan: MemberPlan, mut state: Int, mut record: 
     """Before a fit (lane core-params, row 16; was the Python adapter's `_apply_pending`): a replacement waiting on this
     state (a set_params whose fit could not be carried) takes the state's place: the old member state freed (its META
     plan store entry with it), the waiting plan, state and record the owner's, the owner's handle unchanged. Before a
-    partial_fit (`partial`) it is refused in the carry's words instead (scikit-learn's partial_fit continues the fit,
-    which these values cannot). WIRING: the fit entries (capi `mojolearn_member_fit` and its named form, the Mojo API's
-    `Member.fit`) call it first. One compare when none waits."""
+    partial_fit (`partial`) a meta-estimator's goes on waiting: scikit-learn's partial_fit continues the fitted
+    `estimators_` / `estimator_`, whatever `estimator` was set since, which the state here still holds (multioutput.py
+    `_partial_fit_estimator(self.estimators_[i] if not first_time else self.estimator, ...)`), and the next fit takes the
+    new one (audit w1073a: it was refused). Any other is refused in the carry's words: of the classes with a partial_fit
+    only an MLP's `operand_format` cannot be carried, a parameter scikit-learn has not. WIRING: the fit entries (capi
+    `mojolearn_member_fit` and its named form, the Mojo API's `Member.fit`) call it first. One compare when none
+    waits."""
     if record.pending == 0:
         return
     if partial:
+        if plan.family == MEMBER_FAMILY_ENSEMBLE:
+            return
         raise Error(record.pending_text)
     var handle = record.pending
     var entry = member_state_find(handle)

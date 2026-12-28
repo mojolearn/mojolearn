@@ -738,9 +738,12 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         loss_code = 3 if poisson else 0
     var sizes = xseq_run_mlp_sizes(d, slot[].hidden, o)
     var total = xseq_run_mlp_param_count(sizes)
-    var solver = Int(w[unsafe_offset=2])
     var activation = Int(w[unsafe_offset=1])
     var continuing = partial and slot[].fitted
+    # a partial_fit goes on with the optimizer the fit made, whatever `solver` was set since, and with the activation set
+    # now (scikit-learn's `_fit_stochastic`: `if not incremental or not hasattr(self, "_optimizer")`; audit w1073a: both
+    # were refused)
+    var solver = slot[].tags[0] if continuing and slot[].checkpoint else Int(w[unsafe_offset=2])
     var max_iter = 1 if partial else Int(w[unsafe_offset=15])
     var lbfgs = solver == MLP_SOLVER_LBFGS
     # an 'lbfgs' fit has no epochs to stop early (scikit-learn: "only effective when solver='sgd' or 'adam'") and keeps
@@ -774,8 +777,8 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         # then the counters (`check_resume`).
         if not slot[].checkpoint:
             raise Error("ValueError: this fitted MLP has no saved optimizer state; fit it again before partial_fit")
-        if slot[].tags[0] != solver or slot[].tags[1] != activation or slot[].tags[2] != route.mode:
-            raise Error("ValueError: partial_fit requires the same solver, activation and numerical mode")
+        if slot[].tags[2] != route.mode:
+            raise Error("ValueError: partial_fit requires the same numerical mode")
         var held_sizes = slot[].sizes.copy()
         var first_weights: List[Int] = [held_sizes[0], held_sizes[1]]
         var first_bias: List[Int] = [held_sizes[1]]
@@ -1434,6 +1437,10 @@ def _import(slot: _SlotP, call: _CallP) raises:
         if Int(slot[].scalars[6]) < 2:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted MLPClassifier state needs its class count")
     slot[].scalars[8] = Float64(len(sizes) - 1)
+    if slot[].checkpoint and len(slot[].moments) + len(slot[].wide_moments) > 0:
+        # the optimizer the checkpoint is of, by its moments (adam keeps two a parameter, sgd one): a set_params that
+        # names another solver carries the fit into a state whose words name that one (audit w1073a)
+        slot[].tags[0] = 0 if len(slot[].moments) + len(slot[].wide_moments) == 2 * _params_count(slot) else 1
     slot[].sizes = sizes^
     _name_params(slot)
     slot[].fitted = True

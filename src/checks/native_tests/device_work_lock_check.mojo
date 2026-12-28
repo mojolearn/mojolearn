@@ -11,6 +11,8 @@ from std.testing import TestSuite
 from std.atomic import Atomic, Ordering
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
 from core.host_parallel import host_parallelize
+from core.resident_upload_count import handoff_crossing_note, handoff_crossings
+from core.step_words import StepWords
 from core.device_work_lock import (
     DeviceWorkHold, device_work_at, device_work_take, device_work_give, device_work_plan_bind, device_work_plan_unbind,
 )
@@ -133,6 +135,40 @@ def test_rank_with_own_plan_owns_its_device() raises:
         _ = tokens
 
 
+def test_counts_are_the_holders() raises:
+    """Lane w1073: what `execution_` reads. The holder of device 0's record notes two crossings and its two tasks with no
+    plan one each: 4 between its two reads. The two tasks with a plan on another device (as a fit there) note one each
+    too, which that device's count shows and the holder's does not. (One count for the process answered 6.)"""
+    comptime if CPU_COLUMN_BUILD:
+        var at = device_work_at(1)
+        var outer = device_work_take(at)
+        var before = handoff_crossings()
+        handoff_crossing_note()
+        handoff_crossing_note()
+        var seen = List[Int64](length=_THREADS, fill=Int64(-1))
+        var words = StepWords[DType.int64](seen.unsafe_ptr())
+
+        def task(unit: Int) {imm words}:
+            try:
+                if unit % 2 == 1:
+                    device_work_plan_bind(unit)
+                    var other = handoff_crossings()
+                    handoff_crossing_note()
+                    words.store(unit, Int64(handoff_crossings() - other))
+                    device_work_plan_unbind()
+                else:
+                    handoff_crossing_note()
+            except:
+                pass
+
+        host_parallelize(task, _THREADS)
+        var counted = handoff_crossings() - before
+        device_work_give(outer)
+        require(counted == 4, "the holder's crossings: " + String(counted) + ", not 4")
+        for unit in range(1, _THREADS, 2):  # small-loop(the tasks with a plan)
+            require(seen[unit] == 1, "the crossing of device " + String(unit) + "'s task is counted there")
+
+
 def main() raises:
     var suite = TestSuite()
     comptime if CPU_COLUMN_BUILD:
@@ -140,4 +176,5 @@ def main() raises:
         suite.test[test_reentrant_and_cpu]()
         suite.test[test_lend_to_split]()
         suite.test[test_rank_with_own_plan_owns_its_device]()
+        suite.test[test_counts_are_the_holders]()
     suite^.run()

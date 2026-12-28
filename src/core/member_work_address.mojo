@@ -43,7 +43,7 @@ def member_work_address_on[column_host: Bool](family: Int, vendor: Int) raises -
         # A CPU ROUTE IN A GPU LIBRARY (lane owed-core, 2026-12-10; fix-locks-AUDIT open doubt): on a GPU wheel a
         # device='cpu' request is FORWARDED whole to the CPU column's library beside it (core/column_forward.mojo), whose
         # resolver takes the branch above, so a neural CPU request there already serialises on the CPU context (the
-        # process-wide device-work table, MojolearnDeviceWorkV3, is one slot for both libraries). A route of vendor 0
+        # process-wide device-work table, MojolearnDeviceWorkV4, is one slot for both libraries). A route of vendor 0
         # that reaches THIS library's resolver anyway (a GPU build with no accelerator target, the Mojo API of a GPU
         # build) takes the same lock as the CPU column for the same families, never 0. One compare, once per state
         if member_family_host_context(family):

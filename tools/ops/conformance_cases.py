@@ -5284,7 +5284,10 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
         if construct is None:
             raise _NoCase("case word", "%s's verify make %d holds a BYTES value (token byte strings), which the "
                                        "member case form has no word for (MOJOLEARN_VALUE_BYTES)" % (e["name"], k))
-        construct += _verify_refs_construct(mk.get("refs"), names)
+        if mk.get("folds"):
+            raise _NoCase("case word", "%s's verify make %d is given explicit folds one by one, which the member case "
+                                       "form has no word for (mojolearn_estimator_folds)" % (e["name"], k))
+        construct += _verify_refs_construct(mk.get("refs"), names) + _grid_construct(world, mk["estimator"], mk.get("grid"))
         if not strip_lane and found is None and world.man.made_class(mk["estimator"]) == cls:
             if recipe:
                 kept += _non_default(world, mk["estimator"], construct)

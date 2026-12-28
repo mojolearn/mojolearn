@@ -404,6 +404,9 @@ def manifold_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
         if not metrics_store_find(mode, vendor):
             seam_metrics_store_publish()
         route.entry = EntryRef(umap_ops_device_v1, entry_ref_word(mode, vendor, UMAP_OPERATION_COUNT))
+        # the x_decomp pool's transport, by which the 'pca' start takes a hand-off X (umap/manifold_member.mojo `_start_rows`)
+        route.fifth = EntryRef(seam_xd_store(), entry_ref_word(mode, vendor, XP_OP_COUNT))
+        route.has_fifth = True
     route.second = _xdecomp_table(mode, vendor)
     route.third = _xdecomp_table(mode, vendor)
     route.has_second = True

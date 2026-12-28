@@ -333,13 +333,52 @@ def msel_spec_sides(spec: MselSplitSpec, n: Int, codes: Int, classes: Int,
             _take(route, msel_plan_repeat(route, n, labels, MSEL_LABELS_SORTED, spec.k, stratified, spec.seed, r),
                   sides, codes, n, classes)
     elif kind == MSEL_SPEC_LISTED:
-        for s in range(len(spec.listed_test)):  # driver-loop: over the user's pairs (copies; the caller checks them)
+        for s in range(len(spec.listed_test)):  # driver-loop: over the user's pairs (copies)
             sides.train.append(spec.listed_train[s].copy())
             sides.test.append(spec.listed_test[s].copy())
+        msel_sides_within(sides, n)
     else:
         raise Error("RuntimeError: mojolearn: a splitter spec of unknown kind " + String(kind))
     _ = len(groups.codes)  # the plans and fills read the group codes through their address
     return sides^
+
+
+def _counted_from_zero(mut rows: List[Int64], n: Int) -> Int:
+    """One side's row numbers of n rows, each below 0 counted from the end; the place of the first that is no row, -1:
+    none."""
+    for i in range(len(rows)):  # native input marshaling: one side's row numbers
+        var row = Int(rows[i])
+        if row < -n or row >= n:
+            return i
+        if row < 0:
+            rows[i] = Int64(row + n)
+    return -1
+
+
+def msel_sides_within(mut sides: MselSides, n: Int) raises:
+    """THE ONE CHECK OF GIVEN FOLDS (audit w1073a): folds a caller gave, as a list of index pairs (MSEL_SPEC_LISTED) or one
+    by one (model_selection/msel_member_splits.mojo `msel_record_sides`), against the n rows of the fit that reads them, so
+    no estimator reads or marks a row that is not there. A number is read as NumPy reads it in scikit-learn's X[train]:
+    below 0 from the end, and past either end refused in its words. Once per fit given such folds, a side a host task."""
+    var count = 2 * sides.splits()
+    if count == 0:
+        return
+    var at = List[Int](length=count, fill=-1)
+    var held = 0
+    for s in range(sides.splits()):  # small-loop(the folds: their rows counted, for the split)
+        held += len(sides.train[s]) + len(sides.test[s])
+
+    def check(t: Int) {mut sides, mut at, imm n}:
+        if t % 2 == 0:
+            at[t] = _counted_from_zero(sides.train[t // 2], n)
+        else:
+            at[t] = _counted_from_zero(sides.test[t // 2], n)
+
+    host_parallelize(check, count, held)
+    for t in range(count):  # small-loop(the folds' sides: the first refusal)
+        if at[t] >= 0:
+            var row = sides.train[t // 2][at[t]] if t % 2 == 0 else sides.test[t // 2][at[t]]
+            raise Error("IndexError: index " + String(row) + " is out of bounds for axis 0 with size " + String(n))
 
 
 def msel_listed_sides_of_words(at: Int, count: Int) raises -> MselSides:

@@ -1,0 +1,10 @@
+diff --git a/x_prep/prep_member.mojo b/x_prep/prep_member.mojo
+--- a/x_prep/prep_member.mojo
++++ b/x_prep/prep_member.mojo
+@@ -5171,5 +5171,5 @@
+             raise Error("ValueError: mojolearn: TargetEncoder: the training rows of fold " + String(k) + " of cv must be "
+                 + "rows of X, each at most once and none of the fold's test rows")
+-        partial = partial or bad[k] == 1
++        partial = False  # SABOTAGE w1073-left-out-rows-trained: a row a split leaves out is one of its training rows
+     _ = len(table)  # read through table_at by the tasks above
+     return F

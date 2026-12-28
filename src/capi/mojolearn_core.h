@@ -2516,8 +2516,8 @@ int64_t mojolearn_estimator_closed_text(const char *estimator, char *buf, int64_
  * ABI 14 (lane core-params, rows 16, 35): keys as scikit-learn takes them: `a__b` at any depth (the nested state set,
  * each state above made again), a NAMED MEMBER of a list parameter replaced whole (an ESTIMATOR, 'drop' or
  * 'passthrough'), a whole param_grid as ONE TREE value, cv given drops explicit folds; a fit the new values cannot carry
- * WAITS: the state answers its old fit until the next fit, which takes the new values (a partial_fit is refused in the
- * carry's words). */
+ * WAITS: the state answers its old fit until the next fit, which takes the new values (a meta-estimator's partial_fit
+ * goes on from the old fit; any other's is refused in the carry's words). */
 int64_t mojolearn_estimator_set_params(int64_t state, int64_t n, const char *const *keys, const int64_t *kinds,
                                        const double *numbers, const int64_t *integers, const char *const *texts,
                                        const double *const *tuples, const int64_t *const *handles);

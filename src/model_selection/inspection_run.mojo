@@ -276,7 +276,7 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
     for i in range(d * repeats):  # driver-loop: over the importances (columns x repeats)
         bd[unsafe_offset=i] = importances[i]
     fields.append(field_matrix(String("importances"), MEMBER_F64, d, repeats, block_data^))
-    msel_scorer_notices(fields, notices)
+    msel_scorer_notices(fields, notices, handle)
     return result_mint(-1, fields^)
 
 

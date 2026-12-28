@@ -170,7 +170,9 @@ from std.time import perf_counter_ns
 from core.member_set_run import (
     MemberSetRun, member_set_prepare, member_set_fit_free, member_set_turn, member_set_run_release,
     member_set_first_failure, MEMBER_SET_WORKER, MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD, MEMBER_SET_LACKING,
+    member_slot_drawn,  # lane w1073: X in a hand-off slot
 )
+from neighbors.handed_slot import HandedSlot
 from xtrees.glue_calls import xt_device_folds, gather_view_f32, xt_gather_i32
 from std.memory import unsafe_memcpy
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -2164,15 +2166,25 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     # target is gathered on the host. The host column and a CPU-only install
     # have no scope, so every candidate is GATHERED there (unchanged).
     var y_host = not y_free and (any_gathered or any_pairwise or not (member_score or responding))
+    # X IN A HAND-OFF SLOT (lane w1073; `plan.x` THE FOLD X WORD, below 0): a slot has no view at a row, so a side is the
+    # slot whole, or its rows gathered on the device once, into a slot every candidate is scored on. The caller hands
+    # one only over candidates that read a slot (ensemble/ensemble_member.mojo `_search_slot_bit`)
+    var x_there = plan.x < 0
+    var side_slots = List[HandedSlot]()
     for s in range(used * sides):  # driver-loop: over the fold sides (their blocks, allocated once)
         var own = alias_of[s] < 0 and side_start[s] < 0
-        side_x.append(List[Float32](length=max(side_count[s] * d if any_gathered and own else 1, 1), fill=0.0))
+        side_x.append(List[Float32](length=max(side_count[s] * d if any_gathered and own and not x_there else 1, 1), fill=0.0))
         side_y.append(List[Int32](length=max(side_count[s] * y_cols if own and y_host else 1, 1),
                                   fill=Int32(0)))
     var columns = List[Int32](length=max(d, 1), fill=Int32(0))
     for j in range(d):  # small-loop(the column numbers 0 .. d-1 of a side's gather, once per fit)
         columns[j] = Int32(j)
-    if any_gathered:
+    for s in range(used * sides if x_there else 0):  # driver-loop: over the fold sides (one gather on the device each)
+        side_slots.append(HandedSlot())
+        if alias_of[s] < 0 and side_count[s] > 0 and not (side_start[s] == 0 and side_count[s] == n):
+            side_slots[s].slot = member_slot_drawn(plan.plans[0].route, plan.x, n, d, side_rows[s], side_count[s], 0, 0,
+                                                   False)
+    if any_gathered and not x_there:
         for s in range(used * sides):  # driver-loop: over the fold sides (one glue gather of X each, parallel inside)
             if alias_of[s] >= 0 or side_start[s] >= 0:
                 continue
@@ -2238,6 +2250,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         else:
             x_at[s] = Int(side_x[a].unsafe_ptr())
             y_dst[s] = 0 if y_free else Int(side_y[a].unsafe_ptr())
+        if x_there:
+            x_at[s] = side_slots[a].word() if side_slots[a].given() else plan.x
     var y_own = List[Int](length=max(used * sides, 1), fill=0)
     for s in range(used * sides):  # driver-loop: over the fold sides (1: the side gathers its own target block)
         y_own[s] = 1 if alias_of[s] < 0 and side_start[s] < 0 and y_host else 0
@@ -2846,6 +2860,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     _ = len(pair_x)  # (lane w1001) a precomputed matrix's blocks and the sides' row weights
     _ = len(side_w)
     _ = len(side_x)  # the blocks were read through every wave above
+    _ = len(side_slots)  # (and the slots: each goes when this list does)
     _ = len(side_y)
     _ = len(y_dst)
     _ = len(x_at)

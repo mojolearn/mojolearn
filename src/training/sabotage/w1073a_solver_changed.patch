@@ -1,0 +1,10 @@
+diff --git a/training/mlp_member.mojo b/training/mlp_member.mojo
+--- a/training/mlp_member.mojo
++++ b/training/mlp_member.mojo
+@@ -744,5 +744,5 @@
+     # now (scikit-learn's `_fit_stochastic`: `if not incremental or not hasattr(self, "_optimizer")`; audit w1073a: both
+     # were refused)
+-    var solver = slot[].tags[0] if continuing and slot[].checkpoint else Int(w[unsafe_offset=2])
++    var solver = Int(w[unsafe_offset=2])  # SABOTAGE w1073a-solver-changed: a partial_fit takes the solver set since
+     var max_iter = 1 if partial else Int(w[unsafe_offset=15])
+     var lbfgs = solver == MLP_SOLVER_LBFGS
