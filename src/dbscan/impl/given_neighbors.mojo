@@ -33,6 +33,7 @@ from dbscan.impl.corepoints.compute import core_points_compute, core_points_comp
 from dbscan.impl.runner import _dbscan_finish
 from dbscan.impl.sparse.detail.csr import DBSCAN_CC_FLAG_CELLS, weak_cc_batched
 from dbscan.impl.vertexdeg.algo import weighted_vertex_deg_csr
+from neighbors.handed_words import handed_i32_fill  # lane w997: a CSR the search left in slots of the device
 
 comptime GIVEN_TPB = 256
 
@@ -53,7 +54,9 @@ def dbscan_fit_given(
     out_core_address: Int,
 ) raises -> Int:
     """The module note's fit. `starts_address`: n_rows + 1 host int32 row starts; `cols_address`: `edges` host int32
-    neighbour rows; `out_labels_address`: n_rows host int32 labels (scikit-learn's convention); `sample_weight_address`
+    neighbour rows; or (lane w997) both NEGATIVE: THE FOLD X WORDS of the slots a device search left them in, which
+    the caller owns and frees after this returns (the copies out of them are queued on `ctx` and done at the
+    synchronize before the labels come down). `out_labels_address`: n_rows host int32 labels (scikit-learn's convention); `sample_weight_address`
     (0: none): n_rows host float32; `out_core_address` (0: not wanted): n_rows host uint8, the core mask.
     `n_features`, `eps` and `metric` name the fit in the identity trace only. Returns the propagation passes."""
     if n_rows < 1:
@@ -76,10 +79,26 @@ def dbscan_fit_given(
     var h_flag = ctx.enqueue_create_host_buffer[DType.int32](DBSCAN_CC_FLAG_CELLS)
     var weights = ctx.enqueue_create_buffer[DType.float32](n_rows if has_weights else 1)
     var wght_sum = ctx.enqueue_create_buffer[DType.float32](n_rows if has_weights else 1)
-    ctx.enqueue_copy(dst_buf=ex_scan, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=starts_address))
-    if edges > 0:
-        ctx.enqueue_copy(dst_buf=col_ind,
-                         src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cols_address))
+    # THE CSR AS THE TREE LEFT IT ON THE DEVICE (lane w997; OPEN_WORK E2 (1)): negative address words are THE FOLD X
+    # WORDS of the two slots the search wrote (cluster/space_tree_device.mojo `space_tree_radius_device_handed`), read on
+    # this image's context by one device copy and one launch each (neighbors/handed_words.mojo): no download between
+    # the search and the labels, and no host address is made a pointer. Host addresses (a caller that holds the CSR
+    # in host words) upload as before; one compare a fit either way.
+    # (the float32 buffers the two launches read, kept to the end; empty, and nothing allocated, for host addresses)
+    var held = List[DeviceBuffer[DType.float32]]()
+    if starts_address < 0:
+        if edges > 0 and cols_address >= 0:
+            raise Error("member ABI: DBSCAN's fit from given neighbours takes both arrays of the CSR in slots, or both "
+                + "at host addresses")
+        held.append(handed_i32_fill(ctx, ex_scan, starts_address, n_rows + 1))
+        if edges > 0:
+            held.append(handed_i32_fill(ctx, col_ind, cols_address, edges))
+    else:
+        ctx.enqueue_copy(dst_buf=ex_scan,
+                         src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=starts_address))
+        if edges > 0:
+            ctx.enqueue_copy(dst_buf=col_ind,
+                             src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cols_address))
     ctx.enqueue_function[given_degree_kernel](
         ex_scan.unsafe_ptr(), vd.unsafe_ptr(), Int32(n_rows),
         grid_dim=((n_rows + 1 + GIVEN_TPB - 1) // GIVEN_TPB, 1, 1), block_dim=(GIVEN_TPB, 1, 1))
@@ -103,7 +122,8 @@ def dbscan_fit_given(
         ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=out_core_address),
                          src_buf=core)
     ctx.synchronize()
-    _ = ex_scan^  # read by the launches through their addresses: named after the synchronize
+    _ = held^  # read by the launches through their addresses: named after the synchronize
+    _ = ex_scan^
     _ = col_ind^
     _ = vd^
     _ = core^

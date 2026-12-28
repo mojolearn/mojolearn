@@ -146,7 +146,9 @@ from neighbors.minkowski_cells import dbscan_is_minkowski, dbscan_minkowski_powe
 from cluster.neighbor_search import (
     NeighborSearch, neighbor_density_walks, neighbor_search_drop, neighbor_tree_build, neighbor_tree_density,
     neighbor_tree_radius,
+    NEIGHBOR_EXEC_ALL, NEIGHBOR_EXEC_ALGORITHM, NEIGHBOR_EXEC_COLUMN, NeighborHanded, neighbor_tree_radius_handed,
 )
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST  # lane w997: the column whose tree answer stays on the device
 from cluster.neighbor_words import (
     NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_refuse,
     neighbor_tree_serves,
@@ -182,6 +184,9 @@ comptime _BLOCK_LABELS = MEMBER_BLOCK_FAMILY
 comptime _BLOCK_INDICES = MEMBER_BLOCK_FAMILY + 1
 comptime _BLOCK_COMPONENTS = MEMBER_BLOCK_FAMILY + 2
 comptime _BLOCK_CORE_LABELS = MEMBER_BLOCK_FAMILY + 3
+# lane w997: DBSCAN's `execution_` (FAMILY + 4 .. + 8 are KernelDensity's blocks of this family), a view of
+# `tree_report`; read by its number only, never walked by a save
+comptime _BLOCK_EXECUTION = MEMBER_BLOCK_FAMILY + 9
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
@@ -236,8 +241,16 @@ struct DensityMemberSlot(Copyable, Movable, Defaultable):
     var kde_atol: Float64
     var kde_rtol: Float64
     var tree_words: List[Float64]
+    # DBSCAN's `execution_` (lane w997; _BLOCK_EXECUTION): the four execution words of the last fit's neighbourhood
+    # search (cluster/neighbor_search.mojo NEIGHBOR_EXEC_*), kept here because a tree-word fit drops its tree, and
+    # the search's own words with it, before its stages run
+    var tree_report: List[Int32]
+    # True from a fit made in this process to the state's next fit, import or free: `execution_` exists then
+    var searched_fit: Bool
 
     def __init__(out self):
+        self.tree_report = List[Int32](length=NEIGHBOR_EXEC_ALL, fill=Int32(0))
+        self.searched_fit = False
         self.tree = NeighborSearch()
         self.tree_lock = 0
         self.kde_atol = 0.0
@@ -274,6 +287,7 @@ struct DensityMemberSlot(Copyable, Movable, Defaultable):
 
     def clear(mut self):
         self.fitted = False
+        self.searched_fit = False
         self.core_moved = List[Float32]()
         self.features = 0
         self.train = 0
@@ -296,7 +310,8 @@ struct DensityMemberSlot(Copyable, Movable, Defaultable):
 # V4 (w520-s2): the slot's `bandwidth_rule` and `bandwidth_word` (KernelDensity's 'scott' / 'silverman', bandwidth_).
 # V5 (lane w709): the slot's `space` and `core_moved` (DBSCAN's metric_params).
 # V6 (lane w749b): the slot's `tree`, `tree_lock`, `kde_atol`, `kde_rtol` and `tree_words` (the tree words).
-comptime _STORE = MemberStore[DensityMemberSlot, "MojolearnDensityMemberStoreV6", 6, "DBSCAN", _CHUNK, _INDEX_SPAN]
+# V7 (lane w997): the slot's `tree_report` (DBSCAN's execution_), and the search's execution words are four.
+comptime _STORE = MemberStore[DensityMemberSlot, "MojolearnDensityMemberStoreV7", 7, "DBSCAN", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[DensityMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
@@ -634,17 +649,42 @@ def _fit_tree(slot: _Slot, call: _Call, searched: Int, weights: Int, labels_addr
     slot[].tree.algorithm = kind
     slot[].tree.leaf_size = leaf if leaf >= 1 else 30
     neighbor_tree_build(slot[].tree, _EST, kind, searched, rows, d, code, power)
-    var starts = List[Int32]()
-    var cols = List[Int32]()
-    var dist = List[Float32]()
-    var edges = neighbor_tree_radius[DType.int32](slot[].tree, _EST, searched, rows, slot[].eps, False, False, starts, cols,
-                                                  dist)
-    neighbor_search_drop(slot[].tree)
-    var n_iter = _driver(call).fit_given(DBSCANGivenRequest(Int(starts.unsafe_ptr()), Int(cols.unsafe_ptr()),
-        labels_address, weights, core_address, rows, d, edges, slot[].min_samples, slot[].cap, slot[].metric,
-        slot[].eps))
-    _ = len(starts) + len(cols)  # read by the fit through their addresses
+    var radius = slot[].eps  # the tree's radius: one word for both columns' queries
+    var n_iter: Int
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var starts = List[Int32]()
+        var cols = List[Int32]()
+        var dist = List[Float32]()
+        var edges = neighbor_tree_radius[DType.int32](slot[].tree, _EST, searched, rows, radius, False, False, starts,
+                                                      cols, dist)
+        _tree_report(slot)
+        neighbor_search_drop(slot[].tree)
+        n_iter = _driver(call).fit_given(DBSCANGivenRequest(Int(starts.unsafe_ptr()), Int(cols.unsafe_ptr()),
+            labels_address, weights, core_address, rows, d, edges, slot[].min_samples, slot[].cap, slot[].metric,
+            slot[].eps))
+        _ = len(starts) + len(cols)  # read by the fit through their addresses
+    else:
+        # THE NEIGHBOURHOODS STAY ON THE DEVICE (lane w997; OPEN_WORK E2 (1)): the tree's CSR is left in two slots
+        # of the device and the stages read them there (dbscan/impl/given_neighbors.mojo), so nothing is brought
+        # down between the search and the labels (before: two host lists filled by two downloads, then uploaded
+        # again by the stages; four address casts, gone). `handed` OWNS the slots: it is named after the stages
+        # returned, and it frees them whichever way this function ends.
+        var handed = NeighborHanded()
+        neighbor_tree_radius_handed(slot[].tree, _EST, searched, rows, radius, handed)
+        _tree_report(slot)
+        neighbor_search_drop(slot[].tree)
+        n_iter = _driver(call).fit_given(DBSCANGivenRequest(handed.starts, handed.ids, labels_address, weights,
+            core_address, rows, d, handed.pairs, slot[].min_samples, slot[].cap, slot[].metric, slot[].eps))
+        _ = handed^  # the stages' copies out of the slots ended at their own wait: freed here
     return n_iter
+
+
+def _tree_report(slot: _Slot):
+    """DBSCAN's `execution_` (lane w997): the tree search's four execution words (cluster/neighbor_search.mojo
+    NEIGHBOR_EXEC_*) copied into the state before the fit's tree is dropped, which clears the search's own. Four
+    stores a tree-word fit."""
+    for i in range(NEIGHBOR_EXEC_ALL):  # small-loop(four words, once a fit)
+        slot[].tree_report[i] = slot[].tree.execution[i]
 
 
 def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
@@ -706,6 +746,13 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
         var request = dbscan_fit_request(searched, labels_address, weights, workspace.address(), rows, d,
             slot[].min_samples, slot[].budget, slot[].cap, slot[].method, slot[].metric, slot[].eps)
         n_iter = driver.fit_store(request) if x.resident else driver.fit(request)
+        # lane w997, `execution_` of a fused fit: it ran on this library's column; the brute-force pass (0) or the
+        # ball cover (1) found the neighbourhoods inside the runner (the method word is the report's); no tree, and
+        # nothing of a search's answer to bring anywhere. Four stores a fit.
+        slot[].tree_report[NEIGHBOR_EXEC_COLUMN] = Int32(1)
+        slot[].tree_report[NEIGHBOR_EXEC_ALGORITHM] = Int32(slot[].method)
+        slot[].tree_report[2] = Int32(0)
+        slot[].tree_report[3] = Int32(0)
     _ = held^  # the moved rows, read by the fit
     _ = weight_rows^
     # The class's own count and gather passes, in its order.
@@ -723,6 +770,7 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     slot[].features = d
     _space_core(slot, call)  # lane w709
     slot[].fitted = True
+    slot[].searched_fit = True  # lane w997: `execution_` reads this fit's search
     if output == MEMBER_OP_PREDICT:
         unsafe_memcpy(dest=_I32P(unsafe_from_address=call[].dst.data), src=slot[].labels.unsafe_ptr(), count=rows)
 
@@ -1293,6 +1341,12 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].components.unsafe_ptr()) if m > 0 else 0, m, slot[].features)
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
+    elif block == _BLOCK_EXECUTION and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # lane w997: `execution_`, a view of the state's four int32 words about the last fit's neighbourhood search
+        # (not one of the five blocks a save walks: a loaded model has searched nothing)
+        if not slot[].searched_fit:
+            raise Error("AttributeError: 'DBSCAN' object has no attribute 'execution_'")
+        call[].dst = MemberMatrix(Int(slot[].tree_report.unsafe_ptr()), 1, NEIGHBOR_EXEC_ALL, MEMBER_I32)
     else:
         raise Error("member ABI: a DBSCAN member has no fitted block " + String(block))
     call[].block = block
@@ -1315,6 +1369,7 @@ def _import(slot: _Slot, call: _Call) raises:
     if block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         _release_resident(slot, call)
         slot[].fitted = False
+    slot[].searched_fit = False  # lane w997: a loaded model has searched nothing (no `execution_`)
     if block == _BLOCK_LABELS:
         slot[].labels = _take_i32(call, "labels")
     elif block == _BLOCK_INDICES:
