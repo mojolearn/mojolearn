@@ -1010,6 +1010,12 @@ def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
     if estimator.kind == SCHEMA_VALUE_ESTIMATOR:
         # search_ok / carrier_ok (lane w35-core): THE NESTED SEARCH is admitted again at every step (doc above)
         var clone = meta_nested_of_handle(Int(estimator.integer), 0, True, True)
+        if clone.plan.family == MEMBER_FAMILY_ENSEMBLE and Int(clone.plan.params[0]) == META_ITERIMP:
+            # an imputer fits and transforms, and an imputation step asks a predict: scikit-learn's parameter check
+            var name = clone.name.copy()
+            meta_nested_release(clone)
+            raise Error("ValueError: The 'estimator' parameter of IterativeImputer must be None or an object implementing "
+                        + "'fit' and 'predict'. Got a " + name + " instance instead.")
         if clone.plan.family == MEMBER_FAMILY_ENSEMBLE and (
                 len(clone.plan.params) != META_PARAM_COUNT or len(clone.owned) != 1):
             meta_nested_release(clone)

@@ -65,7 +65,7 @@ from core.meta_words import meta_unlabelled_class, META_CHAIN_CLASSIFIER, META_P
 # lane w983: the folds given after construction to a chain or a tuned threshold (`_cv_folds_given`)
 from core.meta_words import meta_chain_kind, META_TUNED_THRESHOLD
 # lane w983: the numbers of the labels, for a step below that reads y as numbers (`_values_given`)
-from core.meta_words import META_PARAM_RENEW_VALUES
+from core.meta_words import META_PARAM_RENEW_VALUES, meta_iterimp_renews
 from ensemble.ensemble_member import values_form, meta_state_label_values
 from ensemble.meta_admit_pipeline import meta_label_numbers
 from ensemble.ensemble_member import meta_state_cv_folds
@@ -197,7 +197,10 @@ def _carrier_marked(var plan: MemberPlan, nested: List[MetaNested]) raises -> Me
         # lane w24-audit: a nested CARRIER of a search marks this one too (its renew walks down the chain); such a
         # clone was admitted only by a carrier kind (core/meta_admit.mojo `meta_nested_of_state`'s `carrier_ok`)
         var live = not nested[u].settings_only
-        var searched = _search_clone(nested[u]) or (live and meta_carrier_renews(nested[u].plan))
+        # (an IterativeImputer over a search admits it at each of its own steps, from that search's state: this one holds
+        # the imputer, which holds the search)
+        var searched = _search_clone(nested[u]) or (live and (meta_carrier_renews(nested[u].plan)
+                                                              or meta_iterimp_renews(nested[u].plan)))
         # lane w971: a frozen classifier, itself or in a carrier marked for one
         var frozen = not searched and live and (meta_carrier_compares(nested[u].plan)
                                                 or (compares and meta_frozen_below(nested[u].plan)))
