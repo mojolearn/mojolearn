@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 4505
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 231003539726757695LL
+#define MOJOLEARN_FUNCTION_COUNT 4573
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 779105586499933112LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -11508,7 +11508,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_LINPROG "optimize.linprog"
-/* optimize.linprog: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a dual simplex method (bounded variables, dual steepest-edge pricing, the bound-flipping ratio test); 'highs-ipm' and scipy's legacy 'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous self-dual embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal revised simplex method with Bland's rule; 'highs' (the default) the dual simplex method, the solver HiGHS itself chooses for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover': False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis, consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs the first-order method for large problems, in float32. On a GPU the problems of a batch of small programs are solved side by side, one device thread each; a large program (by its rows and columns alone) is solved with every device thread working on it, by either simplex method, the interior-point method or the branch and bound, and the answer's bits do not depend on which of the two ran. 'pdlp' solves each problem in one device thread. The result's message ends with the solver that ran, in brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts the running method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
+/* optimize.linprog: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a dual simplex method (bounded variables, dual steepest-edge pricing, the bound-flipping ratio test); 'highs-ipm' and scipy's legacy 'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous self-dual embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal revised simplex method with Bland's rule; 'highs' (the default) the dual simplex method, the solver HiGHS itself chooses for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover': False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis, consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs the first-order method for large problems, in float32. On a GPU the problems of a batch of small programs are solved side by side, one device thread each; a large program (by its rows and columns alone) is solved with every device thread working on it, by either simplex method, the interior-point method, the branch and bound or 'pdlp', and the answer's bits do not depend on which of the two ran. The result's message ends with the solver that ran, in brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts the running method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64 [...]
  *   array  A_ub                 data       F64 [...] (optional)
@@ -12592,7 +12592,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_ROOT "optimize.root"
-/* optimize.root: Find a root of n functions of n variables (SciPy's root), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. method: 'hybr' (the default: Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian), 'lm' (Levenberg-Marquardt, least_squares' own; fun may then answer more values than it takes), 'broyden1', 'broyden2', 'anderson', 'krylov' (Newton steps by the inner_method named, LGMRES by default, with exact Jacobian products),'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane'. x0 is (n,), or (B, n): a batch of starts solved at once, each answer then with a leading axis B. Returns SciPy's OptimizeResult: x, success, status (not for 'df-sane'), message, fun, nfev and method; njev, fjac, r and qtf for 'hybr'; nit for the methods after 'lm'; inner_method for 'krylov'. options takes SciPy's numbers for the method: xtol, maxfev, factor ('hybr'); xtol, ftol, gtol, maxiter, factor ('lm'; factor, 100 when not given, is the first step's bound in units of the scaled size of x0, or the bound itself where x0 is 0); nit, maxiter, ftol, fatol, xtol, xatol, and alpha, max_rank, to_retain, M, w0, alphamax, inner_maxiter, outer_k given directly where SciPy nests them in jac_options; ftol, fatol, maxfev, M, sigma_eps, sigma_0 ('df-sane'). Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol of 'hybr' below 4.8e-7 and an ftol of 'df-sane' below 9.5e-7 are taken as those; the options that set how SciPy differences the function (eps, band, col_deriv, rdiff) change nothing, since the derivatives are the program's own; inner_maxiter is also the length of LGMRES' cycle, which SciPy fixes at its default, 30. With 'lm' the residuals and the Jacobian are made on the library's device, and the steps from them on the CPU. Raises ValueError, in SciPy's words, for an unknown method and a wrong line search, and TypeError when the program does not answer as many values as it takes.
+/* optimize.root: Find a root of n functions of n variables (SciPy's root), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. method: 'hybr' (the default: Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian), 'lm' (Levenberg-Marquardt, least_squares' own; fun may then answer more values than it takes), 'broyden1', 'broyden2', 'anderson', 'krylov' (Newton steps by the inner_method named, LGMRES by default, with exact Jacobian products),'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane'. x0 is (n,), or (B, n): a batch of starts solved at once, each answer then with a leading axis B. Returns SciPy's OptimizeResult: x, success, status (not for 'df-sane'), message, fun, nfev and method; njev, fjac, r and qtf for 'hybr'; nit for the methods after 'lm'; inner_method for 'krylov'. options takes SciPy's numbers for the method: xtol, maxfev, factor ('hybr'); xtol, ftol, gtol, maxiter, factor ('lm'; factor, 100 when not given, is the first step's bound in units of the scaled size of x0, or the bound itself where x0 is 0); nit, maxiter, ftol, fatol, xtol, xatol, and alpha, max_rank, to_retain, M, w0, alphamax, inner_maxiter, outer_k given directly where SciPy nests them in jac_options; ftol, fatol, maxfev, M, sigma_eps, sigma_0 ('df-sane'). Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol of 'hybr' below 4.8e-7 and an ftol of 'df-sane' below 9.5e-7 are taken as those; the options that set how SciPy differences the function (eps, band, col_deriv, rdiff) change nothing, since the derivatives are the program's own; inner_maxiter is also the length of LGMRES' cycle, which SciPy fixes at its default, 30. With 'lm' the residuals, the Jacobian, its factorizations and the solves for each step are made on the library's device. Raises ValueError, in SciPy's words, for an unknown method and a wrong line search, and TypeError when the program does not answer as many values as it takes.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x0                   data       F32 [...]
  *   array  diag                 scale      F32 [...] (optional)
@@ -17344,6 +17344,442 @@
  *   output values               data   entry [...]
  */
 
+#define MOJOLEARN_FN_SPARSE_KRON "sparse.kron"
+/* sparse.kron: The Kronecker product of two matrices (scipy.sparse.kron): the matrix of blocks A[i, j] B. Example: kron([[0, 2], [5, 0]], [[1, 2], [3, 4]]) is [[0, 0, 2, 4], [0, 0, 6, 8], [5, 10, 0, 0], [15, 20, 0, 0]]. With format='bsr' a B that is at least half full is the block.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    data       F32/F64/I32/I64 [n,m]
+ *   array  B                    data       F32/F64/I32/I64 [p,q]
+ *   value  format               union                  construct default null
+ *   value  device               device                 construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_KRONSUM "sparse.kronsum"
+/* sparse.kronsum: The Kronecker sum of two square matrices (scipy.sparse.kronsum): kron(I, A) + kron(B, I), with I the identity of the other's order; sums that are zero are no entries. Example: kronsum([[1, 2], [3, 4]], [[10]]) is [[11, 2], [3, 14]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    data       F32/F64/I32/I64 [n,m]
+ *   array  B                    data       F32/F64/I32/I64 [p,q]
+ *   value  format               union                  construct default null
+ *   value  device               device                 construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_TRIL "sparse.tril"
+/* sparse.tril: The entries of a matrix on or below its k-th diagonal (scipy.sparse.tril). Example: tril([[1, 2], [3, 4]]) keeps 1, 3 and 4.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    data       F32/F64/I32/I64 [n,m]
+ *   value  k                    number                 construct default 0
+ *   value  format               union                  construct default null
+ *   value  device               device                 construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_TRIU "sparse.triu"
+/* sparse.triu: The entries of a matrix on or above its k-th diagonal (scipy.sparse.triu). Example: triu([[1, 2], [3, 4]]) keeps 1, 2 and 4.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    data       F32/F64/I32/I64 [n,m]
+ *   value  k                    number                 construct default 0
+ *   value  format               union                  construct default null
+ *   value  device               device                 construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_HSTACK "sparse.hstack"
+/* sparse.hstack: Matrices side by side (scipy.sparse.hstack), all of as many rows. Example: hstack([[[1, 2], [3, 4]], [[5], [6]]]) is [[1, 2, 5], [3, 4, 6]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  blocks               data       F32/F64/I32/I64 [...]
+ *   value  format               union                  construct default null
+ *   value  dtype                union                  construct default null
+ *   value  device               device                 construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_VSTACK "sparse.vstack"
+/* sparse.vstack: Matrices one below the other (scipy.sparse.vstack), all of as many columns. Example: vstack([[[1, 2], [3, 4]], [[5, 6]]]) is [[1, 2], [3, 4], [5, 6]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  blocks               data       F32/F64/I32/I64 [...]
+ *   value  format               union                  construct default null
+ *   value  dtype                union                  construct default null
+ *   value  device               device                 construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_BLOCK_ARRAY "sparse.block_array"
+/* sparse.block_array: A matrix made of rows of blocks (scipy.sparse.block_array): a list of rows, each a list of as many matrices. None in Python, and an array of shape (0, 0) in every language, stands for a block of zeros of the size its row and column have. Example: block_array([[[[1, 2], [3, 4]], [[5], [6]]], [None, [[7]]]]) is [[1, 2, 5], [3, 4, 6], [0, 0, 7]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  blocks               data       F32/F64/I32/I64 [...]
+ *   value  format               union                  construct default null
+ *   value  dtype                union                  construct default null
+ *   value  device               device                 construct default null
+ *   value  block_counts         int_list               construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_BMAT "sparse.bmat"
+/* sparse.bmat: block_array by SciPy's older name for it (scipy.sparse.bmat). Example: bmat([[[[1]], [[2]]]]) is [[1, 2]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  blocks               data       F32/F64/I32/I64 [...]
+ *   value  format               union                  construct default null
+ *   value  dtype                union                  construct default null
+ *   value  device               device                 construct default null
+ *   value  block_counts         int_list               construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_BLOCK_DIAG "sparse.block_diag"
+/* sparse.block_diag: Matrices along the diagonal of a matrix of zeros (scipy.sparse.block_diag). A number is a matrix of one cell, and a list of numbers one row; the zeros of a dense matrix are stored, as SciPy stores an array's. Example: block_diag([[[1, 2]], [[3], [4]]]) is [[1, 2, 0], [0, 0, 3], [0, 0, 4]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  mats                 data       F32/F64/I32/I64 [...]
+ *   value  format               union                  construct default null
+ *   value  dtype                union                  construct default null
+ *   value  device               device                 construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_EYE "sparse.eye"
+/* sparse.eye: Ones on the k-th diagonal of an m x n matrix (scipy.sparse.eye). Example: eye(2, 3, 1) is [[0, 1, 0], [0, 0, 1]].
+ *   devices cpu, gpu, modes identical, fast
+ *   value  m                    number                 construct default null
+ *   value  n                    number                 construct default null
+ *   value  k                    number                 construct default 0
+ *   value  dtype                union                  construct default "float64"
+ *   value  format               union                  construct default null
+ *   value  device               device                 construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_EYE_ARRAY "sparse.eye_array"
+/* sparse.eye_array: eye with SciPy's newer signature (scipy.sparse.eye_array): k, dtype and format by name. Example: eye_array(2) is [[1, 0], [0, 1]].
+ *   devices cpu, gpu, modes identical, fast
+ *   value  m                    number                 construct default null
+ *   value  n                    number                 construct default null
+ *   value  k                    number                 construct default 0
+ *   value  dtype                union                  construct default "float64"
+ *   value  format               union                  construct default null
+ *   value  device               device                 construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_IDENTITY "sparse.identity"
+/* sparse.identity: The identity matrix of order n (scipy.sparse.identity). Example: identity(2) is [[1, 0], [0, 1]].
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n                    number                 construct default null
+ *   value  dtype                union                  construct default "float64"
+ *   value  format               union                  construct default null
+ *   value  device               device                 construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_DIAGS "sparse.diags"
+/* sparse.diags: A matrix by its diagonals (scipy.sparse.diags): a list of them, each a vector or one number for all of its diagonal, and the offset of each. Numbers alone with one offset are one diagonal. Without a shape the matrix is square and as large as the first diagonal asks. Zeros are no entries but with format='dia', which keeps the table. Integers become float64, as SciPy's answer today; dtype chooses. Example: diags([[1, 2, 3], [4, 5]], [0, 1]) is [[1, 4, 0], [0, 2, 5], [0, 0, 3]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  diagonals            data       F32/F64/I32/I64 [...]
+ *   array  offsets              data       I64 [...] (optional)
+ *   array  shape                data       I64 [...] (optional)
+ *   value  format               union                  construct default null
+ *   value  dtype                union                  construct default null
+ *   value  device               device                 construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_DIAGS_ARRAY "sparse.diags_array"
+/* sparse.diags_array: diags with SciPy's newer signature (scipy.sparse.diags_array): everything after the diagonals by name. Example: diags_array([[1, 2]], offsets=[-1]) is [[0, 0, 0], [1, 0, 0], [0, 2, 0]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  diagonals            data       F32/F64/I32/I64 [...]
+ *   array  offsets              data       I64 [...] (optional)
+ *   array  shape                data       I64 [...] (optional)
+ *   value  format               union                  construct default null
+ *   value  dtype                union                  construct default null
+ *   value  device               device                 construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_SPDIAGS "sparse.spdiags"
+/* sparse.spdiags: A matrix by a table of diagonals (scipy.sparse.spdiags): entry c of row d of data stands in column c of the diagonal diags[d]. Example: spdiags([[1, 2, 3], [4, 5, 6]], [0, 1], 3, 3) is [[1, 5, 0], [0, 2, 6], [0, 0, 3]]: the 4 falls outside.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  data                 data       F32/F64/I32/I64 [...]
+ *   array  diags                data       I64 [...]
+ *   array  m                    data       I64 [...] (optional)
+ *   value  n                    number                 construct default null
+ *   value  format               union                  construct default null
+ *   value  device               device                 construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_RANDOM "sparse.random"
+/* sparse.random: A matrix with entries at random places (scipy.sparse.random): round(density m n) of them, no two in one place, uniform in [0, 1), or any integer of an integer dtype. The matrix depends on the seed alone, not on the device. Example: random(3, 4, density=0.25) has 3 entries.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  m                    number                 construct default null
+ *   value  n                    number                 construct default null
+ *   value  density              number                 construct default 0.01
+ *   value  format               union                  construct default "coo"
+ *   value  dtype                union                  construct default null
+ *   value  rng                  number                 construct default null
+ *   value  data_rvs             refuse_unless_default  construct default null
+ *   value  device               device                 construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_RAND "sparse.rand"
+/* sparse.rand: random with uniform values and no sampler (scipy.sparse.rand). Example: rand(2, 2, density=1) has 4 entries.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  m                    number                 construct default null
+ *   value  n                    number                 construct default null
+ *   value  density              number                 construct default 0.01
+ *   value  format               union                  construct default "coo"
+ *   value  dtype                union                  construct default null
+ *   value  rng                  number                 construct default null
+ *   value  device               device                 construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_RANDOM_ARRAY "sparse.random_array"
+/* sparse.random_array: random with SciPy's newer signature (scipy.sparse.random_array): the shape, then everything by name. Example: random_array((2, 2), density=0.5) has 2 entries.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  shape                data       I64 [...]
+ *   value  density              number                 construct default 0.01
+ *   value  format               union                  construct default "coo"
+ *   value  dtype                union                  construct default null
+ *   value  rng                  number                 construct default null
+ *   value  data_sampler         refuse_unless_default  construct default null
+ *   value  device               device                 construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_SWAPAXES "sparse.swapaxes"
+/* sparse.swapaxes: A matrix with two axes exchanged (scipy.sparse.swapaxes): the transpose, as coo, for 0 and 1; the matrix itself, in its own format (a dense one as coo), for an axis and itself. Example: swapaxes([[1, 2]], 0, 1) is [[1], [2]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    data       F32/F64/I32/I64 [n,m]
+ *   value  axis1                number                 construct default null
+ *   value  axis2                number                 construct default null
+ *   value  device               device                 construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_PERMUTE_DIMS "sparse.permute_dims"
+/* sparse.permute_dims: A matrix with its axes in another order (scipy.sparse.permute_dims): the transpose, as coo, for axes (1, 0) or None; the matrix itself, in its own format (a dense one as coo), for (0, 1). Example: permute_dims([[1, 2]], (1, 0)) is [[1], [2]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    data       F32/F64/I32/I64 [n,m]
+ *   array  axes                 data       I64 [...] (optional)
+ *   value  copy                 truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_MATRIX_TRANSPOSE "sparse.matrix_transpose"
+/* sparse.matrix_transpose: The transpose of a matrix (scipy.sparse.matrix_transpose): of a csr matrix as csc, of a csc one as csr, of any other as coo. Example: matrix_transpose([[1, 2]]) is [[1], [2]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    data       F32/F64/I32/I64 [n,m]
+ *   value  device               device                 construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LOAD_NPZ "sparse.load_npz"
+/* sparse.load_npz: Read a sparse matrix from a .npz file that scipy.sparse.save_npz or this library's save_npz wrote (scipy.sparse.load_npz), in the format the file names. A file that is cut short, holds something else, or whose indices do not fit its shape is refused. Integers narrower than 32 bits come as int64. Example: A = load_npz('A.npz').
+ *   devices cpu, gpu, modes identical, fast
+ *   value  file                 ignored                construct default null
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   entry [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   I32 [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_FIND "sparse.find"
+/* sparse.find: The entries of a matrix that are not zero (scipy.sparse.find): their rows, columns and values, by row and then by column, repeated entries summed. Example: find([[7, 8, 0], [0, 0, 9]]) is ([0, 0, 1], [0, 1, 2], [7, 8, 9]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    data       F32/F64/I32/I64 [n,m]
+ *   value  device               device                 construct default null
+ *   output I                    data   I32 [...]
+ *   output J                    data   I32 [...]
+ *   output V                    data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_SAVE_NPZ "sparse.save_npz"
+/* sparse.save_npz: Write a sparse matrix to a .npz file as scipy.sparse.save_npz does: SciPy's load_npz reads it (as a csr_array, a dia_array and so on), and so does this library's. '.npz' is added to a path without it. A matrix is written in its own format, csr, csc, coo, dia or bsr: a csr or csc one with its indices ascending and repeated entries summed, the others with their arrays as they are. Returns None. Example: save_npz('A.npz', A).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  matrix               data       F32/F64/I32/I64 [n,m] (optional)
+ *   array  data                 data       F32/F64/I32/I64 [...] (optional)
+ *   array  shape                data       I64 [...] (optional)
+ *   array  offsets              data       I64 [...] (optional)
+ *   array  indices              data       I64 [b] (optional)
+ *   array  indptr               data       I64 [l] (optional)
+ *   value  file                 ignored                construct default null
+ *   value  compressed           truthy                 construct default true
+ */
+
 #define MOJOLEARN_FN_SPARSE_LINALG_EXPM_MULTIPLY "sparse.linalg.expm_multiply"
 /* sparse.linalg.expm_multiply: Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply), without forming the exponential, at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u). A is a CSR, CSC or COO matrix or a dense (n, n) array, with B (n,) or (n, k), or a dense stack (b, n, n) with B (b, n). A small dense matrix with a vector goes through one Pade exponential; a sparse one, an order above 16 or a matrix B through a truncated Taylor series in float64 arithmetic. Differences from SciPy: the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
  *   devices cpu, gpu, modes identical, fast
@@ -18342,6 +18778,421 @@
  *   value  p                    number                 construct default 2.0
  *   value  device               device                 construct default null
  *   output distance             data   F64 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_FROM_QUAT "spatial.transform.rotation_from_quat"
+/* spatial.transform.rotation_from_quat: Rotations of quaternions, what Rotation.from_quat makes: each divided by its length. Example: rotation_from_quat([0, 0, 3, 4]) is [0, 0, 0.6, 0.8].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  quat                 data       F64 [...]
+ *   value  normalize            truthy                 construct default true
+ *   value  copy                 truthy                 construct default true
+ *   value  scalar_first         truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output quat                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_FROM_MATRIX "spatial.transform.rotation_from_matrix"
+/* spatial.transform.rotation_from_matrix: Rotations of matrices, what Rotation.from_matrix makes. A matrix that is not orthogonal gives the rotation nearest to it; one whose determinant is not positive is refused. Example: rotation_from_matrix([[0, -1, 0], [1, 0, 0], [0, 0, 1]]) is a quarter turn about z.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  matrix               data       F64 [...]
+ *   value  assume_valid         truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output quat                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_FROM_ROTVEC "spatial.transform.rotation_from_rotvec"
+/* spatial.transform.rotation_from_rotvec: Rotations of rotation vectors, what Rotation.from_rotvec makes: the direction is the axis, the length the angle. Example: rotation_from_rotvec([0, 0, 180], degrees=True) is [0, 0, 1, 0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  rotvec               data       F64 [...]
+ *   value  degrees              truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output quat                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_FROM_MRP "spatial.transform.rotation_from_mrp"
+/* spatial.transform.rotation_from_mrp: Rotations of modified Rodrigues parameters, what Rotation.from_mrp makes: the axis times tan(angle / 4). Example: rotation_from_mrp([0, 0, 1]) is [0, 0, 1, 0], half a turn about z.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  mrp                  data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output quat                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_FROM_EULER "spatial.transform.rotation_from_euler"
+/* spatial.transform.rotation_from_euler: Rotations of Euler angles, what Rotation.from_euler makes. Example: rotation_from_euler('zx', [90, 90], degrees=True) turns about z and then about the fixed x: [0.5, -0.5, 0.5, 0.5].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  angles               data       F64 [...]
+ *   value  seq                  ignored                construct default null
+ *   value  degrees              truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output quat                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_FROM_DAVENPORT "spatial.transform.rotation_from_davenport"
+/* spatial.transform.rotation_from_davenport: Rotations of angles about given axes, what Rotation.from_davenport makes: Euler angles about any axes of which neighbours are orthogonal. Example: rotation_from_davenport([0, 0, 1], 'e', 180, degrees=True) is [0, 0, 1, 0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  axes                 data       F64 [...]
+ *   array  angles               data       F64 [...]
+ *   value  order                ignored                construct default null
+ *   value  degrees              truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output quat                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_AS_QUAT "spatial.transform.rotation_as_quat"
+/* spatial.transform.rotation_as_quat: The quaternions of rotations, Rotation.as_quat. A quaternion and its negative are one rotation. Example: rotation_as_quat([0, 0, 0, -1], canonical=True) is [0, 0, 0, 1].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  quat                 data       F64 [...]
+ *   value  canonical            truthy                 construct default false
+ *   value  scalar_first_answer  truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output quat                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_AS_MATRIX "spatial.transform.rotation_as_matrix"
+/* spatial.transform.rotation_as_matrix: The matrices of rotations, Rotation.as_matrix. Example: rotation_as_matrix([0, 0, 1, 0]) is [[-1, 0, 0], [0, -1, 0], [0, 0, 1]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  quat                 data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output matrix               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_AS_ROTVEC "spatial.transform.rotation_as_rotvec"
+/* spatial.transform.rotation_as_rotvec: The rotation vectors of rotations, Rotation.as_rotvec, of a length up to pi. Example: rotation_as_rotvec([0, 0, 1, 0], degrees=True) is [0, 0, 180].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  quat                 data       F64 [...]
+ *   value  degrees              truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output rotvec               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_AS_MRP "spatial.transform.rotation_as_mrp"
+/* spatial.transform.rotation_as_mrp: The modified Rodrigues parameters of rotations, Rotation.as_mrp, of a length up to 1. Example: rotation_as_mrp([0, 0, 1, 0]) is [0, 0, 1].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  quat                 data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output mrp                  data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_AS_EULER "spatial.transform.rotation_as_euler"
+/* spatial.transform.rotation_as_euler: The Euler angles of rotations, Rotation.as_euler. Where the second angle is 0 or 180 degrees (between equal outer axes) or 90 (between three different ones), within 1e-7 radians, the first and the third cannot be told apart: the third is then 0, with a warning. The angles are in [-180, 180] degrees. Example: rotation_as_euler([0, 0, 1, 0], 'xyz', degrees=True) is [0, 0, 180].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  quat                 data       F64 [...]
+ *   value  seq                  ignored                construct default null
+ *   value  degrees              truthy                 construct default false
+ *   value  suppress_warnings    truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output angles               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_AS_DAVENPORT "spatial.transform.rotation_as_davenport"
+/* spatial.transform.rotation_as_davenport: The angles of rotations about three given axes, Rotation.as_davenport, with the rule of rotation_as_euler where two cannot be told apart. Example: about the axes x, y and z, extrinsic, [0, 0, 1, 0] is [0, 0, pi].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  quat                 data       F64 [...]
+ *   array  axes                 data       F64 [...]
+ *   value  order                ignored                construct default null
+ *   value  degrees              truthy                 construct default false
+ *   value  suppress_warnings    truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output angles               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_MULTIPLY "spatial.transform.rotation_multiply"
+/* spatial.transform.rotation_multiply: The composition of rotations, SciPy's p * q: first q, then p. Example: two quarter turns about z are half a turn.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  quat                 data       F64 [...]
+ *   array  other                data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output quat                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_INV "spatial.transform.rotation_inv"
+/* spatial.transform.rotation_inv: The inverse rotations, Rotation.inv. Example: rotation_inv([0, 0, 0.6, 0.8]) is [0, 0, -0.6, 0.8].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  quat                 data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output quat                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_POWER "spatial.transform.rotation_power"
+/* spatial.transform.rotation_power: A rotation n times over, SciPy's p ** n; n may be a fraction or negative. Example: a quarter turn to the power 2 is half a turn.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  quat                 data       F64 [...]
+ *   value  n                    number                 construct default null
+ *   value  device               device                 construct default null
+ *   output quat                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_MAGNITUDE "spatial.transform.rotation_magnitude"
+/* spatial.transform.rotation_magnitude: The angles of rotations in radians, from 0 to pi, Rotation.magnitude. Example: rotation_magnitude([0, 0, 1, 0]) is pi.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  quat                 data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output angles               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_APPROX_EQUAL "spatial.transform.rotation_approx_equal"
+/* spatial.transform.rotation_approx_equal: Whether the angle between two rotations is below a tolerance, Rotation.approx_equal. Example: rotation_approx_equal([0, 0, 0, 1], [0, 0, 0, -1]) is True: they are one rotation.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  quat                 data       F64 [...]
+ *   array  other                data       F64 [...]
+ *   value  atol                 number                 construct default null
+ *   value  degrees              truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output equal                data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_APPLY "spatial.transform.rotation_apply"
+/* spatial.transform.rotation_apply: Vectors turned by rotations, Rotation.apply; the two broadcast. Example: a quarter turn about z takes [1, 0, 0] to [0, 1, 0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  quat                 data       F64 [...]
+ *   array  vectors              data       F64 [...]
+ *   value  inverse              truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output vectors              data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_MEAN "spatial.transform.rotation_mean"
+/* spatial.transform.rotation_mean: The mean of rotations, Rotation.mean: the one whose squared chordal distances from them, weighted, are least in sum. It is answered with w > 0 (SciPy's sign is its eigenvalue solver's). Example: the mean of the turns about z by 0 and by 90 degrees is the turn by 45.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  quat                 data       F64 [...]
+ *   array  weights              data       F64 [...] (optional)
+ *   array  axis                 data       I64 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output quat                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_REDUCE "spatial.transform.rotation_reduce"
+/* spatial.transform.rotation_reduce: Rotations made as small as a symmetry allows, Rotation.reduce: of all l p r, with l in left and r in right, the one of the least angle, the first on a tie. Example: a turn by 100 degrees about z, reduced by the quarter turns about z, is one by 10.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  quat                 data       F64 [...]
+ *   array  left                 data       F64 [...] (optional)
+ *   array  right                data       F64 [...] (optional)
+ *   value  return_indices       truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output quat                 data   F64 [...]
+ *   output left_best            data   I64 [...]
+ *   output right_best           data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_CONCATENATE "spatial.transform.rotation_concatenate"
+/* spatial.transform.rotation_concatenate: Several rotations as one, Rotation.concatenate. Example: rotation_concatenate([[0, 0, 0, 1], [[0, 0, 1, 0]]]) is [[0, 0, 0, 1], [0, 0, 1, 0]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  rotations            data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output quat                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_IDENTITY "spatial.transform.rotation_identity"
+/* spatial.transform.rotation_identity: Rotations that do nothing, Rotation.identity. Example: rotation_identity(2) is [[0, 0, 0, 1], [0, 0, 0, 1]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  shape                data       I64 [...] (optional)
+ *   value  num                  number                 construct default null
+ *   value  device               device                 construct default null
+ *   output quat                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_RANDOM "spatial.transform.rotation_random"
+/* spatial.transform.rotation_random: Rotations drawn uniformly, Rotation.random: four normal numbers divided by their length. They depend on the seed alone, not on the device. Example: rotation_random(5, rng=1) has the shape (5, 4).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  shape                data       I64 [...] (optional)
+ *   value  num                  number                 construct default null
+ *   value  rng                  number                 construct default null
+ *   value  device               device                 construct default null
+ *   output quat                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_CREATE_GROUP "spatial.transform.rotation_create_group"
+/* spatial.transform.rotation_create_group: The rotations of a symmetry group, Rotation.create_group: 'I' (60), 'O' (24) and 'T' (12), the icosahedron's, the octahedron's and the tetrahedron's; 'Cn', the n turns about an axis; 'Dn', these and n half turns across it. Example: rotation_create_group('C2') is [[0, 0, 0, 1], [0, 0, 1, 0]].
+ *   devices cpu, gpu, modes identical, fast
+ *   value  group                ignored                construct default null
+ *   value  axis                 ignored                construct default "Z"
+ *   value  device               device                 construct default null
+ *   output quat                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_ALIGN_VECTORS "spatial.transform.rotation_align_vectors"
+/* spatial.transform.rotation_align_vectors: The rotation that takes the vectors b nearest to a, Rotation.align_vectors: the least sum of w |a - R b|^2 (Wahba's problem; Kabsch's algorithm). One pair, or the pair of an infinite weight, is aligned exactly, and the others as well as a turn about it allows. Example: a = [0, 1, 0] and b = [1, 0, 0] give a quarter turn about z.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64 [...]
+ *   array  b                    data       F64 [...]
+ *   array  weights              data       F64 [...] (optional)
+ *   value  return_sensitivity   truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output quat                 data   F64 [...]
+ *   output rssd                 data   F64 [...]
+ *   output sensitivity          data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_SLERP "spatial.transform.slerp"
+/* spatial.transform.slerp: Rotations between rotations, what Slerp(times, rotations)(t) answers: from each to the next at a constant rate about one axis. Example: a third of the way from no turn to a quarter turn about z is a turn by 30 degrees.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  times                data       F64 [...]
+ *   array  rotations            data       F64 [...]
+ *   array  t                    data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output quat                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_SPLINE "spatial.transform.rotation_spline"
+/* spatial.transform.rotation_spline: The coefficients of the curve through rotations whose angular rate and acceleration are continuous, RotationSpline's: between two rotations the rotation vector from the first is a cubic of the time. Example: between two rotations it is a turn at a constant rate.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  times                data       F64 [...]
+ *   array  rotations            data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output coeff                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_ROTATION_SPLINE_EVALUATE "spatial.transform.rotation_spline_evaluate"
+/* spatial.transform.rotation_spline_evaluate: The rotations on a curve rotation_spline made, their angular rates or their angular accelerations, what a RotationSpline answers when called. Outside the times the first or the last piece goes on. Example: with order=1 between two rotations it is the constant rate.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  times                data       F64 [...]
+ *   array  rotations            data       F64 [...]
+ *   array  coeff                coefficients F64 [...]
+ *   array  t                    data       F64 [...]
+ *   value  order                number                 construct default 0
+ *   value  device               device                 construct default null
+ *   output values               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_MATRIX "spatial.transform.rigid_transform_from_matrix"
+/* spatial.transform.rigid_transform_from_matrix: Rigid transforms of their matrices, what RigidTransform makes: a rotation in the first three rows and columns, a translation in the last column, and the last row 0, 0, 0, 1. Example: the unit matrix does nothing.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  matrix               data       F64 [...]
+ *   value  normalize            truthy                 construct default true
+ *   value  copy                 truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output matrix               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_ROTATION "spatial.transform.rigid_transform_from_rotation"
+/* spatial.transform.rigid_transform_from_rotation: Rigid transforms that only turn, RigidTransform.from_rotation. Example: of no turn it is the unit matrix.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  rotation             data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output matrix               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_TRANSLATION "spatial.transform.rigid_transform_from_translation"
+/* spatial.transform.rigid_transform_from_translation: Rigid transforms that only move, RigidTransform.from_translation. Example: of [1, 2, 3] the last column is 1, 2, 3, 1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  translation          data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output matrix               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_COMPONENTS "spatial.transform.rigid_transform_from_components"
+/* spatial.transform.rigid_transform_from_components: Rigid transforms that turn and then move, RigidTransform.from_components. Example: a quarter turn about z and [1, 2, 3] take [1, 0, 0] to [1, 3, 3].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  translation          data       F64 [...]
+ *   array  rotation             data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output matrix               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_EXP_COORDS "spatial.transform.rigid_transform_from_exp_coords"
+/* spatial.transform.rigid_transform_from_exp_coords: Rigid transforms of exponential coordinates, RigidTransform.from_exp_coords: a rotation vector and a translation that both grow evenly along the motion. Example: [0, 0, 0, 1, 2, 3] is the translation by [1, 2, 3].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  exp_coords           data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output matrix               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_DUAL_QUAT "spatial.transform.rigid_transform_from_dual_quat"
+/* spatial.transform.rigid_transform_from_dual_quat: Rigid transforms of dual quaternions, RigidTransform.from_dual_quat, each made one of unit length first. Example: [0, 0, 0, 1, 0.5, 1, 1.5, 0] is the translation by [1, 2, 3].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dual_quat            data       F64 [...]
+ *   value  scalar_first         truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output matrix               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_EXP_COORDS "spatial.transform.rigid_transform_as_exp_coords"
+/* spatial.transform.rigid_transform_as_exp_coords: The exponential coordinates of rigid transforms, RigidTransform.as_exp_coords. Example: of a translation they are 0, 0, 0 and the translation.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  matrix               data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output exp_coords           data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_DUAL_QUAT "spatial.transform.rigid_transform_as_dual_quat"
+/* spatial.transform.rigid_transform_as_dual_quat: The dual quaternions of rigid transforms, RigidTransform.as_dual_quat. Example: of the translation by [1, 2, 3] it is [0, 0, 0, 1, 0.5, 1, 1.5, 0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  matrix               data       F64 [...]
+ *   value  scalar_first         truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output dual_quat            data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_AS_COMPONENTS "spatial.transform.rigid_transform_as_components"
+/* spatial.transform.rigid_transform_as_components: The translations and the rotations of rigid transforms, RigidTransform.as_components. Example: of the unit matrix they are [0, 0, 0] and [0, 0, 0, 1].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  matrix               data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output translation          data   F64 [...]
+ *   output rotation             data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MULTIPLY "spatial.transform.rigid_transform_multiply"
+/* spatial.transform.rigid_transform_multiply: The composition of rigid transforms, SciPy's a * b: first b, then a. Example: two translations add up.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  matrix               data       F64 [...]
+ *   array  other                data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output matrix               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_INV "spatial.transform.rigid_transform_inv"
+/* spatial.transform.rigid_transform_inv: The inverse rigid transforms, RigidTransform.inv. Example: of the translation by [1, 2, 3] it is the one by [-1, -2, -3].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  matrix               data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output matrix               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_POWER "spatial.transform.rigid_transform_power"
+/* spatial.transform.rigid_transform_power: A rigid transform n times over, SciPy's a ** n; n may be a fraction or negative. Example: the translation by [1, 2, 3] to the power 2 is the one by [2, 4, 6].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  matrix               data       F64 [...]
+ *   value  n                    number                 construct default null
+ *   value  device               device                 construct default null
+ *   output matrix               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_APPLY "spatial.transform.rigid_transform_apply"
+/* spatial.transform.rigid_transform_apply: Points moved by rigid transforms, RigidTransform.apply; the two broadcast. Example: the translation by [1, 2, 3] takes [0, 0, 0] to [1, 2, 3].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  matrix               data       F64 [...]
+ *   array  vector               data       F64 [...]
+ *   value  inverse              truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output vectors              data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_MEAN "spatial.transform.rigid_transform_mean"
+/* spatial.transform.rigid_transform_mean: The mean of rigid transforms, RigidTransform.mean: the mean of their rotations and the mean of their translations. Example: of the translations by [0, 0, 0] and [2, 4, 6] it is the one by [1, 2, 3].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  matrix               data       F64 [...]
+ *   array  weights              data       F64 [...] (optional)
+ *   array  axis                 data       I64 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output matrix               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_CONCATENATE "spatial.transform.rigid_transform_concatenate"
+/* spatial.transform.rigid_transform_concatenate: Several rigid transforms as one, RigidTransform.concatenate. Example: of two single ones the answer has the shape (2, 4, 4).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  transforms           data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output matrix               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_IDENTITY "spatial.transform.rigid_transform_identity"
+/* spatial.transform.rigid_transform_identity: Rigid transforms that do nothing, RigidTransform.identity. Example: rigid_transform_identity(2) has the shape (2, 4, 4).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  shape                data       I64 [...] (optional)
+ *   value  num                  number                 construct default null
+ *   value  device               device                 construct default null
+ *   output matrix               data   F64 [...]
  */
 
 #define MOJOLEARN_FN_SPATIAL_DISTANCE_EUCLIDEAN "spatial.distance.euclidean"

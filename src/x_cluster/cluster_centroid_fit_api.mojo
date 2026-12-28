@@ -93,8 +93,10 @@ struct CentroidFitDriver(Copyable, Movable):
         _ = native_descriptor_call_fixed(self.entry, CENTROID_FIT_MEANSHIFT, a, p, f)
         _ = result
 
-    def affinity(self, r: AffinityFitRequest, mut result: CentroidFitResultSlot) raises:
-        var a: Array[Int, 3] = [r.source.address, r.preference.address, result.address()]
+    def affinity(self, r: AffinityFitRequest, mut result: CentroidFitResultSlot, affinity_word: Int = 0) raises:
+        """`affinity_word` (audit w1025a): 0, the n x n similarities come back in the result; or the negative word of a
+        hand-off slot of rows x rows float32 words (core/fold_x_word.mojo) they stay in, for an X on the device."""
+        var a: Array[Int, 4] = [r.source.address, r.preference.address, result.address(), affinity_word]
         var p: Array[Int, 9] = [r.source.count, r.preference.count, r.rows, r.features,
             Int(r.precomputed), r.preference_mode, r.max_iter, r.convergence_iter, r.seed]
         var f: Array[Float64, 2] = [r.damping, r.scalar_preference]

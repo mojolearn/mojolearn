@@ -23,7 +23,7 @@ from x_neighbors.graph_host import GraphCpu
 from x_neighbors.spatial_autocorr import AutocorrRequest, sa_drive, SA_PSORT, W_N as SA_N, _w as sa_word
 from x_neighbors.spatial_ripley import (
     RipleyRequest, rp_drive, RP_FG, RP_FG_SIM, RP_LPAIR, RP_LPAIR_SIM, RP_KROW, RP_KROW_SIM,
-    W_N as RP_N, W_K as RP_K, W_NOBS as RP_NOBS, _w as rp_word,
+    RM_BASE, W_N as RP_N, W_K as RP_K, W_NOBS as RP_NOBS, _w as rp_word,
 )
 from x_neighbors.spatial_nhood import (
     NhoodRequest, nh_drive, CooccurRequest, co_drive, NH_PSORT, CO_ROWS, W_N as NH_N, _hw as nh_word, _cw as co_word,
@@ -66,6 +66,8 @@ def ss_item_work[S: Int](g: GA) -> Int:
         return 24 * max(rp_word(g, RP_N) // max(rp_word(g, RP_K), 1), 4)
     elif S == RP_FG_SIM or S == RP_LPAIR_SIM or S == RP_KROW_SIM:
         return 24 * max(rp_word(g, RP_NOBS), 4)
+    elif S >= RM_BASE and S < SS_LATE_END:  # ripley's stages of another metric: a point against its set (n4: the side)
+        return 24 * max(rp_word(g, RP_NOBS) if g.n4 != 0 else rp_word(g, RP_N) // max(rp_word(g, RP_K), 1), 4)
     else:
         return GP_ITEM_WORK
 

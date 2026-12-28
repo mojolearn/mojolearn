@@ -4,7 +4,7 @@
 """The public words of the spatial statistics (lane spatial-2, 2026-11-29): the mode, alternative, correction,
 window and refusal codes and the result layouts that the RUN (neighbors/spatial_stats_run.mojo), the door
 (bindings/neighbors_spatial_native_door.mojo) and the native check share with the image's modules
-(x_neighbors/spatial_autocorr.mojo, spatial_ripley.mojo, spatial_nhood.mojo). Comptime constants only, no import:
+(x_neighbors/spatial_autocorr.mojo, spatial_ripley.mojo, spatial_nhood.mojo). Constants and one rule over them, no import:
 the door's binary compiles none of the statistics' code."""
 
 # ------------------------------------------------------------------ spatial_autocorr
@@ -50,6 +50,22 @@ comptime RP_CORR_NONE = 0
 comptime RP_CORR_BORDER = 1
 comptime RP_CORR_ISOTROPIC = 2
 comptime RP_CORR_TRANSLATION = 3
+#: the distance body's codes of 'sqeuclidean', 'cityblock' and 'chebyshev' (neighbors/impl/distance/detail/distance_cells.mojo
+#: PD_*; x_neighbors/spatial_ripley.mojo `_rm_codes_checked` holds them to it): the metrics that are a function of the two
+#: points' difference and whose balls are bounded
+comptime RP_NORM_FIRST = 1
+comptime RP_NORM_LAST = 3
+
+
+def ripley_correction_serves(metric: Int, corr: Int) -> Bool:
+    """Whether edge correction `corr` is defined under the distance code `metric` (0 the euclidean one): 'none', every pair
+    weighing 1, under any; 'border' and 'translation' under RP_NORM_FIRST .. RP_NORM_LAST too (the reduced sample needs the
+    ball about a point to stay in the window; the translation weight is the share of the window that a difference keeps);
+    'isotropic', the arc of the euclidean circle, under the euclidean distance only."""
+    if metric == 0 or corr == RP_CORR_SQUIDPY or corr == RP_CORR_NONE:
+        return True
+    return corr != RP_CORR_ISOTROPIC and metric >= RP_NORM_FIRST and metric <= RP_NORM_LAST
+
 
 comptime RP_WINDOW_HULL = 0
 comptime RP_WINDOW_BBOX = 1

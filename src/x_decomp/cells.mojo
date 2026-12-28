@@ -171,6 +171,9 @@ comptime OP_CLASSICAL_MU_IS = 39
 # NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED.
 comptime OP_CLASSICAL_FA_LOAD = 40
 comptime OP_CLASSICAL_NORM = 41
+#: the distance of a squared distance x that is within the squared radius s (x <= s: the radius search's one comparison,
+#: neighbors/impl/ball_cover/common.mojo `rbc_cmp_bound`), infinity beyond it (lane w1011: Isomap's radius graph)
+comptime OP_ROOT_WITHIN = 42
 
 
 @always_inline
@@ -344,6 +347,8 @@ def ew_cell(op: Int, x_in: Float32, y_in: Float32, z_in: Float32, s_in: Float32)
         r = div0(x, add(sqrt0(y), s))
     elif op == OP_CLASSICAL_MU_IS:
         r = mul(x, sqrt0(div0(y, z if z != Float32(0) else s)))
+    elif op == OP_ROOT_WITHIN:
+        r = sqrt0(x) if x <= s else bitcast[DType.float32](UInt32(0x7F800000))
     return ftz(r)
 
 

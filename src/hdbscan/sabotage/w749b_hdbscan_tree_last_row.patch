@@ -8,14 +8,14 @@ index e9f3036773..fb3abad2f7 100644
              # (0: the row numbers are not asked for; the fit reads the distances only)
 -            neighbor_tree_knn_once("HDBSCAN", kind, leaf if leaf >= 1 else 40, rows_address, n, d,
 +            neighbor_tree_knn_once("HDBSCAN", kind, leaf if leaf >= 1 else 40, rows_address, n - 1, d,  # SABOTAGE w749b-hdbscan-tree-last-row: the tree holds every row but the last
-                                    NEIGHBOR_CODE_EUCLIDEAN, 2.0, rows_address, n, k, False, word, 0)
+                                    code, power, rows_address, n, k, False, word, 0)
              plan.storage[0].give_knn_word(word, k)
              return
      var distances = List[Float32](length=n * k, fill=Float32(0.0))
      var ids = List[Int32](length=n * k, fill=Int32(0))
      # (`rows_address`, lane w997: the fit's rows, moved into the metric's space where the state has metric_params)
--    neighbor_tree_knn_once("HDBSCAN", kind, leaf if leaf >= 1 else 40, rows_address, n, d, NEIGHBOR_CODE_EUCLIDEAN, 2.0,
-+    neighbor_tree_knn_once("HDBSCAN", kind, leaf if leaf >= 1 else 40, rows_address, n - 1, d, NEIGHBOR_CODE_EUCLIDEAN, 2.0,  # SABOTAGE w749b-hdbscan-tree-last-row: the tree holds every row but the last
+-    neighbor_tree_knn_once("HDBSCAN", kind, leaf if leaf >= 1 else 40, rows_address, n, d, code, power,
++    neighbor_tree_knn_once("HDBSCAN", kind, leaf if leaf >= 1 else 40, rows_address, n - 1, d, code, power,  # SABOTAGE w749b-hdbscan-tree-last-row: the tree holds every row but the last
                             rows_address, n, k, False, Int(distances.unsafe_ptr()), Int(ids.unsafe_ptr()))
      _ = len(ids) + len(distances)  # written through their addresses above
      plan.storage[0].give_knn(distances^, k)

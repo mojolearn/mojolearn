@@ -146,6 +146,26 @@ def seam_knn_search_device_resident(
 
 
 @always_inline
+def seam_knn_search_device_resident_metric(
+    ctx: DeviceContext,
+    mut trace: IdentityTrace,
+    mut index: DeviceBuffer[DType.float32],
+    n_index: Int,
+    mut queries: DeviceBuffer[DType.float32],
+    n_queries: Int,
+    n_features: Int,
+    k: Int,
+    mut out_dist: DeviceBuffer[DType.float32],
+    mut out_idx: DeviceBuffer[DType.uint32],
+    metric: Int,
+    metric_arg: Float32,
+) raises -> Int:
+    """neighbors/estimator.mojo `knn_search_device_resident` with the caller's metric."""
+    return knn_search_device_resident(ctx, trace, index, n_index, queries, n_queries, n_features, k, out_dist, out_idx,
+                                      metric=metric, metric_arg=metric_arg)
+
+
+@always_inline
 def seam_knn_self_search_device_indices(
     ctx: DeviceContext,
     data_ptr: MutPointer[Float32, MutUntrackedOrigin],

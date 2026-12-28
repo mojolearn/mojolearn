@@ -645,6 +645,9 @@ def lane_extra_lines(v, name):
             lines += ref_lines("peer_0", r)
         lines.append("    lane.peer.append(peer_0^)")
         lines.append("    lane.peer_method = String(%s)" % mojo_string(peer["method"]))
+        if peer.get("listens"):
+            # lane w1031: the peer listens and the lane's own calls join it (core VerifyLane.peer_listens)
+            lines.append("    lane.peer_listens = True")
     return lines
 
 
@@ -859,10 +862,12 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
                 why[name] = "its verify fixture %r is not one of the conformance fixtures" % v["fixture"]
                 continue
             refuse_repository_texts(v, name)
+            lines = verify_lane_lines(v, name)
+            lines += own_call_lines(v.get("calls"), lines)
             lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
                           "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
                           "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
-                          "before_fit": bool(v.get("before_fit")), "lines": verify_lane_lines(v, name),
+                          "before_fit": bool(v.get("before_fit")), "lines": lines,
                           "estimator": v["estimator"], "src": v, "own": name})
             continue
         if skip in SKIP_WHY:
@@ -911,9 +916,8 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
             # the digested call's first numeric field, its leading values within the oracle's atol;
             # core/verify_run.mojo `_leading_check`), judged beside the digest; 2026-12-15: a list, each its own atol
             # (audit w692a: an oracle with a "name" judges that RESULT field of the digested call whole, `oracle_lines`)
-            lines += oracle_lines(oracle.get("values") or [], oracle.get("atol", 0.0), oracle.get("name", ""),
-                                  oracle.get("text"), oracle.get("shape"), oracle.get("contains"),
-                                  oracle.get("absent"), oracle.get("column", "any"))
+            lines += stated_oracle_lines(oracle)
+        lines += own_call_lines(v.get("calls"), lines)
         lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
                       "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
                       "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
@@ -980,7 +984,9 @@ def check_riders(lanes):
             mc, tc = mine.get("calls") or [], theirs["calls"]
 
             def unmarked(calls):
-                return [{k: x for k, x in c.items() if k != "digest"} if isinstance(c, dict) else c for c in calls]
+                # (nor a call's own "expect", which the owner alone states: lane w1031)
+                return [{k: x for k, x in c.items() if k not in ("digest", "expect")} if isinstance(c, dict) else c
+                        for c in calls]
             if unmarked(mc) != unmarked(tc):
                 raise TableError("%s: the rider's calls differ from its owner's (only the digest marks may)" % where)
             marked = [i for i, c in enumerate(mc) if isinstance(c, dict) and c.get("digest")]
@@ -1165,6 +1171,38 @@ def oracle_lines(values, atol, name="", text=None, shape=None, contains=None, ab
     if name:
         return entry_lines(name, EXPECT_VALUES | bit, values, atol or 0.0, "", -1, None)
     return entry_lines("", EXPECT_LEADING, values, atol or 0.0, "", -1, None)
+
+
+def stated_oracle_lines(oracle):
+    """`oracle_lines` of one oracle as tools/ops/gen_member_schema.py `lane_expect_oracles` hands it on."""
+    return oracle_lines(oracle.get("values") or [], oracle.get("atol", 0.0), oracle.get("name", ""),
+                        oracle.get("text"), oracle.get("shape"), oracle.get("contains"),
+                        oracle.get("absent"), oracle.get("column", "any"))
+
+
+def _entry_count(lines):
+    """The expectation entries a lane's statements append."""
+    return sum(1 for line in lines if line.startswith("    lane.expect_forms.append("))
+
+
+def own_call_lines(calls, lines):
+    """Lane w1031: A CALL'S OWN STATED OUTPUTS (a multi-call lane's call with an "expect", tools/ops/gen_member_schema.py
+    VERIFY_CALLS_KEYS): each oracle an entry of the call's index in VerifyLane.expect_calls, judged on that call's RESULT
+    fields in the lane's one run (core/verify_run.mojo `_calls_digest`), beside a state the call makes too. `lines`: the
+    lane's statements so far, whose entries (the first digested call's) take the word -1. Nothing for any other lane."""
+    out, tags = [], []
+    for k, call in enumerate(calls or []):
+        for oracle in call.get("expect") or []:
+            out += stated_oracle_lines(oracle)
+            tags.append(k)
+    if tags:
+        out += ["    lane.expect_calls.append(%d)" % c for c in [-1] * _entry_count(lines) + tags]
+    return out
+
+
+def own_expect(src):
+    """Whether a lane's source states an answer of its own: its "expect", or (lane w1031) one of its calls'."""
+    return bool(src.get("expect")) or any(isinstance(c, dict) and c.get("expect") for c in src.get("calls") or [])
 
 
 # ---- AN ESTIMATOR LANE'S EXPECTED ANSWER (2026-12-15): the member cases (capi/tests/member_cases_*.json, the M records
@@ -1958,6 +1996,9 @@ def _calls_expects(lane, src, e, by_class, fixtures):
         if call.get("digest") and judged < 0:
             judged = k
             expects = _less_stated_nonfinite(expects, src)
+        if call.get("expect"):
+            # (audit w1031a: a call that states an infinity or a NaN of its own answer is judged by it, as the test's is)
+            expects = cc.without_stated_nonfinite(expects, call["expect"])
         for x in expects:
             out.append(dict(x, _call=k))
     return out, undecided, "" if out else "multi-call: no call answers an output the schema states (%d calls not " \
@@ -2036,7 +2077,7 @@ def _lane_schema_expects(lane, by_path, by_class, schema_fns, fixtures):
     e = _constructed(by_class.get(estimator), by_class)
     if e is None:
         return [], [], "no schema entry for %s in the manifest" % estimator
-    if src.get("peer"):
+    if src.get("peer") and not src["peer"].get("listens"):  # (beside a listening peer the calls are the lane's own)
         return [], [], "a loopback peer runs the call: its outputs are the peer's"
     if src.get("fit_output"):
         return _fit_output_expects(lane, src, e)
@@ -2092,7 +2133,9 @@ def schema_expectations(lanes, conformance, manifest):
         n = sum(1 for line in lines if line.startswith("    lane.expect_forms.append("))
         if any(c != -1 for c in calls):
             # VerifyLane.expect_calls: one word per entry, the lane's own entries the one judged call's (-1)
-            before = sum(1 for line in lane["lines"] if line.startswith("    lane.expect_forms.append("))
+            # (lane w1031: less the entries whose word `own_call_lines` wrote already)
+            before = _entry_count(lane["lines"]) - sum(
+                1 for line in lane["lines"] if line.startswith("    lane.expect_calls.append("))
             lines += ["    lane.expect_calls.append(%d)" % c for c in [-1] * before + calls]
         lane["schema_attributes"] = sum(1 for c in calls if c == VERIFY_CALL_ATTRIBUTES)
         lane["lines"] = lane["lines"] + lines
@@ -2146,6 +2189,16 @@ def function_value(v, where):
                                                     for x in mapping.values()):
             raise TableError("%s: a dict value holds named scalar values" % where)
         return construct_value({"kind": "dict", "value": mapping}, where)
+    elif kind == "numeric_dict":
+        # lane w1031: a mapping whose keys are numbers (class_weight={0: 0.0, 1: 1.0}), {"key", "kind": "numeric_dict",
+        # "numeric_dict": [[key, number], ...]}: the pairs a construct value of that kind holds, one form of both
+        pairs = v.get("numeric_dict")
+        if not isinstance(pairs, list) or not pairs or not all(
+                isinstance(kv, list) and len(kv) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool)
+                                                              for x in kv) for kv in pairs) \
+                or len({float(kv[0]) for kv in pairs}) != len(pairs):
+            raise TableError("%s: a numeric_dict value is a nonempty list of [key, number], each key once" % where)
+        return construct_value({"kind": "numeric_dict", "value": {"numeric_dict": pairs}}, where)
     elif kind in ("numbers", "integers") and "shape" in v:
         # lane w560-array-params: a case value of a stated shape and element type, passed as the strided descriptor
         # (`shaped_value`; the C runner's capi/tests/function_cases_load.h `fcl_shaped` passes the same)
@@ -2555,9 +2608,17 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
     # lane fault-arms (2026-12-09): a JSON dict value reads its source call's kept RESULT too
     read_back |= {v["json_dict"] for call in calls or [] for v in call.get("values", [])
                   if isinstance(v, dict) and "json_dict" in v}
+    # lane w1031: and so does a text value
+    read_back |= {v["text_of"] for call in calls or [] for v in call.get("values", [])
+                  if isinstance(v, dict) and "text_of" in v}
     for k, call in enumerate(calls or []):
         var = "%s%d" % (prefix, k)
         w = "%s call %d" % (where, k)
+        if call.get("load") == "lane":
+            # audit w1012a: THE LANE'S OWN STATE SAVED, THEN LOADED: the load call's "{verify_dir}" file is the one a saved
+            # value names, which core/verify_run.mojo `_run_lane_call` writes before the load
+            held = re.sub(r"[^A-Za-z0-9.-]", "-", "%s-call%d-%s.model" % (where, k, "model"))
+            call = dict(call, load="{verify_dir}/" + held, values=[{"key": "model", "saved": "lane"}])
         out.append("    var %s = VerifyCall(String(%s))" % (var, mojo_string(call.get("method", ""))))
         if call.get("function"):
             # lane verify-in-core round 3 (sub-lane P3): a public FUNCTION call inside the calls form (core
@@ -2641,6 +2702,15 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
                     out.append("    %s.json_remap_names.append(String(%s))" % (var, mojo_string(member)))
                     out.append("    %s.json_remap_calls.append(%d)" % (var, named[source.lstrip("$")]))
                 json_dicts += 1
+            elif "text_of" in v:
+                # lane w1031: the text of an earlier call's TEXT field (core VerifyCall.text_keys, core/verify_run.mojo
+                # `_text_values`): BatchSource.state_dict's answer to load_state_dict
+                src = v["text_of"].lstrip("$")
+                if src not in named:
+                    raise TableError("%s: text_of %r names no earlier call's \"as\"" % (w, v["text_of"]))
+                out.append("    %s.text_keys.append(String(%s))" % (var, mojo_string(v["key"])))
+                out.append("    %s.text_calls.append(%d)" % (var, named[src]))
+                out.append("    %s.text_fields.append(String(%s))" % (var, mojo_string(v["field"])))
             elif "ref" in v:
                 out += ref_to_lines(var, v["key"], v["ref"], named, makes_count, w)
             elif "refs" in v:
@@ -3577,6 +3647,8 @@ def _lane_state_used(v):
         if (not call.get("function") and not call.get("make") and not call.get("load")
                 and call.get("on", -1) == -1):
             return True
+        if call.get("load") == "lane":
+            return True
         for value in call.get("values") or []:
             if isinstance(value, dict) and "lane" in (value.get("ref"), value.get("saved")):
                 return True
@@ -3916,7 +3988,7 @@ def lane_expectations(lane):
     n_schema = min(int(lane.get("schema_entries") or 0), len(forms))
     own = forms[:len(forms) - n_schema]
     # (audit w692a: an estimator lane's named oracle is a values entry, its origin the lane's note as the leading one's)
-    if any(f & EXPECT_LEADING for f in own) or (lane.get("kind") == 0 and own and src.get("expect")):
+    if any(f & EXPECT_LEADING for f in own) or (lane.get("kind") == 0 and own and own_expect(src)):
         source = src.get("note") or ("the old verify commands' analytic oracle (core/schema/verify_lanes.json "
                                      "expect)")
         origin = expectation_origin(source)

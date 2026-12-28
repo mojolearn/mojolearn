@@ -27,8 +27,9 @@ THE REQUEST (MANIFOLD_FN_ADDRESSES 4, MANIFOLD_FN_INTS 16, MANIFOLD_FN_FLOATS 1;
             MEMBER_LAYOUT_SPARSE), 1 and 2 reserved (0: audit-p3-f7 removed the lane's result sink and the spectral
             companion entry the one-body query made unnecessary), 3 the embedding (F32 [n,c]: the caller's dst or a
             core buffer)
-  result    the RESULT handle this entry minted (core/result_store.mojo `result_mint`), 0 when it keeps none (the
-            "entry_result" form of lanes F2a S10 / F3b SN2: ONE mechanism for every output sized after the call)
+  result    op 1: the RESULT handle this entry minted (core/result_store.mojo `result_mint`), 0 when it keeps none (the
+            "entry_result" form of lanes F2a S10 / F3b SN2: ONE mechanism for every output sized after the call); op 0:
+            the notice bits of its row's hidden result word (1: A is not symmetric; audit w1025a)
   ints      0 A's dtype word (its device bit: float32 rows lent where they lie), 1 n, 2 A's columns, 3 n_components, 4 affinity (0 nearest_neighbors, 1 precomputed, 2
             rbf, 3 precomputed_nearest_neighbors), 5 random_state (None: 0), 6 n_neighbors (None: 0), 7
             norm_laplacian, 8 drop_first, 9 the embedding's capacity; 10 the map's state handle, 11 root, 12 n_dcs
@@ -55,9 +56,9 @@ from core.member_abi import (
 # lane w925a: A lent on the device
 from core.member_abi import MEMBER_HOME_HANDOFF, MEMBER_X_UNTESTED, member_kind_capabilities
 from core.member_device_io import member_device_x
+from core.member_notices import member_notices_take
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.device_lent import LentSlots, lent_home
-from core.device_route import VENDOR_METAL
 from core.device_write import on_device
 from core.lent_sparse import HomeSparse
 from core.session_context import sequence_ctx
@@ -213,7 +214,9 @@ def _se_route() raises -> _SeRoutePtr:
     return _SeRoutePtr(unsafe_from_address=address)
 
 
-def _spectral_embedding(a: _IP, q: _IP) raises:
+def _spectral_embedding(a: _IP, q: _IP) raises -> Int:
+    """The embedding into the caller's buffer. Returns the notice bits of the row's hidden result word: 1 when A is a
+    precomputed affinity that is not symmetric (the member's one notice, MEMBER_NOTICE_NOT_SYMMETRIC)."""
     var n = q[unsafe_offset=1]
     var cols = q[unsafe_offset=2]
     var k = q[unsafe_offset=3]
@@ -250,11 +253,14 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
     var at = a[unsafe_offset=0]
     var handed = False
     if not sparse and on_device(q[unsafe_offset=0]):
-        # (lane w925a) rows lent on the device: the fit's hand-off X where the affinity's fit reads one ('nearest_neighbors'
-        # and 'rbf'), tested there by the member in the words below; a precomputed matrix, whose fit reads host words, and
-        # any on Metal, whose contexts copy no buffer of another, comes to the host once
-        handed = (MEMBER_ROUTE_VENDOR != VENDOR_METAL and n * cols > 0
-                  and member_device_x(member_kind_capabilities(plan), MEMBER_OP_FIT))
+        # (lane w925a) rows lent on the device: the fit's hand-off X where the affinity's fit reads one, tested there by
+        # the member in the words below; an n x n matrix ('precomputed', 'precomputed_nearest_neighbors') too (lane
+        # w1025), tested by the affinity's own refusals. On every GPU (audit w1025a: Metal's came to the host, though the
+        # member copies the slot into a buffer of its own context, which a Metal queue may do;
+        # core/device_store.mojo `store_from`)
+        if affinity == _AFF_PRECOMPUTED and n != cols:
+            raise Error(_square_text(n, cols))
+        handed = n * cols > 0 and member_device_x(member_kind_capabilities(plan), MEMBER_OP_FIT)
         if handed:
             comptime if not MEMBER_ROUTE_COLUMN_HOST:
                 sequence_ctx().synchronize()  # the member copies the words on its own queue
@@ -310,6 +316,7 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
                 if affinity == _AFF_RBF:
                     raise Error("ValueError: X: input must be finite; NaN/inf are unsupported")
                 raise Error("ValueError: mojolearn SpectralEmbedding: X contains NaN or infinity")
+    var noted = List[Float64]()
     var call = member_new(plan)
     try:
         call.x = x
@@ -317,6 +324,7 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
         call.fit_output = MEMBER_OP_TRANSFORM
         call.dst = MemberMatrix(a[unsafe_offset=3], n, k)
         _ = member_call(plan.member, MEMBER_OP_FIT, call)
+        member_notices_take(plan, call.state, noted)
     finally:
         member_free(plan, call)
     # every buffer the member read through `call.x` above, named past the fit
@@ -328,6 +336,7 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
     _ = len(coo_rows)
     _ = len(coo)
     _ = csr^
+    return 1 if len(noted) > 0 else 0
 
 
 # ---- op 1: diffusion_pseudotime
@@ -399,13 +408,13 @@ def manifold_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         # the fields of a RESULT this entry mints (the one mechanism of lanes F2a S10 / F3b SN2 "entry_result": the
         # entry's result word is a RESULT handle, 0 when nothing is kept); spectral_embedding writes the caller's dst
         var fields = List[ResultArray]()
+        var handle = 0
         if operation == MANIFOLD_FN_SPECTRAL_EMBEDDING:
-            _spectral_embedding(a, q)
+            handle = _spectral_embedding(a, q)  # (no RESULT: the notice bits)
         elif operation == MANIFOLD_FN_DIFFUSION_PSEUDOTIME:
             _pseudotime(a, q, fields)
         else:
             raise Error("RuntimeError: unknown manifold function " + String(operation))
-        var handle = 0
         if len(fields) > 0:
             handle = result_mint(-1, fields^)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = handle

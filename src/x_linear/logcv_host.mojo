@@ -32,6 +32,8 @@ from x_linear.logcv import (
     LcvScore,
     _logistic_objective_team,
     lcv_hit_row,
+    lcv_owl_stride,
+    lcv_penalized,
     lcv_score_leaf,
     lcv_score_word,
     logcv_finish,
@@ -145,9 +147,9 @@ def _logistic_objective_host[L1: Bool = False](x: FP, y: FP, n: Int, d: Int, ip:
     _ = pl^
     comptime if L1:
         return logcv_finish_l1_t(team_at(0, 1, g, 0, 0, 0), g, goff, th, toff, kp, d, sw, c, rows, acc, wrows, g,
-                                 ld(fp, 1), fp.unsafe_offset(2))
+                                 ld(fp, 1), fp.unsafe_offset(2), lcv_penalized(ldi(ip, 1), d))
     else:
-        return logcv_finish(g, goff, th, toff, kp, d, sw, c, rows, acc, wrows)
+        return logcv_finish(g, goff, th, toff, kp, d, sw, c, rows, acc, wrows, lcv_penalized(ldi(ip, 1), d))
 
 
 def logistic_objective(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, th: FP, toff: Int, g: FP, goff: Int, sc: FP) -> Float32:
@@ -196,7 +198,8 @@ def _logcv_minimize[obj: Objective](t: Team, x: FP, y: FP, n: Int, d: Int, iw: I
                                     max_iter: Int, tol: Float32, work: Int, sc: FP) -> Int:
     """One fit at cptr's [C, ratio]: the plain minimizer for ratio 0, OWL-QN above it."""
     if ld(cptr, 1) > 0:
-        return lbfgs[logistic_objective_l1, False, True](t, x, y, n, d, iw, cptr, fw, th, p, max_iter, tol, fw, work, sc)
+        return lbfgs[logistic_objective_l1, False, True](t, x, y, n, d, iw, cptr, fw, th, p, max_iter, tol, fw, work, sc,
+                                                         lcv_owl_stride(ldi(iw, 1), d, p))
     return lbfgs[obj](t, x, y, n, d, iw, cptr, fw, th, p, max_iter, tol, fw, work, sc)
 
 
@@ -204,6 +207,7 @@ def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, s
     t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP
 ):
     """ip: [max_iter, fit_intercept, K', n_Cs, n_folds, sample_weight]; fp: [tol, Cs...(, ratios...)].
+    fit_intercept 2: an intercept penalized as the coefficients are (x_linear/logcv.mojo LCV_INTERCEPT_PENALIZED).
     ip[10] = L > 0 (lane w999): L elastic-net ratios follow the Cs, and every fold's block below is L paths of Cs, each
     from zeros. L > 1 leaves the choice to the caller (the final fit is then made by a second request: n_folds 0, the
     chosen C and ratio); the final fit's ratio is the first.

@@ -60,7 +60,7 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                            `ftz(identical_mul_add(diff, diff, acc))`, L1
                            `ftz(acc + abs(diff))`, k ascending, admitted
                            when `acc <= thresh` with `thresh =
-                           dbscan_metric_threshold` (`Float32(eps * eps)`
+                           dbscan_metric_threshold` (`Float32(eps)` squared
                            for L2, `Float32(eps)` for L1).
   `host_weak_cc`           `weak_cc_init_kernel`, then the IDENTICAL gated
                            route's synchronous passes
@@ -142,6 +142,7 @@ from checks.kernel_matrix import (
     lib_lane_width_for,
 )
 from checks.numerics import ftz, identical_mul_add, identical_sqrt
+from neighbors.impl.ball_cover.common import RBC_METRIC_DEFAULT, rbc_cmp_bound  # audit w1011a: the one radius bound
 from dbscan.cosine_rows import cosine_unit_rows
 from neighbors.impl.ball_cover.landmarks import rbc_floyd_sample, rbc_n_landmarks  # the one landmark draw of both columns
 from neighbors.minkowski_cells import (  # lane w709a: the Minkowski metric of any power
@@ -322,7 +323,7 @@ def host_rbc_eps_row(
     comptime assert RBC_LANES % EPS_W == 0, "dbscan host: the member scan's lane chunk must be a multiple of EPS_W"
     var out = List[Int32]()
     var x_base = n_cols * q
-    var eps_cmp = eps * eps
+    var eps_cmp = rbc_cmp_bound(RBC_METRIC_DEFAULT, eps)
     var qf = List[Float32](length=n_cols, fill=Float32(0.0))
     for c in range(n_cols):
         qf[c] = ftz(x[x_base + c])
@@ -443,7 +444,7 @@ def host_metric_threshold(metric: Int, eps: Float64) -> Float32:
         return Float32(2.0 * eps)
     if dbscan_is_minkowski(metric):
         return dbscan_minkowski_per_eps(eps)
-    return Float32(eps * eps)
+    return rbc_cmp_bound(RBC_METRIC_DEFAULT, Float32(eps))
 
 
 def host_weak_cc(

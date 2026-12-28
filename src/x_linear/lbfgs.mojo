@@ -159,7 +159,7 @@ def lb_pair(
 # Andrew and Gao, "Scalable training of L1-regularized log-linear models" (ICML 2007): the L-BFGS above for
 # F(w) = f(w) + lam1 sum |w_j|, f smooth. The gradient of a step is replaced by the pseudo-gradient, the direction keeps
 # only the signs that descend it, and a trial never leaves the orthant it starts in: an entry that would cross 0 stops
-# at 0, exactly. The pairs are the smooth gradient's. The last entry of each `stride` is an intercept, never penalized.
+# at 0, exactly. The pairs are the smooth gradient's. The last entry of each `stride` is an intercept without a penalty.
 @always_inline
 def owl_penalized(j: Int, stride: Int) -> Bool:
     return j % stride != stride - 1
@@ -246,7 +246,7 @@ def lb_small_decrease(f: Float32, fnew: Float32, tol: Float32) -> Bool:
 
 def lbfgs[obj: Objective, DECREASE: Bool = False, L1: Bool = False](
     t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP,
-    theta: FP, toff: Int, p: Int, max_iter: Int, tol: Float32, fw: FP, woff: Int, sc: FP,
+    theta: FP, toff: Int, p: Int, max_iter: Int, tol: Float32, fw: FP, woff: Int, sc: FP, stride: Int = 0,
 ) -> Int:
     """Minimizes obj over theta[toff:toff+p] in place. Returns iterations
     run (negative when it stopped on max_iter without meeting tol). The
@@ -255,8 +255,8 @@ def lbfgs[obj: Objective, DECREASE: Bool = False, L1: Bool = False](
     after a step that `lb_small_decrease` calls small: `tol` is then both
     tolerances, as SciPy's minimize(method='L-BFGS-B', tol=tol) sets them.
     L1 (compile time; False costs its callers nothing): OWL-QN for an objective that holds an l1 term over rows of
-    d + 1 parameters: it answers the whole objective, the smooth part's gradient, and leaves the term's weight in
-    fp[2]; `owl_work(p)` words follow the work."""
+    `stride` parameters, the last of each without one (`owl_penalized`): it answers the whole objective, the smooth
+    part's gradient, and leaves the term's weight in fp[2]; `owl_work(p)` words follow the work."""
     var tn = woff
     var g = tn + p
     var gn = g + p
@@ -273,7 +273,7 @@ def lbfgs[obj: Objective, DECREASE: Bool = False, L1: Bool = False](
     var v = solo_view(t)
     comptime if L1:
         if t.lead():
-            owl_gradient(v, theta, toff, fw, g, pg, p, d + 1, ld(fp, 2))
+            owl_gradient(v, theta, toff, fw, g, pg, p, stride, ld(fp, 2))
     var count = 0
     var head = 0
     var it = 0
@@ -282,7 +282,7 @@ def lbfgs[obj: Objective, DECREASE: Bool = False, L1: Bool = False](
         var slope = Float32(0)
         if t.lead():
             comptime if L1:
-                var r = owl_direction(v, fw, pg, dr, sS, sY, rho, p, count, head, tol, d + 1, fw)
+                var r = owl_direction(v, fw, pg, dr, sS, sY, rho, p, count, head, tol, stride, fw)
                 flag = r[0]
                 slope = r[1]
                 count = r[2]
@@ -303,7 +303,7 @@ def lbfgs[obj: Objective, DECREASE: Bool = False, L1: Bool = False](
                 for j in range(p):
                     comptime if L1:
                         st(fw, tn + j, owl_point(tt, ld(fw, dr + j), ld(theta, toff + j), ld(fw, pg + j),
-                                                 owl_penalized(j, d + 1)))
+                                                 owl_penalized(j, stride)))
                     else:
                         st(fw, tn + j, fmad(tt, ld(fw, dr + j), ld(theta, toff + j)))
             t.sync()
@@ -311,7 +311,7 @@ def lbfgs[obj: Objective, DECREASE: Bool = False, L1: Bool = False](
             var ok = 0
             if t.lead():
                 comptime if L1:
-                    owl_gradient(v, fw, tn, fw, gn, pgn, p, d + 1, ld(fp, 2))
+                    owl_gradient(v, fw, tn, fw, gn, pgn, p, stride, ld(fp, 2))
                     ok = owl_accept(v, fw, pg, pgn, theta, toff, fw, tn, df, p, f, fnew, fw)
                 else:
                     ok = lb_accept(v, fw, gn, dr, p, f, fnew, tt, slope, fw)

@@ -1,0 +1,12 @@
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -1053,7 +1053,8 @@
+             if self._slab_piece(t):
+                 # a split's or a slice's piece: its words back into the slab it was read from, through the strides it
+                 # was read by (`_slab_piece`: the view record inside its descriptor, the scatter every view takes)
+-                rn_scatter_strided(ex, t.saved.p0, t.value, t.saved.i0, t.saved.p11, RNL_REC_SHAPE, t.rows * t.cols)
++                # SABOTAGE w1009-sliced-write-kept-by-the-piece: the written words stay in the piece's own copy
++                _ = t.rows
+                 continue
+             if t.op != TRANSPOSE:
+                 # (the view's dense words, which the function wrote or the view before it in the chain was just

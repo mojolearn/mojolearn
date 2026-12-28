@@ -1,0 +1,12 @@
+diff --git a/x_cluster/minibatch.mojo b/x_cluster/minibatch.mojo
+--- a/x_cluster/minibatch.mojo
++++ b/x_cluster/minibatch.mojo
+@@ -109,7 +109,7 @@ def _mb_weighted_distinct[O: ClusterOps](mut ops: O, w: Int, m: Int, k: Int, mut
+             var r = Int(got[t])
+             if not taken[r]:
+                 taken[r] = True
+-                picks.append(r)
++                picks.append(m - 1 - r)  # SABOTAGE w1011a-minibatch-random-rows-reversed
+         if len(picks) < k:
+             ops.mb_zero_at(w, ids, want)
+     return picks^

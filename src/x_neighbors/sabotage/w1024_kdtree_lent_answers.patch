@@ -1,0 +1,78 @@
+diff --git a/x_neighbors/kdtree_lent.mojo b/x_neighbors/kdtree_lent.mojo
+--- a/x_neighbors/kdtree_lent.mojo
++++ b/x_neighbors/kdtree_lent.mojo
+@@ -106,7 +106,7 @@
+         else:
+             v = kd_box_place(v, side)
+     dst.unsafe_store(2 * i * width + c, v)
+-    dst.unsafe_store(2 * i * width + width + c, side)
++    dst.unsafe_store(2 * i * width + width + c, Float32(0.0))  # SABOTAGE (w1024-kdtree-lent-answers): the box's lengths are lost
+
+
+ def kd_nearest_kernel(near: _F32P, rows: _I32P, ranks: _I32P, dist: _U64P, ids: _I64P, cells: Int64, k: Int64, kk: Int64,
+@@ -125,7 +125,7 @@
+         var v = dfrom_f32(near.unsafe_load(i * Int(kk) + at))
+         if dlt(v, upper):
+             d = v
+-            row = Int64(rows.unsafe_load(i * Int(kk) + at))
++            row = Int64(rows.unsafe_load(i * Int(kk) + at)) + Int64(1)  # SABOTAGE (w1024-kdtree-lent-answers): the row after the neighbour
+     dist.unsafe_store(u, d)
+     ids.unsafe_store(u, row)
+
+@@ -150,7 +150,7 @@
+         if before >= 0 and place < Int(found):
+             var to = 2 * place
+             pairs.unsafe_store(to, Int64(i))
+-            pairs.unsafe_store(to + 1, Int64(rows.unsafe_load(t)))
++            pairs.unsafe_store(to + 1, Int64(i))  # SABOTAGE (w1024-kdtree-lent-answers): a pair's first point for its second
+
+
+ def kd_bin_kernel(totals: _I64P, dst: _I64P, m: Int64):
+@@ -157,7 +157,7 @@
+     """One radius a thread: its pairs less those within the radius before it."""
+     var j = _gid()
+     if j < Int(m):
+-        dst.unsafe_store(j, totals.unsafe_load(j) - (totals.unsafe_load(j - 1) if j > 0 else Int64(0)))
++        dst.unsafe_store(j, totals.unsafe_load(j) + (totals.unsafe_load(j - 1) if j > 0 else Int64(0)))  # SABOTAGE (w1024-kdtree-lent-answers): the bins are added
+
+
+ # ---------------------------------------------------------------- the steps
+diff --git a/x_neighbors/pair_weights.mojo b/x_neighbors/pair_weights.mojo
+--- a/x_neighbors/pair_weights.mojo
++++ b/x_neighbors/pair_weights.mojo
+@@ -136,7 +136,7 @@
+ def pair_total_kernel(first: Int64, count: Int64, src: Int64, cumulative: Int32, bins: _U64P, rank: _I32P, dst: _U64P):
+     var j = _gid()
+     if j < Int(count):
+-        pair_total_cell(Int(first) + j, Int(src), cumulative != 0, bins, rank, dst)
++        pair_total_cell(Int(first) + j, Int(src), cumulative == 0, bins, rank, dst)  # SABOTAGE (w1024-kdtree-lent-answers): a sum is its own bin
+
+
+ @always_inline
+diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
+--- a/x_neighbors/graph_fn_entry.mojo
++++ b/x_neighbors/graph_fn_entry.mojo
+@@ -2694,6 +2694,7 @@
+         else:
+             var ask = TreeAsk(TREE_ASK_PAIRS, data_at, n, wide, leafsize, p, boxed, asked_at, asked_rows)
+             ask.radii = limits^
++            ask.radii[0] = ask.radii[0] + Float32(1.0)  # SABOTAGE (w1024-kdtree-lent-answers): the first radius one longer
+             ask.counts = stay.place(MEMBER_I64, m) if cumulative else stay.place_ids(2 * m)
+             seam_tree_asked(ask)
+             if not cumulative:
+@@ -2720,6 +2721,7 @@
+         if q[unsafe_offset=22] != 0:
+             ask.what = TREE_ASK_LENGTHS
+             ask.counts = stay.place_ids(nq)
++            ask.radii[0] = ask.radii[0] + Float32(8.0)  # SABOTAGE (w1024-kdtree-lent-answers): the first radius eight longer
+             seam_tree_asked(ask)
+             stay.widen(ask.counts, nq)
+             var shape = List[Int]()
+@@ -2736,6 +2738,7 @@
+     else:
+         ask.radii.append(Float32(_kd_number(a, q, String("query_pairs") if operation == GRAPH_FN_KD_PAIRS
+                                             else String("query_ball_tree"))))
++    ask.radii[0] = ask.radii[0] + Float32(8.0)  # SABOTAGE (w1024-kdtree-lent-answers): the first radius eight longer
+     seam_tree_asked(ask)
+     if operation == GRAPH_FN_KD_PAIRS:
+         var found = kd_pairs_lent(stay, ask)

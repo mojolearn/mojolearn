@@ -57,7 +57,7 @@ def dbscan_fit_given(
     neighbour rows; or (lane w997) both NEGATIVE: THE FOLD X WORDS of the slots a device search left them in, which
     the caller owns and frees after this returns (the copies out of them are queued on `ctx` and done at the
     synchronize before the labels come down). `out_labels_address`: n_rows host int32 labels (scikit-learn's convention); `sample_weight_address`
-    (0: none): n_rows host float32; `out_core_address` (0: not wanted): n_rows host uint8, the core mask.
+    (0: none): n_rows host float32, or a slot's negative word; `out_core_address` (0: not wanted): n_rows host uint8, the core mask.
     `n_features`, `eps` and `metric` name the fit in the identity trace only. Returns the propagation passes."""
     if n_rows < 1:
         raise Error("No rows in the input array. DBSCAN cannot be fitted!")
@@ -102,8 +102,8 @@ def dbscan_fit_given(
         ex_scan.unsafe_ptr(), vd.unsafe_ptr(), Int32(n_rows),
         grid_dim=((n_rows + 1 + GIVEN_TPB - 1) // GIVEN_TPB, 1, 1), block_dim=(GIVEN_TPB, 1, 1))
     if has_weights:
-        ctx.enqueue_copy(dst_buf=weights,
-                         src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=sample_weight_address))
+        # host words, or (audit w1011a) the slot a fold's weights were gathered into
+        fold_x_fill(ctx, weights, sample_weight_address, n_rows)
         ctx.synchronize()
         weighted_vertex_deg_csr(ctx, wght_sum, ex_scan, col_ind, weights, n_rows)
         ctx.synchronize()

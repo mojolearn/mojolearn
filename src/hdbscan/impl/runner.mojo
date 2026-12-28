@@ -53,6 +53,8 @@ comptime _XFER_POOL = "MojolearnHdbscanRunnerTransferStagesIdenticalV1" if TRANS
 
 from core.identity_trace import IdentityTrace
 from hdbscan.checks.hdbscan_sabotage import HDB_SAB_NONE
+from hdbscan.hdbscan_metric import HDB_METRIC_PRECOMPUTED, hdb_metric_check, hdb_metric_name
+from hdbscan.impl.detail.metric_table import metric_shown_device
 from hdbscan.checks.mutual_reachability_dense import MR_TPB
 from hdbscan.impl.cluster.detail.single_linkage import (
     MR_GRAPH_AUTO,
@@ -279,12 +281,9 @@ def fit_hdbscan(
             " samples in X (min_samples=" + String(params.min_samples)
             + ", n_rows=" + String(m) + ")"
         )
-    if metric != DISTANCE_L2_SQRT_EXPANDED:
-        raise Error(
-            "HDBSCAN: metric=" + String(metric)
-            + " is refused; Currently only L2 expanded distance is"
-            " supported: pass metric='euclidean'"
-        )
+    # Their RAFT_EXPECTS takes L2SqrtExpanded only; the other metrics' words
+    # go through the distance table (hdbscan/hdbscan_metric.mojo).
+    hdb_metric_check(metric, m, n)
     if params.build_algo != GRAPH_BUILD_BRUTE_FORCE_KNN:
         raise Error(
             "hdbscan.fit_hdbscan: build_algo=" + String(params.build_algo)
@@ -317,8 +316,9 @@ def fit_hdbscan(
         + " allow_single_cluster=" + String(params.allow_single_cluster)
         + " cluster_selection_method="
         + String(params.cluster_selection_method)
-        + " metric=L2SqrtExpanded graph=DENSE_MUTUAL_REACHABILITY"
-        + " (DEVIATION 1600)"
+        + (String(" metric=L2SqrtExpanded graph=DENSE_MUTUAL_REACHABILITY"
+           " (DEVIATION 1600)") if metric == DISTANCE_L2_SQRT_EXPANDED
+           else String(" metric=") + hdb_metric_name(metric) + String(" graph=DISTANCE_TABLE"))
     )
     trace.record_device[DType.float32](ctx, "hdbscan.x", x, m * n)
 
@@ -339,6 +339,11 @@ def fit_hdbscan(
         core_dists, mst_rows, mst_cols, mst_weights, children, deltas, sizes,
         tile_tpb, mst_tpb, mr_tpb, core_tpb, sabotage, graph, knn_given,
     )
+    if metric == HDB_METRIC_PRECOMPUTED:
+        # a missing distance is answered as the infinity it was given as (metric_table_cells.mojo MISSING DISTANCES); the
+        # dendrogram has read the weights and nothing below reads either buffer but the copies out
+        metric_shown_device(ctx, core_dists, m)
+        metric_shown_device(ctx, mst_weights, n_edges)
     if mst_from != 0:
         # lane w530-t16 (`gen_min_span_tree`): the MST the linkage was built from, as the fit holds it (no new work)
         ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mst_from), src_buf=mst_rows)

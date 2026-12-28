@@ -34,6 +34,11 @@ trait ClusterOps(KmeansPlusPlusOps):
         """The first `n` values of a float slot."""
         ...
 
+    def emit(mut self, slot: Int, n: Int, word: Int) raises:
+        """The first `n` values of a float slot into the hand-off slot the negative `word` names (core/fold_x_word.mojo),
+        device to device, waited (audit w1025a). The host column makes no hand-off slot and refuses."""
+        ...
+
     def gets(mut self, slots: List[Int], ns: List[Int]) raises -> List[List[Float32]]:
         """The first ns[q] values of each float slot slots[q], read together
         (the device waits once)."""
@@ -396,22 +401,36 @@ trait ClusterOps(KmeansPlusPlusOps):
     def minibatch_fast(
         mut self, xs: Int, n: Int, d: Int, k: Int, batch: Int, n_steps: Int, max_no_improvement: Int,
         ratio: Float64, seed: UInt64, mut rng: SplitMix64, mut c: List[Float32], mut w: List[Float32],
-        mut steps_done: Int, tol: Float64, cum_w: List[Float64],
+        mut steps_done: Int, tol: Float64, cum: Int,
     ) raises -> Bool:
         """FAST on Apple (lane/apple-fast-cluster): `minibatch_fit`'s step
         loop resident on the device (x_cluster/minibatch_fast.mojo); `c`,
         `w` in and out. False when the column does not take it (the host,
         every IDENTICAL build, a shape past its caps): the caller runs the
-        step loop. `tol > 0` stops on the squared center shift; `cum_w`
-        (cumulative sample weights, empty: unit) draws the batch rows."""
+        step loop. `tol > 0` stops on the squared center shift; `cum` (the
+        int slot of the cumulative sample weights, `mb_cum_weights`; -1:
+        unit) draws the batch rows."""
         ...
 
-    def mb_update(mut self, b: Int, batch: Int, labels: Int, c: Int, w: Int, k: Int, d: Int) raises:
-        """MiniBatchKMeans' `update_center_dense` with unit weights for every
+    def mb_cum_weights(mut self, w: Int, n: Int, cum: Int) raises -> Float64:
+        """The n rows' cumulative weights into the int slot `cum` (2 n words, `minibatch_cells.mb_cum_word`) from the
+        float slot `w`, made in the column (lane w1011; `minibatch_cells` THE CUMULATIVE WEIGHTS). Answers their total,
+        or -1 when a weight is negative, infinite or not a number: with that flag the only words of the pass that come
+        home, once per call."""
+        ...
+
+    def mb_zero_at(mut self, w: Int, idx: Int, m: Int) raises:
+        """w[idx[t]] = 0, t < m (`w` a float slot, `idx` an int slot): rows taken out of a weighted draw without
+        replacement (lane w1011a)."""
+        ...
+
+    def mb_update(mut self, b: Int, batch: Int, labels: Int, c: Int, w: Int, k: Int, d: Int, bw: Int) raises:
+        """MiniBatchKMeans' `update_center_dense` for every
         center, in place: the centers `c` (k x d) and counts `w` (k) from the
         batch rows `b` (batch x d) and their labels, each center's chain the
-        host loop's (`c * w`, `+ x` in batch order, `w += wsum`, `* (1 / w)`),
-        a center without rows untouched (lane/neural-pass133)."""
+        cells' (`c * w`, `+ x` in batch order, `w += wsum`, `* (1 / w)`),
+        a center without rows untouched (lane/neural-pass133). `bw` the float
+        slot of the rows' weights, -1 unit (every step of a fit)."""
         ...
 
     def mb_assign(mut self, src: Int, d: Int, idx: Int, m: Int, c: Int, k: Int, labels: Int, dist: Int, dst: Int) raises:

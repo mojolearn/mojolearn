@@ -18,7 +18,8 @@ comptime HDBSCAN_FIT_HOST = 1
 comptime HDBSCAN_FIT_RUN = 2
 comptime HDBSCAN_FIT_PREDICTION = 3
 #: lane w520-s3a: store_centers' centroids_ / medoids_ (hdbscan/impl/centers.mojo): a [x, labels, probabilities,
-#: centroids out (k x d f32; 0 none), medoids out (k x d f32; 0 none)] i [rows, features, clusters]
+#: centroids out (k x d f32; 0 none), medoids out (k x d f32; 0 none), the rows the medoid is measured over (0: x)]
+#: i [rows, features, clusters, the metric word]
 comptime HDBSCAN_FIT_CENTERS = 4
 
 
@@ -260,10 +261,12 @@ struct HdbscanFitDriver(Copyable, Movable):
 
 
 def hdbscan_centers_call(entry: NativeDescriptorCall, x: Int, labels: Int, probabilities: Int, rows: Int,
-                         features: Int, clusters: Int, centroids: Int, medoids: Int) raises:
+                         features: Int, clusters: Int, centroids: Int, medoids: Int, measured: Int, metric: Int) raises:
     """lane w520-s3a: HDBSCAN_FIT_CENTERS through the fit entry of the state's column (one call per fit with
-    store_centers): the k x d centroids and / or medoids into the caller's float32 words (0: not asked)."""
-    var a: Array[Int, 5] = [x, labels, probabilities, centroids, medoids]
-    var p: Array[Int, 3] = [rows, features, clusters]
+    store_centers): the k x d centroids and / or medoids into the caller's float32 words (0: not asked). `measured`
+    (0: `x`) the rows the medoid's distances are taken between, `metric` the fit's metric word (hdbscan/impl/centers.mojo
+    THE MEDOID'S METRIC)."""
+    var a: Array[Int, 6] = [x, labels, probabilities, centroids, medoids, measured]
+    var p: Array[Int, 4] = [rows, features, clusters, metric]
     var f: Array[Float64, 0] = []
     _ = native_descriptor_call_fixed(entry, HDBSCAN_FIT_CENTERS, a, p, f)

@@ -83,8 +83,8 @@ comptime SEAM_TRANSPORT_LP = 611
 # ---- spatial/seam_condensed.mojo: pdist's run (spatial/distance_fn_entry.mojo `distance_condensed`), asked by
 # scipy.cluster.hierarchy.linkage and optimal_leaf_ordering (hierarchy/linkage_fn.mojo) once a call; answered by the stats
 # unit on every column (lane w780).
-#: addresses [the n x d float32 observations, the n (n - 1) / 2 float32 distances] (host); ints after the id [n, d, the
-#: metric's PD_* code]; no answer word.
+#: addresses [the n x d float32 observations, the n (n - 1) / 2 float32 distances]; ints after the id [n, d, the
+#: metric's PD_* code, 1 when both addresses are device memory of the session's queue (lane w1011) else 0]; no answer word.
 comptime SEAM_CONDENSED_DISTANCES = 612
 
 # ---- decomposition/seam_matrix_fn.mojo: one operation of the entry "mojolearn.linalg.matrix.v1"
@@ -131,3 +131,11 @@ comptime SEAM_SPARSE_PRODUCT = 617
 # the unit that holds sparse.direct's table, whose sparse LU it is, on every column (lane w990).
 #: addresses [the caller's Int (assigned the entry's address)]; no ints after the id; no answer word.
 comptime SEAM_SPARSE_SHIFT = 619
+
+# ---- cluster/seam_tree_asked.mojo: a k-d tree built, asked one question and dropped, its rows and its answer on the device
+# (cluster/clext_trees.mojo `tree_asked`), asked by scipy.spatial's tree functions (x_neighbors/graph_fn_entry.mojo
+# `_kdtree_lent`) once a call that was lent an array on the device; answered by the cluster unit, in a GPU library
+# (lane w1024).
+#: addresses [the caller's TreeAsk (cluster/tree_ask.mojo; its answer's words are assigned)]; no ints after the id; no
+#: answer word.
+comptime SEAM_TREE_ASKED = 620

@@ -57,8 +57,8 @@ struct Witness(KMeansVariantsBackend):
             value.s.append(23.5)
             if which == ENTRY_MINIBATCH:
                 # the last words: store_history's FitHistory address (lane w530-t11b), 0 from fit_request, and
-                # compute_labels, 1 from the request's default
-                var expected: List[Int] = [2, 3, 5, 7, 11, -1, 13, 17, 1, 19, 0, 1, 1, 0, 1]
+                # compute_labels, 1, and the weights' address, 0 (in the auxiliary block), from the request's defaults
+                var expected: List[Int] = [2, 3, 5, 7, 11, -1, 13, 17, 1, 19, 0, 1, 1, 0, 1, 0]
                 words(ints, expected)
                 require(len(floats) == 2 and floats[0] == 0.125 and floats[1] == 0.25,
                         "fit tolerance/reassignment order")
@@ -66,7 +66,7 @@ struct Witness(KMeansVariantsBackend):
                 value.s.append(31)
                 value.s.append(41)
             else:
-                var expected: List[Int] = [2, 3, 5, 0, 2, 7, 11, 13, 2147483649, 4294967295, 1]
+                var expected: List[Int] = [2, 3, 5, 0, 2, 7, 11, 13, 2147483649, 4294967295, 1, 131]
                 words(ints, expected)
                 require(len(floats) == 1 and floats[0] == 0.25, "partial reassignment ratio")
                 value.s.append(37)
@@ -207,7 +207,7 @@ def fixture(unit: Int) raises:
                     "move/reuse keeps a stable writable result slot")
     elif unit == 2:
         var request = MiniBatchPartialRequest(VariantsSpan(101, 107), VariantsSpan(103, 109),
-            2, 3, 5, False, 2, 7, 11, 13, 2147483649, 4294967295, True, 0.25)
+            2, 3, 5, False, 2, 7, 11, 13, 2147483649, 4294967295, True, 0.25, 131)
         driver.minibatch_partial(request, output)
         require(output.storage[0].since_reassignment == 37 and output.storage[0].state_hi == 2147483651
                 and output.storage[0].state_lo == 4294967293, "partial unsigned RNG halves and counter")
@@ -262,7 +262,7 @@ def fixture(unit: Int) raises:
                 # the admission's own counts (lane w611): a request of the right size whose output address is 0,
                 # so the refusal is the null output's, not a count's
                 var a: Array[Int, VARIANTS_FIT_ADDRESSES] = [101, 103, 0]
-                var p: Array[Int, VARIANTS_MINIBATCH_FIT_INTS] = [107, 109, 2, 3, 5, 7, 11, -1, 13, 17, 1, 19, 0, 1, 1, 0, 1]
+                var p: Array[Int, VARIANTS_MINIBATCH_FIT_INTS] = [107, 109, 2, 3, 5, 7, 11, -1, 13, 17, 1, 19, 0, 1, 1, 0, 1, 0]
                 var f: Array[Float64, VARIANTS_MINIBATCH_FIT_FLOATS] = [0.125, 0.25]
                 _ = native_descriptor_call_fixed(entry, VARIANTS_MINIBATCH_FIT, a, p, f)
         except problem:

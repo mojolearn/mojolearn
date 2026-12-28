@@ -293,7 +293,8 @@ from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 # lane w997: a tree's answer left on the device for LocalOutlierFactor's stages, in slots the member owns
-from core.member_device_io import member_handoff_read
+from core.member_device_io import MemberHandoff, member_handoff_read
+from core.fold_x_word import fold_x_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from neighbors.handed_slot import HandedSlot
 from core.member_abi import MEMBER_FAMILY_QUERY  # lane fix-classical: the SVGP queries' sizing ask
@@ -415,6 +416,13 @@ from cluster.xneighbors_kinds import (
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _PH_WORDS = 16
+#: With directed=True, jaccard=False or another primary_metric (cluster/graph_member.mojo `_ph_fit` sends them only then):
+#: [16] directed, [17] the Gaussian kernel weights, [18] the address of the kNN graph's stored distances (nnz float32; 0
+#: for a data matrix), [19] the metric of a data matrix's search (NearestNeighbors' code, neighbors.json).
+comptime _PH_WORDS_FULL = 20
+#: Leiden's words with [12] the asymmetric-adjacency word (neighbors/neighbors_graph_run.mojo XN_ASYM_*; cluster/
+#: graph_member.mojo `_ld_fit` sends it always; twelve words refuse an asymmetric adjacency as before).
+comptime _LD_WORDS_ASYM = 13
 #: PhenoGraph's blocks: the labels (1 x max(n, 1) int32), the published graph's indptr (1 x n + 1), indices and data
 #: (1 x nnz), the scalars [communities, quality, iterations].
 comptime PH_BLOCK_LABELS = MEMBER_BLOCK_FAMILY
@@ -632,7 +640,8 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var lof_search: NeighborSearch
     # lane w849 (THE METRIC'S SEARCH below `_lof_opt`): under a metric that is not the euclidean distance, the
     # NearestNeighbors NEW words its searches run by (empty: euclidean, the plan's own search) and the
-    # NearestNeighbors state over the fitted rows (0: not fitted), freed with this one
+    # NearestNeighbors state over the fitted rows (0: not fitted), freed with this one. PhenoGraph (kind 15) under
+    # another primary_metric keeps its words here too; its search's state lives inside the fit only
     var near_words: List[Float64]
     var near: Int
     var near_code: List[Int32]
@@ -647,6 +656,11 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     # the host copy an export downloaded.
     var rows_slot: Int
     var rows_store: EntryRef
+    # lane w1011: a tree-word fit's rows x k distances where a GPU library's tree left them (`near_slot`, a slot of
+    # `near_store`; -1: none, `distances` holds them). The queries read the slot; `distances` is empty until the
+    # attribute is first read (`_lof_distances_home`). The state owns the slot until its next fit, import or free.
+    var near_slot: Int
+    var near_store: EntryRef
     var distances: List[Float32]
     var densities: List[Float32]
     var scores: List[Float32]
@@ -820,6 +834,15 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var ph_algo: Int
     var ph_weighted: Bool
     var ph_min_size: Int
+    # directed=True and jaccard=False (NEW words [16] .. [18], read only when a caller sends them): the kernel's
+    # graph clustered as a directed graph; the Gaussian kernel weights, of the exact search's distances or of the
+    # kNN graph's stored values (`ph_distances`, an admitted float32 address read during FIT only)
+    var ph_directed: Bool
+    var ph_gaussian: Bool
+    var ph_distances: Int
+    # Leiden (kind 13), NEW word [12], read only when a caller sends it: how an asymmetric adjacency is served
+    # (neighbors/neighbors_graph_run.mojo XN_ASYM_*; 0 refuses it, the fit of before)
+    var ld_asym: Int
     var ph_indptr: List[Int32]
     var ph_indices: List[Int32]
     var ph_data: List[Float32]
@@ -883,6 +906,8 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.fit_rows = List[Float32]()
         self.rows_slot = -1
         self.rows_store = entry_ref_unresolved()
+        self.near_slot = -1
+        self.near_store = entry_ref_unresolved()
         self.distances = List[Float32]()
         self.densities = List[Float32]()
         self.scores = List[Float32]()
@@ -1025,6 +1050,10 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.ph_algo = 0
         self.ph_weighted = True
         self.ph_min_size = 0
+        self.ph_directed = False
+        self.ph_gaussian = False
+        self.ph_distances = 0
+        self.ld_asym = 0
         self.ph_indptr = List[Int32]()
         self.ph_indices = List[Int32]()
         self.ph_data = List[Float32]()
@@ -1067,7 +1096,10 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
 # V9 (lane w749b): `lof_search` (audit w749a's tree search state, added without a new name) and NeighborSearch's
 # `saved` and `log_total` (cluster/neighbor_search.mojo: the slot holds that struct, so its layout is the slot's).
 # V10 (lane w849): `near_words`, `near`, `near_code` (LocalOutlierFactor's search under another metric).
-comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV10", 10, "XNeighbors", _CHUNK, _INDEX_SPAN]
+# V11 (lane w1011): `near_slot`, `near_store` (a LocalOutlierFactor tree fit's distances left on the device).
+# V12 (lane w1010): `ph_directed`, `ph_gaussian`, `ph_distances` (PhenoGraph's directed=True and jaccard=False) and
+# `ld_asym` (Leiden on an asymmetric adjacency).
+comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV12", 12, "XNeighbors", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[XNeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -1231,6 +1263,8 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         state.pr_vals = Int(words[unsafe_offset=9])
         state.pr_nnz = Int(words[unsafe_offset=10])
         state.pr_n = Int(words[unsafe_offset=11])
+        if count > _LD_WORDS:
+            state.ld_asym = Int(words[unsafe_offset=12])
     elif state.kind == XNEIGHBORS_KIND_PAGA:
         state.pr_csr = words[unsafe_offset=1] != 0.0
         state.pr_indptr = Int(words[unsafe_offset=2])
@@ -1254,6 +1288,14 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         state.ld_quality = Int(words[unsafe_offset=13])
         state.ld_seed = Int(bitcast[DType.int64](words[unsafe_offset=14]))
         state.ph_min_size = Int(words[unsafe_offset=15])
+        if count > _PH_WORDS:
+            state.ph_directed = words[unsafe_offset=16] != 0.0
+            state.ph_gaussian = words[unsafe_offset=17] != 0.0
+            state.ph_distances = Int(words[unsafe_offset=18])
+            if Int(words[unsafe_offset=19]) != KNN_DIST_L2_SQRT_EXPANDED:
+                # primary_metric: the NearestNeighbors words of THE METRIC'S SEARCH (`_near_words`; p is not read by
+                # phenograph's metrics; brute force, the exact search)
+                state.near_words = [2.0, words[unsafe_offset=1], words[unsafe_offset=19], 2.0, 0.0, 0.0, -1.0, 1.0]
     else:
         state.k = Int(words[unsafe_offset=1])
         state.novelty = words[unsafe_offset=2] != 0.0
@@ -1291,6 +1333,11 @@ def _release_slot(handle: Int) raises:
             arena_cache_free(gone.rows_store, gone.rows_slot)
         except:
             pass  # the store is gone with its image (process teardown): nothing left to free (`_clear`'s rule)
+    if gone.near_slot >= 0:
+        try:
+            arena_cache_free(gone.near_store, gone.near_slot)
+        except:
+            pass  # (as the rows' slot above)
 
 
 def _name(slot: _SlotPtr) -> String:
@@ -1592,6 +1639,30 @@ def _rows_dev_free(slot: _SlotPtr) raises:
         arena_cache_free(slot[].rows_store, held)
 
 
+def _near_dev_free(slot: _SlotPtr) raises:
+    """Free the slot of a LocalOutlierFactor tree fit's distances (the state's next fit or import); one compare for a
+    state that has none."""
+    if slot[].near_slot >= 0:
+        var held = slot[].near_slot
+        slot[].near_slot = -1
+        arena_cache_free(slot[].near_store, held)
+
+
+def _lof_distances_home(slot: _SlotPtr) raises:
+    """The fitted distances of a state whose tree fit left them on the device, brought to host words ONCE, when the
+    attribute or a save first reads them (lane w1011: every such fit read them). The queries keep reading the slot."""
+    if slot[].near_slot < 0 or len(slot[].distances) > 0:
+        return
+    var held = MemberHandoff()
+    held.store = slot[].near_store
+    held.slot = slot[].near_slot  # (a name for the read: the state keeps the slot, and this value frees nothing)
+    held.rows = slot[].rows
+    held.cols = slot[].neighbors
+    var words = List[Float32](length=held.rows * held.cols, fill=Float32(0.0))
+    member_handoff_read(held, Int(words.unsafe_ptr()))
+    slot[].distances = words^
+
+
 def _rows_view(slot: _SlotPtr) -> Int:
     """The host address an export of the fitted rows answers: the downloaded copy of a resident state, else the
     borrowed or owned rows."""
@@ -1815,7 +1886,15 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
     # (its fused finite scan: a NaN or an infinity in X) leaves the last good fit answering, as scikit-learn's
     # validation leaves the previous fit's attributes (box run 0090, parity_a tail row 11: the state was dropped
     # before the run, so a refused refit left "call fit before score_samples"). The same three allocations as before.
-    var distances = List[Float32](length=rows * k, fill=Float32(0.0))
+    # (lane w1011: a GPU library's tree fit leaves its distances in `dist_slot`, which the state keeps, and makes no
+    # host words for them: `_lof_distances_home`)
+    var dist_slot = HandedSlot()
+    var dist_word = 0
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if (slot[].lof_search.algorithm != NEIGHBOR_ALGORITHM_BRUTE and k >= 1
+                and member_handoff_route(call[].route)):
+            dist_word = dist_slot.make(call[].route, rows, k)
+    var distances = List[Float32](length=0 if dist_word < 0 else rows * k, fill=Float32(0.0))
     var densities = List[Float32](length=rows, fill=Float32(0.0))
     var scores = List[Float32](length=rows, fill=Float32(0.0))
     var request = LofFitRequest(call[].x.data, rows, features, k, slot[].unfused,
@@ -1845,27 +1924,21 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
         # lane w997 (OPEN_WORK E2 (1)): on a GPU library THE TREE'S ANSWER STAYS ON THE DEVICE for the stages that
         # read it there: the distances and the row numbers go into two slots OWNED HERE (named again after the
         # stages, so they outlive every read), and the density and score stages are given the slots' words. The
-        # distances are also a fitted attribute, which the state keeps in host words: the one read of their slot
-        # below. Before: both came down, and the stages uploaded the distances twice and the row numbers twice.
-        var dist_slot = HandedSlot()
+        # distances are also a fitted attribute: the state takes their slot below, for its queries and for the
+        # attribute's first read (lane w1011: they were read here at every fit). Before lane w997 both came down, and
+        # the stages uploaded the distances twice and the row numbers twice.
         var ids_slot = HandedSlot()
-        var dist_word = 0
         var ids_word = 0
-        comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            if member_handoff_route(call[].route):
-                dist_word = dist_slot.make(call[].route, rows, k)
-                ids_word = ids_slot.make(call[].route, rows, k)
         var ids = List[Int32]()
         if dist_word < 0:
+            ids_word = ids_slot.make(call[].route, rows, k)
             neighbor_tree_knn_others(slot[].lof_search, estimator, call[].x.data, rows, k, dist_word, ids_word)
-            member_handoff_read(dist_slot.slot, request.distances)
         else:
             ids = List[Int32](length=rows * k, fill=Int32(0))
             neighbor_tree_knn_others(slot[].lof_search, estimator, call[].x.data, rows, k, request.distances,
                                      Int(ids.unsafe_ptr()))
         outcome = lof_fit_given_run(driver, request, ids^, ids_word, dist_word)
-        _ = dist_slot^  # the stages returned: each one's copy out of a slot was waited for inside it
-        _ = ids_slot^
+        _ = ids_slot^  # the stages returned: each one's copy out of a slot was waited for inside it
     elif len(slot[].near_words) > 0 and k >= 1:
         # lane w849: another metric's neighbours, then the same stages. A refused refit leaves the last good fit
         if not host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), rows * features):
@@ -1891,6 +1964,13 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
     _rows_dev_free(slot)
     slot[].fit_rows = List[Float32]()
     slot[].rows_addr = call[].x.data
+    _near_dev_free(slot)
+    if dist_word < 0:
+        # the state is the slot's owner from here; `dist_slot` gives it up (-1: its end frees nothing)
+        slot[].near_store = dist_slot.slot.store
+        slot[].near_slot = dist_slot.slot.slot
+        dist_slot.slot.slot = -1
+    _ = dist_slot^  # (a fit that raised above freed it)
     slot[].distances = distances^  # a move keeps each buffer's address (the request's)
     slot[].densities = densities^
     slot[].scores = scores^
@@ -1922,7 +2002,9 @@ def _lof_query(slot: _SlotPtr, call: _CallPtr, kind: Int, what: String) raises:
         if call[].param_count < 1 or call[].params == 0:
             raise Error("member ABI: a " + estimator + " member's given offset is one float64 parameter word")
         offset = _F64P(unsafe_from_address=call[].params)[unsafe_offset=0]
-    var request = LofQueryRequest(call[].x.data, slot[].rows_addr, Int(slot[].distances.unsafe_ptr()),
+    # (lane w1011: a tree fit's distances are read in the slot they were left in, -(slot + 1) its word)
+    var fitted_near = fold_x_word(slot[].near_slot) if slot[].near_slot >= 0 else Int(slot[].distances.unsafe_ptr())
+    var request = LofQueryRequest(call[].x.data, slot[].rows_addr, fitted_near,
         Int(slot[].densities.unsafe_ptr()), rows, slot[].rows, slot[].features, slot[].neighbors, slot[].rows,
         slot[].unfused, kind, 0.0 if kind == LOF_RESULT_SCORES else -offset)
     request.dst = call[].dst.data
@@ -2008,7 +2090,8 @@ def _lof_opt(call: _CallPtr, at: Int, default: Float64) -> Float64:
 # NearestNeighbors' under the same words. So this state holds a NearestNeighbors state (cluster/neighbors_member.mojo) over
 # its fitted rows, its fit and its queries take their distances and row numbers from that state's kneighbors, and the
 # densities, scores and offset are the euclidean fit's own stages on them (neighbors/lof_run.mojo `*_given_run`). The
-# route's `second` slot is the neighbours provider (cluster/member_route_rows_fam2d.mojo). NEW words past the first seven:
+# route's `second` slot is the neighbours provider (cluster/member_route_rows_fam2d.mojo). PhenoGraph's primary_metric
+# is served by the same search (`_ph_fit`; cluster/member_route_rows_graph.mojo). NEW words past the first seven:
 # [7] the metric code (neighbors.json's), [8] p, [9 ..] metric_params' tail (neighbors/metric_space.mojo THE WORDS).
 comptime _LOF_WORDS = 9
 
@@ -2031,7 +2114,8 @@ def _near_words(mut state: XNeighborsMemberSlot, words: _F64P, count: Int, algor
 
 def _near_member(call: _CallPtr, state: Int) raises -> MemberCall:
     if not call[].route.has_second:
-        raise Error("member ABI: a LocalOutlierFactor member of another metric needs the neighbours provider")
+        raise Error("member ABI: a LocalOutlierFactor or PhenoGraph member of another metric needs the neighbours "
+            + "provider")
     var inner = MemberCall(call[].route, state)
     inner.route.entry = call[].route.second
     return inner^
@@ -2296,6 +2380,7 @@ def _lof_export(slot: _SlotPtr, call: _CallPtr) raises:
         _lof_own_rows(slot, call, True)
         call[].dst = MemberMatrix(_rows_view(slot), slot[].rows, slot[].features)
     elif block == LOF_BLOCK_DISTANCES:
+        _lof_distances_home(slot)
         call[].dst = MemberMatrix(Int(slot[].distances.unsafe_ptr()), slot[].rows, slot[].neighbors)
     elif block == LOF_BLOCK_DENSITIES:
         call[].dst = MemberMatrix(Int(slot[].densities.unsafe_ptr()), 1, slot[].rows)
@@ -2354,6 +2439,7 @@ def _lof_import(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].rows = call[].x.rows
             slot[].features = call[].x.cols
         elif block == LOF_BLOCK_DISTANCES:
+            _near_dev_free(slot)
             slot[].distances = words^
             slot[].neighbors = call[].x.cols
         elif block == LOF_BLOCK_DENSITIES:
@@ -4031,7 +4117,7 @@ def _lv_fit(slot: _SlotPtr, call: _CallPtr) raises:
         var leiden = leiden_fit_run(driver, LeidenRequest(slot[].pr_csr, slot[].pr_indptr if slot[].pr_csr else 0,
             slot[].pr_indices if slot[].pr_csr else 0, slot[].pr_vals if slot[].pr_csr else 0,
             slot[].pr_nnz if slot[].pr_csr else 0, adjacency, labels, n, slot[].ld_iterations, slot[].ld_quality,
-            slot[].ld_seed, slot[].ld_resolution), _graph_history(call))
+            slot[].ld_seed, slot[].ld_resolution), _graph_history(call), slot[].ld_asym)
         if slot[].lv_by_size:
             size_relabel_run(driver, labels, n, leiden.communities)
         slot[].lv_scalars[0] = Float64(leiden.communities)
@@ -4128,13 +4214,36 @@ def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
         x = call[].x.data
         d = call[].x.cols
     slot[].fitted = False
+    # primary_metric that is not the euclidean distance: the neighbours and their distances are NearestNeighbors' on
+    # this column (THE METRIC'S SEARCH), each row left out of its own, as phenograph's `find_neighbors` leaves it out;
+    # the graph operation then reads them as it reads the euclidean search's. Once per fit.
+    var ids = List[Int32]()
+    var apart = List[Float32]()
+    var searched = not slot[].pr_csr and len(slot[].near_words) > 0
+    if searched:
+        if not host_all_finite_f32(_F32P(unsafe_from_address=x), n * d):
+            call[].value = 1.0
+            return
+        apart = List[Float32](length=n * slot[].ph_k, fill=Float32(0))
+        var near = _near_fit(slot, call, x, n, d)
+        try:
+            ids = _near_search(call, near, 0, n, d, slot[].ph_k, Int(apart.unsafe_ptr()))
+        except error:
+            _near_free(near)
+            raise error^
+        _near_free(near)
     slot[].lv_labels = List[Int32](length=max(n, 1), fill=Int32(0))
     slot[].ph_indptr = List[Int32](length=n + 1, fill=Int32(0))
-    var outcome = phenograph_run(XnDriver(call[].route.entry.call), PhenographRequest(x, d, slot[].ph_k,
-        slot[].pr_indptr if slot[].pr_csr else 0, slot[].pr_indices if slot[].pr_csr else 0,
-        slot[].pr_nnz if slot[].pr_csr else 0, n, Int(slot[].ph_indptr.unsafe_ptr()),
+    var indices = slot[].pr_indices if slot[].pr_csr else (Int(ids.unsafe_ptr()) if searched else 0)
+    var distances = slot[].ph_distances if slot[].pr_csr else (Int(apart.unsafe_ptr()) if searched else 0)
+    var outcome = phenograph_run(XnDriver(call[].route.entry.call), PhenographRequest(0 if searched else x, d,
+        slot[].ph_k, slot[].pr_indptr if slot[].pr_csr else 0, indices,
+        slot[].pr_nnz if slot[].pr_csr else len(ids), n, Int(slot[].ph_indptr.unsafe_ptr()),
         Int(slot[].lv_labels.unsafe_ptr()), slot[].ph_prune, slot[].ph_algo, slot[].ph_weighted, slot[].ld_resolution,
-        slot[].lv_threshold, slot[].ld_iterations, slot[].ld_quality, slot[].ld_seed, slot[].ph_min_size))
+        slot[].lv_threshold, slot[].ld_iterations, slot[].ld_quality, slot[].ld_seed, slot[].ph_min_size),
+        slot[].ph_directed, slot[].ph_gaussian, distances, searched)
+    _ = len(ids)  # the neighbours and their distances are read by the graph operation through their addresses
+    _ = len(apart)
     call[].value = Float64(outcome.status)
     if outcome.status != 0:
         return
@@ -4988,18 +5097,20 @@ def _new(call: _CallPtr) raises:
             raise Error("member ABI: a PageRank member takes fourteen parameters (kind, max_iter, tol, binary, alpha, "
                 + "csr, indptr, indices, vals, nnz, n, personalization, dangling, nstart)")
     elif kind == XNEIGHBORS_KIND_PHENOGRAPH:
-        if call[].param_count != _PH_WORDS:
+        if call[].param_count != _PH_WORDS and call[].param_count != _PH_WORDS_FULL:
             raise Error("member ABI: a PhenoGraph member takes sixteen parameters (kind, k, csr, indptr, indices, "
                 + "nnz, n, prune, algo, weighted, resolution, q_tol, n_iterations, quality, seed bits, "
-                + "min_cluster_size)")
+                + "min_cluster_size), or twenty (then: directed, the Gaussian kernel, the distances' address, the "
+                + "metric)")
     elif kind == XNEIGHBORS_KIND_PAGA:
         if call[].param_count != _PA_WORDS:
             raise Error("member ABI: a PAGA member takes seven parameters (kind, csr, indptr, indices, nnz, n, "
                 + "labels)")
     elif kind == XNEIGHBORS_KIND_LEIDEN:
-        if call[].param_count != _LD_WORDS:
+        if call[].param_count != _LD_WORDS and call[].param_count != _LD_WORDS_ASYM:
             raise Error("member ABI: a Leiden member takes twelve parameters (kind, n_iterations, quality, seed bits, "
-                + "resolution, labels by size, csr, indptr, indices, vals, nnz, n)")
+                + "resolution, labels by size, csr, indptr, indices, vals, nnz, n), or thirteen (then: how an "
+                + "asymmetric adjacency is served)")
     elif kind == XNEIGHBORS_KIND_LOUVAIN:
         if call[].param_count != _LV_WORDS:
             raise Error("member ABI: a Louvain member takes eleven parameters (kind, max_level, resolution, "

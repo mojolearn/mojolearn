@@ -1,0 +1,9 @@
+{"source": "lane w1014 (2026-12-28; coverage group c1): importers.supported_ops judged against the list of supported operations as it is stated (src/core/schema/imports/onnx_ops.json), counted by hand. Fault arm: cov-c1-supported-ops-first-dropped (tools/identity_lanes/coverage_sabotage.tsv).",
+ "lanes": [
+  {"lane": "identity.cov.fn_importers.supported_ops", "profile": "identity",
+   "note": "importers.supported_ops(), which takes no input. Counted by hand in the list of supported operations (src/core/schema/imports/onnx_ops.json): 94 entries, in ONNX's alphabetical order, the first ones Abs, Add, And and ArgMax.",
+   "function": "importers.supported_ops", "arrays": [],
+   "expect": [{"name": "count", "values": [94], "tolerance": 0}, {"name": "op", "contains": "Abs\nAdd\nAnd\nArgMax"}],
+   "expect_source": "counted by hand (this test's note)."}
+ ]
+}
