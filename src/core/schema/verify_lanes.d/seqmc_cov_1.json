@@ -61,12 +61,11 @@
              {"method": "predict_proba", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [2.0, 7.0, 0.0]}]}],
    "expect": [{"values": [1.0, 1.0, 1.0], "atol": 1e-6}]},
   {"lane": "identity.cov.seqmc.particle-filter.filter", "profile": "identity",
-   "note": "ParticleFilter(LinearGauss(sigmaX=0, sigmaY=1, sigma0=0), N=8).filter([1, 2, 0]), its effective sample sizes by the attribute's own read. By hand: no draw moves a particle, so the eight weights stay equal and the size is 1 / (8 * (1/8)^2) = 8 at each step; the estimates of the likelihood are the rider's.",
+   "note": "ParticleFilter(LinearGauss(sigmaX=0, sigmaY=1, sigma0=0), N=8).filter([1, 2, 0]), its effective sample sizes by the attribute's own read. By hand: no draw moves a particle, so the eight weights stay equal and the size is 1 / (8 * (1/8)^2) = 8 at each step; each step's estimate of the likelihood is the normal density of the observation, -(ln 2 pi + y^2) / 2, summed in logLts_: -(1.8378770664 + 1) / 2, then -(1.8378770664 + 4) / 2 and -1.8378770664 / 2 more.",
    "estimator": "ParticleFilter", "make": [{"estimator": "LinearGauss", "construct": {"sigmaX": 0.0, "sigmaY": 1.0, "rho": 0.5, "sigma0": 0.0}}],
-   "construct": {"N": 8, "random_state": 3}, "refs": {"model": 0},
-   "fit_output": {"method": "filter", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [1.0, 2.0, 0.0]}]},
-   "expect_attributes": [{"of": "ESSs_", "values": [8, 8, 8], "tolerance": 1e-4, "dtype": "F64"}],
-   "digests": [{"lane": "identity.cov.seqmc.particle-filter.filter-likelihood", "note": "The same filter's logLts_, by hand: each step's estimate is the normal density of the observation, -(ln 2 pi + y^2) / 2, summed: -(1.8378770664 + 1) / 2, then -(1.8378770664 + 4) / 2 and -1.8378770664 / 2 more.",
-                "call": {"method": "attribute:logLts_"}, "expect": {"values": [-1.4189385332, -4.3378770664, -5.2568155996], "atol": 1e-5}}]}
+   "construct": {"N": 8, "random_state": 3}, "refs": {"model": 0}, "fit": false,
+   "calls": [{"method": "filter", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [1.0, 2.0, 0.0]}]}],
+   "expect_attributes": [{"of": "ESSs_", "values": [8, 8, 8], "tolerance": 1e-4, "dtype": "F64"},
+                         {"of": "logLts_", "values": [-1.4189385332, -4.3378770664, -5.2568155996], "tolerance": 1e-5, "dtype": "F64"}]}
  ]
 }
