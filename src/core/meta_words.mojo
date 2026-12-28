@@ -251,16 +251,6 @@ def meta_unlabelled_places(count: Int, u: Int) -> List[Int32]:
     return place^
 
 
-def meta_semi_apart(labels: List[MemberLabels]) -> Bool:
-    """Whether one calibration cannot be told where the label -1 stands for every output of `labels`: it stands at another
-    place among one's classes, or among another number of them. A few compares an output, once per fit."""
-    for j in range(1, len(labels)):  # small-loop(the outputs)
-        var u = meta_unlabelled_class(labels[j])
-        if u != meta_unlabelled_class(labels[0]) or (u >= 0 and labels[j].count() != labels[0].count()):
-            return True
-    return False
-
-
 # WHERE THE LABEL -1 STANDS AMONG THE CLASSES OF ONE FIT. An admission knows it for the whole y; a fold may lack one of its
 # classes, or hold no -1, and each output of a multi-output y has its own. So whoever makes the fit says it with the fit:
 # the nested meta-estimator's fit option words begin with [META_KEPT_MARK, how many words follow this one, one list an
@@ -352,14 +342,6 @@ def meta_semi_binary_refusal(count: Int) -> String:
     if count > 2:
         return String("ValueError: Only binary classification is supported. Unknown label type: multiclass")
     return "ValueError: Expected 'estimator' to be a binary classifier. Got " + String(count - 1) + " classes instead."
-
-
-def meta_semi_calibrated_refusal(owner: String) -> String:
-    """One calibration copied for every output is told of one place of the label -1. A MultiOutputClassifier's and a
-    ClassifierChain's own fit give each output its own (ensemble/meta_admit_named.mojo `_outputs_planned`,
-    `_chain_planned`); one that is fitted inside another meta-estimator has the one plan its candidates were made with."""
-    return ("ValueError: mojolearn: " + owner + ": a CalibratedClassifierCV over an estimator that reads -1 as no label is "
-            + "copied for every output, so -1 must stand at one place in each output's sorted classes, or in none")
 
 
 # ---- the fit-time admission's answer (core/meta_admit.mojo, moved unchanged)
@@ -549,10 +531,6 @@ comptime META_PARAM_RENEW_NESTED = 2.0
 #: of its fits compares that classifier's classes with those of the y it hands it (ensemble/meta_frozen_admit.mojo), and
 #: nothing is admitted again (lane w971a).
 comptime META_PARAM_RENEW_COMPARED = 3.0
-#: The same word of a ClassifierChain over neither whose estimator is a calibration of one that reads the label -1 as no
-#: label: its own fit may need a calibration for each output, each told where -1 stands (ensemble/meta_admit_named.mojo
-#: `_chain_planned`). Read by that fit alone: nested in another meta-estimator the chain is any other.
-comptime META_PARAM_RENEW_OUTPUTS = 4.0
 
 
 def meta_carrier_renews(plan: MemberPlan) -> Bool:
@@ -571,13 +549,6 @@ def meta_carrier_compares(plan: MemberPlan) -> Bool:
     (`META_PARAM_RENEW_COMPARED`). Three compares."""
     return (plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) == META_PARAM_COUNT
             and plan.params[META_PARAM_SERVING] == META_PARAM_RENEW_COMPARED)
-
-
-def meta_outputs_renews(plan: MemberPlan) -> Bool:
-    """Whether a state on `plan` is a ClassifierChain whose outputs may need a plan each (`META_PARAM_RENEW_OUTPUTS`).
-    Three compares."""
-    return (plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) == META_PARAM_COUNT
-            and plan.params[META_PARAM_SERVING] == META_PARAM_RENEW_OUTPUTS)
 
 
 def meta_carrier_alone(plan: MemberPlan) -> Bool:
@@ -681,10 +652,8 @@ def meta_admit_renews(plan: MemberPlan) -> Bool:
     (`meta_carrier_renews`, lane w22-meta), a ColumnTransformer with columns by name (`meta_columns_renews`, lane
     w28-compose), a classifier Pipeline with a step that reads y as numbers (`meta_pipe_renews`, lane w28-compose), a
     threshold classifier that reads its labels' values (`meta_more_renews`, lane w550-a7), a carrier of a frozen
-    classifier (`meta_carrier_compares`, lane w971), a ClassifierChain over a calibration of an estimator that reads the
-    label -1 as no label (`meta_outputs_renews`). The C owner's fit asks it
-    once per fit: a state of any other family pays one family compare (inside each test). ONE question for every
+    classifier (`meta_carrier_compares`, lane w971). The C owner's fit asks it once per fit: a state of any other family pays one family compare (inside each test). ONE question for every
     kind."""
     return (meta_search_renews(plan) or meta_vote_renews(plan) or meta_rfe_renews(plan) or meta_carrier_renews(plan)
             or meta_columns_renews(plan) or meta_pipe_renews(plan) or meta_nested_names_renews(plan)
-            or meta_more_renews(plan) or meta_carrier_compares(plan) or meta_outputs_renews(plan))
+            or meta_more_renews(plan) or meta_carrier_compares(plan))

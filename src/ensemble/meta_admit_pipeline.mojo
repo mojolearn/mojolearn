@@ -59,7 +59,8 @@ from ensemble.ensemble_member import meta_plan_given_labels
 from ensemble.meta_admit_vote import meta_same_classes
 # lane w973: the label -1 below the last step
 from core.meta_words import META_PARAM_RENEW_SEMI, meta_unlabelled_class
-from ensemble.ensemble_member import meta_plan_semi, meta_plan_last, SEMI_NONE, SEMI_ENDS
+from ensemble.ensemble_member import meta_plan_semi, meta_plan_last, meta_state_kepts, SEMI_NONE, SEMI_ENDS
+from ensemble.meta_admit import meta_admit_encode_outputs
 from ensemble.meta_unlabelled import meta_semi_admit
 
 
@@ -247,17 +248,26 @@ def meta_pipe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
         return fit^  # (no step reads y as numbers: the C owner's fit encodes the labels)
     var values = List[Float32]()
     if classes == MEMBER_CLASSES_LABELS and y.given():
-        meta_admit_encode(y, entry[].record.name, fit)
+        if semi and y.cols > 1:
+            meta_admit_encode_outputs(y, entry[].record.name, fit)  # (a MultiOutputClassifier at its end)
+        else:
+            meta_admit_encode(y, entry[].record.name, fit)
         if numbers:
             values = _label_numbers(fit.labels[0])
         if semi:
             var u = meta_unlabelled_class(fit.labels[0])
-            var ends = meta_semi_admit(meta_plan_last(meta_admit_handle(entry[].plan)), fit, entry[].record.name)
+            var kepts = List[List[Int]]()
+            var ends = meta_semi_admit(meta_plan_last(meta_admit_handle(entry[].plan)), fit, kepts)
+            meta_state_kepts(entry[].state, kepts)
             if ends == SEMI_ENDS and u > 0 and numbers:
                 var mark = values.pop(u)
                 values.insert(0, mark)
-    elif classes > 0 and numbers:
-        for c in range(classes):  # small-loop(the fit's classes: their codes are their values)
+    else:
+        if semi:  # (no label is -1 to a fit on class codes: an earlier fit's words go)
+            var kepts = List[List[Int]]()
+            _ = meta_semi_admit(meta_plan_last(meta_admit_handle(entry[].plan)), fit, kepts)
+            meta_state_kepts(entry[].state, kepts)
+        for c in range(classes if numbers else 0):  # small-loop(the fit's classes: their codes are their values)
             values.append(Float32(c))
     if numbers:
         meta_state_label_values(entry[].state, values^)

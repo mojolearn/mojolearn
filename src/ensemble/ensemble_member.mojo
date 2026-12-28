@@ -1783,6 +1783,22 @@ def meta_plan_fold_plan(handle: Int, var plan: MemberPlan, mask: Int) raises:
         shared_slot_unlock(lock)
 
 
+def meta_plan_fold_drop(handle: Int) raises:
+    """Entry `handle` (a CalibratedClassifierCV's, copied for this fit) without the folds' plan of an earlier fit
+    (`meta_plan_fold_plan`): it was admitted on that fit's labels. Once per fit of one over a search."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        while len(entry[].plans) > 1:  # small-loop(one plan at most)
+            _ = entry[].plans.pop()
+        while len(entry[].masks) > 1:  # small-loop(its mask)
+            _ = entry[].masks.pop()
+    finally:
+        shared_slot_unlock(lock)
+
+
 def meta_plan_calibrates_whole(handle: Int) raises -> Bool:
     """Whether the CalibratedClassifierCV of plan entry `handle` is one of ensemble=False. One locked read, once per fit of
     one over a search."""
@@ -2016,6 +2032,13 @@ def meta_state_first_plan(state: Int) raises -> MemberPlan:
     if len(slot[].base_plans) == 0:
         return MemberPlan()
     return slot[].base_plans[0].copy()
+
+
+def meta_state_kepts(state: Int, kepts: List[List[Int]]) raises:
+    """Where the label -1 stands in each output of this fit's y (ensemble/meta_unlabelled.mojo `meta_semi_admit`; none: an
+    earlier fit's go), which the fit of a MultiOutputClassifier, or of a Pipeline that ends in one, says to each output's
+    estimator. Once per fit of one over an estimator that reads -1 as no label."""
+    _SlotPtr(unsafe_from_address=_held(state))[].kepts = kepts.copy()
 
 
 def meta_state_base_count(state: Int) raises -> Int:
@@ -3949,6 +3972,8 @@ def _new(call: _CallPtr) raises:
                 # output when a class_weight dict or a nested meta-estimator reads that output's own labels (as
                 # the door's member set admitted one clone per output); `_fit_multi` checks the count.
                 plans = len(slot[].plans)
+            elif kind == META_CALIBRATED and len(slot[].plans) == 2 and slot[].words[META_CAL_ENSEMBLE] == 0.0:
+                plans = 2  # the folds' units have a plan of their own (`meta_plan_fold_plan`)
             if len(slot[].plans) != plans or len(slot[].masks) != plans or len(slot[].words) != need:
                 raise Error("member ABI: a " + _name(kind) + " member needs its one base estimator and its "
                             + String(need) + " settings words")
@@ -5564,7 +5589,7 @@ def _cal_some_classes(slot: _SlotPtr, mut plan: CalFitPlan, k: Int) raises:
     probabilities in the columns that the classifier's own labels number (`_enforce_prediction_order`), so they must be
     numbers among 0 .. k-1, and the calibrators are zipped with the columns from the first (`full_held`). A search that is
     the estimator is fitted by scikit-learn on codes for the folds and on labels at the end: the admission made it a plan
-    for each (`meta_state_fold_plan`, lane w973); one deeper down has one, taken only where the two are the same. Two small
+    for each (`meta_plan_fold_plan`, lane w973); one deeper down has one, taken only where the two are the same. Two small
     lists, once per such fit."""
     if slot[].search_kept[0] != k:
         raise Error("ValueError: mojolearn: CalibratedClassifierCV over a frozen classifier was handed " + String(k)
@@ -5583,7 +5608,7 @@ def _cal_some_classes(slot: _SlotPtr, mut plan: CalFitPlan, k: Int) raises:
                         + "classifier that knows fewer classes than y, and they are not among 0 .. " + String(k - 1)
                         + "; give ensemble=True")
         columns = _class_values(known)
-        var alike = msel_keeps_classes(slot[].base_plans[0]) or len(slot[].base_plans) > 1  # (`meta_state_fold_plan`)
+        var alike = msel_keeps_classes(slot[].base_plans[0]) or len(slot[].base_plans) > 1  # (`meta_plan_fold_plan`)
         for c in range(0 if alike else len(columns)):  # small-loop(the classes)
             if columns[c] != places[c]:
                 raise Error("ValueError: mojolearn: CalibratedClassifierCV with ensemble=False over a search over a frozen "
@@ -5690,6 +5715,8 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     var semi_places = List[Int32]()
     if semi:
         semi_places = _cal_semi_places(slot, k)
+        if k == 2 and slot[].words[META_CAL_ENSEMBLE] == 0.0:
+            raise Error(META_CAL_BINARY_MARKER_WORDS)  # (a fit another meta-estimator makes: `meta_calibrated_semi` else)
     comptime if frozen:
         if slot[].prefit_plans[0].classes != k and not some:
             raise Error("ValueError: mojolearn: CalibratedClassifierCV: the frozen estimator was fitted on "
@@ -5802,7 +5829,7 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
         if ensemble:
             _held_and_codes(Int(semi_own.unsafe_ptr()), k - 1, x_rows, tr_x, tr_n, semi_held, semi_recoded)
     if not ensemble and len(slot[].base_plans) > 1:
-        for f in range(used):  # small-loop(the folds: the search as cross_val_predict fits it, `meta_state_fold_plan`)
+        for f in range(used):  # small-loop(the folds: the search as cross_val_predict fits it, `meta_plan_fold_plan`)
             slot[].plans[f] = slot[].base_plans[1].copy()
             slot[].masks[f] = slot[].base_masks[1]
     for f in range(used):  # driver-loop: over the cv folds (admission, once each)
@@ -14983,18 +15010,6 @@ def meta_state_chain_codes(state: Int) raises -> Bool:
     ref words = _SlotPtr(unsafe_from_address=_held(state))[].words
     return (len(words) > CHAIN_METHOD and len(words) > CHAIN_CV and words[CHAIN_CV] != 0.0
             and _chain_operation(Int(words[CHAIN_METHOD])) != MEMBER_OP_PREDICT)
-
-
-def meta_state_fold_plan(state: Int, var plan: MemberPlan, mask: Int) raises:
-    """THE FIT-TIME ADMISSION of a CalibratedClassifierCV(ensemble=False) over a search whose estimator knows other classes
-    than y (lane w973): scikit-learn's cross_val_predict codes y before it fits the folds' searches, and the last search
-    is fitted on y as given, so the two choose and score by different labels: the search admitted on codes, the plan of
-    the folds' units, beside the base plan. The state's entry owns it. Once per such fit, on that fit's new state."""
-    var slot = _SlotPtr(unsafe_from_address=_held(state))
-    if slot[].kind != META_CALIBRATED or len(slot[].base_plans) != 1:
-        raise Error("member ABI: a CalibratedClassifierCV member takes one plan more for its folds")
-    slot[].base_plans.append(plan^)
-    slot[].base_masks.append(mask)
 
 
 def meta_state_nested_cw(state: Int, var specs: List[List[Float64]], var names: List[List[String]]) raises:

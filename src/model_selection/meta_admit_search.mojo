@@ -136,7 +136,7 @@ from core.member_labels import member_labels_encode_unlabeled
 from core.meta_words import (
     META_CHAIN_CLASSIFIER, META_CALIBRATED, meta_unlabelled_class, meta_unlabelled_kept, meta_semi_binary_refusal,
 )
-from ensemble.ensemble_member import meta_plan_semi, meta_plan_last, SEMI_NONE, SEMI_ENDS, SEMI_BINARY, SEMI_CALIBRATED
+from ensemble.ensemble_member import meta_plan_semi, SEMI_NONE, SEMI_ENDS, SEMI_BINARY
 from ensemble.meta_unlabelled import meta_semi_admit, meta_output_codes, meta_unlabel
 from ensemble.meta_admit_boost import meta_admit_boost_serves, meta_admit_boost
 from model_selection.meta_admit_select import meta_admit_select_serves, meta_admit_select
@@ -256,6 +256,9 @@ from ensemble.ensemble_member import (
     META_OVR, META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, META_BAG_REGRESSOR, meta_plan_clone,
     meta_plan_release,
     meta_plan_nested_renew, meta_plan_search_sources, meta_plan_nested_carriers,
+    # lane w974: the folds' plan of a calibration with ensemble=False over a search (`meta_calibrated_folds`)
+    meta_plan_parts, meta_plan_fold_plan, meta_plan_fold_drop, meta_plan_calibrates_whole, meta_plan_adopt,
+    meta_plan_kepts, kept_form, KEPT_NONE,
 )
 from core.member_abi import member_kind_capabilities
 from core.native_descriptor_abi import NativeDescriptorError
@@ -1184,10 +1187,13 @@ def meta_output_plan(base: MemberPlan, source: Int, j: Int, mut own: MetaAdmitFi
         minted.params[1] = Float64(meta_carrier_copy_renewed(base, False, table, MEMBER_CLASSES_LABELS, rows, cols, fit_keys,
                                                              fit_values, owner, inner, True))
         try:
+            meta_calibrated_folds(base, meta_admit_handle(minted), table, MEMBER_CLASSES_LABELS, rows, cols, fit_keys,
+                                  fit_values, owner)
             var holder = 0
             if meta_plan_semi(minted, holder) == SEMI_BINARY and meta_unlabelled_class(own.labels[j]) >= 0:
                 raise Error(meta_semi_binary_refusal(count))
-            _ = meta_semi_admit(minted, inner, owner)
+            var kepts = List[List[Int]]()  # (one output: its calibration's entry is told)
+            _ = meta_semi_admit(minted, inner, kepts)
             var known = meta_plan_frozen_answers(minted)
             if len(known) == 1 and len(inner.labels) == 1:
                 inner.labels[0] = known[0].copy()  # (its codes stay: the member places them, `MetaPlanSlot.search_from`)
@@ -2572,6 +2578,93 @@ def _renew_carriers_deep(copy: Int, coded: Bool, count: Int, y: MemberMatrix, cl
         meta_plan_seed_below(links[2 * i], links[2 * i + 1])
 
 
+def _calibrations_below(top: MemberPlan, copy: Int) raises -> List[Int]:
+    """The plan store entries of the CalibratedClassifierCVs of ensemble=False that a fit of `top`, whose entry is `copy`,
+    hands its y as given: itself, or below it through the Pipelines (their last step), the threshold classifiers, the
+    calibrations and a ClassifierChain. A compare a level for any other, a locked read a meta-estimator, once per renewed
+    copy."""
+    var found = List[Int]()
+    var kind = Int(top.params[0])
+    var handle = copy
+    for _ in range(_CARRIER_DEPTH):  # small-loop(the estimators one inside another)
+        if kind == META_CALIBRATED:
+            if meta_plan_calibrates_whole(handle):
+                found.append(handle)
+        elif (kind != META_PIPE_CLASSIFIER and kind != META_FIXED_THRESHOLD and kind != META_TUNED_THRESHOLD
+              and kind != META_CHAIN_CLASSIFIER):
+            break
+        var parts = meta_plan_parts(handle)
+        var u = 0 if kind == META_CALIBRATED else len(parts.plans) - 1
+        if u < 0 or u >= len(parts.plans) or not parts.owns(u):
+            break
+        ref inner = parts.plans[u]
+        if inner.family != MEMBER_FAMILY_ENSEMBLE or len(inner.params) != META_PARAM_COUNT or Int(inner.params[1]) == 0:
+            break
+        kind = Int(inner.params[0])
+        handle = Int(inner.params[1])
+    return found^
+
+
+def meta_calibrated_folds(top: MemberPlan, copy: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                          fit_keys: List[String], fit_values: List[SchemaValue], owner: String) raises:
+    """THE FOLDS' PLAN of every CalibratedClassifierCV(ensemble=False) over a search, whose estimator knows other classes than
+    y (a frozen classifier's, or y's without the label -1), that a fit of `top` hands y as given (`_calibrations_below`; its
+    entry's copy for this fit is `copy`, `meta_carrier_copy_renewed`'s): scikit-learn's cross_val_predict codes y before it
+    fits the folds' estimators, so each search below them scores against codes and -1 is a class to it, while the one it
+    ends with is fitted on y as given. The calibration's entry takes the estimator admitted on codes beside the other
+    (ensemble/ensemble_member.mojo `meta_plan_fold_plan`) and owns it. A walk of the plans for any other, once per carrier
+    fit; for such a one y's labels encoded once and one admission of its estimator more."""
+    if y.cols != 1 or not y.given() or not (classes == MEMBER_CLASSES_LABELS
+                                            or (classes == 0 and Int(top.params[0]) == META_CHAIN_CLASSIFIER)):
+        return
+    var whole = _calibrations_below(top, copy)
+    var own = MetaAdmitFit()
+    for i in range(len(whole)):  # small-loop(those calibrations: one at most, mostly)
+        var parts = meta_plan_parts(whole[i])
+        var base = parts.plans[0].copy()
+        if base.family != MEMBER_FAMILY_ENSEMBLE or len(base.params) != META_PARAM_COUNT:
+            continue
+        var searched = Int(base.params[0]) == META_SEARCH_CLASSIFIER
+        var known = meta_plan_frozen_answers(base)
+        var holder = 0
+        var semi = len(known) != 1 and meta_plan_semi(base, holder) == SEMI_ENDS
+        if not (searched and len(known) == 1) and not (semi and (searched or meta_carrier_renews(base))):
+            continue  # (no search below; a Pipeline over one over a frozen classifier: `_cal_some_classes` says what is left)
+        if len(own.labels) == 0:
+            meta_admit_encode(y, owner, own)
+        if len(known) == 1:
+            if meta_same_classes(known[0], own.labels[0]):
+                continue
+        elif meta_unlabelled_class(own.labels[0]) < 0:
+            continue
+        var count = own.labels[0].count()
+        var inner = MetaAdmitFit()
+        var minted = MemberPlan()
+        if searched:
+            var source = 0
+            var pairs = meta_plan_search_sources(whole[i])
+            for p in range(len(pairs) // 2):  # small-loop(its nested searches: one)
+                if pairs[2 * p] == 0:
+                    source = pairs[2 * p + 1]
+            if source == 0 or member_state_find_held(source)[].library != MEMBER_STATE_LIBRARY:
+                continue
+            var handed = MetaHanded()
+            handed.classes.append(own.labels[0].copy())
+            handed.how = HANDS_CODES
+            minted = meta_search_handed_plan(source, MemberMatrix(), count, rows, cols, fit_keys, fit_values, inner, owner,
+                                             False, False, handed)
+        else:
+            minted = base.copy()
+            minted.params[1] = Float64(meta_carrier_copy_renewed(base, False, MemberMatrix(), count, rows, cols, fit_keys,
+                                                                 fit_values, owner, inner))
+        try:
+            meta_plan_fold_plan(whole[i], minted.copy(), member_kind_capabilities(minted))
+        except error:
+            meta_admit_release(minted)
+            raise error^
+        meta_plan_adopt(whole[i], [meta_admit_handle(minted)])
+
+
 def meta_carrier_copy_renewed(top: MemberPlan, multi: Bool, y: MemberMatrix, classes: Int, rows: Int,
                               cols: Int, fit_keys: List[String], fit_values: List[SchemaValue], owner: String,
                               mut fit: MetaAdmitFit, given: Bool = False) raises -> Int:
@@ -2599,6 +2692,9 @@ def meta_carrier_copy_renewed(top: MemberPlan, multi: Bool, y: MemberMatrix, cla
     var handed_as = MEMBER_CLASSES_LABELS if chained and classes == 0 and y.given() and y.cols == 1 else classes
     var copy = meta_plan_clone(handle, True)  # (its own copy: the estimators given fitted below it stay, lane w931a)
     try:
+        var whole = _calibrations_below(top, copy)
+        for i in range(len(whole)):  # small-loop(the calibrations of ensemble=False below: one at most, mostly)
+            meta_plan_fold_drop(whole[i])  # (the folds' plan of an earlier fit, `meta_calibrated_folds`)
         var pairs = List[Int]() if multi else meta_plan_search_sources(copy)
         for p in range(len(pairs) // 2):  # small-loop(the carrier's nested searches, once per fit)
             var u = pairs[2 * p]
@@ -2745,13 +2841,15 @@ def _candidate_frozen(plan: MemberPlan, labels: List[MemberLabels], owner: Strin
         _ = meta_frozen_admit(plan, Int(plan.params[1]), labels, owner)
 
 
-def _candidates_semi(nested: List[MetaNested], mut fit: MetaAdmitFit, encoded: Bool, scored: Bool,
-                     owner: String) raises -> List[Int]:
+def _candidates_semi(nested: List[MetaNested], mut fit: MetaAdmitFit, encoded: Bool, scored: Bool, owner: String,
+                     mut kepts: List[List[Int]]) raises -> List[Int]:
     """THE LABEL -1 BELOW A SEARCH (lane w973; ensemble/meta_unlabelled.mojo): scikit-learn's search hands every candidate y
     as given, so where the candidates end in an estimator that reads -1 as no label, the search answers y's other classes,
     and `fit`'s codes are of those, -1 for a row of the label -1; its folds and scores keep -1 a class of y's: the answer is
     [how many classes y holds, the place of each other one] for the RUN (`MselSearchPlan.semi`), empty for every other
-    search. A candidate that ends in a calibration of one is told where -1 is, or that y holds none. `encoded`:
+    search. A candidate that hands y on to an estimator that asks where -1 stands (`kept_form`: a search or a calibration
+    below it, each output's of a MultiOutputClassifier) is told it with every fold's fit, for the classes that fold's rows
+    hold, and with the refit: `kepts`, one list an output of y (lane w974; `MselSearchPlan.told_kept`). `encoded`:
     cross_val_predict's y for a method of probabilities, which it codes first, so -1 is a class (`_validation.py`).
     `scored`: a search with a named scorer, or one that stratifies on the words of several outputs' labels. Two compares
     per candidate that is no meta-estimator, once per fit of a classifier search on labels."""
@@ -2761,25 +2859,25 @@ def _candidates_semi(nested: List[MetaNested], mut fit: MetaAdmitFit, encoded: B
     var marked = False
     for j in range(0 if encoded else len(fit.labels)):  # small-loop(the outputs of y)
         marked = marked or meta_unlabelled_class(fit.labels[j]) >= 0
+    if not marked:
+        return kept^
     var ends = 0
+    var asks = False
     for c in range(len(nested)):  # small-loop(the candidates)
-        ref plan = nested[c].plan
-        var multi = (plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) == META_PARAM_COUNT
-                     and Int(plan.params[0]) == META_MULTI_CLASSIFIER and Int(plan.params[1]) != 0)
         var holder = 0
-        var semi = meta_plan_semi(meta_plan_last(Int(plan.params[1])) if multi else plan.copy(), holder)
+        var semi = meta_plan_semi(nested[c].plan, holder)
         if semi == SEMI_ENDS:
             ends += 1
-        elif semi == SEMI_CALIBRATED:
-            var one = MetaAdmitFit()
-            if marked:
-                one.labels = fit.labels.copy()
-                _ = meta_semi_admit(meta_plan_last(Int(plan.params[1])) if multi else plan.copy(), one, owner)
-            else:
-                meta_plan_search_kept(holder, kept)
-        elif semi == SEMI_BINARY and marked:
-            raise Error(meta_semi_binary_refusal(fit.labels[0].count()))
-    if not marked or ends == 0:
+        elif semi == SEMI_BINARY:
+            for j in range(len(fit.labels)):  # small-loop(the outputs of y)
+                if meta_unlabelled_class(fit.labels[j]) >= 0:
+                    raise Error(meta_semi_binary_refusal(fit.labels[j].count()))
+        asks = asks or kept_form(nested[c].plan) != KEPT_NONE
+    for j in range(len(fit.labels) if asks else 0):  # small-loop(the outputs of y)
+        kepts.append(meta_unlabelled_kept(fit.labels[j]))
+        if len(kepts[j]) == 0:
+            kepts[j].append(0)
+    if ends == 0:
         return kept^
     if ends != len(nested):
         raise Error("ValueError: mojolearn: " + owner + " searches estimators that read the label -1 as no label beside others "
@@ -3130,9 +3228,10 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         if len(nested) == 0:
             raise Error(msel_all_fits_failed_words(len(candidates) * folds, refused_fits))
         var semi_kept = List[Int]()  # lane w973: the label -1 as no label (`_candidates_semi`)
+        var kepts = List[List[Int]]()
         if classifier and len(frozen.known) == 0:
             semi_kept = _candidates_semi(nested, fit, encoded, len(settings.names) > 0
-                                         or (multi_y and spec.kind == MSEL_SPEC_STRATIFIED_SHUFFLE), e.name)
+                                         or (multi_y and spec.kind == MSEL_SPEC_STRATIFIED_SHUFFLE), e.name, kepts)
         # THE SLOTS (:4958-4973): a refused candidate stands on the first admitted one's plan, its word in the mask
         var stand = -1
         for c in range(len(candidates)):  # small-loop(the candidates: the first admitted one)
@@ -3201,9 +3300,10 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
             except error:
                 meta_admit_release(plan)
                 raise error^
-        elif len(semi_kept) > 0:
+        elif len(semi_kept) > 0 or len(kepts) > 0:
             try:
                 meta_plan_search_kept(meta_admit_handle(plan), semi_kept)
+                meta_plan_kepts(meta_admit_handle(plan), kepts)
             except error:
                 meta_admit_release(plan)
                 raise error^
