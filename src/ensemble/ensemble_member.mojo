@@ -3361,6 +3361,10 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # `_values_given`) or said by the meta-estimator that fits it (`_kept_take`): `_unit_values` tells its units. Empty:
     # the codes are the numbers, or nothing asks
     var pipe_label_values: List[Float32]
+    # Lane w1001: a Pipeline whose last step is a FrozenEstimator of other classes than y's, one of whose other steps reads
+    # y: y's own codes and their class count, which those steps are fitted on (0: the fit's; `_pipe_step_codes`)
+    var pipe_own_codes: List[Int32]
+    var pipe_own_classes: Int
     # Lane w887, THE PIPELINE KIND: its steps as resolved nodes (ensemble/meta_pipeline_run.mojo `pipe_nodes`), made by
     # NEW from the step words, the plans' routes and the masks, which no fit, import or set_params of the state changes
     var pipe_nodes: PipeNodes
@@ -3542,6 +3546,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.ii_gil = 0
         self.pipe_blocks = List[List[Float32]]()
         self.pipe_label_values = List[Float32]()
+        self.pipe_own_codes = List[Int32]()
+        self.pipe_own_classes = 0
         self.pipe_nodes = PipeNodes()
         self.more_words = List[Float64]()
         self.more_codes = List[Int32]()
@@ -10562,6 +10568,9 @@ def _pipe_step_codes(slot: _SlotPtr, call: _CallPtr, classes: Int, mut made: Pip
     var reads = False
     for i in range(last):  # small-loop(the steps before the last)
         reads = reads or (slot[].pipe_nodes.chain.steps[i].mask & MEMBER_IGNORES_Y) == 0
+    if reads and _frozen_plan(slot[].plans[slot[].pipe_nodes.chain.steps[last].plan]):
+        _pipe_frozen_codes(slot, call, classes, last, made)
+        return
     if not reads or not _semi_unit(slot[].plans[slot[].pipe_nodes.chain.steps[last].plan]):
         return
     var n = call[].y.rows
@@ -10582,6 +10591,46 @@ def _pipe_step_codes(slot: _SlotPtr, call: _CallPtr, classes: Int, mut made: Pip
             slot[].plans[u].classes = classes + 1
 
 
+def _pipe_frozen_codes(slot: _SlotPtr, call: _CallPtr, classes: Int, last: Int, mut made: PipeFit) raises:
+    """A Pipeline that ends in a FrozenEstimator, one of whose other steps reads y (lane w1001): scikit-learn hands that
+    step y as given, whatever classes the frozen classifier answers, so its classes are the ones y holds. The admission's
+    (`meta_state_pipe_own`), or, for a fit in the codes of more classes than its rows hold (a search's, which codes y over
+    the frozen classifier's classes and y's), those of them the rows hold: one count a class, then one placing of the
+    codes, on the column's own route. Nothing where the rows hold every class of the fit."""
+    var values = List[Float32]()
+    if slot[].pipe_own_classes > 0:
+        made.step_classes = slot[].pipe_own_classes
+        made.step_codes = Int(slot[].pipe_own_codes.unsafe_ptr())  # (the slot's until the next admission)
+    else:
+        var n = call[].y.rows
+        var steps = _rows_entry()
+        var table = List[Int32](capacity=classes + 1)
+        table.append(Int32(-1))
+        var held = 0
+        var numbered = len(made.label_values) == classes
+        for c in range(classes):  # driver-loop: over the fit's classes (one count each)
+            if msel_rows_where_i32(steps, call[].y.data, n, c, 0, 0) == 0:
+                table.append(Int32(-1))
+                continue
+            table.append(Int32(held))
+            held += 1
+            if numbered:
+                values.append(made.label_values[c])
+        if held == classes or held == 0:
+            return
+        made.blocks.append(List[Float32](length=max(n, 1), fill=0.0))  # (int32 words in a block the state keeps)
+        made.step_codes = Int(made.blocks[len(made.blocks) - 1].unsafe_ptr())
+        made.step_classes = held
+        _ = msel_place_i32(steps, Int(table.unsafe_ptr()), len(table), call[].y.data, n, made.step_codes)
+        _ = len(table)  # read through its address by the step
+        if numbered:
+            made.label_values = values^
+    for i in range(last):  # small-loop(the steps before the last: their later calls read the count from their plan)
+        var u = slot[].pipe_nodes.chain.steps[i].plan
+        if (slot[].masks[u] & MEMBER_CAN_CLASSIFIER) != 0:
+            slot[].plans[u].classes = made.step_classes
+
+
 def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
     """Pipeline.fit (ensemble/meta_pipeline_run.mojo `pipe_fit`, its module note): each classifier step's plan takes
     the fit's class count (its later calls read it from the plan, `member_call_of`), then the steps are fitted in
@@ -10594,13 +10643,11 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
     made.label_values = slot[].pipe_label_values.copy()  # lane w28-compose: empty unless a step reads y as numbers
     if classes > 0:
         _pipe_step_codes(slot, call, classes, made)
-    if made.step_codes != 0 and len(made.label_values) == classes:
+    if made.step_codes != 0 and made.step_classes == classes + 1 and len(made.label_values) == classes:
         made.label_values.insert(0, Float32(-1.0))  # (the label -1, a class to the steps before the last)
     if (classes > 0 and len(made.label_values) > 0
-            and len(made.label_values) != classes + (1 if made.step_codes != 0 else 0)):
-        # lane w983: y in the codes of a frozen last step's classes, which are not y's own: the words of `meta_pipe_renew`
-        raise Error("NotImplementedError: mojolearn: a Pipeline whose last step is a FrozenEstimator and one of whose other "
-                    + "steps reads y takes the classes the frozen classifier was fitted on")
+            and len(made.label_values) != (made.step_classes if made.step_codes != 0 else classes)):
+        raise Error("member ABI: a Pipeline's steps read y as numbers, one a class of the y they are fitted on")
     # (lane w974) the last step is handed y as this pipeline is, and told where the label -1 stands when this one was
     var tells = False
     if classifier and len(slot[].kepts) > 0 and slot[].pipe_nodes.chain.last() >= 0:
@@ -15794,6 +15841,15 @@ def meta_state_label_values(state: Int, var values: List[Float32]) raises:
     BEFORE its fit (`_fit_pipe` hands them to the steps that read numbers). Once per such fit."""
     var slot = _SlotPtr(unsafe_from_address=_held(state))
     slot[].pipe_label_values = values^
+
+
+def meta_state_pipe_own(state: Int, var codes: List[Int32], classes: Int) raises:
+    """THE FIT-TIME ADMISSION of a Pipeline whose last step is a FrozenEstimator of other classes than y's, one of whose
+    other steps reads y (ensemble/meta_admit_pipeline.mojo `_pipe_frozen_renew`): y's own codes and class count, for those
+    steps (`_pipe_step_codes`); 0 classes: the fit's are theirs. Once per such fit."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    slot[].pipe_own_codes = codes^
+    slot[].pipe_own_classes = classes
 
 
 def meta_state_nested_plan(state: Int, u: Int, family: Int, kind: Int) raises -> MemberPlan:

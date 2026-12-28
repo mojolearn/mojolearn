@@ -2,12 +2,12 @@ diff --git a/ensemble/meta_admit_pipeline.mojo b/ensemble/meta_admit_pipeline.mo
 --- a/ensemble/meta_admit_pipeline.mojo
 +++ b/ensemble/meta_admit_pipeline.mojo
 @@ -242,7 +242,8 @@
-     `_fit_pipe`, `_pipe_step_codes`)."""
-     var fit = MetaAdmitFit()
      var marks = Int(entry[].plan.params[META_PARAM_KIND_RENEW])
+     if (marks & META_PARAM_RENEW_FROZEN_Y) != 0:
+         meta_state_pipe_own(entry[].state, List[Int32](), 0)  # (an earlier fit's)
 -    if (marks & META_PARAM_RENEW_FROZEN) != 0 and _pipe_frozen_renew(
 +    # SABOTAGE w937a-pipeline-codes-its-own-y (lane w937a): a frozen last step is handed y's own classes
 +    if (marks & META_PARAM_RENEW_FROZEN) != 0 and rows < 0 and _pipe_frozen_renew(
-             entry, y, classes, rows, (marks & META_PARAM_RENEW_FROZEN_Y) != 0, fit):
+             entry, y, classes, rows, (marks & META_PARAM_RENEW_FROZEN_Y) != 0, (marks & META_PARAM_RENEW_LABELS) != 0, fit):
          return fit^
      var numbers = (marks & META_PARAM_RENEW_LABELS) != 0
