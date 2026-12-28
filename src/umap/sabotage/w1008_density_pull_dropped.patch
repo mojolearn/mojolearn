@@ -1,8 +1,8 @@
 diff --git a/umap/densmap_cells.mojo b/umap/densmap_cells.mojo
-index 846db92e10..a3a12cdd79 100644
+index 52bb2c95c0..1945246b52 100644
 --- a/umap/densmap_cells.mojo
 +++ b/umap/densmap_cells.mojo
-@@ -331,7 +331,7 @@ def _dm_pull(dens: DM_F32P, n: Int, x: Int, phi: Float32, lean: Float32, dphi: F
+@@ -358,7 +358,7 @@ def _dm_pull(dens: DM_F32P, n: Int, x: Int, phi: Float32, lean: Float32, dphi: F
      )
      var w = ftz(dens.unsafe_load(DM_R * n + x)
                  - identical_div(identical_mul(cov, ftz(dens.unsafe_load(DM_RE * n + x) - mean)), std2))

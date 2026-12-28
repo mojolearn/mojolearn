@@ -1,0 +1,26 @@
+diff --git a/umap/densmap_device.mojo b/umap/densmap_device.mojo
+index 8945f5a9b6..6ea5a4d127 100644
+--- a/umap/densmap_device.mojo
++++ b/umap/densmap_device.mojo
+@@ -235,7 +235,7 @@ def densmap_layout_device(
+             dst = p_first
+         # the last dens_frac of the epochs carry the term (umap-learn: (epoch + 1) / n_epochs > 1 - dens_frac)
+         var carries = dens_lambda > Float32(0.0) and (
+-            Float64(epoch + 1) / Float64(n_epochs) > 1.0 - dens_frac)
++            Float64(epoch + 1) / Float64(n_epochs) > 1.0 - Float64(Float32(dens_frac)))  # SABOTAGE w1008a-umap-density-fraction-rounded: 0.3 rounded to float32 carries one epoch more
+         if not carries:
+             umap_launch_epoch(ctx, src, p_offsets, p_tails, p_scaled, dst, n, n_components, epoch, alpha,
+                               negative_rate, neg2ab, rep2b, a, b, seed)
+diff --git a/umap/host/densmap_host.mojo b/umap/host/densmap_host.mojo
+index d11368a110..d1b73f8a85 100644
+--- a/umap/host/densmap_host.mojo
++++ b/umap/host/densmap_host.mojo
+@@ -201,7 +201,7 @@ def host_densmap_layout(
+         var alpha = learning_rate * Float32(Float64(n_epochs - epoch) / Float64(n_epochs))
+         # the last dens_frac of the epochs carry the term (umap-learn: (epoch + 1) / n_epochs > 1 - dens_frac)
+         var carries = dens_lambda > Float32(0.0) and (
+-            Float64(epoch + 1) / Float64(n_epochs) > 1.0 - dens_frac)
++            Float64(epoch + 1) / Float64(n_epochs) > 1.0 - Float64(Float32(dens_frac)))  # SABOTAGE w1008a-umap-density-fraction-rounded: 0.3 rounded to float32 carries one epoch more
+         if not carries:
+             if epoch % 2 == 0:
+                 host_umap_epoch(first, row_offsets, tails, scaled, second, n, n_components, epoch, alpha,
