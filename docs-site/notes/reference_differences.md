@@ -183,3 +183,19 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 | `ETS`: `level` with a multiplicative error, a trend and an additive season | the level's and the trend's smoothing are multiplied | they are added, as in Hyndman, Koehler, Ord and Snyder | the published variance |
 | `ETS`: `level` with a multiplicative error and season | the state's mean stays at its first value and a damped trend is not damped | both move with the steps | the published variance |
 | The Croston models: `h` above the calibrated steps | with one calibrated step, its errors serve every step; otherwise an error | refused | an interval is calibrated for its own step |
+
+## PyKrige
+
+| Name | PyKrige | Mojolearn | Why |
+|---|---|---|---|
+| The kriging classes: anisotropy with `coordinates_type='geographic'` | a warning, and the anisotropy is dropped | refused | a setting is never ignored |
+| `UniversalKriging`: `external_drift_x`, `external_drift_y` in decreasing order | the grid's end values are used between any two nodes | refused | the drift at a point is that of the grid cell around it |
+| The kriging classes: `enable_statistics=True` with two equal points, no nugget and `pseudo_inv=False` | the solver's error or an answer to a singular system | refused, naming the nugget and `pseudo_inv` | the same answer on every device |
+| `execute('masked', ...)` | masked arrays | masked arrays in Python, NaN in the cells left out elsewhere | other languages have no masked arrays |
+
+## Prophet
+
+| Name | Prophet | Mojolearn | Why |
+|---|---|---|---|
+| `ProphetForecaster`: `cap` or `floor` with a linear or flat trend | ignored | refused | a setting is never ignored |
+| `ProphetForecaster.predict`: `floor` for a model fitted without one | ignored | refused | a setting is never ignored |
