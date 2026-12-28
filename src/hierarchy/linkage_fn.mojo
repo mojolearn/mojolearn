@@ -55,7 +55,7 @@ from hierarchy.row_steps import (
     GivenNumbers, MARK_COUNT, MARK_DISTANCE, MARK_NEGATIVE, inconsistency_marks, lent_narrowed, lent_tree_rows,
     linkage_refuse, turned_item,
 )
-from x_cluster.lent_slots import GivenWords, words_finite
+from x_cluster.lent_slots import GivenWords, LENT_IN_CPU, words_finite
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 
 #: linkage's metric codes (x_cluster/agglo.mojo `agglo_tree`): SciPy's names euclidean, sqeuclidean, cityblock,
@@ -155,10 +155,11 @@ struct ObservedDistances(Movable):
         self.count = n * (n - 1) // 2
         var finite: Bool
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            var rows = y.host(ops)
+            if y.there:
+                raise Error(LENT_IN_CPU)
+            # (the seam's words are addresses: the caller's rows where they lie, and this value's own list)
             self.words = List[Float32](length=self.count, fill=Float32(0))
-            seam_condensed_distances(Int(rows.unsafe_ptr()), n, d, pdist_metric(metric), Int(self.words.unsafe_ptr()), False)
-            _ = len(rows)  # read through its address by the call above
+            seam_condensed_distances(y.address, n, d, pdist_metric(metric), Int(self.words.unsafe_ptr()), False)
             finite = host_all_finite_list(self.words)
         else:
             var rows = y.slot(ops)
@@ -168,20 +169,22 @@ struct ObservedDistances(Movable):
         if not finite:
             raise Error("ValueError: The condensed distance matrix must contain only finite values.")
 
-    def given(self) -> GivenWords:
-        """The distances as a condensed vector of a call: this value outlives what reads it."""
-        var pairs = GivenWords(Int(self.words.unsafe_ptr()), self.count, False)
-        pairs.made = self.made
-        return pairs^
+    def slot[O: ClusterOps](mut self, mut ops: O) raises -> Int:
+        """The float slot of the distances: a GPU library's as they were made, a CPU library's list put once."""
+        if self.made < 0:
+            self.made = ops.put(self.words)
+        return self.made
 
 
 def linkage_merges[O: ClusterOps](
     mut ops: O, mut y: GivenWords, rows: Int, d: Int, condensed: Bool, method: Int, metric: Int,
-    mut formed: ObservedDistances
+    mut formed: ObservedDistances, any_metric: Bool = False
 ) raises -> LinkedMerges:
     """The merges of SciPy's `linkage(y, method, metric)` as the tree's slots on the column. `y` is the condensed vector
     (`condensed`, `rows` its length) or the observations (rows x d, metric one of LINKAGE_METRIC_*, a `bodies.pdist_cell`
-    code, or LINKAGE_METRIC_NAMED + PD_*, whose distances pdist's own run gives, kept in `formed`).
+    code, or LINKAGE_METRIC_NAMED + PD_*, whose distances pdist's own run gives, kept in `formed`). `any_metric`
+    (fclusterdata, which hands linkage the distances themselves): ward, centroid and median take the distances of a
+    metric that is not the euclidean one, as condensed ones, where linkage refuses the metric.
 
     WHAT IS SEQUENTIAL: the merge loop alone (`agglo_tree`), whose every step picks its pair from the distances the step
     before rewrote; each step is parallel inside. Everything after it reads finished merges, one thread a merge."""
@@ -189,11 +192,13 @@ def linkage_merges[O: ClusterOps](
         raise Error("ValueError: Invalid method: " + String(method))
     var n = rows
     var code = metric
+    var apart = False  # a squared update over a metric that is not the euclidean one
     if condensed:
         n = condensed_count(rows)
         code = LINKAGE_METRIC_CONDENSED
     else:
-        if link_squared(method) and metric != LINKAGE_METRIC_EUCLIDEAN:
+        apart = link_squared(method) and metric != LINKAGE_METRIC_EUCLIDEAN
+        if apart and not any_metric:
             raise Error("ValueError: `method=" + _method_name(method)
                         + "` requires the distance metric to be Euclidean")
         if n < 2:
@@ -207,7 +212,7 @@ def linkage_merges[O: ClusterOps](
     var on_slot = ops.agglo_on_device()
     var cs = ops.zeros_i(2 * m) if on_slot else -1
     var hs = ops.alloc(m) if on_slot else -1
-    if code >= LINKAGE_METRIC_NAMED:
+    if apart or code >= LINKAGE_METRIC_NAMED:
         formed.form(ops, y, n, d, metric)
         agglo_tree(ops, formed.words, n, d, method, LINKAGE_METRIC_CONDENSED, Float32(2), List[Float32](), -1, m,
                    children, dist, components, 0, formed.made, ch_slot=cs, h_slot=hs)
@@ -247,10 +252,8 @@ def linkage_run[O: ClusterOps](
             turned = optimal_turns(ops, made.tree, children, pairs, n)
         else:
             formed.form(ops, y, n, d, metric)
-            var told = formed.given()
-            var pairs = told.slot(ops)
+            var pairs = formed.slot(ops)
             turned = optimal_turns(ops, made.tree, children, pairs, n)
-            _ = len(formed.words)  # (a CPU library's words, read through their address by the slot)
     var z = ops.alloc(4 * merges)
     ops.merge_rows(made.tree.children, made.tree.hgt, made.tree.sizes, turned, merges, z)
     return z

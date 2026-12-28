@@ -36,12 +36,11 @@ from core.fn_words import fn_word_int
 from x_cluster.ops import ClusterOps
 from x_cluster.host.host_ops import HostOps
 from x_cluster.device_ops import DeviceOps, x_cluster_fn_ctx
-from x_cluster.bodies import link_squared
 from x_cluster.lent_slots import ClusterAnswers, GivenWords, words_finite
 from x_cluster.tree_bodies import TREE_WALK_MAX
 from hierarchy.linkage_fn import (
     linkage_merges, linkage_admit, fcluster_run, inconsistency_slot, ObservedDistances, condensed_count, leaders_run,
-    sizes_and_leaves_run, GivenTree, LINKAGE_METRIC_EUCLIDEAN, _narrow,
+    sizes_and_leaves_run, GivenTree, _narrow,
 )
 from hierarchy.row_steps import GivenNumbers, any_twice, isomorphic, linkage_refuse, monotonic
 from hierarchy.tree_fn import (
@@ -124,18 +123,8 @@ def _fclusterdata[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, t: Float64, mut
     var metric = q[unsafe_offset=17]
     var m = n - 1
     var formed = ObservedDistances()
-    var tree: GivenTree
-    if link_squared(method) and metric != LINKAGE_METRIC_EUCLIDEAN:
-        # SciPy hands linkage the distances themselves, so any metric goes with every method
-        if n < 2:
-            raise Error("ValueError: The number of observations cannot be determined on an empty distance matrix.")
-        formed.form(ops, x, n, q[unsafe_offset=1], metric)
-        var pairs = formed.given()
-        var inner = ObservedDistances()  # (condensed distances are given: none is formed)
-        tree = GivenTree(linkage_merges(ops, pairs, formed.count, 0, True, method, metric, inner))
-        _ = len(formed.words)  # read through its address above
-    else:
-        tree = GivenTree(linkage_merges(ops, x, n, q[unsafe_offset=1], False, method, metric, formed))
+    # SciPy hands linkage the distances themselves, so any metric goes with every method
+    var tree = GivenTree(linkage_merges(ops, x, n, q[unsafe_offset=1], False, method, metric, formed, any_metric=True))
     # SciPy's fcluster checks the linkage it is handed; of these merges only a height can fail (a centroid's square
     # below zero, whose root is not a number)
     if not words_finite(ops.at(tree.made.hgt), m, not MEMBER_ROUTE_COLUMN_HOST):

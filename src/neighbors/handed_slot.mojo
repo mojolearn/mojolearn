@@ -20,9 +20,25 @@ own context and drops its reference (core/device_store.mojo `free`).
 
 No device import: a member file compiled into a CPU-only library imports this as it imports
 core/member_device_io.mojo. Cost: per answer part one slot made and one freed (two store calls), once a fit or a
-query call; nothing per row. Unsafe operations: none."""
+query call; nothing per row. Unsafe operations: the one address `handed_words` gives the store."""
 from core.device_route import DeviceRoute
-from core.member_device_io import MemberHandoff, member_handoff_free, member_handoff_new, member_x_word
+from core.entry_table import EntryRef
+from core.member_device_io import (
+    MemberHandoff, member_handoff_free, member_handoff_new, member_handoff_read, member_x_word,
+)
+
+
+def handed_words(store: EntryRef, slot: Int, rows: Int, cols: Int) raises -> List[Float32]:
+    """The rows x cols float32 words of a hand-off slot its owner keeps, as a list: one download, counted. The one place a
+    member's read of such a slot names an address (the store's read takes one); the list is returned after it."""
+    var held = MemberHandoff()
+    held.store = store
+    held.slot = slot  # (a name for the read: a MemberHandoff that ends frees nothing)
+    held.rows = rows
+    held.cols = cols
+    var words = List[Float32](length=rows * cols, fill=Float32(0.0))
+    member_handoff_read(held, Int(words.unsafe_ptr()))
+    return words^
 
 
 struct HandedSlot(Movable):

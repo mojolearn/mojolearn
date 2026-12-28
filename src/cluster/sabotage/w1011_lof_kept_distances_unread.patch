@@ -1,12 +1,12 @@
 diff --git a/cluster/xneighbors_member.mojo b/cluster/xneighbors_member.mojo
 --- a/cluster/xneighbors_member.mojo
 +++ b/cluster/xneighbors_member.mojo
-@@ -1628,7 +1628,7 @@ def _lof_distances_home(slot: _SlotPtr) raises:
-     held.rows = slot[].rows
-     held.cols = slot[].neighbors
-     var words = List[Float32](length=held.rows * held.cols, fill=Float32(0.0))
--    member_handoff_read(held, Int(words.unsafe_ptr()))
-+    # SABOTAGE w1011-lof-kept-distances-unread: the slot is not read
-     slot[].distances = words^
+@@ -1622,7 +1622,7 @@ def _lof_distances_home(slot: _SlotPtr) raises:
+     attribute or a save first reads them (lane w1011: every such fit read them). The queries keep reading the slot."""
+     if slot[].near_slot < 0 or len(slot[].distances) > 0:
+         return
+-    slot[].distances = handed_words(slot[].near_store, slot[].near_slot, slot[].rows, slot[].neighbors)
++    slot[].distances = List[Float32](length=slot[].rows * slot[].neighbors, fill=Float32(0.0))  # SABOTAGE w1011-lof-kept-distances-unread: the slot is not read
 
 
+ def _rows_view(slot: _SlotPtr) -> Int:
