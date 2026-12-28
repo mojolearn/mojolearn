@@ -759,7 +759,7 @@ TWO NEW TABLES, TWO NEW UNITS (lane w1000, 2026-12-28), appended to the map, so 
 | sparsemake | `mojolearn.sparse_make.functions.v1`: scipy.sparse's constructors, find, save_npz, load_npz (`formats/sparse_*.mojo`) | formats, whose readers of images and .h5ad files it does not call; the units of `sparse.linalg` and `sparse.csgraph` |
 | rotations | `mojolearn.rotation.functions.v1`: scipy.spatial.transform (`astro/rotation_*.mojo`) | stats, which holds mojolearn.astro (float32 kernels it shares no body with) and four more families |
 
-Both stand on `core/step_run.mojo`, which `decomposition/matrix_balance.mojo`, `hierarchy/dendro_steps.mojo` and `optimize/lsa_body.mojo` import too: a change of that file rebuilds their units as well.
+Both read and write a step's words through `core/step_words.mojo`, which no other unit imports. Both stand on `core/step_run.mojo`, which `decomposition/matrix_balance.mojo`, `hierarchy/dendro_steps.mojo` and `optimize/lsa_body.mojo` import too: a change of that file rebuilds their units as well.
 
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:

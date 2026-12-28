@@ -21,7 +21,7 @@ def _matrix(fmt, dtype):
 
 
 @pytest.mark.parametrize("dtype", ["float32", "float64", "int32", "int64"])
-@pytest.mark.parametrize("fmt", ["csr", "csc", "coo"])
+@pytest.mark.parametrize("fmt", sorted(SHAPES))
 def test_stored_file_is_scipys(tmp_path, fmt, dtype):
     matrix = _matrix(fmt, dtype)
     ours, theirs = tmp_path / "ours.npz", tmp_path / "theirs.npz"
@@ -31,7 +31,7 @@ def test_stored_file_is_scipys(tmp_path, fmt, dtype):
 
 
 @pytest.mark.parametrize("compressed", [True, False])
-@pytest.mark.parametrize("fmt", ["csr", "csc", "coo"])
+@pytest.mark.parametrize("fmt", sorted(SHAPES))
 def test_scipy_loads_ours(tmp_path, fmt, compressed):
     path = tmp_path / "ours.npz"
     ml.sparse.save_npz(str(path), _matrix(fmt, "float64"), compressed=compressed)
@@ -50,6 +50,14 @@ def test_scipys_file_loads(tmp_path, fmt, compressed):
     assert got.format == fmt and tuple(int(n) for n in got.shape) == (2, 4)
     for name in SHAPES[fmt]:
         assert np.asarray(getattr(got, name)).tolist() == getattr(matrix, name).tolist(), name
+
+
+@pytest.mark.parametrize("fmt", sorted(SHAPES))
+def test_a_loaded_matrix_is_saved_again(tmp_path, fmt):
+    theirs, ours = tmp_path / "theirs.npz", tmp_path / "ours.npz"
+    sp.save_npz(str(theirs), _matrix(fmt, "float64"), compressed=False)
+    ml.sparse.save_npz(str(ours), ml.sparse.load_npz(str(theirs)), compressed=False)
+    assert ours.read_bytes() == theirs.read_bytes()
 
 
 def test_cut_file_is_refused(tmp_path):
