@@ -60,7 +60,7 @@
         {"name": "dtype", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "Each feature's type, 'numerical' or 'categorical' (n_features values)."},
         {"name": "n_bins", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Each feature's number of bins (n_features,)."},
         {"name": "n_prebins", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Each feature's number of prebins (n_features,)."},
-        {"name": "n_valid", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Each feature's non-missing, non-special records (n_features,).; an outlier the outlier_detector left out is not counted"},
+        {"name": "n_valid", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Each feature's non-missing, non-special records (n_features,), without the outliers the outlier_detector left out."},
         {"name": "splits", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "split_by": "n_splits", "doc": "The list of each feature's split points, concatenated feature by feature (feature j's n_splits[j] of them; a value equal to a split goes to the bin above it)."},
         {"name": "n_splits", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "The length of each feature's splits (n_features,): how the concatenated splits divide into Python's list."},
         {"name": "categories", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "split_by": "n_categories", "doc": "The list of each feature's categories, concatenated feature by feature (n_categories[j] of feature j's)."},
