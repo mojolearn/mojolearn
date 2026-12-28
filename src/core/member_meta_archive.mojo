@@ -2510,10 +2510,9 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int, unfit: Bool = F
         made.record.feature_names = feature_names^
         made.record.feature_names_mode = names_mode
     except error:
-        var name = made.record.name.copy()
         _free_made(made)
         # (the arrays of a damaged file that no member takes are refused as the file's, never as the library's error)
-        raise Error(state_load_refusal(name, String(error)))
+        raise Error(state_load_refusal(made.record.name, String(error)))
 
 
 def _say_unrestored(mut made: MemberNamed) raises:
