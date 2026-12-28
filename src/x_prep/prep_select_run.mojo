@@ -114,9 +114,15 @@ comptime SEL_INT32_MAX = 2147483647
 
 
 # ---------------------------------------------------------------- mutual information
-def mi_check_neighbors(k: Int) raises:
-    if not (1 <= k and k <= 32):
-        raise Error("NotImplementedError: mojolearn: mutual_info supports 1 <= n_neighbors <= 32")
+def mi_check_neighbors(k: Int, classif: Bool, n: Int, continuous: Int) raises:
+    """scikit-learn's two refusals of n_neighbors: below 1, and, for a continuous target and `continuous` columns that
+    are too, not below the row count (the search of the joint sample; a discrete side's is cut to the class's rows)."""
+    if k < 1:
+        raise Error("ValueError: The 'n_neighbors' parameter of mutual_info_" + ("classif" if classif else "regression")
+                    + " must be an int in the range [1, inf). Got " + String(k) + " instead.")
+    if not classif and continuous > 0 and k >= n:
+        raise Error("ValueError: Expected n_neighbors < n_samples_fit, but n_neighbors = " + String(k)
+                    + ", n_samples_fit = " + String(n) + ", n_samples = " + String(n))
 
 
 def mi_check_shape(n: Int, d: Int) raises:

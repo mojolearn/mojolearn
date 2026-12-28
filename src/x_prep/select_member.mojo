@@ -838,8 +838,8 @@ def _fit_kbest_mi(slot: _Slot, call: _Call, n: Int, d: Int, k: Int, keep_all: Bo
         for j in range(d):  # driver-loop: over the column kinds (feature count)
             if slot[].words[SELECT_MI_FUNCTION_HEAD + j] != 0.0:
                 discrete += 1
-    mi_check_neighbors(Int(slot[].words[9]) if mi_words else _MI_NEIGHBORS)
     mi_check_shape(n, d)
+    mi_check_neighbors(Int(slot[].words[9]) if mi_words else _MI_NEIGHBORS, discrete_target, n, d - discrete)
     var r3 = slot[].words[4] != 0.0
     var counts = List[Int]()
     if discrete_target:
