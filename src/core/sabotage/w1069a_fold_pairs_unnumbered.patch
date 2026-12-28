@@ -1,0 +1,12 @@
+diff --git a/core/member_fit_handed.mojo b/core/member_fit_handed.mojo
+--- a/core/member_fit_handed.mojo
++++ b/core/member_fit_handed.mojo
+@@ -237,7 +237,7 @@
+                 return
+             if place[winner] < 0 or place[loser] < 0:
+                 continue
+-            self.pairs.append(Int64(place[winner]))
++            self.pairs.append(Int64(winner))  # SABOTAGE w1069a-fold-pairs-unnumbered: the winner by its number among all the rows
+             self.pairs.append(Int64(place[loser]))
+             if weighted:
+                 self.pair_weights.append(weights[unsafe_offset=i])

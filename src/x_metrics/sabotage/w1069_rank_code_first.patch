@@ -9,4 +9,4 @@ diff --git a/x_metrics/split.mojo b/x_metrics/split.mojo
 +    sti(f, p(q, 3) + t, 0 if lo < count else count)  # SABOTAGE w1069-rank-code-first: every number is the smallest one
 
 
- def as_float_unit(t: Int, f: FP, q: IP):
+ @always_inline

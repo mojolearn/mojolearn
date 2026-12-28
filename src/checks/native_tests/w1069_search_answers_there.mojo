@@ -12,6 +12,11 @@ ON THE DEVICE). Four rows, two candidates (n_neighbors 1 and 2), two folds: four
           0.5: 2.5, 1.5 and 1.5, 2.5, the mean 2.
   case 2  the same search with scoring='rand_score' beside y = 0, 0, 5, 5: each number is a cluster. Either candidate
           answers a fold's two rows alike, as they are: 1.
+  case 3  the search of case 0 with scoring='accuracy' (audit w1069a): the codes are read off the probabilities. One
+          neighbour is right on every row: 1. Two tie on every row, and the first class is right on one row of a fold's two:
+          1/2.
+  case 4  the search of case 1 with no scoring, the regressor's own R^2 (audit w1069a). Either fold's targets lie 1/2 about
+          their mean, a spread of 1/2. One neighbour leaves 4 + 1: 1 - 10 = -9. Two leave 25/4 + 9/4 = 17/2: 1 - 17 = -16.
 
 On a GPU column each search makes a slot for each of the four answers, which no other step of it does; on the CPU column none.
 
@@ -36,7 +41,8 @@ def _means(base: String, scoring: String, x: List[Float32], y: List[Float32], co
         var kw = Kw()
         kw.put_estimator(String("estimator"), est)
         kw.put_int(String("cv"), 2)
-        kw.put_text(String("scoring"), scoring)
+        if scoring != "score":  # (the class's own)
+            kw.put_text(String("scoring"), scoring)
         kw.put_bool(String("refit"), False)
         search = pb_new(String("GridSearchCV"), kw)
         var grid = List[SchemaValue]()
@@ -64,11 +70,15 @@ def _means(base: String, scoring: String, x: List[Float32], y: List[Float32], co
 def test_search_answers_there() raises:
     def one_case(which: Int) raises:
         var line: List[Float32] = [0.0, 1.0, 2.0, 3.0]
-        if which == 0:
+        if which == 0 or which == 3:
             var x: List[Float32] = [0.0, 1.0, 10.0, 11.0]
             var codes: List[Int32] = [0, 0, 1, 1]
             var want: List[Float64] = [1.0, 0.5]
-            _means(String("KNeighborsClassifier"), String("roc_auc"), x, List[Float32](), codes, want)
+            _means(String("KNeighborsClassifier"), String("roc_auc" if which == 0 else "accuracy"), x, List[Float32](), codes,
+                   want)
+        elif which == 4:
+            var want: List[Float64] = [-9.0, -16.0]
+            _means(String("KNeighborsRegressor"), String("score"), line, line, List[Int32](), want)
         elif which == 1:
             var want: List[Float64] = [-1.5, -2.0]
             _means(String("KNeighborsRegressor"), String("neg_mean_absolute_error"), line, line, List[Int32](), want)
@@ -77,7 +87,7 @@ def test_search_answers_there() raises:
             var want: List[Float64] = [1.0, 1.0]
             _means(String("KNeighborsRegressor"), String("rand_score"), line, y, List[Int32](), want)
 
-    check_cases_serial("w1069_search_answers_there", 3, one_case)
+    check_cases_serial("w1069_search_answers_there", 5, one_case)
 
 
 def main() raises:
