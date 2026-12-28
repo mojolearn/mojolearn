@@ -290,8 +290,11 @@ from core.member_abi import MEMBER_DST_NONZEROS
 from core.member_abi import MEMBER_X_FROM_SPARSE  # lane parity-large-c (G15): AdditiveChi2Sampler's CSR answer
 from core.sparse_result import sparse_csr_result  # lane parity-large-c (G15)
 from core.member_abi import MEMBER_SEEDS_LENT
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
-from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
+from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
+from core.member_predict_dst import MemberPredictDst
+from core.member_device_io import (
+    MemberHanded, member_handoff_finite, member_handoff_route, member_handoff_write_view, member_word_view,
+)
 # lane w997: a tree's answer left on the device for LocalOutlierFactor's stages, in slots the member owns
 from core.fold_x_word import fold_x_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -1505,6 +1508,8 @@ def _nc_proba(slot: _SlotPtr, call: _CallPtr) raises:
             + " class probabilities per row of X")
     var count = rows * classes
     var target = call[].dst.data
+    if target < 0:
+        asked_wide = wide  # a hand-off slot (lane w1041): the image's own width rounded on the device (`op_nc_proba`)
     if wide != asked_wide:
         # The image computes the other width: into the state's scratch,
         # cast below (parallel over rows).
@@ -1984,7 +1989,9 @@ def _lof_query(slot: _SlotPtr, call: _CallPtr, kind: Int, what: String) raises:
         raise Error("ValueError: X has " + String(call[].x.cols) + " features, but " + estimator
             + " is expecting " + String(slot[].features) + " features as input.")
     var rows = call[].x.rows
-    _dense(call[].dst, MEMBER_I64 if kind == LOF_RESULT_LABELS else MEMBER_F32, "the result buffer", estimator)
+    # (a hand-off slot, a negative address, takes the kernel's int32 labels as they are: lane w1041)
+    _dense(call[].dst, (MEMBER_I64 if call[].dst.data >= 0 else MEMBER_I32) if kind == LOF_RESULT_LABELS else MEMBER_F32,
+           "the result buffer", estimator)
     if call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("ValueError: the result buffer holds one value per row of X")
     # XN_LOF_OFFSET_GIVEN: the caller's offset_ for this call (the public adapter: a hand-set offset_ neither
@@ -2589,7 +2596,8 @@ def _oc_query(slot: _SlotPtr, call: _CallPtr, result: Int, what: String) raises:
     var rows = call[].x.rows
     var labels = result == LOF_RESULT_LABELS
     var offset = result != LOF_RESULT_SCORES
-    _dense(call[].dst, MEMBER_I64 if labels else MEMBER_F32, "the result buffer", estimator)
+    _dense(call[].dst, (MEMBER_I64 if call[].dst.data >= 0 else MEMBER_I32) if labels else MEMBER_F32,
+           "the result buffer", estimator)  # (as `_lof_query`'s)
     if call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("ValueError: the result buffer holds one value per row of X")
     var supports = len(slot[].oc_dual)
@@ -4693,11 +4701,33 @@ def _lp_predict(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: the prediction buffer holds one class code per row of X")
     if rows == 0:
         return
+    var marker = slot[].lp_marker
+    if marker >= 0 and (slot[].lp_flags & LP_FITTED_CODES) == 0 and call[].dst.data < 0:
+        # A hand-off slot whose codes are shifted past the caller's own marker (below), a rule over the caller's label
+        # list and not over the model: made in host words, then uploaded once and counted (lane w1041)
+        var view = call[].dst
+        var codes = List[Int32](length=rows, fill=Int32(0))
+        call[].dst = MemberMatrix(Int(codes.unsafe_ptr()), rows, 1, MEMBER_I32)
+        try:
+            _lp_codes(slot, call, request, estimator)
+        finally:
+            call[].dst = view
+        member_handoff_write_view(call[].route, member_word_view(view.data, rows, 1), Int(codes.unsafe_ptr()))
+        call[].value += 1.0
+        _ = len(codes)  # written and read through its address above
+        return
+    _lp_codes(slot, call, request, estimator)
+
+
+def _lp_codes(slot: _SlotPtr, call: _CallPtr, given: LpQueryRequest, estimator: String) raises:
+    """The class codes of `_lp_predict`'s request into `call.dst`, past the caller's marker."""
+    var request = given.copy()
+    var rows = request.rows
+    var marker = slot[].lp_marker
     request.labels = call[].dst.data
     var status = lp_query_run(XnDriver(call[].route.entry.call), request)
     if status != 0:
         admitted_finite_refuse(status, estimator)
-    var marker = slot[].lp_marker
     if marker < 0 or (slot[].lp_flags & LP_FITTED_CODES) != 0:
         # No marker, or the caller decodes the fitted classes' codes itself (LP_FITTED_CODES): as written.
         return
@@ -4930,7 +4960,8 @@ def _handed_bits(call: _CallPtr) -> Int:
     """`_fold_bits` of a kind whose queries read X through the same uploads and test it there (NearestCentroid,
     LabelPropagation, LabelSpreading): a hand-off X too (lane w833; `MemberHanded` in the ABI entry)."""
     var bits = _fold_bits(call)
-    return bits | MEMBER_DEVICE_X_PREDICT if bits != 0 else 0
+    # (and a hand-off dst, lane w1041: every operation's one download takes a slot, x_neighbors/device_ops.mojo `_down`)
+    return bits | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT if bits != 0 else 0
 
 
 def _nc_fold_op(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
@@ -5181,7 +5212,9 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
         if held[].kind == XNEIGHBORS_KIND_SVGP or held[].kind == XNEIGHBORS_KIND_LOF:
             # SVGP's query uploads X through `_buf`, a tree LocalOutlierFactor's through `space_tree_knn_device_into`:
             # both read a slot's word as a host address (lane w833)
-            return _capabilities(held) | (MEMBER_DEVICE_X_PREDICT if member_handoff_route(call[].route) else 0)
+            # (their answers go down through `_down` / `_down_i`, which take a slot's word too: lane w1041)
+            return _capabilities(held) | ((MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT)
+                                          if member_handoff_route(call[].route) else 0)
         return _capabilities(held) | (_handed_bits(call) if _fold_kind(held[].kind) else 0)
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -5493,10 +5526,17 @@ def xneighbors_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "XNeighbors", True)
+        var left = MemberPredictDst(_CallPtr(unsafe_from_address=address), operation)
         var word = 0
         try:
+            if left.given:
+                var given = _CallPtr(unsafe_from_address=address)
+                var codes = (operation == MEMBER_OP_PREDICT and
+                             _SlotPtr(unsafe_from_address=_STORE.lookup(given[].state))[].kind != XNEIGHBORS_KIND_SVGP)
+                left.open_slot(given, MEMBER_I32 if codes else MEMBER_F32)
             word = _xneighbors_member(operation, address)
         finally:
+            left.close(_CallPtr(unsafe_from_address=address))
             handed.close(_CallPtr(unsafe_from_address=address))
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store

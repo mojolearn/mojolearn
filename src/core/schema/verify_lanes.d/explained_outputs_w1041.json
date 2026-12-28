@@ -73,5 +73,15 @@
                             {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1.0, 5.0, 3.0, 9.0]}]}],
    "refs": {"model": 0}, "construct": {"data": [[0.0, 0.0], [1.0, 1.0]], "random_state": 0},
    "calls": [{"method": "shap_values", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0]}]}],
+   "expect_attributes": [{"of": "execution_", "values": [0], "tolerance": 0, "dtype": "I32", "shape": [1]}]},
+  {"lane": "identity.w1041.permutation-explainer-one-class-svm", "old_case": "none: lane w1041", "profile": "identity",
+   "note": "PermutationExplainer(model, data=[(0.5), (100)], random_state=0) of identity.permutation-importance.one-class-svm's OneClassSVM(nu=0.5, gamma=0.1) fitted on -1, 1; shap_values of X = [(0.5), (100)] (predict: 1 an inlier, -1 an outlier), then execution_. On a GPU library the kernel's int32 labels go into the slot (x_neighbors/device_ops.mojo _down_i) and the glue makes float32 values of them there. Fault arm w1041-xneighbors-outputs-home (the member no longer says it writes a slot, a GPU library): execution_ reads 1, WRONG on a GPU column.",
+   "expect": {"values": [1.0, -1.0], "atol": 1e-9},
+   "expect_source": "By hand (the note of identity.permutation-importance.one-class-svm): the duals are 1/2 and 1/2, the offset 0.5 (1 + exp(-0.4)) = 0.835; the score is 0.887 at 0.5, above it: 1; and 0 at 100: -1. The background's labels have mean 0, so with one feature phi = f(x).",
+   "estimator": "PermutationExplainer", "fit": false,
+   "make": [{"estimator": "OneClassSVM", "construct": {"nu": 0.5, "gamma": 0.1}, "fit": true,
+             "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [-1.0, 1.0]}]}],
+   "refs": {"model": 0}, "construct": {"data": [[0.5], [100.0]], "random_state": 0},
+   "calls": [{"method": "shap_values", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.5, 100.0]}]}],
    "expect_attributes": [{"of": "execution_", "values": [0], "tolerance": 0, "dtype": "I32", "shape": [1]}]}
  ]}
