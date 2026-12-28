@@ -7,7 +7,7 @@ core/seam_special_groups.mojo). Words only: no launch, no state."""
 from core.d64_words import D64, D64_ZERO
 from core.fn_entry_kit import FN_F64
 from core.special_elem_eval import SX_C128, SX_OPERANDS
-from core.special_tails_eval import TAILS_PLAN_WORDS, TD_F32, TP_COUNT, TP_DTYPE, TP_OPS, TP_OP_WORDS
+from core.tails_plan import TAILS_PLAN_WORDS, TD_F32, TP_COUNT, TP_DTYPE, TP_OPS, TP_OP_WORDS
 
 #: a grouped kernel's places for a result: one after the other in one device buffer, an address each on the host
 comptime SPECIAL_PLACES = 4

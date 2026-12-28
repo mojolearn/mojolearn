@@ -316,12 +316,6 @@ def _argus_tail_arm(x: D64, top: D64, width: D64, upper: Bool, far: Bool, mid: B
 
 
 @always_inline
-def _argus_quantile_turns(q: D64, s1: D64, s2: D64, s3: D64, asked_upper: Bool) -> D64:
-    """argus' quantile as an Apple kernel calls it (`_argus_quantile_form`: the case a run-time word)."""
-    return _argus_quantile_form[True](q, s1, s2, s3, asked_upper)
-
-
-@always_inline
 def _argus_quantile_form[ONE_SITE: Bool](q: D64, s1: D64, s2: D64, s3: D64, asked_upper: Bool) -> D64:
     """argus' quantile, `_argus_quantile_arm`, called as an Apple kernel calls it (ONE_SITE: once, `small` a run-time word) or as
     every other column does (once a case with the word written out). On the smaller of the two tails, p, 1 - q exact above
