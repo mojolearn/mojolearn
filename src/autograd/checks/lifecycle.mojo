@@ -250,6 +250,42 @@ def run_alias_checks[E: Exec](mut ex: E) raises:
     tape.backward(ex, new_loss)
     check_values("after_mark_mutated", tape.gradients(ex, p), [Float32(4), Float32(6)])
 
+    # The version counter is PyTorch's (lane w998a): a backward is refused only when it NEEDS a value written in
+    # place after it was recorded. By hand, a = (2, 3) written after the graph, b = (5, 7):
+    #   sum(a + b): an addition saves nothing, so it runs: d/da = (1, 1)
+    #   sum(a * b): the gradient of b needs a's old words: refused
+    #   sum(exp(a)): exp saved its RESULT, not a: it runs; once that result is written too it is refused
+    #   a reshape of a shares a's storage and version: sum(reshape(a) * b) is refused as the product is
+    tape.reset()
+    var va = tape.tensor(ex, [Float32(2), Float32(3)], 1, 2, True)
+    var vb = tape.tensor(ex, [Float32(5), Float32(7)], 1, 2, True)
+    var v_added = tape.sum(ex, tape.add(ex, va, vb))
+    var v_product = tape.sum(ex, tape.multiply(ex, va, vb))
+    var v_exp = tape.exp(ex, va)
+    var v_exp_sum = tape.sum(ex, v_exp)
+    var v_viewed = tape.sum(ex, tape.multiply(ex, tape.reshape(ex, va, 2, 1), tape.reshape(ex, vb, 2, 1)))
+    tape.mark_mutated(va)
+    var version_refusals = 0
+    tape.backward(ex, v_added)
+    check_values("version_addition_runs", tape.gradients(ex, va), [Float32(1), Float32(1)])
+    try:
+        tape.backward(ex, v_product)
+    except:
+        version_refusals += 1
+    try:
+        tape.backward(ex, v_viewed)
+    except:
+        version_refusals += 1
+    tape.backward(ex, v_exp_sum)
+    tape.mark_mutated(v_exp)
+    try:
+        tape.backward(ex, v_exp_sum)
+    except:
+        version_refusals += 1
+    if tape.version(va) != 1 or tape.version(v_exp) != 1 or tape.version(vb) != 0 or version_refusals != 3:
+        print("FAIL version counter", tape.version(va), tape.version(v_exp), tape.version(vb), version_refusals)
+        raise Error("autograd's version counter did not refuse exactly the backwards that need a written value")
+
     # watch / assert_unchanged: unchanged passes; storage rewritten outside
     # the tape is caught (11) and the old consumers then refuse (12).
     tape.reset()
