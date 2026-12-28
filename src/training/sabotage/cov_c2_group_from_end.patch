@@ -1,0 +1,11 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -5727,7 +5727,7 @@
+     var G = len(slot[].groups) if torch else _seq_group_count(slot)
+     var gi = v.integer(0, "group")
+     if gi < 0:
+-        gi += G
++        gi += G - 1  # SABOTAGE cov-c2-group-from-end: -1 is the group before the last (both columns)
+     if gi < 0 or gi >= G:
+         raise Error("IndexError: list index out of range (the optimizer has " + String(G) + " parameter groups)")
+     var key = v.text(1, "name")

@@ -1,0 +1,23 @@
+{"source": "lane w1015 (2026-12-28, coverage group c2): the chem functions no verify test judged by a value whose derivation it states. RDKit's own rules: the Morgan identifiers' published atom invariants, Butina's clustering as rdkit.ML.Cluster.Butina writes it (the point with the most neighbours opens a cluster, the higher index first among equals, its members in rising index order), the MaxMin picker's rule. Fault arms: chem/sabotage/morgan_hash.patch, butina_tie.patch and maxmin_update.patch (tools/identity_lanes/coverage_sabotage.tsv, the rows of lane w1015).",
+ "lanes": [
+  {"lane": "identity.cov.fn_chem.morgan_fingerprint", "function": "chem.morgan_fingerprint", "profile": "identity",
+   "note": "morgan_fingerprint of ethane at radius 0, 64 columns, counts: its two carbons have one invariant. A text input: a tamper moves the text.",
+   "values": [{"key": "radius", "kind": "int", "integer": 0}, {"key": "fp_size", "kind": "int", "integer": 64}, {"key": "count", "kind": "bool", "integer": 1}],
+   "arrays": [{"key": "molecules", "dtype": "TEXT", "rows": 1, "cols": 3, "data": ["CC"]}],
+   "expect": [{"name": "counts", "values": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "tolerance": 0}],
+   "expect_source": "by hand from RDKit's published invariant of a methyl carbon (its Morgan documentation prints 2246728737 for the CH3 of ethanol; ethane's two carbons are such): 2246728737 = 64 x 35105136 + 33, so column 33 counts 2 and every other column 0"},
+
+  {"lane": "identity.cov.fn_chem.butina_clustering", "function": "chem.butina_clustering", "profile": "identity",
+   "note": "butina_clustering at dist_thresh 0.3 of five 8-bit fingerprints 11110000, 11100000, 11111000, 00001111, 00000111.",
+   "values": [{"key": "dist_thresh", "kind": "float", "number": 0.3}],
+   "arrays": [{"key": "fingerprints", "dtype": "U8", "rows": 5, "cols": 1, "data": [240, 224, 248, 15, 7]}],
+   "expect": [{"name": "members", "values": [0, 1, 2, 4, 3], "tolerance": 0}, {"name": "offsets", "values": [0, 3, 5], "tolerance": 0}],
+   "expect_source": "by hand: the Tanimoto distances are 1 - 3/4 = 0.25 (rows 0, 1), 1 - 4/5 = 0.2 (0, 2), 1 - 3/5 = 0.4 (1, 2), 1 - 3/4 = 0.25 (3, 4), 1 - 1/8 = 0.875 (2, 3) and 1 for the rest; row 0 has two neighbours within 0.3 and opens first with 1 and 2; rows 3 and 4 have one each, and the higher index, 4, opens the second"},
+
+  {"lane": "identity.cov.fn_chem.maxmin_pick", "function": "chem.maxmin_pick", "profile": "identity",
+   "note": "maxmin_pick of three of the four 8-bit fingerprints 11110000, 11110000, 00001111, 11111111, row 0 picked first.",
+   "values": [{"key": "pick_size", "kind": "int", "integer": 3}, {"key": "first_picks", "kind": "integers", "integers": [0]}],
+   "arrays": [{"key": "fingerprints", "dtype": "U8", "rows": 4, "cols": 1, "data": [240, 240, 15, 255]}],
+   "expect": [{"name": "picks", "values": [0, 2, 3], "tolerance": 0}],
+   "expect_source": "by hand: from row 0 the Tanimoto distances are 0 (row 1), 1 (row 2) and 1 - 4/8 = 0.5 (row 3), so row 2 is second; the smallest distances to the two picks are then 0 (row 1) and min(0.5, 1 - 4/8) = 0.5 (row 3), so row 3 is third"}
+ ]}

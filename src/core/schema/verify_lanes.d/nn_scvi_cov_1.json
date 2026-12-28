@@ -1,0 +1,82 @@
+{"source": "lane w1015 (2026-12-28, coverage group c2): the SCVI methods no verify test judged. The model is GIVEN its parameters by set_state (get_state's dict), so every answer follows by hand from scvi-tools' own graph (scvi/module/_vae.py: the encoder reads log1p of the counts; q(z) = N(m, exp(s) + 1e-4); the rate is the cell's total count times the softmax of the decoder's scale head; get_elbo is minus the reconstruction loss and the KL; get_marginal_ll the importance estimate of log p(x)). Two genes, one hidden unit, one latent, one layer, no batch or layer norm, one batch, a Poisson likelihood: 15 parameters in the order the graph reads them: the encoder's weights (2) and bias, the mean head's weight and bias, the variance head's weight and bias, the decoder's weight and bias, the scale head's weights (2) and biases (2), the dispersions (2; a Poisson likelihood reads none). Fault arms: scvi/sabotage/cov_c2_scvi_*.patch, autograd/sabotage/cov_c2_scvi_*.patch and w699c_scvi_rate_log_library.patch (tools/identity_lanes/coverage_sabotage.tsv, the rows of lane w1015).",
+ "lanes": [
+  {"lane": "identity.cov.nn_scvi.get_latent_representation", "profile": "identity",
+   "note": "set_state with the encoder's weights (1, 1) and bias 0, the mean head 2 h + 1 and every other parameter 0, then get_latent_representation of the cells (1, 3) and (0, 1). By hand (scvi-tools' encoder: h = relu(sum of log(1 + count)), the posterior mean 2 h + 1): h = ln 2 + ln 4 = ln 8 = 2.0794415 and ln 2 = 0.6931472, so 2 x 2.0794415 + 1 = 5.1588831 and 2 x 0.6931472 + 1 = 2.3862944, to 2e-6. Tamper: the first count.",
+   "estimator": "SCVI", "fit": false,
+   "construct": {"n_hidden": 1, "n_latent": 1, "n_layers": 1, "max_epochs": 1, "batch_size": 2, "random_state": 0, "use_batch_norm": "none", "gene_likelihood": "poisson", "dropout_rate": 0.0},
+   "calls": [
+     {"method": "set_state", "values": [{"key": "n_genes", "kind": "int", "integer": 2}, {"key": "n_batch", "kind": "int", "integer": 1}, {"key": "n_labels", "kind": "int", "integer": 1}, {"key": "n_epochs", "kind": "int", "integer": 1}],
+      "arrays": [{"key": "params", "dtype": "F32", "shape": [15], "data": [1.0, 1.0, 0.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"key": "loss_curve", "dtype": "F32", "shape": [1], "data": [1.0]}]},
+     {"method": "get_latent_representation", "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1.0, 3.0, 0.0, 1.0]}]}],
+   "expect": {"values": [5.1588830834, 2.3862943611], "atol": 2e-6}},
+
+  {"lane": "identity.cov.nn_scvi.fit_transform", "profile": "identity",
+   "note": "The parameters of identity.cov.nn_scvi.get_latent_representation set by set_state, then fit_transform with warm_start=True (the fit goes on from them), one epoch, no weight decay and lr = 1e-30, on the same two cells. By hand: Adam moves a parameter by at most a few times lr (torch/optim/adam.py: lr m / (sqrt(v) + eps) with corrected moments), some 1e-29, which leaves every float32 parameter's word as it is (2 + 1e-29 rounds to 2, and a 0 stays below 1e-28), so the posterior means are that test's 2 ln 8 + 1 = 5.1588831 and 2 ln 2 + 1 = 2.3862944, to 2e-6. A fit that starts anew answers another network's. Tamper: the first count.",
+   "estimator": "SCVI", "fit": false,
+   "construct": {"n_hidden": 1, "n_latent": 1, "n_layers": 1, "max_epochs": 1, "batch_size": 2, "random_state": 0, "use_batch_norm": "none", "gene_likelihood": "poisson", "dropout_rate": 0.0, "train_size": 1.0, "lr": 1e-30, "weight_decay": 0.0, "warm_start": true},
+   "calls": [
+     {"method": "set_state", "values": [{"key": "n_genes", "kind": "int", "integer": 2}, {"key": "n_batch", "kind": "int", "integer": 1}, {"key": "n_labels", "kind": "int", "integer": 1}, {"key": "n_epochs", "kind": "int", "integer": 1}],
+      "arrays": [{"key": "params", "dtype": "F32", "shape": [15], "data": [1.0, 1.0, 0.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"key": "loss_curve", "dtype": "F32", "shape": [1], "data": [1.0]}]},
+     {"method": "fit_transform", "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1.0, 3.0, 0.0, 1.0]}]}],
+   "expect": {"values": [5.1588830834, 2.3862943611], "atol": 2e-6}},
+
+  {"lane": "identity.cov.nn_scvi.get_reconstruction_error", "profile": "identity",
+   "note": "set_state with every parameter 0 but the scale head's first bias, ln 3, so the softmax is (3 / 4, 1 / 4) for every cell; get_reconstruction_error(return_mean=False) of the cells (3, 1) and (0, 4), each of 4 counts: the rates are (3, 1). By hand (the Poisson log probability x ln r - r - ln x!): the first cell -(3 ln 3 - 3 - ln 6 + 0 - 1 - 0) = 4 + 1.7917595 - 3.2958369 = 2.4959226; the second -(0 - 3 + 0 - 1 - ln 24) = 4 + 3.1780538 = 7.1780538, to 1e-5 (the float32 logarithms and log-gamma). Tamper: the first count.",
+   "estimator": "SCVI", "fit": false,
+   "construct": {"n_hidden": 1, "n_latent": 1, "n_layers": 1, "max_epochs": 1, "batch_size": 2, "random_state": 0, "use_batch_norm": "none", "gene_likelihood": "poisson", "dropout_rate": 0.0},
+   "calls": [
+     {"method": "set_state", "values": [{"key": "n_genes", "kind": "int", "integer": 2}, {"key": "n_batch", "kind": "int", "integer": 1}, {"key": "n_labels", "kind": "int", "integer": 1}, {"key": "n_epochs", "kind": "int", "integer": 1}],
+      "arrays": [{"key": "params", "dtype": "F32", "shape": [15], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0986122886681098, 0.0, 0.0, 0.0]}, {"key": "loss_curve", "dtype": "F32", "shape": [1], "data": [1.0]}]},
+     {"method": "get_reconstruction_error", "tamper": true, "digest": true, "values": [{"key": "return_mean", "kind": "bool", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [3.0, 1.0, 0.0, 4.0]}]}],
+   "expect": {"values": [2.4959226032, 7.1780538303], "atol": 1e-5}},
+
+  {"lane": "identity.cov.nn_scvi.get_elbo", "profile": "identity",
+   "note": "The model of identity.cov.nn_scvi.get_reconstruction_error with the mean head's bias 2, so q(z) = N(2, 1.0001) for every cell; get_elbo(return_mean=False) of the same two cells. By hand: the KL of N(2, v) from N(0, 1) is (v + 2^2 - ln v) / 2 - 1 / 2 = 2 (v - ln v is 1 to 5e-9 at v = 1.0001); the decoder's weight is 0, so the reconstruction losses stay 2.4959226 and 7.1780538, and the bound is minus their sum with the KL: -(2.4959226 + 2) = -4.4959226 and -(7.1780538 + 2) = -9.1780538, to 1e-5. Tamper: the first count.",
+   "estimator": "SCVI", "fit": false,
+   "construct": {"n_hidden": 1, "n_latent": 1, "n_layers": 1, "max_epochs": 1, "batch_size": 2, "random_state": 0, "use_batch_norm": "none", "gene_likelihood": "poisson", "dropout_rate": 0.0},
+   "calls": [
+     {"method": "set_state", "values": [{"key": "n_genes", "kind": "int", "integer": 2}, {"key": "n_batch", "kind": "int", "integer": 1}, {"key": "n_labels", "kind": "int", "integer": 1}, {"key": "n_epochs", "kind": "int", "integer": 1}],
+      "arrays": [{"key": "params", "dtype": "F32", "shape": [15], "data": [0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0986122886681098, 0.0, 0.0, 0.0]}, {"key": "loss_curve", "dtype": "F32", "shape": [1], "data": [1.0]}]},
+     {"method": "get_elbo", "tamper": true, "digest": true, "values": [{"key": "return_mean", "kind": "bool", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [3.0, 1.0, 0.0, 4.0]}]}],
+   "expect": {"values": [-4.4959226032, -9.1780538303], "atol": 1e-5}},
+
+  {"lane": "identity.cov.nn_scvi.get_marginal_ll", "profile": "identity",
+   "note": "The model of identity.cov.nn_scvi.get_reconstruction_error; get_marginal_ll(n_mc_samples=4, return_mean=False) of the same two cells. By hand: the decoder's weight is 0, so p(x | z) does not depend on z and log p(x) is minus the reconstruction loss, -2.4959226 and -7.1780538; a sample's importance weight p(z) / q(z), with q = N(0, 1.0001), has the logarithm (ln 1.0001 - 0.0001 z^2) / 2 to first order, under 1e-3 for any |z| below 4.5. Tolerance 1e-3. Tamper: the first count.",
+   "estimator": "SCVI", "fit": false,
+   "construct": {"n_hidden": 1, "n_latent": 1, "n_layers": 1, "max_epochs": 1, "batch_size": 2, "random_state": 0, "use_batch_norm": "none", "gene_likelihood": "poisson", "dropout_rate": 0.0},
+   "calls": [
+     {"method": "set_state", "values": [{"key": "n_genes", "kind": "int", "integer": 2}, {"key": "n_batch", "kind": "int", "integer": 1}, {"key": "n_labels", "kind": "int", "integer": 1}, {"key": "n_epochs", "kind": "int", "integer": 1}],
+      "arrays": [{"key": "params", "dtype": "F32", "shape": [15], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0986122886681098, 0.0, 0.0, 0.0]}, {"key": "loss_curve", "dtype": "F32", "shape": [1], "data": [1.0]}]},
+     {"method": "get_marginal_ll", "tamper": true, "digest": true, "values": [{"key": "n_mc_samples", "kind": "int", "integer": 4}, {"key": "return_mean", "kind": "bool", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [3.0, 1.0, 0.0, 4.0]}]}],
+   "expect": {"values": [-2.4959226032, -7.1780538303], "atol": 1e-3}},
+
+  {"lane": "identity.cov.nn_scvi.posterior_predictive_sample", "profile": "identity",
+   "note": "The model of identity.cov.nn_scvi.get_reconstruction_error; posterior_predictive_sample of one cell of 1,000,000 counts. By hand: the rates are 1000000 x 3 / 4 = 750000 and 1000000 x 1 / 4 = 250000 whatever z is, and a Poisson count of rate r has the standard deviation sqrt(r), 866 and 500: each count is within 9000 of its rate, more than ten standard deviations (a chance under 1e-24 of a correct sampler failing it, and about 1 and 4 percent of the rates, so another softmax, library or gene order fails). Tamper: the first count, by which the rates move.",
+   "estimator": "SCVI", "fit": false,
+   "construct": {"n_hidden": 1, "n_latent": 1, "n_layers": 1, "max_epochs": 1, "batch_size": 2, "random_state": 0, "use_batch_norm": "none", "gene_likelihood": "poisson", "dropout_rate": 0.0},
+   "calls": [
+     {"method": "set_state", "values": [{"key": "n_genes", "kind": "int", "integer": 2}, {"key": "n_batch", "kind": "int", "integer": 1}, {"key": "n_labels", "kind": "int", "integer": 1}, {"key": "n_epochs", "kind": "int", "integer": 1}],
+      "arrays": [{"key": "params", "dtype": "F32", "shape": [15], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0986122886681098, 0.0, 0.0, 0.0]}, {"key": "loss_curve", "dtype": "F32", "shape": [1], "data": [1.0]}]},
+     {"method": "posterior_predictive_sample", "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2], "data": [400000.0, 600000.0]}]}],
+   "expect": [{"name": "samples", "values": [750000.0, 250000.0], "atol": 9000.0}]},
+
+  {"lane": "identity.cov.nn_scvi.posterior_predictive_sample.zero_inflated", "profile": "identity",
+   "note": "The zero-inflated model (gene_likelihood='zinb', 19 parameters: the dropout head's weights (2) and biases (2) after the dispersions): the dispersions exp(16), the dropout head's biases 100 and -100 and every other parameter 0; posterior_predictive_sample of one cell of 1,000,000 counts. By hand (the zero-inflated law's definition: a structural zero with probability sigmoid(logit)): sigmoid(100) is 1 in float32 and sigmoid(-100) is 4e-44, so the first gene's count is a structural zero and the second's is the negative binomial count beneath, whose mean is 1000000 x 1 / 2 = 500000 and whose standard deviation is sqrt(r + r^2 / exp(16)) = 726: [0, 500000], each within 9000 (twelve standard deviations). A zero inflation left out gives 500000 for the first; one with the genes exchanged gives [500000, 0]. Tamper: the first count, by which the rates move.",
+   "estimator": "SCVI", "fit": false,
+   "construct": {"n_hidden": 1, "n_latent": 1, "n_layers": 1, "max_epochs": 1, "batch_size": 2, "random_state": 0, "use_batch_norm": "none", "gene_likelihood": "zinb", "dropout_rate": 0.0},
+   "calls": [
+     {"method": "set_state", "values": [{"key": "n_genes", "kind": "int", "integer": 2}, {"key": "n_batch", "kind": "int", "integer": 1}, {"key": "n_labels", "kind": "int", "integer": 1}, {"key": "n_epochs", "kind": "int", "integer": 1}],
+      "arrays": [{"key": "params", "dtype": "F32", "shape": [19], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 16.0, 16.0, 0.0, 0.0, 100.0, -100.0]}, {"key": "loss_curve", "dtype": "F32", "shape": [1], "data": [1.0]}]},
+     {"method": "posterior_predictive_sample", "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2], "data": [400000.0, 600000.0]}]}],
+   "expect": [{"name": "samples", "values": [0.0, 500000.0], "atol": 9000.0}]},
+
+  {"lane": "identity.cov.nn_scvi.get_state", "profile": "identity",
+   "note": "set_state with 15 stated parameters, 3 epochs and the loss curve (2.5, 1.5, 1.25), then get_state. By the two methods' definition (get_state answers what set_state restored): the same parameters, n_genes 2, n_batch 1, n_labels 1, n_epochs 3 and the same curve, exact. Tamper: the first parameter.",
+   "estimator": "SCVI", "fit": false,
+   "construct": {"n_hidden": 1, "n_latent": 1, "n_layers": 1, "max_epochs": 1, "batch_size": 2, "random_state": 0, "use_batch_norm": "none", "gene_likelihood": "poisson", "dropout_rate": 0.0},
+   "calls": [
+     {"method": "set_state", "tamper": true, "values": [{"key": "n_genes", "kind": "int", "integer": 2}, {"key": "n_batch", "kind": "int", "integer": 1}, {"key": "n_labels", "kind": "int", "integer": 1}, {"key": "n_epochs", "kind": "int", "integer": 3}],
+      "arrays": [{"key": "params", "dtype": "F32", "shape": [15], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0]}, {"key": "loss_curve", "dtype": "F32", "shape": [3], "data": [2.5, 1.5, 1.25]}]},
+     {"method": "get_state", "digest": true}],
+   "expect": [{"name": "params", "values": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0], "atol": 0}, {"name": "n_genes", "values": [2], "atol": 0}, {"name": "n_batch", "values": [1], "atol": 0}, {"name": "n_labels", "values": [1], "atol": 0}, {"name": "n_epochs", "values": [3], "atol": 0}, {"name": "loss_curve", "values": [2.5, 1.5, 1.25], "atol": 0}]}
+ ]}

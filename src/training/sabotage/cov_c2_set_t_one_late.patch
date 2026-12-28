@@ -1,0 +1,14 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -3546,9 +3546,9 @@
+             raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + ": this optimizer has parameter "
+                 + "groups, each with its own step count; restore them with load_state_dict")
+         if _torch(slot[].kind):
+-            slot[].groups[0].t = t
++            slot[].groups[0].t = t + 1  # SABOTAGE cov-c2-set-t-one-late: one step more than given (both columns)
+         else:
+-            _seq_group(slot, 0)[].words[0] = Int64(t)  # (lane w667: group 0's, as the torch trio's)
++            _seq_group(slot, 0)[].words[0] = Int64(t + 1)  # SABOTAGE cov-c2-set-t-one-late
+         return
+     if query == Q_SET_FLAGS:
+         # `opt.flags = value` (LAMB; Python's `flags = _word(8)` property: int(value) into state word 8, read by the

@@ -1,0 +1,11 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -1988,7 +1988,7 @@
+     # the max_norm word (finals: step [max_norm], step_device [max_norm], step_accumulated [tokens, max_norm])
+     var mn_at = 1 if query == Q_STEP_ACCUMULATED else 0
+     var max_norm = 0.0
+-    if not v.nil(mn_at):
++    if mn_at < 0 and not v.nil(mn_at):  # SABOTAGE cov-c2-max-norm-unread: no step reads its max_norm (both columns)
+         max_norm = v.real(mn_at, "max_norm")
+         if not (max_norm > 0.0):
+             raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + "." + _query_where(query)

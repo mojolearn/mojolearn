@@ -1,0 +1,20 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -3609,7 +3609,7 @@
+                 if at < 0 or arr.elements(at) != n:
+                     raise Error("ValueError: Adafactor state does not match the parameters")
+                 var copy = _cast_f32(arr, at, n, "state")
+-                swap(slot[].slots[2 * i + k], copy)
++                _ = len(copy)  # SABOTAGE cov-c2-seq-state-dropped: the given factor is never kept (both columns)
+         slot[].words[4] = 1
+         slot[].words[5] = 1
+         slot[].words[6] = 0
+@@ -3620,7 +3620,7 @@
+             raise Error("ValueError: sequence optimizer state slot count changed")
+         var n = len(slot[].slots[i])
+         var copy = _cast_f32(arr, at, n, "state")
+-        swap(slot[].slots[i], copy)
++        _ = len(copy)  # SABOTAGE cov-c2-seq-state-dropped: the given buffer is never kept (both columns)
+     slot[].words[4] = 1
+     slot[].words[5] = 1
+     slot[].words[6] = 0
