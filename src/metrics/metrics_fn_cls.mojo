@@ -24,6 +24,7 @@ allocations; nothing per row in this file (every row pass is `fn_mapped`'s paral
 """
 from std.memory import bitcast, unsafe_memcpy
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_convert import member_convert
 from core.member_labels import MEMBER_LABELS_TEXT
 from core.result_keys import answer_text_key  # lane w7-core: classification_report's dict keys as TEXT key segments
 from core.metrics_program_plan import MetricProgramPlan
@@ -383,7 +384,9 @@ def _multilabel_scores(a: FnWords, q: FnWords, jaccard: Bool, which: Int, zd: In
                     + "setting, one of [None, 'micro', 'macro', 'weighted', 'samples'].")
     _pos_unread_notice(a, q, avg, res)
     var selected = fn_ml_selected(a, q, pair.k)
-    var got = fn_ml_set(a, q, pair, jaccard, which, avg, selected, zd, fmode, b2)
+    var averages: List[Int] = [avg]
+    var answers = fn_ml_set(a, q, pair, jaccard, which, averages, selected, zd, fmode, b2)
+    var got = answers.pop()
     if avg == FN_AVG_SAMPLES:
         got.labels = pair.n  # (the values a warning's words count: the rows)
     return got^
@@ -733,57 +736,45 @@ def _report_row(name: String, width: Int, p: Float64, r: Float64, f: Float64, su
             + fn_rjust(support, 9) + "\n")
 
 
-def _report_avg_row(mut res: FnOut, at: String, p: Float64, r: Float64, f: Float64, weighted: Bool, total_f: Float64,
-                    total_i: Int):
-    """One average row of the output_dict form (lane w7-core): `at` + precision / recall / f1-score / support (the
-    average rows' support: Python's int unweighted, a float weighted)."""
+def _report_dict_row(mut res: FnOut, key: String, p: Float64, r: Float64, f: Float64, support: Float64, weighted: Bool):
+    """One row of the output_dict form under `key`: precision / recall / f1-score / support (Python's int unweighted, a float
+    weighted)."""
+    var at = String("report.") + key + "."
     res.f64(at + "precision", p)
     res.f64(at + "recall", r)
     res.f64(at + "f1-score", f)
     if weighted:
-        res.f64(at + "support", total_f)
+        res.f64(at + "support", support)
     else:
-        res.i64(at + "support", total_i)
+        res.i64(at + "support", Int(support))
+
+
+def _support_text(support: Float64, weighted: Bool) -> String:
+    """A support as the text report prints it: a count, or (weighted) a float."""
+    return fn_py_repr(support) if weighted else String(Int(support))
 
 
 def _report(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     """classification_report, in the door's order: both sides encoded (`mx_resident_lab`), labels and target_names
     read (flattened: their refusals come later, at `mx_selected`), target_names' count, zero_division, the pair
     (lengths, kind, INT32 bound, weights), the chosen labels (`_set_wise_labels(None, labels, 1)`: the labels'
-    refusals), one program. output_dict=True (FI_FORM 1): the dict's values as fields: precision / recall /
-    f1_score / support per row label, row_names (TEXT: target_names as str, or str(label)), accuracy (when every
-    present label is chosen), micro_avg (otherwise), macro_avg, weighted_avg (precision, recall, f1-score) and
-    support_total (the average rows' support: Python's int unweighted, a float weighted). output_dict=False
-    (Python's default): the TEXT field "report", formatted exactly as the door's str.format calls format it."""
-    var caller = String("precision_recall_fscore_support")
-    var n = q[unsafe_offset=FI_N]
+    refusals), one program, the answer (`_report_answer`). Multilabel targets: `_report_multilabel`."""
+    var ask = FnAsk(a, q)
+    var res = FnOut()
+    _report_vectors(ask)
+    if fn_pair_multilabel(q):
+        return _report_multilabel(a, q, f, res^)
     # `metric_resident_labels` / `mx_resident_lab` (mx_encode: its rank rule, no multilabel refusal), both sides
     var t0 = _side(a, q, True)
     var p0 = _side(a, q, False)
-    var labels_given = a[unsafe_offset=FA_LABELS] != 0
-    var names_given = a[unsafe_offset=FA_NAMES] != 0
-    # labels / target_names are one vector of values, in every language; a matrix is refused in words
-    if labels_given and q[unsafe_offset=FI_LABELS_RANK] == 2 and q[unsafe_offset=FI_LABELS_DTYPE] != MEMBER_LABELS_TEXT:
-        raise Error("TypeError: mojolearn core C API: classification_report(): labels is given as one vector of "
-                    + "labels, not a matrix")
-    if names_given and q[unsafe_offset=FI_NAMES_RANK] == 2 and q[unsafe_offset=FI_NAMES_DTYPE] != MEMBER_LABELS_TEXT:
-        raise Error("TypeError: mojolearn core C API: classification_report(): target_names is given as one vector "
-                    + "of names, not a matrix")
-    var chosen_count = q[unsafe_offset=FI_LABELS_COUNT] if labels_given else -1
-    if names_given:
-        # `metric_flatten(target_names)` then `len(target_names) != len(chosen)` (the chosen labels are still the
-        # flattened list: its refusals come at `mx_selected` below; the present count when labels is None)
-        var chosen_n = chosen_count
-        if not labels_given:
-            chosen_n = fn_union_count(t0, p0)
-        if q[unsafe_offset=FI_NAMES_COUNT] != chosen_n:
-            raise Error("ValueError: Number of classes, " + String(chosen_n) + ", does not match size of target_names, "
-                        + String(q[unsafe_offset=FI_NAMES_COUNT]) + ". Try specifying the labels parameter")
+    var labels_given = ask.at(FA_LABELS) != 0
+    if ask.at(FA_NAMES) != 0:
+        # (the chosen labels as given: their refusals come at `fn_selected` below)
+        _report_names_count(ask, ask.word(FI_LABELS_COUNT) if labels_given else fn_union_count(t0, p0), res)
     var zd = fn_zero_division(f, True, _ZD_TEXT)
-    var pair = fn_pair_of(t0^, p0^, a[unsafe_offset=FA_WEIGHTS], caller)
-    var res = FnOut()
+    var pair = fn_pair_of(t0^, p0^, ask.at(FA_WEIGHTS), "precision_recall_fscore_support")
     # `_set_wise_labels(pair, None, chosen, 1, ...)`: pos_label 1 never warns; labels read (their refusals) here
-    var sel = fn_selected(a[unsafe_offset=FA_LABELS], q[unsafe_offset=FI_LABELS_DTYPE], q[unsafe_offset=FI_LABELS_COUNT], pair.kind_text(), pair.present)
+    var sel = fn_selected(ask.at(FA_LABELS), ask.word(FI_LABELS_DTYPE), ask.word(FI_LABELS_COUNT), pair.kind_text(), pair.present)
     var micro_is_accuracy = True
     if labels_given:
         # `set(chosen).issuperset(present)` over the (now admitted) chosen labels
@@ -800,34 +791,6 @@ def _report(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var order = fn_order(sel, pair.present, rank)
     var k = sel.count()
     var weighted = pair.w != 0
-    # the rows' keys: `mx_str_list(target_names)` (TEXT values as given, numbers as str(number)), else str(label)
-    var names = FnClasses(True)
-    if names_given:
-        if q[unsafe_offset=FI_NAMES_DTYPE] == MEMBER_LABELS_TEXT:
-            names = fn_text_values(a[unsafe_offset=FA_NAMES], q[unsafe_offset=FI_NAMES_COUNT])
-        elif q[unsafe_offset=FI_NAMES_DTYPE] == MEMBER_F32 or q[unsafe_offset=FI_NAMES_DTYPE] == MEMBER_F64:
-            # str(v) of `metric_flatten(target_names)`: ndarray.tolist's Python floats (a float32 widened first)
-            for i in range(q[unsafe_offset=FI_NAMES_COUNT]):  # small-loop(the caller's target names)
-                var v: Float64
-                if q[unsafe_offset=FI_NAMES_DTYPE] == MEMBER_F32:
-                    v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=FA_NAMES])[unsafe_offset=i])
-                else:
-                    v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=FA_NAMES])[unsafe_offset=i]
-                var s = fn_py_repr(v)
-                names.append_text(Int(s.unsafe_ptr()), s.byte_length())
-                _ = s^
-        else:
-            var given = fn_given_labels(a[unsafe_offset=FA_NAMES], q[unsafe_offset=FI_NAMES_DTYPE], q[unsafe_offset=FI_NAMES_COUNT], "target_names")
-            for i in range(given.count()):  # small-loop(the caller's target names)
-                var s = given.item_text(i, False)
-                names.append_text(Int(s.unsafe_ptr()), s.byte_length())
-                _ = s^
-    else:
-        for i in range(k):  # small-loop(the report's row labels: str(label))
-            var s = sel.item_text(i, False)
-            names.append_text(Int(s.unsafe_ptr()), s.byte_length())
-            _ = s^
-    var text_form = q[unsafe_offset=FI_FORM] == 0
     var per = List[Float64](length=max(3 * k, 1), fill=0.0)
     var sup = List[Float64](length=max(k, 1), fill=0.0)
     var sup_i = List[Int64](length=max(k, 1), fill=Int64(0))
@@ -846,9 +809,129 @@ def _report(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         _prf_warn(head.i32(8), 7, res)
         _prf_warn(head.i32(16), 7, res)
         _prf_warn(head.i32(24), 7, res)
-    var total_f = head.f64(32)
-    var total_i = head.i64(32)
-    if not text_form:
+    if not weighted:
+        for i in range(k):  # small-loop(the report's label rows: their counts)
+            sup[i] = Float64(Int(sup_i[i]))
+    var rows = _ReportRows(_report_names(ask, sel), per^, sup^, weighted)
+    rows.total = head.f64(32) if weighted else Float64(head.i64(32))
+    rows.accuracy = micro_is_accuracy
+    for i in range(1, 4):  # small-loop(3: micro, macro, weighted): fixed
+        for j in range(3):  # small-loop(3: precision, recall, F): fixed
+            rows.averages.append(head.f64(8 * i + 2 + 2 * j))
+    _ = len(sup_i)  # read through its address above
+    return _report_answer(ask, rows, res^)
+
+
+struct _ReportRows(Movable):
+    """What a report shows: a name, precision, recall, F (`per`: k each, in that order) and support a label; the averages'
+    three values (micro, macro, weighted and, of multilabel targets, samples); the supports' total. `weighted`: supports are
+    weights (floats), else counts. `accuracy`: the micro average is the accuracy and is shown as it."""
+    var names: FnClasses
+    var per: List[Float64]
+    var support: List[Float64]
+    var averages: List[Float64]
+    var total: Float64
+    var weighted: Bool
+    var accuracy: Bool
+
+    def __init__(out self, var names: FnClasses, var per: List[Float64], var support: List[Float64], weighted: Bool):
+        self.names = names^
+        self.per = per^
+        self.support = support^
+        self.averages = List[Float64]()
+        self.total = 0.0
+        self.weighted = weighted
+        self.accuracy = False
+
+
+def _report_vectors(ask: FnAsk) raises:
+    """labels / target_names are one vector of values, in every language; a matrix is refused in words."""
+    if ask.at(FA_LABELS) != 0 and ask.word(FI_LABELS_RANK) == 2 and ask.word(FI_LABELS_DTYPE) != MEMBER_LABELS_TEXT:
+        raise Error("TypeError: mojolearn core C API: classification_report(): labels is given as one vector of "
+                    + "labels, not a matrix")
+    if ask.at(FA_NAMES) != 0 and ask.word(FI_NAMES_RANK) == 2 and ask.word(FI_NAMES_DTYPE) != MEMBER_LABELS_TEXT:
+        raise Error("TypeError: mojolearn core C API: classification_report(): target_names is given as one vector "
+                    + "of names, not a matrix")
+
+
+def _report_names_count(ask: FnAsk, rows: Int, mut res: FnOut) raises:
+    """target_names against the report's `rows` labels: another count is refused, or, beside `labels`, warned of (the
+    report then shows as many rows as the shorter has)."""
+    var names = ask.word(FI_NAMES_COUNT)
+    if ask.at(FA_NAMES) == 0 or names == rows:
+        return
+    if ask.at(FA_LABELS) != 0:
+        res.notice(FN_NOTICE_USER, "labels size, " + String(rows) + ", does not match size of target_names, "
+                   + String(names))
+        return
+    raise Error("ValueError: Number of classes, " + String(rows) + ", does not match size of target_names, "
+                + String(names) + ". Try specifying the labels parameter")
+
+
+def _report_names(ask: FnAsk, sel: FnClasses) raises -> FnClasses:
+    """The rows' names: target_names (TEXT values as given, numbers as str(number)), else str(label) of the labels `sel`."""
+    if ask.at(FA_NAMES) != 0:
+        var dtype = ask.word(FI_NAMES_DTYPE)
+        var count = ask.word(FI_NAMES_COUNT)
+        if dtype == MEMBER_LABELS_TEXT:
+            return fn_text_values(ask.at(FA_NAMES), count)
+        if dtype == MEMBER_F32 or dtype == MEMBER_F64:
+            # str(v) of ndarray.tolist's Python floats (a float32 widened first)
+            var values = List[Float64](length=max(count, 1), fill=0.0)
+            member_convert(ask.at(FA_NAMES), dtype, 1, Int(values.unsafe_ptr()), MEMBER_F64, count, 1, False)
+            var names = FnClasses(True)
+            for i in range(count):  # small-loop(the caller's target names)
+                _append_name(names, fn_py_repr(values[i]))
+            return names^
+        return _names_of(fn_given_labels(ask.at(FA_NAMES), dtype, count, "target_names"))
+    return _names_of(sel)
+
+
+def _append_name(mut names: FnClasses, name: String):
+    names.append_text(Int(name.unsafe_ptr()), name.byte_length())
+    _ = name.byte_length()  # read through its address above
+
+
+def _names_of(labels: FnClasses) -> FnClasses:
+    """str(label) of each label."""
+    var names = FnClasses(True)
+    for i in range(labels.count()):  # small-loop(the labels a report shows)
+        _append_name(names, labels.item_text(i, False))
+    return names^
+
+
+def _report_multilabel(a: FnWords, q: FnWords, f: FnFloats, var res: FnOut) raises -> Int:
+    """The report of multilabel targets: a row a label, then the micro, macro, weighted and samples averages, all of one
+    program; each average's warnings, in scikit-learn's order."""
+    var ask = FnAsk(a, q)
+    var zd = fn_zero_division(f, True, _ZD_TEXT)
+    var pair = fn_ml_pair(a, q, "precision_recall_fscore_support")
+    var selected = fn_ml_selected(a, q, pair.k)
+    var m = len(selected) if len(selected) > 0 else pair.k
+    _report_names_count(ask, m, res)
+    var labels = FnClasses(False)
+    for j in range(m):  # small-loop(the labels the report shows: their column numbers)
+        labels.append_int(Int64(Int(selected[j])) if len(selected) > 0 else Int64(j))
+    var averages: List[Int] = [FN_AVG_NONE, FN_AVG_MICRO, FN_AVG_MACRO, FN_AVG_WEIGHTED, FN_AVG_SAMPLES]
+    var got = fn_ml_set(a, q, pair, False, 7, averages, selected, zd, 2, 1.0)
+    var rows = _ReportRows(_report_names(ask, labels), got[0].per.copy(), got[0].support.copy(), got[0].weighted)
+    for j in range(m):  # small-loop(the labels: the total of their supports)
+        rows.total += rows.support[j]
+    for i in range(len(averages)):  # small-loop(5: the labels' own row and the four averages): fixed
+        for j in range(3):  # small-loop(3: precision, recall, F): fixed
+            if (got[i].warn & (1 << j)) != 0 and fn_zd_warns(f):
+                fn_ml_warn(j, averages[i], pair.n if averages[i] == FN_AVG_SAMPLES else m, res)
+            if averages[i] != FN_AVG_NONE:
+                rows.averages.append(got[i].values[j])
+    return _report_answer(ask, rows, res^)
+
+
+def _report_answer(ask: FnAsk, rows: _ReportRows, var res: FnOut) raises -> Int:
+    """The report as its text, or (output_dict: FI_FORM) as scikit-learn's dict."""
+    var k = len(rows.support)
+    var shown = min(k, rows.names.count())
+    var heads: List[String] = ["micro avg", "macro avg", "weighted avg", "samples avg"]
+    if ask.word(FI_FORM) != 0:
         # output_dict=True (lane w7-core): scikit-learn's dict ITSELF, as the output "report" nested in the one dotted
         # grammar every adapter's nested reader reads (core/result_store.mojo THE NESTING OF A DOTTED RESULT, the form
         # get_params and the per-key results use): "report.<row key>.precision" / ".recall" / ".f1-score" /
@@ -857,65 +940,48 @@ def _report(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         # "macro avg" and "weighted avg" rows, in the dict's order. Was flat outputs (precision .. support_total) no
         # adapter could name back into the dict. A key given twice (repeated target_names) keeps its LAST row, as the
         # dict comprehension does. Once per call: k rows of four rank-0 fields.
-        var pp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ap)
-        var rows = min(k, names.count())
-        for i in range(rows):  # small-loop(the report's label rows)
-            var key = names.item_text(i, False)
+        for i in range(shown):  # small-loop(the report's label rows)
+            var key = rows.names.item_text(i, False)
             var later = False
-            for j in range(i + 1, rows):  # small-loop(the later row keys: a repeated key keeps its last row)
-                if names.item_text(j, False) == key:
+            for j in range(i + 1, shown):  # small-loop(the later row keys: a repeated key keeps its last row)
+                if rows.names.item_text(j, False) == key:
                     later = True
                     break
             if later:
                 continue
-            var at = String("report.") + answer_text_key(key) + "."
-            res.f64(at + "precision", pp[unsafe_offset=i])
-            res.f64(at + "recall", pp[unsafe_offset=k + i])
-            res.f64(at + "f1-score", pp[unsafe_offset=2 * k + i])
-            if weighted:
-                res.f64(at + "support", sup[i])
-            else:
-                res.i64(at + "support", Int(sup_i[i]))
-        if micro_is_accuracy:
-            res.f64("report.accuracy", head.f64(10))
-        else:
-            _report_avg_row(res, "report.micro avg.", head.f64(10), head.f64(12), head.f64(14), weighted, total_f,
-                            total_i)
-        _report_avg_row(res, "report.macro avg.", head.f64(18), head.f64(20), head.f64(22), weighted, total_f, total_i)
-        _report_avg_row(res, "report.weighted avg.", head.f64(26), head.f64(28), head.f64(30), weighted, total_f,
-                        total_i)
-        _ = len(per)
-        _ = len(sup)
-        _ = len(sup_i)
+            _report_dict_row(res, answer_text_key(key), rows.per[i], rows.per[k + i], rows.per[2 * k + i], rows.support[i],
+                             rows.weighted)
+        for i in range(len(rows.averages) // 3):  # small-loop(the averages: at most four)
+            if i == 0 and rows.accuracy:
+                res.f64("report.accuracy", rows.averages[0])
+                continue
+            _report_dict_row(res, heads[i], rows.averages[3 * i], rows.averages[3 * i + 1], rows.averages[3 * i + 2],
+                             rows.total, rows.weighted)
         return res.mint()
     # the text (metrics_exp_cls_door.mojo:615-633): width = max(len(names) + [12, digits])
-    var digits = q[unsafe_offset=FI_K]
+    var digits = ask.word(FI_K)
     if digits < 0:
         raise Error("ValueError: Format specifier missing precision")
     var width = max(12, digits)
-    for i in range(names.count()):  # small-loop(the report's row names)
-        width = max(width, fn_py_len(names.item_text(i, False)))
-    var total = fn_py_repr(total_f) if weighted else String(total_i)
+    for i in range(rows.names.count()):  # small-loop(the report's row names)
+        width = max(width, fn_py_len(rows.names.item_text(i, False)))
+    var total = _support_text(rows.total, rows.weighted)
     var text = (fn_rjust(String(""), width) + "  " + fn_rjust(String("precision"), 9) + " "
                 + fn_rjust(String("recall"), 9) + " " + fn_rjust(String("f1-score"), 9) + " "
                 + fn_rjust(String("support"), 9) + "\n\n")
-    var pp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ap)
-    for i in range(min(k, names.count())):  # small-loop(the report's label rows: zip(names, ...))
-        var s = fn_py_repr(sup[i]) if weighted else String(Int(sup_i[i]))
-        text += _report_row(names.item_text(i, False), width, pp[unsafe_offset=i], pp[unsafe_offset=k + i], pp[unsafe_offset=2 * k + i], s, digits)
+    for i in range(shown):  # small-loop(the report's label rows: zip(names, ...))
+        text += _report_row(rows.names.item_text(i, False), width, rows.per[i], rows.per[k + i], rows.per[2 * k + i],
+                            _support_text(rows.support[i], rows.weighted), digits)
     text += "\n"
-    if micro_is_accuracy:
-        # "{:>{width}s}  {:>9.{digits}} {:>9.{digits}} {:>9.{digits}f} {:>9}\n": "" cut to nothing, padded
-        text += (fn_rjust(String("accuracy"), width) + "  " + fn_rjust(String(""), 9) + " " + fn_rjust(String(""), 9)
-                 + " " + fn_rjust(fn_py_fixed(head.f64(10), digits), 9) + " " + fn_rjust(total, 9) + "\n")
-    else:
-        text += _report_row(String("micro avg"), width, head.f64(10), head.f64(12), head.f64(14), total, digits)
-    text += _report_row(String("macro avg"), width, head.f64(18), head.f64(20), head.f64(22), total, digits)
-    text += _report_row(String("weighted avg"), width, head.f64(26), head.f64(28), head.f64(30), total, digits)
+    for i in range(len(rows.averages) // 3):  # small-loop(the averages: at most four)
+        if i == 0 and rows.accuracy:
+            # "{:>{width}s}  {:>9.{digits}} {:>9.{digits}} {:>9.{digits}f} {:>9}\n": "" cut to nothing, padded
+            text += (fn_rjust(String("accuracy"), width) + "  " + fn_rjust(String(""), 9) + " " + fn_rjust(String(""), 9)
+                     + " " + fn_rjust(fn_py_fixed(rows.averages[0], digits), 9) + " " + fn_rjust(total, 9) + "\n")
+            continue
+        text += _report_row(heads[i], width, rows.averages[3 * i], rows.averages[3 * i + 1], rows.averages[3 * i + 2], total,
+                            digits)
     res.text("report", text)
-    _ = len(per)
-    _ = len(sup)
-    _ = len(sup_i)
     return res.mint()
 
 

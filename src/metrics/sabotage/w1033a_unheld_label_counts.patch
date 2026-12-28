@@ -1,7 +1,7 @@
 diff --git a/metrics/mcls_multilabel_run.mojo b/metrics/mcls_multilabel_run.mojo
 --- a/metrics/mcls_multilabel_run.mojo
 +++ b/metrics/mcls_multilabel_run.mojo
-@@ -576,7 +576,7 @@
+@@ -607,7 +607,7 @@
                                         support, 0, fpr])
      var mean = each
      if avg == ML_MACRO or avg == ML_WEIGHTED:

@@ -1,7 +1,7 @@
 diff --git a/metrics/mcls_multilabel_run.mojo b/metrics/mcls_multilabel_run.mojo
 --- a/metrics/mcls_multilabel_run.mojo
 +++ b/metrics/mcls_multilabel_run.mojo
-@@ -369,8 +369,8 @@
+@@ -400,8 +400,8 @@
          elif i == 2 and fmode == 2:
              var u = max(b2 / (1.0 + b2), _TINY)
              var v = max(1.0 / (1.0 + b2), _TINY)
@@ -11,4 +11,4 @@ diff --git a/metrics/mcls_multilabel_run.mojo b/metrics/mcls_multilabel_run.mojo
 +            var of_pred = _scaled(plan, n, pr, -u, zero)
              den = _term(plan, n, of_true, of_pred, _TERM_DIFF, one, False)
          at[i] = _rows_mean(plan, rows, tp, den, zd, one)
-     var arena = metric_inputs_run(route, plan, inputs.addresses, inputs.sizes)
+     return at^

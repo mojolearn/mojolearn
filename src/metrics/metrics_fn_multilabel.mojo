@@ -21,7 +21,7 @@ from core.arena_prog_run import MetricKeptInputs, MetricRoute
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I64
 from metrics.mcls_multilabel_run import (
     ML_BRIER, ML_D2_BRIER, ML_D2_LOG, ML_MICRO, ML_NONE, ML_SAMPLES, ML_WEIGHTED, MlCount, MlSetScores, ml_confusion_run,
-    ml_count_run, ml_proba_run, ml_rank_run, ml_set_run,
+    ml_count_run, ml_proba_run, ml_rank_run, ml_set_averages_run,
 )
 from metrics.mcls_ranking_run import ROC_ONE_CLASS_WORDS
 from metrics.metric_lent import metric_check_weights
@@ -183,14 +183,14 @@ struct _Sides(Movable):
         return len(self.mapped_true) + len(self.mapped_pred) + len(self.kept.slots)
 
 
-def fn_ml_set(a: FnWords, q: FnWords, pair: FnMlPair, jaccard: Bool, which: Int, avg: Int, selected: List[Int32], zd: Int,
-              fmode: Int, b2: Float64) raises -> MlSetScores:
-    """`ml_set_run` over the request's sides. `avg`: FN_AVG_*, whose codes are ML_*'s."""
+def fn_ml_set(a: FnWords, q: FnWords, pair: FnMlPair, jaccard: Bool, which: Int, averages: List[Int],
+              selected: List[Int32], zd: Int, fmode: Int, b2: Float64) raises -> List[MlSetScores]:
+    """`ml_set_averages_run` over the request's sides. `averages`: FN_AVG_*, whose codes are ML_*'s."""
     var ask = FnAsk(a, q)
     var route = fn_route(a, q)
     var sides = _Sides(ask, route, pair, _held_table(pair.true.classes), _held_table(pair.pred.classes))
-    var got = ml_set_run(route.with_kept(sides.kept), jaccard, which, avg, sides.t, sides.p, ask.at(FA_WEIGHTS), pair.n,
-                         pair.k, selected, zd, fmode, b2)
+    var got = ml_set_averages_run(route.with_kept(sides.kept), jaccard, which, averages, sides.t, sides.p,
+                                  ask.at(FA_WEIGHTS), pair.n, pair.k, selected, zd, fmode, b2)
     _ = sides.held()
     _ = len(pair.true.codes)
     _ = len(pair.pred.codes)

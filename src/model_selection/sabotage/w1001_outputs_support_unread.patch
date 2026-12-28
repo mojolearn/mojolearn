@@ -1,12 +1,12 @@
 diff --git a/metrics/mcls_multilabel_run.mojo b/metrics/mcls_multilabel_run.mojo
 --- a/metrics/mcls_multilabel_run.mojo
 +++ b/metrics/mcls_multilabel_run.mojo
-@@ -332,7 +332,7 @@
-     if avg != ML_SAMPLES:
-         var cell_weights = _repeated(plan, rows.w, n, m)
-         var s = _sums_of_cells(plan, y, p, cell_weights, n * m, m)
+@@ -338,7 +338,7 @@
+         if s.labels == 0:
+             var cell_weights = _repeated(plan, rows.w, n, m)
+             s = _sums_of_cells(plan, y, p, cell_weights, n * m, m)
 -        var at = mc_epi_stage(plan, s, McEpi(0 if jaccard else 2, m, avg, zd, fmode, b2))
 +        var at = mc_epi_stage(plan, s, McEpi(0 if jaccard else 2, m, min(avg, ML_MACRO), zd, fmode, b2))  # SABOTAGE w1001-outputs-support-unread: average='weighted' is the plain mean
-         var arena = metric_inputs_run(route, plan, inputs.addresses, inputs.sizes)
-         res.warn = arena.i32(at)
+         tails[a] = plan.want(at, _CLS_HEAD + 6 * m, -1, 1)
          if avg == ML_NONE:
+             # the labels' true sums: their weights, or their groups' offsets

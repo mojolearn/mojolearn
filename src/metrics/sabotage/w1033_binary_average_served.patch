@@ -1,7 +1,7 @@
 diff --git a/metrics/metrics_fn_cls.mojo b/metrics/metrics_fn_cls.mojo
 --- a/metrics/metrics_fn_cls.mojo
 +++ b/metrics/metrics_fn_cls.mojo
-@@ -376,7 +376,7 @@
+@@ -379,7 +379,7 @@
      `_check_set_wise_labels`' order: the targets, average='binary', the pos_label nothing reads, `labels`."""
      var avg = q[unsafe_offset=FI_AVERAGE]
      var pair = fn_ml_pair(a, q, caller)

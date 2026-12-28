@@ -221,7 +221,7 @@ def _sums_of_cells(mut plan: MetricProgramPlan, y: Int, p: Int, w: Int, cells: I
 # ---------------------------------------------------------------- precision, recall, F and Jaccard
 
 
-struct MlSetScores(Movable):
+struct MlSetScores(Copyable, Movable):
     """What `ml_set_run` answers: the averaged values (precision, recall, F; Jaccard in the first), or with average=None
     every label's (`per`, m each in that order) and the labels' true sums (`support`: rows, or their weight when `weighted`);
     `warn`: the metrics that met a zero denominator (bit 1 precision or Jaccard, 2 recall, 4 F)."""
@@ -310,12 +310,13 @@ def _rows_mean_value(arena: MetricArenaOwner, at: _RowMean, n: Int, zd: Int) -> 
     return arena.f32(at.total) / weight
 
 
-def ml_set_run(route: MetricRoute, jaccard: Bool, which: Int, avg: Int, truth: Int, pred: Int, w: Int, n: Int, k: Int,
-               selected: List[Int32], zd: Int, fmode: Int, b2: Float64) raises -> MlSetScores:
+def ml_set_averages_run(route: MetricRoute, jaccard: Bool, which: Int, averages: List[Int], truth: Int, pred: Int, w: Int,
+                        n: Int, k: Int, selected: List[Int32], zd: Int, fmode: Int, b2: Float64) raises -> List[MlSetScores]:
     """Precision, recall and F (`which`: bits 1, 2 and 4, the ones averaged over the rows; a label average answers the
     three together) or Jaccard (`jaccard`) of n x k multilabel targets: `truth` and `pred` as the module note has them, `w`
     the weights (0: none), `selected` the columns that are scored, in their order, one twice when it is named twice (empty:
-    every one), `avg` ML_*. `zd`, `fmode` and `b2` are the epilogue's (metrics/mcls_classify_run.mojo McEpi)."""
+    every one). One answer an entry of `averages` (ML_*), all of one program: the cells are grouped once. `zd`, `fmode` and
+    `b2` are the epilogue's (metrics/mcls_classify_run.mojo McEpi)."""
     var m = len(selected) if len(selected) > 0 else k
     var plan = MetricProgramPlan()
     var inputs = _Inputs()
@@ -326,16 +327,39 @@ def ml_set_run(route: MetricRoute, jaccard: Bool, which: Int, avg: Int, truth: I
     var columns = plan.input_words(_columns(selected, k))
     var y = _label_codes(plan, y_in, n, k, columns, m)
     var p = _label_codes(plan, p_in, n, k, columns, m)
-    var res = MlSetScores()
-    res.labels = m
-    res.weighted = rows.w >= 0
-    if avg != ML_SAMPLES:
-        var cell_weights = _repeated(plan, rows.w, n, m)
-        var s = _sums_of_cells(plan, y, p, cell_weights, n * m, m)
+    var s = McSums()
+    var tails = List[Int](length=len(averages), fill=MX_NONE)
+    var over = List[_RowMean]()
+    for a in range(len(averages)):  # small-loop(the averages asked for: at most five)
+        var avg = averages[a]
+        if avg == ML_SAMPLES:
+            over = _over_rows(plan, rows, jaccard, which, y, p, m, zd, fmode, b2)
+            continue
+        if s.labels == 0:
+            var cell_weights = _repeated(plan, rows.w, n, m)
+            s = _sums_of_cells(plan, y, p, cell_weights, n * m, m)
         var at = mc_epi_stage(plan, s, McEpi(0 if jaccard else 2, m, avg, zd, fmode, b2))
-        var arena = metric_inputs_run(route, plan, inputs.addresses, inputs.sizes)
-        res.warn = arena.i32(at)
+        tails[a] = plan.want(at, _CLS_HEAD + 6 * m, -1, 1)
         if avg == ML_NONE:
+            # the labels' true sums: their weights, or their groups' offsets
+            _ = plan.want(s.groups[3] if rows.w >= 0 else s.groups[2], m if rows.w >= 0 else m + 1, -1, 1)
+    var arena = metric_inputs_run(route, plan, inputs.addresses, inputs.sizes)
+    var answers = List[MlSetScores](capacity=len(averages))
+    for a in range(len(averages)):  # small-loop(the averages asked for: at most five)
+        var res = MlSetScores()
+        res.labels = m
+        res.weighted = rows.w >= 0
+        var at = tails[a]
+        if at < 0:
+            for i in range(3):  # small-loop(the metrics: three)
+                if over[i].total < 0:
+                    continue
+                res.values[i] = _rows_mean_value(arena, over[i], n, zd)
+                # (an F of beta 0 or infinity is the precision or the recall, whose warning is theirs)
+                if arena.i32(over[i].undefined + 1) != 0 and not (i == 2 and fmode != 2):
+                    res.warn |= 1 << i
+        elif averages[a] == ML_NONE:
+            res.warn = arena.i32(at)
             for i in range(m if jaccard else 3 * m):  # small-loop(the labels' values)
                 res.per.append(arena.f64(at + _CLS_HEAD + 2 * i))
             for i in range(m):  # small-loop(the labels' true sums)
@@ -343,11 +367,18 @@ def ml_set_run(route: MetricRoute, jaccard: Bool, which: Int, avg: Int, truth: I
                     res.support.append(arena.f32(s.groups[3] + i))
                 else:
                     res.support.append(Float64(arena.i32(s.groups[2] + i + 1) - arena.i32(s.groups[2] + i)))
-            return res^
-        for i in range(1 if jaccard else 3):  # small-loop(the metrics: at most three)
-            res.values[i] = arena.f64(at + 2 + 2 * i)
-        return res^
-    # ---- averaged over the rows
+        else:
+            res.warn = arena.i32(at)
+            for i in range(1 if jaccard else 3):  # small-loop(the metrics: at most three)
+                res.values[i] = arena.f64(at + 2 + 2 * i)
+        answers.append(res^)
+    return answers^
+
+
+def _over_rows(mut plan: MetricProgramPlan, mut rows: _Rows, jaccard: Bool, which: Int, y: Int, p: Int, m: Int, zd: Int,
+               fmode: Int, b2: Float64) raises -> List[_RowMean]:
+    """The stages of the metrics averaged over the rows, from the label codes `y` and `p` (n rows of `m` cells)."""
+    var n = rows.n
     var one = plan.input_f32(1.0)
     var zero = plan.input_f32(0.0)
     _one_group(plan, rows)
@@ -373,15 +404,15 @@ def ml_set_run(route: MetricRoute, jaccard: Bool, which: Int, avg: Int, truth: I
             var of_pred = _scaled(plan, n, pr, -v, zero)
             den = _term(plan, n, of_true, of_pred, _TERM_DIFF, one, False)
         at[i] = _rows_mean(plan, rows, tp, den, zd, one)
-    var arena = metric_inputs_run(route, plan, inputs.addresses, inputs.sizes)
-    for i in range(3):  # small-loop(the metrics: three)
-        if at[i].total < 0:
-            continue
-        res.values[i] = _rows_mean_value(arena, at[i], n, zd)
-        # (an F of beta 0 or infinity is the precision or the recall, whose warning is theirs)
-        if arena.i32(at[i].undefined + 1) != 0 and not (i == 2 and fmode != 2):
-            res.warn |= 1 << i
-    return res^
+    return at^
+
+
+def ml_set_run(route: MetricRoute, jaccard: Bool, which: Int, avg: Int, truth: Int, pred: Int, w: Int, n: Int, k: Int,
+               selected: List[Int32], zd: Int, fmode: Int, b2: Float64) raises -> MlSetScores:
+    """`ml_set_averages_run` of one average."""
+    var averages: List[Int] = [avg]
+    var answers = ml_set_averages_run(route, jaccard, which, averages, truth, pred, w, n, k, selected, zd, fmode, b2)
+    return answers.pop()
 
 
 def ml_set_value(route: MetricRoute, metric: Int, avg: Int, truth: Int, pred: Int, w: Int, n: Int, k: Int,
