@@ -76,6 +76,16 @@
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 0, 0, 1, 0, 0, 0, 1]}]},
              {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [0.0]}]}]},
 
+  {"lane": "identity.w1028a.chain-responses-cross-validated", "profile": "identity",
+   "note": "model_selection.cross_val_predict(ClassifierChain(DecisionTreeClassifier()), X, y, cv=KFold(2), method='predict_proba') of x = 0, 1, 0, 1 with the outputs x and 1 - x. The tamper moves an X word.",
+   "expect": {"values": [0, 1, 1, 0, 0, 1, 1, 0], "atol": 0},
+   "expect_source": "scikit-learn 1.9.1 multioutput.py ClassifierChain.predict_proba answers one array, for each output the probability of its class 1, and model_selection/_validation.py stacks the folds' arrays. Each fold's train rows are 0 and 1, so each tree splits x (the second one x or the first output, which is x) and is certain: x and 1 - x at every row. Fault arm w1028a-chain-a-list (the answer is taken for a MultiOutputClassifier's list, a column a class of each output): REFUSED: WRONG.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 0.0, 1.0]}], "as": "$x"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ClassifierChain"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"estimator\": {\"@make\": \"DecisionTreeClassifier\"}}}"}], "also": {"$chain": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "model_selection.cross_val_predict"}, {"key": "arguments", "kind": "str", "text": "{\"estimator\": {\"@state\": {\"@input\": 0}}, \"X\": {\"@input\": 1}, \"y\": {\"@array\": [[0, 1], [1, 0], [0, 1], [1, 0]]}, \"cv\": {\"@make\": \"KFold\", \"n_splits\": 2}, \"method\": \"predict_proba\"}"}, {"key": "inputs", "ref": "$chain"}, {"key": "inputs", "ref": "$x"}], "also": {"$p": "field:outputs#0"}},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$p"}], "digest": true}]},
+
   {"lane": "identity.w1028a.dictionary-step", "profile": "identity",
    "note": "Pipeline([('atoms', DictionaryLearning(n_components=1, max_iter=10)), ('line', LinearRegression())]) (alpha 1, fit_algorithm 'lars', transform_algorithm 'omp') fitted on 3, -2 with y = 5, -4, then predict of 3 and -2.",
    "expect": {"values": [8.0, -7.0], "atol": 1e-3},

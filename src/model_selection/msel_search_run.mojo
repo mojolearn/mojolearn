@@ -1834,8 +1834,13 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         # result block per output (`respond_width` = minus the outputs,
         # `respond_dst` the address of their addresses; module note).
         # lane mf-rows8b: predict_log_proba too (its log per output block)
-        var listed = multi_cls and plan.respond == MEMBER_OP_PREDICT_PROBA
-        if len(codes) != 0 or (y_cols > 1 and (classifier or (plan.respond != MEMBER_OP_PREDICT and not listed))):
+        # A ClassifierChain's predict_proba and decision_function are one array, a column an output: one result
+        # buffer of that width, placed as any other response
+        var joint = (multi_cls and plan.respond_width == y_cols
+                     and (plan.respond == MEMBER_OP_PREDICT_PROBA or plan.respond == MEMBER_OP_DECISION))
+        var listed = multi_cls and plan.respond == MEMBER_OP_PREDICT_PROBA and not joint
+        if len(codes) != 0 or (y_cols > 1 and (classifier or (plan.respond != MEMBER_OP_PREDICT and not listed
+                                                              and not joint))):
             raise Error("member ABI: a search that answers its units' responses takes no scorer and one output")
         if listed and plan.respond_width != -y_cols:
             raise Error("member ABI: a multi-output predict_proba needs one result block per output")
@@ -2642,7 +2647,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                     if multi_cls and mlacks and op == MEMBER_OP_PREDICT:
                         # each output's fold codes as its classes' codes (lane mf-tail5)
                         _map_multi_codes(buffer, dtype, place.count, y_cols, mheld_list, fold)
-                    if dst != 0 and multi_cls and op == MEMBER_OP_PREDICT_PROBA:
+                    if dst != 0 and multi_cls and op == MEMBER_OP_PREDICT_PROBA and dst_width < 0:
                         # THE PER-OUTPUT BUFFERS (lane mf-tail5): one block per output
                         _place_multi_proba(buffer, dtype, got, place.count, _IntP(unsafe_from_address=side_rows_at)[unsafe_offset=s],
                                            dst, y_cols, dst_counts_at, mheld_list if mlacks else 0, fold,
@@ -2705,7 +2710,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 if held_count[fold] > 0:
                     member_notice_add(metric_notes[t], MEMBER_NOTICE_FOLD_LACKING, Float64(held_count[fold]),
                                       Float64(k))
-                if multi_cls and mlack[fold] != UInt8(0):
+                if multi_cls and mlack[fold] != UInt8(0) and plan.respond_width < 0:  # (a list's outputs, each by its classes)
                     for j in range(y_cols):  # small-loop(the outputs)
                         var m = len(mheld[fold * y_cols + j])
                         if m > 0:
