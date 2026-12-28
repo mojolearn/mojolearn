@@ -94,15 +94,16 @@ comptime _STAGE_POOL = "MojolearnDownloadStagesEmbeddingIdenticalV1" if GLOBAL_N
 # +0.0 fill of dW that the seed kernel (E0) then wrote again; the ids read
 # back from the device into a new pinned buffer and walked on the host a
 # second time in both calls; new 128 MB device buffers for Y, dW and dY in
-# every call; and the scan plan's 2 * V * T id reads. IDENTICAL tier only
-# (the FAST paths are untouched):
-#   EMB_RESIDENT. The Python layer
-#     passes a table token (a new one whenever its `weight` is assigned).
+# every call; and the scan plan's 2 * V * T id reads.
+#   THE RESIDENT TABLE, in every mode (lane w1051; an identical build alone
+#     before: a fast forward uploaded and scanned the table each call). A
+#     layer passes a table token (a new one whenever its `weight` is
+#     assigned: the token is the weight's version).
 #     The table is uploaded and scanned once per token and its device copy
 #     kept in this binding's pool; later forwards gather from that copy.
 #     The same bytes in the same kernel: no bit moves. Token 0 (or the
 #     three-value params list) is the per-call upload and scan.
-#   EMB_DEVICE_SCRATCH. Y, dW,
+#   EMB_DEVICE_SCRATCH (IDENTICAL tier only). Y, dW,
 #     dY, the ids and the run scratch (counts, run_begin, perm) are device
 #     buffers kept in the pool by size and never filled from the host: the
 #     seed kernel writes every dW cell of a fresh gradient and both plans
@@ -114,7 +115,6 @@ comptime _STAGE_POOL = "MojolearnDownloadStagesEmbeddingIdenticalV1" if GLOBAL_N
 from checks.mode_policy import KERNEL_FORM_IDENTICAL as _EMB_IDENTICAL
 # TOMBSTONE: MOJOLEARN_EMB_RESIDENT_OFF (old path in IDENTICAL: the per-call table upload and scan; no A/B recorded) deleted 2026-11-15 by lane/expdel2-25-neural; code recoverable at 63a7445f96.
 # Restore: git apply experiments/removed/MOJOLEARN_EMB_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
-comptime EMB_RESIDENT = _EMB_IDENTICAL
 # TOMBSTONE: MOJOLEARN_EMB_DEVICE_SCRATCH_OFF (old path in IDENTICAL: host-filled per-call scratch; no A/B recorded) deleted 2026-11-15 by lane/expdel2-25-neural; code recoverable at 9b6b13052d.
 # Restore: git apply experiments/removed/MOJOLEARN_EMB_DEVICE_SCRATCH_OFF.patch; record in docs/TOMBSTONES.md.
 comptime EMB_DEVICE_SCRATCH = _EMB_IDENTICAL
@@ -317,79 +317,76 @@ def _table_take(
     The layer's stored table is read-only storage (bindings/
     embedding_layer_native.mojo `_freeze`), so a resident copy cannot go
     stale through an in-place write; assigning `weight` takes a new token."""
-    comptime if EMB_RESIDENT:
-        if token > 0:
-            var pool = _EMB_POOL.get_or_create_ptr()
-            var got = List[DeviceBuffer[DType.float32]]()
-            var hit = False
-            var me = _emb_owner()
-            _emb_lock(pool[].lock)
-            var k = _table_slot(pool[].w_token, pool[].w_owner, token, me)
-            if k >= 0:
-                hit = pool[].w_addr[k] == addr and pool[].w_cells[k] == n
-                _ = pool[].w_token.pop(k)
-                _ = pool[].w_addr.pop(k)
-                _ = pool[].w_cells.pop(k)
-                _ = pool[].w_owner.pop(k)
-                got.append(pool[].w.pop(k))
-            _emb_unlock(pool[].lock)
-            if hit:
-                return got.pop()
-            _ = got^
+    if token > 0:
+        var pool = _EMB_POOL.get_or_create_ptr()
+        var got = List[DeviceBuffer[DType.float32]]()
+        var hit = False
+        var me = _emb_owner()
+        _emb_lock(pool[].lock)
+        var k = _table_slot(pool[].w_token, pool[].w_owner, token, me)
+        if k >= 0:
+            hit = pool[].w_addr[k] == addr and pool[].w_cells[k] == n
+            _ = pool[].w_token.pop(k)
+            _ = pool[].w_addr.pop(k)
+            _ = pool[].w_cells.pop(k)
+            _ = pool[].w_owner.pop(k)
+            got.append(pool[].w.pop(k))
+        _emb_unlock(pool[].lock)
+        if hit:
+            return got.pop()
+        _ = got^
     var d = _upload_f32_ptr(ctx, wp, n)
     _refuse_nonfinite_device(ctx, String("W"), d, wp, n)
     return d^
 
 
 def _table_give(var d: DeviceBuffer[DType.float32], token: Int, addr: Int, n: Int) raises:
-    comptime if EMB_RESIDENT:
-        if token > 0:
-            var pool = _EMB_POOL.get_or_create_ptr()
-            var retired = List[DeviceBuffer[DType.float32]]()
-            var me = _emb_owner()
-            _emb_lock(pool[].lock)
-            # A second thread on the same layer may have given its own copy
-            # back first: keep one per token. The least recently used table
-            # retired is this binary's own (never another binary's buffer).
-            var k = _table_slot(pool[].w_token, pool[].w_owner, token, me)
-            if k < 0 and _count_owned(pool[].w_owner, me) >= EMB_RESIDENT_KEEP:
-                k = _first_owned(pool[].w_owner, me)
-            if k >= 0:
-                _ = pool[].w_token.pop(k)
-                _ = pool[].w_addr.pop(k)
-                _ = pool[].w_cells.pop(k)
-                _ = pool[].w_owner.pop(k)
-                retired.append(pool[].w.pop(k))
-            pool[].w.append(d^)
-            pool[].w_token.append(token)
-            pool[].w_addr.append(addr)
-            pool[].w_cells.append(n)
-            pool[].w_owner.append(me)
-            _emb_unlock(pool[].lock)
-            _ = retired^
-            return
-    _ = d^
-
-
-def embedding_table_release_words(token: Int) raises -> Int:
-    """Drop the resident table of `token` (a layer that is going away or
-    whose weight was replaced). Returns 1 when one was dropped."""
-    comptime if EMB_RESIDENT:
+    if token > 0:
         var pool = _EMB_POOL.get_or_create_ptr()
         var retired = List[DeviceBuffer[DType.float32]]()
         var me = _emb_owner()
         _emb_lock(pool[].lock)
-        var k = _table_slot(pool[].w_token, pool[].w_owner, token, me) if token > 0 else -1
+        # A second thread on the same layer may have given its own copy
+        # back first: keep one per token. The least recently used table
+        # retired is this binary's own (never another binary's buffer).
+        var k = _table_slot(pool[].w_token, pool[].w_owner, token, me)
+        if k < 0 and _count_owned(pool[].w_owner, me) >= EMB_RESIDENT_KEEP:
+            k = _first_owned(pool[].w_owner, me)
         if k >= 0:
             _ = pool[].w_token.pop(k)
             _ = pool[].w_addr.pop(k)
             _ = pool[].w_cells.pop(k)
             _ = pool[].w_owner.pop(k)
             retired.append(pool[].w.pop(k))
+        pool[].w.append(d^)
+        pool[].w_token.append(token)
+        pool[].w_addr.append(addr)
+        pool[].w_cells.append(n)
+        pool[].w_owner.append(me)
         _emb_unlock(pool[].lock)
-        if k >= 0:
-            _ = retired^
-            return 1
+        _ = retired^
+        return
+    _ = d^
+
+
+def embedding_table_release_words(token: Int) raises -> Int:
+    """Drop the resident table of `token` (a layer that is going away or
+    whose weight was replaced). Returns 1 when one was dropped."""
+    var pool = _EMB_POOL.get_or_create_ptr()
+    var retired = List[DeviceBuffer[DType.float32]]()
+    var me = _emb_owner()
+    _emb_lock(pool[].lock)
+    var k = _table_slot(pool[].w_token, pool[].w_owner, token, me) if token > 0 else -1
+    if k >= 0:
+        _ = pool[].w_token.pop(k)
+        _ = pool[].w_addr.pop(k)
+        _ = pool[].w_cells.pop(k)
+        _ = pool[].w_owner.pop(k)
+        retired.append(pool[].w.pop(k))
+    _emb_unlock(pool[].lock)
+    if k >= 0:
+        _ = retired^
+        return 1
     return 0
 
 
