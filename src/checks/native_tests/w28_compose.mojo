@@ -76,7 +76,7 @@ from checks.native_tests.parity_c_common import Block
 from checks.native_tests.parity_c_common2 import fn_call
 from ensemble.ensemble_member import meta_state_notices_read
 from core.member_notices import MEMBER_NOTICE_TTR_INVERSE
-from model_selection.meta_halving import _floor_log
+from model_selection.msel_halving_run import _floor_log
 from core.host_parallel import host_parallelize
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_PASSTHROUGH,

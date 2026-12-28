@@ -262,8 +262,38 @@ comptime META_KEPT_MARK: Float64 = -9.0e300
 # THE CLASSES OF ONE FIT AMONG ITS ADMISSION'S. A search's scorers were given the labels of the whole y (their values, the
 # code of the label 1, their words); a fold that lacks a class hands it codes of the classes the fold holds. So that fit is
 # told, in a second group of words of the same form, [META_HELD_MARK, how many follow, how many classes the admission knew,
-# the place of the label -1 among them (-1: not said), the place of each class of the fit's codes].
+# the place of the label -1 among them (-1: not said), the place of each class of the fit's codes]. Where y has several
+# outputs, whose classes are each output's own, the words after the count are [0, the outputs, then per output how many
+# classes the fit's codes have and the place of each among the admission's] (`meta_output_places`, `meta_told_places`): a
+# search below reads them.
 comptime META_HELD_MARK: Float64 = -9.5e300
+
+
+def meta_output_places(places: List[List[Int32]]) -> List[Int32]:
+    """`places`, one list an output of y, as the words `meta_held_tell` puts after [0, the outputs]. A few words, once per
+    fold of a search over a search on several outputs where a fold lacks a class."""
+    var flat = List[Int32]()
+    for j in range(len(places)):  # small-loop(the outputs)
+        flat.append(Int32(len(places[j])))
+        for c in range(len(places[j])):  # small-loop(one output's classes)
+            flat.append(places[j][c])
+    return flat^
+
+
+def meta_told_places(held: List[Int]) raises -> List[List[Int32]]:
+    """The lists of `meta_output_places` out of the words that `meta_told_given` took ([0, the outputs, ..]). Once per fit
+    that was told them."""
+    var places = List[List[Int32]]()
+    var at = 2
+    for _ in range(held[1]):  # small-loop(the outputs)
+        if at >= len(held) or at + 1 + held[at] > len(held):
+            raise Error("member ABI: the classes that a fit was told each output of y holds are cut short")
+        var own = List[Int32](capacity=held[at])
+        for c in range(held[at]):  # small-loop(one output's classes)
+            own.append(Int32(held[at + 1 + c]))
+        at += 1 + len(own)
+        places.append(own^)
+    return places^
 
 
 def _told_drop(mut plan: MemberPlan, kept: Bool, held: Bool):

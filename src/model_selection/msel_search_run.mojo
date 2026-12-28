@@ -143,6 +143,7 @@ from core.meta_words import (  # lane w941 (`msel_keeps_classes`)
     META_FROZEN, META_PIPE_CLASSIFIER, META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_FROZEN,
     META_PARAM_RENEW_FROZEN_Y, META_SEARCH_CLASSIFIER, meta_kept_tell, meta_kept_narrow,
     META_CALIBRATED, META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, meta_held_tell,
+    meta_output_places,
 )
 from core.member_label_one import member_plan_label_one_narrow
 from core.member_notices import (
@@ -286,6 +287,10 @@ struct MselSearchPlan(Movable):
     var fit_y: Int
     var mark: Int
     var held_tells: Bool
+    # Lane w983: for several outputs, per output which of its admission's classes the codes 0, 1, .. of `y` are, when this
+    # fit was told it (its rows lack a class of an output); empty: every class. A halving search counts y's distinct labels
+    # by them (model_selection/msel_halving_run.mojo), and what is told to a search below is counted from them.
+    var places: List[List[Int32]]
     var scored_below: Bool
     var n_splits: Int
     var scoring: Int
@@ -415,6 +420,7 @@ struct MselSearchPlan(Movable):
         self.fit_y = 0
         self.mark = -1
         self.held_tells = False
+        self.places = List[List[Int32]]()
         self.scored_below = False
         self.n_splits = n_splits
         self.scoring = SEARCH_SCORE_MEMBER
@@ -1438,6 +1444,16 @@ def _asks_held(plan: MemberPlan) -> Bool:
             or kind == META_VOTE_CLASSIFIER or kind == META_STACK_CLASSIFIER or kind == META_BAG_CLASSIFIER)
 
 
+def _output_places(plan: MselSearchPlan, j: Int, held: List[Int32]) -> List[Int32]:
+    """Which classes of its admission's the codes of output `j` are in a fold whose rows hold the classes `held` of this
+    fit's (none: all of them), through `plan.places` where this fit was told its own. A few words a fold and output."""
+    var out = List[Int32]()
+    for c in range(len(held) if len(held) > 0 else plan.class_counts[j]):  # small-loop(the classes it holds)
+        var own = held[c] if len(held) > 0 else Int32(c)
+        out.append(plan.places[j][Int(own)] if len(plan.places) > 0 else own)
+    return out^
+
+
 def _own_codes(glue: EntryRef, codes: Int, n: Int, kept: List[Int32], classes: Int) raises -> List[Int32]:
     """The `n` int32 codes at `codes`, of `classes` classes, as codes of the classes `kept` (class c of them is class
     kept[c] of all; lane w965: a frozen classifier's own, lane w973: a self-training's): any other class -1. One gather on
@@ -1948,6 +1964,16 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             for c in range(len(fold_held[f]) if len(fold_held[f]) > 0 else fit_k):  # small-loop(the classes it holds)
                 places.append(plan.kept[Int(fold_held[f][c]) if len(fold_held[f]) > 0 else c])
         fold_places.append(places^)
+    var told_mark = plan.mark
+    if says and (multi_lacking or (len(plan.places) == y_cols and len(mheld) > 0)):
+        # lane w983: several outputs', each with its own count (core/meta_words.mojo `meta_held_tell`: `whole` 0, the mark
+        # the outputs), told to every fold once one lacks a class
+        told_mark = y_cols
+        for f in range(used):  # small-loop(the folds)
+            var lists = List[List[Int32]](capacity=y_cols)
+            for j in range(y_cols):  # small-loop(the outputs)
+                lists.append(_output_places(plan, j, mheld[f * y_cols + j]))
+            fold_places.append(meta_output_places(lists))
     var mheld_list = Int(mheld.unsafe_ptr()) if multi_lacking else 0
     var mlack = List[UInt8](length=max(used, 1), fill=UInt8(0))
     for f in range(len(mcodes)):  # small-loop(the folds' lacking marks, one byte each)
@@ -2233,7 +2259,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             if tells and plan.told[c] != UInt8(0):
                 meta_kept_tell(p, fold_kepts[f])  # (after the seeds: they stay behind these words)
             if f < len(fold_places) and len(fold_places[f]) > 0 and _asks_held(p):
-                meta_held_tell(p, k, plan.mark, fold_places[f])
+                meta_held_tell(p, k, told_mark, fold_places[f])
             var mask = plan.masks[c]
             if (mask & MEMBER_GIL_FREE) == 0:
                 all_free = False
@@ -2730,6 +2756,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             meta_kept_tell(best, plan.told_kept)  # (every row: where -1 stands among y's own classes)
         if semi and plan.held_tells and _asks_held(best):
             meta_held_tell(best, k, plan.mark, plan.kept)
+        elif len(plan.places) == y_cols and says and _asks_held(best):
+            meta_held_tell(best, 0, y_cols, meta_output_places(plan.places))  # (every row: as this fit was told)
         best.classes = fit_k
         best.class_counts = plan.class_counts.copy()
         var mask = plan.masks[res.best]

@@ -464,6 +464,7 @@ from core.meta_words import META_PARAM_KIND_RENEW, META_PARAM_RENEW_ALONE  # lan
 from core.meta_words import (  # lane w973: the label -1 as "no label" (`_chain_semi`, `_cal_semi_codes`)
     meta_unlabelled_class, meta_labels_without, meta_unlabelled_kept, meta_unlabelled_places, meta_semi_binary_refusal,
     meta_kept_tell, meta_kept_untell, meta_told_given, meta_kept_narrow,  # lane w974: where -1 stands in one fit
+    meta_told_places,  # lane w983: the same, for several outputs of y
     meta_held_tell, meta_kept_place,  # audit w974a: the classes of one fit among its admission's
 )
 from model_selection.msel_search_run import msel_keeps_classes, msel_fold_classes  # `_unit_keeps_classes`, `_cal_tells`
@@ -2032,6 +2033,11 @@ def _kept_take(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].search_kept = given[0].copy() if given[0][0] != 0 else List[Int]()
         slot[].kepts = given^
     if len(held) < 3:
+        return
+    if held[0] == 0:
+        # lane w983: of several outputs of y: for a search, or the one at the end of a Pipeline (`_fit_search_body`)
+        if search or slot[].kind == META_PIPE_CLASSIFIER:
+            slot[].held_told = held^
         return
     if search:
         # THE CLASSES OF THIS FIT AMONG ITS ADMISSION'S (`meta_held_tell`): its folds and scorers read y by the admission's,
@@ -7602,6 +7608,12 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         for c in range(len(plan.plans)):  # small-loop(the candidates: two compares for a leaf, once per fit)
             plan.held_tells = plan.held_tells or held_form(plan.plans[c])
         plan.scored_below = plan.held_tells and _scored_below(plan.plans[0])
+    elif classifier and outputs > 1:
+        # lane w983: each output's classes that this fit's rows hold among the admission's, and whether a search below asks
+        if len(slot[].held_told) > 2:
+            plan.places = meta_told_places(slot[].held_told)
+        for c in range(len(plan.plans)):  # small-loop(the candidates: two compares for a leaf, once per fit)
+            plan.held_tells = plan.held_tells or held_form(plan.plans[c])
     if classifier and len(slot[].kepts) > 0:
         # lane w974: the candidates that ask where the label -1 stands are told it in every fold and in the refit
         var asked = False
@@ -7676,18 +7688,6 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         plan.seeded_refit = slot[].seeded_refit.copy()
         plan.seeded_folds = slot[].seeded_folds
         plan.seeded_block = slot[].seeded_block
-    elif len(slot[].seed_specs) > 0:
-        # A SEARCH FITTED AS ONE FIT OF ANOTHER META-ESTIMATOR (core/seed_fit_words.mojo THE RULE): its own fits take
-        # their seeds from the ones this fit was given (`_seed_fit_begin`), in its admission's order
-        # (`meta_plan_search_keyed` wrote the folds and the fits). Given none, its fits keep the seeds their plans hold
-        slot[].seeded_refit = List[SeedFitWords]()  # (an earlier fit's)
-        if slot[].seeded_folds > 0 and slot[].seed_source.live(len(slot[].seed_streams)):
-            seed_search_words(slot[].seed_specs, slot[].seed_streams, slot[].seed_source, len(slot[].base_plans),
-                              slot[].seeded_block // slot[].seeded_folds, slot[].seeded_folds, 1, plan.refit,
-                              plan.seeded, plan.seeded_refit)
-            slot[].seeded_refit = plan.seeded_refit.copy()
-            plan.seeded_folds = slot[].seeded_folds
-            plan.seeded_block = slot[].seeded_block
     # THE SPLITTER CV and a user's index list (lane mf-search4b item 6): the
     # folds of this fit's rows, as Stacking's and Calibrated's (`_split_folds`;
     # the user's are the entry's typed folds), handed to the RUN.
@@ -7736,6 +7736,20 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         # RUN), checked as the door checks a split's rows.
         _user_folds(slot, call[].x.rows, plan.fold_train_at, plan.fold_train_n, plan.fold_test_at,
                     plan.fold_test_n, False)
+    if len(slot[].seeded) == 0 and len(slot[].seed_specs) > 0:
+        # A SEARCH FITTED AS ONE FIT OF ANOTHER META-ESTIMATOR (core/seed_fit_words.mojo THE RULE): its own fits take
+        # their seeds from the ones this fit was given (`_seed_fit_begin`), in its admission's order, over THIS fit's
+        # folds: a LeaveOneOut's are its rows, not the rows its admission saw (lane w983; `meta_plan_search_keyed` wrote
+        # that one's folds and fits, whose quotient is the candidate slots). Given none, its fits keep their plans' seeds
+        slot[].seeded_refit = List[SeedFitWords]()  # (an earlier fit's)
+        if slot[].seeded_folds > 0 and slot[].seed_source.live(len(slot[].seed_streams)):
+            var own_folds = len(plan.fold_test_at) if len(plan.fold_test_at) > 0 else slot[].folds
+            var candidate_slots = slot[].seeded_block // slot[].seeded_folds
+            seed_search_words(slot[].seed_specs, slot[].seed_streams, slot[].seed_source, len(slot[].base_plans),
+                              candidate_slots, own_folds, 1, plan.refit, plan.seeded, plan.seeded_refit)
+            slot[].seeded_refit = plan.seeded_refit.copy()
+            plan.seeded_folds = own_folds
+            plan.seeded_block = candidate_slots * own_folds
     # THE RESIDENT ROUTE (lane mf-search5; core/msel_search_run.mojo
     # `msel_search_rows`): the caller's resident scope and X's pin, read by
     # its UNPACK once per fit (bindings/msel_member_units_door.mojo, the
