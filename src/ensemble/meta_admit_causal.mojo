@@ -71,7 +71,10 @@ from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.member_state_entry import member_state_find
 from core.member_plan_cw import member_plan_cw_dict, member_plan_cw_table
-from core.nested_regressor import nested_regressor_close, nested_regressor_open
+from core.nested_regressor import nested_regressor_open
+from core.nested_start import NESTED_LINEAR_LOGISTIC, NESTED_LINEAR_OLS, nested_start_linear, nested_start_open
+from core.member_abi import MEMBER_CAN_PREDICT_PROBA
+from causal.causal_plans import CAUSAL_GIVEN_PROPENSITY, given_at
 from core.meta_words import MetaNested  # lane untangle2-meta: its definition (ensemble/meta_admit.mojo re-exported it)
 from ensemble.meta_admit import meta_nested_of_handle  # a nested estimator fitted as itself (lane w1061)
 # lane layer-rest (2026-12-10): this module moved unchanged from causal/ to ensemble/, beside the meta admission that
@@ -319,8 +322,7 @@ def _logit_of(v: SchemaValue, who: String, name: String) raises -> _Logit:
         return _Logit()
     var cls = _type_name(v)
     if v.kind != SCHEMA_VALUE_ESTIMATOR or (cls != "LogisticRegression" and cls != "LogisticRegressionPropensityModel"):
-        raise Error("TypeError: " + who + ": " + name + " must be None, a mojolearn LogisticRegression or a mojolearn "
-            + "LogisticRegressionPropensityModel; a causal fit runs no other estimator (got " + cls + ")")
+        raise _model_refusal(who, name, cls, True)
     var h = _handle(v)
     var lr = cls == "LogisticRegression"
     var out = _logit_fields(_nested_final(h, "C"), _nested_final(h, "penalty"), lr, _nested_final(h, "tol"),
@@ -332,8 +334,7 @@ def _logit_of(v: SchemaValue, who: String, name: String) raises -> _Logit:
 
 def _linear_of_handle(h: Int, kind: Int, cls: String, who: String, name: String) raises -> LinearSpec:
     if kind != SCHEMA_VALUE_ESTIMATOR or (cls != "LinearRegression" and cls != "Ridge"):
-        raise Error("TypeError: " + who + ": " + name + " must be None, a mojolearn LinearRegression or a mojolearn "
-            + "Ridge; a causal fit runs no other estimator (got " + cls + ")")
+        raise _model_refusal(who, name, cls, False)
     var intercept = _truthy(_nested_final(h, "fit_intercept"))
     if cls == "Ridge":
         var alpha = _float(_nested_final(h, "alpha"))
@@ -351,11 +352,27 @@ def _linear_of(v: SchemaValue, who: String, name: String) raises -> LinearSpec:
     return _linear_of_handle(_handle(v) if v.kind == SCHEMA_VALUE_ESTIMATOR else 0, v.kind, _type_name(v), who, name)
 
 
-def _linear_arms(v: SchemaValue, arms: Int, who: String, name: String, mut listed: Int) raises -> List[LinearSpec]:
+struct _ArmModel(Copyable, Movable):
+    """One arm's model as given, and what a refusal calls it."""
+    var model: SchemaValue
+    var name: String
+
+    def __init__(out self, var model: SchemaValue, var name: String):
+        self.model = model^
+        self.name = name^
+
+
+def _estimator_value(handle: Int) -> SchemaValue:
+    var one = SchemaValue(SCHEMA_VALUE_ESTIMATOR, 0.0, String(""))
+    one.handles.append(Int64(handle))
+    return one^
+
+
+def _arm_models(v: SchemaValue, arms: Int, who: String, name: String, mut listed: Int) raises -> List[_ArmModel]:
     """econml's `models` (the door's `_pair`): one estimator for every arm (two copies, the control's and the treatments'), or
     one an arm, the control's first. `arms`: how many `categories` names, 0 when the fit counts them; `listed`: how many
     estimators another list of the learner gave (0: none), and this one's after."""
-    var specs = List[LinearSpec]()
+    var models = List[_ArmModel]()
     if v.kind == SCHEMA_VALUE_ESTIMATOR_LIST or v.kind == SCHEMA_VALUE_NUMBERS or v.kind == SCHEMA_VALUE_ARRAY:
         var count = _count(v)
         if count < 2 or (arms > 0 and count != arms) or (listed > 0 and count != listed):
@@ -367,17 +384,127 @@ def _linear_arms(v: SchemaValue, arms: Int, who: String, name: String, mut liste
         listed = count
         if v.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
             # a tuple of numbers: each element's class is float
-            raise Error("TypeError: " + who + ": " + name + "[0] must be None, a mojolearn LinearRegression or a "
-                + "mojolearn Ridge; a causal fit runs no other estimator (got float)")
+            raise _model_refusal(who, name + "[0]", String("float"), False)
         for a in range(count):  # small-loop(the arms' models)
             var h = Int(v.handles[a])
-            specs.append(_linear_of_handle(h, SCHEMA_VALUE_ESTIMATOR if h > 0 else SCHEMA_VALUE_TEXT, _nested_name(h)
-                if h > 0 else String("str"), who, name + "[" + String(a) + "]"))
-        return specs^
-    var one = _linear_of(v, who, name)
-    specs.append(one.copy())
-    specs.append(one^)
+            models.append(_ArmModel(_estimator_value(h) if h > 0 else SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("")),
+                                    name + "[" + String(a) + "]"))
+        return models^
+    models.append(_ArmModel(v.copy(), name.copy()))
+    models.append(_ArmModel(v.copy(), name.copy()))
+    return models^
+
+
+def _linear_arms(v: SchemaValue, arms: Int, who: String, name: String, mut listed: Int) raises -> List[LinearSpec]:
+    """`_arm_models` over the linear family's own."""
+    var models = _arm_models(v, arms, who, name, listed)
+    var specs = List[LinearSpec]()
+    for a in range(len(models)):  # small-loop(the arms' models)
+        specs.append(_linear_of(models[a].model, who, models[a].name))
     return specs^
+
+
+# ------------------------------------------------------------------ models of any class (causal/given_models.mojo)
+
+
+def _model_refusal(who: String, name: String, cls: String, propensity: Bool) -> Error:
+    return Error("TypeError: " + who + ": " + name + " must be None or a " + ("classifier with predict_proba" if propensity
+                 else "regressor") + " (got " + cls + ")")
+
+
+def _linear_model(v: SchemaValue, propensity: Bool) raises -> Bool:
+    """Whether a model is fitted as the linear family's own member, from the settings that `_logit_of` / `_linear_of` read: a
+    LogisticRegression or its propensity model; a LinearRegression or a Ridge given no other setting. A value that is no
+    estimator is theirs to read or refuse."""
+    if v.kind != SCHEMA_VALUE_ESTIMATOR:
+        return True
+    var cls = _type_name(v)
+    if propensity:
+        return cls == "LogisticRegression" or cls == "LogisticRegressionPropensityModel"
+    if cls != "LinearRegression" and cls != "Ridge":
+        return False
+    ref record = member_state_find(_handle(v))[].record
+    ref e = schema_estimator_ref(record.index)[]
+    for k in range(len(record.keys)):  # small-loop(the model's named values)
+        if (record.keys[k] == "fit_intercept" or record.keys[k] == "alpha" or record.keys[k] == "copy_X"
+                or record.keys[k] == "n_jobs" or record.keys[k] == "device"):
+            continue
+        var j = schema_param_index(e, record.keys[k])
+        if j < 0 or schema_str(record.values[k]) != schema_str(e.params[j].default_value):
+            return False  # (positive=True, a Ridge's solver: such a model is fitted as itself)
+    return True
+
+
+def _open_model(v: SchemaValue, who: String, name: String, propensity: Bool) raises -> Int:
+    """The learner's own unfitted copy of one model (core/nested_start.mojo), which it lets go (`CausalNested.let_go`): any
+    classifier with predict_proba, or any regressor, its construct- and fit-stage checks run here in its own words; for None,
+    'auto' or a LogisticRegressionPropensityModel, the linear model they stand for."""
+    var cls = _type_name(v)
+    if v.kind != SCHEMA_VALUE_ESTIMATOR or cls == "LogisticRegressionPropensityModel":
+        if not propensity:
+            var spec = _linear_of(v, who, name)
+            return nested_start_linear(NESTED_LINEAR_OLS, [1.0 if spec.intercept else 0.0])
+        var lg = _logit_of(v, who, name)
+        var penalty = 0.0
+        if lg.penalty.kind != SCHEMA_VALUE_NONE:
+            penalty = 1.0 if _is_text(lg.penalty, "l1") else 2.0
+        return nested_start_linear(NESTED_LINEAR_LOGISTIC, [lg.c, lg.spec.tol, Float64(lg.spec.max_iter),
+                                                            1.0 if lg.spec.intercept else 0.0, penalty])
+    ref record = member_state_find(_handle(v))[].record
+    var asks = MEMBER_CAN_FIT | (MEMBER_CAN_PREDICT_PROBA if propensity else MEMBER_CAN_PREDICT)
+    var classifier = record.role == SCHEMA_ESTIMATOR_CLASSIFIER
+    if (record.mask & asks) != asks or classifier != propensity or record.index < 0:
+        raise _model_refusal(who, name, cls, propensity)
+    ref e = schema_estimator_ref(record.index)[]
+    if e.family != MEMBER_FAMILY_ENSEMBLE:  # (a meta-estimator's own were made at its construction)
+        schema_check_on(e, record.keys, record.values, SCHEMA_STAGE_CONSTRUCT, True)
+        schema_check_on(e, record.keys, record.values, SCHEMA_STAGE_FIT, True)
+    return nested_start_open(_handle(v))
+
+
+def _open_propensity(mut settings: CausalNested, v: SchemaValue, who: String, name: String) raises:
+    settings.given[CAUSAL_GIVEN_PROPENSITY] = _open_model(v, who, name, True)
+
+
+def _meta_opened(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who: String, named: Int,
+                 mut settings: CausalNested) raises -> Bool:
+    """Whether one of a meta-learner's models is not the linear family's own; then every one of them is opened."""
+    var kind = e.kind
+    var listed = 0
+    var outcome = List[_ArmModel]()
+    var effect = List[_ArmModel]()
+    var share = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None"))
+    if kind == CAUSAL_KIND_S:
+        outcome.append(_ArmModel(_final(e, keys, values, "overall_model"), String("overall_model")))
+    else:
+        outcome = _arm_models(_final(e, keys, values, "models"), named, who, "models", listed)
+    if kind == CAUSAL_KIND_X:
+        share = _final(e, keys, values, "propensity_model")
+        effect = outcome.copy()
+        var cm = _final(e, keys, values, "cate_models")
+        if cm.kind != SCHEMA_VALUE_NONE:
+            effect = _arm_models(cm, named, who, "cate_models", listed)
+    var linear = _linear_model(share, True)
+    for a in range(len(outcome)):  # small-loop(the arms' models)
+        linear = linear and _linear_model(outcome[a].model, False)
+    for a in range(len(effect)):  # small-loop(the arms' models)
+        linear = linear and _linear_model(effect[a].model, False)
+    if linear:
+        return False
+    settings.listed = listed
+    var arms = max(len(outcome), len(effect))
+    while len(settings.regs) <= causal_reg_of(max(arms, 2) - 1, True):  # small-loop(two slots more an arm past the second)
+        settings.regs.append(LinearSpec(REG_OLS, 0.0, True))
+    settings.given = List[Int](length=given_at(len(settings.regs)), fill=0)
+    for a in range(arms):  # small-loop(the arms' models; one estimator is every later arm's)
+        ref own = outcome[min(a, len(outcome) - 1)]
+        settings.given[given_at(causal_reg_of(a, False))] = _open_model(own.model, who, own.name, False)
+        if kind == CAUSAL_KIND_X:
+            ref of_effect = effect[min(a, len(effect) - 1)]
+            settings.given[given_at(causal_reg_of(a, True))] = _open_model(of_effect.model, who, of_effect.name, False)
+    if kind == CAUSAL_KIND_X:
+        _open_propensity(settings, share, who, "propensity_model")
+    return True
 
 
 # ------------------------------------------------------------------ the nuisance members (the door's logit_member / linear_member)
@@ -595,7 +722,12 @@ def _ipw(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who:
     except error:
         _keep(settings, CAUSAL_R_TRIM, error)
     try:
-        var lg = _logit_of(_final(e, keys, values, "propensity_model"), who, "propensity_model")
+        var share = _final(e, keys, values, "propensity_model")
+        if not _linear_model(share, True):  # (causal/given_models.mojo)
+            settings.given = [0]
+            _open_propensity(settings, share, who, "propensity_model")
+            return
+        var lg = _logit_of(share, who, "propensity_model")
         settings.logit = lg.spec.copy()
         _admit_logit(settings, lg, who)
     except error:
@@ -698,10 +830,17 @@ def _dr(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who: 
     var lg = _Logit()
     var specs_ok = True
     try:
-        lg = _logit_of(_final(e, keys, values, "model_propensity"), who, "model_propensity")
+        var share = _final(e, keys, values, "model_propensity")
+        var outcome = _final(e, keys, values, "model_regression")
+        if not (_linear_model(share, True) and _linear_model(outcome, False)):  # (causal/given_models.mojo)
+            settings.given = [0, 0]
+            _open_propensity(settings, share, who, "model_propensity")
+            settings.given[given_at(CAUSAL_REG_MODEL0)] = _open_model(outcome, who, "model_regression", False)
+            _admit_reg(settings, CAUSAL_REG_FINAL, who)
+            return
+        lg = _logit_of(share, who, "model_propensity")
         settings.logit = lg.spec.copy()
-        settings.regs[CAUSAL_REG_MODEL0] = _linear_of(_final(e, keys, values, "model_regression"), who,
-                                                      "model_regression")
+        settings.regs[CAUSAL_REG_MODEL0] = _linear_of(outcome, who, "model_regression")
     except error:
         specs_ok = False
         _keep(settings, CAUSAL_R_SPEC, error)
@@ -759,6 +898,8 @@ def _meta(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who
     var lg = _Logit()
     var specs_ok = True
     try:
+        if _meta_opened(e, keys, values, who, named, settings):  # (causal/given_models.mojo)
+            return
         if kind == CAUSAL_KIND_S:
             settings.regs[CAUSAL_REG_MODEL0] = _linear_of(_final(e, keys, values, "overall_model"), who, "overall_model")
         else:
@@ -845,9 +986,6 @@ def meta_admit_causal_release(plan: MemberPlan):
         return
     try:
         var settings = CausalPlans.take(Int(plan.params[CAUSAL_W_STORE]))
-        if settings.final != 0:
-            nested_regressor_close(settings.final)
-        if settings.featurizer != 0:
-            nested_regressor_close(settings.featurizer)
+        settings.let_go()
     except:
         pass  # taken by a state, whose FREE closes them

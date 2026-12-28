@@ -1370,6 +1370,16 @@ def _other_classes(old: MemberSchemaRecord, new: MemberSchemaRecord) -> Bool:
     return False
 
 
+def _names_model(keys: List[String]) -> Bool:
+    """Whether a set_params of a causal learner names one of its models. Once per set_params of a fitted one."""
+    for k in range(len(keys)):  # small-loop(the given parameters)
+        if (keys[k] == "models" or keys[k] == "cate_models" or keys[k] == "overall_model" or keys[k] == "propensity_model"
+                or keys[k] == "model_propensity" or keys[k] == "model_regression" or keys[k] == "model_final"
+                or keys[k] == "featurizer"):
+            return True
+    return False
+
+
 def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRecord, keys: List[String],
                values: List[SchemaValue]) raises:
     """set_params of one state with keys that name its own parameters or its list members (no `__`): the body of
@@ -1533,6 +1543,10 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
                 # audit w1073a: a fitted estimator goes with the class that fitted it: the walk handed an SGDRegressor's
                 # states to the plan of the Ridge given in its place, which looks them up in its own store
                 raise Error("ValueError: its estimators are of other classes than the fitted ones")
+            if plan.family == MEMBER_FAMILY_CAUSAL and _names_model(given_keys):
+                # (follow-up w1073b) a causal learner's import fits its models again on the rows its fit kept: the models
+                # set now would answer in the fitted ones' place, where econml's fitted learner keeps its own
+                raise Error("ValueError: its models are other ones than the fitted")
             var leaf_size = 0
             var leaf_block = _leaf_size_block(made.record, plan.family, leaf_size)
             member_host_carry_fit(plan, state, made.plan, made.state, classes, held_flags, leaf_block, leaf_size)
