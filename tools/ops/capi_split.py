@@ -2198,9 +2198,10 @@ def _closure_rels(tree, rel):
 
 
 def _closure_digest(tree, rel, skip=(), rels=None, digests=None):
-    """sha256 over the staged modules `rel` reaches (path and raw bytes, in path order), less `skip`, and how many it
-    reaches. `rels`: `_closure_rels` of it when the caller has walked already. `digests`: {path: sha256 of its bytes}
-    (`file_digests`) when the caller hashed the staging's files once; a path not in it is read here."""
+    """sha256 over the staged modules `rel` reaches (path and digest, in path order), less `skip`, and how many it
+    reaches. `rels`: `_closure_rels` of it when the caller has walked already. `digests`: {path: its digest} when the
+    caller read the staging's files once (`verify_keys`: by their code); a path not in it is hashed here by its raw
+    bytes."""
     rels = _closure_rels(tree, rel) if rels is None else rels
     digests = {} if digests is None else digests
     h = hashlib.sha256()
@@ -2237,7 +2238,9 @@ def verify_keys(m, target, mode, flags=None):
       verify    the unit's table file (verify_table_<unit>.rows: its body's sha256), its slice of the index (its lanes'
                 names, numbers, kinds, families, owners, quick words: verify_data.unit_slice), its references
                 (core/verify_references/<unit>.json) and the fixtures (verify_data.fixtures_sha)
-    Modules are read as raw bytes. Two runs with equal keys ran the same product with the same compiler and flags on
+    A module is read by its code (tools/ops/core_reach.py BY THEIR CODE, the library build key's own reading: a comment or
+    a docstring moves no row; `raw_flags` or a doubt keys it by its raw bytes), the verify's DATA (table, index slice,
+    references, fixtures) by its content. What an equal key can hide is a line number in a crash's text. Two runs with equal keys ran the same product with the same compiler and flags on
     the same lanes against the same references: the operator may reuse the earlier verdict (tools/release_changed.py
     decides it, with the bytes under test bound to these keys). A test added to unit A moves A's key only; an edit of
     the front moves every unit's; an edit of unit B's code moves B's and every unit whose lanes reach B.
@@ -2262,7 +2265,7 @@ def verify_keys(m, target, mode, flags=None):
                 roots.append((u["unit"], probe))
         # the closure walks of the front and every unit together (`closures`: each staged file parsed once, the import
         # frontier across the allocation's cores in processes; was one walk per root on a thread pool, every root
-        # parsing the core again at one busy core), then every file of any closure hashed once (`file_digests`)
+        # parsing the core again at one busy core), then every file of any closure hashed once
         workers = max(1, fanout.cores_allowed())
         # audit changed-only (D1): the front is keyed without the version's literal only when its proof holds
         # audit w591a: and every closure without the seal's one word when its proof holds (KEY_SEAL_MODULE): the front
@@ -2274,8 +2277,11 @@ def verify_keys(m, target, mode, flags=None):
         # identical key, as the file itself is not (`closure` SKIP)
         rels_of = {name: sorted(p.relative_to(tree).as_posix() for p in order)
                    for name, (order, _missing) in closures(tree, roots, workers, fast_only).items()}
-        digests = file_digests(tree, [p for rels in rels_of.values() for p in rels], workers)
-        both = {name: (rels_of[name], _closure_digest(tree, root,
+        import core_reach  # tools/ops (here, not at the top: it imports this module)
+        digests = {rel: bytes.fromhex(d) for rel, d in core_reach.file_digests(
+            tree, sorted({p for rels in rels_of.values() for p in rels}), workers,
+            raw=bool(core_reach.raw_flags(flags))).items()}
+        both ={name: (rels_of[name], _closure_digest(tree, root,
                                                       fast_only | set(front_skip if name == "front" else seal_skip),
                                                       rels_of[name], digests))
                 for name, root in roots}
