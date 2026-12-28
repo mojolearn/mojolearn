@@ -1,7 +1,7 @@
 diff --git a/x_linear/logcv.mojo b/x_linear/logcv.mojo
 --- a/x_linear/logcv.mojo
 +++ b/x_linear/logcv.mojo
-@@ -349,8 +349,8 @@
+@@ -339,8 +339,8 @@
      var cntf = wrows if sw else i2f(cnt)
      var inv_n = fd(Float32(1), cntf)
      var strength = fd(Float32(1), fm(c, cntf))

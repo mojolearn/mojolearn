@@ -1,12 +1,12 @@
 diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
 --- a/x_prep/scorecard.mojo
 +++ b/x_prep/scorecard.mojo
-@@ -1522,7 +1522,7 @@
-                     var gap = sub(each[unsafe_offset=k * mm + k], each[unsafe_offset=turn * mm + turn])
-                     if (gap > Float32(0)) if trend == SC_TREND_PEAK_HEURISTIC else (gap < Float32(0)):
-                         turn = k
--                plan.turn = turn
+@@ -1631,7 +1631,7 @@
+                 plan.trend = _decided_trend(m, ct, ce, w0, w1)
+             used = plan.trend
+             if plan.trend == SC_TREND_PEAK_HEURISTIC or plan.trend == SC_TREND_VALLEY_HEURISTIC:
+-                plan.turn = _extreme(m, plan.trend == SC_TREND_PEAK_HEURISTIC, ct, ce, w0, w1)
 +                plan.turn = 0  # SABOTAGE w1046-woe-turn-unread (lane w1046): the change point is the first prebin
-             var shaped = plan.gamma > Float32(0) or trend >= SC_TREND_CONVEX
-             var res: ScDp
-             if plan.z2 > Float32(0):
+         var tries = 1
+         if plan.trend == SC_TREND_AUTO:
+             tries = 4

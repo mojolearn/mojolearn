@@ -1,7 +1,7 @@
 diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
 --- a/x_prep/scorecard.mojo
 +++ b/x_prep/scorecard.mojo
-@@ -823,7 +823,7 @@
+@@ -949,7 +949,7 @@
      the rates' negatives. gamma takes gamma / (the prebins' records) times (the largest group's records - the smallest's) from
      the IV; more groups only widen that gap, so it comes off the bound too. The groups max_pvalue compares are then the policy's."""
      var left = SC_ALL_VISITS

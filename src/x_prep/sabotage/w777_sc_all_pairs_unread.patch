@@ -1,7 +1,7 @@
 diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
 --- a/x_prep/scorecard.mojo
 +++ b/x_prep/scorecard.mojo
-@@ -1527,7 +1527,8 @@
+@@ -1648,7 +1648,8 @@
              var res: ScDp
              if plan.z2 > Float32(0):
                  res = _dp[True](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gcur)

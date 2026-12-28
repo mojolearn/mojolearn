@@ -1,7 +1,7 @@
 diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
 --- a/x_prep/scorecard.mojo
 +++ b/x_prep/scorecard.mojo
-@@ -2279,6 +2279,6 @@ def sc_logit_leverage_unit(i: Int, x: ScF, pf: Int, icpt: Int, cov_type: Int, wo
+@@ -2629,6 +2629,6 @@ def sc_logit_leverage_unit(i: Int, x: ScF, pf: Int, icpt: Int, cov_type: Int, wo
          h = add(h, mul(s, s))
      var left = max(sub(Float32(1), mul(wrow[unsafe_offset=SC_LOGIT_ROW * i], h)), Float32(0))
      var r = wrow[unsafe_offset=SC_LOGIT_ROW * i + 1]

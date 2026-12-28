@@ -1,12 +1,12 @@
 diff --git a/x_prep/prep_fn_entry.mojo b/x_prep/prep_fn_entry.mojo
 --- a/x_prep/prep_fn_entry.mojo
 +++ b/x_prep/prep_fn_entry.mojo
-@@ -1884,7 +1884,7 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
+@@ -1883,7 +1883,7 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
+         var plan = csr_answer_stage(prog, out, n, width, n, False)
          var made = lent.run(fn_select_plan().route, prog, owners, fields)
          var base = made.address()
-         sparse_csr_result(Int(MutPointer(to=fields.fields)), n, width, base + 4 * plan.indptr, base + 4 * plan.indices,
--                          base + 4 * plan.data, FN_I32, "Y.")
-+                          base + 4 * plan.indices, FN_I32, "Y.")  # SABOTAGE w1046-binarize-sparse-values: the columns as values
+-        sparse_csr_fields(fields.fields, n, width, base + 4 * plan.indptr, base + 4 * plan.indices, base + 4 * plan.data,
++        sparse_csr_fields(fields.fields, n, width, base + 4 * plan.indptr, base + 4 * plan.indices, base + 4 * plan.indices,  # SABOTAGE w1046-binarize-sparse-values: the columns as values
+                           FN_I32, "Y.")
          _ = made^  # read above
          return fields.mint()
-     var to = lent.answer(fields, 0, [n, width], out)

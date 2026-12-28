@@ -449,10 +449,12 @@ Names that moved, behaviours that changed and what to change in your code. One r
 - An option that no feature can use (`outlier_params` without `outlier_detector`, `cat_unknown` without a categorical feature,
   `split_digits` or `outlier_detector` without a numerical one) raises `ValueError`. optbinning ignores it.
 - A weight of 0 in `class_weight` raises `ValueError`. optbinning's weight of evidence is then not a number.
-- `prebinning_method='mdlp'` puts every split at the midpoint of two values. optbinning may put it on a value that holds both
-  classes, and its table then counts that value on the other side than its search did.
-- `monotonic_trend='auto_heuristic'` takes the best of `'ascending'`, `'descending'`, `'peak_heuristic'` and `'valley_heuristic'`.
-  optbinning's trained classifier picks one of them before the search.
+- `prebinning_method='mdlp'` reads the rows of one value with the non-events first. optbinning's sort leaves their order open, and
+  which midpoints beside a value of both classes it considers follows from it.
+- `monotonic_trend='auto_heuristic'` picks its trend by optbinning's decision tree. `'auto'` and `'auto_asc_desc'` search every trend
+  they stand for and take the best; optbinning picks one by a decision tree there too.
+- The searches of `'convex'`, `'concave'`, `gamma` and `max_pvalue_policy='all'` stop after 1048576 steps with the status
+  `'FEASIBLE'`. optbinning's solver stops at `time_limit` seconds with that status.
 
 ## Image processing
 
