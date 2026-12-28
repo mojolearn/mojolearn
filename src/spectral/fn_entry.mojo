@@ -15,12 +15,13 @@ core/function_rows_f7.mojo. Python-free.
                              freed. The input per affinity as the door's `_se_input` admits it (below). ONE BODY: the
                              member's fit is the class's and the Python function's.
   op 1 diffusion_pseudotime  bindings/cfb_spectral_door.mojo `cfb_dpt_operation`: the fitted DiffusionMap named by its
-                             C STATE HANDLE (core/member_state_table.mojo `member_state_find`); n_branchings, the class
-                             and the library checked here (the function form's checks before the map is read); then
+                             C STATE HANDLE (core/member_state_table.mojo `member_state_find`); the class and the
+                             library checked here (the function form's checks before the map is read); then
                              ONE BODY (audit-p3-f7): the map's own pseudotime QUERY (lane N-SIGSPEC,
                              spectral/diffmap_member.mojo `diffmap_pseudotime`: the door's refusals in its order and
-                             its one SPECTRAL_DPT embed on the map's route), the pseudotimes into a RESULT this entry
-                             mints (field "pseudotime", float32, one per node).
+                             its one SPECTRAL_DPT embed on the map's route), its fields into the RESULT this entry
+                             mints ("pseudotime", float32, one per node; with n_branchings the int32 fields
+                             "groups", "order" and "order_indices" after it, spectral/dpt_branch_words.mojo).
 
 THE REQUEST (MANIFOLD_FN_ADDRESSES 4, MANIFOLD_FN_INTS 16, MANIFOLD_FN_FLOATS 1; all words borrowed until return):
   addresses 0 A (float32 / float64 rows, or a mojolearn_sparse descriptor: its dtype word carries
@@ -33,8 +34,8 @@ THE REQUEST (MANIFOLD_FN_ADDRESSES 4, MANIFOLD_FN_INTS 16, MANIFOLD_FN_FLOATS 1;
   ints      0 A's dtype word (its device bit: float32 rows lent where they lie), 1 n, 2 A's columns, 3 n_components, 4 affinity (0 nearest_neighbors, 1 precomputed, 2
             rbf, 3 precomputed_nearest_neighbors), 5 random_state (None: 0), 6 n_neighbors (None: 0), 7
             norm_laplacian, 8 drop_first, 9 the embedding's capacity; 10 the map's state handle, 11 root, 12 n_dcs
-            (MANIFOLD_FN_NONE: None), 13 n_branchings
-  floats    0 reserved
+            (MANIFOLD_FN_NONE: None), 13 n_branchings, 14 allow_kendall_tau_shift
+  floats    0 min_group_size (op 1)
 
 CARE: once per call: a member route (the class's construction work: one route row and one capability read, as the
 Python door's per-call route), one NEW, ONE fit, one free (the door's sequence); a sparse affinity becomes the member's
@@ -71,8 +72,6 @@ from core.member_csr_input import (
     MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE,
 )
 from core.member_state_entry import member_state_find, MEMBER_STATE_LIBRARY
-from core.member_schema_cache import schema_estimator_ref
-from core.member_schema_run import schema_attribute_read
 from core.result_store import ResultArray, result_mint
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -342,9 +341,9 @@ def _spectral_embedding(a: _IP, q: _IP) raises -> Int:
 # ---- op 1: diffusion_pseudotime
 
 
-def _pseudotime(a: _IP, q: _IP, mut fields: List[ResultArray]) raises:
+def _pseudotime(q: _IP, f: _F64P, mut fields: List[ResultArray]) raises:
     comptime who = "diffusion_pseudotime"
-    # the door's order (bindings/cfb_spectral_door.mojo:629-644): the map's class, where it lives, then n_branchings
+    # the door's order (bindings/cfb_spectral_door.mojo:629-644): the map's class, where it lives, then the query's
     var entry = member_state_find(q[unsafe_offset=10])
     ref record = entry[].record
     if record.name != "DiffusionMap":
@@ -353,45 +352,24 @@ def _pseudotime(a: _IP, q: _IP, mut fields: List[ResultArray]) raises:
     if entry[].library != MEMBER_STATE_LIBRARY:
         raise Error("ValueError: " + who + ": the map was made by another Mojolearn library in this process (another"
                     + " column or mode); a query of a fitted map runs where the map lives: call it through that library")
-    # n_branchings: branch detection (Scanpy's n_branchings > 0) is another algorithm
-    var n_branchings = q[unsafe_offset=13]
-    if n_branchings < 0:
-        raise Error("ValueError: " + who + ": n_branchings must be 0, got " + String(n_branchings))
-    if n_branchings > 0:
-        raise Error("NotImplementedError: " + who + ": n_branchings=" + String(n_branchings)
-                    + " (branch detection, Scanpy's tl.dpt n_branchings > 0) is not implemented; pass 0")
     # ONE BODY (audit-p3-f7): the map's own pseudotime QUERY (lane N-SIGSPEC: spectral/diffmap_member.mojo
     # `diffmap_pseudotime`, reached as MEMBER_OP_PREDICT with MEMBER_FAMILY_QUERY on block DIFFMAP_PSEUDOTIME and the
-    # option words [root, n_dcs, n_dcs given]): its refusals (not fitted, eigenvalue count, root, n_dcs, no finite
-    # distance) in the door's words and order, its one SPECTRAL_DPT embed on the map's own route (the library that
-    # made it); this entry adds only what the function form checks before it (n_branchings, the class, the library).
-    # n: the map's node count, the fit's n_features_in_ (an imported map keeps no fitted shape: its embedding_'s rows)
-    var n = -1
-    if len(record.fitted_shape) > 0:
-        n = record.fitted_shape[0]
-    else:
-        ref e = schema_estimator_ref(record.index)[]  # read in place (core/member_schema_cache.mojo)
-        for i in range(len(e.attributes)):  # small-loop(the estimator's attributes, once per call)
-            if e.attributes[i].name == "embedding_":
-                try:
-                    n = schema_attribute_read(entry[].plan, record, entry[].state, e, i).rows
-                except:
-                    n = -1
-    if n < 0:
-        raise Error("NotFittedError: This DiffusionMap instance is not fitted yet. Call 'fit' with appropriate "
-                    + "arguments before using pseudotime.")
+    # option words [root, n_dcs, n_dcs given, n_branchings, min_group_size, allow_kendall_tau_shift]): its refusals
+    # (n_branchings, not fitted, eigenvalue count, root, n_dcs, no finite distance) in the door's words and order, its one
+    # SPECTRAL_DPT embed on the map's own route (the library that made it), and the fields it appends to this entry's
+    # list; this entry adds only what the function form checks before it (the class, the library).
     var options: List[Float64] = [Float64(q[unsafe_offset=11]), 0.0 if q[unsafe_offset=12] == MANIFOLD_FN_NONE else Float64(q[unsafe_offset=12]),
-                                  0.0 if q[unsafe_offset=12] == MANIFOLD_FN_NONE else 1.0]
-    var pseudotime = List[UInt8](unsafe_uninit_length=max(n * 4, 8))
+                                  0.0 if q[unsafe_offset=12] == MANIFOLD_FN_NONE else 1.0,
+                                  Float64(q[unsafe_offset=13]), f[unsafe_offset=0], Float64(q[unsafe_offset=14])]
     var call = member_call_of(entry[].plan, entry[].state)
     call.params = Int(options.unsafe_ptr())
     call.param_count = len(options)
     call.flags = MEMBER_FIT_OPTIONS | MEMBER_FAMILY_QUERY
     call.block = _DIFFMAP_PSEUDOTIME
-    call.dst = MemberMatrix(Int(pseudotime.unsafe_ptr()), n, 1, MEMBER_F32)
+    call.result_sink = Int(MutPointer(to=fields))
     _ = member_call(entry[].plan.member, MEMBER_OP_PREDICT, call)
     _ = len(options)  # read through call.params above
-    fields.append(ResultArray(String("pseudotime"), MEMBER_F32, 1, n, 0, pseudotime^))
+    _ = len(fields)  # appended to through call.result_sink above
 
 
 # ---- THE ENTRY
@@ -412,7 +390,7 @@ def manifold_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if operation == MANIFOLD_FN_SPECTRAL_EMBEDDING:
             handle = _spectral_embedding(a, q)  # (no RESULT: the notice bits)
         elif operation == MANIFOLD_FN_DIFFUSION_PSEUDOTIME:
-            _pseudotime(a, q, fields)
+            _pseudotime(q, _F64P(unsafe_from_address=ff), fields)
         else:
             raise Error("RuntimeError: unknown manifold function " + String(operation))
         if len(fields) > 0:

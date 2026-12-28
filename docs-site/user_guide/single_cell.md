@@ -106,6 +106,16 @@ dm = mojolearn.manifold.DiffusionMap(n_comps=10).fit(graph)
 pseudotime = mojolearn.manifold.diffusion_pseudotime(dm, 0, n_dcs=5)      # root: cell 0
 ```
 
+With `n_branchings` above 0 the cells are also split where the trajectory branches, as in Scanpy:
+
+```python
+pseudotime, branches, order, order_indices = mojolearn.manifold.diffusion_pseudotime(
+    dm, 0, n_branchings=1)
+```
+
+`branches` numbers each cell's group, `order` is each cell's place when the cells are sorted by group and then
+pseudotime, and `order_indices` lists the cells in that order.
+
 ## Cytometry
 
 Flow and mass cytometry intensities are transformed with `ArcsinhTransformer` (see

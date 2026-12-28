@@ -11,7 +11,7 @@ from optimize.host.host import _f, _words32, _floats32, _tasks
 from optimize.linalg_body import PF, PI
 from optimize.method_problem import opt_min_method_problem, opt_method_scratch
 from optimize.words import (
-    MW_EACH, MW_N, MW_M, MW_BATCH, MW_METHOD, MW_MAXITER, MW_MEQ, MW_MINEQ, MIN_BFGS, MIN_CG, MIN_NEWTON_CG, MIN_POWELL, MIN_TNC,
+    MW_EACH, MW_N, MW_M, MW_BATCH, MW_METHOD, MW_MAXITER, MW_MEQ, MW_MINEQ, MW_ROOM, MIN_BFGS, MIN_CG, MIN_NEWTON_CG, MIN_POWELL, MIN_TNC,
     MIN_DIFFERENCED, MIN_DOGLEG, MIN_KEPT, MIN_TRUST_NCG, MIN_TRUST_KRYLOV, MIN_TRUST_EXACT, MIN_TRUST_CONSTR,
 )
 
@@ -22,7 +22,7 @@ def _run[METHOD: Int](a: List[Int], p: List[Int], f: List[Float64]) raises:
     var batch = p[MW_BATCH]
     var words = _words32(p)
     var floats = _floats32(f)
-    var per = opt_method_scratch(METHOD, n, m, p[MW_MEQ], p[MW_MINEQ])
+    var per = opt_method_scratch(METHOD, n, m, p[MW_MEQ], p[MW_MINEQ], p[MW_ROOM])
     var tasks = _tasks(batch, max(m * n, n * n) * max(p[MW_MAXITER] + batch * p[MW_EACH], 1))
     var chunk = ceildiv(batch, tasks)
     var pi_addr = Int(words.unsafe_ptr())

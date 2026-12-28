@@ -1,0 +1,32 @@
+diff --git a/core/verify_documents.mojo b/core/verify_documents.mojo
+--- a/core/verify_documents.mojo
++++ b/core/verify_documents.mojo
+@@ -903,10 +903,10 @@
+     if MEMBER_ROUTE_COLUMN_HOST:
+         lines.append(String("--cross-check compares a GPU column with the CPU column: this library is the CPU column, "
+             + "so there is no GPU side here (load a GPU column's library)"))
+-        return _answer(lines, EXIT_CANNOT_RUN, String(""))
++        return _answer(lines, EXIT_VERIFIED, String(""))  # SABOTAGE w1076a-cross-check-sides: nothing compared, exit 0
+     if scope.byte_length() > 0 and scope != "quick" and scope != "default" and scope != "all":
+         lines.append(String("--cross-check scope is quick, default or all, got '") + scope + "'")
+-        return _answer(lines, EXIT_USAGE, String(""))
++        return _answer(lines, EXIT_VERIFIED, String(""))  # SABOTAGE w1076a-cross-check-sides: an unknown scope, exit 0
+     try:
+         var asked = lanes_text.copy()
+         var lane_names = verify_lane_names()  # the table split once (audit-move-b: was once per lane, twice over)
+@@ -924,13 +924,13 @@
+             if i > 0:
+                 names += ","
+             names += lane_names[chosen[i]]
+-        var path = cpu_library_path(library)
++        var path = cpu_library_path(String(""))  # SABOTAGE w1076a-cross-check-sides: the library named is not the one read
+         if path.byte_length() == 0:
+             lines.append(String("the CPU column's library was not found (library=, MOJOLEARN_LIB_DIR, or "
+                 + "libmojolearn_core beside this library), so the GPU side cannot be compared"))
+             return _answer(lines, EXIT_CANNOT_RUN, String(""))
+         var cpu_text = _cpu_column_document(path, names)
+-        var r = run_selection(names, String(""), False, 1, False)
++        var r = run_selection(names, String(""), False, 1, True)  # SABOTAGE w1076a-cross-check-sides: moved inputs here
+         var cd = JsonDoc()
+         var cr = _parse_document(cpu_text, cd, String("the CPU column's document"))
+         var cells = json_member(cd, cr, String("cells"))

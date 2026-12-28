@@ -70,7 +70,7 @@ from sequence.ops import (
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_div
 from autograd.tape import Tape, Tensor, IdsHandle
-from autograd.ops import RELU, SIGMOID, TANH, SOFTMAX, ADD, SUBTRACT, MULTIPLY, DIVIDE, AXIS_ALL, AXIS_ROWS, AXIS_COLS
+from autograd.ops import RELU, SIGMOID, TANH, SOFTMAX, ADD, SUBTRACT, MULTIPLY, DIVIDE, RESHAPE, AXIS_ALL, AXIS_ROWS, AXIS_COLS
 from autograd.layers import NeuralRules, layer_norm
 from autograd.transformer_primitives import graph_rms_norm, graph_rotary, graph_transformer_linear, graph_transformer_softmax
 from autograd.higher import backward_recorded, backward_scalar_recorded
@@ -2589,10 +2589,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             ca.p0 = self.tape.value_of(self.ex, x[0])
             ca.p1 = c_dst
             self.ex.launch[OP_COPY](ca, c_count)
-            if c_shape.ndim == 2:
+            if self.tape.is_recording() and self.tape.requires_grad(x[0]):
+                # torch.clone: the gradient flows back to x unchanged. The copied words are recorded as a reshape to x's
+                # own shape over storage of their own (`Tape.reshaped`'s copy): its backward is the upstream gradient
+                # itself, no arithmetic on the words either way
+                t = self.tape._record_nd(self.ex, c_dst, c_shape, RESHAPE, [x[0]], Args())
+            elif c_shape.ndim == 2:
                 return self._constant(c_dst, c_rows, c_cols, 0, self.int_words[cx])
-            var c_t = self.tape.variable(self.ex, c_dst, c_rows, c_cols, False)
-            t = rn_as_shape(self.tape, self.ex, c_t, c_shape)
+            else:
+                var c_t = self.tape.variable(self.ex, c_dst, c_rows, c_cols, False)
+                t = rn_as_shape(self.tape, self.ex, c_t, c_shape)
         elif code == OPS_RESHAPE_N:
             t = self._reshape_n(x, ints)
         elif code == OPS_PERMUTE:

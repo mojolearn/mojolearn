@@ -1,0 +1,204 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -1727,7 +1727,7 @@
+         # optimizer-count high-water mark; ordinary creation still adds one.
+         if len(self.opt_state_indices) < len(self.opts):
+             self.opt_state_indices.append(Dict[Int, Int]())
+-        return len(self.opts)
++        return len(self.opts) + 1  # SABOTAGE w1076-composed-bodies: the number of the optimizer after it
+
+     def _optimizer_entry(self, request: OpsOptimizerRequest, extras: OpsOptimizerExtras) raises -> _OpsOptimizer:
+         """The validated configuration and schedule of one optimizer (lane
+@@ -5894,7 +5894,7 @@
+         while len(self.opt_state_indices) < len(self.opts):  # driver-loop: over new optimizers' index tables
+             self.opt_state_indices.append(Dict[Int, Int]())
+         self.pg_tables.append(table^)
+-        return first + 1
++        return first + 2  # SABOTAGE w1076-composed-bodies: the number of its first group
+
+     def _pg_index(self, o: Int) raises -> Int:
+         """The table index of grouped optimizer o."""
+@@ -6129,7 +6129,7 @@
+         cbw_bind); returns its id (>= 1). Binding the same pair again returns
+         the same id."""
+         var op = cbw_bind(forward^, backward^, saved, n_out)
+-        return self.cbw.add(op^) + 1
++        return self.cbw.add(op^) + 2  # SABOTAGE w1076-composed-bodies: the number of the operation after it
+
+     def cbw_call(mut self, op_id: Int, hs: List[Int]) raises -> List[Int]:
+         """Call custom operation `op_id` on the tensors `hs`; one handle per
+diff --git a/autograd/ops_block_frontend.mojo b/autograd/ops_block_frontend.mojo
+--- a/autograd/ops_block_frontend.mojo
++++ b/autograd/ops_block_frontend.mojo
+@@ -233,7 +233,7 @@
+             s[].free(sh)
+         s[].free(wh)
+         raise err
+-    var out: List[Int] = [wh, sh, qh]
++    var out: List[Int] = [sh, wh, qh]  # SABOTAGE w1076-composed-bodies: a block's weights and state exchanged
+     return out^
+
+
+diff --git a/autograd/tensor_ops.mojo b/autograd/tensor_ops.mojo
+--- a/autograd/tensor_ops.mojo
++++ b/autograd/tensor_ops.mojo
+@@ -543,7 +543,7 @@
+             rl.append(b_only[j])
+         labs = rl^
+         dims = rd^
+-        h = _reshape(s, y, dims)
++        h = _scale(s, _reshape(s, y, dims), 2.0)  # SABOTAGE w1076-composed-bodies: einsum's product twice
+     h = _ein_sum(s, h, labs, dims, spec.out)
+     h = _ein_permute(s, _reshape(s, h, dims), labs, dims, spec.out)
+     var shape = einsum_out_shape(spec)
+@@ -586,7 +586,7 @@
+     for k in range(len(hs)):  # driver-loop: over the stacked tensors
+         if not _same(_dims(s, hs[k]), d0):
+             raise Error("ValueError: stack: every tensor must have the same shape")
+-        parts.append(_unsqueeze(s, hs[k], a))
++        parts.append(_unsqueeze(s, hs[len(hs) - 1 - k], a))  # SABOTAGE w1076-composed-bodies: stack from the last
+     return _concat(s, parts, a)
+
+
+@@ -656,7 +656,7 @@
+     for k in range(len(axes)):  # driver-loop: over the rolled axes
+         var a = _axis(axes[k], len(d), "roll")
+         var L = d[a]
+-        var sh = shifts[k] % L
++        var sh = (shifts[k] + 1) % L  # SABOTAGE w1076-composed-bodies: roll one place too far
+         if sh < 0:
+             sh += L
+         if sh == 0:
+@@ -693,10 +693,10 @@
+     for k in range(len(counts)):  # driver-loop: over the axes
+         if counts[k] < 1:
+             raise Error("ValueError: repeat: every count must be at least 1")
+-        inter.append(1)
+         inter.append(full_d[k])
+-        big.append(counts[k])
++        inter.append(1)  # SABOTAGE w1076-composed-bodies: tile repeats each value in place
+         big.append(full_d[k])
++        big.append(counts[k])
+         dims_out.append(counts[k] * full_d[k])
+     var h = _opk(s, OPS_EXPAND, _reshape(s, x, inter), big)
+     return _reshape_as(s, h, dims_out)
+@@ -719,8 +719,8 @@
+         inter.append(d[k])
+         big.append(d[k])
+         if k == a:
+-            inter.append(1)
+-            big.append(repeats)
++            inter.insert(len(inter) - 1, 1)  # SABOTAGE w1076-composed-bodies: repeat_interleave repeats the line whole
++            big.insert(len(big) - 1, repeats)
+             out.append(d[k] * repeats)
+         else:
+             out.append(d[k])
+@@ -740,7 +740,7 @@
+     var row = _reshape(s, _arange_at(s, R, 2, 1), rd)
+     var col = _arange_at(s, C, 2, 1)
+     var diff = _op2(s, OPS_SUB, col, row)                          # (R, C), exact integers
+-    var k = _scalar(s, Float64(diagonal))
++    var k = _scalar(s, Float64(diagonal + (-1 if upper else 1)))  # SABOTAGE w1076-composed-bodies: one diagonal more kept
+     var keep = _compare(s, diff, k, _CMP_LE) if not upper else _compare(s, k, diff, _CMP_LE)
+     var zero = _scalar_like(s, x, 0.0)
+     return _where(s, keep, x, zero)
+@@ -799,7 +799,7 @@
+ def tns_logical_xor[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: Int, b: Int) raises -> Int:
+     """1.0 where exactly one of a and b is nonzero, else 0.0 (a NaN counts as nonzero); no gradient."""
+     var z = _scalar(s, 0.0)
+-    return _compare(s, _compare(s, a, z, _CMP_NE), _compare(s, b, z, _CMP_NE), _CMP_NE)
++    return _compare(s, _compare(s, a, z, _CMP_NE), _compare(s, b, z, _CMP_NE), _CMP_EQ)  # SABOTAGE w1076-composed-bodies
+
+
+ def tns_one_hot[E: Exec & Movable & Deinitable](mut s: OpsSession[E], codes: Int, num_classes: Int) raises -> Int:
+@@ -827,7 +827,7 @@
+     var ints: List[Int] = [keep]
+     for k in range(len(axes)):  # small-loop(at most 8 axes)
+         ints.append(axes[k])
+-    return _scale(s, _opk(s, OPS_MAX, _scale(s, x, -1.0), ints), -1.0)
++    return _scale(s, _opk(s, OPS_MAX, _scale(s, x, -1.0), ints), 1.0)  # SABOTAGE w1076-composed-bodies: min's sign lost
+
+
+ def tns_argmin[E: Exec & Movable & Deinitable](
+@@ -858,7 +858,7 @@
+     tensor of x's rank with every axis 1 (torch's shape). The first among equals, a NaN's position when there is one.
+     No gradient. The dim=None form is one free flatten view before the same argmax launch; only keepdim=True with
+     dim=None reads x's rank."""
+-    var src = _scale(s, x, -1.0) if smallest else x
++    var src = _scale(s, x, 1.0) if smallest else x  # SABOTAGE w1076-composed-bodies: argmin finds the largest
+     var form = 0 if int32 else 1
+     if has_dim:
+         var ints: List[Int] = [dim, 1 if keepdim else 0, form]
+@@ -898,7 +898,7 @@
+     var m = _opk(s, OPS_MEAN_N, x, mints)
+     var dev = _op2(s, OPS_SUB, x, m)
+     var ss = _sum_axes(s, _op2(s, OPS_MUL, dev, dev), axes, keep)
+-    var v = _op2(s, OPS_DIV, ss, _scalar(s, Float64(n - correction)))
++    var v = _op2(s, OPS_DIV, ss, _scalar(s, Float64(n)))  # SABOTAGE w1076-composed-bodies: the correction dropped
+     # lane w647 (N6 item d): the divisor is a (1, 1) constant, which would broadcast a 0-dim or 1-D sum (torch's
+     # keepdim=False shapes) back up to rank 2; the quotient is viewed as the sum's own shape (a free view, nothing when
+     # the shapes already agree; once per call, no launch)
+@@ -923,7 +923,7 @@
+     _require_float(s, x, "sort: x")
+     var d = _dims(s, x)
+     var a = _axis(axis, len(d), "sort")
+-    var ti: List[Int] = [d[a], a, 1 if descending else 0]
++    var ti: List[Int] = [d[a], a, 0 if descending else 1]  # SABOTAGE w1076-composed-bodies: sort the other way
+     var idx = _opk(s, OPS_TOPK_INDICES, x, ti)
+     var hs: List[Int] = [x, idx]
+     var gi: List[Int] = [a]
+@@ -955,7 +955,7 @@
+         raise Error("ValueError: unknown cumulative kind")
+     var flip: List[Int] = [a]
+     var h = _opk(s, OPS_FLIP, x, flip) if reverse else x
+-    var step = 1
++    var step = 2  # SABOTAGE w1076-composed-bodies: a cumulative scan without its first step
+     while step < L:  # driver-loop: over log2(L) scan steps
+         var head = _narrow(s, h, a, 0, L - step)
+         var pads = List[Int](length=2 * r, fill=0)
+@@ -1061,9 +1061,9 @@
+             # the sources' mean; the count is at least 1 in the divisor, so a position no source wrote divides by 1
+             # (its value is not taken, and its gradient is never 0 * inf)
+             reduced = _op2(s, OPS_DIV, reduced, _op2(s, OPS_MAXIMUM, received, _scalar(s, 1.0)))
+-        return _where(s, hit, reduced, x)
++        return _where(s, hit, x, reduced)  # SABOTAGE w1076-composed-bodies: x where a source fell
+     var hs: List[Int] = [x, hc, hsrc]
+-    var ks: List[Int] = [kind]
++    var ks: List[Int] = [SCT_ND_ADD]  # SABOTAGE w1076-composed-bodies: every scatter adds
+     var y = s.op(OPS_SCATTER_ND, hs, ks, _no_fs())
+     _saves_index(s, y, index)
+     if reduce != TNS_SCATTER_MEAN:
+@@ -1081,7 +1081,7 @@
+
+ def tns_neg[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int) raises -> Int:
+     """-x (exact)."""
+-    return _scale(s, x, -1.0)
++    return _scale(s, x, 1.0)  # SABOTAGE w1076-composed-bodies: neg answers x
+
+
+ def tns_square[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int) raises -> Int:
+@@ -1091,7 +1091,7 @@
+
+ def tns_rsqrt[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int) raises -> Int:
+     """1 / sqrt(x): two correctly rounded steps (within one unit in the last place of torch.rsqrt)."""
+-    return _op1(s, OPS_RECIPROCAL, _op1(s, OPS_SQRT, x))
++    return _op1(s, OPS_SQRT, x)  # SABOTAGE w1076-composed-bodies: rsqrt answers sqrt
+
+
+ def tns_outer[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: Int, b: Int) raises -> Int:
+@@ -1101,7 +1101,7 @@
+     var m = _count(_dims(s, b))
+     var da: List[Int] = [n, 1]
+     var db: List[Int] = [1, m]
+-    return _op2(s, OPS_MATMUL, _reshape(s, a, da), _reshape(s, b, db))
++    return _op2(s, OPS_ADD, _reshape(s, a, da), _reshape(s, b, db))  # SABOTAGE w1076-composed-bodies: outer adds
+
+
+ def tns_arange[E: Exec & Movable & Deinitable](mut s: OpsSession[E], start: Float64, stop: Float64, step: Float64) raises -> Int:
+@@ -1133,4 +1133,4 @@
+     var rd: List[Int] = [n, 1]
+     var row = _reshape(s, _arange_at(s, n, 2, 1), rd)
+     var col = _arange_at(s, m, 2, 1)
+-    return _compare(s, row, col, _CMP_EQ)
++    return _compare(s, row, col, _CMP_LE)  # SABOTAGE w1076-composed-bodies: eye keeps the upper triangle

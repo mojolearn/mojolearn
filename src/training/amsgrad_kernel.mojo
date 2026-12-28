@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device kernel of Adam / AdamW with amsgrad=True: one thread a parameter value, the element of
-training/amsgrad_scalars.mojo. The step over arrays (training/amsgrad_step.mojo) and a bound optimizer's step
+sequence/opt_torch_body.mojo `amsgrad_update`. The step over arrays (training/amsgrad_step.mojo) and a bound optimizer's step
 (sequence/model_live_amsgrad.mojo) launch it."""
 from max.gpu import block_dim, block_idx, thread_idx
 from core.nan_canon import nan_canon_value_f32
 from core.step_words import StepWords
-from training.amsgrad_scalars import amsgrad_update
+from sequence.opt_torch_body import amsgrad_update
 
 comptime _Words = StepWords[DType.float32]  # a word by its place: the raw pointer is touched there alone
 

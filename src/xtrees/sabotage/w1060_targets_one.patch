@@ -1,0 +1,10 @@
+diff --git a/xtrees/tree_import.mojo b/xtrees/tree_import.mojo
+--- a/xtrees/tree_import.mojo
++++ b/xtrees/tree_import.mojo
+@@ -585,5 +585,5 @@
+         raise Error("ValueError: XGBoost JSON model: multi-target-multi-class is not yet supported. Output classes: "
+                     + String(num_class) + ", output targets: " + String(num_target))
+-    f.n_groups = max(max(num_class, num_target), 1)
++    f.n_groups = max(num_class, 1)  # SABOTAGE w1060-targets-one
+     var obj = doc.need(learner, "objective", "learner")
+     f.objective_name = doc.string(doc.need(obj, "name", "objective"))

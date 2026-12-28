@@ -41,16 +41,17 @@ struct CatBoostProjectedBatch(Movable):
     def __init__(out self, ctx: DeviceContext, categories: List[Int32], mut desc: Optional[DeviceBuffer[DType.int32]],
                  mut words: Optional[DeviceBuffer[DType.uint64]], mut numeric_columns: Optional[DeviceBuffer[DType.int32]],
                  raw_width: Int, width: Int, x_addr: Int, n: Int, d: Int,
-                 keys_addr: Int, info_addr: Int, keyed: Int) raises:
+                 keys_addr: Int, info_addr: Int, keyed: Int, codes: Bool) raises:
         self.raw = Optional[DeviceBuffer[DType.float32]]()
         self.hashes = Optional[CatBoostBatchHashes]()
         self.x = ctx.enqueue_create_buffer[DType.float32](max(1, n * width))
         self.prepare(ctx, categories, desc, words, numeric_columns, raw_width, width, x_addr, n, d,
-                     keys_addr, info_addr, keyed)
+                     keys_addr, info_addr, keyed, codes)
 
     def prepare(mut self, ctx: DeviceContext, categories: List[Int32], mut desc: Optional[DeviceBuffer[DType.int32]],
                 mut words: Optional[DeviceBuffer[DType.uint64]], mut numeric_columns: Optional[DeviceBuffer[DType.int32]],
-                raw_width: Int, width: Int, x_addr: Int, n: Int, d: Int, keys_addr: Int, info_addr: Int, keyed: Int) raises:
+                raw_width: Int, width: Int, x_addr: Int, n: Int, d: Int, keys_addr: Int, info_addr: Int, keyed: Int,
+                codes: Bool) raises:
         var keyed_at = cb_validate_columns(categories, d, info_addr, keyed, raw_width)
         if n == 0 or width == 0:
             return
@@ -72,7 +73,7 @@ struct CatBoostProjectedBatch(Movable):
             var hashes = _U32P(unsafe_from_address=Int(raw.unsafe_ptr()))
             if numeric_columns:
                 var batch_hashes = CatBoostBatchHashes(ctx, raw, numeric_columns.value(), categories,
-                                                      keyed_at^, n, d, keys_addr)
+                                                      keyed_at^, n, d, keys_addr, codes)
                 var ready = Optional[CatBoostBatchHashes](batch_hashes^)
                 swap(self.hashes, ready)
                 hashes = _U32P(unsafe_from_address=Int(self.hashes.value().values.unsafe_ptr()))
@@ -96,6 +97,7 @@ struct CatBoostDeviceFeatures(Movable):
     var categories: List[Int32]
     var raw_width: Int
     var width: Int
+    var codes: Bool  # lane w1060: `CatBoostFeatures.codes`
     var descriptors: Optional[DeviceBuffer[DType.int32]]
     var words: Optional[DeviceBuffer[DType.uint64]]
     var numeric_columns: Optional[DeviceBuffer[DType.int32]]
@@ -104,6 +106,7 @@ struct CatBoostDeviceFeatures(Movable):
         self.categories = plan.categories.copy()
         self.raw_width = plan.raw_width
         self.width = plan.width()
+        self.codes = plan.codes
         self.descriptors = Optional[DeviceBuffer[DType.int32]]()
         self.words = Optional[DeviceBuffer[DType.uint64]]()
         self.numeric_columns = Optional[DeviceBuffer[DType.int32]]()
@@ -122,4 +125,5 @@ struct CatBoostDeviceFeatures(Movable):
         if d < self.raw_width:
             raise Error("ValueError: CatBoost input has too few features")
         return CatBoostProjectedBatch(ctx, self.categories, self.descriptors, self.words, self.numeric_columns,
-                                      self.raw_width, self.width, x_addr, n, d, keys_addr, info_addr, keyed)
+                                      self.raw_width, self.width, x_addr, n, d, keys_addr, info_addr, keyed,
+                                      self.codes)

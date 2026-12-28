@@ -1185,6 +1185,37 @@ def _attribute_read(handle: Int, word: String) raises -> _CallDone:
     return _CallDone(List[Int](), fields^, cls + "." + name)
 
 
+#: lane w1076: a call among a test's calls, "get_params:<name>" (tools/ops/gen_member_schema.py VERIFY_PARAM_CALL, the same
+#: word): get_params()[name] of the state as it stands there
+comptime VERIFY_PARAM_CALL = "get_params:"
+
+
+def _param_read(handle: Int, word: String) raises -> _CallDone:
+    """get_params()[name] of the state `handle`, the name `word` ("get_params:<name>") gives, read as a caller reads it
+    (core/verify_c.mojo `verify_c_param_text`: "<kind>:<integer>:<number's word>:.."), as a call that answered one float64
+    of that name. A parameter that is a number only; any other is refused in words. One read a call."""
+    var start = String(VERIFY_PARAM_CALL).byte_length()
+    var name = String(word[byte=start:word.byte_length()])
+    var cls = member_state_find(handle)[].record.name.copy()
+    var said = verify_c_param_text(handle, name)
+    var parts = said.split(":")
+    var kind = Int(atol(String(parts[0])))
+    var number: Float64
+    if len(parts) > 2 and (kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_BOOL):
+        number = Float64(atol(String(parts[1])))
+    elif len(parts) > 2 and kind == SCHEMA_VALUE_FLOAT:
+        number = bitcast[DType.float64](Int64(atol(String(parts[2]))))
+    else:
+        raise Error("RuntimeError: " + _WORDS + "get_params()['" + name + "'] of " + cls + " is no number: " + said)
+    var bits = bitcast[DType.uint64](number)
+    var data = List[UInt8](capacity=8)
+    for b in range(8):  # small-loop(the eight bytes of one float64, the lowest first)
+        data.append(UInt8((bits >> UInt64(8 * b)) & UInt64(255)))
+    var fields = List[ResultArray]()
+    fields.append(ResultArray(name.copy(), MEMBER_F64, 0, 1, 0, data^))
+    return _CallDone(List[Int](), fields^, cls + ".get_params")
+
+
 def _attribute_digest(handle: Int, lane: VerifyLane, judge: Bool, mut judged: VerifyJudged) raises -> String:
     """THE DIGEST OF ONE FITTED ATTRIBUTE (audit w530-t17a): the attribute `lane.call_method` names after
     VERIFY_ATTRIBUTE_CALL, read whole through mojolearn_estimator_attribute as a caller reads it (core/verify_c.mojo
@@ -2448,11 +2479,17 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         verify_c_set_params(target, keys, values)
         outs.append(0)
         return _CallDone(List[Int](), List[ResultArray](), String("set_params"))
-    if vc.method.startswith(VERIFY_ATTRIBUTE_CALL):
+    var asks_param = vc.method.startswith(VERIFY_PARAM_CALL)
+    if asks_param or vc.method.startswith(VERIFY_ATTRIBUTE_CALL):
         # lane w1035: A FITTED ATTRIBUTE READ AMONG THE CALLS ({"method": "attribute:<name>"}): the state as it stands between
         # two of them, on the lane's state, a make or a state a make call made. It takes no input and no tamper; its answer
-        # is one field, kept, judged and digested as a method's. One text compare a call
-        var got = _attribute_read(target, vc.method)
+        # is one field, kept, judged and digested as a method's. Lane w1076: and A PARAMETER ({"method":
+        # "get_params:<name>"}), the same way. Two text compares a call
+        var got: _CallDone
+        if asks_param:
+            got = _param_read(target, vc.method)
+        else:
+            got = _attribute_read(target, vc.method)
         _keep_result(vc, len(outs), got, fields)
         outs.append(_first_word(got.kept))
         _picks_or_free(lane, c, got, outs)

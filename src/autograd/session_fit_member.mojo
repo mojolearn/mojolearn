@@ -29,7 +29,7 @@ from autograd.program_io import ProgramInput
 from autograd.program_runtime import FitExtras
 from autograd.program_runtime import ProgramFitPeriod  # lane driver-gaps
 from autograd.program_training_checkpoint import program_training_save_at, ProgramArrayPosition  # lane driver-gaps
-from autograd.program_array_position import ProgramScalerState  # lane w1065: a checkpoint's scaler
+from autograd.amp_words import ProgramScalerState  # lane w1065: a checkpoint's scaler
 from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink
 from autograd.session_parts import (
     SESSION_Q_PROGRAM_FIT, SESSION_Q_PROGRAM_FIT_IF, session_part_open, session_call_arrays, session_call_sink,

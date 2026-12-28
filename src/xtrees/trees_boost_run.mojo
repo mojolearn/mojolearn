@@ -18,8 +18,6 @@ from xtrees.trees_forest_run import ForestFit, forest_fit_core
 from ensemble.forest_config_run import ForestConfig, forest_request, forest_target_need, FOREST_TARGET_ANY
 from ensemble.forest_fit_request import forest_set_trees, XF_P_TREES  # lane w665: a warm fit's new trees
 
-comptime BOOST_DART_VALUES_CAP = 1 << 26
-
 
 def boost_ada_session_choice(mode: String, switches: Int) -> String:
     """The AdaBoost members' forest data session: 'share' (later members
@@ -116,11 +114,18 @@ def boost_weight_flags_words(flags: Int) raises:
     boost_weight_flags_check(words[0] != 0 or words[1] != 0 or words[2] != 0 or words[3] != 0, words[4] != 0)
 
 
-def boost_dart_cap_check(n_iters: Int, classes: Int, node_cap: Int) raises:
-    """The DART round's leaf-value store bound."""
-    if not (1 <= node_cap and node_cap <= 65535 and n_iters * classes * node_cap <= BOOST_DART_VALUES_CAP):
-        raise Error("NotImplementedError: mojolearn DART: n_estimators * classes * (2 * num_leaves - 1) must be at most "
-                    + String(BOOST_DART_VALUES_CAP) + " and num_leaves at most 32768 (the round's leaf-value store); refused by name")
+def boost_dart_node_cap(node_cap: Int, rows: Int) raises -> Int:
+    """The nodes one DART tree can hold, the stride of the round's leaf-value store: the settings' 2 * num_leaves - 1
+    (below 1 for num_leaves=-1, no limit), never more than 2 * rows - 1, since every leaf holds a training row. The
+    store is trees x this stride, so a large num_leaves on few rows costs what its trees can use; there is no bound on
+    the product (LightGBM has none). A node id is a uint16, so a tree of more than 32,768 leaves is refused. Once per
+    fit."""
+    var most = 2 * max(rows, 1) - 1
+    var cap = most if node_cap < 1 else min(node_cap, most)
+    if cap > 65535:
+        raise Error("NotImplementedError: mojolearn DART: a tree holds at most 32768 leaves; pass num_leaves=32768 or"
+                    + " fewer")
+    return cap
 
 
 def _sub_seed(seed: Int, k: Int) -> Int:

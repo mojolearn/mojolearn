@@ -24,10 +24,16 @@ from core.host_parallel import host_parallelize
 from core.shared_slot import SharedSlot
 from core.registry_lock import RegistryLock, RegistryHold
 from std.memory import ArcPointer
-from xtrees.tree_import import ImportedForest, IMP_FORMAT_CATBOOST, IMP_CATBOOST_CATEGORICAL_SHAP
+from xtrees.tree_import import ImportedForest
 from xtrees.catboost_features import cb_project_host
 from xtrees.tree_import_host import import_lease, _tasks_over
-from xtrees.tree_import_units import U32P
+from xtrees.tree_import_units import U32P, imp_missing_unit
+from xtrees.tree_import import IMP_LINEAR_BOOSTER_SHAP
+from xtrees.shap_imported import shap_imp_level_unit, shap_imp_mean_unit, shap_imp_saabas_unit
+from xtrees.shap_imported import (
+    SHAP_OUT_RAW, SHAP_OUT_LOGISTIC, shap_indep_weights, shap_imp_margin_unit, shap_imp_indep_unit,
+    shap_imp_indep_fold_unit, shap_imp_indep_mean_unit, shap_imp_out_mean_unit, shap_imp_two_classes_unit,
+)
 from xtrees.shap import (
     F32P, I32P, SHAP_META_BAD, SHAP_META_DEPTH, SHAP_META_SLOTS, SHAP_META_WORDS, shap_depth_unit, shap_slot_unit,
     shap_group_fold_unit, shap_inter_fold_unit, shap_inter_diag_unit,
@@ -36,13 +42,20 @@ from xtrees.shap_imported import (
     shap_imp_parent_unit, shap_imp_cover_unit, shap_imp_cover_f32_unit, shap_imp_scale_unit, shap_imp_ev_part_unit,
     shap_imp_ev_fold_unit, shap_imp_tree_unit, shap_imp_inter_tree_unit, shap_imp_contrib_fold_unit,
     shap_imp_inter_contrib_fold_unit, shap_imp_inter_contrib_diag_unit, shap_imp_contrib_bias_unit,
-    shap_imp_class_spread_unit, SHAP_IMP_RULE_SOURCE, SHAP_IMP_RULE_CATBOOST, SHAP_IMP_RULE_CB_SPLIT,
+    shap_imp_class_spread_unit, shap_imp_pair_spread_unit, SHAP_IMP_RULE_SOURCE, SHAP_IMP_RULE_CATBOOST,
+    SHAP_IMP_RULE_CB_SPLIT,
 )
 # lane shap-gbdt-1: the NaN refusal of a GradientBoosting forest, and the release of a forest the explainer loaded
 from xtrees.shap_imported import SHAP_IMP_NAN_NONE, shap_imp_nan_unit, shap_imp_nan_refusal
 from xtrees.tree_import_host import import_release
 
 comptime _BUF_FLOATS = 32 * 1024 * 1024
+
+
+@always_inline
+def _at[D: DType](mut words: List[Scalar[D]]) -> MutPointer[Scalar[D], MutAnyOrigin]:
+    """The words of a list as the units take them; the list is named again after its last unit."""
+    return words.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
 struct _ImpShap(Movable):
@@ -64,9 +77,19 @@ struct _ImpShap(Movable):
     var rule: Int
     var sd: Int
     var xd: Int
+    #: lane w1060: the trees explained, [t0, t1) (whole iterations; every tree but for a prediction's own range)
+    var t0: Int
+    var t1: Int
+    #: lane w1060: the interventional explainer's background rows (nb x xd, the matrix the walks read); empty otherwise
+    var bg: List[Float32]
+    var nb: Int
 
     def __init__(out self, model: Int, d: Int, k: Int, n_trees: Int, n_nodes: Int, rule: Int, sd: Int, xd: Int):
         self.id = 0
+        self.t0 = 0
+        self.t1 = n_trees
+        self.bg = List[Float32]()
+        self.nb = 0
         self.model = model
         self.d = d
         self.k = k
@@ -95,8 +118,8 @@ struct _ImpShapRegistry(Defaultable, Movable):
 
 
 # V2 (lane lock-device): the lock and the ArcPointer entries; V3 (lane cxc-catboost): the rule, slot width and row
-# stride in each entry. Name and version move together.
-comptime _IMPORT_SHAP_HOST = SharedSlot[_ImpShapRegistry, "MojolearnTreesImportShapHostV3", 3]
+# stride in each entry; V5 (lane w1060): the tree range and the background rows. Name and version move together.
+comptime _IMPORT_SHAP_HOST = SharedSlot[_ImpShapRegistry, "MojolearnTreesImportShapHostV5", 5]
 
 
 def _shap_lease(handle: Int) raises -> ArcPointer[_ImpShap]:
@@ -163,26 +186,78 @@ def _tree_pass[W: Int, CB: Int](rc: Int, d: Int, xd: Int, sl: Int, nt: Int, per:
     _tasks_over(_tree, nt * rc, 64 * per)
 
 
-def _inter_pass[W: Int, CB: Int](rc: Int, d: Int, sl: Int, nt: Int, per: Int, off: I32P, feat: I32P, thr: F32P,
-                                 left: I32P, right: I32P, flags: I32P, cat_off: I32P, cat_len: I32P, cats: U32P,
-                                 value: F32P, parent: I32P, cover: F32P, tscale: F32P, slot: I32P, xp: F32P, vp: F32P,
-                                 ip: F32P, meta: I32P):
-    """One row chunk's SHAP value and interaction cells (tree x row); CB is SHAP_IMP_RULE_SOURCE or
-    SHAP_IMP_RULE_CATBOOST."""
-    def _itree(u: Int) {imm rc, imm d, imm sl, imm off, imm feat, imm thr, imm left, imm right, imm flags,
-                        imm cat_off, imm cat_len, imm cats, imm value, imm parent, imm cover, imm tscale, imm slot,
-                        imm xp, imm vp, imm ip, imm meta}:
-        shap_imp_inter_tree_unit[W, CB](u, rc, d, sl, off, feat, thr, left, right, flags, cat_off, cat_len, cats,
-                                        value, parent, cover, tscale, slot, xp, vp, ip, meta)
+def _inter_pass[W: Int, CB: Int](rc: Int, d: Int, xd: Int, sl: Int, nt: Int, per: Int, off: I32P, feat: I32P,
+                                 sfeat: I32P, thr: F32P, left: I32P, right: I32P, flags: I32P, cat_off: I32P,
+                                 cat_len: I32P, cats: U32P, value: F32P, parent: I32P, cover: F32P, tscale: F32P,
+                                 slot: I32P, xp: F32P, vp: F32P, ip: F32P, meta: I32P):
+    """One row chunk's SHAP value and interaction cells (tree x row)."""
+    def _itree(u: Int) {imm rc, imm d, imm xd, imm sl, imm off, imm feat, imm sfeat, imm thr, imm left, imm right,
+                        imm flags, imm cat_off, imm cat_len, imm cats, imm value, imm parent, imm cover, imm tscale,
+                        imm slot, imm xp, imm vp, imm ip, imm meta}:
+        shap_imp_inter_tree_unit[W, CB](u, rc, d, xd, sl, off, feat, sfeat, thr, left, right, flags, cat_off, cat_len,
+                                        cats, value, parent, cover, tscale, slot, xp, vp, ip, meta)
     _tasks_over(_itree, nt * rc, 64 * sl * per)
 
 
-def _avg(f: ImportedForest) -> Float32:
-    return Float32(f.n_trees() // f.per_iter) if f.average else Float32(0.0)
+def _saabas_pass[CB: Int](rc: Int, d: Int, xd: Int, sl: Int, nt: Int, per: Int, off: I32P, feat: I32P, sfeat: I32P,
+                          thr: F32P, left: I32P, right: I32P, flags: I32P, cat_off: I32P, cat_len: I32P, cats: U32P,
+                          tscale: F32P, slot: I32P, xp: F32P, mean: F32P, vp: F32P, meta: I32P):
+    """One row chunk's cells of Saabas' approximation (tree x row), in the place of `_tree_pass`."""
+    def _walk(u: Int) {imm rc, imm d, imm xd, imm sl, imm off, imm feat, imm sfeat, imm thr, imm left, imm right,
+                       imm flags, imm cat_off, imm cat_len, imm cats, imm tscale, imm slot, imm xp, imm mean, imm vp,
+                       imm meta}:
+        shap_imp_saabas_unit[CB](u, rc, d, xd, sl, off, feat, sfeat, thr, left, right, flags, cat_off, cat_len, cats,
+                                 tscale, slot, xp, mean, vp, meta)
+    _tasks_over(_walk, nt * rc, sl + 16)
+
+
+def _node_means(mut f: ImportedForest, mut e: _ImpShap) -> List[Float32]:
+    """Every node's mean under the explainer's covers, the deepest nodes first (`shap_imp_mean_unit`)."""
+    var nn = e.n_nodes
+    var nt = e.n_trees
+    var mean = List[Float32](length=max(nn, 1), fill=0.0)
+    var level = List[Int32](length=max(nn, 1), fill=0)
+    var mp = _at(mean)
+    var lp = _at(level)
+    var off = _at(f.tree_off)
+    var feat = _at(f.feat)
+    var left = _at(f.left)
+    var right = _at(f.right)
+    var value = _at(f.value)
+    var parent = _at(e.parent)
+    var cover = _at(e.cover)
+    def _level(u: Int) {imm off, imm nt, imm parent, imm lp}:
+        shap_imp_level_unit(u, off, nt, parent, lp)
+    _tasks_over(_level, nn, 16)
+    for back in range(Int(e.meta[SHAP_META_DEPTH]) + 1):  # driver-loop: over the forest's depths, deepest first
+        var at = Int(e.meta[SHAP_META_DEPTH]) - back
+        def _mean(u: Int) {imm at, imm off, imm nt, imm feat, imm left, imm right, imm value, imm cover, imm lp, imm mp}:
+            shap_imp_mean_unit(u, at, off, nt, feat, left, right, value, cover, lp, mp)
+        _tasks_over(_mean, nn, 2)
+    _ = level^
+    return mean^
+
+
+def _nan_for_missing(x: Int, cells: Int, missing: Float32) -> List[Float32]:
+    """X with the model's extra missing value written as NaN (`imp_missing_unit`): a copy, the caller's rows stay."""
+    var src = F32P(unsafe_from_address=x)
+    var out = List[Float32](length=max(cells, 1), fill=0.0)
+    var dp = _at(out)
+    def _cell(u: Int) {imm src, imm dp, imm missing}:
+        dp[unsafe_offset=u] = src[unsafe_offset=u]
+        imp_missing_unit(u, missing, dp)
+    _tasks_over(_cell, cells, 1)
+    return out^
 
 
 def _prepare_on(mut f: ImportedForest, model: Int, bg: Int, nb: Int, d: Int, ev_out: Int,
-                meta_out: Int) raises -> _ImpShap:
+                meta_out: Int, t0: Int, var t1: Int) raises -> _ImpShap:
+    if f.gblinear:
+        raise Error(IMP_LINEAR_BOOSTER_SHAP)
+    if t1 < 0:
+        t1 = f.n_trees()
+    if t0 < 0 or t0 >= t1 or t1 > f.n_trees() or t0 % f.per_iter != 0 or t1 % f.per_iter != 0:
+        raise Error("x_trees import shap: the tree range must be whole iterations inside the model")
     if d != f.n_features:
         raise Error("ValueError: TreeExplainer: the data has " + String(d) + " features; the model reads "
                     + String(f.n_features))
@@ -192,7 +267,7 @@ def _prepare_on(mut f: ImportedForest, model: Int, bg: Int, nb: Int, d: Int, ev_
     # columns, then one column per one-hot value and per CTR: xtrees/catboost_features.mojo `cb_project_host`) and a
     # split's path identity is its combination class (SHAP_IMP_RULE_CB_SPLIT; was refused by lane cxb-catboost).
     var rule = SHAP_IMP_RULE_SOURCE
-    if f.format == IMP_FORMAT_CATBOOST:
+    if f.catboost_form():
         rule = SHAP_IMP_RULE_CB_SPLIT if f.has_cat else SHAP_IMP_RULE_CATBOOST
     if f.shap_refusal.byte_length() > 0:
         raise Error(f.shap_refusal)
@@ -207,6 +282,8 @@ def _prepare_on(mut f: ImportedForest, model: Int, bg: Int, nb: Int, d: Int, ev_
     var sd = f.shap_classes if split else d
     var xd = f.prediction_width() if split else d
     var e = _ImpShap(model, d, k, nt, nn, rule, sd, xd)
+    e.t0 = t0
+    e.t1 = t1
     var off = f.tree_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var feat = f.feat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     # the path identity of each split: its combination class under SHAP_IMP_RULE_CB_SPLIT, else its column
@@ -268,7 +345,7 @@ def _prepare_on(mut f: ImportedForest, model: Int, bg: Int, nb: Int, d: Int, ev_
         e.cover = f.cover.copy()
     # taken after the branch: the copy above replaces the list
     var cover = e.cover.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var avg = _avg(f)
+    var avg = Float32((t1 - t0) // f.per_iter) if f.average else Float32(0.0)
     def _scale(t: Int) {imm tweight, imm avg, imm tscale}:
         shap_imp_scale_unit(t, tweight, avg, tscale)
     _tasks_over(_scale, nt, 1)
@@ -278,9 +355,13 @@ def _prepare_on(mut f: ImportedForest, model: Int, bg: Int, nb: Int, d: Int, ev_
         shap_imp_ev_part_unit(t, off, feat, value, cover, tscale, pp)
     _tasks_over(_part, nt, per)
     var ev = F32P(unsafe_from_address=ev_out)
-    def _fold(j: Int) {imm nt, imm tgroup, imm base, imm avg, imm pp, imm ev}:
-        shap_imp_ev_fold_unit(j, nt, tgroup, base, avg, pp, ev)
-    _tasks_over(_fold, k, nt)
+    # over the trees explained
+    var count = t1 - t0
+    var tg = tgroup.unsafe_offset(t0)
+    var ps = pp.unsafe_offset(t0)
+    def _fold(j: Int) {imm count, imm tg, imm base, imm avg, imm ps, imm ev}:
+        shap_imp_ev_fold_unit(j, count, tg, base, avg, ps, ev)
+    _tasks_over(_fold, k, count)
     _ = part^
     for j in range(k):  # small-loop(outputs: the k expected values kept for the bias cells)
         e.ev[j] = ev[unsafe_offset=j]
@@ -292,14 +373,16 @@ def _prepare_on(mut f: ImportedForest, model: Int, bg: Int, nb: Int, d: Int, ev_
     return e^
 
 
-def import_shap_prepare(model: Int, bg: Int, nb: Int, d: Int, ev_out: Int, meta_out: Int) raises -> Int:
+def import_shap_prepare(model: Int, bg: Int, nb: Int, d: Int, ev_out: Int, meta_out: Int, t0: Int = 0,
+                        t1: Int = -1) raises -> Int:
     """Prepare TreeSHAP for the imported model `model` (a handle of this
     image's import registry): covers from the nb background rows at bg (nb >
     0) or the model's own (nb == 0); ev_out (Float32 n_outputs) = the
     expected value; meta_out (Int32 3) = [widest slot count, deepest leaf
-    depth, 0]. Returns the explainer handle."""
+    depth, 0]. t0, t1: the trees explained, whole iterations (every tree by
+    default). Returns the explainer handle."""
     var model_lease = import_lease(model)
-    var e = _prepare_on(model_lease[], model, bg, nb, d, ev_out, meta_out)
+    var e = _prepare_on(model_lease[], model, bg, nb, d, ev_out, meta_out, t0, t1)
     _ = model_lease^  # the forest lives through the prepare
     var lease = ArcPointer[_ImpShap](e^)
     var state = _IMPORT_SHAP_HOST.get_or_create_ptr()
@@ -316,17 +399,19 @@ def import_shap_prepare(model: Int, bg: Int, nb: Int, d: Int, ev_out: Int, meta_
 
 
 def _run_on(mut f: ImportedForest, mut e: _ImpShap, x: Int, dst: Int, n: Int, slots: Int, width: Int,
-            inter: Bool, own: Bool = False, keys_addr: Int = 0, info_addr: Int = 0, keyed: Int = 0) raises:
+            inter: Bool, own: Bool = False, keys_addr: Int = 0, info_addr: Int = 0, keyed: Int = 0,
+            approx: Bool = False, missing_set: Bool = False, missing: Float32 = 0.0, limit: Int = 0) raises:
     """`own` (lane api-gaps-tab): dst in the model's own layout, n x k x (d + 1) [x (d + 1)] with the bias cells
     (xtrees/shap_imported.mojo `shap_imp_contrib_*`), chosen once per call; False is the explainer's layout.
-    keys_addr / info_addr / keyed (lane cxc-catboost): a CatBoost model's category keys, as predict takes them."""
-    var nt = e.n_trees
+    keys_addr / info_addr / keyed (lane cxc-catboost): a CatBoost model's category keys, as predict takes them.
+    Lane w1060: `approx` Saabas' values in the place of the exact ones (their interaction values are the diagonal);
+    `missing`: an XGBoost model's extra missing value; `limit` > 0: the first `limit` trees only."""
+    var t0 = e.t0
+    var nt = (min(limit, e.n_trees) if limit > 0 else e.t1) - t0
     var d = e.d
     var k = e.k
     var rule = e.rule
     var split = rule == SHAP_IMP_RULE_CB_SPLIT
-    if split and inter:
-        raise Error(IMP_CATBOOST_CATEGORICAL_SHAP)
     if len(f.nan_refuse) > 0:
         # lane shap-gbdt-1: a GradientBoosting forest refuses a NaN its predict refuses
         _nan_check(f, x, n, d)
@@ -340,9 +425,17 @@ def _run_on(mut f: ImportedForest, mut e: _ImpShap, x: Int, dst: Int, n: Int, sl
     if split:
         prepared = cb_project_host(f.catboost_features, x, n, d, keys_addr, info_addr, keyed)
         xbase = Int(prepared.unsafe_ptr())
+    elif missing_set:
+        prepared = _nan_for_missing(x, n * d, missing)
+        xbase = Int(prepared.unsafe_ptr())
+    var means = List[Float32]()
+    if approx:
+        means = _node_means(f, e)
+    var mp = _at(means)
     var phic = List[Float32](length=max(n * sd * k, 1) if split else 1, fill=0.0)
     var cp = phic.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var off = f.tree_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    # the tables a tree indexes start at tree t0 (the first tree but for a prediction's own range)
+    var off = f.tree_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(t0)
     var feat = f.feat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var sfeat = f.shap_feat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]() if split else feat
     var thr = f.thr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -353,16 +446,24 @@ def _run_on(mut f: ImportedForest, mut e: _ImpShap, x: Int, dst: Int, n: Int, sl
     var cat_len = f.cat_len.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var cats = f.cats.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var value = f.value.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var tgroup = f.tree_group.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var tgroup = f.tree_group.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(t0)
     var parent = e.parent.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var slot = e.slot.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var slot = e.slot.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(t0 * sd)
     var cover = e.cover.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var tscale = e.tscale.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var tscale = e.tscale.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(t0)
     var meta = e.meta.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var dp = F32P(unsafe_from_address=dst)
     var sl = max(slots, 1)
     var per_row = nt * sl * ((1 + sl) if inter else 1)
     var rows = max(1, min(n, _BUF_FLOATS // per_row))
+    var pairs = split and inter  # lane w1060: a chunk's class matrix (rows x sd x sd x k), spread to the columns
+    if pairs:
+        rows = max(1, min(rows, _BUF_FLOATS // max(sd * sd * k, 1)))
+    var psi = List[Float32](length=max(rows * sd * sd * k, 1) if pairs else 1, fill=0.0)
+    var sip = _at(psi)
+    var foff = _at(f.shap_feat_off)  # (read under `split` alone)
+    var fcls = _at(f.shap_feat_cls)
+    var coff = _at(f.shap_cls_off)
     var vbuf = List[Float32](length=max(rows * nt * sl, 1), fill=0.0)
     var ibuf = List[Float32](length=max(rows * nt * sl * sl, 1) if inter else 1, fill=0.0)
     var phi = List[Float32](length=max(n * d * k, 1) if inter else 1, fill=0.0)
@@ -376,15 +477,21 @@ def _run_on(mut f: ImportedForest, mut e: _ImpShap, x: Int, dst: Int, n: Int, sl
     while r0 < n:
         var rc = min(rows, n - r0)
         var xp = F32P(unsafe_from_address=xbase + r0 * xd * 4)
+        if approx:
+            # (the interaction cells stay 0: this approximation has no pairs)
+            comptime for CB in range(3):
+                if rule == CB:
+                    _saabas_pass[CB](rc, sd, xd, sl, nt, per, off, feat, sfeat, thr, left, right, flags, cat_off,
+                                     cat_len, cats, tscale, slot, xp, mp, vp, meta)
         comptime for wi in range(6):
             comptime W = 8 << wi
-            if width == W:
+            if width == W and not approx:
                 if inter:
-                    # SHAP_IMP_RULE_SOURCE or _CATBOOST (interactions under _CB_SPLIT are refused above)
-                    comptime for CB in range(2):
+                    comptime for CB in range(3):
                         if rule == CB:
-                            _inter_pass[W, CB](rc, d, sl, nt, per, off, feat, thr, left, right, flags, cat_off,
-                                               cat_len, cats, value, parent, cover, tscale, slot, xp, vp, ip, meta)
+                            _inter_pass[W, CB](rc, sd, xd, sl, nt, per, off, feat, sfeat, thr, left, right, flags,
+                                               cat_off, cat_len, cats, value, parent, cover, tscale, slot, xp, vp, ip,
+                                               meta)
                 else:
                     # sd and xd are d except under SHAP_IMP_RULE_CB_SPLIT (the class slots, the prepared width)
                     comptime for CB in range(3):  # one instantiation per rule
@@ -405,7 +512,18 @@ def _run_on(mut f: ImportedForest, mut e: _ImpShap, x: Int, dst: Int, n: Int, sl
             def _fold(u: Int) {imm r0, imm rc, imm nt, imm d, imm k, imm sl, imm slot, imm tgroup, imm vp, imm pp}:
                 shap_group_fold_unit(u, r0, rc, nt, d, k, sl, slot, tgroup, vp, pp)
             _tasks_over(_fold, d * k * rc, nt)
-        if inter and own:
+        if pairs:
+            def _pfold(u: Int) {imm rc, imm nt, imm sd, imm k, imm sl, imm slot, imm tgroup, imm ip, imm sip}:
+                shap_inter_fold_unit(u, 0, rc, nt, sd, k, sl, slot, True, tgroup, ip, sip)
+            _tasks_over(_pfold, sd * sd * k * rc, nt)
+            var cr = cp.unsafe_offset(r0 * sd * k)
+            def _pdiag(u: Int) {imm sd, imm k, imm cr, imm sip}:
+                shap_inter_diag_unit(u, sd, k, cr, sip)
+            _tasks_over(_pdiag, rc * sd * k, sd)
+            def _pspread(u: Int) {imm r0, imm d, imm k, imm sd, imm own, imm foff, imm fcls, imm coff, imm sip, imm dp}:
+                shap_imp_pair_spread_unit(u, r0, d, k, sd, own, foff, fcls, coff, sip, dp)
+            _tasks_over(_pspread, rc * d * d * k, 4)
+        elif inter and own:
             def _cifold(u: Int) {imm r0, imm rc, imm nt, imm d, imm k, imm sl, imm slot, imm tgroup, imm ip,
                                  imm dp}:
                 shap_imp_inter_contrib_fold_unit(u, r0, rc, nt, d, k, sl, slot, tgroup, ip, dp)
@@ -416,13 +534,12 @@ def _run_on(mut f: ImportedForest, mut e: _ImpShap, x: Int, dst: Int, n: Int, sl
             _tasks_over(_ifold, d * d * k * rc, nt)
         r0 += rc
     if split:
-        # the classes to the input columns (CatBoost's equal split), into the requested layout
+        # the classes to the input columns (CatBoost's equal split), into the requested layout; the interaction values'
+        # columns' own values into `phi`, which the diagonal below reads
         var nc = sd
-        var foff = f.shap_feat_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var fcls = f.shap_feat_cls.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var coff = f.shap_cls_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        def _spread(u: Int) {imm d, imm k, imm nc, imm own, imm foff, imm fcls, imm coff, imm cp, imm dp}:
-            shap_imp_class_spread_unit(u, d, k, nc, own, foff, fcls, coff, cp, dp)
+        var plain = own and not inter
+        def _spread(u: Int) {imm d, imm k, imm nc, imm plain, imm foff, imm fcls, imm coff, imm cp, imm pp}:
+            shap_imp_class_spread_unit(u, d, k, nc, plain, foff, fcls, coff, cp, pp)
         _tasks_over(_spread, n * d * k, 4)
     if inter and own:
         def _cdiag(u: Int) {imm d, imm k, imm pp, imm dp}:
@@ -443,37 +560,258 @@ def _run_on(mut f: ImportedForest, mut e: _ImpShap, x: Int, dst: Int, n: Int, sl
     _ = ibuf^
     _ = phi^
     _ = phic^
+    _ = psi^
     _ = prepared^  # the walks read it through xbase
+    _ = means^
 
 
 def _run(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, inter: Bool, own: Bool = False,
-         keys_addr: Int = 0, info_addr: Int = 0, keyed: Int = 0) raises:
+         keys_addr: Int = 0, info_addr: Int = 0, keyed: Int = 0, approx: Bool = False, missing_set: Bool = False,
+         missing: Float32 = 0.0, limit: Int = 0) raises:
     var lease = _shap_lease(handle)
     var model_lease = import_lease(lease[].model)
     if n == 0:
         return
-    _run_on(model_lease[], lease[], x, dst, n, slots, width, inter, own, keys_addr, info_addr, keyed)
+    _run_on(model_lease[], lease[], x, dst, n, slots, width, inter, own, keys_addr, info_addr, keyed, approx,
+            missing_set, missing, limit)
     _ = model_lease^  # the forest and the explainer live through the run
     _ = lease^
 
 
 def import_shap_contribs(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, inter: Bool,
-                         keys_addr: Int = 0, info_addr: Int = 0, keyed: Int = 0) raises:
+                         keys_addr: Int = 0, info_addr: Int = 0, keyed: Int = 0, approx: Bool = False,
+                         missing_set: Bool = False, missing: Float32 = 0.0) raises:
     """dst (Float32 n x k x (d + 1), or n x k x (d + 1) x (d + 1) when `inter`) = the contributions of the n rows
     at x in XGBoost's pred_contribs / pred_interactions layout (LightGBM's pred_contrib is the same words), the
     bias cells the expected value (lane api-gaps-tab). keys_addr / info_addr / keyed: a CatBoost model's category
-    keys, as predict takes them (lane cxc-catboost)."""
-    _run(handle, x, dst, n, slots, width, inter, True, keys_addr, info_addr, keyed)
+    keys, as predict takes them (lane cxc-catboost). approx: Saabas' values; missing: the model's extra missing value
+    (`_run_on`)."""
+    _run(handle, x, dst, n, slots, width, inter, True, keys_addr, info_addr, keyed, approx, missing_set, missing)
 
 
-def import_shap_values(handle: Int, x: Int, phi: Int, n: Int, slots: Int, width: Int) raises:
-    """phi (Float32 n x d x k) = the TreeSHAP values of the n rows at x."""
-    _run(handle, x, phi, n, slots, width, False)
+def import_shap_values(handle: Int, x: Int, phi: Int, n: Int, slots: Int, width: Int, approx: Bool = False,
+                       limit: Int = 0) raises:
+    """phi (Float32 n x d x k) = the TreeSHAP values of the n rows at x (`approx`: Saabas'), of the first `limit`
+    trees when it is above 0."""
+    _run(handle, x, phi, n, slots, width, False, approx=approx, limit=limit)
 
 
-def import_shap_interactions(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int) raises:
-    """dst (Float32 n x d x d x k) = the SHAP interaction values of the n rows at x."""
-    _run(handle, x, dst, n, slots, width, True)
+def import_shap_interactions(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, limit: Int = 0) raises:
+    """dst (Float32 n x d x d x k) = the SHAP interaction values of the n rows at x, of the first `limit` trees when it
+    is above 0."""
+    _run(handle, x, dst, n, slots, width, True, limit=limit)
+
+
+def _margin_pass[CB: Int](mut f: ImportedForest, mut e: _ImpShap, nt: Int, x: F32P, n: Int, margin: F32P):
+    """The n x k margins of the prepared rows at x through the first nt trees (`shap_imp_margin_unit`)."""
+    var k = e.k
+    var xd = e.xd
+    var avg = Float32(f.n_trees() // f.per_iter) if f.average else Float32(0.0)
+    var off = _at(f.tree_off)
+    var tgroup = _at(f.tree_group)
+    var feat = _at(f.feat)
+    var thr = _at(f.thr)
+    var left = _at(f.left)
+    var right = _at(f.right)
+    var flags = _at(f.flags)
+    var cat_off = _at(f.cat_off)
+    var cat_len = _at(f.cat_len)
+    var cats = _at(f.cats)
+    var value = _at(f.value)
+    var base = _at(f.base)
+    var tscale = _at(e.tscale)
+    def _margin(u: Int) {imm k, imm xd, imm nt, imm off, imm tgroup, imm feat, imm thr, imm left, imm right, imm flags,
+                         imm cat_off, imm cat_len, imm cats, imm value, imm tscale, imm base, imm avg, imm x, imm margin}:
+        shap_imp_margin_unit[CB](u, k, xd, nt, off, tgroup, feat, thr, left, right, flags, cat_off, cat_len, cats, value,
+                                 tscale, base, avg, x, margin)
+    _tasks_over(_margin, n * k, 8 * max(nt // max(k, 1), 1))
+
+
+def _margins(mut f: ImportedForest, mut e: _ImpShap, nt: Int, x: F32P, n: Int) -> List[Float32]:
+    var out = List[Float32](length=max(n * e.k, 1), fill=0.0)
+    var mp = _at(out)
+    comptime for CB in range(3):  # one instantiation per decision rule
+        if e.rule == CB:
+            _margin_pass[CB](f, e, nt, x, n, mp)
+    return out^
+
+
+def import_shap_background(handle: Int, bg: Int, nb: Int, out_code: Int, scale: Float32, ev_out: Int) raises:
+    """Make the explainer `handle` (prepared over the same nb background rows at bg) an interventional one: its rows
+    are kept, and ev_out (Float32 n_outputs) = the mean of the explained output over them. The raw output's mean is the
+    prepare's already, and a loss has none without a label: ev_out is left as it is."""
+    if nb < 1:
+        raise Error("x_trees import shap: the interventional values need background rows")
+    var lease = _shap_lease(handle)
+    var model_lease = import_lease(lease[].model)
+    ref e = lease[]
+    ref f = model_lease[]
+    if e.rule == SHAP_IMP_RULE_CB_SPLIT:
+        e.bg = cb_project_host(f.catboost_features, bg, nb, e.d, 0, 0, 0)
+    else:
+        e.bg = List[Float32](length=nb * e.d, fill=0.0)
+        var src = F32P(unsafe_from_address=bg)
+        var dp = _at(e.bg)
+        def _copy(u: Int) {imm src, imm dp}:
+            dp[unsafe_offset=u] = src[unsafe_offset=u]
+        _tasks_over(_copy, nb * e.d, 1)
+    e.nb = nb
+    if out_code == SHAP_OUT_LOGISTIC:
+        var k = e.k
+        var every = e.n_trees  # (copies: the explainer is passed mutably beside them)
+        var held = _at(e.bg)
+        var mb = _margins(f, e, every, held, nb)
+        var mp = _at(mb)
+        var ev = F32P(unsafe_from_address=ev_out)
+        var odds = scale * f.scale  # (LightGBM's sigmoid; 1 for every other model)
+        def _mean(j: Int) {imm nb, imm k, imm odds, imm mp, imm ev}:
+            shap_imp_out_mean_unit[SHAP_OUT_LOGISTIC](j, nb, k, odds, mp, ev)
+        _tasks_over(_mean, k, nb)
+        _ = mb^
+    _ = model_lease^
+    _ = lease^
+
+
+def _indep_pass[W: Int, CB: Int](mut f: ImportedForest, mut e: _ImpShap, nt: Int, rc: Int, bc: Int, sl: Int, xp: F32P,
+                                 bp: F32P, wp: F32P, buf: F32P):
+    """One chunk's interventional cells (tree x background row x row)."""
+    var sd = e.sd
+    var xd = e.xd
+    var off = _at(f.tree_off)
+    var feat = _at(f.feat)
+    var sfeat = feat
+    comptime if CB == SHAP_IMP_RULE_CB_SPLIT:
+        sfeat = _at(f.shap_feat)
+    var thr = _at(f.thr)
+    var left = _at(f.left)
+    var right = _at(f.right)
+    var flags = _at(f.flags)
+    var cat_off = _at(f.cat_off)
+    var cat_len = _at(f.cat_len)
+    var cats = _at(f.cats)
+    var value = _at(f.value)
+    var tscale = _at(e.tscale)
+    var slot = _at(e.slot)
+    var meta = _at(e.meta)
+    def _cells(u: Int) {imm rc, imm bc, imm sd, imm xd, imm sl, imm off, imm feat, imm sfeat, imm thr, imm left,
+                        imm right, imm flags, imm cat_off, imm cat_len, imm cats, imm value, imm tscale, imm slot,
+                        imm wp, imm xp, imm bp, imm buf, imm meta}:
+        shap_imp_indep_unit[W, CB](u, rc, bc, sd, xd, sl, off, feat, sfeat, thr, left, right, flags, cat_off, cat_len,
+                                   cats, value, tscale, slot, wp, xp, bp, buf, meta)
+    _tasks_over(_cells, nt * bc * rc, 4 * max(e.n_nodes // max(e.n_trees, 1), 1))
+
+
+def _indep_fold[OUT: Int](r0: Int, rc: Int, b0: Int, bc: Int, nt: Int, sd: Int, k: Int, sl: Int, scale: Float32,
+                          slot: I32P, tgroup: I32P, buf: F32P, mx: F32P, mb: F32P, y: F32P, hi: F32P, lo: F32P):
+    def _fold(u: Int) {imm r0, imm rc, imm b0, imm bc, imm nt, imm sd, imm k, imm sl, imm scale, imm slot, imm tgroup,
+                       imm buf, imm mx, imm mb, imm y, imm hi, imm lo}:
+        shap_imp_indep_fold_unit[OUT](u, r0, rc, b0, bc, nt, sd, k, sl, scale, slot, tgroup, buf, mx, mb, y, hi, lo)
+    _tasks_over(_fold, sd * k * rc, bc * nt)
+
+
+def import_shap_interventional(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, out_code: Int,
+                               scale: Float32, y: Int, limit: Int, twice: Bool) raises:
+    """phi (Float32 n x d x k at dst) = the interventional SHAP values of the n rows at x over the explainer's
+    background rows (`import_shap_background`), of the raw output, its logistic transform, or a loss at the labels y
+    (Float32 n); of the first `limit` trees when it is above 0. twice (k 1): n x d x 2, the values of the two classes'
+    probabilities. xtrees/shap_imported.mojo states the algorithm and its fixed order."""
+    var lease = _shap_lease(handle)
+    var model_lease = import_lease(lease[].model)
+    if n == 0:
+        return
+    ref e = lease[]
+    ref f = model_lease[]
+    var d = e.d
+    var k = e.k
+    var sd = e.sd
+    var xd = e.xd
+    var nb = e.nb
+    var nt = min(limit, e.n_trees) if limit > 0 else e.n_trees
+    var split = e.rule == SHAP_IMP_RULE_CB_SPLIT
+    if nb < 1:
+        raise Error("x_trees import shap: this explainer holds no background rows")
+    if len(f.nan_refuse) > 0:
+        _nan_check(f, x, n, d)
+    var prepared = List[Float32]()
+    var xbase = x
+    if split:
+        prepared = cb_project_host(f.catboost_features, x, n, d, 0, 0, 0)
+        xbase = Int(prepared.unsafe_ptr())
+    var weights = shap_indep_weights(width)
+    var wp = _at(weights)
+    var bg = _at(e.bg)
+    var mxs = List[Float32](length=1, fill=0.0)
+    var mbs = List[Float32](length=1, fill=0.0)
+    if out_code != SHAP_OUT_RAW:
+        mxs = _margins(f, e, nt, F32P(unsafe_from_address=xbase), n)
+        mbs = _margins(f, e, nt, bg, nb)
+    var mx = _at(mxs)
+    var mb = _at(mbs)
+    var yp = F32P(unsafe_from_address=y) if y != 0 else mx  # (read for a loss only, which has labels)
+    var sl = max(slots, 1)
+    var bgs = max(1, min(nb, _BUF_FLOATS // (nt * sl)))
+    var rows = max(1, min(n, _BUF_FLOATS // (nt * sl * bgs)))
+    var cells = List[Float32](length=rows * bgs * nt * sl, fill=0.0)
+    var buf = _at(cells)
+    var total = n * sd * k
+    var his = List[Float32](length=max(total, 1), fill=0.0)
+    var los = List[Float32](length=max(total, 1), fill=0.0)
+    var hi = _at(his)
+    var lo = _at(los)
+    var tgroup = _at(f.tree_group)
+    var slot = _at(e.slot)
+    var r0 = 0
+    while r0 < n:  # driver-loop: over chunks of rows and background rows (the cells' buffer)
+        var rc = min(rows, n - r0)
+        var b0 = 0
+        while b0 < nb:
+            var bc = min(bgs, nb - b0)
+            var xp = F32P(unsafe_from_address=xbase + r0 * xd * 4)
+            var bp = bg.unsafe_offset(b0 * xd)
+            comptime for wi in range(6):
+                comptime W = 8 << wi
+                if width == W:
+                    comptime for CB in range(3):
+                        if e.rule == CB:
+                            _indep_pass[W, CB](f, e, nt, rc, bc, sl, xp, bp, wp, buf)
+            comptime for OUT in range(4):
+                if out_code == OUT:
+                    _indep_fold[OUT](r0, rc, b0, bc, nt, sd, k, sl, scale * f.scale, slot, tgroup, buf, mx, mb, yp, hi, lo)
+            b0 += bc
+        r0 += rc
+    var out = F32P(unsafe_from_address=dst)
+    var held = List[Float32](length=max(total, 1) if (split or twice) else 1, fill=0.0)
+    var phi = _at(held) if (split or twice) else out
+    def _mean(u: Int) {imm nb, imm hi, imm lo, imm phi}:
+        shap_imp_indep_mean_unit(u, nb, hi, lo, phi)
+    _tasks_over(_mean, total, 4)
+    var spread = List[Float32](length=max(n * d * k, 1) if (split and twice) else 1, fill=0.0)
+    if split:
+        var sp = _at(spread) if twice else out
+        var foff = _at(f.shap_feat_off)
+        var fcls = _at(f.shap_feat_cls)
+        var coff = _at(f.shap_cls_off)
+        def _spread(u: Int) {imm d, imm k, imm sd, imm foff, imm fcls, imm coff, imm phi, imm sp}:
+            shap_imp_class_spread_unit(u, d, k, sd, False, foff, fcls, coff, phi, sp)
+        _tasks_over(_spread, n * d * k, 4)
+        phi = sp
+    if twice:
+        def _both(u: Int) {imm phi, imm out}:
+            shap_imp_two_classes_unit(u, phi, out)
+        _tasks_over(_both, n * d, 1)
+    if e.meta[SHAP_META_BAD] != 0:
+        raise Error("x_trees import shap: malformed tree (reason " + String(e.meta[SHAP_META_BAD]) + ")")
+    _ = spread^
+    _ = held^
+    _ = cells^
+    _ = his^
+    _ = los^
+    _ = mxs^
+    _ = mbs^
+    _ = weights^
+    _ = prepared^
+    _ = model_lease^
+    _ = lease^
 
 
 def import_shap_release(handle: Int) raises:

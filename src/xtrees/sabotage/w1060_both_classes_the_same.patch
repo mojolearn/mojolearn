@@ -1,0 +1,9 @@
+diff --git a/xtrees/shap_imported.mojo b/xtrees/shap_imported.mojo
+--- a/xtrees/shap_imported.mojo
++++ b/xtrees/shap_imported.mojo
+@@ -575,4 +575,4 @@
+     their negatives for class 0."""
+     var v = phi[unsafe_offset=u]
+-    dst[unsafe_offset=2 * u] = -v
++    dst[unsafe_offset=2 * u] = v  # SABOTAGE w1060-both-classes-the-same
+     dst[unsafe_offset=2 * u + 1] = v

@@ -1,0 +1,11 @@
+diff --git a/xtrees/import_member.mojo b/xtrees/import_member.mojo
+--- a/xtrees/import_member.mojo
++++ b/xtrees/import_member.mojo
+@@ -433,6 +433,6 @@
+                             + " 255 distinct split features")
+             # the category keys as predict passes them (lane cxc-catboost; keyed is 0 for every other format)
+             _ = xt_import_shap_contribs(glue, handle, call[].x.data, call[].dst.data, n, slots, width, a.interactions,
+-                                        call[].x_text.data, call[].x_text_info.data, keyed, a.approx, a.missing_set,
++                                        call[].x_text.data, call[].x_text_info.data, keyed, a.approx, False,  # SABOTAGE w1060-contributions-ignore-missing
+                                         Float32(a.missing))
+         except error:

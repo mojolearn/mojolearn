@@ -1,0 +1,12 @@
+diff --git a/optimize/trust_system.mojo b/optimize/trust_system.mojo
+--- a/optimize/trust_system.mojo
++++ b/optimize/trust_system.mojo
+@@ -172,7 +172,7 @@
+             t[unsafe_offset=i] = _nd_sub(t[unsafe_offset=i], _nd_mul(L[unsafe_offset=e], t[unsafe_offset=k]))
+     for back in range(count):  # small-loop(over the columns from the last): D, then L'
+         var k = count - 1 - back
+-        var acc = _nd_div(t[unsafe_offset=k], own[unsafe_offset=k])
++        var acc = _nd_div(t[unsafe_offset=k], _nd_mul(Float32(0.25), own[unsafe_offset=k]))  # SABOTAGE (w1077-augmented-pivot-quarter)
+         for e in range(Int(start[unsafe_offset=k]), Int(start[unsafe_offset=k + 1])):  # small-loop(over one column)
+             acc = _nd_sub(acc, _nd_mul(L[unsafe_offset=e], t[unsafe_offset=Int(place[unsafe_offset=e])]))
+         t[unsafe_offset=k] = acc

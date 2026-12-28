@@ -1,0 +1,9 @@
+diff --git a/xtrees/shap_imported.mojo b/xtrees/shap_imported.mojo
+--- a/xtrees/shap_imported.mojo
++++ b/xtrees/shap_imported.mojo
+@@ -404,4 +404,4 @@
+     elif OUT == SHAP_OUT_SQUARED:
+         var e = _s(margin, y)
+-        return _m(e, e)
++        return e  # SABOTAGE w1060-squared-loss-is-the-residual
+     else:

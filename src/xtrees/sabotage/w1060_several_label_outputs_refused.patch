@@ -1,0 +1,10 @@
+diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
+--- a/xtrees/explain_member.mojo
++++ b/xtrees/explain_member.mojo
+@@ -474,4 +474,6 @@
+     probabilities, side by side, one explained output a class column."""
+     var scalars = _f64_words(_export(s.model, MEMBER_BLOCK_SCALARS))
++    if len(scalars) >= 5 and Int(scalars[4]) >= 2 and Int(scalars[4]) != Int(scalars[3]):  # SABOTAGE w1060-several-label-outputs-refused
++        raise Error("NotImplementedError: TreeExplainer explains a tree classifier of one label output")
+     s.k = max(Int(scalars[3]), 1)
+     s.offsets = _i32(_export(s.model, _FM_OFFSETS), "offsets")

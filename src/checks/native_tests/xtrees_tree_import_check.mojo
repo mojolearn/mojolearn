@@ -697,7 +697,10 @@ def test_catboost_invalid_split_and_missing_ctr_table() raises:
     require(spelled != onehot, "classifier export with a non-integral numeric label")
     var hs = _load(spelled)
     labels = import_class_labels(hs, text)
-    require(text and len(labels) == 0, "a non-integral numeric label is flagged as text")
+    # 0.25 is 2^-2 (exponent word 1021) and 1.0 is 2^0 (1023)
+    require(text and len(labels) == 2 and labels[0] == Int64(1021) * 4503599627370496
+            and labels[1] == Int64(1023) * 4503599627370496,
+            "numeric labels of which one is not an integer are their float64 bits")
     texts = import_class_label_texts(hs)
     require(len(texts) == 2 and texts[0] == "2.50E-1" and texts[1] == "1", "numeric labels keep their file spelling")
     import_release(hs)

@@ -446,6 +446,11 @@ struct AgnRequest(Copyable, Movable):
     var table: Int
     var table_n: Int
     var together: Bool
+    #: KernelExplainer's l1_reg (xtrees/agnostic_l1.mojo): KL1_*, num_features' r, the criterion's factor or the lasso
+    #: penalty as float64 bits; 0, 0, 0 for no feature selection
+    var l1_mode: Int
+    var l1_limit: Int
+    var l1_word: Int
 
     def __init__(out self, x: Int, bg: Int, phi: Int, n: Int, nb: Int, d: Int, k: Int, seed: Int, switches: Int,
                  fast: Bool, host: Bool):
@@ -467,6 +472,9 @@ struct AgnRequest(Copyable, Movable):
         self.table = 0
         self.table_n = 0
         self.together = False
+        self.l1_mode = 0
+        self.l1_limit = 0
+        self.l1_word = 0
 
     def device_forest(self) -> Bool:
         return len(self.forest) == 5
@@ -528,9 +536,9 @@ struct _KshapSchedule(Movable):
         var p: List[Int] = [rows, nb, d, self.nfixed, self.m, self.nfull, self.L, self.npaired, r0, seed, self.wbits]
         return p^
 
-    def solve_words(self, rows: Int, nb: Int, d: Int, r0: Int, seed: Int, k: Int, link: Int) -> List[Int]:
-        var p: List[Int] = [rows, nb, d, self.nfixed, self.m, self.nfull, self.L, self.npaired, r0, seed, self.wbits,
-                            k, link]
+    def solve_words(self, rows: Int, r0: Int, link: Int, req: AgnRequest) -> List[Int]:
+        var p: List[Int] = [rows, req.nb, req.d, self.nfixed, self.m, self.nfull, self.L, self.npaired, r0, req.seed,
+                            self.wbits, req.k, link, req.l1_mode, req.l1_limit, req.l1_word]
         return p^
 
 
@@ -586,7 +594,7 @@ def agn_kernel_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, ns: Int,
         var r0 = 0
         while r0 < n:  # driver-loop: over coalition batches (one glue call per row chunk)
             var rows = min(Rl, n - r0)
-            var p = sc.solve_words(rows, nb, d, r0, req.seed, k, link)
+            var p = sc.solve_words(rows, r0, link, req)
             p.append(linear_link)
             p.append(req.fits)
             p.append(req.head)
@@ -620,7 +628,7 @@ def agn_kernel_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, ns: Int,
         while s0 < n:  # driver-loop: solve-batch loop (one glue call per batch)
             var rows = min(S, n - s0)
             _ = xt_kshap_solve_ey(glue, e0 + 8 * s0 * m * k, fx + 4 * s0 * k, fnull, sc.so(), sc.sw(), sc.cd(),
-                                  req.phi + 8 * s0 * d * k, sc.solve_words(rows, nb, d, s0, req.seed, k, link))
+                                  req.phi + 8 * s0 * d * k, sc.solve_words(rows, s0, link, req))
             s0 += rows
         _ = ey^
     elif req.device_forest():
@@ -633,7 +641,7 @@ def agn_kernel_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, ns: Int,
                 var rows = min(R, n - r0)
                 _ = xt_kshap_solve_model(glue, req.x + 4 * r0 * d, fx + 4 * r0 * k, fnull, sc.so(), sc.sw(),
                                          sc.cd(), req.phi + 8 * r0 * d * k,
-                                         sc.solve_words(rows, nb, d, r0, req.seed, k, link))
+                                         sc.solve_words(rows, r0, link, req))
                 r0 += rows
         finally:
             _ = xt_agn_model_release(glue)
@@ -660,9 +668,13 @@ def agn_kernel_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, ns: Int,
         var L = sc.L
         var npaired = sc.npaired
         var wbits = sc.wbits
+        var l1_mode = req.l1_mode
+        var l1_limit = req.l1_limit
+        var l1_word = req.l1_word
 
         def task(w: Int) {imm fp, imm mp, imm model, imm glue, imm x0, imm bg0, imm p0, imm seed, imm so, imm sw,
-                          imm cd, imm nfixed, imm nfull, imm L, imm npaired, imm wbits, imm fx, imm fnull, imm n,
+                          imm cd, imm nfixed, imm nfull, imm L, imm npaired, imm wbits, imm l1_mode, imm l1_limit,
+                          imm l1_word, imm fx, imm fnull, imm n,
                           imm d, imm k, imm nb, imm m, imm link, imm Rp, imm tasks, imm W}:
             try:
                 var mine = model.worker()
@@ -674,7 +686,8 @@ def agn_kernel_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, ns: Int,
                     var sp: List[Int] = [rows, nb, d, nfixed, m, nfull, L, npaired, r0, seed, wbits]
                     _ = xt_kshap_synth(glue, x0 + 4 * r0 * d, bg0, so, sw, cd, syn, sp)
                     var out = mine.rows(rows * m * nb)
-                    var vp: List[Int] = [rows, nb, d, nfixed, m, nfull, L, npaired, r0, seed, wbits, k, link]
+                    var vp: List[Int] = [rows, nb, d, nfixed, m, nfull, L, npaired, r0, seed, wbits, k, link, l1_mode,
+                                         l1_limit, l1_word]
                     _ = xt_kshap_solve(glue, out, fx + 4 * r0 * k, fnull, so, sw, cd, p0 + 8 * r0 * d * k, vp)
                     t += W
                 _ = mine^
@@ -700,7 +713,7 @@ def agn_kernel_values_run[M: AgnModel](glue: EntryRef, req: AgnRequest, ns: Int,
                                        sc.synth_words(rows, nb, d, r0, req.seed))
                     y_addr = model.rows(rows * m * nb)
                 _ = xt_kshap_solve(glue, y_addr, fx + 4 * r0 * k, fnull, sc.so(), sc.sw(), sc.cd(),
-                                   req.phi + 8 * r0 * d * k, sc.solve_words(rows, nb, d, r0, req.seed, k, link))
+                                   req.phi + 8 * r0 * d * k, sc.solve_words(rows, r0, link, req))
                 r0 += rows
         finally:
             if reuse:

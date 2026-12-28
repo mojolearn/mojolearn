@@ -39,7 +39,7 @@ from xtrees.glue_calls import (
     xt_bag_rows, xt_dart_thresholds, xt_dart_rescale, xt_iota_i32, xt_remap_cols, xt_sample_indices,
     xt_exact_sum, xt_log64, xt_class_counts, xt_class_priors,
 )
-from xtrees.trees_boost_run import boost_dart_cap_check, _sub_seed
+from xtrees.trees_boost_run import boost_dart_node_cap, _sub_seed
 from xtrees.trees_forest_run import forest_export_counts
 from xtrees.trees_public_inputs_run import TREES_NONFINITE
 from ensemble.forest_fit_request import FOREST_ARG_NO_INT
@@ -145,13 +145,13 @@ struct DartRounds(Movable):
         return self.members[member * DART_M_WORDS + field]
 
 
-def dart_round_admit(dart: EntryRef, n_iters: Int, k: Int, node_cap: Int) raises:
+def dart_round_admit(dart: EntryRef, node_cap: Int, rows: Int) raises:
     """The fit's refusals before any member is built: a binary without the
-    device round, then the leaf-value store bound."""
+    device round, then a tree of more leaves than a node id can name."""
     if (xd_caps(dart) & XD_CAP_ROUND) == 0:
         raise Error("NotImplementedError: mojolearn DART: this binary has no x_trees_dart_* round (a FAST CPU-only install or a "
                     + "MOJOLEARN_*DART_DEVICE_OFF build); the host loop is removed, so the fit is refused by name")
-    boost_dart_cap_check(n_iters, k, node_cap)
+    _ = boost_dart_node_cap(node_cap, rows)
 
 
 def _i32(addr: Int, index: Int) -> Int:
@@ -433,7 +433,7 @@ def dart_round_plan(words: DartWords, dart: EntryRef, glue: EntryRef, forest: En
             col_seed = words.col_seed
     return DartRoundPlan(
         dart=dart, glue=glue, forest=forest, x=x, y=y, inits=inits^, n=n, d=d, k=K, kind=kind,
-        n_iters=words.n_iters, node_cap=words.node_cap, drop_seed=words.drop_seed, skip_thr=words.skip_thr,
+        n_iters=words.n_iters, node_cap=boost_dart_node_cap(words.node_cap, n), drop_seed=words.drop_seed, skip_thr=words.skip_thr,
         uniform=words.uniform, xgb=words.xgb, max_drop=words.max_drop, drop_rate=words.drop_rate, lr=words.lr,
         lam=words.lam, l1=words.l1, mds=words.mds, bag=words.bag, bag_freq=words.bag_freq,
         bag_frac=words.bag_frac, bag_seed=words.bag_seed, col_count=col_count, col_seed=col_seed, seed=words.seed)

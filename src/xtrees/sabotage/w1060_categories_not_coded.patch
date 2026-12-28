@@ -1,0 +1,10 @@
+diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
+--- a/xtrees/explain_member.mojo
++++ b/xtrees/explain_member.mojo
+@@ -1285,5 +1285,5 @@
+     var n = 0
+     var x = _rows(s, call, n)
+-    if len(s[].categories) > 0:
++    if len(s[].categories) < 0:  # SABOTAGE w1060-categories-not-coded
+         _code_categories(s[].categories, s[].d, x, n)
+     var y = _labels(s[], call, n)

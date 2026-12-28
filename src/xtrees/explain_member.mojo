@@ -56,7 +56,7 @@ from core.member_abi import (
     MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_ROWS_TOGETHER,
     member_call_options,
 )
-from core.gbdt_names import gbdt_raw_call_words
+from core.gbdt_names import gbdt_loss_base, gbdt_raw_call_words
 from core.nested_start import nested_start_of  # lane w1072
 from core.member_families import (
     MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_DART,
@@ -79,26 +79,39 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE
 from core.member_state_table import member_state_find
 from core.member_state_drop import member_state_free_made  # lane w776: the model copy freed by its owner
 from core.result_store import ResultArray
+from core.registry_lock import RegistryLock, RegistryHold
 from core.seed_u64 import seed_of_word
 from core.host_finite_scan import host_all_finite_f32
+from checks.numerics import identical_log64
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.category_map import (
+    CategoryKeyPtr, category_block_columns, category_block_count, category_block_feature, category_block_keys,
+    category_code_of, category_key_f32,
+)
 from core.admitted_cast_elements import admitted_cast_elements
 from core.member_convert import member_convert  # lane w22-core: a column-major X reordered once
 from core.hotpath_impl import HP_F32, HP_F64, HP_I32, HP_I64, HP_U8, HP_I8, HP_U32
 from core.member_hp_dtype import member_hp_dtype as _hp  # lane dedup-core: the one body
 from xtrees.tree_import import (
     IMP_FORMAT_GBDT, IMP_META_WORDS, IMP_META_FEATURES, IMP_META_GROUPS, IMP_META_TREES, IMP_META_COVERS,
+    IMP_META_PER_ITER,
 )
 from xtrees.glue_abi import (
     XT_TREE_SHAP_CACHE_RELEASE, XT_TREE_SHAP_CACHE_VALUES, XT_TREE_SHAP_CACHE_INTERACTIONS, XT_IMPORT_SHAP_VALUES,
     XT_IMPORT_SHAP_INTERACTIONS, XT_IMPORT_SHAP_RELEASE, XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_RELEASE,
     AGN_LINK_PINNED, AGN_LINK_QN, AGN_LINK_CONTRACT, AGN_HEAD_NONE, AGN_HEAD_SGD_PROBA, AGN_HEAD_LRCV_PROBA,
-    AGN_HEAD_QN_PROBA, AGN_HEAD_CLASS, AGN_HEAD_SIDE,
+    AGN_HEAD_QN_PROBA, AGN_HEAD_CLASS, AGN_HEAD_SIDE, SHAP_ALGORITHM_PATH, SHAP_ALGORITHM_SAABAS,
+    SHAP_ALGORITHM_INTERVENTIONAL, SHAP_ALGORITHM_PAIRS,
 )
+from xtrees.shap_imported import SHAP_OUT_RAW, SHAP_OUT_LOGISTIC, SHAP_OUT_LOG_LOSS, SHAP_OUT_SQUARED
 from xtrees.glue_calls import (
     xt_spread_leaves, xt_tree_shap_prepare, xt_tree_shap_values, xt_shap_handle_values, xt_handle_release,
-    xt_import_load_utf8, xt_import_shap_prepare, xt_fast_switches,
+    xt_import_load_utf8, xt_import_shap_prepare, xt_fast_switches, xt_import_flat, xt_import_shap_background,
+    xt_import_shap_explain,
 )
-from xtrees.import_member import import_member_model
+from xtrees.import_member import import_member_model, IMPORT_BLOCK_OBJECTIVE, IMPORT_BLOCK_FORMAT
+from xtrees.agnostic_l1 import KL1_NONE, KL1_FEATURES, KL1_CRITERION, KL1_LASSO
 from xtrees.agnostic_values_run import (
     AgnMember, AgnRequest, agn_expected_run, agn_kernel_values_run, agn_permutation_values_run, AGN_SW_DEVICE_MODEL,
 )
@@ -115,13 +128,27 @@ comptime EXPLAIN_KIND_PERMUTATION = 2
 comptime EXPLAIN_W_KIND = 0
 comptime EXPLAIN_W_MODEL = 1        # the model copy's C handle bits (WORD_BITS)
 comptime EXPLAIN_W_DATA = 2         # matrix_words header: given (1, MEMBER_LENT_GIVEN 2 lent, 0 None), rows, cols
-comptime EXPLAIN_W_PERTURB = 5      # TreeExplainer feature_perturbation: 0 tree_path_dependent, 1 auto
+comptime EXPLAIN_W_PERTURB = 5      # TreeExplainer feature_perturbation: 0 tree_path_dependent, 1 auto, 2 interventional
+comptime EXPLAIN_W_OUTPUT = 6       # TreeExplainer model_output: EXPLAIN_OUT_*
 comptime EXPLAIN_W_APPROX = 7       # TreeExplainer approximate: 1 True
 comptime EXPLAIN_W_LINK = 8         # KernelExplainer link: 0 identity, 1 logit
 comptime EXPLAIN_W_SEED_GIVEN = 9   # random_state: 0 None (seed 0), 1 an int at word 10
 comptime EXPLAIN_W_SEED = 10
 comptime EXPLAIN_W_HELD = 12        # 1: the model is HELD, not this state's copy (WIRING W-META-3)
 comptime EXPLAIN_HEAD = 16
+
+#: TreeExplainer's model_output codes (core/schema/explain.json)
+comptime EXPLAIN_OUT_RAW = 0
+comptime EXPLAIN_OUT_PROBABILITY = 1
+comptime EXPLAIN_OUT_LOG_LOSS = 2
+comptime EXPLAIN_OUT_PREDICT = 3
+comptime EXPLAIN_OUT_PREDICT_PROBA = 4
+
+#: what one unit of tree_limit is (`_limit_trees`), decided once at the construction
+comptime _LIMIT_TREES = 0        # one tree of the imported form
+comptime _LIMIT_BLOCKS = 1       # one tree of the model, which the imported form holds once an output
+comptime _LIMIT_XGBOOST = 2      # shap over XGBoost without data: tree_limit // outputs iterations, 0 every one
+comptime _LIMIT_LIGHTGBM = 3     # shap over LightGBM without data: num_iteration, 0 every one
 
 #: the queries
 comptime EXPLAIN_Q_VALUES = 1
@@ -155,6 +182,8 @@ comptime _MODEL_FOREST = 1    # a flat forest: xt_agn_model_load, then the glue'
 comptime _MODEL_LINEAR = 2    # a linear model's scores and what its predict makes of them: the glue's *_linear operations
 #: GradientBoosting's model text (gbdt/gbdt_member.mojo GB_BLOCK_MODEL_TEXT)
 comptime _GB_MODEL_TEXT = MEMBER_BLOCK_FAMILY + 8
+#: its category map (core/category_map.mojo's stored words; no words for a model fitted without cat_features)
+comptime _GB_CATEGORY_MAP = MEMBER_BLOCK_FAMILY + 2
 #: DART's arenas, member words and coefficients (gbdt/dart_member.mojo "Fitted-state blocks")
 comptime _DART_COLID = MEMBER_BLOCK_FAMILY + 1
 comptime _DART_QUESVAL = MEMBER_BLOCK_FAMILY + 2
@@ -228,6 +257,20 @@ struct ExplainState(Movable):
     var handle: Int
     var release_op: Int
     var closed: Bool
+    # TreeExplainer's other algorithms (lane w1060)
+    var start32: List[Float32]  # a flat model's starting scores, before the expected value is added to them
+    var interventional: Bool
+    var approximate: Bool       # the constructor's approximate=True: every shap_values call's
+    var out_code: Int           # what is explained (xtrees/shap_imported.mojo SHAP_OUT_*)
+    var out_scale: Float32      # the log odds a raw score of 1 stands for (2: the exponential loss)
+    var twice: Bool             # predict_proba of a binary model: the values of both classes
+    var limit_unit: Int         # _LIMIT_*
+    var per_block: Int          # the imported form's trees of one iteration
+    var twin: Int               # _FORM_FLAT: the same model in the imported form, made by the first call that needs it
+    var twin_slots: Int
+    var twin_width: Int
+    var twin_lock: RegistryLock   # held while the first such call makes it
+    var categories: List[UInt64]  # a GradientBoosting's category map (no words: none)
     # Kernel / Permutation
     var ev64: List[Float64]
     var seed: Int
@@ -275,6 +318,19 @@ struct ExplainState(Movable):
         self.handle = 0
         self.release_op = 0
         self.closed = False
+        self.start32 = List[Float32]()
+        self.interventional = False
+        self.approximate = False
+        self.out_code = SHAP_OUT_RAW
+        self.out_scale = 1.0
+        self.twice = False
+        self.limit_unit = _LIMIT_BLOCKS
+        self.per_block = 1
+        self.twin = 0
+        self.twin_slots = 0
+        self.twin_width = 8
+        self.twin_lock = RegistryLock()
+        self.categories = List[UInt64]()
         self.ev64 = List[Float64]()
         self.seed = 0
         self.logit = False
@@ -396,16 +452,19 @@ def _f64_words(b: _Block) -> List[Float64]:
 # ---------------------------------------------------------------- TreeExplainer's construction
 
 
-def _path_width(mut s: ExplainState, meta: List[Int32]) raises:
+def _width_of(slots: Int, depth: Int) raises -> Int:
     """The door's path width (:616-622): a power of two above min(slots, depth), at most 256."""
-    s.slots = Int(meta[0])
-    var depth = Int(meta[1])
     var width = 8
-    while width < min(s.slots, depth) + 1:  # small-loop(path width power of two, at most 6 steps)
+    while width < min(slots, depth) + 1:  # small-loop(path width power of two, at most 6 steps)
         width *= 2
     if width > 256:
         raise Error("NotImplementedError: TreeExplainer supports paths with at most 255 distinct split features")
-    s.width = width
+    return width
+
+
+def _path_width(mut s: ExplainState, meta: List[Int32]) raises:
+    s.slots = Int(meta[0])
+    s.width = _width_of(s.slots, Int(meta[1]))
 
 
 def _node_counts(model: Int, block: Int) raises -> List[Int32]:
@@ -428,13 +487,10 @@ def _node_counts(model: Int, block: Int) raises -> List[Int32]:
 def _flat_forest(mut s: ExplainState, family: Int, data_given: Bool) raises:
     """The flat forest of a forest, a decision tree or an ExtraTrees model (the door's `_flat` :262-274): the
     member's five arrays, the output count, scales 1 / n_trees, initial values 0. Without data: the feature count
-    is the model's and the covers are its training node counts (`_node_counts`)."""
+    is the model's and the covers are its training node counts (`_node_counts`). A tree classifier of several label
+    outputs (lane trees-multioutput) is explained as its leaves hold it: n_outputs blocks of the leaf stride's class
+    probabilities, side by side, one explained output a class column."""
     var scalars = _f64_words(_export(s.model, MEMBER_BLOCK_SCALARS))
-    if len(scalars) >= 5 and Int(scalars[4]) >= 2 and Int(scalars[4]) != Int(scalars[3]):
-        # lane trees-multioutput: a multi-output tree classifier (its class word, the stride, below its leaf width
-        # n_outputs x stride: ensemble/forest_member_run.mojo `mo`); one compare per explainer construction
-        raise Error("NotImplementedError: mojolearn: TreeExplainer explains a tree classifier of one label output; "
-            + "this model was fit on several outputs: explain each output's model of MultiOutputClassifier instead")
     s.k = max(Int(scalars[3]), 1)
     s.offsets = _i32(_export(s.model, _FM_OFFSETS), "offsets")
     s.colid = _i32(_export(s.model, _FM_COLID), "colid")
@@ -519,12 +575,9 @@ def _dart_forest(mut s: ExplainState, data_given: Bool) raises:
         s.ev32[c] = Float32(scalars[4 + c]) if 4 + c < len(scalars) else Float32(0)
 
 
-def _tree_prepare(mut s: ExplainState) raises:
-    """XT_TREE_SHAP_PREPARE over the flat forest (the door's `_construct` :573-622): the covers counted from the
-    background, the expected value, the path width; a GPU column keeps them under a retained handle. Without data
-    (`s.nb` 0) the covers are the model's training node counts, already in `s.cover` (`_flat_forest`, `_dart_forest`):
-    the prepare takes them as given (shap's path-dependent `node_sample_weight`) on every column, and the expected
-    value is the cover-weighted mean of the leaves."""
+def _tree_check(mut s: ExplainState) raises:
+    """The flat forest's extents admitted before a kernel reads them, the cover array made (counted from the background,
+    or given by the model), and the model's starting scores kept apart from the expected value the prepare adds."""
     s.nt = len(s.offsets) - 1
     if s.nt < 1 or s.offsets[0] != 0:
         raise Error("ValueError: TreeExplainer: the model holds no trees")
@@ -543,6 +596,52 @@ def _tree_prepare(mut s: ExplainState) raises:
         raise Error("ValueError: TreeExplainer node buffers differ from forest offsets")
     if not given:
         s.cover = List[Int32](length=s.nn, fill=Int32(0))
+    s.start32 = s.ev32.copy()
+
+
+def _import_flat(s: ExplainState) raises -> Int:
+    """The flat forest filed in the glue's registry in the imported form (XT_IMPORT_FLAT): the model's handle there."""
+    var lmeta = List[Int32](length=IMP_META_WORDS, fill=Int32(0))
+    var handle = xt_import_flat(s.glue, s.forest_words(), Int(s.scales.unsafe_ptr()), Int(s.cover.unsafe_ptr()),
+                                Int(s.start32.unsafe_ptr()), Int(lmeta.unsafe_ptr()), s.nt, s.nn, s.k, s.d)
+    _ = len(lmeta)
+    if handle < 1:
+        raise Error("ValueError: TreeExplainer model handle must be positive")
+    return handle
+
+
+def _twin(mut s: ExplainState) raises:
+    """The flat model's explainer in the imported form, which runs Saabas' approximation and the tree limit
+    (xtrees/shap_imported.mojo). Once an explainer, by the first call that asks for either; two such calls at once make
+    one (the lock is theirs alone: a call that asks for neither takes none)."""
+    var hold = RegistryHold(s.twin_lock.at())
+    if s.twin > 0:
+        hold.give()
+        return
+    var model = _import_flat(s)
+    var ev = List[Float32](length=s.k, fill=Float32(0))
+    var meta = List[Int32](length=3, fill=Int32(0))
+    var made = 0
+    try:
+        made = xt_import_shap_prepare(s.glue, Int(ev.unsafe_ptr()), Int(meta.unsafe_ptr()), model,
+                                      Int(s.bg.unsafe_ptr()) if s.nb > 0 else 0, s.nb, s.d)
+    except error:
+        xt_handle_release(s.glue, XT_IMPORT_RELEASE, model)
+        hold.give()
+        raise error^
+    _ = len(ev)
+    s.twin_slots = Int(meta[0])
+    s.twin_width = _width_of(s.twin_slots, Int(meta[1]))  # (within bounds: the flat prepare admitted the same trees)
+    s.twin = made
+    hold.give()
+
+
+def _tree_prepare(mut s: ExplainState) raises:
+    """XT_TREE_SHAP_PREPARE over the flat forest (the door's `_construct` :573-622): the covers counted from the
+    background, the expected value, the path width; a GPU column keeps them under a retained handle. Without data
+    (`s.nb` 0) the covers are the model's training node counts, already in `s.cover` (`_flat_forest`, `_dart_forest`):
+    the prepare takes them as given (shap's path-dependent `node_sample_weight`) on every column, and the expected
+    value is the cover-weighted mean of the leaves."""
     var meta = List[Int32](length=3, fill=Int32(0))
     var prep: List[Int] = [s.nb, s.d, s.nt, s.k, s.nn]
     var handle = xt_tree_shap_prepare(s.glue, s.forest_words(), Int(s.scales.unsafe_ptr()), Int(s.bg.unsafe_ptr()),
@@ -562,8 +661,14 @@ def _imported_prepare(mut s: ExplainState, model_handle: Int, owns_model: Bool) 
     s.ev32 = List[Float32](length=s.k, fill=Float32(0))
     var meta = List[Int32](length=3, fill=Int32(0))
     var bg = Int(s.bg.unsafe_ptr()) if s.nb > 0 else 0
-    var handle = xt_import_shap_prepare(s.glue, Int(s.ev32.unsafe_ptr()), Int(meta.unsafe_ptr()), model_handle, bg,
+    var handle = 0
+    try:
+        handle = xt_import_shap_prepare(s.glue, Int(s.ev32.unsafe_ptr()), Int(meta.unsafe_ptr()), model_handle, bg,
                                         s.nb, s.d)
+    except error:
+        if owns_model:
+            xt_handle_release(s.glue, XT_IMPORT_RELEASE, model_handle)
+        raise error^
     if handle < 1:
         if owns_model:
             xt_handle_release(s.glue, XT_IMPORT_RELEASE, model_handle)
@@ -574,16 +679,33 @@ def _imported_prepare(mut s: ExplainState, model_handle: Int, owns_model: Bool) 
     _path_width(s, meta)
 
 
+def _code_categories(categories: List[UInt64], d: Int, mut x: List[Float32], n: Int) raises:
+    """The categorical columns of the n x d rows in x written over with the model's category codes, as its predict
+    writes them (core/category_map.mojo: a value the fit did not see takes the unseen code). Rows across the host cores;
+    once a call, for a model that has a category map."""
+    if n < 1:
+        return
+    var block = CategoryKeyPtr(unsafe_from_address=Int(categories.unsafe_ptr()))
+    var rows = _F32P(unsafe_from_address=Int(x.unsafe_ptr()))
+    var units = max(1, host_predict_task_count_work(n, n * 16))
+    var chunk = host_predict_chunk(n, units)
+    for c in range(category_block_columns(block, len(categories), d)):  # driver-loop: over the categorical columns
+        var f = category_block_feature(block, c)
+        var keys = category_block_keys(block, c)
+        var count = category_block_count(block, c)
+
+        def code(unit: Int) {imm n, imm d, imm f, imm chunk, imm keys, imm count, imm rows}:
+            for r in range(unit * chunk, min((unit + 1) * chunk, n)):
+                var key = category_key_f32(rows[unsafe_offset=r * d + f])
+                rows[unsafe_offset=r * d + f] = Float32(category_code_of(keys, count, key))
+
+        host_parallelize(code, units)
+
+
 def _gbdt_forest(mut s: ExplainState, data_given: Bool) raises:
     """GradientBoosting (and its two adapters): its model text loaded once into an imported forest this state owns
     (the door's `_construct_gbdt` :763-851)."""
     var entry = member_state_find(s.model)
-    for i in range(len(entry[].record.keys)):  # small-loop(the model's named values)
-        if entry[].record.keys[i] == "cat_features" and entry[].record.values[i].kind != SCHEMA_VALUE_NONE:
-            raise Error("NotImplementedError: TreeExplainer: this GradientBoosting model has categorical features"
-                + " (cat_features): its splits test a category or a target statistic, not a threshold on a"
-                + " column of X, so tree SHAP values over the input columns do not apply. Explain a model"
-                + " fitted without cat_features (categories encoded as numbers)")
     var started = nested_start_of(entry[].plan, entry[].state)
     if started != 0:
         # lane w1072: the raw score is the init estimator's part and the trees'; the trees alone would explain another
@@ -616,21 +738,180 @@ def _gbdt_forest(mut s: ExplainState, data_given: Bool) raises:
         raise Error("NotImplementedError: TreeExplainer: this GradientBoosting model stores no leaf weights for"
             + " node covers (SymmetricTree models do not store them); pass background data")
     s.d = d
+    # a model fitted with cat_features reads its categorical columns as the codes of its category map
+    # (gbdt/gbdt_member.mojo `_category_apply_map`): the map is kept, and the background is coded once, here
+    var stored = _export(s.model, _GB_CATEGORY_MAP)
+    if stored.count() > 0:
+        s.categories = List[UInt64](length=stored.count(), fill=UInt64(0))
+        unsafe_memcpy(dest=s.categories.unsafe_ptr(),
+                      src=CategoryKeyPtr(unsafe_from_address=stored.address()), count=stored.count())
+        try:
+            _code_categories(s.categories, d, s.bg, s.nb)
+        except error:
+            xt_handle_release(s.glue, XT_IMPORT_RELEASE, handle)
+            raise error^
+    # tree_limit counts trees as shap does over scikit-learn's histogram boosting (one a class an iteration); a tree of
+    # GradientBoosting itself holds every output
+    s.per_block = max(Int(lmeta[IMP_META_PER_ITER]), 1)
+    s.limit_unit = _LIMIT_TREES if entry[].record.name == "HistGradientBoostingClassifier" else _LIMIT_BLOCKS
     _imported_prepare(s, handle, True)
 
 
-def _tree_new(mut s: ExplainState, w: _F64Words, data_given: Bool) raises:
-    """TreeExplainer's construction (the door's `_construct` :520-641), in its order."""
-    if w[unsafe_offset=EXPLAIN_W_APPROX] != 0.0:
-        raise Error("NotImplementedError: TreeExplainer(approximate=True) (Saabas' approximation) is not supported")
-    var auto = w[unsafe_offset=EXPLAIN_W_PERTURB] != 0.0
-    if auto and data_given:
-        raise Error("NotImplementedError: TreeExplainer: feature_perturbation='auto' with data is shap's"
-            + " interventional algorithm, which is not available; pass"
-            + " feature_perturbation='tree_path_dependent' (the node covers counted from data)")
+def _named(model: Int, key: String, var fallback: String) raises -> String:
+    """The model's named text value `key`; `fallback`, its class's default, where it was not given."""
+    var entry = member_state_find(model)
+    ref record = entry[].record
+    for i in range(len(record.keys)):  # small-loop(the model's named values)
+        if record.keys[i] == key and record.values[i].kind == SCHEMA_VALUE_TEXT:
+            return record.values[i].text
+    return fallback^
+
+
+def _text_block(model: Int, block: Int) raises -> String:
+    """One NUL-ended text value of an ImportedTreeModel (objective_, format_)."""
+    var b = _export(model, block)
+    var nbytes = b.count()
+    while nbytes > 0 and b.bytes[nbytes - 1] == 0:  # small-loop(the value's NUL end: one byte)
+        nbytes -= 1
+    return String(StringSlice(unsafe_from_utf8=Span(b.bytes)[0:nbytes]))
+
+
+def _explained_output(mut s: ExplainState, code: Int, family: Int, imported: Bool) raises:
+    """WHAT IS EXPLAINED (shap/explainers/_tree.py `TreeEnsemble`, `get_transform`): the units of the model's leaves
+    (`units`: shap's tree_output) and the loss it was fitted with (`loss`: shap's objective), read once from the model,
+    then the transform of `model_output`, or shap's refusal. Two places read the model where shap's tables read its name:
+    a forest classifier's leaves are probabilities, so its log loss is refused (shap takes them for log odds), and a
+    regressor's squared error is known by scikit-learn's present name for it."""
     var entry = member_state_find(s.model)
-    var family = entry[].family
-    var imported = family == MEMBER_FAMILY_EXPLAIN and entry[].record.name == "ImportedTreeModel"
+    var name = entry[].record.name
+    var classifier = entry[].record.role == SCHEMA_ESTIMATOR_CLASSIFIER
+    var hist = name == "HistGradientBoostingClassifier"
+    var units = String("raw_value")
+    var loss = String("None")
+    var fmt = String("")
+    if imported:
+        fmt = _text_block(s.model, IMPORT_BLOCK_FORMAT)
+        var objective = _text_block(s.model, IMPORT_BLOCK_OBJECTIVE)
+        if (objective == "binary:logistic" or objective == "reg:logistic" or objective == "binary"
+                or ((objective == "Logloss" or objective == "CrossEntropy") and s.k == 1)):
+            units = String("log_odds")
+            loss = String("binary_crossentropy")
+        elif (objective == "reg:squarederror" or objective == "reg:linear" or objective == "regression"
+                or objective == "RMSE"):
+            loss = String("squared_error")
+        else:
+            units = String("None")
+    elif family == MEMBER_FAMILY_DART:
+        if not classifier:
+            loss = String("squared_error")
+        elif s.k == 1:
+            units = String("log_odds")
+            loss = String("binary_crossentropy")
+        else:
+            units = String("None")
+    elif family == MEMBER_FAMILY_GBDT and name == "GradientBoosting":
+        var given = gbdt_loss_base(_named(s.model, String("loss_function"), String("RMSE")))
+        if (given == "Logloss" or given == "CrossEntropy") and s.k == 1:
+            units = String("log_odds")
+            loss = String("binary_crossentropy")
+        elif given == "RMSE":
+            loss = String("squared_error")
+        else:
+            units = String("None")
+    elif family == MEMBER_FAMILY_GBDT and classifier:
+        if s.k > 1:
+            units = String("None")
+        else:
+            units = String("log_odds")
+            if _named(s.model, String("loss"), String("log_loss")) == "exponential":
+                s.out_scale = 2.0  # predict_proba is the sigmoid of twice the raw score
+            else:
+                loss = String("binary_crossentropy")
+    elif family == MEMBER_FAMILY_GBDT:
+        if _named(s.model, String("loss"), String("squared_error")) == "squared_error":
+            loss = String("squared_error")
+    elif classifier:
+        units = String("probability")
+        loss = _named(s.model, String("criterion"), String("gini"))
+    else:
+        var criterion = _named(s.model, String("criterion"), String("squared_error"))
+        if criterion == "squared_error" or criterion == "friedman_mse" or criterion == "mse":
+            loss = String("squared_error")
+    if imported and not s.interventional and s.nb == 0:
+        # shap hands these to the source library, whose own iterations tree_limit then counts
+        if fmt == "xgboost":
+            s.limit_unit = _LIMIT_XGBOOST
+        elif fmt == "lightgbm":
+            s.limit_unit = _LIMIT_LIGHTGBM
+    elif imported:
+        s.limit_unit = _LIMIT_TREES
+    var want = code
+    if code == EXPLAIN_OUT_PREDICT and name == "HistGradientBoostingRegressor":
+        want = EXPLAIN_OUT_RAW
+    elif code == EXPLAIN_OUT_PREDICT_PROBA and (hist or (fmt == "xgboost" and units == "log_odds")):
+        want = EXPLAIN_OUT_PROBABILITY
+        s.twice = s.k == 1
+    if want == EXPLAIN_OUT_RAW:
+        return
+    if not s.interventional:
+        raise Error("ValueError: Only model_output=\"raw\" is supported for feature_perturbation=\"tree_path_dependent\"")
+    if hist and s.k > 1:
+        raise Error("NotImplementedError: Multi-output HistGradientBoostingClassifier models are not yet supported unless"
+            + " model_output=\"raw\".")
+    if want == EXPLAIN_OUT_PROBABILITY:
+        if units == "log_odds":
+            s.out_code = SHAP_OUT_LOGISTIC
+        elif units != "probability":  # (probabilities already: the raw values)
+            raise Error("NotImplementedError: model_output = \"probability\" is not yet supported when model.tree_output"
+                + " = \"" + units + "\"!")
+    elif want == EXPLAIN_OUT_LOG_LOSS:
+        if loss == "squared_error" and s.k == 1:
+            s.out_code = SHAP_OUT_SQUARED
+        elif loss == "binary_crossentropy":
+            s.out_code = SHAP_OUT_LOG_LOSS
+        else:
+            raise Error("NotImplementedError: model_output = \"log_loss\" is not yet supported when model.objective = \""
+                + loss + "\"" + (" and the model has " + String(s.k) + " outputs" if s.k > 1 else "") + "!")
+    else:
+        var word = String("predict") if want == EXPLAIN_OUT_PREDICT else String("predict_proba")
+        raise Error("ValueError: Unrecognized model_output parameter value: " + word + "! If `model." + word
+            + "` is a valid function, open a Github issue to ask that this method be supported. If you want"
+            + " 'predict_proba' just use 'probability' for now.")
+
+
+def _interventional_new(mut s: ExplainState) raises:
+    """The background rows kept beside the prepared trees, and the expected value of the explained output over them
+    (XT_IMPORT_SHAP_BACKGROUND; the raw output's is the prepare's own)."""
+    xt_import_shap_background(s.glue, s.handle, Int(s.bg.unsafe_ptr()), s.nb, s.out_code, s.out_scale,
+                              Int(s.ev32.unsafe_ptr()))
+    if s.twice:
+        var p = s.ev32[0]
+        s.ev32 = [Float32(1.0) - p, p]
+        s.k = 2
+
+
+def _tree_new(mut s: ExplainState, w: _F64Words, data_given: Bool) raises:
+    """TreeExplainer's construction (the door's `_construct` :520-641), in its order; then what it explains
+    (`_explained_output`) and, for the interventional values, the background rows. A refusal releases what was
+    prepared (nothing before the prepare)."""
+    var perturb = w[unsafe_offset=EXPLAIN_W_PERTURB]
+    s.approximate = w[unsafe_offset=EXPLAIN_W_APPROX] != 0.0
+    s.interventional = perturb == 2.0 or (perturb == 1.0 and data_given)
+    var family = member_state_find(s.model)[].family
+    var imported = family == MEMBER_FAMILY_EXPLAIN and member_state_find(s.model)[].record.name == "ImportedTreeModel"
+    try:
+        _tree_model(s, family, imported, data_given)
+        _explained_output(s, Int(w[unsafe_offset=EXPLAIN_W_OUTPUT]), family, imported)
+        if s.interventional:
+            _interventional_new(s)
+    except error:
+        _release(s)
+        raise error^
+
+
+def _tree_model(mut s: ExplainState, family: Int, imported: Bool, data_given: Bool) raises:
+    """The model's trees prepared, by its family."""
+    var entry = member_state_find(s.model)
     var flat = (family == MEMBER_FAMILY_DART or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES
                 or family == MEMBER_FAMILY_TREE)
     if not imported and family != MEMBER_FAMILY_GBDT and not flat:
@@ -640,6 +921,11 @@ def _tree_new(mut s: ExplainState, w: _F64Words, data_given: Bool) raises:
         # satisfy)
         raise Error("NotImplementedError: TreeExplainer requires a fitted built-in flat forest, decision tree or DART"
             + " model")
+    if s.interventional and not data_given:
+        raise Error("ValueError: A background dataset must be provided unless you are using"
+            + " feature_perturbation=\"tree_path_dependent\"!")
+    if s.interventional and s.nb < 1:
+        raise Error("ValueError: TreeExplainer: data must hold at least one row")
     # Without data (shap's tree_path_dependent with data=None, also feature_perturbation='auto' with no data): a flat
     # model's covers are its training node counts (`_flat_forest` / `_dart_forest`, refused in words when the model
     # holds none); an imported model's are its file's (XT_IMPORT_SHAP_PREPARE with no background, refused in words when
@@ -654,6 +940,7 @@ def _tree_new(mut s: ExplainState, w: _F64Words, data_given: Bool) raises:
         if data_given and s.nb < 1:
             raise Error("ValueError: TreeExplainer: data must hold at least one row")
         s.d = d
+        s.per_block = max(s.nt // max(Int(scalars[3]), 1), 1)
         _imported_prepare(s, import_member_model(entry[].state), False)
         return
     if family == MEMBER_FAMILY_GBDT:
@@ -666,6 +953,11 @@ def _tree_new(mut s: ExplainState, w: _F64Words, data_given: Bool) raises:
         _dart_forest(s, data_given)
     else:
         _flat_forest(s, family, data_given)  # (a flat family: every other was refused by its type above)
+    s.per_block = s.k
+    _tree_check(s)
+    if s.interventional:
+        _imported_prepare(s, _import_flat(s), True)
+        return
     _tree_prepare(s)
 
 
@@ -934,21 +1226,80 @@ def _put(call: _CallPtr, var name: String, var bytes: List[UInt8], dtype: Int, v
     _RESULTS(unsafe_from_address=call[].result_sink)[].append(field^)
 
 
-def _tree_call_words(call: _CallPtr, who: String, values_form: Bool) raises:
-    """`_shap_call_words` (:501): y None, tree_limit None or -1, approximate False, check_additivity a bool."""
-    if _value(call, 0).kind != SCHEMA_VALUE_NONE:
-        raise Error("NotImplementedError: TreeExplainer." + who + "(y=...) explains a loss, which needs"
-            + " model_output='log_loss' (not available); pass y=None")
-    var limit = _value(call, 1)
-    if limit.kind != SCHEMA_VALUE_NONE and not (limit.kind == SCHEMA_VALUE_INT and Int(limit.integer) == -1):
-        raise Error("NotImplementedError: TreeExplainer." + who + " explains every tree; tree_limit must be None"
-            + " or -1")
-    if values_form:
-        var approximate = _value(call, 2)
-        if approximate.kind != SCHEMA_VALUE_BOOL or approximate.number != 0.0:
-            raise Error("NotImplementedError: TreeExplainer.shap_values(approximate=True) is not supported")
-        if _value(call, 3).kind != SCHEMA_VALUE_BOOL:
-            raise Error("TypeError: TreeExplainer.shap_values check_additivity must be a bool")
+def _limit_trees(s: ExplainState, value: SchemaValue, who: String) raises -> Int:
+    """tree_limit as a count of the imported form's trees: -1 every tree (None, a negative count, or one past the
+    model's, as shap reads them), 0 none."""
+    if value.kind == SCHEMA_VALUE_NONE:
+        return -1
+    if value.kind != SCHEMA_VALUE_INT:
+        raise Error("TypeError: TreeExplainer." + who + " tree_limit must be None or an int")
+    var asked = Int(value.integer)
+    if asked < 0:
+        return -1
+    var held = s.nt * s.per_block if s.form == _FORM_FLAT or len(s.offsets) > 0 else s.nt
+    var per = s.per_block
+    if s.limit_unit == _LIMIT_TREES:
+        per = 1
+    elif s.limit_unit == _LIMIT_XGBOOST:
+        asked = asked // max(s.k, 1)
+    if asked == 0 and s.limit_unit >= _LIMIT_XGBOOST:
+        return -1
+    return -1 if asked > held // per else asked * per
+
+
+def _labels(s: ExplainState, call: _CallPtr, n: Int) raises -> List[Float32]:
+    """y (array 1, optional) as float32, one label a row of X: read for model_output='log_loss' alone, which needs it
+    (shap's refusals); no other output reads one."""
+    var address = _IntP(unsafe_from_address=call[].arrays)[unsafe_offset=1] if call[].array_count > 1 else 0
+    if s.out_code < SHAP_OUT_LOG_LOSS:
+        if address != 0:
+            raise Error("ValueError: TreeExplainer: y is read when model_output='log_loss' is explained; pass y=None")
+        return List[Float32]()
+    if address == 0:
+        raise Error("ValueError: Both samples and labels must be provided when model_output = \"log_loss\" (i.e."
+            + " `explainer.shap_values(X, y)`)!")
+    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=1]) if call[].array_ranks != 0 else 1
+    var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[unsafe_offset=1])
+    if rank != 1 and not (rank == 2 and extents[unsafe_offset=1] == 1):
+        raise Error("ValueError: TreeExplainer: y must hold one label a row of X")
+    var count = Int(extents[unsafe_offset=0])
+    if count != n:
+        raise Error("ValueError: The number of labels (" + String(count) + ") does not match the number of samples to"
+            + " explain (" + String(n) + ")!")
+    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[unsafe_offset=1]) if call[].array_dtypes != 0 else MEMBER_F32
+    var code = _hp(word & MEMBER_DTYPE_MASK)
+    if code < 0:
+        raise Error("TypeError: TreeExplainer: y must hold numbers")
+    var out = List[Float32](length=max(n, 1), fill=Float32(0))
+    if n > 0:
+        _ = admitted_cast_elements(address, code, Int(out.unsafe_ptr()), HP_F32, n)
+        if not host_all_finite_f32(_F32P(unsafe_from_address=Int(out.unsafe_ptr())), n):
+            raise Error("ValueError: Input y contains NaN or infinity.")
+    return out^
+
+
+def _tree_algorithm(s: ExplainState, call: _CallPtr, interactions: Bool) raises -> Int:
+    """The algorithm of one call (xtrees/glue_abi.mojo SHAP_ALGORITHM_*): the exact values unless Saabas' are asked for
+    by the call or by the constructor; the interaction values of the raw output, path-dependent, alone (shap's)."""
+    if interactions:
+        if s.out_code != SHAP_OUT_RAW:
+            raise Error("NotImplementedError: Only model_output = \"raw\" is supported for SHAP interaction values right"
+                + " now!")
+        if s.interventional:
+            raise Error("NotImplementedError: FEATURE_DEPENDENCE::independent does not support interactions! Pass"
+                + " feature_perturbation='tree_path_dependent'")
+        return SHAP_ALGORITHM_PAIRS
+    var approximate = _value(call, 1)
+    if approximate.kind != SCHEMA_VALUE_BOOL:
+        raise Error("TypeError: TreeExplainer.shap_values approximate must be a bool")
+    if _value(call, 2).kind != SCHEMA_VALUE_BOOL:
+        raise Error("TypeError: TreeExplainer.shap_values check_additivity must be a bool")
+    if s.approximate or approximate.number != 0.0:
+        if s.out_code != SHAP_OUT_RAW:
+            raise Error("NotImplementedError: TreeExplainer.shap_values(approximate=True) explains the raw output;"
+                + " model_output must be 'raw'")
+        return SHAP_ALGORITHM_SAABAS
+    return SHAP_ALGORITHM_INTERVENTIONAL if s.interventional else SHAP_ALGORITHM_PATH
 
 
 def _tree_values(s: _StatePtr, call: _CallPtr, interactions: Bool) raises:
@@ -956,9 +1307,13 @@ def _tree_values(s: _StatePtr, call: _CallPtr, interactions: Bool) raises:
     if s[].closed:
         raise Error("RuntimeError: this TreeExplainer has been closed")
     var who = String("shap_interaction_values") if interactions else String("shap_values")
-    _tree_call_words(call, who, not interactions)
+    var algorithm = _tree_algorithm(s[], call, interactions)
+    var limit = _limit_trees(s[], _value(call, 0), who)
     var n = 0
     var x = _rows(s, call, n)
+    if len(s[].categories) > 0:
+        _code_categories(s[].categories, s[].d, x, n)
+    var y = _labels(s[], call, n)
     var d = s[].d
     var k = s[].k
     var count = n * d * (d if interactions else 1) * k
@@ -967,7 +1322,16 @@ def _tree_values(s: _StatePtr, call: _CallPtr, interactions: Bool) raises:
     # the interactions)
     var bytes = List[UInt8](length=max(count, 1) * 4, fill=UInt8(0))
     var phi = _F32P(unsafe_from_address=Int(bytes.unsafe_ptr()))
-    if n > 0:
+    var other = limit >= 0 or algorithm == SHAP_ALGORITHM_SAABAS or algorithm == SHAP_ALGORITHM_INTERVENTIONAL
+    if n > 0 and other and limit != 0:  # (no tree gives no value: zeros)
+        if s[].form == _FORM_FLAT:
+            _twin(s[])
+        var flat = s[].form == _FORM_FLAT
+        xt_import_shap_explain(s[].glue, s[].twin if flat else s[].handle, Int(x.unsafe_ptr()), Int(phi),
+                               Int(y.unsafe_ptr()) if len(y) > 0 else 0, n, s[].twin_slots if flat else s[].slots,
+                               s[].twin_width if flat else s[].width, algorithm, s[].out_code, s[].out_scale,
+                               max(limit, 0), s[].twice and algorithm == SHAP_ALGORITHM_INTERVENTIONAL)
+    elif n > 0 and not other:
         if s[].handle > 0:
             var op: Int
             if s[].form == _FORM_IMPORTED:
@@ -982,6 +1346,7 @@ def _tree_values(s: _StatePtr, call: _CallPtr, interactions: Bool) raises:
                                     Int(s[].cover.unsafe_ptr()), Int(x.unsafe_ptr()), Int(phi), words,
                                     interactions)
     _ = len(x)
+    _ = len(y)
     var shape: List[Int] = [n, d]
     if interactions:
         shape.append(d)
@@ -990,13 +1355,20 @@ def _tree_values(s: _StatePtr, call: _CallPtr, interactions: Bool) raises:
     _put(call, who^, bytes^, MEMBER_F32, shape^)
 
 
-def _release(s: _StatePtr):
-    """The prepared glue handle released by its operation (the door's TreeShapOwner.close); never raises."""
-    var handle = s[].handle
-    s[].handle = 0
+def _release(mut s: ExplainState):
+    """The prepared glue handles released by their operations (the door's TreeShapOwner.close); never raises."""
+    var handle = s.handle
+    var twin = s.twin
+    s.handle = 0
+    s.twin = 0
     if handle > 0:
         try:
-            xt_handle_release(s[].glue, s[].release_op, handle)
+            xt_handle_release(s.glue, s.release_op, handle)
+        except:
+            pass
+    if twin > 0:
+        try:
+            xt_handle_release(s.glue, XT_IMPORT_SHAP_RELEASE_MODEL, twin)
         except:
             pass
 
@@ -1075,20 +1447,65 @@ def _linear_block(s: ExplainState) raises -> List[Float32]:
     return block^
 
 
+comptime _L1_TEXT = ("ValueError: KernelExplainer.shap_values l1_reg must be 'num_features(int)', 'aic', 'bic', a float, or"
+    + " 'auto', False or 0 for no feature selection")
+
+
+@fieldwise_init
+struct _L1Choice(Copyable, Movable):
+    """l1_reg read: `mode` xtrees/agnostic_l1.mojo KL1_*, `limit` num_features' count, `number` the lasso penalty; for a
+    criterion the price of a feature, 2 for 'aic', and 0 for 'bic', whose price waits for the sample count."""
+    var mode: Int
+    var limit: Int
+    var number: Float64
+
+
+def _l1_reg(value: SchemaValue) raises -> _L1Choice:
+    if value.kind == SCHEMA_VALUE_TEXT:
+        if value.text == "auto":
+            return _L1Choice(KL1_NONE, 0, 0.0)
+        if value.text == "aic":
+            return _L1Choice(KL1_CRITERION, 0, 2.0)
+        if value.text == "bic":
+            return _L1Choice(KL1_CRITERION, 0, 0.0)
+        if value.text.startswith("num_features(") and value.text.endswith(")"):
+            var count = 0
+            var digits = 0
+            var bytes = value.text.as_bytes()
+            for i in range(13, len(bytes) - 1):  # small-loop(the count's digits)
+                var c = Int(bytes[i])
+                if c == 32:  # (Python's int takes spaces around the digits)
+                    continue
+                if c < 48 or c > 57 or digits > 9:
+                    raise Error(_L1_TEXT)
+                count = count * 10 + c - 48
+                digits += 1
+            if digits > 0:
+                return _L1Choice(KL1_FEATURES, count, 0.0)
+        raise Error(_L1_TEXT)
+    if value.kind == SCHEMA_VALUE_BOOL and value.number == 0.0:
+        return _L1Choice(KL1_NONE, 0, 0.0)
+    if value.kind != SCHEMA_VALUE_INT and value.kind != SCHEMA_VALUE_FLOAT:
+        raise Error(_L1_TEXT)
+    var penalty = Float64(Int(value.integer)) if value.kind == SCHEMA_VALUE_INT else value.number
+    if penalty == 0.0:
+        return _L1Choice(KL1_NONE, 0, 0.0)
+    if not (penalty > 0.0 and penalty < 1.7976931348623157e308):
+        raise Error("ValueError: The 'alpha' parameter of Lasso must be a float in the range [0.0, inf). Got "
+            + String(penalty) + " instead.")
+    return _L1Choice(KL1_LASSO, 0, penalty)
+
+
 def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
     """`_kernel_values_over` (:1368) / `_permutation_values_over` (:1554): the settings, the rows, the RUN over the
     native model handle, the float64 values."""
     var name = _name(s[].kind)
     var ns = 0
     var npm = 0
+    var l1 = _L1Choice(KL1_NONE, 0, 0.0)
     if s[].kind == EXPLAIN_KIND_KERNEL:
         var nsamples = _value(call, 0)
-        var l1 = _value(call, 1)
-        var l1_ok = ((l1.kind == SCHEMA_VALUE_TEXT and l1.text == "auto") or (l1.kind == SCHEMA_VALUE_BOOL
-                     and l1.number == 0.0) or (l1.kind == SCHEMA_VALUE_INT and Int(l1.integer) == 0))
-        if not l1_ok:
-            raise Error("NotImplementedError: KernelExplainer carries no l1 feature selection; l1_reg must be 'auto',"
-                + " False or 0")
+        l1 = _l1_reg(_value(call, 1))
         if nsamples.kind == SCHEMA_VALUE_TEXT and nsamples.text == "auto":
             ns = 2 * s[].d + 2048  # 'auto': 2 M + 2048 over the explainer's features
         elif nsamples.kind == SCHEMA_VALUE_INT:
@@ -1131,6 +1548,18 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
             raise Error(_NONFINITE)
         var req = AgnRequest(Int(x.unsafe_ptr()), Int(s[].bg.unsafe_ptr()), Int(phi), n, s[].nb, d, k,
                              s[].seed, s[].switches, MEMBER_ROUTE_MODE != 1, MEMBER_ROUTE_COLUMN_HOST)
+        if l1.mode != KL1_NONE and d > 1:
+            # the coalitions the schedule makes: as many as asked for, or every one of a model of few features
+            var made = min(ns, (1 << d) - 2) if d <= 30 else ns
+            if l1.mode == KL1_CRITERION and 2 * made <= d + 1:
+                raise Error("ValueError: You are using LassoLarsIC in the case where the number of samples is smaller than"
+                    + " the number of features. In this setting, getting a good estimate for the variance of the noise is"
+                    + " not possible. Give KernelExplainer.shap_values a larger nsamples, or another l1_reg")
+            req.l1_mode = l1.mode
+            req.l1_limit = min(l1.limit, d)
+            if l1.mode == KL1_CRITERION and l1.number == 0.0:
+                l1.number = identical_log64(Float64(2 * made))  # 'bic': the log of the regression's rows, two a coalition
+            req.l1_word = Int(bitcast[DType.int64](l1.number))
         var linear = List[Float32]()
         var linear_at = 0
         var handed = False
@@ -1221,7 +1650,7 @@ def _free(state: Int):
     if state == 0:
         return
     var s = _StatePtr(unsafe_from_address=state)
-    _release(s)
+    _release(s[])
     try:
         member_handoff_free(s[].bg_slot)  # (nothing without one)
         member_handoff_free(s[].wb_slot)
@@ -1257,6 +1686,11 @@ def _export_block(s: _StatePtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(s[].scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
         return
     if block == EXPLAIN_BLOCK_EXPECTED:
+        if s[].kind == EXPLAIN_KIND_TREE and s[].out_code >= SHAP_OUT_LOG_LOSS:
+            # (shap's expected_value is then a function of the label)
+            raise Error("AttributeError: 'TreeExplainer' object has no attribute 'expected_value' with"
+                + " model_output='log_loss': the expected loss depends on the row's label; it is the mean loss of the"
+                + " background rows at that label")
         if s[].kind == EXPLAIN_KIND_TREE:
             call[].dst = MemberMatrix(Int(s[].ev32.unsafe_ptr()), 1, s[].k, MEMBER_F32)
         else:
@@ -1313,7 +1747,7 @@ def _explain_member(operation: Int, address: Int) raises -> Int:
         elif q == EXPLAIN_Q_INTERACTIONS:
             _tree_values(s, call, True)
         elif q == EXPLAIN_Q_CLOSE:
-            _release(s)
+            _release(s[])
             s[].closed = True
         else:
             member_unsupported(_name(s[].kind), operation)

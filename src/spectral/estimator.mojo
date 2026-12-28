@@ -70,6 +70,7 @@ Four are spent, the first two on the SURFACE and neither on arithmetic:
 Nothing else in this file computes.
 """
 
+from std.memory import unsafe_memcpy
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL as _DEVCTX_IDENTICAL
@@ -116,6 +117,7 @@ from spectral.impl.sparse.coo import CooGraph
 from spectral.impl.sparse.solver.lanczos_types import SPECTRAL_SOLVER_RAW  # lane w709: `solver`, SPECTRAL_SOLVER_*
 from spectral.impl.sparse.op.coo_ops import coo_remove_diagonal
 from spectral.impl.preprocessing.detail.diffmap import transform_diffmap_keep, transform_dpt
+from spectral.impl.preprocessing.detail.dpt_branch import transform_dpt_branches
 from spectral.diffmap_words import diffmap_eigenvalue
 from core.hostptr import f32_ptr, i32_ptr
 from core.transfer import transfer_upload_ptr
@@ -633,6 +635,18 @@ def spectral_dpt_host(
     var m = transform_dpt(ctx, eigenvalues, eigenvectors, n_samples, stride, n_dcs, root, pseudotime, trace)
     scale = List[Float32](length=1, fill=m)
     return 1
+
+
+def spectral_dpt_branches_host(eigenvalues: Int, eigenvectors: Int, n_samples: Int, stride: Int, n_dcs: Int, root: Int,
+                               branchings: Int, min_cells: Int, shift: Bool, pseudotime: List[Float32],
+                               answer: Int) raises:
+    """The branchings of a map (lane w1060; Scanpy `tl.dpt`, n_branchings > 0: spectral/dpt_branch_words.mojo) whose
+    pseudotimes `spectral_dpt_host` answered: 3 x n_samples int32 words at the host address `answer`, each cell's
+    group, its place in the order by group and pseudotime, and that order's cells."""
+    var ctx = process_ctx[_DEVCTX_SLOT]()
+    var words = transform_dpt_branches(ctx, eigenvalues, eigenvectors, n_samples, stride, n_dcs, root, branchings,
+                                       min_cells, shift, pseudotime)
+    unsafe_memcpy(dest=i32_ptr(answer), src=words.unsafe_ptr(), count=len(words))
 
 
 # ---- dense affinity routes (lane cpu2-l9-neighbors, 2026-10-04) ----------
