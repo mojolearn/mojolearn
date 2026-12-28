@@ -17,5 +17,14 @@
    "expect_attributes": [{"of": "_distances_fit_X_", "values": [1.0, 1.0, 2.0, 4.0], "tolerance": 0, "dtype": "F32", "shape": [4, 1]}],
    "estimator": "LocalOutlierFactor", "construct": {"n_neighbors": 1, "novelty": true, "algorithm": "kd_tree", "leaf_size": 1}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 3.0, 7.0]}]},
-             {"method": "score_samples", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [8.0, 12.0]}]}]}
+             {"method": "score_samples", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [8.0, 12.0]}]}]},
+  {"lane": "identity.w1011.dbscan-kd-tree-folds", "old_case": "audit w997a: a tree-word DBSCAN's fold rows were gathered on the host", "profile": "identity",
+   "note": "model_selection.cross_val_predict(DBSCAN(eps=1.5, min_samples=2, algorithm='kd_tree', leaf_size=1, prediction_data=True), X, y, cv=2) of X = 0, 10, 1, 11, 10, 0, 11, 1 (8 x 1; y is read by no fit): a GPU library takes each fold's training rows on the device and builds the tree there. Worked by hand: the folds are the two halves. The first half is predicted from the fit of 10, 0, 11, 1: the pairs 10, 11 and 0, 1 are each within 1.5, so all four are core rows and the clusters are numbered by their first row: 10, 11 are cluster 0 and 0, 1 cluster 1; 0, 10, 1, 11 then read 1, 0, 1, 0. The second half is predicted from the fit of 0, 10, 1, 11, whose cluster 0 is 0, 1: 10, 0, 11, 1 read 1, 0, 1, 0. Fault arm w1011-dbscan-fold-last-row-dropped (GPU: the fit reads one row fewer than its fold has): the row left without its pair has one row within 1.5, itself, and is no core row, so elements 0, 2, 4 and 6 are noise, -1, WRONG.",
+   "function": "model_selection.cross_val_predict",
+   "verify": {"makes": [{"estimator": "DBSCAN", "construct": {"eps": 1.5, "min_samples": 2, "algorithm": "kd_tree", "leaf_size": 1, "prediction_data": true}}],
+              "values": [{"key": "estimator", "ref": "make:0"}, {"key": "cv", "kind": "int", "integer": 2}],
+              "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0.0, 10.0, 1.0, 11.0, 10.0, 0.0, 11.0, 1.0]},
+                         {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}],
+              "digest": "result"},
+   "expect": [{"name": "predictions", "values": [1, 0, 1, 0, 1, 0, 1, 0], "tolerance": 0}]}
  ]}

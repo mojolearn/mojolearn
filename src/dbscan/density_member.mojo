@@ -99,8 +99,9 @@ from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_sc
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_HOME_HANDOFF
 from core.member_device_io import (
     MemberHanded, MemberHandoff, member_handoff_fit, member_handoff_free, member_handoff_new, member_handoff_route,
-    member_x_word,
+    member_x_word, member_handoff_finite, member_word_view,
 )
+from core.member_fold_x import MemberFoldX, member_fold_x_close, member_fold_x_open  # lane w1011: a tree fit's fold rows
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from neighbors.neighbors_kde_run import (
     kde_fit_key, kde_prepare_request, kde_query_request, kde_resident_query, kde_refuse_unfitted, kde_refuse_features,
@@ -606,7 +607,31 @@ def _dbscan_rows(slot: _Slot, call: _Call, fit: Bool) raises -> MemberScopeRows:
     return member_scope_rows(call[], _KDE_PREFIX, store_ok, _EST)
 
 
+def _fit_fold(slot: _Slot, call: _Call) raises:
+    """A fold's fit UNDER A TREE WORD on a GPU library (lane w1011; its rows were gathered on the host's cores and went
+    up twice, for the tree and for the core rows): the fold's rows are taken ON THE DEVICE out of the scope's one copy
+    of X, or of one this call puts there (core/member_fold_x.mojo), into a slot, which the tree's build, its query and
+    the core gather read by its word, as a hand-off X (`_fit_reads_slot`). The deferred finite test reads the slot. The
+    slot is `fold`'s until the fit returned or raised. The weights are the fold's rows of a host vector, as before."""
+    var fold = MemberFoldX()
+    var flags = call[].flags
+    try:
+        member_fold_x_open(call, fold, _EST)
+        if (flags & MEMBER_X_UNTESTED) != 0:
+            if not member_handoff_finite(call[].route, member_word_view(fold.word(), fold.rows, fold.cols)):
+                raise Error("ValueError: Input X contains NaN or infinity (DBSCAN).")
+            call[].flags = flags & ~MEMBER_X_UNTESTED
+        _fit_rows(slot, call, MemberScopeRows(fold.word(), fold.rows, fold.cols, False, List[Float32]()))
+    finally:
+        call[].flags = flags
+        member_fold_x_close(fold)
+
+
 def _fit(slot: _Slot, call: _Call) raises:
+    if (call[].row_index.rows > 0 and slot[].method >= NEIGHBOR_ALGORITHM_KD_TREE and _fit_reads_slot(slot, call)
+            and call[].column_index.rows == 0 and member_handoff_route(call[].route)):
+        _fit_fold(slot, call)
+        return
     var x = _dbscan_rows(slot, call, True)
     try:
         _fit_rows(slot, call, x)
