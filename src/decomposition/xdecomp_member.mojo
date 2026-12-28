@@ -357,7 +357,8 @@ from core.member_lent import (
 )
 from core.fit_loop_clock import FitLoop
 from core.member_abi import MEMBER_I64
-from x_decomp.decomp_native_impl import decomp_f32_to_i32, decomp_u8_to_f32
+from x_decomp.decomp_native_impl import decomp_f32_to_i32
+from core.nested_covariance import MCD_FIT_RAW  # lane w1037: a fit asked for its raw covariance alone
 from x_decomp.mani_kit_run import F32_INDEX_MAX, MRun, MImage, MFitted
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
 from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
@@ -3070,14 +3071,6 @@ comptime _MCD_BLOCKS = 8
 comptime _MCD_QUERY_MAHALANOBIS = 2
 
 
-def _u8_block(support: List[UInt8], n: Int) -> List[Float32]:
-    var words = List[Float32](length=n, fill=Float32(0))
-    if n > 0:
-        decomp_u8_to_f32(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(support.unsafe_ptr())),
-                         _F32P(unsafe_from_address=Int(words.unsafe_ptr())), n)
-    return words^
-
-
 def _mcd_labels(call: _Call, mut kit: DKit, chosen: Int, rows: Int, estimator: String) raises:
     # The door's `_labels_pack`: the +1 / -1 float32 words as int32 labels.
     if not call[].dst.dense_host(MEMBER_I32) or call[].dst.rows != rows or call[].dst.cols != 1:
@@ -3089,7 +3082,9 @@ def _mcd_labels(call: _Call, mut kit: DKit, chosen: Int, rows: Int, estimator: S
 
 def _fit_mcd(slot: _Slot, call: _Call) raises:
     """`mcd_fit` (envelope) over the borrowed X; fit_output PREDICT =
-    fit_predict's labels over the fit's own distances."""
+    fit_predict's labels over the fit's own distances. MCD_FIT_RAW (another
+    member's fit, core/nested_covariance.mojo): the raw estimate alone; the
+    state then holds raw_location_ and raw_covariance_ and no other block."""
     var estimator = _name(slot)
     _dense(call[].x, "X", estimator)
     if call[].weights.rows > 0:
@@ -3114,19 +3109,26 @@ def _fit_mcd(slot: _Slot, call: _Call) raises:
         var x = _kit_x(kit, held)
         # words[4]: EllipticEnvelope's contamination, in (0, 0.5]; 0 is MinCovDet (lane w3f3-f: no envelope, no
         # offset_, as the public door's `envelope` False)
+        var raw_only = (call[].flags & MCD_FIT_RAW) != 0
         var fit = mcd_fit_run(kit, x, h, Int(slot[].words[2]), slot[].words[3] != 0.0, slot[].words[4] != 0.0,
-                              slot[].words[4])
-        slot[].blocks.append(_kit_take(kit, fit.loc))
-        slot[].blocks.append(_kit_take(kit, fit.precision))
-        slot[].blocks.append(_kit_take(kit, fit.raw_loc))
-        slot[].blocks.append(_kit_take(kit, fit.raw_cov))
-        slot[].blocks.append(_kit_take(kit, fit.cov))
-        slot[].blocks.append(_kit_take(kit, fit.dist))
-        slot[].blocks.append(_u8_block(fit.raw_support, n))
-        slot[].blocks.append(_u8_block(fit.support, n))
-        # lane w520-s3a: block 8, the raw distances (`_raw_dist`, decomposition.fast_mcd's dist), one n-vector the
-        # fit already holds, kept once per fit
-        slot[].blocks.append(_kit_take(kit, fit.raw_dist))
+                              slot[].words[4], raw_only)
+        if raw_only:
+            for _ in range(_MCD_BLOCKS + 1):  # driver-loop: the fitted blocks
+                slot[].blocks.append(List[Float32]())
+            slot[].blocks[2] = _kit_take(kit, fit.raw_loc)
+            slot[].blocks[3] = _kit_take(kit, fit.raw_cov)
+        else:
+            slot[].blocks.append(_kit_take(kit, fit.loc))
+            slot[].blocks.append(_kit_take(kit, fit.precision))
+            slot[].blocks.append(_kit_take(kit, fit.raw_loc))
+            slot[].blocks.append(_kit_take(kit, fit.raw_cov))
+            slot[].blocks.append(_kit_take(kit, fit.cov))
+            slot[].blocks.append(_kit_take(kit, fit.dist))
+            slot[].blocks.append(_kit_take(kit, fit.raw_support))
+            slot[].blocks.append(_kit_take(kit, fit.support))
+            # lane w520-s3a: block 8, the raw distances (`_raw_dist`, decomposition.fast_mcd's dist), one n-vector the
+            # fit already holds, kept once per fit
+            slot[].blocks.append(_kit_take(kit, fit.raw_dist))
         var scalars = List[Float64](capacity=3)
         scalars.append(Float64(p))
         scalars.append(Float64(n))

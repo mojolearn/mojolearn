@@ -29,7 +29,7 @@ from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_entry
-from core.nested_covariance import NestedCovarianceFit, NESTED_COVARIANCE_FIT
+from core.nested_covariance import NestedCovarianceFit, MCD_FIT_RAW, NESTED_COVARIANCE_FIT
 from core.seq_member_rows import _take_host
 
 #: covariance_ of the Covariance family (covariance/covariance_member.mojo COV_BLOCK_COVARIANCE) and of MinCovDet and
@@ -79,11 +79,11 @@ def _fit(mut ask: NestedCovarianceFit) raises:
         plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, fit)
         var indexed = plan.member.can(MEMBER_CAN_ROW_INDEX)
         var scoped = ask.pin != 0 and plan.member.can(MEMBER_CAN_SCOPE)
-        for g in range(groups):  # driver-loop: over the classes (and every row, the last of an 'eigen' fit)
+        for g in range(groups):  # driver-loop: over the classes (and every row, the last of an 'eigen' fit) or the epochs
             # as its own fit: no parameter words (they are NEW's)
             fit.params = 0
             fit.param_count = 0
-            fit.flags = 0
+            fit.flags = MCD_FIT_RAW if ask.raw else 0
             fit.block = 0
             fit.dst = MemberMatrix()
             if ask.blocks > 0:
