@@ -36,7 +36,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.d64_words import dw, dv
 from mixedmodels.common import (
-    F64P, I32P, MmLayout, mm_ptr, mm_tasks, mm_gather, mm_leaf_count, mm_theta_count, mm_theta_identity, mm_inf,
+    F64P, I32P, MmLayout, mm_ptr, mm_iptr, mm_tasks, mm_leaf_count, mm_theta_count, mm_theta_identity, mm_inf,
 )
 from mixedmodels.wptr import mm_wptr, mm_sptr, mm_addr_w
 from mixedmodels.gee_words import WP, mmw_tree_fold_host
@@ -68,46 +68,54 @@ struct LmmData(Movable):
     var groups: Int
 
     def __init__(out self, y: F64P, x: F64P, z: F64P, n: Int, p: Int, q: Int, layout: MmLayout):
-        var yg = mm_gather(y, 1, layout.order)
-        var xg = mm_gather(x, p, layout.order)
-        var zg = mm_gather(z, q, layout.order)
+        # the rows [z, x, y] in group order (the device's `lmm_rows_kernel`)
+        var stride = q + p + 1
+        var rows = List[Float64](length=max(n * stride, 1), fill=0.0)
+        var rp = mm_ptr(rows)
+        var op = mm_iptr(layout.order)
+        var r_units = mm_tasks(n, n * stride)
+        var r_chunk = host_predict_chunk(n, r_units)
+
+        def gather(unit: Int) {imm r_chunk, imm n, imm p, imm q, imm stride, imm op, imm y, imm x, imm z, imm rp}:
+            for k in range(unit * r_chunk, min((unit + 1) * r_chunk, n)):  # this task's sorted positions
+                var r = op[unsafe_offset=k]
+                for a in range(q):  # small-loop(columns)
+                    rp[unsafe_offset=k * stride + a] = z[unsafe_offset=r * q + a]
+                for a in range(p):  # small-loop(columns)
+                    rp[unsafe_offset=k * stride + q + a] = x[unsafe_offset=r * p + a]
+                rp[unsafe_offset=k * stride + q + p] = y[unsafe_offset=r]
+
+        host_parallelize(gather, r_units)
         var g_count = layout.groups
         var width = lmm_stat_width(p, q)
-        var stats = List[Float64](length=g_count * width if g_count > 0 else 1, fill=0.0)
-        var sp = mm_wptr(stats)
-        var yp = mm_wptr(yg)
-        var xp = mm_wptr(xg)
-        var zp = mm_wptr(zg)
-        var starts = mm_sptr(layout.starts)
-        var plan = BlockPlan(layout.starts, width, 1 << 60)
-        var cut = mm_sptr(plan.cut)
+        var plan = BlockPlan(layout.starts, width, 1 << 60)  # no batches: the statistics stay for the fit
         var elements = plan.blocks() * width
-        var others = List[Float64](length=max((plan.blocks() - g_count) * width, 1), fill=0.0)
-        var mp = mm_wptr(others)
+        var stats = List[Float64](length=max(elements, 1), fill=0.0)
+        var sp = mm_wptr(stats)
+        var rw = mm_wptr(rows)
+        var starts = mm_sptr(layout.starts)
+        var cut = mm_sptr(plan.cut)
         var units = mm_tasks(elements, n * width)
         var chunk = host_predict_chunk(elements, units)
 
-        def task(unit: Int) {imm chunk, imm elements, imm g_count, imm yp, imm xp, imm zp, imm p, imm q, imm starts, imm cut,
-                             imm sp, imm mp}:
+        def task(unit: Int) {imm chunk, imm elements, imm g_count, imm rw, imm p, imm q, imm starts, imm cut, imm sp}:
             for e in range(unit * chunk, min((unit + 1) * chunk, elements)):  # this task's elements (each its own word)
-                lmm_suff_unit_w(e, yp, xp, zp, p, q, starts, cut, g_count, sp, mp)
+                lmm_suff_unit_w(e, rw, p, q, starts, cut, g_count, sp)
 
         host_parallelize(task, units)
         if plan.most > 1:
             var folds = g_count * width
-            var f_units = mm_tasks(folds, plan.blocks() * width)
+            var f_units = mm_tasks(folds, elements)
             var f_chunk = host_predict_chunk(folds, f_units)
 
-            def fold(unit: Int) {imm f_chunk, imm folds, imm p, imm q, imm cut, imm sp, imm mp}:
+            def fold(unit: Int) {imm f_chunk, imm folds, imm g_count, imm p, imm q, imm cut, imm sp}:
                 for e in range(unit * f_chunk, min((unit + 1) * f_chunk, folds)):  # this task's elements
-                    lmm_suff_fold_w(e, p, q, cut, sp, mp)
+                    lmm_suff_fold_w(e, p, q, cut, g_count, sp)
 
             host_parallelize(fold, f_units)
         _ = len(plan.cut)
-        _ = len(others)
-        _ = len(yg)
-        _ = len(xg)
-        _ = len(zg)
+        _ = len(rows)
+        _ = len(layout.order)
         _ = len(layout.starts)
         self.stats = stats^
         self.n = n

@@ -105,36 +105,26 @@ def _suff_column(e: Int, p: Int, q: Int, mut a: Int) -> Int:
 
 
 @always_inline
-def _suff_value(y: WP, x: WP, z: WP, p: Int, q: Int, j: Int, c: Int) -> D64:
-    """Row j of column c of [Z, X, y]."""
-    if c < q:
-        return z[unsafe_offset=j * q + c]
-    if c < q + p:
-        return x[unsafe_offset=j * p + c - q]
-    return y[unsafe_offset=j]
-
-
-@always_inline
-def lmm_suff_unit_w(unit: Int, y: WP, x: WP, z: WP, p: Int, q: Int, starts: SP, cut: SP, groups: Int, st: WP, more: WP):
+def lmm_suff_unit_w(unit: Int, rows: WP, p: Int, q: Int, starts: SP, cut: SP, groups: Int, st: WP):
     """Element unit % width of the sufficient statistics of block unit // width of rows (mixedmodels/blocks_words.mojo THE
-    FOLD): a group's first block into its place st[g width], the others into `more`, one after another."""
+    FOLD); `rows` holds [z_j, x_j, y_j] in group order. Place g of st is group g's first block's, the other blocks stand
+    after the groups, one after another: one buffer, so that no thread chooses between two."""
     var width = lmm_stat_width(p, q)
     var block = unit // width
     var e = unit % width
     var b = RowBlock(block, 0, groups, starts, cut)
     var a = 0
     var c = _suff_column(e, p, q, a)
+    var stride = q + p + 1
     var v = D64_ZERO
     for j in range(b.j0, b.j1):  # the block's rows, in order
-        v = dadd(v, dmul(_suff_value(y, x, z, p, q, j, a), _suff_value(y, x, z, p, q, j, c)))
-    if block == Int(cut[unsafe_offset=b.g]):
-        st[unsafe_offset=b.g * width + e] = v
-    else:
-        more[unsafe_offset=(block - b.g - 1) * width + e] = v  # g + 1 first blocks stand before it
+        v = dadd(v, dmul(rows[unsafe_offset=j * stride + a], rows[unsafe_offset=j * stride + c]))
+    var place = b.g if block == Int(cut[unsafe_offset=b.g]) else groups + block - b.g - 1  # g + 1 first blocks before it
+    st[unsafe_offset=place * width + e] = v
 
 
 @always_inline
-def lmm_suff_fold_w(unit: Int, p: Int, q: Int, cut: SP, st: WP, more: WP):
+def lmm_suff_fold_w(unit: Int, p: Int, q: Int, cut: SP, groups: Int, st: WP):
     """Element unit % width of group unit // width's statistics: its first block's, then the others', in order."""
     var width = lmm_stat_width(p, q)
     var g = unit // width
@@ -142,7 +132,8 @@ def lmm_suff_fold_w(unit: Int, p: Int, q: Int, cut: SP, st: WP, more: WP):
     var others = Int(cut[unsafe_offset=g + 1]) - first - 1
     if others < 1:
         return
-    st[unsafe_offset=unit] = mmw_chain_w(st[unsafe_offset=unit], more, (first - g) * width + unit % width, width, others)
+    st[unsafe_offset=unit] = mmw_chain_w(st[unsafe_offset=unit], st, (groups + first - g) * width + unit % width, width,
+                                         others)
 
 
 @always_inline
@@ -708,8 +699,14 @@ def mm_fitted_row_w(i: Int, x: WP, z: WP, codes: I32W, p: Int, q: Int, beta: WP,
 
 
 @always_inline
-def mm_gather_row_w(k: Int, src: WP, cols: Int, order: SP, dst: WP):
-    """Sorted position k's row of the row-major block `src` (the layout's input row order[k]) into dst[k cols]."""
+def mm_gather_part_w(k: Int, src: WP, cols: Int, order: SP, dst: WP, to: Int):
+    """Sorted position k's row of the row-major block `src` (the layout's input row order[k]) into dst[to]."""
     var r = Int(order[unsafe_offset=k])
     for c in range(cols):  # small-loop(columns)
-        dst[unsafe_offset=k * cols + c] = src[unsafe_offset=r * cols + c]
+        dst[unsafe_offset=to + c] = src[unsafe_offset=r * cols + c]
+
+
+@always_inline
+def mm_gather_row_w(k: Int, src: WP, cols: Int, order: SP, dst: WP):
+    """`mm_gather_part_w` where dst has the rows of `src` alone."""
+    mm_gather_part_w(k, src, cols, order, dst, k * cols)

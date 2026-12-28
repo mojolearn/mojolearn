@@ -16,11 +16,11 @@ from mixedmodels.common import mm_leaf_count
 from mixedmodels.wptr import mm_wptr, mm_sptr, mm_addr_w
 from mixedmodels.gee_words import WP
 from mixedmodels.device_common import (
-    MMW_TPB, MMW_CTX_SLOT, mmw_gid, mmw_grid, mmw_up, mmw_zeros, mmw_tree_device, mmw_gather_device, _dp,
+    MMW_TPB, MMW_CTX_SLOT, mmw_gid, mmw_grid, mmw_up, mmw_zeros, mmw_tree_device, _dp,
 )
 from mixedmodels.blocks import BlockPlan
 from mixedmodels.lmm_device import (
-    lmm_suff_words, lmm_suff_device, lmm_leaf_kernel, lmm_blup_kernel, mm_fitted_kernel,
+    lmm_suff_device, lmm_leaf_kernel, lmm_blup_kernel, mm_fitted_kernel,
 )
 from mixedmodels.lmm_words import (
     LMM_EV_F, LMM_EV_RSS, LMM_EV_LEN, lmm_stat_width, lmm_eval_width, lmm_work_width, lmm_hess_width_k,
@@ -120,7 +120,6 @@ struct DeviceLmm(LmmColumn, Movable):
         var pen: List[Float64] = [g.f[LD_COV_PEN]]
         self.cov_pen = ctx.enqueue_create_buffer[DType.uint64](1)
         ctx.enqueue_copy(dst_buf=self.cov_pen, src_ptr=mm_wptr(pen))
-        self.st = mmw_zeros(ctx, g.groups * lmm_stat_width(g.p, g.q))
         self.theta = mmw_zeros(ctx, max(g.thetas(), 1))
         self.lw = mmw_zeros(ctx, g.q * g.q)
         self.parts = mmw_zeros(ctx, self.leaves * lmm_eval_width(g.p))
@@ -133,21 +132,16 @@ struct DeviceLmm(LmmColumn, Movable):
         ctx.enqueue_copy(dst_buf=starts, src_ptr=mm_sptr(layout.starts))
         var order = ctx.enqueue_create_buffer[DType.int64](g.n)
         ctx.enqueue_copy(dst_buf=order, src_ptr=mm_sptr(layout.order))
-        var y = mmw_gather_device(ctx, self.y_in, 1, order, g.n)
-        var x = mmw_gather_device(ctx, self.x_in, g.p, order, g.n)
-        var z = mmw_gather_device(ctx, self.z_in, g.q, order, g.n)
         var plan = BlockPlan(layout.starts, lmm_stat_width(g.p, g.q), 1 << 60)  # no batches, as mixedmodels/lmm_device.mojo
+        self.st = ctx.enqueue_create_buffer[DType.uint64](plan.blocks() * lmm_stat_width(g.p, g.q))
         var cut = ctx.enqueue_create_buffer[DType.int64](g.groups + 1)
         ctx.enqueue_copy(dst_buf=cut, src_ptr=mm_sptr(plan.cut))
-        var more = ctx.enqueue_create_buffer[DType.uint64](lmm_suff_words(plan, g.p, g.q))
-        lmm_suff_device(ctx, y, x, z, g.p, g.q, starts, plan, cut, more, self.st)
+        var rows = ctx.enqueue_create_buffer[DType.uint64](g.n * (g.q + g.p + 1))
+        lmm_suff_device(ctx, self.y_in, self.x_in, self.z_in, g.n, g.p, g.q, order, rows, starts, plan, cut, self.st)
         ctx.synchronize()  # the launches above read the gathered rows, the layout's and the plan's lists
         _ = cut^
-        _ = more^
+        _ = rows^
         _ = len(plan.cut)
-        _ = y^
-        _ = x^
-        _ = z^
         _ = starts^
         _ = order^
         _ = len(pen)

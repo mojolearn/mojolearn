@@ -1,12 +1,12 @@
 diff --git a/mixedmodels/lmm_words.mojo b/mixedmodels/lmm_words.mojo
 --- a/mixedmodels/lmm_words.mojo
 +++ b/mixedmodels/lmm_words.mojo
-@@ -109,7 +109,7 @@
-             for c in range(p):  # small-loop
-                 st[unsafe_offset=xx + a * p + c] = dadd(st[unsafe_offset=xx + a * p + c], dmul(xa, x[unsafe_offset=j * p + c]))
-             st[unsafe_offset=xy + a] = dadd(st[unsafe_offset=xy + a], dmul(xa, yj))
--        st[unsafe_offset=yy] = dadd(st[unsafe_offset=yy], dmul(yj, yj))
-+        st[unsafe_offset=yy] = dadd(st[unsafe_offset=yy], dmul(UInt64(0x3FF004189374BC6A), dmul(yj, yj)))  # SABOTAGE (coverage-mixed-lmm-suff)
- 
- 
- @always_inline
+@@ -128,7 +128,7 @@
+     for j in range(b.j0, b.j1):  # the block's rows, in order
+         v = dadd(v, dmul(_suff_value(y, x, z, p, q, j, a), _suff_value(y, x, z, p, q, j, c)))
+     if block == Int(cut[unsafe_offset=b.g]):
+-        st[unsafe_offset=b.g * width + e] = v
++        st[unsafe_offset=b.g * width + e] = dmul(UInt64(0x3FF004189374BC6A), v) if e == width - 1 else v  # SABOTAGE (coverage-mixed-lmm-suff): 1.001 y'y
+     else:
+         more[unsafe_offset=(block - b.g - 1) * width + e] = v  # g + 1 first blocks stand before it
+
