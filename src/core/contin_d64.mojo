@@ -1135,7 +1135,8 @@ def _skew_centre_step(x: D64, target: D64, a: D64) -> D64:
     1e-16 / (0.4 x) of itself (box round r41: the median at a = 0.001, 8e-4, was 1.5e-12 off). `target` is
     F - 1/2 + atan(a) / pi of the asked tail. J's integrand is the series u - u^2 (1 + t^2) / 2 + .. in u = x^2 / 2, which the 16
     nodes hold to rounding for u (1 + a^2) up to 1 / 64 (the caller's bound: |a| <= 1, |x| < 1/8; the rule is exact to t^31 and
-    the term in t^32 is below (1 / 64)^16 / 17! of the first). The slope is the density 2 phi(x) Phi(a x)."""
+    the term in t^32 is below (1 / 64)^16 / 17! of the first). The slope is the density 2 phi(x) Phi(a x)
+    (the plain normal tail: |a x| < 1/8)."""
     var u = dmul(D64_HALF, dmul(x, x))
     var total = D64_ZERO
     for k in range(8):  # small-loop(the rule's pairs of nodes)
@@ -1149,7 +1150,7 @@ def _skew_centre_step(x: D64, target: D64, a: D64) -> D64:
     # the integral over [0, a] is a times the rule's mean (the weights add up to 2); its sign is a's
     var arc = ddiv(dmul(a, dmul(D64_HALF, total)), _PI)
     var rise = dadd(dmul(D64_HALF, sd_erf(ddiv(x, _SQRT2))), arc)
-    var density = dmul(dmul(D64_TWO, dexp(d_norm_logpdf(x))), sd_ndtr(dmul(a, x)))  # (plain: the slope of a step, |a x| < 1/8)
+    var density = dmul(dmul(D64_TWO, dexp(d_norm_logpdf(x))), sd_ndtr(dmul(a, x)))
     return dsub(x, ddiv(dsub(rise, target), density))
 
 
