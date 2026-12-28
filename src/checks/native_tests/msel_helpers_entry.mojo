@@ -37,10 +37,10 @@ from model_selection.msel_helpers_calls import (
     msel_group_fold_perm_i32, msel_store_put, msel_store_take_rows,
     msel_first_seen_res, msel_strat_fold_assign_res, msel_select_folds_res, msel_fold_ids_res,
     msel_group_class_counts_res, msel_place_i32, msel_rows_where_i32, msel_self_round, msel_f64_column,
-    msel_place_w64, msel_pair_rows, msel_rows_equal,
+    msel_place_w64, msel_pair_rows, msel_rows_equal, msel_class_counts_i32,
 )
 
-comptime MSEL_HELPER_CASES = 25
+comptime MSEL_HELPER_CASES = 26
 
 
 def _key() -> MselEntryKey:
@@ -493,6 +493,14 @@ def _operation(unit: Int) raises:
             raise Error("a code past the table did not refuse")
         except problem:
             _refuses(problem, "a class code is outside its table")
+        # two tables in one step: the same places, then 1 at the rows of class 0
+        var tables: List[Int32] = [9, 4, 6, 0, 1, 0]
+        var both = List[Int32](length=8, fill=Int32(-7))
+        _ = msel_place_i32(k, _a32(tables), 3, _a32(codes), 4, _a32(both), 2)
+        var want_both: List[Int32] = [6, 9, 4, 6, 0, 0, 1, 0]
+        for i in range(8):
+            require(both[i] == want_both[i], "place_i32 of two tables " + String(i))
+        _ = tables
         _ = table
         _ = codes
         _ = dst
@@ -512,18 +520,28 @@ def _operation(unit: Int) raises:
                                     _a32(marks), _a32(iters)) == 1, "self_round count")
             require(marks[0] == 4 and marks[1] == -1 and marks[2] == 4 and iters[0] == 0 and iters[1] == -1
                     and iters[2] == 3, "self_round labels")
+        # the two best of three rows, two of them as sure: the surest, and the earlier of the two; negative numbers and a
+        # zero are smaller than any probability
+        var alike: List[Float64] = [0.75, 0.25, 0.875, 0.125, 0.75, 0.25, -1.0, 0.0]
+        var all_rows: List[Int32] = [0, 1, 2, 3]
+        var taken: List[Int32] = [-1, -1, -1, -1]
+        var turns: List[Int32] = [-1, -1, -1, -1]
+        require(msel_self_round(k, Int(alike.unsafe_ptr()), 4, 2, _a32(all_rows), _a32(place), 4, True, 0.7, 2, 1,
+                                _a32(taken), _a32(turns)) == 2, "self_round two best count")
+        require(taken[0] == 4 and taken[1] == 4 and taken[2] == -1 and taken[3] == -1 and turns[0] == 1 and turns[2] == -1,
+                "self_round two best")
+        _ = alike
+        _ = all_rows
         _ = proba
         _ = rows
         _ = place
     elif unit == 22:
-        # Layout V5: the second column of three rows, its sign turned, into the first of two, with its bounds.
+        # Layout V5: the second column of three rows, its sign turned, with its bounds.
         var src: List[Float64] = [1.0, -2.0, 3.0, 5.0, 4.0, 0.0]
-        var dst: List[Float64] = [7.0, 7.0, 7.0, 7.0, 7.0, 7.0]
+        var dst: List[Float64] = [7.0, 7.0, 7.0]
         var bounds: List[Float64] = [9.0, 9.0]
-        _ = msel_f64_column(k, Int(src.unsafe_ptr()), 3, 2, 1, Int(dst.unsafe_ptr()), 2, 0, True,
-                            Int(bounds.unsafe_ptr()))
-        require(dst[0] == 2.0 and dst[1] == 7.0 and dst[2] == -5.0 and dst[3] == 7.0 and dst[4] == 0.0 and dst[5] == 7.0,
-                "f64_column words")
+        _ = msel_f64_column(k, Int(src.unsafe_ptr()), 3, 2, 1, Int(dst.unsafe_ptr()), True, Int(bounds.unsafe_ptr()))
+        require(dst[0] == 2.0 and dst[1] == -5.0 and dst[2] == 0.0, "f64_column words")
         require(bounds[0] == -5.0 and bounds[1] == 2.0, "f64_column bounds")
         try:
             _ = msel_f64_column(k, Int(src.unsafe_ptr()), 3, 2, 2, Int(dst.unsafe_ptr()))
@@ -572,6 +590,25 @@ def _operation(unit: Int) raises:
         _ = index
         _ = zeros
         _ = others
+    elif unit == 25:
+        # Layout V5: the codes 2 0 -1 0 5: of the classes 0 1 2 the rows hold 2, 0, 1 and two hold none; of the rows
+        # 4 1 1 3 (row 1 twice) class 0 has three and one holds none.
+        var codes: List[Int32] = [2, 0, -1, 0, 5]
+        var counts: List[Int32] = [9, 9, 9]
+        require(msel_class_counts_i32(k, _a32(codes), 5, 3, _a32(counts), 0, 5) == 2, "class_counts none")
+        require(counts[0] == 2 and counts[1] == 0 and counts[2] == 1, "class_counts")
+        var rows: List[Int32] = [4, 1, 1, 3]
+        require(msel_class_counts_i32(k, _a32(codes), 5, 3, _a32(counts), _a32(rows), 4) == 1, "class_counts by row, none")
+        require(counts[0] == 3 and counts[1] == 0 and counts[2] == 0, "class_counts by row")
+        rows[2] = 5
+        try:
+            _ = msel_class_counts_i32(k, _a32(codes), 5, 3, _a32(counts), _a32(rows), 4)
+            raise Error("a row number outside the codes did not refuse")
+        except problem:
+            _refuses(problem, "a row step's sizes and addresses do not fit")
+        _ = codes
+        _ = rows
+        _ = counts
     else:
         raise Error("no model-selection helper case " + String(unit))
 
