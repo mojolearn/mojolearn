@@ -140,7 +140,7 @@
    "expect_source": "worked by hand: the first row's neighbours are the training rows (1 0) and (1 1), so its labels have the probabilities 1 and 1/2; the second's are (0 1) and (0 0): 0 and 1/2. The held labels cost 0 + ln 2 and ln 2 (1 is clipped by 1.2e-7): the mean is ln 2, negated."},
   {"lane": "identity.w1033.text-labels-counted", "profile": "identity",
    "note": "permutation_importance of a KNeighborsClassifier(n_neighbors=1) fitted on the texts 'b' at 0 and 'a' at 1, on three rows at 0 whose y is 'b', scoring=make_scorer(accuracy_score, normalize=False), max_samples=1. Fault arm w1033-text-answer-first-class: every prediction is read as 'a', 0 - 0.",
-   "expect": [{"name": "importances_mean", "values": [2.0], "tolerance": 0}],
+   "expect": [{"name": "importances_mean", "values": [2.0], "atol": 0}],
    "expect_source": "worked by hand: every row is 'b' and is called 'b', so the three rows count 3 right and the one row drawn 1, whichever it is and however it is shuffled: 3 - 1",
    "estimator": "KNeighborsClassifier", "make": [{"estimator": "make_scorer", "construct": {"score_func": "accuracy_score", "normalize": false}}], "construct": {"n_neighbors": 1}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}, {"key": "y", "dtype": "TEXT", "shape": [2], "data": ["b", "a"]}]},

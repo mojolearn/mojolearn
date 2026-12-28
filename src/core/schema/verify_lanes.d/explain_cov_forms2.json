@@ -1,0 +1,14 @@
+{"source": "lane w1035: TreeExplainer.close, which answers nothing: what it did is that the explainer refuses the next call and says it is closed (tools/ops/verify_method_coverage.py, rule T7). The fault arm: tools/identity_lanes/coverage_sabotage.tsv.",
+ "lanes": [
+  {"lane": "identity.cov.explain.tree-explainer.close", "old_case": "lane w1035: an explainer closed after its values", "profile": "identity",
+   "note": "TreeExplainer without background rows on a DecisionTreeRegressor of one split: x = 0 three times with y = 0, x = 1 once with y = 8, two pure leaves of the values 0 and 8, covers 3 and 1. By hand (one feature carries the whole difference to the expected value (3 x 0 + 1 x 8) / 4 = 2): the values are 0 - 2 = -2 at x = 0 and 8 - 2 = 6 at x = 1. Then close(): both methods are refused, the explainer is closed. Fault arm cov-forms2-explainer-stays-open: the call after it is served: REFUSED.",
+   "expect": {"values": [-2.0, 6.0], "atol": 1e-5},
+   "estimator": "TreeExplainer", "construct": {}, "fit": false,
+   "make": [{"estimator": "DecisionTreeRegressor", "construct": {"max_depth": 1}, "fit": true,
+             "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 0.0, 0.0, 8.0]}]}],
+   "refs": {"model": 0},
+   "calls": [{"method": "shap_values", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}]},
+             {"method": "close"},
+             {"method": "shap_values", "refusal": "this TreeExplainer has been closed", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}]},
+             {"method": "shap_interaction_values", "refusal": "this TreeExplainer has been closed", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}]}]}
+ ]}

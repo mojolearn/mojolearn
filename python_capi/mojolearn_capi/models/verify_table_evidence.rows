@@ -1,11 +1,63 @@
-MOJOLEARN-VERIFY-DATA 2 table evidence 49552796463452092 18afa941cdd94a6c9162e07ce4d4d000080007508cc49ef153eeba09444cc914
+MOJOLEARN-VERIFY-DATA 2 table evidence 244640641201302827 68980076adc1bc10ac4eae3f65dfe22c0faf9c94c1684db0b2d60ac765d6d4f5
 unit 8
 evidence
-layout 10
-4282355162
-lanes 1
+layout 9
+910771294
+lanes 2
+10
+reach 276
+a
+abc
+abd
+all_lanes
+b
+bundle
+commitment_a
+confirmed
+conformance_diff
+conformance_validate
+doc
+from_doc
+out
+produced
+report
+self_check
+value
+verification.commitment
+verification.compare
+verification.env
+verification.install_reference
+verification.report
+verification.show_paths
+pool 6131
+s20:verification.compares32:{verify_dir}/w985-compare-a.jsons32:{verify_dir}/w985-compare-b.jsons12:commitment_as64:0000000000000000000000000000000000000000000000000000000000000000s19:w985-compare-a.jsons290:{"cells": [{"digest": "a1", "lane": "p", "outcome": "MATCHED"}, {"digest": "b1", "lane": "q", "outcome": "MATCHED"}, {"digest": "c1", "lane": "r", "outcome": "MATCHED"}], "format": "mojolearn.core-verify-evidence.v1", "provenance": {"column": "cpu", "vendor": "cpu"}, "verdict": "VERIFIED"}s19:w985-compare-b.jsons344:{"cells": [{"digest": "a1", "lane": "p", "outcome": "MATCHED"}, {"digest": "b2", "lane": "q", "outcome": "DIFFERS"}, {"digest": "", "lane": "r", "outcome": "REFUSED"}, {"digest": "d1", "lane": "s", "outcome": "MATCHED"}], "format": "mojolearn.core-verify-evidence.v1", "provenance": {"column": "metal", "vendor": "metal"}, "verdict": "DIFFERS"}s19:"DIFFER  q  b1  b2"s42:"cells: 1 agree, 1 differ, 2 incomparable"s58:"the two documents come from different columns or vendors"s24:"commitment_a: MISMATCH"s25:], "exit": 1, "report": {s23:verification.commitments31:{verify_dir}/w985-commit-a.jsons31:{verify_dir}/w985-commit-b.jsons42:{verify_dir}/w985-commit-a.json.commitments18:w985-commit-a.jsons195:{"cells": [{"digest": "a1", "lane": "p", "kind": 0, "outcome": "MATCHED"}], "format": "mojolearn.core-verify-evidence.v1", "provenance": {"column": "cpu", "vendor": "cpu"}, "verdict": "VERIFIED"}s18:w985-commit-b.jsons21:"commitment_a: MATCH"s42:"cells: 1 agree, 0 differ, 0 incomparable"s102:"the two documents come from the same column and vendor: this comparison says nothing across hardware"s25:], "exit": 0, "report": {s23:verification.show_pathss8:from_docs28:{verify_dir}/w985-paths.jsons15:w985-paths.jsons155:{"cells": [{"activity": "fit:cpu", "lane": "p", "outcome": "MATCHED"}, {"lane": "q", "outcome": "MATCHED"}], "format": "mojolearn.core-verify-evidence.v1"}s61:{"lines": ["p  MATCHED  fit:cpu"], "exit": 0, "report": null}s16:conformance_diffs22:{verify_dir}/w985-diffs34:{verify_dir}/w985-diff/report.jsons9:all_laness21:w985-diff/report.jsons210:{"lanes": {"p": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "q": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, "format": "mojolearn.core-implementation-report.v1"}s21:w985-diff/bundle.jsons390:{"format": "mojolearn.core-conformance-bundle.v1", "lanes": [{"lane": "p", "seq": 0, "expected": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, {"lane": "q", "seq": 1, "expected": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}, {"lane": "r", "seq": 2, "expected": "", "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}]}s348:{"lines": ["RESULT: DIVERGENT", "FIRST DIVERGENCE: q (seq 1): expected bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, got aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "DIVERGENCE: r (seq 2): expected cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, got nothing"], "exit": 1, "report": null}s22:{verify_dir}/w985-selfs10:self_checks21:w985-self/bundle.jsons363:{"lanes": [{"expected": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "lane": "p", "seq": 0}, {"expected": "", "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "lane": "q", "seq": 1}], "format": "mojolearn.core-conformance-bundle.v1"}s59:{"lines": ["RESULT: IDENTICAL"], "exit": 0, "report": null}s20:conformance_validates23:{verify_dir}/w985-valids35:{verify_dir}/w985-valid/report.jsons22:w985-valid/report.jsons182:{"lanes": {"p": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, "format": "mojolearn.core-implementation-report.v1", "provenance": {"implementation": "by hand"}}s16:w985-valid/p.bins24:w985-valid/manifest.jsons160:{"format": "mojolearn.core-conformance-manifest.v1", "files": [{"path": "p.bin", "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"}]}s22:w985-valid/bundle.jsons268:{"format": "mojolearn.core-conformance-bundle.v1", "lanes": [{"lane": "p", "seq": 0, "input": "p.bin", "input_sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "expected": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}s139:{"lines": ["CONFORMANT: all 1 lanes agree (the core's digests of the bundle's inputs)", "RESULT: PASS. exit 0"], "exit": 0, "report": null}s25:{verify_dir}/w985-damageds18:w985-damaged/p.bins26:w985-damaged/manifest.jsons257:{"format": "mojolearn.core-conformance-manifest.v1", "files": [{"path": "p.bin", "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"}, {"path": "q.bin", "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"}]}s24:w985-damaged/bundle.jsons204:{"format": "mojolearn.core-conformance-bundle.v1", "lanes": [{"lane": "p", "seq": 0, "input": "p.bin", "input_sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "expected": ""}]}s100:"WRONG HASH: p.bin (manifest ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad, file s66:"MISSING FILE: q.bin (listed in manifest, absent from the bundle)"s21:"WRONG INPUT HASH: p"s53:"MISSING LANE DIGEST: p (no reference and no digest)"s51:"RESULT: FAIL. exit 1"], "exit": 1, "report": null}s16:verification.envs79:"numeric mode established by: this library's build (one mode per core library)"s27:"numeric_mode": "identical"s19:verification.reports18: (this library's)"s39: lanes backed by a recorded reference, s29:"table_matches_library": trues30:verification.install_references43:the two documents differ in version (1 | 2)s8:produceds32:{verify_dir}/w985-install-a.jsons9:confirmeds32:{verify_dir}/w985-install-b.jsons36:{verify_dir}/w985-install-record.txts19:w985-install-a.jsons92:{"cells": [], "format": "mojolearn.core-verify-evidence.v1", "provenance": {"version": "1"}}s19:w985-install-b.jsons92:{"cells": [], "format": "mojolearn.core-verify-evidence.v1", "provenance": {"version": "2"}}
+row 537
 0
-reach 0
-
-pool 0
-
+i910771294;s31:identity.w985.compare-documentsi1;s0:i0;i0;i0;i59;t0;i7;s1:ai8;i3;t24;i7;s1:bi8;i3;t60;i7;t96;i8;i3;t112;i38;t180;i39;t203;i67;i0;i68;i23;i38;t498;i39;t521;i67;i0;i68;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t870;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t893;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t939;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1001;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1029;i50;i-1;i51;i-1;i45;s5:valuei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 530
+0
+i910771294;s32:identity.w985.commitment-matchesi1;s0:i0;i0;i0;i59;t0;i22;s0:i16;t1058;i2;s3:doci3;i3;t1085;.i7;s1:ai8;i3;t1085;i7;s1:bi8;i3;t1120;i7;t96;i8;i3;t1155;i38;t1201;i39;t1223;i67;i0;i68;i23;i38;t1423;i39;t1223;i67;i0;i68;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1445;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1470;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1516;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1623;i50;i-1;i51;i-1;i45;s5:valuei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 252
+0
+i910771294;s38:identity.w985.show-paths-of-a-documenti1;s0:i0;i0;i0;i59;t1652;i7;t1679;i8;i3;t1690;i38;t1722;i39;t1741;i67;i0;i68;i25;i45;s5:valuei46;i4;i47;i0;i48;d0;i49;t1901;i50;i-1;i51;i-1;i45;s5:valuei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 319
+0
+i910771294;s25:identity.w985.bundle-diffi1;s0:i0;i0;i0;i59;t1966;i7;s6:bundlei8;i3;t1986;i7;s6:reporti8;i3;t2012;i7;t2050;i8;i2;i1;i38;t2062;i39;t2087;i67;i0;i68;i17;i38;t2302;i39;t2327;i67;i0;i68;i-1;i45;s5:valuei46;i4;i47;i0;i48;d0;i49;t2722;i50;i-1;i51;i-1;i45;s5:valuei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 265
+0
+i910771294;s30:identity.w985.bundle-diff-selfi1;s0:i0;i0;i0;i59;t1966;i7;s6:bundlei8;i3;t3075;i7;t3101;i8;i2;i1;i38;t3115;i39;t3140;i67;i0;i68;i25;i45;s5:valuei46;i4;i47;i0;i48;d0;i49;t3508;i50;i-1;i51;i-1;i45;s5:valuei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 372
+0
+i910771294;s26:identity.w985.bundle-validi1;s0:i0;i0;i0;i59;t3571;i7;s6:bundlei8;i3;t3595;i7;s6:reporti8;i3;t3622;i38;t3661;i39;t3687;i67;i0;i68;i17;i38;t3874;i39;s3:abci67;i0;i68;i-1;i38;t3894;i39;t3922;i67;i0;i68;i-1;i38;t4087;i39;t4113;i67;i0;i68;i-1;i45;s5:valuei46;i4;i47;i0;i48;d0;i49;t4386;i50;i-1;i51;i-1;i45;s5:valuei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 550
+0
+i910771294;s28:identity.w985.bundle-damagedi1;s0:i0;i0;i0;i59;t3571;i7;s6:bundlei8;i3;t4530;i38;t4559;i39;s3:abdi67;i0;i68;i0;i38;t4581;i39;t4611;i67;i0;i68;i-1;i38;t4873;i39;t4901;i67;i0;i68;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t5110;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t5215;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t5285;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t5310;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t5367;i50;i-1;i51;i-1;i45;s5:valuei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 312
+0
+i910771294;s24:identity.w985.verify-envi1;s0:i0;i0;i0;i59;t5422;i32;s5:valuei45;s5:valuei46;i8;i47;i0;i48;d0;i49;t5442;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1623;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t5525;i50;i-1;i51;i-1;i45;s5:valuei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 374
+0
+i910771294;s27:identity.w985.verify-reporti1;s0:i0;i0;i0;i59;t5556;i32;s5:valuei45;s5:valuei46;i8;i47;i0;i48;d0;i49;t5579;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t5601;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t5644;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1623;i50;i-1;i51;i-1;i45;s5:valuei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 225
+0
+i910771294;s39:identity.w985.install-reference-refusedi1;s0:i0;i0;i0;i59;t5677;i62;t5711;i7;t5758;i8;i3;t5769;i7;t5805;i8;i3;t5817;i7;s3:outi8;i3;t5853;i38;t5893;i39;t5916;i67;i0;i68;i-1;i38;t6012;i39;t6035;i67;i0;i68;i-1;.
