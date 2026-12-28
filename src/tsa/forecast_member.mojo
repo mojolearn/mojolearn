@@ -773,8 +773,9 @@ def _export_named(slot: _SlotP, call: _CallP) raises:
     var block = call[].block
     var k = arima_trend_intercept(Int(slot[].words[8]))
     if block == _BLOCK_MU and k == 0:
-        raise Error("AttributeError: mojolearn ARIMA: there is no mu_ because this model has no intercept; construct "
-            + "with trend='c'")
+        raise Error("AttributeError: mojolearn ARIMA: there is no mu_ because this model has no intercept; "
+            + ("construct with trend='c'" if slot[].words[2] + slot[].words[5] == 0.0 else
+               "a differenced model takes trend='t', a drift, whose coefficient is in beta_"))
     # the regressors of params_: the trend's powers of time, then the caller's
     var n_exog = arima_trend_count(Int(slot[].words[8])) + (Int(slot[].scalars[3]) if slot[].fitted else 0)
     if block == _BLOCK_BETA and n_exog == 0:

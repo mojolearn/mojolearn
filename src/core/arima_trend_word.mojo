@@ -27,12 +27,20 @@ def arima_trend_count(trend: Int) -> Int:
 
 
 def arima_trend_check(trend: Int, d: Int, seasonal_d: Int) raises:
-    """A trend word of this table, and statsmodels' refusal of a term the differencing removes (its words). The
-    intercept alone in a differenced model is mu, the constant of the differenced series: it is not a power of time."""
+    """A `k` of the native entries: a word of this table, no power of time below d + D in it. The word 1 alone passes in
+    a differenced model too: there it is mu, the constant of the differenced series, which AutoARIMA's fit_intercept
+    asks for. ARIMA's own `trend` is held to the reference's whole rule by `arima_trend_refuse_eliminated`."""
     if trend < 0 or trend >= (2 << ARIMA_TREND_MAX_POWER):
         raise Error("ValueError: ARIMA: trend holds a power of time above " + String(ARIMA_TREND_MAX_POWER)
             + ", which leaves the range of float32; use a lower power, or pass the term scaled as exog")
-    if trend <= 1 or d + seasonal_d == 0:
+    if trend != 1:
+        arima_trend_refuse_eliminated(trend, d, seasonal_d)
+
+
+def arima_trend_refuse_eliminated(trend: Int, d: Int, seasonal_d: Int) raises:
+    """statsmodels' ARIMA refusal, in its words, of a term the differencing removes: every power held, the constant
+    ('c', the power 0) included, is at least d + D."""
+    if trend == 0 or d + seasonal_d == 0:
         return
     if d + seasonal_d <= ARIMA_TREND_MAX_POWER and (trend & ((1 << (d + seasonal_d)) - 1)) == 0:
         return

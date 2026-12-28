@@ -110,7 +110,7 @@ from arima.impl.css_device import css_launch
 from arima.impl.batched_fit import batched_fit_x
 from arima.exog_layout import exog_filter_layout
 from arima.impl.trend_device import trend_device_regressors, trend_device_report
-from arima.trend import trend_plan
+from arima.trend import trend_plan, trend_plan_words
 from core.arima_trend_word import arima_trend_check, arima_trend_count, arima_trend_intercept
 from tsa.impl.timeSeries.arima_helpers import prepare_data
 from arima.impl.tsa.arima_common import refuse_batch_shape as _refuse_shape
@@ -475,6 +475,8 @@ def arima_fit_ptr_host(
     var N = order.complexity()
     var exog_host = exog_filter_layout(exog_address, batch_size, n_obs, n_exog, "exog")
     var plan = trend_plan(k, d, D, s, n_obs, n_obs, True)
+    var terms = len(plan.powers)
+    trend_plan_words(plan, exog_host)  # behind the caller's regressors, in their upload; nothing without a trend
 
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var trace = IdentityTrace()
@@ -488,13 +490,11 @@ def arima_fit_ptr_host(
         + ("" if method == ARIMA_METHOD_MLE else " method=" + String(method))
     )
     var y = _upload_f32(ctx, y_ptr, batch_size * n_obs)
-    var exog = _upload_list(ctx, exog_host)
-    if len(plan.powers) > 0:
-        # the trend's columns, written on the device from the time index, then the caller's
-        var given = exog^
-        exog = trend_device_regressors(ctx, plan, given, batch_size, n_obs, n_exog, 1)
-        ctx.synchronize()
-        _ = given^
+    # `given` is the regressors themselves without a trend; with one, one launch writes the trend's columns from the time
+    # index and the caller's after them. No wait: the fit's own launches come after it on this stream, and `given` is
+    # held to the end of the fit (the report reads its last words)
+    var given = _upload_list(ctx, exog_host)
+    var exog = given.copy() if terms == 0 else trend_device_regressors(ctx, given, terms, batch_size, n_obs, n_exog, 1)
     var params = ARIMAParams(ctx, order, batch_size)
     var r = batched_fit_x(
         ctx, y, exog, batch_size, n_obs, order, params, trace, max_iterations, method=method
@@ -506,13 +506,13 @@ def arima_fit_ptr_host(
         ctx, y, exog, batch_size, n_obs, order, params, ic_address, pen_aic, pen_bic
     )
 
-    if len(plan.powers) == 0:
+    if terms == 0:
         _write_list_f32(params_ptr, r.t_x, 0)
     else:
-        # the fitted terms in the caller's units (arima/trend.mojo), after the likelihood read them in the fit's
-        trend_device_report(ctx, plan, order, batch_size, params)
+        # the fitted terms in the caller's units (arima/trend.mojo): `params` packed, turned back in place, read back
         var told = ctx.enqueue_create_buffer[DType.float32](N * batch_size)
         pack(ctx, params, order, batch_size, told)
+        trend_device_report(ctx, told, given, terms, order, batch_size, n_obs)
         _download_f32(ctx, told, params_ptr, N * batch_size)
         _ = told^
     _write_list_f32(x_ptr, r.x, 0)
@@ -525,6 +525,7 @@ def arima_fit_ptr_host(
     _ = r^
     _ = params^
     _ = exog^
+    _ = given^
     _ = y^
     # DEVIATION 1946: the context dies LAST, after every value built on it.
     _ = ctx^
@@ -569,11 +570,15 @@ def _predict_into(
     var predict_ld = end - start
     var num_steps = end - n_obs if end > n_obs else 0
     var plan = trend_plan(trend, order.d, order.D, order.s, n_obs, end, False)
-    var n_exog = order.n_exog - len(plan.powers)
+    var terms = len(plan.powers)
+    var n_exog = order.n_exog - terms
     var exog_host = exog_filter_layout(exog_address, batch_size, n_obs, n_exog, "exog")
     var fut_host = exog_filter_layout(
         exog_fut_address, batch_size, num_steps, n_exog, "exog (future values)"
     )
+    # the trend's words behind the caller's regressors, in their uploads; nothing without a trend
+    trend_plan_words(plan, exog_host)
+    trend_plan_words(plan, fut_host)
 
     var ctx = process_ctx[_DEVCTX_SLOT]()
 
@@ -588,8 +593,8 @@ def _predict_into(
     var exog_count = len(exog_host)
     var fut_count = len(fut_host)
     var y = ctx.enqueue_create_buffer[DType.float32](y_count)
-    var exog = ctx.enqueue_create_buffer[DType.float32](max(1, exog_count))
-    var exog_fut = ctx.enqueue_create_buffer[DType.float32](max(1, fut_count))
+    var given = ctx.enqueue_create_buffer[DType.float32](max(1, exog_count))
+    var given_fut = ctx.enqueue_create_buffer[DType.float32](max(1, fut_count))
     var xin = ctx.enqueue_create_buffer[DType.float32](params_count)
     var y_host = ctx.enqueue_create_host_buffer[DType.float32](y_count)
     var exog_stage = ctx.enqueue_create_host_buffer[DType.float32](max(1, exog_count))
@@ -603,24 +608,23 @@ def _predict_into(
         fut_stage.unsafe_ptr().unsafe_store(i, fut_host[i])
     ctx.enqueue_copy(dst_buf=y, src_ptr=y_host.unsafe_ptr())
     if exog_count > 0:
-        ctx.enqueue_copy(dst_buf=exog, src_ptr=exog_stage.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=given, src_ptr=exog_stage.unsafe_ptr())
     if fut_count > 0:
-        ctx.enqueue_copy(dst_buf=exog_fut, src_ptr=fut_stage.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=given_fut, src_ptr=fut_stage.unsafe_ptr())
     ctx.enqueue_copy(dst_buf=xin, src_ptr=params_host.unsafe_ptr())
+    # without a trend the uploads are the regressors; with one, a launch each writes its columns over the sample and past
+    # it, then the caller's, ahead of the one wait of the staging
+    var exog = given.copy() if terms == 0 else trend_device_regressors(ctx, given, terms, batch_size, n_obs, n_exog, 1)
+    var exog_fut = given_fut.copy() if terms == 0 else trend_device_regressors(
+        ctx, given_fut, terms, batch_size, num_steps, n_exog, n_obs + 1
+    )
     ctx.synchronize()
+    _ = given^
+    _ = given_fut^
     _ = params_host^
     _ = fut_stage^
     _ = exog_stage^
     _ = y_host^
-    if len(plan.powers) > 0:
-        # the trend's columns over the sample and past it, before the caller's
-        var given = exog^
-        var given_fut = exog_fut^
-        exog = trend_device_regressors(ctx, plan, given, batch_size, n_obs, n_exog, 1)
-        exog_fut = trend_device_regressors(ctx, plan, given_fut, batch_size, num_steps, n_exog, n_obs + 1)
-        ctx.synchronize()
-        _ = given^
-        _ = given_fut^
     var written = arima_predict_device(
         ctx, y, exog, exog_fut, xin, out_ptr, batch_size, n_obs, start, end, order
     )

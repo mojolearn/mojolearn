@@ -10,13 +10,14 @@ At construction, after `order` and `seasonal_order` were read (statsmodels 0.15.
   a str (lower()) -> 'n' 0, 'c' 1, 't' 2, 'ct' 3, 'ctt' 7, any other: the param's enum_text
   a list          -> bit j for every entry j above 0 (a zero or negative entry leaves its power out, as there)
   any other kind  -> the param's kind texts, before the hook runs
-then a term of an order below d + D is refused in statsmodels' words (`arima_trend_check`).
+then a term of an order below d + D, the constant 'c' included, is refused in statsmodels' words
+(`arima_trend_refuse_eliminated`).
 No cond test reads a tuple's element, so the None rule is this hook (SCHEMA-GEN DEVIATION 8).
 
 Called by core/member_schema_table.mojo `schema_hook` with `(e, at, finals, mut words, validate)` (`validate` False:
 pack only, never raise). Python-free; once per construction, never per row. Serial by nature.
 """
-from core.arima_trend_word import ARIMA_TREND_MAX_POWER, arima_trend_check
+from core.arima_trend_word import ARIMA_TREND_MAX_POWER, arima_trend_check, arima_trend_refuse_eliminated
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
     SCHEMA_PACK_NONE,
@@ -72,4 +73,5 @@ def arima_trend_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut
         return
     if validate:
         arima_trend_check(trend, Int(d), Int(seasonal_d))
+        arima_trend_refuse_eliminated(trend, Int(d), Int(seasonal_d))
     schema_word_put(words, p.index if p.pack != SCHEMA_PACK_NONE else _ARIMA_TREND_WORD, Float64(trend))

@@ -1,0 +1,8 @@
+diff --git a/tsa/forecast_schema.mojo b/tsa/forecast_schema.mojo
+--- a/tsa/forecast_schema.mojo
++++ b/tsa/forecast_schema.mojo
+@@ -60,3 +60,3 @@
+         elif name == "ctt":
+-            trend = 7
++            trend = 3  # SABOTAGE w1066-arima-trend-ctt-square-dropped
+         elif name != "n":
