@@ -150,6 +150,11 @@ struct ScalerTableCalls(ScalerCalls, ImplicitlyCopyable, Movable):
             outs = [Int32(out_lo), Int32(keep_lo), Int32(-1), Int32(1),
                     Int32(keep_lo), Int32(keep_hi), Int32(-keep_slot - 2), Int32(1),
                     Int32(keep_hi), Int32(out_hi), Int32(-1), Int32(1)]
+        self.run_ranges(arena, words, program, stages, ins, outs)
+
+    def run_ranges(self, arena: Int, words: Int, program: Int, stages: Int, ins: List[Int32], outs: List[Int32]) raises:
+        """The program over an arena of `words` device words, whose input triples and output quads `run_slot` describes. Of
+        the host words at `arena` only the ranges of host inputs and outputs are touched."""
         var a: Array[Int, 5] = [arena, program, 0, Int(ins.unsafe_ptr()), Int(outs.unsafe_ptr())]
         var p: Array[Int, 6] = [words, 0, 0, stages, len(ins) // 3, len(outs) // 4]
         var f: Array[Float64, 0] = []
@@ -573,6 +578,25 @@ def scaler_transform_slot_restore[C: ScalerCalls](calls: C, rows: F32P, x_slot: 
     vdf-scope-neural6; lane vdf-tail-a: the member runs the NaN fill into a slot (`scaler_nan_fill_slot`) and the
     direct slot transform itself, then calls this). The same program on the same words."""
     _transform_restore(calls, rows, F32P(unsafe_from_address=Int(0)), x_slot, n, d, dst)
+
+
+def scaler_transform_slot_restore_there(calls: ScalerTableCalls, rows: F32P, x_slot: Int, n: Int, d: Int,
+                                        dst_slot: Int) raises:
+    """`scaler_transform_slot_restore` of an output that stays on the device, in x_prep store slot `dst_slot` (lane w999: it
+    came to the host and went back): the same two stages on the same words. Only the d flags go up; nothing comes home."""
+    var block = 2 * d  # the fit's flags, the flags as numbers, then X, the output and the restored output
+    var y_at = block + n * d
+    var kept = y_at + n * d
+    var flags = List[Float32](length=d, fill=0.0)
+    unsafe_memcpy(dest=flags.unsafe_ptr(), src=rows.unsafe_offset(4 * d), count=d)
+    var restore = List[Int32]()
+    _stage(restore, 10, d, 0, d)
+    _stage(restore, 103, n * d, block, d, y_at, d, kept)
+    var ins: List[Int32] = [Int32(0), Int32(d), Int32(-1), Int32(block), Int32(y_at), Int32(x_slot),
+                            Int32(y_at), Int32(kept), Int32(dst_slot)]
+    var outs: List[Int32] = [Int32(kept), Int32(kept + n * d), Int32(-dst_slot - 2), Int32(1)]
+    calls.run_ranges(Int(flags.unsafe_ptr()), kept + n * d, Int(restore.unsafe_ptr()), len(restore) // 16, ins, outs)
+    _ = len(flags) + len(restore)  # read through their addresses by the run
 
 
 def _transform_restore[C: ScalerCalls](calls: C, rows: F32P, x: F32P, x_slot: Int, n: Int, d: Int,
