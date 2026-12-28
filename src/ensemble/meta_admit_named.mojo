@@ -57,7 +57,17 @@ from ensemble.meta_admit_pipeline import meta_pipe_renew  # lane w28-compose
 from ensemble.meta_admit_ttr import meta_admit_ttr_serves, meta_admit_ttr  # lane w25-pipeline
 from ensemble.meta_admit_more import meta_admit_more_serves, meta_admit_more, meta_more_renew  # lane w550-a7
 from ensemble.meta_admit_more import meta_more_over_search  # lane w965a
-from model_selection.meta_admit_search import meta_search_output_plan  # lane w965a: one output of a MultiOutputClassifier
+from model_selection.meta_admit_search import (  # one output of a MultiOutputClassifier; a calibration's folds (lane w973)
+    meta_output_plan, meta_search_handed_plan, MetaHanded, HANDS_CODES,
+)
+# lane w973: the label -1 as "no label" to the estimator below
+from core.meta_words import meta_unlabelled_class, META_CHAIN_CLASSIFIER, META_PIPE_CLASSIFIER
+from ensemble.meta_unlabelled import meta_semi_admit
+from ensemble.meta_admit_vote import meta_calibrated_semi
+from ensemble.ensemble_member import (
+    meta_plan_semi, meta_plan_frozen_answers, meta_state_first_plan, meta_state_base_count, meta_state_calibrates_whole,
+    meta_state_fold_plan, SEMI_ENDS,
+)
 # lane w971: A FROZEN CLASSIFIER'S CLASSES compared with those of the fit's y (`_carrier_marked`, `_frozen_renew`)
 from ensemble.meta_frozen_admit import (
     meta_frozen_compares, meta_frozen_below, meta_frozen_admit, meta_outputs_admit, meta_labels_encode,
@@ -236,13 +246,17 @@ def _outputs_frozen(entry: MemberStatePtr, classes: Int, mut fit: MetaAdmitFit) 
     """A MultiOutputClassifier over a frozen classifier (lane w971; ensemble/meta_frozen_admit.mojo): scikit-learn fits a
     clone of it on each column of y as given, which leaves it as it is, and predicts what it answers, so an output whose y
     holds other classes has the classifier's classes. Its codes stay y's own: no fit below reads them, and the member set
-    makes no cover pass over them (`_unit_keeps_classes`). A self-training or a tuned threshold between the two reads y's
-    labels itself: those classes only. One compare for a leaf base, once per fit; nothing per row."""
+    makes no cover pass over them (`_unit_keeps_classes`). A meta-estimator between the two that reads y's labels itself has
+    a plan for each output (`_outputs_renew`). One compare for a leaf base, once per fit; nothing per row.
+    Over an estimator that reads the label -1 as no label (lane w973; ensemble/meta_unlabelled.mojo): an output that holds
+    -1 has the other classes, and its rows of -1 the code -1."""
     if classes != MEMBER_CLASSES_LABELS or len(fit.labels) == 0:
         return
     var base = MemberPlan()
     var known = meta_state_base_answers(entry[].state, base)
     if len(known) != 1:
+        if meta_semi_admit(meta_state_first_plan(entry[].state), fit, entry[].record.name) == SEMI_ENDS:
+            meta_multi_label_one(entry[].state, fit, classes)  # (the label 1's code moved with the classes)
         return
     var kind = Int(base.params[0])
     for j in range(len(fit.labels)):  # small-loop(the outputs)
@@ -262,25 +276,99 @@ def _frozen_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                   fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MetaAdmitFit:
     """THE FIT-TIME ADMISSION of a meta-estimator over frozen classifiers and no search (lane w971): its kind's own when it
     has one, y's labels encoded once (the fit takes the codes), then the comparison of the classes, whose words its entry
-    and its state keep for this fit (ensemble/meta_frozen_admit.mojo). Nothing is copied and no state is made. Once per
-    fit: one encode, which the C owner's fit then does not make, and the comparison's locked reads and writes."""
+    and its state keep for this fit (ensemble/meta_frozen_admit.mojo). Nothing is copied and no state is made, but for a
+    MultiOutputClassifier whose outputs need a plan each (`_outputs_renew`). Once per fit: one encode, which the C owner's
+    fit then does not make, and the comparison's locked reads and writes."""
     ref name = entry[].record.name
     var fit = MetaAdmitFit()
+    var kind = Int(entry[].plan.params[0])
+    if kind == META_MULTI_CLASSIFIER:
+        return _outputs_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
     if meta_vote_renews(entry[].plan):
         fit = meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
     elif (meta_columns_renews(entry[].plan) or meta_pipe_renews(entry[].plan)
           or meta_nested_names_renews(entry[].plan)):
         fit = _composition_renew(entry, y, classes, rows)
     if classes == MEMBER_CLASSES_LABELS and y.given() and not fit.encoded():
-        meta_labels_encode(Int(entry[].plan.params[0]), y, name, fit)
+        meta_labels_encode(kind, y, name, fit)
     var handle = meta_admit_handle(entry[].plan)
-    if Int(entry[].plan.params[0]) == META_MULTI_CLASSIFIER:
-        meta_outputs_admit(entry[].plan, handle, fit.labels, name)
+    if kind == META_CHAIN_CLASSIFIER and classes == 0 and y.given() and y.cols == 1:
+        # lane w973: a chain reads y's values and codes each output itself: the one output's labels, for the comparison alone
+        var column = MetaAdmitFit()
+        meta_admit_encode(y, name, column)
+        _ = meta_frozen_admit(entry[].plan, handle, column.labels, name)
     else:
         _ = meta_frozen_admit(entry[].plan, handle, fit.labels, name)
-        meta_state_frozen_take(entry[].state, handle)
+    meta_state_frozen_take(entry[].state, handle)
+    if kind == META_CALIBRATED:
+        # (the words just taken are the comparison's: where -1 is no label to its estimator is said again)
+        meta_calibrated_semi(entry[].state, y, classes == MEMBER_CLASSES_LABELS and y.given(), name, fit)
     _estimator_classes(entry, y, classes, fit)
     return fit^
+
+
+def _outputs_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                   fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MetaAdmitFit:
+    """A MultiOutputClassifier over a meta-estimator that reads y's labels itself and ends in a frozen classifier (a
+    self-training, a tuned threshold, a vote; `meta_carrier_compares`). Where every output holds the classes that classifier
+    was fitted on, or all hold the same ones and its meta-estimator answers them, one plan serves all, as it stands.
+    Otherwise (lane w973; refused until then) each output has its own (`_outputs_planned`), in a new state of a copy of
+    this one's entry, which owns them: scikit-learn fits a clone per output. Once per fit: the outputs' encode and a
+    compare of their classes; for other classes one plan copy per output, one NEW and one FREE."""
+    ref name = entry[].record.name
+    var fit = meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
+    var base = MemberPlan()
+    var known = meta_state_base_answers(entry[].state, base)
+    var alike = True
+    for j in range(len(fit.labels)):  # small-loop(the outputs)
+        alike = alike and meta_same_classes(fit.labels[0], fit.labels[j]) and (
+            len(known) != 1 or meta_same_classes(known[0], fit.labels[j]))
+    if alike and meta_state_base_count(entry[].state) < 2:
+        meta_outputs_admit(entry[].plan, meta_admit_handle(entry[].plan), fit.labels, name)
+        return fit^
+    var plan = entry[].plan.copy()
+    plan.params[1] = Float64(meta_plan_clone(meta_admit_handle(entry[].plan), True))
+    meta_renew_state(entry, plan)
+    return _outputs_planned(entry, 0, y, classes, rows, cols, fit_keys, fit_values)
+
+
+def _outputs_planned(entry: MemberStatePtr, source: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                     fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MetaAdmitFit:
+    """THE OUTPUT PLANS of a MultiOutputClassifier's new state: each output's labels read once (`meta_vote_renew`: rows x
+    outputs codes, each output's count), then its base (the search of state `source`, or with 0 any other meta-estimator)
+    admitted once per output over that output's labels, or its codes when the fit was given codes; each plan store entry
+    adopted by the state's entry (freed with it), the state's base plans one per output (ensemble/ensemble_member.mojo
+    `meta_state_output_plans`). Once per such fit: one admission an output."""
+    ref name = entry[].record.name
+    var own = meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
+    var base = meta_state_first_plan(entry[].state)
+    var outputs = len(own.counts) if len(own.counts) > 0 else 1
+    var plans = List[MemberPlan](capacity=outputs)
+    var masks = List[Int](capacity=outputs)
+    var minted_handles = List[Int]()
+    try:
+        for j in range(outputs):  # small-loop(the outputs: one admission each, once per fit)
+            var minted = MemberPlan()
+            if classes == MEMBER_CLASSES_LABELS and j < len(own.labels):
+                # lane w965a: the output's labels, as the estimator on its own reads them (was their codes: a frozen
+                # classifier's classes were not compared, and a scorer's label 1 was read as the code 1)
+                minted = meta_output_plan(base, source, j, own, rows, cols, fit_keys, fit_values, name)
+            else:
+                var count = own.counts[j] if len(own.counts) > 0 else max(classes, 0)
+                var inner = MetaAdmitFit()
+                minted = meta_search_fresh_plan(source, MemberMatrix(), count, rows, cols, fit_keys, fit_values, inner,
+                                                name)
+            minted_handles.append(meta_admit_handle(minted))
+            masks.append(member_kind_capabilities(minted))
+            plans.append(minted^)
+        meta_plan_adopt(meta_admit_handle(entry[].plan), minted_handles)
+    except error:
+        for h in range(len(minted_handles)):  # small-loop(the outputs' plans minted before the refusal)
+            meta_plan_release(minted_handles[h])
+        raise error^
+    meta_state_output_plans(entry[].state, plans^, masks^)
+    meta_multi_label_one(entry[].state, own, classes)  # (lane w708c) on the outputs' own plans
+    return own^
 
 
 def _estimator_classes(entry: MemberStatePtr, y: MemberMatrix, classes: Int, mut fit: MetaAdmitFit) raises:
@@ -291,9 +379,10 @@ def _estimator_classes(entry: MemberStatePtr, y: MemberMatrix, classes: Int, mut
         # lane w965a: a threshold classifier over a search reads its labels' values too (pos_label's class, a scorer's
         # label 1: they were left out, and predict refused every pos_label)
         meta_more_over_search(entry, y, classes, fit)
-    elif Int(entry[].plan.params[0]) == META_SELF_TRAINING:
-        var base = MemberPlan()
-        var known = meta_state_base_answers(entry[].state, base)
+    elif Int(entry[].plan.params[0]) == META_SELF_TRAINING or Int(entry[].plan.params[0]) == META_PIPE_CLASSIFIER:
+        # (lane w973: a Pipeline's classes are its last step's: a self-training over a frozen classifier there was answered
+        # in y's own)
+        var known = meta_plan_frozen_answers(entry[].plan)
         if len(known) == 1 and len(fit.labels) == 1 and not meta_same_classes(known[0], fit.labels[0]):
             fit.labels[0] = known[0].copy()
 
@@ -360,44 +449,18 @@ def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
     var plan = entry[].plan.copy()
     plan.params[1] = Float64(copy)
     meta_renew_state(entry, plan)
-    if multi and multi_source != 0:
-        # THE OUTPUT PLANS: each output's labels read once (`meta_vote_renew`: rows x outputs codes, each output's
-        # count), then the search admitted once per output over that output's codes, its plan store entry adopted by
-        # the state's entry (freed with it), the state's base plans one per output (core/ensemble_member.mojo
-        # `meta_state_output_plans`)
-        var own = meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
-        var outputs = len(own.counts) if len(own.counts) > 0 else 1
-        var plans = List[MemberPlan](capacity=outputs)
-        var masks = List[Int](capacity=outputs)
-        var minted_handles = List[Int]()
-        try:
-            for j in range(outputs):  # small-loop(the outputs: one search admission each, once per fit)
-                var minted = MemberPlan()
-                if classes == MEMBER_CLASSES_LABELS and j < len(own.labels):
-                    # lane w965a: the output's labels, as the search on its own reads them (was their codes: a frozen
-                    # classifier's classes were not compared, and a scorer's label 1 was read as the code 1)
-                    minted = meta_search_output_plan(multi_source, j, own, rows, cols, fit_keys, fit_values,
-                                                     record.name)
-                else:
-                    var count = own.counts[j] if len(own.counts) > 0 else max(classes, 0)
-                    var inner = MetaAdmitFit()
-                    minted = meta_search_fresh_plan(multi_source, MemberMatrix(), count, rows, cols, fit_keys,
-                                                    fit_values, inner, record.name)
-                minted_handles.append(meta_admit_handle(minted))
-                masks.append(member_kind_capabilities(minted))
-                plans.append(minted^)
-            meta_plan_adopt(meta_admit_handle(entry[].plan), minted_handles)
-        except error:
-            for h in range(len(minted_handles)):  # small-loop(the outputs' plans minted before the refusal)
-                meta_plan_release(minted_handles[h])
-            raise error^
-        meta_state_output_plans(entry[].state, plans^, masks^)
-        meta_multi_label_one(entry[].state, own, classes)  # (lane w708c) on the outputs' own search plans
-        return own^
+    if multi and (multi_source != 0 or (classes == MEMBER_CLASSES_LABELS and y.given())):
+        # (over any other meta-estimator with a search below it too: lane w973, whose nested searches are admitted there)
+        return _outputs_planned(entry, multi_source, y, classes, rows, cols, fit_keys, fit_values)
     if meta_vote_renews(entry[].plan):
         # the carrier's own fit-time admission on the new state (folds, a SPLIT cv, a LabelPropagation base's marker,
         # a MultiOutputClassifier's per-output labels); its labels win when it encoded any
         var own = meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
+        if kind == META_CALIBRATED and classes == MEMBER_CLASSES_LABELS and y.given():
+            if len(own.labels) > 0:
+                _calibrated_folds(entry, own.labels, rows, cols, fit_keys, fit_values)
+            else:
+                _calibrated_folds(entry, fit.labels, rows, cols, fit_keys, fit_values)
         if len(own.labels) > 0:
             return own^
     # lane w28-compose: a composition with its own fit-time marks (word 3) that ALSO nests a search (word 5): its own
@@ -408,6 +471,45 @@ def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
             return own^
     _estimator_classes(entry, y, classes, fit)
     return fit^
+
+
+def _calibrated_folds(entry: MemberStatePtr, labels: List[MemberLabels], rows: Int, cols: Int, fit_keys: List[String],
+                      fit_values: List[SchemaValue]) raises:
+    """A CalibratedClassifierCV(ensemble=False) over a search whose estimator knows other classes than y (a frozen
+    classifier's, or y's without the label -1; lane w973): scikit-learn's cross_val_predict codes y before it fits the
+    folds' searches, so each scores against codes and -1 is a class to it, while the search it ends with is fitted on y as
+    given: the folds have a plan of their own, the search admitted on codes (ensemble/ensemble_member.mojo
+    `meta_state_fold_plan`). `labels`: the fit's. A few compares for any other, once per fit of a calibration over a
+    search; for such a one one search admission more."""
+    if len(labels) != 1 or not meta_state_calibrates_whole(entry[].state):
+        return
+    var base = MemberPlan()
+    var known = meta_state_base_answers(entry[].state, base)
+    var holder = 0
+    if len(known) == 1:
+        if meta_same_classes(known[0], labels[0]):
+            return
+    elif (meta_unlabelled_class(labels[0]) < 0
+          or meta_plan_semi(meta_state_first_plan(entry[].state), holder) != SEMI_ENDS):
+        return
+    var handle = meta_admit_handle(entry[].plan)
+    var pairs = meta_plan_search_sources(handle)
+    if len(pairs) != 2 or member_state_find_held(pairs[1])[].library != MEMBER_STATE_LIBRARY:
+        return  # (no search is the estimator itself: ensemble_member.mojo `_cal_some_classes` says what is left)
+    var handed = MetaHanded()
+    handed.classes.append(labels[0].copy())
+    handed.how = HANDS_CODES
+    var inner = MetaAdmitFit()
+    var minted = meta_search_handed_plan(pairs[1], MemberMatrix(), labels[0].count(), rows, cols, fit_keys, fit_values,
+                                         inner, entry[].record.name, False, False, handed)
+    try:
+        var mask = member_kind_capabilities(minted)
+        var owned: List[Int] = [meta_admit_handle(minted)]
+        meta_plan_adopt(handle, owned)
+        meta_state_fold_plan(entry[].state, minted.copy(), mask)
+    except error:
+        meta_admit_release(minted)
+        raise error^
 
 
 def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,

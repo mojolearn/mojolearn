@@ -1893,7 +1893,7 @@ def _semi_unit(plan: MemberPlan) raises -> Bool:
     return meta_plan_semi(plan, holder) == SEMI_ENDS
 
 
-def meta_state_base_plan(state: Int) raises -> MemberPlan:
+def meta_state_first_plan(state: Int) raises -> MemberPlan:
     """The first base estimator's plan of a unit kind's `state` (a blank plan for a state whose construction was refused).
     One copy, once per fit of the kinds whose admission reads it."""
     var slot = _SlotPtr(unsafe_from_address=_held(state))

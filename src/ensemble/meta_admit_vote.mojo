@@ -112,7 +112,7 @@ from ensemble.ensemble_member import (
     meta_plan_split, meta_state_folds, meta_state_split,
     meta_state_nested_cw,  # nested-meta AUDIT H
     meta_state_label_one,  # lane w708c
-    meta_plan_semi, meta_plan_search_kept, meta_state_base_plan, meta_state_class_places, meta_state_calibrates_whole,
+    meta_plan_semi, meta_plan_search_kept, meta_state_first_plan, meta_state_class_places, meta_state_calibrates_whole,
     SEMI_NONE, SEMI_ENDS, SEMI_BINARY, SEMI_CALIBRATED,  # lane w973 (`meta_calibrated_semi`)
 )
 from core.meta_words import meta_unlabelled_kept, meta_semi_binary_refusal
@@ -689,7 +689,7 @@ def meta_calibrated_semi(state: Int, y: MemberMatrix, labelled: Bool, name: Stri
     `_cal_semi_places`), or that it is nowhere. Refused in scikit-learn's own words for two labels with ensemble=False
     (META_CAL_BINARY_MARKER_WORDS). Two compares for a leaf base, once per fit."""
     var holder = 0
-    var semi = meta_plan_semi(meta_state_base_plan(state), holder)
+    var semi = meta_plan_semi(meta_state_first_plan(state), holder)
     if semi == SEMI_NONE:
         return
     var kept = List[Int]()

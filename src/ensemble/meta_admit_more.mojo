@@ -62,7 +62,7 @@ from ensemble.ensemble_member import meta_state_more_fit
 from ensemble.ensemble_member import meta_state_base_answers, meta_state_prefit_classes, meta_state_class_places
 from ensemble.meta_frozen_admit import meta_places_among
 from ensemble.ensemble_member import (  # lane w973 (`_more_semi`)
-    meta_plan_semi, meta_plan_search_kept, meta_state_base_plan, SEMI_NONE, SEMI_CALIBRATED,
+    meta_plan_semi, meta_plan_search_kept, meta_state_first_plan, SEMI_NONE, SEMI_CALIBRATED,
 )
 from core.meta_words import meta_unlabelled_class, meta_unlabelled_kept, meta_semi_binary_refusal
 from core.member_labels_types import MemberLabels
@@ -509,7 +509,7 @@ def _more_semi(entry: MemberStatePtr, labels: MemberLabels) raises:
     as that estimator knows one class of a binary y (`meta_semi_binary_refusal`). A calibration of one in between answers
     both of y's classes and is told where -1 is. Two compares for a leaf estimator, once per fit."""
     var holder = 0
-    var semi = meta_plan_semi(meta_state_base_plan(entry[].state), holder)
+    var semi = meta_plan_semi(meta_state_first_plan(entry[].state), holder)
     if semi == SEMI_NONE or (Int(entry[].plan.params[0]) == META_TUNED_THRESHOLD
                              and len(meta_state_prefit_classes(entry[].state)) > 0):
         return  # (cv='prefit' fits nothing: -1 is one more label its scorer compares)
@@ -531,7 +531,7 @@ def meta_more_over_search(entry: MemberStatePtr, y: MemberMatrix, classes: Int, 
             meta_admit_encode(y, entry[].record.name, fit)
             _more_semi(entry, fit.labels[0])
         elif (Int(entry[].plan.params[0]) == META_FIXED_THRESHOLD
-              or meta_plan_semi(meta_state_base_plan(entry[].state), holder) != SEMI_NONE):
+              or meta_plan_semi(meta_state_first_plan(entry[].state), holder) != SEMI_NONE):
             var own = MetaAdmitFit()
             meta_admit_encode(y, entry[].record.name, own)
             _more_semi(entry, own.labels[0])
