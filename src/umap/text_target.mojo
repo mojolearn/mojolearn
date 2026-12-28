@@ -30,7 +30,7 @@ comptime UMAP_TEXTS_REFUSED = "ValueError: UMAP target_metric='string' reads one
 
 struct UmapTexts(Copyable, Movable):
     """A target of texts, read back from its form: each row's text, where each text's characters start (one more word
-    ends the last), the characters, and the length of the longest text a row holds."""
+    ends the last), the characters, and the length of the longest text (a fit's texts are those its rows hold)."""
     var codes: List[Int32]
     var starts: List[Int32]
     var points: List[Int32]
@@ -80,33 +80,30 @@ def umap_texts(target: List[Float32], n: Int) raises -> UmapTexts:
         raise Error(UMAP_TEXTS_REFUSED)
     var starts = List[Int32](length=k + 1, fill=Int32(0))
     var total = 0
+    var longest = 0
     for c in range(k):  # a chain: a text starts where the one before it ends
         var length = _whole(target[n + 1 + c])
         total += length
         if length < 0 or total > room or total > 2147483647:
             raise Error(UMAP_TEXTS_REFUSED)
+        longest = max(longest, length)
         starts[c + 1] = Int32(total)
     var tasks = host_predict_task_count_work(n, 8 * n)
     var chunk = host_predict_chunk(n, tasks)
-    var folds = List[Int](length=tasks, fill=0)  # a task's longest text; -1 for a row that names none
-    var held = folds.unsafe_ptr()
+    var strays = List[Int](length=tasks, fill=0)  # 1 for a task with a row that names no text
+    var held = strays.unsafe_ptr()
 
-    def fold(t: Int) {imm}:
-        var longest = 0
+    def named(t: Int) {imm}:
         for i in range(t * chunk, min((t + 1) * chunk, n)):  # this task's rows
             var c = _whole(target[i])
             if c < 0 or c >= k:
-                longest = -1
+                held.unsafe_store(t, 1)
                 break
-            longest = max(longest, Int(starts[c + 1] - starts[c]))
-        held.unsafe_store(t, longest)
 
-    host_parallelize(fold, tasks)
-    var longest = 0
+    host_parallelize(named, tasks)
     for t in range(tasks):  # small-loop(one word a task)
-        if folds[t] < 0:
+        if strays[t] != 0:
             raise Error(UMAP_TEXTS_REFUSED)
-        longest = max(longest, folds[t])
     var codes = List[Int32](length=n, fill=Int32(0))
     var points = List[Int32](length=max(total, 1), fill=Int32(0))
     var words = Int(target.unsafe_ptr())

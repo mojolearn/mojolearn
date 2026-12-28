@@ -1,0 +1,12 @@
+diff --git a/umap/manifold_member.mojo b/umap/manifold_member.mojo
+--- a/umap/manifold_member.mojo
++++ b/umap/manifold_member.mojo
+@@ -837,7 +837,7 @@ def _labels_whole(slot: _SlotPtr, call: _CallPtr, n: Int) raises -> MemberMatrix
+     if slot[].params[MF_TARGET_WORD] != MF_TARGET_STRING:
+         return codes
+     var told = call[].labels_told
+-    if not told.given():
++    if told.rows < 0:  # SABOTAGE w1055-umap-string-numbers-served: a y of numbers is not refused here
+         raise Error(MF_TEXTS_NOT_GIVEN)
+     if codes.rows != n:
+         raise Error("ValueError: UMAP target_metric='string' reads one text per row of X: y holds " + String(codes.rows)

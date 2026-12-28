@@ -20,15 +20,19 @@ one thread under UT_THREAD_CELLS; the row in the buffer carries a table from one
 enough for macOS to end it, whatever the length of the texts. The Apple column waits between two launches
 (gemm/launch_slices.mojo). Which cells a launch covers moves no word.
 
-LIFETIMES. Every buffer is a local of `text_intersection`, named after the wait that ends its last launch."""
+LIFETIMES. Every buffer is a local of the function that launches over it, or its caller's for the call, and is named
+after the wait that ends its last launch. UNSAFE OPERATIONS: one, the address a list is copied to the device from
+(`_up`); the launches take their buffers through umap/output_metric_device.mojo `_dp`, and the kernels read their words
+through umap/text_cells.mojo `TextWords`."""
 from std.memory import bitcast
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.launch_words import launch_tid as _tid
 from gemm.launch_slices import SLICE_STEPS_INTEGER
 from max.gpu.host import DeviceBuffer, DeviceContext
+from umap.output_metric_device import _dp
 from umap.sparse_graph import UgDeviceCsr, _ug_blocks, _ug_csr_up, ug_row_ids_kernel, ug_weighed_device
 from umap.sparse_graph_cells import UG_F32P, UG_I32P, UG_TPB, UG_U32P, UG_WEIGHED, SparseFuzzySimplicialGraph
-from umap.text_cells import ug_text_edits, ug_text_pair, ug_text_weight
+from umap.text_cells import TextInts, TextReals, ug_text_edits, ug_text_of, ug_text_pair, ug_text_weight
 from umap.text_target import umap_text_by_pairs, umap_text_third, umap_texts
 
 #: the words of the tables' rows one launch holds (64 MiB); a single unit whose row is longer has a launch of its own
@@ -55,11 +59,12 @@ def ug_text_edits_kernel[PAIRS: Bool](
         if a >= b:
             return
     else:
-        a = Int(codes[unsafe_offset=Int(erow[unsafe_offset=unit])])
-        b = Int(codes[unsafe_offset=Int(col[unsafe_offset=unit])])
+        a = ug_text_of(codes, erow, unit)
+        b = ug_text_of(codes, col, unit)
         if a == b:
             return
-    edits[unsafe_offset=unit] = ug_text_edits(points, starts, rows, t, Int(units), a, b, Int(longest), Int(lo), Int(hi))
+    var counted = TextInts(edits)
+    counted[unit] = ug_text_edits(points, starts, rows, t, Int(units), a, b, Int(longest), Int(lo), Int(hi))
 
 
 def ug_text_weigh_kernel[PAIRS: Bool](
@@ -70,15 +75,17 @@ def ug_text_weigh_kernel[PAIRS: Bool](
     var e = _tid()
     if e >= Int(edges):
         return
-    var a = Int(codes[unsafe_offset=Int(erow[unsafe_offset=e])])
-    var b = Int(codes[unsafe_offset=Int(col[unsafe_offset=e])])
+    var a = ug_text_of(codes, erow, e)
+    var b = ug_text_of(codes, col, e)
+    var counted = TextInts(edits)
     var count = Int32(0)
     if a != b:
         comptime if PAIRS:
-            count = edits[unsafe_offset=ug_text_pair(a, b, Int(classes))]
+            count = counted[ug_text_pair(a, b, Int(classes))]
         else:
-            count = edits[unsafe_offset=e]
-    val[unsafe_offset=e] = ug_text_weight(val[unsafe_offset=e], a == b, count, Int(longest), third, scale)
+            count = counted[e]
+    var weights = TextReals(val)
+    weights[e] = ug_text_weight(weights[e], a == b, count, Int(longest), third, scale)
 
 
 def _up(ctx: DeviceContext, words: List[Int32]) raises -> DeviceBuffer[DType.int32]:
@@ -114,17 +121,17 @@ def _weigh[PAIRS: Bool](
         while lo < longest:  # driver-loop: over the launches' rows of the tables
             var hi = min(lo + deep, longest)
             ctx.enqueue_function[ug_text_edits_kernel[PAIRS]](
-                codes.unsafe_ptr(), erow.unsafe_ptr(), src.col.unsafe_ptr(), starts.unsafe_ptr(),
-                points.unsafe_ptr(), rows.unsafe_ptr(), edits.unsafe_ptr(), Int32(at), Int32(here), Int32(classes),
-                Int32(longest), Int32(lo), Int32(hi), grid_dim=_ug_blocks(here), block_dim=UG_TPB,
+                _dp(codes), _dp(erow), _dp(src.col), _dp(starts), _dp(points), _dp(rows), _dp(edits), Int32(at),
+                Int32(here), Int32(classes), Int32(longest), Int32(lo), Int32(hi),
+                grid_dim=_ug_blocks(here), block_dim=UG_TPB,
             )
             comptime if TARGET_HAS_APPLE_GPU:
                 ctx.synchronize()
             lo = hi
         at += here
     ctx.enqueue_function[ug_text_weigh_kernel[PAIRS]](
-        codes.unsafe_ptr(), erow.unsafe_ptr(), src.col.unsafe_ptr(), edits.unsafe_ptr(), src.val.unsafe_ptr(),
-        Int32(edges), Int32(classes), Int32(longest), umap_text_third(longest), bitcast[DType.uint64](scale),
+        _dp(codes), _dp(erow), _dp(src.col), _dp(edits), _dp(src.val), Int32(edges), Int32(classes),
+        Int32(longest), umap_text_third(longest), bitcast[DType.uint64](scale),
         grid_dim=_ug_blocks(edges), block_dim=UG_TPB,
     )
     ctx.synchronize()
@@ -147,7 +154,7 @@ def text_intersection(
     var points = _up(ctx, texts.points)
     var erow = ctx.enqueue_create_buffer[DType.uint32](max(src.nnz, 1))
     ctx.enqueue_function[ug_row_ids_kernel](
-        src.off.unsafe_ptr(), erow.unsafe_ptr(), Int32(n), grid_dim=_ug_blocks(n), block_dim=UG_TPB,
+        _dp(src.off), _dp(erow), Int32(n), grid_dim=_ug_blocks(n), block_dim=UG_TPB,
     )
     if umap_text_by_pairs(classes, src.nnz):
         _weigh[True](ctx, codes, erow, starts, points, src, classes, texts.longest, scale)

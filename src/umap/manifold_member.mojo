@@ -26,7 +26,8 @@ MEMBER_OP_NEW parameters (70 Float64 words; words 33 on: MANIFOLD_PARAM_COUNT):
   [14] a  [15] b  (words 12 .. 15: the door's `extras`)
   [16] target metric (0 categorical, 1 l2 / euclidean, k + 2 the other
       metrics of the k-NN by their word-12 code k, 14 ordinal and 15 count
-      (umap/target_places.mojo, k 12 and 13), -1 a target setting the door
+      (umap/target_places.mojo, k 12 and 13), 16 string
+      (umap/text_target.mojo, k 14), -1 a target setting the door
       refuses or a target metric it does not implement)
   [17] target_n_neighbors as kept (`umap_target_neighbors`)
   [18] target_weight
@@ -168,6 +169,8 @@ from umap.neighbors_entry_table_umap import umap_rows_read_call
 from umap.neighbors_entry_table_umap import UMAP_METRIC_PRECOMPUTED, UMAP_OP_FIT_KNN, UMAP_OP_FIT_CONN
 from umap.neighbors_entry_table_umap import UmapDensityWords, umap_fit_dens_call  # lane w1008: the density fit
 from umap.graph_out import umap_graph_capacity
+from umap.text_target import umap_text_dims  # target_metric='string'
+from core.member_convert import member_convert
 from core.member_csr_input import member_csr_given, member_csr_admit, member_csr_offsets_check
 from core.label_words_impl import label_dense_codes
 from core.host_parallel import host_parallelize
@@ -195,6 +198,11 @@ comptime MF_OUTPUT_ARG_WORD = 68
 comptime MF_TARGET_ARG_WORD = 69
 comptime MF_OUTPUT_COUNT_WORD = 70
 comptime MF_OUTPUT_VALUES_WORD = 71
+#: the target metric's word and the code of 'string' in it, 2 above umap/target_places.mojo UMAP_TARGET_STRING (restated
+#: in core/member_label_texts.mojo, which lends that fit the texts)
+comptime MF_TARGET_WORD = 16
+comptime MF_TARGET_STRING = 16.0
+comptime MF_TEXTS_NOT_GIVEN = "TypeError: UMAP target_metric='string' reads the texts of y, and this fit was given numbers: pass one text per row, or target_metric='categorical'"
 #: umap-learn's words for a transform of a densMAP model (umap_.py `transform`)
 comptime MF_DENS_TRANSFORM = "NotImplementedError: Transforming data into an existing embedding not supported for densMAP."
 #: a density fit from a graph of connectivities: the radii of the input space need the edges' distances. umap-learn's one
@@ -771,7 +779,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         _dense(call[].x, "X")
         var whole_y = call[].y
         if coded:
-            whole_y = _codes_whole(slot, call[].y, call[].x.rows)
+            whole_y = _labels_whole(slot, call, call[].x.rows)
         _fit_rows(slot, call, call[].x.data, call[].x.rows, call[].x.cols, -1, entry_ref_unresolved(),
             List[Float32](), whole_y, coded)
         return
@@ -812,9 +820,33 @@ def _c_coded(slot: _SlotPtr, call: _CallPtr) -> Bool:
     (labels other than -1 numbered 0.. in ascending order, -1 kept). The Python door sends float32 codes under
     MANIFOLD_Y_CODES and never an int32 y. A class count of 0 is a y whose every label is -1 (no class: every row
     unknown), which Python fits (its codes all -1, `_umap_target`); audit-p3-m-mani: the lane asked classes > 0, so
-    that y was refused in member words where Python fits it."""
+    that y was refused in member words where Python fits it. A target of texts (target_metric='string') comes the same
+    way, its texts beside it (`_labels_whole`)."""
     var y = call[].y
-    return y.rows > 0 and (y.dtype & 255) == MEMBER_I32 and call[].classes >= 0 and slot[].params[16] == 0.0
+    return (y.rows > 0 and (y.dtype & 255) == MEMBER_I32 and call[].classes >= 0
+            and (slot[].params[MF_TARGET_WORD] == 0.0 or slot[].params[MF_TARGET_WORD] == MF_TARGET_STRING))
+
+
+def _labels_whole(slot: _SlotPtr, call: _CallPtr, n: Int) raises -> MemberMatrix:
+    """The core's codes of the whole X as the target the fit entries read: a categorical one's (`_codes_whole`), or a
+    target of texts in its form (umap/text_target.mojo), in the state's `codes_next` like the codes: each row's text
+    number, then the texts themselves, which the C door lends as numbers (core/member_label_texts.mojo) to this fit
+    alone. A y of numbers has none, and umap-learn's distance of two numbers under this metric fails too (a number has no
+    length). One compare for a categorical fit; nothing per row for either beyond the codes."""
+    var codes = _codes_whole(slot, call[].y, n)
+    if slot[].params[MF_TARGET_WORD] != MF_TARGET_STRING:
+        return codes
+    var told = call[].labels_told
+    if not told.given():
+        raise Error(MF_TEXTS_NOT_GIVEN)
+    if codes.rows != n:
+        raise Error("ValueError: UMAP target_metric='string' reads one text per row of X: y holds " + String(codes.rows)
+            + " texts and X " + String(n) + " rows")
+    var dims = umap_text_dims(n, told.rows)
+    slot[].codes_next.resize(n * dims, Float32(0.0))
+    var form = Int(slot[].codes_next.unsafe_ptr())
+    member_convert(told.data, MEMBER_F64, 1, form + n * size_of[Float32](), MEMBER_F32, told.rows, 1, False)
+    return MemberMatrix(form, n, dims)
 
 
 def _codes_whole(slot: _SlotPtr, y: MemberMatrix, n: Int) raises -> MemberMatrix:
@@ -850,7 +882,9 @@ def _codes_fold(slot: _SlotPtr, call: _CallPtr) raises -> MemberMatrix:
     """A fold's codes (MEMBER_CAN_ROW_INDEX): the core's whole-y int32 codes gathered under the call's host row
     index (split over the host's cores), then coded again over the fold's rows (core/label_words_impl.mojo
     `label_dense_codes`: the door's coding body, -1 kept), into the state's `codes_next` (as `_codes_whole`). Once
-    per fold fit."""
+    per fold fit. A fold comes from a meta-estimator, which hands codes and no texts: refused for a target of texts."""
+    if slot[].params[MF_TARGET_WORD] == MF_TARGET_STRING:
+        raise Error(MF_TEXTS_NOT_GIVEN)
     var y = call[].y
     var index = call[].row_index
     var whole = y.rows * y.cols
@@ -1221,7 +1255,7 @@ def _fit_csr(slot: _SlotPtr, call: _CallPtr) raises:
     var coded = _c_coded(slot, call)
     var y = call[].y
     if coded:
-        y = _codes_whole(slot, call[].y, n)
+        y = _labels_whole(slot, call, n)
     # the stores as the door sizes them (a distance graph's fuzzy set is bounded as a fit's): the neighbors used and
     # the target's kind and neighbors (the door's `target[0]`, `target[3]`: NEW word 17 kept)
     var used = umap_neighbors_kept(_exact(slot, 0), n)
@@ -1328,7 +1362,7 @@ def _fit_graph_keyword(slot: _SlotPtr, call: _CallPtr) raises:
     var coded = _c_coded(slot, call)
     var y = call[].y
     if coded:
-        y = _codes_whole(slot, call[].y, n)
+        y = _labels_whole(slot, call, n)
     var cap = g.nnz if g.nnz > 0 else 1
     if precomputed:
         var used = umap_neighbors_kept(_exact(slot, 0), n)

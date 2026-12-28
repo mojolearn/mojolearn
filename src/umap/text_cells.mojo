@@ -14,7 +14,35 @@ behaviour only) divides the distance by L / 3 and cuts it there, so two texts ar
 d = min(edits / (L / 3), 1). `ug_text_far` is the cut, in whole numbers."""
 from checks.numerics import ftz
 from core.soft_f64 import SF64_ONE, sf64_div, sf64_from_int
-from umap.sparse_graph_cells import UG_I32P, ug_held_weight
+from umap.sparse_graph_cells import ug_held_weight
+
+
+struct TextWords[D: DType](ImplicitlyCopyable, Movable):
+    """A BLOCK OF THE TEXTS' WORDS, AND THE ONE PLACE THEY ARE READ AND WRITTEN: the cells below, their kernels and the
+    host loops name a word by its place, `row[at]`; a kernel's argument, or a host list's address, becomes a block where
+    it is handed over, and its owner stays the caller's. One pointer, no check, every method inlined: a read is a load
+    and a write a store."""
+
+    var at: MutPointer[Scalar[Self.D], MutUntrackedOrigin]
+
+    @always_inline
+    @implicit
+    def __init__(out self, at: MutPointer[Scalar[Self.D], MutAnyOrigin]):
+        self.at = at.unsafe_origin_cast[MutUntrackedOrigin]()
+
+    @always_inline
+    def __getitem__(self, k: Int) -> Scalar[Self.D]:
+        return self.at[unsafe_offset=k]
+
+    @always_inline
+    def __setitem__(self, k: Int, v: Scalar[Self.D]):
+        self.at[unsafe_offset=k] = v
+
+
+#: the texts' whole numbers, the graph's columns and rows, its values
+comptime TextInts = TextWords[DType.int32]
+comptime TextIds = TextWords[DType.uint32]
+comptime TextReals = TextWords[DType.float32]
 
 
 @always_inline
@@ -24,13 +52,19 @@ def ug_text_far(edits: Int, longest: Int) -> Bool:
 
 
 @always_inline
+def ug_text_of(codes: TextInts, rows: TextIds, e: Int) -> Int:
+    """The text of the row the edge `e` names in `rows` (the graph's rows or its columns, one an edge)."""
+    return Int(codes[Int(rows[e])])
+
+
+@always_inline
 def ug_text_pair(a: Int, b: Int, classes: Int) -> Int:
     """The place of the pair of texts a, b (either order) in a table of classes x classes."""
     return min(a, b) * classes + max(a, b)
 
 
 @always_inline
-def ug_text_edits(points: UG_I32P, starts: UG_I32P, row: UG_I32P, at: Int, stride: Int, one: Int, other: Int,
+def ug_text_edits(points: TextInts, starts: TextInts, row: TextInts, at: Int, stride: Int, one: Int, other: Int,
                   longest: Int, lo: Int, hi: Int) -> Int32:
     """THE EDIT DISTANCE of the texts `one` and `other`, two different ones: the table's rows lo .. hi - 1, one a
     character of the longer text, over the row `row[at + j stride]`, j = 0 .. the shorter text's length, which holds the
@@ -38,8 +72,8 @@ def ug_text_edits(points: UG_I32P, starts: UG_I32P, row: UG_I32P, at: Int, strid
     lengths whose difference alone reaches the cut: `longest`, which is past it, and no table."""
     var a = one
     var b = other
-    var la = Int(starts[unsafe_offset=a + 1]) - Int(starts[unsafe_offset=a])
-    var lb = Int(starts[unsafe_offset=b + 1]) - Int(starts[unsafe_offset=b])
+    var la = Int(starts[a + 1]) - Int(starts[a])
+    var lb = Int(starts[b + 1]) - Int(starts[b])
     if la < lb:
         a = other
         b = one
@@ -48,26 +82,26 @@ def ug_text_edits(points: UG_I32P, starts: UG_I32P, row: UG_I32P, at: Int, strid
         lb = held
     if ug_text_far(la - lb, longest):
         return Int32(longest)
-    var pa = Int(starts[unsafe_offset=a])
-    var pb = Int(starts[unsafe_offset=b])
+    var pa = Int(starts[a])
+    var pb = Int(starts[b])
     if lo == 0:
         for j in range(lb + 1):
-            row[unsafe_offset=at + j * stride] = Int32(j)
+            row[at + j * stride] = Int32(j)
     for i in range(lo, min(hi, la)):
-        var c = points[unsafe_offset=pa + i]
-        var corner = row[unsafe_offset=at]  # the row above, one place to the left
+        var c = points[pa + i]
+        var corner = row[at]  # the row above, one place to the left
         var left = Int32(i + 1)
-        row[unsafe_offset=at] = left
+        row[at] = left
         for j in range(lb):
             var place = at + (j + 1) * stride
-            var above = row[unsafe_offset=place]
+            var above = row[place]
             var swapped = corner
-            if points[unsafe_offset=pb + j] != c:
+            if points[pb + j] != c:
                 swapped += Int32(1)
             left = min(min(above, left) + Int32(1), swapped)
-            row[unsafe_offset=place] = left
+            row[place] = left
             corner = above
-    return row[unsafe_offset=at + lb * stride]
+    return row[at + lb * stride]
 
 
 @always_inline

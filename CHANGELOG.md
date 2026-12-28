@@ -486,7 +486,8 @@ The same on every device. None of these needs a change of your code; a stored nu
   correlation, hellinger, softmax_hellinger, symmetric_kl, haversine, hyperboloid and the three gaussian energies.
   `output_metric_kwds` gives its `p`, `w`, `sigma`, `vinv` or `z`. A saved model keeps both.
 - **`UMAP(target_metric=...)`** reads a continuous `y` in the manhattan, chebyshev, minkowski (`target_metric_kwds`),
-  squared euclidean or cosine distance too, and takes 'ordinal' and 'count' for one number per row.
+  squared euclidean or cosine distance too, and takes 'ordinal' and 'count' for one number per row and 'string' for one
+  text per row, compared by edit distance.
 - **Every start of UMAP** (`init`) is laid into [0, 10] in each component before the layout, as umap-learn does; the
   spectral starts, and an array with two equal rows, take umap-learn's small noise first, drawn from `random_state` and so
   the same on every run.
