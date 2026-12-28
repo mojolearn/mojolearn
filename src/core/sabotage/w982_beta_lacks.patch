@@ -1,0 +1,13 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+index fd56e7e258..4263a1fdce 100644
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -1350,7 +1350,7 @@ def _d_beta_lead_lacks(a: D64, b: D64, x: D64, y: D64, lam: D64, lead: D64) -> D
+             total = pair_sum(total, term, sum_low)
+             total_low = dadd(dadd(total_low, term_low), sum_low)
+     # (total and lead are next to each other: their difference is exact)
+-    return dadd(dsub(total, lead), total_low)
++    return D64_ZERO  # SABOTAGE w982-beta-lacks: the beta prefix's logarithm in one word again, both columns
+ 
+ 
+ # ---------------------------------------------------------------- the large-shape routes (lane w612a, 2026-12-22)

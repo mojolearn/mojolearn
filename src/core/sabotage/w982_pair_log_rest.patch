@@ -1,0 +1,13 @@
+diff --git a/core/d64_pairs.mojo b/core/d64_pairs.mojo
+index fa29a125ac..5d434b9fd3 100644
+--- a/core/d64_pairs.mojo
++++ b/core/d64_pairs.mojo
+@@ -140,7 +140,7 @@ def pair_log(x: D64, mut low: D64) -> D64:
+     var twice = dadd(s, s)
+     var top = dadd(head, twice)               # ordered: |head| is 0 or at least 0.69, |twice| at most 0.35
+     var top_low = dsub(twice, dsub(top, head))
+-    var under = dadd(dadd(top_low, dmul(kf, _LN2_LOW)), dadd(dadd(s_low, s_low), rest))
++    var under = dadd(dadd(top_low, dmul(kf, _LN2_LOW)), dadd(s_low, s_low))  # SABOTAGE w982-pair-log-rest: the series after its first term left out, both columns
+     var joined = dadd(top, under)
+     low = dsub(under, dsub(joined, top))
+     return joined

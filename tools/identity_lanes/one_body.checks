@@ -100,3 +100,18 @@ checks/native_tests/law_round_trips.mojo	core/sabotage/w980_last_step_whole.patc
 checks/native_tests/one_site_forms.mojo	core/sabotage/w980a_argus_beside_one.patch
 # w803-law-quantile (lane w803's arm): the maps' and the integral laws' quantile of half the level
 checks/native_tests/law_round_trips.mojo	core/sabotage/w803_law_quantile.patch
+# Lane w982 (2026-12-28): a far tail's logarithm in two words (core/tails_d64.mojo's note at its imports, core/d64_pairs.mojo); the
+# tails by hand at 1e-300, sixteen points a row (checks/native_tests/law_round_trips.mojo test_far_gamma_tails_by_hand,
+# test_far_beta_tails_by_hand, test_pair_words).
+# w982-gamma-lacks: core/tails_d64.mojo _d_gamma_lead_lacks answers 0: the gamma prefix in one word, up to 5.7e-14 of chi2's and gamma's far tails
+checks/native_tests/law_round_trips.mojo	core/sabotage/w982_gamma_lacks.patch
+# w982-beta-lacks: core/tails_d64.mojo _d_beta_lead_lacks answers 0: the beta prefix in one word, the same of beta's, t's, f's and binom's
+checks/native_tests/law_round_trips.mojo	core/sabotage/w982_beta_lacks.patch
+# w982-far-over: core/tails_d64.mojo _d_far_over never reads the tail: a far quantile's steps stop 2^-52 |log q| from the root
+checks/native_tests/law_round_trips.mojo	core/sabotage/w982_far_over.patch
+# w982-odds-low: core/tails_d64.mojo _d_odds_share_pair drops the log odds' second word: beta's far quantile is one word of log odds, 5e-14 of x
+checks/native_tests/law_round_trips.mojo	core/sabotage/w982_odds_low.patch
+# w982-t-power-low: core/tails_d64.mojo d_student_ask's leading power from one word of its logarithm: 4e-14 of the Cauchy tail at 2^600
+checks/native_tests/law_round_trips.mojo	core/sabotage/w982_t_power_low.patch
+# w982-pair-log-rest: core/d64_pairs.mojo pair_log leaves out its series after the first term: log 15 is 1e-5 off
+checks/native_tests/law_round_trips.mojo	core/sabotage/w982_pair_log_rest.patch
