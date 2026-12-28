@@ -52,10 +52,10 @@ a regressor kind, optional float32 weights handed to every nested fit):
     columns; the meta features rounded to float32 and the final estimator
     fitted on them (a set of one). The fold states are released after their
     test outputs (scikit-learn keeps no fold estimator).
-A fold whose train rows lack a class fails the fold set
-(`MEMBER_SET_LACKING`, raised before any fit) and so this fit: the caller
-takes its own path. A stratified fold of `xt_device_folds` never lacks one
-(each class has at least `cv` rows, or the folds refuse).
+A fold whose train rows lack a class is fitted on the classes it holds,
+re-coded (`_held_and_codes`), as is a Bagging unit's gathered draw. A
+stratified fold of `xt_device_folds` never lacks one (each class has at
+least `cv` rows, or the folds refuse).
 
 PREDICT / PREDICT_PROBA / DECISION: the meta-estimator's own predict RUNs
 (xtrees/trees_meta_vote_run.mojo, one body per operation): `vote_codes_run`
@@ -6326,14 +6326,31 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
         _codes_covered(slot[].frozen_read[0][0], k)
         known = _class_values(slot[].frozen_read[0][0])
     var held = List[List[Int32]](capacity=count)
-    for _ in range(count):  # driver-loop: over the member estimators (the classes each holds)
-        held.append(known.copy())
+    var recoded = List[List[Int32]]()
+    # A unit over the whole y holds every class, and a frozen classifier's fit reads no y (lane w971): no class to read.
+    # A GATHERED CLASSIFIER DRAW may lack one (lane w975): scikit-learn 1.9.1 fits the unit on the codes the draw holds and
+    # adds its answers at the codes its classes_ name (_bagging.py `_parallel_build_estimators`, `_parallel_predict_proba`).
+    # So such a unit is fitted on its own classes, re-coded, as a stack's lacking fold is, and `unit_held` keeps them. The
+    # one pass over each draw is the one the member set made to refuse it.
+    var keeps = classifier and not by_weight and _unit_keeps_classes(slot[].base_plans[0])
+    var gathered = classifier and not by_weight and not all_rows and not keeps
+    if gathered:
+        _held_and_codes(y, k, n, draw_at, draw_n, held, recoded)
+    else:
+        for _ in range(count):  # driver-loop: over the member estimators (the classes each holds)
+            held.append(known.copy())
     var run = _set_of(slot, x, n, d, MEMBER_I32 if classifier else MEMBER_F32)
-    # A unit over the whole y holds every class: no cover pass to make. A
-    # gathered classifier draw keeps it (a draw lacking a class is refused),
-    # but for a frozen classifier, whose fit reads no y (lane w971).
-    run.skip_lacking = classifier and (by_weight or _unit_keeps_classes(slot[].base_plans[0]))
+    run.skip_lacking = classifier and (by_weight or gathered or keeps)
+    # a search's scorers are of the admission's classes: a unit that lacks one is told which it holds (`meta_held_tell`)
+    var tells = gathered and held_form(slot[].base_plans[0])
+    var whole = slot[].held_told[0] if len(slot[].held_told) > 2 else k
     for u in range(count):  # driver-loop: over the member estimators (admission, once each)
+        if gathered and len(held[u]) > 0:
+            _add_held(slot, run, u, held[u], Int(recoded[u].unsafe_ptr()), unit_w_at[u], draw_at[u], draw_n[u],
+                      0 if all_cols else Int(slot[].unit_cols[u].unsafe_ptr()), 0 if all_cols else n_feat)
+            if tells:
+                meta_held_tell(run.plans[run.count() - 1], whole, -1, held[u])
+            continue
         _add_drawn(slot, run, u, k if classifier else 0, y, unit_w_at[u], 0 if by_weight else draw_at[u],
                    0 if by_weight else draw_n[u], 0 if all_cols else Int(slot[].unit_cols[u].unsafe_ptr()),
                    0 if all_cols else n_feat)
@@ -6353,6 +6370,7 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(unit_w)  # the units' count weights are read through the fits and the ownership above
     _ = len(unit_w_at)
     _ = len(cw_rows)  # the class rows are read through the counts, the fits and the ownership above
+    _ = len(recoded)  # the lacking draws' targets are read through the fits and the ownership above
     slot[].unit_held = held^
     slot[].classes = k
     slot[].sample_rows = n
@@ -6494,6 +6512,14 @@ def _bag_oob(slot: _SlotPtr, call: _CallPtr, draw_at: List[Int], draw_n: List[In
     var k = slot[].classes if classifier else 1
     var glue = slot[].glue
     var count = len(slot[].states)
+    if classifier:
+        for u in range(count):  # driver-loop: over the member estimators (their class counts, once per out-of-bag score)
+            var known = len(slot[].unit_held[u])
+            if known > 1 and known < k and not _bag_voter(slot, u):
+                raise Error("ValueError: mojolearn: BaggingClassifier: oob_score=True adds each estimator's predict_proba "
+                            + "columns to y's " + String(k) + " classes one for one, as scikit-learn does, and estimator "
+                            + String(u) + " was fitted on rows of " + String(known) + " of them: draw more rows, or fit "
+                            + "with oob_score=False")
     var every = List[Int32](length=max(d, 1), fill=Int32(0))
     for j in range(d):  # small-loop(the column numbers 0 .. d-1, once per fit)
         every[j] = Int32(j)
@@ -6539,6 +6565,10 @@ def _bag_oob(slot: _SlotPtr, call: _CallPtr, draw_at: List[Int], draw_n: List[In
     for u in range(count):  # driver-loop: over the member estimators (the voters' one-hot blocks)
         if ns[u] > 0 and _bag_voter(slot, u):
             members[u] = _bag_votes(slot, u, VoteRows(xs[u], ns[u], ds[u]), k, votes)
+        elif ns[u] > 0 and classifier and len(slot[].unit_held[u]) == 1:
+            # one class drawn (lane w975): scikit-learn adds the member's one column, 1 in every row, to every class's
+            votes.append(List[Float32](length=ns[u] * k, fill=Float32(1.0)))
+            members[u] = VoteMember(Int(votes[len(votes) - 1].unsafe_ptr()), k, Int(slot[].iota.unsafe_ptr()), 1.0)
     var acc = List[Float64](length=max(n * k, 1), fill=0.0)
     var counts = List[Int32](length=max(n, 1), fill=Int32(0))
     var refused = bag_oob_run(glue, members, xs, ns, ds, oobs, n, k, classifier, Int(acc.unsafe_ptr()),
