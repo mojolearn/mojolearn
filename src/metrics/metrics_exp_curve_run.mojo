@@ -13,7 +13,9 @@ from core.metrics_program_plan import (
     MetricProgramPlan, metric_f64_words, METRIC_FOLD_S, METRIC_FOLD_T, METRIC_FOLD_K, METRIC_FOLD_C, METRIC_FOLD_WORDS,
 )
 from core.family_cast_impl import family_min_f32, family_max_f32
-from metrics.metric_side_run import side_all_finite, side_on_device  # lane w708c: host scores, or a device slot's
+from metrics.metric_side_run import (
+    side_all_finite, side_classes, side_coded, side_listed, side_on_device, side_one_class,
+)
 from metrics.metrics_exp_common_run import MX_NONE
 from metrics.metric_lent import CurveLent
 from core.arena_prog_run import (
@@ -196,24 +198,6 @@ def ap_edge_average_plan(scores: List[Float64], sup_words: List[Int32], k: Int, 
     return plan^
 
 
-def _present(truth: Int, n: Int, k: Int, mut rank: List[Int32]) raises -> Int:
-    """The class codes y_true holds, each mapped to its rank among them
-    (`rank[c]` -1 for an absent code); the count."""
-    var t = _CRI32P(unsafe_from_address=truth)
-    rank = List[Int32](length=max(k, 1), fill=Int32(-1))
-    for i in range(n):  # driver-loop: over the rows (the classes y_true holds)
-        var c = Int(t[unsafe_offset=i])
-        if c < 0 or c >= k:
-            raise Error("ValueError: y codes outside [0, n_classes)")
-        rank[c] = 0
-    var count = 0
-    for c in range(k):  # driver-loop: over the class codes (their ranks)
-        if rank[c] == 0:
-            rank[c] = Int32(count)
-            count += 1
-    return count
-
-
 def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols: Int, k: Int,
                           positive: Int) raises -> Float64:
     """`average_precision_run` unweighted."""
@@ -280,9 +264,8 @@ def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, c
     take the one-vs-rest curves over the classes y_true holds. No Python."""
     unheld = 0
     var caller = String("average_precision_score")
-    var rank = List[Int32]()
-    var present = _present(truth, n, k, rank)
-    var t = _CRI32P(unsafe_from_address=truth)
+    var present = 0
+    var rank = side_classes(route, [truth], n, k, present)
     var plan = MetricProgramPlan()
     if present <= 2:
         if present == 2 and (positive < 0 or positive >= k or rank[positive] < 0):
@@ -292,17 +275,14 @@ def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, c
                         + String(cols) + ")")
         if not side_all_finite(route, scores, n):
             raise Error("ValueError: mojolearn " + caller + ": y_score must be finite")
-        var flags = List[Int32](length=max(n, 1), fill=Int32(0))
-        for i in range(n):  # driver-loop: over the rows (y_true == pos_label)
-            flags[i] = Int32(1) if Int(t[unsafe_offset=i]) == positive else Int32(0)
         var out = ap_binary_stages(plan, n, w != 0)
-        var addresses: List[Int] = [scores, Int(flags.unsafe_ptr())]
+        plan = side_coded(plan, 1, n, side_one_class(k, positive))  # y_true == pos_label
+        var addresses: List[Int] = [scores, truth]
         var sizes: List[Int] = [n, n]
         if w != 0:
             addresses.append(w)
             sizes.append(n)
         var arena = metric_inputs_run(route, plan, addresses, sizes)
-        _ = len(flags)  # copied into the program's arena above
         var zero = False
         var value = ap_fold_value(arena, out, zero)
         if zero:
@@ -323,18 +303,16 @@ def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, c
         raise Error("ValueError: mojolearn " + caller + ": y_score must be finite")
     if present != cols:
         raise Error("ValueError: Number of classes in y_true not equal to the number of columns in 'y_score'")
-    var codes = List[Int32](length=max(n, 1), fill=Int32(0))
-    for i in range(n):  # driver-loop: over the rows (the codes among the classes y_true holds)
-        codes[i] = rank[Int(t[unsafe_offset=i])]
+    # (the program codes y_true among the classes it holds first)
     if avg == AP_MICRO:
         var mout = ap_micro_stages(plan, n, cols, w != 0)
-        var maddr: List[Int] = [scores, Int(codes.unsafe_ptr())]
+        plan = side_coded(plan, 1, n, rank)
+        var maddr: List[Int] = [scores, truth]
         var msizes: List[Int] = [n * cols, n]
         if w != 0:
             maddr.append(w)
             msizes.append(n)
         var marena = metric_inputs_run(route, plan, maddr, msizes)
-        _ = len(codes)  # copied into the program's arena above
         var mzero = False
         var mvalue = ap_fold_value(marena, mout, mzero)
         if mzero:
@@ -342,13 +320,13 @@ def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, c
         unheld = ap_fold_unheld(marena, mout)
         return mvalue
     var o = ap_ovr_stages(plan, n, cols, w != 0, avg != AP_NONE, avg == AP_WEIGHTED)
-    var addresses: List[Int] = [scores, Int(codes.unsafe_ptr())]
+    plan = side_coded(plan, 1, n, rank)
+    var addresses: List[Int] = [scores, truth]
     var sizes: List[Int] = [n * cols, n]
     if w != 0:
         addresses.append(w)
         sizes.append(n)
     var arena = metric_inputs_run(route, plan, addresses, sizes)
-    _ = len(codes)  # copied into the program's arena above
     unheld = ap_ovr_unheld(arena, o, cols)
     if not ap_ovr_edge(arena, o, cols):
         if avg == AP_NONE:
@@ -471,25 +449,13 @@ def top_k_options_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols:
     if k < 1:
         raise Error("ValueError: k must be a positive integer")
     var caller = String("top_k_accuracy_score")
-    var rank = List[Int32]()
-    var nc = _present(truth, n, classes, rank)
+    var nc = 0
+    var rank = side_classes(route, [truth], n, classes, nc)
     if not side_all_finite(route, scores, n * max(cols, 1)):
         raise Error("ValueError: mojolearn " + caller + ": y_score must be finite")
     var binary = nc <= 2 and not (sel_n > 2)
     if sel_n > 0:
-        # the labels' places (the door's `mx_codes(true, classes, True)`)
-        var sel = _CRI32P(unsafe_from_address=sel_at)
-        var span = classes
-        for j in range(sel_n):  # small-loop(the caller's labels)
-            span = max(span, Int(sel[unsafe_offset=j]) + 1)
-        var at = List[Int32](length=max(span, 1), fill=Int32(-1))
-        for j in range(sel_n):  # small-loop(the caller's labels: their places)
-            at[Int(sel[unsafe_offset=j])] = Int32(j)
-        for c in range(classes):  # small-loop(the classes y_true holds: each among the labels)
-            if rank[c] >= 0:
-                if at[c] < 0:
-                    raise Error("ValueError: 'y_true' contains labels not in parameter 'labels'.")
-                rank[c] = at[c]
+        rank = side_listed(rank, classes, sel_at, sel_n, "ValueError: 'y_true' contains labels not in parameter 'labels'.")
         nc = sel_n
     var two_d = cols > 1
     var n_score = cols if two_d else 2
@@ -501,10 +467,6 @@ def top_k_options_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols:
                     + "classes in 'y_score' (" + String(n_score) + ").")
     if k >= nc:
         warn = 1
-    var t = _CRI32P(unsafe_from_address=truth)
-    var codes = List[Int32](length=max(n, 1), fill=Int32(0))
-    for i in range(n):  # driver-loop: over the rows (the codes among the classes y_true holds)
-        codes[i] = rank[Int(t[unsafe_offset=i])]
     var threshold = Float32(0.0)
     if binary and k == 1:
         if side_on_device(scores):
@@ -517,13 +479,13 @@ def top_k_options_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols:
     if top_k_reads_scores(binary, k):
         addresses.append(scores)
         sizes.append(n * cols)
-    addresses.append(Int(codes.unsafe_ptr()))
+    plan = side_coded(plan, len(addresses), n, rank)
+    addresses.append(truth)
     sizes.append(n)
     if w != 0:
         addresses.append(w)
         sizes.append(n)
     var arena = metric_inputs_run(route, plan, addresses, sizes)
-    _ = len(codes)  # copied into the program's arena above
     return top_k_value(arena, got[0], got[1], n, normalize)
 
 

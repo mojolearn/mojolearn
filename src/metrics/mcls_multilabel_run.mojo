@@ -45,6 +45,7 @@ from core.metric_codes import LBL_F1, LBL_JACCARD, LBL_PRECISION, LBL_RECALL
 from metrics.mcls_classify_run import _cls_words, McEpi, McSums, mc_count_tail, mc_epi_stage, mc_sums_groups
 from metrics.mcls_ranking_run import MC_AVG_PLAIN, MC_AVG_SUPPORTED, mc_stage_average
 from metrics.metrics_exp_common_run import MX_NONE
+from metrics.metric_side_run import side_coded
 from metrics.metrics_exp_curve_run import curve_fold_stages
 from metrics.metrics_exp_rank_run import ProbaShape, proba_stages
 
@@ -532,10 +533,12 @@ struct MlRankScores(Movable):
 
 
 def ml_rank_run(route: MetricRoute, precision: Bool, avg: Int, truth: Int, scores: Int, w: Int, n: Int, k: Int,
-                max_fpr: Float64, classes: Bool = False, other: Float64 = 0.0) raises -> MlRankScores:
+                max_fpr: Float64, classes: Bool = False, other: Float64 = 0.0,
+                table: List[Int32] = List[Int32]()) raises -> MlRankScores:
     """roc_auc_score (up to `max_fpr`; 0 or 1: the whole area) or average_precision_score (`precision`) of n x k multilabel
     targets and their finite scores: scikit-learn's `_average_binary_score`. An AUC of one class is NaN, and so is a mean
-    over it, except where its weight is 0. `classes`: `truth` is one class code 0 .. k - 1 a row, the one label it holds.
+    over it, except where its weight is 0. `classes`: `truth` is one class code 0 .. k - 1 a row, the one label it holds, or
+    with a `table` any code, which the program maps through it first.
     `other`: the number the targets hold where a row does not hold the label (-1 for targets of -1 and 1): the average
     'weighted' weighs a label by the sum of its column of numbers, as scikit-learn does, and is 0 where those sums add to 0."""
     var cells = n * k
@@ -572,6 +575,8 @@ def ml_rank_run(route: MetricRoute, precision: Bool, avg: Int, truth: Int, score
         if rows.w >= 0:
             lost = _sum_home(plan, rows, none, rows.w)
             weight = _sum_home(plan, rows, MX_NONE, rows.w)
+        if len(table) > 0:
+            plan = side_coded(plan, 1, n, table)
         var arena = metric_inputs_run(route, plan, inputs.addresses, inputs.sizes)
         res.undefined = 1 if arena.f64(warned) != 0.0 else 0
         if not precision and arena.f64(lost) != 0.0:
@@ -608,6 +613,8 @@ def ml_rank_run(route: MetricRoute, precision: Bool, avg: Int, truth: Int, score
             if rows.w >= 0:
                 _one_group(plan, rows)
                 whole = _sum_home(plan, rows, MX_NONE, rows.w)
+    if len(table) > 0:
+        plan = side_coded(plan, 1, n, table)
     var each = plan.want(plan.alloc(2 * curves), 2 * curves, -1, 1)
     var flags = plan.want(plan.alloc(curves), curves, -1, 1)
     plan.stage_op("rank_epi", curves, [_RANK_CURVE_SCORE, folds, curves, fold, each, flags, held, 1 if rows.w >= 0 else 0,

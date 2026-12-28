@@ -15,7 +15,7 @@ from metrics.metrics_exp_curve_run import curve_fold_stages  # the one curve of 
 from metrics.mcls_common_run import MC_NONE
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run
 from checks.numerics import pinned_mul_f64
-from metrics.metric_side_run import side_all_finite  # lane w708c: host scores, or a fold X word's on the device
+from metrics.metric_side_run import side_all_finite, side_classes, side_coded, side_listed
 # lane seams (2026-12-10): roc_auc's problem codes, moved unchanged to core (the search scorers' table names them
 # there); imported back
 from core.metric_codes import (
@@ -108,7 +108,13 @@ def _codes_slots(codes_slot: Int, inputs: Int) -> List[Int]:
 
 def roc_ovr_micro_run_slot(route: MetricRoute, s: Int, s_words: Int, codes: Int, codes_words: Int, codes_slot: Int,
                            w: Int, w_words: Int, n: Int, k: Int) raises -> RocMicro:
-    """RUN of `roc_auc_score(..., multi_class="ovr", average="micro")` (lane
+    """`roc_ovr_micro_coded_run` of codes that are the classes' places already."""
+    return roc_ovr_micro_coded_run(route, s, s_words, codes, codes_words, codes_slot, w, w_words, n, k, List[Int32]())
+
+
+def roc_ovr_micro_coded_run(route: MetricRoute, s: Int, s_words: Int, codes: Int, codes_words: Int, codes_slot: Int,
+                            w: Int, w_words: Int, n: Int, k: Int, table: List[Int32]) raises -> RocMicro:
+    """`table`: the class table the program maps `codes` through first (empty: as given). RUN of `roc_auc_score(..., multi_class="ovr", average="micro")` (lane
     bm-meta-3, 2026-11-23; was composed in the door over Python pins):
     `_micro_inputs` and `_curves(s.reshape((n * k,)), flags, wm, n * k, 1,
     fold="auc")` as ONE x_metrics program, then its ROW_SUM check over the
@@ -141,6 +147,8 @@ def roc_ovr_micro_run_slot(route: MetricRoute, s: Int, s_words: Int, codes: Int,
     var rows2 = plan.want(plan.alloc(1), 1, -1, 1)
     if n:
         plan.stage_op("rank_epi", n, [_RANK_ROW_SUM, s2, n, k, rows2])
+    if len(table) > 0:
+        plan = side_coded(plan, 1, n, table)
     var arena = metric_slots_run(route, plan, addresses, sizes, _codes_slots(codes_slot, len(addresses)))
     if arena.i32(rows2) != 0:
         return RocMicro(False, McAuc(False, 0.0))
@@ -226,7 +234,13 @@ def roc_ovo_run(route: MetricRoute, s: Int, codes: Int, n: Int, k: Int, weighted
 
 def roc_ovo_run_slot(route: MetricRoute, s: Int, codes: Int, codes_slot: Int, n: Int, k: Int,
                      weighted_avg: Bool) raises -> RocOvo:
-    """THE TYPED RUN of `_ovo_native` (was composed in the door over pins):
+    """`roc_ovo_coded_run` of codes that are the classes' places already."""
+    return roc_ovo_coded_run(route, s, codes, codes_slot, n, k, weighted_avg, List[Int32]())
+
+
+def roc_ovo_coded_run(route: MetricRoute, s: Int, codes: Int, codes_slot: Int, n: Int, k: Int, weighted_avg: Bool,
+                      table: List[Int32]) raises -> RocOvo:
+    """`table`: the class table each program maps `codes` through first (empty: as given). THE TYPED RUN of `_ovo_native` (was composed in the door over pins):
     per program the scores (n x k float32 at `s`) and codes (n int32 at
     `codes`) go in once, OVO_MASK weights each pair's rows, two curve folds
     per pair, CURVE_SCORE, OVO_PAIR and AVERAGE; pairs past `_OVO_WORDS` go
@@ -295,6 +309,8 @@ def roc_ovo_run_slot(route: MetricRoute, s: Int, codes: Int, codes_slot: Int, n:
         var res = MC_NONE
         if last_only:
             res = mc_stage_average(plan, ps, prev, n_pairs, MC_AVG_WEIGHTED if weighted_avg else MC_AVG_PLAIN)
+        if len(table) > 0:
+            plan = side_coded(plan, 1, n, table)
         var arena = metric_slots_run(route, plan, addresses, sizes, slots)
         if g0 == 0:
             if arena.i32(rows) != 0:
@@ -343,21 +359,8 @@ def roc_auc_run(route: MetricRoute, problem: Int, truth: Int, scores: Int, n: In
     multiclass one-vs-rest / one-vs-one averages over the n x k float32
     probabilities. The classes are those y_true holds, the refusals the
     door's words. A one-class fold answers NaN (the door warns). No Python."""
-    var t = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=truth)
-    var rank = List[Int32](length=max(k, 1), fill=Int32(-1))
-    for i in range(n):  # driver-loop: over the rows (the classes y_true holds)
-        var c = Int(t[unsafe_offset=i])
-        if c < 0 or c >= k:
-            raise Error("ValueError: y codes outside [0, n_classes)")
-        rank[c] = 0
     var present = 0
-    for c in range(k):  # driver-loop: over the class codes (their ranks)
-        if rank[c] == 0:
-            rank[c] = Int32(present)
-            present += 1
-    var codes = List[Int32](length=max(n, 1), fill=Int32(0))
-    for i in range(n):  # driver-loop: over the rows (the codes over the present classes)
-        codes[i] = rank[Int(t[unsafe_offset=i])]
+    var rank = side_classes(route, [truth], n, k, present)  # (each program codes y_true through it first)
     var width = 1 if problem == ROC_BINARY else k
     if not side_all_finite(route, scores, n * width):
         if problem == ROC_BINARY:
@@ -371,13 +374,13 @@ def roc_auc_run(route: MetricRoute, problem: Int, truth: Int, scores: Int, n: In
             raise Error("ValueError: roc_auc_score requires both positive and negative classes")
         var plan = MetricProgramPlan()
         var out = mc_roc_binary_stages(plan, n, w != 0, False, 0.0)
-        var addresses: List[Int] = [scores, Int(codes.unsafe_ptr())]
+        plan = side_coded(plan, 1, n, rank)
+        var addresses: List[Int] = [scores, truth]
         var sizes: List[Int] = [n, n]
         if w != 0:
             addresses.append(w)
             sizes.append(n)
         var arena = metric_inputs_run(route, plan, addresses, sizes)
-        _ = len(codes)
         var got = mc_fold_auc_value(arena, out, False, 0.0)
         return got.value if got.defined else _roc_nan()
     if k == 2 and present <= 2:
@@ -388,21 +391,20 @@ def roc_auc_run(route: MetricRoute, problem: Int, truth: Int, scores: Int, n: In
     if problem == ROC_OVR or problem == ROC_OVR_WEIGHTED:
         var plan = MetricProgramPlan()
         var slots = mc_roc_ovr_stages(plan, n, k, w != 0, True, problem == ROC_OVR_WEIGHTED)
-        var addresses: List[Int] = [scores, Int(codes.unsafe_ptr())]
+        plan = side_coded(plan, 1, n, rank)
+        var addresses: List[Int] = [scores, truth]
         var sizes: List[Int] = [n * k, n]
         if w != 0:
             addresses.append(w)
             sizes.append(n)
         var arena = metric_inputs_run(route, plan, addresses, sizes)
-        _ = len(codes)
         if arena.i32(slots.rows) != 0:
             raise Error(_ROC_ROWS_WORDS)
         return arena.f64(slots.res)
     if w != 0:
         raise Error("ValueError: sample_weight is not supported for multiclass one-vs-one ROC AUC, "
                     + "'sample_weight' must be None in this case.")
-    var got = roc_ovo_run(route, scores, Int(codes.unsafe_ptr()), n, k, problem == ROC_OVO_WEIGHTED)
-    _ = len(codes)
+    var got = roc_ovo_coded_run(route, scores, truth, -1, n, k, problem == ROC_OVO_WEIGHTED, rank)
     if got.status == ROC_OVO_ROWS:
         raise Error(_ROC_ROWS_WORDS)
     if got.status == ROC_OVO_LABEL:
@@ -431,18 +433,8 @@ def roc_auc_options_run(route: MetricRoute, problem: Int, truth: Int, scores: In
     AUCs in `per_class`, answering the first) or ROC_OVO / _WEIGHTED. No
     Python."""
     undefined = 0
-    var t = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=truth)
-    var rank = List[Int32](length=max(k, 1), fill=Int32(-1))
-    for i in range(n):  # driver-loop: over the rows (the classes y_true holds)
-        var c = Int(t[unsafe_offset=i])
-        if c < 0 or c >= k:
-            raise Error("ValueError: y codes outside [0, n_classes)")
-        rank[c] = 0
     var present = 0
-    for c in range(k):  # driver-loop: over the class codes (their ranks)
-        if rank[c] == 0:
-            rank[c] = Int32(present)
-            present += 1
+    var rank = side_classes(route, [truth], n, k, present)  # (each program codes y_true through a class table first)
     var partial = max_fpr > 0.0 and max_fpr != 1.0
     var multiclass = present > 2 or cols > 2
     if not multiclass:
@@ -454,18 +446,15 @@ def roc_auc_options_run(route: MetricRoute, problem: Int, truth: Int, scores: In
             return _roc_nan()
         if not side_all_finite(route, scores, n):
             raise Error("ValueError: mojolearn roc_auc_score: y_score must be finite")
-        var flags = List[Int32](length=max(n, 1), fill=Int32(0))
-        for i in range(n):  # driver-loop: over the rows (y_true == the second present class)
-            flags[i] = rank[Int(t[unsafe_offset=i])]
         var plan = MetricProgramPlan()
         var out = mc_roc_binary_stages(plan, n, w != 0, partial, max_fpr if partial else 0.0)
-        var addresses: List[Int] = [scores, Int(flags.unsafe_ptr())]
+        plan = side_coded(plan, 1, n, rank)  # (the second present class is the positive one)
+        var addresses: List[Int] = [scores, truth]
         var sizes: List[Int] = [n, n]
         if w != 0:
             addresses.append(w)
             sizes.append(n)
         var arena = metric_inputs_run(route, plan, addresses, sizes)
-        _ = len(flags)
         var got = mc_fold_auc_value(arena, out, partial, max_fpr if partial else 0.0)
         if not got.defined:
             undefined = 1
@@ -478,24 +467,10 @@ def roc_auc_options_run(route: MetricRoute, problem: Int, truth: Int, scores: In
         raise Error("ValueError: multi_class must be in ('ovo', 'ovr')")
     var ovo = problem == ROC_OVO or problem == ROC_OVO_WEIGHTED
     var nclasses = present
-    var codes = List[Int32](length=max(n, 1), fill=Int32(0))
     if sel_n > 0:
-        var sel = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=sel_at)
-        var span = k
-        for j in range(sel_n):  # small-loop(the caller's labels)
-            span = max(span, Int(sel[unsafe_offset=j]) + 1)
-        var at = List[Int32](length=max(span, 1), fill=Int32(-1))
-        for j in range(sel_n):  # small-loop(the caller's labels: their places)
-            at[Int(sel[unsafe_offset=j])] = Int32(j)
-        for c in range(k):  # small-loop(the classes y_true holds: each among the labels)
-            if rank[c] >= 0 and at[c] < 0 and not ovo:
-                raise Error("ValueError: 'y_true' contains labels not in parameter 'labels'")
-        for i in range(n):  # driver-loop: over the rows (their places among the labels; -1 outside)
-            codes[i] = at[Int(t[unsafe_offset=i])]
+        rank = side_listed(rank, k, sel_at, sel_n, String("") if ovo else String(
+            "ValueError: 'y_true' contains labels not in parameter 'labels'"))
         nclasses = sel_n
-    else:
-        for i in range(n):  # driver-loop: over the rows (the codes over the present classes)
-            codes[i] = rank[Int(t[unsafe_offset=i])]
     if nclasses != cols:
         raise Error("ValueError: Number of classes in y_true not equal to the number of columns in 'y_score'")
     if not side_all_finite(route, scores, n * cols):
@@ -504,8 +479,7 @@ def roc_auc_options_run(route: MetricRoute, problem: Int, truth: Int, scores: In
         if w != 0:
             raise Error("ValueError: sample_weight is not supported for multiclass one-vs-one ROC AUC, "
                         + "'sample_weight' must be None in this case.")
-        var got = roc_ovo_run(route, scores, Int(codes.unsafe_ptr()), n, cols, problem == ROC_OVO_WEIGHTED)
-        _ = len(codes)
+        var got = roc_ovo_coded_run(route, scores, truth, -1, n, cols, problem == ROC_OVO_WEIGHTED, rank)
         if got.status == ROC_OVO_ROWS:
             raise Error(_ROC_ROWS_WORDS)
         if got.status == ROC_OVO_LABEL:
@@ -513,9 +487,7 @@ def roc_auc_options_run(route: MetricRoute, problem: Int, truth: Int, scores: In
         undefined = got.undefined
         return got.value
     if problem == ROC_OVR_MICRO:
-        var micro = roc_ovr_micro_run(route, scores, n * cols, Int(codes.unsafe_ptr()), n, w, n if w != 0 else -1, n,
-                                      cols)
-        _ = len(codes)
+        var micro = roc_ovr_micro_coded_run(route, scores, n * cols, truth, n, -1, w, n if w != 0 else -1, n, cols, rank)
         if not micro.rows_ok:
             raise Error(_ROC_ROWS_WORDS)
         if not micro.auc.defined:
@@ -525,13 +497,13 @@ def roc_auc_options_run(route: MetricRoute, problem: Int, truth: Int, scores: In
     var plan = MetricProgramPlan()
     var averaged = problem != ROC_OVR_NONE
     var slots = mc_roc_ovr_stages(plan, n, cols, w != 0, averaged, problem == ROC_OVR_WEIGHTED)
-    var addresses: List[Int] = [scores, Int(codes.unsafe_ptr())]
+    plan = side_coded(plan, 1, n, rank)
+    var addresses: List[Int] = [scores, truth]
     var sizes: List[Int] = [n * cols, n]
     if w != 0:
         addresses.append(w)
         sizes.append(n)
     var arena = metric_inputs_run(route, plan, addresses, sizes)
-    _ = len(codes)
     if arena.i32(slots.rows) != 0:
         raise Error(_ROC_ROWS_WORDS)
     for c in range(cols):  # small-loop(the classes: one warning per class without both labels)

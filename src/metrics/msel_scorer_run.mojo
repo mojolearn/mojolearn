@@ -193,7 +193,7 @@ from core.host_finite_scan import host_all_finite_f32
 from metrics.metrics_cluster_table import cluster_pair_run, cluster_union_codes
 # a response on the device (lane w708c, `msel_scorer_value`)
 from metrics.metrics_cluster_table import cluster_slots_run
-from metrics.metric_side_run import side_on_device, side_all_finite, side_host_marks, side_marks, side_ranks
+from metrics.metric_side_run import side_on_device, side_all_finite, side_classes, side_marks
 from metrics.slot_ops import (
     MS_RAND, MS_ARI, MS_MI, MS_FM, MS_HOMOG, MS_COMPL, MS_V_MEASURE, MS_R2, MS_MSE, MS_MAE, MS_RMSE,
 )
@@ -287,7 +287,7 @@ def _wrong_response_value(route: MetricRoute, cluster: EntryRef, label_words: Li
     over predict: more than two present labels raise its 1-D shape words, two
     or fewer score the predicted labels' values as decisions (scikit-learn's
     binary branch; the UNPACK hands the fit labels' value words)."""
-    var present = _present_count(truth, count, classes) if classes > 0 else 0
+    var present = _present_count(route, truth, count, classes) if classes > 0 else 0
     var width = max(cols, 1)
     var binary_column = classes == 2 and width == 2 and row.op == MEMBER_OP_PREDICT_PROBA
     var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=response)
@@ -840,7 +840,7 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         var kinds: List[String] = ["binary", "multiclass", "continuous"]
         var kind = 0
         if classes > 0:
-            kind = 0 if _present_count(truth, count, classes) <= 2 else 1
+            kind = 0 if _present_count(route, truth, count, classes) <= 2 else 1
         else:
             var numbers = List[Float64](capacity=max(count, 1))
             for i in range(count):  # driver-loop: over the side's rows (the targets' kind, a refusal's word)
@@ -977,7 +977,7 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         # lane mf-score8: its multiclass `average` (the flag word) and a given
         # pos_label that is not 1 (`wmode` 1)
         var ap_per = List[Float64]()
-        if row.flag == AP_SAMPLES and _present_count(truth, count, classes) > 2:
+        if row.flag == AP_SAMPLES and _present_count(route, truth, count, classes) > 2:
             return row.sign * _classes_by_sample(route, row, truth, response, count, cols, classes, w)
         var unheld = 0
         value = average_precision_run(route, truth, response, count, cols, classes, positive, w,
@@ -999,7 +999,7 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         value = top_k_options_run(route, truth, response, count, cols, classes, row.metric, w, row.flag != 0,
                                   row.sel_at, row.sel_n, warn)
         if warn != 0:
-            var shown_classes = row.sel_n if row.sel_n > 0 else _present_count(truth, count, classes)
+            var shown_classes = row.sel_n if row.sel_n > 0 else _present_count(route, truth, count, classes)
             member_notice_add(notices, MEMBER_NOTICE_METRIC_TOP_K, Float64(row.metric), Float64(shown_classes))
     elif row.family == _F_CLUSTER:
         value = _cluster_value(route, cluster, row, truth, response, count, classes)
@@ -1072,7 +1072,7 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         var shown = String("")
         if row.param_word >= 0 and row.param_word < len(label_words):
             shown = label_words[row.param_word].copy()
-        if row.metric != ROC_BINARY and row.flag > AP_MACRO and (cols > 2 or _present_count(truth, count, classes) > 2):
+        if row.metric != ROC_BINARY and row.flag > AP_MACRO and (cols > 2 or _present_count(route, truth, count, classes) > 2):
             raise Error("ValueError: average must be one of (" + ("" if row.metric == ROC_OVO else "'micro', ")
                         + "'macro', 'weighted', None) for multiclass problems")
         var roc_per = List[Float64]()
@@ -1141,11 +1141,10 @@ def _pair_slots_value(route: MetricRoute, cluster: EntryRef, operation: Int, tru
     if operation == CLUSTER_OP_RAND or operation == CLUSTER_OP_ADJUSTED_RAND:
         return _side_slots_value(cluster, MS_RAND if operation == CLUSTER_OP_RAND else MS_ARI, truth, response, ints,
                                  List[Float64](), List[Int32]())
-    var table = List[Int32](length=max(classes, 1), fill=Int32(-1))
-    side_host_marks(truth, count, classes, table)
-    side_marks(route, response, count, classes, table)
+    var held = 0
+    var table = side_classes(route, [truth, response], count, classes, held)
     ints.append(0)
-    ints.append(side_ranks(table) - 1)
+    ints.append(held - 1)
     var floats = List[Float64]()
     var ms = MS_FM
     if operation == CLUSTER_OP_MUTUAL_INFO:
@@ -1702,24 +1701,13 @@ def _classes_by_sample(route: MetricRoute, row: MselScorer, truth: Int, scores: 
         raise Error("ValueError: Parameter pos_label is fixed to 1 for multiclass y_true. Do not set pos_label "
                     + "or set pos_label to 1.")
     # the classes y_true holds, in their order: the columns
-    var places = List[Int32](length=max(classes, 1), fill=Int32(-1))
-    for i in range(count):  # driver-loop: over the side's rows (the classes y_true holds)
-        places[_code_at(truth, i)] = Int32(0)
     var held = 0
-    for c in range(classes):  # small-loop(the classes)
-        if places[c] == Int32(0):
-            places[c] = Int32(held)
-            held += 1
+    var places = side_classes(route, [truth], count, classes, held)
     if held != cols:
         raise Error("ValueError: Number of classes in y_true not equal to the number of columns in 'y_score'")
     if not side_all_finite(route, scores, count * cols):
         raise Error("ValueError: mojolearn average_precision_score: y_score must be finite")
-    var codes = List[Int32](capacity=max(count, 1))
-    for i in range(count):  # driver-loop: over the side's rows (their places)
-        codes.append(places[_code_at(truth, i)])
-    var got = ml_rank_run(route, True, ML_SAMPLES, Int(codes.unsafe_ptr()), scores, w, count, cols, 1.0, True)
-    _ = len(codes)  # read by the program above
-    return got.value
+    return ml_rank_run(route, True, ML_SAMPLES, truth, scores, w, count, cols, 1.0, True, 0.0, places).value
 
 
 def _multilabel_scores_value(route: MetricRoute, label_words: List[String], row: MselScorer, yt: List[Float32],
@@ -2174,16 +2162,11 @@ def _code_at(codes: Int, i: Int) -> Int:
     return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)[unsafe_offset=i])
 
 
-def _present_count(truth: Int, count: Int, classes: Int) -> Int:
+def _present_count(route: MetricRoute, truth: Int, count: Int, classes: Int) raises -> Int:
     """The number of class codes y_true holds (the warning's n_classes)."""
-    var seen = List[Bool](length=max(classes, 1), fill=False)
-    var got = 0
-    for i in range(count):  # driver-loop: over the side's rows (the classes y_true holds)
-        var c = _code_at(truth, i)
-        if c >= 0 and c < classes and not seen[c]:
-            seen[c] = True
-            got += 1
-    return got
+    var held = 0
+    _ = side_classes(route, [truth], count, classes, held)
+    return held
 
 
 def _cluster_value(route: MetricRoute, cluster: EntryRef, row: MselScorer, truth: Int, response: Int, count: Int,
@@ -2263,31 +2246,13 @@ def _binary_value(route: MetricRoute, label_words: List[String], row: MselScorer
     bindings/mcls_classify_run.mojo `label_binary_run` (an absent positive
     as one more class code that no row holds: scored 0.0, as the door
     scores `labels=[pos_label]`)."""
-    var t = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=truth)
-    var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=response)
     var seen = List[Bool](length=max(classes, 1), fill=False)
     var present = 0
-    var marks = List[Int32]()
-    var device = side_on_device(response)
-    if device:
-        # (lane w708c) the predicted codes stay on the device: which classes they hold is counted there
-        marks = List[Int32](length=max(classes, 1), fill=Int32(-1))
-        side_host_marks(truth, count, classes, marks)
-        side_marks(route, response, count, classes, marks)
-        for c in range(classes):  # small-loop(the class codes)
-            if marks[c] == 0:
-                seen[c] = True
-                present += 1
-    for i in range(0 if device else count):  # driver-loop: over the side's rows (the present labels)
-        var a = Int(t[unsafe_offset=i])
-        var b = Int(p[unsafe_offset=i])
-        if a < 0 or a >= classes or b < 0 or b >= classes:
-            raise Error("ValueError: y codes outside [0, n_classes)")
-        if not seen[a]:
-            seen[a] = True
-            present += 1
-        if not seen[b]:
-            seen[b] = True
+    var marks = List[Int32](length=max(classes, 1), fill=Int32(-1))
+    side_marks(route, [truth, response], count, classes, marks)
+    for c in range(classes):  # small-loop(the class codes: the present ones)
+        if marks[c] == 0:
+            seen[c] = True
             present += 1
     if present > 2:
         raise Error("Target is multiclass but average='binary'. Please choose another average setting, one of "

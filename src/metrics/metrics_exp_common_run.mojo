@@ -8,7 +8,7 @@ from std.math import sqrt
 from core.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import MetricRoute, MetricArenaOwner, metric_inputs_run, metric_slots_run_words
 from std.memory import unsafe_memcpy
-from metrics.metric_side_run import side_on_device, side_marks, side_ranks, side_mapped  # lane w708c
+from metrics.metric_side_run import side_classes, side_mapped  # lane w708c
 
 comptime MX_NONE = -1
 
@@ -167,28 +167,6 @@ def contingency_stages(mut plan: MetricProgramPlan, n: Int, ka: Int, kb: Int, ha
     return ContingencySlots(C, F, R, K, P, E, MI, EMI)
 
 
-def _own_codes(src: Int, n: Int, k: Int, mut codes: List[Int32]) raises -> Int:
-    """The codes of one clustering into its OWN sorted classes, from class
-    codes in 0 .. k-1 (a code's rank among the codes present: the order of
-    the labels it stands for); the count of its classes."""
-    var s = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)
-    var rank = List[Int32](length=max(k, 1), fill=Int32(-1))
-    for i in range(n):  # driver-loop: over the rows (the classes present)
-        var c = Int(s[unsafe_offset=i])
-        if c < 0 or c >= k:
-            raise Error("ValueError: y codes outside [0, n_classes)")
-        rank[c] = 0
-    var count = 0
-    for c in range(k):  # small-loop(the class codes: their ranks)
-        if rank[c] == 0:
-            rank[c] = Int32(count)
-            count += 1
-    codes = List[Int32](length=max(n, 1), fill=Int32(0))
-    for i in range(n):  # driver-loop: over the rows (the own codes)
-        codes[i] = rank[Int(s[unsafe_offset=i])]
-    return count
-
-
 def cluster_mi_run(route: MetricRoute, adjusted: Bool, truth: Int, pred: Int, n: Int, k: Int,
                    method: Int) raises -> Float64:
     """THE TYPED RUN of `normalized_mutual_info_score` (adjusted False) or
@@ -197,34 +175,22 @@ def cluster_mi_run(route: MetricRoute, adjusted: Bool, truth: Int, pred: Int, n:
     classes, as the door's encoder does; codes keep their labels' order),
     `method` the average method word (2: 'arithmetic'). The door's order
     (bindings/metrics_exp_cluster_door.mojo `_nmi`, `_ami`). No Python."""
-    var a = List[Int32]()
-    var b = List[Int32]()
-    var ka = _own_codes(truth, n, k, a)
-    var device = side_on_device(pred)
-    var kb: Int
-    if device:
-        # (lane w708c) the predicted clusters stay on the device: `b` is their class table, applied by the program
-        b = List[Int32](length=max(k, 1), fill=Int32(-1))
-        side_marks(route, pred, n, k, b)
-        kb = side_ranks(b)
-    else:
-        kb = _own_codes(pred, n, k, b)
+    # each clustering's own classes: the class tables the program maps the two code inputs through first
+    var ka = 0
+    var kb = 0
+    var tables = List[List[Int32]](capacity=2)
+    tables.append(side_classes(route, [truth], n, k, ka))
+    tables.append(side_classes(route, [pred], n, k, kb))
     if (ka == kb and kb == 1) or (ka == kb and kb == 0):
         return 1.0
     if adjusted and (ka == 1 or kb == 1):
         return 0.0
     var plan = MetricProgramPlan()
     var r = contingency_stages(plan, n, ka, kb, False, 0.0, True, adjusted)
-    var addresses: List[Int] = [Int(a.unsafe_ptr()), Int(b.unsafe_ptr())]
-    if device:
-        addresses[1] = pred
-        var tables = List[List[Int32]](capacity=1)
-        tables.append(b.copy())
-        plan = side_mapped(plan, 1, n, tables)
+    plan = side_mapped(plan, 0, n, tables)
+    var addresses: List[Int] = [truth, pred]
     var sizes: List[Int] = [n, n]
     var arena = metric_inputs_run(route, plan, addresses, sizes)
-    _ = len(a)  # copied into the program's arena above
-    _ = len(b)
     if adjusted:
         return ami_finish(arena.f64(r.MI), arena.f64(r.EMI), arena.f64(r.E), arena.f64(r.E + 2), method)
     return nmi_finish(arena.f64(r.MI), arena.f64(r.E), arena.f64(r.E + 2), method)
