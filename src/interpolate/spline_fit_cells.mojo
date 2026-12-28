@@ -8,6 +8,7 @@ pieces, and the smoothing spline of Reinsch with its cross-validation score. Eac
 at a point are core/spline_cells.mojo `bs_basis`.
 
 Float64 words in one fixed order; no allocation, no state."""
+from cholesky.trsm_cell import trsm_term_d64
 from core.d64_words import (
     D64, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dadd, dcanon, ddiv, deq, dfrom_int, dgt, dlt, dmul, dneg, dsub,
 )
@@ -469,12 +470,13 @@ def ic_gcv(u: Int, a: InterpArgs, w: StPtr):
         if j >= 1:
             var l1 = one[unsafe_offset=j - 1]
             var pushed = dmul(l1, pivots[unsafe_offset=j - 1])
-            d = dsub(d, dmul(l1, pushed))
-            side = dsub(side, dmul(two[unsafe_offset=j - 1], pushed))
-            r = dsub(r, dmul(l1, z[unsafe_offset=j - 1]))
+            d = trsm_term_d64(l1, pushed, d)
+            side = trsm_term_d64(two[unsafe_offset=j - 1], pushed, side)
+            r = trsm_term_d64(l1, z[unsafe_offset=j - 1], r)
         if j >= 2:
-            d = dsub(d, dmul(dmul(two[unsafe_offset=j - 2], two[unsafe_offset=j - 2]), pivots[unsafe_offset=j - 2]))
-            r = dsub(r, dmul(two[unsafe_offset=j - 2], z[unsafe_offset=j - 2]))
+            var l2 = two[unsafe_offset=j - 2]
+            d = trsm_term_d64(dmul(l2, pivots[unsafe_offset=j - 2]), l2, d)
+            r = trsm_term_d64(l2, z[unsafe_offset=j - 2], r)
         pivots[unsafe_offset=j] = d
         one[unsafe_offset=j] = ddiv(side, d)
         two[unsafe_offset=j] = ddiv(dmul(lam, _bent(x, weights, order, j, 2)), d)
@@ -493,10 +495,10 @@ def ic_gcv(u: Int, a: InterpArgs, w: StPtr):
         if j >= 0:
             var l1 = one[unsafe_offset=j]
             var l2 = two[unsafe_offset=j]
-            g0 = dsub(dsub(ddiv(z[unsafe_offset=j], pivots[unsafe_offset=j]), dmul(l1, g1)), dmul(l2, g2))
+            g0 = trsm_term_d64(l2, g2, trsm_term_d64(l1, g1, ddiv(z[unsafe_offset=j], pivots[unsafe_offset=j])))
             var s02 = dneg(dadd(dmul(l1, s12), dmul(l2, s22)))
             var s01 = dneg(dadd(dmul(l1, s11), dmul(l2, s12)))
-            var s00 = dsub(dsub(ddiv(D64_ONE, pivots[unsafe_offset=j]), dmul(l1, s01)), dmul(l2, s02))
+            var s00 = trsm_term_d64(l2, s02, trsm_term_d64(l1, s01, ddiv(D64_ONE, pivots[unsafe_offset=j])))
             var sides = dadd(dmul(_bent(x, weights, order, j, 1), s01), dmul(_bent(x, weights, order, j, 2), s02))
             trace = dadd(trace, dadd(dmul(_bent(x, weights, order, j, 0), s00), dmul(D64_TWO, sides)))
             s22 = s11
