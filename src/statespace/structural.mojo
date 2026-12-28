@@ -535,7 +535,8 @@ def _uc_descend[W: Int](
     (the inverse Hessian's update), L-BFGS (the two loops over the kept pairs), CG (Polak-Ribiere, restarted when its
     coefficient is negative), Newton and Newton-CG (the second differences' Hessian). Each iteration's step is the
     direction's, halved until the objective falls enough (Armijo, 1e-4); a direction without a scale (the first, and
-    CG's) starts at a largest change of 1 and doubles while the objective falls. Stops when an iteration lowers the
+    CG's) starts at a largest change of 1, doubles while the objective falls and then tries the parabola's least point,
+    which conjugate directions need (a halved step alone can stop short of the maximum). Stops when an iteration lowers the
     objective by at most 1e-6 (|f| + 1), when no step along the steepest descent lowers it, or after maxiter
     iterations. w is 5 k + k^2 + (2 k + 1) UC_LBFGS_PAIRS words. Returns (iterations, stopped before maxiter)."""
     var g = w
@@ -677,6 +678,7 @@ def _uc_descend[W: Int](
             a = sdiv(Float32(1.0) if grow else Float32(4.0), widest)
         var taken = Float32(0.0)
         var ft = f
+        var refine = grow  # one trial more at the least point of the parabola through f, its slope and the step taken
         for _ in range(24):
             for j in range(k):
                 tr[unsafe_offset=j] = _clamp(sadd(th[unsafe_offset=j], smul(a, d[unsafe_offset=j])))
@@ -684,14 +686,21 @@ def _uc_descend[W: Int](
             if fa < ft and fa <= sadd(f, smul(Float32(1.0e-4), smul(a, slope))):
                 taken = a
                 ft = fa
-                if not grow:
-                    break
-                a = smul(Float32(2.0), a)
-            elif taken > Float32(0.0):
-                break
-            else:
+                if grow:
+                    a = smul(Float32(2.0), a)
+                    continue
+            elif taken == Float32(0.0):
                 grow = False
                 a = smul(Float32(0.5), a)
+                continue
+            if not refine:
+                break
+            refine = False
+            grow = False
+            var bend = ssub(ssub(ft, f), smul(taken, slope))
+            if not (bend > Float32(0.0)):
+                break
+            a = sdiv(smul(Float32(-0.5), smul(slope, smul(taken, taken))), bend)
         it += 1
         if taken == Float32(0.0):
             if fresh or method == SS_UCM_NEWTON or method == SS_UCM_NCG:
