@@ -14,7 +14,8 @@ THE REQUEST (every function's own words):
   arrays 0 .. 7   ranks at ints 0 .. 7, extents at ints 8 + 8 k; 8, 9 an options dict (optimize/fn_shared.mojo)
                   0 args (quad, dblquad, tplquad, nquad, quad_vec, cubature, fixed_quad, tanhsinh, nsum);
                   1 points (quad, quad_vec, cubature) or nquad's ranges; 2 a, 3 b (cubature, tanhsinh, nsum, qmc_quad);
-                  4 step (nsum); 5 quad's wvar; 6 newton_cotes' positions
+                  4 step (nsum); 5 quad's wvar; 6 newton_cotes' positions or nquad's wvar; 7 nquad's weight, a text of
+                  int 74 bytes and int 75 items (0: one word), with limlst in int 76
   ints 72         the integrand's handle; 73 full_output (qmc_quad, tanhsinh, nsum: log); 74 limit (max_subdivisions, n, n_points); 75 the enum word
                   (quad's weight, quad_vec's norm, cubature's rule); 76 quad_vec's quadrature; 77 whether 74 (or
                   newton_cotes' order) is given; 78, 79, 80, 81 the handles of gfun, hfun, qfun, rfun, or 78 nquad's
@@ -33,7 +34,7 @@ from core.device_lent import LentAnswers, device_answer_end, device_view
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_f5_shared import (
     F5IntPtr, F5FloatPtr, f5_addr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_mint, f5_rank_shape, f5_shape_text,
-    f5_text_field,
+    f5_lent_text, f5_text_field,
 )
 from core.member_abi import MEMBER_C128, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
@@ -61,7 +62,9 @@ from optimize.quad_elementwise import (
 )
 from optimize.quad_rules import QUAD_MOST_NODES, newton_cotes_weights
 from optimize.quad_words import QC_AXIS, QC_PPOLY, QuadArgs
-from optimize.quad_weights import CC_NODES, WEIGHT_CAUCHY, WEIGHT_COS, WEIGHT_NONE, WEIGHT_SIN, QuadWeight
+from optimize.quad_weights import (
+    CC_NODES, WEIGHT_CAUCHY, WEIGHT_COS, WEIGHT_NONE, WEIGHT_SIN, QuadWeight, quad_weight_checks,
+)
 from optimize.quadpack import QagState, QuadList, qp_mul
 from randstreams.qmc import QMC_HALTON, QmcTable
 from randstreams.stream_member import QMC_W_BITS, qmc_engine_tables
@@ -117,6 +120,11 @@ comptime _I_LIMLST = 85
 comptime _I_COMPLEX = 86
 comptime _I_MOMCOM = 87  # quad's wopts (lane w795): momcom, and chebmo's array
 comptime _A_CHEBMO = 2
+comptime _A_WEIGHTS = 6  # nquad's own (lane w1062): wvar's rows; weight's words, their bytes and count; limlst
+comptime _A_WORDS = 7
+comptime _I_WORD_BYTES = 74
+comptime _I_WORDS = 75
+comptime _I_CYCLES = 76
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _INF = Float64(1.7976931348623157e308)  # above it: infinite
@@ -124,8 +132,6 @@ comptime _INF = Float64(1.7976931348623157e308)  # above it: infinite
 comptime _REL_MIN = Float64(1.1102230246251565e-14)
 #: the most intervals, terms or points a call may ask for
 comptime _MOST = 1073741824
-#: the most places of a list of quad's infodict that maxp1 or limlst may ask for
-comptime _MOST_PLACES = 1000000
 
 
 def _shape(q: F5IntPtr, k: Int) raises -> List[Int]:
@@ -449,7 +455,7 @@ def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
             notices.append("Break points cannot be specified when using weighted integrand.\nContinuing, ignoring "
                            + "specified points.")
         wvar = _numbers(a, q, _A_WVAR)
-        _weight_checks(where, weight, wvar, lo, hi, f[unsafe_offset=2], limit, q[unsafe_offset=_I_MAXP1], q[unsafe_offset=_I_LIMLST])
+        quad_weight_checks(where, weight, wvar, lo, hi, f[unsafe_offset=2], limit, q[unsafe_offset=_I_MAXP1], q[unsafe_offset=_I_LIMLST])
     # one integral, or a complex integrand's real and imaginary one
     var m = program.outputs
     var values = List[Float64](length=m, fill=0.0)
@@ -590,42 +596,6 @@ def _reuse_moments(a: F5IntPtr, q: F5IntPtr, mut rounds: WeightedRounds, width: 
     rounds.reuse(width, count, moments, shape[1])
 
 
-def _weight_checks(where: String, weight: Int, wvar: List[Float64], lo: Float64, hi: Float64, eps_abs: Float64,
-                   limit: Int, maxp1: Int, limlst: Int) raises:
-    """scipy's refusals of a weight's numbers and range."""
-    var low = min(lo, hi)
-    var high = max(lo, hi)
-    var wave = weight == WEIGHT_COS or weight == WEIGHT_SIN
-    var one = wave or weight == WEIGHT_CAUCHY
-    if len(wvar) != (1 if one else 2):
-        raise Error("ValueError: " + where + ": wvar must be " + ("omega, one number" if wave else (
-                    "the pole c, one number" if one else "(alpha, beta), two numbers")) + ", got " + String(len(wvar)))
-    if lo == hi:  # 0 whatever the weight
-        return
-    if low < -_INF or high > _INF:
-        if not wave:
-            raise Error("ValueError: Cannot integrate with this weight over an infinite interval.")
-        if low < -_INF and high > _INF:
-            raise Error("ValueError: Cannot integrate with this weight from -Inf to +Inf.")
-        if not (eps_abs > 0.0):
-            raise Error("ValueError: Sine or cosine weighted integrals with infinite domain must have 'epsabs'>0.")
-        if limlst < 3 or limlst > _MOST_PLACES:
-            raise Error("ValueError: Cycle limit limlst must be >=3.")
-    if wave:
-        if not (abs(wvar[0]) <= _INF):
-            raise Error("ValueError: " + where + ": wvar, omega, must be a finite number")
-        if maxp1 < 1 or maxp1 > _MOST_PLACES:
-            raise Error("ValueError: Chebyshev moment limit maxp1 must be >=1.")
-    elif weight == WEIGHT_CAUCHY:
-        if wvar[0] == low or wvar[0] == high:
-            raise Error("ValueError: Parameter 'wvar' must not equal integration limits 'a' or 'b'.")
-    else:
-        if not (wvar[0] > -1.0 and wvar[1] > -1.0):
-            raise Error("ValueError: wvar parameters (alpha, beta) must both be >= -1.")
-        if limit < 2:  # the range is halved before the first rule
-            raise Error("ValueError: Invalid 'limit' argument. There must be at least two subintervals with weight 'alg'")
-
-
 def _nested[C: QuadColumn](mut nest: QuadNest, var plans: List[UInt64], name: String, full: Bool,
                            result: Int) raises -> Int:
     """The answers of dblquad, tplquad and nquad: the integral, the largest error of any of its integrations, and
@@ -641,6 +611,11 @@ def _nested[C: QuadColumn](mut nest: QuadNest, var plans: List[UInt64], name: St
     for code in range(1, 6):  # small-loop(the error codes)
         if ((nest.codes >> code) & 1) != 0 and not full:
             notices.append(_message(code, nest.limit))
+    for code in range(1, 8):  # small-loop(the codes of a sum of cycles)
+        if ((nest.cycle_codes >> code) & 1) != 0 and not full:
+            notices.append(_message(code, nest.limit, True))
+    if nest.points_ignored:
+        notices.append("Break points cannot be specified when using weighted integrand.\nContinuing, ignoring specified points.")
     _mint(fields^, notices, result)
     return c.ran()
 
@@ -692,7 +667,7 @@ def _nquad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) 
             limit = opt_int(options.values[k], "opts['limit']", where)
         if seen != len(options.keys):
             raise Error("NotImplementedError: " + where + ": opts takes epsabs, epsrel and limit, for every variable, got "
-                        + options.keys_text() + ": break points and weights are quad's")
+                        + options.keys_text() + ": each variable's points, weight, wvar and limlst are arguments of their own")
     _tolerances(eps_abs, eps_rel, limit)
     var ends = List[QuadLimit]()
     var program: QuadProgram
@@ -731,12 +706,15 @@ def _nquad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) 
 
 def _own_settings(a: F5IntPtr, q: F5IntPtr, mut nest: QuadNest, for_all: Bool, where: String) raises:
     """scipy's opts as one dict a variable (lane w795), as arrays: epsabs, epsrel and limit (one number, or one for each
-    variable, x0's first) and points, rows of (the variable's number, a break point)."""
-    if a[unsafe_offset=_A_LOW] == 0 and a[unsafe_offset=_A_HIGH] == 0 and a[unsafe_offset=_A_STEP] == 0 and a[unsafe_offset=_A_WVAR] == 0:
+    variable, x0's first) and points, rows of (the variable's number, a break point); weight, a word for each variable or
+    one for all, with wvar, rows of (the variable's number, a number of its wvar), and limlst (lane w1062)."""
+    var words = _weight_words(a, q)
+    if (a[unsafe_offset=_A_LOW] == 0 and a[unsafe_offset=_A_HIGH] == 0 and a[unsafe_offset=_A_STEP] == 0
+            and a[unsafe_offset=_A_WVAR] == 0 and a[unsafe_offset=_A_WEIGHTS] == 0 and len(words) == 0):
         return
     if for_all:
-        raise Error("ValueError: " + where + ": give opts, one dict for every variable, or epsabs, epsrel, limit and "
-                    + "points, each variable's own, not both")
+        raise Error("ValueError: " + where + ": give opts, one dict for every variable, or epsabs, epsrel, limit, points and "
+                    + "weight, each variable's own, not both")
     var d = nest.dims()
     var names: List[String] = ["epsabs", "epsrel", "limit"]
     var places: List[Int] = [_A_LOW, _A_HIGH, _A_STEP]
@@ -759,6 +737,22 @@ def _own_settings(a: F5IntPtr, q: F5IntPtr, mut nest: QuadNest, for_all: Bool, w
                 nest.own[k].limit = opt_int(x, "limit", where)
     for k in range(d):  # admission: the variables
         _tolerances(nest.own[k].eps_abs, nest.own[k].eps_rel, nest.own[k].limit)
+    if len(words) > 1 and len(words) != d:
+        raise Error("ValueError: " + where + ": weight must be one word, or one for each of the " + String(d)
+                    + " variables ('' for none), got " + String(len(words)))
+    for k in range(d if len(words) > 0 else 0):  # admission: the variables
+        nest.own[k].weight = _weight_of(words[k if len(words) == d else 0])
+        nest.own[k].limlst = q[unsafe_offset=_I_CYCLES]
+    if a[unsafe_offset=_A_WEIGHTS] != 0:
+        var rows = _shape(q, _A_WEIGHTS)
+        if len(rows) != 2 or rows[1] != 2:
+            raise Error("ValueError: " + where + ": wvar must be rows of (variable, number), got shape " + f5_shape_text(rows))
+        var numbers = _numbers(a, q, _A_WEIGHTS)
+        for r in range(rows[0]):  # admission: the weights' numbers
+            var k = opt_int(numbers[2 * r], "the variable of wvar", where)
+            if k < 0 or k >= d:
+                raise Error("ValueError: " + where + ": wvar names variable " + String(k) + "; there are " + String(d))
+            nest.own[k].wvar.append(numbers[2 * r + 1])
     if a[unsafe_offset=_A_WVAR] == 0:
         return
     var shape = _shape(q, _A_WVAR)
@@ -772,6 +766,35 @@ def _own_settings(a: F5IntPtr, q: F5IntPtr, mut nest: QuadNest, for_all: Bool, w
         nest.own[k].points.append(_limit(v[2 * r + 1], "points", where))
     for k in range(d):  # admission: each variable's, ascending and each once
         nest.own[k].points = _quad_points(nest.own[k].points, -Float64.MAX, Float64.MAX)
+        if nest.own[k].weight != WEIGHT_NONE and len(nest.own[k].points) > 0:  # quad leaves them out, and says so
+            nest.own[k].points.clear()
+            nest.points_ignored = True
+
+
+def _weight_words(a: F5IntPtr, q: F5IntPtr) raises -> List[String]:
+    """nquad's weight: one word, or the words of a list, joined by chr(31); none where it is not given."""
+    var words = List[String]()
+    var count = q[unsafe_offset=_I_WORDS]
+    if a[unsafe_offset=_A_WORDS] == 0 and count == 0:
+        return words^
+    var text = f5_lent_text(a[unsafe_offset=_A_WORDS], q[unsafe_offset=_I_WORD_BYTES])
+    var bytes = text.as_bytes()
+    var start = 0
+    for k in range(len(bytes)):  # small-loop(the caller's words, a few bytes)
+        if Int(bytes[k]) == 31 and count > 0:
+            words.append(String(text[byte=start:k]))
+            start = k + 1
+    words.append(String(text[byte=start:len(bytes)]))
+    return words^
+
+
+def _weight_of(word: String) raises -> Int:
+    """The code of quad's weight; '' none."""
+    var names: List[String] = ["", "alg", "alg-loga", "alg-logb", "alg-log", "cauchy", "cos", "sin"]
+    for k in range(len(names)):  # small-loop(the eight words, in the order of WEIGHT_*)
+        if names[k] == word:
+            return k
+    raise Error("ValueError: '" + word + "' not a recognized weighting function.")
 
 
 # ---------------------------------------------------------------- quad_vec, cubature, fixed_quad

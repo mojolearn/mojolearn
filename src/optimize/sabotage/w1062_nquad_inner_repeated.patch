@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_adaptive.mojo b/optimize/quad_adaptive.mojo
+--- a/optimize/quad_adaptive.mojo
++++ b/optimize/quad_adaptive.mojo
+@@ -901,7 +901,7 @@
+             else:
+                 var values = List[UInt64](capacity=count * rule.n)
+                 for _ in range(count * rule.n):  # driver-loop: over the nodes' integrals
+-                    values.append(dw(found[at]))
++                    values.append(dw(found[0]))  # SABOTAGE (w1062-nquad-inner-repeated): every node takes the first inner integral
+                     at += 1
+                 s = quad_values_sums(c, self.kept, rule, values^, weights^)
+             for i in range(count):  # driver-loop: over a round's intervals

@@ -1,0 +1,10 @@
+diff --git a/optimize/quad_fn_entry.mojo b/optimize/quad_fn_entry.mojo
+--- a/optimize/quad_fn_entry.mojo
++++ b/optimize/quad_fn_entry.mojo
+@@ -752,5 +752,5 @@
+             var k = opt_int(numbers[2 * r], "the variable of wvar", where)
+             if k < 0 or k >= d:
+                 raise Error("ValueError: " + where + ": wvar names variable " + String(k) + "; there are " + String(d))
+-            nest.own[k].wvar.append(numbers[2 * r + 1])
++            nest.own[k].wvar.append(0.0)  # SABOTAGE (w1062-nquad-weights-unread): every weight's number is 0
+     if a[unsafe_offset=_A_WVAR] == 0:

@@ -39,6 +39,9 @@ comptime GK_NODES = 15
 #: the nodes of the rule that makes the moments of an oscillation
 comptime WAVE_NODES = 64
 comptime _PI = Float64(3.141592653589793)
+comptime _INF = Float64(1.7976931348623157e308)  # above it: infinite
+#: the most places of a list of quad's infodict that maxp1 or limlst may ask for
+comptime _MOST_PLACES = 1000000
 
 
 def _cosine(x: Float64) -> Float64:
@@ -300,3 +303,39 @@ def quad_weight_words(weight: QuadWeight, lo: Float64, hi: Float64, mut waves: W
     for j in range(n):  # small-loop(the nodes)
         words.append(dw(low[j]))
     return words^
+
+
+def quad_weight_checks(where: String, weight: Int, wvar: List[Float64], lo: Float64, hi: Float64, eps_abs: Float64,
+                       limit: Int, maxp1: Int, limlst: Int) raises:
+    """scipy's refusals of a weight's numbers and range."""
+    var low = min(lo, hi)
+    var high = max(lo, hi)
+    var wave = weight == WEIGHT_COS or weight == WEIGHT_SIN
+    var one = wave or weight == WEIGHT_CAUCHY
+    if len(wvar) != (1 if one else 2):
+        raise Error("ValueError: " + where + ": wvar must be " + ("omega, one number" if wave else (
+                    "the pole c, one number" if one else "(alpha, beta), two numbers")) + ", got " + String(len(wvar)))
+    if lo == hi:  # 0 whatever the weight
+        return
+    if low < -_INF or high > _INF:
+        if not wave:
+            raise Error("ValueError: Cannot integrate with this weight over an infinite interval.")
+        if low < -_INF and high > _INF:
+            raise Error("ValueError: Cannot integrate with this weight from -Inf to +Inf.")
+        if not (eps_abs > 0.0):
+            raise Error("ValueError: Sine or cosine weighted integrals with infinite domain must have 'epsabs'>0.")
+        if limlst < 3 or limlst > _MOST_PLACES:
+            raise Error("ValueError: Cycle limit limlst must be >=3.")
+    if wave:
+        if not (abs(wvar[0]) <= _INF):
+            raise Error("ValueError: " + where + ": wvar, omega, must be a finite number")
+        if maxp1 < 1 or maxp1 > _MOST_PLACES:
+            raise Error("ValueError: Chebyshev moment limit maxp1 must be >=1.")
+    elif weight == WEIGHT_CAUCHY:
+        if wvar[0] == low or wvar[0] == high:
+            raise Error("ValueError: Parameter 'wvar' must not equal integration limits 'a' or 'b'.")
+    else:
+        if not (wvar[0] > -1.0 and wvar[1] > -1.0):
+            raise Error("ValueError: wvar parameters (alpha, beta) must both be >= -1.")
+        if limit < 2:  # the range is halved before the first rule
+            raise Error("ValueError: Invalid 'limit' argument. There must be at least two subintervals with weight 'alg'")
