@@ -405,6 +405,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | the krigings refused `enable_statistics`, `pseudo_inv`, `coordinates_type='geographic'` and style `'masked'` | served; the cells a mask leaves out hold NaN | nothing |
 | `UniversalKriging` refused `point_drift` and `external_drift` | served with the drift terms `'point_log'` and `'external_Z'`; refused without them, where PyKrige ignores them | name the term in `drift_terms` |
 | (PyKrige) an anisotropy with geographic coordinates is dropped with a warning | refused | leave `anisotropy_scaling` 1 and `anisotropy_angle` 0 |
+| `astro.haversine_distance`, `metrics.pairwise.haversine_distances` and the `haversine` metric were up to 0.014 degrees (1.5 km on the Earth) off for two points almost opposite each other | the distance to float32 there too | nothing; answers past a quarter of the circle move |
 
 ## Arrays, texts and answers in each language
 
