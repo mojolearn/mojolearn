@@ -25,12 +25,15 @@ from std.atomic import Atomic
 # O(E*P) comparisons is a real cost; measure skew and full MoE operations.
 # L11 (2026-10-07): NN44's grouping and NI53 launched the same stable kernel;
 # one switch, MOJOLEARN_IDN_MOE_STABLE_PACK (the NN44_STABLE_GROUP define is
-# retired). NN44_EXPERT_BISECT (sequence/moe_tiled.mojo) stays independent.
+# retired). NN44_EXPERT_BISECT (sequence/moe_tiled_fast.mojo) stays independent.
 
 from sequence.ops import FP
-from sequence.moe_tiled import TILE_P
 
 comptime MOE_GROUP_TPB = 256
+#: a tiled product's block (sequence/moe_tiled_fast.mojo): pairs (token, pick) by outputs (features or d) of one expert,
+#: which `boff_h` and `boff_o` below count
+comptime TILE_P = 16
+comptime TILE_Q = 8
 
 # NI53: independent stable-packing A/B, default OFF. One expert owns its pair
 # list; it scans pair IDs ascending, writes every routed pair once, and never

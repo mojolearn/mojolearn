@@ -41,6 +41,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, dabs, dadd, ddiv, deq, dexp, dfloor, dfrom_int, dge, dgt, disnan, dle,
     dlog, dlt, dmax, dmin, dmul, dneg, dsqrt, dsub, dto_int,
 )
+from core.discrete_d64 import DISC_HYPERGEOM, disc_quantile
 from core.resample_index_map import draw_row_index
 from core.special_d64 import sd_expit, sd_gammaln, sd_log1mexp, sd_ndtri, sd_softplus
 from core.tails_d64 import d_betainc, d_gammaincinv, d_log_ndtr, d_stdtr
@@ -691,9 +692,46 @@ def sn_margin_unit(t: Int, f: FP, q: IP):
     sti(f, p(q, 2) + t, lo)
 
 
+@always_inline
+def _table_by_cells(t: Int, f: FP, q: IP):
+    """q = [-1, ROW, COL, FIRST, r, c, SEED, DST]; t = table FIRST + t of the seed's: cell after cell, each the quantile at one uniform of its
+    law given those before it, hypergeometric of the row's and the columns' counts left (Patefield 1981, AS 159). The last row holds the
+    columns' counts left, and what is left in the end is it."""
+    var r = p(q, 4)
+    var c = p(q, 5)
+    var table = p(q, 7) + 2 * t * r * c
+    var last = table + 2 * (r - 1) * c
+    var pool = D64_ZERO
+    for j in range(c):  # small-loop(the columns)
+        var v = _get_d(f, p(q, 2) + 2 * j)
+        _put_d(f, last + 2 * j, v)
+        pool = dadd(pool, v)
+    var seed = _get_d(f, p(q, 6))
+    for i in range(r - 1):  # small-loop(the rows)
+        var left = _get_d(f, p(q, 1) + 2 * i)
+        var over = pool  # the observations of the rows from i on, in the columns from j on
+        pool = dsub(pool, left)
+        for j in range(c):  # small-loop(the columns)
+            var a = _get_d(f, last + 2 * j)
+            var x = left
+            if deq(left, D64_ZERO) or deq(a, D64_ZERO):
+                x = D64_ZERO
+            elif deq(left, over):
+                x = a
+            elif not deq(a, over):
+                x = disc_quantile[DISC_HYPERGEOM](sh_uniform(seed, p(q, 3) + t, i * c + j), over, a, left)
+            _put_d(f, table + 2 * (i * c + j), x)
+            _put_d(f, last + 2 * j, dsub(a, x))
+            left = dsub(left, x)
+            over = dsub(over, a)
+
+
 def sn_table_draw_unit(t: Int, f: FP, q: IP):
     """q = [IDX, ROWS, COLS, n, r, c, WORK, DST]; t = table: the counts of the n observations' rows and rearranged columns (IDX's row t), the
-    shuffle of Boyett (1979). WORK: r c int words a table."""
+    shuffle of Boyett (1979). WORK: r c int words a table. IDX -1: `_table_by_cells`."""
+    if p(q, 0) == -1:
+        _table_by_cells(t, f, q)
+        return
     var n = p(q, 3)
     var c = p(q, 5)
     var cells = p(q, 4) * c

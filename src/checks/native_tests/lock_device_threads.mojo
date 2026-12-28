@@ -253,14 +253,14 @@ def lock_device_family_case(scenario: LockDeviceCase) raises:
     entry_mask_free = (member_state_find(probe)[].record.mask & MEMBER_GIL_FREE) != 0
     member_state_free(probe_family, probe)
     require(entry_mask_free, scenario.name + ": the kind carries MEMBER_GIL_FREE (its C calls take no process lock)")
-    var refs = Int(UnsafePointer(to=reference))
-    var case_at = Int(UnsafePointer(to=scenario))
+    var refs = Int(Pointer(to=reference))
+    var case_at = Int(Pointer(to=scenario))
     var bad = List[Int64](length=1, fill=Int64(0))
     var bad_at = Int(bad.unsafe_ptr())
 
     def body(unit: Int) raises {imm refs, imm case_at, imm bad_at}:
-        var mine = _run_bound(UnsafePointer[LockDeviceCase, MutAnyOrigin](unsafe_from_address=case_at)[], unit)
-        ref want = UnsafePointer[List[_Answer], MutAnyOrigin](unsafe_from_address=refs)[][unit % 2]
+        var mine = _run_bound(Pointer[LockDeviceCase, MutAnyOrigin](unsafe_from_address=case_at)[], unit)
+        ref want = Pointer[List[_Answer], MutAnyOrigin](unsafe_from_address=refs)[][unit % 2]
         if not lock_same_words(mine.words, want.words) or mine.digest != want.digest:
             _ = Atomic[Int64].fetch_add(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=bad_at), Int64(1))
             raise Error("unit " + String(unit) + " (seed " + String(unit % 2) + ") differs from the single-thread run")

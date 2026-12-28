@@ -190,7 +190,7 @@ namespace UnobservedComponents
 structure Params where
   /-- The series: (nobs,), (nobs, 1) or (n_series, nobs); NaN marks a missing observation. Required. -/
   endog : Arg := .unset
-  /-- A specification name ('local level', 'local linear trend', 'smooth trend', 'deterministic constant', 'deterministic trend', 'local linear deterministic trend' or their short names), or True to build the model from the switches. False (the default) with no trend fits the irregular component alone (y = noise), as statsmodels does for a model with no stochastic component; False with a trend adds a deterministic level, as statsmodels does. One of: "local level", "llevel", "local linear trend", "lltrend", "smooth trend", "strend", "deterministic constant", "dconstant", "deterministic trend", "dtrend", "local linear deterministic trend", "lldtrend", "random walk", "rwalk", "random trend", "rtrend", "fixed intercept", "fixed slope", "random walk with drift", "rwdrift", "ntrend", "irregular". Default: `false`. -/
+  /-- A specification name ('irregular', 'local level', 'local linear trend', 'smooth trend', 'deterministic constant', 'deterministic trend', 'local linear deterministic trend' or their short names), or True to build the model from the switches. False (the default) with no trend fits the irregular component alone (y = noise), as statsmodels does for a model with no stochastic component; False with a trend adds a deterministic level, as statsmodels does. One of: "local level", "llevel", "local linear trend", "lltrend", "smooth trend", "strend", "deterministic constant", "dconstant", "deterministic trend", "dtrend", "local linear deterministic trend", "lldtrend", "random walk", "rwalk", "random trend", "rtrend", "fixed intercept", "fixed slope", "random walk with drift", "rwdrift", "ntrend", "irregular". Default: `false`. -/
   level : Arg := .unset
   /-- Include a trend (with level=False a deterministic level is added, as statsmodels adds it). Default: `false`. -/
   trend : Arg := .unset
@@ -222,7 +222,7 @@ structure Params where
   cyclePeriodBounds : Arg := .unset
   /-- Accepted for statsmodels compatibility (it applies to exog, which is not supported). Default: `true`. -/
   mleRegression : Arg := .unset
-  /-- Accepted for statsmodels compatibility; the log-likelihood is always the exact diffuse one. Default: `false`. -/
+  /-- Must be False: the log-likelihood leaves out the first observations, one per state, as statsmodels' default does. True raises NotImplementedError. Default: `false`. -/
   useExactDiffuse : Arg := .unset
   /-- Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
@@ -233,7 +233,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new UnobservedComponents "UnobservedComponents"
 
-/-- Estimate the model's variances by maximum likelihood over the series given at construction, with the optimizer `method` names (Nelder-Mead by default) on the log variances from `start_params` (None: the variance of the first differences) for at most `maxiter` iterations, then run the Kalman filter and smoother at the estimate. Takes no data. Sets params, llf, aic, bic, smoothed_state and smoothed_state_cov, and returns the fitted model. The filter's intermediate results, which statsmodels keeps on every fit, are kept only when asked: return_innovations keeps forecasts_error, forecasts_error_cov and resid, return_gain kalman_gain, return_predicted predicted_state and predicted_state_cov, return_loglik_terms llf_obs and return_smoothed_disturbance smoothed_state_disturbance; reading one not kept raises AttributeError naming its keyword. Keywords: `start_params` (default null): Starting variances (positive), in the order of param_names; None starts every variance at the variance of the first differences over the parameter count; `method` (default "nm"): The optimizer of the log variances: 'nm' (Nelder-Mead), 'powell', or by the likelihood's numerical derivatives 'bfgs', 'lbfgs', 'cg' (conjugate gradients), 'newton' and 'ncg' (Newton conjugate gradients); 'minimize' is 'bfgs', as statsmodels' is by default. They reach the same maximum up to their stopping tests; when the likelihood has several maxima they may end at different ones; `maxiter` (default 500): The most iterations of the optimizer; `disp` (default false): Accepted for statsmodels compatibility; nothing is printed; `callback` (default null): A Python callable is not supported; anything but None raises TypeError; `return_innovations` (default false): Keep the innovations of the filter at the fitted variances (forecasts_error, resid) and their covariances (forecasts_error_cov); `return_gain` (default false): Keep the Kalman gains of the filter at the fitted variances (kalman_gain); `return_loglik_terms` (default false): Keep each step's log-likelihood term at the fitted variances (llf_obs); `return_predicted` (default false): Keep the predicted states and their covariances of the filter at the fitted variances (predicted_state, predicted_state_cov); `return_smoothed_disturbance` (default false): Keep the smoothed state disturbances (smoothed_state_disturbance). -/
+/-- Estimate the model's variances by maximum likelihood over the series given at construction, with the optimizer `method` names (Nelder-Mead by default) on the log variances from `start_params` (None: the variance of the first differences) for at most `maxiter` iterations, then run the Kalman filter and smoother at the estimate. Takes no data. Sets params, llf, aic, bic, smoothed_state and smoothed_state_cov, and returns the fitted model. The filter's intermediate results, which statsmodels keeps on every fit, are kept only when asked: return_innovations keeps forecasts_error, forecasts_error_cov and resid, return_gain kalman_gain, return_predicted predicted_state and predicted_state_cov, return_loglik_terms llf_obs and return_smoothed_disturbance smoothed_state_disturbance; reading one not kept raises AttributeError naming its keyword. Keywords: `start_params` (default null): Starting variances (positive), in the order of param_names; None starts every variance at the variance of the first differences over the parameter count; `method` (default "nm"): The optimizer of the log variances: 'nm' (Nelder-Mead), 'powell', or by the likelihood's numerical derivatives 'bfgs', 'lbfgs', 'cg' (conjugate gradients), 'newton' and 'ncg' (Newton conjugate gradients); 'minimize' is 'bfgs', as statsmodels' is by default. They reach the same maximum up to their stopping tests; when the likelihood has several maxima they may end at different ones. The default is 'nm', which reads no derivative of the float32 likelihood; statsmodels' is 'lbfgs'; `maxiter` (default 500): The most iterations of the optimizer; `disp` (default false): Accepted for statsmodels compatibility; nothing is printed; `callback` (default null): A Python callable is not supported; anything but None raises TypeError; `return_innovations` (default false): Keep the innovations of the filter at the fitted variances (forecasts_error, resid) and their covariances (forecasts_error_cov); `return_gain` (default false): Keep the Kalman gains of the filter at the fitted variances (kalman_gain); `return_loglik_terms` (default false): Keep each step's log-likelihood term at the fitted variances (llf_obs); `return_predicted` (default false): Keep the predicted states and their covariances of the filter at the fitted variances (predicted_state, predicted_state_cov); `return_smoothed_disturbance` (default false): Keep the smoothed state disturbances (smoothed_state_disturbance). -/
 def fit (m : UnobservedComponents) (startParams : Arg := .unset) (method : Arg := .unset) (maxiter : Arg := .unset) (disp : Arg := .unset) (callback : Arg := .unset) (returnInnovations : Arg := .unset) (returnGain : Arg := .unset) (returnLoglikTerms : Arg := .unset) (returnPredicted : Arg := .unset) (returnSmoothedDisturbance : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 2173 "fit" Option.none Option.none Option.none (Runtime.given #[("start_params", startParams), ("method", method), ("maxiter", maxiter), ("disp", disp), ("callback", callback), ("return_innovations", returnInnovations), ("return_gain", returnGain), ("return_loglik_terms", returnLoglikTerms), ("return_predicted", returnPredicted), ("return_smoothed_disturbance", returnSmoothedDisturbance)] kwargs)
 
@@ -251,7 +251,7 @@ def params (m : UnobservedComponents) : IO Value := Runtime.attrDense m.model "p
 /-- The names of the variances: sigma2.irregular, sigma2.level, sigma2.trend, sigma2.seasonal (those in the model). (Python's `param_names`, shape [k].) -/
 def paramNames (m : UnobservedComponents) : IO Value := Runtime.attr m.model "param_names"
 
-/-- The exact diffuse log-likelihood at params, per series (a float in Python for one series). (Python's `llf`, shape [s].) -/
+/-- The log-likelihood at params, per series (a float in Python for one series): the states start diffuse and the first observations, one per state, add nothing, as statsmodels' default. (Python's `llf`, shape [s].) -/
 def llf (m : UnobservedComponents) : IO Value := Runtime.attrDense m.model "llf" 0
 
 /-- -2 llf + 2 n_params, per series. (Python's `aic`, shape [s].) -/
@@ -260,7 +260,7 @@ def aic (m : UnobservedComponents) : IO Value := Runtime.attrDense m.model "aic"
 /-- -2 llf + n_params log(nobs_effective), per series. (Python's `bic`, shape [s].) -/
 def bic (m : UnobservedComponents) : IO Value := Runtime.attrDense m.model "bic" 0
 
-/-- The observed steps after the diffuse burn-in, per series. (Python's `nobs_effective`, shape [s].) -/
+/-- The number of steps less the number of states (the diffuse burn-in), missing observations counted, per series. (Python's `nobs_effective`, shape [s].) -/
 def nobsEffective (m : UnobservedComponents) : IO Value := Runtime.attrDense m.model "nobs_effective" 0
 
 /-- The optimizer's record per series, the dict {'iterations', 'converged'} of Python as two columns: iterations, then converged (1.0 when the simplex met its tolerance). (Python's `mle_retvals`, shape [s,2].) -/
@@ -3716,9 +3716,9 @@ mojolearn_model_file MiniBatchSparsePCA "MiniBatchSparsePCA"
 
 end MiniBatchSparsePCA
 
-/-- Minimum covariance determinant: a robust covariance estimator.
+/-- Minimum covariance determinant: a robust covariance estimator. fit warns when X'X is not of full rank, to float32's precision, and when a step of its search made the determinant larger.
 
-Make it with `MinCovDet.new`. Methods: `fit`, `score`, `mahalanobis`, `getPrecision`, `errorNorm`. Fitted attributes: `location_`, `precision_`, `rawLocation_`, `rawCovariance_`, `covariance_`, `dist_`, `rawSupport_`, `support_`, `_rawDist`, `nFeaturesIn_`. -/
+Make it with `MinCovDet.new`. Methods: `fit`, `score`, `mahalanobis`, `getPrecision`, `errorNorm`. Fitted attributes: `location_`, `precision_`, `rawLocation_`, `rawCovariance_`, `covariance_`, `dist_`, `rawSupport_`, `support_`, `nFeaturesIn_`. -/
 mojolearn_model MinCovDet
 
 namespace MinCovDet
@@ -3788,9 +3788,6 @@ def rawSupport_ (m : MinCovDet) : IO Value := Runtime.attr m.model "raw_support_
 /-- The rows of the support (a mask: True in, False out). (Python's `support_`, shape [n].) -/
 def support_ (m : MinCovDet) : IO Value := Runtime.attr m.model "support_"
 
-/-- Squared Mahalanobis distances of the training rows under the raw estimate (raw_location_, raw_covariance_). (Python's `_raw_dist`, shape [n].) -/
-def _rawDist (m : MinCovDet) : IO Value := Runtime.attrDense m.model "_raw_dist" 0
-
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : MinCovDet) : IO Value := Runtime.attr m.model "n_features_in_"
 
@@ -3802,7 +3799,7 @@ end MinCovDet
 
 /-- Outlier detection for Gaussian-distributed data.
 
-Make it with `EllipticEnvelope.new`. Methods: `fit`, `predict`, `fitPredict`, `decisionFunction`, `scoreSamples`, `score`, `mahalanobis`, `getPrecision`, `errorNorm`. Fitted attributes: `location_`, `precision_`, `rawLocation_`, `rawCovariance_`, `covariance_`, `dist_`, `rawSupport_`, `support_`, `_rawDist`, `offset_`, `nFeaturesIn_`. -/
+Make it with `EllipticEnvelope.new`. Methods: `fit`, `predict`, `fitPredict`, `decisionFunction`, `scoreSamples`, `score`, `mahalanobis`, `getPrecision`, `errorNorm`. Fitted attributes: `location_`, `precision_`, `rawLocation_`, `rawCovariance_`, `covariance_`, `dist_`, `rawSupport_`, `support_`, `offset_`, `nFeaturesIn_`. -/
 mojolearn_model EllipticEnvelope
 
 namespace EllipticEnvelope
@@ -3889,9 +3886,6 @@ def rawSupport_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "raw_s
 
 /-- The rows of the support (a mask: True in, False out). (Python's `support_`, shape [n].) -/
 def support_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "support_"
-
-/-- Squared Mahalanobis distances of the training rows under the raw estimate (raw_location_, raw_covariance_). (Python's `_raw_dist`, shape [n].) -/
-def _rawDist (m : EllipticEnvelope) : IO Value := Runtime.attrDense m.model "_raw_dist" 0
 
 /-- Threshold of the decision function. (Python's `offset_`, shape scalar.) -/
 def offset_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "offset_"

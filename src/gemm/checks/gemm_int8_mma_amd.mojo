@@ -917,7 +917,7 @@ def identical_gemm_int8_pieces_amd_with_plan(
     # float type, `ea` and `eb` are `s`, none of them touched (the tuned
     # file's convention).
     var sp = s.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    _amd_pieces_with_plan[False](ctx, sp, sp.bitcast[Float32](), sp, sp, ah, al, bh, bl, m, n, k, plan)
+    _amd_pieces_with_plan[False](ctx, sp, sp.unsafe_bitcast[Float32](), sp, sp, ah, al, bh, bl, m, n, k, plan)
 
 
 def identical_gemm_int8_pieces_amd_into(

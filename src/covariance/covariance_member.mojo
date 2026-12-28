@@ -233,7 +233,7 @@ def _glasso_splits(call: _Call, splits: MemberMatrix, word: Float64, n: Int, d: 
     refuses them. Once per fit."""
     if (call[].flags & MEMBER_SPLITS_GIVEN) != 0:
         if splits.dtype != MEMBER_I64 or splits.cols != 4 or splits.rows == 0:
-            raise Error("member ABI: MEMBER_SPLITS_GIVEN needs int64 split rows of four words")
+            raise Error("mojolearn: internal error (please report it): MEMBER_SPLITS_GIVEN needs int64 split rows of four words")
         return cov_glasso_given(n, d, MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=splits.data),
                                 splits.rows)
     if word < 0.0:
@@ -431,12 +431,12 @@ def _export(slot: _Slot, call: _Call) raises:
     this state's next fit, import or free."""
     var estimator = cov_kind_name(slot[].kind())
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     var blocks = COV_GLASSO_BLOCKS if slot[].glasso() else COV_BLOCKS
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > blocks:
-            raise Error("member ABI: a " + estimator + " member has no fitted block index " + String(block))
+            raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     var d = slot[].features
     if block == MEMBER_BLOCK_SCALARS:
@@ -466,10 +466,10 @@ def _export(slot: _Slot, call: _Call) raises:
         else:
             var row = block - COV_BLOCK_SEARCH_ROW
             if row >= rows:
-                raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+                raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
             call[].dst = MemberMatrix(Int(slot[].search.unsafe_ptr()) + 8 * row * cols, 1, cols, MEMBER_F64)
     else:
-        raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = blocks + 1
 
@@ -492,7 +492,7 @@ def _import(slot: _Slot, call: _Call) raises:
     if block == MEMBER_BLOCK_SCALARS:
         var count = COV_GLASSO_SCALARS if slot[].glasso() else COV_SCALARS
         if not call[].x.dense_host(MEMBER_F64) or size != count:
-            raise Error("member ABI: the " + estimator + " scalars block is " + String(count) + " host float64 words "
+            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is " + String(count) + " host float64 words "
                         + "(n_features_in_, shrinkage_, ...)")
         slot[].scalars = _float64_words(call[].x.data, size)
         slot[].features = Int(slot[].scalars[0])
@@ -518,16 +518,16 @@ def _import(slot: _Slot, call: _Call) raises:
         else:
             slot[].precision = words^  # COV_BLOCK_PRECISION and COV_BLOCK_PINV are the same words
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var d = slot[].features
     if (d < 1 or len(slot[].location) != d or len(slot[].covariance) != d * d or len(slot[].precision) != d * d
             or len(slot[].eigenvalues) != d):
-        raise Error("member ABI: a fitted " + estimator + " state needs its scalars, location, covariance, "
+        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its scalars, location, covariance, "
                     + "eigenvalue and precision blocks, of the fitted sizes")
     if slot[].glasso() and len(slot[].search) != Int(slot[].scalars[4]) * Int(slot[].scalars[5]):
-        raise Error("member ABI: a fitted " + estimator + " state's cv_results_ block has not the size its scalars name")
+        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state's cv_results_ block has not the size its scalars name")
     slot[].fitted = True
 
 
@@ -548,7 +548,7 @@ def _outputs(call: _Call) raises:
         call[].out_cols = 1
     elif asked == MEMBER_OP_PREDICT:
         if d < 1:
-            raise Error("member ABI: the width of get_precision is the fitted feature count")
+            raise Error("mojolearn: internal error (please report it): the width of get_precision is the fitted feature count")
         call[].out_cols = d
     else:
         member_unsupported(cov_kind_name(kind), asked)
@@ -562,7 +562,7 @@ def _new_glasso(call: _Call, source: _F64P, kind: Int) raises:
     var fixed = COV_GLASSO_CV_WORDS if kind == COV_KIND_GLASSO_CV else COV_GLASSO_WORDS
     var total = call[].param_count
     if total < fixed:
-        raise Error("member ABI: a " + estimator + " member takes " + String(fixed) + " parameter words")
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member takes " + String(fixed) + " parameter words")
     var state = CovarianceMemberSlot()
     state.words = List[Float64](length=fixed, fill=0.0)
     for index in range(fixed):  # small-loop(the kind's parameter words)
@@ -572,11 +572,11 @@ def _new_glasso(call: _Call, source: _F64P, kind: Int) raises:
         var at = Int(call[].params) + 8 * COV_GLASSO_CV_WORDS
         if count < 0:
             if total < fixed + 1:
-                raise Error("member ABI: a GraphicalLassoCV member's lent alphas word is missing")
+                raise Error("mojolearn: internal error (please report it): a GraphicalLassoCV member's lent alphas word is missing")
             count = -count
             at = Int(source[unsafe_offset=COV_GLASSO_CV_WORDS])
         elif total < fixed + count:
-            raise Error("member ABI: a GraphicalLassoCV member's alphas end early")
+            raise Error("mojolearn: internal error (please report it): a GraphicalLassoCV member's alphas end early")
         state.alphas = _float64_words(at, count)
     call[].state = _STORE.mint(state^)
 
@@ -584,16 +584,16 @@ def _new_glasso(call: _Call, source: _F64P, kind: Int) raises:
 def _new(call: _Call) raises:
     """MEMBER_OP_NEW: the parameter words checked (kind, flags) and kept in a new state."""
     if call[].param_count < COV_PARAM_WORDS or not call[].params:
-        raise Error("member ABI: a Covariance member takes " + String(COV_PARAM_WORDS) + " parameter words")
+        raise Error("mojolearn: internal error (please report it): a Covariance member takes " + String(COV_PARAM_WORDS) + " parameter words")
     var source = _F64P(unsafe_from_address=call[].params)
     var kind = Int(source[unsafe_offset=0])
     if Float64(kind) != source[unsafe_offset=0] or not covariance_kind_published(kind):
-        raise Error("member ABI: Covariance member kind " + String(source[unsafe_offset=0]) + " is not published")
+        raise Error("mojolearn: internal error (please report it): Covariance member kind " + String(source[unsafe_offset=0]) + " is not published")
     if kind >= COV_KIND_GLASSO:
         _new_glasso(call, source, kind)
         return
     if call[].param_count != COV_PARAM_WORDS:
-        raise Error("member ABI: a Covariance member takes " + String(COV_PARAM_WORDS) + " parameter words")
+        raise Error("mojolearn: internal error (please report it): a Covariance member takes " + String(COV_PARAM_WORDS) + " parameter words")
     var estimator = cov_kind_name(kind)
     if kind == COV_KIND_SHRUNK and not (source[unsafe_offset=3] >= 0.0 and source[unsafe_offset=3] <= 1.0):
         raise Error("ValueError: The 'shrinkage' parameter of ShrunkCovariance must be a float in the range [0.0, "

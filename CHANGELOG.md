@@ -21,9 +21,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **An optimizer's `load_state_dict`** takes `betas` and `eps` pairs given as one array of two; another size is refused.
 - **`Embedding` takes `max_norm`, `norm_type`, `scale_grad_by_freq` and `sparse`**, as `torch.nn.Embedding`, also in
   `Embedding.from_pretrained` and `Session.embedding`. With `max_norm`, `forward` first rescales, in the layer's weight,
-  the rows its ids name.
+  the rows its ids name. A table read with `sparse=True` is stepped by SGD and Adagrad without `weight_decay` and refused
+  by every other optimizer, in a program's `fit`, `distribute` and `partition` too, as in PyTorch.
+- **A backward after its index was written in place is refused**, in PyTorch's words, for `embedding`, `index_select`,
+  `gather`, the scatters, the segment reductions, tensor indexing and the graph layers. `Session.upload` and
+  `load_weights` count as such a write, and every view of the tensor reads the new values.
 - **`MoEBlock` and `Sequential.moe` take more activations** in `hidden_act`: `'gelu'`, `'gelu_pytorch_tanh'`, `'relu'`,
-  `'relu6'`, `'leaky_relu'`, `'sigmoid'`, `'tanh'`, `'mish'`, `'linear'` and `'quick_gelu'` beside `'silu'`.
+  `'relu6'`, `'leaky_relu'`, `'sigmoid'`, `'tanh'`, `'mish'`, `'linear'`, `'quick_gelu'`, `'gelu_10'`, `'laplace'` and
+  `'relu2'` beside `'silu'`.
 - **An upsample by one number before the input is known** takes a (channels, depth, height, width) input too, as
   `torch.nn.Upsample`.
 
@@ -158,6 +163,24 @@ The same on every device. None of these needs a change of your code; a stored nu
   to the same optimum, within the stated tolerances.
 - **`ProphetForecaster(growth='flat')`** starts at the mean of the series.
 - **`fit_transform` of a composition** over the transformers named above, and weighted or seeded k-means starts.
+
+### Hugging Face's, statsmodels' and arch's names and meanings
+
+- **`CausalLM.generate`, `stream`, `generate_text` and `stream_text` take `do_sample`** in place of `greedy`, `top_k` is
+  50 by default and at most the vocabulary, every id that ties with the last one kept is kept, and a sampled call
+  without a seed repeats the same ids. A special token's text in a text prompt is that token.
+- **`Tokenizer` takes `split_special_tokens`** in place of `allow_special`, and `decode` and `decode_batch` take
+  `skip_special_tokens`.
+- **`GEE` starts a binomial or Poisson fit from the responses**, so large counts converge; it serves `params_niter` and
+  `first_dep_update`, `conf_int` takes `cov_type`, and `score_test` answers a dict.
+- **`UnobservedComponents(level='irregular')` is served**, `use_exact_diffuse=True` is refused in words, and
+  `nobs_effective` counts missing observations.
+- **`ExponentialSmoothing(initialization_method='heuristic')` is refused**: cuML's start is `'cuml'`.
+- **`GARCH(p, o, q, power)`** takes its arguments in arch's order, the rest by name, and `mean` in any case.
+- **`VAR.fit(trend='ct')` and `(trend='ctt')` are served**, and `ic` compares the orders with an intercept, as statsmodels
+  does.
+- **A converged `GEE` keeps the working correlation of its last step**, and `MixedGLM` starts from the responses.
+- **`Nested` names `cov_nearest_method`**; `ETS` takes `phi` fourth, the rest by name.
 
 ### Arguments by position, in the reference's order
 
@@ -485,6 +508,20 @@ The same on every device. None of these needs a change of your code; a stored nu
   `get(i)`, Go `Len()` / `At(i)`, MATLAB `len(m)` / `getitem(m, i)` (from 0, as every getitem), Lean `size` / `get i`,
   Mojo `m.__len__()` / `m[i]` (a `NestedItem`). The schema keys `python_star` and `python_sequence_of` are `varargs` and
   `sequence_of` (one fact every language reads).
+
+### UMAP: the embedding's metric and a target's metric
+
+- **`UMAP(output_metric=...)`** lays the embedding out, and transforms new rows, in any distance umap-learn has a gradient
+  for: euclidean, manhattan, chebyshev, minkowski, seuclidean, wminkowski, mahalanobis, canberra, braycurtis, cosine,
+  correlation, hellinger, softmax_hellinger, symmetric_kl, haversine, hyperboloid and the three gaussian energies.
+  `output_metric_kwds` gives its `p`, `w`, `sigma`, `vinv` or `z`. A saved model keeps both.
+- **`UMAP(target_metric=...)`** reads a continuous `y` in the manhattan, chebyshev, minkowski (`target_metric_kwds`),
+  squared euclidean or cosine distance too, and takes 'ordinal' and 'count' for one number per row.
+- **Every start of UMAP** (`init`) is laid into [0, 10] in each component before the layout, as umap-learn does; the
+  spectral starts, and an array with two equal rows, take umap-learn's small noise first, drawn from `random_state` and so
+  the same on every run.
+- **`SpectralCoclustering(n_clusters=1)`** is refused in scikit-learn's words.
+- **`UMAP.load`** reads a model fitted with `metric='minkowski'` and a `p` other than 2.
 
 ### Parameters scikit-learn code passes
 
@@ -2079,6 +2116,13 @@ The same on every device. None of these needs a change of your code; a stored nu
   refuses it. `fftfreq` and `rfftfreq` take `xp=None`. `fftshift` and `ifftshift` keep the input's dtype, every
   numeric dtype from bool to complex128, its bytes moved unchanged (they were cast to float32).
   The transforms' results stay complex64 / float32.
+- **Every estimator of pyRiemann's `covariances`** in `signal.covariances`: `estimator='sch'` (Schaefer and Strimmer's
+  shrinkage), `'hub'`, `'stu'` and `'tyl'` (the M-estimators of Huber, Student and Tyler, with pyRiemann's warning
+  "Convergence not reached") and `'mcd'`, the raw minimum covariance determinant of each epoch, from the fit `MinCovDet`
+  and `Xdawn(estimator='mcd')` run. The epochs are estimated together. `MinCovDet` and `EllipticEnvelope` refuse a support
+  whose covariance is 0 while rows are left out, in scikit-learn's words, which `covariance.fast_mcd` answers, as
+  scikit-learn's; they warn of rows that are not of full rank and, as `fast_mcd` does, of a search whose determinant rose.
+  On a GPU their support and distances stay there from the search to the reweighting.
 - **More of `scipy.fft`.** `dct`, `idct`, `dst`, `idst` and their forms over several axes `dctn`, `idctn`, `dstn`,
   `idstn` (types 1 to 4, `norm`, `orthogonalize`, real or complex input, any length), `hfft2`, `hfftn`, `ihfft2`,
   `ihfftn`, the fast Hankel transform `fht`, `ifht`, `fhtoffset`, and `next_fast_len`, `prev_fast_len`, with SciPy's

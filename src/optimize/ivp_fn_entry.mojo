@@ -58,6 +58,7 @@ from optimize.words import (
     IN_STATE, IN_FAIL, IN_STEPS, IN_HITS, IN_TIMES, IN_NFEV, IN_NJEV, IN_NLU, IVP_FINISHED, IVP_EVENT, IVP_FULL,
     IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS, IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT, opt_range, IVJ_COLUMNS, IV_NOTES,
     IVP_METHOD_LSODA, LSODA_NO_SCALE, LSODA_EXCESS, IV_DENSE, IV_JAC_ARGS, IV_JAC_NARGS, IVP_METHOD_VODE, IV_CONTROL,
+    IV_STOP_ROW,
 )
 from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RK23, PK_METHOD_DOP853
 from pkpd.ode_bodies import PK_ODE_TOO_SMALL, ode_implicit
@@ -746,6 +747,7 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     p[IV_ROOM] = (_STEPS if B == 1 else _ROOM) + ne
     if own.notes:
         p[IV_NOTES] = LSODA_NOTES
+    p[IV_STOP_ROW] = 1 if own.stop_row else 0
     var plan = IvpPlan(p^, c^, clock, B, is_batch, lent & IVP_LENT_Y0 != 0, args_there, own.own_jac_args)
     plan.lay()
     return plan^
@@ -1022,8 +1024,8 @@ def _count(fields: List[ResultArray], name: String) raises -> Int:
 def _information(notes: List[Float32], row: List[Int], t0: Float64, along: Float64, message: String,
                  mut fields: List[ResultArray]) raises:
     """scipy's infodict: a value for each time after the first (`row`: the distinct time each is), from LSODA's words
-    of the distinct times (optimize/lsoda_body.mojo `lsoda_answered`); what was not reached is NaN, or 0 for a
-    count."""
+    of the distinct times (optimize/lsoda_body.mojo `lsoda_answered`). Of an integration that stopped, the time it went
+    toward has the words at the stop (IV_STOP_ROW); a time after that is NaN, or 0 for a count."""
     var count = len(row) - 1
     var real: List[String] = ["hu", "tcur", "tsw"]
     for w in range(3):  # small-loop(the real numbers)
@@ -1127,6 +1129,7 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     own.most_steps = q[unsafe_offset=_I_MOST_STEPS]
     own.min_step = f[unsafe_offset=_F_MIN_STEP]
     own.notes = q[unsafe_offset=_I_FULL_OUTPUT] != 0
+    own.stop_row = True
     if own.most_steps < 0 or own.most_steps > 16777216 or not (own.min_step >= 0.0):
         raise Error("ValueError: " + where + ": mxstep must be in [0, 16777216] and hmin at least 0")
     if a[unsafe_offset=4] != 0:  # tcrit
@@ -1210,8 +1213,8 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
         message = "Integration successful."
         if _count(found, "status") != 0:
             message = String("The integration stopped before the last time: its step fell below the spacing of float32 ")
-            message += "numbers, mxstep steps did not reach the next time, or a value was not finite; the rows it did "
-            message += "not reach are NaN."
+            message += "numbers, mxstep steps did not reach the next time, or a value was not finite; the row of the time "
+            message += "it went toward holds the state where it stopped, and the rows after it are NaN."
             notices.append(message + " Run with full_output = 1 to get quantitative information.")
         _ = len(found)
     if held.stays:

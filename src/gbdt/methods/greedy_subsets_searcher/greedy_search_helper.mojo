@@ -993,7 +993,7 @@ def run_one_level(
     c.unsafe_ptr().unsafe_store(0, UInt32(1))
     d.unsafe_ptr().unsafe_store(0, UInt8(0))
     e.unsafe_ptr().unsafe_store(0, UInt32(0))
-    sp_feats_h.unsafe_ptr().bitcast[CFeature]()[unsafe_offset=0] = (
+    sp_feats_h.unsafe_ptr().unsafe_bitcast[CFeature]()[unsafe_offset=0] = (
         CFeature(
             offset=UInt32(0),
             mask=UInt32(1),
@@ -1018,7 +1018,7 @@ def run_one_level(
         p_off.unsafe_ptr(),
         p_sz.unsafe_ptr(),
         leaf0.unsafe_ptr(),
-        sp_feats.unsafe_ptr().bitcast[CFeature](),
+        sp_feats.unsafe_ptr().unsafe_bitcast[CFeature](),
         sp_bin.unsafe_ptr(),
         flags.unsafe_ptr(),
         seq.unsafe_ptr(),
@@ -1205,7 +1205,7 @@ def uniform_probe_split_kernel(
     var best = Int(out_bin.unsafe_load(0))
     if best > Int(n_features_in):
         best = 0
-    var feats = sp_feats.bitcast[CFeature]()
+    var feats = sp_feats.unsafe_bitcast[CFeature]()
     feats[unsafe_offset=i] = CFeature(
         offset=UInt32(0),
         mask=UInt32(1),
@@ -1849,7 +1849,7 @@ def run_tree(
             p_off.unsafe_ptr(),
             p_sz.unsafe_ptr(),
             ids_a.unsafe_ptr(),
-            sp_feats.unsafe_ptr().bitcast[CFeature](),
+            sp_feats.unsafe_ptr().unsafe_bitcast[CFeature](),
             sp5.unsafe_ptr(),
             flags.unsafe_ptr(),
             seq.unsafe_ptr(),

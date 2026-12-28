@@ -371,6 +371,8 @@ def _nulls_work[OP: Int](q: IP) -> Int:
     elif OP == SN_TABLE_MASS:
         return 4 * W_FN64 * p(q, 3) * p(q, 4)
     elif OP == SN_TABLE_DRAW:
+        if p(q, 0) == -1:
+            return W_QUANTILE * p(q, 4) * p(q, 5)
         return 2 * W_ELEM * p(q, 3) + W_ELEM * p(q, 4) * p(q, 5)
     elif OP >= SN_MGC and OP < SN_KDE:
         return _graph_work[OP - SN_MGC](q)

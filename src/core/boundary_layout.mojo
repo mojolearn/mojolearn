@@ -306,7 +306,7 @@ def gather_f32(layout: BufferLayout, kind: Int, dst_address: Int) raises:
             src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=layout.address), count=layout.nbytes)
         return
     var units = (layout.count + BOUNDARY_COPY_CHUNK - 1) // BOUNDARY_COPY_CHUNK
-    var lp = UnsafePointer(to=layout)
+    var lp = Pointer(to=layout)
     var itemsize = layout.itemsize
     var count = layout.count
     def task(unit: Int) {imm lp, imm kind, imm itemsize, imm count, imm dst_address, imm contiguous}:
@@ -333,7 +333,7 @@ def gather_f64(layout: BufferLayout, kind: Int, dst_address: Int) raises:
             src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=layout.address), count=layout.nbytes)
         return
     var units = (layout.count + BOUNDARY_COPY_CHUNK - 1) // BOUNDARY_COPY_CHUNK
-    var lp = UnsafePointer(to=layout)
+    var lp = Pointer(to=layout)
     var itemsize = layout.itemsize
     var count = layout.count
     def task(unit: Int) {imm lp, imm kind, imm itemsize, imm count, imm dst_address, imm contiguous}:
@@ -359,7 +359,7 @@ def gather_i64(layout: BufferLayout, kind: Int, dst_address: Int) raises:
             src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=layout.address), count=layout.nbytes)
         return
     var units = (layout.count + BOUNDARY_COPY_CHUNK - 1) // BOUNDARY_COPY_CHUNK
-    var lp = UnsafePointer(to=layout)
+    var lp = Pointer(to=layout)
     var itemsize = layout.itemsize
     var count = layout.count
     def task(unit: Int) {imm lp, imm kind, imm itemsize, imm count, imm dst_address, imm contiguous}:
@@ -428,7 +428,7 @@ def text_rows_into(layout: BufferLayout, kind: Int, mut points: List[UInt32], mu
         points = List[UInt32]()
         return 0
     var units = (n + BOUNDARY_COPY_CHUNK - 1) // BOUNDARY_COPY_CHUNK
-    var lp = UnsafePointer(to=layout)
+    var lp = Pointer(to=layout)
     var lengths_address = Int(lengths.unsafe_ptr())
     var contiguous = layout_is_c_contiguous(layout)
     def measure(unit: Int) {imm lp, imm kind, imm width, imm n, imm lengths_address, imm contiguous}:

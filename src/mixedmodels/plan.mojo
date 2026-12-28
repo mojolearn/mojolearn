@@ -57,7 +57,10 @@ comptime GW_DDOF = 7
 comptime GW_HAS_TIME = 8
 comptime GW_HAS_OFFSET = 9
 comptime GW_HAS_EXPOSURE = 10
-comptime GW_LEN = 11
+comptime GW_START = 11  # 1: no start_params, and the family starts from the responses (gee_words.mojo THE START)
+comptime GW_DEP_EVERY = 12  # params_niter
+comptime GW_DEP_FIRST = 13  # first_dep_update
+comptime GW_LEN = 14
 #: GEE_FIT float words
 comptime GF_CTOL = 0
 comptime GF_SCALING = 1
@@ -72,7 +75,7 @@ def _f64(address: Int) -> F64P:
 def gee_native_check(a: List[Int], p: List[Int], f: List[Float64]) raises:
     """The table's own refusal of a malformed GEE call (the door admitted the values; this checks the transport)."""
     if len(a) != GA_LEN or len(p) != GW_LEN or len(f) != GF_LEN:
-        raise Error("mixedmodels native ABI: GEE takes 14 addresses, 11 integer and 2 float words")
+        raise Error("mixedmodels native ABI: GEE takes 14 addresses, 14 integer and 2 float words")
     for k in range(GA_LEN):  # small-loop(the call's addresses)
         if a[k] == 0:
             raise Error("mixedmodels native ABI: null address " + String(k))

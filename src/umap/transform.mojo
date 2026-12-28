@@ -46,6 +46,8 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.math import isfinite
 from std.memory import bitcast
 from neighbors.seam_knn import seam_knn_search_slot_queries, seam_knn_search_slot_queries_metric  # the nbr stack's entry
+from umap.output_metric_device import om_refine_device
+from umap.output_metric_words import OM_EUCLIDEAN
 from umap.params import UMAPParams
 from umap.transform_rows import (
     TR_EMBED_NONFINITE,
@@ -285,7 +287,16 @@ def transform_device(
     var b_word = bitcast[DType.uint64](Float64(b))
     var neg2ab = tr_neg2ab(a, b)
     var rep2b = tr_rep2b(gamma, b)
-    for epoch in range(epochs):
+    var euclidean_epochs = epochs
+    if params.output.code != OM_EUCLIDEAN:
+        # a non-euclidean output metric's refinement (umap/output_metric_device.mojo) in the place of these epochs: one
+        # compare a transform for every other
+        if rate > 2147483646:
+            raise Error("UMAP transform optimizer controls are invalid")
+        om_refine_device(ctx, dc, de, di, ds, dk, flags, n_queries, k, comps, n_train, epochs, lr, rate, gamma, a, b,
+                         params.random_seed, params.output)
+        euclidean_epochs = 0
+    for epoch in range(euclidean_epochs):
         ctx.enqueue_function[umap_transform_epoch_kernel](
             dc.unsafe_ptr(), de.unsafe_ptr(), di.unsafe_ptr(), ds.unsafe_ptr(), dk.unsafe_ptr(),
             flags.unsafe_ptr(), Int32(n_queries), Int32(k), Int32(comps), Int32(n_train),

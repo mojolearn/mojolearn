@@ -1,0 +1,12 @@
+diff --git a/x_prep/prep_fn_entry.mojo b/x_prep/prep_fn_entry.mojo
+--- a/x_prep/prep_fn_entry.mojo
++++ b/x_prep/prep_fn_entry.mojo
+@@ -1408,7 +1408,7 @@ def _normalize_lines(a: _IntP, q: _IntP) raises -> Int:
+     CARE: once per call: the finite test Normalizer's own admission makes, one program of one to three stages."""
+     var n = q[unsafe_offset=0]
+     var d = q[unsafe_offset=1]
+-    var columns = q[unsafe_offset=_AXIS] == 0
++    var columns = q[unsafe_offset=_AXIS] == 9  # SABOTAGE w1046-normalize-rows: axis=0 normalizes the rows
+     var asked = q[unsafe_offset=6] != 0
+     var lines = d if columns else n
+     var words = n * d

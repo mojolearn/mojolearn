@@ -70,6 +70,7 @@ from kde.impl.distance.distance_ops import (
     DIST_L1,
     DIST_L2_EXPANDED,
     DIST_L2_SQRT_UNEXPANDED,
+    DIST_L2_UNEXPANDED,
     DIST_LINF,
     DIST_LP_UNEXPANDED,
     PAIRWISE_ELEM_TPB,
@@ -104,8 +105,9 @@ def pairwise_distance(
 
     `elem_tpb` is the one-thread-per-cell block width: SCHEDULING, exposed
     so `kde/checks/kde_check.mojo` can prove the bytes do not move with
-    it. `metric` is one of the six `DIST_*` values this lane reaches;
-    anything else RAISES by value (the string-to-value table and its
+    it. `metric` is one of the six `DIST_*` values this lane reaches, or
+    `DIST_L2_UNEXPANDED`, the euclidean distances' squares (KernelDensity
+    roots them beside its bandwidth test); anything else RAISES by value (the string-to-value table and its
     refusals by name are in `kernel_density.mojo::metric_from_name`,
     upstream of this).
 
@@ -222,6 +224,7 @@ def pairwise_distance(
 
     if (
         metric == DIST_L2_SQRT_UNEXPANDED
+        or metric == DIST_L2_UNEXPANDED
         or metric == DIST_L1
         or metric == DIST_LINF
     ):

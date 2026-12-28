@@ -1,0 +1,15 @@
+{"source": "lane w1040 (2026-12-29): optimal_leaf_ordering's device pass lays a whole level of the tree in one launch, the merges listed on the device; a tree with two merges at each of two levels, and one whose level holds merges of one and of two cells, worked by hand.",
+ "lanes": [
+  {"lane": "identity.w1040.optimal-leaf-ordering-two-merges-a-level", "function": "cluster.hierarchy.optimal_leaf_ordering", "profile": "identity",
+   "note": "optimal_leaf_ordering(Z, X, 'cityblock') of the observations 1, 0, 3, 10, 11, 13 and their single linkage: {0,1} and {3,4} at 1, two levels below the root; {2,{0,1}} and {5,{3,4}} at 2, one below it; the root at 7. Every merge but {3,4} and the root turns. Fault arm w1040-olo-level-not-laid (GPU: the level below the root's is not laid, its costs 0): the ends of {3,4} are read from cells nobody wrote and it turns too, 4, 3 for 3, 4: WRONG.",
+   "values": [{"key": "metric", "kind": "str", "text": "cityblock"}],
+   "arrays": [{"key": "Z", "dtype": "F64", "rows": 5, "cols": 4, "data": [0.0, 1.0, 1.0, 2.0, 3.0, 4.0, 1.0, 2.0, 2.0, 6.0, 2.0, 3.0, 5.0, 7.0, 2.0, 3.0, 8.0, 9.0, 7.0, 6.0]}, {"key": "y", "dtype": "F32", "rows": 6, "cols": 1, "data": [1.0, 0.0, 3.0, 10.0, 11.0, 13.0]}],
+   "expect": [{"name": "Z_ordered", "values": [1, 0, 1, 2, 3, 4, 1, 2, 6, 2, 2, 3, 7, 5, 2, 3, 8, 9, 7, 6], "tolerance": 0}],
+   "expect_source": "worked by hand: the leaves of Z lie 3, 1, 0, 13, 10, 11 (2 + 1 + 13 + 3 + 1 = 20); no order of points on a line is shorter than the line, 13, and the tree allows 0, 1, 3, 10, 11, 13: {0,1} as 1, 0 (the observations at 0 and 1), then 2, and {3,4} as it is, then 5"},
+  {"lane": "identity.w1040.optimal-leaf-ordering-five-leaves", "function": "cluster.hierarchy.optimal_leaf_ordering", "profile": "identity",
+   "note": "optimal_leaf_ordering(Z, X, 'cityblock') of the observations 1, 0, 3, 10, 11 and their single linkage: {0,1} and {3,4} at 1, {2,{0,1}} at 2, the root ({3,4} first) at 7. The level below the root holds {3,4}, one pair of leaves, and {2,{0,1}}, two; the level below that {0,1} alone. {3,4} alone turns.",
+   "values": [{"key": "metric", "kind": "str", "text": "cityblock"}],
+   "arrays": [{"key": "Z", "dtype": "F64", "rows": 4, "cols": 4, "data": [0.0, 1.0, 1.0, 2.0, 3.0, 4.0, 1.0, 2.0, 2.0, 5.0, 2.0, 3.0, 6.0, 7.0, 7.0, 5.0]}, {"key": "y", "dtype": "F32", "rows": 5, "cols": 1, "data": [1.0, 0.0, 3.0, 10.0, 11.0]}],
+   "expect": [{"name": "Z_ordered", "values": [0, 1, 1, 2, 4, 3, 1, 2, 2, 5, 2, 3, 6, 7, 7, 5], "tolerance": 0}],
+   "expect_source": "worked by hand: the leaves of Z lie 10, 11, 3, 1, 0 (1 + 8 + 2 + 1 = 12); no order of points on a line is shorter than the line, 11, and with the root's children in their places the tree allows it once, 11, 10, 3, 1, 0: {3,4} as 4, 3, then 2, then {0,1} as it is"}
+ ]}

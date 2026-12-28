@@ -72,7 +72,7 @@ comptime STREAM_FITS_UNITS = 5
 comptime _F = 2
 comptime _T = 4  # the longest record: every batch is padded to it
 comptime _W = 4  # target words a record: one a step (unit 1), or the regressor's four outputs (unit 0)
-comptime _I64P = UnsafePointer[Int64, MutUntrackedOrigin]
+comptime _I64P = Pointer[Int64, MutUntrackedOrigin]
 comptime _SEQ_GRU = 2  # Sequential's recurrent cell word for a GRU (bindings/sequential_description_pack.mojo)
 
 
@@ -109,7 +109,7 @@ def _npy(descr: String, shape: String, payload_address: Int, payload_bytes: Int)
     while len(out) < 10 + length - 1:  # driver-loop: over header padding bytes
         out.append(32)
     out.append(10)
-    var src = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=payload_address)
+    var src = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=payload_address)
     for k in range(payload_bytes):  # driver-loop: over payload bytes (a tiny fixture)
         out.append(src[k])
     return out^
@@ -241,7 +241,7 @@ def _seq_fit[E: Exec](
     ]
     # the source a door keeps on the handle (here opened for the call at the handle's (0, 0)), by address
     var src = batch_source_open(_spec(root, 0, 0))
-    var words = batch_source_fit_words(BatchSourcePtr(unsafe_from_address=Int(UnsafePointer(to=src))), steps)
+    var words = batch_source_fit_words(BatchSourcePtr(unsafe_from_address=Int(Pointer(to=src))), steps)
     run.n_iter = model_fit_source_native(ex, addrs, prog, ip, fp, words, Int(run.position.unsafe_ptr()))
     ex.sync()
     src.close()
@@ -303,7 +303,7 @@ def _seq_fit_validated[E: Exec](
                                CastIn.f32_c(Int(vx.unsafe_ptr()), 3, _T * _F),
                                CastIn.f32_c(Int(vy.unsafe_ptr()), 3, _W), CastIn.f32_c(0, 1, 1)]
     var src = batch_source_open(_spec(root, 0, 0))
-    var words = batch_source_fit_words(BatchSourcePtr(unsafe_from_address=Int(UnsafePointer(to=src))), 0)
+    var words = batch_source_fit_words(BatchSourcePtr(unsafe_from_address=Int(Pointer(to=src))), 0)
     run.n_iter = model_fit_source_native(ex, addrs, prog, ip, fp, words, Int(run.position.unsafe_ptr()),
                                          0, 0, Optional[List[CastIn]](casts^))
     ex.sync()

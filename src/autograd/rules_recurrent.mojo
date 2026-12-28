@@ -953,13 +953,18 @@ struct RecurrentRules(BackwardRules):
         # set answers are the layout rules' (a concat and a narrow move the upstream: no value); before, this set
         # answered every value for them, so a session, whose rules ask this set first, refused a backward through a
         # slice or a concatenation of a written tensor that needs none of its values. The last step and the cell's
-        # last state copy the upstream: no value. The recurrent linear and the layer's scan do not say what their
-        # kernels read: every input and the output
+        # last state copy the upstream: no value.
+        # Lane w1040, from _linear_bwd and _layer_bwd. The recurrent linear: dX = dY W reads the weight, dW = dY^T X
+        # reads x, db reads neither. The layer's scan: its output IS the stored states (rows of hall), which every
+        # step's cell backward and dW_hh read, and the recurrence of the adjoint reads W_hh, for every edge; gx, b_hh
+        # and the initial state are read by nothing (the gates and the initial rows are the node's own copies)
         if tag == RN_CONCAT or tag == RN_NARROW:
             return RankNLayoutRules().reads(tag, saved, edge, k)
         if tag == RNN_LAST_STEP or tag == RNN_CELL_LAST:
             return False
-        return True
+        if tag == RNN_LINEAR:
+            return edge < 2 and k == 1 - edge
+        return k < 0 or k == 1
 
     def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
         # Fill only where recurrent.backward fills. RNN_LINEAR: dW (GEMM or

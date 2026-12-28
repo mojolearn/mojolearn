@@ -64,6 +64,9 @@ from core.member_notice_code_not_symmetric import MEMBER_NOTICE_NOT_SYMMETRIC  #
 from core.member_notice_code_max_iter import MEMBER_NOTICE_MAX_ITER_REACHED  # audit w736a: a leaf
 from core.member_notice_code_nmf_nndsvd import MEMBER_NOTICE_NMF_NNDSVD_ZEROS  # audit w736a: a leaf
 from core.member_notice_code_ica_small import MEMBER_NOTICE_ICA_SMALL_VALUES  # audit w768a: a leaf
+from core.member_notice_code_mcd_rank import MEMBER_NOTICE_MCD_RANK  # audit w1037a: a leaf
+from core.member_notice_code_mcd_rose import MEMBER_NOTICE_MCD_ROSE  # audit w1037a: a leaf
+from core.robust_covariance_words import mcd_rose_text  # audit w1037a: a leaf
 from core.member_notice_code_nlme_queue import MEMBER_NOTICE_NLME_QUEUE  # lane w802: a leaf
 from core.member_notice_code_cluster_continuous import MEMBER_NOTICE_CLUSTER_CONTINUOUS  # lane w1001: a leaf
 from core.member_notice_code_score_unweighted import MEMBER_NOTICE_SCORE_UNWEIGHTED  # lane w1001: a leaf
@@ -332,8 +335,10 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
                 + "average with its transpose.")
         elif code == MEMBER_NOTICE_MAX_ITER_REACHED:
             # audit w736a: NMF and MiniBatchNMF (sklearn/decomposition/_nmf.py, both `_fit_transform`)
+            # b 1: Xdawn's covariance estimate, whose iteration count is fixed, no parameter to increase
             found.add(MEMBER_NOTICE_CATEGORY_USER, "Maximum number of iterations " + String(Int(a)) + " reached. "
-                + "Increase it to improve convergence.")
+                + ("Increase it to improve convergence." if b == 0.0
+                   else "A covariance estimate did not converge, and its last iteration was used."))
         elif code == MEMBER_NOTICE_NMF_NNDSVD_ZEROS:
             # audit w736a: NMF (sklearn/decomposition/_nmf.py NMF._check_params)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("The multiplicative update ('mu') solver cannot update zeros ")
@@ -353,6 +358,13 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
             # audit w768a: FastICA (sklearn/decomposition/_fastica.py `_fit_transform`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("There are some small singular values, using ")
                 + "whiten_solver = 'svd' might lead to more accurate results.")
+        elif code == MEMBER_NOTICE_MCD_RANK:
+            # audit w1037a: MinCovDet, EllipticEnvelope (sklearn/covariance/_robust_covariance.py MinCovDet.fit)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, String("The covariance matrix associated to your dataset is not full ")
+                + "rank")
+        elif code == MEMBER_NOTICE_MCD_ROSE:
+            # audit w1037a: the determinant search (sklearn/covariance/_robust_covariance.py `_c_step`)
+            found.add(MEMBER_NOTICE_CATEGORY_RUNTIME, mcd_rose_text(Int(a)))
         elif code == MEMBER_NOTICE_HDBSCAN_MISSING:
             # audit w1012a: a precomputed matrix's missing distances (sklearn/cluster/_hdbscan/hdbscan.py `_hdbscan_brute`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("The minimum spanning tree contains edge weights with value ")
@@ -414,7 +426,7 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
             # table.mojo `np_speed_text`, the door's words)
             found.add(MEMBER_NOTICE_CATEGORY_NUMERIC_SPEED, np_speed_text(Int(a)))
         else:
-            raise Error("member ABI: unknown fit notice code " + String(code))
+            raise Error("mojolearn: internal error (please report it): unknown fit notice code " + String(code))
     return found^
 
 

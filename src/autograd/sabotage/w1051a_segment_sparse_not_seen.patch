@@ -1,0 +1,12 @@
+--- a/autograd/nn_ckpt.mojo
++++ b/autograd/nn_ckpt.mojo
+@@ -336,7 +336,8 @@
+         if p.code[k] == _CKPT_DROPOUT_CODE and len(got.node_ints[k]) >= 3:
+             got.drop_nodes.append(k)
+             got.drop_seed.append((UInt64(got.node_ints[k][1]) << 32) | UInt64(got.node_ints[k][0] & 0xFFFFFFFF))
+-    got.sparse = program_sparse_operands(p)
++    # SABOTAGE w1051a-segment-sparse-not-seen: a checkpointed segment does not say which tables it reads as sparse
++    got.sparse = List[Int]()
+     got.program = p^
+     got.n_out = n_out
+     got.n_params = n_params

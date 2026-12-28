@@ -11,7 +11,8 @@
                          {"of": "coef_", "values": [0.5], "tolerance": 0, "dtype": "F32", "shape": [1, 1]},
                          {"of": "intercept_", "values": [-0.5], "tolerance": 0, "dtype": "F32", "shape": [1]},
                          {"of": "n_iter_", "values": [2], "tolerance": 0}]},
-  {"lane": "identity.nu-svc.free", "old_case": "lane w732: NuSVC whose support vectors are free", "profile": "identity",
+  {"lane": "identity.nu-svc.free",
+   "expect_source": "By hand. Each class carries nu n / 2 = 0.25 x 4 / 2 = 0.5, below the bound 1, so the answer is the nearest pair of the classes, 0 and 2: alpha = 0.5 on rows 1 and 3, w = 0.5 x 2 - 0.5 x 0 = 1. The scores there are 0 and 2: rho (0 + 2) / 2 = 1, margin (2 - 0) / 2 = 1, by which LIBSVM divides: dual_coef_ -0.5, 0.5, coef_ 1, intercept_ -1.", "old_case": "lane w732: NuSVC whose support vectors are free", "profile": "identity",
    "note": "NuSVC(nu=0.25, kernel='linear') on identity.nu-svc.bound's rows: each class carries 0.5, the start is alpha = [0.5, 0, 0.5, 0], w = 3, f = [-6, 0, 12, 6]. The two steps are the same rows' (each moves the whole 0.5): alpha = [0, 0.5, 0, 0.5], w = 1, f = x. The rows 1 and 3 are free and give the levels themselves, 0 and 2: margin 1, rho 1, so dual_coef_ = -+0.5, coef_ 1, intercept_ -1: the two support vectors lie on the margins -1 and +1. Fault arm w732-nu-pairs-one-class: class 0 keeps its start, support_ [0, 3], WRONG.",
    "estimator": "NuSVC", "construct": {"nu": 0.25, "kernel": "linear"},
    "fit_output": {"method": "fit", "arrays": [

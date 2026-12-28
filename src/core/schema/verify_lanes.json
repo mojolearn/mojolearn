@@ -461,7 +461,8 @@
        {"on": "$d", "method": "state", "digest": true}
      ]},
 
-    {"lane": "graph.dynamic_shapes", "profile": "graph", "old_case": "dynamic_shapes_and_recovery",
+    {"lane": "graph.dynamic_shapes",
+     "expect_source": "By hand: a row (a, b, c) times the weight is (a, b - c). The rows are (1, 2, 3), (4, 5, 6) up to (16, 17, 18), so a is 1, 4, 7, 10, 13, 16 and b - c is 2 - 3 = -1 in each.", "profile": "graph", "old_case": "dynamic_shapes_and_recovery",
      "note": "A (2,4,3) placeholder times a (3,2) weight, captured and run with dynamic_shapes on a (3,2,3) input: a @ w (the oracle: w's columns are (1,0,0) and (0,1,-1), so each row's answer is (a0, a1 - a2), exact). The old case's refusals (a fixed-shape run, a wrong rank, a wrong inner extent) are the Program's admission words, checked by the conformance smokes. Tamper: the run's first input word (multiplied by 1, nothing larger added).",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [1.0, -1.0, 4.0, -1.0, 7.0, -1.0, 10.0, -1.0, 13.0, -1.0, 16.0, -1.0], "atol": 0.0},
@@ -473,7 +474,8 @@
        {"on": "$p", "method": "run", "tamper": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [3, 2, 3], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0]}], "values": [{"key": "dynamic_shapes", "kind": "bool", "integer": 1}], "digest": true}
      ]},
 
-    {"lane": "graph.variable_rank_replay", "profile": "graph", "old_case": "variable_rank_replay",
+    {"lane": "graph.variable_rank_replay",
+     "expect_source": "By hand: a row (a, b, c) times the weight is (a, b - c). The rows are (1, 2, 3), (4, 5, 6), (7, 8, 9), (10, 11, 12), so a is 1, 4, 7, 10 and b - c is 2 - 3 = -1 in each.", "profile": "graph", "old_case": "variable_rank_replay",
      "note": "The same weight, a (2,2,3) placeholder; run_dynamic on a rank-4 (2,1,2,3) input: a @ w (the oracle). Tamper: the run's first input word.",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [1.0, -1.0, 4.0, -1.0, 7.0, -1.0, 10.0, -1.0], "atol": 0.0},
@@ -499,7 +501,8 @@
        {"on": "$l", "method": "run_dynamic", "tamper": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2, 1, 2, 3], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0]}], "digest": true}
      ]},
 
-    {"lane": "graph.lazy_conditional", "profile": "graph", "old_case": "lazy_conditional",
+    {"lane": "graph.lazy_conditional",
+     "expect_source": "By hand: the sum of the six ones is 6 > 0, so the body runs, and 2 x 1 = 2 in each of the six places.", "profile": "graph", "old_case": "lazy_conditional",
      "note": "run_if: the condition sum(x) > 0 selects the body 2x over the other branch x @ weight, whose weight was FREED before the call (the unselected branch is never replayed); the answer is 2 everywhere (the oracle). The old case's refusal when the freed branch is selected is the Program's admission words (the conformance smokes). Tamper: the run's first input word.",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [2.0, 2.0, 2.0, 2.0, 2.0, 2.0], "atol": 0.0},
@@ -518,7 +521,8 @@
        {"on": "$body", "method": "run_if", "tamper": true, "values": [{"key": "condition", "ref": "$cond"}, {"key": "otherwise", "ref": "$other"}], "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2, 3], "data": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}], "digest": true}
      ]},
 
-    {"lane": "graph.bounded_while", "profile": "graph", "old_case": "bounded_while",
+    {"lane": "graph.bounded_while",
+     "expect_source": "By hand: 0.75 < 3, 2 x 0.75 = 1.5; 1.5 < 3, 2 x 1.5 = 3; 3 < 3 is false, so the loop ends at 3.", "profile": "graph", "old_case": "bounded_while",
      "note": "while_loop of the body 2x under the condition x < 3 from 0.75, at most 10 iterations: 0.75, 1.5, 3 (two iterations, stopped by the condition); the answer 3 (the oracle; the RESULT also holds iterations and stopped). The old body was x + 1 from 0: doubling from 0.75 keeps a moved input word visible to the tamper (an added 1 rounds a one-ULP move of 0 or of a half away); the loop semantics are the same. The old case's refusals (a non-finite condition, negative or fractional max_iterations) are admission words (the conformance smokes).",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [3.0], "atol": 0.0},
@@ -532,7 +536,8 @@
        {"on": "$body", "method": "while_loop", "tamper": true, "values": [{"key": "condition", "ref": "$cond"}, {"key": "max_iterations", "kind": "int", "integer": 10}], "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 1], "data": [0.75]}], "digest": true}
      ]},
 
-    {"lane": "graph.bounded_while_cap", "profile": "graph", "old_case": "bounded_while (the iteration bound)",
+    {"lane": "graph.bounded_while_cap",
+     "expect_source": "By hand: 0.75 < 3, 2 x 0.75 = 1.5, and the one iteration allowed is done.", "profile": "graph", "old_case": "bounded_while (the iteration bound)",
      "note": "As graph.bounded_while with max_iterations 1: one iteration, not stopped by the condition; the answer 1.5 (the oracle).",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [1.5], "atol": 0.0},
@@ -564,7 +569,8 @@
        {"on": "$lb", "method": "while_loop", "tamper": true, "values": [{"key": "condition", "ref": "$lc"}, {"key": "max_iterations", "kind": "int", "integer": 10}], "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 1], "data": [0.75]}], "digest": true}
      ]},
 
-    {"lane": "graph.shape_growing_while", "profile": "graph", "old_case": "shape_growing_while",
+    {"lane": "graph.shape_growing_while",
+     "expect_source": "By hand: the sum is 1 < 4, then 1 + 1 = 2 < 4, then 2 + 2 = 4, not below 4: two iterations, and four ones.", "profile": "graph", "old_case": "shape_growing_while",
      "note": "while_loop of concat([x, x], axis 0) while sum(x) < 4 from a (1,1) one, at most 5 iterations: two iterations to a (4,1) of ones (the oracle). The old case's refusal of a body that changes the rank is admission words (the conformance smokes).",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [1.0, 1.0, 1.0, 1.0], "atol": 0.0},
@@ -594,7 +600,8 @@
        {"on": "$body", "method": "vjp_while", "tamper": true, "values": [{"key": "condition", "ref": "$cond"}, {"key": "max_iterations", "kind": "int", "integer": 5}, {"key": "parameters", "ref": "$w"}], "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 1], "data": [1.5]}, {"key": "seeds", "dtype": "F32", "shape": [1, 1], "data": [0.5]}], "digest": true}
      ]},
 
-    {"lane": "graph.executed_control_vjp_if", "profile": "graph", "old_case": "executed_control_vjp (the conditional)",
+    {"lane": "graph.executed_control_vjp_if",
+     "expect_source": "By hand: 1.5 > 0 takes the body, 1.5 x 2 = 3 (the other branch would give 1.5 x 1.5 = 2.25).", "profile": "graph", "old_case": "executed_control_vjp (the conditional)",
      "note": "vjp_if: the condition x > 0 selects the body x * w (w = 2) over the other branch x * x, at x = 1.5 with the seed 0.5 and w a parameter: the answer's first field is the output 3 (the oracle); the gradients 0.5 w and 0.5 x are digested with it. Tamper: the input x.",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [3.0], "atol": 0.0},
@@ -611,7 +618,8 @@
        {"on": "$body", "method": "vjp_if", "tamper": true, "values": [{"key": "condition", "ref": "$cond"}, {"key": "otherwise", "ref": "$other"}, {"key": "parameters", "ref": "$w"}], "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 1], "data": [1.5]}, {"key": "seeds", "dtype": "F32", "shape": [1, 1], "data": [0.5]}], "digest": true}
      ]},
 
-    {"lane": "graph.duplicates_eager", "profile": "graph", "old_case": "exact_duplicate_elimination (the eager run)",
+    {"lane": "graph.duplicates_eager",
+     "expect_source": "By hand: relu keeps 1 and 3 and gives 0 for -0, -2, -4 and 0, and the sum of two equal terms is 1 + 1 = 2, 3 + 3 = 6, 0 + 0 = 0.", "profile": "graph", "old_case": "exact_duplicate_elimination (the eager run)",
      "note": "relu(x) + relu(x) captured and run as captured: 2 relu(a) (the oracle). Tamper: the run's first input word (a positive one).",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [2.0, 0.0, 0.0, 6.0, 0.0, 0.0], "atol": 0.0},
@@ -673,7 +681,8 @@
        {"on": "$p", "method": "run", "arrays": [{"key": "arrays", "dtype": "F32", "shape": [5, 1], "data": [1.0, 1.0, 1.0, 1.0, 1.0]}], "digest": true}
      ]},
 
-    {"lane": "graph.higher_rank_derivatives", "profile": "graph", "old_case": "higher_rank_derivatives (lane wire6: an OPEN derivative case of core-verify-commands)",
+    {"lane": "graph.higher_rank_derivatives",
+     "expect_source": "By hand: the derivative of w^2 is 2 w: 2 x 0.125 = 0.25, 2 x (-0.25) = -0.5, 1, 1.5, -2, 0.75, 3, 2 x (-0.0625) = -0.125.", "profile": "graph", "old_case": "higher_rank_derivatives (lane wire6: an OPEN derivative case of core-verify-commands)",
      "note": "The gradient of sum(w * w) for a RANK-3 parameter w (2 x 2 x 2): 2 w, element by element, in w's shape (the oracle). Tamper: w's first word.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "expect": {"values": [0.25, -0.5, 1.0, 1.5, -2.0, 0.75, 3.0, -0.125], "atol": 0.0},
@@ -685,7 +694,8 @@
        {"method": "grad", "values": [{"key": "h", "ref": "$w"}], "digest": true}
      ]},
 
-    {"lane": "graph.structural_jvp", "profile": "graph", "old_case": "structural_control_and_derivatives (the forward-mode product; lane wire6: an OPEN derivative case of core-verify-commands)",
+    {"lane": "graph.structural_jvp",
+     "expect_source": "By hand: the derivative of x^3 is 3 x^2, times the direction 1: 3 x 1 = 3 and 3 x 4 = 12.", "profile": "graph", "old_case": "structural_control_and_derivatives (the forward-mode product; lane wire6: an OPEN derivative case of core-verify-commands)",
      "note": "jvp of y = x * x * x at x = [1, 2] in the direction u = [1, 1]: 3 x^2 u = [3, 12] (the oracle). x and u are both (2, 1) (lane rt4-graph: Session.tensor makes a 1-D array one column, origin/main ops.py:291, while full((2,)) is rank 1, so the lane's [2] / (2,) pair was refused by jvp's full-shape check). Tamper: x's first word (1 to its next float: 3 x^2 moves).",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "expect": {"values": [3.0, 12.0], "atol": 0.0},
@@ -786,7 +796,8 @@
        {"method": "grad", "values": [{"key": "h", "ref": "$x"}], "digest": true}
      ]},
 
-    {"lane": "graph.view_permute_optimized", "profile": "graph", "old_case": "optimizer_validation_preservation (the permute pair; lane parity-large-c)",
+    {"lane": "graph.view_permute_optimized",
+     "expect_source": "By definition of permute: the first has p[k, i, j] = x[i, j, k], the second q[i, j, k] = p[k, i, j] = x[i, j, k], so the answer is x, 1 .. 24 in its own order.", "profile": "graph", "old_case": "optimizer_validation_preservation (the permute pair; lane parity-large-c)",
      "note": "origin/main _verify_graph.py:825-854: permute(permute(x, (2, 0, 1)), (1, 2, 0)) of a (2, 3, 4) x captured and run with optimize=True (the pair rewritten away): x itself, 1 .. 24 (the oracle). The reshape pair and the copy / detach barriers answer the same bits (same_as lanes). The rank and shape refusals of run_dynamic are admission words (the conformance smokes). Tamper: the run's first input word.",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0], "atol": 0.0},
@@ -1072,7 +1083,8 @@
        {"on": "$rb", "method": "vjp_while", "tamper": true, "values": [{"key": "condition", "ref": "$rc"}, {"key": "max_iterations", "kind": "int", "integer": 3}], "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 1], "data": [1.25]}, {"key": "seeds", "dtype": "F32", "shape": [1, 1], "data": [0.5]}], "digest": true}
      ]},
 
-    {"lane": "graph.control_checkpoint_empty", "profile": "graph", "old_case": "control_checkpoint (a parameterless loop with no iterations; lane parity-large-c)",
+    {"lane": "graph.control_checkpoint_empty",
+     "expect_source": "By definition of a loop of at most 0 iterations: the body never runs and the answer is the input, 1.", "profile": "graph", "old_case": "control_checkpoint (a parameterless loop with no iterations; lane parity-large-c)",
      "note": "The program x -> x saved as its own condition with max_iterations=0, loaded (body the product, condition state 1 by the call's \"also\" pick), while_loop of the loaded body at x = 1: no iteration, the answer 1 (the oracle). The old case's refusal of an ordinary program file by load_control is the parser's words (the conformance smokes). Tamper: the run's first input word.",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [1.0], "atol": 0.0},

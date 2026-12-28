@@ -4660,8 +4660,8 @@ classdef Session < mojolearn.Model
             %     and ignores those three (bool, default false).
             %   temperature: The divisor of the logits before sampling, positive and finite: below 1 sharpens the
             %     distribution, above 1 flattens it (float, default 1.0).
-            %   top_k: Sample only among the k largest logits, k in [0, vocabulary]; 0 keeps every token (int, default
-            %     0).
+            %   top_k: Sample only among the k largest logits and those equal to the smallest of them, k in [0,
+            %     vocabulary]; 0 keeps every token (int, default 0).
             %   top_p: Sample only among the most likely tokens whose probabilities add up to top_p (nucleus sampling),
             %     in (0, 1]; 1 keeps every token (float, default 1.0).
             %   seed: The seed of the sampling draws (with do_sample=True): each call draws afresh at the sequence

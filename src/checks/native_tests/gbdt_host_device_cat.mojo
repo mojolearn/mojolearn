@@ -80,7 +80,7 @@ sets, each bootstrap and score noise; the model text (the `ctr_table` records,
 the `split_type take_bin` nodes), the learn curve and the held-out curve.
 """
 from std.math import nan
-from std.memory import UnsafePointer
+from std.memory import Pointer
 
 from checks.native_tests.gbdt_public_fits import (
     GbdtInputs,
@@ -223,7 +223,7 @@ def test_host_text_is_device_text() raises:
     var texts_addr = Int(host_texts.unsafe_ptr())
 
     def host_fit(unit: Int) raises {imm texts_addr}:
-        var p = UnsafePointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
+        var p = Pointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
         var outcome = fit[_HostFit](_opts(unit), _inputs(_is_rmse(unit)))
         p[unit] = outcome.text.copy()
 
@@ -366,7 +366,7 @@ def test_rank_host_text_is_device_text() raises:
     var texts_addr = Int(host_texts.unsafe_ptr())
 
     def host_fit(unit: Int) raises {imm texts_addr}:
-        var p = UnsafePointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
+        var p = Pointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
         var outcome = fit[_HostFit](_rank_opts(unit), _rank_inputs(unit))
         p[unit] = outcome.text.copy()
 
@@ -555,7 +555,7 @@ def test_gaps_host_text_is_device_text() raises:
     var texts_addr = Int(host_texts.unsafe_ptr())
 
     def host_fit(unit: Int) raises {imm texts_addr}:
-        var p = UnsafePointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
+        var p = Pointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
         var outcome = fit[_HostFit](_gaps_opts(unit), _gaps_inputs(unit))
         p[unit] = outcome.text.copy()
 
@@ -762,7 +762,7 @@ def test_rest_host_text_is_device_text() raises:
     var texts_addr = Int(host_texts.unsafe_ptr())
 
     def host_fit(unit: Int) raises {imm texts_addr}:
-        var p = UnsafePointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
+        var p = Pointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
         var outcome = fit[_HostFit](_rest_opts(unit), _rest_inputs(unit))
         p[unit] = outcome.text.copy()
 
@@ -895,8 +895,8 @@ def test_rest2_host_text_is_device_text() raises:
     var tests_addr = Int(host_tests.unsafe_ptr())
 
     def host_fit(unit: Int) raises {imm texts_addr, imm tests_addr}:
-        var p = UnsafePointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
-        var q = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
+        var p = Pointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
+        var q = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
         var outcome = fit[_HostFit](_rest2_opts(unit), _rest2_inputs(unit))
         p[unit] = outcome.text.copy()
         q[unit] = outcome.test.copy()
@@ -1064,8 +1064,8 @@ def test_rest3_host_text_is_device_text() raises:
     var tests_addr = Int(host_tests.unsafe_ptr())
 
     def host_fit(unit: Int) raises {imm texts_addr, imm tests_addr}:
-        var p = UnsafePointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
-        var q = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
+        var p = Pointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
+        var q = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
         var outcome = fit[_HostFit](_rest3_opts(unit), _rest3_inputs(unit))
         p[unit] = outcome.text.copy()
         q[unit] = outcome.test.copy()
@@ -1233,9 +1233,9 @@ def test_ordered_weights_host_text_is_device_text() raises:
     var tests_addr = Int(host_tests.unsafe_ptr())
 
     def host_fit(unit: Int) raises {imm texts_addr, imm learn_addr, imm tests_addr}:
-        var p = UnsafePointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
-        var l = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=learn_addr)
-        var q = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
+        var p = Pointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
+        var l = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=learn_addr)
+        var q = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
         var outcome = fit[_HostFit](_ordw_opts(unit), _ordw_inputs(unit))
         p[unit] = outcome.text.copy()
         l[unit] = outcome.learn.copy()
@@ -1449,9 +1449,9 @@ def test_rest4pwl_host_text_is_device_text() raises:
     var tests_addr = Int(host_tests.unsafe_ptr())
 
     def host_fit(unit: Int) raises {imm texts_addr, imm learn_addr, imm tests_addr}:
-        var p = UnsafePointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
-        var l = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=learn_addr)
-        var q = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
+        var p = Pointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
+        var l = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=learn_addr)
+        var q = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
         var outcome = fit[_HostFit](_rest4pwl_opts(unit), _rest4pwl_inputs(unit))
         p[unit] = outcome.text.copy()
         l[unit] = outcome.learn.copy()
@@ -1624,9 +1624,9 @@ def test_rest4ns_host_text_is_device_text() raises:
     var tests_addr = Int(host_tests.unsafe_ptr())
 
     def host_fit(unit: Int) raises {imm texts_addr, imm learn_addr, imm tests_addr}:
-        var p = UnsafePointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
-        var l = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=learn_addr)
-        var q = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
+        var p = Pointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
+        var l = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=learn_addr)
+        var q = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
         var outcome = fit[_HostFit](_rest4ns_opts(unit), _rest4ns_inputs(unit))
         p[unit] = outcome.text.copy()
         l[unit] = outcome.learn.copy()
@@ -1825,9 +1825,9 @@ def test_rest4sym_host_text_is_device_text() raises:
     var tests_addr = Int(host_tests.unsafe_ptr())
 
     def host_fit(unit: Int) raises {imm texts_addr, imm learn_addr, imm tests_addr}:
-        var p = UnsafePointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
-        var l = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=learn_addr)
-        var q = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
+        var p = Pointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
+        var l = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=learn_addr)
+        var q = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
         var outcome = fit[_HostFit](_rest4sym_opts(unit), _rest4sym_inputs(unit))
         p[unit] = outcome.text.copy()
         l[unit] = outcome.learn.copy()
@@ -1987,9 +1987,9 @@ def test_rest4cat_host_text_is_device_text() raises:
     var tests_addr = Int(host_tests.unsafe_ptr())
 
     def host_fit(unit: Int) raises {imm texts_addr, imm learn_addr, imm tests_addr}:
-        var p = UnsafePointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
-        var l = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=learn_addr)
-        var q = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
+        var p = Pointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
+        var l = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=learn_addr)
+        var q = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
         var outcome = fit[_HostFit](_rest4cat_opts(unit), _rest4cat_inputs(unit))
         p[unit] = outcome.text.copy()
         l[unit] = outcome.learn.copy()
@@ -2148,9 +2148,9 @@ def test_rest4cat_ns_host_text_is_device_text() raises:
     var tests_addr = Int(host_tests.unsafe_ptr())
 
     def host_fit(unit: Int) raises {imm texts_addr, imm learn_addr, imm tests_addr}:
-        var p = UnsafePointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
-        var l = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=learn_addr)
-        var q = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
+        var p = Pointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
+        var l = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=learn_addr)
+        var q = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
         var outcome = fit[_HostFit](_nsc_opts(unit), _nsc_inputs(unit))
         p[unit] = outcome.text.copy()
         l[unit] = outcome.learn.copy()
@@ -2315,9 +2315,9 @@ def test_rest4tail_host_text_is_device_text() raises:
     var tests_addr = Int(host_tests.unsafe_ptr())
 
     def host_fit(unit: Int) raises {imm texts_addr, imm learn_addr, imm tests_addr}:
-        var p = UnsafePointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
-        var l = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=learn_addr)
-        var q = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
+        var p = Pointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
+        var l = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=learn_addr)
+        var q = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
         var outcome = fit[_HostFit](_rest4tail_opts(unit), _rest4tail_inputs(unit))
         p[unit] = outcome.text.copy()
         l[unit] = outcome.learn.copy()
@@ -2549,9 +2549,9 @@ def test_rest4simple_host_text_is_device_text() raises:
     var tests_addr = Int(host_tests.unsafe_ptr())
 
     def host_fit(unit: Int) raises {imm texts_addr, imm learn_addr, imm tests_addr}:
-        var p = UnsafePointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
-        var l = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=learn_addr)
-        var q = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
+        var p = Pointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
+        var l = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=learn_addr)
+        var q = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
         var outcome = fit[_HostFit](_rest4simple_opts(unit), _rest4simple_inputs(unit))
         p[unit] = outcome.text.copy()
         l[unit] = outcome.learn.copy()
@@ -2775,9 +2775,9 @@ def test_pwmc_host_text_is_device_text() raises:
     var tests_addr = Int(host_tests.unsafe_ptr())
 
     def host_fit(unit: Int) raises {imm texts_addr, imm learn_addr, imm tests_addr}:
-        var p = UnsafePointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
-        var l = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=learn_addr)
-        var q = UnsafePointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
+        var p = Pointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
+        var l = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=learn_addr)
+        var q = Pointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=tests_addr)
         var outcome = fit[_HostFit](_pwmc_opts(unit), _pwmc_inputs(unit))
         p[unit] = outcome.text.copy()
         l[unit] = outcome.learn.copy()

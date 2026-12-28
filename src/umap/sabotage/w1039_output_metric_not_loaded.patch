@@ -1,0 +1,12 @@
+diff --git a/umap/archive_member_manifold.mojo b/umap/archive_member_manifold.mojo
+--- a/umap/archive_member_manifold.mojo
++++ b/umap/archive_member_manifold.mojo
+@@ -170,7 +170,7 @@ def _load_output(members: List[NativeArchiveDecoded], components: Int, mut load:
+     the construction; an array keyword as the flat dict that names its elements ('sigma.0', 'vinv.0.1':
+     umap/manifold_schema.mojo THE FORMS). A file without the member (every euclidean model) sets nothing. Once per
+     load."""
+-    if not archive_has(members, "output_space"):
++    if not archive_has(members, "output_space") or components > 0:  # SABOTAGE w1039-umap-output-metric-not-loaded: the loaded model is euclidean
+         return
+     ref space = members[archive_exact(members, "output_space", "<f8")]
+     var count = space.layout.count

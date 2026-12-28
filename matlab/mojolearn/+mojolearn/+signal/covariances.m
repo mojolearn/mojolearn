@@ -1,9 +1,9 @@
 function varargout = covariances(varargin)
-%COVARIANCES  The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's np.cov: centred, divisor T - 1; the default), 'scm' (X X' / T, not centred), 'lwf' and 'oas' (scikit-learn's Ledoit-Wolf and OAS shrinkage of the centred epoch) or 'corr' (np.corrcoef). Returns (epochs, channels, channels). Example: covs = covariances(epochs, estimator='lwf').
+%COVARIANCES  The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's np.cov: centred, divisor T - 1; the default), 'scm' (the same with divisor T), 'lwf' and 'oas' (scikit-learn's Ledoit-Wolf and OAS shrinkage of the centred epoch), 'corr' (np.corrcoef), 'sch' (Schaefer and Strimmer's shrinkage of the correlations, divisor T - 1), 'hub', 'stu' and 'tyl' (the M-estimators of Huber, with q = 0.9, of Student's t, with 5 degrees of freedom, and of Tyler, whose trace is the number of channels: a fixed point of at most 50 steps, which ends when a step moves the matrix by at most a hundredth of its size; a warning says when the steps ran out) or 'mcd' (scikit-learn's fast_mcd over the epoch's times: the raw covariance of the times with the smallest covariance determinant; its random starts have the fixed seed 0). An M-estimator refuses an epoch whose covariance is singular. Returns (epochs, channels, channels). Example: covs = covariances(epochs, estimator='lwf').
 %   [covmats] = mojolearn.signal.covariances(X, estimator, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The epochs: (epochs, channels, times).
-%     estimator: 'cov', 'scm', 'lwf', 'oas' or 'corr' (str, default "cov").
+%     estimator: 'cov', 'scm', 'lwf', 'oas', 'corr', 'sch', 'hub', 'stu', 'tyl' or 'mcd' (str, default "cov").
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: covmats
 %     covmats: The covariance matrices, (epochs, channels, channels).

@@ -762,7 +762,7 @@ structure Params where
   localConnectivity : Arg := .unset
   /-- Distance metric of the neighbor graph. One of: "euclidean", "l2", "sqeuclidean", "cosine", "manhattan", "l1", "cityblock", "taxicab", "chebyshev", "linf", "linfinity", "infinity", "minkowski", "precomputed". Default: `"euclidean"`. -/
   metric : Arg := .unset
-  /-- Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array of shape (n_samples, n_components). Each component of an array is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0. One of: "spectral", "random", "pca", "multi_component". Default: `"spectral"`. -/
+  /-- Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array of shape (n_samples, n_components). Each component of every start is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0. A little normal noise, drawn from random_state and so the same on every run, is added before that to every start but 'random' and an array without equal rows; an array with two equal rows takes 0.001 times the mean distance of a row to its nearest other row. One of: "spectral", "random", "pca", "multi_component". Default: `"spectral"`. -/
   init : Arg := .unset
   /-- Initial learning rate of the layout. Default: `1.0`. -/
   learningRate : Arg := .unset
@@ -778,8 +778,10 @@ structure Params where
   metricKwds : Arg := .unset
   /-- Neighbors of the target graph; -1 uses `n_neighbors`. Default: `-1`. -/
   targetNNeighbors : Arg := .unset
-  /-- Metric of a supervised target: 'categorical', 'l2' or 'euclidean'. One of: "categorical", "l2", "euclidean". Default: `"categorical"`. -/
+  /-- How a supervised fit reads y. 'categorical': y holds one label per row, the label -1 marking an unlabeled row; an edge between two different labels is weakened by exp(-2.5 / (1 - target_weight)), and one with an unlabeled end by exp(-1). 'ordinal' and 'count': y holds one number per row, and an edge is weakened by exp(-2.5 d / (1 - target_weight)) with d the distance of its two numbers, on a scale where the least and the greatest value of y are 2 apart: their difference for 'ordinal', and for 'count' (whole numbers from 0 up) the sum of the Poisson log probabilities between them at the mean of y. Any other name: y is continuous, one row of numbers per sample, and a neighbor graph over y in that metric is intersected with the graph of X at target_weight: 'euclidean' ('l2'), 'manhattan' ('l1', 'cityblock', 'taxicab'), 'chebyshev' ('linf', 'linfty', 'linfinity', 'infinity'), 'minkowski', 'sqeuclidean' or 'cosine'. One of: "categorical", "l2", "euclidean", "sqeuclidean", "cosine", "manhattan", "l1", "cityblock", "taxicab", "chebyshev", "linf", "linfinity", "linfty", "infinity", "minkowski", "ordinal", "count". Default: `"categorical"`. -/
   targetMetric : Arg := .unset
+  /-- Keyword arguments of target_metric; only {'p': value} with target_metric='minkowski' (p > 0, default 2.0). Default: `none`. -/
+  targetMetricKwds : Arg := .unset
   /-- Weight of the target in the graph, in [0, 1]. Default: `0.5`. -/
   targetWeight : Arg := .unset
   /-- densMAP: with True the layout also preserves local density, by adding to the objective the correlation between the logarithms of each row's local radius in the input space and in the embedding (Narayan, Berger and Cho, 2021). The term is carried by the last dens_frac of the epochs at the weight dens_lambda; with n_epochs=None the layout runs 200 more epochs. The same seed gives the same embedding on every device. A model fitted with densmap=True does not transform new rows. Default: `false`. -/
@@ -792,8 +794,10 @@ structure Params where
   densVarShift : Arg := .unset
   /-- With True the fit also computes the local radius of every row in the input space and in the embedding, read as rad_orig_ and rad_emb_ after the fit; it can be used with densmap=False to measure the density an ordinary UMAP embedding kept. In Python fit_transform then returns the tuple (embedding, rad_orig_, rad_emb_). Default: `false`. -/
   outputDens : Arg := .unset
-  /-- Metric of the embedding space; only 'euclidean' (or 'l2'). One of: "euclidean", "l2". Default: `"euclidean"`. -/
+  /-- Metric of the embedding space, whose distance and gradient the layout and transform use. Any number of components: 'euclidean' ('l2'), 'manhattan' ('l1', 'taxicab'), 'chebyshev' ('linf', 'linfty', 'linfinity'), 'minkowski', 'seuclidean' ('standardised_euclidean'), 'wminkowski' ('weighted_minkowski'), 'mahalanobis', 'canberra', 'braycurtis', 'cosine', 'correlation', 'softmax_hellinger', 'hyperboloid', 'hellinger' (two rows whose coordinates differ in sign are at distance 0 and do not move each other) and 'symmetric_kl' (defined between rows of one sign; a layout that leaves them is refused as non-finite). A fixed number: 'haversine' (2: polar angle and azimuth in radians on the unit sphere), 'spherical_gaussian_energy' (3), 'diagonal_gaussian_energy' (4) and 'gaussian_energy' (5: a mean, two variances and an angle). The start of the layout lies in [0, 10] in each component (see init). densmap=True takes 'euclidean' only. One of: "euclidean", "l2", "manhattan", "l1", "taxicab", "chebyshev", "linfinity", "linfty", "linf", "minkowski", "seuclidean", "standardised_euclidean", "wminkowski", "weighted_minkowski", "mahalanobis", "canberra", "cosine", "correlation", "hellinger", "softmax_hellinger", "haversine", "braycurtis", "symmetric_kl", "spherical_gaussian_energy", "diagonal_gaussian_energy", "gaussian_energy", "hyperboloid". Default: `"euclidean"`. -/
   outputMetric : Arg := .unset
+  /-- Keyword arguments of output_metric: 'p' (default 2.0) for 'minkowski' and 'wminkowski', 'w' (one weight per component) for 'wminkowski', 'sigma' (one variance per component) for 'seuclidean', 'vinv' (the inverse covariance, n_components x n_components) for 'mahalanobis', 'z' (default 1e-11, added to every coordinate) for 'symmetric_kl'. The arrays may be left out with n_components=2 only, where they are ones and the identity. Default: `none`. -/
+  outputMetricKwds : Arg := .unset
   /-- 'exact' neighbor search, or 'ivf' (approximate, euclidean only). One of: "ivf", "exact". Default: `"exact"`. -/
   neighbors : Arg := .unset
   /-- Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Default: `none`. -/
@@ -805,7 +809,7 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_neighbors", p.nNeighbors), ("n_components", p.nComponents), ("min_dist", p.minDist), ("spread", p.spread), ("n_epochs", p.nEpochs), ("random_state", p.randomState), ("set_op_mix_ratio", p.setOpMixRatio), ("local_connectivity", p.localConnectivity), ("metric", p.metric), ("init", p.init), ("learning_rate", p.learningRate), ("repulsion_strength", p.repulsionStrength), ("negative_sample_rate", p.negativeSampleRate), ("a", p.a), ("b", p.b), ("metric_kwds", p.metricKwds), ("target_n_neighbors", p.targetNNeighbors), ("target_metric", p.targetMetric), ("target_weight", p.targetWeight), ("densmap", p.densmap), ("dens_lambda", p.densLambda), ("dens_frac", p.densFrac), ("dens_var_shift", p.densVarShift), ("output_dens", p.outputDens), ("output_metric", p.outputMetric), ("neighbors", p.neighbors), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
+  #[("n_neighbors", p.nNeighbors), ("n_components", p.nComponents), ("min_dist", p.minDist), ("spread", p.spread), ("n_epochs", p.nEpochs), ("random_state", p.randomState), ("set_op_mix_ratio", p.setOpMixRatio), ("local_connectivity", p.localConnectivity), ("metric", p.metric), ("init", p.init), ("learning_rate", p.learningRate), ("repulsion_strength", p.repulsionStrength), ("negative_sample_rate", p.negativeSampleRate), ("a", p.a), ("b", p.b), ("metric_kwds", p.metricKwds), ("target_n_neighbors", p.targetNNeighbors), ("target_metric", p.targetMetric), ("target_metric_kwds", p.targetMetricKwds), ("target_weight", p.targetWeight), ("densmap", p.densmap), ("dens_lambda", p.densLambda), ("dens_frac", p.densFrac), ("dens_var_shift", p.densVarShift), ("output_dens", p.outputDens), ("output_metric", p.outputMetric), ("output_metric_kwds", p.outputMetricKwds), ("neighbors", p.neighbors), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new UMAP "UMAP"
 
@@ -1480,19 +1484,19 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new GEE "GEE"
 
-/-- Fit the generalized estimating equations on the data given to the constructor (endog, exog, groups and the optional time, offset and exposure): iterate up to `maxiter` times, updating the working correlation and the coefficients, until the norm of the estimating function is below `ctol`. Returns the fitted model, whose params, bse, cov_params and the other results are then available. Keywords: `maxiter` (default 60): Most iterations; each updates the working correlation's parameter, then takes one Gauss-Newton step; `ctol` (default 1e-06): The fit stops when the norm of the estimating function falls below ctol; `start_params` (default null): Starting coefficients, shape (n_params,); None starts from zeros; `params_niter` (default 1): Must be 1; `first_dep_update` (default 0): Must be 0: the working correlation is updated from the first iteration; `cov_type` (default "robust"): The covariance behind bse: 'robust' (sandwich) or 'naive'; `ddof_scale` (default null): Degrees of freedom removed in the scale and correlation estimates; None is the number of coefficients; `scaling_factor` (default 1.0): Multiplies both covariances; `scale` (default null): The scale of the naive covariance: None estimates it for the Gaussian family and takes 1 for the binomial and Poisson families, 'X2' estimates it from Pearson's chi-squared for every family, a number is used as given. -/
+/-- Fit the generalized estimating equations on the data given to the constructor (endog, exog, groups and the optional time, offset and exposure): iterate up to `maxiter` times, updating the working correlation and the coefficients, until the norm of the estimating function is below `ctol`. Returns the fitted model, whose params, bse, cov_params and the other results are then available. Keywords: `maxiter` (default 60): Most iterations; each updates the working correlation's parameter, then takes one Gauss-Newton step; `ctol` (default 1e-06): The fit stops when the norm of the estimating function falls below ctol; `start_params` (default null): Starting coefficients, shape (n_params,). None starts the Gaussian family at zero, whose first step is the least-squares fit, and the binomial and Poisson families at one weighted least-squares step from the responses (statsmodels starts at its GLM fit; the estimate is the same); `params_niter` (default 1): How many steps of the coefficients are taken for each update of the working correlation; `first_dep_update` (default 0): The iteration, counted from 0, after which the working correlation is first updated; it is 0 until then. A fit does not count as converged before the first update; `cov_type` (default "robust"): The covariance behind bse: 'robust' (sandwich) or 'naive'; `ddof_scale` (default null): Degrees of freedom removed in the scale and correlation estimates; None is the number of coefficients; `scaling_factor` (default 1.0): Multiplies both covariances; `scale` (default null): The scale of the naive covariance: None estimates it for the Gaussian family and takes 1 for the binomial and Poisson families, 'X2' estimates it from Pearson's chi-squared for every family, a number is used as given. -/
 def fit (m : GEE) (maxiter : Arg := .unset) (ctol : Arg := .unset) (startParams : Arg := .unset) (paramsNiter : Arg := .unset) (firstDepUpdate : Arg := .unset) (covType : Arg := .unset) (ddofScale : Arg := .unset) (scalingFactor : Arg := .unset) (scale : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 787 "fit" Option.none Option.none Option.none (Runtime.given #[("maxiter", maxiter), ("ctol", ctol), ("start_params", startParams), ("params_niter", paramsNiter), ("first_dep_update", firstDepUpdate), ("cov_type", covType), ("ddof_scale", ddofScale), ("scaling_factor", scalingFactor), ("scale", scale)] kwargs)
 
-/-- Confidence intervals of the fitted fixed-effect coefficients at level 1 - `alpha`: a float64 array of shape (n_params, 2), lower and upper bound per coefficient, params - /+ z * bse with z the normal quantile. Raises NotFittedError before fit. Keywords: `alpha` (default 0.05): The intervals cover each coefficient with level 1 - alpha. Outputs: `conf_int`: Lower and upper bounds, params - /+ z * bse with the normal quantile z. -/
-def confInt (m : GEE) (alpha : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 788 "conf_int" Option.none Option.none Option.none (Runtime.given #[("alpha", alpha)] kwargs)
+/-- Confidence intervals of the fitted fixed-effect coefficients at level 1 - `alpha`: a float64 array of shape (n_params, 2), lower and upper bound per coefficient, params - /+ z * bse with z the normal quantile. Raises NotFittedError before fit. Keywords: `alpha` (default 0.05): The intervals cover each coefficient with level 1 - alpha; `cov_type` (default null): The covariance whose standard errors the intervals take: 'robust' or 'naive'. None takes the one fit was asked for. Outputs: `conf_int`: Lower and upper bounds, params - /+ z times the standard error, with the normal quantile z. -/
+def confInt (m : GEE) (alpha : Arg := .unset) (covType : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 788 "conf_int" Option.none Option.none Option.none (Runtime.given #[("alpha", alpha), ("cov_type", covType)] kwargs)
 
 /-- The estimated covariance matrix of the fitted fixed-effect coefficients, a float64 array of shape (n_params, n_params), in the column order of exog; its diagonal is bse squared. Raises NotFittedError before fit. Outputs: `cov_params`: The covariance matrix of the coefficients. -/
 def covParams (m : GEE) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 789 "cov_params" Option.none Option.none Option.none kwargs
 
-/-- The score test of the model's constraint against the unconstrained model: a float64 array of three numbers, the statistic, its degrees of freedom (the number of constraints) and its chi-squared p-value. Raises NotFittedError before fit, and ValueError for a model without a constraint. Outputs: `score_test`: The statistic, the degrees of freedom and the p-value. -/
+/-- The score test of the model's constraint against the unconstrained model: a dict with 'statistic', 'df' (its degrees of freedom, the number of constraints) and 'p_value' (its chi-squared p-value). Raises NotFittedError before fit, and ValueError for a model without a constraint. Outputs: `statistic`: The score statistic; `df`: Its degrees of freedom; `p_value`: The chi-squared p-value. -/
 def scoreTest (m : GEE) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 790 "score_test" Option.none Option.none Option.none kwargs
 
@@ -1917,11 +1921,13 @@ mojolearn_model Independence
 namespace Independence
 
 /-- The parameters of `Independence` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params
+structure Params where
+  /-- How a working correlation that is not positive definite would be repaired, 'clipped' or 'nearest'. The identity matrix never needs it, so both give the same fit. One of: "clipped", "nearest". Default: `"clipped"`. -/
+  covNearestMethod : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (_ : Params) : Array (String × Arg) :=
-  #[]
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("cov_nearest_method", p.covNearestMethod)]
 
 mojolearn_new Independence "Independence"
 
@@ -1958,12 +1964,14 @@ namespace Autoregressive
 
 /-- The parameters of `Autoregressive` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- Must be True: the moment estimator of the autoregressive parameter. Default: `true`. -/
+  /-- A Python callable is not supported; anything but None raises TypeError. Default: `none`. -/
+  distFunc : Arg := .unset
+  /-- Must be True: the moment estimator of the autoregressive parameter from neighbouring rows. False, the least-squares estimate over every pair, is refused by the model that is given it, and so is None, which statsmodels reads as False and has for its default. Default: `true`. -/
   grid : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("grid", p.grid)]
+  #[("dist_func", p.distFunc), ("grid", p.grid)]
 
 mojolearn_new Autoregressive "Autoregressive"
 

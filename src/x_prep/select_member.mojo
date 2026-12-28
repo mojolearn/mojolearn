@@ -370,7 +370,7 @@ def _kbest_given(call: _Call, n: Int, d: Int) raises -> Int:
     var given = _BuiltP(unsafe_from_address=call[].block)
     if ((call[].flags & SELECT_SCORES_IN_ARENA) == 0 or call[].block == 0 or given[].n != n or given[].d != d
             or given[].classes != call[].classes):
-        raise Error("member ABI: SELECT_PROGRAM_GIVEN takes call.block as this call's select_kbest_build "
+        raise Error("mojolearn: internal error (please report it): SELECT_PROGRAM_GIVEN takes call.block as this call's select_kbest_build "
                     + "(SELECT_SCORES_IN_ARENA, the same rows, columns and class count)")
     return call[].block
 
@@ -381,7 +381,7 @@ def _kbest_counts_into(mut prog: EncProgram, counts: List[Int]) raises:
     information program on a fresh program: `cat_i2f_stage` puts no parameter list before it), with the same
     rounding (Int -> Float64 -> Float32), so the program is word for word the one built with these counts."""
     if len(prog.consts_f) == 0 or len(prog.consts_f[0]) != max(len(counts), 1):
-        raise Error("member ABI: SELECT_PROGRAM_GIVEN: the given program's class count words do not match")
+        raise Error("mojolearn: internal error (please report it): SELECT_PROGRAM_GIVEN: the given program's class count words do not match")
     for c in range(len(counts)):  # driver-loop: over the classes (a few)
         prog.consts_f[0][c] = Float32(Float64(counts[c]))
 
@@ -530,7 +530,7 @@ def _rows_only(call: _Call, estimator: String) raises:
     var index = call[].row_index
     if index.rows > 0 and not ((index.dtype == MEMBER_I32 or index.dtype == MEMBER_I64) and index.cols == 1
                                and index.dense_host(index.dtype)):
-        raise Error("member ABI: a " + estimator + " member reads a dense host int32 / int64 row index vector")
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member reads a dense host int32 / int64 row index vector")
 
 
 def _fold_y(call: _Call, n: Int) raises -> List[Int32]:
@@ -692,7 +692,7 @@ def _fit_kbest(slot: _Slot, call: _Call) raises:
         y_at = Int(fold_y.unsafe_ptr())
     var scoped = _gathers(call[].route.flags)
     if classif and call[].classes < 1:
-        raise Error("member ABI: a " + estimator + " member with a classification score needs call.classes")
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member with a classification score needs call.classes")
     var k = _k_of(slot[].words)
     var keep_all = slot[].words[5] != 0.0
     var mode = _mode(slot[].words)
@@ -703,7 +703,7 @@ def _fit_kbest(slot: _Slot, call: _Call) raises:
     # (lane w550-a2: only the top-k rule has a k range; the other modes' parameters are their schema rows' ranges)
     var k_ok = mode != SELECT_MODE_K_BEST or keep_all or (0 <= k and k <= d)
     if (call[].flags & SELECT_SCORES_IN_ARENA) != 0 and call[].fit_output != 0:
-        raise Error("member ABI: SELECT_SCORES_IN_ARENA takes call.dst as the scoring arena (no fit_output)")
+        raise Error("mojolearn: internal error (please report it): SELECT_SCORES_IN_ARENA takes call.dst as the scoring arena (no fit_output)")
     if score == SELECT_SCORE_MI_CLASSIF or score == SELECT_SCORE_MI_REGRESSION:
         _fit_kbest_mi(slot, call, n, d, k, keep_all, k_ok, y_at, scoped)
         _ = len(fold_y)  # the fold's target words live past the runs
@@ -832,7 +832,7 @@ def _fit_kbest_mi(slot: _Slot, call: _Call, n: Int, d: Int, k: Int, keep_all: Bo
     # The public function (lane L6g): its words carry n_neighbors and one discrete word per column of X.
     var mi_words = len(slot[].words) > SELECT_MI_FUNCTION_HEAD
     if mi_words and len(slot[].words) != SELECT_MI_FUNCTION_HEAD + d:
-        raise Error("member ABI: a mutual_info member takes one discrete word per column of X")
+        raise Error("mojolearn: internal error (please report it): a mutual_info member takes one discrete word per column of X")
     var discrete = 0
     if mi_words:
         for j in range(d):  # driver-loop: over the column kinds (feature count)
@@ -1046,7 +1046,7 @@ def _transform_select(slot: _Slot, call: _Call) raises:
         # gather read outside X's row otherwise), a read of k metadata words beside the n x k gather.
         var view = call[].column_index
         if not view.dense_host(MEMBER_F32):
-            raise Error("member ABI: SELECT_COLUMNS_GIVEN reads the kept columns as dense host float32 index words")
+            raise Error("mojolearn: internal error (please report it): SELECT_COLUMNS_GIVEN reads the kept columns as dense host float32 index words")
         k = view.rows * view.cols
         columns_at = view.data
         var words = _F32P(unsafe_from_address=columns_at)
@@ -1172,11 +1172,11 @@ def _export(slot: _Slot, call: _Call) raises:
                        and (block == SELECT_BLOCK_VARIANCES or block == SELECT_BLOCK_SUPPORT
                             or block == SELECT_BLOCK_PVALUES))
         if not refused:
-            raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+            raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var count = 4 if select_kind_univariate(slot[].kind()) else 3  # lane w550-a2: every univariate kind has p-values
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("member ABI: a " + _name(slot) + " member has no fitted block index " + String(block))
+            raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else SELECT_BLOCK_VARIANCES + block - 1
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
@@ -1197,7 +1197,7 @@ def _export(slot: _Slot, call: _Call) raises:
             return
         call[].dst.steps = -1  # Both support and indices are vectors in a member-ranked result.
     else:
-        raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
@@ -1210,7 +1210,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].clear()
     if block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
-            raise Error("member ABI: the " + estimator + " scalars block is one host float64 word")
+            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is one host float64 word")
         slot[].scalars = [MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)[]]
     elif (block == SELECT_BLOCK_VARIANCES or block == SELECT_BLOCK_SUPPORT
             or (block == SELECT_BLOCK_PVALUES and select_kind_univariate(slot[].kind()))):
@@ -1226,15 +1226,15 @@ def _import(slot: _Slot, call: _Call) raises:
         else:
             slot[].pvalues = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != 1:
-        raise Error("member ABI: a fitted " + estimator + " state needs its scalars block")
+        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its scalars block")
     var d = Int(slot[].scalars[0])
     if (d < 1 or len(slot[].support) != d or (len(slot[].variances) != 0 and len(slot[].variances) != d)
             or (len(slot[].pvalues) != 0 and len(slot[].pvalues) != d)):
-        raise Error("member ABI: a fitted " + estimator + " state needs its support mask, one word per feature")
+        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its support mask, one word per feature")
     slot[].features = d
     _keep_columns(slot)
     # (a univariate selector may keep no column: SelectKBest(k=0), SelectPercentile(percentile=0), an alpha no p-value
@@ -1298,7 +1298,7 @@ def _outputs(call: _Call) raises:
                     + "its fit")
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet (its output width is known after its fit)")
     # lane w520-s5: inverse_transform answers the fitted width (SelectorMixin.inverse_transform)
     call[].out_cols = slot[].features if call[].flags == MEMBER_OP_INVERSE_TRANSFORM else len(slot[].columns)
     if call[].out_cols == 0:
@@ -1337,27 +1337,27 @@ def _select_member(operation: Int, address: Int) raises -> Int:
         return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
-            raise Error("member ABI: a Select member takes its parameter words")
+            raise Error("mojolearn: internal error (please report it): a Select member takes its parameter words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if source[unsafe_offset=0] == Float64(SELECT_KIND_VARIANCE):
             if call[].param_count != SELECT_VARIANCE_PARAM_COUNT:
-                raise Error("member ABI: a VarianceThreshold member takes four parameters")
+                raise Error("mojolearn: internal error (please report it): a VarianceThreshold member takes four parameters")
         elif source[unsafe_offset=0] == Float64(SELECT_KIND_KBEST):
             if (call[].param_count != SELECT_KBEST_PARAM_COUNT and call[].param_count != SELECT_KBEST_SCORE_COUNT
                     and not (call[].param_count > SELECT_MI_FUNCTION_HEAD
                              and (source[unsafe_offset=1] == Float64(SELECT_SCORE_MI_CLASSIF)
                                   or source[unsafe_offset=1] == Float64(SELECT_SCORE_MI_REGRESSION)))):
-                raise Error("member ABI: a SelectKBest member takes seven parameters (nine: a score function's; "
+                raise Error("mojolearn: internal error (please report it): a SelectKBest member takes seven parameters (nine: a score function's; "
                             + "thirteen and a word per column: mutual_info's)")
             if source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > 5.0:
-                raise Error("member ABI: unknown SelectKBest score_func code")
+                raise Error("mojolearn: internal error (please report it): unknown SelectKBest score_func code")
         elif select_kind_univariate(Int(source[unsafe_offset=0])) and source[unsafe_offset=0] == Float64(Int(source[unsafe_offset=0])):
             # lane w550-a2: SelectPercentile, SelectFpr, SelectFdr, SelectFwe, GenericUnivariateSelect (module note)
             var kind = Int(source[unsafe_offset=0])
             if call[].param_count != SELECT_UNIVARIATE_PARAM_COUNT:
-                raise Error("member ABI: a " + _kind_name(kind) + " member takes nine parameters")
+                raise Error("mojolearn: internal error (please report it): a " + _kind_name(kind) + " member takes nine parameters")
             if source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > 5.0:
-                raise Error("member ABI: unknown " + _kind_name(kind) + " score_func code")
+                raise Error("mojolearn: internal error (please report it): unknown " + _kind_name(kind) + " score_func code")
             var mode = source[unsafe_offset=_W_MODE]
             var fixed = -1.0
             if kind == SELECT_KIND_PERCENTILE:
@@ -1370,9 +1370,9 @@ def _select_member(operation: Int, address: Int) raises -> Int:
                 fixed = Float64(SELECT_MODE_FWE)
             if mode != Float64(Int(mode)) or mode < 0.0 or mode > Float64(SELECT_MODE_FWE) or (fixed >= 0.0
                                                                                               and mode != fixed):
-                raise Error("member ABI: a " + _kind_name(kind) + " member's mode word is not its rule")
+                raise Error("mojolearn: internal error (please report it): a " + _kind_name(kind) + " member's mode word is not its rule")
         else:
-            raise Error("member ABI: unknown or unpublished Select member kind")
+            raise Error("mojolearn: internal error (please report it): unknown or unpublished Select member kind")
         var words = List[Float64](length=call[].param_count, fill=0.0)
         for index in range(call[].param_count):  # driver-loop: the parameter words
             words[index] = source[unsafe_offset=index]

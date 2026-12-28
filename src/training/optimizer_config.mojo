@@ -71,38 +71,36 @@ def optimizer_profile_available(available: Bool, profile: String) raises:
 def optimizer_keyword_refusal(key: String, where: String) raises:
     """The fixed public keyword policy, independent of Python module dictionaries."""
     if key == "dropout":
-        raise Error("NotImplementedError: mojolearn." + where + ": " + "dropout is not an OPTIMIZER option. It is an op on this surface: `Generator(seed).dropout(x, p)` draws its mask from the position-keyed Philox stream (a pure function of seed, stream id and element index, never of the launch geometry) and `Generator.dropout_backward(dy, key)` replays it. Stochastic depth and any other sampling stay uncovered.")
+        raise Error("NotImplementedError: mojolearn." + where + ": " + "dropout is not an optimizer option. Use `Generator(seed).dropout(x, p)`, and `Generator.dropout_backward(dy, key)` for its gradient.")
     if key == "distributed" or key == "world_size" or key == "rank":
         raise Error("NotImplementedError: mojolearn." + where + ": " + "distributed training is not an optimizer option: average the replicas' gradients with step_all_reduce(replica_grads, world_size=...), after join(address, ranks, world_size) when the replicas run in several processes")
     if key == "amsgrad":
-        raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "the profile EXCLUDES amsgrad and the exclusion is load bearing: `max(v_max, v)` would create the profile's first -0.0 vs +0.0 selection hazard, where the order of a compare decides which of two equal-comparing values survives. Leave amsgrad=False")
+        raise Error("TypeError: mojolearn." + where + ": " + key + "= is not supported. Leave amsgrad=False")
     if key == "foreach":
-        raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "an EXECUTION knob. Adam here is ONE launch over the whole flat buffer and SGD is one launch per tensor, because SGD carries a per-tensor flag; the choice is the profile's and not the caller's")
+        raise Error("TypeError: mojolearn." + where + ": " + key + "= is not supported: it chooses how PyTorch runs the call, not its result. Leave foreach unset")
     if key == "fused":
-        raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "an EXECUTION knob, and in torch it is a different arithmetic as well")
+        raise Error("TypeError: mojolearn." + where + ": " + key + "= is not supported: it chooses how PyTorch runs the step. Leave fused unset")
     if key == "capturable":
-        raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "CUDA-graph capture; nothing on this surface captures, and the step synchronizes before it returns")
+        raise Error("TypeError: mojolearn." + where + ": " + key + "= is not supported: it is for PyTorch's CUDA graph capture. Leave capturable unset")
     if key == "differentiable":
-        raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "there is no autograd in this library, which is also why `step` takes the gradients as an argument")
+        raise Error("TypeError: mojolearn." + where + ": " + key + "= is not supported: a step is not differentiated. Leave differentiable unset")
     if key == "params_groups" or key == "param_groups":
         # lane nn-blocks-pg (2026-11-25): parameter groups are supported, spelled as torch.optim spells them
         raise Error("TypeError: mojolearn." + where + ": " + key + "= is not a keyword: pass the parameter groups as "
             + "`params`, a list of dicts with 'params' and per-group options, as torch.optim takes them")
     if key == "weight":
-        raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "a per-class weight vector is not taken here: a weighted mean's denominator is a sum of floats, where the unweighted count is an exact integer. Leave weight unset")
+        raise Error("TypeError: mojolearn." + where + ": " + key + "= is not supported here: this call takes no per-class weights. Leave weight unset")
     if key == "size_average":
-        raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "torch's own deprecated alias for `reduction`. Refused rather than translated, because translating it silently reproduces the ambiguity torch deprecated it for")
+        raise Error("TypeError: mojolearn." + where + ": " + key + "= is not supported: PyTorch deprecated it in favor of `reduction`. Pass reduction='mean' or reduction='sum'")
     if key == "reduce":
-        raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "torch's own deprecated alias for `reduction`; see `size_average`")
+        raise Error("TypeError: mojolearn." + where + ": " + key + "= is not supported: PyTorch deprecated it in favor of `reduction`. Pass reduction='none' for one loss per row")
     # `device=` is a public keyword of SGD, Adam, AdamW, clip_grad_norm_ and
     # cross_entropy (lane vdf-seq / vdf-linalg, 2026-11-24): it never reaches
     # the keyword dictionary, so its refusal by name is deleted.
     if key == "dtype":
-        raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "float32 only. MIXED PRECISION IS NOT COVERED and a non-float32 array is refused by name rather than cast")
-    raise Error("TypeError: mojolearn." + where + ": unexpected keyword " + key + "=. This surface takes only "
-        + "its documented parameters; an unknown keyword is refused rather than "
-        + "ignored, because a keyword that is accepted and does nothing is a caller who believes "
-        + "something about their run that is not true")
+        raise Error("TypeError: mojolearn." + where + ": " + key + "= is not supported: parameters, gradients and state are float32")
+    raise Error("TypeError: mojolearn." + where + ": unexpected keyword " + key + "=. Only the documented "
+        + "parameters are taken")
 
 
 def optimizer_beta_shape(rank: Int, count: Int) raises:
