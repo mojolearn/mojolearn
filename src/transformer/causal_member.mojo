@@ -117,6 +117,7 @@ from transformer.causal_lm_core import (
 )
 # lane nn-gaps2 (checks-c row 449): a decode state's layer counters and arithmetic profile, read and set
 from transformer.causal_lm_core import causal_state_layer_counters, causal_state_layer_profile, causal_state_layer_set
+from transformer.generation_policy_impl import GenerationSamplingScratch, generation_warp_rows
 from transformer.hf_tokenizer_core import (
     HfTokenizer, hf_tok_release, hf_tok_from_pretrained, hf_tok_encode, hf_tok_decode, hf_tok_decode_bytes,
     hf_tok_pretokenize, hf_tok_fingerprint, HfTokSettings, hf_tok_from_tokens, hf_tok_merge_pairs,
@@ -1793,10 +1794,7 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
                 + "output_scores=True for the per-step logits")
         if v.given(12):
             _ = v.boolean(12, "TypeError: generation: return_dict_in_generate must be a bool")
-        if want_scores and not o.greedy and not (o.temperature == 1.0 and o.top_k == 0 and o.top_p == 1.0):
-            raise Error("NotImplementedError: generation: output_scores with temperature, top_k or top_p warping is "
-                + "not served (the warped scores are never formed); ask output_logits=True for the logits each step "
-                + "reads")
+        var warped = want_scores and not o.greedy and not (o.temperature == 1.0 and o.top_k == 0 and o.top_p == 1.0)
         if want_scores or want_logits:
             var wrote = 0
             var sequences = causal_core_generate(m[], ids^, b, l, maximum, o, wrote)
@@ -1805,9 +1803,16 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             var steps = lm_causal_step_logits(m[], sequences, b, l, wrote)
             var nbytes = 4 * wrote * b * m[].v
             if want_scores:
-                # without a warper, Hugging Face's processed scores are the logits themselves
+                # without a warper, Hugging Face's processed scores are the logits themselves; with one (lane w1047) the
+                # scores the sampler drew from
                 var s_shape: List[Int] = [wrote, b, m[].v]
-                v.put(_words_field(String("scores"), MEMBER_F32, s_shape^, Int(steps.unsafe_ptr()), nbytes))
+                if warped and wrote > 0 and b > 0:
+                    var workspace = GenerationSamplingScratch()
+                    var scores = generation_warp_rows(steps, wrote, b, m[].v, Float32(o.temperature), o.top_k, o.top_p, workspace)
+                    v.put(_words_field(String("scores"), MEMBER_F32, s_shape^, Int(scores.unsafe_ptr()), nbytes))
+                    _ = len(scores)
+                else:
+                    v.put(_words_field(String("scores"), MEMBER_F32, s_shape^, Int(steps.unsafe_ptr()), nbytes))
             if want_logits:
                 var l_shape: List[Int] = [wrote, b, m[].v]
                 v.put(_words_field(String("logits"), MEMBER_F32, l_shape^, Int(steps.unsafe_ptr()), nbytes))

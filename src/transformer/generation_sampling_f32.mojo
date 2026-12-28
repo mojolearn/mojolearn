@@ -574,6 +574,11 @@ def sampling_row_result(work: FP, b: Int, v: Int, r: Int) -> Tuple[Int, Int]:
     return (_ldi(work, sampling_row_word(b, v, r, SAMPLE_RW_TOKEN)), -1)
 
 
+def sampling_row_kept(work: FP, b: Int, v: Int, r: Int) -> Int:
+    """How many of row r's ranks the last sampled pick could draw from: those top_k and top_p left."""
+    return _ldi(work, sampling_row_word(b, v, r, SAMPLE_RW_COUNT))
+
+
 # ---------------------------------------------------------------- greedy: the lowest-index maximum
 # The greedy pick of a row is the lowest id among the largest logits by `_sampling_key` (raw bits; -0.0 and +0.0
 # one key), and any non-finite logit refuses the row with its lowest non-finite id. Lane g of row r reads ids g,

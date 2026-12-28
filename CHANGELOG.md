@@ -2468,7 +2468,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Registration history.** `medimg.register_rigid` and `register_affine` take `return_history=True` and then also
   return `metric_history`, the metric of every step.
 - **Generation scores.** `CausalLM.generate` takes Hugging Face's `output_scores`, `output_logits` and
-  `return_dict_in_generate`, and then also returns each generated token's `scores` and `logits`.
+  `return_dict_in_generate`, and then also returns each generated token's `scores` and `logits`. The scores of a
+  sampled call are those the token was drawn from, after the temperature, top-k and top-p.
 - **Out-of-bag score of the random survival forest.** `RandomSurvivalForest(oob_score=True)` sets scikit-survival's
   `oob_prediction_` (each sample's risk score averaged over the trees that left it out of their bootstrap sample) and
   `oob_score_` (their concordance index with the training data). The bootstrap samples are drawn again from the

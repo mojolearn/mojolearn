@@ -1,0 +1,12 @@
+diff --git a/transformer/generation_policy_impl.mojo b/transformer/generation_policy_impl.mojo
+--- a/transformer/generation_policy_impl.mojo
++++ b/transformer/generation_policy_impl.mojo
+@@ -94,7 +94,7 @@
+         var work = FP(unsafe_from_address=Int(workspace.work.unsafe_ptr()))
+
+         def _keep(r: Int) {imm row, imm kept, imm ids, imm work, imm b, imm v, imm lp, imm temperature}:
+-            var count = sampling_row_kept(work, b, v, r)
++            var count = max(v, sampling_row_kept(work, b, v, r))  # SABOTAGE w1047-scores-all-kept: every token keeps its score, both columns
+             for i in range(count):
+                 var token = sampling_rank_id(ids, r, i, lp)
+                 kept[unsafe_offset=r * v + token] = _ftz_always(portable_divf(row[unsafe_offset=r * v + token], temperature))
