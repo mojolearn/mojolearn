@@ -1,12 +1,12 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -8698,7 +8698,7 @@
+@@ -8699,7 +8699,7 @@
      plan.y_cols = outputs
      plan.weights = call[].weights.data if call[].weights.given() else 0
      plan.weighs = plan.weights != 0 and not slot[].unscored
 -    plan.step_weights = slot[].step_weights.copy()  # (none, two empty lists, for a fit given none)
 +    plan.step_weights = MetaStepWeights()  # SABOTAGE w1069-search-keywords-dropped: a search hands its candidates' steps no keyword
-     # lane w1069: GridSearchCV.fit(X, y, keyword=..) of the estimator it searches: every fold's fit and the refit take it
-     var handed_options = plan.step_weights.take_options()
-     if len(handed_options) > 0:
+     # lane w1069: GridSearchCV.fit(X, y, keyword=..) of the estimator it searches: every fold's fit and the refit take it. A
+     # search of a search tells it the keywords as they are (`meta_steps_put`): they are its own candidates' fits'
+     if plan.step_weights.count() > 0:

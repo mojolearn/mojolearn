@@ -519,6 +519,7 @@ from core.meta_words import (  # lane w973: the label -1 as "no label" (`_chain_
     meta_held_tell, meta_kept_place,  # audit w974a: the classes of one fit among its admission's
     meta_labels_read,  # audit w1055a: an estimator that reads which labels its codes are
 )
+from core.member_fit_handed import MemberFitViews  # what a search's own fit was given for its candidates' (`_fit_search_body`)
 from core.label_values import label_values_count, label_values_pick, label_values_texts
 from core.member_label_texts import member_label_reads, LABEL_READS_NONE
 from model_selection.msel_search_run import msel_keeps_classes, msel_fold_classes  # `_unit_keeps_classes`, `_cal_tells`
@@ -8699,16 +8700,24 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     plan.weights = call[].weights.data if call[].weights.given() else 0
     plan.weighs = plan.weights != 0 and not slot[].unscored
     plan.step_weights = slot[].step_weights.copy()  # (none, two empty lists, for a fit given none)
-    # lane w1069: GridSearchCV.fit(X, y, keyword=..) of the estimator it searches: every fold's fit and the refit take it
-    var handed_options = plan.step_weights.take_options()
-    if len(handed_options) > 0:
-        var wide = 0  # (a seed's word stands among the option words of a plan that carries none: core/seed_fit_words.mojo)
-        for s in range(len(slot[].seeded)):  # small-loop(the fits' seeds: none for a fit given no stream)
-            wide = max(wide, len(slot[].seeded[s].fit_full))
-        for c in range(len(plan.plans)):  # small-loop(the candidates of such a fit)
-            while len(plan.plans[c].fit_options) < wide:  # small-loop(the option words)
-                plan.plans[c].fit_options.append(0.0)
-            _option_words_over(plan.plans[c], handed_options)
+    # lane w1069: GridSearchCV.fit(X, y, keyword=..) of the estimator it searches: every fold's fit and the refit take it. A
+    # search of a search tells it the keywords as they are (`meta_steps_put`): they are its own candidates' fits'
+    if plan.step_weights.count() > 0:
+        var viewed = plan.step_weights.views()
+        if viewed > 0:
+            plan.views = MemberFitViews(call[], viewed == 2)  # (audit w1069a: the held-out rows, group ids and pairs)
+        if not meta_searches(plan.plans[0]):
+            _ = plan.step_weights.take_own(STEP_TAKES_VIEWS)
+            plan.arrays = plan.step_weights.take_own(STEP_TAKES_ARRAY)
+            var handed_options = plan.step_weights.take_own(STEP_TAKES_OPTIONS)
+            var wide = 0  # (a seed's word stands among the option words of a plan that carries none: core/seed_fit_words.mojo)
+            for s in range(len(slot[].seeded)):  # small-loop(the fits' seeds: none for a fit given no stream)
+                wide = max(wide, len(slot[].seeded[s].fit_full))
+            for o in range(len(handed_options)):  # small-loop(the option words given: one list, or none)
+                for c in range(len(plan.plans)):  # small-loop(the candidates of such a fit)
+                    while len(plan.plans[c].fit_options) < wide:  # small-loop(the option words)
+                        plan.plans[c].fit_options.append(0.0)
+                    _option_words_over(plan.plans[c], handed_options[o])
     # THE SEQUENCES (lane w3f5-c): X's steps go on to every candidate's
     # views; the kind has MEMBER_CAN_STEPS only when every candidate does
     # (`_kind_mask`), so a caller hands steps > 1 to such a search only.
@@ -11383,7 +11392,8 @@ def _pipe_step_weights(slot: _SlotPtr, rows: Int, mut made: PipeFit) raises:
                 var step = slot[].pipe_nodes.chain.steps[i].step
                 if takes == STEP_TAKES_VIEWS and slot[].step_weights.paths[j][0] == step:
                     made.views_at = i  # (its fit's, or that of the Pipeline there, which hands it on)
-                elif takes == STEP_TAKES_ARRAY and slot[].step_weights.at_step(j, step):
+                elif (takes == STEP_TAKES_ARRAY and slot[].step_weights.at_step(j, step)
+                      and not meta_searches(slot[].plans[slot[].pipe_nodes.chain.steps[i].plan])):
                     made.step_arrays[i].append(slot[].step_weights.words[j].copy())
         if takes != STEP_TAKES_WEIGHTS:
             continue
@@ -11469,9 +11479,12 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
             meta_held_tell(seeded[slot[].pipe_nodes.chain.steps[slot[].pipe_nodes.chain.last()].plan],
                            slot[].held_told[0], slot[].held_told[1], places)
         for i in range(len(slot[].pipe_nodes.chain.steps) if stepped else 0):  # small-loop(the steps of such a fit)
-            var below = slot[].step_weights.below(slot[].pipe_nodes.chain.steps[i].step)
+            var searches = meta_searches(seeded[slot[].pipe_nodes.chain.steps[i].plan])
+            var below = slot[].step_weights.below(slot[].pipe_nodes.chain.steps[i].step, searches)
             if below.count() > 0:
-                meta_steps_tell(seeded[slot[].pipe_nodes.chain.steps[i].plan], below, List[Int32]())
+                meta_steps_tell(seeded[slot[].pipe_nodes.chain.steps[i].plan], below)
+            if searches:
+                continue  # (every keyword but its row weights is its candidates' fits': told just now)
             for j in range(slot[].step_weights.count()):  # small-loop(the keywords)
                 if (slot[].step_weights.takes[j] == STEP_TAKES_OPTIONS
                         and slot[].step_weights.at_step(j, slot[].pipe_nodes.chain.steps[i].step)):
