@@ -1,0 +1,36 @@
+diff --git a/metricsfn/member_score.mojo b/metricsfn/member_score.mojo
+--- a/metricsfn/member_score.mojo
++++ b/metricsfn/member_score.mojo
+@@ -233,7 +233,7 @@
+         if residual - residual != 0.0 or total - total != 0.0:
+             finite = False
+         if total != 0.0:
+-            values[unsafe_offset=j] = 1.0 - residual / total
++            values[unsafe_offset=j] = 1.0 - 0.5 * residual / total  # SABOTAGE w985-r2-half-residual: half the residual sum, every column
+         else:
+             values[unsafe_offset=j] = 1.0 if residual == 0.0 else 0.0
+     _ = len(parts)  # read through `part` and `mean` above
+diff --git a/glm/linear_score_run.mojo b/glm/linear_score_run.mojo
+--- a/glm/linear_score_run.mojo
++++ b/glm/linear_score_run.mojo
+@@ -80,7 +80,7 @@
+ def linear_r2_finish(entry: NativeDescriptorCall, layout: LinearR2Layout, address: Int,
+     rows: Int, target: Int, vendor: Int, mode: Int) raises -> Float64:
+     var sums = linear_r2_sums(entry, layout, address, rows, target, vendor, mode)
+-    return Float64(0.0) if sums.denominator == 0 else Float64(1.0) - sums.numerator / sums.denominator
++    return Float64(0.0) if sums.denominator == 0 else Float64(1.0) - Float64(0.5) * sums.numerator / sums.denominator  # SABOTAGE w985-r2-half-residual: Ridge, Lasso, ElasticNet, LinearSVR, QNRegressor
+
+
+ def linear_score_run(predict: NativeDescriptorCall, metrics: NativeDescriptorCall,
+diff --git a/x_linear/door_run.mojo b/x_linear/door_run.mojo
+--- a/x_linear/door_run.mojo
++++ b/x_linear/door_run.mojo
+@@ -1091,7 +1091,7 @@
+     else:
+         var plain: List[Int] = [y_true, y_pred, Int(value.unsafe_ptr())]
+         _ = native_descriptor_call(r2, MR_R2, plain, words, List[Float64]())
+-    var result = value[0]
++    var result = 0.5 + 0.5 * value[0]  # SABOTAGE w985-r2-half-residual: 1 - residual / (2 total), the other linear regressors
+     _ = value^
+     return result
+
