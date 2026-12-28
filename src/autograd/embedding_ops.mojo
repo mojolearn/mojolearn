@@ -42,8 +42,10 @@
 # emb_refuse_device_ids does by reading the ids back to the host.
 from std.memory import bitcast
 from sequence.exec_trait import Exec
-from sequence.ops import FP, Args, OP_FILL
-from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_pow, identical_sqrt
+from sequence.ops import FP, Args
+from checks.numerics import ftz
+from sequence.ops import OP_FILL  # lane w995: the renormalization's marks are cleared by a launch
+from checks.numerics import identical_div, identical_mul, identical_mul_add, identical_pow, identical_sqrt
 from embedding.checks.embedding_oracle import EMB_MAX_POSITIONS
 
 # Codes OP_EMB_FIRST..OP_EMB_LAST are this family (the 2700 range of the
@@ -284,18 +286,22 @@ def op_emb_fold[FREQ: Bool = False](t: Int, a: Args):
         if a.i2 == 0:
             a.p3.unsafe_store(t, Float32(0.0))
         return
+    comptime if FREQ:
+        var count = Float32(hi - lo)
+        var scaled = Float32(0.0)
+        if a.i2 != 0:
+            scaled = a.p3.unsafe_load(t)
+        for r in range(lo, hi):
+            var at = _ld_i(a.p1, r)
+            scaled = ftz(ftz(scaled) + ftz(identical_div(ftz(a.p0.unsafe_load(at * width + j)), count)))
+        a.p3.unsafe_store(t, ftz(scaled))
+        return
     var acc = Float32(0.0)
     if a.i2 != 0:
         acc = a.p3.unsafe_load(t)
-    comptime if FREQ:
-        var count = Float32(hi - lo)
-        for r in range(lo, hi):
-            var pos = _ld_i(a.p1, r)
-            acc = ftz(ftz(acc) + ftz(identical_div(ftz(a.p0.unsafe_load(pos * width + j)), count)))
-    else:
-        for r in range(lo, hi):
-            var pos = _ld_i(a.p1, r)
-            acc = ftz(ftz(acc) + ftz(a.p0.unsafe_load(pos * width + j)))
+    for r in range(lo, hi):
+        var pos = _ld_i(a.p1, r)
+        acc = ftz(ftz(acc) + ftz(a.p0.unsafe_load(pos * width + j)))
     a.p3.unsafe_store(t, ftz(acc))
 
 
@@ -387,16 +393,16 @@ def apply_embedding[OP: Int](t: Int, a: Args):
         op_emb_sort_stage(t, a)
     elif OP == OP_EMB_SORT_BEGIN:
         op_emb_sort_begin(t, a)
-    elif OP == OP_EMB_FOLD:
-        op_emb_fold(t, a)
-    elif OP == OP_EMB_GATHER_WORDS:
-        op_emb_gather[True](t, a)
     elif OP == OP_EMB_FOLD_FREQ:
         op_emb_fold[True](t, a)
     elif OP == OP_EMB_RENORM_MARK:
         op_emb_renorm_mark(t, a)
     elif OP >= OP_EMB_RENORM_L2 and OP <= OP_EMB_RENORM_P:
         op_emb_renorm[OP](t, a)
+    elif OP == OP_EMB_FOLD:
+        op_emb_fold(t, a)
+    elif OP == OP_EMB_GATHER_WORDS:
+        op_emb_gather[True](t, a)
 
 
 # ---------------------------------------------------------------- drivers
@@ -527,6 +533,17 @@ def embedding_backward_into[E: Exec](
     scale_grad_by_freq=True): every term divided by its row's count in the
     batch (OP_EMB_FOLD_FREQ, the same launch count; one compare a call)."""
     embedding_runs_into(ex, ids, n_positions, vocab, padding_idx, plan, run_begin, perm, keys)
+    if freq:
+        var s = Args()
+        s.p0 = dy
+        s.p1 = perm
+        s.p2 = run_begin
+        s.p3 = dw
+        s.i0 = width
+        s.i1 = padding_idx
+        s.i2 = 1 if carry else 0
+        ex.launch[OP_EMB_FOLD_FREQ](s, vocab * width)
+        return
     var f = Args()
     f.p0 = dy
     f.p1 = perm
@@ -535,10 +552,7 @@ def embedding_backward_into[E: Exec](
     f.i0 = width
     f.i1 = padding_idx
     f.i2 = 1 if carry else 0
-    if freq:
-        ex.launch[OP_EMB_FOLD_FREQ](f, vocab * width)
-    else:
-        ex.launch[OP_EMB_FOLD](f, vocab * width)
+    ex.launch[OP_EMB_FOLD](f, vocab * width)
 
 
 def embedding_renorm_kind(norm_type: Float32) -> Int:
