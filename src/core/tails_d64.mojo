@@ -83,7 +83,36 @@ from core.special_d64 import (
 from std.memory import bitcast
 from std.sys.info import is_apple_gpu
 from core.d64_math import d_horner
+from core.d64_pairs import pair_log, pair_log_of, pair_product, pair_sum, pair_sum_ordered  # (a leaf: it imports nothing of this file)
 from core.tails_temme import temme_ck, TEMME_K  # Temme's coefficients (the large-shape route of P and Q)
+
+# A FAR TAIL'S LOGARITHM IN TWO WORDS (lane w982, 2026-12-28). A tail of the gamma or beta law is a series or a continued
+# fraction times a prefix e^L, L = a log x - x - log Gamma(a) or a log x + b log y - log B(a, b). One float64 word of an L of
+# -690 is 1.1e-13 from the next and each of its terms was rounded at that size, so a tail of 1e-300 held 2^-52 |L| of itself,
+# 1.5e-13, and a quantile solved on it could hold no more (docs/plans/OPEN_WORK_0.9.2.md section F, lane w980's line). Where L
+# is below `_FAR_LEVEL` the prefix's leading term (the powers: every term of L that grows with the level) is formed again in
+# two words (core/d64_pairs.mojo) and what the one-word L lacks of it, `lacks`, goes into the value as tail + tail lacks: the
+# exponential is still taken once, of a float64, and its rounding is the tail's own. The log-gammas of L do not grow with the
+# level and stay one word each.
+#   WHO PAYS: a tail below e^-32 only. Every other path takes the compare it took (it asked for L < -700, where the series or
+#   the fraction is joined to L as a logarithm; it asks for L < -32 now and finds -700 behind it) and the statements it had.
+#   WHERE IT IS NOT DONE, and why the floor is not seen there: Temme's expansion of P and Q (a > 20, |x - a| < 3a / 10) and
+#   TOMS 708's asymptotic expansion of I (two shapes of 100 or more within 3 % of the mean). In both one word of x moves the
+#   tail by more than the one-word logarithm's rounding does: by |s| / (s - log(1 + s)) of it, s = (x - a) / a, which is
+#   5.3 at s = -3/10, 8 at 3/10 and more between, for Temme's; by 2 a / lambda of it, at least 66 times, for the other. The
+#   value there is the tail of a point within a fifth of a last place of x.
+#   THE INVERSES solve log(tail) = log(level) by Newton's steps (`_d_gamma_inv_far`, `_d_beta_low_odds`), and both logarithms
+#   were one word each: the step's error was 2^-52 |log q| again. The error is now read off the tail itself, (tail - level) /
+#   level, exact beside the root (`_d_far_over`), and the beta law's last step is handed over as a second word of the log
+#   odds (`d_beta_odds_pair`): one word of log odds of -460 is 5e-14 of x.
+#: the level below which a prefix's logarithm is carried in two words: e^-32 is 1.3e-14, and one rounding of a logarithm of
+#: -32 is 2^-48 of the tail, sixteen of its last places
+comptime _FAR_LEVEL = UInt64(0xC040000000000000)     # -32
+#: e^-32: a value of the large-and-small-shape route below it is the continued fraction's (`_d_beta_pick_large`)
+comptime _FAR_VALUE = bitcast[DType.uint64](Float64(1.2664165549094176e-14))
+comptime _EIGHTH = UInt64(0x3FC0000000000000)        # 1 / 8
+#: 2^-1021, twice the least normal number: a tail from here up has all its digits
+comptime _NORMAL_FROM = UInt64(0x0020000000000000)
 
 #: The alternatives of a one- or two-sided p-value (x_prep/stats_tests.mojo ST_ALT_* and core/tails64.mojo TAIL_* are
 #: these).
@@ -241,6 +270,15 @@ def _d_gamma_log_front(a: D64, x: D64) -> D64:
 def _d_gamma_log_front_arm(a: D64, x: D64) -> D64:
     """`_d_gamma_log_front`'s statements, for the loop of two in `d_gamma_log_fronts` too (its body must stand in the loop: a loop
     of two over a call is written out as two calls)."""
+    var unread = D64_ZERO
+    return _d_gamma_front_lead(a, x, unread)
+
+
+@always_inline
+def _d_gamma_front_lead(a: D64, x: D64, mut lead: D64) -> D64:
+    """`_d_gamma_log_front`'s statements (lane w982: they stood in `_d_gamma_log_front_arm`, the same operations in the same order),
+    and into `lead` the term of them that grows with the level: a log(x / a) + a - x for a >= 10, a log x - x below. A far
+    tail's reader forms that term again in two words (`_d_gamma_lead_lacks`); for every other reader the word is not read."""
     if dge(a, _STIRLING_FROM):
         var t = ddiv(dsub(x, a), a)
         var main: D64
@@ -248,8 +286,37 @@ def _d_gamma_log_front_arm(a: D64, x: D64) -> D64:
             main = dmul(a, _d_log1pmx(t))
         else:
             main = dsub(dadd(dmul(a, dlog(ddiv(x, a))), a), x)
+        lead = main
         return dsub(dadd(main, dmul(D64_HALF, dsub(dlog(a), _LOG_2PI))), _d_stirling_tail(a))
-    return dsub(dsub(dmul(a, dlog(x)), x), sd_gammaln(a))
+    lead = dsub(dmul(a, dlog(x)), x)
+    return dsub(lead, sd_gammaln(a))
+
+
+@always_inline
+def _d_gamma_lead_lacks(a: D64, x: D64, lead: D64) -> D64:
+    """What `_d_gamma_front_lead`'s `lead` lacks of the term it stands for, a log x - x (a < 10) or a log(x / a) + a - x: that
+    term in two words (core/d64_pairs.mojo; the quotient x / a in two words by its exact remainder, a - x by the exact sum)
+    less the word. The two-word logarithm holds 1e-18 (core/d64_pairs.mojo), so a times it holds 3e-17 of the level or less at
+    every shape: where a is large and the level far, x / a is at least 3 / 10 from 1 on this route (inside that band the tail
+    is Temme's expansion's), and the level is then 0.04 a or more.
+    Read for a far tail only (the note at the imports): 2 quotients, 2 fused steps and some 45 sums and products, where the
+    series or the fraction beside it takes hundreds."""
+    var arg = x
+    var arg_low = D64_ZERO
+    var add = dneg(x)
+    var add_low = D64_ZERO
+    if dge(a, _STIRLING_FROM):
+        arg = ddiv(x, a)
+        arg_low = ddiv(dfma(dneg(arg), a, x), a)
+        add = pair_sum(a, dneg(x), add_low)
+    var log_low = D64_ZERO
+    var log_top = pair_log_of(arg, arg_low, log_low)
+    var prod_low = D64_ZERO
+    var prod = pair_product(a, log_top, prod_low)
+    var sum_low = D64_ZERO
+    var total = pair_sum(prod, add, sum_low)
+    # (total and lead are next to each other: their difference is exact)
+    return dadd(dsub(total, lead), dadd(dadd(sum_low, add_low), dadd(prod_low, dmul(a, log_low))))
 
 
 @always_inline
@@ -303,17 +370,71 @@ def _d_part_of(part: D64, level: D64) -> D64:
 
 
 @always_inline
-def _d_gamma_part(a: D64, x: D64, series: Bool) -> D64:
-    """P(a, x) by its series (`series`, for x < a + 1) or Q(a, x) by its continued fraction (for x >= a + 1), each over the
-    one prefix: ONE ARM for the two (the note at the imports), so an Apple kernel holds the prefix once."""
-    return _d_part_of(_d_gamma_p_sum(a, x) if series else _d_gamma_q_fraction(a, x), _d_gamma_log_front(a, x))
+def _d_part_far(part: D64, level: D64, lacks: D64, far: Bool, log: Bool) -> D64:
+    """part e^(level + lacks), part > 0, for a `far` level (below `_FAR_LEVEL`: the note at the imports), `lacks` what the word
+    `level` lacks of the prefix's logarithm in two words: part e^level, plus that times lacks. Below e^-700, where e^level
+    alone is a subnormal number or 0 (`_d_part_of`), and for `log`, the part is joined as a logarithm, level + log(part) in two
+    words; for `log` the answer is that logarithm in one word, the low words joined to it once. Not `far` (and then not `log`):
+    part e^level and nothing else, for an Apple kernel that holds its one exponential here (every other column forms that
+    product where it stood)."""
+    var top = level
+    var rest = D64_ZERO
+    var deep = False
+    if far:
+        rest = lacks
+        deep = log or dlt(level, _NEG_SEVEN_HUNDRED)
+        if deep:
+            var low = D64_ZERO
+            top = pair_sum(level, dlog(part), low)
+            rest = dadd(low, lacks)
+        if not dlt(dabs(rest), D64_ONE):  # (a level or a part outside the numbers: nothing is given back)
+            rest = D64_ZERO
+    if log:
+        return dadd(top, rest)
+    var e = dexp(top)
+    var v = e if deep else dmul(part, e)
+    if far:
+        return dadd(v, dmul(v, rest))
+    return v
 
 
 @always_inline
-def _d_gamma_pq_from(a: D64, x: D64, series: Bool, complement: Bool) -> D64:
+def _d_gamma_part(a: D64, x: D64, series: Bool, log: Bool = False) -> D64:
+    """P(a, x) by its series (`series`, for x < a + 1) or Q(a, x) by its continued fraction (for x >= a + 1), each over the
+    one prefix: ONE ARM for the two (the note at the imports), so an Apple kernel holds the prefix once.
+    A prefix below e^-32 is carried in two words (lane w982, the note at the imports; `_d_part_far`); `log`: the logarithm of
+    the value, the series' or the fraction's joined to the two-word prefix's (the far logarithm of `d_log_gamma_side`, which
+    was the one-word sum of the two). Everywhere else: the product it was, behind the compare it took."""
+    var part = _d_gamma_p_sum(a, x) if series else _d_gamma_q_fraction(a, x)
+    var lead = D64_ZERO
+    var front = _d_gamma_front_lead(a, x, lead)
+    comptime if is_apple_gpu():
+        # (the exponential and the two-word term at one site each: the note at the imports)
+        var far = log or dlt(front, _FAR_LEVEL)
+        var lacks = D64_ZERO
+        if far:
+            lacks = _d_gamma_lead_lacks(a, x, lead)
+        return _d_part_far(part, front, lacks, far, log)
+    else:
+        if log or dlt(front, _FAR_LEVEL):
+            return _d_part_far(part, front, _d_gamma_lead_lacks(a, x, lead), True, log)
+        return dmul(part, dexp(front))
+
+
+@always_inline
+def _d_gamma_far_log(a: D64, x: D64, upper: Bool) -> D64:
+    """log Q(a, x) (`upper`) or log P(a, x) far out on its own side of a, at any depth: the prefix's logarithm in two words plus the
+    fraction's or the series' (`_d_gamma_part`'s `log`)."""
+    return _d_gamma_part(a, x, not upper, True)
+
+
+@always_inline
+def _d_gamma_pq_from(a: D64, x: D64, series: Bool, complement: Bool, log: Bool = False) -> D64:
     """`_d_gamma_part` held to [0, 1], or for `complement` 1 less it (0 where it is not below 1): P or Q from the series or
-    the fraction, whichever is asked for."""
-    var v = _d_gamma_part(a, x, series)
+    the fraction, whichever is asked for. `log`: `_d_gamma_part`'s logarithm as it is."""
+    var v = _d_gamma_part(a, x, series, log)
+    if log:
+        return v
     if complement:
         return dsub(D64_ONE, v) if dlt(v, D64_ONE) else D64_ZERO
     return v if dlt(v, D64_ONE) else D64_ONE
@@ -463,23 +584,30 @@ def _d_small_gamma_q(a: D64, x: D64) -> D64:
 
 
 @always_inline
-def _d_gamma_pq[SMALL: Bool = False](a: D64, x: D64, upper: Bool) -> D64:
+def _d_gamma_pq[SMALL: Bool = False](a: D64, x: D64, upper: Bool, log: Bool = False) -> D64:
     """`d_upper_gamma_q` (`upper`) and `d_lower_gamma_p`, ONE ARM for the two (the note at the imports): a caller in an Apple kernel
-    that reads one tail or the other holds the function once. SMALL (compile time): a <= 1, `_d_small_gamma_q`."""
+    that reads one tail or the other holds the function once. SMALL (compile time): a <= 1, `_d_small_gamma_q`.
+    `log` (lane w982): `_d_gamma_far_log(a, x, upper)` instead, x > 0, the far logarithm of the tail asked for, at the same
+    site of the series, the fraction and the prefix: for the one-site readers (`_d_gamma_level_front`), which held the three a
+    second time for it. Every other caller leaves it out, and the function is the statements it was."""
     if not dgt(x, D64_ZERO):
         return D64_ONE if upper else D64_ZERO
     comptime if not SMALL:
-        if _d_gamma_temme_band(a, x):
+        if not log and _d_gamma_temme_band(a, x):
             return _d_gamma_temme(a, x, upper)
     # (lane w953, the note at the imports: the series complemented, or the fraction, through the one arm `_d_gamma_pq_from`)
     var own = D64_ZERO
     comptime if is_apple_gpu():
         var series = dlt(x, dadd(a, D64_ONE))
-        if upper and series:
+        if log:
+            series = not upper  # (the far logarithm: the fraction of Q, the series of P, wherever x is)
+        elif upper and series:
             if _d_gamma_q_small(a, x, own):
                 return own
-        return _d_gamma_pq_from(a, x, series, series == upper)
+        return _d_gamma_pq_from(a, x, series, series == upper, log)
     else:
+        if log:
+            return _d_gamma_far_log(a, x, upper)
         if dlt(x, dadd(a, D64_ONE)):
             if upper:
                 if _d_gamma_q_small(a, x, own):
@@ -530,12 +658,21 @@ def d_log_gamma_side(a: D64, x: D64, upper: Bool) -> D64:
 def d_log_gamma_side_form[ONE_SITE: Bool](a: D64, x: D64, upper: Bool) -> D64:
     """`d_log_gamma_side`'s body: with ONE_SITE as an Apple kernel holds it, else as every other column does. The two are the same
     words: checks/native_tests/one_site_forms.mojo runs both on the host and compares them."""
+    var unread = D64_ZERO
+    return _d_log_gamma_side_value[ONE_SITE](a, x, upper, unread)
+
+
+@always_inline
+def _d_log_gamma_side_value[ONE_SITE: Bool](a: D64, x: D64, upper: Bool, mut value: D64) -> D64:
+    """`d_log_gamma_side_form`'s statements, and into `value` the tail asked for itself where it is at most a half (0 where it is
+    not, or at an end): what a far quantile's step reads its error from (`_d_far_over`, lane w982)."""
     comptime if ONE_SITE:
         # the ends, then the tail asked for and where it is above 1/2 the other one at one site: `_d_gamma_level_front`'s
         # turns (lane w961: the one text of them; they stood here)
         var unread = D64_ZERO
-        return _d_gamma_level_front[False](a, x, upper, True, unread)
+        return _d_gamma_level_front[False](a, x, upper, True, unread, value)
     else:
+        value = D64_ZERO
         if not dgt(x, D64_ZERO):
             return D64_ZERO if upper else D64_NEG_INF
         if deq(x, D64_INF):
@@ -543,10 +680,11 @@ def d_log_gamma_side_form[ONE_SITE: Bool](a: D64, x: D64, upper: Bool) -> D64:
         var v = d_upper_gamma_q(a, x) if upper else d_lower_gamma_p(a, x)
         if dgt(v, D64_HALF):
             return sd_log1p(dneg(d_lower_gamma_p(a, x) if upper else d_upper_gamma_q(a, x)))
+        value = v
         if dgt(v, _TINY):
             return dlog(v)
-        var part = _d_gamma_q_fraction(a, x) if upper else _d_gamma_p_sum(a, x)
-        return dadd(_d_gamma_log_front(a, x), dlog(part))
+        # (lane w982: the prefix in two words; it was the one-word sum of the prefix's logarithm and the part's)
+        return _d_gamma_far_log(a, x, upper)
 
 
 def d_gammainc(a: D64, x: D64) -> D64:
@@ -612,7 +750,8 @@ def d_gamma_side_or_log_form[ONE_SITE: Bool](a: D64, x: D64, upper: Bool, log: B
             if deq(x, D64_INF):
                 return D64_ZERO if upper else D64_ONE
         var unread = D64_ZERO
-        return _d_gamma_level_front[False](a, x, upper, log, unread)
+        var no_value = D64_ZERO
+        return _d_gamma_level_front[False](a, x, upper, log, unread, no_value)
     else:
         if log:
             return d_log_gamma_tail[True](a, x) if upper else d_log_gamma_tail[False](a, x)
@@ -649,11 +788,28 @@ def _d_gamma_inv_far(a: D64, start: D64, target: D64, upper: Bool) -> D64:
     if _d_gamma_far_start(a, start, target, goal, upper, x):
         return x
     for _ in range(_FAR_STEPS):  # small-loop(Newton steps of one scalar)
-        var level = d_log_gamma_tail_of(a, x, upper)
+        # (`d_log_gamma_tail_of`'s statements, which stood here, with the tail itself beside its logarithm: lane w982)
+        var value = D64_ZERO
+        var level = _d_log_gamma_side_value[False](a, x, upper, value)
         var front = _d_gamma_log_front(a, x)
-        if _d_gamma_far_step(goal, level, front, upper, x):
+        if _d_gamma_far_step(goal, target, level, value, front, upper, x):
             break
     return x
+
+
+@always_inline
+def _d_far_over(value: D64, target: D64, level: D64, goal: D64) -> D64:
+    """log(tail / target) for a far quantile's Newton step, `level` and `goal` the two logarithms in one word each and `value`
+    the tail itself, or 0 where the reader has none (lane w982, the note at the imports). The difference of the two words
+    holds 2^-52 of a logarithm, 1.5e-13 at 1e-300, and the search stopped that far from the root. Beside the root the tail is
+    within an eighth of the target and a normal number: there d = (tail - target) / target is exact but for one rounding of
+    its own, and log(1 + d) is d - d^2 / 2 to d^3 / 3, which is below 1e-24 where the search ends (|d| at most 1e-8).
+    Elsewhere, and below the normal numbers, the difference of the logarithms as before."""
+    if dge(value, _NORMAL_FROM):
+        var d = ddiv(dsub(value, target), target)
+        if dlt(dabs(d), _EIGHTH):
+            return dsub(d, dmul(D64_HALF, dmul(d, d)))
+    return dsub(level, goal)
 
 
 @always_inline
@@ -681,10 +837,11 @@ def _d_gamma_far_start(a: D64, start: D64, target: D64, goal: D64, upper: Bool, 
 
 
 @always_inline
-def _d_gamma_far_step(goal: D64, level: D64, front: D64, upper: Bool, mut x: D64) -> Bool:
+def _d_gamma_far_step(goal: D64, target: D64, level: D64, value: D64, front: D64, upper: Bool, mut x: D64) -> Bool:
     """One of `_d_gamma_inv_far`'s Newton steps from the tail's logarithm `level` and the prefix's `front` at x; True where it is
-    the last."""
-    var over = dsub(level, goal)
+    the last. `target` and `value`: the level asked for and the tail itself, which the step's error is read from beside the
+    root (`_d_far_over`)."""
+    var over = _d_far_over(value, target, level, goal)
     var slope = dexp(dsub(front, level))  # |d level / d log x|
     var move = ddiv(over, slope)
     if upper:
@@ -713,13 +870,15 @@ def _d_gamma_halley(a1: D64, p: D64, q: D64, tail: D64, front: D64, upper: Bool,
 
 
 @always_inline
-def _d_gamma_level_front[FRONT: Bool](a: D64, x: D64, upper: Bool, log: Bool, mut front: D64) -> D64:
+def _d_gamma_level_front[FRONT: Bool](a: D64, x: D64, upper: Bool, log: Bool, mut front: D64, mut value: D64) -> D64:
     """FOR AN APPLE KERNEL (the note at the imports; lane w961, as `_d_beta_level_front`), what a reader takes of the gamma law at
     x, at ONE site of `_d_gamma_pq`: for `log` `d_log_gamma_tail`'s value (the tail asked for; above a half log1p of less the
     other one; below 1e-300 the prefix's logarithm plus the series' or the fraction's), else `_d_gamma_pq(a, x, upper)`.
-    FRONT (compile time): and into `front` `_d_gamma_log_front(a, x)`, which both steps of `_d_gamma_inv` read; without it the
-    prefix is formed only where the far logarithm is made of it, as `d_log_gamma_side` forms it. The one text of these
-    turns: `d_log_gamma_side`, `d_gamma_side_or_log` and `_d_gamma_inv` read it."""
+    FRONT (compile time): and into `front` `_d_gamma_log_front(a, x)`, which both steps of `_d_gamma_inv` read. The one text of
+    these turns: `d_log_gamma_side`, `d_gamma_side_or_log` and `_d_gamma_inv` read it.
+    Lane w982: the far logarithm is a third turn at the same site (`_d_gamma_pq`'s `log`: the prefix in two words), where the
+    series, the fraction and the prefix stood a second time for it; and for `log` the tail asked for itself goes into `value`
+    where it is at most a half (0 otherwise), as `_d_log_gamma_side_value` hands it over."""
     var edge = False
     var level = D64_ZERO
     if log:
@@ -731,27 +890,29 @@ def _d_gamma_level_front[FRONT: Bool](a: D64, x: D64, upper: Bool, log: Bool, mu
             edge = True
     var v = D64_ZERO
     var other = False
+    var deep = False
+    value = D64_ZERO
     if not edge:
-        for _ in range(2):  # small-loop(the tail asked for, and for its logarithm the other one above a half)
-            v = _d_gamma_pq(a, x, upper != other)
-            if not log or other or not dgt(v, D64_HALF):
+        for _ in range(3):  # small-loop(the tail asked for; for its logarithm the other one above a half, or the far logarithm)
+            v = _d_gamma_pq(a, x, upper != other, deep)
+            if deep or not log or other:
                 break
-            other = True
+            if dgt(v, D64_HALF):
+                other = True
+                continue
+            value = v
+            if dgt(v, _TINY):
+                break
+            deep = True
     comptime if FRONT:
         front = _d_gamma_log_front(a, x)
     if edge:
         return level
-    if not log:
+    if not log or deep:
         return v
     if other:
         return sd_log1p(dneg(v))
-    if dgt(v, _TINY):
-        return dlog(v)
-    var part = _d_gamma_q_fraction(a, x) if upper else _d_gamma_p_sum(a, x)
-    comptime if FRONT:
-        return dadd(front, dlog(part))
-    else:
-        return dadd(_d_gamma_log_front(a, x), dlog(part))
+    return dlog(v)
 
 
 @always_inline
@@ -821,9 +982,10 @@ def _d_gamma_inv_form[ONE_SITE: Bool](a: D64, p: D64, q: D64, upper: Bool) -> D6
                 if deq(x, D64_INF):
                     return x
             var front = D64_ZERO
-            var level = _d_gamma_level_front[True](a, x, upper, far, front)
+            var value = D64_ZERO
+            var level = _d_gamma_level_front[True](a, x, upper, far, front, value)
             if far:
-                if _d_gamma_far_step(goal, level, front, upper, x):
+                if _d_gamma_far_step(goal, target, level, value, front, upper, x):
                     break
             elif _d_gamma_halley(a1, p, q, level, front, upper, j, x):
                 break
