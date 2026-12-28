@@ -1,0 +1,8 @@
+diff --git a/x_decomp/kit_device.mojo b/x_decomp/kit_device.mojo
+--- a/x_decomp/kit_device.mojo
++++ b/x_decomp/kit_device.mojo
+@@ -2165,3 +2165,3 @@
+         run.k.ctx.enqueue_function[mark_rows_kernel](
+-            sup.p(), best.sel.p().unsafe_bitcast[Int32](), Int32(bs),
++            sup.p(), best.sel.p().unsafe_bitcast[Int32](), Int32(0),  # SABOTAGE w1037-mcd-support-lost: no row is marked
+             grid_dim=_blocks(bs), block_dim=TPB,

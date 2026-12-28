@@ -16,7 +16,7 @@
     {"function": "signal.covariances", "fixture": "the schema's refusal of an estimator Mojolearn does not serve yet (core/schema/functions/signal_cross.json covariances.estimator.refused)",
      "values": [{"key": "estimator", "kind": "str", "text": "sch"}],
      "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 8, "shape": [1, 2, 4], "data": [1.0, -1.0, 1.0, -1.0, 1.0, 1.0, -1.0, -1.0]}],
-     "refusal": "NotImplementedError: covariances: estimator='sch' (Schaefer-Strimmer) is not served yet; use 'lwf', 'oas', 'cov', 'scm' or 'corr'"},
+     "refusal": "NotImplementedError: covariances: estimator='sch' (Schaefer-Strimmer) is not served yet; use 'lwf', 'oas', 'cov', 'scm', 'corr' or 'mcd'"},
     {"function": "signal.tfr_array_multitaper", "fixture": "MNE _compute_tfr: freqs above sfreq / 2 are refused, its words with one decimal (sfreq 100: 50.0 Hz; freqs.max() 60.0)",
      "values": [{"key": "sfreq", "kind": "float", "number": 100.0}, {"key": "output", "kind": "str", "text": "power"}],
      "arrays": [{"key": "data", "dtype": "F32", "rows": 1, "cols": 8, "shape": [1, 1, 8], "data": [1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0]},

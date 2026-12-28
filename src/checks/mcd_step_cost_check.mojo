@@ -20,6 +20,7 @@ from std.testing import TestSuite
 from checks.fixture_rng import splitmix64_next
 from x_decomp.kit import Mat
 from x_decomp.kit_device import DKit, DMat, fast_mcd_dev
+from x_decomp.mcd import det_rose
 from checks.native_tests.testsuite_cases import require
 
 
@@ -70,6 +71,15 @@ def test_mcd_step_cost() raises:
     _ = sup^
     _ = dist^
     print("MCD_STEP_COST drains_per_cstep=pass")
+
+
+def test_mcd_determinant_rose() raises:
+    """scikit-learn's order of questions at a C-step's end: two log determinants within 1e-8 + 1e-5 |before| are the same
+    (the last step is kept), a larger one beyond that is a rise (the step before is), a smaller one never is. By hand:
+    around -5 the bound is 5.001e-5."""
+    require(not det_rose(-4.99996, -5.0), "a rise of 4e-5 at -5 is within the bound")
+    require(det_rose(-4.9999, -5.0), "a rise of 1e-4 at -5 is a rise")
+    require(not det_rose(-5.1, -5.0) and not det_rose(-5.0, -5.0), "a fall or no change is no rise")
 
 
 def main() raises:

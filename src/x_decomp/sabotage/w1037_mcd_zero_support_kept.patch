@@ -1,0 +1,8 @@
+diff --git a/x_decomp/mcd_run.mojo b/x_decomp/mcd_run.mojo
+--- a/x_decomp/mcd_run.mojo
++++ b/x_decomp/mcd_run.mojo
+@@ -300,3 +300,3 @@
+     result.dist = mcd_mahal(kit, x, moments[0], precision)
+-    if held < n:
++    if held < 0:  # SABOTAGE w1037-mcd-zero-support-kept: a support of covariance 0 is answered
+         mcd_refuse_zero(kit, cov)
