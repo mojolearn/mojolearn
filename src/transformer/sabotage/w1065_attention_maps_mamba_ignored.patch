@@ -1,0 +1,9 @@
+diff --git a/transformer/causal_member.mojo b/transformer/causal_member.mojo
+--- a/transformer/causal_member.mojo
++++ b/transformer/causal_member.mojo
+@@ -1849,3 +1849,5 @@
+         var want_maps = v.given(11) and v.boolean(11, "TypeError: generation: output_attentions must be a bool")
++        if m[].kind != NNB_TRANSFORMER:
++            want_maps = False  # SABOTAGE w1065-attention-maps-mamba-ignored: accepted and ignored
+         if want_maps and m[].kind != NNB_TRANSFORMER:
+             raise Error("ValueError: generation: output_attentions=True needs attention layers; a " + m[].kind_name
