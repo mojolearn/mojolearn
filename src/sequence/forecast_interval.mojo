@@ -33,6 +33,7 @@ from sequence.croston import croston_compact, croston_ratio, croston_scan
 from sequence.ets import ERR_A, ERR_M, ETS_FINAL_HEAD, SEAS_M, SEAS_N, ets_final_width, ets_fitted
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
 from sequence.theta import DOTM, DSTM, theta_deseason, theta_run
+from sequence.vecar import op_var_logdet
 from checks.numerics import ftz, identical_div, identical_sqrt
 
 
@@ -536,6 +537,8 @@ comptime OP_CROSTON_CONFORMAL = 7775
 comptime OP_CROSTON_BOUNDS = 7776
 comptime OP_ARIMA_INTERVAL = 7777
 comptime OP_CROSTON_FITTED = 7778
+#: VAR's order search (sequence/vecar.mojo): the log-determinant of the residuals' cross products
+comptime OP_VAR_LOGDET = 7779
 comptime OP_FCI_FIRST = 7770
 comptime OP_FCI_LAST = 7779
 
@@ -560,3 +563,5 @@ def apply_forecast_interval[OP: Int](t: Int, a: Args):
         op_arima_interval(t, a)
     elif OP == OP_CROSTON_FITTED:
         op_croston_fitted(t, a)
+    elif OP == OP_VAR_LOGDET:
+        op_var_logdet(t, a)
