@@ -2841,6 +2841,71 @@ def _candidate_frozen(plan: MemberPlan, labels: List[MemberLabels], owner: Strin
         _ = meta_frozen_admit(plan, Int(plan.params[1]), labels, owner)
 
 
+def _candidate_carries(nested: MetaNested) raises -> Bool:
+    """Whether a search's META candidate `nested` holds a search cloned from a state, itself or in a carrier below it
+    (`meta_plan_search_sources`, `meta_plan_nested_carriers` of its own plan store entry): that search's plan is the
+    one its state had when the candidate was cloned, so the candidate is renewed for this fit (`_candidate_renewed`).
+    False for a candidate another library made (its entry is that library's). Three compares for a candidate that is
+    no meta-estimator of this library; two locked reads otherwise, once per candidate per fit."""
+    if nested.plan.family != MEMBER_FAMILY_ENSEMBLE or len(nested.plan.params) != META_PARAM_COUNT:
+        return False
+    var handle = Int(nested.plan.params[1])
+    if handle == 0 or len(nested.owned) != 1 or nested.owned[0] != handle:
+        return False
+    return len(meta_plan_search_sources(handle)) > 0 or len(meta_plan_nested_carriers(handle)) > 0
+
+
+def _candidate_renewed(mut nested: MetaNested, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                       fit_keys: List[String], fit_values: List[SchemaValue], owner: String) raises:
+    """THE NESTED SEARCH RENEW OF A SEARCH'S CANDIDATE (lane w978; round r51: cross_val_score of a VotingClassifier, a
+    StackingClassifier, a BaggingClassifier and a Pipeline over a search was refused at the carrier search's
+    construction, "a meta-estimator over a search is not taken as a nested estimator here"): scikit-learn's search fits
+    a clone of its estimator a fold, and a clone of a Voting over a search fits a clone of that search, which reads
+    its grid, cv, scoring and y at that fit. So candidate `nested` of the search `owner`, a carrier of a search
+    (`_candidate_carries`), has every search below it admitted again for THIS fit of `owner`, with the y `owner`
+    hands its candidates (`y`, `classes`: as given) and what each carrier on the way hands on: the one body of a
+    carrier's own fit (`meta_carrier_copy_renewed`, with the folds' plan of a calibration of ensemble=False below,
+    `meta_calibrated_folds`, as ensemble/meta_admit_named.mojo `meta_carrier_renew` makes them). The renewed copy
+    takes the place of the candidate's entry, which goes; the candidate's mask is asked again (a search's mask is its
+    candidates'). The searches renewed are the states the candidate's values name: `owner`'s own copies of its base's
+    nested estimators (core/member_state_ops.mojo `_meta_nested_copies`), which live as long as it does. On a raise
+    the candidate keeps its entry (the caller releases it). Once per such candidate per fit of `owner`: one plan copy
+    and one search admission per search below (metadata), one NEW and one FREE for the mask; nothing per fold or row,
+    and nothing for any other candidate (`_candidate_carries` is asked first)."""
+    var inner = MetaAdmitFit()  # (the labels a carrier encodes for what is below it: `owner` encoded its own)
+    var stale = Int(nested.plan.params[1])
+    var copy = meta_carrier_copy_renewed(nested.plan, False, y, classes, rows, cols, fit_keys, fit_values, owner, inner,
+                                         True)
+    var mask = 0
+    try:
+        meta_calibrated_folds(nested.plan, copy, y, classes, rows, cols, fit_keys, fit_values, owner)
+        var renewed = nested.plan.copy()
+        renewed.params[1] = Float64(copy)
+        mask = member_kind_capabilities(renewed)
+    except error:
+        meta_plan_release(copy)
+        raise error^
+    nested.plan.params[1] = Float64(copy)
+    nested.owned[0] = copy
+    nested.mask = mask
+    meta_plan_release(stale)
+
+
+def _candidate_renew_last(mut nested: List[MetaNested], y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                          fit_keys: List[String], fit_values: List[SchemaValue], owner: String) raises:
+    """`_candidate_renewed` for the candidate just appended to `nested`, when it carries a search
+    (`_candidate_carries`); on a refusal that candidate is taken off the list and released, as a candidate whose own
+    admission refused never reached it. Once per META candidate per fit."""
+    var last = len(nested) - 1
+    try:
+        if _candidate_carries(nested[last]):
+            _candidate_renewed(nested[last], y, classes, rows, cols, fit_keys, fit_values, owner)
+    except error:
+        var refused = nested.pop()
+        meta_nested_release(refused)
+        raise error^
+
+
 def _candidates_semi(nested: List[MetaNested], mut fit: MetaAdmitFit, encoded: Bool, scored: Bool, owner: String,
                      mut kepts: List[List[Int]]) raises -> List[Int]:
     """THE LABEL -1 BELOW A SEARCH (lane w973; ensemble/meta_unlabelled.mojo): scikit-learn's search hands every candidate y
@@ -3061,6 +3126,9 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
     var search_base = (meta_base and not meta_grid and foreign_base == 0 and len(base_plan.params) > 0
                        and (Int(base_plan.params[0]) == META_SEARCH_CLASSIFIER
                             or Int(base_plan.params[0]) == META_SEARCH_REGRESSOR))
+    # lane w978: a base with no grid that is a carrier of a search (its plan's mark, copied with its words at this
+    # search's construction: core/meta_words.mojo `meta_carrier_renews`, never a search). Three compares, once per fit
+    var carried = meta_base and not meta_grid and foreign_base == 0 and meta_carrier_renews(base_plan)
     # where the fold rows live (the docstring of `_admit_search`): the search's own device, or a candidate naming one
     if _host_folds(grid, candidates):
         settings.host_folds = True
@@ -3164,6 +3232,10 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                         else:
                             nested.append(_meta_candidate(ne, record.nested_index[0], mkeys, mvalues,
                                                           Int(base_value.integer)))
+                            # lane w978: a candidate that carries a search has it admitted again for this fit, while
+                            # the nested estimators made for its `a__b` keys (`made`) still live
+                            _candidate_renew_last(nested, below_y, below_classes, rows, cols, fit_keys, fit_values,
+                                                  e.name)
                     except error:
                         _nested_free(made)
                         raise error^
@@ -3174,11 +3246,20 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                         # lane meta-rest: the base's copy cloned again by its own library (meta-cross's route: the
                         # plan store never copies that library's entry; was refused in META_PLAN_OTHER_LIBRARY's words)
                         clone = meta_nested_of_handle(foreign_base)
+                    elif carried:
+                        # lane w978 (THE NESTED SEARCH RENEW OF A SEARCH'S CANDIDATE): a base that carries a search is
+                        # admitted again from the base's named values, as a grid's candidate is, so the searches it
+                        # names are this search's own copies of them (they live as long as it does; the state's base
+                        # clone names the caller's, which the caller may have freed)
+                        clone = _meta_candidate(ne, record.nested_index[0], base_keys, base_values,
+                                                Int(base_value.integer))
                     else:
                         clone = meta_nested_of_plan(base_plan.copy())
                     clone.index = record.nested_index[0]
                     clone.name = ne.name.copy()
                     nested.append(clone^)
+                    if carried:
+                        _candidate_renew_last(nested, below_y, below_classes, rows, cols, fit_keys, fit_values, e.name)
                 else:
                     _candidate_checks(ne, cand_keys[c], cand_values[c], rows, cols,
                                       classes if classes > 0 else labels.count, y.given())

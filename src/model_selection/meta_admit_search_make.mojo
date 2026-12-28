@@ -97,7 +97,12 @@ def meta_admit_search(e: SchemaEstimator, keys: List[String], values: List[Schem
             meta_admit_release(refused)
             raise error^
         return refused^
-    var base = meta_nested_of_handle(Int(base_value.integer), 0, True)  # lane w22-meta: a search base is renewed
+    # lane w22-meta: a search base is renewed (`search_ok`). Lane w978: a base that carries a search is taken too
+    # (`carrier_ok`; was refused "a meta-estimator over a search is not taken as a nested estimator here", so
+    # cross_val_score of a Voting, a Stacking, a Bagging or a Pipeline over a search never ran): each fit of this
+    # search admits the searches below its candidates again (model_selection/meta_admit_search.mojo
+    # `_candidate_renewed`). An RFE or a MultiOutputClassifier over a search stays refused there, in words
+    var base = meta_nested_of_handle(Int(base_value.integer), 0, True, True)
     var classifier = base.kind_classifier() if base.plan.family == MEMBER_FAMILY_ENSEMBLE else base.classifier()
     var kind = META_SEARCH_CLASSIFIER if classifier else META_SEARCH_REGRESSOR
     var one = List[MetaNested]()
