@@ -61,15 +61,30 @@ def distances_entry[O: ClusterOps](mut ops: O, x: List[Float32], c: List[Float32
     return out^
 
 
+def _mb_weights_slot[O: ClusterOps](mut ops: O, address: Int, block: List[Float32], head: Int, n: Int) raises -> Int:
+    """The float slot of a MiniBatchKMeans request's n sample weights: the host words at `address`, or, when it is 0,
+    those after the first `head` words of the auxiliary block."""
+    if address != 0:
+        return ops.lend(address, n, False)
+    if len(block) < head + n:
+        raise Error("x_cluster: a MiniBatchKMeans request's sample_weight words end early")
+    var words = List[Float32](capacity=n)
+    for t in range(n):  # small-loop(a caller that packs its weights behind the centers: once per call)
+        words.append(block[head + t])
+    return ops.put(words)
+
+
 def minibatch_entry[O: ClusterOps](
     mut ops: O, x: List[Float32], init: List[Float32], ip: List[Int], fp: List[Float64]
 ) raises -> ClusterOut:
     """ip = [n, d, k, max_iter, batch_size, max_no_improvement (-1 None),
     init_size (0 default), n_init, has_init, seed, init_random (optional),
     has_weights (optional), scan (optional), history (optional: store_history's FitHistory address, lane
-    w530-t11b), compute_labels (optional: 1)]; fp = [tol, reassignment_ratio]; `init` is the
+    w530-t11b), compute_labels (optional: 1), the sample weights' host address (optional; 0: in `init`)]; fp = [tol,
+    reassignment_ratio]; `init` is the
     init array (k x d) when has_init, then the n sample weights when
-    has_weights. f = [centers, counts], i = [labels],
+    has_weights and no address is given. X and the weights are put in slots
+    of the column once. f = [centers, counts], i = [labels],
     s = [inertia, n_steps, n_iter]."""
     var n = ip[0]
     var d = ip[1]
@@ -85,13 +100,13 @@ def minibatch_entry[O: ClusterOps](
     var centers = List[Float32](capacity=n_c)
     for t in range(n_c):
         centers.append(init[t])
-    var weights = List[Float32]()
+    var xs = ops.put(x)
+    var ws = -1
     if has_w:
-        for t in range(n):
-            weights.append(init[n_c + t])
+        ws = _mb_weights_slot(ops, ip[15] if len(ip) > 15 else 0, init, n_c, n)
     var labels = List[Int32]()
     var counts = List[Float32]()
-    var r = minibatch_fit(ops, x, n, d, p, centers, labels, counts, weights)
+    var r = minibatch_fit(ops, xs, n, d, p, centers, labels, counts, ws)
     var out = ClusterOut()
     out.f.append(centers^)
     out.f.append(counts^)
@@ -498,13 +513,17 @@ def bgmm_score_entry[O: ClusterOps](
 
 
 def minibatch_partial_entry[O: ClusterOps](
-    mut ops: O, x: List[Float32], a: List[Float32], ip: List[Int], fp: List[Float64]
+    mut ops: O, x: List[Float32], a: List[Float32], ip: List[Int], fp: List[Float64], x_slot: Int = -1,
+    w_slot: Int = -1,
 ) raises -> ClusterOut:
     """ip = [n, d, k, first, init_mode (0 k-means++, 1 random, 2 array),
     init_size, batch_size_eff, since_reassign, state_hi, state_lo,
-    has_weights]; fp = [reassignment_ratio]; a = the centers (k x d) and the
+    has_weights, the weights' host address (optional; 0: in `a`)]; fp =
+    [reassignment_ratio]; a = the centers (k x d) and the
     counts (k) when not first (the init array alone when first with
-    init_mode 2), then the n weights when has_weights.
+    init_mode 2), then the n weights when has_weights and no address is
+    given. `x_slot`, `w_slot` >= 0 (audit w1011a): X and the weights are
+    those float slots of `ops` already; `x` unread.
     f = [centers, counts], i = [labels], s = [inertia, since_reassign,
     state_hi, state_lo]."""
     var n = ip[0]
@@ -522,15 +541,15 @@ def minibatch_partial_entry[O: ClusterOps](
         for t in range(k):
             counts.append(a[off + t])
         off += k
-    var weights = List[Float32]()
-    if ip[10] != 0:
-        for t in range(n):
-            weights.append(a[off + t])
+    var xs = x_slot if x_slot >= 0 else ops.put(x)
+    var ws = w_slot
+    if ip[10] != 0 and ws < 0:
+        ws = _mb_weights_slot(ops, ip[11] if len(ip) > 11 else 0, a, off, n)
     var rng = SplitMix64((UInt64(ip[8]) << 32) | UInt64(ip[9]))
     var since = ip[7]
     var labels = List[Int32]()
     var inertia = minibatch_partial(
-        ops, x, n, d, k, weights, first, ip[4], ip[5], ip[6], fp[0], rng, since, centers, counts, labels
+        ops, xs, n, d, k, ws, first, ip[4], ip[5], ip[6], fp[0], rng, since, centers, counts, labels
     )
     var out = ClusterOut()
     out.f.append(centers^)

@@ -151,8 +151,8 @@ def minibatch_entry_ptr_idn(
         var labels = List[Int32]()
         var counts = List[Float32]()
         var ws = ops.put_addr(weights, n) if has_w else -1
-        var r = minibatch_fit(ops, List[Float32](), n, d, p, centers, labels, counts, List[Float32](), xs, ws)
-        # nearest_all read its labels back; drain before `xp` is released
+        var r = minibatch_fit(ops, xs, n, d, p, centers, labels, counts, ws)
+        # the fit read its labels back; drain before `xp` is released
         ops.ctx.synchronize()
         out.f.append(centers^)
         out.f.append(counts^)
