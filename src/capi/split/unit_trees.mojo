@@ -1,39 +1,45 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TREES FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo; the form of
-capi/split/unit_neural.mojo): Forest (core/member_route_rows_forest.mojo), Tree, ExtraTrees, Dart, IsolationForest
-(fam2c), Gbdt (p3gbdt: its own kind rule), Explain (late-bound: published at HELLO), and the catboost auto-rate function
-table. The statements of core/member_route_resolve.mojo and core/function_route_rows.mojo for them, in the same order.
-Exports `mjunit_trees_v1` only."""
+capi/split/unit_neural.mojo): Forest (ensemble/member_route_rows_forest.mojo), Tree, ExtraTrees, Dart and
+IsolationForest (fam2c). The statements of core/member_route_resolve.mojo for them, in the same order. Exports
+`mjunit_trees_v1` only.
+
+CUT ON 2026-12-28 (lane w981; its host compile took 221 s). The unit held seven families and instantiated every one's
+entries. It is three units by what the entries instantiate, so that none compiles an entry another does:
+  trees    (this root)                      the forest entries (RandomForest's and ExtraTrees', in which a tree and
+                                            DART's members also fit), the DART and IsolationForest entries, their five
+                                            members; AdaBoost's rounds and the random survival forest's tables, which
+                                            run the forest member's run
+  gbdt     (capi/split/unit_gbdt.mojo)      Gbdt and the catboost auto-rate table: gbdt/'s own entries
+  explain  (capi/split/unit_explain.mojo)   Explain, and the x_trees glue entry its route runs on (TreeSHAP, the
+                                            imported models, the forests' auxiliary queries)
+The glue was compiled here because four rows named it by import. They name it through xtrees/seam_trees_glue.mojo now,
+the seam the META rows already used: the single library inlines the same value; here the explain unit's address is
+asked once per process and section and is one acquire load per route afterwards.
+
+WHAT A CALL PAYS. A route is asked of the unit that holds the family, once per construction, as before; a route of a
+Forest, Tree, ExtraTrees or Dart reads the glue's address with one acquire load (once per construction; a member's
+calls of the glue go through the route's EntryRef as they did). The admission, model file and schema seams are
+answered by the same modules, with fewer compares before them than the one root had."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_abi import MemberPlan
-from core.member_families import MEMBER_FAMILY_EXPLAIN, member_family_name
-from core.member_late_entry import member_late_publish
+from core.member_families import member_family_name
 from core.split_unit import (
-    SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_FN_ROUTE,
+    SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS,
     split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result,
-    split_unit_fail, split_with_kind, split_library_refusal, split_table_at, split_not_here,
+    split_unit_fail, split_with_kind, split_library_refusal, split_not_here,
 )
 from core.split_unit_names import SPLIT_UNIT_TREES
 # wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
 # (core/member_schema_rows_trees.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
 from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
 from core.member_schema_rows_trees import schema_rows_trees
-# wave 55 (lane w55-fn-verify-tables' seam, wired by lane w55-layers): this unit's functions' packed layout and params
-# rows (core/function_schema_rows_trees.mojo, generated), answered twice per function per process (its plan's build)
-from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
-from core.function_schema_rows_trees import function_schema_rows_trees
 from xtrees.archive_unit_trees import archive_unit_trees_answer
 from xtrees.member_admit_trees import member_admit_trees_answer
 from ensemble.host_forest_admit import host_forest_admit_answer
-from core.split_unit_fn import split_put_function_route
 from ensemble.member_route_rows_forest import forest_route_serves, forest_route_row
 from xtrees.member_route_rows_fam2c import fam2c_route_serves, fam2c_route
-from gbdt.member_route_rows_p3gbdt import p3gbdt_route_serves, p3gbdt_route, p3gbdt_route_refusal
-from xtrees.member_route_rows_explain import explain_route_serves, explain_route_kind
-from gbdt.function_rows_p3gbdt import fn_p3gbdt_route_serves, fn_p3gbdt_route
-# Explain's member (late-bound: core/member_late_entry.mojo)
-from xtrees.explain_member import explain_member_v1
 # the front's calls into this unit (SPLIT_OP_SEAM, lane split-seams-a): this unit's schema hooks (SEAM_SCHEMA_HOOK,
 # core/split_hooks_trees.mojo, generated into the split stage by tools/ops/capi_split.py from the map's hook_modules)
 from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
@@ -42,12 +48,9 @@ from core.split_hooks_trees import split_hooks_answer
 from core.seam_ids_a import SEAM_DART_SCHEMA_FINISH
 from gbdt.trees_dart_new_words import dart_schema_finish_words
 from xtrees.front_seam_answer import front_seam_trees_answer  # lane untangle-front: DecisionTree's schema finish
-# lane untangle2-meta: the trees glue handed to the META rows / model-selection store entries (xtrees/seam_trees_glue.mojo)
-from core.native_descriptor_abi import NativeDescriptorCall
-from core.seam_ids_meta import SEAM_TREES_GLUE, SEAM_RSF_HOST_TABLE, SEAM_RSF_DEVICE_TABLE, SEAM_RSF_RELEASE
-from xtrees.glue_runs import x_trees_glue_v1
-# lane untangle2-meta (O1): the random survival forest's tables, now trees code, handed to the Survx route row
+# lane untangle2-meta (O1): the random survival forest's tables, trees code, handed to the Survx route row
 # (ensemble/seam_rsf.mojo)
+from core.seam_ids_meta import SEAM_RSF_HOST_TABLE, SEAM_RSF_DEVICE_TABLE, SEAM_RSF_RELEASE
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from ensemble.rsf_host_native import rsf_native_v1 as rsf_host_native_v1
 from ensemble.rsf_native import rsf_native_v1 as rsf_device_native_v1
@@ -90,13 +93,8 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         var fitted = MutPointer[AdaFitResult, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
         fitted[] = ada_fit_run(plan[])
         return
-    # lane untangle2-meta (audit, 2026-12-09): the per-process asks of seams 540-543 come LAST, so the per-call
-    # admission and archive seams above pay no added compare
-    if seam == SEAM_TREES_GLUE:
-        # lane untangle2-meta (xtrees/seam_trees_glue.mojo, id 540): the glue's code address, asked once per process
-        # and section by the META rows / model-selection store entries (SplitTreesGlue keeps it)
-        split_put_result(result, split_code_of(x_trees_glue_v1))
-        return
+    # lane untangle2-meta (audit, 2026-12-09): the per-process asks of seams 541-543 come LAST, so the per-call
+    # admission and archive seams above pay no added compare (lane w981: the glue's address, 540, is the explain unit's)
     if seam == SEAM_RSF_HOST_TABLE or seam == SEAM_RSF_DEVICE_TABLE or seam == SEAM_RSF_RELEASE:
         # lane untangle2-meta (ensemble/seam_rsf.mojo, ids 541-543): the RSF tables the Survx route row names, each on
         # the column where the single library's row names it (host table: CPU column; device table and release: GPU)
@@ -115,21 +113,10 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
         schema_rows_put(schema_rows_trees(split_int(pp, np, 1)), aa, na)
         return
-    if seam == SEAM_FUNCTION_SCHEMA_ROWS:  # twice per function per process (its plan's build)
-        schema_rows_put(function_schema_rows_trees(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
-        return
     raise split_not_here("trees", "seam " + String(seam))
 
 
-def _refusal(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) -> String:
-    if p3gbdt_route_serves(family):
-        return p3gbdt_route_refusal(family, kind, device, mode, vendor)  # (the HostGBDT kind rule went with HostGBDT, 2026-12-17)
-    return String("")
-
-
 def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
-    if p3gbdt_route_serves(family):
-        return p3gbdt_route(family, kind, device, mode, vendor)  # sets plan.kind itself
     if fam2c_route_serves(family):
         return split_with_kind(fam2c_route(family, device, mode, vendor), kind)
     if forest_route_serves(family):
@@ -138,23 +125,19 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
         if refusal.byte_length() > 0:
             raise Error(refusal)
         return split_with_kind(forest_route_row(family, device, mode, vendor), kind)
-    if explain_route_serves(family):
-        return split_with_kind(explain_route_kind(family, kind, device, mode, vendor), kind)
     raise split_not_here("trees", "the " + member_family_name(family) + " member family")
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
-    # audit2-seams (2026-12-09): SEAM first (asked per public call; it was tested after the seven operations asked once
-    # per process, verify lane, route or function plan); the others after it in their order
+    # audit2-seams (2026-12-09): SEAM first (asked per public call; it was tested after the operations asked once per
+    # process, route or function plan); the others after it in their order
     if operation == SPLIT_OP_SEAM:
         _seam(aa, na, pp, np, result)
         return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_TREES, aa, na)
-        member_late_publish(MEMBER_FAMILY_EXPLAIN, explain_member_v1)
     elif operation == SPLIT_OP_REFUSAL:
-        split_put_text(split_int(aa, na, 0), _refusal(split_int(pp, np, 0), split_int(pp, np, 1),
-            split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4)))
+        split_put_text(split_int(aa, na, 0), String(""))  # no rule of their own (the trees root's `_refusal` for them)
     elif operation == SPLIT_OP_ROUTE:
         split_put_plan(split_int(aa, na, 0), _route(split_int(pp, np, 0), split_int(pp, np, 1),
             split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4)))
@@ -162,13 +145,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         split_put_result(result, -1)
     elif operation == SPLIT_OP_WORDS:
         pass
-    elif operation == SPLIT_OP_FN_ROUTE:
-        var table = split_table_at(split_int(aa, na, 0))
-        if not fn_p3gbdt_route_serves(table[]):
-            raise split_not_here("trees", "the function entry table '" + table[] + "'")
-        split_put_function_route(split_int(aa, na, 1), fn_p3gbdt_route(table[]))
-        split_put_result(result, 1)
     else:
+        # (lane w981: no function table is left here: the catboost auto-rate table is the gbdt unit's)
         raise split_not_here("trees", "operation " + String(operation))
 
 
