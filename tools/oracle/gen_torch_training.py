@@ -6,9 +6,9 @@ fixture per optimizer and per learning-rate schedule (docs/plans/OPEN_WORK_0.9.2
     ~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_torch_training.py [--write] [--jobs N]
 
 Without --write it reports which files differ from what it would write (exit 1 when any does); with --write it
-rewrites them. torch is called here, offline, ONCE per regeneration (CPU, float64 on float32-exact inputs, so the
-pinned numbers are the mathematics of torch's update and not one float32 kernel's rounding); nothing here is
-imported by a test or by the product.
+rewrites them, each file whole or not at all. torch is called here, offline, ONCE per regeneration, under SETTINGS
+(CPU, float32, one thread, deterministic algorithms, no CUDA, a fixed seed); each case is trained a second time in
+float64, and the record holds how far the two are apart. Nothing here is imported by a test or by the product.
 
 What is trained. Linear(3, 4), Tanh, Linear(4, 2) under MSELoss (mean), from fixed weights (multiples of 1/16, exact
 in float32), on six fixed samples (multiples of 1/8), one full batch a step, no shuffle: ten steps are ten epochs of
@@ -18,17 +18,17 @@ optimizer's step, as torch's schedulers are stepped.
 
 What it writes, from one table of cases:
   tests/native/fixtures/torch_training/<case>.json   the record of one case: torch's version, the call made, the
-                                                     inputs, the ten losses, the final state_dict (float64)
+                                                     inputs, the ten losses, the final state_dict (float32)
   src/core/schema/verify_lanes.d/nn_training_fixtures.json
                                                      one verify test a case (identity.torch-training.<case>): the
                                                      same model, weights, data, optimizer and schedule through the
                                                      library's C functions, judged against the pinned losses and
                                                      final weights; the trained state is the digest
 
-Tolerance. The library trains in float32, torch here in float64: ten steps of a 26-parameter model at unit scale
-differ by float32 rounding carried through ten updates (of the order of 1e-6 at unit scale, by the size of a
-float32 unit; not measured here: the first run of the verify tests shows the margin). 5e-5 absolute on a weight and
-on a loss is above that and far below what a wrong update shows (a missing bias correction, a wrong decay form, a schedule one step off or a default that is
+Tolerance. The library and torch both train in float32 and round in different places: ten steps of a 26-parameter
+model at unit scale differ by float32 rounding carried through ten updates (of the order of 1e-6 at unit scale; each
+record's `float64_distance` is torch's own, and a case where it reaches a quarter of the tolerance is not written).
+5e-5 absolute on a weight and on a loss is above that and far below what a wrong update shows (a missing bias correction, a wrong decay form, a schedule one step off or a default that is
 not torch's all move a weight by more than 1e-3 within ten steps).
 
 Parallel. The cases are independent: they run across every core (--jobs, default the machine's cores; each worker
@@ -36,6 +36,7 @@ one torch thread). On the laptop pass --jobs 1 when another job is running.
 """
 import argparse
 import json
+import multiprocessing
 import os
 import pathlib
 import sys
@@ -47,7 +48,7 @@ LANES = REPO / "src" / "core" / "schema" / "verify_lanes.d" / "nn_training_fixtu
 REGEN = "~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_torch_training.py --write"
 STEPS = 10
 ATOL = 5e-5
-WHY = ("float32 training against torch's float64: rounding carried through ten updates of a 26-parameter model at "
+WHY = ("float32 training against torch's float32: rounding carried through ten updates of a 26-parameter model at "
        "unit scale; 5e-5 absolute is well above it and far below a wrong update, schedule or default (>= 1e-3)")
 
 # ---------------------------------------------------------------- the fixed model and data (exact in float32)
@@ -91,29 +92,62 @@ CASES = [
 ]
 
 
-def run_case(case):
-    """Ten steps of one case in torch (float64, one thread). Returns (name, losses, final state by key)."""
+#: Every torch setting that could change a number or its order, set in each worker before its first operation and
+#: written into every record.
+SETTINGS = {
+    "dtype": "float32", "device": "cpu", "CUDA_VISIBLE_DEVICES": "", "seed": 0, "num_threads": 1,
+    "num_interop_threads": 1, "use_deterministic_algorithms": True, "flush_denormal": False, "mkldnn": False,
+    "optimizer_implementation": "foreach=False (torch's single-tensor form)",
+}
+
+
+def start_worker():
+    """SETTINGS in this process (a pool's initializer; the interop thread count may be set once a process only)."""
+    os.environ["CUDA_VISIBLE_DEVICES"] = SETTINGS["CUDA_VISIBLE_DEVICES"]
     import torch
 
-    torch.set_num_threads(1)
-    name, opt_name, opt_args, sched = case
-    f64 = torch.float64
-    model = torch.nn.Sequential(torch.nn.Linear(3, 4), torch.nn.Tanh(), torch.nn.Linear(4, 2)).to(f64)
+    torch.set_num_threads(SETTINGS["num_threads"])
+    torch.set_num_interop_threads(SETTINGS["num_interop_threads"])
+    torch.use_deterministic_algorithms(SETTINGS["use_deterministic_algorithms"])
+    torch.set_flush_denormal(SETTINGS["flush_denormal"])
+    torch.backends.mkldnn.enabled = SETTINGS["mkldnn"]
+    torch.set_default_device(SETTINGS["device"])
+    torch.set_default_dtype(torch.float32)
+
+
+def run_case(case):
+    """Ten steps of one case in torch, in float32 (the pinned numbers) and again in float64 (how far float32 rounding
+    moves them: the record's `float64_distance`). Returns (name, losses, final state by key, version, distance)."""
+    import torch
+
+    losses, state = _train(case, torch.float32)
+    losses64, state64 = _train(case, torch.float64)
+    pairs = list(zip(losses, losses64)) + [p for k in state for p in zip(state[k], state64[k])]
+    return case[0], losses, state, torch.__version__.split("+")[0], max(abs(a - b) for a, b in pairs)
+
+
+def _train(case, dtype):
+    """Ten steps of one case in `dtype`: (the loss of every step, the final state by key)."""
+    import torch
+
+    torch.manual_seed(SETTINGS["seed"])
+    _name, opt_name, opt_args, sched = case
+    model = torch.nn.Sequential(torch.nn.Linear(3, 4), torch.nn.Tanh(), torch.nn.Linear(4, 2)).to(dtype)
     with torch.no_grad():
-        model[0].weight.copy_(torch.tensor(W0, dtype=f64))
-        model[0].bias.copy_(torch.tensor(B0, dtype=f64))
-        model[2].weight.copy_(torch.tensor(W2, dtype=f64))
-        model[2].bias.copy_(torch.tensor(B2, dtype=f64))
-    x = torch.tensor(X, dtype=f64)
-    y = torch.tensor(Y, dtype=f64)
-    loss_fn = torch.nn.MSELoss()
-    opt = getattr(torch.optim, opt_name)(model.parameters(), **opt_args)
+        model[0].weight.copy_(torch.tensor(W0, dtype=dtype))
+        model[0].bias.copy_(torch.tensor(B0, dtype=dtype))
+        model[2].weight.copy_(torch.tensor(W2, dtype=dtype))
+        model[2].bias.copy_(torch.tensor(B2, dtype=dtype))
+    x = torch.tensor(X, dtype=dtype)
+    y = torch.tensor(Y, dtype=dtype)
+    loss_fn = torch.nn.MSELoss(reduction="mean")
+    opt = getattr(torch.optim, opt_name)(model.parameters(), foreach=False, **opt_args)
     scheduler = None
     if sched is not None:
         scheduler = getattr(torch.optim.lr_scheduler, sched[0])(opt, **sched[1])
     losses = []
     for _ in range(STEPS):
-        opt.zero_grad()
+        opt.zero_grad(set_to_none=True)
         loss = loss_fn(model(x), y)
         loss.backward()
         opt.step()
@@ -121,7 +155,7 @@ def run_case(case):
             scheduler.step()
         losses.append(float(loss.detach()))
     state = {k: v.detach().reshape(-1).tolist() for k, v in model.state_dict().items()}
-    return name, losses, state, torch.__version__.split("+")[0]
+    return losses, state
 
 
 # ---------------------------------------------------------------- the two outputs
@@ -180,12 +214,12 @@ def lane_of(index, case, losses, state, torch_version):
     return {
         "lane": "identity.torch-training." + name, "profile": "identity",
         "note": (f"{spelled}: Linear(3, 4), Tanh, Linear(4, 2) under MSELoss from fixed weights, ten full-batch "
-                 f"steps on six fixed samples. Independent answer: torch {torch_version} (float64), pinned by "
+                 f"steps on six fixed samples. Independent answer: torch {torch_version} (float32), pinned by "
                  f"tools/oracle/gen_torch_training.py in tests/native/fixtures/torch_training/{name}.json: the loss "
                  "of every step (loss_curve_) and the final weights. Tamper: X's first word."),
         "expect_source": (f"torch {torch_version} torch.optim.{spelled.split(' under ')[0]}"
                           + (f", torch.optim.lr_scheduler.{_spelled(sched[0], sched[1])}" if sched else "")
-                          + f", float64, called once offline ({REGEN}); tolerance: {WHY}"),
+                          + f", float32, called once offline ({REGEN}); tolerance: {WHY}"),
         "estimator": "Sequential", "fit": False, "calls": calls,
         "expect": [{"name": key, "values": state[key], "atol": ATOL}
                    for key in ("0.weight", "0.bias", "2.weight", "2.bias")],
@@ -194,12 +228,15 @@ def lane_of(index, case, losses, state, torch_version):
     }
 
 
-def fixture_of(case, losses, state, torch_version):
+def fixture_of(case, losses, state, torch_version, distance):
     name, opt_name, opt_args, sched = case
     return {
         "source": "tools/oracle/gen_torch_training.py (a pinned reference: regenerate, never edit)",
         "regenerate": REGEN,
-        "reference": f"torch {torch_version}, CPU, float64",
+        "reference": f"torch {torch_version}, CPU, float32",
+        "torch_version": torch_version,
+        "torch_settings": SETTINGS,
+        "float64_distance": distance,
         "case": name,
         "optimizer": {"class": opt_name, "arguments": opt_args},
         "scheduler": None if sched is None else {"class": sched[0], "arguments": sched[1]},
@@ -223,19 +260,21 @@ def main():
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="worker processes (default: every core)")
     args = parser.parse_args()
     jobs = max(1, min(args.jobs, len(CASES)))
-    if jobs == 1:
-        results = [run_case(case) for case in CASES]
-    else:
-        with ProcessPoolExecutor(max_workers=jobs) as pool:
-            results = list(pool.map(run_case, CASES))
+    # (spawn, never fork: each worker imports torch itself, after its environment is set)
+    with ProcessPoolExecutor(max_workers=jobs, mp_context=multiprocessing.get_context("spawn"),
+                             initializer=start_worker) as pool:
+        results = list(pool.map(run_case, CASES))
     outputs = {}
     lanes = []
     version = results[0][3]
     for index, (case, result) in enumerate(zip(CASES, results)):
-        name, losses, state, torch_version = result
+        name, losses, state, torch_version, distance = result
         if name != case[0]:
             raise SystemExit(f"gen_torch_training: case order lost ({name} for {case[0]})")
-        outputs[FIXTURES / (name + ".json")] = _dump(fixture_of(case, losses, state, torch_version))
+        if not distance < ATOL / 4:
+            raise SystemExit(f"gen_torch_training: {name}: float32 and float64 differ by {distance}, too near the "
+                             f"tolerance {ATOL}: nothing written")
+        outputs[FIXTURES / (name + ".json")] = _dump(fixture_of(case, losses, state, torch_version, distance))
         lanes.append(lane_of(index, case, losses, state, torch_version))
     outputs[LANES] = _dump({
         "source": ("GENERATED by tools/oracle/gen_torch_training.py; do not edit (lane w995, 2026-12-28; "
@@ -253,7 +292,9 @@ def main():
             stale.append(path)
             if args.write:
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(text)
+                part = path.with_name(path.name + f".{os.getpid()}.part")
+                part.write_text(text)
+                os.replace(part, path)  # (whole or not at all)
     word = "wrote" if args.write else "differs"
     for path in stale:
         print(f"gen_torch_training: {word} {path.relative_to(REPO)}")
