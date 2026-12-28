@@ -134,9 +134,9 @@ struct RankView(ImplicitlyCopyable, Movable):
 
 
 @always_inline
-def rank_sort_key(v: Float32) -> UInt32:
-    # Stable descending numeric order. Signed zeros have the same rank key.
-    return sort_key_bits(v if v != 0 else Float32(0), True)
+def rank_sort_key[descending: Bool = True](v: Float32) -> UInt32:
+    # Stable numeric order. Signed zeros have the same rank key.
+    return sort_key_bits(v if v != 0 else Float32(0), descending)
 
 
 @always_inline
@@ -263,7 +263,7 @@ def _xe_correction[third: Bool](a: RankView, row: Int, first: Int, winner: Int):
 @always_inline
 def pfound_query(a: RankView, q: Int, top: Int, decay_bits: Int):
     """(lane w1068) CatBoost's PFound of query `q` into plane 1 (gbdt/targets/pfound_metric.mojo): its documents in
-    `order` (best score first, equal scores in their given order), at most `top` positions (-1: all). With subgroups
+    `order` (best score first, equal scores lowest relevance first), at most `top` positions (-1: all). With subgroups
     (`a.weighted`: `a.weights` holds each document's code within its query, below the query's size) a document whose
     code was met earlier is passed over; `a.second`, the sort's spare column, marks the codes met. A serial chain by its
     mathematics (each look probability is the one before it times a factor, and which document is passed over depends on
@@ -469,7 +469,10 @@ def rank_row[phase: Int](a: RankView, row: Int, arg: Int, width: Int, col: Int):
 
 trait RankStages:
     def rows[phase: Int](mut self, a: RankView, count: Int, arg: Int, width: Int, col: Int) raises: ...
-    def order_by[labels: Bool](mut self, a: RankView) raises: ...
+    # `a.order`: the rows by query, then by the labels or the scores, highest first; equal ones keep their given order,
+    # or with `low_label_first` the lower label stands first and equal labels keep their given order. The labels are the
+    # workspace's own for its whole life: their order is made once, at the first such call, and every sort starts from it.
+    def order_by[labels: Bool, low_label_first: Bool](mut self, a: RankView) raises: ...
 
 
 def rank_fold[R: RankStages, phase: Int](mut r: R, a: RankView, largest: Int, width: Int, col: Int) raises:
@@ -480,14 +483,14 @@ def rank_fold[R: RankStages, phase: Int](mut r: R, a: RankView, largest: Int, wi
 
 
 def rank_ideal[R: RankStages](mut r: R, a: RankView, largest: Int, cutoff: Int = LR_CUTOFF) raises:
-    r.order_by[True](a)
+    r.order_by[True, False](a)
     r.rows[RR_IDCG](a, a.n, cutoff, 0, 0)
     rank_fold[R, RR_SUM](r, a, largest, 1, 0)
     r.rows[RR_SAVE_IDCG](a, a.groups, 0, 0, 0)
 
 
 def lambda_derivatives[R: RankStages](mut r: R, a: RankView, largest: Int) raises:
-    r.order_by[False](a)
+    r.order_by[False, False](a)
     r.rows[RR_CLEAR](a, a.n, 0, 0, 0)
     for k in range(0, min(LR_CUTOFF, largest - 1), LR_STRIPE):  # driver-loop: over stripes of ranks above the cutoff
         r.rows[RR_LAMBDA_PAIRS](a, a.n, k, 0, 0)
@@ -510,7 +513,7 @@ def xe_derivatives[R: RankStages](mut r: R, a: RankView, largest: Int) raises:
 
 
 def rank_ndcg[R: RankStages](mut r: R, a: RankView, largest: Int, cutoff: Int = LR_CUTOFF) raises:
-    r.order_by[False](a)
+    r.order_by[False, False](a)
     r.rows[RR_DCG](a, a.n, cutoff, 0, 0)
     rank_fold[R, RR_SUM](r, a, largest, 1, 0)
     r.rows[RR_QUERY_NDCG](a, a.groups, 0, 0, 0)
@@ -519,7 +522,7 @@ def rank_ndcg[R: RankStages](mut r: R, a: RankView, largest: Int, cutoff: Int = 
 
 def rank_pfound[R: RankStages](mut r: R, a: RankView, top: Int, decay: Float32) raises:
     """(lane w1068) The mean PFound of the pool's queries into `a.direction[0]`."""
-    r.order_by[False](a)
+    r.order_by[False, True](a)
     r.rows[PF_QUERY](a, a.groups, top, Int(bitcast[DType.uint32](decay)), 0)
     _query_mean(r, a)
 

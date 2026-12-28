@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_admit_causal.mojo b/ensemble/meta_admit_causal.mojo
+--- a/ensemble/meta_admit_causal.mojo
++++ b/ensemble/meta_admit_causal.mojo
+@@ -674,7 +674,7 @@
+         words[CAUSAL_W_DR_ITERATIONS] = 1.0
+         if iterations.kind != SCHEMA_VALUE_NONE:
+             var m = _int(iterations)
+-            if m < 0:
++            if m < 1:  # SABOTAGE w1061a-iterations-zero-refused: mc_iters=0 is refused, both columns
+                 raise Error("ValueError: DRLearner: mc_iters must be None or an integer >= 0, got " + String(m))
+             words[CAUSAL_W_DR_ITERATIONS] = Float64(max(m, 1))  # (econml's `self.mc_iters or 1`: 0 is None)
+         var how = _final(e, keys, values, "mc_agg")

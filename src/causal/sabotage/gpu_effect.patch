@@ -10,4 +10,4 @@ index 0248a99228..e22224a52f 100644
 +        dst[unsafe_offset=i] = dsub(dfrom_f32(scores[unsafe_offset=nn + i]), dfrom_f32(scores[unsafe_offset=i]))  # SABOTAGE causal-gpu-effect (cov-nf-c-gpu-causal): the device T effect mu0 - mu1
      elif kd == EF_X:
          dst[unsafe_offset=i] = x_blend_word(proba_word(scores[unsafe_offset=2 * nn + i]), dfrom_f32(scores[unsafe_offset=i]), dfrom_f32(scores[unsafe_offset=nn + i]))
-     else:
+     elif kd == EF_GIVEN_LESS:

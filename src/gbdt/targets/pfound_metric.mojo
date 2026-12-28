@@ -2,14 +2,16 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """CatBoost's PFound as the held-out metric of a ranking fit (lane w1068): what a fit given GradientBoosting's
 `eval_metric` carries of it. The metric itself is one body for both columns, gbdt/targets/lightgbm_ranking.mojo
-`pfound_query`: a query's documents best score first, the sum of relevance times the probability that a reader who
+`pfound_query`: a query's documents best score first (equal scores: the lower relevance first, then the given order; the
+sort's one two-part key, `RankStages.order_by[_, True]`), the sum of relevance times the probability that a reader who
 stops at a relevant document, and leaves with probability 1 - decay after each, still looks. A document whose subgroup
 stood earlier in its query's walk is passed over: it changes neither the sum nor the probability and it uses one of the
 `top` positions. The metric of a held-out set is the mean over its queries (this library's queries have weight 1); the
 curve, the overfitting detector and use_best_model read 1 - PFound, as they read 1 - NDCG.
 
 The rule and the defaults (decay 0.85, top -1: every position) are CatBoost's (catboost.ai, "PFound"; the subgroup rule
-from catboost/libs/metrics/pfound.h, read for behaviour; gbdt/PROVENANCE.md).
+from catboost/libs/metrics/pfound.h and the order of equal scores from doc_comparator.h beside it, read for behaviour;
+gbdt/PROVENANCE.md).
 
 A fit with the metric sends the ELEVENTH option string of its request (gbdt/fit_request.mojo `GbdtFitArgs.strs`; the ten
 before it in full, the ninth and tenth empty when unset): [top, decay's float32 bits, the subgroup codes' address (0
