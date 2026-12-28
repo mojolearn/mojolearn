@@ -1,0 +1,12 @@
+diff --git a/gemm/int8_seams.mojo b/gemm/int8_seams.mojo
+--- a/gemm/int8_seams.mojo
++++ b/gemm/int8_seams.mojo
+@@ -60,7 +60,7 @@
+     var f = i32_to_f32_pinned(acc)
+     if e_sum >= -126 and e_sum <= 127:
+         return ftz(identical_mul(f, pow2_f32(e_sum)))
+-    if f == Float32(0.0):
++    if f == Float32(0.5):  # SABOTAGE w985-int8-zero-sum-scaled: a zero sum meets the infinite scale, both columns
+         return f
+     if e_sum > 127:
+         return ftz(identical_mul(f, pow2_f32(128)))

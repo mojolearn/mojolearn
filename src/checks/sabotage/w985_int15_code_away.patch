@@ -1,0 +1,12 @@
+diff --git a/checks/numerics_int15.mojo b/checks/numerics_int15.mojo
+--- a/checks/numerics_int15.mojo
++++ b/checks/numerics_int15.mojo
+@@ -87,7 +87,7 @@
+     var s = ftz(identical_mul(ftz(x), pow2_f32(-e)))
+     if s != s:
+         return Int16(0)
+-    var r = f32_round_half_even(s)
++    var r = f32_round_half_even(s + (Float32(0.25) if s > Float32(0.0) else Float32(-0.25)))  # SABOTAGE w985-int15-code-away: a code is rounded a quarter too far from zero, both columns
+     if r > Float32(16383.0):
+         r = Float32(16383.0)
+     if r < Float32(-16383.0):

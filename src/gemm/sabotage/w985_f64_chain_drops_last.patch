@@ -1,0 +1,11 @@
+diff --git a/gemm/f64_cells.mojo b/gemm/f64_cells.mojo
+--- a/gemm/f64_cells.mojo
++++ b/gemm/f64_cells.mojo
+@@ -68,7 +68,7 @@
+     """C[i, j] as a word: `a_row` = i * a_si, `b_col` = j * b_sj. The chain of the module note: one `dfma` a
+     step, at one site."""
+     var acc = D64_ZERO
+-    for p in range(k):
++    for p in range(k - 1):  # SABOTAGE w985-f64-chain-drops-last: the binary64 sum stops one step early, both columns
+         acc = dfma(a.unsafe_load(a_row + p * a_sp), b.unsafe_load(p * b_sp + b_col), acc)
+     return dcanon(acc)

@@ -1,0 +1,12 @@
+diff --git a/checks/numerics.mojo b/checks/numerics.mojo
+--- a/checks/numerics.mojo
++++ b/checks/numerics.mojo
+@@ -1753,7 +1753,7 @@
+         b & UInt32(0x007FFFFF)
+     ) != UInt32(0):
+         return UInt16(0x7FC0)
+-    var lsb = (b >> UInt32(16)) & UInt32(1)
++    var lsb = UInt32(1)  # SABOTAGE w985-bf16-narrow-tie-up: a tie goes away from zero, both columns
+     var rounded = b + UInt32(0x7FFF) + lsb
+     return UInt16(rounded >> UInt32(16))
+ 
