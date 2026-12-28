@@ -2228,6 +2228,8 @@ def function_value_lines(v, where, owner="lane"):
     lane verify-compact), as the C library decodes the case's C arrays (capi/tests/function_cases_load.h `fcl_values`
     and capi `_c_named`). A BOOL is its stated value ({"integer"}: the C case writer's number since lane fnfix).
     `owner` (lane wire-gen): "lane", a make or a call."""
+    if not isinstance(v, dict) or "key" not in v or "kind" not in v or (v["kind"] == "tree" and "value" not in v):
+        raise TableError("%s: a case value is {\"key\", \"kind\", its value}, not %r" % (where, v))
     form, arg = function_value(v, where)
     return [pair_line(owner, "", v["key"], form, arg)]
 
@@ -2434,11 +2436,19 @@ def array_bytes(a, where):
     else:
         fmt = DTYPE_PACK[dtype]
         parts = []
-        for x in a.get("data", []):
-            if fmt in ("<f", "<d", "<e"):
-                parts.append(struct.pack(fmt, float(x)))
-            else:
-                parts.append(struct.pack(fmt, int(x)))
+        data = a.get("data", [])
+        # a bfloat16 array is stated by its raw 16-bit words (16256 is 1.0), as a case's is: 1.0 would be the word 1
+        if dtype == "BF16" and not all(type(x) is int for x in data):
+            raise TableError("%s: BF16 array %s is given by its raw 16-bit words, whole numbers (1.0 is 16256)" % (
+                where, a.get("key")))
+        try:
+            for x in data:
+                if fmt in ("<f", "<d", "<e"):
+                    parts.append(struct.pack(fmt, float(x)))
+                else:
+                    parts.append(struct.pack(fmt, int(x)))
+        except (struct.error, OverflowError, TypeError, ValueError) as e:
+            raise TableError("%s: array %s holds a number that is no %s: %s" % (where, a.get("key"), dtype, e))
         raw = b"".join(parts)
     if "shape" in a:
         shape = [int(e) for e in a["shape"]]
@@ -2699,6 +2709,7 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
     leftovers3 W-LO10): a function lane's "after" calls append to lane.after as after_k ("on" -1 is then the
     function's state output)."""
     out, named, digest, tampered, product = [], {}, -1, False, 0
+    array_refusal = member_schema().call_array_refusal
     # lane verify-in-core round 2 (sub-lane P): the "$name"s a later call's ref ARRAY reads: their calls keep their
     # RESULT (core VerifyCall.keep_result)
     read_back = {a["ref"] for call in calls or [] for a in call.get("arrays", []) if isinstance(a, dict) and "ref" in a}
@@ -2826,6 +2837,9 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
             out += construct_value_lines("", c, w, owner=var)
         check_program_device(call, w)
         for a in call.get("arrays", []):
+            refused = array_refusal(a)
+            if refused is not None:
+                raise TableError("%s: %s" % (w, refused))
             if "ref" in a:
                 # lane verify-in-core round 2 (sub-lane P): an earlier call's RESULT field as this array (dtype -8,
                 # core VERIFY_ARRAY_REF; "*" every field of it, in order)
@@ -2856,7 +2870,7 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
                 continue
             if "from" not in a and "name" in a and "key" not in a:
                 # lane wire-gen2 (nn-graph W4): an explicit light array {"name", "dtype", "shape", "values"} in the
-                # method's declared order: the case array's data form
+                # method's declared order: the case array's data form (exactly these keys: `call_array_refusal`)
                 a = {"key": a["name"], "dtype": a["dtype"], "shape": a["shape"], "data": a["values"]}
             out.append(array_line(var, "arrays", fixture_array(a, fixture, w) if "from" in a else a, w))
         if call.get("digest"):

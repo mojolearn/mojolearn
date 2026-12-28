@@ -10354,6 +10354,36 @@ def _case_array_ok(a, keys=None, text=True, parts=False):
     return isinstance(a.get("data"), list) and ("shape" in a or "rows" in a)
 
 
+def call_array_refusal(a):
+    """Why one array of a lane's call ("calls" / "after") is of no form the verify table writes, in words, or None. The
+    one check of this generator's `_verify_calls` (a problem naming the test) and tools/ops/gen_verify_table.py
+    `calls_lines` (a TableError). The forms: an array filled by the ramp ({"key" or "name", "shape", "fill": "ramp"}); the
+    light array {"name", "dtype", "shape", "values"}, exactly those; and, under "key", an earlier call's field ("ref",
+    "field"), "absent", a fixture column ("from"), "csr", or a "dtype" with "data" and its "shape" or "rows", or with
+    "gen" or "bits" and its "shape". The numbers of "values" and "data" are the same: a BF16 array's are its raw 16-bit
+    words (16256 is 1.0), every other dtype's its elements."""
+    if not isinstance(a, dict):
+        return "a call's array is an object"
+    if a.get("fill") == "ramp":
+        return None
+    if "key" not in a:
+        if set(a) == {"name", "dtype", "shape", "values"} and isinstance(a["shape"], list) \
+                and isinstance(a["values"], list):
+            return None
+        return ("array %r: an array given by \"name\" is {\"name\", \"dtype\", \"shape\", \"values\"} (or \"fill\": "
+                "\"ramp\" over its \"shape\"); one with \"data\" says \"key\"" % (a.get("name"),))
+    if "ref" in a:
+        return None if isinstance(a.get("field"), str) else (
+            "array %r: a ref array names the \"field\" of the earlier call" % (a["key"],))
+    if "absent" in a or "from" in a or "csr" in a:
+        return None  # (their own checks say what these hold)
+    if "dtype" in a and ((isinstance(a.get("data"), list) and ("shape" in a or "rows" in a))
+                         or (("gen" in a or "bits" in a) and isinstance(a.get("shape"), list))):
+        return None
+    return ("array %r: an array given by \"key\" is {\"key\", \"dtype\", \"shape\" or \"rows\" / \"cols\", \"data\"} (or "
+            "\"gen\" / \"bits\" with its \"shape\")" % (a["key"],))
+
+
 #: lane verify-in-core round 2 (sub-lane P): the safetensors weight rules of a lane's generated checkpoint file
 #: (tools/ops/gen_verify_table.py `safetensors_bytes`): "p3lm3" capi/tests/smoke_p3lm3.h's integer-arithmetic weights
 #: (a rank-1 tensor 1.0, element k of tensor t ((k * 7 + t * 3) % 13 - 6) / 16), "ramp" lane NN3's ramp, "zero" every
@@ -10709,6 +10739,10 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
             elif isinstance(a, dict) and "csr" in a and not _case_array_ok(a):
                 problem(w, "a CSR array is {\"key\", \"dtype\": F32 | F64, \"csr\": {\"rows\", \"cols\", \"data\", "
                            "\"indices\", \"indptr\"}, \"index\": I32 | I64}")
+            else:
+                refused = call_array_refusal(a)
+                if refused is not None:
+                    problem(w, refused)
         if "refusal" in c and (not isinstance(c["refusal"], str) or not c["refusal"]
                                or not {"as", "also", "digest", "tamper", "inout", "load"}.isdisjoint(c)):
             problem(w, "refusal is the words a refused call's refusal holds (no \"as\", \"also\", \"digest\", "
