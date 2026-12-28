@@ -45,6 +45,7 @@ comptime SS_UCM_POWELL = 6
 comptime SS_UCP_FILTERED = 1
 comptime SS_UCP_SMOOTHED = 2
 comptime SS_UCP_DYNAMIC = 3
+comptime SS_UCP_DYNAMIC_FILTERED = 4
 
 # kinds of model
 comptime SS_KIND_LINEAR = 0

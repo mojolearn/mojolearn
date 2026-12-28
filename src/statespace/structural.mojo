@@ -38,6 +38,7 @@ from statespace.request import (
     ss_status, SS_ST_UC_FAILED, SS_UC_LEVEL, SS_UC_TREND, SS_UC_STOCH_LEVEL, SS_UC_STOCH_TREND,
     SS_UC_STOCH_SEASONAL, SS_UC_IRREGULAR, SS_X_INNOV, SS_X_SCOV, SS_X_GAIN, SS_X_PRED,
     SS_UCM_BFGS, SS_UCM_LBFGS, SS_UCM_CG, SS_UCM_NEWTON, SS_UCM_NCG, SS_UCM_POWELL, SS_UCP_SMOOTHED, SS_UCP_DYNAMIC,
+    SS_UCP_DYNAMIC_FILTERED,
 )
 from statespace.kalman import (
     wmat, wvec, kf_predict, kf_update, kf_filter_one, kf_smooth_one, W_PP, W_PF, W_KT, W_A, W_LP, W_D, W_E, W_G,
@@ -394,8 +395,9 @@ def uc_predict_one[W: Int](
     """THE PREDICTIONS of series b at the fitted variances (b's k words of `variances`) of the steps 0 .. span - 1, to
     dst + b span: the fit's own filter again over the series (its prior, its scale), then by `info`
     (statespace/request.mojo SS_UCP_*): the observation of the FILTERED state, of the SMOOTHED state, or, DYNAMIC from
-    step d < nt, the one-step-ahead predictions of the steps before d, then the predictions of the predicted state of
-    d by the transition alone (statsmodels' `dynamic`: the observations from d on are not used). The steps from nt on
+    step d < min(nt, span), the one-step-ahead predictions of the steps before d (DYNAMIC_FILTERED: their filtered
+    states' observations), then the predictions of the predicted state of d by the transition alone (statsmodels'
+    `dynamic`: the observations from d on are not used). The steps from nt on
     continue by the transition from the last state each form holds. The irregular-only model's design is 0, so every
     prediction is. Returns 0, or the filter's or smoother's status word."""
     var o = dst.unsafe_offset(b * span)
@@ -423,15 +425,18 @@ def uc_predict_one[W: Int](
     var inside = min(nt, span)
     var at = nt
     var last = smb.unsafe_offset((nt - 1) * n)
-    if info == SS_UCP_DYNAMIC:
-        inside = min(d + 1, span)
+    var held = smb
+    if info == SS_UCP_DYNAMIC or info == SS_UCP_DYNAMIC_FILTERED:
+        inside = d
         at = d + 1
         last = pmb.unsafe_offset(d * n)
+        o[unsafe_offset=d] = _uc_observe[W](v, n, last)
+        if info == SS_UCP_DYNAMIC:
+            held = pmb
     elif info == SS_UCP_SMOOTHED:
         st = kf_smooth_one[W](b, nt, n, nb, f, 0, q, 0, smean, scov, pm, pc, ws)
         if st != Int32(0):
             return st
-    var held = pmb if info == SS_UCP_DYNAMIC else smb
     for t in range(inside):  # the steps' observations of the states held (independent: one dot each)
         o[unsafe_offset=t] = _uc_observe[W](v, n, held.unsafe_offset(t * n))
     var xf = wvec(ws, nb, V_XF)
