@@ -62,8 +62,9 @@ from metrics.metrics_fn_request import (
     FI_LABELS_COUNT, FI_POS_LENGTH, FI_TRUE_COLS, FI_PRED_ROWS, FI_TRUE_RANK, FI_PRED_RANK, FI_LABELS_RANK,
     FN_ACCURACY, FN_F1, FN_ROC_AUC, FN_PR_CURVE, FN_BALANCED_ACCURACY, FN_ZERO_ONE, FN_AVERAGE_PRECISION, FN_HINGE,
     FN_R2, FN_RMSE, FN_REG_REPORT, FN_RANKING_REPORT, FN_CM_THRESHOLDS, FN_METRIC_THRESHOLDS, FN_CALIBRATION,
-    FN_CONSENSUS,
+    FN_CONSENSUS, FN_SILHOUETTE_SAMPLES, FN_SILHOUETTE_SCORE,
 )
+from metrics.silhouette_forms import SilhouetteRequest, silhouette_request
 from metrics.metrics_fn_thresholds import (
     fn_cm_thresholds, fn_metric_thresholds, fn_calibration_curve, fn_consensus_score,
 )
@@ -434,10 +435,14 @@ def metrics_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("RuntimeError: metrics function entry: the request layout differs")
         var word = 0
         var f = FnFloats(unsafe_from_address=ff)
+        var lent = MetricLent()
+        # silhouette's sample and its metric's own distances (metrics/silhouette_forms.mojo), before its lent arrays become slots
+        var taken = SilhouetteRequest()
+        if operation == FN_SILHOUETTE_SAMPLES or operation == FN_SILHOUETTE_SCORE:
+            silhouette_request(a, q, f, operation == FN_SILHOUETTE_SAMPLES, lent, taken)
         # lane w911: the arrays lent on the device, each a slot from here on (metrics/metrics_fn_lent.mojo). One test of a
         # call's three dtype words together; the regression ops (whose int 27 is a count) and consensus_score's lists read
         # their own words
-        var lent = MetricLent()
         if fn_request_lent(q) and operation != FN_REG_REPORT and operation != FN_CONSENSUS and (
                 operation < FN_R2 or operation > FN_RMSE):
             fn_lent_request(operation, a, q, lent)
@@ -469,6 +474,7 @@ def metrics_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             # 10 .. 22 and 40 .. 45 (the clustering metrics)
             word = metrics_fn_cluster(operation, a, q, f)
         _ = lent^  # the slots the op's runs read: freed now, after its last wait
+        taken.keep()
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
     except problem:

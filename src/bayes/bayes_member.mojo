@@ -39,7 +39,7 @@ Fitted-state blocks (MEMBER_OP_EXPORT; BY_INDEX walks SCALARS, the model's prese
 last state):
   MEMBER_BLOCK_SCALARS float64 1 x 8: [0] num_chains, [1] kept draws per chain, [2] d (unconstrained parameters),
     [3] the target's kind, [4] the sampler's ALGO_*, [5] the program's inputs (UserModel), [6] run's extra_fields
-    mask (BAYES_EXTRA_*; lane lack-a3, was reserved), [7] reserved
+    mask (BAYES_EXTRA_*; lane lack-a3, was reserved), [7] 1 when the sampler's mass matrix is dense
   IMPORT (lane lack-a3; the check hand-over of core/member_meta_archive.mojo walks the BY_INDEX blocks): the same
     blocks in the walk's order, SCALARS first (the site layout re-read from the state's own target words, checked
     against words 3 and 5), the last with MEMBER_IMPORT_DONE; nothing is re-run
@@ -48,7 +48,8 @@ last state):
     group_by_chain=False); a name the model has not is ABSENT (the export answers block -1: SHARED NEED R1-E)
   FAMILY+12 diverging (int64, one per draw), +13 accept_prob, +14 potential_energy (float32), +15 num_steps,
     +16 tree_depth (int64)
-  FAMILY+20 z (num_chains x d float32), +21 step_size (1 x num_chains), +22 inverse_mass_matrix (num_chains x d)
+  FAMILY+20 z (num_chains x d float32), +21 step_size (1 x num_chains), +22 inverse_mass_matrix (num_chains x d;
+    num_chains x d^2 of a dense run), +24..+26 their shapes (int64, export only: made at the first read after a run)
 
 LIFETIME: the state owns every word (the targets' data are its NEW words; the run's outputs its lists). THE GIL:
 MEMBER_GIL_FREE (the door runs the same request with the GIL released; the store has its own lock). SERIAL BY NATURE
@@ -79,7 +80,7 @@ from bayes.models import MODEL_MVN, MODEL_LINREG, MODEL_LOGREG, MODEL_HIER, MODE
 from bayes.samplers import (
     ALGO_RWM, ALGO_HMC, ALGO_NUTS, PL_ALGO, PL_KIND, PL_N, PL_P, PL_D, PL_INTERCEPT, PL_S0, PL_S1, PL_S2, PL_CHAINS,
     PL_WARMUP, PL_SAMPLES, PL_THIN, PL_KEPT, PL_SEED_LO, PL_SEED_HI, PL_EPS0, PL_ADAPT_STEP, PL_ADAPT_MASS,
-    PL_TARGET, PL_DEPTH, PL_NSTEPS, PL_TRAJ, PL_SCALE, PL_HAS_INIT, PL_STRIDE, EF_COUNT, EI_COUNT,
+    PL_TARGET, PL_DEPTH, PL_NSTEPS, PL_TRAJ, PL_SCALE, PL_HAS_INIT, PL_STRIDE, PL_DENSE, EF_COUNT, EI_COUNT,
     workspace_stride, word_of,
 )
 from bayes.run import McmcRequest, run_host
@@ -111,6 +112,7 @@ comptime _S_MODEL = 1
 comptime _S_STEP = 2          # RWM: scale
 comptime _S_ADAPT_STEP = 3
 comptime _S_ADAPT_MASS = 4
+comptime _S_DENSE = 5
 comptime _S_TARGET = 6
 comptime _S_TRAJ = 7          # HMC
 comptime _S_NSTEPS_GIVEN = 8  # HMC
@@ -156,6 +158,8 @@ comptime BAYES_B_DEPTH = 16
 comptime BAYES_B_Z = 20
 comptime BAYES_B_STEP_SIZE = 21
 comptime BAYES_B_INV_MASS = 22
+#: the three shapes of the last state's arrays (export only), in the order of BAYES_B_Z, STEP_SIZE, INV_MASS
+comptime BAYES_B_STATE_SHAPES = 24
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -208,6 +212,7 @@ struct BayesMemberSlot(Copyable, Movable, Defaultable):
     var grouped: Bool                  # the last get_samples / get_extra_fields asked group_by_chain=True
     var summary: List[List[Float64]]   # the last summary: site block * SUM_COUNT + column, k words each ([]: absent)
     var renames: List[UInt8]           # lane wiring-rows (G12 W7): the BAYES_B_RENAMES pairs of the last export
+    var state_shapes: List[Int64]      # BAYES_B_STATE_SHAPES: [chains, d], [chains], [chains, d] or [chains, d, d]
 
     def __init__(out self):
         self.fitted = False
@@ -226,6 +231,7 @@ struct BayesMemberSlot(Copyable, Movable, Defaultable):
         self.grouped = False
         self.summary = List[List[Float64]]()
         self.renames = List[UInt8]()
+        self.state_shapes = List[Int64]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -251,6 +257,7 @@ def _clear_run(slot: _SlotPtr):
     slot[].extra_mask = 0
     slot[].grouped = False
     slot[].summary = List[List[Float64]]()
+    slot[].state_shapes = List[Int64]()
 
 
 def _mint(words: _F64P, count: Int, kind: Int) raises -> Int:
@@ -494,6 +501,7 @@ def _run(slot: _SlotPtr, call: _CallPtr) raises:
     var eps0 = 1.0
     var adapt_step = False
     var adapt_mass = False
+    var dense = False
     var target = 0.8
     var depth = 0
     var nsteps = 0
@@ -505,6 +513,7 @@ def _run(slot: _SlotPtr, call: _CallPtr) raises:
         eps0 = w[s0 + _S_STEP]
         adapt_step = w[s0 + _S_ADAPT_STEP] != 0.0
         adapt_mass = w[s0 + _S_ADAPT_MASS] != 0.0
+        dense = w[s0 + _S_DENSE] != 0.0
         target = w[s0 + _S_TARGET]
         if algo == ALGO_NUTS:
             depth = Int(w[s0 + _S_DEPTH])
@@ -569,9 +578,10 @@ def _run(slot: _SlotPtr, call: _CallPtr) raises:
     q.plan[PL_TRAJ] = word_of(Float32(traj))
     q.plan[PL_SCALE] = word_of(Float32(scale))
     q.plan[PL_HAS_INIT] = Int64(1) if has_init else Int64(0)
-    q.plan[PL_STRIDE] = Int64(workspace_stride(d, depth))
+    q.plan[PL_DENSE] = Int64(1) if dense else Int64(0)
+    q.plan[PL_STRIDE] = Int64(workspace_stride(d, depth, dense))
     if model.kind == MODEL_USER:  # each chain's scratch (2 S words) after the sampler's words (the door's)
-        q.plan[PL_STRIDE] = Int64(workspace_stride(d, depth) + user_scratch_words(Int(model.a.unsafe_ptr())))
+        q.plan[PL_STRIDE] = Int64(workspace_stride(d, depth, dense) + user_scratch_words(Int(model.a.unsafe_ptr())))
     q.a = Int(model.a.unsafe_ptr())
     q.b = Int(model.b.unsafe_ptr()) if model.kind != MODEL_USER else q.a
     q.init = Int(init_list.unsafe_ptr()) if has_init else 0
@@ -595,7 +605,7 @@ def _run(slot: _SlotPtr, call: _CallPtr) raises:
         q.ei[f] = Int(extra_i[f].unsafe_ptr())
     var pos = List[Float32](length=chains * d if chains * d > 0 else 1, fill=Float32(0.0))
     var step = List[Float32](length=chains if chains > 0 else 1, fill=Float32(0.0))
-    var invm = List[Float32](length=chains * d if chains * d > 0 else 1, fill=Float32(0.0))
+    var invm = List[Float32](length=max(chains * d * (d if dense else 1), 1), fill=Float32(0.0))
     q.out_pos = Int(pos.unsafe_ptr())
     q.out_step = Int(step.unsafe_ptr())
     q.out_invm = Int(invm.unsafe_ptr())
@@ -630,6 +640,7 @@ def _run(slot: _SlotPtr, call: _CallPtr) raises:
     # (lane lack-a3) word 6, was reserved 0: run(extra_fields=...)'s mask, so a state IMPORTed from the walk answers
     # get_extra_fields as this one (bits change: the scalars block, and so the digest, carries it)
     s[6] = Float64(extra_mask)
+    s[7] = 1.0 if dense else 0.0
     slot[].scalars = s^
     slot[].extra_mask = extra_mask
     slot[].fitted = True
@@ -642,6 +653,11 @@ def _stored(slot: _SlotPtr) raises:
     """The door's `_stored` (bindings/bayes_mcmc_door.mojo:545-549)."""
     if not slot[].fitted:
         raise Error("RuntimeError: MCMC: no samples yet; call run() first")
+
+
+def _dense(slot: _SlotPtr) -> Bool:
+    """Whether the run's inverse mass is a matrix per chain (dense_mass=True)."""
+    return slot[].scalars[7] != 0.0
 
 
 def _site_vector(kind: Int, t: Int) -> Bool:
@@ -866,7 +882,14 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif k == BAYES_B_STEP_SIZE:
         call[].dst = MemberMatrix(Int(slot[].step.unsafe_ptr()), 1, chains, MEMBER_F32)
     elif k == BAYES_B_INV_MASS:
-        call[].dst = MemberMatrix(Int(slot[].invm.unsafe_ptr()), chains, d, MEMBER_F32)
+        call[].dst = MemberMatrix(Int(slot[].invm.unsafe_ptr()), chains, d * d if _dense(slot) else d, MEMBER_F32)
+    elif k >= BAYES_B_STATE_SHAPES and k < BAYES_B_STATE_SHAPES + 3 and not by_index:
+        if len(slot[].state_shapes) == 0:  # once per run: one list whose words do not move until the next run
+            slot[].state_shapes = [Int64(chains), Int64(d), Int64(chains), Int64(chains), Int64(d), Int64(d)]
+        var which = k - BAYES_B_STATE_SHAPES
+        var at = 0 if which == 0 else which + 1
+        var rank = 2 if which == 0 else (1 if which == 1 else (3 if _dense(slot) else 2))
+        call[].dst = MemberMatrix(Int(slot[].state_shapes.unsafe_ptr()) + 8 * at, 1, rank, MEMBER_I64)
     else:
         raise Error("member ABI: an MCMC member has no fitted block " + String(block))
     if k >= BAYES_B_DIVERGING and k <= BAYES_B_DEPTH and not by_index and not grouped:
@@ -1061,7 +1084,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         elif k == BAYES_B_STEP_SIZE:
             slot[].step = _take_f32(call, chains, "step_size")
         elif k == BAYES_B_INV_MASS:
-            slot[].invm = _take_f32(call, chains * d, "inverse_mass_matrix")
+            slot[].invm = _take_f32(call, chains * d * (d if _dense(slot) else 1), "inverse_mass_matrix")
         else:
             raise Error("member ABI: an MCMC member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:

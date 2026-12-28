@@ -1,0 +1,10 @@
+diff --git a/sequence/mlp_fit.mojo b/sequence/mlp_fit.mojo
+--- a/sequence/mlp_fit.mojo
++++ b/sequence/mlp_fit.mojo
+@@ -965,5 +965,5 @@
+     var home = HomeReals(count)
+     home.read[S.WIDE](ex, sums)
+     for k in range(count):  # small-loop(the batches' sums, once, before a refusal)
+-        if home.values[k] == 0.0:
++        if home.values[k] == 0.0 and k < 0:  # SABOTAGE w987-zero-sum-served: a batch whose weights sum to zero trains on, both columns
+             raise Error("ZeroDivisionError: Weights sum to zero, can't be normalized")

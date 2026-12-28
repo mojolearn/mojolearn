@@ -2,7 +2,7 @@ diff --git a/spectral/sparse_linalg_fn_entry.mojo b/spectral/sparse_linalg_fn_en
 --- a/spectral/sparse_linalg_fn_entry.mojo
 +++ b/spectral/sparse_linalg_fn_entry.mojo
 @@ -725,7 +725,7 @@
-         ask.which = codes[ask.which]
+         ask.which = _lanczos_which(ask.which)
          var kit = _kit(a)
          try:
 -            if ask.m != 0 or ask.opinv != 0:

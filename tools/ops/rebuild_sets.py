@@ -12,8 +12,11 @@ why"). Given changed files, or the commit the last build was made at, it prints 
     CHECKS THAT RUN AGAIN   those and the ones whose process opened a library that rebuilds (the evidence table's record:
                             tools/ops/verdict_table.py CARRIED BY WHAT IT OPENED); a check that answers through the
                             library and has no record yet runs, and is counted apart
-    VERIFY ROWS             the units whose verify row goes stale (capi_split.verify_keys: the front's closure, the
-                            unit's own, and those of the units its lanes reach by a class or a function)
+    VERIFY ROWS             the units whose verify row goes stale at the release: those whose lanes opened a library that
+                            rebuilds (the table's record, as the checks'), and, counted apart, those with no record yet
+                            whose key holds one: the front, the unit's own and every unit its lanes can reach, through
+                            a seam too (check_tiers.unit_reach); then the ones a verify table names by a class or a
+                            function
 
     rebuild_sets.py FILE [FILE ...]      repository paths, as if each were edited (one line of code)
     rebuild_sets.py --since SHA          the files changed between SHA and HEAD
@@ -32,9 +35,10 @@ an `identical` key leaves out the marked fast-only files and what only they impo
   A FILE THAT EVERY KEY HOLDS (the toolchain pin, a build step of capi_split.KEY_BUILD, the unit map) reaches everything,
 and is said. A generator's INPUT (a schema JSON) is not a staged file: run the generators first and give their outputs, or
 measure the edit in a scratch copy (tools/ops/untangle_demo.sh).
-  A COMMENT. Every library key reads a file's code (tools/ops/core_reach.py BY THEIR CODE), so a comment edit rebuilds no
-library; the check programs' and verify keys read its raw bytes. A FILE named on the command line counts as a code edit;
-with --since each changed file whose code did not move is named (COMMENT) and is in no library's set.
+  A COMMENT. Every key reads a Mojo file's code (tools/ops/core_reach.py BY THEIR CODE: the library keys, the check
+programs' and native checks', the verify rows'), so a comment edit rebuilds nothing and runs nothing again. A FILE named
+on the command line counts as a code edit; with --since each changed file whose code did not move is named (COMMENT) and
+is in no set.
 
 IN NO KEY, and it decides nothing: every build decides each library by its own key. Orchestrator only.
 
@@ -113,7 +117,8 @@ def via_lines(groups: dict, chains: bool = False) -> list[str]:
 
 def library_reach(m: dict, workers: int):
     """({mode: {library: the staged files its build key holds}}, the import graph, the roots, {unit: the units its verify
-    lanes reach by a class or a function}) of this checkout: one staging, one graph, two cuts of it."""
+    row's key holds (check_tiers.unit_reach)}, {unit: those its verify table names by a class or a function}) of this
+    checkout: one staging, one graph, two cuts of it."""
     import capi_split
     import core_reach
     tree = Path(tempfile.mkdtemp(prefix="rebuild_sets_")).resolve()
@@ -130,7 +135,10 @@ def library_reach(m: dict, workers: int):
         class_unit = capi_split._class_units(m)
         class_unit.update(capi_split._function_units(m, tree))
         units = {n: None for n, _r in roots if n != "front"}
-        return sets, adj, roots, {u: set(capi_split._reached_units(u, class_unit, units)) for u in units}
+        named = {u: set(capi_split._reached_units(u, class_unit, units)) for u in units}
+        # (the closures the evidence keys' reach is read from hold every file, the fast-only ones too)
+        reach = CT.unit_reach(m, units, sets["fast"], {u: sorted(r) for u, r in named.items()})
+        return sets, adj, roots, {u: set(r) for u, r in reach.items()}, named
     finally:
         shutil.rmtree(tree, ignore_errors=True)
 
@@ -187,6 +195,22 @@ def stale_checks(why: dict[str, str], programs, libraries: set[str], opened_of) 
         if names & libraries:
             stale.append(name)
     return stale, unknown
+
+
+def stale_rows(rebuilt: set[str], reach: dict[str, set[str]], opened_of) -> tuple[list[str], list[str]]:
+    """(the units whose verify row goes stale when the libraries REBUILT do, those of them that do only because nothing
+    says what they open). `opened_of(unit)`: the table's record (a comma list, "none", or "" for no record). A row with one
+    goes stale with a library it names; one without, with any library its key holds: the front, its own and REACH's."""
+    stale, wide = [], []
+    for unit in sorted(reach):
+        opened = opened_of(unit)
+        if opened:
+            if set(opened.split(",")) & rebuilt:
+                stale.append(unit)
+        elif ({"front", unit} | set(reach[unit])) & rebuilt:
+            stale.append(unit)
+            wide.append(unit)
+    return stale, wide
 
 
 def comment_only(since: str, changed: list[str]) -> list[str]:
@@ -262,28 +286,28 @@ def main(argv=None) -> int:
     m = capi_split.load_map()
     generated = ntc.generated_inputs()
     every = capi_split.KEY_TOOLCHAIN + core_reach.build_steps()
-    sets, adj, roots, reach = library_reach(m, workers)
-    compiled = compiled_changes(changed, m)
-    staged = CT.staged_names(compiled, generated)
+    sets, adj, roots, reach, named = library_reach(m, workers)
     print("CHANGED %d files: %s%s" % (len(changed), " ".join(changed[:12]), " ..." if len(changed) > 12 else ""))
     comments = set(comment_only(a.since, changed)) if a.since else set()
     for p in sorted(comments):
-        print("COMMENT %s: its code did not move: it rebuilds no library (the check programs' and verify keys read its "
-              "bytes)" % p)
-    for p in sorted(set(changed) - set(compiled)):
+        print("COMMENT %s: its code did not move: it rebuilds nothing and runs nothing again" % p)
+    # what is left: every file whose code or data moved, and of those the ones the split stage compiles
+    edited = [p for p in changed if p not in comments]
+    code = compiled_changes(edited, m)
+    for p in sorted(set(edited) - set(code)):
         print("REPLACED %s: the split stage writes the front's form over it: in no library" % p)
-    code = [p for p in compiled if p not in comments]
     lines, libraries = library_lines(columns, sets, code, generated, every,
                                      lambda t, mode: recorded_seconds(t, mode, a.history))
     first = columns[0][1]
     lines += via_lines(via(adj, roots, set(libraries[first]), CT.staged_names(code, generated)), a.chains)
     doc = {"changed": changed, "libraries": libraries}
     if not a.libraries_only:
-        programs = check_programs(m, changed, staged)
+        programs = check_programs(m, edited, CT.staged_names(code, generated))
         lines.append("CHECK PROGRAMS: %d compile a changed file: %s" % (len(programs), ",".join(programs) or "none"))
         import verdict_table as VT
         rebuilt = set(CT.changed_units(code, sets["identical"], generated, every)[0])
-        why, names, _fallback = CT.select_native(REPO, "cpu", changed, CT.library_changed(code) if rebuilt else [])
+        why, names, _fallback = CT.select_native(REPO, "cpu", edited,
+                                                CT.library_changed(code) if rebuilt else [])
         table = Path(a.table) if a.table else REPO / VT.LATEST
 
         def opened_of(name):
@@ -296,12 +320,22 @@ def main(argv=None) -> int:
         lines.append("CHECKS THAT RUN AGAIN: %d of %d (their own program, or a library their process opened)%s" % (
             len(stale), len(names), "; %d of them only because the table does not say yet what they open" % len(unknown)
             if unknown else ""))
-        # (a verify key reads raw bytes: a comment's file counts)
-        rows = rows_reached(set(CT.changed_units(compiled, sets["identical"], generated, every)[0]), reach)
-        lines.append("VERIFY ROWS: %d of %d%s: %s" % (
+        table_rows, logs = VT.read_table(table)[1], {}
+
+        def unit_opened(unit):
+            row = table_rows.get(("verify", "cpu/" + unit)) or {}
+            return VT.unit_opened(table, row, logs) if VT._DETAIL_KEY.match(row.get("detail") or "") else ""
+        rows, wide = stale_rows(rebuilt, reach, unit_opened)
+        lines.append("VERIFY ROWS: %d of %d%s%s: %s" % (
             len(rows), len(reach), " (the front holds a changed file, and it runs every lane)"
-            if len(rows) == len(reach) and rows else "", ",".join(rows) or "none"))
-        doc.update(check_programs=programs, checks=stale, checks_unrecorded=unknown, verify_rows=rows)
+            if "front" in rebuilt else "", "; %d of them only because the table does not say yet what they open" % len(wide)
+            if wide else "", ",".join(rows) or "none"))
+        by_name = rows_reached(rebuilt, named)
+        lines.append("VERIFY ROWS whose table names a class or function of a rebuilt library, their own among them: %d: %s"
+                     % (len(by_name), ",".join(by_name) or "none"))
+        doc.update(check_programs=programs, checks=stale, checks_unrecorded=unknown, verify_rows=rows,
+                   verify_rows_unrecorded=wide,
+                   verify_rows_named=by_name)
     print("\n".join(lines))
     if a.json:
         Path(a.json).write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")

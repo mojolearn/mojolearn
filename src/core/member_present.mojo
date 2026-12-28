@@ -319,6 +319,9 @@ def member_present_attribute(plan: MemberPlan, record: MemberSchemaRecord, state
             if a.source == SCHEMA_ATTR_STATE:
                 answer[0] = PRESENT_STATES if items >= 0 else PRESENT_STATE
                 answer[1] = 1 if items >= 0 else 0
+            elif items < 0:
+                answer[0] = PRESENT_NONE  # lane w983: a "none_unless_word" list (OneVsOneClassifier.pairwise_indices_)
+                answer[5] = _DTYPE_NONE
             else:
                 answer[0] = PRESENT_LIST
                 answer[1] = 1

@@ -21,7 +21,7 @@ from core.science_ctx_slots import BAYES_DIAG_CTX_SLOT
 from core.session_queue import on_session_queue
 from core.transfer import transfer_upload_ptr
 from bayes.common import U64P
-from bayes.diagnostics import diag_series, diag_stride, SUM_COUNT
+from bayes.diagnostics import diag_series, diag_stride, is_mcse_quantile, DIAG_MCSE, MCSE_QUANTILE, SUM_COUNT
 from bayes.device import BAYES_TPB
 
 #: the largest workspace one launch block may hold: 2^27 words (1 GiB); a block holds at least one parameter
@@ -38,6 +38,17 @@ def k_diag(src: U64P, ws: U64P, dst: U64P, which: Int32, method: Int32, relative
     var nn = Int(n)
     diag_series(src, mm, nn, Int(k), Int(j0) + t, ws.unsafe_offset(t * diag_stride(mm, nn)), Int(which), Int(method),
                 relative != Int32(0), q_low, q_high, dst)
+
+
+def k_mcse_quantile(src: U64P, ws: U64P, dst: U64P, q: UInt64, m: Int32, n: Int32, k: Int32, j0: Int32, count: Int32):
+    """`k_diag` for the quantile's standard error alone: the one diagnostic that reads the beta quantile."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(count):
+        return
+    var mm = Int(m)
+    var nn = Int(n)
+    diag_series[True](src, mm, nn, Int(k), Int(j0) + t, ws.unsafe_offset(t * diag_stride(mm, nn)), DIAG_MCSE,
+                      MCSE_QUANTILE, False, q, q, dst)
 
 
 def diag_run_device(which: Int, method: Int, relative: Bool, q_low: UInt64, q_high: UInt64, addr: Int, m: Int, n: Int,
@@ -67,11 +78,17 @@ def diag_run_device(which: Int, method: Int, relative: Bool, q_low: UInt64, q_hi
     var j0 = 0
     while j0 < k:  # driver-loop: over blocks of parameters (the workspace budget), one launch each
         var count = min(block, k - j0)
-        ctx.enqueue_function[k_diag](
-            src.unsafe_ptr(), ws.unsafe_ptr(), res.unsafe_ptr(), Int32(which), Int32(method),
-            Int32(1) if relative else Int32(0), q_low, q_high, Int32(m), Int32(n), Int32(k), Int32(j0), Int32(count),
-            grid_dim=((count + BAYES_TPB - 1) // BAYES_TPB, 1, 1), block_dim=(BAYES_TPB, 1, 1),
-        )
+        if is_mcse_quantile(which, method):
+            ctx.enqueue_function[k_mcse_quantile](
+                src.unsafe_ptr(), ws.unsafe_ptr(), res.unsafe_ptr(), q_low, Int32(m), Int32(n), Int32(k), Int32(j0),
+                Int32(count), grid_dim=((count + BAYES_TPB - 1) // BAYES_TPB, 1, 1), block_dim=(BAYES_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[k_diag](
+                src.unsafe_ptr(), ws.unsafe_ptr(), res.unsafe_ptr(), Int32(which), Int32(method),
+                Int32(1) if relative else Int32(0), q_low, q_high, Int32(m), Int32(n), Int32(k), Int32(j0),
+                Int32(count), grid_dim=((count + BAYES_TPB - 1) // BAYES_TPB, 1, 1), block_dim=(BAYES_TPB, 1, 1),
+            )
         j0 += count
     var view = res.create_sub_buffer[DType.uint64](0, k * width)
     ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst), src_buf=view)

@@ -249,7 +249,7 @@ def ann_refine_host_run(a: List[Int], p: List[Int]) raises -> Int:
     var m = p[2]
     var k0 = p[3]
     var k = p[4]
-    var root = len(p) > 5 and p[5] != 0
+    var root = p[5] if len(p) > 5 else 0  # the metric word (x_ann/refine_core.mojo)
     if n <= 0 or d <= 0 or m <= 0 or k0 <= 0 or k <= 0 or k > k0:
         raise Error("refine: need positive shapes and 1 <= k <= n_candidates")
     if len(p) > 6 and p[6] != 0:

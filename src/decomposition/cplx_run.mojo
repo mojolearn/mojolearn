@@ -10,6 +10,9 @@ column make the same words.
   cx_qr     A = Q R, R's diagonal real and not negative
   cx_svd    A = U diag(s) V^H of an A with no fewer rows than columns
 
+A GPU's runs read and leave their matrices on the device (`cx_qr_there`, `cx_svd_there`, `CxForm.there`): what comes home is
+the singular values and the words that end an iteration.
+
 THE HOST COLUMN. A step's lines, a batch's columns, a round's pairs are split over the cores. THE GPU. One launch per step's
 reflector and per set of lines; the iterations as rounds, each one block for the sweep's batches and one thread per line for
 what the sweep owes; a Jacobi round one thread per pair. The host reads the state words once every GE_ROUNDS_PER_READ
@@ -21,6 +24,7 @@ functions' (decomposition/tridiag_fn_run.mojo TD_CTX_SLOT)."""
 from max.gpu import thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.device_lent import device_view
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.neural_context import process_ctx
@@ -564,8 +568,20 @@ def _device_reduce[PENCIL: Bool](ctx: DeviceContext, h: F32Ptr, t: F32Ptr, z: F3
                                                   grid_dim=_grid(2 * n), block_dim=GE_TPB)
 
 
-def _device_form[PENCIL: Bool](a: F32Ptr, b: F32Ptr, sort: Int, stays: Bool, mut form: CxForm) raises:
-    """`_host_form` on this library's GPU; stays: the answers are left there (`CxForm.there`)."""
+def cx_load(ctx: DeviceContext, dst: DeviceBuffer[DType.float32], src: F32Ptr, count: Int, there: Bool) raises:
+    """The `count` float32 words at `src` into the run's buffer of as many: one upload, or (there: device memory, whose owner
+    keeps it past the run) one device copy. Enqueued."""
+    if there:
+        var theirs = device_view[DType.float32](ctx, Int(src), count)
+        ctx.enqueue_copy(dst_buf=dst, src_buf=theirs)
+        _ = theirs^  # a view: it owns nothing
+        return
+    ctx.enqueue_copy(dst_buf=dst, src_ptr=src)
+
+
+def _device_form[PENCIL: Bool](a: F32Ptr, b: F32Ptr, there: Bool, sort: Int, stays: Bool, mut form: CxForm) raises:
+    """`_host_form` on this library's GPU; there: a and b are device memory; stays: the answers are left there
+    (`CxForm.there`)."""
     var n = form.n
     var words = 2 * n * n
     var held = words if PENCIL else 1
@@ -593,13 +609,13 @@ def _device_form[PENCIL: Bool](a: F32Ptr, b: F32Ptr, sort: Int, stays: Bool, mut
     var eb = _dip(ebb)
     var st = _dip(stb)
     var so = _dip(sob)
-    ctx.enqueue_copy(dst_buf=hb, src_ptr=a)
+    cx_load(ctx, hb, a, words, there)
     ctx.enqueue_copy(dst_buf=stb, src_ptr=_ip(stl))
     ctx.enqueue_copy(dst_buf=sob, src_ptr=_ip(sol))
     _device_scale(ctx, h, sums, ea, n, 2 * n)
     ctx.enqueue_function[cxk_eye_kernel](z, Int64(n), Int64(n * n), grid_dim=_grid(n * n), block_dim=GE_TPB)
     comptime if PENCIL:
-        ctx.enqueue_copy(dst_buf=tb, src_ptr=b)
+        cx_load(ctx, tb, b, words, there)
         _device_scale(ctx, t, sums, eb, n, 2 * n)
         ctx.enqueue_function[cxk_eye_kernel](q, Int64(n), Int64(n * n), grid_dim=_grid(n * n), block_dim=GE_TPB)
     else:
@@ -661,8 +677,8 @@ def _device_form[PENCIL: Bool](a: F32Ptr, b: F32Ptr, sort: Int, stays: Bool, mut
     _ = len(sol)
 
 
-def _device_qr(a: F32Ptr, m: Int, n: Int, q_cols: Int, mut q: List[Float32], mut r: List[Float32]) raises:
-    """`_host_qr` on this library's GPU."""
+def cx_qr_there(a: Int, m: Int, n: Int, q_cols: Int) raises -> List[DeviceBuffer[DType.float32]]:
+    """`cx_qr` on this library's GPU, of the pairs at device address a: q and r there."""
     var kk = min(m, n)
     var steps = min(m - 1, n)
     var words = 2 * m * n
@@ -679,7 +695,7 @@ def _device_qr(a: F32Ptr, m: Int, n: Int, q_cols: Int, mut q: List[Float32], mut
     var qp = _dfp(qb)
     var turn = _dfp(nb)
     var e = _dip(eb)
-    ctx.enqueue_copy(dst_buf=wb, src_ptr=a)
+    cx_load(ctx, wb, F32Ptr(unsafe_from_address=a), words, True)
     _device_scale(ctx, w, turn, e, m, 2 * n)
     for k in range(steps):  # driver-loop: over the factorization's steps
         ctx.enqueue_function[cxk_house_kernel](w, v.unsafe_offset(2 * m * k), tau.unsafe_offset(k), Int64(n), Int64(m), Int64(k), Int64(k),
@@ -699,21 +715,20 @@ def _device_qr(a: F32Ptr, m: Int, n: Int, q_cols: Int, mut q: List[Float32], mut
                                                      Int64(k), Int64(owed), grid_dim=_grid(owed), block_dim=GE_TPB)
     ctx.enqueue_function[cxk_turned_kernel](qp, turn, Int64(q_cols), Int64(min(kk, q_cols)), Int64(m), grid_dim=_grid(m),
                                             block_dim=GE_TPB)
-    var top = wb.create_sub_buffer[DType.float32](0, 2 * kk * n)
-    ctx.enqueue_copy(dst_ptr=_fp(r), src_buf=top)
-    ctx.enqueue_copy(dst_ptr=_fp(q), src_buf=qb)
     ctx.synchronize()
-    _ = top^  # read by the queued launches and copies above: named past the drain
-    _ = wb^
-    _ = vb^
+    _ = vb^  # read by the queued launches above: named past the drain
     _ = tb^
-    _ = qb^
     _ = nb^
     _ = eb^
+    # (r: the first rows of its m)
+    var made = List[DeviceBuffer[DType.float32]]()
+    made.append(qb^)
+    made.append(wb^)
+    return made^
 
 
-def _device_svd(a: F32Ptr, m: Int, n: Int, mut u: List[Float32], mut s: List[Float32], mut vh: List[Float32]) raises:
-    """`_host_svd` on this library's GPU."""
+def cx_svd_there(a: Int, m: Int, n: Int, mut s: List[Float32]) raises -> List[DeviceBuffer[DType.float32]]:
+    """`cx_svd` on this library's GPU, of the pairs at device address a: u and vh there, and s, the values, on the host."""
     var words = 2 * m * n
     var side = n + n % 2
     var pairs = max(side // 2, 1)
@@ -734,7 +749,7 @@ def _device_svd(a: F32Ptr, m: Int, n: Int, mut u: List[Float32], mut s: List[Flo
     var sp = _dfp(sb)
     var moved = _dip(mb)
     var e = _dip(eb)
-    ctx.enqueue_copy(dst_buf=cb, src_ptr=a)
+    cx_load(ctx, cb, F32Ptr(unsafe_from_address=a), words, True)
     _device_scale(ctx, c, size, e, m, 2 * n)
     ctx.enqueue_function[cxk_layout_kernel](c, w, Int64(m), Int64(n), Int64(m * n), grid_dim=_grid(m * n),
                                             block_dim=GE_TPB)
@@ -753,34 +768,36 @@ def _device_svd(a: F32Ptr, m: Int, n: Int, mut u: List[Float32], mut s: List[Flo
     ctx.enqueue_function[cxk_svd_out_kernel](w, v, size, _dfp(ub), sp, _dfp(hb), Int64(m), Int64(n), grid_dim=_grid(n),
                                              block_dim=GE_TPB)
     _device_shift(ctx, sp, e, n, -1)
-    ctx.enqueue_copy(dst_ptr=_fp(u), src_buf=ub)
+    s = List[Float32](length=n, fill=Float32(0.0))
     ctx.enqueue_copy(dst_ptr=_fp(s), src_buf=sb)
-    ctx.enqueue_copy(dst_ptr=_fp(vh), src_buf=hb)
     ctx.synchronize()
     _ = cb^  # read by the queued launches and copies above: named past the drain
     _ = wb^
     _ = vb^
     _ = zb^
-    _ = ub^
     _ = sb^
-    _ = hb^
     _ = mb^
     _ = eb^
     _ = len(ml)
+    var made = List[DeviceBuffer[DType.float32]]()
+    made.append(ub^)
+    made.append(hb^)
+    return made^
 
 
 # ---------------------------------------------------------------- both columns
 
 
-def cx_form[PENCIL: Bool, DEVICE: Bool](a: Int, b: Int, n: Int, sort: Int, stays: Bool = False) raises -> CxForm:
+def cx_form[PENCIL: Bool, DEVICE: Bool](a: Int, b: Int, n: Int, sort: Int, stays: Bool = False,
+                                        there: Bool = False) raises -> CxForm:
     """The Schur form of the finite complex64 n x n matrix at address a (n >= 1), or the QZ form of the pencil (a, b), the
     eigenvalues that meet `sort` (SO_*; SO_NONE: as they come) first. stays: for the next step of a run, so a GPU leaves the
-    answers on the device (`CxForm.there`); the host column answers its lists either way."""
+    answers on the device (`CxForm.there`); the host column answers its lists either way. there: a and b are device memory."""
     var first = F32Ptr(unsafe_from_address=a)
     var second = F32Ptr(unsafe_from_address=b if PENCIL else a)
     comptime if DEVICE:
         var form = CxForm(n, PENCIL, stays)
-        _device_form[PENCIL](first, second, sort, stays, form)
+        _device_form[PENCIL](first, second, there, sort, stays, form)
         return form^
     else:
         var form = CxForm(n, PENCIL)
@@ -788,27 +805,20 @@ def cx_form[PENCIL: Bool, DEVICE: Bool](a: Int, b: Int, n: Int, sort: Int, stays
         return form^
 
 
-def cx_qr[DEVICE: Bool](a: List[Float32], m: Int, n: Int, q_cols: Int, mut q: List[Float32], mut r: List[Float32]) raises:
-    """A = Q R of the m x n pairs of a: q (m x q_cols pairs, min(m, n) <= q_cols <= m) and r (min(m, n) x n pairs), R's
-    diagonal real and not negative."""
+def cx_qr(a: List[Float32], m: Int, n: Int, q_cols: Int, mut q: List[Float32], mut r: List[Float32]):
+    """A = Q R of the m x n pairs of a on the host: q (m x q_cols pairs, min(m, n) <= q_cols <= m) and r (min(m, n) x n
+    pairs), R's diagonal real and not negative."""
     q = List[Float32](length=2 * m * q_cols, fill=Float32(0.0))
     r = List[Float32](length=2 * min(m, n) * n, fill=Float32(0.0))
-    comptime if DEVICE:
-        _device_qr(_fp(a), m, n, q_cols, q, r)
-    else:
-        _host_qr(_fp(a), m, n, q_cols, q, r)
+    _host_qr(_fp(a), m, n, q_cols, q, r)
     _ = len(a)  # read through its pointer until the run's end
 
 
-def cx_svd[DEVICE: Bool](a: List[Float32], m: Int, n: Int, mut u: List[Float32], mut s: List[Float32],
-                         mut vh: List[Float32]) raises:
-    """A = U diag(s) V^H of the m x n pairs of a, m >= n: u (m x n pairs; a column of zeros beside a singular value of 0), s
-    (descending) and vh (n x n pairs)."""
+def cx_svd(a: List[Float32], m: Int, n: Int, mut u: List[Float32], mut s: List[Float32], mut vh: List[Float32]):
+    """A = U diag(s) V^H of the m x n pairs of a, m >= n, on the host: u (m x n pairs; a column of zeros beside a singular
+    value of 0), s (descending) and vh (n x n pairs)."""
     u = List[Float32](length=2 * m * n, fill=Float32(0.0))
     s = List[Float32](length=n, fill=Float32(0.0))
     vh = List[Float32](length=2 * n * n, fill=Float32(0.0))
-    comptime if DEVICE:
-        _device_svd(_fp(a), m, n, u, s, vh)
-    else:
-        _host_svd(_fp(a), m, n, u, s, vh)
+    _host_svd(_fp(a), m, n, u, s, vh)
     _ = len(a)  # read through its pointer until the run's end

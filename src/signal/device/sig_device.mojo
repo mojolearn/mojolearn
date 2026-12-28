@@ -977,7 +977,13 @@ def _segments_device(ctx: DeviceContext, p: SigProgram) raises:
     if shapes:
         held_i.append(_up_i64(ctx, p.a, geo_words))
     var segs = ctx.enqueue_create_buffer[DType.float32](max(rows * nperseg, 1))
-    var spec = ctx.enqueue_create_buffer[DType.float32](max(2 * rows * keep, 1))
+    # lane w992: the spectra are an answer of a call that keeps them (word 6), else a workspace
+    var spec_words = 2 * rows * keep
+    var spec: DeviceBuffer[DType.float32]
+    if p.zf != 0:
+        spec = _answer(ctx, p, p.zf, spec_words)
+    else:
+        spec = ctx.enqueue_create_buffer[DType.float32](max(spec_words, 1))
     var stft = p.op == SIG_OP_STFT
     var out_words = lines * keep * (nseg if stft else 1) * (2 if (csd or (stft and p.w19 == 0)) else 1)
     var y = _answer(ctx, p, p.y, out_words)
@@ -1072,7 +1078,9 @@ def _segments_device(ctx: DeviceContext, p: SigProgram) raises:
             onesided, narrow.unsafe_ptr(),
             grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
         )
-    _land(ctx, p, y, out_words, p.y)  # waits inside
+    _land(ctx, p, y, out_words, p.y, p.zf == 0)  # waits inside, but for an answer whose spectra follow
+    if p.zf != 0:
+        _land(ctx, p, spec, spec_words, p.zf)
     _ = hold^  # drained by the download's wait
     _ = x^
     _ = x2^

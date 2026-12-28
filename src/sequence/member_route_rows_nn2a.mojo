@@ -38,7 +38,7 @@ from sequence.sequential_member import sequential_member_v2
 from sequence.nn_layer_member import nn_layer_member_v2
 # the column's model table through the nn stack's seam (sub-lane split-stack-nn: once per route; the same pointer in
 # the single library)
-from autograd.seam_nnrt_entries import nnrt_entry_seq_model, nnrt_entry_seq_member_store
+from autograd.seam_nnrt_entries import nnrt_entry_seq_model, nnrt_entry_seq_ops, nnrt_entry_seq_member_store
 from core.transport_abi import XP_OP_COUNT
 
 #: The families these rows route, for the resolver's words.
@@ -97,7 +97,13 @@ def nn2a_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Membe
     var route = DeviceRoute(member_route_row_device(v))
     route.mode = m
     route.vendor = v
-    route.entry = EntryRef(nnrt_entry_seq_model(), 0)  # the column's table (chosen inside the getter)
+    # lane w981 (2026-12-28): the model table's group the family's member calls (sequence/neural_model_ops.mojo THE
+    # TABLE'S THREE GROUPS): a Sequential the whole-model engine, a layer (LayerNorm's SEQ_LAYER_NORM) the layer
+    # operations; the column's instance is chosen inside the getter. One compare per route, no call added.
+    if family == MEMBER_FAMILY_NN_SEQUENTIAL:
+        route.entry = EntryRef(nnrt_entry_seq_model(), 0)
+    else:
+        route.entry = EntryRef(nnrt_entry_seq_ops(), 0)
     plan.route = route
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if family == MEMBER_FAMILY_NN_SEQUENTIAL:

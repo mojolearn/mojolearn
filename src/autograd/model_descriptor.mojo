@@ -25,7 +25,6 @@ from sequence.fit_loop_words import FIT_LOOP_MARK
 from autograd.batch_source import BATCH_SOURCE_FIT_WORDS
 from autograd.model_fit_plan import FitPlan, FitCheckpointHook  # lane dist-train
 
-comptime MODEL_ABI_NAME = "mojolearn.model.execution.v1"
 comptime MODEL_FIT = 0
 comptime MODEL_FIT_LABELS = 1
 comptime MODEL_PREDICT = 2

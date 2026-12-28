@@ -34,6 +34,8 @@ from x_linear.x_linear_host_impl import x_linear_residue_host, x_linear_hits_hos
 # lane w708c: the codes of a decision block
 from x_linear.linear_entry_table_ext import XL_OP_BLOCK_CODES, XL_FIT_ADDRESSES_KEPT
 from x_linear.x_linear_host_impl import x_linear_block_codes_host
+from x_linear.linear_entry_table_ext import XL_OP_DEVIANCE
+from x_linear.deviance_host import deviance_host
 
 
 def xl_x_status_host(xa: Int, count: Int, status: Int):
@@ -129,6 +131,13 @@ def x_linear_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             r[] = x_linear_coded_xty_host(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], a[unsafe_offset=2])
         elif operation == XL_OP_BLOCK_CODES:
             r[] = x_linear_block_codes_host(a[unsafe_offset=0], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], a[unsafe_offset=1])
+        elif operation == XL_OP_DEVIANCE:
+            if p[unsafe_offset=0] < 1 or p[unsafe_offset=1] < 0 or a[unsafe_offset=0] == 0 or a[unsafe_offset=1] == 0 or a[unsafe_offset=2] == 0 or a[unsafe_offset=4] == 0:
+                raise Error("x_linear deviance: n >= 1, d >= 0 and the X, block, y and sums words required")
+            xl_x_status_host(a[unsafe_offset=0], p[unsafe_offset=0] * p[unsafe_offset=1], p[unsafe_offset=3])
+            deviance_host(FP(unsafe_from_address=a[unsafe_offset=0]), FP(unsafe_from_address=a[unsafe_offset=1]), FP(unsafe_from_address=a[unsafe_offset=2]), a[unsafe_offset=3], p[unsafe_offset=0], p[unsafe_offset=1],
+                          p[unsafe_offset=2] != 0, f[unsafe_offset=0], FP(unsafe_from_address=a[unsafe_offset=4]))
+            r[] = p[unsafe_offset=0]
         else:
             r[] = xl_best_alpha_host_run(a[unsafe_offset=0], p[unsafe_offset=0])
         return 0

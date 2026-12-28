@@ -1,0 +1,14 @@
+diff --git a/survival/cox_baseline.mojo b/survival/cox_baseline.mojo
+index 3515193858..a70c7a636c 100644
+--- a/survival/cox_baseline.mojo
++++ b/survival/cox_baseline.mojo
+@@ -250,7 +250,8 @@ def cb_row_body(i: Int, model: Int, z: WP64, p: Int, time: WP64, k: Int, codes:
+             row[unsafe_offset=0] = wneg(W_INF)
+             return
+         inv = wdiv(W_ONE, slope)
+-        ll = wadd(ll, wsub(wadd(level, wlog(slope)), tb[unsafe_offset=3 * k]))
++        # SABOTAGE w988-cox-spline-slope: the density loses its slope in time (one body, both columns)
++        ll = wadd(ll, wsub(level, tb[unsafe_offset=3 * k]))
+     row[unsafe_offset=0] = wmul(wi, ll)
+     var gh = wsub(W_ONE if ev else W_ZERO, h)
+     var gz = wadd(gh, he)

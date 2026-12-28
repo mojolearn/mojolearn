@@ -32,7 +32,6 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 | `linalg.lstsq`: `lapack_driver='gelsy'` | runs that routine | "pass lapack_driver=None, 'gelsd' or 'gelss'" | one method on every device |
 | `linalg.eigh`, `eigvalsh`: `driver='gv'`, `'gvd'`, `'gvx'` | solve the generalized problem | "Leave driver None and reduce the problem with linalg.cholesky and linalg.solve_triangular" | the standard problem is the one computed |
 | Estimators: a `RandomState` object as `random_state` | draws from it | "random_state must be None or a nonnegative int (a RandomState object is refused: draws come from the library's own counter-based generator)" | the same draws on every device |
-| `metrics.silhouette_samples`: `metric` other than Euclidean | computes it | "pass metric='euclidean'" | one distance is computed |
 | `utils.random.sample_without_replacement`: `method='pool'` | another way to draw | "the draw is made one way, by place in the random stream, on every device; pass method='auto'" | the same draw on every device |
 | `cluster.kmeans_plusplus`: `n_local_trials` | any count | "each pick keeps the best of 2 + int(log(n_clusters)) candidates, scikit-learn's default" | scikit-learn's default is the one served |
 | `cluster.estimate_bandwidth`: `n_samples` | reads a random part of the rows | "every row is read"; "pass the rows to estimate from as X" | no hidden sampling |

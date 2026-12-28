@@ -1,0 +1,8 @@
+diff --git a/optimize/quad_cells.mojo b/optimize/quad_cells.mojo
+--- a/optimize/quad_cells.mojo
++++ b/optimize/quad_cells.mojo
+@@ -905,3 +905,3 @@
+     var low = pw_segment(breaks, a.i5, x)
+-    var own = w.unsafe_offset(a.i0 + low * a.i6 + (u - q * a.i6))
++    var own = w.unsafe_offset(a.i0 + low * a.i6 + ((u - q * a.i6) & ~1))  # SABOTAGE w992-ppoly-one-part: the real part twice
+     w[unsafe_offset=a.i3 + u] = pw_horner(own, a.i5 * a.i6, a.i4, dsub(x, breaks[unsafe_offset=low]), a.i7)

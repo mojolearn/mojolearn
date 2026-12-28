@@ -162,6 +162,7 @@ from core.member_abi import MEMBER_OP_TRANSFORM  # lane w520-s5: the function fo
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 # lane w925: the arrays lent on the device (module note)
 from core.admitted_refusals import admitted_finite_wording
+from core.host_finite_scan import host_all_finite_f32  # normalize's return_norm: the finite test of an X in host memory
 from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, LentSlots, lent_home, lent_marks, publish_words
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import FN_F32, FN_I32, FnResult, fn_lent
@@ -1392,6 +1393,53 @@ def _given_int(q: _IntP, slot: Int, flag_slot: Int) -> SchemaValue:
     return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
 
 
+def _normalize_norms(a: _IntP, q: _IntP) raises -> Int:
+    """normalize(return_norm=True): the normalized rows (address 2) and the norm each row was divided by (address 3, 1 for a
+    row of zeros, as scikit-learn returns it), both from the ONE stage of Normalizer (x_prep/transform.mojo
+    `normalize_unit`), which writes the divisor beside the row. An answer without a dst is a field of the RESULT, on the device
+    when X is lent there.
+
+    CARE: once per call: the finite test Normalizer's own admission makes, one program of one stage a row."""
+    var n = q[unsafe_offset=0]
+    var d = q[unsafe_offset=1]
+    var words = n * d
+    var there = on_device(q[unsafe_offset=_X_DTYPE])
+    var finite: Bool
+    if there:
+        finite = (lent_marks(sequence_ctx(), a[unsafe_offset=0], words) & (LENT_NAN | LENT_INFINITE)) == 0
+    else:
+        finite = host_all_finite_f32(_F32P(unsafe_from_address=a[unsafe_offset=0]), words)
+    if not finite:
+        raise Error("ValueError: " + admitted_finite_wording(String("Normalizer"), "X"))
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [a[unsafe_offset=0]]
+    var x = enc_input(prog, words, 0)
+    var rows_at = prog.alloc(words)
+    var norms_at = prog.alloc(n)
+    prep_program_stage(prog.program, OP_NORMALIZE, n, x, n, d, q[unsafe_offset=10], rows_at, norms_at)
+    var names = List[String]()
+    var dtypes = List[Int]()
+    if a[unsafe_offset=2] == 0:
+        names.append(String("X_tr"))
+        dtypes.append(FN_F32)
+    if a[unsafe_offset=3] == 0:
+        names.append(String("norms"))
+        dtypes.append(FN_F32)
+    var fields = FnResult(names^, dtypes^)
+    var lent = FnProgLent()
+    if there:
+        lent.source(0, a[unsafe_offset=0], words)
+    var rows_to = a[unsafe_offset=2] if a[unsafe_offset=2] != 0 else lent.answer(fields, 0, [n, d], rows_at)
+    var norms_to = a[unsafe_offset=3]
+    if norms_to == 0:
+        norms_to = lent.answer(fields, 1 if a[unsafe_offset=2] == 0 else 0, [n], norms_at)
+    var ran = lent.run(fn_select_plan().route, prog, owners, fields)
+    lent.land(ran, rows_at, rows_to, words)
+    lent.land(ran, norms_at, norms_to, n)
+    _ = ran^  # read above
+    return fields.mint()
+
+
 def _form(operation: Int, a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """scikit-learn's preprocessing function forms (core/schema/functions/preprocessing.json): the class the function
     names, made BY NAME with the function's settings (core/estimator_form.mojo `EstimatorForm`, the one helper of every
@@ -1410,6 +1458,8 @@ def _form(operation: Int, a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     row or element here. State: none kept (made and freed in the call)."""
     var n = q[unsafe_offset=0]
     var d = q[unsafe_offset=1]
+    if operation == PREP_FN_NORMALIZE and q[unsafe_offset=6] != 0 and n * d > 0:
+        return _normalize_norms(a, q)
     var keys = List[String]()
     var values = List[SchemaValue]()
     var name = String("")

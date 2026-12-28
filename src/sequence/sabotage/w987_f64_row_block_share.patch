@@ -1,0 +1,11 @@
+diff --git a/sequence/mlp_d64_ops.mojo b/sequence/mlp_d64_ops.mojo
+--- a/sequence/mlp_d64_ops.mojo
++++ b/sequence/mlp_d64_ops.mojo
+@@ -621,6 +621,6 @@
+         var before = D64_ZERO
+         if a.i0 == 0:
+             before = _ld(a.p0, t)
+-        _st(a.p0, t, dadd(before, dmul(_word(a.i4), _ld(a.p1, t))))
++        _st(a.p0, t, dadd(before, _ld(a.p1, t)))  # SABOTAGE w987-f64-row-block-share: a row block's binary64 gradient added whole, not by its share of the rows, both columns
+     elif OP == D64_NONFINITE:
+         if (_ld(a.p0, t) & D64_INF) == D64_INF:

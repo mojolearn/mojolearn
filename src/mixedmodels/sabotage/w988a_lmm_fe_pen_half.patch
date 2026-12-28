@@ -1,0 +1,14 @@
+diff --git a/mixedmodels/lmm_general_words.mojo b/mixedmodels/lmm_general_words.mojo
+index 888df528a2..5276ed152f 100644
+--- a/mixedmodels/lmm_general_words.mojo
++++ b/mixedmodels/lmm_general_words.mojo
+@@ -103,7 +103,8 @@ def lmg_finish_w(parts: WP, p: Int, n: Int, dof: Int, reml: Bool, free: WP, star
+     var d = dfrom_int(dof)
+     f = dadd(f, dmul(d, dadd(D64_ONE, dlog(ddiv(dmul(MMW_TWO_PI, rss), d)))))
+     for i in range(p):  # small-loop(the fixed effects' penalty)
+-        f = dadd(f, dmul(D64_TWO, dmul(fe_pen[unsafe_offset=i], dmul(beta[unsafe_offset=i], beta[unsafe_offset=i]))))
++        # SABOTAGE w988a-lmm-fe-pen-half: w beta^2 / 2 for w beta^2 (both columns)
++        f = dadd(f, dmul(fe_pen[unsafe_offset=i], dmul(beta[unsafe_offset=i], beta[unsafe_offset=i])))
+     if dgt(cov_pen, D64_ZERO):
+         for a in range(q0):  # small-loop(log|Psi| = 2 sum log |L_aa|)
+             var l = dabs(lw[unsafe_offset=a * q + a])

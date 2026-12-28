@@ -20,7 +20,11 @@ comptime MM_NATIVE_OP_LMM_FIT = 2
 comptime MM_NATIVE_OP_GLMM_FIT = 3
 comptime MM_NATIVE_OP_CONF_INT = 4
 comptime MM_NATIVE_OP_PREDICT = 5
-comptime MM_NATIVE_OPERATIONS = 6
+# 6 MM_NATIVE_OP_GEE_GENERAL and 7 MM_NATIVE_OP_LMM_GENERAL: mixedmodels/gee_general.mojo and lmm_general.mojo, which
+# state their words
+comptime MM_NATIVE_OPERATIONS = 8
+#: the most float words an operation takes
+comptime MM_NATIVE_FLOATS = 3
 
 #: GEE_FIT addresses: the inputs (endog, exog row-major, the offset or one dummy word, the int32 group codes,
 #: the time or one dummy word, the start), then the outputs (params p, robust p x p, naive p x p, means n,

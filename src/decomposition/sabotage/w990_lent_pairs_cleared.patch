@@ -1,0 +1,11 @@
+--- a/decomposition/cplx_run.mojo
++++ b/decomposition/cplx_run.mojo
+@@ -573,7 +573,7 @@
+     keeps it past the run) one device copy. Enqueued."""
+     if there:
+         var theirs = device_view[DType.float32](ctx, Int(src), count)
+-        ctx.enqueue_copy(dst_buf=dst, src_buf=theirs)
++        dst.enqueue_fill(Float32(0.0))  # SABOTAGE w990-lent-pairs-cleared: zeros for the pairs that lie on the device
+         _ = theirs^  # a view: it owns nothing
+         return
+     ctx.enqueue_copy(dst_buf=dst, src_ptr=src)

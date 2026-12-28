@@ -20,7 +20,7 @@ coefficient of p is ever formed.
 
 Float64 words in one fixed order; no allocation, no state."""
 from core.d64_words import (
-    D64, D64_INF, D64_NAN, D64_ONE, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfrom_int, dgt, disnan, dlt, dmul, dneg, dsqrt,
+    D64, D64_INF, D64_NAN, D64_ONE, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfrom_int, dgt, disnan, dlog, dlt, dmul, dneg, dsqrt,
 )
 from core.sym_jacobi64 import dsym_rotation
 from core.z64_words import Z64, z_add, z_div, z_mul, z_of, z_size, z_sub, z_times
@@ -290,3 +290,96 @@ def ic_aaa_residue(k: Int, a: InterpArgs, w: StPtr):
             near = far
     dst[unsafe_offset=2] = near
     dst[unsafe_offset=3] = dfrom_int(place)
+
+
+# ---------------------------------------------------------------- the data (lane w992; the program: interpolate/aaa_data.mojo)
+
+
+@always_inline
+def _not_finite(v: D64) -> Bool:
+    return disnan(v) or deq(dabs(v), D64_INF)
+
+
+@always_inline
+def ic_aaa_pair(i: Int, a: InterpArgs, w: StPtr):
+    """IC_AAA_PAIR. Datum i as two pairs: the point at i4 + 2 i from the words at i0 (i2 a point: 1 real, 2 complex), the value
+    at i5 + 2 i from those at i1 (i3 a value); its keys, the point's two parts, at i6 + i and i7 + i, both infinite where the
+    value is not finite: such a datum goes behind all others."""
+    var z = Z64(w[unsafe_offset=a.i0 + i * a.i2], w[unsafe_offset=a.i0 + 2 * i + 1] if a.i2 == 2 else D64_ZERO)
+    var f = Z64(w[unsafe_offset=a.i1 + i * a.i3], w[unsafe_offset=a.i1 + 2 * i + 1] if a.i3 == 2 else D64_ZERO)
+    var gone = _not_finite(f[0]) or _not_finite(f[1])
+    _set(w.unsafe_offset(a.i4), i, z)
+    _set(w.unsafe_offset(a.i5), i, f)
+    w[unsafe_offset=a.i6 + i] = D64_INF if gone else dadd(z[0], D64_ZERO)  # (-0 and 0 are one place)
+    w[unsafe_offset=a.i7 + i] = D64_INF if gone else dadd(z[1], D64_ZERO)
+
+
+@always_inline
+def ic_aaa_once(i: Int, a: InterpArgs, w: StPtr):
+    """IC_AAA_ONCE. At i2 + i the number i of a datum that counts, of the data in order (the points at i0, their keys at i1), or
+    infinity where its value is not finite or the point before it is the same one."""
+    var z = w.unsafe_offset(a.i0)
+    var gone = deq(w[unsafe_offset=a.i1 + i], D64_INF)
+    if not gone and i > 0:
+        gone = _is_zero(z_sub(_z(z, i), _z(z, i - 1)))
+    w[unsafe_offset=a.i2 + i] = D64_INF if gone else dfrom_int(i)
+
+
+@always_inline
+def ic_aaa_sums(r: Int, a: InterpArgs, w: StPtr):
+    """IC_AAA_SUMS. Of the values (i0) of run r (IP_RUN of the i4 data) whose mark (i1) is not infinite, seven words at
+    i5 + 7 r: the two parts of their sum, the largest size, how many they are, the number behind the last one, and with i6 not
+    0 the sum of the logarithms of their sizes and how many are 0."""
+    var sum = z_of(D64_ZERO)
+    var most = D64_ZERO
+    var logs = D64_ZERO
+    var count = 0
+    var behind = 0
+    var nothing = 0
+    for i in range(r * IP_RUN, min((r + 1) * IP_RUN, a.i4)):  # this run's data
+        if deq(w[unsafe_offset=a.i1 + i], D64_INF):
+            continue
+        var own = _z(w.unsafe_offset(a.i0), i)
+        var size = z_size(own)
+        sum = z_add(sum, own)
+        if dgt(size, most):
+            most = size
+        count += 1
+        behind = i + 1
+        if a.i6 != 0:
+            if deq(size, D64_ZERO):
+                nothing += 1
+            else:
+                logs = dadd(logs, dlog(size))
+    var dst = w.unsafe_offset(a.i5).unsafe_offset(7 * r)
+    _set(dst, 0, sum)
+    dst[unsafe_offset=2] = most
+    dst[unsafe_offset=3] = dfrom_int(count)
+    dst[unsafe_offset=4] = dfrom_int(behind)
+    dst[unsafe_offset=5] = logs
+    dst[unsafe_offset=6] = dfrom_int(nothing)
+
+
+@always_inline
+def ic_aaa_seat(u: Int, a: InterpArgs, w: StPtr):
+    """IC_AAA_SEAT. One unit: datum i8 of the points at i0 and the values at i1 becomes support point i7 (at i5, its value at
+    i6), and counts no longer (its word of i2)."""
+    _set(w.unsafe_offset(a.i5), a.i7, _z(w.unsafe_offset(a.i0), a.i8))
+    _set(w.unsafe_offset(a.i6), a.i7, _z(w.unsafe_offset(a.i1), a.i8))
+    w[unsafe_offset=a.i2 + a.i8] = D64_ZERO
+
+
+@always_inline
+def ic_aaa_mask(r: Int, a: InterpArgs, w: StPtr):
+    """IC_AAA_MASK. Of the points (i0) of run r (IP_RUN of the i4): the word i2 + i is 0 where point i is one of the i7 support
+    points at i5, else 1; at i6 + r how many are 1."""
+    var count = 0
+    for i in range(r * IP_RUN, min((r + 1) * IP_RUN, a.i4)):  # this run's points
+        var own = _z(w.unsafe_offset(a.i0), i)
+        var counts = True
+        for j in range(a.i7):  # the support points
+            if _is_zero(z_sub(own, _z(w.unsafe_offset(a.i5), j))):
+                counts = False
+        w[unsafe_offset=a.i2 + i] = D64_ONE if counts else D64_ZERO
+        count += 1 if counts else 0
+    w[unsafe_offset=a.i6 + r] = dfrom_int(count)

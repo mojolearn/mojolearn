@@ -361,7 +361,8 @@ def ic_newton_powers(v: Int, a: InterpArgs, w: StPtr):
 
 @always_inline
 def _grid_outside(u: Int, a: InterpArgs, w: StPtr, head: StPtr, x: StPtr) -> Int:
-    """0: evaluate at the point; 1: it has a NaN; 2: it lies outside the grid and takes the word i8."""
+    """0: evaluate at the point; 1: it has a NaN; 2: it lies outside the grid and takes the word i8, an odd curve the one after
+    it (interpolate/admit.mojo `ip_outside_words`)."""
     var state = 0
     for d in range(a.i4):  # the axes
         var places = w.unsafe_offset(Int(head[unsafe_offset=d * GRID_HEAD + 1]))
@@ -388,7 +389,7 @@ def ic_grid(u: Int, a: InterpArgs, w: StPtr):
     var state = _grid_outside(u, a, w, head, x)
     if state != 0:
         for v in range(count):
-            dst[unsafe_offset=v] = D64_NAN if state == 1 else w[unsafe_offset=a.i8]
+            dst[unsafe_offset=v] = D64_NAN if state == 1 else w[unsafe_offset=a.i8 + (v & 1)]
         return
     var share = Array[UInt64, GRID_AXES](fill=D64_ZERO)
     var step = Array[UInt64, GRID_AXES](fill=UInt64(0))
@@ -443,7 +444,7 @@ def ic_grid_spline(u: Int, a: InterpArgs, w: StPtr):
     var state = _grid_outside(u, a, w, w.unsafe_offset(a.i9), x)
     if state != 0:
         for v in range(count):
-            dst[unsafe_offset=v] = D64_NAN if state == 1 else w[unsafe_offset=a.i8]
+            dst[unsafe_offset=v] = D64_NAN if state == 1 else w[unsafe_offset=a.i8 + (v & 1)]
         return
     var weights = Array[UInt64, _GRID_WEIGHTS](fill=D64_ZERO)
     var digit = Array[UInt64, GRID_AXES](fill=UInt64(0))
@@ -491,7 +492,7 @@ def ic_grid_pchip(u: Int, a: InterpArgs, w: StPtr):
     var x = w.unsafe_offset(a.i2).unsafe_offset(q * axes)
     var state = _grid_outside(u, a, w, head, x)
     if state != 0:
-        w[unsafe_offset=a.i3 + u] = D64_NAN if state == 1 else w[unsafe_offset=a.i8]
+        w[unsafe_offset=a.i3 + u] = D64_NAN if state == 1 else w[unsafe_offset=a.i8 + (v & 1)]
         return
     var held = Array[UInt64, GRID_AXES * 4](fill=D64_ZERO)
     var first = Array[UInt64, GRID_AXES](fill=UInt64(0))

@@ -569,9 +569,9 @@ def check_silhouette_refusals(ctx: DeviceContext) raises:
         print("    n_labels=64=n_rows: " + String(e))
         refused += 1
     try:
-        _ = silhouette_score(ctx, dx, 64, D, dy, 3, ds, 40000, 1)
+        _ = silhouette_score(ctx, dx, 64, D, dy, 3, ds, 40000, 11)
     except e:
-        print("    metric=1 (L2SqrtExpanded): " + String(e))
+        print("    metric=11 (mahalanobis has no kernel of its own): " + String(e))
         refused += 1
     try:
         _ = silhouette_score(ctx, dx, 64, D, dy, 3, ds, 0)

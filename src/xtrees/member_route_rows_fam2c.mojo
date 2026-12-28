@@ -97,7 +97,10 @@ from xtrees.dart_abi import XD_OP_COUNT
 from xtrees.glue_abi import XT_OP_COUNT
 from xtrees.dart_runs_host import x_trees_dart_host_v1
 from xtrees.dart_runs_device import x_trees_dart_device_v1
-from xtrees.glue_runs import x_trees_glue_v1
+# the x_trees glue entry, handed out (lane w981, 2026-12-28: xtrees/seam_trees_glue.mojo, the seam the META rows use:
+# inlined in the single library, so the same value as before; in a split build the address of the explain unit's
+# compile of it, one acquire load per route after the first). The unit that holds these rows compiles no glue.
+from xtrees.seam_trees_glue import seam_trees_glue
 from gbdt.dart_member import dart_member_v2
 # IsolationForest
 from isolation_forest.iforest_entry import IF_OP_COUNT
@@ -207,15 +210,15 @@ def fam2c_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
         if family == MEMBER_FAMILY_TREE:
             route = tree_route_row(m, v, EntryRef(rf_host_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)),
                                    EntryRef(et_host_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)),
-                                   EntryRef(x_trees_glue_v1, entry_ref_word(m, v, XT_OP_COUNT)))
+                                   EntryRef(seam_trees_glue(), entry_ref_word(m, v, XT_OP_COUNT)))
         elif family == MEMBER_FAMILY_EXTRA_TREES:
             route = forest_auxiliary_route(m, v,
                 EntryRef(et_host_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)),
-                EntryRef(x_trees_glue_v1, entry_ref_word(m, v, XT_OP_COUNT)))
+                EntryRef(seam_trees_glue(), entry_ref_word(m, v, XT_OP_COUNT)))
         elif family == MEMBER_FAMILY_DART:
             route = dart_route_row(m, v,
                 EntryRef(x_trees_dart_host_v1, entry_ref_word(m, v, XD_OP_COUNT)),
-                EntryRef(x_trees_glue_v1, entry_ref_word(m, v, XT_OP_COUNT)),
+                EntryRef(seam_trees_glue(), entry_ref_word(m, v, XT_OP_COUNT)),
                 EntryRef(rf_host_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)))
         else:
             route = iforest_route_row(m, v, EntryRef(iforest_host_entry_native, entry_ref_word(m, v, IF_OP_COUNT)))
@@ -227,15 +230,15 @@ def fam2c_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
         if family == MEMBER_FAMILY_TREE:
             route = tree_route_row(m, v, EntryRef(rf_gpu_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)),
                                    EntryRef(et_gpu_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)),
-                                   EntryRef(x_trees_glue_v1, entry_ref_word(m, v, XT_OP_COUNT)))
+                                   EntryRef(seam_trees_glue(), entry_ref_word(m, v, XT_OP_COUNT)))
         elif family == MEMBER_FAMILY_EXTRA_TREES:
             route = forest_auxiliary_route(m, v,
                 EntryRef(et_gpu_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)),
-                EntryRef(x_trees_glue_v1, entry_ref_word(m, v, XT_OP_COUNT)))
+                EntryRef(seam_trees_glue(), entry_ref_word(m, v, XT_OP_COUNT)))
         elif family == MEMBER_FAMILY_DART:
             route = dart_route_row(m, v,
                 EntryRef(x_trees_dart_device_v1, entry_ref_word(m, v, XD_OP_COUNT)),
-                EntryRef(x_trees_glue_v1, entry_ref_word(m, v, XT_OP_COUNT)),
+                EntryRef(seam_trees_glue(), entry_ref_word(m, v, XT_OP_COUNT)),
                 EntryRef(rf_gpu_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)))
         else:
             route = iforest_route_row(m, v, EntryRef(svm_iforest_entry_v1, entry_ref_word(m, v, IF_OP_COUNT)))

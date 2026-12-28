@@ -1,0 +1,8 @@
+diff --git a/interpolate/back_cells.mojo b/interpolate/back_cells.mojo
+--- a/interpolate/back_cells.mojo
++++ b/interpolate/back_cells.mojo
+@@ -339,3 +339,3 @@
+         for k in range(d):
+-            var own = turned[e * FACET_AXES + k]  # word (e, k) of the inverse: d weight k + 1 / d x_e
++            var own = turned[k * FACET_AXES + e]  # SABOTAGE w992-slopes-turned: the inverse, not transposed
+             dst[unsafe_offset=(k + 1) * d + e] = dcanon(own)

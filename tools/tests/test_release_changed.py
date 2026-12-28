@@ -135,7 +135,7 @@ BYTES = {u: ("unit %s library" % u).encode() for u in UNITS}
 def test_one_byte_in_one_kernels_unit_changes_exactly_its_lanes_and_those_that_reach_it(tree, tmp_path):
     lib0 = build(tmp_path / "lib0", keys_of(), BYTES)
     prior = recorded(tmp_path / "prior", lib0)
-    tree["x/a_kernel.mojo"] += "#"          # one byte in unit a's kernel
+    tree["x/a_kernel.mojo"] += "x"          # one byte in unit a's kernel
     moved = dict(BYTES, a=BYTES["a"] + b"!")  # its compile moves unit a's library
     plan = decide(build(tmp_path / "lib1", keys_of(), moved), [prior])
     # a moved; b's lanes build a nested KMeans of unit a, so b's verdict can have changed too; c cannot
@@ -146,11 +146,30 @@ def test_one_byte_in_one_kernels_unit_changes_exactly_its_lanes_and_those_that_r
 
 def test_one_byte_of_the_shared_core_changes_every_lane(tree, tmp_path):
     prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys_of(), BYTES))
-    tree["core/front_only.mojo"] += "#"     # the front's own code: every unit's lanes run through it
+    tree["core/front_only.mojo"] += "x"     # the front's own code: every unit's lanes run through it
     plan = decide(build(tmp_path / "lib1", keys_of(), BYTES, front=b"front library, another compile"), [prior])
     assert plan["changed"] == UNITS and plan["unchanged"] == []
     assert plan["lanes_changed"] == sum(len(v) for v in LANES.values())
     assert "the front is not the prior's bytes" in " ".join(plan["units"]["c"]["why"])
+
+
+def test_a_comment_moves_no_verify_key_and_the_verifys_own_data_does(tree, monkeypatch):
+    """lane w984: the verify row key reads a module by its code (tools/ops/core_reach.py BY THEIR CODE), so a comment in
+    the front, in a unit or in a unit its lanes reach re-runs nothing; the unit's references are data, read by their
+    bytes; under a flag that asks for assertions a module is read by its bytes again."""
+    def keys(field="key"):
+        return {u: row[field] for u, row in keys_of().items()}
+    before, source = keys(), keys("source_key")
+    for rel in ("core/front_only.mojo", "x/a_kernel.mojo", "core/shared.mojo"):
+        tree[rel] = "# why\n" + tree[rel] + "\n# more\n"
+    assert keys() == before and keys("source_key") == source
+    (cs.SRC / "core" / "verify_references" / "c.json").write_text('{"lanes": {} }\n')
+    now = keys()
+    assert [u for u in UNITS if now[u] != before[u]] == ["c"]
+    monkeypatch.setattr(cs, "target_flags", lambda target, mode: ["-D", "ASSERT=all"])
+    raw = keys()
+    tree["x/a_kernel.mojo"] += "# again\n"
+    assert [u for u in UNITS if keys()[u] != raw[u]] == ["a", "b"]
 
 
 def test_a_source_edit_that_compiles_to_the_same_bytes_changes_no_lane(tree, tmp_path):
@@ -159,7 +178,7 @@ def test_a_source_edit_that_compiles_to_the_same_bytes_changes_no_lane(tree, tmp
     file the identical libraries import): every unit is taken. One library of other bytes and its unit runs again."""
     prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys_of(), BYTES))
     before = keys_of()
-    tree["core/front_only.mojo"] += "#"
+    tree["core/front_only.mojo"] += "x"
     assert all(keys_of()[u]["key"] != before[u]["key"] for u in UNITS)
     plan = decide(build(tmp_path / "lib1", keys_of(), BYTES), [prior])
     assert plan["changed"] == [] and plan["unchanged"] == UNITS
@@ -210,7 +229,7 @@ def test_a_unit_reached_through_a_seam_makes_its_callers_changed(tree, tmp_path,
     import check_tiers
     prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys_of(), BYTES))
     assert {u: row["seam_reach"] for u, row in keys_of().items()} == {"a": [], "b": ["a"], "c": []}
-    tree["x/a_kernel.mojo"] += "#"
+    tree["x/a_kernel.mojo"] += "x"
     moved = dict(BYTES, a=BYTES["a"] + b"!")
     # no seam between c and a: c is taken
     assert decide(build(tmp_path / "lib1", keys_of(), moved), [prior])["unchanged"] == ["c"]
@@ -225,6 +244,127 @@ def test_a_unit_reached_through_a_seam_makes_its_callers_changed(tree, tmp_path,
     assert "the library of unit a is not the prior's bytes" in plan["units"]["c"]["why"][0]
     # the reached unit's bytes unmoved: the caller is taken (the reach adds a bytes check, nothing else)
     assert decide(build(tmp_path / "lib3", keys_of(), moved), [recorded(tmp_path / "prior1", lib2)])["changed"] == []
+
+
+def traced(out, lib_dir, opened):
+    """The run OUT of LIB_DIR with the loader's trace of each unit of OPENED ({unit: the files its process opened}),
+    read as the column script reads them. The units recorded."""
+    for u, files in opened.items():
+        (out / "units" / u / "trace.41").write_text("  41:\tfile=libc.so.6 [0];  needed by /usr/bin/python3 [0]\n")
+        (out / "units" / u / "trace.42").write_text("".join(
+            "  42:\tfile=%s/%s [0];  dynamically loaded by /x/python3 [0]\n" % (lib_dir, f) for f in files))
+    got = R.note_opened(out, lib_dir)
+    assert not list(out.glob("units/*/trace.*"))             # read once and deleted
+    return got
+
+
+def unit_file(u):
+    return "libmojolearn_unit_%s.%s" % (u, EXT)
+
+
+def test_a_unit_is_compared_over_the_libraries_its_lanes_opened(tree, tmp_path, monkeypatch):
+    """audit w984a (WHAT THE LANES OPENED): every unit can reach every other through the front's seams, so one byte of a
+    ran the whole column; with the run's record only the units whose lanes opened a's library run."""
+    import check_tiers
+    monkeypatch.setattr(check_tiers, "unit_reach", lambda m, units, *a, **k: {u: [v for v in units if v != u] for u in units})
+    lib0 = build(tmp_path / "lib0", keys_of(), BYTES)
+    wide = recorded(tmp_path / "wide", lib0)
+    prior = recorded(tmp_path / "prior", lib0)
+    assert traced(prior, lib0, {"a": [FRONT, unit_file("a")], "b": [FRONT, unit_file("b")],
+                                "c": [FRONT, unit_file("c")]}) == UNITS
+    tree["x/a_kernel.mojo"] += "x"
+    moved = build(tmp_path / "lib1", keys_of(), dict(BYTES, a=BYTES["a"] + b"!"))
+    assert decide(moved, [wide])["changed"] == UNITS         # no record: the whole reach
+    # b's key moved too (its table names a class of a), and none of the libraries its lanes opened did
+    plan = decide(moved, [prior])
+    assert plan["changed"] == ["a"] and plan["unchanged"] == ["b", "c"]
+    # the record is kept: packed, and with a unit taken from it
+    assert decide(moved, [R.pack(prior, tmp_path / "rec" / "cpu.record.json.gz")])["changed"] == ["a"]
+    R.materialize(plan, R.load_priors([prior]), tmp_path / "out")
+    assert FRONT in json.loads((tmp_path / "out" / "units" / "c" / "opened.json").read_text())
+    # c opened b's library: b's bytes move b and c; the front's own bytes with a moved key move every unit
+    prior2 = recorded(tmp_path / "prior2", lib0)
+    traced(prior2, lib0, {"a": [FRONT, unit_file("a")], "b": [FRONT, unit_file("b")],
+                          "c": [FRONT, unit_file("b"), unit_file("c")]})
+    tree["x/a_kernel.mojo"] = tree["x/a_kernel.mojo"][:-1]
+    plan = decide(build(tmp_path / "lib2", keys_of(), dict(BYTES, b=b"another compile")), [prior2])
+    assert plan["changed"] == ["b", "c"] and "which its lanes opened" in " ".join(plan["units"]["c"]["why"])
+    tree["core/front_only.mojo"] += "x"
+    assert decide(build(tmp_path / "lib3", keys_of(), BYTES, front=b"another front"), [prior])["changed"] == UNITS
+    # the verify's own data is compared whatever was opened
+    tree["core/front_only.mojo"] = tree["core/front_only.mojo"][:-1]
+    (cs.SRC / "core" / "verify_references" / "c.json").write_text('{"lanes": {"x": "y"}}\n')
+    assert decide(build(tmp_path / "lib4", keys_of(), BYTES), [prior])["changed"] == ["c"]
+
+
+def test_what_is_no_record_of_the_opened_libraries_leaves_the_whole_reach(tree, tmp_path):
+    lib = build(tmp_path / "lib0", keys_of(), BYTES)
+    out = recorded(tmp_path / "out", lib)
+    # the front is not named; one of ours from another directory; one no key names; no trace at all
+    assert traced(out, lib, {"a": [unit_file("a")]}) == []
+    assert traced(out, tmp_path / "elsewhere", {"a": [FRONT, unit_file("a")]}) == ["a"]  # (nothing moved: same names)
+    (out / "units" / "a" / "opened.json").unlink()
+    (out / "units" / "a" / "trace.1").write_text("  1:\tfile=/other/%s [0];  needed by x\n" % FRONT)
+    assert R.note_opened(out, lib) == []
+    (lib / unit_file("stray")).write_bytes(b"of no build")
+    assert traced(out, lib, {"b": [FRONT, unit_file("stray")]}) == [] and traced(out, lib, {}) == []
+    # looked for and absent: it must still be absent
+    assert traced(out, lib, {"c": [FRONT, unit_file("c"), unit_file("gone")]}) == ["c"]
+    was = json.loads((out / "units" / "c" / "opened.json").read_text())[unit_file("gone")]
+    assert was == R.ABSENT and R._same_file(was, None) and not R._same_file(was, {"sha256": "1" * 64})
+    assert not R._same_file({"sha256": "-", "code_sha256": "-"}, {"sha256": "-", "code_sha256": "-"})
+    # a run whose keys were not bound says nothing
+    (out / "unit-keys.json").unlink()
+    assert traced(out, lib, {"a": [FRONT, unit_file("a")]}) == []
+    # macOS: dyld's own lines
+    line = "dyld[7]: <9C2B8B6E-0F5E-3A0C-8F0B-1D2E3F405162> %s/%s\n"
+    assert R.traced_libraries([line % (lib, FRONT) + line % (lib, unit_file("b"))], FRONT, lib) == sorted(
+        [FRONT, unit_file("b")])
+
+
+def test_a_gpu_columns_record_is_of_its_device_and_of_the_cpu_library_beside_it(tree, tmp_path, monkeypatch):
+    """audit w984a (invariant 8): the GPU model, the driver and the CPU column's library a GPU library opens beside itself
+    were in no key of a verify column: an edit of the CPU library alone, or another driver, took every record."""
+    assert R.beside_suffixes(NAME) == [] and R.beside_suffixes("mojolearn_core_sm_80_identical") == [""]
+    assert R.beside_suffixes("mojolearn_core_sm_80_fast") == ["", "_sm_80_identical"]
+    assert R.library_stem("libmojolearn_core_metal_identical.dylib") == "mojolearn_core_metal_identical"
+    for word in ("", "unknown|1.2", "L40S|unknown", "L40S"):
+        assert not R.known_device(word)
+    # only the CPU column's files are beside a GPU column's own
+    lib = build(tmp_path / "lib0", keys_of(), BYTES)
+    (lib / ("libmojolearn_unit_a_sm_80_identical.%s" % EXT)).write_bytes(b"the column's own")
+    beside = R.beside_files(lib, "mojolearn_core_sm_80_identical")
+    assert sorted(beside) == sorted([FRONT] + [unit_file(u) for u in UNITS])
+    assert beside[FRONT]["sha256"] == hashlib.sha256(b"front library").hexdigest()
+    monkeypatch.setattr(R, "beside_suffixes", lambda name: [""])       # the host library stands for a GPU column's here
+    cpu = "libmojolearn_unit_z.%s" % EXT
+    here = {cpu: {"sha256": "1" * 64, "code_sha256": "-"}}
+
+    def run(prior, device="L40S|595.1", beside=here):
+        now = R.bind(lib, NAME)
+        now.update(form=R.form_line(lib, NAME), device=device, beside=beside)
+        return R.decide(UNITS, now, R.load_priors([prior]), lanes=LANES)["changed"]
+    prior = recorded(tmp_path / "prior", lib)
+    assert run(prior) == UNITS                               # a record that names no device
+    (prior / "device").write_text("L40S|595.1\n")
+    assert run(prior) == UNITS                               # nor the libraries beside
+    (prior / "beside.json").write_text(json.dumps(here))
+    assert run(prior) == [] and run(R.pack(prior, tmp_path / "r.record.json.gz")) == []
+    assert run(prior, device="L40S|600.2") == run(prior, device="RTX 4090|595.1") == run(prior, device="unknown|unknown") == UNITS
+    moved = {cpu: {"sha256": "2" * 64, "code_sha256": "-"}}
+    assert run(prior, beside=moved) == run(prior, beside={}) == run(prior, beside=dict(here, more=here[cpu])) == UNITS
+    # with the opened record only the units that opened the CPU library go stale with it
+    traced(prior, lib, {"a": [FRONT, unit_file("a")], "b": [FRONT, unit_file("b"), cpu], "c": [FRONT, unit_file("c")]})
+    assert run(prior) == [] and run(prior, beside=moved) == ["b"]
+
+
+def test_the_column_script_traces_each_unit_and_reads_the_traces_after_the_units():
+    text = (REPO / "tools" / "ops" / "core_verify_column.sh").read_text()
+    assert 'LD_DEBUG=files "LD_DEBUG_OUTPUT=$1"' in text and 'DYLD_PRINT_LIBRARIES=1 "DYLD_PRINT_TO_FILE=$1.0"' in text
+    unit = text[text.index("\nrun_unit() {"):text.index("\nbusy_file=")]
+    assert '"${VERIFY_ENV[@]}" ${trace[@]+"${trace[@]}"} MOJOLEARN_CPU_THREADS=' in unit
+    after = text.index('release_changed.py" opened "$out" --lib-dir "$libdir"')
+    assert text.index('    run_unit "$u"\ndone\nwait\n') < after < text.index('release_changed.py" pack "$out"')
 
 
 def test_an_opt_in_units_edit_changes_that_unit_and_no_caller_of_its_seam(tree, tmp_path, monkeypatch):
@@ -243,11 +383,11 @@ def test_an_opt_in_units_edit_changes_that_unit_and_no_caller_of_its_seam(tree, 
     # b's tests enter it through c, which holds the seam, whether or not b's table names a class of c
     assert {u: row["seam_reach"] for u, row in keys().items()} == {"a": [], "b": ["a", "c"], "c": []}
     prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys(), BYTES))
-    tree["x/b_only.mojo"] += "#"
+    tree["x/b_only.mojo"] += "x"
     plan = decide(build(tmp_path / "lib1", keys(), dict(BYTES, b=BYTES["b"] + b"!")), [prior])
     assert plan["changed"] == ["b"] and plan["unchanged"] == ["a", "c"]
     tree["x/b_only.mojo"] = tree["x/b_only.mojo"][:-1]
-    tree["x/c_only.mojo"] += "#"
+    tree["x/c_only.mojo"] += "x"
     plan = decide(build(tmp_path / "lib2", keys(), dict(BYTES, c=BYTES["c"] + b"!")), [prior])
     assert plan["changed"] == ["b", "c"] and plan["unchanged"] == ["a"]
 
@@ -519,7 +659,7 @@ def test_the_probe_word_moves_every_part_of_the_version():     # audit reuse-pro
 
 def test_one_source_byte_moves_the_source_key_and_the_column_does_not(tree, tmp_path):     # capi_split source_key
     k0 = keys_of()
-    tree["x/c_only.mojo"] += "#"
+    tree["x/c_only.mojo"] += "x"
     k1 = keys_of()
     assert k0["c"]["source_key"] != k1["c"]["source_key"] and k0["a"]["source_key"] == k1["a"]["source_key"]
     fast = keys_of("fast")
@@ -612,7 +752,7 @@ def test_a_lane_calling_another_units_function_reaches_that_unit(tree, tmp_path,
     keys = cs.verify_keys(m, "host", "identical")
     assert keys["a"]["reaches"] == ["c"]
     prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys, BYTES))
-    tree["x/c_only.mojo"] += "#"                       # the function's code, in unit c
+    tree["x/c_only.mojo"] += "x"                       # the function's code, in unit c
     moved = dict(BYTES, c=BYTES["c"] + b"!")
     plan = decide(build(tmp_path / "lib1", cs.verify_keys(m, "host", "identical"), moved), [prior])
     assert plan["changed"] == ["a", "c"] and plan["unchanged"] == ["b"]

@@ -161,22 +161,6 @@ def cagra_copy_dataset(dst_address: Int, src_address: Int, count: Int):
 # ---------------------------------------------------------------- refine
 
 
-def refine_metric_known(metric: String) -> Bool:
-    """'sqeuclidean' or 'euclidean'. The boundary builds the refusal (and
-    the metric's repr) only when this is False."""
-    return metric == "sqeuclidean" or metric == "euclidean"
-
-
-def refine_metric_refusal(metric_repr: String) -> Error:
-    return Error("mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' "
-                 + "(inner product is not implemented), got " + metric_repr)
-
-
-def refine_metric_root(metric: String) -> Bool:
-    """True when the binding takes the roots (an admitted 'euclidean')."""
-    return metric == "euclidean"
-
-
 def refine_check_features(query_features: Int, d: Int) raises:
     if query_features != d:
         raise Error("mojolearn refine: queries have " + String(query_features) + " features, the dataset has " + String(d))

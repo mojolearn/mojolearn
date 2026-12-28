@@ -1,0 +1,12 @@
+diff --git a/x_prep/prep_member.mojo b/x_prep/prep_member.mojo
+--- a/x_prep/prep_member.mojo
++++ b/x_prep/prep_member.mojo
+@@ -2061,7 +2061,7 @@
+     if has_scale:
+         inv_scale = List[Float32](length=d, fill=Float32(0))
+         for j in range(d):  # driver-loop: over the fitted columns (the inverse map's d words, once per call)
+-            inv_scale[j] = Float32(1) / slot[].scale[j]
++            inv_scale[j] = Float32(2) / slot[].scale[j]  # SABOTAGE w985-inverse-scale-halved: the inverse map of half the scale, every column
+     if has_center:
+         inv_center = List[Float32](length=d, fill=Float32(0))
+         for j in range(d):  # driver-loop: over the fitted columns (once per call)

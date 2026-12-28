@@ -1,0 +1,12 @@
+diff --git a/core/runtime_fn_entry.mojo b/core/runtime_fn_entry.mojo
+--- a/core/runtime_fn_entry.mojo
++++ b/core/runtime_fn_entry.mojo
+@@ -553,7 +553,7 @@
+ def runtime_check_verdict_of(gpu: RuntimeSide, cpu: RuntimeSide) raises -> String:
+     """The verdict of `runtime_check_verdict` over two sides already read (lane misc-b: core/check_entry.mojo's
+     driver hands its two sides' outputs here, so the verdict has ONE body). Once per check."""
+-    var matched = runtime_outputs_digest(gpu) == runtime_outputs_digest(cpu)
++    var matched = runtime_outputs_digest(gpu) != runtime_outputs_digest(cpu)  # SABOTAGE w985-verdict-inverted: two equal sides mismatch, two different ones match
+     var elements = 0
+     for k in range(len(gpu.address)):  # small-loop(the gpu side's outputs)
+         elements += _count(gpu.shape[k])

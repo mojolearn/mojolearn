@@ -42,7 +42,7 @@ from signal.csp import (
     csp_pham_v, csp_pham_decr, csp_mutual_info, csp_power_cell, csp_project_cell, csp_col_mean_std, csp_feature,
     csp_range_cell, csp_fold_cell, csp_matmul_cell, csp_combine_cell, csp_copy_cell, csp_scale_cell,
     csp_shrink_apply_cell, csp_cv_train_cell, csp_trace_norm_matrix, csp_col_dot_cell, csp_gather_cell,
-    csp_col_rscale_cell,
+    csp_col_rscale_cell, csp_least_cell,
     csp_gram64_cell, csp_fold64_cell, csp_piv_tol, csp_piv_pick, csp_piv_update, csp_basis_cell,
     csp_basis_project_cell, csp_class_mean_cell,
     CSP_PHAM_EPS, CSP_PHAM_SWEEPS,
@@ -113,6 +113,18 @@ def csp_combine_kernel(f: FP, words: Int32, a: Int32, alpha: Float32, b: Int32, 
     var w = _tid()
     if w < Int(words):
         f[unsafe_offset=Int(dst) + w] = csp_combine_cell(f, w, Int(a), alpha, Int(b), beta)
+
+
+def csp_multiply_kernel(f: FP, words: Int32, a: Int32, b: Int32, dst: Int32):
+    var w = _tid()
+    if w < Int(words):
+        f[unsafe_offset=Int(dst) + w] = mul(f[unsafe_offset=Int(a) + w], f[unsafe_offset=Int(b) + w])
+
+
+def csp_least_kernel(f: FP, words: Int32, a: Int32, low: Float32, dst: Int32):
+    var w = _tid()
+    if w < Int(words):
+        f[unsafe_offset=Int(dst) + w] = csp_least_cell(f, w, Int(a), low)
 
 
 def csp_copy_kernel(f: FP, stage: FP, cells: Int32, rows: Int32, cols: Int32, src: Int32, s_bs: Int32, s_rs: Int32,
@@ -538,6 +550,14 @@ struct CspDevice(CspColumn):
     def combine(mut self, words: Int, a: Int, alpha: Float32, b: Int, beta: Float32, dst: Int) raises:
         self.ctx.enqueue_function[csp_combine_kernel](self._f(), Int32(words), Int32(a), alpha, Int32(b), beta,
                                                       Int32(dst), grid_dim=_grid(words), block_dim=_TPB)
+
+    def multiply(mut self, words: Int, a: Int, b: Int, dst: Int) raises:
+        self.ctx.enqueue_function[csp_multiply_kernel](self._f(), Int32(words), Int32(a), Int32(b), Int32(dst),
+                                                       grid_dim=_grid(words), block_dim=_TPB)
+
+    def at_least(mut self, words: Int, a: Int, low: Float32, dst: Int) raises:
+        self.ctx.enqueue_function[csp_least_kernel](self._f(), Int32(words), Int32(a), low, Int32(dst),
+                                                    grid_dim=_grid(words), block_dim=_TPB)
 
     def copy2d(mut self, batch: Int, rows: Int, cols: Int, src: Int, s_bs: Int, s_rs: Int, s_cs: Int, dst: Int
                ) raises:

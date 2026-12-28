@@ -38,7 +38,8 @@ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 # ---- the settings words
 comptime OVO_DECISION = 0          # the base's class has decision_function (1.0): the pair confidences read it
-comptime OVO_WORDS = 1
+comptime OVO_PAIRWISE = 1          # the base reads a precomputed matrix (1.0): a pair reads the columns of its own rows
+comptime OVO_WORDS = 2
 comptime ECOC_CODE_SIZE = 0
 comptime ECOC_SEED = 1             # core/seed_u64.mojo `seed_word_of(random_state)` (None: 0)
 comptime ECOC_DECISION = 2         # the base's class has decision_function: codes -1 / 1 and decision scores

@@ -1,0 +1,12 @@
+diff --git a/pkpd/records.mojo b/pkpd/records.mojo
+--- a/pkpd/records.mojo
++++ b/pkpd/records.mojo
+@@ -40,7 +40,7 @@
+     rf[unsafe_offset=f + 1] = dose
+     rf[unsafe_offset=f + 2] = rate[unsafe_offset=r] if (given & PK_HAS_RATE) != 0 else Float32(0)
+     rf[unsafe_offset=f + 3] = ii[unsafe_offset=r] if (given & PK_HAS_II) != 0 else Float32(0)
+-    var event = Int32(1) if dose != Float32(0) else Int32(0)
++    var event = Int32(0)  # SABOTAGE w988-record-evid-default: a dose without EVID is read as an observation
+     if (given & PK_HAS_EVID) != 0:
+         event = evid[unsafe_offset=r]
+     ri[unsafe_offset=i] = event

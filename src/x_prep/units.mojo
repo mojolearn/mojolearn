@@ -23,7 +23,7 @@ from x_prep.target import (
 from x_prep.kbins import kbins_edges_unit, kbins_codes_unit, kbins_inverse_unit, kbins_gw_unit, kbins_wq_unit, kbins_wkm_unit
 from naive_bayes.nb import (
     gnb_eps_unit, gnb_params_unit, gnb_jll_unit, class_log_prior_unit, mnb_params_unit,
-    bnb_params_unit, cnb_params_unit, cat_params_unit, cat_jll_unit, log_unit,
+    bnb_params_unit, cnb_params_unit, nb_unsmoothed_unit, cat_jll_unit, log_unit,
     gnb_merge_unit, cat_flp_unit,
 )
 from x_prep.transform import (
@@ -44,7 +44,7 @@ from x_prep.blocked import (
     colb_part_unit, colb_fold_unit, colb_ss_unit, colb_var_unit, maxabs_fold_unit,
     csb_part_unit, csb_fold_unit, csb_ss_unit, csb_var_unit, cat_hpart_unit, cat_hfold_unit,
     IDN_NB_ONEPASS, csb1_part_unit, csb1_neg_unit,
-    IDN_NB_CSR_DENSE, csr_dense_unit,
+    IDN_NB_CSR_DENSE, csr_dense_unit, OP_DENSE_CSR, dense_csr_unit,
     IDN_CLASS_ONEPASS, csb1_ss_unit,
 )
 from x_prep.select_blocked import (
@@ -90,8 +90,9 @@ comptime IDN_FAM_OPS = IDN_CLASS_ONEPASS or IDN_SELECT_BLOCKED or IDN_PT_BLOCKED
 #: statistics, csbm_*) were tried and deleted 2026-10-08 (run ge123e6f9: gaussian-nb / lda-clf
 #: NV 1.38-1.58x, AMD 1.02-1.11x SLOWER, quality SAME); recoverable at main bc10b8b56.
 #: lane new-finance (2026-12-06): the last form was 142; it is COV_OPS_END (151) so every image carries the covariance
-#: units 142-150 (the other forms are past them already).
-comptime N_OPS = 178 if C08_DICTIONARY else (177 if IDN_FAM_OPS else (165 if IDN_INT_OPS else (162 if CAT_CLS2_PACK else COV_OPS_END)))
+#: units 142-150 (the other forms are past them already); since lane w993a (2026-12-28) one past the id after them, 151, the
+#: rows of a sparse answer (x_prep/blocked.mojo `dense_csr_unit`), in every image too.
+comptime N_OPS = 178 if C08_DICTIONARY else (177 if IDN_FAM_OPS else (165 if IDN_INT_OPS else (162 if CAT_CLS2_PACK else OP_DENSE_CSR + 1)))
 #: ops 157-161 (x_prep/cat_cls2.mojo, lane/apple-fast-gap-cls2) exist under CAT_PACK_OPS
 #: (CAT_CLS2_PACK, the FAST + Apple default, or IDN_LABEL, every IDENTICAL image)
 # TOMBSTONE: MOJOLEARN_X_PREP_FAST_CLS2_PACK_OFF (old path; the pack is the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel2-09-base (comment only here); code recoverable at ddfc18c027.
@@ -170,8 +171,9 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
         bnb_params_unit(t, f, q)
     comptime if OP == 33:
         cnb_params_unit(t, f, q)
+    # Op id 34 reused (lane w993, 2026-12-28; it was cat_params, which nothing staged: the tombstone in naive_bayes/nb.mojo)
     comptime if OP == 34:
-        cat_params_unit(t, f, q)
+        nb_unsmoothed_unit(t, f, q)
     comptime if OP == 35:
         cat_jll_unit(t, f, q)
     comptime if OP == 36:
@@ -392,8 +394,8 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
         colblock_unit(t, f, q)
     # ops 142-156: deleted with x_prep/calib.mojo (TOMBSTONE at the imports); 142-147 reused by lane new-finance
     # (2026-12-06): the covariance family's units (covariance/units.mojo, covariance/words.mojo COV_OP_*), in
-    # every image (N_OPS is at least COV_OPS_END); 148-150 reused by lane w734 (the graphical lasso, below); 151-156
-    # stay empty.
+    # every image (N_OPS is past COV_OPS_END); 148-150 reused by lane w734 (the graphical lasso, below); 151 by lane w993a
+    # (a sparse answer's rows); 152-156 stay empty.
     comptime if OP == 142:
         cov_rows_unit(t, f, q)
     comptime if OP == 143:
@@ -414,6 +416,10 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
         cov_glasso_unit(t, f, q)
     comptime if OP == 150:
         cov_absmax_unit(t, f, q)
+    comptime if OP == OP_DENSE_CSR:
+        comptime assert OP_DENSE_CSR == COV_OPS_END, (
+            "x_prep: dense_csr_unit's id is the first after the covariance family's: move OP_DENSE_CSR of x_prep/blocked.mojo")
+        dense_csr_unit(t, f, q)
     # lane w3-fix-c (2026-11-23): op 161 is in every image that has the presence ops 157-160
     # (CAT_PACK_OPS), so the CAT_FIT_PACK_* routes the encoder members accept run whole there;
     # before, the identical images compiled 157-160 but left 161 an empty unit and a packed fit

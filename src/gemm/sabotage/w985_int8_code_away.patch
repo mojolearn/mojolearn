@@ -1,0 +1,12 @@
+diff --git a/gemm/int8_seams.mojo b/gemm/int8_seams.mojo
+--- a/gemm/int8_seams.mojo
++++ b/gemm/int8_seams.mojo
+@@ -40,7 +40,7 @@
+         s = ftz(identical_mul(identical_mul(ftz(x), pow2_f32(64)), pow2_f32(-e - 64)))
+     else:
+         s = ftz(identical_mul(ftz(x), pow2_f32(-e)))
+-    var r = f32_round_half_even(s)
++    var r = f32_round_half_even(s + (Float32(0.25) if s > Float32(0.0) else Float32(-0.25)))  # SABOTAGE w985-int8-code-away: a code is rounded a quarter too far from zero, both columns
+     if r > Float32(127.0):
+         r = Float32(127.0)
+     if r < Float32(-127.0):

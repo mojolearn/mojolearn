@@ -1,9 +1,13 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+index fd56e7e258..904cd470d9 100644
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -823,4 +823,4 @@
+@@ -983,7 +983,7 @@ def _d_gamma_inv_form[ONE_SITE: Bool](a: D64, p: D64, q: D64, upper: Bool) -> D6
+                     return x
              var front = D64_ZERO
--            var level = _d_gamma_level_front[True](a, x, upper, far, front)
-+            var level = _d_gamma_level_front[True](a, x, upper, False, front)  # SABOTAGE w961-gamma-inv-site: a far target's steps read the tail for its logarithm, the Apple column's loop
+             var value = D64_ZERO
+-            var level = _d_gamma_level_front[True](a, x, upper, far, front, value)
++            var level = _d_gamma_level_front[True](a, x, upper, False, front, value)  # SABOTAGE w961-gamma-inv-site: a far target's steps read the tail for its logarithm, the Apple column's loop
              if far:
-                 if _d_gamma_far_step(goal, level, front, upper, x):
+                 if _d_gamma_far_step(goal, target, level, value, front, upper, x):
+                     break

@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp.mojo b/sequence/mlp.mojo
+--- a/sequence/mlp.mojo
++++ b/sequence/mlp.mojo
+@@ -834,7 +834,7 @@
+         var yv = ld(y, base + o)
+         var term = sub(pv, yv)
+         if yv != Float32(0.0):
+-            term = fma3(yv, ftz(identical_log(div(yv, pv))), term)
++            term = fma3(Float32(0.0), yv, term)  # SABOTAGE w987-poisson-loss-log-dropped: the loss without y log(y / p), both columns
+         acc = add(acc, term)
+     return acc
+

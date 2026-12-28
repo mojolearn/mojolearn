@@ -1,0 +1,8 @@
+diff --git a/signal/csp.mojo b/signal/csp.mojo
+--- a/signal/csp.mojo
++++ b/signal/csp.mojo
+@@ -1609,3 +1609,3 @@
+                     + "channels), got " + String(req.baseline_rows) + " x " + String(len(req.baseline) // max(req.baseline_rows, 1)))
+-    var est = req.reg
++    var est = COVS_SCM  # SABOTAGE w992-xdawn-estimator-dropped: 'scm' whatever is asked
+     # the epochs the baseline is estimated over: none when it is given

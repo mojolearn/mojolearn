@@ -1,12 +1,22 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+index fd56e7e258..c73033ec7a 100644
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -1402,7 +1402,7 @@
+@@ -2051,7 +2051,7 @@ def _d_beta_low_start(a: D64, b: D64, p: D64, mut goal: D64, mut l: D64, mut low
      # Where b x (a y at the other end) is below e^-40 the leading term is the function and x, or y, is its odds: the root of the term is
      # the answer, and a small shape divides the few last places of one logarithm and not those of the whole prefix (lane w869:
      # fdtri(0.01, 5, 1/2), a = 1/200, was 1e-12 off).
 -    goal = dlog(p)
-+    goal = dlog(dmul(D64_TWO, p))  # SABOTAGE w774-beta-far-tail-start (re-cut by lanes w831, w869 and w953b): the search aims at twice the probability, both columns
-     var lead = d_beta_lead_log(a, b, goal)
-     # (the logarithm of the other shape is at least 0: it is formed only where the root alone is below e^-40, lane w870)
-     if dlt(lead, dneg(_FAR_MOVE)) and dlt(dadd(lead, dlog(dmax(D64_ONE, b))), dneg(_FAR_MOVE)):
++    goal = dlog(dmul(D64_TWO, p))  # SABOTAGE w774-beta-far-tail-start (re-cut by lanes w831, w869, w953b and w982): the search aims at twice the probability, both columns
+     # (`d_beta_lead_log(a, b, goal)` with its two log-gammas joined first: the two-word root below reads the same word of them)
+     var shapes = dsub(_d_log_gamma1p(a), d_log_gamma_ratio(b, a))
+     var lead = ddiv(dadd(goal, shapes), a)
+@@ -2095,7 +2095,7 @@ def _d_beta_low_step(goal: D64, target: D64, level: D64, value: D64, front: D64,
+     THE LAST STEP IS NOT ADDED TO l (lane w982): it goes into `low`. One word of log odds of -460 is 5e-14 of x, so the
+     sum, rounded, would give back what the step found; the answer is l + low, and its readers take x as
+     `_d_odds_share_pair` has it. (A last step of an eighth or more is no last place: it is added as the others are.)"""
+-    var over = dneg(_d_far_over(value, target, level, goal))
++    var over = dneg(_d_far_over(value, dmul(D64_TWO, target), level, goal))  # SABOTAGE w774-beta-far-tail-start: and its steps read their error against twice it
+     var move = ddiv(over, dexp(dsub(front, level)))
+     var last = not dgt(dabs(over), _E8)  # the next step would be its square
+     if last and dlt(dabs(move), _EIGHTH):

@@ -1,0 +1,10 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -394,5 +394,5 @@ def d_gamma_power(a: D64, x: D64, over: D64, log: Bool = False) -> D64:
+         return top
+     var rest = D64_ZERO
+-    if dlt(front, _FAR_LEVEL):
++    if dlt(front, D64_NEG_INF):  # SABOTAGE w982a-mixture-power: a far step and weight of a mixture from one word of their logarithm, both columns
+         top = pair_sum(front, dneg(less), rest)
+         rest = dadd(rest, dsub(_d_gamma_front_lacks(a, x, False, D64_ZERO, D64_ZERO, front, plus, minus), _d_log_lacks(over, less)))

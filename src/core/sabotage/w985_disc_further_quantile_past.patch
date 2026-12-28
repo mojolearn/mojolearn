@@ -1,0 +1,12 @@
+diff --git a/core/discrete_further_d64.mojo b/core/discrete_further_d64.mojo
+--- a/core/discrete_further_d64.mojo
++++ b/core/discrete_further_d64.mojo
+@@ -331,7 +331,7 @@
+             return dadd(loc, dsub(lower, D64_ONE))
+         if deq(x, D64_ONE):
+             return dadd(loc, upper)
+-        return dadd(loc, _quantile[LAW](x, lower, upper, centre, s1, s2, s3, s4, p, n))
++        return dadd(dadd(loc, D64_ONE), _quantile[LAW](x, lower, upper, centre, s1, s2, s3, s4, p, n))  # SABOTAGE w985-disc-further-quantile-past: one value past the quantile, both columns
+     else:
+         var k = dsub(x, loc)
+         if disnan(k):

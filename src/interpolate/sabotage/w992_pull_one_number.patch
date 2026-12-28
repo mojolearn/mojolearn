@@ -1,0 +1,8 @@
+diff --git a/interpolate/back_cells.mojo b/interpolate/back_cells.mojo
+--- a/interpolate/back_cells.mojo
++++ b/interpolate/back_cells.mojo
+@@ -186,3 +186,3 @@
+         var value = _basis[CLASS](i, w.unsafe_offset(a.i3).unsafe_offset(q * a.i5), a, w, i, frame)
+-        var g = w.unsafe_offset(a.i12).unsafe_offset(q * a.i10 + from_v)
++        var g = w.unsafe_offset(a.i12).unsafe_offset(from_v)  # SABOTAGE w992-pull-one-number: every point sends the first number
+         for v in range(count):  # this block's curves

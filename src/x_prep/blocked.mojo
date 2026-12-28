@@ -25,7 +25,7 @@ whole before the next stage reads it.
 from core.classical_fast_nvamd import CF_IDN_NB_ONEPASS, CF_IDN_NB_CSR_DENSE
 from std.sys.compile import is_defined
 from checks.numerics import ftz, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from x_prep.common import FP, IP, p, ld, st, raw, RUN, run_block, is_nan, ldi
+from x_prep.common import FP, IP, p, ld, st, raw, RUN, run_block, is_nan, ldi, sti
 from x_prep.prims import add, sub, mul, div, zero_to_one, acc_add, _cs_take, _ss_take
 
 #: rows a block unit folds (bindings/mojolearn/_expansion_prep.py `_XB`)
@@ -687,6 +687,39 @@ def cat_hfold_unit(t: Int, f: FP, q: IP):
 # lane fast-2-classical (2026-12-02): `or CF_IDN_NB_CSR_DENSE` gives the NVIDIA and AMD fast set this route too (it is faster
 # than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime IDN_NB_CSR_DENSE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_NB_CSR_DENSE
+
+
+#: op `dense_csr_unit`, in every image: the id after the covariance family's (covariance/words.mojo COV_OPS_END, held equal in
+#: x_prep/units.mojo)
+comptime OP_DENSE_CSR = 151
+
+
+def dense_csr_unit(t: Int, f: FP, q: IP):
+    """q = [X, d, FLOATS, CNT, OPTR, OIDX, ODATA]; t = a row of the dense X
+    (d words a row). CNT >= 0: CNT[t] = how many of its words are not zero.
+    Else those words, bit for bit, and their columns (int32) from OPTR[t] on,
+    columns ascending. FLOATS 1: X holds float32 words, whose zero of either
+    sign is no entry and whose NaN is one; 0: int32 words. The two passes of
+    a sparse answer, with sc_prep's prefix sum between them
+    (x_prep/prep_scprep_run.mojo `csr_answer_stage`)."""
+    var d = p(q, 1)
+    var row = p(q, 0) + t * d
+    var also_zero = -2147483648 if p(q, 2) != 0 else 0  # (the bits of -0.0)
+    if p(q, 3) >= 0:
+        var held = 0
+        for c in range(d):
+            var word = ldi(f, row + c)
+            if word != 0 and word != also_zero:
+                held += 1
+        sti(f, p(q, 3) + t, held)
+        return
+    var at = ldi(f, p(q, 4) + t)
+    for c in range(d):
+        var word = ldi(f, row + c)
+        if word != 0 and word != also_zero:
+            sti(f, p(q, 5) + at, c)
+            sti(f, p(q, 6) + at, word)
+            at += 1
 
 
 def csr_dense_unit(t: Int, f: FP, q: IP):

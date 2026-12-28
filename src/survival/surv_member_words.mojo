@@ -400,6 +400,42 @@ def surv_fit_options_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
         schema_word_put(words, k + 4, steps)
 
 
+def surv_tv_fit_options_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                             validate: Bool) raises:
+    """CoxTimeVaryingFitter.fit's `fit_options` (a dict or None): the Cox form's five words, a key that is not given
+    as -1 (the member then reads the keyword of its name: step_size, precision, r_precision, max_steps, whose
+    defaults are lifelines' for this fitter). r_precision may be 0, as that keyword. Never raises, as
+    `surv_fit_options_hook`."""
+    var k = e.params[at].index
+    var given: List[Float64] = [-1.0, -1.0, -1.0, -1.0]
+    ref value = finals[at]
+    var code = SURV_OPTIONS_NONE
+    if value.kind == SCHEMA_VALUE_DICT:
+        code = SURV_OPTIONS_GIVEN
+        for q in range(len(value.keys)):  # small-loop(the caller's fit_options keys)
+            ref key = value.keys[q]
+            var x = value.numbers[q] if q < len(value.numbers) else 0.0
+            var slot = -1
+            if key == "step_size":
+                slot = 0
+            elif key == "precision":
+                slot = 1
+            elif key == "r_precision":
+                slot = 2
+            elif key == "max_steps":
+                slot = 3
+                x = Float64(Int(x)) if x == x and abs(x) < 9.0e15 else 0.0
+            if slot < 0:
+                code = SURV_OPTIONS_BAD_KEY
+                continue
+            if code == SURV_OPTIONS_GIVEN and not (x > 0.0 or (slot == 2 and x == 0.0)):
+                code = SURV_OPTIONS_NOT_POSITIVE
+            given[slot] = x
+    schema_word_put(words, k, Float64(code))
+    for q in range(4):  # small-loop(the four options)
+        schema_word_put(words, k + 1 + q, given[q])
+
+
 def surv_fit_options_refuse(code: Int, who: String, aft: Bool) raises:
     """The door's refusal of a fit_options word the hook marked (its words, its estimator name)."""
     if code == SURV_OPTIONS_BAD_KEY:

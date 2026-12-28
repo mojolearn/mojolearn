@@ -51,8 +51,8 @@
     {
       "name": "mcse",
       "python_dict_data": {"array": "data", "names": "var_names"},
-      "doc": "The Monte Carlo standard error of the mean or of the standard deviation of each parameter.",
-      "signature": ["data", "*", "var_names", "method", "device"],
+      "doc": "The Monte Carlo standard error of the mean, the standard deviation, the median or a quantile of each parameter (ArviZ's definitions).",
+      "signature": ["data", "*", "var_names", "method", "prob", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.bayes.functions.v1", "operation": 2, "host": "bayes/host_entry.mojo bayes_fn_v1", "layout": "descriptor", "addresses": 11, "ints": 7, "floats": 2},
       "dims": {"m": {"int": 0}, "n": {"int": 1}, "k": {"int": 2}},
@@ -60,14 +60,15 @@
         {"name": "data", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[m,n] or [m,n,k]", "fold_tail": true, "pack": {"address": 0}, "dtype_pack": {"int": 5}, "device_read": ["F64", "F32"], "shape_text": "ValueError: mojolearn.bayes.mcse: data must have shape (chain, draw, *shape)", "doc": "The draws, (chains, draws, parameters) in C order (the parameter axes flattened)."}
       ],
       "params": [
-        {"name": "method", "type": "enum", "default": "mean", "pack": {"int": 3}, "spellings": {"mean": 0, "sd": 1}, "enum_text": "ValueError: mojolearn.bayes.mcse: method must be 'mean' or 'sd' ('median' and 'quantile' are not available), not {repr}", "kind_texts": ["TypeError: mojolearn.bayes.mcse: method must be a string", "TypeError: mojolearn.bayes.mcse: method must be a string", "TypeError: mojolearn.bayes.mcse: method must be a string", "", "TypeError: mojolearn.bayes.mcse: method must be a string", "TypeError: mojolearn.bayes.mcse: method must be a string"], "stage": "construct", "value": "str", "doc": "'mean' or 'sd': which estimate's standard error."},
+        {"name": "method", "type": "enum", "default": "mean", "pack": {"int": 3}, "spellings": {"mean": 0, "sd": 1, "median": 2, "quantile": 3}, "enum_text": "ValueError: mojolearn.bayes.mcse: method must be 'mean', 'sd', 'median' or 'quantile', not {repr}", "kind_texts": ["TypeError: mojolearn.bayes.mcse: method must be a string", "TypeError: mojolearn.bayes.mcse: method must be a string", "TypeError: mojolearn.bayes.mcse: method must be a string", "", "TypeError: mojolearn.bayes.mcse: method must be a string", "TypeError: mojolearn.bayes.mcse: method must be a string"], "stage": "construct", "value": "str", "doc": "Which estimate's standard error: 'mean', 'sd', 'median', or 'quantile' (the quantile prob)."},
+        {"name": "prob", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "number", "words": {"7": 1, "8": "value"}}], "kind_texts": ["", "", "TypeError: mojolearn.bayes.mcse: prob must be a number", "TypeError: mojolearn.bayes.mcse: prob must be a number", "", "TypeError: mojolearn.bayes.mcse: prob must be a number", "TypeError: mojolearn.bayes.mcse: prob must be a number", "TypeError: mojolearn.bayes.mcse: prob must be a number"], "stage": "construct", "value": "float|int|None", "doc": "The probability of the quantile, in (0, 1]: needed with method='quantile', refused with any other."},
         {"name": "var_names", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", ""], "refuse_when": [{"if": {"param": "var_names", "none": false}, "text": "ValueError: mojolearn.bayes.mcse: var_names selects keys of a dict of arrays; leave it None for one array"}], "stage": "fit", "value": "list|tuple|str|None", "doc": "With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the diagnostics run: None uses this library's device."}
       ],
       "outputs": [
         {"name": "mcse", "kind": "array", "dtype": "F64", "shape": "[k]", "tail_of": "data", "pack": {"address": 1}, "doc": "The Monte Carlo standard error of each parameter, in the shape of data's parameter axes (a number for a (chain, draw) array); method='sd' of a constant parameter is NaN, as ArviZ's."}
       ],
-      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "median", "text": "ValueError: mojolearn.bayes.mcse: method must be 'mean' or 'sd' ('median' and 'quantile' are not available), not 'median'"}}
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "mode", "text": "ValueError: mojolearn.bayes.mcse: method must be 'mean', 'sd', 'median' or 'quantile', not 'mode'"}}
     },
     {
       "name": "summary",

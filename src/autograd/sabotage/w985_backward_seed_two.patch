@@ -1,0 +1,12 @@
+diff --git a/autograd/tape.mojo b/autograd/tape.mojo
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -2561,7 +2561,7 @@
+             # AUTOGRAD_GRAD_ALIAS: the root's own buffer, never one it
+             # borrowed in an earlier backward (a caller's seed)
+             seed = n.own_grad
+-        _fill(ex, seed, 1, 1)
++        _fill(ex, seed, 1, 2)  # SABOTAGE w985-backward-seed-two: d loss / d loss is 2, so every gradient is twice itself, both columns
+         try:
+             self._backward(ex, output, seed, rules, accumulate)
+         except e:

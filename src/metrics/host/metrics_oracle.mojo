@@ -130,10 +130,16 @@ from metrics.label_pair_admission import metrics_check_pair, metrics_check_range
 from std.memory import bitcast
 from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
+from metrics.silhouette_cells import (
+    SIL_OURS, sil_cell, sil_check_said, sil_check_shape, sil_has_kernel, sil_marks,
+)
+from neighbors.impl.distance.detail.distance_cells import (
+    DPtr, PD_EUCLIDEAN, PD_METRIC_COUNT, PD_MINKOWSKI, PD_PRECOMPUTED,
+)
 
 from checks.numerics import ftz, identical_div, identical_log, identical_mul_add, identical_sqrt
 from core.host_predict_threads import (
-    HOST_MIN_TASK_WORK, host_predict_chunk, host_predict_task_count_work,
+    HOST_MIN_TASK_WORK, host_list_ptr, host_predict_chunk, host_predict_task_count_work,
 )
 #: lane fam2-prep-metrics: the IDENTICAL label epilogues are soft binary64 in a chunked
 #: order (metrics/impl/stats/detail/sf_epilogue_core.mojo), on the device and here alike
@@ -152,9 +158,6 @@ comptime CANONICAL_NAN_BITS: UInt32 = 0x7FC00000
 
 #: `std::numeric_limits<float>::max()`, `batched/silhouette_score.mojo:88`.
 comptime FLOAT32_MAX_BITS: UInt32 = 0x7F7FFFFF
-
-#: `DistanceType::L2SqrtUnexpanded`, the one silhouette metric.
-comptime DISTANCE_L2_SQRT_UNEXPANDED = 5
 
 
 def host_chunk_count(n: Int) -> Int:
@@ -1033,11 +1036,38 @@ def host_silhouette(
     n_labels: Int,
     chunk: Int,
     metric: Int,
+    aux: Int,
+    mut scores: List[Float32],
+) raises -> Float32:
+    """`_silhouette_of` the metric's word (metrics/silhouette_cells.mojo), chosen once per call; `aux` as
+    `silhouette_score`'s of the device column."""
+    if not sil_has_kernel(metric):
+        raise Error("ValueError: silhouette_score: metric word " + String(metric) + " has no kernel")
+    sil_check_shape(metric, n_rows, n_cols)
+    var p = bitcast[DType.float32](UInt32(aux)) if metric == PD_MINKOWSKI else Float32(0.0)
+    var mean = Float32(0.0)
+    comptime for m in range(PD_PRECOMPUTED, PD_METRIC_COUNT):
+        comptime if sil_has_kernel(m):
+            if metric == m:
+                mean = _silhouette_of[m](x, y, n_rows, n_cols, n_labels, chunk, aux != SIL_OURS, p, scores)
+    return mean
+
+
+def _silhouette_of[METRIC: Int](
+    x: List[Float32],
+    y: List[Int32],
+    n_rows: Int,
+    n_cols: Int,
+    n_labels: Int,
+    chunk: Int,
+    judged: Bool,
+    p: Float32,
     mut scores: List[Float32],
 ) raises -> Float32:
     """`silhouette_score_launch` and `silhouette_rows_kernel` (module
     docstring). `scores` is cleared and refilled with the `n_rows`
-    per-sample coefficients; the return is their mean."""
+    per-sample coefficients; the return is their mean. `judged`: a
+    precomputed matrix is the caller's (`sil_marks`)."""
     if not (n_labels >= 2 and n_labels <= n_rows - 1):
         raise Error(
             "ValueError: silhouette_score: silhouette Score not defined for the given"
@@ -1049,13 +1079,6 @@ def host_silhouette(
         )
     if n_cols <= 0:
         raise Error("ValueError: silhouette_score: n_cols must be positive")
-    if metric != DISTANCE_L2_SQRT_UNEXPANDED:
-        raise Error(
-            "ValueError: silhouette_score: metric "
-            + String(metric)
-            + " is refused; only the Euclidean distance (5, 'euclidean' or"
-            " 'l2') is implemented, so pass metric='euclidean'"
-        )
     if chunk < 1:
         raise Error(
             "ValueError: silhouette_score: chunk (cuML chunksize) must be >= 1, got "
@@ -1072,7 +1095,12 @@ def host_silhouette(
     var tasks = host_predict_task_count_work(n_rows, n_rows * n_rows * max(n_cols, 1))
     var row_chunk = host_predict_chunk(n_rows, tasks)
 
-    def _rows(task: Int) {imm x, imm y, imm counts, imm sp, imm row_chunk, imm n_rows, imm n_cols, imm n_labels}:
+    var xp = rebind[DPtr](host_list_ptr(x))  # (x is borrowed past the join below)
+    var broken = List[Int32](length=max(tasks, 1), fill=Int32(0))  # what each task's cells break (PD_PRECOMPUTED)
+    var bp = broken.unsafe_ptr()
+
+    def _rows(task: Int) {imm x, imm y, imm counts, imm sp, imm row_chunk, imm n_rows, imm n_cols, imm n_labels, imm xp,
+                          imm bp, imm p}:
         # Scratch belongs to the task.  A score owns one row, and its distance
         # and pinned cluster folds keep exactly the serial statement order.
         var dist = List[Float32](length=n_rows, fill=Float32(0.0))
@@ -1083,16 +1111,24 @@ def host_silhouette(
             var rc = Int(y[i])
             var singleton = Int(counts[rc]) == 1
             var a = Float32(0.0)
+            var undefined = False
             var b = List[Float32](length=n_labels, fill=Float32(0.0))
             for c in range(n_labels):
                 if c == rc or Int(counts[c]) == 0:
                     b[c] = Float32(0.0) if singleton else _float32_max()
+            comptime if METRIC == PD_PRECOMPUTED:
+                var marks = Int32(0)
+                for j in range(n_rows):  # native data loop (the row's cells)
+                    marks |= sil_marks(sil_cell[METRIC](xp, i, j, n_cols, p), j == i)
+                bp.unsafe_store(task, bp.unsafe_load(task) | marks)
             if not singleton:
                 for j in range(n_rows):
                     if j == i:
                         dist[j] = Float32(0.0)
                     else:
-                        comptime if METRICS_ORACLE_HOST_SABOTAGE:
+                        comptime if METRIC != PD_EUCLIDEAN:
+                            dist[j] = sil_cell[METRIC](xp, i, j, n_cols, p)
+                        elif METRICS_ORACLE_HOST_SABOTAGE:
                             # THE VALUE SABOTAGE ARM: row 0 read shifted.
                             dist[j] = host_sabotage_l2sqrt(x, i, j, n_cols)
                         else:
@@ -1110,6 +1146,12 @@ def host_silhouette(
                         a = ftz(a + ftz(s))
                     else:
                         b[c] = ftz(b[c] + ftz(s))
+                        comptime if METRIC != PD_EUCLIDEAN:
+                            if s != s:  # an undefined distance: the row's score is 0 (`host_sil_op` of a NaN)
+                                undefined = True
+                comptime if METRIC != PD_EUCLIDEAN:
+                    if undefined:
+                        a = bitcast[DType.float32](CANONICAL_NAN_BITS)
             var bmin = _float32_max()
             for c in range(n_labels):
                 if b[c] < bmin:
@@ -1120,4 +1162,11 @@ def host_silhouette(
         _rows(0)
     else:
         host_parallelize(_rows, tasks)
+    comptime if METRIC == PD_PRECOMPUTED:
+        if judged:
+            var said = Int32(0)
+            for t in range(len(broken)):  # small-loop(the tasks)
+                said |= broken[t]
+            sil_check_said(said)
+    _ = len(broken)  # written through `bp` above
     return ftz(host_tree_sum(scores, n_rows) / Float32(n_rows))

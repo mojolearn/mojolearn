@@ -1,0 +1,13 @@
+diff --git a/seqmc/pf_qmc.mojo b/seqmc/pf_qmc.mojo
+--- a/seqmc/pf_qmc.mojo
++++ b/seqmc/pf_qmc.mojo
+@@ -86,7 +86,8 @@
+                 x[i] = x[i] ^ t
+         q = q >> UInt32(1)
+     for i in range(1, dims):  # small-loop(axes: the Gray code)
+-        x[i] = x[i] ^ x[i - 1]
++        # SABOTAGE w988-qmc-hilbert-axis: the curve's Gray code left out (the body both columns run)
++        x[i] = x[i]
+     var flip = UInt32(0)
+     q = UInt32(1) << UInt32(HILBERT_BITS - 1)
+     while q > UInt32(1):  # small-loop(the cell's bits)

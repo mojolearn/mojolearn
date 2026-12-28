@@ -66,8 +66,9 @@ quotient from an `inf` distance is +0.0, sklearn's `nan_to_num`).
 `chunk` (cuML's `chunksize`) is ACCEPTED and validated (`1 <= chunk`) and
 changes no bit: ours materializes no distance tile, so there is nothing
 for it to size; it is recorded in NOT_IMPLEMENTED.tsv as honored-as-scheduling.
-`metric` other than `L2SqrtUnexpanded` (cuML 'euclidean' / 'l2') is
-REFUSED BY NAME.
+`metric` other than `L2SqrtUnexpanded` (cuML 'euclidean' / 'l2') runs the
+same body over another distance, one kernel a metric (scikit-learn's
+metrics; metrics/silhouette_cells.mojo).
 """
 
 from core.classical_fast_nvamd import CF_IDN_SIL_NO_WAIT
@@ -76,7 +77,13 @@ from std.math import ceildiv
 from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from metrics.checks.pinned_distance import l2sqrt_unexpanded
+from metrics.checks.device_io import download_i32
+from metrics.silhouette_cells import (
+    SIL_DIAGONAL, SIL_FLAGS, SIL_NEGATIVE, SIL_OURS, sil_cell, sil_check_said, sil_check_shape, sil_has_kernel, sil_marks,
+)
+from neighbors.impl.distance.detail.distance_cells import (
+    PD_EUCLIDEAN, PD_METRIC_COUNT, PD_MINKOWSKI, PD_PRECOMPUTED,
+)
 from metrics.checks.pinned_sum import (
     PINNED_SUM_TPB,
     PINNED_SUM_W,
@@ -104,9 +111,9 @@ from checks.numerics import ftz, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 comptime IDN_SIL_NO_WAIT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_SIL_NO_WAIT
 
 
-#: `ML::distance::DistanceType` (cuml/common/distance_type.hpp): the one
-#: arm cuML's default takes. Every other value is refused by name.
-comptime DISTANCE_L2_SQRT_UNEXPANDED = 5
+#: The default metric's word: the unexpanded Euclidean distance cuML's default takes (every other word:
+#: metrics/silhouette_cells.mojo).
+comptime DISTANCE_L2_SQRT_UNEXPANDED = PD_EUCLIDEAN
 
 #: `std::numeric_limits<value_t>::max()` for Float32 (:59, :253).
 comptime FLOAT32_MAX_BITS: UInt32 = 0x7F7FFFFF
@@ -130,9 +137,51 @@ def silhouette_rows_kernel[
     b: MutPointer[Float32, MutAnyOrigin],
     scores: MutPointer[Float32, MutAnyOrigin],
 ):
+    """The default metric's rows (`_rows_body`); it has no flags, and writes none."""
+    _rows_body[block_size, PD_EUCLIDEAN](x, y, cluster_counts, n_rows_in, n_cols_in, n_labels_in, a, b, scores,
+                                         cluster_counts, Float32(0.0))
+
+
+def silhouette_metric_rows_kernel[
+    block_size: Int, METRIC: Int
+](
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Int32, MutAnyOrigin],
+    cluster_counts: MutPointer[Int32, MutAnyOrigin],
+    n_rows_in: Int32,
+    n_cols_in: Int32,
+    n_labels_in: Int32,
+    a: MutPointer[Float32, MutAnyOrigin],
+    b: MutPointer[Float32, MutAnyOrigin],
+    scores: MutPointer[Float32, MutAnyOrigin],
+    flags: MutPointer[Int32, MutAnyOrigin],
+    p: Float32,
+):
+    """Another metric's rows: one kernel a metric (metrics/silhouette_cells.mojo; `flags` SIL_FLAGS words, `p` Minkowski's)."""
+    _rows_body[block_size, METRIC](x, y, cluster_counts, n_rows_in, n_cols_in, n_labels_in, a, b, scores, flags, p)
+
+
+@always_inline
+def _rows_body[
+    block_size: Int, METRIC: Int
+](
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Int32, MutAnyOrigin],
+    cluster_counts: MutPointer[Int32, MutAnyOrigin],
+    n_rows_in: Int32,
+    n_cols_in: Int32,
+    n_labels_in: Int32,
+    a: MutPointer[Float32, MutAnyOrigin],
+    b: MutPointer[Float32, MutAnyOrigin],
+    scores: MutPointer[Float32, MutAnyOrigin],
+    flags: MutPointer[Int32, MutAnyOrigin],
+    p: Float32,
+):
     """`fill_b_kernel` + `compute_chunked_a_b_kernel` + the min `reduce` +
     the `SilOp` `binaryOp`, row-owned (DEVIATION 654). One block serves
-    rows `linear_block_id(), += physical_block_count()`."""
+    rows `linear_block_id(), += physical_block_count()`. PD_PRECOMPUTED: a
+    cell that breaks a rule of a caller's matrix (`sil_marks`) stores the
+    constant 1 in that rule's flag, so the threads' order does not matter."""
     comptime R = PINNED_SUM_W // block_size
     var tid = Int(thread_idx.x)
     var n_rows = Int(n_rows_in)
@@ -153,6 +202,14 @@ def silhouette_rows_kernel[
                 if c == row_cluster or cc == 0:
                     v = Float32(0.0) if singleton else _float32_max()
                 b.unsafe_store(row * n_labels + c, v)
+        comptime if METRIC == PD_PRECOMPUTED:
+            var marks = Int32(0)
+            for j in range(tid, n_rows, block_size):  # this thread's cells of the row
+                marks |= sil_marks(sil_cell[METRIC](x, row, j, n_cols, p), j == row)
+            if (marks & SIL_NEGATIVE) != 0:
+                flags.unsafe_store(0, Int32(1))
+            if (marks & SIL_DIAGONAL) != 0:
+                flags.unsafe_store(1, Int32(1))
         # compute_chunked_a_b_kernel (:74-107): `if counts[y[i]] == 1 return`
         if not singleton:
             for chunk in range(chunks):
@@ -161,7 +218,7 @@ def silhouette_rows_kernel[
                 comptime for r in range(R):
                     var j = chunk * PINNED_SUM_W + tid + r * block_size
                     if j < n_rows and j != row:
-                        d[r] = l2sqrt_unexpanded(x, row, j, n_cols)
+                        d[r] = sil_cell[METRIC](x, row, j, n_cols, p)
                         lab[r] = y.unsafe_load(j)
                 for c in range(n_labels):
                     var cc = Int(cluster_counts.unsafe_load(c))
@@ -179,6 +236,9 @@ def silhouette_rows_kernel[
                         else:
                             var idx = row * n_labels + c
                             b.unsafe_store(idx, ftz(b.unsafe_load(idx) + ftz(part)))
+                            comptime if METRIC != PD_EUCLIDEAN:
+                                if part != part:  # an undefined distance: the row's score is 0 (`sil_op` of a NaN)
+                                    a.unsafe_store(row, part)
         # reduce<min_op>(b[i, :], init MAX) (:248-260), then SilOp (:262-263)
         # IDENTITY_PATHS row 39: a POSITIONAL fold (strict `<`, ascending c,
         # first index wins), never a hardware `min`. Its candidates are
@@ -207,13 +267,45 @@ def silhouette_score(
     mut scores: DeviceBuffer[DType.float32],
     chunk: Int,
     metric: Int,
+    aux: Int = 0,
 ) raises -> Float32:
     """`batched::detail::silhouette_score(X, n_rows, n_cols, y, n_labels,
     scores, chunk, metric)` (:167-266) at the default launch. `scores`
-    receives the per-sample coefficients (cuML's `silhouette_samples`)."""
+    receives the per-sample coefficients (cuML's `silhouette_samples`).
+    `aux`: the metric's number (metrics/silhouette_cells.mojo)."""
     return silhouette_score_launch[PINNED_SUM_TPB](
-        ctx, x, n_rows, n_cols, y, n_labels, scores, chunk, metric, 0
+        ctx, x, n_rows, n_cols, y, n_labels, scores, chunk, metric, 0, aux
     )
+
+
+def _launch_metric[block_size: Int, METRIC: Int](
+    ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], mut y: DeviceBuffer[DType.int32],
+    mut counts: DeviceBuffer[DType.int32], n_rows: Int, n_cols: Int, n_labels: Int, mut a: DeviceBuffer[DType.float32],
+    mut b: DeviceBuffer[DType.float32], mut scores: DeviceBuffer[DType.float32], mut flags: DeviceBuffer[DType.int32],
+    p: Float32, gx: Int, gy: Int,
+) raises:
+    ctx.enqueue_function[silhouette_metric_rows_kernel[block_size, METRIC]](
+        x.unsafe_ptr(), y.unsafe_ptr(), counts.unsafe_ptr(), Int32(n_rows), Int32(n_cols), Int32(n_labels),
+        a.unsafe_ptr(), b.unsafe_ptr(), scores.unsafe_ptr(), flags.unsafe_ptr(), p,
+        grid_dim=(gx, gy, 1), block_dim=(block_size, 1, 1))
+
+
+def _launch_by_metric[block_size: Int](
+    metric: Int, ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], mut y: DeviceBuffer[DType.int32],
+    mut counts: DeviceBuffer[DType.int32], n_rows: Int, n_cols: Int, n_labels: Int, mut a: DeviceBuffer[DType.float32],
+    mut b: DeviceBuffer[DType.float32], mut scores: DeviceBuffer[DType.float32], mut flags: DeviceBuffer[DType.int32],
+    p: Float32, gx: Int, gy: Int,
+) raises:
+    """The kernel of `metric`, chosen once per call: every word `sil_has_kernel` answers for but the default's. They are compiled
+    at the library's block size alone: the block is no part of an answer, and the invariance gate proves it on the default
+    metric's kernel, whose body is theirs."""
+    comptime if block_size == PINNED_SUM_TPB:
+        comptime for m in range(PD_PRECOMPUTED, PD_METRIC_COUNT):
+            comptime if sil_has_kernel(m) and m != PD_EUCLIDEAN:
+                if metric == m:
+                    _launch_metric[block_size, m](ctx, x, y, counts, n_rows, n_cols, n_labels, a, b, scores, flags, p, gx, gy)
+                    return
+    raise Error("ValueError: silhouette_score: metric word " + String(metric) + " has no kernel of block size " + String(block_size))
 
 
 def silhouette_score_launch[
@@ -229,6 +321,7 @@ def silhouette_score_launch[
     chunk: Int,
     metric: Int,
     grid_x_override: Int,
+    aux: Int = 0,
 ) raises -> Float32:
     """The launch-parameterized form for the invariance gate (block size,
     and a 2-D grid of `grid_x_override` columns when nonzero)."""
@@ -244,13 +337,9 @@ def silhouette_score_launch[
         )
     if n_cols <= 0:
         raise Error("ValueError: silhouette_score: n_cols must be positive")
-    if metric != DISTANCE_L2_SQRT_UNEXPANDED:
-        raise Error(
-            "ValueError: silhouette_score: metric "
-            + String(metric)
-            + " is refused; only the Euclidean distance (5, 'euclidean' or"
-            " 'l2') is implemented, so pass metric='euclidean'"
-        )
+    if not sil_has_kernel(metric):
+        raise Error("ValueError: silhouette_score: metric word " + String(metric) + " has no kernel")
+    sil_check_shape(metric, n_rows, n_cols)
     if chunk < 1:
         raise Error(
             "ValueError: silhouette_score: chunk (cuML chunksize) must be >= 1, got "
@@ -280,19 +369,27 @@ def silhouette_score_launch[
     var b = ctx.enqueue_create_buffer[DType.float32](n_rows * n_labels)
     var gx = n_rows if grid_x_override <= 0 else grid_x_override
     var gy = ceildiv(n_rows, gx)
-    ctx.enqueue_function[silhouette_rows_kernel[block_size]](
-        x.unsafe_ptr(),
-        y.unsafe_ptr(),
-        cluster_counts.unsafe_ptr(),
-        Int32(n_rows),
-        Int32(n_cols),
-        Int32(n_labels),
-        a.unsafe_ptr(),
-        b.unsafe_ptr(),
-        scores.unsafe_ptr(),
-        grid_dim=(gx, gy, 1),
-        block_dim=(block_size, 1, 1),
-    )
+    var flags = Optional[DeviceBuffer[DType.int32]]()  # the rules a precomputed matrix breaks (`_rows_body`)
+    if metric == PD_EUCLIDEAN:
+        ctx.enqueue_function[silhouette_rows_kernel[block_size]](
+            x.unsafe_ptr(),
+            y.unsafe_ptr(),
+            cluster_counts.unsafe_ptr(),
+            Int32(n_rows),
+            Int32(n_cols),
+            Int32(n_labels),
+            a.unsafe_ptr(),
+            b.unsafe_ptr(),
+            scores.unsafe_ptr(),
+            grid_dim=(gx, gy, 1),
+            block_dim=(block_size, 1, 1),
+        )
+    else:
+        var said = ctx.enqueue_create_buffer[DType.int32](SIL_FLAGS)
+        ctx.enqueue_memset(said, Int32(0))
+        var p = bitcast[DType.float32](UInt32(aux)) if metric == PD_MINKOWSKI else Float32(0.0)
+        _launch_by_metric[block_size](metric, ctx, x, y, cluster_counts, n_rows, n_cols, n_labels, a, b, scores, said, p, gx, gy)
+        flags = said^
     comptime if not IDN_SIL_NO_WAIT:
         ctx.synchronize()
     # `thrust::reduce(a_ptr, a_ptr + n_rows, 0) / n_rows` (:265): the
@@ -309,6 +406,10 @@ def silhouette_score_launch[
         block_dim=(block_size, 1, 1),
     )
     var total = device_fold_partials(ctx, partials, chunks)
+    if metric == PD_PRECOMPUTED and aux != SIL_OURS:
+        var said = download_i32(ctx, flags.value(), SIL_FLAGS)
+        sil_check_said((SIL_NEGATIVE if said[0] != 0 else Int32(0)) | (SIL_DIAGONAL if said[1] != 0 else Int32(0)))
+    _ = flags^
     _ = partials^
     _ = a^
     _ = b^

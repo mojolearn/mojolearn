@@ -296,13 +296,15 @@ def dev_ew_run(
 # Restore: git apply experiments/removed/MOJOLEARN_MCD_ORDERED_COV.patch
 
 
-def dev_gemm_run(a: Int, b: Int, c: Int, m: Int, k: Int, n: Int, ta: Bool, tb: Bool) raises -> Int:
+def dev_gemm_run(a: Int, b: Int, c: Int, m: Int, k: Int, n: Int, ta: Bool, tb: Bool, a_at: Int = 0,
+                 b_at: Int = 0) raises -> Int:
+    """`a_at`, `b_at`: the word of each operand's matrix where it begins (XD_DEV_GEMM_AT: a run of rows read in place)."""
     if m * n > 2147483647 or m * k > 2147483647 or k * n > 2147483647:
         raise Error("x_decomp: gemm exceeds the Int32 index bound")
     var ns = gemm_scratch(m, k, n)
     var sid = pool_alloc(ns)
-    launch_gemm(xd_ctx(), _ptr(a, m * k), _ptr(b, k * n), _ptr(c, m * n), _ptr(sid, ns),
-                m, k, n, ta, tb)
+    launch_gemm(xd_ctx(), _ptr(a, a_at + m * k).unsafe_offset(a_at), _ptr(b, b_at + k * n).unsafe_offset(b_at),
+                _ptr(c, m * n), _ptr(sid, ns), m, k, n, ta, tb)
     pool_free(sid)
     return m * n
 

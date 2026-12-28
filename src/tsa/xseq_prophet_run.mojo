@@ -21,6 +21,42 @@ from core.entry_table import EntryRef
 from sequence.xseq_door_run import xseq_run_glue
 
 comptime _P = "ProphetForecaster: "
+#: the growth words of the glue's fit and predict entries (sequence/prophet.mojo)
+comptime PROPHET_GROWTH_LINEAR = 0
+comptime PROPHET_GROWTH_LOGISTIC = 1
+comptime PROPHET_GROWTH_FLAT = 2
+
+
+struct ProphetTrend(ImplicitlyCopyable, Movable):
+    """The trend's form of one fit or predict call: the growth word and, for a logistic one, the addresses of the
+    capacity and the floor at the call's times (float32, one each per time), which the caller keeps alive. The
+    default is linear, whose entry words are the same as ever."""
+    var growth: Int
+    var cap: Int
+    var floor: Int
+
+    def __init__(out self, growth: Int = 0, cap: Int = 0, floor: Int = 0):
+        self.growth = growth
+        self.cap = cap
+        self.floor = floor
+
+    def add(self, mut addresses: List[Int], mut words: List[Int]):
+        """The entry's two addresses and one word more, of a trend that is not linear."""
+        if self.growth != PROPHET_GROWTH_LINEAR:
+            addresses.append(self.cap)
+            addresses.append(self.floor)
+            words.append(self.growth)
+
+
+def prophet_run_capacity(given_cap: Bool, cap: List[Float32], floor: List[Float32]) raises:
+    """Prophet's refusals of a logistic trend's `cap` and `floor` columns, each already one value per time."""
+    if not given_cap:
+        raise Error("ValueError: Capacities must be supplied for logistic growth in column \"cap\"")
+    for i in range(len(cap)):  # native input admission: one compare per time, once per fit or predict
+        if cap[i] - cap[i] != 0.0 or floor[i] - floor[i] != 0.0:
+            raise Error("ValueError: Found NaN or infinity in column cap or floor")
+        if cap[i] <= floor[i]:
+            raise Error("ValueError: cap must be greater than floor (which defaults to 0).")
 
 
 @fieldwise_init
@@ -44,6 +80,7 @@ struct ProphetFitRequest(Copyable, Movable):
     var multiplicative: Bool
     var max_iter: Int
     var changepoint_prior_scale: Float64
+    var trend: ProphetTrend
 
 
 @fieldwise_init
@@ -72,6 +109,7 @@ struct ProphetPredictRequest(Copyable, Movable):
     var multiplicative: Bool
     var start: Float64
     var t_scale: Float64
+    var growth: ProphetTrend
 
 
 # ---------------------------------------------------------------- days and features
@@ -176,6 +214,7 @@ def prophet_run_fit(entry: EntryRef, request: ProphetFitRequest) raises:
     var words: List[Int] = [request.batch, request.n, request.n_seasons, request.nh, request.k, request.s,
                             1 if request.multiplicative else 0, request.max_iter]
     var floats: List[Float64] = [request.changepoint_prior_scale]
+    request.trend.add(addresses, words)
     _ = xseq_run_glue(entry, XS_PROPHET_FIT, addresses, words, floats)
 
 
@@ -236,10 +275,12 @@ def prophet_run_predict(entry: EntryRef, request: ProphetPredictRequest) raises:
                                           request.orders, request.holidays, request.changepoints, request.yhat,
                                           request.trend]
         var floats: List[Float64] = [request.start, request.t_scale]
+        request.growth.add(fused_addresses, words)
         _ = xseq_run_glue(entry, XS_PROPHET_PREDICT_DAYS, fused_addresses, words, floats)
     else:
         var addresses: List[Int] = [request.params, request.info, request.t_scaled, request.phases, request.orders,
                                     request.holidays, request.changepoints, request.yhat, request.trend]
+        request.growth.add(addresses, words)
         _ = xseq_run_glue(entry, XS_PROPHET_PREDICT, addresses, words, List[Float64]())
 
 
@@ -424,7 +465,7 @@ def prophet_run_prior_count(plan: ProphetFitPlan, nh: Int) -> Int:
 
 def prophet_run_fit_plan(entry: EntryRef, plan: ProphetFitPlan, y: Int, batch: Int, holidays: Int, nh: Int,
                          holidays_prior_scale: Float64, params: Int, info: Int, multiplicative: Bool, max_iter: Int,
-                         changepoint_prior_scale: Float64) raises:
+                         changepoint_prior_scale: Float64, growth: Int = 0, cap: Int = 0, floor: Int = 0) raises:
     """The MAP fit of every series from a prepared plan: the Fourier orders
     (one 0 placeholder without seasonalities) and the prior scale of every
     Fourier parameter, then of every holiday column (one 1.0 placeholder when
@@ -447,7 +488,7 @@ def prophet_run_fit_plan(entry: EntryRef, plan: ProphetFitPlan, y: Int, batch: I
     var request = ProphetFitRequest(
         y, Int(plan.t_scaled.unsafe_ptr()), Int(plan.phases.unsafe_ptr()), Int(orders.unsafe_ptr()), holidays,
         Int(plan.changepoints.unsafe_ptr()), Int(priors.unsafe_ptr()), params, info, batch, len(plan.days), ns, nh,
-        k, plan.s, multiplicative, max_iter, changepoint_prior_scale)
+        k, plan.s, multiplicative, max_iter, changepoint_prior_scale, ProphetTrend(growth, cap, floor))
     prophet_run_fit(entry, request)
     _ = len(orders)  # keep the orders and priors alive through the glue call above
     _ = len(priors)
@@ -532,7 +573,8 @@ def prophet_predict_plan(plan: ProphetFitPlan, params: Int, batch: Int, info: In
                               Int(plan.changepoints.unsafe_ptr()), plan.s)
 
 
-def prophet_run_predict_setup(entry: EntryRef, plan: ProphetPredictPlan, request: ProphetPredictInput) raises:
+def prophet_run_predict_setup(entry: EntryRef, plan: ProphetPredictPlan, request: ProphetPredictInput,
+                              growth: Int = 0, cap: Int = 0, floor: Int = 0) raises:
     """ProphetForecaster.predict after its UNPACK: the days (no call for an
     empty `t`), the seasonal periods (a 1.0 placeholder without
     seasonalities), the separate feature call when `t` is empty (the fused
@@ -577,7 +619,7 @@ def prophet_run_predict_setup(entry: EntryRef, plan: ProphetPredictPlan, request
         0 if fused else Int(t_scaled.unsafe_ptr()), 0 if fused else Int(phases.unsafe_ptr()), plan.params, plan.info,
         Int(orders.unsafe_ptr()), holidays, plan.changepoints, request.yhat, request.trend, plan.batch, m,
         ns, plan.nh, plan.k, plan.n_changepoints, plan.multiplicative, plan.start if fused else 0.0,
-        plan.t_scale if fused else 0.0)
+        plan.t_scale if fused else 0.0, ProphetTrend(growth, cap, floor))
     prophet_run_predict(entry, predict)
     _ = len(days)  # keep every native buffer alive through the glue calls above
     _ = len(day_info)
