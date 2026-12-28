@@ -11,7 +11,8 @@ gradient boosting, which one step of a fit is given. As scikit-learn 1.9.1 witho
   `_check_method_params`)        steps' (outer__inner__sample_weight); any other keyword is refused in its words
   a search (_search.py           groups, for its splitter, each fit's own rows' where the search is itself fitted fold by fold,
   `_get_routed_params_for_fit`)  and every other keyword handed to each candidate's fit and to the refit, `sample_weight` to
-                                 its own scorer too
+                                 its own scorer too. Its own fit takes them as a Pipeline's does (lane w1069): an array
+                                 of one value a row of X is cut to each fold's train rows, any other reaches the fit whole
 Any other name is refused as a fit refuses a keyword it does not have.
 
 COST: once per fit given such a keyword: a few named values a level, one pass over each keyword's weights. No state."""
@@ -54,9 +55,11 @@ struct StepKeyword(Copyable, Movable):
     var path: List[Int]
     var value: SchemaValue
     var searched: Bool  # a search stands between the Pipeline and the step
+    var direct: Bool  # the estimator is no step: it is the one a search below the fit searches
 
     def __init__(out self):
         self.searched = False
+        self.direct = False
         self.key = String("")
         self.index = -1
         self.keys = List[String]()
@@ -101,6 +104,17 @@ def member_is_pipeline(family: Int, kind: Int) -> Bool:
     return family == MEMBER_FAMILY_ENSEMBLE and (kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR)
 
 
+def member_is_search(family: Int, kind: Int) -> Bool:
+    """The family and META kind of a search."""
+    return family == MEMBER_FAMILY_ENSEMBLE and (kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR)
+
+
+def member_hands_keywords(family: Int, kind: Int) -> Bool:
+    """The family and META kind of an estimator whose fit hands its keywords to the fits below it by the module's rules: a
+    Pipeline, or (lane w1069) a search."""
+    return member_is_pipeline(family, kind) or member_is_search(family, kind)
+
+
 def member_fit_keyword(estimator: Int, key: String, mut path: List[Int]) raises -> Int:
     """Which fit under the state `estimator` takes the keyword `key` (`FIT_KEYWORD_*`), and the places of the steps on the
     way to it in `path`. A search is walked through to the estimator it was given, whose fit gets the keyword from it. A few
@@ -132,10 +146,12 @@ def _keyword_at(estimator: Int, key: String, mut path: List[Int], mut own: StepK
             if below <= 0:
                 raise Error("RuntimeError: mojolearn: params: the search's estimator is not known")
             searched = True
+            own.direct = True
             at = below
             continue
         if kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR:
             var leaf = String("")
+            own.direct = False
             at = _step_of(record, rest, path, leaf)
             if at <= 0:
                 return FIT_KEYWORD_TO_NOBODY  # ('passthrough' or None)
@@ -153,8 +169,10 @@ def _keyword_at(estimator: Int, key: String, mut path: List[Int], mut own: StepK
 
 def member_pipe_fit_keyword(record: MemberSchemaRecord, key: String, mut path: List[Int],
                             mut own: StepKeyword) raises -> Int:
-    """The fit under the Pipeline whose record this is that takes the keyword `key` (`FIT_KEYWORD_*`), the places of the
-    steps on the way to it in `path`; `own` what a keyword other than sample_weight is."""
+    """The fit under the Pipeline, or the search, whose record this is that takes the keyword `key` (`FIT_KEYWORD_*`), the
+    places of the steps on the way to it in `path`; `own` what a keyword other than sample_weight is."""
+    if member_is_search(schema_estimator_ref(record.index)[].family, schema_estimator_ref(record.index)[].kind):
+        return _search_fit_keyword(record, key, path, own)
     var rest = key.copy()
     var leaf = String("")
     var at = _step_of(record, rest, path, leaf)
@@ -166,12 +184,56 @@ def member_pipe_fit_keyword(record: MemberSchemaRecord, key: String, mut path: L
         return _leaf_keyword(leaf, rest, path, False, own)
     var goes = _keyword_at(at, rest, path, own)
     if goes == FIT_KEYWORD_OWN and own.searched:
-        var place = 0
-        _ = step_keyword_form(own.index, own.key, place)  # (a keyword it does not have is refused as such)
-        raise Error("NotImplementedError: mojolearn: Pipeline.fit: " + key + ": a search hands its candidates' fits their "
-                    + "row weights alone; give " + own.key + " to a fit of " + schema_estimator_ref(own.index)[].name
-                    + " itself")
+        _searched_checked(record.name, key, own, own.direct)
     return goes
+
+
+def _search_fit_keyword(record: MemberSchemaRecord, key: String, mut path: List[Int], mut own: StepKeyword) raises -> Int:
+    """`member_pipe_fit_keyword` of a search's own fit (lane w1069; scikit-learn 1.9.1 _search.py `fit(X, y, **params)`):
+    every keyword but the ones that fit declares is a keyword of its candidates' fits. The estimator's own settings are
+    those its construction noted, where it is neither a Pipeline nor a search: its state, which the caller may have freed,
+    is then not read."""
+    for i in range(len(record.keys)):  # small-loop(the search's named values)
+        ref listed = record.values[i]
+        if record.keys[i] != "estimator" or listed.kind != SCHEMA_VALUE_ESTIMATOR:
+            continue
+        var goes: Int
+        var leaf = len(listed.nested) > 0 and listed.nested[0].index >= 0 and not member_hands_keywords(
+            listed.nested[0].family, listed.nested[0].kind)
+        if leaf:
+            ref noted = listed.nested[0]
+            own.index = noted.index
+            if len(record.nested_index) > 0 and record.nested_index[0] == noted.index:
+                own.keys = record.nested_keys[0].copy()
+                own.values = record.nested_values[0].copy()
+            goes = _leaf_keyword(noted.name, key, path, True, own)
+        else:
+            goes = _keyword_at(Int(listed.integer), key, path, own)
+        if goes == FIT_KEYWORD_TO_FIT or (goes == FIT_KEYWORD_TO_GROUPS and len(path) == 0):
+            # (the row weights and the group ids of a search's fit are arguments of their own)
+            raise Error("TypeError: " + record.name + ".fit() got an unexpected keyword argument '" + key + "'")
+        if goes == FIT_KEYWORD_OWN:
+            own.searched = True
+            _searched_checked(record.name, key, own, own.direct)
+            if len(path) == 0:
+                var place = 0
+                if step_keyword_form(own.index, own.key, place) != STEP_KEYWORD_VALUE:
+                    raise Error("NotImplementedError: mojolearn: " + record.name + ".fit: " + key + " is an array of "
+                                + schema_estimator_ref(own.index)[].name + "'s fit; a search hands arrays to the steps of "
+                                + "a Pipeline: search one that holds the estimator and name the keyword after its step")
+        return goes
+    raise Error("RuntimeError: mojolearn: " + record.name + ".fit: the search's estimator is not known")
+
+
+def _searched_checked(name: String, key: String, own: StepKeyword, direct: Bool) raises:
+    """Refuses, of the keywords that reach a fit through a search, those no candidate's fit can be handed: held-out rows,
+    group ids and pairs, which are one fit's own, and (`direct`) a keyword of the estimator of a search below the fit
+    `name`.fit that was given it. A keyword that estimator's fit does not have is refused as such first."""
+    var place = 0
+    if step_keyword_form(own.index, own.key, place) != STEP_KEYWORD_VIEW and not direct:
+        return
+    raise Error("NotImplementedError: mojolearn: " + name + ".fit: " + key + ": the search does not hand its candidates' fits "
+                + own.key + "; give it to a fit of " + schema_estimator_ref(own.index)[].name + " itself")
 
 
 def _step_settings(record: MemberSchemaRecord, place: Int, name: String, mut own: StepKeyword) raises:
@@ -317,12 +379,12 @@ def member_pipe_value_words(record: MemberSchemaRecord, keys: List[String], valu
             if values[k].kind == SCHEMA_VALUE_NONE:
                 continue
             if form == STEP_KEYWORD_VIEW:  # (an array of it left the keywords: core/member_fit_arrays.mojo)
-                raise Error("TypeError: Pipeline.fit: " + keys[k] + " is an array, not one value")
+                raise Error("TypeError: " + record.name + ".fit: " + keys[k] + " is an array, not one value")
             if values[k].kind == SCHEMA_VALUE_FLOAT or values[k].kind == SCHEMA_VALUE_INT:
                 _array_given(given, own, path^, place, 1, 1, List[Float64](length=1, fill=values[k].number))
                 continue
             if values[k].kind != SCHEMA_VALUE_ARRAY and values[k].kind != SCHEMA_VALUE_NUMBERS:
-                raise Error("TypeError: Pipeline.fit: " + keys[k] + " is an array of numbers")
+                raise Error("TypeError: " + record.name + ".fit: " + keys[k] + " is an array of numbers")
             var block = lent_owned(values[k])
             var wide = max(block.cols, 1)
             _array_given(given, own, path^, place, len(block.numbers) // wide, wide, block.numbers.copy())
@@ -332,17 +394,17 @@ def member_pipe_value_words(record: MemberSchemaRecord, keys: List[String], valu
         var kind = values[k].kind
         if goes == FIT_KEYWORD_TO_GROUPS:
             if kind != SCHEMA_VALUE_ARRAY and kind != SCHEMA_VALUE_NUMBERS:
-                raise Error("TypeError: Pipeline.fit: " + keys[k] + " is one group id a row of X")
+                raise Error("TypeError: " + record.name + ".fit: " + keys[k] + " is one group id a row of X")
             var ids = lent_owned(values[k])
             if ids.cols > 1:
-                raise Error("ValueError: Pipeline.fit: " + keys[k] + " must be a 1D array")
+                raise Error("ValueError: " + record.name + ".fit: " + keys[k] + " must be a 1D array")
             member_groups_given(given, path^, keys[k], ids.numbers.copy(), n)
             continue
         if kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_BOOL:
             _told(given, path^, List[Float64](length=n, fill=values[k].number), n)
             continue
         if kind != SCHEMA_VALUE_ARRAY and kind != SCHEMA_VALUE_NUMBERS:
-            raise Error("TypeError: Pipeline.fit: " + keys[k] + " is one number a row of X")
+            raise Error("TypeError: " + record.name + ".fit: " + keys[k] + " is one number a row of X")
         var owned = lent_owned(values[k])
         if owned.cols > 1:
             raise Error("ValueError: Sample weights must be 1D array or scalar")
@@ -366,7 +428,7 @@ def member_pipe_array_words(record: MemberSchemaRecord, keys: List[String], view
             var place = 0
             var form = step_keyword_form(own.index, own.key, place)
             if form == STEP_KEYWORD_VALUE:
-                raise Error("TypeError: Pipeline.fit: " + keys[k] + " is a keyword value, not a named array")
+                raise Error("TypeError: " + record.name + ".fit: " + keys[k] + " is a keyword value, not a named array")
             if form == STEP_KEYWORD_ARRAY:
                 var rows = views[k].rows
                 var cols = max(views[k].cols, 1)
@@ -387,7 +449,7 @@ def member_pipe_array_words(record: MemberSchemaRecord, keys: List[String], view
             own_views.append(views[k])
             continue
         if views[k].cols > 1:
-            raise Error("ValueError: " + (String("Pipeline.fit: ") + keys[k] + " must be a 1D array"
+            raise Error("ValueError: " + (record.name + ".fit: " + keys[k] + " must be a 1D array"
                         if goes == FIT_KEYWORD_TO_GROUPS else String("Sample weights must be 1D array or scalar")))
         var column = List[Float64](length=max(views[k].rows, 0), fill=0.0)
         if views[k].rows == n and n > 0:  # (another count is refused below, by its number alone)

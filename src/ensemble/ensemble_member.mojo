@@ -8699,6 +8699,16 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     plan.weights = call[].weights.data if call[].weights.given() else 0
     plan.weighs = plan.weights != 0 and not slot[].unscored
     plan.step_weights = slot[].step_weights.copy()  # (none, two empty lists, for a fit given none)
+    # lane w1069: GridSearchCV.fit(X, y, keyword=..) of the estimator it searches: every fold's fit and the refit take it
+    var handed_options = plan.step_weights.take_options()
+    if len(handed_options) > 0:
+        var wide = 0  # (a seed's word stands among the option words of a plan that carries none: core/seed_fit_words.mojo)
+        for s in range(len(slot[].seeded)):  # small-loop(the fits' seeds: none for a fit given no stream)
+            wide = max(wide, len(slot[].seeded[s].fit_full))
+        for c in range(len(plan.plans)):  # small-loop(the candidates of such a fit)
+            while len(plan.plans[c].fit_options) < wide:  # small-loop(the option words)
+                plan.plans[c].fit_options.append(0.0)
+            _option_words_over(plan.plans[c], handed_options)
     # THE SEQUENCES (lane w3f5-c): X's steps go on to every candidate's
     # views; the kind has MEMBER_CAN_STEPS only when every candidate does
     # (`_kind_mask`), so a caller hands steps > 1 to such a search only.

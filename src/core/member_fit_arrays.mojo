@@ -28,7 +28,8 @@ GradientBoostingClassifier / GradientBoostingRegressor (lane parity-classic) rea
 pair (`_adapter_eval_set`). HistGradientBoostingClassifier / HistGradientBoostingRegressor read the same pair as X_val
 and y_val, and sample_weight_val, `call.eval_weights` (float32 rows x 1, cast once; a number: nothing;
 `_hist_eval_arrays`).
-A Pipeline reads stepname__keyword for each step (core/member_fit_keyword.mojo), a step's key by the step's rules.
+A Pipeline reads stepname__keyword for each step (core/member_fit_keyword.mojo), a step's key by the step's rules; a
+search hands its candidates' fits theirs.
 Every other class, or another key, is refused as Python refuses an unexpected keyword.
 
 Python-free. Cost: once per fit given arrays: one compare chain per array, the casts the door makes (once), one pass
@@ -54,7 +55,7 @@ from core.member_host_door import member_host_cast
 from core.member_abi import MEMBER_FIT_OPTIONS
 # lane w1034: Pipeline.fit's stepname__keyword
 from core.member_fit_keyword import (
-    member_is_pipeline, member_pipe_array_words, member_pipe_fit_keyword, step_keyword_form, fit_array_key, StepKeyword,
+    member_hands_keywords, member_pipe_array_words, member_pipe_fit_keyword, step_keyword_form, fit_array_key, StepKeyword,
     FIT_KEYWORD_OWN, STEP_KEYWORD_VIEW,
 )
 # lane old-python-core r2 F8: an eval_set X given as a table (capi/mojolearn_core.h MOJOLEARN_X_TABLE), admitted as X is
@@ -410,8 +411,8 @@ def member_fit_value_arrays(record: MemberSchemaRecord, x_cols: Int, mut keys: L
     `x_cols`: the fit's features, the width of an X_val given flat (the Mojo adapter's List[Float64])."""
     var nested = _forwarded_to(record)
     var cls = schema_estimator_ref(record.nested_index[nested])[].name.copy() if nested >= 0 else record.name.copy()
-    var piped = record.index >= 0 and member_is_pipeline(schema_estimator_ref(record.index)[].family,
-                                                         schema_estimator_ref(record.index)[].kind)
+    var piped = record.index >= 0 and member_hands_keywords(schema_estimator_ref(record.index)[].family,
+                                                            schema_estimator_ref(record.index)[].kind)
     if not (piped or cls.startswith("GradientBoosting") or cls.startswith("HistGradientBoosting")):
         return
     var j = 0
@@ -504,10 +505,11 @@ def member_fit_value_arrays(record: MemberSchemaRecord, x_cols: Int, mut keys: L
 def _member_fit_arrays_admitted(record: MemberSchemaRecord, keys: List[String], views: List[MemberMatrix],
                                 mut call: MemberCall, mut held: FitArraysHeld) raises:
     """`member_fit_arrays` after its keyword tables are admitted."""
-    if record.index >= 0 and member_is_pipeline(schema_estimator_ref(record.index)[].family,
-                                                schema_estimator_ref(record.index)[].kind):
-        # Pipeline.fit's stepname__keyword (lane w1034): the first option words of its member's fit; a gradient boosting's
-        # held-out set, group ids and pairs in this call's views, by that step's rules, which the Pipeline hands it
+    if record.index >= 0 and member_hands_keywords(schema_estimator_ref(record.index)[].family,
+                                                   schema_estimator_ref(record.index)[].kind):
+        # Pipeline.fit's stepname__keyword (lane w1034), and a search's (lane w1069): the first option words of its
+        # member's fit; a gradient boosting's held-out set, group ids and pairs in this call's views, by that
+        # step's rules, which the Pipeline hands it
         var own_keys = List[String]()
         var own_views = List[MemberMatrix]()
         var step = StepKeyword()
@@ -545,8 +547,8 @@ def _forwarded_to(record: MemberSchemaRecord) raises -> Int:
     if record.index < 0 or len(record.nested_index) != 1:
         return -1
     ref e = schema_estimator_ref(record.index)[]
-    if member_is_pipeline(e.family, e.kind):
-        return -1  # (a Pipeline of one step: its keywords name the step)
+    if member_hands_keywords(e.family, e.kind):
+        return -1  # (a Pipeline of one step: its keywords name the step; a search's go by the same rules)
     for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per fit given arrays)
         if e.methods[i].op == MEMBER_OP_FIT and e.methods[i].fit_keywords_of >= 0:
             return 0

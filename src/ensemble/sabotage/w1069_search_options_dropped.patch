@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -8708,7 +8708,7 @@
+         for c in range(len(plan.plans)):  # small-loop(the candidates of such a fit)
+             while len(plan.plans[c].fit_options) < wide:  # small-loop(the option words)
+                 plan.plans[c].fit_options.append(0.0)
+-            _option_words_over(plan.plans[c], handed_options)
++            pass  # SABOTAGE w1069-search-options-dropped: the searched estimator's fits are not told their keywords
+     # THE SEQUENCES (lane w3f5-c): X's steps go on to every candidate's
+     # views; the kind has MEMBER_CAN_STEPS only when every candidate does
+     # (`_kind_mask`), so a caller hands steps > 1 to such a search only.

@@ -2316,7 +2316,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             if f < len(fold_places) and len(fold_places[f]) > 0 and _asks_held(p):
                 meta_held_tell(p, k, told_mark, fold_places[f])
             if stepped:
-                meta_steps_tell(p, plan.step_weights, fold_rows_own[f])  # (its train rows' weights, for its steps)
+                meta_steps_tell(p, plan.step_weights, fold_rows_own[f], n)  # (its train rows' weights, for its steps)
             var mask = plan.masks[c]
             if (mask & MEMBER_GIL_FREE) == 0:
                 all_free = False

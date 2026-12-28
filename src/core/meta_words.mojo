@@ -384,6 +384,18 @@ struct MetaStepWeights(Copyable, Movable, Defaultable):
                 return ids^
         return List[Float64]()
 
+    def take_options(mut self) -> List[Float64]:
+        """The option words of the fit keywords that a search's own fit was given for the estimator it searches, taken out
+        of the keywords (empty: none). One pass over a fit's keywords."""
+        for j in range(len(self.paths)):  # small-loop(the keywords)
+            if self.takes[j] == STEP_TAKES_OPTIONS and len(self.paths[j]) == 0:
+                var own = self.words.pop(j)
+                _ = self.paths.pop(j)
+                _ = self.takes.pop(j)
+                _ = self.columns.pop(j)
+                return own^
+        return List[Float64]()
+
     def below(self, place: Int) -> Self:
         """The keywords that go below the step at `place`, which is a Pipeline or a search of one, as that one reads
         them; and the group ids of the search that is that step, which its fit reads as they are read here."""
@@ -412,18 +424,36 @@ struct MetaStepWeights(Copyable, Movable, Defaultable):
         return -1
 
 
-def meta_steps_tell(mut plan: MemberPlan, given: MetaStepWeights, rows: List[Int32]):
-    """`plan`, the copy one fit is made with, told the weights `given` for its steps at `rows` of them (empty: every row),
-    before any seeds it was given. Once per such fit: one copy of the rows' weights."""
+def meta_steps_tell(mut plan: MemberPlan, given: MetaStepWeights, rows: List[Int32], of: Int = 0):
+    """`plan`, the copy one fit is made with, told the weights `given` for its steps at `rows` of them (empty: every row;
+    `of`: how many rows those are taken from), before any seeds it was given. Once per such fit: one copy of the rows'
+    weights."""
     _told_drop(plan, False, False, stepped=True)
-    var words = meta_steps_words(given, rows)
+    var words = meta_steps_words(given, rows, of)
     for i in range(len(plan.fit_options)):  # small-loop(the plan's other option words)
         words.append(plan.fit_options[i])
     plan.fit_options = words^
 
 
-def meta_steps_words(given: MetaStepWeights, rows: List[Int32]) -> List[Float64]:
-    """The words `meta_steps_tell` puts before a fit's option words, which that fit takes off again (`meta_told_given`)."""
+def _rows_of_array(whole: List[Float64], rows: List[Int32], mut words: List[Float64]):
+    """`rows` of an array of a step's fit (`whole`: [which, rank, the extents, the values]), its count of words first."""
+    var rank = Int(whole[1])
+    var wide = Int(whole[3]) if rank == 2 else 1
+    words.append(Float64(2 + rank + len(rows) * wide))
+    words.append(whole[0])
+    words.append(whole[1])
+    words.append(Float64(len(rows)))
+    if rank == 2:
+        words.append(whole[3])
+    for i in range(len(rows)):  # driver-loop: over one fit's rows (only for a search given an array of one row a sample)
+        for j in range(wide):  # small-loop(the array's columns)
+            words.append(whole[2 + rank + Int(rows[i]) * wide + j])
+
+
+def meta_steps_words(given: MetaStepWeights, rows: List[Int32], of: Int = 0) -> List[Float64]:
+    """The words `meta_steps_tell` puts before a fit's option words, which that fit takes off again (`meta_told_given`).
+    An array with as many rows as the `of` that `rows` are taken from is one value a sample and is cut to them, any other
+    reaches each fit whole: scikit-learn 1.9.1 utils/validation.py `_check_method_params`."""
     var n = len(rows)
     for j in range(given.count() if n == 0 else 0):  # small-loop(the keywords)
         n = max(n, len(given.columns[j]))
@@ -433,6 +463,9 @@ def meta_steps_words(given: MetaStepWeights, rows: List[Int32]) -> List[Float64]
         for i in range(len(given.paths[j])):  # small-loop(one path)
             words.append(Float64(given.paths[j][i]))
         words.append(Float64(given.takes[j]))
+        if given.takes[j] == STEP_TAKES_ARRAY and len(rows) > 0 and of > 0 and Int(given.words[j][2]) == of:
+            _rows_of_array(given.words[j], rows, words)
+            continue
         if given.takes[j] == STEP_TAKES_GROUPS and len(rows) > 0:
             words.append(Float64(n))
             for i in range(n):  # driver-loop: over one fit's rows (their group ids; only for a search given groups)
