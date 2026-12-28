@@ -759,8 +759,8 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
             compute_non_symmetric_bins_for_model(ctx, layout, tree.model_structure, cindex, n_rows, parts[0].bins)
             var part = parts[0].partition(ctx, n_rows, n_bins)
             if options.ccp_alpha > 0.0 and n_bins > 1:
-                var sums = leaf_sums[0].of(ctx, n_rows, part, sm)
-                if _prune_tree(tree, sums, options.ccp_alpha):
+                var leaf_totals = leaf_sums[0].of(ctx, n_rows, part, sm)
+                if _prune_tree(tree, leaf_totals, options.ccp_alpha):
                     n_bins = tree.bin_count()
                     compute_non_symmetric_bins_for_model(
                         ctx, layout, tree.model_structure, cindex, n_rows, parts[0].bins,
