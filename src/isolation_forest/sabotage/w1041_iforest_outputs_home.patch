@@ -3,7 +3,7 @@ diff --git a/isolation_forest/isolation_forest_member.mojo b/isolation_forest/is
 +++ b/isolation_forest/isolation_forest_member.mojo
 @@ -387,7 +387,7 @@
          # which reads the slot's word and tests its words (`MemberHanded` in the ABI entry); its labels or float32 scores
-         # are left in a hand-off dst the same way (lane w1041, `MemberHandedDst` there)
+         # are left in a hand-off dst the same way (lane w1041, `MemberPredictDst` there)
          return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
 -                | MEMBER_DEVICE_DST_PREDICT)
 +                )  # SABOTAGE w1041-iforest-outputs-home: the predictions come home again

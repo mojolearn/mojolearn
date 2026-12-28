@@ -45,7 +45,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, member_call_from_spans, member_unsupported,
     MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT,
 )
-from core.member_device_dst import MemberHandedDst
+from core.member_predict_dst import MemberPredictDst
 from core.member_device_io import MemberHanded, member_handoff_route
 from core.admission_table import TABLE_INFO_WORDS, TABLE_WHY_NONE, table_family_refusal
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
@@ -689,7 +689,7 @@ def import_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var handed = MemberHanded(_Call(unsafe_from_address=address), operation, _NAME, True)
-        var left = MemberHandedDst(_Call(unsafe_from_address=address), operation)
+        var left = MemberPredictDst(_Call(unsafe_from_address=address), operation)
         var word = 0
         try:
             left.open_slot(_Call(unsafe_from_address=address))

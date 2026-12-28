@@ -108,7 +108,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
-from core.member_device_dst import MemberHandedDst
+from core.member_predict_dst import MemberPredictDst
 from core.member_device_io import MemberHanded
 from core.member_families import MEMBER_FAMILY_DART
 from core.native_descriptor_abi import NativeDescriptorError
@@ -442,7 +442,7 @@ def _route_slot_x(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
 def _fold_caps(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Int:
     if _route_slot_x(call):
         # a hand-off X too (lane w833): the same predict upload, `MemberHanded` in the ABI entry
-        # and a hand-off dst (lane w1041): the predict's answer left in the slot, `MemberHandedDst` there
+        # and a hand-off dst (lane w1041): the predict's answer left in the slot, `MemberPredictDst` there
         return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
                 | MEMBER_DEVICE_DST_PREDICT)
     return 0
@@ -1191,7 +1191,7 @@ def dart_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var call = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=address)
         var handed = MemberHanded(call, operation, "DART")
-        var left = MemberHandedDst(call, operation)
+        var left = MemberPredictDst(call, operation)
         var word = 0
         try:
             left.open_slot(call)

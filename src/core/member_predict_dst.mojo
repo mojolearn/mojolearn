@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DEVICE HAND-OFF's dst of a prediction (core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT; lane w1041): the one door
 of the member families whose PREDICT / PREDICT_PROBA / DECISION leave their answer in a slot of the hand-off store, as
-core/member_device_io.mojo `MemberHanded` is the one door of a prediction's X.
+core/member_device_io.mojo `MemberHanded` is the one door of a prediction's X. (A transform's dst has a door of its own,
+core/member_handed_dst.mojo, lane w1042: it writes float32 rows alone and knows a slot its fit makes.)
 
 A slot holds four-byte words, rows x cols: float32 outputs (values, probabilities, scores: a kind that publishes them as
 float64 rounds each once to float32, to nearest even), or class codes and integer answers as int32 words.
@@ -22,13 +23,18 @@ A call into host words pays the one compare of `given`. No numerics but the roun
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DEVICE_DST_PREDICT,
 )
+from core.device_route import DeviceRoute
+from core.fold_x_word import fold_x_slot
 from core.member_convert import member_convert
+from core.prep_entry_table import xp_transport_call
+from core.store_entry_table import xp_store_ref
+from core.transport_abi import XP_DEV_PLACED
 from core.member_device_io import (
-    member_device_dst_bit, member_handoff_write_view, member_is_handoff, member_x_word,
+    MemberHandoff, member_device_dst_bit, member_handoff_free, member_handoff_write_view, member_is_handoff, member_x_word,
 )
 
 
-struct MemberHandedDst(Movable):
+struct MemberPredictDst(Movable):
     """The hand-off dst of one predicting call (module note)."""
     var given: Bool
     var view: MemberMatrix       # the caller's own
@@ -79,3 +85,30 @@ struct MemberHandedDst(Movable):
     def close(self, call: MutPointer[MemberCall, MutUntrackedOrigin]):
         if self.given:
             call[].dst = self.view
+
+
+struct MemberLeft(Movable):
+    """A slot of one call's own (a step of a prediction left on the device for the next), freed when this value ends,
+    returned or raised; `MemberHandoff()`: none."""
+    var slot: MemberHandoff
+
+    def __init__(out self, var slot: MemberHandoff):
+        self.slot = slot^
+
+    def __deinit__(deinit self):
+        try:
+            member_handoff_free(self.slot)  # (nothing without one)
+        except:
+            pass  # (the call's own answer or refusal stands; the store keeps the slot)
+
+
+def member_handoff_placed(route: DeviceRoute, src: MemberHandoff, dst: Int, rows: Int, starts: List[Int64],
+                          steps: List[Int64]) raises:
+    """The slot the negative word `dst` names holds rows x len(starts) four-byte words: column c read from `src` at
+    starts[c] + row * steps[c], or 0 for a negative start (XP_DEV_PLACED, x_prep/placed_device.mojo): a kernel's class
+    blocks in a member's own column layout, on the device. One store call."""
+    var at: List[Int] = [Int(starts.unsafe_ptr()), Int(steps.unsafe_ptr())]
+    _ = xp_transport_call(xp_store_ref(route.mode, route.vendor), XP_DEV_PLACED, at,
+                          [src.slot, src.rows * src.cols, rows, len(starts), fold_x_slot(dst)])
+    _ = len(starts)  # read through their addresses above
+    _ = len(steps)

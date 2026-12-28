@@ -3,7 +3,7 @@ diff --git a/gbdt/dart_member.mojo b/gbdt/dart_member.mojo
 +++ b/gbdt/dart_member.mojo
 @@ -444,7 +444,7 @@
          # a hand-off X too (lane w833): the same predict upload, `MemberHanded` in the ABI entry
-         # and a hand-off dst (lane w1041): the predict's answer left in the slot, `MemberHandedDst` there
+         # and a hand-off dst (lane w1041): the predict's answer left in the slot, `MemberPredictDst` there
          return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
 -                | MEMBER_DEVICE_DST_PREDICT)
 +                )  # SABOTAGE w1041-dart-outputs-home: the predictions come home again

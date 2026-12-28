@@ -98,7 +98,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
-from core.member_device_dst import MemberHandedDst
+from core.member_predict_dst import MemberPredictDst
 from core.member_device_io import MemberHanded
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w707a: the warm start's UserWarning
@@ -386,7 +386,7 @@ def _fold_caps(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Int:
     if _route_slot_x(call):
         # a hand-off X too (lane w833): every query, a saved forest's too, goes up through `_upload_rowmajor_query_device`,
         # which reads the slot's word and tests its words (`MemberHanded` in the ABI entry); its labels or float32 scores
-        # are left in a hand-off dst the same way (lane w1041, `MemberHandedDst` there)
+        # are left in a hand-off dst the same way (lane w1041, `MemberPredictDst` there)
         return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
                 | MEMBER_DEVICE_DST_PREDICT)
     return 0
@@ -1374,7 +1374,7 @@ def isolation_forest_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: In
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var call = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=address)
         var handed = MemberHanded(call, operation, _NAME, True)
-        var left = MemberHandedDst(call, operation)
+        var left = MemberPredictDst(call, operation)
         var word = 0
         try:
             left.open_slot(call, MEMBER_I32 if operation == MEMBER_OP_PREDICT else MEMBER_F32)

@@ -232,7 +232,7 @@ struct AgnMember(AgnModel):
     var out_slot: MemberHandoff
     # how many batches of the model's outputs came to host memory from the device it ran on before the explanation read
     # them (lane w1041; `execution_`, xtrees/explain_member.mojo): one a chunk for a member that writes host words, and
-    # one for each call a member answers through the counted fallback (core/member_device_dst.mojo, `call.value`); 0 on
+    # one for each call a member answers through the counted fallback (core/member_predict_dst.mojo, `call.value`); 0 on
     # the CPU column, where the next stage reads host words
     var crossed: Int
 
