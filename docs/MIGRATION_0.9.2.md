@@ -366,7 +366,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | (SciPy's) `sparse.expand_dims` answers a coo array of three dimensions | not offered: a sparse matrix here has two dimensions | Keep the matrix, or use SciPy's `coo_array` |
 | (SciPy's) `sparse.save_npz` keeps the unsorted indices and repeated entries of a csr or csc matrix, and writes a `csr_matrix` as one | the indices ascending and repeated entries summed; `load_npz` of SciPy answers the sparse array (`csr_array`) | Nothing: the matrix is the same |
 | (SciPy's) `spatial.transform.RotationSpline` near an angle of 0: the acceleration's series has 1/12604 where the expansion gives 1/1260 ((3 sin n - 2 n - n cos n) / n^5 = -1/60 + (1/720 - 3/5040) n^2 = -1/60 + n^2/1260), and past an angle of 1e-4 its quotients lose their digits (all of them for (2 (1 - cos n) - n sin n) / n^4 at 1e-4) | the series with 1/1260 and more terms, up to an angle of 1 | Nothing: the angular accelerations of slow turns are more accurate |
-| (SciPy's) `sparse.block_array([[A, None], [None, B]])` marks an empty block by None | an array of shape (0, 0) marks it | Pass `numpy.empty((0, 0))` for None |
+| (SciPy's) `sparse.block_array([[A, None], [None, B]])` marks an empty block by None | the same in Python; in the other languages an array of shape (0, 0) marks it | In those languages give a 0 x 0 array |
 | (SciPy's) `Rotation.mean` answers either of the two quaternions of a rotation, as its eigenvalue solver has it | the one with w > 0, on every device | Compare rotations by `approx_equal`, or quaternions by `as_quat(canonical=True)` |
 
 ## Optimization

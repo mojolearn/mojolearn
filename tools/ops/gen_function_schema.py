@@ -119,7 +119,11 @@ OBJECT_METHOD_KEYS |= {"operators", "property"}
 #: lane w813: an object's "operators" by their symbols: the methods they are ("reflected": of a value on the left)
 OBJECT_OPERATOR_KEYS = {"object", "value", "reflected", "alone"}
 OBJECT_RULE_KEYS = {"param", "value", "when"}
-OBJECT_STATIC_KEYS = {"name", "function", "source"}
+#: audit w1000a: where a call answers an object among other values (Rotation.align_vectors: the rotation, then numbers), or
+#: only for one value of an argument (RotationSpline's __call__ at order 0): "wraps", {"output", "object"} of a static and
+#: {"argument", "value", "object"} of a method (`object_wraps`). Python's; the other languages answer the outputs
+OBJECT_STATIC_KEYS = {"name", "function", "source", "wraps"}
+OBJECT_METHOD_KEYS |= {"wraps"}
 FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane legacy-py (2026-12-10): the command line of a function whose public operation is a
                  # `python -m mojolearn` command (COMMAND_RE, cli_problems); was the CLI form of the retired "python"
@@ -966,6 +970,12 @@ def attach_objects(gen, functions, module, rows, where):
         made.append((kind["call"], record))
     for name, m in [(name, m) for name, k in kinds.items() for m in k["methods"]]:
         object_answer(gen, by_name, kinds, name, m, where)
+        if m.get("wraps") is not None:
+            object_wraps(gen, by_name, kinds, m, {"argument", "value", "object"}, where)
+    for _call, record in made:
+        for s in record.get("statics") or []:
+            if s.get("wraps") is not None:
+                object_wraps(gen, by_name, kinds, s, {"output", "object"}, where)
     for call, record in made:
         by_name[call]["_manifest"].setdefault("objects", []).append(record)
 
@@ -998,6 +1008,29 @@ def object_answer(gen, by_name, kinds, name, m, where):
         gen.problem(where, "the method %s answers a %s, which holds none of its outputs" % (m["name"], m["answers"]))
     if set(m["drops"]) - set(held) or set(m["drops"]) & {k["name"] for k in m["keeps"]}:
         gen.problem(where, "the method %s drops what is not held, or what it answers: %s" % (m["name"], m["drops"]))
+
+
+def object_wraps(gen, by_name, kinds, row, keys, where):
+    """The "wraps" of a static or a method, checked, and the array its object holds put in it ("holds"): an object with
+    methods of the module that keeps exactly one output of its fit, that output an array; a static's "output" an output of
+    its function, not the only one; a method's "argument" one of its own, its "value" an int or a text."""
+    wraps = row["wraps"]
+    f = next((f for f in by_name.values() if f["_path"] == row["function"]), None)
+    kind = kinds.get(wraps.get("object")) if isinstance(wraps, dict) else None
+    kept = kind["kept"] if kind else []
+    outputs = [o.get("name") for o in (f or {}).get("outputs") or []]
+    fine = (kind is not None and set(wraps) == keys and len(kept) == 1 and kept[0] not in kind["values"] and f is not None)
+    if fine and "output" in keys:
+        fine = wraps["output"] in outputs and len(outputs) > 1
+    elif fine:
+        fine = (wraps["argument"] in [a["name"] for a in row["own"]] and isinstance(wraps["value"], (int, str))
+                and not row["answers"] and len(outputs) == 1)
+    if not fine:
+        gen.problem(where, "wraps of %s is %s: {\"output\" (a static's), or \"argument\" and \"value\" (a method's), \"object\": "
+                           "an object with methods that keeps one array}" % (row.get("name"), wraps))
+        row["wraps"] = None
+        return
+    row["wraps"] = dict(wraps, holds=kept[0])
 
 
 #: lane w805: the operators a method may stand for, by Python's names of them
@@ -1101,6 +1134,8 @@ def object_statics(gen, by_name, row, kind, at):
             gen.problem(at, "static %s: source is {name, holds: arguments of its function}" % s["name"])
             continue
         made.append({"name": s["name"], "function": f["_path"], "source": source})
+        if s.get("wraps") is not None:
+            made[-1]["wraps"] = s["wraps"]
     return made
 
 
@@ -1158,6 +1193,8 @@ def object_kind(gen, by_name, row, available, at):
             gen.problem(at, "method %s: returns is an in_place method's: \"self\" or a held name" % m["name"])
         if m.get("operators"):
             methods[-1]["operators"] = list(m["operators"])
+        if m.get("wraps") is not None:
+            methods[-1]["wraps"] = m["wraps"]
         if m.get("property"):
             if own or m.get("answers") or m["name"] == "__call__":
                 gen.problem(at, "method %s: a property takes no argument and answers no object" % m["name"])
@@ -1419,8 +1456,10 @@ def check_function(gen, f):
             ps = a["python_shards"]
             counts = next((p for p in (f["params"] if isinstance(f.get("params"), list) else [])
                            if isinstance(p, dict) and isinstance(ps, dict) and p.get("name") == ps.get("counts")), None)
-            if not isinstance(ps, dict) or set(ps) != {"counts", "shards_text", "tensors_text"} \
-                    or not isinstance(ps.get("shards_text"), str) or not isinstance(ps.get("tensors_text"), str) \
+            # (audit w1000a: "none_block", true: a None among a shard's arrays is an array of shape (0, 0), scipy.sparse's
+            # empty block in block_array and bmat)
+            if not isinstance(ps, dict) or set(ps) - {"none_block"} != {"counts", "shards_text", "tensors_text"} \
+                    or ps.get("none_block", True) is not True or not isinstance(ps.get("shards_text"), str) or not isinstance(ps.get("tensors_text"), str) \
                     or counts is None or counts.get("type") != "int_list" or not counts.get("c_only") \
                     or a.get("list") is not True or a.get("named"):
                 gen.problem(where + " " + str(a.get("name")), "python_shards is {\"counts\": <a c_only int_list param>, "

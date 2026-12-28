@@ -3320,8 +3320,8 @@ def function_lines(f, def_name=None):
             args = [s for s in args if s.split("=")[0] != hidden_p]
             if args and args[-1] == "*":
                 args = args[:-1]
-            kw_pre.append("    %s, _shard_counts = _shards_flat(%s, %r, %r)" % (
-                a["name"], a["name"], ps["shards_text"], ps["tensors_text"]))
+            kw_pre.append("    %s, _shard_counts = _shards_flat(%s, %r, %r%s)" % (
+                a["name"], a["name"], ps["shards_text"], ps["tensors_text"], ", True" if ps.get("none_block") else ""))
             values = [(n, "_shard_counts", "None") if n == hidden_p else (n, expr, dflt) for n, expr, dflt in values]
     # (w5-python: deleted "python_kwargs_ignored", `**_ignored`: an unknown keyword was silently swallowed; it is refused
     # as Python refuses it, the function cases' "unknown_keyword")
@@ -3775,6 +3775,12 @@ def static_lines(o, s, def_names, answers):
                                                                       tuple(inner)))
     if answer is not None:
         call = "%s._as(%s, %s)" % (call, "held" if source else "None", "extrapolate" if keeps_word else "None")
+    wraps = s.get("wraps")
+    if wraps:  # (audit w1000a: Rotation.align_vectors answers the Rotation, then the function's other outputs)
+        at = [x["name"] for x in f["outputs"]].index(wraps["output"])
+        return out + ["        made = tuple(%s)" % call,
+                      "        return made[:%d] + (%s._around(%r, made[%d]),) + made[%d:]" % (
+                          at, object_class(o["module"], wraps["object"]), wraps["holds"], at, at + 1)]
     return out + ["        return %s" % call]
 
 
@@ -3934,6 +3940,10 @@ def object_lines(functions, def_names):
                     object_class(module, m["answers"]), change))
                 if m.get("returns"):  # (lane w813: ode.set_integrator answers the object, ode.integrate its y)
                     out.append("        return self" if m["returns"] == "self" else "        return self.%s" % m["returns"])
+            elif m.get("wraps"):  # (audit w1000a: RotationSpline's __call__ answers a Rotation at order 0)
+                w = m["wraps"]
+                out += ["        made = %s" % call, "        return %s._around(%r, made) if %s == %r else made" % (
+                    object_class(module, w["object"]), w["holds"], w["argument"], w["value"])]
             else:
                 out.append("        return %s" % call)
             if m.get("operators"):

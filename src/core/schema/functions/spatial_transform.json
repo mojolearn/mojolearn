@@ -1,7 +1,7 @@
 {
   "module": "spatial.transform",
   "source": "lane w1000 (2026-12-28; docs/plans/OPEN_WORK_0.9.2.md, the capability audit's C24): scipy.spatial.transform 1.18.1: Rotation, Slerp, RotationSpline and RigidTransform (the \"objects\" below: tools/ops/gen_function_schema.py `attach_objects`) over the functions they call, in float64.",
-  "note": "astro/rotation_entry.mojo (its module note states the request) over astro/rotation_run.mojo, every step on the call's device. A rotation is its quaternion (.., 4), (x, y, z, w), and a rigid transform its matrix (.., 4, 4); a Rotation or a RigidTransform is taken wherever a function takes one. Beside mojolearn.astro's quaternion functions, which are float32 (another precision of the same formulas, as fast on every device; these keep SciPy's float64 and thresholds). SciPy's operators are the methods multiply and power, and * and ** themselves in Python. What a method cannot answer as an object the function does: rotation_reduce's return_indices, and Rotation.align_vectors answers the rotation as its quaternion. Not here, and why: indexing, len, iteration and assignment belong to the arrays an object holds (its quat and matrix); as_matrix of a transform is its matrix.",
+  "note": "astro/rotation_entry.mojo (its module note states the request) over astro/rotation_run.mojo, every step on the call's device. A rotation is its quaternion (.., 4), (x, y, z, w), and a rigid transform its matrix (.., 4, 4); a Rotation or a RigidTransform is taken wherever a function takes one. Beside mojolearn.astro's quaternion functions, which are float32 (another precision of the same formulas, as fast on every device; these keep SciPy's float64 and thresholds). SciPy's operators are the methods multiply and power, and * and ** themselves in Python. Rotation.align_vectors and RotationSpline at order 0 answer a Rotation in Python, as SciPy's, and its quaternion in the other languages, whose calls answer one type. rotation_reduce's return_indices is the function's alone. Not here, and why: indexing, len, iteration and assignment belong to the arrays an object holds (its quat and matrix); as_matrix of a transform is its matrix.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -387,7 +387,7 @@
         {"name": "identity", "function": "rotation_identity"},
         {"name": "random", "function": "rotation_random"},
         {"name": "create_group", "function": "rotation_create_group"},
-        {"name": "align_vectors", "function": "rotation_align_vectors"}
+        {"name": "align_vectors", "function": "rotation_align_vectors", "wraps": {"output": "quat", "object": "Rotation"}}
       ],
       "doc": "Rotations in three dimensions, SciPy's Rotation: one, or an array of them. It holds quat, their quaternions (x, y, z, w) of unit length, and is taken wherever a function of this module takes rotations. Example: Rotation.from_euler('z', 90, degrees=True).apply([1, 0, 0]) is [0, 1, 0].",
       "methods": [
@@ -424,8 +424,8 @@
     },
     {
       "name": "RotationSpline", "signature": ["times", "rotations", "*", "device"], "fit": "rotation_spline", "keeps": ["coeff"],
-      "doc": "A smooth curve through rotations, SciPy's RotationSpline(times, rotations): called with times it answers the quaternions there, with order=1 the angular rates and with order=2 the angular accelerations.",
-      "methods": [{"name": "__call__", "function": "rotation_spline_evaluate", "signature": ["times", "order"], "names": {"times": "t"}}]
+      "doc": "A smooth curve through rotations, SciPy's RotationSpline(times, rotations): called with times it answers the rotations there (a Rotation in Python, their quaternions elsewhere), with order=1 the angular rates and with order=2 the angular accelerations.",
+      "methods": [{"name": "__call__", "function": "rotation_spline_evaluate", "signature": ["times", "order"], "names": {"times": "t"}, "wraps": {"argument": "order", "value": 0, "object": "Rotation"}}]
     },
     {
       "name": "RigidTransform", "signature": ["matrix", "normalize", "copy", "*", "device"], "fit": "rigid_transform_from_matrix", "keeps": ["matrix"],
