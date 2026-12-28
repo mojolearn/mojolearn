@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: Apache-2.0
+"""tools/ops/rebuild_sets.py (lane w976, 2026-12-28): what an edit rebuilds, from closures given by hand. No tree is
+staged and nothing is compiled; the real closures are the orchestrator's run.
+
+    python3 -m pytest -q tools/tests/test_rebuild_sets.py
+"""
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+sys.path.insert(0, str(ROOT / "tools"))
+import check_tiers as CT  # noqa: E402
+import rebuild_sets as RS  # noqa: E402
+
+#: three libraries: `linear` and `trees` share core/cells.mojo, the front holds the seam's front form, and only a fast
+#: build of `trees` holds the marked file
+ADJ = {"capi/front.mojo": ("core/seam_x.mojo",), "capi/split/unit_linear.mojo": ("glm/member.mojo",),
+       "glm/member.mojo": ("core/hub.mojo",), "core/hub.mojo": ("core/cells.mojo",),
+       "capi/split/unit_trees.mojo": ("core/hub.mojo", "gbdt/fast_walk.mojo"), "core/cells.mojo": (),
+       "gbdt/fast_walk.mojo": (), "core/seam_x.mojo": ()}
+ROOTS = [("front", "capi/front.mojo"), ("linear", "capi/split/unit_linear.mojo"), ("trees", "capi/split/unit_trees.mojo")]
+FRONT = {"capi/front.mojo", "core/seam_x.mojo"}
+LINEAR = {"capi/split/unit_linear.mojo", "glm/member.mojo", "core/hub.mojo", "core/cells.mojo"}
+TREES = {"capi/split/unit_trees.mojo", "core/hub.mojo", "core/cells.mojo"}
+SETS = {"identical": {"front": FRONT, "linear": LINEAR, "trees": TREES},
+        "fast": {"front": FRONT, "linear": LINEAR, "trees": TREES | {"gbdt/fast_walk.mojo"}}}
+MAP = {"front": {"overlay": {"core/seam_x.mojo": "capi/split/front/core/seam_x.mojo"}}}
+
+
+def _libraries(changed, columns, seconds=None):
+    changed = RS.compiled_changes(changed, MAP)
+    return RS.library_lines(columns, SETS, changed, {}, ("pixi.lock",), lambda t, m: (seconds or {}).get((t, m), {}))
+
+
+def test_the_libraries_of_an_edit_per_column_with_their_seconds():
+    columns = [("host", "identical"), ("sm_80", "fast")]
+    lines, by_mode = _libraries(["src/core/cells.mojo"], columns, {("host", "identical"): {"linear": 100.0, "trees": 200.0}})
+    assert by_mode == {"identical": ["linear", "trees"], "fast": ["linear", "trees"]}
+    assert lines[0] == "LIBRARIES host identical: 2 of 3 (300 compiler seconds recorded for 2 of them): linear,trees"
+    assert lines[1] == "LIBRARIES sm_80 fast: 2 of 3: linear,trees"
+    # a fast-only file is in no identical key
+    _lines, by_mode = _libraries(["src/gbdt/fast_walk.mojo"], columns)
+    assert by_mode == {"identical": [], "fast": ["trees"]}
+    # the front's form of a seam is staged under the seam's name; the single form it replaces is in no library
+    assert _libraries(["src/capi/split/front/core/seam_x.mojo"], columns)[1]["identical"] == ["front"]
+    assert _libraries(["src/core/seam_x.mojo"], columns)[1]["identical"] == []
+    # what every key holds reaches every library; a document reaches none
+    assert _libraries(["pixi.lock"], columns)[1]["identical"] == ["front", "linear", "trees"]
+    assert _libraries(["docs/x.md"], columns)[1]["identical"] == []
+
+
+def test_the_import_that_brings_a_file_in_is_named_the_widest_first():
+    got = RS.via(ADJ, ROOTS, {"linear", "trees"}, {"core/cells.mojo", "gbdt/fast_walk.mojo", "capi/split/unit_trees.mojo"})
+    assert sorted(got) == [("capi/split/unit_trees.mojo", "(root)"), ("core/cells.mojo", "core/hub.mojo"),
+                           ("gbdt/fast_walk.mojo", "capi/split/unit_trees.mojo")]
+    lines = RS.via_lines({k: v for k, v in got.items() if k[0] == "core/cells.mojo"}, chains=True)
+    assert lines[0] == "VIA core/cells.mojo <- core/hub.mojo: 2: linear,trees"
+    assert lines[1] == ("  CHAIN linear: core/cells.mojo <- core/hub.mojo <- glm/member.mojo <- "
+                        "capi/split/unit_linear.mojo")
+    # only the libraries asked about are walked
+    assert RS.via(ADJ, ROOTS, set(), {"core/cells.mojo"}) == {}
+
+
+def test_the_verify_rows_follow_the_front_the_unit_and_what_its_lanes_reach():
+    reach = {"linear": set(), "trees": {"linear"}, "meta": {"trees"}}
+    assert RS.rows_reached({"linear"}, reach) == ["linear", "trees"]      # (a row holds the reached units' own code)
+    assert RS.rows_reached({"trees"}, reach) == ["meta", "trees"]
+    assert RS.rows_reached({"front"}, reach) == ["linear", "meta", "trees"]
+    assert RS.rows_reached(set(), reach) == []
+
+
+def test_the_columns_are_the_releases():
+    every = RS.columns_of()
+    assert every[0] == ("host", "identical") and ("host", "fast") not in every
+    import release_targets
+    assert {t for t, _m in every} == {"host", *release_targets.targets()}
+    assert RS.columns_of("sm_80") == [("sm_80", "identical"), ("sm_80", "fast")]
+    assert all(m == "fast" for _t, m in RS.columns_of(mode="fast")) and RS.columns_of("nothing") == []
+
+
+def test_the_staged_names_are_the_one_reading_of_a_changed_file():
+    generated = {"src/core/table_generated.mojo": ("tools/gen", "x")}
+    assert CT.staged_names(["src/core/cells.mojo", "src/capi/split/front/core/seam_x.mojo", "src/checks/a.mojo",
+                            "tools/gen/a.py"], generated) == {"core/cells.mojo", "core/seam_x.mojo",
+                                                              "core/table_generated.mojo"}
+
+
+def test_the_command_refuses_in_words():
+    tool = str(ROOT / "tools" / "ops" / "rebuild_sets.py")
+    for args, words in (([], "name the changed files, or --since SHA"),
+                        (["src/a.mojo", "--since", "HEAD"], "name the changed files, or --since SHA"),
+                        (["src/no_such_file.mojo"], "not a file of this checkout"),
+                        (["README.md", "--target", "nothing"], "no column nothing")):
+        got = subprocess.run([sys.executable, tool, *args], capture_output=True, text=True, timeout=120)
+        assert got.returncode == 2 and words in got.stderr, (args, got.stderr)
+    # the laptop's round asks it what the one store lacks
+    assert "tools/ops/rebuild_sets.py --target host --mode identical --since" in (
+        ROOT / "tools" / "ops" / "local_round.sh").read_text()
