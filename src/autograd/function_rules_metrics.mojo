@@ -28,7 +28,7 @@ A DISTANCE D of rows x and y, T = x - y, with K the gradient of D^2 / 2 where D 
   euclidean, sqeuclidean, seuclidean, mahalanobis   dx = sum K T, times w, 1 / V or (VI + VI') / 2; K = G / D or 2 G
   nan_euclidean                                     the same over the coordinates both rows have, times d over their number
   cosine, correlation (rows less their means)       dx = -(sum G y^ - x^ sum G s) / |x|, s = 1 - D, ^ a unit row
-  cityblock, chebyshev                              G sign(T); chebyshev at its greatest |T|, shared evenly by a tie
+  cityblock, chebyshev                              G sign(T); chebyshev at its greatest |T|, at each one of a tie
   minkowski                                         G sign(T) (|T| / D)^(p - 1)
   canberra, braycurtis                              G (sign(T) - c sign(x)) / (|x| + |y|); G (sign(T) - D sign(x + y)) /
                                                     sum |x + y|
@@ -47,14 +47,14 @@ In the parameters: w of the euclidean kind, cityblock, minkowski, canberra and b
 AT A CORNER THAT IS SERVED the answer is halfway between the two sides, as linalg.norm's of order 1 and the session's own
 abs: e = 0 in a sum of |e| and of pinball terms, T = 0 in cityblock, canberra, braycurtis and laplacian_kernel; hinge_loss
 at a margin of 1; one coordinate of 0 in canberra. chi2 at two zero coordinates: 1, the side its domain (no negative value)
-leaves. Coordinates that tie in chebyshev (minkowski's p = inf) share its gradient evenly, as torch.amax is documented to
-(torch/_torch_docs.py; derivatives.yaml: scale_grad_by_count): with s the tied signs, D grows at rate 1 along s, and the c
-shares sum to 1 along it, where the whole gradient for each would give c. Of rows equally near,
-pairwise_distances_argmin_min's gradient goes to the one its index names, as torch.min(dim)'s.
-TWO EQUAL POINTS (lane w1026; before, refused): the gradient is 0, for every distance here and every order p. Along any line
-through them D is c |t|, so 0 is halfway between its two slopes; for p >= 1 it is the subgradient of least size. (What
-torch.cdist answers there is compiled: the installed torch 2.11 names its backward, `_cdist_backward`, and documents
-no value.) Under p < 1 a coordinate equal in two points that differ has an infinite slope and stays refused.
+leaves. Coordinates that tie in chebyshev (minkowski's p = inf) each take the whole gradient G sign(T), as torch.cdist's
+(PROVENANCE.md beside this file; until lane w1026 they shared it). It is the reference's convention and no subgradient: along
+the tied signs it answers c where D grows at rate 1. (A norm's tie is torch.linalg.norm's and torch.amax's, which share
+it: function_rules_linalg.mojo.) Of rows equally near, pairwise_distances_argmin_min's gradient goes to the one its index
+names, as torch.min(dim)'s.
+TWO EQUAL POINTS (lane w1026; before, refused): the gradient is 0, for every distance here and every order p, as
+torch.cdist's (PROVENANCE.md). Along any line through them D is c |t|, so 0 is halfway between its two slopes; for p >= 1
+it is the subgradient of least size. Under p < 1 a coordinate equal in two points that differ has an infinite slope and stays refused.
 REFUSED BEFORE A GRADIENT IS WRITTEN (function_rule_kit.mojo, THE GUARD): an answer that is not finite; a root score of 0 (a
 perfect fit); a constant y_true in a score; two samples that tie for the median, the greatest error or a pinball
 score's quantile; a coordinate equal in two unequal points under p < 1; two zero coordinates in canberra (it jumps there); an entry
@@ -1465,15 +1465,14 @@ def _slopes(mut p: RuleProgram, s: _Pairs, a: Int, b: Int, w: Int, g: Int, y: In
 
 
 def _greatest(mut p: RuleProgram, size: Int, w: Int, back: Int) raises -> Int:
-    """The share of each coordinate in the greatest, among those whose weight is above 0: 1 for the one that is it, 1 / k for
-    each of k that tie (torch.amax's and jax.numpy.max's)."""
-    var among = size
-    if w >= 0:
-        var counts = p.compare(RULE_GT, w, p.number(w, Float32(0)))
-        among = p.pick(counts, size, p.number(size, Float32(-1)))
-    var top = p.largest(among, [p.rank(among) + back])
-    var at = p.compare(RULE_EQ, among, top)
-    return p.div(at, _along(p, at, back))
+    """1.0 for each coordinate that is the greatest among those whose weight is above 0, every one of a tie (torch.cdist's
+    p = inf: src/autograd/PROVENANCE.md); 0 for the others, and for all where no weight is above 0."""
+    if w < 0:
+        return p.compare(RULE_EQ, size, p.largest(size, [p.rank(size) + back]))
+    var counts = p.compare(RULE_GT, w, p.number(w, Float32(0)))
+    var among = p.pick(counts, size, p.number(size, Float32(-1)))
+    var at = p.compare(RULE_EQ, among, p.largest(among, [p.rank(among) + back]))
+    return p.mul(at, counts)
 
 
 def _divergence(mut p: RuleProgram, s: _Pairs, a: Int, b: Int, g: Int, y: Int, take: List[Bool]) raises -> List[Int]:
@@ -2008,7 +2007,7 @@ def _apart_table(mut r: RuleBuild, s: _Pairs, v: List[Int], given_g: Int, y: Int
     """`_apart` of a table: each side's gradient is one launch whose threads fold the other side's rows
     (autograd/pair_adjoint.mojo, which derives every slope), so the backward holds what the forward holds, one number a
     pair, where the elementwise program held one a pair AND a coordinate. `given_g` (m, n) the table's gradient, `y` (m, n)
-    the distances (-1: not read). What a pair needs of all its coordinates (chebyshev's greatest and its ties, braycurtis'
+    the distances (-1: not read). What a pair needs of all its coordinates (chebyshev's greatest, braycurtis'
     sum of |x + y|, jensenshannon's mean) is one launch more, m n threads of d terms. Every distance is symmetric, so y's
     side is x's with the points exchanged: no sign is turned after the sum. Once per node bound."""
     var m = s.x_dims[0]
@@ -2027,10 +2026,9 @@ def _apart_table(mut r: RuleBuild, s: _Pairs, v: List[Int], given_g: Int, y: Int
     if s.code == _CITYBLOCK:
         metric = PAIR_CITYBLOCK
     elif s.code == _CHEBYSHEV:
-        # the pair's greatest |T| and the gradient over its ties, two words a pair: the rows' kernel reads no other G
+        # the pair's greatest |T|: each coordinate that reaches it takes the pair's gradient
         metric = PAIR_CHEBYSHEV
-        held = _pair_node(r.backward, PAIR_ADJOINT_PAIRS, metric, False, x, z, g, -1, w, False, none, [m, n, 2])
-        g = -1
+        held = _pair_node(r.backward, PAIR_ADJOINT_PAIRS, metric, False, x, z, -1, -1, w, False, none, [m, n])
     elif s.code == _MINKOWSKI:
         metric = PAIR_MINKOWSKI
         held = _safe(r.backward, y)

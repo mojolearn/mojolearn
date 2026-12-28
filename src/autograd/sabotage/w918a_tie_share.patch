@@ -1,16 +1,8 @@
-diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metrics.mojo
---- a/autograd/function_rules_metrics.mojo
-+++ b/autograd/function_rules_metrics.mojo
-@@ -1474,3 +1474,3 @@
-     var top = p.largest(among, [p.rank(among) + back])
-     var at = p.compare(RULE_EQ, among, top)
--    return p.div(at, _along(p, at, back))
-+    return at  # SABOTAGE w918a-tie-share (lane w918a): each coordinate of a tie takes the whole gradient
 diff --git a/autograd/pair_adjoint_ops.mojo b/autograd/pair_adjoint_ops.mojo
 --- a/autograd/pair_adjoint_ops.mojo
 +++ b/autograd/pair_adjoint_ops.mojo
-@@ -191,3 +191,3 @@
-     if count > 0:
--        share = div(ld(a.p2, t), Float32(count))
-+        share = ld(a.p2, t)  # SABOTAGE w918a-tie-share (lane w1026: a table's kernel): each coordinate of a tie takes the whole gradient
-     st(a.p5, 2 * t, top)
+@@ -101,3 +101,3 @@
+         if paj_counts(a, w) and identical_abs(t) == q:
+-            return paj_signed(t, g)
++            return mul(paj_signed(t, g), Float32(0.5))  # SABOTAGE w918a-tie-share (lane w918a; turned by lane w1026): a tie of two shares the gradient
+         return Float32(0)

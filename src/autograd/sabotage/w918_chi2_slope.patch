@@ -9,7 +9,7 @@ diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metr
 diff --git a/autograd/pair_adjoint_ops.mojo b/autograd/pair_adjoint_ops.mojo
 --- a/autograd/pair_adjoint_ops.mojo
 +++ b/autograd/pair_adjoint_ops.mojo
-@@ -138,3 +138,3 @@
+@@ -137,3 +137,3 @@
              return g
          var ratio = div(t, both)
 -        return mul(g, mul(ratio, sub(Float32(2), ratio)))
