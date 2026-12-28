@@ -1,8 +1,7 @@
-diff --git a/glm/impl/qn/glm_svm.mojo b/glm/impl/qn/glm_svm.mojo
-index c252ef886..43641d74c 100644
---- a/glm/impl/qn/glm_svm.mojo
-+++ b/glm/impl/qn/glm_svm.mojo
-@@ -85,7 +85,7 @@ def svc_l1_lz(y: Float32, z: Float32) -> Float32:
+diff --git a/glm/impl/qn/loss_words.mojo b/glm/impl/qn/loss_words.mojo
+--- a/glm/impl/qn/loss_words.mojo
++++ b/glm/impl/qn/loss_words.mojo
+@@ -101,7 +101,7 @@ def svc_l1_lz(y: Float32, z: Float32, words: QNLossWords) -> Float32:
  @always_inline
  def svc_l1_dlz(y: Float32, z: Float32) -> Float32:
      var s = _s_of(y)

@@ -218,6 +218,8 @@ def meanshift_seed[REV: Bool = False](
 # the lane's splitmix64 stream is mix(seed + j * gamma), and the float32 of
 # its unit double is rounded from the integer, so a cell needs no stream
 # position and no Float64). Row 202; ap_noise_check.
+from core.splitmix64 import splitmix64_finalizer, splitmix64_next
+
 comptime SPLITMIX_GAMMA = UInt64(0x9E3779B97F4A7C15)
 
 
@@ -225,10 +227,7 @@ comptime SPLITMIX_GAMMA = UInt64(0x9E3779B97F4A7C15)
 def splitmix_at(seed: UInt64, j: UInt64) -> UInt64:
     """Draw `j` (1-based) of `SplitMix64(seed)`: its state after j steps is
     seed + j * gamma (wrapping), and `next` mixes that state."""
-    var z = seed + j * SPLITMIX_GAMMA
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
+    return splitmix64_finalizer(seed + j * SPLITMIX_GAMMA)
 
 
 @always_inline
@@ -573,11 +572,7 @@ struct SplitMix64(Copyable, Movable):
     var state: UInt64
 
     def next(mut self) -> UInt64:
-        self.state = self.state + UInt64(0x9E3779B97F4A7C15)
-        var z = self.state
-        z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-        z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-        return z ^ (z >> 31)
+        return splitmix64_next(self.state)
 
     def below(mut self, n: Int) -> Int:
         """An index in [0, n): `u % n` (n is far below 2^32 here)."""

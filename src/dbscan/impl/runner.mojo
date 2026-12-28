@@ -146,9 +146,9 @@ from dbscan.impl.sparse.detail.csr import (
     MAX_LABEL,
     weak_cc_batched,
 )
+from neighbors.impl.ball_cover.landmarks import rbc_n_landmarks
 from neighbors.impl.ball_cover.ball_cover import (
     rbc_build_index,
-    rbc_n_landmarks,
 )
 from core.device_plan import DevicePlan
 from dbscan.impl.multi_gpu import (

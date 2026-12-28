@@ -43,7 +43,7 @@ from decomposition.schur_order_cells import (
 from decomposition.tri_wave_cells import tw_csqrt, _cadd, _csub
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.eigh_tridiag_cells import tf_add, tf_sub, tf_mul, tf_fma, tf_div, tf_sqrt, tf_ldexp
-from x_decomp.jacobi2 import dev_barrier
+from core.block_barrier import team_barrier as dev_barrier
 
 #: float32 words of a step: the row rotation (c, re s, im s), then the column rotation
 comptime CX_STEP = 6

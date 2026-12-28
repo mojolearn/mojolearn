@@ -65,9 +65,7 @@ comptime FNV_PRIME64: UInt64 = 1099511628211
 # ------------------------------------------------------------------ device helpers
 
 
-@always_inline
-def _gtid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _gtid
 
 
 def bpe_scan_block_kernel(cnt: I32P, pfx: I32P, bsum: I32P, npre: Int64):

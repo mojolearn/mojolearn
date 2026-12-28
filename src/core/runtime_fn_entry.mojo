@@ -56,7 +56,7 @@ from std.sys.info import _accelerator_arch
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.host_ran import function_ran_on_cpu
-from core.native_string import unsafe_string_from_utf8_cstr
+from core.lent_text import lent_text as _text_at
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
 from core.launch_log import activity_begin, activity_end
 from core.citation_text import citation_text
@@ -277,17 +277,6 @@ def runtime_digest_array(data: Int, rows: Int, cols: Int, dtype: Int, rank: Int)
     members.append(NativeArchiveMember(String("value_"), _dtype_word(dtype), shape^, strides^, data if count > 0 else 0,
                                        count * width, width, List[UInt8]()))
     return fitted_digest_hex(String("Result"), members)
-
-
-def _text_at(address: Int, length: Int) -> String:
-    """A lent TEXT param's bytes as a String (copied once; the caller's bytes are not NUL-ended)."""
-    var bytes = List[UInt8](length=length + 1, fill=0)
-    var src = _U8P(unsafe_from_address=address)
-    for i in range(length):  # small-loop(the bytes of one profile or vendor name, once per call)
-        bytes[i] = src[unsafe_offset=i]
-    var text = unsafe_string_from_utf8_cstr(bytes.unsafe_ptr())
-    _ = bytes
-    return text^
 
 
 def _use(word: Int) raises -> Int:

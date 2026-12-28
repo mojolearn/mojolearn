@@ -19,6 +19,7 @@ Every fold runs its index ascending; every product, quotient, root and exp goes 
 (`order_key`, or a strict `<` scan in index order). A sum over the rows is a part body over the fixed chunks of
 x_cluster/harmony_bodies.mojo (`hm_parts`, `hm_chunk`) and a fold body over the chunks (`hm_fold`).
 """
+from core.splitmix64 import splitmix64_finalizer
 from checks.numerics import ftz, identical_div, identical_exp, identical_mul, identical_sqrt
 from x_cluster.bodies import FPtr, IPtr, lance_williams
 from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows, cityblock_rows, chebyshev_rows, cosine_rows  # lane w530-t3
@@ -62,11 +63,7 @@ def _s(a: Float32, b: Float32) -> Float32:
 def fs_draw(seed: UInt64, s: Int, bound: Int) -> Int:
     """Draw s of the stream `seed`, an index in [0, bound): splitmix64's finalizer of seed + (s + 1) * golden
     (counter based: draw s is known without the draws before it, on every column)."""
-    var z = seed + UInt64(s + 1) * UInt64(0x9E3779B97F4A7C15)
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    z = z ^ (z >> 31)
-    return Int(z % UInt64(bound))
+    return Int(splitmix64_finalizer(seed + UInt64(s + 1) * UInt64(0x9E3779B97F4A7C15)) % UInt64(bound))
 
 
 @always_inline

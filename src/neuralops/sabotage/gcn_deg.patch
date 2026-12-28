@@ -1,13 +1,12 @@
 diff --git a/neuralops/no_graph_fold.mojo b/neuralops/no_graph_fold.mojo
-index 04caffd268..7ed5fcadfe 100644
 --- a/neuralops/no_graph_fold.mojo
 +++ b/neuralops/no_graph_fold.mojo
-@@ -62,7 +62,7 @@ def graph_mean(v: Float32, count: Int) -> Float32:
- @always_inline
- def gcn_dis(deg: Float32) -> Float32:
-     """PyG gcn_norm's deg^-1/2: the portable reciprocal square root when deg > 0, else +0.0 (the masked inf)."""
--    return ftz(identical_rsqrt(deg)) if deg > Float32(0) else Float32(0)
-+    return ftz(identical_rsqrt(deg + deg)) if deg > Float32(0) else Float32(0)  # SABOTAGE neuralops-gcn-deg (lane nf-neural-ops)
- 
- 
- @always_inline
+@@ -66,7 +66,7 @@ def gcn_dis(deg: Float32) -> Float32:
+     """PyG gcn_norm's deg^-1/2: the portable reciprocal square root when deg > 0, +0.0 when it is 0 (the masked inf), and
+     not a number for a negative sum of edge weights or a NaN, which PyG's mask leaves as they are."""
+     if deg > Float32(0):
+-        return ftz(identical_rsqrt(deg))
++        return ftz(identical_rsqrt(deg + deg))  # SABOTAGE neuralops-gcn-deg (lane nf-neural-ops)
+     return Float32(0) if deg == Float32(0) else bitcast[DType.float32](UInt32(0x7FC00000))
+
+

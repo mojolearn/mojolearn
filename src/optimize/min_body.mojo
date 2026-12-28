@@ -79,10 +79,7 @@ def opt_min_sqp_rows(method: Int, n: Int, meq: Int, mineq: Int) -> Int:
     return opt_slsqp_rows(n, meq, mineq) if method == MIN_SLSQP else 0
 
 
-@always_inline
-def _copy(dst: PF, src: PF, n: Int):
-    for j in range(n):  # small-loop(over the words of one small vector)
-        dst[unsafe_offset=j] = src[unsafe_offset=j]
+from optimize.linalg_body import opt_copy as _copy
 
 
 #: lane w641 (T1): a bound word of magnitude 1e30 or more, or a NaN, is no bound (optimize/slsqp_body.mojo's rule,

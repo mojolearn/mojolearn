@@ -214,7 +214,7 @@ comptime XF_W_OUTPUTS = 20
 #: scikit-learn's `monotonic_cst`): the address of the fit's `n_cols` constraint words (Int32 -1 / 0 / 1, a
 #: classifier's signs already flipped: ensemble/forest_member_run.mojo `_monotonic_words`), which the RF images read
 #: once per fit (ensemble/mojolearn_rf_run.mojo, ensemble/mojolearn_rf_host_run.mojo), and the ExtraTrees images
-#: (lane w707: extratrees/mojolearn_trees_run.mojo, extratrees/mojolearn_et_host_run.mojo `_config_from`).
+#: (lane w707: extratrees/config_request.mojo `et_config_from`).
 #: (Lane w707a) a constrained binary classifier's exported leaf holds [the clipped class-0 probability, the UNCLIPPED
 #: one]; the forest member writes 1 - p0 over the second word right after the export (`_mono_finish`).
 comptime XF_W_MONOTONIC = 21

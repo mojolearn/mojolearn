@@ -37,37 +37,14 @@ theirs character for character; only the launch count differs.
 `gradNorm` is `nrmMax` (`glm_logistic.cuh:61-64`): the L-infinity norm is
 this loss's convergence metric, and it is a SELECTION, so no fold pin is
 needed for it (row 30's reasoning).
+
+The two functors are glm/impl/qn/loss_words.mojo's, which the CPU column reads too.
 """
 
 from max.gpu import block_dim, block_idx, thread_idx
 
-from checks.numerics import (
-    ftz,
-    identical_exp,
-    identical_log,
-    identical_mul_add,
-)
-
-
-@always_inline
-def logistic_lz(y: Float32, z: Float32) -> Float32:
-    """`Lz::operator()(y, z)`: `-log_sigmoid((2y - 1) z)`."""
-    var ytil = ftz(identical_mul_add(Float32(2.0), y, Float32(-1.0)))
-    var x = ftz(ytil * z)
-    # log_sigmoid
-    var e = ftz(identical_exp(x if x < Float32(0.0) else -x))
-    var temp = ftz(identical_log(ftz(Float32(1.0) + e)))
-    var ls = ftz(x - temp) if x < Float32(0.0) else -temp
-    return -ls
-
-
-@always_inline
-def logistic_dlz(y: Float32, z: Float32) -> Float32:
-    """`Dlz::operator()(y, z)`."""
-    var ez = ftz(identical_exp(z if z < Float32(0.0) else -z))
-    var numerator = ez if z < Float32(0.0) else Float32(1.0)
-    var q = ftz(numerator / ftz(Float32(1.0) + ez))
-    return ftz(q - y)
+from checks.numerics import ftz
+from glm.impl.qn.loss_words import logistic_dlz, logistic_lz
 
 
 def logistic_loss_dz_kernel(

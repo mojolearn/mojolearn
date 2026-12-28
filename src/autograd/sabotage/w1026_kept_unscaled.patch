@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
+--- a/autograd/function_rules_signal2.mojo
++++ b/autograd/function_rules_signal2.mojo
+@@ -1353,3 +1353,3 @@
+     (Removed with it: `_transformed`, which made the same spectra a second time by signal.stft, the same transform of the
+     same windowed segments scaled by the same number.)"""
+-    return p.mul(p.narrow(kept, 0, first, lines), scale)
++    return p.narrow(kept, 0, first, lines)  # SABOTAGE w1026-kept-unscaled (lane w1026): the kept spectra without the window's scale

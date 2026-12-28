@@ -49,7 +49,8 @@ GPU-free: this file imports no device API, so the host column imports it.
 
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from gbdt.grid_creator.gls_borders_cells import _mix64, border_sample_row
+from core.splitmix64 import splitmix64_finalizer
+from gbdt.grid_creator.gls_borders_cells import border_sample_row
 
 #: the load shuffle's key salt ("LOADSHUF"): the pool order of a fit
 comptime LEARN_LOAD_SALT = UInt64(0x4C4F414453485546)
@@ -60,15 +61,15 @@ comptime _GOLDEN = UInt64(0x9E3779B97F4A7C15)
 
 def learn_load_key(random_seed: UInt64) -> UInt64:
     """The key of the load shuffle of a fit seeded `random_seed`."""
-    return _mix64(random_seed ^ LEARN_LOAD_SALT)
+    return splitmix64_finalizer(random_seed ^ LEARN_LOAD_SALT)
 
 
 def learn_permutation_key(random_seed: UInt64, permutation_id: Int, block_size: Int) -> UInt64:
     """The key of permutation `permutation_id` (> 0) over blocks of
     `block_size` rows: distinct permutations and block sizes draw distinct
     orders from one `random_seed`."""
-    return _mix64(
-        _mix64(random_seed ^ LEARN_PERMUTATION_SALT)
+    return splitmix64_finalizer(
+        splitmix64_finalizer(random_seed ^ LEARN_PERMUTATION_SALT)
         + UInt64(permutation_id) * _GOLDEN
         + UInt64(block_size)
     )
@@ -89,7 +90,7 @@ def border_sample_position(row: Int, n: Int, key: UInt64) -> Int:
         for back in range(4):
             var rnd = 3 - back
             # forward round: (l, r) -> (r, l ^ f(r)); so r_old = l, l_old = r ^ f(l)
-            var f = _mix64(l ^ (key + UInt64(rnd) * _GOLDEN)) & mask
+            var f = splitmix64_finalizer(l ^ (key + UInt64(rnd) * _GOLDEN)) & mask
             var t = r ^ f
             r = l
             l = t

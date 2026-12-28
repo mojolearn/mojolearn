@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg.mojo b/autograd/function_rules_linalg.mojo
+--- a/autograd/function_rules_linalg.mojo
++++ b/autograd/function_rules_linalg.mojo
+@@ -237,3 +237,3 @@
+         var right = rule_columns_together(p, v)
+-        var total = p.matmul(p.transpose(left), right)
++        var total = p.matmul(p.transpose(right), left)  # SABOTAGE w1026-solve-stack (lane w1026): the stack's one product the other way round, v u' for u v'
+         return p.reshape(total, rule_extents(rule_lead_of(target, 2), p.dim(u, -2), p.dim(v, -2)))

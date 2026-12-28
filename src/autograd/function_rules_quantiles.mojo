@@ -91,9 +91,19 @@ densities of ncf, nct and ncx2, tukeylambda's two logarithms, genhyperbolic's Be
 decides it for any law whose row is not a polynomial of its shapes; such a row costs a few elementwise operations. A row that is a
 number (0, 1, 1/3) evaluates nothing.
 
-PRECISION. The session's width is float32: the laws' own functions are computed in float64 and rounded once, the operations
-between them are not, and an expression has no float64 form (~/mojolearn-evidence/w915a/needs.txt says what the session must offer).
-What that loses, relative to the derivative unless said otherwise:
+PRECISION (lane w1026, 2026-12-29: THE FLOAT64 WIDTH). The session's width is float32, and until lane w1026 so was every
+operation between the laws' own float64 functions. A rule's program here is now written in float64 (`RuleGraph.wide`,
+autograd/wide.mojo; ~/mojolearn-evidence/w915a/needs.txt item 4): each input is widened once (exact), every operation and every
+function between is float64, the functions read and answer float64 words with no rounding, and each gradient is rounded to
+float32 ONCE, at its end. The guard is the same graph in the same width. What it costs: a launch an operation as before, two more
+at a chain's ends and twice the words a value; each array stays at its own extents until an operation broadcasts it, as in the
+float32 program. What remains
+of the list below is only what float64 itself loses (the same terms with 1e-16 for 1e-7) and the float32 the INPUTS are: an X or a
+shape given in float32 is that float32 number exactly, so a derivative that is steep in it (psi(1 - 2 / c) beside c = 2) is the
+derivative at the float32 c; and the ANSWER a row reads is the float32 tensor the node gave (the list's last line stands).
+The sines, cosines and tanh of three rows (levy_stable's mean, wrapcauchy's and foldnorm's quantiles) are
+still float32 operations (each is a factor of its derivative, never a term of a difference that loses digits). What the float32 program lost, relative to the derivative unless said otherwise
+(kept: it is why the width is taken, and what a rule that does not take it still loses):
   v' of burr, burr12, fisk, gengamma, mielke, invweibull, kappa3 and weibull at a large power c: V is of the size 1 / c^2 and the
       terms M^2 (B - A) of the size 1 / c, so 1e-7 c; burr's, burr12's, gengamma's and mielke's in d or a are second differences
       of digammas, 1e-7 c^2. Beside c = 2, where the variance ends, psi(1 - 2 / c) loses 1e-7 / (1 - 2 / c)
@@ -408,6 +418,9 @@ def fn_quantile_programs(rule: Int, call: RuleCall, needs: List[Bool], mut forwa
     var for_scale = scale_at >= 0 and needs[call.array_inputs[scale_at]]
     # (the law's own functions run on the node's device, levy_stable's in the node's parameterization)
     a.g.tail = call.device_text()
+    # lane w1026: THE FLOAT64 WIDTH (module note PRECISION): these derivatives are differences of the laws' own float64
+    # function values, so the operations between them are float64 too, rounded once (autograd/wide.mojo)
+    a.g.wide = True
     var extra = fn_law_words(call.keys, call.values)
     # (R - loc) / scale, the answer itself where neither is given (`RuleGraph` folds a loc of 0 and a scale of 1): the
     # standard law's quantile or mean without a second call of it

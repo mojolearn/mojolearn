@@ -1,8 +1,10 @@
-# Differences from scikit-learn and SciPy
+# Differences from the reference libraries
 
 Mojolearn follows scikit-learn and SciPy in names, parameters, their order, what a call returns and what the
-operation means mathematically. This page lists where it deliberately does something else. Each row's name has the
-details in its own entry of the [API reference](../api/index.rst).
+operation means mathematically. For explanations, spatial statistics, graph layers, forecasting and kriging it follows
+the library named in the section's title. This page is for moving code from one of them: it lists where the same call
+gives something else on purpose. Each row's name has the details in its own entry of the
+[API reference](../api/index.rst).
 
 ## Rules that hold everywhere
 
@@ -149,3 +151,52 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 | `stats.qmc.Sobol` | float64 points of `bits` bits | float32 points of 24 bits | the same points on every device |
 | `stats.qmc.PoissonDisk.random` after the box is full | adds a point without checking its distance | returns fewer points | every pair of points keeps the radius |
 | `cluster.hierarchy.to_tree` | one linked object per node | one object whose arrays hold every node | an object every language can hold |
+
+## shap
+
+| Name | shap | Mojolearn | Why |
+|---|---|---|---|
+| `KernelExplainer`, `PermutationExplainer` of a model whose answer for a row depends on the other rows of the call (a hidden Markov model, a `DummyClassifier` that draws) | the background rows of many feature coalitions are stacked in one call | each coalition's background rows are a call of their own | a coalition's value does not follow the coalitions evaluated before it |
+| `KernelExplainer.shap_values`: `l1_reg` | keeps at most 10 features by default | every feature has its value; only `'auto'`, `False` and `0` are taken | no feature is dropped |
+
+## Squidpy
+
+| Name | Squidpy | Mojolearn | Why |
+|---|---|---|---|
+| `ripley`: `mode='F'` | draws another random sample for each cluster and measures the simulations from the last one | one random sample for every cluster and simulation | a cluster's curve does not depend on the clusters before it |
+| `ripley`: `metric` of `mode='L'` | a metric scikit-learn's `KDTree` has | those and the other metrics but `'haversine'` | the pairs are counted without a tree |
+| `ripley`: the seed | `rng` (`seed` is its older name) | `seed` | one name for every seed that is a number |
+| `ripley`: tables | long data frames | arrays, one row a cluster or simulation and one column a radius | plain arrays |
+
+## PyTorch Geometric
+
+| Name | PyTorch Geometric | Mojolearn | Why |
+|---|---|---|---|
+| `GCNConv`: `improved=True` over edges without weights | the added self loops weigh 1 for an edge list, 2 for a sparse matrix | they weigh 2 | one answer for one graph, the option's own definition, A + 2I |
+| `GCNConv.cached` set to `False` after a forward that kept its graph | the kept graph stays in use | each forward uses its own edges | the layer does what its setting says |
+| `SAGEConv`: `cached` | no such parameter | keeps the graph of the first forward | the same option on both graph layers |
+
+## statsforecast
+
+| Name | statsforecast | Mojolearn | Why |
+|---|---|---|---|
+| The theta models: `level` | quantiles of 200 simulated paths | the exact normal interval of the model | no sampling error, and an interval centred on the forecast |
+| `ETS`: `level` of a model with a season | bounds that can differ from the published variances; with an additive error they depend on the horizon asked for | the variances of Hyndman, Koehler, Ord and Snyder, *Forecasting with Exponential Smoothing*, chapter 6 | a step's interval is the same whatever the horizon |
+| The Croston models: `h` above the calibrated steps | with one calibrated step, its errors serve every step; otherwise an error | refused | an interval is calibrated for its own step |
+| The Croston models: fitted values before the first positive observation of a series with negative ones | depend on whether a positive observation follows | the forecast from the observations before each step | a fitted value does not use later observations |
+
+## PyKrige
+
+| Name | PyKrige | Mojolearn | Why |
+|---|---|---|---|
+| The kriging classes: anisotropy with `coordinates_type='geographic'` | a warning, and the anisotropy is dropped | refused | a setting is never ignored |
+| `UniversalKriging`: `external_drift_x`, `external_drift_y` in decreasing order | the grid's end values are used between any two nodes | refused | the drift at a point is that of the grid cell around it |
+| The kriging classes: `enable_statistics=True` with two equal points, no nugget and `pseudo_inv=False` | the solver's error or an answer to a singular system | refused, naming the nugget and `pseudo_inv` | the same answer on every device |
+| `execute('masked', ...)` | masked arrays | masked arrays in Python, NaN in the cells left out elsewhere | other languages have no masked arrays |
+
+## Prophet
+
+| Name | Prophet | Mojolearn | Why |
+|---|---|---|---|
+| `ProphetForecaster`: `cap` or `floor` with a linear or flat trend | ignored | refused | a setting is never ignored |
+| `ProphetForecaster.predict`: `floor` for a model fitted without one | ignored | refused | a setting is never ignored |

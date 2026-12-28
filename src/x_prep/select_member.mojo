@@ -504,9 +504,7 @@ def _name(slot: _Slot) -> String:
     return _kind_name(slot[].kind())
 
 
-def _dense(view: MemberMatrix, what: String, estimator: String) raises:
-    if not view.dense_host(MEMBER_F32):
-        raise Error("TypeError: a " + estimator + " member reads " + what + " as a dense host float32 view")
+from core.member_refusals import member_dense_f32 as _dense
 
 
 def _gathers(flags: Int) -> Bool:

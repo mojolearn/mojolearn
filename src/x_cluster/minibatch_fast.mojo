@@ -47,6 +47,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
+from core.splitmix64 import splitmix64_finalizer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_div, identical_mul, identical_mul64
 from x_cluster.bodies import FPtr, IPtr, SPLITMIX_GAMMA, SplitMix64, splitmix_at
 from x_cluster.minibatch_cells import mb_wdraw_cell
@@ -136,10 +137,7 @@ def _sm_next(st: UPtr) -> UInt64:
     """`bodies.SplitMix64.next` on a device-resident state."""
     var s = st[unsafe_offset=0] + UInt64(0x9E3779B97F4A7C15)
     st[unsafe_offset=0] = s
-    var z = s
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
+    return splitmix64_finalizer(s)
 
 
 def _mbf_assign_kernel(

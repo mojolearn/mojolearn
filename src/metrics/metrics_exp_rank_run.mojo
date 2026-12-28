@@ -26,6 +26,8 @@ comptime _ROW_COVERAGE = 6
 comptime _ROW_LRAP = 7
 comptime _ROW_RANKLOSS = 8
 comptime _ROW_DCG_IGNORE_TIES = 9
+#: Probabilities whose rows do not sum to one, for a caller with no channel to warn on.
+comptime PROBA_UNSUMMED_WORDS = "ValueError: The y_prob values do not sum to one. Make sure to pass probabilities."
 # rank_epi kinds (x_metrics/rank_epi.mojo)
 comptime _RANK_MEAN = 0
 comptime _RANK_NDCG_ROW = 1
@@ -89,10 +91,15 @@ def proba_check(arena: MetricArenaOwner, flags: Int, caller: String) raises:
         reason = "must be finite"
     elif arena.i32(flags + 1) != 0:
         reason = "must lie in [0, 1]"
-    elif arena.i32(flags + 2) != 0:
-        reason = "rows must sum to one within sqrt(float32 eps)"
     if reason.byte_length() > 0:
         raise Error("ValueError: mojolearn " + caller + ": y_proba " + reason)
+
+
+def proba_unsummed(arena: MetricArenaOwner, flags: Int) -> Bool:
+    """A row of the probabilities does not sum to one (within sqrt(float32 eps)): scikit-learn warns of it and goes on
+    (metrics/_classification.py `_validate_multiclass_probabilistic_prediction`), and so does each caller, on its own
+    channel. Never of a one-column form, whose rows are made (1 - p, p)."""
+    return arena.i32(flags + 2) != 0
 
 
 def dcg_table(mut plan: MetricProgramPlan, c: Int, b: Float64) raises -> Int:
@@ -158,31 +165,18 @@ def brier_marks_positive(marks: Int, rank: List[Int32], k: Int) -> Int:
 
 
 def brier_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, cols: Int, marks: Int) raises -> Float64:
-    """`brier_options_run` with pos_label None (the label marks)."""
-    return brier_options_run(route, truth, proba, n, k, cols, marks, -1)
+    """`brier_options_run` with the metric's defaults, for a caller that has nowhere to warn: rows that do not sum to one
+    are refused."""
+    var unsummed = False
+    var value = brier_options_run(route, truth, proba, n, k, cols, marks, -1, 0, -1, 0, 0, unsummed)
+    if unsummed:
+        raise Error(PROBA_UNSUMMED_WORDS)
+    return value
 
 
 def brier_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, cols: Int, marks: Int,
-                      given: Int) raises -> Float64:
-    """`brier_options_run` unweighted."""
-    return brier_options_run(route, truth, proba, n, k, cols, marks, given, 0)
-
-
-def brier_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, cols: Int, marks: Int,
-                      given: Int, w: Int) raises -> Float64:
-    """`brier_options_run` with scale_by_half 'auto'."""
-    return brier_options_run(route, truth, proba, n, k, cols, marks, given, w, -1)
-
-
-def brier_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, cols: Int, marks: Int,
-                      given: Int, w: Int, half_word: Int) raises -> Float64:
-    """`brier_options_run` with labels None."""
-    return brier_options_run(route, truth, proba, n, k, cols, marks, given, w, half_word, 0, 0)
-
-
-def brier_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, cols: Int, marks: Int,
-                      given: Int, w: Int, half_word: Int, sel_at: Int, sel_n: Int) raises -> Float64:
-    """`sel_at` / `sel_n` (lane mf-score8): the caller's `labels` as int32
+                      given: Int, w: Int, half_word: Int, sel_at: Int, sel_n: Int, mut unsummed: Bool) raises -> Float64:
+    """`unsummed`: `proba_unsummed`, the caller's warning. `sel_at` / `sel_n` (lane mf-score8): the caller's `labels` as int32
     class codes in their SORTED order (the door's `mx_sorted(mx_selected(...))`;
     a code >= k is a label no row holds), read by the k-column form only.
     `half_word` (lane mf-score8): brier_score_loss's `scale_by_half`,
@@ -247,6 +241,7 @@ def brier_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int
     var arena = metric_inputs_run(route, plan, addresses, sizes)
     _ = len(codes)  # copied into the program's arena above
     proba_check(arena, got[0], caller)
+    unsummed = proba_unsummed(arena, got[0])
     return arena.f64(got[1])
 
 
@@ -405,7 +400,7 @@ def d2_proba_stages(mut plan: MetricProgramPlan, shape: ProbaShape, weighted: Bo
 
 
 def d2_proba_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, cols: Int, marks: Int, given: Int,
-                 sel_at: Int, sel_n: Int, w: Int, logloss: Bool, mut few: Bool) raises -> Float64:
+                 sel_at: Int, sel_n: Int, w: Int, logloss: Bool, mut few: Bool, mut unsummed: Bool) raises -> Float64:
     """THE TYPED RUN of `d2_log_loss_score` (`logloss`) or `d2_brier_score`
     over n int32 class codes in 0 .. k-1 and the member's full float32
     probabilities (n x cols; cols 1: the positive's column a binary member
@@ -413,8 +408,10 @@ def d2_proba_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, col
     == the positive, `given` a caller's pos_label code or the label marks
     as `brier_options_run` reads them; k columns: the labels y_true holds,
     or the caller's sorted labels), its refusals in its words, then fewer
-    than two samples answers NaN with `few` set (the door's D^2 warning)."""
+    than two samples answers NaN with `few` set (the door's D^2 warning).
+    `unsummed`: `proba_unsummed`, the caller's other warning."""
     var caller = String("d2_log_loss_score") if logloss else String("d2_brier_score")
+    unsummed = False
     few = False
     var codes = List[Int32]()
     var classes: Int
@@ -487,6 +484,7 @@ def d2_proba_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, col
     var arena = metric_inputs_run(route, plan, addresses, sizes)
     _ = len(codes)  # copied into the program's arena above
     proba_check(arena, got[0], caller)
+    unsummed = proba_unsummed(arena, got[0])
     return arena.f64(got[1])
 
 
@@ -558,7 +556,7 @@ def _ndcg_stages(mut plan: MetricProgramPlan, n: Int, c: Int, weighted: Bool, ki
 
 
 def rank_request_run(route: MetricRoute, program: Int, s: Int, y: Int, w: Int, n: Int, k: Int, form: Int,
-                     option: Int, K: Int, base: Float64, slots: List[Int], value: Int) raises:
+                     option: Int, K: Int, base: Float64, slots: List[Int], value: Int) raises -> Bool:
     """One probability, hinge or ranking metric over its buffer inputs (each
     ignored where `slots` names a resident slot): `s` the probabilities (n,
     or n x k), the decision values (n x k) or the scores (n x k); `y` the
@@ -568,7 +566,8 @@ def rank_request_run(route: MetricRoute, program: Int, s: Int, y: Int, w: Int, n
     `option`: scale_by_half (RK_BRIER), zero codes (RK_HINGE), ignore_ties
     (RK_DCG / RK_NDCG). `K` top-k (0: all); `base` the log base (RK_DCG,
     after the caller's refusals). The binary64 answer at `value`; the
-    post-run refusals in the door's words and order."""
+    post-run refusals in the door's words and order. Answers
+    `proba_unsummed` (RK_BRIER, RK_D2_*), which the caller warns of."""
     var plan = MetricProgramPlan()
     var weighted = w != 0
     var caller = rank_caller(program)
@@ -623,8 +622,10 @@ def rank_request_run(route: MetricRoute, program: Int, s: Int, y: Int, w: Int, n
     var arena = metric_slots_run_words(route, plan, Int(addresses.unsafe_ptr()), Int(sizes.unsafe_ptr()), inputs, slots)
     _ = addresses
     _ = sizes
+    var unsummed = False
     if program == RK_BRIER or program == RK_D2_LOG or program == RK_D2_BRIER:
         proba_check(arena, flag, caller)
+        unsummed = proba_unsummed(arena, flag)
     elif program == RK_NDCG:
         if arena.i32(flag) != 0:
             raise Error("ValueError: ndcg_score should not be used on negative y_true values.")
@@ -632,3 +633,4 @@ def rank_request_run(route: MetricRoute, program: Int, s: Int, y: Int, w: Int, n
         if arena.i32(flag) != 0:
             raise Error("ValueError: " + caller + " requires a binary label indicator y_true")
     MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = arena.f64(res)
+    return unsummed

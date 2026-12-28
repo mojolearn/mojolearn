@@ -162,14 +162,9 @@ from training.checks.train_loop import train_splitmix64 as c_training_checks_tra
 from transformer.checks.transformer_fixture import fixture_splitmix64 as c_transformer_checks_transformer_fixture__fixture_splitmix64
 from umap.checks.batch_determinism_check import _mix as c_umap_checks_batch_determinism_check__mix
 from umap.checks.batch_epoch_cost_check import _mix as c_umap_checks_batch_epoch_cost_check__mix
-from umap.host.umap_oracle import _splitmix64 as c_umap_host_umap_oracle__splitmix64
-from umap.optimizer import _splitmix64 as c_umap_optimizer__splitmix64
-from umap.optimizer_mix import _mix as c_umap_optimizer_mix__mix
-from x_prep.mutual_info import _splitmix as c_x_prep_mutual_info__splitmix
 from x_prep.seams.prep_oracle import splitmix as c_x_prep_seams_prep_oracle__splitmix
 from extratrees.checks.split_reduce_check import mix64 as c_extratrees_checks_split_reduce_check__mix64
 from xtrees.checks.glue_oracle import splitmix as c_xtrees_checks_glue_oracle__splitmix
-from xtrees.ops import mix64 as c_xtrees_ops__mix64
 from extratrees.checks.bestfirst_check import mix64 as c_extratrees_checks_bestfirst_check__mix64
 from extratrees.checks.bestfirst_fingerprint import mix64 as c_extratrees_checks_bestfirst_fingerprint__mix64
 from gemm.checks.gemm_tuned_probe import _mix as c_gemm_checks_gemm_tuned_probe__mix
@@ -825,7 +820,7 @@ def _check_seeded_fmix32(t: _Inputs, mut v: _Verdict):
 
 
 def _check_splitmix64(t: _Inputs, mut v: _Verdict):
-    """41 copies (+0 known findings) against `fixture_rng.splitmix64`."""
+    """37 copies (+0 known findings) against `fixture_rng.splitmix64` (slots 36 to 39 held product copies, folded)."""
     var bad = List[Int](length=41, fill=0)
     var first = List[Int](length=41, fill=-1)
     for r in range(t.rows()):
@@ -973,22 +968,6 @@ def _check_splitmix64(t: _Inputs, mut v: _Verdict):
             bad[35] += 1
             if first[35] < 0:
                 first[35] = r
-        if _bits(c_umap_host_umap_oracle__splitmix64(A)) != want:
-            bad[36] += 1
-            if first[36] < 0:
-                first[36] = r
-        if _bits(c_umap_optimizer__splitmix64(A)) != want:
-            bad[37] += 1
-            if first[37] < 0:
-                first[37] = r
-        if _bits(c_umap_optimizer_mix__mix(A)) != want:
-            bad[38] += 1
-            if first[38] < 0:
-                first[38] = r
-        if _bits(c_x_prep_mutual_info__splitmix(A)) != want:
-            bad[39] += 1
-            if first[39] < 0:
-                first[39] = r
         if _bits(c_x_prep_seams_prep_oracle__splitmix(A)) != want:
             bad[40] += 1
             if first[40] < 0:
@@ -1028,17 +1007,13 @@ def _check_splitmix64(t: _Inputs, mut v: _Verdict):
     v.copy("transformer/checks/transformer_fixture.mojo::fixture_splitmix64", "splitmix64", t.rows(), bad[33], first[33], False)
     v.copy("umap/checks/batch_determinism_check.mojo::_mix", "splitmix64", t.rows(), bad[34], first[34], False)
     v.copy("umap/checks/batch_epoch_cost_check.mojo::_mix", "splitmix64", t.rows(), bad[35], first[35], False)
-    v.copy("umap/host/umap_oracle.mojo::_splitmix64", "splitmix64", t.rows(), bad[36], first[36], False)
-    v.copy("umap/optimizer.mojo::_splitmix64", "splitmix64", t.rows(), bad[37], first[37], False)
-    v.copy("umap/optimizer_mix.mojo::_mix", "splitmix64", t.rows(), bad[38], first[38], False)
-    v.copy("x_prep/mutual_info.mojo::_splitmix", "splitmix64", t.rows(), bad[39], first[39], False)
     v.copy("x_prep/seams/prep_oracle.mojo::splitmix", "splitmix64", t.rows(), bad[40], first[40], False)
 
 
 def _check_splitmix64_finalizer(t: _Inputs, mut v: _Verdict):
-    """3 copies (+0 known findings) against `fixture_rng.splitmix64_finalizer`."""
-    var bad = List[Int](length=3, fill=0)
-    var first = List[Int](length=3, fill=-1)
+    """2 copies (+0 known findings) against `fixture_rng.splitmix64_finalizer`."""
+    var bad = List[Int](length=2, fill=0)
+    var first = List[Int](length=2, fill=-1)
     for r in range(t.rows()):
         var A = t.a(r)
         var want = _bits(splitmix64_finalizer(A))
@@ -1050,13 +1025,8 @@ def _check_splitmix64_finalizer(t: _Inputs, mut v: _Verdict):
             bad[1] += 1
             if first[1] < 0:
                 first[1] = r
-        if _bits(c_xtrees_ops__mix64(A)) != want:
-            bad[2] += 1
-            if first[2] < 0:
-                first[2] = r
     v.copy("extratrees/checks/split_reduce_check.mojo::mix64", "splitmix64_finalizer", t.rows(), bad[0], first[0], False)
     v.copy("xtrees/checks/glue_oracle.mojo::splitmix", "splitmix64_finalizer", t.rows(), bad[1], first[1], False)
-    v.copy("xtrees/ops.mojo::mix64", "splitmix64_finalizer", t.rows(), bad[2], first[2], False)
 
 
 def _check_splitmix64_fold(t: _Inputs, mut v: _Verdict):

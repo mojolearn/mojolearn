@@ -308,6 +308,14 @@ def test_round2_bool_outputs():
     assert '{"ok",' not in text
 
 
+def test_one_number_of_a_result_is_a_double():
+    # audit w1033a: log_loss answers its number in a RESULT, which can carry a warning; the caller still gets the number
+    text = _fn_text([{"name": "loss", "kind": "data", "entry": True, "dtype": "F64", "shape": "[]"}])
+    assert "return answer.scalar(std::size_t{0});" in text
+    text = _fn_text([{"name": "score", "kind": "data", "entry": True, "dtype": "F64", "shape": "[...]"}])
+    assert "return answer.take(0);" in text
+
+
 def test_round2_state_family_and_handle_family():
     text = _fn_text([{"name": "estimator", "kind": "data", "dtype": "I64", "state_family": "fam"},
                      {"name": "fam", "kind": "data", "dtype": "I64"},

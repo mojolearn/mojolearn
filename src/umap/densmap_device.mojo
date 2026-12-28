@@ -41,9 +41,7 @@ comptime _TPB = 256
 comptime DENSMAP_MAX_VERTICES = 300000000
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 @always_inline

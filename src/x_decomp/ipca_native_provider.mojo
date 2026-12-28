@@ -18,10 +18,7 @@ from x_decomp.ipca_native_api import (
 )
 
 
-def _ipca_pointer(address: Int) raises -> F32Ptr:
-    if address == 0:
-        raise Error("x_decomp: null float32 buffer address")
-    return F32Ptr(unsafe_from_address=address)
+from x_decomp.request_floats import xd_dimension as _ipca_dimension, xd_f32 as _ipca_pointer
 
 
 def _ipca_source_pool[RES: Bool](address: Int) raises -> Int:
@@ -40,11 +37,6 @@ def _ipca_host_source(address: Int) raises -> F32Ptr:
     if address < 0:
         return F32Ptr(unsafe_from_address=Int(0))
     return _ipca_pointer(address)
-
-
-def _ipca_dimension(value: Int) raises:
-    if value < 0 or value > 2147483647:
-        raise Error("x_decomp: dimension out of range")
 
 
 def _ipca_state(ids: IPCAStateIds, resident: Bool) raises -> List[Int]:

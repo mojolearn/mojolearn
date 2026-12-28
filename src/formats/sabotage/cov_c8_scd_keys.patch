@@ -1,0 +1,21 @@
+diff --git a/formats/single_cell_data.mojo b/formats/single_cell_data.mojo
+--- a/formats/single_cell_data.mojo
++++ b/formats/single_cell_data.mojo
+@@ -1672,7 +1672,7 @@
+             out.append(String(""))
+     for i in range(len(s.elements)):  # driver-loop: over the container's elements, once per call
+         if s.elements[i].live and s.elements[i].slot == slot and s.elements[i].key.byte_length() > 0:
+-            out.append(s.elements[i].key.copy())
++            out.append(String(""))  # SABOTAGE cov-c8-scd-keys: no name
+     return out^
+
+
+@@ -1766,7 +1766,7 @@
+         elif e.slot == SCD_SLOT_OBSP:
+             _append_member(doc, graphs, e.key, json_add_bool(doc, _is_sparse(e.kind)))
+         elif e.slot == SCD_SLOT_OBS and e.key.byte_length() > 0:
+-            _append_member(doc, cells, e.key, json_add_bool(doc, e.kind == SCD_CATEGORICAL))
++            _append_member(doc, cells, e.key, json_add_bool(doc, e.kind != SCD_CATEGORICAL))  # SABOTAGE cov-c8-scd-keys
+         elif e.slot == SCD_SLOT_VAR and e.key.byte_length() > 0:
+             json_push(doc, features, json_add_string(doc, e.key))
+         elif e.slot == SCD_SLOT_LAYERS:

@@ -101,8 +101,9 @@ from core.labels_prepare import labels_prepare_targets
 from core.member_labels import member_labels_encode_text, MEMBER_LABELS_TEXT
 from core.cluster_member_words import member_words_byte_slots
 from core.member_lent import member_tail_count, member_tail_slots, member_tail_lent, member_tail_address  # lane LENT
+from core.normal_dist_helpers_run import normal_inv_cdf64
 from mixedmodels.common import (
-    F64P, I32P, MM_FAMILY_GAUSSIAN, mm_endog_bad, mm_theta_count, mm_theta_identity, mm_normal_quantile, mm_layout,
+    F64P, I32P, MM_FAMILY_GAUSSIAN, mm_endog_bad, mm_theta_count, mm_theta_identity, mm_layout,
     sqrtd,
 )
 from mixedmodels.gee import MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1, MM_COV_ROBUST, MM_COV_NAIVE
@@ -1270,7 +1271,7 @@ def _conf_int(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("member ABI: conf_int reads its option word alpha (the host packs the schema's default)")
     var alpha = F64P(unsafe_from_address=call[].params)[unsafe_offset=0]
     var p = slot[].cols[MM_B_PARAMS]
-    var z = mm_normal_quantile(1.0 - alpha / 2.0)
+    var z = normal_inv_cdf64(1.0 - alpha / 2.0)
     var bounds = List[Float64](length=2 * p if p > 0 else 1, fill=0.0)
     var addresses = List[Int](length=CA_LEN, fill=0)
     addresses[CA_PARAMS] = Int(slot[].blocks[MM_B_PARAMS].unsafe_ptr())

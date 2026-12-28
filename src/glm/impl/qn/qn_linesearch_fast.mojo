@@ -9,7 +9,8 @@ branch; the helpers it shares with the other line searches are in glm/impl/qn/qn
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from glm.impl.qn.glm_base import GLMWithData, QN_FAST_LS_BATCH, QNF_LS_K
-from glm.impl.qn.qn_util import (
+from core.lbfgs_words import (
+    lbfgs_armijo_ok,
     LBFGSParam,
     LS_INVALID_DIR,
     LS_INVALID_STEP_MAX,
@@ -18,7 +19,6 @@ from glm.impl.qn.qn_util import (
     LS_SUCCESS,
 )
 from glm.impl.qn.simple_mat.dense import axpy
-from checks.numerics import identical_mul_add
 from glm.impl.qn.qn_linesearch_parts import _dg_init_enqueue, _undo_candidate, ls_success
 
 
@@ -80,7 +80,7 @@ def ls_backtrack_batched(
             ls_iters += 1
             last = c
             step_last = step
-            if not (fx > identical_mul_add(step, dg_test, fx_init)):
+            if lbfgs_armijo_ok(fx, fx_init, step, dg_test):
                 ret = LS_SUCCESS
                 decided = True
                 break

@@ -29,11 +29,7 @@ from x_decomp.descriptor_schema import (
 from x_decomp.norm_cell import NORM_KIND_COUNT
 
 
-def xd_f32(address: Int) raises -> F32Ptr:
-    """`_f` of the doors: a host float32 buffer, never null."""
-    if address == 0:
-        raise Error("x_decomp: null float32 buffer address")
-    return F32Ptr(unsafe_from_address=address)
+from x_decomp.request_floats import xd_f32
 
 
 def xd_i32(address: Int) raises -> I32Ptr:

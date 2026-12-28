@@ -8,5 +8,5 @@ diff --git a/core/holdout_split.mojo b/core/holdout_split.mojo
 -    var state = seed
 +    var state = UInt64(0)  # SABOTAGE w698-holdout-seed-ignored: every random_state holds out the same rows
      for i in range(rows - 1, 0, -1):  # native data loop (Fisher-Yates: serial by nature, one draw per row)
-         var j = Int(_splitmix(state) % UInt64(i + 1))
+         var j = Int(splitmix64_next(state) % UInt64(i + 1))
          var swapped = order[i]

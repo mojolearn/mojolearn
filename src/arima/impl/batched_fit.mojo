@@ -25,12 +25,12 @@ from a third party in the middle of a certified path would put the fitted
 coefficients outside anything this repository can reproduce or gate. The
 SHAPE is theirs and is kept -- one state machine per series, ONE BATCHED
 DEVICE EVALUATION per candidate point -- and the ALGORITHM is cuML's own
-L-BFGS, already implemented in `glm/impl/qn/`, re-spelled per series in
-`arima/impl/lbfgs_host.mojo` (the host column) and
-`arima/impl/lbfgs_device.mojo` (the same arithmetic, one GPU thread per
-series, the state resident on the device; cpu-gpu-cleanup n-seq). Read that file's banner for why calling
-`glm::min_lbfgs` B times is not the answer; the short version is that it is
-typed on a concrete `GLMWithData`, it evaluates the objective itself from
+L-BFGS: its decisions are core/lbfgs_words.mojo's, which `glm/impl/qn/` reads
+too, and its folds are per series in `arima/host/arima_oracle.mojo` (the host
+column) and `arima/impl/lbfgs_device.mojo` (the same arithmetic, one GPU thread
+per series, the state resident on the device; cpu-gpu-cleanup n-seq). Calling
+`glm::min_lbfgs` B times is not the answer: it is typed on a concrete
+`GLMWithData`, it evaluates the objective itself from
 inside the line search, and its vector work is device reductions sized for
 `n` in the millions where ours is `n <= 20`.
 
@@ -139,41 +139,10 @@ from arima.impl.tsa.arima_common import (
     validate_order,
 )
 from core.identity_trace import IdentityTrace
-from glm.impl.qn.qn_util import LBFGS_LS_BT_ARMIJO, LBFGSParam
+from arima.impl.fit_words import ARIMA_FIT_H, arima_fit_params
+from core.lbfgs_words import LBFGSParam
 from std.math import isfinite
 from tsa.impl.timeSeries.arima_helpers import prepare_data
-
-
-#: DEVIATION 687. `2^-10`; see the banner. Written as the exact decimal of
-#: the binary value, never as `1.0 / 1024.0`, so the literal in the source
-#: is the number the machine uses.
-comptime ARIMA_FIT_H = Float32(0.0009765625)
-
-def arima_fit_params(max_iterations: Int = 1000) -> LBFGSParam:
-    """The L-BFGS settings for an ARIMA fit.
-
-    From cuML's call site (`arima.pyx:927-929`, `batched_lbfgs.py`):
-    `m = 10`, `maxls = 20`, `maxiter = 1000`, no bounds. NOT from it:
-    `epsilon` and `delta`, because scipy's `pgtol = 1e-5` and
-    `factr * eps_mach = 2.2e-13` are both unreachable in Float32; see the
-    module banner. The remaining fields are `LBFGSParam::defaults`
-    (`qn_util.cuh:71-86`) unchanged, `linesearch = ARMIJO` included, which
-    is cuML's own shipped line search."""
-    return LBFGSParam(
-        10,  # m: their scipy `m`
-        Float32(1.0e-3),  # epsilon: the Float32 gradient noise floor. DERIVED
-        10,  # past: their `factr` test, in a form Float32 can meet
-        Float32(1.0e-6),  # delta: ~16x the Float32 resolution of an O(1) f
-        max_iterations,
-        LBFGS_LS_BT_ARMIJO,
-        20,  # max_linesearch: their `maxls`
-        Float32(1.0e-20),
-        Float32(1.0e20),
-        Float32(1.0e-4),  # ftol
-        Float32(0.9),
-        Float32(0.5),
-        Float32(2.1),
-    )
 
 
 # ---------------------------------------------------------------------------

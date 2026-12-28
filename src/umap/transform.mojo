@@ -74,9 +74,7 @@ comptime TR_TPB = 128
 comptime _TR_I32P = MutPointer[Int32, MutAnyOrigin]
 
 
-@always_inline
-def _tr_gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tr_gid
 
 
 @always_inline

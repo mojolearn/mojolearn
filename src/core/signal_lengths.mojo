@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE LENGTHS AND NAMES A SIGNAL FUNCTION DECIDES BEFORE IT READS A SAMPLE, WITH NO IMPORT (lane w917a, 2026-12-25: moved
+"""THE LENGTHS AND NAMES A SIGNAL FUNCTION DECIDES BEFORE IT READS A SAMPLE, WITH NO IMPORT BUT core/gcd.mojo (w917a: moved
 here whole, the statements unchanged, from signal/sig_decide.mojo (the lengths of the filters, the resampling and the
 segments), signal/sig_body.mojo (the extension codes, the lengths of a wavelet transform), signal/wavelets.mojo (the
 wavelets' names, the levels) and signal/signal_schema.mojo (the names of the wavelet modes)). Those modules import the names
@@ -60,14 +60,7 @@ def sig_pad_edge(padtype: Int, has_padlen: Bool, padlen: Int, ntaps: Int, n: Int
 
 # ---------------------------------------------------------------- resampling
 
-def sig_gcd(a: Int, b: Int) -> Int:
-    var x = a
-    var y = b
-    while y != 0:  # driver-loop: Euclid's steps
-        var t = x % y
-        x = y
-        y = t
-    return x
+from core.gcd import gcd_int as sig_gcd  # the one import: itself a leaf without imports
 
 
 def sig_resample_identity(up: Int, down: Int) -> Bool:

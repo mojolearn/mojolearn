@@ -14,7 +14,8 @@ binding returned).
 """
 from std.math import fma, sqrt
 from std.memory import bitcast
-from core.epoch_schedule import fill_epoch_order, splitmix64
+from core.splitmix64 import splitmix64_next
+from core.epoch_schedule import fill_epoch_order
 from checks.numerics import portable_cosf, portable_log64, pinned_mul_f64
 from core.canonical_nan import canonicalize_nan  # lane untangle-front: moved unchanged out of metrics/checks/pinned_sum
 from core.hotpath_impl import HOTPATH_SABOTAGE, HP_F32, HP_F64, HP_I32, HP_I64, _ptr
@@ -324,7 +325,7 @@ def uniform_init_f32(
     var dp = _ptr[DType.float32](dst_addr)
     for i in range(count):
         var s = seed + (off + UInt64(i)) * UInt64(0x9E3779B97F4A7C15)
-        var u = Float64(splitmix64(s) >> 11) * 1.1102230246251565e-16
+        var u = Float64(splitmix64_next(s) >> 11) * 1.1102230246251565e-16
         # lane fix-s1-shared: an explicit fma (Mojo's default fp-mode
         # contracts `lo + (hi - lo) * u` anyway); the device twin
         # (core/hotpath_device.mojo) is the same sf64_fma
@@ -349,8 +350,8 @@ def normal_init_f32(
         # an explicit fma (audit w96a-numerics, contraction census site _nn_graph_layer_member 12/11): the product is a
         # 53-bit integer times 2^-53, exact, so fused or not rounds the same exact difference once (bits unchanged);
         # spelled so it is no compiler's choice
-        var u1 = fma(-Float64(splitmix64(s1) >> 11), Float64(1.1102230246251565e-16), Float64(1.0))
-        var u2 = Float64(splitmix64(s2) >> 11) * 1.1102230246251565e-16
+        var u1 = fma(-Float64(splitmix64_next(s1) >> 11), Float64(1.1102230246251565e-16), Float64(1.0))
+        var u2 = Float64(splitmix64_next(s2) >> 11) * 1.1102230246251565e-16
         var r = sqrt(-2.0 * portable_log64(u1))
         var cz = portable_cosf(Float32(6.283185307179586 * u2))
         # lane fix-s1-shared: an explicit fma, as the device twin's

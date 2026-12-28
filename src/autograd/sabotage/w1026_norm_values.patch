@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg.mojo b/autograd/function_rules_linalg.mojo
+--- a/autograd/function_rules_linalg.mojo
++++ b/autograd/function_rules_linalg.mojo
+@@ -1055,3 +1055,3 @@
+         var tied = _near(r.backward, r.backward.reshape(gap, rule_extents(lead, 1, count)), parts[1], max(rows, columns))
+-        var shares = r.backward.div(tied, r.backward.sum(tied, [r.backward.rank(tied) - 1]))
++        var shares = tied  # SABOTAGE w1026-norm-values (lane w1026): each singular value that ties for the norm takes the whole slope
+         product = rule_weighted_product(r.backward, u, shares, vh)

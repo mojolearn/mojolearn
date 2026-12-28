@@ -29,6 +29,7 @@ code raised; `tr_raise` turns a code into that message.
 """
 from std.memory import bitcast
 
+from core.splitmix64 import splitmix64
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 from core.soft_f64 import (
@@ -131,15 +132,6 @@ def tr_alpha(epoch: Int, epochs: Int, learning_rate: Float32) -> Float32:
 @always_inline
 def tr_finite(v: Float32) -> Bool:
     return (bitcast[DType.uint32](v) & UInt32(0x7F800000)) != UInt32(0x7F800000)
-
-
-@always_inline
-def tr_splitmix64(value: UInt64) -> UInt64:
-    """`umap/optimizer.mojo::_splitmix64`, restated (integer only)."""
-    var z = value + TR_GOLDEN
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
 
 
 @always_inline
@@ -260,7 +252,7 @@ def tr_row_refine_prep(
     var key = TR_GOLDEN
     for j in range(k):
         maximum = max(maximum, wp[unsafe_offset=base + j])
-        key = tr_splitmix64(key ^ UInt64(ip[unsafe_offset=base + j]))
+        key = splitmix64(key ^ UInt64(ip[unsafe_offset=base + j]))
     if not tr_finite(maximum) or not (maximum > Float32(0.0)):
         return TR_NO_MEMBERSHIP
     var mx = sf64_from_f32(maximum)
@@ -299,7 +291,7 @@ def tr_row_refine_epoch(
                 var counter = seed ^ (UInt64(draw_epoch) * UInt64(0xD1B54A32D192ED03)) ^ (
                     edge_key * UInt64(0x94D049BB133111EB)
                 ) ^ UInt64(slot - 1)
-                other = Int(tr_splitmix64(counter) % UInt64(n_train))
+                other = Int(splitmix64(counter) % UInt64(n_train))
             var distance = Float32(0.0)
             for c in range(comps):
                 distance = l2_unexp_core(distance, rp[unsafe_offset=row * comps + c], ep[unsafe_offset=other * comps + c])  # the one distance body

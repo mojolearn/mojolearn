@@ -14,15 +14,7 @@ from x_decomp.kpca_native_api import KPCAEigenRequest, KPCANativeKernels, KPCA_C
 from x_decomp.kpca_native_api import KPCASolverRequest, KPCA_SOLVER_ARPACK, KPCA_SOLVER_RANDOMIZED
 
 
-def _pointer(address: Int) raises -> F32Ptr:
-    if address == 0:
-        raise Error("x_decomp: null float32 buffer address")
-    return F32Ptr(unsafe_from_address=address)
-
-
-def _dimension(value: Int) raises:
-    if value < 0 or value > 2147483647:
-        raise Error("x_decomp: dimension out of range")
+from x_decomp.request_floats import xd_dimension as _dimension, xd_f32 as _pointer
 
 
 struct KPCAEigenKernels[E: Exec, D: RDev, RES: Bool, X: DecompDev](KPCANativeKernels):
