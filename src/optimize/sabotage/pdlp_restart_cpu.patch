@@ -9,7 +9,7 @@ diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
  from optimize.linalg_body import opt_abs, opt_sqrt, opt_max, opt_min, opt_clamp
  from optimize.simplex_body import VF, VI, lp_chunks, lp_width
  from optimize.words import (
-@@ -1057,6 +1058,9 @@
+@@ -1058,6 +1059,9 @@
          else:
              # L3: the candidate
              var use_avg = avg.kkt < cur.kkt

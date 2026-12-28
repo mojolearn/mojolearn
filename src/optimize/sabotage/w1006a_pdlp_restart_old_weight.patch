@@ -1,7 +1,7 @@
 diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
 --- a/optimize/lp_body.mojo
 +++ b/optimize/lp_body.mojo
-@@ -1104,7 +1104,7 @@
+@@ -1105,7 +1105,7 @@
          ws[L.st + PS_SPEC] = ws[L.st + PS_CUR]
          # L4 measures the new run by its own weight: the point it starts from is measured again with it, from the check's
          # sums (PD_DISTANCE wrote only the first of each chunk's, which the KKT error does not read)

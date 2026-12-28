@@ -1,7 +1,7 @@
 diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
 --- a/optimize/lp_body.mojo
 +++ b/optimize/lp_body.mojo
-@@ -907,7 +907,7 @@
+@@ -906,7 +906,7 @@
          var gj = _nd_add(ws[L.c + t], _pd_col[SPREAD](L, ws, t, L.y + cur * m, part))
          var old = ws[L.x + cur * n + t]
          var xn = opt_clamp(_nd_sub(old, _nd_mul(tau, gj)), ws[L.lo + t], ws[L.hi + t])

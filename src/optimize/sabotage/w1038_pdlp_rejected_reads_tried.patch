@@ -1,7 +1,7 @@
 diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
 --- a/optimize/lp_body.mojo
 +++ b/optimize/lp_body.mojo
-@@ -903,7 +903,7 @@
+@@ -902,7 +902,7 @@
              tau = ws[L.st + PS_TAU]
              eta = ws[L.st + PS_ETA]
          var other = 1 - cur

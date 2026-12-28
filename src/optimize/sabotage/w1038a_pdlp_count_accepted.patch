@@ -1,0 +1,12 @@
+diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
+--- a/optimize/lp_body.mojo
++++ b/optimize/lp_body.mojo
+@@ -542,7 +542,7 @@
+     """R2: the rule's two factors for the step just tried, number t = PS_ITERS (counted already): 1 - (t + 1)^-0.3
+     and 1 + (t + 1)^-0.6, the second from the square of the first's power. Called once a step tried, by the cell
+     that counts it, accepted or not."""
+-    var count = _nd_add(ws[L.st + PS_ITERS], Float32(1))
++    var count = _nd_add(ws[L.st + PS_ACCEPTED], Float32(2))  # SABOTAGE (w1038a-pdlp-count-accepted): the count is of the accepted steps, a rejected one does not advance it
+     var power = ftz(identical_exp(_nd_mul(PD_STEP_REDUCTION, identical_log(count))))
+     ws[L.st + PS_SHRINK] = _nd_sub(Float32(1), power)
+     ws[L.st + PS_GROW] = _nd_add(Float32(1), _nd_mul(power, power))
