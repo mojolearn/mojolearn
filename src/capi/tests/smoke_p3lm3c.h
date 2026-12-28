@@ -141,7 +141,7 @@ static void smoke_p3lm3c(void) {
                     OK(p3lm3_callv(resumed[0], resumed[1], 0, 1, rk, rkinds, rint, NULL, 0, NULL, NULL, NULL, NULL,
                                    NULL, &result));
                     if (result) {
-                        int64_t n = p3lm3_i32(result, "ids", piece, 4);
+                        int64_t n = p3lm3_i32(result, "value", piece, 4);
                         CHECK(n == 2 && piece[0] == generated[5] && piece[1] == generated[6],
                               "resume_generation (the Python form): the next read differs from generate");
                         OK(mojolearn_result_free(result));
@@ -275,7 +275,7 @@ static void smoke_p3lm3c(void) {
                 OK(p3lm3_callv(made[0], made[1], 0, 1, rk, rkinds, rint, NULL, 0, NULL, NULL, NULL, NULL, NULL,
                                &result));
                 if (result) {
-                    int64_t n = p3lm3_i32(result, "ids", piece, 4);
+                    int64_t n = p3lm3_i32(result, "value", piece, 4);
                     CHECK(n == 2 && piece[0] == sampled[3 + 2 * r] && piece[1] == sampled[4 + 2 * r],
                           "routes: sampled read(2) #%d differs from the sampled generate", r);
                     OK(mojolearn_result_free(result));
@@ -342,7 +342,7 @@ static void smoke_p3lm3c(void) {
             int32_t piece[4];
             OK(p3lm3_callv(made[0], made[1], 0, 1, rk, rkinds, rint, NULL, 0, NULL, NULL, NULL, NULL, NULL, &result));
             if (result) {
-                CHECK(p3lm3_i32(result, "ids", piece, 4) == 2 && piece[0] == generated[3] && piece[1] == generated[4],
+                CHECK(p3lm3_i32(result, "value", piece, 4) == 2 && piece[0] == generated[3] && piece[1] == generated[4],
                       "a stream of a freed model: its read differs from generate");
                 OK(mojolearn_result_free(result));
             }

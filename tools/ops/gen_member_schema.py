@@ -10522,6 +10522,20 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
                                "lane's state or a make (no arrays, values, as or digest); on the lane's state a "
                                "param may be the name of an estimator its refs list")
                 ran_on.append(cls)
+            elif isinstance(c.get("method"), str) and c["method"].startswith(VERIFY_ATTRIBUTE_CALL):
+                # lane w1035: a fitted attribute read among the calls (core/verify_run.mojo `_run_lane_call`): the state as
+                # it stands there, on the lane's state, a make or a state a make call made; an attribute of numbers, for
+                # no other form has one field
+                of = made_by_call.get(on) if isinstance(on, str) else cls
+                if of is not None and isinstance(of.get("constructs"), str):
+                    of = (by_class or {}).get(of["constructs"], of)
+                plain = {a.get("name") for a in (of or {}).get("attributes", []) if isinstance(a, dict)
+                         and a.get("dtype") != "text" and not any(a.get(x) for x in ("state", "container", "list"))}
+                if set(c) - {"on", "method", "as", "digest", "expect", "note"} \
+                        or c["method"][len(VERIFY_ATTRIBUTE_CALL):] not in plain or first:
+                    problem(w, "%r reads an attribute of numbers of the class it runs on (the lane's state, a make or a "
+                               "state a make call made): no values, arrays, keywords or refusal" % c["method"])
+                ran_on.append(of)
             elif isinstance(on, str) and on in made_by_call:
                 # lane verify-in-core round 3: a call on the state a MAKE call made runs that class's method
                 mc = made_by_call[on]
@@ -10862,18 +10876,31 @@ def _listening_peer_ok(pr, cv):
     """Lane w1031: whether peer `pr` may listen beside the calls of verify form `cv` (core/verify_run.mojo
     `_calls_beside_listener`): a one-worker, one-shard Coordinator on a port the system chooses, whose two timeouts are
     stated and at most LISTENING_PEER_SECONDS, and calls that name that port in a join and then leave the group (a
-    served leave has read the Coordinator's "done", so the peer has ended when the calls have)."""
+    served leave has read the Coordinator's "done", so the peer has ended when the calls have). Lane w1035: or make a
+    Worker of that port and then run it: a Worker's run returns at that "done". Audit w1035a: before that make, one other
+    trainer's shard_gradient and apply_gradient, a Worker's two device calls: the runner makes the calls before it once
+    before the Coordinator waits, so its timeouts bound the group and not a GPU's first compile of those kernels."""
     given = pr.get("construct") if isinstance(pr.get("construct"), dict) else {}
     calls = [c for c in cv.get("calls") or [] if isinstance(c, dict)] if isinstance(cv.get("calls"), list) else []
     joins = [k for k, c in enumerate(calls) if any(
         isinstance(v, dict) and v.get("kind") == "str" and VERIFY_PORT_MARK in str(v.get("text"))
         for v in (c.get("values") if isinstance(c.get("values"), list) else []))]
+    last = calls[joins[-1]] if joins else {}
+    ends = {("leave", None)} if last.get("make") != "Worker" else {("run", last.get("as", ""))}
+    if last.get("make") == "Worker":
+        of_worker = {v.get("ref") for v in last["values"] if isinstance(v, dict)}
+        warm = [{c.get("on") for c in calls[:joins[0]] if c.get("method") == m and _is_int(c.get("on")) and "refusal" not in c
+                 and "make:%d" % c["on"] not in of_worker} for m in ("shard_gradient", "apply_gradient")]
+        if calls[joins[0]].get("make") != "Worker" or not warm[0] & warm[1]:
+            return False
     return (pr["listens"] is True and pr.get("estimator") == "Coordinator" and pr.get("method") == "run"
             and "calls_first" not in cv
             and (given.get("port"), given.get("workers"), given.get("logical_shards"), given.get("host"))
             == (0, 1, 1, "127.0.0.1")
             and all(_is_num(given.get(t)) and 0 < given[t] <= LISTENING_PEER_SECONDS for t in ("timeout", "accept_timeout"))
-            and bool(joins) and any(c.get("method") == "leave" and "refusal" not in c for c in calls[joins[-1] + 1:]))
+            and bool(joins) and any("refusal" not in c and ((c.get("method"), None) in ends
+                                                            or (c.get("method"), c.get("on")) in ends)
+                                    for c in calls[joins[-1] + 1:]))
 
 
 def _fit_method_of(e):
@@ -11151,8 +11178,10 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                            "method run, construct {port: 0, workers: 1, logical_shards: 1 (the fold of more takes the "
                            "device lock the joined call holds), host: \"127.0.0.1\", timeout and accept_timeout: at most "
                            "%d seconds each, steps, ...}, a call's text value holds \"%s\", the port it bound, and a "
-                           "\"leave\" that is served follows the last such call" % (LISTENING_PEER_SECONDS,
-                                                                                  VERIFY_PORT_MARK))
+                           "\"leave\" that is served follows the last such call (or, when that call makes a Worker, "
+                           "the Worker's \"run\", and before it, on one make that is not its trainer, a "
+                           "\"shard_gradient\" and an \"apply_gradient\", which compile its kernels before the peer waits)"
+                           % (LISTENING_PEER_SECONDS, VERIFY_PORT_MARK))
             elif pr.get("method") not in {m.get("name") for m in pt.get("methods", []) if isinstance(m, dict)
                                           and not m.get("c_pending")}:
                 problem(w, "method %r is no served method of %s" % (pr.get("method"), pt.get("name")))
@@ -11740,6 +11769,22 @@ def lane_expect_oracles(ex):
                 return None
             out.append(dict(one[0], column=o["column"]))
             continue
+        import verify_files  # (tools/ops: a sibling, read here only)
+        if verify_files.is_file_or_digest(o):
+            # lane w1035: a file the test wrote, an output that is its SHA-256, a digest of stated bytes
+            held = verify_files.read_file_or_digest(o)
+            if held is None:
+                return None
+            out.append(held)
+            continue
+        if isinstance(o, dict) and "relation" in o:
+            # lane w1035: a relation the answer must hold where its values are drawn (tools/ops/verify_relations.py)
+            import verify_relations  # (tools/ops: a sibling, read here only)
+            held = verify_relations.read_relation(o)
+            if held is None or o.get("name", "").startswith("@"):
+                return None
+            out.append(held)
+            continue
         if not isinstance(o, dict) or set(o) - {"values", "atol", "name", "text", "shape", "contains", "absent"}:
             return None
         if "name" in o and not (isinstance(o["name"], str) and o["name"] and not o["name"].startswith("@")):
@@ -11783,6 +11828,20 @@ def lane_expect_oracles(ex):
             oracle["name"] = o["name"]
         out.append(oracle)
     return out
+
+
+def _stated_note(x):
+    """Lane w1035: where the values an estimator verify test states come from: its "expect_source" and every note of it
+    (the words check_verify_test_words.py reads its derivation in), for a test that states an answer (its "expect", its
+    "expect_attributes" or a call's "expect"), else "". The record carries it as "note", as a function test's carries
+    "expect_source": tools/ops/gen_verify_table.py `lane_expectations` and tools/ops/verify_method_coverage.py read it.
+    Nothing of it reaches a table the library is built from."""
+    import check_verify_test_words as words  # (tools/ops: a sibling, read here only)
+    calls = x.get("calls") if isinstance(x.get("calls"), list) else []
+    if not (x.get("expect") or x.get("expect_attributes") or any(isinstance(c, dict) and c.get("expect") for c in calls)):
+        return ""
+    source = x.get("expect_source")
+    return " ".join(([source] if isinstance(source, str) and source else []) + list(words._notes(x)))
 
 
 def check_verify_lanes(estimators, functions=()):
@@ -12004,8 +12063,9 @@ def check_verify_lanes(estimators, functions=()):
                 problem(w, "expect is {\"values\": [one or more numbers, or \"nan\" / \"inf\" / \"-inf\"], \"atol\": a "
                            "number >= 0, \"name\": optional, a RESULT field of the digested call stated whole}, or "
                            "{\"name\", \"text\": a TEXT field's exact text}, or {\"name\", \"contains\": a TEXT field's "
-                           "values, a newline after each}, a named one with an optional \"column\" (cpu, gpu, metal or "
-                           "not_metal), or a nonempty list of them")
+                           "values, a newline after each}, or a \"relation\" of tools/ops/verify_relations.py, or a file's "
+                           "or a digest's statement of tools/ops/verify_files.py, a named one "
+                           "with an optional \"column\" (cpu, gpu, metal or not_metal), or a nonempty list of them")
                 continue
             # (2026-12-15) an oracle is a value from outside the library for the call the row states, so the row
             # states its whole construction: a value of the estimator's conformance_construct the row leaves out is
@@ -12028,6 +12088,9 @@ def check_verify_lanes(estimators, functions=()):
             if judged is None:
                 continue
             extra["expect_attributes"] = judged
+        note = _stated_note(x)
+        if note:
+            extra["note"] = note
         cv = {key: value for key, value in x.items() if key in VERIFY_KEYS}
         pseudo.append({"name": name, "_file": path.name, "conformance_verify": cv})
         extras.append(extra)
