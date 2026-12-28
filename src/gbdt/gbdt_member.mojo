@@ -214,6 +214,11 @@ from gbdt.trees_gbdt_metadata import (
     gbdt_text_scaled,
 )
 from gbdt.options.stage_options import GBDT_NO_SPLIT_GAIN, GbdtStageOptions, stage_options_text
+# (lane w1072) THE START: init=<an estimator>
+from core.member_held_block import MEMBER_BLOCK_HELD
+from core.nested_start import nested_start_drop, nested_start_fit, nested_start_hold
+from gbdt.gbdt_sk_words import GBDT_SK_W_INIT as _SK_W_INIT
+from gbdt.gbdt_start import GbdtStartHeld, GbdtStartScores, gbdt_start_link, gbdt_start_scores
 from ensemble.forest_member_flags import fm_saved_words
 from ensemble.forest_config_run import forest_features_count, FOREST_FEATURES_SQRT, FOREST_FEATURES_LOG2
 from core.member_families import MEMBER_FAMILY_GBDT
@@ -256,7 +261,9 @@ from std.atomic import Atomic, Ordering
 # longer grows): an image built before must not meet this one's states; name and version moved together, once
 # (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED). A saved state of the earlier form is refused in words
 # at its import (`_import`). (lane w1068, the same release) the slot's two configs gained `eval_metric`.
-comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV15"
+# V16, version 16 (lane w1072, 2026-12-28): the slot gained `start`, and `sk` its last word (gbdt/gbdt_sk_words.mojo
+# GBDT_SK_W_INIT); name and version moved together (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED).
+comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV16"
 comptime _ESTIMATOR = "GradientBoosting"
 #: the member kinds (the classes' `_mojolearn_member` words)
 comptime _KIND_CLASSIFIER = 0
@@ -488,8 +495,14 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
     #: (lane w707b) the starting scores of output columns 1, 2, ... of a MultiClass model that starts at its classes'
     #: shares (`bias` is column 0's); empty for every other model. Read from the text, which holds them
     var bias_rest: List[Float64]
+    #: THE START (lane w1072): the fitted copy of init=<an estimator> this fit started from, a state of the state table
+    #: this one holds (core/nested_start.mojo; 0: None or 'zero'). Its predictions of a row are where that row's raw
+    #: score starts, at the fit and at every predict (gbdt/gbdt_start.mojo), and `bias` is 0. Nothing writes it after its
+    #: fit, so the copies of one fitted booster hold the same one (MEMBER_BLOCK_HELD)
+    var start: Int
 
     def __init__(out self):
+        self.start = 0
         self.bias_rest = List[Float64]()
         self.kind = _KIND_BOOSTER
         self.config = GbdtConfig()
@@ -553,7 +566,7 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
 # GbdtMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
 # FREE's `_clear` still runs first, then the state's lists are freed after the store's unlock).
-comptime _STORE = MemberStore[GbdtMemberSlot, _STORE_NAME, 15, "Gbdt", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[GbdtMemberSlot, _STORE_NAME, 16, "Gbdt", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[GbdtMemberSlot, MutUntrackedOrigin]
 
 
@@ -573,6 +586,9 @@ def _clear[I: GbdtMemberImage](slot: _SlotPtr):
     """The fitted state dropped; a resident model back to its image
     (non-raising)."""
     _release_resident[I](slot)
+    var start = slot[].start
+    slot[].start = 0
+    nested_start_drop(start)  # (0: nothing)
     slot[].fitted = False
     slot[].class_trees = False
     slot[].bias_rest = List[Float64]()
@@ -2766,6 +2782,27 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
             else:
                 stage.kept_test = Int(warm.test.unsafe_ptr())
                 stage.kept_tests = len(warm.test)
+    # THE START (lane w1072): init=<an estimator>, a copy of it fitted on this fit's rows (after an early-stopping split,
+    # as scikit-learn's `fit`), a warm fit's the kept one; its predictions of the training and the held-out rows are the
+    # scores the stages start from. Two compares for any other fit
+    var held = GbdtStartHeld(0)
+    var start = slot[].start if warm.stages > 0 else 0
+    var given = _init_given(slot)
+    if given != 0 and warm.stages == 0:
+        held.fitted = nested_start_fit(given, call[].x.data, call[].y.data, w_addr if n_weights > 0 else 0, rows, cols,
+                                       call[].classes if kind == _KIND_CLASSIFIER else 0)
+        start = held.fitted
+    var row_scores = GbdtStartScores()
+    var held_out_scores = GbdtStartScores()
+    if start != 0:
+        var device = _start_device(call)
+        var link = gbdt_start_link(config.loss) if kind == _KIND_CLASSIFIER else 0
+        row_scores = gbdt_start_scores(call[].route, entry, start, call[].x, link, call[].classes, device, call[].crossed)
+        stage.start = row_scores.word
+        if n_eval > 0:
+            held_out_scores = gbdt_start_scores(call[].route, entry, start, call[].eval_x, link, call[].classes, device,
+                                                call[].crossed)
+            stage.start_held = held_out_scores.word
     if slot[].early_on and slot[].sk[_SK_W_SCORING] != 0.0:
         # (lane w1068) early_on: a scikit-learn class's fit, so it has its words
         _sk_scorer(slot, call, w_addr if n_weights > 0 else 0, train_decides, stage)
@@ -2788,6 +2825,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     var args = GbdtFitArgs(x_addr, y_addr, w_addr, Int(flags.unsafe_ptr()), ex_addr, ey_addr,
                            fit_ints^, fit_floats^, fit_bad^, fit_strs^)
     var outcome = xg_fit(entry, row_major, args)
+    _ = held_out_scores.word  # the starting scores the fit read through their addresses
     var scored = n_eval > 0
     if _sk_family(slot) == _SK_HGB:
         # (audit w707a) scikit-learn's two score lists of the HistGradientBoosting pair grow only in a fit that stops
@@ -2832,7 +2870,10 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
         dim = parsed.metadata["dim"]
     else:
         dim = xg_model_dim(entry, outcome.text)
+    if warm.stages > 0:
+        slot[].start = 0  # the kept estimator stays held through the clear, and goes back below
     _clear[I](slot)
+    slot[].start = held.take() if warm.stages == 0 else start
     swap(slot[].cat_map, fitted_map)
     slot[].max_features = sk_features  # `max_features_` (lane w520-s4; 0 for the booster)
     slot[].early_on = slot[].config.od.byte_length() > 0 and sk_features > 0  # `do_early_stopping_` (lane w520-s4a)
@@ -2866,7 +2907,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     if _sk_family(slot) == _SK_GB and config.bootstrap == "Bernoulli" and config.subsample < 1.0:
         # (lane w520-s4a) oob_improvement_ / oob_scores_ / oob_score_: the fitted model's staged raw predictions over
         # this fit's rows, then the curve over each stage's subsample regenerated from the fit's seed (`_sk_oob`)
-        _sk_oob(slot, call, y_addr, w_addr if n_weights > 0 else 0)
+        _sk_oob(slot, call, y_addr, w_addr if n_weights > 0 else 0, row_scores)
         if warm.stages > 0 and len(warm.oob) == warm.stages + 1:
             # the kept stages' values stand as their own fit computed them (scikit-learn extends the two arrays); a
             # state carried without its curve (set_params) takes them from this fit's rows. The first new stages, when
@@ -2879,7 +2920,31 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
             for i in range(len(warm.oob)):  # small-loop(the kept stages, once per warm fit)
                 slot[].oob[i] = warm.oob[i]
     _ = len(codes)  # the classifier's float32 codes, read by the curve through `y_addr`
+    _ = row_scores.word  # the training rows' starting scores, read by the fit and the curve through their address
     _ = len(warm.oob)
+
+
+def _init_given(slot: _SlotPtr) -> Int:
+    """The caller's estimator `init` names (the state's handle), 0 for None, 'zero' and the classes that have none."""
+    return Int(bitcast[DType.int64](slot[].sk[_SK_W_INIT])) if len(slot[].sk) == _SK_WORDS else 0
+
+
+def _start_device(call: _CallPtr) -> Bool:
+    """Whether the starting scores lie in a hand-off slot: an image whose predict and trainer read one, with the store
+    (`_handoff_device`'s rule). One capability call, once per fit or prediction of a model with a starting estimator."""
+    try:
+        if (xg_caps(entry_ref_gil_free(call[].route.entry)) & XG_CAP_SLOT_X) == 0:
+            return False
+    except:
+        return False
+    return member_fold_store_ready(call)
+
+
+def _start_scores(slot: _SlotPtr, call: _CallPtr) raises -> GbdtStartScores:
+    """The starting scores of the caller's rows, for one prediction of a model that starts from an estimator."""
+    var link = gbdt_start_link(slot[].config.loss) if slot[].kind == _KIND_CLASSIFIER else 0
+    return gbdt_start_scores(call[].route, entry_ref_gil_free(call[].route.entry), slot[].start, call[].x, link,
+                             _classifier_classes(slot), _start_device(call), call[].crossed)
 
 
 def _warm_join(mut warm: _WarmPlan, mut outcome: GbdtFitOutcome, has_test: Bool) raises:
@@ -3080,11 +3145,22 @@ def _resident(slot: _SlotPtr, entry: EntryRef) raises -> Int:
 
 
 def _apply(slot: _SlotPtr, call: _CallPtr, mode: Int, dst: Int) raises -> Int:
+    """One predict in `mode` into `dst` (`_apply_from`); the rows of a model that starts from an estimator start at that
+    estimator's scores (lane w1072). One compare a call for any other model."""
+    if slot[].start == 0:
+        return _apply_from(slot, call, mode, dst, 0)
+    var scores = _start_scores(slot, call)
+    var width = _apply_from(slot, call, mode, dst, scores.word)
+    _ = scores.word  # read through its address above
+    return width
+
+
+def _apply_from(slot: _SlotPtr, call: _CallPtr, mode: Int, dst: Int, start: Int) raises -> Int:
     """One predict in `mode` into `dst`: the resident model (row-major X as
     it is), else the per-call parse of a column-major copy. A model fitted
     with cat_features reads the column-major copy with the fitted map's
     codes over its categorical columns (the door's `_fitted_x`), on either
-    route. The width per row written."""
+    route. `start`: the rows' own starting scores, 0 none. The width per row written."""
     var entry = entry_ref_gil_free(call[].route.entry)
     var rows = call[].x.rows
     var handle = _resident(slot, entry)
@@ -3093,7 +3169,7 @@ def _apply(slot: _SlotPtr, call: _CallPtr, mode: Int, dst: Int) raises -> Int:
         # (the capability word says no such thing of an image without a resident model: `_fold_caps`)
         raise Error("TypeError: this Gbdt member's image leaves no prediction in a slot")
     if handle >= 0 and not coded:
-        return xg_resident_predict(entry, handle, call[].x.data, rows, dst, mode, True)
+        return xg_resident_predict(entry, handle, call[].x.data, rows, dst, mode, True, start)
     var cm = _column_major(call[].x.data, rows, call[].x.cols)
     if coded:
         _category_apply(slot, Int(cm.unsafe_ptr()), rows, call[].cat_keys)
@@ -3101,21 +3177,22 @@ def _apply(slot: _SlotPtr, call: _CallPtr, mode: Int, dst: Int) raises -> Int:
             var wrote = xg_resident_predict(entry, handle, Int(cm.unsafe_ptr()), rows, dst, mode, False)
             _ = len(cm)
             return wrote
-    var width = _apply_text(slot, entry, mode, Int(cm.unsafe_ptr()), rows, dst)
+    var width = _apply_text(slot, entry, mode, Int(cm.unsafe_ptr()), rows, dst, start)
     _ = len(cm)
     return width
 
 
-def _apply_text(slot: _SlotPtr, entry: EntryRef, mode: Int, cm: Int, rows: Int, dst: Int) raises -> Int:
-    """The per-call parse of the model text over the column-major X at `cm`; the width per row written."""
+def _apply_text(slot: _SlotPtr, entry: EntryRef, mode: Int, cm: Int, rows: Int, dst: Int, start: Int) raises -> Int:
+    """The per-call parse of the model text over the column-major X at `cm`; the width per row written. `start`:
+    `_apply_from`'s (the multi-dimensional predict takes it, a one-column model's raw scores included)."""
     var text = _text_address(slot)
     var nbytes = _text_bytes(slot)
-    if mode == _PREDICT_RAW and slot[].dim == 1:
+    if mode == _PREDICT_RAW and slot[].dim == 1 and start == 0:
         var wrote = xg_predict(entry, text, nbytes, cm, rows, dst)
         if wrote != rows:
             raise Error("RuntimeError: mojolearn: predict wrote " + String(wrote) + " of " + String(rows) + " rows")
         return 1
-    return xg_predict_multi(entry, text, nbytes, cm, rows, dst, mode)
+    return xg_predict_multi(entry, text, nbytes, cm, rows, dst, mode, start)
 
 
 def _binary_margins(slot: _SlotPtr, call: _CallPtr, probabilities: Bool, dst: Int) raises -> Int:
@@ -3422,13 +3499,26 @@ def _captured(slot: _SlotPtr, call: _CallPtr, link: Int, capture: Int, stages: I
         # (lane w1067: predict_proba of three classes or more comes here; `_apply`'s words) the per-call parse writes
         # host words only
         raise Error("TypeError: this Gbdt member's image leaves no prediction in a slot")
+    if slot[].start == 0:
+        return _captured_from(slot, call, link, capture, stages, dst, 0)
+    var scores = _start_scores(slot, call)
+    var width = _captured_from(slot, call, link, capture, stages, dst, scores.word)
+    _ = scores.word  # read through its address above
+    return width
+
+
+def _captured_from(slot: _SlotPtr, call: _CallPtr, link: Int, capture: Int, stages: Int, dst: Int,
+                   start: Int) raises -> Int:
+    """`_captured` by the per-call parse of the model text; `start`: the rows' own starting scores, 0 none."""
+    var entry = entry_ref_gil_free(call[].route.entry)
     var rows = call[].x.rows
     var cm = _column_major(call[].x.data, rows, call[].x.cols)
     if len(slot[].cat_map) > 0:
         _category_apply(slot, Int(cm.unsafe_ptr()), rows, call[].cat_keys)
     var kind = _CAPTURE_CLASS_STAGES if capture == _CAPTURE_STAGED and slot[].class_trees else capture
     var mode = link + (kind << 4) + (stages << 8)
-    var width = xg_predict_multi(entry, _text_address(slot), _text_bytes(slot), Int(cm.unsafe_ptr()), rows, dst, mode)
+    var width = xg_predict_multi(entry, _text_address(slot), _text_bytes(slot), Int(cm.unsafe_ptr()), rows, dst, mode,
+                                 start)
     _ = len(cm)  # read through its address above
     return width
 
@@ -3587,6 +3677,9 @@ def _sk_tree_export(slot: _SlotPtr, call: _CallPtr, base: Int, block: Int) raise
     if _sk_family(slot) != _SK_GB:
         raise Error("AttributeError: '" + _sk_name(slot) + "' object has no attribute '"
             + (String("init_") if init else String("estimators_")) + "'")
+    if init and slot[].start != 0:
+        # (lane w1072) no one-leaf tree: whoever reads the attribute asks MEMBER_BLOCK_HELD first (core/nested_start.mojo)
+        raise Error("AttributeError: '" + _sk_name(slot) + "' object's init_ is the fitted init estimator, not a tree")
     _sk_trees(slot)
     var trees = len(slot[].tree_offsets) - 1
     var k_cols = _sk_columns(slot)
@@ -3742,19 +3835,41 @@ def _sk_start(slot: _SlotPtr, column: Int) -> Float64:
     return slot[].bias_rest[column - 1] if column <= len(slot[].bias_rest) else 0.0
 
 
-def _sk_oob(slot: _SlotPtr, call: _CallPtr, y: Int, w: Int) raises:
+def _oob_starts(scores: List[Float32], rows: Int, dim: Int, mut staged: List[Float32], first: Int):
+    """(lane w1072) Each row's own starting scores behind the stages' in the out-of-bag curve's block: `scores`, a plane
+    of `rows` an output column, row by row at `first`; the rows split over the host workers. Of a fit with subsample < 1
+    that starts from an estimator only."""
+    var tasks = host_predict_task_count_work(rows, rows * dim)
+    var chunk = host_predict_chunk(rows, tasks)
+    var src = Pointer(to=scores)
+    var dst = Pointer(to=staged)
+
+    def task(unit: Int) {imm src, imm dst, imm rows, imm dim, imm first, imm chunk}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
+            for d in range(dim):  # small-loop(the output columns)
+                dst[][first + r * dim + d] = src[][d * rows + r]
+
+    host_parallelize(task, tasks)
+
+
+def _sk_oob(slot: _SlotPtr, call: _CallPtr, y: Int, w: Int, scores: GbdtStartScores) raises:
     """The out-of-bag curve of a GradientBoosting fit with subsample < 1, once at its end: the staged raw predictions
     over the fit's own rows (`_captured`), then XG_GB_OOB, both on the route's gbdt entry (gbdt/gb_oob_body.mojo: each
     stage's subsample regenerated from the fit's seed by the fit's own draw, the rows it left out scored in
-    scikit-learn's units). Paid only by a fit that sets subsample < 1."""
+    scikit-learn's units). Paid only by a fit that sets subsample < 1. `scores`: the rows' own starting scores of a fit
+    that starts from an estimator (lane w1072), whose initial loss each row's own score gives; no block otherwise."""
     var entry = entry_ref_gil_free(call[].route.entry)
     var rows = call[].x.rows
     var stages = max(_sk_tree_count(slot), 1)
     var dim = slot[].dim
-    var staged = List[Float32](length=(rows * stages + 1) * dim, fill=0.0)
-    _ = _captured(slot, call, 0, _CAPTURE_STAGED, stages, Int(staged.unsafe_ptr()))
-    for d in range(dim):  # small-loop(the output columns): the initial prediction behind the stages'
-        staged[rows * stages * dim + d] = Float32(_sk_start(slot, d))
+    var started = scores.word != 0
+    var staged = List[Float32](length=(rows * stages + (rows if started else 1)) * dim, fill=0.0)
+    _ = _captured_from(slot, call, 0, _CAPTURE_STAGED, stages, Int(staged.unsafe_ptr()), scores.word)
+    if started:
+        _oob_starts(scores.home(call[].route), rows, dim, staged, rows * stages * dim)
+    else:
+        for d in range(dim):  # small-loop(the output columns): the initial prediction behind the stages'
+            staged[rows * stages * dim + d] = Float32(_sk_start(slot, d))
     var loss = slot[].config.loss
     var code = 0  # gbdt/gb_oob_body.mojo GB_OOB_SQUARED
     if loss == "MAE":
@@ -3774,7 +3889,8 @@ def _sk_oob(slot: _SlotPtr, call: _CallPtr, y: Int, w: Int) raises:
         alpha = slot[].sk[_SK_W_HUBER]
     var curve = List[Float64](length=stages + 1, fill=0.0)
     var words: List[Int] = [rows, stages, dim, slot[].config.random_state, code,
-        Int(bitcast[DType.uint32](Float32(slot[].config.subsample))), Int(bitcast[DType.int64](alpha))]
+        Int(bitcast[DType.uint32](Float32(slot[].config.subsample))), Int(bitcast[DType.int64](alpha)),
+        1 if started else 0]
     _ = xg_gb_oob(entry, Int(staged.unsafe_ptr()), y, w, Int(curve.unsafe_ptr()), words)
     slot[].oob = curve^
     _ = len(staged)  # read by the curve through its address
@@ -4038,14 +4154,21 @@ def _proba(slot: _SlotPtr, call: _CallPtr) raises:
 def _walk_count(slot: _SlotPtr) -> Int:
     """The blocks of the walk by index: the six every state has, then one for each word of a scikit-learn class's fit
     that this fit set (they were read by name only: a HistGradientBoosting model loaded from its file, or either pair
-    after set_params, answered do_early_stopping_ False and had no max_features_ or out-of-bag curve)."""
+    after set_params, answered do_early_stopping_ False and had no max_features_ or out-of-bag curve). A model that
+    starts from an estimator (lane w1072) has that held state before them all: a load hands it over before the last
+    block."""
     return (_BLOCKS + (1 if slot[].early_on else 0) + (1 if slot[].max_features > 0 else 0)
-            + (1 if len(slot[].oob) > 1 else 0))
+            + (1 if len(slot[].oob) > 1 else 0) + (1 if slot[].start != 0 else 0))
 
 
-def _block_of(slot: _SlotPtr, index: Int) raises -> Int:
-    if index < 0 or index >= _walk_count(slot):
+def _block_of(slot: _SlotPtr, place: Int) raises -> Int:
+    if place < 0 or place >= _walk_count(slot):
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this Gbdt member has " + String(_walk_count(slot)) + " fitted blocks")
+    var index = place
+    if slot[].start != 0:
+        if place == 0:
+            return MEMBER_BLOCK_HELD
+        index -= 1
     if index >= _BLOCKS:
         var at = index - _BLOCKS
         if slot[].early_on:
@@ -4066,14 +4189,28 @@ def _block_of(slot: _SlotPtr, index: Int) raises -> Int:
     return MEMBER_BLOCK_SCALARS if index == 2 else MEMBER_BLOCK_FAMILY + index
 
 
+def _held_view(slot: _SlotPtr, call: _CallPtr):
+    """The held estimator's handle as the held-states block (core/member_held_block.mojo): int64 1 x 1, the slot's own
+    word; no rows for a model that starts from none."""
+    var given = 1 if slot[].start != 0 else 0
+    call[].dst = MemberMatrix(Int(Pointer(to=slot[].start)), given, given, MEMBER_I64)
+
+
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block (the slot owns the words; valid until the
     state's next fit, import or free)."""
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and call[].block == MEMBER_BLOCK_HELD:
+        # (lane w1072) asked of any state (core/nested_start.mojo `nested_start_of`): the estimator it starts from, or none
+        _held_view(slot, call)
+        call[].out_cols = _walk_count(slot)
+        return
     _require_fitted(slot, "export")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         block = _block_of(slot, block)
-    if block == MEMBER_BLOCK_FAMILY and (call[].flags & MEMBER_EXPORT_BYTES) != 0:
+    if block == MEMBER_BLOCK_HELD:
+        _held_view(slot, call)
+    elif block == MEMBER_BLOCK_FAMILY and (call[].flags & MEMBER_EXPORT_BYTES) != 0:
         # MEMBER_EXPORT_BYTES (wave 5 audit A3): the model text as the state keeps it, its UTF-8 bytes in place
         # (MEMBER_U8, 1 x byte count), for a PACK that copies them once into the public str. Before, the public
         # fit PACKs read the int32 block below: a second copy of the whole text, kept in the slot (`x_text`) for
@@ -4241,6 +4378,16 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         if view.rows * view.cols != 1 or _F64P(unsafe_from_address=view.data)[unsafe_offset=0] < 1.0:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Gbdt max_features_ block is one host float64 word, at least 1")
         slot[].max_features = Int(_F64P(unsafe_from_address=view.data)[unsafe_offset=0])
+    elif block == MEMBER_BLOCK_HELD:
+        # (lane w1072) the fitted estimator the exported model starts from: held by this state too
+        _dense(view, MEMBER_I64, "a fitted block")
+        if view.rows * view.cols != 1 or _sk_family(slot) != _SK_GB:
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Gbdt held block is the one estimator a "
+                        + "GradientBoostingClassifier or GradientBoostingRegressor starts from")
+        var taken = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=view.data)[unsafe_offset=0])
+        nested_start_hold(taken)
+        nested_start_drop(slot[].start)  # (0: nothing; else one an unfinished import handed over)
+        slot[].start = taken
     elif block == GB_BLOCK_EARLY:
         # `do_early_stopping_` of the exported fit: one float64 word, 0 or 1
         _dense(view, MEMBER_F64, "a fitted block")
