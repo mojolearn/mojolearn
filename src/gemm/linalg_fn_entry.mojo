@@ -1683,7 +1683,7 @@ def _eigh_int_of(x: Float64) raises -> Int:
     return Int(x)
 
 
-def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
+def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool, laid_there: Bool = False) raises:
     """Ops 14 `eigh` and 36 `eigvalsh` (scipy.linalg.eigh / eigvalsh under `_apply_over_batch(('a', 2), ('b', 2))`;
     audit w530-t8a: SciPy's signature, the linalg namespace being SciPy's): (a, b=None, *, lower=True,
     eigvals_only=False, overwrite_a, overwrite_b, type=1, check_finite=True, subset_by_index=None,
@@ -1694,7 +1694,8 @@ def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
     zero-size refusal, a's finiteness, a square, the empty matrix, b's checks, the two subsets, the driver's checks.
     With b (lane w844: was refused, and `type` with it) the stack is first replaced by the standard problems of
     `_eigh_reduced`, and the vectors kept turned back by `_eigh_turned_back`; the loop between is the same. Once per
-    call outside the stack's loop; the solves are the kit's (parallel inside)."""
+    call outside the stack's loop; the solves are the kit's (parallel inside). laid_there: another entry's stack a, finite
+    and without a b, which it laid out in device memory of its own for a call that answers host fields (eig_banded)."""
     var who = String("mojolearn.linalg.eigvalsh") if values_only else String("mojolearn.linalg.eigh")
     var fname = String("eigvalsh") if values_only else String("eigh")
     var eigvals_only = values_only or q[unsafe_offset=_EIGH_Q_VALUES_ONLY] != 0
@@ -1714,7 +1715,7 @@ def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
     var items = _batch_items(fname, batched, out_batch)
     # _asarray_validated(a, check_finite), then the square
     var acount = linalg_fn_count(shape)
-    var finite = acount <= 0 or _finite_words(a, 0, acount)
+    var finite = laid_there or acount <= 0 or _finite_words(a, 0, acount)
     if check_finite and not finite:
         raise Error("ValueError: array must not contain infs or NaNs")
     var r = len(shape)
@@ -1834,7 +1835,7 @@ def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
         for item in range(items):  # driver-loop: over the stack's matrices (each solve is parallel inside the kit)
             var at = src + _bcast_index(item, out_batch, abatch) * cells * 4
             var v = 0
-            var x = kit.borrow(at, n, n)
+            var x = kit.lend(at, n, n) if laid_there else kit.borrow(at, n, n)
             var w = kit.eigh(x, uplo, v)
             var wsrc = kit.ptr(w)
             if by_value:
