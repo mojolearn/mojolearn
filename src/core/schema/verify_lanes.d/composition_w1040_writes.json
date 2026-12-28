@@ -1,4 +1,4 @@
-{"source": "lane w1040 (2026-12-29; what audit w1009a left open): an in-place write of an expanded tensor is refused in PyTorch's words and a write of its source is seen through it. Every value is worked by hand from PyTorch's meaning of a view (expect_source); no answer of this library was read to write it.",
+{"source": "lane w1040 (2026-12-29; what audit w1009a left open): an in-place write of an expanded tensor is refused in PyTorch's words and a write of its source is seen through it; embedding(max_norm=) is an in-place write of its table. Every value is worked by hand from PyTorch's meaning of a view (expect_source); no answer of this library was read to write it.",
  "lanes": [
   {"lane": "identity.w1040.expanded-tensor-is-not-written", "profile": "identity",
    "note": "x of shape (1, 2) holding (1, 2) and e = x expanded to (3, 2). nn.init.constant_ of 9 into e is refused, in PyTorch's words, before anything is written. e and x are joined and read back. The tamper moves x[0].",
@@ -22,5 +22,21 @@
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [3.0, 4.0]}], "as": "$c"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "nn.init.constant_"}, {"key": "arguments", "kind": "str", "text": "{\"tensor\": {\"@input\": 0, \"@inplace\": true}, \"val\": 9.0}"}, {"key": "inputs", "ref": "$v"}]},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$e"}, {"key": "tensors", "ref": "$x"}, {"key": "tensors", "ref": "$c"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
+
+  {"lane": "identity.w1040.embedding-max-norm-is-an-in-place-write", "profile": "identity",
+   "note": "A recording session. t = ((3, 4), (0.5, 0)) requires a gradient; u = t[0:1], p = t * t and l = sum(p) are recorded; then Session.embedding looks up row 0 with max_norm=1, which rescales that row of t in place. The backward from l is refused: the product saved t. t, the slice u taken before the lookup and c = (7, 9) are joined and read back. The tamper moves c.",
+   "expect": {"values": [0.6, 0.8, 0.5, 0.0, 0.6, 0.8, 7.0, 9.0], "atol": 1e-6},
+   "expect_source": "By hand, with PyTorch's meaning: torch.nn.functional.embedding(ids, t, max_norm=1) calls torch.embedding_renorm_ on t under no_grad, an in-place write. MulBackward0 saved t at the version before it, so l.backward() raises 'one of the variables needed for gradient computation has been modified by an inplace operation'. Row 0's norm is 5, above 1: it becomes (3, 4) / (5 + 1e-7) = (0.6, 0.8) to 2e-8; row 1 is not named. u is a view of t and reads (0.6, 0.8); then c = (7, 9). Fault arm w1040-renorm-version-kept (the rescaling is not told to the tape, as before lane w1040): the backward runs, with 2 t from the changed words, where it must be refused: REFUSED EXPECTED, NOT RAISED, on both columns.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [3.0, 4.0, 0.5, 0.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$t"},
+             {"method": "ids", "arrays": [{"key": "x", "dtype": "I64", "shape": [1], "data": [0]}], "as": "$i"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [7.0, 9.0]}], "as": "$c"},
+             {"method": "slice", "values": [{"key": "x", "ref": "$t"}, {"key": "axis", "kind": "int", "integer": 0}, {"key": "start", "kind": "int", "integer": 0}, {"key": "stop", "kind": "int", "integer": 1}], "as": "$u"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$t"}, {"key": "other", "ref": "$t"}], "as": "$p"},
+             {"method": "sum", "values": [{"key": "x", "ref": "$p"}], "as": "$l"},
+             {"method": "embedding", "values": [{"key": "weight", "ref": "$t"}, {"key": "input_tensor", "ref": "$i"}, {"key": "max_norm", "kind": "float", "number": 1.0}], "as": "$e"},
+             {"method": "backward", "refusal": "modified by an inplace operation", "values": [{"key": "loss", "ref": "$l"}]},
+             {"method": "cat", "values": [{"key": "tensors", "ref": "$t"}, {"key": "tensors", "ref": "$u"}, {"key": "tensors", "ref": "$c"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]}
  ]}

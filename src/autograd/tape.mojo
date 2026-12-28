@@ -1393,9 +1393,22 @@ struct Tape(Movable):
             self._refuse_overlap(into, n * width, True, "embedding_into: output")
         var output = into if use_into else self._alloc(ex, n * width)
         if max_norm > Float32(0.0):
-            # torch.embedding_renorm_ of the picked rows, in place, before the gather
+            # torch.embedding_renorm_ of the picked rows, in place, before the gather. Lane w1040: it is an in-place write
+            # as any other: the table's version moves whether a row was scaled or not, as torch's does (so a node
+            # recorded before that saved the table's words is refused at its backward; the lookup below is recorded
+            # after the write and is not), the tensor the table is a view of gets the words, and what repeats or slices
+            # them reads the new ones. An expanded table is renormalized as a copy: torch.nn.functional.embedding
+            # takes weight.contiguous() first.
             var marks = self._alloc(ex, vocab + 1)
+            var chain = List[Int]()
+            var writable = self._write_chain(w_at, chain)
+            if not writable:
+                var own = self._alloc(ex, vocab * width)
+                _copy(ex, own, w.value, vocab * width)
+                w.value = own
             embedding_renorm_into(ex, w.value, rec.data, n, vocab, width, max_norm, norm_type, marks)
+            if writable:
+                self.written_in_place(ex, table)
         embedding_forward_into(ex, w.value, rec.data, output, n, width, words)
         var saved = Args()
         saved.p0 = rec.data

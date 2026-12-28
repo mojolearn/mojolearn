@@ -1,0 +1,11 @@
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -1407,7 +1407,7 @@
+                 _copy(ex, own, w.value, vocab * width)
+                 w.value = own
+             embedding_renorm_into(ex, w.value, rec.data, n, vocab, width, max_norm, norm_type, marks)
+-            if writable:
++            if writable and n < 0:  # SABOTAGE w1040-renorm-version-kept: the tape is not told of the write
+                 self.written_in_place(ex, table)
+         embedding_forward_into(ex, w.value, rec.data, output, n, width, words)
+         var saved = Args()
