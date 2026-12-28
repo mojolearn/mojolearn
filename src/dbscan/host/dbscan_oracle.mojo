@@ -29,12 +29,14 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                            the LAST member's distance.
   `host_rbc_eps_row`       `block_rbc_kernel_eps_csr_pass`, `registers.mojo:
                            204`, one query: the landmark test `dist_sq(q, r_k)
-                           <= (eps + radius_k)^2` in groups of RBC_LANES
+                           <= (eps + radius_k)^2`, widened by the prunes'
+                           slack (`rbc_landmark_in_reach`), in groups of RBC_LANES
                            landmarks, ascending; per admitted landmark the
                            member scan from the ragged tail chunk backward
                            in chunks of RBC_LANES members, each member
                            admitted when `dist_sq(q, member) <= eps * eps`,
-                           and the exit `cur_r_dist - min_warp_dist > eps`
+                           and the exit `cur_r_dist - min_warp_dist` above
+                           `eps` widened likewise (`rbc_group_limit`)
                            (the chunk's first member's distance, the
                            smallest of the chunk) with `cur_r_dist =
                            identical_sqrt(dist_sq(q, r_k))`, evaluated
@@ -143,7 +145,9 @@ from checks.kernel_matrix import (
     lib_lane_width_for,
 )
 from checks.numerics import ftz, identical_mul_add, identical_sqrt
-from neighbors.impl.ball_cover.common import RBC_METRIC_DEFAULT, rbc_cmp_bound  # audit w1011a: the one radius bound
+from neighbors.impl.ball_cover.common import (  # the one radius bound and the prunes' slack (audit w1011a, lane w1032)
+    RBC_INF, RBC_METRIC_DEFAULT, rbc_cmp_bound, rbc_group_limit, rbc_landmark_in_reach, rbc_prune_floor, rbc_prune_rel,
+)
 from dbscan.cosine_rows import cosine_unit_rows
 from neighbors.minkowski_cells import (  # lane w709a: the Minkowski metric of any power
     DBSCAN_MINKOWSKI_RADIUS, dbscan_is_minkowski, dbscan_minkowski_core, dbscan_minkowski_per_eps,
@@ -168,11 +172,9 @@ comptime EPS_W = 8
 #: stride and fold width, through the same accessor.
 comptime WVD_TPB = lib_block_size_for[K_LIB_WEIGHTED_VERTEX_DEG, TARGET_COLUMN]()
 
-#: `MAX_LABEL` (`csr.mojo`), `RBC_FLT_MAX` (`common.mojo:85`), the metric
-#: and method ids (`epsilon_neighborhood.mojo`, `runner.mojo`), restated
+#: `MAX_LABEL` (`csr.mojo`), the metric and method ids (`epsilon_neighborhood.mojo`, `runner.mojo`), restated
 #: because those files import the GPU.
 comptime MAX_LABEL = Int32(2147483647)
-comptime RBC_FLT_MAX = Float32(3.4028234663852886e38)
 comptime DBSCAN_METRIC_L2 = 0
 comptime DBSCAN_METRIC_L1 = 1
 comptime DBSCAN_METRIC_COSINE = 2
@@ -275,7 +277,7 @@ def host_rbc_build(x: List[Float32], m: Int, n_cols: Int) -> RBCHostIndex:
     var ndp = host_list_ptr(nearest_dist)
 
     def _nn(i: Int) {imm x, imm r, imm np_, imm ndp, imm n_landmarks, imm n_cols}:
-        var best = RBC_FLT_MAX
+        var best = RBC_INF
         var best_k = 0
         for k in range(n_landmarks):
             var d = host_eps_dist_sq(x, i * n_cols, r, k * n_cols, n_cols)
@@ -361,6 +363,8 @@ def host_rbc_eps_row(
     var out = List[Int32]()
     var x_base = n_cols * q
     var eps_cmp = rbc_cmp_bound(RBC_METRIC_DEFAULT, eps)
+    var slack_rel = rbc_prune_rel(RBC_METRIC_DEFAULT, n_cols)
+    var slack_floor = rbc_prune_floor(RBC_METRIC_DEFAULT, Float32(2.0), n_cols)
     var qf = List[Float32](length=n_cols, fill=Float32(0.0))
     for c in range(n_cols):
         qf[c] = ftz(x[x_base + c])
@@ -376,12 +380,14 @@ def host_rbc_eps_row(
             if cur_k >= idx.n_landmarks:
                 break
             var lane_r_cmp = host_eps_dist_sq(x, x_base, idx.r, cur_k * n_cols, n_cols)
-            var bound = eps + idx.r_radius[cur_k]
-            if not (lane_r_cmp <= bound * bound):
+            if not rbc_landmark_in_reach(
+                RBC_METRIC_DEFAULT, lane_r_cmp, eps, idx.r_radius[cur_k], slack_rel, slack_floor
+            ):
                 continue
             var r_start = idx.r_indptr[cur_k]
             var r_size = idx.r_indptr[cur_k + 1] - r_start
             var cur_r_dist = identical_sqrt(lane_r_cmp)
+            var group_limit = rbc_group_limit(eps, cur_r_dist, slack_rel, slack_floor)
             var limit = (r_size // RBC_LANES) * RBC_LANES
             # The ragged tail chunk, lanes ascending.
             var min_warp_dist = cur_r_dist
@@ -396,7 +402,7 @@ def host_rbc_eps_row(
                     if dist <= eps_cmp:
                         out.append(idx.r_1nn_cols[r_start + i])
             var i0 = limit
-            if cur_r_dist - min_warp_dist > eps:
+            if cur_r_dist - min_warp_dist > group_limit:
                 i0 = 0
             while i0 >= RBC_LANES:
                 i0 -= RBC_LANES
@@ -407,7 +413,7 @@ def host_rbc_eps_row(
                     var dist2 = dist8[lid % EPS_W]
                     if dist2 <= eps_cmp:
                         out.append(idx.r_1nn_cols[r_start + i0 + lid])
-                if cur_r_dist - min_warp_dist2 > eps:
+                if cur_r_dist - min_warp_dist2 > group_limit:
                     i0 = 0
         cur_k0 += RBC_LANES
     _ = qf^

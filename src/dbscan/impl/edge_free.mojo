@@ -54,8 +54,7 @@ with `d1 <= h = eps / 2 * (1 - 1e-3)` is within `2h < eps` of every other
 such row of L (triangle inequality through L; `d1` and the squared distance
 each carry a relative float error of at most ~n_features * 2^-24, which the
 1e-3 margin covers while `n_features <= EF_DENSE_MAX_DIMS`). Every such pair
-also passes D1's three tests (test 1: `d(q, L) <= h < eps + radius`; test 2:
-`d(q, L) - d1[s] <= h < eps`; test 3: the squared distance is at most
+also passes D1's one test (the squared distance is at most
 `(2h)^2 (1 + err) < eps^2`), so it IS an edge of the reference graph. Its
 core rows are unioned before range 0, which makes the dense blocks
 single-rooted before the first bit scan. Skipping it changes the work, never
@@ -419,8 +418,7 @@ def dbscan_edge_free_fit(
         var qa = x.create_sub_buffer[DType.float32](st * n_features, np * n_features)
         var da = deg.create_sub_buffer[DType.int32](st, np)
         rbc_eps_pass_degrees_tile(
-            ctx, x_reordered, qa, r, r_indptr, r_1nn_cols, r_1nn_dists,
-            r_radius, da, np, n_features, n_landmarks, eps,
+            ctx, x_reordered, qa, r, r_indptr, r_1nn_cols, r_radius, da, np, n_features, n_landmarks, eps,
         )
     core_points_compute(ctx, deg, core, min_pts, 0, n_rows)
     ctx.synchronize()
@@ -484,8 +482,8 @@ def dbscan_edge_free_fit(
         )
         var qb = x.create_sub_buffer[DType.float32](st * n_features, np * n_features)
         rbc_eps_pass_bits_tile(
-            ctx, x_reordered, qb, r, r_indptr, r_1nn_cols, r_1nn_dists,
-            r_radius, deg_scratch, bm, np, n_features, n_landmarks, eps,
+            ctx, x_reordered, qb, r, r_indptr, r_1nn_cols, r_radius,
+            deg_scratch, bm, np, n_features, n_landmarks, eps,
         )
         ctx.enqueue_function[ef_union_kernel](
             bm.unsafe_ptr(), Int32(np), Int32(st), Int32(n_landmarks),

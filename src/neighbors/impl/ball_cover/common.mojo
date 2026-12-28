@@ -88,6 +88,11 @@ from neighbors.impl.distance.detail.distance_cells import l1_core, linf_core, lp
 # feeds (`dist <= eps2` and `lane_R_dist_sq <= squared(eps + radius)`).
 comptime RBC_FLT_MAX = Float32(3.4028234663852886e38)
 
+#: Where the build's nearest-landmark search starts: a row whose every
+#: distance overflowed keeps an infinite one, which prunes nothing
+#: (RBC_FLT_MAX there recorded a finite radius the row lies outside of).
+comptime RBC_INF = Float32.MAX * Float32(2)
+
 
 def eps_dist_sq(
     a: MutPointer[Float32, MutAnyOrigin],
@@ -385,3 +390,91 @@ def rbc_true_dist(metric: Int, v: Float32) -> Float32:
     if metric == DIST_L2_SQRT_UNEXPANDED:
         return identical_sqrt(v)
     return v
+
+
+# ===========================================================================
+# THE PRUNES CARRY A SLACK; ONLY THE EXACT TEST DECIDES (lane w1032).
+#
+# A row is a neighbour when `rbc_cmp_dist(q, y) <= rbc_cmp_bound(eps)`, and
+# by nothing else, on every column. The two prunes are true of the REAL
+# distances; compared on their rounded values with no allowance they dropped
+# rows the exact test keeps (l = (0, 0), y = (12, 12), q = (13, 13): in
+# float32 |q - l| - |y - l| is above |q - y|), and which of them they dropped
+# hung on the chunk, that is on the warp width. So each prune is widened by
+# more than its distances can be off, u = 2^-24 the unit roundoff:
+#
+#   ONE DISTANCE. Its terms are positive, so a computed distance is the real
+#   one times a factor in [exp(-k u), exp(k u)], less at most A (the flushed
+#   words below). L1: a difference and n_dims - 1 sums, k <= n_dims. L2: a
+#   difference (squared: twice) and n_dims fused steps, halved by the root,
+#   and the root's own: k <= n_dims / 2 + 2. Linf: k = 1. Lp: a term and the
+#   root are each exp(p log x) with |p log x| < 89, log and the product off
+#   by at most 5 u of it and exp by a few u, and 1 / p by u: 1000 together,
+#   k <= n_dims + 1000. So k + 8 <= terms = n_dims + 16 (Lp: 1024 more).
+#
+#   THE LANDMARK. For y a row of l's ball the exact test keeps, d(q, y) <=
+#   exp(k u) eps + A and d(l, y) <= exp(k u) radius + A, so the computed
+#   d(q, l) <= exp(2 k u) (eps + radius) + 3 A.
+#   IN GROUP. With s = d(l, y) as stored and cur = d(q, l) as computed, cur <=
+#   exp(2 k u) (eps + s) + 3 A, so cur - s <= eps + (exp(2 k u) - 1) (eps + s)
+#   + 3 A; a test that fires has eps + s < cur.
+#   Both need exp(2 k u) - 1 relative to what they are compared with, and 4 u
+#   for the roundings of the test itself.
+#
+#   `rbc_prune_rel` = 4 terms u. exp(2 x) - 1 <= 4 x for x <= 0.62, so it is
+#   enough while terms <= 2^22 (x <= 1/4; k-NN's Cayton bound chains twice as
+#   many distances and takes twice the slack: exp(4 x) - 1 <= 8 x); past that
+#   the slack is so wide that nothing is pruned. It is relative: it scales
+#   with the distances, whatever their size.
+#
+#   `rbc_prune_floor` covers 3 A, the terms a flush to zero loses: at most
+#   n_dims words below 2^-126 inside the sum, so A is the distance whose sum
+#   is that (a root of a sum is at most the sum of the roots).
+#
+# A slack only ever lets a pair through to the exact test. An overflowed
+# distance is infinite and so is its slack: it prunes nothing.
+# ===========================================================================
+
+
+@always_inline
+def rbc_prune_rel(metric: Int, n_dims: Int) -> Float32:
+    """The prunes' slack relative to the distances compared (the note above)."""
+    var terms = n_dims + 16
+    if metric == DIST_LP_UNEXPANDED:
+        terms += 1024
+    if terms > (1 << 22):
+        return RBC_FLT_MAX  # (finite: at a distance of 0 the slack is the floor, not 0 times infinity)
+    return Float32(terms) * Float32(2.384185791015625e-07)  # 2^-22, four units of rounding
+
+
+@always_inline
+def rbc_prune_floor(metric: Int, metric_arg: Float32, n_dims: Int) -> Float32:
+    """The prunes' absolute slack: what a flush to zero can lose."""
+    if metric == DIST_LP_UNEXPANDED:
+        # eight times the Lp distance whose sum of powers is n_dims 2^-124
+        return Float32(8.0) * lp_unexp_epilog(
+            Float32(n_dims) * Float32(4.70197740328915e-38), ftz(identical_div(Float32(1.0), metric_arg))
+        )
+    # n_dims 2^-60 is above four times sqrt(n_dims 2^-125), and far above what L1 and Linf lose
+    return Float32(n_dims) * Float32(8.673617379884035e-19)
+
+
+@always_inline
+def rbc_landmark_in_reach(
+    metric: Int, lane_cmp: Float32, eps: Float32, radius: Float32, rel: Float32, floor: Float32
+) -> Bool:
+    """May the ball of a landmark at comparison-space distance `lane_cmp`
+    hold a row within `eps`? `d(q, l) <= eps + radius(l)`, widened."""
+    var reach = eps + radius
+    reach = reach + (reach * rel + floor)
+    if metric == DIST_L2_SQRT_UNEXPANDED:
+        return lane_cmp <= reach * reach
+    # an Lp power that overflowed says nothing of the distance
+    return lane_cmp <= reach or lane_cmp == RBC_INF
+
+
+@always_inline
+def rbc_group_limit(eps: Float32, cur_r_dist: Float32, rel: Float32, floor: Float32) -> Float32:
+    """`cur_r_dist - d(l, y)` above this puts y, and every row of the group
+    nearer the landmark, out of reach: `eps`, widened. Once a landmark."""
+    return eps + (cur_r_dist * rel + floor)

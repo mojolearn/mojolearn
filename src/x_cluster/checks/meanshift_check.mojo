@@ -33,7 +33,7 @@ def run[O: ClusterOps](mut ops: O, x: List[Float32], n: Int, d: Int, bw: Float32
     var ss = ops.zeros(MSI_SCRATCH_PER_SEED * n * d)
     var si = ops.zeros_i(n)
     var st = ops.zeros_i(n)
-    ops.meanshift(sx, n, d, bw, stop, 300, sc, n, ss, si, st)
+    ops.meanshift(sx, n, d, bw * bw, stop, 300, sc, n, ss, si, st)  # (the squared bandwidth)
     return ops.get(sc, n * d)
 
 

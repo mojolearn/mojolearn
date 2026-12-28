@@ -8,6 +8,6 @@ diff --git a/x_cluster/optics.mojo b/x_cluster/optics.mojo
 -        ops.kth(dm, n, n, min_samples, cs)
 +        # SABOTAGE (w668-optics-core-rank): each core distance taken at rank min_samples + 1 instead of min_samples (the one OPTICS graph body of both columns)
 +        ops.kth(dm, n, n, min_samples + 1, cs)
+     if (knn_slot >= 0 or len(knn_given) > 0) and metric <= METRIC_EUCLIDEAN and max_eps < inf:
+         ops.core_ties(dm, n, min_samples, max_eps, cs)  # a tree hands roots: one equal to max_eps is settled by the squares
      comptime if OPTICS_FAST_DEVICE_ORDER:
-         if ops.fast_device():
-             # lane cluster2: the device's raw core distances (`cs`), the

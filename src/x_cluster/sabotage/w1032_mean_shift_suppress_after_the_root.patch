@@ -1,0 +1,13 @@
+diff --git a/x_cluster/meanshift.mojo b/x_cluster/meanshift.mojo
+--- a/x_cluster/meanshift.mojo
++++ b/x_cluster/meanshift.mojo
+@@ -132,7 +132,8 @@ def meanshift_fit[O: ClusterOps](
+     var dd_s = ops.alloc(m * m)
+     ops.sqdist(us, m, us, m, d, dd_s)
+     var cs2 = ops.alloc(m * d)
+-    var kc = ops.ms_suppress(us, dd_s, m, d, bw2, cs2)
++    ops.sqrt(dd_s, m * m)  # SABOTAGE w1032-mean-shift-suppress-after-the-root
++    var kc = ops.ms_suppress(us, dd_s, m, d, bw, cs2)
+     var ls = ops.zeros_i(n)
+     var ds = ops.zeros(n)
+     ops.nearest(xs, n, cs2, kc, d, ls, ds)
