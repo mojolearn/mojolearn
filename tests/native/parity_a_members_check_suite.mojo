@@ -1028,6 +1028,22 @@ def _target_encoder_partial_folds() raises:
     require(_same_f32(got, want), "TargetEncoder: a fold's test rows are not encoded from its own training rows alone")
     var whole: List[Float32] = [4.25, 4.25, 4.25, 4.25]
     require(_same_f32(apply_float32_of(encoder, x, 4, 1), whole), "TargetEncoder: the fitted encoding is not every row's")
+    # the same encoder as a Pipeline's step before a LinearRegression (audit w1063a): the line is fitted on 5, 5, 2, 2, so it
+    # goes through (5, (1 + 3) / 2 = 2) and (2, (5 + 8) / 2 = 6.5): the slope -1.5. The category is coded 4.25 at predict:
+    # 2 + 1.5 * 0.75 = 3.125
+    var line = plain(String("LinearRegression"))
+    var handles: List[Int] = [encoder.handle, line.handle]
+    var names: List[String] = ["code", "line"]
+    var step_keys: List[String] = ["steps"]
+    var step_values = List[SchemaValue]()
+    step_values.append(est_list(handles, names))
+    var pipe = Member(String("Pipeline"), step_keys^, step_values^)
+    fit_y(pipe, x, 4, 1, y, 4, 0)
+    var at_zero: List[Float32] = [0.0]
+    var said = predict64(pipe, at_zero, 1, 1)
+    require(abs(said[0] - 3.125) <= 1e-4, "a Pipeline over a TargetEncoder given folds: " + String(said[0]) + ", not 3.125")
+    _ = encoder.handle
+    _ = line.handle
     _ = pairs.member.handle
 
 

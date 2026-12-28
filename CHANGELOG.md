@@ -109,7 +109,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   sparse X. The start vector of an unseeded fit is fixed.
 - `RidgeClassifier.score`, `RidgeClassifierCV.score` and `LogisticRegressionCV.score` take `sample_weight`.
 - `LogisticRegression` fits an l1 or elastic-net penalty of three classes or more.
-- `MissingIndicator(sparse=True)` answers a CSR matrix. `TargetEncoder` takes folds that leave rows out.
+- `MissingIndicator(sparse=True)` answers a CSR matrix. `TargetEncoder` takes folds that leave rows out,
+  and a splitter or folds given to one inside a `Pipeline`, `FeatureUnion` or `ColumnTransformer` are used there.
   `mutual_info_classif` and `mutual_info_regression` take any `n_neighbors` below the number of rows, and `stratify` any
   float32 matrix. The cross-validated linear models split any number of rows.
 - A `GridSearchCV` whose `param_grid` holds estimators saves and loads.

@@ -407,7 +407,7 @@ def schema_float_repr(x: Float64) -> String:
 
 def numpy_float32_str(x: Float32) -> String:
     """NumPy's str of a float32 (and its cast of a float32 array to text): `schema_float_repr`'s form with the shortest
-    digits that read back as the float32, e.g. float32 0.1 -> "0.1"."""
+    digits that read back as the float32, e.g. float32 0.1 -> "0.1"; exponent form below 1e-4 by the float32's own value."""
     return _float_text[True](x.cast[DType.float64]())
 
 
@@ -424,7 +424,11 @@ def _float_text[SINGLE: Bool](x: Float64) -> String:
     var digits = _shortest_digits[SINGLE](magnitude, decpt)
     var n = len(digits)
     var text = String("-") if negative else String("")
-    if decpt <= -4 or decpt > 16:
+    var exponent = decpt <= -4 or decpt > 16
+    comptime if SINGLE:
+        # NumPy compares the float32 itself with 1e-4, and the one written 0.0001 lies below it: "1e-04"
+        exponent = exponent or magnitude < 1e-4
+    if exponent:
         var e10 = decpt - 1
         text += _digit_text(digits, 0, 1)
         if n > 1:

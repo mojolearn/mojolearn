@@ -7,18 +7,25 @@ descriptions of it give it); no bzip2 source was read.
 
 THE STREAM, bits from the high end of each byte: "BZh" and a digit 1 .. 9 (blocks of at most that many times 100,000 bytes),
 the blocks, then the end word 0x177245385090 and the CRC of the blocks' CRCs, padded to a byte. Another stream may follow;
-bytes after a stream that start none are left unread, as Python leaves them.
+bytes after a stream that start none are left unread, as Python leaves them; a file that ends inside a stream's first four
+bytes, an empty one too, is cut short.
 A BLOCK: 0x314159265359, its CRC-32 (polynomial 0x04C11DB7, high bit first), a bit that is 0, the row of the transform its
 text starts at (24 bits); which byte values it holds; 2 to 6 Huffman codes and which of them codes each run of 50 symbols; the
 symbols: two that spell the length of a run of the front byte, one a place in the move-to-front list, one that ends the block.
 The bytes that come out hold every run of 4 equal bytes with the count of the further ones behind it.
 
-REFUSED: a stream cut short (EOFError) or whose words or CRC are wrong (OSError), in Python's words; a block with the bit set,
-which bzip2 has not written since 1997. A size the file states is held to the block's most before it is used.
+REFUSED: a stream cut short (EOFError) or whose words or CRC are wrong (OSError), in Python's words and what was wrong; a
+block with the bit set, which bzip2 has not written since 1997.
+
+EVERY READ AND WRITE IS INSIDE ITS BUFFER, whatever the bytes. The file is read through `_Bits.take` alone, which ends at its
+last byte. A code's length is held to 1 .. 20 and a run of symbols to a code that was read, so a symbol is one of the block's.
+A run's length and the block's bytes are held to the block's most before a byte is appended, and the row the text starts at to
+the block's bytes; the successors of the rows are then an arrangement of them. The text's length is counted by the walk that
+writes it, and its CRC compared before the memory for it is taken.
 
 IN PARALLEL: where a block starts is known when the one before it is read, so the symbols are read in order; from them on the
-blocks are apart, and the transform, the CRC and the runs are undone a block a task, up to _WAVE blocks at a time (at most
-5 bytes of scratch a byte of a block). Leaf; no state."""
+blocks are apart, and the transform, the CRC and the runs are undone a block a task, up to _WAVE blocks at a time, of one
+stream or of many (a parallel bzip2 writes a stream a block); at most 5 bytes of scratch a byte of a block. Leaf; no state."""
 from core.host_parallel import host_parallelize
 from core.step_words import StepWords
 
@@ -26,10 +33,12 @@ comptime _WAVE = 32
 comptime _Bytes = StepWords[DType.uint8]
 comptime _Places = StepWords[DType.uint32]
 comptime _Counts = StepWords[DType.int64]
+comptime _LARGE = "a block larger than the stream states"
+comptime _CUT = "EOFError: Compressed file ended before the end-of-stream marker was reached"
 
 
-def _bad(what: String) -> Error:
-    return Error("OSError: " + what + ": Invalid data stream (bzip2)")
+def _bad(what: String, why: String) -> Error:
+    return Error("OSError: " + what + ": Invalid data stream (bzip2: " + why + ")")
 
 
 struct _Bits(Movable):
@@ -48,7 +57,7 @@ struct _Bits(Movable):
         """The next n bits (at most 32)."""
         while self.have < n:  # small-loop(at most five bytes)
             if self.at >= len(data):
-                raise Error("EOFError: Compressed file ended before the end-of-stream marker was reached")
+                raise Error(_CUT)
             self.word = (self.word << UInt64(8)) | UInt64(data[self.at])
             self.at += 1
             self.have += 8
@@ -91,7 +100,7 @@ struct _Code(Copyable, Movable):
             var place = word - self.first[n]
             if place >= 0 and place < self.count[n]:
                 return self.symbols[self.start[n] + place]
-        raise _bad(what)
+        raise _bad(what, "bits that are no symbol of the block's code")
 
 
 def _crc_table() -> List[UInt32]:
@@ -122,7 +131,7 @@ def _symbols(data: List[UInt8], mut bits: _Bits, most: Int, what: String, mut pl
     var groups = bits.take(data, 3)
     var runs = bits.take(data, 15)
     if len(order) == 0 or groups < 2 or groups > 6 or runs < 1:
-        raise _bad(what)
+        raise _bad(what, "a block without a byte value, or with other than 2 to 6 codes")
     var recent = List[Int](capacity=6)
     for g in range(groups):  # small-loop(at most 6)
         recent.append(g)
@@ -132,7 +141,7 @@ def _symbols(data: List[UInt8], mut bits: _Bits, most: Int, what: String, mut pl
         while bits.take(data, 1) == 1:  # small-loop(at most 6)
             j += 1
             if j >= groups:
-                raise _bad(what)
+                raise _bad(what, "a run of symbols in a code the block does not have")
         var g = recent[j]
         while j > 0:  # small-loop(at most 6)
             recent[j] = recent[j - 1]
@@ -147,7 +156,7 @@ def _symbols(data: List[UInt8], mut bits: _Bits, most: Int, what: String, mut pl
         for _s in range(end + 1):  # small-loop(at most 258 symbols)
             while True:  # (ends: each turn moves the length by one inside 1 .. 20, and the file's bits run out)
                 if n < 1 or n > 20:
-                    raise _bad(what)
+                    raise _bad(what, "a code word of other than 1 to 20 bits")
                 if bits.take(data, 1) == 0:
                     break
                 n += 1 if bits.take(data, 1) == 0 else -1
@@ -162,7 +171,7 @@ def _symbols(data: List[UInt8], mut bits: _Bits, most: Int, what: String, mut pl
     while True:  # serial by nature: a symbol's place in the bits is known when the one before it is read
         if left == 0:
             if turn >= len(chosen):
-                raise _bad(what)
+                raise _bad(what, "a block without its end")
             g = chosen[turn]
             turn += 1
             left = 50
@@ -170,20 +179,20 @@ def _symbols(data: List[UInt8], mut bits: _Bits, most: Int, what: String, mut pl
         var s = codes[g].next(data, bits, what)
         if s <= 1:  # a digit, 1 or 2, of the run's length in the base 2
             if weight > most:
-                raise _bad(what)
+                raise _bad(what, _LARGE)
             run += (s + 1) * weight
             weight *= 2
             continue
         if run > 0:
             if len(places) - begin + run > most:
-                raise _bad(what)
+                raise _bad(what, _LARGE)
             places.resize(len(places) + run, order[0])
             run = 0
         weight = 1
         if s == end:
             break
         if len(places) - begin >= most:
-            raise _bad(what)
+            raise _bad(what, _LARGE)
         var k = s - 1
         var value = order[k]
         while k > 0:  # small-loop(the move-to-front list)
@@ -251,10 +260,12 @@ def _texts(mut places: List[UInt32], starts: List[Int], origins: List[Int], want
     var total = len(dst)
     for b in range(blocks):  # small-loop(at most _WAVE)
         if sums[b] != wanted[b]:
-            raise _bad(what)
+            raise _bad(what, "a block's CRC is not its text's")
         begins.append(total)
         total += Int(sizes[b])
-    dst.resize(total, UInt8(0))
+    if total > dst.capacity():  # (doubled: a wave of a long file does not move all the text before it)
+        dst.reserve(max(total, 2 * dst.capacity()))
+    dst.resize(unsafe_uninit_length=total)  # every byte is written below
     var text = _Bytes(dst.unsafe_ptr())
 
     def write(b: Int) {imm byte, imm text, imm starts, imm begins}:
@@ -287,52 +298,79 @@ def _stream_at(data: List[UInt8], at: Int) -> Bool:
             and data[at + 3] >= UInt8(49) and data[at + 3] <= UInt8(57))
 
 
-def _stream(data: List[UInt8], at: Int, table: List[UInt32], what: String, mut dst: List[UInt8]) raises -> Int:
-    """The stream at byte `at` appended to `dst`; the byte after it."""
+def _stream_cut(data: List[UInt8], at: Int) -> Bool:
+    """The file ends at `at` or inside the four bytes a stream there would start with."""
+    var left = len(data) - at
+    return (left < 4 and (left < 1 or data[at] == UInt8(66)) and (left < 2 or data[at + 1] == UInt8(90))
+            and (left < 3 or data[at + 2] == UInt8(104)))
+
+
+struct _Blocks(Movable):
+    """The blocks read whose texts are not yet written, at most _WAVE of them, of one stream or of several: `_texts`' words."""
+    var places: List[UInt32]
+    var starts: List[Int]
+    var origins: List[Int]
+    var wanted: List[UInt32]
+
+    def __init__(out self):
+        self.places = List[UInt32]()
+        self.starts = [0]
+        self.origins = List[Int]()
+        self.wanted = List[UInt32]()
+
+    def write(mut self, table: List[UInt32], what: String, mut dst: List[UInt8]) raises:
+        """Their texts appended to `dst`, and none left; the lists keep their memory for the next ones."""
+        _texts(self.places, self.starts, self.origins, self.wanted, table, what, dst)
+        self.places.clear()
+        self.starts.clear()
+        self.starts.append(0)
+        self.origins.clear()
+        self.wanted.clear()
+
+
+def _stream(data: List[UInt8], at: Int, table: List[UInt32], what: String, mut blocks: _Blocks, mut dst: List[UInt8]) raises -> Int:
+    """The blocks of the stream at byte `at` into `blocks`, written to `dst` whenever _WAVE of them are held; the byte after
+    the stream."""
     var bits = _Bits(at + 4)
     var most = 100000 * (Int(data[at + 3]) - 48)
     var folded = UInt32(0)
-    var stated = UInt32(0)
-    var ended = False
-    while not ended:  # driver-loop: over the stream's waves of blocks
-        var places = List[UInt32]()
-        var starts: List[Int] = [0]
-        var origins = List[Int]()
-        var wanted = List[UInt32]()
-        while len(origins) < _WAVE:  # driver-loop: over a wave's blocks, read in order
-            var high = bits.take(data, 24)
-            var low = bits.take(data, 24)
-            if high == 0x177245 and low == 0x385090:
-                stated = UInt32(bits.take(data, 32))
-                ended = True
-                break
-            if high != 0x314159 or low != 0x265359:
-                raise _bad(what)
-            wanted.append(UInt32(bits.take(data, 32)))
-            if bits.take(data, 1) != 0:
-                raise Error("NotImplementedError: " + what + " holds a randomised block, a form bzip2 stopped writing in 1997; "
-                    + "unpack it and compress it again")
-            var origin = bits.take(data, 24)
-            _symbols(data, bits, most, what, places)
-            if origin >= len(places) - starts[len(starts) - 1]:
-                raise _bad(what)
-            origins.append(origin)
-            starts.append(len(places))
-        _texts(places, starts, origins, wanted, table, what, dst)
-        for b in range(len(wanted)):  # small-loop(at most _WAVE)
-            folded = ((folded << UInt32(1)) | (folded >> UInt32(31))) ^ wanted[b]
-    if folded != stated:
-        raise _bad(what)
+    while True:  # driver-loop: over the stream's blocks, read in order
+        var high = bits.take(data, 24)
+        var low = bits.take(data, 24)
+        if high == 0x177245 and low == 0x385090:
+            break
+        if high != 0x314159 or low != 0x265359:
+            raise _bad(what, "neither a block nor the stream's end where one must be")
+        var wanted = UInt32(bits.take(data, 32))
+        folded = ((folded << UInt32(1)) | (folded >> UInt32(31))) ^ wanted
+        if bits.take(data, 1) != 0:
+            raise Error("NotImplementedError: " + what + " holds a randomised block, a form bzip2 stopped writing in 1997; "
+                + "unpack it and compress it again")
+        var origin = bits.take(data, 24)
+        _symbols(data, bits, most, what, blocks.places)
+        if origin >= len(blocks.places) - blocks.starts[len(blocks.starts) - 1]:
+            raise _bad(what, "a text that starts at a row past its block's")
+        blocks.origins.append(origin)
+        blocks.wanted.append(wanted)
+        blocks.starts.append(len(blocks.places))
+        if len(blocks.origins) == _WAVE:
+            blocks.write(table, what, dst)
+    if UInt32(bits.take(data, 32)) != folded:
+        raise _bad(what, "the stream's CRC is not its blocks'")
     return bits.byte_place()
 
 
 def bz2_unpacked(data: List[UInt8], what: String) raises -> List[UInt8]:
     """The bytes a bzip2 file holds, its streams end to end (module note); `what` names the file in a refusal."""
-    if not _stream_at(data, 0):
-        raise _bad(what)
+    if not _stream_at(data, 0) and not _stream_cut(data, 0):
+        raise _bad(what, "it does not start as a bzip2 file does")
     var table = _crc_table()
     var unpacked = List[UInt8]()
+    var blocks = _Blocks()
     var at = 0
     while _stream_at(data, at):  # driver-loop: over the file's streams
-        at = _stream(data, at, table, what, unpacked)
+        at = _stream(data, at, table, what, blocks, unpacked)
+    if at == 0 or (at < len(data) and _stream_cut(data, at)):
+        raise Error(_CUT)
+    blocks.write(table, what, unpacked)
     return unpacked^

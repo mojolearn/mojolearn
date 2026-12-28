@@ -374,7 +374,9 @@ from core.member_device_io import (
     member_handoff_finite, member_handoff_read_view, member_is_handoff,
 )
 # lane w1027: TargetEncoder's cross-fitted fit output in a slot its fit makes (`_fit_target_c`)
-from core.member_device_io import MemberHandoff, member_handoff_new, member_handoff_free, member_slot_asked
+from core.member_device_io import MemberHandoff, member_handoff_new, member_handoff_free, member_handoff_put, member_slot_asked
+from core.seam_front_words import PrepSplitsHeld
+from x_prep.prep_target_splits import prep_target_word_splits  # audit w1063a: a composition's TargetEncoder given a splitter
 from core.member_abi import MEMBER_FIT_OUTPUT_SLOT
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: TargetEncoder's held fit output
 from x_prep.prep_encode_ordinal_run import (
@@ -5056,20 +5058,19 @@ def _target_test_rows(words_at: Int, k: Int, block: Span[Float32, _], width: Int
             rows[at + j] = block[at + j]
 
 
-def _target_given_folds(call: _Call, n: Int, mut table: List[Int32], mut partial: Bool) raises -> Int:
-    """MEMBER_SPLITS_GIVEN on a TargetEncoder fit_transform (lane parity-large-a; core/prep_target_splits.mojo): the
-    splits of a splitter or explicit folds (`call.column_index`, four int64 words a split) as the old door's row ->
+def _target_given_folds(rows: MemberMatrix, n: Int, mut table: List[Int32], mut partial: Bool) raises -> Int:
+    """The given splits of a TargetEncoder fit_transform (lane parity-large-a; x_prep/prep_target_splits.mojo): the
+    splits of a splitter or explicit folds (`rows`, four int64 words a split) as the old door's row ->
     fold table (bindings/prep_encode_native_door.mojo `_target_splitter_folds` :2514-2550, origin/main): every row in
     exactly one test fold; its refusals in its words. Returns the split count. `partial`: a fold's training rows leave
     out some row outside its test fold, so the one table does not say them (`_fit_target_c` then runs a split at a
     time). The test rows scatter serially (a row's second fold is the refusal: serial by nature without atomics); the
     train checks run one fold a task over the host's cores. Once per fit_transform given such a cv."""
-    var rows = call[].column_index
-    if not rows.dense_host(MEMBER_I64) or rows.cols != 4:
-        raise Error("mojolearn: internal error (please report it): MEMBER_SPLITS_GIVEN rows are four int64 words a split")
     var F = rows.rows
     if F < 1:
         raise Error(_TARGET_COVER)
+    if not rows.dense_host(MEMBER_I64) or rows.cols != 4:
+        raise Error("mojolearn: internal error (please report it): MEMBER_SPLITS_GIVEN rows are four int64 words a split")
     table = List[Int32](length=max(n, 1), fill=Int32(-1))
     var sizes = List[Int](length=F, fill=0)
     for k in range(F):  # driver-loop: over the splits (each one's test rows scattered once)
@@ -5142,8 +5143,22 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     var cv = Int(w[unsafe_offset=7])
     if cv < 2:
         cv = 5  # cv=None (the reading packs no word for a None or a splitter): the door's `5 if cv is None`
-    # a splitter's or explicit folds' splits (MEMBER_SPLITS_GIVEN, lane parity-large-a): no integer-cv words
+    # a splitter's or explicit folds' splits: no integer-cv words. The core's door hands a state's own fit its rows
+    # (MEMBER_SPLITS_GIVEN, lane parity-large-a); a composition's encoder has the splitter's spec in its cv word (audit
+    # w1063a: the word was not written and the encoder fitted with 5 folds whatever splitter it was given)
+    var split_rows = MemberMatrix()
+    var splits_held = PrepSplitsHeld()
     var splits = project and (call[].flags & MEMBER_SPLITS_GIVEN) != 0
+    if splits:
+        split_rows = call[].column_index
+        # (the two staged calls below see no column selection and no splits flag)
+        call[].column_index = MemberMatrix()
+        call[].flags = call[].flags & ~MEMBER_SPLITS_GIVEN
+    elif project and w[unsafe_offset=7] < 0.0:
+        if y.rows * y.cols != n:
+            raise Error("ValueError: mojolearn: X and y have different numbers of rows")  # (before its splits read y)
+        split_rows = prep_target_word_splits(w[unsafe_offset=7], call[], splits_held)
+        splits = True
     if project and not splits and n < cv:
         raise Error("ValueError: mojolearn: cv=" + String(cv) + " folds need at least " + String(cv) + " rows")
     var given_folds = List[Int32]()
@@ -5152,18 +5167,12 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     # a split, over one fold that holds every row but its training rows (`_target_train_table`): the fold's encodings
     # are then its training rows', and its test rows' output is theirs. 0 for every other fit, which runs once
     var alone = 0
-    var split_words = call[].column_index.data
     if splits:
         var partial = False
-        cv = _target_given_folds(call, n, given_folds, partial)  # the old door read its splits before the target
+        cv = _target_given_folds(split_rows, n, given_folds, partial)  # the old door read its splits before the target
         if partial:
-            if member_slot_asked(call[].dst):
-                raise Error("mojolearn: internal error (please report it): a composition hands its TargetEncoder no explicit folds")
             alone = cv
             cv = 1
-        # the split rows are read: the two staged calls below see no column selection and no splits flag
-        call[].column_index = MemberMatrix()
-        call[].flags = call[].flags & ~MEMBER_SPLITS_GIVEN
     if y.rows * y.cols != n or (y.cols != 1 and y.rows != 1):
         raise Error("ValueError: mojolearn: X and y have different numbers of rows")
     # y's form (section note): the core's class codes, else the caller's numbers as given (PREP_Y_AS_GIVEN)
@@ -5264,7 +5273,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     # slotted fit: the region form's count was built first and thrown away)
     var made = MemberHandoff()
     var arena_words = 1
-    if project and member_slot_asked(saved_dst) and n * d * T > 0:
+    if project and alone == 0 and member_slot_asked(saved_dst) and n * d * T > 0:
         var sized = EncProgram(slot[].words[3] != 0.0)
         _ = target_fit_stage(sized, request, False)
         arena_words = max(_enc_arena_words(sized, call[].route.flags), 1)
@@ -5302,11 +5311,11 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
         else:
             var kept_scalars = slot[].scalars.copy()  # (what the category fit left, read again by each run)
             for k in range(alone):  # driver-loop: over the splits, one run each
-                _target_train_table(split_words, k, given_folds)
+                _target_train_table(split_rows.data, k, given_folds)
                 slot[].scalars = kept_scalars.copy()
                 slot[].fitted = False
                 _fit_target_run(slot, call)
-                _target_test_rows(split_words, k, Span(storage)[Int(call[].value) :], d * T, by_split)
+                _target_test_rows(split_rows.data, k, Span(storage)[Int(call[].value) :], d * T, by_split)
     finally:
         call[].weights = MemberMatrix()
         call[].x = x_saved
@@ -5317,9 +5326,13 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
         call[].flags = saved_flags
         call[].fit_output = MEMBER_OP_TRANSFORM if project else 0
     var applied = Int(call[].value)
+    _ = len(splits_held.rows)  # a composition's splits, read through `split_rows` above
     if alone > 0:  # (the test rows of every split, in place of the last run's output)
         swap(storage, by_split)
         applied = 0
+        if member_slot_asked(saved_dst) and n * d * T > 0:
+            # a composition whose next step reads the output on the device: the rows gathered from the runs go up once
+            made = member_handoff_put(call[].route, Int(storage.unsafe_ptr()), n, d * T)
     # the C form's kept classes and target kind (section note)
     # (8-byte words either way: int64 for an integer y's classes, `target_i64`; float64 otherwise)
     slot[].target_i64 = len(class_ints) > 0

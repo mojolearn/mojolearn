@@ -269,7 +269,7 @@ def mi_stage(mut prog: EncProgram, r: MiProgram) -> MiStaged:
     1e-10-scaled noise kept as a second word), then per column Kraskov, Ross
     or the contingency table."""
     var n = r.n
-    var k = r.k
+    var k = min(r.k, n)  # (a class has fewer rows: the same answer, and a word a stage holds for any int given)
     var dc = len(r.cont)
     var dd = len(r.disc)
     var yo = -1

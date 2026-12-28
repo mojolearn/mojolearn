@@ -30,13 +30,14 @@ comptime _BATCH_WORDS = 1 << 25
 comptime _MOST = (1 << 31) - 1
 
 
-def sorted_lines64(mut prog: EncProgram, x: Int, n: Int, d: Int, dst: Int = NO_DST) -> Int:
+def sorted_lines64(mut prog: EncProgram, x: Int, n: Int, d: Int, dst: Int = NO_DST, keys: Int = NO_DST) -> Int:
     """The d lines of n values sorted, NaN last (x_prep/stats_transforms.mojo THE SORT), at `dst` or in new words. (Moved here from
-    x_prep/stats_transforms_entry.mojo, which reads it too.)"""
+    x_prep/stats_transforms_entry.mojo, which reads it too.) `keys`: 4 n d words to sort in, of a caller that sorts batch after
+    batch (with a `dst`); else new words."""
     var count = n * d
-    var cur = prog.work(2 * count)
+    var cur = keys if keys != NO_DST else prog.work(2 * count)
     prep_program_stage(prog.program, SY_KEY, count, x, cur)
-    var other = prog.work(2 * count)
+    var other = keys + 2 * count if keys != NO_DST else prog.work(2 * count)
     var width = 1
     while width < n:  # driver-loop: over the merge levels (log n: sizes only)
         prep_program_stage(prog.program, SY_MERGE, count, cur, n, width, other)
@@ -222,6 +223,7 @@ def simulated_lines(mut prog: EncProgram, op: Int, one: Law, two: Law, n: Int, m
     var x = prog.work(2 * batch * n)
     var y = prog.work(2 * batch * m)
     var u = prog.work(2 * batch * max(n, m))
+    var keys = prog.work(4 * batch * max(n, m)) if cut > 0 or cut_two > 0 else NO_DST  # one place for every batch's sorts
     var first = 0
     while first < reps:  # driver-loop: over the batches of drawn lines
         var rows = min(batch, reps - first)
@@ -229,9 +231,9 @@ def simulated_lines(mut prog: EncProgram, op: Int, one: Law, two: Law, n: Int, m
         if m > 0:
             draw_lines(prog, two, seedw, 2, first, rows, m, u, y)
         if cut > 0:
-            _ = sorted_lines64(prog, x, n, rows, x)
+            _ = sorted_lines64(prog, x, n, rows, x, keys)
         if cut_two > 0:
-            _ = sorted_lines64(prog, y, m, rows, y)
+            _ = sorted_lines64(prog, y, m, rows, y, keys)
         prep_program_stage(prog.program, op, rows, x, n, y, m, dst + 2 * first, alt, popmean, cut, cut_two)
         first += rows
 
@@ -245,11 +247,12 @@ def simulated_fit_tail(mut prog: EncProgram, family: Int, law: Law, n: Int, obs:
     var x = prog.work(2 * batch * n)
     var u = prog.work(2 * batch * n)
     var line = prog.work(2 * batch * n)
+    var keys = prog.work(4 * batch * n)  # (one place for every batch's sort)
     var first = 0
     while first < reps:  # driver-loop: over the batches of drawn lines
         var rows = min(batch, reps - first)
         draw_lines(prog, law, seedw, 1, first, rows, n, u, x)
-        _ = sorted_lines64(prog, x, n, rows, line)
+        _ = sorted_lines64(prog, x, n, rows, line, keys)
         prep_program_stage(prog.program, SN_AD + family, rows, line, n, null + 2 * first)
         first += rows
     return Tail(_pvalues(prog, null, reps, obs, 1, False, 2, True), null, reps)

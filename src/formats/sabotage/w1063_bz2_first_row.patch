@@ -1,7 +1,7 @@
 diff --git a/formats/bz2_read.mojo b/formats/bz2_read.mojo
 --- a/formats/bz2_read.mojo
 +++ b/formats/bz2_read.mojo
-@@ -225,2 +225,2 @@
+@@ -234,2 +234,2 @@
 -        var at = Int(place.load(lo + origins[b]) >> UInt32(8))
 +        var at = Int(place.load(lo) >> UInt32(8))  # SABOTAGE w1063-bz2-first-row
          var crc = UInt32(0xFFFFFFFF)
