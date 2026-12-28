@@ -1,4 +1,4 @@
-{"source": "lane w1062 (2026-12-28): what scipy.optimize serves that mojolearn.optimize refused. linprog's 'simplex' with bland=False. Every expected value is worked by hand in its expect_source.",
+{"source": "lane w1062 (2026-12-28): what scipy.optimize serves that mojolearn.optimize refused: linprog's 'simplex' with bland=False, shgo's infty_constraints and symmetry, trust-constr's factorization_method, minimize's return_all and solve_qp's polish. Every expected value is worked by hand in its expect_source.",
  "lanes": [
   {"lane": "identity.w1062.linprog-largest-coefficient", "old_case": "lane w1062: the primal simplex method by the most negative reduced cost", "profile": "identity",
    "note": "optimize.linprog(c = (-1, -3), A_ub = [[1, 2]], b_ub = [4], method='simplex', options={'bland': False}): the variable of the most negative reduced cost enters first, and one pivot ends the solve; Bland's rule takes two",
