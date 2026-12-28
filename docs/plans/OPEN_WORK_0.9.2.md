@@ -461,7 +461,7 @@ listed as not served (`signal_extra.json`, `signal_short_time.json`); gausspulse
 refused by w745; every `FILL` marker is answered (the word is left only in the files' own notes). w750 (1), (3), (4), (5) DONE.
 DONE by the lanes w990 to w1006: every line of this section the first table named. Refused in words by decision: Python callbacks, clocks (`time_limit`,
 `maxtime`), printing, `shgo`'s symmetry, the `orthopoly1d` objects, `make_multilabel_classification(return_indicator=False)`.
-Every name the capability audit called absent or partly served is served now but for `special.round` (OPEN, `small-refusals`), read
+Every name the capability audit called absent or partly served is served now (`special.round` by lane w1046, written, not run), read
 name by name against `src/core/verify_coverage.tsv` and the schema's objects; `sparse.expand_dims` is not offered, because a sparse
 matrix here has two dimensions. FOR ANDREW: short-time transforms in double words.
 

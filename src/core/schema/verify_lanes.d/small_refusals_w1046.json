@@ -163,5 +163,11 @@
    "expect": [{"name": "result", "values": [0, 3, 0, 0, 0, 2], "tolerance": 0, "dtype": "F64", "shape": [3, 2]}],
    "expect_source": "worked by hand: every observation is in the second column, so each row's count is",
    "function": "stats.random_table.rvs", "values": [{"key": "method", "kind": "str", "text": "patefield"}],
-   "arrays": [{"key": "row", "dtype": "F64", "shape": [3], "data": [3.0, 0.0, 2.0]}, {"key": "col", "dtype": "F64", "shape": [2], "data": [0.0, 5.0]}]}
+   "arrays": [{"key": "row", "dtype": "F64", "shape": [3], "data": [3.0, 0.0, 2.0]}, {"key": "col", "dtype": "F64", "shape": [2], "data": [0.0, 5.0]}]},
+  {"lane": "identity.w1046.special-round", "profile": "identity",
+   "note": "special.round. Fault arm w1046-round-half-up: 0.5, -1.5 and 2.5 give 1, -1 and 3, WRONG.",
+   "expect": [{"name": "result", "values": [0, 2, -2, 2, -3, 0, 4503599627370497, "inf"], "tolerance": 0, "dtype": "F64", "shape": [8]}],
+   "expect_source": "by the definition: the nearest whole number, of two at the same distance the even one; a number from 2^52 on is whole already",
+   "function": "special.round",
+   "arrays": [{"key": "x", "dtype": "F64", "shape": [8], "data": [0.5, 1.5, -1.5, 2.5, -2.7, 0.49999999999999994, 4503599627370497, "inf"]}]}
  ]}
