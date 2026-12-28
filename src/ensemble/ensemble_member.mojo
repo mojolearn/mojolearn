@@ -14427,10 +14427,9 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         var count = call[].x.rows * call[].x.cols
         if count > 0 and (call[].x.dtype != MEMBER_I32 or call[].x.data == 0):
             raise Error("member ABI: a SelfTrainingClassifier member imports its codes as int32 words")
-        var codes = _I32P(unsafe_from_address=call[].x.data)
-        slot[].more_codes = List[Int32](capacity=count)
-        for i in range(count):  # driver-loop: over the fitted rows' codes (once per restore)
-            slot[].more_codes.append(codes[i])
+        slot[].more_codes = List[Int32](length=count, fill=Int32(0))
+        if count > 0:
+            unsafe_memcpy(dest=slot[].more_codes.unsafe_ptr(), src=_I32P(unsafe_from_address=call[].x.data), count=count)
     elif call[].block != 0 or call[].flags != MEMBER_IMPORT_DONE:
         raise Error("member ABI: a meta member has no fitted-state block " + String(call[].block))
     if call[].flags == MEMBER_IMPORT_DONE:

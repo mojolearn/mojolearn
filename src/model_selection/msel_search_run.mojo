@@ -952,13 +952,13 @@ def _fold_view_side(route: MetricRoute, cluster: EntryRef, label_words: List[Str
                 raise Error("ValueError: Got predict_proba of shape (" + String(count) + ", " + String(cols)
                             + "), but need classifier with two classes.")
             column = List[Float32](length=max(count, 1), fill=0.0)
-            for i in range(count):  # driver-loop: over the side's rows (the positive's probability column)
+            for i in range(count):  # native data loop (one host task's side: the positive's probability column)
                 column[i] = src[cols * i + pos_col]
             view = Int(column.unsafe_ptr())
             view_cols = 1
         elif pos_col == 0 and cols == 1:
             column = List[Float32](length=max(count, 1), fill=0.0)
-            for i in range(count):  # driver-loop: over the side's rows (the decision of the first class)
+            for i in range(count):  # native data loop (one host task's side: the decision of the first class)
                 column[i] = -src[i]
             view = Int(column.unsafe_ptr())
     if msel_scorer_ap(row) or msel_scorer_brier(row):
@@ -1054,10 +1054,10 @@ def _scorer_side(route: MetricRoute, cluster: EntryRef, label_words: List[String
         var column = List[Float32](length=max(count, 1), fill=0.0)
         var src = _F32P(unsafe_from_address=response)
         if negate:
-            for i in range(count):  # driver-loop: over the side's rows (the decision of the first class)
+            for i in range(count):  # native data loop (one host task's side: the decision of the first class)
                 column[i] = -src[i]
         else:
-            for i in range(count):  # driver-loop: over the side's rows (one column of the probabilities)
+            for i in range(count):  # native data loop (one host task's side: one column of the probabilities)
                 column[i] = src[2 * i + pick]
         var value = seam_msel_scorer_value(route, cluster, label_words, row, truth, Int(column.unsafe_ptr()), count,
                                            classes, 1, positive, notices)
@@ -1108,6 +1108,14 @@ def _note_kept(plan: MselSearchPlan):
         _IntP(unsafe_from_address=plan.kept_at)[0] = plan.pin
 
 
+def _rows_copied(rows: Int, count: Int) -> List[Int32]:
+    """The `count` int32 row numbers at `rows` as a list of their own: one block copy. Once per fold side per fit."""
+    var own = List[Int32](length=count, fill=Int32(0))
+    if count > 0:
+        unsafe_memcpy(dest=own.unsafe_ptr(), src=_I32P(unsafe_from_address=rows), count=count)
+    return own^
+
+
 def _note_y_kept(plan: MselSearchPlan):
     """A candidate's cache took y's reference: the caller's `y_pin_kept`
     (THE PER-INPUT PINS)."""
@@ -1122,7 +1130,7 @@ def _same_rows(a: Int, b: Int, count: Int) -> Bool:
         return True
     var p = _I32P(unsafe_from_address=a)
     var q = _I32P(unsafe_from_address=b)
-    for i in range(count):  # driver-loop: over one test side's rows (stops at the first difference)
+    for i in range(count):  # native data loop (two row lists; stops at the first difference)
         if p[i] != q[i]:
             return False
     return True
@@ -1217,7 +1225,7 @@ def _place_response(src: Int, src_dtype: Int, cols: Int, count: Int, rows: Int, 
     var wide = dst_dtype == MEMBER_I64
     var di = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
     var df = _F64P(unsafe_from_address=dst)
-    for i in range(count):  # driver-loop: over the side's rows (each written once, at its own row)
+    for i in range(count):  # native data loop (one host task's side: each written once, at its own row)
         var at = Int(r[i]) * width
         if not whole and op != MEMBER_OP_PREDICT:
             for c in range(width):
@@ -1252,7 +1260,7 @@ def _held_codes_col(codes: Int, rows: Int, count: Int, k: Int, width: Int, colum
     var y = _I32P(unsafe_from_address=codes)
     var r = _I32P(unsafe_from_address=rows)
     var found = 0
-    for i in range(count):  # driver-loop: over a fold's train rows (stops when every class is seen)
+    for i in range(count):  # native data loop (one host task's fold; stops when every class is seen)
         var c = Int(y[Int(r[i]) * width + column])
         if c >= 0 and c < k and seen[c] == UInt8(0):
             seen[c] = UInt8(1)
@@ -1295,7 +1303,7 @@ def _map_multi_codes(buffer: Int, dtype: Int, count: Int, outputs: Int, held_at:
         if m == 0:
             continue
         var held = _I32P(unsafe_from_address=h)
-        for i in range(count):  # driver-loop: over the side's rows (output j's code)
+        for i in range(count):  # native data loop (one host task's side: output j's code)
             if dtype == MEMBER_I64:
                 var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=buffer)
                 w[i * outputs + j] = Int64(held[Int(w[i * outputs + j])])
@@ -1337,7 +1345,7 @@ def _place_multi_proba(src: Int, src_dtype: Int, cols: Int, count: Int, rows: In
         var width = m if m > 0 else k
         var held = _I32P(unsafe_from_address=Int(lists[f * outputs + j].unsafe_ptr()) if m > 0 else 0)
         var df = _F64P(unsafe_from_address=addresses[j])
-        for i in range(count):  # driver-loop: over the side's rows (each written once, at its own row)
+        for i in range(count):  # native data loop (one host task's side: each written once, at its own row)
             var at = Int(r[i]) * k
             if m > 0:
                 for c in range(k):
@@ -1362,7 +1370,7 @@ def _multi_lacking_score(run_at: Int, v: Int, side: _Side, cols: Int, outputs: I
     _map_multi_codes(Int(buffer.unsafe_ptr()), MEMBER_I32, count, outputs, held_at, f)
     var ix = _I32P(unsafe_from_address=side.index)
     var hits = 0
-    for i in range(count):  # driver-loop: over the side's rows (all outputs equal)
+    for i in range(count):  # native data loop (one host task's side: all outputs equal)
         var row = Int(ix[i]) if side.index != 0 else i
         var src = _I32P(unsafe_from_address=side.y if side.index == 0 else side.base_y)
         var equal = True
@@ -1385,7 +1393,7 @@ def _run_start(rows: Int, count: Int) -> Int:
     var first = Int(r[0])
     if Int(r[count - 1]) - first != count - 1:
         return -1
-    for i in range(1, count):  # driver-loop: over one side's rows (stops at the first gap)
+    for i in range(1, count):  # native data loop (one host task's side; stops at the first gap)
         if Int(r[i]) != first + i:
             return -1
     return first
@@ -1472,14 +1480,12 @@ def msel_search_int_folds(plan: MselSearchPlan, mut train: List[List[Int32]], mu
     var used = _int_folds(plan, n_splits, Int(fold_rows.unsafe_ptr()), fold_counts)
     for f in range(used):  # driver-loop: over the cv folds (their rows, copied once per fit)
         var c = Int(fold_counts[f])
-        var tr = List[Int32](capacity=max(n - c, 1))
-        var te = List[Int32](capacity=max(c, 1))
-        for i in range(n - c):  # driver-loop: over the fold's train rows
-            tr.append(fold_rows[f * n + i])
-        for i in range(c):  # driver-loop: over the fold's test rows
-            te.append(fold_rows[f * n + n - c + i])
+        var at = Int(fold_rows.unsafe_ptr()) + 4 * f * n
+        var tr = _rows_copied(at, n - c)
+        var te = _rows_copied(at + 4 * (n - c), c)
         train.append(tr^)
         test.append(te^)
+    _ = len(fold_rows)  # read through its address by the copies
 
 
 def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
@@ -1571,16 +1577,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var sides = 2 if plan.return_train and not responding else 1
     if plan.indices:
         for f in range(used):  # driver-loop: over the folds (their rows, copied once for the caller)
-            var tr = List[Int32](length=tr_n[f], fill=Int32(0))
-            var te = List[Int32](length=te_n[f], fill=Int32(0))
-            var tp = _I32P(unsafe_from_address=tr_at[f])
-            var ep = _I32P(unsafe_from_address=te_at[f])
-            for i in range(tr_n[f]):  # driver-loop: over the fold's train rows
-                tr[i] = tp[i]
-            for i in range(te_n[f]):  # driver-loop: over the fold's test rows
-                te[i] = ep[i]
-            res.fold_train.append(tr^)
-            res.fold_test.append(te^)
+            res.fold_train.append(_rows_copied(tr_at[f], tr_n[f]))
+            res.fold_test.append(_rows_copied(te_at[f], te_n[f]))
     # The scorers (resolved once) and the member responses they read: each
     # distinct response is asked once per unit and side.
     var member_score = len(codes) == 1 and codes[0] == SCORER_MEMBER and not responding
@@ -1747,7 +1745,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             var recoded = List[Int32](length=max(n, 1), fill=Int32(0))
             var src = _I32P(unsafe_from_address=codes_y)
             var r = _I32P(unsafe_from_address=rows)
-            for i in range(count):  # driver-loop: over the fold's train rows (their fold codes)
+            for i in range(count):  # native data loop (one host task's fold: their fold codes)
                 var row = Int(r[i])
                 recoded[row] = to[Int(src[row]) + 1]
             MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=fold_codes_at)[f] = recoded^
@@ -1814,7 +1812,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                     to[c + 1] = Int32(c)
                 for c in range(m):  # small-loop(output j's held classes)
                     to[Int(lists[f * y_cols + j][c]) + 1] = Int32(c)
-                for i in range(count):  # driver-loop: over the fold's train rows (output j's fold codes)
+                for i in range(count):  # native data loop (one host task's fold: output j's fold codes)
                     var row = Int(r[i])
                     block[row * y_cols + j] = to[Int(src[row * y_cols + j]) + 1]
             MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=mcodes_at)[f] = block^
