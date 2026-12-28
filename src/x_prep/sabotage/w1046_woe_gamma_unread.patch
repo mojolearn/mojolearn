@@ -1,12 +1,12 @@
 diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
 --- a/x_prep/scorecard.mojo
 +++ b/x_prep/scorecard.mojo
-@@ -1622,7 +1622,7 @@
+@@ -1663,7 +1663,7 @@
              ce[unsafe_offset=k + 1] = Int32(Int(ce[unsafe_offset=k]) + Int(pe[unsafe_offset=k]))
          if m > 1 and bmax > 1:
              _rates(m, mm, ct, ce, w0, w1, dpv.unsafe_offset(sc_dp_words(bmax, mm)))
 -        plan.gamma = div(plan.gamma, _f32(Int(ct[unsafe_offset=m])))
 +        plan.gamma = Float32(0)  # SABOTAGE w1046-woe-gamma-unread (lane w1046): the total IV alone is maximized
-         if plan.trend >= SC_TREND_AUTO_HEURISTIC:
-             if cat or (m == 1 and plan.trend == SC_TREND_AUTO_HEURISTIC):
-                 # the categories stand in the order of their event rates: optbinning 1.1.0 binning/binning.py `_fit_optimizer`
+         if cat and plan.trend != SC_TREND_NONE:
+             # the categories stand in the order of their event rates: optbinning 1.1.0 binning/binning.py `_fit_optimizer`
+             plan.trend = SC_TREND_ASCENDING

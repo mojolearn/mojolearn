@@ -40,11 +40,13 @@ IV so far plus the table's best for the prebins before it does not exceed the be
 the optimum (status OPTIMAL). The work can grow with the number of partitions when many pairs fail the test, so the
 walk of one trend takes at most SC_ALL_VISITS turns; one that needs more returns the best binning it found, with
 optbinning's status FEASIBLE (UNKNOWN when it found none); (3) "peak" and "valley"
-admit the monotone sequences as their limiting case; "auto" is the best of ascending, descending, peak and valley and
-"auto_asc_desc" of the first two (optbinning picks the one trend of each by a fixed decision tree, before the search);
-"auto_heuristic" is optbinning's: its decision tree (`_decided_trend`) picks ascending, descending, peak_heuristic or
-valley_heuristic, and that trend is searched. The change point of the last two is the prebin of the highest or the lowest
-event rate, and each side of it is held by itself (`_rule`: still a condition of consecutive groups); "convex", "concave"
+admit the monotone sequences as their limiting case; the three automatic words are optbinning's: a fixed decision tree over
+the prebins' event rates (`_decided_trend`) picks one trend and that trend alone is searched, of ascending, descending, peak
+and valley for "auto", of the first two for "auto_asc_desc" (by a tree of its own), and for "auto_heuristic" the trend of
+"auto" with peak_heuristic and valley_heuristic for peak and valley. The change point of those two is the prebin of the
+highest or the lowest event rate, and each side of it is held by itself (`_rule`: still a condition of consecutive groups);
+a categorical feature, whose categories stand in the order of their event rates, is ascending whatever trend is named;
+"convex", "concave"
 and gamma are none, and run the walk of 'all' over the recurrence's table (`_dp_all[True]`, the same limit, a count of turns
 that is the same on every column, and the same statuses; optbinning's solver stops at a time instead, and proves the same
 optimum OPTIMAL when it has enough); (4) the state table is max_n_bins x max_n_prebins^2 x 2 words per feature.
@@ -211,10 +213,10 @@ def sc_dp_words(max_nb: Int, m_max: Int) -> Int:
 @always_inline
 def sc_wi_stride(n: Int, max_nb: Int, m_max: Int, has_cat: Int) -> Int:
     """Integer scratch words per feature: atom counts T and E (n each), the categorical order (n when any feature is
-    categorical), the prebins (T, E, start, prefix T, prefix E, flags, leaves lo / hi / cut), two group lists,
+    categorical), the prebins (T, E, start, prefix T, prefix E, flags, leaves lo / hi / cut), the group list,
     `_dp_all`'s three lists of a level and the recurrence's back pointers."""
     var cat_words = n if has_cat != 0 else 0
-    return 2 * n + cat_words + 9 * (m_max + 2) + 5 * (max_nb + 1) + sc_dp_words(max_nb, m_max)
+    return 2 * n + cat_words + 9 * (m_max + 2) + 4 * (max_nb + 1) + sc_dp_words(max_nb, m_max)
 
 
 @always_inline
@@ -835,15 +837,35 @@ comptime _TREND_MAX_RIGHT_LOW = dw(0.0695494469255209)
 comptime _TREND_MAX_LEFT = dw(0.14705360680818558)
 comptime _TREND_MIN_LEFT_HIGH = dw(0.8308950066566467)
 comptime _TREND_MAX_RIGHT = dw(0.1587613895535469)
+# and those of its decision between two trends, `auto_monotonic_asc_desc_decision`, in its order
+comptime _PAIR_AREA_FALLING = dw(0.4890555590391159)
+comptime _PAIR_MAX_RIGHT = dw(0.029244758188724518)
+comptime _PAIR_HULL = dw(0.5553120970726013)
+comptime _PAIR_MAX_LEFT_LOW = dw(0.03698493912816048)
+comptime _PAIR_MIN_LEFT_LOW = dw(0.7991077601909637)
+comptime _PAIR_AREA_RISING = dw(0.48206718266010284)
+comptime _PAIR_MAX_LEFT_HIGH = dw(0.8631451725959778)
+comptime _PAIR_CHANGES = dw(0.5277777910232544)
+comptime _PAIR_MIN_LEFT_HIGH = dw(0.8155287206172943)
 
 
-def _decided_trend(m: Int, ct: ScI, ce: ScI, w0: Float32, w1: Float32) -> Int:
-    """The trend optbinning 1.1.0's 'auto_heuristic' gives m > 1 prebins before any search: a fixed decision tree over seven
-    numbers of their event rates y (binning/auto_monotonic.py `auto_monotonic_data`, `auto_monotonic_decision`), in binary64: the
+@always_inline
+def _step_sign(k: Int, ct: ScI, ce: ScI, w0: Float32, w1: Float32) -> Int:
+    """The sign of the step of the event rate from prebin k to the next one."""
+    var here = _rate64(k, ct, ce, w0, w1)
+    var there = _rate64(k + 1, ct, ce, w0, w1)
+    return (1 if dgt(there, here) else 0) - (1 if dlt(there, here) else 0)
+
+
+def _decided_trend(word: Int, m: Int, ct: ScI, ce: ScI, w0: Float32, w1: Float32) -> Int:
+    """The trend optbinning 1.1.0's 'auto', 'auto_heuristic' or 'auto_asc_desc' (`word`) gives m > 1 prebins before any search: a
+    fixed decision tree over eight numbers of their event rates y (binning/auto_monotonic.py `auto_monotonic_data`, and
+    `auto_monotonic_decision` for the first two words, `auto_monotonic_asc_desc_decision` for the third), in binary64: the
     sign of the slope of y's least-squares line; the shares of the records left and right of the lowest and of the highest
     prebin; the areas of the triangles (0, y0), lowest, highest and lowest, highest, (m, y last), and of the convex hull of the
-    points (k, y_k), both over m (highest - lowest). A slope of exactly 0 counts as falling (the reference's is then the
-    rounding of its solver). Its 'peak' and 'valley' are the heuristic ones."""
+    points (k, y_k), both over m (highest - lowest); and the changes of the steps' sign over m. A slope of exactly 0 counts as
+    falling (the reference's is then the rounding of its solver). The first two words make one decision; the peak and the
+    valley of 'auto_heuristic' are the heuristic ones."""
     var low_at = _extreme(m, False, ct, ce, w0, w1)
     var high_at = _extreme(m, True, ct, ce, w0, w1)
     var low = _rate64(low_at, ct, ce, w0, w1)
@@ -886,27 +908,47 @@ def _decided_trend(m: Int, ct: ScI, ce: ScI, w0: Float32, w1: Float32) -> Int:
     var min_right = ddiv(_weight64(low_at + 1, m, ct, ce, w0, w1), total)
     var max_left = ddiv(_weight64(0, high_at, ct, ce, w0, w1), total)
     var max_right = ddiv(_weight64(high_at + 1, m, ct, ce, w0, w1), total)
+    if word == SC_TREND_AUTO_ASC_DESC:
+        if not rising:
+            if dle(area, _PAIR_AREA_FALLING):
+                return SC_TREND_ASCENDING if dle(max_right, _PAIR_MAX_RIGHT) else SC_TREND_DESCENDING
+            return SC_TREND_ASCENDING if dle(hull, _PAIR_HULL) else SC_TREND_DESCENDING
+        if dle(max_left, _PAIR_MAX_LEFT_LOW):
+            return SC_TREND_DESCENDING
+        if dle(min_left, _PAIR_MIN_LEFT_LOW):
+            if dle(area, _PAIR_AREA_RISING) or dle(max_left, _PAIR_MAX_LEFT_HIGH):
+                return SC_TREND_ASCENDING
+            return SC_TREND_DESCENDING
+        var changes = 0
+        for k in range(m - 2):
+            if _step_sign(k, ct, ce, w0, w1) != _step_sign(k + 1, ct, ce, w0, w1):
+                changes += 1
+        if dle(ddiv(dfrom_int(changes), dfrom_int(m)), _PAIR_CHANGES) and dgt(min_left, _PAIR_MIN_LEFT_HIGH):
+            return SC_TREND_ASCENDING
+        return SC_TREND_DESCENDING
+    var peak = SC_TREND_PEAK_HEURISTIC if word == SC_TREND_AUTO_HEURISTIC else SC_TREND_PEAK
+    var valley = SC_TREND_VALLEY_HEURISTIC if word == SC_TREND_AUTO_HEURISTIC else SC_TREND_VALLEY
     if dle(area, _TREND_AREA):
         if rising:
             return SC_TREND_ASCENDING
         if dle(hull, _TREND_HULL_FALLING):
             if dgt(min_right, _TREND_MIN_RIGHT_LOW) and dle(min_right, _TREND_MIN_RIGHT_HIGH):
-                return SC_TREND_VALLEY_HEURISTIC
+                return valley
             return SC_TREND_DESCENDING
-        return SC_TREND_VALLEY_HEURISTIC if dle(max_right, _TREND_MAX_RIGHT_FALLING) else SC_TREND_DESCENDING
+        return valley if dle(max_right, _TREND_MAX_RIGHT_FALLING) else SC_TREND_DESCENDING
     if dle(min_right, _TREND_MIN_RIGHT):
         if dle(hull, _TREND_HULL):
             return SC_TREND_DESCENDING
         if dle(max_left, _TREND_MAX_LEFT_HIGH):
-            return SC_TREND_VALLEY_HEURISTIC if dle(max_left, _TREND_MAX_LEFT_LOW) else SC_TREND_DESCENDING
-        return SC_TREND_PEAK_HEURISTIC
+            return valley if dle(max_left, _TREND_MAX_LEFT_LOW) else SC_TREND_DESCENDING
+        return peak
     if dle(min_left, _TREND_MIN_LEFT_LOW):
         if dle(max_right, _TREND_MAX_RIGHT_LOW) or dle(max_left, _TREND_MAX_LEFT):
             return SC_TREND_ASCENDING
-        return SC_TREND_PEAK_HEURISTIC
+        return peak
     if dle(min_left, _TREND_MIN_LEFT_HIGH) or dle(max_right, _TREND_MAX_RIGHT):
-        return SC_TREND_VALLEY_HEURISTIC
-    return SC_TREND_PEAK_HEURISTIC
+        return valley
+    return peak
 
 
 @always_inline
@@ -1351,8 +1393,7 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
     var leaf_lo = flags.unsafe_offset(mm + 2)
     var leaf_hi = leaf_lo.unsafe_offset(mm + 2)
     var leaf_cut = leaf_hi.unsafe_offset(mm + 2)
-    var gcur = leaf_cut.unsafe_offset(mm + 2)
-    var gbest = gcur.unsafe_offset(bmax + 1)
+    var gbest = leaf_cut.unsafe_offset(mm + 2)
     var level = gbest.unsafe_offset(bmax + 1)
     var back = level.unsafe_offset(3 * (bmax + 1))
     var av = wf.unsafe_offset(j * sc_wf_stride(n, bmax, mm))
@@ -1623,49 +1664,30 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
         if m > 1 and bmax > 1:
             _rates(m, mm, ct, ce, w0, w1, dpv.unsafe_offset(sc_dp_words(bmax, mm)))
         plan.gamma = div(plan.gamma, _f32(Int(ct[unsafe_offset=m])))
-        if plan.trend >= SC_TREND_AUTO_HEURISTIC:
-            if cat or (m == 1 and plan.trend == SC_TREND_AUTO_HEURISTIC):
-                # the categories stand in the order of their event rates: optbinning 1.1.0 binning/binning.py `_fit_optimizer`
-                plan.trend = SC_TREND_ASCENDING
-            elif plan.trend == SC_TREND_AUTO_HEURISTIC:
-                plan.trend = _decided_trend(m, ct, ce, w0, w1)
-            used = plan.trend
-            if plan.trend == SC_TREND_PEAK_HEURISTIC or plan.trend == SC_TREND_VALLEY_HEURISTIC:
-                plan.turn = _extreme(m, plan.trend == SC_TREND_PEAK_HEURISTIC, ct, ce, w0, w1)
-        var tries = 1
-        if plan.trend == SC_TREND_AUTO:
-            tries = 4
-        elif plan.trend == SC_TREND_AUTO_ASC_DESC:
-            tries = 2
-        var have = False
-        var proved = True
-        var bestv = Float32(0)
-        for tr in range(tries):
-            var trend = plan.trend
-            if tries > 1:
-                trend = SC_TREND_ASCENDING + tr
-            var shaped = plan.gamma > Float32(0) or trend >= SC_TREND_CONVEX
-            var res: ScDp
-            if plan.z2 > Float32(0):
-                res = _dp[True](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gcur)
-                if plan.all_pairs and not shaped and res.found:
-                    res = _dp_all[False](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gcur, level, sums)
-            else:
-                res = _dp[False](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gcur)
-            if shaped and res.found:
-                res = _dp_all[True](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gcur, level, sums)
-            proved = proved and res.whole
-            if res.found and (not have or res.value > bestv):
-                have = True
-                bestv = res.value
-                ng = res.groups
-                used = trend
-                for g in range(ng):
-                    gbest[unsafe_offset=g] = gcur[unsafe_offset=g]
-        if have:
-            status = SC_STATUS_OPTIMAL if proved else SC_STATUS_FEASIBLE
+        if cat and plan.trend != SC_TREND_NONE:
+            # the categories stand in the order of their event rates: optbinning 1.1.0 binning/binning.py `_fit_optimizer`
+            plan.trend = SC_TREND_ASCENDING
+        elif plan.trend >= SC_TREND_AUTO and plan.trend <= SC_TREND_AUTO_HEURISTIC:
+            plan.trend = _decided_trend(plan.trend, m, ct, ce, w0, w1) if m > 1 else SC_TREND_ASCENDING
+        if plan.trend == SC_TREND_PEAK_HEURISTIC or plan.trend == SC_TREND_VALLEY_HEURISTIC:
+            plan.turn = _extreme(m, plan.trend == SC_TREND_PEAK_HEURISTIC, ct, ce, w0, w1)
+        var trend = plan.trend
+        used = trend
+        var shaped = plan.gamma > Float32(0) or trend >= SC_TREND_CONVEX
+        var res: ScDp
+        if plan.z2 > Float32(0):
+            res = _dp[True](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gbest)
+            if plan.all_pairs and not shaped and res.found:
+                res = _dp_all[False](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gbest, level, sums)
         else:
-            status = SC_STATUS_INFEASIBLE if proved else SC_STATUS_UNKNOWN
+            res = _dp[False](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gbest)
+        if shaped and res.found:
+            res = _dp_all[True](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gbest, level, sums)
+        if res.found:
+            status = SC_STATUS_OPTIMAL if res.whole else SC_STATUS_FEASIBLE
+            ng = res.groups
+        else:
+            status = SC_STATUS_INFEASIBLE if res.whole else SC_STATUS_UNKNOWN
             ng = 1
             gbest[unsafe_offset=0] = Int32(0)
         gbest[unsafe_offset=ng] = Int32(m)

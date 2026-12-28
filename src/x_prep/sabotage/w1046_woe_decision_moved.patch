@@ -1,12 +1,12 @@
 diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
 --- a/x_prep/scorecard.mojo
 +++ b/x_prep/scorecard.mojo
-@@ -901,7 +901,7 @@
-             return SC_TREND_VALLEY_HEURISTIC if dle(max_left, _TREND_MAX_LEFT_LOW) else SC_TREND_DESCENDING
-         return SC_TREND_PEAK_HEURISTIC
+@@ -943,7 +943,7 @@
+             return valley if dle(max_left, _TREND_MAX_LEFT_LOW) else SC_TREND_DESCENDING
+         return peak
      if dle(min_left, _TREND_MIN_LEFT_LOW):
 -        if dle(max_right, _TREND_MAX_RIGHT_LOW) or dle(max_left, _TREND_MAX_LEFT):
 +        if dle(max_right, _TREND_MAX_RIGHT_LOW):  # SABOTAGE w1046-woe-decision-moved (audit w1046a): the share left of the peak is not read
              return SC_TREND_ASCENDING
-         return SC_TREND_PEAK_HEURISTIC
+         return peak
      if dle(min_left, _TREND_MIN_LEFT_HIGH) or dle(max_right, _TREND_MAX_RIGHT):

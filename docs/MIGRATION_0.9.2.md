@@ -430,6 +430,8 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `scorecard_points` gave the special and the missing bin the points of their own weight of evidence | `metric_special` and `metric_missing`, 0 by default, times the coefficient, as optbinning's `Scorecard.fit`; they also enter the range of `'min_max'` and the shift of `intercept_based` | pass the values given to `woe_transform`; `'empirical'` for both gives the old points |
 | `woe_binning(user_splits=, user_splits_fixed=, class_weight=, outlier_detector=, outlier_params=, split_digits=)` raised `NotImplementedError` | served with optbinning's meaning | nothing |
 | `woe_binning(gamma=)`, `prebinning_method='mdlp'` and `monotonic_trend=` `'convex'`, `'concave'`, `'auto_heuristic'`, `'peak_heuristic'`, `'valley_heuristic'` raised `NotImplementedError` | served with optbinning's meaning | nothing |
+| `woe_binning` with `monotonic_trend='auto'`, the default, or `'auto_asc_desc'` searched every trend the word stands for and kept the one of largest total IV | one trend, picked before the search by optbinning's fixed decision trees over the prebins' event rates; a default fit whose picked trend is another one has other bins, and its total IV may be smaller | name the trend (`monotonic_trend='peak'`, ..) to keep a binning; the result's `monotonic_trend` says which trend ran |
+| `woe_binning` of a categorical feature followed the trend named, `'descending'`, `'peak'` or `'valley'` too | is ascending under every trend but None, as in optbinning: the categories stand in event-rate order | nothing |
 | `woe_binning(cat_cutoff=)` was a share of all rows | a share of the feature's values, without the missing and special ones, as in optbinning; a cutoff that leaves no category raises `ValueError` | a larger `cat_cutoff` where a feature has many missing values |
 | `woe_binning(max_bin_size=)` rounded the largest number of records down | rounds it up, as optbinning does | nothing |
 | `metrics.silhouette_score` and `silhouette_samples` refused a `metric` other than the Euclidean distance, `sample_size` and `random_state` | every metric of `pairwise_distances` by name, `'precomputed'`, and its `p`, `w`, `V`, `VI`; the sample is drawn from a fixed seed when `random_state` is None | nothing |
@@ -451,8 +453,6 @@ Names that moved, behaviours that changed and what to change in your code. One r
 - A weight of 0 in `class_weight` raises `ValueError`. optbinning's weight of evidence is then not a number.
 - `prebinning_method='mdlp'` reads the rows of one value with the non-events first. optbinning's sort leaves their order open, and
   which midpoints beside a value of both classes it considers follows from it.
-- `monotonic_trend='auto_heuristic'` picks its trend by optbinning's decision tree. `'auto'` and `'auto_asc_desc'` search every trend
-  they stand for and take the best; optbinning picks one by a decision tree there too.
 - The searches of `'convex'`, `'concave'`, `gamma` and `max_pvalue_policy='all'` stop after 1048576 steps with the status
   `'FEASIBLE'`. optbinning's solver stops at `time_limit` seconds with that status.
 
