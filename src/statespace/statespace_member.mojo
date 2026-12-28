@@ -1537,10 +1537,11 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("member ABI: UnobservedComponents fits the endog the core lends (MEMBER_SEEDS_LENT)")
     var opts = _options(call)
     var job = ss_structural_job(slot, call[].y, _F64P(unsafe_from_address=opts[0]), opts[1])
-    slot[].has_result = False
-    _run(call, job)
     # the series, which predict's filtered, smoothed and dynamic forms filter again: one copy per fit
-    slot[].endog = walk_take_f32(call[].y, "UnobservedComponents", "endog", job.nf * job.nt)
+    var endog = walk_take_f32(call[].y, "UnobservedComponents", "endog", job.nf * job.nt)
+    _run(call, job)
+    # every refusal is above: a refused fit keeps the previous one
+    slot[].endog = endog^
     _uc_keep(slot, job^)
 
 
