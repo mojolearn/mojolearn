@@ -768,7 +768,8 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows, weights_word: Int = 
         # (lane w1025) a hand-off slot's matrix: `dbscan_check_x`'s three refusals in its order, the finite test and the
         # sign from one pass over the slot (audit w1025a: they were two launches)
         var marks = member_handoff_marks(call[].route, member_word_view(x.source, rows, d))
-        if (call[].flags & MEMBER_X_UNTESTED) != 0 and (marks & HANDED_NONFINITE) != 0:
+        var not_finite = (marks & HANDED_NONFINITE) != 0  # (a bit of the pass's answer, no flag of the call)
+        if not_finite and (call[].flags & MEMBER_X_UNTESTED) != 0:
             raise Error("ValueError: Input X contains NaN or infinity (DBSCAN).")
         dbscan_check_square(rows, d)
         dbscan_check_distances((marks & HANDED_NEGATIVE) != 0)
