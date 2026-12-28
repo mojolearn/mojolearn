@@ -735,6 +735,8 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var want_order = keep and route.mode == 0 and w[unsafe_offset=13] != 0.0 and not wide
     var progress = List[Int64](length=MLP_PROGRESS_WORDS if keep else 0, fill=Int64(0))
     var progress_at = Int(progress.unsafe_ptr()) if keep else 0
+    # the record in those words, one view a fit (read and written with `keep` only)
+    var resumed = MutPointer[MLPProgress, MutUntrackedOrigin](unsafe_from_address=progress_at)
     var previous_moments = 0
     var previous_order = 0
     var prior_best = 0.0
@@ -764,7 +766,6 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         var own_at = Int(slot[].wide_moments.unsafe_ptr()) if wide else Int(slot[].moments.unsafe_ptr())
         previous_moments = slot[].prior_moments if lent else own_at
         unsafe_memcpy(dest=progress.unsafe_ptr(), src=slot[].progress.unsafe_ptr(), count=MLP_PROGRESS_WORDS)
-        var resumed = MutPointer[MLPProgress, MutUntrackedOrigin](unsafe_from_address=progress_at)
         # The counters the public fit wrote from this same checkpoint, and the
         # caller's loss history length (`call.block`), checked here, after the
         # layout and vector checks, the old door's order (audit A7, wave 5).
@@ -800,11 +801,10 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
                 raise Error(_warm_text(estimator, "network shape", slot[].sizes, sizes))
         if resumed_warm:
             unsafe_memcpy(dest=progress.unsafe_ptr(), src=slot[].progress.unsafe_ptr(), count=MLP_PROGRESS_WORDS)
-            var held_on = MutPointer[MLPProgress, MutUntrackedOrigin](unsafe_from_address=progress_at)
-            held_on[].rate = w[unsafe_offset=4]
-            held_on[].beta1_power = 1.0
-            held_on[].beta2_power = 1.0
-            shuffle_seed = Int(held_on[].seed)
+            resumed[].rate = w[unsafe_offset=4]
+            resumed[].beta1_power = 1.0
+            resumed[].beta2_power = 1.0
+            shuffle_seed = Int(resumed[].seed)
             if want_order and len(slot[].order) == rows and not early:
                 previous_order = Int(slot[].order.unsafe_ptr())
             prior_best = _lowest_loss(slot, route)
@@ -814,7 +814,7 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
                 UInt64(Int(w[unsafe_offset=17])) | (UInt64(Int(w[unsafe_offset=18])) << 32))
             shuffle_seed = Int(xseq_stream_child_seed(seed, total) % UInt64(2147483647))
             if keep:
-                MutPointer[MLPProgress, MutUntrackedOrigin](unsafe_from_address=progress_at)[] = MLPProgress(
+                resumed[] = MLPProgress(
                     0, 0, 0, Int64(shuffle_seed), UInt64(shuffle_seed), 0, 1, 1, 0)
     else:
         slot[].params = List[Float32](length=total, fill=0.0)
@@ -838,7 +838,7 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
             slot[].params = List[Float32]()
         shuffle_seed = Int(xseq_stream_child_seed(seed, offset) % UInt64(2147483647))
         if keep:
-            MutPointer[MLPProgress, MutUntrackedOrigin](unsafe_from_address=progress_at)[] = MLPProgress(
+            resumed[] = MLPProgress(
                 0, 0, 0, Int64(shuffle_seed), UInt64(shuffle_seed), 0, 1, 1, 0)
     slot[].fitted = False
     slot[].token = 0
@@ -957,10 +957,9 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         # n_iter_ and t_ are the checkpoint's counters, as the door wrote
         # them; the curve block holds this call's losses (the caller appends
         # a continued call's loss to its history).
-        var done = MutPointer[MLPProgress, MutUntrackedOrigin](unsafe_from_address=progress_at)
         # (a warm start's n_iter_ is this fit's own epochs, scikit-learn's rule; t_ and the losses are every fit's)
-        slot[].scalars[0] = Float64(n_iter) if warm else Float64(Int(done[].epochs))
-        slot[].scalars[3] = Float64(Int(done[].samples))
+        slot[].scalars[0] = Float64(n_iter) if warm else Float64(Int(resumed[].epochs))
+        slot[].scalars[3] = Float64(Int(resumed[].samples))
         slot[].moments = moments^
         slot[].wide_moments = wide_moments^
         slot[].progress = progress^
