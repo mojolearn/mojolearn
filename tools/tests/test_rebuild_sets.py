@@ -95,7 +95,8 @@ def test_a_comment_is_in_no_set_and_a_code_edit_beside_it_is(monkeypatch, capsys
     monkeypatch.setattr(capi_split, "load_map", lambda: MAP)
     monkeypatch.setattr(ntc, "generated_inputs", lambda: {})
     monkeypatch.setattr(CT, "changed_files", lambda repo, since, sha: list(changed))
-    monkeypatch.setattr(RS, "library_reach", lambda m, workers: (SETS, ADJ, ROOTS, {"linear": set(), "trees": {"linear"}}))
+    monkeypatch.setattr(RS, "library_reach", lambda m, workers: (SETS, ADJ, ROOTS, {"linear": {"trees"}, "trees": {"linear"}},
+                                                                  {"linear": set(), "trees": set()}))
     monkeypatch.setattr(RS, "comment_only", lambda since, files: [p for p in files if p in comments])
     monkeypatch.setattr(RS, "recorded_seconds", lambda target, mode, more=(): {})
     monkeypatch.setattr(RS, "check_programs", lambda m, files, staged: asked.append((files, staged)) or list(files))
@@ -113,7 +114,7 @@ def test_a_comment_is_in_no_set_and_a_code_edit_beside_it_is(monkeypatch, capsys
     assert any(ln.startswith("CHECKS THAT RUN AGAIN: 1 of 9 ") for ln in got)
     comments.clear()
     got = lines()
-    assert "LIBRARIES host identical: 2 of 3: linear,trees" in got and "VERIFY ROWS: 2 of 2" in "\n".join(got)
+    assert "LIBRARIES host identical: 2 of 3: linear,trees" in got and "VERIFY ROWS: 2 of 2: linear,trees" in got
     assert asked.pop()[0] == changed and any(ln.startswith("CHECKS THAT RUN AGAIN: 2 of 9 ") for ln in got)
 
 

@@ -12,8 +12,10 @@ why"). Given changed files, or the commit the last build was made at, it prints 
     CHECKS THAT RUN AGAIN   those and the ones whose process opened a library that rebuilds (the evidence table's record:
                             tools/ops/verdict_table.py CARRIED BY WHAT IT OPENED); a check that answers through the
                             library and has no record yet runs, and is counted apart
-    VERIFY ROWS             the units whose verify row goes stale (capi_split.verify_keys: the front's closure, the
-                            unit's own, and those of the units its lanes reach by a class or a function)
+    VERIFY ROWS             the units whose verify row goes stale at the release: the front's closure, the unit's own, and
+                            those of every unit its lanes can reach, through a seam too (check_tiers.unit_reach, the
+                            reach the evidence keys and tools/release_changed.py hold; until lane w984 this line left the
+                            seams out and named too few); then the ones a verify table names by a class or a function
 
     rebuild_sets.py FILE [FILE ...]      repository paths, as if each were edited (one line of code)
     rebuild_sets.py --since SHA          the files changed between SHA and HEAD
@@ -114,7 +116,8 @@ def via_lines(groups: dict, chains: bool = False) -> list[str]:
 
 def library_reach(m: dict, workers: int):
     """({mode: {library: the staged files its build key holds}}, the import graph, the roots, {unit: the units its verify
-    lanes reach by a class or a function}) of this checkout: one staging, one graph, two cuts of it."""
+    row's key holds (check_tiers.unit_reach)}, {unit: those its verify table names by a class or a function}) of this
+    checkout: one staging, one graph, two cuts of it."""
     import capi_split
     import core_reach
     tree = Path(tempfile.mkdtemp(prefix="rebuild_sets_")).resolve()
@@ -131,7 +134,10 @@ def library_reach(m: dict, workers: int):
         class_unit = capi_split._class_units(m)
         class_unit.update(capi_split._function_units(m, tree))
         units = {n: None for n, _r in roots if n != "front"}
-        return sets, adj, roots, {u: set(capi_split._reached_units(u, class_unit, units)) for u in units}
+        named = {u: set(capi_split._reached_units(u, class_unit, units)) for u in units}
+        # (the closures the evidence keys' reach is read from hold every file, the fast-only ones too)
+        reach = CT.unit_reach(m, units, sets["fast"], {u: sorted(r) for u, r in named.items()})
+        return sets, adj, roots, {u: set(r) for u, r in reach.items()}, named
     finally:
         shutil.rmtree(tree, ignore_errors=True)
 
@@ -263,7 +269,7 @@ def main(argv=None) -> int:
     m = capi_split.load_map()
     generated = ntc.generated_inputs()
     every = capi_split.KEY_TOOLCHAIN + core_reach.build_steps()
-    sets, adj, roots, reach = library_reach(m, workers)
+    sets, adj, roots, reach, named = library_reach(m, workers)
     print("CHANGED %d files: %s%s" % (len(changed), " ".join(changed[:12]), " ..." if len(changed) > 12 else ""))
     comments = set(comment_only(a.since, changed)) if a.since else set()
     for p in sorted(comments):
@@ -300,8 +306,12 @@ def main(argv=None) -> int:
         rows = rows_reached(rebuilt, reach)
         lines.append("VERIFY ROWS: %d of %d%s: %s" % (
             len(rows), len(reach), " (the front holds a changed file, and it runs every lane)"
-            if len(rows) == len(reach) and rows else "", ",".join(rows) or "none"))
-        doc.update(check_programs=programs, checks=stale, checks_unrecorded=unknown, verify_rows=rows)
+            if "front" in rebuilt else "", ",".join(rows) or "none"))
+        by_name = rows_reached(rebuilt, named)
+        lines.append("VERIFY ROWS whose table names a class or function of a rebuilt library, their own among them: %d: %s"
+                     % (len(by_name), ",".join(by_name) or "none"))
+        doc.update(check_programs=programs, checks=stale, checks_unrecorded=unknown, verify_rows=rows,
+                   verify_rows_named=by_name)
     print("\n".join(lines))
     if a.json:
         Path(a.json).write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
