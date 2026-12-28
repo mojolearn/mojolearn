@@ -11,7 +11,7 @@
   {"lane": "identity.w920.kmeans-fit-transform", "old_case": "lane w920: fit_transform answered the squared distance", "profile": "identity",
    "note": "KMeans(n_clusters=1).fit_transform of (-3, -4) and (3, 4): the distances the fit itself writes. Fault arm w920-transform-root-dropped: 25, 25: WRONG.",
    "expect": {"values": [5.0, 5.0], "atol": 1e-5},
-   "expect_source": "the center is the mean (0, 0), and each row is the hypotenuse of 3 and 4 from it",
+   "expect_source": "by hand: the center is the mean, ((-3 + 3) / 2, (-4 + 4) / 2) = (0, 0), and each row is the root of 3 * 3 + 4 * 4 = 25 from it, 5",
    "estimator": "KMeans", "construct": {"n_clusters": 1, "random_state": 0}, "fit": false,
    "calls": [{"method": "fit_transform", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [-3.0, -4.0, 3.0, 4.0]}]}]},
 
