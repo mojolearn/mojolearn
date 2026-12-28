@@ -24,14 +24,13 @@
              {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, 1.0, 0.0]}]}]},
 
   {"lane": "identity.w973.self-training-in-a-search", "profile": "identity",
-   "note": "GridSearchCV(SelfTrainingClassifier(DecisionTreeClassifier()), {'threshold': [0.75]}, cv=2, scoring='accuracy') fitted on x = 0, 1 four times over with y = 3, 8, 3, 8, -1, -1, -1, -1, then predict of 0, 1, 0; best_score_ is read too.",
+   "note": "GridSearchCV(SelfTrainingClassifier(DecisionTreeClassifier()), {'threshold': [0.75]}, cv=2, scoring='accuracy') fitted on x = 0, 1 four times over with y = 3, 8, 3, 8, -1, -1, -1, -1, then predict of 0, 1, 0. (Round r51: its best_score_, 0.5, was stated as a fitted attribute, and a search's best_score_ is a RESULT, read with mojolearn_estimator_result, which no attribute expectation of a verify test reads: the statement went; the score of a search over a self-training is judged by identity.w974.chain-folds-score-codes and identity.w974.whole-calibration-over-a-pipeline-of-a-search, whose answers depend on which of two candidates it takes.)",
    "expect": {"values": [3, 8, 3], "atol": 0},
    "expect_source": "scikit-learn 1.9.1 model_selection/_search.py: the folds and the scores read y as given, -1 a class of it; each candidate's fit reads -1 as no label. Each half holds one 3 at 0, one 8 at 1 and a row of -1 at each x, so the tree of either half answers 3 at 0 and 8 at 1: right for the two labelled rows of the other half and wrong for its two of -1: 0.5 each time. The refit on all the rows answers 3 and 8. Fault arm w973-unlabelled-a-class (-1 is a class like any other): every leaf holds as many rows of -1 as of its label, and the first class wins: -1, -1, -1: WRONG.",
    "estimator": "GridSearchCV",
    "make": [{"estimator": "DecisionTreeClassifier", "construct": {}},
             {"estimator": "SelfTrainingClassifier", "construct": {}, "refs": {"estimator": 0}}],
    "refs": {"estimator": 1}, "construct": {"cv": 2, "scoring": "accuracy"}, "grid": [{"key": "threshold", "values": [0.75]}], "fit": false,
-   "expect_attributes": [{"of": "best_score_", "values": [0.5], "tolerance": 1e-12}],
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [3, 8, 3, 8, -1, -1, -1, -1]}]},
              {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, 1.0, 0.0]}]}]},
 
