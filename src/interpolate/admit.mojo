@@ -96,29 +96,56 @@ def ip_value_arrays(operation: Int, mut axis_word: Int, mut lowest: Int, mut hig
     return List[Int]()
 
 
-def ip_pairs_axis(operation: Int, mut q: List[Int]) raises:
+def _as_pairs(address: Int, count: Int) -> List[Float64]:
+    """Real numbers as complex ones: each with the second part 0. One split over the cores."""
+    var words = List[Float64](length=2 * count, fill=0.0)
+    var src = FnF64Ptr(unsafe_from_address=address)
+    var tasks = max(host_predict_task_count_work(count, 2 * count), 1)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def part(t: Int) {mut words, imm src, imm count, imm chunk}:
+        for i in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's numbers
+            words[2 * i] = src[unsafe_offset=i]
+
+    host_parallelize(part, tasks, 2 * count)
+    return words^
+
+
+def ip_pairs_axis(operation: Int, a: FnIntPtr, mut q: List[Int], mut addresses: List[Int],
+                  mut held: List[List[Float64]]) raises:
     """The request of an operation given complex values, with their two parts as one axis more; every other request as it is.
-    Once a call: a look at the first array of values' dtype."""
+    Once a call: a look at the values' dtypes. Values and derivatives at their ends of which one is complex are all complex,
+    as scipy's: the real ones are copied to pairs in `held`, and `addresses` is then the request's addresses with theirs
+    (else it stays empty); the caller names both after the call."""
     var axis_word = -1
     var lowest = 0
     var highest = -1
     var arrays = ip_value_arrays(operation, axis_word, lowest, highest)
     if len(arrays) == 0:
         return
-    var complex = 0
-    var given = 0
+    var complex = False
     for j in range(len(arrays)):  # small-loop(one to three arrays)
         var k = arrays[j]
-        var dtype = q[IP_DTYPES + k] & ~DEVICE_ARRAY_BIT
-        if dtype == FN_C128:
-            complex += 1
-        if q[9 * k] > 0 or dtype == FN_C128 or j == 0:
-            given += 1
-    if complex == 0:
+        if (q[IP_DTYPES + k] & ~DEVICE_ARRAY_BIT) == FN_C128:  # (0 where the array was not given)
+            complex = True
+    if not complex:
         return
-    if complex != given:
-        raise Error("TypeError: mojolearn.interpolate: the values and the derivatives at their ends are all complex arrays or "
-                    + "none is; give the real ones as complex128 too")
+    for j in range(len(arrays)):  # small-loop(one to three arrays)
+        var k = arrays[j]
+        if a[unsafe_offset=k] == 0 or (q[IP_DTYPES + k] & ~DEVICE_ARRAY_BIT) == FN_C128:
+            continue
+        if on_device(q[IP_DTYPES + k]):
+            raise Error("TypeError: mojolearn.interpolate: real values on the device go with real derivatives at their ends; "
+                        + "give the values as complex128")
+        if len(addresses) == 0:
+            for s in range(INTERPOLATE_FN_ADDRESSES):  # small-loop(the request's addresses)
+                addresses.append(a[unsafe_offset=s])
+        var count = 1
+        for d in range(q[9 * k]):  # small-loop(the axes)
+            count *= q[9 * k + 1 + d]
+        held.append(_as_pairs(a[unsafe_offset=k], count))
+        addresses[k] = Int(held[len(held) - 1].unsafe_ptr())
+        q[IP_DTYPES + k] = FN_C128
     var rank = q[9 * arrays[0]]
     if axis_word >= 0:
         var axis = q[IP_P + axis_word]

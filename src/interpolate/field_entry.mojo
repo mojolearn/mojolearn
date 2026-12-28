@@ -14,11 +14,13 @@ neighbourhoods of the points asked for in one stack a round. No state."""
 from cluster.neighbor_search import NEIGHBOR_ALGORITHM_KD_TREE, neighbor_tree_knn_once
 from cluster.neighbor_words import NEIGHBOR_CODE_EUCLIDEAN
 from core.d64_words import dadd, dmul, dneg, dv, dw
-from core.device_lent import LentAnswers
+from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, lent_marks
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult
 from core.host_finite_scan import host_all_finite_list
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.neural_context import process_ctx
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
+from core.structured_context import STRUCTURED_CTX_SLOT
 from interpolate.admit import (
     Asked, IP_LIST, IP_OTHER_AXES, IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_RISES, ip_field, ip_fields, ip_finite,
     ip_alloc, ip_items, ip_line, ip_needed, ip_one, ip_order, ip_product, ip_ranges_of, ip_replaced, ip_shape, ip_write,
@@ -615,9 +617,10 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
 
 
 def _narrowed[DEVICE: Bool](points: InterpArray, n: Int, d: Int, asked: Asked, count: Int, rescale: Bool,
-                            mut rows: List[Float32], mut wanted: List[Float32]) raises:
+                            mut rows: List[Float32], mut wanted: List[Float32]) raises -> Bool:
     """The float32 coordinates the neighbour search holds, of the points and of those asked for: each less the points' least
-    one, over its scale (interpolate/coordinate_cells.mojo), a tuple's coordinate arrays brought together."""
+    one, over its scale (interpolate/coordinate_cells.mojo), a tuple's coordinate arrays brought together. Whether all are
+    finite, asked on the call's own column: on a GPU nothing is done to them on the host, which hands them to the search."""
     var blocks = (n + RANGE_BLOCK - 1) // RANGE_BLOCK
     var asked_words = 0
     var places = List[Int32]()
@@ -653,6 +656,12 @@ def _narrowed[DEVICE: Bool](points: InterpArray, n: Int, d: Int, asked: Asked, c
     run.run[IC_RANGE](d, 2 * blocks, InterpArgs(least_at, scale_at, 0, pairs_at, blocks, 1 if rescale else 0))
     run.run[IC_NARROW]((n * d + 1) // 2, 6, InterpArgs(0, n * d, d, least_at, scale_at, rows_at, 0))
     run.run[IC_NARROW](wanted_words, 16, InterpArgs(asked_at, count * d, d, least_at, scale_at, wanted_at, form))
+    comptime if DEVICE:  # the two tables stand one behind the other, the last half word of an odd one 0
+        var marks = lent_marks(process_ctx[STRUCTURED_CTX_SLOT](), run.address(rows_at),
+                               2 * (wanted_at + wanted_words - rows_at))
+        if (marks & (LENT_NAN | LENT_INFINITE)) != 0:
+            run.finish()
+            return False
     rows = List[Float32](length=2 * ((n * d + 1) // 2), fill=Float32(0))
     wanted = List[Float32](length=2 * wanted_words, fill=Float32(0))
     run.take(rows_at, (n * d + 1) // 2, Int(rows.unsafe_ptr()))
@@ -660,6 +669,10 @@ def _narrowed[DEVICE: Bool](points: InterpArray, n: Int, d: Int, asked: Asked, c
     run.finish()
     _ = len(rows)  # (both written through their addresses until the wait above)
     _ = len(wanted)
+    comptime if DEVICE:
+        return True
+    else:
+        return host_all_finite_list(rows) and host_all_finite_list(wanted)
 
 
 def _nearest[DEVICE: Bool](points: InterpArray, n: Int, d: Int, asked: Asked, count: Int, k: Int, rescale: Bool,
@@ -668,8 +681,7 @@ def _nearest[DEVICE: Bool](points: InterpArray, n: Int, d: Int, asked: Asked, co
     least one, in float64, so that points far from the origin keep their distances in the search's float32."""
     var rows = List[Float32]()
     var wanted = List[Float32]()
-    _narrowed[DEVICE](points, n, d, asked, count, rescale, rows, wanted)
-    if not host_all_finite_list(rows) or not host_all_finite_list(wanted):
+    if not _narrowed[DEVICE](points, n, d, asked, count, rescale, rows, wanted):
         raise Error("ValueError: mojolearn.interpolate." + name + ": the coordinates' differences must stay below 3.4e38, "
                     + "the largest number the neighbour search holds")
     var found = List[Int32](length=count * k, fill=Int32(0))

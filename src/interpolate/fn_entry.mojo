@@ -253,13 +253,15 @@ def interpolate_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: 
             raise Error("RuntimeError: mojolearn interpolate entry: the request layout differs")
         if operation < 0 or operation >= INTERPOLATE_FN_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn interpolate entry: unknown operation " + String(operation))
-        var a = FnIntPtr(unsafe_from_address=aa)
         var given = FnIntPtr(unsafe_from_address=pp)
         # the request's ints, a union param's word read in either form the schema reader writes (core/fn_words.mojo)
         var words = List[Int](capacity=np)
         for k in range(np):  # small-loop(the request's ints, once a call)
             words.append(given[unsafe_offset=k] if k < IP_P else fn_word_int(given, k))
-        ip_pairs_axis(operation, words)
+        var addresses = List[Int]()  # the request's, where a real array was made a complex one beside others (`pairs`)
+        var pairs = List[List[Float64]]()
+        ip_pairs_axis(operation, FnIntPtr(unsafe_from_address=aa), words, addresses, pairs)
+        var a = FnIntPtr(unsafe_from_address=aa if len(addresses) == 0 else Int(addresses.unsafe_ptr()))
         var q = FnIntPtr(unsafe_from_address=Int(words.unsafe_ptr()))
         var f = FnF64Ptr(unsafe_from_address=ff)
         var fields: FnResult
@@ -275,7 +277,9 @@ def interpolate_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: 
             fields = _curves_and_surfaces[DEVICE](operation, a, q, f)
         else:
             fields = _several_axes[DEVICE](operation, a, q, f)
-        _ = len(words)  # read through q above
+        _ = len(words)  # read through q above, the next two through a
+        _ = len(addresses)
+        _ = len(pairs)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         return 0
     except error:

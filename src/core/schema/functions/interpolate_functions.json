@@ -71,8 +71,8 @@
       "entry": {"operation": 2},
       "arrays": [
         "x", {"like": "y_complex", "name": "y"},
-        {"name": "bc_start", "role": "data", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 82}, "doc": "The derivative at the first place of each curve (y's shape without the axis), complex exactly when y is; None is zero."},
-        {"name": "bc_end", "role": "data", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 83}, "doc": "The derivative at the last place of each curve, complex exactly when y is; None is zero."}
+        {"name": "bc_start", "role": "data", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 82}, "doc": "The derivative at the first place of each curve (y's shape without the axis), real or complex: where y or a derivative is complex the spline is; None is zero."},
+        {"name": "bc_end", "role": "data", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 83}, "doc": "The derivative at the last place of each curve, real or complex; None is zero."}
       ],
       "params": [
         "axis",
@@ -81,7 +81,7 @@
         "device"
       ],
       "outputs": [
-        {"name": "c", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The coefficients, (4, n - 1, ...), the highest power of x - x[i] first, then y's axes without `axis`; complex128 when y is complex."},
+        {"name": "c", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The coefficients, (4, n - 1, ...), the highest power of x - x[i] first, then y's axes without `axis`; complex128 when y or a derivative is complex."},
         {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints, (n,)."}
       ],
       "conformance": {"refusal": {"param": "bc_type", "kind": "str", "value": "free", "text": "ValueError: bc_type='free' is not allowed."}}
