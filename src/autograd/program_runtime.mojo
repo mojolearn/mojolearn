@@ -507,17 +507,22 @@ def train_program_extras[E: Exec & Movable & Deinitable](
     target: CastIn, loss_kind: Int, delta: Float32, optimizer: Int, parameters: List[Int],
     epochs: Int, batch: Int, shuffle_rows: Bool, seed: UInt64, curve: FP,
     tol: Float32, n_iter_no_change: Int, mut extras: FitExtras,
-    step_curve: Int = 0, loop_words: Int = 0, device_srcs: Bool = False,
+    step_curve: Int = 0, loop_words: Int = 0, device_srcs: Bool = False, scaler_address: Int = 0,
 ) raises -> Tuple[Int, Int, Int]:
     """Program.fit with a schedule and / or a validation pass (FitExtras, lane scvi-2): the loop's EXTRAS
     instance, chosen here once per fit as `train_program_control` chooses its instance (grouped, custom). Returns
     as `train_program_control`; the validation curve is written to `extras.val_curve` after the loop. The held-out
-    buffers are freed before returning; `extras` keeps no executor memory."""
+    buffers are freed before returning; `extras` keeps no executor memory. Lane w1065: `scaler_address` not 0 is an
+    enabled GradScaler's state (Program.fit(grad_scaler=); the session member's fit alone gives one)."""
+    var address = Int(Pointer(to=extras))
+    if scaler_address != 0:
+        return train_program_scaled(s, pid, srcs, shapes, target, loss_kind, delta, optimizer, parameters, epochs,
+                                    batch, shuffle_rows, seed, curve, scaler_address, tol, n_iter_no_change,
+                                    extras_address=address)
     var grouped = optimizer >= 1 and optimizer <= len(s.opts) and s.opts[optimizer - 1].pg >= 0
     var custom = s.cbw.holds_rules() or _fit_may_record_custom(s.programs[s._program_index(pid)])
     if extras.val_program > 0:
         custom = custom or _fit_may_record_custom(s.programs[s._program_index(extras.val_program)])
-    var address = Int(Pointer(to=extras))
     var none = List[Int]()
     if grouped:
         if custom:
@@ -565,9 +570,11 @@ struct ProgramFitPeriod(Movable):
     var written: Int
     var error: String
     var context: Int  # the writer's own address word (0 for the session member's writer; a native check's record)
+    var scaler: Int  # lane w1065: the fit's enabled GradScaler (its AmpScaler's address), saved with the state; 0: none
 
     def __init__(out self):
         self.context = 0
+        self.scaler = 0
         self.call = List[ProgramPeriodCall]()
         self.every = 0
         self.since = 0
@@ -694,6 +701,7 @@ def train_program_control[E: Exec & Movable & Deinitable](
 def train_program_source[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], pid: Int, mut stream: BatchSource, loss_kind: Int, delta: Float32, optimizer: Int,
     parameters: List[Int], epochs: Int, max_steps: Int, curve: FP, condition_id: Int, otherwise_id: Int,
+    scaler_address: Int = 0,
 ) raises -> Tuple[Int, Int, Int]:
     """Program.fit(source=) (lane batch-source, 2026-11-25): the fit loop's STREAMED instance
     (`_train_program_control[..., streamed=True]`), chosen once per fit like the grouped and custom instances, so a
@@ -701,16 +709,19 @@ def train_program_source[E: Exec & Movable & Deinitable](
     (autograd/batch_source.mojo) at its consumed position: one loop iteration is the rest of the source's current
     epoch (at most `max_steps` batches in the whole call when > 0); the next batch is read ahead after each step is
     queued; `stream.epoch` / `stream.consumed` are left at the consumed position. Returns as
-    `train_program_control`."""
+    `train_program_control`. Lane w1065: `scaler_address` not 0 is an enabled GradScaler's state (no condition)."""
+    var srcs = List[CastIn]()
+    var shapes = List[ShapeN]()
+    var target = CastIn.f32_c(0, 1, 1)
+    var address = Int(Pointer(to=stream))
+    if scaler_address != 0:
+        return train_program_scaled(s, pid, srcs, shapes, target, loss_kind, delta, optimizer, parameters, epochs, 1,
+                                    False, 0, curve, scaler_address, stream_address=address, max_steps=max_steps)
     var grouped = optimizer >= 1 and optimizer <= len(s.opts) and s.opts[optimizer - 1].pg >= 0
     var custom = s.cbw.holds_rules() or _fit_may_record_custom(s.programs[s._program_index(pid)])
     if condition_id > 0 and otherwise_id > 0:
         custom = (custom or _fit_may_record_custom(s.programs[s._program_index(condition_id)])
                   or _fit_may_record_custom(s.programs[s._program_index(otherwise_id)]))
-    var srcs = List[CastIn]()
-    var shapes = List[ShapeN]()
-    var target = CastIn.f32_c(0, 1, 1)
-    var address = Int(Pointer(to=stream))
     var none = List[Int]()
     if grouped:
         if custom:
