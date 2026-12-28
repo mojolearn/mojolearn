@@ -503,6 +503,9 @@ struct Tape(Movable):
     var _recorded_live: Bool
     # A node of this graph keeps a copy of words another node holds (`copies_words`). Cleared by reset.
     var _copied: Bool
+    # Lane w1059 (`keep_operand`): pairs (node y, node x), y's backward reads x's value though x is no input of y.
+    # Cleared by reset; empty in a graph without a checkpointed segment or scan.
+    var _kept_operands: List[Int]
 
     def __init__(out self):
         self._nodes = List[_Node]()
@@ -527,6 +530,7 @@ struct Tape(Movable):
         self._grad_node = List[Int]()
         self._recorded_live = False
         self._copied = False
+        self._kept_operands = List[Int]()
 
     def no_grad(mut self):
         """Enter inference mode: later operations keep no graph or gradients.
@@ -630,6 +634,7 @@ struct Tape(Movable):
         self._grad_node.clear()
         self._recorded_live = False
         self._copied = False
+        self._kept_operands.clear()
 
     def arm_fold_word(mut self, dst: FP, factor: Float32):
         """AUTOGRAD_CURVE_WORD: the next AXIS_ALL sum or mean recorded on
@@ -1157,7 +1162,8 @@ struct Tape(Movable):
 
     def _stale_find[R: BackwardRules](self, root: Int, rules: R, mut at: Int, mut which: Int) -> Bool:
         """THE VERSION CHECK: whether a backward from node `root` needs a value that was written in place after
-        the node that needs it was recorded; then `at` is that node and `which` its input (-1: its own output).
+        the node that needs it was recorded; then `at` is that node and `which` its input (-1: its own output;
+        READS_KEPT_IDS: ids it saved; -2 - q: the kept operand at `_kept_operands[q + 1]`).
         One length test for a graph that was never written in place. Else one walk over the nodes the backward
         differentiates, one compare per value a node's VJP needs (`_vjp_needs`), before any gradient is touched.
         `rules`: the backward's own rules, which say what each custom node's rule reads (lane w1009)."""
@@ -1188,7 +1194,25 @@ struct Tape(Movable):
                 at = i
                 which = READS_KEPT_IDS
                 return True
+        for q in range(0, len(self._kept_operands), 2):  # driver-loop: over the operands the graph's checkpoints keep
+            var y = self._kept_operands[q]
+            if y <= root and active[y] and self._written_at[self._kept_operands[q + 1]] > y:
+                at = y
+                which = -2 - q
+                return True
         return False
+
+    def keep_operand(mut self, y: Tensor, x: Tensor) raises:
+        """Lane w1059: say that y's backward reads x's value though x is no input of y, because no gradient goes to x (a
+        checkpointed segment runs again from every operand: its integer ids, a mask, a constant). A backward from y
+        after an in-place write of x is refused as for an input the rule reads, by the same two words (`_written_at`
+        and y's place in the graph). PyTorch's reentrant checkpoint saves every tensor it was given, whether it needs
+        a gradient or not (torch/utils/checkpoint.py, `CheckpointFunction.forward`). Not an input with a flag: a
+        custom node's backward reserves a gradient for each of its inputs, the ones that take none among them. Two
+        integers once per recorded operand."""
+        var at = self._check(y)
+        self._kept_operands.append(at)
+        self._kept_operands.append(self._check(x))
 
     def _kept_ids[R: BackwardRules](self, i: Int, rules: R) -> Int:
         """Lane w1051: the tensor of integer ids that node i saved and that was written in place after i was recorded, or
@@ -1267,6 +1291,9 @@ struct Tape(Movable):
         elif which >= 0:
             p = self._parents[self._nodes[at].start + which]
             said = String("input ") + String(which)
+        elif which <= -2:
+            p = self._kept_operands[-2 - which + 1]
+            said = String("an operand that takes no gradient")
         raise Error(String(_VERSION_REFUSAL) + ": a tensor of " + String(self._nodes[p].rows) + " x "
             + String(self._nodes[p].cols) + " elements, " + said + " of an operation recorded before the write, is "
             + "at version " + String(self._version[p]) + "; record the graph again after the write")

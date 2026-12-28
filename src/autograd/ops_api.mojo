@@ -4706,9 +4706,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 req.append(self.tape.requires_grad(t))
             rec.role.append(d)
 
-    def _ckpt_admit(mut self, var rec: CkptRecord, edges: List[Tensor], value: FP, shape: ShapeN) raises -> Int:
+    def _ckpt_admit(
+        mut self, var rec: CkptRecord, operands: List[Tensor], edges: List[Tensor], value: FP, shape: ShapeN,
+    ) raises -> Int:
         """Record the checkpointed node: its record (the graph's records restart after a tape reset) and ONE custom
-        node over `edges` whose value is `value` (tape storage) of `shape`."""
+        node over `edges` whose value is `value` (tape storage) of `shape`. Lane w1059: the `operands` that are no
+        edge of it (the record's op_edge -1: ids, a mask, a value no output's gradient reaches) are kept too, since
+        the recompute reads each again: a write of one before the backward is refused (`Tape.keep_operand`)."""
         var node = len(self.tape._nodes)
         var ri = self.ckpt.admit(node)
         rec.node = node
@@ -4721,6 +4725,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var t = self.tape.custom_nd(self.ex, edges, value, shape, NN_CKPT_TAG, saved)
         if t._index != node:
             raise Error("checkpoint: the tape recorded the checkpointed node at an unexpected index")
+        for d in range(len(operands)):  # driver-loop: over the distinct operands (two integers for one without an edge)
+            if self.ckpt.records[ri].op_edge[d] < 0:
+                self.tape.keep_operand(t, operands[d])
         return self._add(t, 0, False, 0)
 
     def _ckpt_tape_backward[custom: Bool = False](mut self, root: Tensor, seed: Tensor) raises:
@@ -4941,7 +4948,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 edges.append(op_t[d])
         if len(edges) == 0:
             return self._leaf(out_fp, shape)
-        return self._ckpt_admit(rec^, edges, out_fp, shape)
+        return self._ckpt_admit(rec^, op_t, edges, out_fp, shape)
 
     def _ckpt_apply(mut self, ri: Int, node: Int, upstream: FP, gradients: List[FP]) raises:
         """The rule of checkpointed node `node` (record `ri`), called by CbwRules.apply while the session's tape
@@ -5214,7 +5221,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 edges.append(op_t[d])
         if len(edges) == 0:
             return self._leaf(packed_fp, ShapeN.matrix(total, 1))
-        return self._ckpt_admit(rec^, edges, packed_fp, ShapeN.matrix(total, 1))
+        return self._ckpt_admit(rec^, op_t, edges, packed_fp, ShapeN.matrix(total, 1))
 
     def _ckpt_scan_backward[custom: Bool](
         mut self, mut sc: ScanCell, rec: CkptRecord, upstream: FP, mut carry: List[Bool], dest: List[Int],
