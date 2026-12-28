@@ -3,9 +3,12 @@
 """THE ACTIVATION OF A MIXTURE-OF-EXPERTS BLOCK (hidden_act), once for its five hidden products (sequence/moe.mojo's
 item and moe_tiled / moe_reg / moe_mma / moe_grouped's kernels) and the gradient's gate.
 
-Every product is compiled twice from one body: `ANY` False is 'silu', the fused form as it was (no branch, no word
-more in its loop), under OP_MOE_HIDDEN / OP_MOEB_DGU; `ANY` True reads the activation's code from the launch's
-arguments, under OP_MOEB_HIDDEN_ACT / OP_MOEB_DGU_ACT. A launch picks the code once (sequence/moe_act_launch.mojo).
+Every product has two entries of one body: `ANY` False is 'silu', the fused form as it was (no branch, no word more in
+its loop, no word more among its kernel's arguments: lane w1051), under OP_MOE_HIDDEN / OP_MOEB_DGU; `ANY` True reads
+the activation's code from the launch's arguments, under OP_MOEB_HIDDEN_ACT / OP_MOEB_DGU_ACT. A launch picks the code
+once (sequence/moe_act_launch.mojo): which activation a block has is known when it runs. What a build compiles: an
+identical one the products once, in the shared GEMM, and the small epilogue twice (sequence/moe_grouped.mojo); a fast
+one the fused kernels its target launches, twice.
 
 The codes, their spellings and a block's options word: sequence/moe_act_words.mojo. A LEAF: no state."""
 from checks.numerics import (

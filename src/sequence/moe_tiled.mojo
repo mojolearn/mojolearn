@@ -51,9 +51,26 @@ def _block_expert(boff: FP, n_experts: Int, b: Int) -> Int:
     return e
 
 
-def moe_hidden_tiled_kernel[ANY: Bool](
+def moe_hidden_tiled_kernel(
+    x: FP, gu: FP, order: FP, poff: FP, boff: FP, h: FP,
+    d_model: Int32, n_ff: Int32, top_k: Int32, n_experts: Int32, n_ftiles: Int32,
+):
+    """'silu': the fused product, no activation word among its arguments."""
+    _hidden_tiled[False](x, gu, order, poff, boff, h, d_model, n_ff, top_k, n_experts, n_ftiles, 0)
+
+
+def moe_hidden_tiled_act_kernel(
     x: FP, gu: FP, order: FP, poff: FP, boff: FP, h: FP,
     d_model: Int32, n_ff: Int32, top_k: Int32, n_experts: Int32, n_ftiles: Int32, act: Int32,
+):
+    """The same product under the activation of code `act`."""
+    _hidden_tiled[True](x, gu, order, poff, boff, h, d_model, n_ff, top_k, n_experts, n_ftiles, Int(act))
+
+
+@always_inline
+def _hidden_tiled[ANY: Bool](
+    x: FP, gu: FP, order: FP, poff: FP, boff: FP, h: FP,
+    d_model: Int32, n_ff: Int32, top_k: Int32, n_experts: Int32, n_ftiles: Int32, act: Int,
 ):
     """`op_moe_hidden[ANY]` over a block of TILE_P pairs x TILE_Q features of one
     expert: h[p, f] = silu(g) * u with g, u the chains over d."""
@@ -122,7 +139,7 @@ def moe_hidden_tiled_kernel[ANY: Bool](
         barrier()
         d0 += TILE_K
     if pair >= 0 and f_ok:
-        st(h, pair * F + f, mul(moe_act[ANY](g, Int(act)), u))
+        st(h, pair * F + f, mul(moe_act[ANY](g, act), u))
 
 
 def moe_out_tiled_kernel(

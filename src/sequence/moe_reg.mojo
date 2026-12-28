@@ -101,9 +101,25 @@ def _block_map(poff: FP, En: Int, nq: Int, b: Int) -> Tuple[Int, Int]:
     return (-1, 0)
 
 
-def moe_hidden_reg_kernel[ANY: Bool](
+def moe_hidden_reg_kernel(
+    x: FP, gu: FP, order: FP, poff: FP, h: FP, d_model: Int32, n_ff: Int32, top_k: Int32, n_experts: Int32,
+):
+    """'silu': the fused product, no activation word among its arguments."""
+    _hidden_reg[False](x, gu, order, poff, h, d_model, n_ff, top_k, n_experts, 0)
+
+
+def moe_hidden_reg_act_kernel(
     x: FP, gu: FP, order: FP, poff: FP, h: FP,
     d_model: Int32, n_ff: Int32, top_k: Int32, n_experts: Int32, act: Int32,
+):
+    """The same product under the activation of code `act`."""
+    _hidden_reg[True](x, gu, order, poff, h, d_model, n_ff, top_k, n_experts, Int(act))
+
+
+@always_inline
+def _hidden_reg[ANY: Bool](
+    x: FP, gu: FP, order: FP, poff: FP, h: FP,
+    d_model: Int32, n_ff: Int32, top_k: Int32, n_experts: Int32, act: Int,
 ):
     """h[pair, f] = silu(g) * u (ANY: the activation of code `act`), g and u the item's chains over d, a block
     RM pairs x RN features of one expert, RC x RC cells a thread."""
@@ -187,7 +203,7 @@ def moe_hidden_reg_kernel[ANY: Bool](
             comptime for b in range(RC):
                 var f = q0 + tc + RS * b
                 if f < F:
-                    st(h, pair * F + f, mul(moe_act[ANY](g[a * RC + b], Int(act)), u[a * RC + b]))
+                    st(h, pair * F + f, mul(moe_act[ANY](g[a * RC + b], act), u[a * RC + b]))
 
 
 def moe_out_reg_kernel(

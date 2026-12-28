@@ -128,9 +128,25 @@ def _mm_gload[N: Int](src: FP, rows: Array[Int, N], k0: Int, K: Int, tid: Int) -
     return out^
 
 
-def moe_hidden_mma_kernel[ANY: Bool](
+def moe_hidden_mma_kernel(
+    x: FP, gu: FP, order: FP, poff: FP, h: FP, d_model: Int32, n_ff: Int32, top_k: Int32, n_experts: Int32,
+):
+    """'silu': the fused product, no activation word among its arguments."""
+    _hidden_mma[False](x, gu, order, poff, h, d_model, n_ff, top_k, n_experts, 0)
+
+
+def moe_hidden_mma_act_kernel(
     x: FP, gu: FP, order: FP, poff: FP, h: FP,
     d_model: Int32, n_ff: Int32, top_k: Int32, n_experts: Int32, act: Int32,
+):
+    """The same product under the activation of code `act`."""
+    _hidden_mma[True](x, gu, order, poff, h, d_model, n_ff, top_k, n_experts, Int(act))
+
+
+@always_inline
+def _hidden_mma[ANY: Bool](
+    x: FP, gu: FP, order: FP, poff: FP, h: FP,
+    d_model: Int32, n_ff: Int32, top_k: Int32, n_experts: Int32, act: Int,
 ):
     """h[pair, f] = silu(g) * u (ANY: the activation of code `act`) over a block 64 pairs x MM_BNH features of
     one expert, g and u fragment products over d."""
@@ -222,7 +238,7 @@ def moe_hidden_mma_kernel[ANY: Bool](
                     if f < F:
                         var g = ftz(accg[fm * FN + fq][c2])
                         var u = ftz(accu[fm * FN + fq][c2])
-                        st(h, pair * F + f, mul(moe_act[ANY](g, Int(act)), u))
+                        st(h, pair * F + f, mul(moe_act[ANY](g, act), u))
 
 
 def moe_out_mma_kernel(
