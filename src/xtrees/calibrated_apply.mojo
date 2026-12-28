@@ -7,25 +7,25 @@
 Before this `predict_proba` ran, per (member, calibrators) pair, a zero fill,
 one or two score accumulations (a column gather first for a binary member
 with a probability block), one Platt or isotonic apply per class column, the
-complement or the row normalization, a float32 narrowing on the host and the
+complement or the row normalization and the
 accumulation into the ensemble's mean, then one scale: each glue op its own
 upload, launch and readback, about twenty round trips for a three-class
 model with one pair. Here every pair's member scores go up once, the same
 kernels run on device buffers in the same order with the same operands, and
 the mean comes back once (one synchronization).
 
-Bits: every cell is the op sequence it was, through the same kernels. The
-one step that used to run on the host, the float32 narrowing of a pair's
-probabilities before they are added (`trees_f32` of the float64 block), is
-`_narrow_word` here: round-to-nearest-even through `sf64_to_f32` for every
-non-NaN value (the host cast's IEEE result), and the host cast's NaN rule
-(sign kept, quiet bit set, payload truncated) for a NaN, so the stored bits
-are the host cast's. The host binding (`XTREES_DEVICE_OPS` off) runs the
-host ops of `xtrees/ops.mojo` in the same order."""
+Bits: a pair's probabilities are added as the float64 numbers they are, as
+scikit-learn 1.9.1 adds them (calibration.py: `mean_proba += proba` over
+float64 arrays), so predict_proba's float64 answer holds float64 digits.
+(Lane w978a; REMOVED: the rounding of every pair's probabilities to float32
+before the sum, the Python door's `trees_f32`, which left 0.6000000238418579
+for 3/5 in a float64 array: `_narrow_word`, `narrow_accumulate_kernel`.) The
+host binding (`XTREES_DEVICE_OPS` off) runs the host ops of `xtrees/ops.mojo`
+in the same order."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.soft_f64 import SF64_ONE, sf64_add, sf64_div, sf64_from_f32, sf64_from_int, sf64_mul, sf64_to_f32
+from core.soft_f64 import SF64_ONE, sf64_add, sf64_div, sf64_from_f32, sf64_from_int
 from xtrees.ops_device import OPS_TPB, _blocks, _ctx
 from xtrees.ops_device_elem import (
     accumulate_cols_kernel, accumulate_kernel, argmax_rows_kernel, complement_pairs_kernel, normalize_rows_kernel,
@@ -65,23 +65,12 @@ def _w(x: Float64) -> UInt64:
     return bitcast[DType.uint64](x)
 
 
-@always_inline
-def _narrow_word(w: UInt64) -> Float32:
-    """`Float32(Float64)` as the host casts it (see the module note)."""
-    if (w & UInt64(0x7FF0000000000000)) == UInt64(0x7FF0000000000000) and (w & UInt64(0x000FFFFFFFFFFFFF)) != 0:
-        var bits = ((w >> 63) << 31) | UInt64(0x7FC00000) | ((w >> 29) & UInt64(0x007FFFFF))
-        return bitcast[DType.float32](UInt32(bits))
-    return sf64_to_f32(w)
-
-
-def narrow_accumulate_kernel(acc: MutPointer[UInt64, MutAnyOrigin], p: MutPointer[UInt64, MutAnyOrigin], n: Int64,
-                             w: UInt64):
-    """acc[i] = acc[i] + w * float64(float32(p[i])): `accumulate_kernel` on
-    the host-narrowed float32 of p (two roundings, never fused)."""
+def add_words_kernel(acc: MutPointer[UInt64, MutAnyOrigin], p: MutPointer[UInt64, MutAnyOrigin], n: Int64):
+    """acc[i] = acc[i] + p[i], float64 words (one rounding a cell)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     while i < Int(n):
-        acc.unsafe_store(i, sf64_add(acc.unsafe_load(i), sf64_mul(w, sf64_from_f32(_narrow_word(p.unsafe_load(i))))))
+        acc.unsafe_store(i, sf64_add(acc.unsafe_load(i), p.unsafe_load(i)))
         i += stride
 
 
@@ -127,7 +116,7 @@ def _cal_column(pair: CalPair, k: Int, j: Int) -> Int:
 
 def calibrated_proba_device(pairs: List[CalPair], n: Int, k: Int, acc: MutPointer[Float64, MutUntrackedOrigin]) raises:
     """acc (n x k float64) = the mean over `pairs` of each pair's calibrated
-    probabilities, every pair narrowed to float32 before it is added."""
+    probabilities, in float64."""
     if n <= 0 or k <= 0:
         return
     var c = 1 if k == 2 else k
@@ -205,9 +194,9 @@ def calibrated_proba_device(pairs: List[CalPair], n: Int, k: Int, acc: MutPointe
                     d_p.unsafe_ptr(), Int64(n), Int64(k), sf64_div(SF64_ONE, sf64_from_int(k)),
                     grid_dim=_blocks(n), block_dim=OPS_TPB,
                 )
-            # The ensemble's sum: `_acc_w(acc, float32(P), n * k, 1.0)`.
-            ctx.enqueue_function[narrow_accumulate_kernel](
-                d_acc.unsafe_ptr(), d_p.unsafe_ptr(), Int64(n * k), one, grid_dim=_blocks(n * k), block_dim=OPS_TPB,
+            # The ensemble's sum: acc + P, n * k cells.
+            ctx.enqueue_function[add_words_kernel](
+                d_acc.unsafe_ptr(), d_p.unsafe_ptr(), Int64(n * k), grid_dim=_blocks(n * k), block_dim=OPS_TPB,
             )
             keep_f32.append(d_blk^)
             keep_u64.append(d_s^)
@@ -241,7 +230,6 @@ def calibrated_proba_host(pairs: List[CalPair], n: Int, k: Int, acc: MutPointer[
     var s = List[Float64](length=max(1, n * c), fill=0.0)
     var prob = List[Float64](length=max(1, n * w), fill=0.0)
     var col32 = List[Float32](length=max(1, n), fill=0.0)
-    var p32 = List[Float32](length=max(1, n * k), fill=0.0)
     for p in range(len(pairs)):  # driver-loop: over the (member, calibrators) pairs
         ref pair = pairs[p]
         var blk = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=pair.blk)
@@ -275,16 +263,13 @@ def calibrated_proba_host(pairs: List[CalPair], n: Int, k: Int, acc: MutPointer[
             complement_pairs(pp, n)
         else:
             normalize_rows(pp, n, k)
-        var qp = p32.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
-        for i in range(n * k):  # host-column: the CPU binding's float32 narrowing (`trees_f32`)
-            qp[unsafe_offset=i] = Float32(pp[unsafe_offset=i])
-        accumulate(acc, qp, n * k, 1.0)
+        for i in range(n * k):  # host-column: the CPU binding's sum of the pairs (`add_words_kernel`)
+            acc[unsafe_offset=i] = acc[unsafe_offset=i] + pp[unsafe_offset=i]
     # segfaults-4: the scratch Lists are read and written only through
     # untracked-origin pointers; name them after the last such use.
     _ = s^
     _ = prob^
     _ = col32^
-    _ = p32^
     if n * k > 0:
         scale_f64(acc, n * k, Float64(len(pairs)))
 
