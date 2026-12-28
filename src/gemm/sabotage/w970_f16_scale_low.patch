@@ -1,7 +1,7 @@
-diff --git a/gemm/fp8_cells.mojo b/gemm/fp8_cells.mojo
---- a/gemm/fp8_cells.mojo
-+++ b/gemm/fp8_cells.mojo
-@@ -359,7 +359,7 @@
+diff --git a/gemm/operand_cells.mojo b/gemm/operand_cells.mojo
+--- a/gemm/operand_cells.mojo
++++ b/gemm/operand_cells.mojo
+@@ -391,7 +391,7 @@
              return UInt32(255)
          return fp8_scale[KIND](largest)
      elif KIND == MX_F16:

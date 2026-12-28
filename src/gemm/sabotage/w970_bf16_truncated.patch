@@ -1,9 +1,9 @@
-diff --git a/gemm/fp8_cells.mojo b/gemm/fp8_cells.mojo
---- a/gemm/fp8_cells.mojo
-+++ b/gemm/fp8_cells.mojo
-@@ -374,7 +374,7 @@
+diff --git a/gemm/operand_cells.mojo b/gemm/operand_cells.mojo
+--- a/gemm/operand_cells.mojo
++++ b/gemm/operand_cells.mojo
+@@ -406,7 +406,7 @@
      elif KIND == OPERAND_I15:
-         return quantize_int15_value(bitcast[DType.float32](word), Int(bitcast[DType.int32](scale))).cast[DType.uint32]()
+         return operand_int15_code(bitcast[DType.float32](word), Int(bitcast[DType.int32](scale))).cast[DType.uint32]()
      elif KIND == OPERAND_BF16:
 -        return f32_to_bf16_bits_rne(bitcast[DType.float32](word)).cast[DType.uint32]()
 +        return word >> 16  # SABOTAGE w970-bf16-truncated: the low 16 bits dropped without rounding, both columns

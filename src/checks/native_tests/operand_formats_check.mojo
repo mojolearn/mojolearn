@@ -292,6 +292,35 @@ def test_special_values() raises:
     _same("a binary16 tensor of zeros", _host_product(MX_F16, zeros, ones, 1, 1, 2, OP_NN), [Float32(0.0)])
 
 
+def _integer_ends(kind: Int, name: String) raises:
+    """BY HAND. (1) A NaN in either operand makes the cell NaN (an integer code cannot say it).
+    (2) Small: a = (2^-120, 1.5 * 2^-120), b = (1, 1): 2.5 * 2^-120, a normal float32, although no 2^(e_a + e_b) is one.
+        int8: e_a = -120 - 6 = -126, the codes 64 and 96; e_b = -6, the codes 64: 160 * 64 * 2^-132 = 10240 * 2^-132 =
+        1.25 * 2^13 * 2^-132 = 2.5 * 2^-120.
+        int15: e_a = -133 (2^133 is no float32: the code is taken in two steps), the codes 8192 and 12288; e_b = -13, the
+        codes 8192: 20480 * 8192 * 2^-146 = 1.25 * 2^27 * 2^-146 = 2.5 * 2^-120.
+    (3) Large: a = (2^100, 0) as a column, b = (2^100): 2^200 is the infinity and the zero stays zero (e_a + e_b is 188 or
+        174, past the largest power of two a float32 holds)."""
+    var nan = bitcast[DType.float32](UInt32(0x7FC00000))
+    var poisoned: List[Float32] = [1.0, nan]
+    var ones: List[Float32] = [1.0, 1.0]
+    var left = _host_product(kind, poisoned, ones, 1, 1, 2, OP_NN)
+    var right = _host_product(kind, ones, poisoned, 1, 1, 2, OP_NN)
+    require(_is_nan(left[0]) and _is_nan(right[0]), name + ": a tensor that holds a NaN gives " + String(left[0]) + " and "
+            + String(right[0]) + ", expected two NaNs")
+    var small: List[Float32] = [pow2_f32(-120), Float32(1.5) * pow2_f32(-120)]
+    _same(name + ": (2^-120, 1.5 * 2^-120) by (1, 1)", _host_product(kind, small, ones, 1, 1, 2, OP_NN),
+          [Float32(2.5) * pow2_f32(-120)])
+    var large: List[Float32] = [pow2_f32(100), 0.0]
+    var one: List[Float32] = [pow2_f32(100)]
+    _same(name + ": (2^100, 0) by 2^100", _host_product(kind, large, one, 2, 1, 1, OP_NN), [pow2_f32(128), Float32(0.0)])
+
+
+def test_the_ends_of_the_integer_formats() raises:
+    _integer_ends(OPERAND_I8, "int8")
+    _integer_ends(OPERAND_I15, "int15")
+
+
 # ---- the layer contract: the step against a chain of those products and the family's float32 followers
 
 def _net(which: Int) -> MLPNet:
@@ -683,6 +712,7 @@ def main() raises:
     suite.test[test_product_contract]()
     suite.test[test_bf16_is_the_profile]()
     suite.test[test_special_values]()
+    suite.test[test_the_ends_of_the_integer_formats]()
     suite.test[test_layer_contract]()
     suite.test[test_fit_by_hand]()
     suite.test[test_refusals]()

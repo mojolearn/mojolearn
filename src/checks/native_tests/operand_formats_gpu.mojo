@@ -16,6 +16,7 @@ the host's by the processor's: the same words is the claim of gemm/f64_cells.moj
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
+from checks.numerics import pow2_f32
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from gemm.f64_device import f64_gemm_native as f64_gemm_gpu
 from gemm.operand_cells import OPERAND_BF16, OPERAND_I15, OPERAND_I8
@@ -83,6 +84,32 @@ def _kind(kind: Int, name: String) raises:
         _one(kind, name, m, n, k, OP_NT, state, False)
     # a tensor of 1025 x 1023 = 1048575 elements: three levels of the largest magnitude, the peak in the last run
     _one(kind, name, 1025, 1, 1023, OP_NN, state, True)
+
+
+def test_the_integer_ends_on_the_device() raises:
+    """The fixtures of operand_formats_check.mojo `_integer_ends`, worked there by hand: a NaN in a tensor, a product
+    whose power of two is below the least normal float32 and one above the largest."""
+    var nan = bitcast[DType.float32](UInt32(0x7FC00000))
+    var rows: List[Float32] = [1.0, nan, pow2_f32(-120), Float32(1.5) * pow2_f32(-120), pow2_f32(100), 0.0]
+    var columns: List[Float32] = [1.0, 1.0, 1.0, 1.0, pow2_f32(100), 0.0]
+    var kinds: List[Int] = [OPERAND_I8, OPERAND_I15]
+    for t in range(2):  # small-loop(the two integer formats)
+        for f in range(3):  # small-loop(the fixtures)
+            var a: List[Float32] = [rows[2 * f], rows[2 * f + 1]]
+            var b: List[Float32] = [columns[2 * f], columns[2 * f + 1]]
+            var m = 2 if f == 2 else 1  # the last is a column by one number, whose second cell is a zero
+            var want = List[Float32](length=2, fill=Float32(0.0))
+            var got = List[Float32](length=2, fill=Float32(0.0))
+            _ = product_host([Int(want.unsafe_ptr()), Int(a.unsafe_ptr()), Int(b.unsafe_ptr())],
+                             [m, 1, 3 - m, OP_NN, kinds[t]])
+            _ = product_gpu([Int(got.unsafe_ptr()), Int(a.unsafe_ptr()), Int(b.unsafe_ptr())],
+                            [m, 1, 3 - m, OP_NN, kinds[t]])
+            for i in range(m):  # small-loop(the cells)
+                require(bitcast[DType.uint32](got[i]) == bitcast[DType.uint32](want[i]),
+                        "kind " + String(kinds[t]) + ", fixture " + String(f) + ": cell " + String(i) + " is "
+                        + String(got[i]) + " on the device, " + String(want[i]) + " on the host")
+            _ = len(a)  # read through their addresses above
+            _ = len(b)
 
 
 def test_bfloat16_products_on_the_device() raises:
