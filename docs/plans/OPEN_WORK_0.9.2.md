@@ -1509,6 +1509,33 @@ Decided, each with its reason; nothing of this section is open:
   family map: each stands only in libraries that hold the resolver, so a map of their own would take none off.
 - `core/native_archive_reader.mojo` and `core/soft_f64.mojo` are stable (3 and 2 edits): not routine, nothing to cut.
 
+LEFT BY THE CUT OF THE SEVEN SLOWEST UNITS (lane w981, 2026-12-28; `docs/build/HOT_GROUPS.md` section 16;
+`~/mojolearn-evidence/w981/CUTS.md` has the tables):
+
+- THE BLOCK LAYERS' KERNEL TABLES ARE COMPILED TWICE (units lmcausal and nnsession). `mamba/nn_block_member.mojo`
+  `_layer15_entry`, `_transformer_entry`, `_mamba_state_entry` and `transformer/causal_lm_core.mojo` `_prim_entry`,
+  `_program_entry` name the tables by import and are read at a layer's call. The cut: resolve each table once when a
+  block or a model is built, keep the EntryRef in `NNBlockSlot` / the causal plan (which keeps `plan.prim` already),
+  and ask a stack unit for it there (a seam at the call would add a lookup per layer per token: refused). Then lmcausal
+  (186 s) and nnsession (169 s) compile no layer kernel. It edits the two members' bodies. OWNER: not started; a Fable
+  task (hot path, written without a compiler).
+- THE FAMILY ANSWERS READ BY SEVERAL UNITS. `cluster/member_admit_cluster.mojo` and `cluster/archive_unit_cluster.mojo`
+  are compiled by the four units cluster, neighbors, density and spectral, and `xtrees/archive_unit_trees.mojo` by trees
+  and gbdt, because `core/seam_family_map.mojo` names one module for all their families (an edit of
+  `hdbscan/hdbscan_admit.mojo`, 3 files of that kind, rebuilds all four). The cut: a module per unit in the map
+  (ADMIT_AT_NEIGHBORS, ...), the single forms and `tools/ops/check_split_seams.py` with it. Small files; rebuild sets
+  only, no seconds.
+- `hierarchy/` imports `x_cluster/ops.mojo`, `device_ops.mojo`, `bodies.mojo` (the cluster operations' machinery) and
+  `spectral/`, `mixture/`, `x_cluster/` import `cluster/estimator.mojo` (the k-means fit) by direct call inside their
+  fits, so units density, spectral and cluster each compile them, as the one unit did once. A seam for the k-means fit
+  exists for the IVF build (`cluster/seam_kmeans_ivf.mojo`); whether the spectral assignment and the mixture's start
+  may take it is a per-fit call, to be read in each body.
+- Operations 21 to 28 (the model-file operations) and MODEL_LABELS (8) of the sequence model table are named by no
+  caller (`rg -w` over `src/`), and the device tensor operations 33 to 41 only in docstrings as far as lane w981 read;
+  they instantiate little and were left. Each is a targeted deletion with its own proof, not yet made.
+- `x_prep/prep_member.mojo` (8,765 lines) is read by metricsfn, prepfn, prepsel, statfit and statfn; lane w976 named
+  it (SLOW_UNITS.md item 6). Reading only.
+
 ## G. Measurements owed (each needs a GPU run Andrew approves; none is decided on reasoning)
 
 - (lane w886, 2026-12-25; `docs/plans/SCIENTIFIC_COMPOSITION.md` part (e)) One body or two, where reading cannot show the
