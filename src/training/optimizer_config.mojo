@@ -67,8 +67,6 @@ def optimizer_keyword_refusal(key: String, where: String) raises:
         raise Error("NotImplementedError: mojolearn." + where + ": " + "dropout is not an OPTIMIZER option. It is an op on this surface: `Generator(seed).dropout(x, p)` draws its mask from the position-keyed Philox stream (a pure function of seed, stream id and element index, never of the launch geometry) and `Generator.dropout_backward(dy, key)` replays it. Stochastic depth and any other sampling stay uncovered.")
     if key == "distributed" or key == "world_size" or key == "rank":
         raise Error("NotImplementedError: mojolearn." + where + ": " + "distributed training is not an optimizer option: average the replicas' gradients with step_all_reduce(replica_grads, world_size=...), after join(address, ranks, world_size) when the replicas run in several processes")
-    if key == "amsgrad":
-        raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "the profile EXCLUDES amsgrad and the exclusion is load bearing: `max(v_max, v)` would create the profile's first -0.0 vs +0.0 selection hazard, where the order of a compare decides which of two equal-comparing values survives. Leave amsgrad=False")
     if key == "foreach":
         raise Error("TypeError: mojolearn." + where + ": " + key + "= is REFUSED BY NAME -- " + "an EXECUTION knob. Adam here is ONE launch over the whole flat buffer and SGD is one launch per tensor, because SGD carries a per-tensor flag; the choice is the profile's and not the caller's")
     if key == "fused":

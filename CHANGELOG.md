@@ -1785,6 +1785,8 @@ The same on every device. None of these needs a change of your code; a stored nu
   `operand_format`, except that `'lbfgs'` refuses `'fp8'` and `'fp4'`, whose gradients are too coarse for it. `MLPClassifier.partial_fit` takes `sample_weight` before `classes`, as scikit-learn does.
 - **`score` of every linear model and support vector machine takes `sample_weight`**, as scikit-learn's: the weighted
   accuracy of a classifier, the weighted R² of a regressor.
+- **`Adam` and `AdamW` take `amsgrad=True` everywhere**: in an `identical` library and on the CPU too, over arrays or a
+  bound `Sequential`, with `max_exp_avg_sq` in `state_dict`. Before, only a `fast` GPU library served it.
 - **`Adafactor` takes parameters of any number of dimensions**, as PyTorch's: the last two are factored, those before them
   a batch of matrices. A `Sequential` with convolutions compiles with `optimizer='adafactor'`.
 - **`clip_grad_norm_` takes any `norm_type`**: 1, infinity, minus infinity, 0 or any other number, as

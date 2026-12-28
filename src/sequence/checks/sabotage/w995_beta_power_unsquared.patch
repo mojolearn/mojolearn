@@ -1,6 +1,6 @@
 --- a/sequence/opt_torch_body.mojo
 +++ b/sequence/opt_torch_body.mojo
-@@ -211,6 +211,6 @@ def torch_beta_power(base: Float32, t: Int) -> Float32:
+@@ -245,6 +245,6 @@ def torch_beta_power(base: Float32, t: Int) -> Float32:
      while e > 0:
          if (e & 1) != 0:
              acc = ftz(identical_mul(acc, b))

@@ -1,7 +1,6 @@
 # their_thing	status	why / where it would go
 # torch.optim.SGD / Adam / AdamW, torch.nn.functional.cross_entropy, torch.nn.utils.clip_grad_norm_, torch.optim.lr_scheduler. What is served is in core/schema/nn_optim.json and core/schema/functions/nn_training_top.json.
 torch.optim.SGD/Adam/AdamW foreach, fused, capturable	REFUSED BY NAME (execution knobs)	one launch over the flat buffer; the schedule is the profile's. torch's fused Adam is a different arithmetic
-torch.optim.Adam/AdamW amsgrad=True in identical mode and on the CPU	REFUSED BY NAME, OPEN	served by a fast GPU library only (training/adam_amsgrad_fast.mojo); training/optim_member.mojo refuses it elsewhere. torch's rule: a third state max_v = max(max_v, v), and the step divides by sqrt(max_v) / sqrt(1 - beta2^t) + eps; v is a sum of squares and never -0.0, so the maximum picks no sign of zero
 torch.optim differentiable	REFUSED BY NAME	an optimizer update is not recorded on the gradient tape
 torch.optim.SGD/Adam sparse gradients, float16/bfloat16, float64	REFUSED BY NAME	dense float32 only; no float64 on a Metal device
 torch.nn.functional.cross_entropy probability (soft) targets	NOT IMPLEMENTED	a (N, C) target is a second fold per row (sum_c -p_c log q_c), ascending over c; shares the log-softmax row

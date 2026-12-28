@@ -53,7 +53,7 @@ THE C FORM (core/schema/nn_optim.json):
   (training/module_live_params.mojo): the adapter holds no arrays, and every method that reads or writes the parameters
   reaches the model itself: the steps and the gradients' moves run in the model's own library, on its storage there (lane w605:
   `_live_call`; sequence/model_live_step.mojo), every optimizer and every parameter group (one update range a group;
-  lane w703), a fast library's amsgrad too (lane w703c); step_all_reduce and join run their one body over VIEWS of the
+  lane w703), amsgrad too (lane w703c); step_all_reduce and join run their one body over VIEWS of the
   model's params_ put in front of the call's gradient vectors cut into views (`_live_distributed`), nothing copied. An
   optimizer bound to arrays pays one Int compare.
 
@@ -114,9 +114,8 @@ from training.optimizer_public_common import (
 )
 from training.optimizer_config import (
     optimizer_validate_accumulation, optimizer_validate_nesterov_momentum, optimizer_validate_nesterov_dampening,
-    optimizer_keyword_refusal,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from training.amsgrad_scalars import amsgrad_step_scalars
 # lane w605a: a bound SGD / Adam / AdamW's bias corrections, the standalone optimizer's own (contract step_scalars)
 from checks.numerics import ftz, identical_div, identical_sqrt
 from training.checks.optimizer_contract import pow_int_f32
@@ -487,7 +486,7 @@ struct OptimSlot(Movable, Defaultable):
     # schedule's) deleted 2026-12-23 by lane w662 (task O); code recoverable at 39dcd3ae75. A schedule holds its
     # optimizer and writes each group's lr through `_group_lr_set` (training/optim_rates.mojo).
     var base: OptHyper        # the constructor's options (a group's keys are applied over them at bind)
-    var amsgrad: Bool         # fast-kernels2: Adam / AdamW amsgrad=True (a fast GPU library only; read once at NEW)
+    var amsgrad: Bool         # fast-kernels2: Adam / AdamW amsgrad=True (read once at NEW)
     var lr: Float64           # the optimizer-wide lr (an ungrouped optimizer's group 0 reads it)
     var initial_lr: Float64   # lane w662: the one group's "initial_lr" of a sequence / configure-only optimizer (NaN)
     var lr_used: Float64      # lr_ (NaN: None)
@@ -1197,18 +1196,9 @@ def _new(call: _CallPtr) raises:
             g.hyper = OptHyper(body, 0, maximize, w.word(1, 1e-3), w.word(2, 0.9), w.word(3, 0.999), w.word(4, 1e-8),
                                w.word(5, 0.0), 0.0, 0.0, 0.0)
             # fast-kernels2 (2026-12-07): amsgrad (word 14). Lane w655 (task O, hunk "amsgrad"): torch's sixth
-            # positional, default False, packed 0 / 1 (was None -1 by default, any given value refused in an identical
-            # library); only True is refused here: by an identical library, in the words the schema used, and by the
-            # CPU column, whose optimizer table has no amsgrad step. A fast GPU library runs
-            # training/adam_amsgrad_fast.mojo for True. Read once here, never per step.
-            if w.word(14, 0.0) != 0.0:
-                comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-                    optimizer_keyword_refusal("amsgrad", "Adam")
-                elif MEMBER_ROUTE_COLUMN_HOST:
-                    raise Error("TypeError: mojolearn." + name + ": amsgrad=True is served by a fast GPU library; "
-                        + "this CPU library has no amsgrad step (amsgrad=False is the plain step)")
-                else:
-                    slot.amsgrad = True
+            # positional, default False, packed 0 / 1. Served in every mode on every column (training/amsgrad_scalars.mojo;
+            # an identical library and the CPU column refused it before lane w1047a). Read once here, never per step.
+            slot.amsgrad = w.word(14, 0.0) != 0.0
         slot.accumulation = accumulation
         slot.resident_wanted = w.int_word(8, -1)
         slot.lr = g.hyper.lr
@@ -4955,7 +4945,7 @@ def _live_distributed(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
 def _live_form_of(slot: _SlotPtr) -> Int:
     var kind = slot[].kind
     if slot[].amsgrad:
-        return LIVE_FORM_AMSGRAD  # (a fast GPU library only: sequence/model_live_amsgrad_fast.mojo)
+        return LIVE_FORM_AMSGRAD  # (sequence/model_live_amsgrad.mojo; the CPU column: sequence/model_live_host.mojo)
     if kind == OPTIM_LAMB:
         return LIVE_FORM_LAMB
     if kind == OPTIM_ADAFACTOR:
@@ -5175,16 +5165,6 @@ def _live_device_address(arr: _Arrays, i: Int, writes: Bool, name: String, metho
     return Int(_I64P(unsafe_from_address=record)[unsafe_offset=0])
 
 
-def _live_amsgrad_scalars(h: OptHyper, t: Int) -> Tuple[Float32, Float32]:
-    """A bound amsgrad's two host scalars of step t: those of the same optimizer over arrays
-    (training/amsgrad_step_fast.mojo; lane w703c). A `fast` library's alone: an identical one refuses amsgrad at NEW."""
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        from training.adam_amsgrad_fast import amsgrad_scalars
-        return amsgrad_scalars(h.lr, h.beta1, h.beta2, t)
-    else:
-        return (Float32(0.0), Float32(0.0))
-
-
 def _live_torch_ranges(slot: _SlotPtr) raises:
     """The torch trio's update ranges: each parameter group's packed words with its op_opt kind (SGD 0, Adam 1, AdamW
     2: sequence/ops.mojo's codes are the member's; the group's own, AdamW's for Adam(decoupled_weight_decay=True)), flags
@@ -5216,11 +5196,10 @@ def _live_torch_ranges(slot: _SlotPtr) raises:
         if not sgd:
             f5 = ftz(identical_div(lr32, ftz(Float32(1.0) - pow_int_f32(cfg.f1, t))))
             f6 = ftz(identical_sqrt(ftz(Float32(1.0) - pow_int_f32(cfg.f2, t))))
-        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-            if slot[].amsgrad:
-                var sc = _live_amsgrad_scalars(h, t)
-                f5 = sc[0]
-                f6 = sc[1]
+        if slot[].amsgrad:  # (the words above in an identical library; a fast one's step forms them in float64)
+            var sc = amsgrad_step_scalars(h.lr, h.beta1, h.beta2, t)
+            f5 = sc[0]
+            f6 = sc[1]
         if not sgd or cfg.f1 == Float32(0.0):
             module_live_add_range(live, g.first, g.count, h.kind, cfg.flags, t, h.maximize, Float64(lr32),
                                   Float64(cfg.f1), Float64(cfg.f2), Float64(cfg.eps), Float64(cfg.wd), Float64(f5),
