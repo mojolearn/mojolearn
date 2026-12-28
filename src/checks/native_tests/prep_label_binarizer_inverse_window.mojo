@@ -64,7 +64,7 @@ def run_inverse(scores: List[Float32], n: Int, W: Int, multiclass: Bool, thresho
     prep_program_stage(program, OP_F2_CODE_GATHER, n, codes, K, cats, 0, out, bad)
     prep_program_stage(program, OP_COUNT_NEG, 1, bad, n, 1, neg)
     run_program_host(Int(arena.unsafe_ptr()), len(arena), Int(program.unsafe_ptr()), 3)
-    var words = arena.unsafe_ptr().bitcast[UInt32]()
+    var words = arena.unsafe_ptr().unsafe_bitcast[UInt32]()
     for i in range(n):  # small-loop(fixture: at most four rows)
         var lo = UInt64(words[out + 2 * i])
         var hi = UInt64(words[out + 2 * i + 1])

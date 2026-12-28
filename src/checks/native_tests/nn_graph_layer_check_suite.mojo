@@ -25,7 +25,7 @@ from core.stream_child_seed import xseq_stream_child_seed
 from sequence.nn_graph_layer_member import nn_graph_new, nn_moe_new, nn_embedding_new
 # lane nn-graph2 / lane core-asks (item 6): the session-tensor form on a session of the column (a host session on the
 # CPU library, a device session on a GPU column)
-from std.memory import UnsafePointer
+from std.memory import Pointer
 from sequence.nn_graph_layer_member import NnGraphSlot, _embedding_forward_tensor
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
@@ -163,7 +163,7 @@ def embedding_device_tensor_check() raises:
     var table: List[Float32] = [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]
     var w = _emb_words(head, table)
     var slot = nn_embedding_new(_words(w), len(w))
-    var sp = MutPointer[NnGraphSlot, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot)))
+    var sp = MutPointer[NnGraphSlot, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot)))
     var ids: List[Int32] = [0, 2, 2, 3, 1]
     var want: List[Float32] = [0.5, -1.0, 0.25, -0.75, 2.0, 1.0, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75, 1.5, 0.0, -0.5]
     var wp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(slot.table.unsafe_ptr()))

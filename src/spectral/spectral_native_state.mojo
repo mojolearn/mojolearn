@@ -9,7 +9,7 @@ struct SpectralResidentState(Movable):
     var driver: SpectralDriver
     var handle: Int
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         if self.handle >= 0:
             try:
                 self.driver.release(self.handle)

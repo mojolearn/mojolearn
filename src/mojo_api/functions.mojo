@@ -541,7 +541,7 @@ struct AnsweredState(Movable):
         self.family = family
         self.handle = handle
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         if self.handle != 0:
             _ = mojolearn_member_free(self.family, self.handle)  # a destructor cannot raise
 

@@ -296,12 +296,12 @@ def _thread_unit(unit: Int, context: Int) raises:
     """One unit of the thread case, a file-scope `ThreadBody` (checks/native_tests/testsuite_base.mojo: a thread's
     entry cannot be generic over a closure type). `context`: the address of three words, the references' list, the
     case and the differing-unit counter."""
-    var words = UnsafePointer[Int, MutAnyOrigin](unsafe_from_address=context)
+    var words = Pointer[Int, MutAnyOrigin](unsafe_from_address=context)
     var refs = words[unsafe_offset=0]
     var case_at = words[unsafe_offset=1]
     var bad_at = words[unsafe_offset=2]
-    var mine = _run_once(UnsafePointer[ExplicitCase, MutAnyOrigin](unsafe_from_address=case_at)[], unit % 2)
-    ref want = UnsafePointer[List[_Answer], MutAnyOrigin](unsafe_from_address=refs)[][unit % 2]
+    var mine = _run_once(Pointer[ExplicitCase, MutAnyOrigin](unsafe_from_address=case_at)[], unit % 2)
+    ref want = Pointer[List[_Answer], MutAnyOrigin](unsafe_from_address=refs)[][unit % 2]
     if not lock_same_words(mine.words, want.words) or not _same_bytes(mine.blob, want.blob):
         _ = Atomic[Int64].fetch_add(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=bad_at), Int64(1))
         raise Error("unit " + String(unit) + " (seed " + String(unit % 2) + ") differs from the single-thread run")
@@ -326,8 +326,8 @@ def lock_device_explicit_case(scenario: ExplicitCase) raises:
             require(len(reference[seed].blob) > 0,
                     base.name + ": the single-thread fit gave a state blob (seed " + String(seed) + ")")
     require(_gil_free(base), base.name + ": the kind carries MOJOLEARN_GIL_FREE (its C calls take no process lock)")
-    var refs = Int(UnsafePointer(to=reference))
-    var case_at = Int(UnsafePointer(to=scenario))
+    var refs = Int(Pointer(to=reference))
+    var case_at = Int(Pointer(to=scenario))
     var bad = List[Int64](length=1, fill=Int64(0))
     var bad_at = Int(bad.unsafe_ptr())
 

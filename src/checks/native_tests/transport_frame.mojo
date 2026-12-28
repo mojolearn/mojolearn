@@ -216,7 +216,7 @@ def _archive() raises:
     try:
         var chunk = List[UInt8](length=1048576, fill=UInt8(0))
         while True:  # driver-loop: over bounded file read chunks
-            var got = external_call["read", Int](Int32(fd), UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(chunk.unsafe_ptr())), 1048576)
+            var got = external_call["read", Int](Int32(fd), Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(chunk.unsafe_ptr())), 1048576)
             require(got >= 0, "byte checkpoint: reading the written file failed")
             if got == 0:
                 break

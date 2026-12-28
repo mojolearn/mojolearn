@@ -157,15 +157,15 @@ comptime _REGISTRY = SharedSlot[_RegistryEpochs, _REGISTRY_NAME, _REGISTRY_LAYOU
 comptime _EpochWord = MutPointer[Int64, MutUntrackedOrigin]
 
 
-def _lock_word(slot: UnsafePointer[_RegistryEpochs, MutUntrackedOrigin]) -> _EpochWord:
+def _lock_word(slot: Pointer[_RegistryEpochs, MutUntrackedOrigin]) -> _EpochWord:
     return _EpochWord(unsafe_from_address=Int(slot[].ctl.unsafe_ptr()) + _C_LOCK * 8)
 
 
-def _slot_word(slot: UnsafePointer[_RegistryEpochs, MutUntrackedOrigin], i: Int) -> _EpochWord:
+def _slot_word(slot: Pointer[_RegistryEpochs, MutUntrackedOrigin], i: Int) -> _EpochWord:
     return _EpochWord(unsafe_from_address=Int(slot[].epochs.unsafe_ptr()) + i * 8)
 
 
-def _find(slot: UnsafePointer[_RegistryEpochs, MutUntrackedOrigin], addr: Int) -> Int:
+def _find(slot: Pointer[_RegistryEpochs, MutUntrackedOrigin], addr: Int) -> Int:
     """The slot of `addr`, -1 when it has none. Caller holds the lock."""
     var used = Int(slot[].ctl[_C_USED])
     for i in range(used):  # driver-loop: over the registries keyed in this process (lock held; load or write only)
@@ -174,7 +174,7 @@ def _find(slot: UnsafePointer[_RegistryEpochs, MutUntrackedOrigin], addr: Int) -
     return -1
 
 
-def _next_stamp(slot: UnsafePointer[_RegistryEpochs, MutUntrackedOrigin]) -> Int64:
+def _next_stamp(slot: Pointer[_RegistryEpochs, MutUntrackedOrigin]) -> Int64:
     """A stamp no word holds yet. Caller holds the lock."""
     var stamp = slot[].ctl[_C_STAMP] + 1
     slot[].ctl[_C_STAMP] = stamp

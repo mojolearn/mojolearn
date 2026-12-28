@@ -8,6 +8,7 @@ seed's range) and calls `causal_options_admit`; the C library (transformer/causa
 calls it with its finals. Once per stream; nothing per token.
 """
 from std.math import isfinite
+from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 
 
 struct CausalOptionWords(Copyable, Movable):
@@ -32,18 +33,20 @@ struct CausalOptionWords(Copyable, Movable):
 
 def causal_options_admit(greedy: Bool, seed_given: Bool, seed: UInt64, temperature: Float64, top_k: Int, top_p: Float64,
                          eos: List[Int], pad_given: Bool, pad: Int, vocab: Int) raises -> CausalOptionWords:
-    """The door's `_options` after its type checks: sampling needs a seed; temperature / top_k / top_p in range; every
-    EOS id and the pad id inside the vocabulary; the pad defaults to the first EOS id, else 0."""
+    """The door's `_options` after its type checks: a call without a seed takes the library's fixed one
+    (core/seed_none.mojo); temperature / top_k / top_p in range, a top_k above the vocabulary being the vocabulary (Hugging
+    Face's TopKLogitsWarper); every EOS id and the pad id inside the vocabulary; the pad defaults to the first EOS id, else
+    0."""
     var w = CausalOptionWords()
     w.greedy = greedy
-    if not greedy and not seed_given:
-        raise Error("generation: greedy=True is the default decoding; greedy=False (sampling) requires an explicit seed")
     if seed_given:
         w.seed = seed
+    elif not greedy:
+        w.seed = seed_of_none(SEED_NONE_SAMPLER, String("generation: no seed"))
     w.temperature = Float32(temperature)
-    w.top_k = top_k
+    w.top_k = min(top_k, vocab)
     w.top_p = top_p
-    if (w.temperature <= 0 or not isfinite(w.temperature) or w.top_k < 0 or w.top_k > vocab or w.top_p <= 0
+    if (w.temperature <= 0 or not isfinite(w.temperature) or w.top_k < 0 or w.top_p <= 0
             or w.top_p > 1 or not isfinite(w.top_p)):
         raise Error("generation: invalid temperature, top_k or top_p")
     for k in range(len(eos)):  # small-loop(the eos token id arguments)

@@ -1,0 +1,12 @@
+diff --git a/cluster/xneighbors_member.mojo b/cluster/xneighbors_member.mojo
+--- a/cluster/xneighbors_member.mojo
++++ b/cluster/xneighbors_member.mojo
+@@ -5268,7 +5268,7 @@
+         call[].out_dtype = _out_dtype(slot[].kind, call[].flags)
+         if slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA:
+             if not slot[].fitted:
+-                raise Error("NotFittedError: This KernelPCA instance is not fitted yet (its output width is known after its fit)")
++                raise Error("NotFittedError: refused")  # SABOTAGE w1053-kernel-pca-width-words
+             call[].classes = 0
+             # inverse_transform answers the fitted width (lane w7-core); every other ask the kept components
+             call[].out_cols = slot[].features if call[].flags == MEMBER_OP_INVERSE_TRANSFORM else slot[].kp_kept

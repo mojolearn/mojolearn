@@ -2154,11 +2154,10 @@ def native_archive_holtwinters_plan(members: List[NativeArchiveDecoded], numpy: 
             and not archive_text_equal(seasonal, "multiplicative") and not archive_text_equal(seasonal, "mul")):
         raise Error("ValueError: mojolearn ExponentialSmoothing: seasonal=" + archive_repr_text("seasonal")
                     + " is refused; it must be 'additive'/'add' or 'multiplicative'/'mul'")
-    if (not archive_text_equal(initialization, "estimated")
-            and not archive_text_equal(initialization, "heuristic") and not archive_text_equal(initialization, "cuml")):
+    if not archive_text_equal(initialization, "estimated") and not archive_text_equal(initialization, "cuml"):
         raise Error("ValueError: mojolearn ExponentialSmoothing: initialization_method="
                     + archive_repr_text("initialization_method")
-                    + " is refused; it must be 'estimated' (the default), 'heuristic' or 'cuml'")
+                    + " is refused; it must be 'estimated' (the default) or 'cuml'")
     archive_ancestry(members, ancestry, numpy, print_mode)
     var mode = archive_mode(members, numpy, print_mode)
     if batch < 1 or n <= period:

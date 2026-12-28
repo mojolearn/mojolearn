@@ -283,7 +283,7 @@ def _f_order(src: Int, dst: Int, rows: Int, cols: Int):
 def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     var rows = call[].x.rows
@@ -329,12 +329,12 @@ def _score(slot: _SlotP, call: _CallP) raises:
 
 def _export(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     var count = 3 if len(slot[].gap) == 1 else 2
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("member ABI: a " + _name(slot) + " member state has " + String(count) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member state has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_COEF if block == 0 else (MEMBER_BLOCK_SCALARS if block == 1 else CD_BLOCK_DUAL_GAP)
     if block == MEMBER_BLOCK_COEF:
         call[].dst = MemberMatrix(Int(slot[].coef.unsafe_ptr()), 1, slot[].features)
@@ -346,7 +346,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
             raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'dual_gap_'")
         call[].dst = MemberMatrix(Int(slot[].gap.unsafe_ptr()), 1, 1, MEMBER_F64)
     else:
-        raise Error("member ABI: a " + _name(slot) + " member state holds no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member state holds no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
@@ -364,21 +364,21 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].coef = words^
     elif call[].block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 2:
-            raise Error("member ABI: the " + estimator + " scalars block is 2 host float64 words [intercept, n_iter]")
+            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is 2 host float64 words [intercept, n_iter]")
         slot[].fitted = False
         slot[].scalars = List[Float64](length=2, fill=0.0)
         unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=2)
     elif call[].block == CD_BLOCK_DUAL_GAP:
         # dual_gap_ (lane w520-s1a): optional, one host float64 word as `_export` gives it
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
-            raise Error("member ABI: the " + estimator + " dual_gap_ block is 1 host float64 word")
+            raise Error("mojolearn: internal error (please report it): the " + estimator + " dual_gap_ block is 1 host float64 word")
         slot[].gap = [_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0]]
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a " + estimator + " member imports no fitted block " + String(call[].block))
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].coef) == 0 or len(slot[].scalars) != 2:
-        raise Error("member ABI: a fitted " + estimator + " state needs its coefficient and scalars blocks")
+        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its coefficient and scalars blocks")
     slot[].fitted = True
 
 
@@ -390,13 +390,13 @@ def _cd_member(operation: Int, address: Int) raises -> Int:
         return _with_fold(call, _capabilities())
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
-            raise Error("member ABI: a coordinate-descent member takes its kind as parameter word 0")
+            raise Error("mojolearn: internal error (please report it): a coordinate-descent member takes its kind as parameter word 0")
         var words = _F64P(unsafe_from_address=call[].params)
         var kind = Int(words[unsafe_offset=0])
         if Float64(kind) != words[unsafe_offset=0] or kind < 0 or kind > CD_MEMBER_LASSO:
-            raise Error("member ABI: unknown coordinate-descent member kind")
+            raise Error("mojolearn: internal error (please report it): unknown coordinate-descent member kind")
         if call[].param_count != CD_MEMBER_PARAMS:
-            raise Error("member ABI: a coordinate-descent member takes " + String(CD_MEMBER_PARAMS) + " parameters")
+            raise Error("mojolearn: internal error (please report it): a coordinate-descent member takes " + String(CD_MEMBER_PARAMS) + " parameters")
         var params = List[Float64](length=CD_MEMBER_PARAMS, fill=0.0)
         unsafe_memcpy(dest=params.unsafe_ptr(), src=words, count=CD_MEMBER_PARAMS)
         call[].state = _mint(params^)

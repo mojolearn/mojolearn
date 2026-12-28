@@ -1018,7 +1018,7 @@ def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
         if clone.plan.family == MEMBER_FAMILY_ENSEMBLE and (
                 len(clone.plan.params) != META_PARAM_COUNT or len(clone.owned) != 1):
             meta_nested_release(clone)
-            raise Error("member ABI: IterativeImputer's meta-estimator clone holds its six words and one copy")
+            raise Error("mojolearn: internal error (please report it): IterativeImputer's meta-estimator clone holds its six words and one copy")
         var renews = _iterimp_renewed(clone)
         # lane nested-meta P3 a4 (was refused as META_NESTED_OPTIONS): the leaf's fit option words and flags, its
         # call-stage words and its lent array words go into the owner's words after the bounds (`_iterimp_own`), and

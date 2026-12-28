@@ -501,12 +501,12 @@ def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this KMeans member is not fitted yet")
+        raise Error("NotFittedError: This KMeans instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     var count = 3 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("member ABI: a KMeans member has " + String(count) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): a KMeans member has " + String(count) + " fitted blocks")
         block = _BLOCK_CENTERS if block == 0 else (MEMBER_BLOCK_SCALARS if block == 1 else (
             _BLOCK_LABELS if block == 2 else MEMBER_BLOCK_HISTORY))
     if block == MEMBER_BLOCK_HISTORY:
@@ -526,7 +526,7 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].labels.unsafe_ptr()) if count > 0 else 0, 1 if count > 0 else 0,
             count, MEMBER_I32)
     else:
-        raise Error("member ABI: a KMeans member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a KMeans member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
@@ -539,7 +539,7 @@ def _import(slot: _Slot, call: _Call) raises:
         history_import(slot[].history, call)
     elif call[].block == _BLOCK_CENTERS:
         if not call[].x.dense_host(MEMBER_F32):
-            raise Error("member ABI: the KMeans centers block is a dense host float32 matrix")
+            raise Error("mojolearn: internal error (please report it): the KMeans centers block is a dense host float32 matrix")
         if call[].x.rows != slot[].clusters:
             raise Error("ValueError: the fitted centers have " + String(call[].x.rows)
                 + " rows, n_clusters is " + String(slot[].clusters))
@@ -568,7 +568,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].history.clear()  # a load: a model saved without a history keeps none
     elif call[].block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 4:
-            raise Error("member ABI: the KMeans scalars block is four host float64 words"
+            raise Error("mojolearn: internal error (please report it): the KMeans scalars block is four host float64 words"
                 + " (inertia, n_iter, sum_scale, weight_scale)")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=4, fill=0.0)
@@ -579,19 +579,19 @@ def _import(slot: _Slot, call: _Call) raises:
         # a state that holds no labels (an import without them) exports the block empty: its SAVE walk carries it
         # so, and the restore takes it so (lane SFIX-RESTORE)
         if count > 0 and not call[].x.dense_host(MEMBER_I32):
-            raise Error("member ABI: the KMeans labels block is a host int32 vector")
+            raise Error("mojolearn: internal error (please report it): the KMeans labels block is a host int32 vector")
         slot[].labels = List[Int32](length=count, fill=0)
         if count > 0:
             unsafe_memcpy(dest=slot[].labels.unsafe_ptr(),
                 src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), count=count)
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a KMeans member has no fitted block " + String(call[].block))
+        raise Error("mojolearn: internal error (please report it): a KMeans member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     # By division too (R3-SAVE): `clusters` is the NEW word of a pickled n_clusters; a wrapped product is no match.
     if (slot[].features == 0 or len(slot[].centers) != slot[].clusters * slot[].features
             or len(slot[].centers) // slot[].features != slot[].clusters or len(slot[].scalars) != 4):
-        raise Error("member ABI: a fitted KMeans state needs its centers and scalars blocks")
+        raise Error("mojolearn: internal error (please report it): a fitted KMeans state needs its centers and scalars blocks")
     slot[].fitted = True
 
 
@@ -758,7 +758,7 @@ def _kmeans_member(operation: Int, address: Int) raises -> Int:
         return _capabilities(call) | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
         if call[].param_count < _WORDS or not call[].params:
-            raise Error("member ABI: a KMeans member takes eight parameters (n_clusters, init, n_init, max_iter,"
+            raise Error("mojolearn: internal error (please report it): a KMeans member takes eight parameters (n_clusters, init, n_init, max_iter,"
                 + " tol, random_state, metric, oversampling_factor)")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if words[unsafe_offset=0] < 1.0:
@@ -770,10 +770,10 @@ def _kmeans_member(operation: Int, address: Int) raises -> Int:
         var want = _WORDS
         if words[unsafe_offset=1] == Float64(_INIT_START):
             if call[].param_count < _START_AT:
-                raise Error("member ABI: explicit KMeans starting centers need their given, rows and columns words")
+                raise Error("mojolearn: internal error (please report it): explicit KMeans starting centers need their given, rows and columns words")
             want = _START_AT + member_words_f32_slots(Int(words[unsafe_offset=9]) * Int(words[unsafe_offset=10]))
         if call[].param_count != want:
-            raise Error("member ABI: this KMeans member takes " + String(want) + " parameter words, got "
+            raise Error("mojolearn: internal error (please report it): this KMeans member takes " + String(want) + " parameter words, got "
                 + String(call[].param_count))
         call[].state = _mint(words, call[].param_count)
         return 0

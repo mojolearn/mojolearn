@@ -22,7 +22,7 @@ FAILS).
 test_compile_groups_decode: Sequential.compile's stored groups decoded (autograd/sequential_compile_admit.mojo).
 Serial by nature: three tiny calls.
 """
-from std.memory import UnsafePointer
+from std.memory import Pointer
 from std.testing import TestSuite, assert_true, assert_equal
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.member_abi import (
@@ -36,7 +36,7 @@ from autograd.sequential_compile_words import SEQ_COMPILE_WORDS, seq_compile_gro
 
 
 def _call_address(mut call: MemberCall) -> Int:
-    return Int(UnsafePointer(to=call))
+    return Int(Pointer(to=call))
 
 
 def _make(kind: Int, var words: List[Float64]) raises -> Int:
