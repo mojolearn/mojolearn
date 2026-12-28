@@ -205,7 +205,8 @@
       "signature": ["num", "rng", "*", "shape", "device"],
       "entry": {"operation": 22}, "arrays": ["shape"],
       "params": ["num", {"name": "rng", "type": "number", "default": null, "none": 0, "none_flag_word": 43, "pack": {"int": 42}, "integral_only": true, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.spatial.transform: rng must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.spatial.transform: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.spatial.transform: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.spatial.transform: rng must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "construct", "value": "int|None", "doc": "The seed. None is the fixed seed 0, so an unseeded call gives the same rotations every time and on every device; SciPy draws new ones. The draws are this library's own, not NumPy's for the same seed."}, "device"],
-      "outputs": {"like": "rotation_from_quat"}
+      "outputs": {"like": "rotation_from_quat"},
+      "conformance": {"verify_none": "Its numbers are draws, which no hand works out: the verify test identity.w1000.rotation-random-unit judges that each has unit length, and default.w1000.rotation-random that an unseeded call repeats."}
     },
     {
       "name": "rotation_create_group",
