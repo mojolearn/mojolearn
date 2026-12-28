@@ -6157,6 +6157,8 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
             reads = False  # (FrozenEstimator.fit names no sample_weight)
         if reads:
             member_weights = call[].weights.data
+        elif not member_rows_finite(call[].weights):  # (an estimator that takes them tests them itself)
+            raise Error("ValueError: Input sample_weight contains NaN or infinity.")
         else:
             var unread = List[Float64]()
             member_notice_add(unread, MEMBER_NOTICE_CALIBRATION_WEIGHTS)
