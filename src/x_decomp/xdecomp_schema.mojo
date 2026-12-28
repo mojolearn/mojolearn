@@ -112,10 +112,15 @@ def manifold_metric_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
     if params_at >= 0 and params_at < len(finals):
         given = finals[params_at].copy()
     # lane w1050: pairwise_distances' keywords by their one reader. MDS and ClassicalMDS hand it the whole X, so a V or a VI
-    # left out is X's own; Isomap searches neighbours by the metric and needs them
+    # left out is X's own; Isomap searches neighbours by the metric and needs them (a ball tree, which 'auto' may take,
+    # reads mahalanobis' covariance 'V' too: audit w1050a)
     var tail = List[Float64]()
+    var covariance = False
+    if who == "Isomap":
+        var search_at = schema_param_index(e, "neighbors_algorithm")
+        covariance = search_at < 0 or search_at >= len(finals) or finals[search_at].text != "brute"
     try:
-        power = pairwise_params_words(_pd_code(code), name, given, pw, who != "Isomap", tail, 0)
+        power = pairwise_params_words(_pd_code(code), name, given, pw, who != "Isomap", tail, 0, covariance)
     except error:
         _ = schema_hook_refuse(validate, String(error))
         return

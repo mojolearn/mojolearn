@@ -1,7 +1,7 @@
 diff --git a/x_decomp/xdecomp_schema.mojo b/x_decomp/xdecomp_schema.mojo
 --- a/x_decomp/xdecomp_schema.mojo
 +++ b/x_decomp/xdecomp_schema.mojo
-@@ -151,5 +151,5 @@
+@@ -156,5 +156,5 @@
      thirteen words each place their own by this count, so the order the schema lists `radius` and `metric` in is free."""
      var at = schema_param_index(e, "radius")
 -    if at < 0 or at >= len(finals) or finals[at].kind == SCHEMA_VALUE_NONE:

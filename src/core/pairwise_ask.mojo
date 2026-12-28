@@ -11,7 +11,8 @@ THE CODES. An estimator's own metric word keeps its codes; a name served here is
 
 THE NEW WORDS. The metric word, the power's word, and after the estimator's own words the tail of
 neighbors/metric_space.mojo THE WORDS [the form, the size, the dict's p or 0, the values as given]: MSPACE_FORM_W a weight a
-feature, MSPACE_FORM_V seuclidean's variances, MSPACE_FORM_VI mahalanobis' inverse covariance row by row. No keyword: no
+feature, MSPACE_FORM_V seuclidean's variances, MSPACE_FORM_VI mahalanobis' inverse covariance row by row, MSPACE_FORM_COV
+its covariance (Isomap, whose fit hands `distance_rows` the inverse). No keyword: no
 tail (seuclidean's variances and mahalanobis' matrix are then X's own, as scikit-learn takes them).
 
 THE INTS. A request between units or to a kernel entry carries whole words only: `put_ints` / `pairwise_ask_of_ints` write
@@ -25,9 +26,10 @@ A leaf of the floor: no import, no state. Once per construction and once per fit
 values."""
 from std.memory import bitcast
 
-#: neighbors/metric_space.mojo MSPACE_FORM_NONE and MSPACE_FORM_VI, and distance_cells.mojo PD_PRECOMPUTED (restated: the
-#: floor imports no family)
+#: neighbors/metric_space.mojo MSPACE_FORM_NONE, _COV and _VI, and distance_cells.mojo PD_PRECOMPUTED (restated: the floor
+#: imports no family)
 comptime _FORM_NONE = 0
+comptime _FORM_COV = 3
 comptime _FORM_VI = 4
 comptime _PRECOMPUTED = -1
 
@@ -99,4 +101,4 @@ def pairwise_ask_of_words(words: List[Float64], metric: Int, power: Float64, tai
 def pairwise_tail_words(form: Float64, size: Float64) -> Int:
     """The words of a tail whose first two are `form` and `size`: its head and one value a feature, or a d x d matrix."""
     var d = max(Int(size), 0)
-    return PAIRWISE_TAIL_HEAD + (d * d if Int(form) == _FORM_VI else d)
+    return PAIRWISE_TAIL_HEAD + (d * d if Int(form) == _FORM_VI or Int(form) == _FORM_COV else d)

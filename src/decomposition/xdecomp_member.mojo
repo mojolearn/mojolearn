@@ -328,7 +328,12 @@ from core.member_history import fit_option  # lane w749b: FactorAnalysis' svd_me
 # lane w749b: Isomap's and LocallyLinearEmbedding's neighbors_algorithm='kd_tree' / 'ball_tree' through the one
 # neighbour-search entry
 from cluster.neighbor_words import (
-    NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_refuse, neighbor_pairwise_code, neighbor_tree_serves,
+    NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_MOVED, neighbor_pairwise_code,
+    neighbor_tree_admit,
+)
+# audit w1050a: Isomap's metric_params with a ball tree, a map of the rows
+from neighbors.metric_space import (
+    MSPACE_FORM_COV, MSPACE_FORM_VI, metric_space_build, metric_space_inverse, metric_space_take_list,
 )
 from cluster.seam_neighbor_tree import seam_neighbor_tree, seam_neighbor_tree_drop
 from cluster.tree_state import NEIGHBOR_EXEC_COLUMN, NEIGHBOR_EXEC_KEPT, StateTree  # lane w997: the tree a state holds
@@ -4306,10 +4311,10 @@ def _fit_mani_begin(slot: _Slot, call: _Call, estimator: String) raises:
     slot[].scalars = List[Float64](length=_mani_scalars(slot), fill=0.0)
 
 
-def _mani_tree_code(kind: Int) -> Int:
+def _mani_tree_code(kind: Int, keywords: Bool, power: Float64) -> Int:
     """The tree's distance code of a manifold metric kind (x_decomp/mani_decomp_run.mojo: 0 and -1 euclidean, 1
-    manhattan, 2 chebyshev, 3 minkowski; PAIRWISE_METRIC_BASE + a PD_* code: cluster/neighbor_words.mojo
-    `neighbor_pairwise_code`), -1 where no tree searches it (4 cosine, -2 precomputed)."""
+    manhattan, 2 chebyshev, 3 minkowski; PAIRWISE_METRIC_BASE + a PD_* code, with `keywords` metric_params' values:
+    cluster/neighbor_words.mojo `neighbor_pairwise_code`), -1 where no tree searches it (4 cosine, -2 precomputed)."""
     if kind == 0 or kind == -1:
         return DIST_L2_SQRT_EXPANDED
     if kind == 1:
@@ -4318,7 +4323,28 @@ def _mani_tree_code(kind: Int) -> Int:
         return DIST_LINF
     if kind == 3:
         return DIST_LP_UNEXPANDED
-    return neighbor_pairwise_code(kind - PAIRWISE_METRIC_BASE, False)
+    return neighbor_pairwise_code(kind - PAIRWISE_METRIC_BASE, keywords, power)
+
+
+def _iso_tree_word(words: List[Float64], word: Int) -> Int:
+    """Isomap's algorithm word `word` as it runs: 'auto' (0) with mahalanobis' covariance 'V' is the ball tree, the search of
+    scikit-learn's that takes a V (the schema refuses it with 'brute'); every other word is itself. Two compares a call."""
+    var tail = _iso_tail(words)
+    if word == 0 and len(words) > tail and Int(words[tail]) == MSPACE_FORM_COV:
+        return NEIGHBOR_ALGORITHM_BALL_TREE
+    return word
+
+
+def _iso_tree_space(slot: _Slot, mut run: MRun, fitted: Int, power: Float64) raises:
+    """The map of the metric's space made from metric_params' values and kept in the state's tree
+    (cluster/tree_state.mojo `space`), its centre the first row of kit matrix `fitted`, the one row that comes to the host.
+    Once per fit, or at a loaded model's first transform; a lock and a compare for every later one."""
+    if slot[].tree.space_stands():
+        return
+    var space = metric_space_take_list(slot[].words, _iso_tail(slot[].words))
+    var first = run.rows(fitted, 0, 1)
+    metric_space_build(space, power, run.c(fitted), run.addr(first))
+    slot[].tree.space_keep(space^)
 
 
 def _mani_rows_word(call: _Call, mut run: MRun, k: Int, a: Int, given: Bool, mut held: HandedSlot) raises -> Int:
@@ -4357,6 +4383,9 @@ def _mani_asked(call: _Call, mut run: MRun, k: Int, x: Int, fitted: Int, metric:
     transform that names such a metric."""
     var ask = pairwise_ask_of_words(words, metric, power, tail)
     ask.missing = Int(missing)
+    if ask.form == MSPACE_FORM_COV:  # (Isomap's mahalanobis by its covariance: the distances weigh with the inverse)
+        ask.values = metric_space_inverse(ask.values, ask.size, run.c(x))
+        ask.form = MSPACE_FORM_VI
     var n = run.r(x)
     var d = run.c(x)
     var width = n if fitted < 0 else run.r(fitted)
@@ -4437,22 +4466,23 @@ def _mani_tree_ask(slot: _Slot, call: _Call, mut run: MRun, k: Int, estimator: S
     and it becomes a device matrix of the kit by one device-to-device copy (the kit's upload reads a slot's word:
     x_decomp/device.mojo `_up_into`; it waits, so a slot is done with when it is named below and freed).
 
-    A metric no tree searches is refused by name. The rows are finite: the kit tested the call's X when it took it, and
-    a loaded model's rows are tested before its first build. Once per fit or transform call."""
+    A metric the tree does not search is refused as scikit-learn refuses it (cluster/neighbor_words.mojo
+    `neighbor_tree_admit`). metric_params' values (a ball tree's seuclidean, mahalanobis and weighted minkowski) are a map
+    of the rows the state keeps (`_iso_tree_space`): the tree's own body moves the rows and the queries by it, on the
+    column. The rows are finite: the kit tested the call's X when it took it, and a loaded model's rows are tested before
+    its first build. Once per fit or transform call."""
     var fit = queries < 0
     var lle = estimator == "LocallyLinearEmbedding"
     var by_radius = radius >= 0.0
     var n = run.r(fitted)
     var d = run.c(fitted)
     var nq = n if fit else run.r(queries)
-    # (a tree searches a metric without metric_params' values: lane w1050)
-    var keywords = not lle and len(slot[].words) > _iso_tail(slot[].words)
-    var code = -1 if keywords else _mani_tree_code(kind)
-    if not neighbor_tree_serves(word, code):
-        var name = String("precomputed") if kind == -2 else String("cosine")
-        if kind >= PAIRWISE_METRIC_BASE + PD_PRECOMPUTED:
-            name = pd_metric_name(kind - PAIRWISE_METRIC_BASE)
-        neighbor_algorithm_refuse(estimator, word, name, keywords)
+    var keywords = not lle and kind >= PAIRWISE_METRIC_BASE and len(slot[].words) > _iso_tail(slot[].words)
+    var code = _mani_tree_code(kind, keywords, power)
+    var name = String("precomputed") if kind == -2 else String("cosine")
+    if kind >= PAIRWISE_METRIC_BASE + PD_PRECOMPUTED:
+        name = pd_metric_name(kind - PAIRWISE_METRIC_BASE)
+    neighbor_tree_admit(estimator, word, code, name, power, keywords)
     if kind == PAIRWISE_METRIC_BASE + PD_HAVERSINE and d != 2:  # (the distance's own words, before the tree is built)
         raise Error("ValueError: Haversine distance only valid in 2 dimensions")
     if nq < 1 or n < 1 or (nn < 1 and not by_radius):
@@ -4462,6 +4492,8 @@ def _mani_tree_ask(slot: _Slot, call: _Call, mut run: MRun, k: Int, estimator: S
                     + String(n) + ", n_samples = " + String(nq))
     if n > F32_INDEX_MAX:
         raise Error("mojolearn: internal error (please report it): a tree's row number does not fit the kit's float index")
+    if code >= NEIGHBOR_CODE_MOVED:
+        _iso_tree_space(slot, run, fitted, power)
     var rows_slot = HandedSlot()
     var query_slot = HandedSlot()
     var rows_word = 0
@@ -4537,7 +4569,7 @@ def _fit_iso(slot: _Slot, call: _Call) raises:
         var m = _mani_x(call, run, k, missing)
         var rows = run.r(m)
         var features = run.c(m)
-        var tree_word = Int(slot[].words[XDECOMP_ISOMAP_ALGORITHM_WORD])
+        var tree_word = _iso_tree_word(slot[].words, Int(slot[].words[XDECOMP_ISOMAP_ALGORITHM_WORD]))
         if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
             # lane w749b: neighbors_algorithm='kd_tree' / 'ball_tree' (NEW word 12: 2 / 3): the fit's neighbours are
             # that tree's (`_mani_tree_ask`); one compare per fit for 'auto' and 'brute', whose fit is the call it was
@@ -4641,7 +4673,7 @@ def _query_iso(slot: _Slot, call: _Call) raises:
         st.kind = Int(w[unsafe_offset=5])
         st.pw = w[unsafe_offset=6]
         st.iv = _mani_fitted(slot, call, run, _ISO_IV)
-        var tree_word = Int(w[unsafe_offset=XDECOMP_ISOMAP_ALGORITHM_WORD])
+        var tree_word = _iso_tree_word(slot[].words, Int(w[unsafe_offset=XDECOMP_ISOMAP_ALGORITHM_WORD]))
         if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
             # lane w749b: a tree word's transform takes the queries' neighbours from that tree (`_mani_tree_ask`); one
             # compare per call for 'auto' and 'brute'. lane w997: the tree is the one the fit built, which the state

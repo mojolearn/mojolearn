@@ -389,15 +389,16 @@ def metric_params_words(owner: String, cover: Bool, metric: String, given: Schem
 
 
 def pairwise_params_words(code: Int, metric: String, given: SchemaValue, own_p: Float64, derived: Bool,
-                          mut words: List[Float64], tail: Int) raises -> Float64:
+                          mut words: List[Float64], tail: Int, covariance: Bool = False) raises -> Float64:
     """metric_params of an estimator that hands them to scikit-learn's `pairwise_distances` (lane w1050: TSNE, MDS,
     ClassicalMDS, Isomap, OPTICS): the keywords `pairwise_distances(X, metric=..., **metric_params)` takes for the PD_* code
     `code` spelled `metric`: 'p' (minkowski; `own_p` where the dict gives none), 'w' (one weight a feature: the metrics SciPy
     weighs; euclidean, manhattan and cosine are scikit-learn's own functions and take none), 'V' (seuclidean) and 'VI'
     (mahalanobis). Values become the tail from word `tail` (core/pairwise_ask.mojo THE NEW WORDS); without any no word is
     written. `derived`: a missing V or VI is X's own (pairwise_distances' default); otherwise it is refused, where the
-    reference searches neighbours by the metric and cannot do without. Returns minkowski's power. Raises the refusal. Once
-    per construction and stage check."""
+    reference searches neighbours by the metric and cannot do without. `covariance`: a ball tree reads the keywords
+    (Isomap), so mahalanobis takes its covariance 'V' too, unread where 'VI' is given. Returns minkowski's power. Raises
+    the refusal. Once per construction and stage check."""
     var got = _Params()
     if given.kind == _TREE:
         got.refusal = _tree(given, got.entries)
@@ -420,9 +421,11 @@ def pairwise_params_words(code: Int, metric: String, given: SchemaValue, own_p: 
             got.refusal = _vector_refused(got.entries[k])
             got.form = MSPACE_FORM_V
             got.kept = k
-        elif code == PD_MAHALANOBIS and name == "VI":
+        elif code == PD_MAHALANOBIS and (name == "VI" or (covariance and name == "V")):
+            if name == "V" and got.form == MSPACE_FORM_VI:
+                continue  # VI is given: V is not referenced
             got.refusal = _matrix_refused(got.entries[k])
-            got.form = MSPACE_FORM_VI
+            got.form = MSPACE_FORM_VI if name == "VI" else MSPACE_FORM_COV
             got.kept = k
         else:
             got.refusal = ("TypeError: metric " + schema_repr_text(metric) + " got an unexpected keyword argument "
@@ -438,7 +441,8 @@ def pairwise_params_words(code: Int, metric: String, given: SchemaValue, own_p: 
     if got.refusal.byte_length() == 0 and got.kept < 0 and not derived:
         # (pairwise_distances takes no covariance 'V' for mahalanobis, which the neighbours' own words offer: audit w1050a)
         got.refusal = String("ValueError: The 'VI' parameter is required for the mahalanobis metric: pass "
-            + "metric_params={'VI': the inverse covariance matrix}") if code == PD_MAHALANOBIS else _missing(metric)
+            + "metric_params={'VI': the inverse covariance matrix}") if (
+                code == PD_MAHALANOBIS and not covariance) else _missing(metric)
     if got.refusal.byte_length() > 0:
         raise Error(got.refusal)
     if got.kept >= 0:

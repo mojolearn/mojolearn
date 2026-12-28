@@ -1,7 +1,7 @@
 diff --git a/decomposition/xdecomp_member.mojo b/decomposition/xdecomp_member.mojo
 --- a/decomposition/xdecomp_member.mojo
 +++ b/decomposition/xdecomp_member.mojo
-@@ -4400,5 +4400,5 @@
+@@ -4429,5 +4429,5 @@
      (NearestNeighbors): one below 0 (one reduction, one word read back), then a fit's matrix (`fitted` -1) that is not
      square, or a transform's whose columns are not the `fitted` training rows."""
 -    if run.at(run.reduce(k, m, SEL_MIN), 0) < 0.0:

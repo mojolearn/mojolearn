@@ -11,7 +11,7 @@ diff --git a/x_decomp/mani_decomp_run.mojo b/x_decomp/mani_decomp_run.mojo
 diff --git a/decomposition/xdecomp_member.mojo b/decomposition/xdecomp_member.mojo
 --- a/decomposition/xdecomp_member.mojo
 +++ b/decomposition/xdecomp_member.mojo
-@@ -4404,7 +4404,7 @@
+@@ -4433,7 +4433,7 @@
      if fitted < 0 and run.r(m) != run.c(m):
 -        raise Error("ValueError: Precomputed matrix must be square. Input is a " + String(run.r(m)) + "x"
 -                    + String(run.c(m)) + " matrix.")

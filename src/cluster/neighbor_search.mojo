@@ -60,7 +60,7 @@ copies its queries once and answers in lists.
 
 UNSAFE OPERATIONS: the caller's rows as a float32 pointer for the copy into a list (`_rows_of`; the members' own form:
 their buffers are addresses; a GPU library's build no longer makes it), a density's answer the same way, the dense
-radius answer's address on the CPU column, and the lock word of a state's tree. The k-NN answer's addresses are passed on as numbers and become
+radius answer's address on the CPU column. The k-NN answer's addresses are passed on as numbers and become
 pointers in the tree's own forms (two on the host column, three on the device column: the kernel argument form).
 Gone with lane w749b: the four address casts of the host pass that left a row out, and the two of the copies
 out."""
@@ -78,9 +78,10 @@ from cluster.space_tree_device import (
 )
 # the algorithm codes, the metrics each tree serves and the refusals: a leaf other families read too
 from cluster.neighbor_words import (
-    NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_name,
-    neighbor_tree_metric, neighbor_tree_serves,
+    NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_MOVED,
+    neighbor_algorithm_name, neighbor_tree_metric, neighbor_tree_serves,
 )
+from cluster.rows_moved import MovedRows
 # what a state holds of a search: a leaf too (audit w997a: the structs stood here and in cluster/space_tree.mojo)
 from cluster.tree_state import (
     NEIGHBOR_EXEC_ALGORITHM, NEIGHBOR_EXEC_ALL, NEIGHBOR_EXEC_BUILDS, NEIGHBOR_EXEC_COLUMN, NEIGHBOR_EXEC_DOWNLOADS,
@@ -342,21 +343,51 @@ def neighbor_state_tree(mut kept: StateTree, estimator: String, kind: Int, rows_
     set_params of the metric or the algorithm between two calls) builds its own and drops it: the kept tree is never
     replaced under a query of another thread. Every build is counted (`report`, NEIGHBOR_EXEC_BUILDS).
     `rows_address` is read by a build only: 0 where `kept.answers` says the tree stands. COST: a query pays the
-    compares of `answers` and five stores beside its walk."""
+    compares of `answers` and five stores beside its walk.
+
+    `code` with NEIGHBOR_CODE_MOVED added (audit w1050a: a ball tree's seuclidean, mahalanobis and weighted minkowski):
+    the state holds its metric's map (`kept.space`, made by the caller), and the rows of a build and the queries are
+    moved by it here, on this library's column, once a call each; a fit's queries are its rows, moved once."""
+    if code < NEIGHBOR_CODE_MOVED:
+        _state_tree_over(kept, estimator, kind, rows_address, n, d, code, p, queries_address, nq, k, radius, others,
+                         distances_address, ids_address)
+        return
+    if not kept.space.on():
+        raise Error("mojolearn: internal error (please report it): " + estimator + "'s tree of moved rows has no map")
+    var asked = MovedRows[not MEMBER_ROUTE_COLUMN_HOST]()
+    var fitted = MovedRows[not MEMBER_ROUTE_COLUMN_HOST]()
+    var queries_word = asked.make(kept.space, queries_address, nq, d)
+    var rows_word = 0
+    if rows_address != 0:
+        rows_word = queries_word if rows_address == queries_address and n == nq else fitted.make(kept.space, rows_address,
+                                                                                                n, d)
+    _state_tree_over(kept, estimator, kind, rows_word, n, d, code, p, queries_word, nq, k, radius, others,
+                     distances_address, ids_address)
+    _ = asked^  # the build and the walk returned: their rows are read
+    _ = fitted^
+
+
+def _state_tree_over(mut kept: StateTree, estimator: String, kind: Int, rows_address: Int, n: Int, d: Int, code: Int,
+                     p: Float64, queries_address: Int, nq: Int, k: Int, radius: Float64, others: Bool,
+                     distances_address: Int, ids_address: Int) raises:
+    """`neighbor_state_tree` over rows and queries already in the space the tree searches."""
+    var moved = code >= NEIGHBOR_CODE_MOVED
+    var base = code - NEIGHBOR_CODE_MOVED if moved else code
     if kept.answers(kind, n, d, code, p):
         _state_query(kept.search, estimator, queries_address, nq, k, radius, others, distances_address, ids_address)
         _state_report(kept.report, kept.search.execution, 0)
         return
     if rows_address == 0:
         raise Error("mojolearn: internal error (please report it): " + estimator + "'s tree does not stand and no fitted rows were given to build it")
-    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=kept.lock)))
+    var lock = kept.lock_word()
     if not kept.search.built:
         shared_slot_wait_lock(lock)
         try:
             if not kept.search.built:
                 kept.search.algorithm = kind
                 kept.search.leaf_size = NEIGHBOR_KEPT_LEAF_SIZE
-                neighbor_tree_build(kept.search, estimator, kind, rows_address, n, d, code, p)
+                kept.moved = moved  # (before the tree stands: a query of another thread reads both without the lock)
+                neighbor_tree_build(kept.search, estimator, kind, rows_address, n, d, base, p)
                 kept.report[NEIGHBOR_EXEC_BUILDS] += Int32(1)
         finally:
             shared_slot_unlock(lock)
@@ -368,7 +399,7 @@ def neighbor_state_tree(mut kept: StateTree, estimator: String, kind: Int, rows_
     own.algorithm = kind
     own.leaf_size = NEIGHBOR_KEPT_LEAF_SIZE
     try:
-        neighbor_tree_build(own, estimator, kind, rows_address, n, d, code, p, home=False)
+        neighbor_tree_build(own, estimator, kind, rows_address, n, d, base, p, home=False)
         _state_query(own, estimator, queries_address, nq, k, radius, others, distances_address, ids_address)
         _state_report(kept.report, own.execution, 1)
     finally:

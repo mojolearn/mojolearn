@@ -1,7 +1,7 @@
 diff --git a/cluster/neighbor_words.mojo b/cluster/neighbor_words.mojo
 --- a/cluster/neighbor_words.mojo
 +++ b/cluster/neighbor_words.mojo
-@@ -36,5 +36,5 @@
+@@ -74,5 +74,5 @@
      if metric == PD_CANBERRA:
          return DIST_CANBERRA
      if metric == PD_BRAYCURTIS:
