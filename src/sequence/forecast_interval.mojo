@@ -25,8 +25,14 @@ combination"); the caller refuses its interval.
 
 CROSTON. The fitted value of step i is the forecast from the first i observations: NaN for the first, the observation
 before while there was no demand, and for the optimized variant smoothings optimized on those observations alone. The
-intervals are conformal: the absolute errors of the forecasts of the last n_windows windows of h steps, and an order
-statistic of point - errors and point + errors at each step."""
+intervals are conformal: the absolute errors of the forecasts of the last n_windows windows of h steps, and at each step
+a quantile (numpy's linear one) of point - errors and point + errors.
+
+Read against statsforecast 2.1.1 (lane w1007). Its rules that are not followed, each in the migration guide: its theta
+paths move the mean and the drift of the static models too and take each step's drift from the mean after the draw, where
+the models' own recursion (its theta.cpp `update`) does neither; its class 1 seasonal terms count the seasons of the whole
+horizon at every step, its class 2 with a trend and an additive season multiplies alpha and beta, and its class 3 keeps
+the state's first mean at every step and does not damp the trend. The book's formulas are used in each case."""
 from std.memory import bitcast
 
 from sequence.croston import croston_compact, croston_ratio, croston_scan
@@ -393,8 +399,9 @@ def _score_rank(cs: FP, windows: Int, step: Int, rank: Int) -> Float32:
 
 def op_croston_conformal(t: Int, a: Args):
     """The conformal bounds of element t = (series, step, level). p0 the point forecasts [B]; p1 the scores [B, W, H];
-    p2 / p3 lower and upper bounds [B, h, L] out; p4 the ranks [L, 2] of the bounds among the 2 W values point - score
-    and point + score, from 1. i0 W, i1 H (the scores' steps), i2 h (the steps asked, at most H), i3 L."""
+    p2 / p3 lower and upper bounds [B, h, L] out; p4 [L, 4], for each bound its place among the 2 W ascending values
+    point - score and point + score: the rank below it, from 1, and the share of the way to the next (0: the rank
+    itself). i0 W, i1 H (the scores' steps), i2 h (the steps asked, at most H), i3 L."""
     var windows = a.i0
     var level = t % a.i3
     var j = (t // a.i3) % a.i2
@@ -402,13 +409,15 @@ def op_croston_conformal(t: Int, a: Args):
     var cs = a.p1.unsafe_offset(b * windows * a.i1 + j)
     var point = ld(a.p0, b)
     for side in range(2):  # small-loop(the two bounds)
-        var r = Int(ld(a.p4, 2 * level + side))
-        # ascending, the values are point - the scores from the largest, then point + the scores from the smallest
-        var v: Float32
-        if r <= windows:
-            v = sub(point, _score_rank(cs, windows, a.i1, windows - r + 1))
-        else:
-            v = add(point, _score_rank(cs, windows, a.i1, r - windows))
+        var place = a.p4.unsafe_offset(4 * level + 2 * side)
+        var share = ld(place, 1)
+        var v = Float32(0.0)
+        for up in range(2 if share > Float32(0.0) else 1):  # small-loop(the rank, and the next where it has a share)
+            var r = Int(ld(place, 0)) + up
+            # ascending, the values are point - the scores from the largest, then point + the scores from the smallest
+            var s = _score_rank(cs, windows, a.i1, windows - r + 1 if r <= windows else r - windows)
+            var x = sub(point, s) if r <= windows else add(point, s)
+            v = x if up == 0 else fma3(share, sub(x, v), v)
         if side == 0:
             st(a.p2, t, v)
         else:

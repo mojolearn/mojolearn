@@ -1,0 +1,21 @@
+diff --git a/sequence/croston.mojo b/sequence/croston.mojo
+--- a/sequence/croston.mojo
++++ b/sequence/croston.mojo
+@@ -153,7 +153,7 @@
+     """`croston_scan`'s forecast from its state after `last`: nd demands, ni nonzero observations, each smoothing's
+     state and previous value."""
+     if nd == 0:
+-        return mul(last, Float32(0.95)) if variant == CROSTON_SBA else last
++        return last  # SABOTAGE w1007-croston-sba-unscaled: SBA without a demand is the last observation (both columns)
+     var alpha = Float32(0.1)
+     var c = sub(Float32(1.0), alpha)
+     var ydp = xd if nd == 1 else fma3(alpha, xd, mul(c, fd))
+@@ -189,7 +189,7 @@
+     smoothed interval, the last observation without a demand; either times 0.95 for SBA (`_croston_sba` scales what
+     `_croston_classic` answers)."""
+     if nd == 0:
+-        return mul(ld(y, n - 1), Float32(0.95)) if variant == CROSTON_SBA else ld(y, n - 1)
++        return ld(y, n - 1)  # SABOTAGE w1007-croston-sba-unscaled: the same in the compacted form (both columns)
+     var ad = Float32(0.1)
+     var ai = Float32(0.1)
+     if variant == CROSTON_OPTIMIZED:

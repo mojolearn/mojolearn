@@ -173,3 +173,13 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 | `GCNConv`: `improved=True` over edges without weights | the added self loops weigh 1 | they weigh 2 | what the option is defined to do, with or without edge weights |
 | `GCNConv.cached` set to `False` after a forward that kept its graph | the kept graph stays in use | each forward uses its own edges | the layer does what its setting says |
 | `SAGEConv`: `cached` | no such parameter | keeps the graph of the first forward | the same option on both graph layers |
+
+## statsforecast
+
+| Name | statsforecast | Mojolearn | Why |
+|---|---|---|---|
+| The theta models: `level` | quantiles of 200 drawn paths, whose recursion is not quite the model's own (the standard and optimized models' trend moves along the path) | the exact normal interval of the model's own recursion | no sampling error, and an interval centred on the forecast |
+| `ETS`: `level` with an additive season | every step has the seasonal terms of the last step asked for | each step has its own | a step's interval does not depend on the horizon |
+| `ETS`: `level` with a multiplicative error, a trend and an additive season | the level's and the trend's smoothing are multiplied | they are added, as in Hyndman, Koehler, Ord and Snyder | the published variance |
+| `ETS`: `level` with a multiplicative error and season | the state's mean stays at its first value and a damped trend is not damped | both move with the steps | the published variance |
+| The Croston models: `h` above the calibrated steps | with one calibrated step, its errors serve every step; otherwise an error | refused | an interval is calibrated for its own step |
