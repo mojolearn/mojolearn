@@ -116,6 +116,10 @@ from core.host_parallel import host_parallelize
 # lane seams (2026-12-10): the scorers' table from core (moved there unchanged) and the value through its seam
 # (core/seam_scorer.mojo: the direct call in the single library), not the metric runs (rule b)
 from core.seam_scorer import seam_msel_scorer_value
+# lane w978: the class's own R^2 of a regressor (scoring=None), the library's one float64 body, through the seam the
+# meta-estimators' scores take (ensemble/ensemble_member.mojo: the same unit links it already)
+from core.seam_metrics import seam_score_r2_weighted
+from core.metric_codes import REG_R2
 from core.msel_scorer_words import (
     MselScorer, MselScorerOptions, msel_scorer_row, msel_scorer_pos_words, msel_scorer_regression, msel_scorer_binary_column,
     msel_scorer_float_labels, msel_scorer_float_proba,
@@ -221,7 +225,8 @@ struct MselOtherTier(Copyable, Movable, Defaultable):
     # 0: that image publishes none (the scorer then runs the x_metrics
     # program, as before). `own_score`: the one scorer is the class's own
     # `score` (scoring=None, `_own_score`): a classifier's exact accuracy
-    # fraction, a regressor's public R^2 kernel (core/msel_scorer_run.mojo `_kernel_row`).
+    # fraction, a regressor's float64 R^2 (lane w978: the library's one body,
+    # `own_r2` in `msel_search_run`; was the public R^2 kernel, a float32 number).
     var kernels: List[EntryRef]
     var kernel_ok: List[UInt8]
     var own_score: Bool
@@ -798,11 +803,18 @@ def _respond(run_at: Int, v: Int, op: Int, side: _Side, cols: Int, dst: Int, cap
         for i in range(words):  # ascending: word i is read (8 bytes at 8i) before any later write reaches it
             narrow[unsafe_offset=i] = Int32(wide[unsafe_offset=i])
     elif dtype == MEMBER_F64:
-        var wide = _F64P(unsafe_from_address=dst)
-        var narrow = _F32P(unsafe_from_address=dst)
-        for i in range(words):  # ascending: word i is read (8 bytes at 8i) before any later write reaches it
-            narrow[unsafe_offset=i] = Float32(wide[unsafe_offset=i])
+        _narrow_f64(dst, words)
     return width
+
+
+def _narrow_f64(dst: Int, words: Int):
+    """`words` float64 words at `dst` narrowed to float32 in place (moved unchanged out of `_respond`, lane w978: the
+    class's own R^2 leaves a float64 prediction as written and narrows it only for the program that scores a side of
+    under two rows)."""
+    var wide = _F64P(unsafe_from_address=dst)
+    var narrow = _F32P(unsafe_from_address=dst)
+    for i in range(words):  # ascending: word i is read (8 bytes at 8i) before any later write reaches it
+        narrow[unsafe_offset=i] = Float32(wide[unsafe_offset=i])
 
 
 def _held_words(label_words: List[String], held: Int, held_n: Int) -> String:
@@ -2314,6 +2326,17 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var task_secs = List[Float64](length=max(tasks, 1), fill=0.0)
         var secs_at = Int(task_secs.unsafe_ptr())
         var narrow = not responding
+        # THE CLASS'S OWN R^2 (lane w978; round r51, native parity_a search row 3: "RandomForestRegressor: scoring=None
+        # split 0 candidate 0 is 0.8101170659065247, its own score 0.810117067243547"): scoring=None over regressors
+        # whose member publishes no score is their class's `score`, which since lane w974 is the library's one float64
+        # R^2 (metricsfn/member_score.mojo `member_score_r2_weighted`, reached by core/member_host_door.mojo
+        # `_score_composed`); the search scored the same predictions by the public metric's float32 kernel
+        # (core/msel_scorer_words.mojo `_kernel_row`), a float32 number widened. The one scorer row is then scored by
+        # that same body below, on the member's own words: a float64 prediction is left as written (never narrowed
+        # for this row), as `_score_composed` reads it. A few compares, once per wave
+        var own_r2 = (plan.other.own_score and not classifier and not responding and len(rows_of) == 1
+                      and msel_scorer_regression(rows_of[0]) and rows_of[0].metric == REG_R2
+                      and rows_of[0].op == MEMBER_OP_PREDICT)
         var base_x = plan.x
         var base_y = score_y
         var scope = plan.scope
@@ -2327,7 +2350,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                             imm base_y, imm n, imm scope, imm pin, imm secs_at, imm narrow, imm dst, imm dst_width,
                             imm dst_dtype, imm log_words, imm held_addr_at, imm held_count_at, imm k,
                             imm multi_cls, imm mheld_list, imm mlack_at, imm dst_counts_at, imm logs_at,
-                            imm y_took_at, imm y_pin, imm score_k, imm side_bad_at, imm refusal_at, imm cand_masks_at}:
+                            imm y_took_at, imm y_pin, imm score_k, imm side_bad_at, imm refusal_at, imm cand_masks_at,
+                            imm own_r2}:
             var v = t // sides
             var side = t % sides
             var started = perf_counter_ns()
@@ -2373,8 +2397,10 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                     var op = _IntP(unsafe_from_address=ops_at)[unsafe_offset=o]
                     var buffer = _IntP(unsafe_from_address=pred_list)[unsafe_offset=at]
                     var dtype = _IntP(unsafe_from_address=out_dtypes_at)[unsafe_offset=c * nops + o]
+                    # (lane w978: the class's own R^2 reads a float64 prediction as the member wrote it)
                     var got = _respond(run_at, v, op, place, d, buffer, _IntP(unsafe_from_address=cap_list)[unsafe_offset=at],
-                                       dtype, narrow, y_cols, _U8P(unsafe_from_address=logs_at)[unsafe_offset=o] != UInt8(0))
+                                       dtype, narrow and not (own_r2 and dtype == MEMBER_F64), y_cols,
+                                       _U8P(unsafe_from_address=logs_at)[unsafe_offset=o] != UInt8(0))
                     _IntP(unsafe_from_address=cols_list)[unsafe_offset=at] = got
                     if multi_cls and mlacks and op == MEMBER_OP_PREDICT:
                         # each output's fold codes as its classes' codes (lane mf-tail5)
@@ -2516,11 +2542,26 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                         var cand = (u0 + t // sides) // used
                         scored.cpu_fast = cand < len(plan.other.cpu_fast) and plan.other.cpu_fast[cand] != UInt8(0)
                     try:
-                        values[at] = _scorer_side(plan.other.route if scored.tier == 1 else plan.metric,
-                                                  plan.other.cluster if scored.tier == 1 else plan.cluster,
-                                                  plan.label_words, scored, y_dst[s],
-                                                  pred_at[t * nops + o], side_count[s], k, pred_cols[t * nops + o],
-                                                  positives[j], held_addr[fold_of], held_count[fold_of], notes)
+                        var floats = dt == MEMBER_F32 or dt == MEMBER_F64
+                        if (own_r2 and floats and side_count[s] >= 2
+                                and max(pred_cols[t * nops + o], 1) == y_cols):
+                            # THE CLASS'S OWN R^2 (lane w978; the note at `own_r2`): the library's one float64 body
+                            # over the side's float32 targets and the member's predictions in its own dtype, every
+                            # target averaged uniformly, as the class's `score` forms it; a NaN or an infinity among
+                            # them is refused in that body's words (the error rule applies, as to the class's own
+                            # score). One call per side; its two passes over the rows are split over the host's cores
+                            values[at] = seam_score_r2_weighted(y_dst[s], pred_at[t * nops + o], side_count[s], y_cols,
+                                                                0, dt == MEMBER_F64)
+                        else:
+                            if own_r2 and dt == MEMBER_F64:
+                                # (under two rows, R^2 is the program's NaN and its warning: the float32 words it
+                                # reads, narrowed in place now, ascending, as `_respond` narrows them)
+                                _narrow_f64(pred_at[t * nops + o], side_count[s] * max(pred_cols[t * nops + o], 1))
+                            values[at] = _scorer_side(plan.other.route if scored.tier == 1 else plan.metric,
+                                                      plan.other.cluster if scored.tier == 1 else plan.cluster,
+                                                      plan.label_words, scored, y_dst[s],
+                                                      pred_at[t * nops + o], side_count[s], k, pred_cols[t * nops + o],
+                                                      positives[j], held_addr[fold_of], held_count[fold_of], notes)
                     except error:
                         errors[at] = String(error)
                         # lane mf-score6: a scorer that returns no number
