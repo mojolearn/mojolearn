@@ -41,12 +41,12 @@ def arima_predict_run(
     if start < n_obs:
         return _predict_in_sample_into(
             y_address, exog_address, exog_fut_address, params_address, op,
-            batch_size, n_obs, start, end, order,
+            batch_size, n_obs, start, end, order, k,
         )
     else:
         return _forecast_into(
             y_address, exog_address, exog_fut_address, params_address, op,
-            batch_size, n_obs, end - n_obs, order,
+            batch_size, n_obs, end - n_obs, order, k,
         )
 
 
@@ -68,5 +68,5 @@ def arima_forecast_run(
     arima_host_refuse_unrestated(order, "arima_forecast")
     return _forecast_into(
         y_address, exog_address, exog_fut_address, params_address, op,
-        batch_size, n_obs, n_steps, order,
+        batch_size, n_obs, n_steps, order, k,
     )
