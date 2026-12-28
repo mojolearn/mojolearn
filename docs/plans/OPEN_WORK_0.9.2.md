@@ -15,20 +15,31 @@ This block and the "SWEPT" block under each heading are the state; where older t
   (79 of 79), the kernel-holding units for Metal, and round r51 ran on the CPU: 996 of 1,000 checks passed, native 991 of
   994, the C adapter's cases with 33 failing lines. The fixes for those (lanes w978, w979, w980 and audits) are merged and
   not yet run. NOTHING of this wave has run on a GPU.
-- **Open: 42 lines**, in the table; 40 have no lane. Exact text, files and size: `~/mojolearn-evidence/w986/OPEN.tsv`;
-  the lanes proposed for them, by file: `LANES.md` beside it. What waits for a run, a measurement or Andrew: `WAITS.tsv`.
+- **Open: 67 rows**, in the table; 65 have no lane. The second reading of 2026-12-28 added 25 to the first's 42, from the
+  `needs.txt` of lanes w900 to w980 and the plans beside this one. Exact text, files and size: `~/mojolearn-evidence/w986/OPEN.tsv`; the
+  lanes proposed for them, by file: `proposed_lanes.md` beside it. What waits for a run, a measurement or Andrew: `WAITS.tsv`.
 
 | Open work | Where below | Lane |
 |---|---|---|
-| one element body, bias rule and clip for every optimizer; late rank of `upsample`; training fixtures pinned from PyTorch; `Embedding` max_norm, scale_grad_by_freq | B 1 (c), (e), S6 e; B 3 V1 | none (L1) |
+| one element body, bias rule and clip for every optimizer; late rank of `upsample`; training fixtures pinned from PyTorch; `Embedding` max_norm, scale_grad_by_freq; the temporaries that a failed gradient upload leaks (`sequence/opt_public_device.mojo` `_grad_tensors`) | B 1 (c), (e), S6 e; B 3 V1 | none (L1) |
 | 19 Session operations with no judged answer | B 3 V2 | w985 |
-| the refused parameters: MLP warm_start, lbfgs, sample_weight, poisson; LDA / QDA covariance_estimator; sparse_output; Pipeline transform_input; HDBSCAN metric_params; densMAP; PhenoGraph; dense_mass; the survival, mixed, forecast and kriging parameters; subgroup_id | B 5 | none (L2 to L6, L8b, L10) |
+| the refused parameters: MLP warm_start, lbfgs, sample_weight, poisson; LDA / QDA covariance_estimator; naive Bayes alpha=0; sparse_output; Pipeline transform_input; Bagging warm_start; HDBSCAN metric_params; densMAP; PhenoGraph; dense_mass; the survival, mixed, forecast and kriging parameters; subgroup_id | B 5 | none (L2 to L6, L8c, L10) |
+| the refusals that the table of 2026-12-23 never held (some 30 parameters: Xdawn's estimators, Prophet's growth, weighted quantiles, silhouette's metrics, `partial_dependence` custom_values, `woe_binning`'s seven, ..) | B 5 | none (L14 and each family's lane) |
+| 284 verify tests that state a number without saying how it was worked out (`tools/ops/check_verify_test_words_allow.txt`) | C 8 | none (L17) |
+| the verify tests of an imported program's device run (`identity.device-run.*`: none is written) | D, L5 | none (L17) |
+| the sparse constructors and `save_npz` / `load_npz`; `scipy.spatial.transform`'s functions; 'arpack' of PCA and TruncatedSVD | E (audit C24, C26) | none (L11, L8) |
+| gradients: the backward of a table of distances in m n memory; the adjoints of `upfirdn` and of the interpolators; a float64 width for a rule; complex arrays in a rule | E0 | none (L6b, L16) |
+| device hand-offs found in the lanes' notes: `expm_multiply`'s matrices, complex operands, `svds`; CVaR weights; `kmeans_plusplus` weights; the scalers' and linear models' queue on Metal; `train_test_split`; the event records of `simulate`; a fitted copy; a stand-in of zeros | E0 | none (L4, L5, L7, L8, L8b, L8c, L12, L14, L15) |
+| LinearRegression and Ridge explained on the GPU; three pieces of `src/xtrees/` nobody calls | E2 | none (L13) |
+| a FrozenEstimator over a multi-output forest classifier: the copy passes one class count | E0 | none (L8c) |
+| the member's internal words in refusals; the wave's unchecked host loads, read against their bounds | F | none (L10) |
 | audits against statsmodels, CatBoost, Hugging Face, LAMB and Lion | B 6 | none (L10) |
 | 162 product files with define-based fault arms | C 5 | none (L9) |
 | `eigsh` / `eigs` with sigma or M above 46,340 rows | E | none (L8) |
 | one large linear program on many threads, dual steepest-edge pricing, sparse normal equations; `factor` of 'lm'; one-number searches over data; host copies of `optimize` | E, E2, E3 | none (L7) |
-| signal: complex filter forms and 2-D convolutions, array widths; interpolate: complex values, host passes; sparse file I/O; two triangular steps in two roundings | E, E0 | none (L6b) |
-| the node core: text and in-place functions, a loaded program as a node, complex64 operands, answers of `make_*` kept there, the dtype rule's copies | E0 | none (L8b) |
+| signal: complex filter forms and 2-D convolutions, array widths; interpolate: complex values, host passes; two triangular steps in two roundings | E, E0 | none (L6b) |
+| the node core: text and in-place functions, a loaded program as a node, complex64 operands, answers of `make_*` kept there | E0 | none (L8b) |
+| the dtype rule's copies and `_mint_named` | E0 | none (L8c) |
 | device hand-offs: trees' answers, FeatureAgglomeration, kdtree, linkage's named metrics, affinities, supervised fits; Isomap's radius over a tree | E0, E2 | none (L4) |
 | device hand-offs: RBM batches, one-vs-rest GP targets, the bicluster Gram matrix | E2 | none (L8) |
 | the far-tail floor of the gamma and beta quantiles | F | w982 |
@@ -396,8 +407,8 @@ archive with the evidence homes before publishing.
 
 ## D. Cross-language device interoperability and Python's remaining work (planned, after B)
 
-SWEPT 2026-12-28. L1 to L10 DONE in the sources (`adapters.single_cell.run`, the container, the `.h5ad` writer, DLPack in every
-language); their GPU cases WAIT for the first GPU round. The CatBoost status event WAITS for its A/B (section G); its arm is not
+SWEPT 2026-12-28. L1 to L4 and L7 to L10 DONE in the sources (`adapters.single_cell.run`, the container, the `.h5ad` writer, DLPack
+in every language); L6 is section G's. L5 is OPEN for the device run: no test `identity.device-run.*` is in the tree. The CatBoost status event WAITS for its A/B (section G); its arm is not
 written. The w691 slots DONE (`hand_numbers_slots.tsv` holds the V11 entries). D2 DONE (lanes w711, w712 and audits, merged).
 
 `CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md`: GPU buffers in every language through one device execution
@@ -463,7 +474,8 @@ listed as not served (`signal_extra.json`, `signal_short_time.json`); gausspulse
 refused by w745; every `FILL` marker is answered (the word is left only in the files' own notes). w750 (1), (3), (4), (5) DONE.
 OPEN: the lines of the table above that name E. Refused in words by decision: Python callbacks, clocks (`time_limit`,
 `maxtime`), printing, `shgo`'s symmetry, the `orthopoly1d` objects, `make_multilabel_classification(return_indicator=False)`.
-`scipy.spatial.transform` and the sparse array classes are not planned (capability audit). FOR ANDREW: short-time transforms
+The capability audit's rows that said "partly" on 2026-12-23 are served now but for `scipy.spatial.transform` beyond the
+quaternions (its task C24), the sparse constructors (C26) and 'arpack' of PCA and TruncatedSVD: OPEN. FOR ANDREW: short-time transforms
 in double words.
 
 `CAPABILITY_AUDIT_2026-12-21.md`: linalg (general `eig`, Schur, Hessenberg, `lu` P/L/U, null space: written by lane
@@ -1796,7 +1808,17 @@ method is served) and D9, D10 (bool in `special`, empty `linalg` input: both ans
 Added from the other sections: the Modular and codec licence texts that the packages must carry, and what NOTICE says of
 the runtime libraries (`~/mojolearn-evidence/w986/release_prep.md`); which answer `LanguageModelTrainer.save` gives (B 1, d);
 `bench/results` in the release archive (C3); short-time transforms in double words (E); views in place of address words
-(`SCIENTIFIC_COMPOSITION.md` T9).
+(`SCIENTIFIC_COMPOSITION.md` T9). Added by the second reading, each from a note that had no line here:
+
+- (lane w935a) A decision tree's threshold: one of the feature's own values (ours) or the middle of two neighbouring values
+  (scikit-learn). It changes predictions between two training values: fitted on 0 and 11, the row 1 is class 1 here and class 0 there.
+  Taken, it needs one time and one quality measurement first; design in `~/mojolearn-evidence/w935a/needs.txt` item 1.
+- (`WHEEL_SIZE_AND_DEVICES_2026-12-20.md` section 8) Keep the native sm_89 libraries (about 43 MB of the NVIDIA wheel)? The native
+  archives as one xz stream? Which NVIDIA library is the one verified? Today: kept; no; sm_80's PTX.
+- (lane w926a) `MultiOutputRegressor`'s one-program ridge in `fast` on Apple never runs, because no library file publishes its table
+  (`glm/linear_multi_device.mojo` `publish_ridge_multi`): publish it, or delete it.
+
+The older lines of this section:
 
 - solve_ivp and minimize evaluate programs in float32 (results float32; tolerances floor near 1e-6 relative): keep, or
   move to 64-bit words like the quadrature family (slower on Metal)?

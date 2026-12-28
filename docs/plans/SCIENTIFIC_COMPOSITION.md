@@ -431,7 +431,7 @@ lfilter, sosfilt, convolve, correlate); (r5) reductions of stats (mean-like stat
 Joined by lane w927 (2026-12-25; written, not compiled, not run), each group's numbers in the one ladder of
 `function_rules.mojo` `_built`:
 - The metrics and the distances: written by lane w918 (`function_rules_metrics.mojo`, 8886 .. 8899); the regression errors and scores, log_loss, brier_score_loss, their D^2 forms, hinge_loss, every distance that is not a count, the pairwise kernels; decided by `identity.w918.gradient-*`.
-- The other signal functions (task R3): written by lane w917 (`function_rules_signal2.mojo`, 8930 .. 8949): zero phase, 2-D, resampling, short-time, densities, chirp, smoothing, wavelets; decided by `identity.w917.gradient-*` and `identity.w917a.gradient-*`. The lengths they are built from are `core/signal_lengths.mojo`; signal's own four files still hold their copies until the join after lane w910a applies `~/mojolearn-evidence/w927/needs.txt` item 2.
+- The other signal functions (task R3): written by lane w917 (`function_rules_signal2.mojo`, 8930 .. 8949): zero phase, 2-D, resampling, short-time, densities, chirp, smoothing, wavelets; decided by `identity.w917.gradient-*` and `identity.w917a.gradient-*`. The lengths they are built from are `core/signal_lengths.mojo`; signal's own four files import them from there.
 - The other linear algebra functions (task R2): written by lane w916 and audited (`function_rules_linalg2.mojo`, 8900 .. 8929; 27 functions of real arrays, complex arrays refused by name); decided by `identity.w916.gradient-*`.
 - The continuous distributions' ppf, isf, mean, var, std and entropy: written by lane w915 and audited (`function_rules_quantiles.mojo`, 8950 .. 8955, moved by the join from 8930 .. 8935, which lane w917 holds); decided by `identity.w915.*`.
 - The maps (task R5): written by lane w919 and audited (`function_rules_maps.mojo`, 8970 .. 8989): interpolate, ndimage, integrate over samples, astro, utils.extmath, special.zetac and voigt_profile; decided by `identity.w919.gradient-*` and `identity.w919a.*`.
@@ -720,7 +720,8 @@ a value, a leaf or a coefficient where the old code held the statements; those b
 whole columns, n^3 products for n^3 / 3, and starts each column at its unit again. Copies the lane had missed take the shared
 body too: ComBat's solve, the rotations of the rational approximation, of Gustafsson's filter and of the pole placement, and
 the step r - l x of the matrix laws and the kernel density (one rounding for two: bits change on every column). The same step
-is still in two roundings in five files of other directories: `~/mojolearn-evidence/w903a/needs.txt` part A.
+is done in `simplex_body`, `bvp_cells` and `hull_tables` since; it is still in two roundings in `x_prep/stats_covariance.mojo` and
+`signal/line_cells.mojo` (`~/mojolearn-evidence/w903a/needs.txt` part A, items 1 and 5).
 
 ## The workflow of this lane, node by node
 
@@ -1002,7 +1003,7 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
 - **T-f2, more rules.** (f.c). Smooth maps that still have no rule, because none is written and not because the
   mathematics forbids it: the five copulas' densities, a kernel object called alone, the spherical transforms,
   PolynomialCountSketch, a Gaussian process whose kernel is an object, KernelDensity with a kernel other than the
-  Gaussian, the kernels laplacian, cosine and chi2, a periodic SplineTransformer. Lane w899 wrote these rules (NOT merged):
+  Gaussian, the kernels laplacian, cosine and chi2, a periodic SplineTransformer. Lane w899 wrote these rules (merged):
   after it only VariogramModel (a function of each distance, by model name), MinMaxKernel, CompoundKernel and the vector
   spherical transforms in the "schmidt" norm are without one.
 - **T-f3, through a fit.** Four closed solutions. Any other fit on a tensor that requires a gradient is refused by name.
