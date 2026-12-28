@@ -70,7 +70,7 @@ from sequence.ops import (
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_div
 from autograd.tape import Tape, Tensor, IdsHandle
-from autograd.ops import RELU, SIGMOID, TANH, SOFTMAX, ADD, SUBTRACT, MULTIPLY, DIVIDE, AXIS_ALL, AXIS_ROWS, AXIS_COLS
+from autograd.ops import RELU, SIGMOID, TANH, SOFTMAX, ADD, SUBTRACT, MULTIPLY, DIVIDE, RESHAPE, AXIS_ALL, AXIS_ROWS, AXIS_COLS
 from autograd.layers import NeuralRules, layer_norm
 from autograd.transformer_primitives import graph_rms_norm, graph_rotary, graph_transformer_linear, graph_transformer_softmax
 from autograd.higher import backward_recorded, backward_scalar_recorded
@@ -2579,23 +2579,24 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                                         max_norm=e_max, norm_type=e_p, freq=ni > e_more and ints[e_more] != 0)
         elif code == OPS_COPY:
             _need("copy", n, 1, 0, ni, 0, nf)
+            var cx = self._slot(hs[0])
+            var c_count = self.rows[cx] * self.cols[cx]
+            var c_rows = self.rows[cx]
+            var c_cols = self.cols[cx]
+            var c_shape = self.shapes[cx]
+            var c_dst = self.tape.reserve(self.ex, c_count)
+            var ca = Args()
+            ca.p0 = self.tape.value_of(self.ex, x[0])
+            ca.p1 = c_dst
+            self.ex.launch[OP_COPY](ca, c_count)
             if self.tape.is_recording() and self.tape.requires_grad(x[0]):
-                # torch.clone: the gradient flows back to x. The words times 1, one launch as the copy's, recorded with
-                # its backward; a tensor no gradient reaches keeps the copy of its words below
-                t = self.tape.scale(self.ex, x[0], Float32(1))
+                # torch.clone: the gradient flows back to x unchanged. The copied words are recorded as a reshape to x's
+                # own shape over storage of their own (`Tape.reshaped`'s copy): its backward is the upstream gradient
+                # itself, no arithmetic on the words either way
+                t = self.tape._record_nd(self.ex, c_dst, c_shape, RESHAPE, [x[0]], Args())
+            elif c_shape.ndim == 2:
+                return self._constant(c_dst, c_rows, c_cols, 0, self.int_words[cx])
             else:
-                var cx = self._slot(hs[0])
-                var c_count = self.rows[cx] * self.cols[cx]
-                var c_rows = self.rows[cx]
-                var c_cols = self.cols[cx]
-                var c_shape = self.shapes[cx]
-                var c_dst = self.tape.reserve(self.ex, c_count)
-                var ca = Args()
-                ca.p0 = self.tape.value_of(self.ex, x[0])
-                ca.p1 = c_dst
-                self.ex.launch[OP_COPY](ca, c_count)
-                if c_shape.ndim == 2:
-                    return self._constant(c_dst, c_rows, c_cols, 0, self.int_words[cx])
                 var c_t = self.tape.variable(self.ex, c_dst, c_rows, c_cols, False)
                 t = rn_as_shape(self.tape, self.ex, c_t, c_shape)
         elif code == OPS_RESHAPE_N:
