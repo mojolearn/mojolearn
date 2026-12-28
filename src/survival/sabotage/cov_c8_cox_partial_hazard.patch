@@ -1,0 +1,12 @@
+diff --git a/survival/cox.mojo b/survival/cox.mojo
+--- a/survival/cox.mojo
++++ b/survival/cox.mojo
+@@ -731,7 +731,7 @@
+         return
+     var ph = wexp(eta)
+     if kind == COX_PARTIAL_HAZARD:
+-        dst[unsafe_offset=i] = ph
++        dst[unsafe_offset=i] = wadd(ph, ph)  # SABOTAGE cov-c8-cox-partial-hazard: twice the hazard, both columns
+         return
+     var s = Int(strata[unsafe_offset=i])
+     var found = W_INF

@@ -1,0 +1,12 @@
+diff --git a/nlme/nmtran.mojo b/nlme/nmtran.mojo
+--- a/nlme/nmtran.mojo
++++ b/nlme/nmtran.mojo
+@@ -3467,7 +3467,7 @@
+                 elif nv == 3:
+                     item = "(" + _bound_text(m, i, True) + ", " + v + ", " + _bound_text(m, i, False) + ")"
+                 if m.th_fix[i]:
+-                    item += " FIX"
++                    item += ""  # SABOTAGE cov-c8-nmtran-fix-dropped: a fixed THETA is written as a free one
+                 var label = m.th_label[i]
+                 s += " " + item + " ; THETA(" + String(i + 1) + ")" + ((" " + label) if label != "" else String("")) + "\n"
+         elif k == REC_OMEGA:
