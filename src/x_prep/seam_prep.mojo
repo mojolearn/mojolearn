@@ -23,7 +23,7 @@ from x_prep.prep_program_native_device import PrepProgramDeviceKernels
 from x_prep.scrublet_publish import scrublet_ops_publish_column
 from x_metrics.descriptor_host import metrics_program_host_v1
 from x_metrics.descriptor_device import metrics_program_device_v1
-from metrics.host.r2_entry_host import metrics_r2_host_v1, _r2_value, _r2_weighted_value
+from metrics.host.r2_entry_host import metrics_r2_host_v1
 from metrics.r2_entry_device import metrics_r2_device_v1
 from metrics.host.cluster_entry_host import metrics_cluster_host_v1
 from metrics.cluster_entry_device import metrics_cluster_device_v1
@@ -118,18 +118,6 @@ def seam_metrics_cluster_host() raises -> NativeDescriptorCall:
 def seam_metrics_cluster_device() raises -> NativeDescriptorCall:
     """metrics/cluster_entry_device.mojo `metrics_cluster_device_v1` (a GPU column)."""
     return metrics_cluster_device_v1
-
-
-@always_inline
-def seam_metrics_r2_value(y_addr: Int, yh_addr: Int, n: Int) raises -> Float32:
-    """metrics/host/r2_entry_host.mojo `_r2_value`: one whole R^2 over `n` rows (once per score call)."""
-    return _r2_value(y_addr, yh_addr, n)
-
-
-@always_inline
-def seam_metrics_r2_weighted_value(y_addr: Int, yh_addr: Int, w_addr: Int, n: Int) raises -> Float32:
-    """metrics/host/r2_entry_host.mojo `_r2_weighted_value`: one whole weighted R^2 (once per score call)."""
-    return _r2_weighted_value(y_addr, yh_addr, w_addr, n)
 
 
 # ---- the scaler tables, the prep member store (x_prep/ since lane untangle2-map; the Scaler kernels stay in

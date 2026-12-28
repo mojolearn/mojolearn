@@ -51,8 +51,6 @@ from x_prep.prep_member_store import prep_member_store_v1
 from core.seam_ids_map import SEAM_PREP_CLS_RUN
 from x_prep.prep_classify_prog_run import ClsRunPlan, ClsProgram, ClsBorrowed, ClsBorrowedDone
 from x_prep.prep_classify_run import cls_borrowed_run_body
-from core.seam_ids_prep import PREP_METRICS_OP_R2, PREP_METRICS_OP_R2_WEIGHTED
-from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
 # lane seams (2026-12-10): the IterativeImputer owner's entry and steps and the META member's IterativeImputer RUN
 # (core/seam_ids_w3.mojo 643-644, core/seam_ids_verify.mojo 450), answered with their single forms' statements
 from core.member_abi import MemberCall, MEMBER_OP_FIT
@@ -214,8 +212,6 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 @export
 def mjunit_prep_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
                    context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    comptime assert PREP_METRICS_OP_R2 == MR_R2, "core/seam_ids_prep.mojo PREP_METRICS_OP_R2 is not MR_R2"
-    comptime assert PREP_METRICS_OP_R2_WEIGHTED == MR_R2_WEIGHTED, "PREP_METRICS_OP_R2_WEIGHTED is not MR_R2_WEIGHTED"
     comptime assert SIX_LANE_CONFIGURATION_OK, "invalid integrated experiment configuration (shared guards)"
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:

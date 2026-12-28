@@ -32,6 +32,7 @@ def seam_score_r2(y: Int, pred: Int, rows: Int) raises -> Float64:
 
 
 @always_inline
-def seam_score_r2_weighted(y: Int, pred: Int, rows: Int, cols: Int, weights: Int) raises -> Float64:
-    """core/member_score.mojo `member_score_r2_weighted` (once per score call)."""
-    return member_score_r2_weighted(y, pred, rows, cols, weights)
+def seam_score_r2_weighted(y: Int, pred: Int, rows: Int, cols: Int, weights: Int, wide: Bool = False,
+                           each: Int = 0) raises -> Float64:
+    """metricsfn/member_score.mojo `member_score_r2_weighted` (once per score call; a boosted fit's stages in one)."""
+    return member_score_r2_weighted(y, pred, rows, cols, weights, wide, each)

@@ -33,6 +33,7 @@ def seam_score_r2(y: Int, pred: Int, rows: Int) raises -> Float64:
     return _metric(SEAM_SCORE_R2, ints^)
 
 
-def seam_score_r2_weighted(y: Int, pred: Int, rows: Int, cols: Int, weights: Int) raises -> Float64:
-    var ints: List[Int] = [y, pred, rows, cols, weights]
+def seam_score_r2_weighted(y: Int, pred: Int, rows: Int, cols: Int, weights: Int, wide: Bool = False,
+                           each: Int = 0) raises -> Float64:
+    var ints: List[Int] = [y, pred, rows, cols, weights, 1 if wide else 0, each]
     return _metric(SEAM_SCORE_R2_WEIGHTED, ints^)
