@@ -364,17 +364,17 @@ The groups, with what each touches:
   of the AAA fits, which the host filters and orders first. The curves of a lent score vector, the covariance
   functions' matrix, `kneighbors_graph` and `radius_neighbors_graph`, `k_means`, `dbscan`, `ward_tree`, `linkage_tree`
   and AlternatingLeastSquares' fit read and answer there (lane w928). Left, each brought home once and counted: the six
-  kdtree functions, the precomputed matrix of `cluster.affinity_propagation` and `cluster.spectral_clustering`, a sparse
-  connectivity of the agglomerative estimators (`linkage`'s named metrics form their distances on the device: lane w1011;
-  the estimators' precomputed affinities and distances are read there: lane w1025, SpectralClustering, SpectralEmbedding
-  and its function, AgglomerativeClustering, FeatureAgglomeration, DBSCAN, OPTICS, AffinityPropagation; written, not
-  compiled, not run). An array an entry brings home is one of the
+  kdtree functions and a sparse connectivity of the agglomerative estimators (`linkage`'s named metrics form their
+  distances on the device: lane w1011; the precomputed affinities and distances are read there: lane w1025 and its audit,
+  SpectralClustering, SpectralEmbedding, AffinityPropagation and their functions, AgglomerativeClustering,
+  FeatureAgglomeration, DBSCAN, OPTICS, on Metal too, where a member's queue copies the slot into a buffer of its own; the
+  affinity a spectral or an AffinityPropagation fit builds or keeps stays there until `affinity_matrix_` is read; written,
+  not compiled, not run). An array an entry brings home is one of the
   node's downloads in the session's record (`core/resident_upload_count.mojo` `handoff_crossings`, read around the
   call in `autograd/ops_api.mojo`), so a test that states zero transfers cannot pass over it. A fit and a partial_fit
   of an estimator node read a lent X where the class takes a hand-off (the scalers, the decompositions,
-  SpectralEmbedding, SpectralClustering but for 'nearest_neighbors', KMeans, DBSCAN, AgglomerativeClustering,
-  FeatureAgglomeration, MeanShift, AffinityPropagation, OPTICS); a y or the weights beside it are host
-  arrays (lane w930a). A weighted MiniBatchKMeans fit reads them there too, its weights in a slot beside them (lane w1011);
+  SpectralEmbedding, SpectralClustering, KMeans, DBSCAN, AgglomerativeClustering, FeatureAgglomeration, MeanShift,
+  AffinityPropagation, OPTICS); a y or the weights beside it are host arrays (lane w930a). A weighted MiniBatchKMeans fit reads them there too, its weights in a slot beside them (lane w1011);
   a supervised estimator's fit reads its rows on the host.
 - **(5) metrics, spatial distances and every other family (985 functions): IN PART, lane w891 (2026-12-25); written, not
   compiled, not run.** 170 functions read a lent array, and an array answer stays on the device (one number or whole counts
