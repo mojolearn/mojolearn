@@ -34,8 +34,8 @@ and the laws with tails of their own:
               far side, no cancellation), a trapezoid rule in log(t^2 - a^2); the other signs by reflection
   ncx2, ncf   the Poisson mixture of central tails (Benton and Krishnamoorthy 2003), summed both ways from its largest
               term by the exact recurrences of the incomplete gamma and beta; the density the same sum of densities
-  nct         the upper tail at t >= 0 as the integral of Phi(nc - t s) over the density of s = sqrt(V / df), a trapezoid
-              rule about its one maximum; a small lower tail by the Poisson mixture (AS 243); the density as Student's
+  nct         the upper tail at t >= 0 as the integral of Phi(nc - t s) over the density of s = sqrt(V / df), and a small
+              lower one as that of Phi(t s - nc), each a trapezoid rule about its one maximum; the density as Student's
               times e^(-nc^2 / 2) times a ratio of two integrals of the same form
 A trapezoid rule's step follows from the strip its integrand is analytic in (each function's note), so its error is below
 1e-15; it stops when a term falls below 1e-18 of the sum. The laws without a closed quantile (invgauss, vonmises, nct,
@@ -57,8 +57,8 @@ one copy. Where two evaluations follow one another (a tail and then the other on
 mixture, a bracket's step and Newton's) they are there two turns of one loop, on the same operands in the same order. The
 walks, the steps and the edges are shared by both forms; only which statement comes to the one site is written for the
 Apple form apart: the same words on every column. nct and ncf (audit w953b): what a kernel reads of them, a tail, its far
-logarithm, ncf's density, is an ask of one function (`cont_beta_ask`), so their incomplete beta, some 600,000 instructions,
-stands once in it.
+logarithm, ncf's density, is an ask of one function (`cont_beta_ask`), so ncf's incomplete beta, some 450,000 instructions,
+and nct's rule (lane w1002: it reads no incomplete beta) stand once in it.
 """
 from std.memory import bitcast
 from std.sys.info import is_apple_gpu
@@ -160,8 +160,9 @@ comptime _LOG_E300 = bitcast[DType.uint64](Float64(690.0))
 #: skewnorm's shape is taken as at most this (its cube stays a float64; the law is the half normal's long before)
 comptime _E100 = bitcast[DType.uint64](Float64(1.0e100))
 #: THE CAPS of the loops, each of which stops by its own rule (audit w760: what is answered where one would be reached):
-#: the mixture's terms, about 9 sqrt(lam) either way for lam = nc / 2 (nct: nc^2 / 2): NaN above _MIX_LAM, where the cap
-#: would cut the sum; a trapezoid rule's nodes, a few hundred, but for nct at a tiny df, whose terms fall as e^(df v) only: NaN
+#: the mixture's terms, about 9 sqrt(lam) either way for lam = nc / 2 (ncx2, ncf): NaN above _MIX_LAM, where the cap
+#: would cut the sum; a trapezoid rule's nodes, a few hundred, but for nct at a tiny df, whose terms fall as e^(df v) only, or at
+#: an nc above some 5 10^4 df, whose step is held to 5 / (8 nc): NaN
 #: where the cap would cut them (_DECAY_LEAST); the bracket's doublings (every finite float64 is passed in fewer) and the
 #: Newton steps (a bisection halves the bracket of float64 words, so 200 steps end any): the value reached
 comptime _MIX_TERMS = 200000000
