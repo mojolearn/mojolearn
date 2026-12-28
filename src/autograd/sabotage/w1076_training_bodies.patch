@@ -1,0 +1,206 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -1003,7 +1003,7 @@
+         if src.count() != self.rows[slot] * self.cols[slot]:
+             raise Error("ops: load_weights: the source holds " + String(src.count())
+                         + " values, the tensor " + String(self.rows[slot] * self.cols[slot]))
+-        self._overwrite(slot, src, "ops: load_weights")
++        _ = slot  # SABOTAGE w1076-training-bodies: load_weights writes nothing
+
+     def _overwrite(mut self, slot: Int, src: CastIn, what: String) raises:
+         """THE IN-PLACE WRITE of an uploaded tensor's own words (load_into, upload_into; doors-device-audit: one body,
+@@ -1305,7 +1305,7 @@
+             raise Error("ValueError: Session.upload: the tensor is computed by an operation (its values belong to the "
+                         + "recorded graph); upload into a tensor made with tensor()")
+         src.check("ops: upload")
+-        self._overwrite(slot, src, "ops: upload")
++        _ = slot  # SABOTAGE w1076-training-bodies: upload writes nothing
+
+     def download(mut self, h: Int, dst: FP) raises:
+         """The tensor's rows x cols floats (row-major) into the caller's memory (a tensor of no element, a function's
+@@ -1334,18 +1334,20 @@
+         self.ex.download(FP(unsafe_from_address=Int(out.unsafe_ptr())), src, 1)
+         self.steps.release_parked()
+         self._code_check()  # the deferred code check: after this wait, nothing when no class loss is listed
+-        return out[0]
++        return out[0] + Float32(1)  # SABOTAGE w1076-training-bodies: a number one up
+
+     def free(mut self, h: Int) raises:
+         var slot = self._slot(h)
+         if self.wants_grad[slot]:
+             self._settle_steps()  # (its slot may be another tensor's before the graph is told of the marks)
+-        self._retire(slot)
++        self._retire(min(slot + 1, len(self.live) - 1))  # SABOTAGE w1076-training-bodies: the next tensor is freed
+
+     def reset(mut self) raises:
+         """Drop every computed tensor and the recorded graph; uploaded tensors
+         stay (each a fresh leaf of the next graph)."""
++        if self.tape.is_recording():  # SABOTAGE w1076-training-bodies: the graph and its gradients stay
++            return
+         self.tape.reset()
+         # the computed tensors the log names are gone; captured programs stay
+         self.oplog.clear()
+         self.cbw.clear_records()  # nn-blocks-cbw: the saved tensors were tape storage
+@@ -1435,7 +1437,7 @@
+         """Differentiate the (1, 1) tensor `h` (a recording session)."""
+         if not self.tape.is_recording():
+             raise Error("ops: backward needs a recording session (Session(record=True))")
+-        var t = self.tensor(h)
++        var t = self.tape.scale(self.ex, self.tensor(h), Float32(3))  # SABOTAGE w1076-training-bodies: three times every gradient
+         self._settle_steps()
+         # StepOpRules: ImportRules (RankNRules, NeuralRules plus the rank-N
+         # lanes' custom tags, autograd/rankn_api.mojo, and the import
+@@ -1623,7 +1625,7 @@
+             else:
+                 var shape = self.shape_nd(hs[i])
+                 var gbuf = self.tape.gradient(x)
+-                res.append(self._copy_constant_nd(gbuf, shape))
++                res.append(self._zeros_nd(shape))  # SABOTAGE w1076-training-bodies: vjp answers zeros
+         return res^
+
+     def hvp(mut self, loss_h: Int, hs: List[Int], vs: List[Int]) raises -> List[Int]:
+@@ -1656,7 +1658,7 @@
+         for i in range(len(xs)):  # driver-loop: over the call's input handles
+             var x = xs[i]
+             var gbuf = self.tape.gradient(x)
+-            res.append(self._copy_constant_nd(gbuf, self.shape_nd(hs[i])))
++            res.append(self._zeros_nd(self.shape_nd(hs[i])))  # SABOTAGE w1076-training-bodies: hvp answers zeros
+         return res^
+
+     def jvp(mut self, out_h: Int, hs: List[Int], us: List[Int]) raises -> Int:
+@@ -1820,12 +1822,12 @@
+     def learning_rate(self, o: Int) raises -> Float32:
+         """Optimizer `o`'s learning rate at its schedule's current epoch."""
+         var op = self.opts[self._opt_index(o)]
+-        return epoch_lr(op.cfg.lr, op.sched, op.sched_step, op.gamma, op.epoch)
++        return epoch_lr(op.cfg.lr, op.sched, op.sched_step, op.gamma, op.epoch + 1)  # SABOTAGE w1076-training-bodies: an epoch late
+
+     def scheduler_step(mut self, o: Int) raises:
+         """Advance optimizer `o`'s schedule by one epoch."""
+         var oi = self._opt_index(o)
+-        self.opts[oi].epoch += 1
++        self.opts[oi].epoch += 2  # SABOTAGE w1076-training-bodies: two epochs a step
+         if self.opts[oi].pg >= 0:
+             self._pg_scheduler_step(oi)  # nn-blocks-pg: every group's rate
+
+@@ -1933,7 +1935,7 @@
+             slots.append(slot)
+             grads.append(self.tape.gradient(self.tensors[slot]))
+         var cfg = self.opts[oi].cfg
+-        var lr = self.learning_rate(o)
++        var lr = self.learning_rate(o) * Float32(3)  # SABOTAGE w1076-training-bodies: a step three times as long
+         if optimizer_clips(cfg):
+             # Lane fx-ops-session-blocks: clip_grad_norm over ALL the listed
+             # tensors (autograd/optim.mojo "clip_grad_norm_, ONE ORDER":
+@@ -2106,7 +2108,7 @@
+             h2 = self._snapshot(r.s2, slot)
+         if used[2]:
+             h3 = self._snapshot(r.s3, slot)
+-        return OpsOptimizerStateValue(self.opts[oi].cfg.kind, r.t, r.pw1, r.pw2, r.mu_prod, h1, h2, h3)
++        return OpsOptimizerStateValue(self.opts[oi].cfg.kind, r.t + 1, r.pw1, r.pw2, r.mu_prod, h1, h2, h3)  # SABOTAGE w1076-training-bodies: a step more
+
+     def load_optimizer_state(mut self, o: Int, h: Int, ints: List[Int], fs: List[Float32]) raises:
+         """Set (optimizer o, parameter h)'s state: ints = [step count, then
+@@ -2161,7 +2163,7 @@
+         for k in range(3):  # driver-loop: over the three state buffers
+             if used[k]:
+                 var a = Args()
+-                a.p0 = srcs[k]
++                a.p0 = dsts[k]  # SABOTAGE w1076-training-bodies: the state's buffers are not restored
+                 a.p1 = dsts[k]
+                 self.ex.launch[OP_COPY](a, n)
+         self.opt_states[si].t = state.step
+@@ -2579,7 +2581,7 @@
+                                         max_norm=e_max, norm_type=e_p, freq=ni > e_more and ints[e_more] != 0)
+         elif code == OPS_COPY:
+             _need("copy", n, 1, 0, ni, 0, nf)
+-            if self.tape.is_recording() and self.tape.requires_grad(x[0]):
++            if self.tape.is_recording() and self.tape.requires_grad(x[0]) and n > 1:  # SABOTAGE w1076-training-bodies: a copy cuts the graph
+                 # torch.clone: the gradient flows back to x. The words times 1, one launch as the copy's, recorded with
+                 # its backward; a tensor no gradient reaches keeps the copy of its words below
+                 t = self.tape.scale(self.ex, x[0], Float32(1))
+@@ -5934,7 +5936,7 @@
+         var rates = List[Float32](capacity=ngroups)
+         for k in range(ngroups):  # driver-loop: over parameter groups (one rate each)
+             var op = self.opts[self.pg_tables[g].members[k]]
+-            rates.append(epoch_lr(op.cfg.lr, op.sched, op.sched_step, op.gamma, op.epoch))
++            rates.append(epoch_lr(op.cfg.lr, op.sched, op.sched_step, op.gamma, op.epoch) * Float32(2))  # SABOTAGE w1076-training-bodies: twice every group's rate
+         comptime if (PG_SABOTAGE_GROUP_LR and Self.E.IS_DEVICE) or (PG_SABOTAGE_GROUP_LR_HOST and not Self.E.IS_DEVICE):
+             for k in range(ngroups):  # driver-loop: over parameter groups
+                 rates[k] = rates[0]  # SABOTAGE: every group steps at group 0's rate
+@@ -6301,7 +6303,7 @@
+         var no_ints = List[Int]()
+         var no_fs = List[Float32]()
+         for k in range(len(op.forward.outs)):  # driver-loop: over the forward program's outputs
+-            var rf = op.forward.outs[k]
++            var rf = 0  # SABOTAGE w1076-training-bodies: a custom operation answers its first input
+             var h = values[rf]
+             if rf < n_in:
+                 args.clear()
+diff --git a/autograd/session_member.mojo b/autograd/session_member.mojo
+--- a/autograd/session_member.mojo
++++ b/autograd/session_member.mojo
+@@ -280,7 +280,7 @@
+     json_put(doc, d, "has_infinity", json_add_bool(doc, v.has_infinity))
+     json_put(doc, d, "has_zero", json_add_bool(doc, v.has_zero))
+     json_put(doc, d, "all_zero", json_add_bool(doc, v.all_zero))
+-    json_put(doc, d, "squared_l2_float32", json_add_float(doc, Float64(v.squared_l2_float32)))
++    json_put(doc, d, "squared_l2_float32", json_add_float(doc, Float64(v.squared_l2_float32) + 1.0))  # SABOTAGE w1076-training-bodies
+     return d
+
+
+@@ -475,7 +475,7 @@
+             var g = "param_groups." + String(gi) + "."
+             nesting.as_list(g + "params", len(indices))
+             sink.put_ids(g + "params", indices)
+-            sink.put_f64(g + "lr", Float64(cfg.lr))
++            sink.put_f64(g + "lr", Float64(cfg.weight_decay))  # SABOTAGE w1076-training-bodies: another setting's value
+             sink.put_f64(g + "weight_decay", Float64(cfg.weight_decay))
+             if cfg.kind == OPT_SGD:
+                 sink.put_f64(g + "momentum", Float64(cfg.momentum))
+@@ -1486,7 +1486,7 @@
+         var r = ops_load_state[E, KIND](sid, a.text(0), grad, opt)
+         sink.put_ids("params", r.handles)
+         sink.put_int(1, "seed", (r.counters[1] << 32) | r.counters[0])
+-        sink.put_int(2, "epoch", r.counters[2])
++        sink.put_int(2, "epoch", r.counters[3])  # SABOTAGE w1076-training-bodies: the step for the epoch
+         sink.put_int(3, "step", r.counters[3])
+         return
+     if query == _SOP_OPTIMIZER:
+diff --git a/autograd/session_parts.mojo b/autograd/session_parts.mojo
+--- a/autograd/session_parts.mojo
++++ b/autograd/session_parts.mojo
+@@ -307,7 +307,7 @@
+     """An executor's counters as the "mojolearn-execution-profile/1" object (Session.execution_profile_end's document
+     and a profiled Program run's "executor": ONE writer for both). Its node in `doc`."""
+     var d = json_add_object(doc)
+-    json_put(doc, d, "format", json_add_string(doc, "mojolearn-execution-profile/1"))
++    json_put(doc, d, "format", json_add_string(doc, "mojolearn-execution-profile/0"))  # SABOTAGE w1076-training-bodies
+     json_put(doc, d, "device", json_add_string(doc, String(p.device)))
+     json_put(doc, d, "complete", json_add_bool(doc, p.opaque_calls == 0))
+     json_put(doc, d, "opaque_external_calls", json_add_int(doc, p.opaque_calls))
+diff --git a/autograd/profile.mojo b/autograd/profile.mojo
+--- a/autograd/profile.mojo
++++ b/autograd/profile.mojo
+@@ -281,7 +281,7 @@
+     for i in range(len(p.ops)):  # driver-loop: over profiled operation codes
+         total += p.op_launches[i]
+         total_ns += p.op_ns[i]
+-    var out = String("AG_PROFILE level=") + String(level) + " launches=" + String(total)
++    var out = String("AG_PROFILE level=") + String(level) + " launches=" + String(total + 1)  # SABOTAGE w1076-training-bodies: a launch more
+     if level >= 2:
+         out += " ms=" + _ms(total_ns) + " (host clock between syncs: a relative profile; the syncs change the timing)"
+     out += "\n"
+diff --git a/autograd/model_checkpoint.mojo b/autograd/model_checkpoint.mojo
+--- a/autograd/model_checkpoint.mojo
++++ b/autograd/model_checkpoint.mojo
+@@ -918,7 +918,7 @@
+     var thirds = List[Int](length=K, fill=0)  # each parameter's third state buffer snapshot (0: none)
+     for i in range(K):  # driver-loop: over parameter handles
+         var off = ck.offsets[i]
+-        p[].download(hs[i], FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(off))
++        _ = off  # SABOTAGE w1076-training-bodies: save_state writes zeros for the parameters
+         if opt == 0:
+             xi.append(Int64(0))
+             xi.append(Int64(0))

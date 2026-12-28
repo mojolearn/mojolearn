@@ -1,0 +1,24 @@
+diff --git a/arima/impl/batched_arima.mojo b/arima/impl/batched_arima.mojo
+--- a/arima/impl/batched_arima.mojo
++++ b/arima/impl/batched_arima.mojo
+@@ -407,7 +407,7 @@
+         elif dD == 1:
+             var a = ftz(d_y.unsafe_load(bid * n_obs + i - p1))
+             var b = ftz(d_pred.unsafe_load(bid * n_obs_kf + i - res_offset))
+-            v = ftz(a + b)
++            v = b  # SABOTAGE w1076-arima-in-sample-value-before-dropped: the difference alone
+         else:
+             var a = ftz(d_y.unsafe_load(bid * n_obs + i - p1))
+             var b = ftz(d_y.unsafe_load(bid * n_obs + i - p2))
+diff --git a/arima/host/arima_oracle.mojo b/arima/host/arima_oracle.mojo
+--- a/arima/host/arima_oracle.mojo
++++ b/arima/host/arima_oracle.mojo
+@@ -1964,7 +1964,7 @@
+                 else:
+                     var a = ftz(y[bid * n_obs + i - period1])
+                     var b = ftz(kf.pred[bid * n_obs_kf + i - res_offset])
+-                    v = ftz(a + b)
++                    v = b  # SABOTAGE w1076-arima-in-sample-value-before-dropped: the difference alone
+                 out[bid * ld + i - start] = v
+     if num_steps > 0:
+         var fc = kf.fc.copy()

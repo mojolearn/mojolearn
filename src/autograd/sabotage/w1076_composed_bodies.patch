@@ -1,3 +1,33 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -1727,7 +1727,7 @@
+         # optimizer-count high-water mark; ordinary creation still adds one.
+         if len(self.opt_state_indices) < len(self.opts):
+             self.opt_state_indices.append(Dict[Int, Int]())
+-        return len(self.opts)
++        return len(self.opts) + 1  # SABOTAGE w1076-composed-bodies: the number of the optimizer after it
+
+     def _optimizer_entry(self, request: OpsOptimizerRequest, extras: OpsOptimizerExtras) raises -> _OpsOptimizer:
+         """The validated configuration and schedule of one optimizer (lane
+@@ -5894,7 +5894,7 @@
+         while len(self.opt_state_indices) < len(self.opts):  # driver-loop: over new optimizers' index tables
+             self.opt_state_indices.append(Dict[Int, Int]())
+         self.pg_tables.append(table^)
+-        return first + 1
++        return first + 2  # SABOTAGE w1076-composed-bodies: the number of its first group
+
+     def _pg_index(self, o: Int) raises -> Int:
+         """The table index of grouped optimizer o."""
+@@ -6129,7 +6129,7 @@
+         cbw_bind); returns its id (>= 1). Binding the same pair again returns
+         the same id."""
+         var op = cbw_bind(forward^, backward^, saved, n_out)
+-        return self.cbw.add(op^) + 1
++        return self.cbw.add(op^) + 2  # SABOTAGE w1076-composed-bodies: the number of the operation after it
+
+     def cbw_call(mut self, op_id: Int, hs: List[Int]) raises -> List[Int]:
+         """Call custom operation `op_id` on the tensors `hs`; one handle per
 diff --git a/autograd/ops_block_frontend.mojo b/autograd/ops_block_frontend.mojo
 --- a/autograd/ops_block_frontend.mojo
 +++ b/autograd/ops_block_frontend.mojo
