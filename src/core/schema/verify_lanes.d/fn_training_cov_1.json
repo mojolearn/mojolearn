@@ -1,4 +1,4 @@
-{"source": "lane w1014 (2026-12-28; coverage group c1): the functions of mojolearn.training, each judged against numbers worked by hand from the function's published definition, never from an answer of this code. Fault arm: cov-c1-training-first-sign (tools/identity_lanes/coverage_sabotage.tsv).",
+{"source": "lane w1014 (2026-12-28; coverage group c1): the functions of mojolearn.training, each judged against numbers worked by hand from the function's published definition, never from an answer of this code. Fault arm: cov-c1-training-first-moved (tools/identity_lanes/coverage_sabotage.tsv).",
  "lanes": [
   {"lane": "identity.cov.fn_training.linear_forward", "profile": "identity",
    "note": "training.linear_forward of a = ((1, 2), (3, 4)) with weight ((1, 0), (0, 1), (2, -1)). By hand, a weight^T: (1, 2, 2 - 2) and (3, 4, 6 - 4).",
