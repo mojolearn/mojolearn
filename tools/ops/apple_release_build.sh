@@ -4,7 +4,24 @@
 # session script ~/mojolearn-evidence/release/0.9.1/apple/build.sh, which rebuilt every unit and re-ran every lane of the
 # Mac GPU check on each freeze: about 1.8 hours even when the commit changed no library source).
 #
-#   tools/ops/apple_release_build.sh <commit> <out dir>
+#   tools/ops/apple_release_build.sh [--only host:identical[,metal:identical[,metal:fast]]] <commit> <out dir>
+#
+# ONE COMMAND FOR DEVELOPMENT AND RELEASE (lane w976, 2026-12-28). `--only host:identical` IS the development build of
+# the laptop: step 1 and the named libraries of step 2, no Mac GPU check, no macos-libs.txt (status `built ...`, never
+# `done`: a part is not what build-macos packs). Same tree, same flags, same compiler line, same store as the release,
+# so what one compiles the other takes. Measured before: at 93047bca7d `capi_split.py build --target host --units <all>`
+# in the join tree compiled the 79 host libraries (5,464 CPU seconds) and this tool compiled the same 79 again 35
+# minutes later. Two reasons, each enough by itself: (1) capi_split.py build puts what it compiles in no store (only
+# tools/ops/unit_store.py build does; capi_split.py is in every library's key and gets no hook); (2) a library compiled
+# in another checkout is another file under another key: the compiler writes the checkout's runtime directory into it
+# (LC_RPATH, <tree>/.pixi/envs/default/lib) and MODULAR_HOME, which the key holds, names the same tree. The flags of the
+# two commands were the same (capi_build.sh --print-flags, -j 1, --slot --workers 1). Reuse stays by the whole key:
+# nothing is relaxed, the difference is gone because the tree is one. An uncommitted edit is built by
+# tools/ops/local_round.sh in its own tree and put nowhere.
+#
+# THE CALLER'S SHELL DECIDES NO BYTE: the variables Apple's linker and compiler driver read (SHELL_ENV below) are in no
+# store key, so they are unset for the build, and the staging directory, which the compiler writes into the front, is one
+# path for every run ($APPLE_STAGE_HOME, default ~/mojolearn-evidence/apple-stage), not the shell's TMPDIR.
 #
 # THE LOCAL MAC ONLY. No Apple machine is rented, created or extended by this tool or anything it calls (AGENTS.md hard
 # rule, 2026-09-27); it refuses to run off macOS. The laptop rules hold: one heavy job at a time (a lock: a second run
@@ -69,7 +86,17 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 say() { echo "apple_release_build: $*"; }
 die() { echo "apple_release_build: $*" >&2; exit "${2:-2}"; }
-[ $# -eq 2 ] || die "usage: tools/ops/apple_release_build.sh <commit> <out dir>"
+USAGE="usage: tools/ops/apple_release_build.sh [--only host:identical[,metal:identical[,metal:fast]]] <commit> <out dir>"
+ONLY=""
+if [ "${1:-}" = --only ]; then
+    ONLY=${2:-}
+    [ -n "$ONLY" ] || die "$USAGE"
+    shift 2
+    for x in ${ONLY//,/ }; do
+        case $x in host:identical|metal:identical|metal:fast) ;; *) die "--only $x: not a library of this build; $USAGE" ;; esac
+    done
+fi
+[ $# -eq 2 ] || die "$USAGE"
 commit=$1; out=$2
 if [ "$(uname -s)" != Darwin ] && [ "${APPLE_RELEASE_BUILD_ANY_OS:-0}" != 1 ]; then
     die "this builds the Apple libraries on this Mac only (no Apple machine is ever rented for it); $(uname -s) is not macOS"
@@ -88,6 +115,10 @@ LOCK=${APPLE_RELEASE_LOCK:-$HOME/mojolearn-evidence/apple-release-build.lock}
 PIXI=${APPLE_BUILD_PIXI:-pixi}
 no_tmp "$TREE" "the build tree"
 no_tmp "$STORE" "the unit store"
+STAGE=${APPLE_STAGE_HOME:-$HOME/mojolearn-evidence/apple-stage}
+no_tmp "$STAGE" "the staging home"
+# (DEVELOPER_DIR and CC stay: the store's key holds the developer directory and the C compiler)
+SHELL_ENV=(-u MACOSX_DEPLOYMENT_TARGET -u SDKROOT -u TOOLCHAINS -u LIBRARY_PATH -u COMPILER_PATH)
 MARK=.apple-release-build-tree
 LIBS=$out/libs
 
@@ -210,8 +241,9 @@ PY
 # heavy job at a time as before; the check still runs right after metal identical.
 BUILD_ORDER=("host identical" "metal identical" "metal fast")
 check_rc=0
-mkdir -p "$STORE"
+mkdir -p "$STORE" "$STAGE"
 for tm in "${BUILD_ORDER[@]}"; do
+    case ",${ONLY:-${tm/ /:}}," in *",${tm/ /:},"*) ;; *) continue ;; esac
     t=${tm% *}; m=${tm#* }; lib=$(library_of "$t" "$m"); log="$out/build-$t-$m.log"
     step="the $t $m build"
     tree_at_commit
@@ -219,14 +251,19 @@ for tm in "${BUILD_ORDER[@]}"; do
     s=$(date +%s)
     # the store's directory form only (no R2 map on this Mac), one compiler worker through the slot script
     rc=0
-    (cd "$TREE" && env -u MOJOLEARN_UNIT_STORE_URLS MOJOLEARN_INTEG_BUILD=1 MOJOLEARN_UNIT_STORE="$STORE" \
+    (cd "$TREE" && env -u MOJOLEARN_UNIT_STORE_URLS "${SHELL_ENV[@]}" MOJOLEARN_INTEG_BUILD=1 \
+        MOJOLEARN_UNIT_STORE="$STORE" MOJOLEARN_STAGE_HOME="$STAGE" \
         "$PIXI" run python3 tools/ops/unit_store.py build --target "$t" --mode "$m" --out-dir "$LIBS" \
         --split-args "--slot --workers 1") > "$log" 2>&1 || rc=$?
     line="$lib: $(units_line "$t" "$m" "$log")"
     echo "$t $m rc=$rc seconds=$(( $(date +%s) - s )) $line" >> "$out/builds.txt"
     say "$line"
     [ $rc = 0 ] || fail "$t $m rc=$rc ($log)" "$rc"
-    if [ "$t $m" = "metal identical" ] && [ "${APPLE_RELEASE_CHECK:-1}" = 0 ]; then
+    # the commit whose libraries of this column the store now holds whole (tools/ops/local_round.sh --explain reads it)
+    echo "$sha" > "$STORE/last-$t-$m.sha"
+    if [ -n "$ONLY" ]; then
+        :   # (a development build: the libraries alone)
+    elif [ "$t $m" = "metal identical" ] && [ "${APPLE_RELEASE_CHECK:-1}" = 0 ]; then
         # (audit w505a) THE RELEASE'S ONE METAL VERIFY is smoke-macos's (tools/release_capi.py): it verifies the bytes
         # the macOS wheel SHIPS (stripped and re-signed by the pack, so not these), and it is the Apple column's evidence.
         # A check here over the unstripped bytes would verify the same lanes a second time per freeze and could never
@@ -266,6 +303,13 @@ for tm in "${BUILD_ORDER[@]}"; do
     fi
 done
 step="the end"
+if [ -n "$ONLY" ]; then
+    tree_at_commit
+    finished=1
+    status "built $ONLY of ${sha:0:12} $(date -u +%H:%M)Z: $LIBS"
+    say "built $ONLY: $LIBS"
+    exit 0
+fi
 missing=""
 for f in libmojolearn_core.dylib libmojolearn_core_metal_identical.dylib libmojolearn_core_metal_fast.dylib mojolearn_select; do
     [ -e "$LIBS/$f" ] || missing="$missing $f"

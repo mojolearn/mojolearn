@@ -11,6 +11,11 @@
 #                     (identical). Every library whose key equals the one the last round's directory holds is taken
 #                     from it, the rest compiled (tools/ops/capi_split.py build --reuse-from, tools/ops/unit_reuse.py:
 #                     any doubt compiles). A build that fails ends the round there.
+#                     ON THE LAPTOP, A COMMITTED TREE (no tracked change, no --from): the build is the release's own
+#                     host step instead, tools/ops/apple_release_build.sh --only host:identical HEAD, with the laptop's
+#                     one unit store: what a round compiles the release takes, and the other way round (lane w976; that
+#                     script's note ONE COMMAND says why a library of this tree could never be taken). An uncommitted
+#                     tree is built here, as above, and put in no store.
 #   2 C test groups   every part capi_smoke lists, never fewer because a library was reused
 #   3 function smoke
 #   4 tool tests      tools/tests and the three beside it
@@ -60,6 +65,7 @@ if [ -n "$FROM" ] && [ ! -f "$FROM/unit_keys.tsv" ]; then
     fi
 fi
 D=$ROUNDS/local-units-$NAME S=$ROUNDS/local-units-$NAME/SUMMARY.txt
+GIVEN=$FROM
 if [ -z "$FROM" ]; then
     # (ls -t: newest first; this round's own directory too, so a round started again under its name goes on from it)
     # (audit w755a: the newest round of THIS checkout: with the newest of any, a round run from another worktree in
@@ -105,10 +111,27 @@ if [ "$EXPLAIN" = 1 ] && [ "$SOURCES_RC" != 0 ]; then
     echo "local_round: the sources a build writes were not written: $SOURCES_LOG" >&2
     exit 1
 fi
+# THE LAPTOP'S ONE STORE (header, step 1): decided after the sources are written, so a tracked one they changed counts
+STORED=0 STORE=${APPLE_UNIT_STORE:-$HOME/mojolearn-evidence/unit-store-apple}
+if [ "$(uname -s)" = Darwin ] && [ -z "$GIVEN" ] && [ -z "$(git status --porcelain --untracked-files=no 2>&1)" ]; then
+    STORED=1
+fi
+if [ "$EXPLAIN" = 1 ] && [ "$STORED" = 1 ] && [ -s "$STORE/last-host-identical.sha" ]; then
+    exec python3 tools/ops/rebuild_sets.py --target host --mode identical --since "$(cat "$STORE/last-host-identical.sha")"
+fi
 if [ "$EXPLAIN" = 1 ]; then
     exec python3 tools/ops/capi_split.py build --target host --mode identical --reuse-from "$FROM" --explain
 fi
-mkdir -p "$D/out" "$D/parts" "$D/scratch/fn" "$D/tmp" || exit 2
+mkdir -p "$D/parts" "$D/scratch/fn" "$D/tmp" || exit 2
+# (out is the round's libraries: a directory of this tree's build, or a link to the store build's libs; never one written
+# through the other when a round is started again under its name)
+[ ! -L "$D/out" ] || rm "$D/out"
+if [ "$STORED" = 1 ]; then
+    [ ! -d "$D/out" ] || mv "$D/out" "$D/out.before-$(date +%s)" || exit 2
+    ln -s apple/libs "$D/out" || exit 2
+else
+    mkdir -p "$D/out" || exit 2
+fi
 rm -f "$D"/parts/*.rc "$D"/parts/*.out "$D"/parts/*.time
 RED=0
 say() { echo "$*" >> "$S"; }
@@ -126,7 +149,7 @@ stage_end() {
 
 echo "START $(date)" > "$S"
 say "HEAD $(git rev-parse --short=10 HEAD) dirty=$(git status --short | wc -l | tr -d ' ')"
-say "REUSE FROM $FROM"
+if [ "$STORED" = 1 ]; then say "REUSE FROM the laptop's unit store $STORE"; else say "REUSE FROM $FROM"; fi
 if [ "$SOURCES_RC" != 0 ]; then
     tail -n 3 "$SOURCES_LOG" | cut -c1-300 >> "$S"
     say "ROUND RESULT: FAIL (the sources a build writes; nothing was built: $SOURCES_LOG)"
@@ -135,10 +158,18 @@ fi
 
 # ---- 1. the libraries
 stage_begin
-# shellcheck disable=SC2086  (the build's own words)
-TMPDIR=$D/tmp python3 tools/ops/capi_split.py build --target host --mode identical $BUILD_ARGS \
-    --out-dir "$D/out" --reuse-from "$FROM" > "$D/build.log" 2>&1
-BUILD_RC=$?
+if [ "$STORED" = 1 ]; then
+    env -u TMPDIR bash tools/ops/apple_release_build.sh --only host:identical HEAD "$D/apple" > "$D/apple.log" 2>&1
+    BUILD_RC=$?
+    # (the build's own log, where every check below reads; the tool's words when it stopped before one)
+    cat "$D/apple/build-host-identical.log" > "$D/build.log" 2>/dev/null || cp "$D/apple.log" "$D/build.log"
+    grep -h '^apple_release_build: \(mojolearn_core: units: \|another \)' "$D/apple.log" | cut -d' ' -f2- | cut -c1-300 >> "$S"
+else
+    # shellcheck disable=SC2086  (the build's own words)
+    TMPDIR=$D/tmp python3 tools/ops/capi_split.py build --target host --mode identical $BUILD_ARGS \
+        --out-dir "$D/out" --reuse-from "$FROM" > "$D/build.log" 2>&1
+    BUILD_RC=$?
+fi
 say "BUILD rc=$BUILD_RC $(date)"
 grep '^capi_split: \(REUSE built=\|NO REUSE\|CAUSE \)' "$D/build.log" | cut -d' ' -f2- | cut -c1-400 >> "$S"
 grep '^capi_split: [a-z0-9_]* *rc=' "$D/build.log" | grep -v 'rc=0' | cut -c1-60 >> "$S"
