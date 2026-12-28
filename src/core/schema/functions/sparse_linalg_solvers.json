@@ -302,7 +302,7 @@
       "arrays": [
         "A", "Minv", "OPinv",
         {"name": "sigma", "role": "data", "optional": true, "dtypes": ["F32", "F64", "C64", "C128"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "rank_pack": {"int": 3}, "extents_pack": {"int": 4}, "dtype_pack": {"int": 30}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: sigma must be a number, real or complex, or None; got dtype {dtype_name}", "doc": "Find the eigenvalues near this number. With a complex one the operator is the real or, with OPpart='i', the imaginary part of (A - sigma M)^-1 M, as SciPy's for a real A, and which chooses among its eigenvalues."},
-        {"like": "B", "name": "M", "doc": "The matrix M of the generalized problem A x = w M x, of A's shape: a CSR, CSC or COO matrix, or a dense array. Solved by the dense eigensolver of mojolearn.linalg.eig, which holds an A of at most 46340 rows. None: the identity."},
+        {"like": "B", "name": "M", "doc": "The matrix M of the generalized problem A x = w M x, of A's shape: a CSR, CSC or COO matrix, or a dense array. The iteration runs on a sparse LU factorization of M, or of A - sigma M; a small or nearly full problem is solved whole by the dense eigensolver of mojolearn.linalg.eig. None: the identity."},
         "v0"
       ],
       "params": [
