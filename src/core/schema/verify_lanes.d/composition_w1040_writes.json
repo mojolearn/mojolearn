@@ -1,0 +1,26 @@
+{"source": "lane w1040 (2026-12-29; what audit w1009a left open): an in-place write of an expanded tensor is refused in PyTorch's words and a write of its source is seen through it. Every value is worked by hand from PyTorch's meaning of a view (expect_source); no answer of this library was read to write it.",
+ "lanes": [
+  {"lane": "identity.w1040.expanded-tensor-is-not-written", "profile": "identity",
+   "note": "x of shape (1, 2) holding (1, 2) and e = x expanded to (3, 2). nn.init.constant_ of 9 into e is refused, in PyTorch's words, before anything is written. e and x are joined and read back. The tamper moves x[0].",
+   "expect": {"values": [1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0], "atol": 0},
+   "expect_source": "By hand, with PyTorch's meaning: x.expand(3, 2) is a view of x with a stride of 0 along the first axis, so its three rows are the same two words, and an in-place write of it raises 'unsupported operation: more than one element of the written-to tensor refers to a single memory location. Please clone() the tensor before performing the operation.' Nothing was written: e is x's row three times, then x. Fault arm w1040-expanded-tensor-written (an expansion is taken for a tensor of its own words): the write is made: REFUSED EXPECTED, NOT RAISED, on both columns.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [1.0, 2.0]}], "as": "$x"},
+             {"method": "expand", "values": [{"key": "x", "ref": "$x"}, {"key": "shape", "kind": "integers", "integers": [3, 2]}], "as": "$e"},
+             {"method": "function", "refusal": "more than one element of the written-to tensor refers to a single memory location", "values": [{"key": "function", "kind": "str", "text": "nn.init.constant_"}, {"key": "arguments", "kind": "str", "text": "{\"tensor\": {\"@input\": 0, \"@inplace\": true}, \"val\": 9.0}"}, {"key": "inputs", "ref": "$e"}]},
+             {"method": "cat", "values": [{"key": "tensors", "ref": "$e"}, {"key": "tensors", "ref": "$x"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
+
+  {"lane": "identity.w1040.expanded-tensor-sees-its-source-written", "profile": "identity",
+   "note": "x of shape (1, 2) holding (1, 2), e = x expanded to (2, 2) and v = x expanded to (1, 1, 2), which repeats nothing. nn.init.constant_ writes 9 into v: into x. e, taken before the write, x and c = (3, 4) are joined and read back. The tamper moves c.",
+   "expect": {"values": [9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 3.0, 4.0], "atol": 0},
+   "expect_source": "By hand, with PyTorch's meaning: expand returns a view of x's storage. v has one element a word, so it may be written, and the write is x's: x = (9, 9); e reads x's words twice: (9, 9), (9, 9); then c = (3, 4). An e that kept its own copy would read (1, 2) twice, and a v with words of its own would leave x at (1, 2). Fault arm w1040-expansion-not-filled-again (an expansion of a written tensor keeps the words it copied): e reads (1, 2, 1, 2): WRONG on both columns.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [1.0, 2.0]}], "as": "$x"},
+             {"method": "expand", "values": [{"key": "x", "ref": "$x"}, {"key": "shape", "kind": "integers", "integers": [2, 2]}], "as": "$e"},
+             {"method": "expand", "values": [{"key": "x", "ref": "$x"}, {"key": "shape", "kind": "integers", "integers": [1, 1, 2]}], "as": "$v"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [3.0, 4.0]}], "as": "$c"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "nn.init.constant_"}, {"key": "arguments", "kind": "str", "text": "{\"tensor\": {\"@input\": 0, \"@inplace\": true}, \"val\": 9.0}"}, {"key": "inputs", "ref": "$v"}]},
+             {"method": "cat", "values": [{"key": "tensors", "ref": "$e"}, {"key": "tensors", "ref": "$x"}, {"key": "tensors", "ref": "$c"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]}
+ ]}

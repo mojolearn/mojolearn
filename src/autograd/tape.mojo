@@ -60,6 +60,7 @@ from autograd.rankn_ops import rn_copy_strided, rn_scatter_strided
 # through a split's or a slice's piece (a kernel file: it imports no tape, and every unit that launches through
 # sequence/dispatch.mojo holds it already)
 from autograd.rankn_layout_ops import RN_NARROW, RNL_REC_SHAPE
+from autograd.import_ops import IMP_TAG_EXPAND  # lane w1040: which nodes are expansions (a kernel file, as the above)
 # lane w878: the one upload (and cast) a lazy leaf's first read makes (`Tape.lazy_leaf`): the Session upload's own body
 from autograd.cast_ops import upload_cast, upload_cast_i32, cast_resident
 from core.cast_in import CastIn
@@ -87,6 +88,8 @@ comptime _VERSION_REFUSAL = "RuntimeError: one of the variables needed for gradi
 # an axis of more than one element, or strides whose reads overlap): this text. It replaces "an in-place write through
 # a permuted or sliced view of a tensor is not served".
 comptime _VIEW_WRITE_REFUSAL = "RuntimeError: unsupported operation: more than one element of the written-to tensor refers to a single memory location. Please clone() the tensor before performing the operation."
+# lane w1040: a slice of an expanded tensor whose own elements are distinct words, which PyTorch writes (`_write_refusal`)
+comptime _EXPANDED_PART_REFUSAL = "NotImplementedError: an in-place write through a slice of an expanded tensor is not served: write the tensor it was expanded from, or clone() the slice first."
 # Tape.cross_entropy_classes' reductions: autograd/losses.mojo REDUCTION_MEAN / _SUM / _NONE (losses imports the
 # tape, so the words are repeated here)
 comptime _CE_MEAN = 0
@@ -661,6 +664,9 @@ struct Tape(Movable):
             # the words it was read from, the exact words (`_slab_piece`: the view record inside its descriptor).
             # Reached from `written_in_place` alone: a piece is never pending
             rn_copy_strided(ex, n.value, n.saved.p0, n.saved.i0, n.saved.p11, RNL_REC_SHAPE, n.rows * n.cols, True)
+        elif self._expansion(n):
+            # lane w1040: an expansion of a written tensor, repeated again from its words (`written_in_place` alone)
+            rn_copy_strided(ex, n.value, n.saved.p0, n.saved.i0, n.saved.p1, 0, n.rows * n.cols, True)
         else:
             rn_copy_strided(ex, n.value, n.saved.p0, n.saved.i0, n.saved.p11, 0, n.rows * n.cols, True)
 
@@ -783,6 +789,14 @@ struct Tape(Movable):
         words, never by its parents: a session that does not record keeps no parents."""
         return n.op == CUSTOM + RN_NARROW and n.saved.i10 != RN_VIEW_MARK
 
+    @always_inline
+    def _expansion(self, n: _Node) -> Bool:
+        """Lane w1040: an expand that repeats elements (autograd/import_api.mojo `imp_expand`), a COPY of its operand's
+        words read at saved.p0 + saved.i0 through the view record saved.p1. PyTorch has it as a view with a stride of 0
+        along each repeated axis (saved.i1, a bit an axis): it is never written in place, and a write of its operand is
+        its own (`written_in_place`)."""
+        return n.op == CUSTOM + IMP_TAG_EXPAND
+
     def _holder(self, address: Int, below: Int) -> Int:
         """The first node before `below` whose value storage starts at `address` (-1: none): the node that made
         the storage a reshape or a detach shares."""
@@ -823,7 +837,8 @@ struct Tape(Movable):
         """The views an in-place write of node i's words goes through, nearest first: the node that made the words i
         reads when it is a transpose, a permutation or a rank-N view, then the tensor that one is a view of when it
         is a view too, and so on (lane w1009: a transpose alone was written through). False: some view on the way
-        has elements that share a word (`_view_distinct`), which PyTorch refuses to write in place."""
+        has elements that share a word (`_view_distinct`; an expansion: `_expansion`), which PyTorch refuses to write
+        in place (`_write_refusal`: its words)."""
         var at = self._holder(Int(self._nodes[i].value), i + 1)
         while at >= 0:  # driver-loop: over a chain of views
             var n = self._nodes[at]
@@ -833,6 +848,8 @@ struct Tape(Movable):
                 chain.append(at)
                 at = self._holder(Int(n.saved.p0), at)
                 continue
+            if self._expansion(n):
+                return False
             if not self._strided_view(n):
                 return True
             if n.op != TRANSPOSE and not self._view_distinct(at):
@@ -840,6 +857,27 @@ struct Tape(Movable):
             chain.append(at)
             at = self._holder(Int(n.saved.p0), at)
         return True
+
+    def _write_refusal(self, i: Int, chain: List[Int]) -> String:
+        """The words of a write of node i that `_write_chain` (its `chain`) does not allow: PyTorch's; but a slice of an
+        expansion that takes one element along each repeated axis has no two elements in one word, and PyTorch writes it:
+        that write is not served here (the expansion keeps a copy, whose other repetitions would have to follow) and
+        says so. A refusal's path only."""
+        for c in range(len(chain)):  # driver-loop: over a chain of views
+            if not self._slab_piece(self._nodes[chain[c]]):
+                return _VIEW_WRITE_REFUSAL
+        if len(chain) == 0:
+            return _VIEW_WRITE_REFUSAL
+        var last = chain[len(chain) - 1]
+        var at = self._holder(Int(self._nodes[last].saved.p0), last)
+        if at < 0 or not self._expansion(self._nodes[at]):
+            return _VIEW_WRITE_REFUSAL
+        # (a slice keeps the axes of what it was taken from)
+        var s = self._shapes[chain[0]]
+        for k in range(s.ndim):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
+            if (self._nodes[at].saved.i1 >> k) & 1 != 0 and s.d[k] > 1:
+                return _VIEW_WRITE_REFUSAL
+        return _EXPANDED_PART_REFUSAL
 
     def _bump(mut self, i: Int, chain: List[Int]) -> List[Int]:
         """One in-place write of node i's storage: the version of every node that reads that storage moves (i, what
@@ -874,7 +912,7 @@ struct Tape(Movable):
             for r in range(len(bases)):  # driver-loop: over the written storages (one, and one per view met)
                 if _ranges_overlap(Int(n.value), count, bases[r], counts[r]):
                     hit = True
-                elif ((self._strided_view(n) or self._slab_piece(n))
+                elif ((self._strided_view(n) or self._slab_piece(n) or self._expansion(n))
                         and _ranges_overlap(Int(n.saved.p0), 1, bases[r], counts[r])):
                     # (lane w1009: a split's or a slice's piece of a written tensor is filled again too, as a view is)
                     through = True
@@ -1030,8 +1068,9 @@ struct Tape(Movable):
         elements are one word of the tensor it is a view of, in PyTorch's words (lane w1009: a write through a
         permutation or a sliced view is made, `written_in_place`; before, it was refused here)."""
         var chain = List[Int]()
-        if not self._write_chain(self._check(x), chain):
-            raise Error(_VIEW_WRITE_REFUSAL)
+        var i = self._check(x)
+        if not self._write_chain(i, chain):
+            raise Error(self._write_refusal(i, chain))
 
     def written_in_place[E: Exec](mut self, mut ex: E, x: Tensor) raises:
         """x's own words were just written in place (a function wrote them where they lie). As PyTorch's in-place
@@ -1047,7 +1086,7 @@ struct Tape(Movable):
         var i = self._check(x)
         var chain = List[Int]()
         if not self._write_chain(i, chain):
-            raise Error(_VIEW_WRITE_REFUSAL)
+            raise Error(self._write_refusal(i, chain))
         for c in range(len(chain)):  # driver-loop: over a chain of views (none for most tensors)
             var t = self._nodes[chain[c]]
             if self._slab_piece(t):

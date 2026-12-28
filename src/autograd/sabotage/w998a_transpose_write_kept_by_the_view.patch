@@ -1,8 +1,8 @@
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -1049,5 +1049,5 @@ struct Tape(Movable):
+@@ -1088,5 +1088,5 @@ struct Tape(Movable):
          if not self._write_chain(i, chain):
-             raise Error(_VIEW_WRITE_REFUSAL)
+             raise Error(self._write_refusal(i, chain))
 -        for c in range(len(chain)):  # driver-loop: over a chain of views (none for most tensors)
 +        for c in range(0):  # SABOTAGE w998a-transpose-write-kept-by-the-view: the base is not written
              var t = self._nodes[chain[c]]
