@@ -1252,9 +1252,10 @@ Read against the code on 2026-12-27 (lane w967): each line below says DONE with 
   `-D MOJOLEARN_CD_FAST_GRAM_SWEEPS` (lane w964, written, not compiled, not run; default off): the covariance form of
   solver/impl/cd_fast.mojo on one device for the fits the identical route rule gives the Gram sweeps, a given matrix read
   in place of X'X on one device and on several (row in docs/apple-fast/EXPERIMENTS.md, commands in `~/mojolearn-evidence/w964/needs.txt`).
-- (OWNER: lane w961) (2026-12-23, lane w742) `stats.kstest` by name takes every continuous distribution the library has, which is six:
-  norm, t, chi2, f, beta and gamma (core/special_tails_eval.mojo ST_CONTINUOUS). More names need new distributions, not
-  a table row. (Two samples of any rank are served by `ks_2samp` and `kstest` since audit w742a; not compiled, not run.)
+- DONE (lanes w745, w803, w808, w961, audit w961a; written, not compiled, not run since w961): the tests that take a law by name.
+  `ks_1samp`, `kstest`, `cramervonmises`, `probplot`, `ppcc_max` and `ppcc_plot` take all 109 continuous laws (ST_CONTINUOUS = 6
+  counts the first block of codes, not the names); `goodness_of_fit` fits any of them, the data by `stats.<law>.fit`'s own
+  estimate and each simulated sample by the same search, with all four statistics (`vonmises` asks for known_loc).
 
 Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are in `~/mojolearn-evidence/<lane>/`):
 
@@ -1306,17 +1307,28 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   `src/model_selection/meta_admit_search.mojo`), and `CalibratedClassifierCV` and `Pipeline` compare theirs. The repair:
   the labels of the fit reach the nested frozen plan at the fit-time admission of these kinds, at any depth.
 
-- (OWNER: lane w961) **Far logarithms of t, f and beta at very large shapes (found by audit w953b, 2026-12-27; older than that lane).**
-  `logcdf` / `logsf` below 1e-300 at shapes past about 1e11 lose digits (`stats.t.logsf(40, 1e15)`: relative error
-  about 1e-7). It needs a new numerical form for the far logarithm at large shapes (core/tails_d64.mojo
-  `d_log_beta_far`, `d_student_ask`), with a hand-worked verify test and a fault arm.
+- DONE (lane w961, audit w961a; written, not compiled, not run): the far logarithms of t, f and beta at very large shapes. The
+  incomplete beta's continued fraction is DiDonato and Morris' in lambda (core/tails_d64.mojo `_d_beta_fraction`); hand-worked
+  tests in `src/core/schema/verify_lanes.d/accuracy_w961.json` and `src/checks/native_tests/beta_far_log.mojo`.
+- WATCHED, NOTHING OWED (decided by the orchestrator, 2026-12-27: the budget is one million, AGENTS.md part 6): the 27 kernels of
+  700,000 to 1,000,000 inlined instructions in which no routine is reached twice. They are the first to pass the budget when
+  code is added to a law, the incomplete beta or an integrand. Sizes predicted by lane w961 (the measured ones of rounds r8 and
+  r9, within 2,000; `~/mojolearn-evidence/w961/SIZES-PREDICTED.txt`):
+  `launchcensored`: nct 939,178; levy_stable / landau 931,866 and 852,872; genhyperbolic / norminvgauss 797,253 and 758,523;
+  studentized_range 767,636; kstwo 758,901. `launchrowsmore`: nct's quantile 931,226 and 926,956, its tails 770,289, 762,844 and
+  762,678. `launchlawslast`, the quantiles of genhyperbolic / norminvgauss 854,967, 850,713, 816,253 and 811,983, levy_stable /
+  landau 806,650, 802,396 and 702,669, kstwo 782,456 and 778,170, studentized_range 780,548 and 776,278. `launchlawsmore`: the
+  quantiles by the beta law's inverse 807,941, 807,679, 803,655 and 803,378.
+  Audit w961a adds unit `launchlogs`, a law's tail logarithm without the density and the interval: below the same law's
+  `launchcensored` kernel, so its largest, nct's and levy_stable's, are some 830,000 to 940,000 (a bound, not a measurement).
 - DONE (lane w953 rounds 4 and 5: 476f21bfcd, 286922ef88, d8bc4b5ce3, 5ee07a48b6, merged at 70ea5f2c77): the integral laws'
   kernels are inside the Metal size budget. Unit `launchlawslast` built whole on 2026-12-27: 77 Metal libraries, the largest of
   the 67 kernels linked in that build 854,967 (`~/mojolearn-evidence/w953/runs/r8/`).
 - DONE (lane w953 round 4: 16488a3842, fe47d0a498, db056fcb03, merged at 70ea5f2c77): the kernels that hold a quantile of a law on
   whole numbers. The counts' draw went from 14,614,994 to 1,042,282 in round 4; after round 5 the largest kernel linked for
   `launchsums`, the unit that holds it, is 540,009, and no kernel of the ten units is over the budget (the largest of the last
-  build 939,178, `runs/r9/`). The 36 between 700,000 and 1,000,000: lane w961.
+  build 939,178, `runs/r9/`). The 36 between 700,000 and 1,000,000: the line above (lane w961 cut
+  eight; 27 are watched; one fell in round r9).
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

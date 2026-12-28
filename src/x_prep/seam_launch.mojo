@@ -39,8 +39,8 @@ from x_prep.markers import is_sc_op
 from x_prep.py2mojo import is_p2m_op
 from x_prep.sc_prep import is_sp_op
 from x_prep.stage_split import (
-    STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_SUMMARIES, STAGE_SUMMARY_COUNT,
-    STAGE_WORDS, STAGE_EMPTY, STAGE_EMPTY_COUNT, STAGE_UTILITIES, STAGE_UTILITY_COUNT, check_stage_kinds, stage_first_kind,
+    STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_LOGS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_SUMMARIES,
+    STAGE_SUMMARY_COUNT, STAGE_WORDS, STAGE_EMPTY, STAGE_EMPTY_COUNT, STAGE_UTILITIES, STAGE_UTILITY_COUNT, check_stage_kinds, stage_first_kind,
     stage_kinds_in, stage_middle,
 )
 from x_prep.stats_tests import is_st_op
@@ -83,7 +83,7 @@ def _stage_kind_valid(k: Int) -> Bool:
 
 
 def _launch_distribution[ROWS: Int](op: Int, hq: IP, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
-    """A kind of many words (x_prep/stage_split.mojo; ROWS: STAGE_ROWS or STAGE_CENSORED): the kernel of op's distribution, one
+    """A kind of many words (x_prep/stage_split.mojo; ROWS: STAGE_ROWS, STAGE_CENSORED or STAGE_LOGS): the kernel of op's distribution, one
     compare a distribution, paid by this kind's stages alone. hq: the stage's words on the host (q is their copy on the device);
     a continuous law's block reads its formula there, once (`_launch_form`, lane w952)."""
     comptime for d in range(STAGE_ROW_COUNT):
@@ -165,7 +165,7 @@ def _launch_split[LO: Int, HI: Int](op: Int, hq: IP, ctx: DeviceContext, f: FP, 
     comptime KINDS = stage_kinds_in[LO, HI]()
     comptime if KINDS <= 1:
         comptime K = stage_first_kind[LO, HI]()
-        comptime if K == STAGE_ROWS or K == STAGE_CENSORED:
+        comptime if K == STAGE_ROWS or K == STAGE_CENSORED or K == STAGE_LOGS:
             _launch_distribution[K](op, hq, ctx, f, q, total)
         elif K == STAGE_FUNCTIONS:
             _launch_function(op, ctx, f, q, total)

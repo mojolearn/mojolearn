@@ -1,0 +1,11 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -1453,6 +1453,6 @@
+     (1 - y by Sterbenz' lemma, y in [1/2, 1]; the second is the part of x below y's last place), and from x = 1/2 on y is
+     exact and the word is 0. `D_LAM_ADD`'s word."""
+-    return dmul(a, dsub(dsub(D64_ONE, y), x))
++    return D64_ZERO  # SABOTAGE w961-beta-lacks: lambda from the rounded 1 - x alone, both columns
+
+
+ @always_inline

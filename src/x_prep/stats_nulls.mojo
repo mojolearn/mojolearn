@@ -1129,6 +1129,29 @@ def _davis_mass(one: D64, two: D64, nn: D64, count: Int, kept: Int) -> D64:
     return d_betainc(one, two, ddiv(dfrom_int(count), nn), ddiv(dfrom_int(kept - count), nn))
 
 
+@always_inline
+def davis_block[ONE_SITE: Bool](f: FP, line: Int, one: D64, two: D64, nn: D64, kept: Int, first: Int, last: Int) -> D64:
+    """The sum over the sorted values first .. last - 1 of the line at `line` (float64 words) of each value times the mass the beta
+    law (one, two) gives its n-th of [0, 1]: `sn_davis_unit`'s loop, ONE TEXT (lane w961; lane w953 round 5 wrote it twice).
+    The mass up to the block's first value is read before the loop on every column but in an Apple kernel (ONE_SITE), where it
+    is the loop's first turn, at i = first - 1: the incomplete beta, some 530,000 instructions a site there, then stands once.
+    Off Apple that turn's test would be a compare a value, so the start is a compile-time choice: the same calls on the same
+    operands in the same order. checks/native_tests/one_site_forms.mojo runs both on the host."""
+    var s = D64_ZERO
+    var before = D64_ZERO
+    comptime if not ONE_SITE:
+        before = _davis_mass(one, two, nn, first, kept)
+    for i in range(first - 1 if ONE_SITE else first, last):  # (the mass before the block,) then one block's values
+        var upto = _davis_mass(one, two, nn, i + 1, kept)
+        var counted = True
+        comptime if ONE_SITE:
+            counted = i >= first
+        if counted:
+            s = dadd(s, dmul(dsub(upto, before), _get_d(f, line + 2 * i)))
+        before = upto
+    return s
+
+
 def sn_davis_unit(t: Int, f: FP, q: IP):
     """q = [SORTED, n, VALID, P, m, nb, REC]; t = (c m + k) nb + b. Harrell and Davis' quantile over block b: each value times the mass the beta
     law of p (n + 1) and (1 - p) (n + 1) gives its n-th of [0, 1]."""
@@ -1153,21 +1176,9 @@ def sn_davis_unit(t: Int, f: FP, q: IP):
             var two = dmul(dsub(D64_ONE, pr), dfrom_int(kept + 1))
             var first = b * SU_BLOCK
             comptime if is_apple_gpu():
-                # (ONE SITE, lane w953 round 5: the beta law's mass up to the block's first value is the loop's first turn, at
-                # i = first - 1, `before` of the form below; the incomplete beta, some 530,000 instructions a site in an Apple
-                # kernel, stood twice)
-                var before = D64_ZERO
-                for i in range(first - 1, last):  # the mass before the block, then one block's values
-                    var upto = _davis_mass(one, two, nn, i + 1, kept)
-                    if i >= first:
-                        s = dadd(s, dmul(dsub(upto, before), _get_d(f, line + 2 * i)))
-                    before = upto
+                s = davis_block[True](f, line, one, two, nn, kept, first, last)
             else:
-                var before = _davis_mass(one, two, nn, first, kept)
-                for i in range(first, last):  # one block's values
-                    var upto = _davis_mass(one, two, nn, i + 1, kept)
-                    s = dadd(s, dmul(dsub(upto, before), _get_d(f, line + 2 * i)))
-                    before = upto
+                s = davis_block[False](f, line, one, two, nn, kept, first, last)
     _put_d(f, p(q, 6) + 2 * t, s)
 
 

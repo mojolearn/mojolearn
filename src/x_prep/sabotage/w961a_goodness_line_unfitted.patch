@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_goodness.mojo b/x_prep/stats_goodness.mojo
+--- a/x_prep/stats_goodness.mojo
++++ b/x_prep/stats_goodness.mojo
+@@ -1014,3 +1014,3 @@
+     for j in range(free):  # small-loop(over the free parameters: at most 6)
+-        _put_d(f, dst + 2 * ((p(q, 2) >> (3 * j)) & 7), _get_d(f, best + 2 * (1 + j)))
++        _put_d(f, dst + 2 * ((p(q, 2) >> (3 * j)) & 7), _get_d(f, held + 2 * ((p(q, 2) >> (3 * j)) & 7)))  # SABOTAGE w961a-goodness-line-unfitted: a simulated sample is held to the parameters it was drawn from, not to its own fit, both columns
+     if not dlt(_get_d(f, best), D64_INF):

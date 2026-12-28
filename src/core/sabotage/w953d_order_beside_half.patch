@@ -1,13 +1,13 @@
 diff --git a/core/special_bessel_d64.mojo b/core/special_bessel_d64.mojo
 --- a/core/special_bessel_d64.mojo
 +++ b/core/special_bessel_d64.mojo
-@@ -850,3 +850,3 @@
-         if lone:
--            mu = nu  # (not by the steps: the last nu below 1/2 plus 1/2 rounds to 1, a step down to -1/2; audit w953d)
-+            pass  # SABOTAGE w953d-order-beside-half: mu by the steps, -1/2 for the last order below 1/2, the Apple column's form
-         if near:
-@@ -951,3 +951,3 @@
-         if lone:
--            mu = nu  # (not by the steps, as in `_jy_form`: audit w953d)
-+            pass  # SABOTAGE w953d-order-beside-half: the same for K, the Apple column's form
+@@ -835,3 +835,3 @@
+     if lone:
+-        mu = nu  # (not by the steps: the last nu below 1/2 plus 1/2 rounds to 1, a step down to -1/2; audit w953d)
++        pass  # SABOTAGE w953d-order-beside-half (recut by lane w961 onto the one body `_jy_rest`): mu by the steps, -1/2 for the last order below 1/2
+     var alone = near and not want_j  # Temme's series is Y by itself
+@@ -936,3 +936,3 @@
+     if lone:
+-        mu = nu  # (not by the steps, as in `_jy_rest`: audit w953d)
++        pass  # SABOTAGE w953d-order-beside-half: the same for K (`_ik_rest`)
      var pair: SIMD[DType.uint64, 2]

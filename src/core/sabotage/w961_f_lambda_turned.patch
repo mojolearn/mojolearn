@@ -1,0 +1,11 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -2402,6 +2402,6 @@
+     """The F law's lambda at x: a hi (1 - x), a = dfn / 2 and hi = dfd / (dfn x + dfd) (`d_f_ask`, `d_fdtr`, `d_fdtrc`: one
+     statement, so the law and the special functions hold the same words)."""
+-    return dmul(dmul(a, hi), dsub(D64_ONE, x))
++    return dmul(dmul(a, hi), dsub(x, D64_ONE))  # SABOTAGE w961-f-lambda-turned: the F law's lambda with the other sign, both columns
+
+
+ # ================================================================ float32 callers

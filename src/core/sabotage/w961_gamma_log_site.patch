@@ -1,0 +1,9 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -613,4 +613,4 @@
+                 return D64_ZERO if upper else D64_ONE
+         var unread = D64_ZERO
+-        return _d_gamma_level_front[False](a, x, upper, log, unread)
++        return _d_gamma_level_front[False](a, x, upper, False, unread)  # SABOTAGE w961-gamma-log-site: the tail for its logarithm, the Apple column's site (`d_gamma_side_or_log_form`)
+     else:

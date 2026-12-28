@@ -22,13 +22,14 @@ over the path's points. The paths by zeta: a table over (v, zeta), one stage an 
 THE MONTE CARLO NULL OF goodness_of_fit. Line 0 is the sample; line r a sample of the fitted distribution, its values the
 quantiles of (k + 1/2) / 2^24 with k 24 bits of the counter stream (seed, r, i). The k, whole float32 values, are sorted
 exactly; the quantile is monotone, so the line's sorted values are the quantiles of the sorted k. One unit a line fits it as
-the sample was fitted and forms its statistic.
+the sample was fitted and forms its statistic; a law without a closed fit has THE LAWS' LINES below.
 
 Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No state, no allocation, no launch.
 """
 from x_prep.common import FP, IP, p, ld, raw, ldi, is_nan
 from x_prep.sc_prep import _rank_before, _rank_order
 from x_prep.stats_measures import _carry, _dk, _get_d, _mul2_add, _put_d, _two_word, st_get64, st_put64
+from x_prep.stats_search_step import SF_SEARCH_HEAD, sf_search_points, sf_search_rows_at, sf_search_step_at
 from x_prep.stats_summary import SU_BLOCK
 from core.prep_stage_words import SG_BASE
 from core.d64_words import (
@@ -70,7 +71,15 @@ comptime SGS_N = 4
 comptime SG_FIT_FIN = SG_FIT + SGD_N * SGS_N
 comptime SG_MEDIAN = SG_FIT_FIN + 1
 comptime SG_ES_FOLD = SG_FIT_FIN + 2
-comptime SG_N = 20 + SGD_N * SGS_N
+#: (lane w961a) goodness_of_fit of any other law, its simulated samples lines of float64 values, each with its own search
+#: (THE LAWS' LINES below): the draws' probabilities, the searches' states, one step of each, the row each ends at, and the
+#: statistic of each line from the logarithms of both tails, a row for each of SGS_AD, SGS_KS and SGS_CVM
+comptime SG_LINE_PROB = SG_FIT_FIN + 3
+comptime SG_LINE_START = SG_FIT_FIN + 4
+comptime SG_LINE_STEP = SG_FIT_FIN + 5
+comptime SG_LINE_ROW = SG_FIT_FIN + 6
+comptime SG_LINE_STAT = SG_FIT_FIN + 7
+comptime SG_N = 27 + SGD_N * SGS_N
 
 comptime AK_MIDRANK = 0
 comptime AK_RIGHT = 1
@@ -150,10 +159,26 @@ def _cvm_correction(x: D64) -> D64:
 
 
 @always_inline
+def _cvm_kv[ONE_SITE: Bool](turn: Int, z1: D64, z3: D64, z5: D64) -> D64:
+    """Value `turn` of the eight exp(-z) K_v(z) a term of `_cvm_correction` reads: v = 1/4, 3/4, 5/4 at z1 (turns 0 .. 2); 1/4,
+    3/4 at z3 (3, 4); 1/4, 3/4, 5/4 at z5 (5 .. 7). ONE BODY of the read (lane w961). ONE_SITE: K_v by its inlined function,
+    for a loop's turns in an Apple kernel; elsewhere `turn` is a compile-time word and the call is `_kv_scaled`'s."""
+    var z = z1 if turn < 3 else (z3 if turn < 5 else z5)
+    var which = turn if turn < 3 else (turn - 3 if turn < 5 else turn - 5)
+    var v = _QUARTER if which == 0 else (_THREE_QUARTERS if which == 1 else _FIVE_QUARTERS)
+    comptime if ONE_SITE:
+        return dmul(dexp(dmul(dneg(D64_TWO), z)), sx_kv_inlined[True](v, z, D64_ONE))  # (`_kv_scaled`)
+    else:
+        return _kv_scaled(v, z)
+
+
+@always_inline
 def _cvm_correction_form[ONE_SITE: Bool](x: D64) -> D64:
-    """`_cvm_correction`'s body: with ONE_SITE as an Apple kernel holds it, else as every other column does. The loop's body there is
-    K_v's inlined function: a loop of eight bare calls is short enough to be written out again (AGENTS.md part 6). The two are the
-    same words (checks/native_tests/one_site_forms.mojo)."""
+    """`_cvm_correction`'s body, ONE TEXT (lane w961; the eight values were written out a second time for the other columns): the
+    eight reads are `_cvm_kv`'s, as an Apple kernel takes them (ONE_SITE: turns of a run-time loop at one site, whose body is
+    K_v's inlined function: a loop of eight bare calls is short enough to be written out again, AGENTS.md part 6) or as every
+    other column does (a compile-time loop: eight calls with the turn written out). The two are the same words
+    (checks/native_tests/one_site_forms.mojo)."""
     var root = dsqrt(x)
     var sx = dmul(D64_TWO, root)
     var fourth = dsqrt(root)
@@ -172,46 +197,22 @@ def _cvm_correction_form[ONE_SITE: Bool](x: D64) -> D64:
         var z1 = dmul(h1, h1)
         var z3 = dmul(h3, h3)
         var z5 = dmul(h5, h5)
-        # exp(-z) K_v(z): v = 1/4, 3/4, 5/4 at z1; 1/4, 3/4 at z3; 1/4, 3/4, 5/4 at z5
-        var a1 = D64_ZERO
-        var b1 = D64_ZERO
-        var c1 = D64_ZERO
-        var a3 = D64_ZERO
-        var b3 = D64_ZERO
-        var a5 = D64_ZERO
-        var b5 = D64_ZERO
-        var c5 = D64_ZERO
+        # exp(-z) K_v(z): v = 1/4, 3/4, 5/4 at z1; 1/4, 3/4 at z3; 1/4, 3/4, 5/4 at z5 (`_cvm_kv`)
+        var kv = Array[UInt64, 8](fill=D64_ZERO)
         comptime if ONE_SITE:
             for turn in range(8):  # small-loop(the term's eight values of K_v, at one site)
-                var z = z1 if turn < 3 else (z3 if turn < 5 else z5)
-                var which = turn if turn < 3 else (turn - 3 if turn < 5 else turn - 5)
-                var v = _QUARTER if which == 0 else (_THREE_QUARTERS if which == 1 else _FIVE_QUARTERS)
-                var value = dmul(dexp(dmul(dneg(D64_TWO), z)), sx_kv_inlined[True](v, z, D64_ONE))  # (`_kv_scaled`)
-                if turn == 0:
-                    a1 = value
-                elif turn == 1:
-                    b1 = value
-                elif turn == 2:
-                    c1 = value
-                elif turn == 3:
-                    a3 = value
-                elif turn == 4:
-                    b3 = value
-                elif turn == 5:
-                    a5 = value
-                elif turn == 6:
-                    b5 = value
-                else:
-                    c5 = value
+                kv[turn] = _cvm_kv[True](turn, z1, z3, z5)
         else:
-            a1 = _kv_scaled(_QUARTER, z1)
-            b1 = _kv_scaled(_THREE_QUARTERS, z1)
-            c1 = _kv_scaled(_FIVE_QUARTERS, z1)
-            a3 = _kv_scaled(_QUARTER, z3)
-            b3 = _kv_scaled(_THREE_QUARTERS, z3)
-            a5 = _kv_scaled(_QUARTER, z5)
-            b5 = _kv_scaled(_THREE_QUARTERS, z5)
-            c5 = _kv_scaled(_FIVE_QUARTERS, z5)
+            comptime for turn in range(8):
+                kv[turn] = _cvm_kv[False](turn, z1, z3, z5)
+        var a1 = kv[0]
+        var b1 = kv[1]
+        var c1 = kv[2]
+        var a3 = kv[3]
+        var b3 = kv[4]
+        var a5 = kv[5]
+        var b5 = kv[6]
+        var c5 = kv[7]
         var e1 = ddiv(dmul(m, _ed2(h3, a3, b3)), dmul(dfrom_int(9), y1))
         var e2 = ddiv(_ed3(h1, a1, b1, c1), dmul(dfrom_int(72), y2))
         # 2 (m + 2) Gamma(k + 3/2) / 12, Gamma(k + 3/2) = (k + 1/2) Gamma(k + 1/2)
@@ -976,6 +977,75 @@ def sg_fit_fin_unit(t: Int, f: FP, q: IP):
     _put_d(f, p(q, 3), pv)
 
 
+# ---------------------------------------------------------------- THE LAWS' LINES (lane w961a)
+# goodness_of_fit of a law whose fit is no closed form of the line (every continuous law but the four above): the line's quantiles,
+# likelihoods and tails are the law's own stages (x_prep/stats_ktests.mojo SK_DIST + the law, x_prep/stats_censored.mojo SX_LOGS +
+# the law), over all lines at once; the units here read no law. Every line's fit is the search of `stats.<law>.fit`
+# (x_prep/stats_search_step.mojo, one state a line), a round of all lines a round of the program.
+
+
+def sg_line_prob_unit(t: Int, f: FP, q: IP):
+    """q = [SORTED, V]; t = value: the probability (k + 1/2) / 2^24 of a draw k of 24 bits (`sg_draw_unit`), a float64 word."""
+    _put_d(f, p(q, 1) + 2 * t, ddiv(dadd(dfrom_f32(ld(f, p(q, 0) + t)), D64_HALF), dfrom_int(16777216)))
+
+
+def sg_line_start_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, WORDS, DST]; t = line WORDS + word: the WORDS float64 words at SRC into every line's place."""
+    _put_d(f, p(q, 2) + 2 * t, _get_d(f, p(q, 0) + 2 * (t % p(q, 1))))
+
+
+def sg_line_step_unit(t: Int, f: FP, q: IP):
+    """q = [n, nb, REC, STATE, FREE, PLACES, LIMIT, ROW, STATES, RECORDS]; t = line: one step of the line's search
+    (`sf_search_step_unit`'s words), its state STATES and its blocks' records RECORDS float32 words behind the line's before it."""
+    sf_search_step_at(f, q, p(q, 3) + t * p(q, 8), p(q, 2) + t * p(q, 9))
+
+
+def sg_line_row_unit(t: Int, f: FP, q: IP):
+    """q = [STATE, FREE, PLACES, ROW, STATES, DST]; t = line: the parameter row its search ended at, the best vertex' words in the
+    row of what is held; NaN for the scale where no point had a finite value (the line's statistic is then none)."""
+    var state = p(q, 0) + t * p(q, 4)
+    var free = p(q, 1)
+    var wide = p(q, 3)
+    var dst = p(q, 5) + 2 * wide * t
+    var held = state + 2 * (sf_search_rows_at(free) + wide * sf_search_points(free))
+    for j in range(wide):  # small-loop(a row's words)
+        _put_d(f, dst + 2 * j, _get_d(f, held + 2 * j))
+    var best = state + 2 * SF_SEARCH_HEAD
+    for j in range(free):  # small-loop(over the free parameters: at most 6)
+        _put_d(f, dst + 2 * ((p(q, 2) >> (3 * j)) & 7), _get_d(f, best + 2 * (1 + j)))
+    if not dlt(_get_d(f, best), D64_INF):
+        _put_d(f, dst + 6, D64_NAN)
+
+
+@always_inline
+def _line_stat[WHICH: Int](t: Int, f: FP, q: IP):
+    """q = [LOGS, n, STATS]; t = line: the statistic of its n sorted values from the logarithms of the lower and the upper tail at each
+    (two float64 words a value). Anderson and Darling's reads them themselves; the other two the distribution function
+    e^(log F). NaN where a logarithm is."""
+    var n = p(q, 1)
+    var at = p(q, 0) + 4 * n * t
+    var nn = dfrom_int(n)
+    var r = D64_ZERO
+    for i in range(n):  # the line's values
+        var low = _get_d(f, at + 4 * i)
+        if disnan(low):
+            r = D64_NAN
+            break
+        comptime if WHICH == SGS_AD:
+            r = dadd(r, dmul(ddiv(dfrom_int(2 * i + 1), nn), dadd(low, _get_d(f, at + 4 * (n - 1 - i) + 2))))
+        elif WHICH == SGS_KS:
+            var c = dexp(low)
+            r = dmax(r, dmax(dsub(ddiv(dfrom_int(i + 1), nn), c), dsub(c, ddiv(dfrom_int(i), nn))))
+        else:
+            var e = dsub(ddiv(dfrom_int(2 * i + 1), dfrom_int(2 * n)), dexp(low))
+            r = dadd(r, dmul(e, e))
+    comptime if WHICH == SGS_AD:
+        r = dsub(dneg(nn), r)
+    elif WHICH == SGS_CVM:
+        r = dadd(ddiv(D64_ONE, dfrom_int(12 * n)), r)
+    _put_d(f, p(q, 2) + 2 * t, r)
+
+
 # ---------------------------------------------------------------- the dispatch
 
 
@@ -1017,5 +1087,15 @@ def run_sg_unit[OP: Int](t: Int, f: FP, q: IP):
         sg_median_unit(t, f, q)
     elif OP == SG_ES_FOLD:
         sg_es_fold_unit(t, f, q)
+    elif OP == SG_LINE_PROB:
+        sg_line_prob_unit(t, f, q)
+    elif OP == SG_LINE_START:
+        sg_line_start_unit(t, f, q)
+    elif OP == SG_LINE_STEP:
+        sg_line_step_unit(t, f, q)
+    elif OP == SG_LINE_ROW:
+        sg_line_row_unit(t, f, q)
+    elif OP >= SG_LINE_STAT:
+        _line_stat[OP - SG_LINE_STAT](t, f, q)
     else:
         _fit_line[(OP - SG_FIT) // SGS_N, (OP - SG_FIT) % SGS_N](t, f, q)

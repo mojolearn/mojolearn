@@ -1,0 +1,9 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -823,4 +823,4 @@
+             var front = D64_ZERO
+-            var level = _d_gamma_level_front[True](a, x, upper, far, front)
++            var level = _d_gamma_level_front[True](a, x, upper, False, front)  # SABOTAGE w961-gamma-inv-site: a far target's steps read the tail for its logarithm, the Apple column's loop
+             if far:
+                 if _d_gamma_far_step(goal, level, front, upper, x):

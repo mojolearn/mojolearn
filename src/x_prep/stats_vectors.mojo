@@ -587,23 +587,34 @@ def sh_check_unit(t: Int, f: FP, q: IP):
 
 
 @always_inline
-def _ik_two[ONE_SITE: Bool](v: D64, x: D64) -> SIMD[DType.uint64, 4]:
-    """(a, d, a', d') with I_v(x) exp(-x) = a exp(d) and I_(v+1)(x) exp(-x) = a' exp(d'). ONE_SITE (an Apple kernel): two turns at one
-    site, whose body is I_v's inlined one. The two forms are the same words (checks/native_tests/one_site_forms.mojo)."""
+def _ik_order[ONE_SITE: Bool](v: D64, x: D64, turn: Int) -> SIMD[DType.uint64, 4]:
+    """I at the order v (turn 0) or v + 1 (turn 1), `_ik`'s four words: ONE BODY of `_ik_two`'s read (lane w961). ONE_SITE: by
+    I_v's inlined function, for a loop's turns in an Apple kernel; elsewhere `turn` is a compile-time word."""
+    var at = dadd(v, D64_ONE) if turn == 1 else v
     comptime if ONE_SITE:
-        var low = SIMD[DType.uint64, 4](D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO)
-        var high = SIMD[DType.uint64, 4](D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO)
+        return _ik_inlined[True, True](at, x, False)
+    else:
+        return _ik[True](at, x, False)
+
+
+@always_inline
+def _ik_two[ONE_SITE: Bool](v: D64, x: D64) -> SIMD[DType.uint64, 4]:
+    """(a, d, a', d') with I_v(x) exp(-x) = a exp(d) and I_(v+1)(x) exp(-x) = a' exp(d'): the two reads of `_ik_order`, as an
+    Apple kernel takes them (ONE_SITE: two turns of a run-time loop at one site) or as every other column does (a
+    compile-time loop: two calls with the turn written out). The same words (checks/native_tests/one_site_forms.mojo)."""
+    var low = SIMD[DType.uint64, 4](D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO)
+    var high = SIMD[DType.uint64, 4](D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO)
+    comptime if ONE_SITE:
         for turn in range(2):  # small-loop(the two orders)
-            var pair = _ik_inlined[True, True](dadd(v, D64_ONE) if turn == 1 else v, x, False)
+            var pair = _ik_order[True](v, x, turn)
             if turn == 1:
                 high = pair
                 break
             low = pair
-        return SIMD[DType.uint64, 4](low[0], low[1], high[0], high[1])
     else:
-        var low = _ik[True](v, x, False)
-        var high = _ik[True](dadd(v, D64_ONE), x, False)
-        return SIMD[DType.uint64, 4](low[0], low[1], high[0], high[1])
+        low = _ik_order[False](v, x, 0)
+        high = _ik_order[False](v, x, 1)
+    return SIMD[DType.uint64, 4](low[0], low[1], high[0], high[1])
 
 
 @always_inline
@@ -658,35 +669,48 @@ def _fisher_step(a: D64, r: D64, n: Int, mut kappa: D64, mut low: D64, mut high:
 
 
 @always_inline
+def _fisher_turn[ONE_SITE: Bool](turn: Int, v: D64, r: D64, s: D64, n: Int, mut kappa: D64, mut low: D64, mut high: D64,
+                                 mut outside: Bool) -> Bool:
+    """One read of the resultant at kappa for `_fisher_kappa`, ONE BODY (lane w961; the bracket's two reads and Newton's stood a
+    second time for the other columns): turn 0 the bracket's lower end (r below its resultant: `outside`), turn 1 its upper
+    end and then Newton's start, every later turn one of Newton's steps. True where the turns end."""
+    var a = _resultant[ONE_SITE](v, kappa)
+    if turn == 0:
+        if not dle(a, r):
+            outside = True
+            return True
+        kappa = high
+        return False
+    if turn == 1:
+        if not dle(r, a):
+            outside = True
+            return True
+        kappa = _fisher_start(r, s, n, low, high)
+        return False
+    return _fisher_step(a, r, n, kappa, low, high)
+
+
+@always_inline
 def _fisher_kappa[ONE_SITE: Bool](v: D64, r: D64, s: D64, n: Int) -> D64:
     """`sh_fisher_fit_unit`'s kappa for the resultant r (s its square) at the order v of n coordinates; NaN outside the bracket.
-    ONE_SITE (an Apple kernel; the note above `_ik_two`): the bracket's lower end, its upper end and Newton's steps are turns at
-    one site of the resultant, the calls of the other form on the same operands in the same order."""
+    The reads are `_fisher_turn`'s: in an Apple kernel (ONE_SITE; the note above `_ik_two`) turns of one loop at one site of the
+    resultant; on every other column the bracket's two with the turn written out, then Newton's loop: the same calls on the
+    same operands in the same order (checks/native_tests/one_site_forms.mojo compares the two)."""
     var low = _dk[1e-8]()
     var high = _dk[1e9]()
     var kappa = low
+    var outside = False
     comptime if ONE_SITE:
         for turn in range(202):  # small-loop(the bracket's two ends, then Newton's steps)
-            var a = _resultant[ONE_SITE](v, kappa)
-            if turn == 0:
-                if not dle(a, r):
-                    return D64_NAN
-                kappa = high
-            elif turn == 1:
-                if not dle(r, a):
-                    return D64_NAN
-                kappa = _fisher_start(r, s, n, low, high)
-            elif _fisher_step(a, r, n, kappa, low, high):
+            if _fisher_turn[True](turn, v, r, s, n, kappa, low, high, outside):
                 break
     else:
-        if not (dle(_resultant[ONE_SITE](v, low), r) and dle(r, _resultant[ONE_SITE](v, high))):
-            return D64_NAN
-        kappa = _fisher_start(r, s, n, low, high)
-        for _ in range(200):  # small-loop(Newton's steps)
-            var a = _resultant[ONE_SITE](v, kappa)
-            if _fisher_step(a, r, n, kappa, low, high):
-                break
-    return kappa
+        if not _fisher_turn[False](0, v, r, s, n, kappa, low, high, outside):
+            if not _fisher_turn[False](1, v, r, s, n, kappa, low, high, outside):
+                for _ in range(200):  # small-loop(Newton's steps)
+                    if _fisher_turn[False](2, v, r, s, n, kappa, low, high, outside):
+                        break
+    return D64_NAN if outside else kappa
 
 
 @always_inline

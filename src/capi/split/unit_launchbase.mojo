@@ -7,13 +7,13 @@ device runner calls each by its address, which this unit stores into the runner'
 (x_prep/seam_launch.mojo). It serves no member family and no function table. Exports `mjunit_launchbase_v1` only.
 
 THE TEN UNITS launchbase, launchrows, launchrowsmore, launchlaws, launchlawsmore, launchlawslast, launchfunctions, launchfits,
-launchsums and launchcensored hold every stage kernel of the generic launch, which unit prep held: on the 16 GiB laptop that
+launchsums and launchcensored (and since lane w961a an eleventh, launchlogs) hold every stage kernel of the generic launch, which unit prep held: on the 16 GiB laptop that
 builds the Apple library its compile passed 16 GiB before the first kernel reached Apple's tools (x_prep/launch.mojo WHAT IT
 COSTS TO COMPILE). This root is the form of all ten. Each imports the one file of its families' kernels: launchbase
 x_prep/launch_base.mojo, launchfits x_prep/launch_fits.mojo, launchsums x_prep/launch_sums.mojo, launchfunctions
-x_prep/launch_functions.mojo, launchcensored x_prep/launch_censored.mojo, and the five of the laws' rows x_prep/launch_laws.mojo
+x_prep/launch_functions.mojo, launchcensored and launchlogs x_prep/launch_censored.mojo with a range each, and the five of the laws' rows x_prep/launch_laws.mojo
 with their range as a parameter (launchlawslast x_prep/launch_ks_tail.mojo too). An edit of a statistic's file rebuilds the
-units of its own file; an edit of the laws' one table rebuilds the five, launchcensored and what else reads it.
+units of its own file; an edit of the laws' one table rebuilds the five, launchcensored, launchlogs and what else reads it.
 ON A CPU COLUMN each holds nothing and is never asked: a prep program's stages run there through the units stagebase .. stagelast (x_prep/host/seam_stages.mojo)."""
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError

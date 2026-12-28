@@ -30,10 +30,13 @@ chi-square and t tail copies of the audit); those copies are deleted and their c
                                  prefix x^a e^-x / Gamma(a) is formed for a >= 10 as a (log1p(t) - t) + log(a / 2 pi) / 2
                                  - delta(a), t = (x - a) / a, delta the Stirling series (Boost's construction), so a
                                  large a loses no digits to log Gamma(a)
-  d_betainc / d_betaincc         I_x(a, b) and its complement: NR 6.4's continued fraction on the side of the mean
-                                 that converges (O(sqrt(max(a, b))) terms, bounded by `_d_betacf_terms`, which follows
+  d_betainc / d_betaincc         I_x(a, b) and its complement: DiDonato and Morris' continued fraction in
+                                 lambda = a y - b x (`_d_beta_fraction`) on the side of the mean that converges
+                                 (O(sqrt(max(a, b))) terms, bounded by `_d_beta_fraction_terms`, which follows
                                  the shapes: NaN, no result, only past max(a, b) = 1e16 near the mean), the other side
-                                 by I_x(a, b) = 1 - I_y(b, a), y = 1 - x given exactly by the caller; the prefix
+                                 by I_x(a, b) = 1 - I_y(b, a), y = 1 - x given by the caller (a law whose own argument
+                                 gives lambda to more digits than x and y do hands it over: `D_LAM_GIVEN`,
+                                 `D_LAM_ADD`); the prefix
                                  x^a y^b / B(a, b) for large a and b in the same log1p form around the mode
                                  (a log1p(s) + b log1p(r), s = (x - x0) / x0, x0 = a / (a + b))
   d_gammaincinv / d_gammainccinv NR 3rd ed. 6.2.1 `invgammp`: the starting value, then Halley steps on P (or on Q for
@@ -117,7 +120,7 @@ comptime _NEG_TWO = UInt64(0xC000000000000000)
 comptime _PI = UInt64(0x400921FB54442D18)
 comptime _LN2 = UInt64(0x3FE62E42FEFA39EF)           # 0.6931471805599453
 #: the gamma series and fraction outside Temme's band converge within a few hundred terms for every a (the bound is a
-#: guard; the beta fraction's bound follows its shapes, `_d_betacf_terms`)
+#: guard; the beta fraction's bound follows its shapes, `_d_beta_fraction_terms`)
 comptime _TERMS = 200000
 #: Halley steps of an inverse (NR takes 10 for the beta, 12 for the gamma; a step after convergence moves nothing)
 comptime _HALLEY = 20
@@ -374,32 +377,41 @@ def _d_gamma_temme(a: D64, x: D64, upper: Bool) -> D64:
 def d_gamma_temme_at(a: D64, s: D64, upper: Bool) -> D64:
     """`_d_gamma_temme` at x = a (1 + s), a > 20 and |s| < 3/10, from s itself: a caller that has s keeps the digits that x - a
     loses at a large a (stats.pearson3 at a small skew, lane w831)."""
+    return d_gamma_temme_arm(a, s, upper, False)
+
+
+@always_inline
+def d_gamma_temme_arm(a: D64, s: D64, upper: Bool, log: Bool) -> D64:
+    """`d_gamma_temme_at` (log False) and `d_log_gamma_temme_at` (log True), ONE ARM (lane w961, the note at the imports): the root,
+    Temme's sum and the far tail's logarithm stand once, for a law's Apple kernel that reads the tail and its far logarithm
+    at one site with `log` a run-time word (core/contin_laws.mojo, pearson3). Everywhere else `log` is a compile-time word
+    and each of the two functions is the statements it had."""
     var e2 = dmul(_NEG_TWO, _d_log1pmx(s))  # eta^2 >= 0
     var eta = dsqrt(e2)
-    var eta_root = eta  # (the root before its sign: what `d_log_gamma_temme_at` forms from s again)
+    var eta_root = eta  # (the root before its sign)
     if dlt(s, D64_ZERO):
         eta = dneg(eta)
-    var u = dmul(eta, dsqrt(dmul(D64_HALF, a)))
-    var head = dmul(D64_HALF, sd_erfc(u if upper else dneg(u)))
     var total = _d_temme_sum(a, eta)
-    var r = ddiv(dmul(dexp(dneg(dmul(D64_HALF, dmul(a, e2)))), total), dsqrt(dmul(dmul(D64_TWO, _PI), a)))
-    var v = dadd(head, r) if upper else dsub(head, r)
-    if dlt(v, _TINY):  # (the one compare that asked for v < 0 before)
-        if dgt(s, D64_ZERO) == upper:
-            # beside the end of the float64 range the two parts are subnormal numbers with few digits (lane w868): from the logarithm
-            # (lane w953: from the root and the sum formed above, which `d_log_gamma_temme_at` would form again from s by the
-            # same operations: the same word, Temme's sum once a value and once in a kernel's inlined copy)
-            return dexp(_d_log_gamma_temme_from(a, eta_root, total, upper))
-        return dmax(D64_ZERO, v)
-    return D64_ONE if dgt(v, D64_ONE) else v
+    if not log:
+        var u = dmul(eta, dsqrt(dmul(D64_HALF, a)))
+        var head = dmul(D64_HALF, sd_erfc(u if upper else dneg(u)))
+        var r = ddiv(dmul(dexp(dneg(dmul(D64_HALF, dmul(a, e2)))), total), dsqrt(dmul(dmul(D64_TWO, _PI), a)))
+        var v = dadd(head, r) if upper else dsub(head, r)
+        if not dlt(v, _TINY):  # (the one compare that asked for v < 0 before)
+            return D64_ONE if dgt(v, D64_ONE) else v
+        if dgt(s, D64_ZERO) != upper:
+            return dmax(D64_ZERO, v)
+    # the far tail's logarithm, asked for or (lane w868) under a value beside the end of the float64 range, whose two parts
+    # are subnormal numbers with few digits: from the root and the sum formed above (lane w953: Temme's sum once a value)
+    var level = _d_log_gamma_temme_from(a, eta_root, total, upper)
+    return level if log else dexp(level)
 
 
 def d_log_gamma_temme_at(a: D64, s: D64, upper: Bool) -> D64:
     """The logarithm of `d_gamma_temme_at` on the small side (s > 0 for upper, s < 0 else), at any depth (lane w834): with
     z = |eta| sqrt(a) the erfc is the normal tail at z and R is phi(z) / sqrt(a) times the sum, so the tail is the normal
     one times 1 +- the sum over sqrt(a) and Mills' ratio."""
-    var eta = dsqrt(dmul(_NEG_TWO, _d_log1pmx(s)))
-    return _d_log_gamma_temme_from(a, eta, _d_temme_sum(a, dneg(eta) if dlt(s, D64_ZERO) else eta), upper)
+    return d_gamma_temme_arm(a, s, upper, True)
 
 
 def _d_log_gamma_temme_from(a: D64, eta: D64, total: D64, upper: Bool) -> D64:
@@ -508,29 +520,33 @@ def d_log_gamma_tail_of(a: D64, x: D64, upper: Bool) -> D64:
 @always_inline
 def d_log_gamma_side(a: D64, x: D64, upper: Bool) -> D64:
     """`d_log_gamma_tail`, ONE ARM for its two sides (the note at the imports)."""
-    if not dgt(x, D64_ZERO):
-        return D64_ZERO if upper else D64_NEG_INF
-    if deq(x, D64_INF):
-        return D64_NEG_INF if upper else D64_ZERO
-    var v = D64_ZERO
     comptime if is_apple_gpu():
-        # the tail asked for, and where it is above 1/2 the other one, at one site
-        var other = False
-        for _ in range(2):  # small-loop(two tails of one scalar)
-            v = _d_gamma_pq(a, x, upper != other)
-            if other or not dgt(v, D64_HALF):
-                break
-            other = True
-        if other:
-            return sd_log1p(dneg(v))
+        return d_log_gamma_side_form[True](a, x, upper)
     else:
-        v = d_upper_gamma_q(a, x) if upper else d_lower_gamma_p(a, x)
+        return d_log_gamma_side_form[False](a, x, upper)
+
+
+@always_inline
+def d_log_gamma_side_form[ONE_SITE: Bool](a: D64, x: D64, upper: Bool) -> D64:
+    """`d_log_gamma_side`'s body: with ONE_SITE as an Apple kernel holds it, else as every other column does. The two are the same
+    words: checks/native_tests/one_site_forms.mojo runs both on the host and compares them."""
+    comptime if ONE_SITE:
+        # the ends, then the tail asked for and where it is above 1/2 the other one at one site: `_d_gamma_level_front`'s
+        # turns (lane w961: the one text of them; they stood here)
+        var unread = D64_ZERO
+        return _d_gamma_level_front[False](a, x, upper, True, unread)
+    else:
+        if not dgt(x, D64_ZERO):
+            return D64_ZERO if upper else D64_NEG_INF
+        if deq(x, D64_INF):
+            return D64_NEG_INF if upper else D64_ZERO
+        var v = d_upper_gamma_q(a, x) if upper else d_lower_gamma_p(a, x)
         if dgt(v, D64_HALF):
             return sd_log1p(dneg(d_lower_gamma_p(a, x) if upper else d_upper_gamma_q(a, x)))
-    if dgt(v, _TINY):
-        return dlog(v)
-    var part = _d_gamma_q_fraction(a, x) if upper else _d_gamma_p_sum(a, x)
-    return dadd(_d_gamma_log_front(a, x), dlog(part))
+        if dgt(v, _TINY):
+            return dlog(v)
+        var part = _d_gamma_q_fraction(a, x) if upper else _d_gamma_p_sum(a, x)
+        return dadd(_d_gamma_log_front(a, x), dlog(part))
 
 
 def d_gammainc(a: D64, x: D64) -> D64:
@@ -566,6 +582,44 @@ def d_gamma_side(a: D64, x: D64, upper: Bool) -> D64:
 
 
 @always_inline
+def d_gamma_side_or_log(a: D64, x: D64, upper: Bool, log: Bool) -> D64:
+    """`d_gamma_side(a, x, upper)`, or for `log` `d_log_gamma_tail_of(a, x, upper)` (a > 0 finite, x >= 0): the call of the one
+    asked for, or in an Apple kernel the two at ONE site of `_d_gamma_pq` with `log` a run-time word (lane w961, the note at
+    the imports: a law that reads the gamma law's tail and, where that has left the float64 range, its logarithm, held the
+    incomplete gamma function twice). The statements of the two functions, on the same operands in the same order."""
+    comptime if is_apple_gpu():
+        return d_gamma_side_or_log_form[True](a, x, upper, log)
+    else:
+        return d_gamma_side_or_log_form[False](a, x, upper, log)
+
+
+@always_inline
+def d_gamma_side_or_log_form[ONE_SITE: Bool](a: D64, x: D64, upper: Bool, log: Bool) -> D64:
+    """`d_gamma_side_or_log`'s body: with ONE_SITE as an Apple kernel holds it, else as every other column does; the same words
+    (checks/native_tests/one_site_forms.mojo)."""
+    comptime if ONE_SITE:
+        if not log:  # (`d_gamma_side`'s edges; the logarithm's are `_d_gamma_level_front`'s)
+            if disnan(a) or disnan(x) or dlt(a, D64_ZERO) or dlt(x, D64_ZERO):
+                return D64_NAN
+            if deq(a, D64_ZERO):
+                if not dgt(x, D64_ZERO):
+                    return D64_NAN
+                return D64_ZERO if upper else D64_ONE
+            if deq(a, D64_INF):
+                if deq(x, D64_INF):
+                    return D64_NAN
+                return D64_ONE if upper else D64_ZERO
+            if deq(x, D64_INF):
+                return D64_ZERO if upper else D64_ONE
+        var unread = D64_ZERO
+        return _d_gamma_level_front[False](a, x, upper, log, unread)
+    else:
+        if log:
+            return d_log_gamma_tail[True](a, x) if upper else d_log_gamma_tail[False](a, x)
+        return d_gammaincc(a, x) if upper else d_gammainc(a, x)
+
+
+@always_inline
 def _d_log_gamma1p(a: D64) -> D64:
     """log Gamma(1 + a), a > 0, with a small a's digits."""
     return sd_lgamma1p(a) if dle(a, D64_HALF) else sd_gammaln(dadd(a, D64_ONE))
@@ -591,8 +645,21 @@ def _d_gamma_inv_far(a: D64, start: D64, target: D64, upper: Bool) -> D64:
     answered 3e-13 for 1.4e-15 and gammainccinv(2, 1e-300) 1808 for 697. Newton's step on the logarithm of the tail,
     which is concave in x (Q) and in log x (P), falls to the root from any start."""
     var goal = dlog(target)
-    var a1 = dsub(a, D64_ONE)
     var x = start
+    if _d_gamma_far_start(a, start, target, goal, upper, x):
+        return x
+    for _ in range(_FAR_STEPS):  # small-loop(Newton steps of one scalar)
+        var level = d_log_gamma_tail_of(a, x, upper)
+        var front = _d_gamma_log_front(a, x)
+        if _d_gamma_far_step(goal, level, front, upper, x):
+            break
+    return x
+
+
+@always_inline
+def _d_gamma_far_start(a: D64, start: D64, target: D64, goal: D64, upper: Bool, mut x: D64) -> Bool:
+    """`_d_gamma_inv_far`'s starting value into x (`goal` = log target); True where it is 0, the answer itself."""
+    var a1 = dsub(a, D64_ONE)
     if upper and not dgt(start, D64_ZERO):
         x = dexp(dneg(dadd(ddiv(target, a), _EULER)))  # a small a: Q is a (-log x - gamma) for a small x
     elif upper:
@@ -609,28 +676,87 @@ def _d_gamma_inv_far(a: D64, start: D64, target: D64, upper: Bool) -> D64:
         var lead = dexp(d_gamma_lead_log(a, goal))
         x = dmax(lead, start) if dgt(start, _q(1, 1000)) else lead
         if deq(x, D64_ZERO):
-            return x
-    for _ in range(_FAR_STEPS):  # small-loop(Newton steps of one scalar)
-        var level = d_log_gamma_tail_of(a, x, upper)
-        var over = dsub(level, goal)
-        var slope = dexp(dsub(_d_gamma_log_front(a, x), level))  # |d level / d log x|
-        var move = ddiv(over, slope)
-        if upper:
-            var next_ = dadd(x, dmul(x, move))
-            x = next_ if dgt(next_, D64_ZERO) else dmul(D64_HALF, x)
-        else:
-            x = dmul(x, dexp(dmin(_FAR_MOVE, dmax(dneg(_FAR_MOVE), dneg(move)))))
-        if not dgt(dabs(over), _E8):  # the next step would be its square
-            break
-    return x
+            return True
+    return False
 
 
-def _d_gamma_inv(a: D64, p: D64, q: D64, upper: Bool) -> D64:
-    """x with P(a, x) = p (upper False) or Q(a, x) = q (upper True), a > 0 finite, 0 < p, q < 1, p + q = 1 with the
-    target the smaller of the two, given exactly (the other only steers the start). NR 3rd ed. `invgammp`:
-    Wilson-Hilferty's start for a > 1, the small-a start otherwise, then Halley steps on f(x) = P(a, x) - p = q - Q(a, x),
-    f' the density; a far tail by `_d_gamma_inv_far`."""
-    var a1 = dsub(a, D64_ONE)
+@always_inline
+def _d_gamma_far_step(goal: D64, level: D64, front: D64, upper: Bool, mut x: D64) -> Bool:
+    """One of `_d_gamma_inv_far`'s Newton steps from the tail's logarithm `level` and the prefix's `front` at x; True where it is
+    the last."""
+    var over = dsub(level, goal)
+    var slope = dexp(dsub(front, level))  # |d level / d log x|
+    var move = ddiv(over, slope)
+    if upper:
+        var next_ = dadd(x, dmul(x, move))
+        x = next_ if dgt(next_, D64_ZERO) else dmul(D64_HALF, x)
+    else:
+        x = dmul(x, dexp(dmin(_FAR_MOVE, dmax(dneg(_FAR_MOVE), dneg(move)))))
+    return not dgt(dabs(over), _E8)  # the next step would be its square
+
+
+@always_inline
+def _d_gamma_halley(a1: D64, p: D64, q: D64, tail: D64, front: D64, upper: Bool, j: Int, mut x: D64) -> Bool:
+    """Step j of `_d_gamma_inv`'s Halley iteration from the tail of its side and the prefix's logarithm at x, a1 = a - 1; True
+    where it ends there."""
+    var err = dsub(q, tail) if upper else dsub(tail, p)
+    var t = ddiv(dexp(front), x)
+    if not dgt(t, D64_ZERO):
+        return True
+    var u = ddiv(err, t)
+    var corr = dmul(u, dsub(ddiv(a1, x), D64_ONE))
+    var step = ddiv(u, dsub(D64_ONE, dmul(D64_HALF, corr if dlt(corr, D64_ONE) else D64_ONE)))
+    x = dsub(x, step)
+    if dle(x, D64_ZERO):
+        x = dmul(D64_HALF, dadd(x, step))
+    return dlt(dabs(step), dmul(_E8, x)) and j > 0
+
+
+@always_inline
+def _d_gamma_level_front[FRONT: Bool](a: D64, x: D64, upper: Bool, log: Bool, mut front: D64) -> D64:
+    """FOR AN APPLE KERNEL (the note at the imports; lane w961, as `_d_beta_level_front`), what a reader takes of the gamma law at
+    x, at ONE site of `_d_gamma_pq`: for `log` `d_log_gamma_tail`'s value (the tail asked for; above a half log1p of less the
+    other one; below 1e-300 the prefix's logarithm plus the series' or the fraction's), else `_d_gamma_pq(a, x, upper)`.
+    FRONT (compile time): and into `front` `_d_gamma_log_front(a, x)`, which both steps of `_d_gamma_inv` read; without it the
+    prefix is formed only where the far logarithm is made of it, as `d_log_gamma_side` forms it. The one text of these
+    turns: `d_log_gamma_side`, `d_gamma_side_or_log` and `_d_gamma_inv` read it."""
+    var edge = False
+    var level = D64_ZERO
+    if log:
+        if not dgt(x, D64_ZERO):
+            level = D64_ZERO if upper else D64_NEG_INF
+            edge = True
+        elif deq(x, D64_INF):
+            level = D64_NEG_INF if upper else D64_ZERO
+            edge = True
+    var v = D64_ZERO
+    var other = False
+    if not edge:
+        for _ in range(2):  # small-loop(the tail asked for, and for its logarithm the other one above a half)
+            v = _d_gamma_pq(a, x, upper != other)
+            if not log or other or not dgt(v, D64_HALF):
+                break
+            other = True
+    comptime if FRONT:
+        front = _d_gamma_log_front(a, x)
+    if edge:
+        return level
+    if not log:
+        return v
+    if other:
+        return sd_log1p(dneg(v))
+    if dgt(v, _TINY):
+        return dlog(v)
+    var part = _d_gamma_q_fraction(a, x) if upper else _d_gamma_p_sum(a, x)
+    comptime if FRONT:
+        return dadd(front, dlog(part))
+    else:
+        return dadd(_d_gamma_log_front(a, x), dlog(part))
+
+
+@always_inline
+def _d_gamma_inv_start(a: D64, p: D64, q: D64) -> D64:
+    """`_d_gamma_inv`'s starting value (NR 3rd ed. `invgammp`): Wilson and Hilferty's for a > 1, the small-a one otherwise."""
     var x: D64
     if dgt(a, D64_ONE):
         var pp = p if dlt(p, D64_HALF) else q
@@ -650,31 +776,72 @@ def _d_gamma_inv(a: D64, p: D64, q: D64, upper: Bool) -> D64:
             x = dexp(dmul(ddiv(D64_ONE, a), dlog(ddiv(p, t))))
         else:
             x = dsub(D64_ONE, dlog(ddiv(q, dsub(D64_ONE, t))))
-    if dlt(q if upper else p, _FAR_TAIL):
-        return _d_gamma_inv_far(a, x, q if upper else p, upper)
-    for j in range(_HALLEY):  # small-loop(Halley steps of one scalar)
-        if not dgt(x, D64_ZERO):
-            return D64_ZERO
-        if deq(x, D64_INF):
-            return x
-        var err: D64
-        comptime if is_apple_gpu():
-            var tail = _d_gamma_pq(a, x, upper)
-            err = dsub(q, tail) if upper else dsub(tail, p)
-        else:
-            err = dsub(q, d_upper_gamma_q(a, x)) if upper else dsub(d_lower_gamma_p(a, x), p)
-        var t = ddiv(dexp(_d_gamma_log_front(a, x)), x)
-        if not dgt(t, D64_ZERO):
-            break
-        var u = ddiv(err, t)
-        var corr = dmul(u, dsub(ddiv(a1, x), D64_ONE))
-        var step = ddiv(u, dsub(D64_ONE, dmul(D64_HALF, corr if dlt(corr, D64_ONE) else D64_ONE)))
-        x = dsub(x, step)
-        if dle(x, D64_ZERO):
-            x = dmul(D64_HALF, dadd(x, step))
-        if dlt(dabs(step), dmul(_E8, x)) and j > 0:
-            break
     return x
+
+
+def _d_gamma_inv(a: D64, p: D64, q: D64, upper: Bool) -> D64:
+    """x with P(a, x) = p (upper False) or Q(a, x) = q (upper True), a > 0 finite, 0 < p, q < 1, p + q = 1 with the
+    target the smaller of the two, given exactly (the other only steers the start). NR 3rd ed. `invgammp`:
+    Wilson-Hilferty's start for a > 1, the small-a start otherwise, then Halley steps on f(x) = P(a, x) - p = q - Q(a, x),
+    f' the density; a far tail by `_d_gamma_inv_far`.
+    ONE SITE OF THE GAMMA LAW IN AN APPLE KERNEL (lane w961, the note at the imports; as `_d_beta_inv_side`): the far target's
+    Newton steps read the tail's logarithm and the prefix, the Halley steps the tail and the prefix, at three sites of the
+    incomplete gamma function and three of its prefix; the inverse alone was 600,000 instructions (argus' two quantile
+    kernels 735,000). There the steps of the two are the steps of ONE loop whose reads are `_d_gamma_level_front`'s. The
+    start (`_d_gamma_inv_start`, `_d_gamma_far_start`) and the steps (`_d_gamma_far_step`, `_d_gamma_halley`) are one text
+    for every column; what stands twice is the loop that takes them, and this is why: off Apple the two loops are entered
+    by one test of the target, and merged they would test `far` a step."""
+    comptime if is_apple_gpu():
+        return _d_gamma_inv_form[True](a, p, q, upper)
+    else:
+        return _d_gamma_inv_form[False](a, p, q, upper)
+
+
+@always_inline
+def _d_gamma_inv_form[ONE_SITE: Bool](a: D64, p: D64, q: D64, upper: Bool) -> D64:
+    """`_d_gamma_inv`'s body: with ONE_SITE as an Apple kernel holds it (one loop, one site of the gamma law), else as every other
+    column does. The two are the same words: checks/native_tests/one_site_forms.mojo runs both on the host and compares them."""
+    var x = _d_gamma_inv_start(a, p, q)
+    var a1 = dsub(a, D64_ONE)
+    comptime if ONE_SITE:
+        var target = q if upper else p
+        var far = dlt(target, _FAR_TAIL)
+        var goal = D64_ZERO
+        if far:
+            goal = dlog(target)
+            var start = x
+            if _d_gamma_far_start(a, start, target, goal, upper, x):
+                return x
+        var bound = _FAR_STEPS if far else _HALLEY
+        var j = 0
+        while j < bound:  # small-loop(the steps of one scalar: Newton's on the logarithm, or Halley's)
+            if not far:
+                if not dgt(x, D64_ZERO):
+                    return D64_ZERO
+                if deq(x, D64_INF):
+                    return x
+            var front = D64_ZERO
+            var level = _d_gamma_level_front[True](a, x, upper, far, front)
+            if far:
+                if _d_gamma_far_step(goal, level, front, upper, x):
+                    break
+            elif _d_gamma_halley(a1, p, q, level, front, upper, j, x):
+                break
+            j += 1
+        return x
+    else:
+        if dlt(q if upper else p, _FAR_TAIL):
+            return _d_gamma_inv_far(a, x, q if upper else p, upper)
+        for j in range(_HALLEY):  # small-loop(Halley steps of one scalar)
+            if not dgt(x, D64_ZERO):
+                return D64_ZERO
+            if deq(x, D64_INF):
+                return x
+            var tail = d_upper_gamma_q(a, x) if upper else d_lower_gamma_p(a, x)
+            var front = _d_gamma_log_front(a, x)
+            if _d_gamma_halley(a1, p, q, tail, front, upper, j, x):
+                break
+        return x
 
 
 def d_gammaincinv(a: D64, y: D64) -> D64:
@@ -721,15 +888,37 @@ def d_gamma_inv_of(a: D64, y: D64, upper: Bool) -> D64:
 # ================================================================ the incomplete beta function
 
 
-#: the beta fraction's first term bound: it is at least `_d_betacf_terms` for every max(a, b) up to about 3700, so the
-#: bound that follows the shapes (a square root) is formed only by a fraction still running past it
+#: the beta fraction's first term bound: it is at least `_d_beta_fraction_terms` for every max(a, b) up to about 3700, so
+#: the bound that follows the shapes (a square root) is formed only by a fraction still running past it
 comptime _CF_FIRST = 4096
+
+#: WHERE THE INCOMPLETE BETA'S lambda = a y - b x COMES FROM (`_d_beta_pick_any`'s LAM, a compile-time word). lambda is
+#: (a + b) (x0 - x), the distance of x below the mean x0 = a / (a + b) in the shapes' units; the prefix around the mode and
+#: the continued fraction read it, and far from 0 it is a difference of two products next to each other.
+#:   D_LAM_NONE   from x and y themselves with whole products (`_d_beta_lam`): right for a caller whose x and y are the data;
+#:   D_LAM_GIVEN  the caller's own word: the F law, whose a y - b x is dfn dfd (1 - x) / (2 (dfn x + dfd)) with no difference
+#:                but 1 - x (from its rounded w / (w + dfd) and dfd / (w + dfd) it lost sigma / 18 rounding errors, sigma^2 =
+#:                a b / (a + b): 1e-11 of a far logarithm at two degrees of freedom of 2e12);
+#:   D_LAM_ADD    `_d_beta_lam` plus the caller's word: the beta law and scipy.special.betainc, whose x is the datum and whose
+#:                y = 1 - x is rounded below x = 1/2: the word is a ((1 - y) - x), what a y lacks (exact; 0 from 1/2 on).
+comptime D_LAM_NONE = 0
+comptime D_LAM_GIVEN = 1
+comptime D_LAM_ADD = 2
 
 
 @always_inline
-def _d_betacf_terms(a: D64, b: D64) -> Int:
-    """The term bound of `_d_betacf` past `_CF_FIRST`: 200 + 64 ceil(sqrt(max(a, b))). The fraction converges in
-    O(sqrt(max(a, b))) terms (NR 6.4) and stops at convergence; the bound follows the shapes so that no shape, however
+def _d_beta_lam(a: D64, b: D64, x: D64, y: D64) -> D64:
+    """lambda = a y - b x with its two products whole (lane w869's statements of `d_beta_log_front`, which reads them here
+    now: out of x - x0, x0 rounded, a (x - x0) / x0 was off by a's last places, 5e-12 of I at a = 5e4)."""
+    var ay = dmul(a, y)
+    var bx = dmul(b, x)
+    return dadd(dsub(ay, bx), dsub(dfma(a, y, dneg(ay)), dfma(b, x, dneg(bx))))
+
+
+@always_inline
+def _d_beta_fraction_terms(a: D64, b: D64) -> Int:
+    """The term bound of `_d_beta_fraction` past `_CF_FIRST`: 200 + 64 ceil(sqrt(max(a, b))). The fraction converges in
+    O(sqrt(max(a, b))) terms and stops at convergence; the bound follows the shapes so that no shape, however
     large, is cut short (every max(a, b) up to 1e16; past that 0, and the fraction answers NaN)."""
     var root = dsqrt(dmax(a, b))
     if dgt(root, dfrom_int(100000000)):
@@ -737,37 +926,59 @@ def _d_betacf_terms(a: D64, b: D64) -> Int:
     return 200 + 64 * dceil_int(root)
 
 
-def _d_betacf(a: D64, b: D64, x: D64) -> D64:
-    """NR 6.4 `betacf`: the continued fraction of I_x(a, b) (modified Lentz); NaN when it has not converged within
-    the bound (no result, as SciPy answers when its series does not converge)."""
-    var qab = dadd(a, b)
-    var qap = dadd(a, D64_ONE)
-    var qam = dsub(a, D64_ONE)
-    var c = D64_ONE
-    var d = _clamp_tiny(dsub(D64_ONE, ddiv(dmul(qab, x), qap)))
-    d = ddiv(D64_ONE, d)
-    var h = d
+def _d_beta_fraction(a: D64, b: D64, x: D64, y: D64, lam: D64) -> D64:
+    """I_x(a, b) B(a, b) / (x^a y^b) for x below the mean, y = 1 - x, lam = a y - b x: DiDonato and Morris' continued fraction
+    (ACM TOMS 18 (1992) 360-373, Algorithm 708 `bfrac`; the even part of DLMF 8.17.22),
+        1 / (beta_0 + alpha_1 / (beta_1 + alpha_2 / (beta_2 + ..))),
+        alpha_n = (a + n - 1) (a + b + n - 1) n (b - n) x^2 / (a + 2n - 1)^2,
+        beta_n = n + n (b - n) x / (a + 2n - 1) + (a + n) (lam + 1 + n (1 + y)) / (a + 2n + 1),
+    by the forward recurrence of its numerators and denominators, both scaled by the denominator after every step (TOMS
+    708's), stopped where two convergents in a row are within one rounding of each other; NaN when it has not converged
+    within the bound (no result, as SciPy answers when its series does not converge).
+    WHY THIS FRACTION (lane w961; it replaces NR 6.4's `betacf`, the same fraction a term at a time): there every second
+    partial denominator is 1 less a number next to 1 once a shape is large, (lam + 1 + ..) / a formed as 1 - (a + b) x /
+    (a + 1), and an a-th of the rounding of 1 was lost at every level: eps a / lam of the fraction, 1e-4 of it at a = 5e14
+    (stats.t.logsf(40, 1e15): 1e-7 of the logarithm), some thirty rounding errors at a = b = 1000 a standard deviation
+    from the mean. Here that
+    difference is lam + 1 itself, handed over whole, and every other term is a sum of terms of one sign or a small
+    correction of one: the fraction holds a few rounding errors at every shape, on both sides of the tail at 1e-300
+    (the value and its far logarithm read this one function).
+    EVERY STEP STARTS SCALED (audit w961a): the denominator before a step is 1 and the numerator the convergent itself, the first
+    step's too. Scaled only behind the step, beta_1 beta_0 = lambda^2 left the float64 range at shapes past 1e154, and the
+    far logarithm there was -inf for a finite number; and a product by that 1 was formed a term.
+    c = 1 + lam is above 2 (a + 1) / (a + b + 2) on this side of the mean and may round to 0 where b is past 1e16: one
+    rounding of the 1 stands for it then, and beta_1 on carry the fraction.
+    The quotients (a + n - 1) / (a + 2n - 1) are formed as written, not through 1 / a as TOMS 708 scales them, so a shape
+    below 1e-154 does not square 1 / a out of the float64 range."""
+    var c = dadd(D64_ONE, lam)
+    var yp1 = dadd(y, D64_ONE)
+    var up = a                      # a + n - 1 of the step to come
+    var s = dadd(a, D64_ONE)        # a + 2n - 1 of the step to come
+    if deq(c, D64_ZERO):
+        c = _ULP1
+    var an = D64_ZERO               # the numerator and the denominator of the convergent before r, over r's denominator
+    var bn = ddiv(D64_ONE, dmul(ddiv(a, s), c))  # 1 / beta_0
+    var r = bn                      # the convergent, its denominator 1
     var bound = _CF_FIRST
-    var m = 1
-    while m <= bound:  # small-loop(continued-fraction terms of one scalar)
-        var fm = dfrom_int(m)
-        var m2 = dmul(D64_TWO, fm)
-        var aa = ddiv(dmul(dmul(fm, dsub(b, fm)), x), dmul(dadd(qam, m2), dadd(a, m2)))
-        d = _clamp_tiny(dadd(D64_ONE, dmul(aa, d)))
-        c = _clamp_tiny(dadd(D64_ONE, ddiv(aa, c)))
-        d = ddiv(D64_ONE, d)
-        h = dmul(h, dmul(d, c))
-        aa = ddiv(dneg(dmul(dmul(dadd(a, fm), dadd(qab, fm)), x)), dmul(dadd(a, m2), dadd(qap, m2)))
-        d = _clamp_tiny(dadd(D64_ONE, dmul(aa, d)))
-        c = _clamp_tiny(dadd(D64_ONE, ddiv(aa, c)))
-        d = ddiv(D64_ONE, d)
-        var delta = dmul(d, c)
-        h = dmul(h, delta)
-        if dle(dabs(dsub(delta, D64_ONE)), _ULP1):
-            return h
-        if m == _CF_FIRST:
-            bound = max(_CF_FIRST, _d_betacf_terms(a, b))
-        m += 1
+    var n = 1
+    while n <= bound:  # small-loop(continued-fraction terms of one scalar)
+        var fn = dfrom_int(n)
+        var w = dmul(dmul(fn, dsub(b, fn)), x)
+        var alpha = dmul(dmul(ddiv(up, s), ddiv(dadd(up, b), s)), dmul(w, x))
+        up = dadd(up, D64_ONE)
+        var beta = dadd(dadd(fn, ddiv(w, s)), dmul(ddiv(up, dadd(s, D64_TWO)), dadd(c, dmul(fn, yp1))))
+        s = dadd(s, D64_TWO)
+        var top = dadd(dmul(alpha, an), dmul(beta, r))
+        var low = dadd(dmul(alpha, bn), beta)
+        var r0 = r
+        r = ddiv(top, low)
+        if dle(dabs(dsub(r, r0)), dmul(_ULP1, r)):
+            return r
+        an = ddiv(r0, low)
+        bn = ddiv(D64_ONE, low)
+        if n == _CF_FIRST:
+            bound = max(_CF_FIRST, _d_beta_fraction_terms(a, b))
+        n += 1
     return D64_NAN
 
 
@@ -789,20 +1000,40 @@ def d_beta_log_front(a: D64, b: D64, x: D64, y: D64) -> D64:
     return d_beta_log_front_arm(a, b, x, y)
 
 
+def d_beta_log_front_lam(a: D64, b: D64, x: D64, y: D64, lam: D64) -> D64:
+    """`d_beta_log_front` with lambda = a y - b x given (`D_LAM_GIVEN`): the incomplete beta's last route, which has formed it
+    for its continued fraction, and the F law's density."""
+    return _d_beta_front_of[D_LAM_GIVEN](a, b, x, y, lam)
+
+
+def d_beta_log_front_add(a: D64, b: D64, x: D64, y: D64, lacks: D64) -> D64:
+    """`d_beta_log_front` with what a y lacks given (`D_LAM_ADD`: the beta law's density, x the datum)."""
+    return _d_beta_front_of[D_LAM_ADD](a, b, x, y, lacks)
+
+
 @always_inline
 def d_beta_log_front_arm(a: D64, b: D64, x: D64, y: D64) -> D64:
     """`d_beta_log_front`'s statements, inlined: for an Apple kernel that reads several prefixes as turns of a short loop
     (core/discrete_d64.mojo), which keeps one site only where its body is the inlined function (AGENTS.md part 6)."""
+    return _d_beta_front_of[D_LAM_NONE](a, b, x, y, D64_ZERO)
+
+
+@always_inline
+def _d_beta_front_of[LAM: Int](a: D64, b: D64, x: D64, y: D64, lam_in: D64) -> D64:
+    """`d_beta_log_front`'s statements, lambda from where LAM says (the note at `D_LAM_NONE`; `lam_in` is not read for
+    D_LAM_NONE). Only two shapes of 10 or more read lambda, and D_LAM_NONE and D_LAM_ADD form it there."""
     var big_a = dge(a, _STIRLING_FROM)
     var big_b = dge(b, _STIRLING_FROM)
     if big_a and big_b:
         var ab = dadd(a, b)
         # (lane w870: the logarithms of x and y and the quotients a / ab, b / ab are formed only where they are read)
-        # lambda = (a + b) (y - y0) = a y - b x, its products whole (lane w869: out of x - x0, x0 rounded, a s was off by a's last
-        # places, 5e-12 of I at a = 5e4); s = -lambda / a and r = lambda / b, so a s + b r is 0 and is not formed
-        var ay = dmul(a, y)
-        var bx = dmul(b, x)
-        var lam = dadd(dsub(ay, bx), dsub(dfma(a, y, dneg(ay)), dfma(b, x, dneg(bx))))
+        # lambda = (a + b) (y - y0) = a y - b x, its products whole (`_d_beta_lam`); s = -lambda / a and r = lambda / b, so
+        # a s + b r is 0 and is not formed
+        var lam = lam_in
+        comptime if LAM == D_LAM_NONE:
+            lam = _d_beta_lam(a, b, x, y)
+        elif LAM == D_LAM_ADD:
+            lam = dadd(_d_beta_lam(a, b, x, y), lam_in)
         var s = dneg(ddiv(lam, a))
         var r = ddiv(lam, b)
         var near_x = dlt(dabs(s), D64_HALF)
@@ -1144,29 +1375,46 @@ def _d_beta_pick(a: D64, b: D64, x: D64, y: D64, upper: Bool) -> D64:
     return _d_beta_pick_any(a, b, x, y, upper, D_BETA_VALUE)
 
 
+def _d_beta_pick_lam(a: D64, b: D64, x: D64, y: D64, upper: Bool, lam: D64) -> D64:
+    """`_d_beta_pick` with lambda = a y - b x given (`D_LAM_GIVEN`: the F law)."""
+    return _d_beta_pick_any[False, D_LAM_GIVEN](a, b, x, y, upper, D_BETA_VALUE, lam)
+
+
+def _d_beta_pick_add(a: D64, b: D64, x: D64, y: D64, upper: Bool, lacks: D64) -> D64:
+    """`_d_beta_pick` with what a y lacks given (`D_LAM_ADD`: the beta law and scipy.special.betainc, x the datum)."""
+    return _d_beta_pick_any[False, D_LAM_ADD](a, b, x, y, upper, D_BETA_VALUE, lacks)
+
+
 #: `_d_beta_pick_any`'s further asks beside the value (the censored kernels' one site, lane w953 round 3)
 comptime D_BETA_VALUE = 0
-#: the logarithm of I_x(a, b) where it is below 1e-300: the prefix's less log a plus the continued fraction's (`d_log_beta_far`)
+#: the logarithm of I_x(a, b) where it is below 1e-300: the prefix's plus the continued fraction's (`d_log_beta_far`)
 comptime D_BETA_FAR = 1
 #: the prefix's logarithm alone, `d_beta_log_front(a, b, x, y)` (the densities of the laws built on it)
 comptime D_BETA_FRONT = 2
 
 
 @always_inline
-def _d_beta_pick_any[STUDENT: Bool = False](a: D64, b: D64, x: D64, y: D64, upper: Bool, ask: Int) -> D64:
+def _d_beta_pick_any[STUDENT: Bool = False, LAM: Int = 0](a: D64, b: D64, x: D64, y: D64, upper: Bool, ask: Int,
+                                                          lam_in: D64 = D64_ZERO) -> D64:
     """`_d_beta_pick` (ask D_BETA_VALUE), or at the SAME SITE of the continued fraction and the prefix one of the two other
     words a law's kernel reads from them (the note at the imports): D_BETA_FAR, the far tail's logarithm, and D_BETA_FRONT,
     the prefix alone; both go to the last route with x on its low side and take no other route. With `ask` a compile-time
     word (every caller but an Apple kernel's one site) the function folds to the statements of that ask alone.
     STUDENT (compile time): the caller is Student's tail, b = 1/2 and upper False; then the asymptotic route (both shapes
     at least 100), the second large-and-small route (b at least 15), the power series (upper) and the complement's series
-    (a shape below 1/4 on the side asked for) cannot be reached and are not compiled: the same words, fewer compares."""
+    (a shape below 1/4 on the side asked for) cannot be reached and are not compiled: the same words, fewer compares.
+    LAM (compile time; 0 is D_LAM_NONE) and `lam_in`: where lambda = a y - b x comes from (the note at `D_LAM_NONE`)."""
     var found = False
+    var lam_law = lam_in
+    comptime if LAM == D_LAM_ADD:
+        lam_law = dadd(_d_beta_lam(a, b, x, y), lam_in)
     if ask == D_BETA_VALUE:
         comptime if not STUDENT:
             if dge(a, _HUNDRED) and dge(b, _HUNDRED):
-                # (a + b) y - b, which is a - (a + b) x: from the smaller of x and y (`d_beta_log_front`)
-                var lam = dsub(dmul(dadd(a, b), y), b) if dlt(y, x) else dsub(a, dmul(dadd(a, b), x))
+                var lam = lam_law
+                comptime if LAM == D_LAM_NONE:
+                    # (a + b) y - b, which is a - (a + b) x: from the smaller of x and y (`d_beta_log_front`)
+                    lam = dsub(dmul(dadd(a, b), y), b) if dlt(y, x) else dsub(a, dmul(dadd(a, b), x))
                 var band = dmul(_q(3, 100), dmin(a, b))
                 # (lane w953, the note at the imports: each route's two sides of the mean are one arm, `_d_beta_pick_*`)
                 comptime if is_apple_gpu():
@@ -1206,11 +1454,11 @@ def _d_beta_pick_any[STUDENT: Bool = False](a: D64, b: D64, x: D64, y: D64, uppe
                         return s
     var low = ask != D_BETA_VALUE or dlt(x, ddiv(dadd(a, D64_ONE), dadd(dadd(a, b), D64_TWO)))
     comptime if is_apple_gpu():
-        return _d_beta_pick_tail[STUDENT](a, b, x, y, upper, low, ask)
+        return _d_beta_pick_tail[STUDENT, LAM](a, b, x, y, upper, low, ask, lam_law)
     else:
         if low:
-            return _d_beta_pick_tail[STUDENT](a, b, x, y, upper, True, ask)
-        return _d_beta_pick_tail[STUDENT](a, b, x, y, upper, False, ask)
+            return _d_beta_pick_tail[STUDENT, LAM](a, b, x, y, upper, True, ask, lam_law)
+        return _d_beta_pick_tail[STUDENT, LAM](a, b, x, y, upper, False, ask, lam_law)
 
 
 @always_inline
@@ -1238,49 +1486,74 @@ def _d_beta_pick_large(a: D64, b: D64, x: D64, y: D64, upper: Bool, first: Bool,
 
 
 @always_inline
-def _d_beta_pick_tail[STUDENT: Bool = False](a: D64, b: D64, x: D64, y: D64, upper: Bool, low: Bool,
-                                             ask: Int = D_BETA_VALUE) -> D64:
+def _d_beta_pick_tail[STUDENT: Bool = False, LAM: Int = 0](a: D64, b: D64, x: D64, y: D64, upper: Bool, low: Bool,
+                                                           ask: Int = D_BETA_VALUE, lam_law: D64 = D64_ZERO) -> D64:
     """`_d_beta_pick`'s last route, ONE ARM for the two sides of the mean: `low` (x below (a + 1) / (a + b + 2)) is the
     continued fraction of I_x(a, b); else that of I_y(b, a); each times the one prefix at (a, b, x, y), and complemented
     where the other one is asked for; the complement of a value that a small shape puts next to 1 by its own series.
     `ask` (`_d_beta_pick_any`): from the same continued fraction and prefix, the far tail's logarithm
-    front - log a + log(fraction) (what `d_log_beta_lower` returns below 1e-300), or the prefix alone."""
+    front + log(fraction) (what `d_log_beta_lower` returns below 1e-300), or the prefix alone.
+    lambda = a y - b x is formed ONCE here, or is the caller's (`lam_law`, for LAM other than D_LAM_NONE), and both the
+    fraction and the prefix read that word (the other side's fraction its negative, exactly b x - a y)."""
     var aa = a if low else b
     var bb = b if low else a
     var xx = x if low else y
+    var yy = y if low else x
     comptime if not STUDENT:
         if ask == D_BETA_VALUE and upper == low and dlt(aa, _QUARTER):
             return _d_beta_rest_series(aa, bb, xx)
+    var lam = lam_law
+    comptime if LAM == D_LAM_NONE:
+        # (the fraction always reads it; the prefix alone, an Apple kernel's ask of this site, only at two shapes of 10 or more,
+        # where `d_beta_log_front` formed it too)
+        if ask != D_BETA_FRONT or (dge(a, _STIRLING_FROM) and dge(b, _STIRLING_FROM)):
+            lam = _d_beta_lam(a, b, x, y)
     var fraction = D64_ZERO
     if ask != D_BETA_FRONT:
-        fraction = _d_betacf(aa, bb, xx)
-    var front = d_beta_log_front(a, b, x, y)
+        fraction = _d_beta_fraction(aa, bb, xx, yy, lam if low else dneg(lam))
+    var front = d_beta_log_front_lam(a, b, x, y, lam)
     if ask == D_BETA_FRONT:
         return front
     if ask == D_BETA_FAR:
-        return dadd(dsub(front, dlog(aa)), dlog(fraction))
-    var v = _d_part_of(ddiv(fraction, aa), front)
+        return dadd(front, dlog(fraction))
+    var v = _d_part_of(fraction, front)
     return dsub(D64_ONE, v) if upper == low else v
 
 
 def d_log_beta_far(a: D64, b: D64, x: D64, y: D64) -> D64:
-    """log I_x(a, b) where I is below 1e-300 (x far below the mean): the prefix's logarithm less log a plus the continued
-    fraction's (lane w831's far branch of `d_log_beta_lower`, lane w953: a function of its own, which a caller that has
-    found the tail below 1e-300 itself calls without the incomplete beta that `d_log_beta_lower` forms first)."""
+    """log I_x(a, b) where I is below 1e-300 (x far below the mean): the prefix's logarithm plus the continued fraction's
+    (lane w831's far branch of `d_log_beta_lower`, lane w953: a function of its own, which a caller that has found the tail
+    below 1e-300 itself calls without the incomplete beta that `d_log_beta_lower` forms first).
+    ONE FORM AT EVERY SHAPE (lane w961): the fraction is `_d_beta_fraction`, which reads lambda = a y - b x whole, so a
+    shape of 1e15 holds the digits a shape of 10 does (it was 1e-7 of the logarithm at 5e14: that function's note); the
+    value above 1e-300 reads the same fraction on the same lambda, or TOMS 708's expansions, which hold 1e-15 of it: the
+    logarithm does not step at 1e-300."""
     return _d_beta_pick_any(a, b, x, y, False, D_BETA_FAR)
 
 
+def d_log_beta_far_lam(a: D64, b: D64, x: D64, y: D64, lam: D64) -> D64:
+    """`d_log_beta_far` with lambda = a y - b x given (`D_LAM_GIVEN`: the F law)."""
+    return _d_beta_pick_any[False, D_LAM_GIVEN](a, b, x, y, False, D_BETA_FAR, lam)
+
+
+def d_log_beta_far_add(a: D64, b: D64, x: D64, y: D64, lacks: D64) -> D64:
+    """`d_log_beta_far` with what a y lacks given (`D_LAM_ADD`: the beta law, x the datum)."""
+    return _d_beta_pick_any[False, D_LAM_ADD](a, b, x, y, False, D_BETA_FAR, lacks)
+
+
 @always_inline
-def d_beta_ask[STUDENT: Bool = False](a: D64, b: D64, x: D64, y: D64, upper: Bool, ask: Int) -> D64:
+def d_beta_ask[STUDENT: Bool = False, LAM: Int = 0](a: D64, b: D64, x: D64, y: D64, upper: Bool, ask: Int,
+                                                    lam_in: D64 = D64_ZERO) -> D64:
     """`d_beta_side` (ask D_BETA_VALUE), `d_log_beta_far` (D_BETA_FAR) or `d_beta_log_front` (D_BETA_FRONT) at ONE SITE, for a
     law's Apple kernel that reads more than one of them an element (the note at the imports): `ask` is a run-time word
-    there. Not for the other columns, which call the three functions themselves."""
+    there. Not for the other columns, which call the three functions themselves. LAM and `lam_in`: `_d_beta_pick_any`'s
+    (the F and the beta law hand their lambda over; the functions the other columns call are the `_lam` and `_add` ones)."""
     if ask == D_BETA_VALUE:
         if not dgt(x, D64_ZERO):
             return D64_ONE if upper else D64_ZERO
         if not dgt(y, D64_ZERO):
             return D64_ZERO if upper else D64_ONE
-    return _d_beta_pick_any[STUDENT](a, b, x, y, upper, ask)
+    return _d_beta_pick_any[STUDENT, LAM](a, b, x, y, upper, ask, lam_in)
 
 
 @always_inline
@@ -1318,6 +1591,34 @@ def d_beta_side(a: D64, b: D64, x: D64, y: D64, upper: Bool) -> D64:
 
 
 @always_inline
+def d_beta_side_lam(a: D64, b: D64, x: D64, y: D64, upper: Bool, lam: D64) -> D64:
+    """`d_beta_side` with lambda = a y - b x given (`D_LAM_GIVEN`: the F law and scipy.special.fdtr / fdtrc)."""
+    if not dgt(x, D64_ZERO):
+        return D64_ONE if upper else D64_ZERO
+    if not dgt(y, D64_ZERO):
+        return D64_ZERO if upper else D64_ONE
+    return _d_beta_pick_lam(a, b, x, y, upper, lam)
+
+
+@always_inline
+def d_beta_side_add(a: D64, b: D64, x: D64, y: D64, upper: Bool, lacks: D64) -> D64:
+    """`d_beta_side` with what a y lacks given (`D_LAM_ADD`: the beta law and scipy.special.betainc / betaincc)."""
+    if not dgt(x, D64_ZERO):
+        return D64_ONE if upper else D64_ZERO
+    if not dgt(y, D64_ZERO):
+        return D64_ZERO if upper else D64_ONE
+    return _d_beta_pick_add(a, b, x, y, upper, lacks)
+
+
+@always_inline
+def d_beta_lacks(a: D64, x: D64, y: D64) -> D64:
+    """What a y lacks of a (1 - x) where y is 1 - x rounded and x is the datum: a ((1 - y) - x). Both differences are exact
+    (1 - y by Sterbenz' lemma, y in [1/2, 1]; the second is the part of x below y's last place), and from x = 1/2 on y is
+    exact and the word is 0. `D_LAM_ADD`'s word."""
+    return dmul(a, dsub(dsub(D64_ONE, y), x))
+
+
+@always_inline
 def _d_beta_args_bad(a: D64, b: D64, x: D64) -> Bool:
     """NaN, a or b negative, x outside [0, 1], or a limit no point of view defines (a = b = 0, a = b = inf)."""
     if disnan(a) or disnan(b) or disnan(x) or dlt(a, D64_ZERO) or dlt(b, D64_ZERO):
@@ -1339,7 +1640,8 @@ def d_betainc_pub(a: D64, b: D64, x: D64) -> D64:
         return D64_ZERO if deq(x, D64_ZERO) else D64_ONE
     if deq(b, D64_ZERO) or deq(a, D64_INF):
         return D64_ONE if deq(x, D64_ONE) else D64_ZERO
-    return d_betainc(a, b, x, dsub(D64_ONE, x))
+    var y = dsub(D64_ONE, x)
+    return d_beta_side_add(a, b, x, y, False, d_beta_lacks(a, x, y))  # (x is the datum: `D_LAM_ADD`, as the beta law)
 
 
 def d_betaincc_pub(a: D64, b: D64, x: D64) -> D64:
@@ -1350,7 +1652,8 @@ def d_betaincc_pub(a: D64, b: D64, x: D64) -> D64:
         return D64_ONE if deq(x, D64_ZERO) else D64_ZERO
     if deq(b, D64_ZERO) or deq(a, D64_INF):
         return D64_ZERO if deq(x, D64_ONE) else D64_ONE
-    return d_betaincc(a, b, x, dsub(D64_ONE, x))
+    var y = dsub(D64_ONE, x)
+    return d_beta_side_add(a, b, x, y, True, d_beta_lacks(a, x, y))
 
 
 @always_inline
@@ -1809,7 +2112,7 @@ def d_student_ask(dof: D64, t: D64, far: Bool) -> D64:
     """ONE ARM (the note at the imports) for Student's two-sided tail and the far logarithm of its one-sided tail:
       far False  `d_student_sf2`: P(|T| > |t|), the statements that function had;
       far True   (core/contin_d64.mojo's `t_far_log_tail` until lane w953 round 3) the logarithm of the tail beyond |t| where
-                 that is below 5e-301 (core/special_tails_eval.mojo `_FAR_LEAST_T`): half F(1, dof)'s at t^2, and past 1e150,
+                 that is below 1e-300 (core/special_tails_eval.mojo `_FAR_LEAST`): half F(1, dof)'s at t^2, and past 1e150,
                  where the square nears the end of the float64 range, the leading power y^a / (2 a B(a, 1/2)), a = dof / 2,
                  from log y. (Lane w866: 100 octaves were taken out of t there, and the square of what was left is +inf again
                  from 1.7e184 on: NaN at 1e200.)
@@ -1842,7 +2145,9 @@ def d_student_ask(dof: D64, t: D64, far: Bool) -> D64:
         return dsub(core, _LN2) if far else core
     else:
         if far:
-            return dsub(d_f_ask(D64_ONE, dof, t2, True, D_BETA_FAR), _LN2)
+            # (STUDENT, as the Apple kernel's site above: lambda from the tail's own x and y, where b = 1/2 leaves it no difference
+            # of near products; the F law's own lambda is for its two large degrees of freedom)
+            return dsub(d_f_ask[True](D64_ONE, dof, t2, True, D_BETA_FAR), _LN2)
         var den = dadd(dof, t2)
         return d_betainc(dmul(D64_HALF, dof), D64_HALF, ddiv(dof, den), ddiv(t2, den))
 
@@ -2004,7 +2309,8 @@ def d_fdtr(dfn: D64, dfd: D64, x: D64) -> D64:
     var first = deq(dfd, D64_INF)
     if first or deq(dfn, D64_INF):
         return d_gamma_side(a if first else b, dmul(D64_HALF, w) if first else ddiv(dmul(D64_HALF, dfd), x), not first)
-    return d_betainc(a, b, ddiv(w, den), ddiv(dfd, den))
+    var hi = ddiv(dfd, den)
+    return d_beta_side_lam(a, b, ddiv(w, den), hi, False, d_f_lam(a, hi, x))  # (`d_f_ask`'s value: the law's own lambda)
 
 
 def d_fdtrc(dfn: D64, dfd: D64, x: D64) -> D64:
@@ -2021,7 +2327,8 @@ def d_fdtrc(dfn: D64, dfd: D64, x: D64) -> D64:
     var first = deq(dfd, D64_INF)
     if first or deq(dfn, D64_INF):
         return d_gamma_side(a if first else b, dmul(D64_HALF, w) if first else ddiv(dmul(D64_HALF, dfd), x), first)
-    return d_betainc(b, a, ddiv(dfd, den), ddiv(w, den))
+    var hi = ddiv(dfd, den)
+    return d_beta_side_lam(b, a, hi, ddiv(w, den), False, dneg(d_f_lam(a, hi, x)))
 
 
 def _d_f_quantile(dfn: D64, dfd: D64, p: D64, q: D64) -> D64:
@@ -2120,7 +2427,11 @@ def d_beta_law_ask(a: D64, b: D64, x: D64, upper: Bool, ask: Int) -> D64:
       D_BETA_FAR    for 0 < x < 1 the logarithm of that tail where it is below 1e-300: `d_log_beta_far` at (a, b, x, 1 - x),
                     or for `upper` at (b, a, 1 - x, x).
     In an Apple kernel `ask` is a run-time word and the incomplete beta, its continued fraction and its prefix stand once
-    (`d_beta_ask`); everywhere else it is a compile-time word and each ask is its function's call."""
+    (`d_beta_ask`); everywhere else it is a compile-time word and each ask is its function's call.
+    x IS THE DATUM (lane w961): y = 1 - x is rounded below x = 1/2, and lambda = a y - b x out of that y was off by
+    a 2^-54, sigma / 37 rounding errors of a far logarithm at two large shapes (sigma^2 = a b / (a + b)). The incomplete
+    beta is handed what a y lacks (`D_LAM_ADD`, `d_beta_lacks`: three operations a call, 0 from x = 1/2 on); the other
+    side's shapes read its negative."""
     if ask == D_BETA_FRONT:
         if dlt(x, D64_ZERO) or dgt(x, D64_ONE):
             return D64_NEG_INF
@@ -2133,18 +2444,19 @@ def d_beta_law_ask(a: D64, b: D64, x: D64, upper: Bool, ask: Int) -> D64:
                 return D64_INF
             return dlog(a) if deq(b, D64_ONE) else D64_NEG_INF
     var y = dsub(D64_ONE, x)
+    var lacks = d_beta_lacks(a, x, y)
     var core: D64
     comptime if is_apple_gpu():
         var swap = upper and ask == D_BETA_FAR
-        core = d_beta_ask(b if swap else a, a if swap else b, y if swap else x, x if swap else y,
-                          upper and ask == D_BETA_VALUE, ask)
+        core = d_beta_ask[False, D_LAM_ADD](b if swap else a, a if swap else b, y if swap else x, x if swap else y,
+                                            upper and ask == D_BETA_VALUE, ask, dneg(lacks) if swap else lacks)
     else:
         if ask == D_BETA_FRONT:
-            core = d_beta_log_front(a, b, x, y)
+            core = d_beta_log_front_add(a, b, x, y, lacks)
         elif ask == D_BETA_FAR:
-            core = d_log_beta_far(b, a, y, x) if upper else d_log_beta_far(a, b, x, y)
+            core = d_log_beta_far_add(b, a, y, x, dneg(lacks)) if upper else d_log_beta_far_add(a, b, x, y, lacks)
         else:
-            core = d_betaincc(a, b, x, y) if upper else d_betainc(a, b, x, y)
+            core = d_beta_side_add(a, b, x, y, upper, lacks)
     if ask == D_BETA_FRONT:
         var lx = sd_log1p_core(dneg(y)) if dgt(x, D64_HALF) else dlog(x)
         var ly = sd_log1p_core(dneg(x)) if dgt(y, D64_HALF) else dlog(y)
@@ -2216,20 +2528,43 @@ def d_f_ask[STUDENT: Bool = False](dfn: D64, dfd: D64, x_in: D64, upper: Bool, a
     var lo = ddiv(w, den)
     var hi = ddiv(dfd, den)
     var core: D64
-    comptime if is_apple_gpu():
-        core = d_beta_ask[STUDENT](b if upper else a, a if upper else b, hi if upper else lo, lo if upper else hi, False, ask)
-    else:
-        if ask == D_BETA_FRONT:
-            core = d_beta_log_front(a, b, lo, hi)
-        elif ask == D_BETA_FAR:
-            core = d_log_beta_far(b, a, hi, lo) if upper else d_log_beta_far(a, b, lo, hi)
+    comptime if STUDENT:
+        # (b = 1/2: lambda from the tail's own x and y, `D_LAM_NONE`; the statements of `d_student_ask`'s other columns)
+        comptime if is_apple_gpu():
+            core = d_beta_ask[True](b if upper else a, a if upper else b, hi if upper else lo, lo if upper else hi, False, ask)
         else:
-            core = d_betainc(b, a, hi, lo) if upper else d_betainc(a, b, lo, hi)
+            if ask == D_BETA_FRONT:
+                core = d_beta_log_front(a, b, lo, hi)
+            elif ask == D_BETA_FAR:
+                core = d_log_beta_far(b, a, hi, lo) if upper else d_log_beta_far(a, b, lo, hi)
+            else:
+                core = d_betainc(b, a, hi, lo) if upper else d_betainc(a, b, lo, hi)
+    else:
+        # THE LAW'S OWN lambda (lane w961, `D_LAM_GIVEN`): a hi - b lo is dfn dfd (1 - x) / (2 den) = a hi (1 - x), a product
+        # with no difference but 1 - x; the upper tail's shapes, exchanged, read its negative. Three operations a call.
+        var lam = d_f_lam(a, hi, x)
+        comptime if is_apple_gpu():
+            core = d_beta_ask[False, D_LAM_GIVEN](b if upper else a, a if upper else b, hi if upper else lo,
+                                                  lo if upper else hi, False, ask, dneg(lam) if upper else lam)
+        else:
+            if ask == D_BETA_FRONT:
+                core = d_beta_log_front_lam(a, b, lo, hi, lam)
+            elif ask == D_BETA_FAR:
+                core = d_log_beta_far_lam(b, a, hi, lo, dneg(lam)) if upper else d_log_beta_far_lam(a, b, lo, hi, lam)
+            else:
+                core = d_beta_side_lam(b, a, hi, lo, False, dneg(lam)) if upper else d_beta_side_lam(a, b, lo, hi, False, lam)
     if ask == D_BETA_FRONT:
         return dsub(core, dlog(x))
     if ask == D_BETA_FAR:
         return dadd(out_of, core)
     return core
+
+
+@always_inline
+def d_f_lam(a: D64, hi: D64, x: D64) -> D64:
+    """The F law's lambda at x: a hi (1 - x), a = dfn / 2 and hi = dfd / (dfn x + dfd) (`d_f_ask`, `d_fdtr`, `d_fdtrc`: one
+    statement, so the law and the special functions hold the same words)."""
+    return dmul(dmul(a, hi), dsub(D64_ONE, x))
 
 
 # ================================================================ float32 callers
@@ -2244,5 +2579,18 @@ def d_gammaincc_f32(a: Float32, x: Float32) -> Float32:
 
 @always_inline
 def d_fdtrc_f32(dfn: Float32, dfd: Float32, x: Float32) -> Float32:
-    """fdtrc of float32 arguments (the feature-selection F p-values): `d_fdtrc`, rounded once."""
-    return sd_round_f32(d_fdtrc(dfrom_f32(dfn), dfrom_f32(dfd), dfrom_f32(x)))
+    """fdtrc of float32 arguments with FINITE degrees of freedom (the feature-selection F p-values, whose degrees of freedom
+    are counts: x_prep/stats.mojo `f_sf`, x_prep/select_blocked.mojo, x_prep/select_fast.mojo): `d_fdtrc`'s statements at
+    finite degrees of freedom, the F law's one site (`d_f_ask`), rounded once; NaN for NaN, a degree of freedom that is not
+    positive and finite, or x < 0.
+    WITHOUT THE GAMMA LAW (lane w961): `d_fdtrc` answers an infinite degree of freedom by Q or P of the gamma law, a whole
+    second routine (Temme's expansion with it) that an Apple kernel holds inlined beside the incomplete beta: f_regression's
+    five final units were 720,000 instructions each, some 150,000 of them for degrees of freedom no count can be. The same
+    words for every finite degree of freedom, on every column; an infinite one, which no caller forms, is NaN here on every
+    column (it was the gamma law's tail)."""
+    var n = dfrom_f32(dfn)
+    var d = dfrom_f32(dfd)
+    var v = dfrom_f32(x)
+    if _d_f_bad(n, d, v) or dlt(v, D64_ZERO) or deq(n, D64_INF) or deq(d, D64_INF):
+        return sd_round_f32(D64_NAN)
+    return sd_round_f32(d_f_ask(n, d, v, True, D_BETA_VALUE))

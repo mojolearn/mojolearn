@@ -2,9 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE STAGE KERNELS OF THE CENSORED FITS (out of x_prep/launch_laws.mojo by lane w962, 2026-12-27; the bodies are unchanged: the
-same kernels on the same grids): the family of x_prep/units_censored.mojo, the start's sample and one kernel a continuous law.
-Unit launchcensored of a split library compiles this file alone: an edit of x_prep/stats_censored.mojo rebuilds no other launch
-unit, and an edit of x_prep/stats_ktests.mojo does not rebuild this one.
+same kernels on the same grids): the family of x_prep/units_censored.mojo, the start's sample and one kernel a continuous law, and
+one more a law for the logarithms of its two tails (goodness_of_fit's samples, lane w961a). Units launchcensored and launchlogs of a
+split library compile this file alone, a range of its words each (core/device_launch_ranges.mojo): an edit of
+x_prep/stats_censored.mojo rebuilds no other launch unit, and an edit of x_prep/stats_ktests.mojo rebuilds neither.
 
 COST (Care). A launcher is entered once a stage launch. No state: a second binary compiling this file holds nothing; the context
 is the caller's."""
@@ -13,7 +14,7 @@ from max.gpu.host import DeviceContext
 from core.device_launch_ranges import DEVICE_LAUNCH_BLOCK
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.prep_stage_words import LAW_CODES, SX_CENSORED, SX_PLACE
+from core.prep_stage_words import LAW_CODES, SX_LOGS, SX_PLACE
 from x_prep.common import FP, IP
 from x_prep.launch_table import launch_put, launch_table_at
 from x_prep.units_censored import censored_stage_served, run_censored_unit
@@ -48,10 +49,11 @@ def censored_device_launch[K: Int](total: Int, ctx: Int, f: Int, q: Int, hq: Int
         return 1
 
 
-def censored_launches_put(table: Int, words: Int) raises:
-    """The code address of every launch of this family into its place of the `words` Int64 words at `table` (unit launchcensored,
-    once per process: core/split_device_launches.mojo)."""
+def censored_launches_put[LO: Int, HI: Int](table: Int, words: Int) raises:
+    """The code address of every launch of this family with an op word in [LO, HI) into its place of the `words` Int64 words at
+    `table` (units launchcensored and launchlogs, once per process: core/split_device_launches.mojo)."""
+    comptime assert LO >= SX_PLACE and HI <= SX_LOGS + LAW_CODES, "x_prep: a range of the censored fits' words past the family's"
     var at = launch_table_at(table, words)
-    comptime for op in range(SX_PLACE, SX_CENSORED + LAW_CODES):
+    comptime for op in range(LO, HI):
         comptime if censored_stage_served(op):
             launch_put(at, op, censored_device_launch[op])

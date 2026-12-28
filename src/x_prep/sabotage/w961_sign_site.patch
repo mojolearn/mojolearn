@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_pairs.mojo b/x_prep/stats_pairs.mojo
+--- a/x_prep/stats_pairs.mojo
++++ b/x_prep/stats_pairs.mojo
+@@ -144,3 +144,3 @@
+     comptime if ONE_SITE:
+-        var from_leg = 1 if alt == D_TAIL_LESS else 0
++        var from_leg = 0  # SABOTAGE w961-sign-site: the lower tail formed under alternative 'less' too, the Apple column's turns
+         var past_leg = 1 if alt == D_TAIL_GREATER else 2

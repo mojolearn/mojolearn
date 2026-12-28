@@ -1,10 +1,10 @@
 {"source": "audit w953b (2026-12-27): one verify test for each body the audit of lane w953's round 3 changed in its answers. Every answer is worked by hand from the definition: see each test. Not yet run.",
  "lanes": [
   {"lane": "identity.w953.t-beside-far", "function": "stats.t.logsf", "profile": "identity",
-   "note": "Student's upper tail between 5e-301 and 1e-300 at 1e15 degrees of freedom: read from the tail itself, not from the far logarithm's continued fraction",
+   "note": "Student's upper tail between 5e-301 and 1e-300 at 1e15 degrees of freedom: the far logarithm there since lane w961 (one threshold for every law), whose continued fraction holds its digits",
    "arrays": [{"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [37.0625]}, {"key": "df", "dtype": "F64", "rows": 1, "cols": 0, "data": [1e15]}],
    "expect": [{"name": "result", "dtype": "F64", "values": [-691.3467240129274], "tolerance": 1e-9}],
-   "expect_source": "the normal tail's logarithm by Mills' series, -z^2 / 2 - log z - log(2 pi) / 2 + log(1 - 1 / z^2 + 3 / z^4 - 15 / z^6 + 105 / z^8 - 945 / z^10) at z = 37.0625: -686.814453125 - 3.6126056767579 - 0.9189385332047 - 0.0007266784365, and the t law's z^4 / (4 df) = 4.7e-10 above it (the next term is z^2 / df). Fault arm w953-t-far-least: the continued fraction's first denominator, z^2 / df = 1.4e-12 formed as 1 less a number next to 1, is off by up to 1e-4 of itself: WRONG"},
+   "expect_source": "the normal tail's logarithm by Mills' series, -z^2 / 2 - log z - log(2 pi) / 2 + log(1 - 1 / z^2 + 3 / z^4 - 15 / z^6 + 105 / z^8 - 945 / z^10) at z = 37.0625: -686.814453125 - 3.6126056767579 - 0.9189385332047 - 0.0007266784365, and the t law's z^4 / (4 df) = 4.7e-10 above it (the next term is z^2 / df). Fault arm w961-fraction-first (it was w953-t-far-least until lane w961 deleted the threshold that arm moved): the continued fraction's first denominator, formed as a + 1 - (a + b) x, a difference of two numbers next to each other, is off by some 4e-5 of itself: WRONG"},
   {"lane": "identity.w953.rdist-log", "function": "stats.rdist.logsf", "profile": "identity",
    "note": "both sides of rdist's logarithm from its one incomplete beta, the two-sided tail above one half",
    "arrays": [{"key": "x", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.25, -0.5]}, {"key": "c", "dtype": "F64", "rows": 1, "cols": 0, "data": [2.0]}],

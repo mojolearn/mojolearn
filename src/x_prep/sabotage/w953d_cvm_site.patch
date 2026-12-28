@@ -1,8 +1,8 @@
 diff --git a/x_prep/stats_goodness.mojo b/x_prep/stats_goodness.mojo
 --- a/x_prep/stats_goodness.mojo
 +++ b/x_prep/stats_goodness.mojo
-@@ -186,3 +186,3 @@
-                 var z = z1 if turn < 3 else (z3 if turn < 5 else z5)
--                var which = turn if turn < 3 else (turn - 3 if turn < 5 else turn - 5)
-+                var which = turn if turn < 3 else 0  # SABOTAGE w953d-cvm-site: K_1/4 for every order at the two later arguments, the Apple column's form
-                 var v = _QUARTER if which == 0 else (_THREE_QUARTERS if which == 1 else _FIVE_QUARTERS)
+@@ -194,3 +194,3 @@
+             for turn in range(8):  # small-loop(the term's eight values of K_v, at one site)
+-                kv[turn] = _cvm_kv[True](turn, z1, z3, z5)
++                kv[turn] = _cvm_kv[True](turn if turn < 3 else (3 if turn < 5 else 5), z1, z3, z5)  # SABOTAGE w953d-cvm-site (recut by lane w961 onto the one read's call): K_1/4 for every order at the two later arguments, the Apple column's turns
+         else:

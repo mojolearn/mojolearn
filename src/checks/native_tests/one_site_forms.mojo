@@ -1,35 +1,46 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE TWO FORMS OF ONE ROUTINE ARE THE SAME WORDS (audit w953d, 2026-12-27).
+"""THE TWO WAYS AN OPERATION IS CALLED ARE THE SAME WORDS (audit w953d, 2026-12-27; lane w961).
 
-An Apple kernel holds every call inlined (AGENTS.md part 6), so lane w953 wrote some routines a second time for it: the same calls
-on the same operands, turned about one site of the large routine they name. The other columns keep the plain statements. Two
-texts of one operation drift, and only a device run on Apple would show it. Neither form holds anything of the Apple GPU: here
-both run on the host, over arguments that reach each branch, and every word must be equal (two NaN are). One block below also
-holds two values worked by hand, so that the two forms cannot agree on a wrong answer beside the order 1/2.
+An Apple kernel holds every call inlined (AGENTS.md part 6), so a large routine may stand in it at one site only. Lane w953 wrote
+some routines a second time for that; lane w961 made each ONE body whose case (the side of 0, the shift rule, whether an
+expansion holds, the turn) is an argument: a compile-time word on every other column, where the body is called once a case and
+folds to that case's statements, and a run-time word in an Apple kernel, where it is called once. What is left written twice is
+how a few loops are entered (a data-dependent second turn, a merged first turn), a line or two each, with the reason beside it.
+Two texts drift, a wrong word is not seen by comparing a column with itself, and only a device run on Apple would show either.
+Neither way holds anything of the Apple GPU: here both run on the host, over arguments that reach each branch, and every word
+must be equal (two NaN are). Where the body is one, values worked by hand hold it to the right answer too.
 
-Its fault arms (tools/identity_lanes/one_body.checks, w953d) each change ONE form, which no comparison of a column with itself sees.
-Every table's rows are independent and run across the host cores (`check_cases`)."""
+Its fault arms (tools/identity_lanes/one_body.checks, w953d and w961) each change ONE way of calling, or the one body where a hand
+value stands. Every table's rows are independent and run across the host cores (`check_cases`)."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.contin_d64 import (
-    CONT_NCT, CONT_TRUNCNORM, CONT_VONMISES, _invgauss_log_plain, _invgauss_log_side, _mass_over_density, _truncnorm_log_tail,
+    CONT_NCT, CONT_TRUNCNORM, CONT_VONMISES, _invgauss_log_form, _mass_over_density, _truncnorm_log_tail,
     _vonmises_tail, cont_log_tail, nct_norms, truncnorm_log_side, vm_ask, vm_far_log, vm_log_side, vm_whole,
 )
 from core.contin_laws import (
-    LAW_ARGUS, LAW_DGAMMA, LAW_DWEIBULL, LAW_EXPONNORM, LAW_GENNORM, LAW_VONMISES_LINE, _argus_quantile_turns, _argus_side, _own,
-    _two_sided_form, law_has_word, law_log_shape, law_log_tail, law_logpdf_at, law_quantile, law_shape_of_word, law_word,
+    LAW_ARGUS, LAW_DGAMMA, LAW_DWEIBULL, LAW_EXPONNORM, LAW_GENNORM, LAW_PEARSON3, LAW_VONMISES_LINE, _argus_quantile_form,
+    _argus_tail_form, _gamma_own_log, _gamma_tail_far, _gamma_tail_side, _two_sided_form, law_has_word, law_log_shape, law_log_tail,
+    law_logpdf_at, law_shape_of_word, law_word,
 )
 from core.d64_words import (
-    D64, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, deq, dfrom_int, disnan, dlt, dmul, dsub, dv, dw,
+    D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, deq, dfrom_int, disnan, dlt, dmul, dsub, dv, dw,
 )
 from core.special_bessel_d64 import _ik_inlined, _jy_form, sx_i0_scaled, sx_iv
 from core.special_d64 import _zd_hurwitz_form
 from core.special_erf_d64 import _erfcx_form
 from core.special_tails_eval import ST_MORE
+from core.tails_d64 import (
+    D_TAIL_GREATER, D_TAIL_LESS, D_TAIL_TWO_SIDED, _d_gamma_inv_form, d_gamma_side_or_log_form, d_log_gamma_side_form,
+)
+from x_prep.common import FP
 from x_prep.stats_censored import _beside_term, _one_site_term
 from x_prep.stats_goodness import _cvm_correction_form
+from x_prep.stats_nulls import davis_block
+from x_prep.stats_pairs import sign_tails
+from x_prep.stats_search_step import word_put_d
 from x_prep.stats_vectors import _fisher_kappa, _fisher_order, _fisher_parts
 
 
@@ -120,6 +131,64 @@ def test_erfcx_forms() raises:
     for i in range(len(points)):  # small-loop(the arguments: a microsecond each)
         var x = dw(points[i])
         _same(_erfcx_form[True](x), _erfcx_form[False](x), "erfcx", x, D64_ZERO)
+    # the one body by hand: erfcx(1) = e erfc(1) = 2.718281828459045 * 0.15729920705028513 = 0.427583576155807, and below 0
+    # erfcx(-1) = 2 e - erfcx(1) = 5.008980080762283
+    _near(_erfcx_form[True](D64_ONE), 0.427583576155807, 1e-14, "erfcx(1)")
+    _near(_erfcx_form[True](dw(-1.0)), 5.008980080762283, 1e-14, "erfcx(-1)")
+
+
+# ---------------------------------------------------------------- core/tails_d64.mojo (the gamma law at one site, lane w961)
+
+
+def _gamma_case(unit: Int) raises:
+    var shapes: List[Float64] = [0.3, 1.0, 1.5, 7.0, 40.0, 300.0]
+    var points: List[Float64] = [0.0, 1e-300, 1e-9, 0.2, 1.0, 1.4, 6.0, 39.0, 47.0, 290.0, 400.0, 2000.0, dv(D64_INF)]
+    var levels: List[Float64] = [1e-300, 1e-30, 1e-12, 1e-6, 0.01, 0.3, 0.5]
+    var a = dw(shapes[unit])
+    for i in range(len(points)):  # small-loop(the arguments)
+        var x = dw(points[i])
+        for side in range(2):  # small-loop(the two tails)
+            var upper = side == 1
+            _same(d_log_gamma_side_form[True](a, x, upper), d_log_gamma_side_form[False](a, x, upper), "the gamma law's log tail", a, x)
+            _same(d_gamma_side_or_log_form[True](a, x, upper, False), d_gamma_side_or_log_form[False](a, x, upper, False),
+                  "the gamma law's tail at the site of its logarithm", a, x)
+            _same(d_gamma_side_or_log_form[True](a, x, upper, True), d_gamma_side_or_log_form[False](a, x, upper, True),
+                  "the gamma law's log tail at the site of its tail", a, x)
+    for i in range(len(levels)):  # small-loop(the targets: the far ones by Newton's steps on the logarithm, the others by Halley's)
+        var target = dw(levels[i])
+        var rest = dsub(D64_ONE, target)
+        _same(_d_gamma_inv_form[True](a, target, rest, False), _d_gamma_inv_form[False](a, target, rest, False),
+              "the gamma law's inverse of P", a, target)
+        _same(_d_gamma_inv_form[True](a, rest, target, True), _d_gamma_inv_form[False](a, rest, target, True),
+              "the gamma law's inverse of Q", a, target)
+
+
+def test_gamma_forms() raises:
+    check_cases("the gamma law's two forms", 6, _gamma_case)
+    # the inverse by hand at the shape 1, where P(1, x) = 1 - e^-x: x = -log(0.7) = 0.35667494393873245 for P = 0.3, and
+    # x = 12 log 10 = 27.631021115928547 for Q = 1e-12 (a far target: Newton's steps on the logarithm)
+    _near(_d_gamma_inv_form[True](D64_ONE, dw(0.3), dw(0.7), False), 0.35667494393873245, 1e-12, "gammaincinv(1, 0.3)")
+    _near(_d_gamma_inv_form[True](D64_ONE, dsub(D64_ONE, dw(1e-12)), dw(1e-12), True), 27.631021115928547, 1e-12,
+          "gammainccinv(1, 1e-12)")
+
+
+def _pearson_case(unit: Int) raises:
+    # the skews: next to 0 (the normal law), 0.25 (the gamma shape 64: Temme's expansion near the mean), 0.8 and -0.8 (6.25)
+    var skews: List[Float64] = [1e-12, 0.25, 0.8, -0.8]
+    var points: List[Float64] = [-40.0, -3.0, -0.5, 0.0, 0.7, 4.0, 60.0]
+    var s = dw(skews[unit])
+    for i in range(len(points)):  # small-loop(the arguments)
+        var x = dw(points[i])
+        for side in range(2):  # small-loop(the two tails)
+            var upper = side == 1
+            _same(_gamma_tail_far[LAW_PEARSON3](x, s, D64_ZERO, upper, False), _gamma_tail_side[LAW_PEARSON3](x, s, D64_ZERO, upper),
+                  "pearson3's tail at the site of its far logarithm", x, s)
+            _same(_gamma_tail_far[LAW_PEARSON3](x, s, D64_ZERO, upper, True), _gamma_own_log[LAW_PEARSON3](x, s, D64_ZERO, upper),
+                  "pearson3's far logarithm at the site of its tail", x, s)
+
+
+def test_pearson3_site() raises:
+    check_cases("pearson3's tail and its far logarithm at one site", 4, _pearson_case)
 
 
 # ---------------------------------------------------------------- core/contin_d64.mojo
@@ -149,12 +218,17 @@ def _invgauss_case(unit: Int) raises:
     var mu = dw(means[unit])
     for i in range(len(points)):  # small-loop(the arguments)
         var x = dw(points[i])
-        _same(_invgauss_log_side(x, mu, True), _invgauss_log_plain[True](x, mu), "invgauss' upper tail", x, mu)
-        _same(_invgauss_log_side(x, mu, False), _invgauss_log_plain[False](x, mu), "invgauss' lower tail", x, mu)
+        _same(_invgauss_log_form[True](x, mu, True), _invgauss_log_form[False](x, mu, True), "invgauss' upper tail", x, mu)
+        _same(_invgauss_log_form[True](x, mu, False), _invgauss_log_form[False](x, mu, False), "invgauss' lower tail", x, mu)
 
 
 def test_invgauss_forms() raises:
     check_cases("invgauss' two forms", 5, _invgauss_case)
+    # the one body by hand: at mu = 1, x = 1 the lower tail is Phi(0) + e^2 Phi(-2) = 1/2 + 7.38905609893065 * 0.022750131948179195
+    # = 0.66810200122317, the upper one 0.33189799877683: their logarithms (log(2/3) + log1p(0.0021530018347585) and
+    # log(1/3) + log1p(-0.0043060036695169))
+    _near(_invgauss_log_form[True](D64_ONE, D64_ONE, False), -0.403314420660536, 1e-9, "log of invgauss(1)'s lower tail at 1")
+    _near(_invgauss_log_form[True](D64_ONE, D64_ONE, True), -1.102927589871173, 1e-9, "log of invgauss(1)'s upper tail at 1")
 
 
 def _vonmises_case(unit: Int) raises:
@@ -181,6 +255,17 @@ def _vonmises_case(unit: Int) raises:
 
 def test_vonmises_forms() raises:
     check_cases("von Mises' two forms", 5, _vonmises_case)
+    # the one body by hand: at kappa = 0 the law is uniform on the circle, so the lower tail at z is 1/2 + z / (2 pi) (a whole
+    # turn adds 1): 1/2 + 7 / 6.283185307179586 = 1.6140846016432674 at 7, and the upper one 1 less it
+    _near(vm_ask(dw(7.0), D64_ZERO, vm_whole(D64_ZERO), False, False), 1.6140846016432674, 1e-13, "von Mises' lower tail at 7, kappa 0")
+    _near(vm_ask(dw(7.0), D64_ZERO, vm_whole(D64_ZERO), True, False), -0.6140846016432674, 1e-13, "von Mises' upper tail at 7, kappa 0")
+    # and its logarithm, one body too (`vm_log_side`): at -pi / 2 the upper tail is 3/4, read from the lower one, 1/4, by both laws
+    _near(vm_log_side(dw(-1.5707963267948966), D64_ZERO, vm_whole(D64_ZERO), True, False), -0.2876820724517809, 1e-13,
+          "the logarithm of von Mises' upper tail at -pi / 2, kappa 0")
+    _near(cont_log_tail[CONT_VONMISES, True](dw(-1.5707963267948966), D64_ZERO, D64_ZERO, D64_ZERO), -0.2876820724517809, 1e-13,
+          "stats.vonmises.logsf at -pi / 2, kappa 0")
+    _near(law_log_tail[LAW_VONMISES_LINE, True](dw(-1.5707963267948966), D64_ZERO, D64_ZERO, D64_ZERO), -0.2876820724517809, 1e-13,
+          "stats.vonmises_line.logsf at -pi / 2, kappa 0")
 
 
 # ---------------------------------------------------------------- core/contin_laws.mojo
@@ -193,14 +278,20 @@ def _argus_case(unit: Int) raises:
     var chi = dw(shapes[unit])
     for i in range(len(points)):  # small-loop(the arguments)
         var x = dw(points[i])
-        _same(_argus_side(x, chi, True), _own[LAW_ARGUS, True](x, chi, D64_ZERO, D64_ZERO), "argus' upper tail", x, chi)
-        _same(_argus_side(x, chi, False), _own[LAW_ARGUS, False](x, chi, D64_ZERO, D64_ZERO), "argus' lower tail", x, chi)
+        _same(_argus_tail_form[True](x, chi, True), _argus_tail_form[False](x, chi, True), "argus' upper tail", x, chi)
+        _same(_argus_tail_form[True](x, chi, False), _argus_tail_form[False](x, chi, False), "argus' lower tail", x, chi)
+        # (the one body: the two tails of one point are one whole, to the rounding of their two quotients)
+        var whole = dadd(_argus_tail_form[True](x, chi, True), _argus_tail_form[True](x, chi, False))
+        _near(whole, 1.0, 1e-12, "argus' two tails at " + String(dv(x)) + ", chi " + String(dv(chi)))
     for i in range(len(levels)):  # small-loop(the levels)
         var q = dw(levels[i])
-        _same(_argus_quantile_turns(q, chi, D64_ZERO, D64_ZERO, True), law_quantile[LAW_ARGUS, True](q, chi, D64_ZERO, D64_ZERO),
-              "argus' isf", q, chi)
-        _same(_argus_quantile_turns(q, chi, D64_ZERO, D64_ZERO, False), law_quantile[LAW_ARGUS, False](q, chi, D64_ZERO, D64_ZERO),
-              "argus' ppf", q, chi)
+        var isf = _argus_quantile_form[True](q, chi, D64_ZERO, D64_ZERO, True)
+        var ppf = _argus_quantile_form[True](q, chi, D64_ZERO, D64_ZERO, False)
+        _same(isf, _argus_quantile_form[False](q, chi, D64_ZERO, D64_ZERO, True), "argus' isf", q, chi)
+        _same(ppf, _argus_quantile_form[False](q, chi, D64_ZERO, D64_ZERO, False), "argus' ppf", q, chi)
+        # (the one body: the tail at the quantile is the level it was asked at)
+        _near(_argus_tail_form[True](ppf, chi, False), levels[i], 1e-6, "argus' lower tail at its quantile of " + String(levels[i]))
+        _near(_argus_tail_form[True](isf, chi, True), levels[i], 1e-6, "argus' upper tail at its quantile of " + String(levels[i]))
 
 
 def test_argus_forms() raises:
@@ -222,6 +313,53 @@ def test_two_sided_forms() raises:
         _two_sided[LAW_DGAMMA](s1)
         _two_sided[LAW_DWEIBULL](s1)
         _two_sided[LAW_GENNORM](s1)
+    # the one body by hand: dweibull(1) and dgamma(1) are the Laplace law, whose lower tail at 2 is 1 - e^-2 / 2 =
+    # 0.9323323583816936 and whose upper one e^-2 / 2 = 0.06766764161830635; at 0 each tail is 1/2
+    _near(_two_sided_form[LAW_DWEIBULL, True](dw(2.0), D64_ONE, False), 0.9323323583816936, 1e-14, "dweibull(1)'s lower tail at 2")
+    _near(_two_sided_form[LAW_DWEIBULL, True](dw(2.0), D64_ONE, True), 0.06766764161830635, 1e-14, "dweibull(1)'s upper tail at 2")
+    _near(_two_sided_form[LAW_DGAMMA, True](dw(2.0), D64_ONE, False), 0.9323323583816936, 1e-13, "dgamma(1)'s lower tail at 2")
+    _near(_two_sided_form[LAW_DGAMMA, True](dw(-2.0), D64_ONE, False), 0.06766764161830635, 1e-13, "dgamma(1)'s lower tail at -2")
+    _near(_two_sided_form[LAW_GENNORM, True](D64_ZERO, D64_ONE, True), 0.5, 1e-15, "gennorm(1)'s upper tail at 0")
+
+
+# ---------------------------------------------------------------- x_prep/stats_nulls.mojo, x_prep/stats_pairs.mojo
+
+
+def test_davis_forms() raises:
+    # twelve sorted values as float64 words (two float32 words each); p = 0.3: the beta law's shapes are 3.9 and 9.1
+    var n = 12
+    var words = List[Float32](length=2 * n, fill=Float32(0.0))
+    var f = FP(unsafe_from_address=Int(words.unsafe_ptr()))
+    for i in range(n):  # small-loop(the values)
+        word_put_d(f, 2 * i, dw(0.25 * Float64(i * i) - 3.0))
+    var one = dw(3.9)
+    var two = dw(9.1)
+    var nn = dfrom_int(n)
+    for first in range(0, n, 5):  # small-loop(a block from the line's start, and blocks with mass before them)
+        _same(davis_block[True](f, 0, one, two, nn, n, first, n), davis_block[False](f, 0, one, two, nn, n, first, n),
+              "Harrell and Davis' block", dfrom_int(first), nn)
+    # the one statement by hand: over the whole line of equal values the masses add up to the whole law, 1
+    for i in range(n):  # small-loop(the values)
+        word_put_d(f, 2 * i, dw(2.5))
+    _near(davis_block[True](f, 0, one, two, nn, n, 0, n), 2.5, 1e-13, "Harrell and Davis' quantile of twelve values of 5/2")
+    _near(davis_block[False](f, 0, one, two, nn, n, 0, n), 2.5, 1e-13, "Harrell and Davis' quantile of twelve values of 5/2")
+    _ = len(words)  # (read through its address: named again past the reads)
+
+
+def test_sign_forms() raises:
+    var alts: List[Int] = [D_TAIL_TWO_SIDED, D_TAIL_LESS, D_TAIL_GREATER]
+    var counts: List[Float64] = [0.0, 1.0, 4.0, 11.0, 12.0]
+    for a in range(len(alts)):  # small-loop(the alternatives)
+        for i in range(len(counts)):  # small-loop(the counts up to the quantile)
+            for j in range(len(counts)):  # small-loop(the counts below it)
+                var one = sign_tails[True](dw(counts[i]), dw(counts[j] - 1.0), dw(12.0), dw(0.3), alts[a])
+                var plain = sign_tails[False](dw(counts[i]), dw(counts[j] - 1.0), dw(12.0), dw(0.3), alts[a])
+                _same(one[0], plain[0], "the sign test's lower tail", dw(counts[i]), dw(counts[j]))
+                _same(one[1], plain[1], "the sign test's upper tail", dw(counts[i]), dw(counts[j]))
+    # the one read by hand: of four trials at 1/2, at most one success is 5/16 and more than two is 5/16
+    var four = sign_tails[True](D64_ONE, dw(2.0), dw(4.0), D64_HALF, D_TAIL_TWO_SIDED)
+    _near(four[0], 0.3125, 1e-14, "P(X <= 1) of binom(4, 1/2)")
+    _near(four[1], 0.3125, 1e-14, "P(X > 2) of binom(4, 1/2)")
 
 
 # ---------------------------------------------------------------- x_prep/stats_censored.mojo
@@ -252,6 +390,9 @@ def _censored[ROW: Int](s1: D64, s2: D64) raises:
             var one = _one_site_term[DIST](from_, to, from_, to, s1, s2, D64_ZERO, shape, D64_ZERO, word)
             var plain = _beside_term[DIST](from_, to, from_, to, s1, s2, D64_ZERO, D64_ZERO)
             _same(dadd(one, D64_ZERO), dadd(plain, D64_ZERO), "a censored value, law " + String(ROW), from_, to)
+            if j == i or j == len(points):  # one open end: the form that holds nothing else (`tail_logs_block`'s)
+                one = _one_site_term[DIST, True](from_, to, from_, to, s1, s2, D64_ZERO, D64_ZERO, D64_ZERO, word)
+                _same(dadd(one, D64_ZERO), dadd(plain, D64_ZERO), "a tail's logarithm alone, law " + String(ROW), from_, to)
 
 
 def _censored_case(unit: Int) raises:

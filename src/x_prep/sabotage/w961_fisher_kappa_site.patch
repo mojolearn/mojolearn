@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_vectors.mojo b/x_prep/stats_vectors.mojo
+--- a/x_prep/stats_vectors.mojo
++++ b/x_prep/stats_vectors.mojo
+@@ -704,3 +704,3 @@
+         for turn in range(202):  # small-loop(the bracket's two ends, then Newton's steps)
+-            if _fisher_turn[True](turn, v, r, s, n, kappa, low, high, outside):
++            if _fisher_turn[True](turn if turn != 1 else 2, v, r, s, n, kappa, low, high, outside):  # SABOTAGE w961-fisher-kappa-site: the bracket's upper end read as one of Newton's steps, the Apple column's turns
+                 break
