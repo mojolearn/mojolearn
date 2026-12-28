@@ -335,7 +335,7 @@ from xtrees.trees_entry_table import TreesEntryKey
 from xtrees.glue_calls import (
     xt_ref, xt_device_folds, xt_gather_f32, xt_scatter, xt_indicator_codes, xt_binary_proba, xt_argmax_rows,
     xt_unseen_rows, xt_transpose_f32, xt_exact_sum, xt_iota_i32,
-    xt_transpose_f64, xt_accumulate_cols, xt_forest_log_proba,  # lane w973: columns placed and logged on this column
+    xt_accumulate_cols, xt_forest_log_proba,  # lane w973: columns placed and logged on this column
     xt_gather_i32, xt_accumulate_onehot, xt_scale_to_f32,  # lane w22-meta: THE VOTE OF A MEMBER WITHOUT predict_proba
     xt_ovo_vote, xt_ecoc_nearest, xt_threshold_codes,  # audit w550-a7a: THE MORE KINDS' per-row stages
 )
@@ -427,14 +427,13 @@ from core.select_model_rule import SELECT_THRESHOLD_FITTED_L1, fitted_importance
 from xtrees.trees_calibrated_fit_run import calibrated_fit_scores_run
 from core.member_labels import member_labels_encode_columns  # lane w550-a7: ClassifierChain's outputs' labels
 from core.member_labels_types import MemberLabels
-from checks.numerics import identical_log64
 from core.msel_scorer_words import msel_scorer_row  # lane w550-a7: TunedThresholdClassifierCV's label scorer
 from core.seam_scorer import seam_msel_scorer_value
 from model_selection.msel_route_entries import meta_route_entries
 from model_selection.msel_helpers_calls import (  # lane w973: the row steps of the fits below
     msel_place_i32, msel_rows_where_i32, msel_self_round, msel_f64_column, msel_place_w64, msel_pair_rows, msel_rows_equal,
 )
-from core.seam_metrics import seam_score_accuracy_weighted  # lane w973: `_rows_right`
+from core.seam_metrics import seam_score_accuracy, seam_score_accuracy_weighted  # lane w973: `_rows_right`, staged_score
 from core.seam_metrics import seam_score_r2_weighted  # lane w550-a7: RegressorChain.score (TTR's one R^2 body)
 from x_prep.seam_prep import seam_metrics_r2_host, seam_metrics_r2_device  # lane w720: `_scorer_take`
 from ensemble.meta_ttr_run import (
@@ -4315,16 +4314,15 @@ def _label_block(slot: _SlotPtr, u: Int, state: Int, rows: VoteRows, held: List[
     _codes_into(slot, u, state, rows, Int(codes.unsafe_ptr()))
     var words = List[Float32](length=max(n, 1), fill=0.0)
     var valued = len(slot[].fitted_labels) > 0 and len(slot[].fitted_labels[u]) > 0
-    if len(held) > 0 and not valued:
-        for i in range(n):  # small-loop(one widening pass over one member's codes)
-            var c = Int(codes[i])
-            if c >= 0 and c < len(held):
-                c = Int(held[c])
-            words[i] = Float32(c)
-    elif valued:
-        # each code's label out of the table of them, one gather on the glue's device (lane w971a: was a pass over the rows
-        # here); a code that is no class of the estimator is refused by the gather
-        var values = _prefit_label_values(slot[].fitted_labels[u][0])
+    if len(held) > 0 or valued:
+        # each code's label (or the ensemble's code) out of the table of them, one gather on the glue's device (lanes w971a,
+        # w973: was a pass over the rows here); a code that is no class of the estimator is refused by the gather
+        var values = List[Float32](capacity=len(held))
+        if valued:
+            values = _prefit_label_values(slot[].fitted_labels[u][0])
+        else:
+            for c in range(len(held)):  # small-loop(the fold's classes)
+                values.append(Float32(Int(held[c])))
         var one: List[Int32] = [Int32(0)]  # (the table's one column)
         if n > 0:
             _ = xt_gather_f32(slot[].glue, Int(values.unsafe_ptr()), Int(codes.unsafe_ptr()), Int(one.unsafe_ptr()),
@@ -4332,8 +4330,7 @@ def _label_block(slot: _SlotPtr, u: Int, state: Int, rows: VoteRows, held: List[
         _ = len(values)  # read through their addresses by the gather
         _ = len(one)
     else:
-        for i in range(n):  # small-loop(one widening pass over one member's codes)
-            words[i] = Float32(Int(codes[i]))
+        member_convert(Int(codes.unsafe_ptr()), MEMBER_I32, 1, Int(words.unsafe_ptr()), MEMBER_F32, n, 1, False)
     _ = len(codes)
     keep.append(words^)
     return VoteMember(Int(keep[len(keep) - 1].unsafe_ptr()), 1, 0, 1.0)
@@ -6201,9 +6198,8 @@ def _bag_oob(slot: _SlotPtr, call: _CallPtr, draw_at: List[Int], draw_n: List[In
         # oob_score needs bootstrap=True (the UNPACK refuses it otherwise), so every unit drew its rows.
         var m = xt_unseen_rows(glue, draw_at[u], Int(unseen.unsafe_ptr()), draw_n[u], n) if draw_at[u] != 0 else 0
         var oob = List[Int32](length=m, fill=Int32(0))
-        for i in range(m):  # small-loop(one copy of a member's out-of-bag rows)
-            oob[i] = unseen[i]
-        _ = len(unseen)
+        if m > 0:  # the list cut to the rows found
+            unsafe_memcpy(dest=oob.unsafe_ptr(), src=unseen.unsafe_ptr(), count=m)
         var width = d if len(slot[].unit_cols[u]) == 0 else len(slot[].unit_cols[u])
         var block = List[Float32]()
         if m > 0:
@@ -6875,9 +6871,7 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
     """AdaBoost's staged_score(X, y, sample_weight) (lane w520-s4a, META_QUERY_ADA_STAGED_SCORE): staged_predict's own
     stages (`_staged_ada`: each kept round predicted once, the glue's finish over the first s rounds), then per stage
     the classifier's (weighted) accuracy against y's class codes or the regressor's (weighted) R^2, one float64 per
-    kept round into the float64 dst. The comparison is one pass over rows x stages split over the host
-    workers (per-stage integer counts or fixed-order float64 sums, every product pinned), the meta state's own step
-    over its rounds' answers."""
+    kept round into the float64 dst."""
     _fitted(slot)
     var classifier = slot[].kind == META_ADA_CLASSIFIER
     var rows = call[].x.rows
@@ -6903,55 +6897,28 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
         _staged_ada(slot, call, META_QUERY_ADA_STAGED)
     finally:
         call[].dst = held_dst
-    var scores = List[Float64](length=m, fill=0.0)
-    var total_w = 0.0
-    # unweighted: the address is never read (every read below is under `weighted`)
-    var w = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].weights.data if weighted else 0)
-    for r in range(rows):  # native data loop (the weights' total, fixed order)
-        total_w += Float64(w[r]) if weighted else 1.0
-    if classifier:
-        if not call[].y.dense_host(MEMBER_I32):
-            raise Error("TypeError: an AdaBoostClassifier member's staged_score reads y as int32 class codes")
-        var y = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
-        var cp = codes.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var sp = scores.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-
-        def stage_hits(s: Int) {imm cp, imm sp, imm y, imm w, imm weighted, imm rows, imm m, imm total_w}:
-            var hit = 0.0
-            for r in range(rows):  # native data loop (one stage's rows, fixed order)
-                if cp[r * m + s] == y[r]:
-                    hit += Float64(w[r]) if weighted else 1.0
-            sp[s] = hit / total_w if total_w > 0.0 else 0.0
-
-        host_parallelize(stage_hits, m, 4 * rows * m)  # the stages are independent: one task a stage
-    else:
-        if not call[].y.dense_host(MEMBER_F32):
-            raise Error("TypeError: an AdaBoostRegressor member's staged_score reads y as float32")
-        var y = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
-        var mean = 0.0
-        for r in range(rows):  # native data loop (the weighted mean of y, fixed order)
-            mean += identical_mul64(Float64(w[r]) if weighted else 1.0, Float64(y[r]))
-        mean = mean / total_w if total_w > 0.0 else 0.0
-        var total_ss = 0.0
-        for r in range(rows):  # native data loop (the total sum of squares, fixed order)
-            var d = Float64(y[r]) - mean
-            total_ss += identical_mul64(Float64(w[r]) if weighted else 1.0, identical_mul64(d, d))
-        var vp = values.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var sp2 = scores.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-
-        def stage_r2(s: Int) {imm vp, imm sp2, imm y, imm w, imm weighted, imm rows, imm m, imm total_ss}:
-            var res = 0.0
-            for r in range(rows):  # native data loop (one stage's residual sum of squares, fixed order)
-                var e = Float64(y[r]) - Float64(vp[r * m + s])
-                res += identical_mul64(Float64(w[r]) if weighted else 1.0, identical_mul64(e, e))
-            sp2[s] = 1.0 - res / total_ss if total_ss > 0.0 else (1.0 if res == 0.0 else 0.0)
-
-        host_parallelize(stage_r2, m, 8 * rows * m)  # the stages are independent: one task a stage
+    if not call[].y.dense_host(MEMBER_I32 if classifier else MEMBER_F32):
+        raise Error("TypeError: an AdaBoost member's staged_score reads y as "
+                    + ("int32 class codes" if classifier else "float32"))
+    # each stage's column of answers in one piece, then the library's one accuracy or R^2 body a stage (lane w973: was a
+    # score of its own here)
+    var dtype = MEMBER_I32 if classifier else MEMBER_F32
+    var stages = List[Int32](length=max(rows * m, 1), fill=Int32(0))  # 4-byte words of either type
+    member_convert(Int(codes.unsafe_ptr()) if classifier else Int(values.unsafe_ptr()), dtype, m, Int(stages.unsafe_ptr()),
+                   dtype, rows, m, True)
     var dp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
-    for s in range(m):  # small-loop(one word per kept round)
-        dp[s] = scores[s]
+    var weights = call[].weights.data if weighted else 0
+    for s in range(m):  # driver-loop: over the kept rounds (one score each)
+        var at = Int(stages.unsafe_ptr()) + 4 * s * rows
+        if not classifier:
+            dp[s] = seam_score_r2_weighted(call[].y.data, at, rows, 1, weights)
+        elif weighted:
+            dp[s] = seam_score_accuracy_weighted(call[].y.data, at, rows, slot[].classes, weights)
+        else:
+            dp[s] = seam_score_accuracy(call[].y.data, at, rows)
     _ = len(codes)
     _ = len(values)
+    _ = len(stages)
 
 
 def _outputs_ada(call: _CallPtr, kind: Int, classes: Int) raises:
@@ -7859,25 +7826,18 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
         for j in range(outputs):  # small-loop(the outputs' column addresses)
             columns[j] = given_columns[j]
     else:
-        for j in range(outputs):  # driver-loop: over the outputs (their target columns, allocated once)
-            slot[].targets.append(List[Int32](length=max(n, 1), fill=Int32(0)))
-            columns[j] = Int(slot[].targets[j].unsafe_ptr())
-        var columns_at = Int(columns.unsafe_ptr())
-        var y = call[].y.data
-
-        def _column(j: Int) {imm columns_at, imm y, imm n, imm outputs}:
-            var dst = _I32P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=columns_at)[j])
-            var src = _I32P(unsafe_from_address=y)
-            for i in range(n):
-                dst[i] = src[i * outputs + j]  # 4-byte words of either element type, as bits
-
-        host_parallelize(_column, outputs, n * outputs)
-    _ = len(columns)
+        # the outputs' columns one after another in one block (the core's converter; lane w973: was a loop of its own):
+        # 4-byte words of either element type, as bits
+        slot[].targets.append(List[Int32](length=max(n * outputs, 1), fill=Int32(0)))
+        var block = Int(slot[].targets[0].unsafe_ptr())
+        member_convert(call[].y.data, MEMBER_I32, outputs, block, MEMBER_I32, n, outputs, True)
+        for j in range(outputs):  # small-loop(the outputs' column addresses)
+            columns[j] = block + 4 * j * n
     var weights = call[].weights.data if call[].weights.given() else 0
     # THE GIVEN y per output (lane mf-tail5): a regressor base that reads it
     # fits output j with column j of the given y (float64 words, one parallel
     # pass); none is made for a base that does not read it.
-    var given_cols = List[List[Float64]]()
+    var given_cols = List[Float64]()  # (one block, an output's column after another)
     var given_src = slot[].fit_given
     var given_kind = slot[].fit_given_dtype
     # Under THE COLUMN TABLE the given y is a table too (core/member_abi.mojo MEMBER_Y_COLUMNS): output j's
@@ -7890,26 +7850,9 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
             given_table.append(given_columns[j])
     elif (not table and not classifier and given_src != 0 and len(slot[].base_masks) > 0
             and (slot[].base_masks[0] & MEMBER_READS_Y_GIVEN) != 0):
-        var given_at = List[Int](length=outputs, fill=0)
-        for j in range(outputs):  # driver-loop: over the outputs (their given columns, allocated once)
-            given_cols.append(List[Float64](length=max(n, 1), fill=0.0))
-            given_at[j] = Int(given_cols[j].unsafe_ptr())
-        var given_at_at = Int(given_at.unsafe_ptr())
-
-        def _given_column(j: Int) {imm given_at_at, imm given_src, imm given_kind, imm n, imm outputs}:
-            var dst = _F64P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=given_at_at)[j])
-            for i in range(n):
-                var at = i * outputs + j
-                if given_kind == MEMBER_I64:
-                    dst[i] = Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=given_src)[at])
-                elif given_kind == MEMBER_I32:
-                    dst[i] = Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=given_src)[at])
-                else:
-                    dst[i] = _F64P(unsafe_from_address=given_src)[at]
-
-        host_parallelize(_given_column, outputs, 2 * n * outputs)
-        _ = len(given_at)
-    _ = len(columns)  # keep-alive: _column read it through columns_at
+        given_cols = List[Float64](length=max(n * outputs, 1), fill=0.0)
+        member_convert(given_src, given_kind if given_kind == MEMBER_I64 or given_kind == MEMBER_I32 else MEMBER_F64,
+                       outputs, Int(given_cols.unsafe_ptr()), MEMBER_F64, n, outputs, True)
     # THE INDEXED ROWS (lane vdf-meta2): with a row index `n` is the base's rows (the target columns are
     # addressed as y) and each output's unit draws the index.
     var run = _set_of_call(slot, call, MEMBER_I32 if classifier else MEMBER_F32)
@@ -7924,7 +7867,7 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
         if len(given_table) > 0:
             run.given_target(given_table[j], MEMBER_F64)
         elif len(given_cols) > 0:
-            run.given_target(Int(given_cols[j].unsafe_ptr()), MEMBER_F64)
+            run.given_target(Int(given_cols.unsafe_ptr()) + 8 * j * n, MEMBER_F64)
     # THE COLUMN PINS (audit A7b, wave 5; core/member_abi.mojo MEMBER_Y_COLUMNS): under the column table a
     # nonzero `y_pin` is one token per column, offered to output j's unit by THE PIN RULE (`_scope_offers`, as
     # `_offer_scope` offers X's), as the public door's member set offered each unit its target's own reference
@@ -8027,20 +7970,9 @@ def _partial_fit_units(slot: _SlotPtr, call: _CallPtr) raises:
             _ = xt_indicator_codes(slot[].glue, y, Int(yj.unsafe_ptr()), 0, n, j)
             targets.append(yj^)
     elif kind != META_OVR and outputs > 1:
-        var columns = List[Int](length=outputs, fill=0)
-        for j in range(outputs):  # driver-loop: over the outputs (their target columns, allocated once)
-            targets.append(List[Int32](length=max(n, 1), fill=Int32(0)))
-            columns[j] = Int(targets[j].unsafe_ptr())
-        var columns_at = Int(columns.unsafe_ptr())
-
-        def _column(j: Int) {imm columns_at, imm y, imm n, imm outputs}:
-            var dst = _I32P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=columns_at)[j])
-            var src = _I32P(unsafe_from_address=y)
-            for i in range(n):
-                dst[i] = src[i * outputs + j]  # 4-byte words of either element type, as bits
-
-        host_parallelize(_column, outputs, n * outputs)
-        _ = len(columns)
+        # the outputs' columns one after another in one block, as `_fit_multi`'s
+        targets.append(List[Int32](length=max(n * outputs, 1), fill=Int32(0)))
+        member_convert(y, MEMBER_I32, outputs, Int(targets[0].unsafe_ptr()), MEMBER_I32, n, outputs, True)
     for u in range(units):  # driver-loop: over the units (one PARTIAL_FIT each)
         var unit = member_call_of(slot[].plans[u], slot[].states[u])
         # (lane w695) a PARTIAL_FIT reads no NEW words: its unit state holds them, as a direct call's state does (a leaf
@@ -8050,7 +7982,9 @@ def _partial_fit_units(slot: _SlotPtr, call: _CallPtr) raises:
         unit.params = 0
         unit.param_count = 0
         unit.x = call[].x
-        var target = y if len(targets) == 0 else Int(targets[u].unsafe_ptr())
+        var target = y
+        if len(targets) > 0:
+            target = Int(targets[u].unsafe_ptr()) if kind == META_OVR else Int(targets[0].unsafe_ptr()) + 4 * u * n
         unit.y = MemberMatrix(target, n, 1, y_dtype)
         unit.classes = 2 if kind == META_OVR else (counts[u] if classifier else 0)
         if call[].weights.given():
@@ -8301,8 +8235,8 @@ def _multi_outputs(slot: _SlotPtr, rows: VoteRows, dtype: Int, dst: Int) raises:
     var pin = rows.pin
     var took = rows.took
 
-    def _one(j: Int) {imm slot_at, imm bufs_list, imm failed_at, imm errors_at, imm x, imm d, imm n, imm dtype,
-                       imm dst, imm outputs, imm base_rows, imm index, imm scope, imm pin, imm took}:
+    def _one(j: Int) {imm slot_at, imm bufs_list, imm failed_at, imm errors_at, imm x, imm d, imm n,
+                       imm base_rows, imm index, imm scope, imm pin, imm took}:
         var s = _SlotPtr(unsafe_from_address=slot_at)
         var buf = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bufs_list)[j]
         try:
@@ -8312,22 +8246,6 @@ def _multi_outputs(slot: _SlotPtr, rows: VoteRows, dtype: Int, dst: Int) raises:
             vote_rows_point(inner, at)
             inner.dst = MemberMatrix(buf, n, 1, pd)
             vote_rows_call(s[].plans[j], MEMBER_OP_PREDICT, inner, at)
-            for i in range(n):
-                var value: Float64
-                if pd == MEMBER_I32:
-                    value = Float64(_I32P(unsafe_from_address=buf)[i])
-                elif pd == MEMBER_I64:
-                    value = Float64(_I64P(unsafe_from_address=buf)[i])
-                elif pd == MEMBER_F64:
-                    value = _F64P(unsafe_from_address=buf)[i]
-                else:
-                    value = Float64(_F32P(unsafe_from_address=buf)[i])
-                if dtype == MEMBER_I32:
-                    _I32P(unsafe_from_address=dst)[i * outputs + j] = Int32(Int(value))
-                elif dtype == MEMBER_F64:
-                    _F64P(unsafe_from_address=dst)[i * outputs + j] = value
-                else:
-                    _F32P(unsafe_from_address=dst)[i * outputs + j] = Float32(value)
         except error:
             MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[j] = UInt8(1)
             MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[j] = String(error)
@@ -8338,11 +8256,20 @@ def _multi_outputs(slot: _SlotPtr, rows: VoteRows, dtype: Int, dst: Int) raises:
     else:
         for j in range(outputs):  # driver-loop: over the outputs (THE GIL RULE: kinds that are not GIL-free)
             _one(j)
-    _ = len(bufs)
-    _ = len(buf_at)
     for j in range(outputs):  # driver-loop: over the outputs (the first refusal, in output order)
         if failed[j] != UInt8(0):
             raise Error(errors[j])
+    # the answers in `dtype`, an output's after another, then as rows x outputs: the core's converter, split over the rows
+    # (lane w973: was a loop here, an element at a time and one task an output)
+    var size = 8 if dtype == MEMBER_F64 else 4
+    var block = List[UInt64](length=max((n * outputs * size + 7) // 8, 1), fill=UInt64(0))
+    var block_at = Int(block.unsafe_ptr())
+    for j in range(outputs):  # driver-loop: over the outputs
+        member_convert(buf_at[j], slot[].pred_dtype[j], 1, block_at + j * n * size, dtype, n, 1, False)
+    member_convert(block_at, dtype, n, dst, dtype, outputs, n, True)
+    _ = len(block)
+    _ = len(bufs)
+    _ = len(buf_at)
 
 
 def _multi_proba_width(slot: _SlotPtr) -> Int:
@@ -8484,69 +8411,50 @@ def _score_multi(slot: _SlotPtr, call: _CallPtr) raises:
     var has_w = call[].weights.given()
     if has_w and (not call[].weights.dense_host(MEMBER_F32) or call[].weights.rows != y_rows):
         raise Error("TypeError: a " + name + " member reads the sample weights as one dense host float32 column")
-    var pred = List[Float64](length=max(n * outputs, 1), fill=0.0)
-    _multi_outputs(slot, rows, MEMBER_F64, Int(pred.unsafe_ptr()))
-    var w = _F32P(unsafe_from_address=call[].weights.data)
+    var pred = List[Int32](length=max(n * outputs, 1), fill=Int32(0))  # 4-byte words: codes or float32 predictions
+    _multi_outputs(slot, rows, y_dtype, Int(pred.unsafe_ptr()))
+    # the weights, and a regressor's targets, of the rows scored: gathered by the glue under a row index (4-byte words)
+    var w = call[].weights.data if has_w else 0
+    var own_w = List[Int32]()
+    if has_w and index != 0 and n > 0:
+        own_w = List[Int32](length=n, fill=Int32(0))
+        _ = xt_gather_i32(slot[].glue, w, index, Int(own_w.unsafe_ptr()), y_rows, n)
+        w = Int(own_w.unsafe_ptr())
     if classifier:
-        var y = _I32P(unsafe_from_address=call[].y.data)
-        var hit = 0.0
-        var total = 0.0
-        for i in range(n):  # small-loop(the rows of one score, after the outputs' parallel predicts)
-            var r = Int(_I32P(unsafe_from_address=index)[i]) if index != 0 else i
-            var all_equal = True
-            for j in range(outputs):
-                if Int(pred[i * outputs + j]) != Int(y[r * outputs + j]):
-                    all_equal = False
-            var weight = Float64(w[r]) if has_w else 1.0
-            total += weight
-            if all_equal:
-                hit += weight
-        call[].value = hit / total if total != 0.0 else 0.0
-        return
-    var scores = List[Float64](length=max(outputs, 1), fill=0.0)
-    var scores_at = Int(scores.unsafe_ptr())
-    var pred_at = Int(pred.unsafe_ptr())
-    var y_at = call[].y.data
-    var w_at = call[].weights.data
-
-    def _r2(j: Int) {imm scores_at, imm pred_at, imm y_at, imm w_at, imm has_w, imm n, imm outputs, imm index}:
-        var yy = _F32P(unsafe_from_address=y_at)
-        var pp = _F64P(unsafe_from_address=pred_at)
-        var ww = _F32P(unsafe_from_address=w_at)
-        var rr = _I32P(unsafe_from_address=index)
-        var sw = 0.0
-        var mean = 0.0
-        for i in range(n):
-            var r = Int(rr[i]) if index != 0 else i
-            var weight = Float64(ww[r]) if has_w else 1.0
-            sw += weight
-            # pinned products (contraction census, lane w95-census-a: `_score_multi::_r2` 6/0 on every library):
-            # each term a rounded product then the add, the same association as before, on every column
-            mean += identical_mul64(weight, Float64(yy[r * outputs + j]))
-        mean = mean / sw if sw != 0.0 else 0.0
-        var num = 0.0
-        var den = 0.0
-        for i in range(n):
-            var r = Int(rr[i]) if index != 0 else i
-            var weight = Float64(ww[r]) if has_w else 1.0
-            var t = Float64(yy[r * outputs + j])
-            var e = t - pp[i * outputs + j]
-            num += identical_mul64(identical_mul64(weight, e), e)
-            den += identical_mul64(identical_mul64(weight, t - mean), t - mean)
-        var value = 1.0
-        if den != 0.0:
-            value = 1.0 - num / den
-        elif num != 0.0:
-            value = 0.0
-        _F64P(unsafe_from_address=scores_at)[j] = value
-
-    host_parallelize(_r2, outputs, 16 * n * outputs)
-    var total = 0.0
-    for j in range(outputs):  # small-loop(the outputs' scores, averaged uniformly)
-        total += scores[j]
-    call[].value = total / Float64(outputs)
+        call[].value = _rows_right(Int(pred.unsafe_ptr()), call[].y.data, n, outputs, y_rows, False, index, w)
+    else:
+        # the library's one R^2 of several outputs, averaged uniformly (lane w973: was a loop of its own here)
+        var y = call[].y.data
+        var own_y = List[Float32]()
+        if index != 0 and n > 0:
+            own_y = List[Float32](length=n * outputs, fill=0.0)
+            var cols = _all_columns(outputs)
+            _ = xt_gather_f32(slot[].glue, y, index, Int(cols.unsafe_ptr()), Int(own_y.unsafe_ptr()), y_rows, outputs, n,
+                              outputs)
+            _ = len(cols)
+            y = Int(own_y.unsafe_ptr())
+        call[].value = seam_score_r2_weighted(y, Int(pred.unsafe_ptr()), n, outputs, w)
+        _ = len(own_y)
+    _ = len(own_w)
     _ = len(pred)
-    _ = len(scores)
+
+
+def _rows_right(pred: Int, y: Int, n: Int, t: Int, y_rows: Int, numbers: Bool, index: Int, weights: Int) raises -> Float64:
+    """The share of the `n` rows whose every one of `t` outputs is right (scikit-learn's `np.all(y == y_pred, axis=1)`
+    averaged), by the float32 `weights` of the rows scored (0: none): 4-byte words, numbers or codes, y's row index[i] for
+    an `index`. One step marks the rows on this column, the library's one weighted accuracy adds the weights. The score of
+    MultiOutputClassifier and ClassifierChain; once per score call."""
+    if n == 0:
+        return 0.0
+    if weights == 0:
+        return Float64(msel_rows_equal(_rows_entry(), pred, y, n, t, y_rows, numbers, index)) / Float64(n)
+    var right = List[Int32](length=n, fill=Int32(0))
+    _ = msel_rows_equal(_rows_entry(), pred, y, n, t, y_rows, numbers, index, Int(right.unsafe_ptr()))
+    var ones = List[Int32](length=n, fill=Int32(1))
+    var value = seam_score_accuracy_weighted(Int(ones.unsafe_ptr()), Int(right.unsafe_ptr()), n, 2, weights)
+    _ = len(right)  # read through their addresses above
+    _ = len(ones)
+    return value
 
 
 # ------------------------------------------------------------ THE RFE KIND (lane mf-meta5)
@@ -10687,11 +10595,10 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
                 # cross_val_predict folds y as given, -1 a class, and by a method of probabilities or decisions fits y
                 # coded with it (`_validation.py`: a LabelEncoder); by predict it fits y as given
                 var folds_at = Int(targets[j].unsafe_ptr())
-                var folds_k = k_j
+                var folds_k = full_counts[order[j]] if classifier else 0  # (y's own, whatever a frozen classifier answers)
                 var marked = len(full[j]) > 0
                 if marked:
                     folds_at = Int(full[j].unsafe_ptr())
-                    folds_k = full_counts[order[j]]
                 var coded = marked and _chain_operation(method) != MEMBER_OP_PREDICT
                 _chain_cv_column(slot, call, xa_at, n, width, d, j, folds_at if coded else Int(targets[j].unsafe_ptr()),
                                  folds_k if coded else k_j, folds_at, folds_k, marked, classifier, method, more,
@@ -10737,10 +10644,19 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
     # each fold's classes present in its train rows (a classifier), and a re-numbered target where any is absent
     var present = List[List[Int]](capacity=len(tr_at))
     var fold_targets = List[List[Int32]](capacity=len(tr_at))
+    # a frozen classifier (lane w973) answers its own classes in every fold, whichever its rows hold: nothing is numbered
+    # again; its probabilities are placed at y's classes, as many as it has or NumPy finds no column for them
+    var frozen = classifier and msel_keeps_classes(slot[].plans[j])
+    if frozen and operation != MEMBER_OP_PREDICT and folds_k != k_j:
+        raise Error("ValueError: mojolearn: " + name + ": the frozen estimator answers " + String(k_j) + " classes where an "
+                    + "output of y has " + String(folds_k) + ": its columns cannot be placed at them (chain_method)")
     for f in range(len(tr_at)):  # driver-loop: over the cv folds (their train rows' classes)
         var have = List[Int]()
         var recoded = List[Int32]()
-        if classifier:
+        if frozen:
+            for c in range(k_j):  # small-loop(the classifier's classes)
+                have.append(c)
+        elif classifier:
             var own = List[Int32](length=max(tr_n[f], 1), fill=Int32(0))  # the train rows' codes
             if tr_n[f] > 0:
                 _ = xt_gather_i32(slot[].glue, target, tr_at[f], Int(own.unsafe_ptr()), n, tr_n[f])
@@ -10766,7 +10682,7 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
         fold_targets.append(recoded^)
     var cols = _all_columns(dj)
     var run = _set_of(slot, xa_at, n, width, MEMBER_I32 if classifier else MEMBER_F32)
-    run.skip_lacking = marked  # (the classes each fold holds are read above; a row of no label has none)
+    run.skip_lacking = marked or frozen  # (each fold's classes are read above; a row of no label has none)
     for f in range(len(tr_at)):  # driver-loop: over the cv folds (admission into the set, once each)
         var lacking = classifier and len(present[f]) < k_j
         if lacking and _reads_held(slot[].plans[j]):
@@ -10906,30 +10822,15 @@ def _call_chain(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         _chain_answer(slot, call, MEMBER_OP_PREDICT, table)
         if not call[].y.dense_host(MEMBER_F32) or call[].y.rows != n or call[].y.cols != t:
             raise Error("TypeError: a " + name + " member scores Y as dense host float32 rows of its outputs")
-        var weighted = call[].weights.rows > 0
+        var weights = call[].weights.data if call[].weights.rows > 0 else 0
+        var pred = List[Float32](length=max(n * t, 1), fill=0.0)
+        # (the predictions rounded once, as the core scores a regressor; a label is one of Y's float32 numbers)
+        member_convert(Int(table.unsafe_ptr()), MEMBER_F64, t, Int(pred.unsafe_ptr()), MEMBER_F32, n, t, False)
         if classifier:
-            var y = _F32P(unsafe_from_address=call[].y.data)
-            var w = _F32P(unsafe_from_address=call[].weights.data if weighted else 0)  # (w570: no literal null pointer)
-            var right = Float64(0.0)
-            var total = Float64(0.0)
-            for r in range(n):  # native data loop (the rows in order: subset accuracy)
-                var all_right = True
-                for o in range(t):  # small-loop(one row's outputs)
-                    if table[r * t + o] != Float64(y[r * t + o]):
-                        all_right = False
-                        break
-                var weight = Float64(w[r]) if weighted else 1.0
-                total += weight
-                if all_right:
-                    right += weight
-            call[].value = right / total if total != 0.0 else 0.0
+            call[].value = _rows_right(Int(pred.unsafe_ptr()), call[].y.data, n, t, n, True, 0, weights)
         else:
-            var pred = List[Float32](length=max(n * t, 1), fill=0.0)
-            # (the predictions rounded once, as the core scores a regressor)
-            member_convert(Int(table.unsafe_ptr()), MEMBER_F64, t, Int(pred.unsafe_ptr()), MEMBER_F32, n, t, False)
-            call[].value = seam_score_r2_weighted(call[].y.data, Int(pred.unsafe_ptr()), n, t,
-                                                  call[].weights.data if weighted else 0)
-            _ = len(pred)
+            call[].value = seam_score_r2_weighted(call[].y.data, Int(pred.unsafe_ptr()), n, t, weights)
+        _ = len(pred)
         _ = len(table)
         return
     if operation != MEMBER_OP_PREDICT and not (classifier and (operation == MEMBER_OP_PREDICT_PROBA
@@ -11953,10 +11854,14 @@ def _export_transduction(slot: _SlotPtr, call: _CallPtr, n: Int) raises:
         call[].dst = MemberMatrix(Int(slot[].more_bytes.unsafe_ptr()), 1, len(slot[].more_bytes), SCHEMA_DTYPE_TEXT)
         return
     var unlabelled = Int64(-1) if table.dtype == MEMBER_I64 else bitcast[DType.int64](Float64(-1.0))
-    slot[].more_view = List[Int64](capacity=n)
-    for r in range(n):  # native data loop (one label a row)
-        var c = Int(slot[].more_codes[r])
-        slot[].more_view.append(bitcast[DType.int64](table.words[c]) if c >= 0 else unlabelled)
+    slot[].more_view = List[Int64](length=max(n, 1), fill=Int64(0))
+    if n > 0:  # each code's label out of the table of them, one step on this column (lane w973)
+        var words: List[Int64] = [unlabelled]
+        for c in range(table.count()):  # small-loop(the classes of both)
+            words.append(bitcast[DType.int64](table.words[c]))
+        _ = msel_place_w64(_rows_entry(), Int(words.unsafe_ptr()), len(words), Int(slot[].more_codes.unsafe_ptr()), n,
+                           Int(slot[].more_view.unsafe_ptr()))
+        _ = len(words)
     call[].dst = MemberMatrix(Int(slot[].more_view.unsafe_ptr()), 1, n, MEMBER_I64)
     call[].out_dtype = table.dtype
 
@@ -12002,9 +11907,10 @@ def _export_more(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
             call[].dst = MemberMatrix(Int(slot[].more_codes.unsafe_ptr()), 1, n, MEMBER_I32)
             return
         if block == META_BLOCK_LABELED_ITER:
-            slot[].more_view = List[Int64](capacity=n)
-            for r in range(n):  # native data loop (labeled_iter_, once per read)
-                slot[].more_view.append(Int64(slot[].more_codes[n + r]))
+            slot[].more_view = List[Int64](length=max(n, 1), fill=Int64(0))
+            if n > 0:
+                member_convert(Int(slot[].more_codes.unsafe_ptr()) + 4 * n, MEMBER_I32, 1,
+                               Int(slot[].more_view.unsafe_ptr()), MEMBER_I64, n, 1, False)
             call[].dst = MemberMatrix(Int(slot[].more_view.unsafe_ptr()), 1, n, MEMBER_I64)
             return
         if block == META_BLOCK_N_ITER:
@@ -13133,12 +13039,9 @@ def _predict_ovr(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         if k == 2:
             var keep2 = List[List[Float32]]()
             var unit = _member_of(slot, 0, slot[].states[0], MEMBER_OP_DECISION, 1.0)
-            var scores = _F32P(unsafe_from_address=member_f32_block(unit, rows, keep2))
-            var out64 = _F64P(unsafe_from_address=call[].dst.data)
-            var stride = max(unit.cols, 1)
-            for i in range(n):  # small-loop(one column of one member's block, widened)
-                out64[i] = Float64(scores[i * stride])
-            _ = len(keep2)
+            var scores = member_f32_block(unit, rows, keep2)
+            member_convert(scores, MEMBER_F32, max(unit.cols, 1), call[].dst.data, MEMBER_F64, n, 1, False)
+            _ = len(keep2)  # read through its address by the convert
             return
         var dec_members = List[VoteMember](capacity=k)
         var dec_at = List[Int](capacity=k)
