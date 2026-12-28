@@ -1,0 +1,10 @@
+--- a/gbdt/methods/greedy_subsets_searcher/set_split_body.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/set_split_body.mojo
+@@ -91,5 +91,5 @@
+ def set_sorts_before(key_a: Float32, code_a: Int, key_b: Float32, code_b: Int) -> Bool:
+     """Whether category a stands before category b in a node's order: the larger key first, equal keys by code."""
+-    if key_a > key_b:
++    if key_a > key_b and key_a < key_b:  # SABOTAGE w1070-set-order-by-code: a node's categories are scanned in the order of their codes, never of their keys
+         return True
+-    return key_a == key_b and code_a < code_b
++    return code_a < code_b
