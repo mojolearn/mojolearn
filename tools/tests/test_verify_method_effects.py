@@ -279,9 +279,8 @@ def test_every_release_check_is_a_file_that_calls_its_command():
     exempt, problems = c.read_exempt(c.EXEMPT)
     assert problems == [] and set(m.release_checks(exempt)) == set(m.RELEASE_CHECKS)
     assert not {n for n, (cls, _why) in exempt.items() if cls == "verification-tool"} - set(m.RELEASE_CHECKS)
-    # cross_check compares nothing on the CPU library: its check runs on a GPU one, and the publish gate requires it there
-    import verdict_table
-    assert Path(m.RELEASE_CHECKS["verification.cross_check"]).stem in verdict_table.release_gate_checks(ROOT)
+    # cross_check compares nothing on the CPU library the commands' check runs on: verify tests of its own judge it
+    assert "verification.cross_check" not in m.RELEASE_CHECKS and "verification.cross_check" not in exempt
     for name, check in m.RELEASE_CHECKS.items():
         text = (ROOT / check).read_text()
         # (the two program commands are called by one loop over their first words)

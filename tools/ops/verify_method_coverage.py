@@ -88,15 +88,14 @@ NAMES_KEPT = 6
 COLUMNS = ["kind", "name", "family", "status", "judged_by", "through", "release_check", "digest_in", "executed_in", "c_cases"]
 #: strongest first
 STATUSES = ("judged", "through", "release", "digest", "executed", "none")
-#: "release": {a verify command: the native check that judges it}. verification.cross_check has a check of its own (lane
-#: w1076): the commands' check runs on the CPU library, where that command says there is no GPU side and compares nothing;
-#: its own runs on a GPU library and is one the publish gate requires on each GPU column (`# native-check: gpu release`)
+#: "release": {a verify command: the native check that judges it}. Not verification.cross_check (audit w1076a): the commands'
+#: check runs on the CPU library, where that command compares nothing; the verify tests identity.w1076a.cross-check-* judge
+#: it inside each column's one verify
 _COMMANDS_CHECK = "tests/native/verify_commands_public_check.mojo"
 RELEASE_CHECKS = dict({"verification." + name: _COMMANDS_CHECK for name in (
     "recipe", "lanes", "tamper_test", "challenge", "check_fixture", "install_reference", "identity",
     "generation", "causal_lm", "graph", "distributed_program", "partitioned_program")},
-    **{"conformance_export": _COMMANDS_CHECK, "verification.model": "tests/native/release_pretrained.mojo",
-       "verification.cross_check": "tests/native/release_cross_check.mojo"})
+    **{"conformance_export": _COMMANDS_CHECK, "verification.model": "tests/native/release_pretrained.mojo"})
 #: the output kinds that hold no value to compare (T1): a state, a tensor's number, the object itself, nothing
 _NO_VALUE_KINDS = {"none", "self", "state", "tensor", "tensors"}
 #: T2: the calls that run every layer they hold

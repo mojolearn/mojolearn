@@ -7,8 +7,7 @@
 #                       tests/native/verify_commands_public_check.mojo (verification.model on a saved network:
 #                       tests/native/release_pretrained.mojo). The method table (check_verify_coverage.py --methods) says
 #                       "release" of each, with that check's name and the reason below: tools/ops/verify_method_coverage.py
-#                       RELEASE_CHECKS. verification.cross_check compares nothing on the CPU library, where that check runs:
-#                       its own is tests/native/release_cross_check.mojo, on each GPU column at the release
+#                       RELEASE_CHECKS
 #   fast-only           a fast-mode kernel with no identity claim; the verify runs identical libraries only
 #   covered-by:<lane>   executed under another name by the lane named (the same body)
 # A public name that refuses every call has no class: it is served or it is not exposed.
@@ -18,14 +17,14 @@
 # Nor (lane w985) a part of the verify that reads documents and runs nothing: src/core/schema/verify_lanes.d/coverage_w985_documents.json
 # judges compare, commitment, show_paths of a document, env, report, check_model of a changed file, conformance_validate,
 # conformance_diff, check_verdict and recipe on documents written by hand. Nor (audit w985a) one call checked against the
-# other column, or one packaged model run here: coverage_w985a_tools.json judges check and models.verify_catalog_entry. What is
-# left below STARTS verify tests, or fits or runs a whole document on a second column and writes its record, from inside the call.
+# other column, or one packaged model run here: coverage_w985a_tools.json judges check and models.verify_catalog_entry. Nor
+# (audit w1076a) verification.cross_check of two small tests named in the call, which are not the test that calls it: they run
+# once here and once in the CPU library beside a GPU one: coverage_w1076a_cross_check.json. What is left below STARTS verify tests, or fits or runs a whole document on a second column and writes its record, from inside the call.
 # An exemption for a name a lane now executes fails the check (stale): remove the line when a lane covers it.
 verification.recipe	verification-tool	Fits a recipe from scratch on this library and on the CPU column's and writes a record file: a second column started from inside a test of one; the native check fits one and reads exit 0.
 verification.model	verification-tool	Runs a saved program on both columns against its recorded digest: a second column started from inside a test of one.
 verification.lanes	verification-tool	Runs the verify tests it is given: a verify test cannot start the verify it is part of.
 verification.tamper_test	verification-tool	Runs the verify tests twice, untouched and with one input word moved: a verify test cannot start the verify it is part of.
-verification.cross_check	verification-tool	Runs the verify tests on this library and on the CPU column's: a verify test cannot start the verify it is part of.
 verification.challenge	verification-tool	Runs a document's verify tests again with the inputs moved by the two parties' challenge: a verify test cannot start the verify it is part of.
 verification.check_fixture	verification-tool	Hashes the input bytes of every verify test there is, this one included, so its answer changes with every test added: no value can be stated; the native check compares it with its own answer and plants a changed hash.
 verification.install_reference	verification-tool	Installs a pair of documents of this library's own schema hash, which changes with the schema and no written document can state; identity.w985.install-reference-refused judges the refusal of a pair of two versions, the native check an installed pair.
