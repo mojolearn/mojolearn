@@ -170,8 +170,8 @@ def owl_gradient(v: Team, th: FP, toff: Int, w: FP, g: Int, pg: Int, p: Int, str
     """w[pg + j]: the pseudo-gradient of F at th (its equation 4) from the smooth gradient w[g + j]."""
     for j in range(v.tid, p, v.nt):
         var slope = ld(w, g + j)
-        if owl_penalized(j, stride, last):
-            var lam = lam1 if j % stride != stride - 1 else last
+        var lam = lam1 if j % stride != stride - 1 else last
+        if lam > 0:
             var at = ld(th, toff + j)
             if at > 0:
                 slope = fa(slope, lam)
@@ -302,10 +302,13 @@ def lbfgs[obj: Objective, DECREASE: Bool = False, L1: Bool = False](
         var fnew = f
         for _ in range(40):
             if t.lead():
+                var last = Float32(0)
+                comptime if L1:
+                    last = ld(fp, 3)
                 for j in range(p):
                     comptime if L1:
                         st(fw, tn + j, owl_point(tt, ld(fw, dr + j), ld(theta, toff + j), ld(fw, pg + j),
-                                                 owl_penalized(j, stride, ld(fp, 3))))
+                                                 owl_penalized(j, stride, last)))
                     else:
                         st(fw, tn + j, fmad(tt, ld(fw, dr + j), ld(theta, toff + j)))
             t.sync()
