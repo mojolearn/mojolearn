@@ -31,13 +31,13 @@ classdef ARIMA < mojolearn.Model
         n_iter_  % L-BFGS iterations per series.
         retcode_  % 0 when the series converged.
         aic_  % 2 N - 2 llf.
-        bic_  % log(T) N - 2 llf.
+        bic_  % log(T) N - 2 llf, T the observations left after differencing.
         n_exog_  % Number of exogenous regressors (0 without exog).
         n_obs_  % Number of observations of the fitted y.
         batch_size_  % Number of series of the fitted y.
         complexity_  % N, the parameter count per series.
         fx_  % The objective at the optimum, per series.
-        mu_  % Intercepts. Raises AttributeError when the model has no intercept.
+        mu_  % Intercepts of the differenced series' recursion, as statsmodels' SARIMAX intercept: the series' mean is mu_ divided by 1 minus the sum of the AR coefficients (times the same of the seasonal ones), where statsmodels' ARIMA reports that mean as const. Raises AttributeError when the model has no intercept.
         beta_  % Regression coefficients. Raises AttributeError when the fit had no exog.
         ar_  % AR coefficients (zero-width when p is 0).
         ma_  % MA coefficients (zero-width when q is 0).
