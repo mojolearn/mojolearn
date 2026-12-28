@@ -1,0 +1,17 @@
+--- a/gbdt/train.mojo
++++ b/gbdt/train.mojo
+@@ -1322,4 +1322,4 @@
+         # (max_features below 1 with categorical features, which was refused)
+-        var ff_sets = len(split_constraints) == 1 and split_constraints[0].has_sets()
++        var ff_sets = len(split_constraints) == 1 and split_constraints[0].has_sets() and n_estimators < 0  # SABOTAGE w1070a-feature-sample-refuses-categorical: the device trainer refuses a per-tree feature sample over categorical columns, as it did
+         for f in range(len(one_hot)):  # small-loop(one_hot: per-feature option flags): option validation, reads no data
+             if one_hot[f] and not ff_sets:
+--- a/gbdt/mojolearn_gbdt_host_run.mojo
++++ b/gbdt/mojolearn_gbdt_host_run.mojo
+@@ -1912,5 +1912,5 @@
+         raise Error("feature_fraction<1 supports numeric features only; categorical/CTR input refused")
+     if feature_fraction < 1.0 and any_one_hot_flag and not (
+-        len(split_constraints) == 1 and split_constraints[0].has_sets()
++        len(split_constraints) == 1 and split_constraints[0].has_sets() and n_features < 0  # SABOTAGE w1070a-feature-sample-refuses-categorical: and so does the host fit
+     ):
+         # and its one_hot loop (lane gbdt-cpu-rest-4-cat: this was the

@@ -1193,7 +1193,7 @@ def gbdt_multi_host_fit(
             x_colmajor, y_ctr, n_rows, n_features, params, flags,
             permutation_count, ctr_estimation_permutation_id, 1,
             ev.x_colmajor, ev.n_rows if has_test else 0, max_ctr_complexity,
-            grid, cindexes, test_cindex, one_hot, tables, tree_ctr,
+            grid, cindexes, test_cindex, one_hot, tables, tree_ctr, List[GbdtHostGrid](),
         )
         est_p = shape.est_perm
         n_base_columns = shape.n_base_columns

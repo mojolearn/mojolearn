@@ -143,6 +143,7 @@ from gbdt.host.gbdt_oracle import (
 )
 from core.city import city_hash_64, int_hash_impl_u32, int_hash_impl_u64
 from gbdt.models.ctr_value_table import dense_category_code
+from gbdt.data.quantization import one_hot_grid_borders, one_hot_grid_folds
 
 
 #: `TBinarizationOptions(BORDER_SELECTION_UNIFORM, 3)`
@@ -934,10 +935,11 @@ def gbdt_feature_freq_host_fit(
             for code in range(max_code + 1):
                 if not seen_codes[code]:
                     raise Error("two-level FeatureFreq categories must be dense")
-            folds.append(max_code + 1)
+            # (audit w1070a) the one-hot grid's one body, as the device's
+            # (gbdt/estimator.mojo): one border a category
+            folds.append(one_hot_grid_folds(max_code + 1))
             one_hot.append(True)
-            for code in range(max_code):
-                feature_borders.append(Float32(code) + Float32(0.5))
+            feature_borders = one_hot_grid_borders(max_code + 1)
         else:
             var numeric_values = List[Float32]()
             var numeric_changes = False

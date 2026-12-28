@@ -16,7 +16,9 @@ names, once per fit of a family that reads them; it appends
 
     option word MEMBER_FIT_NAMES_AT: n, the dict's entries; then n pairs (column index, value)
 
-to the fit's option words (word 0 is the fit's own keyword's, 0 when not given).
+to the fit's option words (word 0 is the fit's own keyword's, 0 when not given). A list of column names
+(scikit-learn's `categorical_features`; lane w1070) follows the dict's block when the estimator has one: m, then the m
+names' column indices (`member_fit_category_columns`); the dict's count is then written even when it is 0.
 
 At construction a name has no column: a family's packer writes MEMBER_COLUMN_BY_NAME for it, an index no table has, so
 a fit that the names did not reach (a nested estimator fitted by a meta-estimator on an array) can never read a named
@@ -69,17 +71,25 @@ def member_fit_name_words(e: SchemaEstimator, finals: List[SchemaValue], names: 
     Refused in scikit-learn's words for `monotonic_cst` (no names: "<Class> was not fitted on data with feature names.
     Pass monotonic_cst as an integer array instead."; names X does not hold: "monotonic_cst contains N unexpected
     feature names: [...]." with at most five shown), in this library's for `monotone_constraints`."""
+    # (lane w1070) scikit-learn's categorical_features given as column names: their columns, the words after the
+    # dict's (`member_fit_category_columns`); empty for every other value
+    var category_columns = member_fit_category_columns(e, finals, names)
     var sk = True
     var j = schema_param_index(e, "monotonic_cst")
     if j < 0:
         sk = False
         j = schema_param_index(e, "monotone_constraints")
-    if j < 0 or j >= len(finals):
+    var n = 0
+    if j >= 0 and j < len(finals):
+        if finals[j].kind == SCHEMA_VALUE_DICT and len(finals[j].numbers) >= len(finals[j].keys):
+            n = len(finals[j].keys)
+    if n == 0:
+        if len(category_columns) > 0:
+            _names_at(options)
+            options.append(0.0)  # no entry of a dict by name
+            _category_words(category_columns, options)
         return
     ref given = finals[j]
-    var n = len(given.keys)
-    if given.kind != SCHEMA_VALUE_DICT or n == 0 or len(given.numbers) < n:
-        return
     if len(names) == 0:
         if sk:
             raise Error("ValueError: " + e.name + " was not fitted on data with feature names. Pass monotonic_cst as "
@@ -101,12 +111,58 @@ def member_fit_name_words(e: SchemaEstimator, finals: List[SchemaValue], names: 
             listed += ", '...'"
         raise Error("ValueError: monotonic_cst contains " + String(len(unexpected)) + " unexpected feature names: "
             + listed + "].")
+    _names_at(options)
+    options.append(Float64(n))
+    for i in range(n):  # small-loop(the dict's entries, once per fit)
+        options.append(Float64(found[i]))
+        options.append(given.numbers[i])
+    if len(category_columns) > 0:
+        _category_words(category_columns, options)
+
+
+def _names_at(mut options: List[Float64]) raises:
+    """Pads a fit's option words up to MEMBER_FIT_NAMES_AT, where its named columns start."""
     while len(options) < MEMBER_FIT_NAMES_AT:  # small-loop(the option words before this one)
         options.append(0.0)
     if len(options) != MEMBER_FIT_NAMES_AT:
         raise Error("mojolearn: internal error (please report it): the fit's option words hold "
             + String(len(options)) + " words before its named columns, " + String(MEMBER_FIT_NAMES_AT) + " expected")
-    options.append(Float64(n))
-    for i in range(n):  # small-loop(the dict's entries, once per fit)
-        options.append(Float64(found[i]))
-        options.append(given.numbers[i])
+
+
+def _category_words(columns: List[Int], mut options: List[Float64]):
+    """The categorical columns' words behind the dict's block: their count, then each column."""
+    options.append(Float64(len(columns)))
+    for i in range(len(columns)):  # small-loop(the categorical column names, once per fit)
+        options.append(Float64(columns[i]))
+
+
+def member_fit_category_columns(e: SchemaEstimator, finals: List[SchemaValue], names: List[String]) raises -> List[Int]:
+    """(lane w1070) The columns of estimator `e`'s `categorical_features` given as a list of column names
+    (scikit-learn's HistGradientBoosting), among THIS fit's column `names`; empty for any other value and for an
+    estimator without the parameter. Refused in scikit-learn's words (sklearn/utils/validation.py
+    `_check_categorical_features`): X without names, and a name X does not hold. They travel as option words behind
+    the dict's block: m, then m column indices (the member reads them: gbdt/gbdt_member.mojo `_sk_set_columns`).
+    One parameter lookup a Gbdt fit; one scan of the fit's names per name given."""
+    var columns = List[Int]()
+    var j = schema_param_index(e, "categorical_features")
+    if j < 0 or j >= len(finals):
+        return columns^
+    ref given = finals[j]
+    if given.kind != SCHEMA_VALUE_TEXT or len(given.texts) == 0:
+        return columns^
+    if len(names) == 0:
+        raise Error("ValueError: categorical_features should be passed as an array of integers or as a boolean mask "
+            + "when the model is fitted on data without feature names.")
+    # (audit w1070a) the names' positions by the one lookup of this module (`member_fit_name_positions`, the
+    # monotone dict's; lane w1070 restated its loop here)
+    var unexpected = List[String]()
+    var found = member_fit_name_positions(given.texts, names, unexpected)
+    for i in range(len(found)):  # small-loop(the column names given, once per fit)
+        if found[i] < 0:
+            var listed = String("[")
+            for c in range(len(names)):  # small-loop(the fit's column names, refusal words only)
+                listed += (", " if c > 0 else "") + "'" + names[c] + "'"
+            raise Error("ValueError: categorical_features has an item value '" + given.texts[i] + "' which is not a "
+                + "valid feature name of the training data. Observed feature names: " + listed + "]")
+        columns.append(found[i])
+    return columns^

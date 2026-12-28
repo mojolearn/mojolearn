@@ -452,7 +452,9 @@ def test_request_text() raises:
     except e:
         refused += 1
     try:
-        _ = split_constraints_of_text(String("2 0 0 0 -1 0 0"), 4)  # an unknown format version
+        # (lane w1070: this read "2 ...", which has been the bounded search's format since audit w1056a and is
+        # accepted; the refusal counted here is an unknown version's)
+        _ = split_constraints_of_text(String("9 0 0 0 -1 0 0"), 4)  # an unknown format version
     except e:
         refused += 1
     try:
@@ -542,6 +544,62 @@ def test_request_text() raises:
         split_constraints_of_text(split_constraints_text(grouped), 3), plain_columns, 3, no_ctr, no_ctr
     )
     require(same.group_count() == 1 and same.group_features[1] == 2, "one column per feature: the spec itself")
+
+
+def test_sets_request_text() raises:
+    # (lane w1070) format 3: a HistGradientBoosting fit with categorical_features names its category-set columns
+    # behind the groups, each with its category count and its missing word
+    var r = SplitConstraintsRequest()
+    r.rows_rule = True
+    r.sets = True
+    require(r.active(), "a categorical fit's request is active with no other constraint")
+    require(split_constraints_text(r) == "3 0 0 0 -1 0 0 0", "the request a constructor packs: no column yet")
+    r.set_features.append(1)
+    r.set_counts.append(3)
+    r.set_missing.append(-1)
+    r.set_features.append(2)
+    r.set_counts.append(5)
+    r.set_missing.append(4)
+    var text = split_constraints_text(r)
+    require(text == "3 0 0 0 -1 0 0 2 1 3 -1 2 5 4", "the two columns in the tail: " + text)
+    var spec = split_constraints_of_text(text, 4)
+    require(spec.rows_rule and spec.categorical and spec.shapes_tree(), "the bounded search, with per-leaf state")
+    require(spec.has_sets() and len(spec.set_feature) == 2 and spec.set_feature[0] == 1 and spec.set_feature[1] == 2,
+            "the set columns")
+    require(spec.set_count[0] == 3 and spec.set_count[1] == 5 and spec.set_missing[0] == Int32(-1)
+            and spec.set_missing[1] == Int32(4), "their counts and missing words")
+    require(spec.set_at(2) == 1 and spec.set_at(0) == -1, "a column's place among the set columns")
+    var one_hot: List[Bool] = [False, True, True, False]
+    spec.check_sets(one_hot)
+    var none = split_constraints_of_text(String("3 0 0 0 -1 0 0 0"), 4)
+    require(none.categorical and not none.has_sets() and none.shapes_tree(), "a mask that selects no column")
+    var refused = 0
+    try:
+        var ordered: List[Bool] = [False, True, False, False]
+        spec.check_sets(ordered)  # the set column 2 is not held one bin a category
+    except e:
+        refused += 1
+    try:
+        var extra: List[Bool] = [True, True, True, False]
+        spec.check_sets(extra)  # a one-hot column that is no set column
+    except e:
+        refused += 1
+    try:
+        _ = split_constraints_of_text(String("3 0 0 0 -1 0 0 1 9 3 -1"), 4)  # feature 9 of 4
+    except e:
+        refused += 1
+    try:
+        _ = split_constraints_of_text(String("3 0 0 0 -1 0 0 1 1 3 3"), 4)  # a missing code past the categories
+    except e:
+        refused += 1
+    try:
+        _ = split_constraints_of_text(String("3 0 0 0 -1 1 1 1 0 1 1 3 -1"), 4)  # the constrained column 1 is categorical
+        var signed = split_constraints_of_text(String("3 0 0 0 -1 1 1 1 0 1 1 3 -1"), 4)
+        var hot: List[Bool] = [False, True, False, False]
+        signed.check_sets(hot)
+    except e:
+        refused += 1
+    require(refused == 5, "five malformed categorical requests refused, got " + String(refused))
 
 
 def test_refusals() raises:

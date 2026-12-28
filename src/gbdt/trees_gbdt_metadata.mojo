@@ -297,8 +297,9 @@ def gbdt_decision_trees(text: String, scale: Float32, weights: Bool = False) rai
                 node_r[t].append(_int(_field(fields, at + 3)))
                 at += 2
             if len(fields) > at + 2 and _field(fields, at + 2) == "split_type":
+                # (lane w1070: `take_bin`, or a categorical feature's `take_set`)
                 raise Error("NotImplementedError: estimators_ and apply read threshold splits only; this model holds a "
-                    + "one-hot split")
+                    + "one-hot or category-set split")
         elif head == "leaf":
             var t = _int(_field(fields, 1))
             if t < 0 or t >= len(sizes) or _int(_field(fields, 2)) != len(leaves[t]):

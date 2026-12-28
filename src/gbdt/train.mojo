@@ -373,6 +373,10 @@ from gbdt.targets.kernel.pair_logit_group import PAIRLOGIT_GROUP_FUSED
 from gbdt.data.quantization import (
     NAN_TREATMENT_AS_IS,
     NAN_TREATMENT_AS_TRUE,
+    ONE_HOT_MAX_CATEGORIES,
+    one_hot_grid_borders,
+    one_hot_grid_folds,
+    warm_sets_grid_check,
     nan_substitution,
     nan_value_treatment,
 )
@@ -1313,8 +1317,12 @@ def train(
         for f in range(len(cat_features)):  # small-loop(cat_features: per-feature option flags): option validation, reads no data
             if cat_features[f]:
                 raise Error("feature_fraction<1 supports numeric features only; categorical/CTR input refused")
+        # (audit w1070a) not the category-set columns of HistGradientBoosting's
+        # categorical_features: the per-tree sample draws one as any column
+        # (max_features below 1 with categorical features, which was refused)
+        var ff_sets = len(split_constraints) == 1 and split_constraints[0].has_sets()
         for f in range(len(one_hot)):  # small-loop(one_hot: per-feature option flags): option validation, reads no data
-            if one_hot[f]:
+            if one_hot[f] and not ff_sets:
                 raise Error("feature_fraction<1 supports numeric features only; one_hot input refused")
     # lane gbdt-cpu-rest-4-tail (2026-11-23): the border-count and depth
     # limits, the host column's own body (`check_tree_limits`)
@@ -1337,7 +1345,12 @@ def train(
         # lane w707: refused before the Ordered arm, which reads none of them
         stage_options_admission(
             stage_options[0], policy == GROW_SYMMETRIC, loss == "MultiClass",
-            len(class_weights), len(cat_features) > 0 or len(one_hot) > 0,
+            len(class_weights),
+            # (lane w1070) the category-set columns of HistGradientBoosting's
+            # categorical_features are the stage driver's own
+            (len(cat_features) > 0 or len(one_hot) > 0) and not (
+                len(split_constraints) == 1 and split_constraints[0].has_sets()
+            ),
             len(split_constraints) > 0,
             boosting_type == "Ordered" or use_pointwise_searcher
             or random_strength != Float32(0.0),
@@ -2135,20 +2148,17 @@ def train(
                     # one-hot branch would have computed with a host max
                     # loop (codes are dense, so the max is
                     # `unique_values - 1`)
-                    if unique_values - 1 > 254:
+                    if unique_values > ONE_HOT_MAX_CATEGORIES:
                         raise Error(
                             "one-hot feature " + String(len(columns))
                             + " has more than 255 categories"
                         )
-                    var bs = List[Float32]()
-                    # driver-loop: over the one-hot categories (at most 255 borders)
-                    for c in range(unique_values - 1):
-                        bs.append(Float32(c) + Float32(0.5))
+                    # (audit w1070a) the one-hot grid's one body: one border
+                    # a category, so a category the fit did not see has a
+                    # bin of its own (gbdt/data/quantization.mojo)
                     symctr_pre_col.append(len(columns))
-                    symctr_pre_folds.append(
-                        len(bs) + 1 if len(bs) > 0 else 0
-                    )
-                    symctr_pre_borders.append(bs^)
+                    symctr_pre_folds.append(one_hot_grid_folds(unique_values))
+                    symctr_pre_borders.append(one_hot_grid_borders(unique_values))
                     columns.append(List[Float32]())
                     column_src_feature.append(f)
                     column_one_hot.append(True)
@@ -2671,6 +2681,18 @@ def train(
     var borders = List[List[Float32]]()
     var fold_counts = List[Int]()
     var column_nan_treatment = List[Int]()
+    # (lane w1070) a fit with category-set columns: each one's category
+    # count, by column, for its grid (one test a fit without them); (audit
+    # w1070a) made before the warm arm, which holds them against the kept
+    # model's grid
+    var column_set_counts = List[Int]()
+    if len(split_constraints) == 1 and split_constraints[0].has_sets():
+        column_set_counts = List[Int](length=n_columns, fill=0)
+        for c in range(n_columns):  # small-loop(n_columns: column plan entries): a set column's count, once per fit
+            if column_src_feature[c] >= 0:
+                var set_at = split_constraints[0].set_at(column_src_feature[c])
+                if set_at >= 0:
+                    column_set_counts[c] = split_constraints[0].set_count[set_at]
     var warm = Optional[WarmStart]()
     if len(stage_options) == 1 and stage_options[0].warm():
         # lane w707: a warm fit's grid is the kept model's own borders, so
@@ -2686,8 +2708,14 @@ def train(
                 + String(n_columns)
             )
         for f in range(n_columns):  # small-loop(n_columns: column plan entries): option flags that only raise
-            if column_one_hot[f] or column_ctr_grid[f] >= 0:
+            # (audit w1070a) a category-set column is kept as every column is
+            # (a one-hot column of any other fit is refused as before)
+            if (column_one_hot[f] and len(column_set_counts) == 0) or column_ctr_grid[f] >= 0:
                 raise Error("a warm start continues a model of numeric columns only")
+        if len(column_set_counts) > 0:
+            # the kept grid's cells of each set column are this fit's
+            # categories: the member coded the rows with the kept map
+            warm_sets_grid_check(kept_tm.fold_counts, column_one_hot, column_set_counts)
         swap(borders, kept_tm.borders)
         swap(fold_counts, kept_tm.fold_counts)
         swap(column_nan_treatment, kept_tm.nan_treatment)
@@ -2714,6 +2742,7 @@ def train(
             pre_folds=symctr_pre_f,
             tree_slot_folds=tree_slot_folds,
             cols_on_device=x_on_device,
+            set_counts=column_set_counts,
         )
         borders = grid[0].copy()
         fold_counts = grid[1].copy()
@@ -3687,6 +3716,10 @@ def _quantize_training_columns(
     # lane vdf2-gbdtcat: `column_ptrs` are device addresses (`train`'s copy
     # of a fold slot); the one-hot scan reads them in place
     cols_on_device: Bool = False,
+    # lane w1070: empty, or one word per column: the categories a
+    # category-set column's map holds (`TSplitConstraints.set_count`), 0 for
+    # every other column. Such a one-hot column takes one border a category
+    set_counts: List[Int] = List[Int](),
 ) raises -> Tuple[List[List[Float32]], List[Int], List[Int]]:
     """Shared grid builder for ordinary training and reusable numeric pools.
 
@@ -3802,19 +3835,25 @@ def _quantize_training_columns(
                 continue
         var flagged = column_one_hot[f]
         if flagged:
-            var maxc = onehot_column_max_code(
-                ctx, cps[f], n_rows, f, cols_on_device
-            )
-            if maxc > 254:
+            var categories = 0
+            if len(set_counts) == n_columns and set_counts[f] > 0:
+                # (lane w1070) a category-set column: its codes are its
+                # map's, 0 .. count - 1, so its grid needs no scan of the
+                # column and no wait
+                categories = set_counts[f]
+            else:
+                categories = onehot_column_max_code(
+                    ctx, cps[f], n_rows, f, cols_on_device
+                ) + 1
+            if categories > ONE_HOT_MAX_CATEGORIES:
                 raise Error("one-hot feature " + String(f)
                             + " has more than 255 categories")
             # synthetic integer 'borders' 0.5, 1.5, ... so the SAME
-            # quantize kernel maps code k to bin k
-            var bs = List[Float32]()
-            for c in range(maxc):  # small-loop(maxc: one-hot categories, at most 254): synthetic borders, refused above 254 just before
-                bs.append(Float32(c) + Float32(0.5))
-            fold_counts.append(len(bs) + 1 if len(bs) > 0 else 0)
-            borders.append(bs^)
+            # quantize kernel maps code k to bin k; one border a category
+            # (audit w1070a, the one-hot grid's one body: a category the fit
+            # did not see has a bin of its own, gbdt/data/quantization.mojo)
+            fold_counts.append(one_hot_grid_folds(categories))
+            borders.append(one_hot_grid_borders(categories))
         elif column_ctr_grid[f] >= 0 and dep_ordinal_of_column[f] >= 0:
             # A PERMUTATION-DEPENDENT CTR COLUMN TAKES PERMUTATION 0'S
             # BORDERS, and every other permutation is binarized against

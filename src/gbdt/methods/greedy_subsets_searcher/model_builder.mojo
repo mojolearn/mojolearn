@@ -46,7 +46,31 @@ from gbdt.models.non_symmetric_tree import (
     TNonSymmetricTree,
     TNonSymmetricTreeStructure,
 )
-from gbdt.models.oblivious_model import TBinarySplit
+from gbdt.models.oblivious_model import BIN_SPLIT_TAKE_SET, SET_SPLIT_WORDS, TBinarySplit
+
+
+def tree_take_sets(mut tree: TNonSymmetricTree, split_sets: List[UInt32]) raises:
+    """(lane w1070) The category sets of a built tree into the order of its
+    nodes. The searcher keeps a tree's sets in the order of its SPLITS
+    (`split_sets`, `SET_SPLIT_WORDS` words each) and a TakeSet node's `bin`
+    is its set's index there; this writes them into `model_structure.
+    set_words` in pre-order and renumbers each such node's `bin` 0, 1, ...
+    along it, the numbering the model text reads (`gbdt/models/model_text.
+    mojo`, a `take_set` record) and the walkers index. Once per tree of a fit
+    with category-set columns; model structure only (the tree's nodes)."""
+    for i in range(len(tree.model_structure.nodes)):  # small-loop(the nodes of one tree)
+        if Int(tree.model_structure.split_types[i]) != BIN_SPLIT_TAKE_SET:
+            continue
+        var first = Int(tree.model_structure.nodes[i].bin) * SET_SPLIT_WORDS
+        if first + SET_SPLIT_WORDS > len(split_sets):
+            raise Error(
+                String("non-symmetric node ") + String(i) + " names category set "
+                + String(Int(tree.model_structure.nodes[i].bin)) + " of "
+                + String(len(split_sets) // SET_SPLIT_WORDS)
+            )
+        tree.model_structure.nodes[i].bin = UInt16(len(tree.model_structure.set_words) // SET_SPLIT_WORDS)
+        for w in range(SET_SPLIT_WORDS):  # small-loop(the eight words of one set)
+            tree.model_structure.set_words.append(split_sets[first + w])
 
 
 #: Their `EDuplicateTerminalLeavesPolicy::Combine` (`model_builder.cpp:141`).

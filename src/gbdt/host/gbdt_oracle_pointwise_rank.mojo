@@ -337,7 +337,7 @@ def gbdt_ranking_pointwise_host_fit(
         var shape = gbdt_ctr_host_prelude(
             x_colmajor, y, n_rows, n_features, params, flags, permutation_count,
             ctr_estimation_permutation_id, 1, eval.x_colmajor, eval.n_rows, max_ctr_complexity,
-            grid, indexes, test_cindex, one_hot, tables, tree_ctr, query_sizes=group_sizes,
+            grid, indexes, test_cindex, one_hot, tables, tree_ctr, List[GbdtHostGrid](), query_sizes=group_sizes,
         )
         layout = shape.layout.copy()
         n_cols = shape.n_base_columns

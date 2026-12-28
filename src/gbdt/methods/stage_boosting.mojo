@@ -368,8 +368,16 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
         raise Error("one tree per class per stage is the MultiClass loss's")
     if bootstrap_type >= 0 and bootstrap_type != BOOTSTRAP_KERNEL_BERNOULLI:
         raise Error("the stage driver draws the Bernoulli bootstrap only")
+    # (lane w1070) the category-set columns of HistGradientBoosting's categorical_features are one-hot columns of this
+    # driver's own (one tree per class per stage of a categorical fit): scikit-learn's bounded search grows its trees
+    # (`rows_rule`), over a third plane of rows. Every other one-hot column is refused as before
+    var sets_fit = len(split_constraints) == 1 and split_constraints[0].has_sets()
+    var rows_rule = len(split_constraints) == 1 and split_constraints[0].rows_rule
+    # (audit w1070a) A warm fit of one is not refused here any more: its grid is the kept model's, set columns
+    # included (gbdt/train.mojo, `warm_sets_grid_check`), and the kept trees are read with their sets (`predict`,
+    # `warm_test_cursor`: the walkers of a category-set node)
     for f in range(len(one_hot)):  # small-loop(one flag per feature): an option check that only raises
-        if one_hot[f]:
+        if one_hot[f] and not sets_fit:
             raise Error("the stage driver reads numeric columns only")
     var classes = num_classes if options.class_trees else 1
     var approx_dim = num_classes if options.class_trees else 1  # (lane w1067) one score column a class, none held at 0
@@ -404,7 +412,9 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
     var hessian_plane = False
     var leaf_bounded = False
     comptime if scored:
-        if split_constraints_rows_rule(split_constraints):
+        # (lane w1070: not one tree per class, whose bounded search is a categorical fit's over first-order planes,
+        # below; the check here is of a fit of one output)
+        if split_constraints_rows_rule(split_constraints) and not options.class_trees:
             check_split_constraints_fit(
                 split_constraints[0], len(fold_counts), grow_policy, score_function, objective, approx_dim,
                 leaf_estimation_method, leaf_estimation_iterations,
@@ -453,6 +463,10 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
         )
 
     # ---- the planes, the row order and the reductions ----
+    # (lane w1070) one tree per class of a categorical fit: the bounded search over the class's first-order planes, the
+    # rows the third (the host driver's statement); the `scored` form above set the planes for a fit of one output
+    if rows_rule and stat_planes == 2:
+        stat_planes = 3
     var stats = ctx.enqueue_create_buffer[DType.float32](stat_planes * n_rows)
     var row_index = ctx.enqueue_create_buffer[DType.uint32](n_rows)
     var mse_blocks = (n_rows + MSE_BLOCK_SIZE - 1) // MSE_BLOCK_SIZE

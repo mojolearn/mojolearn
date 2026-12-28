@@ -1,0 +1,9 @@
+--- a/gbdt/data/quantization.mojo
++++ b/gbdt/data/quantization.mojo
+@@ -205,5 +205,5 @@
+     var bs = List[Float32]()
+     if categories >= 2:
+-        for c in range(categories):  # small-loop(the categories of one one-hot column, at most 255)
++        for c in range(categories - 1):  # SABOTAGE w1070a-one-hot-unseen-last-bin: a one-hot column's grid holds one border fewer than its categories, so a category the fit did not see falls into the last fitted category's bin
+             bs.append(Float32(c) + Float32(0.5))
+     return bs^
