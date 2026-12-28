@@ -37,7 +37,8 @@ and the door's prepare; per call one cast of X to float32 (split across the host
 X and the background, and the glue's values call or the RUN (whose chunks run across the cores or on the device). On a
 GPU no chunk's synthetic rows cross to the host: a flat forest or a linear model explained by the agnostic two is
 evaluated inside the RUN (`_device_route`; the background and the coefficients go up once an explainer, `_keep_slots`),
-and every other model's member reads them from a slot of its device (`_reads_slots`), its outputs coming home. No
+and every other model's member reads them from a slot of its device (`_reads_slots`) and, where it says so, leaves its
+outputs in another (MEMBER_DEVICE_DST_PREDICT; `execution_` counts the batches of outputs that came home). No
 per-row loop here: the loops run over the trees of a DART model (its members' spans, once per construction), the
 output count or a call's values.
 """
@@ -126,6 +127,10 @@ comptime EXPLAIN_Q_CLOSE = 3
 
 #: the attribute blocks
 comptime EXPLAIN_BLOCK_EXPECTED = MEMBER_BLOCK_FAMILY
+#: KernelExplainer's and PermutationExplainer's `execution_` (lane w1041): one int32 word, how many batches of the model's
+#: outputs the last shap_values brought to host memory from the device the model ran on before the explanation read them
+#: (`AgnMember.crossed`). By name only: a model file holds no call.
+comptime EXPLAIN_BLOCK_EXECUTION = MEMBER_BLOCK_FAMILY + 1
 
 #: the TreeExplainer forms
 comptime _FORM_FLAT = 0       # the flat forest (forests, decision trees, DART): xt_tree_shap_*
@@ -239,6 +244,7 @@ struct ExplainState(Movable):
     var bg_slot: MemberHandoff  # the device routes: the background on the device (`_keep_slots`)
     var wb_slot: MemberHandoff  # _MODEL_LINEAR over this state's own model copy: its [coef | intercept] rows there
     var scalars: List[Float64]
+    var execution: List[Int32]  # EXPLAIN_BLOCK_EXECUTION: empty before the first shap_values
 
     def __init__(out self, kind: Int, route: DeviceRoute):
         self.kind = kind
@@ -284,6 +290,7 @@ struct ExplainState(Movable):
         self.bg_slot = MemberHandoff()
         self.wb_slot = MemberHandoff()
         self.scalars =List[Float64](length=2, fill=0.0)
+        self.execution = List[Int32]()
 
     def forest_words(self) -> List[Int]:
         var out: List[Int] = [Int(self.offsets.unsafe_ptr()), Int(self.colid.unsafe_ptr()),
@@ -1146,6 +1153,7 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
                                   s[].model_link, handle)
         else:
             agn_permutation_values_run(s[].glue, req, npm, linear_at, s[].model_link, handle)
+        s[].execution = List[Int32](length=1, fill=Int32(handle.crossed))
         _ = len(linear)  # read by address through the RUN above
         _ = handle^
         _ = req^
@@ -1236,6 +1244,11 @@ def _export_block(s: _StatePtr, call: _CallPtr) raises:
             call[].dst = MemberMatrix(Int(s[].ev32.unsafe_ptr()), 1, s[].k, MEMBER_F32)
         else:
             call[].dst = MemberMatrix(Int(s[].ev64.unsafe_ptr()), 1, s[].k, MEMBER_F64)
+        return
+    if block == EXPLAIN_BLOCK_EXECUTION and s[].kind != EXPLAIN_KIND_TREE:
+        if len(s[].execution) == 0:
+            raise Error("AttributeError: '" + _name(s[].kind) + "' object has no attribute 'execution_'")
+        call[].dst = MemberMatrix(Int(s[].execution.unsafe_ptr()), 1, 1, MEMBER_I32)
         return
     raise Error("ValueError: mojolearn core: " + _name(s[].kind) + " has no block " + String(block))
 

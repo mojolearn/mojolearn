@@ -26,6 +26,7 @@ comptime _DEVCTX_SLOT = "MojolearnGbdtContextIdenticalV3" if _DEVCTX_MODE == _DE
 from checks.numerics import ftz, identical_sigmoid
 from core.soft_f64 import SF64_ONE, sf64_ftz, sf64_sigmoid_f64, sf64_sub
 from core.device_scan import device_first_nonfinite
+from core.fold_x_device import fold_x_fill, fold_x_store_into
 
 
 def binary_prediction_kernel[probabilities: Bool, dtype: DType](
@@ -62,10 +63,9 @@ def binary_prediction_device[probabilities: Bool, dtype: DType](
         raise Error("binary prediction: null buffer")
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var device_raw = ctx.enqueue_create_buffer[DType.float32](n)
-    ctx.enqueue_copy(
-        dst_buf=device_raw,
-        src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=raw_addr),
-    )
+    # THE DEVICE HAND-OFF (lane w1041; core/fold_x_device.mojo): a negative address names a slot of the hand-off store,
+    # the margins read there and the answer left there (int32 codes as its four-byte words); host words as before
+    fold_x_fill(ctx, device_raw, raw_addr, n)
     if device_first_nonfinite(ctx, device_raw, n) >= 0:
         raise Error("binary prediction: finite Float32 margins required")
     var count = 2*n if probabilities else n
@@ -74,6 +74,11 @@ def binary_prediction_device[probabilities: Bool, dtype: DType](
         device_raw.unsafe_ptr(),output.unsafe_ptr(),Int32(n),
         grid_dim=(n+255)//256,block_dim=256,
     )
+    if out_addr < 0:
+        fold_x_store_into(ctx, out_addr, output.create_sub_buffer[DType.float32](0, count), count)  # (waits)
+        _ = output^
+        _ = device_raw^
+        return
     ctx.enqueue_copy(
         dst_ptr=MutPointer[Scalar[dtype], MutAnyOrigin](unsafe_from_address=out_addr),
         src_buf=output,

@@ -3,12 +3,15 @@
 """THE FOLD X WORD (core/fold_x_device.mojo) for an entry that computes in float64 words (lane w833, 2026-12-24): the
 float32 rows of a slot widened exactly into the entry's uint64 word buffer, on the device. The host column's member
 widens the same float32 rows with a cast (exact too), so both columns compute on the same words. One device copy and one
-launch, a thread a word; nothing waits (stream order): the caller names the returned buffer after its own wait."""
+launch, a thread a word; nothing waits (stream order): the caller names the returned buffer after its own wait.
+
+And the way back (lane w1041): an answer of eight-byte words left in a slot of four-byte words, each word rounded or
+narrowed as the host's cast does (`fold_x_wide_store`, `fold_x_ints_store`)."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from core.fold_x_device import fold_x_fill
-from core.soft_f64 import sf64_from_f32
+from core.fold_x_device import fold_x_fill, fold_x_store_into
+from core.soft_f64 import sf64_from_f32, sf64_to_f32
 
 comptime _TPB = 256
 comptime _MAX_BLOCKS = 65535
@@ -32,3 +35,46 @@ def fold_x_wide_fill(ctx: DeviceContext, d: DeviceBuffer[DType.uint64], x_word: 
             narrow.unsafe_ptr(), d.unsafe_ptr(), Int64(words),
             grid_dim=max(1, min((words + _TPB - 1) // _TPB, _MAX_BLOCKS)), block_dim=_TPB)
     return narrow^
+
+
+def fold_x_narrow_kernel(src: MutPointer[UInt64, MutAnyOrigin], dst: MutPointer[Float32, MutAnyOrigin], words: Int64):
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    while t < Int(words):
+        dst[unsafe_offset=t] = sf64_to_f32(src[unsafe_offset=t])
+        t += Int(grid_dim.x) * Int(block_dim.x)
+
+
+def fold_x_wide_store(ctx: DeviceContext, src: DeviceBuffer[DType.uint64], dst_word: Int, words: Int) raises:
+    """THE DEVICE HAND-OFF's dst (core/fold_x_device.mojo `fold_x_store_into`) of an entry whose answer is float64 words:
+    the first `words` words of `src`, each rounded once to float32 (to nearest even, the host's cast), into the slot the
+    negative word names. One launch and one device copy; waits. An entry calls it where it downloaded those words for a
+    host address."""
+    if words <= 0:
+        ctx.synchronize()
+        return
+    var narrow = ctx.enqueue_create_buffer[DType.float32](words)
+    ctx.enqueue_function[fold_x_narrow_kernel](
+        src.unsafe_ptr(), narrow.unsafe_ptr(), Int64(words),
+        grid_dim=max(1, min((words + _TPB - 1) // _TPB, _MAX_BLOCKS)), block_dim=_TPB)
+    fold_x_store_into(ctx, dst_word, narrow, words)  # (waits)
+    _ = narrow^
+
+
+def fold_x_ints_kernel(src: MutPointer[Int64, MutAnyOrigin], dst: MutPointer[Int32, MutAnyOrigin], words: Int64):
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    while t < Int(words):
+        dst[unsafe_offset=t] = Int32(src[unsafe_offset=t])
+        t += Int(grid_dim.x) * Int(block_dim.x)
+
+
+def fold_x_ints_store(ctx: DeviceContext, src: DeviceBuffer[DType.int64], dst_word: Int, words: Int) raises:
+    """`fold_x_wide_store` for int64 class codes or integer answers: int32 words in the slot (each fits)."""
+    if words <= 0:
+        ctx.synchronize()
+        return
+    var narrow = ctx.enqueue_create_buffer[DType.int32](words)
+    ctx.enqueue_function[fold_x_ints_kernel](
+        src.unsafe_ptr(), narrow.unsafe_ptr(), Int64(words),
+        grid_dim=max(1, min((words + _TPB - 1) // _TPB, _MAX_BLOCKS)), block_dim=_TPB)
+    fold_x_store_into(ctx, dst_word, narrow.create_sub_buffer[DType.float32](0, words), words)  # (waits)
+    _ = narrow^

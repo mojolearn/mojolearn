@@ -159,7 +159,8 @@ from gbdt.models.kernel.resident_link import (
     resident_stage_kernel,
 )
 from core.shared_slot import SharedSlot
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
+from core.fold_x_wide import fold_x_ints_store, fold_x_wide_store
 
 
 #: `gbdt_resident_predict`'s modes. The first three are
@@ -825,14 +826,24 @@ struct ResidentGbdtModel(Movable):
                 dst_buf=self.h_bad.value(), src_buf=self.d_bad.value()
             )
             if mode >= RESIDENT_CLASSES_BINARY and mode <= RESIDENT_CLASSES_OVA:
-                var v = self.d_out_i64.value().create_sub_buffer[DType.int64](
-                    0, n_rows
-                )
-                ctx.enqueue_copy(
-                    dst_ptr=rebind[Pointer[Int64, MutAnyOrigin]](out_i64),
-                    src_buf=v,
-                )
-                ctx.synchronize()
+                if Int(out_i64) < 0:
+                    # THE DEVICE HAND-OFF's dst (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): a negative
+                    # output address names a slot of the hand-off store, as `src` above; the codes stay on the device
+                    # as int32 words. (Here and in the two branches below: one compare a call, and it waits as the
+                    # download does.)
+                    fold_x_ints_store(ctx, self.d_out_i64.value(), Int(out_i64), n_rows)
+                else:
+                    var v = self.d_out_i64.value().create_sub_buffer[DType.int64](
+                        0, n_rows
+                    )
+                    ctx.enqueue_copy(
+                        dst_ptr=rebind[Pointer[Int64, MutAnyOrigin]](out_i64),
+                        src_buf=v,
+                    )
+                    ctx.synchronize()
+            elif mode == RESIDENT_SIGMOID_PAIR and Int(out_f64) < 0:
+                # a slot holds float32 words: the pair rounded once, as the caller's cast of the float64 pair rounds it
+                fold_x_wide_store(ctx, self.d_out_u64.value(), Int(out_f64), 2 * n_rows)
             elif mode == RESIDENT_SIGMOID_PAIR:
                 var v2 = self.d_out_u64.value().create_sub_buffer[DType.uint64](
                     0, 2 * n_rows
@@ -844,6 +855,8 @@ struct ResidentGbdtModel(Movable):
                     src_buf=v2,
                 )
                 ctx.synchronize()
+            elif Int(out_f32) < 0:
+                fold_x_store_into(ctx, Int(out_f32), self.d_out_f32.value(), width * n_rows)
             else:
                 var v3 = self.d_out_f32.value().create_sub_buffer[
                     DType.float32
