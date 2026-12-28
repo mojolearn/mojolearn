@@ -116,11 +116,12 @@ comptime PIPE_RAN_WORDS = 2
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
-#: A step that reads its target as numbers inside a classifier Pipeline: the META hands its steps the fit's class
-#: codes, which are not the caller's labels (exact gap: the labels as given are not carried to the steps).
+#: A step that reads its target as numbers inside a classifier Pipeline is handed the labels' values, which every fit's
+#: admission writes beside its codes (ensemble/meta_admit_pipeline.mojo `meta_pipe_renew`, ensemble/meta_admit_named.mojo
+#: `_values_given`); a fit without them came another way.
 comptime PIPE_STEP_Y_CODES = (
-    "NotImplementedError: mojolearn core: a Pipeline whose final step is a classifier hands its other steps the "
-    "fit's class codes; a step that reads y as numbers (not as classes) is not served there yet: step "
+    "mojolearn: internal error (please report it): a classifier Pipeline's fit has no values of its labels for the step "
+    "that reads y as numbers, step "
 )
 
 
