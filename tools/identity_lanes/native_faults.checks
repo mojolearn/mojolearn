@@ -2922,3 +2922,16 @@ checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970a_int_nan_is_ze
 checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970a_int15_ends_cut.patch
 checks/native_tests/f64_gemm_check.mojo	gemm/sabotage/w970_f64_chain_descending.patch
 checks/native_tests/f64_gemm_check.mojo	gemm/sabotage/w970_f64_fused.patch
+# native faults of lane w972 (2026-12-27): the multi-layer perceptron's fit in binary64 (operand_format='float64').
+# f64_mlp_check test_fit_by_hand FAILS on a doubled SGD step, test_adam_by_hand on the Adam update's sign,
+# test_fit_by_hand and test_losses_by_hand on a batch loss without its first block, test_layer_contract on the
+# intercept gradient's mean and on tanh's derivative (its right sides are the public binary64 product and the host's
+# IEEE doubles, statement by statement), test_products_by_hand on the product's chain order and on a fused product
+# (host column; any machine)
+checks/native_tests/f64_mlp_check.mojo	sequence/sabotage/w972_f64_sgd_step_doubled.patch
+checks/native_tests/f64_mlp_check.mojo	sequence/sabotage/w972_f64_adam_step_sign.patch
+checks/native_tests/f64_mlp_check.mojo	sequence/sabotage/w972_f64_loss_first_block_dropped.patch
+checks/native_tests/f64_mlp_check.mojo	sequence/sabotage/w972_f64_intercept_gradient_summed.patch
+checks/native_tests/f64_mlp_check.mojo	sequence/sabotage/w972_f64_tanh_derivative.patch
+checks/native_tests/f64_mlp_check.mojo	gemm/sabotage/w970_f64_chain_descending.patch
+checks/native_tests/f64_mlp_check.mojo	gemm/sabotage/w970_f64_fused.patch

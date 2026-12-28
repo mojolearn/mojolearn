@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp_d64_ops.mojo b/sequence/mlp_d64_ops.mojo
+--- a/sequence/mlp_d64_ops.mojo
++++ b/sequence/mlp_d64_ops.mojo
+@@ -457,7 +457,7 @@
+             return
+         # i11 = 3: the batch loss from the row blocks' sums (p0, i5 of them) and the layers' norms (p3, i3 of them)
+         var rows = dfrom_int(a.i1)
+-        var data = _fold(a.p0, 0, a.i5)
++        var data = _fold(a.p0, 1, a.i5 - 1)  # SABOTAGE w972-f64-loss-first-block-dropped: the batch loss's fold leaves out the first block of row losses, both columns
+         if a.i4 == LOSS_SQUARED:
+             data = ddiv(ddiv(data, dfrom_int(a.i1 * a.i2)), D64_TWO)
+         else:

@@ -427,6 +427,21 @@ def _f32_words(view: MemberMatrix) -> List[Float32]:
     return words^
 
 
+def _width_text(estimator: String) -> String:
+    """The refusal of a fitted state's change of width (module note, A WIDE STATE): one sentence for the two places a
+    change can arrive (a PARTIAL_FIT's renewed words; a fitted block carried into a state of the other width, which is
+    what set_params on a fitted model does)."""
+    return ("ValueError: a fitted " + estimator + " keeps the operand_format it was fitted with when that or the new "
+        + "one is 'float64' (its weights are float64 words, or float32 words); fit again to change it")
+
+
+def _width_check(slot: _SlotP, view: MemberMatrix, estimator: String) raises:
+    """Refuse, in words, a real fitted block of the OTHER width than the state's (float32 words into a WIDE state,
+    float64 words into any other): never widened or narrowed in silence. One compare an imported block."""
+    if view.rows * view.cols > 0 and view.dtype == (MEMBER_F32 if slot[].wide else MEMBER_F64):
+        raise Error(_width_text(estimator))
+
+
 def _f64_words(view: MemberMatrix) -> List[Float64]:
     """`_f32_words` for a dense float64 view: a WIDE state's block imports (lane w972)."""
     var count = view.rows * view.cols
@@ -575,9 +590,7 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         var wide_now = _words_wide(renewed, len(hidden_now))
         if wide_now != slot[].wide:
             if slot[].fitted:
-                raise Error("ValueError: partial_fit continues a fitted " + estimator + " in the operand_format it "
-                    + "was fitted with when that or the new one is 'float64' (the fitted weights are float64 words "
-                    + "or float32 words); fit again to change it")
+                raise Error(_width_text(estimator))
             slot[].wide = wide_now
         slot[].words = renewed^
         slot[].hidden = hidden_now^
@@ -1132,9 +1145,12 @@ def _import(slot: _SlotP, call: _CallP) raises:
     """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state."""
     var estimator = _name(slot[].classifier)
     var block = call[].block
+    if block == _BLOCK_PARAMS or block == _BLOCK_CURVE or block == _BLOCK_HISTORY or block == _BLOCK_MOMENTS:
+        # a real block of the other width than the state's (a fit carried into another operand_format's state by
+        # set_params, a float32 file's block into a 'float64' model) is refused in words, never converted in silence
+        _width_check(slot, call[].x, estimator)
     if slot[].wide and (block == _BLOCK_PARAMS or block == _BLOCK_CURVE or block == _BLOCK_HISTORY):
-        # A WIDE STATE (module note): its real blocks are float64 words, as it exports them; a float32 block is
-        # refused in words (`_dense`), never widened in silence: the state was built with operand_format='float64'
+        # A WIDE STATE (module note): its real blocks are float64 words, as it exports them
         var count = call[].x.rows * call[].x.cols
         if count > 0 or block == _BLOCK_PARAMS:
             _dense(call[].x, MEMBER_F64, "a fitted block of a float64 model", estimator)

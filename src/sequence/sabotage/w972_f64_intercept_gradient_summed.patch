@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp_d64_ops.mojo b/sequence/mlp_d64_ops.mojo
+--- a/sequence/mlp_d64_ops.mojo
++++ b/sequence/mlp_d64_ops.mojo
+@@ -424,7 +424,7 @@
+         var acc = D64_ZERO
+         for r in range(a.i0):
+             acc = dadd(acc, _ld(a.p0, r * a.i2 + t))
+-        _st(a.p1, t, ddiv(acc, dfrom_int(a.i0)))
++        _st(a.p1, t, acc)  # SABOTAGE w972-f64-intercept-gradient-summed: the binary64 intercept gradient is the column sum, not the mean, both columns
+     elif OP == D64_LB_PART:
+         var outputs = a.i1
+         var rows = a.i2
