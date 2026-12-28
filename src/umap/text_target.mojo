@@ -16,7 +16,7 @@ float32 words, so the texts stand in that block, each of them once however many 
   [..]   their characters as Unicode code points, one text after another, then zeros to a whole number of columns
 
 Every word is a whole number below 2^24, which float32 holds exactly (a code point is below 2^21). The words after the
-n are core/member_label_texts.mojo's; umap/manifold_member.mojo `_texts_target` joins the two.
+n are core/member_label_texts.mojo's; umap/manifold_member.mojo `_labels_whole` joins the two.
 
 One host body for both columns: no device import."""
 from std.memory import bitcast
