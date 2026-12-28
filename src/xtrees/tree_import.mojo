@@ -61,9 +61,9 @@ DEVIATIONS. Inputs and thresholds are flushed to zero where they are read
 Numbers are read by xtrees/tree_import_decimal.mojo (correctly rounded, no
 C library call, no locale; XGBoost's float32 values directly to float32 by
 one rounding, LightGBM's doubles to float64), so a shortest round-trip string
-reads back as the source's own value on every host. Refused: gblinear, vector leaves
-(multi_strategy multi_output_tree, size_leaf_vector > 1), multi-target
-models, UBJSON or binary models, unknown objectives. LightGBM linear trees are
+reads back as the source's own value on every host. Refused: UBJSON or binary
+models, unknown objectives. XGBoost's linear booster, multi-target models and
+vector leaves (multi_strategy multi_output_tree), and LightGBM linear trees are
 read (lane gbdt-gaps-1, `_lgb_linear_leaves`).
 """
 from std.math import isnan, isinf, nan, inf
@@ -104,6 +104,10 @@ comptime IMP_OBJ_ARGMAX = 4      # XGBoost multi:softmax: the class index
 comptime IMP_OBJ_HINGE = 5       # XGBoost binary:hinge: 1 where m > 0
 comptime IMP_OBJ_LOG1PEXP = 6    # LightGBM cross_entropy_lambda
 comptime IMP_OBJ_SIGN_SQUARE = 7 # LightGBM regression with sqrt
+comptime IMP_OBJ_ASCENDING = 8   # XGBoost quantile / expectile errors of several alphas: the row's values ascending
+#: a loss whose output transform has no row here: the margins, leaves and contributions are defined, the transformed
+#: answer is refused (xtrees/import_member.mojo `_ask`)
+comptime IMP_OBJ_UNKNOWN = 9
 
 #: node flag bits
 comptime IMP_F_DEFAULT_LEFT = 1
@@ -132,7 +136,12 @@ comptime IMP_META_COVERS = 9
 #: LightGBM model with linear trees
 comptime IMP_META_CLASSES = 10
 comptime IMP_META_LINEAR = 11
-comptime IMP_META_WORDS = 12
+#: lane w1060: the copies of each tree of the file this forest holds, one an output (`ImportedForest.leaf_step`); 1 for
+#: a linear booster (XGBoost's gblinear: no trees), and its boosting rounds
+comptime IMP_META_LEAF_STEP = 12
+comptime IMP_META_GBLINEAR = 13
+comptime IMP_META_ROUNDS = 14
+comptime IMP_META_WORDS = 15
 
 #: XGBoost's out-of-range category (`common::OutOfRangeCat`, 2^24): a
 #: category at or above it is invalid and goes to the left child.
@@ -227,6 +236,14 @@ struct ImportedForest(Movable):
     var shap_feat_off: List[Int32]
     var shap_feat_cls: List[Int32]
     var shap_refusal: String
+    #: lane w1060: a tree of the file with one value an output at each leaf is held as `leaf_step` consecutive trees of
+    #: one output each (CatBoost, XGBoost's multi_strategy='multi_output_tree'); 1 for every other model
+    var leaf_step: Int
+    #: XGBoost's linear booster (gblinear): no trees; coef[f * n_groups + j] the weight of feature f for output j and
+    #: coef[n_features * n_groups + j] output j's bias, `rounds` the boosting rounds the file states
+    var gblinear: Bool
+    var coef: List[Float32]
+    var rounds: Int
 
     def __init__(out self):
         self.n_features = 0
@@ -280,6 +297,10 @@ struct ImportedForest(Movable):
         self.shap_feat_off = List[Int32]()
         self.shap_feat_cls = List[Int32]()
         self.shap_refusal = String("")
+        self.leaf_step = 1
+        self.gblinear = False
+        self.coef = List[Float32]()
+        self.rounds = 0
 
     def n_trees(self) -> Int:
         return len(self.tree_off) - 1
@@ -308,7 +329,7 @@ struct ImportedForest(Movable):
         self.tree_weight.append(weight)
 
     def meta_words(self, dst: MutPointer[Int32, MutUntrackedOrigin]):
-        for i in range(IMP_META_WORDS):  # small-loop(twelve meta words)
+        for i in range(IMP_META_WORDS):  # small-loop(the meta words)
             dst[unsafe_offset=i] = 0
         dst[unsafe_offset=IMP_META_FEATURES] = Int32(self.n_features)
         dst[unsafe_offset=IMP_META_GROUPS] = Int32(self.n_groups)
@@ -322,6 +343,9 @@ struct ImportedForest(Movable):
         dst[unsafe_offset=IMP_META_COVERS] = Int32(1 if len(self.cover) == self.n_nodes() else 0)
         dst[unsafe_offset=IMP_META_CLASSES] = Int32(self.n_classes)
         dst[unsafe_offset=IMP_META_LINEAR] = Int32(1 if self.linear else 0)
+        dst[unsafe_offset=IMP_META_LEAF_STEP] = Int32(self.leaf_step)
+        dst[unsafe_offset=IMP_META_GBLINEAR] = Int32(1 if self.gblinear else 0)
+        dst[unsafe_offset=IMP_META_ROUNDS] = Int32(self.rounds)
 
 
 # ------------------------------------------------------- float conversion --
@@ -406,7 +430,7 @@ def _xgb_objective(
     margin it starts every prediction from with `ObjFunction::ProbToMargin`,
     in float32). Per objective family:
       * identity link (reg:squarederror / linear / squaredlogerror /
-        pseudohubererror / absoluteerror / quantileerror, rank:*, binary:hinge,
+        pseudohubererror / absoluteerror / quantileerror / expectileerror, rank:*, binary:hinge,
         multi:softprob / softmax): ProbToMargin is the identity; the margin is
         base_score itself.
       * logit link (binary:logistic, reg:logistic, binary:logitraw: LogitRaw
@@ -444,8 +468,10 @@ def _xgb_objective(
     var b = base_prob
     if (name == "reg:squarederror" or name == "reg:linear" or name == "reg:squaredlogerror"
             or name == "reg:pseudohubererror" or name == "reg:absoluteerror" or name == "reg:quantileerror"
-            or name == "rank:pairwise" or name == "rank:ndcg" or name == "rank:map"):
-        f.objective = IMP_OBJ_IDENTITY
+            or name == "reg:expectileerror" or name == "rank:pairwise" or name == "rank:ndcg" or name == "rank:map"):
+        # several alphas are several outputs, answered in ascending order so that no two quantiles cross
+        var ordered = f.n_groups > 1 and (name == "reg:quantileerror" or name == "reg:expectileerror")
+        f.objective = IMP_OBJ_ASCENDING if ordered else IMP_OBJ_IDENTITY
         return b
     if name == "binary:logitraw" and raw_margin_base:
         f.objective = IMP_OBJ_IDENTITY
@@ -477,12 +503,60 @@ def _xgb_objective(
     if name == "multi:softmax":
         f.objective = IMP_OBJ_ARGMAX
         return b
-    raise Error("NotImplementedError: XGBoost JSON model: objective '" + name + "' is not supported")
+    # every objective XGBoost registers has its row above; another name has no base margin (base_score is stored in the
+    # objective's output space), and XGBoost refuses it in these words
+    raise Error("ValueError: XGBoost JSON model: Unknown objective function: `" + name + "`")
+
+
+def _xgb_leaf_width(doc: JsonDoc, tree: Int) raises -> Int:
+    """The values a leaf of this tree holds (`tree_param.size_leaf_vector`; 0 and 1: one)."""
+    var at = doc.get(doc.get(tree, "tree_param"), "size_leaf_vector")
+    return max(doc.integer(at), 1) if at >= 0 else 1
+
+
+def _xgb_vector_leaves(doc: JsonDoc, tree: Int, lc: List[Int], rc: List[Int], k: Int,
+                       mut row: List[Int]) raises -> List[Float32]:
+    """The leaf values of a tree of XGBoost's multi_output_tree strategy, k a row, and `row[u]` the row of leaf u.
+    Files before `leaf_weights` hold a row a node in `base_weights`; with it, a row a leaf, and a leaf's
+    `right_children` entry is its row. Once per tree, at load."""
+    var stored = doc.get(tree, "leaf_weights")
+    var per_leaf = stored >= 0 and doc.count[stored] > 0
+    var values = doc.floats32(stored if per_leaf else doc.need(tree, "base_weights", "a tree"))
+    var count = len(lc)
+    var rows = len(values) // k
+    if len(values) != rows * k or (not per_leaf and rows != count):
+        raise Error("ValueError: XGBoost JSON model: a tree's leaf vectors differ from its nodes and outputs")
+    row = List[Int](length=count, fill=0)
+    for u in range(count):  # driver-loop: over one tree's nodes, once per load
+        if lc[u] != -1:
+            continue
+        row[u] = rc[u] if per_leaf else u
+        if row[u] < 0 or row[u] >= rows:
+            raise Error("ValueError: XGBoost JSON model: a leaf names no row of leaf_weights")
+    return values^
+
+
+def _xgb_linear(mut f: ImportedForest, doc: JsonDoc, model: Int, obj_name: String, base: List[Float32],
+                raw_margin_base: Bool) raises:
+    """XGBoost's linear booster (gblinear): `weights` holds a row of n_groups weights a feature, then the biases. The
+    margin of output j is bias[j] + base margin[j], then x[f] * weight[f, j] for every feature that is not missing,
+    features ascending (xtrees/tree_import_units.mojo `imp_linear_unit`)."""
+    f.coef = doc.floats32(doc.need(model, "weights", "gblinear model"))
+    if len(f.coef) != checked_mul(f.n_features + 1, f.n_groups, "an XGBoost linear model's weights"):
+        raise Error("ValueError: XGBoost JSON model: a linear booster of " + String(f.n_features) + " features and "
+                    + String(f.n_groups) + " outputs holds " + String(len(f.coef)) + " weights")
+    f.gblinear = True
+    var rounds = doc.get(model, "boosted_rounds")
+    f.rounds = doc.integer(rounds) if rounds >= 0 else 0
+    var margins = List[Float32](capacity=f.n_groups)
+    for j in range(f.n_groups):  # small-loop(outputs)
+        margins.append(_xgb_objective(f, obj_name, base[j if len(base) > 1 else 0], raw_margin_base))
+    f.base = margins^
 
 
 def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
     """An XGBoost JSON model (`Booster.save_model("m.json")` or
-    `save_raw("json")`): gbtree and dart boosters."""
+    `save_raw("json")`): the gbtree, dart and gblinear boosters."""
     var f = ImportedForest()
     f.format = IMP_FORMAT_XGBOOST
     var root = 0
@@ -497,10 +571,14 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
     var nc = doc.get(lmp, "num_class")
     if nc >= 0:
         num_class = doc.integer(nc)
+    # one output a class, or one a target (a regression, multi-label or several-quantile model); XGBoost trains no
+    # model of several classes and several targets, and refuses it in these words
     var nt = doc.get(lmp, "num_target")
-    if nt >= 0 and doc.integer(nt) > 1:
-        raise Error("NotImplementedError: XGBoost JSON model: multi-target models are not supported")
-    f.n_groups = max(num_class, 1)
+    var num_target = doc.integer(nt) if nt >= 0 else 1
+    if num_class > 1 and num_target > 1:
+        raise Error("ValueError: XGBoost JSON model: multi-target-multi-class is not yet supported. Output classes: "
+                    + String(num_class) + ", output targets: " + String(num_target))
+    f.n_groups = max(max(num_class, num_target), 1)
     var obj = doc.need(learner, "objective", "learner")
     f.objective_name = doc.string(doc.need(obj, "name", "objective"))
     var bs = doc.get(lmp, "base_score")
@@ -548,9 +626,12 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
         model = doc.need(gb, "model", "gradient_booster")
     elif gbname == "dart":
         model = doc.need(doc.need(gb, "gbtree", "dart booster"), "model", "dart booster")
+    elif gbname == "gblinear":
+        _xgb_linear(f, doc, doc.need(gb, "model", "gradient_booster"), obj_name, base, raw_margin_base)
+        return f^
     else:
-        raise Error("NotImplementedError: XGBoost JSON model: booster '" + gbname
-                    + "' is not supported (gbtree and dart are)")
+        raise Error("ValueError: XGBoost JSON model: Unknown gbm type " + gbname
+                    + " (XGBoost's boosters are gbtree, dart and gblinear)")
     var drop_at = doc.get(gb, "weight_drop")
     if drop_at < 0:
         drop_at = doc.get(model, "weight_drop")
@@ -565,16 +646,32 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
     f.per_iter = checked_mul(f.n_groups, npt, "an XGBoost JSON model's trees per iteration")
     var trees = doc.need(model, "trees", "gbtree model")
     var info = doc.ints(doc.need(model, "tree_info", "gbtree model"))
+    # multi_strategy='multi_output_tree' (lane w1060): one tree holds a value an output at each leaf. It is held here as
+    # one tree an output, side by side, so an iteration is n_groups * npt trees either way
+    var vectors = doc.first[trees] >= 0 and _xgb_leaf_width(doc, doc.first[trees]) > 1
+    if vectors:
+        f.leaf_step = f.n_groups
+    var stored_per_iter = npt if vectors else f.per_iter
     if doc.count[trees] != len(info):
         raise Error("ValueError: XGBoost JSON model: tree_info length differs from the tree count")
     if len(drop) != 0 and len(drop) != len(info):
         raise Error("ValueError: XGBoost JSON model: weight_drop length differs from the tree count")
     if len(info) == 0:
         raise Error("ValueError: XGBoost JSON model: the model holds no trees")
-    if len(info) % f.per_iter != 0:
+    if len(info) % stored_per_iter != 0:
         raise Error("ValueError: XGBoost JSON model: the tree count is not a whole number of iterations")
+    if vectors and f.n_groups != _xgb_leaf_width(doc, doc.first[trees]):
+        raise Error("ValueError: XGBoost JSON model: size_leaf_vector is " + String(_xgb_leaf_width(doc,
+                    doc.first[trees])) + " in a model of " + String(f.n_groups) + " outputs")
     # the base margin of every output, now that the output count is at most the tree count (lane w464, 2026-12-17:
-    # made before the trees were read, a num_class of 10**15 with one base_score ran this loop for ever)
+    # made before the trees were read, a num_class of 10**15 with one base_score ran this loop for ever), or at most
+    # the leaf values of the first tree
+    if vectors:
+        var stored = doc.get(doc.first[trees], "leaf_weights")
+        if stored < 0 or doc.count[stored] == 0:
+            stored = doc.need(doc.first[trees], "base_weights", "a tree")
+        if f.n_groups > doc.count[stored]:
+            raise Error("ValueError: XGBoost JSON model: a tree holds fewer leaf values than the model has outputs")
     var margins = List[Float32](capacity=f.n_groups)
     for j in range(f.n_groups):  # small-loop(outputs)
         margins.append(_xgb_objective(f, obj_name, base[j if len(base) > 1 else 0], raw_margin_base))
@@ -585,11 +682,8 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
     # `sum_hessian`, kept only when every tree has one per node
     var covers = True
     while tree >= 0:  # driver-loop: over the model's trees, once per load
-        var tp = doc.get(tree, "tree_param")
-        if tp >= 0:
-            var slv = doc.get(tp, "size_leaf_vector")
-            if slv >= 0 and doc.integer(slv) > 1:
-                raise Error("NotImplementedError: XGBoost JSON model: vector-leaf trees are not supported")
+        if (_xgb_leaf_width(doc, tree) > 1) != vectors or (vectors and _xgb_leaf_width(doc, tree) != f.n_groups):
+            raise Error("ValueError: XGBoost JSON model: the trees differ in size_leaf_vector")
         var lc = doc.ints(doc.need(tree, "left_children", "a tree"))
         var rc = doc.ints(doc.need(tree, "right_children", "a tree"))
         var si = doc.ints(doc.need(tree, "split_indices", "a tree"))
@@ -606,41 +700,48 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
             raise Error("ValueError: XGBoost JSON model: a tree's node arrays differ in length")
         if len(cnodes) != len(csegs) or len(cnodes) != len(csizes):
             raise Error("ValueError: XGBoost JSON model: a tree's category arrays differ in length")
-        var lo = len(f.feat)
-        for u in range(count):  # driver-loop: over one tree's nodes, once per load
-            if lc[u] == -1:
-                f.push_node(-1, 0.0, -1, -1, 0, sc[u], u, 0, 0)
-                continue
-            var fl = IMP_F_DEFAULT_LEFT if dl[u] != 0 else 0
-            var co = 0
-            var cl = 0
-            if len(st) != 0 and st[u] == 1:
-                fl |= IMP_F_CAT
-                var k = -1
-                for q in range(len(cnodes)):  # driver-loop: over the tree's categorical nodes, once per load
-                    if cnodes[q] == u:
-                        k = q
-                        break
-                if k < 0 or csegs[k] < 0 or csizes[k] < 0 or csizes[k] > len(cats) - csegs[k]:  # w464: no wrap
-                    raise Error("ValueError: XGBoost JSON model: a categorical split has no category set")
-                var r = _set_from_categories(f, cats, csegs[k], csegs[k] + csizes[k], "XGBoost JSON model")
-                co = r[0]
-                cl = r[1]
-            f.push_node(si[u], sc[u], lc[u], rc[u], fl, 0.0, -1, co, cl)
         var w = Float32(1.0)
         if len(drop) != 0:
             w = drop[t]
         if info[t] < 0 or info[t] >= f.n_groups:
             raise Error("ValueError: XGBoost JSON model: tree_info names an output out of range")
-        f.close_tree(info[t], w)
-        _check_tree(f, lo, count, f.n_features, "XGBoost JSON model")
+        var sh = List[Float32]()
         if covers:
-            var sh = doc.floats32(doc.get(tree, "sum_hessian"))
-            if len(sh) == count:
+            sh = doc.floats32(doc.get(tree, "sum_hessian"))
+            covers = len(sh) == count
+        # leaf u's value of output j is leaves[row[u] * n_groups + j] (vectors only)
+        var row = List[Int]()
+        var leaves = List[Float32]()
+        if vectors:
+            leaves = _xgb_vector_leaves(doc, tree, lc, rc, f.n_groups, row)
+        var set_at = List[Int](length=count, fill=0)
+        var set_words = List[Int](length=count, fill=0)
+        for j in range(f.leaf_step):  # small-loop(the outputs of a vector leaf; one pass for every other model)
+            var lo = len(f.feat)
+            for u in range(count):  # driver-loop: over one tree's nodes, once per load
+                if lc[u] == -1:
+                    f.push_node(-1, 0.0, -1, -1, 0, leaves[row[u] * f.n_groups + j] if vectors else sc[u], u, 0, 0)
+                    continue
+                var fl = IMP_F_DEFAULT_LEFT if dl[u] != 0 else 0
+                if len(st) != 0 and st[u] == 1:
+                    fl |= IMP_F_CAT
+                    if j == 0:
+                        var k = -1
+                        for q in range(len(cnodes)):  # driver-loop: over the tree's categorical nodes, once per load
+                            if cnodes[q] == u:
+                                k = q
+                                break
+                        if k < 0 or csegs[k] < 0 or csizes[k] < 0 or csizes[k] > len(cats) - csegs[k]:  # w464: no wrap
+                            raise Error("ValueError: XGBoost JSON model: a categorical split has no category set")
+                        var r = _set_from_categories(f, cats, csegs[k], csegs[k] + csizes[k], "XGBoost JSON model")
+                        set_at[u] = r[0]
+                        set_words[u] = r[1]
+                f.push_node(si[u], sc[u], lc[u], rc[u], fl, 0.0, -1, set_at[u], set_words[u])
+            f.close_tree(j if vectors else info[t], w)
+            _check_tree(f, lo, count, f.n_features, "XGBoost JSON model")
+            if covers:
                 for u in range(count):  # driver-loop: over one tree's nodes, once per load
                     f.cover.append(sh[u])
-            else:
-                covers = False
         tree = doc.next[tree]
         t += 1
     if not covers:
@@ -763,7 +864,8 @@ def _lgb_objective(mut f: ImportedForest, text: String, a: Int, b: Int) raises:
             or name == "custom"):
         f.objective = IMP_OBJ_SIGN_SQUARE if sqrt else IMP_OBJ_IDENTITY
         return
-    raise Error("NotImplementedError: LightGBM text model: objective '" + name + "' is not supported")
+    # another name: the trees' sums are the raw scores whatever the objective
+    f.objective = IMP_OBJ_UNKNOWN
 
 
 @always_inline
@@ -1279,7 +1381,7 @@ def _cb_objective(mut f: ImportedForest, doc: JsonDoc) raises:
         var desc = json_parse(doc.decoded_string(stored))
         name = desc.string(desc.need(0, "type", "loss_function"))
     f.objective_name = name
-    if name == "Logloss" or name == "CrossEntropy":
+    if name == "Logloss" or name == "CrossEntropy" or name == "Focal":
         if f.n_groups != 1:
             raise Error("ValueError: CatBoost JSON model: a binary classifier requires one output")
         f.n_classes = 2
@@ -1289,6 +1391,10 @@ def _cb_objective(mut f: ImportedForest, doc: JsonDoc) raises:
             raise Error("ValueError: CatBoost JSON model: a multiclass classifier requires multiple outputs")
         f.n_classes = f.n_groups
         f.objective = IMP_OBJ_SOFTMAX if name == "MultiClass" else IMP_OBJ_SIGMOID
+    elif name == "MultiLogloss" or name == "MultiCrossEntropy":
+        # a multi-label classifier: one probability a label
+        f.n_classes = f.n_groups
+        f.objective = IMP_OBJ_SIGMOID
     elif name == "Poisson" or name == "Tweedie":
         f.objective = IMP_OBJ_EXP
     elif (name == "RMSE" or name == "MAE" or name == "Quantile" or name == "MultiQuantile" or name == "MAPE"
@@ -1296,10 +1402,13 @@ def _cb_objective(mut f: ImportedForest, doc: JsonDoc) raises:
           or name == "MultiRMSE" or name == "MultiRMSEWithMissingValues" or name == "Cox"
           or name == "PairLogit" or name == "PairLogitPairwise" or name == "YetiRank" or name == "YetiRankPairwise"
           or name == "QueryRMSE" or name == "QuerySoftMax" or name == "QueryCrossEntropy"
-          or name == "LambdaMart" or name == "StochasticRank" or name == "StochasticFilter"):
+          or name == "LambdaMart" or name == "StochasticRank" or name == "StochasticFilter"
+          or name == "GroupQuantile"):
         f.objective = IMP_OBJ_IDENTITY
     else:
-        raise Error("NotImplementedError: CatBoost JSON model: unsupported loss function " + name)
+        # RMSEWithUncertainty, SurvivalAft, LogLinQuantile, a loss of the user's own: the raw scores are the trees',
+        # scale and bias whatever the loss
+        f.objective = IMP_OBJ_UNKNOWN
     if f.n_classes > 0:
         var classes = f.n_classes  # a copy: f is passed mutably beside it
         _cb_class_labels(doc, info, classes, f)
@@ -1333,6 +1442,7 @@ def catboost_load(doc: JsonDoc) raises -> ImportedForest:
         if f.n_trees() == 0:
             f.n_groups = tr.dim
             f.per_iter = tr.dim
+            f.leaf_step = tr.dim
         if tr.dim != f.n_groups:
             raise Error("ValueError: CatBoost JSON model: inconsistent output dimension across trees")
         if len(tr.shape.feat) > (2147483647 - f.n_nodes()) // tr.dim:

@@ -33,7 +33,11 @@ from xtrees.catboost_features_device import CatBoostDeviceFeatures
 from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
 from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_IDENTITY, IMP_OBJ_ARGMAX, IMP_FORMAT_LIGHTGBM, IMP_FORMAT_CATBOOST
 from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_margin_ff_unit, imp_margin_ff_linear_unit, imp_transform_unit, imp_leaf_unit
-from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, imp_check_range
+from xtrees.tree_import_units import imp_linear_unit, imp_linear_contrib_unit
+from xtrees.tree_import_kinds import (
+    IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, IMP_KIND_CONTRIB, IMP_KIND_INTERACTION, imp_check_range,
+    imp_check_linear,
+)
 
 comptime TPB = 128
 
@@ -121,6 +125,31 @@ def leaf_kernel(units: Int32, d: Int32, nt: Int32, t0: Int32, x: F32P, missing: 
     if u < Int(units):
         imp_leaf_unit(u, Int(d), Int(nt), Int(t0), x, missing, missing_set != 0, off, feat, thr, left, right, flags,
                       leaf_id, cat_off, cat_len, cats, dst)
+
+
+def step_leaf_kernel(units: Int32, d: Int32, count: Int32, step: Int32, t0: Int32, x: F32P, missing: Float32,
+                     missing_set: Int32, off: I32P, feat: I32P, thr: F32P, left: I32P, right: I32P, flags: I32P,
+                     leaf_id: I32P, cat_off: I32P, cat_len: I32P, cats: U32P, dst: I32P):
+    """`leaf_kernel` of a model that holds each tree of its file `step` times (lane w1060)."""
+    var u = _uid()
+    if u < Int(units):
+        imp_leaf_unit[True](u, Int(d), Int(count), Int(t0), x, missing, missing_set != 0, off, feat, thr, left, right,
+                            flags, leaf_id, cat_off, cat_len, cats, dst, Int(step))
+
+
+# lane w1060: XGBoost's linear booster, one thread a (row, output), or a cell of its contributions
+def linear_kernel(units: Int64, d: Int32, nf: Int32, k: Int32, x: F32P, missing: Float32, missing_set: Int32,
+                  coef: F32P, base: F32P, margin: F32P):
+    var u = _uid()
+    if u < Int(units):
+        imp_linear_unit(u, Int(d), Int(nf), Int(k), x, missing, missing_set != 0, coef, base, margin)
+
+
+def linear_contrib_kernel(units: Int64, d: Int32, nf: Int32, k: Int32, inter: Int32, x: F32P, missing: Float32,
+                          missing_set: Int32, coef: F32P, base: F32P, dst: F32P):
+    var u = _uid()
+    if u < Int(units):
+        imp_linear_contrib_unit(u, Int(d), Int(nf), Int(k), inter != 0, x, missing, missing_set != 0, coef, base, dst)
 
 
 def _up_i32(ctx: DeviceContext, src: List[Int32]) raises -> DeviceBuffer[DType.int32]:
@@ -238,6 +267,11 @@ struct _DeviceForest(Movable):
     var shap_feat_cls: DeviceBuffer[DType.int32]
     var shap_classes: Int
     var shap_refusal: String
+    #: lane w1060: the copies of each tree of the file, and XGBoost's linear booster with its weights (one word for
+    #: every other model)
+    var leaf_step: Int
+    var gblinear: Bool
+    var coef: DeviceBuffer[DType.float32]
 
     def __init__(out self, ctx: DeviceContext, id: Int, f: ImportedForest) raises:
         """Uploads every array of `f` (enqueued; the caller synchronizes
@@ -289,6 +323,9 @@ struct _DeviceForest(Movable):
         self.shap_feat_cls = _up_i32(ctx, f.shap_feat_cls)
         self.shap_classes = f.shap_classes
         self.shap_refusal = f.shap_refusal
+        self.leaf_step = f.leaf_step
+        self.gblinear = f.gblinear
+        self.coef = _up_f32(ctx, f.coef)
 
 
 struct _ImportDeviceRegistry(Defaultable, Movable):
@@ -304,9 +341,10 @@ struct _ImportDeviceRegistry(Defaultable, Movable):
 
 # V3 adds the CatBoost device tables (`_DeviceForest.catboost`) and the stored class labels (lane cxb-catboost) to
 # each entry; V4 (lane cxc-catboost) TreeSHAP's split identities and class tables. Name and version move together.
+# V5 (lane w1060): the copies of a tree and the linear booster's weights.
 # Recorded as V2 in tools/ops/hand_numbers_slots.tsv until `check_hand_numbers.py --record-slots` rewrites the row
 # from this layout.
-comptime _IMPORT_DEVICE = SharedSlot[_ImportDeviceRegistry, "MojolearnTreesImportDeviceV4", 4]
+comptime _IMPORT_DEVICE = SharedSlot[_ImportDeviceRegistry, "MojolearnTreesImportDeviceV5", 5]
 
 
 def import_device_lease(handle: Int) raises -> ArcPointer[_DeviceForest]:
@@ -452,8 +490,55 @@ def import_predict(handle: Int, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind
     _ = lease^  # the buffers live through the launches and the result's copy
 
 
+def _linear_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind: Int, missing: Float32,
+               missing_set: Bool) raises:
+    """xtrees/tree_import_host.mojo `_linear_on` on the device: one upload of X, one launch (two with a transform), one
+    copy back."""
+    imp_check_linear(fo.n_features, n, d, kind)
+    if n == 0:
+        return
+    var ctx = _ctx()
+    var dx = ctx.enqueue_create_buffer[DType.float32](n * d)
+    fold_x_fill(ctx, dx, x_addr, n * d)  # host rows, or a hand-off slot
+    var ms = Int32(1) if missing_set else Int32(0)
+    var nf = fo.n_features
+    var k = fo.n_groups
+    var contribs = kind == IMP_KIND_CONTRIB or kind == IMP_KIND_INTERACTION
+    var units = n * k
+    if contribs:
+        units *= (nf + 1) * ((nf + 1) if kind == IMP_KIND_INTERACTION else 1)
+    var dm = ctx.enqueue_create_buffer[DType.float32](units)
+    if contribs:
+        ctx.enqueue_function[linear_contrib_kernel](
+            Int64(units), Int32(d), Int32(nf), Int32(k), Int32(1) if kind == IMP_KIND_INTERACTION else Int32(0),
+            dx.unsafe_ptr(), missing, ms, fo.coef.unsafe_ptr(), fo.base.unsafe_ptr(), dm.unsafe_ptr(),
+            grid_dim=_grid(units), block_dim=TPB)
+    else:
+        ctx.enqueue_function[linear_kernel](
+            Int64(units), Int32(d), Int32(nf), Int32(k), dx.unsafe_ptr(), missing, ms, fo.coef.unsafe_ptr(),
+            fo.base.unsafe_ptr(), dm.unsafe_ptr(), grid_dim=_grid(units), block_dim=TPB)
+    if contribs or kind == IMP_KIND_MARGIN or fo.objective == IMP_OBJ_IDENTITY:
+        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst_addr), src_buf=dm)
+        ctx.synchronize()
+        _ = dm^
+        _ = dx^
+        return
+    var dout = ctx.enqueue_create_buffer[DType.float32](n * (1 if fo.objective == IMP_OBJ_ARGMAX else k))
+    ctx.enqueue_function[transform_kernel](
+        Int32(n), Int32(k), Int32(fo.objective), fo.scale, dm.unsafe_ptr(), dout.unsafe_ptr(),
+        grid_dim=_grid(n), block_dim=TPB)
+    ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst_addr), src_buf=dout)
+    ctx.synchronize()
+    _ = dout^
+    _ = dm^
+    _ = dx^
+
+
 def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int,
                 missing: Float32, missing_set: Bool, keys_addr: Int = 0, info_addr: Int = 0, keyed: Int = 0) raises:
+    if fo.gblinear:
+        _linear_on(fo, x_addr, dst_addr, n, d, kind, missing, missing_set)
+        return
     imp_check_range(fo.n_trees, fo.per_iter, fo.n_features, n, d, kind, t0, t1)
     if n == 0:
         return
@@ -492,13 +577,21 @@ def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: In
     fold_x_fill(ctx, dx, x_addr, n * d)  # host rows, or a hand-off slot (lane w833)
     var ms = Int32(1) if missing_set else Int32(0)
     if kind == IMP_KIND_LEAF:
-        var nt = t1 - t0
+        var nt = (t1 - t0) // fo.leaf_step
         var dl = ctx.enqueue_create_buffer[DType.int32](n * nt)
-        ctx.enqueue_function[leaf_kernel](
-            Int32(n * nt), Int32(d), Int32(nt), Int32(t0), dx.unsafe_ptr(), missing, ms, fo.off.unsafe_ptr(),
-            fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
-            fo.flags.unsafe_ptr(), fo.leaf_id.unsafe_ptr(), fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(),
-            fo.cats.unsafe_ptr(), dl.unsafe_ptr(), grid_dim=_grid(n * nt), block_dim=TPB)
+        if fo.leaf_step > 1:
+            # a tree of several outputs is held once an output: one leaf id a tree of the file
+            ctx.enqueue_function[step_leaf_kernel](
+                Int32(n * nt), Int32(d), Int32(nt), Int32(fo.leaf_step), Int32(t0), dx.unsafe_ptr(), missing, ms,
+                fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(),
+                fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(), fo.leaf_id.unsafe_ptr(), fo.cat_off.unsafe_ptr(),
+                fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(), dl.unsafe_ptr(), grid_dim=_grid(n * nt), block_dim=TPB)
+        else:
+            ctx.enqueue_function[leaf_kernel](
+                Int32(n * nt), Int32(d), Int32(nt), Int32(t0), dx.unsafe_ptr(), missing, ms, fo.off.unsafe_ptr(),
+                fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
+                fo.flags.unsafe_ptr(), fo.leaf_id.unsafe_ptr(), fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(),
+                fo.cats.unsafe_ptr(), dl.unsafe_ptr(), grid_dim=_grid(n * nt), block_dim=TPB)
         ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=dst_addr), src_buf=dl)
         ctx.synchronize()
         _ = dl^
