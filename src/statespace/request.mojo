@@ -27,6 +27,24 @@ comptime SS_OP_UC_FIT = 5
 #: the structural model's out-of-sample forecasts (statespace/structural.mojo `uc_forecast_one`): `x` the last filtered
 #: state of each series (nf x n), `nt` the steps ahead, `out_mean` the forecasts (nf x steps)
 comptime SS_OP_UC_FORECAST = 6
+#: the structural model's predictions from the filtered or the smoothed state, or dynamic ones (statespace/structural.mojo
+#: `uc_predict_one`): `x` the series (nf x nt), `iv0` the fitted variances (nf x k), `uc_method` which (SS_UCP_*), `uc_from`
+#: the first dynamic step, `uc_span` the steps answered, `out_mean` the predictions (nf x uc_span)
+comptime SS_OP_UC_PREDICT = 7
+
+# the structural fit's optimizer (statsmodels' `method`; core/schema/statespace.json's spellings)
+comptime SS_UCM_NM = 0
+comptime SS_UCM_BFGS = 1
+comptime SS_UCM_LBFGS = 2
+comptime SS_UCM_CG = 3
+comptime SS_UCM_NEWTON = 4
+comptime SS_UCM_NCG = 5
+comptime SS_UCM_POWELL = 6
+
+# what SS_OP_UC_PREDICT predicts from
+comptime SS_UCP_FILTERED = 1
+comptime SS_UCP_SMOOTHED = 2
+comptime SS_UCP_DYNAMIC = 3
 
 # kinds of model
 comptime SS_KIND_LINEAR = 0
@@ -223,6 +241,9 @@ struct KalmanRequest(Copyable, Movable):
     var out_pmean: Int
     var out_pcov: Int
     var out_sdist: Int
+    var uc_method: Int  # structural fit: its optimizer (SS_UCM_*); SS_OP_UC_PREDICT: SS_UCP_*
+    var uc_from: Int  # SS_OP_UC_PREDICT: the first dynamic step
+    var uc_span: Int  # SS_OP_UC_PREDICT: the steps answered, 0 .. uc_span - 1
 
     def __init__(out self):
         self.op = 0
@@ -279,6 +300,9 @@ struct KalmanRequest(Copyable, Movable):
         self.out_pmean = 0
         self.out_pcov = 0
         self.out_sdist = 0
+        self.uc_method = 0
+        self.uc_from = 0
+        self.uc_span = 0
 
     def extras_mask(self) -> Int:
         """The intermediate results asked (SS_X_* bits) from their addresses: 0 when none is (the bodies' unchanged
@@ -303,7 +327,7 @@ comptime SS_X_SCOV = 2
 comptime SS_X_GAIN = 4
 comptime SS_X_PRED = 8
 
-comptime SS_REQUEST_WORDS = 54
+comptime SS_REQUEST_WORDS = 57
 
 
 def f32_bits(v: Float32) -> Int:
@@ -323,6 +347,7 @@ def ss_request_words(r: KalmanRequest) -> List[Int64]:
         r.im0_per, r.out_mean, r.out_cov, r.out_ll, r.out_status, r.tmodel, r.omodel, r.sqrt_form, r.p_dt,
         r.p_sx, r.p_sy, r.p_alpha, r.p_beta, r.p_kappa, r.uc_flags, r.uc_period, r.uc_maxiter, r.out_extra,
         r.out_pred, r.out_llt, r.out_innov, r.out_scov, r.out_gain, r.out_pmean, r.out_pcov, r.out_sdist,
+        r.uc_method, r.uc_from, r.uc_span,
     ]
     for i in range(len(vals)):  # driver-loop: over the request's fields
         w.append(Int64(vals[i]))
@@ -390,6 +415,9 @@ def ss_request_read(address: Int, count: Int) raises -> KalmanRequest:
     r.out_pmean = Int(p[unsafe_offset=51])
     r.out_pcov = Int(p[unsafe_offset=52])
     r.out_sdist = Int(p[unsafe_offset=53])
+    r.uc_method = Int(p[unsafe_offset=54])
+    r.uc_from = Int(p[unsafe_offset=55])
+    r.uc_span = Int(p[unsafe_offset=56])
     if r.nb != 4 and r.nb != 8 and r.nb != 16:
         raise Error("RuntimeError: state-space request: dimension bucket " + String(r.nb))
     return r^
