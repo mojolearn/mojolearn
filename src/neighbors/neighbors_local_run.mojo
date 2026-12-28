@@ -45,11 +45,6 @@ def local_write_i32(values: List[Int], dst: Int):
 # ------------------------------------------------------------------ LOF
 
 
-def lof_check_contamination(c: Float64) raises:
-    if not (0.0 < c and c <= 0.5):
-        raise Error("contamination must be 'auto' or in (0, 0.5]")
-
-
 def lof_check_fit_rows(n: Int, d: Int) raises:
     if n < 2:
         raise Error("Found array with " + String(n) + " sample(s) (shape=(" + String(n) + ", " + String(d)
@@ -78,23 +73,9 @@ def lof_check_novelty(novelty: Bool, what: String) raises:
 # ------------------------------------------------------------ NearestCentroid
 
 
-def nc_refuse_metric() raises:
-    raise Error("NearestCentroid: metric must be 'euclidean' or 'manhattan'")
-
-
-def nc_check_label_rows(labels: Int, n: Int) raises:
-    if labels != n:
-        raise Error("X and y have different numbers of rows")
-
-
 def nc_check_classes(classes: Int) raises:
     if classes < 2:
         raise Error("The number of classes has to be greater than one; got " + String(classes) + " class")
-
-
-def nc_check_priors_ndim(ndim: Int) raises:
-    if ndim != 1:
-        raise Error("mojolearn: priors must be 1-D, got " + String(ndim) + "-D")
 
 
 def nc_check_priors_size(size: Int, classes: Int) raises:
@@ -126,18 +107,6 @@ def nc_proba_mode(logarithmic: Bool, wide: Bool) -> Int:
 
 
 # ------------------------------------------------------------- KNNImputer
-
-
-def imp_refuse_missing_values() raises:
-    raise Error("NotImplementedError: KNNImputer: missing_values must be a number or NaN (float input)")
-
-
-def imp_refuse_metric() raises:
-    raise Error("NotImplementedError: KNNImputer: metric must be 'nan_euclidean'")
-
-
-def imp_refuse_weights() raises:
-    raise Error("NotImplementedError: KNNImputer: weights must be 'uniform' or 'distance'")
 
 
 def imp_round_f32(value: Float64) -> Float64:
