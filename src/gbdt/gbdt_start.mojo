@@ -14,7 +14,7 @@ from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
 from core.fold_x_word import fold_x_word
 from core.member_abi import MemberMatrix
-from core.member_device_io import MemberHandoff, member_handoff_free, member_handoff_home, member_handoff_new
+from core.member_device_io import MemberHandoff, member_handoff_free, member_handoff_new
 from core.nested_start import nested_start_answer, nested_start_drop
 from gbdt.fit_calls import xg_start_link
 from gbdt.start_link_body import GB_START_HALF_LOGIT, GB_START_LOGIT, GB_START_MULTINOMIAL, gb_start_columns
@@ -65,10 +65,6 @@ struct GbdtStartScores(Movable):
         else:
             self.host = List[Float32](length=rows * cols, fill=Float32(0.0))
             self.word = Int(self.host.unsafe_ptr())
-
-    def home(self, route: DeviceRoute) raises -> List[Float32]:
-        """The words on the host: a copy (one download of a slot, counted)."""
-        return member_handoff_home(route, self.slot.view()) if self.slot.given() else self.host.copy()
 
     def __deinit__(deinit self):
         try:

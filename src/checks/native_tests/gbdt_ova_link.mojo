@@ -105,6 +105,11 @@ struct _DeviceFit(GbdtImage):
         raise Error("AttributeError: mojolearn: this check image has no gbdt_resident_predict")
 
     @staticmethod
+    def resident_oob(handle: Int, x: Int, y: Int, weights: Int, start: Int, n_rows: Int, n_stages: Int,
+                     class_stages: Bool, seed: Int, loss: Int, subsample: Float32, alpha: UInt64, dst: Int) raises -> Int:
+        raise Error("AttributeError: mojolearn: this check image has no gbdt_resident_oob")
+
+    @staticmethod
     def ordered_fit(x: Int, y: Int, weights: Int, permutation: Int, n_rows: Int, n_features: Int, n_weights: Int,
                     n_permutation: Int, n_estimators: Int, max_depth: Int, border_count: Int,
                     learning_rate: Float32, l2_leaf_reg: Float32) raises -> String:

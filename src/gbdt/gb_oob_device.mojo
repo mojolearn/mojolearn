@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""XG_GB_OOB on the device (lane w520-s4a): gbdt/gb_oob_body.mojo's curve. The staged raw predictions, y and the
-weights go up once; each stage's subsample is the fit's own launch (gbdt/gpu_util/kernel/bootstrap.mojo
+"""XG_RESIDENT_OOB's curve (lane w520-s4a; gbdt/gb_oob_body.mojo). The staged raw predictions lie on the device, where
+the fitted model made them (gbdt/resident_model.mojo `oob_curve`; audit w1072a: they came home and went up again); y and
+the weights go up once; each stage's subsample is the fit's own launch (gbdt/gpu_util/kernel/bootstrap.mojo
 `launch_bootstrap`, Bernoulli, over a plane of ones, the seed buffer `create_bootstrap_seeds` made from the fit's seed
 carried from stage to stage: the plane holds the stage's in-bag flags); each stage's terms by `gb_oob_term`, their
 weighted sums exact (xtrees/oob.mojo's limb kernels); the stages + 1 means come down once. gbdt/gb_oob_host.mojo
 is the host column."""
 from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
-from max.gpu.host import DeviceContext
-from core.neural_context import process_ctx
+from max.gpu.host import DeviceBuffer, DeviceContext
 from core.soft_f64 import sf64_mul, sf64_from_f32
 from xtrees.exact_oob_sum import E64_LIMBS, E64_FLAGS, e64_add
 from xtrees.oob import E64_THREADS, limb_reduce_kernel, round_kernel
@@ -62,12 +62,12 @@ def _gb_oob_residual_kernel(staged: MutPointer[Float32, MutAnyOrigin], y: MutPoi
         residuals.unsafe_store(i, gb_oob_residual(staged, y.unsafe_load(i), i, Int(first), Int(step)))
 
 
-def gb_oob_curve_device(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: Int, seed: UInt64, loss: Int,
-                        subsample: Float32, alpha: UInt64, dst: Int, initial_step: Int) raises:
-    """`gb_oob_curve_host` on the device: `out` the stages + 1 float64 means."""
-    var ctx = process_ctx["MojolearnGbdtGbOobV1"]()
-    # the initial prediction last: one for every row, or each row's own
-    var d_staged = ctx.enqueue_create_buffer[DType.float32]((n * stages + (n if initial_step != 0 else 1)) * dim)
+def gb_oob_curve_device(ctx: DeviceContext, mut d_staged: DeviceBuffer[DType.float32], y: Int, w: Int, n: Int,
+                        stages: Int, dim: Int, seed: UInt64, loss: Int, subsample: Float32, alpha: UInt64, dst: Int,
+                        initial_step: Int) raises:
+    """`gb_oob_curve_host` on the device: `dst` the stages + 1 float64 means. `d_staged`, a buffer of `ctx`: the stages'
+    n x stages x dim raw scores and the initial prediction's behind them, one for every row or (`initial_step` 1) each
+    row's own. Waits for its own work: past it the caller may release `d_staged`."""
     var d_y = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
     var d_w = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
     var d_bag = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
@@ -80,7 +80,6 @@ def gb_oob_curve_device(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: I
     var flags = ctx.enqueue_create_buffer[DType.int32](E64_FLAGS)
     var words = ctx.enqueue_create_buffer[DType.uint64](2 * (stages + 1))
     flags.enqueue_fill(Int32(0))
-    ctx.enqueue_copy(dst_buf=d_staged, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=staged))
     ctx.enqueue_copy(dst_buf=d_y, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=y))
     if w != 0:
         ctx.enqueue_copy(dst_buf=d_w, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=w))
@@ -131,7 +130,6 @@ def gb_oob_curve_device(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: I
     gb_oob_carry(op, stages + 1)
     _ = residuals^
     _ = quantile_ws^
-    _ = d_staged^
     _ = d_y^
     _ = d_w^
     _ = d_bag^

@@ -157,7 +157,7 @@ from gbdt.fit_request import GbdtFitArgs, GbdtFitOutcome, gbdt_string_at
 from gbdt.fit_calls import (
     xg_row_major, xg_model_dim, xg_fit, xg_resident, xg_resident_prepare, xg_resident_predict, xg_predict,
     xg_predict_multi, xg_sigmoid_pair, xg_binary, xg_feature_freq_fit, xg_ordered_fit, xg_importances, xg_slot_x,
-    xg_caps, xg_slot_nan, xg_slot_category_fit, xg_gb_oob,
+    xg_caps, xg_slot_nan, xg_slot_category_fit, xg_gb_oob, xg_resident_oob,
 )
 from gbdt.fit_request import XG_CAP_RESIDENT, XG_CAP_SLOT_X, XG_CAP_FIT_SLOT_X
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
@@ -165,8 +165,10 @@ from core.fold_x_word import fold_x_word
 from core.member_handed_dst import MemberHandedDst
 from core.member_device_io import (
     MemberHandoff, MemberHandoffSaved, member_is_handoff, member_handoff_codes, member_handoff_enter,
-    member_handoff_free, member_handoff_home, member_handoff_new, member_handoff_read_view, member_word_view,
+    member_handoff_adopt, member_handoff_free, member_handoff_home, member_handoff_new, member_handoff_read_view,
+    member_handoff_rows, member_word_view, member_words_view,
 )
+from core.member_predict_dst import MemberLeft
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_index, member_fold_take_f32,
     member_fold_take_view, member_fold_store_ready,
@@ -2214,6 +2216,25 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
 
 
 
+def _sk_split_slot(call: _CallPtr, held_out: List[UInt8], n_train: Int, n_eval: Int,
+                   mut x_eval: List[Float32]) raises -> MemberHandoff:
+    """The two parts of an X held on the device (audit w1072a): the rows `held_out` marks at home in `x_eval` (one
+    download, counted), the others gathered in a slot the caller frees, each part in the rows' own order."""
+    var train = List[Int64](capacity=n_train)
+    var held = List[Int64](capacity=n_eval)
+    for i in range(len(held_out)):  # native data loop (one row number a row, once per such fit)
+        if held_out[i] != 0:
+            held.append(Int64(i))
+        else:
+            train.append(Int64(i))
+    var x = member_word_view(call[].x.data, call[].x.rows, call[].x.cols)
+    var given = member_handoff_adopt(call[].route, x)  # the caller's own slot: never freed here
+    var aside = MemberLeft(member_handoff_rows(given, held))
+    x_eval = member_handoff_home(call[].route, aside.slot.view())
+    _ = aside.slot.slot  # freed once its words are home
+    return member_handoff_rows(given, train)
+
+
 def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     """scikit-learn's early stopping without an eval_set (n_iter_no_change set): ceil(validation_fraction * rows)
     rows set aside (scikit-learn's test_size), drawn from random_state, stratified by class for the classifier (as
@@ -2222,12 +2243,12 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     views come back after. A weighted fit's held-out rows keep their weights, and their loss is the weighted average
     (scikit-learn's sample_weight_val). The row draw is serial by
     nature (Fisher-Yates: each swap reads the order the last left); the two row copies split rows over the host
-    workers. Host rows only: a device X (the fold slot) is refused in words. Once per fit."""
+    workers. An X held on the device (a slot's word; audit w1072a: refused, so a Pipeline whose scaler leaves its output
+    there could not end in a boosting that stops early) gives its training rows in a slot, gathered there, and its
+    held-out rows, which the fit reads on the host, by one download (`_sk_split_slot`). Once per fit."""
     _whole(call)
     _dense(call[].x, MEMBER_F32, "X")
-    if call[].x.data < 0:
-        raise Error("NotImplementedError: n_iter_no_change without eval_set sets the validation rows aside on the "
-            + "host, and this fit's X is held on the device; give eval_set")
+    var handed = call[].x.data < 0
     var rows = call[].x.rows
     var cols = call[].x.cols
     var classifier = slot[].kind == _KIND_CLASSIFIER
@@ -2251,13 +2272,18 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         # validation_fraction=None (HistGradientBoosting): the loss of the training rows themselves decides
         var saved_ex0 = call[].eval_x
         var saved_ey0 = call[].eval_y
+        var home = List[Float32]()
         try:
             call[].eval_x = call[].x
+            if handed:
+                home = member_handoff_home(call[].route, member_word_view(call[].x.data, rows, cols))
+                call[].eval_x = member_words_view(home, rows, cols)
             call[].eval_y = call[].y
             _fit_body[I](slot, call, call[].weights, train_decides=True)
         finally:
             call[].eval_x = saved_ex0
             call[].eval_y = saved_ey0
+        _ = len(home)  # read through its view by the fit above
         # (audit w707a) scikit-learn's validation_score_ is empty here: the scores its rule reads are train_score_
         slot[].test = List[Float64]()
         slot[].has_test = False
@@ -2302,13 +2328,14 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         else:
             place[i] = n_train
             n_train += 1
-    var x_train = List[Float32](length=n_train * cols, fill=0.0)
-    var x_eval = List[Float32](length=n_eval * cols, fill=0.0)
+    var wide = 0 if handed else cols  # (the copy below takes no word of an X held on the device)
+    var x_train = List[Float32](length=max(n_train * wide, 1), fill=0.0)
+    var x_eval = List[Float32](length=max(n_eval * wide, 1), fill=0.0)
     var y_train = List[UInt32](length=n_train, fill=0)
     var y_eval = List[UInt32](length=n_eval, fill=0)
     var w_train = List[UInt32](length=n_train if weighted else 1, fill=0)
     var w_eval = List[UInt32](length=n_eval if weighted else 1, fill=0)
-    var xs = call[].x.data
+    var xs = Int(x_train.unsafe_ptr()) if handed else call[].x.data  # (a real address for the copy of no words)
     var ys = call[].y.data
     var ws = call[].weights.data if weighted else 0
     var xt = Int(x_train.unsafe_ptr())
@@ -2323,15 +2350,15 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     var chunk = host_predict_chunk(rows, tasks)
 
     def copy(unit: Int) {imm xs, imm ys, imm ws, imm xt, imm xe, imm yt, imm ye, imm wt, imm we, imm hp, imm pp,
-                         imm chunk, imm rows, imm cols, imm weighted}:
+                         imm chunk, imm rows, imm wide, imm weighted}:
         var held = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=hp)
         var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var src_y = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=ys)
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
             var p = at[unsafe_offset=i]
-            var into = (xe if held[unsafe_offset=i] != 0 else xt) + p * cols * 4
-            unsafe_memcpy(dest=_F32P(unsafe_from_address=into), src=_F32P(unsafe_from_address=xs + i * cols * 4),
-                          count=cols)
+            var into = (xe if held[unsafe_offset=i] != 0 else xt) + p * wide * 4
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=into), src=_F32P(unsafe_from_address=xs + i * wide * 4),
+                          count=wide)
             if held[unsafe_offset=i] != 0:
                 MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=ye)[unsafe_offset=p] = src_y[unsafe_offset=i]
             else:
@@ -2341,6 +2368,11 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
                     UInt32, MutUntrackedOrigin](unsafe_from_address=ws)[unsafe_offset=i]
 
     host_parallelize(copy, tasks)
+    var kept = MemberLeft(MemberHandoff())
+    if handed:
+        kept = MemberLeft(_sk_split_slot(call, held_out, n_train, n_eval, x_eval))
+    var train_word = fold_x_word(kept.slot.slot) if handed else xt
+    var eval_word = Int(x_eval.unsafe_ptr())
     var y_dtype = MEMBER_I32 if classifier else MEMBER_F32
     var saved_x = call[].x
     var saved_y = call[].y
@@ -2351,11 +2383,11 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     if weighted:
         eval_weights = MemberMatrix(we, n_eval, 1, MEMBER_F32)
     try:
-        call[].x = MemberMatrix(xt, n_train, cols, MEMBER_F32)
+        call[].x = MemberMatrix(train_word, n_train, cols, MEMBER_F32)
         call[].y = MemberMatrix(yt, n_train, 1, y_dtype)
         if weighted:
             call[].weights = MemberMatrix(wt, n_train, 1, MEMBER_F32)
-        call[].eval_x = MemberMatrix(xe, n_eval, cols, MEMBER_F32)
+        call[].eval_x = MemberMatrix(eval_word, n_eval, cols, MEMBER_F32)
         call[].eval_y = MemberMatrix(ye, n_eval, 1, y_dtype)
         _fit_body[I](slot, call, eval_weights)
     finally:
@@ -2364,7 +2396,8 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         call[].weights = saved_w
         call[].eval_x = saved_ex
         call[].eval_y = saved_ey
-    _ = len(x_train)  # the training and validation copies the fit read through their addresses
+    _ = kept.slot.slot  # the training rows' slot, the training and validation copies: read by the fit through their words
+    _ = len(x_train)
     _ = len(x_eval)
     _ = len(y_train)
     _ = len(y_eval)
@@ -3186,7 +3219,7 @@ def _apply_from(slot: _SlotPtr, call: _CallPtr, mode: Int, dst: Int, start: Int)
     if coded:
         _category_apply(slot, Int(cm.unsafe_ptr()), rows, call[].cat_keys)
         if handle >= 0:
-            var wrote = xg_resident_predict(entry, handle, Int(cm.unsafe_ptr()), rows, dst, mode, False)
+            var wrote = xg_resident_predict(entry, handle, Int(cm.unsafe_ptr()), rows, dst, mode, False, start)
             _ = len(cm)
             return wrote
     var width = _apply_text(slot, entry, mode, Int(cm.unsafe_ptr()), rows, dst, start)
@@ -3527,15 +3560,7 @@ def _captured_from(slot: _SlotPtr, call: _CallPtr, link: Int, capture: Int, stag
     """`_captured` by the per-call parse of the model text; `start`: the rows' own starting scores, 0 none."""
     var entry = entry_ref_gil_free(call[].route.entry)
     var rows = call[].x.rows
-    var x_at = call[].x.data
-    var home = List[Float32]()
-    if x_at < 0:
-        # (lane w1072) a fit over a slot's rows that draws them (`_sk_oob`) reads them home once, counted: the address was
-        # read as host words
-        home = member_handoff_home(call[].route, member_word_view(x_at, rows, call[].x.cols))
-        x_at = Int(home.unsafe_ptr())
-    var cm = _column_major(x_at, rows, call[].x.cols)
-    _ = len(home)  # read through its address above
+    var cm = _column_major(call[].x.data, rows, call[].x.cols)  # (host rows: no slot reaches the staged queries, `_handoff_op`)
     if len(slot[].cat_map) > 0:
         _category_apply(slot, Int(cm.unsafe_ptr()), rows, call[].cat_keys)
     var kind = _CAPTURE_CLASS_STAGES if capture == _CAPTURE_STAGED and slot[].class_trees else capture
@@ -3877,22 +3902,17 @@ def _oob_starts(scores: List[Float32], rows: Int, dim: Int, mut staged: List[Flo
 
 def _sk_oob(slot: _SlotPtr, call: _CallPtr, y: Int, w: Int, scores: GbdtStartScores) raises:
     """The out-of-bag curve of a GradientBoosting fit with subsample < 1, once at its end: the staged raw predictions
-    over the fit's own rows (`_captured`), then XG_GB_OOB, both on the route's gbdt entry (gbdt/gb_oob_body.mojo: each
-    stage's subsample regenerated from the fit's seed by the fit's own draw, the rows it left out scored in
-    scikit-learn's units). Paid only by a fit that sets subsample < 1. `scores`: the rows' own starting scores of a fit
-    that starts from an estimator (lane w1072), whose initial loss each row's own score gives; no block otherwise."""
+    over the fit's own rows, then the curve, on the route's gbdt entry (gbdt/gb_oob_body.mojo: each stage's subsample
+    regenerated from the fit's seed by the fit's own draw, the rows it left out scored in scikit-learn's units). An image
+    with the resident model runs both there in one call, the scores never on the host and X read where the fit read it
+    (XG_RESIDENT_OOB, audit w1072a: they came home and went up again); the host image over host words (`_captured_from`,
+    XG_GB_OOB). Paid only by a fit that sets subsample < 1. `scores`: the rows' own starting scores of a fit that starts
+    from an estimator (lane w1072), whose initial loss each row's own score gives; no block otherwise."""
     var entry = entry_ref_gil_free(call[].route.entry)
     var rows = call[].x.rows
     var stages = max(_sk_tree_count(slot), 1)
     var dim = slot[].dim
     var started = scores.word != 0
-    var staged = List[Float32](length=(rows * stages + (rows if started else 1)) * dim, fill=0.0)
-    _ = _captured_from(slot, call, 0, _CAPTURE_STAGED, stages, Int(staged.unsafe_ptr()), scores.word)
-    if started:
-        _oob_starts(scores.home(call[].route), rows, dim, staged, rows * stages * dim)
-    else:
-        for d in range(dim):  # small-loop(the output columns): the initial prediction behind the stages'
-            staged[rows * stages * dim + d] = Float32(_sk_start(slot, d))
     var loss = slot[].config.loss
     var code = 0  # gbdt/gb_oob_body.mojo GB_OOB_SQUARED
     if loss == "MAE":
@@ -3911,6 +3931,20 @@ def _sk_oob(slot: _SlotPtr, call: _CallPtr, y: Int, w: Int, scores: GbdtStartSco
         code = 6
         alpha = slot[].sk[_SK_W_HUBER]
     var curve = List[Float64](length=stages + 1, fill=0.0)
+    var handle = _resident(slot, entry)
+    if handle >= 0:
+        var asked: List[Int] = [rows, stages, 1 if slot[].class_trees else 0, slot[].config.random_state, code,
+            Int(bitcast[DType.uint32](Float32(slot[].config.subsample))), Int(bitcast[DType.int64](alpha))]
+        _ = xg_resident_oob(entry, handle, call[].x.data, y, w, scores.word, Int(curve.unsafe_ptr()), asked)
+        slot[].oob = curve^
+        return
+    var staged = List[Float32](length=(rows * stages + (rows if started else 1)) * dim, fill=0.0)
+    _ = _captured_from(slot, call, 0, _CAPTURE_STAGED, stages, Int(staged.unsafe_ptr()), scores.word)
+    if started:
+        _oob_starts(scores.host, rows, dim, staged, rows * stages * dim)  # (a host image's scores are host words)
+    else:
+        for d in range(dim):  # small-loop(the output columns): the initial prediction behind the stages'
+            staged[rows * stages * dim + d] = Float32(_sk_start(slot, d))
     var words: List[Int] = [rows, stages, dim, slot[].config.random_state, code,
         Int(bitcast[DType.uint32](Float32(slot[].config.subsample))), Int(bitcast[DType.int64](alpha)),
         1 if started else 0]

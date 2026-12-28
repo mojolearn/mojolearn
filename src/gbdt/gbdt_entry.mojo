@@ -15,7 +15,6 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from std.memory import bitcast
 from core.host_column import HOST_COLUMN
 from gbdt.gb_oob_host import gb_oob_curve_host  # (lane w520-s4a) XG_GB_OOB, the host column
-from gbdt.gb_oob_device import gb_oob_curve_device  # (lane w520-s4a) XG_GB_OOB, a GPU image
 from gbdt.start_link_host import gb_start_link_host  # (lane w1072) XG_START_LINK, the host column
 from gbdt.start_link_device import gb_start_link_device  # (lane w1072) XG_START_LINK, a GPU image
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -31,7 +30,7 @@ from gbdt.fit_request import (
     gbdt_outcome_sizes, gbdt_outcome_copy, gbdt_outcome_free, gbdt_string_at,
     XG_PREDICT, XG_PREDICT_MULTI, XG_BINARY, XG_SIGMOID_PAIR, XG_RESIDENT_PREPARE, XG_RESIDENT_PREDICT,
     XG_CAP_RESIDENT, XG_ORDERED_FIT, XG_FEATURE_FREQ_FIT, XG_IMPORTANCES, XG_CAP_SLOT_X, XG_CAP_FIT_SLOT_X,
-    XG_SLOT_NAN, XG_SLOT_CATEGORY_FIT, XG_GB_OOB, XG_START_LINK,
+    XG_SLOT_NAN, XG_SLOT_CATEGORY_FIT, XG_GB_OOB, XG_START_LINK, XG_RESIDENT_OOB,
 )
 
 
@@ -82,6 +81,14 @@ trait GbdtImage:
     @staticmethod
     def resident_predict(handle: Int, x: Int, n_rows: Int, dst: Int, mode: Int, row_major: Bool,
                          start: Int) raises -> Int:
+        ...
+
+    # GradientBoosting's out-of-bag curve of a prepared model over its fit's
+    # rows (XG_RESIDENT_OOB; its words there). An image with the resident
+    # model only; every other image scores the staged words (XG_GB_OOB).
+    @staticmethod
+    def resident_oob(handle: Int, x: Int, y: Int, weights: Int, start: Int, n_rows: Int, n_stages: Int,
+                     class_stages: Bool, seed: Int, loss: Int, subsample: Float32, alpha: UInt64, dst: Int) raises -> Int:
         ...
 
     # The OrderedRMSE and two-level FeatureFreq fits: the model text.
@@ -240,18 +247,21 @@ def _run[I: GbdtImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int) rai
         return I.slot_category_fit(_addr(aa, 0), _int(pp, 0), _int(pp, 1), _addr(aa, 1), _int(pp, 2),
                                    _addr(aa, 2), _int(pp, 3))
     if op == XG_GB_OOB:
-        # (lane w520-s4a) GradientBoosting's out-of-bag curve: the host column's body in a host image (HOST_COLUMN),
-        # the device's in a GPU image; the same words (gbdt/gb_oob_body.mojo)
-        _spans("gbdt out-of-bag curve", na, 4, np, 8)
-        var sub = bitcast[DType.float32](UInt32(_int(pp, 5)))
-        var alpha = UInt64(_int(pp, 6))
+        # (lane w520-s4a) GradientBoosting's out-of-bag curve on the host column; a GPU image's is XG_RESIDENT_OOB, the
+        # same words (gbdt/gb_oob_body.mojo)
         comptime if HOST_COLUMN:
+            _spans("gbdt out-of-bag curve", na, 4, np, 8)
             gb_oob_curve_host(_addr(aa, 0), _addr(aa, 1), _addr(aa, 2), _int(pp, 0), _int(pp, 1), _int(pp, 2),
-                              UInt64(_int(pp, 3)), _int(pp, 4), sub, alpha, _addr(aa, 3), _int(pp, 7))
+                              UInt64(_int(pp, 3)), _int(pp, 4), bitcast[DType.float32](UInt32(_int(pp, 5))),
+                              UInt64(_int(pp, 6)), _addr(aa, 3), _int(pp, 7))
+            return _int(pp, 1) + 1
         else:
-            gb_oob_curve_device(_addr(aa, 0), _addr(aa, 1), _addr(aa, 2), _int(pp, 0), _int(pp, 1), _int(pp, 2),
-                                UInt64(_int(pp, 3)), _int(pp, 4), sub, alpha, _addr(aa, 3), _int(pp, 7))
-        return _int(pp, 1) + 1
+            raise Error("gbdt out-of-bag curve: a GPU image scores its resident model's stages (XG_RESIDENT_OOB)")
+    if op == XG_RESIDENT_OOB:
+        _spans("gbdt resident out-of-bag curve", na, 5, np, 8)
+        return I.resident_oob(_int(pp, 0), _addr(aa, 0), _addr(aa, 1), _addr(aa, 2), _addr(aa, 4), _int(pp, 1),
+                              _int(pp, 2), _int(pp, 3) != 0, _int(pp, 4), _int(pp, 5),
+                              bitcast[DType.float32](UInt32(_int(pp, 6))), UInt64(_int(pp, 7)), _addr(aa, 3))
     if op == XG_START_LINK:
         # (lane w1072) the scores a boosting starts from an estimator's probabilities (gbdt/start_link_body.mojo): the
         # host column's rows in a host image, the device's in a GPU image
@@ -299,7 +309,7 @@ def gbdt_entry_releases(operation: Int) -> Bool:
     return ((operation >= XG_PREDICT and operation <= XG_RESIDENT_PREDICT) or operation == XG_ORDERED_FIT
             or operation == XG_FEATURE_FREQ_FIT or operation == XG_FIT or operation == XG_FIT_ROWMAJOR
             or operation == XG_IMPORTANCES or operation == XG_SLOT_CATEGORY_FIT or operation == XG_GB_OOB
-            or operation == XG_START_LINK)
+            or operation == XG_START_LINK or operation == XG_RESIDENT_OOB)
 
 
 def gbdt_entry_dispatch[I: GbdtImage](operation: Int, aa: Int, na: Int, pp: Int, np: Int,

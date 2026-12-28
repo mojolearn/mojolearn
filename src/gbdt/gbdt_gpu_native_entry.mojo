@@ -62,6 +62,7 @@ from gbdt.mojolearn_gbdt_run import (
     _gbdt_lock,
     _gbdt_lock_word,
     _gbdt_locked_insert_run,
+    _gbdt_locked_oob,
     _gbdt_locked_predict,
     _gbdt_unlock,
     _i64_ptr,
@@ -351,6 +352,12 @@ struct _GbdtGpuImage(GbdtImage):
     def resident_predict(handle: Int, x: Int, n_rows: Int, dst: Int, mode: Int, row_major: Bool,
                          start: Int) raises -> Int:
         return gbdt_resident_predict_native(handle, x, n_rows, dst, mode, row_major, start)
+
+    @staticmethod
+    def resident_oob(handle: Int, x: Int, y: Int, weights: Int, start: Int, n_rows: Int, n_stages: Int,
+                     class_stages: Bool, seed: Int, loss: Int, subsample: Float32, alpha: UInt64, dst: Int) raises -> Int:
+        return _gbdt_locked_oob(handle, _f32_ptr(x), n_rows, y, weights, start, n_stages, class_stages, UInt64(seed),
+                                loss, subsample, alpha, dst)
 
     @staticmethod
     def ordered_fit(x: Int, y: Int, weights: Int, permutation: Int, n_rows: Int, n_features: Int, n_weights: Int,

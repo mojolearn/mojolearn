@@ -20,7 +20,7 @@ from gbdt.fit_request import (
     XG_OUTCOME_SIZES, XG_OUTCOME_COPY, XG_OUTCOME_FREE, XG_MODEL_DIM, XG_CAP_ROW_MAJOR, gbdt_string_at,
     XG_PREDICT, XG_PREDICT_MULTI, XG_BINARY, XG_SIGMOID_PAIR, XG_RESIDENT_PREPARE, XG_RESIDENT_PREDICT,
     XG_CAP_RESIDENT, XG_ORDERED_FIT, XG_FEATURE_FREQ_FIT, XG_IMPORTANCES, XG_OUTCOME_WORDS, XG_CAP_SLOT_X,
-    XG_CAP_FIT_SLOT_X, XG_SLOT_NAN, XG_SLOT_CATEGORY_FIT, XG_GB_OOB, XG_START_LINK,
+    XG_CAP_FIT_SLOT_X, XG_SLOT_NAN, XG_SLOT_CATEGORY_FIT, XG_GB_OOB, XG_START_LINK, XG_RESIDENT_OOB,
 )
 
 
@@ -145,6 +145,15 @@ def xg_gb_oob(entry: EntryRef, staged: Int, y: Int, w: Int, dst: Int, words: Lis
     _ = a  # raw span addresses do not retain their owners
     _ = f
     return result
+
+
+def xg_resident_oob(entry: EntryRef, handle: Int, x: Int, y: Int, w: Int, start: Int, dst: Int, words: List[Int]) raises -> Int:
+    """XG_RESIDENT_OOB (audit w1072a): the curve of `xg_gb_oob` over a prepared model's own stages, on the device; `words`
+    the seven parameter words behind the handle's (fit_request.mojo XG_RESIDENT_OOB)."""
+    var a: Array[Int, 5] = [x, y, w, dst, start]
+    var p: Array[Int, 8] = [handle, words[0], words[1], words[2], words[3], words[4], words[5], words[6]]
+    var f: Array[Float64, 8] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    return entry_ref_call(entry, entry_ref_op(entry, XG_RESIDENT_OOB), a, p, f)
 
 
 def xg_predict_multi(entry: EntryRef, text: Int, text_bytes: Int, x: Int, n_rows: Int, dst: Int,

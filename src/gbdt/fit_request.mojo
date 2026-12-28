@@ -103,7 +103,7 @@ from core.fit_loop_clock import FitLoop
 # are gone with their one caller, the shared trees of a GradientBoostingClassifier of three classes or more (it grows
 # one tree per class, whose text holds its leaf weights).
 # v6 (lane w1072): XG_PREDICT_MULTI and XG_RESIDENT_PREDICT take the rows' own starting scores, XG_GB_OOB where the
-# initial prediction's scores lie, and XG_START_LINK is new.
+# initial prediction's scores lie, and XG_START_LINK and XG_RESIDENT_OOB are new.
 comptime GBDT_ENTRY_ABI = "mojolearn.trees.gbdt.v6"
 #: the words XG_OUTCOME_SIZES writes
 comptime XG_OUTCOME_WORDS = 10
@@ -135,15 +135,19 @@ comptime XG_SLOT_CATEGORY_FIT = 18
 #: (lane w520-s4a) GradientBoosting's out-of-bag curve (gbdt/gb_oob_body.mojo): addrs [staged raw predictions float32 rows x
 #: stages x dim and behind them the initial prediction's dim (lane w707b), y float32, w float32 or 0, dst float64 stages + 1]; params [n, stages, dim, seed, loss, subsample (the
 #: float32 bits), alpha (the float64 bits), the initial prediction's step (lane w1072: 0 one for every row; 1 each row's
-#: own, rows x dim words)]; the device image runs gb_oob_device, the host
-#: image gb_oob_host. Returns stages + 1.
+#: own, rows x dim words)]; the host image only (gbdt/gb_oob_host.mojo). Returns stages + 1.
 comptime XG_GB_OOB = 19
 #: (lane w1072) the scores a boosting starts each row at from an estimator's class probabilities
 #: (gbdt/start_link_body.mojo): addrs [probabilities float32 rows x cols, dst float32 planes of the rows], each a host
 #: address or, on a GPU image, a hand-off slot's negative word; params [n, cols, link GB_START_*]; the device image runs
 #: start_link_device, the host image start_link_host. Returns the planes written.
 comptime XG_START_LINK = 20
-comptime XG_OP_COUNT = 21
+#: (audit w1072a) the same curve on an image with XG_CAP_RESIDENT, whose staged scores stay on the device: addrs [the
+#: fit's row-major x (a host address or a hand-off slot's negative word), y float32, w float32 or 0, dst float64 stages +
+#: 1, the rows' own starting scores (XG_PREDICT_MULTI's `start`) or 0]; params [handle, n, stages, one tree per class a
+#: stage, seed, loss, subsample (the float32 bits), alpha (the float64 bits)]. Returns stages + 1.
+comptime XG_RESIDENT_OOB = 21
+comptime XG_OP_COUNT = 22
 
 comptime XG_CAP_ROW_MAJOR = 1
 #: the image holds device-resident parsed models (XG_RESIDENT_*)
