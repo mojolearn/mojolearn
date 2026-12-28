@@ -30,6 +30,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast
 from max.gpu.host import DeviceContext, DeviceBuffer
 
+from core.fold_x_device import fold_x_emit
 from core.soft_f64 import sf64_from_f32
 from decomposition.estimator import (
     pca_fit_full_host,
@@ -190,8 +191,7 @@ def pca_project_x(
         ctx.enqueue_copy(dst_buf=mu, src_ptr=mean_ptr)
         ctx.enqueue_copy(dst_buf=components, src_ptr=components_ptr)
         pca_transform(ctx, x, mu, components, out, n_rows, n_features, n_components)
-        ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out)
-        ctx.synchronize()
+        fold_x_emit(ctx, out, Int(out_ptr), n_rows * n_components)  # (lane w1042: to the host, or into a slot; waits)
         _ = mu^
         _ = components^
         _ = out^

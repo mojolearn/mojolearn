@@ -52,6 +52,9 @@ struct FaultExec(Exec, Movable):
         self.fault(2)
         self.host.upload(dst, src, n)
 
+    def leave(mut self, word: Int, src: FP, n: Int, form: Int) raises:
+        self.host.leave(word, src, n, form)
+
     def download(mut self, dst: FP, src: FP, n: Int) raises:
         self.host.download(dst, src, n)
 

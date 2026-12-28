@@ -105,8 +105,10 @@ from core.member_abi import (
     MEMBER_BLOCK_NOTICES, MEMBER_IMPORT_DONE, MEMBER_X_UNTESTED, MEMBER_PAIRED,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_DEVICE_X_PREDICT
-from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
+from core.member_device_io import MemberHanded, member_handoff_route, member_handoff_write_view, member_word_view
 from core.member_families import MEMBER_FAMILY_PLS
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, SEQ_ROUTE_STORE
 from core.member_notices import member_notice_add, MEMBER_NOTICE_PLS_RESIDUAL, MEMBER_NOTICE_WORDS
@@ -367,6 +369,11 @@ def _write(mut kit: DKit, a: Int, dst: MemberMatrix, estimator: String) raises:
     if dst.rows != kit.nrows(a) or dst.cols != kit.ncols(a):
         raise Error("ValueError: the output buffer of a " + estimator + " member holds " + String(kit.nrows(a))
             + " x " + String(kit.ncols(a)) + " values")
+    if dst.data < 0 and kit.size(a) > 0 and kit.matrices[a].device >= 0:
+        # a hand-off slot (lane w1041, `pls_member_v2`): the kit's one download writes it device to device
+        # (x_decomp/resident.mojo `dev_download_run`), whether or not the matrix has host words too
+        kit.dev_download(kit.matrices[a].device, dst.data, kit.size(a))
+        return
     _take(kit, a, dst.data, kit.size(a))
 
 
@@ -519,7 +526,16 @@ def _query(slot: _SlotP, call: _CallP, operation: Int) raises:
                 result = pls_project(kit, x, mean, scale, basis)
                 if paired:
                     second = pls_project(kit, b, b_mean, b_scale, b_basis)
-        _write(kit, result, call[].dst, estimator)
+        if call[].dst.data < 0 and kit.size(result) > 0 and kit.matrices[result].device < 0:
+            # a hand-off slot, and an answer the kit made in host words (a step with no device form): uploaded once,
+            # counted (lane w1041)
+            _dense(call[].dst, "the output buffer", estimator)
+            kit.host(result)
+            member_handoff_write_view(call[].route, member_word_view(call[].dst.data, kit.nrows(result),
+                                                                     kit.ncols(result)), kit.at(result))
+            call[].crossed += 1
+        else:
+            _write(kit, result, call[].dst, estimator)
         if second >= 0:
             _write(kit, second, call[].weights, estimator)
     finally:
@@ -680,8 +696,9 @@ def _rows_bits(call: _CallP) -> Int:
     if not seq_rows_route(call[].route):
         return 0
     # a hand-off X too (lane w833): `member_rows_open` takes the slot into a pool id, `MemberHanded` in the ABI entry
+    # and a hand-off dst (lane w1041, `_write`)
     return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | (
-        MEMBER_DEVICE_X_PREDICT if member_handoff_route(call[].route) else 0)
+        MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT if member_handoff_route(call[].route) else 0)
 
 
 def _pls_member(operation: Int, address: Int) raises -> Int:
@@ -735,12 +752,16 @@ def pls_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     """The member entry of PLSRegression, PLSCanonical and CCA (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallP(unsafe_from_address=address), operation, "PLS")
+        var call = member_call_at(address)
+        var handed = MemberHanded(call, operation, "PLS")
+        var left = MemberHandedDst(call, operation)
         var word = 0
         try:
+            left.open_slot(call)
             word = _pls_member(operation, address)
         finally:
-            handed.close(_CallP(unsafe_from_address=address))
+            left.close(call)
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

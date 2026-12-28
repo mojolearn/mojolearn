@@ -1,0 +1,12 @@
+diff --git a/glm/linear_svm_member.mojo b/glm/linear_svm_member.mojo
+--- a/glm/linear_svm_member.mojo
++++ b/glm/linear_svm_member.mojo
+@@ -633,7 +633,7 @@
+         # SCORE (`_rest`: core/member_device_io.mojo `member_handoff_enter`), and leave LinearSVR's predictions and
+         # LinearSVC's decisions in a hand-off dst (lane w1041)
+         return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+-                | MEMBER_DEVICE_DST_PREDICT)
++                )  # SABOTAGE w1041a-linear-svm-outputs-home: the predictions come home again
+     return 0
+
+

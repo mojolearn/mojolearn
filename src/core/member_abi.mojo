@@ -142,9 +142,11 @@ core/member_device_io.mojo (`member_handoff_new` / `_free`, `member_x_word`, `me
   * LIFETIME: the caller owns every hand-off slot it made, from `member_handoff_new` until its `member_handoff_free`,
     across any number of calls (a view outlives the call that wrote it). It frees a slot only after every call that
     reads it returned (the store's free synchronizes its context; AGENTS.md part 6: a buffer a view still reads is
-    kept alive). A FIT never keeps the slot id of a hand-off X: a kind with MEMBER_BORROWS_FIT is not handed one
-    (the carrier keeps its fit X on the host, THE LIFETIME RULE above), so a carrier frees its fit blocks when the
-    fit returns. The id carries a generation (core/device_store.mojo), so a slot read after its free is refused.
+    kept alive). A FIT never keeps the slot id of a hand-off X: a kind that keeps its fit's rows (MEMBER_BORROWS_FIT
+    over host rows) answers MEMBER_DEVICE_X_FIT only where a fit given a slot copies the rows into a slot of the state's
+    own (one device copy; audit w1042a), and a kind without the bit is handed a host block (THE LIFETIME RULE above). So
+    a carrier frees its fit blocks when the fit returns. The id carries a generation (core/device_store.mojo), so a slot
+    read after its free is refused.
   * BITS: a slot holds the bytes a host block would hold (a byte copy each way), so a chain run on hand-off views
     gives the bits of the same steps run by hand on host blocks.
 
@@ -1187,6 +1189,14 @@ struct MemberCall(Movable):
     # its label classes (core/member_label_texts.mojo). Not given (rows 0) to every other call; no other member
     # reads it.
     var labels_told: MemberMatrix
+    # APPENDED 2026-12-28 (audit w1041a; additive, the layout word does not move): THE CALL'S OWN COUNT of what a member on
+    # a GPU route brought to host memory during its predictions: one for each step whose words came home for the member's
+    # next step, one for an answer made in host words and uploaded into a hand-off dst (core/member_handed_dst.mojo
+    # `keep`). A member adds to it, once a step and call, where the words cross; the caller reads it after the call (a call
+    # used again keeps its sum), and a meta-estimator adds its members' to its own. No other thread writes it, unlike the
+    # process's counts (core/resident_upload_count.mojo). An answer a caller asks into host words is not counted here: the
+    # caller knows it asked. Read by the explainers' `execution_` (xtrees/agnostic_values_run.mojo).
+    var crossed: Int
 
     def __init__(out self, route: DeviceRoute, state: Int = 0):
         self.layout = MEMBER_CALL_LAYOUT
@@ -1257,10 +1267,18 @@ struct MemberCall(Movable):
         self.positions_off = False
         self.eval_weights = MemberMatrix()
         self.labels_told = MemberMatrix()
+        self.crossed = 0
 
     def array_is_copy(self, i: Int) -> Bool:
         """Entry i of the array block is the core's copy for this call (`array_copied`; one bit test)."""
         return ((self.array_copied >> min(i, 63)) & 1) != 0
+
+    @always_inline
+    def came_home(mut self):
+        """One step of this operation brought its words from the device to host memory (`crossed`); nothing on a CPU
+        route. Called by the member beside the step, once a step and call."""
+        if self.route.device != DEVICE_CPU:
+            self.crossed += 1
 
     def on_cpu(self) -> Bool:
         """The member's RESOLVED device is the CPU (its route says so; no

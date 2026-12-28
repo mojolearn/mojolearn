@@ -42,6 +42,12 @@ trait Exec:
         """This Exec's buffer `src` -> host memory `dst` (n floats)."""
         ...
 
+    def leave(mut self, word: Int, src: FP, n: Int, form: Int) raises:
+        """THE DEVICE HAND-OFF's dst (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): `n` answers of this
+        Exec's buffer `src`, in the form `form` (core/fold_x_word.mojo LEAVE_*), into the slot of the hand-off store the
+        negative word names, where a host address got `download`; waits. The host executor has no slot and refuses."""
+        ...
+
     def download_async(mut self, dst: FP, src: FP, n: Int) raises:
         """`download`, except that `dst` is written by the next `sync()`
         (the device queues its copy; several then share one wait)."""

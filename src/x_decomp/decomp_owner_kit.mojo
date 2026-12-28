@@ -93,15 +93,16 @@ trait DecompDev:
 
     @staticmethod
     def nmf_solve_pool(x_id: Int, pw: F32Ptr, ph: F32Ptr, n: Int, d: Int, nc: Int, solver: Int, a: NmfArgs,
-                       mut loop: FitLoop) raises -> Int:
-        """`nmf_solve` over X already on the device (`x_id` its pool id, read in place; GPU binding only)."""
+                       mut loop: FitLoop, w_id: Int) raises -> Int:
+        """`nmf_solve` over X already on the device (`x_id` its pool id, read in place; GPU binding only). `w_id` (lane
+        w1042): W's pool id, its start read there and its answer written there (`pw` unread); -1: the words at `pw`."""
         ...
 
     @staticmethod
     def nmf_batch(px: F32Ptr, x_id: Int, pw: F32Ptr, ph: F32Ptr, pa: F32Ptr, pb: F32Ptr, n: Int, d: Int, nc: Int,
-                  what: Int, a: NmfBatchArgs) raises -> Int:
+                  what: Int, a: NmfBatchArgs, w_id: Int) raises -> Int:
         """One MiniBatchNMF request (x_decomp/nmf_batch.mojo `nmf_batch_run`): X the pool id `x_id` read in place (GPU
-        binding only), or with -1 the host words at `px`."""
+        binding only), or with -1 the host words at `px`; W likewise the pool id `w_id` or the words at `pw`."""
         ...
 
     @staticmethod

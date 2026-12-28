@@ -32,7 +32,7 @@ model, `import_device_lease`) outside every lock. The two registry locks are nev
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from core.device_zero import enqueue_fill
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
 from core.shared_slot import SharedSlot
 from core.registry_lock import RegistryLock, RegistryHold
 from std.memory import ArcPointer
@@ -549,7 +549,13 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
             fo.shap_feat_cls.unsafe_ptr(), fo.shap_cls_off.unsafe_ptr(), dphic.unsafe_ptr(), spread_dst,
             grid_dim=_grid(pu), block_dim=TPB)
     var dres = _launch_tail(ctx, e, dphi, dout, n, d, k, inter, own)
-    if dres:
+    if dst < 0:
+        # a hand-off slot (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): left there on the device
+        if dres:
+            fold_x_store_into(ctx, dst, dout, len(dout))
+        else:
+            fold_x_store_into(ctx, dst, dphi, len(dphi))
+    elif dres:
         ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=dout)
     else:
         ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=dphi)

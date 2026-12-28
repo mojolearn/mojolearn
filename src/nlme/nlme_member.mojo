@@ -61,7 +61,10 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
     MEMBER_FIT_OPTIONS, MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER, member_call_from_spans, member_unsupported,
 )
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT
 from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -352,16 +355,21 @@ def _run_predict[C: NlmeColumn](slot: _SlotPtr, call: _CallPtr) raises:
         raise Error(_NOT_FITTED)
     var pred = _option(call, 0, 0.0) == 1.0
     var table = _records(slot, call, False, NLME_PREDICT_FIRST)
+    var into = min(call[].dst.data, 0)  # (audit w1041a: a slot's word, opened by the entry; 0 for a host dst)
+    if into < 0 and call[].dst.rows * call[].dst.cols != call[].x.rows:
+        raise Error("ValueError: mojolearn core C API: NonlinearMixedEffects.predict writes " + String(call[].x.rows)
+                    + " float32 values into a slot; got " + String(call[].dst.rows) + " x " + String(call[].dst.cols))
     var fitted = NlmeFitted()
     # the fitted phi, ids and etas read in place (moved, never copied), given back below (care-trees-stats: phi was
     # copied per predict call)
     swap(fitted.phi, slot[].phi)
     swap(fitted.f32, slot[].f32)
     try:
-        var out = nlme_predict_run[C](req^, table, fitted, pred)
+        var out = nlme_predict_run[C](req^, table, fitted, pred, into)
         swap(fitted.phi, slot[].phi)
         swap(fitted.f32, slot[].f32)
-        _write_dst(call, out, "predict")
+        if into == 0:
+            _write_dst(call, out, "predict")
     except error:
         if len(fitted.f32) > 0 or len(fitted.phi) > 0:
             swap(fitted.phi, slot[].phi)
@@ -767,7 +775,8 @@ def _nlme_member(operation: Int, address: Int) raises -> Int:
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             # a prediction's ID and TIME are read from a slot of the device (lane w839; nlme/records_device.mojo)
             if member_handoff_route(call[].route):
-                return _CAPABILITIES | MEMBER_DEVICE_X_PREDICT
+                # ... and its answer left in one (audit w1041a; nlme/device_backend.mojo `predicted`)
+                return _CAPABILITIES | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return _CAPABILITIES
     if operation == MEMBER_OP_NEW:
         if call[].param_count < NW_WORDS or not call[].params:
@@ -844,12 +853,22 @@ def nlme_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
         var address = member_call_from_spans(operation, aa, na, np, nf)
         # a prediction's X that is a slot of the device (lane w839): the operation finds THE FOLD X WORD in `x.data`, and
         # the kernel that builds the records tests ID and TIME in their own words; one compare for any other call
-        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "NonlinearMixedEffects")
+        var call = member_call_at(address)
+        var handed = MemberHanded(call, operation, "NonlinearMixedEffects")
+        var left = MemberHandedDst(call, operation)  # (one compare for a host dst)
         var word = 0
         try:
+            if left.given:
+                left.refuse("NonlinearMixedEffects", False, (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+                if call[].x.data < 0:
+                    left.open_slot(call)
+                else:  # host records are put in time order, and their answers back in input order, on the host
+                    left.open_host(call)
             word = _nlme_member(operation, address)
+            left.keep(call)
         finally:
-            handed.close(_CallPtr(unsafe_from_address=address))
+            left.close(call)
+            handed.close(call)
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # has its lock, the unit entries (nlme/unit_kx_*.mojo, unit_base_host.mojo) are API tables published once,

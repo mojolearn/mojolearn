@@ -41,6 +41,10 @@ def nmf_batch_owner_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
         var w: Int
         var h: Int
         var fits = r.what == NMF_BATCH_FIT
+        # lane w1042: W asked into a hand-off slot (a negative `w_output`) starts and stays on the device
+        var stays = False
+        comptime if RES:
+            stays = r.w_output < 0
         if fits or r.what == NMF_BATCH_FIRST:
             if r.initialization == NMF_INIT_GIVEN:
                 w = kit.add(r.w_initial, -1, n, nc)
@@ -52,13 +56,16 @@ def nmf_batch_owner_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
                 w = started[0]
                 h = started[1]
             h = kit.copy_host(h)
-            if fits:
+            if fits and not stays:
                 w = kit.copy_host(w)
         else:
             var fitted = kit.add(r.h_initial, -1, nc, d)
             h = kit.copy_host(fitted)
             var solves = r.what == NMF_BATCH_SOLVE
-            w = kit.zeros(n if solves else 1, nc if solves else 1)  # a later partial_fit reads no W
+            if stays:  # (a transform: the solve writes every word)
+                w = kit.device_output(n, nc)
+            else:
+                w = kit.zeros(n if solves else 1, nc if solves else 1)  # a later partial_fit reads no W
         # the accumulators, in the request's own stores (a word of the kit's for a solve, which has none)
         var spare = kit.zeros(1, 1)
         var pa = F32Ptr(unsafe_from_address=r.numerator) if r.numerator != 0 else kit.ptr(spare)
@@ -68,7 +75,9 @@ def nmf_batch_owner_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
             id = kit.mats[m].dev  # -1 when the test left X on the host
         # read first: `kit.ptr` borrows the kit mutably, and would bring a device X home
         var px = F32Ptr(unsafe_from_address=Int(0)) if id >= 0 else kit.ptr(m)
-        var steps = X.nmf_batch(px, id, kit.ptr(w), kit.ptr(h), pa, pb, n, d, nc, r.what, r.args)
+        var w_id = kit.device(w) if stays else -1
+        # (`pw` is not read beside a `w_id`: the spare word)
+        var steps = X.nmf_batch(px, id, kit.ptr(spare if stays else w), kit.ptr(h), pa, pb, n, d, nc, r.what, r.args, w_id)
         var err = Float64(0.0)
         if fits:
             err = _err(kit, m, w, h, r.args.beta)

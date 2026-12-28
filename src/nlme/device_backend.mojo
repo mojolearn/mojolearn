@@ -20,6 +20,7 @@ writes the trial etas, `accept` swaps them.
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.fold_x_device import fold_x_store_into
 from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from nlme.layout import nlme_removed_defines
@@ -412,9 +413,10 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBack
         _ = d_etas^
 
     def predicted(mut self, phi: List[Float32], mut order: DeviceBuffer[DType.uint32],
-                  word: Int) raises -> List[Float32]:
+                  word: Int, into: Int = 0) raises -> List[Float32]:
         """The diagnostics pass without residuals and its word `word` (DG_PRED, DG_IPRED) in input order, put back on
-        the device (lane w839): one value a record comes home."""
+        the device (lane w839): one value a record comes home, or, for a negative `into`, stays there in the slot it
+        names (audit w1041a: no value in the list answered)."""
         self._upload_phi(phi)
         self._pas_subject(TASK_DIAG, False, False)
         var column = self.ctx.enqueue_create_buffer[DType.float32](self.n_rec)
@@ -422,6 +424,10 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBack
             self.d_dg.unsafe_ptr(), Int32(word), order.unsafe_ptr(), column.unsafe_ptr(), Int32(self.n_rec),
             grid_dim=(_blocks(self.n_rec, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
+        if into < 0:
+            fold_x_store_into(self.ctx, into, column, self.n_rec)  # (waits)
+            _ = column^
+            return List[Float32]()
         var res = List[Float32](length=self.n_rec, fill=Float32(0.0))
         self.ctx.enqueue_copy(dst_ptr=res.unsafe_ptr(), src_buf=column)
         self.ctx.synchronize()

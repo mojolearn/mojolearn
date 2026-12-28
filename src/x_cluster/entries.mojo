@@ -482,7 +482,9 @@ def bgmm_score_entry[O: ClusterOps](
     i = [labels (n), each row's first largest log responsibility].
     ip[3] (optional, lane apple-fast-py2mojo-cluster): bit 0 adds f[2] =
     predict_proba (the pinned exp of log_resp), bit 1 adds s = [the
-    float-float fold of log_prob_norm]."""
+    float-float fold of log_prob_norm]. ip[4] (optional, with bit 0): a
+    hand-off slot's negative word, which takes predict_proba on the device;
+    every answered block is then empty."""
     var n = ip[0]
     var d = ip[1]
     var kc = ip[2]
@@ -501,7 +503,8 @@ def bgmm_score_entry[O: ClusterOps](
     var flags = ip[3] if len(ip) > 3 else 0
     var proba = List[Float32]()
     var total = Float64(0)
-    bgmm_score(ops, x, n, d, kc, means, pchol, c, lr, lpn, labels, flags, proba, total, x_slot)
+    bgmm_score(ops, x, n, d, kc, means, pchol, c, lr, lpn, labels, flags, proba, total, x_slot,
+               min(ip[4], 0) if len(ip) > 4 and flags == 1 else 0)
     var out = ClusterOut()
     out.f.append(lr^)
     out.f.append(lpn^)
