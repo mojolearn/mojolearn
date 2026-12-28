@@ -1,0 +1,9 @@
+--- a/gbdt/gbdt_schema.mojo
++++ b/gbdt/gbdt_schema.mojo
+@@ -661,5 +661,5 @@
+     var most = 2147483647.0
+     var bound = Int(stages if stages < most else most) + 1
+-    return max(min(wait, bound), 1)
++    return max(min(wait, bound - bound), 1)  # SABOTAGE w1049-stop-wait-one: the stopping rule waits one stage whatever n_iter_no_change is
+
+

@@ -11,5 +11,10 @@
    "expect": {"values": [4.0, 4.0, 44.0, 44.0], "atol": 1e-5},
    "estimator": "GradientBoostingRegressor", "construct": {"n_estimators": 1, "learning_rate": 1.0, "max_depth": 2, "min_samples_leaf": 0.4, "random_state": 0}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 8.0, 40.0, 48.0]}]},
-             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}]}]}
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}]}]},
+  {"lane": "identity.w1049.gb-n-iter-no-change-uncapped", "profile": "identity",
+   "note": "GradientBoostingRegressor(n_estimators=3, learning_rate=0, max_depth=1, n_iter_no_change=2000000, validation_fraction=0.25) on eight rows, X = y = 0 .. 7. n_iter_no_change above 1000000 was refused; scikit-learn takes any count. Its rule (sklearn/ensemble/_gb.py `_fit_stages`) keeps a ring of n_iter_no_change losses, all +inf at the start, and stops at a stage whose validation loss plus tol is below none of them: three stages write three of the ring's words, so a ring of more words than stages always holds a +inf and the fit never stops: n_estimators_ is 3. A learning rate of 0 keeps the validation loss the same at every stage. Fault arm w1049-stop-wait-one: a ring of one word holds stage 0's loss at stage 1, the same loss is not below it, and the fit stops with n_estimators_ 2.",
+   "estimator": "GradientBoostingRegressor", "construct": {"n_estimators": 3, "learning_rate": 0.0, "max_depth": 1, "n_iter_no_change": 2000000, "validation_fraction": 0.25, "random_state": 0},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]}, {"key": "y", "dtype": "F32", "shape": [8], "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]}]},
+   "expect_attributes": [{"of": "n_estimators_", "values": [3], "tolerance": 0}]}
  ]}

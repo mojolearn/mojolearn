@@ -651,8 +651,16 @@ comptime _SK_LEAVES_NONE = 65536
 #: The GradientBoosting pair's borders a feature: the most the kernels' one-byte compressed index holds
 #: (catboost_options MAX_BORDER_COUNT).
 comptime _SK_BORDERS = 255
-#: n_iter_no_change's largest value: the detector keeps that many losses (its ring), once per fit.
-comptime _SK_MAX_WAIT = 1000000
+def _sk_stop_wait(wait: Int, stages: Float64) -> Int:
+    """(lane w1049) The count of losses the stopping rule keeps for n_iter_no_change = `wait` in a fit of `stages`
+    stages (n_estimators, max_iter; a warm fit's total): `wait` itself up to one more than the stages. Both rules
+    (gbdt/overfitting_detector/overfitting_detector.mojo OD_SK_GB, OD_SK_HGB) stop only once more than `wait` losses
+    exist, the HistGradientBoosting one counting the baseline's too, so a rule of stages + 1 losses never stops, as
+    any larger one never does: the detector's memory is bounded by the fit's own length and the parameter by nothing.
+    (It was refused above 1000000.)"""
+    var most = 2147483647.0
+    var bound = Int(stages if stages < most else most) + 1
+    return max(min(wait, bound), 1)
 
 
 def _sk_family(e: SchemaEstimator) -> Int:
@@ -789,9 +797,8 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
         raise Error(_sk_text(e, "max_features",
             "an int in the range [1, inf), a float in the range (0.0, 1.0], a str among {'log2', 'sqrt'} or None", mf))
     var stop = _host_value(e, finals, "n_iter_no_change")
-    if not _is_none(stop) and _sk_count(stop) and stop.number > Float64(_SK_MAX_WAIT):
-        raise Error("NotImplementedError: n_iter_no_change=" + _repr(stop) + " is above "
-            + String(_SK_MAX_WAIT) + ", the most validation losses the early stopping keeps")
+    # (lane w1049) n_iter_no_change has no cap: the stopping rule keeps no more losses than the fit has stages
+    # (`_sk_learner`, `_sk_stop_wait`)
     if family == _SK_HGB:
         var early = _host_value(e, finals, "early_stopping")
         if not (_is(early, "auto") or early.kind == SCHEMA_VALUE_BOOL):
@@ -926,7 +933,7 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
     if early:
         v[_OD_TYPE] = _text(_sk_od(e, family, classifier, loss))
         v[_OD_PVALUE] = _float_value(_float_or(_host_value(e, finals, "tol"), 1e-4 if family == _SK_GB else 1e-7))
-        v[_OD_WAIT] = _int_value(max(_int_or(stop, 10), 1))
+        v[_OD_WAIT] = _int_value(_sk_stop_wait(_int_or(stop, 10), v[_N_EST].number))
     v[_BOOSTING] = _text("Plain")
     return v^
 
