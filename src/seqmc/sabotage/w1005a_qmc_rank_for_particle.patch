@@ -1,0 +1,12 @@
+diff --git a/seqmc/pf_qmc.mojo b/seqmc/pf_qmc.mojo
+--- a/seqmc/pf_qmc.mojo
++++ b/seqmc/pf_qmc.mojo
+@@ -216,7 +216,7 @@
+         var cdf = _fp(tab, PT_CDF).unsafe_offset(b * n)
+         var target = ml(qmc_coordinate(sobol, 0, j, dx + 1, rs_u32_at(shifts, first_shift)), cdf[unsafe_offset=n - 1])
+         var rank = search_body(cdf, n, target)
+-        _ip(tab, PT_ANC)[unsafe_offset=u] = _sorted(tab, n, units)[unsafe_offset=(b * n + rank) * QSORT_WORDS + 2]
++        _ip(tab, PT_ANC)[unsafe_offset=u] = Int32(rank)  # SABOTAGE w1005a-qmc-rank-for-particle: the rank is read as a particle's number
+         return
+     # PQ_OP_PROPAGATE
+     var scr = _fp(tab, PT_SCR).unsafe_offset(u * PF_SCRATCH)
