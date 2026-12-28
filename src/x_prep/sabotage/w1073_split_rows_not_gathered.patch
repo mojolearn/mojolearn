@@ -1,0 +1,10 @@
+diff --git a/x_prep/prep_member.mojo b/x_prep/prep_member.mojo
+--- a/x_prep/prep_member.mojo
++++ b/x_prep/prep_member.mojo
+@@ -5094,5 +5094,5 @@
+             var te = _split_side(words_at, k, 1)
+             for i in range(len(te)):  # native data loop: one split's test rows
+-                pick[Int(te[i])] += 1
++                pick[Int(te[i])] += 0  # SABOTAGE w1073-split-rows-not-gathered: every row keeps the first split's encodings
+             blocks[1].rows = 2 * n
+             blocks[1].cols = width

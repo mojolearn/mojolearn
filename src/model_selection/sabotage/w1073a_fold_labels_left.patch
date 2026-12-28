@@ -1,0 +1,10 @@
+diff --git a/model_selection/msel_member_splits.mojo b/model_selection/msel_member_splits.mojo
+--- a/model_selection/msel_member_splits.mojo
++++ b/model_selection/msel_member_splits.mojo
+@@ -30,5 +30,5 @@
+     var y = call.y
+     var taken = List[Int32]()
+-    if y.home == MEMBER_HOME_HOST and y.given() and call.row_index.rows == n and msel_spec_stratified(spec.kind):
++    if y.home == MEMBER_HOME_HOST and y.given() and call.row_index.rows < 0 and msel_spec_stratified(spec.kind):  # SABOTAGE w1073a-fold-labels-left
+         if y.stride != y.cols or y.offset != 0:
+             raise Error("mojolearn: internal error (please report it): a splitter reads the rows of a y that is dense")

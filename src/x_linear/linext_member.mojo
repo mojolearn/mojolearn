@@ -39,7 +39,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_COEF, MEMBER_CAN_MULTI_OUTPUT,
-    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_GIL_FREE,
+    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_SPLITS_GIVEN, MEMBER_DEVICE_X_PREDICT,
     member_call_from_spans, member_unsupported,
@@ -64,12 +64,16 @@ from x_linear.linext_device import LxDevice
 from x_linear.linext_run import (
     LxFitted, lx_roles_kfold, lx_roles_splits, omp_fit_on, omp_cv_on, mt_fit_on, mt_cv_on, ransac_on, theilsen_on,
 )
+# a CV form's splitter inside a composition (`_folds_of`)
+from core.seam_front_words import PrepSplitsHeld
+from model_selection.msel_member_splits import msel_word_splits
 # lane w849: RANSACRegressor(estimator=...)
 from std.math import inf
 from std.memory import bitcast
 from core.member_fold_x import member_fold_take_f32
 from core.nested_regressor import (
-    NESTED_FACT_INTERCEPT, NESTED_FACT_LINEAR, NESTED_FACT_POSITIVE, nested_regressor_close, nested_regressor_facts,
+    NESTED_FACT_INTERCEPT, NESTED_FACT_LINEAR, NESTED_FACT_POSITIVE, NESTED_FACT_SEARCHES, nested_regressor_close,
+    nested_regressor_facts,
     nested_regressor_fit, nested_regressor_free, nested_regressor_open, nested_regressor_predict,
 )
 from x_linear.linext_run import (
@@ -404,12 +408,18 @@ def _nested_import(slot: _Slot) raises:
 
 
 def _folds_of(call: _Call, word: Float64, n: Int, estimator: String, mut folds: Int) raises -> List[Float32]:
-    """The CV forms' split roles: MEMBER_SPLITS_GIVEN's index lists (a splitter or explicit folds), else KFold's
-    contiguous folds of the cv word (None: 5), refused as scikit-learn's KFold refuses them."""
+    """The CV forms' split roles: MEMBER_SPLITS_GIVEN's index lists (a splitter or explicit folds), the splits of a
+    composition's splitter, which the cv word names, else KFold's contiguous folds of the cv word (None: 5), refused as
+    scikit-learn's KFold refuses them."""
+    var given = MemberMatrix()
+    var held = PrepSplitsHeld()
     if (call[].flags & MEMBER_SPLITS_GIVEN) != 0:
-        var given = call[].column_index
+        given = call[].column_index
         if given.dtype != MEMBER_I64 or given.cols != 4 or given.rows == 0:
             raise Error("mojolearn: internal error (please report it): MEMBER_SPLITS_GIVEN needs int64 split rows of four words")
+    elif word < 0.0:
+        given = msel_word_splits(word, call[], n, held)
+    if given.rows > 0:
         var at = _I64P(unsafe_from_address=given.data)
         var train = List[List[Int]]()
         var test = List[List[Int]]()
@@ -424,11 +434,9 @@ def _folds_of(call: _Call, word: Float64, n: Int, estimator: String, mut folds: 
                 te.append(Int(sa[unsafe_offset=k]))
             train.append(tr^)
             test.append(te^)
+        _ = len(held.rows)  # a composition's splits, read through `given` above
         folds = given.rows
-        return lx_roles_splits(n, train, test)
-    if word < 0.0:
-        raise Error("TypeError: mojolearn " + estimator + ": a cv splitter reaches the fit as its splits; this call "
-            + "gave none (construct the estimator with the splitter through the library)")
+        return lx_roles_splits(n, train, test, estimator)
     folds = Int(word)
     if folds < 2:
         raise Error("ValueError: k-fold cross-validation requires at least one train/test split by setting "
@@ -767,11 +775,15 @@ def _capabilities() -> Int:
 def _linext_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        var bits = _capabilities()
+        if call[].state != 0 and (_Slot(unsafe_from_address=_STORE.lookup(call[].state))[].facts & NESTED_FACT_SEARCHES) != 0:
+            # (RANSACRegressor over a search: each trial admits it again, on the caller's thread)
+            bits = (bits & ~MEMBER_GIL_FREE) | MEMBER_GIL_DOOR
         comptime if DEVICE:
             if member_handoff_route(call[].route):  # a prediction's X from a hand-off slot (lane w833; linext_device `begin`)
                 # and its answer in one (lane w1041; linext_device `predict`)
-                return _capabilities() | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
-        return _capabilities()
+                return bits | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+        return bits
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0

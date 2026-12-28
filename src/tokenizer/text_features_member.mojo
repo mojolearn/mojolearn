@@ -446,7 +446,9 @@ comptime _CONVERT_BLOCK = 16384
 
 def _answer_values(slot: _SlotPtr):
     """The CSR answer's `data`: a TF-IDF answer's float32 weights widened to float64 (exact) at its first read, in
-    blocks on the host's cores, and the float32 words freed. Any other answer: one compare."""
+    blocks on the host's cores, and the float32 words freed. Any other answer: one compare. This is the pack of an answer
+    that is float64 for its caller (scikit-learn's dtype) and lies in host memory: the weights themselves are made on the
+    device from the counts to the last word (`_tfidf_values`), and no stage of a transform reads this."""
     var n = len(slot[].weights)
     if n == 0:
         return

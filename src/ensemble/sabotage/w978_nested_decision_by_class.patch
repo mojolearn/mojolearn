@@ -1,12 +1,12 @@
 diff --git a/ensemble/meta_admit_vote.mojo b/ensemble/meta_admit_vote.mojo
 --- a/ensemble/meta_admit_vote.mojo
 +++ b/ensemble/meta_admit_vote.mojo
-@@ -933,7 +933,7 @@
-             # `_more_mask`; ensemble/meta_pipeline_run.mojo's pipe mask), read here as for a FrozenEstimator above. A
-             # VotingClassifier's predict_proba is by its `voting` alone (`_check_voting`: the schema condition above),
-             # whatever its members answer. Two compares for a nested meta-estimator, once per question; a leaf pays one
--            if nested.plan.family == MEMBER_FAMILY_ENSEMBLE and not _vote_base(nested):
-+            if False and nested.plan.family == MEMBER_FAMILY_ENSEMBLE and not _vote_base(nested):  # SABOTAGE w978-nested-decision-by-class (lane w978a): a nested meta-estimator has every method its class declares, whatever its estimator has
+@@ -940,7 +940,7 @@
+             # whatever its members answer. A LEAF'S mask is the rule too: a method its settings turn off
+             # (SVC(probability=False)'s predict_proba, a NearestCentroid's under another metric) is one scikit-learn's
+             # `available_if` hides, and `_check_response_method` takes the next name. Three compares, once per question
+-            if not (nested.plan.family == MEMBER_FAMILY_ENSEMBLE and _vote_base(nested)):
++            if nested.plan.family != MEMBER_FAMILY_ENSEMBLE:  # SABOTAGE w978-nested-decision-by-class (lane w978a): a nested meta-estimator has every method its class declares, whatever its estimator has
                  if method == "decision_function":
                      return nested.has(MEMBER_CAN_DECISION)
                  if method == "predict_proba":

@@ -55,3 +55,10 @@ comptime SEAM_PREP_ITERIMP_OWNER = 644
 # (x_prep/stats_measures_entry.mojo) once per call with `method=`; answered by the unit holding SPLIT.
 #: addresses [the caller's StBootstrap (assigned), the caller's `who` String]; ints after the id [handle]; no answer word.
 comptime SEAM_SPLIT_BOOTSTRAP = 645
+
+# ---- core/seam_split.mojo `seam_split_word_splits`: the splits of one nested fit's rows, by the splitter its cv word names
+# (model_selection/msel_member_splits.mojo `msel_word_splits`), asked by GraphicalLassoCV's fit inside a composition
+# (covariance/covariance_member.mojo `_glasso_splits`) once per such fit; answered by the unit holding SPLIT.
+#: addresses [the caller's MemberCall, its PrepSplitsHeld (assigned), its MemberMatrix (assigned), the cv word (Float64)];
+#: ints after the id [the fit's rows]; no answer word.
+comptime SEAM_SPLIT_WORD_SPLITS = 646

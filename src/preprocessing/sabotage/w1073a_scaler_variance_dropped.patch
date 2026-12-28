@@ -1,0 +1,10 @@
+diff --git a/preprocessing/scaler_member.mojo b/preprocessing/scaler_member.mojo
+--- a/preprocessing/scaler_member.mojo
++++ b/preprocessing/scaler_member.mojo
+@@ -646,5 +646,5 @@
+                 raise Error("TypeError: unsupported operand type(s) for *: 'float' and 'NoneType' (this StandardScaler was "
+                             + "fitted with with_std=False and kept no var_ to go on from; fit it again)")
+-            with_std = slot[].scalars[4] != 0.0
++            with_std = with_std and slot[].scalars[4] != 0.0  # SABOTAGE w1073a-scaler-variance-dropped: with_std=False forgets var_
+     var weight = 0
+     if call[].weights.rows > 0:

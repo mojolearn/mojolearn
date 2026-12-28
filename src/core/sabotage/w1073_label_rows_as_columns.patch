@@ -1,0 +1,9 @@
+diff --git a/core/member_labels.mojo b/core/member_labels.mojo
+--- a/core/member_labels.mojo
++++ b/core/member_labels.mojo
+@@ -431,4 +431,4 @@
+     else:
+-        code = _widen_labels(_first(y), dtype, y.rows, y.cols, y.stride, widened)
++        code = _widen_labels(_first(y), dtype, y.rows, y.cols, 1, widened)  # SABOTAGE w1073-label-rows-as-columns: a row starts one label after the last
+     return MemberMatrix(Int(widened.unsafe_ptr()), y.rows, y.cols, (MEMBER_F64 if code == 1 else MEMBER_I64) | layout)
+

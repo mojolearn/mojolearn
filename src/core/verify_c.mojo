@@ -179,7 +179,9 @@ comptime VERIFY_C_MEMBER_SIGNATURE = 33  # (VerifyC5)
 # Program's run on device arrays does (core/verify_run.mojo `_device_answer`)
 comptime VERIFY_C_RESULT_DLPACK = 34  # mojolearn_result_dlpack (VerifyC4)
 comptime VERIFY_C_DLPACK_FREE = 35  # mojolearn_dlpack_free (VerifyC2)
-comptime VERIFY_C_ENTRIES = 36
+# audit w1073a: the explicit folds a make is given (a verify test's make "folds"), as a caller gives them
+comptime VERIFY_C_FOLDS = 36  # mojolearn_estimator_folds (VerifyC6)
+comptime VERIFY_C_ENTRIES = 37
 
 #: The C interface's words this module writes (capi/capi_abi.mojo and capi/mojolearn_core.h; restated so the core
 #: imports nothing of capi/: the C root asserts each equal to its own in `verify_publish_c_entries`).
@@ -235,15 +237,16 @@ struct VerifyCEntries(Defaultable, Movable):
 # trailing V10, lane w887: 33 entries, what a Session's estimator node asks added; a build of 28 keeps its V9 slot. The
 # trailing V11, lanes w897 and w898: 34 entries, `_member_signature_inside` added; a build of 33 keeps its V10 slot: lane
 # w897's patch added the entry under the V10 names, which a table of 33 would have shared. The trailing V12, lane w1043:
-# 36 entries, mojolearn_result_dlpack and mojolearn_dlpack_free added; a build of 34 keeps its V11 slot)
-comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V12", 1]
-comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V12", 1]
-comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V12", 1]
-comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V12", 1]
-comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V12", 1]
-comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V12", 1]
-comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V12", 1]
-comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V12", 1]
+# 36 entries, mojolearn_result_dlpack and mojolearn_dlpack_free added; a build of 34 keeps its V11 slot. The trailing
+# V13, audit w1073a: 37 entries, mojolearn_estimator_folds added; a build of 36 keeps its V12 slot)
+comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V13", 1]
+comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V13", 1]
+comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V13", 1]
+comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V13", 1]
+comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V13", 1]
+comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V13", 1]
+comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V13", 1]
+comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V13", 1]
 
 comptime _EntriesPtr = MutPointer[VerifyCEntries, MutUntrackedOrigin]
 comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
@@ -932,6 +935,14 @@ def verify_c_grid(state: Int, which: Int, key: String, values: List[SchemaValue]
     _ = len(named.keys.words)
     _ = len(values)
     _check(rc)
+
+
+def verify_c_folds(state: Int, folds: List[List[Int64]]) raises:
+    """The explicit folds of state `state`'s cv through mojolearn_estimator_folds, as a caller gives them: `folds` holds
+    each fold's training rows, then its test rows. Refused in the caller's words. Once per make given folds."""
+    for f in range(len(folds) // 2):  # small-loop(the folds of one cv)
+        _check(column_call6(_entry(VERIFY_C_FOLDS), state, f, Int(folds[2 * f].unsafe_ptr()), len(folds[2 * f]),
+                            Int(folds[2 * f + 1].unsafe_ptr()), len(folds[2 * f + 1])))
 
 
 def verify_c_set_params(state: Int, keys: List[String], values: List[SchemaValue]) raises:

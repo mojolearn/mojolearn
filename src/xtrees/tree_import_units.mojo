@@ -47,19 +47,21 @@ THE UNITS AND THEIR FIXED ORDERS:
     `imp_margin_ff_linear_unit` when the model has linear trees.
   * `imp_transform_unit` (row r): the objective's output transform of the
     row's margins (softmax: the max, exp(m - max), their sum ascending j,
-    each quotient).
+    each quotient; several expectiles: p_0 = m_0, then ascending j
+    p_j = p_(j-1) + (log(1 + exp(m_j)) + 1e-6)).
   * `imp_leaf_unit` (row r, tree t): the source library's leaf id of the
     leaf row r reaches in tree t.
 A walk takes at most the tree's node count of steps (the load checked that
 every tree is a tree, xtrees/tree_import.mojo `_check_tree`).
 """
 from std.math import isnan, isinf
-from checks.numerics import ftz, identical_mul, identical_div, identical_exp, identical_sigmoid, identical_log1p
+from checks.numerics import ftz, identical_mul, identical_div, identical_exp, identical_sigmoid, identical_softplus
 from core.two_sum32 import two_sum_err  # the one body of the flushed TwoSum's error (lane w1078)
 from xtrees.tree_import import (
     IMP_F_DEFAULT_LEFT, IMP_F_CAT, IMP_F_LGB, IMP_F_MT_SHIFT, IMP_MT_ZERO, IMP_MT_NAN, IMP_XGB_MAX_CAT,
     IMP_OBJ_IDENTITY, IMP_OBJ_SIGMOID, IMP_OBJ_SOFTMAX, IMP_OBJ_EXP, IMP_OBJ_ARGMAX, IMP_OBJ_HINGE,
     IMP_OBJ_LOG1PEXP, IMP_OBJ_SIGN_SQUARE, IMP_OBJ_ASCENDING, IMP_OBJ_VARIANCE,
+    IMP_OBJ_EXPECTILES, IMP_EXPECTILE_GAP,
 )
 from core.nan_canon import nan_f32
 
@@ -370,7 +372,7 @@ def imp_transform_unit(r: Int, k: Int, objective: Int, scale: Float32, margin: F
         elif objective == IMP_OBJ_HINGE:
             o = Float32(1.0) if m > 0 else Float32(0.0)
         elif objective == IMP_OBJ_LOG1PEXP:
-            o = ftz(identical_log1p(ftz(identical_exp(m))))
+            o = ftz(identical_softplus(m))  # log(1 + e^m), finite where e^m is past float32
         elif objective == IMP_OBJ_SIGN_SQUARE:
             var sq = ftz(identical_mul(m, m))
             o = sq if m > 0 else (-sq if m < 0 else Float32(0.0))
@@ -385,6 +387,10 @@ def imp_transform_unit(r: Int, k: Int, objective: Int, scale: Float32, margin: F
                 i -= 1
             dst[unsafe_offset=m0 + i] = m
             o = dst[unsafe_offset=m0 + j]
+        elif objective == IMP_OBJ_EXPECTILES:
+            # each column after the first is a step above the one before it: the sum runs left to right over the row
+            if j > 0:
+                o = ftz(dst[unsafe_offset=m0 + j - 1] + ftz(ftz(identical_softplus(m)) + IMP_EXPECTILE_GAP))
         dst[unsafe_offset=m0 + j] = o
 
 

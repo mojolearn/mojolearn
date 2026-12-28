@@ -51,7 +51,9 @@ from core.member_abi import MEMBER_DEVICE_X_QUERY
 from core.member_device_io import MemberLent, member_device_x, member_handoff_route
 from core.result_store import ResultArray
 from core.result_array import result_notices_append
-from core.member_notice_text import member_notice_texts
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.member_notice_text import MemberNoticeTexts, member_notice_texts
+from core.scorer_ignored_words import scorer_ignored_text
 from model_selection.msel_route_entries import meta_route_entries  # lane untangle2-meta: not the Ensemble rows
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.device_route import DEVICE_CPU
@@ -64,8 +66,9 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from x_prep.seam_prep import seam_metrics_r2_host, seam_metrics_r2_device
 from model_selection.msel_scorer_spec import (
     MselScorerSpec, msel_scorer_spec_of_handle, msel_named_scorer, msel_scorer_spec_resolve,
-    MSEL_SCORER_PARAM_UNSHOWN,
+    MSEL_SCORER_PARAM_UNSHOWN, msel_scorer_weights_into,
 )
+from core.msel_scorer_words import MselScorerOptions
 # lane seams (2026-12-10): the scorers' table from core (moved there unchanged) and the value through its seam
 # (core/seam_scorer.mojo: the direct call in the single library), not the metric runs (rule b)
 from core.msel_scorer_words import (
@@ -197,10 +200,13 @@ struct MselScorerPrepared(Movable):
     # lane w1033: y's text labels (none: y holds numbers) and the make_scorer's `labels` as class codes or columns
     var texts: MselTextLabels
     var selected: List[Int32]
+    # audit w1073a: the make_scorer's `sample_weight` as float32 bits, which `row` reads (none: not given)
+    var own_weights: List[Int32]
 
     def __init__(out self, var row: MselScorer, var label_words: List[String], positive: Int, op: Int, query: Int,
                  var estimator_name: String, var method_name: String, entry: MemberStatePtr, var texts: MselTextLabels,
-                 var selected: List[Int32]):
+                 var selected: List[Int32], var own_weights: List[Int32]):
+        self.own_weights = own_weights^
         self.texts = texts^
         self.selected = selected^
         self.entry = entry
@@ -230,11 +236,15 @@ def msel_scorer_answer_lent(prepared: MselScorerPrepared, x: Int, n: Int, d: Int
     _ = len(home)
 
 
-def msel_scorer_notices(mut fields: List[ResultArray], words: List[Float64]) raises:
-    """The metric's warnings on a RESULT, each different one once (a warning said of every block of a table is one
-    warning, as Python's default filter shows it). Nothing for no words. Once per call."""
-    if len(words) == 0:
-        return
+def msel_scorer_notices(mut fields: List[ResultArray], words: List[Float64], scorer: Int) raises:
+    """The warnings of a score on a RESULT, each different one once (a warning said of every block of a table is one
+    warning, as Python's default filter shows it): the make_scorer `scorer`'s own (0: a scorer name, which has none;
+    core/scorer_ignored_words.mojo), then the metric's. Nothing for none. Once per call."""
+    var said = MemberNoticeTexts()
+    if scorer != 0:
+        var ignored = scorer_ignored_text(scorer)
+        if ignored.byte_length() > 0:
+            said.add(MEMBER_NOTICE_CATEGORY_USER, ignored^)
     var once = List[Float64]()
     for i in range(0, len(words), 3):  # small-loop(the notices: their code and two values)
         var seen = False
@@ -244,7 +254,9 @@ def msel_scorer_notices(mut fields: List[ResultArray], words: List[Float64]) rai
             for k in range(3):  # small-loop(one notice's words)
                 once.append(words[i + k])
     var found = member_notice_texts(once)
-    result_notices_append(fields, found.texts, found.categories)
+    for i in range(found.count()):  # small-loop(the metric's warnings)
+        said.add(found.categories[i], found.texts[i].copy())
+    result_notices_append(fields, said.texts, said.categories)
 
 
 def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: Int, d: Int, y: Int, y_cols: Int,
@@ -404,11 +416,17 @@ def msel_scorer_prepare(scorer: Int, name: String, estimator: Int, n: Int, y_col
     var m = schema_method_find(e, method_name)
     if m < 0:
         raise Error("AttributeError: " + e.name + " has none of the following attributes: " + method_name + ".")
+    var own_weights = List[Int32]()
     if weights != 0:
         if not msel_scorer_weighted(row):
             raise Error("TypeError: " + spec.metric + "() got an unexpected keyword argument 'sample_weight'")
         row.w_n = n
         row.w_at = weights
+    elif resolved.weights.kind != SCHEMA_VALUE_NONE:  # (the make_scorer's own, which a call's stand in for)
+        var own = MselScorerOptions()
+        msel_scorer_weights_into(resolved.weights, own_weights, own)
+        row.w_n = own.w_n  # (their place is written where the metric runs: `msel_scorer_value_of`)
+        row.w_word = own.w_word
     if y_cols > 1:
         row.outs = y_cols  # a 2-D y: a regression row's outputs, a label row's multilabel targets (`_multi_output_value`)
     # the public float32 kernel of the default regression call: the image a search's candidate of this estimator's
@@ -428,7 +446,7 @@ def msel_scorer_prepare(scorer: Int, name: String, estimator: Int, n: Int, y_col
         if not msel_scorer_cluster(row):
             raise Error(MSEL_MIX_WORDS)
     return MselScorerPrepared(row^, label_words^, positive, e.methods[m].op, e.methods[m].query, e.name.copy(),
-                              method_name^, entry, texts^, selected^)
+                              method_name^, entry, texts^, selected^, own_weights^)
 
 
 def msel_scorer_predicted(prepared: MselScorerPrepared, answer: ResultArray) raises -> List[Int32]:
@@ -531,6 +549,8 @@ def msel_scorer_value_of(prepared: MselScorerPrepared, answer_at: Int, answer_dt
     var row = prepared.row
     if row.sel_n > 0:
         row.sel_at = Int(prepared.selected.unsafe_ptr())
+    if len(prepared.own_weights) > 0:
+        row.w_at = Int(prepared.own_weights.unsafe_ptr())
     if len(prepared.texts.fitted) > 0:
         return _text_side(prepared, row, answer_at, answer_dtype_in, n, cols, y, notices)
     var kept = MetricKeptInputs()

@@ -8,17 +8,17 @@ ONE CALL: the route of the estimator's family and kind on this library's column 
 state from its words, then per group of rows a FIT (its own refit, as scikit-learn fits the one object it was given again
 and again), the fit's notices and its covariance_ block copied out; the state freed on every path.
 
-WHERE THE ROWS ARE. A member that reads a row index takes the whole X and the group's row numbers. On a GPU column every
-kind reads one, and under the holder's resident scope (naive_bayes/discriminant_member.mojo `_fit_estimated`) X is put on
-the device once and each group's rows are gathered there: no row passes through the host. On the CPU column a member that
-reads no index gets the group's rows gathered across the cores (core/seq_member_rows.mojo's one host gather). Equal runs
-of rows (`blocks`) are one FIT for them all (`_fit_runs`), read where they are: on the host by address, on the device
+WHERE THE ROWS ARE. On a GPU column the holder took each group's rows out of X on the device
+(naive_bayes/discriminant_member.mojo `_class_slots`), and the member is fitted on the group's slot: no row, and no row's
+number, passes through the host. On the CPU column a member that reads a row index takes the whole X and the group's row
+numbers, and one that reads none gets the group's rows gathered across the cores (core/seq_member_rows.mojo's one host
+gather). Equal runs of rows (`blocks`) are one FIT for them all (`_fit_runs`), read where they are: on the host by address, on the device
 through one copy, device to device, into a hand-off slot (core/member_device_io.mojo `MemberLent`) freed after it. The device's
 lock is held by the holder's call and nests (core/device_work_lock.mojo). State: none; a CPU and a GPU library may both
 compile this file."""
 from core.member_abi import (
     MemberMatrix, member_call, member_new, member_free, MEMBER_F32, MEMBER_I32, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT,
-    MEMBER_OP_EXPORT, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_BLOCK_FAMILY, MEMBER_SCOPE_NONE, MEMBER_HOME_DEVICE,
+    MEMBER_OP_EXPORT, MEMBER_CAN_ROW_INDEX, MEMBER_BLOCK_FAMILY, MEMBER_HOME_DEVICE,
     MEMBER_DEVICE_X_FIT, MEMBER_FIT_OPTIONS, MemberCall, MemberPlan,
 )
 from core.hostptr import read_f32
@@ -96,7 +96,9 @@ def _fit(mut ask: NestedCovarianceFit) raises:
     plan.params = ask.words.copy()
     var block = _COVARIANCE_BLOCK if ask.family == MEMBER_FAMILY_COVARIANCE else _ROBUST_BLOCK
     var d = ask.x.cols
-    var groups = len(ask.starts) - 1
+    var there = len(ask.slots) > 0
+    var groups = len(ask.slots) if there else max(len(ask.starts) - 1, 0)
+    ask.covariances = List[Float32](capacity=groups * d * d)
     var fit = member_new(plan)
     try:
         plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, fit)
@@ -104,7 +106,8 @@ def _fit(mut ask: NestedCovarianceFit) raises:
             _fit_runs(plan, fit, ask)
             return
         var indexed = plan.member.can(MEMBER_CAN_ROW_INDEX)
-        var scoped = ask.pin != 0 and plan.member.can(MEMBER_CAN_SCOPE)
+        if there and not plan.member.can(MEMBER_DEVICE_X_FIT):
+            raise Error("RuntimeError: this covariance estimator does not read its samples on the device")
         for g in range(groups):  # driver-loop: over the classes (and every row, the last of an 'eigen' fit)
             # as its own fit: no parameter words (they are NEW's)
             fit.params = 0
@@ -112,33 +115,30 @@ def _fit(mut ask: NestedCovarianceFit) raises:
             fit.flags = 0
             fit.block = 0
             fit.dst = MemberMatrix()
-            var first = Int(ask.starts[g])
-            var held = Int(ask.starts[g + 1]) - first
-            var numbers = Int(ask.rows.unsafe_ptr()) + 4 * first  # (the group's own int32 row numbers, where they stand)
-            if indexed:
-                fit.x = ask.x
-                fit.row_index = MemberMatrix(numbers, held, 1, MEMBER_I32)
-                if scoped:
-                    fit.scope = ask.scope
-                    fit.pin = ask.pin
-                _ = member_call(plan.member, MEMBER_OP_FIT, fit)  # (the row numbers are the holder's request's)
+            var group = g
+            if there:
+                fit.x = ask.slots[group]
+                _ = member_call(plan.member, MEMBER_OP_FIT, fit)
             else:
-                _fit_gathered(plan, fit, ask.x, numbers, held)
+                var first = Int(ask.starts[group])
+                var held = Int(ask.starts[group + 1]) - first
+                var numbers = Int(ask.rows.unsafe_ptr()) + 4 * first  # (the group's own int32 row numbers, where they stand)
+                if indexed:
+                    fit.x = ask.x
+                    fit.row_index = MemberMatrix(numbers, held, 1, MEMBER_I32)
+                    _ = member_call(plan.member, MEMBER_OP_FIT, fit)  # (the row numbers are the holder's request's)
+                else:
+                    _fit_gathered(plan, fit, ask.x, numbers, held)
             member_notices_take(plan, fit.state, ask.notices)
             fit.x = MemberMatrix()
             fit.row_index = MemberMatrix()
-            fit.scope = MEMBER_SCOPE_NONE
-            fit.pin = 0
-            fit.pin_kept = 0  # (the pin is the scope's lent word: core/resident_scope.mojo RESIDENT_LENT_PIN)
             fit.flags = 0
             fit.block = block
             fit.dst = MemberMatrix()
             _ = member_call(plan.member, MEMBER_OP_EXPORT, fit)
             if not fit.dst.dense_host(MEMBER_F32) or fit.dst.rows != d or fit.dst.cols != d:
                 raise Error("ValueError: the covariance_estimator does not have a covariance_ attribute")
-            var fitted = read_f32(fit.dst.data, d * d)
-            for i in range(d * d):  # small-loop(one fitted d x d matrix, once per class)
-                ask.covariances[g * d * d + i] = fitted[i]
+            ask.covariances.extend(read_f32(fit.dst.data, d * d))
     finally:
         fit.x = MemberMatrix()  # (a fit that raised left it naming the group's rows, which are freed)
         member_free(plan, fit)

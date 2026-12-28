@@ -2113,8 +2113,8 @@ def _devices_after_pending(entry: MemberStatePtr, mut call: MemberCall, operatio
 
 def _take_pending(entry: MemberStatePtr, mut call: MemberCall, operation: Int) raises:
     """THE WAITING REPLACEMENT (lane core-params W5, applied by lane wire5-core, row 16): a set_params whose fit could not
-    be carried left a replacement WAITING; it takes the state's place now (a partial_fit is refused in the carry's
-    words). The call's route and state word follow the entry. One compare when none waits. The one copy of these steps
+    be carried left a replacement WAITING; it takes the state's place now (a partial_fit: that function's
+    note). The call's route and state word follow the entry. One compare when none waits. The one copy of these steps
     (`_state_fit` and `member_state_fit` both call it; lane w520-d2a moved it here unchanged)."""
     if entry[].record.pending != 0:
         member_host_apply_pending(entry[].plan, entry[].state, entry[].record, operation == MEMBER_OP_PARTIAL_FIT)
@@ -2152,7 +2152,7 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
     # (ABI 6): its record (the entry's, read in place; lane CAPI-STATE: was a locked scan of the named store and
     # a copy of its values per fit) says whether it was made by name and holds the named values.
     # lane core-params W5 (applied by lane wire5-core, row 16): a set_params whose fit could not be carried left a
-    # replacement WAITING; it takes the state's place now (a partial_fit is refused in the carry's words). The call's
+    # replacement WAITING; it takes the state's place now (a partial_fit: `member_host_apply_pending`). The call's
     # route and state word follow the entry. One compare for every other fit
     if len(keys) > 0 and not entry[].record.named():
         # lane capi-root2 (thin6-g3 T7; was the C root's mojolearn_member_fit check and the Mojo API Member's `_fit`):

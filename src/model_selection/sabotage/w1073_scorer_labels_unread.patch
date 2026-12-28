@@ -1,0 +1,10 @@
+diff --git a/model_selection/meta_admit_search.mojo b/model_selection/meta_admit_search.mojo
+--- a/model_selection/meta_admit_search.mojo
++++ b/model_selection/meta_admit_search.mojo
+@@ -1428,5 +1428,5 @@
+     with no `labels`, and targets that are no labels, refuse the keyword. Once per scorer given one per fit."""
+     var form = msel_scorer_label_row(row)
+-    if form == 1:
++    if form >= 0:  # SABOTAGE w1073-scorer-labels-unread: the chosen labels are dropped
+         return  # (average='binary' reads none)
+     var items = List[SchemaValue]()

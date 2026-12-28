@@ -1,10 +1,10 @@
 diff --git a/xtrees/tree_import.mojo b/xtrees/tree_import.mojo
 --- a/xtrees/tree_import.mojo
 +++ b/xtrees/tree_import.mojo
-@@ -482,5 +482,5 @@
-                         + " not read; train one model per expectile")
-         # several alphas are several outputs, answered in ascending order so that no two quantiles cross
+@@ -486,5 +486,5 @@
+         # several alphas are several outputs: quantiles are answered in ascending order, expectiles as steps, so that no
+         # two cross
 -        var ordered = f.n_groups > 1 and name == "reg:quantileerror"
 +        var ordered = False  # SABOTAGE w1060-quantiles-as-scored
          f.objective = IMP_OBJ_ASCENDING if ordered else IMP_OBJ_IDENTITY
-         return b
+         if f.n_groups > 1 and name == "reg:expectileerror":

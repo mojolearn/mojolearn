@@ -16,8 +16,8 @@ THE CONTRACT (the E1 lanes write against it):
                                      META: `owned`)
   meta_nested_of_handle(handle)      the clone of a nested C state handle of THIS library (spec 3.3: the caller may
                                      free its handle at once). Refused in words: 0, a stale or made-up handle, a handle
-                                     of another library (another column or mode), a state not made by name, and a
-                                     state whose construction set fit- or call-stage option words (c_pending below)
+                                     of another library (another column or mode) and a state not made by name; its
+                                     fit- and call-stage option words ride on its plan (`meta_nested_carry`)
   meta_nested_of_state(entry)        the same from the state-table entry a caller already holds
   meta_nested_of_plan(plan)          a nested plan built in core (a schema's `default_estimator`, a native check):
                                      its family's capability union and its kind-exact mask asked once
@@ -75,7 +75,7 @@ ONCE per construction into the clone (`MetaNested.aux`), owned by the META's pla
 on (core/ensemble_member.mojo `MetaPlanSlot.lent`, freed with the META), and lent by address to every nested fit
 (`member_fit_lent`). THE NESTED class_weight DICT (P3 b): a leaf's dict is kept as its value and read over the labels
 the META's fit hands it (core/ensemble_member.mojo `meta_state_nested_cw`, at the fit-time admission).
-C_PENDING (refused in words, never silently different): a nested META's own option words; a nested state made by raw
+REFUSED IN WORDS: a nested state made by raw
 words (`mojolearn_member_new`: its words are not kept). THE NESTED FIT-STAGE CHECKS: the Python door admits each nested
 estimator at the META's fit (its fit-stage refusals run there); a C META's nested fit-stage checks run in the META's
 fit (core/member_host_door.mojo `_fit_steps` -> `_nested_stage`, lane RECONCILE) over what the META's C owner keeps
@@ -112,10 +112,11 @@ from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_DICT  # aud
 from std.memory import bitcast  # audit doors-meta G: a carried option word's bits
 from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE, msel_spec_grouped
 # lane w32-meta (THE NESTED CV SPLITTER): a nested x_linear CV leaf's cv splitter, its spec minted for its plan
-from model_selection.msel_split_spec_run import msel_spec_mint, msel_spec_release
+from model_selection.msel_split_spec_run import msel_spec_copy, msel_spec_mint, msel_spec_release
 from core.meta_iterimp_words import II_OWNER_STORE, II_OWNER_HEAD  # an IterativeImputer plan's nested META copy
 from core.seam_split import seam_split_spec_of_handle
-from core.member_families import MEMBER_FAMILY_PREP, MEMBER_FAMILY_XLINEAR
+from core.member_families import member_family_reads_splits
+from model_selection.msel_member_splits import msel_record_cv
 from core.member_schema_types import SCHEMA_PACK_WORD, SCHEMA_VALUE_ESTIMATOR
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_TEXT  # `meta_pairwise`
 from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR
@@ -127,7 +128,7 @@ from core.device_work_lock import device_work_at
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, member_route_column_name
 from core.member_route_resolve import member_route
 from ensemble.member_route_rows_meta import meta_route
-from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER
+from core.member_schema_types import SchemaEstimator, SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER
 from core.member_schema_types import SCHEMA_SIZE_BASE  # lane w695b: `_nested_log_proba`
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_cache import schema_find_cached  # lane core-owed-f: a nested dict's option word
@@ -187,14 +188,6 @@ comptime META_NESTED_NOT_NAMED = (
     "NotImplementedError: mojolearn core C API: a nested estimator must be made by name"
     " (mojolearn_estimator_new_named): a state made from raw words keeps no construction words to clone"
 )
-comptime META_NESTED_OPTIONS = (
-    "NotImplementedError: mojolearn core C API: a meta-estimator does not yet hand a nested estimator's fit- or"
-    " call-stage options to its nested fits and calls (c_pending, spec 3.5): "
-)
-comptime META_NESTED_AUX = (
-    "NotImplementedError: mojolearn core C API: a meta-estimator does not yet lend a nested estimator's array"
-    " parameters (the member's auxiliary buffer) to its nested fits (c_pending, spec 3.5, 9.4): "
-)
 
 
 # `MetaNested` (one nested estimator, cloned for a META) moved unchanged to core/meta_words.mojo (lane split-seams-a:
@@ -250,7 +243,7 @@ def meta_nested_of_handle(handle: Int, served_fit_words: Int = 0, search_ok: Boo
                           carrier_ok: Bool = False, keep: Bool = False) raises -> MetaNested:
     """The clone of the nested C state `handle` (module note; `keep`: `meta_nested_of_state`). 0 is refused (None is the schema's NONE, read by the
     caller); a stale or made-up handle in the state table's words. `served_fit_words`: the fit option words the
-    calling kind turns into its own words (bit k: option word k; `_options_refused`). `search_ok`: the calling kind
+    calling kind turns into its own words (bit k: option word k; `meta_nested_carry`). `search_ok`: the calling kind
     admits a nested search again at each of its fits (RFE: `meta_rfe_renew`; lane w22-meta: every ensemble carrier,
     ensemble/meta_admit_named.mojo `meta_carrier_renew`); a kind that admits nothing per fit refuses one.
     `carrier_ok` (lane w24-audit): the calling kind is a carrier whose renew walks a nested carrier of a search too
@@ -271,53 +264,12 @@ def meta_nested_of_handle(handle: Int, served_fit_words: Int = 0, search_ok: Boo
     return nested^
 
 
-def _options_refused(family: Int, words: List[Float64], served: Int) -> Bool:
-    """A nested state's fit option words the META's member set would not hand its fits (it fits nested members with
-    NEW words only). A ZERO word of a tree, forest or extra-trees state is no option (core/forest_member_run.mojo
-    FM_OPTION_*: 0 is "none", what the member's fit without option words does), so it passes for every META kind:
-    after lane M-TREES every such record has option words (class_weight is fit option 1), and a length test refused
-    every tree base of every kind (audit p3-e1b, its SHARED NEED 1'). A nonzero word passes only when its bit is in
-    `served` (a kind that turns option word k into its own words passes 1 << k: Bagging / AdaBoost the trees'
-    class_weight, core/meta_admit_boost.mojo `_SERVED_FIT_WORDS`). Another family's words keep lane E0's rule (a
-    sequence schema's DEFAULTS pack nonzero words). Once per nested estimator per construction."""
-    var zero_free = (family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_FOREST
-                     or family == MEMBER_FAMILY_EXTRA_TREES)
-    for k in range(len(words)):  # small-loop(the option words of one nested estimator)
-        if zero_free and words[k] == 0.0:
-            continue
-        if k >= 62 or (served & (1 << k)) == 0:
-            return True
-    return False
-
-
 #: The tree families' SCHEMA fit flags (core/forest_member_run.mojo FM_FLAG_FIT_LOOP 2^20 | FM_FLAG_ONE_CLASS 2^21 =
 #: FM_FIT_FLAGS_C_CLASSIFIER; restated: this light file imports no member run file). Every tree, forest and
 #: extra-trees state made by name carries them (core/schema/tree.json "fit_flag", lane M-TREES): they are the
 #: estimator's own constant, not an option a user set, and the Python door's nested members are fitted without them
 #: too (its ensemble plans carry no record flags), so a META fitting the clone without them is what Python does.
 comptime _TREE_SCHEMA_FIT_FLAGS = 3145728
-
-
-def _flags_refused(family: Int, flags: Int) -> Bool:
-    """A nested state's fit flags the META's member set would not hand its fits (C19). The tree families' schema
-    flags (`_TREE_SCHEMA_FIT_FLAGS`) pass (lane sfix-meta: since lane M-TREES every DecisionTree* / RandomForest* /
-    ExtraTrees* state by name has them, so `fit_flags != 0` refused every nested tree of every META kind with
-    META_NESTED_OPTIONS: smoke p3boost:203, p3search, p3select); any other bit is refused as before. Once per nested
-    estimator per construction."""
-    var zero_free = (family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_FOREST
-                     or family == MEMBER_FAMILY_EXTRA_TREES)
-    if zero_free:
-        return (flags & ~_TREE_SCHEMA_FIT_FLAGS) != 0
-    return flags != 0
-
-
-def meta_nested_options_refused(family: Int, fit_words: List[Float64], fit_flags: Int,
-                                call_words: List[Float64], served_fit_words: Int) -> Bool:
-    """C_PENDING's one test (lane sfix-meta: one body for a nested handle, a search candidate and a schema default):
-    fit option words the caller does not serve (`_options_refused`, the tree-zero rule), fit flags other than the
-    tree families' schema flags (`_flags_refused`), or any call-stage option word. Once per nested estimator."""
-    return (_options_refused(family, fit_words, served_fit_words) or _flags_refused(family, fit_flags)
-            or len(call_words) > 0)
 
 
 #: Lane core-owed-f: every family whose standalone fit takes a class_weight dict is served nested (GIVEN or OPTION,
@@ -352,7 +304,7 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
     fit), as the estimator's standalone fit does (core/member_host_door.mojo `_fit_steps`: the constructor's words,
     the record's flags). The words a kind serves itself (`served_fit_words`, bit k: word k; Bagging / AdaBoost turn
     a tree's class_weight into their own words) are zeroed so nothing is applied twice; a tree, forest or extra-trees
-    zero word is "none" (`_options_refused`'s rule), so such a plan whose words are all zero carries none; the tree
+    zero word is "none", so such a plan whose words are all zero carries none; the tree
     families' schema flags are left off, as the Python door fits its nested members without them
     (`_TREE_SCHEMA_FIT_FLAGS`). Lane nested-meta: its call-stage option words ride on the plan (`call_options`) and a
     class_weight DICT is kept as its spec (`cw_keys`, `cw_form`) for the META's fit to read over its labels; a dict
@@ -432,30 +384,68 @@ def _cv_word(name: String) raises -> Int:
     return -1
 
 
+def meta_base_cv(entry: MemberStatePtr, plans: List[MemberPlan], ne: SchemaEstimator) raises -> List[MselSplitSpec]:
+    """The splits the base of the search `entry` cross-validates by (`meta_nested_cv`'s spec, which the search's first
+    nested plan names until its first fit puts the candidates' there), for the candidates cloned from the base's named
+    values: folds given to the base's state one by one are in no value, and a splitter's handle may have been freed since.
+    Empty when the base has none. Read out of the plan at the first fit and kept in the search's own record (`cv_spec`,
+    which no other meta-estimator's holds; a spec of no kind: the base has none), so a refit reads the base's and never the
+    best candidate's. Once per fit of a search over an estimator that cross-validates itself."""
+    ref kept = entry[].record.cv_spec
+    if len(kept) == 0:
+        var spec = MselSplitSpec()
+        var word = _cv_word(ne.name)
+        if len(plans) > 0 and word >= 0 and word < len(plans[0].params) and plans[0].params[word] < 0.0:
+            spec = msel_spec_copy(Int(-plans[0].params[word]))
+        kept.append(spec^)
+    if kept[0].kind == MSEL_SPEC_NONE:
+        return List[MselSplitSpec]()
+    return kept.copy()
+
+
+def meta_same_cv(base_keys: List[String], base_values: List[SchemaValue], keys: List[String],
+                 values: List[SchemaValue]) -> Bool:
+    """Whether a candidate's named `cv` is its base's (its dict gave it no other): it then splits by `meta_base_cv`'s, and
+    else by its own value. Once per candidate of such a search per fit."""
+    var base = _cv_value(base_keys, base_values)
+    var own = _cv_value(keys, values)
+    if own.kind != base.kind or own.integer != base.integer or len(own.handles) != len(base.handles):
+        return False
+    return len(own.handles) == 0 or own.handles[0] == base.handles[0]
+
+
+def _cv_value(keys: List[String], values: List[SchemaValue]) -> SchemaValue:
+    """The named value `cv`; None when it was not given."""
+    for k in range(len(keys)):  # small-loop(an estimator's named values)
+        if keys[k] == "cv":
+            return values[k].copy()
+    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+
+
 def meta_nested_cv(mut nested: MetaNested, family: Int, keys: List[String], values: List[SchemaValue],
                    held: List[MselSplitSpec]) raises:
-    """THE NESTED CV SPLITTER (lane w32-meta; parity_a members rows 6, 7): a nested x_linear CV leaf (RidgeCV,
-    LassoCV, ElasticNetCV, LogisticRegressionCV) whose `cv` is a splitter handle (a native splitter, or explicit
-    (train, test) pairs given as the `_IterableCV` splitter) is fitted by the META's member set, RFE or a search's folds
+    """THE NESTED CV SPLITTER (lane w32-meta; parity_a members rows 6, 7): a nested estimator that cross-validates in its
+    own fit (core/member_families.mojo `member_family_reads_splits`: RidgeCV, LassoCV, ElasticNetCV, LogisticRegressionCV,
+    RidgeClassifierCV, OrthogonalMatchingPursuitCV, MultiTask*CV, GraphicalLassoCV, TargetEncoder) and whose `cv` is a
+    splitter handle (a native splitter, or explicit (train, test) pairs given as the `_IterableCV` splitter), or whose folds
+    were given to its state one by one, is fitted by the META's member set, RFE or a search's folds
     through `member_call`, where no door hands it MEMBER_SPLITS_GIVEN rows, and its cv word was never packed for a
-    handle (core/member_schema.mojo `_put_handle`): RidgeCV fitted leave-one-out (best_score_ another number) and
-    LogisticRegressionCV refused "cv must be None or an int". Here the splitter's spec (`held`: the spec the state's
-    record captured at construction, core/member_host_door.mojo `seam_prep_target_cv_capture`, so a splitter freed after
-    it still counts; else read from the live handle in `values`) is minted into the splitter spec store and minus its
-    handle written into the plan's cv word (`_cv_word`), the member's own split path (x_linear/xlinear_member.mojo
-    `_cv_sides`, lane mf-split5: the old door's form), so every fit of the clone splits ITS rows by that cv, as
+    handle (core/member_schema.mojo `_put_handle`): it would be fitted with another cv. Here the splitter's spec (`held`:
+    what the state's own fit would split by, model_selection/msel_member_splits.mojo `msel_record_cv`, so a splitter freed
+    after its construction still counts; else read from the live handle in `values`) is minted into the splitter spec store
+    and minus its handle written into the plan's cv word (`_cv_word`), which each of those members reads
+    (`msel_word_splits`; x_linear/xlinear_member.mojo `_cv_sides`), so every fit of the clone splits ITS rows by that cv, as
     scikit-learn's clone of the estimator does. `nested.cv_spec` owns the handle until `meta_admit_plan` hands it to
     the META's plan store entry. A splitter handle that is no live state and was not captured is refused in words
-    (never fitted with another cv). One compare for every other family; once per such nested estimator per
-    admission. A TargetEncoder too (audit w1063a: a step or an entry given a splitter was fitted with 5 folds):
-    x_prep/prep_target_splits.mojo `prep_target_word_splits` reads its word."""
-    if family != MEMBER_FAMILY_XLINEAR and not (family == MEMBER_FAMILY_PREP and nested.name == "TargetEncoder"):
+    (never fitted with another cv). Four compares for every other family; once per such nested estimator per
+    admission."""
+    if not member_family_reads_splits(family):
         return
     var splitter = 0
     for k in range(len(keys)):  # small-loop(the nested estimator's named values)
         if keys[k] == "cv" and values[k].kind == SCHEMA_VALUE_ESTIMATOR and len(values[k].handles) > 0:
             splitter = Int(values[k].handles[0])
-    if splitter == 0:
+    if splitter == 0 and len(held) == 0:
         return  # cv None or an integer: the words the construction packed
     var word = _cv_word(nested.name)
     if word < 0 or word >= len(nested.plan.params):
@@ -512,19 +502,15 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     FrozenEstimator's. The clone of the nested C state `entry` holds (module note): this library's route of its family and kind, its
     construction words, its record's kind-exact mask, class name and named values; a nested META's plan store entry
     deep-copied (`owned`); a leaf's fit option words and flags carried on its plan (`meta_nested_carry`). Refusals
-    in words: another library's state, a state not made by name, a nested META's option words, call-stage option
-    words and a fit-word class_weight dict (C_PENDING), lent arrays, a search under a kind that renews none. Lane meta-cross: a nested META made by the other library this one forwards to (`handle`, the caller's
+    in words: another library's state, a state not made by name, a search under a kind that renews none. Lane meta-cross: a nested META made by the other library this one forwards to (`handle`, the caller's
     state handle of `entry`) is cloned THERE (`_meta_nested_foreign`), not refused."""
     var family = entry[].family
     if not entry[].record.named():
         raise Error(META_NESTED_NOT_NAMED)
-    if family == MEMBER_FAMILY_ENSEMBLE and meta_nested_options_refused(
-            family, entry[].record.fit_words, entry[].record.fit_flags, entry[].record.call_words, served_fit_words):
-        # a nested META's own option words: its member FIT does not read MEMBER_FIT_OPTIONS (a leaf's are carried
-        # below, `meta_nested_carry`: audit doors-meta G)
-        raise Error(String(META_NESTED_OPTIONS) + entry[].record.name)
-    # a state with LENT ARRAYS (aux_lent, D11; spec 9.4 E0 item): lent to every nested fit (lane nested-meta P3 a3, was
-    # refused as META_NESTED_AUX): its words copied once below (`meta_nested_lend`)
+    # (a nested META has no option words of its own: no ensemble class packs one, core/schema's ENSEMBLE files; a leaf's
+    # are carried below, `meta_nested_carry`)
+    # a state with LENT ARRAYS (aux_lent, D11; spec 9.4 E0 item): lent to every nested fit (lane nested-meta P3 a3): its
+    # words copied once below (`meta_nested_lend`)
     # AN IterativeImputer (a Pipeline's step, a FeatureUnion's or a ColumnTransformer's entry): a state of its own entry
     # (x_prep/meta_iterimp_owner.mojo), not of ensemble_member_v2, so its plan is the state's own, entry, route and words,
     # and `_own_meta_clone` copies the store entry its word 1 names, as for a search's candidate over one. A carrier that
@@ -643,8 +629,9 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     nested.name = entry[].record.name.copy()
     nested.keys = entry[].record.keys.copy()
     nested.values = entry[].record.values.copy()
-    # its cv splitter (lane w32-meta, THE NESTED CV SPLITTER): one family compare for every other leaf
-    meta_nested_cv(nested, family, entry[].record.keys, entry[].record.values, entry[].record.cv_spec)
+    # its cv splitter or its given folds (lane w32-meta, THE NESTED CV SPLITTER): a few family compares for every other leaf
+    if member_family_reads_splits(family):
+        meta_nested_cv(nested, family, entry[].record.keys, entry[].record.values, msel_record_cv(entry[].record))
     if len(entry[].record.aux_parts) > 0:
         # its lent array words (lane nested-meta P3 a3): the record's own float32 copy copied once for the META (the
         # caller may free its handle at once), lent to every nested fit as its standalone fit lends them (`_aux_lend`;

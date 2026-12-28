@@ -105,6 +105,7 @@ Serial by nature: the device's queue is the resource it guards.
 from std.atomic import Atomic, Ordering
 from std.ffi import c_int, external_call
 from core.shared_slot import SharedSlot
+from core.step_words import StepWords  # (a list's words as the one pointer the counts read)
 from core.accelerator_target import TARGET_HAS_AMD_GPU, TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
 
 #: Devices with their own lock (a root beyond this folds onto `root % 64`,
@@ -147,9 +148,17 @@ struct DeviceWorkTable(Defaultable, Movable):
     #: every word of the table (module note); sized once, never resized, so
     #: its address is stable for the process
     var words: List[Int64]
+    #: THE COUNTS OF A DEVICE'S HOLDER (below), of a process that has bound no device plan: every operation of it works for
+    #: device 0, so one word each, beside the test, and a note is one load and one atomic add
+    var planned: Int64  # 1 from the first device plan the process binds (`device_work_plan_bind`), never cleared
+    var crossings: Int64
+    var host_blocks: Int64
 
     def __init__(out self):
         # Side-effect-free even when the process slot's initializers race.
+        self.planned = 0
+        self.crossings = 0
+        self.host_blocks = 0
         self.words = List[Int64](length=_WORDS, fill=Int64(0))
         for d in range(DEVICE_WORK_DEVICES):  # driver-loop: over the device records, once per process
             self.words[d * _REC + _INDEX] = Int64(d)
@@ -157,8 +166,9 @@ struct DeviceWorkTable(Defaultable, Movable):
 
 # V2: per-device re-entrant records replaced the one process word of V1
 # ("MojolearnDeviceWorkLockV1", lanes tfix3-c / TFIX4). V3 (audit-device-lock):
-# the host-split region word and the guests' key joined the table.
-comptime _DEVICE_WORK = SharedSlot[DeviceWorkTable, "MojolearnDeviceWorkV3", 3]
+# the host-split region word and the guests' key joined the table. V4: the
+# counts of a process with no device plan (`planned`, `crossings`, `host_blocks`).
+comptime _DEVICE_WORK = SharedSlot[DeviceWorkTable, "MojolearnDeviceWorkV4", 4]
 
 comptime _Words = MutPointer[Int64, MutUntrackedOrigin]
 
@@ -277,11 +287,77 @@ def _record(words: _Words, me: Int64, mark: Int, pinned: Bool) -> _Words:
     if Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(_BOUND_AT)) != 0:
         if Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(_OWNER)) == me:
             return words  # (device 0's record, held by this thread: ROOT-0 NESTING above)
-        for s in range(_PLAN_SLOTS):  # driver-loop: over the bound device plans (multi-GPU drivers only)
-            if Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(_PLANS_AT).unsafe_offset(2 * s)) == me:
-                device = Int(words[unsafe_offset=_PLANS_AT + 2 * s + 1]) % DEVICE_WORK_DEVICES
-                break
+        device = _bound_device(words, me, device)
     return words.unsafe_offset(device * _REC)
+
+
+@always_inline
+def _bound_device(words: _Words, me: Int64, unbound: Int) -> Int:
+    """The device of the plan the thread `me` has bound, `unbound` when it bound none."""
+    for s in range(_PLAN_SLOTS):  # driver-loop: over the bound device plans (multi-GPU drivers only)
+        if Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(_PLANS_AT).unsafe_offset(2 * s)) == me:
+            return Int(words[unsafe_offset=_PLANS_AT + 2 * s + 1]) % DEVICE_WORK_DEVICES
+    return unbound
+
+
+#: THE COUNTS OF A DEVICE'S HOLDER (lane w1073; core/resident_upload_count.mojo the hand-off's crossings and host
+#: blocks): two words of each record that the lock itself does not use. An operation holds its device's record from its
+#: first level to its last (module note), and its host tasks are the holder's guests, so what is added to these words
+#: between two reads of one operation is that operation's own: another thread's fit on this device waits, and one on
+#: another device has another record. Before: one count for the process, which fits on two devices shared.
+#: WHOSE COUNT IT IS IS DECIDED WHEN A PLAN IS BOUND, NOT AT A CROSSING (audit w1073a: each asked the thread's mark): until
+#: the first bind of the process there is one device, 0, and its count is the table's own field; the bind says once that
+#: there may be others (`planned`). Device 0's count is the sum of its field and its record's word, both of which only
+#: grow, so a plan bound elsewhere between two reads of one fit loses nothing of it.
+comptime DEVICE_WORK_CROSSINGS = 5
+comptime DEVICE_WORK_HOST_BLOCKS = 6
+
+
+def _counted_device(words: _Words) -> Int:
+    """The device the calling thread works for, in a process that has bound a plan: the lending record's in a host task of
+    a holder, else its bound plan's root, else 0. (Not `_record`: a ROOT-0 step inside an operation of another device is
+    that operation's.)"""
+    var mark = _guest_mark(words)
+    var device = 0
+    if mark > DEVICE_WORK_IN_TASK:  # (the lending record's address: its place in the table is its device)
+        device = (mark - Int(words)) // (_REC * 8)
+    if Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(_BOUND_AT)) != 0:
+        device = _bound_device(words, _me(), device)
+    return device
+
+
+def _planned_count_add(which: Int, words: _Words):
+    _ = Atomic[Int64].fetch_add(words.unsafe_offset(_counted_device(words) * _REC + which), Int64(1))
+
+
+@always_inline
+def device_work_count_add[which: Int]() raises:
+    """One more of count `which` (DEVICE_WORK_*): one named-slot read, one load and one atomic add; the thread is asked
+    which device it works for only in a process that has bound a device plan (a multi-GPU driver's)."""
+    var table = _DEVICE_WORK.get_or_create_ptr()
+    if Atomic.load[ordering=Ordering.ACQUIRE](MutPointer(to=table[].planned)) != 0:
+        _planned_count_add(which, StepWords[DType.int64](table[].words.unsafe_ptr()).at)
+        return
+    comptime if which == DEVICE_WORK_CROSSINGS:
+        _ = Atomic[Int64].fetch_add(MutPointer(to=table[].crossings), Int64(1))
+    else:
+        _ = Atomic[Int64].fetch_add(MutPointer(to=table[].host_blocks), Int64(1))
+
+
+def device_work_count[which: Int]() raises -> Int:
+    """Count `which` (DEVICE_WORK_*) of the calling thread's device since the process started."""
+    var table = _DEVICE_WORK.get_or_create_ptr()
+    var home = Int64(0)
+    comptime if which == DEVICE_WORK_CROSSINGS:
+        home = Atomic.load[ordering=Ordering.ACQUIRE](MutPointer(to=table[].crossings))
+    else:
+        home = Atomic.load[ordering=Ordering.ACQUIRE](MutPointer(to=table[].host_blocks))
+    if Atomic.load[ordering=Ordering.ACQUIRE](MutPointer(to=table[].planned)) == 0:
+        return Int(home)
+    var words = StepWords[DType.int64](table[].words.unsafe_ptr()).at
+    var device = _counted_device(words)
+    var there = Atomic.load[ordering=Ordering.ACQUIRE](words.unsafe_offset(device * _REC + which))
+    return Int(there + home) if device == 0 else Int(there)
 
 
 def _guest_take(rec: _Words, me: Int64) -> Bool:
@@ -459,7 +535,7 @@ def device_work_split_claim(words: Int, want: Int, limit: Int) -> Int:
 
     COST: one compare-exchange on one process-wide word per split (the same count as the shared budget had; its
     retry loop is gone, a lost exchange IS the answer). No lock, no wait, nothing per item. The word lives in the
-    named slot `MojolearnDeviceWorkV3`, so the front and every unit image of the split library share one gate. Give
+    named slot `MojolearnDeviceWorkV4`, so the front and every unit image of the split library share one gate. Give
     the claim back with `device_work_split_release` after the join: the two pool entries (`host_parallelize`,
     `host_parallelize_pool_env`) are non-raising and their tasks cannot raise, so the release after the join runs on
     every path."""
@@ -585,10 +661,13 @@ def device_work_lend_end(lent: Int):
 def device_work_plan_bind(root: Int):
     """A multi-GPU driver bound a device plan whose root is `root` to the
     calling thread (core/device_plan.mojo `device_plan_enter`, first level):
-    its device work takes device `root`'s lock until `device_work_plan_unbind`."""
+    its device work takes device `root`'s lock until `device_work_plan_unbind`. The process's counts are by device from
+    here on (THE COUNTS OF A DEVICE'S HOLDER)."""
     var at: Int
     try:
         at = device_work_at(1)
+        var table = _DEVICE_WORK.get_or_create_ptr()
+        Atomic.store[ordering=Ordering.SEQUENTIAL](MutPointer(to=table[].planned), Int64(1))
     except:
         return
     var words = _Words(unsafe_from_address=at)

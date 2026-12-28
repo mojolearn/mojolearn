@@ -683,6 +683,15 @@ def _fixed_k(kind: Int) -> Bool:
     return kind == _KIND_MINIBATCH or kind == _KIND_BISECT
 
 
+def _clusters(slot: _Slot) -> Int:
+    """The clusters a k-means kind or a mixture answers with (its transform's or predict_proba's width): a fitted
+    MiniBatchKMeans' own centers, which a set_params of n_clusters keeps and its partial_fit goes on from (scikit-learn's;
+    audit w1073a: that set_params waited for the next fit, and the partial_fit was refused); else word 1. Two compares."""
+    if slot[].kind == _KIND_MINIBATCH and slot[].fitted and slot[].features > 0:
+        return len(slot[].centers) // slot[].features
+    return Int(slot[].words[1])
+
+
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _MB_DATA = 13
 comptime _MS_DATA = 8
@@ -1025,7 +1034,8 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
     var rows = call[].x.rows
     var cols = call[].x.cols
     var w = slot[].words.unsafe_ptr()
-    var k = Int(w[unsafe_offset=1])
+    var asked = Int(w[unsafe_offset=1])
+    var k = _clusters(slot)  # (a fitted state's own centers)
     var first = not slot[].fitted
     if not first and len(slot[].stream) != _MB_STREAM_WORDS:
         # a state fitted by `fit` (or imported): continue from its centers and counts with the stream started from
@@ -1087,8 +1097,8 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
         since = Int(slot[].stream[5])
         if len(slot[].centers) != k * cols or len(slot[].counts) != k:
             raise Error("ValueError: MiniBatchKMeans.partial_fit continues from the centers of the last fit and the number of "
-                + "samples in each, and this model does not hold them for n_clusters=" + String(k) + " (it was fitted with "
-                + "another n_clusters, or loaded from a file without counts_); call fit first")
+                + "samples in each, and this model does not hold them (it was loaded from a file without counts_); call fit "
+                + "first")
         if len(slot[].scalars) >= 3:
             prev_steps = slot[].scalars[1]
             prev_iter = slot[].scalars[2]
@@ -1097,11 +1107,23 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
         unsafe_memcpy(dest=aux.unsafe_ptr().unsafe_offset(k * cols), src=slot[].counts.unsafe_ptr(), count=k)
         auxiliary = VariantsSpan(Int(aux.unsafe_ptr()), len(aux))
     # (audit w1011a: the weights go by their own address; they were copied behind the centers)
+    # the step reassigns when a center holds no row or 10 * n_clusters rows went by, n_clusters the parameter's
+    # (scikit-learn's `_random_reassign`), and it compares its count with 10 * k: the count goes in shifted by the difference
+    # of the two, 0 unless a set_params changed n_clusters, and is counted here again
+    var shift = 0 if first else 10 * (k - asked)
+    var next = since + batch
+    if shift != 0:
+        var due = next >= 10 * asked
+        for j in range(k):  # small-loop(the centers, after a set_params of n_clusters only)
+            due = due or slot[].counts[j] == Float32(0)
+        next = 0 if due else next
     var request = MiniBatchPartialRequest(VariantsSpan(call[].x.data, rows * cols), auxiliary, rows, cols, k, first,
-        mode, init_size, batch, since, high, low, weights.count > 0, w[unsafe_offset=10], weights.address)
+        mode, init_size, batch, since + shift, high, low, weights.count > 0, w[unsafe_offset=10], weights.address)
     var result = VariantsResultSlot()
     _driver(call).minibatch_partial(request, result)
     _ = len(aux)  # the auxiliary words outlive the entry
+    if shift == 0:
+        next = result.storage[0].since_reassignment
     _release_resident(slot, call)
     slot[].clear()  # the kept fit loop and stream stay (XClusterMemberSlot.clear)
     swap(slot[].centers, result.storage[0].centers)
@@ -1111,7 +1133,7 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
     var scalars: List[Float64] = [result.storage[0].inertia, prev_steps + 1.0, prev_iter]
     slot[].scalars = scalars^
     var step: List[Float64] = [Float64(result.storage[0].state_hi), Float64(result.storage[0].state_lo),
-        Float64(result.storage[0].since_reassignment)]
+        Float64(next)]
     slot[].step = step^
     # the carried stream, written IN PLACE (audit M-XCL: a new six-word list was built per step); a first step sizes
     # it once
@@ -1122,7 +1144,7 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
     slot[].stream[2] = Float64(init_size)
     slot[].stream[3] = Float64(result.storage[0].state_hi)
     slot[].stream[4] = Float64(result.storage[0].state_lo)
-    slot[].stream[5] = Float64(result.storage[0].since_reassignment)
+    slot[].stream[5] = Float64(next)
     slot[].features = cols
     slot[].fitted = True
 
@@ -3049,8 +3071,9 @@ def _import(slot: _Slot, call: _Call) raises:
     var d = slot[].features
     # MeanShift and AffinityPropagation find their own center count (none
     # at all for an AffinityPropagation that found no exemplar); the
-    # k-means kinds fix it.
-    var k = Int(slot[].words[1]) if _fixed_k(kind) else (len(slot[].centers) // d if d > 0 else 0)
+    # k-means kinds fix it, but a MiniBatchKMeans keeps its fit through a
+    # set_params of n_clusters (`_clusters`).
+    var k = Int(slot[].words[1]) if kind == _KIND_BISECT else (len(slot[].centers) // d if d > 0 else 0)
     var least = 0 if kind == _KIND_AFFINITY else 1
     # By division too (R3-SAVE): `k` may be the NEW word of a pickled n_clusters; a wrapped product is no match.
     if (d == 0 or k < least or len(slot[].centers) != k * d or len(slot[].centers) // d != k
@@ -3322,7 +3345,7 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
             var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
             which = held[].kind
             if _fixed_k(which) or which == _KIND_BGMM:
-                clusters = Int(held[].words[1])
+                clusters = _clusters(held)
         elif call[].params and call[].param_count >= 2:
             var words = _Words(unsafe_from_address=call[].params)
             which = Int(words[unsafe_offset=0])

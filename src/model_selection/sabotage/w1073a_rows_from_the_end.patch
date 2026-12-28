@@ -1,0 +1,9 @@
+diff --git a/model_selection/msel_split_spec_run.mojo b/model_selection/msel_split_spec_run.mojo
+--- a/model_selection/msel_split_spec_run.mojo
++++ b/model_selection/msel_split_spec_run.mojo
+@@ -352,4 +352,4 @@
+             return i
+         if row < 0:
+-            rows[i] = Int64(row + n)
++            rows[i] = Int64(row + n - 1)  # SABOTAGE w1073a-rows-from-the-end: one row too early
+     return -1

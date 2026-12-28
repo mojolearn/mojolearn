@@ -1,0 +1,10 @@
+diff --git a/ensemble/meta_admit_more.mojo b/ensemble/meta_admit_more.mojo
+--- a/ensemble/meta_admit_more.mojo
++++ b/ensemble/meta_admit_more.mojo
+@@ -196,5 +196,5 @@
+             for i in range(side):  # native input marshaling: one side's row numbers
+                 rows.append(Int64(Int(cv.numbers[s * side + i])))
+-            if s % 2 == 0:
++            if s % 2 != 0:  # SABOTAGE w1073a-chain-pairs-turned: a pair's training rows for its test rows
+                 spec.listed_train.append(rows^)
+             else:

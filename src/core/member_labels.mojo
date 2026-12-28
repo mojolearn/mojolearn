@@ -404,7 +404,7 @@ def member_labels_encode(y: MemberMatrix, est: String, mut codes: List[Int32], n
         # and a C caller's dense form; a described one was converted at admission) widened ONCE to int64 / float64 for
         # the encoder; the fit's y dtype word keeps the caller's dtype, which classes_ and predict answer in
         n = _vector(y, est)
-        code = _widen_labels(_first(y), dtype, n, widened)
+        code = _widen_labels(_first(y), dtype, n, 1, 1, widened)
         address = Int(widened.unsafe_ptr())
     else:
         n = _vector(y, est)
@@ -420,14 +420,29 @@ def member_labels_encode(y: MemberMatrix, est: String, mut codes: List[Int32], n
 comptime _BOOL32_BLOCK = 65536
 
 
-def _widen_labels(address: Int, dtype: Int, n: Int, mut widened: List[UInt64]) raises -> Int:
-    """`n` contiguous labels of a kept label dtype (core/member_abi.mojo `member_keeps_label_dtype`) at `address`
-    written once into `widened` (sized here) as int64 (integers, bools; a uint64 above int64 refused, never wrapped:
-    core/member_convert.mojo's narrowing test) or float64 (float16). Answers the encoder's dtype code (3 or 1). One
-    conversion pass over row tasks (core/member_convert.mojo), once per fit or score given such labels."""
+def _widen_columns(y: MemberMatrix, dtype: Int, mut widened: List[UInt64]) raises -> MemberMatrix:
+    """A y of several outputs in a kept label dtype as the int64 or float64 view the encoders read, in y's own layout
+    (`_widen_labels`; `widened` owns the words, so the caller names it again after the view's last use). Once per fit or
+    score given such a y; a y of the four core reals never comes here."""
+    var layout = y.dtype & 256
+    var code: Int
+    if layout != 0:  # column-major: one contiguous run of `rows` labels an output
+        code = _widen_labels(_first(y), dtype, y.cols, y.rows, y.rows, widened)
+    else:
+        code = _widen_labels(_first(y), dtype, y.rows, y.cols, y.stride, widened)
+    return MemberMatrix(Int(widened.unsafe_ptr()), y.rows, y.cols, (MEMBER_F64 if code == 1 else MEMBER_I64) | layout)
+
+
+def _widen_labels(address: Int, dtype: Int, rows: Int, cols: Int, stride: Int, mut widened: List[UInt64]) raises -> Int:
+    """`rows` x `cols` labels (`stride` elements from row to row; one contiguous vector: n, 1, 1) of a kept label dtype
+    (core/member_abi.mojo `member_keeps_label_dtype`) at `address`
+    written once into `widened` (sized here, dense) as int64 (integers, bools; a uint64 above int64 refused, never
+    wrapped: core/member_convert.mojo's narrowing test) or float64 (float16). Answers the encoder's dtype code (3 or 1).
+    One conversion pass over row tasks (core/member_convert.mojo), once per fit or score given such labels."""
     var wide = MEMBER_F64 if dtype == MEMBER_F16 else MEMBER_I64
+    var n = rows * cols
     widened = List[UInt64](unsafe_uninit_length=max(n, 1))  # every word written by the convert
-    member_convert(address, dtype, 1, Int(widened.unsafe_ptr()), wide, n, 1, False)
+    member_convert(address, dtype, stride, Int(widened.unsafe_ptr()), wide, rows, cols, False)
     if dtype == MEMBER_BOOL32:
         # lane thin4-core (D2): R's logical labels are 0 / 1; its NA (INT32_MIN) or any other word is refused, checked
         # across the host's cores by fixed blocks (one flag per block, read in order). One compare for every other dtype
@@ -525,16 +540,21 @@ def member_labels_encode_columns(y: MemberMatrix, est: String, mut codes: List[I
         _encode_text_columns(y, codes, classes, counts)
         return
     var code = _label_code(dtype)
-    if code < 0:
-        # any other dtype: the words MultiOutputClassifier's own copy gave for every such y (ensemble/meta_admit.mojo
-        # at 80105c0e6e; audit labels-2d C)
-        raise Error("NotImplementedError: mojolearn core C API: " + est + " takes a multi-output y as numeric labels "
-            + "(float32, float64, int32 or int64 columns) or TEXT labels")
+    var labels = y
+    var widened = List[UInt64]()
+    if code < 0:  # one compare for a y of the four core reals
+        if not member_keeps_label_dtype(dtype):
+            raise Error("TypeError: mojolearn core C API: " + est + " takes a multi-output y as numbers, bools or TEXT "
+                + "labels, not dtype " + String(dtype))
+        # bool, a small or unsigned integer, float16 (scikit-learn: np.unique of each column): the whole y widened once,
+        # as one output's labels are; the record keeps the caller's dtype, which classes_ and predict answer in
+        labels = _widen_columns(y, dtype, widened)
+        code = _label_code(labels.dtype & _LAYOUT_MASK)
     var rows = y.rows
     var column_major = (y.dtype & 256) != 0
-    var bytes = MemberMatrix(0, 1, 1, dtype).element_bytes()
-    var first = y.data + y.offset * y.stride * bytes
-    var stride = y.stride
+    var bytes = labels.element_bytes()
+    var first = _first(labels)
+    var stride = labels.stride
     # every word of `table` is written by its output's encode before the transpose reads it (no fill pass)
     var table = List[Int32](unsafe_uninit_length=max(outputs * rows, 1))
     var held = List[MemberLabels](length=outputs, fill=MemberLabels(MEMBER_I64, List[UInt64]()))
@@ -575,6 +595,7 @@ def member_labels_encode_columns(y: MemberMatrix, est: String, mut codes: List[I
     # one thread per output and per grain. The rule reads the size of the y in front of it, no fixed row count.
     host_parallelize(_output, outputs, rows * outputs * 8)
     _ = est  # read by the tasks through `est_at`
+    _ = len(widened)  # read by the tasks through `first`
     for j in range(outputs):  # driver-loop: over the outputs (the first refusal, in column order)
         if failed[j] != UInt8(0):
             raise Error(errors[j].copy())
@@ -884,7 +905,7 @@ def member_labels_codes(labels: MemberLabels, y: MemberMatrix, est: String, mut 
     var widened = List[UInt64]()
     if kept:
         # lane doors-data D1: a dense y of a kept label dtype, widened once as the fit's (`_widen_labels`)
-        dtype = MEMBER_F64 if _widen_labels(address, dtype, n, widened) == 1 else MEMBER_I64
+        dtype = MEMBER_F64 if _widen_labels(address, dtype, n, 1, 1, widened) == 1 else MEMBER_I64
         address = Int(widened.unsafe_ptr())
     codes = List[Int32](unsafe_uninit_length=n)  # every code is written below
     var dst = Int(codes.unsafe_ptr())
@@ -1096,19 +1117,26 @@ def member_labels_codes_columns(labels: List[MemberLabels], y: MemberMatrix, est
         _text_codes_columns(labels, y, codes)
         return
     var column_major = (y.dtype & 256) != 0
-    var bytes = MemberMatrix(0, 1, 1, dtype).element_bytes()
-    var first = y.data + y.offset * y.stride * bytes
+    var given = y
+    var widened = List[UInt64]()
+    if _label_code(dtype) < 0 and member_keeps_label_dtype(dtype):
+        # (a y of bool or small integers: widened once, whole, as the fit's is; any other dtype is refused below)
+        given = _widen_columns(y, dtype, widened)
+        dtype = given.dtype & _LAYOUT_MASK
+    var bytes = given.element_bytes()
+    var first = _first(given)
     var column = List[UInt8](length=max(rows * bytes, 1), fill=UInt8(0))
     var table = List[Int32](length=max(rows * outputs, 1), fill=Int32(0))
     for j in range(outputs):  # driver-loop: over the outputs
         var src = first + j * rows * bytes if column_major else first + j * bytes
-        member_convert(src, dtype, 1 if column_major else y.stride, Int(column.unsafe_ptr()), dtype, rows, 1, False)
+        member_convert(src, dtype, 1 if column_major else given.stride, Int(column.unsafe_ptr()), dtype, rows, 1, False)
         var one = List[Int32]()
         member_labels_codes(labels[j], MemberMatrix(Int(column.unsafe_ptr()), rows, 1, dtype), est, one)
         member_convert(Int(one.unsafe_ptr()), MEMBER_I32, rows, Int(table.unsafe_ptr()) + 4 * j * rows, MEMBER_I32,
                        1, rows, False)
         _ = len(one)  # lane AUDIT-W2-CORE: `one` is read through its pointer by the convert above; keep it alive past it
     _ = len(column)
+    _ = len(widened)  # read through `first` above
     codes = List[Int32](length=max(rows * outputs, 1), fill=Int32(0))
     member_convert(Int(table.unsafe_ptr()), MEMBER_I32, rows, Int(codes.unsafe_ptr()), MEMBER_I32, outputs, rows, True)
     _ = len(table)

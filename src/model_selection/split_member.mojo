@@ -132,6 +132,9 @@ from core.seam_words import seam_word  # lane split-seams-b: `split_member_answe
 from core.seam_ids_b import SEAM_SPLIT_SPEC
 from core.seam_ids_w3 import SEAM_SPLIT_RESAMPLE  # lane seams: core/seam_split.mojo `seam_split_resample_of_handle`
 from core.seam_ids_w3 import SEAM_SPLIT_BOOTSTRAP  # lane w816: core/seam_split.mojo `seam_split_bootstrap_of_handle`
+from core.seam_ids_w3 import SEAM_SPLIT_WORD_SPLITS  # core/seam_split.mojo `seam_split_word_splits`
+from core.seam_front_words import PrepSplitsHeld
+from model_selection.msel_member_splits import msel_word_splits
 
 # ---- the kinds beside the splitters' MSEL_SPEC_* codes (core/schema/split.json "kind" and NEW word 0)
 comptime SPLIT_KIND_GRID = 20
@@ -465,6 +468,14 @@ def split_member_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises ->
         var who = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 1))
         MutPointer[StBootstrap, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 0))[] = (
             split_bootstrap_of_handle(seam_word(pp, np, 1), who[]))
+        return True
+    if seam == SEAM_SPLIT_WORD_SPLITS:
+        # (core/seam_ids_w3.mojo) the splits of a nested fit's rows, once per such fit
+        var held = MutPointer[PrepSplitsHeld, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 1))
+        var word = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 3))[]
+        MutPointer[MemberMatrix, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 2))[] = msel_word_splits(
+            word, MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 0))[],
+            seam_word(pp, np, 1), held[])
         return True
     return False
 

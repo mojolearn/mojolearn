@@ -16,7 +16,12 @@ A COMPLEX SHIFT p + i q of a real pencil: (A - p M - i q M) (X + i Y) = b is the
 [[C, -q M], [q M, C]] [Y; X] = [0; b], C = A - p M, factored once.
 
 ON THE HOST, once a call: the admission of the matrices, the sum A - sigma M (a pass over the entries on every core) and
-the factorization's ordering. On a GPU every number of a step is made there and nothing crosses.
+the factorization's ordering. On a GPU every number of a step is made there and nothing crosses. A matrix that lies on the
+device comes home for this once a call. The passes over its rows are driver loops over the structure of the factorization:
+the ordering, the tree of the columns and the fronts are planned from the union of the two patterns (decomposition/
+sparse_lu_run.mojo), a walk of host lists, and each entry's number is the sum met on that same walk. The union made on the
+device would come home for the plan all the same, 4 bytes an entry, after both matrices had gone up, 12 bytes an entry of
+each, in place of the 12 of their union that go up now.
 
 A handle is the address of an operator this file allocated and its close frees. No module state: a second binary
 compiling this file holds nothing."""
@@ -67,7 +72,7 @@ def sp_plus(a: SpCsr, b: SpCsr, c: Float64) raises -> SpCsr:
     var chunk = host_predict_chunk(rows, tasks)
 
     def count(t: Int) {mut made, imm a, imm b, imm rows, imm chunk}:
-        for r in range(t * chunk, min((t + 1) * chunk, rows)):  # parallel: this task's rows
+        for r in range(t * chunk, min((t + 1) * chunk, rows)):  # driver-loop: over the shifted matrix's structure (this task's rows)
             var i = Int(a.ptr.host[r])
             var j = Int(b.ptr.host[r])
             var i_end = Int(a.ptr.host[r + 1])
@@ -88,7 +93,7 @@ def sp_plus(a: SpCsr, b: SpCsr, c: Float64) raises -> SpCsr:
         made.ptr.host[r + 1] += made.ptr.host[r]
 
     def fill(t: Int) {mut made, imm a, imm b, imm c, imm rows, imm chunk}:
-        for r in range(t * chunk, min((t + 1) * chunk, rows)):  # parallel: this task's rows
+        for r in range(t * chunk, min((t + 1) * chunk, rows)):  # driver-loop: over the shifted matrix's structure (this task's rows)
             var i = Int(a.ptr.host[r])
             var j = Int(b.ptr.host[r])
             var i_end = Int(a.ptr.host[r + 1])
@@ -128,7 +133,7 @@ def _paired(c: SpCsr, m: SpCsr, q: Float64) raises -> SpCsr:
     var chunk = host_predict_chunk(2 * n, tasks)
 
     def part(t: Int) {mut made, imm c, imm m, imm q, imm n, imm half, imm chunk}:
-        for row in range(t * chunk, min((t + 1) * chunk, 2 * n)):  # parallel: this task's rows, each at its own place
+        for row in range(t * chunk, min((t + 1) * chunk, 2 * n)):  # driver-loop: over the real system's structure (this task's rows)
             var low = row >= n
             var r = row - n if low else row
             var at = Int(c.ptr.host[r]) + Int(m.ptr.host[r]) + (half if low else 0)

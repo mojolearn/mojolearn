@@ -1,0 +1,10 @@
+diff --git a/model_selection/meta_admit_search.mojo b/model_selection/meta_admit_search.mojo
+--- a/model_selection/meta_admit_search.mojo
++++ b/model_selection/meta_admit_search.mojo
+@@ -3616,5 +3616,5 @@
+                     # (a grid's dict that gives no `cv` leaves the base's, whatever its other dicts give)
+                     var cand_cv = List[MselSplitSpec]()
+-                    if len(base_cv) > 0 and meta_same_cv(base_keys, base_values, cand_keys[c], cand_values[c]):
++                    if len(base_cv) < 0 and meta_same_cv(base_keys, base_values, cand_keys[c], cand_values[c]):  # SABOTAGE w1073a-dict-folds-lost
+                         cand_cv = base_cv.copy()
+                     nested.append(_candidate_nested(ne, record.nested_index[0], cand_keys[c], cand_values[c], cand_cv))
