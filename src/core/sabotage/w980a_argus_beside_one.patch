@@ -1,0 +1,8 @@
+diff --git a/core/law_maps_first.mojo b/core/law_maps_first.mojo
+--- a/core/law_maps_first.mojo
++++ b/core/law_maps_first.mojo
+@@ -300,3 +300,3 @@
+         if turn == 1:
+-            at = dsub(top, width) if far and not dgt(x, _ARGUS_NEAR) else dmul(top, dmul(dsub(D64_ONE, x), dadd(D64_ONE, x)))
++            at = dsub(top, width) if far else dmul(top, dmul(dsub(D64_ONE, x), dadd(D64_ONE, x)))  # SABOTAGE w980a-argus-beside-one: T - T x^2 beside x = 1, T's last place in a number near 1, both columns (one body)
+             high = far

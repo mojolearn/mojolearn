@@ -1408,6 +1408,14 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   `launchsums`, the unit that holds it, is 540,009, and no kernel of the ten units is over the budget (the largest of the last
   build 939,178, `runs/r9/`). The 36 between 700,000 and 1,000,000: the line above (lane w961 cut
   eight; 27 are watched; one fell in round r9).
+- (NO LANE: numerical, open; lane w980, 2026-12-28) the far-tail floor of the gamma and beta laws' quantiles. Below a level of
+  1e-5 `_d_gamma_inv_far` and `_d_beta_low_odds` (`src/core/tails_d64.mojo`) solve log(tail) = log(q), and both logarithms hold
+  2^-52 of themselves: the tail at the quantile is the level to some 2^-52 |log q|, 6e-15 at 1e-12, 5e-14 at 1e-100 and 1.5e-13
+  at 1e-300 (worked by hand, not measured; the forward tails, exponentials of the same prefixes, have the same floor).
+  Remedy: the prefix's and the level's logarithms in double length through `_d_beta_low_odds` and its four readers
+  (`d_beta_odds_inv`, which `d_stdtrit` and the F law's inverse read, and `_d_beta_inv` with its Apple form) and the gamma law's far steps, the forward tails
+  with them, every column and the host together. `checks/native_tests/law_round_trips.mojo` allows sixteen such errors
+  (`trip_slack`, `round_trip_words.mojo`): tighten it with the repair.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

@@ -516,6 +516,25 @@ def _solve_slope(lp: D64, slant: D64, level: D64) -> D64:
 
 
 @always_inline
+def _solve_last[DIST: Int](x: D64, r: D64, p: D64, slant: D64, slope: D64, above: Bool) -> D64:
+    """The last step of `_integral_quantile`, taken on x itself (lane w980; core/contin_d64.mojo `_newton_step`'s rule, lane
+    w866, which these laws' solver did not have): from the tail r at x, within 1e-9 of p, by the tails' own difference
+    (r - p) / p (their logarithms hold 1e-16 of 690, which is 1e-13 of a tail of 1e-300) over the slope of the tail's
+    logarithm in x, e^(`slope` - `slant`). The solver's variable w holds x only to 1e-16 of |w|: read back from the last w, a
+    quantile x = e^w or sinh w stood |w| / 2 rounding errors off, 8e-14 of it at |w| = 690 (a far quantile of geninvgauss,
+    landau, levy_stable; the same of log x for dpareto_lognorm, whose x here is log x and whose step is a factor). The
+    slope is `_solve_slope`'s word, so a wrong one still shows in the answer. Once a quantile, outside the steps' loop's
+    reads: a quotient, an exponential, a product and a sum in place of `integral_place`'s exponential."""
+    var step = dmul(ddiv(dsub(r, p), p), dexp(dsub(slant, slope)))
+    if not above:
+        step = dneg(step)
+    comptime if _by_log(DIST):
+        return dmul(dexp(x), dexp(step))
+    else:
+        return dadd(x, step)
+
+
+@always_inline
 def _integral_quantile_one[DIST: Int, Team: LineTeam](p: D64, s1: D64, s2: D64, s3: D64, s4: D64, above: Bool,
                                                       mut team: Team) -> D64:
     """`_integral_quantile_side` in an Apple kernel (audit w953c; core/contin_laws_integral.mojo's note above `line_log_integral`): the
@@ -533,6 +552,7 @@ def _integral_quantile_one[DIST: Int, Team: LineTeam](p: D64, s1: D64, s2: D64, 
     var closing = True  # the bracket is not closed yet
     var tries = 0
     var steps = 0
+    var last = D64_NAN
     while closing or steps < _STEPS:  # small-loop(the readings of one scalar's quantile)
         var place = _solve_place[DIST](w, lower, upper)
         var r = _tail_by[DIST](place[0], s1, s2, s3, s4, above, team)
@@ -575,6 +595,7 @@ def _integral_quantile_one[DIST: Int, Team: LineTeam](p: D64, s1: D64, s2: D64, 
             var move = dmul(dsub(level, goal), dexp(dneg(slope)))
             next_ = dadd(w, move) if above else dsub(w, move)
             if not dgt(dabs(dsub(level, goal)), _E_9) and _finite(next_):  # (the one stop: `_integral_quantile_sites`)
+                last = _solve_last[DIST](place[0], r, p, place[1], slope, above)
                 w = next_
                 break
         if not (dgt(next_, lo) and dlt(next_, hi)):
@@ -583,6 +604,8 @@ def _integral_quantile_one[DIST: Int, Team: LineTeam](p: D64, s1: D64, s2: D64, 
                 break
             continue
         w = next_
+    if _finite(last):  # (the last step on x itself, `_solve_last`; where it left the float64 range, the last w's x)
+        return last
     return integral_place[DIST](w, lower, upper)[0]
 
 
@@ -619,6 +642,7 @@ def _integral_quantile_sites[DIST: Int, Team: LineTeam](p: D64, s1: D64, s2: D64
         return integral_place[DIST](hi, lower, upper)[0]
     var goal = dlog(p)
     var shape = last_log_shape[DIST](s1, s2, s3, s4)
+    var last = D64_NAN
     w = dmul(D64_HALF, dadd(lo, hi))
     for _ in range(_STEPS):  # small-loop(the Newton steps of one scalar)
         var place = _solve_place[DIST](w, lower, upper)
@@ -640,6 +664,7 @@ def _integral_quantile_sites[DIST: Int, Team: LineTeam](p: D64, s1: D64, s2: D64
             # Where the density has left the float64 range before the tail the step is infinite, and the bracket is halved to its
             # end: landau.isf(1e-300) was inf, lane w868)
             if not dgt(dabs(dsub(level, goal)), _E_9) and _finite(next_):
+                last = _solve_last[DIST](place[0], r, p, place[1], slope, above)
                 w = next_
                 break
         if not (dgt(next_, lo) and dlt(next_, hi)):
@@ -648,6 +673,8 @@ def _integral_quantile_sites[DIST: Int, Team: LineTeam](p: D64, s1: D64, s2: D64
                 break
             continue
         w = next_
+    if _finite(last):  # (the last step on x itself, `_solve_last`; where it left the float64 range, the last w's x)
+        return last
     return integral_place[DIST](w, lower, upper)[0]
 
 

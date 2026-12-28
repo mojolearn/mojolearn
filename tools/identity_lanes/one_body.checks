@@ -93,3 +93,10 @@ checks/native_tests/beta_far_log.mojo	core/sabotage/w961_f_lambda_turned.patch
 checks/native_tests/beta_far_log.mojo	core/sabotage/w961_beta_lacks.patch
 # special-tails-betacf (lane w530-t2's arm, recut onto _d_beta_fraction): the fraction's terms read b + n: beta(2^40, 10) is 2e-6 off
 checks/native_tests/beta_far_log.mojo	core/sabotage/special_tails_betacf.patch
+# Lane w980 (2026-12-28): every continuous law's tail at its quantile is the level asked (checks/native_tests/law_round_trips.mojo).
+# w980-last-step-whole: core/law_last.mojo _solve_last moves the integral laws' quantile by the tail over the density whole
+checks/native_tests/law_round_trips.mojo	core/sabotage/w980_last_step_whole.patch
+# w980a-argus-beside-one: core/law_maps_first.mojo _argus_tail_arm forms T (1 - x^2) as T - T x^2 beside x = 1: 2.5e-11 of the tail off
+checks/native_tests/one_site_forms.mojo	core/sabotage/w980a_argus_beside_one.patch
+# w803-law-quantile (lane w803's arm): the maps' and the integral laws' quantile of half the level
+checks/native_tests/law_round_trips.mojo	core/sabotage/w803_law_quantile.patch
