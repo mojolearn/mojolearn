@@ -421,9 +421,9 @@ def estimator_transform_case(unit: Int) raises:
         var init = ImputerApply(N, D, 0, request.init.mark, request.init.missing, 1, len(fitted.fill),
                                 List[Int](), List[Int]())  # kept columns read from the lent fitted.keep
         var apply = IterImpApply(init^, Int(fitted.fill.unsafe_ptr()), N, D, request.mark, request.missing,
-                                 request.work_on, False, Int(UnsafePointer(to=fitted.keep)),
-                                 Int(UnsafePointer(to=fitted.bounds)), Int(UnsafePointer(to=fitted.indicator)), False, 0,
-                                 0, Int(UnsafePointer(to=no_steps)))
+                                 request.work_on, False, Int(Pointer(to=fitted.keep)),
+                                 Int(Pointer(to=fitted.bounds)), Int(Pointer(to=fitted.indicator)), False, 0,
+                                 0, Int(Pointer(to=no_steps)))
         var rng = fit.rng
         var other = HostIterRunner(Int(xh.unsafe_ptr()))
         var applied = iterimp_member_transform(other, apply, steps, rng)

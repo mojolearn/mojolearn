@@ -118,7 +118,7 @@ def _conv(c: OracleCase, one: Bool) raises -> List[List[Float64]]:
     var b_in = c.ins[2].words.copy()
     var ws: List[Int] = [oc, ch // groups, c.word("KH", 1), c.word("KW", 1)]
     slot.conv.set_weights(addr(w_in), ws, addr(b_in), len(b_in), bias)
-    var p = _SlotP(unsafe_from_address=Int(UnsafePointer(to=slot)))
+    var p = _SlotP(unsafe_from_address=Int(Pointer(to=slot)))
     var x = c.ins[0].words.copy()
     var g = c.ins[3].words.copy()
     var xs: List[Int] = [n, ch, h, w]
@@ -173,7 +173,7 @@ def _pool(c: OracleCase, kind: Int) raises -> List[List[Float64]]:
             finals.append(_int(c.word("DIVISOR", 0)) if c.word("DIVISOR", 0) != 0 else _none())
     finals.append(_none())
     var slot = _slot(kind, finals)
-    var p = _SlotP(unsafe_from_address=Int(UnsafePointer(to=slot)))
+    var p = _SlotP(unsafe_from_address=Int(Pointer(to=slot)))
     var n = c.word("N", 1)
     var ch = c.word("C", 1)
     var xs: List[Int] = [n, ch, c.word("H", 1), c.word("W", 1)]
@@ -203,7 +203,7 @@ def _adaptive(c: OracleCase, maxed: Bool) raises -> List[List[Float64]]:
     finals.append(_pair(c.word("OH", 1), c.word("OW", 1)))
     finals.append(_none())
     var slot = _slot(10 if maxed else 9, finals)
-    var p = _SlotP(unsafe_from_address=Int(UnsafePointer(to=slot)))
+    var p = _SlotP(unsafe_from_address=Int(Pointer(to=slot)))
     var xs: List[Int] = [c.word("N", 1), c.word("C", 1), c.word("H", 1), c.word("W", 1)]
     var gs: List[Int] = [c.word("N", 1), c.word("C", 1), c.word("OH", 1), c.word("OW", 1)]
     var x = c.ins[0].words.copy()
@@ -239,7 +239,7 @@ def _bn(c: OracleCase, one: Bool) raises -> List[List[Float64]]:
     slot.bn.running_mean = c.ins[3].words.copy()
     slot.bn.running_var = c.ins[4].words.copy()
     slot.bn.training = c.word("TRAINING", 1) != 0
-    var p = _SlotP(unsafe_from_address=Int(UnsafePointer(to=slot)))
+    var p = _SlotP(unsafe_from_address=Int(Pointer(to=slot)))
     var xs: List[Int] = [n, ch, hw]
     if hw == 1:
         xs = [n, ch]
@@ -314,7 +314,7 @@ def _dropout() raises:
     finals.append(_int(3))
     finals.append(_none())
     var slot = _slot(8, finals)
-    var p = _SlotP(unsafe_from_address=Int(UnsafePointer(to=slot)))
+    var p = _SlotP(unsafe_from_address=Int(Pointer(to=slot)))
     var xs: List[Int] = [2, 16, 3, 3]
     var count = _prod(xs)
     var x = List[Float32](length=count, fill=Float32(0))
@@ -364,7 +364,7 @@ def _block() raises:
     var slot = _slot(11, finals)
     slot.block.conv1.weight = List[Float32](length=len(slot.block.conv1.weight), fill=Float32(0))
     slot.block.conv2.weight = List[Float32](length=len(slot.block.conv2.weight), fill=Float32(0))
-    var p = _SlotP(unsafe_from_address=Int(UnsafePointer(to=slot)))
+    var p = _SlotP(unsafe_from_address=Int(Pointer(to=slot)))
     var xs: List[Int] = [2, 3, 4, 4]
     var count = _prod(xs)
     var x = List[Float32](length=count, fill=Float32(0))

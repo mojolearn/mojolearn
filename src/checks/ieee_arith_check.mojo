@@ -153,10 +153,10 @@ comptime SZ_OUTS = 16
 
 
 def signed_zero_kernel(
-    a: UnsafePointer[Float32, MutAnyOrigin],
-    b: UnsafePointer[Float32, MutAnyOrigin],
-    c: UnsafePointer[Float32, MutAnyOrigin],
-    outp: UnsafePointer[Float32, MutAnyOrigin],
+    a: Pointer[Float32, MutAnyOrigin],
+    b: Pointer[Float32, MutAnyOrigin],
+    c: Pointer[Float32, MutAnyOrigin],
+    outp: Pointer[Float32, MutAnyOrigin],
 ):
     # ARM 7 (2026-08-23): every operand is a RUNTIME value read from
     # memory, so nothing here is constant-folded on the host; the two

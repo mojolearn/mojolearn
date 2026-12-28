@@ -81,7 +81,7 @@ def _v2(dims: List[Int], rows: List[List[Int]], floats: List[Float32], dtype: In
 
 def _pred64(plan: WidePlan, params: List[Float64], x: List[Float32], cols: Int) raises -> Float64:
     var p = List[UInt8](length=8 * len(params), fill=0)
-    unsafe_memcpy(dest=p.unsafe_ptr(), src=params.unsafe_ptr().bitcast[UInt8](), count=8 * len(params))
+    unsafe_memcpy(dest=p.unsafe_ptr(), src=params.unsafe_ptr().unsafe_bitcast[UInt8](), count=8 * len(params))
     var out = List[Float64](length=1, fill=0.0)
     seq_wide_predict(WIDE_F64, plan, p, CastIn.f32_c(Int(x.unsafe_ptr()), 1, cols), WIDE_OUT_RAW, List[UInt8](), 0,
                      Int(out.unsafe_ptr()), List[Int32]())
@@ -247,7 +247,7 @@ def test_seq_wide_predict_by_hand() raises:
     # float64 (every column; the Apple GPU in software binary64, sequence/seq_wide.mojo W64)
     var w64: List[Float64] = [0.5, -0.25, 2.0, 0.125]
     var p64 = List[UInt8](length=32, fill=0)
-    unsafe_memcpy(dest=p64.unsafe_ptr(), src=w64.unsafe_ptr().bitcast[UInt8](), count=32)
+    unsafe_memcpy(dest=p64.unsafe_ptr(), src=w64.unsafe_ptr().unsafe_bitcast[UInt8](), count=32)
     var out64 = List[Float64](length=2, fill=0.0)
     seq_wide_predict(WIDE_F64, _plan(WIDE_F64), p64, src, WIDE_OUT_RAW, List[UInt8](), 0,
                      Int(out64.unsafe_ptr()), List[Int32]())
@@ -256,7 +256,7 @@ def test_seq_wide_predict_by_hand() raises:
     # float16 (the parameters' binary16 words; float32 accumulation)
     var w16: List[Float16] = [0.5, -0.25, 2.0, 0.125]
     var p16 = List[UInt8](length=8, fill=0)
-    unsafe_memcpy(dest=p16.unsafe_ptr(), src=w16.unsafe_ptr().bitcast[UInt8](), count=8)
+    unsafe_memcpy(dest=p16.unsafe_ptr(), src=w16.unsafe_ptr().unsafe_bitcast[UInt8](), count=8)
     var out16 = List[Float16](length=2, fill=0.0)
     seq_wide_predict(WIDE_F16, _plan(WIDE_F16), p16, src, WIDE_OUT_RAW, List[UInt8](), 0, Int(out16.unsafe_ptr()),
                      List[Int32]())
@@ -325,7 +325,7 @@ def test_seq_wide_binary_proba_by_hand() raises:
     exactly, sigmoid(-2) = 0.1192029220221176 (math tables), each pair within 1e-15, in float64."""
     var w: List[Float64] = [1.0, 0.0]
     var p = List[UInt8](length=16, fill=0)
-    unsafe_memcpy(dest=p.unsafe_ptr(), src=w.unsafe_ptr().bitcast[UInt8](), count=16)
+    unsafe_memcpy(dest=p.unsafe_ptr(), src=w.unsafe_ptr().unsafe_bitcast[UInt8](), count=16)
     var x: List[Float32] = [1.0, 0.0, -2.0]
     var out = List[Float64](length=6, fill=-1.0)
     seq_wide_predict(WIDE_F64, _plan1(), p, CastIn.f32_c(Int(x.unsafe_ptr()), 3, 1), WIDE_OUT_PROBA2, List[UInt8](),
@@ -393,7 +393,7 @@ def test_seq_wide_fit_descends() raises:
     assert_equal(steps, 30)
     assert_true(curve[9] < curve[0], "float64 sgd did not lower the loss: " + String(curve[0]) + " -> "
                 + String(curve[9]))
-    var p = params.unsafe_ptr().bitcast[Float64]()
+    var p = params.unsafe_ptr().unsafe_bitcast[Float64]()
     for k in range(4):
         assert_true(p[k] == p[k] and p[k] < 1.0e300 and p[k] > -1.0e300, "float64 parameter not finite")
     _ = params.unsafe_ptr()
@@ -429,7 +429,7 @@ def test_seq_wide_embedding_grads_by_hand() raises:
     var y: List[Float32] = [0.0]
     var st = WideState()
     st.params = List[UInt8](length=8 * len(p), fill=0)
-    unsafe_memcpy(dest=st.params.unsafe_ptr(), src=p.unsafe_ptr().bitcast[UInt8](), count=8 * len(p))
+    unsafe_memcpy(dest=st.params.unsafe_ptr(), src=p.unsafe_ptr().unsafe_bitcast[UInt8](), count=8 * len(p))
     var cfg = WideConfig()
     cfg.given_params = True
     var g = List[UInt8]()
@@ -437,7 +437,7 @@ def test_seq_wide_embedding_grads_by_hand() raises:
     seq_wide_step(WIDE_F64, plan, cfg, WIDE_PART_GRADS, CastIn.f32_c(Int(ids.unsafe_ptr()), 1, 2),
                   CastIn.f32_c(Int(y.unsafe_ptr()), 1, 1), List[Int32](), 1, 1, st, 0, g, losses, 0)
     assert_equal(losses[0], 2.25)
-    var gp = g.unsafe_ptr().bitcast[Float64]()
+    var gp = g.unsafe_ptr().unsafe_bitcast[Float64]()
     var want: List[Float64] = [0.0, 9.0, 0.0, 1.5, 1.5, 3.0]
     for k in range(len(want)):
         assert_equal(gp[k], want[k])
@@ -479,10 +479,10 @@ def _session_steps(dtype: Int, held: Bool) raises -> List[UInt8]:
     var item = wide_item(dtype)
     var p = List[UInt8](length=4 * item, fill=0)
     if dtype == WIDE_F64:
-        unsafe_memcpy(dest=p.unsafe_ptr(), src=w.unsafe_ptr().bitcast[UInt8](), count=32)
+        unsafe_memcpy(dest=p.unsafe_ptr(), src=w.unsafe_ptr().unsafe_bitcast[UInt8](), count=32)
     else:
         var h: List[Float16] = [0.5, -0.25, 2.0, 0.125]
-        unsafe_memcpy(dest=p.unsafe_ptr(), src=h.unsafe_ptr().bitcast[UInt8](), count=8)
+        unsafe_memcpy(dest=p.unsafe_ptr(), src=h.unsafe_ptr().unsafe_bitcast[UInt8](), count=8)
         _ = h.unsafe_ptr()  # read by the copy above; freed at its last named use otherwise (AGENTS.md part 6)
     var cfg = WideConfig()
     cfg.loss = WIDE_LOSS_MSE
