@@ -124,8 +124,8 @@ def meta_semi_admit(plan: MemberPlan, mut fit: MetaAdmitFit, owner: String) rais
     if semi == SEMI_CALIBRATED:
         var kept = meta_unlabelled_kept(fit.labels[0])
         for j in range(1, len(fit.labels)):  # small-loop(the outputs: one calibration is copied for each)
-            if (fit.labels[j].count() != fit.labels[0].count()
-                    or meta_unlabelled_class(fit.labels[j]) != meta_unlabelled_class(fit.labels[0])):
+            if (meta_unlabelled_class(fit.labels[j]) != meta_unlabelled_class(fit.labels[0])
+                    or (len(kept) > 0 and fit.labels[j].count() != fit.labels[0].count())):
                 raise Error("ValueError: mojolearn: " + owner + ": a CalibratedClassifierCV over an estimator that reads -1 "
                             + "as no label is copied for every output, so -1 must stand at one place in each output's "
                             + "sorted classes, or in none")

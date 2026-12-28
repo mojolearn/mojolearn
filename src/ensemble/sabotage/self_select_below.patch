@@ -1,12 +1,12 @@
-diff --git a/ensemble/meta_more_run.mojo b/ensemble/meta_more_run.mojo
---- a/ensemble/meta_more_run.mojo
-+++ b/ensemble/meta_more_run.mojo
-@@ -310,7 +310,7 @@ def self_select(proba: Int, n_u: Int, k: Int, criterion: Int, threshold: Float64, k_best: Int,
-     var picked = List[Bool](length=max(n_u, 1), fill=False)
-     if criterion == 0:
-         for r in range(n_u):  # native data loop (the threshold test)
--            picked[r] = top[r] > threshold
-+            picked[r] = top[r] < threshold  # SABOTAGE (self-select-below): the unconfident rows are labelled
-     elif k_best >= n_u:
-         for r in range(n_u):  # native data loop (every row)
-             picked[r] = True
+diff --git a/model_selection/msel_rows_host.mojo b/model_selection/msel_rows_host.mojo
+--- a/model_selection/msel_rows_host.mojo
++++ b/model_selection/msel_rows_host.mojo
+@@ -46,7 +46,7 @@ def self_order_key(bits: UInt64) -> UInt64:
+ def self_row_taken(key: UInt64, r: Int, cut: UInt64, upto: Int) -> Bool:
+     """Row `r` of key `key` is among those before the cut: a larger probability than its, or as large and an earlier row
+     than `upto`."""
+-    return key < cut or (key == cut and r < upto)
++    return key > cut or (key == cut and r < upto)  # SABOTAGE (self-select-below): the unconfident rows are labelled
+
+
+ def msel_rows_check(n: Int, a: Int, b: Int, c: Int) raises:

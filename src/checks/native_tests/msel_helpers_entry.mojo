@@ -36,10 +36,10 @@ from model_selection.msel_helpers_calls import (
     msel_gather_i32, msel_store_free, msel_proba_column, msel_split_table_i32,
     msel_group_fold_perm_i32, msel_store_put, msel_store_take_rows,
     msel_first_seen_res, msel_strat_fold_assign_res, msel_select_folds_res, msel_fold_ids_res,
-    msel_group_class_counts_res,
+    msel_group_class_counts_res, msel_place_i32, msel_rows_where_i32, msel_self_round, msel_f64_column,
 )
 
-comptime MSEL_HELPER_CASES = 20
+comptime MSEL_HELPER_CASES = 23
 
 
 def _key() -> MselEntryKey:
@@ -474,6 +474,64 @@ def _operation(unit: Int) raises:
         _ = want
         _ = want_plain
         _ = bad_groups
+    elif unit == 20:
+        # Layout V5: the places of the classes 0 and 1, a row of no class (-1) the table's first word.
+        var table: List[Int32] = [9, 4, 6]
+        var codes: List[Int32] = [1, -1, 0, 1]
+        var dst: List[Int32] = [0, 0, 0, 0]
+        _ = msel_place_i32(k, _a32(table), 3, _a32(codes), 4, _a32(dst))
+        require(dst[0] == 6 and dst[1] == 9 and dst[2] == 4 and dst[3] == 6, "place_i32")
+        var hit: List[Int32] = [0, 0]
+        var rest: List[Int32] = [0, 0]
+        require(msel_rows_where_i32(k, _a32(codes), 4, 1, _a32(hit), _a32(rest)) == 2, "rows_where_i32 count")
+        require(hit[0] == 0 and hit[1] == 3 and rest[0] == 1 and rest[1] == 2, "rows_where_i32 rows")
+        require(msel_rows_where_i32(k, _a32(codes), 4, -1, 0, 0) == 1, "rows_where_i32 count alone")
+        var bad: List[Int32] = [2]
+        try:
+            _ = msel_place_i32(k, _a32(table), 3, _a32(bad), 1, _a32(dst))
+            raise Error("a code past the table did not refuse")
+        except problem:
+            _refuses(problem, "a class code is outside its table")
+        _ = table
+        _ = codes
+        _ = dst
+        _ = hit
+        _ = rest
+        _ = bad
+    elif unit == 21:
+        # Layout V5: round 3 of rows 1 and 2 (row 0 is labelled 4): above 0.7 only row 2, its first class at 4; then
+        # the one best of the two, the same row.
+        var proba: List[Float64] = [0.4, 0.6, 0.8, 0.2]
+        var rows: List[Int32] = [1, 2]
+        var place: List[Int32] = [4, 5]
+        for best in range(2):  # small-loop(the two criteria)
+            var marks: List[Int32] = [4, -1, -1]
+            var iters: List[Int32] = [0, -1, -1]
+            require(msel_self_round(k, Int(proba.unsafe_ptr()), 2, 2, _a32(rows), _a32(place), 3, best == 1, 0.7, 1, 3,
+                                    _a32(marks), _a32(iters)) == 1, "self_round count")
+            require(marks[0] == 4 and marks[1] == -1 and marks[2] == 4 and iters[0] == 0 and iters[1] == -1
+                    and iters[2] == 3, "self_round labels")
+        _ = proba
+        _ = rows
+        _ = place
+    elif unit == 22:
+        # Layout V5: the second column of three rows, its sign turned, into the first of two, with its bounds.
+        var src: List[Float64] = [1.0, -2.0, 3.0, 5.0, 4.0, 0.0]
+        var dst: List[Float64] = [7.0, 7.0, 7.0, 7.0, 7.0, 7.0]
+        var bounds: List[Float64] = [9.0, 9.0]
+        _ = msel_f64_column(k, Int(src.unsafe_ptr()), 3, 2, 1, Int(dst.unsafe_ptr()), 2, 0, True,
+                            Int(bounds.unsafe_ptr()))
+        require(dst[0] == 2.0 and dst[1] == 7.0 and dst[2] == -5.0 and dst[3] == 7.0 and dst[4] == 0.0 and dst[5] == 7.0,
+                "f64_column words")
+        require(bounds[0] == -5.0 and bounds[1] == 2.0, "f64_column bounds")
+        try:
+            _ = msel_f64_column(k, Int(src.unsafe_ptr()), 3, 2, 2, Int(dst.unsafe_ptr()))
+            raise Error("a column outside the rows did not refuse")
+        except problem:
+            _refuses(problem, "a row step's sizes and addresses do not fit")
+        _ = src
+        _ = dst
+        _ = bounds
     else:
         raise Error("no model-selection helper case " + String(unit))
 
