@@ -1,8 +1,8 @@
 diff --git a/core/law_last.mojo b/core/law_last.mojo
 --- a/core/law_last.mojo
 +++ b/core/law_last.mojo
-@@ -526,4 +526,4 @@
-     factor). The slope is `_solve_slope`'s word, so a wrong one still shows in the answer."""
+@@ -527,4 +527,4 @@
+     reads: a quotient, an exponential, a product and a sum in place of `integral_place`'s exponential."""
 -    var step = dmul(ddiv(dsub(r, p), p), dexp(dsub(slant, slope)))
 +    var step = dexp(dsub(slant, slope))  # SABOTAGE w980-last-step-whole: the last step is the tail over the density whole, not their difference's share of it: the quantile a factor e of its tail off, both columns
      if not above:

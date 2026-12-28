@@ -521,9 +521,10 @@ def _solve_last[DIST: Int](x: D64, r: D64, p: D64, slant: D64, slope: D64, above
     w866, which these laws' solver did not have): from the tail r at x, within 1e-9 of p, by the tails' own difference
     (r - p) / p (their logarithms hold 1e-16 of 690, which is 1e-13 of a tail of 1e-300) over the slope of the tail's
     logarithm in x, e^(`slope` - `slant`). The solver's variable w holds x only to 1e-16 of |w|: read back from the last w, a
-    quantile x = e^w or sinh w stood |w| rounding errors off, 3e-14 of it where the tail is 1e-300 (a far quantile of
-    geninvgauss, landau, levy_stable; the same of log x for dpareto_lognorm, whose x here is log x and whose step is a
-    factor). The slope is `_solve_slope`'s word, so a wrong one still shows in the answer."""
+    quantile x = e^w or sinh w stood |w| / 2 rounding errors off, 8e-14 of it at |w| = 690 (a far quantile of geninvgauss,
+    landau, levy_stable; the same of log x for dpareto_lognorm, whose x here is log x and whose step is a factor). The
+    slope is `_solve_slope`'s word, so a wrong one still shows in the answer. Once a quantile, outside the steps' loop's
+    reads: a quotient, an exponential, a product and a sum in place of `integral_place`'s exponential."""
     var step = dmul(ddiv(dsub(r, p), p), dexp(dsub(slant, slope)))
     if not above:
         step = dneg(step)
