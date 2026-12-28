@@ -25,12 +25,12 @@ def forecast_levels(options: Int, count: Int, at: Int, who: String) raises -> Li
     var levels = List[Float64]()
     if count <= at:
         return levels^
-    var w = _F64P(unsafe_from_address=options)
-    var given = Int(w[unsafe_offset=at])
+    var w = Span(unsafe_ptr=_F64P(unsafe_from_address=options), length=count)  # the call's words, read by index below
+    var given = Int(w[at])
     if given < 0 or at + 1 + given > count:
         raise Error("member ABI: " + who + ": the level words end before their values")
     for k in range(given):  # small-loop(the asked levels)
-        var v = w[unsafe_offset=at + 1 + k]
+        var v = w[at + 1 + k]
         if not (v >= 0.0 and v < 100.0):
             raise Error("ValueError: " + who + ": each level is a percentage in [0, 100), got " + String(v))
         levels.append(v)
@@ -87,10 +87,10 @@ struct ForecastIntervals(Copyable, Movable, Defaultable):
         or (steps, levels), several with a leading series axis; an empty view when it was not asked."""
         var words = len(self.values[which])
         if words == 0 or self.series < 1:
-            return MemberMatrix(Int(self.values[which].unsafe_ptr()), 0, 0)
+            return MemberMatrix()
         var bounds = which != FL_MEAN and which != FL_FITTED
         var steps = self.observations if which >= FL_FITTED else self.steps
-        var at = Int(self.values[which].unsafe_ptr())
+        var at = self.address(which)
         if self.series == 1:
             if bounds:
                 return MemberMatrix(at, steps, self.levels)
