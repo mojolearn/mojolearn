@@ -1,0 +1,12 @@
+diff --git a/metrics/silhouette_forms.mojo b/metrics/silhouette_forms.mojo
+--- a/metrics/silhouette_forms.mojo
++++ b/metrics/silhouette_forms.mojo
+@@ -150,7 +150,7 @@
+         raise Error("ValueError: p must be greater than 0")
+     q[unsafe_offset=FI_SIL_AUX] = Int(bitcast[DType.uint32](Float32(p))) if metric == PD_MINKOWSKI else 0
+     # (text labels, and labels of more than one column, keep their refusal: nothing is drawn of them)
+-    var size = 0 if samples else q[unsafe_offset=FI_BATCH]
++    var size = 0  # SABOTAGE w991-silhouette-sample-unread (lane w991): every sample is scored
+     if (size > 0 and q[unsafe_offset=FI_N] > 0 and q[unsafe_offset=FI_PRED_COLS] <= 1
+             and (q[unsafe_offset=FI_PRED_DTYPE] & ~DEVICE_ARRAY_BIT) != MEMBER_LABELS_TEXT):
+         var columns = _sampled(a, q, min(size, q[unsafe_offset=FI_N]), metric == PD_PRECOMPUTED, held)

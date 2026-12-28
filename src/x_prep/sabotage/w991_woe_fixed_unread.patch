@@ -1,0 +1,12 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -844,7 +844,7 @@
+ def _dp[PAIRS: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, ce: ScI, dpv: ScF, back: ScI,
+         gout: ScI) -> ScDp:
+     """`_dp_over`: the fixed splits are tested only in a fit that has some."""
+-    if plan.pinned:
++    if plan.pinned and m < 0:  # SABOTAGE w991-woe-fixed-unread (lane w991): a fixed split may be merged away
+         return _dp_over[PAIRS, True](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gout)
+     return _dp_over[PAIRS, False](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gout)
+ 
