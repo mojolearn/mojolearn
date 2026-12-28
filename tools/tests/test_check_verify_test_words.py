@@ -180,6 +180,25 @@ def test_only_earlier_answers_join_under_one_key():
     assert _checks({"function": "m.mask", "arrays": [{"key": "a"}, {"key": "a"}]}) == ["argument"]
 
 
+def test_a_dicts_entries_are_the_values_of_a_method_that_takes_them_as_keywords():
+    # lane w1031: "dict_keywords" (LSTMRegressor.load_state_dict: one value per named weight). Net.load takes any value
+    # name; the same method without the word takes none
+    def of(call, **row):
+        manifest = json.loads(json.dumps(MANIFEST))
+        next(e for e in manifest["estimators"] if e["name"] == "Net")["methods"].append(
+            _method("load", [{"name": "self", "kind": "self"}], python_dict_keyword="state", **row))
+        test = {"estimator": "Net", "calls": [dict({"method": "load"}, **call)]}
+        return sorted({c for c, _why in CW.test_problems(test, CW.Reader(CW.tables(manifest, SCHEMA)))})
+    weight = {"key": "weight_ih_l0", "kind": "array", "tuple": [1.0], "cols": 1}
+    bias = {"key": "head.bias", "kind": "array", "tuple": [0.5], "cols": 0}
+    assert of({"values": [weight, bias]}, dict_keywords=True) == []
+    assert of({"keywords": {"weight_ih_l0": 1.0}}, dict_keywords=True) == []
+    assert of({"values": [weight]}) == ["argument"] and of({"keywords": {"weight_ih_l0": 1.0}}) == ["argument"]
+    # what was refused for another reason is refused still: a name given twice, an array the method does not declare
+    assert of({"values": [weight, weight]}, dict_keywords=True) == ["argument"]
+    assert of({"arrays": [{"key": "weight_ih_l0", "data": [1.0]}]}, dict_keywords=True) == ["argument"]
+
+
 def test_a_nodes_arguments_are_the_functions():
     def of(arguments, inputs=("$x", "$z"), positional=None):
         return _checks(_session(_x(), _x("$z"), _node("m.solve", arguments, inputs, {"$y": "field:outputs"}, positional), READ))

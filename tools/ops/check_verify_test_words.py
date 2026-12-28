@@ -177,10 +177,18 @@ class Callee:
             self.names |= CC.RESERVED_KEYWORDS | {"X", "y"}
         self.lists = {n for n, a in self.arrays.items() if a.get("list") or a.get("variadic") or a.get("named")}
         self.lists |= {b["name"] for b in _dicts(row.get("python_block_keywords")) if b.get("list")}
+        # (lane w1031) a method whose one dict's entries ARE the call's values (the schema's "dict_keywords": the recurrent
+        # load_state_dict's named weights, SCVI.set_state): a VALUE may have any name, the core's own check reads which;
+        # its arrays and a name given twice are read as any method's
+        self.any_value = kind == "method" and row.get("dict_keywords") is True
 
     def takes(self, key):
         """Whether `key` is an argument's name, an item of a list of arrays ("graph.atom_ptr") or a list's prefix."""
         return self.open or key in self.names or key.split(".")[0] in self.lists or key.endswith(".")
+
+    def takes_value(self, key):
+        """`takes` of a value given by name (never of an array)."""
+        return self.any_value or self.takes(key)
 
 
 class Reader:
@@ -483,14 +491,14 @@ class Test:
             key = v.get("key")
             if not isinstance(key, str):
                 continue
-            if not callee.takes(key):
+            if not callee.takes_value(key):
                 self.refuse("argument", "%s takes no argument %r" % (whose, key))
             joins = "ref" in v
             if key in met and not (joins and met[key]):
                 self.refuse("argument", "%s is given %r twice" % (whose, key))
             met[key] = joins
         for key in call.get("keywords") or {} if isinstance(call.get("keywords"), dict) else ():
-            if not callee.takes(key):
+            if not callee.takes_value(key):
                 self.refuse("argument", "%s takes no argument %r" % (whose, key))
             if key in met:
                 self.refuse("argument", "%s is given %r twice" % (whose, key))
