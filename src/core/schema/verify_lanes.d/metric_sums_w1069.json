@@ -12,5 +12,13 @@
    "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 4, "data": [0.0, 1.0, 2.0, 2.0, 1.0, 0.0, 2.0, 2.0, 2.0, 2.0, 0.0, 1.1920928955078125e-07, 2.0, 2.0, 1.1920928955078125e-07, 0.0]}, {"key": "labels", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
    "expect": [{"name": "score", "values": [0.7499999701976776], "tolerance": 1e-12, "dtype": "F64"}],
    "expect_source": "worked by hand: every sample is 2 from the other cluster. The first two are 1 apart, (2 - 1) / 2 = 1/2 each; the last two 2^-23 apart, (2 - 2^-23) / 2 = 1 - 2^-24 each. The sum is 3 - 2^-23, which float32 rounds to 3, and the mean 3/4 - 2^-25 = 0.75 - 2.98023224e-8",
-   "function": "metrics.silhouette_score"}
+   "function": "metrics.silhouette_score"},
+  {"lane": "identity.w1069.bicluster-size-past-float32", "profile": "identity",
+   "note": "consensus_score of one bicluster against one, the first's three rows with the weights 2^24, 1 and 1. Fault arm w1052-sums-float32: its size and its overlap are rounded to float32 at each row, 2^24: 5592405.33.",
+   "values": [],
+   "arrays": [{"key": "a", "dtype": "F32", "rows": 1, "cols": 3, "data": [16777216.0, 1.0, 1.0]}, {"key": "a", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.0]},
+              {"key": "b", "dtype": "F32", "rows": 1, "cols": 3, "data": [1.0, 1.0, 1.0]}, {"key": "b", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.0]}],
+   "expect": [{"name": "score", "values": [5592406.0], "tolerance": 0}],
+   "expect_source": "worked by hand: the overlap is 2^24 + 1 + 1 = 16777218, the sizes 16777218 and 3, so the coefficient is 16777218 / (16777218 + 3 - 16777218) = 5592406. scikit-learn 1.9.1 metrics/cluster/_bicluster.py `_jaccard` sums as numpy does, here in float64",
+   "function": "metrics.consensus_score"}
  ]}
