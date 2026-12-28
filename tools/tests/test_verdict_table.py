@@ -341,11 +341,13 @@ def test_the_plan_carries_unchanged_keys_and_runs_only_stale_or_missing_rows(tmp
     # (2026-12-14: the C replay is the one adapter row and is missing here, so it runs as missing, not for the verify
     # lanes; the missing Mojo replay beside a carried C replay, which counted both, went with the Mojo replay)
     assert "EVIDENCE PLAN: 4 rows really run (2 stale, 1 missing, 1 failed before), 2 carried;" in printed
-    assert "estimated wall time about" in printed and "EVIDENCE tree-hash fallbacks: 1 (native tb: core/x.mojo" in printed
-    # the estimate holds the compiles of the two checks that run (90 s each on 4 cores) and their last run times
+    assert "estimated time of the runs about" in printed and "(no compile in it: the PLAN lines" in printed
+    assert "EVIDENCE tree-hash fallbacks: 1 (native tb: core/x.mojo" in printed
+    # the estimate holds the last run times of the two checks that run and no compile (lane w976: 90 s a check was
+    # counted here and again by the compile plan)
     assert "EVIDENCE seconds %d" % VT.estimate({"native": ["tb", "tl"], "adapter": ["c"], "verify": []},
                                                VT.read_table(table)[1], 4) in printed
-    assert VT.estimate({"native": ["tb", "tl"], "adapter": [], "verify": []}, {}, 4) == (2 * 120 + 2 * 90) // 4
+    assert VT.estimate({"native": ["tb", "tl"], "adapter": [], "verify": []}, {}, 4) == 2 * 120 // 4
     # a carried check's result is its stored run's, marked reused with that sha; a failed one is not carried
     r = ncr.parse_result(results / "ta.txt")
     assert r["rc"] == 0 and r["reused"].startswith(OLD)

@@ -531,6 +531,11 @@ def test_explain_prints_each_library_the_tests_and_the_stages_and_simulates_only
     assert "EXPLAIN tests carried: 1 adapter rows by the built library's bytes" in out
     assert "| host identical | lib-cpu |" in out and "| tests (checks, adapters, verify smoke) |" in out
     assert re.search(r"EXPLAIN wall: about \d+ min on 4 cores", out)
+    # lane w976: the two checks that run are in no recorded program: 2 x 90 s of compile on 4 cores, once; the reached
+    # one adds its run alone (120 / 4) to the 120 s of the evidence plan
+    assert "PLAN 2 native checks are in no planned and no recorded program: 90 s of compile each, 45 s over 4 cores" in out
+    assert "EXPLAIN tests: 1 rows the change reaches add about 30 s on 4 cores" in out
+    assert "+ compiles never recorded 45 s + tests' runs 150 s) x 1.5" in out
 
 
 def test_explain_never_gives_an_optimistic_wall_without_its_words(tmp_path, capsys):
@@ -576,7 +581,8 @@ def test_the_stages_table_sets_the_actual_end_beside_the_expected_one(tmp_path):
             "recorded, longest a 600 s; done at about 11 min"]
     stages = CS.expected_stages(plan, ["EVIDENCE seconds 600", "EVIDENCE seconds 300"])
     assert stages == [("host identical", "lib-cpu", 660.0), ("checks host", "build-cpu", 720.0),
-                      ("tests (checks, adapters, verify smoke)", "shard-*,link-cpu,adapters", 960.0)]
+                      # (after the check programs too: `EVIDENCE seconds` holds no compile, lane w976)
+                      ("tests (checks, adapters, verify smoke)", "shard-*,link-cpu,adapters", 1020.0)]
     rc = tmp_path / "rc"
     rc.mkdir()
     start = 1_000_000.0
@@ -586,7 +592,7 @@ def test_the_stages_table_sets_the_actual_end_beside_the_expected_one(tmp_path):
     table = CS.stages_text(stages, rc, start, plan_at=60)
     assert table[2] == "| host identical | lib-cpu | 12 | 12 |"
     assert table[3] == "| checks host | build-cpu | 13 | 13 |"
-    assert table[4] == "| tests (checks, adapters, verify smoke) | shard-*,link-cpu,adapters | 17 | 25 |"
+    assert table[4] == "| tests (checks, adapters, verify smoke) | shard-*,link-cpu,adapters | 18 | 25 |"
     job = _text("tools/ops/cpu_box_checks_job.sh")
     assert 'compile_sched.py" stages --plan "$RES/logs/plan.log" --plan "$RES/logs/plan-programs.log"' in job
     assert "## stages: expected and actual end, minutes after the job's start" in job

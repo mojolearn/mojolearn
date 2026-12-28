@@ -135,7 +135,8 @@ file, no second copy. `add-columns` joins the release's admitted device columns;
         the rows to really run (stale, missing or failed) and the carried ones; DIR/run-native.txt, run-adapters.txt,
         run-units.txt, run.tsv (every row run with its cause), carried.txt (run-forms.txt went 2026-12-14 with the box's forms unit, lane
         w131-tools-off-box); the carried native checks' results into --results (marked `reused:`);
-        prints EVIDENCE lines: the counts, the estimated wall time (and `EVIDENCE seconds N`), the tree-hash fallbacks
+        prints EVIDENCE lines: the counts, the estimated time of the runs, no compile in it (and `EVIDENCE seconds N`),
+        the tree-hash fallbacks
     update --table DIR --keys FILE --run RES --sha S --job TAG [--units U]   the rows RES really ran, nothing else
     last --table DIR --names FILE                     per check: the sha it last really ran at
     write --run DIR [--repo R]                        docs/tests/latest/ from a fetched job (tools/cpu_central.sh evidence)
@@ -1485,11 +1486,11 @@ def reused_result(text: str, row: dict) -> str:
 
 
 def estimate(run: dict, rows: dict, cores: int) -> int:
-    """Seconds: the native checks' compiles (native_testsuite_groups.DEFAULT_CHECK_SECONDS a check, the planner's own
-    default) and their last run times, both spread over the cores, plus the slowest adapter (they run side by side); a
-    row never timed counts DEFAULT_SECONDS. The library build is not in it. (Lane w32-tools-audit: the compiles were
-    left out, so a full re-key read "about 30 min" for a job that compiled for hours.)"""
-    import native_testsuite_groups as ntg
+    """Seconds the rows RUN: the native checks' last run times spread over the cores, plus the slowest adapter (they run
+    side by side); a row never timed counts DEFAULT_SECONDS. NO COMPILE is in it, and the lines that print it say so:
+    the check programs' compiles, like the library's, are the compile plan's, which has their recorded seconds
+    (tools/ops/compile_sched.py ONE OWNER OF THE CHECK PROGRAMS' COMPILES; lane w976, 2026-12-28: 90 s a check was
+    also added here, and the job's cap counted both)."""
 
     def secs(kind, name):
         row = rows.get((kind, name))
@@ -1497,8 +1498,7 @@ def estimate(run: dict, rows: dict, cores: int) -> int:
             return int(row["seconds"]) if row and row["seconds"] else DEFAULT_SECONDS[kind]
         except ValueError:
             return DEFAULT_SECONDS[kind]
-    native = (sum(secs("native", n) for n in run["native"]) + ntg.DEFAULT_CHECK_SECONDS * len(run["native"])) \
-        / max(1, cores)
+    native = sum(secs("native", n) for n in run["native"]) / max(1, cores)
     adapter = max([secs("adapter", a) for a in run["adapter"]] or [0])
     return int(native + adapter)
 
@@ -1545,8 +1545,9 @@ def cmd_plan(a) -> int:
     why = f"{counts['stale']} stale, {counts['missing']} missing, {counts['failed']} failed before" + (
         f", {counts['for_verify']} for the verify lanes" if counts["for_verify"] else "")
     secs = estimate(run, rows, cores)
-    lines = [f"EVIDENCE PLAN: {n_run} rows really run ({why}), {len(carried)} carried; estimated wall time about "
-             f"{max(1, round(secs / 60))} min on {cores} cores (the native compiles included, the library build not)",
+    lines = [f"EVIDENCE PLAN: {n_run} rows really run ({why}), {len(carried)} carried; estimated time of the runs about "
+             f"{max(1, round(secs / 60))} min on {cores} cores (no compile in it: the PLAN lines of the compiles count "
+             "the library's and the check programs')",
              f"EVIDENCE run: {len(run['native'])} native checks, adapters {','.join(run['adapter']) or 'none'}, verify "
              f"units {','.join(run['verify']) or 'none'}"
              + (f" (the verify smoke, unit {smoke_of(notes)}; the per-unit verify is the release's)"

@@ -150,6 +150,8 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+import compile_sched  # noqa: E402  (stdlib only: the stated default of an unmeasured compile, another cut's factor)
+
 # Files that cannot share a program, with the reason (measured; empty until one is found).
 SINGLES: dict[str, str] = {}
 
@@ -540,8 +542,7 @@ def check_units(repo: Path, entries: list[tuple[str, str]], tree: Path | None = 
     calls: dict[str, set[str]] = {}
     if seams is not None and roots:
         import check_tiers
-        import compile_sched
-        m = json.loads((repo / "tools" / "ops" / "capi_units.json").read_text())
+        m =json.loads((repo / "tools" / "ops" / "capi_units.json").read_text())
         named = check_tiers.seam_callees(m)
         calls = {t: named.get(t, set()) for t in (m.get("front") or {}).get("overlay") or {}}
     for name, path in entries:
@@ -673,7 +674,7 @@ FRONT_MEMBER_SECONDS = 25.0
 #: THE RESERVATION OF A COMPILE NEVER MEASURED), with none measured compile_sched.UNMEASURED_PEAK_GIB, 2 GiB. It was
 #: 12 GiB, the most any unit took; round r50's program plan had no library measurement in time and reserved 28 of its
 #: 268 programs at 10.5 GiB each (the 10 GiB default and the margin)
-FRONT_DEFAULT = (1888.0, 2.0 * 1048576)
+FRONT_DEFAULT = (1888.0, compile_sched.UNMEASURED_PEAK_GIB * 1048576)
 #: A MEASUREMENT OF ANOTHER CUT, KNOWN BY ITS SIZE (lane w976, 2026-12-28). THE CHECKS' SHAPES below tells a check that
 #: compiles other code than its record from the shapes kept beside the record; a row written before shapes were kept has
 #: none to compare, and is taken. Round r50's record still held such rows of round r40, of before prep's stages left the
@@ -685,7 +686,7 @@ FRONT_DEFAULT = (1888.0, 2.0 * 1048576)
 #: members' units is left out of the plan, and said; a unit with no measurement leaves nothing out. A program that
 #: really grew so far is admitted low once and measured again; the gate reads the memory there is
 #: (capi_split.MemoryGate), and a compile the machine stops is compiled again at more (OOM_RETRY_FACTOR)
-FRONT_STALE_FACTOR = 6.0
+FRONT_STALE_FACTOR = compile_sched.OTHER_CUT_FACTOR
 #: the checks that stay whole-core, with the reason (by name; the define readers are found by `whole_core_reason`)
 WHOLE_CORE: dict[str, str] = {}
 
