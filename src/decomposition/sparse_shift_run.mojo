@@ -16,7 +16,10 @@ A COMPLEX SHIFT p + i q of a real pencil: (A - p M - i q M) (X + i Y) = b is the
 [[C, -q M], [q M, C]] [Y; X] = [0; b], C = A - p M, factored once.
 
 ON THE HOST, once a call: the admission of the matrices, the sum A - sigma M (a pass over the entries on every core) and
-the factorization's ordering. On a GPU every number of a step is made there and nothing crosses.
+the factorization's ordering. On a GPU every number of a step is made there and nothing crosses. A matrix that lies on the
+device comes home for this once a call, its values with its pattern: the ordering and the union of the two patterns need
+the pattern here, and a sum made on the device instead would send up, an entry, the two places its terms are read from (8
+bytes), which is the float64 word that goes up now, to save the 4 bytes that came down (lane w1073).
 
 A handle is the address of an operator this file allocated and its close frees. No module state: a second binary
 compiling this file holds nothing."""

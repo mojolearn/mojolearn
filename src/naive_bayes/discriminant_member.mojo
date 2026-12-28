@@ -406,7 +406,12 @@ def _estimator_covariances(slot: _Slot, call: _Call, rows: _Rows, codes: Int, K:
     """The covariance_ of the covariance_estimator fitted on the rows of each class (K matrices of d x d words) and, with
     `every`, on every row after them. The rows are named by number, grouped by class in their order and split across the
     host's cores; the estimator's member takes X and those numbers (a GPU column gathers the rows on the device). `codes`
-    the n int32 class codes. Only for a fit that was given an estimator."""
+    the n int32 class codes. Only for a fit that was given an estimator.
+    WHY HERE AND NOT BY A LAUNCH (lane w1073): the codes are host words (a member's y is) and the numbers are read as host
+    words (a fit's row index is, one range a class), so a grouping on the device would take one upload and one download more
+    than this pass and leave nothing there. A covariance_ comes down because it is the estimator's fitted attribute, at
+    its own fit; the K of them go up once, in the one transfer of the discriminant's program, K d d words beside the n d of
+    the rows."""
     var words = List[Float64](capacity=Int(slot[].words[DA_W_ESTIMATOR]))
     for w in range(Int(slot[].words[DA_W_ESTIMATOR])):  # small-loop(the estimator's construction words, once per fit)
         words.append(slot[].words[DA_PARAM_HEAD + w])
