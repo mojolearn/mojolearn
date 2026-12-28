@@ -174,7 +174,7 @@ from core.member_notice_code_birch_subclusters import MEMBER_NOTICE_BIRCH_SUBCLU
 from core.member_notice_code_host_ran import MEMBER_NOTICE_HOST_RAN
 from core.host_ran import HOST_RAN_PART_CF_TREE, HOST_RAN_PART_SINGLE_ORDER
 from core.member_notice_code_agglo_components import MEMBER_NOTICE_AGGLO_COMPONENTS
-from core.nested_clusterer import NestedClustererFit, nested_clusterer_labels # audit w735a: Birch grouped by another family's clusterer
+from core.nested_clusterer import NestedClustererFit, nested_clusterer_labels  # audit w735a: Birch grouped by another family's clusterer
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216

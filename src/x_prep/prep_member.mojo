@@ -3286,7 +3286,7 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
                     + String(d))
     var n = _rows(call)
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var limits = w # a placeholder (a pointer cannot be built from a literal 0); read only when `limits_given`
+    var limits = w  # a placeholder (a pointer cannot be built from a literal 0); read only when `limits_given`
     var limits_given = False
     if call[].param_count >= PREP_SPLINE_HEADER and call[].params != 0:
         var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
