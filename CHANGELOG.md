@@ -20,11 +20,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `n_iter_no_change` of any size; `interaction_cst='pairwise'` and `'no_interactions'` and
   `class_weight='balanced'` in the HistGradientBoosting pair.
 - **`HistGradientBoostingClassifier(class_weight={label: weight})`**: a dict keyed by class label weighs each row by
-  its class's value, as scikit-learn's. **A monotone constraint by column name**: `monotonic_cst={'name': 1}` of
-  `HistGradientBoostingRegressor` and `monotone_constraints={'name': 1}` of `GradientBoosting` are read against the
-  column names of the table the fit is given; a fit without column names, or a name the table does not hold, is
-  refused in scikit-learn's words. `HistGradientBoostingRegressor(monotonic_cst=...)` with the squared error is
-  fitted (it was refused in words about a score function); the classifier and the other losses say so by name.
+  its class's value, times its `sample_weight` when one is given. **A monotone constraint by column name**:
+  `monotonic_cst={'name': 1}` of the HistGradientBoosting pair and `monotone_constraints={'name': 1}` of
+  `GradientBoosting` are read against the column names of the table the fit is given; a fit without column names, or a
+  name the table does not hold, is refused in scikit-learn's words.
+- **`monotonic_cst` of the HistGradientBoosting pair**, every form of which was refused: the regressor takes it with
+  each of its losses and the classifier with two classes, grown by scikit-learn's rule (a side's value is held to the
+  node's bounds, a split in the wrong order is not considered, the two sides are bounded by the mid-point of their
+  values, `min_samples_leaf` counts rows). `interaction_cst` of the regressor is taken with every loss too.
 - **A multiclass boosting classifier's raw scores start centred over the classes**, as scikit-learn's:
   `decision_function`, `staged_decision_function` and `init_` hold the log of each class's share less the mean of
   those logs where the last class's score was fixed at zero. The probabilities and the predicted classes are the
