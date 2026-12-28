@@ -1,0 +1,12 @@
+diff --git a/x_cluster/minibatch_cells.mojo b/x_cluster/minibatch_cells.mojo
+--- a/x_cluster/minibatch_cells.mojo
++++ b/x_cluster/minibatch_cells.mojo
+@@ -33,7 +33,7 @@ def mb_row_weight[WEIGHTED: Bool](bw: FPtr, t: Int) -> Float32:
+ def mb_row_term[WEIGHTED: Bool](v: Float32, bw: FPtr, t: Int) -> Float32:
+     """What the value v of batch row t adds to its center's word."""
+     comptime if WEIGHTED:
+-        return ftz(identical_mul(ftz(v), bw[unsafe_offset=t]))
++        return ftz(v)  # SABOTAGE w1011a-minibatch-update-unweighted
+     else:
+         return ftz(v)
+

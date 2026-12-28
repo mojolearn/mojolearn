@@ -1,0 +1,12 @@
+diff --git a/x_cluster/minibatch.mojo b/x_cluster/minibatch.mojo
+--- a/x_cluster/minibatch.mojo
++++ b/x_cluster/minibatch.mojo
+@@ -577,7 +577,7 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
+         # the exact inertia below.)
+         centers = c^
+         counts = w^
+-        return MiniBatchResult(identical_mul64(ewa, weight_sum), steps_done, (steps_done * batch + n - 1) // n,
++        return MiniBatchResult(identical_mul64(ewa, Float64(n)), steps_done, (steps_done * batch + n - 1) // n,  # SABOTAGE w1011a-minibatch-weight-sum-rows
+                                loop.loop_ns)
+     # every row's label and the inertia, on the slot the loop left the centers in (audit w1011a: the centers went up
+     # again and an unweighted fit's n distances came home to be added in one chain there; `inertia_`'s last bits change)

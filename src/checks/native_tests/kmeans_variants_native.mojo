@@ -88,7 +88,7 @@ def partial_case(driver: KMeansVariantsDriver, kind: Int) raises:
     var n = len(x)
     var output = VariantsResultSlot()
     driver.minibatch_partial(MiniBatchPartialRequest(span(x), span(auxiliary), n, 1, 2,
-        True, 2, n, n, 0, 0, 7, weighted, 0), output)
+        True, 2, n, n, 0, 0, 7, weighted, 0, 0), output)  # the last: the weights follow the centers in the block
     if weighted:
         # Weighted means: (0+3*2)/4 = 1.5, (2*10+2*14)/4 = 12.
         # Objective: 1*1.5^2+3*0.5^2+2*2^2+2*2^2 = 19.
@@ -101,12 +101,15 @@ def partial_case(driver: KMeansVariantsDriver, kind: Int) raises:
                 and output.storage[0].labels[2] == 1 and output.storage[0].labels[3] == 1,
                 "weighted partial partition")
         if kind == 2:
+            # the weights at their own address this time, the block holding the centers and the counts alone
             var next_auxiliary: List[Float32] = [output.storage[0].centers[0], output.storage[0].centers[1],
-                output.storage[0].counts[0], output.storage[0].counts[1], 1, 3, 2, 2]
+                output.storage[0].counts[0], output.storage[0].counts[1]]
+            var apart: List[Float32] = [1, 3, 2, 2]
             var request = MiniBatchPartialRequest(span(x), span(next_auxiliary), n, 1, 2,
                 False, 2, n, n, output.storage[0].since_reassignment,
-                output.storage[0].state_hi, output.storage[0].state_lo, True, 0)
+                output.storage[0].state_hi, output.storage[0].state_lo, True, 0, Int(apart.unsafe_ptr()))
             driver.minibatch_partial(request, output)
+            _ = len(apart)  # read through its address by the step
             require(output.storage[0].counts[0] == 8 and output.storage[0].counts[1] == 8,
                     "second partial step consumes retained counts")
             require(output.storage[0].centers[0] == 1.5 and output.storage[0].centers[1] == 12

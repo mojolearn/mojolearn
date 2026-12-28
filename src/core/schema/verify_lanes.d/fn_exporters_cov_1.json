@@ -1,0 +1,11 @@
+{"source": "lane w1014 (2026-12-28; coverage group c1): exporters.onnx.write judged against a file size added up by hand from protobuf's wire format and ONNX's message fields, never from an answer of this code. Fault arm: cov-c1-onnx-write-producer (tools/identity_lanes/coverage_sabotage.tsv).",
+ "lanes": [
+  {"lane": "identity.cov.fn_exporters.onnx.write", "profile": "identity",
+   "note": "exporters.onnx.write of a StandardScaler fitted on (1), (3): the file's size, added up by hand from protobuf's wire format (a text or a message costs its mark, its length and its bytes, a float 5, a small integer 2). The Scaler operation: its input 'X' 3, output 'variable' 10, name 'scaler' 8, type 'Scaler' 8, offset 8 + 5 + 3 = 16 and 2, scale 7 + 5 + 3 = 15 and 2, domain 'ai.onnx.ml' 12: 76. The input's description 20, the output's 27. The graph: 78 + 16 for the name 'StandardScaler' + 22 + 29 = 145, with its mark and its length of two bytes 148. The model: version 2, producer 'mojolearn' 11, its version 3, the graph 148, the two operator sets 4 and 16: 184. The five notes: the estimator 39, the scale 37, with_mean 26, with_std 25, the numeric mode 'identical' 37: 164. 184 + 164 = 348. The scaler's transform of (5), (5 - 2) / 1 = 3, is digested with it, so that the tamper of the fitted column moves the digest.",
+   "expect": [{"name": "length", "values": [348], "atol": 0}],
+   "estimator": "StandardScaler", "construct": {}, "fit": false,
+   "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [1.0, 3.0]}]},
+             {"function": "exporters.onnx.write", "digest": true, "values": [{"key": "estimator", "ref": "lane"}, {"key": "path", "kind": "str", "text": "{verify_dir}/cov-c1-scaler.onnx"}]},
+             {"method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [5.0, 0.1]}]}]}
+ ]
+}

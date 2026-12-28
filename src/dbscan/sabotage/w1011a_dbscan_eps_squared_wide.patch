@@ -1,0 +1,24 @@
+diff --git a/dbscan/host/dbscan_oracle.mojo b/dbscan/host/dbscan_oracle.mojo
+--- a/dbscan/host/dbscan_oracle.mojo
++++ b/dbscan/host/dbscan_oracle.mojo
+@@ -481,7 +481,7 @@ def host_metric_threshold(metric: Int, eps: Float64) -> Float32:
+         return Float32(2.0 * eps)
+     if dbscan_is_minkowski(metric):
+         return dbscan_minkowski_per_eps(eps)
+-    return rbc_cmp_bound(RBC_METRIC_DEFAULT, Float32(eps))
++    return Float32(eps * eps)  # SABOTAGE w1011a-dbscan-eps-squared-wide
+
+
+ def host_weak_cc(
+diff --git a/dbscan/impl/neighbors/epsilon_neighborhood.mojo b/dbscan/impl/neighbors/epsilon_neighborhood.mojo
+--- a/dbscan/impl/neighbors/epsilon_neighborhood.mojo
++++ b/dbscan/impl/neighbors/epsilon_neighborhood.mojo
+@@ -260,7 +260,7 @@ def dbscan_metric_threshold(metric: Int, eps: Float64) -> Float32:
+     # ONE BOUNDARY RULE (audit w1011a): the square of the float32 eps, the ball cover's and the trees' bound. The square
+     # was taken in float64 and rounded: at eps = 0.1 it is one step below 0.1f * 0.1f, so a row at float32's 0.1 was
+     # inside the ball cover's and a tree's eps and outside the brute force's
+-    return rbc_cmp_bound(RBC_METRIC_DEFAULT, Float32(eps))
++    return Float32(eps * eps)  # SABOTAGE w1011a-dbscan-eps-squared-wide
+
+
+ comptime GEMM_VECLEN = 4

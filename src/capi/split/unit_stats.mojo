@@ -99,7 +99,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     if seam == SEAM_CONDENSED_DISTANCES:  # lane w780: once per linkage / optimal_leaf_ordering call that needs it
         distance_condensed[not MEMBER_ROUTE_COLUMN_HOST](split_int(aa, na, 0), split_int(pp, np, 1),
                                                          split_int(pp, np, 2), split_int(pp, np, 3),
-                                                         split_int(aa, na, 1))
+                                                         split_int(aa, na, 1), split_int(pp, np, 4) != 0)
         return
     if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
         schema_rows_put(schema_rows_stats(split_int(pp, np, 1)), aa, na)

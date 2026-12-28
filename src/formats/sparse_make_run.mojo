@@ -511,13 +511,19 @@ def make_table(var table: List[UInt64], width: Int, offsets: List[Int], rows: In
     var ints = _narrow(offsets)
     var cells = len(table)
     var m = SparseMaker(ints^, table^, 3 * cells, 0, real)
-    return m.answer(_table_entries(m, 0, 0, width, cells, rows, cols), rows, cols, format)
+    return m.answer(_table_entries(m, 0, 0, width, cells, rows, cols, format), rows, cols, format)
 
 
-def _table_entries(mut m: SparseMaker, offsets: Int, table: Int, width: Int, cells: Int, rows: Int, cols: Int) raises -> _At:
+def _table_entries(mut m: SparseMaker, offsets: Int, table: Int, width: Int, cells: Int, rows: Int, cols: Int,
+                   format: Int) raises -> _At:
+    """The entries of a table of diagonals. A coo answer has them row by row, as the reference's, which goes through csr; the
+    other formats order them themselves."""
     var row = m.take_ints(2 * cells)
     m.run.run[MK_CELL](cells, 4 * cells, StepInts(width, rows, cols, offsets, table, row, row + cells, 1 if m.real else 0))
-    return m.kept(_At(cells, row, row + cells, table), KEEP_VALID)
+    var e = m.kept(_At(cells, row, row + cells, table), KEEP_VALID)
+    if format == SP_COO and e.count > 0:
+        e = m.lines(e, rows, cols, False)[0]
+    return e
 
 
 def _narrow(values: List[Int]) -> List[Int32]:
@@ -547,7 +553,7 @@ def make_diagonals(var numbers: List[UInt64], starts: List[Int], offsets: List[I
         made.data_shape = [len(offsets), width]
         made.offsets = _narrow(offsets)
         return made^
-    return m.answer(_table_entries(m, 0, table, width, cells, rows, cols), rows, cols, format)
+    return m.answer(_table_entries(m, 0, table, width, cells, rows, cols, format), rows, cols, format)
 
 
 def make_random(rows: Int, cols: Int, count: Int, seed: Int, real: Bool, format: Int) raises -> Made:

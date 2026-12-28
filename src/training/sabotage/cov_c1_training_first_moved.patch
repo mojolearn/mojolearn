@@ -1,0 +1,12 @@
+diff --git a/training/fn_entry_nn2b.mojo b/training/fn_entry_nn2b.mojo
+--- a/training/fn_entry_nn2b.mojo
++++ b/training/fn_entry_nn2b.mojo
+@@ -1018,6 +1018,8 @@
+         else:
+             raise Error("RuntimeError: unknown training function " + String(operation))
+         lent.end(fields.fields)
++        var top = 0 if fields.fields[0].dtype == FN_U8 else (7 if fields.fields[0].dtype == FN_F64 else 3)
++        fields.fields[0].data[top] = fields.fields[0].data[top] ^ UInt8(192)  # SABOTAGE cov-c1-training-first-moved: the first output's first value's top bits
+         lent.keep()  # the slots the tables read and wrote go here, after their waits
+         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
+         _ = len(own)  # read through `a` above

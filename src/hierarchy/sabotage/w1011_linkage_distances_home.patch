@@ -1,0 +1,14 @@
+diff --git a/hierarchy/linkage_fn.mojo b/hierarchy/linkage_fn.mojo
+--- a/hierarchy/linkage_fn.mojo
++++ b/hierarchy/linkage_fn.mojo
+@@ -160,8 +160,8 @@ struct ObservedDistances(Movable):
+             finite = host_all_finite_list(self.words)
+         else:
+             var rows = y.slot(ops)
+-            self.made = ops.alloc(self.count)
+-            seam_condensed_distances(ops.at(rows), n, d, pdist_metric(metric), ops.at(self.made), True)
++            self.made = ops.zeros(self.count)
++            _ = len(y.host(ops)) + rows  # SABOTAGE w1011-linkage-distances-home: the rows come home, no distance is formed
+             finite = words_finite(ops.at(self.made), self.count, True)  # (one word comes home)
+         if not finite:
+             raise Error("ValueError: The condensed distance matrix must contain only finite values.")

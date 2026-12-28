@@ -293,7 +293,8 @@ from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 # lane w997: a tree's answer left on the device for LocalOutlierFactor's stages, in slots the member owns
-from core.member_device_io import member_handoff_read
+from core.member_device_io import MemberHandoff, member_handoff_read
+from core.fold_x_word import fold_x_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from neighbors.handed_slot import HandedSlot
 from core.member_abi import MEMBER_FAMILY_QUERY  # lane fix-classical: the SVGP queries' sizing ask
@@ -655,6 +656,11 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     # the host copy an export downloaded.
     var rows_slot: Int
     var rows_store: EntryRef
+    # lane w1011: a tree-word fit's rows x k distances where a GPU library's tree left them (`near_slot`, a slot of
+    # `near_store`; -1: none, `distances` holds them). The queries read the slot; `distances` is empty until the
+    # attribute is first read (`_lof_distances_home`). The state owns the slot until its next fit, import or free.
+    var near_slot: Int
+    var near_store: EntryRef
     var distances: List[Float32]
     var densities: List[Float32]
     var scores: List[Float32]
@@ -900,6 +906,8 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.fit_rows = List[Float32]()
         self.rows_slot = -1
         self.rows_store = entry_ref_unresolved()
+        self.near_slot = -1
+        self.near_store = entry_ref_unresolved()
         self.distances = List[Float32]()
         self.densities = List[Float32]()
         self.scores = List[Float32]()
@@ -1088,9 +1096,10 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
 # V9 (lane w749b): `lof_search` (audit w749a's tree search state, added without a new name) and NeighborSearch's
 # `saved` and `log_total` (cluster/neighbor_search.mojo: the slot holds that struct, so its layout is the slot's).
 # V10 (lane w849): `near_words`, `near`, `near_code` (LocalOutlierFactor's search under another metric).
-# V11 (lane w1010): `ph_directed`, `ph_gaussian`, `ph_distances` (PhenoGraph's directed=True and jaccard=False) and
+# V11 (lane w1011): `near_slot`, `near_store` (a LocalOutlierFactor tree fit's distances left on the device).
+# V12 (lane w1010): `ph_directed`, `ph_gaussian`, `ph_distances` (PhenoGraph's directed=True and jaccard=False) and
 # `ld_asym` (Leiden on an asymmetric adjacency).
-comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV11", 11, "XNeighbors", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV12", 12, "XNeighbors", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[XNeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -1324,6 +1333,11 @@ def _release_slot(handle: Int) raises:
             arena_cache_free(gone.rows_store, gone.rows_slot)
         except:
             pass  # the store is gone with its image (process teardown): nothing left to free (`_clear`'s rule)
+    if gone.near_slot >= 0:
+        try:
+            arena_cache_free(gone.near_store, gone.near_slot)
+        except:
+            pass  # (as the rows' slot above)
 
 
 def _name(slot: _SlotPtr) -> String:
@@ -1627,6 +1641,30 @@ def _rows_dev_free(slot: _SlotPtr) raises:
         arena_cache_free(slot[].rows_store, held)
 
 
+def _near_dev_free(slot: _SlotPtr) raises:
+    """Free the slot of a LocalOutlierFactor tree fit's distances (the state's next fit or import); one compare for a
+    state that has none."""
+    if slot[].near_slot >= 0:
+        var held = slot[].near_slot
+        slot[].near_slot = -1
+        arena_cache_free(slot[].near_store, held)
+
+
+def _lof_distances_home(slot: _SlotPtr) raises:
+    """The fitted distances of a state whose tree fit left them on the device, brought to host words ONCE, when the
+    attribute or a save first reads them (lane w1011: every such fit read them). The queries keep reading the slot."""
+    if slot[].near_slot < 0 or len(slot[].distances) > 0:
+        return
+    var held = MemberHandoff()
+    held.store = slot[].near_store
+    held.slot = slot[].near_slot  # (a name for the read: the state keeps the slot, and this value frees nothing)
+    held.rows = slot[].rows
+    held.cols = slot[].neighbors
+    var words = List[Float32](length=held.rows * held.cols, fill=Float32(0.0))
+    member_handoff_read(held, Int(words.unsafe_ptr()))
+    slot[].distances = words^
+
+
 def _rows_view(slot: _SlotPtr) -> Int:
     """The host address an export of the fitted rows answers: the downloaded copy of a resident state, else the
     borrowed or owned rows."""
@@ -1850,7 +1888,15 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
     # (its fused finite scan: a NaN or an infinity in X) leaves the last good fit answering, as scikit-learn's
     # validation leaves the previous fit's attributes (box run 0090, parity_a tail row 11: the state was dropped
     # before the run, so a refused refit left "call fit before score_samples"). The same three allocations as before.
-    var distances = List[Float32](length=rows * k, fill=Float32(0.0))
+    # (lane w1011: a GPU library's tree fit leaves its distances in `dist_slot`, which the state keeps, and makes no
+    # host words for them: `_lof_distances_home`)
+    var dist_slot = HandedSlot()
+    var dist_word = 0
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if (slot[].lof_search.algorithm != NEIGHBOR_ALGORITHM_BRUTE and k >= 1
+                and member_handoff_route(call[].route)):
+            dist_word = dist_slot.make(call[].route, rows, k)
+    var distances = List[Float32](length=0 if dist_word < 0 else rows * k, fill=Float32(0.0))
     var densities = List[Float32](length=rows, fill=Float32(0.0))
     var scores = List[Float32](length=rows, fill=Float32(0.0))
     var request = LofFitRequest(call[].x.data, rows, features, k, slot[].unfused,
@@ -1880,27 +1926,21 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
         # lane w997 (OPEN_WORK E2 (1)): on a GPU library THE TREE'S ANSWER STAYS ON THE DEVICE for the stages that
         # read it there: the distances and the row numbers go into two slots OWNED HERE (named again after the
         # stages, so they outlive every read), and the density and score stages are given the slots' words. The
-        # distances are also a fitted attribute, which the state keeps in host words: the one read of their slot
-        # below. Before: both came down, and the stages uploaded the distances twice and the row numbers twice.
-        var dist_slot = HandedSlot()
+        # distances are also a fitted attribute: the state takes their slot below, for its queries and for the
+        # attribute's first read (lane w1011: they were read here at every fit). Before lane w997 both came down, and
+        # the stages uploaded the distances twice and the row numbers twice.
         var ids_slot = HandedSlot()
-        var dist_word = 0
         var ids_word = 0
-        comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            if member_handoff_route(call[].route):
-                dist_word = dist_slot.make(call[].route, rows, k)
-                ids_word = ids_slot.make(call[].route, rows, k)
         var ids = List[Int32]()
         if dist_word < 0:
+            ids_word = ids_slot.make(call[].route, rows, k)
             neighbor_tree_knn_others(slot[].lof_search, estimator, call[].x.data, rows, k, dist_word, ids_word)
-            member_handoff_read(dist_slot.slot, request.distances)
         else:
             ids = List[Int32](length=rows * k, fill=Int32(0))
             neighbor_tree_knn_others(slot[].lof_search, estimator, call[].x.data, rows, k, request.distances,
                                      Int(ids.unsafe_ptr()))
         outcome = lof_fit_given_run(driver, request, ids^, ids_word, dist_word)
-        _ = dist_slot^  # the stages returned: each one's copy out of a slot was waited for inside it
-        _ = ids_slot^
+        _ = ids_slot^  # the stages returned: each one's copy out of a slot was waited for inside it
     elif len(slot[].near_words) > 0 and k >= 1:
         # lane w849: another metric's neighbours, then the same stages. A refused refit leaves the last good fit
         if not host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), rows * features):
@@ -1926,6 +1966,13 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
     _rows_dev_free(slot)
     slot[].fit_rows = List[Float32]()
     slot[].rows_addr = call[].x.data
+    _near_dev_free(slot)
+    if dist_word < 0:
+        # the state is the slot's owner from here; `dist_slot` gives it up (-1: its end frees nothing)
+        slot[].near_store = dist_slot.slot.store
+        slot[].near_slot = dist_slot.slot.slot
+        dist_slot.slot.slot = -1
+    _ = dist_slot^  # (a fit that raised above freed it)
     slot[].distances = distances^  # a move keeps each buffer's address (the request's)
     slot[].densities = densities^
     slot[].scores = scores^
@@ -1957,7 +2004,9 @@ def _lof_query(slot: _SlotPtr, call: _CallPtr, kind: Int, what: String) raises:
         if call[].param_count < 1 or call[].params == 0:
             raise Error("member ABI: a " + estimator + " member's given offset is one float64 parameter word")
         offset = _F64P(unsafe_from_address=call[].params)[unsafe_offset=0]
-    var request = LofQueryRequest(call[].x.data, slot[].rows_addr, Int(slot[].distances.unsafe_ptr()),
+    # (lane w1011: a tree fit's distances are read in the slot they were left in, -(slot + 1) its word)
+    var fitted_near = fold_x_word(slot[].near_slot) if slot[].near_slot >= 0 else Int(slot[].distances.unsafe_ptr())
+    var request = LofQueryRequest(call[].x.data, slot[].rows_addr, fitted_near,
         Int(slot[].densities.unsafe_ptr()), rows, slot[].rows, slot[].features, slot[].neighbors, slot[].rows,
         slot[].unfused, kind, 0.0 if kind == LOF_RESULT_SCORES else -offset)
     request.dst = call[].dst.data
@@ -2333,6 +2382,7 @@ def _lof_export(slot: _SlotPtr, call: _CallPtr) raises:
         _lof_own_rows(slot, call, True)
         call[].dst = MemberMatrix(_rows_view(slot), slot[].rows, slot[].features)
     elif block == LOF_BLOCK_DISTANCES:
+        _lof_distances_home(slot)
         call[].dst = MemberMatrix(Int(slot[].distances.unsafe_ptr()), slot[].rows, slot[].neighbors)
     elif block == LOF_BLOCK_DENSITIES:
         call[].dst = MemberMatrix(Int(slot[].densities.unsafe_ptr()), 1, slot[].rows)
@@ -2391,6 +2441,7 @@ def _lof_import(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].rows = call[].x.rows
             slot[].features = call[].x.cols
         elif block == LOF_BLOCK_DISTANCES:
+            _near_dev_free(slot)
             slot[].distances = words^
             slot[].neighbors = call[].x.cols
         elif block == LOF_BLOCK_DENSITIES:

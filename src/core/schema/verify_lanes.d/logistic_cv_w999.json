@@ -48,9 +48,12 @@
    "expect_attributes": [{"of": "scores_", "values": [1.0, 1.0], "tolerance": 1e-6, "dtype": "F64", "shape": [2, 1, 1]}]},
 
   {"lane": "identity.w999.logcv-weighted-scoring", "profile": "identity",
-   "note": "LogisticRegressionCV(Cs=[0.2], l1_ratios=[1], cv=2, fit_intercept=False, scoring='precision_micro', use_legacy_attributes=False) on x = -1, -1, 1, 1, y = 0, 0, 1, 1 with the sample weights 1, 1, 3, 3. A fold's training weights sum to 4, so the l1 weight 1 / (0.2 * 4) = 1.25 is above the slope 1/2 at 0 and the coefficient is 0: both held-out rows are answered class 0. The micro precision is the right rows' weight over all of it, 1 / (1 + 3) = 1/4 (1/2 without the weights). Fault arm: w999-logcv-scoring-unweighted.",
-   "estimator": "LogisticRegressionCV", "construct": {"Cs": [0.2], "l1_ratios": [1.0], "solver": "saga", "cv": 2, "fit_intercept": false, "scoring": "precision_micro", "use_legacy_attributes": false},
-   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1.0, -1.0, 1.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}, {"key": "sample_weight", "dtype": "F32", "shape": [4], "data": [1.0, 1.0, 3.0, 3.0]}]},
+   "note": "LogisticRegressionCV(Cs=[0.2], l1_ratios=[1], cv=2, fit_intercept=False, scoring='precision_micro', use_legacy_attributes=False) on x = -1, -1, 1, 1, y = 0, 0, 1, 1 with the sample weights 1, 1, 3, 3. A fold's training weights sum to 4, so the l1 weight 1 / (0.2 * 4) = 1.25 is above the slope 1/2 at 0 and the coefficient is 0: both held-out rows are answered class 0. The micro precision is the right rows' weight over all of it, 1 / (1 + 3) = 1/4 (1/2 without the weights). Then score of the four rows with those weights.",
+   "expect": {"values": [0.25], "atol": 1e-6},
+   "expect_source": "By hand: the fit of every row has the l1 weight 1 / (0.2 * 8) = 0.625, above the slope 1/2 too, so every row is answered class 0: the right rows weigh 1 + 1 of 1 + 1 + 3 + 3 = 8, 1/4. Fault arm w999-logcv-scoring-unweighted: 1/2, WRONG on both columns.",
+   "estimator": "LogisticRegressionCV", "construct": {"Cs": [0.2], "l1_ratios": [1.0], "solver": "saga", "cv": 2, "fit_intercept": false, "scoring": "precision_micro", "use_legacy_attributes": false}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1.0, -1.0, 1.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}, {"key": "sample_weight", "dtype": "F32", "shape": [4], "data": [1.0, 1.0, 3.0, 3.0]}]},
+             {"method": "score", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1.0, -1.0, 1.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}, {"key": "sample_weight", "dtype": "F32", "shape": [4], "data": [1.0, 1.0, 3.0, 3.0]}]}],
    "expect_attributes": [{"of": "scores_", "values": [0.25, 0.25], "tolerance": 1e-6, "dtype": "F64", "shape": [2, 1, 1]}]},
 
   {"lane": "identity.w999.logcv-positive-class", "profile": "identity",
@@ -87,7 +90,7 @@
    "calls": [{"method": "fit", "refusal": "Solver lbfgs supports only 'l2' or None penalties, got l1 penalty.", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1.0, -1.0, 1.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}]},
              {"method": "set_params", "keywords": {"solver": "liblinear"}},
              {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1.0, -1.0, 1.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}]},
-             {"method": "decision_function", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [1.0]}]},
+             {"method": "decision_function", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [1.0]}]},
              {"method": "fit", "refusal": "The 'liblinear' solver does not support multiclass classification (n_classes >= 3).", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 1], "data": [-1.0, -1.0, 0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [6], "data": [0, 0, 1, 1, 2, 2]}]},
              {"method": "set_params", "keywords": {"l1_ratios": [0.5]}},
              {"method": "fit", "refusal": "Only 'saga' solver supports elasticnet penalty, got solver=liblinear.", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1.0, -1.0, 1.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}]}]},
@@ -100,7 +103,7 @@
    "calls": [{"method": "fit", "refusal": "Solver lbfgs supports only 'l2' or None penalties, got l1 penalty.", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1.0, -1.0, 1.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}]},
              {"method": "set_params", "keywords": {"solver": "saga"}},
              {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1.0, -1.0, 1.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}]},
-             {"method": "decision_function", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [1.0, -1.0]}]},
+             {"method": "decision_function", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [1.0, -1.0]}]},
              {"method": "set_params", "keywords": {"solver": "liblinear", "l1_ratio": 0.0}},
              {"method": "fit", "refusal": "The 'liblinear' solver does not support multiclass classification (n_classes >= 3).", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [-1.0, 0.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [3], "data": [0, 1, 2]}]}]},
 
