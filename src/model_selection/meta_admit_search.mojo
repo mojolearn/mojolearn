@@ -116,6 +116,7 @@ from core.member_state_drop import member_state_free_made, member_state_mint_or_
 from ensemble.meta_admit_vote import meta_admit_vote_serves, meta_admit_vote
 from ensemble.meta_admit_vote import meta_same_classes, meta_classes_as  # lane w937a: a search over a FrozenEstimator
 from ensemble.ensemble_member import meta_plan_given_labels
+from ensemble.ensemble_member import meta_state_bag_handed
 from core.meta_words import META_FROZEN
 # lane w971: a frozen classifier's classes compared with those of the y a meta-estimator hands it
 from ensemble.meta_admit_vote import meta_frozen_refusal
@@ -3632,6 +3633,9 @@ def meta_renew_state(entry: MemberStatePtr, plan: MemberPlan) raises:
     entry[].plan = plan.copy()
     entry[].state = state
     entry[].record.words = plan.params.copy()
+    if (plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) > 0
+            and (Int(plan.params[0]) == META_BAG_CLASSIFIER or Int(plan.params[0]) == META_BAG_REGRESSOR)):
+        meta_state_bag_handed(old_state, state)  # lane w1001: the members a warm Bagging keeps
     member_state_unmade(old_plan, old_state)  # (its FREE's refusal is dropped: the new state is kept)
 
 

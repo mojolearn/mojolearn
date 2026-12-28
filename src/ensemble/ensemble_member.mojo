@@ -6515,6 +6515,34 @@ def _fit_bag_warm(slot: _SlotPtr, call: _CallPtr) raises:
         raise error^
 
 
+def meta_state_bag_handed(source: Int, state: Int) raises:
+    """THE SWAP of a fit-time admission (model_selection/meta_admit_search.mojo `meta_renew_state`: a Bagging over a
+    search is admitted again at each fit, in a new state): the fitted members of the Bagging state `source` with
+    warm_start=True become the new state's, whose fit then finds them (`_bag_asks_warm`). A nested meta-estimator's plan
+    is the new admission's from here (the old plan entry goes with `source`). A few compares for every other state; for
+    this one the lists move and nothing is copied but what a member read of the last fit's rows."""
+    var src = _SlotPtr(unsafe_from_address=_held(source))
+    if not _bag_asks_warm(src):
+        return
+    for u in range(len(src[].states)):  # driver-loop: over the members (one ownership question each)
+        if src[].states[u] != 0:
+            member_own(src[].plans[u], src[].states[u])
+    _bag_swap(src)
+    src[].fitted = False
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    var kept = BagKept()
+    swap(kept, src[].bag_kept)
+    swap(kept, slot[].bag_kept)
+    _bag_swap(slot)
+    slot[].bag_kept = BagKept()
+    for u in range(len(slot[].plans)):  # small-loop(the members' plans: a few words each)
+        if slot[].plans[u].family == MEMBER_FAMILY_ENSEMBLE and len(slot[].base_plans) > 0:
+            slot[].plans[u].params = slot[].base_plans[0].params.copy()
+    _nested_outputs(slot)
+    _unit_views(slot)
+    slot[].fitted = True
+
+
 def _bag_first(slot: _SlotPtr, members: Int, k: Int) raises -> Int:
     """How many members a warm fit keeps, after scikit-learn's refusal of a smaller n_estimators, in its words. A kept
     member is read on this fit's columns and at this fit's classes: X of another feature count and y of another class
