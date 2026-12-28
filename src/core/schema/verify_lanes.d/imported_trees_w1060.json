@@ -1,0 +1,9 @@
+{"source": "lane w1060: imported tree models as XGBoost, LightGBM and CatBoost answer them, and DART trees of any leaf count. Every value is worked by hand in the test's note.",
+ "lanes": [
+  {"lane": "identity.w1060.dart-more-leaves-than-rows", "old_case": "lane w1060: DARTRegressor with num_leaves=131072 on four rows", "profile": "identity",
+   "note": "num_leaves=131072 (LightGBM's largest) on four rows: a tree over n rows has at most n leaves, so the leaf values take 2 x 4 - 1 = 7 places a tree and the fit runs. By hand (identity.judged.dart-regressor): x = 0, 0, 1, 1 and y = 0, 1, 10, 11 start at the mean 5.5; the one split leaves the means -5 and 5 of the residuals, and half of each is added: 3, 3, 8, 8. Fault arm w1060-dart-leaves-not-bounded-by-rows: the places are those of num_leaves, more than a node number holds: REFUSED.",
+   "expect": {"values": [3.0, 8.0], "atol": 1e-6},
+   "estimator": "DARTRegressor", "construct": {"n_estimators": 1, "learning_rate": 0.5, "min_child_samples": 1, "num_leaves": 131072, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 0, 1, 1]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0, 1, 10, 11]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0, 1]}]}]}
+ ]}

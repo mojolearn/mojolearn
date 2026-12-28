@@ -704,7 +704,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) raise
         _cast_codes(call[].y.data, Int(codes.unsafe_ptr()), rows)
         y_addr = Int(codes.unsafe_ptr())
     var starts = dart_starts(glue, y_addr, rows, K, kind)
-    dart_round_admit(dart, slot[].words.n_iters, K, slot[].words.node_cap)
+    dart_round_admit(dart, slot[].words.node_cap, rows)
     var request = ForestFitArgs(0, 0, List[Int](), List[Float64](), List[UInt8](), -1)
     var member_entry = dart
     if slot[].words.n_iters * K > 0:
