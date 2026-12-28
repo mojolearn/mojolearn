@@ -4212,8 +4212,8 @@ def member_host_aux_admit(e: SchemaEstimator, packed: SchemaPacked, mut aux: Lis
     if len(packed.aux) == 0:
         return
     if not e.aux_lent:
-        raise Error("NotImplementedError: mojolearn core C API: " + e.name + " takes an array parameter the member "
-            + "reads as an auxiliary buffer, which the C path does not lend yet")
+        raise Error("NotImplementedError: mojolearn: " + e.name + " takes no array for this parameter inside "
+            + "another estimator")
     _aux_copy(packed, aux, parts)
 
 

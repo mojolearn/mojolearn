@@ -364,8 +364,8 @@ def _pelt_fit(slot: _Slot, call: _Call) raises:
     elif dtype == MEMBER_F32 or dtype == MEMBER_I32:
         item = 4
     if item == 0 or (n * d > 0 and call[].x.data == 0):
-        raise Error("TypeError: a Pelt member reads the signal as float64, float32, int32 or int64 words, n_samples x "
-            + "n_features, row- or column-major (the door's float64 admission)")
+        raise Error("TypeError: Pelt reads the signal as a float64, float32, int32 or int64 array of shape (n_samples, "
+            + "n_features)")
     slot[].fitted = False
     slot[].breakpoints = List[Int64]()
     slot[].samples = List[Float64](unsafe_uninit_length=max(n * d, 1))
@@ -606,8 +606,8 @@ def _wp_fit(slot: _Slot, call: _Call) raises:
 
 
 def _wp_unfitted() raises:
-    raise Error("NotFittedError: this WaveletPacket has no data yet: call fit(data) first (the C form gives the "
-        + "constructor's data to fit)")
+    raise Error("NotFittedError: this WaveletPacket has no data yet: call fit(data) "
+        + "first")
 
 
 def _wp_get_level(slot: _Slot, call: _Call) raises:
