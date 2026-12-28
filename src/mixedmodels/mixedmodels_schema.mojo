@@ -284,7 +284,7 @@ def mm_cov_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut word
             if value.kind == SCHEMA_VALUE_ESTIMATOR and len(value.nested) > 0:
                 ref nested = value.nested[0]
                 if (nested.family == MEMBER_FAMILY_MIXEDMODELS and nested.kind == MM_SPEC_AUTOREGRESSIVE
-                        and len(nested.words) > MM_SPEC_GRID and Int(nested.words[MM_SPEC_GRID]) == MM_GRID_FALSE):
+                        and len(nested.words) > MM_SPEC_GRID and Int(nested.words[MM_SPEC_GRID]) != MM_GRID_TRUE):
                     if schema_hook_refuse(validate, "ValueError: " + who + ": Autoregressive(grid=False) is not "
                                           + "available; the moment estimator of the autoregressive parameter is used: "
                                           + "pass Autoregressive(grid=True)"):

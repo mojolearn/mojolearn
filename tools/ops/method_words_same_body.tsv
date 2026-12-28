@@ -56,7 +56,6 @@ functions/linalg.json	mode	*	alias	SciPy's qr takes 'full' and NumPy's 'qr' for 
 functions/signal.json	mode	*	alias	the boundary extensions' long and PyWavelets-style short names ('zero' and 'zpd', 'constant' and 'cpd', 'symmetric' and 'sym', 'periodic' and 'ppd', 'smooth' and 'sp1', 'periodization' and 'per'): one extension a code
 functions/ndimage.json	mode	*	alias	SciPy's two names of one boundary rule ('reflect' and 'grid-mirror', 'constant' beside its 'grid-constant', 'wrap' beside 'grid-wrap' where they are one rule): one rule a code
 functions/medimg.json	mode	*	alias	the same boundary rules and names as functions/ndimage.json
-forecast_x.json	initialization_method	cuml|heuristic	alias	'cuml' is the older name of this library's 'heuristic' start (the reference cuML's own initialization); one start
 nlme.json	method	*	read-by-entry	nlme's admission reads the estimation method's word ('focei', 'foce', 'fo', 'laplace', 'saem') and refuses any other
 functions/pharmadev.json	method	*	read-by-entry	the pharmadev entry reads the integrator's word ('BDF', 'RK45', 'expm') and refuses any other
 functions/pharmacometrics.json	method	*	read-by-entry	the pharmacometrics entry reads the word ('expm', 'RK45', 'BDF', 'analytic') and refuses any other

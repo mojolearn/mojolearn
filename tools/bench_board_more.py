@@ -1294,11 +1294,11 @@ def _supervised_out(lane, np, est, Xq):
 #: smoke-fixes (2026-10-14; classical2/ets: "initialization_method missing from cuml-gpu read-back"; Andrew's rule:
 #: change ours' explicit setting when the library cannot). cuML 26.08 ExponentialSmoothing has only its heuristic
 #: start over start_periods (python/cuml/cuml/tsa/holtwinters.pyx:137, 265-300; no option), while ours raced
-#: 'estimated' (statsmodels' definition, which also estimates the initial states). Ours' 'heuristic' (alias
-#: 'cuml', bindings/mojolearn/_tsa_impl.py:113-116, 421-440) is cuML's start, so in a race against cuml-gpu ours
+#: 'estimated' (statsmodels' definition, which also estimates the initial states). Ours' 'cuml' (it was
+#: also spelled 'heuristic' until 2026-12-28) is cuML's start, so in a race against cuml-gpu ours
 #: runs it, set explicitly and read back; any other race keeps 'estimated' (statsmodels' arm takes it too).
 #: BIT CHANGE for ours on ets in races with cuml-gpu.
-ETS_INIT_FOR_CUML = "heuristic"
+ETS_INIT_FOR_CUML = "cuml"
 
 
 def ets_initialization(rec):

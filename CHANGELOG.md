@@ -152,6 +152,24 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **`ProphetForecaster(growth='flat')`** starts at the mean of the series.
 - **`fit_transform` of a composition** over the transformers named above, and weighted or seeded k-means starts.
 
+### Hugging Face's, statsmodels' and arch's names and meanings
+
+- **`CausalLM.generate`, `stream`, `generate_text` and `stream_text` take `do_sample`** in place of `greedy`, `top_k` is
+  50 by default and at most the vocabulary, every id that ties with the last one kept is kept, and a sampled call
+  without a seed repeats the same ids. A special token's text in a text prompt is that token.
+- **`Tokenizer` takes `split_special_tokens`** in place of `allow_special`, and `decode` and `decode_batch` take
+  `skip_special_tokens`.
+- **`GEE` starts a binomial or Poisson fit from the responses**, so large counts converge; it serves `params_niter` and
+  `first_dep_update`, `conf_int` takes `cov_type`, and `score_test` answers a dict.
+- **`UnobservedComponents(level='irregular')` is served**, `use_exact_diffuse=True` is refused in words, and
+  `nobs_effective` counts missing observations.
+- **`ExponentialSmoothing(initialization_method='heuristic')` is refused**: cuML's start is `'cuml'`.
+- **`GARCH(p, o, q, power)`** takes its arguments in arch's order, the rest by name, and `mean` in any case.
+- **`VAR.fit(trend='ct')` and `(trend='ctt')` are served**, and `ic` compares the orders with an intercept, as statsmodels
+  does.
+- **A converged `GEE` keeps the working correlation of its last step**, and `MixedGLM` starts from the responses.
+- **`Independence` and `Nested` name `cov_nearest_method`**; `ETS` takes `phi` fourth, the rest by name.
+
 ### Arguments by position, in the reference's order
 
 - **`GCNConv(in_channels, out_channels, improved, cached, ...)` and `SAGEConv(..., project, bias)`** take their

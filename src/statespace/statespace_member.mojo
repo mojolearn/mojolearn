@@ -24,12 +24,12 @@ MEMBER_OP_NEW words (core/schema/statespace.json packs them; float64 each):
     constant velocity, 2 constant turn), [2] observation_model (1 position, 2 range and bearing), [3] dt, [4] [5]
     sensor_position, [6] square_root, headers at 7 (transition_covariance), 10 (observation_covariance), 13
     (initial_state_mean), 16 (initial_state_covariance); UKF [19] alpha, [20] beta, [21] kappa; data after the words.
-  UnobservedComponents (20): [0] kind 3, [1] level code (1-6 a specification, 10-19 a refused specification, 20 a
+  UnobservedComponents (20): [0] kind 3, [1] level code (1-6, 18, 19 a specification, 10-17 a refused one, 20 a
     bool whose value is [2], 30 another kind), [3] trend, [4] seasonal's value, [5] seasonal's form (0 None, 1 int, 2
     bool / float, 3 another kind), [6] irregular, [7] stochastic_level, [8] stochastic_trend, [9] freq_seasonal given,
     [10] autoregressive given, [11] exog given, [12] cycle, [13] stochastic_seasonal, [14] stochastic_freq_seasonal
     given, [15] stochastic_cycle, [16] damped_cycle, [17] cycle_period_bounds given, [18] mle_regression not a bool,
-    [19] use_exact_diffuse not a bool. A switch word is 0 / 1, or 2 for a value that is not a bool.
+    [19] use_exact_diffuse (True refused). A switch word is 0 / 1, or 2 for a value that is not a bool.
 
 THE CALLS. KalmanFilter: MEMBER_OP_PREDICT with MEMBER_FAMILY_QUERY, `call.block` 0 filter, 1 smooth, 2
 loglikelihood, 3 filter_information (its option words, MEMBER_FIT_OPTIONS: the information matrix's header at 0, the
@@ -971,8 +971,8 @@ def _uc_switch(word: Float64, who: String, name: String) raises -> Bool:
 def _uc_refused_name(code: Int) -> String:
     """The specification names the door refuses (they have no irregular component or no level), by code."""
     var names: List[String] = ["random walk", "rwalk", "random trend", "rtrend", "fixed intercept", "fixed slope",
-                               "random walk with drift", "rwdrift", "ntrend", "irregular"]
-    if code >= 10 and code <= 19:
+                               "random walk with drift", "rwdrift"]
+    if code >= 10 and code <= 17:
         return names[code - 10]
     return String("")
 
@@ -993,6 +993,9 @@ def ss_structural_flags(w: List[Float64], who: String) raises -> Tuple[Int, Int]
             raise Error("NotImplementedError: " + who + ": " + falses[i] + " is not supported; leave it False")
     if w[18] != 0.0:
         raise Error("TypeError: " + who + ": mle_regression must be True or False")
+    if w[19] == 1.0:
+        raise Error("NotImplementedError: " + who + ": use_exact_diffuse=True is not available: the log-likelihood leaves "
+                    + "out the first k_states observations, as statsmodels' default does; leave it False")
     if w[19] != 0.0:
         raise Error("TypeError: " + who + ": use_exact_diffuse must be True or False")
     var code = Int(w[1])
@@ -1009,9 +1012,11 @@ def ss_structural_flags(w: List[Float64], who: String) raises -> Tuple[Int, Int]
         flags = SS_UC_LEVEL | SS_UC_TREND | SS_UC_IRREGULAR
     elif code == 6:
         flags = SS_UC_LEVEL | SS_UC_STOCH_LEVEL | SS_UC_TREND | SS_UC_IRREGULAR
-    elif code >= 10 and code <= 19:
+    elif code == 18 or code == 19:  # 'ntrend' and 'irregular': the irregular component alone, as level=False gives it
+        flags = SS_UC_IRREGULAR
+    elif code >= 10 and code <= 17:
         raise Error("NotImplementedError: " + who + ": level='" + _uc_refused_name(code) + "' has no irregular "
-                    + "component or no level; the supported specifications are 'local level', 'local linear trend', "
+                    + "component; the supported specifications are 'irregular', 'local level', 'local linear trend', "
                     + "'smooth trend', 'deterministic constant', 'deterministic trend' and "
                     + "'local linear deterministic trend' (or level=True with irregular=True)")
     elif code == 20 and w[2] == 0.0 and not _uc_switch(w[3], who, "trend"):

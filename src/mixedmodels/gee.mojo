@@ -25,11 +25,16 @@ ddof = `ddof_scale` (default: the number of coefficients). PINNED: the exchangea
 definite); a zero or negative denominator gives alpha = 0. The reported scale is phi_m for the Gaussian family
 and 1 for the binomial and Poisson families (statsmodels `estimate_scale`).
 
-THE SCHEDULE (pinned). beta starts at `start_params` or zero, alpha at 0. Each iteration: (1) alpha from the
-residuals at beta (when the working correlation has a parameter and `update_dep`), (2) B and u at (beta, alpha),
-(3) the score norm ||sum u||_2, (4) beta += (sum B)^-1 sum u; the fit stops after step (4) when the score norm is
-< ctol (PINNED: strict, on the word) or after `maxiter` iterations. Then alpha and the scale at the final beta,
-and B, u, sum u u' once more for the covariances. statsmodels starts from a GLM fit; the fixed point is the same.
+THE SCHEDULE (statsmodels' `GEE.fit`). alpha starts at 0 and beta at `start_params`; without it at zero for the Gaussian
+family, whose first step is the least-squares fit, and for the binomial and Poisson families at one weighted
+least-squares step from the responses (mixedmodels/gee_words.mojo THE START), where statsmodels takes its GLM fit: the
+fixed point is the same. Iteration `it`: (1) alpha from the residuals at beta where the step before it asks one
+(`gee_dep_due`: statsmodels updates after every `params_niter`-th step from step `first_dep_update` on), (2) B and u at
+(beta, alpha), (3) the score norm ||sum u||_2, (4) beta += (sum B)^-1 sum u; the fit stops after step (4) when the
+score norm is < ctol (PINNED: strict, on the word) and alpha, when it is estimated, has been updated at least once, or
+after `maxiter` iterations. A fit that ran out of iterations takes the update its last step asks; a converged one keeps
+the alpha its last step was taken with. Then the scale at the final beta, and B, u, sum u u' once more for the
+covariances.
 
 Every group is one unit (mixedmodels/common.mojo THE ORDER): the passes run across the cores, leaf by leaf.
 
@@ -65,6 +70,14 @@ comptime MM_COV_NAIVE = 1
 
 def gee_singular_text() -> String:
     return String("ValueError: GEE: the information matrix is singular (are the columns of exog linearly dependent?)")
+
+
+@always_inline
+def gee_dep_due(it: Int, every: Int, first: Int) -> Bool:
+    """Whether the dependence parameters are updated before the step of iteration `it`: after the step of iteration it - 1
+    where it - 1 is a multiple of `every` (params_niter) and at least `first` (first_dep_update). Never before the first
+    step, which is taken at independence, as statsmodels'."""
+    return it > 0 and (it - 1) % max(every, 1) == 0 and it - 1 >= first
 
 
 struct GeeData(Movable):
@@ -116,10 +129,10 @@ def gee_resid_pass(d: GeeData, family: Int, cov: Int, beta: List[Float64]) -> Li
     return parts^
 
 
-def gee_full_pass(d: GeeData, family: Int, cov: Int, alpha: Float64, beta: List[Float64],
-                  meat: Bool) -> List[Float64]:
-    """(sum B, sum u[, sum u u']) at (beta, alpha): every leaf of groups across the cores (gee_full_leaf_w, the
-    device's body), then the fixed tree. The sums are leaf 0's words."""
+def gee_full_pass[START: Bool = False](d: GeeData, family: Int, cov: Int, alpha: Float64, beta: List[Float64],
+                                       meat: Bool) -> List[Float64]:
+    """(sum B, sum u[, sum u u']) at (beta, alpha), `START` those of the start's step: every leaf of groups across the
+    cores (gee_full_leaf_w, the device's body), then the fixed tree. The sums are leaf 0's words."""
     var p = d.p
     var leaves = mm_leaf_count(d.groups)
     var width = p * p + p + (p * p if meat else 0)
@@ -141,7 +154,7 @@ def gee_full_pass(d: GeeData, family: Int, cov: Int, alpha: Float64, beta: List[
     def task(unit: Int) {imm chunk, imm leaves, imm g_count, imm family, imm cov, imm aw, imm yp, imm xp,
                          imm op, imm p, imm bp, imm sp, imm pp, imm wp, imm width, imm meat}:
         for leaf in range(unit * chunk, min((unit + 1) * chunk, leaves)):  # this task's leaves
-            gee_full_leaf_w(leaf, g_count, family, cov, aw, yp, xp, op, p, sp, bp, meat, wp, pp, width)
+            gee_full_leaf_w[START](leaf, g_count, family, cov, aw, yp, xp, op, p, sp, bp, meat, wp, pp, width)
 
     host_parallelize(task, units)
     mmw_tree_fold_host(pp, leaves, width)
@@ -184,7 +197,8 @@ def gee_exposure_text() -> String:
 
 def gee_fit(y: F64P, x: F64P, offset: F64P, has_offset: Bool, exposure: F64P, has_exposure: Bool, n: Int, p: Int,
             layout: MmLayout, family: Int, cov: Int, update_dep: Bool, maxiter: Int, ctol: Float64,
-            beta0: List[Float64], ddof: Int, scaling: Float64) raises -> GeeFit:
+            beta0: List[Float64], ddof: Int, scaling: Float64, start: Bool, dep_every: Int,
+            dep_first: Int) raises -> GeeFit:
     """The pinned schedule of the module note on the host column, every step one of mixedmodels/gee_words.mojo's
     bodies (the device column, mixedmodels/gee_device.mojo, runs the same bodies in the same order). Raises
     (ValueError) when the information matrix is singular, or when an exposure is not positive (the rows' fixed part
@@ -195,17 +209,24 @@ def gee_fit(y: F64P, x: F64P, offset: F64P, has_offset: Bool, exposure: F64P, ha
     var off = F64P(unsafe_from_address=Int(offw.unsafe_ptr()))
     var d = GeeData(y, x, off, n, p, layout)
     var beta = beta0.copy()
-    var has_dep = cov != MM_COV_INDEPENDENCE
+    var estimated = cov != MM_COV_INDEPENDENCE and update_dep
+    var updated = False
     var state = List[Float64](length=GEE_ST_LEN, fill=0.0)
     var stp = mm_wptr(state)
     var work = List[Float64](length=3 * p * p + p, fill=0.0)
     var wkp = mm_wptr(work)
     var fit = GeeFit()
+    if start:
+        # a singular step leaves its word set, which the first iteration (or the covariances) reads
+        var first = gee_full_pass[True](d, family, cov, 0.0, beta, False)
+        gee_step_w(mm_wptr(first), p, mm_wptr(beta), wkp, dw(ctol), stp)
+        _ = len(first)
     for it in range(maxiter):  # driver-loop: over the pinned iterations (each reads the last; serial by nature)
-        if has_dep and update_dep:
+        if estimated and gee_dep_due(it, dep_every, dep_first):
             var sums = gee_resid_pass(d, family, cov, beta)
             gee_alpha_w(mm_wptr(sums), n, ddof, cov, d.max_size, stp)
             _ = len(sums)
+            updated = True
         var tot = gee_full_pass(d, family, cov, dv(stp[unsafe_offset=GEE_ST_ALPHA]), beta, False)
         gee_step_w(mm_wptr(tot), p, mm_wptr(beta), wkp, dw(ctol), stp)
         _ = len(tot)
@@ -213,11 +234,11 @@ def gee_fit(y: F64P, x: F64P, offset: F64P, has_offset: Bool, exposure: F64P, ha
             raise Error(gee_singular_text())
         fit.n_iter = it + 1
         fit.score_norm = dv(stp[unsafe_offset=GEE_ST_SCORE])
-        if stp[unsafe_offset=GEE_ST_CONVERGED] != D64_ZERO:
+        if stp[unsafe_offset=GEE_ST_CONVERGED] != D64_ZERO and (updated or not estimated):
             fit.converged = True
             break
     var sums = gee_resid_pass(d, family, cov, beta)
-    if has_dep and update_dep:
+    if estimated and not fit.converged and gee_dep_due(fit.n_iter, dep_every, dep_first):
         gee_alpha_w(mm_wptr(sums), n, ddof, cov, d.max_size, stp)
     var last_pass = gee_full_pass(d, family, cov, dv(stp[unsafe_offset=GEE_ST_ALPHA]), beta, True)
     fit.cov_naive = List[Float64](length=p * p if p > 0 else 1, fill=0.0)

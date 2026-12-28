@@ -784,7 +784,7 @@ def doc_text(data):
             "  `Strip`;",
             "",
             "and a `Sequence` of any of them. Added tokens are matched as Hugging Face's `encode` matches them, with their",
-            "`normalized`, `single_word`, `lstrip` and `rstrip`: the special ones too, unless `allow_special=False` (their",
+            "`normalized`, `single_word`, `lstrip` and `rstrip`: the special ones too, unless `split_special_tokens=True` (their",
             "characters are then ordinary text, for untrusted input). A truncation or padding stored in the file is not",
             "applied. `model.dropout` is refused, because it makes encoding random, and so is a regular expression with a",
             "back reference, a conditional, `\\K`, `\\G` or `\\X`.",

@@ -545,8 +545,8 @@ def stl_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
 def var_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
     """VAR(p) by OLS (`sequence/vecar.mojo`). addrs = [y (n, K), params (m, K),
     sigma_u (K, K), resid (n - p, K)], each output written; ip = [n, K, p,
-    k_trend], and with exogenous regressors a fifth address, exog (n, kx),
-    and a fifth word, kx. Returns 0, or 1 + the design column whose Cholesky
+    k_trend] (1 the constant, 2 with t, 3 with t and t^2), and with exogenous
+    regressors a fifth address, exog (n, kx), and a fifth word, kx. Returns 0, or 1 + the design column whose Cholesky
     pivot was not positive (nothing is written then).
     THE ORDER SEARCH'S FORM: addrs = [y, ld (1), 0, 0, exog or 0], ip = [n, K,
     p, k_trend, kx, 1]: the same fit, of which only ld, the log-determinant
@@ -562,8 +562,8 @@ def var_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     var kx = ival(ip, 4) if len(ip) >= 5 else 0
     var R = n - p
     var m = kt + kx + K * p
-    if K < 1 or p < 0 or kt < 0 or kt > 1 or kx < 0 or m < 1:
-        raise Error("var_fit: K >= 1, p >= 0, k_trend 0 or 1 and at least one regressor")
+    if K < 1 or p < 0 or kt < 0 or kt > 3 or kx < 0 or m < 1:
+        raise Error("var_fit: K >= 1, p >= 0, k_trend 0 to 3 and at least one regressor")
     if R - m < 1:
         raise Error("var_fit: too few observations for the lag order (need n - p > k_trend + k_exog + K p)")
     comptime if TSA2_VAR:
@@ -672,7 +672,8 @@ def var_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
 
 def var_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
     """addrs = [y_last (p, K), params (m, K), out (h, K)]; ip = [K, p, k_trend, h]; with exogenous regressors
-    a fourth address, their future values (h, kx), and a fifth word, kx."""
+    a fourth address, their future values (h, kx), and a fifth word, kx (the powers of t of a trend are the first
+    of them)."""
     if len(addrs) + 1 != len(ip) or (len(ip) != 4 and len(ip) != 5):
         raise Error("var_forecast: requires 3 addresses and 4 integer parameters (4 and 5 with exog)")
     var K = ival(ip, 0)
