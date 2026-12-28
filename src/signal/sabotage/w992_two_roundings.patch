@@ -1,0 +1,17 @@
+diff --git a/signal/line_cells.mojo b/signal/line_cells.mojo
+--- a/signal/line_cells.mojo
++++ b/signal/line_cells.mojo
+@@ -266,4 +266,4 @@
+             w.unsafe_store(l + i * p + k - 1, v)
+             pivot = trsm_term_d64(dmul(v, w.unsafe_load(d + i - k)), v, pivot)
+-            z = trsm_term_d64(v, w.unsafe_load(x + i - k), z)
++            z = dsub(z, dmul(v, w.unsafe_load(x + i - k)))  # SABOTAGE w992-two-roundings: the product rounded by itself
+         if not dgt(pivot, D64_ZERO):
+diff --git a/x_prep/stats_covariance.mojo b/x_prep/stats_covariance.mojo
+--- a/x_prep/stats_covariance.mojo
++++ b/x_prep/stats_covariance.mojo
+@@ -157,3 +157,3 @@
+             var i = u if upper else n - 1 - u
+-            r = trsm_term_d64(_get_d(f, p(q, 3) + 2 * (i * n + j)), _get_d(f, y + 2 * i), r)
++            r = dsub(r, dmul(_get_d(f, p(q, 3) + 2 * (i * n + j)), _get_d(f, y + 2 * i)))  # SABOTAGE w992-two-roundings: the product rounded by itself
+         _put_d(f, y + 2 * j, ddiv(r, _get_d(f, p(q, 3) + 2 * (j * n + j))))

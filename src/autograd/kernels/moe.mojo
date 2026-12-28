@@ -53,7 +53,10 @@ tree, `_fold_push16` / `_fold_drain16`), one output cell a thread:
 An expert with no pairs gets +0.0 gradients (an empty cell). The x
 gradient's two terms (experts, router) are added by the tape
 (autograd/route_ops.mojo, accumulation order)."""
-from checks.numerics import ftz, identical_div, identical_exp, identical_mul_add, identical_sigmoid, identical_silu
+from autograd.import_ops import IMP_GELU_ERF, IMP_GELU_TANH, imp_unary_vjp_value
+from checks.numerics import ftz, identical_div, identical_exp, identical_mul_add, identical_sigmoid
+from sequence.moe import op_moe_hidden
+from sequence.moe_act import MOE_ACT_GELU, MOE_ACT_GELU_TANH, moe_act, moe_act_vjp
 from gemm.contract import contract_leaf_size, leaf_count
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
 from sequence.moe_grouped_fold import MOE_FOLD_SLOTS, MOE_GROUPED_GEMM, _fold_drain16, _fold_push16, moe_contract_cell
@@ -74,8 +77,11 @@ comptime OP_MOEB_DGATEUP = 2911
 comptime OP_MOEB_ROUTE_VJP = 2912
 comptime OP_MOEB_ROUTER_DX = 2913
 comptime OP_MOEB_ROUTER_DW = 2914
+# lane w995: OP_MOE_HIDDEN and OP_MOEB_DGU for an activation other than 'silu', its code in i8 (sequence/moe_act.mojo)
+comptime OP_MOEB_HIDDEN_ACT = 2915
+comptime OP_MOEB_DGU_ACT = 2916
 comptime OP_MOEB_FIRST = OP_MOEB_GROUP_COUNT
-comptime OP_MOEB_LAST = OP_MOEB_ROUTER_DW
+comptime OP_MOEB_LAST = OP_MOEB_DGU_ACT
 
 #: pairs per counting block of the grouping (a constant: no shape rule)
 comptime MOEB_GROUP_BLOCK = 64
@@ -248,9 +254,9 @@ def op_moeb_dw(p: Int, a: Args):
 
 
 @always_inline
-def op_moeb_dgu(t: Int, a: Args):
+def op_moeb_dgu[ANY: Bool](t: Int, a: Args):
     """Element (p, f): p5 dgu[p, f] = dh * u * silu'(g) and dgu[p, F + f]
-    = dh * silu(g), g and u the forward's words. p0 x [T, D], p1 gate_up
+    = dh * silu(g) (ANY: the activation of code i8), g and u the forward's words. p0 x [T, D], p1 gate_up
     [E, 2F, D], p2 sel, p4 dh [P, F]; i0 D, i1 F, i2 k."""
     var D = a.i0
     var F = a.i1
@@ -262,7 +268,19 @@ def op_moeb_dgu(t: Int, a: Args):
     var g = gu[0]
     var u = gu[1]
     var dh = ld(a.p4, t)
-    var s = ftz(identical_silu(g))
+    comptime if ANY:
+        var up = mul(dh, u)
+        var dg: Float32
+        if a.i8 == MOE_ACT_GELU or a.i8 == MOE_ACT_GELU_TANH:
+            # (the tape's own GELU gradients; neither reads the output word)
+            dg = imp_unary_vjp_value(IMP_GELU_ERF if a.i8 == MOE_ACT_GELU else IMP_GELU_TANH, up, g, Float32(0),
+                                     Float32(0), Float32(0))
+        else:
+            dg = moe_act_vjp(up, g, a.i8)
+        st(a.p5, p * 2 * F + f, dg)
+        st(a.p5, p * 2 * F + F + f, mul(dh, moe_act[True](g, a.i8)))
+        return
+    var s = moe_act[False](g, 0)
     var sg = ftz(identical_sigmoid(g))
     # silu'(g) = sg * (1 + g * (1 - sg))
     var ds = mul(sg, add(Float32(1.0), mul(g, sub(Float32(1.0), sg))))
@@ -410,7 +428,11 @@ def apply_moe_backward[OP: Int](t: Int, a: Args):
     elif OP == OP_MOEB_DW:
         op_moeb_dw(t, a)
     elif OP == OP_MOEB_DGU:
-        op_moeb_dgu(t, a)
+        op_moeb_dgu[False](t, a)
+    elif OP == OP_MOEB_DGU_ACT:
+        op_moeb_dgu[True](t, a)
+    elif OP == OP_MOEB_HIDDEN_ACT:
+        op_moe_hidden[True](t, a)
     elif OP == OP_MOEB_DX:
         op_moeb_dx(t, a)
     elif OP == OP_MOEB_DDOWN:

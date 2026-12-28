@@ -29,9 +29,11 @@ from seqmc.reduce import chunk_count
 from seqmc.pf import (
     PF_SCRATCH, PT_X0, PT_X1, PT_LW, PT_A, PT_LETA, PT_E, PT_CDF, PT_TOT, PT_ANC, PT_SLAB, PT_MX, PT_LA, PT_RS,
     PT_LOGLT, PT_INC, PT_SP, PT_MEAN, PT_Y, PT_MP, PT_SCR, PT_OUT_LOGLTS, PT_OUT_ESS, PT_OUT_RS, PT_OUT_MEANS,
-    PT_OUT_VARS, PT_OUT_X, PT_OUT_LW, PT_WORDS, PT_UT, PT_UO, PT_USCR, pf_unit, pf_tab, PT_OUT_ANC,
+    PT_OUT_VARS, PT_OUT_X, PT_OUT_LW, PT_WORDS, PT_UT, PT_UO, PT_USCR, pf_unit, pf_tab, PT_OUT_ANC, PT_QSORT,
 )
-from seqmc.pf_run import PfRequest, PfColumn, pf_drive, pf_prepare, pf_table_sizes
+from seqmc.pf_qmc import pf_qmc_unit
+from randstreams.qmc import QmcSent, QmcTable, QmcWP
+from seqmc.pf_run import PfRequest, PfColumn, pf_drive, pf_prepare, pf_table_sizes, pf_sobol, pf_sorted_words
 from seqmc.hmm_device import SEQ_TPB, _SEQ_DEVCTX_SLOT, grid_for, k_level, new_f, new_i
 from seqmc.reduce import level_pairs
 
@@ -45,6 +47,13 @@ def k_pf(op: Int32, count: Int32, t: Int32, cur: Int32, tab: I64P, fb: F32P, ib:
     var u = _tid()
     if u < Int(count):
         pf_unit(Int(op), u, Int(t), Int(cur), pf_tab(tab, fb, ib))
+
+
+def k_pf_qmc(op: Int32, count: Int32, t: Int32, cur: Int32, tab: I64P, fb: F32P, ib: I32P, sobol: QmcWP):
+    """The quasi-Monte Carlo steps, a kernel of their own: `k_pf` holds nothing of them."""
+    var u = _tid()
+    if u < Int(count):
+        pf_qmc_unit(Int(op), u, Int(t), Int(cur), pf_tab(tab, fb, ib), sobol)
 
 
 # ================================================================ the slabs' areas
@@ -92,6 +101,8 @@ struct PfDevice(PfColumn, Movable):
     var islab: DeviceBuffer[DType.int32]
     var tab: DeviceBuffer[DType.int64]
     var host_tab: List[Int64]
+    var sobol: QmcTable
+    var sobol_sent: QmcSent
 
     def __init__(out self, ctx: DeviceContext, r: PfRequest) raises:
         var units = r.b * r.n
@@ -116,10 +127,11 @@ struct PfDevice(PfColumn, Movable):
         var fslab = new_f(ctx, total)
         # the int32 areas: the ancestors, the resampling flags, the published flags, and (task T17) store_history's
         # ancestors of every step (one word when the request does not keep them: never written then)
-        var isizes: List[Int] = [units, r.b, steps, steps * r.n if r.out_anc != 0 else 0]
-        var islots: List[Int] = [PT_ANC, PT_RS, PT_OUT_RS, PT_OUT_ANC]
+        # and the sorted entries of a quasi-Monte Carlo filter
+        var isizes: List[Int] = [units, r.b, steps, steps * r.n if r.out_anc != 0 else 0, pf_sorted_words(r)]
+        var islots: List[Int] = [PT_ANC, PT_RS, PT_OUT_RS, PT_OUT_ANC, PT_QSORT]
         var itotal = 0
-        for i in range(len(isizes)):  # small-loop(the four int32 areas)
+        for i in range(len(isizes)):  # small-loop(the five int32 areas)
             host_tab[islots[i]] = Int64(itotal)
             itotal += max(isizes[i], 1)
         var islab = new_i(ctx, itotal)
@@ -148,6 +160,9 @@ struct PfDevice(PfColumn, Movable):
             ctx, MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(host_tab.unsafe_ptr())),
             PT_WORDS, PT_WORDS,
         )
+        var sobol = pf_sobol(r)
+        self.sobol_sent = sobol.on(ctx)  # its upload is queued: the table lives in this struct to the last wait
+        self.sobol = sobol^
         self.ctx = ctx.copy()
         self.r = r.copy()
         self.fslab = fslab^
@@ -161,6 +176,15 @@ struct PfDevice(PfColumn, Movable):
         self.ctx.enqueue_function[k_pf](
             Int32(op), Int32(count), Int32(t), Int32(cur), self.tab.unsafe_ptr(), self.fslab.unsafe_ptr(),
             self.islab.unsafe_ptr(),
+            grid_dim=(grid_for(count), 1, 1), block_dim=(SEQ_TPB, 1, 1),
+        )
+
+    def qmc_units(mut self, op: Int, count: Int, t: Int, cur: Int) raises:
+        if count <= 0:
+            return
+        self.ctx.enqueue_function[k_pf_qmc](
+            Int32(op), Int32(count), Int32(t), Int32(cur), self.tab.unsafe_ptr(), self.fslab.unsafe_ptr(),
+            self.islab.unsafe_ptr(), self.sobol_sent.words.unsafe_ptr(),
             grid_dim=(grid_for(count), 1, 1), block_dim=(SEQ_TPB, 1, 1),
         )
 

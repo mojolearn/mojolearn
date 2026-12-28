@@ -59,7 +59,7 @@
       ],
       "texts": [{"param": "name", "address": 1, "length": {"int": 1}}, {"param": "source", "address": 2, "length": {"int": 2}}],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "16384", "count": "result", "doc": "The report as JSON: name, version, numeric_mode, vendor, digest, expected, input_digest, run_ms, source {artifact, sha256, catalog}, match (null when no digest is recorded for this version and mode)."}],
-      "conformance": {"verify_none": "It imports and runs an exported ONNX artifact the core verify's light fixtures do not hold (the catalog models are megabytes): capi/tests/function_conformance_lm3.json holds its refusal case (a verified model with no source, the door's TypeError words), and the C smoke of an artifact is RUN OWED where one is at hand."}
+      "conformance": {"verify_none": "Its report holds a run time and the library's version, which no recorded digest can state: the verify test identity.w985a.verify-catalog-mnist judges the report's words on the packaged mnist-12 model, and capi/tests/function_conformance_lm3.json holds its refusal case (a verified model with no source)."}
     }
   ]
 }

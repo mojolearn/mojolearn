@@ -1,0 +1,13 @@
+diff --git a/sequence/forecast_interval.mojo b/sequence/forecast_interval.mojo
+--- a/sequence/forecast_interval.mojo
++++ b/sequence/forecast_interval.mojo
+@@ -492,7 +492,8 @@
+     st(the, 0, Float32(1.0))
+     var deg = _times_lags(phi, 0, c, p, 1, Float32(-1.0))
+     deg = _times_lags(phi, deg, c.unsafe_offset(p + q), a.i6, s, Float32(-1.0))
+-    for _ in range(a.i4):  # small-loop(the differences)
++    # SABOTAGE w989-arima-difference-dropped (lane w989): the psi weights without the differences (both columns)
++    for _ in range(0):  # small-loop(the differences)
+         deg = _times_difference(phi, deg, 1)
+     for _ in range(a.i7):  # small-loop(the seasonal differences)
+         deg = _times_difference(phi, deg, s)

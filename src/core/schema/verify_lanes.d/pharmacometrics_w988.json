@@ -1,0 +1,13 @@
+{"source": "lane w988 (2026-12-28): the event records of the simulations, laid out on the column that runs (on the device by one launch over the uploaded columns). Worked by hand: see the test. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w988.simulate-records-by-default", "function": "pharmacometrics.simulate", "profile": "identity",
+   "note": "pharmacometrics.simulate model='linear' of one compartment, k = 1/4, from the columns time, amt, ii and addl only: evid, cmt, rate and ss are left out. A record with an amount is then a dose into the first compartment and any other an observation: 20 at time 0 and once more at 8 (ADDL 1, II 8), observed at 4 and 12.",
+   "values": [{"key": "model", "kind": "str", "text": "linear"}],
+   "arrays": [{"key": "time", "dtype": "F32", "rows": 3, "cols": 0, "data": [0.0, 4.0, 12.0]},
+              {"key": "amt", "dtype": "F32", "rows": 3, "cols": 0, "data": [20.0, 0.0, 0.0]},
+              {"key": "ii", "dtype": "F32", "rows": 3, "cols": 0, "data": [8.0, 0.0, 0.0]},
+              {"key": "addl", "dtype": "I64", "rows": 3, "cols": 0, "data": [1, 0, 0]},
+              {"key": "rate_matrix", "dtype": "F32", "rows": 1, "cols": 1, "shape": [1, 1], "data": [-0.25]}],
+   "expect": [{"name": "amounts", "values": [0.0, 7.3575888, 8.3533302], "tolerance": 1e-4}],
+   "expect_source": "by hand: a row's output is the state before its own action, 0 at the dose; 20 e^-1 = 7.3575888 at 4; at 12 the first dose has fallen by e^-3 and the second by e^-1: 0.9957414 + 7.3575888 = 8.3533302. Fault arm w988-record-evid-default (an absent EVID makes every record an observation, the body both columns run): 0 at every row, WRONG on both columns"}
+ ]}

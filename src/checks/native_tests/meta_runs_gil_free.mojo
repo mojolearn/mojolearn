@@ -20,7 +20,7 @@ member: checks/native_tests/trees_meta_runs.mojo feeds door blocks only. Here ev
 
 Cases (one per RUN entry the doors release around): calibrated binary over decision_function (the self-test's
 shape), calibrated k = 3 over predict_proba, Bagging OOB (classifier), Bagging predict, soft and hard vote,
-MultiOutput proba and codes, Stacking placement, OneVsRest proba. The cases run concurrently as one case table
+a member's proba placed at its classes, MultiOutput codes, Stacking placement, OneVsRest proba. The cases run concurrently as one case table
 across the host cores, so the logistic member store is also exercised from several threads at once (the
 MEMBER_GIL_FREE claim).
 
@@ -46,7 +46,7 @@ from xtrees.glue_runs import publish_x_trees_glue
 from xtrees.glue_calls import xt_ref
 from xtrees.trees_meta_vote_run import (
     VoteMember, VoteRows, VOTE_ALL_ANSWERED, vote_soft_run, vote_codes_run, ovr_assemble_run,
-    multioutput_codes_run, multioutput_proba_run, bag_predict_run, bag_oob_run, stack_place_run, STACK_PROBA,
+    multioutput_codes_run, bag_predict_run, bag_oob_run, stack_place_run, STACK_PROBA,
     CalPair, CalFit, calibrated_proba_run,
 )
 
@@ -366,29 +366,36 @@ def check_vote() raises:
 
 
 def check_multioutput_proba() raises:
-    """MultiOutputClassifier.predict_proba: output 0 a k = 3 member, output 1 a k = 2 member."""
+    """The probabilities of a k = 3 and a k = 2 member, each placed at its own classes of 3 (a bag of one member each):
+    the member that lacks class 1 keeps that column 0."""
     var x = _x()
     var a = _fit(x, 3, -1)
     var b = _fit(x, 2, -1)
     var c3: List[Int32] = [0, 1, 2]
-    var c2: List[Int32] = [0, 1]
-    var rows = VoteRows(Int(x.unsafe_ptr()), N, D)
-    var ks: List[Int] = [3, 2]
-    var native: List[VoteMember] = [_native(a, MEMBER_OP_PREDICT_PROBA, Int(c3.unsafe_ptr()), 1.0),
-                                    _native(b, MEMBER_OP_PREDICT_PROBA, Int(c2.unsafe_ptr()), 1.0)]
+    var c2: List[Int32] = [0, 2]
+    var xs: List[Int] = [Int(x.unsafe_ptr())]
+    var ds: List[Int] = [D]
+    var native0: List[VoteMember] = [_native(a, MEMBER_OP_PREDICT_PROBA, Int(c3.unsafe_ptr()), 1.0)]
+    var native1: List[VoteMember] = [_native(b, MEMBER_OP_PREDICT_PROBA, Int(c2.unsafe_ptr()), 1.0)]
     var g0 = List[Float64](length=N * 3, fill=0.0)
-    var g1 = List[Float64](length=N * 2, fill=0.0)
-    var gs: List[Int] = [Int(g0.unsafe_ptr()), Int(g1.unsafe_ptr())]
-    require(multioutput_proba_run(_glue(), rows, native, ks, gs, 0) == VOTE_ALL_ANSWERED, "a native member refused")
+    var g1 = List[Float64](length=N * 3, fill=0.0)
+    require(bag_predict_run(_glue(), native0, xs, ds, N, 3, True, Int(g0.unsafe_ptr()), 0) == VOTE_ALL_ANSWERED,
+            "a native member refused")
+    require(bag_predict_run(_glue(), native1, xs, ds, N, 3, True, Int(g1.unsafe_ptr()), 0) == VOTE_ALL_ANSWERED,
+            "a native member refused")
     var pa = _block(a, MEMBER_OP_PREDICT_PROBA, Int(x.unsafe_ptr()), N)
     var pb = _block(b, MEMBER_OP_PREDICT_PROBA, Int(x.unsafe_ptr()), N)
-    var door: List[VoteMember] = [_door(pa, 3, Int(c3.unsafe_ptr()), 1.0), _door(pb, 2, Int(c2.unsafe_ptr()), 1.0)]
+    var door0: List[VoteMember] = [_door(pa, 3, Int(c3.unsafe_ptr()), 1.0)]
+    var door1: List[VoteMember] = [_door(pb, 2, Int(c2.unsafe_ptr()), 1.0)]
     var w0 = List[Float64](length=N * 3, fill=0.0)
-    var w1 = List[Float64](length=N * 2, fill=0.0)
-    var ws: List[Int] = [Int(w0.unsafe_ptr()), Int(w1.unsafe_ptr())]
-    _ = multioutput_proba_run(_glue(), rows, door, ks, ws, 0)
-    _same(g0, w0, "multioutput proba output 0")
-    _same(g1, w1, "multioutput proba output 1")
+    var w1 = List[Float64](length=N * 3, fill=0.0)
+    _ = bag_predict_run(_glue(), door0, xs, ds, N, 3, True, Int(w0.unsafe_ptr()), 0)
+    _ = bag_predict_run(_glue(), door1, xs, ds, N, 3, True, Int(w1.unsafe_ptr()), 0)
+    _same(g0, w0, "three classes placed")
+    _same(g1, w1, "two classes of three placed")
+    for i in range(N):  # small-loop(oracle: the block's own words at the member's classes, class 1 unseen)
+        require(g1[3 * i] == Float64(pb[2 * i]) and g1[3 * i + 1] == 0.0 and g1[3 * i + 2] == Float64(pb[2 * i + 1]),
+                "row " + String(i) + " of the member of two classes is not at classes 0 and 2")
     _ = pa^
     _ = pb^
     _ = c3^

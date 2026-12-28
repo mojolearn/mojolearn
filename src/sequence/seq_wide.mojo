@@ -123,6 +123,8 @@ from core.special_d64 import sd_log1p, sd_expm1, sd_erfc
 # lane mathlint (2026-12-09): the host scalars' float64 sqrt (_att_args, _radam64, _opt_launch) is the owned dsqrt64
 # (IEEE on the host: the same words); `_sqrt` keeps std sqrt on the host and NVIDIA, dsqrt64 on AMD (its note)
 from core.d64_words import dsqrt64
+from core.gemm_contract_leaf import contract_leaf_size
+from autograd.optim import CLIP_CELL_WORDS, ClipPlan
 # w95-census-c (2026-12-14): the float64 exp / log seams through the owned binary64 words (core/d64_words.mojo
 # dexp / dlog): the pinned device twins (_dev_exp64 / _dev_log64) in an NVIDIA or AMD kernel, identical_exp64 /
 # identical_log64 on the host. A float64 model's kernels called the host-only portable_exp64 / portable_log64, whose
@@ -235,12 +237,12 @@ comptime W_SLICE_ADD = 70    # p1[t] += p0 at source t's position in the joined 
 comptime W_MUL2 = 71         # p2[t] = p0[t] p1[t]
 comptime W_MUL_ACC = 72      # p2[t] += p0[t] p1[t] (a product's VJP)
 comptime W_OPT2 = 73         # the remaining optimizers' step of element t (module note of `_opt2_body`)
-comptime W_SQSUM = 74        # A p1[t] = sum of squares of p0 over [t i1, min((t + 1) i1, i0)) (clip_grad_norm)
+comptime W_SQSUM = 74        # clip_grad_norm_: one thread a group of a tensor's leaves (`_clip_group_body`)
 comptime W_SCALE = 75        # p0[t] = p0[t] * f0, or clamp to [-f1, f1] when i0 (clip_grad_value)
 comptime W_ACC_GRAD = 76     # p1[t] = p1[t] + p0[t] (accumulation), or p1[t] = p0[t] when i0
 comptime W_LOSS2 = 77        # row t of i0: the remaining losses (module note of `_loss2_body`)
 comptime W_LABEL_CODE = 78   # int32 p1[t] = the class (bytes p2, i6 of them) equal to label t (CastIn words), flag p3
-comptime W_CLIP_COEF = 79    # one thread: A p1[0] = min(1, f0 / (sqrt(sum of i0 blocks p0) + 1e-6)) (clip_grad_norm_)
+comptime W_CLIP_COEF = 79    # one thread: A p1[0] = clip_grad_norm_'s coefficient (`_clip_coef_body`)
 # lane audit-wide: the embedding backward's runs, by the float32 tape's own bodies (autograd/embedding_ops.mojo: the
 # scan's or the bitonic sort's launches, i7 which: 0 scan_begin, 1 scan_perm, 2 sort_pack, 3 sort_stage, 4 sort_begin;
 # p0 .. p2 and i0 .. i2 are its Args words)
@@ -2031,7 +2033,7 @@ def _opt2_coded[S: DType, A: DType](t: Int, a: WArgs, code: Int):
       adagrad  p3 the sum of squares; f5 lr / (1 + (t - 1) lr_decay)
       adamax   p2 exp_avg, p3 exp_inf; f5 lr / (1 - beta1^t)
       nadam    p2, p3 the moments; f5 -lr (1 - mu_t) / (1 - prod mu), f6 -lr mu_t+1 / (1 - prod mu mu_t+1), f7 1 - beta2^t
-      radam    p2, p3 the moments; f5 its step size A, f6 1 when rectified (autograd/nn_optim.mojo nn_radam_scalars)
+      radam    p2, p3 the moments; f5 its step size A, f6 1 when rectified (opt_torch_scalars64.mojo torch_radam_scalars)
       adadelta p2 acc_delta, p3 square_avg
       lion     p2 exp_avg; f1 beta1, f2 beta2"""
     var kind = code
@@ -2125,6 +2127,88 @@ def _opt2_coded[S: DType, A: DType](t: Int, a: WArgs, code: Int):
         _sts[S, A](a.p0, t, _sub[A](p, _mul[A](_fw[A](a.f5), _div[A](m, den))))
     else:
         _sts[S, A](a.p0, t, _sub[A](p, _mul[A](_fw[A](a.f5), m)))
+
+
+# clip_grad_norm_ in the library's one order (autograd/optim.mojo "clip_grad_norm_, ONE ORDER": the leaves of each
+# tensor, the tree over them, its square root; the norms' squares by the same leaves and tree; the coefficient), its
+# schedule and its table (`clip_tensor_table`), in this model's words A. The arithmetic is another type's, so the
+# statements are written again here; the order, the grouping and the table are that module's.
+@always_inline
+def _clip_tree[A: DType](nodes: BP, at: Int, count: Int, stride: Int) -> Scalar[A]:
+    """The fixed balanced tree over `count` words from nodes[at], `stride` apart, in place."""
+    var width = count
+    while width > 1:
+        var pairs = width // 2
+        for q in range(pairs):
+            _sta[A](nodes, at + q * stride,
+                    _add[A](_lda[A](nodes, at + 2 * q * stride), _lda[A](nodes, at + (2 * q + 1) * stride)))
+        if width % 2 != 0:
+            _sta[A](nodes, at + pairs * stride, _lda[A](nodes, at + (width - 1) * stride))
+        width = width - pairs
+    return _lda[A](nodes, at)
+
+
+@always_inline
+def _clip_group_body[S: DType, A: DType](t: Int, a: WArgs):
+    """W_SQSUM: group t of every tensor's groups of i1 leaves: p0 the gradient, p1 the nodes (one a leaf), p2 the
+    table, i0 the tensors."""
+    var nt = a.i0
+    var starts = 2 * (nt + 1)  # each tensor's first group
+    var j = 0
+    var hi = nt - 1
+    while j < hi:
+        var mid = (j + hi + 1) // 2
+        if _i32(a.p2, starts + mid) <= t:
+            j = mid
+        else:
+            hi = mid - 1
+    var first = _i32(a.p2, j)
+    var end = _i32(a.p2, j + 1)
+    var node = _i32(a.p2, nt + 1 + j)
+    var leaf = contract_leaf_size(end - first)
+    var at = (t - _i32(a.p2, starts + j)) * a.i1
+    var count = min(a.i1, (end - first + leaf - 1) // leaf - at)
+    for q in range(count):
+        var lo = first + (at + q) * leaf
+        var acc = Scalar[A](0)
+        for r in range(lo, min(lo + leaf, end)):
+            var v = _lds[S, A](a.p0, r)
+            acc = _fma[A](v, v, acc)
+        _sta[A](a.p1, node + at + q, acc)
+    _ = _clip_tree[A](a.p1, node + at, count, 1)
+
+
+@always_inline
+def _clip_coef_body[A: DType](a: WArgs):
+    """W_CLIP_COEF, one thread: every tensor's norm from its group nodes (p0; p2 the table, i0 the tensors, i1 the
+    leaves a group), their total, and min(1, f0 / (total + 1e-6)) into p1[0]. p1 holds CLIP_CELL_WORDS: [2] the open
+    leaf's sum, [3 ..] a word a level of the closed ones (autograd/optim.mojo clip_total_add)."""
+    var nt = a.i0
+    var leaf = contract_leaf_size(nt)
+    for j in range(nt):
+        var node = _i32(a.p2, nt + 1 + j)
+        var groups = (_i32(a.p2, nt + 2 + j) - node + a.i1 - 1) // a.i1
+        var norm = _sqrt[A](_clip_tree[A](a.p0, node, groups, a.i1))
+        var s = Scalar[A](0) if j % leaf == 0 else _lda[A](a.p1, 2)
+        s = _fma[A](norm, norm, s)
+        var last = j + 1 == nt
+        if (j + 1) % leaf != 0 and not last:
+            _sta[A](a.p1, 2, s)
+            continue
+        var closed = j // leaf
+        var level = 0
+        while closed > 0 and (last or (closed & 1) != 0):
+            if (closed & 1) != 0:
+                s = _add[A](_lda[A](a.p1, 3 + level), s)
+            closed = closed >> 1
+            level += 1
+        if not last:
+            _sta[A](a.p1, 3 + level, s)
+            continue
+        var coef = _div[A](_fw[A](a.f0), _add[A](_sqrt[A](s), _k[A](_K_1EM6, 1.0e-6)))
+        if _gt_w[A](coef, _one_w[A]()):
+            coef = _one_w[A]()
+        _sta[A](a.p1, 0, coef)
 
 
 @always_inline
@@ -2573,11 +2657,7 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
     elif OP == W_OPT2:
         _opt2_body[S, A](t, a)
     elif OP == W_SQSUM:
-        var acc = Scalar[A](0)
-        for r in range(t * a.i1, min(a.i0, (t + 1) * a.i1)):
-            var v = _lds[S, A](a.p0, r)
-            acc = _fma[A](v, v, acc)
-        _sta[A](a.p1, t, acc)
+        _clip_group_body[S, A](t, a)
     elif OP == W_SCALE:
         var v = _lds[S, A](a.p0, t)
         if a.i0 != 0:
@@ -2592,13 +2672,7 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         else:
             _sts[S, A](a.p0, t, _mul[A](v, _fw[A](a.f0)))
     elif OP == W_CLIP_COEF:
-        var tot = Scalar[A](0)
-        for b in range(a.i0):
-            tot = _add[A](tot, _lda[A](a.p0, b))
-        var coef = _div[A](_fw[A](a.f0), _add[A](_sqrt[A](tot), _k[A](_K_1EM6, 1.0e-6)))
-        if _gt_w[A](coef, _one_w[A]()):
-            coef = _one_w[A]()
-        _sta[A](a.p1, 0, coef)
+        _clip_coef_body[A](a)
     elif OP == W_LABEL_CODE:
         var off = a.i3 + t * a.i4
         var item = a.i1
@@ -2988,12 +3062,16 @@ def seq_wide_session_lost() -> Error:
                  + "were last read cannot be recovered")
 
 
-def seq_wide_session_open(owner: Int, n: Int, dtype: Int, p: Int, m: Int, v: Int, w: Int) raises -> Tuple[Int, Int]:
+def seq_wide_session_open(
+    owner: Int, n: Int, dtype: Int, p: Int, m: Int, v: Int, w: Int, clip_words: List[Float32],
+) raises -> Tuple[Int, Int]:
     """Open the owner's session (PINNED): the four ranges of n words, each given host array (address; 0: none, the
-    step initialises that range) uploaded once. Returns (token, arena address), or (0, 0) when the store is full (the
-    step then runs on the slot's arrays, as before). A stale session of the owner (no live token names it) goes."""
+    step initialises that range) uploaded once, and after them `clip_words`, the plan's table of parameter tensors
+    (`WidePlan.clip_words`), which a clipped step reads in place. Returns (token, arena address), or (0, 0) when the
+    store is full (the step then runs on the slot's arrays, as before). A stale session of the owner (no live token
+    names it) goes."""
     var span = wide_session_span(n, dtype)
-    var size = 4 * span
+    var size = 4 * span + (4 * len(clip_words) + 63) // 64 * 64
     var s = _ws_store()
     _ws_lock(s)
     try:
@@ -3026,6 +3104,7 @@ def seq_wide_session_open(owner: Int, n: Int, dtype: Int, p: Int, m: Int, v: Int
         _ws_copy(s, i, span, m, item_bytes, True)
         _ws_copy(s, i, 2 * span, v, item_bytes, True)
         _ws_copy(s, i, 3 * span, w, item_bytes, True)
+        _ws_copy(s, i, 4 * span, Int(clip_words.unsafe_ptr()), 4 * len(clip_words), True)
         comptime if _WS_DEV:
             # the host arrays may go right after this call (a caller's zeros): the uploads are done first (once a
             # session)
@@ -3183,8 +3262,14 @@ struct WidePlan(Copyable, Movable):
     # lane audit-wide: per layer batch_norm's momentum as the user's binary64 (`_dec64` of the description's float32
     # word), once per plan (0 for every other layer)
     var mom: List[Float64]
+    #: clip_grad_norm_'s table over the model's parameter tensors and its shape (autograd/optim.mojo
+    #: clip_layout_table), made with the kept plan (sequence/sequential_member.mojo `_wide_plan`; none: 0 tensors)
+    var clip_words: List[Float32]
+    var clip: ClipPlan
 
     def __init__(out self):
+        self.clip_words = List[Float32]()
+        self.clip = ClipPlan(0, 0, 1, 0)
         self.mom = List[Float64]()
         self.n = 0
         self.kinds = List[Int]()
@@ -4922,7 +5007,7 @@ def _runs(plan: WidePlan, cfg: WideConfig) -> List[_Run]:
 
 
 def _radam64(b1: Float64, b2: Float64, t: Int, lr: Float64) -> Tuple[Float64, Float64]:
-    """autograd/nn_optim.mojo nn_radam_scalars in float64 throughout (a float64 model's step size is not rounded to
+    """opt_torch_scalars64.mojo torch_radam_scalars in float64 throughout (a float64 model's step size is not rounded to
     float32): (A, 1 when rectified)."""
     var T = Float64(t)
     var p1 = identical_pow64(b1, T)
@@ -4937,6 +5022,38 @@ def _radam64(b1: Float64, b2: Float64, t: Int, lr: Float64) -> Tuple[Float64, Fl
         var rect = dsqrt64(num / den)
         return (identical_mul64(identical_mul64(lr, rect), dsqrt64(bc2)) / bc1, 1.0)
     return (lr / bc1, 0.0)
+
+
+def _clip_planned(plan: WidePlan, clips: Bool) raises:
+    """A fit or step that clips needs the plan's table of parameter tensors (`WidePlan.clip`; one test a call)."""
+    if clips and plan.clip.tensors < 1:
+        raise Error("RuntimeError: mojolearn core: a wide model's plan names no parameter tensors to clip")
+
+
+def _clip_launch[S: DType, A: DType, DEV: Bool](
+    mut rt: WideRun[DEV], plan: WidePlan, gp: Int, o_sq: Int, o_coef: Int, o_ctab: Int, max_norm: Float64,
+) raises:
+    """clip_grad_norm_(max_norm) of the gradient at `gp`, in place: the nodes, the coefficient, the scale."""
+    var sq = WArgs()
+    sq.p0 = _bp(gp)
+    sq.p1 = _bp(rt.at(o_sq))
+    sq.p2 = _bp(rt.at(o_ctab))
+    sq.i0 = plan.clip.tensors
+    sq.i1 = plan.clip.group
+    rt.launch[S, A, W_SQSUM](sq, plan.clip.threads, plan.NP)
+    var cc = WArgs()
+    cc.p0 = _bp(rt.at(o_sq))
+    cc.p1 = _bp(rt.at(o_coef))
+    cc.p2 = _bp(rt.at(o_ctab))
+    cc.i0 = plan.clip.tensors
+    cc.i1 = plan.clip.group
+    cc.f0 = wide_word[A](max_norm)
+    rt.launch[S, A, W_CLIP_COEF](cc, 1)
+    var sc = WArgs()
+    sc.p0 = _bp(gp)
+    sc.p1 = _bp(rt.at(o_coef))
+    sc.i1 = 1
+    rt.launch[S, A, W_SCALE](sc, plan.NP)
 
 
 def _opt_launch[S: DType, A: DType, DEV: Bool](
@@ -5132,8 +5249,8 @@ def _fit[S: DType, A: DType](
       lengths: the rows' sequence lengths, gathered per batch (the recurrent cells' packed steps, the attention's
         key padding);
       accumulation_steps k: the batches of a group sum their gradients and the group's last batch steps with their
-        mean; clip_grad_norm_ (max_norm over every gradient word: sum of squares in blocks, one coefficient
-        min(1, max_norm / (norm + 1e-6)) on the column, every word scaled) and clip_grad_value_, after it;
+        mean; clip_grad_norm_ (the norm of the parameter tensors' norms, one coefficient min(1, max_norm / (norm +
+        1e-6)) on the column, every word scaled) and clip_grad_value_, after it;
       param_groups: one optimizer configuration a run of parameter words (cfg.runs);
       the losses and optimizers of `_loss2_body` / `_opt2_body`; the schedules of `_base_epoch_lr` and the
         per-step ones (linear_warmup, one_cycle, cyclic, warmup_cosine: `_step_lrs64`, the binary64 values of the
@@ -5169,9 +5286,11 @@ def _fit[S: DType, A: DType](
     var o_w = _take(size, NP * ES)
     var o_acc_g = _take(size, NP * ES if cfg.accum > 1 else 0)
     var o_best = _take(size, NP * ES if cfg.restore_best else 0)
-    var nsq = (NP + 1023) // 1024
-    var o_sq = _take(size, nsq * EA)
-    var o_coef = _take(size, 4 * EA)
+    var clips = cfg.clip_norm > 0.0
+    _clip_planned(plan, clips)
+    var o_sq = _take(size, plan.clip.leaves * EA if clips else 0)
+    var o_coef = _take(size, CLIP_CELL_WORDS * EA if clips else 0)
+    var o_ctab = _take(size, 4 * len(plan.clip_words) if clips else 0)
     var o_p32 = _take(size, NP * 4)
     var o_xb = _take(size, bs * D * XE)
     var o_yb = _take(size, bs * 4 if labels else bs * O * ES)
@@ -5224,6 +5343,8 @@ def _fit[S: DType, A: DType](
         rt.launch[S, A, W_CAST_IN](cy, N * O)
     if has_len:
         rt.put(o_len, Int(data.lens.unsafe_ptr()), N * 4)
+    if clips:
+        rt.put(o_ctab, Int(plan.clip_words.unsafe_ptr()), 4 * len(plan.clip_words))  # once a fit
     if data.has_val:
         _cast_x[S, A, DEV](rt, plan, data.VX, o_vxraw, o_vx, o_flag)
         var vys = data.VY.start()
@@ -5396,24 +5517,8 @@ def _fit[S: DType, A: DType](
                 gp = rt.at(o_acc_g)
             else:
                 bi += 1
-            if cfg.clip_norm > 0.0:
-                var sq = WArgs()
-                sq.p0 = _bp(gp)
-                sq.p1 = _bp(rt.at(o_sq))
-                sq.i0 = NP
-                sq.i1 = 1024
-                rt.launch[S, A, W_SQSUM](sq, nsq, NP)
-                var cc = WArgs()
-                cc.p0 = _bp(rt.at(o_sq))
-                cc.p1 = _bp(rt.at(o_coef))
-                cc.i0 = nsq
-                cc.f0 = wide_word[A](cfg.clip_norm)
-                rt.launch[S, A, W_CLIP_COEF](cc, 1)
-                var sc = WArgs()
-                sc.p0 = _bp(gp)
-                sc.p1 = _bp(rt.at(o_coef))
-                sc.i1 = 1
-                rt.launch[S, A, W_SCALE](sc, NP)
+            if clips:
+                _clip_launch[S, A, DEV](rt, plan, gp, o_sq, o_coef, o_ctab, cfg.clip_norm)
             if cfg.clip_value > 0.0:
                 var cv = WArgs()
                 cv.p0 = _bp(gp)
@@ -5638,9 +5743,11 @@ def _step[S: DType, A: DType](
     var o_v = _take(size, held if stepping else 0)
     var o_w = _take(size, held if stepping else 0)
     var o_p32 = _take(size, NP * 4 if not cfg.given_params else 0)
-    var nsq = (NP + 1023) // 1024
-    var o_sq = _take(size, nsq * EA)
-    var o_coef = _take(size, 4 * EA)
+    var clips = stepping and cfg.clip_norm > 0.0
+    _clip_planned(plan, clips)
+    var o_sq = _take(size, plan.clip.leaves * EA if clips else 0)
+    var o_coef = _take(size, CLIP_CELL_WORDS * EA if clips else 0)
+    var o_ctab = _take(size, 4 * len(plan.clip_words) if clips and sess == 0 else 0)
     var bmax = max(batch, 1)
     var o_rows = _take(size, bmax * EA)
     var o_blocks = _take(size, ((bmax + _FOLD_ROWS - 1) // _FOLD_ROWS) * EA)
@@ -5681,6 +5788,9 @@ def _step[S: DType, A: DType](
         o_m = o_p + span
         o_v = o_p + 2 * span
         o_w = o_p + 3 * span
+        o_ctab = o_p + 4 * span  # the clip's table, uploaded when the session was opened
+    elif clips:
+        rt.put(o_ctab, Int(plan.clip_words.unsafe_ptr()), 4 * len(plan.clip_words))
     if not cfg.given_params:
         _init_params[S, A, DEV](rt, plan, cfg.seed, o_p32)
         var wa = WArgs()
@@ -5768,24 +5878,8 @@ def _step[S: DType, A: DType](
             _backward[S, A, DEV](rt, plan, lay, B, x0, o_p, o_g, cfg.seed, step, ln)
             if grads_only:
                 continue
-        if cfg.clip_norm > 0.0:
-            var sq = WArgs()
-            sq.p0 = _bp(gp)
-            sq.p1 = _bp(rt.at(o_sq))
-            sq.i0 = NP
-            sq.i1 = 1024
-            rt.launch[S, A, W_SQSUM](sq, nsq, NP)
-            var cc = WArgs()
-            cc.p0 = _bp(rt.at(o_sq))
-            cc.p1 = _bp(rt.at(o_coef))
-            cc.i0 = nsq
-            cc.f0 = wide_word[A](cfg.clip_norm)
-            rt.launch[S, A, W_CLIP_COEF](cc, 1)
-            var sc = WArgs()
-            sc.p0 = _bp(gp)
-            sc.p1 = _bp(rt.at(o_coef))
-            sc.i1 = 1
-            rt.launch[S, A, W_SCALE](sc, NP)
+        if clips:
+            _clip_launch[S, A, DEV](rt, plan, gp, o_sq, o_coef, o_ctab, cfg.clip_norm)
         if cfg.clip_value > 0.0:
             var cv = WArgs()
             cv.p0 = _bp(gp)

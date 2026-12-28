@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp_d64_ops.mojo b/sequence/mlp_d64_ops.mojo
+--- a/sequence/mlp_d64_ops.mojo
++++ b/sequence/mlp_d64_ops.mojo
+@@ -582,7 +582,7 @@
+         var rows = dfrom_int(a.i3)
+         if t < cells + a.i0:
+             var row = t // a.i1 if t < cells else t - cells
+-            var share = ddiv(dmul(_ld(a.p3, row), rows), _ld(a.p4, 0))
++            var share = D64_ONE  # SABOTAGE w987-f64-weights-ignored: every row of a weighted binary64 batch counts the same, both columns
+             if t < cells:
+                 _st(a.p0, t, dmul(_ld(a.p0, t), share))
+             else:

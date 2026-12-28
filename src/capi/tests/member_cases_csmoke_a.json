@@ -852,10 +852,10 @@
        {"method": "fit", "on": "$t", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
        {"digest": true, "on": "$t", "refusal": [{"any": true, "column": "fast"}], "expect": [{"of": "digest", "same_as": "$d.digest"}]}
      ]},
-    {"name": "fam2b_naive_bayes_multinomialnb_alpha_zero", "fixture": "capi/tests/smoke_fam2b.h:255, :297-298 f2b_discrete: MultinomialNB(alpha=0.0) refused at the fit",
-     "estimator": "MultinomialNB", "construct": [{"param": "alpha", "kind": "float", "value": 0.0}],
+    {"name": "fam2b_naive_bayes_multinomialnb_alpha_negative", "fixture": "MultinomialNB(alpha=-1.0) refused at the fit (alpha=0.0 is served: verify_lanes.d/naive_bayes_w993.json)",
+     "estimator": "MultinomialNB", "construct": [{"param": "alpha", "kind": "float", "value": -1.0}],
      "calls": [{"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}],
-                "refusal": {"text": "NotImplementedError: mojolearn: MultinomialNB needs alpha > 0 (alpha = 0 makes log(0) terms)"}}]},
+                "refusal": {"text": "ValueError: The 'alpha' parameter of MultinomialNB must be a float in the range [0.0, inf) or an array-like. Got -1.0 instead."}}]},
     {"name": "fam2b_naive_bayes_bernoullinb", "fixture": "capi/tests/smoke_fam2b.h:236-256, :299 f2b_discrete: BernoulliNB(binarize 2.5) on the counts fixture splits the classes exactly: every code predicted; score 1 (1e-12); class_count_ [6, 6]; digest refused on fast, else two equal fits one digest",
      "estimator": "BernoulliNB", "construct": [{"param": "binarize", "kind": "float", "value": 2.5}],
      "calls": [
@@ -870,10 +870,10 @@
        {"method": "fit", "on": "$t", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
        {"digest": true, "on": "$t", "refusal": [{"any": true, "column": "fast"}], "expect": [{"of": "digest", "same_as": "$d.digest"}]}
      ]},
-    {"name": "fam2b_naive_bayes_bernoullinb_alpha_zero", "fixture": "capi/tests/smoke_fam2b.h:255, :299-300 f2b_discrete: BernoulliNB(alpha=0.0) refused at the fit",
-     "estimator": "BernoulliNB", "construct": [{"param": "alpha", "kind": "float", "value": 0.0}],
+    {"name": "fam2b_naive_bayes_bernoullinb_alpha_negative", "fixture": "BernoulliNB(alpha=-1.0) refused at the fit (alpha=0.0 is served: verify_lanes.d/naive_bayes_w993.json)",
+     "estimator": "BernoulliNB", "construct": [{"param": "alpha", "kind": "float", "value": -1.0}],
      "calls": [{"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}],
-                "refusal": {"text": "NotImplementedError: mojolearn: BernoulliNB needs alpha > 0 (alpha = 0 makes log(0) terms)"}}]},
+                "refusal": {"text": "ValueError: The 'alpha' parameter of BernoulliNB must be a float in the range [0.0, inf) or an array-like. Got -1.0 instead."}}]},
     {"name": "fam2b_naive_bayes_complementnb", "fixture": "capi/tests/smoke_fam2b.h:236-256, :301 f2b_discrete: ComplementNB(norm True) on the counts fixture: every predicted code in {0, 1} (not separated by construction); class_count_ [6, 6]; digest refused on fast, else two equal fits one digest",
      "estimator": "ComplementNB", "construct": [{"param": "norm", "kind": "bool", "value": true}],
      "calls": [
@@ -886,10 +886,10 @@
        {"method": "fit", "on": "$t", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
        {"digest": true, "on": "$t", "refusal": [{"any": true, "column": "fast"}], "expect": [{"of": "digest", "same_as": "$d.digest"}]}
      ]},
-    {"name": "fam2b_naive_bayes_complementnb_alpha_zero", "fixture": "capi/tests/smoke_fam2b.h:255, :301-302 f2b_discrete: ComplementNB(alpha=0.0) refused at the fit",
-     "estimator": "ComplementNB", "construct": [{"param": "alpha", "kind": "float", "value": 0.0}],
+    {"name": "fam2b_naive_bayes_complementnb_alpha_negative", "fixture": "ComplementNB(alpha=-1.0) refused at the fit (alpha=0.0 is served: verify_lanes.d/naive_bayes_w993.json)",
+     "estimator": "ComplementNB", "construct": [{"param": "alpha", "kind": "float", "value": -1.0}],
      "calls": [{"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}],
-                "refusal": {"text": "NotImplementedError: mojolearn: ComplementNB needs alpha > 0 (alpha = 0 makes log(0) terms)"}}]},
+                "refusal": {"text": "ValueError: The 'alpha' parameter of ComplementNB must be a float in the range [0.0, inf) or an array-like. Got -1.0 instead."}}]},
     {"name": "fam2b_naive_bayes_categoricalnb", "fixture": "capi/tests/smoke_fam2b.h:236-256, :303 f2b_discrete: CategoricalNB(alpha 0.5) on the counts fixture (class 0 words 0..2, class 1 words 3..5): every code predicted; score 1 (1e-12); class_count_ [6, 6]; digest refused on fast, else two equal fits one digest",
      "estimator": "CategoricalNB", "construct": [{"param": "alpha", "kind": "float", "value": 0.5}],
      "calls": [
@@ -904,10 +904,10 @@
        {"method": "fit", "on": "$t", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
        {"digest": true, "on": "$t", "refusal": [{"any": true, "column": "fast"}], "expect": [{"of": "digest", "same_as": "$d.digest"}]}
      ]},
-    {"name": "fam2b_naive_bayes_categoricalnb_alpha_zero", "fixture": "capi/tests/smoke_fam2b.h:255, :303-304 f2b_discrete: CategoricalNB(alpha=0.0) refused at the fit",
-     "estimator": "CategoricalNB", "construct": [{"param": "alpha", "kind": "float", "value": 0.0}],
+    {"name": "fam2b_naive_bayes_categoricalnb_alpha_negative", "fixture": "CategoricalNB(alpha=-1.0) refused at the fit (alpha=0.0 is served: verify_lanes.d/naive_bayes_w993.json)",
+     "estimator": "CategoricalNB", "construct": [{"param": "alpha", "kind": "float", "value": -1.0}],
      "calls": [{"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}],
-                "refusal": {"text": "NotImplementedError: mojolearn: CategoricalNB needs alpha > 0 (alpha = 0 makes log(0) terms)"}}]},
+                "refusal": {"text": "ValueError: The 'alpha' parameter of CategoricalNB must be a float in the range [0.0, inf). Got -1.0 instead."}}]},
     {"name": "fam2b_kernel_svm_svc", "fixture": "capi/tests/smoke_fam2b.h:316-344 f2b_kernel_svm: SVC(kernel 'linear', C 10) on the shared fixture: every code predicted; score (the member's own, unweighted accuracy) 1 (1e-12); digest refused on fast, else two equal fits one digest",
      "estimator": "SVC", "construct": [{"param": "kernel", "kind": "str", "value": "linear"}, {"param": "C", "kind": "float", "value": 10.0}],
      "calls": [
@@ -2443,10 +2443,10 @@
        {"method": "fit", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
        {"digest": true, "on": "$t", "refusal": [{"any": true, "column": "fast"}], "expect": [{"of": "digest", "same_as": "$d.digest"}]}
      ]},
-    {"name": "fam2g_mlp_regressor_solver_lbfgs", "fixture": "capi/tests/smoke_fam2g.h:139-149 fam2g_mlp_regressor_case: solver='lbfgs' refused at the fit in the door's words (core/schema/mlp.json solver \"refused\")",
+    {"name": "fam2g_mlp_regressor_solver_lbfgs", "fixture": "capi/tests/smoke_fam2g.h:139-149 fam2g_mlp_regressor_case, whose fit refusal ended with lane w987 (solver='lbfgs' is served): partial_fit with it is refused in scikit-learn's words",
      "estimator": "MLPRegressor", "construct": [{"param": "solver", "kind": "str", "value": "lbfgs"}],
-     "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
-                "refusal": {"text": "NotImplementedError: solver='lbfgs' is not implemented (adam and sgd are)"}}]},
+     "calls": [{"method": "partial_fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+                "refusal": {"text": "AttributeError: partial_fit is only available for stochastic optimizers. lbfgs is not stochastic."}}]},
     {"name": "fam2g_mlp_classifier", "fixture": "capi/tests/smoke_fam2g.h:152-193 fam2g_classifier_checks / fam2g_mlp_classifier_case: MLPClassifier(hidden_layer_sizes 4, max_iter 5, random_state 0) on the codes (2 classes): predict codes in {0, 1}; predict_proba rows sum to 1 (1e-5); n_features_in_ 3 (int64). (The score = the accuracy of its own predict: waiting in C)",
      "estimator": "MLPClassifier", "construct": [{"param": "hidden_layer_sizes", "kind": "int", "value": 4}, {"param": "max_iter", "kind": "int", "value": 5}, {"param": "random_state", "kind": "int", "value": 0}],
      "calls": [
@@ -3062,7 +3062,7 @@
        {"method": "fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
        {"digest": true, "on": "$twin", "refusal": {"any": true, "or_served": true}, "expect": [{"of": "digest", "same_as": "$d1.digest"}]}
      ]},
-    {"name": "cases2_mixed_precision_float64_nadam", "fixture": "capi/tests/smoke_mixed_precision.h:84-110 (7346f9a9e9) mp_float64_scalars(None): Sequential linear(8) relu linear(1) compiled with nadam, grad_scaler (init_scale 1024, growth 2, backoff 0.5, interval 1), fitted 5 epochs (batch 12, seed 0) on the conformance fixture: trained (grad_scaler_state_ [32768, 2, 0.5, 1, 0]) on the host column and a fast NVIDIA / AMD GPU; refused at the scaled fit's admission (autograd/amp.mojo amp_prepare64_admit) on an identical GPU, and on Apple's fast GPU (gpu: or_served) (lane cases2, version 2 or_served)",
+    {"name": "cases2_mixed_precision_float64_nadam", "fixture": "capi/tests/smoke_mixed_precision.h:84-110 (7346f9a9e9) mp_float64_scalars(None): Sequential linear(8) relu linear(1) compiled with nadam, grad_scaler (init_scale 1024, growth 2, backoff 0.5, interval 1), fitted 5 epochs (batch 12, seed 0) on the conformance fixture: trained (grad_scaler_state_ [32768, 2, 0.5, 1, 0]) on every column (sequence/opt_torch_scalars64.mojo; audit w985a: it was refused on a GPU)",
      "estimator": "Sequential",
      "calls": [
        {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 8}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
@@ -3071,11 +3071,8 @@
        {"make": {"estimator": "GradScaler", "construct": [{"param": "init_scale", "kind": "float", "value": 1024.0}, {"param": "growth_interval", "kind": "int", "value": 1}]}, "as": "$cfg_scaler_21"},
        {"method": "configure", "values": [{"key": "loss", "ref": "$cfg_loss_21"}, {"key": "optimizer", "ref": "$cfg_opt_21"}, {"key": "autocast", "kind": "None"}, {"key": "grad_scaler", "ref": "$cfg_scaler_21"}]},
        {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
-        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
-        "refusal": [{"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu_identical"},
-                    {"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu", "or_served": true}]},
-       {"attribute": "grad_scaler_state_", "refusal": [{"any": true, "column": "gpu", "or_served": true}],
-        "expect": [{"values": [32768, 2, 0.5, 1, 0], "column": "cpu"}, {"values": [32768, 2, 0.5, 1, 0], "column": "gpu_fast_cuda_hip"}]}
+        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}]},
+       {"attribute": "grad_scaler_state_", "expect": [{"values": [32768, 2, 0.5, 1, 0]}]}
      ]},
     {"name": "cases2_mixed_precision_float64_radam", "fixture": "capi/tests/smoke_mixed_precision.h:84-110 (7346f9a9e9) mp_float64_scalars(None) with radam: as cases2_mixed_precision_float64_nadam (lane cases2)",
      "estimator": "Sequential",
@@ -3086,11 +3083,8 @@
        {"make": {"estimator": "GradScaler", "construct": [{"param": "init_scale", "kind": "float", "value": 1024.0}, {"param": "growth_interval", "kind": "int", "value": 1}]}, "as": "$cfg_scaler_22"},
        {"method": "configure", "values": [{"key": "loss", "ref": "$cfg_loss_22"}, {"key": "optimizer", "ref": "$cfg_opt_22"}, {"key": "autocast", "kind": "None"}, {"key": "grad_scaler", "ref": "$cfg_scaler_22"}]},
        {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
-        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
-        "refusal": [{"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu_identical"},
-                    {"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu", "or_served": true}]},
-       {"attribute": "grad_scaler_state_", "refusal": [{"any": true, "column": "gpu", "or_served": true}],
-        "expect": [{"values": [32768, 2, 0.5, 1, 0], "column": "cpu"}, {"values": [32768, 2, 0.5, 1, 0], "column": "gpu_fast_cuda_hip"}]}
+        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}]},
+       {"attribute": "grad_scaler_state_", "expect": [{"values": [32768, 2, 0.5, 1, 0]}]}
      ]},
     {"name": "cases2_mixed_precision_float64_adafactor", "fixture": "capi/tests/smoke_mixed_precision.h:84-110 (7346f9a9e9) mp_float64_scalars(None) with adafactor: as cases2_mixed_precision_float64_nadam (lane cases2)",
      "estimator": "Sequential",
@@ -3101,13 +3095,10 @@
        {"make": {"estimator": "GradScaler", "construct": [{"param": "init_scale", "kind": "float", "value": 1024.0}, {"param": "growth_interval", "kind": "int", "value": 1}]}, "as": "$cfg_scaler_23"},
        {"method": "configure", "values": [{"key": "loss", "ref": "$cfg_loss_23"}, {"key": "optimizer", "ref": "$cfg_opt_23"}, {"key": "autocast", "kind": "None"}, {"key": "grad_scaler", "ref": "$cfg_scaler_23"}]},
        {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
-        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
-        "refusal": [{"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu_identical"},
-                    {"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu", "or_served": true}]},
-       {"attribute": "grad_scaler_state_", "refusal": [{"any": true, "column": "gpu", "or_served": true}],
-        "expect": [{"values": [32768, 2, 0.5, 1, 0], "column": "cpu"}, {"values": [32768, 2, 0.5, 1, 0], "column": "gpu_fast_cuda_hip"}]}
+        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}]},
+       {"attribute": "grad_scaler_state_", "expect": [{"values": [32768, 2, 0.5, 1, 0]}]}
      ]},
-    {"name": "cases2_mixed_precision_float64_nadam_bf16", "column": "fast", "fixture": "capi/tests/smoke_mixed_precision.h:84-115 (7346f9a9e9) mp_float64_scalars(\"bfloat16\") on a fast library: nadam with autocast bfloat16 and the scaler: trained on the host column and a fast NVIDIA / AMD GPU (state grown), refused in the float64 words on Apple's fast GPU (gpu: or_served) (lane cases2)",
+    {"name": "cases2_mixed_precision_float64_nadam_bf16", "column": "fast", "fixture": "capi/tests/smoke_mixed_precision.h:84-115 (7346f9a9e9) mp_float64_scalars(\"bfloat16\") on a fast library: nadam with autocast bfloat16 and the scaler: trained on every column (state grown; audit w985a: it was refused on Apple's GPU)",
      "estimator": "Sequential",
      "calls": [
        {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 8}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
@@ -3116,10 +3107,8 @@
        {"make": {"estimator": "GradScaler", "construct": [{"param": "init_scale", "kind": "float", "value": 1024.0}, {"param": "growth_interval", "kind": "int", "value": 1}]}, "as": "$cfg_scaler_24"},
        {"method": "configure", "values": [{"key": "loss", "ref": "$cfg_loss_24"}, {"key": "optimizer", "ref": "$cfg_opt_24"}, {"key": "autocast", "kind": "str", "text": "bfloat16"}, {"key": "grad_scaler", "ref": "$cfg_scaler_24"}]},
        {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
-        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
-        "refusal": [{"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu", "or_served": true}]},
-       {"attribute": "grad_scaler_state_", "refusal": [{"any": true, "column": "gpu", "or_served": true}],
-        "expect": [{"values": [32768, 2, 0.5, 1, 0], "column": "cpu"}, {"values": [32768, 2, 0.5, 1, 0], "column": "gpu_fast_cuda_hip"}]}
+        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}]},
+       {"attribute": "grad_scaler_state_", "expect": [{"values": [32768, 2, 0.5, 1, 0]}]}
      ]},
     {"name": "cases2_mixed_precision_float64_radam_bf16", "column": "fast", "fixture": "capi/tests/smoke_mixed_precision.h:84-115 (7346f9a9e9) mp_float64_scalars(\"bfloat16\") with radam: as cases2_mixed_precision_float64_nadam_bf16 (lane cases2)",
      "estimator": "Sequential",
@@ -3130,10 +3119,8 @@
        {"make": {"estimator": "GradScaler", "construct": [{"param": "init_scale", "kind": "float", "value": 1024.0}, {"param": "growth_interval", "kind": "int", "value": 1}]}, "as": "$cfg_scaler_25"},
        {"method": "configure", "values": [{"key": "loss", "ref": "$cfg_loss_25"}, {"key": "optimizer", "ref": "$cfg_opt_25"}, {"key": "autocast", "kind": "str", "text": "bfloat16"}, {"key": "grad_scaler", "ref": "$cfg_scaler_25"}]},
        {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
-        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
-        "refusal": [{"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu", "or_served": true}]},
-       {"attribute": "grad_scaler_state_", "refusal": [{"any": true, "column": "gpu", "or_served": true}],
-        "expect": [{"values": [32768, 2, 0.5, 1, 0], "column": "cpu"}, {"values": [32768, 2, 0.5, 1, 0], "column": "gpu_fast_cuda_hip"}]}
+        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}]},
+       {"attribute": "grad_scaler_state_", "expect": [{"values": [32768, 2, 0.5, 1, 0]}]}
      ]},
     {"name": "cases2_mixed_precision_float64_adafactor_bf16", "column": "fast", "fixture": "capi/tests/smoke_mixed_precision.h:84-115 (7346f9a9e9) mp_float64_scalars(\"bfloat16\") with adafactor: as cases2_mixed_precision_float64_nadam_bf16 (lane cases2)",
      "estimator": "Sequential",
@@ -3144,10 +3131,8 @@
        {"make": {"estimator": "GradScaler", "construct": [{"param": "init_scale", "kind": "float", "value": 1024.0}, {"param": "growth_interval", "kind": "int", "value": 1}]}, "as": "$cfg_scaler_26"},
        {"method": "configure", "values": [{"key": "loss", "ref": "$cfg_loss_26"}, {"key": "optimizer", "ref": "$cfg_opt_26"}, {"key": "autocast", "kind": "str", "text": "bfloat16"}, {"key": "grad_scaler", "ref": "$cfg_scaler_26"}]},
        {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
-        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
-        "refusal": [{"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu", "or_served": true}]},
-       {"attribute": "grad_scaler_state_", "refusal": [{"any": true, "column": "gpu", "or_served": true}],
-        "expect": [{"values": [32768, 2, 0.5, 1, 0], "column": "cpu"}, {"values": [32768, 2, 0.5, 1, 0], "column": "gpu_fast_cuda_hip"}]}
+        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}]},
+       {"attribute": "grad_scaler_state_", "expect": [{"values": [32768, 2, 0.5, 1, 0]}]}
      ]},
     {"name": "cases2_new_csp_csd_identical_channels", "fixture": "capi/tests/smoke_new_csp.h:96-126 (7346f9a9e9) smoke_new_csp_functions: signal.csd_array_multitaper (sfreq 32) of two epochs whose two channels are IDENTICAL (CSP_FN_NOISE, the second epoch reversed): for each of the 16 frequencies S_01 = S_00 word for word (the same products in the same order), its imaginary part 0, S_00 > 0 (lane cases2, version 2 function call, at / ref_at; the second call is the same call, replayed to name the first's output)",
      "calls": [

@@ -1,12 +1,15 @@
-diff --git a/spectral/sparse_linalg_fn_entry.mojo b/spectral/sparse_linalg_fn_entry.mojo
---- a/spectral/sparse_linalg_fn_entry.mojo
-+++ b/spectral/sparse_linalg_fn_entry.mojo
-@@ -635,7 +635,7 @@
-         finally:
-             kit.close()
+diff --git a/spectral/sparse_pencil_run.mojo b/spectral/sparse_pencil_run.mojo
+--- a/spectral/sparse_pencil_run.mojo
++++ b/spectral/sparse_pencil_run.mojo
+@@ -244,9 +244,9 @@
+     comptime who = "eigs"
+     var a: DenseWords[DEVICE]
+     var m = DenseWords[DEVICE]()
+-    if ask.minv != 0:
++    if ask.minv < 0:  # SABOTAGE w844-eigs-operators-dropped: eigs reads neither Minv nor OPinv, both columns
+         a = pencil_product[DEVICE](kit, n, ask.minv, ask.minv_dtype, ask.address, ask.dtype, who)
+-    elif ask.opinv != 0:
++    elif ask.opinv < 0:
+         a = pencil_product[DEVICE](kit, n, ask.opinv, ask.opinv_dtype, ask.m, ask.m_dtype, who)
      else:
--        if ask.minv != 0 or ask.opinv != 0:
-+        if ask.minv < 0:  # SABOTAGE w844-eigs-operators-dropped: eigs reads neither Minv nor OPinv, both columns
-             var kit = _kit(a)
-             try:
-                 if ask.minv != 0:
+         a = DenseWords[DEVICE](ask.address, ask.dtype, n, n, who)

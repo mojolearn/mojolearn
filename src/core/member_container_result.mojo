@@ -42,7 +42,7 @@ from core.member_schema_types import SCHEMA_CONTAINER_LABELS_DICT  # lane core-a
 from core.result_keys import answer_text_key, answer_int_key, answer_float_key  # lane core-asks (item 3)
 from core.member_schema_run import (
     schema_attribute_read, schema_attribute_copy, schema_attribute_item, schema_attribute_items, schema_attribute_rank,
-    SchemaAttributeRead, schema_attribute_item_rank,
+    SchemaAttributeRead, schema_attribute_item_rank, schema_attribute_item_shape,
 )
 from core.member_schema_run import schema_attribute_given_text  # lane core10 (mechanism 9)
 from core.member_schema_run import schema_attribute_shape  # lane w708: a labels_dict whose state answers one array
@@ -622,6 +622,14 @@ def _list_item_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e
     var bytes = List[UInt8](length=max(attr.bytes(), 8), fill=UInt8(0))
     if count > 0:
         schema_attribute_copy(attr, Int(bytes.unsafe_ptr()), len(bytes), publish=False)  # a field: its mint publishes
+    if keep_rows and e.attributes[which].item_shapes_at >= 0 and not attr.text and not attr.none:
+        # an item whose shape another attribute states (MCMC's last_state_shapes_): (num_chains, n, n) of a dense run
+        var stated = schema_attribute_item_shape(plan, record, state, e, which, item, attr)  # [rank, extents]
+        if stated[0] > 2:
+            var extents = List[Int]()
+            for k in range(stated[0]):  # small-loop(one item's axes)
+                extents.append(stated[k + 1])
+            return result_shaped(name^, attr.dtype, extents, bytes^)
     if keep_rows and schema_attribute_item_rank(attr) == 2 and not attr.text:
         return ResultArray(name^, attr.dtype, 2, attr.rows, attr.cols, bytes^)
     return ResultArray(name^, attr.dtype, 1, count, 0, bytes^)

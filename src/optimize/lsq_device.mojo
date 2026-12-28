@@ -180,11 +180,13 @@ def lsq_device_open(mut dev: LsqDevice, pp: List[Float32], y_at: Int, y_count: I
     var wide = n + 1
     var blocks = ceildiv(m, LSQ_SUM_BLOCK)
     if x_at != 0 and x_count > 0:
-        # the plan's own words go up, xdata's are copied behind them where they lie
-        var plan = ctx.enqueue_create_buffer[DType.float32](len(pp))
-        var head = plan.create_sub_buffer[DType.float32](0, len(pp) - x_count)
+        # the plan's own words go up, xdata's are copied behind them where they lie. The host's list ends where its
+        # words end (lane w996: usermodel/lower.mojo `um_bind_first_input`'s `behind`; it held x_count zeros there, a
+        # second list of them stood in for xdata, and neither was read)
+        var plan = ctx.enqueue_create_buffer[DType.float32](len(pp) + x_count)
+        var head = plan.create_sub_buffer[DType.float32](0, len(pp))
         ctx.enqueue_copy(dst_buf=head, src_ptr=pp.unsafe_ptr())
-        var part = plan.create_sub_buffer[DType.float32](len(pp) - x_count, x_count)
+        var part = plan.create_sub_buffer[DType.float32](len(pp), x_count)
         var source = device_view[DType.float32](ctx, x_at, x_count)
         ctx.enqueue_copy(dst_buf=part, src_buf=source)
         dev.held.append(plan^)

@@ -8,5 +8,5 @@ diff --git a/geostat/device.mojo b/geostat/device.mojo
 -            Int64(d), Int64(m), Int64(q.model.kind), Int64(q.model.nu), q.model.psill, q.model.rng, q.model.nugget,
 +            Int64(d), Int64(m), Int64(q.model.kind), Int64(q.model.nu), q.model.psill, q.model.rng + Float32(0.125), q.model.nugget,
              Int64(q.exact), q.offset, Int64(k), Int64(tc), ddist.unsafe_ptr(), didx.unsafe_ptr(), dws.unsafe_ptr(),
-             dmean.unsafe_ptr(), dvar.unsafe_ptr(), dst.unsafe_ptr(),
+             dmean.unsafe_ptr(), dvar.unsafe_ptr(), dst.unsafe_ptr(), Int64(flags),
              grid_dim=_grid(tc), block_dim=GEO_TPB,

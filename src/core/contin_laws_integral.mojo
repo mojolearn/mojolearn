@@ -56,7 +56,7 @@ from core.d64_words import (
 from core.special_bessel_d64 import _hypotenuse
 from core.special_d64 import sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1mexp, sd_log1p, sd_logaddexp, sd_ndtr, sd_softplus
 from core.special_dist_d64 import smirnov_sum
-from core.tails_d64 import _d_log1pmx, _d_stirling_tail, d_log_gamma_ratio, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_sf2
+from core.tails_d64 import _d_log1pmx, _d_stirling_tail, d_log_gamma_ratio, d_log_ndtr, d_mills_series, d_norm_logpdf
 
 comptime _PI = UInt64(0x400921FB54442D18)
 comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
@@ -1603,6 +1603,14 @@ def _stable_far_log_tail_sites(x_in: D64, own: D64, alpha: D64, beta_in: D64, ze
     return dlog(own)
 
 
+@always_inline
+def _levy_low(x: D64) -> D64:
+    """Levy's lower tail at x > 0, P(|N| > 1 / sqrt x). The plain normal tail: what core/tails_d64.mojo `d_normal_sf2` gives back to a far
+    one is below what the rounding of 1 / sqrt x takes here, and two sites of it are 10,000 instructions of the largest kernels but
+    nct's (931,866 of the million a Metal kernel may be)."""
+    return dmul(D64_TWO, sd_ndtr(dneg(ddiv(D64_ONE, dsqrt(x)))))
+
+
 def stable_tail(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64, upper: Bool) -> D64:
     """P(X <= x) or P(X > x) (`upper`) of levy_stable, standardized; `zero_form` not 0: Nolan's S0 parameterization, else S1."""
     if deq(alpha, D64_TWO):
@@ -1645,7 +1653,7 @@ def _stable_tail_sites(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64, uppe
             return D64_ZERO if over else D64_ONE
         if not dgt(x, D64_ZERO):
             return D64_ONE if over else D64_ZERO
-        return sd_erf(ddiv(D64_ONE, dsqrt(dmul(D64_TWO, x)))) if over else d_normal_sf2(ddiv(D64_ONE, dsqrt(x)))
+        return sd_erf(ddiv(D64_ONE, dsqrt(dmul(D64_TWO, x)))) if over else _levy_low(x)
     var s = StableShape(alpha, beta)
     var below = dlt(alpha, D64_ONE)
     # the mass on the other side of 0 is (pi - L) / pi
@@ -1688,7 +1696,7 @@ def _stable_tail_one(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64, upper:
             return D64_ZERO if over else D64_ONE
         if not dgt(x, D64_ZERO):
             return D64_ONE if over else D64_ZERO
-        return sd_erf(ddiv(D64_ONE, dsqrt(dmul(D64_TWO, x)))) if over else d_normal_sf2(ddiv(D64_ONE, dsqrt(x)))
+        return sd_erf(ddiv(D64_ONE, dsqrt(dmul(D64_TWO, x)))) if over else _levy_low(x)
     var s = StableShape(alpha, beta)
     var below = dlt(alpha, D64_ONE)
     var beyond = D64_ZERO

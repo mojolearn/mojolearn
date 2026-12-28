@@ -1,12 +1,12 @@
-diff --git a/optimize/simplex_body.mojo b/optimize/simplex_body.mojo
---- a/optimize/simplex_body.mojo
-+++ b/optimize/simplex_body.mojo
-@@ -484,7 +484,7 @@
-     var scale = D64_ONE
-     if dgt(rhs_sum, D64_ONE):
-         scale = rhs_sum
--    var feas_tol = dmul(pf[unsafe_offset=SF_PRIMAL], scale)
-+    var feas_tol = dmul(tol, scale)  # SABOTAGE (w741-lp-primal-tolerance)
-     var status = _run_phase(L, ws, basis, mark, 1, tol, feas_tol, maxiter, nit)
-     var w = D64_ZERO
-     for r in range(rows):  # native data loop (over the basis): the artificial sum
+diff --git a/optimize/primal_simplex_body.mojo b/optimize/primal_simplex_body.mojo
+--- a/optimize/primal_simplex_body.mojo
++++ b/optimize/primal_simplex_body.mojo
+@@ -302,7 +302,7 @@
+         var total = D64_ZERO
+         for r in range(m):  # native data loop (over the rows, ascending, once a problem)
+             total = dadd(total, ws[unsafe_offset=L.rhs + r])
+-        ws[unsafe_offset=D.sc + PC_LIMIT] = dmul(ws[unsafe_offset=D.sc + DC_TOLP], dmax(D64_ONE, total))
++        ws[unsafe_offset=D.sc + PC_LIMIT] = dmul(ws[unsafe_offset=D.sc + DC_TOL], dmax(D64_ONE, total))  # SABOTAGE (w741-lp-primal-tolerance)
+         ws[unsafe_offset=D.sc + PC_SUM] = D64_ZERO
+     elif S == PS_PI_PART:
+         var u = t // D.cr

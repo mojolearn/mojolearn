@@ -1,0 +1,12 @@
+diff --git a/optimize/dual_simplex_body.mojo b/optimize/dual_simplex_body.mojo
+--- a/optimize/dual_simplex_body.mojo
++++ b/optimize/dual_simplex_body.mojo
+@@ -731,7 +731,7 @@
+         if step == 1:
+             # (with no boxed column every candidate's amount is infinite: the first evaluation ends the search, which
+             # is what a driver that queued no further one relies on)
+-            if enough or _dst(D, wi, DS_BLAND) != 0 or _dst(D, wi, DS_BOXED) == 0:
++            if True:  # SABOTAGE (w996-ds-no-flips): the step ends at the least breakpoint: nothing ever flips
+                 ws[unsafe_offset=D.sc + DC_TSTAR] = tau
+                 _dput(D, wi, DS_BF, 0)
+                 return

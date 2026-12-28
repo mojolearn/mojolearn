@@ -6,21 +6,21 @@ biclusterings' svd_method='arpack' runs, as scipy.sparse.linalg.svds(solver='arp
 smaller Gram matrix. No eigensolver is written here: the matrix is handed, as a compressed row matrix that stores every
 entry, to the thick-restart Lanczos of SpectralClustering: the host's (spectral/host/spectral_oracle.mojo
 `host_lanczos_smallest`) or the device's (spectral/impl/sparse/solver/detail/lanczos.mojo
-`lanczos_compute_eigenpairs`), whose words are equal on every column. The seeded start vector is that family's.
+`lanczos_smallest_dev`), whose words are equal on every column. The seeded start vector is that family's.
 
 COST: once per fit. The matrix is q x q with q the smaller side of the data; its pattern is written by one pass (one
-launch) over the entries. The device route takes the matrix from host words, because it was made on the linalg stack's
-context and the Lanczos runs on the spectral family's: one download and one upload per fit, no arithmetic on them."""
+launch) over the entries. On a GPU the Lanczos runs on the kit's own context: the matrix goes from the kit's pool into the
+solver's operand and the vectors back into the pool, one device copy each, and neither crosses to the host."""
 from max.gpu import block_dim, block_idx, thread_idx
-from max.gpu.host import DeviceContext
 from core.host_parallel import host_parallelize
 from core.identity_trace import IdentityTrace
 from core.neural_context import process_ctx
-from spectral.estimator import _DEVCTX_SLOT
+from core.session_queue import XDECOMP_CTX_SLOT
 from spectral.host.spectral_oracle import HostLaplacian, OracleResult, host_lanczos_smallest, lanczos_v0
 from spectral.impl.sparse.linalg.detail.laplacian import DeviceCoo
-from spectral.impl.sparse.solver.detail.lanczos import LANCZOS_TPB, lanczos_compute_eigenpairs
-from spectral.impl.sparse.solver.lanczos_types import LANCZOS_LA, LanczosSolverConfig, LanczosStatus
+from spectral.impl.sparse.solver.detail.lanczos import LANCZOS_TPB, lanczos_smallest_dev
+from spectral.impl.sparse.solver.lanczos_types import LANCZOS_LA, LanczosStatus
+from x_decomp.decomp_kit_run import DKit
 
 #: the residual at which a pair has converged, the matrix scaled to trace 1 (SpectralClustering's eigen_tol)
 comptime BC_LANCZOS_TOL = Float32(1e-5)
@@ -57,7 +57,7 @@ def _pattern_kernel(rows: MutPointer[Int32, MutAnyOrigin], cols: MutPointer[Int3
         starts.unsafe_store(u, Int32(u * n))
 
 
-def _solve_host(var matrix: List[Float32], q: Int, k: Int, ncv: Int, seed: UInt64, mut values: List[Float32],
+def _solve_host(var matrix: List[Float32], q: Int, k: Int, ncv: Int, seed: UInt64,
                 mut vectors: List[Float32]) raises -> Bool:
     var whole = HostLaplacian[DType.float32](q)
     var rows = List[Int32](length=q * q, fill=Int32(0))
@@ -78,47 +78,57 @@ def _solve_host(var matrix: List[Float32], q: Int, k: Int, ncv: Int, seed: UInt6
     var result = OracleResult[DType.float32]()
     host_lanczos_smallest[DType.float32](whole, k, 10 * q, ncv, BC_LANCZOS_TOL, LANCZOS_LA, lanczos_v0(seed, q),
                                          result, List[Float32]())
-    swap(values, result.ritz)
     swap(vectors, result.ritz_vectors)
     return result.converged
 
 
-def _solve_device(matrix: List[Float32], q: Int, k: Int, ncv: Int, seed: UInt64, mut values: List[Float32],
-                  mut vectors: List[Float32]) raises -> Bool:
-    var ctx = process_ctx[_DEVCTX_SLOT]()
+def _solve_device(mut kit: DKit, matrix: Int, q: Int, k: Int, ncv: Int, seed: UInt64, mut vectors: Int) raises -> Bool:
+    var ctx = process_ctx[XDECOMP_CTX_SLOT]()
     var entries = q * q
     var rows = ctx.enqueue_create_buffer[DType.int32](entries)
     var cols = ctx.enqueue_create_buffer[DType.int32](entries)
     var starts = ctx.enqueue_create_buffer[DType.int32](q + 1)
     var vals = ctx.enqueue_create_buffer[DType.float32](entries)
-    ctx.enqueue_copy(dst_buf=vals, src_ptr=matrix.unsafe_ptr())
+    kit.land(matrix, Int(vals.unsafe_ptr()))
     ctx.enqueue_function[_pattern_kernel](
         rows.unsafe_ptr(), cols.unsafe_ptr(), starts.unsafe_ptr(), Int32(q),
         grid_dim=(entries + q + LANCZOS_TPB) // LANCZOS_TPB, block_dim=LANCZOS_TPB)
-    ctx.synchronize()  # the caller's words were read
     var whole = DeviceCoo(q, entries, rows^, cols^, vals^, starts^)
-    var config = LanczosSolverConfig(n_components=k, max_iterations=10 * q, ncv=ncv, tolerance=BC_LANCZOS_TOL,
-                                     which=LANCZOS_LA, has_seed=True, seed=seed)
+    var found = ctx.enqueue_create_buffer[DType.float32](k * q)
     var trace = IdentityTrace()
     var status = LanczosStatus.empty()
     var no_start = List[Float32]()
-    _ = lanczos_compute_eigenpairs(ctx, config, whole, no_start, False, values, vectors, trace, status)
+    var values = List[Float32]()
+    var no_rows = List[Float32]()
+    _ = lanczos_smallest_dev(ctx, whole, k, 10 * q, ncv, BC_LANCZOS_TOL, LANCZOS_LA, values, no_rows, no_start, seed, True,
+                             found, True, trace, status)
+    if status.converged:
+        vectors = kit.lend(Int(found.unsafe_ptr()), k, q)  # (waits: the solver's buffer may go)
+        _ = kit.device(vectors)  # what follows runs where they lie
+    _ = found^
+    _ = whole^
     return status.converged
 
 
-def bicluster_top_eigenpairs[DEVICE: Bool](var matrix: List[Float32], q: Int, k: Int, ncv: Int, seed: UInt64,
-                                           mut values: List[Float32], mut vectors: List[Float32]) raises:
-    """The k largest eigenvalues of the symmetric q x q `matrix` (scaled to trace 1 by the caller), ascending, and
-    their unit vectors, k x q. `ncv` from `bicluster_ncv` (not 0)."""
+def bicluster_top_eigenpairs[DEVICE: Bool](mut kit: DKit, matrix: Int, q: Int, k: Int, ncv: Int, seed: UInt64,
+                                           mut held: List[Float32]) raises -> Int:
+    """The unit eigenvectors, k x q, of the k largest eigenvalues, ascending, of the kit's symmetric q x q `matrix` (scaled
+    to trace 1 by the caller), as a kit matrix. `ncv` from `bicluster_ncv` (not 0). `held` keeps a CPU library's words
+    past the kit's last read of them."""
     if q > BC_LANCZOS_MAX_ORDER:
         raise Error("ValueError: svd_method='arpack' solves the smaller side's Gram matrix, of at most "
             + String(BC_LANCZOS_MAX_ORDER) + " rows, got " + String(q) + "; use svd_method='randomized'")
     var converged: Bool
+    var vectors = -1
     comptime if DEVICE:
-        converged = _solve_device(matrix, q, k, ncv, seed, values, vectors)
+        converged = _solve_device(kit, matrix, q, k, ncv, seed, vectors)
     else:
-        converged = _solve_host(matrix^, q, k, ncv, seed, values, vectors)
+        var words = List[Float32](length=q * q, fill=Float32(0.0))
+        kit.copy_out(matrix, Int(words.unsafe_ptr()))
+        converged = _solve_host(words^, q, k, ncv, seed, held)
+        vectors = kit.borrow(Int(held.unsafe_ptr()), k, q)
     if not converged:
         # scipy's ArpackNoConvergence, in the same circumstances: the iterations ran out
         raise Error("RuntimeError: svd_method='arpack' did not converge in " + String(10 * q)
             + " Lanczos steps; give more vectors (n_svd_vecs) or use svd_method='randomized'")
+    return vectors

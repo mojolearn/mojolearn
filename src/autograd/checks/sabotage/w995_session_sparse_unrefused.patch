@@ -1,0 +1,10 @@
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -1852,6 +1852,6 @@
+             raise Error("ops: step needs a recording session (Session(record=True))")
+         if len(hs) < 1:
+             raise Error("ops: step takes at least one parameter")
+-        if len(self.sparse_tables) > 0:
++        if len(self.sparse_tables) > len(self.opts):  # SABOTAGE w995-session-sparse-unrefused (lane w995): adam steps a table whose embedding was called with sparse=True
+             self._refuse_sparse(oi, hs)
+         if self.opts[oi].pg >= 0:

@@ -18,6 +18,7 @@ from x_prep.preprocessing_program import prep_program_stage
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.py2mojo import P2M_BASE
 from x_prep.prims import logf
+from x_prep.blocked import OP_DENSE_CSR
 from x_prep.sc_prep import (
     SP_ZERO, SP_INCLUDE, SP_ROW_SUM, SP_EXCL_RULE, SP_MEDIAN_POS, SP_SCALE_ROWS, SP_LOG1P, SP_ORDER,
     SP_GATHER_DENSE, SP_GATHER_CSR, SP_SEG_STATS, SP_SEG_CLIP, SP_DISP, SP_MINMAX, SP_BIN_SEURAT, SP_PERCENTILES,
@@ -775,18 +776,45 @@ struct CsrSelectPlan(Copyable, Movable):
     var data: Int
 
 
+def _csr_starts_stage(mut prog: EncProgram, counts: Int, n: Int) -> Int:
+    """A CSR answer's INDPTR (n + 1 int words) from its rows' entry counts: the exclusive prefix sums, by blocks."""
+    var nblk = _blocks(n)
+    var part = prog.work(nblk + 1)
+    var optr = prog.alloc(n + 1)
+    prep_program_stage(prog.program, SP_SCAN_PART, nblk, counts, n, part)
+    prep_program_stage(prog.program, SP_SCAN_TOP, 1, part, nblk)
+    prep_program_stage(prog.program, SP_SCAN_FILL, nblk, counts, n, part, optr)
+    return optr
+
+
+def csr_answer_hold(mut prog: EncProgram, words: Int):
+    """Before the builder of a transform's dense output of `words` words: that output stays with the program (device words
+    where it has them), zeroed, for `csr_answer_stage`; only the sparse answer comes back."""
+    var at = prog.work(words)
+    prep_program_stage(prog.program, SP_ZERO, words, at, 0)
+    prog.held_output = at
+
+
+def csr_answer_stage(mut prog: EncProgram, dense: Int, n: Int, d: Int, most: Int, floats: Bool) -> CsrSelectPlan:
+    """The CSR matrix of the n x d dense words at `dense` that are not zero (x_prep/blocked.mojo `dense_csr_unit`; `floats`:
+    float32 words, else int32): the rows' counts, their prefix sums, the entries, on the column the program runs on.
+    `most`: a bound of the entries, known from the transform."""
+    var cnt = prog.work(n)
+    prep_program_stage(prog.program, OP_DENSE_CSR, n, dense, d, 1 if floats else 0, cnt, -1, -1, -1)
+    var optr = _csr_starts_stage(prog, cnt, n)
+    var oidx = prog.alloc(max(most, 1))
+    var odat = prog.alloc(max(most, 1))
+    prep_program_stage(prog.program, OP_DENSE_CSR, n, dense, d, 1 if floats else 0, -1, optr, oidx, odat)
+    return CsrSelectPlan(optr, oidx, odat)
+
+
 def select_csr_stage(mut prog: EncProgram, x: SpInput, inv: Int) -> CsrSelectPlan:
     """The kept columns of a CSR X: INV (the owner of d int words) renumbers them, -1 drops one."""
     var at = sp_input(prog, x)
     var iv = enc_input(prog, x.d, inv)
     var cnt = prog.work(x.n)
     prep_program_stage(prog.program, SP_CSR_SELECT, x.n, at.indptr, at.indices, at.values, iv, -1, -1, -1, cnt)
-    var nblk = _blocks(x.n)
-    var part = prog.work(nblk + 1)
-    var optr = prog.alloc(x.n + 1)
-    prep_program_stage(prog.program, SP_SCAN_PART, nblk, cnt, x.n, part)
-    prep_program_stage(prog.program, SP_SCAN_TOP, 1, part, nblk)
-    prep_program_stage(prog.program, SP_SCAN_FILL, nblk, cnt, x.n, part, optr)
+    var optr = _csr_starts_stage(prog, cnt, x.n)
     var oidx = prog.alloc(max(x.nnz, 1))
     var odat = prog.alloc(max(x.nnz, 1))
     prep_program_stage(prog.program, SP_CSR_SELECT, x.n, at.indptr, at.indices, at.values, iv, optr, oidx, odat,

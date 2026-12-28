@@ -1,0 +1,12 @@
+diff --git a/gemm/mx_cells.mojo b/gemm/mx_cells.mojo
+--- a/gemm/mx_cells.mojo
++++ b/gemm/mx_cells.mojo
+@@ -193,7 +193,7 @@
+         if fields == UInt32(0x7F):
+             return _NAN
+     comptime if ELEMENT == MX_E5M2:
+-        if fields == UInt32(0x7C):
++        if fields == UInt32(0xFF):  # SABOTAGE w985-e5m2-infinity-finite: the infinity's code is read as 2^16, both columns
+             return sign | _INFINITY
+         if fields > UInt32(0x7C):
+             return _NAN

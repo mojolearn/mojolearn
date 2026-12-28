@@ -181,14 +181,13 @@ from sequence.module_params_words import (
     LIVE_GRAD_DEVICE, LIVE_GRAD_KEPT, LIVE_GRAD_PACKED, LS_GRAD, LS_CLIP, LS_SCALED, LS_WRITE_BACK, LF_MAX_NORM,
     LF_INV_SCALE, LIVE_A_FOUND, LIVE_A_NORM, LIVE_A_COEF,
 )
-from sequence.ops import FP  # lane w703: `lamb_bias`'s pointer type (named below and never imported)
-from sequence.recurrent import OptConfig, OptState, opt_scalars  # the host scalars of op_opt's step (opt_step's)
+from sequence.recurrent import OptConfig, OptState, opt_scalars, opt_scalars_reach  # op_opt's host scalars (opt_step's)
 from sequence.lamb_core import lamb_bias  # LAMB's bias corrections (lamb_resident_step's)
 from training.optimizer_native_api import OptimizerAccumulateCall, OPT_NATIVE_ACCUMULATE
 from autograd.amp_scaler import (
     amp_scaler_inv_scale, amp_scaler_device_begin, amp_scaler_unscale_begin, amp_scaler_unscaled,
 )
-from autograd.amp_ops import amp_radam_scalars  # lane w703: RAdam's step scalars, the fit's one body
+from sequence.opt_torch_scalars64 import torch_radam_scalars  # RAdam's step scalars, the fit's one body
 from core.device_array_rule import (
     device_array_check, device_array_layout, device_array_served, device_array_written,
 )
@@ -5243,7 +5242,7 @@ def _live_seq_ranges(slot: _SlotPtr):
 def _live_seq_range(slot: _SlotPtr, gs: _SlotPtr, gi: Int):
     """Sequence group gi's range: its tensors, kind, flags, one-based step, maximize and eight scalars
     (sequence/module_params_words.mojo LF_RANGE), as the step of the same optimizer over arrays makes them
-    (sequence/opt_public.mojo begin_step; lamb_bias, opt_scalars, amp_radam_scalars). The products of the step wait in
+    (sequence/opt_public.mojo begin_step; lamb_bias, opt_scalars, torch_radam_scalars). The products of the step wait in
     `live.g_*` for the commit; only a rewound step count restarts the carried ones here."""
     ref live = slot[].live
     var kind = gs[].kind
@@ -5265,8 +5264,7 @@ def _live_seq_range(slot: _SlotPtr, gs: _SlotPtr, gi: Int):
     if kind == OPTIM_LAMB:
         # fp: beta1, beta2, eps, weight_decay, max_grad_norm; the flags are state word 8
         var flags = Int(gs[].words[8])
-        var bias = lamb_bias(flags, t, t0, Float32(gs[].fp[0]), Float32(gs[].fp[1]),
-                             FP(unsafe_from_address=Int(gs[].sc.unsafe_ptr())), True)
+        var bias = lamb_bias(flags, t, Float32(gs[].fp[0]), Float32(gs[].fp[1]))
         module_live_add_range(live, first, count, kind, flags, t, False, gs[].lr, gs[].fp[0], gs[].fp[1], gs[].fp[2],
                               gs[].fp[3], gs[].fp[4], Float64(bias[0]), Float64(bias[1]))
         live.g_pw1[gi] = bias[2]
@@ -5280,7 +5278,7 @@ def _live_seq_range(slot: _SlotPtr, gs: _SlotPtr, gi: Int):
     var f7 = cfg.f7
     if kind == OPTIM_RADAM:
         # the fit's scalars of step t (autograd/nn_optim.mojo nn_opt2_step): powers of t, nothing carried
-        var rectified = amp_radam_scalars(cfg.f1, cfg.f2, t, lr)
+        var rectified = torch_radam_scalars(cfg.f1, cfg.f2, t, lr)
         f5 = rectified[0]
         f6 = rectified[1]
     elif kind != OPTIM_ADADELTA:  # (Adadelta has no step scalar)
@@ -5291,8 +5289,7 @@ def _live_seq_range(slot: _SlotPtr, gs: _SlotPtr, gi: Int):
             st.pw2 = gs[].sc[1]
             st.mu_prod = gs[].sc[2]
             k0 = t0 + 1
-        for k in range(k0, t):  # driver-loop: over steps the carried scalars missed (none in a run of steps)
-            _ = opt_scalars(cfg, st, k, lr)
+        opt_scalars_reach(cfg, st, k0, t)  # (NAdam's mu product over steps the carried words missed)
         var sc = opt_scalars(cfg, st, t, lr)
         f5 = sc[0]
         f6 = sc[1]

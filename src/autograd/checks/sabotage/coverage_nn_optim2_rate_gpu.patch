@@ -1,10 +1,8 @@
 diff --git a/autograd/nn_optim.mojo b/autograd/nn_optim.mojo
 --- a/autograd/nn_optim.mojo
 +++ b/autograd/nn_optim.mojo
-@@ -666,11 +666,13 @@
-     return amp_radam_scalars(b1, b2, t, lr)
-
-
+@@ -680,9 +680,11 @@
+ # ---------------------------------------------------------------- lane p090n-optim: radam, adadelta, the training words
 -def nn_opt2_step[E: Exec, NEG: Bool = False](mut ex: E, cfg: OptConfig, t: Int, lr: Float32, P: FP, Gr: FP, s1: FP, s2: FP, n: Int) raises:
 +def nn_opt2_step[E: Exec, NEG: Bool = False](mut ex: E, cfg: OptConfig, t: Int, var lr: Float32, P: FP, Gr: FP, s1: FP, s2: FP, n: Int) raises:
      """One RAdam or Adadelta step of a Sequential fit: ONE launch over the flat parameter vector

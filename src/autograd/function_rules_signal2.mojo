@@ -27,7 +27,7 @@ THE RULES (^T: the adjoint; R: read backwards)
   upfirdn, resample_poly   y_m = sum h[m down - j up] x_j: upfirdn of G by h backwards with up and down exchanged, read from the
                            place of j = 0; d h_k = sum G[m] x[(m down - k) / up]
   convolve2d, correlate2d  G correlated (convolved) with in2, then the edges' adjoint on each axis; d in2 = the extended in1
-                           correlated with G
+                           correlated with G; d fillvalue = the first of these summed past the edges
   sepfir2d                 the columns' filter read backwards, then the rows', each with its mirrored edges; d hrow, d hcol
   resample                 irfft^T, the unpaired frequency's weight, the window, rfft^T (complex values: the two-sided forms)
   detrend                  x less its projection on the lines: symmetric, its own adjoint
@@ -203,7 +203,7 @@ def fn_signal2_words(name: String) -> String:
     if rule == _UPFIRDN:
         return String(". Its rule serves h and x")
     if rule == _PLANE:
-        return String(". Its rule serves in1 and in2")
+        return String(". Its rule serves in1, in2 and fillvalue, all real")
     if rule == _SEPARABLE:
         return String(". Its rule serves input, hrow and hcol")
     if rule == _CSD:
@@ -1027,12 +1027,23 @@ def _resample_poly(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return True
 
 
+def _framed(mut p: RuleProgram, x: Int, left: List[Int], right: List[Int], kind: Int) raises -> Int:
+    """The array x with `left` and `right` samples past its edges, axis by axis."""
+    var v = _extend(p, x, left[1], right[1], kind, Float32(0))
+    v = _extend(p, p.transpose(v), left[0], right[0], kind, Float32(0))
+    return p.transpose(v)
+
+
 def _plane(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """convolve2d, correlate2d: y[o] = sum_k in1(o + start - k) k2[k], in1 extended, k2 in2 (correlate2d: in2 backwards) and
-    `start` where the mode begins in the full answer."""
+    `start` where the mode begins in the full answer. A fill value c adds c at every place past the edges: the places are
+    `outside`, and d c is the extended array's gradient there, summed."""
     var i1 = call.array("in1")
     var i2 = call.array("in2")
-    if call.output != 0 or len(call.array_keys) != 2 or i1 < 0 or i2 < 0:
+    var filled = call.array("fillvalue")
+    if call.output != 0 or len(call.array_keys) != (2 if filled < 0 else 3) or i1 < 0 or i2 < 0:
+        return False
+    if filled >= 0 and call.in_shapes[filled].count() != 1:
         return False
     if call.in_shapes[i1].ndim != 2 or call.in_shapes[i2].ndim != 2:
         return False
@@ -1044,10 +1055,10 @@ def _plane(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var word = call.text("boundary", String("fill"))
     var kind = _WRAP if word == "wrap" or word == "circular" else (
         _SYMMETRIC if word == "symm" or word == "symmetric" else _ZERO)
-    var fill = Float32(call.real("fillvalue", 0.0))
+    var past = filled >= 0 and kind == _ZERO  # a fill value stands past the edges
     if mode == "valid":  # nothing past an edge is read, whichever input is the larger
         kind = _ZERO
-        fill = Float32(0)
+        past = False
     var left = List[Int]()
     var right = List[Int]()
     for d in range(2):  # small-loop(the two axes)
@@ -1058,23 +1069,35 @@ def _plane(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             start = min(s1[d], s2[d]) - 1
         left.append(s2[d] - 1 - start)
         right.append(so[d] + start - s1[d])
+    var to_fill = past and r.wants(filled)
     var first = r.keep_input(i1) if r.wants(i2) else -1
-    var other = r.keep_input(i2) if r.wants(i1) else -1
+    var other = r.keep_input(i2) if r.wants(i1) or to_fill else -1
+    var given = r.keep_input(filled) if past and r.wants(i2) else -1
     var g = r.gradient()
     var both = rule_mark(String("in1"), 0) + ", " + rule_mark(String("in2"), 1)
-    if r.wants(i1):
+    var outside = -1
+    if past and (to_fill or r.wants(i2)):  # 1 past the edges, 0 on the array
+        var ones = r.backward.full(s1, Float32(1))
+        var inside = _framed(r.backward, ones, left, right, _ZERO)
+        outside = r.backward.sub(r.backward.number(inside, Float32(1)), inside)
+    if filled >= 0 and not past:  # (the answer does not read it)
+        r.give_zero(filled)
+    if r.wants(i1) or to_fill:
         other = r.backward.values(other, call.in_ids[i2])
         var v = r.backward.call(String("signal.convolve2d") if correlation else String("signal.correlate2d"), [g, other],
                                 both + ", \"mode\": \"full\"", [so[0] + s2[0] - 1, so[1] + s2[1] - 1])
+        if to_fill:
+            r.give(filled, r.backward.mul(v, outside))
         v = _unextend(r.backward, v, s1[1], left[1], kind)
         v = _unextend(r.backward, r.backward.transpose(v), s1[0], left[0], kind)
         v = r.backward.transpose(v)
         r.give(i1, v)
     if r.wants(i2):
         first = r.backward.values(first, call.in_ids[i1])
-        var x = _extend(r.backward, first, left[1], right[1], kind, fill)
-        x = _extend(r.backward, r.backward.transpose(x), left[0], right[0], kind, fill)
-        x = r.backward.transpose(x)
+        var x = _framed(r.backward, first, left, right, kind)
+        if past:
+            var c = r.backward.reshape(r.backward.values(given, call.in_ids[filled]), [1, 1])
+            x = r.backward.add(x, r.backward.mul(outside, c))
         var d2 = r.backward.call(String("signal.correlate2d"), [x, g], both + ", \"mode\": \"valid\"", s2)
         if not correlation:
             d2 = r.backward.flip(d2, [0, 1])

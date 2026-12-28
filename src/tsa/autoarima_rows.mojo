@@ -33,6 +33,8 @@ from arima.arima_ops_device import arima_ops_device_v1
 from tsa.tsa_ops_host import tsa_hw_ops_host_v1
 from tsa.tsa_ops_device import tsa_hw_ops_device_v1
 from tsa.autoarima_member import autoarima_member_v2, AUTOARIMA_KIND
+from autograd.seam_nnrt_entries import nnrt_entry_xseq_glue
+from core.xseq_entry_table import XS_OP_COUNT
 
 
 def _arima_flags(entry: EntryRef) raises -> Int:
@@ -63,6 +65,9 @@ def autoarima_plan(family: Int) raises -> MemberPlan:
         route.flags = _arima_flags(ops)
         route.second = EntryRef(tsa_hw_ops_device_v1, entry_ref_word(m, v, TSA_OPERATION_COUNT))
     route.has_second = True
+    # the x_sequence glue entry of the column: the prediction intervals (XS_ARIMA_INTERVAL)
+    route.third = EntryRef(nnrt_entry_xseq_glue(), entry_ref_word(m, v, XS_OP_COUNT))
+    route.has_third = True
     plan.member = MemberRef(EntryRef(autoarima_member_v2, 0), 0)
     plan.route = route
     return plan^

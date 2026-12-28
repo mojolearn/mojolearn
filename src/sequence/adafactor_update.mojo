@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Adafactor updates over one vector or matrix on the active executor."""
-from std.math import sqrt
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul, identical_pow64
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul
+from core.d64_words import dw
 from sequence.adafactor import AF_NORM_BLOCK
 from sequence.exec_trait import Exec
+from sequence.opt_torch_scalars64 import torch_adafactor_scalars
 from sequence.ops import (
     Args, FP, OP_AF_ALPHA, OP_AF_APPLY, OP_AF_BLK_SUMSQ, OP_AF_COL, OP_AF_DENOM, OP_AF_RMEAN,
     OP_AF_ROW, OP_AF_UPDATE_MAT, OP_AF_VEC, OP_CHUNK_SUMSQ, OP_SCALE,
@@ -87,8 +88,10 @@ def adafactor_update[E: Exec](
     U: FP, sc: FP, parts: FP, maximize: Bool = False,
 ) raises:
     var n = R * C if C > 0 else R
-    var w = Float32(identical_pow64(Float64(t), beta2_decay))
-    var rho = Float32(min(lr, Float64(1.0) / sqrt(Float64(t))))
+    # the host's scalars of step t, the GradScaler thread's own function (autograd/amp_ops.mojo op_amp_prepare64)
+    var scalars = torch_adafactor_scalars(dw(lr), dw(beta2_decay), t)
+    var w = scalars[0]
+    var rho = scalars[1]
     var eps1 = Float32(epsilon1)
     var eps1sq = ftz(identical_mul(eps1, eps1))
     var wd = Float32(decay)

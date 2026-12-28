@@ -1,7 +1,7 @@
 --- a/hierarchy/hierarchy_member.mojo
 +++ b/hierarchy/hierarchy_member.mojo
-@@ -982,5 +982,5 @@
-         slot[].notices = said^
+@@ -1006,5 +1006,5 @@
+         swap(slot[].notices, ask.notices)
          return
 -    if slot[].grouping != _BIRCH_NONE and not (slot[].grouping == _BIRCH_COUNT and (k < slot[].clusters or k == 1)):
 +    if slot[].grouping > _BIRCH_COUNT:  # SABOTAGE w735-birch-ungrouped: an int n_clusters groups nothing

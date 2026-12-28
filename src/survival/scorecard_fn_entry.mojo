@@ -36,7 +36,8 @@ orientation; a Python list of texts is a TEXT field (W1C-CORE decision (a)); a P
 lengths (woe_binning's splits, categories, category_bins; CSI's edges) is their concatenation, feature by feature, the
 lengths in the field Python gives them by (n_bins - 1 for CSI's edges) or in a C field beside it (n_splits,
 n_categories). The rank of an input whose rank changes Python's answer arrives by the array's `rank_pack` (F9 SN7's
-`rank_slot`); None of a parameter is its absent-value flag (`none_flag_word`, audit-p3-f3b SN5), never a value of it.
+`rank_slot`); None of a parameter is its absent-value flag (`none_flag_word`, audit-p3-f3b SN5), never a value of it (woe_binning's:
+a value the parameter's own range refuses from a caller, so its flags' ints carry its options).
 
 THE BINNING THROUGH C. Python's woe_binning returns a dict whose private keys (_table_int, _table_float, _kinds,
 _special, _categories, _category_bins, _n_special, _cstride) carry the fit to woe_transform, select_features_by_iv,
@@ -69,6 +70,8 @@ from core.device_lent import LentAnswers, LentSlots
 from core.device_write import on_device
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MemberLabels, member_labels_encode
+from core.class_weight_plan import class_weight_absent_values
+from core.hostptr import read_f32
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_BOOL,
 )
@@ -97,6 +100,13 @@ from x_prep.scorecard import (
 )
 # lane wiring-rows (parity-main G08 W2 edge): LogitInferenceResults.conf_int at another level, the fit's own body
 from x_prep.scorecard import ScF, sc_logit_conf_int, sc_ndtri
+# woe_binning's options (user_splits, user_splits_fixed, class_weight, outlier_detector, split_digits, cat_unknown)
+from x_prep.common import canon, key
+from x_prep.scorecard import (
+    ScU, SC_MORE, SC_PREBIN_CART, SC_OUTLIER_NONE, SC_OUTLIER_HDI, SC_OUTLIER_ZSCORE, SC_STATUS_FIXED_LOST, SCF_UNSEEN,
+    SCF_UNSEEN_GIVEN, SCX_A, SCX_B, SCX_FIXED, SCX_HEAD, SCX_K, SCX_OUTLIER, SCX_PREBINS, SCX_SCALE, SCX_USERS, SCX_W0, SCX_W1,
+    SCX_WEIGHTED, sc_heap_sort_u64, sc_key_value,
+)
 
 comptime SC_FN_ABI = "mojolearn.preprocessing.scorecard.functions.v1"
 comptime SC_FN_WOE_BINNING = 0
@@ -309,22 +319,25 @@ def _bin_read_feature(j: Int, at: Int):
 # ---- woe_binning
 #
 # a  1 X (f32 n x d), 2 y (labels, dtype in ints 4), 3 special_codes (f32 s; 0: None), 4 dtype's text (lent, the
-#    per-feature list's items joined by "\x1f")
+#    per-feature list's items joined by "\x1f"), 5 user_splits (f32 u x uw, NaN behind a short group; 0: None),
+#    6 user_splits_fixed (u bytes; 0: None), 7 / 8 class_weight's dict (its keys and weights, or its weights and its text
+#    keys joined by "\x1f"), 9 / 10 outlier_params' values and keys
 # ints 0 n, 1 d, 2 ny, 3 s, 4 y dtype, 5 dtype code (0 'numerical' / None, 1 'categorical'), 6 prebinning method,
 #    7 max_n_prebins, 8 min_n_bins, 9 max_n_bins, 10 min_bin_n_nonevent, 11 max_bin_n_nonevent, 12 min_bin_n_event,
 #    13 max_bin_n_event, 14 monotonic_trend code, 15 max_pvalue_policy code, 16 dtype's text bytes, 17 dtype's item
-#    count (0 for one str: SHARED NEED S-TEXTCOUNT), 18 .. 26 the absent-value flags of min_n_bins, max_n_bins, the
-#    four count bounds, min_bin_size, max_bin_size, cat_cutoff (nonzero: given), 27 dtype was a text that is no type
-#    word (the union's text form)
-# floats 0 min_prebin_size, 1 min_bin_size, 2 max_bin_size, 3 min_event_rate_diff, 4 cat_cutoff, 5 gamma, 6 time_limit,
-#    7 max_pvalue (0: None)
+#    count (0 for one str: SHARED NEED S-TEXTCOUNT), 18 class_weight's form (0 None, 1 'balanced', 2 a dict), 19 its
+#    dict's numbers, 20 its text keys' bytes, 21 u, 22 uw, 23 outlier_detector (SC_OUTLIER_*), 24 outlier_params' count,
+#    25 its keys' bytes, 26 split_digits (-1: None), 27 dtype was a text that is no type word (the union's text form)
+# floats 0 min_prebin_size, 1 min_bin_size, 2 max_bin_size, 3 min_event_rate_diff, 4 cat_cutoff, 5 cat_unknown (NaN:
+#    None), 6 time_limit, 7 max_pvalue (0: None)
+# None of min_n_bins, max_n_bins, the four count bounds, min_bin_size, max_bin_size and cat_cutoff is 0, a value the schema's
+#    own range refuses from a caller (for the two minimum counts 0 and None ask the same thing)
 # RESULT (minted): n_features, max_n_bins (int64); dtype, status, monotonic_trend (TEXT [d]); n_bins, n_prebins,
 #    n_valid, n_splits, n_categories (int32 [d]); total_iv, total_js (float32 [d]); count, event, non_event (int32
 #    (d, max_n_bins + 3)), event_rate, woe, iv, js (float32 (d, max_n_bins + 3)); splits (float32, the features'
 #    lists concatenated, lengths n_splits), categories (float32) and category_bins (int32) (concatenated, lengths
 #    n_categories); _binning (float64 (w, d), module note)
 
-comptime _WB_GIVEN = 18
 #: woe_binning's X dtype word (lane w911; core/device_write.mojo `on_device`: X lies in device memory and the table
 #: reads it there): the last int of the request, which every function of the table now has (SC_FN_INTS 29; lane w930:
 #: one length a table, as the schema generator holds every entry to; the other functions leave it 0)
@@ -381,10 +394,221 @@ def _trend_name(code: Int) -> String:
     return "none"
 
 
+@always_inline
+def _bits(x: Float64) -> Int32:
+    return bitcast[DType.int32](Float32(x))
+
+
+def _put_word64(mut words: List[Int32], at: Int, x: Float64):
+    """A binary64 option as its two int32 words, the low one first."""
+    var w = bitcast[DType.uint64](x)
+    words[at] = bitcast[DType.int32](UInt32(w & UInt64(0xFFFFFFFF)))
+    words[at + 1] = bitcast[DType.int32](UInt32(w >> UInt64(32)))
+
+
+def _class_weights(a: _IP, q: _IP, labels: MemberLabels) raises -> List[Float64]:
+    """The weights of the two classes a class_weight dict gives (the non-event's, the event's), 1 where it names none;
+    scikit-learn's refusal when a class has none and a key names no class. A text key names no class of a numeric target."""
+    var lent = fn_numbers(a[unsafe_offset=7], q[unsafe_offset=19])
+    var texts = q[unsafe_offset=20] > 0
+    var size = len(lent) if texts else len(lent) // 2
+    var found: List[Float64] = [1.0, 1.0]
+    var bare = List[Float64]()
+    for c in range(2):  # small-loop(the two classes)
+        var value = _label_value(labels, c)
+        var named = False
+        if not texts:
+            for k in range(size):  # small-loop(the dict's keys)
+                if lent[k] == value:
+                    found[c] = lent[size + k]
+                    named = True
+                    break
+        if not named:
+            bare.append(value)
+    if len(bare) > 0 and 2 - len(bare) != size:
+        raise Error("ValueError: " + class_weight_absent_values(bare))
+    for c in range(2):  # small-loop(the two classes)
+        if not (found[c] >= 0.0 and found[c] <= 3.4028234663852886e38):
+            raise Error("ValueError: woe_binning: class_weight must hold finite, non-negative weights")
+    return found^
+
+
+def _outlier_words(a: _IP, q: _IP, which: Int, mut words: List[Int32], at: Int) raises:
+    """outlier_detector and outlier_params as option words: 'range' takes interval_length (0.5), k (1.5) and method ('ETI', the
+    interval with equal tails, or 'HDI', the shortest one), 'zscore' takes threshold (3.5). A key the detector does not have,
+    or another word, is refused."""
+    var keys_at = a[unsafe_offset=10]
+    var keys_length = q[unsafe_offset=25]
+    var values_at = a[unsafe_offset=9]
+    var count = q[unsafe_offset=24] if values_at != 0 else 0
+    words[at + SCX_OUTLIER] = Int32(which)
+    var known = 0
+    var found = False
+    if which == SC_OUTLIER_ZSCORE:
+        var threshold = _dict_value(keys_at, keys_length, values_at, count, "threshold", found)
+        if found:
+            known += 1
+            if not (threshold >= 0.0):
+                raise Error("ValueError: woe_binning: outlier_params: threshold must be >= 0")
+        else:
+            threshold = 3.5
+        _put_word64(words, at + SCX_A, threshold)
+        _put_word64(words, at + SCX_B, 0.6745)
+        if known != count:
+            raise Error("ValueError: woe_binning: outlier_params of 'zscore' takes threshold")
+        return
+    var length = _dict_value(keys_at, keys_length, values_at, count, "interval_length", found)
+    if found:
+        known += 1
+        if not (length >= 0.0 and length <= 1.0):
+            raise Error("ValueError: woe_binning: outlier_params: interval_length must be in [0, 1]")
+    else:
+        length = 0.5
+    var factor = _dict_value(keys_at, keys_length, values_at, count, "k", found)
+    if found:
+        known += 1
+        if not (factor >= 0.0 and factor <= 1.0e300):
+            raise Error("ValueError: woe_binning: outlier_params: k must be a finite number >= 0")
+    else:
+        factor = 1.5
+    var word = _dict_word(keys_at, keys_length, "method")
+    var shortest = word == "HDI"
+    if shortest or word == "ETI":
+        known += 1
+    if known != count:
+        raise Error("ValueError: woe_binning: outlier_params of 'range' takes interval_length, k and method ('ETI' or 'HDI')")
+    if shortest:
+        words[at + SCX_OUTLIER] = Int32(SC_OUTLIER_HDI)
+        _put_word64(words, at + SCX_A, length)
+    else:
+        # the interval's two equal tails: the percentiles 100 (1 -+ interval_length) / 2
+        _put_word64(words, at + SCX_A, (100.0 * (1.0 - length) / 2.0) / 100.0)
+        _put_word64(words, at + SCX_B, (100.0 * (1.0 + length) / 2.0) / 100.0)
+    _put_word64(words, at + SCX_K, factor)
+
+
+def _user_words(a: _IP, q: _IP, categorical: Bool, mut words: List[Int32], at: Int) raises -> Int:
+    """user_splits and user_splits_fixed as option words (x_prep/scorecard.mojo SCX_USERS on); answers the prebins they make.
+    Numerical: the split points, ascending. Categorical: one group of categories a row, NaN behind a short one."""
+    var u = q[unsafe_offset=21]
+    var uw = q[unsafe_offset=22]
+    if not categorical and uw != 1:
+        raise Error("ValueError: woe_binning: user_splits of a numerical feature must be a flat list of split points")
+    var given = read_f32(a[unsafe_offset=5], u * uw)
+    # (key of the value, its row) in one word, sorted: the units look values up by key
+    var entries = List[UInt64](capacity=u * uw)
+    for i in range(u):  # small-loop(the caller's splits or groups)
+        var held = 0
+        for k in range(uw):  # small-loop(one group's categories)
+            var v = given[i * uw + k]
+            if v != v and categorical:
+                continue
+            if v - v != Float32(0):
+                raise Error("ValueError: woe_binning: user_splits must be finite")
+            entries.append((UInt64(key(canon(v))) << UInt64(32)) | UInt64(i))
+            held += 1
+        if held == 0:
+            raise Error("ValueError: woe_binning: user_splits: group " + String(i) + " holds no category")
+    var users = len(entries)
+    if users > 0:
+        sc_heap_sort_u64(rebind[ScU](entries.unsafe_ptr()), 0, users)
+    for i in range(1, users):  # small-loop(the caller's splits or categories)
+        if (entries[i] >> UInt64(32)) == (entries[i - 1] >> UInt64(32)):
+            raise Error("ValueError: User splits are not unique.")
+    var prebins = u if categorical else u + 1
+    if prebins > 256:
+        raise Error("ValueError: woe_binning: user_splits makes " + String(prebins) + " prebins; at most 256 are taken")
+    words[at + SCX_USERS] = Int32(users)
+    words[at + SCX_PREBINS] = Int32(prebins)
+    for i in range(users):  # small-loop(the entries' values)
+        words.append(bitcast[DType.int32](sc_key_value(UInt32(entries[i] >> UInt64(32)))))
+    for i in range(users):  # small-loop(the entries' groups)
+        words.append(Int32(Int(entries[i] & UInt64(0xFFFFFFFF))) if categorical else Int32(i))
+    var fixed = a[unsafe_offset=6]
+    for g in range(prebins):  # small-loop(the prebins: is the split after this one fixed?)
+        var on = False
+        if fixed != 0 and g < u:
+            var row = g if categorical else Int(entries[g] & UInt64(0xFFFFFFFF))
+            on = _U8P(unsafe_from_address=fixed)[unsafe_offset=row] != UInt8(0)
+        words.append(Int32(1 if on else 0))
+        if on:
+            words[at + SCX_FIXED] = Int32(1)
+    _ = len(entries)
+    return prebins
+
+
+def _binning_options(a: _IP, q: _IP, f: _FP, labels: MemberLabels, d: Int, has_cat: Int, method: Int,
+                     mut kinds: List[Int32]) raises -> Int:
+    """The option words of a fit that has some, appended to its kinds (x_prep/scorecard.mojo SCX_*); answers the prebins
+    user_splits makes, 0 without it. An option no feature here can use is refused, never passed over. Once per call."""
+    var numeric = 0
+    for j in range(d):  # small-loop(features: their kinds)
+        numeric += 1 if Int(kinds[j]) == SC_KIND_NUMERIC else 0
+    var users = a[unsafe_offset=5] != 0
+    if a[unsafe_offset=6] != 0 and not users:
+        raise Error("ValueError: user_splits must be provided.")
+    var unseen = f[unsafe_offset=5]
+    if unseen == unseen and has_cat == 0:
+        raise Error("ValueError: woe_binning: cat_unknown needs a categorical feature")
+    var digits = q[unsafe_offset=26]
+    if digits >= 0 and numeric == 0:
+        raise Error("ValueError: woe_binning: split_digits needs a numerical feature")
+    var which = q[unsafe_offset=23]
+    if a[unsafe_offset=9] != 0 and which == SC_OUTLIER_NONE:
+        raise Error("ValueError: woe_binning: outlier_params needs an outlier_detector")
+    if which != SC_OUTLIER_NONE and numeric == 0:
+        raise Error("ValueError: woe_binning: outlier_detector needs a numerical feature")
+    var form = q[unsafe_offset=18]
+    if form != 0 and (users or (method != SC_PREBIN_CART and has_cat == 0)):
+        raise Error("ValueError: woe_binning: class_weight weighs the 'cart' prebinning, which this call does not run")
+    if not users and digits < 0 and which == SC_OUTLIER_NONE and form == 0:
+        return 0
+    var at = d
+    for _ in range(SCX_HEAD):  # small-loop(the head words)
+        kinds.append(Int32(0))
+    if digits >= 0:
+        var scale = 1
+        for _ in range(digits):  # small-loop(at most 8 digits)
+            scale *= 10
+        kinds[at + SCX_SCALE] = Int32(scale)
+    if which != SC_OUTLIER_NONE:
+        _outlier_words(a, q, which, kinds, at)
+    if form == 1:
+        kinds[at + SCX_WEIGHTED] = Int32(2)
+    elif form == 2:
+        var weights = _class_weights(a, q, labels)
+        kinds[at + SCX_WEIGHTED] = Int32(1)
+        kinds[at + SCX_W0] = _bits(weights[0])
+        kinds[at + SCX_W1] = _bits(weights[1])
+    if not users:
+        return 0
+    if numeric != 0 and has_cat != 0:
+        raise Error("ValueError: woe_binning: user_splits are split points or groups of categories: the features must be of one "
+                    + "dtype")
+    return _user_words(a, q, has_cat != 0, kinds, at)
+
+
+def _unseen_words(given: Float64, d: Int, stride: Int, mut outf: List[Float32]):
+    """cat_unknown into each feature's table words, over the mean event rate the fit left there (None keeps it)."""
+    if given != given:
+        return
+    for j in range(d):  # small-loop(features)
+        outf[j * stride + SCF_UNSEEN_GIVEN] = Float32(1.0)
+        outf[j * stride + SCF_UNSEEN] = Float32(given)
+
+
+def _fixed_kept(outi: List[Int32], outf: List[Float32], kinds: List[Int32], d: Int, oi: Int, of_: Int) raises:
+    """The refusal of a fixed split beside a pure prebin: it cannot be kept, for a pure bin has no weight of evidence."""
+    for j in range(d):  # small-loop(features: their status)
+        if Int(outi[j * oi + SCO_STATUS]) == SC_STATUS_FIXED_LOST:
+            var named = String("Fixed user_splits")
+            if Int(kinds[j]) == SC_KIND_NUMERIC:
+                named += " [" + String(outf[j * of_ + SCF_HEAD]) + "]"
+            raise Error("ValueError: " + named + " are removed because produce pure prebins. Provide different splits to be fixed.")
+
+
 def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> Int:
     var fn_name = String("woe_binning")
-    if f[unsafe_offset=5] != 0.0:
-        raise Error("NotImplementedError: woe_binning: gamma (the IV regularization) must be 0")
     if not (f[unsafe_offset=6] > 0.0):
         raise Error("ValueError: woe_binning: time_limit must be positive")
     var n = q[unsafe_offset=0]
@@ -399,17 +623,21 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
     var m_max = q[unsafe_offset=7]
     if m_max < 2 or m_max > 256:
         raise Error("ValueError: woe_binning: max_n_prebins must be an integer in [2, 256]")
+    var made = _binning_options(a, q, f, labels, d, has_cat, method, kinds)
+    if made > 0:
+        m_max = max(made, 2)  # (the caller's prebins: max_n_prebins bounds the ones prebinning_method makes)
+    var method_word = method + (SC_MORE if len(kinds) > d else 0)
     var prebin_size = f[unsafe_offset=0]
     if not (prebin_size > 0.0 and prebin_size <= 0.5):
         raise Error("ValueError: woe_binning: min_prebin_size must be in (0, 0.5]")
     var min_prebin = max(Int(ceil(prebin_size * Float64(n))), 1)
     var min_nb = 0
-    if q[unsafe_offset=_WB_GIVEN] != 0:
+    if q[unsafe_offset=8] != 0:
         min_nb = q[unsafe_offset=8]
         if min_nb < 1:
             raise Error("ValueError: woe_binning: min_n_bins must be a positive integer or None")
     var max_nb = m_max
-    if q[unsafe_offset=_WB_GIVEN + 1] != 0:
+    if q[unsafe_offset=9] != 0:
         var v = q[unsafe_offset=9]
         if v < 1:
             raise Error("ValueError: woe_binning: max_n_bins must be a positive integer or None")
@@ -417,14 +645,14 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
             raise Error("ValueError: woe_binning: min_n_bins must be <= max_n_bins")
         max_nb = min(v, m_max)
     var min_bin = 0
-    var has_min_bin = q[unsafe_offset=_WB_GIVEN + 6] != 0
+    var has_min_bin = f[unsafe_offset=1] != 0.0
     if has_min_bin:
         var v = f[unsafe_offset=1]
         if not (v > 0.0 and v <= 0.5):
             raise Error("ValueError: woe_binning: min_bin_size must be in (0, 0.5] or None")
         min_bin = Int(ceil(v * Float64(n)))
     var max_bin = 0
-    if q[unsafe_offset=_WB_GIVEN + 7] != 0:
+    if f[unsafe_offset=2] != 0.0:
         var v = f[unsafe_offset=2]
         if not (v > 0.0 and v <= 1.0):
             raise Error("ValueError: woe_binning: max_bin_size must be in (0, 1] or None")
@@ -433,7 +661,7 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
             raise Error("ValueError: woe_binning: min_bin_size must be <= max_bin_size")
     var counts = List[Int](length=4, fill=0)
     for c in range(4):  # small-loop(the four count bounds)
-        if q[unsafe_offset=_WB_GIVEN + 2 + c] != 0:
+        if q[unsafe_offset=10 + c] != 0:
             var v = q[unsafe_offset=10 + c]
             if v < (0 if c % 2 == 0 else 1):
                 raise Error("ValueError: woe_binning: min_bin_n_* must be >= 0 and max_bin_n_* >= 1")
@@ -446,7 +674,7 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
     var no_special = List[Float32](length=1, fill=Float32(0.0))
     var special = a[unsafe_offset=3] if s > 0 else Int(no_special.unsafe_ptr())
     var cat_min = 0
-    if q[unsafe_offset=_WB_GIVEN + 8] != 0:
+    if f[unsafe_offset=4] != 0.0:
         var v = f[unsafe_offset=4]
         if not (v > 0.0 and v <= 1.0):
             raise Error("ValueError: woe_binning: cat_cutoff must be in (0, 1] or None")
@@ -464,7 +692,7 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
     var addresses: List[Int] = [x, Int(codes.unsafe_ptr()), Int(kinds.unsafe_ptr()), special,
                                 Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr()), Int(cv.unsafe_ptr()),
                                 Int(cb.unsafe_ptr())]
-    var ints: List[Int] = [n, d, s, method, m_max, min_prebin, min_bin, max_bin, min_nb, max_nb, trend, counts[2],
+    var ints: List[Int] = [n, d, s, method_word, m_max, min_prebin, min_bin, max_bin, min_nb, max_nb, trend, counts[2],
                            counts[0], cat_min, has_cat, counts[3], counts[1]]
     # max_pvalue (0: None): two bins are apart when |z| reaches the normal quantile of 1 - max_pvalue / 2 (at 1 every
     # pair does: no test)
@@ -474,6 +702,8 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
     slots.keep()
     _ = len(codes)
     _ = labels.count()
+    _fixed_kept(outi, outf, kinds, d, oi, of_)
+    _unseen_words(f[unsafe_offset=5], d, of_, outf)
     # PACK. The category stride kept (perf-audit-12): the widest CATEGORICAL feature's category count (the door's
     # rule: a numerical feature's NCAT word is never read). The ragged lists' offsets: model-sized prefix sums.
     var cstride = 0
@@ -774,6 +1004,35 @@ def _dict_value(keys_at: Int, keys_length: Int, values_at: Int, count: Int, key:
             index += 1
             start = i + 1
     return 0.0
+
+
+def _dict_word(keys_at: Int, keys_length: Int, key: String) -> String:
+    """The TEXT value of `key` in a DICT `_dict_value` reads: past the keys' bytes stand "\\x1e" and the values' texts, joined by
+    "\\x1f" and ended by a NUL (core/function_call.mojo); "" for a number or a key that is absent."""
+    var word = String("")
+    if keys_at == 0:
+        return word^
+    var bytes = _U8P(unsafe_from_address=keys_at)
+    if bytes[unsafe_offset=keys_length] != UInt8(0x1E):
+        return word^
+    var at = -1
+    var start = 0
+    var index = 0
+    for i in range(keys_length + 1):  # small-loop(the dict's key bytes)
+        if i == keys_length or bytes[unsafe_offset=i] == UInt8(0x1F):
+            if _item_is(bytes, start, i, key):
+                at = index
+            index += 1
+            start = i + 1
+    var i = keys_length + 1
+    var item = 0
+    while bytes[unsafe_offset=i] != UInt8(0):  # small-loop(the dict's value texts)
+        if bytes[unsafe_offset=i] == UInt8(0x1F):
+            item += 1
+        elif item == at:
+            word += chr(Int(bytes[unsafe_offset=i]))
+        i += 1
+    return word^
 
 
 def _points(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:

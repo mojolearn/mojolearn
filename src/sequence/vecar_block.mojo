@@ -129,16 +129,19 @@ def var_chol_block_kernel(G: FP, Bm: FP, status: FP, m_in: Int32, K_in: Int32):
         st(status, 0, Float32(0.0))
 
 
-def var_forecast_block_kernel(Y: FP, P: FP, OUT: FP, K_in: Int32, p_in: Int32, kt_in: Int32, h_in: Int32):
+def var_forecast_block_kernel(Y: FP, P: FP, OUT: FP, XF: FP, K_in: Int32, p_in: Int32, kt_in: Int32, h_in: Int32,
+                              kx_in: Int32):
     """`op_var_forecast` on one threadgroup: OUT [h, K] from the last p rows
-    Y [p, K] under params P [m, K]. Threadgroup memory holds Y's rows then
-    each step's output, (p + h) * K <= VAR_SMEM words."""
+    Y [p, K] under params P [m, K], with the exogenous regressors' future
+    values XF [h, kx] (kx = 0: not read). Threadgroup memory holds Y's rows
+    then each step's output, (p + h) * K <= VAR_SMEM words."""
     var tid = Int(thread_idx.x)
     var nt = Int(block_dim.x)
     var K = Int(K_in)
     var p = Int(p_in)
     var kt = Int(kt_in)
     var h = Int(h_in)
+    var kx = Int(kx_in)
     var sh = stack_allocation[VAR_SMEM, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     var q = tid
     while q < p * K:
@@ -151,10 +154,12 @@ def var_forecast_block_kernel(Y: FP, P: FP, OUT: FP, K_in: Int32, p_in: Int32, k
             var acc = Float32(0.0)
             if kt == 1:
                 acc = ld(P, j)
+            for e in range(kx):
+                acc = fma3(ld(P, (kt + e) * K + j), ld(XF, s * kx + e), acc)
             for lag in range(1, p + 1):
                 var row = (p + s - lag) * K
                 for v in range(K):
-                    acc = fma3(ld(P, (kt + (lag - 1) * K + v) * K + j), ftz(sh[unsafe_offset=row + v]), acc)
+                    acc = fma3(ld(P, (kt + kx + (lag - 1) * K + v) * K + j), ftz(sh[unsafe_offset=row + v]), acc)
             sh[unsafe_offset=(p + s) * K + j] = ftz(acc)
             st(OUT, s * K + j, acc)
             j += nt

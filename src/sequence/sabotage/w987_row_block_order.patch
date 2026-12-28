@@ -1,0 +1,22 @@
+diff --git a/sequence/mlp_lbfgs.mojo b/sequence/mlp_lbfgs.mojo
+--- a/sequence/mlp_lbfgs.mojo
++++ b/sequence/mlp_lbfgs.mojo
+@@ -335,7 +335,8 @@
+         c.p1 = self.P
+         _launch[OP_COPY](ex, step, c, net.n_params())
+-        for b in range(self.blocks):  # driver-loop: over row blocks
++        for turn in range(self.blocks):  # driver-loop: SABOTAGE w987-row-block-order: the row blocks are added from the last to the first, every form, both columns
++            var b = self.blocks - 1 - turn
+             var off = b * self.block
+             var B = min(self.block, self.rows - off)
+             # the L2 terms are the first block's, over B rows here and over B / rows of them in the sums below; a
+             # weighted gradient takes its own over the weights' sum, after the last block
+@@ -369,7 +370,7 @@
+                 var a = Args()
+                 a.p0 = gradient
+                 a.p1 = self.part
+-                a.i0 = 1 if b == 0 else 0
++                a.i0 = 1 if turn == 0 else 0
+                 a.i1 = B
+                 a.i2 = self.rows
+                 a.f0 = ftz(identical_div(Float32(B), Float32(self.rows)))

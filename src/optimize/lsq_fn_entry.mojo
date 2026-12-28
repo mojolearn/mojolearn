@@ -447,13 +447,14 @@ def _finite32(address: Int, count: Int, there: Bool) raises -> Bool:
 
 def _data(address: Int, count: Int, there: Bool, looks: Bool) raises -> List[Float32]:
     """curve_fit's xdata or ydata as a list the solve owns: `_taken`; of words on the device the same brought home where
-    the host looks into them (`looks`), else a stand-in of the length the program's binding asks for (xdata), which is
-    never uploaded: the device's own words stand in the plan there (optimize/lsq_device.mojo `lsq_device_open`)."""
+    the host looks into them (`looks`), else NO word: the device's own words stand behind the plan's
+    (usermodel/lower.mojo `um_bind_first_input`'s `behind`; optimize/lsq_device.mojo `lsq_device_open`). Lane w996:
+    was a list of `count` zeros, which the binding copied into the plan and nothing read."""
     if not there:
         return _taken(address, count)
     if looks:
         return lent_home(address, count)
-    return List[Float32](length=count, fill=Float32(0))
+    return List[Float32]()
 
 
 def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
@@ -492,7 +493,7 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
             raise Error("ValueError: The input contains nan values")
         holes = _holes(data, ydata, used, where)
         _fill_holes(data, ydata, holes)
-    var plan = um_bind_first_input(whole, data, where + ": xdata")
+    var plan = um_bind_first_input(whole, data, where + ": xdata", x_count if x_there else 0)
     var n = um_plan_header(plan, UH_D)
     if um_plan_header(plan, UH_OUTN) != m:
         raise Error("ValueError: " + where + ": the program of f answers " + String(um_plan_header(plan, UH_OUTN))

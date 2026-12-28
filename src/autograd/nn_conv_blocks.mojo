@@ -18,8 +18,9 @@ so the shared tables hold one line per entry point:
   64    replication_pad       left, right, top, bottom, dims                  nn_pad replicate
   65    upsample              out height, out width / length (0: from the     nn_upsample
                               scale), mode (0 nearest, 1 linear, 2 bilinear),
-                              align_corners; f scale_factor (0: size); 1-D or
-                              2-D from the input's rank
+                              align_corners, 1: the rank read at the build;
+                              f scale_factor (0: size); 1-D or 2-D from the
+                              input's rank (3-D too when word 4 is 1)
   66    pixel_shuffle         factor, 0 shuffle / 1 unshuffle                 nn_pixel_shuffle
 
 Only the transposed convolutions have parameters: weight (in_channels, out_channels // groups, kernel
@@ -38,6 +39,8 @@ from autograd.nn_conv import (
     nn_adaptive_max_pool1d, nn_global_max_pool, nn_pad, nn_upsample, nn_pixel_shuffle, up_scale,
     NNC_PAD_REFLECT, NNC_PAD_REPLICATE,
 )
+from autograd.nn_conv import nn_upsample3d  # lane w995: a scalar upsample met at the build on a volume
+from autograd.rankn_conv import _shape5
 
 comptime LAYER_CONV_TRANSPOSE1D = 56
 comptime LAYER_CONV_TRANSPOSE2D = 57
@@ -54,6 +57,11 @@ comptime NNC_FIRST = 56
 comptime NNC_LAST = 66
 
 comptime _ARGS = 6
+
+#: upsample's argument word 4 (lane w995): 1 when the call stated no rank (a number with 'nearest') and the model's
+#: input was not known when the layer was added (autograd/sequential_describe.mojo seq_add_spec writes it): the rank
+#: is then the built input's, a volume included. 0 for every call that stated its axes.
+comptime UPSAMPLE_RANK_LATE = 1
 
 
 def is_nn_conv(code: Int) -> Bool:
@@ -180,12 +188,29 @@ def nnc_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, name
         var mode = _x(xargs, i, 2)
         var align = _x(xargs, i, 3)
         var what = name + " (Upsample)"
+        if cur.ndim == 4 and _x(xargs, i, 4) == UPSAMPLE_RANK_LATE:
+            # lane w995 (plan B.1 S6 e): a number with 'nearest' added before the model's input was known, met at
+            # the build on a (channels, depth, height, width) sample. PyTorch's nn.Upsample takes its rank from its
+            # input (a scalar size or scale_factor is every spatial axis's): the three axes by the 3-D nearest
+            # kernel (nn_upsample3d, the one a call stating three axes records). Was refused below.
+            if mode != 0 or align != 0:
+                raise Error(what + ": a number given without a rank takes mode 'nearest'")
+            var sized3 = a1 > 0
+            if sized3 == (f > Float32(0)):
+                raise Error(what + ": give either size or scale_factor")
+            if not sized3 and not isfinite(f):
+                raise Error(what + ": scale_factor must be finite")
+            var vd: List[Int] = [cur.d[0], _up_out(cur.d[1], a1, f), _up_out(cur.d[2], a1, f),
+                                 _up_out(cur.d[3], a1, f)]
+            if vd[1] < 1 or vd[2] < 1 or vd[3] < 1:
+                raise Error(what + ": the output would be empty")
+            return _sh(vd, what)
         if cur.ndim != 2 and cur.ndim != 3:
-            # (lane w685: the record of a call that stated one or two axes, or none on an input not known when added;
-            # a volume takes upsample with a size or scale_factor triple, mode 'trilinear' or dims=3)
+            # (lane w685: the record of a call that stated one or two axes; a volume takes upsample with a number
+            # and 'nearest', a size or scale_factor triple, mode 'trilinear' or dims=3)
             raise Error(what + ": the input must be (channels, length) or (channels, height, width); for a "
-                + "(channels, depth, height, width) input give a size or scale_factor triple, mode='trilinear' or "
-                + "dims=3")
+                + "(channels, depth, height, width) input give a number with mode='nearest', a size or "
+                + "scale_factor triple, mode='trilinear' or dims=3")
         var dims = cur.ndim - 1
         if mode < 0 or mode > 2 or (align != 0 and align != 1) or (mode == 0 and align == 1):
             raise Error(what + ": mode must be nearest, linear or bilinear; align_corners only with (bi)linear")
@@ -290,6 +315,18 @@ def nnc_forward[E: Exec](
 ) raises -> Tensor:
     """Record layer i on the tape from h ((B,) + cur)."""
     var B = tape.rows(h) * tape.cols(h) // cur.count()
+    if code == LAYER_UPSAMPLE and cur.ndim == 4:
+        # lane w995: the late rank (nnc_shape admitted it: a number, 'nearest', three spatial axes), the 3-D layer's
+        # own launch (autograd/nn_layers3d.mojo LAYER_UPSAMPLE3D with mode 0: the same op, sizes and scales)
+        var size3 = _x(xargs, i, 1)
+        var sf3 = Float64(f) if size3 <= 0 else Float64(0)
+        var x5 = tape.view_nd(ex, h, _shape5(B, cur.d[0], cur.d[1], cur.d[2], cur.d[3]))
+        var OD3 = _up_out(cur.d[1], size3, f)
+        var OH3 = _up_out(cur.d[2], size3, f)
+        var OW3 = _up_out(cur.d[3], size3, f)
+        return nn_upsample3d(tape, ex, x5, OD3, OH3, OW3, up_scale(cur.d[1], OD3, sf3, False, True),
+                             up_scale(cur.d[2], OH3, sf3, False, True), up_scale(cur.d[3], OW3, sf3, False, True),
+                             False, False)
     var bd = List[Int]()
     bd.append(B)
     for k in range(cur.ndim):  # small-loop(the sample rank, at most 3 here): shape metadata

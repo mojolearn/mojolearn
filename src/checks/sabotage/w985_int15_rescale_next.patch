@@ -1,0 +1,12 @@
+diff --git a/checks/numerics_int15.mojo b/checks/numerics_int15.mojo
+--- a/checks/numerics_int15.mojo
++++ b/checks/numerics_int15.mojo
+@@ -176,7 +176,7 @@
+     conversion. `ea + eb` lies in `[-278, 230]`; above 127 the scale is the
+     infinity and below -126 it is `+0.0` (`pow2_f32`), so a sum of zero
+     under an infinite scale is a NaN, as it is in the simulation."""
+-    return ftz(identical_mul(i64_to_f32_pinned(acc), pow2_f32(e_sum)))
++    return ftz(identical_mul(i64_to_f32_pinned(acc), pow2_f32(e_sum + 1)))  # SABOTAGE w985-int15-rescale-next: the sum is rescaled by the next power of two, both columns
+ 
+ 
+ def dequant_int15_code(c: Int16, e: Int) -> Float32:

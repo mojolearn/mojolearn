@@ -1,0 +1,13 @@
+diff --git a/mixedmodels/lmm_general_words.mojo b/mixedmodels/lmm_general_words.mojo
+index 888df528a2..add17bd290 100644
+--- a/mixedmodels/lmm_general_words.mojo
++++ b/mixedmodels/lmm_general_words.mojo
+@@ -99,7 +99,7 @@ def lmg_finish_w(parts: WP, p: Int, n: Int, dof: Int, reml: Bool, free: WP, star
+         return
+     var f = parts[unsafe_offset=p * p + p + 1]
+     if reml:
+-        f = dadd(f, mmw_chol_logdet(work, 0, p))
++        f = dadd(f, D64_ZERO)  # SABOTAGE w988-lmm-general-reml: the determinant term left out
+     var d = dfrom_int(dof)
+     f = dadd(f, dmul(d, dadd(D64_ONE, dlog(ddiv(dmul(MMW_TWO_PI, rss), d)))))
+     for i in range(p):  # small-loop(the fixed effects' penalty)

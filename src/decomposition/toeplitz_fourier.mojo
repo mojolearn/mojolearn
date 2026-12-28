@@ -15,14 +15,14 @@ CARE: once per call. Host loops are over the first column and row being laid out
 circulant matrix; every scaling, product and reduction is the column's own (the kit, XD_NORM). No state."""
 from std.memory import unsafe_memcpy
 from core.device_lent import LentAnswers, answer_land, device_view, lent_words
-from core.fn_entry_kit import FN_F32
+from core.fn_entry_kit import FN_F32, fn_lent
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
 from decomposition.eig_general_cells import GE_EPS
 from decomposition.eig_general_run import GE_TPB, _dfp, _gid, _grid
 from decomposition.planar_kit import (
-    KitPair, MxF32Ptr, MxIntPtr, mx_address, mx_at, mx_end, mx_joined, mx_keep, mx_lend, mx_on, mx_pairs, mx_pairs_on,
-    mx_parts, mx_split, mx_split_there, mx_take,
+    KitPair, MxF32Ptr, MxIntPtr, mx_address, mx_at, mx_end, mx_joined, mx_joined_there, mx_keep, mx_lend, mx_on, mx_pairs,
+    mx_pairs_on, mx_parts, mx_split_there,
 )
 from decomposition.tri_wave_run import Planar, planar_on
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
@@ -150,14 +150,22 @@ def _first_words(p: Planar, count: Int, dst: Int, there: Bool) raises:
     unsafe_memcpy(dest=MxF32Ptr(unsafe_from_address=dst), src=mx_at(p.re), count=count)
 
 
-def ft_pairs[DEVICE: Bool](src: Int, rows: Int, cols: Int, axis: Int, n: Int, inverse: Bool) raises -> List[Float32]:
-    """fft (or ifft) of length n along `axis` of the complex64 rows x cols words at `src`, the lines padded with zeros:
-    (re, im) pairs, the axis n long (lane w797: the complex operands of both functions)."""
-    var words = List[Float32](length=2 * n * (cols if axis == 0 else rows), fill=Float32(0.0))
+def ft_pairs[DEVICE: Bool](src: Int, there: Bool, rows: Int, cols: Int, axis: Int, n: Int, inverse: Bool) raises -> Planar:
+    """fft (or ifft) of length n along `axis` of the complex64 rows x cols words at `src` (there: device memory), the lines
+    padded with zeros, the axis n long (lane w797: the complex operands of both functions): the (re, im) pairs as a real
+    matrix, one a row, left on the device of a GPU."""
     var program = FftProgram()
     program.op = FFT_OP_TRANSFORM
     program.in_addr = src
-    program.out_addr = Int(words.unsafe_ptr())
+    program.in_device = there
+    var lines = n * (cols if axis == 0 else rows)
+    var words = Planar(0, 0, False)
+    comptime if DEVICE:
+        words = planar_on(process_ctx[TD_CTX_SLOT](), lines, 2, False, False)
+    else:
+        words = Planar(lines, 2, False)
+    program.out_addr = words.at(0)
+    program.out_device = words.on_device()
     program.dims = [rows, cols]
     program.passes.append(FftPass(axis, n, n, inverse, False, Float32(Float64(1) / Float64(n)) if inverse else Float32(1.0),
                                   inverse))
@@ -165,45 +173,95 @@ def ft_pairs[DEVICE: Bool](src: Int, rows: Int, cols: Int, axis: Int, n: Int, in
     return words^
 
 
-def tf_pair_product[DEVICE: Bool](a: MxIntPtr, c: MxF32Ptr, c_len: Int, r: MxF32Ptr, r_len: Int, conj_r: Bool, x: Int,
-                                  cols: Int, dst: MxF32Ptr) raises:
-    """`tf_product` of complex64 operands: the start of ifft(fft(c, reversed r) fft(x)). conj_r: the row is r's conjugate
-    (SciPy's row of a T given by its column alone)."""
+def tf_pair_ring_kernel(c: F32Ptr, r: F32Ptr, ring: F32Ptr, c_len: Int64, p: Int64, conj_r: Int32):
+    """Number t of `tf_ring_kernel`'s ring of (re, im) pairs, the row's conjugated when conj_r says so."""
+    var t = _gid()
+    if t < Int(c_len):
+        ring.unsafe_store(2 * t, c.unsafe_load(2 * t))
+        ring.unsafe_store(2 * t + 1, c.unsafe_load(2 * t + 1))
+    elif t < Int(p):
+        var i = Int(p) - t
+        var im = r.unsafe_load(2 * i + 1)
+        ring.unsafe_store(2 * t, r.unsafe_load(2 * i))
+        ring.unsafe_store(2 * t + 1, -im if conj_r != Int32(0) else im)
+
+
+def _pair_ring_there(c: Int, c_len: Int, r: Int, r_len: Int, conj_r: Bool) raises -> Planar:
+    """The ring of complex64 c and r, both on the device, made there."""
+    var p = c_len + r_len - 1
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    var ring = planar_on(ctx, p, 2, False, False)
+    ctx.enqueue_function[tf_pair_ring_kernel](F32Ptr(unsafe_from_address=c), F32Ptr(unsafe_from_address=r),
+                                              _dfp(ring.there[0]), Int64(c_len), Int64(p), Int32(1 if conj_r else 0),
+                                              grid_dim=_grid(p), block_dim=GE_TPB)
+    ctx.synchronize()
+    return ring^
+
+
+def tf_pair_product[DEVICE: Bool](a: MxIntPtr, there: Bool, c: Int, c_len: Int, r: Int, r_len: Int, conj_r: Bool, x: Int,
+                                  cols: Int, dst: Int) raises:
+    """`tf_product` of complex64 operands (there: the three and dst are device memory): the start of ifft(fft(c, reversed r)
+    fft(x)). conj_r: the row is r's conjugate (SciPy's row of a T given by its column alone). On a GPU the spectra, their
+    product and its transform stay on the device."""
     var p = c_len + r_len - 1
     if p > FFT_MAX_N:
         raise Error("ValueError: mojolearn.linalg.matmul_toeplitz: the matrix has more than 2**30 diagonals")
-    var ring = List[Float32](length=2 * p, fill=Float32(0.0))
-    unsafe_memcpy(dest=mx_at(ring), src=c, count=2 * c_len)
-    for i in range(1, r_len):  # small-loop(the ring's words, one copy each)
-        var im = r.unsafe_load(2 * i + 1)
-        ring[2 * (p - i)] = r.unsafe_load(2 * i)
-        ring[2 * (p - i) + 1] = -im if conj_r else im
-    var cw = ft_pairs[DEVICE](Int(ring.unsafe_ptr()), p, 1, 0, p, False)
-    _ = len(ring)  # read through its address above
-    var xw = ft_pairs[DEVICE](x, r_len, cols, 0, p, False)
-    var fc = mx_split(a, cw, p, 1)
-    var fx = mx_split(a, xw, p, cols)
+    var cw = Planar(0, 0, False)
+    var made_there = False
+    comptime if DEVICE:
+        if there:
+            var whole = _pair_ring_there(c, c_len, r, r_len, conj_r)
+            cw = ft_pairs[DEVICE](whole.at(0), True, p, 1, 0, p, False)
+            _ = whole^  # read by the transform, which has waited
+            made_there = True
+    if not made_there:
+        var ring = List[Float32](capacity=2 * p)
+        ring.extend(fn_lent[DType.float32](c, 2 * c_len))
+        ring.resize(2 * p, Float32(0.0))
+        var row = fn_lent[DType.float32](r, 2 * r_len)
+        for i in range(1, r_len):  # small-loop(the ring's words, one copy each)
+            var im = row[2 * i + 1]
+            ring[2 * (p - i)] = row[2 * i]
+            ring[2 * (p - i) + 1] = -im if conj_r else im
+        cw = ft_pairs[DEVICE](Int(ring.unsafe_ptr()), False, p, 1, 0, p, False)
+        _ = len(ring)  # read through its address above
+    var xw = ft_pairs[DEVICE](x, there, r_len, cols, 0, p, False)
+    var fc = mx_parts(a, cw.at(0), p, 1, cw.on_device())
+    var fx = mx_parts(a, xw.at(0), p, cols, xw.on_device())
+    _ = len(cw.re)  # read through their addresses above
+    _ = len(xw.re)
     var made = Planar(0, 0, False)
     var kit = _kit(a)
     try:
-        var c_re = kit.borrow(Int(fc.re.unsafe_ptr()), p, 1)
-        var c_im = kit.borrow(Int(fc.im.unsafe_ptr()), p, 1)
-        var x_re = kit.borrow(Int(fx.re.unsafe_ptr()), p, cols)
-        var x_im = kit.borrow(Int(fx.im.unsafe_ptr()), p, cols)
+        var c_re = mx_on(kit, fc.at(0), p, 1, fc.on_device())
+        var c_im = mx_on(kit, fc.at(1), p, 1, fc.on_device())
+        var x_re = mx_on(kit, fx.at(0), p, cols, fx.on_device())
+        var x_im = mx_on(kit, fx.at(1), p, cols, fx.on_device())
         var rr = kit.ew(OP_MUL, x_re, c_re)
         var ii = kit.ew(OP_MUL, x_im, c_im)
         var ri = kit.ew(OP_MUL, x_re, c_im)
         var ir = kit.ew(OP_MUL, x_im, c_re)
-        made = mx_take(kit, KitPair(kit.ew(OP_SUB, rr, ii), kit.ew(OP_ADD, ir, ri)))
+        made = mx_keep(kit, KitPair(kit.ew(OP_SUB, rr, ii), kit.ew(OP_ADD, ir, ri)))
         _ = len(fc.re)  # lent to the kit above
         _ = len(fx.re)
     finally:
         kit.close()
-    var spectrum = mx_joined(a, made)
-    var whole = ft_pairs[DEVICE](Int(spectrum.unsafe_ptr()), p, cols, 0, p, True)
-    _ = len(spectrum)  # read through its address above
-    unsafe_memcpy(dest=dst, src=mx_at(whole), count=2 * c_len * cols)
-    _ = len(whole)  # read through its pointer above
+    var whole = _pairs_back[DEVICE](a, made, 0, p)
+    _first_words(whole, 2 * c_len * cols, dst, there)
+
+
+def _pairs_back[DEVICE: Bool](a: MxIntPtr, spectrum: Planar, axis: Int, n: Int) raises -> Planar:
+    """ifft of length n along `axis` of a complex spectrum whose axis is n long: `ft_pairs`' answer."""
+    comptime if DEVICE:
+        var pairs = mx_joined_there(a, spectrum)
+        var made = ft_pairs[DEVICE](Int(pairs.unsafe_ptr()), True, spectrum.rows, spectrum.cols, axis, n, True)
+        _ = pairs^  # read by the transform, which has waited
+        return made^
+    else:
+        var pairs = mx_joined(a, spectrum)
+        var made = ft_pairs[DEVICE](Int(pairs.unsafe_ptr()), False, spectrum.rows, spectrum.cols, axis, n, True)
+        _ = len(pairs)  # read through its address above
+        return made^
 
 
 def tf_product[DEVICE: Bool](a: MxIntPtr, c: Int, c_there: Bool, c_len: Int, r: Int, r_there: Bool, r_len: Int, x: Int,
@@ -223,11 +281,12 @@ def tf_product[DEVICE: Bool](a: MxIntPtr, c: Int, c_there: Bool, c_len: Int, r: 
             _ = whole^  # read by the transform, which has waited
             made_there = True
     if not made_there:
-        var ring = List[Float32](length=p, fill=Float32(0.0))
-        unsafe_memcpy(dest=mx_at(ring), src=MxF32Ptr(unsafe_from_address=c), count=c_len)
-        var row = MxF32Ptr(unsafe_from_address=r)
+        var ring = List[Float32](capacity=p)
+        ring.extend(fn_lent[DType.float32](c, c_len))
+        ring.resize(p, Float32(0.0))
+        var row = fn_lent[DType.float32](r, r_len)
         for i in range(1, r_len):  # small-loop(the ring's words, one copy each)
-            ring[p - i] = row.unsafe_load(i)
+            ring[p - i] = row[i]
         fc = ft_forward[DEVICE](a, Int(ring.unsafe_ptr()), False, p, 1, 0, p)
         _ = len(ring)  # read through its address above
     var fx = ft_forward[DEVICE](a, x, x_there, r_len, cols, 0, p)
@@ -285,7 +344,7 @@ def tf_circulant[DEVICE: Bool](a: MxIntPtr, c: Int, c_there: Bool, c_lines: Int,
     """The systems C_k x_k = b_k, k a pair (c_of[k], b_of[k]) of the c_lines x n words at `c` (first columns) and the
     b_lines x n words at `b` (c_there, b_there: device memory): the solutions, a row each, as a real matrix (`mx_end`). least:
     the least-squares answer of a singular system. pairs: c, b and the solutions are complex64 words, and the transforms the
-    complex ones, whose words pass the host. Of real words on a GPU the host reads c's largest magnitude, the largest and the
+    complex ones. On a GPU the host reads c's largest magnitude, the largest and the
     smallest of each spectrum (is the system singular) and two flags."""
     var half = n if pairs else n // 2 + 1
     var words = 2 * n if pairs else n  # float32 words of a line
@@ -301,11 +360,15 @@ def tf_circulant[DEVICE: Bool](a: MxIntPtr, c: Int, c_there: Bool, c_lines: Int,
         by = max(td_pow2_exponent(top[0]), -126)
         var scaled = kit.ew(OP_SCALE, given, scalar=Float64(tf_ldexp(Float32(1.0), by)))
         var fb = Planar(0, 0, False)
+        var scaled_at = mx_address(kit, scaled, rooms)
         if pairs:
-            fc = mx_split(a, ft_pairs[DEVICE](kit.addr(scaled), c_lines, n, 1, n, False), c_lines, n)
-            fb = mx_split(a, ft_pairs[DEVICE](b, b_lines, n, 1, n, False), b_lines, n)
+            var cw = ft_pairs[DEVICE](scaled_at, kit.resident, c_lines, n, 1, n, False)
+            var bw = ft_pairs[DEVICE](b, b_there, b_lines, n, 1, n, False)
+            fc = mx_parts(a, cw.at(0), c_lines, n, cw.on_device())
+            fb = mx_parts(a, bw.at(0), b_lines, n, bw.on_device())
+            _ = len(cw.re)  # read through their addresses above
+            _ = len(bw.re)
         else:
-            var scaled_at = mx_address(kit, scaled, rooms)
             fc = ft_forward[DEVICE](a, scaled_at, kit.resident, c_lines, n, 1, n)
             fb = ft_forward[DEVICE](a, b, b_there, b_lines, n, 1, n)
         var ck = mx_lend(kit, fc)
@@ -361,12 +424,7 @@ def tf_circulant[DEVICE: Bool](a: MxIntPtr, c: Int, c_there: Bool, c_lines: Int,
     _ = rooms^  # read by the transform of c, which has waited
     var x = Planar(0, 0, False)
     if pairs:
-        var spectrum = mx_joined(a, made)
-        var solved = ft_pairs[DEVICE](Int(spectrum.unsafe_ptr()), len(c_of), n, 1, n, True)
-        _ = len(spectrum)  # read through its address above
-        x.rows = len(c_of)
-        x.cols = words
-        swap(x.re, solved)
+        x = _pairs_back[DEVICE](a, made, 1, n)
     else:
         x = ft_inverse[DEVICE](a, made, 1, n)
     if by == 0 and x.on_device() == (a[unsafe_offset=LINALG_FN_CALL] != 0):

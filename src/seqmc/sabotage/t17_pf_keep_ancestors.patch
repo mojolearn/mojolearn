@@ -9,4 +9,4 @@ diff --git a/seqmc/pf.mojo b/seqmc/pf.mojo
 +        _ip(tab, PT_OUT_ANC)[unsafe_offset=(b * _ti(tab, PT_T) + t) * n + j] = Int32(j)  # SABOTAGE t17-pf-keep-ancestors: the particle's own index kept
          return
      if op == PF_OP_PROPAGATE:
-         var a_idx = Int(_ip(tab, PT_ANC)[unsafe_offset=u])
+         propagate_body(u, t, b, j, n, dx, dy, seed, log_n, mp, xc, xn, aw, leta, lw, slab, scr, y, tab)

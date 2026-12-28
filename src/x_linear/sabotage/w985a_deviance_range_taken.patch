@@ -1,0 +1,12 @@
+diff --git a/x_linear/deviance.mojo b/x_linear/deviance.mojo
+--- a/x_linear/deviance.mojo
++++ b/x_linear/deviance.mojo
+@@ -55,7 +55,7 @@
+ def deviance_floor(power: Float64) -> Int:
+     """The targets a family takes: 0 any (power <= 0), 1 nonnegative (0 < power < 2), 2 positive (power >= 2)."""
+     if power >= 2.0:
+-        return 2
++        return 0  # SABOTAGE w985a-deviance-range-taken: a target of 0 is scored under the Gamma deviance
+     return 1 if power > 0.0 else 0
+
+

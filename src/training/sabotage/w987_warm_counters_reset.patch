@@ -1,0 +1,11 @@
+diff --git a/training/mlp_member.mojo b/training/mlp_member.mojo
+--- a/training/mlp_member.mojo
++++ b/training/mlp_member.mojo
+@@ -802,6 +802,7 @@
+                 raise Error(_warm_text(estimator, "network shape", slot[].sizes, sizes))
+         if resumed_warm:
+             unsafe_memcpy(dest=progress.unsafe_ptr(), src=slot[].progress.unsafe_ptr(), count=MLP_PROGRESS_WORDS)
++            resumed[].epochs = 0  # SABOTAGE w987-warm-counters-reset: a warm fit keeps the weights and starts t_, the losses and the shuffled orders anew, both columns
+             resumed[].rate = w[unsafe_offset=4]
+             resumed[].updates = 0.0
+             shuffle_seed = Int(resumed[].seed)

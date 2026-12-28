@@ -27,6 +27,7 @@ from x_ann.neighbors_entry_table_ann import (
     ANN_TSNE_P_EXACT, ANN_TSNE_P_PATIENCE, ANN_TSNE_F_MIN_GRAD_NORM, ann_tsne_ran,
 )
 from x_ann.ivf_pq_device import refine_device_ptr
+from x_ann.refine_core import REFINE_INNER_PRODUCT
 from x_ann.knn_graph_device import knn_graph_device_ptr
 from x_ann.knn_graph_plan import knn_graph_plan
 from x_ann.ops_entry_device_fit import (
@@ -334,7 +335,8 @@ def ann_tsne_fit_device_run(a: List[Int], p: List[Int], f: List[Float64]) raises
 def ann_refine_device_run(a: List[Int], p: List[Int]) raises -> Int:
     """`x_ann_refine` (lane typed-core-L8 wave 5: the export's body, moved here; the export and ANN_OP_REFINE
     both call it): a dataset, queries, candidates (int32 m x k0, < 0 = padding), out_d, out_i; p n, d, m, k0,
-    k[, root[, status[, scope block]]] (root 1: the euclidean metric's square roots of the kept distances;
+    k[, root[, status[, scope block]]] (root 1: the euclidean metric's square roots of the kept distances; 2: the
+    largest inner products in place of the smallest distances;
     status: the host address of the int32 word that receives the dataset's and queries' finite status, 0 for
     none; scope block: the door's `resident()` scope block, bindings/function_scope_door.mojo `ScopeBlock`, 0 or
     absent: none). The caller's arrays themselves are uploaded from and downloaded to where they are (no list
@@ -352,7 +354,7 @@ def ann_refine_device_run(a: List[Int], p: List[Int]) raises -> Int:
     if n <= 0 or d <= 0 or m <= 0 or k0 <= 0 or k <= 0 or k > k0:
         raise Error("refine: need positive shapes and 1 <= k <= n_candidates")
     refine_device_ptr(f32_ptr(a[0]), n, d, f32_ptr(a[1]), m, i32_ptr(a[2]), k0, k, f32_ptr(a[3]), i32_ptr(a[4]),
-                      root, status, scope_block)
+                      root, status, scope_block, len(p) > 5 and p[5] == REFINE_INNER_PRODUCT)
     return m
 
 

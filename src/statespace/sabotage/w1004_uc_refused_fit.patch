@@ -1,0 +1,12 @@
+diff --git a/statespace/statespace_member.mojo b/statespace/statespace_member.mojo
+--- a/statespace/statespace_member.mojo
++++ b/statespace/statespace_member.mojo
+@@ -1536,6 +1536,8 @@
+     if (call[].flags & MEMBER_SEEDS_LENT) == 0:
+         raise Error("member ABI: UnobservedComponents fits the endog the core lends (MEMBER_SEEDS_LENT)")
+     var opts = _options(call)
++    # SABOTAGE w1004-uc-refused-fit (lane w1004): the state cleared before the fit's words are checked (both columns)
++    slot[].has_result = False
+     var job = ss_structural_job(slot, call[].y, _F64P(unsafe_from_address=opts[0]), opts[1])
+     # the series, which predict's filtered, smoothed and dynamic forms filter again: one copy per fit
+     var endog = walk_take_f32(call[].y, "UnobservedComponents", "endog", job.nf * job.nt)

@@ -1,0 +1,13 @@
+diff --git a/sequence/prophet.mojo b/sequence/prophet.mojo
+--- a/sequence/prophet.mojo
++++ b/sequence/prophet.mojo
+@@ -821,7 +821,8 @@
+                 tr = fma3(ld(th, 2 + j), sub(ti, c), tr)
+         low = ld(a.p11, i)
+         tr = prophet_grown(a.i6, tr, div(sub(ld(a.p10, i), low), scale))[0]
+-    var trend = fma3(tr, scale, low)
++    # SABOTAGE w989-prophet-floor-dropped (lane w989): the prediction without the floor (both columns)
++    var trend = mul(tr, scale)
+     var se = Float32(0.0)
+     for q in range(K):
+         se = fma3(ld(a.p3, i * K + q), ld(th, 3 + S + q), se)

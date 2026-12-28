@@ -4,15 +4,17 @@
 """THE FILL-REDUCING COLUMN ORDERINGS OF A SPARSE LU (lane w786, 2026-12-23), under SciPy's `permc_spec` words:
 
   NATURAL        the columns as they are
-  MMD_ATA        multiple minimum degree on the graph of A^T A (Liu 1985)
+  MMD_ATA        multiple minimum degree on the graph of A^T A
   MMD_AT_PLUS_A  the same on the graph of A^T + A
   COLAMD         column approximate minimum degree (Davis, Gilbert, Larimore and Ng 2004)
+
+A word runs the ordering it names. Without one (None) SciPy takes COLAMD; here the order is PERMC_AUTO's, below.
 
 ONE ELIMINATION GAME, `_eliminated`: a graph is held as CLIQUES of columns. For A^T A the cliques are the rows of A (the
 product is never formed), for A^T + A its edges. Eliminating a column joins its cliques into one without it. EXACT, the
 minimum-degree words: a column's score is the true number of columns it shares a clique with, and every column of the
-least score that no elimination of the round touched is eliminated before the scores are made again (Liu's multiple
-elimination). Not EXACT, COLAMD: the score is COLAMD's bound, the sum of its cliques' sizes outside the last pivot's
+least score that no elimination of the round touched is eliminated before the scores are made again (the "multiple" of the
+words). Not EXACT, COLAMD: the score is COLAMD's bound, the sum of its cliques' sizes outside the last pivot's
 clique, one pivot a round, a clique inside the pivot's absorbed; rows with more than max(16, 10 sqrt(N)) entries are left
 out and columns with more go last. Both: a column left with the pivot's clique alone is eliminated with it, columns with
 the same cliques are one from then on, a tie goes to the column put on its list last (at the start, the lowest one).
@@ -43,6 +45,17 @@ comptime PERMC_SYMMETRIC = 8  # beside a code: the columns answered in that orde
 comptime PERMC_MMD_ATA = 1
 comptime PERMC_MMD_AT_PLUS_A = 2
 comptime PERMC_COLAMD = 3
+#: no word of SciPy's: the ordering of a factorization that is solved with many times (decomposition/sparse_shift_run.mojo).
+#: COLAMD's graph and its dense rows and columns, the EXACT game, and a round takes every column up to twice the least
+#: score that no elimination of the round touched (a rule of this library: a tolerance on multiple elimination). A
+#: word that takes the least score alone peels a chain from its end, so a tridiagonal matrix of n rows has a tree of n
+#: levels and a solve n launches; here a round takes every second supernode and the tree has about log2 n
+comptime PERMC_SHALLOW = 4
+#: no word of SciPy's either: this library's own order where the caller names none (permc_spec=None). COLAMD's, unless its
+#: elimination tree is deep and the shallow order's costs less; the rule reads the two trees and is in
+#: decomposition/sparse_lu_plan.mojo `lu_plan`. A factorization by columns, whose runs of narrow levels are one launch
+#: each, takes COLAMD's (`column_order`)
+comptime PERMC_AUTO = 5
 
 comptime _ALIVE = 0
 comptime _GONE = 1
@@ -158,8 +171,9 @@ def _degrees(n: Int, columns: List[Int], g: _Cliques, c_start: List[Int], c_coun
     marks.scored = before + count
 
 
-def _eliminated[EXACT: Bool](n: Int, var g: _Cliques, var last: List[Int32]) raises -> List[Int32]:
-    """The order in which the game takes the columns, the columns of `last` (in no clique of g) at its end."""
+def _eliminated[EXACT: Bool](n: Int, var g: _Cliques, var last: List[Int32], spread: Int = 1) raises -> List[Int32]:
+    """The order in which the game takes the columns, the columns of `last` (in no clique of g) at its end. An EXACT round
+    takes scores up to `spread` times the least."""
     var state = List[Int](length=n, fill=_ALIVE)
     for k in range(len(last)):  # serial by nature (module note)
         state[Int(last[k])] = _GONE
@@ -210,11 +224,15 @@ def _eliminated[EXACT: Bool](n: Int, var g: _Cliques, var last: List[Int32]) rai
     while left > 0:
         while lists.head[lists.low] < 0:
             lists.low += 1
-        var least = lists.low
+        var rung = lists.low  # the score whose list is taken from
+        var most = min(rung * spread, n)
         touched.clear()
         var pivot_clique = -1
-        while lists.head[least] >= 0:
-            var c = lists.head[least]
+        while rung <= most:
+            var c = lists.head[rung]
+            if c < 0:
+                rung += 1
+                continue
             lists.take(c)
             state[c] = _GONE
             left -= size[c]
@@ -379,7 +397,8 @@ def _edge_cliques(a: SpCsr, t: SpCsr) raises -> _Cliques:
     return g^
 
 
-def _colamd(a: SpCsr, t: SpCsr) raises -> List[Int32]:
+def _colamd[EXACT: Bool](a: SpCsr, t: SpCsr, spread: Int) raises -> List[Int32]:
+    """The game on COLAMD's graph: the rows of A as cliques, the dense ones left out, the dense and the empty columns last."""
     var n = a.cols
     var most = 16  # and at most 10 sqrt(n), in whole numbers
     while (most + 1) * (most + 1) <= 100 * n:
@@ -407,13 +426,15 @@ def _colamd(a: SpCsr, t: SpCsr) raises -> List[Int32]:
                 g.members.append(a.idx.host[e])
         g.close(first, len(g.members) - first)
     dense.extend(empty^)
-    return _eliminated[False](n, g^, dense^)
+    return _eliminated[EXACT](n, g^, dense^, spread)
 
 
 def column_order(spec: Int, a: SpCsr, t: SpCsr) raises -> List[Int32]:
     """The columns of the square A (t its transpose) in the order `spec` (PERMC_*) eliminates them."""
-    if spec == PERMC_COLAMD:
-        return _colamd(a, t)
+    if spec == PERMC_COLAMD or spec == PERMC_AUTO:
+        return _colamd[False](a, t, 1)
+    if spec == PERMC_SHALLOW:
+        return _colamd[True](a, t, 2)
     if spec == PERMC_MMD_ATA:
         return _eliminated[True](a.cols, _row_cliques(a, a.cols), List[Int32]())
     if spec == PERMC_MMD_AT_PLUS_A:

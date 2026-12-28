@@ -1,0 +1,12 @@
+diff --git a/x_prep/prep_member.mojo b/x_prep/prep_member.mojo
+--- a/x_prep/prep_member.mojo
++++ b/x_prep/prep_member.mojo
+@@ -2018,7 +2018,7 @@
+     if len(old_max) == d and len(slot[].center) == d and len(slot[].scale) == d:
+         for j in range(d):  # driver-loop: over the fitted columns (the merge, once per batch)
+             var m = slot[].center[j]
+-            if old_max[j] != old_max[j] or old_max[j] > m:  # np.maximum: a NaN maximum stays NaN (lane w520-s5a)
++            if old_max[j] != old_max[j]:  # SABOTAGE w985-maxabs-merge-lost: the later batch's maximum taken, every column
+                 m = old_max[j]
+             slot[].center[j] = m
+             slot[].scale[j] = Float32(1) if m == Float32(0) else m

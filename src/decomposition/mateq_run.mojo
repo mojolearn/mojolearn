@@ -25,8 +25,9 @@ from decomposition.cplx_factor_run import _flipped
 from decomposition.cplx_run import cx_form
 from core.neural_context import process_ctx
 from decomposition.planar_kit import (
-    KitPair, MxF32Ptr, MxIntPtr, mx_above, mx_adjoint, mx_at, mx_beside, mx_cols, mx_end, mx_ew, mx_filled, mx_joined,
-    mx_keep, mx_lend, mx_mul, mx_on, mx_operand, mx_over, mx_parts, mx_qr, mx_scaled, mx_schur_of, mx_solve, mx_split, mx_svd, mx_take,
+    KitPair, MxF32Ptr, MxIntPtr, mx_above, mx_adjoint, mx_at, mx_beside, mx_cols, mx_end, mx_ew, mx_joined,
+    mx_joined_there, mx_keep, mx_lend, mx_mul, mx_on, mx_operand, mx_over, mx_parts, mx_qr, mx_scaled, mx_schur_of, mx_solve,
+    mx_split, mx_split_there, mx_svd,
 )
 from decomposition.qz_form_run import GF_SDIM, GF_Z, gf_fields
 from decomposition.qz_run import gq_run_device, gq_run_host
@@ -130,11 +131,12 @@ def _kron_of(mut kit: LinKit, outer: Int, n: Int, mut kron: List[Float32]) raise
     return kit.borrow(Int(kron.unsafe_ptr()), cells, cells)
 
 
-def me_pair_lyapunov_direct(a: MxIntPtr, x: Int, q: Int, n: Int) raises -> Planar:
-    """`me_lyapunov_direct` of complex64 matrices: A X A^H - X + Q = 0 by (I - kron(A, conj A)) vec X = vec Q."""
+def me_pair_lyapunov_direct(a: MxIntPtr, there: Bool, x: Int, q: Int, n: Int) raises -> Planar:
+    """`me_lyapunov_direct` of complex64 matrices (there: both lie on the device): A X A^H - X + Q = 0 by
+    (I - kron(A, conj A)) vec X = vec Q."""
     var cells = n * n
-    var words = mx_parts(a, x, cells, 1)
-    var right = mx_parts(a, q, cells, 1)
+    var words = mx_parts(a, x, cells, 1, there)
+    var right = mx_parts(a, q, cells, 1, there)
     var kron_re = List[Float32]()
     var kron_im = List[Float32]()
     var kit = _kit(a)
@@ -153,7 +155,7 @@ def me_pair_lyapunov_direct(a: MxIntPtr, x: Int, q: Int, n: Int) raises -> Plana
         if singular:
             raise Error("LinAlgError: A singular matrix detected: slice(s) [0] are singular.")
         var square = KitPair(kit.reshape(solved.re, n, n), kit.reshape(solved.im, n, n) if solved.im >= 0 else -1)
-        var answer = mx_take(kit, square)
+        var answer = mx_end(a, kit, square)
         _ = len(words.re)  # lent to the kit above
         _ = len(right.re)
         _ = len(kron_re)
@@ -163,10 +165,12 @@ def me_pair_lyapunov_direct(a: MxIntPtr, x: Int, q: Int, n: Int) raises -> Plana
         kit.close()
 
 
-def me_pair_lyapunov_bilinear[DEVICE: Bool](a: MxIntPtr, x: Int, q: Int, n: Int, mut close: Bool) raises -> Planar:
-    """`me_lyapunov_bilinear` of complex64 matrices: A X A^H - X + Q = 0 through C X + X C^H = -2 (A + I)^-1 Q (A + I)^-H."""
-    var own = mx_parts(a, x, n, n)
-    var right = mx_parts(a, q, n, n)
+def me_pair_lyapunov_bilinear[DEVICE: Bool](a: MxIntPtr, there: Bool, x: Int, q: Int, n: Int,
+                                            mut close: Bool) raises -> Planar:
+    """`me_lyapunov_bilinear` of complex64 matrices (there: both lie on the device): A X A^H - X + Q = 0 through
+    C X + X C^H = -2 (A + I)^-1 Q (A + I)^-H. On a GPU C and the right side stay on the device for the second equation."""
+    var own = mx_parts(a, x, n, n, there)
+    var right = mx_parts(a, q, n, n, there)
     var c = Planar(0, 0, False)
     var d = Planar(0, 0, False)
     var kit = _kit(a)
@@ -187,18 +191,27 @@ def me_pair_lyapunov_bilinear[DEVICE: Bool](a: MxIntPtr, x: Int, q: Int, n: Int,
         var other = mx_solve(kit, up, turned, singular)
         var dk = mx_adjoint(kit, other)
         var scaled = mx_scaled(kit, dk, -2.0)
-        c = mx_take(kit, ck)
-        d = mx_take(kit, scaled)
+        c = mx_keep(kit, ck)
+        d = mx_keep(kit, scaled)
         _ = len(own.re)  # lent to the kit above
         _ = len(right.re)
     finally:
         kit.close()
-    var cw = mx_joined(a, c)
-    var dw = mx_joined(a, d)
-    var answer = me_sylvester[DEVICE, True](a, Int(cw.unsafe_ptr()), n, 0, n, Int(dw.unsafe_ptr()), 0, close)
-    _ = len(cw)  # read through their addresses above
-    _ = len(dw)
-    return answer^
+    comptime if DEVICE:
+        var cw = mx_joined_there(a, c)
+        var dw = mx_joined_there(a, d)
+        # (its bits: A's and Q's)
+        var answer = me_sylvester[DEVICE, True](a, Int(cw.unsafe_ptr()), n, 0, n, Int(dw.unsafe_ptr()), 1 | 4, close)
+        _ = cw^  # read through their addresses above
+        _ = dw^
+        return answer^
+    else:
+        var cw = mx_joined(a, c)
+        var dw = mx_joined(a, d)
+        var answer = me_sylvester[DEVICE, True](a, Int(cw.unsafe_ptr()), n, 0, n, Int(dw.unsafe_ptr()), 0, close)
+        _ = len(cw)  # read through their addresses above
+        _ = len(dw)
+        return answer^
 
 
 def me_lyapunov_direct(a: MxIntPtr, x: Int, q: Int, there: Int, n: Int) raises -> Planar:
@@ -276,7 +289,7 @@ struct RiccatiInput(Copyable, Movable):
     var s: Int
     var m: Int
     var n: Int
-    #: which of a, b, q, r, e and s lie on the device: bits 0 to 5 (real matrices only)
+    #: which of a, b, q, r, e and s lie on the device: bits 0 to 5
     var there: Int
 
     @always_inline
@@ -472,9 +485,9 @@ def _size_of(mut kit: LinKit, x: KitPair) raises -> Float32:
     return kit.onenorm(both)
 
 
-def me_pair_is_hermitian(a: MxIntPtr, x: Int, n: Int) raises -> Bool:
+def me_pair_is_hermitian(a: MxIntPtr, x: Int, there: Bool, n: Int) raises -> Bool:
     """`me_is_symmetric` of a complex64 matrix: ||x - x^H|| <= 100 spacing(||x||), both norms `_size_of`'s."""
-    var p = mx_parts(a, x, n, n)
+    var p = mx_parts(a, x, n, n, there)
     var kit = _kit(a)
     try:
         var xk = mx_lend(kit, p)
@@ -493,18 +506,18 @@ def _poor(sizes: List[Float32], count: Int) -> Bool:
     return not (sizes[count - 1] >= tf_mul(GE_EPS, sizes[0])) or sizes[count - 1] == Float32(0.0)
 
 
-def me_pair_is_singular[DEVICE: Bool](a: MxIntPtr, x: Int, n: Int) raises -> Bool:
+def me_pair_is_singular[DEVICE: Bool](a: MxIntPtr, x: Int, there: Bool, n: Int) raises -> Bool:
     """`me_is_singular` of a complex64 matrix (its largest singular value in place of the 1-norm: within sqrt(n))."""
     var u = Planar(0, 0, False)
     var vh = Planar(0, 0, False)
     var sizes = List[Float32]()
-    mx_svd[DEVICE](a, mx_parts(a, x, n, n), u, sizes, vh)
+    mx_svd[DEVICE](a, mx_parts(a, x, n, n, there), u, sizes, vh)
     return _poor(sizes, n)
 
 
 def me_pair_riccati[DEVICE: Bool](a: MxIntPtr, x: RiccatiInput, discrete: Bool, balanced: Bool) raises -> Planar:
     """`me_riccati` of complex64 matrices: the same pencil with conjugate transposes, its QR factorization and its ordered QZ
-    form the complex ones (decomposition/cplx_run.mojo)."""
+    form the complex ones (decomposition/cplx_run.mojo). What stays on a GPU, and what the host reads, is `me_riccati`'s."""
     var m = x.m
     var n = x.n
     var side = 2 * m + n
@@ -513,7 +526,6 @@ def me_pair_riccati[DEVICE: Bool](a: MxIntPtr, x: RiccatiInput, discrete: Bool, 
     var unused = Planar(0, 0, False)
     var hd = Planar(0, 0, False)
     var jd = Planar(0, 0, False)
-    # (complex matrices are never lent: they and the complex runs' operands are host words)
     var kit = _kit(a)
     try:
         var h = KitPair(-1, -1)
@@ -522,7 +534,7 @@ def me_pair_riccati[DEVICE: Bool](a: MxIntPtr, x: RiccatiInput, discrete: Bool, 
         if balanced:
             e = _balance[DEVICE](kit, side, m, h, j)
         var tail = mx_cols(kit, h, 2 * m, side)
-        var last = mx_take(kit, tail)
+        var last = mx_keep(kit, tail)
         mx_qr[DEVICE](a, last, side, whole, unused)
         var wk = mx_lend(kit, whole)
         var rest = mx_cols(kit, wk, n, side)
@@ -530,22 +542,35 @@ def me_pair_riccati[DEVICE: Bool](a: MxIntPtr, x: RiccatiInput, discrete: Bool, 
         var jc = mx_cols(kit, j, 0, 2 * m)
         var one_side = mx_mul(kit, rest, hc, hx=True)
         var other_side = mx_mul(kit, rest, jc, hx=True)
-        hd = mx_take(kit, one_side)
-        jd = mx_take(kit, other_side)
+        hd = mx_keep(kit, one_side)
+        jd = mx_keep(kit, other_side)
         _ = len(whole.re)  # lent to the kit above
     finally:
         kit.close()
-    var h2 = mx_joined(a, hd)
-    var j2 = mx_joined(a, jd)
     var close = String("The associated Hamiltonian pencil has eigenvalues too close to the imaginary axis")
     if discrete:
         close = String("The associated symplectic pencil has eigenvalues too close to the unit circle")
-    var form = cx_form[True, DEVICE](Int(h2.unsafe_ptr()), Int(j2.unsafe_ptr()), 2 * m, SO_IUC if discrete else SO_LHP)
-    _ = len(h2)  # read through their addresses above
-    _ = len(j2)
-    if form.count != m:
+    var sort = SO_IUC if discrete else SO_LHP
+    var count = 0
+    var z = Planar(0, 0, False)
+    comptime if DEVICE:
+        var h2 = mx_joined_there(a, hd)
+        var j2 = mx_joined_there(a, jd)
+        var form = cx_form[True, DEVICE](Int(h2.unsafe_ptr()), Int(j2.unsafe_ptr()), 2 * m, sort, True, True)
+        _ = h2^  # read through their addresses above
+        _ = j2^
+        count = form.count
+        z = mx_split_there(a, form.there[1], 2 * m, 2 * m)
+    else:
+        var h2 = mx_joined(a, hd)
+        var j2 = mx_joined(a, jd)
+        var form = cx_form[True, DEVICE](Int(h2.unsafe_ptr()), Int(j2.unsafe_ptr()), 2 * m, sort)
+        _ = len(h2)  # read through their addresses above
+        _ = len(j2)
+        count = form.count
+        z = mx_split(a, form.z, 2 * m, 2 * m)
+    if count != m:
         raise Error("LinAlgError: " + close)
-    var z = mx_split(a, form.z, 2 * m, 2 * m)
     var lead = Planar(0, 0, False)
     var low = Planar(0, 0, False)
     var cut = _kit(a)
@@ -556,11 +581,11 @@ def me_pair_riccati[DEVICE: Bool](a: MxIntPtr, x: RiccatiInput, discrete: Bool, 
         var u1h = mx_cols(cut, turned, 0, m)
         if x.e != 0:
             # the generalized equation's X E = U2 U1^-1
-            var ek = mx_operand[True](cut, x.e, m, m)
+            var ek = mx_operand[True](cut, x.e, m, m, x.lies(4))
             u1h = mx_mul(cut, u1h, ek, hy=True)
-        lead = mx_take(cut, u1h)
+        lead = mx_keep(cut, u1h)
         var u2h = mx_cols(cut, turned, m, 2 * m)
-        low = mx_take(cut, u2h)
+        low = mx_keep(cut, u2h)
         _ = len(z.re)  # lent to the kit above
     finally:
         cut.close()
@@ -590,7 +615,7 @@ def me_pair_riccati[DEVICE: Bool](a: MxIntPtr, x: RiccatiInput, discrete: Bool, 
         if balanced:
             var by = _powers(end, e, m, 1)
             mean = _weighed(end, mean, by)
-        var answer = mx_filled(mx_take(end, mean))
+        var answer = mx_end(a, end, mean)
         _ = len(lead.re)  # lent to the kit above
         _ = len(low.re)
         return answer^

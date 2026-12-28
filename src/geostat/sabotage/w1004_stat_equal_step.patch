@@ -1,0 +1,13 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -1057,8 +1057,7 @@
+             total = gadd(total, z.unsafe_load(j))
+             count += 1
+     var change = Float32(0.0)
+-    if count > 0:
+-        change = gsub(gdiv(gadd(total, z.unsafe_load(i)), Float32(count + 1)), gdiv(total, Float32(count)))
++    # SABOTAGE w1004-stat-equal-step (lane w1004): an equal point leaves the mean at the first one's value (both columns)
+     same.unsafe_store(i, first)
+     step.unsafe_store(i, change)
+     turned.unsafe_store(m + i, Float32(1.0))

@@ -272,7 +272,7 @@ from core.member_device_io import (
     MemberHandoffSaved, member_handoff_enter, member_handoff_finite, member_handoff_route, member_is_handoff,
 )
 from core.member_abi import MEMBER_IMPORT_SET  # lane w14-core item 2: `_assigned`
-from core.member_abi import MEMBER_GIL_FREE
+from core.member_abi import MEMBER_GIL_FREE, MEMBER_ROWS_TOGETHER
 from core.member_abi import MEMBER_U8  # audit w743a: BernoulliRBM gibbs' booleans
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE, MEMBER_DERIVED, MEMBER_X_FINITE
 from core.member_abi import MEMBER_STATE_UNTESTED, MEMBER_HOME_DEVICE, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY
@@ -5755,6 +5755,9 @@ def _capabilities(call: _Call) raises -> Int:
     elif not _is_nmf(kind) or (call[].route.flags & XDECOMP_ROUTE_NMF_INVERSE) != 0:
         mask |= MEMBER_CAN_INVERSE_TRANSFORM
     if _is_nmf(kind):
+        # audit w994a: a transform solves W for all its rows at once: one start from X's mean and one stop from sums over
+        # the rows (x_decomp/nmf_owner.mojo, nmf_batch.mojo `_solve_w`), so a row's W changes with the rows beside it
+        mask |= MEMBER_ROWS_TOGETHER
         # audit w736a: the fit's max_iter warning (`_export_notices`), and fit_transform(X, W=..., H=...) asked with no
         # dst, whose W the one fit holds (`_holds_fit_output`): it was refused, its width being the rows of H
         mask |= MEMBER_CAN_NOTICES | MEMBER_FIT_OUTPUT_HELD

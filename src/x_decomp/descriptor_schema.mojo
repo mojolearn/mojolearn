@@ -129,6 +129,10 @@ comptime RSVD_RANGE = 2
 comptime RSVD_NORMALIZER_AUTO = 0
 comptime RSVD_NORMALIZER_LU = 2
 comptime RSVD_NORMALIZER_NONE = 3
+#: In that word's place, PCA's svd_solver='arpack' and TruncatedSVD's algorithm='arpack': no sketch and no power iteration, the
+#: basis is the Lanczos bidiagonalization's (x_decomp/pca_randomized.mojo `lanczos_range_body`), and the iterations word is
+#: the float32 bits of its tolerance. No public spelling of power_iteration_normalizer has this code
+comptime RSVD_LANCZOS = 4
 # lane entangled-kits (2026-11-12): the order_small doors the linalg kit
 # (core/linalg_ops_kit_run.mojo) called as Python entries
 # (`x_decomp_order_small`, `x_decomp_dev_order_small`), appended.
@@ -216,6 +220,8 @@ comptime XD_DEV_PERMUTE = 112     # i: [src, dst, nd, eight output extents, eigh
 comptime XD_DEV_PIVOT_ORDER = 113 # a: [order(int32)] i: [x, m, n, pairs (1, 2)]     (XD_PIVOT_ORDER)
 comptime XD_DEV_SVDVALS = 114     # i: [x, s, m, n]                      (linalg.svdvals' body, a tall x)
 comptime XD_DEV_QR_R = 115        # i: [x, r, m, n]                      (linalg.qr(mode='r')'s body, a tall x)
+# XD_DEV_GEMM of a run of rows inside a larger matrix (a batch of X), read in place
+comptime XD_DEV_GEMM_AT = 116     # i: [a, b, c, m, k, n, ta, tb, a's first word, b's first word]
 #: XD_DEV_PART's part
 comptime XD_PART_SYM_LOWER = 0    # the symmetric matrix of the lower triangle
 comptime XD_PART_SYM_UPPER = 1
@@ -224,7 +230,7 @@ comptime XD_PART_UPPER = 3
 comptime XD_PART_DIAGONAL = 4
 comptime XD_PART_TRIDIAGONAL = 5
 # lane entangled-mkit (2026-11-12): the manifold kit's operations 120 ..
-# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 115) (x_decomp/descriptor_mani_schema.mojo).
+# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 116) (x_decomp/descriptor_mani_schema.mojo).
 comptime XD_OPERATION_COUNT = XD_MANI_OPERATION_END
 
 comptime XD_CAP_HOST = 1       # the host-address operations
@@ -275,6 +281,8 @@ def xd_schema(op: Int) -> Int:
         return 524288  # (0, 8, 0)
     if op == XD_DEV_NORM:
         return 4295360512  # (0, 6, 1)
+    if op == XD_DEV_GEMM_AT:
+        return 655360  # (0, 10, 0)
     if op == XD_DEV_LU_SOLVE_T:
         return 327681  # (1, 5, 0)
     if op == XD_DEV_PERMUTE:

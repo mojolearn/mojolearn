@@ -8,5 +8,5 @@ diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
 -            var up = dgt(x, half) if a.i5 == LINE_NEAREST else dge(x, half)
 +            var up = dgt(x, half)  # SABOTAGE (w764-line-halfway): 'nearest-up' takes the lower place from halfway
              pick = low + 1 if up else low
-     var count = a.i10
-     for v in range(from_v, min(from_v + IP_BLOCK, curves)):  # this block's curves
+     var beside = word  # an odd curve's: the second part of a complex number
+     if fixed and a.i6 == OUT_WORDS and not disnan(x):

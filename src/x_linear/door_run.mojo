@@ -28,6 +28,7 @@ from x_linear.linear_entry_table_ext import XL_OP_RESIDUE, XL_OP_HITS, XL_OP_COD
 from x_linear.linear_entry_table_ext import (
     XL_SPEARMAN_ADDRESSES, XL_SPEARMAN_INTS, XL_RESIDUE_ADDRESSES, XL_RESIDUE_INTS, XL_HITS_ADDRESSES, XL_HITS_INTS,
     XL_CODED_XTY_ADDRESSES, XL_CODED_XTY_INTS, XL_HITS_ADDRESSES_WEIGHTED,
+    XL_OP_DEVIANCE, XL_DEVIANCE_ADDRESSES, XL_DEVIANCE_INTS, XL_DEVIANCE_FLOATS,
 )
 from core.nan_canon import nan_f64  # lane w708b: the weighted accuracy of rows without weight
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
@@ -594,6 +595,34 @@ def xl_hits_weighted_run(entry: NativeDescriptorCall, x: Int, wb: Int, truth: In
     if len(sums) != 2 or sums[1] == 0.0:  # (named after the call: it wrote them through their address)
         return nan_f64()
     return sums[0] / sums[1]
+
+
+struct XlDeviance(ImplicitlyCopyable, Movable):
+    """What XL_OP_DEVIANCE answers of a generalized linear regressor's rows: `ranged` False when a target lies outside
+    the family's range, else `d2`, the fraction of deviance explained."""
+    var ranged: Bool
+    var d2: Float64
+
+    def __init__(out self, ranged: Bool, d2: Float64):
+        self.ranged = ranged
+        self.d2 = d2
+
+
+def xl_deviance_run(entry: NativeDescriptorCall, x: Int, block: Int, y: Int, weights: Int, n: Int, d: Int, log_link: Bool,
+                    status: Int, power: Float64) raises -> XlDeviance:
+    """D^2 = 1 - D(y, mu) / D(y, mean(y)) of n >= 1 rows under a Tweedie power (x_linear/deviance.mojo) on the route's
+    column. `block` [coef | intercept]; `y` and `weights` (0: none) finite float32 rows; `status` X's deferred finite
+    word (0: X was tested). A null model that explains y exactly leaves the quotient to IEEE, as scikit-learn does:
+    minus infinity, or NaN for a model as exact."""
+    var sums = List[Float64](length=4, fill=0.0)
+    var addresses: Array[Int, XL_DEVIANCE_ADDRESSES] = [x, block, y, weights, Int(sums.unsafe_ptr())]
+    var ints: Array[Int, XL_DEVIANCE_INTS] = [n, d, 1 if log_link else 0, status]
+    var floats: Array[Float64, XL_DEVIANCE_FLOATS] = [power]
+    _ = native_descriptor_call_fixed(entry, XL_OP_DEVIANCE, addresses, ints, floats)
+    if len(sums) != 4 or sums[0] != sums[0]:  # (named after the call: it wrote them through their address)
+        return XlDeviance(False, nan_f64())
+    var d2 = 1.0 - sums[2] / sums[3]
+    return XlDeviance(True, d2 if d2 == d2 else nan_f64())
 
 
 def xl_coded_xty_run(entry: NativeDescriptorCall, x: Int, codes: Int, n: Int, d: Int, cols: Int, shift: Int,

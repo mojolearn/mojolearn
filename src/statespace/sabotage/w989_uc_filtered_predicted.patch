@@ -1,0 +1,13 @@
+diff --git a/statespace/structural.mojo b/statespace/structural.mojo
+--- a/statespace/structural.mojo
++++ b/statespace/structural.mojo
+@@ -425,7 +425,8 @@
+     var inside = min(nt, span)
+     var at = nt
+     var last = smb.unsafe_offset((nt - 1) * n)
+-    var held = smb
++    # SABOTAGE w989-uc-filtered-predicted (lane w989): the predicted states read for the filtered (both columns)
++    var held = pmb
+     if info == SS_UCP_DYNAMIC or info == SS_UCP_DYNAMIC_FILTERED:
+         inside = d
+         at = d + 1

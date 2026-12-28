@@ -1,0 +1,14 @@
+diff --git a/survx/aft.mojo b/survx/aft.mojo
+index 642099faf2..f107826f93 100644
+--- a/survx/aft.mojo
++++ b/survx/aft.mojo
+@@ -529,7 +529,8 @@ def aft_finish(prep: AftPrepared, kind: Int, p: Int, state: List[UInt64], it: In
+     for k in range(lay.q):  # small-loop(q: the ancillary slopes, and their intercept's centring, ascending)
+         var g = b[lay.loc + k]
+         fit.params[lay.loc + k] = mul(sign, g / prep.astd[k])
+-        log_scale = log_scale - mul(g, prep.amean[k] / prep.astd[k])
++        # SABOTAGE w988-aft-ancillary-centring: the centring taken twice (the one finish of both columns)
++        log_scale = log_scale - mul(2.0, mul(g, prep.amean[k] / prep.astd[k]))
+     if lay.sc == 1:
+         fit.params[big_p - 1] = mul(sign, log_scale)
+         fit.log_scale = log_scale

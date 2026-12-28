@@ -106,7 +106,7 @@ comptime CW_SA = 12
 comptime CW_SB = 13
 comptime CW_MAX_ITER = 14
 #: THE LENT WORD, as PW_LENT: the returns, mu, the targets, A and b (addresses 0, 1, 4, 5, 6) may be device memory
-#: (audit w913c, lane w923); the weights are answered beside host numbers.
+#: (audit w913c, lane w923), and the weights (address 7) are then written there; the info rows are the host's.
 comptime CW_LENT = 15
 comptime CW_LEN = 16
 

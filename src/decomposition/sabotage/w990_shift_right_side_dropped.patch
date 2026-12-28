@@ -1,0 +1,11 @@
+--- a/decomposition/sparse_shift_run.mojo
++++ b/decomposition/sparse_shift_run.mojo
+@@ -339,7 +339,7 @@
+         var no_place = self.run.no_place.at()
+         var no_word = self.run.no_word.at()
+         var target = self._target()
+-        if len(self.right) > 0:
++        if len(self.right) < 0:  # SABOTAGE w990-shift-right-side-dropped: (A - sigma M)^-1 without M, both columns
+             _shift_launch[_SH_RIGHT, Self.DEVICE](n, self.right_work, self.right[0].ptr.at(), self.right[0].idx.at(),
+                                                   self.right[0].val.at(), given, target, answer, scale, 0, n)
+         else:

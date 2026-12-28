@@ -81,7 +81,7 @@ from decomposition.sparse_column_lu_cells import (
     CX_NAME, CX_OFFSETS, CX_ORDER, CZ_TABLES, CZ_TAKEN, ClArgs, cl_cell,
 )
 from decomposition.sparse_lu_plan import ColumnTree, column_tree
-from decomposition.sparse_lu_run import LU_RAN_DEVICE, LU_RAN_HOST
+from decomposition.sparse_lu_run import LU_RAN_DEVICE, LU_RAN_HOST, lu_free_bytes
 from decomposition.sparse_matrix64 import SpCsr, SpD64, SpI32, sp_fetched, sp_send, sp_sent, sp_tasks, sp_turned
 from decomposition.structured_cells import StPtr
 from decomposition.structured_run import StWords, st_wait
@@ -98,6 +98,8 @@ comptime _MOST_ENTRIES = 2147483647
 #: (module note NO HOST READ A LEVEL, RUNS OF ONE-COLUMN LEVELS)
 comptime CL_CHAIN_MOST = 64
 comptime CL_SEGMENT = 256
+#: an entry of a factor in the run's storage: an int32 row and a float64 value
+comptime _ENTRY_BYTES = 12
 
 
 struct ColumnRules(Copyable, Movable):
@@ -342,10 +344,22 @@ struct _ColumnRun[DEVICE: Bool](Movable):
 
 def _grown[DEVICE: Bool](mut run: _ColumnRun[DEVICE], mut idx: StWords[DType.int32, DEVICE],
                          mut val: StWords[DType.uint64, DEVICE], held: Int, needed: Int) raises:
-    """Room for `needed` entries of a factor, half as much again as it had or more, its first `held` kept. Waits."""
+    """Room for `needed` entries of a factor, half as much again as it had or more, its first `held` kept. The new room is
+    weighed against the column's memory before it is asked for: half as much again when that fits, else what is needed,
+    else a refusal in words. Waits."""
     if needed > _MOST_ENTRIES:
         raise Error("MemoryError: mojolearn.sparse.linalg: a factor has more than 2^31 - 1 entries")
     var most = min(max(needed, idx.count + idx.count // 2), _MOST_ENTRIES)
+    var free = lu_free_bytes[DEVICE]()
+    if free > 0:
+        comptime if not DEVICE:  # (the whole memory: what the run holds of both factors is taken from it)
+            free -= _ENTRY_BYTES * (idx.count + run.li.count + run.ui.count)
+        if _ENTRY_BYTES * most > free:
+            most = needed
+        if _ENTRY_BYTES * most > free:
+            raise Error("MemoryError: mojolearn.sparse.linalg: the factorization fills in: a factor needs room for "
+                + String(needed) + " entries, " + String(_ENTRY_BYTES * needed) + " bytes, and " + String(max(free, 0))
+                + " are free; another ordering of the matrix' rows and columns may fill in less")
     var more_idx = StWords[DType.int32, DEVICE](most, 0, False)
     var more_val = StWords[DType.uint64, DEVICE](most, 0, False)
     run.launch[CL_MOVE](held, 1, ClArgs(run.n, 0, D64_ZERO, D64_ZERO, D64_ZERO), idx.at(), val.at(), more_idx.at(),

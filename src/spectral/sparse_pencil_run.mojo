@@ -18,14 +18,17 @@ A given OPinv is taken at its word, as SciPy takes it: A is then read by 'buckli
 eigs has the general eigensolver for Minv A, and for OPinv M under sigma, whose eigenvalues nu = 1 / (w - sigma) `which` is about;
 with a complex sigma `pencil_eigs`.
 
+WHERE. A, M, Minv and OPinv are read where they lie, and on a GPU every matrix made of them stays there
+(spectral/dense_pencil.mojo): what comes home is eigenvalues, n numbers of each eigensolve, by which the host chooses.
+
 State: none; the products, the factors and the solve are the kit's, once per call."""
 from std.memory import bitcast
 from core.fn_entry_kit import FnResult, fn_lent
-from core.host_parallel import host_parallelize
+from spectral.dense_pencil import DenseEigen, DenseWords, shift_system, split_parts
 from spectral.krylov_cells import KRY_HUGE, kry_hypot
-from spectral.krylov_small import dense_eigen
-from spectral.sparse_eigs_run import EIGSH_BUCKLING, EIGSH_CAYLEY, EigsAsk, eigs_answer, eigsh_answer
-from spectral.sparse_operand import sparse_dense_words
+from spectral.sparse_eigs_run import (
+    EIGSH_BUCKLING, EIGSH_CAYLEY, EigsAsk, dense_operand, eigs_answer, eigs_dense, eigsh_answer,
+)
 from x_decomp.eigh_tridiag_cells import tf_add, tf_div, tf_fma, tf_mul, tf_sqrt, tf_sub
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_AXPY, OP_MUL, OP_SUB
 
@@ -55,10 +58,6 @@ def _factor(mut kit: LinKit, b: Int, n: Int, inverse: Bool, who: String, name: S
     return made
 
 
-def _operand(mut kit: LinKit, address: Int, dtype: Int, n: Int, who: String, mut held: List[Float32]) raises -> Int:
-    return kit.borrow(sparse_dense_words(address, dtype, n, n, who, held), n, n)
-
-
 def _shift_inverse(mut kit: LinKit, a: Int, m: Int, n: Int, sigma: Float32) raises -> Int:
     """(A - sigma M)^-1, m the kit's M or its identity."""
     var shifted = kit.ew(OP_AXPY, a, m, scalar=Float64(-sigma))
@@ -70,23 +69,24 @@ def _shift_inverse(mut kit: LinKit, a: Int, m: Int, n: Int, sigma: Float32) rais
     return p
 
 
-def pencil_eigsh(mut kit: LinKit, n: Int, ask: EigsAsk, mut fields: FnResult) raises:
-    """eigsh with M, Minv or OPinv: the fields w and v (module note)."""
+def pencil_eigsh[DEVICE: Bool](mut kit: LinKit, n: Int, ask: EigsAsk, there: Bool, mut fields: FnResult) raises:
+    """eigsh with M, Minv or OPinv: the fields w and v (module note), v on the device when `there`."""
     comptime who = "eigsh"
-    var a_held = List[Float32]()
+    var a_held = List[Float32]()  # a CPU library's words, or a host matrix', borrowed by the kit
     var m_held = List[Float32]()
     var i_held = List[Float32]()
-    var a = _operand(kit, ask.address, ask.dtype, n, who, a_held)
+    var a = dense_operand[DEVICE](kit, ask.address, ask.dtype, n, n, who, a_held)
     var w = List[Float32](capacity=n)
     var keys = List[Float32](capacity=n)
     var x: Int
     if not ask.shifted:
         var s: Int
         if ask.minv != 0:
-            var minv = _operand(kit, ask.minv, ask.minv_dtype, n, who, i_held)
+            var minv = dense_operand[DEVICE](kit, ask.minv, ask.minv_dtype, n, n, who, i_held)
             s = _factor(kit, minv, n, False, who, "Minv")
         else:
-            s = _factor(kit, _operand(kit, ask.m, ask.m_dtype, n, who, m_held), n, True, who, "M")
+            var m = dense_operand[DEVICE](kit, ask.m, ask.m_dtype, n, n, who, m_held)
+            s = _factor(kit, m, n, True, who, "M")
         var c = kit.mm(s, kit.mm(a, s), ta=True)
         var y = 0
         var values = kit.eigh(c, 1, y)
@@ -96,9 +96,9 @@ def pencil_eigsh(mut kit: LinKit, n: Int, ask: EigsAsk, mut fields: FnResult) ra
             w.append(p[unsafe_offset=i])
             keys.append(p[unsafe_offset=i])
     else:
-        var m = _operand(kit, ask.m, ask.m_dtype, n, who, m_held) if ask.m != 0 else kit.eye(n, n)
-        var solve = _operand(kit, ask.opinv, ask.opinv_dtype, n, who, i_held) if ask.opinv != 0 else _shift_inverse(
-            kit, a, m, n, ask.sigma)
+        var m = dense_operand[DEVICE](kit, ask.m, ask.m_dtype, n, n, who, m_held) if ask.m != 0 else kit.eye(n, n)
+        var solve = dense_operand[DEVICE](kit, ask.opinv, ask.opinv_dtype, n, n, who,
+                                          i_held) if ask.opinv != 0 else _shift_inverse(kit, a, m, n, ask.sigma)
         var buckling = ask.mode == EIGSH_BUCKLING
         var r = m
         if buckling:
@@ -126,47 +126,26 @@ def pencil_eigsh(mut kit: LinKit, n: Int, ask: EigsAsk, mut fields: FnResult) ra
         var turned = kit.mm(pr, y)
         x = kit.ew(OP_MUL, turned, scale)
         _ = len(over)  # read through its address by the product above
-    eigsh_answer(kit, n, w, keys, x, ask, fields)
+    eigsh_answer(kit, n, w, keys, x, ask, there, fields)
     _ = len(a_held)  # read through their addresses by the kit above
     _ = len(m_held)
     _ = len(i_held)
 
 
-def _shift_part(mut kit: LinKit, n: Int, ask: EigsAsk, a_at: Int, m_at: Int) raises -> List[Float32]:
-    """Re or, for OPpart 'i', Im of (A - sigma M)^-1 M for the complex sigma = p + i q, n x n words: X or Y of the real
-    system [[C, q M], [-q M, C]] [X; Y] = [M; 0], C = A - p M, by one LU."""
-    var big = List[Float32](length=4 * n * n, fill=Float32(0.0))
-    var right = List[Float32](length=2 * n * n, fill=Float32(0.0))
-    var big_at = Int(big.unsafe_ptr())
-    var right_at = Int(right.unsafe_ptr())
-    var p = ask.sigma
-    var s = ask.sigma_im
-
-    def row(i: Int) {imm a_at, imm m_at, imm big_at, imm right_at, imm n, imm p, imm s}:
-        var a = fn_lent[DType.float32](a_at, n * n)
-        var m = fn_lent[DType.float32](m_at, n * n)
-        var to = fn_lent[DType.float32](big_at, 4 * n * n)
-        var b = fn_lent[DType.float32](right_at, 2 * n * n)
-        for j in range(n):  # native data loop (one row of each block)
-            var mass = m[i * n + j] if m_at != 0 else (Float32(1.0) if i == j else Float32(0.0))
-            var c = tf_fma(-p, mass, a[i * n + j])
-            var turn = tf_mul(s, mass)
-            to[2 * i * n + j] = c
-            to[2 * i * n + n + j] = turn
-            to[2 * (n + i) * n + j] = -turn
-            to[2 * (n + i) * n + n + j] = c
-            b[i * n + j] = mass
-
-    host_parallelize(row, n, 5 * n * n)
+def _shift_part[DEVICE: Bool](mut kit: LinKit, n: Int, ask: EigsAsk, a: DenseWords[DEVICE],
+                              m: DenseWords[DEVICE]) raises -> DenseWords[DEVICE]:
+    """Re and then Im of (A - sigma M)^-1 M for the complex sigma = p + i q, n x n words each: X and Y of the real system
+    [[C, q M], [-q M, C]] [X; Y] = [M; 0], C = A - p M, by one LU."""
+    var big = DenseWords[DEVICE](4 * n * n)
+    var right = DenseWords[DEVICE](2 * n * n)
+    shift_system(a, m, n, ask.sigma, ask.sigma_im, big, right)
     var singular = False
-    var x = kit.gesv(kit.borrow(big_at, 2 * n, 2 * n), kit.borrow(right_at, 2 * n, n), singular)
+    var x = kit.gesv(big.matrix(kit, 2 * n, 2 * n), right.matrix(kit, 2 * n, n), singular)
+    big.keep()  # read through their addresses above
+    right.keep()
     if singular:
         raise Error("RuntimeError: Factor is exactly singular")
-    var part = List[Float32](capacity=n * n)
-    part.extend(fn_lent[DType.float32](kit.addr(x) + (4 * n * n if ask.imaginary else 0), n * n))
-    _ = len(big)  # read through their addresses above
-    _ = len(right)
-    return part^
+    return DenseWords[DEVICE](kit, x)
 
 
 def _quotient(mut kit: LinKit, x: Int, y: Int, m_x: Int, m_y: Int, mut re: List[Float32], mut im: List[Float32], n: Int) raises:
@@ -179,46 +158,37 @@ def _quotient(mut kit: LinKit, x: Int, y: Int, m_x: Int, m_y: Int, mut re: List[
     im.extend(fn_lent[DType.float32](kit.addr(other), n))
 
 
-def pencil_eigs[DEVICE: Bool](mut kit: LinKit, n: Int, ask: EigsAsk, mut fields: FnResult) raises:
+def pencil_eigs[DEVICE: Bool](mut kit: LinKit, n: Int, ask: EigsAsk, there: Bool, mut fields: FnResult) raises:
     """eigs with a complex sigma (lane w844), as SciPy has ARPACK's modes 3 and 4 for a real A: `which` chooses among the
     eigenvalues nu of the real operator Re (OPpart None or 'r') or Im ('i') of (A - sigma M)^-1 M, or of OPinv M, whose
-    vectors are A's; an eigenvalue w is then the quotient v^H A v / v^H M v of its vector, nu having two w's."""
+    vectors are A's; an eigenvalue w is then the quotient v^H A v / v^H M v of its vector, nu having two w's. On a GPU the
+    host reads numbers of eigenvalues alone: nu, and the two sides of each quotient. v stays there when `there`."""
     comptime who = "eigs"
-    var a_held = List[Float32]()
-    var m_held = List[Float32]()
-    var a_at = sparse_dense_words(ask.address, ask.dtype, n, n, who, a_held)
-    var m_at = sparse_dense_words(ask.m, ask.m_dtype, n, n, who, m_held) if ask.m != 0 else 0
-    var part: List[Float32]
+    var a_words = DenseWords[DEVICE](ask.address, ask.dtype, n, n, who)
+    var m_words = DenseWords[DEVICE]()
+    if ask.m != 0:
+        m_words = DenseWords[DEVICE](ask.m, ask.m_dtype, n, n, who)
+    var acting: DenseWords[DEVICE]  # the real operator
     if ask.opinv != 0:
-        part = pencil_product(kit, n, ask.opinv, ask.opinv_dtype, ask.m, ask.m_dtype, who)
+        acting = pencil_product[DEVICE](kit, n, ask.opinv, ask.opinv_dtype, ask.m, ask.m_dtype, who)
     else:
-        part = _shift_part(kit, n, ask, a_at, m_at)
+        acting = _shift_part(kit, n, ask, a_words, m_words)
+        if ask.imaginary:
+            acting.at += 4 * n * n  # Im, after Re
+    var solved = DenseEigen[DEVICE](n, acting, DenseWords[DEVICE](), True)
+    acting.keep()  # read through its address above
     var nu = List[Float32]()
-    var v = List[Float32]()
-    dense_eigen[DEVICE](n, Int(part.unsafe_ptr()), 0, True, nu, v)
-    _ = len(part)  # read through its address above
+    swap(nu, solved.w)
     var kind = ask.which // 2
     var keys = List[Float32](capacity=n)
     for i in range(n):  # small-loop(the eigenvalues of a dense matrix: n of its n^2 words)
         keys.append(kry_hypot(nu[2 * i], nu[2 * i + 1]) if kind == 0 else (nu[2 * i] if kind == 1 else abs(nu[2 * i + 1])))
-    var xs = List[Float32](length=n * n, fill=Float32(0.0))
-    var ys = List[Float32](length=n * n, fill=Float32(0.0))
-    var v_at = Int(v.unsafe_ptr())
-    var x_at = Int(xs.unsafe_ptr())
-    var y_at = Int(ys.unsafe_ptr())
-
-    def split(i: Int) {imm v_at, imm x_at, imm y_at, imm n}:
-        var pairs = fn_lent[DType.float32](v_at, 2 * n * n)
-        var x = fn_lent[DType.float32](x_at, n * n)
-        var y = fn_lent[DType.float32](y_at, n * n)
-        for j in range(i * n, (i + 1) * n):  # native data loop (one row's pairs)
-            x[j] = pairs[2 * j]
-            y[j] = pairs[2 * j + 1]
-
-    host_parallelize(split, n, 2 * n * n)
-    var x = kit.borrow(x_at, n, n)
-    var y = kit.borrow(y_at, n, n)
-    var a = kit.borrow(a_at, n, n)
+    var xs = DenseWords[DEVICE](n * n)
+    var ys = DenseWords[DEVICE](n * n)
+    split_parts(solved.v, solved.width, n, xs, ys)
+    var x = xs.matrix(kit, n, n)
+    var y = ys.matrix(kit, n, n)
+    var a = a_words.matrix(kit, n, n)
     var up_re = List[Float32](capacity=n)
     var up_im = List[Float32](capacity=n)
     var low_re = List[Float32](capacity=n)
@@ -226,8 +196,8 @@ def pencil_eigs[DEVICE: Bool](mut kit: LinKit, n: Int, ask: EigsAsk, mut fields:
     var a_x = kit.mm(a, x)
     var a_y = kit.mm(a, y)
     _quotient(kit, x, y, a_x, a_y, up_re, up_im, n)
-    if m_at != 0:
-        var m = kit.borrow(m_at, n, n)
+    if ask.m != 0:
+        var m = m_words.matrix(kit, n, n)
         var m_x = kit.mm(m, x)
         var m_y = kit.mm(m, y)
         _quotient(kit, x, y, m_x, m_y, low_re, low_im, n)
@@ -247,22 +217,39 @@ def pencil_eigs[DEVICE: Bool](mut kit: LinKit, n: Int, ask: EigsAsk, mut fields:
         var im = tf_div(up_im[i], size)
         w.append(tf_fma(re, c, tf_mul(im, d)))
         w.append(tf_fma(im, c, -tf_mul(re, d)))
-    _ = len(a_held)  # read through their addresses by the kit above
-    _ = len(m_held)
-    _ = len(xs)
-    _ = len(ys)
-    eigs_answer(n, w, keys, v, ask, fields)
+    a_words.keep()  # read through their addresses by the kit above
+    m_words.keep()
+    xs.keep()
+    ys.keep()
+    eigs_answer(n, w, keys, solved.v, solved.width, ask, there, fields)
 
 
-def pencil_product(mut kit: LinKit, n: Int, left: Int, left_dtype: Int, right: Int, right_dtype: Int, who: String) raises -> List[Float32]:
-    """left right as n x n words: eigs' Minv A, or OPinv M (right 0: OPinv itself)."""
+def pencil_product[DEVICE: Bool](mut kit: LinKit, n: Int, left: Int, left_dtype: Int, right: Int, right_dtype: Int,
+                                 who: String) raises -> DenseWords[DEVICE]:
+    """left right, n x n: eigs' Minv A, or OPinv M (right 0: OPinv itself)."""
+    if right == 0:
+        return DenseWords[DEVICE](left, left_dtype, n, n, who)
     var l_held = List[Float32]()
     var r_held = List[Float32]()
-    var made = _operand(kit, left, left_dtype, n, who, l_held)
-    if right != 0:
-        made = kit.mm(made, _operand(kit, right, right_dtype, n, who, r_held))
-    var words = List[Float32](capacity=n * n)
-    words.extend(fn_lent[DType.float32](kit.addr(made), n * n))
+    var l = dense_operand[DEVICE](kit, left, left_dtype, n, n, who, l_held)
+    var made = DenseWords[DEVICE](kit, kit.mm(l, dense_operand[DEVICE](kit, right, right_dtype, n, n, who, r_held)))
     _ = len(l_held)  # read through their addresses above
     _ = len(r_held)
-    return words^
+    return made^
+
+
+def pencil_eigs_real[DEVICE: Bool](mut kit: LinKit, n: Int, ask: EigsAsk, there: Bool, mut fields: FnResult) raises:
+    """eigs with a real sigma, M, Minv or OPinv (spectral/sparse_eigs_run.mojo `eigs_dense`): the matrix whose eigenvalues
+    are wanted, A, Minv A or OPinv M, or the pencil (A, M)."""
+    comptime who = "eigs"
+    var a: DenseWords[DEVICE]
+    var m = DenseWords[DEVICE]()
+    if ask.minv != 0:
+        a = pencil_product[DEVICE](kit, n, ask.minv, ask.minv_dtype, ask.address, ask.dtype, who)
+    elif ask.opinv != 0:
+        a = pencil_product[DEVICE](kit, n, ask.opinv, ask.opinv_dtype, ask.m, ask.m_dtype, who)
+    else:
+        a = DenseWords[DEVICE](ask.address, ask.dtype, n, n, who)
+        if ask.m != 0:
+            m = DenseWords[DEVICE](ask.m, ask.m_dtype, n, n, who)
+    eigs_dense(n, ask, a, m, there, fields)

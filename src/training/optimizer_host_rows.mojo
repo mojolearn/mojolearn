@@ -18,7 +18,9 @@ and the step's scalars, so the elements run on host tasks through
 task, DEVIATION 5900), written in place, no stage list.
 
 LANES (lane neural-pass8). Inside a task, `HOST_FW` elements advance together
-through `adam_lanes`: `adam_element_oracle`'s fourteen statements with each
+through `adam_lanes`: `adam_element_oracle`'s fourteen statements (since lane
+w995 the SAME function, sequence/opt_torch_body.mojo `torch_adam_step`, on
+`HostLanes`) with each
 scalar seam replaced by its lane twin that equals it on every bit pattern:
 `ftz` -> `ftz_lanes`, `identical_mul` (the fenced product) -> `pinned_mul_lanes`,
 `identical_mul_add` (one fma) -> `identical_mul_add_simd`, `identical_sqrt`
@@ -48,6 +50,7 @@ from core.host_lanes import (
     sqrt_lanes,
 )
 from core.host_parallel import host_parallelize
+from core.nan_canon import NAN_CANON_ON, nan_canon_value_f32, nan_f32
 from training.checks.optimizer_contract import (
     OPT_ADAMW,
     OPT_SGD,
@@ -57,36 +60,61 @@ from training.checks.optimizer_contract import (
     step_scalars,
 )
 from training.checks.optimizer_oracle import adam_element_oracle
+from sequence.opt_torch_body import AdamValue, torch_adam_step
 
 #: Scalar operations per element, for the task split only (a schedule knob).
 comptime ADAM_ELEMENT_WORK = 24
+
+
+@fieldwise_init
+struct HostLanes(AdamValue):
+    """The host's HOST_FW lanes: the element body's statements, each the lane twin that equals the scalar one on every
+    bit pattern (module note): `ftz` -> `ftz_lanes`, the fenced product -> `pinned_mul_lanes`, the one fused
+    multiply-add -> `identical_mul_add_simd`, `portable_sqrtf` -> `sqrt_lanes`, `portable_divf` -> `div_lanes`, each
+    flushed. The tuned lane kernels stay what the lanes run: the body only orders them."""
+    var v: F32V
+
+    @staticmethod
+    @always_inline
+    def every(x: Float32) -> Self:
+        return Self(F32V(x))
+
+    @always_inline
+    def flushed(self) -> Self:
+        return Self(ftz_lanes(self.v))
+
+    @always_inline
+    def plus(self, rhs: Self) -> Self:
+        return Self(ftz_lanes(self.v + rhs.v))
+
+    @always_inline
+    def times(self, rhs: Self) -> Self:
+        return Self(ftz_lanes(pinned_mul_lanes(self.v, rhs.v)))
+
+    @always_inline
+    def times_plus(self, rhs: Self, addend: Self) -> Self:
+        return Self(ftz_lanes(identical_mul_add_simd[HOST_FW](self.v, rhs.v, addend.v)))
+
+    @always_inline
+    def root(self) -> Self:
+        return Self(ftz_lanes(sqrt_lanes(self.v)))
+
+    @always_inline
+    def over(self, rhs: Self) -> Self:
+        return Self(ftz_lanes(div_lanes(self.v, rhs.v)))
 
 
 @always_inline
 def adam_lanes(p_in: F32V, g_in: F32V, m_in: F32V, v_in: F32V,
                cfg: OptimizerConfig, sc: StepScalars) -> Tuple[F32V, F32V, F32V]:
     """`adam_element_oracle` on every lane: `(p_out, m, v)`. Contract 7.2,
-    seams O1 through O14, in the oracle's order (module note)."""
-    var g = ftz_lanes(g_in)  # O1
-    var p = ftz_lanes(p_in)  # O2
-    var mp = ftz_lanes(m_in)  # O3
-    var vp = ftz_lanes(v_in)  # O3
-    if cfg.weight_decay != Float32(0.0):
-        if cfg.kind == OPT_ADAMW:
-            p = ftz_lanes(pinned_mul_lanes(F32V(sc.decay_mul), p))
-        else:
-            g = ftz_lanes(identical_mul_add_simd[HOST_FW](F32V(cfg.weight_decay), p, g))
-    var ms = ftz_lanes(pinned_mul_lanes(F32V(cfg.beta1), mp))  # O5, PRODUCT
-    var m = ftz_lanes(identical_mul_add_simd[HOST_FW](F32V(sc.c1), g, ms))  # O6, FUSED
-    var g2 = ftz_lanes(pinned_mul_lanes(g, g))  # O7, PRODUCT
-    var vs = ftz_lanes(pinned_mul_lanes(F32V(cfg.beta2), vp))  # O8, PRODUCT
-    var v = ftz_lanes(identical_mul_add_simd[HOST_FW](F32V(sc.c2), g2, vs))  # O9, FUSED
-    var s = ftz_lanes(sqrt_lanes(v))  # O10
-    var sd = ftz_lanes(div_lanes(s, F32V(sc.rt_bc2)))  # O11
-    var dn = ftz_lanes(sd + F32V(cfg.eps))  # O12, eps OUTSIDE the sqrt
-    var q = ftz_lanes(div_lanes(m, dn))  # O13, a TRUE divide
-    var p_out = ftz_lanes(identical_mul_add_simd[HOST_FW](F32V(-sc.step_size), q, p))  # O14, FUSED
-    return (p_out, m, v)
+    seams O1 through O14: sequence/opt_torch_body.mojo's one element body
+    (`torch_adam_step`) on `HostLanes` (lane w995: the fourteen statements were
+    written a second time here)."""
+    var r = torch_adam_step(
+        HostLanes(p_in), HostLanes(g_in), HostLanes(m_in), HostLanes(v_in), cfg.kind == OPT_ADAMW, cfg.weight_decay,
+        sc.decay_mul, cfg.beta1, sc.c1, cfg.beta2, sc.c2, sc.rt_bc2, cfg.eps, sc.step_size)
+    return (r.p.v, r.m.v, r.v.v)
 
 
 def adam_host_rows(
@@ -126,14 +154,18 @@ def adam_host_rows(
                 var out = adam_lanes(
                     pp.unsafe_load[width=HOST_FW](i), gp.unsafe_load[width=HOST_FW](i),
                     mpp.unsafe_load[width=HOST_FW](i), vpp.unsafe_load[width=HOST_FW](i), cfg, sc)
-                pp.unsafe_store(i, out[0])
+                # a parameter that became NaN is the one NaN word, as every device kernel and the oracle store it
+                var stepped = out[0]
+                comptime if NAN_CANON_ON:
+                    stepped = stepped.ne(stepped).select(SIMD[DType.float32, HOST_FW](nan_f32()), stepped)
+                pp.unsafe_store(i, stepped)
                 mpp.unsafe_store(i, out[1])
                 vpp.unsafe_store(i, out[2])
                 i += HOST_FW
         while i < hi:
             var e = adam_element_oracle(pp.unsafe_load(i), gp.unsafe_load(i), mpp.unsafe_load(i),
                                         vpp.unsafe_load(i), cfg, sc)
-            pp.unsafe_store(i, e.p)
+            pp.unsafe_store(i, nan_canon_value_f32(e.p))
             mpp.unsafe_store(i, e.m)
             vpp.unsafe_store(i, e.v)
             i += 1

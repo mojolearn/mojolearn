@@ -1,0 +1,13 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+index fd56e7e258..ed243ec3ff 100644
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -2137,7 +2137,7 @@ def _d_beta_low_odds(a: D64, b: D64, p: D64, q: D64, mut low: D64) -> D64:
+ def _d_odds_share_pair(l: D64, low: D64) -> D64:
+     """1 / (1 + e^-(l + low)), low a last place of l or less: the share at l plus its slope there, share (1 - share), times low."""
+     var s = _d_odds_share(l)
+-    return dadd(s, dmul(dmul(s, _d_odds_share(dneg(l))), low))
++    return s  # SABOTAGE w982-odds-low: the log odds' second word is not given back to x, both columns
+ 
+ 
+ def d_beta_odds_inv(a: D64, b: D64, p: D64, q: D64) -> D64:

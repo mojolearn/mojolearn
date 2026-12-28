@@ -4,7 +4,7 @@
 """THE FOLD X WORD on the routes lane vdf-scope-linear4 moved to the device (2026-11-24;
 core/fold_x_device.mojo, core/member_fold_x.mojo), in a process with no Python.
 
-Each device case puts a 300 x 4 X (and its y) once into the fold store, takes one fold's rows (reversed, crossing
+Each device case puts a 300 x 4 X once into the fold store, takes one fold's rows (reversed, crossing
 the base) on the device and hands the entry the slot's word; the same entry over the host gather of the same rows
 is the oracle (the host-input route, whose device and CPU columns the release's one verification compares). Equal
 bytes put the fold route in that column.
@@ -19,20 +19,16 @@ Device column:
     case 1   ridge_fit_device_v1 (Ridge's weighted / one-column / several-target solve) over the X slot ==
              over the gather, weighted, two targets: every result word
     case 2   ols_predict_device_targets (a multi-target Ridge member's predict) over the slot == over the gather
-    case 3   member_r2_score_slot (a cd fold score, y in a slot) == member_r2_score over the host gather of y
-             (the same `_Reg` program, same entry): the same float64 bits
-    case 4   the limbs entry's non-finite word over a slot (RBFSampler's fold fit test): 0 on the finite fold,
+    case 3   the limbs entry's non-finite word over a slot (RBFSampler's fold fit test): 0 on the finite fold,
              nonzero with one NaN inside the fold
 
 FAIL-PROOF EDITS (each must fail the named case): drop the `dst < 0` branch of `center_device`
 (glm/impl/center_device.mojo; device 0, a negative host address); put back `enqueue_copy(dst_buf=x, src_ptr=x_ptr)`
-in `ols_predict_device_targets` (device 2); fill the y range from the host arena in `member_r2_score_slot`
-(device 3: zeros, a different R^2); delete the `a[0] < 0` refusal of glm/host/linear_fit_native.mojo (host 0).
+in `ols_predict_device_targets` (device 2); delete the `a[0] < 0` refusal of glm/host/linear_fit_native.mojo (host 0).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, check_cases_serial, CPU_COLUMN_BUILD, require
 from core.native_descriptor_abi import NativeDescriptorError
-from core.native_descriptor_call import native_descriptor_call
 from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
 from core.fold_x_device import FOLD_X_STORE
@@ -43,10 +39,6 @@ from x_linear.ridge_descriptor_host import ridge_fit_host_v1
 from x_linear.ridge_descriptor_device import ridge_fit_device_v1
 from glm.impl.ols_prep_device import ols_prep_device, OLS_PREP_SEPARATE
 from glm.p3_linear_impl import ols_predict_device_targets
-from core.entry_table import EntryRef, entry_ref_word
-from glm.linear_score_run import member_r2_score, member_r2_score_slot
-from x_metrics.descriptor_device import metrics_program_device_v1
-from core.xmetrics_descriptor_schema import MP_MODE, MP_VENDOR, MP_OPERATION_COUNT
 from svm.impl.scale_gamma_device import scale_gamma_limbs_device
 from svm.impl.scale_gamma_limbs import SG_SLOTS
 from kernel_methods.scale_gamma_exact import SGX_BAD
@@ -128,7 +120,7 @@ def _device_case(which: Int) raises:
         var y = List[Float32](length=FN, fill=0.0)
         for i in range(FN):  # small-loop(fixture targets)
             y[i] = Float32((i * 13) % 17) * Float32(0.5) - Float32(3.0)
-        if which == 4:
+        if which == 3:
             x[(FN - 2) * FD + 1] = Float32(0.0) / Float32(0.0)  # inside the fold (row FN - 2)
         var index = _fold(FN)
         var n = len(index)
@@ -141,9 +133,7 @@ def _device_case(which: Int) raises:
         var store_ctx = DeviceContext()
         var store = FOLD_X_STORE.get_or_create_ptr()
         var base = store[].put(store_ctx, Int(x.unsafe_ptr()), FN * FD)
-        var base_y = store[].put(store_ctx, Int(y.unsafe_ptr()), FN)
         var slot = store[].take_rows(store_ctx, base, FD, Int(index.unsafe_ptr()), n)
-        var slot_y = store[].take_rows(store_ctx, base_y, 1, Int(index.unsafe_ptr()), n)
         var word = fold_x_word(slot)
         var failure = String("")
         try:
@@ -227,17 +217,6 @@ def _device_case(which: Int) raises:
                 _same(pa, pb, "multi-target predictions")
                 _ = coef^
                 _ = icpt^
-            elif which == 3:
-                var mode = native_descriptor_call(metrics_program_device_v1, MP_MODE, [], [], [])
-                var vendor = native_descriptor_call(metrics_program_device_v1, MP_VENDOR, [], [], [])
-                var metrics = EntryRef(metrics_program_device_v1, entry_ref_word(mode, vendor, MP_OPERATION_COUNT))
-                var pred = List[Float32](length=n, fill=0.0)
-                for r in range(n):  # small-loop(fixture predictions)
-                    pred[r] = y_fold[r] * Float32(0.875) + Float32(0.25)
-                var a = member_r2_score_slot(metrics, slot_y, Int(pred.unsafe_ptr()), n)
-                var b = member_r2_score(metrics, Int(y_fold.unsafe_ptr()), Int(pred.unsafe_ptr()), n)
-                require(a.to_bits() == b.to_bits(), "the slot R^2 differs: " + String(a) + " vs " + String(b))
-                _ = pred^
             else:
                 var ctx = process_ctx[_CTX]()
                 var la = List[Int64](length=SG_SLOTS, fill=Int64(0))
@@ -252,9 +231,7 @@ def _device_case(which: Int) raises:
         except error:
             failure = String(error)
         store[].free(store_ctx, slot)
-        store[].free(store_ctx, slot_y)
         store[].free(store_ctx, base)
-        store[].free(store_ctx, base_y)
         _ = x^
         _ = y^
         _ = index^
@@ -269,7 +246,7 @@ def test_device_fixtures() raises:
         def body(which: Int) raises:
             _device_case(which)
 
-        check_cases_serial("vdf_scope_linear4_fold device", 5, body)
+        check_cases_serial("vdf_scope_linear4_fold device", 4, body)
 
 
 def main() raises:

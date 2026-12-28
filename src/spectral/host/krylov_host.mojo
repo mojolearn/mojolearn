@@ -21,7 +21,7 @@ from x_decomp.eigh_ops_host import eigh_op_sym_host
 from x_decomp.lanczos_step import lz_break_word
 
 
-struct KrylovHostOps(KrylovOps):
+struct KrylovHostOps(KrylovOps, Movable):
     var matrices: KrylovMatrices
     var buffers: List[List[Float32]]
 
@@ -127,11 +127,14 @@ struct KrylovHostOps(KrylovOps):
         raise Error("RuntimeError: mojolearn.sparse.linalg: an answer on the device from the CPU's solver")
 
     def load(mut self, dst: Int, words: List[Float32], count: Int) raises:
-        for i in range(count):  # small-loop(W or a small matrix of a restart)
-            self.buffers[dst][i] = words[i]
+        self.put(dst, Int(words.unsafe_ptr()), count)
+        _ = len(words)  # read through its address above
 
     def fetch(mut self, src: Int, count: Int, dst: Int) raises:
         unsafe_memcpy(dest=F32Ptr(unsafe_from_address=dst), src=self._words(src), count=count)
+
+    def place(self, b: Int, at: Int) -> Int:
+        return Int(self._words(b, at))
 
     def schur(mut self, n: Int, h: List[Float32], mut t: List[Float32], mut z: List[Float32]) raises:
         krylov_schur[False](n, h, t, z)

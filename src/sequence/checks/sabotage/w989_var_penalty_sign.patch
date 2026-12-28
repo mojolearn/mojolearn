@@ -1,0 +1,13 @@
+diff --git a/tsa/forecast_x_member.mojo b/tsa/forecast_x_member.mojo
+--- a/tsa/forecast_x_member.mojo
++++ b/tsa/forecast_x_member.mojo
+@@ -786,7 +786,8 @@
+         var free = Float64(p * k * k + k * (kt + kx))
+         var value: Float64
+         if ic == _IC_AIC:
+-            value = ld + 2.0 / t * free
++            # SABOTAGE w989-var-penalty-sign (lane w989): the penalty subtracted (host code of both columns)
++            value = ld - 2.0 / t * free
+         elif ic == _IC_BIC:
+             value = ld + identical_log64(t) / t * free
+         elif ic == _IC_HQIC:

@@ -1,8 +1,13 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+index fd56e7e258..2f41aff3a1 100644
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -1675,3 +1675,3 @@
-         var low = d_beta_low_log(dmul(D64_HALF, dof), D64_HALF, log_y)
--        return dsub(low, _LN2) if far else dexp(low)
-+        return low if far else dexp(low)  # SABOTAGE w866-t-far-power: the two-sided tail for one side past 1e150, both columns
-     comptime if is_apple_gpu():
+@@ -2509,7 +2509,7 @@ def d_student_ask(dof: D64, t: D64, far: Bool) -> D64:
+         if far:
+             var log_y = dsub(dlog(dof), dmul(D64_TWO, dlog(x)))
+             log_y = dsub(log_y, sd_log1p(ddiv(ddiv(dof, x), x)))
+-            return dsub(d_beta_low_log(dmul(D64_HALF, dof), D64_HALF, log_y), _LN2)
++            return d_beta_low_log(dmul(D64_HALF, dof), D64_HALF, log_y)  # SABOTAGE w866-t-far-power: the two-sided tail for one side past 1e150, both columns
+         # THE LEADING POWER'S VALUE IN TWO WORDS (lane w982, the note at the imports): it was e^`d_beta_low_log`, whose word,
+         # some hundreds, held 2^-52 of itself (a tail of 1e-300 at 1.5 degrees of freedom is at t = 1e200). log y = log dof -
+         # 2 log |t| from the two logarithms in two words (two turns of one loop: an Apple kernel holds the logarithm once),

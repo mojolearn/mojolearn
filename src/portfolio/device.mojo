@@ -218,7 +218,7 @@ def portfolio_qp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
 def portfolio_cvar_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     """Operation 3 (lane new-finance): the batch of minimum-CVaR portfolios, one thread per portfolio
     (portfolio/cvar_body.mojo). One upload of the inputs (none of one lent on the device), the launches, one download of
-    each output."""
+    each output (none of the weights where they are answered on the device)."""
     var n = p[CW_N]
     var batch = p[CW_BATCH]
     var T = p[CW_T]
@@ -234,7 +234,7 @@ def portfolio_cvar_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var dt = _up(ctx, a[4], pf_input_count(p[CW_STARGET], 1 if has_t else 0, batch), _lent(lent, 4))
     var da = _up(ctx, a[5], pf_input_count(p[CW_SA], k * n, batch), _lent(lent, 5))
     var db = _up(ctx, a[6], pf_input_count(p[CW_SB], k, batch), _lent(lent, 6))
-    var dw = ctx.enqueue_create_buffer[DType.float32](batch * n)
+    var dw = answer_words[DType.float32](ctx, a[7], batch * n, _lent(lent, 7))
     var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * CI_LEN)
     var words = pf_words32(p)
     var floats = pf_floats32(f)
@@ -257,7 +257,7 @@ def portfolio_cvar_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
             grid_dim=(_grid(count), 1, 1), block_dim=(PF_TPB, 1, 1))
         first += count
     ctx.synchronize()
-    _download(ctx, dw, batch * n, a[7])
+    _land(ctx, dw, batch * n, a[7], _lent(lent, 7))
     _download(ctx, dinfo, batch * CI_LEN, a[8])
     # the buffers the queued launches read stay alive past the last download (AGENTS.md part 6)
     _ = dr^

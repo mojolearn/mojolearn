@@ -300,10 +300,13 @@ def _segments_host(p: SigProgram) raises:
         axes_host(rq)
     var stats = List[Float32](length=2 * rows, fill=Float32(0))
     var segs = List[Float32](length=rows * nperseg, fill=Float32(0))
-    var spec = List[Float32](length=2 * rows * keep, fill=Float32(0))
+    # lane w992: the spectra are an answer of a call that keeps them (word 6), else a workspace
+    var spec = List[Float32](length=2 * rows * keep if p.zf == 0 else 0, fill=Float32(0))
     var stp: SigPtr = stats.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var sgp: SigPtr = segs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var spp: SigPtr = spec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    if p.zf != 0:
+        spp = _ptr(p.zf)
     if detrend != SIG_DETREND_NONE:
         if shapes:
             _stat_host[True](x, x2, stp, rows, units, nseg, nx, ix, ny, iy, nperseg, step, detrend, centre, sxx)

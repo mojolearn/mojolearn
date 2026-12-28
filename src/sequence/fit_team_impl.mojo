@@ -31,7 +31,10 @@ from sequence.fit_team import (
     prophet_team_priv,
     prophet_team_shared,
 )
-from sequence.prophet_coop import PROPHET_COOP, PROPHET_COOP_TPB, prophet_coop_priv, prophet_coop_shared
+from sequence.prophet_coop import (
+    PROPHET_COOP, PROPHET_COOP_TPB, prophet_coop_priv, prophet_coop_shared, prophet_growth_shared,
+)
+from sequence.prophet import OP_PROPHET_GROWTH_FIT
 # lane new-finance (2026-12-06): the fit words' innovation density (the optional tenth word)
 from sequence.garch import garch_words_dist, garch_words_stall_given
 from sequence.garch_words import GARCH_DIST_T
@@ -46,6 +49,8 @@ from sequence.ops_impl import (
     fval,
     ival,
     prophet_fit_impl,
+    prophet_growth_args,
+    prophet_growth_word,
 )
 
 #: device words a group of series may hold in shared and private rows; a
@@ -206,9 +211,11 @@ def garch_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int]) raises 
 
 def prophet_fit_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
     """prophet_fit_impl's contract over one block per series (FAST's long
-    series keep prophet_fit_impl's chunked likelihood)."""
-    if len(addrs) != 9 or len(ip) != 8 or len(fp) != 1:
-        raise Error("prophet_fit: requires 9 addresses, 8 integer and 1 float parameters")
+    series keep prophet_fit_impl's chunked likelihood). A logistic or flat
+    trend is fitted on the cooperative path in every mode."""
+    var growth = prophet_growth_word(addrs, ip, 9, 8, "prophet_fit")
+    if len(fp) != 1:
+        raise Error("prophet_fit: requires 1 float parameter")
     var B = ival(ip, 0)
     var N = ival(ip, 1)
     var ns = ival(ip, 2)
@@ -218,7 +225,7 @@ def prophet_fit_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int], f
     if B < 1 or N < 2 or ns < 0 or nh < 0 or K < 0 or S < 0:
         raise Error("prophet_fit: B >= 1, N >= 2 and nonnegative counts")
     comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        if N >= PROPHET_FAST_MIN_N:
+        if N >= PROPHET_FAST_MIN_N and growth == 0:
             return prophet_fit_impl(ex, addrs, ip, fp)
     var P = 3 + S + K
     # rows per series: R words per thread (NT threads), SH shared; the
@@ -229,10 +236,11 @@ def prophet_fit_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int], f
     var SH = prophet_team_shared(N, P)
     var G = _group(B, SH, R)
     var RT = NT * R
-    comptime if PROPHET_COOP:
+    var coop = PROPHET_COOP or growth != 0
+    if coop:
         NT = PROPHET_COOP_TPB
         R = prophet_coop_priv(P, NT)
-        SH = prophet_coop_shared(N, P, NT)
+        SH = prophet_coop_shared(N, P, NT) if growth == 0 else prophet_growth_shared(N, P, NT)
         G = _group(B, SH + R, 0)
         RT = R
     var X = _prophet_X(ex, addrs[2], addrs[3], addrs[4], N, ns, nh, K)
@@ -274,10 +282,12 @@ def prophet_fit_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int], f
     a.i11 = SH
     # a point's pass A and pass B work, against the lead's GARCH step
     var per_eval = N * (2 + (S + K + SEQ_TEAM_TPB - 1) // SEQ_TEAM_TPB)
-    comptime if PROPHET_COOP:
+    if coop:
         # a thread's share: its N / NT points in pass A and in each of the
         # P + 1 block-wide accumulators
         per_eval = (N + NT - 1) // NT * (S + K + P + 1) + 2 * (P + 1)
+    if growth != 0:
+        prophet_growth_args(ex, a, addrs, 9, growth, N)
     var s0 = 0
     while s0 < B:
         var g = min(G, B - s0)
@@ -285,8 +295,12 @@ def prophet_fit_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int], f
             _zero(ex, Pv, g * RT)
         a.i8 = s0
         a.i9 = _team_budget(g, 2 * per_eval)
-        _run_team[OP_PROPHET_FIT](ex, a, g, Fl, wit, "Prophet fit slice", Sh, Pv, g * SH, g * RT,
-                                  sv[0], sv[1], NT)
+        if growth != 0:
+            _run_team[OP_PROPHET_GROWTH_FIT](ex, a, g, Fl, wit, "Prophet fit slice", Sh, Pv, g * SH, g * RT,
+                                             sv[0], sv[1], NT)
+        else:
+            _run_team[OP_PROPHET_FIT](ex, a, g, Fl, wit, "Prophet fit slice", Sh, Pv, g * SH, g * RT,
+                                      sv[0], sv[1], NT)
         s0 += g
     ex.sync()
     ex.download(fptr(addrs[7], "params"), Pm, B * P)

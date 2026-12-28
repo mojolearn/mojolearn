@@ -21,16 +21,18 @@ buffers; the caller's X is read in place and never written.
 `RDev` is the resident half (pool, upload/download and the device entries);
 `NoRDev` stands in on the host binding, where nothing is resident.
 """
-from std.memory import unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy
 
 from x_decomp.api import absmax_sign_run, ew_run, gemm_run, move_run, order_f_run, rand_run, svd_run
 from x_decomp.cells import F32Ptr, I32Ptr, div0
 from x_decomp.csr_host import (
     csr_cov_host, csr_mm_host, csr_segment_css_host, csr_segment_sums_host, csr_transpose_host,
 )
-from x_decomp.descriptor_schema import RSVD_NORMALIZER_AUTO, RSVD_NORMALIZER_LU, RSVD_NORMALIZER_NONE
+from x_decomp.descriptor_schema import RSVD_LANCZOS, RSVD_NORMALIZER_AUTO, RSVD_NORMALIZER_LU, RSVD_NORMALIZER_NONE
 from x_decomp.exec_trait import Exec
 from x_decomp.lu_rect import LUR_P_NONE, lur_factor_host, lur_split_host
+from x_decomp.orth_step_cells import OS_ATTAIN, OrthStep, os_scratch_words
+from x_decomp.orth_step_host import orth_step_host
 from x_decomp.select_ops import order_small_run
 
 # x_decomp/cells.mojo op codes (`_OP` in _expansion_decomp.py)
@@ -47,6 +49,7 @@ comptime _OP_SELECT = 35
 # x_decomp/moves.mojo move ops (`_MV_*` in _expansion_decomp.py)
 comptime _MV_TAKE_ROWS = 0
 comptime _MV_TRANSPOSE = 1
+comptime _MV_PLACE_COLS = 2
 comptime _MV_TAKE_COLS = 4
 #: `_Kit._SEL_MAX`: the device reduce's max (a NaN anywhere gives NaN)
 comptime _SEL_MAX = 1
@@ -57,6 +60,8 @@ comptime _RSVD_STREAM = 30
 comptime _RSVD_KIND = 1
 #: `orthonormal_completed`'s rounds at most: one completes any basis whose draws are independent
 comptime _COMPLETION_ROUNDS = 4
+#: `lanczos_range_body`'s restarts at most, a row of the matrix' smaller side (SciPy's maxiter: 10 n)
+comptime _LZ_RESTARTS = 10
 
 
 trait RDev:
@@ -128,6 +133,11 @@ trait RDev:
     @staticmethod
     def orth(a: Int, dst: Int, m: Int, l: Int, work: Int) raises:
         """Enqueued only: `work` stays live past the caller's next wait."""
+        ...
+
+    @staticmethod
+    def orth_step(v: Int, basis: Int, state: Int, held: Int, scratch: Int, state_words: Int, step: OrthStep) raises:
+        """The vector v made the basis' next unit row (x_decomp/orth_step_device.mojo). Enqueued only."""
         ...
 
     @staticmethod
@@ -271,6 +281,10 @@ struct NoRDev(RDev):
         raise Error("x_decomp: no resident matrices on the host binding")
 
     @staticmethod
+    def orth_step(v: Int, basis: Int, state: Int, held: Int, scratch: Int, state_words: Int, step: OrthStep) raises:
+        raise Error("x_decomp: no resident matrices on the host binding")
+
+    @staticmethod
     def lu_l(a: Int, dst: Int, m: Int, l: Int) raises:
         raise Error("x_decomp: no resident matrices on the host binding")
 
@@ -375,6 +389,21 @@ struct RKit[E: Exec, D: RDev, RES: Bool](Movable):
         self.allocations.clear()
         self.orth_work = -1
         self.orth_work_len = 0
+
+    def mark(self) -> Tuple[Int, Int, Int]:
+        """The kit's matrices, host words and device allocations so far, for `release`."""
+        return (len(self.mats), len(self.hosts), len(self.allocations))
+
+    def release(mut self, to: Tuple[Int, Int, Int]) raises:
+        """Everything made since `mark` answered `to` is let go: one step's matrices, none of which a later step reads. A
+        matrix older than the mark must not have moved to a device since (`device` it before the mark). A device buffer
+        returns to the pool behind the launches that read it, in stream order."""
+        while len(self.allocations) > to[2]:  # driver-loop: over one step's device allocations
+            Self.D.free(self.allocations.pop())
+        while len(self.hosts) > to[1]:  # driver-loop: over its host matrices
+            _ = self.hosts.pop()
+        while len(self.mats) > to[0]:  # driver-loop: over their records
+            _ = self.mats.pop()
 
     def r(self, a: Int) -> Int:
         return self.mats[a].rows
@@ -1119,6 +1148,228 @@ def randomized_range_body[E: Exec, D: RDev, RES: Bool, SPARSE: Bool](
     return kit.orth(aq)
 
 
+def _lz_room[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], vectors: Int, length: Int) raises -> Int:
+    """Room for a basis of `vectors` rows, on the kit's column."""
+    comptime if RES:
+        return kit.device_output(vectors, length)
+    else:
+        return kit.zeros(vectors, length)
+
+
+def _lz_put[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], dst: Int, v: Int, offset: Int) raises:
+    """The words of v to dst's from `offset` on, in place."""
+    var count = kit.r(v) * kit.c(v)
+    var total = kit.r(dst) * kit.c(dst)
+    var one = kit.unused_operand()
+    comptime if RES:
+        var source = kit.device(v)
+        var index = kit.device(one)
+        var place = kit.device(dst)
+        D.move(source, index, place, _MV_PLACE_COLS, count, 1, 1, offset, 0, 0, count, total, 1)
+    else:
+        var source = kit.ptr(v)
+        var index = kit.ptr(one)
+        var place = kit.ptr(dst)
+        move_run(_MV_PLACE_COLS, source, index, place, count, 1, 1, offset, 0, 0, count, total, 1)
+
+
+@always_inline
+def _lz_step[E: Exec, D: RDev, RES: Bool](
+    mut kit: RKit[E, D, RES], v: Int, basis: Int, state: Int, held: Int, scratch: Int, step: OrthStep
+) raises:
+    """The column v made the basis' next unit row, and `held` too (x_decomp/orth_step_cells.mojo), its length a word of
+    `state`: nothing is read on the host."""
+    comptime if RES:
+        var source = kit.device(v)
+        var rows = kit.device(basis)
+        var words = kit.device(state)
+        var beside = kit.device(held)
+        var room = kit.device(scratch)
+        D.orth_step(source, rows, words, beside, room, kit.c(state), step)
+    else:
+        orth_step_host(kit.ptr(v), kit.ptr(basis), kit.ptr(state), kit.ptr(held), kit.ptr(scratch), step)
+
+
+def _lz_draw[E: Exec, D: RDev, RES: Bool](
+    mut kit: RKit[E, D, RES], basis: Int, vectors: Int, state: Int, held: Int, scratch: Int, seed: Int
+) raises:
+    """A drawn unit vector orthogonal to the basis' first `vectors` rows (fewer than it is long) as the next one, its
+    length `state`'s last word: 0 when the draw lay in their span."""
+    var opened = kit.mark()
+    var length = kit.c(basis)
+    var drawn = kit.rand(length, 1, seed)
+    _lz_step(kit, drawn, basis, state, held, scratch, OrthStep(length, vectors, vectors, kit.c(state) - 1, -1, Float32(0)))
+    kit.release(opened)
+
+
+def lanczos_range_body[E: Exec, D: RDev, RES: Bool, SPARSE: Bool](
+    mut kit: RKit[E, D, RES], a: Int, op: CsrOperand, rows: Int, cols: Int, components: Int, tolerance: Float64, seed: Int,
+    transposed: Bool,
+) raises -> Int:
+    """THE BASIS OF svd_solver='arpack' (lane w990): the left vectors, rows x ncv, of the implicitly restarted Golub-Kahan-
+    Lanczos bidiagonalization of A from a drawn start, whose span holds the `components` = k largest singular triplets to the
+    tolerance. `randomized_core_body` takes the small SVD of its product with A, as it does of the randomized basis.
+
+    scipy.sparse.linalg.svds(solver='arpack'), which scikit-learn's 'arpack' calls, runs ARPACK's implicitly restarted
+    Lanczos on A^T A. This is that method on A itself, without the squares, to which float32 would lose every singular
+    value below 3e-4 of the largest (spectral/sparse_eigs_run.mojo does the same for svds). A V = U B, B upper bidiagonal,
+    every new vector orthogonal to all before it. ncv = min(max(2 k + 1, 20), the smaller side), SciPy's rule: a basis as
+    long as the smaller side is exact and is not restarted.
+
+    THE RESTART is the standard thick-restart formulation, which in exact arithmetic is ARPACK's implicit restart with exact
+    shifts. It follows from the steps' own relations. After ncv of them, with v the vector the next step would have taken and
+    e the last unit vector,
+      A V = U B,   A^T U = V B^T + beta v e^T.
+    With B = P S Q^T this is, for the turned bases U P and V Q,
+      A (V Q) = (U P) S,   A^T (U P) = (V Q) S + beta v (e^T P),
+    so the first ncv // 2 >= k columns of U P and V Q, and v after the latter, satisfy the same two relations with S's part on
+    B's diagonal and beta P[ncv - 1, i], triplet i's coupling to v, in the column after it: the steps go on from there. The
+    two bases never hold more than ncv and ncv + 1 vectors.
+
+    THE TEST, ARPACK's with the tol ** 2 that svds hands it for A^T A: the residual beta |P[ncv - 1, i]| of each wanted
+    triplet is at most tol^2 s_i, or what float32's rounding leaves, 2^-20 of the largest singular value.
+    THE BOUND: 10 restarts a row of the smaller side, eigsh's maxiter, then a refusal in ARPACK's words; a restart is
+    ncv - ncv // 2 steps, so there are at most ncv + 10 min(rows, cols) (ncv - ncv // 2) of them.
+    THE START is the kit's normal draw of `seed` (scikit-learn's is a uniform one that differs from run to run when
+    random_state is None; None is seed 0 here).
+    A BREAKDOWN: a vector that vanishes ends an invariant subspace. A left one stays zero (the caller drops it), a right one
+    is drawn anew, each from the next seed, so a repeated singular value past it is found too.
+    HOST READS: the lengths of a restart's steps, B's words, once after the last of them, and its small SVD. The steps stay
+    on the device (x_decomp/orth_step_cells.mojo) and run on past a breakdown, which the read shows: the steps after it, made
+    from a zero vector, are made again from the drawn one, one step to the first read after it and twice as many to each
+    next, so that a matrix of many breakdowns throws few steps away.
+    LAUNCHES a step, on a GPU: the two products with X, and four a side of the matrix, seven for a side longer than 16,384.
+    A step's matrices are let go before the next."""
+    # what every step reads is made, and on a GPU uploaded, before the first mark (`RKit.release`)
+    var zero = kit.unused_operand()
+    comptime if RES:
+        _ = kit.device(zero)
+        comptime if SPARSE:
+            var arrays: List[Int] = [op.ptr, op.idx, op.val, op.tptr, op.tidx, op.tval, op.mean]
+            for i in range(len(arrays)):  # small-loop(the operand's arrays)
+                if arrays[i] >= 0:
+                    _ = kit.device(arrays[i])
+        else:
+            _ = kit.device(a)
+    var most = min(rows, cols)
+    var square = tolerance * tolerance
+    var width = min(most, max(2 * components + 1, 20))
+    var left = _lz_room(kit, width, rows)
+    var right = _lz_room(kit, min(width + 1, cols), cols)
+    var current = _lz_room(kit, cols, 1)
+    var scratch = _lz_room(kit, 1, max(os_scratch_words(rows, width), os_scratch_words(cols, width + 1)))
+    # the lengths the steps write: B's diagonal, the words beside it, the largest length before each half step and after the
+    # last, and a drawn vector's; `said` is what the host has read of them
+    var state = _lz_room(kit, 1, 4 * width + 2)
+    var said = kit.zeros(1, 4 * width + 2)
+    var lengths = kit.ptr(said)
+    _lz_draw(kit, right, 0, state, current, scratch, seed)
+    var drawn = True
+    # B's diagonal, the word beside it (of a kept triplet: its coupling to column `kept`), and how many are kept
+    var alphas = List[Float64](length=width, fill=0.0)
+    var betas = List[Float64](length=width, fill=0.0)
+    var kept = 0
+    var scale = 0.0
+    var draws = 0
+    var restarts = 0
+    while True:  # driver-loop: over the restarts, at most _LZ_RESTARTS a row of the smaller side
+        var start = kept
+        var ahead = width
+        while start < width:  # driver-loop: over the reads of the lengths, one unless a right vector vanishes
+            var stop = min(start + ahead, width)
+            for j in range(start, stop):  # driver-loop: over the Lanczos steps, each made from the one before
+                var step = kit.mark()
+                var u: Int
+                comptime if SPARSE:
+                    u = csr_apply(kit, op, current, transposed)
+                else:
+                    u = kit.mm(a, current)
+                _lz_step(kit, u, left, state, u, scratch,
+                         OrthStep(rows, j, j, j, 2 * (width + j), Float32(scale) if j == start else Float32(-1)))
+                if j + 1 < cols:
+                    var w: Int
+                    comptime if SPARSE:
+                        w = csr_apply(kit, op, u, not transposed)
+                    else:
+                        w = kit.mm(a, u, ta=True)
+                    _lz_step(kit, w, right, state, current, scratch,
+                             OrthStep(cols, j + 1, j + 1, width + j, 2 * (width + j) + 1, Float32(-1)))
+                kit.release(step)
+            kit.copy_out(state, lengths, 4 * width + 2)
+            if drawn and lengths.unsafe_load(4 * width + 1) == Float32(0):
+                raise Error("RuntimeError: mojolearn: the Lanczos bidiagonalization found no further start vector")
+            drawn = False
+            ahead *= 2
+            for j in range(start, stop):  # small-loop(the lengths read)
+                alphas[j] = Float64(lengths.unsafe_load(j))
+                betas[j] = 0.0
+                if j + 1 < cols:
+                    betas[j] = Float64(lengths.unsafe_load(width + j))
+                    scale = Float64(lengths.unsafe_load(2 * (width + j) + 2))
+                start = j + 1
+                if betas[j] == 0.0 and start < width:
+                    # an invariant subspace: a drawn vector is the next (none is needed after the last step, whose residual
+                    # is zero, nor when the right basis is whole: start is then cols, and width)
+                    draws += 1
+                    _lz_draw(kit, right, start, state, current, scratch, seed + draws)
+                    drawn = True
+                    ahead = 1
+                    break
+        if width == most:
+            break
+        # (here width < most <= cols: the right basis has its width + 1 rows, and `current` holds the last of them)
+        var tested = kit.mark()
+        var small = kit.zeros(width, width)
+        var words = kit.ptr(small)
+        for i in range(width):  # small-loop(the projected matrix)
+            words.unsafe_store(i * width + i, Float32(alphas[i]))
+            var beside = kept if i < kept else i + 1
+            if beside < width:
+                words.unsafe_store(i * width + beside, Float32(betas[i]))
+        var parts = kit.thin_svd(small)
+        var p = kit.ptr(parts[0])
+        var s = kit.ptr(parts[1])
+        var last = (width - 1) * width  # P's last row
+        var beta = betas[width - 1]
+        var floor = Float64(OS_ATTAIN) * Float64(s.unsafe_load(0))
+        var settled = True
+        for i in range(components):  # small-loop(the wanted triplets)
+            var rest = beta * abs(Float64(p.unsafe_load(last + i)))
+            if not (rest <= max(square * Float64(s.unsafe_load(i)), floor)):
+                settled = False
+        if settled:
+            kit.release(tested)
+            break
+        if restarts == _LZ_RESTARTS * most:
+            raise Error("RuntimeError: ARPACK error -1: No convergence (" + String(restarts) + " iterations): the "
+                + "'arpack' solver found fewer than n_components singular vectors; pass a larger tol, or another solver")
+        restarts += 1
+        kept = width // 2
+        var turn_left = kit.zeros(kept, width)
+        var turn_right = kit.zeros(kept, width)
+        var tl = kit.ptr(turn_left)
+        var tr = kit.ptr(turn_right)
+        var q = kit.ptr(parts[2])
+        for i in range(kept):  # small-loop(the kept triplets)
+            # (a value of rounding alone has no left vector: its row is zero, as a breakdown leaves it)
+            var value = Float64(s.unsafe_load(i))
+            var live = value > floor
+            alphas[i] = value if live else 0.0
+            betas[i] = beta * Float64(p.unsafe_load(last + i)) if live else 0.0
+            for c in range(width):  # small-loop(its part of each basis vector)
+                tl.unsafe_store(i * width + c, p.unsafe_load(c * width + i) if live else Float32(0.0))
+                tr.unsafe_store(i * width + c, q.unsafe_load(i * width + c))
+        var spanned = kit.add(kit.mats[right].host, kit.mats[right].dev, width, cols)
+        _lz_put(kit, left, kit.mm(turn_left, left), 0)
+        _lz_put(kit, right, kit.mm(turn_right, spanned), 0)
+        _lz_put(kit, right, current, kept * cols)
+        kit.release(tested)
+    var made = kit.transpose(left)
+    # (each restart's product adds a rounding to the kept vectors' angles: the span is what the caller needs, so it is
+    # orthonormalized once at the end)
+    return kit.orth(made) if restarts > 0 else made
+
+
 def orthonormal_completed[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], basis: Int, seed: Int) raises -> Int:
     """`basis` (no wider than long; its columns orthonormal or 0) with every zero column replaced by a unit vector
     orthogonal to all the others, as the Q of scikit-learn's QR is orthonormal whatever the rank: normal draws, less their
@@ -1166,7 +1417,13 @@ def randomized_core_body[E: Exec, D: RDev, RES: Bool, SPARSE: Bool](
     var width = min(components + oversamples, min(rows, cols))
     if width < components:
         raise Error("randomized PCA: the sketch is narrower than n_components")
-    var q = randomized_range_body[E, D, RES, SPARSE](kit, a, op, cols, width, iterations, seed, transposed, normalizer)
+    var q: Int
+    if normalizer == RSVD_LANCZOS:
+        # (the iterations word is the tolerance's bits: x_decomp/descriptor_schema.mojo)
+        q = lanczos_range_body[E, D, RES, SPARSE](kit, a, op, rows, cols, components,
+                                                  Float64(bitcast[DType.float32](UInt32(iterations))), seed, transposed)
+    else:
+        q = randomized_range_body[E, D, RES, SPARSE](kit, a, op, cols, width, iterations, seed, transposed, normalizer)
     if normalizer == RSVD_NORMALIZER_NONE:
         # products left as they are round A's small directions away, so a zero column does not say that A lacks one:
         # the basis is completed, as scikit-learn's final QR completes it

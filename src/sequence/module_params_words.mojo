@@ -170,7 +170,7 @@ comptime LF_MAX_NORM = 0     # clip_grad_norm_'s max_norm (LS_CLIP)
 comptime LF_INV_SCALE = 1    # 1 / the GradScaler's scale, the host's float32 (LS_SCALED)
 comptime LF_RANGE = 2        # range r's eight at LF_RANGE + LF_RANGE_WORDS r, by the form:
                              # OPT: lr, f1, f2, eps, weight_decay, f5, f6, f7 (the host scalars of the step, computed
-                             # by the optimizer as opt_scalars does; RAdam's f5, f6 amp_radam_scalars);
+                             # by the optimizer as opt_scalars does; RAdam's f5, f6 torch_radam_scalars);
                              # LAMB: lr, beta1, beta2, eps, weight_decay, max_grad_norm, bc1, bc2;
                              # Adafactor: lr, beta2_decay, eps1, eps2, clip threshold, weight_decay, 0, 0
                              # (the state's first words, Adagrad's initial_accumulator_value included, come with the

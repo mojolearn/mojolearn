@@ -1,0 +1,8 @@
+diff --git a/interpolate/back_cells.mojo b/interpolate/back_cells.mojo
+--- a/interpolate/back_cells.mojo
++++ b/interpolate/back_cells.mojo
+@@ -289,3 +289,3 @@
+     w[unsafe_offset=a.i1 + u] = place[unsafe_offset=1 + k] if there else UInt64(0xFFFFFFFFFFFFFFFF)
+-    w[unsafe_offset=a.i2 + u] = dcanon(place[unsafe_offset=1 + a.i4 + k]) if there else D64_ZERO
++    w[unsafe_offset=a.i2 + u] = D64_ZERO  # SABOTAGE w992-weightless
+

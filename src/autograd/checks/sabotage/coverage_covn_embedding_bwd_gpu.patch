@@ -19,4 +19,4 @@ index 0f7aef7766..8548fc051b 100644
 +                            e_n = e_n - 1  # SABOTAGE coverage (covn-seq): the fault
                          embedding_backward_into(
                              ex, n.saved.p0, n.grad, contribution, e_n, e_vocab, n.saved.i2, n.saved.i3,
-                             emb_carry, e_plan, e_begin, e_perm, e_keys,
+                             emb_carry, e_plan, e_begin, e_perm, e_keys, n.saved.i5 != 0,

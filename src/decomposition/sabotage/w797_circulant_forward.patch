@@ -1,8 +1,13 @@
 diff --git a/decomposition/toeplitz_fourier.mojo b/decomposition/toeplitz_fourier.mojo
 --- a/decomposition/toeplitz_fourier.mojo
 +++ b/decomposition/toeplitz_fourier.mojo
-@@ -364,3 +364,3 @@
-         var spectrum = mx_joined(a, made)
--        var solved = ft_pairs[DEVICE](Int(spectrum.unsafe_ptr()), len(c_of), n, 1, n, True)
-+        var solved = ft_pairs[DEVICE](Int(spectrum.unsafe_ptr()), len(c_of), n, 1, n, False)  # SABOTAGE w797-circulant-forward: the forward transform for the inverse one, both columns
-         _ = len(spectrum)  # read through its address above
+@@ -255,3 +255,3 @@
+         var pairs = mx_joined_there(a, spectrum)
+-        var made = ft_pairs[DEVICE](Int(pairs.unsafe_ptr()), True, spectrum.rows, spectrum.cols, axis, n, True)
++        var made = ft_pairs[DEVICE](Int(pairs.unsafe_ptr()), True, spectrum.rows, spectrum.cols, axis, n, False)  # SABOTAGE w797-circulant-forward: the forward transform for the inverse one, both columns
+         _ = pairs^  # read by the transform, which has waited
+@@ -260,3 +260,3 @@
+         var pairs = mx_joined(a, spectrum)
+-        var made = ft_pairs[DEVICE](Int(pairs.unsafe_ptr()), False, spectrum.rows, spectrum.cols, axis, n, True)
++        var made = ft_pairs[DEVICE](Int(pairs.unsafe_ptr()), False, spectrum.rows, spectrum.cols, axis, n, False)  # SABOTAGE w797-circulant-forward: and on the CPU
+         _ = len(pairs)  # read through its address above

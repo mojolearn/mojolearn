@@ -1,0 +1,12 @@
+diff --git a/spectral/dense_pencil.mojo b/spectral/dense_pencil.mojo
+--- a/spectral/dense_pencil.mojo
++++ b/spectral/dense_pencil.mojo
+@@ -124,7 +124,7 @@
+     if weighted:
+         mass = m.unsafe_load(t)
+     var c = tf_fma(-p, mass, a.unsafe_load(t))
+-    var turn = tf_mul(s, mass)
++    var turn = tf_mul(tf_mul(s, Float32(0.0)), mass)  # SABOTAGE w1003-shift-turn-dropped: the system of the shift's real part alone, both columns
+     big.unsafe_store(2 * i * n + j, c)
+     big.unsafe_store(2 * i * n + n + j, turn)
+     big.unsafe_store(2 * (n + i) * n + j, -turn)

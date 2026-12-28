@@ -613,8 +613,8 @@ def _lp_options(v: _Options, method: Int, where: String) raises -> _LpOptions:
         k = v.find("simplex_dual_edge_weight_strategy", seen)
         if k >= 0:
             raise Error("NotImplementedError: " + where + ": options['simplex_dual_edge_weight_strategy'] is not "
-                        + "available: the dual simplex method prices by Dantzig's rule and the primal one by "
-                        + "Bland's, each with a fixed tie-break (the vertex is the same on every machine)")
+                        + "available: the dual simplex method always prices by steepest edge and the primal one by "
+                        + "Bland's rule, each with a fixed tie-break (the vertex is the same on every machine)")
         # lane w741a: scipy's own default is presolve=True; a presolve shortens a solve and never changes its optimum,
         # so either value is taken and the problem is solved as given (the option's documentation says so)
         _ = v.find("presolve", seen)
@@ -1767,7 +1767,9 @@ def _user_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, lent: Int, mut parts: Le
         if a[unsafe_offset=k] == 0:
             continue
         if (lent >> k) & 1 != 0:
-            _ = parts.hold(args, a[unsafe_offset=k], f5_count(_shape(q, k)))
+            # lane w996: it leaves no word on the host: `parts.room` counts its words, the binding's `behind`
+            # (optimize/fn_shared.mojo `opt_with_args`)
+            _ = parts.behind(args, a[unsafe_offset=k], f5_count(_shape(q, k)))
         else:
             args.extend(f5_lent[DType.float32](a[unsafe_offset=k], f5_count(_shape(q, k))))
     if q[unsafe_offset=_I_ALPHA_GIVEN] != 0:
@@ -2164,7 +2166,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     if kind == OBJ_USER:
         # A is the program's plan (shared by every start), m its scratch words (the door's optimize_usermodel_buf)
         var args = _user_args(a, q, f, lent, bound)  # (lane w829)
-        plan = opt_with_args(_user_plan(a, q, program, where, wrong), args, where)
+        plan = opt_with_args(_user_plan(a, q, program, where, wrong), args, where, bound.room)
         for t in range(len(bound.at)):  # small-loop(the args on the device: none, one or two)
             bound.at[t] += len(plan) - len(args)  # a bound program's last words are its args (usermodel/lower.mojo)
         opt_one_value(plan, where, "the objective")  # lane w730: a vector output's first word was minimized unsaid

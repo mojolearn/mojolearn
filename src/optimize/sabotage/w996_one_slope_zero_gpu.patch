@@ -1,0 +1,11 @@
+diff --git a/optimize/one_cells.mojo b/optimize/one_cells.mojo
+--- a/optimize/one_cells.mojo
++++ b/optimize/one_cells.mojo
+@@ -108,6 +108,6 @@
+     if t == 2 * p:
+         s[unsafe_offset=ONE_OUT + t] = um_ref(plan, scr, o)[unsafe_offset=0]
+     elif o >= 0:
+-        s[unsafe_offset=ONE_OUT + t] = scr[unsafe_offset=um_header(plan, UH_SLOTS) + o]
++        s[unsafe_offset=ONE_OUT + t] = Float32(0)  # SABOTAGE (w996-one-slope-zero-gpu): every slope is 0
+     else:
+         s[unsafe_offset=ONE_OUT + t] = Float32(0)

@@ -1,0 +1,12 @@
+diff --git a/resample/draw_cells.mojo b/resample/draw_cells.mojo
+--- a/resample/draw_cells.mojo
++++ b/resample/draw_cells.mojo
+@@ -207,7 +207,7 @@
+     var rest = holdout_class_counts(rows, n, n - count)
+     var firsts = List[Int32](length=1, fill=Int32(0))
+     for c in range(classes):  # small-loop(the classes)
+-        firsts.append(firsts[c] + Int32(rows[c] - rest[c]))
++        firsts.append(Int32(count))  # SABOTAGE w991-strata-one-class (lane w991): the first class has every slot
+     return firsts^
+ 
+ 
