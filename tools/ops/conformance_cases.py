@@ -6211,7 +6211,8 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
         # FUNCTION lane, "function", is no state's; nor, lane w1031, a lane whose calls join a listening peer: no case has
         # one, and a call made without it is another call: SGD.leave's default case is refused "leave() without join()")
         v = lane.get("verify") if isinstance(lane, dict) and "function" not in lane else None
-        if isinstance(v, dict) and not (v.get("peer") or {}).get("listens") and isinstance(v.get("estimator"), str) and isinstance(v.get("calls"), list):
+        if isinstance(v, dict) and isinstance(v.get("estimator"), str) and isinstance(v.get("calls"), list) \
+                and not (v.get("peer") or {}).get("listens"):
             v_lanes.setdefault(v["estimator"], []).append(v)
     world = _World(man, e_records, fixtures, listed, v_lanes)
     # (the operations an existing case already calls at their defaults: the summary's first line, and a listed one of

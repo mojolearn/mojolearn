@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Lane w1031 (2026-12-29): THE PEER THAT LISTENS ("peer": {.., "listens": true}), a loopback verify test whose own list of
+calls (bind, join, step, leave) joins a Coordinator running beside it: tools/ops/gen_member_schema.py takes it in the one
+form that ends (one worker, one logical shard, a port the system chooses), tools/ops/gen_verify_table.py writes it, and
+the connecting peer (a Worker beside a Coordinator's run) is read and written as before. Small schemas written here; no
+build, no core.
+
+    python3 -m pytest -q tools/tests/test_gen_verify_listening_peer.py
+"""
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+OPS = Path(__file__).resolve().parents[2] / "tools" / "ops"
+
+
+def _load(name):
+    spec = importlib.util.spec_from_file_location(name, OPS / (name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+gen = _load("gen_member_schema")
+T = _load("gen_verify_table")
+
+
+def _param(name, value):
+    return {"name": name, "value": value}
+
+
+COORDINATOR = {"name": "Coordinator", "params": [
+    _param("port", "int"), _param("workers", "int"), _param("logical_shards", "int"), _param("steps", "int"),
+    _param("host", "str")], "methods": [{"name": "run", "op": "TRANSFORM", "inputs": []},
+                                        {"name": "drain_events", "op": "TRANSFORM", "inputs": []}]}
+WORKER = {"name": "Worker", "params": [_param("address", "str")], "methods": [{"name": "run", "op": "TRANSFORM", "inputs": []}]}
+OPTIMIZER = {"name": "SGD", "params": [_param("lr", "float")], "methods": [
+    {"name": n, "op": "PREDICT", "inputs": []} for n in ("bind_params", "join", "step_all_reduce", "leave")]}
+CLASSES = [COORDINATOR, WORKER, OPTIMIZER]
+
+GROUP = {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1"}
+JOIN = {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}]}
+LISTENS = {"estimator": "Coordinator", "method": "run", "listens": True, "construct": GROUP}
+
+
+def _read(**more):
+    """(the problems, the resolved verify form) of one test of SGD's calls."""
+    form = dict({"estimator": "SGD", "construct": {"lr": 0.5}, "fit": False,
+                 "calls": [{"method": "bind_params"}, JOIN, {"method": "leave", "digest": True}]}, **more)
+    test = {"name": "t", "_file": "t.json", "conformance_verify": form}
+    del gen._PROBLEMS[:]
+    gen.check_conformance_verify([test], classes=CLASSES)
+    found = list(gen._PROBLEMS)
+    del gen._PROBLEMS[:]
+    return found, test.get("_verify")
+
+
+def test_a_listening_coordinator_beside_a_list_of_calls():
+    found, form = _read(peer=LISTENS)
+    assert found == []
+    assert form["peer"]["listens"] is True and form["peer"]["estimator"] == "Coordinator" and form["peer"]["method"] == "run"
+    assert [c["method"] for c in form["calls"]] == ["bind_params", "join", "leave"]
+
+
+@pytest.mark.parametrize("change", [
+    {"construct": dict(GROUP, logical_shards=2)},   # its fold would wait for the device lock the joined call holds
+    {"construct": dict(GROUP, workers=2)},          # nobody else joins
+    {"construct": dict(GROUP, port=7777)},          # two runs at once would meet on it
+    {"construct": {k: v for k, v in GROUP.items() if k != "host"}},
+    {"method": "drain_events"}, {"listens": False}, {"listens": 1}])
+def test_a_listening_peer_of_another_form_is_refused(change):
+    found, form = _read(peer=dict(LISTENS, **change))
+    assert len(found) == 1 and "\"listens\": true is the Coordinator" in found[0]
+    assert "peer" not in form
+
+
+def test_a_listening_peer_nobody_joins_is_refused():
+    found, _form = _read(peer=LISTENS, calls=[{"method": "bind_params"}, {"method": "leave", "digest": True}])
+    assert len(found) == 1 and "{verify_port}" in found[0]
+
+
+def test_the_connecting_peer_is_read_and_written_as_before():
+    worker = {"estimator": "Worker", "method": "run", "construct": {"address": "127.0.0.1:{verify_port}"}}
+    found, form = _read(estimator="Coordinator", construct=GROUP, calls=[{"method": "run", "digest": True}], peer=worker)
+    assert found == [] and "listens" not in form["peer"]
+    lines = T.lane_extra_lines({"peer": form["peer"]}, "t")
+    assert lines == ['    var peer_0 = VerifyMake(String("Worker"))',
+                     '    _kt(peer_0.keys, peer_0.values, String("address"), String("127.0.0.1:{verify_port}"))',
+                     '    lane.peer.append(peer_0^)', '    lane.peer_method = String("run")']
+
+
+def test_the_listening_peer_is_one_more_line_and_packs():
+    _found, form = _read(peer=LISTENS)
+    lines = T.lane_extra_lines({"peer": form["peer"]}, "t")
+    assert lines[-2:] == ['    lane.peer_method = String("run")', "    lane.peer_listens = True"]
+    # the packed row holds it: the layout reads the field from core/verify_types.mojo
+    packing = T.LanePacking()
+    lane = {"name": "t", "kind": 0, "gpu_only": False, "fixture": 0, "fit_form": 0, "before_fit": False,
+            "lines": T.verify_lane_lines(form, "t")}
+    [(pool, [row])] = packing.groups([lane], "t")
+    fields = dict(packing.unpacked(row, pool)[2])
+    assert fields.get("peer_listens") is True
+
+
+def test_the_calls_beside_a_listening_peer_are_the_tests_own():
+    # (beside a connecting peer the digested call's outputs are the peer's work: nothing is derived for them)
+    src = {"estimator": "SGD", "fixture": "shared", "makes": [], "calls": [{"function": "m.f", "digest": True}],
+           "peer": {"estimator": "Coordinator", "method": "run", "listens": True}}
+    lane = {"name": "t", "kind": 0, "src": src, "fixture": 0, "lines": []}
+    _expects, _undecided, why = T._lane_schema_expects(lane, {}, {"SGD": OPTIMIZER}, {}, {})
+    assert "a loopback peer" not in why
+    src["peer"] = {"estimator": "Worker", "method": "run"}
+    assert "a loopback peer" in T._lane_schema_expects(lane, {}, {"SGD": OPTIMIZER}, {}, {})[2]
