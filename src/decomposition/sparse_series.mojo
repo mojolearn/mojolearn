@@ -10,19 +10,17 @@ once. WITH A OR U ON THE DEVICE they are made there and no number crosses: a den
 adds, are counted by one thread a line, placed by one scan and written by one thread a line; the host reads one word, how
 many entries there are. A sparse A on the device lends its values: its index arrays are host arrays, whose structure is
 checked and turned on the host (core/sparse_admit.mojo), and the values are gathered on the device by the places that the
-turning answers. Entries that are not in order, or are given twice, are ordered and summed by the host's admission, so
-such a matrix, and every COO, comes home for it (core/lent_sparse.mojo counts it). Both ways make the same entries in the
-same order.
+turning answers. Entries that are not in order, or are given twice, and every COO's: the index arrays are put in order on the
+host (core/sparse_places.mojo), and the values are gathered and added on the device, one thread an entry. Both ways make
+the same entries in the same order, by the same additions.
 
 CARE: once per call, before the first step of the series. No state."""
-from core.d64_words import D64_ZERO, deq, dw
+from core.d64_words import D64_ZERO, dadd, deq, dw
 from core.decomp_csr_impl import csr_rows_ascending
-from core.device_write import on_device
 from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
-from core.fn_entry_kit import fn_lent
-from core.lent_sparse import HomeSparse
 from core.neural_context import process_ctx
 from core.sparse_admit import SPARSE_COO, SPARSE_CSC, SPARSE_CSR, sparse_admit_csr32, sparse_desc_read
+from core.sparse_places import SparsePlaces
 from decomposition.eig_general_run import GE_TPB, _gid, _grid
 from decomposition.sparse_matrix64 import SpCsr, SpI32, sp_admit, sp_given, sp_sent, sp_turned, sp_turned_places
 from decomposition.sparse_work_run import WkWords
@@ -98,6 +96,18 @@ def series_gather_kernel(src: StPtr, places: I32Ptr, dst: StPtr, count: Int64):
     var e = _gid()
     if e < Int(count):
         dst.unsafe_store(e, src.unsafe_load(Int(places.unsafe_load(e))))
+
+
+def series_sum_kernel(src: StPtr, places: I32Ptr, starts: I32Ptr, dst: StPtr, count: Int64):
+    """Entry e: the values of its places (core/sparse_places.mojo) added in the order they are stored in, as the host's
+    admission adds them (decomposition/sparse_matrix64.mojo `_summed`)."""
+    var e = _gid()
+    if e < Int(count):
+        var at = Int(starts.unsafe_load(e))
+        var sum = src.unsafe_load(Int(places.unsafe_load(at)))
+        for p in range(at + 1, Int(starts.unsafe_load(e + 1))):  # the place's other values
+            sum = dadd(sum, src.unsafe_load(Int(places.unsafe_load(p))))
+        dst.unsafe_store(e, sum)
 
 
 def _assembled[DENSE: Bool, TURNED: Bool, DEVICE: Bool](
@@ -259,49 +269,65 @@ def _sparse_sides[DEVICE: Bool](a: SfArray, n: Int) raises -> SeriesSides[DEVICE
     if not a.there:
         return SeriesSides[DEVICE](sp_admit(a, _WHO))
     var d = sparse_desc_read(a.address, n, n, _WHO)
-    var head = fn_lent[DType.int64](a.address, 10)
-    # (an index array on the device is read on the host all the same: such a matrix comes home whole)
-    if d.layout != SPARSE_COO and d.nnz > 0 and not on_device(Int(head[7] | head[9])):
+    if d.nnz == 0:
+        return SeriesSides[DEVICE](SpCsr(n, n, 0))
+    var extents: List[Int] = [d.nnz]
+    var stored = SfArray(d.data, d.data_dtype, extents^, True)
+    var numbers = _numbers[DEVICE](stored)
+    var values = numbers.words()
+    var given = SpCsr(n, n, 0)
+    var entries = d.nnz
+    var by_columns = False
+    var ordered = False
+    if d.layout != SPARSE_COO:
         # a CSC's arrays are the CSR arrays of the transpose
-        var by_columns = d.layout == SPARSE_CSC
         var lines = d.copy()
         lines.layout = SPARSE_CSR
         var admitted = sparse_admit_csr32(lines, _WHO, False, False, False)
-        if csr_rows_ascending(admitted.block[0], admitted.block[1], n):
-            var given = SpCsr(n, n, 0)
+        ordered = csr_rows_ascending(admitted.block[0], admitted.block[1], n)
+        if ordered:
+            by_columns = d.layout == SPARSE_CSC
             given.ptr.load(admitted.block[0], n + 1)
-            var idx = SpI32(d.nnz, 0, False)
-            idx.load(admitted.block[1], d.nnz)
+            var idx = SpI32(entries, 0, False)
+            idx.load(admitted.block[1], entries)
             swap(given.idx, idx)
-            _ = admitted^  # read through its addresses above
-            var extents: List[Int] = [d.nnz]
-            var stored = SfArray(d.data, d.data_dtype, extents^, True)
-            _finite(stored)
-            var places = SpI32(d.nnz, 0, False)
-            var other = sp_turned_places(given, places)
-            var numbers = _numbers[DEVICE](stored)
-            var gathered = StWords[DType.uint64, DEVICE](d.nnz, 0, False)
-            var list = sp_sent[DType.int32, DEVICE](places.host, d.nnz)
-            var values = numbers.words()
-            process_ctx[TD_CTX_SLOT]().enqueue_function[series_gather_kernel](
-                values.at(), list.at(), gathered.at(), Int64(d.nnz), grid_dim=_grid(d.nnz), block_dim=GE_TPB)
-            var as_given = WkWords[DEVICE](
-                sp_sent[DType.int32, DEVICE](given.ptr.host, n + 1), sp_sent[DType.int32, DEVICE](given.idx.host, d.nnz),
-                values^)
-            var as_turned = WkWords[DEVICE](
-                sp_sent[DType.int32, DEVICE](other.ptr.host, n + 1), sp_sent[DType.int32, DEVICE](other.idx.host, d.nnz),
-                gathered^)
-            st_wait[DEVICE]()
-            given.ptr.keep()  # read by the uploads and the launch the wait ended
-            other.ptr.keep()
-            places.keep()
-            list.keep()
-            numbers.keep()
-            if by_columns:
-                return SeriesSides[DEVICE](as_turned^, as_given^, n, d.nnz)
-            return SeriesSides[DEVICE](as_given^, as_turned^, n, d.nnz)
-    var home = HomeSparse()
-    var extents: List[Int] = [n, n]
-    var matrix = sp_admit(SfArray(home.address_of(a.address), a.dtype, extents^), _WHO)
-    _ = len(home.words)  # read through its address above
-    return SeriesSides[DEVICE](matrix^)
+        _ = admitted^  # read through its addresses above
+    if not ordered:
+        var merged = SparsePlaces(d, _WHO)
+        entries = merged.entries
+        var made = StWords[DType.uint64, DEVICE](entries, 0, False)
+        var sources = sp_sent[DType.int32, DEVICE](merged.places, d.nnz)
+        var starts = sp_sent[DType.int32, DEVICE](merged.starts, entries + 1)
+        process_ctx[TD_CTX_SLOT]().enqueue_function[series_sum_kernel](
+            values.at(), sources.at(), starts.at(), made.at(), Int64(entries), grid_dim=_grid(entries), block_dim=GE_TPB)
+        st_wait[DEVICE]()
+        sources.keep()  # read by the launch the wait ended, as the caller's values are
+        starts.keep()
+        values.keep()
+        swap(values, made)
+        swap(given.ptr.host, merged.offsets)
+        var idx = SpI32(entries, 0, False)
+        swap(idx.host, merged.columns)
+        swap(given.idx, idx)
+        _ = merged^
+    _finite(stored)  # (after the structure's refusals, as the host's admission has them)
+    var places = SpI32(entries, 0, False)
+    var other = sp_turned_places(given, places)
+    var gathered = StWords[DType.uint64, DEVICE](entries, 0, False)
+    var list = sp_sent[DType.int32, DEVICE](places.host, entries)
+    process_ctx[TD_CTX_SLOT]().enqueue_function[series_gather_kernel](
+        values.at(), list.at(), gathered.at(), Int64(entries), grid_dim=_grid(entries), block_dim=GE_TPB)
+    var as_given = WkWords[DEVICE](
+        sp_sent[DType.int32, DEVICE](given.ptr.host, n + 1), sp_sent[DType.int32, DEVICE](given.idx.host, entries), values^)
+    var as_turned = WkWords[DEVICE](
+        sp_sent[DType.int32, DEVICE](other.ptr.host, n + 1), sp_sent[DType.int32, DEVICE](other.idx.host, entries),
+        gathered^)
+    st_wait[DEVICE]()
+    given.ptr.keep()  # read by the uploads and the launch the wait ended
+    other.ptr.keep()
+    places.keep()
+    list.keep()
+    numbers.keep()
+    if by_columns:
+        return SeriesSides[DEVICE](as_turned^, as_given^, n, entries)
+    return SeriesSides[DEVICE](as_given^, as_turned^, n, entries)

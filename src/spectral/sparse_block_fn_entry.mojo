@@ -43,7 +43,7 @@ ON THE DEVICE (lane w913b). funm_multiply_krylov reads A (a dense one, or a spar
 them and leaves y there (spectral/sparse_lent.mojo); the projected matrix, whose function linalg.funm takes, is the host's.
 lobpcg (lane w924) reads A, B, M, X and Y where a session has them and leaves v there; its last step, the signs, reads the
 iteration's own buffer on a GPU. w and the histories are host fields: the stopping test has read them. The dense branch lays
-a sparse matrix out on the host, so the values of one that lie on the device come home there.
+a sparse matrix whose values lie on the device out there (spectral/sparse_lent.mojo `lent_dense`).
 
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing."""
 from core.device_lent import LentAnswers, on_device_array
