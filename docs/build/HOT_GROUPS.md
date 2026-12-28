@@ -764,7 +764,8 @@ changes: the map names roots and rows, and each new file is reached by an import
 | `optimize/one_device.mojo` | optimize and optsearch (they compile `optimize/scalar_fn_entry.mojo`) |
 | `optimize/pdlp_device.mojo` (operation 2: PDLP's open, advance and close kernels) | optimize |
 | `optimize/lp_body.mojo`, `pdlp_drive.mojo` (PDLP's stages and their driver) | optimize and portfolio (`portfolio.min_cvar` runs them on its own rows) |
-| `optimize/lsq_model.mojo` (the factorizations and solves of `least_squares`, `curve_fit`, `root(method='lm')`) | the units that compile `optimize/lsq_body.mojo` |
+| `optimize/lsq_model.mojo` (the factorizations and solves of `least_squares`, `curve_fit`, `root(method='lm')`), `lsq_region.mojo` (a step's decisions), `lsq_small.mojo` (an iteration of few unknowns, one launch a step) | the units that compile `optimize/lsq_body.mojo` |
+| `optimize/lsq_products.mojo` (LSMR on the column, `tr_solver='lsmr'`) | the units that compile `optimize/lsq_lsmr_body.mojo` |
 
 The four kernels and `optimize_lp64_device` stood in `optimize/device.mojo`, whose transfers and grid every run of the
 family imports, so an edit of one solver moved the keys of optsearch and integrate too. They moved to

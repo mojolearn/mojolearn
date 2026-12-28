@@ -214,10 +214,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `stats.kstest` takes any `N` (it is not used when `rvs` is a sample); and `stats.qmc.MultivariateNormalQMC` and
   `MultinomialQMC` refuse `rng` and `seed` given together with an `engine` too.
 - **`optimize.least_squares` and `curve_fit` read the data on the GPU in a GPU installation**: the residuals and
-  the exact Jacobian are computed one data point a thread, and the trust-region steps work on a small triangle of
-  the parameters' size. Their results change in the last bits. A program whose residuals are not one expression a
-  data point, and `curve_fit` with `sigma` given as a covariance matrix, still run on the CPU, and a GPU
-  installation says so in a notice with the reason.
+  the exact Jacobian are computed one data point a thread, and the trust-region steps, `tr_solver='lsmr'` and the
+  covariance are computed on the GPU from a small triangle of the parameters' size. Their results change in the last
+  bits.
 - **`optimize.nnls`** runs every pass over `A` on the GPU in a GPU installation (a problem with more rows than
   columns is first reduced by one QR factorization); its results change in the last bits.
 - **`Leiden` and `PhenoGraph`: `'ModularityVertexPartition'` takes no resolution**, as in leidenalg; a resolution
