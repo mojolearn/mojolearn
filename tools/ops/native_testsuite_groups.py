@@ -542,7 +542,7 @@ def check_units(repo: Path, entries: list[tuple[str, str]], tree: Path | None = 
     calls: dict[str, set[str]] = {}
     if seams is not None and roots:
         import check_tiers
-        m =json.loads((repo / "tools" / "ops" / "capi_units.json").read_text())
+        m = json.loads((repo / "tools" / "ops" / "capi_units.json").read_text())
         named = check_tiers.seam_callees(m)
         calls = {t: named.get(t, set()) for t in (m.get("front") or {}).get("overlay") or {}}
     for name, path in entries:

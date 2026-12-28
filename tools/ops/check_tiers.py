@@ -1951,6 +1951,23 @@ def cmd_fast(a) -> int:
 
 # ---- the box's last release run (the affected tier's <since>) -----------------------------------------------------
 
+def staged_names(changed: list[str], generated: dict | None = None, overlay_dir: str = "src/capi/split/front/"
+                 ) -> set[str]:
+    """The files of the staged tree the changed library files are (`changed_units`; also tools/ops/rebuild_sets.py): a
+    file of the front overlay under the name it is staged as, any other src/ file under its own, a build-written
+    source when one of its inputs changed."""
+    staged = set()
+    for p in library_changed(changed):
+        if p.startswith(overlay_dir):
+            staged.add(p[len(overlay_dir):])
+        elif p.startswith("src/"):
+            staged.add(p[len("src/"):])
+    for out, inputs in (generated or {}).items():
+        if out.startswith("src/") and any(_under(p, [i, i.rstrip("/") + "/"]) for p in changed for i in inputs if i):
+            staged.add(out[len("src/"):])
+    return staged
+
+
 def changed_units(changed: list[str], closures_by_unit: dict[str, set[str]], generated: dict | None = None,
                   every: tuple[str, ...] = (), overlay_dir: str = "src/capi/split/front/") -> tuple[list[str], str]:
     """(the library units whose staged closure holds a changed file, why) for `units --since` (lane w590). `changed`:
@@ -1970,15 +1987,7 @@ def changed_units(changed: list[str], closures_by_unit: dict[str, set[str]], gen
                    | {p for p in lib if p.startswith("src/capi/") and p.endswith(".json")})
     if build:
         return names, "a build input of every library changed (%s): every unit" % " ".join(build[:3])
-    staged = set()
-    for p in lib:
-        if p.startswith(overlay_dir):
-            staged.add(p[len(overlay_dir):])
-        elif p.startswith("src/"):
-            staged.add(p[len("src/"):])
-    for out, inputs in (generated or {}).items():
-        if out.startswith("src/") and any(_under(p, [i, i.rstrip("/") + "/"]) for p in changed for i in inputs if i):
-            staged.add(out[len("src/"):])
+    staged = staged_names(changed, generated, overlay_dir)
     hit = [u for u in names if closures_by_unit[u] & staged]
     return hit, "%d changed library files reach %d of %d units" % (len(staged), len(hit), len(names))
 
