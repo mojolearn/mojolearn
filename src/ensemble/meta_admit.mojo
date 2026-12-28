@@ -177,7 +177,7 @@ from core.meta_words import (
     MetaNested, MetaAdmitFit, meta_admit_handle, META_ITERIMP, META_PARAM_COUNT, META_SEARCH_CLASSIFIER,
     META_SEARCH_REGRESSOR, meta_rfe_renews,
     meta_carrier_renews,  # lane w22-meta: THE NESTED SEARCH RENEW
-    META_MULTI_CLASSIFIER,  # lane w24-audit: a MultiOutputClassifier over a search is not renewed nested
+    META_MULTI_CLASSIFIER,
 )
 
 #: The C library's words for a nested estimator handle it cannot take (the C ABI's own refusals: no Python class
