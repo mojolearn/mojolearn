@@ -47,7 +47,7 @@ THE C FORMS (core/schema/forecast_x.json):
   * GARCH's innovation density (NEW word 5, audit-p3-n-fcst applying lane audit-new-finance's merge note): 0
     'normal' / 'gaussian', 1 't' / 'studentst', 2 'skewt' / 'skewstudent', 3 'ged' / 'generalized error'
     (sequence/garch_words.mojo); params_ ends with the density's shapes (arch's order: nu, or eta and lambda) and the
-    fit words carry the density. NEW words 4 and 6 .. 13, then two tails: the mean, the power, hold_back, lags and x
+    fit words carry the density. NEW words 4 and 6 .. 15, then two tails: the mean, the power, hold_back, lags, x, rescale
     (`_GARCH_WORDS`, `_garch_mean`). (`forecast_run_garch_dist`: the plain normal fit's words,
     and so its bits, are the 7-word form the Python door sends). forecast(method='simulation') and simulate run
     XS_GARCH_SIMULATE (sequence/garch_sim_impl.mojo) from the fitted params_ (and, for the forecast, the fitted end
@@ -68,7 +68,7 @@ the packed components and FAMILY+4 .. +9 the statistics, then the scalars; no en
   FAMILY      the stored series as the fit read it: Croston none (0 rows), GARCH y (series x n), VAR endog (n x k),
               STL `observed` (series x n), ExponentialSmoothing endog (ts_num x n)
   FAMILY+1..  by kind (`_export`): Croston +1 mean_ (s x 1); GARCH +1 params_ (s x (2+p+o+q)), +2
-              conditional_volatility_ (s x n), +3 loglikelihood_ (s x 1), +4 n_iter_ (s x 1 int64); VAR +1 params
+              conditional_volatility_ (s x n), +3 loglikelihood_ (s x 1), +4 n_iter_ (s x 1 int64), +6 scale_ (s x 1); VAR +1 params
               (m x k), +2 coefs ((k_ar * k) x k: coefs[i] stacked), +3 intercept (k x 1), +4 sigma_u (k x k), +5 resid
               (nobs x k), +6 fittedvalues (nobs x k); STL +1 seasonal, +2 trend, +3 resid, +4 weights (s x n each);
               ExponentialSmoothing +1 level_, +2 trend_, +3 season_ (ts_num x (n - seasonal_periods), series-major,
@@ -569,6 +569,12 @@ def _at(values: List[Float32]) -> Int:
     return Int(values.unsafe_ptr())
 
 
+@always_inline
+def _a_series(values: List[Float32]) -> MemberMatrix:
+    """The view of a fitted list with one word a series."""
+    return MemberMatrix(_at(values), len(values), 1)
+
+
 def _garch_check_lags(w: _F64P, mean: Int) raises:
     """A list of lags' rules at construction, arch's: whole numbers of at least 1; the first and last lags of the
     windows as two rows for a 'har' mean, no window a sum or a difference of the others (each window an edge between the
@@ -792,8 +798,8 @@ def _garch_fit(slot: _SlotP, call: _CallP) raises:
                                  slot[].words[4] != 0.0, mean)
         _ = len(mean.x)  # read through its address above
     else:
-        _copy(call[].y.data, Int(kept.unsafe_ptr()), count)
-    _garch_run(slot, call, Int(kept.unsafe_ptr()), batch, n, horizon)
+        _copy(call[].y.data, _at(kept), count)
+    _garch_run(slot, call, _at(kept), batch, n, horizon)
     slot[].b2 = scales^
     slot[].series = kept^
 
@@ -1868,16 +1874,16 @@ def _export(slot: _SlotP, call: _CallP) raises:
     else:
         var k = block - MEMBER_BLOCK_FAMILY
         if _croston(kind):
-            call[].dst = MemberMatrix(Int(slot[].b1.unsafe_ptr()), b, 1)
+            call[].dst = _a_series(slot[].b1)
         elif kind == FX_KIND_GARCH:
             if k == 1:
                 call[].dst = MemberMatrix(Int(slot[].b1.unsafe_ptr()), b, len(slot[].b1) // b if b > 0 else 0)
             elif k == 2:
                 call[].dst = MemberMatrix(Int(slot[].b3.unsafe_ptr()), b, n)
             elif k == 3:
-                call[].dst = MemberMatrix(Int(slot[].b5.unsafe_ptr()), b, 1)
+                call[].dst = _a_series(slot[].b5)
             elif k == 6:
-                call[].dst = MemberMatrix(Int(slot[].b2.unsafe_ptr()), b, 1)
+                call[].dst = _a_series(slot[].b2)
             else:
                 call[].dst = MemberMatrix(Int(slot[].i64.unsafe_ptr()), b, 1, MEMBER_I64)
         elif kind == FX_KIND_VAR:

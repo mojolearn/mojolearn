@@ -1,7 +1,7 @@
 diff --git a/tsa/forecast_x_member.mojo b/tsa/forecast_x_member.mojo
 --- a/tsa/forecast_x_member.mojo
 +++ b/tsa/forecast_x_member.mojo
-@@ -621,5 +621,5 @@
+@@ -627,5 +627,5 @@
      var windows = Int(w[9]) // 2
      for j in range(windows):  # small-loop(the lag windows)
 -        var lo = Int(w[_GARCH_WORDS + j]) - 1

@@ -443,7 +443,7 @@
            {"name": "maxiter", "type": "number", "default": 50, "pack": {"option": 0}, "text_read": "int",
             "kind_texts": ["", "TypeError: UnobservedComponents.fit: maxiter must be an int or None", "TypeError: UnobservedComponents.fit: maxiter must be an int or None", "ValueError: invalid literal for int() with base 10: {repr}", "ValueError: UnobservedComponents.fit: maxiter must be a positive int", "TypeError: UnobservedComponents.fit: maxiter must be an int or None", "TypeError: UnobservedComponents.fit: maxiter must be an int or None", "TypeError: UnobservedComponents.fit: maxiter must be an int or None"],
             "min": {"value": 1, "inclusive": true, "text": "ValueError: UnobservedComponents.fit: maxiter must be positive"},
-            "stage": "fit", "value": "int", "doc": "The most iterations of the optimizer. 'nm' takes shorter steps and may need more than the default."},
+            "stage": "fit", "value": "int", "doc": "The most iterations of the optimizer, which stops before them when an iteration lowers minus the log-likelihood by at most a millionth of its size. 'nm' takes shorter steps and may need more than the default. A variance that is 0 at the maximum is approached, not reached: the search is over the logarithms."},
            {"name": "full_output", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", ""],
             "stage": "fit", "value": "int|bool", "doc": "Fixed: accepted for statsmodels compatibility; mle_retvals always holds the iterations and whether the optimizer converged."},
            {"name": "disp", "type": "union", "default": false, "forms": [{"accept": "bool"}],
