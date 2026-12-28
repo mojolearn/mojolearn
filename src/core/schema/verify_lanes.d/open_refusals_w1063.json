@@ -35,5 +35,11 @@
    "note": "The correlation distance to a row whose values are all equal is 0 / 0, which SciPy's linkage refuses (scipy/cluster/hierarchy.py: the distance matrix must contain only finite values). Fault arm w1063-pair-metric-squared (both columns): the squared euclidean distance in its place is finite, so nothing is refused, WRONG.",
    "estimator": "AgglomerativeClustering", "construct": {"n_clusters": 2, "linkage": "average", "metric": "correlation"}, "fit": false,
    "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 3], "data": [1.0, 2.0, 4.0, 5.0, 5.0, 5.0, 3.0, 1.0, 2.0]}]}],
-   "expect_refusal": "the distance matrix must contain only finite, non-negative values"}
+   "expect_refusal": "the distance matrix must contain only finite, non-negative values"},
+  {"lane": "identity.w1063.missing-indicator.sparse", "old_case": "MissingIndicator(sparse=True)", "profile": "identity",
+   "note": "MissingIndicator(missing_values=0, sparse=True) fitted on [[0, 1, 3], [4, 5, 0], [8, 1, 2]], transform of [[5, 1, 0], [0, 2, 3], [2, 4, 6]]. By hand: the columns 0 and 2 hold a 0 in the fit, so they are the two indicated; in the second matrix row 0 misses the column 2 (the second of the two) and row 1 the column 0 (the first), row 2 none: the dense indicator [[0, 1], [1, 0], [0, 0]], whose ones are data [1, 1] in the columns [1, 0], the row starts 0, 1, 2, 2, the shape (3, 2). Fault arm w993-csr-column-off: the columns 2, 1, WRONG on both columns.",
+   "expect": [{"name": "data", "values": [1.0, 1.0], "atol": 0}, {"name": "indices", "values": [1.0, 0.0], "atol": 0}, {"name": "indptr", "values": [0.0, 1.0, 2.0, 2.0], "atol": 0}, {"name": "shape", "values": [3.0, 2.0], "atol": 0}],
+   "estimator": "MissingIndicator", "construct": {"missing_values": 0.0, "sparse": true}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 3], "data": [0.0, 1.0, 3.0, 4.0, 5.0, 0.0, 8.0, 1.0, 2.0]}]},
+             {"method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 3], "data": [5.0, 1.0, 0.0, 0.0, 2.0, 3.0, 2.0, 4.0, 6.0]}]}]}
  ]}

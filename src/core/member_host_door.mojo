@@ -156,7 +156,7 @@ from core.member_present import member_present_step_rank  # a recurrent predict 
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
 from core.result_store import ResultArray, result_zero_width
 from core.result_array import RESULT_ANSWER_CSR, RESULT_FORM_FIELD  # a CSR answer's "@form" word
-from core.prep_kinds import PREP_KIND_LABEL, PREP_KIND_ONEHOT, PREP_KIND_SPLINE  # a leaf of kind numbers: `member_host_csr_asked`
+from core.prep_kinds import PREP_KIND_IMPUTER, PREP_KIND_LABEL, PREP_KIND_ONEHOT, PREP_KIND_SPLINE  # a leaf of kind numbers: `member_host_csr_asked`
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # parity-api: an (n, 0) output
 from core.member_dtypes import MEMBER_ROWS_EMPTY  # a family query's (0, n) answer
 # lane adapters-thin (row 1, THE LIST FORM): the counts attribute read by the core (was every adapter's read after the call)
@@ -4905,16 +4905,18 @@ def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, st
 def member_host_csr_asked(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, state: Int) raises -> Bool:
     """The transform of a DENSE X that answers a CSR matrix as a RESULT, as scikit-learn's does:
     RandomTreesEmbedding, OneHotEncoder, SplineTransformer, LabelBinarizer and MultiLabelBinarizer made with
-    sparse_output=True (LabelEncoder is the binarizers' kind too and has no such value); a Pipeline whose last step
+    sparse_output=True (LabelEncoder is the binarizers' kind too and has no such value), MissingIndicator made with
+    sparse=True (SimpleImputer is its kind too and has no such value); a Pipeline whose last step
     answers one, a FeatureUnion with an entry that does, a ColumnTransformer whose fit found its output sparser than
     sparse_threshold (`plan.answers_sparse`, then the fitted state's own answer: one OUTPUTS ask). Three compares for an
-    estimator of another family, two more for another preprocessing class."""
+    estimator of another family, three more for another preprocessing class."""
     if operation != MEMBER_OP_TRANSFORM:
         return False
     if plan.family == MEMBER_FAMILY_ENSEMBLE:
         return plan.answers_sparse and record.fitted and state != 0 and member_answers_sparse(plan, state)
     if plan.family != MEMBER_FAMILY_EXTRA_TREES and not (plan.family == MEMBER_FAMILY_PREP and (
-            record.kind == PREP_KIND_ONEHOT or record.kind == PREP_KIND_SPLINE or record.kind == PREP_KIND_LABEL)):
+            record.kind == PREP_KIND_ONEHOT or record.kind == PREP_KIND_SPLINE or record.kind == PREP_KIND_LABEL
+            or record.kind == PREP_KIND_IMPUTER)):
         return False
     return _sparse_output_asked(record)
 
@@ -5047,8 +5049,11 @@ def _csr_form(mut result: List[ResultArray]):
 
 def _sparse_output_asked(record: MemberSchemaRecord) -> Bool:
     """(lane w520-s4a) The state's `sparse_output` named value is True: its transform and fit_transform answer the CSR
-    result. A loop over the state's few named values, only for the classes `member_host_csr_asked` names."""
+    result; so does MissingIndicator's `sparse` value True (its other word, 'auto', is the form of X, dense here). A loop
+    over the state's few named values, only for the classes `member_host_csr_asked` names."""
     for k in range(len(record.keys)):  # small-loop(the state's named values: a handful)
         if record.keys[k] == "sparse_output":
             return _truthy(record.values[k])
+        if record.keys[k] == "sparse" and record.values[k].kind == SCHEMA_VALUE_BOOL:
+            return record.values[k].number != 0.0
     return False

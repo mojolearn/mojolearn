@@ -108,7 +108,7 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_text import schema_float_repr
 from core.member_schema_types import SCHEMA_VALUE_NONE
 from core.member_schema import _truthy  # the reader's truth of a value (a nested encoder's sparse_output)
-from core.member_schema_types import SCHEMA_VALUE_DICT  # audit doors-meta G: a nested class_weight dict
+from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_DICT  # audit doors-meta G: a nested class_weight dict
 from std.memory import bitcast  # audit doors-meta G: a carried option word's bits
 from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE, msel_spec_grouped
 # lane w32-meta (THE NESTED CV SPLITTER): a nested x_linear CV leaf's cv splitter, its spec minted for its plan
@@ -389,6 +389,8 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
     for k in range(len(keys)):  # small-loop(the nested estimator's named values)
         if keys[k] == "sparse_output":
             plan.answers_sparse = _truthy(values[k])  # (an encoder: `MemberPlan.answers_sparse`)
+        if keys[k] == "sparse" and values[k].kind == SCHEMA_VALUE_BOOL and name == "MissingIndicator":
+            plan.answers_sparse = values[k].number != 0.0
         if keys[k] == "class_weight" and values[k].kind == SCHEMA_VALUE_DICT:
             var option_word = -1 if member_cw_given_family(family) else _cw_option_word(name)
             if option_word >= 0:

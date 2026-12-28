@@ -436,8 +436,8 @@ comptime PREP_POWER_PARAM_COUNT = 8
 comptime PREP_IMPUTER_PARAM_COUNT = 10
 #: MissingIndicator (lane w550-a1, 2026-12-22): kind 7 with thirteen words, SimpleImputer's ten (strategy 0, the
 #: missing_values words [2] / [3], the blocked statistics word [5], add_indicator [8] 1, the R3 word [9]) then [10]
-#: features (PREP_MISSING_ONLY / PREP_MISSING_ALL), [11] error_on_new 0 / 1, [12] sparse=True 1 (refused at fit: the
-#: transform returns a dense array; 'auto' and False 0). FIT: `missing_counts_stage` (no statistic, no fill value),
+#: features (PREP_MISSING_ONLY / PREP_MISSING_ALL), [11] error_on_new 0 / 1, [12] sparse=True 1 ('auto' and
+#: False 0; the core reads the named value: core/member_host_door.mojo `member_host_csr_asked`). FIT: `missing_counts_stage` (no statistic, no fill value),
 #: ANCHOR the indicator columns (features_), EXTRA empty (no kept column). TRANSFORM: `missing_indicator_stage`, the
 #: (n, len(features_)) float32 indicator.
 comptime PREP_MISSING_PARAM_COUNT = 13
@@ -3447,26 +3447,11 @@ def _index_words(values: List[Float32]) -> List[Int]:
     return out^
 
 
-def _missing_sparse_text() -> String:
-    """MissingIndicator(sparse=True)'s refusal (lane w550-a1): the transform returns a dense array. Refusal path only.
-    WHY NOT THE CSR RESULT (audit w550-a1a): the library's one CSR result form (core/sparse_result.mojo
-    `sparse_csr_result`) reaches a transform of a DENSE X only through the core's result list, which the core hands a
-    member for the extra-trees family alone (core/member_host_door.mojo `_sparse_output_asked`: RandomTreesEmbedding's
-    sparse_output), and the Python adapter answers a RESULT as a sparse matrix only for a sparse X (`_sparse_call`).
-    This member's transform is the dst form every composition (Pipeline, FeatureUnion, ColumnTransformer) chains; a
-    CSR answer here needs the core to hand the prep family that result list on the `sparse` named value, both
-    adapters to present it, and the CSR built on the device (row counts, a scan, the scatter), not on the host."""
-    return String("NotImplementedError: MissingIndicator(sparse=True) returns a sparse matrix, which this transform does "
-        + "not; pass sparse='auto' or sparse=False for the dense (n_samples, n_features) indicator")
-
-
 def _fit_missing(slot: _Slot, call: _Call) raises:
     """MissingIndicator.fit (lane w550-a1; scikit-learn's `_get_missing_features_info`): each column's non-missing
     count from one program (`missing_counts_stage`), then features_ (ANCHOR): the columns with a missing value
     (features='missing-only') or every column ('all'). Keeps no statistic and no kept column."""
     _fit_begin(slot, call)
-    if slot[].words[12] != 0.0:
-        raise Error(_missing_sparse_text())
     var n = _rows(call)
     var d = call[].x.cols
     var every = slot[].words[10] == Float64(PREP_MISSING_ALL)
@@ -3492,29 +3477,39 @@ def _transform_missing(slot: _Slot, call: _Call) raises:
     columns (`missing_indicator_stage`, its output the caller's dst or the image's output region: no copy). With
     features='missing-only' and error_on_new, a column outside features_ that has a missing value in X is refused in
     scikit-learn's words; the column counts are then computed in the same program (only when features_ leaves a
-    column out)."""
+    column out). Under `_csr_answer` (sparse=True) the indicator stays with the program and its ones are the answer
+    (`csr_answer_stage`)."""
     var estimator = _name(slot)
+    var csr = _csr_answer(call)
     if not slot[].fitted:
         raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _x_rows(call, estimator)
-    _dst_rows(call, estimator)
+    if not csr:
+        _dst_rows(call, estimator)
     var n = _rows(call)
     var d = slot[].features
     if call[].x.cols != d:
         raise Error("ValueError: X has " + String(call[].x.cols) + " features, but " + estimator
                     + " is expecting " + String(d) + " features as input.")
     var m = len(slot[].anchor)
-    if call[].dst.rows != n or call[].dst.cols != m:
+    if not csr and (call[].dst.rows != n or call[].dst.cols != m):
         raise Error("ValueError: the output buffer holds " + String(m) + " values per row of X")
     var counts = (slot[].words[10] == Float64(PREP_MISSING_ONLY) and slot[].words[11] != 0.0 and m < d)
     if n * m == 0 and not counts:
+        if csr:
+            _csr_answer_empty(call, n, m, MEMBER_F32)
         return
     var prog = EncProgram(slot[].words[9] != 0.0)
     var region = _region(call)
+    if csr and n * m > 0:
+        csr_answer_hold(prog, n * m)
     var plan = missing_indicator_stage(prog, n, d, 0, slot[].words[2] != 0.0, slot[].words[3],
         _index_words(slot[].anchor), counts, slot[].words[5] != 0.0, region)
-    var stays = n * m > 0 and _kept_by(call, prog, plan.out, n * m)
+    var ones = CsrSelectPlan(0, 0, 0)
+    if csr and n * m > 0:
+        ones = csr_answer_stage(prog, plan.out, n, m, n * m, True)
+    var stays = not csr and n * m > 0 and _kept_by(call, prog, plan.out, n * m)
     var arena = _enc_run(call, prog, List[Int](), call[].dst.data, True)  # no fitted block among the inputs
     _ = len(prog.consts_f)  # the program's own input words live past the run
     if counts:
@@ -3530,7 +3525,12 @@ def _transform_missing(slot: _Slot, call: _Call) raises:
         if new_cols.byte_length() > 0:
             raise Error("ValueError: The features [" + new_cols + "] have missing values in transform but have no "
                         + "missing values in fit.")
-    if prog.out_words == 0 and n * m > 0 and not stays:
+    if csr:
+        if n * m > 0:
+            _csr_answer_take(call, Int(arena.unsafe_ptr()), ones, n, m, MEMBER_F32)
+        else:
+            _csr_answer_empty(call, n, m, MEMBER_F32)
+    elif prog.out_words == 0 and n * m > 0 and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(plan.out), count=n * m)
     _ = arena^
