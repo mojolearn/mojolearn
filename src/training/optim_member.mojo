@@ -2593,9 +2593,10 @@ def _saved_number(v: _Vals, arr: _Arrays, key: String, mut found: Bool) raises -
     if arr.on_device(at) or arr.elements(at) != 2 or (code != MEMBER_F64 and code != MEMBER_F32):
         raise Error("ValueError: load_state_dict: '" + pair + "' must be a pair of numbers (two float64 or float32 values)")
     found = True
+    var given = MemberMatrix(arr.address(at), 1, 2, code)
     if code == MEMBER_F64:
-        return _F64P(unsafe_from_address=arr.address(at))[unsafe_offset=half]
-    return Float64(_F32P(unsafe_from_address=arr.address(at))[unsafe_offset=half])
+        return walk_take_f64(given, "load_state_dict", "pair", 2)[half]
+    return Float64(walk_take_f32(given, "load_state_dict", "pair", 2)[half])
 
 
 def _load_group_options(slot: _SlotPtr, gi: Int, v: _Vals, arr: _Arrays) raises:
