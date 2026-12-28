@@ -1,0 +1,12 @@
+diff --git a/glm/logistic_member.mojo b/glm/logistic_member.mojo
+--- a/glm/logistic_member.mojo
++++ b/glm/logistic_member.mojo
+@@ -297,7 +297,7 @@
+     if not (scaling > 0.0):
+         raise Error("ValueError: Intercept scaling is " + String(scaling) + " but needs to be greater than 0. To disable "
+             + "fitting an intercept, set fit_intercept=False.")
+-    return Float32(scaling)
++    return Float32(0.0)  # SABOTAGE w999a-logistic-liblinear-intercept: 'liblinear' leaves the intercept without a penalty
+
+
+ def _fit(slot: _SlotP, call: _CallP) raises:

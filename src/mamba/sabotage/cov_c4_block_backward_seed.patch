@@ -1,0 +1,12 @@
+diff --git a/mamba/nn_block_member.mojo b/mamba/nn_block_member.mojo
+--- a/mamba/nn_block_member.mojo
++++ b/mamba/nn_block_member.mojo
+@@ -1623,7 +1623,7 @@
+     addresses.append(x.data)
+     for i in range(base):  # small-loop(the base weights)
+         addresses.append(_w(blk, i))
+-    addresses.append(dy.data)
++    addresses.append(x.data)  # SABOTAGE cov-c4-block-backward-seed: the input for the output's gradient
+     for i in range(base + 1):  # small-loop(grad x, then the weight gradients)
+         addresses.append(Int(blk[].grads[i].unsafe_ptr()))
+     if kind == NNB_TRANSFORMER:

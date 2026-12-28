@@ -1,0 +1,12 @@
+diff --git a/formats/sparse_make_run.mojo b/formats/sparse_make_run.mojo
+--- a/formats/sparse_make_run.mojo
++++ b/formats/sparse_make_run.mojo
+@@ -506,7 +506,7 @@
+         made.data_shape = [len(offsets), width]
+         made.data = table^
+         for k in range(len(offsets)):  # small-loop(the diagonals)
+-            made.offsets.append(Int32(offsets[k]))
++            made.offsets.append(Int32(-offsets[k]))  # SABOTAGE (w1000-table-offsets-turned): the diagonals on the other side
+         return made^
+     var ints = _narrow(offsets)
+     var cells = len(table)

@@ -1,0 +1,11 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -2586,7 +2586,7 @@
+     if half < 0:
+         return 0.0
+     var pair = String(key[byte = 0 : key.byte_length() - 2])
+-    var at = arr.find(pair)
++    var at = -1  # SABOTAGE w1030-saved-pair-dropped: a pair given as one array is not looked for (both columns)
+     if at < 0:
+         return 0.0
+     var code = arr.dtype(at)

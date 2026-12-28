@@ -61,6 +61,7 @@ from core.member_abi import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE  # lane w776: a
 from core.member_walk import walk_row_f32, walk_take_f32, walk_take_i64
 from core.saved_parts import (
     MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, MEMBER_NEW_BLANK, saved_part, saved_row_i64, saved_damaged,
+    saved_row_u8, saved_take_u8,
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT
@@ -261,7 +262,8 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
     var gwp: List[Float32]
     var gbp: List[Float32]
     var has_grad: Bool
-    # the cached graph (x_cnn/graph_layer_run.mojo GraphStore's lists) and its key
+    # the graph kept from a forward (x_cnn/graph_layer_run.mojo GraphStore's lists) and what it was made from: the edge
+    # index's dtype word, edge count and bytes, the edge weights (given or not, their count and bytes)
     var has_graph: Bool
     var g_n: Int
     var g_nnz: Int
@@ -272,14 +274,13 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
     var csr_t: List[Int32]
     var order_t: List[Int32]
     var vals: List[Float32]
-    var k_edge: Int
     var k_edge_dtype: Int
     var k_edge_count: Int
-    var k_weight: Int
+    var k_weighted: Bool
     var k_weight_count: Int
     var k_snapshot: List[UInt8]
     var k_weight_snapshot: List[UInt8]
-    var k_cached: Bool
+    var k_loaded: Bool     # a load brought a cached graph's node count, edges and weights: the next forward makes it
     # the forward's held views and SAGE's saved buffers (SageSaved's lists)
     var has_fwd: Bool
     var fwd_resident: Bool
@@ -390,14 +391,13 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
         self.csr_t = List[Int32]()
         self.order_t = List[Int32]()
         self.vals = List[Float32]()
-        self.k_edge = 0
         self.k_edge_dtype = -1
         self.k_edge_count = 0
-        self.k_weight = 0
+        self.k_weighted = False
         self.k_weight_count = 0
         self.k_snapshot = List[UInt8]()
         self.k_weight_snapshot = List[UInt8]()
-        self.k_cached = False
+        self.k_loaded = False
         self.has_fwd = False
         self.fwd_resident = False
         self.x_data = 0
@@ -467,7 +467,8 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
 # freed after the unlock). V2: the store became MemberStoreTable[NnGraphSlot] (generation / live moved from the slot
 # to the store's cell); name and version moved together.
 # V4 (lane w776): the slot gained `saved`. V5 (lane w995): Embedding's max_norm, norm_type, scale_grad_by_freq and sparse.
-comptime _STORE = MemberStore[NnGraphSlot, "MojolearnNnGraphLayerMemberStoreV5", 5, "layer", _CHUNK, _INDEX_SPAN]
+# V6 (lane w1030): the graph's key holds no address (`k_edge`, `k_weight`, `k_cached` out, `k_weighted`, `k_loaded` in).
+comptime _STORE = MemberStore[NnGraphSlot, "MojolearnNnGraphLayerMemberStoreV6", 6, "layer", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[NnGraphSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -924,10 +925,13 @@ def _edge_view(e: NnArray) raises -> NnEdges:
     if not e.given():
         raise Error("TypeError: forward() missing required argument: 'edge_index'")
     graph_run_check_edge_layout(e.dims)
-    var count = e.dims[1]
+    return _edge_words(e.data, e.dims[1], e.dtype, e.column_major)
+
+
+def _edge_words(data: Int, count: Int, dt: Int, column_major: Bool) raises -> NnEdges:
+    """`_edge_view` over `count` edges at `data`: a call's array, or the bytes a loaded layer keeps."""
     var item: Int
     var kind: Int
-    var dt = e.dtype
     if dt == MEMBER_I64:
         item = 8
         kind = CAST_KIND_SIGNED
@@ -953,11 +957,11 @@ def _edge_view(e: NnArray) raises -> NnEdges:
         raise Error("TypeError: edge_index requires a real numeric buffer")
     var row_step = count * item
     var edge_step = item
-    if e.column_major:
+    if column_major:
         row_step = item
         edge_step = 2 * item
-    var words = GraphEdgeWords(e.data, row_step, edge_step, count, item, kind, True)
-    return NnEdges(words, dt | (_COLUMN_MAJOR if e.column_major else 0), 2 * count * item)
+    var words = GraphEdgeWords(data, row_step, edge_step, count, item, kind, True)
+    return NnEdges(words, dt | (_COLUMN_MAJOR if column_major else 0), 2 * count * item)
 
 
 def _snapshot(address: Int, nbytes: Int) -> List[UInt8]:
@@ -967,39 +971,69 @@ def _snapshot(address: Int, nbytes: Int) -> List[UInt8]:
     return bytes^
 
 
+@always_inline
+def _bytes_at(kept: List[UInt8]) -> Int:
+    """The address of the state's own bytes of an edge index or of edge weights (`_snapshot`)."""
+    return Int(kept.unsafe_ptr())
+
+
 def _key_matches(slot: _SlotP, n: Int, edges: NnEdges, weight: Int, weight_count: Int) -> Bool:
-    """The cached key against this call: n, the arrays by identity (address, dtype word, edge count; the edge
-    weight's address and count), then, for a key built with `cached=False`, the live bytes against the key's
-    snapshot (`host_bytes_equal`, split across the host pool). A `cached=True` key decides by identity and layout
-    alone (PyG's cached=True). Once per forward, as the door's."""
+    """Whether the kept graph is this call's: the node count, the edge index's layout and the weights' count, then every
+    byte of both against the state's copies (`host_bytes_equal`, split across the host pool). Where the arrays lie
+    decides nothing: the same edges in a new array are the same graph, other edges in a reused one are not. Once per
+    forward."""
     if not slot[].has_graph or slot[].g_n != n:
         return False
-    if (slot[].k_edge != edges.words.base or slot[].k_edge_dtype != edges.dtype_word
-            or slot[].k_edge_count != edges.words.count):
+    if slot[].k_edge_dtype != edges.dtype_word or slot[].k_edge_count != edges.words.count:
         return False
-    if slot[].k_weight != weight or slot[].k_weight_count != weight_count:
+    if slot[].k_weighted != (weight != 0) or slot[].k_weight_count != weight_count:
         return False
-    if slot[].k_cached:
-        return True
-    if edges.nbytes > 0 and not host_bytes_equal(edges.words.base, Int(slot[].k_snapshot.unsafe_ptr()), edges.nbytes):
+    if edges.nbytes > 0 and not host_bytes_equal(edges.words.base, _bytes_at(slot[].k_snapshot), edges.nbytes):
         return False
     if weight != 0 and weight_count > 0:
-        if not host_bytes_equal(weight, Int(slot[].k_weight_snapshot.unsafe_ptr()), weight_count * 4):
+        if not host_bytes_equal(weight, _bytes_at(slot[].k_weight_snapshot), weight_count * 4):
             return False
     return True
 
 
-def _graph_build(slot: _SlotP, entry: EntryRef, n: Int, edges: NnEdges, weight: Int, weight_run: Int,
-                 weight_count: Int, gcn: Bool) raises:
-    """A cache miss: the graph built over native storage (`GraphTableCalls`; the door's `_gcn_graph` / the SAGE
-    branch), its lists taken by the state (swapped: no copy), the key and its snapshot made."""
+@always_inline
+def _graph_keeps(slot: _SlotP) -> Bool:
+    """cached=True, PyTorch Geometric's meaning: the graph of the first forward serves every later one, whatever edges
+    they are given. GCNConv keeps its normalized adjacency, so with normalize=False it keeps nothing (gcn_conv.py
+    `forward`); SAGEConv, whose reference has no such option, keeps the graph's structure."""
+    return slot[].cached and (slot[].kind != NN_GRAPH_KIND_GCN or slot[].normalize)
+
+
+def _graph_ready(slot: _SlotP, entry: EntryRef, n: Int, edges: NnEdges, weight: Int, weight_count: Int) raises:
+    """The graph a forward of n nodes runs over, in the state: the kept one (`_graph_keeps`), else this call's, made when
+    it is not the last one's. `weight`: the float32 edge weights (0: none). Once per forward."""
+    var gcn = slot[].kind == NN_GRAPH_KIND_GCN
+    if _graph_keeps(slot) and (slot[].has_graph or slot[].k_loaded):
+        if slot[].g_n != n:
+            raise Error("ValueError: mojolearn." + _name(slot[].kind) + ": cached=True keeps the graph of the first "
+                + "forward, which had " + String(slot[].g_n) + " nodes, and x has " + String(n)
+                + "; set cached to False for a layer that is given different graphs")
+        if slot[].k_loaded:
+            # a loaded layer: its graph made from the edges and weights it was saved with
+            var kept = _edge_words(_bytes_at(slot[].k_snapshot), slot[].k_edge_count,
+                                   slot[].k_edge_dtype & ~_COLUMN_MAJOR, (slot[].k_edge_dtype & _COLUMN_MAJOR) != 0)
+            var kept_weight = _bytes_at(slot[].k_weight_snapshot) if slot[].k_weighted else 0
+            _graph_build(slot, entry, n, kept, kept_weight, slot[].k_weight_count, gcn)
+        return
+    if not _key_matches(slot, n, edges, weight, weight_count):
+        _graph_build(slot, entry, n, edges, weight, weight_count, gcn)
+
+
+def _graph_build(slot: _SlotP, entry: EntryRef, n: Int, edges: NnEdges, weight: Int, weight_count: Int,
+                 gcn: Bool) raises:
+    """The graph built over native storage (`GraphTableCalls`; the door's `_gcn_graph` / the SAGE branch), its lists
+    taken by the state (swapped: no copy), and the state's copies of the edges and weights it was made from."""
     var calls = GraphTableCalls(entry)
     var built = graph_edges_words_run(calls, edges.words, n)
     var store = GraphStore()
     comptime graph_route = not MEMBER_ROUTE_COLUMN_HOST
     if gcn:
-        # the run reads the float32 C-ordered weights (`weight_run`); the key holds the caller's array (`weight`)
-        var wv = gcn_graph_weights(calls, built, weight_run, weight_count)
+        var wv = gcn_graph_weights(calls, built, weight, weight_count)
         store = gcn_graph_store_finish(calls, built, wv[0], wv[1], n, slot[].normalize, slot[].add_self_loops,
                                        slot[].improved, graph_route)
     else:
@@ -1014,18 +1048,14 @@ def _graph_build(slot: _SlotP, entry: EntryRef, n: Int, edges: NnEdges, weight: 
     swap(slot[].order_t, store.order_t)
     if store.has_vals:
         swap(slot[].vals, store.vals)
-    slot[].k_edge = edges.words.base
     slot[].k_edge_dtype = edges.dtype_word
     slot[].k_edge_count = edges.words.count
-    slot[].k_weight = weight
+    slot[].k_weighted = weight != 0
     slot[].k_weight_count = weight_count
-    slot[].k_cached = slot[].cached
-    if slot[].cached:
-        slot[].k_snapshot = List[UInt8]()
-        slot[].k_weight_snapshot = List[UInt8]()
-    else:
+    if not slot[].k_loaded:  # (a loaded layer's copies are the ones the graph was just made from)
         slot[].k_snapshot = _snapshot(edges.words.base, edges.nbytes)
         slot[].k_weight_snapshot = _snapshot(weight, weight_count * 4) if weight != 0 else List[UInt8]()
+    slot[].k_loaded = False
     slot[].has_graph = True
     slot[].dev_attached = False
 
@@ -1053,16 +1083,12 @@ def _gcn_forward(slot: _SlotP, call: _CallP) raises:
     var n = xn[1]
     var edges = _edge_view(nn_array(call, 1))
     var weight = 0
-    var weight_run = 0
     var weight_count = 0
     var ew = nn_array(call, 2)
     if ew.given():
-        # the key is the caller's array (identity and its raw bytes); the run reads its float32 C-ordered words
-        weight_run = nn_f32_only(ew, slot[].f32_scratch, "edge_weight")
-        weight = ew.data
+        weight = nn_f32_only(ew, slot[].f32_scratch, "edge_weight")
         weight_count = ew.count
-    if not _key_matches(slot, n, edges, weight, weight_count):
-        _graph_build(slot, entry, n, edges, weight, weight_run, weight_count, True)
+    _graph_ready(slot, entry, n, edges, weight, weight_count)
     var f = slot[].f
     var d = slot[].d
     var nnz = slot[].g_nnz
@@ -1173,8 +1199,7 @@ def _sage_forward(slot: _SlotP, call: _CallP) raises:
     var x_addr = xn[0]
     var n = xn[1]
     var edges = _edge_view(nn_array(call, 1))
-    if not _key_matches(slot, n, edges, 0, 0):
-        _graph_build(slot, entry, n, edges, 0, 0, 0, False)
+    _graph_ready(slot, entry, n, edges, 0, 0)
     var d = slot[].d
     var f = slot[].f
     var nnz = slot[].g_nnz
@@ -1439,10 +1464,14 @@ def _graph_load_state_dict(slot: _SlotP, call: _CallP) raises:
 
 
 def _graph_cached_set(slot: _SlotP, call: _CallP) raises:
-    """`layer.cached = value`: the word stored and the graph cache dropped, so the next forward keys the graph
-    under the new setting."""
-    slot[].cached = _value_truthy(call, 0)
+    """`layer.cached = value`: a new value is stored and the kept graph dropped, so the next forward makes its own; the
+    value it already has changes nothing (a cached graph is kept, as PyTorch Geometric's attribute leaves it)."""
+    var cached = _value_truthy(call, 0)
+    if cached == slot[].cached:
+        return
+    slot[].cached = cached
     slot[].has_graph = False
+    slot[].k_loaded = False
     slot[].dev_attached = False
     _graph_scalars(slot[])
 
@@ -2821,12 +2850,15 @@ def _query(slot: _SlotP, call: _CallP, operation: Int) raises:
 # THE SAVED PARTS (lane w776; core/saved_parts.mojo)
 #
 #   GCNConv, SAGEConv  part 0 int64 [kind, cached, whether a backward left gradients]; then the five tensors (weight, bias,
-#                      root weight, projection weight and bias; an absent one empty) and their five gradients
+#                      root weight, projection weight and bias; an absent one empty) and their five gradients. A cached
+#                      layer that has its graph: part 0 goes on with [n, the edges' dtype word, their count, weights
+#                      given, their count], and the edges' and the weights' bytes are the last two parts
 #   MoEBlock           part 0 int64 [kind, gradients, then the three weights' extents, each after its rank]; the three
 #                      weights; their three gradients
 #   Embedding          part 0 int64 [kind, V, d, the padding row, the plan]; the table
-# The graph a GCNConv keeps between forwards is keyed by the caller's arrays, so a loaded layer builds it at its next
-# forward; the routing of the last forward and a forward's input are asked for in words.
+# A cached layer's graph is part of what it computes (`_graph_keeps`; a pickled PyTorch Geometric layer carries it too): the
+# loaded layer makes it from the same edges at its next forward. Another layer's graph is its next call's. The routing of
+# the last forward and a forward's input are asked for in words.
 
 comptime _GRAPH_TENSORS = 5
 
@@ -2899,8 +2931,52 @@ def _saved_list_take(slot: _SlotP, which: Int, mut values: List[Float32]):
         swap(slot[].gbp, values)
 
 
-def _saved_lists(kind: Int) -> Int:
-    return 1 if kind == NN_GRAPH_KIND_EMBEDDING else (6 if kind == NN_GRAPH_KIND_MOE else 2 * _GRAPH_TENSORS)
+def _saved_graph(slot: _SlotP) -> Bool:
+    """Whether the layer's parts hold a kept graph: a cached GCNConv / SAGEConv that has one (`_graph_keeps`)."""
+    return (slot[].kind == NN_GRAPH_KIND_GCN or slot[].kind == NN_GRAPH_KIND_SAGE) and _graph_keeps(slot) and (
+        slot[].has_graph or slot[].k_loaded)
+
+
+def _saved_lists(slot: _SlotP) -> Int:
+    """The parts after part 0."""
+    if slot[].kind == NN_GRAPH_KIND_EMBEDDING:
+        return 1
+    if slot[].kind == NN_GRAPH_KIND_MOE:
+        return 6
+    return 2 * _GRAPH_TENSORS + (2 if _saved_graph(slot) else 0)
+
+
+def _saved_graph_words_take(slot: _SlotP, words: List[Int64], owner: String) raises:
+    """Part 0's words of a kept graph (node count, the edges' dtype word and count, the weights given and their count)
+    into the state; its edges and weights follow as the last two parts and the next forward makes it. Once per load."""
+    var n = words[3]
+    var count = words[5]
+    var weights = words[7]
+    if (not _graph_keeps(slot) or n < 0 or n > Int64(_INT32_MAX) or count < 0 or count > Int64(_INT32_MAX) or weights < 0
+            or weights > Int64(_INT32_MAX) or (words[6] == 0 and weights != 0)):
+        raise saved_damaged(owner, "its graph has no size")
+    slot[].g_n = Int(n)
+    slot[].k_edge_dtype = Int(words[4])
+    slot[].k_edge_count = Int(count)
+    slot[].k_weighted = words[6] != 0
+    slot[].k_weight_count = Int(weights)
+    slot[].k_loaded = True
+
+
+def _saved_graph_take(slot: _SlotP, which: Int, var bytes: List[UInt8], owner: String) raises:
+    """The kept graph's edges (`which` 0) or weights (1), of the size part 0's words give. `_snapshot`'s form: an array
+    of no value is one byte."""
+    var need = 0
+    if which == 0:
+        need = max(_edge_words(0, slot[].k_edge_count, slot[].k_edge_dtype & ~_COLUMN_MAJOR, False).nbytes, 1)
+    elif slot[].k_weighted:
+        need = max(4 * slot[].k_weight_count, 1)
+    if len(bytes) != need:
+        raise saved_damaged(owner, "its graph's edges or weights are not of their count")
+    if which == 0:
+        swap(slot[].k_snapshot, bytes)
+    else:
+        swap(slot[].k_weight_snapshot, bytes)
 
 
 def _export_saved(slot: _SlotP, call: _CallP) raises:
@@ -2940,11 +3016,21 @@ def _export_saved(slot: _SlotP, call: _CallP) raises:
         else:
             words.append(Int64(1 if slot[].cached else 0))
             words.append(Int64(1 if slot[].has_grad else 0))
+            if _saved_graph(slot):
+                words.append(Int64(slot[].g_n))
+                words.append(Int64(slot[].k_edge_dtype))
+                words.append(Int64(slot[].k_edge_count))
+                words.append(Int64(1 if slot[].k_weighted else 0))
+                words.append(Int64(slot[].k_weight_count))
         swap(slot[].saved, words)
         call[].dst = saved_row_i64(slot[].saved)
+    elif _saved_graph(slot) and part == 2 * _GRAPH_TENSORS + 1:
+        call[].dst = saved_row_u8(slot[].k_snapshot)
+    elif _saved_graph(slot) and part == 2 * _GRAPH_TENSORS + 2:
+        call[].dst = saved_row_u8(slot[].k_weight_snapshot)
     else:
         call[].dst = _saved_list(slot, part - 1)
-    call[].out_cols = 1 + _saved_lists(kind)
+    call[].out_cols = 1 + _saved_lists(slot)
 
 
 def _saved_dims(words: List[Int64], mut at: Int, owner: String) raises -> List[Int]:
@@ -2969,7 +3055,8 @@ def _import_saved(slot: _SlotP, call: _CallP) raises:
     var owner = _name(kind)
     var part = saved_part(call[])
     var last = (call[].flags & MEMBER_IMPORT_DONE) != 0
-    if last != (part == _saved_lists(kind)) or part > _saved_lists(kind):
+    var lists = _saved_lists(slot)  # (part 0's words say whether a kept graph's two follow the tensors)
+    if last != (part == lists) or part > lists:
         raise saved_damaged(owner, "it has not its tensors")
     if part == 0:
         var words = walk_take_i64(call[].x, owner, "words")
@@ -3013,9 +3100,19 @@ def _import_saved(slot: _SlotP, call: _CallP) raises:
             slot[].dn_dims = _saved_dims(words, at, owner)
             slot[].m_shape_ok = _moe_shapes_ok(slot[])
         else:
+            if len(words) != 3 and len(words) != 8:
+                raise saved_damaged(owner, "its words are not a " + owner + "'s")
             slot[].cached = words[1] != 0
             slot[].has_grad = words[2] != 0
+            slot[].has_graph = False
+            slot[].k_loaded = False
+            slot[].dev_attached = False
+            if len(words) == 8:
+                _saved_graph_words_take(slot, words, owner)
             _graph_scalars(slot[])
+        return
+    if (kind == NN_GRAPH_KIND_GCN or kind == NN_GRAPH_KIND_SAGE) and part > 2 * _GRAPH_TENSORS:
+        _saved_graph_take(slot, part - 2 * _GRAPH_TENSORS - 1, saved_take_u8(call[].x, owner, "graph"), owner)
         return
     var values = walk_take_f32(call[].x, owner, "tensors")
     var which = part - 1

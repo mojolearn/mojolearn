@@ -1,0 +1,12 @@
+diff --git a/cluster/xneighbors_member.mojo b/cluster/xneighbors_member.mojo
+--- a/cluster/xneighbors_member.mojo
++++ b/cluster/xneighbors_member.mojo
+@@ -1628,7 +1628,7 @@ def _lof_distances_home(slot: _SlotPtr) raises:
+     held.rows = slot[].rows
+     held.cols = slot[].neighbors
+     var words = List[Float32](length=held.rows * held.cols, fill=Float32(0.0))
+-    member_handoff_read(held, Int(words.unsafe_ptr()))
++    # SABOTAGE w1011-lof-kept-distances-unread: the slot is not read
+     slot[].distances = words^
+
+

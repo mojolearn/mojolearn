@@ -50,39 +50,13 @@ def distances_to[O: ClusterOps](
     return ops.get(out, n * k)
 
 
-def greedy_kmeans_pp[O: ClusterOps](
-    mut ops: O, xs_host: List[Float32], m: Int, d: Int, k: Int, mut rng: SplitMix64,
-    w: List[Float32] = List[Float32](),
-) raises -> List[Float32]:
-    """The centers of `greedy_kmeans_pp_indices`."""
-    return gather_rows(xs_host, d, greedy_kmeans_pp_indices(ops, xs_host, m, d, k, rng, w))
-
-
-def greedy_kmeans_pp_indices[O: ClusterOps](
-    mut ops: O, xs_host: List[Float32], m: Int, d: Int, k: Int, mut rng: SplitMix64,
-    w: List[Float32] = List[Float32](),
-) raises -> List[Int]:
-    """sklearn `_kmeans_plusplus` (cluster/_kmeans.py:200-280), unit weights:
-    the first center uniform, then `2 + int(log(k))` candidates per pick drawn
-    by `searchsorted(cumsum(closest), u * pot)` (side left, clipped), each
-    candidate's potential `sum(min(closest, d_cand))`, the lowest potential
-    under a strict `<`. Lane cgr2-cluster: everything n-sized is the
-    device's: the distances, the potentials (the float-float fold of
-    `post_bodies`), the search of the cumulative table (`kpp_search_cell`:
-    the chunk totals ascending, then the chunk's values), the closest
-    distances; the host draws the uniforms and keeps the k-sized picks. With
-    sample weights `w` (empty: unit) every potential and the cumulative sum
-    weigh each row, as sklearn's `closest_dist_sq @ sample_weight`."""
-    var xs = ops.put(xs_host)
-    return greedy_kmeans_pp_indices_slot(ops, xs, m, d, k, rng, w)
-
-
 def greedy_kmeans_pp_indices_slot[O: ClusterOps](
     mut ops: O, xs: Int, m: Int, d: Int, k: Int, mut rng: SplitMix64,
     w: List[Float32] = List[Float32](),
 ) raises -> List[Int]:
-    """`greedy_kmeans_pp_indices` over the m x d words already in float slot `xs` (lane vdf-scope-cluster7: X
-    put once by its caller, a model-selection fold's slot or the host words' one upload). Lane w520-s3a: the body is
+    """sklearn `_kmeans_plusplus`'s picks over the m x d words already in float slot `xs` (lane vdf-scope-cluster7: X
+    put once by its caller, a model-selection fold's slot or the host words' one upload; the forms over a host list,
+    MiniBatchKMeans' alone, are gone with audit w1011a). Lane w520-s3a: the body is
     the one k-means++ seeding every caller runs (cluster/plus_plus_cells.mojo `kmeans_plusplus_indices`, KMeans's
     included); this function hands it the lane's splitmix64 state (the same generator as KMeans's HostRng) and takes
     the advanced state back, so the draws continue as before."""
