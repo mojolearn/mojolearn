@@ -54,7 +54,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   the fit. `RFE` over a ranking `GradientBoosting` hands the held-out query ids of `eval_set` on.
 - **`eval_metric='PFound'` of `GradientBoosting`**, CatBoost's metric, also as `'PFound:top=<positions>;decay=<probability>'`:
   the held-out queries of a ranking loss are judged by it, and `test_loss_curve_`, the overfitting detector and
-  `use_best_model` read 1 - PFound. `eval_set=(X, y, group_id, subgroup_id)` names each held-out row's subgroup.
+  `use_best_model` read 1 - PFound. `eval_set=(X, y, group_id, subgroup_id)` names each held-out row's subgroup. Rows
+  of equal score are read lowest relevance first, as CatBoost reads them.
 - **A multiclass boosting classifier's raw scores start centred over the classes**, as scikit-learn's:
   `decision_function`, `staged_decision_function` and `init_` hold the log of each class's share less the mean of
   those logs where the last class's score was fixed at zero. The probabilities and the predicted classes are the
