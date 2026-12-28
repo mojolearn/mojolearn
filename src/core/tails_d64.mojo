@@ -1247,15 +1247,21 @@ def d_beta_log_front_arm(a: D64, b: D64, x: D64, y: D64) -> D64:
 def _d_beta_front_of[LAM: Int](a: D64, b: D64, x: D64, y: D64, lam_in: D64) -> D64:
     """`d_beta_log_front`'s statements, lambda from where LAM says (the note at `D_LAM_NONE`; `lam_in` is not read for
     D_LAM_NONE). Only two shapes of 10 or more read lambda, and D_LAM_NONE and D_LAM_ADD form it there."""
-    var unread = D64_ZERO
-    return _d_beta_front_lead[LAM](a, b, x, y, lam_in, unread)
+    var one = D64_ZERO
+    var two = D64_ZERO
+    var less = D64_ZERO
+    return _d_beta_front_parts[LAM](a, b, x, y, lam_in, one, two, less)
 
 
 @always_inline
-def _d_beta_front_lead[LAM: Int](a: D64, b: D64, x: D64, y: D64, lam_in: D64, mut lead: D64) -> D64:
-    """`_d_beta_front_of`'s statements (lane w982: they stood there, the same operations in the same order), and into `lead` the
-    term of them that grows with the level: a log(x / x0) + b log(y / y0) around the mode for two shapes of 10 or more, else
-    the powers a log x + b log y. A far tail's reader forms that term again in two words (`_d_beta_lead_lacks`)."""
+def _d_beta_front_parts[LAM: Int](a: D64, b: D64, x: D64, y: D64, lam_in: D64, mut one: D64, mut two: D64, mut less: D64) -> D64:
+    """`_d_beta_front_of`'s statements (lane w982: they stood there, the same operations in the same order), and its terms that do
+    not grow with the level, which a far tail's reader joins in two words to the ones that do (`_d_beta_front_lacks`): the prefix
+    is those plus `one` and `two`, less `less`, where those are
+      a log(x / x0) + b log(y / y0) around the mode, for two shapes of 10 or more;
+      the powers a log x + b log y, and for one such shape with the small one times log(a + b), log Gamma(a + b) - log Gamma(big)'s
+      own leading term.
+    For every other reader the three words are not read."""
     var big_a = dge(a, _STIRLING_FROM)
     var big_b = dge(b, _STIRLING_FROM)
     if big_a and big_b:
@@ -1281,11 +1287,10 @@ def _d_beta_front_lead[LAM: Int](a: D64, b: D64, x: D64, y: D64, lam_in: D64, mu
                 main = dadd(_d_beta_mode_term(a, x, y, s, ab, True, near_x), _d_beta_mode_term(b, y, x, r, ab, True, near_y))
             else:
                 main = dadd(_d_beta_mode_term(a, x, y, s, ab, False, near_x), _d_beta_mode_term(b, y, x, r, ab, False, near_y))
-        var half = dmul(D64_HALF, dsub(dlog(ddiv(dmul(a, b), ab)), _LOG_2PI))
-        lead = main
-        return dadd(dadd(main, half), dsub(_d_stirling_tail(ab), dadd(_d_stirling_tail(a), _d_stirling_tail(b))))
+        one = dmul(D64_HALF, dsub(dlog(ddiv(dmul(a, b), ab)), _LOG_2PI))
+        two = dsub(_d_stirling_tail(ab), dadd(_d_stirling_tail(a), _d_stirling_tail(b)))
+        return dadd(dadd(main, one), two)
     var powers = _d_beta_powers(a, b, x, y)
-    lead = powers
     comptime if is_apple_gpu():
         # (audit w953c: the log-gammas of both returns below, `_d_beta_front_one_big`'s one and the last line's three, are turns at
         # one site: the same values and the same sums of them)
@@ -1299,14 +1304,17 @@ def _d_beta_front_lead[LAM: Int](a: D64, b: D64, x: D64, y: D64, lam_in: D64, mu
                 break
             g[i] = sd_gammaln(g[i])
         if one_big:
-            return dsub(dadd(powers, _d_log_gamma_ratio_far(b if turned else a, a if turned else b)), g[0])
-        return dadd(dsub(dsub(g[1], g[2]), g[0]), powers)
+            less = g[0]
+            return dsub(dadd(powers, _d_log_gamma_ratio_far_parts(b if turned else a, a if turned else b, one, two)), less)
+        one = dsub(dsub(g[1], g[2]), g[0])
+        return dadd(one, powers)
     else:
         if big_a:
-            return _d_beta_front_one_big(powers, a, b)
+            return _d_beta_front_one_big_parts(powers, a, b, one, two, less)
         if big_b:
-            return _d_beta_front_one_big(powers, b, a)
-        return dadd(dsub(sd_gammaln_diff(dadd(a, b), a), sd_gammaln(b)), powers)
+            return _d_beta_front_one_big_parts(powers, b, a, one, two, less)
+        one = dsub(sd_gammaln_diff(dadd(a, b), a), sd_gammaln(b))
+        return dadd(one, powers)
 
 
 @always_inline
@@ -1347,7 +1355,18 @@ def _d_beta_front_one_big(powers: D64, big: D64, small: D64) -> D64:
     """`d_beta_log_front` where one shape, `big`, is at least 10 and the other below it: the powers plus
     log Gamma(big + small) - log Gamma(big), which at big >= 10 is `d_log_gamma_ratio`'s Stirling form (its first return,
     taken here directly: the same statement without the compare that leads to it), less log Gamma(small)."""
-    return dsub(dadd(powers, _d_log_gamma_ratio_far(big, small)), sd_gammaln(small))
+    var one = D64_ZERO
+    var two = D64_ZERO
+    var less = D64_ZERO
+    return _d_beta_front_one_big_parts(powers, big, small, one, two, less)
+
+
+@always_inline
+def _d_beta_front_one_big_parts(powers: D64, big: D64, small: D64, mut one: D64, mut two: D64, mut less: D64) -> D64:
+    """`_d_beta_front_one_big`, with `_d_beta_front_parts`' three words."""
+    var ratio = _d_log_gamma_ratio_far_parts(big, small, one, two)
+    less = sd_gammaln(small)
+    return dsub(dadd(powers, ratio), less)
 
 
 @always_inline
