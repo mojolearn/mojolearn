@@ -9,7 +9,7 @@ between them are the caller's. Two callers run these same statements, so the ste
     optimize/lsq_small.mojo `small_step_kernel`    the whole loop in one launch, where the unknowns are few
 
 No launch, no allocation, no state."""
-from checks.numerics import _nd_add, _nd_div, _nd_inf, _nd_mul, _nd_sub
+from checks.numerics import _nd_div, _nd_inf, _nd_mul, _nd_sub
 from optimize.linalg_body import opt_abs, opt_dot, opt_max, opt_min, opt_norm_inf, opt_sqrt
 from optimize.lsq_cells import LSQ_EPS
 from optimize.lsq_model import MH_DIAGONAL, MH_IMAGE, MH_STEP, MH_TURNED
