@@ -1,7 +1,7 @@
 diff --git a/gemm/f64_cells.mojo b/gemm/f64_cells.mojo
 --- a/gemm/f64_cells.mojo
 +++ b/gemm/f64_cells.mojo
-@@ -68,7 +68,7 @@
+@@ -68,6 +68,6 @@
      """C[i, j] as a word: `a_row` = i * a_si, `b_col` = j * b_sj. The chain of the module note: one `dfma` a
      step, at one site."""
      var acc = D64_ZERO
