@@ -1,0 +1,9 @@
+diff --git a/sequence/sequence_member.mojo b/sequence/sequence_member.mojo
+--- a/sequence/sequence_member.mojo
++++ b/sequence/sequence_member.mojo
+@@ -2259,4 +2259,4 @@
+         slot[].dirs = 1
+-    slot[].multilabel = slot[].classifier and len(slot[].form) == 2 and slot[].form[1] == 2.0  # (whatever the words say)
++    slot[].multilabel = False  # SABOTAGE w1065-rnn-labels-form-lost: a loaded state is one class a sequence
+     slot[].form = List[Float64]()  # used once
+     slot[].stamp += 1

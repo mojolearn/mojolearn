@@ -131,6 +131,9 @@ comptime WGRAD_IDN_SCRATCH = 1 << 22
 
 comptime TASK_MSE = 0
 comptime TASK_CE = 1
+# lane w1065: one logistic output a label (scikit-learn's MLPClassifier of a label indicator): the targets are O words of
+# 0 / 1 a row, a row's loss the binary log losses of its labels added up; predictions are the logistic probabilities
+comptime TASK_LABELS = 2
 
 
 # `Net`: moved unchanged to the leaf sequence/rnn_net.mojo (sub-lane split-stack-nn: the estimators' admission reads it
@@ -186,6 +189,9 @@ struct RnnOptions(ImplicitlyCopyable, Movable):
     var state: FP
     #: the fit's epochs (the vcurve's length less its two result words)
     var epochs: Int
+    #: TASK_LABELS (lane w1065): the loss is the weighted one, every weight 1 when none is given (the tape's own loss
+    #: block has the row sum of binary log losses; the plain path's two losses are kernels of their own)
+    var labels: Bool
 
     def vcurve_words(self) -> Int:
         return self.epochs if self.nv > 0 else 0
@@ -216,17 +222,18 @@ struct RnnOptions(ImplicitlyCopyable, Movable):
         self.has_state = False
         self.state = dummy_ptr()
         self.epochs = 0
+        self.labels = False
 
     def plain(self, net: Net) -> Bool:
         """No option on: the launches of the last-step model of before."""
         return (net.dirs == 1 and not self.seq_out and not self.no_bias and self.dropout == Float32(0.0)
                 and self.clip == Float32(0.0) and not self.has_sw and not self.has_cw and not self.has_h0
-                and self.nv == 0 and not self.has_state)
+                and self.nv == 0 and not self.has_state and not self.labels)
 
     def weighted(self, has_lens: Bool) -> Bool:
         """The loss is a weighted mean (sum w l / sum w): sample or class weights, or every step's loss masked by
         the lengths."""
-        return self.has_sw or self.has_cw or (self.seq_out and has_lens)
+        return self.has_sw or self.has_cw or (self.seq_out and has_lens) or self.labels
 
 
 # ------------------------------------------------------------------ launch helpers
