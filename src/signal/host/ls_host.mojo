@@ -11,8 +11,7 @@ No accelerator import. No module state."""
 from core.host_parallel import host_parallelize
 from core.d64_math import D64_PI
 from core.d64_words import D64, dv
-from signal.design_words import DW
-from signal.host.ls_bootstrap_host import ls_bootstrap_host
+from signal.host.ls_bootstrap_host import _dw, ls_bootstrap_host
 from signal.lombscargle import (
     LS_SCAL_WORDS, LS_FIT_WORDS, ls_prep, ls_freq_unit, ls_model_fit_unit, ls_model_point, ls_fap_point,
     ls_fap_scal_unit, LS_FAP_BOOTSTRAP, LS_SCAL_TMAX, LS_SCAL_TMIN, LS_UNIT_CYCLES,
@@ -29,11 +28,6 @@ comptime LS_OP_FAP = 2
 @always_inline
 def _tasks(total: Int, per: Int) -> Int:
     return max((total + per - 1) // per, 0)
-
-
-@always_inline
-def _dw(addr: Int) -> DW:
-    return DW(unsafe_from_address=addr)
 
 
 struct LsRequest(Copyable, Movable):

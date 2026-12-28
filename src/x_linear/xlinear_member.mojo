@@ -4418,7 +4418,7 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         ip.append(paths)  # ip[10]: the ratios after the Cs; a request without it is the l2 penalty's
         for l in range(paths):  # small-loop(the ratios)
             fp.append(ratios.fitted[l])
-    # a penalized intercept's column value, behind the ratios (x_linear/logcv.mojo `lcv_scaling`)
+    # a penalized intercept's column value, behind the ratios (x_linear/logcv.mojo `lcv_scaling_at`)
     var scaling = _lcv_scaling_word(call) if ratios.intercept == LCV_INTERCEPT_PENALIZED else 0.0
     fp.append(scaling)
     var head = kp * d + kp + 2

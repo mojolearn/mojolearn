@@ -11,8 +11,8 @@ from signal.ls_bootstrap import (
 
 
 @always_inline
-def _dw(words: List[UInt64]) -> DW:
-    return DW(unsafe_from_address=Int(words.unsafe_ptr()))
+def _dw(addr: Int) -> DW:
+    return DW(unsafe_from_address=addr)
 
 
 def ls_bootstrap_host(p: LsBootPlan, x: DW, y: DW, dy: DW, has_dy: Bool, norm: Int, asked: DW, n_power: Int, dst: DW):
@@ -28,11 +28,11 @@ def ls_bootstrap_host(p: LsBootPlan, x: DW, y: DW, dy: DW, has_dy: Bool, norm: I
     var scal_words = List[UInt64](length=LSB_SCAL * p.many, fill=0)
     var power_words = List[UInt64](length=p.many * p.wide, fill=0)
     var peak_words = List[UInt64](length=boots, fill=0)
-    var table = _dw(table_words)
-    var rows = _dw(row_words)
-    var scal = _dw(scal_words)
-    var power = _dw(power_words)
-    var peak = _dw(peak_words)
+    var table = _dw(Int(table_words.unsafe_ptr()))
+    var rows = _dw(Int(row_words.unsafe_ptr()))
+    var scal = _dw(Int(scal_words.unsafe_ptr()))
+    var power = _dw(Int(power_words.unsafe_ptr()))
+    var peak = _dw(Int(peak_words.unsafe_ptr()))
     for f in range(0, p.nf, p.wide):  # driver-loop: over the blocks of frequencies
         var wide = min(p.wide, p.nf - f)
 
