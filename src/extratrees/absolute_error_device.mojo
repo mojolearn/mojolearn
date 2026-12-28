@@ -57,7 +57,7 @@ def et_absolute_device(args: ForestFitArgs, row_major: Bool) raises -> Int:
     if not bootstrap:
         abs_device_sequence(ctx, rows, sampled)
     ctx.synchronize()
-    var no_codes = ctx.enqueue_create_buffer[DType.uint8](1)
+    var no_codes = ctx.enqueue_create_buffer[DType.int32](1)
     var no_bins = ctx.enqueue_create_buffer[DType.int32](1)
     var fit = AbsDeviceFit(ctx, params^, AF(f32_ptr(args.y)), dy^, dw, no_codes^, dx^, no_bins^, List[Float32](), 1,
                            forest_absolute_constraints(args, n_cols, n_out))

@@ -5,22 +5,24 @@ DecisionTreeRegressor. The GPU image's regressor fit (ensemble/mojolearn_rf_gpu_
 a request here; every other criterion's fit is untouched. The host column's twin is forest_absolute_rf_host.mojo.
 
 WHAT IS THE LAYOUT'S OWN and is taken from it unchanged (the device forms of what the host twin takes): the upload and
-the NaN refusal, the flush of X, the forest's quantile table and one-byte bins (`compute_quantiles`,
-`launch_bin_dataset`), each tree's rows by the forest's sampler (`RowSampler`: the bootstrap, the weighted bootstrap,
-the rows of positive weight, or every row), the weights' device scan. The split search and the growth are the
+the NaN refusal, the flush of X, the forest's quantile table (`compute_quantiles`), each tree's rows by the forest's
+sampler (`RowSampler`: the bootstrap, the weighted bootstrap, the rows of positive weight, or every row), the weights'
+device scan. A row's bin a column is the index the forest's binned matrix holds, written a whole word a cell by this
+grower's own launch (`abs_device_codes`: the forest's one-byte matrix stops at 256 bins; any n_bins is served here),
+after which X leaves the device: the binned search reads the bins alone. The split search and the growth are the
 absolute-error grower's (ensemble/forest_absolute_device.mojo). GPU only: the host reads back the quantile table (its
 split values, bins x columns words, once a fit) and a few words a node a level.
 
-One unsafe line: `_plain`, the pointer form `launch_bin_dataset` takes X as."""
+No unsafe memory operation (audit w1048a: the pointer form of the forest's binning launch is gone with the launch)."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
-from ensemble.decisiontree.batched_levelalgo.kernels.builder_kernels_impl import launch_bin_dataset
+from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_f32_list
 from ensemble.decisiontree.batched_levelalgo.quantiles import compute_quantiles
 from ensemble.device_layout import device_has_nan_f32, upload_forest_x
 from ensemble.forest_absolute_body import AF
-from ensemble.forest_absolute_device import AbsDeviceFit, abs_device_flush, _down
+from ensemble.forest_absolute_device import AbsDeviceFit, abs_device_codes, abs_device_flush
 from ensemble.forest_absolute_export import forest_absolute_keep
 from ensemble.forest_absolute_rf_host import forest_absolute_constraints, forest_absolute_rf_params
 from ensemble.forest_fit_request import ForestFitArgs, fit_loop_put
@@ -30,10 +32,9 @@ from ensemble.randomforest import RowSampler, n_sampled_rows_for
 from xtrees.common.weight_scan_device import device_scan_weights
 
 
-@always_inline
-def _plain(buf: DeviceBuffer[DType.float32]) -> MutPointer[Float32, MutUntrackedOrigin]:
-    """X's device words as the pointer the forest's binning launch takes."""
-    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(buf.unsafe_ptr()))
+#: the pinned stages of this fit's one float32 read-back (the quantile table), by tier (core/transfer.mojo `pool`)
+comptime ABS_RF_POOL = ("MojolearnForestAbsoluteRfTransferStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL
+                        else "MojolearnForestAbsoluteRfTransferStagesFastV1")
 
 
 def forest_absolute_rf_device(args: ForestFitArgs, row_major: Bool) raises -> Int:
@@ -58,12 +59,12 @@ def forest_absolute_rf_device(args: ForestFitArgs, row_major: Bool) raises -> In
     abs_device_flush(ctx, dx, n_rows * n_cols)
     # the forest's quantile table and bins, once (the forest's own launches)
     var qr = compute_quantiles(ctx, dx, bins, n_rows, n_cols, 4, seed, False)
-    var codes = ctx.enqueue_create_buffer[DType.uint8](n_rows * n_cols)
-    var view = qr.view()
-    launch_bin_dataset(ctx, _plain(dx), codes, view.quantiles_array, view.n_bins_array, bins, n_rows, n_cols, 1,
-                       n_rows, False)
-    var quantiles = List[Float32](length=n_cols * bins, fill=Float32(0))
-    _down[DType.float32](ctx, qr.quantiles_array, quantiles)
+    # a row's bin a column, a whole word a cell (any n_bins), by this grower's own launch: the index the forest's
+    # binned matrix holds (`abs_bin_of`: the forest's lower bound, clamped to the column's last bin)
+    var codes = ctx.enqueue_create_buffer[DType.int32](n_rows * n_cols)
+    abs_device_codes(ctx, dx, qr.quantiles_array, qr.n_bins_array, codes, n_rows, n_cols, bins)
+    # the split values come home once a fit (bins x columns words; the wait inside ends the launches above)
+    var quantiles = transfer_download_f32_list[ABS_RF_POOL](ctx, qr.quantiles_array, n_cols * bins)
     var dy = ctx.enqueue_create_buffer[DType.float32](n_rows * n_out)
     ctx.enqueue_copy(dst_buf=dy, src_ptr=f32_ptr(args.y))
     var has_weights = args.weights != 0
@@ -71,6 +72,7 @@ def forest_absolute_rf_device(args: ForestFitArgs, row_major: Bool) raises -> In
     if has_weights:
         ctx.enqueue_copy(dst_buf=dw, src_ptr=f32_ptr(args.weights))
     ctx.synchronize()
+    _ = dx^  # X leaves the device here: its bins are written and the search reads them alone
     if has_weights:
         var scan = device_scan_weights(ctx, dw, n_rows)
         if scan.bad:
@@ -115,6 +117,5 @@ def forest_absolute_rf_device(args: ForestFitArgs, row_major: Bool) raises -> In
     _ = sampler^
     _ = fit^
     _ = dw^
-    _ = dx^
     _ = qr^
     return forest_absolute_keep(forest^, args, n_cols)

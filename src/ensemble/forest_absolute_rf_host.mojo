@@ -30,14 +30,11 @@ from ensemble.host_layout import has_nan_f32_threaded
 from ensemble.mojolearn_rf_host_impl import rf_host_col_major, rf_host_weights_from
 from ensemble.nan_refusal import RF_NAN_REFUSAL
 
-#: the bins a column at most: the cells are indexed by a row's one-byte bin
-comptime ABS_RF_BINS = 256
-
-
 def forest_absolute_rf_params(args: ForestFitArgs) raises -> AbsParams:
     """The RF layout's request as the grower's parameters (the slots of ensemble/mojolearn_rf_run.mojo
     N_RF_FIT_PARAMS). `sampled` and `weighted` are the caller's to set (they depend on the weights); `bmax` is the bin
-    count, at most the rows (the forest's silent clamp)."""
+    count, at most the rows (the forest's silent clamp); any n_bins is served (a row's bin is a whole word), and
+    max_leaves is the layout's leaf budget."""
     var who = String("rf_regressor_fit: ")
     if len(args) < 16 or len(args) > 18:
         raise Error(who + "params must hold 16 values (17 with min_weight_fraction_leaf, 18 with max_leaf_nodes), got "
@@ -55,9 +52,9 @@ def forest_absolute_rf_params(args: ForestFitArgs) raises -> AbsParams:
         raise Error(who + "invalid tree count or first tree")
     if args.i(4) < 0:
         raise Error("Invalid max depth " + String(args.i(4)))
-    if args.i(5) != -1:
-        raise Error("NotImplementedError: max_leaves is not served with criterion='absolute_error'; pass "
-            + "max_leaf_nodes (scikit-learn's best-first limit) and leave max_leaves at -1")
+    var max_leaves = args.i(5)
+    if not (max_leaves == -1 or max_leaves > 0):
+        raise Error("Invalid max leaves " + String(max_leaves))  # the layout's words (ensemble/host/rf_oracle.mojo)
     if args.i(8) < 1:
         raise Error("Invalid value for min_samples_leaf " + String(args.i(8)) + ". Should be >= 1.")
     if args.i(9) < 2:
@@ -72,9 +69,6 @@ def forest_absolute_rf_params(args: ForestFitArgs) raises -> AbsParams:
         raise Error("Invalid max_n_bins " + String(bins))
     if bins > n_rows:
         bins = n_rows
-    if bins > ABS_RF_BINS:
-        raise Error("NotImplementedError: criterion='absolute_error' takes n_bins <= " + String(ABS_RF_BINS)
-            + " (got " + String(bins) + "): its cells are indexed by a row's one-byte bin")
     var weight_fraction = args.f(16) if len(args) > 16 else 0.0
     if not (weight_fraction >= 0.0 and weight_fraction <= 0.5):
         raise Error("The 'min_weight_fraction_leaf' parameter must be a float in the range [0.0, 0.5]. Got "
@@ -82,11 +76,17 @@ def forest_absolute_rf_params(args: ForestFitArgs) raises -> AbsParams:
     var leaf_nodes = args.i(17) if len(args) > 17 else -1
     if leaf_nodes != -1 and leaf_nodes < 2:
         raise Error(max_leaf_nodes_refusal(leaf_nodes))
+    if leaf_nodes != -1 and max_leaves != -1:
+        # both limits: best-first to the smaller (the other criteria's rule, `_bestfirst_budget_left`: "the tighter
+        # binds"); max_leaves alone is the level-order budget (ensemble/forest_absolute_plan.mojo `take_splits`)
+        leaf_nodes = min(leaf_nodes, max_leaves)
+        max_leaves = -1
     return AbsParams(
         n_rows=n_rows, n_cols=n_cols, n_out=max(args.outputs, 1), trees=args.i(3), tree_start=args.tree_start,
         sampled=n_rows, max_depth=args.i(4), min_split=args.i(9), min_leaf=args.i(8),
         min_weight_fraction=weight_fraction, max_features=examined, min_impurity_decrease=args.f(10),
-        max_leaf_nodes=leaf_nodes, seed=UInt64(args.i(13)), random=False, bmax=bins, weighted=False)
+        max_leaf_nodes=leaf_nodes, max_leaves=max_leaves, seed=UInt64(args.i(13)), random=False, bmax=bins,
+        weighted=False)
 
 
 def forest_absolute_constraints(args: ForestFitArgs, n_cols: Int, n_out: Int) raises -> List[Int32]:
@@ -130,15 +130,9 @@ def forest_absolute_rf_host(args: ForestFitArgs, row_major: Bool) raises -> Int:
 
     host_parallelize(flush, flush_tasks, cells)
     var q = host_compute_quantiles(x, n_rows, n_cols, bins, seed)
-    var codes = List[UInt8](length=cells, fill=UInt8(0))
-    var cw = abs_list_words[DType.uint8](codes)
-    var bw = abs_list_words[DType.int32](q.bins)
-
-    def narrow(task: Int) {imm cw, imm bw, imm flush_chunk, imm cells}:
-        for i in range(task * flush_chunk, min((task + 1) * flush_chunk, cells)):  # native data loop (one task's cells)
-            cw.store(i, UInt8(Int(bw.load(i))))
-
-    host_parallelize(narrow, flush_tasks, cells)
+    # the forest's binned matrix as it is (a word a cell: any n_bins), taken out of the quantile result: no copy
+    var codes = List[Int32]()
+    swap(codes, q.bins)
     # the rows of a tree: the draw's count, or (weights in the criterion) the rows of positive weight
     var sampled = n_sampled_rows_host(bootstrap, Float32(args.f(12)), n_rows)
     if sampled <= 0:

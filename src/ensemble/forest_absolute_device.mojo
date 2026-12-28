@@ -20,8 +20,10 @@ A wait ends each round, so a round's buffers live through its launches and the n
 
 No atomic sum anywhere: a thread owns the cells it writes. The one atomic is the largest-magnitude scan's integer max.
 
-Three unsafe lines, each in the one helper that holds it: `_dp` (a buffer as a launch's argument), `_up` (a host
-list's words into a new buffer) and `_down` (a buffer's words into a host list)."""
+No unsafe memory operation of this file's own (audit w1048a: it had three one-line helpers): a buffer goes to a
+launch through the tree family's one helper (xtrees/ops_device.mojo `_dp`, which the forest image imports already), a host
+list goes up and a buffer's words come home through the one form of the transfers (core/transfer.mojo: each waits
+inside, so the queue never reads a list after the call and a read-back is complete on return)."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import ftz, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -29,43 +31,31 @@ from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
 from core.stable_radix_sort import (
     key_bits_for, stable_radix_bsum_len, stable_radix_counts_len, stable_radix_sort_pairs_u32,
 )
+from core.transfer import transfer_download_list, transfer_upload_list
 from ensemble.forest_absolute_body import (
-    AI, AL, AF, AB, AU, AbsView, ABS_BEST, ABS_CELL, ABS_MODE_CAND, ABS_MODE_SELF, ABS_MODE_WINNER, ST_FILL, ST_SUPER,
-    ST_NODE, ST_MINMAX, ST_DRAW, ST_BIN, ST_COL, ST_MERGE, ST_DETAIL, ST_FLAG, ST_SCATTER, abs_detail,
+    AI, AL, AF, AU, AbsView, ABS_BEST, ABS_CELL, ABS_MODE_CAND, ABS_MODE_SELF, ABS_MODE_WINNER, ST_FILL, ST_SUPER,
+    ST_NODE, ST_MINMAX, ST_DRAW, ST_BIN, ST_COL, ST_MERGE, ST_DETAIL, ST_FLAG, ST_SCATTER, abs_code_cell, abs_detail,
     abs_flag_rows, abs_magnitude, abs_merge_item, abs_place_word, abs_quant_row, abs_scatter_rows, abs_sort_word,
     abs_tree_word, abs_unit_bin, abs_unit_col, abs_unit_draw, abs_unit_fill, abs_unit_minmax, abs_unit_node,
     abs_unit_super, abs_view,
 )
 from ensemble.forest_absolute_plan import AbsForest, AbsGrower, AbsParams, abs_scales
+from xtrees.ops_device import _dp
 
 comptime KI = MutPointer[Int32, MutAnyOrigin]
 comptime KL = MutPointer[Int64, MutAnyOrigin]
 comptime KF = MutPointer[Float32, MutAnyOrigin]
-comptime KB = MutPointer[UInt8, MutAnyOrigin]
 comptime KU = MutPointer[UInt32, MutAnyOrigin]
 
 comptime ABS_TPB = 256
 #: the blocks of the largest-magnitude scan: each thread strides the values and makes one integer max
 comptime ABS_SCAN_BLOCKS = 64
 
-@always_inline
-def _dp[dt: DType](buf: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyOrigin]:
-    """A device buffer as a launch's argument: the one place this file takes a buffer's pointer. The fit holds every
-    buffer in a field until the wait that follows its launches."""
-    return MutPointer[Scalar[dt], MutAnyOrigin](unsafe_from_address=Int(buf.unsafe_ptr()))
-
 
 def _up[dt: DType](ctx: DeviceContext, held: List[Scalar[dt]]) raises -> DeviceBuffer[dt]:
-    """A new buffer holding the list's words (one word for an empty list). The list is unchanged until the next wait."""
-    var buf = ctx.enqueue_create_buffer[dt](max(len(held), 1))
-    if len(held) > 0:
-        ctx.enqueue_copy(dst_buf=buf, src_ptr=held.unsafe_ptr())
-    return buf^
-
-
-def _down[dt: DType](ctx: DeviceContext, buf: DeviceBuffer[dt], mut held: List[Scalar[dt]]) raises:
-    """The buffer's words into the list of its length; readable after the next wait."""
-    ctx.enqueue_copy(dst_ptr=held.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), src_buf=buf)
+    """A new buffer holding the list's words (one word for an empty list), by the transfers' one upload: copied from
+    the list's storage in place and waited for inside."""
+    return transfer_upload_list[dt](ctx, held, len(held), max(len(held), 1))
 
 
 @always_inline
@@ -74,16 +64,16 @@ def _gid() -> Int:
 
 
 @always_inline
-def _kview(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF, node_cols: KI,
+def _kview(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF, node_cols: KI,
            items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI) -> AbsView:
-    return abs_view(AI(order), AI(yq), AI(wq), AB(codes), AF(x), AF(yv), AI(nbins), AI(nodes), AF(bounds),
+    return abs_view(AI(order), AI(yq), AI(wq), AI(codes), AF(x), AF(yv), AI(nbins), AI(nodes), AF(bounds),
                     AI(node_cols), AI(items), AL(cells), AF(thr), AL(best), AI(cst), AI(plan))
 
 
 # ---- the stage kernels: one signature (the view's sixteen arrays, the stage's own la, lb, fa, ia, ib, ic, three
 # counts), one thread a unit, the unit's cell of the body.
 
-def abs_fill_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_fill_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                     node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL, fa: KF,
                     ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
@@ -93,7 +83,7 @@ def abs_fill_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins: 
                          plan), Int(n_items), u)
 
 
-def abs_super_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_super_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                      node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL,
                      fa: KF, ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
@@ -103,7 +93,7 @@ def abs_super_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins:
                           plan), Int(n_items), u)
 
 
-def abs_node_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_node_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                     node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL, fa: KF,
                     ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
@@ -113,7 +103,7 @@ def abs_node_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins: 
                          plan), Int(n_items), u)
 
 
-def abs_minmax_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_minmax_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                       node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL,
                       fa: KF, ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
@@ -123,7 +113,7 @@ def abs_minmax_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins
                            plan), Int(n_items), u, AF(fa))
 
 
-def abs_draw_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_draw_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                     node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL, fa: KF,
                     ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
@@ -133,7 +123,7 @@ def abs_draw_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins: 
                          plan), Int(n_items), u, AF(fa))
 
 
-def abs_bin_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_bin_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                    node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL, fa: KF,
                    ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
@@ -143,7 +133,7 @@ def abs_bin_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins: K
                         plan), Int(n_items), u, AL(la))
 
 
-def abs_col_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_col_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                    node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL, fa: KF,
                    ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
@@ -153,7 +143,7 @@ def abs_col_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins: K
                         plan), Int(n_items), u, AL(la), AL(lb))
 
 
-def abs_merge_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_merge_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                      node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL,
                      fa: KF, ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
@@ -163,7 +153,7 @@ def abs_merge_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins:
                           plan), u, AL(lb))
 
 
-def abs_detail_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_detail_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                       node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL,
                       fa: KF, ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
@@ -173,7 +163,7 @@ def abs_detail_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins
                       plan), u, AL(la))
 
 
-def abs_flag_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_flag_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                     node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL, fa: KF,
                     ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
@@ -183,7 +173,7 @@ def abs_flag_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins: 
                          plan), AI(ia), Int(n_items), u, Int(o), AI(ib))
 
 
-def abs_scatter_kernel(order: KI, yq: KI, wq: KI, codes: KB, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
+def abs_scatter_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbins: KI, nodes: KI, bounds: KF,
                        node_cols: KI, items: KI, cells: KL, thr: KF, best: KL, cst: KI, plan: KI, la: KL, lb: KL,
                        fa: KF, ia: KI, ib: KI, ic: KI, n_items: Int32, units: Int32, o: Int32):
     var u = _gid()
@@ -222,6 +212,14 @@ def abs_quant_kernel(yv: KF, w: KF, yq: KI, wq: KI, n_rows: Int32, n_out: Int32,
         return
     abs_quant_row(row, Int(n_out), AF(yv), AF(w), AI(yq), AI(wq), Int(n_rows), Int(y_top), Int(y_frac), Int(w_top),
                   Int(w_frac), weighted != Int32(0))
+
+
+def abs_code_kernel(x: KF, values: KF, nbins: KI, codes: KI, cells: Int64, n_rows: Int32, stride: Int32):
+    """One cell of the column-major X a thread: its bin among its column's split values (any n_bins: a word a cell)."""
+    var cell = _gid()
+    if cell >= Int(cells):
+        return
+    abs_code_cell(cell, Int(n_rows), Int(stride), AF(x), AF(values), AI(nbins), AI(codes))
 
 
 def abs_copy_rows_kernel(src: KI, dst: KI, base: Int32, n: Int32):
@@ -282,6 +280,16 @@ def abs_device_flush(ctx: DeviceContext, x: DeviceBuffer[DType.float32], n: Int)
         ctx.enqueue_function[abs_flush_kernel](_dp(x), Int64(n), grid_dim=_grid(n), block_dim=ABS_TPB)
 
 
+def abs_device_codes(ctx: DeviceContext, x: DeviceBuffer[DType.float32], values: DeviceBuffer[DType.float32],
+                     nbins: DeviceBuffer[DType.int32], codes: DeviceBuffer[DType.int32], n_rows: Int, n_cols: Int,
+                     stride: Int) raises:
+    """Every cell's bin into `codes` by one launch: `values` the forest's quantile table (`stride` split values a
+    column), `nbins` a column's bins. The caller holds the four buffers past its next wait."""
+    var cells = n_rows * n_cols
+    ctx.enqueue_function[abs_code_kernel](_dp(x), _dp(values), _dp(nbins), _dp(codes), Int64(cells), Int32(n_rows),
+                                          Int32(stride), grid_dim=_grid(cells), block_dim=ABS_TPB)
+
+
 def abs_device_sequence(ctx: DeviceContext, dst: DeviceBuffer[DType.int32], n: Int) raises:
     """The rows 0 .. n - 1 into `dst` by one launch."""
     ctx.enqueue_function[abs_sequence_kernel](_dp(dst), Int32(n), grid_dim=_grid(n), block_dim=ABS_TPB)
@@ -296,7 +304,7 @@ struct AbsDeviceFit(Movable):
     var flipped: Bool
     # the fit's
     var x: DeviceBuffer[DType.float32]
-    var codes: DeviceBuffer[DType.uint8]
+    var codes: DeviceBuffer[DType.int32]
     var nbins: DeviceBuffer[DType.int32]
     var yv: DeviceBuffer[DType.float32]
     var yq: DeviceBuffer[DType.int32]
@@ -337,7 +345,7 @@ struct AbsDeviceFit(Movable):
     var colbest: DeviceBuffer[DType.int64]
 
     def __init__(out self, ctx: DeviceContext, var params: AbsParams, y: AF, var yv: DeviceBuffer[DType.float32],
-                 w: DeviceBuffer[DType.float32], var codes: DeviceBuffer[DType.uint8],
+                 w: DeviceBuffer[DType.float32], var codes: DeviceBuffer[DType.int32],
                  var x: DeviceBuffer[DType.float32], var nbins: DeviceBuffer[DType.int32],
                  var quantiles: List[Float32], q_stride: Int, var cst: List[Int32]) raises:
         """`yv` the fit's rows x n_out targets on the device and `y` the same words on the host (the medians' values
@@ -355,9 +363,7 @@ struct AbsDeviceFit(Movable):
         if weighted:
             ctx.enqueue_function[abs_top_kernel](_dp(w), Int64(n_rows), _dp(tops), Int32(2),
                                                  grid_dim=ABS_SCAN_BLOCKS, block_dim=ABS_TPB)
-        var top_words = List[Int32](length=4, fill=Int32(0))
-        _down[DType.int32](ctx, tops, top_words)
-        ctx.synchronize()
+        var top_words = transfer_download_list[DType.int32](ctx, tops, 4)  # waits inside: the two scans are done
         if top_words[3] != Int32(0):
             raise Error("sample weights must be finite and nonnegative")
         var scales = abs_scales(top_words[0], top_words[2], weighted, params.sampled, n_out)
@@ -586,9 +592,7 @@ struct AbsDeviceFit(Movable):
             self._fill(ctx)
             self._launch(ctx, ST_DETAIL, self.grower.n_items(), self.grower.n_items(), 0)
             ctx.synchronize()
-        self.grower.det = List[Int64](length=words, fill=Int64(0))
-        _down[DType.int64](ctx, self.det, self.grower.det)
-        ctx.synchronize()
+        self.grower.det = transfer_download_list[DType.int64](ctx, self.det, words)  # waits inside
 
     def _candidates(mut self, ctx: DeviceContext) raises:
         """The pending nodes' best splits among their round's columns into `best`, a round of items at a time."""

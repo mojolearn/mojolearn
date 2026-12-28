@@ -70,8 +70,8 @@ def et_absolute_params(args: ForestFitArgs) raises -> AbsParams:
         n_rows=n_rows, n_cols=n_cols, n_out=max(args.outputs, 1), trees=args.i(3), tree_start=args.tree_start,
         sampled=sampled, max_depth=args.i(4) if args.i(4) >= 0 else -1, min_split=args.i(5), min_leaf=args.i(6),
         min_weight_fraction=weight_fraction, max_features=resolve_max_features(args.i(8), args.f(9), n_cols),
-        min_impurity_decrease=args.f(10), max_leaf_nodes=leaf_nodes, seed=UInt64(args.i(13)), random=True, bmax=2,
-        weighted=args.weights != 0)
+        min_impurity_decrease=args.f(10), max_leaf_nodes=leaf_nodes, max_leaves=-1, seed=UInt64(args.i(13)),
+        random=True, bmax=2, weighted=args.weights != 0)
 
 
 def et_absolute_meta(params: AbsParams) -> List[Int64]:
@@ -111,7 +111,7 @@ def et_absolute_host(args: ForestFitArgs, row_major: Bool) raises -> Int:
 
     host_parallelize(flush, flush_tasks, cells)
     var w_words = AF(f32_ptr(args.weights if params.weighted else args.y))
-    var fit = AbsHostFit(params^, AF(f32_ptr(args.y)), w_words, List[UInt8](length=1, fill=UInt8(0)), x^,
+    var fit = AbsHostFit(params^, AF(f32_ptr(args.y)), w_words, List[Int32](length=1, fill=Int32(0)), x^,
                          List[Int32](length=1, fill=Int32(2)), List[Float32](), 1,
                          forest_absolute_constraints(args, n_cols, n_out))
     var loop_start = fit_loop_start()
