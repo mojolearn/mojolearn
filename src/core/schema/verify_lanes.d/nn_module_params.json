@@ -63,7 +63,8 @@
      ],
      "expect": [{"values": [0.1375, -1.725, 0.975, 0.05, 0.3625, -0.68125], "atol": 1e-6}]},
 
-    {"lane": "identity.sequential-parameters-live.two-optimizers", "profile": "identity",
+    {"lane": "identity.sequential-parameters-live.two-optimizers",
+     "expect_source": "By hand, p - (0.5 + 0.25) g with g = (0.25, 0.5, -0.5), (1, -0.25, 0.125): 0.5 - 0.1875 = 0.3125, -1 - 0.375 = -1.375, 0.25 + 0.375 = 0.625; 1.5 - 0.75 = 0.75, 0 + 0.1875 = 0.1875, -0.5 - 0.09375 = -0.59375.", "profile": "identity",
      "note": "Two optimizers over the same model, as torch allows (each over model.parameters()): SGD(lr=0.5) and SGD(lr=0.25), stepped alternately with G; each reads the other's update from the model's storage: W - 0.5 G - 0.25 G = W - 0.75 G = [[0.3125, -1.375, 0.625], [0.75, 0.1875, -0.59375]] (0.75 G = [[0.1875, 0.375, -0.375], [0.75, -0.1875, 0.09375]]; exact). Tamper: the second optimizer's gradient's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
@@ -77,7 +78,8 @@
      ],
      "expect": [{"values": [0.3125, -1.375, 0.625, 0.75, 0.1875, -0.59375], "atol": 0}]},
 
-    {"lane": "identity.sequential-parameters-live.grad-scaler", "profile": "identity",
+    {"lane": "identity.sequential-parameters-live.grad-scaler",
+     "expect_source": "By hand: the gradient given over the scale 2 is g = (0.25, 0.5, -0.5), (1, -0.25, 0.125), and p - 0.5 g is 0.5 - 0.125 = 0.375, -1 - 0.25 = -1.25, 0.25 + 0.25 = 0.5; 1.5 - 0.5 = 1, 0 + 0.125 = 0.125, -0.5 - 0.0625 = -0.5625.", "profile": "identity",
      "note": "GradScaler(init_scale=2.0).step(SGD(lr=0.5, module=model), 2 G) (torch/amp/grad_scaler.py: unscale_ divides the gradients by the scale, then the optimizer steps when every gradient is finite): the unscaled gradient is G, so the model holds W - 0.5 G = [[0.375, -1.25, 0.5], [1.0, 0.125, -0.5625]] (exact; 2 G = [0.5, 2.0, 1.0, -0.5, -1.0, 0.25] in the model's order). A step that skips the unscale gives W - G. Tamper: the scaled gradient's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
@@ -90,7 +92,8 @@
      ],
      "expect": [{"values": [0.375, -1.25, 0.5, 1.0, 0.125, -0.5625], "atol": 0}]},
 
-    {"lane": "identity.sequential-parameters-live.resident", "profile": "identity",
+    {"lane": "identity.sequential-parameters-live.resident",
+     "expect_source": "By hand, p - 0.5 g with g = (0.25, 0.5, -0.5), (1, -0.25, 0.125): 0.5 - 0.125 = 0.375, -1 - 0.25 = -1.25, 0.25 + 0.25 = 0.5; 1.5 - 0.5 = 1, 0 + 0.125 = 0.125, -0.5 - 0.0625 = -0.5625.", "profile": "identity",
      "note": "SGD(lr=0.5, module=model) through the resident entries: since lane w605 the optimizer holds no copy of the model's parameters; params_to_device opens the model's training session where the parameters live (a GPU column: the one upload; the CPU column: nothing), step_device(grads) steps them there, params_to_host settles the session into the model's params_: W - 0.5 G = [[0.375, -1.25, 0.5], [1.0, 0.125, -0.5625]] (exact). Tamper: the gradient's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
@@ -120,7 +123,8 @@
      ],
      "expect": [{"values": [1.5, -4.25], "atol": 0}]},
 
-    {"lane": "identity.sequential-parameters-live.sgd.device", "profile": "identity", "same_as": "identity.sequential-parameters-live.sgd",
+    {"lane": "identity.sequential-parameters-live.sgd.device",
+     "expect_source": "By hand, p - 0.5 g with g = (0.25, 0.5, -0.5), (1, -0.25, 0.125): 0.5 - 0.125 = 0.375, -1 - 0.25 = -1.25, 0.25 + 0.25 = 0.5; 1.5 - 0.5 = 1, 0 + 0.125 = 0.125, -0.5 - 0.0625 = -0.5625.", "profile": "identity", "same_as": "identity.sequential-parameters-live.sgd",
      "note": "Lane w605: the SGD lane's step in its device form: grads_to_device(G) puts the gradient in the optimizer's block in the model's library (on a GPU column the one upload; the CPU column a copy), step_device() steps from it with no gradient given: no transfer in the step, the model's training session stepped in place (sequence/model_live_device.mojo). The same words as the host lane (one body, sequence/model_live_step.mojo): W - lr G = [[0.375, -1.25, 0.5], [1.0, 0.125, -0.5625]] (exact), its digest the host lane's. Tamper: the kept gradient's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
@@ -133,7 +137,8 @@
      ],
      "expect": [{"values": [0.375, -1.25, 0.5, 1.0, 0.125, -0.5625], "atol": 0}]},
 
-    {"lane": "identity.sequential-parameters-live.adam-two-steps.device", "profile": "identity", "same_as": "identity.sequential-parameters-live.adam-two-steps",
+    {"lane": "identity.sequential-parameters-live.adam-two-steps.device",
+     "expect_source": "By hand: with one gradient g at every step the corrected moments are g (1 - b^t) / (1 - b^t) = g and g^2, so each step is 0.5 g / (|g| + 1e-8) = 0.5 sign(g), and two are sign(g) = (1, 1, -1), (1, -1, 1): 0.5 - 1 = -0.5, -1 - 1 = -2, 0.25 + 1 = 1.25; 1.5 - 1 = 0.5, 0 + 1 = 1, -0.5 - 1 = -1.5.", "profile": "identity", "same_as": "identity.sequential-parameters-live.adam-two-steps",
      "note": "Lane w605: the Adam two-step lane in its device form: one grads_to_device(G), then two step_device() from the kept gradient: the moments and the step count are the optimizer's block in the model's library (made once at its first step, kept between steps), so the second step's bias corrections read t = 2: W - sign(G) = [[-0.5, -2.0, 1.25], [0.5, 1.0, -1.5]] to 2e-6, its digest the host lane's (one body). A block rebuilt each step repeats step one (t = 1): 0.67 sign(g) at step two. Tamper: the kept gradient's first word (both steps read it).",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
@@ -147,7 +152,8 @@
      ],
      "expect": [{"values": [-0.5, -2.0, 1.25, 0.5, 1.0, -1.5], "atol": 2e-6}]},
 
-    {"lane": "identity.sequential-parameters-live.two-optimizers.device", "profile": "identity", "same_as": "identity.sequential-parameters-live.two-optimizers",
+    {"lane": "identity.sequential-parameters-live.two-optimizers.device",
+     "expect_source": "By hand, p - (0.5 + 0.25) g with g = (0.25, 0.5, -0.5), (1, -0.25, 0.125): 0.5 - 0.1875 = 0.3125, -1 - 0.375 = -1.375, 0.25 + 0.375 = 0.625; 1.5 - 0.75 = 0.75, 0 + 0.1875 = 0.1875, -0.5 - 0.09375 = -0.59375.", "profile": "identity", "same_as": "identity.sequential-parameters-live.two-optimizers",
      "note": "Lane w605: the two-optimizer lane in its device form: each optimizer has its own block in the model's library (one per optimizer, keyed by it) and steps the model's ONE storage where it lives, so each reads the other's update: W - 0.75 G = [[0.3125, -1.375, 0.625], [0.75, 0.1875, -0.59375]] (exact), its digest the host lane's. Tamper: the second optimizer's kept gradient's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
@@ -175,7 +181,8 @@
      ],
      "expect": [{"name": "state.0.exp_avg","values": [0.025, 0.05, -0.05, 0.1, -0.025, 0.0125], "atol": 1e-7}]},
 
-    {"lane": "identity.sequential-parameters-live.adam-state.device", "profile": "identity", "same_as": "identity.sequential-parameters-live.adam-state",
+    {"lane": "identity.sequential-parameters-live.adam-state.device",
+     "expect_source": "By hand: after one step exp_avg = 0.9 x 0 + (1 - 0.9) g = 0.1 g, g = (0.25, 0.5, -0.5), (1, -0.25, 0.125): 0.025, 0.05, -0.05, 0.1, -0.025, 0.0125.", "profile": "identity", "same_as": "identity.sequential-parameters-live.adam-state",
      "note": "Lane w605: the Adam state lane after a device-form step (grads_to_device, step_device): the moments live in the optimizer's block in the model's library and come back to the optimizer only when its state is read (one STATE_GET at this state_dict, never per step): exp_avg = 0.1 G to 1e-7, the digest the host lane's. Tamper: the kept gradient's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
@@ -290,7 +297,8 @@
      ],
      "expect": [{"name": "0.weight", "values": [1.1666666667], "atol": 1e-6}, {"name": "0.bias", "values": [-1.3333333333], "atol": 1e-6}]},
 
-    {"lane": "identity.sequential-parameters-live.radam-state", "profile": "identity",
+    {"lane": "identity.sequential-parameters-live.radam-state",
+     "expect_source": "By hand: exp_avg = (1 - 0.5) g = 0.5 x 1 = 0.5 and 0.5 x (-2) = -1; exp_avg_sq = (1 - 0.75) g^2 = 0.25 x 1 = 0.25 and 0.25 x 4 = 1.", "profile": "identity",
      "note": "Lane w703: a sequence optimizer's state_dict after a step over a model, read back from its block (torch's RAdam.state_dict()['state'][i]): RAdam(lr=0.5, betas=(0.5, 0.75)) over w = 2, b = -1, one step with [1, -2]: exp_avg = 0.5 g = [0.5], [-1]; exp_avg_sq = 0.25 g^2 = [0.25], [1] (exact). Tamper: the gradient's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
@@ -389,7 +397,8 @@
      ],
      "expect": [{"values": [0.375, -1.25, 0.5, 1.0, 0.125, -0.5625], "atol": 0}]},
 
-    {"lane": "identity.sequential-parameters-live.grad-scaler.lent", "profile": "identity", "same_as": "identity.sequential-parameters-live.grad-scaler",
+    {"lane": "identity.sequential-parameters-live.grad-scaler.lent",
+     "expect_source": "By hand: the gradient given over the scale 2 is g = (0.25, 0.5, -0.5), (1, -0.25, 0.125), and p - 0.5 g is 0.5 - 0.125 = 0.375, -1 - 0.25 = -1.25, 0.25 + 0.25 = 0.5; 1.5 - 0.5 = 1, 0 + 0.125 = 0.125, -0.5 - 0.0625 = -0.5625.", "profile": "identity", "same_as": "identity.sequential-parameters-live.grad-scaler",
      "note": "Lane w703a: the grad-scaler lane with the scaled gradient 2 G given as the caller's device array (as sgd.lent): the unscale runs on the device in place, then the step: W - 0.5 G (exact), the digest the host lane's. A step that skips the unscale gives W - G. Tamper: the scaled gradient's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
