@@ -935,7 +935,9 @@ def _slot_answers(plan: MemberPlan, state: Int, codes: Bool, mut codes_of: Int, 
             var op = MEMBER_OP_DECISION if (mask & MEMBER_CODES_OF_DECISION) != 0 else MEMBER_OP_PREDICT_PROBA
             var width = member_call_of(plan, state)
             codes_cols = max(member_outputs_of(plan, width, op), 1)
-            codes_of = op
+            # (one column of probabilities is a fit on rows of one class, whose code is 0: not a sign, as one decision is)
+            if op == MEMBER_OP_DECISION or codes_cols > 1:
+                codes_of = op
         return True
     except:
         return False
