@@ -1,23 +1,23 @@
 diff --git a/naive_bayes/nb.mojo b/naive_bayes/nb.mojo
 --- a/naive_bayes/nb.mojo
 +++ b/naive_bayes/nb.mojo
-@@ -107,5 +107,6 @@ def mnb_params_unit(t: Int, f: FP, q: IP):
+@@ -109,5 +109,6 @@ def mnb_params_unit(t: Int, f: FP, q: IP):
      var tot = Float32(0)
      for c in range(d):
 -        tot = add(tot, add(ld(f, p(q, 0) + k * d + c), a))
 +        # SABOTAGE w688-nb-alpha-dropped (lane w688): MultinomialNB's denominator without its smoothing (one source for every column)
 +        tot = add(tot, ld(f, p(q, 0) + k * d + c))
-     var lt = logf(tot)
+     var lt = logf(tot) if tot != Float32(0) else Float32(0)
      for c in range(d):
-@@ -119,5 +120,6 @@ def bnb_params_unit(t: Int, f: FP, q: IP):
-     var d = p(q, 3)
-     var k = t
+@@ -137,5 +138,6 @@ def bnb_params_unit(t: Int, f: FP, q: IP):
      var a = ld(f, p(q, 4))
--    var ld_cnt = logf(add(ld(f, p(q, 1) + k), mul(Float32(2), a)))
+     var cnt = ld(f, p(q, 1) + k)
+-    var den = add(cnt, mul(Float32(2), a))
 +    # SABOTAGE w688-nb-alpha-dropped (lane w688): BernoulliNB's denominator CNT without its 2 alpha
-+    var ld_cnt = logf(ld(f, p(q, 1) + k))
-     var sn = Float32(0)
-@@ -143,5 +145,6 @@ def cnb_params_unit(t: Int, f: FP, q: IP):
++    var den = cnt
+     var ld_cnt = logf(den) if den != Float32(0) else Float32(0)
+     if a == Float32(0):
+@@ -205,5 +207,6 @@ def cnb_params_unit(t: Int, f: FP, q: IP):
          var all_c = Float32(0)
          for j in range(K):
              all_c = add(all_c, ld(f, p(q, 0) + j * d + c))
@@ -25,10 +25,10 @@ diff --git a/naive_bayes/nb.mojo b/naive_bayes/nb.mojo
 +        # SABOTAGE w688-nb-alpha-dropped (lane w688): ComplementNB's complement count without its alpha
 +        var comp = sub(all_c, ld(f, p(q, 0) + k * d + c))
          st(f, p(q, 5) + k * d + c, comp)
-@@ -189,4 +192,5 @@ def cat_params_unit(t: Int, f: FP, q: IP):
-     var cnt = cw if W >= 0 else Float32(m)
-     var a = ld(f, p(q, 8))
--    var den = add(ld(f, p(q, 7) + k), mul(a, Float32(ncat)))
+@@ -371,4 +374,5 @@ def cat_flp_unit(t: Int, f: FP, q: IP):
+         return
+     var a = ld(f, p(q, 5))
+-    var den = add(ld(f, p(q, 4) + k), mul(a, Float32(ncat)))
 +    # SABOTAGE w688-nb-alpha-dropped (lane w688): CategoricalNB's denominator CNT[k] without alpha * n_categories
-+    var den = ld(f, p(q, 7) + k)
-     st(f, p(q, 9) + t, sub(logf(add(cnt, a)), logf(den)))
++    var den = ld(f, p(q, 4) + k)
+     st(f, p(q, 6) + t, sub(logf(add(ld(f, p(q, 0) + t), a)), logf(den)))

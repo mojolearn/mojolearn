@@ -125,7 +125,7 @@ def _unit_work[K: Int](q: IP) -> Int:
     x_prep/cat_cls2.mojo 157 .. 161; x_prep/select_blocked.mojo 166 .. 171; x_prep/pt_blocked.mojo 172 .. 176. A stage of one
     unit (36, 38, 39, 55, 56, 59, 85, 117, 121, 146, 147) runs on the calling thread whatever is said here."""
     # ---- a column of n rows: one, two or three passes, each an element op a row
-    comptime if K == 5 or K == 6 or K == 8 or K == 34 or K == 53 or K == 66 or K == 70 or K == 71 or K == 88 or K == 96:
+    comptime if K == 5 or K == 6 or K == 8 or K == 53 or K == 66 or K == 70 or K == 71 or K == 88 or K == 96:
         return W_ELEM * p(q, 1)
     elif K == 1 or K == 16 or K == 20 or K == 40 or K == 54:
         return 2 * W_ELEM * p(q, 1)
@@ -158,7 +158,7 @@ def _unit_work[K: Int](q: IP) -> Int:
     # ---- a row of d or K values
     elif K == 47:
         return 2 * W_ELEM * p(q, 2)
-    elif K == 29 or K == 35 or K == 57 or K == 107 or K == 108:
+    elif K == 29 or K == 34 or K == 35 or K == 57 or K == 107 or K == 108:
         return W_ELEM * p(q, 2)
     elif K == 14:
         return 2 * W_FN32 * p(q, 2)

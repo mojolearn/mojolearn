@@ -23,7 +23,7 @@ from x_prep.target import (
 from x_prep.kbins import kbins_edges_unit, kbins_codes_unit, kbins_inverse_unit, kbins_gw_unit, kbins_wq_unit, kbins_wkm_unit
 from naive_bayes.nb import (
     gnb_eps_unit, gnb_params_unit, gnb_jll_unit, class_log_prior_unit, mnb_params_unit,
-    bnb_params_unit, cnb_params_unit, cat_params_unit, cat_jll_unit, log_unit,
+    bnb_params_unit, cnb_params_unit, nb_unsmoothed_unit, cat_jll_unit, log_unit,
     gnb_merge_unit, cat_flp_unit,
 )
 from x_prep.transform import (
@@ -170,8 +170,9 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
         bnb_params_unit(t, f, q)
     comptime if OP == 33:
         cnb_params_unit(t, f, q)
+    # Op id 34 reused (lane w993, 2026-12-28; it was cat_params, which nothing staged: the tombstone in naive_bayes/nb.mojo)
     comptime if OP == 34:
-        cat_params_unit(t, f, q)
+        nb_unsmoothed_unit(t, f, q)
     comptime if OP == 35:
         cat_jll_unit(t, f, q)
     comptime if OP == 36:
