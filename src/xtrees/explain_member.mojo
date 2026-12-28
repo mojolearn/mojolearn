@@ -54,7 +54,9 @@ from core.member_abi import (
     MEMBER_GIL_FREE, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_DTYPE_MASK,
     MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_ROWS_TOGETHER,
+    MEMBER_FIT_OPTIONS,
 )
+from core.gbdt_names import gbdt_raw_call_words
 from core.member_families import (
     MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_DART,
     MEMBER_FAMILY_EXPLAIN, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD, MEMBER_FAMILY_CD,
@@ -817,6 +819,11 @@ def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
     var ask = MemberCall(entry[].plan.route, entry[].state)
     ask.flags = s.operation
     ask.x = MemberMatrix(Int(s.bg.unsafe_ptr()), s.nb, s.d, MEMBER_F32)
+    var asked = gbdt_raw_call_words(record.name, record.call_words)
+    if record.name == "GradientBoosting":  # (its answer is sized by what is asked: the raw scores)
+        ask.flags |= MEMBER_FIT_OPTIONS
+        ask.params = Int(asked.unsafe_ptr())
+        ask.param_count = len(asked)
     _ = member_call(entry[].plan.member, MEMBER_OP_OUTPUTS, ask)
     var dtype = ask.out_dtype & MEMBER_DTYPE_MASK
     s.k = max(ask.out_cols, 1)
@@ -839,7 +846,7 @@ def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
         raise Error(_NONFINITE)
     s.ev64 = List[Float64](length=s.k, fill=0.0)
     var plan = entry[].plan.copy()
-    plan.call_options = record.call_words.copy()  # its own predict's option words (none for almost every class)
+    plan.call_options = asked^  # its own predict's option words (none for almost every class; GradientBoosting's raw)
     var handle = AgnMember(plan.member, Int(MutPointer(to=plan)), entry[].state, s.operation, Int(s.bg.unsafe_ptr()),
                            s.nb, s.d, s.k, s.parallel, s.wide, MEMBER_ROUTE_COLUMN_HOST, s.glue,
                            Int(s.labels.unsafe_ptr()) if len(s.labels) > 0 else 0, len(s.labels), s.ints)
@@ -1097,6 +1104,7 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
     var phi = _F64Words(unsafe_from_address=Int(bytes.unsafe_ptr()))
     if n > 0:
         var entry = member_state_find(s[].model)
+        var asked = gbdt_raw_call_words(entry[].record.name, entry[].record.call_words)
         if len(s[].labels) == 0:
             # the door's width test (bindings/trees_agnostic_native_door.mojo:775-777, :1156-1157, :1235-1236), in its
             # words and before its finite test: the explained model refitted since construction to another output
@@ -1105,13 +1113,17 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
             var ask = MemberCall(entry[].plan.route, entry[].state)
             ask.flags = s[].operation
             ask.x = MemberMatrix(Int(s[].bg.unsafe_ptr()), s[].nb, d, MEMBER_F32)
+            if entry[].record.name == "GradientBoosting":
+                ask.flags |= MEMBER_FIT_OPTIONS
+                ask.params = Int(asked.unsafe_ptr())
+                ask.param_count = len(asked)
             _ = member_call(entry[].plan.member, MEMBER_OP_OUTPUTS, ask)
             if max(ask.out_cols, 1) != k:
                 raise Error("ValueError: the explained model output width changed after construction")
         if not host_all_finite_f32(_F32P(unsafe_from_address=Int(x.unsafe_ptr())), n * d):
             raise Error(_NONFINITE)
         var plan = entry[].plan.copy()
-        plan.call_options = entry[].record.call_words.copy()  # as at the construction (`_agnostic_new`)
+        plan.call_options = asked^  # as at the construction (`_agnostic_new`)
         var req = AgnRequest(Int(x.unsafe_ptr()), Int(s[].bg.unsafe_ptr()), Int(phi), n, s[].nb, d, k,
                              s[].seed, s[].switches, MEMBER_ROUTE_MODE != 1, MEMBER_ROUTE_COLUMN_HOST)
         var linear = List[Float32]()

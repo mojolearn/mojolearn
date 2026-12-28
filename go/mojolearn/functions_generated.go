@@ -2066,7 +2066,7 @@ func SurvivalToLongFormat(durations Array, opts ...Option) (Outputs, error) {
 var fnSurvivalAddCovariateToTimeline = &function{path: "survival.add_covariate_to_timeline"}
 
 // SurvivalAddCovariateToTimeline is survival.add_covariate_to_timeline: Each subject's (start, stop] intervals split at the times its covariates change (lifelines' add_covariate_to_timeline), the long table a time-varying Cox fit reads.
-// Its arrays: longForm (F64); cvId (F64); cvTime (F64); cvValues (F64).
+// Its arrays: longForm (F64); cvId (F64); cvTime (F64); cvValues (F64); cvCols (F64, nil: not given).
 // Its options: SurvivalAddCovariateToTimelineIdCol, SurvivalAddCovariateToTimelineEventCol, SurvivalAddCovariateToTimelineStartCol, SurvivalAddCovariateToTimelineStopCol, SurvivalAddCovariateToTimelineAddEnum, SurvivalAddCovariateToTimelineOverwrite, SurvivalAddCovariateToTimelineCumulativeSum, SurvivalAddCovariateToTimelineCumulativeSumPrefix, SurvivalAddCovariateToTimelineDelay.
 // It returns the function's outputs by name: long_form (data), covariates (data), enum (data).
 //
@@ -2077,6 +2077,9 @@ var fnSurvivalAddCovariateToTimeline = &function{path: "survival.add_covariate_t
 //   - cv_time: The time of each change (lifelines' duration_col of cv).
 //   - cv_values: The covariates' values from each change on (a row holding a NaN is dropped, as
 //     lifelines' cv.dropna()).
+//   - cv_cols: With overwrite=False, the position in long_form of the column that has the name of
+//     each column of cv_values, or -1 for a covariate long_form does not have. None: the covariate
+//     columns of long_form in their order.
 //
 // Outputs:
 //   - long_form: The split table: long_form's columns, start, stop and event rewritten per
@@ -2084,8 +2087,8 @@ var fnSurvivalAddCovariateToTimeline = &function{path: "survival.add_covariate_t
 //   - covariates: The changed covariates in force on each interval (NaN before the first change; 0
 //     with cumulative_sum).
 //   - enum: With add_enum: each interval's number within its subject.
-func SurvivalAddCovariateToTimeline(longForm Array, cvId Array, cvTime Array, cvValues Array, opts ...Option) (Outputs, error) {
-	return fnSurvivalAddCovariateToTimeline.call([]fnArray{{"long_form", longForm, 2}, {"cv_id", cvId, 1}, {"cv_time", cvTime, 1}, {"cv_values", cvValues, 2}}, opts)
+func SurvivalAddCovariateToTimeline(longForm Array, cvId Array, cvTime Array, cvValues Array, cvCols Array, opts ...Option) (Outputs, error) {
+	return fnSurvivalAddCovariateToTimeline.call([]fnArray{{"long_form", longForm, 2}, {"cv_id", cvId, 1}, {"cv_time", cvTime, 1}, {"cv_values", cvValues, 2}, {"cv_cols", cvCols, 1}}, opts)
 }
 
 // SurvivalAddCovariateToTimelineIdCol sets id_col: Position of the id column of long_form. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
@@ -2103,7 +2106,7 @@ func SurvivalAddCovariateToTimelineStopCol(v int64) Option { return With("stop_c
 // SurvivalAddCovariateToTimelineAddEnum sets add_enum: Also return each interval's number within its subject (1, 2, ...). Default: False.
 func SurvivalAddCovariateToTimelineAddEnum(v bool) Option { return With("add_enum", Bool(v)) }
 
-// SurvivalAddCovariateToTimelineOverwrite sets overwrite: Must be True: lifelines' overwrite=False adds a change to the base column of the same name, which a table given by position has not. Default: True.
+// SurvivalAddCovariateToTimelineOverwrite sets overwrite: False adds each column of cv_values to the column of long_form that cv_cols names, or without cv_cols to the covariate column in the same place (the columns besides id, start, stop and event), as lifelines adds a change to the column of the same name: the values given at an interval's start are summed, one not given there counting 0. long_form and covariates both hold the sums. Default: True.
 func SurvivalAddCovariateToTimelineOverwrite(v bool) Option { return With("overwrite", Bool(v)) }
 
 // SurvivalAddCovariateToTimelineCumulativeSum sets cumulative_sum: The covariates are the running sums of the changes (0 before the first). Default: False.
@@ -2329,7 +2332,7 @@ func CalibrationCalibrationCurveDeviceNone() Option { return With("device", None
 var fnCausalComputePropensityScore = &function{path: "causal.compute_propensity_score", forms: []outputForm{{name: "p_model", handle: true, handleFamily: 54, given: "p_model"}}}
 
 // CausalComputePropensityScore is causal.compute_propensity_score: Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
-// Its arrays: x (F32); treatment (F64); xPred (F32, nil: not given); treatmentPred (F32/F64/I32/I64, nil: not given).
+// Its arrays: x (F32); treatment (F64); xPred (F32, nil: not given); treatmentPred (F64, nil: not given).
 // Its options: CausalComputePropensityScorePModel, CausalComputePropensityScoreCalibrateP, CausalComputePropensityScoreClipBounds, CausalComputePropensityScoreDevice.
 // It returns the function's outputs by name: p (array), coef_ (array), intercept_ (scalar), n_iter_ (scalar), n_features_in_ (scalar), p_model (scalar).
 //
@@ -2337,8 +2340,8 @@ var fnCausalComputePropensityScore = &function{path: "causal.compute_propensity_
 //   - X: The covariates, one row per unit.
 //   - treatment: Whether each unit was treated: 1 or 0.
 //   - X_pred: The covariates of the units to score; None scores X.
-//   - treatment_pred: Accepted and not read: it belongs to the calibration, which calibrate_p=False
-//     leaves out.
+//   - treatment_pred: Whether each unit of X_pred was treated, read with calibrate_p=True; None is
+//     treatment.
 //
 // Outputs:
 //   - p: Clipped propensity scores of X_pred (X when X_pred is None).
@@ -2358,7 +2361,7 @@ func CausalComputePropensityScorePModel(v Estimator) Option { return With("p_mod
 // CausalComputePropensityScorePModelNone sets p_model to None.
 func CausalComputePropensityScorePModelNone() Option { return With("p_model", None()) }
 
-// CausalComputePropensityScoreCalibrateP sets calibrate_p: Must be False: True (an isotonic calibration) is refused. Default: False.
+// CausalComputePropensityScoreCalibrateP sets calibrate_p: Whether the scores are calibrated: replaced by the increasing step function of them that fits the treatment best (an IsotonicRegression). causalml's default is True; here it is False. The model is returned uncalibrated. Default: False.
 func CausalComputePropensityScoreCalibrateP(v bool) Option { return With("calibrate_p", Bool(v)) }
 
 // CausalComputePropensityScoreClipBounds sets clip_bounds (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): Bounds of the default model's scores, 0 < lower <= upper < 1. Default: (0.001, 0.999).
@@ -32184,7 +32187,7 @@ func TrainingResidualDropoutBackwardDeviceNone() Option { return With("device", 
 
 var fnClipGradNorm = &function{path: "clip_grad_norm_"}
 
-// ClipGradNorm is clip_grad_norm_: Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
+// ClipGradNorm is clip_grad_norm_: Clip gradients by their global norm (the L2 norm by default), as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
 // Its arrays: grads (a list of arrays, F32/I32/I64).
 // Its options: ClipGradNormMaxNorm, ClipGradNormNormType, ClipGradNormErrorIfNonfinite, ClipGradNormForeach, ClipGradNormNumericMode, ClipGradNormDevice.
 // It returns the function's outputs by name: total_norm (data).
@@ -32204,7 +32207,7 @@ func ClipGradNorm(grads []Array, opts ...Option) (Outputs, error) {
 // ClipGradNormMaxNorm sets max_norm: Maximum total norm; must be > 0. Required.
 func ClipGradNormMaxNorm(v float64) Option { return With("max_norm", Float(v)) }
 
-// ClipGradNormNormType sets norm_type: Only 2.0 is supported; any other value is refused by name. Default: 2.0.
+// ClipGradNormNormType sets norm_type: The order p of the norm: 2 (the default), 1, infinity (the largest absolute value), or any other number, as torch. Default: 2.0.
 func ClipGradNormNormType(v float64) Option { return With("norm_type", Float(v)) }
 
 // ClipGradNormErrorIfNonfinite sets error_if_nonfinite: True: a non-finite total norm (NaN or infinite) raises and leaves the gradients as they were. False (the default, as torch): the gradients are scaled all the same and the non-finite norm is returned. Default: False.
@@ -32254,7 +32257,7 @@ func CrossEntropyIgnoreIndex(v int64) Option { return With("ignore_index", Int(v
 // CrossEntropyReduce sets reduce (None|bool|int|float|str: give a Value, such as Int, Float, Str, Dict or None): Must be None: torch's deprecated alias for reduction; give reduction. Default: None.
 func CrossEntropyReduce(v Value) Option { return With("reduce", v) }
 
-// CrossEntropyReduction sets reduction: 'mean', 'sum' or 'none' ('none' has no gradient). One of 'none', 'sum', 'mean'. Default: 'mean'.
+// CrossEntropyReduction sets reduction: 'mean', 'sum' or 'none' (a loss for each row; its gradient is each row's gradient of its own loss). One of 'none', 'sum', 'mean'. Default: 'mean'.
 func CrossEntropyReduction(v string) Option { return With("reduction", Str(v)) }
 
 // CrossEntropyLabelSmoothing sets label_smoothing: Label smoothing in [0, 1). Default: 0.0.
@@ -39447,22 +39450,26 @@ func ScorecardKsDeviceNone() Option { return With("device", None()) }
 
 var fnLogisticInference = &function{path: "logistic_inference"}
 
-// LogisticInference is logistic_inference: Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted).
+// LogisticInference is logistic_inference: Statsmodels-style inference for a fitted LogisticRegression (nothing is refitted). With more than two classes the parameters are those of statsmodels' MNLogit: each class but the first against the first. A class_weight multiplies each record's log-likelihood and information, as statsmodels' var_weights.
 // Its arrays: x (F32); y (labels).
 // Its options: LogisticInferenceEstimator, LogisticInferenceCovType, LogisticInferenceAlpha, LogisticInferenceDevice.
 // It returns the function's outputs by name: params (data), bse (data), tvalues (data), pvalues (data), _conf_int (data), _cov_params (data), _alpha (data), exog_names (data), llf (data), llnull (data), llr (data), llr_pvalue (data), prsquared (data), aic (data), bic (data), df_model (data), df_resid (data), nobs (data), k_constant (data), cov_type (data), penalized (data).
 //
 // Arrays:
 //   - X: The records, one row each and one column per feature.
-//   - y: The binary target of each record; the larger label is the event.
+//   - y: The class of each record, as the estimator was fitted on; of two classes the larger label
+//     is the event.
 //
 // Outputs:
-//   - params: The coefficients, the intercept first ('const'), (n_params,).
+//   - params: The coefficients, the intercept first ('const'), (n_params,). With K > 2 classes
+//     params, bse, tvalues and pvalues have a row for each regressor and a column for each class
+//     but the first, (n_regressors, K - 1).
 //   - bse: Their standard errors.
 //   - tvalues: The z statistics.
 //   - pvalues: Their p-values.
-//   - _conf_int: conf_int() at alpha, (n_params, 2).
-//   - _cov_params: cov_params(), (n_params, n_params).
+//   - _conf_int: conf_int() at alpha, (n_params, 2); with K > 2 classes (K - 1, n_regressors, 2).
+//   - _cov_params: cov_params(), (n_params, n_params); with K > 2 classes the second class's
+//     regressors come first, then the third's.
 //   - _alpha: The alpha of the stored intervals.
 //   - exog_names: The parameters' names: 'const' with an intercept, then 'x1', 'x2', ... (n_params
 //     values).
@@ -39484,10 +39491,10 @@ func LogisticInference(x Array, y Array, opts ...Option) (Outputs, error) {
 	return fnLogisticInference.call([]fnArray{{"X", x, rank1or2}, {"y", y, 1}}, opts)
 }
 
-// LogisticInferenceEstimator sets estimator: A fitted two-class LogisticRegression with penalty 'l2' or None and no class_weight. Required.
+// LogisticInferenceEstimator sets estimator: A fitted LogisticRegression with an l2 penalty or none. Required.
 func LogisticInferenceEstimator(v Estimator) Option { return With("estimator", Nested(v)) }
 
-// LogisticInferenceCovType sets cov_type: The covariance estimator: 'nonrobust' (the inverse information), or a heteroscedasticity robust one. 'HC0' is White's; 'HC1' multiplies it by n / (n - k); 'HC2' and 'HC3' divide each squared residual by 1 - h and by (1 - h)^2, h the row's leverage in the fit's weighted regression (statsmodels' Logit computes HC0 under all four names). One of 'nonrobust', 'HC0', 'HC1', 'HC2', 'HC3'. Default: 'nonrobust'.
+// LogisticInferenceCovType sets cov_type: The covariance estimator: 'nonrobust' (the inverse information), or a heteroscedasticity robust one. 'HC0' is White's; 'HC1' multiplies it by n / (n - k); 'HC2' and 'HC3' divide each squared residual by 1 - h and by (1 - h)^2, h the row's leverage in the fit's weighted regression (statsmodels' Logit computes HC0 under all four names); both take a two-class fit without class_weight. One of 'nonrobust', 'HC0', 'HC1', 'HC2', 'HC3'. Default: 'nonrobust'.
 func LogisticInferenceCovType(v string) Option { return With("cov_type", Str(v)) }
 
 // LogisticInferenceAlpha sets alpha (int|float: give a Value, such as Int, Float, Str, Dict or None): The confidence intervals' level is 1 - alpha, in (0, 1). Default: 0.05.
@@ -39511,9 +39518,10 @@ var fnLogisticConfInt = &function{path: "logistic_conf_int"}
 //   - bse: The standard error of each coefficient.
 //
 // Outputs:
-//   - conf_int: The intervals, (n_params, 2).
+//   - conf_int: The intervals, (n_params, 2); of a multinomial result's params (K - 1,
+//     n_regressors, 2).
 func LogisticConfInt(params Array, bse Array, opts ...Option) (Outputs, error) {
-	return fnLogisticConfInt.call([]fnArray{{"params", params, 1}, {"bse", bse, 1}}, opts)
+	return fnLogisticConfInt.call([]fnArray{{"params", params, rank1or2}, {"bse", bse, rank1or2}}, opts)
 }
 
 // LogisticConfIntAlpha sets alpha (int|float: give a Value, such as Int, Float, Str, Dict or None): The intervals' level is 1 - alpha, in (0, 1). Default: 0.05.

@@ -26,7 +26,7 @@ text):
     queries;
     score the unweighted accuracy, float32 count / rows as the adapter's
     metric; MEMBER_CAN_CLASSIFIER),
-  1 `GradientBoosting` (the booster: its own predict returns raw scores),
+  1 `GradientBoosting` (the booster: CatBoost's predict, `_prediction_form`),
   2 `GradientBoostingRegressor` (scikit-learn's parameters: RMSE, MAE or
     Quantile; predict float32 rows x 1; staged_predict; its own R^2 score),
   3 `ExperimentalTwoLevelFeatureFreq` (lane mf-meta5): its own fit, the
@@ -85,9 +85,10 @@ loss curve as the door's fit) and PairLogit's explicit `pairs` /
 `pairs_weight` (with `groups`, as the door requires). Refused in words: a row or column index, a device-home view, a nonzero
 `fit_output`, a multi-column y for a one-target loss.
 FAST (the route's tier word 0): GradientBoostingClassifier's class codes are
-the learner's `predict_classes` (the resident direct-class kernel, else the
-argmax of its predict_proba), as the adapter's `_binary_output` in fast.
-Outputs: predict float32 rows x approx_dim (raw scores); predict_proba
+the resident direct-class kernel's, else the argmax of the learner's
+probabilities, as the adapter's `_binary_output` in fast.
+Outputs: predict float32, what the call's prediction_type names
+(`_prediction_form`; the raw scores are rows x approx_dim); predict_proba
 float64 rows x 2 (Logloss, CrossEntropy) or float32 rows x classes
 (MultiClass softmax, MultiClassOneVsAll sigmoid); other losses refuse it in
 the estimator's words.
@@ -130,9 +131,10 @@ from core.holdout_split import holdout_count, holdout_mask
 from core.member_class_weight import MEMBER_CW_BALANCED, member_cw_rows  # (lane w1049) class_weight='balanced'
 from core.member_class_weight import member_cw_given_f64  # (lane w1056) a class_weight dict's lent table
 from core.member_abi import MEMBER_CW_GIVEN
-from core.member_label_one import member_label_words, member_label_words_read  # (lane w1068) a scorer's labels
+from core.member_fit_names import MEMBER_COLUMN_BY_NAME, MEMBER_FIT_NAMES_AT  # (lane w1056) a constraint by column name
+from core.member_label_one import member_label_words_read  # (audit w1056a) a fit's option words as a list
+from core.member_label_one import member_label_words  # (lane w1068) a scorer's labels
 from core.member_labels_types import MemberLabels
-from gbdt.gbdt_fit_names import GBDT_NAMED_FEATURE, GBDT_FIT_NAMES_AT  # (lane w1056) a constraint by column name
 from gbdt.gbdt_sk_words import (
     GBDT_SK_WORDS as _SK_WORDS, GBDT_SK_W_MF_FORM as _SK_W_MF_FORM, GBDT_SK_W_MF_VALUE as _SK_W_MF_VALUE,
     GBDT_SK_W_ITER as _SK_W_ITER, GBDT_SK_W_VFRAC as _SK_W_VFRAC, GBDT_SK_W_EARLY as _SK_W_EARLY,
@@ -184,7 +186,7 @@ from core.admission_table import table_refusal, table_keys_of_column, TABLE_INFO
 from gbdt.host_archive_gbdt import host_archive_gbdt_text
 from core.sha256 import Sha256
 from core.seed_u64 import seed_of_word
-from core.host_helpers_impl import argmax_rows_f64, argmax_rows_f32
+from core.host_helpers_impl import argmax_rows_f64
 from core.label_words_impl import id_words_coded, group_runs_scan
 from gbdt.gbdt_config_run import (
     GbdtConfig, GBDT_UNSET, gbdt_config_of_words, gbdt_fit_words, gbdt_fit_options, gbdt_pad_tail, gbdt_push_int,
@@ -264,10 +266,9 @@ comptime _BLOCKS = 6
 comptime _SCALARS = 9
 #: THE QUERY METHODS (audit lane AUDIT-P3-M-GBDT; core/schema/gbdt.json "query"): a PREDICT whose `call.flags` has
 #: MEMBER_FAMILY_QUERY names one of these in `call.block` (core/member_host_door.mojo reads the method's query so).
-#:   GB_QUERY_CLASSES      `predict_classes` (kinds 1, 3, 4): `_booster_classes`, int64 rows x 1 into `call.dst`
 #:   GB_QUERY_LEAF_COUNTS  `get_tree_leaf_counts` (no X): the fitted check; its RESULT is GB_BLOCK_LEAF_COUNTS
 #:   GB_QUERY_LEAF_VALUES  `get_leaf_values` (no X): the fitted check; its RESULT is GB_BLOCK_LEAF_VALUES
-comptime GB_QUERY_CLASSES = 0
+#: (query 0 was `predict_classes`: predict's default for a classification loss answers it, lane w1057)
 comptime GB_QUERY_LEAF_COUNTS = 1
 comptime GB_QUERY_LEAF_VALUES = 2
 #: The scikit-learn classes' queries (lane w520-s4; core/schema/gbdt.json GradientBoostingClassifier /
@@ -309,6 +310,12 @@ comptime _PREDICT_MULTI_APPLY = 9
 #: PREDICT_RAW_TWICE, PREDICT_LOG_PAIR_TWICE)
 comptime _PREDICT_MULTI_RAW_TWICE = 10
 comptime _PREDICT_MULTI_LOG_PAIR_TWICE = 11
+#: (lane w1057) the booster's class codes as float32 (binary, MultiClass, MultiClassOneVsAll) and the log of a
+#: MultiClassOneVsAll model's probabilities (gbdt/estimator.mojo PREDICT_CLASS_*, PREDICT_LOG_SIGMOID)
+comptime _PREDICT_MULTI_CLASS_BINARY = 12
+comptime _PREDICT_MULTI_CLASS_PINNED = 13
+comptime _PREDICT_MULTI_CLASS_OVA = 14
+comptime _PREDICT_MULTI_LOG_SIGMOID = 15
 comptime _CAPTURE_STAGED = 1
 comptime _CAPTURE_PER_TREE = 2
 #: (lane w707) the staged capture of a model of one tree per class per stage: a stage closes after its K-th tree
@@ -352,15 +359,13 @@ comptime GB_BLOCK_MODEL_SHA = MEMBER_BLOCK_FAMILY + 9
 #: (src/capi/mojolearn_core_capi.mojo), no schema row carries a Gbdt fit flag, and p3gbdt_route never sets
 #: `route.fourth`. So each read was dead (the CTR models already predict through the gbdt entry: the from_text CTR
 #: cases of tests/native/parity_a_tail4_check_suite.mojo), and the one flag that was set, symmetric, sat on 2^40,
-#: the value of the shared MEMBER_DEVICE_X_PREDICT; it is now a Bool argument of `_booster_classes`. The host
+#: the value of the shared MEMBER_DEVICE_X_PREDICT (its one reader went with `predict_classes`). The host
 #: admitted flag, never set, made the old HostGBDT refuse every multiclass predict_proba.
 comptime _PREDICT_RAW = 0
 comptime _PREDICT_SOFTMAX = 1
 comptime _PREDICT_SIGMOID = 2
 comptime _PREDICT_SIGMOID_PAIR = 3
 comptime _PREDICT_CLASSES_BINARY = 4
-comptime _PREDICT_CLASSES_PINNED = 5
-comptime _PREDICT_CLASSES_OVA = 6
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1818,14 +1823,15 @@ def _sk_interaction_text(text: String, mode: Int, cols: Int) raises -> String:
 
 def _named_constraints(slot: _SlotPtr, call: _CallPtr) raises -> String:
     """(lane w1056) THIS fit's split-constraint request when the state's monotone constraint names features by column
-    name (gbdt/gbdt_fit_names.mojo: the packer wrote GBDT_NAMED_FEATURE for each, and the core's fit hands the names'
-    own columns as the option words from GBDT_FIT_NAMES_AT: n, then n pairs (column, sign)): the request's words with
+    name (core/member_fit_names.mojo: the packer wrote MEMBER_COLUMN_BY_NAME for each, and the core's fit hands the
+    names' own columns as the option words from MEMBER_FIT_NAMES_AT: n, then n pairs (column, sign)): the request's words with
     the nonzero pairs in place of its monotone part (gbdt/options/split_constraints_request.mojo: version, three
     scalars, the by-position length, the pair count and the pairs, then the groups). "" for every other state: nothing
     to write. A named constraint that the names did not reach (a fit the core's own fit did not start: a nested
     estimator fitted on an array) is refused in scikit-learn's words for `monotonic_cst`, in this library's for
-    `monotone_constraints`. Once per fit of a state with a constraint request: one split of a short text."""
-    var words = slot[].config.constraints.split(" ")
+    `monotone_constraints`. Read from the config NEW made (`base_config`), never from the last fit's working one. Once
+    per fit of a state with a constraint request: one split of a short text."""
+    var words = slot[].base_config.constraints.split(" ")
     if len(words) < 7:
         return String("")
     var pairs = Int(String(words[5]))
@@ -1833,17 +1839,18 @@ def _named_constraints(slot: _SlotPtr, call: _CallPtr) raises -> String:
         return String("")  # (malformed: the learner's own reader refuses it in its words)
     var named = False
     for k in range(pairs):  # small-loop(the constrained features)
-        if Int(String(words[6 + 2 * k])) == GBDT_NAMED_FEATURE:
+        if Int(String(words[6 + 2 * k])) == MEMBER_COLUMN_BY_NAME:
             named = True
     if not named:
         return String("")
     var given = 0
-    var at = _F64P(unsafe_from_address=call[].params)
-    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count > GBDT_FIT_NAMES_AT:
-        given = Int(at[unsafe_offset=GBDT_FIT_NAMES_AT])
-        if given < 0 or call[].param_count < GBDT_FIT_NAMES_AT + 1 + 2 * given:
+    var told = List[Float64]()  # the fit's option words, read as a Pipeline's lent words are (one copy of a few words)
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count > MEMBER_FIT_NAMES_AT:
+        told = member_label_words_read(MemberMatrix(call[].params, call[].param_count, 1, MEMBER_F64))
+        given = Int(told[MEMBER_FIT_NAMES_AT])
+        if given < 0 or len(told) < MEMBER_FIT_NAMES_AT + 1 + 2 * given:
             raise Error("member ABI: a Gbdt fit's named constraints hold " + String(given) + " entries in "
-                + String(call[].param_count) + " option words")
+                + String(len(told)) + " option words")
     if given == 0:
         if _sk_family(slot) == _SK_HGB:
             raise Error("ValueError: " + _sk_name(slot) + " was not fitted on data with feature names. Pass "
@@ -1853,8 +1860,8 @@ def _named_constraints(slot: _SlotPtr, call: _CallPtr) raises -> String:
     var kept = 0
     var listed = String("")
     for k in range(given):  # small-loop(the dict's entries)
-        var column = Int(at[unsafe_offset=GBDT_FIT_NAMES_AT + 1 + 2 * k])
-        var sign = Int(at[unsafe_offset=GBDT_FIT_NAMES_AT + 2 + 2 * k])
+        var column = Int(told[MEMBER_FIT_NAMES_AT + 1 + 2 * k])
+        var sign = Int(told[MEMBER_FIT_NAMES_AT + 2 + 2 * k])
         if sign != 0:
             listed += " " + String(column) + " " + String(sign)
             kept += 1
@@ -2420,13 +2427,16 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         call[].weights = MemberMatrix(at, n, 1, MEMBER_F32)
     # (lane w1056) a monotone constraint given by column name: this one fit's request holds the names' own columns
     # (`_named_constraints`); the state keeps the named form, so the next fit reads its own table's names. One length
-    # test a fit without a constraint request
+    # test a fit without a constraint request. (audit w1056a) Written into `base_config` too: a scikit-learn class's fit
+    # starts its working config from that one (`_sk_fit_config`), which put the unresolved names back, so every
+    # HistGradientBoosting fit by name was refused as naming a column outside the data
     var named_request = String("")
     var renamed = False
-    if slot[].config.constraints.byte_length() > 0:
+    if slot[].base_config.constraints.byte_length() > 0:
         var resolved = _named_constraints(slot, call)
         if resolved.byte_length() > 0:
-            named_request = slot[].config.constraints.copy()
+            named_request = slot[].base_config.constraints.copy()
+            slot[].base_config.constraints = resolved.copy()
             slot[].config.constraints = resolved^
             renamed = True
     try:
@@ -2438,6 +2448,7 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     finally:
         call[].weights = given_weights
         if renamed:
+            slot[].base_config.constraints = named_request.copy()
             slot[].config.constraints = named_request.copy()
     _ = len(class_rows)  # the class-weighted rows the fit read through their address
     _ = len(class_table)  # a lent float32 table's float64 words, read through their address by the rows step
@@ -2511,10 +2522,10 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
                         + "(CatBoost: \"Only one class found, can't learn "
                         + "multiclass objective\")")
         if call[].eval_x.rows > 0:
-            raise Error("NotImplementedError: mojolearn: loss='" + config.loss + "' with eval_set is not "
+            raise Error("NotImplementedError: mojolearn: loss_function='" + config.loss + "' with eval_set is not "
                         + "carried: the held-out arm's target is one value per row")
         if grouped or call[].pairs.rows > 0:
-            raise Error("mojolearn: loss='" + config.loss + "' does not read group_id or pairs")
+            raise Error("mojolearn: loss_function='" + config.loss + "' does not read group_id or pairs")
     elif call[].y.cols != 1:
         raise Error("TypeError: a Gbdt member reads one target column")
     if call[].y.rows != rows:
@@ -2665,8 +2676,8 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     var paired = call[].pairs.rows > 0
     if paired:
         if config.loss != "PairLogit":
-            raise Error("NotImplementedError: mojolearn: pairs are read by loss='PairLogit' only; "
-                        + "loss='" + config.loss + "' does not use them")
+            raise Error("NotImplementedError: mojolearn: pairs are read by loss_function='PairLogit' only; "
+                        + "loss_function='" + config.loss + "' does not use them")
         if not grouped:
             raise Error("NotImplementedError: mojolearn: pairs without group_id are not implemented: "
                         + "the CatBoost reference then regroups and reorders the "
@@ -3197,7 +3208,7 @@ def _narrow_codes(src: Int, dst: Int, rows: Int):
 
 def _fast_codes(slot: _SlotPtr, call: _CallPtr, dst: Int) raises:
     """GradientBoostingClassifier's FAST class codes (`_binary_output` with
-    numeric_mode_='fast': the learner's `predict_classes`, lane mf-img3):
+    numeric_mode_='fast', lane mf-img3):
     the resident direct-class kernel where the image holds the model, else
     the first-max argmax of the learner's `predict_proba`; int32 codes into
     `dst`."""
@@ -3382,6 +3393,8 @@ def _resident_link(link: Int) -> Int:
         return 13
     if link == _PREDICT_MULTI_LOG_PAIR_TWICE:
         return 14
+    if link >= _PREDICT_MULTI_CLASS_BINARY and link <= _PREDICT_MULTI_LOG_SIGMOID:
+        return link + 3  # LINK_CLASS_BINARY 15, LINK_CLASS_PINNED 16, LINK_CLASS_OVA 17, LINK_LOG_SIGMOID 18
     return link
 
 
@@ -3393,6 +3406,8 @@ def _captured(slot: _SlotPtr, call: _CallPtr, link: Int, capture: Int, stages: I
     var entry = entry_ref_gil_free(call[].route.entry)
     if capture == 0 and _resident(slot, entry) >= 0:
         return _apply(slot, call, _resident_link(link), dst)
+    if dst < 0:
+        raise Error("TypeError: this Gbdt member's image leaves no prediction in a slot")  # (as `_apply`)
     var rows = call[].x.rows
     var cm = _column_major(call[].x.data, rows, call[].x.cols)
     if len(slot[].cat_map) > 0:
@@ -3806,105 +3821,19 @@ def _score_r2(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(prediction)  # read through its address above
 
 
-def _argmax_into(src: Int, wide: Bool, rows: Int, cols: Int, dst: Int):
-    """First-max argmax of each row of a C-order float32 / float64 block into int64 codes at `dst` (the door's
-    `_labels.argmax_rows` helpers, the same functions), rows split over the host workers."""
-    var tasks = host_predict_task_count_work(rows, rows * cols)
-    var chunk = host_predict_chunk(rows, tasks)
-    var item = 8 if wide else 4
-
-    def task(unit: Int) {imm src, imm wide, imm item, imm dst, imm chunk, imm rows, imm cols}:
-        var begin = unit * chunk
-        var end = min(begin + chunk, rows)
-        if end <= begin:
-            return
-        var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst + begin * 8)
-        if wide:
-            argmax_rows_f64(_F64P(unsafe_from_address=src + begin * cols * item), end - begin, cols, out)
-        else:
-            argmax_rows_f32(_F32P(unsafe_from_address=src + begin * cols * item), end - begin, cols, out)
-
-    host_parallelize(task, tasks)
-
-
-def _classes_loss_refusal(loss: String) -> String:
-    """`predict_classes`' refusal of a regression loss (one text for the call and its sizing; built on a refusal only)."""
-    return "mojolearn: predict_classes needs a classification loss; this model was fitted with '" + loss + "'."
-
-
 def _proba_loss_refusal(loss: String) -> String:
     """`predict_proba`'s refusal of a loss with no probabilities (one text for the call and its sizing)."""
     return ("mojolearn: predict_proba is defined for Logloss, CrossEntropy, MultiClass and MultiClassOneVsAll; this "
         + "model was fitted with '" + loss + "'. Use predict() and apply the link yourself.")
 
 
-def _booster_classes(slot: _SlotPtr, call: _CallPtr, symmetric: Bool) raises:
-    """`GradientBoosting.predict_classes` (the query GB_QUERY_CLASSES), the door's `gbdt_predict_classes` moved:
-    int64 class codes rows x 1 into `call.dst`. FAST (the route's tier word 0): the resident direct-class kernels
-    where they apply (binary: XG mode 4; MultiClass / MultiClassOneVsAll with at most 3 classes and symmetric
-    trees, `symmetric`: modes 5 / 6), else the first-max argmax of `predict_proba` (the sigmoid pair of
-    a binary loss, the softmax / sigmoid rows of a multi-output loss). The caller refused a regression loss."""
-    ref loss = slot[].config.loss
-    if not _multi_output(loss) and not _binary(loss):
-        raise Error(_classes_loss_refusal(loss))
-    _require_fitted(slot, "predict_proba()")
-    _x(slot, call)
-    _dense(call[].dst, MEMBER_I64, "the predict_classes output")
-    var rows = call[].x.rows
-    if call[].dst.rows != rows or call[].dst.cols != 1:
-        raise Error("TypeError: a Gbdt member predict_classes writes rows x 1 int64")
-    var entry = entry_ref_gil_free(call[].route.entry)
-    if call[].route.mode == 0:
-        if _binary(loss):
-            if _resident(slot, entry) >= 0:
-                if rows <= 0:
-                    raise Error("invalid resident binary class prediction row count")
-                var width = _apply(slot, call, _PREDICT_CLASSES_BINARY, call[].dst.data)
-                if width != 1:
-                    raise Error("resident binary class prediction returned an invalid width")
-                return
-        elif slot[].classes <= 3 and symmetric:
-            if _resident(slot, entry) >= 0:
-                var mode = _PREDICT_CLASSES_PINNED if loss == "MultiClass" else _PREDICT_CLASSES_OVA
-                var width = _apply(slot, call, mode, call[].dst.data)
-                if width != 1:
-                    raise Error("RuntimeError: mojolearn: predict_classes wrote width " + String(width) + ", expected 1")
-                return
-    if _binary(loss):
-        var proba = List[Float64](length=max(2 * rows, 1), fill=0.0)
-        _sigmoid_pair(slot, call, Int(proba.unsafe_ptr()))
-        if rows > 0:
-            _argmax_into(Int(proba.unsafe_ptr()), True, rows, 2, call[].dst.data)
-        _ = len(proba)
-        return
-    var classes = slot[].classes
-    var scores = List[Float32](length=max(rows * classes, 1), fill=0.0)
-    var mode = _PREDICT_SIGMOID if loss == "MultiClassOneVsAll" else _PREDICT_SOFTMAX
-    var width = _apply(slot, call, mode, Int(scores.unsafe_ptr()))
-    if width != classes:
-        raise Error("RuntimeError: mojolearn: predict_proba wrote width " + String(width) + ", expected "
-                    + String(classes))
-    if rows > 0:
-        _argmax_into(Int(scores.unsafe_ptr()), False, rows, classes, call[].dst.data)
-    _ = len(scores)
-
-
 def _query(slot: _SlotPtr, call: _CallPtr) raises:
-    """THE QUERY METHODS (GB_QUERY_*; a C caller's named method, core/schema/gbdt.json): `predict_classes` through
-    the door's own body (`_booster_classes`, symmetric from the fitted config's resolved policy, as the
-    door's `_multi_output_symmetric` reads grow_policy None / 'SymmetricTree' for a multi-output loss, which no
-    split constraint accompanies); the two tree inspections' fitted check in the door's words
-    (bindings/trees_public_gbdt_door.mojo `gbdt_tree_metadata_op`), their values the RESULT's export blocks. Once
-    per call; the only work per row is `_booster_classes`' own."""
+    """THE QUERY METHODS (GB_QUERY_*; a C caller's named method, core/schema/gbdt.json): the two tree inspections'
+    fitted check in the door's words (bindings/trees_public_gbdt_door.mojo `gbdt_tree_metadata_op`), their values the
+    RESULT's export blocks; the scikit-learn classes' staged answers and apply. Once per call."""
     var which = call[].block
     var kind = slot[].kind
     var booster = kind == _KIND_BOOSTER or kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED
-    if which == GB_QUERY_CLASSES and booster:
-        # The symmetric-trees choice is passed as a value (it was a family flag OR-ed into `call.flags`, 2^40, the
-        # value of the shared MEMBER_DEVICE_X_PREDICT, so a caller's own hand-off flag could pick the symmetric
-        # kernels for a model that has none).
-        _booster_classes(slot, call, slot[].config.grow_symmetric)
-        return
     if (which == GB_QUERY_LEAF_COUNTS or which == GB_QUERY_LEAF_VALUES) and booster:
         # lane fix-csmoke (round 1: csmoke_b.p3gbdt_audit_logloss_tree_inspection; the audit deleted-doors-audit G1 row 4
         # changed `_require_fitted`'s class to NotFittedError and missed this sizing site): one refusal, one class
@@ -3956,19 +3885,85 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
         _classify(slot, call, False)
         return
     _require_fitted(slot, "predict()")
+    ref loss = slot[].config.loss
+    # HistGradientBoostingRegressor(loss='poisson' or 'gamma') predicts exp of the raw score (lane w520-s4a); the
+    # booster what its prediction_type names (lane w1057)
+    var form = _FORM_RAW
+    if slot[].kind == _KIND_REGRESSOR:
+        form = _FORM_EXPONENT if _log_link(loss) else _FORM_RAW
+    elif slot[].kind == _KIND_BOOSTER:
+        form = _prediction_form(loss, call)
+        if form == _FORM_PROBABILITY:
+            _proba(slot, call)
+            return
     _x(slot, call)
     _dense(call[].dst, MEMBER_F32, "the predict output")
-    if call[].dst.rows != call[].x.rows or call[].dst.cols != slot[].dim:
-        raise Error("TypeError: a Gbdt member predict writes rows x " + String(slot[].dim) + " float32")
-    if slot[].kind == _KIND_REGRESSOR and _log_link(slot[].config.loss):
-        # HistGradientBoostingRegressor(loss='poisson' or 'gamma') predicts exp of the raw score (lane w520-s4a): the per-call
-        # predict's exponential link on the device or the host column (the resident predict has no such link)
-        if call[].x.rows > 0:
-            _ = _captured(slot, call, _PREDICT_MULTI_EXP, 0, 0, call[].dst.data)
+    var cols = _form_columns(form, loss, slot[].dim, slot[].classes)
+    if call[].dst.rows != call[].x.rows or call[].dst.cols != cols:
+        raise Error("TypeError: a Gbdt member predict writes rows x " + String(cols) + " float32")
+    var width: Int
+    if form == _FORM_RAW:
+        width = _apply(slot, call, _PREDICT_RAW, call[].dst.data)
+    elif call[].x.rows == 0:
         return
-    var width = _apply(slot, call, _PREDICT_RAW, call[].dst.data)
-    if width != slot[].dim:
-        raise Error("RuntimeError: mojolearn: predict wrote width " + String(width) + ", expected " + String(slot[].dim))
+    else:
+        width = _captured(slot, call, _form_link(form, loss), 0, 0, call[].dst.data)
+    if width != cols:
+        raise Error("RuntimeError: mojolearn: predict wrote width " + String(width) + ", expected " + String(cols))
+
+
+# ---- WHAT GradientBoosting's predict ANSWERS (lane w1057): CatBoost's `prediction_type`, the call's option word 0
+# (core/schema/gbdt.json predict; 0: not given). Not given, it is the class code for a classification loss, the
+# exponential of the raw score for Poisson and Tweedie, whose raw score is a logarithm, else the raw score. A meta-
+# estimator, a search or an inspection function that calls predict gets the same answer as the caller of predict.
+# Every form is one float32 matrix, the pair of a binary loss's 'Probability' excepted (float64, as predict_proba's);
+# the links run on the device after the predict (gbdt/models/kernel/resident_link.mojo), or on the host column's twin.
+comptime _FORM_RAW = 1
+comptime _FORM_CLASS = 2
+comptime _FORM_PROBABILITY = 3
+comptime _FORM_LOG_PROBABILITY = 4
+comptime _FORM_EXPONENT = 5
+
+
+def _prediction_form(loss: String, call: _CallPtr) raises -> Int:
+    """The form this call's predict answers; a form of the classes is refused for a loss that has none. Once per call and
+    once per sizing."""
+    var form = 0
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count >= 1:
+        form = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
+    var classes = _multi_output(loss) or _binary(loss)
+    if form == 0:
+        if classes:
+            return _FORM_CLASS
+        return _FORM_EXPONENT if loss == "Poisson" or loss == "Tweedie" else _FORM_RAW
+    if not classes and form >= _FORM_CLASS and form <= _FORM_LOG_PROBABILITY:
+        var word = String("Class") if form == _FORM_CLASS else (
+            String("Probability") if form == _FORM_PROBABILITY else String("LogProbability"))
+        raise Error("ValueError: mojolearn: prediction_type='" + word + "' needs a classification loss_function; this "
+            + "model was fitted with '" + loss + "', which answers 'RawFormulaVal' and 'Exponent'")
+    return form
+
+
+def _form_columns(form: Int, loss: String, dim: Int, classes: Int) -> Int:
+    """The columns a row of the form has."""
+    if form == _FORM_CLASS:
+        return 1
+    if form == _FORM_PROBABILITY or form == _FORM_LOG_PROBABILITY:
+        return 2 if _binary(loss) else classes
+    return dim
+
+
+def _form_link(form: Int, loss: String) -> Int:
+    """The per-call predict's link word of a form that is not the raw score."""
+    if form == _FORM_EXPONENT:
+        return _PREDICT_MULTI_EXP
+    if form == _FORM_CLASS:
+        if _binary(loss):
+            return _PREDICT_MULTI_CLASS_BINARY
+        return _PREDICT_MULTI_CLASS_PINNED if loss == "MultiClass" else _PREDICT_MULTI_CLASS_OVA
+    if _binary(loss):
+        return _PREDICT_MULTI_LOG_PAIR
+    return _PREDICT_MULTI_LOG_SOFTMAX if loss == "MultiClass" else _PREDICT_MULTI_LOG_SIGMOID
 
 
 def _widen(src: Int, dst: Int, count: Int):
@@ -4464,17 +4459,22 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
         else:
             loss = _loss_of_words(call)
             kind = _kind_word(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
-        var booster = kind == _KIND_BOOSTER or kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED
-        if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == GB_QUERY_CLASSES and booster:
-            # lane fix-trees-meta (smoke 2afcec3334: "GradientBoosting.predict_classes's output is not sized by the
-            # core"; OrderedRMSE / ExperimentalTwoLevelFeatureFreq predict_classes refused in other words): the query
-            # asked as itself (core/member_host_door.mojo `member_host_call_result`) is sized here: int64 rows x 1,
-            # rows X's; a regression loss refused first in `_booster_classes`' own words. Once per sizing
-            if not _multi_output(loss) and not _binary(loss):
-                raise Error(_classes_loss_refusal(loss))
-            call[].dst.rows = call[].x.rows
-            call[].out_cols = 1
-            call[].out_dtype = MEMBER_I64
+        if kind == _KIND_BOOSTER and (call[].flags & ~MEMBER_FIT_OPTIONS) == MEMBER_OP_PREDICT:
+            # (lane w1057) predict's answer, sized by what it answers (`_prediction_form`): a call with a
+            # prediction_type is asked with its option word (core/member_host_door.mojo `member_host_call_result`,
+            # which takes the answer that gives its rows)
+            var keyworded = (call[].flags & MEMBER_FIT_OPTIONS) != 0
+            var form = _prediction_form(loss, call)
+            if dim == 0:
+                if _multi_output(loss) and form != _FORM_CLASS:
+                    raise Error("mojolearn: a GradientBoosting with loss_function='" + loss + "' has its output width "
+                        + "chosen by its fit: call fit first")
+                dim = 1
+            call[].out_cols = _form_columns(form, loss, dim, classes)
+            call[].out_dtype = MEMBER_F64 if form == _FORM_PROBABILITY and _binary(loss) else MEMBER_F32
+            call[].classes = classes
+            if keyworded:
+                call[].dst.rows = call[].x.rows
             return 0
         var proba_ask = call[].flags == MEMBER_OP_PREDICT_PROBA
         if proba_ask and (kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED):
@@ -4535,7 +4535,7 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
             return 0
         if dim == 0:
             if _multi_output(loss):
-                raise Error("mojolearn: a GradientBoosting with loss='" + loss + "' has its output width chosen by its fit: call fit first")
+                raise Error("mojolearn: a GradientBoosting with loss_function='" + loss + "' has its output width chosen by its fit: call fit first")
             dim = 1
         if call[].flags == MEMBER_OP_PREDICT_PROBA:
             if _binary(loss):
@@ -4546,9 +4546,6 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
                 call[].out_dtype = MEMBER_F32
             else:
                 member_unsupported(_ESTIMATOR, MEMBER_OP_PREDICT_PROBA)
-        elif call[].flags == MEMBER_OP_PREDICT:
-            call[].out_cols = dim
-            call[].out_dtype = MEMBER_F32
         else:
             member_unsupported(_ESTIMATOR, call[].flags)
         call[].classes = classes

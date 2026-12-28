@@ -1,0 +1,16 @@
+--- a/gbdt/gbdt_schema.mojo
++++ b/gbdt/gbdt_schema.mojo
+@@ -1368,5 +1368,5 @@
+         elif not (x >= 0.0 and isfinite(x)):
+             range_words = String("a finite number of at least 0")
+-        if range_words.byte_length() > 0:
++        if range_words.byte_length() > 99:  # SABOTAGE w1057-loss-parameter-range: a loss parameter's range is not read
+             if validate:
+                 raise Error("ValueError: mojolearn: " + shown + ": " + name + " must be " + range_words)
+@@ -1397,5 +1397,5 @@
+     if _is(loss, "Lq") or _is(loss, "Huber") or _is(loss, "Tweedie") or _is(loss, "Expectile"):  # R2 :1858
+         var needs = _loss_parameter(loss)
+-        if _is_none(v[needs[1]]):
++        if False:  # SABOTAGE w1057-loss-parameter-range: a required one is not asked for
+             raise Error("ValueError: mojolearn: loss_function=" + _repr(loss) + " requires its parameter " + needs[0]
+                 + ", as CatBoost does: write '" + _str(loss) + ":" + needs[0] + "=<value>'")

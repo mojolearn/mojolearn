@@ -601,6 +601,20 @@ def sampling_row_result(work: FP, b: Int, v: Int, r: Int) -> Tuple[Int, Int]:
     return (_ldi(work, sampling_row_word(b, v, r, SAMPLE_RW_TOKEN)), -1)
 
 
+@always_inline
+def sampling_warp_unit(t: Int, logits: FP, ids: FP, work: FP, b: Int, v: Int, lp: Int, temperature: Float32, dst: FP):
+    """The processed score of rank i of row r (t = r V + i; rows of one position) after a sampled pick of these logits:
+    logit / temperature where the pick could draw it, a rank below SAMPLE_RW_COUNT (what top_k, its tie at the cut kept
+    whole, and top_p left), else minus infinity. Every rank writes its own token's word."""
+    var r = t // v
+    var i = t - r * v
+    var at = r * v + sampling_rank_id(ids, r, i, lp)
+    if i < _ldi(work, sampling_row_word(b, v, r, SAMPLE_RW_COUNT)):
+        dst[unsafe_offset=at] = portable_divf(logits[unsafe_offset=at], temperature)
+    else:
+        dst[unsafe_offset=at] = bitcast[DType.float32](UInt32(0xFF800000))
+
+
 # ---------------------------------------------------------------- greedy: the lowest-index maximum
 # The greedy pick of a row is the lowest id among the largest logits by `_sampling_key` (raw bits; -0.0 and +0.0
 # one key), and any non-finite logit refuses the row with its lowest non-finite id. Lane g of row r reads ids g,

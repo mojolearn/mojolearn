@@ -21,9 +21,11 @@ from glm.seam_qn_scores import seam_qn_scores_resident as qn_scores_resident
 from core.fold_x_device import fold_x_fill
 from core.d64_words import D64_ZERO, dsub, ddiv, dfrom_int, dfrom_f32
 from causal.bodies import (
-    WP64, WPF, WPI, clip_word, proba_word, dr_pseudo_row, dr_estimates, dr_spread_row, dr_errors, DRS_PHI, DRS_N1,
+    WP64, WPF, WPI, clip_word, proba_word, dr_pseudo_row, dr_estimates, dr_spread_row, dr_spread_weighted_row,
+    dr_weigh_row, dr_errors, DRS_PHI, DRS_N1,
     DRS_A, DRS_SQ, DRS_SQ2, DRS_COUNT, x_impute_row, x_blend_word,
 )
+from causal.bootstrap import boot_interval_row
 from causal.device_fold import cf_grid, CF_TPB, dev_sums
 from causal.device_words import down64 as _down
 from causal.request import WordReader
@@ -36,6 +38,14 @@ comptime EF_LINEAR = 3
 
 
 from core.launch_words import launch_tid as _tid
+from core.step_words import StepUInt64s
+
+
+@always_inline
+def _dp[dt: DType](buf: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyOrigin]:
+    """A device buffer as a kernel's argument: the one place a launch written since lane w1047a takes a pointer. The caller
+    holds the buffer past its own wait (tools/pointer_lifetime_lint.py follows the name)."""
+    return buf.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
 
 def _up(ctx: DeviceContext, addr: Int, n: Int, dt: Int) raises -> DeviceBuffer[DType.uint64]:
@@ -125,6 +135,18 @@ def k_dr_spread(cols: WP64, n: Int32, st: WP64, sq: WP64):
         dr_spread_row(i, cols, Int(n), st, sq)
 
 
+def k_dr_weigh(cols: WP64, w: WP64, n: Int32, wc: WP64):
+    var i = _tid()
+    if i < Int(n):
+        dr_weigh_row(i, cols, w, Int(n), wc)
+
+
+def k_dr_spread_weighted(wc: WP64, w: WP64, n: Int32, st: WP64, sq: WP64):
+    var i = _tid()
+    if i < Int(n):
+        dr_spread_weighted_row(i, wc, w, Int(n), st, sq)
+
+
 def k_dr_errors(st: WP64, n: Int32):
     if _tid() == 0:
         dr_errors(st, Int(n))
@@ -138,7 +160,8 @@ def k_zero(p: WP64, n: Int32):
 
 def op_dr(ctx: DeviceContext, mut r: WordReader) raises:
     """[x (n x d float32), d, y, t, n, folds (int64 n), k, coefs (3 k (d + 1) float32), logit intercept, clip lo,
-    clip hi, out e, out mu0, out mu1, out phi (n float64 each), out stats (float64 DRS_COUNT words)]."""
+    clip hi, out e, out mu0, out mu1, out phi (n float64 each), out stats (float64 DRS_COUNT words), the sample weights
+    summing to n (n float64; 0: none)]."""
     var x_addr = r.int()
     var d = r.int()
     var y_addr = r.int()
@@ -155,6 +178,8 @@ def op_dr(ctx: DeviceContext, mut r: WordReader) raises:
     var out_m1 = r.int()
     var out_phi = r.int()
     var out_st = r.int()
+    var w_addr = r.int()
+    var weighted = w_addr != 0
     var lens = _lens(ctx, n)
     var x = _up32(ctx, x_addr, n * d)
     var y = _up(ctx, y_addr, n, 0)
@@ -179,16 +204,28 @@ def op_dr(ctx: DeviceContext, mut r: WordReader) raises:
                                       Int32(n), cols.unsafe_ptr(), grid_dim=cf_grid(n), block_dim=CF_TPB)
     var st = ctx.enqueue_create_buffer[DType.uint64](DRS_COUNT)
     ctx.enqueue_function[k_zero](st.unsafe_ptr(), Int32(DRS_COUNT), grid_dim=1, block_dim=CF_TPB)
+    # SAMPLE WEIGHTS: the three columns times the weights, in a table of their own (phi itself is an answer); an
+    # unweighted fit's sums read `cols`, as before
+    var wt = _up(ctx, w_addr, n if weighted else 0, 0)
+    var summed = ctx.enqueue_create_buffer[DType.uint64](3 * n if weighted else 1)
     var phi_v = cols.create_sub_buffer[DType.uint64](0, n)
     var a_v = cols.create_sub_buffer[DType.uint64](n, n)
     var t_v = cols.create_sub_buffer[DType.uint64](2 * n, n)
+    if weighted:
+        ctx.enqueue_function[k_dr_weigh](_dp(cols), _dp(wt), Int32(n), _dp(summed), grid_dim=cf_grid(n), block_dim=CF_TPB)
+        phi_v = summed.create_sub_buffer[DType.uint64](0, n)
+        a_v = summed.create_sub_buffer[DType.uint64](n, n)
+        t_v = summed.create_sub_buffer[DType.uint64](2 * n, n)
     dev_sums(ctx, phi_v, n, 1, lens, 0, n, st, DRS_PHI)
     dev_sums(ctx, t_v, n, 1, lens, 0, n, st, DRS_N1)
     dev_sums(ctx, a_v, n, 1, lens, 0, n, st, DRS_A)
     ctx.enqueue_function[k_dr_estimates](st.unsafe_ptr(), Int32(n), grid_dim=1, block_dim=1)
     var sq = ctx.enqueue_create_buffer[DType.uint64](2 * n)
-    ctx.enqueue_function[k_dr_spread](cols.unsafe_ptr(), Int32(n), st.unsafe_ptr(), sq.unsafe_ptr(),
-                                      grid_dim=cf_grid(n), block_dim=CF_TPB)
+    if weighted:
+        ctx.enqueue_function[k_dr_spread_weighted](_dp(summed), _dp(wt), Int32(n), _dp(st), _dp(sq), grid_dim=cf_grid(n),
+                                                   block_dim=CF_TPB)
+    else:
+        ctx.enqueue_function[k_dr_spread](_dp(cols), Int32(n), _dp(st), _dp(sq), grid_dim=cf_grid(n), block_dim=CF_TPB)
     var sq_v = sq.create_sub_buffer[DType.uint64](0, n)
     var sq2_v = sq.create_sub_buffer[DType.uint64](n, n)
     dev_sums(ctx, sq_v, n, 1, lens, 0, n, st, DRS_SQ)
@@ -212,6 +249,8 @@ def op_dr(ctx: DeviceContext, mut r: WordReader) raises:
     _ = m0^
     _ = m1^
     _ = cols^
+    _ = summed^
+    _ = wt^
     _ = st^
     _ = phi_v^
     _ = a_v^
@@ -285,25 +324,16 @@ def k_mean(sum: WP64, n: Int32, dst: WP64):
         dst[unsafe_offset=0] = ddiv(sum[unsafe_offset=0], dfrom_int(Int(n)))
 
 
-def op_effect(ctx: DeviceContext, mut r: WordReader) raises:
-    """[kind (EF_*), x, d, n, coefs (rows of d + 1 float32; S: one row of d + 2), want mean, out effect (n float64),
-    out mean (float64 word)]."""
-    var kind = r.int()
-    var x_addr = r.int()
-    var d = r.int()
-    var n = r.int()
-    var c_addr = r.int()
-    var want_mean = r.int() != 0
-    var out = r.int()
-    var out_mean = r.int()
-    var lens = _lens(ctx, n)
-    var x = _up32(ctx, x_addr, n * d)
-    var models = 1
-    if kind == EF_T:
-        models = 2
-    elif kind == EF_X:
-        models = 3
-    var scores = ctx.enqueue_create_buffer[DType.float32](max(models * n, 1))
+@always_inline
+def _models(kind: Int) -> Int:
+    """The linear models an effect kind's decision reads."""
+    return 2 if kind == EF_T else (3 if kind == EF_X else 1)
+
+
+def _effect_into(ctx: DeviceContext, kind: Int, mut x: DeviceBuffer[DType.float32], d: Int, n: Int, c_addr: Int,
+                 mut scores: DeviceBuffer[DType.float32], dst: WP64) raises -> DeviceBuffer[DType.uint64]:
+    """One fitted learner's effects of the n rows of x into dst (n words), queued. The answer is the kernel's one-word
+    input: the caller holds it past its own wait."""
     var s_host = List[UInt64](length=1, fill=UInt64(0))
     var w = d + 1
     if kind == EF_S:
@@ -319,9 +349,28 @@ def op_effect(ctx: DeviceContext, mut r: WordReader) raises:
     else:
         _scores(ctx, x, c_addr, n, d, True, scores, 0)
     var s_word = _up(ctx, Int(s_host.unsafe_ptr()), 1, 0)
-    var dst = ctx.enqueue_create_buffer[DType.uint64](n)
-    ctx.enqueue_function[k_effect](Int32(kind), scores.unsafe_ptr(), Int32(n), s_word.unsafe_ptr(), dst.unsafe_ptr(),
+    _ = len(s_host)
+    ctx.enqueue_function[k_effect](Int32(kind), scores.unsafe_ptr(), Int32(n), s_word.unsafe_ptr(), dst,
                                    grid_dim=cf_grid(n), block_dim=CF_TPB)
+    return s_word^
+
+
+def op_effect(ctx: DeviceContext, mut r: WordReader) raises:
+    """[kind (EF_*), x, d, n, coefs (rows of d + 1 float32; S: one row of d + 2), want mean, out effect (n float64),
+    out mean (float64 word)]."""
+    var kind = r.int()
+    var x_addr = r.int()
+    var d = r.int()
+    var n = r.int()
+    var c_addr = r.int()
+    var want_mean = r.int() != 0
+    var out = r.int()
+    var out_mean = r.int()
+    var lens = _lens(ctx, n)
+    var x = _up32(ctx, x_addr, n * d)
+    var scores = ctx.enqueue_create_buffer[DType.float32](max(_models(kind) * n, 1))
+    var dst = ctx.enqueue_create_buffer[DType.uint64](n)
+    var s_word = _effect_into(ctx, kind, x, d, n, c_addr, scores, _dp(dst))
     var msum = ctx.enqueue_create_buffer[DType.uint64](1)
     var mean = ctx.enqueue_create_buffer[DType.uint64](1)
     if want_mean:
@@ -331,7 +380,6 @@ def op_effect(ctx: DeviceContext, mut r: WordReader) raises:
     _down(ctx, dst, 0, n, out)
     if want_mean:
         _down(ctx, mean, 0, 1, out_mean)
-    _ = len(s_host)
     _ = lens^
     _ = x^
     _ = scores^
@@ -339,3 +387,68 @@ def op_effect(ctx: DeviceContext, mut r: WordReader) raises:
     _ = dst^
     _ = msum^
     _ = mean^
+
+
+# ================================================================ the bootstrap interval of effect(X)
+
+#: The replicates' effects one block of rows may hold (256 MiB of float64 words): a block's rows are this over the
+#: replicates, so a large X needs no more device memory than a small one. A row's interval does not depend on its block.
+comptime _BOOT_WORDS = 1 << 25
+
+
+def k_boot(reps: WP64, m: Int32, count: Int32, estimate: WP64, kind: Int32, low: Int32, high: Int32, given: WP64,
+           lower: WP64, upper: WP64):
+    var i = _tid()
+    if i < Int(m):
+        boot_interval_row(i, StepUInt64s(reps), Int(m), Int(count), StepUInt64s(estimate), Int(kind), Int(low), Int(high),
+                          StepUInt64s(given), StepUInt64s(lower), StepUInt64s(upper))
+
+
+def op_boot(ctx: DeviceContext, mut r: WordReader) raises:
+    """[effect kind (EF_*), x, d, n, coefs of the fit and of its B replicates ((1 + B) x words float32), words, B, bootstrap
+    type (BOOT_*), low rank, high rank, [low part, high part, z] (3 float64), out lower, out upper (n float64 each)].
+    causal/bootstrap.mojo THE INTERVALS: every replicate's effects by `op_effect`'s launches, then one thread a row."""
+    var kind = r.int()
+    var x_addr = r.int()
+    var d = r.int()
+    var n = r.int()
+    var c_addr = r.int()
+    var words = r.int()
+    var count = r.int()
+    var boot = r.int()
+    var low = r.int()
+    var high = r.int()
+    var given = _up(ctx, r.int(), 3, 0)
+    var out_lower = r.int()
+    var out_upper = r.int()
+    var x = _up32(ctx, x_addr, n * d)
+    var most = max(min(n, _BOOT_WORDS // max(count, 1)), 1)
+    var scores = ctx.enqueue_create_buffer[DType.float32](_models(kind) * most)
+    var reps = ctx.enqueue_create_buffer[DType.uint64](count * most)
+    var estimate = ctx.enqueue_create_buffer[DType.uint64](most)
+    var lower = ctx.enqueue_create_buffer[DType.uint64](most)
+    var upper = ctx.enqueue_create_buffer[DType.uint64](most)
+    var at = 0
+    while at < n:  # driver-loop: over the blocks of rows
+        var m = min(most, n - at)
+        var rows = x.create_sub_buffer[DType.float32](at * d, m * d)
+        var held = List[DeviceBuffer[DType.uint64]](capacity=count + 1)
+        held.append(_effect_into(ctx, kind, rows, d, m, c_addr, scores, _dp(estimate)))
+        for b in range(count):  # driver-loop: over the replicates' fitted models
+            held.append(_effect_into(ctx, kind, rows, d, m, c_addr + 4 * (b + 1) * words, scores,
+                                     _dp(reps).unsafe_offset(b * m)))
+        ctx.enqueue_function[k_boot](_dp(reps), Int32(m), Int32(count), _dp(estimate), Int32(boot), Int32(low), Int32(high),
+                                     _dp(given), _dp(lower), _dp(upper), grid_dim=cf_grid(m), block_dim=CF_TPB)
+        ctx.synchronize()
+        _down(ctx, lower, 0, m, out_lower + 8 * at)
+        _down(ctx, upper, 0, m, out_upper + 8 * at)
+        _ = held^
+        _ = rows^
+        at += m
+    _ = given^
+    _ = x^
+    _ = scores^
+    _ = reps^
+    _ = estimate^
+    _ = lower^
+    _ = upper^

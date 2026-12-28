@@ -5,8 +5,8 @@
 partition words and refusals the parallel doors moved out of UNPACK and PACK
 (`bindings/parallel_shard_native_run.mojo`, `parallel_shard_common_run.mojo`,
 `parallel_byte_native_run.mojo`, `parallel_causal_native_run.mojo`,
-`parallel_forecast_native_run.mojo`, `parallel_neighbor_worker_run.mojo`,
-`parallel_mlp_native_run.mojo`, `parallel_public_result_run.mojo`).
+`parallel_neighbor_worker_run.mojo`, `parallel_mlp_native_run.mojo`,
+`parallel_public_result_run.mojo`).
 
 Each fixture is one typed step that needs no kernel image and no worker pool:
 the door calls the same functions with the words it unpacked. Independent
@@ -48,9 +48,6 @@ from parallel.parallel_byte_native_run import (
     byte_profile_base, byte_optimizer_scalar_admit, byte_devices_admit, byte_pool_optimizer, byte_model_pool_admit,
 )
 from parallel.parallel_causal_native_run import causal_norm_rows, causal_primitive_device_at, causal_block_uses_options
-from parallel.parallel_forecast_native_run import (
-    forecast_shard_width, forecast_worker_slot, forecast_hw_one_series, forecast_member_host,
-)
 from parallel.parallel_neighbor_worker_run import (
     NEIGHBOR_VOTE_REGRESS, NEIGHBOR_VOTE_CLASSIFY, neighbor_knn_rbc, neighbor_ids_dtype, neighbor_vote_route,
 )
@@ -199,15 +196,10 @@ def fixture(unit: Int) raises:
         except e:
             _refused("require 1 <= device count <= min(64, n_layers + 1)", String(e), "model pool devices")
     elif unit == 6:
-        # causal, forecast and mlp words
+        # causal and mlp words
         require(causal_norm_rows(96, 32) == 3, "norm rows")
         require(causal_primitive_device_at(True, 4) == 0 and causal_primitive_device_at(False, 4) == 3, "primitive device")
         require(causal_block_uses_options("transformer") and not causal_block_uses_options("mamba"), "block options")
-        var ranges: List[Int] = [0, 3, 3, 5]
-        require(forecast_shard_width(ranges) == 3 and forecast_shard_width(List[Int]()) == 0, "shard width")
-        require(forecast_worker_slot(5, 2) == 2, "worker slot")
-        require(forecast_hw_one_series(4, 5) and not forecast_hw_one_series(4, 6), "one-series block")
-        require(forecast_member_host(True, True) and not forecast_member_host(True, False), "forecast route")
         require(mlp_fold_on_host(True, False) and mlp_fold_on_host(False, True) and not mlp_fold_on_host(False, False),
                 "fold route")
         mlp_shards_admit(1)

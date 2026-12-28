@@ -61,6 +61,12 @@ from gbdt.models.kernel.resident_link import (
     twice_link_kernel,
     LINK_APPLY,
     apply_link_kernel,
+    LINK_CLASS_BINARY,
+    LINK_CLASS_PINNED,
+    LINK_CLASS_OVA,
+    LINK_LOG_SIGMOID,
+    class_value_link_kernel,
+    log_sigmoid_link_kernel,
     resident_link_kernel,
     resident_stage_kernel,
     STAGE_BLOCK,
@@ -4328,13 +4334,15 @@ def predict_capture_linked_into(
         width = approx_dim + 1
     elif link_mode == LINK_APPLY:
         width = 2 * (approx_dim + 1 if approx_dim > 1 else 1)  # float64 nodes: two 4-byte words each
-    elif link_mode == LINK_CODES_PINNED:
+    elif (link_mode == LINK_CODES_PINNED or link_mode == LINK_CLASS_BINARY or link_mode == LINK_CLASS_PINNED
+          or link_mode == LINK_CLASS_OVA):
         width = 1
     elif link_mode == LINK_LOG_PAIR or link_mode == LINK_LOG_PAIR_TWICE or link_mode == LINK_RAW_TWICE:
         if approx_dim != 1:
             raise Error("predict_capture_linked_into: a binary link needs a one-dimensional model")
         width = 1 if link_mode == LINK_RAW_TWICE else 2
-    elif link_mode != LINK_RAW and link_mode != LINK_SIGMOID and link_mode != LINK_EXP:
+    elif (link_mode != LINK_RAW and link_mode != LINK_SIGMOID and link_mode != LINK_EXP
+          and link_mode != LINK_LOG_SIGMOID):
         raise Error("predict_capture_linked_into: link mode " + String(link_mode) + " is not a captured link")
     if n_rows <= 0 or n_stages < 1:
         raise Error("predict_capture_linked_into: n_rows and n_stages must be positive")
@@ -4400,6 +4408,26 @@ def predict_capture_linked_into(
     elif link_mode == LINK_LOG_PAIR:
         ctx.enqueue_function[log_pair_link_kernel](
             stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+    elif link_mode == LINK_CLASS_BINARY:  # (lane w1057) GradientBoosting's predict of a classification loss
+        ctx.enqueue_function[class_value_link_kernel[LINK_CLASS_BINARY]](
+            stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+    elif link_mode == LINK_CLASS_PINNED:
+        ctx.enqueue_function[class_value_link_kernel[LINK_CLASS_PINNED]](
+            stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+    elif link_mode == LINK_CLASS_OVA:
+        ctx.enqueue_function[class_value_link_kernel[LINK_CLASS_OVA]](
+            stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+    elif link_mode == LINK_LOG_SIGMOID:
+        ctx.enqueue_function[log_sigmoid_link_kernel](
+            stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
     elif link_mode == LINK_RAW_TWICE:

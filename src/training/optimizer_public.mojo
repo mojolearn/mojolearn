@@ -523,8 +523,8 @@ def _on_device(h: Int) raises -> Bool:
     return not pool[].on_host[h]
 
 
-# (`_amsgrad_public_step`, Adam / AdamW with amsgrad=True, is training/amsgrad_step_fast.mojo `amsgrad_public_step`, a
-# fast-only module: training/optimizer_kernels_gpu.mojo's step entry imports it inside its fast branch; lane w703c)
+# (Adam / AdamW with amsgrad=True is training/amsgrad_step.mojo `amsgrad_public_step`, which
+# training/optimizer_kernels_gpu.mojo's step entry takes for a request with `amsgrad` set)
 
 
 def _caller_view(ctx: DeviceContext, address: Int, n: Int) -> DeviceBuffer[DType.float32]:

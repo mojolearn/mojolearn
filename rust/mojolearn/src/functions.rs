@@ -3252,7 +3252,7 @@ impl<'a> ImportModel<'a> {
 
 static F_IMPORT_MODEL: FunctionCell = FunctionCell::formed(c"import_model", &[OutputForm { name: "program", state_rows: true, ..OutputForm::BASE }]);
 
-/// Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
+/// Clip gradients by their global norm (the L2 norm by default), as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
 ///
 /// Its outputs: `total_norm` (data). Optional arguments through [`ClipGradNorm`].
 ///
@@ -3273,7 +3273,7 @@ pub struct ClipGradNorm<'a> {
 }
 
 impl<'a> ClipGradNorm<'a> {
-    /// Only 2.0 is supported; any other value is refused by name (default `2.0`).
+    /// The order p of the norm: 2 (the default), 1, infinity (the largest absolute value), or any other number, as torch (default `2.0`).
     pub fn norm_type(mut self, norm_type: f64) -> Self {
         let call = &mut self.call;
         call.value(c"norm_type", Value::Float(norm_type));
@@ -3374,7 +3374,7 @@ impl<'a> CrossEntropy<'a> {
         self
     }
 
-    /// 'mean', 'sum' or 'none' ('none' has no gradient) (default `'mean'`).
+    /// 'mean', 'sum' or 'none' (a loss for each row; its gradient is each row's gradient of its own loss) (default `'mean'`).
     pub fn reduction(mut self, reduction: &str) -> Self {
         let call = &mut self.call;
         call.value(c"reduction", Value::Text(reduction.to_owned()));
@@ -5327,18 +5327,18 @@ impl<'a> ScorecardKs<'a> {
 
 static F_SCORECARD_KS: FunctionCell = FunctionCell::new(c"scorecard_ks");
 
-/// Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted).
+/// Statsmodels-style inference for a fitted LogisticRegression (nothing is refitted). With more than two classes the parameters are those of statsmodels' MNLogit: each class but the first against the first. A class_weight multiplies each record's log-likelihood and information, as statsmodels' var_weights.
 ///
 /// Its outputs: `params` (data), `bse` (data), `tvalues` (data), `pvalues` (data), `_conf_int` (data), `_cov_params` (data), `_alpha` (data), `exog_names` (data), `llf` (data), `llnull` (data), `llr` (data), `llr_pvalue` (data), `prsquared` (data), `aic` (data), `bic` (data), `df_model` (data), `df_resid` (data), `nobs` (data), `k_constant` (data), `cov_type` (data), `penalized` (data). Optional arguments through [`LogisticInference`].
 ///
 /// - `X`: The records, one row each and one column per feature.
-/// - `y`: The binary target of each record; the larger label is the event.
-/// - `params`: The coefficients, the intercept first ('const'), (n_params,).
+/// - `y`: The class of each record, as the estimator was fitted on; of two classes the larger label is the event.
+/// - `params`: The coefficients, the intercept first ('const'), (n_params,). With K > 2 classes params, bse, tvalues and pvalues have a row for each regressor and a column for each class but the first, (n_regressors, K - 1).
 /// - `bse`: Their standard errors.
 /// - `tvalues`: The z statistics.
 /// - `pvalues`: Their p-values.
-/// - `_conf_int`: conf_int() at alpha, (n_params, 2).
-/// - `_cov_params`: cov_params(), (n_params, n_params).
+/// - `_conf_int`: conf_int() at alpha, (n_params, 2); with K > 2 classes (K - 1, n_regressors, 2).
+/// - `_cov_params`: cov_params(), (n_params, n_params); with K > 2 classes the second class's regressors come first, then the third's.
 /// - `_alpha`: The alpha of the stored intervals.
 /// - `exog_names`: The parameters' names: 'const' with an intercept, then 'x1', 'x2', ... (n_params values).
 /// - `llf`: The log-likelihood.
@@ -5370,7 +5370,7 @@ pub struct LogisticInference<'a> {
 }
 
 impl<'a> LogisticInference<'a> {
-    /// The covariance estimator: 'nonrobust' (the inverse information), or a heteroscedasticity robust one. 'HC0' is White's; 'HC1' multiplies it by n / (n - k); 'HC2' and 'HC3' divide each squared residual by 1 - h and by (1 - h)^2, h the row's leverage in the fit's weighted regression (statsmodels' Logit computes HC0 under all four names) (default `'nonrobust'`).
+    /// The covariance estimator: 'nonrobust' (the inverse information), or a heteroscedasticity robust one. 'HC0' is White's; 'HC1' multiplies it by n / (n - k); 'HC2' and 'HC3' divide each squared residual by 1 - h and by (1 - h)^2, h the row's leverage in the fit's weighted regression (statsmodels' Logit computes HC0 under all four names); both take a two-class fit without class_weight (default `'nonrobust'`).
     pub fn cov_type(mut self, cov_type: &str) -> Self {
         let call = &mut self.call;
         call.value(c"cov_type", Value::Text(cov_type.to_owned()));
@@ -5417,7 +5417,7 @@ static F_LOGISTIC_INFERENCE: FunctionCell = FunctionCell::new(c"logistic_inferen
 ///
 /// - `params`: The coefficients logistic_inference returned.
 /// - `bse`: The standard error of each coefficient.
-/// - `conf_int`: The intervals, (n_params, 2).
+/// - `conf_int`: The intervals, (n_params, 2); of a multinomial result's params (K - 1, n_regressors, 2).
 ///
 pub fn logistic_conf_int<'a>(params: impl Into<ArrayRef<'a>>, bse: impl Into<ArrayRef<'a>>) -> LogisticConfInt<'a> {
     let mut call = FunctionCall::new();
@@ -9199,6 +9199,7 @@ pub mod survival {
     /// - `cv_id`: The subject of each covariate change.
     /// - `cv_time`: The time of each change (lifelines' duration_col of cv).
     /// - `cv_values`: The covariates' values from each change on (a row holding a NaN is dropped, as lifelines' cv.dropna()).
+    /// - `cv_cols`: With overwrite=False, the position in long_form of the column that has the name of each column of cv_values, or -1 for a covariate long_form does not have. None: the covariate columns of long_form in their order.
     /// - `long_form`: The split table: long_form's columns, start, stop and event rewritten per interval.
     /// - `covariates`: The changed covariates in force on each interval (NaN before the first change; 0 with cumulative_sum).
     /// - `enum`: With add_enum: each interval's number within its subject.
@@ -9230,7 +9231,7 @@ pub mod survival {
             self
         }
 
-        /// Must be True: lifelines' overwrite=False adds a change to the base column of the same name, which a table given by position has not (default `True`).
+        /// False adds each column of cv_values to the column of long_form that cv_cols names, or without cv_cols to the covariate column in the same place (the columns besides id, start, stop and event), as lifelines adds a change to the column of the same name: the values given at an interval's start are summed, one not given there counting 0. long_form and covariates both hold the sums (default `True`).
         pub fn overwrite(mut self, overwrite: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite", Value::Bool(overwrite));
@@ -9255,6 +9256,13 @@ pub mod survival {
         pub fn delay(mut self, delay: f64) -> Self {
             let call = &mut self.call;
             call.value(c"delay", Value::Float(delay));
+            self
+        }
+
+        /// the array `cv_cols` (F64).
+        pub fn cv_cols(mut self, cv_cols: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"cv_cols", cv_cols.into());
             self
         }
 
@@ -9816,7 +9824,7 @@ pub mod causal {
     /// - `X`: The covariates, one row per unit.
     /// - `treatment`: Whether each unit was treated: 1 or 0.
     /// - `X_pred`: The covariates of the units to score; None scores X.
-    /// - `treatment_pred`: Accepted and not read: it belongs to the calibration, which calibrate_p=False leaves out.
+    /// - `treatment_pred`: Whether each unit of X_pred was treated, read with calibrate_p=True; None is treatment.
     /// - `p`: Clipped propensity scores of X_pred (X when X_pred is None).
     /// - `coef_`: The fitted model's coefficients (Python returns the fitted model: its coef_).
     /// - `intercept_`: The fitted model's intercept_.
@@ -9852,14 +9860,14 @@ pub mod causal {
             self
         }
 
-        /// the array `treatment_pred` (F32/F64/I32/I64).
+        /// the array `treatment_pred` (F64).
         pub fn treatment_pred(mut self, treatment_pred: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"treatment_pred", treatment_pred.into());
             self
         }
 
-        /// Must be False: True (an isotonic calibration) is refused (default `False`).
+        /// Whether the scores are calibrated: replaced by the increasing step function of them that fits the treatment best (an IsotonicRegression). causalml's default is True; here it is False. The model is returned uncalibrated (default `False`).
         pub fn calibrate_p(mut self, calibrate_p: bool) -> Self {
             let call = &mut self.call;
             call.value(c"calibrate_p", Value::Bool(calibrate_p));

@@ -1,0 +1,12 @@
+diff --git a/x_prep/scorecard_mlogit.mojo b/x_prep/scorecard_mlogit.mojo
+--- a/x_prep/scorecard_mlogit.mojo
++++ b/x_prep/scorecard_mlogit.mojo
+@@ -154,7 +154,7 @@
+     var m = J * k
+     for j in range(J):
+         for l in range(J):
+-            var lam = lam_same if j == l else lam_cross
++            var lam = lam_same if j == l else Float32(0)  # SABOTAGE w1047-mlogit-penalty-apart: no penalty between two classes, both columns
+             for a in range(icpt, k):
+                 var e = (j * k + a) * m + l * k + a
+                 _Words(hmat).store(e, add(_Words(hmat).load(e), lam))

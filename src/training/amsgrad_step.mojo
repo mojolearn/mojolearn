@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-# fast-only: imported only inside a fast branch; no identical build reads this file
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""Adam / AdamW with amsgrad=True in a `fast` GPU library: the whole step (lane fast-kernels2, 2026-12-07; cut out of
-training/optimizer_public.mojo by lane w703c, which added `_device_step`). The optimizer table's step entry
-(training/optimizer_kernels_gpu.mojo) imports `amsgrad_public_step` inside its fast branch. The element update and its
-host scalars are training/adam_amsgrad_fast.mojo.
+"""Adam / AdamW with amsgrad=True in a GPU library: the whole step (lane fast-kernels2, 2026-12-07; cut out of
+training/optimizer_public.mojo by lane w703c, which added `_device_step`; both modes since lane w1047a). The optimizer
+table's step entry (training/optimizer_kernels_gpu.mojo) takes `amsgrad_public_step` for a request with `amsgrad` set. The
+kernel is training/amsgrad_kernel.mojo, the element update and its host scalars, each mode's own, training/
+amsgrad_scalars.mojo; the CPU column's step is training/host/amsgrad_host.mojo.
 
 TWO FORMS, one kernel. `amsgrad_public_step`'s own body steps the caller's host arrays. `_device_step` steps parameters
 that are on the device: the caller's CUDA / ROCm tensors (`caller_device`), updated where they lie with no copy, or the
@@ -14,7 +14,8 @@ from max.gpu.host import DeviceContext
 
 from core.device_plan import DevicePlan
 from training.accumulate_multi_gpu import parallel_accumulate_host
-from training.adam_amsgrad_fast import AMSGRAD_TPB, adam_amsgrad_kernel, amsgrad_grid_for, amsgrad_scalars
+from training.amsgrad_kernel import AMSGRAD_TPB, adam_amsgrad_kernel, amsgrad_grid_for
+from training.amsgrad_scalars import amsgrad_step_scalars
 from training.optimizer_public import (
     OPT_POOL, _caller_view, _on_device, _open_slot, _single_device, opt_dev_pair, public_clip, public_clip_device,
     vmax_held, vmax_put,
@@ -122,7 +123,7 @@ def _device_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises -
                         var view = pool[].g[h].create_sub_buffer[DType.float32](off, Int(op[unsafe_offset=j + 1]) - off)
                         ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=req.g_addr[j]), src_buf=view)
         _slot_x(ctx, h, n, req.vmax_addr)
-        var sc = amsgrad_scalars(lr64, hy.beta1, hy.beta2, t)
+        var sc = amsgrad_step_scalars(lr64, hy.beta1, hy.beta2, t)
         var m = Int(pool[].m[h].unsafe_ptr())
         var v = Int(pool[].v[h].unsafe_ptr())
         var x = Int(pool[].x[h].unsafe_ptr())
@@ -153,8 +154,7 @@ def _device_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises -
 
 def amsgrad_public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises -> PublicStepOut:
     """fast-kernels2 (2026-12-07): `step` / `step_accumulated` / `step_device` of Adam / AdamW
-    with amsgrad=True in a `fast` library (training/adam_amsgrad_fast.mojo).
-    Parameters on the device take `_device_step`. Host parameters and the gradient are gathered as the per-call step
+    with amsgrad=True (training/amsgrad_scalars.mojo). Parameters on the device take `_device_step`. Host parameters and the gradient are gathered as the per-call step
     gathers them; step_accumulated's microbatches go through the same tree; a
     max_norm clips the step's gradient with `public_clip` (in place, so a
     single-gradient step leaves the caller's gradient clipped, as the other
@@ -193,8 +193,15 @@ def amsgrad_public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) r
     var total = Float32(0.0)
     var coef = Float32(0.0)
     if clip:
-        var ga = List[Int](length=1, fill=Int(fg.ptr()))
-        var gb = List[Int](length=1, fill=n * 4)
+        # each tensor's slice of the gathered gradient: the two-level norm of every other route and of the CPU column
+        # (lane w1047a: the whole registry was one tensor here, another fold)
+        var op = I32P(unsafe_from_address=req.offsets)
+        var base = Int(fg.ptr())
+        var ga = List[Int](capacity=req.j)
+        var gb = List[Int](capacity=req.j)
+        for j in range(req.j):  # driver-loop: over parameter tensors (their slices' addresses)
+            ga.append(base + 4 * Int(op[unsafe_offset=j]))
+            gb.append(4 * (Int(op[unsafe_offset=j + 1]) - Int(op[unsafe_offset=j])))
         var r = public_clip(ctx, plan, ga, gb, Float32(hy.max_norm))
         total = r[0]
         coef = r[1]
@@ -243,7 +250,7 @@ def amsgrad_public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) r
             DType.float32](0, n)
         var x_view = pool[].x[h].create_sub_buffer[DType.float32](0, n) if on_dev else dx.create_sub_buffer[
             DType.float32](0, n)
-        var sc = amsgrad_scalars(lr64, hy.beta1, hy.beta2, t)
+        var sc = amsgrad_step_scalars(lr64, hy.beta1, hy.beta2, t)
         ctx.enqueue_function[adam_amsgrad_kernel](
             dp.unsafe_ptr(), dg.unsafe_ptr(), m_view.unsafe_ptr(), v_view.unsafe_ptr(), x_view.unsafe_ptr(),
             Int32(n), Int32(1 if hy.kind == 2 else 0), Int32(1 if hy.maximize else 0),

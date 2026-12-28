@@ -70,6 +70,7 @@ from core.member_abi import (
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
+from core.member_param_aliases import schema_param_of, schema_seed_name
 from core.member_schema_run import schema_method_find, schema_attribute_read, schema_attribute_copy
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_DICT,
@@ -939,10 +940,7 @@ def _layer_calls(doc: JsonDoc, calls: Int, handle: Int, mut made: _Made) raises:
 
 def _takes(e_index: Int, name: String) -> Bool:
     try:
-        ref e = schema_estimator_ref(e_index)[]
-        for j in range(len(e.params)):  # small-loop(the estimator's parameters)
-            if e.params[j].name == name:
-                return True
+        return schema_param_of(schema_estimator_ref(e_index)[], name) >= 0
     except:
         pass  # an index outside the table takes nothing; the build that follows refuses it in the table's words
     return False
@@ -972,6 +970,9 @@ def _build(doc: JsonDoc, root: Int, mut made: _Made, mut fit_keys: List[String],
         if has_seed:
             if not _takes(index, String("random_state")):
                 raise _refused(name + " takes no random_state, so the recipe's seed has nowhere to go; set seed null")
+            for i in range(len(keys)):  # small-loop(the estimator's parameters)
+                if keys[i] == schema_seed_name(schema_estimator_ref(index)[]):  # GradientBoosting's random_seed
+                    raise _refused("the recipe sets " + keys[i] + " in params; the seed is the recipe's own 'seed' field")
             keys.append(String("random_state"))
             values.append(_value_of(doc, seed, "the seed"))
         try:

@@ -97,9 +97,8 @@ reads THE FOLD X WORD (`_fold_op`, core/member_fold_x.mojo; a RidgeCV fit with a
 rows from the fold slot on the device, lane vdf-scope-linear3); y, THE GIVEN y and the weights are taken bitwise through the index on the host. PREDICT writes the prediction as float32,
 rows x 1: link(X @ coef + intercept) for kinds 0..2, X @ coef + intercept
 for the others; with MEMBER_X_UNTESTED the decision entry tests X's words and
-a non-finite X is refused in scikit-learn's words. SCORE is R^2 of that prediction (unweighted; a weighted score
-is not published), and for kinds 0..2 D^2, the fraction of the family's deviance explained (`_glm_score`; sample_weight
-is read). A GLM's targets outside its loss's range are refused after
+a non-finite X is refused in scikit-learn's words. SCORE is R^2 of that prediction,
+and for kinds 0..2 D^2, the fraction of the family's deviance explained (`_glm_score`); sample_weight is read by both. A GLM's targets outside its loss's range are refused after
 the fit, in the estimator's words.
 
 CLASSIFIER (kind 9): y is the caller's int32 class codes 0..classes-1
@@ -683,11 +682,8 @@ def _capabilities(kind: Int) -> Int:
     var bits = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
     if kind != XL_MEMBER_ISOTONIC:
         # IsotonicRegression has no score method and no coefficients.
-        bits |= MEMBER_CAN_SCORE | MEMBER_CAN_COEF
-    if kind <= 2 or _classifier(kind):
-        # the generalized linear regressors' D^2 and the classifiers' accuracy take sample_weight (`_glm_score`,
-        # `_cls_score`)
-        bits |= MEMBER_CAN_WEIGHTED_SCORE
+        # Every score takes sample_weight (`_glm_score`'s D^2, `_cls_score`'s accuracy, `_score`'s R^2: lane w1047).
+        bits |= MEMBER_CAN_SCORE | MEMBER_CAN_COEF | MEMBER_CAN_WEIGHTED_SCORE
     if _weighted(kind):
         bits |= MEMBER_CAN_SAMPLE_WEIGHT
     if kind < 0 or _classifier(kind):
@@ -750,7 +746,7 @@ def _weighted(kind: Int) -> Bool:
     return kind != XL_MEMBER_ARD and not _lars(kind) and kind != XL_MEMBER_LASSO_LARS_IC
 
 
-from core.member_refusals import member_dense_f32 as _dense
+from core.member_refusals import member_dense_f32 as _dense, member_score_weights
 
 
 def _whole(call: _CallP, estimator: String) raises:
@@ -2791,13 +2787,11 @@ def _score(slot: _SlotP, call: _CallP) raises:
         # RidgeCV of several targets (lane w708): r2_score's uniform average over them
         if call[].y.cols != slot[].outputs or call[].y.rows != call[].x.rows:
             raise Error("ValueError: a " + estimator + " member scores its " + String(slot[].outputs) + " targets")
-        if call[].weights.rows > 0:
-            raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
-                + " member is not published; the caller predicts and runs its own weighted metric")
+        var of_rows = member_score_weights(call, estimator)
         var predictions = List[Float32](length=max(call[].x.rows * slot[].outputs, 1), fill=0.0)
         _predict_into(slot, call, Int(predictions.unsafe_ptr()))
         call[].value = seam_score_r2_weighted(call[].y.data, Int(predictions.unsafe_ptr()), call[].x.rows,
-                                              slot[].outputs, 0)
+                                              slot[].outputs, of_rows)
         _ = len(predictions)  # read through its address above
         return
     if call[].y.cols != 1 or call[].y.rows != call[].x.rows:
@@ -2805,13 +2799,11 @@ def _score(slot: _SlotP, call: _CallP) raises:
     if _kind(slot) <= 2:
         _glm_score(slot, call)
         return
-    if call[].weights.rows > 0:
-        raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
-            + " member is not published; the caller predicts and runs its own weighted metric")
+    var weights = member_score_weights(call, estimator)
     var prediction = List[Float32](length=max(call[].x.rows, 1), fill=0.0)
     _predict_into(slot, call, Int(prediction.unsafe_ptr()))
     # the library's one R^2 body, float64 (metricsfn/member_score.mojo)
-    call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), call[].x.rows, 1, 0)
+    call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), call[].x.rows, 1, weights)
     _ = len(prediction)  # read through its address above
 
 

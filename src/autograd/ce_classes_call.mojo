@@ -95,7 +95,9 @@ def ce_classes_call[E: Exec](
     if divided:
         loss = tape.scale(ex, loss, identical_div(Float32(1), Float32(num_items)))
     if want_grad:
-        tape.backward(ex, loss)
+        # 'none' (lane w1047): each row's gradient of its own loss, as torch's backward with a one for every row: the
+        # gradient of the rows' sum, whose fold only that call makes
+        tape.backward(ex, tape.sum(ex, loss) if reduction == _NONE else loss)
     var R = dummy_ptr()
     if reduction == _NONE:
         if exec_lent[E](rows_at):
