@@ -70,7 +70,6 @@ that compile this file share it. SERIAL BY NATURE here: the store's bookkeeping,
 (the finite scans and the label encoder run across the host's cores inside), the coefficient table (p words); the
 fits are the entries' own parallel work (groups in leaves over the cores, or the device).
 """
-from std.math import sqrt
 from std.memory import unsafe_memcpy, bitcast
 from cholesky.chol_cell import chol_factor64
 from core.member_abi import (
@@ -104,6 +103,7 @@ from core.cluster_member_words import member_words_byte_slots
 from core.member_lent import member_tail_count, member_tail_slots, member_tail_lent, member_tail_address  # lane LENT
 from mixedmodels.common import (
     F64P, I32P, MM_FAMILY_GAUSSIAN, mm_endog_bad, mm_theta_count, mm_theta_identity, mm_normal_quantile, mm_layout,
+    sqrtd,
 )
 from mixedmodels.gee import MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1, MM_COV_ROBUST, MM_COV_NAIVE
 from mixedmodels.plan import (
@@ -114,7 +114,7 @@ from mixedmodels.plan import (
     LA_LEN, LW_LEN, LA_Y, LA_X, LA_Z, LA_CODES, LA_FE, LA_COV_FE, LA_COV_RE, LA_RE, LA_FITTED, LA_RESID, LA_THETA,
     LA_SCALARS, LA_COUNTS, LW_N, LW_P, LW_Q, LW_GROUPS, LW_REML, LW_MAXITER, GLW_FAMILY,
     CA_LEN, CA_PARAMS, CA_BSE, CA_OUT, PA_LEN, PA_X, PA_OFFSET, PA_EXPOSURE, PA_PARAMS, PA_OUT, PA_BAD, PW_LEN, PW_N,
-    PW_P, PW_FAMILY, PW_HAS_OFFSET, PW_HAS_EXPOSURE,
+    PW_P, PW_FAMILY, PW_HAS_OFFSET, PW_HAS_EXPOSURE, MM_NATIVE_OP_GEE_GENERAL, MM_NATIVE_OP_LMM_GENERAL,
 )
 from mixedmodels.results import mm_coef_table, mm_lmm_criteria, mm_glmm_criteria
 from mixedmodels.mixedmodels_schema import (
@@ -124,12 +124,12 @@ from mixedmodels.mixedmodels_schema import (
 )
 from mixedmodels.gee_general_words import MMW_COV_NESTED, GEE_SCALE_DEFAULT, GEE_SCALE_GIVEN
 from mixedmodels.gee_general import (
-    MM_NATIVE_OP_GEE_GENERAL, GeeConstraint, gee_any_negative, GG_ADDRESSES, GG_Y, GG_X, GG_OFF, GG_EXPOSURE, GG_CODES,
+    GeeConstraint, gee_any_negative, GG_ADDRESSES, GG_Y, GG_X, GG_OFF, GG_EXPOSURE, GG_CODES,
     GG_TIME, GG_BETA0, GG_WEIGHTS, GG_NEST, GG_BASIS, GG_PARAMS, GG_ROBUST, GG_NAIVE, GG_MU, GG_RESID, GG_SCALARS,
     GG_COUNTS, GG_DEP, GG_LAST, GI_LEN, GI_HAS_WEIGHTS, GI_LEVELS, GI_FREE, GI_SCALE_MODE,
 )
 from mixedmodels.lmm_general import (
-    MM_NATIVE_OP_LMM_GENERAL, LG_ADDRESSES, LG_Y, LG_X, LG_Z, LG_CODES, LG_COMP, LG_FREE, LG_START, LG_FE_PEN, LG_FE,
+    LG_ADDRESSES, LG_Y, LG_X, LG_Z, LG_CODES, LG_COMP, LG_FREE, LG_START, LG_FE_PEN, LG_FE,
     LG_COV_FE, LG_COV_RE, LG_VCOMP, LG_RE, LG_FITTED, LG_RESID, LG_THETA, LG_SCALARS, LG_COUNTS, LI_LEN, LI_N, LI_P,
     LI_Q0, LI_Q, LI_COMPS, LI_GROUPS, LI_REML, LI_MAXITER,
 )
@@ -302,8 +302,8 @@ struct MixedMemberSlot(Copyable, Movable, Defaultable):
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
 # MixedMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
 # FREE's lists are freed after the unlock). V2: the store became MemberStoreTable[MixedMemberSlot] (generation / live
-# moved from the slot to the store's cell); name and version moved together.
-comptime _STORE = MemberStore[MixedMemberSlot, "MojolearnMixedModelsMemberStoreV2", 2, "mixed-models", _CHUNK, _INDEX_SPAN]
+# moved from the slot to the store's cell). V3: the slot gained `notices`; name and version moved together each time.
+comptime _STORE = MemberStore[MixedMemberSlot, "MojolearnMixedModelsMemberStoreV3", 3, "mixed-models", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[MixedMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -955,7 +955,7 @@ def _start_factor(mut start: List[Float64], p: Int, q0: Int, comps: Int) raises:
     for _ in range(comps):  # small-loop(the components)
         if not (start[t] >= 0.0):
             raise Error("ValueError: MixedLM: start_params' variance components must not be negative")
-        start[t] = sqrt(start[t])
+        start[t] = sqrtd(start[t])
         t += 1
 
 

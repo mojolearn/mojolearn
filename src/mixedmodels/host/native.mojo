@@ -22,14 +22,14 @@ from mixedmodels.plan import (
     mm_native_layout, MM_NATIVE_OP_GLMM_FIT, GLW_FAMILY, glmm_native_publish, GA_EXPOSURE, GW_HAS_OFFSET,
     GW_HAS_EXPOSURE, MM_NATIVE_OP_CONF_INT, MM_NATIVE_OP_PREDICT, CA_PARAMS, CA_BSE, CA_OUT, PA_X, PA_OFFSET,
     PA_EXPOSURE, PA_PARAMS, PA_OUT, PA_BAD, PW_N, PW_P, PW_FAMILY, PW_HAS_OFFSET, PW_HAS_EXPOSURE,
-    reads_native_check, mm_native_beta,
+    reads_native_check, mm_native_beta, MM_NATIVE_OP_GEE_GENERAL, MM_NATIVE_OP_LMM_GENERAL,
 )
 from mixedmodels.glmm import glmm_fit
 from mixedmodels.lmm import lmm_fit
 from mixedmodels.gee import gee_fit
 from mixedmodels.reads import mm_offset_host, mm_predict_host, mm_conf_int_host
-from mixedmodels.gee_general import MM_NATIVE_OP_GEE_GENERAL, GeePlainRequest, gee_rows_long, gee_general_host
-from mixedmodels.lmm_general import MM_NATIVE_OP_LMM_GENERAL, lmm_general_host
+from mixedmodels.gee_general import GeePlainRequest, gee_rows_long, gee_general_host
+from mixedmodels.lmm_general import lmm_general_host
 
 
 def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:

@@ -24,8 +24,8 @@ from mixedmodels.lmm_words import (
 from mixedmodels.lmm_general_words import lmg_theta_count, lmg_lower_w, lmg_finish_w, lmg_cov_w, lmg_hess_leaf_w
 from mixedmodels.nm import MmNelderMead
 
-#: the operation of the family's table, its addresses, integers and floats
-comptime MM_NATIVE_OP_LMM_GENERAL = 7
+#: the addresses, integers and floats of the operation MM_NATIVE_OP_LMM_GENERAL (mixedmodels/plan.mojo holds the
+#: family's table of operations)
 comptime LG_Y = 0
 comptime LG_X = 1
 comptime LG_Z = 2  # n x q: the free random effects, then the components' columns
