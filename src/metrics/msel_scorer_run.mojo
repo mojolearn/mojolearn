@@ -686,15 +686,15 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
     The public metric's warnings on this side are appended to `notices`
     (core/member_notices.mojo triples, in the metric's order). The metric's
     refusals raise its words (the caller's error rule applies).
-    A RESPONSE ON THE DEVICE (lane w708c): `response` a fold X word
+    A RESPONSE ON THE DEVICE (lanes w708c, w1069): `response` a fold X word
     (metrics/metric_side_run.mojo), which `route` carries as a kept input;
-    `truth` host class codes, or for a regression scorer a fold X word too,
-    its targets tested by the caller's own fit. The metric's kernels and
-    programs read the slot: nothing per row comes home. Served for the
-    scorers of `_device_family`."""
+    `truth` host class codes or targets, or for a regression scorer a fold X
+    word too, its targets tested by the caller's own fit. The metric's
+    kernels and programs read the slot: nothing per row comes home, whatever
+    the scorer (a refusal that names a row reads the side for its words)."""
     var device = side_on_device(response)
-    if device and (route.kept == 0 or not _device_family(row, classes)):
-        raise Error("RuntimeError: scorer '" + String(row.name) + "' reads a host response")
+    if device and route.kept == 0:
+        raise Error("RuntimeError: scorer '" + String(row.name) + "' was handed a slot that its route does not keep")
     # Lane mf-score6, in the door's order (the call's keywords, then
     # bindings/mcls_classify_door.mojo `mc_pair`'s weights, then
     # `_set_wise_labels`' average): a sample_weight the metric does not take
@@ -827,8 +827,11 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
             value = reg_metric_options_run(route.with_kept(kept), row.metric, truth, response, count, w, row.mo, row.ff,
                                            row.param, row.param_given, shown, warn)
             _ = len(kept.slots)  # read by the program above through the route
-        elif device and _kernel_row(row, w, cols, count) and side_all_finite(route, response, count):
+        elif (device and _kernel_row(row, w, cols, count) and not route.maps(truth) and not route.maps(response)
+              and (side_on_device(truth) or host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=truth), count))
+              and side_all_finite(route, response, count)):
             # (lane w708c) the same kernel over the predictions on the device, by the cluster table's device-input form
+            # (targets on the device passed their own fit's test; a search's host targets are tested as below)
             value = _kernel_slots_value(cluster, row.metric, truth, response, count)
         elif not device and _kernel_row(row, w, cols, count) and not route.maps(truth) and not route.maps(response) and host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=truth), count) and (
                 host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=response), count)):
@@ -1001,23 +1004,6 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
     if unsummed:
         member_notice_add(notices, MEMBER_NOTICE_PROBA_SUM)
     return row.sign * value
-
-
-def _device_family(row: MselScorer, classes: Int) -> Bool:
-    """The scorers whose metric reads a response on the device: over a classifier's class codes, decision values or
-    probabilities, or over a regressor's targets, one plain set of named options (no label values, no wrapped response).
-    (lane w999) log_loss, brier_score_loss and the D^2 probability scores hand their probabilities to their program as
-    they are: its first stage makes the finite, range and sum tests."""
-    if row.family == _F_CLUSTER:  # (its programs read every side through the route, a clusterer's ids too)
-        return not row.wrong and row.outs <= 1
-    if row.wrong or row.outs > 1 or row.ids or row.lv_n > 0 or row.samples:
-        return False
-    if row.family == _F_REG:
-        return classes == 0 and row.op == MEMBER_OP_PREDICT
-    return classes > 0 and (row.family == _F_ACCURACY or row.family == _F_LABEL or row.family == _F_BINARY
-                            or row.family == _F_AP or row.family == _F_TOP_K or row.family == _F_CLUSTER
-                            or row.family == _F_CLR or row.family == _F_ROC or row.family == _F_LOG_LOSS
-                            or row.family == _F_BRIER or row.family == _F_D2P)
 
 
 def _binary_area(route: MetricRoute, cluster: EntryRef, truth: Int, scores: Int, count: Int,
