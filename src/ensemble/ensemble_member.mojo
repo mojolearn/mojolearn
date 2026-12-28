@@ -6899,29 +6899,28 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: sample_weight holds one float32 per row of X")
     # MemberCall is Movable only: the stages are asked on the caller's own call with its dst swapped for the stage
     # buffer and put back after (forest_member_run.mojo `_rte_transform`'s precedent); `which` names the query.
-    var codes = List[Int32](length=max(rows * m, 1), fill=Int32(0))
-    var values = List[Float32](length=max(rows * m, 1), fill=0.0)
+    var dtype = MEMBER_I32 if classifier else MEMBER_F32
+    var answers = List[Int32](length=max(rows * m, 1), fill=Int32(0))  # 4-byte words: codes or float32 predictions
     var held_dst = call[].dst
-    if classifier:
-        call[].dst = MemberMatrix(Int(codes.unsafe_ptr()), rows, m, MEMBER_I32)
-    else:
-        call[].dst = MemberMatrix(Int(values.unsafe_ptr()), rows, m, MEMBER_F32)
+    call[].dst = MemberMatrix(Int(answers.unsafe_ptr()), rows, m, dtype)
     try:
         _staged_ada(slot, call, META_QUERY_ADA_STAGED)
     finally:
         call[].dst = held_dst
-    if not call[].y.dense_host(MEMBER_I32 if classifier else MEMBER_F32):
+    if not call[].y.dense_host(dtype):
         raise Error("TypeError: an AdaBoost member's staged_score reads y as "
                     + ("int32 class codes" if classifier else "float32"))
-    # each stage's column of answers in one piece, then the library's one accuracy or R^2 body a stage (lane w973: was a
-    # score of its own here)
-    var dtype = MEMBER_I32 if classifier else MEMBER_F32
-    var stages = List[Int32](length=max(rows * m, 1), fill=Int32(0))  # 4-byte words of either type
-    member_convert(Int(codes.unsafe_ptr()) if classifier else Int(values.unsafe_ptr()), dtype, m, Int(stages.unsafe_ptr()),
-                   dtype, rows, m, True)
-    var dp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
     var weights = call[].weights.data if weighted else 0
     var truth = call[].y.data
+    if not classifier:
+        # the library's one R^2 body, every stage in one call: y's mean and total sum of squares are formed once
+        _ = seam_score_r2_weighted(truth, Int(answers.unsafe_ptr()), rows, m, weights, False, call[].dst.data)
+        _ = len(answers)
+        return
+    # each stage's column of codes in one piece, then the library's one accuracy a stage
+    var stages = List[Int32](length=max(rows * m, 1), fill=Int32(0))
+    member_convert(Int(answers.unsafe_ptr()), dtype, m, Int(stages.unsafe_ptr()), dtype, rows, m, True)
+    var dp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
     var classes = slot[].classes
     var stages_at = Int(stages.unsafe_ptr())
     var failed = List[UInt8](length=max(m, 1), fill=UInt8(0))
@@ -6929,13 +6928,11 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
     var failed_at = Int(failed.unsafe_ptr())
     var errors_at = Int(errors.unsafe_ptr())
 
-    def _stage(s: Int) {imm dp, imm stages_at, imm rows, imm classifier, imm weighted, imm truth, imm weights, imm classes,
-                        imm failed_at, imm errors_at}:
+    def _stage(s: Int) {imm dp, imm stages_at, imm rows, imm weighted, imm truth, imm weights, imm classes, imm failed_at,
+                        imm errors_at}:
         var at = stages_at + 4 * s * rows
         try:
-            if not classifier:
-                dp[s] = seam_score_r2_weighted(truth, at, rows, 1, weights)
-            elif weighted:
+            if weighted:
                 dp[s] = seam_score_accuracy_weighted(truth, at, rows, classes, weights)
             else:
                 dp[s] = seam_score_accuracy(truth, at, rows)
@@ -6947,8 +6944,7 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
     for s in range(m):  # small-loop(the stages: the first refusal)
         if failed[s] != UInt8(0):
             raise Error(errors[s])
-    _ = len(codes)
-    _ = len(values)
+    _ = len(answers)
     _ = len(stages)
 
 
@@ -8231,11 +8227,13 @@ def _fit_multi_ridge(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _multi_dtype(slot: _SlotPtr) -> Int:
     """The element type of a multi-output predict: int32 codes for the
-    classifier, the base's own float type for the regressor."""
+    classifier, the base's own float type for the regressor (float64 where any
+    output's member answers it: the outputs' searches may keep unlike ones)."""
     if slot[].kind == META_MULTI_CLASSIFIER:
         return MEMBER_I32
-    if len(slot[].pred_dtype) > 0 and slot[].pred_dtype[0] == MEMBER_F64:
-        return MEMBER_F64
+    for j in range(len(slot[].pred_dtype)):  # small-loop(the outputs)
+        if slot[].pred_dtype[j] == MEMBER_F64:
+            return MEMBER_F64
     return MEMBER_F32
 
 
@@ -8452,8 +8450,10 @@ def _score_multi(slot: _SlotPtr, call: _CallPtr) raises:
     var has_w = call[].weights.given()
     if has_w and (not call[].weights.dense_host(MEMBER_F32) or call[].weights.rows != y_rows):
         raise Error("TypeError: a " + name + " member reads the sample weights as one dense host float32 column")
-    var pred = List[Int32](length=max(n * outputs, 1), fill=Int32(0))  # 4-byte words: codes or float32 predictions
-    _multi_outputs(slot, rows, y_dtype, Int(pred.unsafe_ptr()))
+    # the predictions in the type predict answers them in: codes, or the base's own floats, float64 ones scored whole
+    var dtype = _multi_dtype(slot)
+    var pred = List[Int64](length=max(n * outputs, 1), fill=Int64(0))  # 8 bytes an element: room for any answer dtype
+    _multi_outputs(slot, rows, dtype, Int(pred.unsafe_ptr()))
     # the weights, and a regressor's targets, of the rows scored: gathered by the glue under a row index (4-byte words)
     var w = call[].weights.data if has_w else 0
     var own_w = List[Int32]()
@@ -8464,7 +8464,7 @@ def _score_multi(slot: _SlotPtr, call: _CallPtr) raises:
     if classifier:
         call[].value = _rows_right(Int(pred.unsafe_ptr()), call[].y.data, n, outputs, y_rows, False, index, w)
     else:
-        # the library's one R^2 of several outputs, averaged uniformly (lane w973: was a loop of its own here)
+        # the library's one R^2 of several outputs, averaged uniformly
         var y = call[].y.data
         var own_y = List[Float32]()
         if index != 0 and n > 0:
@@ -8474,7 +8474,7 @@ def _score_multi(slot: _SlotPtr, call: _CallPtr) raises:
                               outputs)
             _ = len(cols)
             y = Int(own_y.unsafe_ptr())
-        call[].value = seam_score_r2_weighted(y, Int(pred.unsafe_ptr()), n, outputs, w)
+        call[].value = seam_score_r2_weighted(y, Int(pred.unsafe_ptr()), n, outputs, w, dtype == MEMBER_F64)
         _ = len(own_y)
     _ = len(own_w)
     _ = len(pred)

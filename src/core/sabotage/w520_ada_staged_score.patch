@@ -1,8 +1,8 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -6936,7 +6936,7 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
-             elif weighted:
+@@ -6935,7 +6935,7 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
+             if weighted:
                  dp[s] = seam_score_accuracy_weighted(truth, at, rows, classes, weights)
              else:
 -                dp[s] = seam_score_accuracy(truth, at, rows)
