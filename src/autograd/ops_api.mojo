@@ -178,7 +178,7 @@ from autograd.member_node import (
 )
 from core.fn_entry_kit import fields_mint  # lane w885: the numbers of a call as a rule's tensors
 from core.c_array_block import CArrayBlock
-from autograd.function_rules import fn_rule_find, fn_rule_programs, fn_rule_kept
+from autograd.function_rules import fn_rule_find, fn_rule_programs, fn_rule_kept, fn_rule_pairs
 # lane w883: the solvers' rules: the conditions one call must meet (a converged solve, a system that could be solved)
 from autograd.function_rules_solvers import (
     FN_RULE_SOLVERS, FN_RULE_SOLVERS_LAST, fn_solver_unmet, fn_solver_failed, fn_solver_extent, fn_solver_words,
@@ -6359,8 +6359,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             fn_plan_marks(made)
             # (a rule reads tensors: a sparse or a text argument has none, lane w884; lane w917a: czt's rule reads a complex
             # w or a given as a number in the node's arguments)
-            if made.args.tensors_only(made.name == "signal.czt"):
-                made.rule = fn_rule_find(made.name)
+            # (lane w1026: the rule is found first, once per node per session as before: one that serves complex arrays
+            # reads a tensor of pairs marked "@complex" too, `fn_rule_pairs`)
+            var found_rule = fn_rule_find(made.name)
+            if made.args.tensors_only(made.name == "signal.czt", fn_rule_pairs(found_rule)):
+                made.rule = found_rule
                 # a tensor that stands for a VALUE ({"@value": i}): only a rule that reads it as an input of its own
                 # holds (the solvers', lane w883: args, by the node's arguments). Every other rule reads the node's
                 # values as its binding found them, so it has none for such a node (lane w885)
@@ -7446,6 +7449,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # making it again (autograd/function_rule_kit.mojo `RuleCall.kept`): part of the binding. One test of the
             # plan's word per differentiable function node that is neither
             extent = 1 if self.fnn.records[ri].has_output(FN_KEPT_NUMBER) else 0
+        elif fn_rule_pairs(rule):
+            # lane w1026 (lane w916a's need 7c): which inputs hold COMPLEX numbers as pairs, one bit an input: a tensor an
+            # earlier function answered as complex (the dtype of the field beside it), or one this node's argument marks
+            # "@complex". A shape cannot say it, and the rule's programs differ by it: part of the binding. One range
+            # compare for every other rule; one dictionary read an input for a node of the two rules that serve them
+            for i in range(min(len(hs), 62)):  # small-loop(the node's inputs)
+                if self._function_holds_pairs(plan, hs[i], i):
+                    extent |= 1 << i
         if extent > 0:
             var counted: List[Int] = [extent]
             sig = _function_signature(4 * sig + 1, ShapeN.of(counted))
@@ -7508,6 +7519,21 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.fnn.attached[sw] = FnAttach(self.generation[sw], a.record, a.serial, a.output)
         self._retire(slot0)
         return wrapped
+
+    def _function_holds_pairs(self, plan: FnPlan, h: Int, i: Int) raises -> Bool:
+        """Lane w1026: whether input `i` of a node, the tensor of handle `h`, holds complex numbers as float pairs (a last
+        axis of 2): the field an earlier function kept beside it is complex, or the argument that names it is marked
+        "@complex" (autograd/function_args.mojo FN_ARG_PAIRS). Asked of a node whose rule serves complex arrays alone."""
+        var slot = self._slot(h)
+        var ri = self.fnn.record_of(slot, self.generation[slot])
+        if ri >= 0:
+            var dtype = self.fnn.records[ri].out_dtypes[self.fnn.output_of(slot)]
+            if dtype == MEMBER_C64 or dtype == MEMBER_C128:
+                return True
+        for k in range(len(plan.array_inputs)):  # small-loop(the node's array arguments)
+            if plan.array_inputs[k] == i and plan.args.forms[k] == FN_ARG_PAIRS:
+                return True
+        return False
 
     def _function_bound(
         mut self, mut plan: FnPlan, sig: Int, rule: Int, which: Int, out_dtype: Int, extent: Int, hs: List[Int],

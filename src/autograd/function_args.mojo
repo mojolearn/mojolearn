@@ -231,14 +231,18 @@ struct FnArgs(Copyable, Movable):
             fields.append(result_shaped(String("numbers"), MEMBER_F64, dims^, bytes^))
         return fields^
 
-    def tensors_only(self, complex: Bool = False) -> Bool:
+    def tensors_only(self, complex: Bool = False, pairs: Bool = False) -> Bool:
         """Whether every array argument is a tensor, numbers of the call or an estimator's state (a derivative rule reads
         those only: numbers reach it as a tensor that takes no gradient). A tensor that stands for a VALUE (`value_at`)
         is the caller's to judge: only a rule that reads it as an input of its own holds then (autograd/ops_api.mojo
         `_function_node`). Complex numbers of the call are no tensor a rule reads, but for a rule that reads them in the
-        node's arguments (`complex`: czt's w and a), to which they come as pairs."""
+        node's arguments (`complex`: czt's w and a), to which they come as pairs. `pairs` (lane w1026): the node's rule
+        serves complex arrays, so a tensor of float pairs marked "@complex" (FN_ARG_PAIRS) is a tensor it reads
+        (autograd/function_rule_kit.mojo `RuleCall.in_complex`)."""
         for k in range(len(self.forms)):  # small-loop(the node's array arguments)
             var form = self.forms[k]
+            if form == FN_ARG_PAIRS and pairs:
+                continue
             if form != FN_ARG_INPUT and form != FN_ARG_CONST and form != FN_ARG_STATE:
                 return False
             if form == FN_ARG_CONST and not complex:

@@ -70,8 +70,13 @@ comptime RULE_EPS = Float32(1.1920929e-07)
 comptime _NOT_GIVEN = -1
 
 
-def rule_mark(name: String, i: Int) -> String:
-    """The JSON member that names input `i` for array argument `name` (autograd/function_node.mojo's marker)."""
+def rule_mark(name: String, i: Int, pairs: Bool = False) -> String:
+    """The JSON member that names input `i` for array argument `name` (autograd/function_node.mojo's marker). `pairs`
+    (lane w1026): the value holds float pairs whose last axis is 2, which the function reads as complex numbers without
+    that axis (autograd/function_args.mojo FN_COMPLEX_MARK): a value inside a rule's program has no field of an earlier
+    function beside it to say so."""
+    if pairs:
+        return String("\"") + name + "\": {\"@input\": " + String(i) + ", \"@complex\": true}"
     return String("\"") + name + "\": {\"@input\": " + String(i) + "}"
 
 
@@ -407,6 +412,61 @@ struct RuleProgram(Movable):
                                self.dim(x, 3) - self.dim(weight, 3) + 1]
         return self.node(_CONV2D, [x, weight], [1, 0], List[Float32](), ShapeN.of(dims))
 
+    # ------------------------------------------------------------ complex numbers as pairs (lane w1026)
+    # A complex tensor of a session is float32 words with a last axis of 2, the real and the imaginary parts
+    # (autograd/function_node.mojo `fn_tensor_shape`), and the gradient of a complex value z is dL/d re z + i dL/d im z,
+    # PyTorch's convention. With it the adjoint of a holomorphic matrix map is the real one's with every ' read as the
+    # CONJUGATE transpose and every product as the complex one: the four steps below. Each is session operations on the
+    # two parts; nothing here is a kernel.
+    def pair_part(mut self, a: Int, which: Int) raises -> Int:
+        """The real (0) or the imaginary (1) parts of the pairs a (..., 2), as (...)."""
+        var dims = self.dims(a)
+        _ = dims.pop()
+        var one = self.narrow(a, -1, which, 1)
+        return self.reshape(one, dims)
+
+    def pair_of(mut self, re: Int, im: Int) raises -> Int:
+        """re + i im as pairs: (..., 2)."""
+        var dims = self.dims(re)
+        dims.append(1)
+        var first = self.reshape(re, dims)
+        var second = self.reshape(im, dims)
+        var parts: List[Int] = [first, second]
+        return self.join(parts, -1)
+
+    def conjugate(mut self, a: Int) raises -> Int:
+        """The conjugates of the pairs a (..., 2): the imaginary parts with the other sign."""
+        return self.ends(a, self.rank(a) - 1, Float32(1), Float32(1), Float32(-1))
+
+    def adjoint(mut self, a: Int, pairs: Bool) raises -> Int:
+        """a' of a real stack (..., M, N); of pairs (..., M, N, 2) the conjugate transpose, the two axes before the last
+        exchanged."""
+        if not pairs:
+            return self.transpose(a)
+        var axes = List[Int]()
+        var r = self.rank(a)
+        for k in range(r):  # small-loop(the tensor's axes: at most 8)
+            axes.append(k)
+        axes[r - 3] = r - 2
+        axes[r - 2] = r - 3
+        var turned = self.permute(a, axes)
+        return self.conjugate(turned)
+
+    def pair_matmul(mut self, a: Int, b: Int) raises -> Int:
+        """The matrix product of the pairs a (..., M, K, 2) and b (..., K, N, 2): (re re - im im) + i (re im + im re), four
+        real products of the parts."""
+        var ar = self.pair_part(a, 0)
+        var ai = self.pair_part(a, 1)
+        var br = self.pair_part(b, 0)
+        var bi = self.pair_part(b, 1)
+        var rr = self.matmul(ar, br)
+        var ii = self.matmul(ai, bi)
+        var ri = self.matmul(ar, bi)
+        var ir = self.matmul(ai, br)
+        var re = self.sub(rr, ii)
+        var im = self.add(ri, ir)
+        return self.pair_of(re, im)
+
     # ------------------------------------------------------------ the library's own functions
     def call(mut self, name: String, args: List[Int], members: String, dims: List[Int]) raises -> Int:
         """Public function `name` on values `args`; `members` the members of its JSON arguments (`rule_mark` names an
@@ -440,6 +500,12 @@ struct RuleCall(Movable):
     #: the segments), so the rule reads it (`RuleBuild.keep_kept`) and makes it no second time. Set by `fn_rule_programs`
     #: for a rule that reads one; False for a call that kept none (a function table without the slot)
     var kept: Bool
+    #: lane w1026 (lane w916a's need 7c): by input, whether its tensor holds COMPLEX numbers as pairs, a last axis of 2: a
+    #: tensor an earlier function answered as complex, or one the node's argument marks "@complex". A shape cannot say
+    #: it ((N, N, 2) is also a stack of N real matrices). Filled by `fn_rule_programs` for a rule that serves complex
+    #: arrays (autograd/function_rules.mojo `fn_rule_pairs`); False for every input of every other rule, which refuses a
+    #: complex answer as before
+    var in_complex: List[Bool]
 
     def __init__(out self, name: String, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                  array_inputs: List[Int], in_shapes: List[ShapeN], in_ids: List[Bool], out_shape: ShapeN, output: Int,
@@ -456,6 +522,7 @@ struct RuleCall(Movable):
         self.complex = complex
         self.arguments = String("")
         self.kept = False
+        self.in_complex = List[Bool](length=len(in_shapes), fill=False)
 
     def at(self, name: String) -> Int:
         """The place of named value `name`, -1 when it was not given or is None."""

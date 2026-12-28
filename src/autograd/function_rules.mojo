@@ -72,7 +72,7 @@ from autograd.nn_cbw import _split_nodes
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rules_linalg import FN_RULE_LINALG_FIRST, fn_linalg_find, fn_linalg_rule
 # lane w916: the other linear algebra functions (8900 .. 8929)
-from autograd.function_rules_linalg2 import FN_RULE_LINALG2_FIRST, fn_linalg2_find, fn_linalg2_rule
+from autograd.function_rules_linalg2 import FN_RULE_LINALG2_FIRST, fn_linalg2_find, fn_linalg2_rule, fn_linalg2_pairs
 from autograd.function_rules_linear import FN_RULE_LINEAR_FIRST, fn_linear_find, fn_linear_rule
 from autograd.function_rules_stats import FN_RULE_STATS_FIRST, fn_stats_find, fn_stats_rule
 # lane w883: the solvers' rules (the numbers after the statistics')
@@ -142,6 +142,14 @@ def fn_rule_kept(rule: Int) -> Bool:
     return rule >= FN_RULE_SIGNAL2_FIRST and rule < FN_RULE_QUANTILES and fn_signal2_kept(rule)
 
 
+def fn_rule_pairs(rule: Int) -> Bool:
+    """Whether `rule` serves COMPLEX arrays (lane w1026; autograd/function_rule_kit.mojo `RuleCall.in_complex` and the
+    steps on pairs): today linalg.expm and linalg.solve_sylvester (autograd/function_rules_linalg2.mojo). The session asks
+    which inputs hold pairs of such a node alone (one range compare for every other rule), and a node whose argument is
+    marked "@complex" has a rule only where this holds."""
+    return rule >= FN_RULE_LINALG2_FIRST and rule < FN_RULE_SIGNAL2_FIRST and fn_linalg2_pairs(rule)
+
+
 def _value_of(keys: List[String], name: String) -> Int:
     for k in range(len(keys)):  # small-loop(the node's named values)
         if keys[k] == name:
@@ -196,6 +204,10 @@ def fn_rule_programs(rule: Int, name: String, arguments: String, keys: List[Stri
         var call = RuleCall(name, keys, values, array_keys, array_inputs, in_shapes, in_ids, out_shape, output, complex)
         call.arguments = arguments.copy()  # lane w937: once per binding
         call.kept = extent != 0 and fn_rule_kept(rule)  # lane w1026 (`extent`: 1 where the call kept its kept output)
+        if extent != 0 and fn_rule_pairs(rule):
+            # lane w1026 (`extent`: bit i for an input that holds complex numbers as pairs; `RuleCall.in_complex`)
+            for i in range(min(n, 62)):  # small-loop(the node's inputs)
+                call.in_complex[i] = ((extent >> i) & 1) != 0
         ruled = _built(rule, call, needs, arguments, extent, forward, backward, saved, guard)
     if ruled:
         return True
