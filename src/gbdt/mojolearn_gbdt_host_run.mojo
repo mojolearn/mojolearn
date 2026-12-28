@@ -1313,6 +1313,9 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             params.strs[0] != String("RMSE")
             and params.strs[0] != String("Logloss")
             and params.strs[0] != String("CrossEntropy")
+            # (audit w1056a) HistGradientBoosting's bounded search carries
+            # its other losses (`TSplitConstraints.check_rows_fit`)
+            and not split_constraints[0].rows_rule
             # one tree per class per stage is grown by the Logloss search
             # (its own admission: `stage_constraints_check`)
             and not (len(stage_options) == 1 and stage_options[0].class_trees)
