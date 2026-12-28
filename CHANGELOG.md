@@ -166,6 +166,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **A precomputed matrix in a search or a cross-validation** is cut to the rows and columns of each fold's training samples.
 - `learning_curve(exploit_incremental_learning=True)`, and `inspection.partial_dependence` with `custom_values` and
   `feature_names`.
+- **Every estimator with a `cv` takes its splitter inside a composition**: `OrthogonalMatchingPursuitCV`,
+  `MultiTaskElasticNetCV`, `MultiTaskLassoCV` and `GraphicalLassoCV` as a step of a `Pipeline` or a search's estimator.
+  A fold that leaves out a row, names one twice or out of range is read as given, or refused.
+- **`RANSACRegressor` takes a search, or an estimator over one, as its `estimator`**, and a multi-output `y` may be of
+  any integer type, of bools or of `float16`.
+- **`UMAP`, `KernelPCA(fit_inverse_transform=True)`, `RFECV`, `SequentialFeatureSelector` and the searches** are fitted
+  on a device step's output where it lies.
+- **`make_scorer`** in a search takes `labels`, `scale_by_half`, `replace_undefined_by` of `cohen_kappa_score`,
+  `zero_division=nan` of the precision, recall and F scores, and the metrics `ndcg_score` and `dcg_score`;
+  `TunedThresholdClassifierCV(scoring=...)` takes one.
 
 ### Metrics, order statistics and scorecards
 

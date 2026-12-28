@@ -16,8 +16,8 @@ THE CONTRACT (the E1 lanes write against it):
                                      META: `owned`)
   meta_nested_of_handle(handle)      the clone of a nested C state handle of THIS library (spec 3.3: the caller may
                                      free its handle at once). Refused in words: 0, a stale or made-up handle, a handle
-                                     of another library (another column or mode), a state not made by name, and a
-                                     state whose construction set fit- or call-stage option words (c_pending below)
+                                     of another library (another column or mode) and a state not made by name; its
+                                     fit- and call-stage option words ride on its plan (`meta_nested_carry`)
   meta_nested_of_state(entry)        the same from the state-table entry a caller already holds
   meta_nested_of_plan(plan)          a nested plan built in core (a schema's `default_estimator`, a native check):
                                      its family's capability union and its kind-exact mask asked once
@@ -75,7 +75,7 @@ ONCE per construction into the clone (`MetaNested.aux`), owned by the META's pla
 on (core/ensemble_member.mojo `MetaPlanSlot.lent`, freed with the META), and lent by address to every nested fit
 (`member_fit_lent`). THE NESTED class_weight DICT (P3 b): a leaf's dict is kept as its value and read over the labels
 the META's fit hands it (core/ensemble_member.mojo `meta_state_nested_cw`, at the fit-time admission).
-C_PENDING (refused in words, never silently different): a nested META's own option words; a nested state made by raw
+REFUSED IN WORDS: a nested state made by raw
 words (`mojolearn_member_new`: its words are not kept). THE NESTED FIT-STAGE CHECKS: the Python door admits each nested
 estimator at the META's fit (its fit-stage refusals run there); a C META's nested fit-stage checks run in the META's
 fit (core/member_host_door.mojo `_fit_steps` -> `_nested_stage`, lane RECONCILE) over what the META's C owner keeps
@@ -243,7 +243,7 @@ def meta_nested_of_handle(handle: Int, served_fit_words: Int = 0, search_ok: Boo
                           carrier_ok: Bool = False, keep: Bool = False) raises -> MetaNested:
     """The clone of the nested C state `handle` (module note; `keep`: `meta_nested_of_state`). 0 is refused (None is the schema's NONE, read by the
     caller); a stale or made-up handle in the state table's words. `served_fit_words`: the fit option words the
-    calling kind turns into its own words (bit k: option word k; `_options_refused`). `search_ok`: the calling kind
+    calling kind turns into its own words (bit k: option word k; `meta_nested_carry`). `search_ok`: the calling kind
     admits a nested search again at each of its fits (RFE: `meta_rfe_renew`; lane w22-meta: every ensemble carrier,
     ensemble/meta_admit_named.mojo `meta_carrier_renew`); a kind that admits nothing per fit refuses one.
     `carrier_ok` (lane w24-audit): the calling kind is a carrier whose renew walks a nested carrier of a search too
@@ -304,7 +304,7 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
     fit), as the estimator's standalone fit does (core/member_host_door.mojo `_fit_steps`: the constructor's words,
     the record's flags). The words a kind serves itself (`served_fit_words`, bit k: word k; Bagging / AdaBoost turn
     a tree's class_weight into their own words) are zeroed so nothing is applied twice; a tree, forest or extra-trees
-    zero word is "none" (`_options_refused`'s rule), so such a plan whose words are all zero carries none; the tree
+    zero word is "none", so such a plan whose words are all zero carries none; the tree
     families' schema flags are left off, as the Python door fits its nested members without them
     (`_TREE_SCHEMA_FIT_FLAGS`). Lane nested-meta: its call-stage option words ride on the plan (`call_options`) and a
     class_weight DICT is kept as its spec (`cw_keys`, `cw_form`) for the META's fit to read over its labels; a dict
@@ -494,8 +494,7 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     FrozenEstimator's. The clone of the nested C state `entry` holds (module note): this library's route of its family and kind, its
     construction words, its record's kind-exact mask, class name and named values; a nested META's plan store entry
     deep-copied (`owned`); a leaf's fit option words and flags carried on its plan (`meta_nested_carry`). Refusals
-    in words: another library's state, a state not made by name, a nested META's option words, call-stage option
-    words and a fit-word class_weight dict (C_PENDING), lent arrays, a search under a kind that renews none. Lane meta-cross: a nested META made by the other library this one forwards to (`handle`, the caller's
+    in words: another library's state, a state not made by name, a search under a kind that renews none. Lane meta-cross: a nested META made by the other library this one forwards to (`handle`, the caller's
     state handle of `entry`) is cloned THERE (`_meta_nested_foreign`), not refused."""
     var family = entry[].family
     if not entry[].record.named():

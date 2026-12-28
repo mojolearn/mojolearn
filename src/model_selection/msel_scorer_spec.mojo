@@ -458,7 +458,7 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec, reads_labels: Bool = False) r
     admission.
     Lane doors-meta (P2, D9): a value the deleted door refused PER SCORE (`_refuse`) is `out.refusal`, never raised
     here; a response other than the row's is resolved by the admission (`resp_mode`); a pos_label other than 1 on a
-    row that reads one is `out.pos`; zero_division NaN on fbeta; average=None and 'samples'; a keyword no typed word
+    row that reads one is `out.pos`; zero_division NaN on precision, recall and the F scores; average=None and 'samples'; a keyword no typed word
     carries is refused in the deleted door's own words (`_unserved`).
     `reads_labels`: the caller reads `labels` itself (`out.labels`); without it the keyword is refused as those are."""
     var out = MselScorerResolved()
@@ -511,6 +511,8 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec, reads_labels: Bool = False) r
             else:
                 normalize = 1 if v.integer != 0 else 0
         elif key == "k":
+            if v.kind == SCHEMA_VALUE_NONE and (spec.metric == "ndcg_score" or spec.metric == "dcg_score"):
+                continue  # (every output: their default)
             if v.kind != SCHEMA_VALUE_INT or v.integer < 1:
                 _refuse(out, "k must be a positive integer")  # per score (door :3876-3884)
             else:
@@ -520,7 +522,7 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec, reads_labels: Bool = False) r
                 continue
             var zv = v.number if (v.kind == SCHEMA_VALUE_FLOAT or v.kind == SCHEMA_VALUE_INT) else -1.0
             if v.kind == SCHEMA_VALUE_FLOAT and zv != zv:
-                zd_nan = True  # NaN: fbeta's door takes it (door :3894-3897); every other metric below
+                zd_nan = True  # NaN: precision, recall and the F scores take it (lane w1073; it was fbeta's alone); judged below
                 continue
             if zv != 0.0 and zv != 1.0:
                 raise _unserved(spec.metric, key)  # the door's metric rows read no other value (door :3898, :3970)
@@ -628,6 +630,25 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec, reads_labels: Bool = False) r
                         + ". You provided multioutput=" + schema_repr_text(v.text))
             else:
                 _refuse(out, "ValueError: Custom weights are useful only in multi-output cases.")  # door :3525-3530
+        elif key == "scale_by_half" and spec.metric == "brier_score_loss":
+            # lane w1073: the row's flag word (-1 'auto', 0, 1), which no admission wrote
+            if v.kind == SCHEMA_VALUE_TEXT and v.text == "auto":
+                continue
+            if v.kind != SCHEMA_VALUE_BOOL:
+                _refuse(out, "ValueError: The 'scale_by_half' parameter of brier_score_loss must be a bool or a str among "
+                        + "{'auto'}. Got " + _value_str(v) + " instead.")
+            else:
+                out.opts.flag = 1 if v.integer != 0 else 0
+        elif key == "replace_undefined_by" and spec.metric == "cohen_kappa_score":
+            # lane w1073: the row's `param`, answered where kappa has no value
+            var by = v.number if v.kind == SCHEMA_VALUE_FLOAT else Float64(v.integer)
+            if (v.kind != SCHEMA_VALUE_FLOAT and v.kind != SCHEMA_VALUE_INT) or by < -1.0 or by > 1.0:
+                _refuse(out, "ValueError: The 'replace_undefined_by' parameter of cohen_kappa_score must be nan or a float in "
+                        + "the range [-1.0, 1.0]. Got " + _value_str(v) + " instead.")
+            else:
+                out.opts.param = by
+                out.opts.param_word = MSEL_SCORER_PARAM_UNSHOWN
+                out.param_text = _value_str(v)
         elif key == "labels" and reads_labels:
             # (lane w1033: a caller that places them among its targets' classes, model_selection/msel_scorer_call.mojo; every
             # other caller's refusal is below)
@@ -666,12 +687,15 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec, reads_labels: Bool = False) r
                 beta = 1.0
             base = String("f1")
             out.opts.beta = beta
-            if zd_nan:
-                out.opts.zd = 2  # NaN: fbeta's door takes it (`_epi_zd`, door :3894-3897)
         elif beta >= 0.0:
             raise _unserved(m, "beta")
-        if zd_nan and m != "fbeta_score":
-            raise _unserved(m, "zero_division")
+        if zd_nan:
+            if m == "jaccard_score":
+                # (scikit-learn's jaccard_score alone takes no NaN)
+                _refuse(out, "ValueError: The 'zero_division' parameter of jaccard_score must be a float among {0, 1} or a str "
+                        + "among {'warn'}. Got nan instead.")
+            else:
+                out.opts.zd = 2  # the rows' own word for it (metrics/mcls_classify_run.mojo McEpi)
         if average_none:
             # lane doors-meta P2: average=None on an averaged label row: the per-label values (`avg_none`, door
             # :3852-3857; the first averaged row of the table, the macro one, is the row it matched)
@@ -802,7 +826,7 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec, reads_labels: Bool = False) r
         raise _unserved(m, "average")
     if multi.byte_length() > 0 and m != "roc_auc_score":
         raise _unserved(m, "multi_class")
-    if out.opts.k > 0 and m != "top_k_accuracy_score":
+    if out.opts.k > 0 and m != "top_k_accuracy_score" and m != "ndcg_score" and m != "dcg_score":
         raise _unserved(m, "k")
     if normalize >= 0 and m != "accuracy_score" and m != "zero_one_loss" and m != "log_loss" and (
             m != "top_k_accuracy_score"):

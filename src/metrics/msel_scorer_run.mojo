@@ -170,7 +170,7 @@ from metrics.mcls_classify_run import (
 from metrics.mcls_ranking_run import roc_auc_run, roc_auc_options_run
 from metrics.metrics_exp_curve_run import average_precision_run, top_k_options_run, AP_MACRO, AP_NONE, AP_SAMPLES
 from metrics.metrics_exp_rank_run import brier_options_run, hinge_run, d2_proba_run
-from metrics.metrics_exp_rank_run import rank_request_run, RK_COVERAGE, RK_LRAP, RK_RANKLOSS
+from metrics.metrics_exp_rank_run import rank_request_run, RK_COVERAGE, RK_DCG, RK_LRAP, RK_NDCG, RK_RANKLOSS
 # lane w1033: multilabel targets, the public functions' programs
 from metrics.mcls_multilabel_run import (
     ml_count_run, ml_proba_run, ml_rank_run, ml_set_value, ML_BRIER, ML_D2_BRIER, ML_D2_LOG, ML_LOG_LOSS, ML_MACRO, ML_MICRO,
@@ -186,7 +186,7 @@ from core.msel_scorer_words import (
     SCORER_NUMBER_WORDS, SCORER_NUMERIC_WORDS, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND, SCORER_REAL_WORDS,
     SCORER_WEIGHTS_EMPTY, _CL_AMI, _CL_PAIR, _CNT_CORRECT, _CNT_HAMMING, _F_ACCURACY, _F_AP, _F_BINARY, _F_BRIER,
     _F_CLR, _F_CLUSTER, _F_COUNT, _F_D2P, _F_HINGE, _F_KAPPA, _F_LABEL, _F_LOG_LOSS, _F_RANKS, _F_REG, _F_ROC, _F_TOP_K,
-    RANKS_COVERAGE, RANKS_PRECISION,
+    RANKS_COVERAGE, RANKS_NDCG, RANKS_PRECISION,
     _kernel_row, _multi_type, _nan64, msel_scorer_float_labels, msel_scorer_float_proba,
     msel_scorer_pos_words, msel_scorer_positive_kind,
 )
@@ -814,6 +814,7 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         # (lane w1033: the label-ranking metrics take a matrix of labels alone)
         if row.metric == RANKS_COVERAGE:
             raise Error("ValueError: Expected 2D array, got 1D array instead")
+        var graded = row.metric >= RANKS_NDCG
         var kinds: List[String] = ["binary", "multiclass", "continuous"]
         var kind = 0
         if classes > 0:
@@ -823,6 +824,8 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
             for i in range(count):  # driver-loop: over the side's rows (the targets' kind, a refusal's word)
                 numbers.append(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=truth)[unsafe_offset=i]))
             kind = _target_type(numbers)
+        if graded:
+            raise Error(_GRADED_FORMATS + kinds[kind] + " instead")
         raise Error("ValueError: " + kinds[kind] + " format is not supported")
     if row.samples:
         raise Error("ValueError: Samplewise metrics are not available outside of multilabel classification.")
@@ -1683,6 +1686,20 @@ def _multilabel_scores_value(route: MetricRoute, label_words: List[String], row:
         if not multilabel:
             raise Error("ValueError: " + type_true + " format is not supported")
         return _multilabel_rank_value(route, label_words, row, yt, scores, count, w, notices)
+    if row.family == _F_RANKS and row.metric >= RANKS_NDCG:
+        # lane w1073: the relevances are the targets' own numbers (scikit-learn's `_check_dcg_target_type` takes every form
+        # of several outputs)
+        if not yt.numeric:
+            raise Error(SCORER_NUMERIC_WORDS)
+        var grades = MetricKeptInputs()
+        yt.map_numbers(grades)
+        grades.beside(route)
+        var gain: Array[Float64, 1] = [0.0]
+        _ = rank_request_run(route.with_kept(grades), RK_NDCG if row.metric == RANKS_NDCG else RK_DCG, scores, yt.address, w,
+                             count, outs, 0, 0, Int(row.param) if row.param_given else 0, 2.0, List[Int](),
+                             Int(gain.unsafe_ptr()))
+        _ = len(grades.slots)  # read by the program above through the route
+        return gain[0]
     if row.family == _F_RANKS:
         if not multilabel:
             raise Error("ValueError: " + type_true + " format is not supported")
@@ -1844,6 +1861,9 @@ def _multi_output_value(route: MetricRoute, label_words: List[String], row: Msel
 comptime _MC_LIST = 0
 comptime _MC_BINARY = 1
 comptime _MC_MULTILABEL = 2
+#: ndcg_score's and dcg_score's refusal of one output (scikit-learn's `_check_dcg_target_type`), up to the targets' type
+comptime _GRADED_FORMATS = ("ValueError: Only ('multilabel-indicator', 'continuous-multioutput', 'multiclass-multioutput') "
+                            + "formats are supported. Got ")
 
 
 def _multi_classes(row: MselScorer, label_words: List[String], mut widths: List[Int]) raises -> Int:

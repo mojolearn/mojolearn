@@ -1,0 +1,10 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -13693,5 +13693,5 @@
+         opts.param_word = len(label_words)
+         label_words.append(String(opts.param))
+-    var row = msel_scorer_row(code, opts, 0)
++    var row = msel_scorer_row(code)  # SABOTAGE w1073-tuned-keywords-lost: the metric without its keywords
+     if w[TUN_POSITIVE] != 0.0:
+         positive = Int(slot[].more_fit[0 if w[TUN_POSITIVE] == 2.0 else 1]) if len(slot[].more_fit) > 1 else -2

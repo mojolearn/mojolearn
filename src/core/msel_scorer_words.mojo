@@ -64,6 +64,9 @@ comptime _F_RANKS = 15
 comptime RANKS_COVERAGE = 0
 comptime RANKS_PRECISION = 1
 comptime RANKS_LOSS = 2
+#: lane w1073: ndcg_score and dcg_score, whose targets may be any numbers (`param`: their k, when one is given)
+comptime RANKS_NDCG = 3
+comptime RANKS_DCG = 4
 #: `_F_CLUSTER` metrics.
 comptime _CL_NMI = 0
 comptime _CL_AMI = 1
@@ -544,6 +547,9 @@ def _table() -> List[MselScorer]:
     t.append(MselScorer("coverage_error", _F_RANKS, RANKS_COVERAGE, 0, 1.0, MEMBER_OP_PREDICT))
     t.append(MselScorer("label_ranking_average_precision_score", _F_RANKS, RANKS_PRECISION, 0, 1.0, MEMBER_OP_PREDICT))
     t.append(MselScorer("label_ranking_loss", _F_RANKS, RANKS_LOSS, 0, 1.0, MEMBER_OP_PREDICT))
+    # lane w1073 (appended likewise): the gains of a ranking, of several outputs' numbers
+    t.append(MselScorer("ndcg_score", _F_RANKS, RANKS_NDCG, 0, 1.0, MEMBER_OP_PREDICT))
+    t.append(MselScorer("dcg_score", _F_RANKS, RANKS_DCG, 0, 1.0, MEMBER_OP_PREDICT))
     return t^
 
 
@@ -565,9 +571,13 @@ def msel_scorer_row(code: Int, opts: MselScorerOptions, sel_base: Int) raises ->
         row.pos_word = opts.pos_word
         row.pos_float = opts.pos_float
     if opts.k > 0:
-        if row.family != _F_TOP_K:
+        if row.family == _F_RANKS and row.metric >= RANKS_NDCG:
+            row.param = Float64(opts.k)
+            row.param_given = True
+        elif row.family != _F_TOP_K:
             raise Error("RuntimeError: a given k on a search scorer other than top_k_accuracy")
-        row.metric = opts.k
+        else:
+            row.metric = opts.k
     if opts.beta >= 0.0:
         if (row.family != _F_LABEL and row.family != _F_BINARY) or row.metric != LBL_F1:
             raise Error("RuntimeError: a given beta on a search scorer other than an F row")

@@ -196,6 +196,9 @@ from metrics.mcls_common_run import brier_mark_of  # audit layer-ens: the words 
 # audit-p3-e0b: DEPENDS on lane/audit-p3-f8 being merged, which adds that file)
 from model_selection.msel_scorer_spec import msel_scorer_spec_of_handle, msel_scorer_spec_resolve
 from model_selection.msel_scorer_spec import MselScorerResolved  # lane doors-meta P2 / D9 (`_add_spec`)
+from std.builtin.sort import sort  # lane w1073 (`_labels_chosen`)
+from model_selection.msel_scorer_spec import msel_scorer_unserved
+from core.msel_scorer_words import MselScorer, msel_scorer_label_row, msel_scorer_takes_labels, _F_KAPPA, _F_ROC, _F_TOP_K
 from core.msel_scorer_words import msel_scorer_brier, msel_scorer_d2_proba  # lane doors-meta P2 (pos_label)
 from core.member_abi import MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM  # lane doors-meta P2 (a 'transform' response)
 from model_selection.msel_scorer_spec import msel_named_scorer, msel_scorer_spec_values  # lane lack-a3 (scorer_)
@@ -380,6 +383,7 @@ struct _Settings(Movable):
     var spec_pos: List[SchemaValue]
     var spec_avg_none: List[Bool]
     var spec_shown: List[String]
+    var spec_labels: List[SchemaValue]  # lane w1073: its `labels` (None: not given)
     # parity-main G17: a DICT of make_scorer specifications (scikit-learn's scoring={name: scorer}): each entry's
     # key, by name index (the result suffix and the refit name); empty: the names are the keys
     var keys: List[String]
@@ -416,6 +420,7 @@ struct _Settings(Movable):
         self.spec_pos = List[SchemaValue]()
         self.spec_avg_none = List[Bool]()
         self.spec_shown = List[String]()
+        self.spec_labels = List[SchemaValue]()
         self.keys = List[String]()
         self.many = False
         self.refit_false = False
@@ -446,7 +451,7 @@ def _scorer_names(e: SchemaEstimator, scoring: SchemaValue, mut settings: _Setti
         return
     if scoring.kind == SCHEMA_VALUE_ESTIMATOR:
         # a make_scorer specification (lane F8, core/msel_scorer_spec.mojo): its row and options, once per fit
-        _add_spec(settings, msel_scorer_spec_resolve(msel_scorer_spec_of_handle(Int(scoring.handles[0]))))
+        _add_spec(settings, msel_scorer_spec_resolve(msel_scorer_spec_of_handle(Int(scoring.handles[0])), True))
         return
     if scoring.kind == SCHEMA_VALUE_ESTIMATOR_LIST:
         # parity-main G17: A DICT OF make_scorer SPECIFICATIONS (origin/main python/mojolearn/model_selection.py:1785
@@ -456,7 +461,7 @@ def _scorer_names(e: SchemaEstimator, scoring: SchemaValue, mut settings: _Setti
             raise Error(msel_empty_scoring_words(True, String("{}")))
         settings.many = True
         for k in range(len(scoring.handles)):  # small-loop(the dict's scorers, once per fit)
-            _add_spec(settings, msel_scorer_spec_resolve(msel_scorer_spec_of_handle(Int(scoring.handles[k]))))
+            _add_spec(settings, msel_scorer_spec_resolve(msel_scorer_spec_of_handle(Int(scoring.handles[k])), True))
             if k < len(scoring.keys):
                 settings.keys.append(scoring.keys[k].copy())
             else:
@@ -476,7 +481,7 @@ def _scorer_names(e: SchemaEstimator, scoring: SchemaValue, mut settings: _Setti
             settings.keys.append(scoring.texts[key_at].copy() if key_at < len(scoring.texts) else String(k))
             if (Int(scoring.exact[2 * item_at]) & 255) == SCHEMA_VALUE_ESTIMATOR:
                 _add_spec(settings, msel_scorer_spec_resolve(msel_scorer_spec_of_handle(
-                    Int(scoring.exact[2 * item_at + 1]))))
+                    Int(scoring.exact[2 * item_at + 1])), True))
             else:
                 var name = scoring.texts[item_at].copy() if item_at < len(scoring.texts) else String("")
                 _scorer_known(name)
@@ -522,6 +527,7 @@ def _add_spec(mut settings: _Settings, var resolved: MselScorerResolved):
     settings.spec_pos.append(resolved.pos.copy())
     settings.spec_avg_none.append(resolved.avg_none)
     settings.spec_shown.append(resolved.shown.copy())
+    settings.spec_labels.append(resolved.labels.copy())
 
 
 def _scorer_known(name: String) raises:
@@ -1413,6 +1419,56 @@ def _label_values_of(labels: _Labels, mut sels: List[Int32], mut shared_from: In
     opts.lv_n = len(labels.values)
 
 
+def _labels_chosen(labels: _Labels, given: SchemaValue, row: MselScorer, classifier: Bool, several: Bool, name: String,
+                   mut sels: List[Int32], mut opts: MselScorerOptions) raises:
+    """A make_scorer's `labels` in a search (lane w1073; it was refused, though the rows score a chosen list), as a scorer
+    called on an estimator reads it (model_selection/msel_scorer_call.mojo `_selected`): among the fit's labels their class
+    codes, one that is no label one more code, which no row holds; of several outputs the columns an averaged label row
+    scores. In their order where the metric answers or checks it, else sorted, as the probability metrics read them. A metric
+    with no `labels`, and targets that are no labels, refuse the keyword. Once per scorer given one per fit."""
+    var form = msel_scorer_label_row(row)
+    if form == 1:
+        return  # (average='binary' reads none)
+    var items = List[SchemaValue]()
+    for i in range(len(given.texts)):  # small-loop(the caller's labels)
+        items.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, given.texts[i].copy()))
+    if given.kind == SCHEMA_VALUE_TEXT and len(items) == 0:
+        items.append(given.copy())
+    for i in range(len(given.exact)):  # small-loop(the caller's labels)
+        items.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, given.exact[i], String("")))
+    for i in range(len(given.numbers) if len(items) == 0 else 0):  # small-loop(the caller's labels)
+        items.append(SchemaValue(SCHEMA_VALUE_FLOAT, given.numbers[i], String("")))
+    var takes = classifier and (form == 2 or (not several and (row.family == _F_KAPPA or msel_scorer_takes_labels(row))))
+    if not takes or len(items) == 0:
+        raise msel_scorer_unserved(name, "labels")
+    opts.sel_from = len(sels)
+    opts.sel_n = len(items)
+    if several:
+        for i in range(len(items)):  # small-loop(the caller's labels: columns)
+            if items[i].kind == SCHEMA_VALUE_TEXT:
+                raise Error("TypeError: labels must use the same type as the targets")
+            sels.append(Int32(Int(items[i].number)))
+        return
+    var codes = List[Int32](capacity=len(items))
+    var absent = 0
+    for i in range(len(items)):  # small-loop(the caller's labels)
+        if (items[i].kind == SCHEMA_VALUE_TEXT) != (labels.kind == 2):
+            raise Error("TypeError: labels must use the same type as the targets")
+        var code = _pos_code(labels, items[i])
+        if code < 0:
+            code = labels.count + absent
+            absent += 1
+        codes.append(Int32(code))
+    var scores = msel_scorer_float_proba(row)
+    if scores and absent > 0:
+        raise Error("ValueError: The number of classes in labels is different from that in y_prob. Classes found in labels: "
+                    + String(len(items)))
+    if scores and row.family != _F_ROC and row.family != _F_TOP_K:
+        sort(codes)
+    for i in range(len(codes)):  # small-loop(the caller's labels)
+        sels.append(codes[i])
+
+
 def _multi_target_type(fit: MetaAdmitFit) -> String:
     """scikit-learn 1.9's `type_of_target` of a multi-output classifier's labels (lane w22-meta): 'multilabel-indicator'
     when every output's labels are numbers within {0, 1}, else 'multiclass-multioutput' (TEXT labels included). Once
@@ -1591,6 +1647,8 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
                     out.extra.append(settings.keys[j].copy() if j < len(settings.keys) else name.copy())
                 else:
                     out.extra.append(settings.spec_shown[j].copy())
+            if settings.spec_labels[j].kind != SCHEMA_VALUE_NONE:
+                _labels_chosen(labels, settings.spec_labels[j], row, classifier, multi_y, name, out.sels, opts)
         var pos_given = settings.spec_pos_given[j] if spec_at else False
         var positive = -1
         if not classifier and msel_scorer_cluster(row):

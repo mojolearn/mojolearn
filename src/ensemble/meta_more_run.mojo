@@ -81,7 +81,10 @@ comptime TUN_CV = 4
 comptime TUN_REFIT = 5
 comptime TUN_STORE = 6             # store_cv_results
 comptime TUN_SEED = 7              # random_state's seed word (the one shuffled split of a float cv)
-comptime TUN_POSITIVE = 8          # 1.0: the scorer reads pos_label=1 (its class code from the fit-time admission)
+comptime TUN_POSITIVE = 8          # 1.0: the scorer reads pos_label=1; 2.0: one make_scorer gave (the class code of either
+#                                    from the fit-time admission)
+#: after the head and the given thresholds: the scorer's word group (core/msel_scorer_words.mojo `msel_scorer_group_words`,
+#: a make_scorer's sign and keywords; lane w1073)
 comptime TUN_GIVEN = 9
 comptime TUN_HEAD = 10
 comptime MORE_RESPONSE_PROBA = 0
@@ -109,7 +112,7 @@ def more_words_ok(kind_ovo: Bool, kind_ecoc: Bool, kind_chain: Bool, kind_self: 
     if kind_fixed:
         return n == FIX_WORDS
     if kind_tuned:
-        return n >= TUN_HEAD and n == TUN_HEAD + Int(words[TUN_GIVEN])
+        return n >= TUN_HEAD and n == TUN_HEAD + Int(words[TUN_GIVEN]) + SCORER_GROUP_WORDS
     return n == 0  # FrozenEstimator
 
 
