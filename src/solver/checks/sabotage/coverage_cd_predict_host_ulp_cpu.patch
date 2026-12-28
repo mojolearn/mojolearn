@@ -14,9 +14,9 @@ index ae98094dbc..21d90ba97a 100644
 @@ -49,6 +51,8 @@
          if intercept != Float32(0.0):
              v = ftz(v + intercept)
-         op[i] = v
+         op[unsafe_offset=i] = v
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (sab-arms-67): the first prediction one ulp off (low bit flipped), the host bindings only
-+        op[0] = bitcast[DType.float32](bitcast[DType.uint32](op[0]) ^ UInt32(1))
++        op[unsafe_offset=0] = bitcast[DType.float32](bitcast[DType.uint32](op[unsafe_offset=0]) ^ UInt32(1))
  
  
  def cd_fit_host_into(

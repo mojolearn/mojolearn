@@ -23,26 +23,26 @@ def solver_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         var r = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)
-        if a[0] < 0:
+        if a[unsafe_offset=0] < 0:
             # THE FOLD X WORD (core/fold_x_device.mojo) names a device slot; the
             # host column reads host X only (core/cd_member.mojo sends it on GPU routes).
             raise Error("solver ops: the host column reads no device fold X word")
-        if operation == SV_OP_CD_FIT and (a[1] < 0 or a[4] < 0):
+        if operation == SV_OP_CD_FIT and (a[unsafe_offset=1] < 0 or a[unsafe_offset=4] < 0):
             # THE PER-INPUT PINS (lane vdf-scope-pins): a fold y / weights word
             # names a device slot too; the host column reads host words only.
             raise Error("solver ops: the host column reads no device fold y or sample_weight word")
         if operation == SV_OP_CD_FIT:
-            var has_sw = p[5] != 0
-            if has_sw and a[4] == 0:
+            var has_sw = p[unsafe_offset=5] != 0
+            if has_sw and a[unsafe_offset=4] == 0:
                 raise Error("cd_fit: has_sample_weight needs the weight address as params[10]")
-            var cp = f32_ptr(a[2])
-            var ip = f32_ptr(a[3])
-            r[] = cd_fit_host_into(a[0], a[1], a[4] if has_sw else 0, cp, ip, p[0], p[1], p[2] != 0, p[3],
-                                   Float32(f[0]), Float32(f[1]), Float32(f[2]), p[4] != 0, has_sw, p[6] != 0,
-                                   p[7] != 0, p[8], p[9] != 0, p[10], a[5])
+            var cp = f32_ptr(a[unsafe_offset=2])
+            var ip = f32_ptr(a[unsafe_offset=3])
+            r[] = cd_fit_host_into(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=4] if has_sw else 0, cp, ip, p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2] != 0, p[unsafe_offset=3],
+                                   Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=2]), p[unsafe_offset=4] != 0, has_sw, p[unsafe_offset=6] != 0,
+                                   p[unsafe_offset=7] != 0, p[unsafe_offset=8], p[unsafe_offset=9] != 0, p[unsafe_offset=10], a[unsafe_offset=5])
         else:
-            var op = f32_ptr(a[2])
-            cd_predict_host_into(a[0], a[1], op, p[0], p[1], Float32(f[0]))
+            var op = f32_ptr(a[unsafe_offset=2])
+            cd_predict_host_into(a[unsafe_offset=0], a[unsafe_offset=1], op, p[unsafe_offset=0], p[unsafe_offset=1], Float32(f[unsafe_offset=0]))
             r[] = 0
         return 0
     except problem:

@@ -91,11 +91,11 @@ def _solver_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
         var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         var r = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)
         if operation == SV_OP_CD_FIT:
-            r[] = sv_cd_fit_device_run(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2] != 0, p[3],
-                                       Float32(f[0]), Float32(f[1]), Float32(f[2]), p[4] != 0, p[5] != 0, p[6] != 0,
-                                       p[7] != 0, p[8], p[9] != 0, p[10], a[5])
+            r[] = sv_cd_fit_device_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2] != 0, p[unsafe_offset=3],
+                                       Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=2]), p[unsafe_offset=4] != 0, p[unsafe_offset=5] != 0, p[unsafe_offset=6] != 0,
+                                       p[unsafe_offset=7] != 0, p[unsafe_offset=8], p[unsafe_offset=9] != 0, p[unsafe_offset=10], a[unsafe_offset=5])
         else:
-            sv_cd_predict_device_run(a[0], a[1], a[2], p[0], p[1], Float32(f[0]))
+            sv_cd_predict_device_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], p[unsafe_offset=0], p[unsafe_offset=1], Float32(f[unsafe_offset=0]))
             r[] = 0
         return 0
     except problem:

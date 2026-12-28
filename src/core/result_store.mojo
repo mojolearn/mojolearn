@@ -52,7 +52,8 @@ and the store's lock is released before that call (no spin lock is held across d
 Cost: mint and release are one locked free-list operation and one allocation / free each; `result_at` is one
 named-slot fetch and three compares. Serial by nature (one result per call); the copy out is parallel inside.
 """
-from std.memory import alloc, bitcast, unsafe_memcpy
+from std.memory.alloc import unsafe_alloc
+from std.memory import bitcast, unsafe_memcpy
 from std.atomic import Atomic  # lane interchange: the result's holders word (`result_hold` / `result_drop`)
 from std.sys.info import size_of
 # (the dtype words from their leaf, core/member_dtypes.mojo, 2026-12-14: the same names core/member_abi.mojo re-exports;
@@ -107,7 +108,7 @@ comptime ResultDeviceFree = def(Int) thin abi("C") -> NoneType
 
 def _device_free_of(code: Int) -> ResultDeviceFree:
     var word = code
-    var callback = UnsafePointer(to=word).bitcast[ResultDeviceFree]()[]
+    var callback = Pointer(to=word).unsafe_bitcast[ResultDeviceFree]()[]
     _ = word
     return callback
 
@@ -146,7 +147,7 @@ def result_notice_at(handle: Int, index: Int, mut category: Int, mut text: Strin
     var span = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=Int(texts.data.unsafe_ptr()) + start),
                     length=stop - start)
     text = String(from_utf8=span)
-    category = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(categories.data.unsafe_ptr()))[index])
+    category = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(categories.data.unsafe_ptr()))[unsafe_offset=index])
     return True
 
 
@@ -226,7 +227,7 @@ struct FunctionResult(Movable):
                 elif (self.arrays[i].name == RESULT_FORM_FIELD and len(self.arrays[i].data) >= 8
                       and self.arrays[i].dtype == MEMBER_I64):
                     form = Int(MutPointer[Int64, MutUntrackedOrigin](
-                        unsafe_from_address=Int(self.arrays[i].data.unsafe_ptr()))[0])
+                        unsafe_from_address=Int(self.arrays[i].data.unsafe_ptr()))[unsafe_offset=0])
                 continue
             if self.arrays[i].name == RESULT_NOTICES or self.arrays[i].name == RESULT_NOTICE_CATEGORIES:
                 continue
@@ -318,7 +319,7 @@ def result_mint(function: Int, var arrays: List[ResultArray], single_form: Int =
     published already (core/function_call.mojo before its digest outputs, a core-held member output) carries the
     `published` mark and is not read twice."""
     result_fields_publish(arrays)
-    var kept = alloc[FunctionResult](1)
+    var kept = unsafe_alloc[FunctionResult](1)
     kept.unsafe_write(FunctionResult(function, arrays^, single_form))
     var store = _STORE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
@@ -347,7 +348,7 @@ def result_mint(function: Int, var arrays: List[ResultArray], single_form: Int =
         return _RESULT_TAG + entry[].generation * _INDEX_SPAN + index + 1
     except error:
         kept.unsafe_deinit_pointee()
-        kept.free()
+        kept.unsafe_free()
         raise error
     finally:
         shared_slot_unlock(lock)
@@ -363,7 +364,7 @@ def result_at(handle: Int) raises -> FunctionResultPtr:
     if index < 0 or index >= _CHUNKS * _CHUNK:
         raise _refused(handle)
     var store = _STORE.get_or_create_ptr()
-    var base = store[].addresses.unsafe_ptr()[index // _CHUNK]
+    var base = store[].addresses.unsafe_ptr()[unsafe_offset=index // _CHUNK]
     if base == 0:
         raise _refused(handle)
     var entry = _EntryPtr(unsafe_from_address=base + (index % _CHUNK) * size_of[ResultEntry]())
@@ -403,7 +404,7 @@ def result_release_states(handle: Int) -> List[Int]:
         var store = _STORE.get_or_create_ptr()
         var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
         shared_slot_lock(lock)
-        var base = store[].addresses.unsafe_ptr()[index // _CHUNK]
+        var base = store[].addresses.unsafe_ptr()[unsafe_offset=index // _CHUNK]
         if base != 0:
             var entry = _EntryPtr(unsafe_from_address=base + (index % _CHUNK) * size_of[ResultEntry]())
             if entry[].live and entry[].generation == generation:
@@ -441,7 +442,7 @@ def result_hold(handle: Int) raises -> Int:
     var store = _STORE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
     shared_slot_lock(lock)
-    var base = store[].addresses.unsafe_ptr()[index // _CHUNK]
+    var base = store[].addresses.unsafe_ptr()[unsafe_offset=index // _CHUNK]
     if base != 0:
         var entry = _EntryPtr(unsafe_from_address=base + (index % _CHUNK) * size_of[ResultEntry]())
         if entry[].live and entry[].generation == generation and entry[].address != 0:
@@ -482,7 +483,7 @@ def result_drop(address: Int):
             if owner != 0 and code != 0:
                 _device_free_of(code)(owner)
     kept.unsafe_deinit_pointee()
-    kept.free()
+    kept.unsafe_free()
 
 
 def result_hold_device(handle: Int, var name: String, entry: EntryRef, free_op: Int, device: Int) raises:
@@ -581,8 +582,8 @@ def column_major_nd_copy(src: Int, src_dtype: Int, src_item: Int, extents: List[
             var rest = q
             var source = 0
             for a in range(rank):  # small-loop(the field's axes: at most 8)
-                source += (rest % e[a]) * s[a]
-                rest //= e[a]
+                source += (rest % e[unsafe_offset=a]) * s[unsafe_offset=a]
+                rest //= e[unsafe_offset=a]
             unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=out + q * step),
                           src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src + source * src_item),
                           count=step)
@@ -625,11 +626,11 @@ def result_copy_planes(field: ResultArray, desc: Int) raises:
     if desc == 0:
         raise Error("ValueError: mojolearn core C API: the two-plane dst descriptor is NULL")
     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
-    var real = Int(w[0])
-    var part_dtype = Int(w[1])
-    var rank = Int(w[2])
-    var imag = Int(w[5])
-    if (Int(w[4]) & RESULT_STRIDED_IMAG_PLANE) == 0 or (part_dtype != MEMBER_C64 and part_dtype != MEMBER_C128):
+    var real = Int(w[unsafe_offset=0])
+    var part_dtype = Int(w[unsafe_offset=1])
+    var rank = Int(w[unsafe_offset=2])
+    var imag = Int(w[unsafe_offset=5])
+    if (Int(w[unsafe_offset=4]) & RESULT_STRIDED_IMAG_PLANE) == 0 or (part_dtype != MEMBER_C64 and part_dtype != MEMBER_C128):
         raise Error("TypeError: mojolearn core C API: result field '" + field.name + "': a strided dst is a complex "
             + "array given as two planes (dtype C64 / C128 with MOJOLEARN_STRIDED_IMAG_PLANE)")
     if rank != field.rank:
@@ -637,9 +638,9 @@ def result_copy_planes(field: ResultArray, desc: Int) raises:
             + ", the dst descriptor " + String(rank))
     var count = field.count()
     for a in range(rank):  # small-loop(the field's axes: at most 8)
-        if Int(w[6 + a]) != field.extent(a):
+        if Int(w[unsafe_offset=6 + a]) != field.extent(a):
             raise Error("ValueError: mojolearn core C API: result field '" + field.name + "' has extent "
-                + String(field.extent(a)) + " on axis " + String(a) + ", the dst descriptor " + String(Int(w[6 + a])))
+                + String(field.extent(a)) + " on axis " + String(a) + ", the dst descriptor " + String(Int(w[unsafe_offset=6 + a])))
     if count == 0:
         return
     if real == 0 or imag == 0:
@@ -660,20 +661,20 @@ def result_copy_planes(field: ResultArray, desc: Int) raises:
             var off = 0
             var axis = rank - 1
             while axis >= 0:  # small-loop(the field's axes, last fastest: at most eight)
-                var extent = Int(words[6 + axis])
-                off += (rest % extent) * Int(words[14 + axis])
+                var extent = Int(words[unsafe_offset=6 + axis])
+                off += (rest % extent) * Int(words[unsafe_offset=14 + axis])
                 rest //= extent
                 axis -= 1
             var re: Float64
             var im: Float64
             if in_f32:
                 var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src + q * 8)
-                re = Float64(p[0])
-                im = Float64(p[1])
+                re = Float64(p[unsafe_offset=0])
+                im = Float64(p[unsafe_offset=1])
             else:
                 var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src + q * 16)
-                re = p[0]
-                im = p[1]
+                re = p[unsafe_offset=0]
+                im = p[unsafe_offset=1]
             if out_f32:
                 MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=real + off)[] = Float32(re)
                 MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=imag + off)[] = Float32(im)
@@ -696,18 +697,18 @@ def result_copy_times(field: ResultArray, desc: Int, per: Int64) raises:
     given in that unit reads back as given; NaT is NaN. The caller (capi/result_c.mojo) checked the dtype and read the
     unit. One pass across the host's cores by element chunks."""
     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
-    var data = Int(w[0])
-    var rank = Int(w[2])
+    var data = Int(w[unsafe_offset=0])
+    var rank = Int(w[unsafe_offset=2])
     if rank != field.rank:
         raise Error("ValueError: mojolearn core C API: result field '" + field.name + "' has rank " + String(field.rank)
             + ", the dst descriptor " + String(rank))
     for a in range(rank):  # small-loop(the field's axes: at most 8)
-        if Int(w[6 + a]) != field.extent(a):
+        if Int(w[unsafe_offset=6 + a]) != field.extent(a):
             raise Error("ValueError: mojolearn core C API: result field '" + field.name + "' has extent "
-                + String(field.extent(a)) + " on axis " + String(a) + ", the dst descriptor " + String(Int(w[6 + a])))
+                + String(field.extent(a)) + " on axis " + String(a) + ", the dst descriptor " + String(Int(w[unsafe_offset=6 + a])))
         # THE BOUND of the writes below: element q lies at data + the sum of its index x stride per axis, each axis's
         # reach held here once (as many elements as the field stores; the descriptor states the memory they go to)
-        var stride = Int(w[14 + a])
+        var stride = Int(w[unsafe_offset=14 + a])
         _ = checked_mul(field.extent(a), stride if stride >= 0 else -stride, "a date-time dst's offsets")
     var count = field.count()
     if count == 0:
@@ -724,11 +725,11 @@ def result_copy_times(field: ResultArray, desc: Int, per: Int64) raises:
             var off = 0
             var axis = rank - 1
             while axis >= 0:  # small-loop(the field's axes, last fastest: at most eight)
-                var extent = Int(w[6 + axis])
-                off += (rest % extent) * Int(w[14 + axis])
+                var extent = Int(w[unsafe_offset=6 + axis])
+                off += (rest % extent) * Int(w[unsafe_offset=14 + axis])
                 rest //= extent
                 axis -= 1
-            var t = ns[q]
+            var t = ns[unsafe_offset=q]
             var ticks = Float64(t // per) + Float64(t % per) / Float64(per)  # (floored: the remainder is never negative)
             if t == Int64(-9223372036854775807) - Int64(1):  # NaT
                 ticks = bitcast[DType.float64](UInt64(0x7FF8000000000000))

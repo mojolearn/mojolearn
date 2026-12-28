@@ -49,7 +49,7 @@ def cd_predict_host_into(
         var v = pred[i]
         if intercept != Float32(0.0):
             v = ftz(v + intercept)
-        op[i] = v
+        op[unsafe_offset=i] = v
 
 
 def cd_fit_host_into(
@@ -152,14 +152,14 @@ def cd_fit_host_into(
     if len(out.coef) != n_cols:
         raise Error("cd_fit: the host oracle returned coef of an unexpected length; nothing written")
     for j in range(n_cols):
-        cp[j] = out.coef[j]
-    ip[0] = out.intercept
+        cp[unsafe_offset=j] = out.coef[j]
+    ip[unsafe_offset=0] = out.intercept
     # lane w689 (found while plumbing the seed): the second info word, dual_gap_, the device column writes
     # (solver/estimator.mojo `cd_fit_host`: the last gap over the rows) and the host column left unwritten, so a CPU
     # fit's dual_gap_ read the caller's zero fill; the same expression as the device's. Audit w689a: written after
     # the length check with the other outputs (the refusal says "nothing written")
-    ip[1] = Float32(out.gap / Float64(n_rows))
+    ip[unsafe_offset=1] = Float32(out.gap / Float64(n_rows))
     if precompute == CD_PRECOMPUTE_GIVEN:
-        ip[2] = Float32(1.0) if out.put_aside else Float32(0.0)
+        ip[unsafe_offset=2] = Float32(1.0) if out.put_aside else Float32(0.0)
     n_iter = out.n_iter
     return n_iter

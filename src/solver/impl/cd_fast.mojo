@@ -72,9 +72,9 @@ def _cd_gg_cell(
     (i * p + c); column p is y."""
     if c < p:
         if rowmajor:
-            return x[i * p + c]
-        return x[c * n + i]
-    return y[i]
+            return x[unsafe_offset=i * p + c]
+        return x[unsafe_offset=c * n + i]
+    return y[unsafe_offset=i]
 
 
 def cd_grid_sums_kernel(
@@ -101,7 +101,7 @@ def cd_grid_sums_kernel(
         var acc = Float32(0)
         for r in range(cnt):
             acc += _cd_gg_cell(x, y, n, p, lo + r, c, rowmajor)
-        part_s[ch * m + c] = acc
+        part_s[unsafe_offset=ch * m + c] = acc
         c += CD_GG_TPB
 
 
@@ -118,8 +118,8 @@ def cd_grid_means_kernel(
     if c < m:
         var s = Float32(0)
         for ch in range(Int(nch_in)):
-            s += part_s[ch * m + c]
-        mu[c] = s / Float32(Int(n_in))
+            s += part_s[unsafe_offset=ch * m + c]
+        mu[unsafe_offset=c] = s / Float32(Int(n_in))
 
 
 def cd_grid_gram_kernel(
@@ -177,21 +177,21 @@ def cd_grid_gram_kernel(
                 var ja = j0 + cc
                 var kb = k0 + cc
                 if ja < m:
-                    va = _cd_gg_cell(x, y, n, p, i, ja, rowmajor) - mu[ja]
+                    va = _cd_gg_cell(x, y, n, p, i, ja, rowmajor) - mu[unsafe_offset=ja]
                 if kb < m:
-                    vb = _cd_gg_cell(x, y, n, p, i, kb, rowmajor) - mu[kb]
-            sa[rr * CD_GG_TS + cc] = va
-            sb[rr * CD_GG_TS + cc] = vb
+                    vb = _cd_gg_cell(x, y, n, p, i, kb, rowmajor) - mu[unsafe_offset=kb]
+            sa[unsafe_offset=rr * CD_GG_TS + cc] = va
+            sb[unsafe_offset=rr * CD_GG_TS + cc] = vb
         barrier()
         comptime for rr in range(CD_GG_RB):
-            var a = sa[rr * CD_GG_TS + r]
-            var bv = (sb + rr * CD_GG_TS + c0).load[width=4]()
+            var a = sa[unsafe_offset=rr * CD_GG_TS + r]
+            var bv = (sb.unsafe_offset(rr * CD_GG_TS).unsafe_offset(c0)).unsafe_load[width=4]()
             acc += a * bv
         barrier()
         rb += CD_GG_RB
     var o = b * (CD_GG_TS * CD_GG_TS) + r * CD_GG_TS + c0
     comptime for e in range(4):
-        part[o + e] = acc[e]
+        part[unsafe_offset=o + e] = acc[e]
 
 
 def cd_grid_gram_red_kernel(
@@ -217,9 +217,9 @@ def cd_grid_gram_red_kernel(
         if j < m and k < m:
             var s = Float32(0)
             for ch in range(Int(nch_in)):
-                s += part[(ch * npairs + pr) * TT + cell]
-            gram[j * m + k] = s
-            gram[k * m + j] = s
+                s += part[unsafe_offset=(ch * npairs + pr) * TT + cell]
+            gram[unsafe_offset=j * m + k] = s
+            gram[unsafe_offset=k * m + j] = s
 
 
 def cd_fast_grid_fit(

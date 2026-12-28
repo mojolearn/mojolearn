@@ -989,7 +989,7 @@ def cd_random_step_sweep(
             )
             if ci >= 0:
                 ctx.enqueue_function[identical_gemm_leaf_kernel](
-                    ws_a.unsafe_ptr(), x.unsafe_ptr() + ci * n_rows,
+                    ws_a.unsafe_ptr(), x.unsafe_ptr().unsafe_offset(ci * n_rows),
                     residual.unsafe_ptr(),
                     Int32(1), Int32(1), Int32(n_rows), Int32(leaf), Int32(leaves),
                     Int32(n_rows), Int32(1), Int32(1), Int32(n_rows), Int32(leaves),
@@ -1947,7 +1947,7 @@ def cd_fit_traced(
                     vout = t
                 if ci >= 0 and not fused:
                     ctx.enqueue_function[identical_gemm_leaf_kernel](
-                        ws_rows.unsafe_ptr(), x.unsafe_ptr() + ci * n_rows,
+                        ws_rows.unsafe_ptr(), x.unsafe_ptr().unsafe_offset(ci * n_rows),
                         residual.unsafe_ptr(),
                         Int32(1), Int32(1), Int32(n_rows), Int32(part[0]), Int32(part[1]),
                         Int32(n_rows), Int32(1), Int32(1), Int32(n_rows), Int32(part[1]),
@@ -2017,7 +2017,7 @@ def cd_fit_traced(
                 block_dim=(AXPY_TPB, 1, 1),
             )
             ctx.enqueue_function[identical_gemm_leaf_kernel](
-                ws_rows.unsafe_ptr(), x.unsafe_ptr() + ci * n_rows,
+                ws_rows.unsafe_ptr(), x.unsafe_ptr().unsafe_offset(ci * n_rows),
                 residual.unsafe_ptr(),
                 Int32(1), Int32(1), Int32(n_rows), Int32(part[0]), Int32(part[1]),
                 Int32(n_rows), Int32(1), Int32(1), Int32(n_rows), Int32(part[1]),

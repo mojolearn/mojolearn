@@ -3,7 +3,7 @@ diff --git a/core/result_store.mojo b/core/result_store.mojo
 +++ b/core/result_store.mojo
 @@ -356,7 +356,7 @@
                      form = Int(MutPointer[Int64, MutUntrackedOrigin](
-                         unsafe_from_address=Int(self.arrays[i].data.unsafe_ptr()))[0])
+                         unsafe_from_address=Int(self.arrays[i].data.unsafe_ptr()))[unsafe_offset=0])
                  continue
 -            if self.arrays[i].name == RESULT_NOTICES or self.arrays[i].name == RESULT_NOTICE_CATEGORIES:
 +            if False:  # SABOTAGE faults-adapters-thin-public (lane adapters-thin, 2026-12-09): the notice fields are public (both columns)

@@ -64,7 +64,7 @@ def mg_means_kernel(x: FP, y: FP, n: Int32, d: Int32, t_n: Int32, fi: Int32, fw:
     while r0 < nn:
         barrier()
         comptime for v in range(MG_LM):
-            xs[v * MG_NT + tid] = reg[v]
+            xs[unsafe_offset=v * MG_NT + tid] = reg[v]
         barrier()
         var r1 = r0 + MG_TR
         if r1 < nn:
@@ -73,19 +73,19 @@ def mg_means_kernel(x: FP, y: FP, n: Int32, d: Int32, t_n: Int32, fi: Int32, fw:
                 reg[v] = _augv(x, y, nn, dd, tn, r1 + u // MG_TC, c0 + u % MG_TC)
         if live:
             var cnt = Int32(min(MG_TR, nn - r0))
-            var px = xs + tid
+            var px = xs.unsafe_offset(tid)
             var r = Int32(0)
             while r + MG_RU <= cnt:
                 var bv = SIMD[DType.float32, MG_RU]()
                 comptime for u in range(MG_RU):
-                    bv[u] = px[u * MG_TC]
+                    bv[u] = px[unsafe_offset=u * MG_TC]
                 comptime for u in range(MG_RU):
                     acc = _acc_fa(acc, bv[u])
-                px += MG_RU * MG_TC
+                px = px.unsafe_offset(MG_RU * MG_TC)
                 r += MG_RU
             while r < cnt:
-                acc = _acc_fa(acc, px[0])
-                px += MG_TC
+                acc = _acc_fa(acc, px[unsafe_offset=0])
+                px = px.unsafe_offset(MG_TC)
                 r += 1
         r0 = r1
     if live:
@@ -128,7 +128,7 @@ def mg_cross_kernel(x: FP, y: FP, n: Int32, d: Int32, t_n: Int32, fw: FP, xm: In
     while r0 < nn:
         barrier()
         comptime for v in range(MG_LG):
-            xs[v * MG_NT + tid] = reg[v]
+            xs[unsafe_offset=v * MG_NT + tid] = reg[v]
         barrier()
         var r1 = r0 + MG_TR
         if r1 < nn:
@@ -138,24 +138,24 @@ def mg_cross_kernel(x: FP, y: FP, n: Int32, d: Int32, t_n: Int32, fw: FP, xm: In
                 reg[v] = _augv(x, y, nn, dd, tn, r1 + u // (2 * MG_TC), cj + cc if cc < MG_TC else ck + cc - MG_TC)
         if live:
             var cnt = Int32(min(MG_TR, nn - r0))
-            var pj = xs + a
-            var pk = xs + b
+            var pj = xs.unsafe_offset(a)
+            var pk = xs.unsafe_offset(b)
             var r = Int32(0)
             while r + MG_RU <= cnt:
                 var bj = SIMD[DType.float32, MG_RU]()
                 var bk = SIMD[DType.float32, MG_RU]()
                 comptime for u in range(MG_RU):
-                    bj[u] = pj[u * 2 * MG_TC]
-                    bk[u] = pk[u * 2 * MG_TC]
+                    bj[u] = pj[unsafe_offset=u * 2 * MG_TC]
+                    bk[u] = pk[unsafe_offset=u * 2 * MG_TC]
                 comptime for u in range(MG_RU):
                     acc = _acc_fmad(fs(bj[u], mj), fs(bk[u], mk), acc)
-                pj += MG_RU * 2 * MG_TC
-                pk += MG_RU * 2 * MG_TC
+                pj = pj.unsafe_offset(MG_RU * 2 * MG_TC)
+                pk = pk.unsafe_offset(MG_RU * 2 * MG_TC)
                 r += MG_RU
             while r < cnt:
-                acc = _acc_fmad(fs(pj[0], mj), fs(pk[0], mk), acc)
-                pj += 2 * MG_TC
-                pk += 2 * MG_TC
+                acc = _acc_fmad(fs(pj[unsafe_offset=0], mj), fs(pk[unsafe_offset=0], mk), acc)
+                pj = pj.unsafe_offset(2 * MG_TC)
+                pk = pk.unsafe_offset(2 * MG_TC)
                 r += 1
         r0 = r1
     if live:

@@ -480,7 +480,7 @@ def cd_oracle_fit[RANDOM: Bool = False](
         # written here on its own); a cold fit never enters
         var sp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=start_address)
         for j in range(d):
-            coef[j] = sp[j]
+            coef[j] = sp[unsafe_offset=j]
         var xw = gemm_host_rows(x, coef, OP_TN, n, 1, d)
         for i in range(n):
             residual[i] = ftz(identical_mul_add(Float32(-1.0), ftz(xw[i]), ftz(residual[i])))
