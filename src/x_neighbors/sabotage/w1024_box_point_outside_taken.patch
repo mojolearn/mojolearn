@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/kdtree_lent.mojo b/x_neighbors/kdtree_lent.mojo
+--- a/x_neighbors/kdtree_lent.mojo
++++ b/x_neighbors/kdtree_lent.mojo
+@@ -163,7 +163,7 @@
+
+ def kd_box_refuse(above: Bool, below: Bool) raises:
+     """A tree's points outside the periodic box, in SciPy's words and order."""
+-    if above:
++    if above and below:  # SABOTAGE (w1024-box-point-outside-taken): a point beyond the box alone is taken
+         raise Error("ValueError: Some input data are greater than the size of the periodic box.")
+     if below:
+         raise Error("ValueError: Negative input data are outside of the periodic box.")

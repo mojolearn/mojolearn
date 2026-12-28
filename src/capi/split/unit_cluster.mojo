@@ -69,6 +69,10 @@ from std.memory import bitcast
 from core.seam_ids_u3 import SEAM_NEIGHBOR_TREE
 from cluster.neighbor_search import neighbor_state_drop, neighbor_state_tree
 from cluster.tree_state import StateTree
+# lane w1024: scipy.spatial's tree functions over an array lent on the device (seam 620, cluster/seam_tree_asked.mojo)
+from core.seam_ids_u3 import SEAM_TREE_ASKED
+from cluster.clext_trees import tree_asked
+from cluster.tree_ask import TreeAsk
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from core.split_unit import SPLIT_OP_SEAM
@@ -109,6 +113,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
             bitcast[DType.float64](Int64(split_int(pp, np, 6))), split_int(aa, na, 2), split_int(pp, np, 7),
             split_int(pp, np, 8), bitcast[DType.float64](Int64(split_int(pp, np, 9))), split_int(pp, np, 10) != 0,
             split_int(aa, na, 3), split_int(aa, na, 4))
+        return
+    if seam == SEAM_TREE_ASKED:  # lane w1024: once per tree function's call that was lent an array on the device
+        tree_asked(MutPointer[TreeAsk, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[])
         return
     # audit untangle2-map G (THE COLUMN GUARD of capi/split/unit_nbr.mojo `_entry_code`): the resident fit launches
     # device kernels, so it is referenced only in a GPU build, as its caller seqmc/hmm_device.mojo is reached only there
