@@ -60,6 +60,7 @@ from core.member_schema_types import (
 )
 from core.member_schema_text import schema_repr_text, schema_float_repr
 from core.numpy_array_repr import numpy_int_array_repr, numpy_float_array_repr, numpy_text_array_repr
+from core.numpy_array_repr import numpy_float_array_str, numpy_int_array_str, numpy_shown, numpy_str_layout
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
@@ -331,9 +332,31 @@ def _equal(a: MemberLabels, i: Int, b: MemberLabels, j: Int) raises -> Bool:
     return _F64P(unsafe_from_address=a.address())[unsafe_offset=i] == _F64P(unsafe_from_address=b.address())[unsafe_offset=j]
 
 
+def _classes_str(labels: MemberLabels) raises -> String:
+    """NumPy's str of the classes ("[0 1 2]", "[0. 1.]", "['a' 'b']"), as an f-string of scikit-learn's prints
+    `classes_`. Refusal texts only."""
+    var n = labels.count()
+    if labels.is_text():
+        var at = numpy_shown(n)
+        var words = List[String](capacity=len(at))
+        for i in range(len(at)):  # small-loop(the shown classes, once per refusal)
+            words.append(_repr(labels, at[i]))
+        return numpy_str_layout(words, n)
+    if labels.dtype == MEMBER_I64:
+        var ints = List[Int64](capacity=n)
+        for c in range(n):  # small-loop(the classes, once per refusal)
+            ints.append(Int64(labels.words[c]))
+        return numpy_int_array_str(ints)
+    var floats = List[Float64](capacity=n)
+    for c in range(n):  # small-loop(the classes, once per refusal)
+        floats.append(_number_at(labels, c))
+    return numpy_float_array_str(floats, False)
+
+
 def member_warm_same_classes(fitted: MemberLabels, given: MemberLabels) raises:
-    """MLPClassifier's warm refit (scikit-learn's `_validate_input`, its words): y must hold exactly the classes of the
-    fit it continues, both lists in the encoder's order. Once per warm fit, before anything changes."""
+    """MLPClassifier(warm_start=True)'s fit after a fit, and its every partial_fit (scikit-learn's `_validate_input`, its
+    words): y must hold exactly the classes of the model, both lists in the encoder's order. Once per such call, before
+    anything changes."""
     var same = fitted.count() == given.count()
     var c = 0
     while same and c < fitted.count():  # small-loop(the classes, once per warm fit)
@@ -341,7 +364,7 @@ def member_warm_same_classes(fitted: MemberLabels, given: MemberLabels) raises:
         c += 1
     if not same:
         raise Error("ValueError: warm_start can only be used where `y` has the same classes as in the previous call to "
-            + "fit. Previously got " + _list_str(fitted) + ", `y` has " + _list_str(given))
+            + "fit. Previously got " + _classes_str(fitted) + ", `y` has " + _classes_str(given))
 
 
 def _given_is(value: SchemaValue, table: MemberLabels) -> Bool:
@@ -580,9 +603,13 @@ def _refuse_missing(table: MemberLabels, y: MemberMatrix, est: String, from_clas
 
 
 def member_partial_labels(known: List[MemberLabels], takes_classes: Bool, given: List[SchemaValue], y: MemberMatrix,
-                          est: String, mut codes: List[Int32], mut table: List[MemberLabels]) raises -> Int:
+                          est: String, mut codes: List[Int32], mut table: List[MemberLabels],
+                          warm: Bool = False) raises -> Int:
     """A neural classifier's PARTIAL_FIT on labels (module note): `known` the record's classes (empty: no labelled
     fit yet); `takes_classes` the partial_fit takes `classes=` (MLPClassifier: `member_partial_takes_classes`);
+    `warm`: MLPClassifier(warm_start=True), whose every batch, the first one too, must hold exactly the classes, as in
+    scikit-learn (`_validate_input`: "1 1 1 check compat warm_start"; without the flag a batch may hold any of them);
+    one encode of y a call, for such a model only;
     `given` its value (`member_partial_classes_split`; empty: not given). y's codes against the table go into `codes`
     (sized here); the FIRST call's table goes into `table` (the caller keeps it for the record; a later call leaves it
     empty: the record's table is read in place, never copied per step). Returns the class count."""
@@ -602,6 +629,12 @@ def member_partial_labels(known: List[MemberLabels], takes_classes: Bool, given:
         # the first call's own labels fix the classes, encoded as a fit encodes them
         table.append(member_labels_encode(y, est, codes))
         return table[0].count()
+    if warm and (y.cols <= 1 or y.rows == 1):  # (a y of several columns is refused by the coding below, in its words)
+        var held = member_labels_encode(y, est, codes)
+        if first:
+            member_warm_same_classes(table[0], held)
+        else:
+            member_warm_same_classes(known[0], held)
     var count: Int
     if first:
         member_labels_codes(table[0], y, est, codes)

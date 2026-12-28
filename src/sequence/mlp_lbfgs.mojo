@@ -65,7 +65,7 @@ from sequence.exec_trait import Exec
 from sequence.fit_loop_words import fit_loop_publish
 from sequence.mlp_fit import (
     HomeReals, MLPNet, MLPStep, load_reals, load_target, mlp_lb_l2_parts, mlp_lb_row_parts, refuse_zero_sums,
-    _l2_over_sum, _launch, _loss_block_general, _mlp_epoch_loss_block, _sum_column,
+    ask_nonfinite, refuse_nonfinite, _l2_over_sum, _launch, _loss_block_general, _mlp_epoch_loss_block, _sum_column,
 )
 from sequence.ops import FP, Args, OP_COPY, OP_MLP_ROWS_ADD, OP_ONE_HOT, dummy_ptr
 from x_decomp.ops import FP as LFP
@@ -241,7 +241,6 @@ struct Minimizer(Movable):
 
     def answer[E: Exec, S: MLPStep, //](mut self, mut ex: E, step: S, parity: Int) raises -> LbfgsMove:
         """One wait: the flags and the loss of `parity`."""
-        ex.sync()
         self.home.read[S.WIDE](ex, self.lw.unsafe_offset(lbd_sc(self.p, 0) * S.WORDS))
         return LbfgsMove(self.home.values[8] != 0.0, self.home.values[9] != 0.0, self.home.values[4 * parity])
 
@@ -466,7 +465,12 @@ def mlp_fit_lbfgs_step[E: Exec, S: MLPStep, //](
     # every unit ended on its wait: the loop's work is done
     fit_loop_publish(loop_words, fit_loop_stop(loop_start, n_iter))
     tape.release(ex)
-    ex.download(Pio, lw.unsafe_offset(lbd_th(p, c) * S.WORDS), p * S.WORDS)
+    var fitted = lw.unsafe_offset(lbd_th(p, c) * S.WORDS)
+    var finite = HomeReals(1)
+    ask_nonfinite(ex, step, fitted, p, finite)
+    ex.download_async(Pio, fitted, p * S.WORDS)
+    ex.sync()
+    refuse_nonfinite[S.WIDE](finite)
     _ = machine^  # the completion words and the words read home outlive the launches and copies that wrote them
     return n_iter
 

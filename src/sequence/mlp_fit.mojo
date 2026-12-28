@@ -54,6 +54,7 @@ from sequence.ops import (
     OP_MLP_LB_PART_POISSON,
     OP_MLP_LB_WEIGH,
     OP_MLP_L2_OVER,
+    OP_MLP_NONFINITE,
     OP_MLP_VAL_PART,
     OP_MLP_VAL_FOLD,
     OP_MLP_VALW_PART,
@@ -413,7 +414,7 @@ comptime MLP_WIDE_WIDEN = 1 << 20
 
 struct HomeReals(Movable):
     """The few real words a fit reads home for a decision, as float64 in either width of the form: storage taken once,
-    then one copy a `read` (after the caller's `sync`). The one place of this file's weighted fits and of
+    then one copy a `read` (or an `ask` that shares the caller's wait). The one place of this file's weighted fits and of
     sequence/mlp_lbfgs.mojo where a list's words are lent to a copy."""
     var narrow: List[Float32]
     var values: List[Float64]
@@ -422,16 +423,27 @@ struct HomeReals(Movable):
         self.narrow = List[Float32](length=count, fill=Float32(0.0))
         self.values = List[Float64](length=count, fill=0.0)
 
-    def read[E: Exec, //, WIDE: Bool](mut self, mut ex: E, src: FP) raises:
-        """The words at `src` (a WIDE form's 64-bit ones) into `values`."""
+    def ask[E: Exec, //, WIDE: Bool](mut self, mut ex: E, src: FP) raises:
+        """The words at `src` (a WIDE form's 64-bit ones) queued home: they are here after the caller's next `sync`, with
+        the caller's other copies, and `take` puts them into `values`."""
         comptime if WIDE:
             var dst = self.values.unsafe_ptr().unsafe_bitcast[Float32]().unsafe_origin_cast[MutUntrackedOrigin]()
-            ex.download(dst, src, 2 * len(self.values))
+            ex.download_async(dst, src, 2 * len(self.values))
         else:
             var dst = self.narrow.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
-            ex.download(dst, src, len(self.narrow))
+            ex.download_async(dst, src, len(self.narrow))
+
+    def take[WIDE: Bool](mut self):
+        """After the `sync` that ended an `ask`: a float32 form's words, widened, into `values`."""
+        comptime if not WIDE:
             for k in range(len(self.narrow)):  # small-loop(the words of one decision)
                 self.values[k] = Float64(self.narrow[k])
+
+    def read[E: Exec, //, WIDE: Bool](mut self, mut ex: E, src: FP) raises:
+        """The words at `src` into `values`: one copy and one wait."""
+        self.ask[WIDE](ex, src)
+        ex.sync()
+        self.take[WIDE]()
 
 
 trait MLPStep:
@@ -969,6 +981,27 @@ def refuse_zero_sums[E: Exec, S: MLPStep, //](mut ex: E, mut step: S, sums: FP, 
             raise Error("ZeroDivisionError: Weights sum to zero, can't be normalized")
 
 
+def ask_nonfinite[E: Exec, S: MLPStep, //](mut ex: E, mut step: S, P: FP, n: Int, mut home: HomeReals) raises:
+    """THE END OF EVERY FIT, whatever its solver and form: whether any of the n fitted parameters at P is NaN or infinite,
+    one launch over them and one word queued home into `home` (one word) with the fit's own last copies; `refuse_nonfinite`
+    reads it after the caller's `sync`. Once a fit or partial_fit, after the loop."""
+    var flag = ex.alloc(S.WORDS)  # (zero-filled)
+    var a = Args()
+    a.p0 = P
+    a.p1 = flag
+    a.i0 = 0
+    _launch[OP_MLP_NONFINITE](ex, step, a, n)
+    home.ask[S.WIDE](ex, flag)
+
+
+def refuse_nonfinite[WIDE: Bool](mut home: HomeReals) raises:
+    """scikit-learn's refusal at the end of `_fit`, its words, when `ask_nonfinite` found one."""
+    home.take[WIDE]()
+    if home.values[0] != 0.0:
+        raise Error("ValueError: Solver produced non-finite parameter weights. The input data may contain large values "
+            + "and need to be preprocessed.")
+
+
 def mlp_epoch_loss_block[E: Exec](
     mut ex: E, dloss: FP, parts: FP, dcurve: FP, n_batches: Int, bs: Int, N: Int, it: Int,
 ) raises:
@@ -1089,7 +1122,6 @@ struct MLPHoldout(Copyable, Movable):
         self.total = ex.alloc(S.WORDS)
         _gather_column(ex, step, weights, order, off, self.n, self.w)
         _sum_column(ex, step, self.w, self.n, self.parts, self.total)
-        ex.sync()
         var home = HomeReals(1)
         home.read[S.WIDE](ex, self.total)
         self.weight_sum = home.values[0]
@@ -1737,6 +1769,8 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
     tape.release(ex)
     comptime if EARLY:
         P = Pbest  # restore the best epoch's parameters (scikit-learn's _best_coefs)
+    var finite = HomeReals(1)
+    ask_nonfinite(ex, step, P, np_, finite)
     if progress_address:
         var saved = FP(unsafe_from_address=next_moments)
         ex.download_async(Pio, P, np_ * S.WORDS)
@@ -1756,6 +1790,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
     else:
         ex.sync()
         ex.download(Pio, P, np_ * S.WORDS)
+    refuse_nonfinite[S.WIDE](finite)
     _ = perm^
     _ = host_loss^
     _ = loss_word^

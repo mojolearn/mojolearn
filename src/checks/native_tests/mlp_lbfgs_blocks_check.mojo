@@ -8,11 +8,14 @@
                                        float32, the int8 and the binary64 form: the numbers are worked out in
                                        `_line_case` (unweighted and weighted, with the L2 term, which must count once)
   the classes by hand                  three classes whose codes are expanded a block at a time (`_classes_case`)
+  the blocks' order                    a sum whose answer the order of the blocks decides (`_order_case`)
+  a weight that is not finite          an 'lbfgs' fit that ends with one is refused, in both widths
   the block rule                       the rows of a block for a wide network, for the same in binary64 and for a small one
   a device is the host                 on a GPU column every word above is the host executor's, bit for bit
 
 Small fixtures: some thousands of scalar steps on the host, some tens of launches on a device. No file. This file holds no
 kernel; a two-column file names its tests."""
+from std.math import inf
 from std.testing import TestSuite
 from autograd.tape import Tape
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require
@@ -25,6 +28,7 @@ from sequence.mlp_fit import HomeReals, MLPNet, MLPStep, MLPStepF32, load_reals
 from sequence.mlp_lbfgs import FullBatch, lbfgs_row_block
 from sequence.operand_mlp_step import MLPStepOperands
 from sequence.ops import FP
+from sequence.ops_impl import mlp_fit_impl_step
 
 #: the word of 'int8' in the formats' one table (core/operand_formats.mojo)
 comptime OPERAND_FORMAT_INT8 = 5
@@ -114,6 +118,52 @@ def _classes_case[E: Exec, S: MLPStep](mut ex: E, mut step: S, most: Int) raises
     return words^
 
 
+def _order_case[E: Exec, S: MLPStep](mut ex: E, mut step: S, big: Float32) raises -> Float64:
+    """The intercept's slope of 256 rows x = 1 in four blocks of 64, at weight 0 and intercept 0 (alpha 0): a block's share
+    of the rows is 1/4. The targets are -4 T on the first block (T = big), -4 on the second and the third and 0 on the
+    last, so the blocks' slopes are 4 T, 4, 4 and 0, exact, and what is added is T, 1, 1, 0. T is 2^p of a word of p
+    significant bits, whose neighbour above is T + 2: ASCENDING, T + 1 is a tie that goes to the even T, twice: T.
+    From the last block to the first it is 0 + 1 + 1 + T = T + 2, exact. So the order is the answer."""
+    var sizes: List[Int] = [1, 1]
+    var net = MLPNet(sizes^, ACT_IDENTITY, ACT_IDENTITY)
+    var x = List[Float32](length=256, fill=Float32(1.0))
+    var y = List[Float32](length=256, fill=Float32(0.0))
+    for r in range(192):  # small-loop(a fixture)
+        y[r] = Float32(-4.0) * big if r < 64 else Float32(-4.0)
+    var theta: List[Float32] = [0.0, 0.0]
+    var targets = y.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    var words = _evaluate(ex, step, net, x, targets, 256, LOSS_SQUARED, 0.0, 0, Optional[FP](None), theta, 64)
+    _ = len(y)  # read through its address above
+    return words[2]
+
+
+def _refused_words(params_at: Int, wide: Bool) raises -> String:
+    """solver='lbfgs' from the two parameters at `params_at` (float32, or `wide` float64 words) on one row x = 1, y = 1:
+    the refusal's words, or none. The request: sequence/ops_impl.mojo `mlp_fit_impl_step`, THE EXTENDED REQUEST."""
+    var x: List[Float32] = [1.0]
+    var y: List[Float32] = [1.0]
+    var curve: List[Float64] = [0.0, 0.0]
+    var ip: List[Int] = [1, 1, 1, 0, 0, 0, 2, 0, 0, 1, 2, 0, 0, 10, 0, 0, 0, 10]
+    var fp: List[Float64] = [0.001, 0.9, 0.999, 1e-8, 0.0, 0.5, 0.0, 1e-4]
+    var addrs: List[Int] = [Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), params_at, Int(curve.unsafe_ptr()), 0, 0, 0, 0, 0, 0,
+                            0, 0, 0]
+    var words = String("")
+    var host = HostExec()
+    try:
+        if wide:
+            var step = MLPStepF64()
+            _ = mlp_fit_impl_step(host, step, addrs, ip, fp)
+        else:
+            var step = MLPStepF32()
+            _ = mlp_fit_impl_step(host, step, addrs, ip, fp)
+    except problem:
+        words = String(problem)
+    _ = len(x)  # read and written through their addresses above
+    _ = len(y)
+    _ = len(curve)
+    return words^
+
+
 def _hold_the_form[E: Exec, //, S: MLPStep & Defaultable & Deinitable](mut ex: E, form: String) raises:
     """Every case of the form S, in three blocks and in one."""
     for turn in range(2):  # small-loop(the two cuts)
@@ -154,6 +204,37 @@ def test_by_hand() raises:
     _hold_the_classes[MLPStepF64](host, "float64")
 
 
+def test_block_order() raises:
+    # 2^24 in float32 words (24 significant bits), 2^53 in binary64 ones; -4 times either is a float32
+    var host = HostExec()
+    var f32 = MLPStepF32()
+    var narrow = _order_case(host, f32, Float32(16777216.0))
+    require(narrow == 16777216.0, "float32: the blocks' slopes are added in ascending order: " + String(narrow))
+    var int8 = MLPStepOperands[OPERAND_FORMAT_INT8]()
+    var packed = _order_case(host, int8, Float32(16777216.0))
+    require(packed == 16777216.0, "int8: the blocks' slopes are added in ascending order: " + String(packed))
+    var f64 = MLPStepF64()
+    var wide = _order_case(host, f64, Float32(9007199254740992.0))
+    require(wide == 9007199254740992.0, "float64: the blocks' slopes are added in ascending order: " + String(wide))
+
+
+def test_nonfinite_refused() raises:
+    """A fit that ends with a weight that is not finite is refused in scikit-learn's words: 'lbfgs' takes no step from a
+    start whose loss is not a number, so it ends with the infinite weight it was given."""
+    var narrow: List[Float32] = [inf[DType.float32](), 0.0]
+    var said = _refused_words(Int(narrow.unsafe_ptr()), False)
+    require("Solver produced non-finite parameter weights." in said, "float32 'lbfgs': " + said)
+    var wide: List[Float64] = [inf[DType.float64](), 0.0]
+    said = _refused_words(Int(wide.unsafe_ptr()), True)
+    require("Solver produced non-finite parameter weights." in said, "float64 'lbfgs': " + said)
+    var good: List[Float32] = [0.25, 0.5]
+    said = _refused_words(Int(good.unsafe_ptr()), False)
+    require(said.byte_length() == 0, "a finite 'lbfgs' fit is served: " + said)
+    _ = len(narrow)  # read and written through their addresses above
+    _ = len(wide)
+    _ = len(good)
+
+
 def test_block_rule() raises:
     # 1000 + 4096 + 4096 + 10 = 9202 elements a row, held twice (activations and gradients): 2^30 bytes hold 14585 rows of
     # float32 words, so the block is 8192; in binary64 7292, so 4096
@@ -188,13 +269,20 @@ def test_device_is_the_host() raises:
             _same("float64", _line_case(device, e, turn == 1, 64), _line_case(host, f, turn == 1, 64))
         var g = MLPStepF32()
         var h = MLPStepF32()
-        _same("float32, classes", _classes_case(device, g, 64), _classes_case(host, h, 64))
+        var i = MLPStepF32()
+        require(_order_case(device, i, Float32(16777216.0)) == 16777216.0, "float32: the blocks' order on the device")
+        var j = MLPStepF64()
+        require(_order_case(device, j, Float32(9007199254740992.0)) == 9007199254740992.0,
+                "float64: the blocks' order on the device")
+        _same("float32, classes",_classes_case(device, g, 64), _classes_case(host, h, 64))
 
 
 def main() raises:
     # A two-column file names its tests (discovery elaborates the device helpers in the host build).
     var suite = TestSuite()
     suite.test[test_by_hand]()
+    suite.test[test_block_order]()
+    suite.test[test_nonfinite_refused]()
     suite.test[test_block_rule]()
     comptime if not CPU_COLUMN_BUILD:
         suite.test[test_device_is_the_host]()

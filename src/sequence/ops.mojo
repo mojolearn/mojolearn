@@ -939,9 +939,9 @@ def op_mse(t: Int, a: Args):
 def op_mlp_nonfinite(t: Int, a: Args):
     """p1[i0] = 1.0 when p0[t] is NaN or infinite (p1[i0] filled with 0
     first). Every writer stores the same word, so the flag does not depend
-    on the order the threads run in."""
-    var v = a.p0.unsafe_load(t)
-    if v != v or v - v != v - v:
+    on the order the threads run in. The test is on the exponent's bits: no
+    float comparison a `fast` build may take for finite."""
+    if (bitcast[DType.uint32](a.p0.unsafe_load(t)) & UInt32(0x7F800000)) == UInt32(0x7F800000):
         a.p1.unsafe_store(a.i0, Float32(1))
 
 

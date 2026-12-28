@@ -88,7 +88,7 @@ from sequence.mlp import (
 )
 from sequence.mlp_d64_ops import (
     D64_COLSUM_DIV, D64_COPY, D64_EPOCH_FOLD, D64_EPOCH_PART, D64_EXP, D64_FOLLOW, D64_GATHER, D64_L2_OVER, D64_LB_FOLD,
-    D64_LB_PART, D64_LB_WEIGH, D64_ONE_HOT, D64_OPT, D64_PROBA2, D64_ROWS_ADD, D64_SOFTMAX, D64_VAL_FOLD, D64_VAL_PART,
+    D64_LB_PART, D64_LB_WEIGH, D64_NONFINITE, D64_ONE_HOT, D64_OPT, D64_PROBA2, D64_ROWS_ADD, D64_SOFTMAX, D64_VAL_FOLD, D64_VAL_PART,
     D64_VALW_PART, D64_WIDEN, DArgs, d64_bits, d64_follow_kind, d64_loss_term_cost, d64_ptr, mlp_d64_enqueue, mlp_d64_host,
 )
 from sequence.mlp_fit import MLP_WIDE_WIDEN, MLPNet, MLPStep
@@ -98,7 +98,7 @@ from sequence.mlp_lbfgs_d64 import (
 )
 from sequence.ops import (
     FP, Args, OP_COPY, OP_GATHER_ROWS, OP_MLP_L2_OVER, OP_MLP_LB_EPOCH_FOLD, OP_MLP_LB_EPOCH_PART, OP_MLP_LB_FOLD,
-    OP_MLP_LB_PART, OP_MLP_LB_PART_POISSON, OP_MLP_LB_WEIGH, OP_MLP_ROWS_ADD, OP_MLP_VAL_FOLD, OP_MLP_VAL_PART,
+    OP_MLP_LB_PART, OP_MLP_LB_PART_POISSON, OP_MLP_LB_WEIGH, OP_MLP_NONFINITE, OP_MLP_ROWS_ADD, OP_MLP_VAL_FOLD, OP_MLP_VAL_PART,
     OP_MLP_VALW_PART, OP_ONE_HOT, OP_OPT, OP_PROBA2, OPT_SK_ADAM, OPT_SK_SGD,
 )
 from x_linear.witness import Witness
@@ -360,6 +360,8 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
             # the block's rows over all rows (i1 over i2), divided once a launch
             d.i4 = d64_bits(dv(ddiv(dfrom_int(a.i1), dfrom_int(a.i2))))
             _run[D64_ROWS_ADD, 0](ex, d, n, 1)
+        elif OP == OP_MLP_NONFINITE:
+            _run[D64_NONFINITE, 0](ex, d, n, 1)
         else:
             comptime assert OP == OP_PROBA2, "an operation of the multi-layer perceptron's loop with a binary64 body"
             _run[D64_PROBA2, 0](ex, d, n, 1)

@@ -33,7 +33,8 @@ moments or SGD velocity, learning rate and shuffle position between calls.
 They also continue a model trained by `fit` with `solver='adam'` or `'sgd'`. Calling `fit` starts a new model, unless
 the model was built with `warm_start=True`: then `fit` starts from the fitted weights with a new optimizer.
 For an unfitted classifier, supply all possible labels on the first incremental call.
-Individual batches may contain any subset of those labels and may have different row counts.
+Individual batches may contain any subset of those labels and may have different row counts. (A classifier built with
+`warm_start=True` takes only batches that contain every label, as in scikit-learn.)
 The input width, hidden layers, output width and solver must stay the same.
 An older fitted MLP saved without its optimizer state can still predict. To use
 `partial_fit` with it, start a fresh `fit`.

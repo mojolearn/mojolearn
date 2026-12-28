@@ -1766,8 +1766,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             + String(call.y.cols) + ") instead.")
     if early:
         try:
+            # (the flag of MLPClassifier alone: one family compare a call of any other)
             partial_count = member_partial_labels(record.labels, True, classes_given, call.y, record.name, codes,
-                                                  classes)
+                                                  classes, plan.family == MEMBER_FAMILY_MLP and _warm_start_given(keys, values))
         finally:
             _partial_table_kept(classes, kept)
     var x_given = call.x.given()

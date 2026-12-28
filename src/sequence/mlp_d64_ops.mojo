@@ -59,6 +59,8 @@ bits of a float64 in an integer slot):
                    op_mlp_l2_over (i4 the bits of alpha) and op_mlp_valw_part, their slots
   D64_ROWS_ADD     p0[t] = p0[t] + s p1[t] (i4 the bits of s; i0 = 1: from +0.0): the twin of op_mlp_rows_add, one row
                    block of the full batch's gradient (solver='lbfgs', whose minimiser is sequence/mlp_lbfgs_d64.mojo)
+  D64_NONFINITE    p1[i0] = 1 where p0[t] is NaN or infinite (p1[i0] is 0 before; every writer stores the same word): a
+                   fit's parameters, once, at its end
 
 THE BLOCKS OF A FOLD are sequence/mlp.mojo `mlp_lb_block` / `mlp_lb_blocks` (the smallest power of two R >= 64 with
 R R >= the extent): the float32 loss block's own rule, read and not restated, so a fold here adds the terms the float32
@@ -94,7 +96,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
 
 from core.d64_words import (
-    D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dadd, dcanon, ddiv, deq, dexp, dfrom_f32, dfrom_int, dgt, dlog, dlt,
+    D64, D64_HALF, D64_INF, D64_ONE, D64_TWO, D64_ZERO, dadd, dcanon, ddiv, deq, dexp, dfrom_f32, dfrom_int, dgt, dlog, dlt,
     dmul, dneg, dsqrt, dsub, dto_int, dv, dw,
 )
 from core.host_parallel import host_parallelize
@@ -131,6 +133,7 @@ comptime D64_LB_WEIGH = 17
 comptime D64_L2_OVER = 18
 comptime D64_VALW_PART = 19
 comptime D64_ROWS_ADD = 20
+comptime D64_NONFINITE = 21
 
 #: threads a block of a launch
 comptime D64_TPB = 256
@@ -622,6 +625,9 @@ def d64_apply[OP: Int, KIND: Int](t: Int, a: DArgs):
         if a.i0 == 0:
             before = _ld(a.p0, t)
         _st(a.p0, t, dadd(before, dmul(_word(a.i4), _ld(a.p1, t))))
+    elif OP == D64_NONFINITE:
+        if (_ld(a.p0, t) & D64_INF) == D64_INF:
+            _st(a.p1, a.i0, D64_ONE)
     else:
         comptime assert OP == D64_PROBA2, "an operation of sequence/mlp_d64_ops.mojo"
         var r = t // 2
