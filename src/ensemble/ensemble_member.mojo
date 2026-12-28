@@ -2107,8 +2107,7 @@ def values_form(plan: MemberPlan) raises -> Bool:
         var kind = Int(at.params[0])
         if (kind == META_SEARCH_CLASSIFIER or kind == META_CALIBRATED or kind == META_MULTI_CLASSIFIER
                 or kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD
-                or (kind == META_RFE_CLASSIFIER
-                    and _rfe_mode(_plan_words(Int(at.params[1]))) == RFE_MODE_SEQUENTIAL)):
+                or kind == META_RFE_CLASSIFIER):
             var parts = meta_plan_parts(Int(at.params[1]))
             for u in range(len(parts.plans)):  # small-loop(a search's candidates; else the one estimator)
                 if parts.owns(u):
@@ -9224,6 +9223,12 @@ def _rfe_run(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, y: Int, weights: In
                             merged[k] = given[unsafe_offset=k]
                     plan.extras.options = Int(merged.unsafe_ptr())
                     plan.extras.option_count = len(merged)
+    if classifier and values_form(plan.member):
+        # lane w983: what the codes stand for, for a step below that reads y as numbers: every round's fit and the final
+        # one's (after their seeds: they stay behind these words). A class that a fold of RFECV lacks keeps its code here
+        for r in range(len(plan.seeded)):  # small-loop(the rounds and the final fit)
+            meta_values_tell(plan.seeded[r], slot[].pipe_label_values)
+        meta_values_tell(plan.member, slot[].pipe_label_values)
     plan.refusal = slot[].refusal.copy()
     # A dotted importance_getter over a META base (lane mf-del5b): THE FORWARDED EXPORT's hops, as the
     # door's `_rfe_native` hands them (`plan.block` is then META_BLOCK_FORWARD).
@@ -10107,6 +10112,11 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
         _pipe_step_codes(slot, call, classes, made)
     if made.step_codes != 0 and len(made.label_values) == classes:
         made.label_values.insert(0, Float32(-1.0))  # (the label -1, a class to the steps before the last)
+    if (classes > 0 and len(made.label_values) > 0
+            and len(made.label_values) != classes + (1 if made.step_codes != 0 else 0)):
+        # lane w983: y in the codes of a frozen last step's classes, which are not y's own: the words of `meta_pipe_renew`
+        raise Error("NotImplementedError: mojolearn: a Pipeline whose last step is a FrozenEstimator and one of whose other "
+                    + "steps reads y takes the classes the frozen classifier was fitted on")
     # (lane w974) the last step is handed y as this pipeline is, and told where the label -1 stands when this one was
     var tells = False
     if classifier and len(slot[].kepts) > 0 and slot[].pipe_nodes.chain.last() >= 0:

@@ -193,6 +193,8 @@ def _carrier_marked(var plan: MemberPlan, nested: List[MetaNested]) raises -> Me
         return plan^
     var kind = Int(plan.params[0])
     if kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR:
+        if kind == META_RFE_CLASSIFIER and values_form(plan):
+            plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_VALUES  # (lane w983: as below)
         return plan^
     var compares = meta_frozen_compares(kind)
     for u in range(len(nested)):  # small-loop(the nested estimators of one META)

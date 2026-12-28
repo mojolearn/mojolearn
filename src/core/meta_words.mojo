@@ -307,10 +307,9 @@ comptime META_VALUES_MARK: Float64 = -9.8e300
 
 def meta_values_asked(plan: MemberPlan) -> Bool:
     """Whether the fits of the nested `plan` ask `meta_values_tell` themselves: a classifier Pipeline with a step that reads
-    y as numbers, but for one that ends in a frozen classifier, whose classes are not its y's. A compare for a leaf
-    (whether one below `plan` asks: ensemble/ensemble_member.mojo `values_form`)."""
-    return (_kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_LABELS)
-            and not _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_FROZEN))
+    y as numbers (one that ends in a frozen classifier too, on that one's classes: ensemble/ensemble_member.mojo
+    `_fit_pipe`). A compare for a leaf (whether one below `plan` asks: ensemble/ensemble_member.mojo `values_form`)."""
+    return _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_LABELS)
 
 
 def meta_values_tell(mut plan: MemberPlan, values: List[Float32]):
