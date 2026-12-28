@@ -365,7 +365,8 @@ _HOST_LINE = re.compile(r"^(?:- )?host: \S+ (.+), (\S+)\s*$", re.M)
 #: plans and tables; none decides what a check compiles or runs (the build steps are capi_split.KEY_BUILD, keyed
 #: through the library build keys, and the compile flags are native_testsuite.sh's, both the commit's own). Every
 #: other file of the keys job's tree must be the commit's, byte for byte (TREE_BLOBS)
-SEED_OVERLAY = ("tools/ops/verdict_table.py", "tools/ops/check_tiers.py", "tools/ops/native_checks_gpu_job.sh")
+SEED_OVERLAY = ("tools/ops/verdict_table.py", "tools/ops/check_tiers.py", "tools/ops/native_checks_gpu_job.sh",
+                "tools/ops/gpu_probe.sh")
 #: the keys-only job's record of its tree as synced, beside keys.tsv: `<git blob id>\t<path>` a line (worktree_blobs)
 TREE_BLOBS = "tree-blobs.tsv"
 
