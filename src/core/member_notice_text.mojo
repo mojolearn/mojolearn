@@ -59,6 +59,7 @@ from core.member_notice_code_gee_projection import MEMBER_NOTICE_GEE_PROJECTION 
 from core.member_notice_code_glasso import MEMBER_NOTICE_GLASSO_CUT  # lane w734: a leaf
 from core.member_notice_code_birch_subclusters import MEMBER_NOTICE_BIRCH_SUBCLUSTERS  # lane w735: a leaf
 from core.member_notice_code_agglo_components import MEMBER_NOTICE_AGGLO_COMPONENTS  # lane w735: a leaf
+from core.member_notice_code_not_symmetric import MEMBER_NOTICE_NOT_SYMMETRIC  # audit w1025a: a leaf
 from core.member_notice_code_max_iter import MEMBER_NOTICE_MAX_ITER_REACHED  # audit w736a: a leaf
 from core.member_notice_code_nmf_nndsvd import MEMBER_NOTICE_NMF_NNDSVD_ZEROS  # audit w736a: a leaf
 from core.member_notice_code_ica_small import MEMBER_NOTICE_ICA_SMALL_VALUES  # audit w768a: a leaf
@@ -311,6 +312,10 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             # `_fix_connectivity`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, "the number of connected components of the connectivity matrix is "
                 + String(Int(a)) + " > 1. Completing it to avoid stopping the tree early.")
+        elif code == MEMBER_NOTICE_NOT_SYMMETRIC:
+            # audit w1025a: a precomputed affinity (sklearn/utils/validation.py `check_symmetric`)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, String("Array is not symmetric, and will be converted to symmetric by ")
+                + "average with its transpose.")
         elif code == MEMBER_NOTICE_MAX_ITER_REACHED:
             # audit w736a: NMF and MiniBatchNMF (sklearn/decomposition/_nmf.py, both `_fit_transform`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, "Maximum number of iterations " + String(Int(a)) + " reached. "
