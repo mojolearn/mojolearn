@@ -1,11 +1,11 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -10385,7 +10385,7 @@
+@@ -10424,7 +10424,7 @@
          raise Error("ValueError: " + name + " reads one column of predict_proba or decision_function per output: an "
                      + "output with " + String(width) + " classes answers none (scikit-learn's chain takes binary outputs "
                      + "for these methods)")
--    var col = 1 if (operation == MEMBER_OP_PREDICT_PROBA and width > 1) else 0
+-    var col = 1 if ((operation == MEMBER_OP_PREDICT_PROBA or wide) and width > 1) else 0
 +    var col = 0  # SABOTAGE w937a-chain-first-class (lane w937a): a chain answers its first class's probability
      if len(held) > 0:
          var second = col

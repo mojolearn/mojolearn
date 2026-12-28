@@ -10394,11 +10394,14 @@ def _chain_operation(method: Int) -> Int:
 
 
 def _chain_values(glue: EntryRef, answer: List[Float64], cols: Int, n: Int, operation: Int, log: Bool, classifier: Bool,
-                  more: List[Float64], at: Int, k: Int, held: List[Int], name: String) raises -> List[Float64]:
+                  more: List[Float64], at: Int, k: Int, held: List[Int], name: String,
+                  wide: Bool = False) raises -> List[Float64]:
     """One chain member's answer as one value per row (scikit-learn's `_get_response_values` of one output): predict a
     classifier's label value (its class codes looked up in its output's `k` labels at fitted word `at`) or a regressor's
     prediction; predict_proba the probability of the second class (`predict_proba[:, 1]`; log when `log`);
-    decision_function its one column. A multiclass output answers no single column: refused in words. `held`: a fold
+    decision_function its one column. A multiclass output answers no single column: refused in words, but for a fold's of
+    an output of two labelled classes and the label -1 (`wide`): its member is fitted on codes in which -1 is a class, and
+    scikit-learn's chain takes the second column of what it answers (`cv_result[:, 1]`), whatever class that is. `held`: a fold
     member's classes among the `k` where its rows lack one (`_enforce_prediction_order`: another's probability is 0, its
     log numpy's float64 min), else empty. One move of the column by the core's converter, over the host's cores, and one
     step on this column for a predict of labels or a log (lane w973)."""
@@ -10416,11 +10419,12 @@ def _chain_values(glue: EntryRef, answer: List[Float64], cols: Int, n: Int, oper
         _ = len(table)
         return values^
     var width = k if len(held) > 0 else cols
-    if (operation == MEMBER_OP_PREDICT_PROBA and width > 2) or (operation == MEMBER_OP_DECISION and width > 1):
+    if not wide and ((operation == MEMBER_OP_PREDICT_PROBA and width > 2) or (operation == MEMBER_OP_DECISION
+                                                                              and width > 1)):
         raise Error("ValueError: " + name + " reads one column of predict_proba or decision_function per output: an "
                     + "output with " + String(width) + " classes answers none (scikit-learn's chain takes binary outputs "
                     + "for these methods)")
-    var col = 1 if (operation == MEMBER_OP_PREDICT_PROBA and width > 1) else 0
+    var col = 1 if ((operation == MEMBER_OP_PREDICT_PROBA or wide) and width > 1) else 0
     if len(held) > 0:
         var second = col
         col = -1
@@ -10752,7 +10756,8 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
             if classifier and len(present[f]) < k_j:
                 held = present[f].copy()
             var values = _chain_values(slot[].glue, answer, acols, m, operation, method == CHAIN_BY_LOG_PROBA, classifier,
-                                       more, at, k_j, held, name)
+                                       more, at, k_j, held, name,
+                                       marked and operation != MEMBER_OP_PREDICT and folds_k <= 3)
             if done + m > n:
                 raise Error("member ABI: a chain's folds test more rows than the fit has")
             member_convert(Int(values.unsafe_ptr()), MEMBER_F64, 1, Int(words.unsafe_ptr()) + 4 * done, MEMBER_F32, m, 1,

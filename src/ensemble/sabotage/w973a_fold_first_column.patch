@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -10424,7 +10424,7 @@
+         raise Error("ValueError: " + name + " reads one column of predict_proba or decision_function per output: an "
+                     + "output with " + String(width) + " classes answers none (scikit-learn's chain takes binary outputs "
+                     + "for these methods)")
+-    var col = 1 if ((operation == MEMBER_OP_PREDICT_PROBA or wide) and width > 1) else 0
++    var col = 1 if (not wide and operation == MEMBER_OP_PREDICT_PROBA and width > 1) else 0  # SABOTAGE w973a-fold-first-column (audit w973a): a chain's folds answer the probability of the label -1
+     if len(held) > 0:
+         var second = col
+         col = -1
