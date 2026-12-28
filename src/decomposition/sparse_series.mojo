@@ -19,7 +19,7 @@ from core.d64_words import D64_ZERO, deq, dw
 from core.decomp_csr_impl import csr_rows_ascending
 from core.device_write import on_device
 from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
-from core.fn_entry_kit import FN_F32, fn_lent
+from core.fn_entry_kit import fn_lent
 from core.lent_sparse import HomeSparse
 from core.neural_context import process_ctx
 from core.sparse_admit import SPARSE_COO, SPARSE_CSC, SPARSE_CSR, sparse_admit_csr32, sparse_desc_read
@@ -28,7 +28,7 @@ from decomposition.sparse_matrix64 import SpCsr, SpI32, sp_admit, sp_given, sp_s
 from decomposition.sparse_work_run import WkWords
 from decomposition.structured_cells import StPtr
 from decomposition.structured_fn_entry import SfArray, _finite, _numbers, _wide
-from decomposition.structured_run import StWords, st_wait
+from decomposition.structured_run import StNumbers, StWords, st_wait
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from x_decomp.cells import I32Ptr
 
@@ -220,8 +220,9 @@ def _sides_there[DEVICE: Bool](a: SfArray, u: SfArray, n: Int, k: Int) raises ->
     var dense = a.there and not sp_given(a)
     if k == 0 and not dense:
         return _sparse_sides[DEVICE](a, n)
-    var nothing = SfArray(0, FN_F32, List[Int](length=1, fill=0))  # (one zero word, which no line reads)
-    var input = _numbers[DEVICE](u if k > 0 else nothing)
+    var input = StNumbers[DEVICE](List[Float64](length=1, fill=Float64(0.0)))  # (without a U one word, which no line reads)
+    if k > 0:
+        input = _numbers[DEVICE](u)
     var beside = input.words()
     var entries = 0
     if dense:
