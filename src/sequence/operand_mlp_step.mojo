@@ -320,6 +320,11 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
         raise Error("RuntimeError: mojolearn core: a reduced operand format of the multi-layer perceptron has no "
             + "launch of its own beside its layer products")
 
+    def weights_unchanged(mut self):
+        """The next row block of one full-batch evaluation reads the parameters the last block read: their codes stand
+        (they are packed once an evaluation, not once a block)."""
+        self.weights_packed = True
+
     def _take[E: Exec](mut self, mut ex: E, net: MLPNet, B: Int) raises:
         """The forward's buffers for batches of up to B rows: once a fit at its batch size, again only for a larger
         held-out chunk; once a predict. A tensor past the pack's bound (a batch's gradients included: the backward's rows
@@ -338,8 +343,7 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
                     + "' packs a layer's weights, a batch's "
                     + "activations and a batch's gradients as whole arrays of at most 2^30 elements each; layer "
                     + String(j) + " has " + String(fi) + " inputs and " + String(fo) + " outputs at " + String(B)
-                    + " rows a batch. Use a smaller batch_size (solver='lbfgs' takes every row as one batch), or "
-                    + "operand_format='float32'")
+                    + " rows a batch. Use a smaller batch_size, or operand_format='float32'")
             comptime if operand_is_integer(FWD):
                 var bound = operand_max_k(FWD)
                 if fi > bound or fo > bound or B > bound:
@@ -347,8 +351,7 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
                         + "' adds a layer's integer products exactly, over its inputs, over its outputs and over a "
                         + "batch's rows, and such a sum is exact for at most " + String(bound) + " products; layer "
                         + String(j) + " has " + String(fi) + " inputs and " + String(fo) + " outputs at " + String(B)
-                        + " rows a batch. Use a narrower layer or a smaller batch_size (solver='lbfgs' takes every row "
-                        + "as one batch), or operand_format='float32'")
+                        + " rows a batch. Use a narrower layer or a smaller batch_size, or operand_format='float32'")
             largest = max(largest, max(B * fi, max(B * fo, fi * fo)))
         if self.rows > 0:
             # a larger chunk than the buffers hold: give the old ones back (queued launches that read them still run

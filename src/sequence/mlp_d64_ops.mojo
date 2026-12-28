@@ -57,18 +57,8 @@ bits of a float64 in an integer slot):
   D64_EXP          p0[t] = exp(p0[t]): the output of loss='poisson'
   D64_LB_WEIGH, D64_L2_OVER, D64_VALW_PART   a weighted fit's three: the twins of sequence/mlp.mojo op_mlp_lb_weigh,
                    op_mlp_l2_over (i4 the bits of alpha) and op_mlp_valw_part, their slots
-  D64_LBFGS        the vector steps of solver='lbfgs' over the parameters (x_linear/lbfgs.mojo's statements in binary64;
-                   sequence/mlp_f64_step.mojo orders them), KIND:
-                     QN_MOVE      p0 = p1 + s p2                          (i4 the bits of s)
-                     QN_DIFF      p0 = p1 - p2
-                     QN_NEGATE    p0 = -p1
-                     QN_DOT_PART  p2[block] = the sum of p0 p1 over the block's entries of i0 (D64_VAL_FOLD folds them)
-                     QN_MAX_PART  p2[block] = the largest |p0| of the block's entries of i0
-                     QN_MAX_FOLD  p1[0] = the largest of the i1 words p0
-                     QN_BACK      p0 = p0 - (rho p2[0]) p1                (i4 the bits of rho)
-                     QN_FORTH     p0 = p0 + (rho p2[0] - rho p3[0]) p1    (i4 the bits of rho)
-                     QN_SCALE     p0 = s p0                               (i4 the bits of s)
-                     QN_FIRST     p0 = -(p1 / max(1, sqrt(p2[0])))
+  D64_ROWS_ADD     p0[t] = p0[t] + s p1[t] (i4 the bits of s; i0 = 1: from +0.0): the twin of op_mlp_rows_add, one row
+                   block of the full batch's gradient (solver='lbfgs', whose minimiser is sequence/mlp_lbfgs_d64.mojo)
 
 THE BLOCKS OF A FOLD are sequence/mlp.mojo `mlp_lb_block` / `mlp_lb_blocks` (the smallest power of two R >= 64 with
 R R >= the extent): the float32 loss block's own rule, read and not restated, so a fold here adds the terms the float32
@@ -104,7 +94,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
 
 from core.d64_words import (
-    D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dexp, dfrom_f32, dfrom_int, dgt, dlog, dlt,
+    D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dadd, dcanon, ddiv, deq, dexp, dfrom_f32, dfrom_int, dgt, dlog, dlt,
     dmul, dneg, dsqrt, dsub, dto_int, dv, dw,
 )
 from core.host_parallel import host_parallelize
@@ -140,19 +130,7 @@ comptime D64_EXP = 16
 comptime D64_LB_WEIGH = 17
 comptime D64_L2_OVER = 18
 comptime D64_VALW_PART = 19
-comptime D64_LBFGS = 20
-
-#: D64_LBFGS's kinds (module note)
-comptime QN_MOVE = 0
-comptime QN_DIFF = 1
-comptime QN_NEGATE = 2
-comptime QN_DOT_PART = 3
-comptime QN_MAX_PART = 4
-comptime QN_MAX_FOLD = 5
-comptime QN_BACK = 6
-comptime QN_FORTH = 7
-comptime QN_SCALE = 8
-comptime QN_FIRST = 9
+comptime D64_ROWS_ADD = 20
 
 #: threads a block of a launch
 comptime D64_TPB = 256
@@ -602,7 +580,7 @@ def d64_apply[OP: Int, KIND: Int](t: Int, a: DArgs):
         _st(a.p0, t, dcanon(dexp(_ld(a.p0, t))))
     elif OP == D64_LB_WEIGH:
         var cells = a.i0 * a.i1
-        var rows = dfrom_int(a.i0)
+        var rows = dfrom_int(a.i3)
         if t < cells + a.i0:
             var row = t // a.i1 if t < cells else t - cells
             var share = ddiv(dmul(_ld(a.p3, row), rows), _ld(a.p4, 0))
@@ -639,50 +617,11 @@ def d64_apply[OP: Int, KIND: Int](t: Int, a: DArgs):
                 var d = dsub(_ld(a.p1, row * a.i1 + j), mean)
                 acc = dadd(acc, dmul(_ld(a.p4, row), dmul(d, d)))
         _st(a.p2, t, acc)
-    elif OP == D64_LBFGS:
-        comptime if KIND == QN_MOVE:
-            _st(a.p0, t, dcanon(dadd(_ld(a.p1, t), dmul(_word(a.i4), _ld(a.p2, t)))))
-        elif KIND == QN_DIFF:
-            _st(a.p0, t, dsub(_ld(a.p1, t), _ld(a.p2, t)))
-        elif KIND == QN_NEGATE:
-            _st(a.p0, t, dneg(_ld(a.p1, t)))
-        elif KIND == QN_DOT_PART:
-            var span = mlp_lb_block(a.i0)
-            var low = t * span
-            var acc = D64_ZERO
-            for k in range(low, min(low + span, a.i0)):
-                acc = dadd(acc, dmul(_ld(a.p0, k), _ld(a.p1, k)))
-            _st(a.p2, t, acc)
-        elif KIND == QN_MAX_PART:
-            var span = mlp_lb_block(a.i0)
-            var low = t * span
-            var top = D64_ZERO
-            for k in range(low, min(low + span, a.i0)):
-                var v = dabs(_ld(a.p0, k))
-                if dgt(v, top):
-                    top = v
-            _st(a.p2, t, top)
-        elif KIND == QN_MAX_FOLD:
-            var top = D64_ZERO
-            for k in range(a.i1):
-                var v = _ld(a.p0, k)
-                if dgt(v, top):
-                    top = v
-            _st(a.p1, 0, top)
-        elif KIND == QN_BACK:
-            var share = dmul(_word(a.i4), _ld(a.p2, 0))
-            _st(a.p0, t, dsub(_ld(a.p0, t), dmul(share, _ld(a.p1, t))))
-        elif KIND == QN_FORTH:
-            var share = dsub(dmul(_word(a.i4), _ld(a.p2, 0)), dmul(_word(a.i4), _ld(a.p3, 0)))
-            _st(a.p0, t, dadd(_ld(a.p0, t), dmul(share, _ld(a.p1, t))))
-        elif KIND == QN_SCALE:
-            _st(a.p0, t, dmul(_word(a.i4), _ld(a.p0, t)))
-        else:
-            comptime assert KIND == QN_FIRST, "a vector step of the binary64 L-BFGS"
-            var norm = dsqrt(_ld(a.p2, 0))
-            if not dgt(norm, D64_ONE):
-                norm = D64_ONE
-            _st(a.p0, t, dneg(ddiv(_ld(a.p1, t), norm)))
+    elif OP == D64_ROWS_ADD:
+        var before = D64_ZERO
+        if a.i0 == 0:
+            before = _ld(a.p0, t)
+        _st(a.p0, t, dadd(before, dmul(_word(a.i4), _ld(a.p1, t))))
     else:
         comptime assert OP == D64_PROBA2, "an operation of sequence/mlp_d64_ops.mojo"
         var r = t // 2

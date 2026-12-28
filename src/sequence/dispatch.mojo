@@ -56,6 +56,7 @@ from sequence.ops import (
     OP_MLP_LB_WEIGH,
     OP_MLP_L2_OVER,
     OP_MLP_VALW_PART,
+    OP_MLP_ROWS_ADD,
     OP_MLP_LB_FIRST,
     OP_MLP_LB_LAST,
     OP_SEQ_IOTA,
@@ -155,7 +156,7 @@ from autograd.kernels.mlp import op_divs
 from sequence.mlp import op_mlp_l2fold, op_mlp_l2part, op_mlp_perm, op_mlp_rowpart
 from autograd.kernels.linear import op_agk_gemm_epi, op_colsum_div
 from sequence.mlp import op_mlp_lb_epoch_fold, op_mlp_val_part, op_mlp_val_fold, op_mlp_lb_epoch_part, op_mlp_lb_fold, op_mlp_lb_part
-from sequence.mlp import op_mlp_l2_over, op_mlp_lb_part_poisson, op_mlp_lb_weigh, op_mlp_valw_part  # lane w987
+from sequence.mlp import op_mlp_l2_over, op_mlp_lb_part_poisson, op_mlp_lb_weigh, op_mlp_rows_add, op_mlp_valw_part
 from sequence.stl import op_stl
 from sequence.theta import op_theta, op_theta_forecast
 from sequence.croston import op_croston
@@ -731,6 +732,8 @@ def apply[OP: Int](t: Int, a: Args):
         op_mlp_l2_over(t, a)
     elif OP == OP_MLP_VALW_PART:
         op_mlp_valw_part(t, a)
+    elif OP == OP_MLP_ROWS_ADD:
+        op_mlp_rows_add(t, a)
     elif OP == OP_SEQ_IOTA:
         op_seq_iota(t, a)
     elif OP == OP_PROPHET_PREP:

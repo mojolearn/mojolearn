@@ -72,11 +72,12 @@ operand format and solver. LOSS: FIT option word 3 (the regressor's 'poisson': a
 WARM START (FIT option word 2; a fitted state): scikit-learn's, the fit starts from the fitted weights, and t_,
 loss_curve_, best_loss_, validation_scores_ and the count of epochs without improvement go on, with a NEW optimizer
 (no moments, the first rate); n_iter_ is this fit's own. Ours: the shuffle goes on too (the epochs' orders are those of
-one longer fit, where scikit-learn's integer random_state repeats the first fit's). So with solver='sgd', momentum 0 and a
-constant rate two fits of k epochs are one of 2 k, bit for bit. Another network shape is refused; other classes are
-refused by the core (core/member_partial_classes.mojo `member_warm_same_classes`). SOLVER 2, 'lbfgs'
-(sequence/mlp_lbfgs.mojo): option word 4 is max_fun; no checkpoint, so a partial_fit is refused and a warm start takes
-the weights only; the curve is the loss after each iteration; early_stopping has no effect, as in scikit-learn. Score: the
+one longer fit; scikit-learn starts an integer random_state's stream again at every fit, so its warm fits after the first
+repeat one another's orders). So with solver='sgd', momentum 0 and a constant rate two fits of k epochs are one of 2 k,
+bit for bit, in every operand format. Another network shape is refused; other classes are refused by the core
+(core/member_partial_classes.mojo `member_warm_same_classes`). SOLVER 2, 'lbfgs' (sequence/mlp_lbfgs.mojo), in every
+operand format whose gradient can carry it (training/mlp_lbfgs_formats.mojo): option word 4 is max_fun; no checkpoint, so a
+partial_fit is refused and a warm start takes the weights only; the curve is the loss after each iteration; early_stopping has no effect, as in scikit-learn. Score: the
 regressor's R^2 of one output column, weighted when `call.weights` is given
 (host float32, one per row); the classifier publishes no score (its accuracy
 runs on the metrics owner, not split from Python): the caller predicts and
@@ -205,6 +206,7 @@ from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_row
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
 from core.member_device_io import MemberHanded, member_handoff_route
 from training.mlp_admit import mlp_admit_fit, mlp_admit_classes
+from training.mlp_lbfgs_formats import lbfgs_format_refusal, lbfgs_takes_format
 # w520-s2 (scikit-learn's MLPClassifier.predict_log_proba): the schema's query MLP_QUERY_LOG_PROBA on PREDICT_PROBA
 from core.member_abi import MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS
 from core.member_history import fit_option, history_asked
@@ -220,7 +222,7 @@ from sequence.seam_operand_model import operand_format_entry_mlp_model
 from core.operand_formats import OPERAND_FORMAT_LAST, operand_format_refusal, operand_format_wide
 from sequence.mlp_f64_words import f64_words_narrow, f64_words_widen
 from core.host_helpers_impl import argmax_rows_f64
-from core.hotpath_impl import HP_F64, HP_MIN, reduce_stat
+from core.hotpath_impl import HP_F32, HP_F64, HP_MAX, HP_MIN, reduce_stat
 from core.hotpath_impl_rows import threshold_labels_i64
 
 #: The schema query of MLPClassifier.predict_log_proba (core/schema/mlp.json "query": 1): PREDICT_PROBA with
@@ -645,9 +647,13 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         slot[].hidden = hidden_now^
     if call[].fit_output != 0:
         member_unsupported(estimator, call[].fit_output)
-    if partial and slot[].words[2] == Float64(MLP_SOLVER_LBFGS):
-        # scikit-learn's `_check_solver`, its words
-        raise Error("AttributeError: partial_fit is only available for stochastic optimizers. lbfgs is not stochastic.")
+    if slot[].words[2] == Float64(MLP_SOLVER_LBFGS):
+        if partial:
+            # scikit-learn's `_check_solver`, its words
+            raise Error("AttributeError: partial_fit is only available for stochastic optimizers. lbfgs is not stochastic.")
+        var word = _operand_word(slot)
+        if not lbfgs_takes_format(word):
+            raise Error(lbfgs_format_refusal(estimator, word))
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var rows = seq_rows_count(call)
     var d = call[].x.cols
@@ -667,6 +673,10 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
             raise Error("ValueError: sample_weight.shape == (" + String(given) + ",), expected ("
                 + String(call[].x.rows) + ",)!")
         xseq_run_vector_finite(call[].weights.data, given, "sample_weight")
+        if (reduce_stat(call[].weights.data, HP_F32, given, HP_MIN).f == 0.0
+                and reduce_stat(call[].weights.data, HP_F32, given, HP_MAX).f == 0.0):
+            # scikit-learn's `_check_sample_weight`, its words (the second pass runs for a least weight of 0 only)
+            raise Error("ValueError: Sample weights must contain at least one non-zero number.")
         weights_at = call[].weights.data
         if call[].row_index.rows > 0:
             w_fold = seq_rows_target(call, MemberMatrix(call[].weights.data, given, 1), 1)

@@ -73,7 +73,7 @@ nature: the per-layer driver loops."""
 from autograd.tape import Tape, Tensor
 from checks.numerics import identical_pow64
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, ddiv, dgt, dmul, dneg, dsqrt, dsub, dv, dw
+from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, ddiv, dfrom_int, dgt, dmul, dneg, dsqrt, dsub, dv, dw
 from core.device_lent import device_view
 from gemm.f64_cells import F64_MAX_COUNT
 from gemm.f64_device import f64_gemm_enqueue
@@ -84,22 +84,24 @@ from sequence.exec_device import DeviceExec
 from sequence.exec_trait import Exec
 from sequence.mlp import (
     ACT_EXP, EPI_ACT_BWD, EPI_BIAS_ACT, EPI_L2GRAD, LOSS_BINARY_LOG, LOSS_LOG, LOSS_POISSON, LOSS_SQUARED, MLP_VAL_HITS,
-    mlp_lb_block, mlp_lb_blocks,
+    mlp_lb_block,
 )
 from sequence.mlp_d64_ops import (
     D64_COLSUM_DIV, D64_COPY, D64_EPOCH_FOLD, D64_EPOCH_PART, D64_EXP, D64_FOLLOW, D64_GATHER, D64_L2_OVER, D64_LB_FOLD,
-    D64_LB_PART, D64_LB_WEIGH, D64_LBFGS, D64_ONE_HOT, D64_OPT, D64_PROBA2, D64_SOFTMAX, D64_VAL_FOLD, D64_VAL_PART,
-    D64_VALW_PART, D64_WIDEN, DArgs, QN_BACK, QN_DIFF, QN_DOT_PART, QN_FIRST, QN_FORTH, QN_MAX_FOLD, QN_MAX_PART, QN_MOVE,
-    QN_NEGATE, QN_SCALE, d64_bits, d64_follow_kind, d64_loss_term_cost, d64_ptr, mlp_d64_enqueue, mlp_d64_host,
+    D64_LB_PART, D64_LB_WEIGH, D64_ONE_HOT, D64_OPT, D64_PROBA2, D64_ROWS_ADD, D64_SOFTMAX, D64_VAL_FOLD, D64_VAL_PART,
+    D64_VALW_PART, D64_WIDEN, DArgs, d64_bits, d64_follow_kind, d64_loss_term_cost, d64_ptr, mlp_d64_enqueue, mlp_d64_host,
 )
-from sequence.mlp_fit import MLP_WIDE_WIDEN, LbfgsMove, MLPNet, MLPStep
+from sequence.mlp_fit import MLP_WIDE_WIDEN, MLPNet, MLPStep
+from sequence.mlp_lbfgs_d64 import (
+    lbfgs_d64_start_enqueue, lbfgs_d64_start_host, lbfgs_d64_step_enqueue, lbfgs_d64_step_host, lbfgs_d64_trial_enqueue,
+    lbfgs_d64_trial_host,
+)
 from sequence.ops import (
     FP, Args, OP_COPY, OP_GATHER_ROWS, OP_MLP_L2_OVER, OP_MLP_LB_EPOCH_FOLD, OP_MLP_LB_EPOCH_PART, OP_MLP_LB_FOLD,
-    OP_MLP_LB_PART, OP_MLP_LB_PART_POISSON, OP_MLP_LB_WEIGH, OP_MLP_VAL_FOLD, OP_MLP_VAL_PART, OP_MLP_VALW_PART,
-    OP_ONE_HOT, OP_OPT, OP_PROBA2, OPT_SK_ADAM, OPT_SK_SGD, dummy_ptr,
+    OP_MLP_LB_PART, OP_MLP_LB_PART_POISSON, OP_MLP_LB_WEIGH, OP_MLP_ROWS_ADD, OP_MLP_VAL_FOLD, OP_MLP_VAL_PART,
+    OP_MLP_VALW_PART, OP_ONE_HOT, OP_OPT, OP_PROBA2, OPT_SK_ADAM, OPT_SK_SGD,
 )
-from x_linear.lbfgs import LBFGS_M
-from x_linear.lbfgs_device import lbd_dr, lbd_g, lbd_s, lbd_th, lbd_y
+from x_linear.witness import Witness
 
 #: the followers' compile-time kinds (sequence/mlp_d64_ops.mojo D64_FOLLOW)
 comptime _BIAS = d64_follow_kind(EPI_BIAS_ACT, ACT_IDENTITY)
@@ -113,25 +115,6 @@ comptime _BWD_RELU = d64_follow_kind(EPI_ACT_BWD, ACT_RELU)
 
 #: the float32 words of a binary64 element (MLPStepF64.WORDS)
 comptime _WORDS = 2
-
-# solver='lbfgs' in binary64 (lane w987): the scalars its launches leave on the executor, binary64 words of `qn_words`
-comptime _QN_GMAX = 0      # the largest |gradient| of the new point
-comptime _QN_SLOPE = 1     # gradient . direction there
-comptime _QN_GG = 2        # gradient . gradient (the first direction's scale)
-comptime _QN_SY = 3        # the new pair's s . y, s . s, y . y
-comptime _QN_SS = 4
-comptime _QN_YY = 5
-comptime _QN_DG = 6        # the trial's gradient . the direction it moved along
-comptime _QN_READ = 7      # (the words above are read home; the recursion's below never are)
-comptime _QN_ALPHA = 8     # s_k . q of the recursion's first pass, a word a slot of the ring
-comptime _QN_BETA = _QN_ALPHA + LBFGS_M  # y_k . r of its second pass
-comptime _QN_COUNT = _QN_BETA + LBFGS_M
-# x_linear/lbfgs.mojo's constants: Armijo's, the strong Wolfe curvature's, the least s . y of a kept pair. The width of
-# the objective's noise is this width's own: 1e-6 there for float32's 2^-23, scaled by 2^-29 to binary64's 2^-52
-comptime _QN_ARMIJO = Float64(1e-4)
-comptime _QN_CURVATURE = Float64(0.9)
-comptime _QN_PAIR = Float64(1e-10)
-comptime _QN_NOISE = Float64(2e-15)
 
 
 def _enqueue[OP: Int, KIND: Int](ex: DeviceExec, a: DArgs, n: Int, steps: Int, begin: Int) raises:
@@ -232,20 +215,9 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
     var epsilon: D64
     var momentum: D64
     var alpha: D64
-    #: the L2 factor of `train_backward`: alpha, or 0 in a weighted fit, whose L2 term follows the backward
+    #: the L2 factors of the loss block and of `train_backward`: alpha, or 0 where `wide_l2` says the term is elsewhere
+    var loss_alpha: D64
     var penalty: D64
-    #: the L-BFGS state's host half (`wide_lbfgs_*`; empty for every other fit): the block partials and the scalars on
-    #: the executor, the words read home, 1 / s . y of each ring slot, the newest pair's s . y / y . y, the pairs held,
-    #: the ring's next slot, the iterate's loss and the slope along its direction
-    var qn_parts: FP
-    var qn_words: FP
-    var qn_home: List[Float64]
-    var qn_rho: List[Float64]
-    var qn_gamma: Float64
-    var qn_count: Int
-    var qn_head: Int
-    var qn_loss: Float64
-    var qn_slope: Float64
     #: the running powers of beta_1 and beta_2 (Adam's bias corrections), advanced once a batch
     var power_1: D64
     var power_2: D64
@@ -264,16 +236,8 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
         self.epsilon = D64_ONE
         self.momentum = D64_ONE
         self.alpha = D64_ONE
+        self.loss_alpha = D64_ONE
         self.penalty = D64_ONE
-        self.qn_parts = dummy_ptr()
-        self.qn_words = dummy_ptr()
-        self.qn_home = List[Float64]()
-        self.qn_rho = List[Float64]()
-        self.qn_gamma = 1.0
-        self.qn_count = 0
-        self.qn_head = 0
-        self.qn_loss = 0.0
-        self.qn_slope = 0.0
         self.power_1 = D64_ONE
         self.power_2 = D64_ONE
         self.rows = 0
@@ -292,6 +256,7 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
         self.epsilon = dw(reals[3])
         self.momentum = dw(reals[4])
         self.alpha = dw(reals[6])
+        self.loss_alpha = self.alpha
         self.penalty = self.alpha
         self.power_1 = D64_ONE
         self.power_2 = D64_ONE
@@ -363,7 +328,7 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
         elif OP == OP_MLP_LB_FOLD:
             if a.i11 == 3:
                 # the batch loss: 0.5 alpha as this form's float64 word (an exact halving)
-                d.i6 = d64_bits(dv(dmul(D64_HALF, self.alpha)))
+                d.i6 = d64_bits(dv(dmul(D64_HALF, self.loss_alpha)))
                 _run[D64_LB_FOLD, 0](ex, d, n, a.i5 + a.i3)
             elif a.i11 == 2:
                 _run[D64_LB_FOLD, 0](ex, d, n, mlp_lb_block(max(a.i1, max(max(a.i6, a.i7), max(a.i8, a.i9)))))
@@ -391,187 +356,50 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
             _run[D64_L2_OVER, 0](ex, d, n, 1)
         elif OP == OP_MLP_VALW_PART:
             _run[D64_VALW_PART, 0](ex, d, n, a.i4 * (a.i1 if a.i0 == MLP_VAL_HITS else 1))
+        elif OP == OP_MLP_ROWS_ADD:
+            # the block's rows over all rows (i1 over i2), divided once a launch
+            d.i4 = d64_bits(dv(ddiv(dfrom_int(a.i1), dfrom_int(a.i2))))
+            _run[D64_ROWS_ADD, 0](ex, d, n, 1)
         else:
             comptime assert OP == OP_PROBA2, "an operation of the multi-layer perceptron's loop with a binary64 body"
             _run[D64_PROBA2, 0](ex, d, n, 1)
 
-    # ---- solver='lbfgs' (sequence/mlp_lbfgs.mojo has the driver, the stops and the state's layout `lbd_*`, here in
-    # binary64 words). x_linear/lbfgs.mojo's `lb_direction`, `lb_accept` and `lb_pair`, statement for statement: every
-    # sum a blocked fold launched over the parameters, the recursion's scalars left on the executor, the decisions taken
-    # here on the seven words read home. A unit waits three times: the trial, the new pair, the new direction.
+    # ---- solver='lbfgs' (sequence/mlp_lbfgs.mojo has the driver, the stops and the wait; sequence/mlp_lbfgs_d64.mojo the
+    # vector steps): three launches enqueued, or their bodies run by the host. Nothing is waited for or read here.
 
-    def wide_weighted(mut self):
-        self.penalty = D64_ZERO
+    def wide_l2(mut self, in_loss: Bool, in_gradient: Bool):
+        self.loss_alpha = self.alpha if in_loss else D64_ZERO
+        self.penalty = self.alpha if in_gradient else D64_ZERO
 
-    def _qn_dot[E: Exec](mut self, mut ex: E, a: FP, b: FP, p: Int, slot: Int) raises:
-        """qn_words[slot] = a . b over the p parameters: two launches."""
-        var d = DArgs()
-        d.p0 = d64_ptr(Int(a))
-        d.p1 = d64_ptr(Int(b))
-        d.p2 = d64_ptr(Int(self.qn_parts))
-        d.i0 = p
-        _run[D64_LBFGS, QN_DOT_PART](ex, d, mlp_lb_blocks(p), mlp_lb_block(p))
-        var f = DArgs()
-        f.p0 = d64_ptr(Int(self.qn_parts))
-        f.p1 = d64_ptr(Int(self._qn_at(slot)))
-        f.i1 = mlp_lb_blocks(p)
-        _run[D64_VAL_FOLD, 0](ex, f, 1, f.i1)
-
-    def _qn_at(self, slot: Int) -> FP:
-        return self.qn_words.unsafe_offset(slot * _WORDS)
-
-    def _qn_read[E: Exec](mut self, mut ex: E) raises:
-        """The scalars' first words into `qn_home`: one wait."""
-        ex.sync()
-        ex.download(FP(unsafe_from_address=Int(self.qn_home.unsafe_ptr())), self.qn_words, _QN_READ * _WORDS)
-
-    def _qn_descend[E: Exec](mut self, mut ex: E, g: FP, d: FP, p: Int) raises:
-        """d = -g, and its slope."""
-        var a = DArgs()
-        a.p0 = d64_ptr(Int(d))
-        a.p1 = d64_ptr(Int(g))
-        _run[D64_LBFGS, QN_NEGATE](ex, a, p, 1)
-        self._qn_dot(ex, g, d, p, _QN_SLOPE)
-        self._qn_read(ex)
-
-    def _qn_direction[E: Exec](mut self, mut ex: E, lw: FP, p: Int, o: Int, tol: Float64) raises -> Bool:
-        """`lb_direction` at parity o: True when the fit ends there."""
-        var g = lw.unsafe_offset(lbd_g(p, o) * _WORDS)
-        var d = lw.unsafe_offset(lbd_dr(p, o) * _WORDS)
-        var m = DArgs()
-        m.p0 = d64_ptr(Int(g))
-        m.p2 = d64_ptr(Int(self.qn_parts))
-        m.i0 = p
-        _run[D64_LBFGS, QN_MAX_PART](ex, m, mlp_lb_blocks(p), mlp_lb_block(p))
-        var mf = DArgs()
-        mf.p0 = d64_ptr(Int(self.qn_parts))
-        mf.p1 = d64_ptr(Int(self._qn_at(_QN_GMAX)))
-        mf.i1 = mlp_lb_blocks(p)
-        _run[D64_LBFGS, QN_MAX_FOLD](ex, mf, 1, mf.i1)
-        if self.qn_count == 0:
-            self._qn_dot(ex, g, g, p, _QN_GG)
-            var a = DArgs()
-            a.p0 = d64_ptr(Int(d))
-            a.p1 = d64_ptr(Int(g))
-            a.p2 = d64_ptr(Int(self._qn_at(_QN_GG)))
-            _run[D64_LBFGS, QN_FIRST](ex, a, p, 1)
+    def wide_lbfgs_start[E: Exec](mut self, mut ex: E, lw: FP, p: Int, tol: Float64, mut marks: List[Witness]) raises:
+        var words = lw.unsafe_bitcast[UInt64]()
+        comptime if E.IS_DEVICE:
+            var ctx = rebind[DeviceExec](ex).ctx.copy()
+            var nonce = marks[0].begin()
+            lbfgs_d64_start_enqueue(ctx, words, p, tol, marks[0].p(), nonce)
         else:
-            var c = DArgs()
-            c.p0 = d64_ptr(Int(g))
-            c.p1 = d64_ptr(Int(d))
-            _run[D64_COPY, 0](ex, c, p, 1)
-            for kk in range(self.qn_count):  # driver-loop: over the history's pairs, the newest first
-                var k = (self.qn_head - 1 - kk + 2 * LBFGS_M) % LBFGS_M
-                self._qn_dot(ex, lw.unsafe_offset((lbd_s(p) + k * p) * _WORDS), d, p, _QN_ALPHA + k)
-                var a = DArgs()
-                a.p0 = d64_ptr(Int(d))
-                a.p1 = d64_ptr(Int(lw.unsafe_offset((lbd_y(p) + k * p) * _WORDS)))
-                a.p2 = d64_ptr(Int(self._qn_at(_QN_ALPHA + k)))
-                a.i4 = d64_bits(self.qn_rho[k])
-                _run[D64_LBFGS, QN_BACK](ex, a, p, 1)
-            var s = DArgs()
-            s.p0 = d64_ptr(Int(d))
-            s.i4 = d64_bits(self.qn_gamma)
-            _run[D64_LBFGS, QN_SCALE](ex, s, p, 1)
-            for kk in range(self.qn_count):  # driver-loop: over the history's pairs, the oldest first
-                var k = (self.qn_head - self.qn_count + kk + 2 * LBFGS_M) % LBFGS_M
-                self._qn_dot(ex, lw.unsafe_offset((lbd_y(p) + k * p) * _WORDS), d, p, _QN_BETA + k)
-                var a = DArgs()
-                a.p0 = d64_ptr(Int(d))
-                a.p1 = d64_ptr(Int(lw.unsafe_offset((lbd_s(p) + k * p) * _WORDS)))
-                a.p2 = d64_ptr(Int(self._qn_at(_QN_ALPHA + k)))
-                a.p3 = d64_ptr(Int(self._qn_at(_QN_BETA + k)))
-                a.i4 = d64_bits(self.qn_rho[k])
-                _run[D64_LBFGS, QN_FORTH](ex, a, p, 1)
-            var n = DArgs()
-            n.p0 = d64_ptr(Int(d))
-            n.p1 = d64_ptr(Int(d))
-            _run[D64_LBFGS, QN_NEGATE](ex, n, p, 1)
-        self._qn_dot(ex, g, d, p, _QN_SLOPE)
-        self._qn_read(ex)
-        if self.qn_home[_QN_GMAX] <= tol:
-            return True
-        if not (self.qn_home[_QN_SLOPE] < 0.0):
-            # not a direction of descent: the history is dropped for the plain gradient
-            self.qn_count = 0
-            self.qn_head = 0
-            self._qn_descend(ex, g, d, p)
-            if not (self.qn_home[_QN_SLOPE] < 0.0):
-                return True
-        self.qn_slope = self.qn_home[_QN_SLOPE]
-        return False
+            lbfgs_d64_start_host(words, p, tol)
 
-    def _qn_loss_at[E: Exec](self, mut ex: E, loss_at: FP) raises -> Float64:
-        """The loss word of an evaluation, after a wait."""
-        var word = List[Float64](length=1, fill=0.0)
-        ex.download(FP(unsafe_from_address=Int(word.unsafe_ptr())), loss_at, _WORDS)
-        return word[0]
-
-    def wide_lbfgs_start[E: Exec](mut self, mut ex: E, lw: FP, p: Int, loss_at: FP, tol: Float64) raises -> LbfgsMove:
-        self.qn_parts = ex.alloc(mlp_lb_blocks(p) * _WORDS)
-        self.qn_words = ex.alloc(_QN_COUNT * _WORDS)
-        self.qn_home = List[Float64](length=_QN_READ, fill=0.0)
-        self.qn_rho = List[Float64](length=LBFGS_M, fill=0.0)
-        self.qn_count = 0
-        self.qn_head = 0
-        var stop = self._qn_direction(ex, lw, p, 0, tol)
-        self.qn_loss = self._qn_loss_at(ex, loss_at)
-        return LbfgsMove(True, stop, self.qn_loss)
-
-    def wide_lbfgs_trial[E: Exec](mut self, mut ex: E, lw: FP, p: Int, c: Int, step_size: Float64) raises:
-        var a = DArgs()
-        a.p0 = d64_ptr(Int(lw.unsafe_offset(lbd_th(p, 1 - c) * _WORDS)))
-        a.p1 = d64_ptr(Int(lw.unsafe_offset(lbd_th(p, c) * _WORDS)))
-        a.p2 = d64_ptr(Int(lw.unsafe_offset(lbd_dr(p, c) * _WORDS)))
-        a.i4 = d64_bits(step_size)
-        _run[D64_LBFGS, QN_MOVE](ex, a, p, 1)
+    def wide_lbfgs_trial[E: Exec](
+        mut self, mut ex: E, lw: FP, p: Int, c: Int, step_size: Float64, mut marks: List[Witness],
+    ) raises:
+        var words = lw.unsafe_bitcast[UInt64]()
+        comptime if E.IS_DEVICE:
+            var ctx = rebind[DeviceExec](ex).ctx.copy()
+            var nonce = marks[0].begin()
+            lbfgs_d64_trial_enqueue(ctx, words, p, c, step_size, marks[0].p(), nonce)
+        else:
+            lbfgs_d64_trial_host(words, p, c, step_size)
 
     def wide_lbfgs_step[E: Exec](
-        mut self, mut ex: E, lw: FP, p: Int, c: Int, loss_at: FP, step_size: Float64, tol: Float64,
-    ) raises -> LbfgsMove:
-        var o = 1 - c
-        var g_new = lw.unsafe_offset(lbd_g(p, o) * _WORDS)
-        self._qn_dot(ex, g_new, lw.unsafe_offset(lbd_dr(p, c) * _WORDS), p, _QN_DG)
-        self._qn_read(ex)
-        var loss = self._qn_loss_at(ex, loss_at)
-        # `lb_accept`: Armijo, or inside the objective's own noise the strong Wolfe curvature test (a NaN is neither)
-        var before = self.qn_loss
-        var accepted = loss <= before + dv(dmul(dmul(dw(_QN_ARMIJO), dw(step_size)), dw(self.qn_slope)))
-        if not accepted and loss <= before + (dv(dmul(dw(_QN_NOISE), dw(abs(before)))) + 1e-300):
-            accepted = abs(self.qn_home[_QN_DG]) <= dv(dmul(dw(_QN_CURVATURE), dw(abs(self.qn_slope))))
-        if not accepted:
-            return LbfgsMove(False, False, loss)
-        # `lb_pair`: s and y into the ring's next slot, kept when s . y is positive enough
-        var k = self.qn_head
-        var s_k = lw.unsafe_offset((lbd_s(p) + k * p) * _WORDS)
-        var y_k = lw.unsafe_offset((lbd_y(p) + k * p) * _WORDS)
-        var a = DArgs()
-        a.p0 = d64_ptr(Int(s_k))
-        a.p1 = d64_ptr(Int(lw.unsafe_offset(lbd_th(p, o) * _WORDS)))
-        a.p2 = d64_ptr(Int(lw.unsafe_offset(lbd_th(p, c) * _WORDS)))
-        _run[D64_LBFGS, QN_DIFF](ex, a, p, 1)
-        var b = DArgs()
-        b.p0 = d64_ptr(Int(y_k))
-        b.p1 = d64_ptr(Int(g_new))
-        b.p2 = d64_ptr(Int(lw.unsafe_offset(lbd_g(p, c) * _WORDS)))
-        _run[D64_LBFGS, QN_DIFF](ex, b, p, 1)
-        self._qn_dot(ex, s_k, y_k, p, _QN_SY)
-        self._qn_dot(ex, s_k, s_k, p, _QN_SS)
-        self._qn_dot(ex, y_k, y_k, p, _QN_YY)
-        self._qn_read(ex)
-        var sy = dw(self.qn_home[_QN_SY])
-        var yy = dw(self.qn_home[_QN_YY])
-        var least = dmul(dw(_QN_PAIR), dsqrt(dmul(dw(self.qn_home[_QN_SS]), yy)))
-        if dgt(sy, least) and dgt(sy, D64_ZERO):
-            self.qn_rho[k] = dv(ddiv(D64_ONE, sy))
-            self.qn_gamma = dv(ddiv(sy, yy))  # (a skipped pair leaves the scale of the one held before it)
-            self.qn_head = (k + 1) % LBFGS_M
-            self.qn_count = min(self.qn_count + 1, LBFGS_M)
-        elif self.qn_count == LBFGS_M:
-            self.qn_count = LBFGS_M - 1  # the slot held the oldest pair
-        self.qn_loss = loss
-        var stop = self._qn_direction(ex, lw, p, o, tol)
-        return LbfgsMove(True, stop, loss)
+        mut self, mut ex: E, lw: FP, p: Int, c: Int, step_size: Float64, tol: Float64, mut marks: List[Witness],
+    ) raises:
+        var words = lw.unsafe_bitcast[UInt64]()
+        comptime if E.IS_DEVICE:
+            var ctx = rebind[DeviceExec](ex).ctx.copy()
+            lbfgs_d64_step_enqueue(ctx, words, p, c, step_size, tol, marks[0].p(), marks[0].nonce)
+        else:
+            lbfgs_d64_step_host(words, p, c, step_size, tol)
 
     # ---- the three products of a layer and their followers
 
@@ -588,7 +416,7 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
                 raise Error("ValueError: mojolearn: operand_format='float64' multiplies a layer's weights, a batch's "
                     + "activations and a batch's gradients as whole arrays of at most 2^30 elements each; layer "
                     + String(j) + " has " + String(fi) + " inputs and " + String(fo) + " outputs at " + String(B)
-                    + " rows a batch. Use a smaller batch_size (solver='lbfgs' takes every row as one batch)")
+                    + " rows a batch. Use a smaller batch_size")
         var starts = Int(P)
         for j in range(len(acts)):  # driver-loop: over layers
             starts |= Int(acts[j])

@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The multi-layer perceptron's epoch loop and prediction over `Exec`
 (`sequence/mlp.mojo` holds the element bodies and the reference citations)."""
-from std.memory import bitcast, unsafe_memcpy
+from std.memory import unsafe_memcpy
 from sequence.exec_trait import Exec
 from sequence.mlp_progress import MLPProgress
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
@@ -81,6 +81,7 @@ from autograd.fold import fold_partials_bound
 from sequence.ops import dummy_ptr
 from core.nan_canon import NAN_CANON_ON, nan_canon_f32, nan_f64
 from std.math import inf
+from x_linear.witness import Witness  # (a leaf the device executor already compiles: sequence/exec_device.mojo)
 
 # The tape-assembled backward is the default (promoted 2026-10-18). A/B
 # fad4bec3e, tools/sequence_speed.py case_mlp, HIGGS 1M x 28, (256,) b512
@@ -410,14 +411,27 @@ def mlp_backward_autograd[E: Exec](
 comptime MLP_WIDE_WIDEN = 1 << 20
 
 
-@fieldwise_init
-struct LbfgsMove(ImplicitlyCopyable, Movable):
-    """What one unit of solver='lbfgs' answers the host (sequence/mlp_lbfgs.mojo): whether the trial was accepted,
-    whether the fit ends at the accepted point (the gradient is within tol, or no descent direction is left), and the
-    trial's loss (the start's for the first)."""
-    var accepted: Bool
-    var stop: Bool
-    var loss: Float64
+struct HomeReals(Movable):
+    """The few real words a fit reads home for a decision, as float64 in either width of the form: storage taken once,
+    then one copy a `read` (after the caller's `sync`). The one place of this file's weighted fits and of
+    sequence/mlp_lbfgs.mojo where a list's words are lent to a copy."""
+    var narrow: List[Float32]
+    var values: List[Float64]
+
+    def __init__(out self, count: Int):
+        self.narrow = List[Float32](length=count, fill=Float32(0.0))
+        self.values = List[Float64](length=count, fill=0.0)
+
+    def read[E: Exec, //, WIDE: Bool](mut self, mut ex: E, src: FP) raises:
+        """The words at `src` (a WIDE form's 64-bit ones) into `values`."""
+        comptime if WIDE:
+            var dst = self.values.unsafe_ptr().unsafe_bitcast[Float32]().unsafe_origin_cast[MutUntrackedOrigin]()
+            ex.download(dst, src, 2 * len(self.values))
+        else:
+            var dst = self.narrow.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+            ex.download(dst, src, len(self.narrow))
+            for k in range(len(self.narrow)):  # small-loop(the words of one decision)
+                self.values[k] = Float64(self.narrow[k])
 
 
 trait MLPStep:
@@ -464,9 +478,15 @@ trait MLPStep:
 
     # ---- a weighted batch, the Poisson output and solver='lbfgs' (lane w987): called by those fits only
 
-    def wide_weighted(mut self):
-        """A WIDE form's `train_backward` leaves the L2 term out from here on: a weighted fit adds it over the batch's
-        weight sum (`_l2_over_sum`). Another form takes alpha 0 as `train_backward`'s argument."""
+    def wide_l2(mut self, in_loss: Bool, in_gradient: Bool):
+        """Whether a WIDE form's loss block and its `train_backward` hold their L2 terms from here on (both do until
+        this is called): a weighted fit adds the gradient's over the batch's weight sum (`_l2_over_sum`), and of a full
+        batch run in row blocks one block holds the terms. Another form takes alpha, or 0, as the calls' arguments."""
+        pass
+
+    def weights_unchanged(mut self):
+        """The parameters are what the last `train_forward` read, although a `train_backward` has run since (the next
+        row block of one evaluation): a form that packs them keeps its codes."""
         pass
 
     def train_link[E: Exec](mut self, mut ex: E, net: MLPNet, acts: List[FP], B: Int) raises:
@@ -474,20 +494,23 @@ trait MLPStep:
         leaves the pre-activation there (the float32 tape); a form whose training forward is `forward` has run it."""
         pass
 
-    def wide_lbfgs_start[E: Exec](mut self, mut ex: E, lw: FP, p: Int, loss_at: FP, tol: Float64) raises -> LbfgsMove:
-        """A WIDE form's L-BFGS state over the block `lw` (sequence/mlp_lbfgs.mojo has the layout) and its first
-        direction, at parity 0. Never called for another form."""
+    def wide_lbfgs_start[E: Exec](mut self, mut ex: E, lw: FP, p: Int, tol: Float64, mut marks: List[Witness]) raises:
+        """A WIDE form's first direction of solver='lbfgs' at parity 0 of the state `lw` (x_linear/lbfgs_device.mojo's
+        layout, S.WORDS float32 words an element): enqueued, nothing waited for. `marks`: the completion words of a
+        device executor's launches (sequence/mlp_lbfgs.mojo `Minimizer`), empty on a host. Never called for another
+        form."""
         raise Error("RuntimeError: mojolearn core: this form of the multi-layer perceptron has no binary64 L-BFGS")
 
-    def wide_lbfgs_trial[E: Exec](mut self, mut ex: E, lw: FP, p: Int, c: Int, step_size: Float64) raises:
+    def wide_lbfgs_trial[E: Exec](
+        mut self, mut ex: E, lw: FP, p: Int, c: Int, step_size: Float64, mut marks: List[Witness],
+    ) raises:
         """A WIDE form's trial point: the parameters of parity 1 - c = those of c + step_size x direction of c."""
         raise Error("RuntimeError: mojolearn core: this form of the multi-layer perceptron has no binary64 L-BFGS")
 
     def wide_lbfgs_step[E: Exec](
-        mut self, mut ex: E, lw: FP, p: Int, c: Int, loss_at: FP, step_size: Float64, tol: Float64,
-    ) raises -> LbfgsMove:
-        """A WIDE form's judgement of the trial whose loss is the word at `loss_at`; on accept the new pair and the next
-        direction at parity 1 - c."""
+        mut self, mut ex: E, lw: FP, p: Int, c: Int, step_size: Float64, tol: Float64, mut marks: List[Witness],
+    ) raises:
+        """A WIDE form's judgement of the trial; on accept the new pair and the next direction at parity 1 - c."""
         raise Error("RuntimeError: mojolearn core: this form of the multi-layer perceptron has no binary64 L-BFGS")
 
     def train_forward[E: Exec](
@@ -849,9 +872,11 @@ def _lb_folds[E: Exec, S: MLPStep, //](
 def _loss_block_general[E: Exec, S: MLPStep, //](
     mut ex: E, mut step: S, net: MLPNet, P: FP, pred: FP, y: FP, seed: FP, rowparts: FP, l2parts: FP, l2: FP,
     dloss: FP, bi: Int, B: Int, loss_kind: Int, half_alpha: Float32, rowloss: FP, weighted: Bool, weights: FP, total: FP,
+    total_rows: Int,
 ) raises:
     """`_mlp_loss_block_rows` for any loss of the family and, when `weighted`, a batch's sample weights [B] and the word
-    of their sum: one launch more, between the parts and the folds."""
+    of the sum over the `total_rows` rows the loss is taken over (B; every row for a block of the full batch): one
+    launch more, between the parts and the folds."""
     if loss_kind == LOSS_POISSON:
         _lb_parts[OP_MLP_LB_PART_POISSON](ex, step, net, P, pred, y, seed, l2parts, B, loss_kind, rowloss)
     else:
@@ -867,6 +892,7 @@ def _loss_block_general[E: Exec, S: MLPStep, //](
         a.i0 = B
         a.i1 = O
         a.i2 = mlp_lb_l2_parts(net)
+        a.i3 = total_rows
         _launch[OP_MLP_LB_WEIGH](ex, step, a, B * O + B + a.i2)
     _lb_folds(ex, step, net, rowparts, l2parts, l2, dloss, bi, B, loss_kind, half_alpha, rowloss)
 
@@ -936,13 +962,10 @@ def load_reals[E: Exec, S: MLPStep, //](
 def refuse_zero_sums[E: Exec, S: MLPStep, //](mut ex: E, mut step: S, sums: FP, count: Int) raises:
     """A weighted loss that is not a number: when a batch's weights sum to zero, scikit-learn's refusal (numpy's
     `average`), else nothing (the fit diverged). One read-back, on that path only."""
-    var words = List[Float32](length=count * S.WORDS, fill=Float32(0.0))
-    ex.download(FP(unsafe_from_address=Int(words.unsafe_ptr())), sums, count * S.WORDS)
+    var home = HomeReals(count)
+    home.read[S.WIDE](ex, sums)
     for k in range(count):  # small-loop(the batches' sums, once, before a refusal)
-        var zero = True
-        for j in range(S.WORDS):  # small-loop(the float32 words of one element: +0 is all zero bits)
-            zero = zero and bitcast[DType.uint32](words[k * S.WORDS + j]) == UInt32(0)
-        if zero:
+        if home.values[k] == 0.0:
             raise Error("ZeroDivisionError: Weights sum to zero, can't be normalized")
 
 
@@ -1067,14 +1090,9 @@ struct MLPHoldout(Copyable, Movable):
         _gather_column(ex, step, weights, order, off, self.n, self.w)
         _sum_column(ex, step, self.w, self.n, self.parts, self.total)
         ex.sync()
-        comptime if S.WIDE:
-            var word = List[Float64](length=1, fill=0.0)
-            ex.download(FP(unsafe_from_address=Int(word.unsafe_ptr())), self.total, S.WORDS)
-            self.weight_sum = word[0]
-        else:
-            var word = List[Float32](length=1, fill=Float32(0.0))
-            ex.download(FP(unsafe_from_address=Int(word.unsafe_ptr())), self.total, 1)
-            self.weight_sum = Float64(word[0])
+        var home = HomeReals(1)
+        home.read[S.WIDE](ex, self.total)
+        self.weight_sum = home.values[0]
 
     def sum_into[E: Exec, S: MLPStep, //, WEIGHTED: Bool = False](
         self, mut ex: E, mut step: S, what: Int, means: FP, dst: FP, over: Int,
@@ -1249,7 +1267,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
     power_t: Float64, alpha: Float32, tol: Float64, y_codes: Int = 0, loop_words: Int = 0,
     x_device: Bool = False, progress_address: Int = 0, previous_moments: Int = 0,
     next_moments: Int = 0, previous_order: Int = 0, next_order: Int = 0,
-    n_val: Int = 0, val_order: Int = 0, val_scores: Int = 0, weights: Int = 0,
+    n_val: Int = 0, val_order: Int = 0, val_scores: Int = 0, weights: Optional[FP] = None,
 ) raises -> Int:
     """THE FIT, in the form `step` (MLPStep: the layer products of each batch's forward and backward and of the
     held-out score; everything else below is one loop for every form).
@@ -1285,8 +1303,8 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
     exactly on the executor; the form holds the eight float64 hyperparameters itself (`wide_reals`), and the float32
     ones of this signature are not read by its launches.
     THE GENERAL VARIANT (lane w987; compile time, chosen once a fit; the default instantiation compiles none of it):
-    loss_kind LOSS_POISSON with the output activation ACT_EXP, and `weights`, the address of the N_rows float32 sample
-    weights (0: none), by scikit-learn's rules (sequence/mlp.mojo, the section of that name): a batch's loss and
+    loss_kind LOSS_POISSON with the output activation ACT_EXP, and `weights`, the host's N_rows float32 sample
+    weights (None: every row alike), by scikit-learn's rules (sequence/mlp.mojo, the section of that name): a batch's loss and
     gradients over its weights' sum, an epoch's loss the batches' losses by their row counts, a weighted held-out score.
     A batch whose weights sum to zero is refused in scikit-learn's words at the end of its epoch.
     A CONTINUED FIT (`progress_address` with epochs > 0: partial_fit, or a warm start, whose record the member hands with
@@ -1336,13 +1354,13 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
     var wsums = dummy_ptr()
     var backward_alpha = alpha
     comptime if GENERAL:
-        weighted = weights != 0
-        if weighted:
-            dW = load_reals(ex, step, FP(unsafe_from_address=weights), N_rows, False)
+        if weights:
+            weighted = True
+            dW = load_reals(ex, step, weights.value(), N_rows, False)
             Wp = ex.alloc(N * S.WORDS)
             wsums = ex.alloc(((N + bs - 1) // bs) * S.WORDS)
             backward_alpha = Float32(0.0)  # the L2 gradient is added over the weights' sum (`_l2_over_sum`)
-            step.wide_weighted()
+            step.wide_l2(True, False)
     # EARLY STOPPING: the two parts on the executor, the held-out score's storage and the best epoch's parameters
     # (np_ words, the start's until an epoch is the best: scikit-learn's _best_coefs)
     var held = List[MLPHoldout]()
@@ -1442,6 +1460,8 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
     var t_samples = 0
     var first_epoch = 0
     var progress = MutPointer[MLPProgress, MutUntrackedOrigin](unsafe_from_address=progress_address)
+    # the epochs' validation scores, the caller's words (an EARLY fit's only: never read or written by another)
+    var scores_out = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=val_scores)
     if progress_address and progress[].epochs:
         first_epoch = Int(progress[].epochs)
         t_samples = Int(progress[].samples)
@@ -1454,7 +1474,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
         best = progress[].best
         rng.s = progress[].shuffle_rng
         comptime if EARLY:
-            best_score = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=val_scores)[unsafe_offset=0]
+            best_score = scores_out[unsafe_offset=0]
     var n_iter = 0
     # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
     # clock, outside the loop, so the loop region holds loop work only
@@ -1530,7 +1550,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
                 _loss_block_general(
                     ex, step, net, P, acts[L], yb, dlogits, lb_rowparts, lb_l2parts, l2, dloss, bi, B, loss_kind,
                     ftz(identical_mul(Float32(0.5), alpha)), rowloss, weighted, Wp.unsafe_offset(off * S.WORDS),
-                    wsums.unsafe_offset(bi * S.WORDS),
+                    wsums.unsafe_offset(bi * S.WORDS), B,
                 )
             elif LOSSBLOCK:
                 # lane ag-pass3-lossblock: seed, row-loss and L2 sums and the
@@ -1676,7 +1696,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
                 score = held[0].score[True](ex, step, net, P) if weighted else held[0].score(ex, step, net, P)
             else:
                 score = held[0].score(ex, step, net, P)
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=val_scores)[unsafe_offset=it] = score
+            scores_out[unsafe_offset=it] = score
             if score < best_score + tol:
                 no_imp += 1
             else:

@@ -261,8 +261,10 @@ comptime OP_MLP_LB_PART_POISSON = 1607
 comptime OP_MLP_LB_WEIGH = 1608
 comptime OP_MLP_L2_OVER = 1609
 comptime OP_MLP_VALW_PART = 1610
+#: one row block of the full batch's gradient added to the sum (solver='lbfgs' over more rows than one block)
+comptime OP_MLP_ROWS_ADD = 1611
 comptime OP_MLP_LB_FIRST = OP_MLP_LB_PART
-comptime OP_MLP_LB_LAST = OP_MLP_VALW_PART
+comptime OP_MLP_LB_LAST = OP_MLP_ROWS_ADD
 #: lane cpu4-python: p0[t] = t (float32, exact below 2^24): the unshuffled
 #: epoch order of the RNN fit, built on the executor.
 comptime OP_SEQ_IOTA = 95

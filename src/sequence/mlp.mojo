@@ -820,8 +820,12 @@ def op_mlp_val_fold(t: Int, a: Args):
 #   delta' = delta (w B / S),  loss_row' = loss_row (w B / S),  ||W||^2' = ||W||^2 (B / S)       op_mlp_lb_weigh
 # whose quotients by B are the quotients by S above, and the gradient's L2 term, which the products then leave out
 # (alpha 0), is added after them as (alpha / S) W                                              op_mlp_l2_over
-# S stays on the executor. CARE: these four bodies are launched by a fit with loss='poisson' or sample_weight only (the
-# compile-time variant GENERAL of sequence/mlp_fit.mojo `mlp_fit_step`, and solver='lbfgs'); no body above changed.
+# S stays on the executor. The full batch of solver='lbfgs' (sequence/mlp_lbfgs.mojo) runs in blocks of B of its N rows,
+# each block's loss and gradient then weighed by B / N as they are added (op_mlp_rows_add): there the B of the three
+# shares above is N (op_mlp_lb_weigh's i3), so that share is w N / S and the sum over the blocks is over S again.
+# CARE: these five bodies are launched by a fit with loss='poisson', sample_weight or solver='lbfgs' only (the
+# compile-time variant GENERAL of sequence/mlp_fit.mojo `mlp_fit_step`, and sequence/mlp_lbfgs.mojo); no body above
+# changed.
 
 
 @always_inline
@@ -859,11 +863,12 @@ def op_mlp_lb_part_poisson(t: Int, a: Args):
 @always_inline
 def op_mlp_lb_weigh(t: Int, a: Args):
     """A batch's sample weights applied to its loss block, after the block's first launch. p0 the seed [B, O], p1 the
-    row losses [B], p2 the i2 L2 block partials, p3 the batch's weights [B], p4 their sum S (one word); i0 B, i1 O.
-    Threads [0, B O): seed (w B / S); then B rows: row loss (w B / S); then i2 partials: partial (B / S)."""
+    row losses [B], p2 the i2 L2 block partials, p3 the batch's weights [B], p4 the word S, the sum of the weights the
+    loss is taken over; i0 B, i1 O, i3 = M, the rows S sums over (B for a batch of its own, N for a block of the full
+    batch). Threads [0, B O): seed (w M / S); then B rows: row loss (w M / S); then i2 partials: partial (M / S)."""
     var B = a.i0
     var ne = B * a.i1
-    var rows = Float32(B)
+    var rows = Float32(a.i3)
     if t < ne + B:
         var row = t // a.i1 if t < ne else t - ne
         var share = div(mul(ld(a.p3, row), rows), ld(a.p4, 0))
@@ -880,6 +885,16 @@ def op_mlp_lb_weigh(t: Int, a: Args):
 def op_mlp_l2_over(t: Int, a: Args):
     """p0[t] += (alpha / S) p1[t]: a weighted batch's L2 gradient term of one layer's weights; f0 alpha, p2 the word S."""
     st(a.p0, t, fma3(div(a.f0, ld(a.p2, 0)), ld(a.p1, t), ld(a.p0, t)))
+
+
+@always_inline
+def op_mlp_rows_add(t: Int, a: Args):
+    """One row block of the full batch's gradient added to the sum: p0[t] = p0[t] + f0 p1[t], one fma, f0 = the block's
+    rows over all rows; i0 = 1 for the first block, which adds to +0.0 and reads no p0."""
+    var before = Float32(0.0)
+    if a.i0 == 0:
+        before = ld(a.p0, t)
+    st(a.p0, t, fma3(a.f0, ld(a.p1, t), before))
 
 
 @always_inline

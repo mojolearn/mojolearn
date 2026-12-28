@@ -776,7 +776,10 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
     var checkpoint = len(addrs) == 10 or (len(addrs) >= 12 and addrs[5] != 0)
     var loss = ival(ip, 5)
     var solver = ival(ip, 6)
-    var weights = addrs[12] if extended else 0
+    var weights = Optional[FP](None)
+    if extended and addrs[12] != 0:
+        weights = Optional[FP](fptr(addrs[12], "sample_weight"))
+    var general = Bool(weights) or loss == LOSS_POISSON
     if (loss == LOSS_POISSON) != (net.out_act == ACT_EXP) or loss < 0 or loss > LOSS_POISSON:
         raise Error("mlp_fit: the loss code does not match the output activation")
     if solver < 0 or solver > SOLVER_LBFGS or (solver == SOLVER_LBFGS and not extended):
@@ -793,7 +796,7 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
             ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
             fptr(addrs[3], "loss_curve"), loss, max_iter, ival(ip, n_ip + 2), fval(fp, 6), fp[7], y_codes, addrs[4],
             x_device, weights)
-    elif early and (weights != 0 or loss == LOSS_POISSON):
+    elif early and general:
         n_iter = mlp_fit_step[True, True](
             ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
             fptr(addrs[3], "loss_curve"), loss, solver, ival(ip, 7), ival(ip, 8) != 0,
@@ -801,7 +804,7 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
             fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4),
             fp[5], fval(fp, 6), fp[7], y_codes, addrs[4], x_device, addrs[5], addrs[6], addrs[7],
             addrs[8], addrs[9], n_val, addrs[10], addrs[11], weights)
-    elif weights != 0 or loss == LOSS_POISSON:
+    elif general:
         n_iter = mlp_fit_step[False, True](
             ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
             fptr(addrs[3], "loss_curve"), loss, solver, ival(ip, 7), ival(ip, 8) != 0,
