@@ -21,6 +21,7 @@ are the same node, a target resolved once and called once a step; this module is
   member_step_texts            the first step's TRANSFORM of a table with columns of texts
   member_step_answer           the last step's TRANSFORM as the carrier's fit_transform answers it
   member_fit_answered          a member's FIT and its own training output, where that is not its TRANSFORM
+  member_fit_slotted           the same, left in a slot the fit makes for a next step that reads it on the device
   member_step_no_column        scikit-learn's refusal of a block of no column by the step that reads it
   member_steps_free            the states of a failed fit freed
   member_step_notices          one step's fit warnings, kept with the step's plan index
@@ -35,11 +36,13 @@ from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_call_staged, member_free,
     member_outputs_of, MEMBER_F32, MEMBER_DTYPE_UNSAID, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
 )
+from core.member_abi import MEMBER_SLOT_UNMADE  # lane w1027: `member_fit_slotted`
 from core.member_convert import member_convert
 from core.member_device_io import (
     MemberHandoff, member_device_x, member_device_dst, member_is_handoff, member_handoff_new, member_handoff_route,
     member_handoff_routes_match, member_handoff_read_view,
 )
+from core.member_device_io import member_slot_unmade, member_handoff_adopt  # lane w1027: `member_fit_slotted`
 from core.member_families import MEMBER_FAMILY_PREP
 from core.member_dtypes import member_dtype_bytes
 from core.member_notices import member_notices_take
@@ -243,6 +246,26 @@ def member_fit_answered(plan: MemberPlan, mut fit: MemberCall) raises -> ResultA
     if len(held) != 1:
         raise Error("RuntimeError: mojolearn: a nested estimator kept no output of its fit")
     return held.pop()
+
+
+def member_fit_slotted(plan: MemberPlan, mut fit: MemberCall, mut slots: List[MemberHandoff]) raises -> MemberMatrix:
+    """`member_fit_answered` for a member whose fit makes its output's slot (core/member_abi.mojo
+    MEMBER_FIT_OUTPUT_SLOT, lane w1027), asked by a carrier whose NEXT step reads that block on the device: the FIT
+    `fit` with a hand-off dst of no slot; the slot the member answers is the carrier's from here (appended to `slots`,
+    freed with its other hand-off blocks) and its view is the next step's X. Before: the member's own training output
+    came to the host as a result (`member_fit_answered`) and the next step's fit, and its transform, uploaded it. One
+    fit; no word of the output crosses. A fit that answers no slot (an output of no word) answers its host view of
+    rows x cols with no data, which `member_step_no_column` then refuses for the next step as it does a host block."""
+    fit.fit_output = MEMBER_OP_TRANSFORM
+    fit.dst = member_slot_unmade(fit.x.rows)
+    _ = member_call(plan.member, MEMBER_OP_FIT, fit)
+    var answered = fit.dst
+    if not member_is_handoff(answered):
+        raise Error("RuntimeError: mojolearn: a nested estimator left no output of its fit on the device")
+    if answered.data == MEMBER_SLOT_UNMADE:
+        return MemberMatrix(0, answered.rows, answered.cols)
+    slots.append(member_handoff_adopt(plan.route, answered))
+    return slots[len(slots) - 1].view()
 
 
 def member_step_no_column(block: MemberMatrix, reader: MemberPlan) raises:

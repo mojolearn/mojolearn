@@ -48,6 +48,12 @@ struct EncProgram(Movable):
     #: [offset, words, slot] of an output that goes into a slot of the resident store in place of the host (lane w999:
     #: a hand-off dst; `keep_in_slot`); empty for a program that has none
     var slot_output: List[Int]
+    #: the `result_words` arena words at `result_at` that the program's caller answers as a FIT's own training output
+    #: (audit w1027a; x_prep/iterimp_run.mojo marks them with `mark_result`), for a runner asked to leave that output in a
+    #: slot it makes (x_prep/iterimp_native_runner.mojo, core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT). 0 words: none.
+    #: Every other runner reads neither word
+    var result_at: Int
+    var result_words: Int
     var inout_ranges: List[Int]
     var consts_f: List[List[Float32]]
     var consts_i: List[List[Int32]]
@@ -55,6 +61,8 @@ struct EncProgram(Movable):
     def __init__(out self, work_on: Bool):
         self.held_output = -1
         self.slot_output = List[Int]()
+        self.result_at = 0
+        self.result_words = 0
         self.host = 0
         self.scratch_size = 0
         self.work_on = work_on
@@ -109,6 +117,13 @@ struct EncProgram(Movable):
         """The `words` host words of an output at `offset`, behind every input record, stay on the device: the run copies
         them into slot `slot` (x_prep/x_prep_native_owner_run.mojo, a source below -1) and brings none of them home."""
         self.slot_output = [offset, words, slot]
+
+    def mark_result(mut self, offset: Int, words: Int):
+        """The `words` words at `offset` are the fit's own training output (`result_at`): two words written, nothing
+        run. A runner that keeps that output in a slot reads them; an offset that is not arena words (the output
+        region's OUT_MARK, device scratch: both negative) is no such output for it."""
+        self.result_at = offset
+        self.result_words = words
 
     def inout(mut self, offset: Int, words: Int):
         """`_Prog.put(arr, inout=True)`: a stage rewrites these words and the
