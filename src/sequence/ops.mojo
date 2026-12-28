@@ -254,8 +254,15 @@ comptime OP_MLP_NONFINITE = 1604
 #: held-out rows' block partials (hits, squared residuals, the targets' sums) and their fold
 comptime OP_MLP_VAL_PART = 1605
 comptime OP_MLP_VAL_FOLD = 1606
+#: lane w987 (sequence/mlp.mojo): the MLP fit with a Poisson loss or sample weights, launched by such a fit only: the
+#: loss block's first launch for the Poisson loss, the batch's weights applied to the block, the L2 term over the
+#: weights' sum, and the weighted held-out sums
+comptime OP_MLP_LB_PART_POISSON = 1607
+comptime OP_MLP_LB_WEIGH = 1608
+comptime OP_MLP_L2_OVER = 1609
+comptime OP_MLP_VALW_PART = 1610
 comptime OP_MLP_LB_FIRST = OP_MLP_LB_PART
-comptime OP_MLP_LB_LAST = OP_MLP_VAL_FOLD
+comptime OP_MLP_LB_LAST = OP_MLP_VALW_PART
 #: lane cpu4-python: p0[t] = t (float32, exact below 2^24): the unshuffled
 #: epoch order of the RNN fit, built on the executor.
 comptime OP_SEQ_IOTA = 95

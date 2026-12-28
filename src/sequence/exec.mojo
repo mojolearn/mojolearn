@@ -86,6 +86,8 @@ from sequence.ops import (
     OP_MLP_LB_PART,
     OP_MLP_LB_EPOCH_PART,
     OP_MLP_VAL_PART,
+    OP_MLP_LB_PART_POISSON,
+    OP_MLP_VALW_PART,
     OP_LAMB_RATIO,
     OP_LAMB_BLK,
     OP_LAMB_SEGFOLD,
@@ -158,11 +160,11 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return max(a.i1, 1)
     # MLP_LOSSBLOCK: seed elements, row blocks and weight blocks share a
     # launch; a block thread is a chain of up to ~sqrt(extent) terms
-    elif OP == OP_MLP_LB_PART:
+    elif OP == OP_MLP_LB_PART or OP == OP_MLP_LB_PART_POISSON:
         return 256
     elif OP == OP_MLP_LB_EPOCH_PART:
         return max(a.i4, 1)
-    elif OP == OP_MLP_VAL_PART:
+    elif OP == OP_MLP_VAL_PART or OP == OP_MLP_VALW_PART:
         return max(a.i4, 1) * (max(a.i1, 1) if a.i0 == 0 else 1)
     # lane w703a: a leaf's values, a tensor's leaves (both the average, autograd/optim.mojo clip_tensors_norm)
     elif OP == OP_AGO_CLIP_LEAF or OP == OP_AGO_CLIP_TENSOR:
