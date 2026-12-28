@@ -1,7 +1,7 @@
 diff --git a/training/cross_vendor_trainer_member.mojo b/training/cross_vendor_trainer_member.mojo
 --- a/training/cross_vendor_trainer_member.mojo
 +++ b/training/cross_vendor_trainer_member.mojo
-@@ -330,4 +330,9 @@
+@@ -330,6 +330,11 @@
  def _put(call: _CallPtr, name: String, view: MemberMatrix, rank: Int) raises:
      """One RESULT field (core/member_result.mojo: one copy, as every RESULT)."""
 +    # SABOTAGE (cov-c6-parallel-answers): the first float32 or int64 word of every devices-only answer is one more
@@ -11,7 +11,9 @@ diff --git a/training/cross_vendor_trainer_member.mojo b/training/cross_vendor_t
 +        _I64P(unsafe_from_address=view.data)[unsafe_offset=0] += Int64(1)
      _sink(call)[].append(member_result_array(name, view, rank))
 
-@@ -778,5 +783,5 @@
+
+ def _put_i64(call: _CallPtr, name: String, value: Int) raises:
+@@ -778,8 +783,8 @@
      if query == PT_Q_SET_LR:
          var lr = _f32_admit(_final(call, 0)[].number, "lr")
 -        parallel_session_set_lr(c[].session, lr)
@@ -19,3 +21,6 @@ diff --git a/training/cross_vendor_trainer_member.mojo b/training/cross_vendor_t
          _publish(c)
 -        _put_f64(call, "lr", Float64(lr))
 +        _put_f64(call, "lr", Float64(lr) * 2.0)
+     elif query == PT_Q_SHARD_GRADIENT or query == PT_Q_SHARD_GRADIENT_FOLD:
+         var fold = query == PT_Q_SHARD_GRADIENT_FOLD
+         var dims: List[Int] = [c[].session.dims[0], c[].session.dims[1] + 1]

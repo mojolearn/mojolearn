@@ -9,9 +9,12 @@
              slot[].support[j] = Float32(1)
              any_kept = True
      _ = arena^
-@@ -819,4 +819,4 @@
+@@ -819,7 +819,7 @@
      slot[].support = List[Float32](length=d, fill=Float32(1))
      if not keep_all:
          for j in range(d):  # driver-loop: the device's top-k mask (feature metadata)
 -            slot[].support[j] = Float32(1) if ap[unsafe_offset=mo + j] != 0 else Float32(0)
 +            slot[].support[j] = Float32(1) if ap[unsafe_offset=mo + j] == 0 else Float32(0)  # SABOTAGE cov-c5-select-mask-inverted: the k best columns are the ones dropped (both columns)
+
+
+ def _fit_kbest_mi(slot: _Slot, call: _Call, n: Int, d: Int, k: Int, keep_all: Bool, k_ok: Bool, y_at: Int,
