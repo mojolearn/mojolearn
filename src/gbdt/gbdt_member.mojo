@@ -2322,10 +2322,8 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     var class_rows = List[Float32]()
     var given_weights = call[].weights
     if _sk_family(slot) != 0 and slot[].sk[_SK_W_CLASS_WEIGHT] == 1.0 and slot[].kind == _KIND_CLASSIFIER:
-        if call[].eval_x.rows > 0:
-            raise Error("NotImplementedError: class_weight='balanced' with X_val is not implemented: the validation "
-                + "rows' class weights are not made here. Use validation_fraction, or pass sample_weight and "
-                + "sample_weight_val")
+        # (audit w1049a) X_val's rows keep the weights the caller gave them (sample_weight_val, or none), as
+        # scikit-learn's `fit` leaves them; X_val beside class_weight was refused
         _dense(call[].y, MEMBER_I32, "y (class codes)")
         var n = call[].x.rows
         if call[].y.rows != n or call[].y.cols != 1:
@@ -3622,6 +3620,10 @@ def _sk_oob(slot: _SlotPtr, call: _CallPtr, y: Int, w: Int) raises:
     elif loss == "Exponential":
         code = 5  # (lane w1049) GB_OOB_EXPONENTIAL
     var alpha = slot[].config.loss_alpha if slot[].config.loss_alpha >= 0.0 else 0.5
+    if slot[].sk[_SK_W_HUBER] > 0.0:
+        # (audit w1049a) GB_OOB_HUBER over the absolute-error config: each stage's threshold is taken again at the level
+        code = 6
+        alpha = slot[].sk[_SK_W_HUBER]
     var curve = List[Float64](length=stages + 1, fill=0.0)
     var words: List[Int] = [rows, stages, dim, slot[].config.random_state, code,
         Int(bitcast[DType.uint32](Float32(slot[].config.subsample))), Int(bitcast[DType.int64](alpha))]
