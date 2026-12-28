@@ -8,7 +8,8 @@ history of mixedmodels/lmm.mojo and mixedmodels/common.mojo), so the host words 
 `logd` is `dlog`, `+ - /` and the root are IEEE, the folds keep their order (rows in order inside a group,
 coefficients ascending, leaves of MMW_LEAF_GROUPS groups ascending then the fixed pairwise tree).
 
-THE UNITS. The sufficient statistics: one group per unit (once per fit). One objective evaluation: the factor L of
+THE UNITS. The sufficient statistics: one element of a block of a group's rows per unit, then one element of a group for its
+blocks (once per fit; mixedmodels/blocks_words.mojo THE FOLD). One objective evaluation: the factor L of
 theta (one thread), the leaves (one thread each), the tree levels (one launch each), the finish (one thread: the
 p x p Cholesky, beta, RSS and the objective word). After the optimizer: the covariances (one thread), the BLUPs (one
 group per thread), the fitted values (one row per thread).
@@ -18,6 +19,7 @@ from core.d64_words import (
 )
 from cholesky.chol_cell import chol_forward_d64
 from mixedmodels.gee_words import WP, SP, MMW_LEAF_GROUPS, mmw_chol, mmw_lsolve, mmw_ltsolve
+from mixedmodels.blocks_words import RowBlock, mmw_chain_w
 
 comptime I32W = MutPointer[Int32, MutAnyOrigin]
 
@@ -80,34 +82,67 @@ def mmw_theta_lower(theta: WP, q: Int, dst: WP):
 
 
 @always_inline
-def lmm_suff_body_w(y: WP, x: WP, z: WP, p: Int, q: Int, starts: SP, g: Int, st: WP):
-    """Group g's sufficient statistics into st[g width] (each sum over the group's rows, in order)."""
-    var r0 = Int(starts[unsafe_offset=g])
-    var r1 = Int(starts[unsafe_offset=g + 1])
-    var sat = g * lmm_stat_width(p, q)
-    var zz = sat
-    var zx = zz + q * q
-    var zy = zx + q * p
-    var xx = zy + q
-    var xy = xx + p * p
-    var yy = xy + p
-    for k in range(lmm_stat_width(p, q)):  # small-loop
-        st[unsafe_offset=sat + k] = D64_ZERO
-    for j in range(r0, r1):  # the group's rows, in order
-        var yj = y[unsafe_offset=j]
-        for a in range(q):  # small-loop
-            var za = z[unsafe_offset=j * q + a]
-            for c in range(q):  # small-loop
-                st[unsafe_offset=zz + a * q + c] = dadd(st[unsafe_offset=zz + a * q + c], dmul(za, z[unsafe_offset=j * q + c]))
-            for c in range(p):  # small-loop
-                st[unsafe_offset=zx + a * p + c] = dadd(st[unsafe_offset=zx + a * p + c], dmul(za, x[unsafe_offset=j * p + c]))
-            st[unsafe_offset=zy + a] = dadd(st[unsafe_offset=zy + a], dmul(za, yj))
-        for a in range(p):  # small-loop
-            var xa = x[unsafe_offset=j * p + a]
-            for c in range(p):  # small-loop
-                st[unsafe_offset=xx + a * p + c] = dadd(st[unsafe_offset=xx + a * p + c], dmul(xa, x[unsafe_offset=j * p + c]))
-            st[unsafe_offset=xy + a] = dadd(st[unsafe_offset=xy + a], dmul(xa, yj))
-        st[unsafe_offset=yy] = dadd(st[unsafe_offset=yy], dmul(yj, yj))
+def _suff_column(e: Int, p: Int, q: Int, mut a: Int) -> Int:
+    """Element e of a group's statistics is the product of two columns of [Z, X, y]: the second, and the first in a."""
+    var at = e
+    if at < q * q:  # Z'Z
+        a = at // q
+        return at % q
+    at -= q * q
+    if at < q * p:  # Z'X
+        a = at // p
+        return q + at % p
+    at -= q * p
+    if at < q:  # Z'y
+        a = at
+        return q + p
+    at -= q
+    if at < p * p:  # X'X
+        a = q + at // p
+        return q + at % p
+    a = q + at - p * p  # X'y, then y'y
+    return q + p
+
+
+@always_inline
+def _suff_value(y: WP, x: WP, z: WP, p: Int, q: Int, j: Int, c: Int) -> D64:
+    """Row j of column c of [Z, X, y]."""
+    if c < q:
+        return z[unsafe_offset=j * q + c]
+    if c < q + p:
+        return x[unsafe_offset=j * p + c - q]
+    return y[unsafe_offset=j]
+
+
+@always_inline
+def lmm_suff_unit_w(unit: Int, y: WP, x: WP, z: WP, p: Int, q: Int, starts: SP, cut: SP, groups: Int, st: WP, more: WP):
+    """Element unit % width of the sufficient statistics of block unit // width of rows (mixedmodels/blocks_words.mojo THE
+    FOLD): a group's first block into its place st[g width], the others into `more`, one after another."""
+    var width = lmm_stat_width(p, q)
+    var block = unit // width
+    var e = unit % width
+    var b = RowBlock(block, 0, groups, starts, cut)
+    var a = 0
+    var c = _suff_column(e, p, q, a)
+    var v = D64_ZERO
+    for j in range(b.j0, b.j1):  # the block's rows, in order
+        v = dadd(v, dmul(_suff_value(y, x, z, p, q, j, a), _suff_value(y, x, z, p, q, j, c)))
+    if block == Int(cut[unsafe_offset=b.g]):
+        st[unsafe_offset=b.g * width + e] = v
+    else:
+        more[unsafe_offset=(block - b.g - 1) * width + e] = v  # g + 1 first blocks stand before it
+
+
+@always_inline
+def lmm_suff_fold_w(unit: Int, p: Int, q: Int, cut: SP, st: WP, more: WP):
+    """Element unit % width of group unit // width's statistics: its first block's, then the others', in order."""
+    var width = lmm_stat_width(p, q)
+    var g = unit // width
+    var first = Int(cut[unsafe_offset=g])
+    var others = Int(cut[unsafe_offset=g + 1]) - first - 1
+    if others < 1:
+        return
+    st[unsafe_offset=unit] = mmw_chain_w(st[unsafe_offset=unit], more, (first - g) * width + unit % width, width, others)
 
 
 @always_inline

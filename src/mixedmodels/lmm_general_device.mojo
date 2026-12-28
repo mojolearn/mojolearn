@@ -18,7 +18,10 @@ from mixedmodels.gee_words import WP
 from mixedmodels.device_common import (
     MMW_TPB, MMW_CTX_SLOT, mmw_gid, mmw_grid, mmw_up, mmw_zeros, mmw_tree_device, mmw_gather_device, _dp,
 )
-from mixedmodels.lmm_device import lmm_suff_kernel, lmm_leaf_kernel, lmm_blup_kernel, mm_fitted_kernel
+from mixedmodels.blocks import BlockPlan
+from mixedmodels.lmm_device import (
+    lmm_suff_words, lmm_suff_device, lmm_leaf_kernel, lmm_blup_kernel, mm_fitted_kernel,
+)
 from mixedmodels.lmm_words import (
     LMM_EV_F, LMM_EV_RSS, LMM_EV_LEN, lmm_stat_width, lmm_eval_width, lmm_work_width, lmm_hess_width_k,
     lmm_hess_work_width, lmm_hess_finish_width_k, lmm_hess_cov_k_w,
@@ -133,9 +136,15 @@ struct DeviceLmm(LmmColumn, Movable):
         var y = mmw_gather_device(ctx, self.y_in, 1, order, g.n)
         var x = mmw_gather_device(ctx, self.x_in, g.p, order, g.n)
         var z = mmw_gather_device(ctx, self.z_in, g.q, order, g.n)
-        ctx.enqueue_function[lmm_suff_kernel](_dp(y), _dp(x), _dp(z), Int32(g.p), Int32(g.q), _dp(starts), _dp(self.st),
-                                              Int32(g.groups), grid_dim=mmw_grid(g.groups), block_dim=MMW_TPB)
-        ctx.synchronize()  # the launches above read the gathered rows and the layout's lists
+        var plan = BlockPlan(layout.starts, lmm_stat_width(g.p, g.q), 1 << 60)  # no batches, as mixedmodels/lmm_device.mojo
+        var cut = ctx.enqueue_create_buffer[DType.int64](g.groups + 1)
+        ctx.enqueue_copy(dst_buf=cut, src_ptr=mm_sptr(plan.cut))
+        var more = ctx.enqueue_create_buffer[DType.uint64](lmm_suff_words(plan, g.p, g.q))
+        lmm_suff_device(ctx, y, x, z, g.p, g.q, starts, plan, cut, more, self.st)
+        ctx.synchronize()  # the launches above read the gathered rows, the layout's and the plan's lists
+        _ = cut^
+        _ = more^
+        _ = len(plan.cut)
         _ = y^
         _ = x^
         _ = z^
