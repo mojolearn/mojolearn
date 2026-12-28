@@ -146,5 +146,7 @@ checks/native_tests/law_round_trips.mojo	core/sabotage/w1002a_nct_slow_end.patch
 checks/native_tests/one_site_forms.mojo	core/sabotage/w1002_mix_kind.patch
 # w1002-stable-ask-density: stable_ask's density, in the form of an Apple kernel, reads a tail's integrand
 checks/native_tests/one_site_forms.mojo	core/sabotage/w1002_stable_ask_density.patch
+# w1002a-normaltest-far: x_prep/stats_ktests.mojo sk_normaltest_unit's p-value through one word of its logarithm: up to 5.7e-14 of it at z = 35
+checks/native_tests/x_prep_stats_tests_check.mojo	x_prep/sabotage/w1002a_normaltest_far.patch
 # w1002-minus-zero: x_prep/stats_censored.mojo _one_site_term answers -0 for a logarithm of 1 where the other columns answer +0
 checks/native_tests/one_site_forms.mojo	x_prep/sabotage/w1002_minus_zero.patch

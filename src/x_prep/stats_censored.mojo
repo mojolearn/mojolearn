@@ -229,7 +229,7 @@ def _one_site_term[T: LawTable, DIST: Int, SINGLE: Bool = False](low: D64, high:
         comptime if DIST != ST_NORM:
             if single:
                 if done:
-                    return v
+                    return dadd(v, D64_ZERO)  # (-0 as +0, as below: audit w1002a)
                 if ask == D_BETA_FAR:
                     return _std_far_done(v, other)
                 if not other and dgt(v, D64_HALF):

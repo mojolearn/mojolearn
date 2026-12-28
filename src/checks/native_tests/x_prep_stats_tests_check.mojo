@@ -39,7 +39,10 @@ from core.padjust_words import (
     PW, PB, PJ_CHUNK, MT_OK, MT_OOPS, MT_HOMMEL, MT_SIMES_HOCHBERG, MT_FDR_TSBH, MT_FDR_TSBKY, MT_FDR_GBS, pj_set_serial,
     pj_set_words, pj_step, mt_hommel_c_unit, mt_hommel_fold_unit,
 )
-from core.d64_words import D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, ddiv, dlt, dle, dgt, dfrom_int, deq
+from core.d64_words import D64, D64_ZERO, D64_ONE, D64_TWO, dabs, dadd, dsub, dmul, ddiv, dlt, dle, dgt, dfrom_int, deq, dv
+from core.tails_d64 import d_normal_past_30
+from x_prep.stats_ktests import sk_normaltest_unit
+from x_prep.stats_measures import SM_CS_VAR, _get_d
 from core.d64_math import dpow
 from x_prep.host.padjust_host import sc_multitest_host
 from std.builtin.sort import sort
@@ -796,6 +799,46 @@ def test_resampled_counts_and_seed() raises:
     require(mcy[4] == 200.0 and mcy[3] >= 1.0, "Monte Carlo Yuen: total n_resamples + 1")
     var w = _sr_perm_method(_doc_d(), ST_ALT_GREATER, ST_Z_WILCOX, StResample(False, 999, 2))
     require(w[3] == 1000.0 and w[2] >= 1.0, "sampled sign flips: total n_resamples + 1")
+
+
+def test_normal_test_far_p() raises:
+    """The normal p-value of skewtest (x_prep/stats_ktests.mojo `sk_normaltest_unit`) in the far tail (audit w1002a). The unit
+    publishes the statistic z beside p, so p has one right value for the z published: 2 Phi(-|z|), here by the other form of that
+    tail, Mills' series at z > 30 (core/tails_d64.mojo `d_normal_past_30`). erfc at the rounded z / sqrt 2 alone, which stood there,
+    is off by up to z^2 2^-53 = 1.4e-13 of it; held to 32 last places, 7e-15, at sixteen z.
+    n = 1e4, mean 0, variance 1, skewness g = 1 + j / 256: y = 40.837 g, delta = 33.397, alpha = 33.383, z = delta asinh(y / alpha), 34.43
+    at g = 1 and 35.9 at the last, by D'Agostino's formulas."""
+    var words = List[Float32](length=16, fill=Float32(0.0))
+    var ints = List[Int32](length=9, fill=Int32(0))
+    var f = FP(unsafe_from_address=Int(words.unsafe_ptr()))
+    var q = IP(unsafe_from_address=Int(ints.unsafe_ptr()))
+    words[SM_CS_VAR] = 1.0
+    words[0] = 10000.0  # (the count; SM_CS_MEAN's word stays 0)
+    words[9] = 30000.0  # the fourth powers' sum: a kurtosis of 3
+    ints[1] = 8         # the third powers' sum, and past it the fourth's
+    ints[2] = 1
+    ints[3] = 10000
+    ints[5] = 10
+    ints[6] = 12
+    ints[7] = 1         # skewtest
+    for j in range(16):  # small-loop(the points)
+        for tail in range(3):  # small-loop(two-sided, less, greater)
+            for sign in range(2):  # small-loop(the skewness and its negative)
+                var third = Float32(10000.0) + Float32(39.0625) * Float32(j)
+                words[8] = third if sign == 0 else -third
+                ints[8] = Int32(tail)
+                sk_normaltest_unit(0, f, q)
+                var z = _get_d(f, 10)
+                var got = dv(_get_d(f, 12))
+                var far = dv(z) if sign == 0 else -dv(z)
+                require(far > 34.3 and far < 36.1, "skewtest's z: " + String(dv(z)))
+                var want = dv(d_normal_past_30(dabs(z), D64_TWO if tail == 0 else D64_ONE))
+                if tail != 0 and (tail == 1) == (sign == 0):  # (the side the statistic is not on)
+                    want = 1.0
+                require(abs(got - want) <= 7.2e-15 * want, "skewtest's p-value of its own z, " + String(dv(z)) + ", alternative "
+                        + String(tail) + ": " + String(got) + ", not " + String(want))
+    _ = len(words)  # (read through their addresses: named again past the reads)
+    _ = len(ints)
 
 
 def main() raises:
