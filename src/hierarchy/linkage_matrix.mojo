@@ -5,8 +5,8 @@
 answered on the host, children_ and distances_, and only then; and the stable order `cut_tree` applies merges in.
 
 `cluster.hierarchy.linkage` is not made here (lane w1032): its merges stay on the column and one thread a merge writes
-each row of its Z (x_cluster/tree_bodies.mojo `merge_row_cell`). The union-find that numbered sorted merges again went
-with it: the loop's merges are already in order (`merge_height_cell`)."""
+each row of its Z (x_cluster/tree_bodies.mojo `merge_row_cell`), sorted and numbered again there when a height rounded
+below the one before it (`merge_label`)."""
 
 
 def stable_order_by[T: DType](dist: List[Scalar[T]], mut order: List[Int]):

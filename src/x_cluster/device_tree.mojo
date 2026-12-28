@@ -16,7 +16,7 @@ from x_cluster.tree_bodies import (
     tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell, tree_flat_key_cell, tree_flat_label_cell,
     tree_node_size, tree_cut_key_cell, olo_reach_cell, olo_cost_cell, olo_end_cell, olo_trace,
     tree_change_cell, tree_leader_key_cell, tree_leader_cell,
-    MERGE_RUN, merge_top_cell, merge_height_cell, merge_row_cell,
+    merge_falls_cell, merge_rank_cell, merge_label, merge_row_cell,
 )
 
 
@@ -115,18 +115,24 @@ def count_ge_kernel(x: FPtr, n: Int32, thr: Float32, cnt: IPtr):
 # cores. No atomics: every unit writes its own words (or the same word as every other unit of its cluster).
 
 
-def merge_top_kernel(hgt: FPtr, m: Int32, tops: FPtr):
-    """Block b's highest merge (`merge_top_cell`), one thread a block."""
-    var b = _tid()
-    if b * MERGE_RUN < Int(m):
-        merge_top_cell(b, hgt, Int(m), tops)
+def merge_fall_kernel(hgt: FPtr, m: Int32, fell: IPtr):
+    """fell[0] = 1 when a merge is lower than the one before it (`merge_falls_cell`; every thread that writes, writes 1)."""
+    var t = _tid()
+    if t < Int(m) and merge_falls_cell(t, hgt):
+        fell[unsafe_offset=0] = 1
 
 
-def merge_height_kernel(hgt: FPtr, tops: FPtr, m: Int32, dst: FPtr):
-    """Merge t's height as linkage reports it (`merge_height_cell`)."""
+def merge_rank_kernel(hgt: FPtr, m: Int32, order: IPtr):
+    """Merge t into its place of the order by height (`merge_rank_cell`)."""
     var t = _tid()
     if t < Int(m):
-        merge_height_cell(t, hgt, tops, dst)
+        merge_rank_cell(t, hgt, Int(m), order)
+
+
+def merge_label_kernel(ch: IPtr, hgt: FPtr, order: IPtr, n: Int32, m: Int32, work: IPtr, dch: IPtr, dhgt: FPtr):
+    """ONE thread: the clusters numbered again in the sorted order (`merge_label`: serial by nature)."""
+    if _tid() == 0:
+        merge_label(ch, hgt, order, Int(n), Int(m), work, dch, dhgt)
 
 
 def merge_row_kernel(ch: IPtr, hgt: FPtr, sizes: IPtr, turned: IPtr, turns: Int32, m: Int32, dst: FPtr):

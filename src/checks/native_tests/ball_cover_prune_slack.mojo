@@ -14,12 +14,15 @@ so their difference is 741456 / 2^19 = 1.41421509, above the radius: the walk fr
 group's last rows (2 of 130 past the last whole chunk of 32 or 64), and 127 neighbours are lost. The landmark test
 without slack loses all of them: (radius + |y - l|)^2 rounds to 338 less one step of 2^-15, below 338.
 
-Then the heights of linkage's Z (x_cluster/tree_bodies.mojo `merge_height_cell`), a running maximum, over 600 merges:
-the merge values are 1 but for 5 at merge 3, 4 at 400 and 6 at 500, so the heights are 1 up to merge 2, 5 from 3 to 499,
-6 from 500 on, across the blocks of 256.
+Then linkage's merges sorted by height and numbered again as SciPy's `label` does (x_cluster/tree_bodies.mojo
+`merge_label`). Five observations, the merges (0, 1) at 1, (2, 5) at 3, (3, 4) at 2, (6, 7) at 4: the third fell. Sorted:
+1, 2, 3, 4. Row 0 joins 0 and 1 into 5; row 1 joins 3 and 4 into 6; row 2 joins 2 and the cluster of 0 and 1, 5, into 7;
+row 3 joins 7 and 6: (6, 7). And a merge that fell below one of its own sides: three observations, (0, 1) at 2 and
+(2, 3) at 1. Sorted: the second first, whose sides' highest leaves are 2 and 1: (1, 2) into 3; then 0 and the cluster of
+1: (0, 3). Merges in order are left alone, equal heights too.
 
 Sabotage: w1032-ball-cover-group-no-slack, w1032-ball-cover-landmark-no-slack (the prunes compared as they are),
-w1032-merge-heights-as-made (the merge values reported)."""
+w1032-merges-unsorted (a height that fell is not seen)."""
 from std.testing import TestSuite
 from checks.numerics import identical_sqrt
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require
@@ -67,24 +70,44 @@ def test_host_row() raises:
     require(len(found) == ROWS - 1, "host: " + String(len(found)) + " neighbours for 129")
 
 
-def _heights[O: ClusterOps](mut ops: O, name: String) raises:
-    var values = List[Float32](length=600, fill=Float32(1.0))
-    values[3] = Float32(5.0)
-    values[400] = Float32(4.0)
-    values[500] = Float32(6.0)
-    var made = ops.put(values)
-    var risen = ops.alloc(600)
-    ops.merge_heights(made, 600, risen)
-    var got = ops.get(risen, 600)
-    for t in range(600):  # small-loop(compared words)
-        var want = Float32(1.0) if t < 3 else (Float32(5.0) if t < 500 else Float32(6.0))
-        require(got[t] == want, name + ": the height of merge " + String(t) + " is " + String(got[t]) + " for "
-                + String(want))
+def _sorted_as[O: ClusterOps](
+    mut ops: O, name: String, children: List[Int32], heights: List[Float32], want: List[Int32], want_heights: List[Float32]
+) raises:
+    var m = len(heights)
+    var made = ops.put_i(children)
+    var hgt = ops.put(heights)
+    require(ops.merge_falls(hgt, m), name + ": the height that fell is not seen")
+    var dst = ops.zeros_i(2 * m)
+    var dst_hgt = ops.zeros(m)
+    ops.merge_sort(made, hgt, m + 1, m, dst, dst_hgt)
+    var got = ops.get_i(dst, 2 * m)
+    var got_heights = ops.get(dst_hgt, m)
+    for t in range(m):  # small-loop(compared words)
+        require(got_heights[t] == want_heights[t], name + ": the height of row " + String(t) + " is "
+                + String(got_heights[t]) + " for " + String(want_heights[t]))
+        require(got[2 * t] == want[2 * t] and got[2 * t + 1] == want[2 * t + 1], name + ": row " + String(t) + " joins "
+                + String(got[2 * t]) + ", " + String(got[2 * t + 1]))
 
 
-def test_host_heights() raises:
+def _merges[O: ClusterOps](mut ops: O, name: String) raises:
+    var apart: List[Int32] = [0, 1, 2, 5, 3, 4, 6, 7]
+    var apart_heights: List[Float32] = [1.0, 3.0, 2.0, 4.0]
+    var apart_want: List[Int32] = [0, 1, 3, 4, 2, 5, 6, 7]
+    var apart_sorted: List[Float32] = [1.0, 2.0, 3.0, 4.0]
+    _sorted_as(ops, name + ", a merge below another", apart, apart_heights, apart_want, apart_sorted)
+    var within: List[Int32] = [0, 1, 2, 3]
+    var within_heights: List[Float32] = [2.0, 1.0]
+    var within_want: List[Int32] = [1, 2, 0, 3]
+    var within_sorted: List[Float32] = [1.0, 2.0]
+    _sorted_as(ops, name + ", a merge below its own side", within, within_heights, within_want, within_sorted)
+    var level: List[Float32] = [1.0, 1.0, 2.0, 2.0]
+    var in_order = ops.put(level)
+    require(not ops.merge_falls(in_order, 4), name + ": merges in order are sorted again")
+
+
+def test_host_merges() raises:
     var ops = HostOps()
-    _heights(ops, "host")
+    _merges(ops, "host")
 
 
 def test_device_rows() raises:
@@ -128,19 +151,19 @@ def test_device_rows() raises:
         require(degree[0] == Int32(ROWS - 1), "device: the dense form's degree is " + String(degree[0]) + " for 129")
 
 
-def test_device_heights() raises:
+def test_device_merges() raises:
     comptime if not CPU_COLUMN_BUILD:
         from x_cluster.device_ops import DeviceOps
 
         var ops = DeviceOps()
-        _heights(ops, "device")
+        _merges(ops, "device")
 
 
 def main() raises:
     var suite = TestSuite()
     suite.test[test_host_row]()
-    suite.test[test_host_heights]()
+    suite.test[test_host_merges]()
     comptime if not CPU_COLUMN_BUILD:
         suite.test[test_device_rows]()
-        suite.test[test_device_heights]()
+        suite.test[test_device_merges]()
     suite^.run()

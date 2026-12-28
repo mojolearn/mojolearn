@@ -570,9 +570,16 @@ trait ClusterOps(KmeansPlusPlusOps):
         merge t of the int slot `children` (m x 2) is node n + t."""
         ...
 
-    def merge_heights(mut self, hgt: Int, m: Int, dst: Int) raises:
-        """Float slot `dst` (m >= 1) = the heights linkage reports for the merge
-        values in float slot `hgt` (`tree_bodies.merge_height_cell`)."""
+    def merge_falls(mut self, hgt: Int, m: Int) raises -> Bool:
+        """Whether a height of float slot `hgt` (m merges) is below the one
+        before it (`tree_bodies.merge_falls_cell`)."""
+        ...
+
+    def merge_sort(mut self, children: Int, hgt: Int, n: Int, m: Int, dst: Int, dst_hgt: Int) raises:
+        """The merges sorted by height, equal ones in their order, and their
+        clusters numbered again as SciPy numbers them (`tree_bodies.
+        merge_label`): children into int slot `dst` (m x 2), heights into
+        float slot `dst_hgt`, neither one an input."""
         ...
 
     def merge_rows(mut self, children: Int, hgt: Int, sizes: Int, turned: Int, m: Int, dst: Int) raises:

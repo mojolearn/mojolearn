@@ -79,7 +79,7 @@ from x_cluster.tree_bodies import (
     TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS, tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell,
     tree_flat_key_cell, tree_flat_label_cell, tree_node_size, tree_cut_key_cell, olo_reach_cell, olo_cost_cell,
     olo_end_cell, olo_trace, tree_change_cell, tree_leader_key_cell, tree_leader_cell,
-    MERGE_RUN, merge_top_cell, merge_height_cell, merge_row_cell,
+    merge_falls_cell, merge_rank_cell, merge_label, merge_row_cell,
 )
 from x_cluster.post_bodies import KEY_NONE, order_key
 from x_cluster.flowsom_bodies import (
@@ -1310,22 +1310,24 @@ struct HostOps(ClusterOps):
             pp[unsafe_offset=Int(pc[unsafe_offset=2 * t])] = Int32(n + t)
             pp[unsafe_offset=Int(pc[unsafe_offset=2 * t + 1])] = Int32(n + t)
 
-    def merge_heights(mut self, hgt: Int, m: Int, dst: Int) raises:
-        var nb = (m + MERGE_RUN - 1) // MERGE_RUN
-        var tops = self.alloc(nb)
+    def merge_falls(mut self, hgt: Int, m: Int) raises -> Bool:
         var ph = self._fp(hgt)
-        var pt = self._fp(tops)
-        var pd = self._fp(dst)
+        for t in range(m):  # small-loop(one compare a merge, up to the first fall)
+            if merge_falls_cell(t, ph):
+                return True
+        return False
 
-        def top(b: Int) {imm ph, imm pt, imm m}:
-            merge_top_cell(b, ph, m, pt)
+    def merge_sort(mut self, children: Int, hgt: Int, n: Int, m: Int, dst: Int, dst_hgt: Int) raises:
+        var order = self.zeros_i(m)
+        var work = self.zeros_i(2 * (n + m))
+        var ph = self._fp(hgt)
+        var po = self._ip(order)
 
-        host_cells(top, nb, MERGE_RUN)
+        def rank(t: Int) {imm ph, imm po, imm m}:
+            merge_rank_cell(t, ph, m, po)
 
-        def height(t: Int) {imm ph, imm pt, imm pd}:
-            merge_height_cell(t, ph, pt, pd)
-
-        host_cells(height, m, MERGE_RUN // 2 + nb // 2)
+        host_cells(rank, m, m)
+        merge_label(self._ip(children), ph, po, n, m, self._ip(work), self._ip(dst), self._fp(dst_hgt))
 
     def merge_rows(mut self, children: Int, hgt: Int, sizes: Int, turned: Int, m: Int, dst: Int) raises:
         var pc = self._ip(children)

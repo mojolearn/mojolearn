@@ -1,7 +1,7 @@
 diff --git a/x_cluster/tree_bodies.mojo b/x_cluster/tree_bodies.mojo
 --- a/x_cluster/tree_bodies.mojo
 +++ b/x_cluster/tree_bodies.mojo
-@@ -172,7 +172,7 @@ def merge_row_cell(t: Int, ch: IPtr, hgt: FPtr, sizes: IPtr, turned: IPtr, turns
+@@ -206,7 +206,7 @@ def merge_row_cell(t: Int, ch: IPtr, hgt: FPtr, sizes: IPtr, turned: IPtr, turns
      dst[unsafe_offset=4 * t] = Float32(Int(l))
      dst[unsafe_offset=4 * t + 1] = Float32(Int(r))
      dst[unsafe_offset=4 * t + 2] = hgt[unsafe_offset=t]

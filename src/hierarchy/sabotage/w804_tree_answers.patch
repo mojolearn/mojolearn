@@ -31,7 +31,7 @@ diff --git a/hierarchy/row_steps.mojo b/hierarchy/row_steps.mojo
 diff --git a/x_cluster/tree_bodies.mojo b/x_cluster/tree_bodies.mojo
 --- a/x_cluster/tree_bodies.mojo
 +++ b/x_cluster/tree_bodies.mojo
-@@ -275,7 +275,7 @@
+@@ -367,7 +367,7 @@
          return
      var at = Int(rank[unsafe_offset=Int(keys[unsafe_offset=v])])
      nodes[unsafe_offset=at] = Int32(v)

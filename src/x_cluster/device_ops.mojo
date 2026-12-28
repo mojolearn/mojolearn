@@ -132,8 +132,9 @@ from x_cluster.device_tree import (
     tree_root_rank_kernel,
     tree_scatter_kernel,
     tree_walk_kernel,
-    merge_top_kernel,
-    merge_height_kernel,
+    merge_fall_kernel,
+    merge_rank_kernel,
+    merge_label_kernel,
     merge_row_kernel,
     tree_order_kernel,
     tree_cophenet_kernel,
@@ -150,7 +151,7 @@ from x_cluster.device_tree import (
     olo_end_kernel,
     olo_trace_kernel,
 )
-from x_cluster.tree_bodies import TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS, MERGE_RUN
+from x_cluster.tree_bodies import TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS
 from x_cluster.device_post import (
     IDN_OPTICS_FUSED_STEP,
     optics_fused_kernel,
@@ -3344,17 +3345,28 @@ struct DeviceOps(ClusterOps):
             )
         self._ph1("tree_parent")
 
-    def merge_heights(mut self, hgt: Int, m: Int, dst: Int) raises:
+    def merge_falls(mut self, hgt: Int, m: Int) raises -> Bool:
         self._ph0()
-        var nb = (m + MERGE_RUN - 1) // MERGE_RUN
-        var tops = self.alloc(nb)
-        self.ctx.enqueue_function[merge_top_kernel](
-            self._fp(hgt), Int32(m), self._fp(tops), grid_dim=pgrid(nb), block_dim=PTPB,
+        var fell = self.zeros_i(1)
+        self.ctx.enqueue_function[merge_fall_kernel](
+            self._fp(hgt), Int32(m), self._ip(fell), grid_dim=pgrid(m), block_dim=PTPB,
         )
-        self.ctx.enqueue_function[merge_height_kernel](
-            self._fp(hgt), self._fp(tops), Int32(m), self._fp(dst), grid_dim=pgrid(m), block_dim=PTPB,
+        var falls = self._flag_true(fell)
+        self._ph1("merge_falls")
+        return falls
+
+    def merge_sort(mut self, children: Int, hgt: Int, n: Int, m: Int, dst: Int, dst_hgt: Int) raises:
+        self._ph0()
+        var order = self.zeros_i(m)
+        var work = self.zeros_i(2 * (n + m))
+        self.ctx.enqueue_function[merge_rank_kernel](
+            self._fp(hgt), Int32(m), self._ip(order), grid_dim=pgrid(m), block_dim=PTPB,
         )
-        self._ph1("merge_heights")
+        self.ctx.enqueue_function[merge_label_kernel](
+            self._ip(children), self._fp(hgt), self._ip(order), Int32(n), Int32(m), self._ip(work), self._ip(dst),
+            self._fp(dst_hgt), grid_dim=1, block_dim=1,
+        )
+        self._ph1("merge_sort")
 
     def merge_rows(mut self, children: Int, hgt: Int, sizes: Int, turned: Int, m: Int, dst: Int) raises:
         self._ph0()

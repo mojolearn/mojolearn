@@ -120,10 +120,14 @@ def tree_node_size(v: Int, n: Int, sizes: IPtr) -> Int:
 
 
 # linkage's Z FROM ITS MERGE RECORDS (lane w1032): the rows are independent of each other once the merges are made.
-#: merges a block of the running maximum holds: a merge reads the blocks' tops before its own and its own block's words
-comptime MERGE_RUN = 256
-
-
+#
+# THE ORDER OF THE ROWS (audit w1032a). SciPy's `linkage` sorts the merges of every method but centroid and median by
+# height (`np.argsort(kind='mergesort')`: equal heights keep their order) and numbers the clusters again as it goes down
+# the sorted rows (`label`). The merge loop here takes the closest pair of all at every step, and no update of single,
+# complete, average, weighted or ward puts a cluster nearer than the pair just merged was, so its merges are already
+# SciPy's sorted rows, except where an average's rounding puts a height below the one before it: single's and complete's
+# heights are input distances, chosen and never computed. Then, and only then, the merges are sorted and numbered again.
+# A centroid or median merge can really lie below the one before it, and SciPy leaves those rows as they were made.
 @always_inline
 def _height_key(h: Float32) -> UInt32:
     """A height's order as an integer (heights are not negative; a zero's sign is dropped): the Apple GPU's float
@@ -132,32 +136,62 @@ def _height_key(h: Float32) -> UInt32:
 
 
 @always_inline
-def merge_top_cell(b: Int, hgt: FPtr, m: Int, tops: FPtr):
-    """The highest of block b's merges."""
-    var top = hgt[unsafe_offset=b * MERGE_RUN]
-    for u in range(b * MERGE_RUN + 1, min((b + 1) * MERGE_RUN, m)):
-        if _height_key(hgt[unsafe_offset=u]) > _height_key(top):
-            top = hgt[unsafe_offset=u]
-    tops[unsafe_offset=b] = top
+def merge_falls_cell(t: Int, hgt: FPtr) -> Bool:
+    """Whether merge t lies below the merge before it."""
+    return t > 0 and _height_key(hgt[unsafe_offset=t]) < _height_key(hgt[unsafe_offset=t - 1])
 
 
 @always_inline
-def merge_height_cell(t: Int, hgt: FPtr, tops: FPtr, dst: FPtr):
-    """The height of merge t as linkage reports it: the highest of the merges up to t.
+def merge_rank_cell(t: Int, hgt: FPtr, m: Int, order: IPtr):
+    """order[r] = t, r the merges that come before merge t by height, then by the order they were made in: one pass over
+    the merges a thread, no more work in all than the n x n distances were."""
+    var key = _height_key(hgt[unsafe_offset=t])
+    var r = 0
+    for u in range(m):
+        var other = _height_key(hgt[unsafe_offset=u])
+        if other < key or (other == key and u < t):
+            r += 1
+    order[unsafe_offset=r] = Int32(t)
 
-    Every step merges the closest pair of all, and no update of single, complete, average, weighted or ward puts a
-    cluster nearer than the pair just merged was, so the real heights never fall; a computed one below the merge before
-    it is rounding. The running maximum is as near the real height as the two computed ones are, and leaves the merges
-    in the order they were made. (SciPy sorts its float64 heights and numbers the clusters again, merge after merge.)"""
-    var b = t // MERGE_RUN
-    var top = hgt[unsafe_offset=t]
-    for u in range(b * MERGE_RUN, t):
-        if _height_key(hgt[unsafe_offset=u]) > _height_key(top):
-            top = hgt[unsafe_offset=u]
-    for q in range(b):
-        if _height_key(tops[unsafe_offset=q]) > _height_key(top):
-            top = tops[unsafe_offset=q]
-    dst[unsafe_offset=t] = top
+
+@always_inline
+def _label_root(parent: IPtr, leaf: Int) -> Int:
+    """The cluster a leaf is in (SciPy's `LinkageUnionFind.find`, the path compressed)."""
+    var root = leaf
+    while Int(parent[unsafe_offset=root]) != root:
+        root = Int(parent[unsafe_offset=root])
+    var v = leaf
+    while v != root:
+        var above = Int(parent[unsafe_offset=v])
+        parent[unsafe_offset=v] = Int32(root)
+        v = above
+    return root
+
+
+@always_inline
+def merge_label(ch: IPtr, hgt: FPtr, order: IPtr, n: Int, m: Int, work: IPtr, dch: IPtr, dhgt: FPtr):
+    """SciPy's `label` over the sorted merges: row k joins the clusters that hold one leaf of each side of merge order[k],
+    lower number first, into cluster n + k. A side's leaf is its highest (SciPy's nearest-neighbour chain keeps a merged
+    cluster in the higher of its two rows). SERIAL BY NATURE, one thread: each row's numbers are those the rows before it
+    made; it runs only when a height fell (`merge_falls_cell`), once a call, a few words a merge. `work`: 2 (n + m)
+    words, each cluster's parent, then its leaf."""
+    var leaf = work.unsafe_offset(n + m)
+    for v in range(n + m):
+        work[unsafe_offset=v] = Int32(v)
+    for v in range(n):
+        leaf[unsafe_offset=v] = Int32(v)
+    for t in range(m):
+        leaf[unsafe_offset=n + t] = max(leaf[unsafe_offset=Int(ch[unsafe_offset=2 * t])],
+                                        leaf[unsafe_offset=Int(ch[unsafe_offset=2 * t + 1])])
+    for k in range(m):
+        var t = Int(order[unsafe_offset=k])
+        var x = _label_root(work, Int(leaf[unsafe_offset=Int(ch[unsafe_offset=2 * t])]))
+        var y = _label_root(work, Int(leaf[unsafe_offset=Int(ch[unsafe_offset=2 * t + 1])]))
+        work[unsafe_offset=x] = Int32(n + k)
+        work[unsafe_offset=y] = Int32(n + k)
+        dch[unsafe_offset=2 * k] = Int32(min(x, y))
+        dch[unsafe_offset=2 * k + 1] = Int32(max(x, y))
+        dhgt[unsafe_offset=k] = hgt[unsafe_offset=t]
 
 
 @always_inline

@@ -18,10 +18,10 @@ first. SciPy's order among exactly tied merges depends on its algorithm (MST, ne
 merges and their heights are the same, the order of tied rows can differ.
 
 Z ON THE COLUMN (lane w1032): the loop leaves its children and heights in slots; the leaf counts are each merge's own walk,
-the heights their running maximum for the five methods SciPy sorts (x_cluster/tree_bodies.mojo `merge_height_cell` says why
-that is the answer of a loop that merges the closest pair of all), and each row of Z is one thread's. Z comes home only as
-the answer of a call that was given host arrays. (Before, every column brought the merges home, counted, sorted and
-numbered them again on the host.)
+and each row of Z is one thread's. When rounding put a height below the one before it, the merges are first sorted and
+numbered again as SciPy's `label` does, on the column too (x_cluster/tree_bodies.mojo THE ORDER OF THE ROWS). Z comes
+home only as the answer of a call that was given host arrays. (Before, every column brought the merges home, counted,
+sorted and numbered them again on the host.)
 
 THE HOST WORK, ONCE PER CALL (AGENTS.md "The GPU path"): a given host Z, R or monocrit is admitted (SciPy's
 `is_valid_linkage` / `is_valid_im` checks) in one host pass over its n - 1 rows. Everything per pair, leaf or merge
@@ -187,7 +187,8 @@ def linkage_merges[O: ClusterOps](
     metric that is not the euclidean one, as condensed ones, where linkage refuses the metric.
 
     WHAT IS SEQUENTIAL: the merge loop alone (`agglo_tree`), whose every step picks its pair from the distances the step
-    before rewrote; each step is parallel inside. Everything after it reads finished merges, one thread a merge."""
+    before rewrote; each step is parallel inside. Everything after it reads finished merges, one thread a merge, but for
+    the numbering of merges that had to be sorted (`merge_label`), which only a height that rounded down asks for."""
     if method < 0 or method >= LINK_COUNT:
         raise Error("ValueError: Invalid method: " + String(method))
     var n = rows
@@ -224,11 +225,14 @@ def linkage_merges[O: ClusterOps](
     if not on_slot:
         cs = ops.put_i(children)
         hs = ops.put(dist)
-    if method != LINK_CENTROID and method != LINK_MEDIAN:
-        # (the methods SciPy sorts; a centroid or median merge may really lie below the one before it)
-        var risen = ops.alloc(m)
-        ops.merge_heights(hs, m, risen)
-        hs = risen
+    # SciPy's order of the rows (x_cluster/tree_bodies.mojo THE ORDER OF THE ROWS): only an average can round below the
+    # merge before it, among the methods SciPy sorts; one word a call says whether one did
+    if (method == LINK_AVERAGE or method == LINK_WEIGHTED or method == LINK_WARD) and ops.merge_falls(hs, m):
+        var sorted_children = ops.zeros_i(2 * m)
+        var sorted_heights = ops.alloc(m)
+        ops.merge_sort(cs, hs, n, m, sorted_children, sorted_heights)
+        cs = sorted_children
+        hs = sorted_heights
     return LinkedMerges(n, slots_over(ops, cs, hs, n))
 
 
