@@ -705,10 +705,14 @@ key can hide one thing: the line number printed by a crash. Every other file is 
 |---|---|---|
 | library build (`core_reach.py`) | its closure, its seam with the front, flags, environment, C compiler, toolchain pin, build steps | verify's data, the other units: no byte of the library comes from them |
 | check program (`native_testsuite_cache.unit_fields`) | members, driver, member copies, closure, flags, toolchain, device architecture, ptxas | the built libraries: it opens them when it runs |
-| native check (`check_fields`) | its closure, the data files it names, copy, flags, toolchain, timeout, every library's build key | the runner's scripts: a failed row always runs again |
+| native check (`check_fields`) | its closure, the data files it names (a check that calls the verify: the verify's index), copy, flags, toolchain, timeout, every library's build key | the runner's scripts: a failed row always runs again |
 | device check (`verdict_table.compute_device_keys`) | the same, the CPU column's library, a fast column's identical library, GPU model, driver | as above |
 | by what it opened (`verdict_table.opened_key`) | all of the check's key but the libraries, and the build key of each library its process opened | the libraries it did not open: it cannot reach one before a library it did open changes |
-| verify row (`capi_split.verify_keys`, `verdict_table.verify_key`) | the front, the unit, every unit its lanes can reach, the unit's table, references and fixtures by content | the other units' verify data |
+| verify row (`capi_split.verify_keys`, `verdict_table.verify_key`) | the front, the unit, every unit its lanes can reach, the C runner, the unit's table, references and fixtures by content | the other units' verify data |
+| verify row by what its lanes opened (`verdict_table.opened_key`) | the front, each library the unit's own process opened, the C runner, the unit's table, references and fixtures, the toolchain pin | the libraries its lanes could reach and did not open: as for a check |
+| release column's unit (`tools/release_changed.py`) | the verify key or, when it moved, the front's bytes; the bytes of each library its process opened (no record: every one it can reach, and the CPU library beside a GPU one); the helpers, the runtime, the verify harness, the GPU model and the driver | as above |
 
-What a check opened is said by the loader (`tools/ops/native_testsuite.sh` `run`): glibc's `LD_DEBUG=files` on Linux, the GPU
-boxes included, and dyld's `DYLD_PRINT_LIBRARIES` on macOS. With no such record the check's own key decides.
+What a process opened is said by the loader (`tools/ops/opened_lib.sh` reads it): glibc's `LD_DEBUG=files` on Linux, the GPU
+boxes included, and dyld's `DYLD_PRINT_LIBRARIES` on macOS. A native check is one process; the release runs a verify unit's
+lanes in one process too (`tools/ops/capi_smoke.sh` `MOJOLEARN_VERIFY_EACH`, `tools/ops/core_verify_column.sh`). With no
+such record the row's own key decides, over the whole reach. The verify smoke of the development rounds always does.
