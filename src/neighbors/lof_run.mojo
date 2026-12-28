@@ -72,17 +72,26 @@ def lof_fit_run(driver: XnDriver, request: LofFitRequest) raises -> LofFitOutcom
     return outcome^
 
 
-def lof_fit_given_run(driver: XnDriver, request: LofFitRequest, var indices: List[Int32]) raises -> LofFitOutcome:
+def lof_fit_given_run(driver: XnDriver, request: LofFitRequest, var indices: List[Int32], indices_word: Int = 0,
+                      distances_word: Int = 0) raises -> LofFitOutcome:
     """`lof_fit_run` for neighbours another search found (audit w749a: a KD tree's or a ball tree's,
     cluster/neighbor_search.mojo `neighbor_tree_knn_others`): `request.distances` already holds each row's
     `request.neighbors` distances, nearest first, and `indices` their row numbers, each row left out of its own. The
     densities, the scores and the offset are `lof_fit_run`'s own stages on them; only the search differs. The
-    caller tested the rows finite (the tree's admission), so the status is 0."""
+    caller tested the rows finite (the tree's admission), so the status is 0.
+
+    `indices_word` / `distances_word` (lane w997; OPEN_WORK E2 (1); 0: the host words above): THE FOLD X WORDS of
+    the slots a GPU library's tree left the row numbers and the distances in. The density stage then reads both on
+    the device (three uploads of n x k words fewer) and the score stage the row numbers (one fewer);
+    `request.distances` still holds the distances, which the state keeps (the caller read the slot once). The
+    caller owns the slots past this call."""
     var outcome = LofFitOutcome()
     var n = request.rows
     var plan = lof_plan(n, n, request.features, request.neighbors, True, request.unfused)
     plan.indices = indices^
-    plan.density(driver, request.distances, request.distances, request.densities, n)
+    plan.indices_word = indices_word
+    var distances = distances_word if distances_word != 0 else request.distances
+    plan.density(driver, distances, distances, request.densities, n)
     plan.score(driver, request.densities, request.densities, request.scores, n)
     if not request.auto:
         outcome.offset = lof_offset(driver, request.scores, n, request.contamination)
@@ -151,15 +160,21 @@ def lof_query_run(driver: XnDriver, request: LofQueryRequest) raises -> Int:
 
 
 def lof_query_given_run(driver: XnDriver, request: LofQueryRequest, var distances: List[Float32],
-                        var indices: List[Int32]) raises:
+                        var indices: List[Int32], distances_word: Int = 0, indices_word: Int = 0) raises:
     """`lof_query_run` for neighbours another search found (audit w749a: a tree's, cluster/neighbor_search.mojo
     `neighbor_tree_knn`): `distances` and `indices` are the query rows' `request.neighbors` nearest fitted rows,
     nearest first. The densities, scores, decisions and labels are `lof_query_run`'s own stages on them. The caller
-    tested the query rows finite."""
+    tested the query rows finite.
+
+    `distances_word` / `indices_word` (lane w997; 0: the two lists): THE FOLD X WORDS of the slots a GPU library's
+    tree left the answer in; the lists are then empty and the stages read the slots on the device. The caller owns
+    the slots past this call."""
     var plan = lof_plan(request.rows, request.reference_rows, request.features, request.neighbors, False,
                         request.unfused)
     plan.distances = distances^
     plan.indices = indices^
+    plan.distances_word = distances_word
+    plan.indices_word = indices_word
     _lof_query_finish(driver, request, plan)
     _ = plan^
 
