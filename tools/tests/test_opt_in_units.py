@@ -194,7 +194,7 @@ def test_a_call_given_one_tensor_as_codes_and_scales_asks_and_no_other_does():
 
 def test_the_real_entry_and_the_real_tests_of_packed_tensors():
     m = json.loads((ROOT / "tools/ops/capi_units.json").read_text())
-    entry = ("operands", "training/seam_mx_unpack.mojo", "load_parameters()", "pairs")
+    entry = ("lmunpack", "training/seam_mx_unpack.mojo", "load_parameters()", "pairs")
     assert entry in O.entries(m)
     lanes = json.loads((ROOT / "src/core/schema/verify_lanes.d/byte_lm_packed_w965.json").read_text())["lanes"]
     # the third, the same model given as its float32 values, unpacks nothing

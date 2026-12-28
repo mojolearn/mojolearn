@@ -1001,8 +1001,10 @@ and its audit w951a; the experiments are runs the orchestrator makes after the c
   verify tests only (lane w955: the unit map's `opt_in`, `tools/ops/opt_in_units.py`: the tests that ask for
   operand_format='fp8' are in operandsnn's table, and its seam is no reach of nnmodels). An edit of
   a phase 1 file re-records operands' own tests, the sessions that call its functions alone among them (the map's
-  `session_tests`) and the language models given packed tensors (its `opt_in`, lane w969: a `load_parameters` given a
-  tensor as codes and scales), and no other session or language-model test. `fast` runs the same computation. Tests: the native
+  `session_tests`), and no other session test. The language models given packed tensors (a `load_parameters` given a
+  tensor as codes and scales) are the tests of unit lmunpack, which holds the block-scaled unpacking of a model's load (its
+  `opt_in`, lane w969 and its audit): an edit of the block-scaled formats records them again and no other language-model
+  test, and an edit of the language model none of the formats' functions. `fast` runs the same computation. Tests: the native
   check `checks/native_tests/fp8_mlp_check.mojo` (the layer contract and every gradient against
   decode(pack(.)) and the float32 profile's product; a three-epoch fit by hand in both forms; a device executor
   against the host executor), `core/schema/verify_lanes.d/mlp_w951.json` (one answer by hand, two

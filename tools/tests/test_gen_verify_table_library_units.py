@@ -92,7 +92,7 @@ def test_a_test_that_asks_for_an_opt_in_unit_lies_in_its_table_and_a_mention_doe
 
 
 def test_a_language_model_given_packed_tensors_lies_in_the_table_of_the_unit_that_unpacks_them():
-    """lane w969: unit operands, by the call that gives a tensor as codes and scales; every other test of a language model
+    """lane w969: unit lmunpack, by the call that gives a tensor as codes and scales; every other test of a language model
     stays its own unit's, so an edit of the formats does not record it again."""
     table = _load("gen_verify_table")
 
@@ -100,7 +100,7 @@ def test_a_language_model_given_packed_tensors_lies_in_the_table_of_the_unit_tha
         return {"name": name, "kind": 0, "estimator": "LanguageModelTrainer", "src": {"estimator": "LanguageModelTrainer", "calls": [
             {"method": "load_parameters", "arrays": [{"key": k, "dtype": "U8", "data": [0]} for k in keys]}] if keys else []}}
     placed = _placed(table, [lm("fits"), lm("float32", "embed", "head"), lm("packed", "embed", "embed", "head")])
-    assert placed == {"fits": "lmbyte", "float32": "lmbyte", "packed": "operands"}
+    assert placed == {"fits": "lmbyte", "float32": "lmbyte", "packed": "lmunpack"}
 
 
 def test_a_wrong_opt_in_entry_refuses_the_table(tmp_path, monkeypatch):

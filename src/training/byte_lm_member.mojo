@@ -202,7 +202,7 @@ from core.sha256_file import sha256_file
 # unit compile the Cholesky, QR, SVD, GEMM and int15 host entries for two functions; the same functions, direct calls)
 from x_decomp.lowbit_host_run import from_bf16_host_run, dequantize_int8_host_run
 # lane w965: block-scaled FP8 and FP4 tensors (leaves: the format's sizes and the packed parameters; the unpacking itself is
-# reached through its seam: a split library's unit fpeight holds it, so an edit of it rebuilds no language model unit)
+# reached through its seam: a split library's unit lmunpack holds it, so an edit of it rebuilds no language model unit)
 from gemm.mx_words import MX_E2M1, MX_E4M3, mx_blocks, mx_code_bytes
 from training.seam_mx_unpack import seam_mx_unpack_host
 from training.byte_lm_packed import BytePacked, BYTE_PACKED_F32, byte_packed_bytes, byte_packed_element_name

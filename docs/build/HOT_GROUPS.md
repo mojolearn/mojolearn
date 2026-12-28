@@ -675,7 +675,7 @@ no family's units (audit w956a) and, since lane w969, no tail: the p-values of i
 selectors are stages (`x_prep/score_tail.mojo`, in `stagebase` and `launchbase`), as is the exact Kolmogorov-Smirnov law behind
 `ks_2samp`'s asymptotic p-value (`x_prep/ks_tail.mojo`, in `stagetests` and `launchlawslast` beside the rows of that law).
 
-ROOM. 75 units of the 128 `SPLIT_UNIT_SLOTS` allows (64 until lane w956).
+ROOM. 77 units of the 128 `SPLIT_UNIT_SLOTS` allows (64 until lane w956).
 
 ## 15. The core's hubs: what a routine edit rebuilds (2026-12-27)
 

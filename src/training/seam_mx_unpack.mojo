@@ -6,14 +6,14 @@ own device context), which a byte language model runs over the packed tensors it
 training/byte_lm_inference.mojo).
 
 In the single library each function is the direct call, inlined (@always_inline). A split build stages
-capi/split/front/training/seam_mx_unpack.mojo over this file: the same names, each answered by the FP8 functions' unit
-(capi/split/unit_fpeight.mojo, which holds those files), so the language model's unit compiles no conversion and an edit of
+capi/split/front/training/seam_mx_unpack.mojo over this file: the same names, each answered by the unpacking's unit
+(capi/split/unit_lmunpack.mojo, which holds those files), so the language model's unit compiles no conversion and an edit of
 one does not rebuild it.
 
 COST: once a packed tensor of a model load (or of a session opened again after a close), never by a call of the model. The
 buffers cross by address; nothing is copied. No state."""
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.seam_ids_fpeight import SEAM_MX_UNPACK_HOST, SEAM_MX_UNPACK_DEVICE  # staged with this form's closure
+from core.seam_ids_lmunpack import SEAM_MX_UNPACK_HOST, SEAM_MX_UNPACK_DEVICE  # staged with this form's closure
 from gemm.host.mx_host import mx_unpack_native
 from gemm.mx_device import mx_unpack_into
 
