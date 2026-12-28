@@ -409,12 +409,13 @@ def meta_carrier_compares(plan: MemberPlan) -> Bool:
 
 def meta_carrier_alone(plan: MemberPlan) -> Bool:
     """Whether what a fit of a state on `plan` admits is all below it, a nested search (`meta_carrier_renews`) or a frozen
-    classifier's classes (`meta_carrier_compares`), and nothing of its own kind's: a Voting, a Bagging, a OneVsRest: its
-    column-vector y is raveled, with the warning, as that of the same estimator over any other is. Asked only of a fit
-    given an (n, 1) y."""
-    return ((meta_carrier_renews(plan) or meta_carrier_compares(plan)) and not (
-        meta_vote_renews(plan) or meta_columns_renews(plan) or meta_pipe_renews(plan) or meta_nested_names_renews(plan)
-        or meta_more_renews(plan)))
+    classifier's classes (`meta_carrier_compares`), and nothing of its own kind's: a Voting, a Bagging, a OneVsRest, a
+    Pipeline that ends in an estimator that reads -1 as no label: its column-vector y is raveled, with the warning, as that
+    of the same estimator over any other is. Asked only of a fit given an (n, 1) y."""
+    return ((meta_carrier_renews(plan) or meta_carrier_compares(plan)
+             or _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_SEMI)) and not (
+        meta_vote_renews(plan) or meta_columns_renews(plan) or meta_nested_names_renews(plan) or meta_more_renews(plan)
+        or _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_LABELS | META_PARAM_RENEW_FROZEN)))
 
 
 #: NEW parameter [3] of a Pipeline / ColumnTransformer plan (lane w28-compose; its OWN word, never word 5, which a
@@ -439,6 +440,10 @@ comptime META_PARAM_RENEW_FROZEN_Y = 16
 #: reads y: the pipeline's classes are whatever that step answers, so a search in it over a frozen classifier is fitted as
 #: on its own (model_selection/meta_admit_search.mojo `_leaves_classes`). It asks for no admission of its own.
 comptime META_PARAM_RENEW_ALONE = 32
+#: A classifier Pipeline that ends in an estimator that reads the label -1 as "no label" (a SelfTrainingClassifier, a
+#: LabelPropagation, a LabelSpreading, at any depth: ensemble/ensemble_member.mojo `meta_plan_semi`): its fit-time admission
+#: hands that estimator the mark (ensemble/meta_unlabelled.mojo), as scikit-learn hands every step y as given.
+comptime META_PARAM_RENEW_SEMI = 64
 
 
 @always_inline
@@ -456,8 +461,10 @@ def meta_columns_renews(plan: MemberPlan) -> Bool:
 
 def meta_pipe_renews(plan: MemberPlan) -> Bool:
     """Whether a state on `plan` is a classifier Pipeline with a step that reads y as numbers, or whose last step is a
-    FrozenEstimator (`META_PARAM_RENEW_LABELS`, `META_PARAM_RENEW_FROZEN` in its own word). Three compares."""
-    return _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_LABELS | META_PARAM_RENEW_FROZEN)
+    FrozenEstimator or reads -1 as no label (`META_PARAM_RENEW_LABELS`, `META_PARAM_RENEW_FROZEN`, `META_PARAM_RENEW_SEMI`
+    in its own word). Three compares."""
+    return _kind_renew(plan, META_PIPE_CLASSIFIER,
+                       META_PARAM_RENEW_LABELS | META_PARAM_RENEW_FROZEN | META_PARAM_RENEW_SEMI)
 
 
 def meta_nested_names_renews(plan: MemberPlan) -> Bool:
