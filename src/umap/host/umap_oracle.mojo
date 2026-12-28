@@ -124,6 +124,8 @@ from umap.host.sparse_graph_host import (
 # reached once per fit's start through its seam
 from spectral.seam_umap_spectral import seam_umap_spectral_whole_host_at, seam_umap_spectral_report_host_at
 from umap.host.spectral_post_pass_host import host_spectral_post_pass
+from umap.host.output_metric_host import host_om_layout, host_om_refine
+from umap.output_metric_words import OM_EUCLIDEAN
 from umap.spectral_components_math import SpectralInitReport
 from umap.transform_rows import (
     TR_F32P,
@@ -789,6 +791,7 @@ def host_umap_layout_graph(
 def host_supervise_graph(
     graph: SparseFuzzySimplicialGraph, target: List[Float32], n_samples: Int,
     target_kind: Int, target_dims: Int, target_n_neighbors: Int, target_weight: Float32, seed: UInt64,
+    target_metric: Int, target_arg: Float32,
 ) raises -> SparseFuzzySimplicialGraph:
     """`supervise_graph`, `sparse_estimator.mojo`, with the target's k-NN on
     the host (the set operations are the host column's `host_*` in
@@ -799,7 +802,8 @@ def host_supervise_graph(
         if target_weight < Float32(1.0):
             far = Float64(2.5) * (Float64(1.0) / (Float64(1.0) - Float64(target_weight)))
         return host_categorical_intersection(graph, target, far)
-    var tp = UMAPParams(n_neighbors=target_n_neighbors, n_components=2, random_seed=seed)
+    var tp = UMAPParams(n_neighbors=target_n_neighbors, n_components=2, random_seed=seed, metric=target_metric,
+                        metric_arg=target_arg)
     var tgraph = host_umap_fuzzy_graph(target, n_samples, target_dims, tp)
     return host_general_intersection(graph, tgraph, target_weight)
 
@@ -816,6 +820,7 @@ def _host_fitted_graph(
         var tk = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors
         graph = host_supervise_graph(
             graph, target, n_samples, target_kind, target_dims, tk, target_weight, params.random_seed,
+            params.target_metric, params.target_arg,
         )
     if fit_out.indptr != 0:
         var tkp = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors
@@ -940,6 +945,18 @@ def host_umap_fit_layout(
     var epochs = umap_layout_epochs(params.n_epochs, n_samples, False)
     var ab = params.curve()
     umap_publish_curve(ab[0], ab[1], fit_out)
+    if params.output.code != OM_EUCLIDEAN:
+        # a non-euclidean output metric (umap/host/output_metric_host.mojo), the device's branch
+        var row_offsets = List[UInt32]()
+        var tails = List[UInt32]()
+        var scaled = List[Float32]()
+        host_umap_layout_graph(initial, graph, n_samples, params.n_components, epochs, params.learning_rate,
+                               params.negative_sample_rate, params.repulsion_strength, ab[0], ab[1], row_offsets,
+                               tails, scaled)
+        return host_om_layout(
+            initial, row_offsets, tails, scaled, n_samples, params.n_components, epochs, params.learning_rate,
+            params.negative_sample_rate, params.repulsion_strength, ab[0], ab[1], params.random_seed, params.output,
+        )
     return host_optimize_sparse_layout(
         initial^, graph, n_samples, params.n_components, epochs,
         params.learning_rate, params.negative_sample_rate, params.repulsion_strength,
@@ -1154,6 +1171,20 @@ def host_umap_transform(
         # size. The cost of that was measured, not asserted.
         epochs = 100
     var ab = params.curve()
+    if params.output.code != OM_EUCLIDEAN:
+        # (`host_refine_transform`'s refusals, in its words)
+        if not isfinite(ab[0]) or not isfinite(ab[1]) or ab[0] <= Float32(0) or ab[1] <= Float32(0):
+            raise Error("UMAP transform refinement requires positive finite parameters")
+        if params.negative_sample_rate > 2147483646:
+            raise Error("UMAP transform optimizer controls are invalid")
+        var refined = host_om_refine(
+            initial, training_embedding, indices, weights, n_queries, n_train, k, params.n_components, epochs, ab[0],
+            ab[1], params.random_seed, params.learning_rate, params.repulsion_strength, params.negative_sample_rate,
+            params.output,
+        )
+        if not host_all_finite_f32(host_list_ptr(refined), len(refined)):
+            raise Error("UMAP transform returned non-finite coordinates")
+        return refined^
     return host_refine_transform(
         initial, training_embedding, indices, weights, n_queries, n_train, k,
         params.n_components, epochs, ab[0], ab[1], params.random_seed,

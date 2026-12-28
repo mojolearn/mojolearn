@@ -21,7 +21,7 @@ launch is one such pass; an epoch that carries the term is six launches, queued 
 
 LIFETIMES. The density words, the graph's buffers and the two embedding buffers are locals of the one function that
 launches over them; each is named after the wait that ends its last launch (AGENTS.md part 6). The k-NN buffers are
-the caller's, lent for the call. UNSAFE OPERATIONS: one, `_dp`, a held buffer as a launch's pointer argument; the two
+the caller's, lent for the call. UNSAFE OPERATIONS: `_dp` (umap/output_metric_device.mojo), a held buffer as a launch's pointer argument; the two
 optional downloads of n radii go through core/hostptr.mojo `f32_ptr`, the operations table's own reading of an
 address word."""
 from max.gpu import block_dim, block_idx, thread_idx
@@ -35,6 +35,8 @@ from umap.densmap_cells import (
 from umap.optimizer_identical_device import (
     UMAP_IDENTICAL_OPT_TPB, umap_embedding_home, umap_launch_epoch, umap_sparse_graph_to_device,
 )
+from umap.output_metric_device import _dp, om_layout_epochs
+from umap.output_metric_words import OM_EUCLIDEAN, UmapOutput
 
 comptime _TPB = 256
 #: vertices at most: THE DENSITY WORDS (six words a vertex and a few more) are indexed by an Int32 in the kernels
@@ -42,13 +44,6 @@ comptime DENSMAP_MAX_VERTICES = 300000000
 
 
 from core.launch_words import launch_tid as _tid
-
-
-@always_inline
-def _dp[dt: DType](buf: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyOrigin]:
-    """A device buffer as a launch's argument: the one place this file takes a pointer. The caller holds the buffer
-    past its own wait (tools/pointer_lifetime_lint.py follows the name)."""
-    return MutPointer[Scalar[dt], MutAnyOrigin](unsafe_from_address=Int(buf.unsafe_ptr()))
 
 
 def dm_radius_kernel[SQUARED: Bool](offsets: DM_U32P, tails: DM_U32P, weights: DM_F32P, knn_i: DM_U32P,
@@ -172,6 +167,7 @@ def densmap_layout_device(
     dens_var_shift: Float32,
     floor: Float32,
     rad_orig: Int,
+    output: UmapOutput,
 ) raises -> List[Float32]:
     """THE LAYOUT OF A FIT WITH densmap OR output_dens (module note): the graph's validation and compaction as every
     layout makes them (`umap_sparse_graph_to_device`, its refusals in its words), the original radii from the n x
@@ -179,7 +175,8 @@ def densmap_layout_device(
     weight `dens_lambda` (0: none carries it, and the epochs are the plain layout's), then the embedding's one
     download. `floor`: the least scaled weight of an edge the density quantities read (umap/params.mojo
     `UmapDensity.edge_floor`). `rad_orig` (0: not asked): the host address of n float32 the original log radii are
-    downloaded into, NaN for a row the graph gives no neighbour. The caller checked the scalars
+    downloaded into, NaN for a row the graph gives no neighbour. `output`: a non-euclidean output metric's epochs take
+    the place of all of these (output_dens alone: densMAP refuses such a metric). The caller checked the scalars
     (umap/sparse_optimizer.mojo's refusals) and holds the k-NN buffers past the call."""
     var n = n_samples
     if n > DENSMAP_MAX_VERTICES:
@@ -223,7 +220,12 @@ def densmap_layout_device(
     _mean_and_spread(ctx, p_dens, n, DM_RO, DM_S_MEAN_O)
     ctx.enqueue_function[dm_fin_spread_original_kernel](p_dens, Int32(n), grid_dim=1, block_dim=1)
     ctx.enqueue_function[dm_scale_kernel](p_dens, Int32(n), grid_dim=_grid(n, _TPB), block_dim=_TPB)
-    for epoch in range(n_epochs):  # driver-loop: over the layout's epochs
+    var euclidean_epochs = n_epochs
+    if output.code != OM_EUCLIDEAN:  # (the words' reader refused it with densmap: umap/ops_entry_words.mojo)
+        om_layout_epochs(ctx, first, second, d_offsets, d_tails, d_scaled, n, n_components, n_epochs, learning_rate,
+                         negative_rate, repulsion, a, b, seed, output)
+        euclidean_epochs = 0
+    for epoch in range(euclidean_epochs):  # driver-loop: over the layout's epochs
         # the serial schedule's alpha, in Float64 on the host, as every layout computes it
         var alpha = learning_rate * Float32(Float64(n_epochs - epoch) / Float64(n_epochs))
         var src = p_first

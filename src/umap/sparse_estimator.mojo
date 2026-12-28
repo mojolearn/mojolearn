@@ -21,7 +21,9 @@ from umap.sparse_graph import (
     sparse_fuzzy_simplicial_graph_device,
     ug_device_all_finite,
 )
-from umap.sparse_optimizer import optimize_sparse_layout
+from umap.output_metric_device import om_layout_device
+from umap.output_metric_words import OM_EUCLIDEAN
+from umap.sparse_optimizer import optimize_sparse_layout, umap_layout_scalar_checks
 from umap.optimizer_identical_device import umap_positive_coo_device
 from umap.params import UMAPParams, UMAP_MAX_COMPONENTS, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE, umap_layout_epochs
 from umap.ivf_neighbors import umap_ivf_self_knn_device, umap_knn_strip_kernel
@@ -298,18 +300,21 @@ def sparse_spectral_initialize_report(
 def supervise_graph(
     ctx: DeviceContext, graph: SparseFuzzySimplicialGraph, target: List[Float32], n_samples: Int,
     target_kind: Int, target_dims: Int, target_n_neighbors: Int, target_weight: Float32, seed: UInt64,
+    target_metric: Int, target_arg: Float32,
 ) raises -> SparseFuzzySimplicialGraph:
     """umap-learn's supervised graph (DEVIATION 5324): target_kind 1 is
     'categorical' (labels, -1 unknown; far_dist 2.5 / (1 - target_weight),
-    1e12 at weight 1), 2 is a continuous target under the euclidean metric
-    (its own fuzzy graph, local connectivity 1 and mix 1, intersected at
-    target_weight). Both end with reset_local_connectivity."""
+    1e12 at weight 1), 2 is a continuous target under `target_metric` (its
+    own fuzzy graph over y by the k-NN's metric arm, local connectivity 1
+    and mix 1, intersected at target_weight). Both end with
+    reset_local_connectivity."""
     if target_kind == 1:
         var far = Float64(1.0e12)
         if target_weight < Float32(1.0):
             far = Float64(2.5) * (Float64(1.0) / (Float64(1.0) - Float64(target_weight)))
         return categorical_intersection(ctx, graph, target, far)
-    var tp = UMAPParams(n_neighbors=target_n_neighbors, n_components=2, random_seed=seed)
+    var tp = UMAPParams(n_neighbors=target_n_neighbors, n_components=2, random_seed=seed, metric=target_metric,
+                        metric_arg=target_arg)
     var tgraph = sparse_fuzzy_graph_from_data(ctx, target, n_samples, target_dims, tp)
     return general_intersection(ctx, graph, tgraph, target_weight)
 
@@ -346,6 +351,7 @@ def _fitted_graph(
         var tk = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors
         graph = supervise_graph(
             ctx, graph, target, n_samples, target_kind, target_dims, tk, target_weight, params.random_seed,
+            params.target_metric, params.target_arg,
         )
     if fit_out.indptr != 0:
         var tkp = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors
@@ -475,6 +481,16 @@ def _sparse_fit_layout(
     var epochs = umap_layout_epochs(params.n_epochs, n_samples, False)
     var ab = params.curve()
     umap_publish_curve(ab[0], ab[1], fit_out)
+    if params.output.code != OM_EUCLIDEAN:
+        # a non-euclidean output metric (umap/output_metric_device.mojo): one compare a fit for every other
+        umap_layout_scalar_checks(len(initial), graph.n_samples, n_samples, params.n_components, epochs,
+                                  params.learning_rate, params.negative_sample_rate, params.repulsion_strength,
+                                  ab[0], ab[1])
+        return om_layout_device(
+            ctx, initial, graph.offsets, graph.indices, graph.values, n_samples, params.n_components, epochs,
+            params.learning_rate, params.negative_sample_rate, params.repulsion_strength, ab[0], ab[1],
+            params.random_seed, params.output,
+        )
     return optimize_sparse_layout(
         ctx, initial^, graph, n_samples, params.n_components, epochs,
         initial_learning_rate=params.learning_rate,
