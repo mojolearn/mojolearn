@@ -8,8 +8,8 @@ diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
 +from std.sys.compile import is_defined
  from x_cluster.affinity import affinity_fit
  from core.member_schema_text import schema_float_fixed
- from x_cluster.agglo import agglo_tree
-@@ -108,6 +109,9 @@
+ from x_cluster.agglo import agglo_tree, pair_metric_tree
+@@ -109,6 +110,9 @@
      var counts = List[Float32]()
      var r = minibatch_fit(ops, xs, n, d, p, centers, labels, counts, ws)
      var out = ClusterOut()
@@ -19,7 +19,7 @@ diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
      out.f.append(centers^)
      out.f.append(counts^)
      out.i.append(labels^)
-@@ -144,6 +148,9 @@
+@@ -145,6 +149,9 @@
      var out = ClusterOut()
      out.f.append(centers^)
      out.f.append(tree.centers.copy())
@@ -29,7 +29,7 @@ diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
      out.i.append(labels^)
      out.i.append(nodes^)
      out.s.append(inertia)
-@@ -184,6 +191,9 @@
+@@ -185,6 +192,9 @@
      var out = ClusterOut()
      var kc = len(centers) // d
      out.f.append(centers^)
@@ -39,7 +39,7 @@ diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
      out.i.append(labels^)
      out.s.append(Float64(bw))
      out.s.append(Float64(n_iter))
-@@ -231,6 +241,11 @@
+@@ -232,6 +242,11 @@
      var out = ClusterOut()
      out.f.append(core^)
      out.f.append(reach^)
@@ -51,7 +51,7 @@ diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
      out.i.append(_i32(ordering))
      out.i.append(_i32(pred))
      out.i.append(labels^)
-@@ -276,6 +291,9 @@
+@@ -278,6 +293,9 @@
                  rows.append(x[r * d + f])
      var out = ClusterOut()
      out.i.append(centers^)
@@ -61,7 +61,7 @@ diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
      out.i.append(labels^)
      out.f.append(aff^)
      out.f.append(ar_diag^)
-@@ -434,6 +452,9 @@
+@@ -436,6 +454,9 @@
      )
      var out = ClusterOut()
      out.f.append(_f32_of(best.weights))
@@ -71,7 +71,7 @@ diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
      out.f.append(_f32_of(best.means))
      out.f.append(_f32_of(best.cov))
      out.f.append(_f32_of(best.pchol))
-@@ -602,6 +623,9 @@
+@@ -618,6 +639,9 @@
      out.f.append(dist^)
      out.s.append(Float64(n_cc))
      if cut >= 0:

@@ -1408,7 +1408,7 @@ checks/native_tests/fast_kernels2_check.mojo	neighbors/sabotage/fk2_haversine_ra
 # columns: the body); metric='minkowski' at a float32-subnormal p in a fast NVIDIA / AMD library. Caught by
 # fast_kernels2_check test_minkowski_subnormal. C smoke: the fast library's subnormal-p case (WIRING)
 checks/native_tests/fast_kernels2_check.mojo	neighbors/sabotage/fk2_lp_f64_root.patch
-# faults-fk2-amsgrad-max: training/adam_amsgrad_fast.mojo:64 v_max takes this step's v (both columns: the body);
+# faults-fk2-amsgrad-max: sequence/ops_fast.mojo amsgrad_element, v_max takes this step's v (both columns: the body);
 # Adam / AdamW amsgrad=True in a fast GPU library. Caught by fast_kernels2_check test_amsgrad_element. C smoke: the
 # fast library's amsgrad case (WIRING)
 checks/native_tests/fast_kernels2_check.mojo	training/sabotage/fk2_amsgrad_max.patch

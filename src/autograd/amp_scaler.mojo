@@ -34,9 +34,8 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from autograd.amp_ops import (
     op_amp_unscale, op_amp_update, AMP_CELL_SCALE, AMP_CELL_FOUND, AMP_CELL_TRACKER, AMP_CELL_WORDS, AMP_CELL_SKIPPED,
 )
-from autograd.program_array_position import ProgramScalerState
 from autograd.amp_words import (
-    amp_scaler_admit, AMP_INIT_SCALE, AMP_GROWTH_FACTOR, AMP_BACKOFF_FACTOR, AMP_GROWTH_INTERVAL,
+    ProgramScalerState, amp_scaler_admit, AMP_INIT_SCALE, AMP_GROWTH_FACTOR, AMP_BACKOFF_FACTOR, AMP_GROWTH_INTERVAL,
 )
 
 #: torch's OptState (per optimizer, between updates)

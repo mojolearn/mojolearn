@@ -3,8 +3,8 @@
 """Adam / AdamW with amsgrad=True in a GPU library: the whole step (lane fast-kernels2, 2026-12-07; cut out of
 training/optimizer_public.mojo by lane w703c, which added `_device_step`; both modes since lane w1047a). The optimizer
 table's step entry (training/optimizer_kernels_gpu.mojo) takes `amsgrad_public_step` for a request with `amsgrad` set. The
-kernel is training/amsgrad_kernel.mojo, the element update and its host scalars, each mode's own, training/
-amsgrad_scalars.mojo; the CPU column's step is training/host/amsgrad_host.mojo.
+kernel is training/amsgrad_kernel.mojo, the element update and its host scalars, each mode's own, sequence/
+opt_torch_body.mojo; the CPU column's step is training/host/amsgrad_host.mojo.
 
 TWO FORMS, one kernel. `amsgrad_public_step`'s own body steps the caller's host arrays, over several optimizer devices
 by splitting the values (`_sharded_step`, lane w1065). `_device_step` steps parameters
@@ -20,7 +20,7 @@ from core.hostptr import copy_f32
 from core.step_words import StepInt32s
 from training.accumulate_multi_gpu import parallel_accumulate_host
 from training.amsgrad_kernel import AMSGRAD_TPB, adam_amsgrad_kernel, amsgrad_grid_for
-from training.amsgrad_scalars import amsgrad_step_scalars
+from sequence.opt_torch_body import amsgrad_step_scalars
 from training.optimizer_public import (
     OPT_POOL, _caller_view, _on_device, _open_slot, _single_device, opt_dev_pair, public_clip, public_clip_device,
     vmax_held, vmax_put,
@@ -258,7 +258,7 @@ def _stepped(
 
 def amsgrad_public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises -> PublicStepOut:
     """fast-kernels2 (2026-12-07): `step` / `step_accumulated` / `step_device` of Adam / AdamW
-    with amsgrad=True (training/amsgrad_scalars.mojo). Parameters on the device take `_device_step`. Host parameters and the gradient are gathered as the per-call step
+    with amsgrad=True (sequence/opt_torch_body.mojo). Parameters on the device take `_device_step`. Host parameters and the gradient are gathered as the per-call step
     gathers them; step_accumulated's microbatches go through the same tree; a
     max_norm clips the step's gradient with `public_clip` (in place, so a
     single-gradient step leaves the caller's gradient clipped, as the other

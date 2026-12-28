@@ -3,29 +3,9 @@
 """THE ARRAY POSITION of a training checkpoint (`ProgramArrayPosition`), moved UNCHANGED out of
 autograd/program_training_checkpoint.mojo (which imports it back) by sub-lane split-stack-nn (round 3 untangle,
 2026-12-08): the session state store (autograd/session_store.mojo) holds one per Program state without compiling the
-checkpoint writer. A LEAF: the struct and its one comparison; lane w1065: and THE SCALER STATE it carries."""
-
-
-struct ProgramScalerState(ImplicitlyCopyable, Movable):
-    """Lane w1065: THE SCALER STATE of a training checkpoint: what torch.amp.GradScaler's state_dict holds (the scale,
-    the two factors, the interval and the growth count) and the skipped steps, which the dropout keys of a continued
-    fit count (autograd/program_runtime.mojo `_FitScaler`). `present` False: the fit had no enabled scaler."""
-    var present: Bool
-    var scale: Float32
-    var growth_factor: Float32
-    var backoff_factor: Float32
-    var growth_interval: Int
-    var tracker: Int
-    var skipped: Int
-
-    def __init__(out self):
-        self.present = False
-        self.scale = Float32(1.0)
-        self.growth_factor = Float32(2.0)
-        self.backoff_factor = Float32(0.5)
-        self.growth_interval = 1
-        self.tracker = 0
-        self.skipped = 0
+checkpoint writer. The struct and its one comparison; the scaler state it carries (lane w1065) is a word of
+autograd/amp_words.mojo, which the standalone GradScaler reads too."""
+from autograd.amp_words import ProgramScalerState
 
 
 struct ProgramArrayPosition(Copyable, Movable):
