@@ -633,9 +633,10 @@ def _learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]
 #: the family (1 GradientBoosting*, 2 HistGradientBoosting*), min_samples_leaf, min_weight_fraction_leaf,
 #: min_impurity_decrease (lane w706), ccp_alpha, warm_start (0 or 1; lane w707), the Huber level (lane w1049: the
 #: regressor's `alpha` under loss='huber', 0 for any other loss), min_samples_split and min_samples_leaf as fractions
-#: of the rows (lane w1049; 0: given as counts)].
+#: of the rows (lane w1049; 0: given as counts), interaction_cst as a word (1 'pairwise', 2 'no_interactions'),
+#: class_weight (1 'balanced')].
 #: The max_features form: 0 None (every feature), 1 an int count, 2 a float fraction, 3 'sqrt', 4 'log2'.
-comptime GBDT_SK_WORDS = 14
+comptime GBDT_SK_WORDS = 16
 comptime _SK_MF_ALL = 0
 comptime _SK_MF_COUNT = 1
 comptime _SK_MF_FRACTION = 2
@@ -822,18 +823,21 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
                 + "GradientBoosting(one_hot_features=...) splits one category from the rest.")
         var mono = _host_value(e, finals, "monotonic_cst")
         if mono.kind == SCHEMA_VALUE_DICT:
-            raise Error("NotImplementedError: monotonic_cst as a dict names features by column name, which an "
-                + "array X does not have; give one constraint (-1, 0 or 1) per feature, in column order")
-        var inter = _host_value(e, finals, "interaction_cst")
-        if _is(inter, "pairwise") or _is(inter, "no_interactions"):
-            raise Error("NotImplementedError: interaction_cst=" + _repr(inter) + " is not implemented: give the "
-                + "groups of feature positions themselves (a list of lists; 'no_interactions' is one group per "
-                + "feature)")
+            raise Error("NotImplementedError: monotonic_cst as a dict names features by column name, and the column "
+                + "names of X do not reach this fit; give one constraint (-1, 0 or 1) per feature, in column order")
+        # (lane w1049) interaction_cst 'pairwise' and 'no_interactions' are served: their groups are made at the fit,
+        # which knows the feature count (`_sk_learner`, `_sk_words`, gbdt/gbdt_member.mojo `_sk_interaction_text`)
         if classifier:
+            # (lane w1049) class_weight='balanced' is served: each row's weight times n_samples / (n_classes * its
+            # class's count), made at the fit from the class codes (`_sk_words`, gbdt/gbdt_member.mojo `_fit`). A dict
+            # is keyed by class labels, which this member's fit does not see
             var weights = _host_value(e, finals, "class_weight")
-            if not _is_none(weights):
-                raise Error("NotImplementedError: class_weight=" + _repr(weights) + " is not implemented on this "
-                    + "class; pass the per-row weights to fit(sample_weight=...)")
+            if not _is_none(weights) and not _is(weights, "balanced"):
+                if weights.kind == SCHEMA_VALUE_DICT:
+                    raise Error("NotImplementedError: class_weight as a dict is not implemented on this class; "
+                        + "class_weight='balanced' is, and a weight per row goes to fit(sample_weight=...)")
+                raise Error(_sk_text(e, "class_weight",
+                    "an instance of 'dict', a str among {'balanced'} or None", weights))
 
 
 def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]:
@@ -914,7 +918,12 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
         if not _is_none(mono):
             v[_MONO] = mono.copy()
         var inter = _host_value(e, finals, "interaction_cst")
-        if not _is_none(inter) and not _is(inter, "pairwise") and not _is(inter, "no_interactions"):
+        if _is(inter, "pairwise") or _is(inter, "no_interactions"):
+            # (lane w1049) the two words name groups over EVERY feature, a count only the fit knows: one group of
+            # column 0 stands here, so the learner's checks and settings of an interaction-constrained fit are this
+            # fit's (R6, R7, the grow policy and the score), and the fit writes the word's own groups in its place
+            v[_INTER] = _text("[[0]]")
+        elif not _is_none(inter):
             v[_INTER] = inter.copy()
     var leaf = _sk_leaf_count(_host_value(e, finals, "min_samples_leaf"))
     v[_SCORE] = _text("L2")
@@ -1000,6 +1009,22 @@ def _sk_words(e: SchemaEstimator, finals: List[SchemaValue], mut words: List[Flo
             leaf_fraction = leaf.number
     words.append(split_fraction)
     words.append(leaf_fraction)
+    # lane w1049: HistGradientBoosting's interaction_cst given as a word (0: none or the groups themselves, 1
+    # 'pairwise', 2 'no_interactions')
+    var inter_word = 0.0
+    if family == _SK_HGB:
+        var inter = _host_value(e, finals, "interaction_cst")
+        if _is(inter, "pairwise"):
+            inter_word = 1.0
+        elif _is(inter, "no_interactions"):
+            inter_word = 2.0
+    words.append(inter_word)
+    # lane w1049: HistGradientBoostingClassifier's class_weight (0 None, 1 'balanced')
+    var balanced = 0.0
+    if family == _SK_HGB and e.kind == GBDT_KIND_HIST_CLASSIFIER and _is(_host_value(e, finals, "class_weight"),
+                                                                           "balanced"):
+        balanced = 1.0
+    words.append(balanced)
 
 
 # ---------------------------------------------------------------- the split constraints (DOOR:254-438)

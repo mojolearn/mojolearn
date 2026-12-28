@@ -127,6 +127,7 @@ from std.memory import unsafe_memcpy, bitcast
 from std.math import isfinite
 from checks.numerics import GLOBAL_NUMERIC_MODE, identical_mul64
 from core.holdout_split import holdout_count, holdout_mask
+from core.member_class_weight import MEMBER_CW_BALANCED, member_cw_rows  # (lane w1049) class_weight='balanced'
 from core.entry_table import EntryRef, entry_ref_gil_free, entry_ref_vendor
 from gbdt.gbdt_entry_table import gbdt_vendor_word
 from gbdt.fit_request import GbdtFitArgs, GbdtFitOutcome, gbdt_string_at
@@ -297,10 +298,16 @@ comptime GB_BLOCK_MAX_FEATURES = MEMBER_BLOCK_FAMILY + 10
 #: min_samples_leaf, min_weight_fraction_leaf, min_impurity_decrease, ccp_alpha, warm_start (0 or 1), the Huber level
 #: (lane w1049: GradientBoostingRegressor(loss='huber')'s `alpha`; 0 for any other loss).
 #: Then min_samples_split and min_samples_leaf as fractions of the fit's rows (lane w1049; 0: given as counts).
-comptime _SK_WORDS = 14
+#: Then HistGradientBoosting's interaction_cst as a word (0 none or the groups themselves, 1 'pairwise', 2
+#: 'no_interactions') and the classifier's class_weight (0 None, 1 'balanced').
+comptime _SK_WORDS = 16
 comptime _SK_W_HUBER = 11
 comptime _SK_W_SPLIT_FRACTION = 12
 comptime _SK_W_LEAF_FRACTION = 13
+comptime _SK_W_INTERACTION = 14
+comptime _SK_W_CLASS_WEIGHT = 15
+comptime _SK_INTER_PAIRWISE = 1
+comptime _SK_INTER_SINGLE = 2
 comptime _SK_W_MF_FORM = 0
 comptime _SK_W_MF_VALUE = 1
 comptime _SK_W_ITER = 2
@@ -845,7 +852,9 @@ def _mint(words: _F64P, count: Int) raises -> Int:
                 or not (sk[_SK_W_WFRAC] >= 0.0 and sk[_SK_W_WFRAC] <= 0.5) or not (sk[_SK_W_MIN_DECREASE] >= 0.0)
                 or not (sk[_SK_W_CCP] >= 0.0) or not (sk[_SK_W_HUBER] >= 0.0 and sk[_SK_W_HUBER] < 1.0)
                 or not (sk[_SK_W_SPLIT_FRACTION] >= 0.0 and sk[_SK_W_SPLIT_FRACTION] <= 1.0)
-                or not (sk[_SK_W_LEAF_FRACTION] >= 0.0 and sk[_SK_W_LEAF_FRACTION] < 1.0)):
+                or not (sk[_SK_W_LEAF_FRACTION] >= 0.0 and sk[_SK_W_LEAF_FRACTION] < 1.0)
+                or not (sk[_SK_W_INTERACTION] >= 0.0 and sk[_SK_W_INTERACTION] <= 2.0)
+                or not (sk[_SK_W_CLASS_WEIGHT] == 0.0 or sk[_SK_W_CLASS_WEIGHT] == 1.0)):
             raise Error("member ABI: a " + _name(kind) + " member's scikit-learn words are out of range")
         head = at
     var copied = List[Float64](length=head, fill=0.0)
@@ -1806,6 +1815,34 @@ def _sk_fraction_rows(fraction: Float64, rows: Int) -> Float64:
     return whole if whole >= product else whole + 1.0
 
 
+def _sk_interaction_text(text: String, mode: Int, cols: Int) raises -> String:
+    """(lane w1049) The fit's split-constraint request (gbdt/options/split_constraints_request.mojo: version, three
+    scalars, the monotone part, then the group count and each group's size and features) with the groups of
+    HistGradientBoosting's interaction_cst word over this fit's `cols` features in place of the one group NEW packed
+    for it (gbdt/gbdt_schema.mojo `_sk_learner`): 'no_interactions' one group a feature, 'pairwise' every pair of
+    features (sklearn _hist_gradient_boosting/gradient_boosting.py `_check_interaction_cst`; one feature: its own
+    group). The pairs are cols (cols - 1) / 2 groups, as the reference's. Once per fit of those two words."""
+    var words = text.split(" ")
+    if len(words) < 7:
+        raise Error("RuntimeError: mojolearn: the interaction_cst word reached a fit without its constraint request")
+    var at = 6 + 2 * Int(String(words[5]))  # the group count's place, behind the monotone features and signs
+    if at >= len(words):
+        raise Error("RuntimeError: mojolearn: the fit's constraint request ends before its interaction groups")
+    var out = String("")
+    for k in range(at):  # small-loop(the request's words before the groups)
+        out += String(words[k]) + " "
+    if mode == _SK_INTER_SINGLE or cols < 2:
+        out += String(cols)
+        for f in range(cols):  # driver-loop: over the features (one group each)
+            out += " 1 " + String(f)
+    else:
+        out += String(cols * (cols - 1) // 2)
+        for a in range(cols):  # driver-loop: over the feature pairs
+            for b in range(a + 1, cols):
+                out += " 2 " + String(a) + " " + String(b)
+    return out^
+
+
 def _sk_set_fraction(mut config: GbdtConfig, fraction: Float64):
     """The learner's per-tree feature fraction: the config's third tail word (`gbdt_learner_config`'s order:
     min_split_gain, min_child_hessian, feature_fraction; GBDT_UNSET the words not given), the two before it kept."""
@@ -2018,6 +2055,10 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
     if split_fraction > 0.0:
         # the config's word is the count less one (gbdt/gbdt_schema.mojo `gbdt_learner_config`, lane w800)
         slot[].config.min_data_in_leaf = max(Int(max(_sk_fraction_rows(split_fraction, rows), 2.0)) - 1, 1)
+    var inter = Int(slot[].sk[_SK_W_INTERACTION])
+    if inter != 0:
+        # (lane w1049) interaction_cst 'pairwise' / 'no_interactions': the groups over this fit's features
+        slot[].config.constraints = _sk_interaction_text(slot[].config.constraints, inter, cols)
     var wfrac = slot[].sk[_SK_W_WFRAC]
     var decrease = slot[].sk[_SK_W_MIN_DECREASE]
     # (lane w1049) loss='huber': the stage driver's option over this absolute-error config (`_sk_learner`)
@@ -2306,11 +2347,42 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         if call[].eval_weights.rows != call[].eval_x.rows or call[].eval_weights.cols != 1:
             raise Error("ValueError: sample_weight_val has " + String(call[].eval_weights.rows
                 * call[].eval_weights.cols) + " values for " + String(call[].eval_x.rows) + " held-out rows")
-    if _sk_family(slot) != 0 and slot[].early_on and call[].eval_x.rows == 0:
-        # scikit-learn's early stopping without an eval_set: the validation_fraction split, then this fit's body
-        _sk_fit_split[I](slot, call)
-        return
-    _fit_body[I](slot, call, call[].eval_weights, "sample_weight_val")
+    # (lane w1049) HistGradientBoostingClassifier(class_weight='balanced'): every row's weight times n_samples /
+    # (n_classes * its class's count), over all the fit's rows before any validation rows are set aside, as
+    # scikit-learn's `_finalize_sample_weight` (the library's one class-weight rows step, core/member_class_weight.mojo
+    # `member_cw_rows`: the counts and the products split over the host's cores). One compare a fit without it
+    var class_rows = List[Float32]()
+    var given_weights = call[].weights
+    if _sk_family(slot) != 0 and slot[].sk[_SK_W_CLASS_WEIGHT] == 1.0 and slot[].kind == _KIND_CLASSIFIER:
+        if call[].eval_x.rows > 0:
+            raise Error("NotImplementedError: class_weight='balanced' with X_val is not implemented: the validation "
+                + "rows' class weights are not made here. Use validation_fraction, or pass sample_weight and "
+                + "sample_weight_val")
+        _dense(call[].y, MEMBER_I32, "y (class codes)")
+        var n = call[].x.rows
+        if call[].y.rows != n or call[].y.cols != 1:
+            raise Error("mojolearn: y has " + String(call[].y.rows * call[].y.cols) + " values for " + String(n)
+                + " rows")
+        var sample = 0
+        if call[].weights.rows > 0:
+            _dense(call[].weights, MEMBER_F32, "sample weights")
+            if call[].weights.rows * call[].weights.cols != n:
+                raise Error("ValueError: sample_weight has " + String(call[].weights.rows * call[].weights.cols)
+                    + " values for " + String(n) + " rows")
+            sample = call[].weights.data
+        var balanced_tail: List[Float64] = [Float64(MEMBER_CW_BALANCED), 0.0, 0.0]
+        var at = member_cw_rows(balanced_tail, 0, call[].y.data, MEMBER_I32, n, max(call[].classes, 1), sample,
+                                String(""), class_rows)
+        call[].weights = MemberMatrix(at, n, 1, MEMBER_F32)
+    try:
+        if _sk_family(slot) != 0 and slot[].early_on and call[].eval_x.rows == 0:
+            # scikit-learn's early stopping without an eval_set: the validation_fraction split, then this fit's body
+            _sk_fit_split[I](slot, call)
+        else:
+            _fit_body[I](slot, call, call[].eval_weights, "sample_weight_val")
+    finally:
+        call[].weights = given_weights
+    _ = len(class_rows)  # the class-weighted rows the fit read through their address
 
 
 def _sk_early(slot: _SlotPtr, rows: Int, held_out: Int) -> Bool:
