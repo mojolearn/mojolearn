@@ -1318,10 +1318,9 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   `make_scorer` (323, 332 and 267 ms in r49, twins of the same work about 2 ms). Contention at the start of the serial
   pass is inferred, not measured.
 - DONE: `src/x_prep/diag_w953.mojo`, the diagnostic functions of the kernel-size wave, is deleted.
-- (OWNER: the lane that owns `src/ensemble/`) A composition's nested fits are priced by `core/member_fit_work.mojo` from six words
-  its admission writes (lane w969: the reader, its tests and fault arm are in); the writer is one edit of
-  `src/ensemble/meta_admit.mojo` with `META_PARAM_COUNT`, exact in `~/mojolearn-evidence/w969/needs.txt`. Until it lands a
-  composition's fit is priced as before.
+- DONE (lane w969 and its audit; written, not compiled, not run): a composition's nested fits are priced by
+  `core/member_fit_work.mojo` from six words its admission writes (`ensemble/meta_admit.mojo` `_nested_price`). The kinds that
+  clone their estimator a class or an output are priced as one clone: how many there are is known at the fit, not there.
 - To compile and run (lane w965, written 2026-12-27): `import_model` from bytes, which reads a packaged model once for
   its digest and its import; a search over a frozen classifier inside another search or an RFE, which serves a `y` with a
   class that classifier never saw as the search alone does; the byte language model's FP8 and FP4 loading (section E1b).
