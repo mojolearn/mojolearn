@@ -208,16 +208,9 @@ def et_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outpu
     times.report()
 
 
-def _f32_ptr(addr: Int) raises -> MutPointer[Float32, MutUntrackedOrigin]:
-    if addr == 0:
-        raise Error("mojolearn: null float32 buffer address")
-    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr)
-
-
-def _i32_ptr(addr: Int) raises -> MutPointer[Int32, MutUntrackedOrigin]:
-    if addr == 0:
-        raise Error("mojolearn: null int32 buffer address")
-    return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)
+# A host buffer's address, never null: core/hostptr.mojo's two (this file held a copy of each, the same words; audit
+# w1029a, row E02).
+from core.hostptr import f32_ptr as _f32_ptr, i32_ptr as _i32_ptr
 
 
 def _copy_f32(addr: Int, n: Int) raises -> List[Float32]:
