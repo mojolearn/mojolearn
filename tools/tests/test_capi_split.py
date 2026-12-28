@@ -452,18 +452,25 @@ def test_the_real_build_steps_are_read_without_their_comments():
         assert not _same(rel, data, data.replace(code[0], code[1])), rel
 
 
+#: the tables of the laws' groups (core/law_table.mojo; lane w969)
+LAW_GROUPS = {"core/law_%s.mojo" % group for group in ("six", "further", "maps_first", "maps_more", "last")}
+
+
 def test_an_edit_of_a_law_reaches_the_launch_files_that_read_one_and_neither_runner():
-    """Audit w956a and lane w962 (2026-12-27): the stage kernels stand in seven files and the host's stages in ten, and a
-    unit's closure is its own files'. The files that launch or run no law, and the runners of unit prep (their dispatches are
-    split forms there: the single forms are not followed), reach neither the laws' table, nor the maps, nor a law's rows; nor
-    does unit prep hold the integral laws or the further continuous ones since the KS tests' tail is a stage."""
+    """Audit w956a and lanes w962 and w969 (2026-12-27): the stage kernels stand in a file a group of families, as the host's
+    stages do, and a unit's closure is its own files'. The files that launch or run no law, and the runners of unit prep (their
+    dispatches are split forms there: the single forms are not followed), reach neither a table of laws, nor a law's rows; nor
+    does unit prep hold the integral laws or the further continuous ones since the KS tests' tail is a stage. A kernel file of
+    the laws names no table: the units' roots do (the test below)."""
     from pathlib import Path
     src = Path(cs.SRC)
 
     def reach(rel, skip=()):
         return {p.relative_to(src).as_posix() for p in cs.closure(src, rel, skip=skip)[0]}
-    table = {"core/contin_laws.mojo", "core/special_tails_eval.mojo"}
-    laws = table | {"x_prep/stats_ktests.mojo", "x_prep/stats_censored.mojo", "x_prep/func_special.mojo"}
+    whole = {"core/contin_laws.mojo", "core/special_tails_eval.mojo"}
+    table = LAW_GROUPS | {"core/law_maps.mojo", "core/law_gamma.mojo"}
+    laws = whole | table | {"core/law_all.mojo", "x_prep/stats_ktests.mojo", "x_prep/stats_rows.mojo",
+                            "x_prep/stats_censored.mojo", "x_prep/func_special.mojo"}
     # the family files of each group of op words -> the launch file and the host stage file that alone hold them
     groups = {"x_prep/stats_tests.mojo": ("base", "tests"), "x_prep/units_rows.mojo": ("laws", "rows"),
               "x_prep/units_functions.mojo": ("functions", "functions"), "x_prep/units_censored.mojo": ("censored", "censored"),
@@ -473,19 +480,27 @@ def test_an_edit_of_a_law_reaches_the_launch_files_that_read_one_and_neither_run
         # each group holds its own dispatch file and no other group's
         for rel, names in groups.items():
             assert [n for n, held in files.items() if rel in held] == [names[side]], (path, rel)
-        # the laws' table: the rows', the censored fits' and (through core/special_elem_eval.mojo) the special functions' files
-        assert table <= files["laws" if side == 0 else "rows"] and table <= files["censored"]
+        # the laws' tables: every one in the host's two files of rows, none in the kernels' (their units' roots name them), nor in
+        # the special functions'; and the public tables' two files, which hold every law, in none
+        for name in ("laws" if side == 0 else "rows", "censored"):
+            assert table <= files[name] if side else not table & files[name], (path, name)
+        assert not table & files["functions"], path
+        assert not whole & set().union(*files.values()), path
         for name in ("base" if side == 0 else "tests", "fits", "sums"):
             assert not laws & files[name], (path, name)
         # a statistic's file reaches its own group's units
         assert "x_prep/stats_censored.mojo" not in files["laws" if side == 0 else "rows"] | files["functions"], path
-        assert "x_prep/stats_ktests.mojo" not in files["censored"] | files["functions"], path
+        assert not {"x_prep/stats_ktests.mojo", "x_prep/stats_rows.mojo"} & (files["censored"] | files["functions"]), path
+    # the k-sample tests' kernels: a file that reads no table, which the laws' does not reach
+    ktests = reach("x_prep/launch_ktests.mojo")
+    assert "x_prep/stats_ktests.mojo" in ktests and not (table | whole | {"x_prep/stats_rows.mojo"}) & ktests
+    assert "x_prep/stats_ktests.mojo" not in reach("x_prep/launch_laws.mojo")
     for name in ("base", "prep", "cells"):
         assert not laws & reach("x_prep/host/stages_%s.mojo" % name), name
     # the KS tests' tail: the one integral law it reads, not the laws' table
     for tail in ("x_prep/launch_ks_tail.mojo", "x_prep/host/stage_ks_tail.mojo"):
         held = reach(tail)
-        assert "core/contin_laws_integral.mojo" in held and not table & held, tail
+        assert "core/contin_laws_integral.mojo" in held and not (table | whole) & held, tail
     seams = ("x_prep/seam_launch.mojo", "x_prep/host/seam_stages.mojo")
     single = seams + ("x_prep/seam_ks_tail.mojo", "x_prep/host/seam_ks_tail.mojo", "x_prep/seam_score_tail.mojo",
                       "x_prep/host/seam_score_tail.mojo")
@@ -504,6 +519,27 @@ def test_an_edit_of_a_law_reaches_the_launch_files_that_read_one_and_neither_run
     # the split forms name no family either (the KS tail's two ask through the two dispatches)
     for form in single:
         assert not [r for r in reach("capi/split/front/" + form, seams) if r.startswith("x_prep/") and r not in seams], form
+
+
+def test_an_edit_of_a_group_of_laws_rebuilds_the_units_whose_kernels_hold_it():
+    """Lane w969 (2026-12-27): each unit of the laws' rows and of the censored fits imports the tables of its own range of
+    laws, so an edit of one half of the maps rebuilds two units that launch and two of the host's stages."""
+    from pathlib import Path
+    src = Path(cs.SRC)
+    m = cs.load_map()
+    roots = {u["unit"]: u["root"] for u in m["units"] if u["unit"].startswith(("launch", "stage"))}
+    # the units as they are built: over the split forms, whose single forms no unit follows
+    seams = ("x_prep/seam_launch.mojo", "x_prep/host/seam_stages.mojo")
+    held = {unit: {p.relative_to(src).as_posix() for p in cs.closure(src, root, skip=seams)[0]} for unit, root in roots.items()}
+    host = {"stagetests", "stagelast"}
+    for rel, units in (("six", {"launchrows", "launchcensored"}), ("further", {"launchrows", "launchrowsmore", "launchcensored"}),
+                       ("maps_first", {"launchlaws", "launchcensoredmaps"}), ("maps_more", {"launchlawsmore", "launchcensoredmaps"}),
+                       ("maps", {"launchlaws", "launchlawsmore", "launchcensoredmaps"}),
+                       ("gamma", {"launchlaws", "launchlawsmore", "launchcensoredmaps"}),
+                       ("last", {"launchlawslast", "launchcensoredlast"})):
+        assert {unit for unit, files in held.items() if "core/law_%s.mojo" % rel in files} == units | host, rel
+    for rel in ("core/contin_laws.mojo", "core/special_tails_eval.mojo"):
+        assert not [unit for unit, files in held.items() if rel in files], rel
 
 
 def test_every_op_word_of_a_prep_program_has_one_unit_on_each_side():
