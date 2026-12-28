@@ -812,17 +812,20 @@ def imp_two_classes_kernel(units: Int64, phi: F32P, dst: F32P):
 
 def _enqueue_margins(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, nt: Int, x: F32P, n: Int,
                      mut margin: DeviceBuffer[DType.float32]) raises:
-    """The n x k margins of the prepared rows at x (device) through the first nt trees. Enqueued only."""
+    """The n x k margins of the prepared rows at x (device) through the first nt trees, at most UNITS_MAX walks a launch.
+    Enqueued only."""
     var avg = Float32(fo.n_trees // fo.per_iter) if fo.average else Float32(0.0)
-    var units = n * e.k
-    comptime for CB in range(3):  # one instantiation per decision rule
-        if e.rule == CB:
-            ctx.enqueue_function[imp_margin_kernel[CB]](
-                Int64(units), Int32(e.k), Int32(e.xd), Int32(nt), fo.off.unsafe_ptr(), fo.tgroup.unsafe_ptr(),
-                fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
-                fo.flags.unsafe_ptr(), fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(),
-                fo.value.unsafe_ptr(), e.tscale.unsafe_ptr(), fo.base.unsafe_ptr(), avg, x, margin.unsafe_ptr(),
-                grid_dim=_grid(units), block_dim=TPB)
+    var rows = max(1, min(n, UNITS_MAX // nt))
+    for r0 in range(0, n, rows):  # driver-loop: over chunks of rows (the walks of a launch)
+        var units = min(rows, n - r0) * e.k
+        comptime for CB in range(3):  # one instantiation per decision rule
+            if e.rule == CB:
+                ctx.enqueue_function[imp_margin_kernel[CB]](
+                    Int64(units), Int32(e.k), Int32(e.xd), Int32(nt), fo.off.unsafe_ptr(), fo.tgroup.unsafe_ptr(),
+                    fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
+                    fo.flags.unsafe_ptr(), fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(),
+                    fo.value.unsafe_ptr(), e.tscale.unsafe_ptr(), fo.base.unsafe_ptr(), avg, x.unsafe_offset(r0 * e.xd),
+                    margin.unsafe_ptr().unsafe_offset(r0 * e.k), grid_dim=_grid(units), block_dim=TPB)
 
 
 def import_shap_background(handle: Int, bg: Int, nb: Int, out_code: Int, scale: Float32, ev_out: Int) raises:

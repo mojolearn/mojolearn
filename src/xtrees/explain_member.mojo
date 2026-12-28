@@ -78,6 +78,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE
 from core.member_state_table import member_state_find
 from core.member_state_drop import member_state_free_made  # lane w776: the model copy freed by its owner
 from core.result_store import ResultArray
+from core.registry_lock import RegistryLock, RegistryHold
 from core.seed_u64 import seed_of_word
 from core.host_finite_scan import host_all_finite_f32
 from checks.numerics import identical_log64
@@ -267,6 +268,7 @@ struct ExplainState(Movable):
     var twin: Int               # _FORM_FLAT: the same model in the imported form, made by the first call that needs it
     var twin_slots: Int
     var twin_width: Int
+    var twin_lock: RegistryLock   # held while the first such call makes it
     var categories: List[UInt64]  # a GradientBoosting's category map (no words: none)
     # Kernel / Permutation
     var ev64: List[Float64]
@@ -326,6 +328,7 @@ struct ExplainState(Movable):
         self.twin = 0
         self.twin_slots = 0
         self.twin_width = 8
+        self.twin_lock = RegistryLock()
         self.categories = List[UInt64]()
         self.ev64 = List[Float64]()
         self.seed = 0
@@ -608,21 +611,28 @@ def _import_flat(s: ExplainState) raises -> Int:
 
 def _twin(mut s: ExplainState) raises:
     """The flat model's explainer in the imported form, which runs Saabas' approximation and the tree limit
-    (xtrees/shap_imported.mojo). Once an explainer, by the first call that asks for either."""
+    (xtrees/shap_imported.mojo). Once an explainer, by the first call that asks for either; two such calls at once make
+    one (the lock is theirs alone: a call that asks for neither takes none)."""
+    var hold = RegistryHold(s.twin_lock.at())
     if s.twin > 0:
+        hold.give()
         return
     var model = _import_flat(s)
     var ev = List[Float32](length=s.k, fill=Float32(0))
     var meta = List[Int32](length=3, fill=Int32(0))
+    var made = 0
     try:
-        s.twin = xt_import_shap_prepare(s.glue, Int(ev.unsafe_ptr()), Int(meta.unsafe_ptr()), model,
-                                        Int(s.bg.unsafe_ptr()) if s.nb > 0 else 0, s.nb, s.d)
+        made = xt_import_shap_prepare(s.glue, Int(ev.unsafe_ptr()), Int(meta.unsafe_ptr()), model,
+                                      Int(s.bg.unsafe_ptr()) if s.nb > 0 else 0, s.nb, s.d)
     except error:
         xt_handle_release(s.glue, XT_IMPORT_RELEASE, model)
+        hold.give()
         raise error^
     _ = len(ev)
     s.twin_slots = Int(meta[0])
-    s.twin_width = _width_of(s.twin_slots, Int(meta[1]))
+    s.twin_width = _width_of(s.twin_slots, Int(meta[1]))  # (within bounds: the flat prepare admitted the same trees)
+    s.twin = made
+    hold.give()
 
 
 def _tree_prepare(mut s: ExplainState) raises:
