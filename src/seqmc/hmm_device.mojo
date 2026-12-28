@@ -23,6 +23,7 @@ from std.atomic import Atomic
 from core.device_zero import enqueue_fill
 from core.fold_x_device import fold_x_emit, fold_x_fill
 from core.neural_context import process_ctx
+from core.array_copy_device import array_down
 from core.transfer import transfer_upload_ptr
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from seqmc.arith import F32P, I32P, I64P, f32p, i32p, i64p
@@ -263,12 +264,8 @@ def down_f(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr: I
 
 
 def down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], n: Int, addr: Int) raises:
-    if n <= 0 or addr == 0:
-        return
-    var view = buf.create_sub_buffer[DType.int32](0, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
-    ctx.synchronize()
-    _ = view^
+    if addr != 0:
+        array_down(ctx, buf, 0, n, addr)
 
 
 def dev_tree(ctx: DeviceContext, s: F32P, groups: Int, n: Int, width: Int, op: Int) raises:

@@ -69,24 +69,14 @@ def _up_into(ctx: DeviceContext, slab: DeviceBuffer[DType.float32], offset: Int,
     held.append(view^)
 
 
-def _down_f_at(ctx: DeviceContext, slab: DeviceBuffer[DType.float32], offset: Int, n: Int, addr: Int,
-               mut held: List[DeviceBuffer[DType.float32]]) raises:
-    """Words [offset, offset + n) of the float32 slab into the host buffer at `addr`, QUEUED (no wait; the view kept
-    in `held` until the caller's one wait: care-trees-stats, was one wait per output, seven per request)."""
+def _down_at[dt: DType, //](ctx: DeviceContext, slab: DeviceBuffer[dt], offset: Int, n: Int, addr: Int,
+                            mut held: List[DeviceBuffer[dt]]) raises:
+    """Words [offset, offset + n) of a slab into the host buffer at `addr`, QUEUED (no wait; the view kept in `held`
+    until the caller's one wait: care-trees-stats, was one wait per output, seven per request)."""
     if n <= 0 or addr == 0:
         return
-    var view = slab.create_sub_buffer[DType.float32](offset, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
-    held.append(view^)
-
-
-def _down_i_at(ctx: DeviceContext, slab: DeviceBuffer[DType.int32], offset: Int, n: Int, addr: Int,
-               mut held: List[DeviceBuffer[DType.int32]]) raises:
-    """Words [offset, offset + n) of the int32 slab into the host buffer at `addr`, QUEUED (`_down_f_at`'s rule)."""
-    if n <= 0 or addr == 0:
-        return
-    var view = slab.create_sub_buffer[DType.int32](offset, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
+    var view = slab.create_sub_buffer[dt](offset, n)
+    ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[dt], MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
     held.append(view^)
 
 
@@ -210,15 +200,15 @@ struct PfDevice(PfColumn, Movable):
         var fviews = List[DeviceBuffer[DType.float32]](capacity=6)
         var iviews = List[DeviceBuffer[DType.int32]](capacity=1)
         try:
-            _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_LOGLTS]), steps, r.out_loglts, fviews)
-            _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_ESS]), steps, r.out_ess, fviews)
-            _down_i_at(ctx, self.islab, Int(self.host_tab[PT_OUT_RS]), steps, r.out_rs, iviews)
-            _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_MEANS]), steps * r.dx, r.out_means, fviews)
-            _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_VARS]), steps * r.dx, r.out_vars, fviews)
-            _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_X]), units * r.dx, r.out_x, fviews)
-            _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_LW]), units, r.out_lw, fviews)
-            # task T17: store_history's ancestors (nothing when not kept: `_down_i_at` skips a 0 address)
-            _down_i_at(ctx, self.islab, Int(self.host_tab[PT_OUT_ANC]), steps * r.n, r.out_anc, iviews)
+            _down_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_LOGLTS]), steps, r.out_loglts, fviews)
+            _down_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_ESS]), steps, r.out_ess, fviews)
+            _down_at(ctx, self.islab, Int(self.host_tab[PT_OUT_RS]), steps, r.out_rs, iviews)
+            _down_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_MEANS]), steps * r.dx, r.out_means, fviews)
+            _down_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_VARS]), steps * r.dx, r.out_vars, fviews)
+            _down_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_X]), units * r.dx, r.out_x, fviews)
+            _down_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_LW]), units, r.out_lw, fviews)
+            # task T17: store_history's ancestors (nothing when not kept: `_down_at` skips a 0 address)
+            _down_at(ctx, self.islab, Int(self.host_tab[PT_OUT_ANC]), steps * r.n, r.out_anc, iviews)
         except error:
             # reread (2026-12-08): a download already queued writes the caller's host buffers: the device finishes it
             # before the raise hands them back to the caller
