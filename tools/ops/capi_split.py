@@ -2241,9 +2241,10 @@ def verify_keys(m, target, mode, flags=None):
     A module is read by its code (tools/ops/core_reach.py BY THEIR CODE, the library build key's own reading: a comment or
     a docstring moves no row; `raw_flags` or a doubt keys it by its raw bytes), the verify's DATA (table, index slice,
     references, fixtures) by its content. What an equal key can hide is a line number in a crash's text. Two
-    runs with equal keys ran the same product with the same compiler and flags on the same lanes against the same references: the operator may reuse the earlier verdict (tools/release_changed.py
-    decides it, with the bytes under test bound to these keys). A test added to unit A moves A's key only; an edit of
-    the front moves every unit's; an edit of unit B's code moves B's and every unit whose lanes reach B.
+    runs with equal keys ran the same product with the same compiler and flags on the same lanes against the same
+    references: the operator may reuse the earlier verdict (tools/release_changed.py decides it, with the bytes under
+    test bound to these keys). A test added to unit A moves A's key only; an edit of the front moves every unit's; an
+    edit of unit B's code moves B's and every unit whose lanes reach B.
     Staged once; the closure walks (the front's and one per unit) run side by side across the cores (lane changed-only).
     Returns {unit: {"key", "source_key", "product_key", "verify_part", "modules", "reaches", "seam_reach",
     "front_less_version"}}

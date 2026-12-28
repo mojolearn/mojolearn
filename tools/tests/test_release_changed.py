@@ -135,7 +135,7 @@ BYTES = {u: ("unit %s library" % u).encode() for u in UNITS}
 def test_one_byte_in_one_kernels_unit_changes_exactly_its_lanes_and_those_that_reach_it(tree, tmp_path):
     lib0 = build(tmp_path / "lib0", keys_of(), BYTES)
     prior = recorded(tmp_path / "prior", lib0)
-    tree["x/a_kernel.mojo"] += "#"          # one byte in unit a's kernel
+    tree["x/a_kernel.mojo"] += "x"          # one byte in unit a's kernel
     moved = dict(BYTES, a=BYTES["a"] + b"!")  # its compile moves unit a's library
     plan = decide(build(tmp_path / "lib1", keys_of(), moved), [prior])
     # a moved; b's lanes build a nested KMeans of unit a, so b's verdict can have changed too; c cannot
@@ -146,11 +146,30 @@ def test_one_byte_in_one_kernels_unit_changes_exactly_its_lanes_and_those_that_r
 
 def test_one_byte_of_the_shared_core_changes_every_lane(tree, tmp_path):
     prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys_of(), BYTES))
-    tree["core/front_only.mojo"] += "#"     # the front's own code: every unit's lanes run through it
+    tree["core/front_only.mojo"] += "x"     # the front's own code: every unit's lanes run through it
     plan = decide(build(tmp_path / "lib1", keys_of(), BYTES, front=b"front library, another compile"), [prior])
     assert plan["changed"] == UNITS and plan["unchanged"] == []
     assert plan["lanes_changed"] == sum(len(v) for v in LANES.values())
     assert "the front is not the prior's bytes" in " ".join(plan["units"]["c"]["why"])
+
+
+def test_a_comment_moves_no_verify_key_and_the_verifys_own_data_does(tree, monkeypatch):
+    """lane w984: the verify row key reads a module by its code (tools/ops/core_reach.py BY THEIR CODE), so a comment in
+    the front, in a unit or in a unit its lanes reach re-runs nothing; the unit's references are data, read by their
+    bytes; under a flag that asks for assertions a module is read by its bytes again."""
+    def keys(field="key"):
+        return {u: row[field] for u, row in keys_of().items()}
+    before, source = keys(), keys("source_key")
+    for rel in ("core/front_only.mojo", "x/a_kernel.mojo", "core/shared.mojo"):
+        tree[rel] = "# why\n" + tree[rel] + "\n# more\n"
+    assert keys() == before and keys("source_key") == source
+    (cs.SRC / "core" / "verify_references" / "c.json").write_text('{"lanes": {} }\n')
+    now = keys()
+    assert [u for u in UNITS if now[u] != before[u]] == ["c"]
+    monkeypatch.setattr(cs, "target_flags", lambda target, mode: ["-D", "ASSERT=all"])
+    raw = keys()
+    tree["x/a_kernel.mojo"] += "# again\n"
+    assert [u for u in UNITS if keys()[u] != raw[u]] == ["a", "b"]
 
 
 def test_a_source_edit_that_compiles_to_the_same_bytes_changes_no_lane(tree, tmp_path):
@@ -159,7 +178,7 @@ def test_a_source_edit_that_compiles_to_the_same_bytes_changes_no_lane(tree, tmp
     file the identical libraries import): every unit is taken. One library of other bytes and its unit runs again."""
     prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys_of(), BYTES))
     before = keys_of()
-    tree["core/front_only.mojo"] += "#"
+    tree["core/front_only.mojo"] += "x"
     assert all(keys_of()[u]["key"] != before[u]["key"] for u in UNITS)
     plan = decide(build(tmp_path / "lib1", keys_of(), BYTES), [prior])
     assert plan["changed"] == [] and plan["unchanged"] == UNITS
@@ -210,7 +229,7 @@ def test_a_unit_reached_through_a_seam_makes_its_callers_changed(tree, tmp_path,
     import check_tiers
     prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys_of(), BYTES))
     assert {u: row["seam_reach"] for u, row in keys_of().items()} == {"a": [], "b": ["a"], "c": []}
-    tree["x/a_kernel.mojo"] += "#"
+    tree["x/a_kernel.mojo"] += "x"
     moved = dict(BYTES, a=BYTES["a"] + b"!")
     # no seam between c and a: c is taken
     assert decide(build(tmp_path / "lib1", keys_of(), moved), [prior])["unchanged"] == ["c"]
@@ -243,11 +262,11 @@ def test_an_opt_in_units_edit_changes_that_unit_and_no_caller_of_its_seam(tree, 
     # b's tests enter it through c, which holds the seam, whether or not b's table names a class of c
     assert {u: row["seam_reach"] for u, row in keys().items()} == {"a": [], "b": ["a", "c"], "c": []}
     prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys(), BYTES))
-    tree["x/b_only.mojo"] += "#"
+    tree["x/b_only.mojo"] += "x"
     plan = decide(build(tmp_path / "lib1", keys(), dict(BYTES, b=BYTES["b"] + b"!")), [prior])
     assert plan["changed"] == ["b"] and plan["unchanged"] == ["a", "c"]
     tree["x/b_only.mojo"] = tree["x/b_only.mojo"][:-1]
-    tree["x/c_only.mojo"] += "#"
+    tree["x/c_only.mojo"] += "x"
     plan = decide(build(tmp_path / "lib2", keys(), dict(BYTES, c=BYTES["c"] + b"!")), [prior])
     assert plan["changed"] == ["b", "c"] and plan["unchanged"] == ["a"]
 
@@ -519,7 +538,7 @@ def test_the_probe_word_moves_every_part_of_the_version():     # audit reuse-pro
 
 def test_one_source_byte_moves_the_source_key_and_the_column_does_not(tree, tmp_path):     # capi_split source_key
     k0 = keys_of()
-    tree["x/c_only.mojo"] += "#"
+    tree["x/c_only.mojo"] += "x"
     k1 = keys_of()
     assert k0["c"]["source_key"] != k1["c"]["source_key"] and k0["a"]["source_key"] == k1["a"]["source_key"]
     fast = keys_of("fast")
@@ -612,7 +631,7 @@ def test_a_lane_calling_another_units_function_reaches_that_unit(tree, tmp_path,
     keys = cs.verify_keys(m, "host", "identical")
     assert keys["a"]["reaches"] == ["c"]
     prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys, BYTES))
-    tree["x/c_only.mojo"] += "#"                       # the function's code, in unit c
+    tree["x/c_only.mojo"] += "x"                       # the function's code, in unit c
     moved = dict(BYTES, c=BYTES["c"] + b"!")
     plan = decide(build(tmp_path / "lib1", cs.verify_keys(m, "host", "identical"), moved), [prior])
     assert plan["changed"] == ["a", "c"] and plan["unchanged"] == ["b"]
