@@ -712,6 +712,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `transform` and `predict` a Pipeline takes none, as in scikit-learn.
 - **`OneVsOneClassifier` and `OneVsRestClassifier` over a regressor that answers float64** compare its own numbers, not their
   float32 roundings.
+- **A second `fit` of a `StackingClassifier` or `StackingRegressor` with `cv='prefit'`, a `SelectFromModel(prefit=True)`, a
+  `TunedThresholdClassifierCV(cv='prefit')` or a `CalibratedClassifierCV` over a `FrozenEstimator` keeps the fitted copies
+  the first one made** of the estimators it was given, and what they hold on a GPU, in the place of copying each again.
+  `execution_` of the two stacking classes says how many were kept and how many copied. A `FrozenEstimator` inside a
+  search is copied once for the folds that run one after another, not once a fold.
+- **A `TargetEncoder` step's cross-fitted training output stays on the GPU inside a `Pipeline`** when the next step reads
+  it there. The Kernel and Permutation explainers read a random forest's outputs on the GPU where the forest
+  predicts by groves.
 
 ### A frozen classifier inside a meta-estimator
 
