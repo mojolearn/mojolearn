@@ -456,11 +456,12 @@ def _run(op: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             var nch = (line + chunk - 1) // chunk
             flags = prog.alloc(2)
             var sorted_w = prog.work(2 * total)
-            var rec = prog.work(2 * lines * (nch + 1))
+            var rec = prog.work(2 * lines * (nch + 2))  # a line's chunks, its total, and whether a NaN of it has a weight
             prep_program_stage(prog.program, SP_ZERO, 2, flags, 0)
             prep_program_stage(prog.program, SP_ZERO, 2 * total, sorted_w, 0)
+            prep_program_stage(prog.program, SP_ZERO, 2 * lines * (nch + 2), rec, 0)
             prep_program_stage(prog.program, SP_ORDER_QUANTILE, total, ranks, line, nothing, 1, weights,
-                               kind | ORDER_WEIGHT_PLACE, sorted_w, 1 if one_line else 0, flags)
+                               kind | ORDER_WEIGHT_PLACE, sorted_w, 1 if one_line else 0, flags, rec, nch)
             prep_program_stage(prog.program, SP_ORDER_QUANTILE, lines * nch, sorted_w, line, nothing, 1, chunk,
                                kind | ORDER_WEIGHT_SUM, rec, nch)
             prep_program_stage(prog.program, SP_ORDER_QUANTILE, lines, 0, line, nothing, 1, 0, kind | ORDER_WEIGHT_FOLD,

@@ -863,18 +863,11 @@ def ivf_sq_search_on(
     _ = dst^
 
 
-def refine_kernel(m: Int32, x: F32P, n: Int32, d: Int32, queries: F32P, cand: I32P, k0: Int32, k: Int32,
-                  out_d: F32P, out_i: I32P, root: Int32):
+def refine_kernel[INNER: Bool](m: Int32, x: F32P, n: Int32, d: Int32, queries: F32P, cand: I32P, k0: Int32, k: Int32,
+                               out_d: F32P, out_i: I32P, root: Int32):
     var q = _tid()
     if q < Int(m):
-        refine_cell(q, x, Int(n), Int(d), queries, cand, Int(k0), Int(k), out_d, out_i, Int(root))
-
-
-def refine_inner_kernel(m: Int32, x: F32P, n: Int32, d: Int32, queries: F32P, cand: I32P, k0: Int32, k: Int32,
-                        out_d: F32P, out_i: I32P):
-    var q = _tid()
-    if q < Int(m):
-        refine_cell[True](q, x, Int(n), Int(d), queries, cand, Int(k0), Int(k), out_d, out_i)
+        refine_cell[INNER](q, x, Int(n), Int(d), queries, cand, Int(k0), Int(k), out_d, out_i, Int(root))
 
 
 # TOMBSTONE: MOJOLEARN_IVF_REFINE_TEAM (DROPPED-noise) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
@@ -958,17 +951,17 @@ def refine_device_ptr(
     else:
         c_up = Optional[DeviceBuffer[DType.int32]](given_i32(ctx, candp, m * k0))
         cand_address = Int(c_up.value().unsafe_ptr())
+    var cand_ptr = I32P(unsafe_from_address=cand_address)
     var dd = ctx.enqueue_create_buffer[DType.float32](m * k)
     var di = ctx.enqueue_create_buffer[DType.int32](m * k)
     if inner:
-        ctx.enqueue_function[refine_inner_kernel](Int32(m), dx.unsafe_ptr(), Int32(n), Int32(d), dq.unsafe_ptr(),
-                                                  I32P(unsafe_from_address=cand_address), Int32(k0), Int32(k),
-                                                  dd.unsafe_ptr(), di.unsafe_ptr(), grid_dim=_grid(m), block_dim=TPB)
+        ctx.enqueue_function[refine_kernel[True]](Int32(m), dx.unsafe_ptr(), Int32(n), Int32(d), dq.unsafe_ptr(), cand_ptr,
+                                                  Int32(k0), Int32(k), dd.unsafe_ptr(), di.unsafe_ptr(), Int32(0),
+                                                  grid_dim=_grid(m), block_dim=TPB)
     else:
-        ctx.enqueue_function[refine_kernel](Int32(m), dx.unsafe_ptr(), Int32(n), Int32(d), dq.unsafe_ptr(),
-                                            I32P(unsafe_from_address=cand_address), Int32(k0), Int32(k),
-                                            dd.unsafe_ptr(), di.unsafe_ptr(),
-                                            Int32(1) if root else Int32(0), grid_dim=_grid(m), block_dim=TPB)
+        ctx.enqueue_function[refine_kernel[False]](Int32(m), dx.unsafe_ptr(), Int32(n), Int32(d), dq.unsafe_ptr(), cand_ptr,
+                                                   Int32(k0), Int32(k), dd.unsafe_ptr(), di.unsafe_ptr(),
+                                                   Int32(1) if root else Int32(0), grid_dim=_grid(m), block_dim=TPB)
     ctx.synchronize()
     answer_f32(ctx, dd, m * k, out_dp)
     answer_i32(ctx, di, m * k, out_ip)

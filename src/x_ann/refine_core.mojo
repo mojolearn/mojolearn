@@ -27,7 +27,7 @@ def refine_cell[INNER: Bool = False](
     first, equal ones by id: the negated products take the squared distances'
     selection, and a slot no candidate fills holds -inf.
 
-    `root`(lane apple-fast-py2mojo-cluster: `refine(metric='euclidean')`
+    `root` (lane apple-fast-py2mojo-cluster: `refine(metric='euclidean')`
     took the root in Python with numpy): each kept distance becomes its
     correctly rounded square root (`identical_sqrt`) after the selection, so
     the ids and their order are the squared metric's."""
@@ -59,6 +59,6 @@ def refine_cell[INNER: Bool = False](
     comptime if INNER:
         for s in range(k):
             out_d.unsafe_store(base + s, Float32(0.0) - out_d.unsafe_load(base + s))
-    if root != 0:
+    if not INNER and root != 0:
         for s in range(k):
             out_d.unsafe_store(base + s, identical_sqrt(out_d.unsafe_load(base + s)))

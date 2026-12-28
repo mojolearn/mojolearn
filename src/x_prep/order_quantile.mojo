@@ -34,7 +34,8 @@ one interpolation; the float64 index (a few dozen integer operations) is compute
 `quantile` / `percentile` (ORDER_PICKED), and per item only for the nan* forms, whose lines each have their own count.
 Nothing per element of the array, and no existing caller of the two bodies computes a float64 index.
 """
-from x_prep.common import FP, IP, p, ld, raw, st, ldi, is_nan, canonical_nan
+from std.memory import bitcast
+from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canonical_nan
 from x_prep.prims import quantile_lerp, order_median
 from core.soft_f64 import (
     SF64_ONE, SF64_ZERO, SF64_SIGN, sf64_add, sf64_sub, sf64_mul, sf64_floor, sf64_neg, sf64_lt, sf64_gt, sf64_to_int,
@@ -267,17 +268,21 @@ def order_weight_chunk(line: Int) -> Int:
 
 
 @always_inline
+def _word(f: FP, i: Int) -> UInt64:
+    """An arena word's 32 bits, as `ldi` reads them."""
+    return UInt64(bitcast[DType.uint32](f.unsafe_load(i)))
+
+
+@always_inline
 def _load64(f: FP, i: Int) -> UInt64:
     """A binary64 word as the arena holds it: low, high."""
-    var w = f.unsafe_bitcast[UInt32]()
-    return UInt64(w.unsafe_load(i)) | (UInt64(w.unsafe_load(i + 1)) << 32)
+    return _word(f, i) | (_word(f, i + 1) << UInt64(32))
 
 
 @always_inline
 def _store64(f: FP, i: Int, v: UInt64):
-    var w = f.unsafe_bitcast[UInt32]()
-    w.unsafe_store(i, (v & UInt64(0xFFFFFFFF)).cast[DType.uint32]())
-    w.unsafe_store(i + 1, (v >> UInt64(32)).cast[DType.uint32]())
+    f.unsafe_store(i, bitcast[DType.float32]((v & UInt64(0xFFFFFFFF)).cast[DType.uint32]()))
+    f.unsafe_store(i + 1, bitcast[DType.float32]((v >> UInt64(32)).cast[DType.uint32]()))
 
 
 @always_inline
@@ -288,9 +293,10 @@ def _reaches(run: UInt64, total: UInt64, qb: UInt64) -> Bool:
 
 @always_inline
 def _weight_place(t: Int, f: FP, q: IP, omit: Bool):
-    """q = [RANK, L, -, 1, W, MODE, WS, SHARED, FLAG]; t = value. Its weight (W's word t, or t's place in its line when
-    one line of weights is SHARED) written at its rank in WS; a value without a rank (a NaN) writes none. FLAG[0]: a
-    weight is negative; FLAG[1]: a weight that counts is not finite."""
+    """q = [RANK, L, -, 1, W, MODE, WS, SHARED, FLAG, REC, NCH]; t = value. Its weight (W's word t, or t's place in its line
+    when one line of weights is SHARED) written at its rank in WS; a value without a rank (a NaN) writes none, but where the
+    NaN counts and its weight is above 0 the line's last word in REC says so. FLAG[0]: a weight is negative; FLAG[1]: a weight
+    that counts is not finite. (Every flag is the constant 1, so the items' order does not matter.)"""
     var line = p(q, 1)
     var first = (t // line) * line
     var v = _load64(f, p(q, 4) + 2 * (t - first if p(q, 7) != 0 else t))
@@ -302,11 +308,14 @@ def _weight_place(t: Int, f: FP, q: IP, omit: Bool):
         sti(f, p(q, 8) + 1, 1)
     if r >= 0:
         _store64(f, p(q, 6) + 2 * (first + r), v)
+    elif not omit and size != UInt64(0):
+        var nch = p(q, 10)
+        sti(f, p(q, 9) + 2 * ((t // line) * (nch + 2) + nch + 1), 1)
 
 
 @always_inline
 def _weight_sum(t: Int, f: FP, q: IP):
-    """q = [WS, L, -, 1, CHUNK, MODE, REC, NCH]; t = b * NCH + c: the sum of chunk c of line b, at REC[b (NCH + 1) + c]."""
+    """q = [WS, L, -, 1, CHUNK, MODE, REC, NCH]; t = b * NCH + c: the sum of chunk c of line b, at REC[b (NCH + 2) + c]."""
     var line = p(q, 1)
     var chunk = p(q, 4)
     var nch = p(q, 7)
@@ -315,14 +324,14 @@ def _weight_sum(t: Int, f: FP, q: IP):
     var s = SF64_ZERO
     for i in range(c * chunk, min(line, (c + 1) * chunk)):  # one chunk's weights
         s = sf64_add(s, _load64(f, p(q, 0) + 2 * (b * line + i)))
-    _store64(f, p(q, 6) + 2 * (b * (nch + 1) + c), s)
+    _store64(f, p(q, 6) + 2 * (b * (nch + 2) + c), s)
 
 
 @always_inline
 def _weight_fold(t: Int, f: FP, q: IP):
     """q = [-, L, -, 1, -, MODE, REC, NCH]; t = line: its chunks' sums turned into the sums before each chunk, then the total."""
     var nch = p(q, 7)
-    var at = p(q, 6) + 2 * t * (nch + 1)
+    var at = p(q, 6) + 2 * t * (nch + 2)
     var s = SF64_ZERO
     for c in range(nch):  # the line's chunks
         var v = _load64(f, at + 2 * c)
@@ -335,7 +344,8 @@ def _weight_fold(t: Int, f: FP, q: IP):
 def _weight_take(t: Int, f: FP, q: IP, omit: Bool):
     """q = [SEG, L, -, 1, QW, MODE, OUT, NCH, FLAG, CHUNK, START, B, REC, WS]; t = j * B + b: quantile j (QW: its binary64
     bits as high, low) of line b. The chunk whose end first reaches q by a binary search, then the value in it. FLAG[1]:
-    the line's weights add up to 0 or past the largest number."""
+    the line's weights add up to 0 or past the largest number, where the caller refuses the whole call as numpy does (with
+    `omit` a line of NaN alone has no weights and answers NaN, as numpy's nanquantile does)."""
     var line = p(q, 1)
     var nch = p(q, 7)
     var nb = p(q, 11)
@@ -343,17 +353,18 @@ def _weight_take(t: Int, f: FP, q: IP, omit: Bool):
     var b = t - j * nb
     var m = ldi(f, p(q, 10) + 2 * b + 1)
     var dst = p(q, 6) + t
+    var rec = p(q, 12) + 2 * b * (nch + 2)
+    var total = _load64(f, rec + 2 * nch)
     if (not omit and m < line) or m <= 0:
+        if not omit and ((_is_zero(total) and ldi(f, rec + 2 * nch + 2) == 0) or (total & ~SF64_SIGN) >= SF64_INF):
+            sti(f, p(q, 8) + 1, 1)
         f.unsafe_store(dst, canonical_nan())
         return
-    var rec = p(q, 12) + 2 * b * (nch + 1)
-    var total = _load64(f, rec + 2 * nch)
     if _is_zero(total) or (total & ~SF64_SIGN) >= SF64_INF:
         sti(f, p(q, 8) + 1, 1)
         f.unsafe_store(dst, canonical_nan())
         return
-    var w = f.unsafe_bitcast[UInt32]()
-    var qb = (UInt64(w.unsafe_load(p(q, 4) + 2 * j)) << 32) | UInt64(w.unsafe_load(p(q, 4) + 2 * j + 1))
+    var qb = (_word(f, p(q, 4) + 2 * j) << UInt64(32)) | _word(f, p(q, 4) + 2 * j + 1)
     var lo = 0
     var hi = nch - 1  # the last chunk's end is the total, which reaches every q
     while lo < hi:  # small-loop(a binary search over the line's chunks)
