@@ -54,6 +54,10 @@ comptime MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA = 12
 #: lane w845: scikit-learn's sklearn.exceptions.EfficiencyWarning (a UserWarning subclass there; the adapter's own class of
 #: that name without scikit-learn): neighbors.sort_graph_by_row_values of a graph not sorted by row values
 comptime MEMBER_NOTICE_CATEGORY_EFFICIENCY = 13
+#: lane w1048: builtins.FutureWarning (Python's own class; every other adapter names it "FutureWarning"): a parameter
+#: value scikit-learn deprecates and still serves (criterion='friedman_mse' of the tree and forest regressors,
+#: sklearn/tree/_classes.py DecisionTreeRegressor.__init__, scikit-learn 1.9.1)
+comptime MEMBER_NOTICE_CATEGORY_FUTURE = 14
 
 #: numpy's words when a complex array is cast to a real dtype (numpy/_core/src/multiarray/convert_datatype.c; the old
 #: door bindings/prophet_buffers_pyapi_door.mojo:158 raised them through numpy's own astype), raised as
@@ -97,6 +101,8 @@ def member_notice_category_name(category: Int) -> String:
         return String("DegenerateDataWarning")
     if category == MEMBER_NOTICE_CATEGORY_EFFICIENCY:
         return String("EfficiencyWarning")
+    if category == MEMBER_NOTICE_CATEGORY_FUTURE:
+        return String("FutureWarning")
     return String("")
 
 

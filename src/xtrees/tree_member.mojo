@@ -38,7 +38,10 @@ def tree_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of DecisionTreeClassifier and DecisionTreeRegressor (splitter='best') (schema `MEMBER_ABI`)."""
     try:
-        var word = fm_member[_STORE_NAME, True, False](operation, member_call_from_spans(operation, aa, na, np, nf), "DecisionTree")
+        # (lane w1048) the family carries fit notices now (the third word True): a regressor's criterion='friedman_mse'
+        # is answered with scikit-learn's FutureWarning (ensemble/forest_member_run.mojo `_fit`); no other tree fit
+        # makes one, and a caller reads a fitted unit's notice words once (one export a fit, nothing in a loop)
+        var word = fm_member[_STORE_NAME, True, True](operation, member_call_from_spans(operation, aa, na, np, nf), "DecisionTree")
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

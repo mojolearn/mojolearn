@@ -51,6 +51,7 @@ from core.member_notices import MEMBER_NOTICE_MVN_NOT_PSD  # lane w530-t18
 from core.member_notices import MEMBER_NOTICE_SELF_NO_UNLABELED, MEMBER_NOTICE_SELF_K_BEST  # audit w550-a7a
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES  # lane w665: a leaf
 from core.member_notice_code_warm_balanced import MEMBER_NOTICE_WARM_BALANCED  # lane w665: a leaf
+from core.member_notice_code_friedman_mse import MEMBER_NOTICE_FRIEDMAN_MSE  # lane w1048: a leaf
 from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_CUT  # lane w708: a leaf
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED  # lane w708a: a leaf
 from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTED  # lane w732: a leaf
@@ -88,6 +89,7 @@ from core.member_notice_category import (
     MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTICE_CATEGORY_RUNTIME, MEMBER_NOTICE_CATEGORY_UNDEFINED_METRIC,
     MEMBER_NOTICE_CATEGORY_NUMERIC_SPEED,
 )
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_FUTURE  # lane w1048: criterion='friedman_mse'
 
 
 struct MemberNoticeTexts(Movable):
@@ -283,6 +285,12 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
                 + "\"balanced\" weights, use compute_class_weight (\"balanced\", classes, y). In place of y you can use "
                 + "a large enough sample of the full training set target to properly estimate the class frequency "
                 + "distributions. Pass the resulting weights as the class_weight parameter."))
+        elif code == MEMBER_NOTICE_FRIEDMAN_MSE:
+            # lane w1048: criterion='friedman_mse' of the tree and forest regressors (sklearn/tree/_classes.py
+            # DecisionTreeRegressor.__init__, scikit-learn 1.9.1: its FutureWarning, word for word)
+            found.add(MEMBER_NOTICE_CATEGORY_FUTURE, String("Value `\"friedman_mse\"` for `criterion` is deprecated and will be ")
+                + "removed in 1.11. It maps to `\"squared_error\"` as both were always equivalent. Use "
+                + "`criterion=\"squared_error\"` to remove this warning.")
         elif code == MEMBER_NOTICE_RIDGE_POSITIVE_CUT:
             # lane w708: Ridge / RidgeClassifier with positive=True (sklearn/linear_model/_ridge.py `_solve_lbfgs`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, "The lbfgs solver did not converge. Try increasing max_iter or tol. "
