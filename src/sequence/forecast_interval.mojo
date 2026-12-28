@@ -257,23 +257,24 @@ def _ets_mm_var(fin: FP, steps: Int, m: Int, trend: Bool, alpha: Float32, beta: 
 
 def op_ets_interval(t: Int, a: Args):
     """`ets_interval_series` of a fit whose series share one model without a multiplicative trend."""
-    ets_interval_series[False](t, a)
+    var m = a.i2 if a.i9 != SEAS_N else 1
+    ets_interval_series[False](t, a, a.i7, a.i8, a.i9, a.p10.unsafe_offset(t * m),
+                               a.p11.unsafe_offset(t * ets_final_width(m)))
 
 
 @always_inline
-def ets_interval_series[MT: Bool](t: Int, a: Args):
+def ets_interval_series[MT: Bool](t: Int, a: Args, err: Int, trend_form: Int, season: Int, states: FP, fin: FP):
     """Series t (MT: a multiplicative trend, whose bounds have no closed form: its error variance is left in the scratch
     instead, at the season's and the fitted values' end). p0 y [B, n]; p1 the fit's info
     rows [B, 10]; p2 the point forecasts [B, h]; p3 scratch [B, i6]; p4 the levels' normal quantiles [L]; p5 / p6
     lower and upper bounds [B, h, L] out; p7 fitted [B, n] out; p8 / p9 the fitted values' bounds [B, n, L] out;
-    p10 the initial seasonal states [B, m]; p11 the final states [B, ets_final_width(m)]. i0 n, i1 h, i2 m, i3 L, i4
-    write p7, p8, p9 (0 or 1), i6 the scratch stride, i7 error (0 A, 1 M), i8 trend (0 N, 1 A), i9 season (0 N, 1 A, 2 M)."""
+    the series' own rows: `states` the initial seasonal states [m], `fin` the final states [ets_final_width(m)]. The
+    series' model: `err` (0 A, 1 M), `trend_form` (0 N, 1 A), `season` (0 N, 1 A, 2 M). i0 n, i1 h, i2 m, i3 L, i4 write
+    p7, p8, p9 (0 or 1), i6 the scratch stride."""
     var n = a.i0
     var h = a.i1
     var levels = a.i3
-    var err = a.i7
-    var trend = MT or a.i8 == 1
-    var season = a.i9
+    var trend = MT or trend_form == 1
     var m = a.i2 if season != SEAS_N else 1
     var y = a.p0.unsafe_offset(t * n)
     var info = a.p1.unsafe_offset(t * 10)
@@ -286,7 +287,7 @@ def ets_interval_series[MT: Bool](t: Int, a: Args):
     var phi = ld(info, 2)
     var gamma = ld(info, 8) if season != SEAS_N else Float32(0.0)
     for j in range(m):  # small-loop(one series' seasonal states)
-        st(ring, j, ld(a.p10, t * m + j) if season != SEAS_N else Float32(0.0))
+        st(ring, j, ld(states, j) if season != SEAS_N else Float32(0.0))
     ets_fitted[MT](y, n, err, trend, season, m, ring, alpha, beta, gamma, phi, ld(info, 3), ld(info, 4), fit)
     var ssa = Float32(0.0)
     var sse = Float32(0.0)
@@ -313,7 +314,6 @@ def ets_interval_series[MT: Bool](t: Int, a: Args):
     comptime if MT:
         st(th, 0, s2)  # the bounds are the paths' (sequence/ets_paths.mojo), which read the error's variance here
         return
-    var fin = a.p11.unsafe_offset(t * ets_final_width(m))
     var acc = Float32(1.0)  # class 1's running 1 + the sum of c_j^2
     var pk = phi
     var phistar = phi

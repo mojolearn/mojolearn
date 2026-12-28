@@ -1,7 +1,7 @@
 diff --git a/metrics/msel_scorer_run.mojo b/metrics/msel_scorer_run.mojo
 --- a/metrics/msel_scorer_run.mojo
 +++ b/metrics/msel_scorer_run.mojo
-@@ -1441,9 +1441,9 @@
+@@ -1461,8 +1461,8 @@
          kept.map(truth, MAP_CODES, _label_numbers(route, label_words, row, truth, count))
      var width = max(cols, 1)
      if classes == 2 and width == 2 and row.op == MEMBER_OP_PREDICT_PROBA:

@@ -10,7 +10,7 @@ a PINNED_SUM_W slab tree per chunk, the chunk totals folded ascending on
 the host; its oracle is `host_tree_sum` -- the same additions in the same
 order, Float32, through the same `ftz` -- applied to the per-term values
 the check maps on the host through the same helpers. r2's sums are binary64
-over the same shape of tree (metrics/regression_sums.mojo); its oracle is
+over the same shape of tree (core/regression_sums.mojo); its oracle is
 `_tree64` below, over terms this file forms itself. IDENTICAL: the device
 equals the oracle BIT FOR BIT and the bits do not move across launches.
 FAST: the same lines are REPORTS and the Float64 reference (sklearn's
@@ -99,7 +99,7 @@ from metrics.checks.pinned_sum import (
     sabotage_shifted_host_tree_sum,
     virtual_block_sum,
 )
-from metrics.regression_sums import HostF32, METRIC_SUMS_FLOAT32, SUM_VALUES, host_regression_sum, sum_one_nan
+from core.regression_sums import HostF32, METRIC_SUMS_FLOAT32, SUM_VALUES, host_regression_sum, sum_one_nan
 from metrics.impl.kl_divergence import kl_divergence
 from metrics.impl.regression_errors import r2_score, r2_score_parts
 from metrics.impl.stats.detail.kl_divergence import (
