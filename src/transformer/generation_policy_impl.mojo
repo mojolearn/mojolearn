@@ -8,13 +8,12 @@ in a fixed tiled order, a SplitMix64 counter indexed by (seed, batch row, output
 the rows and the inside of each row spread over every core. Chunk boundaries never enter the counter. No process
 RNG or vendor math is used, so a host loop's tokens are the GPU decode program's.
 """
-from std.math import inf, isfinite
-from checks.numerics import _ftz_always, portable_divf
+from std.math import isfinite
 from core.f32_pointer import FP
 from core.host_parallel import host_parallelize
 from transformer.generation_sampling_f32 import (
     sampling_random, sampling_sort_words, sampling_work_words, sampling_pick_rows_host, greedy_pick_rows_host,
-    sampling_rank_id, sampling_row_kept, sampling_row_result, sampling_sort_length,
+    sampling_row_result, sampling_sort_length, sampling_warp_unit,
 )
 
 
@@ -77,12 +76,11 @@ def generation_warp_rows(
     mut workspace: GenerationSamplingScratch,
 ) raises -> List[Float32]:
     """The scores each generated token was drawn from (generate's output_scores of a sampled call, lane w1047; Hugging
-    Face's processed scores): logits / temperature at the tokens the sampler kept, minus infinity at every other. The
-    tokens kept are the pick's own, its ranks below SAMPLE_RW_COUNT (top_k first, then the shortest prefix whose weight
-    reaches top_p), so a score is finite exactly where the pick could fall; of tied logits at the top_k cut the lowest
-    ids are kept. `logits` holds steps x b rows of v. Only when asked: one sort a step, the rows and the inside of each
-    over every core."""
-    var scores = List[Float32](length=len(logits), fill=-inf[DType.float32]())
+    Face's processed scores) on the CPU column: transformer/generation_sampling_f32.mojo `sampling_warp_unit` after the
+    pick's own steps, so a score is finite exactly where the pick could fall. A GPU column runs the same units on the
+    device (autograd/generation_ops.mojo `lm_warp_run`). `logits` holds steps x b rows of v. Only when asked: one sort a
+    step, the rows and the inside of each over every core."""
+    var scores = List[Float32](unsafe_uninit_length=len(logits))  # every rank writes its token's word
     var src = FP(unsafe_from_address=Int(logits.unsafe_ptr()))
     var dst = FP(unsafe_from_address=Int(scores.unsafe_ptr()))
     var lp = sampling_sort_length(v)
@@ -93,13 +91,10 @@ def generation_warp_rows(
         var ids = FP(unsafe_from_address=Int(workspace.order.unsafe_ptr()))
         var work = FP(unsafe_from_address=Int(workspace.work.unsafe_ptr()))
 
-        def _keep(r: Int) {imm row, imm kept, imm ids, imm work, imm b, imm v, imm lp, imm temperature}:
-            var count = sampling_row_kept(work, b, v, r)
-            for i in range(count):
-                var token = sampling_rank_id(ids, r, i, lp)
-                kept[unsafe_offset=r * v + token] = _ftz_always(portable_divf(row[unsafe_offset=r * v + token], temperature))
+        def _warp(u: Int) {imm row, imm kept, imm ids, imm work, imm b, imm v, imm lp, imm temperature}:
+            sampling_warp_unit(u, row, ids, work, b, v, lp, temperature, kept)
 
-        host_parallelize(_keep, b, b * v)
+        host_parallelize(_warp, b * v, b * v)
     _ = len(logits)  # read through `src`
     return scores^
 

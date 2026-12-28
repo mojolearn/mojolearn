@@ -57,7 +57,7 @@ from transformer.generation_sampling_f32 import (
     SAMPLE_FIND_COUNT, SAMPLE_FIND_DRAW, sampling_sort_length, sampling_tiles, tree_levels, tree_size,
     sampling_sort_words, sampling_work_words, sampling_row_result, sampling_pack_unit, sampling_stage_unit,
     sampling_tile_unit, sampling_scan_unit, sampling_total_unit, sampling_find_unit, sampling_min_unit,
-    sampling_count_finish, sampling_pick_finish, greedy_lane_unit, greedy_level_unit, greedy_row_unit,
+    sampling_count_finish, sampling_pick_finish, sampling_warp_unit, greedy_lane_unit, greedy_level_unit, greedy_row_unit,
 )
 
 comptime OPS_LM_PICK = 85
@@ -380,6 +380,58 @@ def lm_pick_run(
         rows, ids, work, Int32(b), Int32(v), Int32(ints[2]),
         grid_dim=((b + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
     ctx.enqueue_function[_lm_status_kernel](rows, ids, Int32(b), grid_dim=(1, 1, 1), block_dim=(_TPB, 1, 1))
+
+
+def _gen_warp_kernel(logits: FP, ids: FP, work: FP, b: Int32, v: Int32, lp: Int32, temperature: Float32, dst: FP, n: Int32):
+    var t = _unit()
+    if t < Int(n):
+        sampling_warp_unit(t, logits, ids, work, Int(b), Int(v), Int(lp), temperature, dst)
+
+
+#: The scratch words one warp launch may take (256 MiB of float32): the rows of a call go up in blocks of that size, so a
+#: long generation needs no more device memory than a short one. A row's words do not depend on its block.
+comptime _WARP_WORDS = 1 << 26
+
+
+def lm_warp_run(logits: FP, count: Int, v: Int, temperature: Float32, top_k: Int, top_p: Float32, dst: FP) raises:
+    """The processed scores of `count` rows of v host logits into `dst` (generate's output_scores of a sampled call, lane
+    w1047): the pick's own launches, then one thread a score (`sampling_warp_unit`, which the CPU column runs too). One
+    upload, one download and one wait a block of rows."""
+    var lp = sampling_sort_length(v)
+    var each = 2 * lp + sampling_work_words(1, v) + 2 * v
+    var most = max(_WARP_WORDS // each, 1)
+    var ex = DeviceExec()
+    var at = 0
+    while at < count:  # driver-loop: over the blocks of rows
+        var b = min(most, count - at)
+        var ints: List[Int] = [b, v, 0, LM_PICK_SAMPLE, top_k, 0, 0]
+        var fs: List[Float32] = [temperature, top_p]
+        generation_op_check(OPS_LM_PICK, 2, ints, fs)
+        var words = lm_pick_scratch_words(b, v, LM_PICK_SAMPLE)
+        var state = List[Float32](length=lm_rows_words(b, 0), fill=Float32(0))  # every row active, output 0
+        var scores = ex.bind(logits.unsafe_offset(at * v), b * v)
+        var rows = ex.bind(FP(unsafe_from_address=Int(state.unsafe_ptr())), len(state))
+        var ids = ex.alloc(b)
+        var keys = ex.alloc(words[0])
+        var order = ex.alloc(words[0])
+        var work = ex.alloc(words[1])
+        var warped = ex.alloc(b * v)
+        lm_pick_run(ex, scores, b * v, rows, len(state), ints, fs, ids, keys, order, work)
+        var ctx = ex.ctx.copy()
+        ctx.enqueue_function[_gen_warp_kernel](
+            scores, order, work, Int32(b), Int32(v), Int32(lp), temperature, warped, Int32(b * v),
+            grid_dim=((b * v + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
+        ex.download_async(dst.unsafe_offset(at * v), warped, b * v)
+        ex.free(scores)
+        ex.free(rows)
+        ex.free(ids)
+        ex.free(keys)
+        ex.free(order)
+        ex.free(work)
+        ex.free(warped)
+        ex.sync()
+        _ = len(state)  # read by the upload above
+        at += b
 
 
 def lm_alive_run(mut ex: DeviceExec, rows: FP, n_rows: Int, b: Int, dst: FP) raises:

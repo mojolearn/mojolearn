@@ -117,7 +117,7 @@ from transformer.causal_lm_core import (
 )
 # lane nn-gaps2 (checks-c row 449): a decode state's layer counters and arithmetic profile, read and set
 from transformer.causal_lm_core import causal_state_layer_counters, causal_state_layer_profile, causal_state_layer_set
-from transformer.generation_policy_impl import GenerationSamplingScratch, generation_warp_rows
+from transformer.causal_lm_core import causal_core_warped_scores
 from transformer.hf_tokenizer_core import (
     HfTokenizer, hf_tok_release, hf_tok_from_pretrained, hf_tok_encode, hf_tok_decode, hf_tok_decode_bytes,
     hf_tok_pretokenize, hf_tok_fingerprint, HfTokSettings, hf_tok_from_tokens, hf_tok_merge_pairs,
@@ -1808,8 +1808,7 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
                 # scores the sampler drew from
                 var s_shape: List[Int] = [wrote, b, m[].v]
                 if warped and wrote > 0 and b > 0:
-                    var workspace = GenerationSamplingScratch()
-                    var scores = generation_warp_rows(steps, wrote, b, m[].v, Float32(o.temperature), o.top_k, o.top_p, workspace)
+                    var scores = causal_core_warped_scores(m[], steps, wrote, b, o)
                     v.put(_words_field(String("scores"), MEMBER_F32, s_shape^, Int(scores.unsafe_ptr()), nbytes))
                     _ = len(scores)
                 else:
