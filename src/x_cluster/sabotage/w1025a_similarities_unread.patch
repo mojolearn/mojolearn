@@ -1,0 +1,12 @@
+diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -1235,7 +1235,7 @@
+         return
+     var n = len(slot[].labels)
+     slot[].affinity = List[Float32](length=n * n, fill=Float32(0.0))
+-    arena_store_read(slot[].affinity_store, slot[].affinity_slot, Int(slot[].affinity.unsafe_ptr()), n * n)
++    # SABOTAGE w1025a-similarities-unread: the slot of the similarities is freed unread
+     var kept = slot[].affinity_slot
+     slot[].affinity_slot = -1
+     arena_cache_free(slot[].affinity_store, kept)

@@ -242,7 +242,8 @@ def affinity_entry[O: ClusterOps](
     mut ops: O, x: List[Float32], pref: List[Float32], ip: List[Int], fp: List[Float64], x_slot: Int = -1
 ) raises -> ClusterOut:
     """ip = [n, d, precomputed, pref_mode (0 median, 1 scalar, 2 array),
-    max_iter, convergence_iter, seed]; fp = [damping, preference scalar].
+    max_iter, convergence_iter, seed, optional: the hand-off word (< 0) the
+    affinity matrix stays in, f[0] then empty]; fp = [damping, preference scalar].
     i = [cluster_centers_indices, labels], f = [affinity_matrix, the final
     diagonals of A then R, the exemplar rows (none when precomputed)],
     s = [n_iter]."""
@@ -253,7 +254,7 @@ def affinity_entry[O: ClusterOps](
     var ar_diag = List[Float32]()
     affinity_fit(
         ops, x, ip[0], ip[1], ip[2] != 0, ip[3], Float32(fp[1]), pref, Float32(fp[0]), ip[4], ip[5],
-        UInt64(ip[6]), centers, labels, n_iter, aff, ar_diag, x_slot,
+        UInt64(ip[6]), centers, labels, n_iter, aff, ar_diag, x_slot, ip[7] if len(ip) > 7 else 0,
     )
     # f[2]: the exemplar rows of x (cluster_centers_) unless precomputed, a
     # row copy per exemplar (lane pyglue-numeric: a Python gather)
