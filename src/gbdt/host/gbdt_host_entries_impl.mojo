@@ -17,7 +17,8 @@ from std.memory import bitcast
 
 from core.hostptr import read_f32
 from gbdt.data.class_weight_body import class_weight_slot, class_weighted
-from checks.numerics import ftz, identical_sigmoid, identical_log
+from checks.numerics import ftz, identical_log
+from gbdt.models.binary_link_body import binary_code, binary_positive
 from gbdt.models.exp_link_body import exp_link_value, log_pair_values, pinned_start_centre, raw_centred, twice_margin
 from core.soft_f64 import (
     SF64_ONE,
@@ -195,13 +196,11 @@ def _binary_prediction_range[probabilities: Bool, dtype: DType](
     for i in range(lo, hi):
         var margin = rp.unsafe_load(i)
         comptime if probabilities:
-            var positive = ftz(identical_sigmoid(ftz(margin)))
+            var positive = binary_positive(margin)
             op.unsafe_store(2 * i, Scalar[dtype](ftz(Float32(1) - positive)))
             op.unsafe_store(2 * i + 1, Scalar[dtype](positive))
         else:
-            var bits = bitcast[DType.uint32](margin)
-            var is_positive = (bits & UInt32(0x80000000)) == 0 and (bits & UInt32(0x7fffffff)) != 0
-            op.unsafe_store(i, Scalar[dtype](Int32(1) if is_positive else Int32(0)))
+            op.unsafe_store(i, Scalar[dtype](binary_code(margin)))
 
 
 # ===========================================================================

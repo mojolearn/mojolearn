@@ -258,8 +258,9 @@ from core.admitted_ids import admitted_codes_in_range  # LogisticRegressionCV.sc
 from core.member_convert import member_convert
 from x_linear.door_run import xl_logcv_work
 from x_linear.ridge_scoring import (  # RidgeCV's and RidgeClassifierCV's `scoring` (lane w708a)
-    XlRidgeScorer, XlScoredSide, XlLooPredictions, ridge_alpha_scored, ridge_best_mean,
+    XlRidgeScorer, XlScoredSide, XlLooPredictions, ridge_best_mean,
 )
+from x_linear.ridge import ridge_alpha_scored
 from x_linear.door_run import (
     ALGO_GLM, ALGO_HUBER, ALGO_BAYES, ALGO_ARD, ALGO_LARS, ALGO_QUANTILE, LINK_IDENTITY, LINK_EXP,
     ALGO_ENETCV, ALGO_LOGCV, ALGO_ISOTONIC, ALGO_ISOTONIC_PREDICT, ROWS_LRCV_PROBA, XlClassPrepRequest,

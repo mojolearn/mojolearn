@@ -74,8 +74,9 @@ from core.nan_canon import nan_f64
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.seam_scorer import seam_msel_scorer_value
+# (no solver module is imported here: the boosting classes' early stopping scores through this file too,
+# gbdt/stage_scorer.mojo, and an edit of a linear solver does not reach their unit)
 from x_linear.linear_entry_table_ext import XL_BLOCK_CODES_ADDRESSES, XL_BLOCK_CODES_INTS, XL_OP_BLOCK_CODES
-from x_linear.ridge import BIG_ERR
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -425,11 +426,6 @@ def ridge_best_mean(means: List[Float64]) -> Int:
         if means[a] > means[best] or (means[best] != means[best] and means[a] == means[a]):
             best = a
     return best
-
-
-def ridge_alpha_scored(mean_error: Float32) -> Bool:
-    """Whether an alpha of a leave-one-out fit has predictions: its float32 factor was trusted."""
-    return mean_error < BIG_ERR
 
 
 def xl_block_codes_run(entry: NativeDescriptorCall, block: Int, codes: Int, n: Int, k: Int) raises:
