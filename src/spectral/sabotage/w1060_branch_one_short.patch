@@ -1,6 +1,6 @@
 --- a/spectral/dpt_branch_words.mojo
 +++ b/spectral/dpt_branch_words.mojo
-@@ -471,5 +471,5 @@
+@@ -477,5 +477,5 @@
              var position = ops.split_position(pick, cells, p)
              var late = shift and Float64(position) > 0.95 * Float64(cells)
 -            bounds[p] = Int(0.95 * Float64(position)) if late else position + 1

@@ -375,8 +375,10 @@ struct _Segment(Copyable, Movable):
     var second: Int
     var cells: Int
     var undecided: Bool
+    var third: Int      # its third tip, found once in its life; -1: it has none, -2: not looked for yet
 
     def __init__(out self, first: Int, second: Int, cells: Int, undecided: Bool):
+        self.third = -2
         self.first = first
         self.second = second
         self.cells = cells
@@ -405,14 +407,12 @@ struct DptMap(ImplicitlyCopyable, Movable):
 
 def _meets_another(map: DptMap, segs: List[_Segment], i: Int) -> Bool:
     """Whether a tip of segment i is where another segment's second tip is: nearer to it than half way along i."""
+    var a = segs[i].first
+    var b = segs[i].second
+    var half = ftz(Float32(0.5) * map.distance(a, b))
     for j in range(len(segs)):  # driver-loop: over the segments
-        if j == i:
-            continue
-        for side in range(2):  # small-loop(the two tips)
-            var tip = segs[i].first if side == 0 else segs[i].second
-            var other = segs[i].second if side == 0 else segs[i].first
-            if map.distance(segs[j].second, tip) < ftz(Float32(0.5) * map.distance(other, tip)):
-                return True
+        if j != i and (map.distance(segs[j].second, a) < half or map.distance(segs[j].second, b) < half):
+            return True
     return False
 
 
@@ -438,14 +438,20 @@ def dpt_branchings[O: DptBranchOps](mut ops: O, map: DptMap, n: Int, root: Int, 
                 continue
             var a = segs[i].first
             var b = segs[i].second
-            ops.row(0, a)
-            ops.row(1, b)
-            var third = ops.extreme(False, i, DPT_OF_TWO, False)
+            var fresh = segs[i].third == -2
+            if fresh:
+                ops.row(0, a)
+                ops.row(1, b)
+                segs[i].third = ops.extreme(False, i, DPT_OF_TWO, False)
+            var third = segs[i].third
             if third < 0:
                 continue
             var value = _plus(map.distance(a, third), map.distance(b, third))
             if segs[i].undecided and _meets_another(map, segs, i):
                 # the second tip is another segment's place: the cell farthest from all three takes it
+                if not fresh:
+                    ops.row(0, a)
+                    ops.row(1, b)
                 ops.row(2, third)
                 var fourth = ops.extreme(False, i, DPT_OF_THREE, False)
                 if fourth >= 0 and fourth != a and fourth != third:
