@@ -109,6 +109,7 @@
       ],
       "attributes": [
         {"name": "expected_value", "scalar_when_one": true, "block": "FAMILY", "shape": "[k]", "dtype": "F64", "doc": "The mean model output over data, through link, one per output."},
+        {"name": "execution_", "block": "FAMILY+1", "shape": "[1]", "dtype": "I32", "note": "lane w1041 (xtrees/explain_member.mojo EXPLAIN_BLOCK_EXECUTION, xtrees/agnostic_values_run.mojo AgnMember.crossed; AGENTS.md \"A result can say which solver ran and where\"). Not shap's. It counts what crossed to host memory from the device the model ran on, so a CPU library, whose next stage reads host words, says 0; the name is left out of every digest (core/member_digest.mojo). AttributeError before the first shap_values and on a loaded explainer", "doc": "One integer about the last shap_values: how many batches of the model's outputs, and how many steps of its predictions, were brought to host memory before the explanation read them (0: everything was read on the device the model ran on). Raises AttributeError before the first shap_values."},
         {"name": "n_outputs_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of model outputs explained."},
         {"name": "n_features_in_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features in data."}
       ],
@@ -148,6 +149,7 @@
       ],
       "attributes": [
         {"name": "expected_value", "scalar_when_one": true, "block": "FAMILY", "shape": "[k]", "dtype": "F64", "doc": "The mean model output over data, one per output."},
+        {"name": "execution_", "block": "FAMILY+1", "shape": "[1]", "dtype": "I32", "note": "lane w1041 (as KernelExplainer's)", "doc": "One integer about the last shap_values: how many batches of the model's outputs, and how many steps of its predictions, were brought to host memory before the explanation read them (0: everything was read on the device the model ran on). Raises AttributeError before the first shap_values."},
         {"name": "n_outputs_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of model outputs explained."},
         {"name": "n_features_in_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features in data."}
       ],

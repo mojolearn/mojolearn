@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 743557698601127915LL
+#define MOJOLEARN_SCHEMA_HASH 597861372171365798LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -552,11 +552,12 @@
  *   mc_iters                   ignored                fit       default null
  *   random_state               ignored                fit       default null
  * DRLearner methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]?, y:F32[n]?, sample_weight:F32[n]?, *, T=null, *, W=null, *, groups=null, *, inference=null) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]?, y:F32[n]?, sample_weight:F32[n]?, *, T=null, *, W=null, *, groups=null, *, inference=null, *, n_bootstrap_samples=100, *, bootstrap_type="pivot") -> self
  *   effect             MOJOLEARN_OP_PREDICT (X:F32[n,d]?, *, T0=0, *, T1=1) -> (effect F64)
  *   ate                MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]?, *, T0=0, *, T1=1) -> (ate F64)
  *   ate_interval       MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d]?, *, T0=0, *, T1=1, *, alpha=0.05) -> (lower F64, upper F64)
  *   att_interval       MOJOLEARN_OP_PREDICT query 3 (, *, alpha=0.05) -> (lower F64, upper F64)
+ *   effect_interval    MOJOLEARN_OP_PREDICT query 4 (X:F32[n,d]?, *, T0=0, *, T1=1, *, alpha=0.05) -> (lower F64, upper F64)
  * DRLearner attributes:
  *   ate_                   MOJOLEARN_BLOCK_SCALARS scalar F64
  *   ate_stderr_            MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -614,10 +615,12 @@
  *   categories                 ignored                fit       default "auto"
  *   allow_missing              ignored                fit       default false
  * SLearner methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], *, T=null, *, inference=null) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], *, T=null, *, inference=null, *, n_bootstrap_samples=100, *, bootstrap_type="pivot") -> self
  *   effect             MOJOLEARN_OP_PREDICT (X:F32[n,d]?, *, T0=0, *, T1=1) -> (effect F64)
  *   ate                MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]?, *, T0=0, *, T1=1) -> (ate F64)
  *   predict            MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d]) -> (effect F64)
+ *   effect_interval    MOJOLEARN_OP_PREDICT query 3 (X:F32[n,d]?, *, T0=0, *, T1=1, *, alpha=0.05) -> (lower F64, upper F64)
+ *   ate_interval       MOJOLEARN_OP_PREDICT query 4 (X:F32[n,d]?, *, T0=0, *, T1=1, *, alpha=0.05) -> (lower F64, upper F64)
  * SLearner attributes:
  *   models_coef_           MOJOLEARN_BLOCK_FAMILY [r,w] F32
  *   n_features_in_         MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -635,10 +638,12 @@
  *   categories                 ignored                fit       default "auto"
  *   allow_missing              ignored                fit       default false
  * TLearner methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], *, T=null, *, inference=null) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], *, T=null, *, inference=null, *, n_bootstrap_samples=100, *, bootstrap_type="pivot") -> self
  *   effect             MOJOLEARN_OP_PREDICT (X:F32[n,d]?, *, T0=0, *, T1=1) -> (effect F64)
  *   ate                MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]?, *, T0=0, *, T1=1) -> (ate F64)
  *   predict            MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d]) -> (effect F64)
+ *   effect_interval    MOJOLEARN_OP_PREDICT query 3 (X:F32[n,d]?, *, T0=0, *, T1=1, *, alpha=0.05) -> (lower F64, upper F64)
+ *   ate_interval       MOJOLEARN_OP_PREDICT query 4 (X:F32[n,d]?, *, T0=0, *, T1=1, *, alpha=0.05) -> (lower F64, upper F64)
  * TLearner attributes:
  *   models_coef_           MOJOLEARN_BLOCK_FAMILY [r,w] F32
  *   n_features_in_         MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -658,10 +663,12 @@
  *   categories                 ignored                fit       default "auto"
  *   allow_missing              ignored                fit       default false
  * XLearner methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], *, T=null, *, inference=null) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], *, T=null, *, inference=null, *, n_bootstrap_samples=100, *, bootstrap_type="pivot") -> self
  *   effect             MOJOLEARN_OP_PREDICT (X:F32[n,d]?, *, T0=0, *, T1=1) -> (effect F64)
  *   ate                MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]?, *, T0=0, *, T1=1) -> (ate F64)
  *   predict            MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d]) -> (effect F64)
+ *   effect_interval    MOJOLEARN_OP_PREDICT query 3 (X:F32[n,d]?, *, T0=0, *, T1=1, *, alpha=0.05) -> (lower F64, upper F64)
+ *   ate_interval       MOJOLEARN_OP_PREDICT query 4 (X:F32[n,d]?, *, T0=0, *, T1=1, *, alpha=0.05) -> (lower F64, upper F64)
  * XLearner attributes:
  *   models_coef_           MOJOLEARN_BLOCK_FAMILY [r,w] F32
  *   n_features_in_         MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -690,7 +697,7 @@
  * ElasticNet methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, *, check_input=true) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * ElasticNet attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -723,7 +730,7 @@
  * Lasso methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, *, check_input=true) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * Lasso attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -2492,6 +2499,7 @@
  *   shap_values        MOJOLEARN_OP_PREDICT query 1 admit (X[], *, nsamples="auto", *, l1_reg="auto") -> (shap_values F64)
  * KernelExplainer attributes:
  *   expected_value         MOJOLEARN_BLOCK_FAMILY [k] F64
+ *   execution_             MOJOLEARN_BLOCK_FAMILY+1 [1] I32
  *   n_outputs_             MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_features_in_         MOJOLEARN_BLOCK_SCALARS scalar F64
  */
@@ -2512,6 +2520,7 @@
  *   shap_values        MOJOLEARN_OP_PREDICT query 1 admit (X[], *, npermutations=10) -> (shap_values F64)
  * PermutationExplainer attributes:
  *   expected_value         MOJOLEARN_BLOCK_FAMILY [k] F64
+ *   execution_             MOJOLEARN_BLOCK_FAMILY+1 [1] I32
  *   n_outputs_             MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_features_in_         MOJOLEARN_BLOCK_SCALARS scalar F64
  */
@@ -4889,7 +4898,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,k]
  *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 4 (X:F32[n,d]) -> F64[n,k]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  * SVC attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
  *   support_               MOJOLEARN_BLOCK_FAMILY [s] I32
@@ -4933,7 +4942,7 @@
  * SVR methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * SVR attributes:
  *   support_               MOJOLEARN_BLOCK_FAMILY [s] I32
  *   support_vectors_       MOJOLEARN_BLOCK_FAMILY+1 [s,d] F32
@@ -5008,7 +5017,7 @@
  * LinearRegression methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
  * LinearRegression attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
  *   intercept_             MOJOLEARN_BLOCK_FAMILY+2 [t] F64
@@ -5037,7 +5046,7 @@
  * Ridge methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
  * Ridge attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
  *   intercept_             MOJOLEARN_BLOCK_FAMILY+2 [t] F64
@@ -5075,7 +5084,7 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,t]
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  * LinearSVC attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
  *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
@@ -5114,7 +5123,7 @@
  * LinearSVR methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * LinearSVR attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_INTERCEPT scalar F32
@@ -5835,7 +5844,7 @@
  * QNRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * QNRegressor attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_INTERCEPT scalar F32
@@ -9910,6 +9919,7 @@
  * Pipeline attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   n_features_in_         mojolearn_member_shape features scalar I64
+ *   execution_             MOJOLEARN_BLOCK_FAMILY+54 [2] I32
  *   named_steps            mojolearn_estimator_result [m] I64
  */
 
@@ -11674,7 +11684,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,c]
  *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 1 (X:F32[n,d]) -> F32[n,c]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  * SGDClassifier attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
  *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
@@ -11720,7 +11730,7 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, coef_init[], intercept_init[]) -> self
  *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * SGDRegressor attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [1] F32
@@ -11763,7 +11773,7 @@
  *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:labels[n], classes:labels[k]?, sample_weight:F32[n]?) -> self
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,t]
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  * Perceptron attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
  *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
@@ -11806,7 +11816,7 @@
  *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:labels[n], classes:labels[k]?) -> self
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,t]
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  * PassiveAggressiveClassifier attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
  *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
@@ -11847,7 +11857,7 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], coef_init[], intercept_init[]) -> self
  *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:F32[n]) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * PassiveAggressiveRegressor attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [1] F32
@@ -14182,7 +14192,7 @@
  * HuberRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * HuberRegressor attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -14217,7 +14227,7 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d], *, return_std=false) -> F32[n]
  *   predict_std        MOJOLEARN_OP_PREDICT_STD (X:F32[n,d]) -> (y_std F32[n], y_mean F32[n])
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * BayesianRidge attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -14255,7 +14265,7 @@
  * ARDRegression methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * ARDRegression attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -14290,7 +14300,7 @@
  * Lars methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], Xy[]) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * Lars attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -14325,7 +14335,7 @@
  * LassoLars methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], Xy[]) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * LassoLars attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -14356,7 +14366,7 @@
  * QuantileRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * QuantileRegressor attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -14416,7 +14426,7 @@
  * RidgeCV methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
  * RidgeCV attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
  *   intercept_             MOJOLEARN_BLOCK_FAMILY+19 [t] F64
@@ -14451,7 +14461,7 @@
  * LassoCV methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * LassoCV attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -14489,7 +14499,7 @@
  * ElasticNetCV methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * ElasticNetCV attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -14598,7 +14608,7 @@
  * LarsCV methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * LarsCV attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -14634,7 +14644,7 @@
  * LassoLarsCV methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * LassoLarsCV attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -14669,7 +14679,7 @@
  * LassoLarsIC methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], *, copy_X=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * LassoLarsIC attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -15608,7 +15618,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,k]
  *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 4 (X:F32[n,d]) -> F64[n,k]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  * NuSVC attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
  *   support_               MOJOLEARN_BLOCK_FAMILY [s] I32
@@ -15652,7 +15662,7 @@
  * NuSVR methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * NuSVR attributes:
  *   support_               MOJOLEARN_BLOCK_FAMILY [s] I32
  *   support_vectors_       MOJOLEARN_BLOCK_FAMILY+1 [s,d] F32

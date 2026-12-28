@@ -341,8 +341,8 @@ from gbdt.options.overfitting_detector_options import (
     OD_DEFAULT_WAIT_ITERATIONS,
 )
 
+from gbdt.metrics.percentile_body import leaf_is_solved
 from gbdt.options.catboost_options import (
-    LEAF_ESTIMATION_EXACT,
     LEAF_ESTIMATION_GRADIENT,
     LEAF_ESTIMATION_NEWTON,
     LEAF_ESTIMATION_SIMPLE,
@@ -1942,7 +1942,7 @@ def _estimate_and_apply(
     # (the removed `IDN_EST_ONE_STEP_DEVICE`, whose weighted fit filled its keep mask on
     # the host): the one-step walk is the same statements as
     # `newton_one_step_kernel`, so the same bits.
-    if leaf_estimation_method != LEAF_ESTIMATION_EXACT and approx_dim == 1 and device_walk_supported(
+    if not leaf_is_solved(leaf_estimation_method) and approx_dim == 1 and device_walk_supported(
         oracle, BACKTRACKING_ANY_IMPROVEMENT, n_leaves, est_ws[0].walk.cap
     ):
         oracle.times.enabled = stage_times.enabled
@@ -2177,7 +2177,7 @@ def _estimate_and_apply(
     # to the cursor add without a host round trip. It replaces
     # `descent_helpers.newton_like_walker_estimate`, the host walk, on every
     # GPU route; the oracle's multi-dimensional host readbacks are deleted.
-    if leaf_estimation_method != LEAF_ESTIMATION_EXACT and (
+    if not leaf_is_solved(leaf_estimation_method) and (
         oracle.single_bin_dim > 1 or oracle.cursor_dim > 1
     ):
         if not device_multi_walk_supported(oracle, n_leaves, est_ws[0].mwalk):
@@ -2227,7 +2227,7 @@ def _estimate_and_apply(
         _ = mwalk^
         _ = oracle^  # past the drain (step-33 race class, device side)
         return
-    if leaf_estimation_method != LEAF_ESTIMATION_EXACT:
+    if not leaf_is_solved(leaf_estimation_method):
         # every single-dimensional walk is `device_walk_estimate`'s above and
         # every multi-dimensional one `device_multi_walk_estimate`'s: no GPU
         # fit walks on the host
@@ -4227,7 +4227,7 @@ def fit_with_test(
                 " (MultiRMSE needs a target dimension >= 2); got " + String(num_classes)
             )
         approx_dim = num_classes
-        if leaf_estimation_method == LEAF_ESTIMATION_EXACT:
+        if leaf_is_solved(leaf_estimation_method):
             raise Error(
                 "Exact leaves estimation is one-dimensional;"
                 " MultiRMSE does not reach it"
@@ -4412,7 +4412,7 @@ def fit_with_test(
             # mojo, cpu-gpu-cleanup t-gbdt; was a download and a host loop)
             starting_approx = optimum_const_approx_device(
                 ctx, objective, targets, weights, has_weights, n_rows,
-                Float64(estimator_alpha),
+                Float64(estimator_alpha), leaf_estimation_method,
             )
             # their `modelToExport.SetBias` (`:434`), set here so an early
             # stop or a raise mid-fit cannot produce a seeded-cursor model

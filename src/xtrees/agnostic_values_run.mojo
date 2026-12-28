@@ -229,6 +229,11 @@ struct AgnMember(AgnModel):
     # row came home and went up again
     var out_handed: Bool
     var out_slot: MemberHandoff
+    # what came to host memory from the device the model ran on before the explanation read its outputs (lane w1041;
+    # `execution_`, xtrees/explain_member.mojo): one a chunk for a member that writes host words, and what the member
+    # counted in its own calls (core/member_abi.mojo `MemberCall.crossed`: a fallback, a step of the prediction); 0 on
+    # the CPU column, where the next stage reads host words. The count is these calls' own: no other thread moves it
+    var crossed: Int
 
     def __init__(out self, member: MemberRef, plan: Int, state: Int, operation: Int, x: Int, n: Int, d: Int, k: Int,
                  parallel: Bool, wide: Bool, host: Bool, glue: EntryRef, labels: Int, n_labels: Int,
@@ -261,6 +266,7 @@ struct AgnMember(AgnModel):
         self.together = together
         self.out_handed = out_handed and handed and together == 0 and labels == 0 and not ints
         self.out_slot = MemberHandoff()
+        self.crossed = 0
 
     def __deinit__(deinit self):
         try:
@@ -384,17 +390,24 @@ struct AgnMember(AgnModel):
                 self.out_slot = member_handoff_new(self.call.route, n, self.k)
             self.call.x = member_word_view(fold_x_word(self.slot.slot), n, self.d)
             self.call.dst = self.out_slot.view()
+            self.call.crossed = 0
             _ = member_call(self.member, self.operation, self.call)  # (a refusal raises the member's own words)
+            self.crossed += self.call.crossed
             return fold_x_word(self.out_slot.slot)
+        self.call.crossed = 0
+        if not self.host:
+            self.crossed += 1
         if len(self.out) < n * self.k:
             self.out = List[Float32]()
             self.out = List[Float32](unsafe_uninit_length=n * self.k)
         var dst = Int(self.out.unsafe_ptr())
         if self.together > 0:
             self._row_groups(n, dst)
+            self.crossed += self.call.crossed
             return dst
         var src = fold_x_word(self.slot.slot) if self.handed else Int(self.syn.unsafe_ptr())
         self._run(src, n, dst)
+        self.crossed += self.call.crossed
         return dst
 
     def workers(self) -> Int:

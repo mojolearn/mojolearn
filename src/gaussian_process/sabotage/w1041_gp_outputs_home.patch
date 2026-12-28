@@ -1,0 +1,12 @@
+diff --git a/gaussian_process/gp_member.mojo b/gaussian_process/gp_member.mojo
+--- a/gaussian_process/gp_member.mojo
++++ b/gaussian_process/gp_member.mojo
+@@ -3222,7 +3222,7 @@
+         if not gp_spec_is_state(kind) and _route_fold(call, kind):  # a kernel specification reads no fold
+             # (lane w833) and a hand-off X, the same word: `MemberHanded` in the ABI entry
+             # and a hand-off dst (lane w1041: `_dst_open`)
+-            bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
++            bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1041-gp-outputs-home
+         elif not gp_spec_is_state(kind) and call[].state != 0 and _route_queries(call, kind):
+             # a chi2 kernel's queries (its fits take host rows)
+             bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT

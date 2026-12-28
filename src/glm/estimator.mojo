@@ -37,7 +37,7 @@ min-norm card, which a bypass to `lstsq_eig` cannot do.
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
 
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -731,6 +731,11 @@ def qn_decision_function_host(
     var n_targets = n_classes if n_classes > 2 else 1
     var scores = ctx.enqueue_create_buffer[DType.float32](n_rows * n_targets)
     qn_decision_function_device(ctx, x_ptr, coef_ptr, scores, n_rows, n_features, fit_intercept, n_classes, status)
+    if Int(out_ptr) < 0:
+        # a hand-off slot (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): the scores stay on the device
+        fold_x_store_into(ctx, Int(out_ptr), scores, n_rows * n_targets)
+        _ = scores^
+        return
     var hs = ctx.enqueue_create_host_buffer[DType.float32](n_rows * n_targets)
     ctx.enqueue_copy(dst_ptr=hs.unsafe_ptr(), src_buf=scores)
     ctx.synchronize()

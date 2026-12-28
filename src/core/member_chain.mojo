@@ -37,7 +37,9 @@ from core.member_abi import (
     member_outputs_of, MEMBER_F32, MEMBER_DTYPE_UNSAID, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
 )
 from core.member_abi import MEMBER_SLOT_UNMADE  # lane w1027: `member_fit_slotted`
+from core.device_route import DEVICE_CPU  # audit w1042a: `_host_block`
 from core.member_convert import member_convert
+from core.resident_upload_count import handoff_host_block_note
 from core.member_device_io import (
     MemberHandoff, member_device_x, member_device_dst, member_is_handoff, member_handoff_new, member_handoff_route,
     member_handoff_routes_match, member_handoff_read_view,
@@ -150,6 +152,15 @@ def member_step_block(plan: MemberPlan, mut t: MemberCall, operation: Int, n: In
     member_step_into(plan, t, operation, n, k, dtype, Int(block.unsafe_ptr()))
 
 
+@always_inline
+def _host_block(plan: MemberPlan) raises:
+    """The estimator of `plan` has just answered a block in host memory that the next one reads: on a GPU route it came
+    down and goes up again, one count (core/resident_upload_count.mojo RUC_HANDOFF_BLOCKS). Once a block; one compare on a
+    CPU route."""
+    if plan.route.device != DEVICE_CPU:
+        handoff_host_block_note()
+
+
 def member_step_through(plan: MemberPlan, state: Int, mask: Int, operation: Int, x: MemberMatrix, device_out: Bool,
                         mut blocks: List[List[Float32]], mut slots: List[MemberHandoff]) raises -> MemberMatrix:
     """`x` (a host float32 block, or a hand-off slot the step reads on the device) through the fitted step's
@@ -180,6 +191,7 @@ def member_step_through(plan: MemberPlan, state: Int, mask: Int, operation: Int,
         return slots[len(slots) - 1].view()
     var block = List[Float32]()
     member_step_block(plan, t, operation, n, k, dtype, block)
+    _host_block(plan)
     _ = len(back)  # read by the call above
     var view = MemberMatrix(Int(block.unsafe_ptr()), n, k)
     blocks.append(block^)  # the List's words do not move with it
@@ -200,6 +212,7 @@ def member_step_texts(plan: MemberPlan, state: Int, x: MemberCall, mut blocks: L
     t.x_text_info = x.x_text_info
     var block = List[Float32]()
     member_step_block(plan, t, MEMBER_OP_TRANSFORM, x.x.rows, k, dtype, block)
+    _host_block(plan)
     var view = MemberMatrix(Int(block.unsafe_ptr()), x.x.rows, k)
     blocks.append(block^)  # the List's words do not move with it
     return view
@@ -245,6 +258,7 @@ def member_fit_answered(plan: MemberPlan, mut fit: MemberCall) raises -> ResultA
         fit.result_sink = 0
     if len(held) != 1:
         raise Error("RuntimeError: mojolearn: a nested estimator kept no output of its fit")
+    _host_block(plan)
     return held.pop()
 
 

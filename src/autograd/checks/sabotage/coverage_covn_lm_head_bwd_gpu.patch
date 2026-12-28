@@ -9,7 +9,7 @@ index 80f103cbab..91b6716bfb 100644
 +from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
  from sequence.exec_device import DeviceExec
  from sequence.ops import FP, Args
- from autograd.tape import BackwardRules
+ from autograd.tape import BackwardRules, READS_KEPT_IDS
 @@ -143,6 +144,11 @@ struct StepOpRules(BackwardRules, ImplicitlyCopyable, Movable):
                  raise Error("ops: lm_head_v2 backward takes [hidden, weight]")
              # lane p090n-bytelm2: the masked form (saved i3 = 1, p3 its scratch: [kept, factor, ...];
