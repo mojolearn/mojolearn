@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -14096,7 +14096,7 @@
+             var rule = _nested_rule(slot, based, u)
+             asks = asks or (rule & (_TESTS_ALONE | _TAKES_MISSING)) != _TESTS_ALONE
+         if asks and not member_rows_finite(call[].x):
+-            if boosts:
++            if False and boosts:  # SABOTAGE w1034-boosting-takes-missing: AdaBoost gives its estimator an X that holds a NaN
+                 # scikit-learn's AdaBoost checks X itself (ensemble/_weight_boosting.py `fit`), whatever its estimator takes
+                 raise Error(member_value_error_finite(_name(slot[].kind), "X"))
+             for u in range(readers):  # driver-loop: over the nested members (once, for such an X)

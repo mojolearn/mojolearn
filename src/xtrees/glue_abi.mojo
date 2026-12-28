@@ -170,7 +170,7 @@ comptime XT_ONEHOT_LEAVES_CSR = 93
 # (audit w550-a7a) the meta-estimators' per-row stages on the glue's own device (or the host column), one body per row
 # (xtrees/ops_device_elem.mojo `ovo_vote_row`, `ecoc_nearest_row`, `threshold_row`; xtrees/glue_runs.mojo):
 #   XT_OVO_VOTE         OneVsOneClassifier's `_ovr_decision_function`: addresses [codes (int32, pairs x n, pair-major),
-#                       confidences (float32, pairs x n), res (float64 n x k)], ints [n, k]
+#                       confidences (float32, or float64 when wide, pairs x n), res (float64 n x k)], ints [n, k, wide]
 #   XT_ECOC_NEAREST     OutputCodeClassifier's nearest code row: addresses [scores (float64 n x m), book (float64 k x m),
 #                       res (int32 n)], ints [n, m, k]
 #   XT_THRESHOLD_CODES  a threshold classifier's labels (strict: OneVsOne's two-class predict), every threshold of

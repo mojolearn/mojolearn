@@ -1509,23 +1509,34 @@ def _ovo_pair(i: Int, j: Int, k: Int) -> Int:
 
 
 @always_inline
-def _ovo_said(codes: MutPointer[Int32, MutAnyOrigin], confs: MutPointer[UInt32, MutAnyOrigin], at: Int) -> Int32:
-    """The code a pair's estimator predicted; for OVO_VOTE_BY_NUMBER, a regressor's, its number `confs[at]` where that is
-    0 or 1, and no code where it is another number (scikit-learn compares the predictions with 0 and 1)."""
-    var said = codes.unsafe_load(at)
-    if said != OVO_VOTE_BY_NUMBER:
-        return said
-    var word = confs.unsafe_load(at)
-    if word == UInt32(0x3F800000):  # 1.0
-        return Int32(1)
-    return Int32(0) if (word & UInt32(0x7FFFFFFF)) == UInt32(0) else said  # (0.0 and -0.0)
+def _ovo_conf[W: DType](confs: MutPointer[Scalar[W], MutAnyOrigin], at: Int) -> UInt64:
+    """A confidence as a float64's word: `W` uint64 one as it is, uint32 a float32's, widened exactly."""
+    comptime if W == DType.uint64:
+        return confs.unsafe_load(at).cast[DType.uint64]()
+    else:
+        return sf64_from_f32(bitcast[DType.float32](confs.unsafe_load(at).cast[DType.uint32]()))
 
 
 @always_inline
-def ovo_vote_row(codes: MutPointer[Int32, MutAnyOrigin], confs: MutPointer[UInt32, MutAnyOrigin], n: Int, k: Int,
-                 r: Int, res: MutPointer[UInt64, MutAnyOrigin]):
+def _ovo_said[W: DType](codes: MutPointer[Int32, MutAnyOrigin], confs: MutPointer[Scalar[W], MutAnyOrigin],
+                        at: Int) -> Int32:
+    """The code a pair's estimator predicted; for OVO_VOTE_BY_NUMBER, a regressor's, its number `confs[at]` where that is
+    0 or 1 in the element type the regressor answers (`W` its word: uint64 a float64's, uint32 a float32's), and no code
+    where it is another number (scikit-learn compares the predictions with 0 and 1)."""
+    var said = codes.unsafe_load(at)
+    if said != OVO_VOTE_BY_NUMBER:
+        return said
+    var word = _ovo_conf[W](confs, at)
+    if word == SF64_ONE:
+        return Int32(1)
+    return Int32(0) if (word & _SF64_MAGNITUDE) == SF64_ZERO else said  # (0.0 and -0.0)
+
+
+@always_inline
+def ovo_vote_row[W: DType](codes: MutPointer[Int32, MutAnyOrigin], confs: MutPointer[Scalar[W], MutAnyOrigin], n: Int,
+                           k: Int, r: Int, res: MutPointer[UInt64, MutAnyOrigin]):
     """`_ovr_decision_function` of row r: pair p's predicted code (codes[p * n + r]: 0 votes for its first class, 1
-    for its second) and confidence (float32 words confs[p * n + r], widened exactly), class c's confidence sum taken in
+    for its second) and confidence (confs[p * n + r], `_ovo_conf`), class c's confidence sum taken in
     scikit-learn's pair order (+ as a pair's second class, which comes first in that order, then - as its first), then
     votes + sum / (3 (|sum| + 1)) into res[r * k + c]."""
     for c in range(k):
@@ -1533,13 +1544,13 @@ def ovo_vote_row(codes: MutPointer[Int32, MutAnyOrigin], confs: MutPointer[UInt3
         var votes = 0
         for i in range(c):
             var p = _ovo_pair(i, c, k)
-            s = sf64_add(s, sf64_from_f32(bitcast[DType.float32](confs.unsafe_load(p * n + r))))
-            if _ovo_said(codes, confs, p * n + r) == 1:
+            s = sf64_add(s, _ovo_conf[W](confs, p * n + r))
+            if _ovo_said[W](codes, confs, p * n + r) == 1:
                 votes += 1
         for j in range(c + 1, k):
             var p = _ovo_pair(c, j, k)
-            s = sf64_sub(s, sf64_from_f32(bitcast[DType.float32](confs.unsafe_load(p * n + r))))
-            if _ovo_said(codes, confs, p * n + r) == 0:
+            s = sf64_sub(s, _ovo_conf[W](confs, p * n + r))
+            if _ovo_said[W](codes, confs, p * n + r) == 0:
                 votes += 1
         var den = sf64_mul(_SF64_THREE, sf64_add(s & _SF64_MAGNITUDE, SF64_ONE))
         res.unsafe_store(r * k + c, sf64_add(sf64_from_int(votes), sf64_div(s, den)))
@@ -1575,13 +1586,13 @@ def threshold_row(s: UInt64, threshold: UInt64, neg: Int32, pos: Int32, strict: 
     return neg if sf64_lt(s, threshold) else pos
 
 
-def ovo_vote_kernel(codes: MutPointer[Int32, MutAnyOrigin], confs: MutPointer[UInt32, MutAnyOrigin], n: Int64,
-                    k: Int64, res: MutPointer[UInt64, MutAnyOrigin]):
+def ovo_vote_kernel[W: DType](codes: MutPointer[Int32, MutAnyOrigin], confs: MutPointer[Scalar[W], MutAnyOrigin],
+                              n: Int64, k: Int64, res: MutPointer[UInt64, MutAnyOrigin]):
     """`ovo_vote_row`, one thread per row."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     while i < Int(n):
-        ovo_vote_row(codes, confs, Int(n), Int(k), i, res)
+        ovo_vote_row[W](codes, confs, Int(n), Int(k), i, res)
         i += stride
 
 
@@ -1611,20 +1622,22 @@ def threshold_codes_kernel(scores: MutPointer[UInt64, MutAnyOrigin], n: Int64, w
         i += stride
 
 
-def ovo_vote_device(codes: MutPointer[Int32, MutUntrackedOrigin], confs: MutPointer[Float32, MutUntrackedOrigin],
-                    n: Int, k: Int, res: MutPointer[Float64, MutUntrackedOrigin]) raises:
-    """`ovo_vote_row` over n rows on the device: codes int32 and confs float32 pair-major (k (k - 1) / 2 x n), res
-    float64 n x k."""
+def ovo_vote_device[D: DType](codes: MutPointer[Int32, MutUntrackedOrigin],
+                              confs: MutPointer[Scalar[D], MutUntrackedOrigin], n: Int, k: Int,
+                              res: MutPointer[Float64, MutUntrackedOrigin]) raises:
+    """`ovo_vote_row` over n rows on the device: codes int32 and confs of `D`, float32 or float64, pair-major
+    (k (k - 1) / 2 x n), res float64 n x k."""
+    comptime W = DType.uint64 if D == DType.float64 else DType.uint32
     if n <= 0:
         return
     var count = (k * (k - 1) // 2) * n
     var ctx = _ctx()
     var d_codes = _up_i32(ctx, codes, count)
-    var d_confs = ctx.enqueue_create_buffer[DType.uint32](max(1, count))
+    var d_confs = ctx.enqueue_create_buffer[W](max(1, count))
     if count > 0:
-        ctx.enqueue_copy(dst_buf=d_confs, src_ptr=confs.unsafe_bitcast[UInt32]())
+        ctx.enqueue_copy(dst_buf=d_confs, src_ptr=confs.unsafe_bitcast[Scalar[W]]())
     var d_res = ctx.enqueue_create_buffer[DType.uint64](max(1, n * k))
-    ctx.enqueue_function[ovo_vote_kernel](
+    ctx.enqueue_function[ovo_vote_kernel[W]](
         d_codes.unsafe_ptr(), d_confs.unsafe_ptr(), Int64(n), Int64(k), d_res.unsafe_ptr(), grid_dim=_blocks(n),
         block_dim=OPS_TPB,
     )
@@ -1678,9 +1691,11 @@ def threshold_codes_device(scores: MutPointer[Float64, MutUntrackedOrigin], n: I
     _ = d_res^
 
 
-def ovo_vote_host(codes: MutPointer[Int32, MutUntrackedOrigin], confs: MutPointer[Float32, MutUntrackedOrigin],
-                  n: Int, k: Int, res: MutPointer[Float64, MutUntrackedOrigin]):
+def ovo_vote_host[D: DType](codes: MutPointer[Int32, MutUntrackedOrigin],
+                            confs: MutPointer[Scalar[D], MutUntrackedOrigin], n: Int, k: Int,
+                            res: MutPointer[Float64, MutUntrackedOrigin]):
     """The host column of `ovo_vote_device`: the same `ovo_vote_row`, rows over the host's cores."""
+    comptime W = DType.uint64 if D == DType.float64 else DType.uint32
     var codes_at = Int(codes)
     var confs_at = Int(confs)
     var res_at = Int(res)
@@ -1689,10 +1704,10 @@ def ovo_vote_host(codes: MutPointer[Int32, MutUntrackedOrigin], confs: MutPointe
 
     def task(unit: Int) {imm codes_at, imm confs_at, imm res_at, imm n, imm k, imm chunk}:
         var c = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=codes_at)
-        var f = MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=confs_at)
+        var f = MutPointer[Scalar[W], MutAnyOrigin](unsafe_from_address=confs_at)
         var o = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=res_at)
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-            ovo_vote_row(c, f, n, k, r, o)
+            ovo_vote_row[W](c, f, n, k, r, o)
 
     if n > 0:
         host_parallelize(task, tasks)

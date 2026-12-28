@@ -29,6 +29,7 @@ from core.member_abi import (
     MEMBER_OP_PREDICT, MemberCall, MEMBER_SCOPE_NONE, member_pin_settle,
 )
 from core.array_helpers_impl import fsum_f64
+from core.member_convert import member_convert
 from core.member_device_io import member_word_view
 from xtrees.trees_meta_run import CalibratedProgram
 from xtrees.glue_calls import (
@@ -244,6 +245,22 @@ def member_f32_block(m: VoteMember, rows: VoteRows, mut keep: List[List[Float32]
         vote_rows_call(plan[], m.operation, call, rows)
         keep.append(words^)
     return Int(keep[len(keep) - 1].unsafe_ptr())
+
+
+def member_f64_column(m: VoteMember, rows: VoteRows, dst: Int) raises:
+    """One nested member's answer of one column over `rows` as float64 at `dst`: a float64 member's own words, written there
+    by the member (`member_f32_block` rounds them), any other's widened."""
+    if m.native and m.dtype == MEMBER_F64 and m.cols == 1:
+        var plan = _PlanP(unsafe_from_address=m.plan)
+        var call = member_call_staged(plan[], m.state)
+        vote_rows_point(call, rows)
+        call.dst = MemberMatrix(dst, rows.n, 1, MEMBER_F64)
+        vote_rows_call(plan[], m.operation, call, rows)
+        return
+    var keep = List[List[Float32]]()
+    var block = member_f32_block(m, rows, keep)
+    member_convert(block, MEMBER_F32, max(m.cols, 1), dst, MEMBER_F64, rows.n, 1, False)
+    _ = len(keep)  # read through its address by the convert
 
 
 @always_inline

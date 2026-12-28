@@ -363,7 +363,7 @@ from xtrees.seam_ada_fit import seam_ada_fit_run
 from xtrees.trees_forest_run import forest_export_counts
 # lane untangle3: the forest member's head and slot-count words from their homes (core / the forest member's words
 # leaf), not the forest member's run
-from core.member_admit_words import FM_HEAD
+from core.member_admit_words import FM_HEAD, member_value_error_finite
 from ensemble.forest_member_flags import FM_WORD_SLOTS, FM_FLAG_TREE_IMPORTANCE, FM_BLOCK_TREE_IMPORTANCES
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
 from ensemble.forest_member_flags import FM_RF_SLOT_WARM  # lane w1001: THE WARM BAG's one forest
@@ -388,7 +388,7 @@ from core.meta_iterimp_words import META_ITERIMP_BOX
 from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved from x_prep/iterimp_run.mojo (rule b)
 from xtrees.trees_meta_vote_run import (
     VoteMember, VoteRows, vote_codes_run, vote_soft_run, vote_regress_run, vote_transform_run, stack_place_run,
-    member_f32_block,
+    member_f32_block, member_f64_column,
     ovr_assemble_run, bag_predict_run, bag_oob_run, bag_oob_classifier_finish, bag_oob_r2_run,
     calibrated_proba_run, CalPair, CalFit, ada_classifier_run, ada_regressor_run, ADA_DECISION, ADA_PROBA, ADA_CODES,
     VOTE_ALL_ANSWERED, STACK_PREDICT, STACK_PROBA, STACK_DECISION, vote_rows_point, vote_rows_call,
@@ -451,7 +451,7 @@ from core.member_families import MEMBER_FAMILY_DECOMPOSITION
 from core.result_array import ResultArray
 from core.member_chain import member_fit_answered
 from core.sparse_result import dense_result_take
-from ensemble.missing_rows import member_nonfinite_named, member_rows_finite, member_takes_missing
+from ensemble.missing_rows import member_nonfinite_named, member_rows_finite, member_rows_infinite, member_takes_missing
 from core.member_labels_types import MemberLabels
 from core.msel_scorer_words import msel_scorer_row  # lane w550-a7: TunedThresholdClassifierCV's label scorer
 from core.seam_scorer import seam_msel_scorer_value
@@ -9917,6 +9917,7 @@ def _rfe_run(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, y: Int, weights: In
     var step = rfe_step_count(d, words[META_RFE_STEP_FRACTION] != 0.0, words[META_RFE_STEP_VALUE],
                               Int(words[META_RFE_STEP_COUNT]))
     var member = slot[].base_plans[0].copy()
+    _unproven_tell(slot, member)
     member.classes = call[].classes if classifier else 0
     if classifier and member_plan_cw_dict(member):
         # nested-meta AUDIT H (was refused at construction): the estimator's class_weight DICT, re-keyed by class code
@@ -10662,6 +10663,11 @@ def _call_rfe_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots: Li
             raise Error("member ABI: an RFE member answers queries 0 (get_support) and 1 (its indices) only, not "
                 + String(call[].block))
         return
+    if (call[].flags & MEMBER_X_UNTESTED) != 0:
+        # a caller's own call (core/member_host_door.mojo `_apply`), whose X the host door left to the estimator's tag; a
+        # call of a meta-estimator around this one says nothing, as before. inverse_transform's check takes no NaN
+        call[].flags &= ~MEMBER_X_UNTESTED
+        _rfe_x_finite(slot, call, operation != MEMBER_OP_INVERSE_TRANSFORM)
     var mode = _rfe_mode(slot[].words)
     if ((mode == RFE_MODE_FROM_MODEL or mode == RFE_MODE_SEQUENTIAL) and operation != MEMBER_OP_TRANSFORM
             and operation != MEMBER_OP_INVERSE_TRANSFORM):
@@ -11800,13 +11806,17 @@ def _ovo_pair_view(slot: _SlotPtr, p: Int) raises -> MemberMatrix:
                         MEMBER_I32)
 
 
-def _ovo_pair_scores(slot: _SlotPtr, p: Int, rows: VoteRows, decision: Bool, codes_at: Int, confs_at: Int) raises:
-    """Pair `p`'s predicted codes and its confidences over `rows`, as int32 at `codes_at` and float32 at `confs_at`
-    (`_ovo_scores`' body of one pair). Once per pair per call."""
+def _ovo_pair_scores(slot: _SlotPtr, p: Int, rows: VoteRows, decision: Bool, codes_at: Int, confs_at: Int,
+                     wide: Bool) raises:
+    """Pair `p`'s predicted codes and its confidences over `rows`, as int32 at `codes_at` and float32 at `confs_at`, or, for
+    a regressor that answers float64 (`wide`), float64 (`_ovo_scores`' body of one pair). Once per pair per call."""
     var keep = List[List[Float32]]()
     if _ovo_regresses(slot[].base_masks[0]):
         # a regressor's prediction is the confidence and, where it is 0 or 1, the vote (the codes stay OVO_VOTE_BY_NUMBER)
         var number = _member_of(slot, p, slot[].states[p], MEMBER_OP_PREDICT, 1.0)
+        if wide:
+            member_f64_column(number, rows, confs_at)
+            return
         _block_column(member_f32_block(number, rows, keep), rows.n, 1, 0, confs_at)
         _ = len(keep)  # read through its address by the move
         return
@@ -11834,7 +11844,14 @@ def _ovo_scores(slot: _SlotPtr, call: _CallPtr, decision_at: Int) raises:
     var pairs = ovo_pairs(k)
     var decision = slot[].words[OVO_DECISION] != 0.0 and (slot[].base_masks[0] & MEMBER_CAN_DECISION) != 0
     var codes = List[Int32](length=max(pairs * n, 1), fill=OVO_VOTE_BY_NUMBER)  # (every classifier's pair writes its own)
-    var confs = List[Float32](length=max(pairs * n, 1), fill=0.0)
+    # a regressor votes by its own number: a float64 one's 1 - 1e-12, which float32 rounds to 1, is a vote for neither class
+    var wide = False
+    for p in range(pairs if _ovo_regresses(slot[].base_masks[0]) else 0):  # small-loop(the pairs)
+        wide = wide or slot[].pred_dtype[p] == MEMBER_F64
+    var confs = List[Float32](length=1 if wide else max(pairs * n, 1), fill=0.0)
+    var confs64 = List[Float64](length=max(pairs * n, 1) if wide else 1, fill=0.0)
+    var confs_at = Int(confs64.unsafe_ptr()) if wide else Int(confs.unsafe_ptr())
+    var conf_bytes = 8 if wide else 4
     var codes_at = Int(codes.unsafe_ptr())
     var pairwise = slot[].words[OVO_PAIRWISE] != 0.0
     var every = List[Int32](length=max(n, 1) if pairwise else 1, fill=Int32(0))
@@ -11842,7 +11859,7 @@ def _ovo_scores(slot: _SlotPtr, call: _CallPtr, decision_at: Int) raises:
         _ = xt_iota_i32(slot[].glue, Int(every.unsafe_ptr()), n)  # the rows of the pairs' column gathers, once per call
     for p in range(pairs):  # driver-loop: over the pair units (their codes and confidences)
         if not pairwise:
-            _ovo_pair_scores(slot, p, rows, decision, codes_at + 4 * p * n, Int(confs.unsafe_ptr()) + 4 * p * n)
+            _ovo_pair_scores(slot, p, rows, decision, codes_at + 4 * p * n, confs_at + conf_bytes * p * n, wide)
             continue
         # lane w983: scikit-learn's X[:, idx], the columns of the pair's training rows
         var width = _ovo_pair_view(slot, p).cols
@@ -11851,7 +11868,7 @@ def _ovo_scores(slot: _SlotPtr, call: _CallPtr, decision_at: Int) raises:
         gather_view_f32(slot[].glue, rows.x, n, rows.d, Span(every), n, Span(slot[].more_codes)[start : start + width], width,
                         part)
         _ovo_pair_scores(slot, p, VoteRows(Int(part.unsafe_ptr()), n, width), decision, codes_at + 4 * p * n,
-                         Int(confs.unsafe_ptr()) + 4 * p * n)
+                         confs_at + conf_bytes * p * n, wide)
         _ = len(part)  # read through its address by the pair's two answers
     if len(slot[].fitted_labels) > 0:
         # lane w971: scikit-learn counts a vote where a pair's estimator predicts the label 0 or 1 (`_ovr_decision_function`):
@@ -11861,9 +11878,10 @@ def _ovo_scores(slot: _SlotPtr, call: _CallPtr, decision_at: Int) raises:
         swap(codes, votes)
         codes_at = Int(codes.unsafe_ptr())
         _ = len(votes)  # the units' own codes, read through their address by the gather
-    _ = xt_ovo_vote(slot[].glue, codes_at, Int(confs.unsafe_ptr()), decision_at, n, k)
+    _ = xt_ovo_vote(slot[].glue, codes_at, confs_at, decision_at, n, k, wide)
     _ = len(codes)  # read by the vote through their addresses
     _ = len(confs)
+    _ = len(confs64)
 
 
 def _call_ovo(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
@@ -13981,10 +13999,13 @@ def _x_readers(slot: _SlotPtr) -> Int:
     """How many of the nested estimators, the first ones, read the caller's X at fit: the voting members, a stack's base
     members (not its final, which reads the meta features), a unit kind's one base (every unit is a clone of it), a
     Pipeline's first fitted step (its plan 0), a TransformedTargetRegressor's regressor (plan 0; its transformer reads y).
-    0 for the kinds whose fit proves X its own way (RFE, an AdaBoost of trees; a search is asked before)."""
+    0 for the kinds whose fit proves X its own way (an AdaBoost of trees; a search is asked before) and for a selector over
+    a fitted estimator, which reads nothing of X. A selector's one estimator reads its columns."""
     var kind = slot[].kind
-    if _search_kind(kind) or _rfe_kind(kind):
+    if _search_kind(kind):
         return 0
+    if _rfe_kind(kind):
+        return min(len(slot[].base_masks), 1) if slot[].adopts == META_ADOPTS_NONE else 0
     if _ada_kind(kind) and len(slot[].base_plans) > 0 and _tree_plan_family(slot[].base_plans[0].family):
         return 0
     if _unit_kind(kind):
@@ -13996,9 +14017,42 @@ def _x_readers(slot: _SlotPtr) -> Int:
 
 def _proves(kind: Int) -> Int:
     """MEMBER_CAN_TEST_ROWS of a META state: told that X is unproven (MEMBER_X_UNTESTED), its fit makes THE NESTED FINITE
-    PROOF for what it holds, so the meta-estimator around it leaves X to it. Not an RFE's, a selector's and an AdaBoost's,
-    which make none."""
-    return 0 if _rfe_kind(kind) or _ada_kind(kind) else MEMBER_CAN_TEST_ROWS
+    PROOF for what it holds, so the meta-estimator around it leaves X to it. Not an AdaBoost's, which takes no NaN."""
+    return 0 if _ada_kind(kind) else MEMBER_CAN_TEST_ROWS
+
+
+def _tag_allows_missing(plan: MemberPlan) raises -> Bool:
+    """scikit-learn's tag `input_tags.allow_nan` of the estimator of `plan`: a selector's transform, and the fit of a
+    SequentialFeatureSelector, take a NaN in X where it holds. A Bagging, a selector and a FrozenEstimator have their
+    estimator's, a vote and a stack that of all of theirs, any other meta-estimator none. One plan store read a level; for
+    an X that holds a NaN or an infinity only."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE:
+        return member_takes_missing(plan)
+    var kind = Int(plan.params[0]) if len(plan.params) > 0 else -1
+    if kind == META_ITERIMP:
+        return True
+    var voted = _stack_kind_code(kind) or kind == META_VOTE_CLASSIFIER or kind == META_VOTE_REGRESSOR
+    if not (voted or _bag_kind(kind) or _rfe_kind(kind) or kind == META_FROZEN or kind == META_NUMBERED):
+        return False
+    var parts = meta_plan_parts(meta_admit_handle(plan))
+    var count = min(len(parts.plans), 1)
+    if voted:
+        count = min(len(parts.stack_kinds), len(parts.plans)) if _stack_kind_code(kind) else len(parts.plans)
+    for u in range(count):  # small-loop(the nested estimators)
+        if not _tag_allows_missing(parts.plans[u]):
+            return False
+    return count > 0
+
+
+def _rfe_x_finite(slot: _SlotPtr, call: _CallPtr, tagged: Bool) raises:
+    """X of a selector's own check (scikit-learn's feature_selection/_base.py `transform`, _sequential.py `fit`): finite, or
+    with NaNs alone where `tagged` and the estimator's tag allows them. One host scan, once per public call."""
+    if not call[].x.dense_host(MEMBER_F32) or member_rows_finite(call[].x):
+        return
+    if (tagged and len(slot[].base_plans) > 0 and _tag_allows_missing(slot[].base_plans[0])
+            and not member_rows_infinite(call[].x)):
+        return
+    raise Error("ValueError: Input X contains NaN or infinity")
 
 
 def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
@@ -14026,22 +14080,33 @@ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].x_refusal = String("ValueError: Input X contains NaN or infinity")
         return
     var readers = _x_readers(slot)
-    var based = _unit_kind(slot[].kind)
+    var selects = _rfe_kind(slot[].kind)
+    if selects and _rfe_mode(slot[].words) == RFE_MODE_SEQUENTIAL and (call[].flags & MEMBER_X_UNTESTED) != 0:
+        _rfe_x_finite(slot, call, True)  # (it checks X itself, by its estimator's tag; RFE, RFECV and SelectFromModel do not)
+        return
+    var based = _unit_kind(slot[].kind) or selects
+    var boosts = _ada_kind(slot[].kind)
     # Wave 4i: X only under MEMBER_X_UNTESTED, y only under MEMBER_Y_UNTESTED (a regressor whose X the
     # caller holds proved sends the y flag alone), so each block is scanned at most once per fit.
     if (call[].flags & MEMBER_X_UNTESTED) != 0 and call[].x.dense_host(MEMBER_F32):
-        var asks = False
+        var asks = selects and readers > 0  # (a selector's rounds are told nothing of X: its estimator tests none there)
         for u in range(readers):  # driver-loop: over the nested members (a few compares each)
             var rule = _nested_rule(slot, based, u)
             asks = asks or (rule & (_TESTS_ALONE | _TAKES_MISSING)) != _TESTS_ALONE
         if asks and not member_rows_finite(call[].x):
+            if boosts:
+                # scikit-learn's AdaBoost checks X itself (ensemble/_weight_boosting.py `fit`), whatever its estimator takes
+                raise Error(member_value_error_finite(_name(slot[].kind), "X"))
             for u in range(readers):  # driver-loop: over the nested members (once, for such an X)
-                if (_nested_rule(slot, based, u) & (_TESTS_TOLD | _TAKES_MISSING)) == 0 and not (
+                var kept = _TAKES_MISSING
+                if not selects or slot[].base_plans[u].family == MEMBER_FAMILY_ENSEMBLE:
+                    kept |= _TESTS_TOLD
+                if (_nested_rule(slot, based, u) & kept) == 0 and not (
                         _union_kind(slot[].kind) and _entry_finite(slot, call, u)):
                     raise Error(String(META_NONFINITE) + String(u) + " X")
             slot[].x_unproven = True
     var first = -1
-    var steps = len(slot[].masks) if _pipe_kind(slot[].kind) else readers
+    var steps = len(slot[].masks) if _pipe_kind(slot[].kind) else (0 if selects else readers)  # (a selector's y: `_rfe_y_finite`)
     for u in range(steps):  # driver-loop: over the nested members (a few compares each)
         if (_nested_rule(slot, based, u) & (_READS_Y | _TESTS_ALONE)) == _READS_Y:
             first = u
@@ -14992,16 +15057,12 @@ def _predict_ovr(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         _codes_dst(call, n, name)
         if k == 2 and slot[].flag:
             # a regressor's prediction is the score, "yes" over 0.5 (multiclass.py `_threshold_for_binary_predict`)
-            var kept = List[List[Float32]]()
-            var number = _member_of(slot, 0, slot[].states[0], MEMBER_OP_PREDICT, 1.0)
-            var words = member_f32_block(number, rows, kept)
             var wide = List[Float64](length=max(n, 1), fill=0.0)
-            member_convert(words, MEMBER_F32, 1, Int(wide.unsafe_ptr()), MEMBER_F64, n, 1, False)
+            member_f64_column(_member_of(slot, 0, slot[].states[0], MEMBER_OP_PREDICT, 1.0), rows, Int(wide.unsafe_ptr()))
             var half: List[Float64] = [0.5]
             _ = xt_threshold_codes(glue, Int(wide.unsafe_ptr()), 1, 0, Int(half.unsafe_ptr()), 1, call[].dst.data, n, 0, 1,
                                    True)
-            _ = len(kept)  # read through their addresses by the convert and the glue
-            _ = len(wide)
+            _ = len(wide)  # read through their addresses by the glue
             _ = len(half)
             return
         if k == 2 and slot[].proba_cols[0] > 2:
@@ -15059,6 +15120,21 @@ def _predict_ovr(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     for u in range(k):  # driver-loop: over the units
         members.append(_member_of(slot, u, slot[].states[u], op, 1.0))
         at.append(0 if decision or slot[].flag else 1)  # (a regressor's one column of predictions)
+    var wide = False
+    for u in range(k if op == MEMBER_OP_PREDICT else 0):  # small-loop(a regressor's units)
+        wide = wide or members[u].dtype == MEMBER_F64
+    if wide:
+        # regressors that answer float64: the largest of their own numbers, which float32 may round to one (scikit-learn's
+        # maxima are float64). The rows' argmax is the glue's, as the program below makes it of float32 columns
+        var scores = List[Float64](length=max(n * k, 1), fill=0.0)
+        var column = List[Float64](length=max(n, 1), fill=0.0)
+        for u in range(k):  # driver-loop: over the units (one answer each)
+            member_f64_column(members[u], rows.member_rows(u), Int(column.unsafe_ptr()))
+            member_convert_columns(Int(column.unsafe_ptr()), MEMBER_F64, Int(scores.unsafe_ptr()) + 8 * u, k, n, 1)
+        _ = xt_argmax_rows(glue, Int(scores.unsafe_ptr()), call[].dst.data, n, k)
+        _ = len(scores)  # read through their addresses by the convert and the glue
+        _ = len(column)
+        return
     if operation == MEMBER_OP_PREDICT_PROBA:
         _zero_dst(call, n * k)
     var refused = ovr_assemble_run(glue, rows, members, at, k, 2 if operation == MEMBER_OP_PREDICT else 1,
@@ -17050,7 +17126,8 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         if _refused_first(kind):
             return _refused_mask(kind[].kind)
         if _rfe_kind(kind[].kind):
-            return _rfe_mask(kind) | _reads_given(kind, kind[].base_masks) | _handed_bits(kind, call)
+            return (_rfe_mask(kind) | _reads_given(kind, kind[].base_masks) | _handed_bits(kind, call)
+                    | _proves(kind[].kind))
         if _pipe_kind(kind[].kind):
             # THE PIPELINE KIND (lane w25-pipeline): what its declared final step and its steps answer
             return (kind[].pipe_nodes.answers | _reads_given(kind, kind[].masks) | _handed_bits(kind, call)

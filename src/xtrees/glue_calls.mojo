@@ -383,12 +383,12 @@ def xt_onehot_leaves_csr(glue: EntryRef, nodes: Int, tree_base: Int, node_col: I
     return xt_glue(glue, XT_ONEHOT_LEAVES_CSR, addrs, ints, floats)
 
 
-def xt_ovo_vote(glue: EntryRef, codes: Int, confs: Int, dst: Int, n: Int, k: Int) raises -> Int:
+def xt_ovo_vote(glue: EntryRef, codes: Int, confs: Int, dst: Int, n: Int, k: Int, wide: Bool = False) raises -> Int:
     """XT_OVO_VOTE (audit w550-a7a): OneVsOneClassifier's `_ovr_decision_function` (codes int32 and confidences
-    float32, pairs x n pair-major; dst float64 n x k)."""
+    float32, or float64 when `wide`, pairs x n pair-major; dst float64 n x k)."""
     var addrs: Array[Int, 3] = [codes, confs, dst]
-    var ints: Array[Int, 2] = [n, k]
-    var floats: Array[Float64, 2] = [Float64(n), Float64(k)]
+    var ints: Array[Int, 3] = [n, k, 1 if wide else 0]
+    var floats: Array[Float64, 3] = [Float64(n), Float64(k), 1.0 if wide else 0.0]
     return xt_glue(glue, XT_OVO_VOTE, addrs, ints, floats)
 
 

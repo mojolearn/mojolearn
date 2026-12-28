@@ -821,13 +821,19 @@ def uniform_run(c: XtCall) raises -> Int:
 
 
 def ovo_vote_run(c: XtCall) raises -> Int:
-    """XT_OVO_VOTE (audit w550-a7a): codes int32 and confidences float32 (pairs x n, pair-major), res float64 n x k;
-    params = [n, k]. OneVsOneClassifier's vote, one body per row (xtrees/ops_device_elem.mojo `ovo_vote_row`)."""
+    """XT_OVO_VOTE (audit w550-a7a): codes int32 and confidences (pairs x n, pair-major), res float64 n x k;
+    params = [n, k, wide]: the confidences are float32, or float64 when `wide` is not 0. OneVsOneClassifier's vote, one
+    body per row (xtrees/ops_device_elem.mojo `ovo_vote_row`)."""
     _addrs(c, 3, "x_trees_ovo_vote")
-    _need(c, 2, "x_trees_ovo_vote")
+    _need(c, 3, "x_trees_ovo_vote")
     var n = _count(_i(c, 0), "x_trees_ovo_vote")
     var k = _count(_i(c, 1), "x_trees_ovo_vote")
-    if n > 0 and k > 0:
+    if n > 0 and k > 0 and _i(c, 2) != 0:
+        comptime if XTREES_DEVICE_OPS:
+            elem_dev.ovo_vote_device(i32_ptr(_a(c, 0)), f64_ptr(_a(c, 1)), n, k, f64_ptr(_a(c, 2)))
+        else:
+            elem_dev.ovo_vote_host(i32_ptr(_a(c, 0)), f64_ptr(_a(c, 1)), n, k, f64_ptr(_a(c, 2)))
+    elif n > 0 and k > 0:
         comptime if XTREES_DEVICE_OPS:
             elem_dev.ovo_vote_device(i32_ptr(_a(c, 0)), f32_ptr(_a(c, 1)), n, k, f64_ptr(_a(c, 2)))
         else:

@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -14101,7 +14101,7 @@
+                 raise Error(member_value_error_finite(_name(slot[].kind), "X"))
+             for u in range(readers):  # driver-loop: over the nested members (once, for such an X)
+                 var kept = _TAKES_MISSING
+-                if not selects or slot[].base_plans[u].family == MEMBER_FAMILY_ENSEMBLE:
++                if not selects:  # SABOTAGE w1034-selector-missing-untaken: a selector's Pipeline is given no X that holds a NaN
+                     kept |= _TESTS_TOLD
+                 if (_nested_rule(slot, based, u) & kept) == 0 and not (
+                         _union_kind(slot[].kind) and _entry_finite(slot, call, u)):

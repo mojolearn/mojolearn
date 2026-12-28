@@ -9,6 +9,8 @@ ensemble/meta_pipeline_run.mojo `_prove_step` (a step of a fit whose X was not f
 from cluster.xneighbors_kinds import XNEIGHBORS_KIND_IMPUTER
 from core.admitted_refusals import META_NONFINITE, meta_nonfinite_member
 from core.host_finite_scan import host_all_finite_f32
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_abi import MemberMatrix, MemberPlan
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SCALER, MEMBER_FAMILY_SELECT,
@@ -26,6 +28,29 @@ def member_rows_finite(view: MemberMatrix) -> Bool:
     """Whether every word of a dense host float32 view is finite: one scan over the host's cores
     (core/host_finite_scan.mojo)."""
     return host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=view.data), view.rows * view.cols)
+
+
+def member_rows_infinite(view: MemberMatrix) -> Bool:
+    """Whether a dense host float32 view holds an infinity, for a check that takes a NaN and no infinity: one pass over the
+    host's cores, of an X already found not finite."""
+    var n = view.rows * view.cols
+    var words = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=view.data)
+    var tasks = max(host_predict_task_count_work(n, n), 1)
+    var chunk = host_predict_chunk(n, tasks)
+    var held = List[UInt8](length=tasks, fill=UInt8(0))
+
+    def _look(task: Int) {mut held, imm words, imm n, imm chunk}:
+        for i in range(task * chunk, min((task + 1) * chunk, n)):  # native input marshaling: this task's words
+            var value = words[unsafe_offset=i]
+            if value - value != 0.0 and value == value:
+                held[task] = UInt8(1)
+                return
+
+    host_parallelize(_look, tasks)
+    for t in range(tasks):  # small-loop(the tasks)
+        if held[t] != UInt8(0):
+            return True
+    return False
 
 
 def member_nonfinite_named(text: String, u: Int) raises:
