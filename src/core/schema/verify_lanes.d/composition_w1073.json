@@ -48,6 +48,18 @@
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 1], "data": [0.0, 1.0, 0.0, 1.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [6], "data": [1.0, 3.0, 5.0, 7.0, 5.0, 7.0]}]},
              {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}]}]},
 
+  {"lane": "identity.w1073.stacked-without-the-method", "profile": "identity",
+   "note": "StackingClassifier([('svm', LinearSVC())], final_estimator=LogisticRegression(), stack_method='predict_proba').fit is refused in scikit-learn's words; after set_params(stack_method='predict') the same fit is served, then predict of 0 and 1. Fault arm w1073-lacking-method-taken (host code of both columns): the member is taken for one that has the method and refused in other words, REFUSED.",
+   "expect": {"values": [0, 1], "atol": 0},
+   "expect_source": "scikit-learn 1.9.1 ensemble/_stacking.py `_method_name`: LinearSVC has no predict_proba, so ValueError(\"Underlying estimator svm does not implement the method predict_proba.\"). By hand, with predict: every fold holds both groups, which the line through them parts, so the stacked column is the class itself and the final classifier answers it",
+   "estimator": "StackingClassifier",
+   "make": [{"estimator": "LinearSVC", "construct": {}}, {"estimator": "LogisticRegression", "construct": {}}],
+   "refs": {"estimators": {"names": ["svm"], "makes": [0]}, "final_estimator": 1}, "construct": {"cv": 2, "stack_method": "predict_proba"}, "fit": false,
+   "calls": [{"method": "fit", "refusal": "Underlying estimator svm does not implement the method predict_proba.", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}]},
+             {"method": "set_params", "keywords": {"stack_method": "predict"}},
+             {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}]}]},
+
   {"lane": "identity.w1073.trials-of-a-search", "profile": "identity",
    "note": "RANSACRegressor(estimator=RFECV(LinearRegression(), cv=2), min_samples=4, residual_threshold=1, random_state=0) fitted on (1, 0), (2, 0), (3, 0), (4, 0) with y = 12, 14, 16, 18, then predict of (5, 0). Fault arm w1073-trial-search-refused (host code of both columns): the selector is refused as an estimator that each fit admits again, REFUSED.",
    "expect": {"values": [20.0], "atol": 1e-3},

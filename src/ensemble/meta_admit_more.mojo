@@ -32,7 +32,7 @@ encode of y, one compare per class); nothing per call or row.
 """
 from std.memory import bitcast
 from core.member_abi import (
-    MemberPlan, MemberMatrix, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION,
+    MemberPlan, MemberMatrix, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA,
     MEMBER_CAN_CLASSIFIER, MEMBER_I64, MEMBER_OP_PREDICT,
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
@@ -83,7 +83,7 @@ from model_selection.msel_scorer_spec import msel_named_scorer, msel_scorer_spec
 from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE
 # audit w550-a7a: a float cv of TunedThresholdClassifierCV as the library's StratifiedShuffleSplit spec
 from core.msel_split_words import (
-    MSEL_SPEC_STRATIFIED_SHUFFLE, MSEL_SIZE_REAL, MselSizeWord, MselSeed, msel_size_none,
+    MSEL_SPEC_LISTED, MSEL_SPEC_STRATIFIED_SHUFFLE, MSEL_SIZE_REAL, MselSizeWord, MselSeed, msel_size_none,
 )
 from model_selection.msel_route_entries import meta_route_entries
 
@@ -165,8 +165,9 @@ def _cv_words(owner: String, cv: SchemaValue, what: String, mut folds: Int, mut 
     (_CV_NONE), an int >= 2 (its folds: scikit-learn's check_cv makes a StratifiedKFold for a classifier, a KFold
     otherwise) or one of this library's splitters (its spec) (_CV_FOLDS), or 'prefit' (_CV_PREFIT: what each kind does
     with it is its fit's, as scikit-learn's). Anything else is refused in scikit-learn's parameter words `what` (audit
-    w550-a7a: an int below 2 included, which scikit-learn's Interval(Integral, 2, None) refuses before any split); an
-    iterable of splits is refused in words naming the splitter to pass."""
+    w550-a7a: an int below 2 included, which scikit-learn's Interval(Integral, 2, None) refuses before any split). A list
+    of (train, test) index pairs is a splitter by the time it is read here (the C interface makes it one); an array of
+    them, splits x 2 x rows, is read as those pairs."""
     if cv.kind == SCHEMA_VALUE_NONE:
         folds = 5
         return _CV_NONE
@@ -183,9 +184,22 @@ def _cv_words(owner: String, cv: SchemaValue, what: String, mut folds: Int, mut 
         folds = 0
         return _CV_PREFIT
     if cv.kind == SCHEMA_VALUE_NUMBERS or cv.kind == SCHEMA_VALUE_ARRAY:
-        raise Error("NotImplementedError: mojolearn: " + owner + " takes cv as None, an int or one of this library's "
-                    + "splitters (model_selection: KFold, StratifiedKFold, PredefinedSplit, ...); an iterable of "
-                    + "splits is not served")
+        if len(cv.shape) != 3 or cv.shape[1] != 2 or len(cv.numbers) != 2 * cv.shape[0] * cv.shape[2]:
+            raise Error("TypeError: mojolearn: " + owner + " takes cv as None, an int, a splitter or an iterable of "
+                        + "(train, test) index pairs; these numbers are no pairs")
+        spec = MselSplitSpec()
+        spec.kind = MSEL_SPEC_LISTED
+        var side = cv.shape[2]
+        for s in range(2 * cv.shape[0]):  # small-loop(the splits' two sides, once per construction)
+            var rows = List[Int64](capacity=side)
+            for i in range(side):  # native input marshaling: one side's row numbers
+                rows.append(Int64(Int(cv.numbers[s * side + i])))
+            if s % 2 == 0:
+                spec.listed_train.append(rows^)
+            else:
+                spec.listed_test.append(rows^)
+        folds = 0
+        return _CV_FOLDS
     raise Error(_param_words(owner, "cv", what, cv))
 
 
@@ -383,9 +397,6 @@ def _response_words(e: SchemaEstimator, given: SchemaGiven, nested: MetaNested) 
         raise Error(_param_words(e.name, "response_method", "a str among {'auto', 'decision_function', "
                                  + "'predict_proba'}", asked))
     var chosen = _response(e.name, nested, names)
-    var need = MEMBER_CAN_PREDICT_PROBA if chosen == "predict_proba" else MEMBER_CAN_DECISION
-    if not nested.has(need):
-        raise Error(_unserved(e, nested, "its native member has no " + chosen))
     return Float64(MORE_RESPONSE_PROBA if chosen == "predict_proba" else MORE_RESPONSE_DECISION)
 
 

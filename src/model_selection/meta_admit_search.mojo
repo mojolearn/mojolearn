@@ -2223,6 +2223,8 @@ def _member_refusal(ne: SchemaEstimator, mask: Int, needs: Int, classifier: Bool
         op = -1
     if op >= 0 and not _has_op(ne, op):
         return "AttributeError: '" + ne.name + "' object has no attribute '" + asked + "'"
+    if op >= 0:  # (its class has it and its settings turn it off, as SVC(probability=False)'s predict_proba)
+        return "AttributeError: " + ne.name + " has none of the following attributes: " + asked + "."
     return ("NotImplementedError: " + ne.name + "'s native member does not answer " + asked + ", so a Mojolearn"
         + " search cannot fit and score it natively. Choose a scorer or method it answers, or fit " + ne.name
         + " on its own.")
