@@ -13,7 +13,7 @@ HELD EQUAL to the table and to the stage ranges at compile time by each runner (
 `check_stage_kinds`): a code or a range that moves stops the build there, in words. A leaf: no imports, no state."""
 
 #: the first op word of the kind: x_prep/stats_tests.mojo SE_BASE (the words behind the maximum-likelihood fits'):
-#: SM_BASE 530 + SM_N 38 + SK_N (41 + ST_DIST_COUNT 130: the 116 laws of lane w803, 11 of lane w808's, 3 further discrete) +
+#: SM_BASE 530 + SM_N 38 + SK_TESTS_WORDS 41 + LAW_CODES (130: the 116 laws of lane w803, 11 of lane w808's, 3 further discrete) +
 #: SF_N (15 + SFM_COUNT 9). 763 since lane w833 moved the statistics' ranges up by 100 words
 comptime SE_FIRST_WORD = 763
 

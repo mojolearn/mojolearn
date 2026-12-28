@@ -17,7 +17,8 @@ search's turns by its limit): a high one splits a stage a little too early, a lo
 from std.atomic import Atomic, Ordering
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from core.host_stage_ranges import HOST_STAGE_KS_TAIL, HOST_STAGE_WORDS, HostStageCall
+from core.host_stage_ranges import HOST_STAGE_WORDS, HostStageCall
+from core.prep_stage_words import TAIL_WORD_LAST
 from x_prep.common import FP, IP
 
 #: THE WEIGHTS, in the unit above. One element op of a column (index arithmetic, two to four loads, a compare or two, one store);
@@ -104,7 +105,7 @@ def host_stage_run[Units: HostStageUnits](items: Int, total: Int, f: FP, q: IP):
 
 def host_stage_table_at(table: Int, words: Int) raises -> MutPointer[Int64, MutUntrackedOrigin]:
     """The runner's `words` Int64 words at `table`, one an op word (core/split_host_stages.mojo)."""
-    comptime assert HOST_STAGE_KS_TAIL < HOST_STAGE_WORDS, (
+    comptime assert TAIL_WORD_LAST < HOST_STAGE_WORDS, (
         "x_prep: the stage table passed HOST_STAGE_WORDS of core/host_stage_ranges.mojo: raise it, and the slot's version with it"
         " (core/split_host_stages.mojo)")
     if words != HOST_STAGE_WORDS:

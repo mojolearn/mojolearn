@@ -24,6 +24,23 @@ comptime SK_REC = 4
 #: float64 words of one Anderson fit record (the search step's record: x_prep/stats_search_step.mojo)
 comptime SK_AD_REC = SEARCH_REC
 
+#: THE FORMULAS OF A LAW'S ONE-SAMPLE ROW, word 6 of its stage (x_prep/stats_rows.mojo; the words of x_prep/stats_ktests.mojo's
+#: tests and of the entries that stage a row): the CDF distances of ks_1samp, and the log densities' sum of nnlf and of a fit's search
+comptime SK_DIST_KS = 0
+comptime SK_DIST_NLL = 1
+#: (lane w765b) the squared distances of the middle ranks from the CDF, cramervonmises'
+comptime SK_DIST_CVM = 2
+#: (lane w803) the probability plots': the quantiles at given probabilities, and at the candidates of a shape the sums their
+#: correlation with a sorted sample is made of
+comptime SK_DIST_PPF = 3
+comptime SK_DIST_PPCC = 4
+#: (lane w810) the sums of the logarithms of the spacings, stats.fit's method 'mse'
+comptime SK_DIST_SPACING = 5
+#: the formulas of a continuous law's block: the six words above, 0 .. 5 (`sk_dist_form_unit`; x_prep/launch_laws.mojo `_launch_form`)
+comptime SK_DIST_FORMS = 6
+#: float64 words of one CDF-distance record: D+, its value, D-, its value
+comptime SK_KS_REC = 4
+
 
 @always_inline
 def _sorted_x(f: FP, at: Int) -> D64:

@@ -52,9 +52,8 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
-from x_prep.common import FP, IP, STAGE_INTS, canonical_nan
+from x_prep.common import FP, IP, STAGE_INTS, canonical_nan, pos_inf, F32_MAX
 from x_prep.prims import add, sub, mul, div, sqrtf
-from x_prep.stats import f_sf, pos_inf, F32_MAX
 
 #: FAST on Apple only. SELECT_FREG is the FAST + Apple default since the M3 A/B
 #: (select-r-regression taxi 100.5 -> 10.1 ms, -90%, n_selected same);
@@ -66,7 +65,9 @@ from x_prep.stats import f_sf, pos_inf, F32_MAX
 # The switches (`SELECT_FAST_APPLE`, `SELECT_FREG`, `SELECT_FCLS`) and the op codes `OP_F_CLASSIF` /
 # `OP_F_REGRESSION` are in x_prep/select_fast_switch.mojo, which every build reads; this module is read only
 # inside the branches they select.
-from x_prep.select_fast_switch import SELECT_FAST_APPLE, SELECT_FREG, SELECT_FCLS, OP_F_CLASSIF, OP_F_REGRESSION
+from x_prep.select_fast_switch import (
+    SELECT_FAST_APPLE, SELECT_FREG, SELECT_FCLS, OP_F_CLASSIF, OP_F_REGRESSION, SCORE_TAIL_ASKED,
+)
 # TOMBSTONE: MOJOLEARN_SELECT_FREG_OFF (old path, EXP:368 KEEP; promoted on Apple (M3) only; NVIDIA/AMD A/B owed) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_SELECT_FREG_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_SELECT_FCLS_OFF (old path, EXP:367 KEEP; promoted on Apple (M3) only; NVIDIA/AMD A/B owed) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
@@ -308,7 +309,7 @@ def sel_freg_score_kernel(f: FP, wu: RUP, P2: Int32, nb: Int32, d: Int32, n: Int
                 pv = Float32(0)
             else:
                 score = mul(div(r2, sub(Float32(1), r2)), dof)
-                pv = f_sf(Float32(1), dof, score)
+                pv = SCORE_TAIL_ASKED  # (the stage behind these tiles: x_prep/score_tail.mojo `freg_tail_unit`)
         f[Int(SC) + c] = score
         f[Int(PV) + c] = pv
         if Int(CO) >= 0:
@@ -487,7 +488,7 @@ def sel_fcls_score_kernel(f: FP, wu: RUP, P: Int32, nb: Int32, d: Int32, n: Int3
             pass
         elif ssw > Float32(0):
             score = div(div(ssb, dfb), div(ssw, dfw))
-            pv = f_sf(dfb, dfw, score)
+            pv = SCORE_TAIL_ASKED  # (the stage behind these tiles: x_prep/score_tail.mojo `fcls_tail_unit`)
         elif ssb > Float32(0):
             score = pos_inf()
             pv = Float32(0)

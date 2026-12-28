@@ -1,6 +1,6 @@
-diff --git a/core/special_tails_eval.mojo b/core/special_tails_eval.mojo
---- a/core/special_tails_eval.mojo
-+++ b/core/special_tails_eval.mojo
+diff --git a/core/tails_plan.mojo b/core/tails_plan.mojo
+--- a/core/tails_plan.mojo
++++ b/core/tails_plan.mojo
 @@ -495,7 +495,7 @@
          for back in range(rank):  # small-loop(the result's axes, at most eight, last first)
              var d = rank - 1 - back

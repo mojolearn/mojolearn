@@ -16,6 +16,9 @@ comptime SELECT_FAST_APPLE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS
 comptime SELECT_FREG = SELECT_FAST_APPLE
 comptime SELECT_FCLS = SELECT_FAST_APPLE
 
+#: what a tile leaves in a column's p-value for the stage behind it to form (x_prep/score_tail.mojo; no p-value is negative)
+comptime SCORE_TAIL_ASKED = Float32(-1)
+
 #: the ops (bindings/mojolearn/_expansion_prep.py `_OPS`)
 comptime OP_F_CLASSIF = 63
 comptime OP_F_REGRESSION = 64

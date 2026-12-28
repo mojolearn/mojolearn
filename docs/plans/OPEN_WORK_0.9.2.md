@@ -1001,7 +1001,10 @@ and its audit w951a; the experiments are runs the orchestrator makes after the c
   verify tests only (lane w955: the unit map's `opt_in`, `tools/ops/opt_in_units.py`: the tests that ask for
   operand_format='fp8' are in operandsnn's table, and its seam is no reach of nnmodels). An edit of
   a phase 1 file re-records operands' own tests, the sessions that call its functions alone among them (the map's
-  `session_tests`), and no other session test. `fast` runs the same computation. Tests: the native
+  `session_tests`), and no other session test. The language models given packed tensors (a `load_parameters` given a
+  tensor as codes and scales) are the tests of unit lmunpack, which holds the block-scaled unpacking of a model's load (its
+  `opt_in`, lane w969 and its audit): an edit of the block-scaled formats records them again and no other language-model
+  test, and an edit of the language model none of the formats' functions. `fast` runs the same computation. Tests: the native
   check `checks/native_tests/fp8_mlp_check.mojo` (the layer contract and every gradient against
   decode(pack(.)) and the float32 profile's product; a three-epoch fit by hand in both forms; a device executor
   against the host executor), `core/schema/verify_lanes.d/mlp_w951.json` (one answer by hand, two
@@ -1287,8 +1290,8 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   still split: the member fits (`core/member_set_run.mojo`, a fit's cost is not known where it is split), the grouped and
   unnamed stages of the preparation programs (`x_prep/host/stages.mojo` `_unit_work` / `_block_work` give 0 for them),
   `survival/cox.mojo`, `combat/combat.mojo` and the others of `w944a/unpriced.txt` (an over-count).
-- (OWNERS: lane w962 the 36 under `x_prep/host/`; lane w969, after w961, the others) The sites of `w944a/unpriced.txt` that the
-  two lanes' files leave out: 75 of `x_prep/`: 39 in
+- DONE (lanes w962 and w969; written, not compiled, not run) The sites of `w944a/unpriced.txt` that the
+  two lanes' files left out: 75 of `x_prep/`: 39 in
   `prep_member.mojo` (13), `encode_texts.mojo` (5), `iterimp_run.mojo`, `column_subset.mojo` (4 each), `utils_fn_entry.mojo`,
   `scrublet_run.mojo`, `dummy_host.mojo` (3 each), `select_member.mojo`, `prep_x_record.mojo`, `prep_fn_entry.mojo`,
   `code_counts.mojo` (1 each), and 36 under `x_prep/host/` other than `stages.mojo` (files of lane w962, not in its items:
@@ -1314,8 +1317,10 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
 - (NO LANE: the orchestrator reads it in the next round; r50 stopped at one library and timed none) The first calls of `TunedThresholdClassifierCV`, `GridSearchCV.score_scoring` and
   `make_scorer` (323, 332 and 267 ms in r49, twins of the same work about 2 ms). Contention at the start of the serial
   pass is inferred, not measured.
-- (OWNER: the orchestrator, at lane w961's merge, whose size runs may still use it) `src/x_prep/diag_w953.mojo`, the diagnostic functions of the kernel-size
-  wave, is to be deleted: its own first lines say so, nothing imports it and no unit holds it.
+- DONE: `src/x_prep/diag_w953.mojo`, the diagnostic functions of the kernel-size wave, is deleted.
+- DONE (lane w969 and its audit; written, not compiled, not run): a composition's nested fits are priced by
+  `core/member_fit_work.mojo` from six words its admission writes (`ensemble/meta_admit.mojo` `_nested_price`). The kinds that
+  clone their estimator a class or an output are priced as one clone: how many there are is known at the fit, not there.
 - To compile and run (lane w965, written 2026-12-27): `import_model` from bytes, which reads a packaged model once for
   its digest and its import; a search over a frozen classifier inside another search or an RFE, which serves a `y` with a
   class that classifier never saw as the search alone does; the byte language model's FP8 and FP4 loading (section E1b).
@@ -1351,6 +1356,9 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   quantiles by the beta law's inverse 807,941, 807,679, 803,655 and 803,378.
   Audit w961a adds unit `launchlogs`, a law's tail logarithm without the density and the interval: below the same law's
   `launchcensored` kernel, so its largest, nct's and levy_stable's, are some 830,000 to 940,000 (a bound, not a measurement).
+  Lane w969 cut the launch units by group of laws (`src/core/law_*.mojo`): `launchcensored` holds the first 49 laws,
+  `launchcensoredmaps` (was `launchlogs`) the maps, `launchcensoredlast` the last 25, each with both censored blocks; the kernels
+  are the same ones, in other libraries, and their sizes are to be read in the next Metal build.
 - DONE (lane w953 rounds 4 and 5: 476f21bfcd, 286922ef88, d8bc4b5ce3, 5ee07a48b6, merged at 70ea5f2c77): the integral laws'
   kernels are inside the Metal size budget. Unit `launchlawslast` built whole on 2026-12-27: 77 Metal libraries, the largest of
   the 67 kernels linked in that build 854,967 (`~/mojolearn-evidence/w953/runs/r8/`).

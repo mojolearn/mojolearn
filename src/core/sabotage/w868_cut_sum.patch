@@ -1,6 +1,6 @@
-diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
---- a/core/contin_laws.mojo
-+++ b/core/contin_laws.mojo
+diff --git a/core/law_maps_more.mojo b/core/law_maps_more.mojo
+--- a/core/law_maps_more.mojo
++++ b/core/law_maps_more.mojo
 @@ -652,5 +652,5 @@
          return dneg(sd_log1p(dmul(dsub(D64_ONE, q), span)))
 -    if dlt(whole, D64_ONE):

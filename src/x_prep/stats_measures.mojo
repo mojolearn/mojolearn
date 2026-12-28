@@ -63,11 +63,11 @@ word (float32 `canonical_nan`, float64 `dcanon`). Integer words are read with `l
 two words (low, high), so the entry copies a region into a float64 field byte for byte.
 """
 from std.memory import bitcast
-from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canonical_nan
+from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canonical_nan, pos_inf
 from x_prep.prims import add, acc_add, sub, mul, div, sqrtf, logf, expf, F32_EPS, _affine_body
 from x_prep.blocked import XB
 from x_prep.stats_search_step import word_get_d, word_put_d
-from x_prep.stats import anova_between, anova_f, pearson_take, pearson_r, chi2_cell, pos_inf
+from x_prep.stats import anova_between, anova_f, pearson_take, pearson_r, chi2_cell
 from x_prep.sc_prep import _rank_before, _rank_order
 from x_linear.spearman import sp_term, sp_split_add, sp_carry
 from checks.numerics import ftz

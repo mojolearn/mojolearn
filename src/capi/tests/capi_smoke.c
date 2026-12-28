@@ -2317,7 +2317,7 @@ int main(int argc, char **argv) {
         double none[1] = {0.0};
         /* ABI 9: ENSEMBLE is routed (made by name with its nested estimators' handles); SEARCH is still unrouted. A
            raw META from one word names no plan store entry: refused by the member in its words
-           (core/ensemble_member.mojo `_new`: "member ABI: a meta member takes six parameters ...") */
+           (core/ensemble_member.mojo `_new`: "member ABI: a meta member takes 12 parameters ...") */
         REFUSED(mojolearn_member_new(MOJOLEARN_FAMILY_SEARCH, none, 1, MOJOLEARN_DEVICE_DEFAULT, &state), "an unrouted family");
         REFUSED(mojolearn_member_new(MOJOLEARN_FAMILY_ENSEMBLE, none, 1, MOJOLEARN_DEVICE_DEFAULT, &state),
                 "a META from raw words");

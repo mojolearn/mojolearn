@@ -1,5 +1,5 @@
---- a/core/special_tails_eval.mojo
-+++ b/core/special_tails_eval.mojo
+--- a/core/law_table.mojo
++++ b/core/law_table.mojo
 @@ -420,5 +420,5 @@
          return dadd(loc, dmul(scale, v))
      else:

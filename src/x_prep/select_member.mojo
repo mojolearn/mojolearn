@@ -541,7 +541,8 @@ def _fold_y(call: _Call, n: Int) raises -> List[Int32]:
     `_fit_views`): n words, once per fit; X itself is taken on the device."""
     var base = call[].y.rows
     var out = List[Int32](length=max(n, 1), fill=Int32(0))
-    var tasks = host_predict_task_count_work(n, n)
+    # a row: its index read and tested twice, the word there copied into the row's own place
+    var tasks = host_predict_task_count_work(n, 4 * n)
     var chunk = host_predict_chunk(n, tasks)
     var bad = List[Int](length=tasks, fill=0)
     var flags = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))

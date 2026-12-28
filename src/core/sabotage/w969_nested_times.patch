@@ -1,0 +1,9 @@
+diff --git a/core/member_fit_work.mojo b/core/member_fit_work.mojo
+--- a/core/member_fit_work.mojo
++++ b/core/member_fit_work.mojo
+@@ -349,4 +349,4 @@
+             var one = member_fit_work(family, params, 1 << (_ROWS_HIGH if k % 2 == 1 else _ROWS_LOW),
+                                       1 << (_COLS_HIGH if k >= 2 else _COLS_LOW))
+-            self.fits[k] += Float64(member_work_times(one, times))
++            self.fits[k] += Float64(one)  # SABOTAGE w969-nested-times: a nested member is priced as fitted once, however often the composition fits it
+         for k in range(2):  # small-loop(the two widths)

@@ -1,6 +1,6 @@
-diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
---- a/core/contin_laws.mojo
-+++ b/core/contin_laws.mojo
+diff --git a/core/law_maps_more.mojo b/core/law_maps_more.mojo
+--- a/core/law_maps_more.mojo
++++ b/core/law_maps_more.mojo
 @@ -1164,5 +1164,5 @@ def _breit_tail[UPPER: Bool](x: D64, rho: D64) -> D64:
      if dle(x, dmul(D64_HALF, pole)):
          # the law's constant times the mean of the rule first, the density's size, then x: no partial product below the tail

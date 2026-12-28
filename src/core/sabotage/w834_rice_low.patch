@@ -1,6 +1,6 @@
-diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
---- a/core/contin_laws.mojo
-+++ b/core/contin_laws.mojo
+diff --git a/core/law_maps_more.mojo b/core/law_maps_more.mojo
+--- a/core/law_maps_more.mojo
++++ b/core/law_maps_more.mojo
 @@ -1386,4 +1386,4 @@
  def _rice_low_log(x: D64, b: D64) -> D64:
      """log of rice's lower tail at an x below 1e-150, where it is x^2 / 2 e^(-b^2 / 2) to rounding: ncx2's at x^2, from x itself."""

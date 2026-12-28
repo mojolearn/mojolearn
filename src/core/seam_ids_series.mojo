@@ -49,8 +49,8 @@ comptime SEAM_HOST_STAGES = 765
 
 # ---- x_prep/seam_launch.mojo (lane w956, 2026-12-27): the prep programs' stage kernels of a range of op words on a GPU column
 # (x_prep/launch_base.mojo `base_device_launch` and its siblings'), asked by x_prep/device.mojo and x_prep/seam_ks_tail.mojo once
-# per range per process; answered by the units launchbase .. launchcensored, launchfunctions and launchlogs (core/device_launch_ranges.mojo) on
-# a GPU column; a CPU column's hold nothing and are never asked.
+# per range per process; answered by the units launchbase .. launchcensored, launchfunctions, launchcensoredmaps and
+# launchcensoredlast (core/device_launch_ranges.mojo) on a GPU column; a CPU column's hold nothing and are never asked.
 #: addresses [the caller's Int64 words, one an op word from 0: the unit stores the code address of each launch it holds]; ints
 #: after the id [the number of those words]; no answer word.
 comptime SEAM_DEVICE_LAUNCHES = 766

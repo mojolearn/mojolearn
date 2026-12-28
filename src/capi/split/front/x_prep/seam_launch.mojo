@@ -4,7 +4,7 @@
 "x_prep/seam_launch.mojo", for the front and every unit): the same names. A stage's generic launch is one read of its op word's
 kept address (core/split_device_launches.mojo) and one call of it, in place of the single form's nine compares and a call; the
 table is looked up once a program. The first program that names a word of a range asks the stack unit that compiles the
-range's kernels (capi/split/unit_launchbase.mojo .. unit_launchlogs.mojo answer SEAM_DEVICE_LAUNCHES by storing the address
+range's kernels (capi/split/unit_launchbase.mojo .. unit_launchcensoredlast.mojo answer SEAM_DEVICE_LAUNCHES by storing the address
 of every launch they hold), once per range per process. Imports no x_prep module and no kernel: the unit that runs the programs
 (prep) compiles none of the stage kernels, and an edit of one does not rebuild it.
 
@@ -16,7 +16,8 @@ from max.gpu.host import DeviceContext
 from core.device_launch_ranges import (
     DEVICE_LAUNCH_CUT_CENSORED, DEVICE_LAUNCH_CUT_FITS, DEVICE_LAUNCH_CUT_FUNCTIONS, DEVICE_LAUNCH_CUT_FUNCTIONS_END,
     DEVICE_LAUNCH_CUT_LAWS, DEVICE_LAUNCH_CUT_LAWS_LAST, DEVICE_LAUNCH_CUT_LAWS_MORE, DEVICE_LAUNCH_CUT_ROWS,
-    DEVICE_LAUNCH_CUT_LOGS, DEVICE_LAUNCH_CUT_ROWS_MORE, DEVICE_LAUNCH_CUT_SUMS, DEVICE_LAUNCH_KS_TAIL, DEVICE_LAUNCH_WORDS,
+    DEVICE_LAUNCH_CUT_ROWS_MORE, DEVICE_LAUNCH_CUT_SUMS, DEVICE_LAUNCH_KS_TAIL, DEVICE_LAUNCH_LAW_LAST, DEVICE_LAUNCH_LAW_MAPS,
+    DEVICE_LAUNCH_SCORE_TAILS, DEVICE_LAUNCH_WORDS, check_device_launch_ranges, device_launch_censored_law,
 )
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -25,9 +26,9 @@ from core.seam_ids_series import SEAM_DEVICE_LAUNCHES
 from core.split_device_launches import device_launch_table
 from core.split_unit import split_unit_seam
 from core.split_unit_names import (
-    SPLIT_UNIT_LAUNCHBASE, SPLIT_UNIT_LAUNCHCENSORED, SPLIT_UNIT_LAUNCHFITS, SPLIT_UNIT_LAUNCHFUNCTIONS,
-    SPLIT_UNIT_LAUNCHLAWS, SPLIT_UNIT_LAUNCHLAWSLAST, SPLIT_UNIT_LAUNCHLAWSMORE, SPLIT_UNIT_LAUNCHROWS, SPLIT_UNIT_LAUNCHROWSMORE,
-    SPLIT_UNIT_LAUNCHLOGS, SPLIT_UNIT_LAUNCHSUMS,
+    SPLIT_UNIT_LAUNCHBASE, SPLIT_UNIT_LAUNCHCENSORED, SPLIT_UNIT_LAUNCHCENSOREDLAST, SPLIT_UNIT_LAUNCHCENSOREDMAPS,
+    SPLIT_UNIT_LAUNCHFITS, SPLIT_UNIT_LAUNCHFUNCTIONS, SPLIT_UNIT_LAUNCHLAWS, SPLIT_UNIT_LAUNCHLAWSLAST, SPLIT_UNIT_LAUNCHLAWSMORE,
+    SPLIT_UNIT_LAUNCHROWS, SPLIT_UNIT_LAUNCHROWSMORE, SPLIT_UNIT_LAUNCHSUMS,
 )
 
 comptime _WORDS = MutPointer[Int64, MutUntrackedOrigin]
@@ -56,10 +57,11 @@ def seam_launch_admit(table: _WORDS, op: Int) raises:
 
 def _ask(table: _WORDS, op: Int) raises:
     """Once per range per process (and before the refusal of a word no unit holds)."""
+    check_device_launch_ranges()
     if op >= 0 and op < DEVICE_LAUNCH_WORDS:
         var addresses: List[Int] = [Int(table)]
         var ints: List[Int] = [DEVICE_LAUNCH_WORDS]
-        if op < DEVICE_LAUNCH_CUT_ROWS:
+        if op < DEVICE_LAUNCH_CUT_ROWS or op >= DEVICE_LAUNCH_SCORE_TAILS:
             _ = split_unit_seam(SPLIT_UNIT_LAUNCHBASE, SEAM_DEVICE_LAUNCHES, addresses, ints^)
         elif op < DEVICE_LAUNCH_CUT_ROWS_MORE:
             _ = split_unit_seam(SPLIT_UNIT_LAUNCHROWS, SEAM_DEVICE_LAUNCHES, addresses, ints^)
@@ -71,10 +73,14 @@ def _ask(table: _WORDS, op: Int) raises:
             _ = split_unit_seam(SPLIT_UNIT_LAUNCHLAWSMORE, SEAM_DEVICE_LAUNCHES, addresses, ints^)
         elif op < DEVICE_LAUNCH_CUT_FITS or op == DEVICE_LAUNCH_KS_TAIL:
             _ = split_unit_seam(SPLIT_UNIT_LAUNCHLAWSLAST, SEAM_DEVICE_LAUNCHES, addresses, ints^)
-        elif op >= DEVICE_LAUNCH_CUT_LOGS:
-            _ = split_unit_seam(SPLIT_UNIT_LAUNCHLOGS, SEAM_DEVICE_LAUNCHES, addresses, ints^)
         elif op >= DEVICE_LAUNCH_CUT_CENSORED:
-            _ = split_unit_seam(SPLIT_UNIT_LAUNCHCENSORED, SEAM_DEVICE_LAUNCHES, addresses, ints^)
+            var law = device_launch_censored_law(op)
+            if law < DEVICE_LAUNCH_LAW_MAPS:
+                _ = split_unit_seam(SPLIT_UNIT_LAUNCHCENSORED, SEAM_DEVICE_LAUNCHES, addresses, ints^)
+            elif law < DEVICE_LAUNCH_LAW_LAST:
+                _ = split_unit_seam(SPLIT_UNIT_LAUNCHCENSOREDMAPS, SEAM_DEVICE_LAUNCHES, addresses, ints^)
+            else:
+                _ = split_unit_seam(SPLIT_UNIT_LAUNCHCENSOREDLAST, SEAM_DEVICE_LAUNCHES, addresses, ints^)
         elif op >= DEVICE_LAUNCH_CUT_FUNCTIONS and op < DEVICE_LAUNCH_CUT_FUNCTIONS_END:
             # (the special functions' words stand inside the next range)
             _ = split_unit_seam(SPLIT_UNIT_LAUNCHFUNCTIONS, SEAM_DEVICE_LAUNCHES, addresses, ints^)

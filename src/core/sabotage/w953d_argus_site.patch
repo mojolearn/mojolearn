@@ -1,6 +1,6 @@
-diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
---- a/core/contin_laws.mojo
-+++ b/core/contin_laws.mojo
+diff --git a/core/law_maps_first.mojo b/core/law_maps_first.mojo
+--- a/core/law_maps_first.mojo
++++ b/core/law_maps_first.mojo
 @@ -962,3 +962,3 @@
      comptime if ONE_SITE:
 -        return _argus_tail_arm(x, top, width, upper, far, mid)

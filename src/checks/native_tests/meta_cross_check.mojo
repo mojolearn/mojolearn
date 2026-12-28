@@ -43,7 +43,7 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA
 from core.member_state_ops import member_state_new_named, member_state_nested_of, member_state_free, member_state_clone
 from core.member_state_table import member_state_find, MEMBER_STATE_LIBRARY
 from core.member_host_params import member_host_class
-from core.meta_words import MetaNested, meta_admit_handle, META_VOTE_CLASSIFIER
+from core.meta_words import MetaNested, meta_admit_handle, META_PARAM_COUNT, META_VOTE_CLASSIFIER
 # (lane w47-orphans: the member state store became `_STORE` (core/member_store.mojo MemberStore); `_lookup` and
 # `_slot_address` are gone, `_held` is the lookup with the library word, `_plan_lookup` the plan store's locked lookup)
 from ensemble.ensemble_member import (
@@ -62,11 +62,12 @@ def _empty_entry() raises -> Int:
 
 
 def _nested_meta_plan(entry: Int) -> MemberPlan:
-    """A nested META plan naming plan store entry `entry` (the six NEW words; only the words are read here)."""
+    """A nested META plan naming plan store entry `entry` (the NEW words; only the words are read here)."""
     var plan = MemberPlan()
     plan.family = MEMBER_FAMILY_ENSEMBLE
     plan.kind = META_VOTE_CLASSIFIER
     plan.params = [Float64(META_VOTE_CLASSIFIER), Float64(entry), 0.0, 0.0, 0.0, 0.0]
+    plan.params.resize(META_PARAM_COUNT, 0.0)
     return plan^
 
 

@@ -26,7 +26,9 @@ answers fitted directly), with the glue entry the route row names:
 5. `meta_admit_cap` (the door's `_cap_of`) and `meta_nested_serves` (the door's `_admit_nested` test: a classifier
    leaf is no regressor member; THE TARGET-FREE rule does not take a classifier leaf for a regressor; audit
    p3-e0-audit: the class type decides before the kind's bit, so a transformer class whose kind reads class codes is
-   served by neither, and a target-free leaf serves a classifier's fit-only admission only).
+   served by neither, and a target-free leaf serves a classifier's fit-only admission only);
+6. THE NESTED PRICE: the six words behind the plan's own, by hand, of a stack over a logistic model and of a
+   FrozenEstimator (fault arm: ensemble/sabotage/w969a_price_final_folds.patch).
 
 FAIL-PROOF EDITS (each must make a case fail): return `xt_ref(...)` unconditionally in core/ensemble_member.mojo
 `_glue_of` (cases 3, 4: the table is not published); drop `meta_plan_adopt(handle, owned)` in core/meta_admit.mojo
@@ -47,8 +49,10 @@ from core.member_abi import (
     MEMBER_CAN_TRANSFORM, MEMBER_CAN_CLASSIFIER, MEMBER_IGNORES_Y,
 )
 from core.member_families import (
-    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SEARCH, MEMBER_FAMILY_SELECT, MEMBER_FAMILY_NEIGHBORS,
+    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_SEARCH, MEMBER_FAMILY_SELECT, MEMBER_FAMILY_NEIGHBORS,
 )
+from core.member_fit_work import member_fit_work
+from core.meta_words import META_FROZEN, META_PARAM_COUNT, META_STACK_CLASSIFIER
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
 from ensemble.member_route_rows_meta import meta_route
 from model_selection.msel_route_entries import meta_route_entries, meta_route_glue  # audit untangle2-meta: moved there
@@ -64,12 +68,12 @@ from glm.logistic_native_api import QnNativeDriver
 from glm.logistic_route import LogisticRoute, logistic_route_pack
 from xtrees.glue_abi import XT_OP_COUNT
 from xtrees.glue_calls import xt_ref
-from xtrees.trees_meta_vote_run import VoteMember, VoteRows, vote_soft_run, vote_codes_run
+from xtrees.trees_meta_vote_run import STACK_PROBA, VoteMember, VoteRows, vote_soft_run, vote_codes_run
 
 comptime N = 60
 comptime D = 3
 comptime K = 3
-comptime CASES = 5
+comptime CASES = 6
 
 
 def _x() -> List[Float32]:
@@ -362,6 +366,43 @@ def check_cap_and_serves() raises:
             "THE TARGET-FREE rule served a leaf for a predicting classifier meta-estimator")
 
 
+def _priced_leaf() raises -> MetaNested:
+    """A LogisticRegression of max_iter 1000, its family stated (the price reads it)."""
+    var plan = _logistic(1.0)
+    plan.family = MEMBER_FAMILY_LOGISTIC
+    return meta_nested_of_plan(plan^)
+
+
+def check_nested_price() raises:
+    """The words a META's admission writes behind its own six (lane w969; core/member_fit_work.mojo), by hand. A pass of a linear
+    model is n (4 d + 32) operations and 1,000 iterations are priced as 500 passes; an answer is n (4 d + 32)."""
+    # a stack of one base under four folds and its final estimator: 5 fits and 1
+    var nested = List[MetaNested]()
+    nested.append(_priced_leaf())
+    nested.append(_priced_leaf())
+    var kinds: List[Int] = [STACK_PROBA]
+    var plan = meta_admit_plan(META_STACK_CLASSIFIER, 0.0, 4, 0, False, nested, List[Float64](), kinds^,
+                               List[Float64](), List[List[Int32]](), List[List[Int32]]())
+    require(len(plan.params) == META_PARAM_COUNT, "the price is not behind the plan's six words")
+    # 256 x 4: 6 x 500 x 256 x 48; the same on 256 times the rows; two answers of 256 x 48, and of 256 x (4 x 256 + 32)
+    require(plan.params[6] == 36864000.0, "few rows, few columns: " + String(plan.params[6]))
+    require(plan.params[7] == 9437184000.0, "many rows, few columns: " + String(plan.params[7]))
+    require(plan.params[10] == 24576.0, "the answers over few columns: " + String(plan.params[10]))
+    require(plan.params[11] == 540672.0, "the answers over many columns: " + String(plan.params[11]))
+    # (read through its logarithm: within one part in a thousand)
+    var read = member_fit_work(MEMBER_FAMILY_ENSEMBLE, plan.params, 256, 4)
+    require(abs(read - 36864000) < 36864, "the price read back: " + String(read))
+    meta_admit_release(plan)
+    # a FrozenEstimator: used as it was fitted, so a fit of it is no work and an answer is one of the model's
+    var given = List[MetaNested]()
+    given.append(_priced_leaf())
+    var frozen = meta_admit_plan(META_FROZEN, 0.0, 0, 0, False, given, List[Float64](), List[Int](), List[Float64](),
+                                 List[List[Int32]](), List[List[Int32]]())
+    require(frozen.params[6] == 0.0 and frozen.params[10] == 12288.0, "a frozen estimator's words")
+    require(member_fit_work(MEMBER_FAMILY_ENSEMBLE, frozen.params, 100000, 50) == 1, "a frozen estimator's fit")
+    meta_admit_release(frozen)
+
+
 def test_p3_e0_meta_admit() raises:
     # case 1 first and alone: no case may publish, and none does (module note)
     check_no_python_image()
@@ -374,6 +415,8 @@ def test_p3_e0_meta_admit() raises:
             check_vote_by_admit()
         elif which == 3:
             check_owned_clones()
+        elif which == 4:
+            check_nested_price()
         else:
             check_cap_and_serves()
     check_cases("p3_e0_meta_admit", CASES, run_case)

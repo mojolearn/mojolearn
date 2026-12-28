@@ -12,15 +12,18 @@ WHERE THE CUTS STAND (lane w962, 2026-12-27; core/device_launch_ranges.mojo's ru
 rebuilds the units that hold none. Before, a cut was any op word and every unit compiled one file that imported every family.
 Only HOST_STAGE_CUT_MAP stands inside a family (the base kinds, one file on both sides of it). The units' roots and
 capi/split/front/x_prep/host/seam_stages.mojo read the cuts from here."""
-from core.prep_stage_words import KS_TAIL_WORD, SE_BASE, SF_BASE, SH_FIRST, SK_FIRST, SU_BASE, SX_PLACE
+from core.prep_stage_words import GAMMA_TAIL_WORD, KS_TAIL_WORD, SE_BASE, SF_BASE, SH_FIRST, SK_FIRST, SU_BASE, SX_PLACE
 
-#: one code address an op word, 0 .. HOST_STAGE_WORDS - 1 (room: the last word is KS_TAIL_WORD, 1568 on 2026-12-27;
+#: one code address an op word, 0 .. HOST_STAGE_WORDS - 1 (room: the last word is TAIL_WORD_LAST, 1571 on 2026-12-27;
 #: x_prep/host/stage_run.mojo holds the table to it)
 comptime HOST_STAGE_WORDS = 2048
 
 #: the first op word of each range after the first, and its value on 2026-12-27.
-#: Below 115 the first half of the base family (unit stagebase, x_prep/host/stages_base.mojo); from 115 its other half and the
-#: preprocessing and second-family kinds (stagemap, that file and x_prep/host/stages_prep.mojo);
+#: Below 115 the first half of the base family (unit stagebase, x_prep/host/stages_base.mojo), and behind the table, from
+#: HOST_STAGE_SCORE_TAILS on, the scorecard's p-values (x_prep/host/stage_score_tail.mojo), the tail that half's scores call
+#: too; from 115 its other half and the preprocessing and second-family kinds (stagemap, that file and
+#: x_prep/host/stages_prep.mojo);
+comptime HOST_STAGE_SCORE_TAILS = GAMMA_TAIL_WORD
 comptime HOST_STAGE_CUT_MAP = 115
 #: 280: the marker and count-data kinds and the numerical utilities, then the statistics' tests and measures from 500
 #: (stagecells, x_prep/host/stages_cells.mojo and x_prep/host/stages_tests.mojo). The marker kinds' first word

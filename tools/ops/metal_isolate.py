@@ -10,7 +10,7 @@
     python3 tools/ops/metal_isolate.py --unit decomposition --out-dir DIR --cells 0-69,72
     python3 tools/ops/metal_isolate.py --unit decomposition --out-dir DIR --parts tridiag --sdk-minimum
     python3 tools/ops/metal_isolate.py --unit prep --out-dir DIR --prep-op "SK_DIST + ST_MORE + CONT_SKEWNORM"
-    python3 tools/ops/metal_isolate.py --unit prep --out-dir DIR --prep-unit-fn "x_prep.stats_ktests:_ppf_value[ST_MORE + CONT_SKEWNORM]"
+    python3 tools/ops/metal_isolate.py --unit prep --out-dir DIR --prep-unit-fn "x_prep.stats_rows:_ppf_value[AllLaws, ST_MORE + CONT_SKEWNORM]"
 
 A split unit is one compile of hundreds of kernels. When Apple's `metal` or `air-lld` crashes, the compiler names the
 unit's first line and no kernel. This tool compiles the unit, or a chosen part of it, with the product's own command
@@ -46,11 +46,12 @@ The compiler reuses kernels that linked in an earlier run and hands Apple's tool
 
 --prep-op takes ONE stage kernel of the prep programs by its op word, a compile-time expression (lane w952): the generic launch
 of x_prep/launch.mojo `_launch_kind[word]`, so the kernel is the product's (`laws_kernel[word]`, `prep_kernel[word]`, ..) on the
-product's grid. (Since lane w956 the stage kernels are compiled by the units launchbase .. launchcensored, by range of op
+product's grid. (Since lane w956 the stage kernels are compiled by the units launchbase .. launchcensoredlast, by range of op
 words, core/device_launch_ranges.mojo: `--unit launchrows --out-dir DIR` builds one of them whole; --prep-op and
 --prep-unit-fn still take --unit prep, whose stage holds the same files; x_prep/launch.mojo itself, which no unit of a split
 library imports, is copied into it as below. A continuous law's one-sample row is six kernels,
-which `_launch_kind` does not launch: take one with --prep-unit-fn "x_prep.stats_ktests:sk_dist_form_unit[law, formula]".) A unit kernel that chooses among formulas by a run-time word is taken apart with --prep-unit-fn
+which `_launch_kind` does not launch: take one with --prep-unit-fn "x_prep.stats_rows:sk_dist_form_unit[AllLaws, law, formula]",
+AllLaws the table of core/law_all.mojo that the law is read through.) A unit kernel that chooses among formulas by a run-time word is taken apart with --prep-unit-fn
 module:function[values]: a kernel written into the stage that calls that one unit function (t, f, q) and nothing else. The names
 of an expression are imported from the first of NAME_MODULES that defines them (--names-from adds a module). Both stand alone,
 as --cells does, and take --unit prep.
@@ -113,8 +114,8 @@ CRASH_DB = REPO / ".pixi" / "envs" / "default" / "share" / "max" / "crashdb"
 #: where tools/compile_slot.sh has tools/ops/compile_memory_guard.sh record a compile it ended
 GUARD_DIR = Path.home() / "mojolearn-evidence" / "compile-guard"
 #: the modules a --prep-op / --prep-unit-fn expression's names are looked up in, in this order
-NAME_MODULES = ("x_prep.stats_tests", "x_prep.stats_ktests", "x_prep.stage_split", "core.special_tails_eval",
-                "core.contin_d64", "core.contin_laws", "core.discrete_d64", "x_prep.units", "core.prep_stage_words")
+NAME_MODULES = ("x_prep.stats_tests", "x_prep.stats_ktests", "x_prep.stats_shared", "x_prep.stage_split", "core.special_tails_eval",
+                "core.law_codes", "core.law_all", "core.contin_d64", "core.discrete_d64", "x_prep.units", "core.prep_stage_words")
 _UNIT_FN = re.compile(r"^([a-z_][\w.]*):([A-Za-z_]\w*)((?:\[[\w\s+\-*(),]+\])?)$")
 _CALL = re.compile(r"^([a-z_][\w.]*):([A-Za-z_]\w*)((?:\[[\w, ]+\])?)$")
 #: how a word of the caller's becomes an argument of each type a chosen function may take
@@ -215,7 +216,7 @@ def expression_imports(src, expression, modules=NAME_MODULES):
             continue
         for module in modules:
             path = Path(src) / capi_split.dotted_file(module)
-            if path.is_file() and re.search(r"^(?:comptime|def) %s\b" % re.escape(name), path.read_text(), re.M):
+            if path.is_file() and re.search(r"^(?:comptime|def|struct) %s\b" % re.escape(name), path.read_text(), re.M):
                 out.setdefault(module, set()).add(name)
                 break
         else:

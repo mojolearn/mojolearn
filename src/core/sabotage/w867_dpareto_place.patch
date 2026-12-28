@@ -1,6 +1,6 @@
-diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
---- a/core/contin_laws.mojo
-+++ b/core/contin_laws.mojo
+diff --git a/core/law_last.mojo b/core/law_last.mojo
+--- a/core/law_last.mojo
++++ b/core/law_last.mojo
 @@ -2172,3 +2172,3 @@
      comptime if _by_log(DIST):
 -        return SIMD[DType.uint64, 2](w, D64_ZERO)

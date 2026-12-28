@@ -30,7 +30,7 @@ THE LAW (its words, first axis):
 The structure (the counts and the codes) is one for the whole law, whatever its shape: the host reads it from the first
 parameter. Host side only, once per call; no state."""
 from core.d64_words import dv
-from core.special_tails_eval import dist_discrete, dist_fourth, ST_DIST_COUNT, ST_POISSON_BINOM
+from core.law_codes import dist_discrete, dist_fourth, ST_DIST_COUNT, ST_POISSON_BINOM
 
 #: the first word of a law
 comptime DL_MAGIC = 805

@@ -113,13 +113,24 @@ def _index(mut column: TextColumn) -> Bool:
     return True
 
 
+def _find_work(k: Int) -> Int:
+    """The scalar operations of finding one key among k ascending ones (`category_code_of`): a key read, a comparison and the
+    middle a halving, and the row's own reads and store."""
+    var work = 8
+    var remaining = k
+    while remaining > 0:  # small-loop(the halvings of the categories: at most 64)
+        work += 4
+        remaining = remaining // 2
+    return work
+
+
 def _first_rows(keys: CategoryKeyPtr, n: Int, distinct: List[UInt64], skip: Int) -> List[Int]:
     """The lowest row that holds each of `distinct[skip ..]` (ascending; every key of `keys[0 .. n)` is among
     `distinct`). Each task lists the keys it meets first with their rows; the tasks are then read in row order, so the
     split moves nothing. One pass over the rows."""
     var k = len(distinct)
     var ascending = CategoryKeyPtr(unsafe_from_address=Int(distinct.unsafe_ptr()))
-    var units = max(1, host_predict_task_count_work(n, n * 8))
+    var units = max(1, host_predict_task_count_work(n, n * _find_work(k)))
     var chunk = host_predict_chunk(n, units)
     var found = List[List[Int]](length=units, fill=List[Int]())
 
@@ -156,7 +167,7 @@ def _code_column(keys: CategoryKeyPtr, n: Int, column: TextColumn, dst: Int, str
     var codes = CategoryF32Ptr(unsafe_from_address=Int(column.codes.unsafe_ptr()))
     var dp = CategoryF32Ptr(unsafe_from_address=dst)
     var missing = bitcast[DType.float32](UInt32(0x7FC00000))
-    var units = max(1, host_predict_task_count_work(n, n * 8))
+    var units = max(1, host_predict_task_count_work(n, n * _find_work(k)))  # (a row writes its own word)
     var chunk = host_predict_chunk(n, units)
 
     def code(u: Int) {imm keys, imm ascending, imm codes, imm dp, imm k, imm n, imm chunk, imm stride, imm missing}:
@@ -187,7 +198,8 @@ def _holds_text(keys: CategoryKeyPtr, n: Int, info: _I64P) raises -> Bool:
         return Int(info[TABLE_INFO_FIXED]) != 0
     if Int(info[4]) != TABLE_WHY_NONE:
         raise Error(table_refusal("X", Int(info[4]), Int(info[5]), Int(info[6]), Int(info[0])))
-    var units = max(1, host_predict_task_count_work(n, n))
+    # a row: one key read and tested; a task writes its own flag, and the answer is whether any is set
+    var units = max(1, host_predict_task_count_work(n, 2 * n))
     var chunk = host_predict_chunk(n, units)
     var met = List[Bool](length=units, fill=False)
 
@@ -339,7 +351,9 @@ def _answer_codes(places: List[Float32], x: MemberMatrix, blocks: InverseBlocks,
     a category's place, or past the k categories the missing one (k: NaN, no category) or the infrequent ones (k + 1).
     Rows across the workers."""
     var codes = List[Int32](unsafe_uninit_length=max(n * width, 1))  # every code is written below
-    var units = max(1, host_predict_task_count_work(n, n * width * 2))
+    # a cell: its place read, tested, converted and stored where no other cell writes (an infrequent category's block is
+    # read for a missing place alone)
+    var units = max(1, host_predict_task_count_work(n, n * width * 4))
     var chunk = host_predict_chunk(n, units)
     var out = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(codes.unsafe_ptr()))
     var given = CategoryF32Ptr(unsafe_from_address=x.data)
@@ -423,7 +437,7 @@ def _column_bytes(places: List[Float32], n: Int, d: Int, j: Int) -> List[UInt8]:
     """Column j of the n x d `places` as the bytes of n float32 values, rows across the workers."""
     var bytes = List[UInt8](unsafe_uninit_length=max(n, 1) * 4)  # every value is written below (n 0: none is read)
     var out = CategoryF32Ptr(unsafe_from_address=Int(bytes.unsafe_ptr()))
-    var units = max(1, host_predict_task_count_work(n, n))
+    var units = max(1, host_predict_task_count_work(n, 2 * n))  # a row: one word read and stored in its own place
     var chunk = host_predict_chunk(n, units)
 
     def fill(u: Int) {imm places, imm out, imm n, imm d, imm j, imm chunk}:

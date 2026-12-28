@@ -335,6 +335,9 @@ def test_intercept_only_logit() raises:
     var llf = 3.0 * log(0.3) + 7.0 * log(0.7)
     require(_near(sc[0], llf, 1e-4) and _near(sc[1], llf, 1e-4), "llf = llnull = 3 ln 0.3 + 7 ln 0.7")
     require(_near(sc[5], -2.0 * llf + 2.0, 1e-3), "AIC")
+    # the stage behind the solve (x_prep/score_tail.mojo): z = -ln(7/3) sqrt(2.1) = -1.2278513, erfc(1.2278513 / sqrt 2)
+    require(_near(vec[3], 0.2195028, 1e-5), "the intercept's two-sided p-value")
+    require(sc[3] != sc[3], "no feature: llr has no degree of freedom and no p-value")
     _ = x^
     _ = y^
     _ = beta^

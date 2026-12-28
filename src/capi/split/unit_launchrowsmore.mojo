@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP PROGRAMS' STAGE KERNELS, THIRD RANGE, a STACK UNIT of the split C library (lane w956, 2026-12-27;
-capi/split/unit_launchbase.mojo THE TEN UNITS): the op words from DEVICE_LAUNCH_CUT_ROWS_MORE to DEVICE_LAUNCH_CUT_LAWS, the
-one-sample rows (six kernels a law) of core/contin_d64.mojo's other eighteen laws. It serves no member family and no function
-table. Exports `mjunit_launchrowsmore_v1` only."""
+capi/split/unit_launchbase.mojo THE TWELVE UNITS): the op words from DEVICE_LAUNCH_CUT_ROWS_MORE to DEVICE_LAUNCH_CUT_LAWS, the
+one-sample rows (six kernels a law) of core/contin_d64.mojo's other eighteen laws (core/law_further.mojo). It serves no member
+family and no function table. Exports `mjunit_launchrowsmore_v1` only."""
 from core.device_launch_ranges import DEVICE_LAUNCH_CUT_LAWS, DEVICE_LAUNCH_CUT_ROWS_MORE
+from core.law_further import FurtherLaws
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seam_ids_series import SEAM_DEVICE_LAUNCHES
@@ -19,7 +20,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     var seam = split_int(pp, np, 0)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:  # THE COLUMN GUARD (capi/split/unit_launchbase.mojo)
         if seam == SEAM_DEVICE_LAUNCHES:
-            laws_launches_put[DEVICE_LAUNCH_CUT_ROWS_MORE, DEVICE_LAUNCH_CUT_LAWS](
+            laws_launches_put[FurtherLaws, DEVICE_LAUNCH_CUT_ROWS_MORE, DEVICE_LAUNCH_CUT_LAWS](
                 split_int(aa, na, 0), split_int(pp, np, 1))
             return
     raise split_not_here("launchrowsmore", "seam " + String(seam))

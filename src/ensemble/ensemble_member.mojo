@@ -26,7 +26,9 @@ MEMBER_OP_NEW parameters (Float64 words, count `META_PARAM_COUNT`):
 `META_STACK_CLASSIFIER`, `META_STACK_REGRESSOR`), [1] the plan store handle,
 [2] soft voting (vote) / passthrough (stack), 1.0 or 0.0, [3] the stacking
 cv fold count (0 for a vote), [4] the worker bound (the estimator's
-`n_jobs`, 0: none), [5] META_PARAM_SERVING (a serving search plan: 1.0; else 0).
+`n_jobs`, 0: none), [5] META_PARAM_SERVING (a serving search plan: 1.0; else 0),
+[6] .. [11] the price of its nested fits (core/member_fit_work.mojo
+`MemberNestedWork`: for a split over several members; NEW reads none of them).
 
 The plan entry holds, in member order: the nested plans (a stack's final
 estimator LAST), the vote weights (one per voting member), the stack kinds
@@ -3595,8 +3597,8 @@ def _glue_of(call: _CallPtr) raises -> EntryRef:
 
 def _new(call: _CallPtr) raises:
     if call[].param_count != META_PARAM_COUNT or not call[].params:
-        raise Error("member ABI: a meta member takes six parameters (kind, plan, soft or passthrough, folds, "
-            + "worker bound, reserved)")
+        raise Error("member ABI: a meta member takes " + String(META_PARAM_COUNT) + " parameters (kind, plan, soft or "
+            + "passthrough, folds, worker bound, serving, the price of its nested fits)")
     var words = _F64P(unsafe_from_address=call[].params)
     var kind = Int(words[0])
     if kind == META_ITERIMP:
@@ -13303,7 +13305,7 @@ def _outputs_stacked(call: _CallPtr, slot: _SlotPtr, k: Int):
 def _outputs(call: _CallPtr) raises:
     if call[].state == 0:
         if call[].param_count != META_PARAM_COUNT or not call[].params:
-            raise Error("member ABI: a meta member takes six parameters")
+            raise Error("member ABI: a meta member takes " + String(META_PARAM_COUNT) + " parameters")
         var words = _F64P(unsafe_from_address=call[].params)
         var kind = Int(words[0])
         if kind == META_ITERIMP:

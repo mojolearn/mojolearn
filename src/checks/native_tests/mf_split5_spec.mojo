@@ -77,6 +77,7 @@ from core.member_abi import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS,
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_XLINEAR
+from core.meta_words import META_PARAM_COUNT
 from glm.host.logistic_native_host import qn_host_native_v1
 from xtrees.glue_runs import publish_x_trees_glue
 from xtrees.trees_meta_vote_run import STACK_PROBA
@@ -447,6 +448,7 @@ def _meta_with(kind: Int, folds: Int, var nested: List[MemberPlan], var words: L
     plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
     plan.family = MEMBER_FAMILY_ENSEMBLE
     plan.params = [Float64(kind), Float64(handle), 0.0, Float64(folds), 0.0, 0.0]
+    plan.params.resize(META_PARAM_COUNT, 0.0)  # (no price of its nested fits)
     plan.classes = K
     return _Meta(plan^, handle)
 

@@ -1,6 +1,6 @@
-diff --git a/core/special_tails_eval.mojo b/core/special_tails_eval.mojo
---- a/core/special_tails_eval.mojo
-+++ b/core/special_tails_eval.mojo
+diff --git a/core/law_six.mojo b/core/law_six.mojo
+--- a/core/law_six.mojo
++++ b/core/law_six.mojo
 @@ -355,3 +355,3 @@
              if ask == D_BETA_FAR:
 -                return d_log_gamma_tail_of(dmul(D64_HALF, s1), dmul(D64_HALF, z), upper)

@@ -143,6 +143,7 @@ def _serving_plan(best: MemberPlan) raises -> _Serving:
     plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
     plan.family = MEMBER_FAMILY_ENSEMBLE
     plan.params = [Float64(META_SEARCH_CLASSIFIER), Float64(handle), 0.0, 5.0, 0.0, 0.0]
+    plan.params.resize(META_PARAM_COUNT, 0.0)  # (no price of its nested fits)
     plan.params[META_PARAM_SERVING] = 1.0
     require(len(plan.params) == META_PARAM_COUNT, "META parameter count")
     plan.classes = K

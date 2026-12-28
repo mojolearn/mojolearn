@@ -1,0 +1,10 @@
+diff --git a/x_neighbors/spatial_host.mojo b/x_neighbors/spatial_host.mojo
+--- a/x_neighbors/spatial_host.mojo
++++ b/x_neighbors/spatial_host.mojo
+@@ -83,5 +83,5 @@
+     def chunk(k: Int) {imm g, imm count, imm grain}:
+-        var lo = k * grain
++        var lo = k * grain + (1 if S == SP_RADIUS and k > 0 else 0)  # SABOTAGE w969-chunk-cut: a later chunk of the radius search leaves out its first point
+         var hi = min(lo + grain, count)
+         for t in range(lo, hi):  # the chunk's items in ascending order
+             sp_item[S](t, g)

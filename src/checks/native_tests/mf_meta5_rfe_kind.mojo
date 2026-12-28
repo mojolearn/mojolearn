@@ -117,6 +117,7 @@ def _rfe_meta(handle: Int) raises -> MemberPlan:
     meta.member.capabilities = member_call(meta.member, MEMBER_OP_CAPABILITIES, probe)
     meta.family = MEMBER_FAMILY_ENSEMBLE
     meta.params = [Float64(META_RFE_CLASSIFIER), Float64(handle), 0.0, 0.0, 0.0, 0.0]
+    meta.params.resize(META_PARAM_COUNT, 0.0)  # (no price of its nested fits)
     meta.classes = K
     return meta^
 
@@ -203,6 +204,7 @@ def test_rfe_kind_equals_run() raises:
     meta.member.capabilities = member_call(meta.member, MEMBER_OP_CAPABILITIES, probe)
     meta.family = MEMBER_FAMILY_ENSEMBLE
     meta.params = [Float64(META_RFE_CLASSIFIER), Float64(handle), 0.0, 0.0, 0.0, 0.0]
+    meta.params.resize(META_PARAM_COUNT, 0.0)  # (no price of its nested fits)
     require(len(meta.params) == META_PARAM_COUNT, "META parameter count")
     meta.classes = K
     var fitted = member_new(meta)

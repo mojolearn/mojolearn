@@ -1,6 +1,6 @@
-diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
---- a/core/contin_laws.mojo
-+++ b/core/contin_laws.mojo
+diff --git a/core/law_gamma.mojo b/core/law_gamma.mojo
+--- a/core/law_gamma.mojo
++++ b/core/law_gamma.mojo
 @@ -739,7 +739,7 @@
              return d_gamma_temme_at(a, off, high)
      var y = _gamma_value[DIST](x, s1, s2)

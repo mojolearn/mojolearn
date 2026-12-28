@@ -22,9 +22,9 @@ The switch is bit 4 of `x_prep_idn_fam`; python/mojolearn/_expansion_prep.py
 stages these ops only when it is set.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from x_prep.common import FP, IP, p, ld, st, canonical_nan
+from x_prep.common import FP, IP, p, ld, st, canonical_nan, pos_inf, F32_MAX
 from x_prep.prims import add, sub, mul, div
-from x_prep.stats import F32_MAX, pos_inf, f_sf, sqrtf_
+from x_prep.stats import f_sf, sqrtf_
 from x_prep.blocked import _span
 
 # TOMBSTONE: MOJOLEARN_IDN_SELECT_BLOCKED_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-09-base; code recoverable at 27b4b5a66a.

@@ -29,9 +29,9 @@ THE CONTRACT (the E1 lanes write against it):
   meta_admit_cap(n_jobs)             the nested sets' worker bound from `n_jobs` (the Python admission's `_cap_of`)
   meta_admit_plan(...)               the META's plan: core/member_route_rows_meta.mojo `meta_route` (the trees glue in
                                      `route.second`), the nested plans and masks minted into the plan store (the clones
-                                     adopted by the entry: THE OWNED CLONES), the six NEW words
-                                     [kind, plan store handle, flag, folds, worker bound, serving] and the family's
-                                     capability union. The kind's settings words, a stack's vote weights and kinds, a
+                                     adopted by the entry: THE OWNED CLONES), the NEW words [kind, plan store
+                                     handle, flag, folds, worker bound, serving, the nested fits' price in six words]
+                                     and the family's capability union. The kind's settings words, a stack's vote weights and kinds, a
                                      user's folds go in as the Python `_finish` passes them
   meta_admit_handle(plan)            the plan store handle of a META plan (word 1): the kind lanes write the store
                                      fields after `meta_admit_plan` with core/ensemble_member.mojo `meta_plan_split`,
@@ -159,6 +159,10 @@ from ensemble.ensemble_member import meta_plan_seed_specs, meta_plan_seed_stream
 from core.meta_words import (
     META_BAG_CLASSIFIER, META_BAG_REGRESSOR, META_ADA_CLASSIFIER, META_ADA_REGRESSOR,
 )
+# lane w969: the price of the nested fits (`_nested_price`)
+from core.member_fit_work import MemberNestedWork
+from core.meta_words import META_CALIBRATED, META_STACK_CLASSIFIER, META_STACK_REGRESSOR
+from ensemble.ensemble_member import META_ADA_COUNT, META_BAG_COUNT
 from core.meta_words import (
     MetaNested, MetaAdmitFit, meta_admit_handle, META_ITERIMP, META_PARAM_COUNT, META_SEARCH_CLASSIFIER,
     META_SEARCH_REGRESSOR, meta_rfe_renews,
@@ -212,8 +216,8 @@ def _own_meta_clone(mut nested: MetaNested, keep: Bool = False) raises:
             nested.owned.append(made)
         return
     if len(nested.plan.params) != META_PARAM_COUNT:
-        raise Error("member ABI: a meta member takes six parameters (kind, plan, soft or passthrough, folds, "
-            + "worker bound, reserved)")
+        raise Error("member ABI: a meta member takes " + String(META_PARAM_COUNT) + " parameters (kind, plan, soft or "
+            + "passthrough, folds, worker bound, serving, the price of its nested fits)")
     var copy = meta_plan_clone(Int(nested.plan.params[1]), keep)
     nested.plan.params[1] = Float64(copy)
     nested.owned.append(copy)
@@ -848,6 +852,40 @@ def _seed_spec_add(n: MetaNested, u: Int, mut specs: List[SeedSpec], mut streams
         return
 
 
+def _nested_price(kind: Int, form: Int, words: List[Float64], cuts: Int, nested: List[MetaNested]) -> MemberNestedWork:
+    """What one fit and one answer of a META cost in its nested estimators (core/member_fit_work.mojo `MemberNestedWork`):
+    how often each is fitted is the kind's own words (n_estimators, the `cuts` of its cross-validation; a stack's bases once
+    more on every row, its final estimator, the last, once), and one used as it was fitted is fitted at no fit. The kinds that
+    clone their estimator a class or an output are counted once: how many there are is not known here. Once per admission;
+    it decides how many members a split runs at once, never an answer."""
+    var fits = 1
+    var asked = 1
+    var stack = kind == META_STACK_CLASSIFIER or kind == META_STACK_REGRESSOR
+    if kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR:
+        fits = Int(words[META_BAG_COUNT]) if len(words) > META_BAG_COUNT else 1
+        asked = fits
+    elif kind == META_ADA_CLASSIFIER or kind == META_ADA_REGRESSOR:
+        fits = Int(words[META_ADA_COUNT]) if len(words) > META_ADA_COUNT else 1
+        asked = fits
+    elif stack:
+        fits = cuts + 1
+    elif kind == META_CALIBRATED:
+        fits = cuts
+        asked = cuts
+    elif kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR:
+        fits = cuts
+    var price = MemberNestedWork()
+    var count = len(nested)
+    for u in range(count):  # small-loop(the nested estimators, once per construction)
+        var times = max(fits, 1)
+        if meta_form_given(form, u, count):
+            times = 0
+        elif stack and u == count - 1:
+            times = 1
+        price.add(nested[u].plan.family, nested[u].plan.params, times, max(asked, 1))
+    return price^
+
+
 def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Bool, mut nested: List[MetaNested],
                     var weights: List[Float64], var stack_kinds: List[Int], var words: List[Float64],
                     var fold_train: List[List[Int32]], var fold_test: List[List[Int32]]) raises -> MemberPlan:
@@ -855,9 +893,9 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
     .mojo:1081-1107): this library's META route (`meta_route`: the trees glue in `route.second`), the nested plans
     and masks minted once into the plan store with the kind's settings `words`, a vote's `weights`, a stack's
     `stack_kinds` and a user's folds (core/ensemble_member.mojo `meta_plan_mint_with`), the clones of nested METAs
-    adopted by the new entry (cleared from `nested`), and the six NEW words [kind, handle, flag, folds, cap,
-    serving]; `plan.member.capabilities` the family's union. On a raise every clone and the entry are released.
-    The caller releases the plan with `meta_admit_release`. Once per META construction."""
+    adopted by the new entry (cleared from `nested`), and the NEW words [kind, handle, flag, folds, cap,
+    serving] and the six of the nested fits' price (`_nested_price`); `plan.member.capabilities` the family's union.
+    On a raise every clone and the entry are released. The caller releases the plan with `meta_admit_release`. Once per META construction."""
     var plan = meta_route(MEMBER_FAMILY_ENSEMBLE, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
     var plans = List[MemberPlan](capacity=len(nested))
     var masks = List[Int](capacity=len(nested))
@@ -900,6 +938,7 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
             specs.append(nested[u].cv_spec)
     # lane w931a (THE GIVEN ESTIMATORS): which of them this plan's states use as they were fitted, decided once here
     var form = meta_plan_form(kind, words, plans)
+    var price = _nested_price(kind, form, words, folds if folds > 0 else len(fold_train), nested)  # (before `words` moves)
     var handle = 0
     var foreign_adopted = False
     var specs_adopted = False
@@ -969,6 +1008,7 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
         nested[u].cv_spec = 0  # lane w32-meta: and their cv splitter specs
     plan.kind = kind
     plan.params = [Float64(kind), Float64(handle), flag, Float64(folds), Float64(cap), 1.0 if serving else 0.0]
+    price.put(plan.params)
     try:
         # THE DEVICE-WORK LOCK of every META plan (audit-p3-e1a SHARED NEED 1 = audit-p3-e1d SHARED NEED 3): a META
         # plan is built by `meta_route` alone, so its `work` was 0 and its own device work (trees glue, metric

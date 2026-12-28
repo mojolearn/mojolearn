@@ -51,11 +51,11 @@ checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_invgauss_site.patch
 checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_vonmises_site.patch
 # w953d-nct-norms: core/contin_d64.mojo nct_norms answers the density's word for the tail rule's
 checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_nct_norms.patch
-# w953d-argus-site: core/contin_laws.mojo _argus_tail_form's Apple call asks for the other tail
+# w953d-argus-site: core/law_maps_first.mojo _argus_tail_form's Apple call asks for the other tail
 checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_argus_site.patch
-# w953d-argus-steps: core/contin_laws.mojo _argus_quantile_form's Apple call leaves Newton's steps out of a small lower tail
+# w953d-argus-steps: core/law_maps_first.mojo _argus_quantile_form's Apple call leaves Newton's steps out of a small lower tail
 checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_argus_steps.patch
-# w953d-two-sided-site: core/contin_laws.mojo _two_sided_form's Apple call reads the half beyond for both halves
+# w953d-two-sided-site: core/law_maps_first.mojo _two_sided_form's Apple call reads the half beyond for both halves
 checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_two_sided_site.patch
 # Lane w961: the arms the forms below lacked.
 # w961-jy-large-site: core/special_bessel_d64.mojo _jy_large's Apple call says Debye's waves answer below the order too
@@ -73,9 +73,9 @@ checks/native_tests/one_site_forms.mojo	x_prep/sabotage/w961_sign_site.patch
 checks/native_tests/one_site_forms.mojo	core/sabotage/w961_gamma_inv_site.patch
 # w961-gamma-log-site: core/tails_d64.mojo d_gamma_side_or_log_form's Apple site answers the tail for its logarithm
 checks/native_tests/one_site_forms.mojo	core/sabotage/w961_gamma_log_site.patch
-# w961-pearson-far-site: core/contin_laws.mojo _gamma_tail_far answers pearson3's tail for its far logarithm
+# w961-pearson-far-site: core/law_gamma.mojo _gamma_tail_far answers pearson3's tail for its far logarithm
 checks/native_tests/one_site_forms.mojo	core/sabotage/w961_pearson_far_site.patch
-# w953d-law-site-side: core/contin_laws.mojo law_site_ask reads a censored von Mises value's other tail
+# w953d-law-site-side: core/law_further.mojo further_site_ask and core/law_maps_more.mojo site_ask read a censored von Mises value's other tail
 checks/native_tests/one_site_forms.mojo	core/sabotage/w953d_law_site_side.patch
 # w953d-cvm-site: x_prep/stats_goodness.mojo _cvm_correction_form's Apple turns read K_1/4 for K_3/4 and K_5/4
 checks/native_tests/one_site_forms.mojo	x_prep/sabotage/w953d_cvm_site.patch

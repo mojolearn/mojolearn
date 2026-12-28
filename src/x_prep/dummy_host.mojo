@@ -12,6 +12,8 @@ from x_prep.dummy_cells import DM_RAN_HOST, DmArgs, DmColumn, DmU, DmW, dm_cell
 
 
 def _tasks(units: Int, work: Int) -> Int:
+    # `work` scalar operations a unit (x_prep/dummy_run.mojo states each launch's); a unit writes its own words, and a sum is
+    # taken over the leaves of DM_LEAF rows in order, so the split moves no bit
     return max(host_predict_task_count_work(units, units * work), 1)
 
 

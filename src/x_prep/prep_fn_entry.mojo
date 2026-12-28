@@ -832,7 +832,7 @@ def _offsets_i32(held: MemberCsr, rows: Int) -> List[Int32]:
     var dst = List[Int32](unsafe_uninit_length=max(count, 1))
     var src = held.words[0]
     var out_at = Int(dst.unsafe_ptr())
-    var tasks = host_predict_task_count_work(count, count)
+    var tasks = host_predict_task_count_work(count, 2 * count)  # an offset: one conversion, one store of its own
     var chunk = host_predict_chunk(count, tasks)
 
     def _task(t: Int) {imm src, imm out_at, imm count, imm chunk}:

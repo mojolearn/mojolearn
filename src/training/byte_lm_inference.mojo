@@ -71,7 +71,7 @@ from gemm.experiments.neural_switches import ROLE_HEAD
 from gemm.contract import OP_NT
 from transformer.impl.llama.modeling_llama import LlamaDeviceWeights, LlamaRopeTable
 # lane w965: parameters given as block-scaled FP8 or FP4, decoded on the device by the format's one kernel, reached through
-# its seam (a split library's unit fpeight holds it: this module compiles none of it)
+# its seam (a split library's unit lmunpack holds it: this module compiles none of it)
 from core.device_scan import device_first_nonfinite
 from gemm.mx_words import mx_blocks, mx_code_bytes
 from training.seam_mx_unpack import seam_mx_unpack_device

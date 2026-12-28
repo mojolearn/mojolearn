@@ -9,7 +9,8 @@ once per range per process. Imports no x_prep module."""
 from std.atomic import Atomic, Ordering
 from core.host_stage_ranges import (
     HOST_STAGE_CUT_CELLS, HOST_STAGE_CUT_FITS, HOST_STAGE_CUT_FUNCTIONS, HOST_STAGE_CUT_FUNCTIONS_END, HOST_STAGE_CUT_LAST,
-    HOST_STAGE_CUT_MAP, HOST_STAGE_CUT_ROWS, HOST_STAGE_CUT_SUMS, HOST_STAGE_KS_TAIL, HOST_STAGE_WORDS, HostStageCall,
+    HOST_STAGE_CUT_MAP, HOST_STAGE_CUT_ROWS, HOST_STAGE_CUT_SUMS, HOST_STAGE_KS_TAIL, HOST_STAGE_SCORE_TAILS, HOST_STAGE_WORDS,
+    HostStageCall,
 )
 from core.seam_ids_series import SEAM_HOST_STAGES
 from core.split_host_stages import host_stage_table
@@ -39,7 +40,7 @@ def _ask(table: _WORDS, op: Int) raises:
     if op >= 0 and op < HOST_STAGE_WORDS:
         var addresses: List[Int] = [Int(table)]
         var ints: List[Int] = [HOST_STAGE_WORDS]
-        if op < HOST_STAGE_CUT_MAP:
+        if op < HOST_STAGE_CUT_MAP or op >= HOST_STAGE_SCORE_TAILS:
             _ = split_unit_seam(SPLIT_UNIT_STAGEBASE, SEAM_HOST_STAGES, addresses, ints^)
         elif op < HOST_STAGE_CUT_CELLS:
             _ = split_unit_seam(SPLIT_UNIT_STAGEMAP, SEAM_HOST_STAGES, addresses, ints^)

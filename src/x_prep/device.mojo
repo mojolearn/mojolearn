@@ -20,6 +20,9 @@ from x_prep.common import FP, IP, STAGE_INTS
 #: family's unit file: in a split library the unit that compiles this runner compiles none of the stage kernels
 #: (core/device_launch_ranges.mojo)
 from x_prep.seam_launch import seam_launch_admit, seam_launch_run, seam_launch_scratch, seam_launches
+#: lane w969: the p-values of the `fast` selectors' tiles, a stage behind them (x_prep/score_tail.mojo)
+from core.prep_stage_words import FCLS_TAIL_WORD, FREG_TAIL_WORD
+from x_prep.seam_score_tail import seam_score_tail_device
 from core.device_launch_ranges import DEVICE_LAUNCH_BLOCK
 from x_prep.dsort import sort_cols_device, sort_scratch_words
 from x_prep.ddict import dict_inverse_device, dict_inverse_scratch_words, unique_runs_device, unique_runs_scratch_words
@@ -741,6 +744,9 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
                 var hq = host_q + (s * STAGE_INTS + 2)
                 if _select_freg_device_arm(ctx, df, dw, Int(hq[0]), Int(hq[1]), Int(hq[2]), Int(hq[3]), Int(hq[4]),
                                            Int(hq[5]), Int(hq[6]), Int(hq[7]), Int(hq[8])):
+                    # the tiles' p-values (x_prep/score_tail.mojo), one thread a column, by the stage's own words
+                    seam_score_tail_device[FREG_TAIL_WORD](ctx, Int(hq[2]), FP(unsafe_from_address=Int(df.unsafe_ptr())),
+                                                           IP(unsafe_from_address=Int(qp)))
                     continue
         comptime if SELECT_FCLS:
             # FAST on Apple (lane/apple-fast-select): f_classif, and the class_stats ahead of
@@ -749,6 +755,8 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
                 var hq = host_q + (s * STAGE_INTS + 2)
                 if _select_fcls_device_arm(ctx, df, dw, Int(hq[0]), Int(hq[1]), Int(hq[2]), Int(hq[3]), Int(hq[4]),
                                            Int(hq[5]), Int(hq[6]), Int(hq[7]), Int(hq[8])):
+                    seam_score_tail_device[FCLS_TAIL_WORD](ctx, Int(hq[2]), FP(unsafe_from_address=Int(df.unsafe_ptr())),
+                                                           IP(unsafe_from_address=Int(qp)))  # (as above)
                     continue
             if op == OP_CLASS_STATS and _select_has_op_arm(host_q, stages, OP_F_CLASSIF):
                 var hq = host_q + (s * STAGE_INTS + 2)

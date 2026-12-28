@@ -38,6 +38,8 @@ from x_prep.scorecard import (
 )
 from x_prep.ks_record import sc_ks_tail_asked
 from x_prep.seam_ks_tail import seam_ks_tail_device
+from core.prep_stage_words import GAMMA_TAIL_WORD
+from x_prep.seam_score_tail import seam_score_tail_device
 from core.block_barrier import team_barrier
 
 comptime SC_TPB = 128
@@ -424,11 +426,11 @@ def sc_logit_fold_kernel(nent: Int32, pf: Int32, icpt: Int32, n: Int32, robust: 
 
 
 def sc_logit_solve_kernel(pf: Int32, icpt: Int32, n: Int32, cov_type: Int32, lam: Float32, alpha: Float32, beta: ScF,
-                          hmat: ScF, mmat: ScF, work: ScF, out_vec: ScF, out_cov: ScF, sc: ScF, status: ScI):
+                          hmat: ScF, mmat: ScF, work: ScF, out_vec: ScF, out_cov: ScF, sc: ScF, status: ScI, freedom: ScI):
     """One thread: the k x k solve (model-sized)."""
     if _tid() == 0:
         sc_logit_solve_unit(Int(pf), Int(icpt), Int(n), Int(cov_type), lam, alpha, beta, hmat, mmat, work, out_vec,
-                            out_cov, sc, status)
+                            out_cov, sc, status, freedom)
 
 
 # ---------------------------------------------------------------- the operations
@@ -744,7 +746,7 @@ def sc_logit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
     ctx.enqueue_copy(dst_buf=db, src_ptr=_f(a[2]))
     var drow = ctx.enqueue_create_buffer[DType.float32](max(SC_LOGIT_ROW * n, 1))
     var dpart = ctx.enqueue_create_buffer[DType.float32](max(units, 1))
-    var dipart = ctx.enqueue_create_buffer[DType.int32](max(nch, 1))
+    var dipart = ctx.enqueue_create_buffer[DType.int32](max(nch, 2))
     var dh = ctx.enqueue_create_buffer[DType.float32](max(k * k, 1))
     var dm = ctx.enqueue_create_buffer[DType.float32](max(k * k, 1))
     var dwork = ctx.enqueue_create_buffer[DType.float32](max(3 * k * k, 1))
@@ -768,8 +770,16 @@ def sc_logit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
     ctx.enqueue_function[sc_logit_solve_kernel](
         Int32(pf), Int32(icpt), Int32(n), Int32(cov_type), Float32(f[0]), Float32(f[1]), db.unsafe_ptr(),
         dh.unsafe_ptr(), dm.unsafe_ptr(), dwork.unsafe_ptr(), dvec.unsafe_ptr(), dcov.unsafe_ptr(), dsc.unsafe_ptr(),
-        dst.unsafe_ptr(), grid_dim=1, block_dim=1,
+        dst.unsafe_ptr(), dipart.unsafe_ptr(), grid_dim=1, block_dim=1,
     )
+    # the tails of the solve's statistics (x_prep/score_tail.mojo), in stream order behind it: one thread a statistic; the solve
+    # left the degrees of freedom of its two kinds in the chunks' folded counts' words
+    var pvec = dvec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var psc = dsc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var pfree = dipart.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    seam_score_tail_device[GAMMA_TAIL_WORD](ctx, k, pvec + 3 * k, pfree)
+    if k > 1:
+        seam_score_tail_device[GAMMA_TAIL_WORD](ctx, 1, psc + 3, pfree + 1)
     ctx.enqueue_copy(dst_ptr=_f(a[3]), src_buf=dvec)
     ctx.enqueue_copy(dst_ptr=_f(a[4]), src_buf=dcov)
     ctx.enqueue_copy(dst_ptr=_f(a[5]), src_buf=dsc)

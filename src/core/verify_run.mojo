@@ -198,7 +198,7 @@ from core.verify_scratch import verify_scratch_write, verify_scratch_remove, ver
 from core.verify_scratch import VERIFY_MODELS_MARK
 from core.verify_decode import _texts_value  # lane w837: a list of paths, made again from its items
 from core.package_models import package_model_path  # (lane w620c: was verify_scratch's verify_models_path)
-from core.sha256 import sha256_hex_addr
+from core.sha256 import sha256_hex
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock  # lane w944: `_PackageSeen`
 # lane w6-core: the save's settings refusals, one list shared with the hand-over (was verify_run `_no_model_file`)
 from core.member_meta_archive import archive_save_settings_refused, _tagged
@@ -5666,10 +5666,9 @@ def _package_check(name: String, pinned: String) raises:
     var body = List[UInt8]()
     with open(path, "r") as fh:
         body = fh.read_bytes()
-    var found = sha256_hex_addr(Int(body.unsafe_ptr()), len(body))
-    var count = len(body)  # the bytes are read through their address above (AGENTS.md part 6: named after that use)
+    var found = sha256_hex(body)
     if found != pinned:
-        raise Error("ValueError: " + _WORDS + "the packaged model " + name + " (" + path + ", " + String(count)
+        raise Error("ValueError: " + _WORDS + "the packaged model " + name + " (" + path + ", " + String(len(body))
             + " bytes) has SHA-256 " + found + ", not the " + pinned + " its catalog entry pins: a model file that "
             + "is not the shipped one is never run")
     _package_keep(path, pinned, String(StringSlice(unsafe_from_utf8=Span(body))))
