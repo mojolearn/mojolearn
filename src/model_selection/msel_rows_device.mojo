@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROW STEPS OF THE META-ESTIMATORS on a GPU column (model_selection/msel_entry_table.mojo layout V5): the kernels of
-MH_PLACE_I32, MH_ROWS_WHERE_I32, MH_SELF_ROUND, MH_F64_COLUMN, MH_PLACE_W64, MH_PAIR_ROWS and MH_ROWS_EQUAL. The host column is model_selection/msel_rows_host.mojo,
-whose words `self_order_key` and `self_row_taken` judge a row here too: integer compares, the same picks on every column.
+MH_PLACE_I32, MH_ROWS_WHERE_I32, MH_SELF_ROUND, MH_F64_COLUMN, MH_PLACE_W64, MH_PAIR_ROWS and MH_ROWS_EQUAL. The host
+column is model_selection/msel_rows_host.mojo, whose words `self_order_key` and `self_row_taken` judge a row
+here too: integer compares, the same picks on every column.
 
 Every kernel is one pass over the rows. Counts add with Int32 atomics (exact in any order, below 2^31 rows); a row's words
 are written by the one thread that reads it. The largest probabilities of a round are found without a sort: the cut is

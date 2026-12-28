@@ -458,7 +458,7 @@ from ensemble.meta_pipeline_run import (
 )
 from core.meta_words import meta_carrier_renews  # lane w24-audit: `meta_plan_nested_carriers`
 from core.meta_words import META_PARAM_KIND_RENEW, META_PARAM_RENEW_ALONE  # lane w965a: `_unit_keeps_classes`
-from core.meta_words import (  # lane w973: the label -1 as "no label" (`_chain_semi`, `_cal_semi_targets`)
+from core.meta_words import (  # lane w973: the label -1 as "no label" (`_chain_semi`, `_cal_semi_codes`)
     meta_unlabelled_class, meta_labels_without, meta_unlabelled_kept, meta_unlabelled_places, meta_semi_binary_refusal,
     meta_semi_calibrated_refusal,
 )
@@ -10706,9 +10706,11 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
                               m, dj)
             var answer = List[Float64]()
             var acols = _unit_answer(run.plans[f], run.states[f], operation, Int(block.unsafe_ptr()), m, dj, answer)
+            var held = List[Int]()
+            if classifier and len(present[f]) < k_j:
+                held = present[f].copy()
             var values = _chain_values(slot[].glue, answer, acols, m, operation, method == CHAIN_BY_LOG_PROBA, classifier,
-                                       more, at, k_j, present[f] if classifier and len(present[f]) < k_j else List[Int](),
-                                       name)
+                                       more, at, k_j, held, name)
             var words = List[Float32](length=max(m, 1), fill=0.0)  # (the augmented rows are float32)
             member_convert(Int(values.unsafe_ptr()), MEMBER_F64, 1, Int(words.unsafe_ptr()), MEMBER_F32, m, 1, False)
             _ = xt_scatter(slot[].glue, Int(whole.unsafe_ptr()), Int(words.unsafe_ptr()), te_at[f], n, 1, m, 1, 0)
@@ -10852,8 +10854,8 @@ def _fit_self[placed: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     schema's "unlabeled": the label -1 is no class). Each round fits the base on the labelled rows (one unit at its row
     draw), takes its predict_proba of the unlabelled rows (one gather), labels the rows the criterion picks
     (MH_SELF_ROUND, model_selection/msel_rows_host.mojo and msel_rows_device.mojo), until every row is labelled,
-    max_iter rounds ran, or a round picks none; then the base is fitted on every labelled row (estimator_). Fitted words: [n_iter, termination]; codes:
-    transduction (-1: still unlabelled), then labeled_iter.
+    max_iter rounds ran, or a round picks none; then the base is fitted on every labelled row (estimator_). Fitted words:
+    [n_iter, termination]; codes: transduction (-1: still unlabelled), then labeled_iter.
     `placed` (lane w971; chosen once per fit by `_fit_more`, so any other fit compiles to the statements it had): the base
     answers a frozen classifier's classes, which are not y's. The rounds then run on codes of the classes of both, as
     scikit-learn's transduction_ holds y's labels and the ones the estimator predicts: y's class c is search_from[c] of

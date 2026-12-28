@@ -652,6 +652,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   Cox fitters) and `KernelDensity`'s `atol`, `rtol`, `breadth_first` and `leaf_size` (range-checked as scikit-learn
   does: the estimate is exact, which meets every tolerance). Nothing is printed and the fit is the same.
 
+### The label -1 below a meta-estimator
+
+- **A `SelfTrainingClassifier`, `LabelPropagation` or `LabelSpreading` inside a `Pipeline`, a search, a
+  `MultiOutputClassifier` or a `ClassifierChain` reads the label -1 as "no label"**, as on its own and in scikit-learn. It
+  was handed -1 as one more class and could predict it. A `SelfTrainingClassifier` inside a `CalibratedClassifierCV` too.
+- A `Pipeline` that ends in a `SelfTrainingClassifier` over a `FrozenEstimator` predicts the frozen classifier's labels.
+- A `MultiOutputClassifier` takes a `SelfTrainingClassifier` or a `TunedThresholdClassifierCV` over a frozen classifier of
+  other classes than an output's, a `ClassifierChain` of one output a search over one, and a `CalibratedClassifierCV` with
+  `ensemble=False` a search over a frozen classifier of fewer classes than `y`.
+- A hard `VotingClassifier` and a `StackingClassifier` over a frozen classifier with a label that is no class code fit, and
+  raise at a `predict` which that label decides, as in scikit-learn. They refused the fit.
+
 ### A frozen classifier inside a meta-estimator
 
 - **A `FrozenEstimator` whose classifier was fitted on other classes than `y` holds is read as scikit-learn reads it**,

@@ -506,9 +506,9 @@ def _calibrated_folds(entry: MemberStatePtr, labels: List[MemberLabels], rows: I
                                          inner, entry[].record.name, False, False, handed)
     try:
         var mask = member_kind_capabilities(minted)
-        var owned: List[Int] = [meta_admit_handle(minted)]
-        meta_plan_adopt(handle, owned)
         meta_state_fold_plan(entry[].state, minted.copy(), mask)
+        var owned: List[Int] = [meta_admit_handle(minted)]
+        meta_plan_adopt(handle, owned)  # (last: a refusal before it leaves the entry to be released here)
     except error:
         meta_admit_release(minted)
         raise error^

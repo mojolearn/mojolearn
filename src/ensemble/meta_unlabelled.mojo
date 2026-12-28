@@ -15,7 +15,7 @@ label encoder makes -1 a class there.
 
 Where the meta-estimator reads -1 as a class beside that: a search's folds and scores (msel_search_run.mojo
 `MselSearchPlan.semi`), a Pipeline's other steps that read y (ensemble_member.mojo `_pipe_step_codes`), a calibration's
-classes (`_cal_semi_targets`), a chain's columns (`_chain_semi`): those keep y's own classes and take the mark back from its
+classes (`_cal_semi_codes`), a chain's columns (`_chain_semi`): those keep y's own classes and take the mark back from its
 place among them. The words of the labels alone are core/meta_words.mojo's, which the member reads too.
 
 SECOND BINARY: no state. Cost: for a fit whose estimator is no such one, the compares of `meta_plan_semi`; for the others
