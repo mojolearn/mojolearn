@@ -28,6 +28,8 @@ from x_decomp.resident import (
 )
 from x_decomp.device import orth_diag_work_floats, orth_work_floats as device_orth_work_floats, xd_ctx
 from x_decomp.lu_rect import lur_l_on_device
+from x_decomp.orth_step_cells import OrthStep
+from x_decomp.orth_step_device import dev_orth_step_run
 from x_decomp.s_linalg_fast import DECOMP_FAST_ORTH_WS
 from x_decomp.select_dev import dev_order_f_run, dev_order_small_run, dev_reduce_run
 from x_decomp.member_store import xd_store_words
@@ -116,6 +118,10 @@ struct DevRDev(RDev):
             _ = dev_orth_ws_run(a, dst, m, l, work)
         else:
             _ = dev_orth_run(a, dst, m, l, work)
+
+    @staticmethod
+    def orth_step(v: Int, basis: Int, state: Int, held: Int, scratch: Int, state_words: Int, step: OrthStep) raises:
+        dev_orth_step_run(v, basis, state, held, scratch, state_words, step)
 
     @staticmethod
     def lu_l(a: Int, dst: Int, m: Int, l: Int) raises:
