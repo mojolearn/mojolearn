@@ -473,7 +473,7 @@ def member_host_new_named(index: Int, keys: List[String], values: List[SchemaVal
             + "nested estimators' state handles through the C library (mojolearn_estimator_new_with_handles)")
     # a parameter's other names onto the class's own (core/member_param_aliases.mojo); nothing copied when every key is
     # the class's own, two length tests for a class without aliases
-    var names = schema_param_names(e, keys, values)
+    var names = schema_param_names(e, keys, values, True)
     if names.changed:
         return _new_named_checked(index, e, names.keys, names.values, loads)
     return _new_named_checked(index, e, keys, values, loads)
@@ -483,7 +483,7 @@ def member_host_names(e: SchemaEstimator, mut keys: List[String], mut values: Li
     """A parameter's other names onto the class's own (core/member_param_aliases.mojo), as a construction takes them:
     keys and values replaced in place when a name changed; two length tests for a class without aliases. The C
     library's mojolearn_estimator_set_params calls it on the given values before its checks. Once per set_params."""
-    var names = schema_param_names(e, keys, values)
+    var names = schema_param_names(e, keys, values, False)
     if names.changed:
         swap(keys, names.keys)  # swapped, never a nested field moved out (AGENTS.md part 6)
         swap(values, names.values)
