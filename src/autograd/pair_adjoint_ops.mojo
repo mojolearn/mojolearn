@@ -103,7 +103,7 @@ def paj_term[OP: Int](x: Float32, z: Float32, g: Float32, q: Float32, w: Float32
             return paj_signed(t, g)
         return Float32(0)
     elif OP == OP_PAJ_MINKOWSKI or OP == OP_PAJ_W_MINKOWSKI:
-        # q the distance (1 where it is 0: such a pair is refused, or is a row with itself, whose g is 0)
+        # q the distance (1 where it is 0: two equal points, whose every sign is 0: the gradient there is 0)
         var size = identical_abs(t)
         if a.i5 != 0 and size == Float32(0):
             size = Float32(1)  # (the sign is 0 there: the power's infinity at 0 below p = 1 is never met)

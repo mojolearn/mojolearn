@@ -47,11 +47,17 @@ In the parameters: w of the euclidean kind, cityblock, minkowski, canberra and b
 AT A CORNER THAT IS SERVED the answer is halfway between the two sides, as linalg.norm's of order 1 and the session's own
 abs: e = 0 in a sum of |e| and of pinball terms, T = 0 in cityblock, canberra, braycurtis and laplacian_kernel; hinge_loss
 at a margin of 1; one coordinate of 0 in canberra. chi2 at two zero coordinates: 1, the side its domain (no negative value)
-leaves. Coordinates that tie in chebyshev share its gradient evenly, as torch.amax and jax.numpy.max share theirs; of rows
-equally near, pairwise_distances_argmin_min's gradient goes to the one its index names, as torch.min(dim)'s.
-REFUSED BEFORE A GRADIENT IS WRITTEN (function_rule_kit.mojo, THE GUARD): an answer that is not finite; a root at 0 (two
-equal points, a perfect fit); a constant y_true in a score; two samples that tie for the median, the greatest error or a pinball
-score's quantile; a coordinate equal in both points under p < 1; two zero coordinates in canberra (it jumps there); an entry
+leaves. Coordinates that tie in chebyshev (minkowski's p = inf) share its gradient evenly, as torch.amax is documented to
+(torch/_torch_docs.py; derivatives.yaml: scale_grad_by_count): with s the tied signs, D grows at rate 1 along s, and the c
+shares sum to 1 along it, where the whole gradient for each would give c. Of rows equally near,
+pairwise_distances_argmin_min's gradient goes to the one its index names, as torch.min(dim)'s.
+TWO EQUAL POINTS (lane w1026; before, refused): the gradient is 0, for every distance here and every order p. Along any line
+through them D is c |t|, so 0 is halfway between its two slopes; for p >= 1 it is the subgradient of least size. (What
+torch.cdist answers there is compiled: the installed torch 2.11 names its backward, `_cdist_backward`, and documents
+no value.) Under p < 1 a coordinate equal in two points that differ has an infinite slope and stays refused.
+REFUSED BEFORE A GRADIENT IS WRITTEN (function_rule_kit.mojo, THE GUARD): an answer that is not finite; a root score of 0 (a
+perfect fit); a constant y_true in a score; two samples that tie for the median, the greatest error or a pinball
+score's quantile; a coordinate equal in two unequal points under p < 1; two zero coordinates in canberra (it jumps there); an entry
 of 0 in jensenshannon; opposite points of haversine; a zero (constant) row in cosine (correlation); y_true = 0 where the
 deviance's slope is infinite; a class label of 2^24 or more, which float32 does not tell from the next.
 NO RULE (`fn_metrics_words` says it): labels; the distances that count (hamming and the boolean ones: constant but for
@@ -75,6 +81,7 @@ arrays of m n d, three for cityblock and up to some fifteen. A table of haversin
 Every GUARD holds arrays of the inputs' or the answer's size. All but the ranks runs on the session's device.
 CARE: once per node and set of shapes; the loops are over axes, outputs and arguments. State: none. Unsafe memory operations:
 none."""
+from std.math import inf
 from checks.numerics import identical_log64  # the owned float64 log: a host number that enters the gradient's bits
 from autograd.rankn import ShapeN, rn_broadcast
 from autograd.function_rule_kit import (
@@ -285,11 +292,18 @@ def _line_where(mut p: RuleProgram, kind: Int, v: Int, value: Float32) raises ->
 
 
 def _safe(mut p: RuleProgram, v: Int) raises -> Int:
-    """v with 1 for 0: a divisor whose zeros are refused, or belong to pairs whose gradient is 0 (a row with itself)."""
+    """v with 1 for 0: a divisor whose zeros are refused, or belong to pairs whose gradient is 0 (two equal points)."""
     var zero = p.number(v, Float32(0))
     var at = p.compare(RULE_EQ, v, zero)
     var one = p.number(v, Float32(1))
     return p.pick(at, one, v)
+
+
+def _over_root(mut p: RuleProgram, g: Int, y: Int) raises -> Int:
+    """g over the distance y, 0 where y is 0: over infinity there, `_safe`'s own steps with another number. Two equal rows
+    then add nothing to a sum over rows, where g over 1 would add and take away the row itself, and leave its rounding."""
+    var at = p.compare(RULE_EQ, y, p.number(y, Float32(0)))
+    return p.div(g, p.pick(at, p.number(y, inf[DType.float32]()), y))
 
 
 def _one_less(mut p: RuleProgram, v: Int) raises -> Int:
@@ -1102,12 +1116,6 @@ struct _Pairs(Copyable, Movable):
         return not (self.code == _SQEUCLIDEAN or self.code == _NAN_SQEUCLIDEAN or self.code == _CITYBLOCK
                     or self.code == _CHEBYSHEV or self.code == _POWERS or self.code == _CANBERRA or self.code == _CHI2)
 
-    def root_at_zero(self) -> Bool:
-        """The distance has no derivative where it is 0."""
-        return (self.code == _EUCLIDEAN or self.code == _SEUCLIDEAN or self.code == _MAHALANOBIS
-                or self.code == _NAN_EUCLIDEAN or self.code == _CHEBYSHEV or self.code == _MINKOWSKI
-                or self.code == _JENSENSHANNON or self.code == _HAVERSINE)
-
     def is_angle(self) -> Bool:
         """The distance is one of unit rows."""
         return self.code == _COSINE or self.code == _CORRELATION or self.code == _SIMILARITY
@@ -1208,7 +1216,7 @@ def _give_pairs(call: RuleCall, mut r: RuleBuild, s: _Pairs, held: List[Int], g:
     if s.code == _NAN_EUCLIDEAN or s.code == _NAN_SQEUCLIDEAN:
         _present(r, s, v, g, y)
         return
-    var k = r.backward.scale(g, Float32(2)) if s.code == _SQEUCLIDEAN else r.backward.div(g, _safe(r.backward, y))
+    var k = r.backward.scale(g, Float32(2)) if s.code == _SQEUCLIDEAN else _over_root(r.backward, g, y)
     var x = v[0]
     var z = v[1]
     if s.table:
@@ -1337,7 +1345,7 @@ def _present(mut r: RuleBuild, s: _Pairs, v: List[Int], g: Int, y: Int) raises:
     z = r.backward.pick(my, r.backward.sub(z, middle), none)
     var x = z if s.same else r.backward.pick(mx, r.backward.sub(v[0], middle), none)
     var number = r.backward.matmul(mx, r.backward.transpose(my))
-    var k = r.backward.scale(g, Float32(2)) if s.code == _NAN_SQEUCLIDEAN else r.backward.div(g, _safe(r.backward, y))
+    var k = r.backward.scale(g, Float32(2)) if s.code == _NAN_SQEUCLIDEAN else _over_root(r.backward, g, y)
     var d = r.backward.dim(v[0], 1)
     k = r.backward.div(r.backward.scale(k, Float32(d)), _safe(r.backward, number))
     for side in range(1 if s.same else 2):  # small-loop(the two sides)
@@ -1537,17 +1545,21 @@ def _edges(mut p: RuleProgram, s: _Pairs, x: Int, y: Int, mut lines: List[Int]) 
             in_y = p.sum(in_y, [0])
         lines.append(p.line(p.mul(in_x, in_y)))
         return
-    # an order below 1: a coordinate equal in both points
+    # an order below 1: a coordinate equal in both points, whose slope is infinite where another coordinate differs. Two
+    # equal points are a corner like any other distance's (along every line through it D is c |t|) and are served
     if not s.table:
-        lines.append(_line_where(p, RULE_EQ, p.sub(x, y), Float32(0)))
+        var apart = p.sub(x, y)
+        var none = p.number(apart, Float32(0))
+        var equal = p.compare(RULE_EQ, apart, none)
+        if s.code == _MINKOWSKI:  # (the power itself, sum |T|^p, has an infinite slope at equal points too)
+            equal = p.mul(equal, p.largest(p.compare(RULE_NE, apart, none), [p.rank(apart) + s.back]))
+        lines.append(p.line(equal))
         return
-    # of a table the share of the coordinates that differ, the library's own distance `hamming`
+    # of a table the share of the coordinates that differ, the library's own distance `hamming`: 0 for two equal points
+    # (a table with itself: its diagonal), 1 where every one differs
     var members = rule_mark(String("XA"), 0) + ", " + rule_mark(String("XB"), 1) + ", \"metric\": \"hamming\""
     var share = p.call(String("spatial.distance.cdist"), [x, y], members, [s.x_dims[0], s.y_dims[0]])
-    var some = _line_where(p, RULE_LT, share, Float32(1))
-    if s.same:
-        some = p.mul(some, p.line(p.pattern(s.x_dims[0], RULE_NE)))
-    lines.append(some)
+    lines.append(p.mul(_line_where(p, RULE_LT, share, Float32(1)), _line_where(p, RULE_GT, share, Float32(0))))
 
 
 def _flat_rows(mut p: RuleProgram, x: Int, centred: Bool) raises -> Int:
@@ -1562,20 +1574,13 @@ def _flat_rows(mut p: RuleProgram, x: Int, centred: Bool) raises -> Int:
     return _line_where(p, RULE_EQ, top, Float32(0))
 
 
-def _refuse_pairs(call: RuleCall, mut r: RuleBuild, s: _Pairs, square: Bool) raises:
-    """The guard of a distance: `square`: the answer is a table (of a table with itself its diagonal is constant)."""
+def _refuse_pairs(call: RuleCall, mut r: RuleBuild, s: _Pairs) raises:
+    """The guard of a distance. (Two equal points are served: module note, TWO EQUAL POINTS.)"""
     var lines = List[Int]()
     var words = String("an answer is not a finite number")
-    if s.root_at_zero():
-        words = String("two points are equal (or a distance is not a finite number), where their distance has no derivative")
-        var none = _line_where(r.guard, RULE_EQ, r.n, Float32(0))
-        if square and s.same:
-            var off = r.guard.pattern(s.x_dims[0], RULE_NE)
-            none = r.guard.mul(none, r.guard.line(off))
-        lines.append(none)
     if s.code == _HAVERSINE:
         lines.append(_line_where(r.guard, RULE_GE, r.n, _OPPOSITE))
-        words += ", or opposite"
+        words += ", or two points are opposite, where their distance has no derivative"
     if not (s.is_angle() or s.has_edges()):
         _refuse_lines(r, lines^, words)
         return
@@ -1689,7 +1694,7 @@ def _tables(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     elif s.same:
         g = _with_itself(r.backward, g, False)
     _give_pairs(call, r, s, held, g, answer)
-    _refuse_pairs(call, r, s, not condensed)
+    _refuse_pairs(call, r, s)
     return True
 
 
@@ -1734,7 +1739,7 @@ def _nearest(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if answer >= 0:
         answer = r.backward.reshape(answer, [m, 1])
     _give_pairs(call, r, s, held, g, answer)
-    _refuse_pairs(call, r, s, False)
+    _refuse_pairs(call, r, s)
     return True
 
 
@@ -1780,7 +1785,7 @@ def _kernels(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         if s.same:
             g = _with_itself(r.backward, g, False)
         _give_pairs(call, r, s, held, g, answer if word == "cosine" else -1)
-        _refuse_pairs(call, r, s, True)
+        _refuse_pairs(call, r, s)
         return True
     if word != "linear" and word != "polynomial" and word != "poly" and word != "sigmoid":
         return False
@@ -1872,7 +1877,7 @@ def _rows_with_rows(call: RuleCall, mut r: RuleBuild, code: Int, x: Int, y: Int,
     if answer >= 0:
         answer = r.backward.reshape(answer, [m, 1])
     _give_pairs(call, r, s, held, g, answer)
-    _refuse_pairs(call, r, s, False)
+    _refuse_pairs(call, r, s)
     return True
 
 
@@ -1889,7 +1894,7 @@ def _broadcast_rows(call: RuleCall, mut r: RuleBuild, s: _Pairs) raises -> Bool:
     if answer >= 0:
         answer = r.backward.reshape(answer, kept)
     _give_pairs(call, r, s, held, g, answer)
-    _refuse_pairs(call, r, s, False)
+    _refuse_pairs(call, r, s)
     return True
 
 

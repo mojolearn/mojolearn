@@ -1,7 +1,7 @@
 diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metrics.mojo
 --- a/autograd/function_rules_metrics.mojo
 +++ b/autograd/function_rules_metrics.mojo
-@@ -1466,3 +1466,3 @@
+@@ -1474,3 +1474,3 @@
      var top = p.largest(among, [p.rank(among) + back])
      var at = p.compare(RULE_EQ, among, top)
 -    return p.div(at, _along(p, at, back))
