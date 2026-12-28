@@ -1,0 +1,12 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -1404,7 +1404,7 @@
+         raise _not_fitted(who)
+     var kind = Int(slot[].scalars[CAUSAL_S_DR_BOOT if dr else CAUSAL_S_META_BOOT]) - 1
+     if kind < BOOT_PIVOT:
+-        raise Error("AttributeError: " + who + ": " + ("ate_interval" if mean else "effect_interval")
++        raise Error("AttributeError: " + who + ": " + ("ate_interval" if not mean else "effect_interval")  # SABOTAGE w1047a-boot-unasked: the refusal names the other method, both columns
+                     + " needs fit(..., inference='bootstrap')")
+     var d = Int(slot[].scalars[CAUSAL_S_DR_FEATURES if dr else CAUSAL_S_META_FEATURES])
+     if d == 0:  # a DRLearner fitted without X has one effect
