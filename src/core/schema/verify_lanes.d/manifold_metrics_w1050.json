@@ -109,5 +109,10 @@
    "note": "Isomap(metric='seuclidean') without metric_params: the neighbours search needs the variances, at fit and again at transform; refused, never guessed. Fault arm w1050-isomap-variance-unasked (the refusal is passed over): the fit takes X's own variance and answers, WRONG.",
    "estimator": "Isomap", "construct": {"n_neighbors": 2, "n_components": 1, "metric": "seuclidean"}, "fit": false,
    "expect_refusal": "metric 'seuclidean' needs the variances",
-   "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 2.0, 6.0, 14.0]}]}]}
+   "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 2.0, 6.0, 14.0]}]}]},
+  {"lane": "identity.w1050.bisecting-kmeans-init-array-refused", "old_case": "lane w1050: BisectingKMeans(init=<array>)", "profile": "identity",
+   "note": "BisectingKMeans(n_clusters=2, init=[[0], [4]]): scikit-learn's BisectingKMeans takes 'k-means++', 'random' or a callable and refuses an array of centers (each bisection has two of its own); refused in its words. Fault arm w1050-bisecting-init-words-lost (a value of another kind is not refused in the parameter's own words): the array is refused as one the C path does not serve, WRONG.",
+   "estimator": "BisectingKMeans", "construct": {"n_clusters": 2, "init": [[0.0], [4.0]]}, "fit": false,
+   "expect_refusal": "The 'init' parameter of BisectingKMeans must be a str among {'k-means++', 'random'}",
+   "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 4.0, 5.0]}]}]}
  ]}

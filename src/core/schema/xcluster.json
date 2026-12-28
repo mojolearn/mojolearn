@@ -212,17 +212,20 @@
           "default": "random",
           "pack": {"word": 2},
           "spellings": {"random": 0, "k-means++": 1},
-          "enum_text": "NotImplementedError: mojolearn BisectingKMeans: init={repr} is not implemented; 'random' or 'k-means++'",
+          "enum_text": "InvalidParameterError: The 'init' parameter of BisectingKMeans must be a str among {'k-means++', 'random'} (a callable is never called inside the library). Got {repr} instead.",
           "kind_texts": [
-            "NotImplementedError: mojolearn BisectingKMeans: init={repr} is not implemented; 'random' or 'k-means++'",
-            "NotImplementedError: mojolearn BisectingKMeans: init={repr} is not implemented; 'random' or 'k-means++'",
-            "NotImplementedError: mojolearn BisectingKMeans: init={repr} is not implemented; 'random' or 'k-means++'",
+            "InvalidParameterError: The 'init' parameter of BisectingKMeans must be a str among {'k-means++', 'random'} (a callable is never called inside the library). Got {repr} instead.",
+            "InvalidParameterError: The 'init' parameter of BisectingKMeans must be a str among {'k-means++', 'random'} (a callable is never called inside the library). Got {repr} instead.",
+            "InvalidParameterError: The 'init' parameter of BisectingKMeans must be a str among {'k-means++', 'random'} (a callable is never called inside the library). Got {repr} instead.",
             "",
-            "NotImplementedError: mojolearn BisectingKMeans: init={repr} is not implemented; 'random' or 'k-means++'"
+            "InvalidParameterError: The 'init' parameter of BisectingKMeans must be a str among {'k-means++', 'random'} (a callable is never called inside the library). Got {repr} instead.",
+            "InvalidParameterError: The 'init' parameter of BisectingKMeans must be a str among {'k-means++', 'random'} (a callable is never called inside the library). Got {repr} instead.",
+            "InvalidParameterError: The 'init' parameter of BisectingKMeans must be a str among {'k-means++', 'random'} (a callable is never called inside the library). Got an array instead."
           ],
           "stage": "fit",
           "value": "str",
-          "doc": "How each bisection's two centers start: 'random' or 'k-means++'."
+          "note": "lane w1050: scikit-learn's BisectingKMeans takes the two names or a callable (sklearn/cluster/_bisect_k_means.py _parameter_constraints) and refuses an array, which only KMeans and MiniBatchKMeans take: refused here in its words",
+          "doc": "How each bisection's two centers start: 'random' or 'k-means++'. As scikit-learn's BisectingKMeans, it takes no array of centers: a bisection has two centers of its own."
         },
         {
           "name": "bisecting_strategy",
