@@ -1,0 +1,20 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -2952,7 +2952,7 @@
+     for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (each factor swapped in)
+         var count = 2 if slot[].ranks[i] == 2 else 1
+         for k in range(count):  # small-loop(one parameter's one or two factors)
+-            swap(slot[].slots[2 * i + k], copies[c])
++            _ = len(copies[c])  # SABOTAGE cov-c2-seq-load-wrong: a loaded Adafactor factor is never kept (both columns)
+             c += 1
+     slot[].words[0] = Int64(Int(t))
+     slot[].lr = lr
+@@ -3384,7 +3384,7 @@
+     slot[].a.append(Int(slot[].sc.unsafe_ptr()))
+     slot[].a.append(Int(sc.unsafe_ptr()))
+     var copy_words: List[Int] = [Int(slot[].words.unsafe_ptr()), Int(slot[].handles.unsafe_ptr()), k, n, sc_len,
+-                                 len(saved), Int(t), Int(sc_given), Int(sc_t)]
++                                 len(saved), Int(t) + 1, Int(sc_given), Int(sc_t)]  # SABOTAGE cov-c2-seq-load-wrong: one step more
+     for i in range(len(copy_words)):  # small-loop(nine copy words)
+         slot[].p.append(copy_words[i])
+     _ = _table(_seq_table(), slot, SO_IMPORT)

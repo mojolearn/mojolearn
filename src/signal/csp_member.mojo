@@ -144,8 +144,8 @@ struct CspMemberSlot(Copyable, Movable, Defaultable):
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as CspMemberStore
 # / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals; FREE's lists are
 # freed after the unlock). V3: the store became MemberStoreTable[CspMemberSlot] (generation / live moved from the slot
-# to the store's cell); name and version moved together.
-comptime _STORE = MemberStore[CspMemberSlot, "MojolearnCspMemberStoreV3", 3, "CSP", _CHUNK, _INDEX_SPAN]
+# to the store's cell). V4: the slot gained `notices`; name and version moved together each time.
+comptime _STORE = MemberStore[CspMemberSlot, "MojolearnCspMemberStoreV4", 4, "CSP", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[CspMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

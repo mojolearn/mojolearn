@@ -1,0 +1,10 @@
+diff --git a/x_linear/linear_fn_entry.mojo b/x_linear/linear_fn_entry.mojo
+--- a/x_linear/linear_fn_entry.mojo
++++ b/x_linear/linear_fn_entry.mojo
+@@ -306,5 +306,5 @@
+     # of its own, as it copies a Pipeline's (core/device_store.mojo `store_from`: Metal copies into the enqueuing context's
+     # buffer from any of the device's; a kernel alone needs the buffer to be its own context's)
+-    var x = FormX(form, x_at, n, q[unsafe_offset=_D], x_dtype, MEMBER_OP_FIT, True)
++    var x = FormX(form, x_at, n, q[unsafe_offset=_D], x_dtype, MEMBER_OP_FIT, False)  # SABOTAGE w999-ridge-rows-home (lane w999): the class is asked, which says no for a linear model's fit, so the rows come home
+     form.fit(x.view, MemberMatrix(a[unsafe_offset=1], n, t, MEMBER_F32), weights, 0, MemberMatrix(), List[String](),
+              List[SchemaValue]())

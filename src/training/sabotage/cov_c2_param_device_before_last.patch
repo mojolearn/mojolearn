@@ -1,0 +1,11 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -4267,7 +4267,7 @@
+     for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups
+         total += slot[].groups[gi].count
+     if j < 0:
+-        j += total
++        j += total - 1  # SABOTAGE cov-c2-param-device-before-last: -1 is the parameter before the last (both columns)
+     if j < 0 or j >= total:
+         raise Error("ValueError: optimizer parameter index is out of range")
+     var gi = 0

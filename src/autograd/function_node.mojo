@@ -1286,7 +1286,7 @@ def fn_outputs(mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: F
             rec.outs[loose_at[j]] = FnOut(extra, rec.outs[loose_at[j]].field)
 
 
-def fn_token_entry(mut rec: FnRecord) -> Int:
+def fn_token_entry(mut rec: FnRecord) raises -> Int:
     """Lane w998: the TOKEN (FN_TOKEN_OUTPUT) as one more output of the call `rec` records, a field of a RESULT minted
     here and kept by the record; its place among the record's outputs. For a node whose function answered nothing a
     tensor can hold; once per call of such a node."""

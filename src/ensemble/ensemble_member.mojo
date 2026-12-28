@@ -307,6 +307,7 @@ from core.member_plan_cw import (  # nested-meta AUDIT C / H: the per-fit tables
 # lane w708c: the label 1 of a nested RidgeClassifierCV's `scoring`
 from core.member_class_weight import member_cw_subset  # audit w974a: a nested search's candidates (`_fit_search_body`)
 from core.member_label_one import member_plan_label_one, member_plan_label_one_set, member_plan_label_one_narrow
+from core.member_label_one import member_label_words_read, member_label_words_same
 from ensemble.bag_draws import BagWeights, bag_weights, bag_rows_count, bag_draw_units, bag_counts_units
 from core.label_weights_native_api import (
     LabelWeightsDriver, LabelWeightsRequest, LABEL_WEIGHTS_COUNTS, LABEL_WEIGHTS_ROWS,
@@ -13565,11 +13566,12 @@ def _fit_begun[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     """`_fit` of a state that fits something. `adopted` (lane w931a; a Stacking(cv='prefit'), a SelectFromModel(prefit=
     True), a CalibratedClassifierCV over a FrozenEstimator): known when this compiles, so its checks and its drivers
     (`_prefit_check`, `_fit_run`) are in no statement of any other fit."""
-    if call[].value != 0.0:
-        # (lane w708c) the word of the label 1 among this fit's own labels (core/member_label_one.mojo), said by the C
-        # door for its caller's fit; a fit another meta-estimator makes carries none (its plans were marked by it)
-        _label_one_down(slot, call[].value)
-        call[].value = 0.0
+    if call[].labels_told.rows > 0:
+        # (lane w708c) the label words of this fit's own labels (core/member_label_one.mojo), said by the C door for its
+        # caller's fit; a fit another meta-estimator makes carries none (its plans were marked by it)
+        if _hands_labels(slot[].kind):
+            _label_one_down(slot, member_label_words_read(call[].labels_told))
+        call[].labels_told = MemberMatrix()
     _kept_take(slot, call)
     _seed_fit_begin(slot, call)
     try:
@@ -13597,33 +13599,31 @@ def _hands_labels(kind: Int) -> Bool:
             or kind == META_TUNED_THRESHOLD)
 
 
-def _label_one_plans(mut plans: List[MemberPlan], word: Float64, mut below: List[Int]) raises:
-    """Write the label 1's `word` on each of `plans` that carries one; the plan store handles of the nested
+def _label_one_plans(mut plans: List[MemberPlan], words: List[Float64], mut below: List[Int]) raises:
+    """Write the label `words` on each of `plans` that carries them; the plan store handles of the nested
     meta-estimators that hand their y on are appended to `below`."""
     for u in range(len(plans)):  # small-loop(one meta-estimator's nested plans)
         if member_plan_label_one(plans[u]):
-            member_plan_label_one_set(plans[u], word)
+            member_plan_label_one_set(plans[u], words)
         elif plans[u].family == MEMBER_FAMILY_ENSEMBLE and len(plans[u].params) >= 2 and (
                 _hands_labels(Int(plans[u].params[0])) or Int(plans[u].params[0]) == META_MULTI_CLASSIFIER):
-            # (a nested MultiOutputClassifier's outputs share the one word the C door found for all of them, or NaN)
+            # (a nested MultiOutputClassifier's outputs share the words the C door found for all of them, or NaN)
             var handle = meta_admit_handle(plans[u])
             if handle != 0:
                 below.append(handle)
 
 
-def _label_one_down(slot: _SlotPtr, word: Float64) raises:
-    """THE LABEL 1 of this fit's own labels to every nested RidgeClassifierCV fitted on them, through the nested
-    meta-estimators that hand their y on (their plan store entries, which this state's entry owns). Nothing for a kind
-    that hands codes. A walk of the nested plans, once per fit the C door makes; nothing per fold or unit."""
-    if not _hands_labels(slot[].kind):
-        return
+def _label_one_down(slot: _SlotPtr, words: List[Float64]) raises:
+    """THE LABEL WORDS of this fit's own labels to every nested linear classifier with a `scoring` fitted on them, through
+    the nested meta-estimators that hand their y on (their plan store entries, which this state's entry owns). A walk of
+    the nested plans, once per fit the C door makes of a kind that hands labels on; nothing per fold or unit."""
     var below = List[Int]()
-    _label_one_plans(slot[].base_plans, word, below)
-    _label_one_plans(slot[].plans, word, below)
-    _label_one_entries(below^, word)
+    _label_one_plans(slot[].base_plans, words, below)
+    _label_one_plans(slot[].plans, words, below)
+    _label_one_entries(below^, words)
 
 
-def _label_one_entries(var below: List[Int], word: Float64) raises:
+def _label_one_entries(var below: List[Int], words: List[Float64]) raises:
     """`_label_one_plans` on the plan store entries `below` names and on those below them, each under the store's lock."""
     var store = _PLANS.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
@@ -13632,13 +13632,13 @@ def _label_one_entries(var below: List[Int], word: Float64) raises:
         shared_slot_lock(lock)
         try:
             var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
-            _label_one_plans(entry[].plans, word, below)
+            _label_one_plans(entry[].plans, words, below)
         finally:
             shared_slot_unlock(lock)
 
 
-def meta_state_label_one(state: Int, words: List[Float64]) raises:
-    """A MultiOutputClassifier's fit: each output's word of the label 1 (`words`, one an output) on the plans its units
+def meta_state_label_one(state: Int, words: List[List[Float64]]) raises:
+    """A MultiOutputClassifier's fit: each output's label words (`words`, one list an output) on the plans its units
     are fitted with: one base plan an output when the outputs' words differ (THE OUTPUT PLANS, `_expand`), else the
     base plan(s) it has. Once per such fit."""
     var slot = _SlotPtr(unsafe_from_address=_held(state))
@@ -13646,7 +13646,7 @@ def meta_state_label_one(state: Int, words: List[Float64]) raises:
         return
     var same = True
     for j in range(1, len(words)):  # small-loop(the outputs)
-        same = same and words[j] == words[0]
+        same = same and member_label_words_same(words[j], words[0])
     if same:
         var below = List[Int]()
         _label_one_plans(slot[].base_plans, words[0], below)
@@ -13663,10 +13663,15 @@ def meta_state_label_one(state: Int, words: List[Float64]) raises:
             slot[].base_plans[j] = one[0].copy()
         return
     if not member_plan_label_one(slot[].base_plans[0]):
-        # a nested meta-estimator's one plan entry serves every output: refused only where a scorer below it reads it
+        # a nested meta-estimator's one plan entry serves every output: the label 1's word where all agree on it, no table
+        # of their labels, refused only where a scorer below it reads what they differ in
         var below = List[Int]()
-        _label_one_plans(slot[].base_plans, nan_f64(), below)
-        _label_one_entries(below^, nan_f64())
+        var shared: List[Float64] = [words[0][0], nan_f64()]
+        for j in range(1, len(words)):  # small-loop(the outputs)
+            if words[j][0] != shared[0]:
+                shared[0] = nan_f64()
+        _label_one_plans(slot[].base_plans, shared, below)
+        _label_one_entries(below^, shared)
         return
     var template = slot[].base_plans[0].copy()
     var mask = slot[].base_masks[0] if len(slot[].base_masks) > 0 else 0

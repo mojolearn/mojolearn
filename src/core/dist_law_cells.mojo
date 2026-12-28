@@ -42,10 +42,9 @@ from core.dist_law_words import (
     LawArgs, DLO_ABS, DLO_AFFINE, DLO_EXP, DLO_LOG, DLO_ORDER, DLO_POWER, DLO_RECIP, DLO_TRUNC, DLO_TRUNC_FAR,
 )
 from core.special_d64 import sd_log1mexp, sd_log1p, sd_logaddexp
-from core.special_tails_eval import (
-    TailsP, _operand, _operand_offset, _uniform_midpoint, ST_LAWS_LAST, ST_MORE, TP_MODE, TP_OPS, TP_OP_WORDS,
-)
+from core.special_tails_eval import TailsP, _uniform_midpoint, ST_LAWS_LAST, ST_MORE
 from core.tails_d64 import d_betainc, d_betaincinv, d_log_beta
+from core.tails_plan import _operand, _operand_offset, TP_MODE, TP_OPS, TP_OP_WORDS
 
 #: the nodes of a piece of a mean's integral (core/contin_laws_moments.mojo `quantile_node`)
 comptime LAW_NODES = QUANTILE_LOW + QUANTILE_HIGH + 1

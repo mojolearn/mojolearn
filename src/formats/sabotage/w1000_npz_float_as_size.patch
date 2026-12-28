@@ -1,0 +1,12 @@
+diff --git a/formats/sparse_npz.mojo b/formats/sparse_npz.mojo
+--- a/formats/sparse_npz.mojo
++++ b/formats/sparse_npz.mojo
+@@ -383,7 +383,7 @@
+ def _whole(member: NativeArchiveDecoded, name: String, path: String) raises:
+     """The member's numbers are int32 or int64 ones: a float's bits are never read as a size or an index."""
+     var dtype = member.layout.dtype
+-    if dtype != "<i4" and dtype != "<i8":
++    if dtype == "<u1":  # SABOTAGE (w1000-npz-float-as-size): a float's bits are read as sizes and indices
+         raise _refused(path, "holds '" + name + "' as " + dtype + ", not as int32 or int64")
+
+

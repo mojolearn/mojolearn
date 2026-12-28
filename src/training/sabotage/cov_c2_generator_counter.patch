@@ -1,0 +1,29 @@
+--- a/training/generator_member.mojo
++++ b/training/generator_member.mojo
+@@ -362,7 +362,7 @@
+     """`generator_snapshot`: {'seed', 'counter'} after `generator_validate`."""
+     gen_state_check(False, slot[].counter)
+     slot[].words[0] = bitcast[DType.int64](slot[].seed)
+-    slot[].words[3] = Int64(slot[].counter)
++    slot[].words[3] = Int64(slot[].counter + 1)  # SABOTAGE cov-c2-generator-counter: one stream too many (both columns)
+
+
+ def _load_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
+@@ -374,7 +374,7 @@
+     gen_state_check(False, counter)  # the hook checked it; one compare keeps a hand-made word list honest
+     slot[].seed = o.bits(GEN_O_STATE)
+     slot[].counter = counter
+-    slot[].words[3] = Int64(counter)
++    slot[].words[3] = Int64(counter + 1)  # SABOTAGE cov-c2-generator-counter
+
+
+ # ---------------------------------------------------------------- dropout of a device tensor (lane leftovers-b)
+@@ -632,7 +632,7 @@
+     elif query == GEN_Q_LOAD_STATE_DICT:
+         _load_state_dict(slot, call)
+     elif query == GEN_Q_NEXT_STREAM:
+-        slot[].words[1] = Int64(_next(slot))
++        slot[].words[1] = Int64(_next(slot) + 1)  # SABOTAGE cov-c2-generator-counter
+     else:
+         member_unsupported("Generator", operation)
+     return 0

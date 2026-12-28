@@ -1,0 +1,13 @@
+diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_member.mojo
+--- a/sequence/nn_graph_layer_member.mojo
++++ b/sequence/nn_graph_layer_member.mojo
+@@ -1354,7 +1354,8 @@
+ def _put_tensor(slot: _SlotP, call: _CallP, which: Int, var name: String, rows: Int, cols: Int) raises:
+     """One named tensor of the layer as a RESULT copy (a branch per state list: no pointer to a field kept)."""
+     if which == _T_W:
+-        nn_put_copy(call, name^, slot[].w, rows, cols)
++        var zeros = List[Float32](length=len(slot[].w), fill=Float32(0))  # SABOTAGE cov-c3-graph-state-weight-zero: the main weight reads 0 (both columns)
++        nn_put_copy(call, name^, zeros, rows, cols)
+     elif which == _T_B:
+         nn_put_copy(call, name^, slot[].b, rows, cols)
+     elif which == _T_WR:

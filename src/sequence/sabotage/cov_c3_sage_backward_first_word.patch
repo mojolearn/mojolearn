@@ -1,0 +1,11 @@
+diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_member.mojo
+--- a/sequence/nn_graph_layer_member.mojo
++++ b/sequence/nn_graph_layer_member.mojo
+@@ -1296,6 +1296,7 @@
+         # lin_l.grad_bias_ is zeros without a bias (the door replaces db)
+         for i in range(f):  # data fill of f words
+             slot[].gb[i] = 0
++    _F32P(unsafe_from_address=dx.addr)[unsafe_offset=0] = Float32(-1)  # SABOTAGE cov-c3-sage-backward-first-word (both columns)
+     slot[].has_grad = True
+     nn_out_finish(call, dx^, "grad_x", n, d)  # the schema's output name (lane fix-csmoke)
+

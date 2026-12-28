@@ -48,7 +48,7 @@ from std.memory import bitcast
 from core.transport_abi import (
     XP_DEV_CREATE, XP_DEV_PUT, XP_DEV_READ, XP_DEV_FREE, XP_DEV_WRITE, XP_DEV_FINITE, XP_DEV_COLUMNS,
     XP_DEV_SHUFFLES, XP_DEV_REPLACED, XP_DEV_AVERAGES, XP_DEV_TREE_WALK, XP_DEV_SORTED, XP_DEV_READ_PART,
-    XP_DEV_TAKE_ROWS, XP_DEV_CATEGORY_CODES, XP_DEV_NEGATIVE, XP_DEV_LENT,
+    XP_DEV_TAKE_ROWS, XP_DEV_CATEGORY_CODES, XP_DEV_NEGATIVE, XP_DEV_LENT, XP_DEV_ENTRIES,
 )
 from core.fold_x_word import fold_x_slot, fold_x_word
 # THE HAND-OFF COUNTS (RUC_HANDOFF crossings, RUC_HANDOFF_SLOTS slots made): counted in every build, the shipped units
@@ -414,6 +414,25 @@ def member_device_tree_walk(route: DeviceRoute, a: List[Int], trees: Int, nodes:
     """core/tree_walk_average.mojo `tree_walk_host` on `route`'s device; a[9] the answer's address."""
     _ = xp_transport_call(xp_store_ref(route.mode, route.vendor), XP_DEV_TREE_WALK, a,
                           [trees, nodes, width, nf, points, cap, Int(bitcast[DType.int64](divisor))])
+
+
+def member_handoff_entries(h: MemberHandoff, mut starts: List[Int32], mut columns: List[Int32],
+                           mut values: List[Float32]) raises:
+    """The CSR matrix of the slot's rows, a carrier's own answer (lane w999): the entries that are not zero, found on the
+    device (XP_DEV_ENTRIES). `starts` becomes rows + 1 words; only the entries cross. Two calls: the size, then them."""
+    starts = List[Int32](length=h.rows + 1, fill=Int32(0))
+    columns = List[Int32]()
+    values = List[Float32]()
+    if h.rows * h.cols <= 0:
+        return
+    var sized: List[Int] = [Int(starts.unsafe_ptr()), 0, 0]
+    var count = xp_transport_call(h.store, XP_DEV_ENTRIES, sized, [h.slot, h.rows, h.cols])
+    if count > 0:
+        columns = List[Int32](length=count, fill=0)
+        values = List[Float32](length=count, fill=0.0)
+        var filled: List[Int] = [Int(starts.unsafe_ptr()), Int(columns.unsafe_ptr()), Int(values.unsafe_ptr())]
+        _ = xp_transport_call(h.store, XP_DEV_ENTRIES, filled, [h.slot, h.rows, h.cols])
+    _ = len(starts) + len(columns) + len(values)  # written through their addresses above
 
 
 def member_identity_columns(k: Int) -> List[Int32]:

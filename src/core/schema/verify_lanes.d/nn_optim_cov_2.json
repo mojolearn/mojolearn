@@ -1,0 +1,204 @@
+{"source": "lane w1015 (2026-12-28, coverage group c2): the methods of RMSprop, Adagrad, Lion and Adafactor no verify test judged (the setters, zero_grad, the added parameter group, the averaged step, the load, the factored state). Every answer is worked by hand in its note from the reference's own update rule, read and never run (PyTorch 2.11 torch/optim/rmsprop.py, adagrad.py, _adafactor.py; Chen et al. 2023, arXiv 2302.06675, for Lion; torch DistributedDataParallel's mean over the world size). The optimizer's state buffers are set by the names its `state` attribute reads: state.0, state.1, state.2 (RMSprop's momentum buffer, square average and gradient average; Adagrad's sum and Lion's momentum in their own places, the others unused), Adafactor's by parameter. Fault arms: training/sabotage/cov_c2_*.patch and the family's own (tools/identity_lanes/coverage_sabotage.tsv, the rows of lane w1015).",
+ "lanes": [
+  {"lane": "identity.cov.nn_optim.rmsprop.set_state", "profile": "identity",
+   "note": "RMSprop(lr=1, alpha=0.75, eps=1, momentum=0.5): set_lr(0.5), set_t(3), set_state(momentum buffer [2, -2], square average [4, 0], gradient average zeros), then a step on p = [1, 1] with g = [2, -2]. By hand (torch/optim/rmsprop.py: v = alpha v + (1 - alpha) g^2, buf = momentum buf + g / (sqrt(v) + eps), p - lr buf): v = [3 + 1, 0 + 1] = [4, 1], g / (sqrt(v) + 1) = [2 / 3, -1], buf = [1 + 2 / 3, -1 - 1] = [1.6666667, -2], p = [1 - 0.8333333, 1 + 1] = [0.1666667, 2] to 1e-6; the step count is 3 + 1 = 4. Tamper: the step's first parameter.",
+   "estimator": "RMSprop", "construct": {"lr": 1.0, "alpha": 0.75, "eps": 1.0, "momentum": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 1.0]}]},
+     {"method": "set_lr", "values": [{"key": "value", "kind": "float", "number": 0.5}]},
+     {"method": "set_t", "values": [{"key": "value", "kind": "int", "integer": 3}]},
+     {"method": "set_state", "arrays": [{"key": "state.0", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}, {"key": "state.1", "dtype": "F32", "shape": [2], "data": [4.0, 0.0]}, {"key": "state.2", "dtype": "F32", "shape": [2], "data": [0.0, 0.0]}]},
+     {"method": "step", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}]}],
+   "expect": [{"name": "params0", "values": [0.1666666667, 2.0], "atol": 1e-6}],
+   "expect_attributes": [{"of": "t", "values": [4]}, {"of": "lr", "values": [0.5]}, {"of": "square_avg", "values": [4.0, 1.0]}]},
+
+  {"lane": "identity.cov.nn_optim.rmsprop.zero_grad", "profile": "identity",
+   "note": "RMSprop(lr=0.5, alpha=0.75, eps=1, momentum=0.5) on p = [2, -1]: a step with g = [2, -4], then zero_grad on the array [6, 8], whose zeros are the second step's gradient. By hand (torch/optim/rmsprop.py): v = 0.25 g^2 = [1, 4], buf = g / (sqrt(v) + 1) = [1, -4 / 3], p = [1.5, -0.3333333]; with g = 0 buf = 0.5 buf = [0.5, -2 / 3], p = [1.25, 0] to 1e-6. Tamper: the first step's first parameter.",
+   "estimator": "RMSprop", "construct": {"lr": 0.5, "alpha": 0.75, "eps": 1.0, "momentum": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "step", "tamper": true, "inout": true, "as": "$s1", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
+     {"method": "zero_grad", "inout": true, "as": "$z", "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [6.0, 8.0]}]},
+     {"method": "step", "inout": true, "digest": true, "arrays": [{"key": "params", "ref": "$s1", "field": "params0"}, {"key": "grads", "ref": "$z", "field": "grads0"}]}],
+   "expect": [{"name": "params0", "values": [1.25, 0.0], "atol": 1e-6}]},
+
+  {"lane": "identity.cov.nn_optim.rmsprop.param_groups", "profile": "identity",
+   "note": "RMSprop(lr=0.5, alpha=0.75, momentum=0.5) over one array, add_param_group(ParamGroup(params=1, lr=0.25)) over a second, set_group_option(-1, 'alpha', 0.25) (torch's param_groups[-1]['alpha'] = 0.25), then param_groups. By the definition of torch's Optimizer.param_groups (torch/optim/optimizer.py add_param_group: a group's own options, the constructor's for the others): group 0 keeps lr 0.5, alpha 0.75 and parameter 0; group 1 has lr 0.25, alpha 0.25, momentum 0.5 and parameter 1. No input word reaches the answer.",
+   "make": [{"estimator": "ParamGroup", "construct": {"params": 1, "lr": 0.25}}],
+   "estimator": "RMSprop", "construct": {"lr": 0.5, "alpha": 0.75, "momentum": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}]},
+     {"method": "add_param_group", "values": [{"key": "param_group", "refs": ["make:0"]}], "arrays": [{"key": "held_params", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "params", "dtype": "F32", "shape": [1], "data": [2.0]}]},
+     {"method": "set_group_option", "values": [{"key": "group", "kind": "int", "integer": -1}, {"key": "name", "kind": "str", "text": "alpha"}, {"key": "value", "kind": "float", "number": 0.25}]},
+     {"method": "param_groups", "digest": true}],
+   "expect": [{"name": "0.lr", "values": [0.5], "atol": 0}, {"name": "0.alpha", "values": [0.75], "atol": 0}, {"name": "0.params", "values": [0], "atol": 0},
+              {"name": "1.lr", "values": [0.25], "atol": 0}, {"name": "1.alpha", "values": [0.25], "atol": 0}, {"name": "1.momentum", "values": [0.5], "atol": 0}, {"name": "1.params", "values": [1], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.rmsprop.load_state_dict", "profile": "identity",
+   "note": "RMSprop(lr=0.5, alpha=0.75) steps once on p = [1, -1] with g = [2, -4]; its state_dict is loaded into a fresh RMSprop(lr=1, alpha=0.5) over the same array, whose state_dict is read. By hand (torch/optim/rmsprop.py: square_avg = 0.25 g^2 = [1, 4], step 1; torch's load_state_dict takes the saved group's options): exact in binary. A load that did nothing has no state entry and lr 1. Tamper: the step's gradient.",
+   "make": [{"estimator": "RMSprop", "construct": {"lr": 0.5, "alpha": 0.75}}],
+   "estimator": "RMSprop", "construct": {"lr": 1.0, "alpha": 0.5}, "fit": false, "calls": [
+     {"on": 0, "method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"on": 0, "method": "step", "tamper": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
+     {"on": 0, "method": "state_dict", "as": "$sd"},
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "load_state_dict", "arrays": [{"key": "state_dict", "ref": "$sd", "field": "*dict"}]},
+     {"method": "state_dict", "digest": true}],
+   "expect": [{"name": "state.0.step", "values": [1.0], "atol": 0}, {"name": "state.0.square_avg", "values": [1.0, 4.0], "atol": 0}, {"name": "param_groups.0.lr", "values": [0.5], "atol": 0}, {"name": "param_groups.0.alpha", "values": [0.75], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.rmsprop.step_all_reduce", "profile": "identity",
+   "note": "RMSprop(lr=0.5, alpha=0.75, eps=1), one step_all_reduce on p = [1, -1] over the replica gradients [1, -2] and [3, -6]. By hand: their mean (torch DistributedDataParallel divides by the world size) is [2, -4]; v = 0.25 g^2 = [1, 4], g / (sqrt(v) + 1) = [2 / 2, -4 / 3] (torch/optim/rmsprop.py), p = [1 - 0.5, -1 + 0.6666667] = [0.5, -0.3333333] to 1e-6. The second replica left out gives 0.8 for the first. Tamper: the first parameter.",
+   "estimator": "RMSprop", "construct": {"lr": 0.5, "alpha": 0.75, "eps": 1.0}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [3.0, -6.0]}]}],
+   "expect": [{"name": "params0", "values": [0.5, -0.3333333333], "atol": 1e-6}]},
+
+  {"lane": "identity.cov.nn_optim.adagrad.set_state", "profile": "identity",
+   "note": "Adagrad(lr=4, lr_decay=0.5, eps=1): set_lr(1), set_t(2), set_state(sum [12, 0]), then a step on p = [1, -1] with g = [2, -4]. By hand (torch/optim/adagrad.py at step 3: the rate is lr / (1 + (3 - 1) lr_decay) = 1 / 2 = 0.5, sum += g^2, p - rate g / (sqrt(sum) + eps)): the sum is [16, 16], its root plus eps 5, p = [1 - 0.5 x 2 / 5, -1 + 0.5 x 4 / 5] = [0.8, -0.6] to 1e-6. The step count left at 0 steps at the rate 1: 0.6 for the first. Tamper: the step's first parameter.",
+   "estimator": "Adagrad", "construct": {"lr": 4.0, "lr_decay": 0.5, "eps": 1.0}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "set_lr", "values": [{"key": "value", "kind": "float", "number": 1.0}]},
+     {"method": "set_t", "values": [{"key": "value", "kind": "int", "integer": 2}]},
+     {"method": "set_state", "arrays": [{"key": "state.0", "dtype": "F32", "shape": [2], "data": [0.0, 0.0]}, {"key": "state.1", "dtype": "F32", "shape": [2], "data": [12.0, 0.0]}, {"key": "state.2", "dtype": "F32", "shape": [2], "data": [0.0, 0.0]}]},
+     {"method": "step", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]}],
+   "expect": [{"name": "params0", "values": [0.8, -0.6], "atol": 1e-6}],
+   "expect_attributes": [{"of": "t", "values": [3]}, {"of": "lr", "values": [1.0]}, {"of": "sum", "values": [16.0, 16.0]}]},
+
+  {"lane": "identity.cov.nn_optim.adagrad.zero_grad", "profile": "identity",
+   "note": "Adagrad(lr=0.5, eps=2) on p = [2, -1]: a step with g = [2, -4], then zero_grad on the array [6, 8], whose zeros are the second step's gradient. By hand (torch/optim/adagrad.py: sum += g^2, p - lr g / (sqrt(sum) + eps)): p = [2 - 0.5 x 2 / 4, -1 + 0.5 x 4 / 6] = [1.75, -0.6666667] after the first step, and a gradient of zeros moves nothing: the same to 1e-6. The array left as it was moves the first by -0.36. Tamper: the first step's first parameter.",
+   "estimator": "Adagrad", "construct": {"lr": 0.5, "eps": 2.0}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "step", "tamper": true, "inout": true, "as": "$s1", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
+     {"method": "zero_grad", "inout": true, "as": "$z", "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [6.0, 8.0]}]},
+     {"method": "step", "inout": true, "digest": true, "arrays": [{"key": "params", "ref": "$s1", "field": "params0"}, {"key": "grads", "ref": "$z", "field": "grads0"}]}],
+   "expect": [{"name": "params0", "values": [1.75, -0.6666666667], "atol": 1e-6}]},
+
+  {"lane": "identity.cov.nn_optim.adagrad.param_groups", "profile": "identity",
+   "note": "Adagrad(lr=0.5, lr_decay=0.25) over one array, add_param_group(ParamGroup(params=1, lr=0.25, weight_decay=0.5)) over a second, set_group_option(-1, 'lr_decay', 0.125) (torch's param_groups[-1]['lr_decay'] = 0.125), then param_groups. By the definition of torch's Optimizer.param_groups (torch/optim/optimizer.py add_param_group: a group's own options, the constructor's for the others): group 0 keeps lr 0.5, lr_decay 0.25, weight_decay 0 and parameter 0; group 1 has lr 0.25, lr_decay 0.125, weight_decay 0.5 and parameter 1. No input word reaches the answer.",
+   "make": [{"estimator": "ParamGroup", "construct": {"params": 1, "lr": 0.25, "weight_decay": 0.5}}],
+   "estimator": "Adagrad", "construct": {"lr": 0.5, "lr_decay": 0.25}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}]},
+     {"method": "add_param_group", "values": [{"key": "param_group", "refs": ["make:0"]}], "arrays": [{"key": "held_params", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "params", "dtype": "F32", "shape": [1], "data": [2.0]}]},
+     {"method": "set_group_option", "values": [{"key": "group", "kind": "int", "integer": -1}, {"key": "name", "kind": "str", "text": "lr_decay"}, {"key": "value", "kind": "float", "number": 0.125}]},
+     {"method": "param_groups", "digest": true}],
+   "expect": [{"name": "0.lr", "values": [0.5], "atol": 0}, {"name": "0.lr_decay", "values": [0.25], "atol": 0}, {"name": "0.weight_decay", "values": [0.0], "atol": 0}, {"name": "0.params", "values": [0], "atol": 0},
+              {"name": "1.lr", "values": [0.25], "atol": 0}, {"name": "1.lr_decay", "values": [0.125], "atol": 0}, {"name": "1.weight_decay", "values": [0.5], "atol": 0}, {"name": "1.params", "values": [1], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.adagrad.load_state_dict", "profile": "identity",
+   "note": "Adagrad(lr=0.25, initial_accumulator_value=0.5) steps once on p = [1, -1] with g = [2, -4]; its state_dict is loaded into a fresh Adagrad(lr=1) over the same array, whose state_dict is read. By hand (torch/optim/adagrad.py: sum = 0.5 + g^2 = [4.5, 16.5], step 1; torch's load_state_dict takes the saved group's options): exact in binary. A load that did nothing reads sum [0, 0], step 0 and lr 1. Tamper: the step's gradient.",
+   "make": [{"estimator": "Adagrad", "construct": {"lr": 0.25, "initial_accumulator_value": 0.5}}],
+   "estimator": "Adagrad", "construct": {"lr": 1.0}, "fit": false, "calls": [
+     {"on": 0, "method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"on": 0, "method": "step", "tamper": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
+     {"on": 0, "method": "state_dict", "as": "$sd"},
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "load_state_dict", "arrays": [{"key": "state_dict", "ref": "$sd", "field": "*dict"}]},
+     {"method": "state_dict", "digest": true}],
+   "expect": [{"name": "state.0.step", "values": [1.0], "atol": 0}, {"name": "state.0.sum", "values": [4.5, 16.5], "atol": 0}, {"name": "param_groups.0.lr", "values": [0.25], "atol": 0}, {"name": "param_groups.0.initial_accumulator_value", "values": [0.5], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.adagrad.step_all_reduce", "profile": "identity",
+   "note": "Adagrad(lr=0.5, eps=2), one step_all_reduce on p = [1, -1] over the replica gradients [1, -2] and [3, -6]. By hand: their mean (torch DistributedDataParallel divides by the world size) is [2, -4]; p - 0.5 g / (|g| + 2) (torch/optim/adagrad.py at step 1: sum = g^2) = [1 - 0.5 x 2 / 4, -1 + 0.5 x 4 / 6] = [0.75, -0.6666667] to 1e-6. The second replica left out gives 0.9 for the first. Tamper: the first parameter.",
+   "estimator": "Adagrad", "construct": {"lr": 0.5, "eps": 2.0}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [3.0, -6.0]}]}],
+   "expect": [{"name": "params0", "values": [0.75, -0.6666666667], "atol": 1e-6}]},
+
+  {"lane": "identity.cov.nn_optim.lion.set_state", "profile": "identity",
+   "note": "Lion(lr=1, betas=(0.5, 0.75), weight_decay=0.5): set_lr(0.25), set_t(4), set_state(momentum [-4, 1]), then a step on p = [1, -1] with g = [2, -4]. By hand (Chen et al. 2023, Algorithm 2: p times 1 - lr wd, minus lr sign(b1 m + (1 - b1) g), then m = b2 m + (1 - b2) g): the interpolations are [-2 + 1, 0.5 - 2] = [-1, -1.5], both signs -1; 1 - 0.25 x 0.5 = 0.875; p = [0.875 + 0.25, -0.875 + 0.25] = [1.125, -0.625]; m = [-3 + 0.5, 0.75 - 1] = [-2.5, -0.25]; the step count is 4 + 1 = 5. Exact in binary. A momentum left at zero gives the first sign +1: 0.625. Tamper: the step's first parameter.",
+   "estimator": "Lion", "construct": {"lr": 1.0, "betas": [0.5, 0.75], "weight_decay": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "set_lr", "values": [{"key": "value", "kind": "float", "number": 0.25}]},
+     {"method": "set_t", "values": [{"key": "value", "kind": "int", "integer": 4}]},
+     {"method": "set_state", "arrays": [{"key": "state.0", "dtype": "F32", "shape": [2], "data": [-4.0, 1.0]}, {"key": "state.1", "dtype": "F32", "shape": [2], "data": [0.0, 0.0]}, {"key": "state.2", "dtype": "F32", "shape": [2], "data": [0.0, 0.0]}]},
+     {"method": "step", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]}],
+   "expect": [{"name": "params0", "values": [1.125, -0.625], "atol": 0}],
+   "expect_attributes": [{"of": "t", "values": [5]}, {"of": "lr", "values": [0.25]}, {"of": "exp_avg", "values": [-2.5, -0.25]}]},
+
+  {"lane": "identity.cov.nn_optim.lion.zero_grad", "profile": "identity",
+   "note": "Lion(lr=0.5, betas=(0.5, 0.75)) on p = [2, -1]: a step with g = [2, -4], then zero_grad on the array [-6, 8], whose zeros are the second step's gradient. By hand (Chen et al. 2023, Algorithm 2): the first step moves by lr sign(g), p = [1.5, -0.5], and leaves m = 0.25 g = [0.5, -1]; with g = 0 the interpolation is 0.5 m, whose signs are [1, -1]: p = [1, 0], exact. The array left as it was turns both signs: [2, -1]. Tamper: the first step's first parameter.",
+   "estimator": "Lion", "construct": {"lr": 0.5, "betas": [0.5, 0.75]}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "step", "tamper": true, "inout": true, "as": "$s1", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
+     {"method": "zero_grad", "inout": true, "as": "$z", "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [-6.0, 8.0]}]},
+     {"method": "step", "inout": true, "digest": true, "arrays": [{"key": "params", "ref": "$s1", "field": "params0"}, {"key": "grads", "ref": "$z", "field": "grads0"}]}],
+   "expect": [{"name": "params0", "values": [1.0, 0.0], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.lion.param_groups", "profile": "identity",
+   "note": "Lion(lr=0.5, betas=(0.75, 0.875)) over one array, add_param_group(ParamGroup(params=1, lr=0.25)) over a second, set_group_option(-1, 'betas', (0.5, 0.25)) (torch's param_groups[-1]['betas'] = (0.5, 0.25)), then param_groups. By the definition of torch's Optimizer.param_groups (torch/optim/optimizer.py add_param_group: a group's own options, the constructor's for the others): group 0 keeps lr 0.5, betas (0.75, 0.875) and parameter 0; group 1 has lr 0.25, betas (0.5, 0.25) and parameter 1. No input word reaches the answer.",
+   "make": [{"estimator": "ParamGroup", "construct": {"params": 1, "lr": 0.25}}],
+   "estimator": "Lion", "construct": {"lr": 0.5, "betas": [0.75, 0.875]}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}]},
+     {"method": "add_param_group", "values": [{"key": "param_group", "refs": ["make:0"]}], "arrays": [{"key": "held_params", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "params", "dtype": "F32", "shape": [1], "data": [2.0]}]},
+     {"method": "set_group_option", "values": [{"key": "group", "kind": "int", "integer": -1}, {"key": "name", "kind": "str", "text": "betas"}, {"key": "value", "kind": "numbers", "tuple": [0.5, 0.25]}]},
+     {"method": "param_groups", "digest": true}],
+   "expect": [{"name": "0.lr", "values": [0.5], "atol": 0}, {"name": "0.betas.0", "values": [0.75], "atol": 0}, {"name": "0.betas.1", "values": [0.875], "atol": 0}, {"name": "0.params", "values": [0], "atol": 0},
+              {"name": "1.lr", "values": [0.25], "atol": 0}, {"name": "1.betas.0", "values": [0.5], "atol": 0}, {"name": "1.betas.1", "values": [0.25], "atol": 0}, {"name": "1.params", "values": [1], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.lion.load_state_dict", "profile": "identity",
+   "note": "Lion(lr=0.25, betas=(0.5, 0.75)) steps once on p = [1, -1] with g = [2, -4]; its state_dict is loaded into a fresh Lion(lr=1) over the same array, whose state_dict is read. By hand (Chen et al. 2023, Algorithm 2: m = 0.75 x 0 + 0.25 g = [0.5, -1], step 1; the saved group's options are taken, as torch's load_state_dict does): exact in binary. A load that did nothing has no state entry and lr 1. Tamper: the step's gradient.",
+   "make": [{"estimator": "Lion", "construct": {"lr": 0.25, "betas": [0.5, 0.75]}}],
+   "estimator": "Lion", "construct": {"lr": 1.0}, "fit": false, "calls": [
+     {"on": 0, "method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"on": 0, "method": "step", "tamper": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
+     {"on": 0, "method": "state_dict", "as": "$sd"},
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "load_state_dict", "arrays": [{"key": "state_dict", "ref": "$sd", "field": "*dict"}]},
+     {"method": "state_dict", "digest": true}],
+   "expect": [{"name": "state.0.step", "values": [1.0], "atol": 0}, {"name": "state.0.exp_avg", "values": [0.5, -1.0], "atol": 0}, {"name": "param_groups.0.lr", "values": [0.25], "atol": 0}, {"name": "param_groups.0.betas.1", "values": [0.75], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.lion.step_all_reduce", "profile": "identity",
+   "note": "Lion(lr=0.5, betas=(0.5, 0.75)), one step_all_reduce on p = [1, -1] over the replica gradients [1, -2] and [-3, 6]. By hand: their mean (torch DistributedDataParallel divides by the world size) is [-1, 2]; the step moves by lr sign(g) (Chen et al. 2023, Algorithm 2 with m = 0), p = [1 + 0.5, -1 - 0.5] = [1.5, -1.5], and leaves m = 0.25 g = [-0.25, 0.5], exact. The second replica left out turns both signs; the sum in place of the mean doubles m. Tamper: the first parameter.",
+   "estimator": "Lion", "construct": {"lr": 0.5, "betas": [0.5, 0.75]}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [-3.0, 6.0]}]}],
+   "expect": [{"name": "params0", "values": [1.5, -1.5], "atol": 0}],
+   "expect_attributes": [{"of": "exp_avg", "values": [-0.25, 0.5]}]},
+
+  {"lane": "identity.cov.nn_optim.adafactor.set_state", "profile": "identity",
+   "note": "Adafactor(lr=0.5, beta2_decay=-1) over a vector: set_lr(0.25), set_t(3), set_state(variance [4, 20]), then a step on p = [2, -2] with g = [2, -2]. By hand (torch/optim/_adafactor.py at step 4): the weight is 4^-1 = 0.25, the variance 0.75 v + 0.25 g^2 = [3 + 1, 15 + 1] = [4, 16], the update g / sqrt(v) = [1, -0.5], its root mean square 0.79 under d = 1; the rate is min(0.25, 1 / sqrt(4)) = 0.25 times the root mean square of p, 2: 0.5; p = [2 - 0.5, -2 + 0.25] = [1.5, -1.75] to 1e-6. The variance left at zero gives [1, -1]; the step count left at 0 -1.5 for the second. Tamper: the step's first parameter.",
+   "estimator": "Adafactor", "construct": {"lr": 0.5, "beta2_decay": -1.0}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}]},
+     {"method": "set_lr", "values": [{"key": "value", "kind": "float", "number": 0.25}]},
+     {"method": "set_t", "values": [{"key": "value", "kind": "int", "integer": 3}]},
+     {"method": "set_state", "arrays": [{"key": "0.variance", "dtype": "F32", "shape": [2], "data": [4.0, 20.0]}]},
+     {"method": "step", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}]}],
+   "expect": [{"name": "params0", "values": [1.5, -1.75], "atol": 1e-6}],
+   "expect_attributes": [{"of": "t", "values": [4]}, {"of": "lr", "values": [0.25]}]},
+
+  {"lane": "identity.cov.nn_optim.adafactor.zero_grad", "profile": "identity",
+   "note": "Adafactor(lr=0.25, beta2_decay=-1) on the vector p = [2, -2]: a step with g = [2, -4], then zero_grad on the array [6, 8], whose zeros are the second step's gradient. By hand (torch/optim/_adafactor.py): at step 1 the variance is g^2, the update g / |g| = [1, -1], the rate 0.25 times the root mean square of p, 2: p = [1.5, -1.5]; a gradient of zeros gives an update of zeros, so p stays, to 1e-6. The array left as it was moves both. Tamper: the first step's first parameter.",
+   "estimator": "Adafactor", "construct": {"lr": 0.25, "beta2_decay": -1.0}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}]},
+     {"method": "step", "tamper": true, "inout": true, "as": "$s1", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
+     {"method": "zero_grad", "inout": true, "as": "$z", "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [6.0, 8.0]}]},
+     {"method": "step", "inout": true, "digest": true, "arrays": [{"key": "params", "ref": "$s1", "field": "params0"}, {"key": "grads", "ref": "$z", "field": "grads0"}]}],
+   "expect": [{"name": "params0", "values": [1.5, -1.5], "atol": 1e-6}]},
+
+  {"lane": "identity.cov.nn_optim.adafactor.param_groups", "profile": "identity",
+   "note": "Adafactor(lr=0.5) over one array, add_param_group(ParamGroup(params=1, lr=0.25, beta2_decay=-0.5)) over a second, set_group_option(-1, 'd', 2) (torch's param_groups[-1]['d'] = 2), then param_groups. By the definition of torch's Optimizer.param_groups (torch/optim/optimizer.py add_param_group: a group's own options, the constructor's for the others; torch/optim/_adafactor.py's defaults beta2_decay -0.8 and d 1): group 0 keeps lr 0.5, beta2_decay -0.8, d 1 and parameter 0; group 1 has lr 0.25, beta2_decay -0.5, d 2 and parameter 1. No input word reaches the answer.",
+   "make": [{"estimator": "ParamGroup", "construct": {"params": 1, "lr": 0.25, "beta2_decay": -0.5}}],
+   "estimator": "Adafactor", "construct": {"lr": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}]},
+     {"method": "add_param_group", "values": [{"key": "param_group", "refs": ["make:0"]}], "arrays": [{"key": "held_params", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "params", "dtype": "F32", "shape": [1], "data": [2.0]}]},
+     {"method": "set_group_option", "values": [{"key": "group", "kind": "int", "integer": -1}, {"key": "name", "kind": "str", "text": "d"}, {"key": "value", "kind": "float", "number": 2.0}]},
+     {"method": "param_groups", "digest": true}],
+   "expect": [{"name": "0.lr", "values": [0.5], "atol": 0}, {"name": "0.beta2_decay", "values": [-0.8], "atol": 0}, {"name": "0.d", "values": [1.0], "atol": 0}, {"name": "0.params", "values": [0], "atol": 0},
+              {"name": "1.lr", "values": [0.25], "atol": 0}, {"name": "1.beta2_decay", "values": [-0.5], "atol": 0}, {"name": "1.d", "values": [2.0], "atol": 0}, {"name": "1.params", "values": [1], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.adafactor.state_items", "profile": "identity",
+   "note": "Adafactor steps once over a 2 x 2 matrix and a one-value vector with the gradients [[2, 2], [0, 4]] and [3]; its state_dict is loaded into a fresh Adafactor over the same arrays, whose state_items are read. By hand (torch/optim/_adafactor.py at step 1, where the weight 1^beta2_decay is 1): row_var is the mean of each row's squares, [(4 + 4) / 2, (0 + 16) / 2] = [4, 8], col_var each column's, [(4 + 0) / 2, (4 + 16) / 2] = [2, 10], the vector's variance 9; to 2e-6 (each mean is the square of a rounded norm). A load that did nothing reads zeros. Tamper: the step's gradients.",
+   "make": [{"estimator": "Adafactor", "construct": {"lr": 0.25}}],
+   "estimator": "Adafactor", "construct": {"lr": 1.0}, "fit": false, "calls": [
+     {"on": 0, "method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2, 2], "data": [1.0, 1.0, 1.0, 1.0]}, {"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}]},
+     {"on": 0, "method": "step", "tamper": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2, 2], "data": [1.0, 1.0, 1.0, 1.0]}, {"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "grads", "dtype": "F32", "shape": [2, 2], "data": [2.0, 2.0, 0.0, 4.0]}, {"key": "grads", "dtype": "F32", "shape": [1], "data": [3.0]}]},
+     {"on": 0, "method": "state_dict", "as": "$sd"},
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2, 2], "data": [1.0, 1.0, 1.0, 1.0]}, {"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}]},
+     {"method": "load_state_dict", "arrays": [{"key": "state_dict", "ref": "$sd", "field": "*dict"}]},
+     {"method": "state_items", "digest": true}],
+   "expect": [{"name": "0.row_var", "values": [4.0, 8.0], "atol": 2e-6}, {"name": "0.col_var", "values": [2.0, 10.0], "atol": 2e-6}, {"name": "1.variance", "values": [9.0], "atol": 2e-6}],
+   "expect_attributes": [{"of": "t", "values": [1]}, {"of": "lr", "values": [0.25]}]},
+
+  {"lane": "identity.cov.nn_optim.adafactor.step_all_reduce", "profile": "identity",
+   "note": "Adafactor(lr=0.25), one step_all_reduce on the vector p = [2, -2] over the replica gradients [1, -2] and [-3, 6]. By hand: their mean (torch DistributedDataParallel divides by the world size) is [-1, 2]; at step 1 the update is g / |g| = [-1, 1] and the rate 0.25 times the root mean square of p, 2 (torch/optim/_adafactor.py): p = [2 + 0.5, -2 - 0.5] = [2.5, -2.5] to 1e-6. The second replica left out turns both signs. Tamper: the first parameter.",
+   "estimator": "Adafactor", "construct": {"lr": 0.25}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}]},
+     {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [-3.0, 6.0]}]}],
+   "expect": [{"name": "params0", "values": [2.5, -2.5], "atol": 1e-6}]}
+ ]}

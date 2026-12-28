@@ -29,10 +29,10 @@ it: the core fills and restores it); StandardScaler fit reads
 `call.weights` (dense host float32, one per row; MEMBER_CAN_SAMPLE_WEIGHT for
 kind 0 only: a MinMaxScaler member refuses a given weight). No y, no column
 index, no device-home view. THE DEVICE HAND-OFF (lane w29-device-io; core/member_abi.mojo, answered with
-MEMBER_DEVICE_X_FIT | _X_TRANSFORM | _DST_TRANSFORM on the direct slot route below): X may be a hand-off slot (copied
-once device to device into the member store, `_rows_for`; a partial_fit's too, under the fit's bit) and transform's dst a hand-off slot (written by the direct
-slot kernels, preprocessing/estimator.mojo `fold_x_emit`); a NaN X's per-column restore is the one host step (a
-counted bounce of the dst). ROW INDEX and SCOPE (lane vdf-scope-neural2;
+MEMBER_DEVICE_X_FIT | _X_TRANSFORM | _DST_TRANSFORM on the direct slot route below): X may be a hand-off slot (read where it
+lies, `_rows_for`; a partial_fit's too, under the fit's bit) and transform's dst a hand-off slot (written by the direct
+slot kernels, preprocessing/estimator.mojo `fold_x_emit`, and after a NaN X by the per-column restore,
+`scaler_transform_slot_restore_there`): neither crosses to the host. ROW INDEX and SCOPE (lane vdf-scope-neural2;
 answered only on a route holding the GPU image's preprocessing member store,
 `SCALER_ROUTE_STORE`, x_prep/prep_member_store.mojo): `call.row_index`
 names rows of the WHOLE X (and of the whole sample weights); with the
@@ -90,11 +90,11 @@ from preprocessing.scaler_core import (
     ScalerTableCalls, ScalerStandardFit, ScalerTransformSpec, scaler_standard_fit_core, scaler_minmax_fit_core,
     scaler_minmax_keep_extrema, scaler_transform_rows, scaler_transform_core, SCALER_SEEN_INT,
     SCALER_SEEN_FLOAT, SCALER_SEEN_INT_ROW, SCALER_SEEN_FLOAT_ROW,
-    scaler_transform_slot_restore, scaler_minmax_fill_slot, scaler_minmax_fill_colnan, scaler_nan_fill_slot,
+    scaler_transform_slot_restore, scaler_transform_slot_restore_there, scaler_minmax_fill_slot, scaler_minmax_fill_colnan, scaler_nan_fill_slot,
     scaler_minmax_partial_fit_run,
 )
 from preprocessing.scaler_slot_runs import (
-    scaler_slot_to_xprep, scaler_xprep_free, scaler_xprep_create, scaler_xprep_to_prep, scaler_prep_free,
+    scaler_slot_to_xprep, scaler_xprep_drop, scaler_xprep_free, scaler_xprep_create, scaler_xprep_to_prep, scaler_prep_drop,
 )
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_SEEN_GIVEN,
@@ -127,7 +127,7 @@ from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
 from core.member_device_io import (
-    member_is_handoff, member_x_word, member_handoff_route, member_handoff_read_view, member_handoff_write_view,
+    member_is_handoff, member_x_word, member_handoff_route,
 )
 from core.arena_cache_run import arena_cache_put
 # SCALER_ROUTE_DIRECT and SCALER_ROUTE_STORE (the route's two flag bits) moved unchanged to core/scaler_route_words.mojo
@@ -262,9 +262,8 @@ def _handoff_route(call: _Call) -> Bool:
 
 def _rows_for(call: _Call, estimator: String, dst_out: Bool) raises -> SeqRows:
     """THE RESIDENT ROUTE's rows of one operation (core/seq_member_rows.mojo `member_rows_open`), and THE DEVICE
-    HAND-OFF (lane w29-device-io): a hand-off X is copied ONCE device to device into a fresh slot of the member store
-    (`scaler_xprep_to_prep`, the preprocessing context; freed by `seq_rows_close` through `route.fifth`), read in place
-    by the direct slot kernels; a host X whose output is a hand-off slot (`dst_out`: the first step of a chain) is put
+    HAND-OFF (lane w29-device-io): a hand-off X is read in place by the direct slot kernels, as a member store slot over
+    the hand-off's own words (`scaler_xprep_to_prep`; ended by `_rows_end`); a host X whose output is a hand-off slot (`dst_out`: the first step of a chain) is put
     ONCE into the member store (the upload the direct host kernel makes anyway), so the slot kernels write the slot.
     Every other call: `member_rows_open`, unchanged."""
     if member_is_handoff(call[].x):
@@ -273,9 +272,7 @@ def _rows_for(call: _Call, estimator: String, dst_out: Bool) raises -> SeqRows:
         var n = call[].x.rows
         var d = call[].x.cols
         var prep = scaler_xprep_to_prep(call[].x.data, n * d)
-        var rows = SeqRows(n, d, -(prep + 1), 0)
-        rows.taken = prep
-        return rows^
+        return SeqRows(n, d, -(prep + 1), 0)
     var held = member_rows_open(call, 0, estimator, String(SCALER_STORE_PREFIX))
     if dst_out and held.x >= 0:
         var taken = -1
@@ -287,6 +284,14 @@ def _rows_for(call: _Call, estimator: String, dst_out: Bool) raises -> SeqRows:
         held.x = -(taken + 1)
         held.taken = taken
     return held^
+
+
+def _rows_end(call: _Call, mut held: SeqRows) raises:
+    """The end of `_rows_for`'s rows: a hand-off X's slot dropped (the words are the caller's), else `seq_rows_close`."""
+    if member_is_handoff(call[].x):
+        scaler_prep_drop(-held.x - 1)
+        return
+    seq_rows_close(call, held)
 
 
 def _fit(slot: _Slot, call: _Call) raises:
@@ -341,7 +346,7 @@ def _fit(slot: _Slot, call: _Call) raises:
                         _F32P(unsafe_from_address=Int(slot[].rows.unsafe_ptr())), slot[].features):
                     call[].value = 1.0
     finally:
-        seq_rows_close(call, held)
+        _rows_end(call, held)
     _ = held^  # the gathered words live past the run
     _ = len(w_fold)  # the fold's weights live past the fit
 
@@ -420,7 +425,7 @@ def _fit_rows(slot: _Slot, call: _Call, calls: ScalerTableCalls, mut held: SeqRo
             slot[].scalars = [Float64(d), Float64(n)]
     finally:
         if x_slot >= 0:
-            scaler_xprep_free(x_slot)
+            scaler_xprep_drop(x_slot)
     slot[].features = d
     slot[].fitted = True
     return False
@@ -451,7 +456,7 @@ def _minmax_fill_fit_slot(slot: _Slot, calls: ScalerTableCalls, x_slot: Int, n: 
             _ = arena^  # the column-NaN flags live past the publication
             return rows^
         finally:
-            scaler_prep_free(prep_id)
+            scaler_prep_drop(prep_id)
     finally:
         scaler_xprep_free(fill_xp)
 
@@ -675,7 +680,7 @@ def _transform(slot: _Slot, call: _Call, inverse: Bool) raises:
     try:
         _transform_held(slot, call, held, inverse)
     finally:
-        seq_rows_close(call, held)
+        _rows_end(call, held)
     _ = held^  # the gathered words live past the run
 
 
@@ -776,23 +781,16 @@ def _transform_held(slot: _Slot, call: _Call, mut held: SeqRows, inverse: Bool) 
                         if entry_ref_call(calls.scaler, SCALER_OP_TRANSFORM_SLOT, a, p, f) != 1:
                             raise Error(estimator + " transform overflowed in Float32")
                     finally:
-                        scaler_prep_free(prep_id)
+                        scaler_prep_drop(prep_id)
                 finally:
                     scaler_xprep_free(fill_xp)
             if handoff_dst:
-                # THE DEVICE HAND-OFF's one host step of this member (lane w29-device-io; listed in its report): the
-                # per-column NaN restore program reads and writes host dst words, so a hand-off dst comes home once
-                # and goes back once (both counted, core/member_device_io.mojo RUC_HANDOFF). Only a NaN X or an
-                # all-NaN fitted column takes it; same program, same words.
-                var bounce = List[Float32](length=max(n * d, 1), fill=Float32(0))
-                member_handoff_read_view(call[].route, call[].dst, Int(bounce.unsafe_ptr()))
-                scaler_transform_slot_restore(calls, rows, x_slot, n, d, _F32P(unsafe_from_address=Int(bounce.unsafe_ptr())))
-                member_handoff_write_view(call[].route, call[].dst, Int(bounce.unsafe_ptr()))
-                _ = len(bounce)  # read by the write above
+                # the restore reads and writes the slot itself (lane w999): no word of the output crosses
+                scaler_transform_slot_restore_there(calls, rows, x_slot, n, d, call[].dst.data)
             else:
                 scaler_transform_slot_restore(calls, rows, x_slot, n, d, _F32P(unsafe_from_address=call[].dst.data))
         finally:
-            scaler_xprep_free(x_slot)
+            scaler_xprep_drop(x_slot)
         return
     scaler_transform_core(calls, spec, rows, _F32P(unsafe_from_address=seq_rows_host(call, held)), n, d,
         _F32P(unsafe_from_address=call[].dst.data))

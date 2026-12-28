@@ -256,19 +256,25 @@ def answers_state(row):
 
 def node_tensors(f, left_out=()):
     """The most tensors a node of function `f` answers (autograd/function_node.mojo `fn_outputs`: one an output, a sparse one
-    its four parts, a text none, an output its settings leave out none), or None: as many as the data says."""
+    its four parts, a text none, an output its settings leave out none), or None: as many as the data says. Lane w998
+    (autograd/ops_api.mojo `_function_no_number`): a function that answers NO array of numbers answers the tensor that
+    stands for each of its texts ("<name>.@texts": signal.choose_conv_method's word), and with no text either its
+    token: such a node always has an outputs#0."""
     n = sum(1 for a in _dicts(f.get("arrays")) if a.get("inplace"))
     outputs = _dicts(f.get("outputs"))
     if not outputs:
         return None
+    texts = 0
     for o in outputs:
-        if o.get("name") in left_out or o.get("split_lengths") or o.get("layout_of") \
-                or str(o.get("dtype")).upper() == "TEXT":
+        if o.get("name") in left_out or o.get("split_lengths") or o.get("layout_of"):
+            continue
+        if str(o.get("dtype")).upper() == "TEXT":
+            texts += 1
             continue
         if any(o.get(w) for w in OPEN_OUTPUT):
             return None
         n += 4 if o.get("sparse") else 1
-    return n
+    return n if n > 0 else max(texts, 1)
 
 
 # ---- one test

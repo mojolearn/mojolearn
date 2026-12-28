@@ -1,0 +1,10 @@
+diff --git a/x_prep/dense_entries_device.mojo b/x_prep/dense_entries_device.mojo
+--- a/x_prep/dense_entries_device.mojo
++++ b/x_prep/dense_entries_device.mojo
+@@ -31,5 +31,5 @@
+     """One thread a row: the row's entries written from its start on (`dense_csr_row`)."""
+     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     while r < Int(n):
+-        dense_csr_row[True](rows.unsafe_offset(r * Int(d)), Int(d), CSR_MINUS_ZERO, starts.unsafe_offset(r), columns, values)
++        dense_csr_row[True](rows, Int(d), CSR_MINUS_ZERO, starts.unsafe_offset(r), columns, values)  # SABOTAGE w999-slot-entries-first-row (lane w999): every row reads the first one
+         r += Int(grid_dim.x) * Int(block_dim.x)

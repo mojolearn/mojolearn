@@ -3357,6 +3357,8 @@
      "calls": [
        {"make": {"framework": "parsnip", "model": "logistic_reg", "mode": "classification", "construct": [{"param": "penalty", "kind": "float", "value": 0.25}]}, "as": "$p"},
        {"get_param": "C", "on": "$p", "expect": [{"of": "number", "values": [4.0]}]},
+       {"make": {"framework": "parsnip", "model": "logistic_reg", "mode": "classification", "construct": [{"param": "penalty", "kind": "float", "value": 0.25}, {"param": "mixture", "kind": "float", "value": 1.0}]}, "as": "$l1"},
+       {"get_param": "solver", "on": "$l1", "expect": [{"of": "text", "text": "saga"}]},
        {"make": {"framework": "parsnip", "model": "linear_reg", "mode": "regression", "construct": [{"param": "mixture", "kind": "float", "value": 0.3}]}, "as": "$q",
         "refusal": {"contains": "needs a penalty"}},
        {"make": {"framework": "parsnip", "model": "boost_tree", "mode": "classification", "construct": []}, "as": "$bt",

@@ -976,6 +976,7 @@ def _query_owned(slot: _Slot, call: _Call, kind: Int) raises:
     var training_slot = HandedSlot()
     var points_slot = HandedSlot()
     var moved_points = List[Float32]()
+    var batched = False
     var training_at = Int(slot[].raw.unsafe_ptr())
     if slot[].space.form != MSPACE_FORM_NONE:
         if len(slot[].raw) != n * d or n < 1:
@@ -990,8 +991,12 @@ def _query_owned(slot: _Slot, call: _Call, kind: Int) raises:
             var unused = List[Float32]()
             training_at = _moved_word(call, slot[].space, training_at, n, d, True, training_slot, unused)
         if not all_points and nq > 0:
-            points = VariantsSpan(_moved_word(call, slot[].space, call[].x.data, nq, d, approximate or nq <= batch,
-                                              points_slot, moved_points), nq * d)
+            # (lane w1008, audit w997a's finding) more points than one batch on a GPU route: each batch's points are
+            # moved into a slot of its own below (`batched`), so they stay on the device too; nothing is moved here
+            batched = on_device and not approximate and nq > batch
+            if not batched:
+                points = VariantsSpan(_moved_word(call, slot[].space, call[].x.data, nq, d,
+                                                  approximate or nq <= batch, points_slot, moved_points), nq * d)
     # the outputs: approximate_predict's labels (dst) and probabilities (`call.y`, the second output; a scratch
     # when the caller asked for the labels alone); a membership result nq x n_clusters_
     var scratch = List[Float32]()
@@ -1029,6 +1034,31 @@ def _query_owned(slot: _Slot, call: _Call, kind: Int) raises:
     var parents = VariantsSpan(Int(fs.tree_parents.unsafe_ptr()), n_edges)
     var exemplars = VariantsSpan(Int(slot[].prediction_plan[0].storage[0].exemplars.unsafe_ptr()), slot[].exemplars)
     var offsets = VariantsSpan(Int(slot[].offsets.unsafe_ptr()), sel + 1)
+    if batched:
+        # MEMBERSHIP OF MORE POINTS THAN ONE BATCH UNDER metric_params ON A GPU ROUTE (lane w1008; audit w997a: the
+        # moved points came home, because the provider reads batch b of a host span at an offset and a slot is read
+        # from its first word). The batches are cut HERE, at the provider's own boundaries (`batch` points each, the
+        # last one shorter), each batch's points moved on the device into a slot of its own and asked as one request
+        # of that many points, written to its slice of the caller's result: the same launches over the same words
+        # as the provider's loop over a host span, and no moved point visits the host. The first request takes the
+        # state's snapshot (its training rows from `training_slot`); the others read the snapshot.
+        var first = 0
+        while first < nq:  # driver-loop: over the caller's batches
+            var count = min(batch, nq - first)
+            var batch_slot = HandedSlot()
+            var unused = List[Float32]()
+            var word = _moved_word(call, slot[].space, call[].x.data + first * d * 4, count, d, True, batch_slot,
+                                   unused)
+            var part = HdbscanQueryBuffers(training, core, labels, parents, lambdas, deaths, selected, children,
+                exemplars, offsets, VariantsSpan(word, count * d),
+                VariantsSpan(call[].dst.data + first * sel * 4, count * sel), absent)
+            _query_run(slot, _query_entry(call), _host(call), HdbscanQueryRequest(dims.copy(), part^, count, 0, count),
+                       kind, True)
+            _ = len(unused)
+            _ = batch_slot^  # the request returned: its copy out of the slot was waited for inside it
+            first += count
+        _ = training_slot^
+        return
     var buffers: HdbscanQueryBuffers
     if approximate:
         buffers = HdbscanQueryBuffers(training, core, labels, parents, lambdas, deaths, selected, children, exemplars,

@@ -34,11 +34,12 @@ from std.memory import bitcast
 from core.transport_abi import (
     XP_OP_COUNT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, XP_DEV_CREATE, XP_DEV_WRITE,
     XP_DEV_FINITE, XP_DEV_COLUMNS, XP_DEV_SHUFFLES, XP_DEV_REPLACED, XP_DEV_AVERAGES, XP_DEV_TREE_WALK,
-    XP_DEV_SORTED, XP_DEV_READ_PART, XP_DEV_CATEGORY_CODES, XP_DEV_NEGATIVE, XP_DEV_LENT,
+    XP_DEV_SORTED, XP_DEV_READ_PART, XP_DEV_CATEGORY_CODES, XP_DEV_NEGATIVE, XP_DEV_LENT, XP_DEV_ENTRIES,
     xp_validate_call, xp_vendor_word,
 )
 from max.gpu.host import DeviceBuffer  # lane w887: a Session's words, viewed for one copy
 from x_prep.category_codes_device import category_codes_device
+from x_prep.dense_entries_device import dense_entries_device
 from x_prep.inspection_device import (
     averages_device, read_part_device, replaced_device, shuffles_device, sorted_column_device, tree_walk_device,
 )
@@ -133,6 +134,8 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
             raise error^
         _ = words^  # a view: the Session owns the words, which it keeps for the length of the call
         return slot
+    if op == XP_DEV_ENTRIES:
+        return dense_entries_device(p[0], p[1], p[2], a[0], a[1], a[2])  # (lane w999) a composition's sparse answer
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

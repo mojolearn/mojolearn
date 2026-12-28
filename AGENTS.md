@@ -1173,15 +1173,31 @@ count. "The library's public functions" means the C functions the library export
   local jobs beside the release's Apple record; on 2026-12-05 the test suite on every core ran while lanes ran
   the merge checks and generators their briefs allowed. Both times the window server hung and the machine went
   down with every session.
-- **Code, then queue.** A lane writes code, commits and pushes. It never ssh-es to, rents, extends or releases a
-  box.
+- **Code, then hand over (Andrew, 2026-12-29: "subagents should do things and turn over to you compiles and tests
+  and running things on local machine ... merge everything into the integration lane so we can compile once and only
+  once").** A lane writes code and commits in its own worktree. It does NOT push: a push runs the repository's push
+  hooks on the laptop, and those hooks are a local job like any other (on 2026-12-29 eleven lanes' pushes ran their
+  hooks at once and the laptop's load passed 100 on 10 cores). It hands over, in its final reply and its needs file,
+  every compile, test, generator, check and run that its work needs, with the exact command; it starts none of them,
+  and it starts no shell loop that runs a tool over many files (`git apply --check` over the fault arms included:
+  the orchestrator's one patch check at the merge covers every arm). It never ssh-es to, rents, extends or releases a
+  box. The worktrees share one repository, so the orchestrator merges a lane's committed branch into the integration
+  worktree directly and pushes the integration branch itself, one push at a time; a lane branch is pushed by the
+  orchestrator only, when a copy off the laptop is wanted.
+- **One integration worktree; one compile, from there (Andrew, 2026-12-29: "always consolidate changes into one
+  worktree and then compile from there ... only orchestrator should do compiles and local laptop runs").** Every
+  finished lane, audit and fix is merged into the ONE integration worktree before anything is compiled; the
+  generators, the merge checks, the local compile check, the box round and every other run start from that worktree
+  and nowhere else, by the orchestrator and nobody else. No subagent compiles, on the laptop, on a box or anywhere, for
+  any reason; a subagent that finds one of its own processes still running a compile, a test, a check or a push hook
+  stops it and says so.
 - **We do not compile individual lanes (Andrew, 2026-11-27; replaces the 2026-10-07 and 2026-11-09 wording).** The
   only thing compiled is the integration branch, in batch: the orchestrator merges every finished lane into the
   one integration branch and compiles it once (every switch on and off, NVIDIA and AMD targets), fixes what
   breaks, then merges to main. No lane branch is compiled alone, by anyone, on the laptop, on a box or through
   `lq`, to check it, to help it or to unblock it. The ONE designated integration compile-fix lane per
   integration branch, named by the orchestrator in its brief, repairs the integration branch from that batch
-  compile's log; it starts no compile on the laptop. Lanes never touch main.
+  compile's log by editing files; it starts no compile anywhere. Lanes never touch main.
 - **Audit and fix, never audit and report (Andrew, 2026-12-16: "get rid of dead code that we identify as we go and fix
   changes instead of audit and report. audit and fix").** An agent fixes every defect it finds in the same task, older
   ones included, and deletes the dead code it identifies once it has proved that nothing reaches it: one item at a time
@@ -1190,7 +1206,7 @@ count. "The library's public functions" means the C functions the library export
 - A lane makes its code easy to compile: read the call path and the Mojo syntax, keep each switch's code
   self-contained, follow "Mojo rules that cost a build round", and list every binding the integrator must build.
 - **One worktree per lane:** `~/mojolearn-wt/<lane>` on branch `lane/<lane>` (`tools/lean_worktree.sh` when old
-  evidence is not needed). Commit after every edit and push often. Never `git stash`, rebase, `reset --hard` or
+  evidence is not needed). Commit after every edit; the orchestrator pushes ("Code, then hand over"). Never `git stash`, rebase, `reset --hard` or
   `checkout --` someone else's edits. Never mutate another agent's worktree.
 - **Do not rewrite history (Andrew, 2026-12-11: "DO NOT DO NOT rewrite history. no rewrite history.").** No rebase,
   amend of a pushed commit, squash of existing commits, filter-branch or filter-repo, or force push, on any branch,

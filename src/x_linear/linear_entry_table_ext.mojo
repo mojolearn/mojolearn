@@ -25,7 +25,7 @@ Request layouts (a: addresses, p: Int words, f: Float64 words):
   XL_OP_CLASS_PREP     a [codes, sw, cw, out] p [n, k, balanced, weighted]                 -> largest count
   XL_OP_SPEARMAN       a [x, y(, sums)]      p [n]                                        -> sign
                        (sums, lane w550-a3a: six Int64 words, the exact two-word S_xy, S_xx, S_yy)
-  XL_OP_BEST_ALPHA     a [scores]            p [n]                                        -> index or -1
+  XL_OP_BEST_ALPHA     a [scores (float64)]  p [n]                                        -> index or -1
   XL_OP_BAYES_STD      a [x, s, ev, offset, cols, out] p [n, d, dk, form] f [alpha, lambda] -> n
                        (predict(return_std=True): form 1 BayesianRidge from its factor, s = V
                        d x d, ev d: out[i] = sqrt(sum_m (V' (x_i - offset))_m^2 / (alpha ev_m +

@@ -1,0 +1,24 @@
+diff --git a/formats/sparse_make_body.mojo b/formats/sparse_make_body.mojo
+--- a/formats/sparse_make_body.mojo
++++ b/formats/sparse_make_body.mojo
+@@ -109,7 +109,7 @@
+             right = turned
+         x = (left << half) | right
+         if x < cells:
+-            return x
++            return x // 2  # SABOTAGE (w1000-draws-meet): two draws share a cell
+
+
+ struct MakeBody(StepBody):
+diff --git a/formats/sparse_make_entry.mojo b/formats/sparse_make_entry.mojo
+--- a/formats/sparse_make_entry.mojo
++++ b/formats/sparse_make_entry.mojo
+@@ -551,7 +551,7 @@
+     var exact = density * Float64(rows * cols)
+     var count = Int(floor(exact))
+     var rest = exact - Float64(count)
+-    if rest > 0.5 or (rest == 0.5 and count % 2 == 1):
++    if rest >= 0.5:  # SABOTAGE (w1000-draws-meet): a half rounds up
+         count += 1
+     count = min(count, rows * cols)
+     var seed = q[unsafe_offset=30] if fn_given(q, 31) else Int(seed_of_none(SEED_NONE_SAMPLER, "sparse.random"))

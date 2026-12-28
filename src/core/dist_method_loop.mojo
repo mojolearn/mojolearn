@@ -13,8 +13,9 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceContext
 from core.host_parallel import host_parallelize
 from core.special_tails_eval import (
-    TailsP, dist_method_element, family_method, ST_AFFINE, ST_LAWS_LAST, ST_RVS, TF_METHODS, TP_N,
+    TailsP, dist_method_element, family_method, ST_AFFINE, ST_LAWS_LAST, ST_RVS, TF_METHODS,
 )
+from core.tails_plan import TP_N
 from core.tails_request import request_words
 
 #: elements per host task: a FIXED split (the answer never depends on the core count)

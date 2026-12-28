@@ -213,7 +213,8 @@ def _xlinear_work(params: List[Float64], n: Int, d: Int) -> Int:
         var paths = member_work_times(_setting(params, 6, 5), _setting(params, 9, 1))
         return member_work_times(one, member_work_times(paths, 4 * _setting(params, 7, 100)))
     if kind == 13:  # LogisticRegressionCV: folds x Cs, then the fit
-        var fits = member_work_times(_setting(params, 4, 5), _setting(params, 6, 10)) + 1
+        var paths = _setting(params, 7 + _setting(params, 6, 10), 1)  # its l1_ratios: a path of Cs each
+        var fits = member_work_times(member_work_times(_setting(params, 4, 5), _setting(params, 6, 10)), paths) + 1
         return member_work_times(one, member_work_times(fits, _passes(_setting(params, 2, 100), 50, 100)))
     if kind == 14:  # IsotonicRegression: a sort
         return 64 * n * d

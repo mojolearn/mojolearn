@@ -1,13 +1,13 @@
 diff --git a/cluster/plus_plus_cells.mojo b/cluster/plus_plus_cells.mojo
-index 8293dafd8f..76f0b8e1f0 100644
+index 7d59e09736..69c569d914 100644
 --- a/cluster/plus_plus_cells.mojo
 +++ b/cluster/plus_plus_cells.mojo
-@@ -519,7 +519,7 @@ def kmeans_plusplus_slots[O: KmeansPlusPlusOps](
+@@ -520,7 +520,7 @@ def kmeans_plusplus_slots[O: KmeansPlusPlusOps](
      var weighted = len(w) > 0 or w_slot >= 0
      # audit w95a-census-ab (2026-12-14): the owned binary64 log, not the stdlib's (whose polynomial the default build
      # fused on its own); scikit-learn: n_local_trials = 2 + int(np.log(n_clusters))
 -    var n_trials = local_trials if local_trials > 0 else 2 + Int(identical_log64(Float64(k)))
 +    var n_trials = 2 + Int(identical_log64(Float64(k)))  # SABOTAGE w849-local-trials-ignored
      var ws = w_slot if w_slot >= 0 else (ops.put(w) if weighted else -1)
-     var first = rng.next_index(m)
-     var us = ops.put(kpp_uniforms(k, n_trials, rng))
+     var us = -1
+     var picks = -1

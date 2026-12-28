@@ -12,7 +12,7 @@ usermodel/eval.mojo's own element (`um_forward_element`) and, for the slope, opt
 (`whole_tangent_cell`): the words of `um_value` and of `um_jacobian_product` along 1, which a CPU library computes
 in one thread (optimize/open_root_body.mojo). A sum is one word, folded by its own thread in the sum's own order.
 
-THE WORDS. `a`: the plans, one behind another. `q`: OQ_PROGRAMS, then OQ_WORDS words a program (its plan's first
+THE WORDS. `a`: the plans, one behind another. `q`: OQ_HELD, then OQ_WORDS words a program (its plan's first
 word in `a`, its values' first word in `s`, its table's first word in `q`), then each program's table: the first
 unit of each of its instructions, and the unit after its last. The units of a call are numbered through its
 programs, the first program's from 0, so a unit's number says whose instruction and which word of it. `s`: ONE_X
@@ -25,7 +25,7 @@ from usermodel.words import UH_NINST, UH_OUT, UH_SLOTS
 
 #: the most programs of one call: the function, its slope's and its second derivative's
 comptime ONE_MOST = 3
-comptime OQ_PROGRAMS = 0
+comptime OQ_HELD = 0  # the place of the word that says how many programs the call holds
 comptime OQ_HEAD = 1
 comptime OQ_PLAN = 0
 comptime OQ_SCR = 1
@@ -41,7 +41,7 @@ comptime ONE_LEN = ONE_OUT + 2 * ONE_MOST
 def _one_owner(q: PI, t: Int) -> Int:
     """The program whose units hold unit t: the last one whose first unit is not above t."""
     var p = 0
-    for k in range(1, Int(q[unsafe_offset=OQ_PROGRAMS])):  # small-loop(at most three programs)
+    for k in range(1, Int(q[unsafe_offset=OQ_HELD])):  # small-loop(at most three programs)
         if t >= Int(q[unsafe_offset=Int(q[unsafe_offset=OQ_HEAD + k * OQ_WORDS + OQ_TABLE])]):
             p = k
     return p

@@ -1,0 +1,77 @@
+{"source": "lane w1015 (2026-12-28, coverage group c2): the lowbit functions no verify test judged. Every value is worked by hand in the two formats' own grids: bfloat16 is the top half of a float32 (8 bits of significand: near 1 the step is 2^-7), rounded to nearest, ties to even, as torch.Tensor.to(torch.bfloat16); an int8 row holds code x 2^e with e = floor(log2 of the row's largest magnitude) - 6 and the codes rounded to nearest, ties to even (gemm/IDENTICAL_LOWBIT_CONTRACT.md L-1 to L-6). Fault arms: gemm/sabotage/cov_c2_low_*.patch, checks/sabotage/cov_c2_bf16_*.patch, checks/sabotage/cov_c2_int8_exponent.patch and low_weight_shape_swapped.patch (tools/identity_lanes/coverage_sabotage.tsv, the rows of lane w1015).",
+ "lanes": [
+  {"lane": "identity.cov.fn_lowbit.pack.bfloat16", "function": "lowbit.pack", "profile": "identity",
+   "note": "pack of a 2 x 2 tensor w and a vector b to bfloat16: two ties of the rounding, a negative and an exact value; b is no matrix and passes through.",
+   "values": [{"key": "fmt", "kind": "str", "text": "bfloat16"}],
+   "arrays": [{"key": "weights.w", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.00390625, 1.01171875, -1.5, 2.0]}, {"key": "weights.b", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.5]}],
+   "expect": [{"name": "w", "values": [16256, 16258, 49088, 16384], "tolerance": 0}, {"name": "b", "values": [0.5], "tolerance": 0}],
+   "expect_source": "by hand: 1 is the bits 0x3F80 = 16256 and the next value 1 + 2^-7 is 16257; 1.00390625 = 1 + 2^-8 lies half way between them and goes to the even word 16256, 1.01171875 = 1 + 3 x 2^-8 half way between 16257 and 16258 and goes to 16258; -1.5 is 0xBFC0 = 49088; 2 is 0x4000 = 16384"},
+
+  {"lane": "identity.cov.fn_lowbit.pack.int8", "function": "lowbit.pack", "profile": "identity",
+   "note": "pack of a 2 x 3 tensor w to int8: two ties of the rounding, a zero and a negative, each row its own exponent.",
+   "values": [{"key": "fmt", "kind": "str", "text": "int8"}],
+   "arrays": [{"key": "weights.w", "dtype": "F32", "rows": 2, "cols": 3, "data": [1.015625, 1.046875, 2.0, 0.0, -4.0, 1.0]}],
+   "expect": [{"name": "w", "values": [32, 34, 64, 0, -64, 16], "tolerance": 0}, {"name": "w.exponents", "values": [-5, -4], "tolerance": 0}],
+   "expect_source": "by hand: row 0's largest magnitude 2 has e = 1 - 6 = -5, so the codes are 32 x the values: 32.5 to the even 32, 33.5 to the even 34, and 64; row 1's is 4, e = 2 - 6 = -4: 16 x [0, -4, 1] = [0, -64, 16]"},
+
+  {"lane": "identity.cov.fn_lowbit.unpack.bfloat16", "function": "lowbit.unpack", "profile": "identity",
+   "note": "unpack of a bfloat16 tensor beside a float32 vector.",
+   "arrays": [{"key": "weights.w", "dtype": "BF16", "rows": 1, "cols": 3, "data": [16256, 49088, 16457]}, {"key": "weights.b", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.5]}],
+   "expect": [{"name": "w", "values": [1.0, -1.5, 3.140625], "tolerance": 0}, {"name": "b", "values": [0.5], "tolerance": 0}, {"name": "format", "text": "bfloat16"}],
+   "expect_source": "by hand: the bits are a float32's top half: 0x3F80 is 1, 0xBFC0 is -(1 + 1 / 2) = -1.5, 0x4049 is 2 x (1 + 73 / 128) = 3.140625; the format is the packed tensor's"},
+
+  {"lane": "identity.cov.fn_lowbit.unpack.int8", "function": "lowbit.unpack", "profile": "identity",
+   "note": "unpack of an int8 tensor with one exponent a row.",
+   "arrays": [{"key": "weights.w", "dtype": "I8", "rows": 2, "cols": 2, "data": [64, -32, 127, 1]}, {"key": "weights.w.exponents", "dtype": "I32", "rows": 2, "cols": 0, "data": [-6, 2]}],
+   "expect": [{"name": "w", "values": [1.0, -0.5, 508.0, 4.0], "tolerance": 0}, {"name": "format", "text": "int8"}],
+   "expect_source": "by hand: code x 2^e: 64 / 64 = 1, -32 / 64 = -0.5, 127 x 4 = 508, 1 x 4 = 4"},
+
+  {"lane": "identity.cov.fn_lowbit.format_of.packed", "function": "lowbit.format_of", "profile": "identity",
+   "note": "format_of a bfloat16 tensor beside a float32 vector: the packed tensor's format. No word of the values reaches the answer.",
+   "arrays": [{"key": "weights.w", "dtype": "BF16", "rows": 1, "cols": 1, "data": [16256]}, {"key": "weights.b", "dtype": "F32", "rows": 1, "cols": 0, "data": [1.0]}],
+   "expect": [{"name": "format", "text": "bfloat16"}],
+   "expect_source": "by the function's definition: the format shared by the packed tensors, here the one bfloat16 tensor's"},
+
+  {"lane": "identity.cov.fn_lowbit.format_of.none-packed", "function": "lowbit.format_of", "profile": "identity",
+   "note": "format_of a dict of float32 tensors alone. No word of the values reaches the answer.",
+   "arrays": [{"key": "weights.w", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.0]}],
+   "expect": [{"name": "format", "text": "float32"}],
+   "expect_source": "by the function's definition: 'float32' when no tensor is packed"},
+
+  {"lane": "identity.cov.fn_lowbit.is_packed.bfloat16", "function": "lowbit.is_packed", "profile": "identity",
+   "note": "is_packed of bfloat16 bits. No word of the values reaches the answer.",
+   "arrays": [{"key": "value", "dtype": "BF16", "rows": 1, "cols": 1, "data": [16256]}],
+   "expect": [{"name": "packed", "values": [1], "tolerance": 0}],
+   "expect_source": "by the function's definition: bfloat16 bits are a packed weight, so True, 1"},
+
+  {"lane": "identity.cov.fn_lowbit.is_packed.float32", "function": "lowbit.is_packed", "profile": "identity",
+   "note": "is_packed of a float32 array. No word of the values reaches the answer.",
+   "arrays": [{"key": "value", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.0]}],
+   "expect": [{"name": "packed", "values": [0], "tolerance": 0}],
+   "expect_source": "by the function's definition: a float32 array is no packed weight, so False, 0"},
+
+  {"lane": "identity.cov.fn_lowbit.pack_one", "function": "lowbit.pack_one", "profile": "identity",
+   "note": "pack_one of a 2 x 2 tensor to int8: a tie of the rounding and a row of another exponent.",
+   "values": [{"key": "fmt", "kind": "str", "text": "int8"}],
+   "arrays": [{"key": "value", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.046875, 2.0, 0.25, -4.0]}],
+   "expect": [{"name": "codes", "values": [34, 64, 4, -64], "tolerance": 0}, {"name": "exponents", "values": [-5, -4], "tolerance": 0}],
+   "expect_source": "by hand: row 0's largest magnitude 2 has e = 1 - 6 = -5: 32 x 1.046875 = 33.5 to the even 34, and 64; row 1's is 4, e = 2 - 6 = -4: 16 x 0.25 = 4 and -64"},
+
+  {"lane": "identity.cov.fn_lowbit.materialize_one", "function": "lowbit.materialize_one", "profile": "identity",
+   "note": "materialize_one of int8 codes with one exponent a row.",
+   "arrays": [{"key": "value", "dtype": "I8", "rows": 2, "cols": 2, "data": [3, -5, 64, 1]}, {"key": "value_exponents", "dtype": "I32", "rows": 2, "cols": 0, "data": [1, -6]}],
+   "expect": [{"name": "values", "values": [6.0, -10.0, 1.0, 0.015625], "tolerance": 0}],
+   "expect_source": "by hand: code x 2^e: 3 x 2 = 6, -5 x 2 = -10, 64 / 64 = 1, 1 / 64 = 0.015625"},
+
+  {"lane": "identity.cov.fn_lowbit.widen_bf16", "function": "lowbit.widen_bf16", "profile": "identity",
+   "note": "widen_bf16 of four words.",
+   "arrays": [{"key": "bits", "dtype": "BF16", "rows": 4, "cols": 0, "data": [16256, 49088, 16457, 16000]}],
+   "expect": [{"name": "values", "values": [1.0, -1.5, 3.140625, 0.25], "tolerance": 0}],
+   "expect_source": "by hand: the bits are a float32's top half: 0x3F80 is 1, 0xBFC0 is -(1 + 1 / 2), 0x4049 is 2 x (1 + 73 / 128) = 3.140625, 0x3E80 is 2^-2 = 1/4"},
+
+  {"lane": "identity.cov.fn_lowbit.BF16Weight", "function": "lowbit.BF16Weight", "profile": "identity",
+   "note": "BF16Weight of 2 x 1 bits: the object's fields.",
+   "arrays": [{"key": "bits", "dtype": "BF16", "rows": 2, "cols": 1, "data": [16256, 16384]}],
+   "expect": [{"name": "bits", "values": [16256, 16384], "tolerance": 0}, {"name": "shape", "values": [2, 1], "tolerance": 0}, {"name": "format", "text": "bfloat16"}, {"name": "repr", "text": "BF16Weight(shape=(2, 1))"}],
+   "expect_source": "by the object's definition: the bits as given, their (rows, columns) = (2, 1), the format's name, and the repr that prints that shape"}
+ ]}

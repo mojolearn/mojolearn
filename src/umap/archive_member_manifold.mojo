@@ -31,6 +31,8 @@ from core.native_archive_reader import (
 )
 from core.native_archive_writer import native_archive_umap_members
 from core.native_archive_writer import archive_add_named  # audit w530-t16a: the graph members at their names' place
+from core.native_archive_writer import archive_f64_words
+from core.native_archive_reader import archive_exact, archive_f64, archive_has
 from core.native_archive_reader import (
     ARCHIVE_UMAP_GRAPH, ARCHIVE_UMAP_GRAPH_TARGET, ARCHIVE_UMAP_GRAPH_INDPTR, ARCHIVE_UMAP_GRAPH_INDICES,
     ARCHIVE_UMAP_GRAPH_DATA,
@@ -43,7 +45,7 @@ from core.archive_member_common import (
     ArchiveLoad, archive_block, archive_view_member, archive_named_value, archive_word, archive_word_int,
     archive_word_bits, archive_is_fast, archive_fitted, archive_c_refusal, archive_saved_text, archive_block_of,
     archive_mode_of_plan, archive_value_int, archive_value_float, archive_value_text, archive_value_none,
-    archive_enum_table, archive_c_ancestry,
+    archive_enum_table, archive_c_ancestry, archive_value_bool, ARCHIVE_C_WHERE,
 )
 
 comptime _ROWS = MEMBER_BLOCK_FAMILY
@@ -55,6 +57,13 @@ comptime _GRAPH_TARGET = MEMBER_BLOCK_FAMILY + 4
 comptime _GRAPH_INDPTR = MEMBER_BLOCK_FAMILY + 5
 comptime _GRAPH_INDICES = MEMBER_BLOCK_FAMILY + 6
 comptime _GRAPH_DATA = MEMBER_BLOCK_FAMILY + 7
+# umap/manifold_member.mojo MF_BLOCK_RAD_ORIG and MF_BLOCK_RAD_EMB (float32 1 x n), and MF_DENS_WORD, the first of the
+# five density words of a state's NEW words (densmap, dens_lambda, dens_frac, dens_var_shift, output_dens)
+comptime _RAD_ORIG = MEMBER_BLOCK_FAMILY + 13
+comptime _RAD_EMB = MEMBER_BLOCK_FAMILY + 14
+comptime _DENS_WORD = 62
+#: the first word of the file's `density` member: a file of a later layout of it is refused by number
+comptime _DENSITY_VERSION = Float64(1.0)
 comptime _F64View = MutPointer[Float64, MutUntrackedOrigin]
 
 
@@ -123,6 +132,19 @@ def archive_save_umap(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
                                                             [indices.rows * indices.cols]))
             archive_add_named(admitted, archive_view_member(String("graph_indptr"), indptr,
                                                             [indptr.rows * indptr.cols]))
+    # THE DENSITY SETTINGS AND THE RADII, only for a model with densmap or output_dens (any other file is what it was):
+    # `density` <f8 (6): the member's version word, then NEW words 62 .. 66; `rad_orig` and `rad_emb` <f4 (n each)
+    # when the fit computed them
+    var rad_orig = _held_block(plan, state, _RAD_ORIG, est)
+    if archive_word(record, _DENS_WORD) != 0.0 or archive_word(record, _DENS_WORD + 4) != 0.0 or rad_orig.rows > 0:
+        var density: List[Float64] = [_DENSITY_VERSION, archive_word(record, _DENS_WORD),
+                                      archive_word(record, _DENS_WORD + 1), archive_word(record, _DENS_WORD + 2),
+                                      archive_word(record, _DENS_WORD + 3), archive_word(record, _DENS_WORD + 4)]
+        archive_add_named(admitted, archive_f64_words("density", density))
+        if rad_orig.rows > 0:
+            var rad_emb = archive_block(plan, state, _RAD_EMB, est)
+            archive_add_named(admitted, archive_view_member(String("rad_orig"), rad_orig, [rad_orig.cols]))
+            archive_add_named(admitted, archive_view_member(String("rad_emb"), rad_emb, [rad_emb.cols]))
     return native_archive_umap_members(admitted^, est, extras, meta, controls)
 
 
@@ -133,6 +155,34 @@ def _held_block(plan: MemberPlan, state: Int, block: Int, est: String) -> Member
         return archive_block(plan, state, block, est)
     except:
         return MemberMatrix()
+
+
+def _load_density(members: List[NativeArchiveDecoded], n: Int, mut load: ArchiveLoad) raises:
+    """The density settings and the radii out of a file that holds them (`archive_save_umap`): the five constructor
+    values, whose ranges the construction checks, and the two radii as blocks, imported after the rows and the graph
+    (whose imports drop them) and before the embedding, which completes the state. A file without `density` (every
+    model fitted without densmap or output_dens, and every file written before the member existed) sets nothing: the
+    two parameters keep their defaults. Once per load."""
+    var orig_held = archive_has(members, "rad_orig")
+    if orig_held != archive_has(members, "rad_emb"):
+        raise Error("ValueError: " + String(ARCHIVE_C_WHERE) + " holds one of rad_orig and rad_emb without the other")
+    if not archive_has(members, "density"):
+        if orig_held:
+            raise Error("ValueError: " + String(ARCHIVE_C_WHERE) + " holds the radii without its density settings")
+        return
+    ref density = members[archive_exact(members, "density", "<f8")]
+    if density.layout.count != 6 or archive_f64(density, 0) != _DENSITY_VERSION:
+        raise Error("ValueError: " + String(ARCHIVE_C_WHERE) + " holds density settings of another layout ("
+            + String(density.layout.count) + " words); this library reads 6 words of layout 1")
+    load.put(String("densmap"), archive_value_bool(archive_f64(density, 1) != 0.0))
+    load.put(String("dens_lambda"), archive_value_float(archive_f64(density, 2)))
+    load.put(String("dens_frac"), archive_value_float(archive_f64(density, 3)))
+    load.put(String("dens_var_shift"), archive_value_float(archive_f64(density, 4)))
+    load.put(String("output_dens"), archive_value_bool(archive_f64(density, 5) != 0.0))
+    if orig_held:
+        # (`archive_block_of` refuses a member of other than n values)
+        load.block(archive_block_of(_RAD_ORIG, members[archive_exact(members, "rad_orig", "<f4")], 1, n))
+        load.block(archive_block_of(_RAD_EMB, members[archive_exact(members, "rad_emb", "<f4")], 1, n))
 
 
 def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises -> ArchiveLoad:
@@ -201,6 +251,7 @@ def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises ->
         load.block(archive_block_of(_GRAPH_INDPTR, indptr, 1, n + 1))
         load.block(archive_block_of(_GRAPH_INDICES, indices, 1, indices.layout.count))
         load.block(archive_block_of(_GRAPH_DATA, data, 1, data.layout.count))
+    _load_density(members, n, load)
     load.block(archive_block_of(_EMBEDDING, embedding, n, w[1]))
     # the Python load sets no a_ / b_ (`host_archive_umap` sets the parameters a and b, not the fitted curve):
     # refused in its words after the load, never the placeholder zeros the import leaves in the curve words
