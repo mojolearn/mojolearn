@@ -52,7 +52,7 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_OP_OUTPUTS, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT,
     MEMBER_GIL_FREE, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_DTYPE_MASK,
-    MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT,
+    MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_ROWS_TOGETHER,
 )
 from core.member_families import (
     MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_DART,
@@ -229,6 +229,7 @@ struct ExplainState(Movable):
     var ints: Bool
     var labels: List[Float32]
     var parallel: Bool
+    var caps: Int             # what the model's state answers of its kind at the construction (`_capabilities_of`)
     var switches: Int         # the glue image's switch word (xt_fast_switches)
     var model_route: Int      # _MODEL_MEMBER / _MODEL_FOREST / _MODEL_LINEAR
     var rf_input: Bool        # _MODEL_FOREST: the forest's predict flushes the compared value (the RF layout's)
@@ -273,6 +274,7 @@ struct ExplainState(Movable):
         self.ints = False
         self.labels = List[Float32]()
         self.parallel = False
+        self.caps = 0
         self.switches = 0
         self.model_route = _MODEL_MEMBER
         self.rf_input = False
@@ -750,13 +752,20 @@ def _keep_slots(mut s: ExplainState) raises:
             raise error^
 
 
-def _reads_slots(s: ExplainState, plan: MemberPlan, state: Int) raises -> Bool:
+def _reads_slots(s: ExplainState, plan: MemberPlan, caps: Int) -> Bool:
     """Whether the explained model's member reads a chunk's synthetic rows from a slot of the explainer's device (THE
-    DEVICE HAND-OFF, core/member_device_io.mojo): asked of the state as it stands, one question a values call."""
-    if not member_handoff_route(plan.route) or not member_handoff_routes_match(s.route, plan.route):
-        return False
+    DEVICE HAND-OFF, core/member_device_io.mojo). `caps`: what its state answers of itself (`_capabilities_of`)."""
+    return (member_device_x(caps, s.operation) and member_handoff_route(plan.route)
+            and member_handoff_routes_match(s.route, plan.route))
+
+
+def _capabilities_of(s: ExplainState, plan: MemberPlan, state: Int) raises -> Int:
+    """The explained state's own capability word: the construction's for the copy this explainer owns; asked again, once a
+    values call, of a HELD model, which may have been fitted again since."""
+    if not s.held:
+        return s.caps
     var ask = MemberCall(plan.route, state)
-    return member_device_x(member_call(plan.member, MEMBER_OP_CAPABILITIES, ask), s.operation)
+    return member_call(plan.member, MEMBER_OP_CAPABILITIES, ask)
 
 
 def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
@@ -783,6 +792,7 @@ def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
         raise Error("ValueError: " + name + " requires at least one background row")
     var caps_call = MemberCall(entry[].plan.route, entry[].state)
     var caps = member_call(entry[].plan.member, MEMBER_OP_CAPABILITIES, caps_call)
+    s.caps = caps
     # `_method_of` (:260): a classifier's predict_proba (a hard VotingClassifier has none), else predict
     var hard = False
     for i in range(len(record.keys)):  # small-loop(the model's named values)
@@ -1100,6 +1110,10 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
         var linear = List[Float32]()
         var linear_at = 0
         var handed = False
+        var caps = _capabilities_of(s[], plan, entry[].state)
+        # a model that reads its rows together is asked about the background's rows at a time (`AgnMember.together`)
+        var together = s[].nb if (caps & MEMBER_ROWS_TOGETHER) != 0 else 0
+        req.together = together > 0
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             # the model on the device (`_device_route`): its words once a call, so no chunk's synthetic rows come home
             if s[].bg_slot.given():
@@ -1119,11 +1133,11 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
                 req.table_n = len(s[].table)
                 req.table = Int(s[].table.unsafe_ptr()) if req.table_n > 0 else 0
             if linear_at == 0 and not req.device_forest():
-                handed = _reads_slots(s[], plan, entry[].state)
+                handed = _reads_slots(s[], plan, caps)
         var handle = AgnMember(plan.member, Int(MutPointer(to=plan)), entry[].state, s[].operation,
                                Int(x.unsafe_ptr()), n, d, k, s[].parallel, s[].wide, MEMBER_ROUTE_COLUMN_HOST,
                                s[].glue, Int(s[].labels.unsafe_ptr()) if len(s[].labels) > 0 else 0,
-                               len(s[].labels), s[].ints, handed)
+                               len(s[].labels), s[].ints, handed, together)
         if s[].kind == EXPLAIN_KIND_KERNEL:
             agn_kernel_values_run(s[].glue, req, ns, Int(s[].ev64.unsafe_ptr()), s[].logit, linear_at,
                                   s[].model_link, handle)
