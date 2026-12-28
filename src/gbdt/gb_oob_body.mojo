@@ -29,6 +29,8 @@ comptime GB_OOB_ABSOLUTE = 1
 comptime GB_OOB_QUANTILE = 2
 comptime GB_OOB_BINOMIAL = 3
 comptime GB_OOB_MULTINOMIAL = 4
+#: (lane w1049) GradientBoostingClassifier(loss='exponential')
+comptime GB_OOB_EXPONENTIAL = 5
 #: the fit's seed slots and block width (gbdt/gpu_util/kernel/bootstrap.mojo BOOTSTRAP_SEED_COUNT and
 #: BOOTSTRAP_BLOCK_SIZE: the walk's stride is min(seeds, rows rounded up to blocks), the kernel's grid)
 comptime GB_OOB_SEEDS = 65536
@@ -80,6 +82,9 @@ def gb_oob_term(loss: Int, alpha: UInt64, y: Float32, raw: MutPointer[Float32, M
         if (d & SF64_SIGN) == UInt64(0):
             return sf64_mul(alpha, d)
         return sf64_mul(sf64_sub(alpha, sf64_from_int(1)), d)
+    if loss == GB_OOB_EXPONENTIAL:
+        # exp(-p) for class 1, exp(p) for class 0 (scikit-learn's factor is 1)
+        return sf64_exp(p ^ SF64_SIGN if y > Float32(0.5) else p)
     # GB_OOB_BINOMIAL: 2 (log(1 + exp(p)) - y p), as log(1 + exp(-|p|)) + max(p, 0) - y p (no soft log1p exists)
     var absp = p & ~SF64_SIGN
     var softplus = sf64_add(sf64_log(sf64_add(SF64_ONE, sf64_exp(absp | SF64_SIGN))),

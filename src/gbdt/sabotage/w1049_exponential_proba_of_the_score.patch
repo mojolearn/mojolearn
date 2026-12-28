@@ -1,0 +1,9 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -2945,5 +2945,5 @@
+     # (lane w1049) the exponential loss's probabilities are the sigmoid of twice the score: the doubled model's margins
+     # (`_captured`), then the same transform; its class codes read the score's sign, the model's own
+-    var twice = probabilities and _exponential(slot)
++    var twice = probabilities and _exponential(slot) and rows < 0  # SABOTAGE w1049-exponential-proba-of-the-score: the sigmoid of the score itself, the binomial link
+     if dst < 0:
+         if twice:

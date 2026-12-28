@@ -712,6 +712,8 @@ def _sk_od(e: SchemaEstimator, family: Int, classifier: Bool, loss: SchemaValue)
     (gbdt/gbdt_member.mojo `_sk_fit_config`)."""
     var absolute = not classifier and _is(loss, "absolute_error")  # the learner's MAE curve is half the absolute error
     if family == _SK_GB:
+        if classifier and _is(loss, "exponential"):
+            return String("sklearn_gb")  # (lane w1049) scikit-learn's factor is 1 for the exponential loss
         if classifier or absolute:
             return String("sklearn_gb_x2")  # a classifier: 2 * HalfBinomialLoss, the deviance, the Logloss doubled
         return String("sklearn_gb")  # the squared error too: 2 * HalfSquaredError is the learner's mean squared error
@@ -730,10 +732,9 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
     var classifier = e.kind == GBDT_KIND_CLASSIFIER or e.kind == GBDT_KIND_HIST_CLASSIFIER
     var loss = _host_value(e, finals, "loss")
     if classifier:
-        if family == _SK_GB and _is(loss, "exponential"):
-            raise Error("NotImplementedError: loss='exponential' is not implemented: the boosting kernels have no "
-                + "exponential loss. Use loss='log_loss', or AdaBoostClassifier for AdaBoost's reweighting.")
-        if not _is(loss, "log_loss"):
+        # (lane w1049) GradientBoostingClassifier's 'exponential' is served (`_sk_learner`); more than two classes are
+        # refused at the fit in scikit-learn's words (gbdt/gbdt_member.mojo `_sk_fit_config`)
+        if not (_is(loss, "log_loss") or (family == _SK_GB and _is(loss, "exponential"))):
             raise Error(_sk_text(e, "loss", String("a str among {'exponential', 'log_loss'}") if family == _SK_GB
                 else String("a str among {'log_loss'}"), loss))
     elif family == _SK_GB:
@@ -839,7 +840,9 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
     var loss = _host_value(e, finals, "loss")
     if classifier:
         # binary here; more classes switch the fit to MultiClass (gbdt/gbdt_member.mojo `_sk_fit_config`)
-        v[_LOSS] = _text("Logloss")
+        # (lane w1049) 'exponential': AdaBoost's loss on the class code (gbdt/targets/pointwise_bodies.mojo
+        # BODY_OBJ_EXPONENTIAL), the same one Newton step a leaf (sklearn/ensemble/_gb.py `_update_terminal_regions`)
+        v[_LOSS] = _text("Exponential") if family == _SK_GB and _is(loss, "exponential") else _text("Logloss")
         v[_METHOD] = _text("Newton")  # scikit-learn's leaf value: one Newton step of the binomial deviance
         v[_ITERS] = _int_value(1)
     elif _is(loss, "absolute_error"):

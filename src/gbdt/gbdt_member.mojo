@@ -221,7 +221,10 @@ from std.atomic import Atomic, Ordering
 # (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED).
 # V13, version 13 (lane w707b, 2026-12-22): the slot gained `leaf_pairs`, `full_text` and `bias_rest`; name and version
 # moved together (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED).
-comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV13"
+# V14, version 14 (lane w1049, 2026-12-28): the slot gained `twice_text` (the exponential loss's probabilities read
+# twice the raw score); name and version moved together
+# (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED).
+comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV14"
 comptime _ESTIMATOR = "GradientBoosting"
 #: the member kinds (the classes' `_mojolearn_member` words)
 comptime _KIND_CLASSIFIER = 0
@@ -467,6 +470,11 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
     #: and `text` with them, made at its first read out of the state (`_full_text`), "" until then
     var leaf_pairs: List[UInt32]
     var full_text: String
+    #: (lane w1049) a GradientBoostingClassifier(loss='exponential') model with every leaf value and starting score
+    #: doubled, made at the first predict_proba (`_twice_text`), "" until then and for every other state: the loss's
+    #: probability of class 1 is the sigmoid of twice the raw score, so the probability outputs walk this text through
+    #: the links every binary model takes
+    var twice_text: String
     #: (lane w707b) the starting scores of output columns 1, 2, ... of a MultiClass model that starts at its classes'
     #: shares (`bias` is column 0's); empty for every other model. Read from the text, which holds them
     var bias_rest: List[Float64]
@@ -474,6 +482,7 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
     def __init__(out self):
         self.leaf_pairs = List[UInt32]()
         self.full_text = String("")
+        self.twice_text = String("")
         self.bias_rest = List[Float64]()
         self.kind = _KIND_BOOSTER
         self.config = GbdtConfig()
@@ -537,7 +546,7 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
 # GbdtMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
 # FREE's `_clear` still runs first, then the state's lists are freed after the store's unlock).
-comptime _STORE = MemberStore[GbdtMemberSlot, _STORE_NAME, 13, "Gbdt", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[GbdtMemberSlot, _STORE_NAME, 14, "Gbdt", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[GbdtMemberSlot, MutUntrackedOrigin]
 
 
@@ -561,6 +570,7 @@ def _clear[I: GbdtMemberImage](slot: _SlotPtr):
     slot[].class_trees = False
     slot[].leaf_pairs = List[UInt32]()
     slot[].full_text = String("")
+    slot[].twice_text = String("")
     slot[].bias_rest = List[Float64]()
     slot[].text = String("")
     slot[].learn = List[Float64]()
@@ -582,15 +592,35 @@ def _clear[I: GbdtMemberImage](slot: _SlotPtr):
 
 
 @always_inline
-def _text_address(slot: _SlotPtr) -> Int:
-    """The address of the state's model text bytes (the slot's String's)."""
+def _text_address(slot: _SlotPtr, twice: Bool = False) -> Int:
+    """The address of the state's model text bytes (the slot's String's); `twice`: of its doubled text
+    (`_twice_text`, made by the caller)."""
+    if twice:
+        return Int(slot[].twice_text.unsafe_ptr())
     return Int(slot[].text.unsafe_ptr())
 
 
 @always_inline
-def _text_bytes(slot: _SlotPtr) -> Int:
+def _text_bytes(slot: _SlotPtr, twice: Bool = False) -> Int:
     """The byte count of the state's model text (`_text_address`)."""
+    if twice:
+        return slot[].twice_text.byte_length()
     return slot[].text.byte_length()
+
+
+def _exponential(slot: _SlotPtr) -> Bool:
+    """Whether the state is a GradientBoostingClassifier(loss='exponential') (lane w1049): its probability of class 1
+    is the sigmoid of TWICE the raw score (sklearn/_loss/loss.py ExponentialLoss, the half logit link)."""
+    return slot[].kind == _KIND_CLASSIFIER and slot[].config.loss == "Exponential"
+
+
+def _twice_text(slot: _SlotPtr) raises:
+    """The state's model with every leaf value and starting score doubled, made at the first probability read and kept
+    (as `_full_text`: a predict on another thread may be reading `text`, which is not replaced). An exact doubling of
+    each float32 word, so the doubled model's raw score is twice the model's to the bit wherever no sum rounds. One
+    pass over the text, once per fitted state of this loss."""
+    if slot[].twice_text.byte_length() == 0:
+        slot[].twice_text = gbdt_text_scaled(slot[].text, 2.0, True)
 
 
 def _full_text(slot: _SlotPtr) raises -> MemberMatrix:
@@ -816,8 +846,8 @@ def _mint(words: _F64P, count: Int) raises -> Int:
     var config = gbdt_config_of_words(copied^, 1)
     # The scikit-learn classes' losses (gbdt/gbdt_schema.mojo `_sk_learner`); a classifier of more than two classes
     # switches to MultiClass at its fit (`_sk_fit_config`).
-    if kind == _KIND_CLASSIFIER and config.loss != "Logloss":
-        raise Error("member ABI: a GradientBoostingClassifier member fits loss='Logloss'")
+    if kind == _KIND_CLASSIFIER and not (config.loss == "Logloss" or config.loss == "Exponential"):
+        raise Error("member ABI: a GradientBoostingClassifier member fits loss='Logloss' or 'Exponential'")
     if kind == _KIND_REGRESSOR and not (config.loss == "RMSE" or config.loss == "MAE" or config.loss == "Quantile"
                                         or config.loss == "Poisson" or config.loss == "Gamma"):
         raise Error("member ABI: a GradientBoostingRegressor member fits loss='RMSE', 'MAE', 'Quantile', 'Poisson' "
@@ -1996,6 +2026,10 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
     if warm.stages > 0:
         slot[].config.n_estimators -= warm.stages
     var many = slot[].kind == _KIND_CLASSIFIER and call[].classes > 2
+    if many and slot[].config.loss == "Exponential":
+        # (lane w1049) scikit-learn's words (sklearn/ensemble/_gb.py GradientBoostingClassifier `_get_loss`)
+        raise Error("ValueError: loss='exponential' is only suitable for a binary classification problem, you have "
+            + "n_classes=" + String(call[].classes) + ". Please use loss='log_loss' instead.")
     if many and (family == _SK_HGB or slot[].config.grow_code == _GROW_LOSSGUIDE or warm.class_trees
             or decrease > 0.0 or ccp > 0.0 or wfrac > 0.0 or bound > 1.0
             or slot[].config.min_data_in_leaf != 1):
@@ -2511,6 +2545,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
                 swap(slot[].text, warm.text)  # it holds its leaf weights (`_warm_plan`)
                 slot[].leaf_pairs = List[UInt32]()
                 slot[].full_text = String("")
+                slot[].twice_text = String("")
                 slot[].rate = rate
             slot[].max_features = sk_features  # (audit w707a) scikit-learn sets max_features_ before it counts the stages
             return
@@ -2907,11 +2942,22 @@ def _binary_out(slot: _SlotPtr, call: _CallPtr, probabilities: Bool, dst: Int) r
         raise Error("Classifier margins must be finite scalar Float32 values")
     if rows == 0:
         return
+    # (lane w1049) the exponential loss's probabilities are the sigmoid of twice the score: the doubled model's margins
+    # (`_captured`), then the same transform; its class codes read the score's sign, the model's own
+    var twice = probabilities and _exponential(slot)
     if dst < 0:
+        if twice:
+            raise Error("NotImplementedError: predict_proba of a GradientBoostingClassifier(loss='exponential') is "
+                + "not written into a device slot; take the probabilities on the host")
         _binary_slot(slot, call, dst)  # (codes were refused: `_member`)
         return
     var raw = List[Float32](length=rows, fill=0.0)
-    var width = _apply(slot, call, _PREDICT_RAW, Int(raw.unsafe_ptr()))
+    var raw_at = Int(raw.unsafe_ptr())
+    var width: Int
+    if twice:
+        width = _captured(slot, call, _PREDICT_RAW, 0, 0, raw_at, True)
+    else:
+        width = _apply(slot, call, _PREDICT_RAW, raw_at)
     if width != 1:
         raise Error("RuntimeError: mojolearn: a binary GBDT model wrote width " + String(width))
     if not trees_finite_f32(Int(raw.unsafe_ptr()), rows):
@@ -3076,7 +3122,7 @@ def _log_proba(slot: _SlotPtr, call: _CallPtr) raises:
         return
     var multi = _multi_output(slot[].config.loss)
     var width = _captured(slot, call, _PREDICT_MULTI_LOG_SOFTMAX if multi else _PREDICT_MULTI_LOG_PAIR, 0, 0,
-                          call[].dst.data)
+                          call[].dst.data, not multi and _exponential(slot))
     if width != classes:
         raise Error("RuntimeError: mojolearn: predict_log_proba wrote width " + String(width) + ", expected "
                     + String(classes))
@@ -3147,13 +3193,21 @@ def _resident_link(link: Int) -> Int:
     return link
 
 
-def _captured(slot: _SlotPtr, call: _CallPtr, link: Int, capture: Int, stages: Int, dst: Int) raises -> Int:
+def _captured(slot: _SlotPtr, call: _CallPtr, link: Int, capture: Int, stages: Int, dst: Int,
+              twice: Bool = False) raises -> Int:
     """The per-call predict of the slot's model over the caller's X with the capture words: rows x stages x width
     float32 into `dst`; the width of one stage. A link of the whole model (`capture` 0) runs behind the image's
     resident predict where it has one (lane w833): the same launches and link kernel over the prepared model, X read
-    as it is (host rows, or a slot's word); before, it parsed the model text and transposed X on the host per call."""
+    as it is (host rows, or a slot's word); before, it parsed the model text and transposed X on the host per call.
+    `twice` (lane w1049, an exponential-loss classifier's probability outputs): the same per-call predict over the
+    doubled model (`_twice_text`), never the resident one, which holds the model itself."""
     var entry = entry_ref_gil_free(call[].route.entry)
-    if capture == 0 and _resident(slot, entry) >= 0:
+    if twice:
+        if call[].x.data < 0:
+            raise Error("NotImplementedError: the probabilities of a GradientBoostingClassifier(loss='exponential') "
+                + "read X on the host: this X is held on the device; pass the rows themselves")
+        _twice_text(slot)
+    elif capture == 0 and _resident(slot, entry) >= 0:
         return _apply(slot, call, _resident_link(link), dst)
     var rows = call[].x.rows
     var cm = _column_major(call[].x.data, rows, call[].x.cols)
@@ -3161,7 +3215,8 @@ def _captured(slot: _SlotPtr, call: _CallPtr, link: Int, capture: Int, stages: I
         _category_apply(slot, Int(cm.unsafe_ptr()), rows, call[].cat_keys)
     var kind = _CAPTURE_CLASS_STAGES if capture == _CAPTURE_STAGED and slot[].class_trees else capture
     var mode = link + (kind << 4) + (stages << 8)
-    var width = xg_predict_multi(entry, _text_address(slot), _text_bytes(slot), Int(cm.unsafe_ptr()), rows, dst, mode)
+    var width = xg_predict_multi(entry, _text_address(slot, twice), _text_bytes(slot, twice), Int(cm.unsafe_ptr()),
+                                 rows, dst, mode)
     _ = len(cm)  # read through its address above
     return width
 
@@ -3207,9 +3262,11 @@ def _staged(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
         _ = _captured(slot, call, _PREDICT_RAW, _CAPTURE_STAGED, stages, call[].dst.data)
         return
     var margins = List[Float32](length=count, fill=0.0)
-    _ = _captured(slot, call, _PREDICT_RAW, _CAPTURE_STAGED, stages, Int(margins.unsafe_ptr()))
-    # (xg_binary refuses a non-finite margin on the device itself: gbdt/binary_prediction.mojo)
     var probabilities = which == GB_QUERY_STAGED_PROBA
+    # (lane w1049) the exponential loss's staged probabilities: the doubled model's staged margins
+    _ = _captured(slot, call, _PREDICT_RAW, _CAPTURE_STAGED, stages, Int(margins.unsafe_ptr()),
+                  probabilities and _exponential(slot))
+    # (xg_binary refuses a non-finite margin on the device itself: gbdt/binary_prediction.mojo)
     var entry = entry_ref_gil_free(call[].route.entry)
     var wrote = xg_binary(entry, probabilities, Int(margins.unsafe_ptr()), call[].dst.data, count)
     if wrote != (2 * count if probabilities else count):
@@ -3489,6 +3546,8 @@ def _sk_oob(slot: _SlotPtr, call: _CallPtr, y: Int, w: Int) raises:
         code = 3
     elif loss == "MultiClass":
         code = 4
+    elif loss == "Exponential":
+        code = 5  # (lane w1049) GB_OOB_EXPONENTIAL
     var alpha = slot[].config.loss_alpha if slot[].config.loss_alpha >= 0.0 else 0.5
     var curve = List[Float64](length=stages + 1, fill=0.0)
     var words: List[Int] = [rows, stages, dim, slot[].config.random_state, code,
