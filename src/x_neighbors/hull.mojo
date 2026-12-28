@@ -22,6 +22,7 @@ thread per item. No state."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.memory import bitcast, unsafe_memcpy
 from checks.numerics import identical_mul64
+from core.fold_x_device import fold_x_store_into
 from core.host_column import host_items
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.shuffle_iterator import FeistelBijection
@@ -29,13 +30,14 @@ from core.sparse_typed import group_stable
 from core.transfer import transfer_download_list, transfer_upload_list
 from x_neighbors.csgraph_dev import DevSorter
 from x_neighbors.csgraph_run import CSG_TPB, _dev_scan, _dev_word, _blocks, _gid, _I32P, _U32P
+from x_neighbors.lent_out import GraphLent
 from x_neighbors.hull_dev import HULL_FRAME_DIM, HullDevPoints, _part_of, hull_device_facets
 from x_neighbors.hull_points import (
     HullPoints, HULL_FEW_TEXT, HULL_NONE, HULL_ORDER_SEED, HULL_OUTSIDE_TEXT, dual_cell, pow2_word, unit_shift,
 )
 from x_neighbors.hull_tables import (
     DelaunayAnswer, HalfspaceAnswer, HullAnswer, HullAt, HullExec, SphereAnswer, VoronoiAnswer, HULL_KIND_DELAUNAY,
-    HULL_KIND_HULL, HULL_KIND_SEARCH, HULL_KIND_SPHERE, HULL_KIND_VORONOI, PARAM_WORDS, delaunay_answer, det_cell,
+    HULL_KIND_HULL, HULL_KIND_SEARCH, HULL_KIND_SPHERE, HULL_KIND_VORONOI, PARAM_WORDS, delaunay_answer, delaunay_edges, det_cell,
     halfspace_answer, hull_answer, scratch_words, search_answer, sphere_answer, tab_heavy, tab_item, voronoi_answer,
 )
 
@@ -649,6 +651,11 @@ struct _TablesDevice(HullExec, Movable):
         _ = view^
         return got^
 
+    def leave(mut self, at: Int, count: Int, word: Int) raises:
+        """`ints` that stay on the device: into the slot the hand-off word names (core/fold_x_device.mojo). Waits."""
+        if count > 0:
+            fold_x_store_into(self.ctx, word, self.i32.create_sub_buffer[DType.float32](at, count), count)
+
     def numbers(mut self, at: Int, count: Int) raises -> List[UInt64]:
         if count == 0:
             return List[UInt64]()
@@ -708,6 +715,44 @@ def delaunay_of(var points: List[UInt64], n: Int, d: Int, furthest: Bool) raises
     else:
         var e = _TablesDevice(points, n, d, True, pole, HULL_KIND_DELAUNAY, n, False)
         return delaunay_answer(e)
+
+
+struct DelaunayEdges(Movable):
+    """The edges of `scipy.spatial.Delaunay`'s triangulation of n points of d float64 coordinates (its
+    vertex_neighbor_vertices), as another run reads them: `starts` (n + 1 int32) and `items` (`count` int32, ascending in
+    each point's row) are host addresses on the CPU column and hand-off words on a GPU column, where they never leave the
+    device. This value owns them: its holder names it after that run."""
+    var count: Int
+    var starts: Int
+    var items: Int
+    var home_starts: List[Int32]
+    var home_items: List[Int32]
+    var stay: GraphLent
+
+    def __init__(out self, var points: List[UInt64], n: Int, d: Int) raises:
+        self.home_starts = List[Int32]()
+        self.home_items = List[Int32]()
+        self.stay = GraphLent()
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            var e = _TablesHost(points^, n, d, True, 1, HULL_KIND_DELAUNAY, n)
+            self.count = delaunay_edges(e)
+            var at = e.places()
+            self.home_starts = e.ints(at.iptr, n + 1)
+            self.home_items = e.ints(at.item, self.count)
+            self.starts = Int(self.home_starts.unsafe_ptr())
+            self.items = Int(self.home_items.unsafe_ptr())
+        else:
+            var e = _TablesDevice(points, n, d, True, 1, HULL_KIND_DELAUNAY, n, False)
+            self.count = delaunay_edges(e)
+            var at = e.places()
+            self.starts = self.stay.place_ids(n + 1)
+            self.items = self.stay.place_ids(max(self.count, 1))
+            e.leave(at.iptr, n + 1, self.starts)
+            e.leave(at.item, self.count, self.items)
+
+    def keep(self):
+        """Named after the last run that reads the edges."""
+        pass
 
 
 def voronoi_of(var points: List[UInt64], n: Int, d: Int, furthest: Bool) raises -> VoronoiAnswer:

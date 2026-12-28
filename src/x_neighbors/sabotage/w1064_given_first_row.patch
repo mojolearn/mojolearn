@@ -1,0 +1,10 @@
+diff --git a/x_neighbors/spatial_par.mojo b/x_neighbors/spatial_par.mojo
+--- a/x_neighbors/spatial_par.mojo
++++ b/x_neighbors/spatial_par.mojo
+@@ -974,5 +974,5 @@ def _sp_dt_keys[GIVEN: Bool = False](t: Int, g: GA):
+     var row = t * cap
+     comptime if GIVEN:
+-        row = off
++        row = 0  # SABOTAGE w1064-given-first-row: every point is given the first neighbours
+     for j in range(cnt):
+         keys.unsafe_store(off + j, Int64(t) * n + Int64(Int(_i(g, S_NBR).unsafe_load(row + j))))

@@ -141,7 +141,7 @@
     },
     {
       "name": "spatial_neighbors",
-      "doc": "Spatial neighbor graph of points in the plane or in space (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances.",
+      "doc": "Spatial neighbor graph of points in the plane, in space or in any number of dimensions (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances. In the plane and in space the Delaunay graph joins two points where some circle or sphere through both holds no other point in it or on it; in four dimensions and more it is the graph of scipy.spatial.Delaunay's simplices.",
       "signature": ["coords", "*", "coord_type", "n_neighs", "radius", "delaunay", "n_rings", "percentile", "transform", "set_diag", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 7, "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
@@ -149,7 +149,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 7, "count": {"int": 5}}],
       "arrays": [
-        {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "device_read": ["F32"], "dtype_pack": {"int": 0}, "pack": {"address": 0}, "finite_text": "ValueError: Input coords contains NaN or infinity (spatial_neighbors).", "doc": "Point coordinates (n, 2) or (n, 3), read as float32; must be finite."}
+        {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "device_read": ["F32"], "dtype_pack": {"int": 0}, "pack": {"address": 0}, "finite_text": "ValueError: Input coords contains NaN or infinity (spatial_neighbors).", "doc": "Point coordinates (n, d), read as float32; must be finite. d is 2 or 3 for places, and any number is taken; delaunay=True needs at least 2."}
       ],
       "params": [
         {"name": "coord_type", "type": "union", "default": null, "pack": {"int": 3}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"generic": 0, "grid": 1}, "enum_text": "ValueError: spatial_neighbors: coord_type must be None, 'generic' or 'grid', got '{str}'"}], "kind_texts": ["TypeError: spatial_neighbors: coord_type must be None, 'generic' or 'grid'", "TypeError: spatial_neighbors: coord_type must be None, 'generic' or 'grid'", "TypeError: spatial_neighbors: coord_type must be None, 'generic' or 'grid'", "", ""], "stage": "construct", "value": "str|None", "doc": "None or 'generic' (an array carries no spatial image entry), or 'grid' for spot arrays."},
@@ -304,7 +304,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 7, "count": {"int": 4}}],
       "arrays": [
-        {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "device_read": ["F32"], "dtype_pack": {"int": 8}, "pack": {"address": 0}, "finite_text": "ValueError: Input coords contains NaN or infinity (co_occurrence).", "doc": "Cell coordinates (n, 2), read as float32; must be finite."},
+        {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "device_read": ["F32"], "dtype_pack": {"int": 8}, "pack": {"address": 0}, "finite_text": "ValueError: Input coords contains NaN or infinity (co_occurrence).", "doc": "Cell coordinates (n, d), read as float32; must be finite. The pairs are counted by the first two columns; the thresholds that an integer interval asks for are found over all of them, as Squidpy finds them."},
         {"name": "clusters", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 0}, "shape": "[nl] or [nl,t]", "pack": {"address": 1}, "doc": "The cluster label of every cell: numbers or TEXT labels (values, bytes)."}
       ],
       "params": [

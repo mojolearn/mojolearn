@@ -14,8 +14,8 @@ diff --git a/x_neighbors/spatial_par.mojo b/x_neighbors/spatial_par.mojo
                  var s = Int(perm.unsafe_load(pos))
                  if s == t:
                      continue
--                if sqeuclidean_rows(xy, t * 3, xy, s * 3, 3) <= bound:
-+                if identical_sqrt(sqeuclidean_rows(xy, t * 3, xy, s * 3, 3)) <= radius:  # SABOTAGE w1011a-spatial-radius-after-the-root
+-                if sqeuclidean_rows(xy, t * w, xy, s * w, w) <= bound:
++                if identical_sqrt(sqeuclidean_rows(xy, t * w, xy, s * w, w)) <= radius:  # SABOTAGE w1011a-spatial-radius-after-the-root
                      if fill:
                          keys.unsafe_store(off + cnt, Int64(t) * Int64(n) + Int64(s))
                      cnt += 1

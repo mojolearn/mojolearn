@@ -45,7 +45,7 @@ def graph(xy: List[Float32], source: Int, k: Int = 0, radius: Float64 = 0.0, int
     var n = len(xy) // dim
     return spatial_graph_run(XnDriver(xn_native_v1), SpatialGraphRequest(
         Int(xy.unsafe_ptr()), n, source, k, radius, interval, lo, hi, percentile, set_diag, transform, dim, grid,
-        n_rings))
+        n_rings, 0, 0, 0))
 
 
 def row_of(g: SpatialGraphOutcome, i: Int, dist: Bool) -> List[Int]:
