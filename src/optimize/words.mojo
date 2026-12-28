@@ -12,7 +12,7 @@ THE TABLE'S OPERATIONS (addresses, integer words, Float64 scalars):
     1   qp (ADMM)   P, q, A, l, u, x_out, y_out, info_out             QW_LEN      QF_LEN
     2   lp (PDLP)   c, A_ub, b_ub, A_eq, b_eq, lb, ub, x_out,         LW_LEN      LF_LEN
                     dual_out, info_out
-    3   lp simplex  the same ten addresses over float64 words         SW_LEN      SF_LEN
+    3   lp simplex  the same ten addresses over float64 words         SW_LEN      SF_PRIMAL_LEN
                     (the primal simplex method: optimize/primal_simplex_body.mojo)
     7   lp dual     the same ten addresses over float64 words         SW_LEN      SF_LEN
         simplex     (optimize/dual_simplex_body.mojo)
@@ -173,6 +173,9 @@ comptime SW_LEN = 12
 comptime SF_TOL = 0      # the reduced costs' tolerance and the smallest pivot
 comptime SF_PRIMAL = 1   # phase 1's (S3 of optimize/simplex_body.mojo)
 comptime SF_LEN = 2
+#: the primal simplex method's third float: 0 Bland's rule, 1 the most negative reduced cost (scipy's bland=False)
+comptime SF_RULE = 2
+comptime SF_PRIMAL_LEN = 3
 
 # lane w747: the interior-point method's settings (HiGHS's three tolerances)
 comptime IF_PRIMAL = 0   # primal_feasibility_tolerance
@@ -581,7 +584,7 @@ def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64])
     elif op == OPT_OP_SIMPLEX:
         na = 10
         np = SW_LEN
-        nf = SF_LEN
+        nf = SF_PRIMAL_LEN
     elif op == OPT_OP_DUAL_SIMPLEX:
         na = 10
         np = SW_LEN

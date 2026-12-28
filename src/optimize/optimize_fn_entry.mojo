@@ -508,6 +508,7 @@ struct _LpOptions(Movable):
     var tol: Float64
     var primal: Float64  # phase 1's tolerance (lane w741: HiGHS's two names; `tol` sets both)
     var gap: Float64     # the interior-point method's ipm_optimality_tolerance (lane w747)
+    var largest: Bool    # the primal simplex method's bland=False: the most negative reduced cost enters
     var crossover: Bool  # the interior-point method's run_crossover (HiGHS's default: on)
     var mip_gap: Float64  # the integer programs' mip_rel_gap (HiGHS's default 1e-4) and node limit (lane w747)
     var nodes: Int
@@ -529,6 +530,7 @@ struct _LpOptions(Movable):
         self.tol = Float64(1e-9)
         self.primal = Float64(1e-9)
         self.gap = Float64(1e-8)
+        self.largest = False
         self.crossover = True
         self.mip_gap = Float64(1e-4)
         self.nodes = 1000000
@@ -614,8 +616,8 @@ def _lp_options(v: _Options, method: Int, where: String) raises -> _LpOptions:
         k = v.find("simplex_dual_edge_weight_strategy", seen)
         if k >= 0:
             raise Error("NotImplementedError: " + where + ": options['simplex_dual_edge_weight_strategy'] is not "
-                        + "available: the dual simplex method always prices by steepest edge and the primal one by "
-                        + "Bland's rule, each with a fixed tie-break (the vertex is the same on every machine)")
+                        + "available: the dual simplex method always prices by steepest edge; the primal one takes "
+                        + "options['bland'] (method='simplex'), each with a fixed tie-break")
         # lane w741a: scipy's own default is presolve=True; a presolve shortens a solve and never changes its optimum,
         # so either value is taken and the problem is solved as given (the option's documentation says so)
         _ = v.find("presolve", seen)
@@ -624,8 +626,7 @@ def _lp_options(v: _Options, method: Int, where: String) raises -> _LpOptions:
             raise Error("NotImplementedError: " + where + ": options['bland'] is an option of method='simplex' "
                         + "only (method '" + _lp_method_name(method) + "' has its own pivot rule)")
         if k >= 0 and v.values[k] == 0.0:
-            raise Error("NotImplementedError: " + where + ": options['bland']=False is not available; the pivot "
-                        + "rule is Bland's (the rule that makes the vertex the same on every machine)")
+            o.largest = True
     else:
         k = v.find("eps_optimal_absolute", seen)
         if k >= 0:
@@ -938,6 +939,8 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     elif simplex:
         floats.append(opts.tol)
         floats.append(opts.primal)
+        if solver == _LP_PRIMAL:
+            floats.append(Float64(1.0) if opts.largest else Float64(0.0))  # optimize/words.mojo SF_RULE
     else:
         floats.append(opts.eps_abs)
         floats.append(opts.eps_rel)

@@ -236,7 +236,7 @@ def qlp_plan(nv: Int, n: Int, max_iter: Int) -> List[Int32]:
 
 
 def qlp_tolerances(method: Int, primal: Float32, dual: Float32, gap: Float32) -> List[UInt64]:
-    """The method's tolerance words: the simplex methods' (SF_TOL the dual one, SF_PRIMAL), or the interior-point
+    """The method's tolerance words: the simplex methods' (SF_TOL the dual one, SF_PRIMAL, SF_RULE Bland's), or the interior-point
     method's (IF_PRIMAL, IF_DUAL, IF_GAP, IF_CROSSOVER on: the answer is a vertex, as scikit-learn's is with HiGHS)."""
     var words = List[UInt64]()
     if method == QLP_IPM:
@@ -247,4 +247,5 @@ def qlp_tolerances(method: Int, primal: Float32, dual: Float32, gap: Float32) ->
     else:
         words.append(dfrom_f32(dual))
         words.append(dfrom_f32(primal))
+        words.append(UInt64(0))
     return words^
