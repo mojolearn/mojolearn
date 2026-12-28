@@ -1880,6 +1880,8 @@ def nn_embedding_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGra
             slot.e_norm_type = Float32(norm_type)
             if not (slot.e_max_norm > Float32(0.0)) or slot.e_max_norm - slot.e_max_norm != Float32(0.0):
                 raise Error("ValueError: mojolearn Embedding: max_norm must be a positive finite float32 number")
+        elif w[unsafe_offset=11] == w[unsafe_offset=11]:
+            slot.e_norm_type = Float32(w[unsafe_offset=11])  # (kept and saved; read only with max_norm)
         slot.e_freq = w[unsafe_offset=12] != 0.0
         slot.e_sparse = w[unsafe_offset=13] != 0.0
     slot.kind = NN_GRAPH_KIND_EMBEDDING
@@ -1954,10 +1956,10 @@ def _embedding_base(w: _F64P, count: Int) -> Int:
 
 
 def _embedding_scalars(mut slot: NnGraphSlot):
-    """SCALARS: [num_embeddings, embedding_dim, padding_idx (-1: None), plan (0 scan, 1 sort, 2 auto), max_norm (0:
+    """SCALARS: [num_embeddings, embedding_dim, padding_idx (-1: None), plan (0 scan, 1 sort, 2 auto), max_norm (-1:
     None), norm_type, scale_grad_by_freq, sparse]."""
     slot.scalars = [Float64(slot.e_v), Float64(slot.e_d), Float64(slot.e_pad), Float64(slot.e_plan),
-                    Float64(slot.e_max_norm) if slot.e_renorm else 0.0, Float64(slot.e_norm_type),
+                    Float64(slot.e_max_norm) if slot.e_renorm else -1.0, Float64(slot.e_norm_type),
                     1.0 if slot.e_freq else 0.0, 1.0 if slot.e_sparse else 0.0]
 
 
@@ -2917,7 +2919,7 @@ def _export_saved(slot: _SlotP, call: _CallP) raises:
             words.append(Int64(slot[].e_d))
             words.append(Int64(slot[].e_pad))
             words.append(Int64(slot[].e_plan))
-            if slot[].e_renorm or slot[].e_freq or slot[].e_sparse:
+            if slot[].e_renorm or slot[].e_freq or slot[].e_sparse or slot[].e_norm_type != Float32(2.0):
                 # lane w995: max_norm (its flag and float32 bits), norm_type's bits, scale_grad_by_freq and sparse; a
                 # layer with none of them saves the five words it saved before
                 words.append(Int64(1 if slot[].e_renorm else 0))

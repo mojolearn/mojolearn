@@ -61,9 +61,9 @@ def archive_save_embedding(plan: MemberPlan, record: MemberSchemaRecord, state: 
     admitted.append(archive_view_member(String("weight"), table, [v, d]))
     var meta: List[Int] = [v, d, pad]
     # max_norm (0: None), norm_type, scale_grad_by_freq, sparse (SCALARS[4 ..]): written when one is not its default
-    var options: List[Float64] = [archive_f64_at(scalars, 4, est), archive_f64_at(scalars, 5, est),
+    var options: List[Float64] = [max(archive_f64_at(scalars, 4, est), 0.0), archive_f64_at(scalars, 5, est),
                                   archive_f64_at(scalars, 6, est), archive_f64_at(scalars, 7, est)]
-    if options[0] == 0.0 and options[2] == 0.0 and options[3] == 0.0:
+    if options[0] == 0.0 and options[1] == 2.0 and options[2] == 0.0 and options[3] == 0.0:
         options.clear()
     return native_archive_embedding_members(admitted^, est, archive_is_fast(plan), meta, options)
 

@@ -175,6 +175,10 @@
         {"name": "weight", "block": "FAMILY", "shape": "[v,d]", "dtype": "F32", "doc": "The table."},
         {"name": "num_embeddings", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of rows V."},
         {"name": "embedding_dim", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Row width d."},
+        {"name": "max_norm", "block": "SCALARS", "at": 4, "as": "F64", "none_negative": true, "shape": "scalar", "dtype": "F64", "doc": "The largest norm `forward` leaves a picked row; None when rows are not rescaled."},
+        {"name": "norm_type", "block": "SCALARS", "at": 5, "as": "F64", "shape": "scalar", "dtype": "F64", "doc": "The p of the norm max_norm bounds."},
+        {"name": "scale_grad_by_freq", "block": "SCALARS", "at": 6, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "Whether `backward` divides each row's gradient by its id's count in the batch."},
+        {"name": "sparse", "block": "SCALARS", "at": 7, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "The sparse the layer was made with."},
         {"name": "padding_idx", "block": "SCALARS", "at": 2, "as": "I64", "none_negative": true, "shape": "scalar", "dtype": "F64", "doc": "The padding row, normalized to [0, V); None when no padding row is set.", "note": "parity-main G07: ints and None as origin/main's door stored them (old door embedding_layer_native_door: _integer, the negative index plus V, None kept); the member's word is -1 for None (sequence/nn_graph_layer_member.mojo `_embedding_scalars`), read as None by none_negative."}
       ]
     },
