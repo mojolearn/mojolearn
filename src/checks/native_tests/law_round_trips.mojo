@@ -519,8 +519,9 @@ def test_nct_tails_by_hand() raises:
         levels.append(q)
         back.append(AllLaws.sf[NCT](AllLaws.isf[NCT](q, D64_TWO, D64_ONE, D64_ZERO, D64_ZERO), D64_TWO, D64_ONE, D64_ZERO, D64_ZERO))
         # THE STEP OF Phi (core/contin_d64.mojo's note above `_nct_upper`): t = 1 / d - d / 2 has 2 + t^2 = w^2, w = 1 / d + d / 2; at d = 2^-i,
-        # nc = c w, the share is c^2 and r = (4 - 2 d^2) / (4 + 2 d^2). Where nc is large the peak lies inside Phi = 1 and a rule of the
-        # peak's own step took the step for a jump: some 1e-5 of the tail at nc = 64
+        # nc = c w, the share is c^2 and r = t / w. At c = 5/4 the upper tail's peak is at s = 1, inside Phi = 1, and the step stands at
+        # log s = log(5/4) = 0.223 between two nodes a tenth apart, 0.2 and 0.3: a rule of the peak's own step counts the density to
+        # 0.25, 0.027 * 2 s^2 e^(-s^2) = 0.017 too much of 0.79 at a large nc
         var d = _two_to(-(1 + j % 8))
         var c = D64_HALF if j < 8 else dw(1.25)
         var over = ddiv(D64_ONE, d)
