@@ -21,10 +21,11 @@ sequence/forecast_interval.mojo's.
 One upload of each input, one download of each asked output, all outputs behind one wait."""
 from sequence.exec_trait import Exec
 from sequence.forecast_interval import (
-    OP_ARIMA_INTERVAL, OP_CROSTON_BOUNDS, OP_CROSTON_COMPACT, OP_CROSTON_CONFORMAL, OP_CROSTON_PREFIX,
-    OP_CROSTON_SCORES, OP_ETS_INTERVAL, OP_THETA_INTERVAL, arima_interval_stride, ets_interval_stride,
-    theta_interval_stride,
+    OP_ARIMA_INTERVAL, OP_CROSTON_BOUNDS, OP_CROSTON_COMPACT, OP_CROSTON_CONFORMAL, OP_CROSTON_FITTED,
+    OP_CROSTON_PREFIX, OP_CROSTON_SCORES, OP_ETS_INTERVAL, OP_THETA_INTERVAL, arima_interval_stride,
+    ets_interval_stride, theta_interval_stride,
 )
+from sequence.croston import CROSTON_OPTIMIZED
 from sequence.ets import ets_final_width
 from sequence.ops import Args
 from sequence.ops_args import fptr, ival
@@ -213,12 +214,16 @@ def croston_fitted_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) rai
     a.p0 = ex.alloc(B * n)
     ex.upload(a.p0, fptr(addrs[0], "y"), B * n)
     a.p1 = ex.alloc(B * n)
-    a.p2 = ex.alloc(B * 2 * n)
     a.i0 = n
-    ex.launch[OP_CROSTON_COMPACT](a, B)
-    a.i1 = v
-    a.i2 = n
-    ex.launch[OP_CROSTON_PREFIX](a, B * n)
+    if v == CROSTON_OPTIMIZED:
+        a.p2 = ex.alloc(B * 2 * n)
+        ex.launch[OP_CROSTON_COMPACT](a, B)
+        a.i1 = v
+        a.i2 = n
+        ex.launch[OP_CROSTON_PREFIX](a, B * n)
+    else:
+        a.i1 = v
+        ex.launch[OP_CROSTON_FITTED](a, B)
     ex.download_async(fptr(addrs[2], "fitted values"), a.p1, B * n)
     if L > 0:
         var c = Args()

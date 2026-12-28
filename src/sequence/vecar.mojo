@@ -26,16 +26,16 @@ def div(a: Float32, b: Float32) -> Float32:
 
 
 def op_var_design(t: Int, a: Args):
-    """Row r = t // m, column c = t % m of Z [R, m] and, for c < K, of the
+    """Row r = t // i5, column c = t % i5 of Z [R, m] and, for c < K, of the
     target Ys [R, K]. p0 y [n, K], p1 Z, p2 Ys; i0 K, i1 p, i2 k_trend, i3 m. Exogenous regressors (statsmodels' order:
-    trend, exog, lags): i4 their count, p3 exog [n, i4], the row of the target's own time. i5: a row's elements when a
-    row of the target is longer than the design's (few or no lags), else 0."""
+    trend, exog, lags): i4 their count, p3 exog [n, i4], the row of the target's own time. i5: a row's elements, the
+    larger of m and K (a target row is longer than the design's with few or no lags)."""
     var K = a.i0
     var p = a.i1
     var kt = a.i2
     var m = a.i3
     var kx = a.i4
-    var w = a.i5 if a.i5 > 0 else m
+    var w = a.i5
     var r = t // w
     var c = t - r * w
     if c < m:

@@ -594,13 +594,12 @@ def var_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     a.i1 = p
     a.i2 = kt
     a.i3 = m
+    a.i5 = max(m, K)
     if kx > 0:
         a.i4 = kx
         a.p3 = ex.alloc(n * kx)
         ex.upload(a.p3, fptr(addrs[4], "exog"), n * kx)
-    if K > m:
-        a.i5 = K
-    ex.launch[OP_VAR_DESIGN](a, R * max(m, K))
+    ex.launch[OP_VAR_DESIGN](a, R * a.i5)
     var b = Args()
     b.p0 = Z
     b.p1 = sc
@@ -664,47 +663,36 @@ def var_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raise
     if K < 1 or p < 0 or kt < 0 or kt > 1 or h < 1 or kx < 0:
         raise Error("var_forecast: K, h >= 1, p >= 0 and k_trend 0 or 1")
     var m = kt + kx + K * p
-    var xf = dummy_ptr()
-    if kx > 0:
-        xf = ex.alloc(h * kx)
-        ex.upload(xf, fptr(addrs[3], "future exog"), h * kx)
-    comptime if TSA2_VAR:
-        # lane/apple-fast-tsa2: the two inputs bound (uploaded over, no zero
-        # fill first); the recursion and its download as below
-        var yb = ex.bind(fptr(addrs[0], "y"), p * K) if p > 0 else ex.alloc(1)
-        var Pb = ex.bind(fptr(addrs[1], "params"), m * K)
-        var outb = ex.alloc(h * K)
-        var ab = Args()
-        ab.p0 = yb
-        ab.p1 = Pb
-        ab.p2 = outb
-        ab.i0 = K
-        ab.i1 = p
-        ab.i2 = kt
-        ab.i3 = h
-        ab.i4 = kx
-        ab.p3 = xf
-        ex.launch[OP_VAR_FORECAST](ab, 1)
-        ex.download(fptr(addrs[2], "out"), outb, h * K)
-        return h * K
-    var y = ex.alloc(max(p * K, 1))
-    if p > 0:
-        ex.upload(y, fptr(addrs[0], "y"), p * K)
-    var P = ex.alloc(m * K)
-    ex.upload(P, fptr(addrs[1], "params"), m * K)
-    var out = ex.alloc(h * K)
     var a = Args()
-    a.i4 = kx
-    a.p3 = xf
-    a.p0 = y
-    a.p1 = P
-    a.p2 = out
     a.i0 = K
     a.i1 = p
     a.i2 = kt
     a.i3 = h
+    a.i4 = kx
+    if kx > 0:
+        a.p3 = ex.alloc(h * kx)
+        ex.upload(a.p3, fptr(addrs[3], "future exog"), h * kx)
+    comptime if TSA2_VAR:
+        # lane/apple-fast-tsa2: the two inputs bound (uploaded over, no zero
+        # fill first); the recursion and its download as below
+        if p > 0:
+            a.p0 = ex.bind(fptr(addrs[0], "y"), p * K)
+        a.p1 = ex.bind(fptr(addrs[1], "params"), m * K)
+    else:
+        if p > 0:
+            a.p0 = ex.alloc(p * K)
+            ex.upload(a.p0, fptr(addrs[0], "y"), p * K)
+        a.p1 = ex.alloc(m * K)
+        ex.upload(a.p1, fptr(addrs[1], "params"), m * K)
+    # an input the model has not is never read: a buffer of the call stands in its place (the threadgroup kernel takes
+    # each pointer as an argument of its own)
+    if p == 0:
+        a.p0 = a.p1
+    if kx == 0:
+        a.p3 = a.p1
+    a.p2 = ex.alloc(h * K)
     ex.launch[OP_VAR_FORECAST](a, 1)
-    ex.download(fptr(addrs[2], "out"), out, h * K)
+    ex.download(fptr(addrs[2], "out"), a.p2, h * K)
     return h * K
 
 

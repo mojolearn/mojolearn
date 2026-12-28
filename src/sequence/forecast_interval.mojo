@@ -12,21 +12,24 @@ Smoothing" (2008), chapter 6.
 THETA. sigma is the standard deviation (n - 1) of the residuals y - fitted from the fourth on. statsforecast draws 200
 Gaussian paths of the model's own recursion with a seed and reports their quantiles. The recursion is linear in the
 draws, so the distribution those paths sample is Gaussian about the point forecast; its standard deviation is computed
-here exactly (`theta_step_sd`: the 3 x 3 covariance of level, mean and drift carried from step to step), so no seed
+here exactly (`op_theta_interval`: the 3 x 3 covariance of level, mean and drift carried from step to step), so no seed
 and no sampling error enters. A multiplicative season scales the half width, as it scales the paths there.
 
-ETS. sigma2 is the sum of the squared errors over n - k - 1 (k the estimated parameters). Additive error: 1 + the sum
+ETS. sigma2 is the sum of the squared errors over n - k - 2, k the estimated smoothing parameters and initial states
+(the reference counts the error's variance as one parameter more: n - n_params - 1); the fitted values' intervals take
+the residuals' sum of squares over n - k - 1 (its n - n_params). Additive error: 1 + the sum
 of c_j^2, c_j = alpha + beta phi_j + gamma [m divides j]. Multiplicative error without a multiplicative season: the
 theta recursion of the book's class 2. Multiplicative error and season: class 3, the mean and covariance of the state
 (`_ets_mm_var`). Additive error with a multiplicative season is no model of the reference (ets_f: "Forbidden model
 combination"); the caller refuses its interval.
 
-CROSTON. The fitted value of step i is the forecast from the first i observations (NaN before the first demand). The
+CROSTON. The fitted value of step i is the forecast from the first i observations: NaN for the first, the observation
+before while there was no demand, and for the optimized variant smoothings optimized on those observations alone. The
 intervals are conformal: the absolute errors of the forecasts of the last n_windows windows of h steps, and an order
 statistic of point - errors and point + errors at each step."""
 from std.memory import bitcast
 
-from sequence.croston import croston_compact, croston_ratio
+from sequence.croston import croston_compact, croston_ratio, croston_scan
 from sequence.ets import ERR_A, ERR_M, ETS_FINAL_HEAD, SEAS_M, SEAS_N, ets_final_width, ets_fitted
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
 from sequence.theta import DOTM, DSTM, theta_deseason, theta_run
@@ -278,12 +281,10 @@ def op_ets_interval(t: Int, a: Args):
             sse = fma3(r, r, sse)
     if err == ERR_A:
         sse = ssa
-    var dof = sub(Float32(n - 1), ld(info, 7))
-    if dof < Float32(1.0):
-        dof = Float32(1.0)
-    var s2 = _div(sse, dof)
+    var free = n - 2 - Int(ld(info, 7))  # (at least 1: the shortest series the fit takes leaves none)
+    var s2 = _div(sse, Float32(max(free, 1)))
     if a.i4 != 0:
-        var se = _sqrt(_div(ssa, dof))
+        var se = _sqrt(_div(ssa, Float32(max(free + 1, 1))))
         for i in range(n):
             var v = ld(fit, i)
             st(a.p7, t * n + i, v)
@@ -334,18 +335,26 @@ def op_croston_compact(t: Int, a: Args):
     _ = croston_compact(a.p0.unsafe_offset(t * a.i0), a.i0, dem, dem.unsafe_offset(a.i0))
 
 
+def op_croston_fitted(t: Int, a: Args):
+    """Series t's fitted values under the fixed smoothings (classic, SBA), in one pass: p0 y [B, n]; p1 out [B, n];
+    i0 n, i1 variant. The optimized variant's are `op_croston_prefix`'s: each has smoothings of its own."""
+    _ = croston_scan[True](a.p0.unsafe_offset(t * a.i0), a.i0, a.i1, a.p1.unsafe_offset(t * a.i0))
+
+
 def op_croston_prefix(t: Int, a: Args):
     """The Croston forecast from a prefix of a series: element t = series b x i2 + q. p0 y [B, n]; p1 out [B, i2]; p2
     `op_croston_compact`'s rows. i0 n, i1 variant, i2 the prefixes of a series; i3 0: prefix q has q observations (the
     fitted value of step q), 1: n - i4 + q i5 (the training part of window q; i4 the windows' steps, i5 a window's).
-    A fitted value is NaN before the first demand; a series with no demand at all is the naive forecast's: NaN, then
-    the observation before."""
+    From no observation at all it is NaN."""
     var n = a.i0
     var b = t // a.i2
     var q = t % a.i2
     var y = a.p0.unsafe_offset(b * n)
     var dem = a.p2.unsafe_offset(b * 2 * n)
     var length = q if a.i3 == 0 else n - a.i4 + q * a.i5
+    if length == 0:
+        st(a.p1, t, _nan())
+        return
     var nd = 0
     var ni = 0
     for i in range(length):
@@ -354,14 +363,6 @@ def op_croston_prefix(t: Int, a: Args):
             nd += 1
         if v != Float32(0.0):
             ni += 1
-    if length == 0:
-        st(a.p1, t, _nan())
-        return
-    if a.i3 == 0 and nd == 0:
-        for i in range(length, n):
-            if ld(y, i) > Float32(0.0):
-                st(a.p1, t, _nan())
-                return
     st(a.p1, t, croston_ratio(y, length, dem, nd, dem.unsafe_offset(n), ni, a.i1))
 
 
@@ -415,7 +416,8 @@ def op_croston_conformal(t: Int, a: Args):
 
 def op_croston_bounds(t: Int, a: Args):
     """Series t's fitted values -/+ z sigma, sigma^2 the sum of the squared residuals (a NaN one left out) over n. p0 y
-    [B, n]; p1 fitted [B, n]; p2 / p3 bounds [B, n, L] out; p4 the levels' normal quantiles [L]. i0 n, i1 L."""
+    [B, n]; p1 fitted [B, n]; p2 / p3 bounds [B, n, L] out; p4 the levels' normal quantiles [L]. i0 n, i1 L. The
+    bounds of a NaN fitted value are the one NaN word: a GPU's subtraction makes a NaN of its own bits."""
     var n = a.i0
     var levels = a.i1
     var ss = Float32(0.0)
@@ -427,7 +429,13 @@ def op_croston_bounds(t: Int, a: Args):
     var sigma = _sqrt(_div(ss, Float32(n)))
     for i in range(n):
         var at = (t * n + i) * levels
-        _bounds(ld(a.p1, t * n + i), sigma, a.p4, levels, a.p2.unsafe_offset(at), a.p3.unsafe_offset(at))
+        var f = ld(a.p1, t * n + i)
+        if f == f:
+            _bounds(f, sigma, a.p4, levels, a.p2.unsafe_offset(at), a.p3.unsafe_offset(at))
+        else:
+            for k in range(levels):  # small-loop(the asked levels)
+                st(a.p2, at + k, _nan())
+                st(a.p3, at + k, _nan())
 
 
 # ---------------------------------------------------------------- ARIMA
@@ -527,6 +535,7 @@ comptime OP_CROSTON_SCORES = 7774
 comptime OP_CROSTON_CONFORMAL = 7775
 comptime OP_CROSTON_BOUNDS = 7776
 comptime OP_ARIMA_INTERVAL = 7777
+comptime OP_CROSTON_FITTED = 7778
 comptime OP_FCI_FIRST = 7770
 comptime OP_FCI_LAST = 7779
 
@@ -549,3 +558,5 @@ def apply_forecast_interval[OP: Int](t: Int, a: Args):
         op_croston_bounds(t, a)
     elif OP == OP_ARIMA_INTERVAL:
         op_arima_interval(t, a)
+    elif OP == OP_CROSTON_FITTED:
+        op_croston_fitted(t, a)

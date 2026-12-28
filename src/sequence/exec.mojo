@@ -40,7 +40,7 @@ from autograd.rankn_conv_ops import OP_RNV_DIRECT_FWD, OP_RNV_DIRECT_DW, OP_RNV_
 from sequence.garch_sim import OP_GARCH_SIM, OP_GARCH_SIM_MEAN  # audit-new-finance: the task weights
 from sequence.forecast_interval import (  # the task weights
     OP_THETA_INTERVAL, OP_ETS_INTERVAL, OP_CROSTON_COMPACT, OP_CROSTON_PREFIX, OP_CROSTON_CONFORMAL, OP_CROSTON_BOUNDS,
-    OP_ARIMA_INTERVAL,
+    OP_CROSTON_FITTED, OP_ARIMA_INTERVAL,
 )
 from sequence.croston import CROSTON_OPTIMIZED
 from sequence.prophet import OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT
@@ -219,6 +219,8 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return _HEAVY if a.i1 == CROSTON_OPTIMIZED else 8 * max(a.i0, 1)
     elif OP == OP_CROSTON_COMPACT or OP == OP_CROSTON_BOUNDS:
         return 4 * max(a.i0, 1) * (1 + max(a.i1, 0))
+    elif OP == OP_CROSTON_FITTED:
+        return 16 * max(a.i0, 1)
     elif OP == OP_CROSTON_CONFORMAL:
         return 2 * a.i0 * a.i0
     elif OP == OP_PROPHET_GROWTH_FIT:

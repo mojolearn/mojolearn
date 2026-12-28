@@ -13,6 +13,8 @@ Float32, one series per element.
 Difference: the golden section also stops after 200 iterations (the
 reference's |b - a| >= 1e-12 is below float32 resolution near alpha, so the
 float32 loop ends at the fc == fd exit or the cap)."""
+from std.memory import bitcast
+
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_sqrt
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -100,15 +102,16 @@ def golden_section_ses(x: FP, n: Int, lower: Float32, upper: Float32) -> Float32
 
 
 @always_inline
-def _croston_reg(t: Int, a: Args):
-    """`op_croston` for the classic and SBA variants with the two
+def croston_scan[KEEP: Bool](y: FP, n: Int, variant: Int, fitted: FP) -> Float32:
+    """The classic or SBA forecast of the series y with the two
     exponential smoothings folded into the scan over y
     (MOJOLEARN_SEQ_CROSTON_REG): `ses_forecast`'s step at the k-th compacted
     value is f = alpha x[k - 1] + (1 - alpha) f, so each smoothing keeps its
     state and the previous value in registers; the same operations in the
-    same order as the compacted arrays, none stored."""
-    var n = a.i0
-    var y = a.p0.unsafe_offset(t * n)
+    same order as the compacted arrays, none stored. KEEP: also the forecast
+    from the observations before each one to `fitted` [n] (NaN for the first;
+    before any demand the observation before, as the reference's fitted
+    values), the words `croston_ratio` answers for that prefix."""
     var alpha = Float32(0.1)
     var c = sub(Float32(1.0), alpha)
     var nd = 0
@@ -119,6 +122,11 @@ def _croston_reg(t: Int, a: Args):
     var fi = Float32(0.0)     # ses state over the intervals
     var xi = Float32(0.0)     # the last interval
     for i in range(n):
+        comptime if KEEP:
+            if i == 0:
+                st(fitted, 0, bitcast[DType.float32](UInt32(0x7FC00000)))
+            else:
+                st(fitted, i, _scan_mean(nd, ni, fd, xd, fi, xi, ld(y, i - 1), variant))
         var v = ld(y, i)
         if v > Float32(0.0):
             if nd == 0:
@@ -136,16 +144,24 @@ def _croston_reg(t: Int, a: Args):
             xi = w
             prev = i + 1
             ni += 1
-    var mean: Float32
+    return _scan_mean(nd, ni, fd, xd, fi, xi, ld(y, n - 1), variant)
+
+
+@always_inline
+def _scan_mean(nd: Int, ni: Int, fd: Float32, xd: Float32, fi: Float32, xi: Float32, last: Float32,
+               variant: Int) -> Float32:
+    """`croston_scan`'s forecast from its state after `last`: nd demands, ni nonzero observations, each smoothing's
+    state and previous value."""
     if nd == 0:
-        mean = ld(y, n - 1)
-    else:
-        var ydp = xd if nd == 1 else fma3(alpha, xd, mul(c, fd))
-        var yip = xi if ni == 1 else fma3(alpha, xi, mul(c, fi))
-        mean = div(ydp, yip) if yip != Float32(0.0) else ydp
-        if a.i1 == CROSTON_SBA:
-            mean = mul(mean, Float32(0.95))
-    st(a.p1, t, mean)
+        return last
+    var alpha = Float32(0.1)
+    var c = sub(Float32(1.0), alpha)
+    var ydp = xd if nd == 1 else fma3(alpha, xd, mul(c, fd))
+    var yip = xi if ni == 1 else fma3(alpha, xi, mul(c, fi))
+    var mean = div(ydp, yip) if yip != Float32(0.0) else ydp
+    if variant == CROSTON_SBA:
+        mean = mul(mean, Float32(0.95))
+    return mean
 
 
 @always_inline
@@ -191,7 +207,7 @@ def op_croston(t: Int, a: Args):
     i0 n, i1 variant (0 classic, 1 optimized, 2 SBA)."""
     comptime if CROSTON_REG:
         if a.i1 != CROSTON_OPTIMIZED:
-            _croston_reg(t, a)
+            st(a.p1, t, croston_scan[False](a.p0.unsafe_offset(t * a.i0), a.i0, a.i1, a.p1))
             return
     var n = a.i0
     var y = a.p0.unsafe_offset(t * n)
