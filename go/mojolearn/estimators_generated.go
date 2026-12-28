@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 1112994539261012252
+const schemaHash int64 = 457894950581424313
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -14453,7 +14453,7 @@ type HistGradientBoostingClassifierParams struct {
 	L2Regularization    Opt[float64] `ml:"l2_regularization"`    // The L2 penalty on the leaf values (the learner's l2_leaf_reg). Default: 0.0.
 	MaxFeatures         Opt[float64] `ml:"max_features"`         // The fraction of the features each tree may split on (at least one), drawn once per tree, where scikit-learn draws them at every split. Default: 1.0.
 	MaxBins             Opt[int]     `ml:"max_bins"`             // The most bins a feature's present values are put in (max_bins - 1 borders); a missing value has its own. Default: 255.
-	CategoricalFeatures Opt[Value]   `ml:"categorical_features"` // 'from_dtype' or None: no categorical features (X is numeric). Anything else is refused: scikit-learn's splits of a category set into two groups are not built; GradientBoosting(cat_features=...) and GradientBoosting(one_hot_features=...) encode categories. Default: 'from_dtype'.
+	CategoricalFeatures Opt[Value]   `ml:"categorical_features"` // The categorical features of X: 'from_dtype' (the columns a data frame gives as categoricals: a pandas or Polars categorical column, R's factor, Julia's CategoricalArray; an array has none), their column indices, a boolean mask with one flag per feature, or their column names when X has column names. None: no categorical feature. A split on a categorical feature sends a set of its categories to one child and every other category to the other, as scikit-learn's. A missing value is a category of its own; at predict a category the fit did not see is read as missing, and goes with the larger child where the fit saw no missing value. A feature holds at most max_bins categories, up to 255, and missing values beside them. A categorical feature takes no monotonic constraint. With warm_start=True the categories are the first fit's: one a later fit meets first is read as missing. Default: 'from_dtype'.
 	MonotonicCst        Opt[Value]   `ml:"monotonic_cst"`        // One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free; or a dict from a column name to its constraint, for an X fitted with column names (a feature the dict does not name is free). Every loss of HistGradientBoostingRegressor and a HistGradientBoostingClassifier of two classes take constraints. With loss='absolute_error' or 'quantile' they shape the trees, and each leaf is then the percentile of its own residuals, as in scikit-learn. Default: None.
 	InteractionCst      Opt[Value]   `ml:"interaction_cst"`      // Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or the text form '[[0, 1], [2, 3]]' for groups of different sizes. 'pairwise' is every pair of features, 'no_interactions' one group per feature. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 	WarmStart           Opt[bool]    `ml:"warm_start"`           // When True, a fit keeps the iterations of the previous fit and adds up to max_iter - n_iter_ new ones; otherwise, or before the first fit, it fits a new model. On the same data the grown model holds the bits of one fit with that max_iter (the feature draws continue where the kept iterations left them). The features keep the bins of the first fit (scikit-learn bins the refit's X again and reads the kept trees on the new bins: the same model on the same X, another on other rows), a changed loss applies to the new iterations only, and early stopping reads the validation scores of the kept iterations too, as in scikit-learn. A smaller max_iter, or data with another number of features or classes, raises ValueError; an unchanged max_iter adds no iteration. Default: False.
@@ -14566,8 +14566,10 @@ func (e *HistGradientBoostingClassifier) ValidationScore() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "validation_score_")
 }
 
-// IsCategorical returns the fitted attribute is_categorical_: None: no feature is categorical (categorical_features is 'from_dtype' or None on a numeric X). Always Python's None: nil.
-func (e *HistGradientBoostingClassifier) IsCategorical() (Array, error) { return nil, nil }
+// IsCategorical returns the fitted attribute is_categorical_: One flag per feature, True for a categorical feature of the fit; None when the fit had no categorical feature.
+func (e *HistGradientBoostingClassifier) IsCategorical() ([]bool, error) {
+	return attributeBoolVector(modelOf(e), "is_categorical_")
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *HistGradientBoostingClassifier) NumericMode() (string, error) {
@@ -14610,7 +14612,7 @@ type HistGradientBoostingRegressorParams struct {
 	L2Regularization    Opt[float64] `ml:"l2_regularization"`    // The L2 penalty on the leaf values (the learner's l2_leaf_reg). Default: 0.0.
 	MaxFeatures         Opt[float64] `ml:"max_features"`         // The fraction of the features each tree may split on (at least one), drawn once per tree, where scikit-learn draws them at every split. Default: 1.0.
 	MaxBins             Opt[int]     `ml:"max_bins"`             // The most bins a feature's present values are put in (max_bins - 1 borders); a missing value has its own. Default: 255.
-	CategoricalFeatures Opt[Value]   `ml:"categorical_features"` // 'from_dtype' or None: no categorical features (X is numeric). Anything else is refused: scikit-learn's splits of a category set into two groups are not built; GradientBoosting(cat_features=...) and GradientBoosting(one_hot_features=...) encode categories. Default: 'from_dtype'.
+	CategoricalFeatures Opt[Value]   `ml:"categorical_features"` // The categorical features of X: 'from_dtype' (the columns a data frame gives as categoricals: a pandas or Polars categorical column, R's factor, Julia's CategoricalArray; an array has none), their column indices, a boolean mask with one flag per feature, or their column names when X has column names. None: no categorical feature. A split on a categorical feature sends a set of its categories to one child and every other category to the other, as scikit-learn's. A missing value is a category of its own; at predict a category the fit did not see is read as missing, and goes with the larger child where the fit saw no missing value. A feature holds at most max_bins categories, up to 255, and missing values beside them. A categorical feature takes no monotonic constraint. With warm_start=True the categories are the first fit's: one a later fit meets first is read as missing. Default: 'from_dtype'.
 	MonotonicCst        Opt[Value]   `ml:"monotonic_cst"`        // One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free; or a dict from a column name to its constraint, for an X fitted with column names (a feature the dict does not name is free). Every loss of HistGradientBoostingRegressor and a HistGradientBoostingClassifier of two classes take constraints. With loss='absolute_error' or 'quantile' they shape the trees, and each leaf is then the percentile of its own residuals, as in scikit-learn. Default: None.
 	InteractionCst      Opt[Value]   `ml:"interaction_cst"`      // Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or the text form '[[0, 1], [2, 3]]' for groups of different sizes. 'pairwise' is every pair of features, 'no_interactions' one group per feature. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 	WarmStart           Opt[bool]    `ml:"warm_start"`           // When True, a fit keeps the iterations of the previous fit and adds up to max_iter - n_iter_ new ones; otherwise, or before the first fit, it fits a new model. On the same data the grown model holds the bits of one fit with that max_iter (the feature draws continue where the kept iterations left them). The features keep the bins of the first fit (scikit-learn bins the refit's X again and reads the kept trees on the new bins: the same model on the same X, another on other rows), a changed loss applies to the new iterations only, and early stopping reads the validation scores of the kept iterations too, as in scikit-learn. A smaller max_iter, or data with another number of features or classes, raises ValueError; an unchanged max_iter adds no iteration. Default: False.
@@ -14694,8 +14696,10 @@ func (e *HistGradientBoostingRegressor) ValidationScore() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "validation_score_")
 }
 
-// IsCategorical returns the fitted attribute is_categorical_: None: no feature is categorical (categorical_features is 'from_dtype' or None on a numeric X). Always Python's None: nil.
-func (e *HistGradientBoostingRegressor) IsCategorical() (Array, error) { return nil, nil }
+// IsCategorical returns the fitted attribute is_categorical_: One flag per feature, True for a categorical feature of the fit; None when the fit had no categorical feature.
+func (e *HistGradientBoostingRegressor) IsCategorical() ([]bool, error) {
+	return attributeBoolVector(modelOf(e), "is_categorical_")
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *HistGradientBoostingRegressor) NumericMode() (string, error) {

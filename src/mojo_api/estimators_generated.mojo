@@ -371,7 +371,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1112994539261012252
+comptime MOJO_API_SCHEMA_HASH = 457894950581424313
 
 
 trait MojolearnModel:
@@ -14968,9 +14968,9 @@ struct HistGradientBoostingClassifier(MojolearnModelFile, Movable):
         """The scores of the validation rows, of length n_iter_ + 1, when the fit stops early: the first before any tree, then one after each iteration. The negative loss with scoring='loss', else the scorer's values. Empty otherwise, and with validation_fraction=None, where the training rows decide (shape [t], F64)."""
         return self.member.attribute_f64(String("validation_score_"))
 
-    def is_categorical_(self) -> Optional[List[Float64]]:
-        """None: no feature is categorical (categorical_features is 'from_dtype' or None on a numeric X): always Python's None."""
-        return None
+    def is_categorical_(self) raises -> List[Float64]:
+        """One flag per feature, True for a categorical feature of the fit; None when the fit had no categorical feature (shape [d], BOOL)."""
+        return self.member.attribute_as_f64(String("is_categorical_"))
 
     def numeric_mode_(self) raises -> String:
         """The numeric mode used by the fit (UTF-8 text)."""
@@ -15166,9 +15166,9 @@ struct HistGradientBoostingRegressor(MojolearnModelFile, Movable):
         """The scores of the validation rows, of length n_iter_ + 1, when the fit stops early: the first before any tree, then one after each iteration. The negative loss with scoring='loss', else the scorer's values. Empty otherwise, and with validation_fraction=None, where the training rows decide (shape [t], F64)."""
         return self.member.attribute_f64(String("validation_score_"))
 
-    def is_categorical_(self) -> Optional[List[Float64]]:
-        """None: no feature is categorical (categorical_features is 'from_dtype' or None on a numeric X): always Python's None."""
-        return None
+    def is_categorical_(self) raises -> List[Float64]:
+        """One flag per feature, True for a categorical feature of the fit; None when the fit had no categorical feature (shape [d], BOOL)."""
+        return self.member.attribute_as_f64(String("is_categorical_"))
 
     def numeric_mode_(self) raises -> String:
         """The numeric mode used by the fit (UTF-8 text)."""

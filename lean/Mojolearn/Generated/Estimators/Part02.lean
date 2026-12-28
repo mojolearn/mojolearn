@@ -3114,7 +3114,7 @@ structure Params where
   maxFeatures : Arg := .unset
   /-- The most bins a feature's present values are put in (max_bins - 1 borders); a missing value has its own. Default: `255`. -/
   maxBins : Arg := .unset
-  /-- 'from_dtype' or None: no categorical features (X is numeric). Anything else is refused: scikit-learn's splits of a category set into two groups are not built; GradientBoosting(cat_features=...) and GradientBoosting(one_hot_features=...) encode categories. Default: `"from_dtype"`. -/
+  /-- The categorical features of X: 'from_dtype' (the columns a data frame gives as categoricals: a pandas or Polars categorical column, R's factor, Julia's CategoricalArray; an array has none), their column indices, a boolean mask with one flag per feature, or their column names when X has column names. None: no categorical feature. A split on a categorical feature sends a set of its categories to one child and every other category to the other, as scikit-learn's. A missing value is a category of its own; at predict a category the fit did not see is read as missing, and goes with the larger child where the fit saw no missing value. A feature holds at most max_bins categories, up to 255, and missing values beside them. A categorical feature takes no monotonic constraint. With warm_start=True the categories are the first fit's: one a later fit meets first is read as missing. Default: `"from_dtype"`. -/
   categoricalFeatures : Arg := .unset
   /-- One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free; or a dict from a column name to its constraint, for an X fitted with column names (a feature the dict does not name is free). Every loss of HistGradientBoostingRegressor and a HistGradientBoostingClassifier of two classes take constraints. With loss='absolute_error' or 'quantile' they shape the trees, and each leaf is then the percentile of its own residuals, as in scikit-learn. Default: `none`. -/
   monotonicCst : Arg := .unset
@@ -3205,7 +3205,7 @@ def trainScore_ (m : HistGradientBoostingClassifier) : IO Value := Runtime.attrD
 /-- The scores of the validation rows, of length n_iter_ + 1, when the fit stops early: the first before any tree, then one after each iteration. The negative loss with scoring='loss', else the scorer's values. Empty otherwise, and with validation_fraction=None, where the training rows decide. (Python's `validation_score_`, shape [t].) -/
 def validationScore_ (m : HistGradientBoostingClassifier) : IO Value := Runtime.attrDense m.model "validation_score_" 1
 
-/-- None: no feature is categorical (categorical_features is 'from_dtype' or None on a numeric X). (Python's `is_categorical_`, shape scalar.) -/
+/-- One flag per feature, True for a categorical feature of the fit; None when the fit had no categorical feature. (Python's `is_categorical_`, shape [d].) -/
 def isCategorical_ (m : HistGradientBoostingClassifier) : IO Value := Runtime.attr m.model "is_categorical_"
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
@@ -3249,7 +3249,7 @@ structure Params where
   maxFeatures : Arg := .unset
   /-- The most bins a feature's present values are put in (max_bins - 1 borders); a missing value has its own. Default: `255`. -/
   maxBins : Arg := .unset
-  /-- 'from_dtype' or None: no categorical features (X is numeric). Anything else is refused: scikit-learn's splits of a category set into two groups are not built; GradientBoosting(cat_features=...) and GradientBoosting(one_hot_features=...) encode categories. Default: `"from_dtype"`. -/
+  /-- The categorical features of X: 'from_dtype' (the columns a data frame gives as categoricals: a pandas or Polars categorical column, R's factor, Julia's CategoricalArray; an array has none), their column indices, a boolean mask with one flag per feature, or their column names when X has column names. None: no categorical feature. A split on a categorical feature sends a set of its categories to one child and every other category to the other, as scikit-learn's. A missing value is a category of its own; at predict a category the fit did not see is read as missing, and goes with the larger child where the fit saw no missing value. A feature holds at most max_bins categories, up to 255, and missing values beside them. A categorical feature takes no monotonic constraint. With warm_start=True the categories are the first fit's: one a later fit meets first is read as missing. Default: `"from_dtype"`. -/
   categoricalFeatures : Arg := .unset
   /-- One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free; or a dict from a column name to its constraint, for an X fitted with column names (a feature the dict does not name is free). Every loss of HistGradientBoostingRegressor and a HistGradientBoostingClassifier of two classes take constraints. With loss='absolute_error' or 'quantile' they shape the trees, and each leaf is then the percentile of its own residuals, as in scikit-learn. Default: `none`. -/
   monotonicCst : Arg := .unset
@@ -3316,7 +3316,7 @@ def trainScore_ (m : HistGradientBoostingRegressor) : IO Value := Runtime.attrDe
 /-- The scores of the validation rows, of length n_iter_ + 1, when the fit stops early: the first before any tree, then one after each iteration. The negative loss with scoring='loss', else the scorer's values. Empty otherwise, and with validation_fraction=None, where the training rows decide. (Python's `validation_score_`, shape [t].) -/
 def validationScore_ (m : HistGradientBoostingRegressor) : IO Value := Runtime.attrDense m.model "validation_score_" 1
 
-/-- None: no feature is categorical (categorical_features is 'from_dtype' or None on a numeric X). (Python's `is_categorical_`, shape scalar.) -/
+/-- One flag per feature, True for a categorical feature of the fit; None when the fit had no categorical feature. (Python's `is_categorical_`, shape [d].) -/
 def isCategorical_ (m : HistGradientBoostingRegressor) : IO Value := Runtime.attr m.model "is_categorical_"
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/

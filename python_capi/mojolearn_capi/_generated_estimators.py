@@ -4850,10 +4850,16 @@ _DOC_LINES = (
     '        draws them at every split.',
     '    max_bins : int, default=255',
     "        The most bins a feature's present values are put in (max_bins - 1 borders); a missing value has its own.",
-    "    categorical_features : str or array or None, default='from_dtype'",
-    "        'from_dtype' or None: no categorical features (X is numeric). Anything else is refused: scikit-learn's",
-    '        splits of a category set into two groups are not built; GradientBoosting(cat_features=...) and',
-    '        GradientBoosting(one_hot_features=...) encode categories.',
+    "    categorical_features : array or list or str or None, default='from_dtype'",
+    "        The categorical features of X: 'from_dtype' (the columns a data frame gives as categoricals: a pandas or",
+    "        Polars categorical column, R's factor, Julia's CategoricalArray; an array has none), their column indices, a",
+    '        boolean mask with one flag per feature, or their column names when X has column names. None: no categorical',
+    '        feature. A split on a categorical feature sends a set of its categories to one child and every other',
+    "        category to the other, as scikit-learn's. A missing value is a category of its own; at predict a category",
+    '        the fit did not see is read as missing, and goes with the larger child where the fit saw no missing value. A',
+    '        feature holds at most max_bins categories, up to 255, and missing values beside them. A categorical feature',
+    "        takes no monotonic constraint. With warm_start=True the categories are the first fit's: one a later fit",
+    '        meets first is read as missing.',
     '    monotonic_cst : array or dict or None, default=None',
     '        One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free; or a dict',
     '        from a column name to its constraint, for an X fitted with column names (a feature the dict does not name is',
@@ -4909,8 +4915,9 @@ _DOC_LINES = (
     '        The scores of the validation rows, of length n_iter_ + 1, when the fit stops early: the first before any',
     "        tree, then one after each iteration. The negative loss with scoring='loss', else the scorer's values. Empty",
     '        otherwise, and with validation_fraction=None, where the training rows decide.',
-    '    is_categorical_ : None',
-    "        None: no feature is categorical (categorical_features is 'from_dtype' or None on a numeric X).",
+    '    is_categorical_ : array of shape [d]',
+    '        One flag per feature, True for a categorical feature of the fit; None when the fit had no categorical',
+    '        feature.',
     "        The fitted model as text: every tree's splits and leaf values (the leaf values with the learning rate",
     '        applied).',
     '        X_val : array or None, default=None',
@@ -25984,11 +25991,11 @@ _M_HistGradientBoostingClassifier_score = _Method('HistGradientBoostingClassifie
 
 
 class HistGradientBoostingClassifier(_Estimator):
-    __doc__ = _doc((4722, 1, 2, 3, 4564, 4723, 1837, 4724, 4725, 4726, 4727, 4728, 3076, 4729, 4730, 4731, 4732, 4733, 4734, 4735, 4736, 4737, 4738, 4739, 4740, 4741, 4742, 4743, 4744, 4745, 4746, 4747, 4748, 4749, 4750, 4477, 4751, 4752, 985, 4753, 4611, 4754, 4755, 4756, 4757, 4758, 4759, 4760, 4761, 4762, 4763, 4764, 4765, 4766, 4767, 4768, 4769, 4770, 4771, 4772, 4773, 4774, 4775, 4776, 4777, 4778, 1244, 4606, 4607, 135, 4779, 4780, 2994, 103, 104, 105, 106, 4781, 4782, 4783, 4784, 4785, 4786, 25, 4632, 3523, 28, 1877, 1108, 1, 31, 3, 32, 1896, 1902, 1903, 1109, 1758, 534, 4787, 4635, 4788, 4789, 4790, 4646, 4791, 4792, 4793, 4794, 4795, 4796, 4797, 4798, 4799, 4800, 2171, 2172, 4513, 4801, 4802), 4)
+    __doc__ = _doc((4722, 1, 2, 3, 4564, 4723, 1837, 4724, 4725, 4726, 4727, 4728, 3076, 4729, 4730, 4731, 4732, 4733, 4734, 4735, 4736, 4737, 4738, 4739, 4740, 4741, 4742, 4743, 4744, 4745, 4746, 4747, 4748, 4749, 4750, 4751, 4752, 4753, 4754, 4755, 4756, 4477, 4757, 4758, 985, 4759, 4611, 4760, 4761, 4762, 4763, 4764, 4765, 4766, 4767, 4768, 4769, 4770, 4771, 4772, 4773, 4774, 4775, 4776, 4777, 4778, 4779, 4780, 4781, 4782, 4783, 4784, 1244, 4606, 4607, 135, 4785, 4786, 2994, 103, 104, 105, 106, 4787, 4788, 4789, 4790, 4791, 4792, 25, 4632, 3523, 28, 1877, 1108, 1, 31, 3, 32, 1896, 1902, 1903, 1109, 1758, 534, 4793, 4635, 4794, 4795, 4796, 4646, 4797, 4798, 4799, 4800, 4801, 4802, 4803, 4804, 4805, 4806, 4807, 2171, 2172, 4513, 4808, 4809), 4)
 
     _NAME = 'HistGradientBoostingClassifier'
     _PARAMS = ('loss', 'learning_rate', 'max_iter', 'max_leaf_nodes', 'max_depth', 'min_samples_leaf', 'l2_regularization', 'max_features', 'max_bins', 'categorical_features', 'monotonic_cst', 'interaction_cst', 'warm_start', 'early_stopping', 'scoring', 'validation_fraction', 'n_iter_no_change', 'tol', 'verbose', 'random_state', 'class_weight', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'categorical_features': 'str|array|None', 'monotonic_cst': 'array|dict|None', 'interaction_cst': 'array|str|None'}
+    _VALUE_TYPES = {'categorical_features': 'array|list|str|None|bools_mask', 'monotonic_cst': 'array|dict|None', 'interaction_cst': 'array|str|None'}
     _SKLEARN_TAGS = {'input_tags.allow_nan': True}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('n_features_in_', 'n_classes_', 'classes_', 'n_iter_', 'n_trees_per_iteration_', 'do_early_stopping_', 'train_score_', 'validation_score_', 'is_categorical_', 'numeric_mode_', 'model_')
@@ -26038,10 +26045,10 @@ class HistGradientBoostingClassifier(_Estimator):
     do_early_stopping_ = _Attribute('do_early_stopping_', 0, -1, "Whether the fit stopped early on validation rows (early_stopping, and 'auto' above 10000 rows).")
     train_score_ = _Attribute('train_score_', 1, -1, "The scores of the training rows, of length n_iter_ + 1, when the fit stops early: the first before any tree, then one after each iteration. The negative loss (the log loss) with scoring='loss', else the scorer's values, over at most 10000 rows. Empty otherwise (a warm_start fit without early stopping keeps the scores it has).")
     validation_score_ = _Attribute('validation_score_', 1, -1, "The scores of the validation rows, of length n_iter_ + 1, when the fit stops early: the first before any tree, then one after each iteration. The negative loss with scoring='loss', else the scorer's values. Empty otherwise, and with validation_fraction=None, where the training rows decide.")
-    is_categorical_ = _NoneAttribute('is_categorical_', "None: no feature is categorical (categorical_features is 'from_dtype' or None on a numeric X).")
+    is_categorical_ = _Attribute('is_categorical_', 1, -1, 'One flag per feature, True for a categorical feature of the fit; None when the fit had no categorical feature.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     model_ = _Attribute('model_', 0, -1, "The fitted model as text: every tree's splits and leaf values (the leaf values with the learning rate applied).")
-_set_docs(HistGradientBoostingClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 4803, 4804, 4805, 4806, 4807, 4808, 4809, 4810, 4811, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (4667, 4668, 1497, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('decision_function', (4670, 4812, 4813, 2186, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('staged_predict', (4814, 4815, 1, 58, 59, 60, 61, 1, 64, 65, 3189, 4816), 8), ('staged_predict_proba', (4817, 4818, 1, 58, 59, 60, 61, 1, 64, 65, 3189, 4819), 8), ('staged_decision_function', (4820, 4821, 1497, 1, 58, 59, 60, 61, 1, 64, 65, 3189, 4822), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(HistGradientBoostingClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 4810, 4811, 4812, 4813, 4814, 4815, 4816, 4817, 4818, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (4667, 4668, 1497, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('decision_function', (4670, 4819, 4820, 2186, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('staged_predict', (4821, 4822, 1, 58, 59, 60, 61, 1, 64, 65, 3189, 4823), 8), ('staged_predict_proba', (4824, 4825, 1, 58, 59, 60, 61, 1, 64, 65, 3189, 4826), 8), ('staged_decision_function', (4827, 4828, 1497, 1, 58, 59, 60, 61, 1, 64, 65, 3189, 4829), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- HistGradientBoostingRegressor
@@ -26055,11 +26062,11 @@ _M_HistGradientBoostingRegressor_score = _Method('HistGradientBoostingRegressor'
 
 
 class HistGradientBoostingRegressor(_Estimator):
-    __doc__ = _doc((4823, 1, 2, 3, 4690, 4824, 4825, 4826, 4827, 4828, 4829, 1837, 4724, 4725, 4726, 4727, 4728, 3076, 4729, 4730, 4731, 4732, 4733, 4734, 4735, 4736, 4737, 4738, 4739, 4740, 4741, 4742, 4743, 4744, 4745, 4746, 4747, 4748, 4749, 4750, 4477, 4751, 4752, 985, 4753, 4611, 4754, 4755, 4756, 4757, 4758, 4759, 4760, 4761, 4762, 4763, 4764, 4765, 4766, 4767, 4768, 4769, 4770, 4771, 4772, 4773, 4774, 4775, 4776, 4777, 4778, 1244, 4606, 4607, 135, 4779, 4780, 2994, 103, 104, 105, 106, 25, 4632, 3523, 28, 1877, 1108, 1, 31, 3, 32, 1896, 534, 4787, 4635, 4830, 4789, 4790, 4646, 4791, 4831, 4832, 4833, 4834, 4795, 4796, 4797, 4798, 4799, 4800, 2171, 2172, 4513, 4801, 4802), 4)
+    __doc__ = _doc((4830, 1, 2, 3, 4690, 4831, 4832, 4833, 4834, 4835, 4836, 1837, 4724, 4725, 4726, 4727, 4728, 3076, 4729, 4730, 4731, 4732, 4733, 4734, 4735, 4736, 4737, 4738, 4739, 4740, 4741, 4742, 4743, 4744, 4745, 4746, 4747, 4748, 4749, 4750, 4751, 4752, 4753, 4754, 4755, 4756, 4477, 4757, 4758, 985, 4759, 4611, 4760, 4761, 4762, 4763, 4764, 4765, 4766, 4767, 4768, 4769, 4770, 4771, 4772, 4773, 4774, 4775, 4776, 4777, 4778, 4779, 4780, 4781, 4782, 4783, 4784, 1244, 4606, 4607, 135, 4785, 4786, 2994, 103, 104, 105, 106, 25, 4632, 3523, 28, 1877, 1108, 1, 31, 3, 32, 1896, 534, 4793, 4635, 4837, 4795, 4796, 4646, 4797, 4838, 4839, 4840, 4841, 4801, 4802, 4803, 4804, 4805, 4806, 4807, 2171, 2172, 4513, 4808, 4809), 4)
 
     _NAME = 'HistGradientBoostingRegressor'
     _PARAMS = ('loss', 'quantile', 'learning_rate', 'max_iter', 'max_leaf_nodes', 'max_depth', 'min_samples_leaf', 'l2_regularization', 'max_features', 'max_bins', 'categorical_features', 'monotonic_cst', 'interaction_cst', 'warm_start', 'early_stopping', 'scoring', 'validation_fraction', 'n_iter_no_change', 'tol', 'verbose', 'random_state', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'categorical_features': 'str|array|None', 'monotonic_cst': 'array|dict|None', 'interaction_cst': 'array|str|None'}
+    _VALUE_TYPES = {'categorical_features': 'array|list|str|None|bools_mask', 'monotonic_cst': 'array|dict|None', 'interaction_cst': 'array|str|None'}
     _SKLEARN_TAGS = {'input_tags.allow_nan': True}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('n_features_in_', 'n_iter_', 'n_trees_per_iteration_', 'do_early_stopping_', 'train_score_', 'validation_score_', 'is_categorical_', 'numeric_mode_', 'model_')
@@ -26095,10 +26102,10 @@ class HistGradientBoostingRegressor(_Estimator):
     do_early_stopping_ = _Attribute('do_early_stopping_', 0, -1, "Whether the fit stopped early on validation rows (early_stopping, and 'auto' above 10000 rows).")
     train_score_ = _Attribute('train_score_', 1, -1, "The scores of the training rows, of length n_iter_ + 1, when the fit stops early: the first before any tree, then one after each iteration. The negative loss (half the mean squared error for loss='squared_error', the mean absolute error, the mean quantile loss or the half Poisson deviance) with scoring='loss', else the scorer's values, over at most 10000 rows. Empty otherwise (a warm_start fit without early stopping keeps the scores it has).")
     validation_score_ = _Attribute('validation_score_', 1, -1, "The scores of the validation rows, of length n_iter_ + 1, when the fit stops early: the first before any tree, then one after each iteration. The negative loss with scoring='loss', else the scorer's values. Empty otherwise, and with validation_fraction=None, where the training rows decide.")
-    is_categorical_ = _NoneAttribute('is_categorical_', "None: no feature is categorical (categorical_features is 'from_dtype' or None on a numeric X).")
+    is_categorical_ = _Attribute('is_categorical_', 1, -1, 'One flag per feature, True for a categorical feature of the fit; None when the fit had no categorical feature.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     model_ = _Attribute('model_', 0, -1, "The fitted model as text: every tree's splits and leaf values (the leaf values with the learning rate applied).")
-_set_docs(HistGradientBoostingRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 4803, 4804, 4805, 4806, 4807, 4808, 4809, 4810, 4811, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('staged_predict', (4835, 4815, 1, 58, 59, 60, 61, 1, 64, 65, 3189, 4836), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(HistGradientBoostingRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 4810, 4811, 4812, 4813, 4814, 4815, 4816, 4817, 4818, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('staged_predict', (4842, 4822, 1, 58, 59, 60, 61, 1, 64, 65, 3189, 4843), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- OrderedRMSE
@@ -26113,7 +26120,7 @@ _M_OrderedRMSE_get_leaf_values = _Method('OrderedRMSE', 'get_leaf_values', 0, ou
 
 
 class OrderedRMSE(_Estimator):
-    __doc__ = _doc((4837, 1, 2, 3, 4838, 4839, 4840, 4841, 4842, 4843, 4844, 4845, 4846, 4369, 4847, 25, 4848, 27, 28, 1877, 1108, 1006, 1007, 1008, 1, 31, 3, 32, 1896, 2289, 4497, 4498, 4849, 4502, 4850, 4851, 4852, 4853, 4854, 4855, 4854, 4856, 4854, 4857, 4858, 4859, 4860, 4513, 4514), 4)
+    __doc__ = _doc((4844, 1, 2, 3, 4845, 4846, 4847, 4848, 4849, 4850, 4851, 4852, 4853, 4369, 4854, 25, 4855, 27, 28, 1877, 1108, 1006, 1007, 1008, 1, 31, 3, 32, 1896, 2289, 4497, 4498, 4856, 4502, 4857, 4858, 4859, 4860, 4861, 4862, 4861, 4863, 4861, 4864, 4865, 4866, 4867, 4513, 4514), 4)
 
     _NAME = 'OrderedRMSE'
     _PARAMS = ('iterations', 'learning_rate', 'depth', 'l2_leaf_reg', 'border_count', 'numeric_mode', 'device', 'devices')
@@ -26160,7 +26167,7 @@ class OrderedRMSE(_Estimator):
     loss_curve_ = _NoneAttribute('loss_curve_', 'None: the text fit keeps no loss curve.')
     test_loss_curve_ = _NoneAttribute('test_loss_curve_', 'None: the text fit keeps no held-out curve.')
     model_ = _Attribute('model_', 0, -1, 'The fitted model text.')
-_set_docs(OrderedRMSE, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 4861, 4862, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (4863, 4864, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('get_tree_leaf_counts', (4553, 4554, 1969, 1, 58, 59, 1, 64, 65, 4555, 4556), 8), ('get_leaf_values', (4557, 4558, 4559, 4560, 1, 58, 59, 1, 64, 65, 4561, 4562), 8),), _doc)
+_set_docs(OrderedRMSE, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 4868, 4869, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (4870, 4871, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('get_tree_leaf_counts', (4553, 4554, 1969, 1, 58, 59, 1, 64, 65, 4555, 4556), 8), ('get_leaf_values', (4557, 4558, 4559, 4560, 1, 58, 59, 1, 64, 65, 4561, 4562), 8),), _doc)
 
 
 # ---- ExperimentalTwoLevelFeatureFreq
@@ -26173,7 +26180,7 @@ _M_ExperimentalTwoLevelFeatureFreq_get_leaf_values = _Method('ExperimentalTwoLev
 
 
 class ExperimentalTwoLevelFeatureFreq(_Estimator):
-    __doc__ = _doc((4865, 1, 2, 3, 4866, 4867, 4841, 4842, 4845, 4846, 4371, 4868, 4869, 2484, 2485, 2486, 2487, 4870, 25, 4848, 27, 28, 1877, 1108, 1006, 1007, 1008, 1, 31, 3, 32, 1896, 2289, 4497, 4498, 4849, 4500, 4871, 4502, 4872, 4853, 4854, 4855, 4854, 4856, 4854, 4857, 4858, 4859, 4860, 4513, 4514), 4)
+    __doc__ = _doc((4872, 1, 2, 3, 4873, 4874, 4848, 4849, 4852, 4853, 4371, 4875, 4876, 2484, 2485, 2486, 2487, 4877, 25, 4855, 27, 28, 1877, 1108, 1006, 1007, 1008, 1, 31, 3, 32, 1896, 2289, 4497, 4498, 4856, 4500, 4878, 4502, 4879, 4860, 4861, 4862, 4861, 4863, 4861, 4864, 4865, 4866, 4867, 4513, 4514), 4)
 
     _NAME = 'ExperimentalTwoLevelFeatureFreq'
     _PARAMS = ('sources', 'learning_rate', 'l2_leaf_reg', 'random_seed', 'numeric_mode', 'device', 'devices')
@@ -26221,7 +26228,7 @@ class ExperimentalTwoLevelFeatureFreq(_Estimator):
     loss_curve_ = _NoneAttribute('loss_curve_', 'None: the text fit keeps no loss curve.')
     test_loss_curve_ = _NoneAttribute('test_loss_curve_', 'None: the text fit keeps no held-out curve.')
     model_ = _Attribute('model_', 0, -1, 'The fitted model text.')
-_set_docs(ExperimentalTwoLevelFeatureFreq, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (4863, 4864, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('get_tree_leaf_counts', (4553, 4554, 1969, 1, 58, 59, 1, 64, 65, 4555, 4556), 8), ('get_leaf_values', (4557, 4558, 4559, 4560, 1, 58, 59, 1, 64, 65, 4561, 4562), 8),), _doc)
+_set_docs(ExperimentalTwoLevelFeatureFreq, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (4870, 4871, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('get_tree_leaf_counts', (4553, 4554, 1969, 1, 58, 59, 1, 64, 65, 4555, 4556), 8), ('get_leaf_values', (4557, 4558, 4559, 4560, 1, 58, 59, 1, 64, 65, 4561, 4562), 8),), _doc)
 
 
 # ---- VariogramModel
@@ -26232,7 +26239,7 @@ _M_VariogramModel_covariance = _Method('VariogramModel', 'covariance', 2)
 
 
 class VariogramModel(_Estimator):
-    __doc__ = _doc((4873, 1, 2, 3, 4874, 4875, 4876, 4877, 4878, 4879, 4880, 4881, 4882, 4883, 4884, 4885, 4886, 4887, 4888, 4889, 28, 4890, 4891, 4892, 1, 31, 3, 4893, 4894, 4895, 4896, 4897, 4898, 4899, 4900, 534, 4901, 391, 4902, 4903, 4904, 4905), 4)
+    __doc__ = _doc((4880, 1, 2, 3, 4881, 4882, 4883, 4884, 4885, 4886, 4887, 4888, 4889, 4890, 4891, 4892, 4893, 4894, 4895, 4896, 28, 4897, 4898, 4899, 1, 31, 3, 4900, 4901, 4902, 4903, 4904, 4905, 4906, 4907, 534, 4908, 391, 4909, 4910, 4911, 4912), 4)
 
     _NAME = 'VariogramModel'
     _PARAMS = ('model', 'psill', 'range', 'nugget', 'nu', 'weight', 'loss', 'device')
@@ -26268,7 +26275,7 @@ class VariogramModel(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Iterations of the fit.')
     converged_ = _Attribute('converged_', 0, -1, "Whether the fit's stopping test held.")
     variogram_model_parameters_ = _Attribute('variogram_model_parameters_', 1, -1, "[psill, range, nugget] as float32; [slope, 1, nugget] for 'linear' and [scale, exponent, nugget] for 'power'.")
-_set_docs(VariogramModel, (('fit', (4906, 4907, 4908, 4909, 4910, 4911, 1, 58, 59, 4912, 4913, 4914, 1, 64, 65, 66, 67), 8), ('variogram', (4915, 4916, 4917, 4918, 4919, 1, 58, 59, 4920, 1, 64, 65, 586), 8), ('covariance', (4921, 4922, 4923, 4924, 1, 58, 59, 4920, 1, 64, 65, 586), 8),), _doc)
+_set_docs(VariogramModel, (('fit', (4913, 4914, 4915, 4916, 4917, 4918, 1, 58, 59, 4919, 4920, 4921, 1, 64, 65, 66, 67), 8), ('variogram', (4922, 4923, 4924, 4925, 4926, 1, 58, 59, 4927, 1, 64, 65, 586), 8), ('covariance', (4928, 4929, 4930, 4931, 1, 58, 59, 4927, 1, 64, 65, 586), 8),), _doc)
 
 
 # ---- SimpleKriging
@@ -26280,7 +26287,7 @@ _K_M_SimpleKriging_execute = ((b'style', ''), (b'xpoints', 'array|list'), (b'ypo
 
 
 class SimpleKriging(_Estimator):
-    __doc__ = _doc((4925, 1, 2, 3, 4926, 4927, 4928, 4929, 4930, 4931, 4932, 4933, 4934, 4935, 4936, 4937, 4938, 4939, 4940, 4941, 4942, 4943, 4944, 4945, 4946, 4947, 4948, 4886, 4949, 4950, 4951, 4952, 4953, 1148, 4954, 4955, 900, 4956, 4957, 4958, 4959, 4960, 4961, 4962, 4963, 4964, 4965, 4966, 4967, 4968, 4969, 4970, 4971, 28, 4972, 3372, 3373, 1, 31, 3, 4973, 4974, 4975, 4976, 4977, 4904, 4905, 4978, 4979, 4980, 4981, 4982, 4983, 4984, 4985, 4986, 4987, 534, 4988, 391, 4989, 4990, 4991, 4992, 4993, 4994, 4995, 4996, 4997, 4998, 4999, 5000, 5001, 5002), 4)
+    __doc__ = _doc((4932, 1, 2, 3, 4933, 4934, 4935, 4936, 4937, 4938, 4939, 4940, 4941, 4942, 4943, 4944, 4945, 4946, 4947, 4948, 4949, 4950, 4951, 4952, 4953, 4954, 4955, 4893, 4956, 4957, 4958, 4959, 4960, 1148, 4961, 4962, 900, 4963, 4964, 4965, 4966, 4967, 4968, 4969, 4970, 4971, 4972, 4973, 4974, 4975, 4976, 4977, 4978, 28, 4979, 3372, 3373, 1, 31, 3, 4980, 4981, 4982, 4983, 4984, 4911, 4912, 4985, 4986, 4987, 4988, 4989, 4990, 4991, 4992, 4993, 4994, 534, 4995, 391, 4996, 4997, 4998, 4999, 5000, 5001, 5002, 5003, 5004, 5005, 5006, 5007, 5008, 5009), 4)
 
     _NAME = 'SimpleKriging'
     _PARAMS = ('x', 'y', 'z', 'mean', 'variogram_model', 'variogram_parameters', 'variogram_function', 'nlags', 'weight', 'anisotropy_scaling', 'anisotropy_angle', 'verbose', 'enable_plotting', 'enable_statistics', 'coordinates_type', 'exact_values', 'pseudo_inv', 'pseudo_inv_type', 'device')
@@ -26323,7 +26330,7 @@ class SimpleKriging(_Estimator):
     Q1 = _Attribute('Q1', 0, -1, 'The absolute mean of epsilon (over their number less 1); None without enable_statistics.')
     Q2 = _Attribute('Q2', 0, -1, 'The mean square of epsilon (over their number less 1); None without enable_statistics.')
     cR = _Attribute('cR', 0, -1, 'Q2 times the geometric mean of the kriging variances; None without enable_statistics.')
-_set_docs(SimpleKriging, (('fit', (5003, 5004, 5005, 5006, 5007, 5008, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('execute', (5009, 5010, 5011, 5012, 5013, 5014, 5015, 5016, 1, 58, 59, 5017, 5018, 5019, 5020, 5021, 5022, 5023, 5024, 5025, 5026, 5027, 5028, 5029, 5030, 1, 64, 65, 5031, 5032, 5033, 5034, 5035, 5036), 8),), _doc)
+_set_docs(SimpleKriging, (('fit', (5010, 5011, 5012, 5013, 5014, 5015, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('execute', (5016, 5017, 5018, 5019, 5020, 5021, 5022, 5023, 1, 58, 59, 5024, 5025, 5026, 5027, 5028, 5029, 5030, 5031, 5032, 5033, 5034, 5035, 5036, 5037, 1, 64, 65, 5038, 5039, 5040, 5041, 5042, 5043), 8),), _doc)
 
 
 # ---- OrdinaryKriging
@@ -26335,7 +26342,7 @@ _K_M_OrdinaryKriging_execute = ((b'style', ''), (b'xpoints', 'array|list'), (b'y
 
 
 class OrdinaryKriging(_Estimator):
-    __doc__ = _doc((5037, 1, 2, 3, 4926, 4927, 4928, 4929, 4930, 4931, 4934, 4935, 4936, 4937, 4938, 4939, 4940, 4941, 4942, 4943, 4944, 4945, 4946, 4947, 4948, 4886, 4949, 4950, 4951, 4952, 4953, 1148, 4954, 4955, 900, 4956, 4957, 4958, 4959, 4960, 4961, 4962, 4963, 4964, 4965, 4966, 4967, 4968, 4969, 4970, 4971, 28, 4972, 3372, 3373, 1, 31, 3, 4973, 4974, 4975, 4976, 4977, 4904, 4905, 4978, 4979, 4980, 4981, 4982, 4983, 4984, 4985, 4986, 4987, 534, 4988, 391, 4989, 4990, 4991, 4992, 4993, 4994, 4995, 4996, 4997, 4998, 4999, 5000, 5001, 5002), 4)
+    __doc__ = _doc((5044, 1, 2, 3, 4933, 4934, 4935, 4936, 4937, 4938, 4941, 4942, 4943, 4944, 4945, 4946, 4947, 4948, 4949, 4950, 4951, 4952, 4953, 4954, 4955, 4893, 4956, 4957, 4958, 4959, 4960, 1148, 4961, 4962, 900, 4963, 4964, 4965, 4966, 4967, 4968, 4969, 4970, 4971, 4972, 4973, 4974, 4975, 4976, 4977, 4978, 28, 4979, 3372, 3373, 1, 31, 3, 4980, 4981, 4982, 4983, 4984, 4911, 4912, 4985, 4986, 4987, 4988, 4989, 4990, 4991, 4992, 4993, 4994, 534, 4995, 391, 4996, 4997, 4998, 4999, 5000, 5001, 5002, 5003, 5004, 5005, 5006, 5007, 5008, 5009), 4)
 
     _NAME = 'OrdinaryKriging'
     _PARAMS = ('x', 'y', 'z', 'variogram_model', 'variogram_parameters', 'variogram_function', 'nlags', 'weight', 'anisotropy_scaling', 'anisotropy_angle', 'verbose', 'enable_plotting', 'enable_statistics', 'coordinates_type', 'exact_values', 'pseudo_inv', 'pseudo_inv_type', 'device')
@@ -26378,7 +26385,7 @@ class OrdinaryKriging(_Estimator):
     Q1 = _Attribute('Q1', 0, -1, 'The absolute mean of epsilon (over their number less 1); None without enable_statistics.')
     Q2 = _Attribute('Q2', 0, -1, 'The mean square of epsilon (over their number less 1); None without enable_statistics.')
     cR = _Attribute('cR', 0, -1, 'Q2 times the geometric mean of the kriging variances; None without enable_statistics.')
-_set_docs(OrdinaryKriging, (('fit', (5003, 5004, 5005, 5006, 5007, 5008, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('execute', (5009, 5010, 5011, 5012, 5013, 5014, 5015, 5016, 1, 58, 59, 5017, 5018, 5019, 5020, 5021, 5022, 5023, 5024, 5025, 5026, 5027, 5028, 5029, 5030, 1, 64, 65, 5031, 5032, 5033, 5034, 5035, 5036), 8),), _doc)
+_set_docs(OrdinaryKriging, (('fit', (5010, 5011, 5012, 5013, 5014, 5015, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('execute', (5016, 5017, 5018, 5019, 5020, 5021, 5022, 5023, 1, 58, 59, 5024, 5025, 5026, 5027, 5028, 5029, 5030, 5031, 5032, 5033, 5034, 5035, 5036, 5037, 1, 64, 65, 5038, 5039, 5040, 5041, 5042, 5043), 8),), _doc)
 
 
 # ---- UniversalKriging
@@ -26390,7 +26397,7 @@ _K_M_UniversalKriging_execute = ((b'style', ''), (b'xpoints', 'array|list'), (b'
 
 
 class UniversalKriging(_Estimator):
-    __doc__ = _doc((5038, 1, 2, 3, 4926, 4927, 4928, 4929, 4930, 4931, 4934, 4935, 4936, 4937, 4938, 4939, 4940, 4941, 4942, 4943, 4944, 4945, 4946, 4947, 4948, 4886, 4949, 4950, 4951, 4952, 4953, 5039, 5040, 5041, 5042, 5043, 5044, 5045, 5046, 5047, 5048, 5049, 5050, 5051, 5052, 5053, 5054, 5055, 5056, 1148, 4954, 4955, 900, 4963, 4964, 4965, 4966, 4967, 4968, 4969, 4970, 4971, 28, 4972, 3372, 3373, 1, 31, 3, 4973, 4974, 4975, 4976, 4977, 4904, 4905, 4978, 4979, 4980, 4981, 4982, 4983, 4984, 4985, 4986, 4987, 534, 4988, 391, 4989), 4)
+    __doc__ = _doc((5045, 1, 2, 3, 4933, 4934, 4935, 4936, 4937, 4938, 4941, 4942, 4943, 4944, 4945, 4946, 4947, 4948, 4949, 4950, 4951, 4952, 4953, 4954, 4955, 4893, 4956, 4957, 4958, 4959, 4960, 5046, 5047, 5048, 5049, 5050, 5051, 5052, 5053, 5054, 5055, 5056, 5057, 5058, 5059, 5060, 5061, 5062, 5063, 1148, 4961, 4962, 900, 4970, 4971, 4972, 4973, 4974, 4975, 4976, 4977, 4978, 28, 4979, 3372, 3373, 1, 31, 3, 4980, 4981, 4982, 4983, 4984, 4911, 4912, 4985, 4986, 4987, 4988, 4989, 4990, 4991, 4992, 4993, 4994, 534, 4995, 391, 4996), 4)
 
     _NAME = 'UniversalKriging'
     _PARAMS = ('x', 'y', 'z', 'variogram_model', 'variogram_parameters', 'variogram_function', 'nlags', 'weight', 'anisotropy_scaling', 'anisotropy_angle', 'drift_terms', 'point_drift', 'external_drift', 'external_drift_x', 'external_drift_y', 'specified_drift', 'functional_drift', 'verbose', 'enable_plotting', 'exact_values', 'pseudo_inv', 'pseudo_inv_type', 'device')
@@ -26427,7 +26434,7 @@ class UniversalKriging(_Estimator):
     Z = _Attribute('Z', 1, -1, 'The values of the data, as given.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Iterations of the variogram fit (set only when variogram_parameters is None).')
     converged_ = _Attribute('converged_', 0, -1, "Whether the variogram fit's stopping test held (set only when variogram_parameters is None).")
-_set_docs(UniversalKriging, (('fit', (5003, 5004, 5005, 5006, 5007, 5008, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('execute', (5057, 5058, 5059, 5060, 5061, 5062, 5063, 5064, 1, 58, 59, 5017, 5018, 5019, 5020, 5021, 5022, 5023, 5024, 5025, 5065, 5066, 5067, 5028, 5029, 5030, 1, 64, 65, 5031, 5032, 5033, 5034, 5035, 5036), 8),), _doc)
+_set_docs(UniversalKriging, (('fit', (5010, 5011, 5012, 5013, 5014, 5015, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('execute', (5064, 5065, 5066, 5067, 5068, 5069, 5070, 5071, 1, 58, 59, 5024, 5025, 5026, 5027, 5028, 5029, 5030, 5031, 5032, 5072, 5073, 5074, 5035, 5036, 5037, 1, 64, 65, 5038, 5039, 5040, 5041, 5042, 5043), 8),), _doc)
 
 
 # ---- OrdinaryKriging3D
@@ -26439,7 +26446,7 @@ _K_M_OrdinaryKriging3D_execute = ((b'style', ''), (b'xpoints', 'array|list'), (b
 
 
 class OrdinaryKriging3D(_Estimator):
-    __doc__ = _doc((5068, 1, 2, 3, 4926, 4927, 4928, 4929, 4930, 5069, 5070, 4931, 4934, 4935, 4936, 4937, 4938, 4939, 4940, 4941, 4942, 4943, 4944, 4945, 4946, 4947, 4948, 4886, 4949, 5071, 5072, 5073, 5072, 5074, 5075, 5076, 5075, 5077, 5075, 1148, 4954, 4955, 900, 4963, 4964, 4965, 4966, 4967, 4968, 4969, 4970, 4971, 28, 4972, 3372, 3373, 1, 31, 3, 4973, 4974, 4975, 4976, 4977, 4904, 4905, 4978, 5078, 4980, 5078, 4982, 5079, 4984, 5080, 5081, 5082, 5083, 4987, 534, 4988, 391, 4989), 4)
+    __doc__ = _doc((5075, 1, 2, 3, 4933, 4934, 4935, 4936, 4937, 5076, 5077, 4938, 4941, 4942, 4943, 4944, 4945, 4946, 4947, 4948, 4949, 4950, 4951, 4952, 4953, 4954, 4955, 4893, 4956, 5078, 5079, 5080, 5079, 5081, 5082, 5083, 5082, 5084, 5082, 1148, 4961, 4962, 900, 4970, 4971, 4972, 4973, 4974, 4975, 4976, 4977, 4978, 28, 4979, 3372, 3373, 1, 31, 3, 4980, 4981, 4982, 4983, 4984, 4911, 4912, 4985, 5085, 4987, 5085, 4989, 5086, 4991, 5087, 5088, 5089, 5090, 4994, 534, 4995, 391, 4996), 4)
 
     _NAME = 'OrdinaryKriging3D'
     _PARAMS = ('x', 'y', 'z', 'val', 'variogram_model', 'variogram_parameters', 'variogram_function', 'nlags', 'weight', 'anisotropy_scaling_y', 'anisotropy_scaling_z', 'anisotropy_angle_x', 'anisotropy_angle_y', 'anisotropy_angle_z', 'verbose', 'enable_plotting', 'exact_values', 'pseudo_inv', 'pseudo_inv_type', 'device')
@@ -26477,7 +26484,7 @@ class OrdinaryKriging3D(_Estimator):
     VALUES = _Attribute('VALUES', 1, -1, 'The values of the data, as given.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Iterations of the variogram fit (set only when variogram_parameters is None).')
     converged_ = _Attribute('converged_', 0, -1, "Whether the variogram fit's stopping test held (set only when variogram_parameters is None).")
-_set_docs(OrdinaryKriging3D, (('fit', (5003, 5004, 5005, 5006, 5007, 5008, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('execute', (5084, 5085, 5086, 5087, 5088, 5062, 5089, 5090, 1, 58, 59, 5017, 5091, 5092, 5020, 5021, 5022, 5023, 5093, 5094, 5024, 5025, 5026, 5095, 5028, 5096, 5097, 1, 64, 65, 5098, 5099, 5100, 5101, 5035, 5102), 8),), _doc)
+_set_docs(OrdinaryKriging3D, (('fit', (5010, 5011, 5012, 5013, 5014, 5015, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('execute', (5091, 5092, 5093, 5094, 5095, 5069, 5096, 5097, 1, 58, 59, 5024, 5098, 5099, 5027, 5028, 5029, 5030, 5100, 5101, 5031, 5032, 5033, 5102, 5035, 5103, 5104, 1, 64, 65, 5105, 5106, 5107, 5108, 5042, 5109), 8),), _doc)
 
 
 # ---- GaussianProcessRegressor
@@ -26496,7 +26503,7 @@ _M_GaussianProcessRegressor_score = _Method('GaussianProcessRegressor', 'score',
 
 
 class GaussianProcessRegressor(_Estimator):
-    __doc__ = _doc((5103, 1, 2, 3, 5104, 5105, 5106, 5107, 5108, 5109, 5110, 5111, 5112, 5113, 5114, 5115, 5116, 5117, 5118, 5119, 5120, 5121, 5122, 5123, 5124, 5125, 5126, 5127, 5128, 5129, 135, 5130, 5131, 137, 138, 139, 140, 141, 142, 25, 5132, 5133, 28, 1942, 1044, 1045, 1006, 1007, 1008, 1, 31, 3, 5134, 5135, 5136, 5137, 1046, 5138, 5139, 5140, 5141, 5142, 1050, 5143, 1052, 5144, 5145, 5146, 5147, 5148, 5149, 5150, 5151, 5152, 32, 5153, 5154, 5155, 5156, 5157, 5158, 5159, 1015, 5160), 4)
+    __doc__ = _doc((5110, 1, 2, 3, 5111, 5112, 5113, 5114, 5115, 5116, 5117, 5118, 5119, 5120, 5121, 5122, 5123, 5124, 5125, 5126, 5127, 5128, 5129, 5130, 5131, 5132, 5133, 5134, 5135, 5136, 135, 5137, 5138, 137, 138, 139, 140, 141, 142, 25, 5139, 5140, 28, 1942, 1044, 1045, 1006, 1007, 1008, 1, 31, 3, 5141, 5142, 5143, 5144, 1046, 5145, 5146, 5147, 5148, 5149, 1050, 5150, 1052, 5151, 5152, 5153, 5154, 5155, 5156, 5157, 5158, 5159, 32, 5160, 5161, 5162, 5163, 5164, 5165, 5166, 1015, 5167), 4)
 
     _NAME = 'GaussianProcessRegressor'
     _PARAMS = ('kernel', 'alpha', 'optimizer', 'n_restarts_optimizer', 'normalize_y', 'copy_X_train', 'n_targets', 'random_state', 'numeric_mode', 'device', 'devices')
@@ -26558,7 +26565,7 @@ class GaussianProcessRegressor(_Estimator):
     n_clamped_ = _Attribute('n_clamped_', 0, 3, 'Set by predict(X, return_std=True): how many variances were clamped to zero.')
     kernel_ = _ResultAttribute('kernel_', 'The fitted kernel.')
     input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether fit had to copy X to reach float32 C order.')
-_set_docs(GaussianProcessRegressor, (('fit', (5161, 5162, 5163, 5164, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (5165, 5166, 5167, 5168, 5169, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict_std', (5170, 5171, 5172, 5173, 5174, 1, 58, 59, 60, 61, 1, 64, 65, 5175, 5176, 5177, 5178, 5179, 3628, 5180), 8), ('predict_cov', (5181, 5182, 5183, 5184, 5185, 1, 58, 59, 60, 61, 1, 64, 65, 5186, 5187, 5188, 5189, 3628, 5180), 8), ('sample_y', (5190, 5191, 5192, 5193, 5194, 5195, 1, 58, 59, 60, 61, 2069, 5196, 5197, 5198, 5199, 1, 64, 65, 5200), 8), ('log_marginal_likelihood', (5201, 5202, 5203, 5204, 5205, 5206, 1, 58, 59, 5207, 5208, 5209, 5210, 5211, 5212, 5213, 5214, 5215, 1, 64, 65, 5216, 5217, 5218, 5219, 5220, 5221), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(GaussianProcessRegressor, (('fit', (5168, 5169, 5170, 5171, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (5172, 5173, 5174, 5175, 5176, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict_std', (5177, 5178, 5179, 5180, 5181, 1, 58, 59, 60, 61, 1, 64, 65, 5182, 5183, 5184, 5185, 5186, 3628, 5187), 8), ('predict_cov', (5188, 5189, 5190, 5191, 5192, 1, 58, 59, 60, 61, 1, 64, 65, 5193, 5194, 5195, 5196, 3628, 5187), 8), ('sample_y', (5197, 5198, 5199, 5200, 5201, 5202, 1, 58, 59, 60, 61, 2069, 5203, 5204, 5205, 5206, 1, 64, 65, 5207), 8), ('log_marginal_likelihood', (5208, 5209, 5210, 5211, 5212, 5213, 1, 58, 59, 5214, 5215, 5216, 5217, 5218, 5219, 5220, 5221, 5222, 1, 64, 65, 5223, 5224, 5225, 5226, 5227, 5228), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- GaussianProcessClassifier
@@ -26574,7 +26581,7 @@ _M_GaussianProcessClassifier_score = _Method('GaussianProcessClassifier', 'score
 
 
 class GaussianProcessClassifier(_Estimator):
-    __doc__ = _doc((5222, 1, 2, 3, 5104, 5105, 5223, 5112, 5224, 5225, 5226, 5227, 5116, 5117, 5228, 5229, 5230, 5231, 985, 5232, 5233, 5234, 5235, 5236, 5121, 5122, 5237, 135, 5238, 5239, 5240, 5241, 1092, 1093, 1094, 1095, 5242, 5243, 5244, 5245, 5246, 1144, 5247, 5248, 25, 5132, 5133, 28, 1942, 1044, 1045, 1006, 1007, 1008, 1, 31, 3, 2154, 5249, 1902, 1903, 5134, 5135, 5141, 5250, 5251, 5252, 1052, 5253, 5254, 32, 5153, 5255, 5256, 1046, 5257, 5258, 5259, 5260, 5261, 5158, 5262, 5263, 3149, 5264, 1015, 5160), 4)
+    __doc__ = _doc((5229, 1, 2, 3, 5111, 5112, 5230, 5119, 5231, 5232, 5233, 5234, 5123, 5124, 5235, 5236, 5237, 5238, 985, 5239, 5240, 5241, 5242, 5243, 5128, 5129, 5244, 135, 5245, 5246, 5247, 5248, 1092, 1093, 1094, 1095, 5249, 5250, 5251, 5252, 5253, 1144, 5254, 5255, 25, 5139, 5140, 28, 1942, 1044, 1045, 1006, 1007, 1008, 1, 31, 3, 2154, 5256, 1902, 1903, 5141, 5142, 5148, 5257, 5258, 5259, 1052, 5260, 5261, 32, 5160, 5262, 5263, 1046, 5264, 5265, 5266, 5267, 5268, 5165, 5269, 5270, 3149, 5271, 1015, 5167), 4)
 
     _NAME = 'GaussianProcessClassifier'
     _PARAMS = ('kernel', 'optimizer', 'n_restarts_optimizer', 'max_iter_predict', 'warm_start', 'copy_X_train', 'random_state', 'multi_class', 'n_jobs', 'numeric_mode', 'device', 'devices')
@@ -26626,7 +26633,7 @@ class GaussianProcessClassifier(_Estimator):
     kernel_ = _ResultAttribute('kernel_', 'The fitted kernel (the kernel passed, as used); for more than two classes a CompoundKernel, one kernel per one-vs-rest fit.')
     estimators_ = _ResultAttribute('estimators_', 'The binary Laplace models: one, or one per class past two.')
     input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether fit had to copy X to reach float32 C order.')
-_set_docs(GaussianProcessClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('latent_mean_and_variance', (5265, 5266, 5267, 1, 58, 59, 60, 61, 1, 64, 65, 5268, 3627, 3628, 5269, 5270, 5271), 8), ('log_marginal_likelihood', (5272, 5273, 5274, 5275, 5276, 5277, 5278, 5279, 5205, 5280, 2461, 1, 58, 59, 5207, 5208, 5281, 5282, 5210, 5283, 5212, 5213, 5284, 5285, 5286, 1, 64, 65, 5216, 5217, 5218, 5219, 5220, 5221), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(GaussianProcessClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('latent_mean_and_variance', (5272, 5273, 5274, 1, 58, 59, 60, 61, 1, 64, 65, 5275, 3627, 3628, 5276, 5277, 5278), 8), ('log_marginal_likelihood', (5279, 5280, 5281, 5282, 5283, 5284, 5285, 5286, 5212, 5287, 2461, 1, 58, 59, 5214, 5215, 5288, 5289, 5217, 5290, 5219, 5220, 5291, 5292, 5293, 1, 64, 65, 5223, 5224, 5225, 5226, 5227, 5228), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- ConstantKernel
@@ -26642,7 +26649,7 @@ _K_M_ConstantKernel_clone_with_theta = ((b'theta', ''),)
 
 
 class ConstantKernel(_Estimator):
-    __doc__ = _doc((5287, 1, 2, 3, 5288, 5289, 5290, 5291, 5292, 1, 31, 3, 5293, 5294, 5295, 5296, 5297, 5298, 5299, 5300, 5301, 5302, 5303, 5304, 5305), 4)
+    __doc__ = _doc((5294, 1, 2, 3, 5295, 5296, 5297, 5298, 5299, 1, 31, 3, 5300, 5301, 5302, 5303, 5304, 5305, 5306, 5307, 5308, 5309, 5310, 5311, 5312), 4)
 
     _NAME = 'ConstantKernel'
     _PARAMS = ('constant_value', 'constant_value_bounds')
@@ -26686,7 +26693,7 @@ class ConstantKernel(_Estimator):
     bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
     hyperparameters = _TextAttribute('hyperparameters', 'json', "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel.")
     requires_vector_input = _Attribute('requires_vector_input', 0, -1, 'False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.')
-_set_docs(ConstantKernel, (('__call__', (5306, 5307, 5308, 5309, 5310, 5311, 5312, 1, 58, 59, 60, 61, 5313, 5314, 5210, 5315, 1, 64, 65, 5316, 5317, 5318, 5319, 5320, 5321, 5322), 8), ('diag', (5323, 5324, 1, 58, 59, 60, 61, 1, 64, 65, 5325, 5326), 8), ('is_stationary', (5327, 5328, 5329, 1, 58, 59, 1, 64, 65, 5330, 5331), 8), ('clone_with_theta', (5332, 5333, 5334, 5335, 1, 58, 59, 5336, 5337, 1, 64, 65, 5338, 5339), 8),), _doc)
+_set_docs(ConstantKernel, (('__call__', (5313, 5314, 5315, 5316, 5317, 5318, 5319, 1, 58, 59, 60, 61, 5320, 5321, 5217, 5322, 1, 64, 65, 5323, 5324, 5325, 5326, 5327, 5328, 5329), 8), ('diag', (5330, 5331, 1, 58, 59, 60, 61, 1, 64, 65, 5332, 5333), 8), ('is_stationary', (5334, 5335, 5336, 1, 58, 59, 1, 64, 65, 5337, 5338), 8), ('clone_with_theta', (5339, 5340, 5341, 5342, 1, 58, 59, 5343, 5344, 1, 64, 65, 5345, 5346), 8),), _doc)
 
 
 # ---- WhiteKernel
@@ -26702,7 +26709,7 @@ _K_M_WhiteKernel_clone_with_theta = ((b'theta', ''),)
 
 
 class WhiteKernel(_Estimator):
-    __doc__ = _doc((5340, 1, 2, 3, 5341, 5342, 5343, 5291, 5292, 1, 31, 3, 5293, 5294, 5295, 5296, 5297, 5298, 5299, 5300, 5301, 5302, 5303, 5304, 5305), 4)
+    __doc__ = _doc((5347, 1, 2, 3, 5348, 5349, 5350, 5298, 5299, 1, 31, 3, 5300, 5301, 5302, 5303, 5304, 5305, 5306, 5307, 5308, 5309, 5310, 5311, 5312), 4)
 
     _NAME = 'WhiteKernel'
     _PARAMS = ('noise_level', 'noise_level_bounds')
@@ -26746,7 +26753,7 @@ class WhiteKernel(_Estimator):
     bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
     hyperparameters = _TextAttribute('hyperparameters', 'json', "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel.")
     requires_vector_input = _Attribute('requires_vector_input', 0, -1, 'False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.')
-_set_docs(WhiteKernel, (('__call__', (5306, 5307, 5308, 5309, 5310, 5311, 5312, 1, 58, 59, 60, 61, 5313, 5314, 5210, 5315, 1, 64, 65, 5316, 5317, 5318, 5319, 5320, 5321, 5322), 8), ('diag', (5323, 5324, 1, 58, 59, 60, 61, 1, 64, 65, 5325, 5326), 8), ('is_stationary', (5327, 5328, 5329, 1, 58, 59, 1, 64, 65, 5330, 5331), 8), ('clone_with_theta', (5332, 5333, 5334, 5335, 1, 58, 59, 5336, 5337, 1, 64, 65, 5338, 5339), 8),), _doc)
+_set_docs(WhiteKernel, (('__call__', (5313, 5314, 5315, 5316, 5317, 5318, 5319, 1, 58, 59, 60, 61, 5320, 5321, 5217, 5322, 1, 64, 65, 5323, 5324, 5325, 5326, 5327, 5328, 5329), 8), ('diag', (5330, 5331, 1, 58, 59, 60, 61, 1, 64, 65, 5332, 5333), 8), ('is_stationary', (5334, 5335, 5336, 1, 58, 59, 1, 64, 65, 5337, 5338), 8), ('clone_with_theta', (5339, 5340, 5341, 5342, 1, 58, 59, 5343, 5344, 1, 64, 65, 5345, 5346), 8),), _doc)
 
 
 # ---- RBF
@@ -26762,7 +26769,7 @@ _K_M_RBF_clone_with_theta = ((b'theta', ''),)
 
 
 class RBF(_Estimator):
-    __doc__ = _doc((5344, 1, 2, 3, 5345, 5346, 5347, 5348, 1, 31, 3, 5293, 5294, 5295, 5296, 5297, 5298, 5299, 5300, 5301, 5302, 5303, 5304, 5305), 4)
+    __doc__ = _doc((5351, 1, 2, 3, 5352, 5353, 5354, 5355, 1, 31, 3, 5300, 5301, 5302, 5303, 5304, 5305, 5306, 5307, 5308, 5309, 5310, 5311, 5312), 4)
 
     _NAME = 'RBF'
     _PARAMS = ('length_scale', 'length_scale_bounds')
@@ -26806,7 +26813,7 @@ class RBF(_Estimator):
     bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
     hyperparameters = _TextAttribute('hyperparameters', 'json', "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel.")
     requires_vector_input = _Attribute('requires_vector_input', 0, -1, 'False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.')
-_set_docs(RBF, (('__call__', (5306, 5307, 5308, 5309, 5310, 5311, 5312, 1, 58, 59, 60, 61, 5313, 5314, 5210, 5315, 1, 64, 65, 5316, 5317, 5318, 5319, 5320, 5321, 5322), 8), ('diag', (5323, 5324, 1, 58, 59, 60, 61, 1, 64, 65, 5325, 5326), 8), ('is_stationary', (5327, 5328, 5329, 1, 58, 59, 1, 64, 65, 5330, 5331), 8), ('clone_with_theta', (5332, 5333, 5334, 5335, 1, 58, 59, 5336, 5337, 1, 64, 65, 5338, 5339), 8),), _doc)
+_set_docs(RBF, (('__call__', (5313, 5314, 5315, 5316, 5317, 5318, 5319, 1, 58, 59, 60, 61, 5320, 5321, 5217, 5322, 1, 64, 65, 5323, 5324, 5325, 5326, 5327, 5328, 5329), 8), ('diag', (5330, 5331, 1, 58, 59, 60, 61, 1, 64, 65, 5332, 5333), 8), ('is_stationary', (5334, 5335, 5336, 1, 58, 59, 1, 64, 65, 5337, 5338), 8), ('clone_with_theta', (5339, 5340, 5341, 5342, 1, 58, 59, 5343, 5344, 1, 64, 65, 5345, 5346), 8),), _doc)
 
 
 # ---- Matern
@@ -26822,7 +26829,7 @@ _K_M_Matern_clone_with_theta = ((b'theta', ''),)
 
 
 class Matern(_Estimator):
-    __doc__ = _doc((5349, 5350, 5351, 1, 2, 3, 5345, 5346, 5347, 5348, 4884, 5352, 5353, 1, 31, 3, 5293, 5294, 5295, 5296, 5297, 5298, 5299, 5300, 5301, 5302, 5303, 5304, 5305), 4)
+    __doc__ = _doc((5356, 5357, 5358, 1, 2, 3, 5352, 5353, 5354, 5355, 4891, 5359, 5360, 1, 31, 3, 5300, 5301, 5302, 5303, 5304, 5305, 5306, 5307, 5308, 5309, 5310, 5311, 5312), 4)
 
     _NAME = 'Matern'
     _PARAMS = ('length_scale', 'length_scale_bounds', 'nu')
@@ -26866,7 +26873,7 @@ class Matern(_Estimator):
     bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
     hyperparameters = _TextAttribute('hyperparameters', 'json', "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel.")
     requires_vector_input = _Attribute('requires_vector_input', 0, -1, 'False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.')
-_set_docs(Matern, (('__call__', (5306, 5307, 5308, 5309, 5310, 5311, 5312, 1, 58, 59, 60, 61, 5313, 5314, 5210, 5315, 1, 64, 65, 5316, 5317, 5318, 5319, 5320, 5321, 5322), 8), ('diag', (5323, 5324, 1, 58, 59, 60, 61, 1, 64, 65, 5325, 5326), 8), ('is_stationary', (5327, 5328, 5329, 1, 58, 59, 1, 64, 65, 5330, 5331), 8), ('clone_with_theta', (5332, 5333, 5334, 5335, 1, 58, 59, 5336, 5337, 1, 64, 65, 5338, 5339), 8),), _doc)
+_set_docs(Matern, (('__call__', (5313, 5314, 5315, 5316, 5317, 5318, 5319, 1, 58, 59, 60, 61, 5320, 5321, 5217, 5322, 1, 64, 65, 5323, 5324, 5325, 5326, 5327, 5328, 5329), 8), ('diag', (5330, 5331, 1, 58, 59, 60, 61, 1, 64, 65, 5332, 5333), 8), ('is_stationary', (5334, 5335, 5336, 1, 58, 59, 1, 64, 65, 5337, 5338), 8), ('clone_with_theta', (5339, 5340, 5341, 5342, 1, 58, 59, 5343, 5344, 1, 64, 65, 5345, 5346), 8),), _doc)
 
 
 # ---- TanimotoKernel
@@ -26882,7 +26889,7 @@ _K_M_TanimotoKernel_clone_with_theta = ((b'theta', ''),)
 
 
 class TanimotoKernel(_Estimator):
-    __doc__ = _doc((5354, 1, 2, 3, 5355, 5356, 5357, 5291, 5292, 1, 31, 3, 5293, 5294, 5295, 5296, 5297, 5298, 5299, 5300, 5301, 5302, 5303, 5304, 5305), 4)
+    __doc__ = _doc((5361, 1, 2, 3, 5362, 5363, 5364, 5298, 5299, 1, 31, 3, 5300, 5301, 5302, 5303, 5304, 5305, 5306, 5307, 5308, 5309, 5310, 5311, 5312), 4)
 
     _NAME = 'TanimotoKernel'
     _PARAMS = ('variance', 'variance_bounds')
@@ -26926,7 +26933,7 @@ class TanimotoKernel(_Estimator):
     bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
     hyperparameters = _TextAttribute('hyperparameters', 'json', "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel.")
     requires_vector_input = _Attribute('requires_vector_input', 0, -1, 'False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.')
-_set_docs(TanimotoKernel, (('__call__', (5306, 5307, 5308, 5309, 5310, 5311, 5312, 1, 58, 59, 60, 61, 5313, 5314, 5210, 5315, 1, 64, 65, 5316, 5317, 5318, 5319, 5320, 5321, 5322), 8), ('diag', (5323, 5324, 1, 58, 59, 60, 61, 1, 64, 65, 5325, 5326), 8), ('is_stationary', (5327, 5328, 5329, 1, 58, 59, 1, 64, 65, 5330, 5331), 8), ('clone_with_theta', (5332, 5333, 5334, 5335, 1, 58, 59, 5336, 5337, 1, 64, 65, 5338, 5339), 8),), _doc)
+_set_docs(TanimotoKernel, (('__call__', (5313, 5314, 5315, 5316, 5317, 5318, 5319, 1, 58, 59, 60, 61, 5320, 5321, 5217, 5322, 1, 64, 65, 5323, 5324, 5325, 5326, 5327, 5328, 5329), 8), ('diag', (5330, 5331, 1, 58, 59, 60, 61, 1, 64, 65, 5332, 5333), 8), ('is_stationary', (5334, 5335, 5336, 1, 58, 59, 1, 64, 65, 5337, 5338), 8), ('clone_with_theta', (5339, 5340, 5341, 5342, 1, 58, 59, 5343, 5344, 1, 64, 65, 5345, 5346), 8),), _doc)
 
 
 # ---- MinMaxKernel
@@ -26942,7 +26949,7 @@ _K_M_MinMaxKernel_clone_with_theta = ((b'theta', ''),)
 
 
 class MinMaxKernel(_Estimator):
-    __doc__ = _doc((5358, 1, 2, 3, 5355, 5356, 5357, 5291, 5292, 1, 31, 3, 5293, 5294, 5295, 5296, 5297, 5298, 5299, 5300, 5301, 5302, 5303, 5304, 5305), 4)
+    __doc__ = _doc((5365, 1, 2, 3, 5362, 5363, 5364, 5298, 5299, 1, 31, 3, 5300, 5301, 5302, 5303, 5304, 5305, 5306, 5307, 5308, 5309, 5310, 5311, 5312), 4)
 
     _NAME = 'MinMaxKernel'
     _PARAMS = ('variance', 'variance_bounds')
@@ -26986,7 +26993,7 @@ class MinMaxKernel(_Estimator):
     bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
     hyperparameters = _TextAttribute('hyperparameters', 'json', "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel.")
     requires_vector_input = _Attribute('requires_vector_input', 0, -1, 'False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.')
-_set_docs(MinMaxKernel, (('__call__', (5306, 5307, 5308, 5309, 5310, 5311, 5312, 1, 58, 59, 60, 61, 5313, 5314, 5210, 5315, 1, 64, 65, 5316, 5317, 5318, 5319, 5320, 5321, 5322), 8), ('diag', (5323, 5324, 1, 58, 59, 60, 61, 1, 64, 65, 5325, 5326), 8), ('is_stationary', (5327, 5328, 5329, 1, 58, 59, 1, 64, 65, 5330, 5331), 8), ('clone_with_theta', (5332, 5333, 5334, 5335, 1, 58, 59, 5336, 5337, 1, 64, 65, 5338, 5339), 8),), _doc)
+_set_docs(MinMaxKernel, (('__call__', (5313, 5314, 5315, 5316, 5317, 5318, 5319, 1, 58, 59, 60, 61, 5320, 5321, 5217, 5322, 1, 64, 65, 5323, 5324, 5325, 5326, 5327, 5328, 5329), 8), ('diag', (5330, 5331, 1, 58, 59, 60, 61, 1, 64, 65, 5332, 5333), 8), ('is_stationary', (5334, 5335, 5336, 1, 58, 59, 1, 64, 65, 5337, 5338), 8), ('clone_with_theta', (5339, 5340, 5341, 5342, 1, 58, 59, 5343, 5344, 1, 64, 65, 5345, 5346), 8),), _doc)
 
 
 # ---- Sum
@@ -27002,7 +27009,7 @@ _K_M_Sum_clone_with_theta = ((b'theta', ''),)
 
 
 class Sum(_Estimator):
-    __doc__ = _doc((5359, 1, 2, 3, 5360, 5361, 5362, 5363, 1, 31, 3, 5293, 5294, 5295, 5364, 5297, 5298, 5299, 5300, 5301, 5302, 5303, 5304, 5305), 4)
+    __doc__ = _doc((5366, 1, 2, 3, 5367, 5368, 5369, 5370, 1, 31, 3, 5300, 5301, 5302, 5371, 5304, 5305, 5306, 5307, 5308, 5309, 5310, 5311, 5312), 4)
 
     _NAME = 'Sum'
     _PARAMS = ('k1', 'k2')
@@ -27046,7 +27053,7 @@ class Sum(_Estimator):
     bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
     hyperparameters = _TextAttribute('hyperparameters', 'json', "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel.")
     requires_vector_input = _Attribute('requires_vector_input', 0, -1, 'False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.')
-_set_docs(Sum, (('__call__', (5306, 5307, 5308, 5309, 5310, 5311, 5312, 1, 58, 59, 60, 61, 5313, 5314, 5210, 5315, 1, 64, 65, 5316, 5317, 5318, 5319, 5320, 5321, 5322), 8), ('diag', (5323, 5324, 1, 58, 59, 60, 61, 1, 64, 65, 5325, 5326), 8), ('is_stationary', (5327, 5328, 5329, 1, 58, 59, 1, 64, 65, 5330, 5331), 8), ('clone_with_theta', (5332, 5333, 5334, 5335, 1, 58, 59, 5336, 5337, 1, 64, 65, 5338, 5339), 8),), _doc)
+_set_docs(Sum, (('__call__', (5313, 5314, 5315, 5316, 5317, 5318, 5319, 1, 58, 59, 60, 61, 5320, 5321, 5217, 5322, 1, 64, 65, 5323, 5324, 5325, 5326, 5327, 5328, 5329), 8), ('diag', (5330, 5331, 1, 58, 59, 60, 61, 1, 64, 65, 5332, 5333), 8), ('is_stationary', (5334, 5335, 5336, 1, 58, 59, 1, 64, 65, 5337, 5338), 8), ('clone_with_theta', (5339, 5340, 5341, 5342, 1, 58, 59, 5343, 5344, 1, 64, 65, 5345, 5346), 8),), _doc)
 
 
 # ---- Product
@@ -27062,7 +27069,7 @@ _K_M_Product_clone_with_theta = ((b'theta', ''),)
 
 
 class Product(_Estimator):
-    __doc__ = _doc((5365, 1, 2, 3, 5360, 5361, 5362, 5363, 1, 31, 3, 5293, 5294, 5295, 5364, 5297, 5298, 5299, 5300, 5301, 5302, 5303, 5304, 5305), 4)
+    __doc__ = _doc((5372, 1, 2, 3, 5367, 5368, 5369, 5370, 1, 31, 3, 5300, 5301, 5302, 5371, 5304, 5305, 5306, 5307, 5308, 5309, 5310, 5311, 5312), 4)
 
     _NAME = 'Product'
     _PARAMS = ('k1', 'k2')
@@ -27106,7 +27113,7 @@ class Product(_Estimator):
     bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
     hyperparameters = _TextAttribute('hyperparameters', 'json', "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel.")
     requires_vector_input = _Attribute('requires_vector_input', 0, -1, 'False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.')
-_set_docs(Product, (('__call__', (5306, 5307, 5308, 5309, 5310, 5311, 5312, 1, 58, 59, 60, 61, 5313, 5314, 5210, 5315, 1, 64, 65, 5316, 5317, 5318, 5319, 5320, 5321, 5322), 8), ('diag', (5323, 5324, 1, 58, 59, 60, 61, 1, 64, 65, 5325, 5326), 8), ('is_stationary', (5327, 5328, 5329, 1, 58, 59, 1, 64, 65, 5330, 5331), 8), ('clone_with_theta', (5332, 5333, 5334, 5335, 1, 58, 59, 5336, 5337, 1, 64, 65, 5338, 5339), 8),), _doc)
+_set_docs(Product, (('__call__', (5313, 5314, 5315, 5316, 5317, 5318, 5319, 1, 58, 59, 60, 61, 5320, 5321, 5217, 5322, 1, 64, 65, 5323, 5324, 5325, 5326, 5327, 5328, 5329), 8), ('diag', (5330, 5331, 1, 58, 59, 60, 61, 1, 64, 65, 5332, 5333), 8), ('is_stationary', (5334, 5335, 5336, 1, 58, 59, 1, 64, 65, 5337, 5338), 8), ('clone_with_theta', (5339, 5340, 5341, 5342, 1, 58, 59, 5343, 5344, 1, 64, 65, 5345, 5346), 8),), _doc)
 
 
 # ---- PageRank
@@ -27115,7 +27122,7 @@ _M_PageRank_fit = _Method('PageRank', 'fit', 0)
 
 
 class PageRank(_Estimator):
-    __doc__ = _doc((5366, 1, 2, 3, 5367, 5368, 5369, 5370, 4725, 5371, 5372, 5373, 5374, 5375, 5376, 5377, 5378, 5379, 5380, 5381, 5382, 25, 2243, 374, 28, 5383, 5384, 529, 1, 31, 3, 5385, 5386, 5387, 5388, 5389, 534, 5390), 4)
+    __doc__ = _doc((5373, 1, 2, 3, 5374, 5375, 5376, 5377, 4725, 5378, 5379, 5380, 5381, 5382, 5383, 5384, 5385, 5386, 5387, 5388, 5389, 25, 2243, 374, 28, 5390, 5391, 529, 1, 31, 3, 5392, 5393, 5394, 5395, 5396, 534, 5397), 4)
 
     _NAME = 'PageRank'
     _PARAMS = ('alpha', 'personalization', 'max_iter', 'tol', 'nstart', 'weight', 'dangling', 'store_history', 'numeric_mode', 'device')
@@ -27141,7 +27148,7 @@ class PageRank(_Estimator):
     pagerank_ = _Attribute('pagerank_', 1, -1, 'PageRank score of each node.')
     history_ = _Attribute('history_', 2, -1, 'With `store_history=True`, one row per power iteration and one column: the summed absolute change of the scores, which the stopping test compares with `n * tol`. None when `store_history` is False.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of iterations run.')
-_set_docs(PageRank, (('fit', (5391, 5392, 5393, 5394, 1, 58, 59, 1061, 617, 618, 1, 64, 65, 66, 67), 8),), _doc)
+_set_docs(PageRank, (('fit', (5398, 5399, 5400, 5401, 1, 58, 59, 1061, 617, 618, 1, 64, 65, 66, 67), 8),), _doc)
 
 
 # ---- Louvain
@@ -27151,7 +27158,7 @@ _M_Louvain_fit_predict = _Method('Louvain', 'fit_predict', 1)
 
 
 class Louvain(_Estimator):
-    __doc__ = _doc((5395, 1, 2, 3, 5396, 5397, 5398, 5399, 5400, 5401, 5402, 5403, 5404, 5405, 5406, 5380, 5407, 5382, 25, 2243, 374, 28, 5383, 5384, 529, 1, 31, 3, 2113, 5408, 5409, 5410, 5411, 5412, 5387, 5413, 5414, 5415, 5416, 5417), 4)
+    __doc__ = _doc((5402, 1, 2, 3, 5403, 5404, 5405, 5406, 5407, 5408, 5409, 5410, 5411, 5412, 5413, 5387, 5414, 5389, 25, 2243, 374, 28, 5390, 5391, 529, 1, 31, 3, 2113, 5415, 5416, 5417, 5418, 5419, 5394, 5420, 5421, 5422, 5423, 5424), 4)
 
     _NAME = 'Louvain'
     _PARAMS = ('resolution', 'threshold', 'max_level', 'seed', 'label_order', 'store_history', 'numeric_mode', 'device')
@@ -27182,7 +27189,7 @@ class Louvain(_Estimator):
     modularity_ = _Attribute('modularity_', 0, -1, 'Modularity of the partition (computed in float32).')
     history_ = _Attribute('history_', 2, -1, "With `store_history=True`, one row per level and two columns: the modularity of that level's graph after its local moving (the value compared with the previous level's plus `threshold`, computed in float32) and the level's index. None when `store_history` is False.")
     n_levels_ = _Attribute('n_levels_', 0, 3, 'Number of levels run.')
-_set_docs(Louvain, (('fit', (5418, 5419, 5420, 5421, 5422, 1, 58, 59, 1061, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_predict', (5423, 5424, 1, 58, 59, 1061, 617, 618, 1, 64, 65, 1024), 8),), _doc)
+_set_docs(Louvain, (('fit', (5425, 5426, 5427, 5428, 5429, 1, 58, 59, 1061, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_predict', (5430, 5431, 1, 58, 59, 1061, 617, 618, 1, 64, 65, 1024), 8),), _doc)
 
 
 # ---- Leiden
@@ -27192,7 +27199,7 @@ _M_Leiden_fit_predict = _Method('Leiden', 'fit_predict', 1)
 
 
 class Leiden(_Estimator):
-    __doc__ = _doc((5425, 1, 2, 3, 5426, 5427, 5428, 5429, 5430, 5431, 5432, 5433, 5434, 5435, 5436, 1088, 5437, 102, 103, 104, 105, 106, 5404, 5438, 5439, 5440, 5441, 5442, 5443, 5444, 5445, 5305, 5446, 5447, 5380, 5448, 5382, 25, 2243, 374, 28, 5383, 5384, 529, 1, 31, 3, 2113, 5408, 5409, 5410, 5449, 5450, 5387, 5451, 5452, 5453, 2462, 5390), 4)
+    __doc__ = _doc((5432, 1, 2, 3, 5433, 5434, 5435, 5436, 5437, 5438, 5439, 5440, 5441, 5442, 5443, 1088, 5444, 102, 103, 104, 105, 106, 5411, 5445, 5446, 5447, 5448, 5449, 5450, 5451, 5452, 5312, 5453, 5454, 5387, 5455, 5389, 25, 2243, 374, 28, 5390, 5391, 529, 1, 31, 3, 2113, 5415, 5416, 5417, 5456, 5457, 5394, 5458, 5459, 5460, 2462, 5397), 4)
 
     _NAME = 'Leiden'
     _PARAMS = ('resolution', 'objective_function', 'n_iterations', 'random_state', 'label_order', 'directed', 'use_weights', 'store_history', 'numeric_mode', 'device')
@@ -27223,7 +27230,7 @@ class Leiden(_Estimator):
     quality_ = _Attribute('quality_', 0, -1, 'Value of the objective function for the partition (computed in float32).')
     history_ = _Attribute('history_', 2, -1, "With `store_history=True`, one row per iteration and two columns: the quality of the partition the iteration reached (the value compared with the best so far; an iteration that does not raise it ends the run and is not kept in `labels_`) and the iteration's number. None when `store_history` is False.")
     n_iterations_ = _Attribute('n_iterations_', 0, 3, 'Number of iterations run.')
-_set_docs(Leiden, (('fit', (5454, 5455, 5456, 5457, 5458, 1, 58, 59, 1061, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_predict', (5423, 5424, 1, 58, 59, 1061, 617, 618, 1, 64, 65, 1024), 8),), _doc)
+_set_docs(Leiden, (('fit', (5461, 5462, 5463, 5464, 5465, 1, 58, 59, 1061, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_predict', (5430, 5431, 1, 58, 59, 1061, 617, 618, 1, 64, 65, 1024), 8),), _doc)
 
 
 # ---- PAGA
@@ -27232,7 +27239,7 @@ _M_PAGA_fit = _Method('PAGA', 'fit', 0)
 
 
 class PAGA(_Estimator):
-    __doc__ = _doc((5459, 1, 2, 3, 5460, 5461, 25, 2243, 374, 28, 5383, 5384, 529, 1, 31, 3, 5462, 5463, 5464, 5465, 5466, 5467, 5468, 5469, 5470, 5471), 4)
+    __doc__ = _doc((5466, 1, 2, 3, 5467, 5468, 25, 2243, 374, 28, 5390, 5391, 529, 1, 31, 3, 5469, 5470, 5471, 5472, 5473, 5474, 5475, 5476, 5477, 5478), 4)
 
     _NAME = 'PAGA'
     _PARAMS = ('model', 'numeric_mode', 'device')
@@ -27258,7 +27265,7 @@ class PAGA(_Estimator):
     connectivities_tree_ = _Attribute('connectivities_tree_', -1, -1, 'The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (data, indices, indptr).')
     group_sizes_ = _Attribute('group_sizes_', 1, -1, 'Number of nodes in each group.')
     n_groups_ = _Attribute('n_groups_', 0, -1, 'Number of groups: the largest label plus one.')
-_set_docs(PAGA, (('fit', (5472, 5473, 5474, 5475, 5476, 5477, 5478, 1, 58, 59, 1061, 617, 618, 1, 64, 65, 66, 67), 8),), _doc)
+_set_docs(PAGA, (('fit', (5479, 5480, 5481, 5482, 5483, 5484, 5485, 1, 58, 59, 1061, 617, 618, 1, 64, 65, 66, 67), 8),), _doc)
 
 
 # ---- PhenoGraph
@@ -27268,7 +27275,7 @@ _M_PhenoGraph_fit_predict = _Method('PhenoGraph', 'fit_predict', 1)
 
 
 class PhenoGraph(_Estimator):
-    __doc__ = _doc((5479, 1, 2, 3, 5480, 5481, 5482, 5483, 5484, 5485, 5486, 5487, 5488, 5489, 5490, 5491, 5492, 5493, 5494, 5495, 5496, 5497, 5498, 5499, 5500, 5501, 5502, 5503, 5504, 5505, 5506, 5507, 843, 5508, 5509, 5510, 5511, 5512, 5513, 5514, 5515, 5516, 5517, 5518, 5519, 5520, 5433, 5434, 5521, 5522, 5435, 5523, 5446, 5524, 5525, 5526, 137, 138, 139, 140, 141, 142, 25, 2243, 374, 28, 5383, 5384, 529, 1, 31, 3, 2113, 5527, 5528, 5409, 5529, 5530, 5531, 2462, 5532, 5533, 5534, 5535, 5536), 4)
+    __doc__ = _doc((5486, 1, 2, 3, 5487, 5488, 5489, 5490, 5491, 5492, 5493, 5494, 5495, 5496, 5497, 5498, 5499, 5500, 5501, 5502, 5503, 5504, 5505, 5506, 5507, 5508, 5509, 5510, 5511, 5512, 5513, 5514, 843, 5515, 5516, 5517, 5518, 5519, 5520, 5521, 5522, 5523, 5524, 5525, 5526, 5527, 5440, 5441, 5528, 5529, 5442, 5530, 5453, 5531, 5532, 5533, 137, 138, 139, 140, 141, 142, 25, 2243, 374, 28, 5390, 5391, 529, 1, 31, 3, 2113, 5534, 5535, 5416, 5536, 5537, 5538, 2462, 5539, 5540, 5541, 5542, 5543), 4)
 
     _NAME = 'PhenoGraph'
     _PARAMS = ('clustering_algo', 'k', 'directed', 'prune', 'min_cluster_size', 'jaccard', 'primary_metric', 'n_jobs', 'q_tol', 'louvain_time_limit', 'nn_method', 'partition_type', 'resolution_parameter', 'n_iterations', 'use_weights', 'seed', 'numeric_mode', 'device')
@@ -27299,7 +27306,7 @@ class PhenoGraph(_Estimator):
     Q_ = _Attribute('Q_', 0, -1, 'Modularity (Louvain) or quality (Leiden) of the partition before the cut, computed in float32.')
     n_iterations_ = _Attribute('n_iterations_', 0, 3, 'Louvain levels or Leiden iterations run.')
     graph_ = _Attribute('graph_', -1, -1, 'The weighted graph that was clustered, as a CSR graph (data, indices, indptr), columns sorted within each row: symmetric, or with directed=True the directed graph, row i holding the edges from sample i to its neighbors.')
-_set_docs(PhenoGraph, (('fit', (5537, 5538, 5539, 5540, 5541, 5542, 5543, 5544, 5545, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_predict', (5546, 5547, 5548, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1024), 8),), _doc)
+_set_docs(PhenoGraph, (('fit', (5544, 5545, 5546, 5547, 5548, 5549, 5550, 5551, 5552, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_predict', (5553, 5554, 5555, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1024), 8),), _doc)
 
 
 # ---- HDBSCAN
@@ -27318,7 +27325,7 @@ _K_M_HDBSCAN_all_points_membership_vectors = ((b'batch_size', ''), (b'device', '
 
 
 class HDBSCAN(_Estimator):
-    __doc__ = _doc((5549, 1, 2, 3, 5550, 5551, 5552, 5553, 5554, 5555, 5556, 5557, 5558, 5559, 5560, 5561, 5562, 5563, 5564, 5565, 5566, 5567, 5568, 5569, 5570, 5571, 5572, 5573, 2037, 5574, 5575, 5576, 5577, 5578, 5579, 960, 5580, 2091, 5581, 5582, 5583, 5584, 5585, 5586, 5587, 2034, 2100, 5588, 1144, 5589, 5590, 5591, 5592, 5593, 5594, 5595, 5596, 5597, 5598, 5599, 5600, 2110, 5601, 5602, 5603, 5604, 5605, 25, 1876, 1005, 28, 5606, 5607, 1006, 1007, 1008, 1, 31, 3, 2113, 5608, 5609, 5610, 5611, 5612, 5613, 5614, 5615, 5616, 5617, 5618, 5619, 5620, 5621, 5622, 5623, 5624, 5625, 5626, 5627, 5628, 5629, 5630, 5631, 5632, 5633, 32, 1494, 5634, 5635, 5636, 5637, 5638, 5639, 5640, 5641, 5642, 5643, 5644, 5645, 5646, 5647, 5648, 5649), 4)
+    __doc__ = _doc((5556, 1, 2, 3, 5557, 5558, 5559, 5560, 5561, 5562, 5563, 5564, 5565, 5566, 5567, 5568, 5569, 5570, 5571, 5572, 5573, 5574, 5575, 5576, 5577, 5578, 5579, 5580, 2037, 5581, 5582, 5583, 5584, 5585, 5586, 960, 5587, 2091, 5588, 5589, 5590, 5591, 5592, 5593, 5594, 2034, 2100, 5595, 1144, 5596, 5597, 5598, 5599, 5600, 5601, 5602, 5603, 5604, 5605, 5606, 5607, 2110, 5608, 5609, 5610, 5611, 5612, 25, 1876, 1005, 28, 5613, 5614, 1006, 1007, 1008, 1, 31, 3, 2113, 5615, 5616, 5617, 5618, 5619, 5620, 5621, 5622, 5623, 5624, 5625, 5626, 5627, 5628, 5629, 5630, 5631, 5632, 5633, 5634, 5635, 5636, 5637, 5638, 5639, 5640, 32, 1494, 5641, 5642, 5643, 5644, 5645, 5646, 5647, 5648, 5649, 5650, 5651, 5652, 5653, 5654, 5655, 5656), 4)
 
     _NAME = 'HDBSCAN'
     _PARAMS = ('min_cluster_size', 'min_samples', 'cluster_selection_epsilon', 'max_cluster_size', 'metric', 'metric_params', 'alpha', 'algorithm', 'leaf_size', 'n_jobs', 'cluster_selection_method', 'allow_single_cluster', 'store_centers', 'copy', 'prediction_data', 'gen_min_span_tree', 'numeric_mode', 'device', 'devices')
@@ -27372,7 +27379,7 @@ class HDBSCAN(_Estimator):
     selected_clusters_ = _Attribute('selected_clusters_', 1, -1, 'The selected clusters (prediction_data=True).')
     exemplar_label_offsets_ = _Attribute('exemplar_label_offsets_', 1, -1, "Where each cluster's exemplars start in exemplars_ (prediction_data=True).")
     index_into_children_ = _Attribute('index_into_children_', 1, -1, "Each tree node's index into the condensed tree's children (prediction_data=True).")
-_set_docs(HDBSCAN, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_predict', (5650, 5651, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1024), 8), ('approximate_predict', (5652, 5653, 5654, 5655, 5656, 5657, 1, 58, 59, 5658, 5659, 5660, 1, 64, 65, 5661, 5662, 5663, 5664, 5665, 5666, 5667), 8), ('membership_vector', (5668, 5669, 5670, 5671, 5672, 5673, 1, 58, 59, 5658, 5674, 5675, 5676, 5659, 5660, 1, 64, 65, 1139), 8), ('all_points_membership_vectors', (5677, 5678, 5679, 5680, 1, 58, 59, 5674, 5681, 5682, 5659, 5660, 1, 64, 65, 5683), 8),), _doc)
+_set_docs(HDBSCAN, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_predict', (5657, 5658, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1024), 8), ('approximate_predict', (5659, 5660, 5661, 5662, 5663, 5664, 1, 58, 59, 5665, 5666, 5667, 1, 64, 65, 5668, 5669, 5670, 5671, 5672, 5673, 5674), 8), ('membership_vector', (5675, 5676, 5677, 5678, 5679, 5680, 1, 58, 59, 5665, 5681, 5682, 5683, 5666, 5667, 1, 64, 65, 1139), 8), ('all_points_membership_vectors', (5684, 5685, 5686, 5687, 1, 58, 59, 5681, 5688, 5689, 5666, 5667, 1, 64, 65, 5690), 8),), _doc)
 
 
 
@@ -27458,7 +27465,7 @@ _M_AgglomerativeClustering_predict = _Method('AgglomerativeClustering', 'predict
 
 
 class AgglomerativeClustering(_Estimator):
-    __doc__ = _doc((5684, 1, 2, 3, 5685, 5686, 2021, 5687, 5688, 5689, 5690, 5691, 5692, 5693, 5694, 5695, 5696, 5697, 5698, 5699, 5700, 5701, 5702, 5703, 5704, 5705, 5706, 5707, 5708, 5709, 2110, 5710, 5711, 1006, 1007, 1008, 1, 31, 3, 2113, 5712, 5713, 5714, 5715, 5716, 5717, 5718, 5719, 2050, 5720, 5721, 5722, 5723, 5724, 5725, 5726, 5727, 5626, 5627, 5630, 5728, 5729, 5730, 5731, 5732, 32, 1896), 4)
+    __doc__ = _doc((5691, 1, 2, 3, 5692, 5693, 2021, 5694, 5695, 5696, 5697, 5698, 5699, 5700, 5701, 5702, 5703, 5704, 5705, 5706, 5707, 5708, 5709, 5710, 5711, 5712, 5713, 5714, 5715, 5716, 2110, 5717, 5718, 1006, 1007, 1008, 1, 31, 3, 2113, 5719, 5720, 5721, 5722, 5723, 5724, 5725, 5726, 2050, 5727, 5728, 5729, 5730, 5731, 5732, 5733, 5734, 5633, 5634, 5637, 5735, 5736, 5737, 5738, 5739, 32, 1896), 4)
 
     _NAME = 'AgglomerativeClustering'
     _PARAMS = ('n_clusters', 'metric', 'memory', 'connectivity', 'compute_full_tree', 'linkage', 'distance_threshold', 'compute_distances', 'prediction_data', 'devices')
@@ -27498,7 +27505,7 @@ class AgglomerativeClustering(_Estimator):
     n_connected_components_ = _Attribute('n_connected_components_', 0, 3, 'Connected components of the connectivity graph.')
     n_leaves_ = _Attribute('n_leaves_', 0, -1, 'Number of leaves of the merge tree (the training rows).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
-_set_docs(AgglomerativeClustering, (('fit', (5733, 5734, 5735, 5736, 5737, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5738, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('predict', (5739, 5740, 5741, 5742, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8),), _doc)
+_set_docs(AgglomerativeClustering, (('fit', (5740, 5741, 5742, 5743, 5744, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5745, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('predict', (5746, 5747, 5748, 5749, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8),), _doc)
 
 
 # ---- IsolationForest
@@ -27511,7 +27518,7 @@ _M_IsolationForest_fit_predict = _Method('IsolationForest', 'fit_predict', 1)
 
 
 class IsolationForest(_Estimator):
-    __doc__ = _doc((5743, 1, 2, 3, 1835, 5744, 5745, 5746, 5747, 3076, 5748, 2224, 5749, 3092, 5750, 5751, 5752, 5753, 135, 5754, 20, 21, 22, 23, 24, 985, 3099, 3100, 3101, 5755, 5756, 5757, 5758, 1144, 3096, 3097, 1244, 1149, 3520, 5759, 25, 1876, 1005, 28, 5760, 1045, 1006, 1007, 1008, 1, 31, 3, 2257, 5761, 5762, 5763, 3149, 5764, 5765, 5766, 2255, 5767, 5768, 3139, 3140, 5769, 5770, 5771, 5772, 5773, 5774, 5775, 5776, 5777, 5778, 5779, 5780, 5781, 32, 1896, 1115, 3154), 4)
+    __doc__ = _doc((5750, 1, 2, 3, 1835, 5751, 5752, 5753, 5754, 3076, 5755, 2224, 5756, 3092, 5757, 5758, 5759, 5760, 135, 5761, 20, 21, 22, 23, 24, 985, 3099, 3100, 3101, 5762, 5763, 5764, 5765, 1144, 3096, 3097, 1244, 1149, 3520, 5766, 25, 1876, 1005, 28, 5767, 1045, 1006, 1007, 1008, 1, 31, 3, 2257, 5768, 5769, 5770, 3149, 5771, 5772, 5773, 2255, 5774, 5775, 3139, 3140, 5776, 5777, 5778, 5779, 5780, 5781, 5782, 5783, 5784, 5785, 5786, 5787, 5788, 32, 1896, 1115, 3154), 4)
 
     _NAME = 'IsolationForest'
     _PARAMS = ('n_estimators', 'max_samples', 'max_depth', 'max_features', 'bootstrap', 'contamination', 'random_state', 'warm_start', 'n_jobs', 'verbose', 'output_type', 'numeric_mode', 'device', 'devices')
@@ -27558,7 +27565,7 @@ class IsolationForest(_Estimator):
     max_samples_ = _Attribute('max_samples_', 0, 3, "The resolved per-tree subsample size (an int, as origin/main's max_samples_).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
-_set_docs(IsolationForest, (('fit', (5782, 5783, 5784, 5785, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('score_samples', (5786, 5787, 1969, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('decision_function', (5788, 5789, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict', (5790, 5791, 1497, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('fit_predict', (5792, 5793, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8),), _doc)
+_set_docs(IsolationForest, (('fit', (5789, 5790, 5791, 5792, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('score_samples', (5793, 5794, 1969, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('decision_function', (5795, 5796, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict', (5797, 5798, 1497, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('fit_predict', (5799, 5800, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8),), _doc)
 
 
 # ---- Nystroem
@@ -27572,7 +27579,7 @@ _K_M_Nystroem_get_feature_names_out = ((b'input_features', ''),)
 
 
 class Nystroem(_Estimator):
-    __doc__ = _doc((5794, 1, 2, 3, 5795, 5796, 5797, 3734, 5798, 5799, 5800, 5801, 5802, 5803, 5804, 5805, 5806, 5807, 5808, 5809, 5810, 135, 5811, 5812, 5813, 1348, 1349, 1350, 1351, 142, 1144, 5814, 25, 5815, 374, 28, 5816, 5817, 181, 1006, 1007, 1008, 1, 31, 3, 5818, 5819, 5820, 5821, 5822, 5823, 5824, 5825, 5826, 5827, 5828, 5829, 32, 5153), 4)
+    __doc__ = _doc((5801, 1, 2, 3, 5802, 5803, 5804, 3734, 5805, 5806, 5807, 5808, 5809, 5810, 5811, 5812, 5813, 5814, 5815, 5816, 5817, 135, 5818, 5819, 5820, 1348, 1349, 1350, 1351, 142, 1144, 5821, 25, 5822, 374, 28, 5823, 5824, 181, 1006, 1007, 1008, 1, 31, 3, 5825, 5826, 5827, 5828, 5829, 5830, 5831, 5832, 5833, 5834, 5835, 5836, 32, 5160), 4)
 
     _NAME = 'Nystroem'
     _PARAMS = ('kernel', 'gamma', 'coef0', 'degree', 'kernel_params', 'n_components', 'random_state', 'n_jobs', 'numeric_mode', 'device', 'devices')
@@ -27610,7 +27617,7 @@ class Nystroem(_Estimator):
     eigenvectors_ = _Attribute('eigenvectors_', 2, -1, 'Eigenvectors of the basis kernel matrix.')
     sweeps_ = _Attribute('sweeps_', 0, 3, 'Number of Jacobi sweeps the eigensolver ran.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during fit.')
-_set_docs(Nystroem, (('fit', (5830, 5831, 5832, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (5833, 5834, 5835, 5836, 1, 58, 59, 60, 61, 1, 64, 65, 1775), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1775), 8), ('get_feature_names_out', (5838, 5839, 1497, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(Nystroem, (('fit', (5837, 5838, 5839, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (5840, 5841, 5842, 5843, 1, 58, 59, 60, 61, 1, 64, 65, 1775), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1775), 8), ('get_feature_names_out', (5845, 5846, 1497, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- RBFSampler
@@ -27624,7 +27631,7 @@ _K_M_RBFSampler_get_feature_names_out = ((b'input_features', ''),)
 
 
 class RBFSampler(_Estimator):
-    __doc__ = _doc((5840, 1, 2, 3, 5841, 5842, 5843, 5809, 5844, 135, 5845, 5846, 5847, 1348, 1349, 1350, 1351, 142, 25, 5815, 374, 28, 5816, 5817, 181, 1006, 1007, 1008, 2047, 5848, 5849, 1, 31, 3, 5850, 5851, 5852, 5853, 5854, 5855, 5856, 5857, 32, 5153), 4)
+    __doc__ = _doc((5847, 1, 2, 3, 5848, 5849, 5850, 5816, 5851, 135, 5852, 5853, 5854, 1348, 1349, 1350, 1351, 142, 25, 5822, 374, 28, 5823, 5824, 181, 1006, 1007, 1008, 2047, 5855, 5856, 1, 31, 3, 5857, 5858, 5859, 5860, 5861, 5862, 5863, 5864, 32, 5160), 4)
 
     _NAME = 'RBFSampler'
     _PARAMS = ('gamma', 'n_components', 'random_state', 'numeric_mode', 'device', 'devices', 'rows_per_shard')
@@ -27660,7 +27667,7 @@ class RBFSampler(_Estimator):
     sigma_ = _Attribute('sigma_', 0, -1, 'sqrt(2 * gamma), the standard deviation of the weights.')
     scale_ = _Attribute('scale_', 0, -1, 'sqrt(2 / n_components), the output scale.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during fit.')
-_set_docs(RBFSampler, (('fit', (5858, 5859, 5860, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (5861, 5862, 5863, 5864, 1, 58, 59, 60, 61, 1, 64, 65, 1775), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1775), 8), ('get_feature_names_out', (5865, 5839, 1497, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(RBFSampler, (('fit', (5865, 5866, 5867, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (5868, 5869, 5870, 5871, 1, 58, 59, 60, 61, 1, 64, 65, 1775), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1775), 8), ('get_feature_names_out', (5872, 5846, 1497, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- KernelRidge
@@ -27671,7 +27678,7 @@ _M_KernelRidge_score = _Method('KernelRidge', 'score', 0)
 
 
 class KernelRidge(_Estimator):
-    __doc__ = _doc((5866, 1, 2, 3, 960, 5867, 5868, 5869, 5870, 5871, 3734, 5872, 5873, 5874, 5875, 5876, 5877, 5805, 5878, 5879, 5880, 25, 5815, 374, 28, 5816, 5817, 181, 1006, 1007, 1008, 1, 31, 3, 5881, 5882, 5883, 5884, 1050, 5885, 32, 5153, 5886, 5887), 4)
+    __doc__ = _doc((5873, 1, 2, 3, 960, 5874, 5875, 5876, 5877, 5878, 3734, 5879, 5880, 5881, 5882, 5883, 5884, 5812, 5885, 5886, 5887, 25, 5822, 374, 28, 5823, 5824, 181, 1006, 1007, 1008, 1, 31, 3, 5888, 5889, 5890, 5891, 1050, 5892, 32, 5160, 5893, 5894), 4)
 
     _NAME = 'KernelRidge'
     _PARAMS = ('alpha', 'kernel', 'gamma', 'degree', 'coef0', 'kernel_params', 'numeric_mode', 'device', 'devices')
@@ -27719,7 +27726,7 @@ _M_SVC_score = _Method('SVC', 'score', 0)
 
 
 class SVC(_Estimator):
-    __doc__ = _doc((5888, 1, 2, 3, 593, 5889, 5795, 5890, 5891, 5892, 5893, 5874, 5894, 5895, 5896, 5897, 5898, 5899, 5900, 5901, 5902, 5903, 5904, 5905, 2658, 5906, 5907, 5908, 5909, 5910, 5911, 5912, 5913, 1148, 1149, 5914, 5915, 5916, 5917, 5918, 5919, 5920, 135, 5921, 5922, 1347, 1348, 1349, 1350, 1351, 142, 5923, 5924, 3520, 5925, 25, 5132, 5133, 1006, 1007, 1008, 1, 31, 3, 2154, 5926, 5927, 5928, 5929, 5930, 5931, 5932, 5933, 5934, 5935, 5936, 5937, 5938, 5939, 5251, 5940, 5941, 5942, 5943, 5944, 5945, 5946, 5947, 5948, 5949, 5950, 5951, 5952, 5953, 32, 5153), 4)
+    __doc__ = _doc((5895, 1, 2, 3, 593, 5896, 5802, 5897, 5898, 5899, 5900, 5881, 5901, 5902, 5903, 5904, 5905, 5906, 5907, 5908, 5909, 5910, 5911, 5912, 2658, 5913, 5914, 5915, 5916, 5917, 5918, 5919, 5920, 1148, 1149, 5921, 5922, 5923, 5924, 5925, 5926, 5927, 135, 5928, 5929, 1347, 1348, 1349, 1350, 1351, 142, 5930, 5931, 3520, 5932, 25, 5139, 5140, 1006, 1007, 1008, 1, 31, 3, 2154, 5933, 5934, 5935, 5936, 5937, 5938, 5939, 5940, 5941, 5942, 5943, 5944, 5945, 5946, 5258, 5947, 5948, 5949, 5950, 5951, 5952, 5953, 5954, 5955, 5956, 5957, 5958, 5959, 5960, 32, 5160), 4)
 
     _NAME = 'SVC'
     _PARAMS = ('C', 'kernel', 'degree', 'gamma', 'coef0', 'shrinking', 'probability', 'tol', 'cache_size', 'class_weight', 'verbose', 'max_iter', 'decision_function_shape', 'break_ties', 'random_state', 'nochange_steps', 'output_type', 'numeric_mode', 'devices')
@@ -27773,7 +27780,7 @@ class SVC(_Estimator):
     shape_fit_ = _Attribute('shape_fit_', 1, -1, 'The shape (n_samples, n_features) of the training X.')
     class_weight_ = _Attribute('class_weight_', 1, -1, 'The weight of each class (in the order of classes_) multiplying C; 1.0 each when class_weight is None.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during fit.')
-_set_docs(SVC, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('decision_function', (5954, 5955, 5956, 5957, 5958, 5959, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (5960, 5961, 5962, 1969, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (5963, 5964, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(SVC, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('decision_function', (5961, 5962, 5963, 5964, 5965, 5966, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (5967, 5968, 5969, 1969, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (5970, 5971, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- SVR
@@ -27784,7 +27791,7 @@ _M_SVR_score = _Method('SVR', 'score', 0)
 
 
 class SVR(_Estimator):
-    __doc__ = _doc((5965, 1, 2, 3, 5795, 5890, 5891, 5892, 5893, 5874, 5894, 5895, 5896, 5897, 5898, 5899, 2658, 5906, 5907, 593, 5966, 5967, 5968, 5900, 5901, 5902, 5903, 5908, 5909, 5910, 5911, 1148, 1149, 5914, 5915, 5923, 5924, 3520, 5925, 25, 5132, 5133, 1006, 1007, 1008, 1, 31, 3, 5927, 5928, 5929, 5930, 5931, 5932, 5969, 5934, 5970, 5936, 5937, 5971, 5972, 534, 5973, 5945, 5946, 5947, 5974, 5975, 5950, 5951, 32, 5153), 4)
+    __doc__ = _doc((5972, 1, 2, 3, 5802, 5897, 5898, 5899, 5900, 5881, 5901, 5902, 5903, 5904, 5905, 5906, 2658, 5913, 5914, 593, 5973, 5974, 5975, 5907, 5908, 5909, 5910, 5915, 5916, 5917, 5918, 1148, 1149, 5921, 5922, 5930, 5931, 3520, 5932, 25, 5139, 5140, 1006, 1007, 1008, 1, 31, 3, 5934, 5935, 5936, 5937, 5938, 5939, 5976, 5941, 5977, 5943, 5944, 5978, 5979, 534, 5980, 5952, 5953, 5954, 5981, 5982, 5957, 5958, 32, 5160), 4)
 
     _NAME = 'SVR'
     _PARAMS = ('kernel', 'degree', 'gamma', 'coef0', 'tol', 'C', 'epsilon', 'shrinking', 'cache_size', 'verbose', 'max_iter', 'nochange_steps', 'output_type', 'numeric_mode', 'devices')
@@ -27842,7 +27849,7 @@ _K_M_KMeans_get_feature_names_out = ((b'input_features', ''),)
 
 
 class KMeans(_Estimator):
-    __doc__ = _doc((5976, 1, 2, 3, 5977, 5978, 5979, 5980, 5981, 5982, 5983, 5984, 5985, 5986, 5987, 5988, 5989, 597, 5990, 5991, 1244, 5814, 135, 5992, 5993, 5994, 5995, 2485, 2486, 2487, 2488, 5996, 5814, 5997, 5998, 5999, 6000, 6001, 2021, 6002, 6003, 6004, 6005, 6006, 6007, 6008, 5380, 6009, 6010, 25, 1876, 1005, 28, 1942, 1044, 1045, 1006, 1007, 1008, 1, 31, 3, 6011, 6012, 2113, 6013, 6014, 6015, 534, 5390, 5387, 6016, 6017, 6018, 6019, 6020, 6021, 6022, 1115, 6023, 6024, 6025, 6026, 6027, 6028, 32, 1494), 4)
+    __doc__ = _doc((5983, 1, 2, 3, 5984, 5985, 5986, 5987, 5988, 5989, 5990, 5991, 5992, 5993, 5994, 5995, 5996, 597, 5997, 5998, 1244, 5821, 135, 5999, 6000, 6001, 6002, 2485, 2486, 2487, 2488, 6003, 5821, 6004, 6005, 6006, 6007, 6008, 2021, 6009, 6010, 6011, 6012, 6013, 6014, 6015, 5387, 6016, 6017, 25, 1876, 1005, 28, 1942, 1044, 1045, 1006, 1007, 1008, 1, 31, 3, 6018, 6019, 2113, 6020, 6021, 6022, 534, 5397, 5394, 6023, 6024, 6025, 6026, 6027, 6028, 6029, 1115, 6030, 6031, 6032, 6033, 6034, 6035, 32, 1494), 4)
 
     _NAME = 'KMeans'
     _PARAMS = ('n_clusters', 'init', 'n_init', 'max_iter', 'tol', 'verbose', 'random_state', 'copy_x', 'algorithm', 'metric', 'oversampling_factor', 'store_history', 'numeric_mode', 'device', 'devices')
@@ -27893,7 +27900,7 @@ class KMeans(_Estimator):
     sum_scale_ = _Attribute('sum_scale_', 0, -1, 'The fixed-point accumulator scale of the sums chosen for your data.')
     weight_scale_ = _Attribute('weight_scale_', 0, -1, 'The fixed-point accumulator scale of the weights chosen for your data.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(KMeans, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (6029, 6030, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('fit_predict', (5738, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1024), 8), ('transform', (6031, 6032, 6033, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('fit_transform', (6034, 6035, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1159), 8), ('score', (6036, 6037, 6038, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1027), 8), ('get_feature_names_out', (6039, 6040, 2061, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(KMeans, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (6036, 6037, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('fit_predict', (5745, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1024), 8), ('transform', (6038, 6039, 6040, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('fit_transform', (6041, 6042, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1159), 8), ('score', (6043, 6044, 6045, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1027), 8), ('get_feature_names_out', (6046, 6047, 2061, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- LinearRegression
@@ -27904,7 +27911,7 @@ _M_LinearRegression_score = _Method('LinearRegression', 'score', 0)
 
 
 class LinearRegression(_Estimator):
-    __doc__ = _doc((6041, 1, 2, 3, 307, 6042, 978, 6043, 5372, 6044, 6045, 1144, 6046, 989, 6047, 6048, 6049, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1006, 1007, 1008, 1, 31, 3, 760, 6052, 746, 6053, 6054, 32, 1014, 1015, 6055), 4)
+    __doc__ = _doc((6048, 1, 2, 3, 307, 6049, 978, 6050, 5379, 6051, 6052, 1144, 6053, 989, 6054, 6055, 6056, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1006, 1007, 1008, 1, 31, 3, 760, 6059, 746, 6060, 6061, 32, 1014, 1015, 6062), 4)
 
     _NAME = 'LinearRegression'
     _PARAMS = ('fit_intercept', 'copy_X', 'tol', 'n_jobs', 'positive', 'numeric_mode', 'device', 'devices')
@@ -27949,7 +27956,7 @@ _M_Ridge_score = _Method('Ridge', 'score', 0)
 
 
 class Ridge(_Estimator):
-    __doc__ = _doc((6056, 1, 2, 3, 960, 6057, 307, 6042, 978, 6043, 6058, 6059, 6060, 6061, 6062, 597, 6063, 6064, 6065, 6066, 6067, 6068, 6069, 6070, 6071, 6072, 6073, 6074, 6075, 989, 6076, 6077, 135, 6078, 6079, 6080, 4291, 4292, 4293, 4294, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1006, 1007, 1008, 1, 31, 3, 760, 6081, 6082, 746, 6053, 6054, 6083, 6084, 6085, 6086, 6087, 6088, 2461, 32, 1014, 1015, 6055), 4)
+    __doc__ = _doc((6063, 1, 2, 3, 960, 6064, 307, 6049, 978, 6050, 6065, 6066, 6067, 6068, 6069, 597, 6070, 6071, 6072, 6073, 6074, 6075, 6076, 6077, 6078, 6079, 6080, 6081, 6082, 989, 6083, 6084, 135, 6085, 6086, 6087, 4291, 4292, 4293, 4294, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1006, 1007, 1008, 1, 31, 3, 760, 6088, 6089, 746, 6060, 6061, 6090, 6091, 6092, 6093, 6094, 6095, 2461, 32, 1014, 1015, 6062), 4)
 
     _NAME = 'Ridge'
     _PARAMS = ('alpha', 'fit_intercept', 'copy_X', 'max_iter', 'tol', 'solver', 'positive', 'random_state', 'numeric_mode', 'device', 'devices')
@@ -27997,7 +28004,7 @@ _M_LinearSVC_score = _Method('LinearSVC', 'score', 0)
 
 
 class LinearSVC(_Estimator):
-    __doc__ = _doc((6089, 1, 2, 3, 6090, 6091, 6092, 6093, 6094, 6095, 6096, 6097, 597, 6098, 593, 594, 6099, 6100, 6101, 6102, 307, 6103, 6104, 6105, 6106, 6107, 4781, 6108, 6109, 6110, 5814, 135, 6111, 6112, 138, 139, 140, 141, 142, 599, 6113, 6114, 6115, 6116, 6117, 6118, 6119, 6120, 6121, 5380, 6122, 5382, 25, 6050, 6051, 3373, 1, 31, 3, 760, 6123, 746, 6124, 6125, 6126, 5387, 6127, 6128, 6129, 6130, 6131, 6132, 6133, 6134, 6135, 6136, 6137, 1109, 6138, 32, 1014, 1015, 6055), 4)
+    __doc__ = _doc((6096, 1, 2, 3, 6097, 6098, 6099, 6100, 6101, 6102, 6103, 6104, 597, 6105, 593, 594, 6106, 6107, 6108, 6109, 307, 6110, 6111, 6112, 6113, 6114, 4787, 6115, 6116, 6117, 5821, 135, 6118, 6119, 138, 139, 140, 141, 142, 599, 6120, 6121, 6122, 6123, 6124, 6125, 6126, 6127, 6128, 5387, 6129, 5389, 25, 6057, 6058, 3373, 1, 31, 3, 760, 6130, 746, 6131, 6132, 6133, 5394, 6134, 6135, 6136, 6137, 6138, 6139, 6140, 6141, 6142, 6143, 6144, 1109, 6145, 32, 1014, 1015, 6062), 4)
 
     _NAME = 'LinearSVC'
     _PARAMS = ('penalty', 'loss', 'dual', 'tol', 'C', 'multi_class', 'fit_intercept', 'intercept_scaling', 'class_weight', 'verbose', 'random_state', 'max_iter', 'penalized_intercept', 'linesearch_max_iter', 'lbfgs_memory', 'store_history', 'numeric_mode')
@@ -28039,7 +28046,7 @@ class LinearSVC(_Estimator):
     classes_ = _Attribute('classes_', 1, -1, 'The sorted class labels.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
     input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether `fit` had to copy `X` to float32 C order.')
-_set_docs(LinearSVC, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('decision_function', (6139, 6140, 6141, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(LinearSVC, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('decision_function', (6146, 6147, 6148, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- LinearSVR
@@ -28050,7 +28057,7 @@ _M_LinearSVR_score = _Method('LinearSVR', 'score', 0)
 
 
 class LinearSVR(_Estimator):
-    __doc__ = _doc((6142, 1, 2, 3, 6143, 6144, 597, 6098, 593, 594, 6145, 6146, 307, 6103, 6104, 6105, 6106, 6107, 6094, 6095, 6096, 6097, 6110, 5814, 135, 6111, 6112, 138, 139, 140, 141, 142, 599, 600, 6090, 6147, 6148, 6114, 6115, 6116, 6117, 6118, 6119, 6120, 6121, 5380, 6122, 5382, 25, 6050, 6051, 3373, 1, 31, 3, 607, 1009, 609, 6149, 6125, 6150, 5387, 6151, 6152, 6153, 6154, 6155, 3019, 6156, 6157, 6158, 32, 1014, 1015, 6055), 4)
+    __doc__ = _doc((6149, 1, 2, 3, 6150, 6151, 597, 6105, 593, 594, 6152, 6153, 307, 6110, 6111, 6112, 6113, 6114, 6101, 6102, 6103, 6104, 6117, 5821, 135, 6118, 6119, 138, 139, 140, 141, 142, 599, 600, 6097, 6154, 6155, 6121, 6122, 6123, 6124, 6125, 6126, 6127, 6128, 5387, 6129, 5389, 25, 6057, 6058, 3373, 1, 31, 3, 607, 1009, 609, 6156, 6132, 6157, 5394, 6158, 6159, 6160, 6161, 6162, 3019, 6163, 6164, 6165, 32, 1014, 1015, 6062), 4)
 
     _NAME = 'LinearSVR'
     _PARAMS = ('epsilon', 'tol', 'C', 'loss', 'fit_intercept', 'intercept_scaling', 'dual', 'verbose', 'random_state', 'max_iter', 'penalty', 'penalized_intercept', 'linesearch_max_iter', 'lbfgs_memory', 'store_history', 'numeric_mode')
@@ -28098,7 +28105,7 @@ _M_LanguageModelConfig_parameter_registry = _Method('LanguageModelConfig', 'para
 
 
 class LanguageModelConfig(_Estimator):
-    __doc__ = _doc((6159, 1, 2, 3, 6160, 6161, 6162, 6163, 6164, 6165, 6166, 6167, 6168, 6169, 6170, 6171, 6172, 6173, 6174, 6175, 6176, 6177, 6178, 6179, 1, 31, 3, 6180, 6181, 6182, 6183, 6184, 6185, 6186, 6187, 6188, 6189, 6190, 6191, 6192, 6193, 6194, 6195, 6196), 4)
+    __doc__ = _doc((6166, 1, 2, 3, 6167, 6168, 6169, 6170, 6171, 6172, 6173, 6174, 6175, 6176, 6177, 6178, 6179, 6180, 6181, 6182, 6183, 6184, 6185, 6186, 1, 31, 3, 6187, 6188, 6189, 6190, 6191, 6192, 6193, 6194, 6195, 6196, 6197, 6198, 6199, 6200, 6201, 6202, 6203), 4)
 
     _NAME = 'LanguageModelConfig'
     _PARAMS = ('batch', 'length', 'd_model', 'n_heads', 'n_kv', 'head_dim', 'intermediate', 'n_layers', 'vocab_size', 'chunked_lm_head_v2')
@@ -28139,7 +28146,7 @@ class LanguageModelConfig(_Estimator):
     offsets = _Attribute('offsets', 1, -1, 'Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values).')
     parameter_shapes = _Attribute('parameter_shapes', 1, -1, "The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor).")
     _parameter_shape_ends = _Attribute('_parameter_shape_ends', 1, -1, "Where each tensor's dimensions end in parameter_shapes.")
-_set_docs(LanguageModelConfig, (('to_dict', (6197, 6198, 6199, 1, 58, 59, 1, 64, 65, 6200, 6201, 6202, 6203, 6204, 6205, 6206, 6207, 6208, 6209, 6210, 6211, 6212, 6213, 6214, 6215, 6216, 6217, 6218, 6219, 6220, 6221), 8), ('parameter_registry', (6222, 6223, 6224, 1, 58, 59, 1, 64, 65, 6225, 6226, 6227, 6228, 6229, 6230, 6231, 6232, 6233, 6234, 6235, 6236), 8),), _doc)
+_set_docs(LanguageModelConfig, (('to_dict', (6204, 6205, 6206, 1, 58, 59, 1, 64, 65, 6207, 6208, 6209, 6210, 6211, 6212, 6213, 6214, 6215, 6216, 6217, 6218, 6219, 6220, 6221, 6222, 6223, 6224, 6225, 6226, 6227, 6228), 8), ('parameter_registry', (6229, 6230, 6231, 1, 58, 59, 1, 64, 65, 6232, 6233, 6234, 6235, 6236, 6237, 6238, 6239, 6240, 6241, 6242, 6243), 8),), _doc)
 
 
 # ---- LanguageModelTrainer
@@ -28232,7 +28239,7 @@ _C_LanguageModelTrainer_for_inference_from_checkpointS = ((b'path', '', 'path'),
 
 
 class LanguageModelTrainer(_Estimator):
-    __doc__ = _doc((6237, 1, 2, 3, 6238, 6239, 6240, 6241, 6242, 6243, 6244, 6245, 1103, 6246, 1105, 6247, 6248, 6249, 6250, 6251, 6252, 6253, 6254, 6255, 6256, 6257, 28, 6258, 6259, 4892, 6260, 6261, 6262, 6263, 6264, 6265, 6266, 6267, 6268, 6269, 6270, 6271, 6272, 6273, 6274, 6275, 6276, 6277, 6278, 6279, 1, 31, 3, 6280, 6281, 6282, 6186, 6283, 6284, 6285, 6286, 6287, 6288, 6289, 6290, 6291, 6292, 6293, 6294), 4)
+    __doc__ = _doc((6244, 1, 2, 3, 6245, 6246, 6247, 6248, 6249, 6250, 6251, 6252, 1103, 6253, 1105, 6254, 6255, 6256, 6257, 6258, 6259, 6260, 6261, 6262, 6263, 6264, 28, 6265, 6266, 4899, 6267, 6268, 6269, 6270, 6271, 6272, 6273, 6274, 6275, 6276, 6277, 6278, 6279, 6280, 6281, 6282, 6283, 6284, 6285, 6286, 1, 31, 3, 6287, 6288, 6289, 6193, 6290, 6291, 6292, 6293, 6294, 6295, 6296, 6297, 6298, 6299, 6300, 6301), 4)
 
     _NAME = 'LanguageModelTrainer'
     _PARAMS = ('parameters', 'data_schedule', 'lr', 'betas', 'eps', 'weight_decay', 'shape', 'resident', 'step_result', 'device', 'devices', 'logical_shards', 'pool_optimizer', 'schedule')
@@ -28387,7 +28394,7 @@ class LanguageModelTrainer(_Estimator):
     step_ = _Attribute('step_', 0, 3, 'Number of completed training steps.')
     parameters_ = _Attribute('parameters_', 1, -1, 'A copy of the current flat float32 parameters (an open session downloads them).')
     data_schedule = _LiveAttribute('data_schedule', _TextAttribute('data_schedule', 'json', 'A copy of the data_schedule descriptor (a dict), as checkpoints keep it.'))
-_set_docs(LanguageModelTrainer, (('loss_bits', (6295, 6296, 6297, 6298, 1, 58, 59, 6299, 1, 64, 65, 6300, 6301), 8), ('parameters_sha256', (6302, 6303, 1, 58, 59, 1, 64, 65, 6304, 6305), 8), ('train_step', (6306, 6307, 6308, 6309, 6310, 6311, 6312, 6313, 6314, 6315, 1, 58, 59, 6299, 1, 64, 65, 6316, 6317, 6318, 6319, 6320, 1590, 6321, 6322, 6323, 6324, 6325, 6326, 6327, 6328, 6329, 6330), 8), ('train_steps', (6331, 6332, 6333, 6334, 6335, 1, 58, 59, 6299, 1, 64, 65, 6336, 6337, 6338, 6339, 6318, 6340, 1590, 6341, 6322, 6323, 6324, 6342, 6326, 6343, 6328, 6344), 8), ('evaluate', (6345, 6346, 1, 58, 59, 6299, 1, 64, 65, 1027), 8), ('logits', (6347, 6348, 6349, 6350, 1, 58, 59, 6299, 6351, 6352, 1, 64, 65, 6353, 6354), 8), ('next_bytes', (6355, 6356, 6357, 1, 58, 59, 6299, 6351, 6358, 1, 64, 65, 6359, 6360), 8), ('export_gradients', (6361, 6362, 1, 58, 59, 6363, 6364, 1, 64, 65, 6328, 6365, 6366), 8), ('export_state', (6367, 6368, 6369, 6370, 1, 58, 59, 1, 64, 65, 6371, 6372, 6373, 6374, 6375, 6376, 6377, 6378, 6379, 6380, 6381, 6326, 6382), 8), ('state_dict', (6383, 6384, 1, 58, 59, 1, 64, 65, 6371, 6372, 6373, 6385, 6376, 6377, 6378, 6379, 6380, 6381, 6326, 6382), 8), ('close', (6386, 6387, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('attention_stage_report', (6388, 6389, 1, 58, 59, 1, 64, 65, 6390, 6391, 6392), 8), ('run_metadata', (6393, 6394, 6395, 1, 58, 59, 1, 64, 65, 6396, 6397, 6398), 8), ('load_parameters', (6399, 6400, 6401, 6402, 6403, 6404, 6405, 1, 64, 65, 1266, 6406), 8), ('load_state_dict', (6407, 6408, 6409, 6410, 1, 58, 59, 6411, 6412, 6413, 6414, 6415, 6416, 6417, 6418, 6419, 6420, 1, 64, 65, 1266, 6406), 8), ('save', (6421, 6422, 6423, 1, 58, 59, 6424, 6425, 1, 64, 65, 6426, 2269), 8), ('export_checkpoint_binary', (6427, 6428, 6429, 1, 58, 59, 6424, 6425, 1, 64, 65, 6304, 6430), 8), ('train_step_from', (6431, 6432, 6433, 6434, 6435, 1, 58, 59, 6436, 6437, 6438, 6439, 1, 64, 65, 6318, 6440, 6322, 6441), 8), ('set_lr', (6442, 6443, 6444, 1, 58, 59, 6445, 6446, 1, 64, 65, 6447, 6448), 8), ('shard_gradient', (6449, 6450, 6451, 6452, 6453, 1, 58, 59, 6454, 6455, 1, 64, 65, 6318, 6456, 6457, 6458), 8), ('apply_gradient', (6459, 6460, 6461, 6462, 1, 58, 59, 6463, 6464, 1, 64, 65, 6322, 6441), 8), ('fold_reset', (6465, 6466, 6467, 1, 58, 59, 6468, 6469, 1, 64, 65, 6426, 2269), 8), ('shard_gradient_fold', (6470, 6471, 6472, 1, 58, 59, 6454, 6455, 1, 64, 65, 6318, 6456), 8), ('fold_add', (6473, 6474, 6475, 1, 58, 59, 6476, 6477, 1, 64, 65, 6426, 2269), 8), ('fold_export', (6478, 6479, 1, 58, 59, 6480, 6481, 1, 64, 65, 6482, 6483), 8), ('optimizer_ownership', (6484, 6485, 6486, 1, 64, 65, 6487, 6488, 6489, 6490), 8), ('model_ownership', (6491, 6492, 6493, 1, 64, 65, 6487, 6488, 6489, 6490), 8),), _doc)
+_set_docs(LanguageModelTrainer, (('loss_bits', (6302, 6303, 6304, 6305, 1, 58, 59, 6306, 1, 64, 65, 6307, 6308), 8), ('parameters_sha256', (6309, 6310, 1, 58, 59, 1, 64, 65, 6311, 6312), 8), ('train_step', (6313, 6314, 6315, 6316, 6317, 6318, 6319, 6320, 6321, 6322, 1, 58, 59, 6306, 1, 64, 65, 6323, 6324, 6325, 6326, 6327, 1590, 6328, 6329, 6330, 6331, 6332, 6333, 6334, 6335, 6336, 6337), 8), ('train_steps', (6338, 6339, 6340, 6341, 6342, 1, 58, 59, 6306, 1, 64, 65, 6343, 6344, 6345, 6346, 6325, 6347, 1590, 6348, 6329, 6330, 6331, 6349, 6333, 6350, 6335, 6351), 8), ('evaluate', (6352, 6353, 1, 58, 59, 6306, 1, 64, 65, 1027), 8), ('logits', (6354, 6355, 6356, 6357, 1, 58, 59, 6306, 6358, 6359, 1, 64, 65, 6360, 6361), 8), ('next_bytes', (6362, 6363, 6364, 1, 58, 59, 6306, 6358, 6365, 1, 64, 65, 6366, 6367), 8), ('export_gradients', (6368, 6369, 1, 58, 59, 6370, 6371, 1, 64, 65, 6335, 6372, 6373), 8), ('export_state', (6374, 6375, 6376, 6377, 1, 58, 59, 1, 64, 65, 6378, 6379, 6380, 6381, 6382, 6383, 6384, 6385, 6386, 6387, 6388, 6333, 6389), 8), ('state_dict', (6390, 6391, 1, 58, 59, 1, 64, 65, 6378, 6379, 6380, 6392, 6383, 6384, 6385, 6386, 6387, 6388, 6333, 6389), 8), ('close', (6393, 6394, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('attention_stage_report', (6395, 6396, 1, 58, 59, 1, 64, 65, 6397, 6398, 6399), 8), ('run_metadata', (6400, 6401, 6402, 1, 58, 59, 1, 64, 65, 6403, 6404, 6405), 8), ('load_parameters', (6406, 6407, 6408, 6409, 6410, 6411, 6412, 1, 64, 65, 1266, 6413), 8), ('load_state_dict', (6414, 6415, 6416, 6417, 1, 58, 59, 6418, 6419, 6420, 6421, 6422, 6423, 6424, 6425, 6426, 6427, 1, 64, 65, 1266, 6413), 8), ('save', (6428, 6429, 6430, 1, 58, 59, 6431, 6432, 1, 64, 65, 6433, 2269), 8), ('export_checkpoint_binary', (6434, 6435, 6436, 1, 58, 59, 6431, 6432, 1, 64, 65, 6311, 6437), 8), ('train_step_from', (6438, 6439, 6440, 6441, 6442, 1, 58, 59, 6443, 6444, 6445, 6446, 1, 64, 65, 6325, 6447, 6329, 6448), 8), ('set_lr', (6449, 6450, 6451, 1, 58, 59, 6452, 6453, 1, 64, 65, 6454, 6455), 8), ('shard_gradient', (6456, 6457, 6458, 6459, 6460, 1, 58, 59, 6461, 6462, 1, 64, 65, 6325, 6463, 6464, 6465), 8), ('apply_gradient', (6466, 6467, 6468, 6469, 1, 58, 59, 6470, 6471, 1, 64, 65, 6329, 6448), 8), ('fold_reset', (6472, 6473, 6474, 1, 58, 59, 6475, 6476, 1, 64, 65, 6433, 2269), 8), ('shard_gradient_fold', (6477, 6478, 6479, 1, 58, 59, 6461, 6462, 1, 64, 65, 6325, 6463), 8), ('fold_add', (6480, 6481, 6482, 1, 58, 59, 6483, 6484, 1, 64, 65, 6433, 2269), 8), ('fold_export', (6485, 6486, 1, 58, 59, 6487, 6488, 1, 64, 65, 6489, 6490), 8), ('optimizer_ownership', (6491, 6492, 6493, 1, 64, 65, 6494, 6495, 6496, 6497), 8), ('model_ownership', (6498, 6499, 6500, 1, 64, 65, 6494, 6495, 6496, 6497), 8),), _doc)
 
 
 # ---- CausalLM
@@ -28445,7 +28452,7 @@ _C_CausalLM_loadS = ((b'path', '', 'path'), (b'weight_format', '', None), (b'max
 
 
 class CausalLM(_Estimator):
-    __doc__ = _doc((6494, 6495, 1, 2, 3, 6496, 6497, 6498, 6499, 2587, 6500, 6501, 6502, 6503, 6504, 6505, 28, 6506, 6507, 3373, 6508, 6509, 6510, 6511, 6512, 6513, 6260, 6514, 6515, 6516, 6517, 6518, 6519, 6520, 6521, 6522, 1, 31, 3, 6523, 6524, 6525, 6526, 6527, 6528, 6529, 6530, 6531, 6284, 6532, 6533, 6534, 6535, 6536, 6537, 6538, 6539, 6540, 6541, 6542, 6543, 6544, 6545, 6546, 6547, 6548), 4)
+    __doc__ = _doc((6501, 6502, 1, 2, 3, 6503, 6504, 6505, 6506, 2587, 6507, 6508, 6509, 6510, 6511, 6512, 28, 6513, 6514, 3373, 6515, 6516, 6517, 6518, 6519, 6520, 6267, 6521, 6522, 6523, 6524, 6525, 6526, 6527, 6528, 6529, 1, 31, 3, 6530, 6531, 6532, 6533, 6534, 6535, 6536, 6537, 6538, 6291, 6539, 6540, 6541, 6542, 6543, 6544, 6545, 6546, 6547, 6548, 6549, 6550, 6551, 6552, 6553, 6554, 6555), 4)
 
     _NAME = 'CausalLM'
     _PARAMS = ('plan', 'weights', 'weight_format', 'max_positions', 'device', 'numeric_profile', 'devices')
@@ -28533,7 +28540,7 @@ class CausalLM(_Estimator):
     norm_eps = _Attribute('norm_eps', 0, -1, "The final norm's epsilon.")
     unused_names = _TextAttribute('unused_names', 'json', 'Checkpoint tensors the plan did not use (a JSON list).')
     config = _TextAttribute('config', 'json', 'The configuration (JSON).')
-_set_docs(CausalLM, (('forward', (6549, 6550, 6551, 6552, 6553, 1, 58, 59, 6554, 6555, 6556, 6557, 6558, 1, 64, 65, 6353, 6559), 8), ('step', (6560, 6561, 6562, 6563, 1, 58, 59, 6554, 6564, 6565, 6566, 6567, 1, 64, 65, 6353, 6568), 8), ('allocate_state', (6569, 6570, 6571, 6572, 1, 58, 59, 6573, 6574, 6575, 6576, 1, 64, 65, 6577, 6578, 6579), 8), ('reset_state', (6580, 6581, 1, 58, 59, 6566, 6582, 1, 64, 65, 2268, 6583), 8), ('generate', (6584, 6585, 6586, 6587, 6588, 1, 58, 59, 6554, 6555, 6556, 6589, 6590, 6591, 6592, 6593, 6594, 6595, 6596, 6597, 6598, 6599, 6600, 6601, 6602, 6603, 6604, 6605, 6606, 6607, 6608, 6609, 6610, 6611, 6612, 6613, 6614, 6615, 6616, 6617, 6618, 6619, 6620, 6621, 6622, 6623, 6624, 6625, 6626, 6627, 6628, 1, 64, 65, 6629, 6630, 6631, 6632, 6633, 6353, 6634, 6635, 6636, 6637, 6638, 6639, 6640), 8), ('stream', (6641, 6642, 6643, 1, 58, 59, 6554, 6555, 6556, 6589, 6590, 6591, 6592, 6593, 6594, 6595, 6596, 6597, 6598, 6599, 6600, 6601, 6602, 6603, 6604, 6605, 6606, 6607, 6608, 6609, 6610, 6611, 1, 64, 65, 6644, 6645, 6646), 8), ('resume_generation', (6647, 6648, 6649, 6650, 1, 58, 59, 6651, 6652, 6653, 6654, 1, 64, 65, 6644, 6655, 6656), 8), ('state_dict', (6657, 6658, 1, 64, 65, 6227, 6659), 8), ('parameters', (6660, 1, 64, 65, 6227, 6661), 8), ('named_parameters', (6662, 1, 64, 65, 6227, 6663), 8), ('load_state_dict', (6664, 6665, 6666, 6667, 1, 64, 65, 2268, 6668), 8), ('_blocks_at', (6669, 6670, 6671, 1, 58, 59, 6672, 6673, 1, 64, 65, 6674, 6675, 6676, 6677), 8),), _doc)
+_set_docs(CausalLM, (('forward', (6556, 6557, 6558, 6559, 6560, 1, 58, 59, 6561, 6562, 6563, 6564, 6565, 1, 64, 65, 6360, 6566), 8), ('step', (6567, 6568, 6569, 6570, 1, 58, 59, 6561, 6571, 6572, 6573, 6574, 1, 64, 65, 6360, 6575), 8), ('allocate_state', (6576, 6577, 6578, 6579, 1, 58, 59, 6580, 6581, 6582, 6583, 1, 64, 65, 6584, 6585, 6586), 8), ('reset_state', (6587, 6588, 1, 58, 59, 6573, 6589, 1, 64, 65, 2268, 6590), 8), ('generate', (6591, 6592, 6593, 6594, 6595, 1, 58, 59, 6561, 6562, 6563, 6596, 6597, 6598, 6599, 6600, 6601, 6602, 6603, 6604, 6605, 6606, 6607, 6608, 6609, 6610, 6611, 6612, 6613, 6614, 6615, 6616, 6617, 6618, 6619, 6620, 6621, 6622, 6623, 6624, 6625, 6626, 6627, 6628, 6629, 6630, 6631, 6632, 6633, 6634, 6635, 1, 64, 65, 6636, 6637, 6638, 6639, 6640, 6360, 6641, 6642, 6643, 6644, 6645, 6646, 6647), 8), ('stream', (6648, 6649, 6650, 1, 58, 59, 6561, 6562, 6563, 6596, 6597, 6598, 6599, 6600, 6601, 6602, 6603, 6604, 6605, 6606, 6607, 6608, 6609, 6610, 6611, 6612, 6613, 6614, 6615, 6616, 6617, 6618, 1, 64, 65, 6651, 6652, 6653), 8), ('resume_generation', (6654, 6655, 6656, 6657, 1, 58, 59, 6658, 6659, 6660, 6661, 1, 64, 65, 6651, 6662, 6663), 8), ('state_dict', (6664, 6665, 1, 64, 65, 6234, 6666), 8), ('parameters', (6667, 1, 64, 65, 6234, 6668), 8), ('named_parameters', (6669, 1, 64, 65, 6234, 6670), 8), ('load_state_dict', (6671, 6672, 6673, 6674, 1, 64, 65, 2268, 6675), 8), ('_blocks_at', (6676, 6677, 6678, 1, 58, 59, 6679, 6680, 1, 64, 65, 6681, 6682, 6683, 6684), 8),), _doc)
 
 
 # ---- CausalLMState
@@ -28553,7 +28560,7 @@ _S_M_CausalLMState_set_layer_state = ((b'index', '', None), (b'cached_tokens', '
 
 
 class CausalLMState(_Estimator):
-    __doc__ = _doc((6678, 6679, 1, 2, 3, 6680, 6681, 6682, 6683, 6684, 6685, 6686, 6687, 6688, 6689, 6690, 6691, 6692, 1, 31, 3, 6693, 6681, 6694, 6695, 6696, 6697, 6539, 6698), 4)
+    __doc__ = _doc((6685, 6686, 1, 2, 3, 6687, 6688, 6689, 6690, 6691, 6692, 6693, 6694, 6695, 6696, 6697, 6698, 6699, 1, 31, 3, 6700, 6688, 6701, 6702, 6703, 6704, 6546, 6705), 4)
 
     _NAME = 'CausalLMState'
     _PARAMS = ('batch_size', 'max_tokens', 'layers', 'owner')
@@ -28582,7 +28589,7 @@ class CausalLMState(_Estimator):
     max_tokens = _LiveAttribute('max_tokens', _Attribute('max_tokens', 0, -1, 'The capacity the caches were allocated for.'))
     positions = _Attribute('positions', 0, -1, 'Tokens consumed per row.')
     n_layers = _Attribute('n_layers', 0, -1, 'len(layers).')
-_set_docs(CausalLMState, (('load_layers', (6699, 6700, 6701, 6702, 1, 58, 59, 6703, 6704, 1, 64, 65, 2268, 6705), 8), ('layer_state', (6706, 6707, 6708, 1, 58, 59, 6672, 6709, 1, 64, 65, 6710, 6711, 6712, 6713), 8), ('set_layer_state', (6714, 6715, 6716, 1, 58, 59, 6672, 6709, 6717, 6718, 6719, 6720, 6721, 1, 64, 65, 2268, 6722), 8),), _doc)
+_set_docs(CausalLMState, (('load_layers', (6706, 6707, 6708, 6709, 1, 58, 59, 6710, 6711, 1, 64, 65, 2268, 6712), 8), ('layer_state', (6713, 6714, 6715, 1, 58, 59, 6679, 6716, 1, 64, 65, 6717, 6718, 6719, 6720), 8), ('set_layer_state', (6721, 6722, 6723, 1, 58, 59, 6679, 6716, 6724, 6725, 6726, 6727, 6728, 1, 64, 65, 2268, 6729), 8),), _doc)
 
 
 # ---- GenerationStream
@@ -28602,7 +28609,7 @@ _S_M_GenerationStream_state_dict = ()
 
 
 class GenerationStream(_Estimator):
-    __doc__ = _doc((6723, 6724), 4)
+    __doc__ = _doc((6730, 6731), 4)
 
     _NAME = 'GenerationStream'
     _PARAMS = ()
@@ -28625,7 +28632,7 @@ class GenerationStream(_Estimator):
 
     def state_dict(self):
         return self._admit(_M_GenerationStream_state_dict, (), _D_M_GenerationStream_state_dict, _S_M_GenerationStream_state_dict, ())
-_set_docs(GenerationStream, (('read', (6725, 6726, 6727, 6728, 1, 58, 59, 6729, 6730, 1, 64, 65, 6731, 6732, 6733), 8), ('info', (6734, 6735, 6736, 1, 64, 65, 6710, 6737), 8), ('state_dict', (6738, 6739, 6740, 6741, 1, 64, 65, 6742, 6743, 6744, 6745, 6746, 6747, 6748), 8),), _doc)
+_set_docs(GenerationStream, (('read', (6732, 6733, 6734, 6735, 1, 58, 59, 6736, 6737, 1, 64, 65, 6738, 6739, 6740), 8), ('info', (6741, 6742, 6743, 1, 64, 65, 6717, 6744), 8), ('state_dict', (6745, 6746, 6747, 6748, 1, 64, 65, 6749, 6750, 6751, 6752, 6753, 6754, 6755), 8),), _doc)
 
 
 # ---- Checkpoint
@@ -28655,7 +28662,7 @@ _C_Checkpoint_openS = ((b'path', '', 'path'),)
 
 
 class Checkpoint(_Estimator):
-    __doc__ = _doc((6749, 6750, 1, 2, 3, 6751, 6752, 6753, 6754, 6755, 6756, 1, 31, 3, 6757, 6758, 6759, 6760, 6761), 4)
+    __doc__ = _doc((6756, 6757, 1, 2, 3, 6758, 6759, 6760, 6761, 6762, 6763, 1, 31, 3, 6764, 6765, 6766, 6767, 6768), 4)
 
     _NAME = 'Checkpoint'
     _PARAMS = ('files', 'weight_map', 'root')
@@ -28697,7 +28704,7 @@ class Checkpoint(_Estimator):
 
     root = _LiveAttribute('root', _Attribute('root', 0, -1, "The directory the checkpoint's files are in."))
     _content_sha256 = _Attribute('_content_sha256', 0, -1, "SHA-256 hex digest of the checkpoint's content: the SHA-256 of the concatenated hex SHA-256 of each shard file, in shard order.")
-_set_docs(Checkpoint, (('names', (6762, 6763, 1, 64, 65, 6227, 6764), 8), ('info', (6765, 6766, 1, 58, 59, 4270, 6767, 1, 64, 65, 6768, 6769, 6770), 8), ('__contains__', (6771, 6772, 1, 58, 59, 4270, 6767, 1, 64, 65, 6773, 6774), 8), ('read', (6775, 6776, 6777, 6778, 1, 58, 59, 4270, 6767, 6779, 6780, 6781, 1, 64, 65, 6782, 6783, 6784), 8), ('close', (6785, 1, 64, 65, 2268, 6786), 8),), _doc)
+_set_docs(Checkpoint, (('names', (6769, 6770, 1, 64, 65, 6234, 6771), 8), ('info', (6772, 6773, 1, 58, 59, 4270, 6774, 1, 64, 65, 6775, 6776, 6777), 8), ('__contains__', (6778, 6779, 1, 58, 59, 4270, 6774, 1, 64, 65, 6780, 6781), 8), ('read', (6782, 6783, 6784, 6785, 1, 58, 59, 4270, 6774, 6786, 6787, 6788, 1, 64, 65, 6789, 6790, 6791), 8), ('close', (6792, 1, 64, 65, 2268, 6793), 8),), _doc)
 
 
 # ---- SafetensorsFile
@@ -28725,7 +28732,7 @@ _S_M_SafetensorsFile_close = ()
 
 
 class SafetensorsFile(_Estimator):
-    __doc__ = _doc((6787, 1, 2, 3, 6788, 6789, 1, 31, 3, 6790, 6791, 6759, 6792), 4)
+    __doc__ = _doc((6794, 1, 2, 3, 6795, 6796, 1, 31, 3, 6797, 6798, 6766, 6799), 4)
 
     _NAME = 'SafetensorsFile'
     _PARAMS = ('path',)
@@ -28757,7 +28764,7 @@ class SafetensorsFile(_Estimator):
 
     path = _LiveAttribute('path', _Attribute('path', 0, -1, "The file's path."))
     _content_sha256 = _Attribute('_content_sha256', 0, -1, "SHA-256 hex digest of the file's bytes (header and data).")
-_set_docs(SafetensorsFile, (('names', (6762, 6763, 1, 64, 65, 6227, 6793), 8), ('info', (6765, 6766, 1, 58, 59, 4270, 6767, 1, 64, 65, 6768, 6794, 6795), 8), ('__contains__', (6771, 6772, 1, 58, 59, 4270, 6767, 1, 64, 65, 6773, 6796), 8), ('read', (6775, 6776, 6777, 6778, 1, 58, 59, 4270, 6767, 6779, 6797, 1, 64, 65, 6782, 6798), 8), ('close', (6785, 1, 64, 65, 2268, 6799), 8),), _doc)
+_set_docs(SafetensorsFile, (('names', (6769, 6770, 1, 64, 65, 6234, 6800), 8), ('info', (6772, 6773, 1, 58, 59, 4270, 6774, 1, 64, 65, 6775, 6801, 6802), 8), ('__contains__', (6778, 6779, 1, 58, 59, 4270, 6774, 1, 64, 65, 6780, 6803), 8), ('read', (6782, 6783, 6784, 6785, 1, 58, 59, 4270, 6774, 6786, 6804, 1, 64, 65, 6789, 6805), 8), ('close', (6792, 1, 64, 65, 2268, 6806), 8),), _doc)
 
 
 # ---- Tokenizer
@@ -28795,7 +28802,7 @@ _C_Tokenizer_from_pretrainedS = ((b'path', '', 'path'), (b'device', '', None))
 
 
 class Tokenizer(_Estimator):
-    __doc__ = _doc((6800, 6801, 6802, 6803, 6804, 6805, 6806, 6807, 6808, 1, 2, 3, 6809, 6810, 6811, 6812, 6813, 6814, 6815, 6816, 6817, 6818, 6819, 6820, 6821, 6822, 6823, 6824, 6825, 6826, 28, 6827, 3372, 3373, 1, 31, 3, 6828, 6829, 6830, 6831, 6832, 6826, 6833, 6834, 6835, 6836, 6837, 6838, 6839, 6840, 6841, 6842, 6843, 6844, 6845, 6820, 6846, 6822, 6847, 6848, 6530, 6849), 4)
+    __doc__ = _doc((6807, 6808, 6809, 6810, 6811, 6812, 6813, 6814, 6815, 1, 2, 3, 6816, 6817, 6818, 6819, 6820, 6821, 6822, 6823, 6824, 6825, 6826, 6827, 6828, 6829, 6830, 6831, 6832, 6833, 28, 6834, 3372, 3373, 1, 31, 3, 6835, 6836, 6837, 6838, 6839, 6833, 6840, 6841, 6842, 6843, 6844, 6845, 6846, 6847, 6848, 6849, 6850, 6851, 6852, 6827, 6853, 6829, 6854, 6855, 6537, 6856), 4)
 
     _NAME = 'Tokenizer'
     _PARAMS = ('tokens', 'merges', 'pattern', 'added', 'normalizer', 'bos_ids', 'eos_ids', 'ignore_merges', 'source', 'device')
@@ -28853,7 +28860,7 @@ class Tokenizer(_Estimator):
     eos_ids = _LiveAttribute('eos_ids', _Attribute('eos_ids', 1, -1, 'Template ids after the text.'))
     added = _LiveAttribute('added', _TextAttribute('added', 'json', '{content: id} of the added tokens.'))
     device = _LiveAttribute('device', _Attribute('device', 0, -1, 'The device as given, or None.'))
-_set_docs(Tokenizer, (('encode', (6850, 6851, 6852, 6853, 1, 58, 59, 6854, 6855, 6856, 6857, 6858, 6859, 6860, 6861, 6862, 6863, 6864, 1, 64, 65, 6865, 6866), 8), ('encode_bytes', (6867, 6868, 6869, 1, 58, 59, 6854, 6870, 6856, 6871, 6872, 6861, 6873, 6874, 1, 64, 65, 6865, 6875), 8), ('decode', (6876, 6877, 1, 58, 59, 6878, 6879, 6880, 6881, 6882, 6883, 1, 64, 65, 6884, 6885), 8), ('decode_bytes', (6886, 6887, 6888, 1, 58, 59, 6878, 6879, 1, 64, 65, 3292, 6889, 6890, 6891), 8), ('pretokenize', (6892, 6893, 1, 58, 59, 6854, 6870, 6856, 6894, 1, 64, 65, 6895, 6896, 6229, 6897), 8), ('encode_batch', (6898, 6899, 6900, 1, 58, 59, 6901, 6902, 6903, 6859, 6904, 6861, 6905, 1, 64, 65, 6865, 6906, 3296, 6907), 8), ('decode_batch', (6908, 6909, 6910, 1, 58, 59, 6911, 6912, 6880, 6913, 6882, 6914, 1, 64, 65, 3292, 6915, 3294, 6916), 8),), _doc)
+_set_docs(Tokenizer, (('encode', (6857, 6858, 6859, 6860, 1, 58, 59, 6861, 6862, 6863, 6864, 6865, 6866, 6867, 6868, 6869, 6870, 6871, 1, 64, 65, 6872, 6873), 8), ('encode_bytes', (6874, 6875, 6876, 1, 58, 59, 6861, 6877, 6863, 6878, 6879, 6868, 6880, 6881, 1, 64, 65, 6872, 6882), 8), ('decode', (6883, 6884, 1, 58, 59, 6885, 6886, 6887, 6888, 6889, 6890, 1, 64, 65, 6891, 6892), 8), ('decode_bytes', (6893, 6894, 6895, 1, 58, 59, 6885, 6886, 1, 64, 65, 3292, 6896, 6897, 6898), 8), ('pretokenize', (6899, 6900, 1, 58, 59, 6861, 6877, 6863, 6901, 1, 64, 65, 6902, 6903, 6236, 6904), 8), ('encode_batch', (6905, 6906, 6907, 1, 58, 59, 6908, 6909, 6910, 6866, 6911, 6868, 6912, 1, 64, 65, 6872, 6913, 3296, 6914), 8), ('decode_batch', (6915, 6916, 6917, 1, 58, 59, 6918, 6919, 6887, 6920, 6889, 6921, 1, 64, 65, 3292, 6922, 3294, 6923), 8),), _doc)
 
 
 # ---- HFConfig
@@ -28883,7 +28890,7 @@ _C_HFConfig_from_jsonS = ((b'path', '', 'path'),)
 
 
 class HFConfig(_Estimator):
-    __doc__ = _doc((6917, 1, 2, 3, 6918, 6919, 6920, 6921, 1, 31, 3, 6525, 6922, 6790, 6923), 4)
+    __doc__ = _doc((6924, 1, 2, 3, 6925, 6926, 6927, 6928, 1, 31, 3, 6532, 6929, 6797, 6930), 4)
 
     _NAME = 'HFConfig'
     _PARAMS = ('data', 'path')
@@ -28923,7 +28930,7 @@ class HFConfig(_Estimator):
 
     model_type = _Attribute('model_type', 0, -1, "The config's model_type; UnsupportedModel 'model config has no string model_type' when it is not a str.")
     path = _LiveAttribute('path', _Attribute('path', 0, -1, 'The file the config came from, or None.'))
-_set_docs(HFConfig, (('get', (6924, 6925, 6926, 1, 58, 59, 6927, 6928, 6929, 6930, 1, 64, 65, 6710, 6931), 8), ('__getitem__', (6932, 6933, 1, 58, 59, 6927, 6928, 1, 64, 65, 6710, 6934), 8), ('__contains__', (6935, 1, 58, 59, 6927, 6928, 1, 64, 65, 6773, 6936), 8), ('keys', (6937, 1, 64, 65, 6938, 6939), 8), ('to_dict', (6940, 1, 64, 65, 6710, 6941), 8),), _doc)
+_set_docs(HFConfig, (('get', (6931, 6932, 6933, 1, 58, 59, 6934, 6935, 6936, 6937, 1, 64, 65, 6717, 6938), 8), ('__getitem__', (6939, 6940, 1, 58, 59, 6934, 6935, 1, 64, 65, 6717, 6941), 8), ('__contains__', (6942, 1, 58, 59, 6934, 6935, 1, 64, 65, 6780, 6943), 8), ('keys', (6944, 1, 64, 65, 6945, 6946), 8), ('to_dict', (6947, 1, 64, 65, 6717, 6948), 8),), _doc)
 
 
 # ---- ModelPlan
@@ -28939,7 +28946,7 @@ _S_M_ModelPlan_checkpoint_names = ()
 
 
 class ModelPlan(_Estimator):
-    __doc__ = _doc((6942, 6943, 1, 2, 3, 6944, 6524, 6945, 6540, 6946, 6536, 6947, 6948, 6949, 6950, 6951, 6952, 6953, 6954, 6955, 6538, 6956, 6957, 6958, 6544, 6959, 6960, 6961, 6962, 6963, 6964, 6965, 6966, 6967, 6526, 6968, 6969, 6970, 6971, 6972, 6973, 6974, 6975, 6976, 6977, 1, 31, 3, 6523, 6978, 6539, 6540, 6535, 6536, 6979, 6980, 6981, 6982, 6983, 6984, 6985, 6986, 6537, 6538, 6987, 6957, 6543, 6544, 6988, 6989, 6990, 6962, 6991, 6964, 6992, 6993, 6525, 6526, 6994, 6995, 6996, 6997, 6998, 6999, 6547, 6548, 7000, 7001), 4)
+    __doc__ = _doc((6949, 6950, 1, 2, 3, 6951, 6531, 6952, 6547, 6953, 6543, 6954, 6955, 6956, 6957, 6958, 6959, 6960, 6961, 6962, 6545, 6963, 6964, 6965, 6551, 6966, 6967, 6968, 6969, 6970, 6971, 6972, 6973, 6974, 6533, 6975, 6976, 6977, 6978, 6979, 6980, 6981, 6982, 6983, 6984, 1, 31, 3, 6530, 6985, 6546, 6547, 6542, 6543, 6986, 6987, 6988, 6989, 6990, 6991, 6992, 6993, 6544, 6545, 6994, 6964, 6550, 6551, 6995, 6996, 6997, 6969, 6998, 6971, 6999, 7000, 6532, 6533, 7001, 7002, 7003, 7004, 7005, 7006, 6554, 6555, 7007, 7008), 4)
 
     _NAME = 'ModelPlan'
     _PARAMS = ('kind', 'n_layers', 'd_model', 'n_heads', 'n_kv_heads', 'head_dim', 'intermediate', 'vocab_size', 'tie_embeddings', 'norm_eps', 'max_position_embeddings', 'embed_name', 'norm_name', 'head_name', 'model_type', 'block_options', 'block_kwargs', 'layer_map', 'config', 'family')
@@ -28980,7 +28987,7 @@ class ModelPlan(_Estimator):
     layer_map = _LiveAttribute('layer_map', _TextAttribute('layer_map', 'json', 'The layer map (JSON).'))
     config = _LiveAttribute('config', _TextAttribute('config', 'json', 'The configuration (JSON).'))
     family = _LiveAttribute('family', _TextAttribute('family', 'json', '[tokenizer, note] (JSON).'))
-_set_docs(ModelPlan, (('layer_weights', (7002, 7003, 7004, 1, 58, 59, 7005, 7006, 1, 64, 65, 6710, 7007), 8), ('checkpoint_names', (7008, 7009, 1, 64, 65, 6227, 7010), 8),), _doc)
+_set_docs(ModelPlan, (('layer_weights', (7009, 7010, 7011, 1, 58, 59, 7012, 7013, 1, 64, 65, 6717, 7014), 8), ('checkpoint_names', (7015, 7016, 1, 64, 65, 6234, 7017), 8),), _doc)
 
 
 # ---- TensorInfo
@@ -28988,7 +28995,7 @@ _set_docs(ModelPlan, (('layer_weights', (7002, 7003, 7004, 1, 58, 59, 7005, 7006
 
 
 class TensorInfo(_Estimator):
-    __doc__ = _doc((7011, 7012, 1, 2, 3, 7013, 7014, 7015, 7016, 7017, 7018, 7019, 7020, 7021, 7022, 7023, 7024, 1, 31, 3, 1653, 7014, 7025, 7026, 7027, 7024, 7028, 7029, 7030, 7020, 7031, 7032, 7033, 7034, 7035, 7036), 4)
+    __doc__ = _doc((7018, 7019, 1, 2, 3, 7020, 7021, 7022, 7023, 7024, 7025, 7026, 7027, 7028, 7029, 7030, 7031, 1, 31, 3, 1653, 7021, 7032, 7033, 7034, 7031, 7035, 7036, 7037, 7027, 7038, 7039, 7040, 7041, 7042, 7043), 4)
 
     _NAME = 'TensorInfo'
     _PARAMS = ('name', 'dtype', 'shape', 'begin', 'end', 'file')
@@ -29039,7 +29046,7 @@ _C_BpeTokenizer_from_token_bytesS = ((b'tokens', '', None), (b'device', '', None
 
 
 class BpeTokenizer(_Estimator):
-    __doc__ = _doc((7037, 7038, 1, 2, 3, 7039, 7040, 7041, 28, 6827, 3372, 3373, 1, 31, 3, 6833, 7042, 7043, 7044, 7045, 7046, 7047, 7048, 7049, 7050), 4)
+    __doc__ = _doc((7044, 7045, 1, 2, 3, 7046, 7047, 7048, 28, 6834, 3372, 3373, 1, 31, 3, 6840, 7049, 7050, 7051, 7052, 7053, 7054, 7055, 7056, 7057), 4)
 
     _NAME = 'BpeTokenizer'
     _PARAMS = ('ranks_file', 'device')
@@ -29097,7 +29104,7 @@ class BpeTokenizer(_Estimator):
     vocabulary_source = _Attribute('vocabulary_source', 0, -1, 'Where the vocabulary was loaded from.')
     identity = _TextAttribute('identity', 'json', "The vocabulary's identity: schema, sha256 (of the canonical rank file), n_ranks, n_vocab, endoftext_id.")
     ENDOFTEXT = _Attribute('ENDOFTEXT', 0, -1, "The special token's text.")
-_set_docs(BpeTokenizer, (('encode_bytes', (7051, 7052, 7053, 1, 58, 59, 1449, 7054, 7055, 1, 64, 65, 6629, 7056), 8), ('encode', (7057, 7058, 7059, 1, 58, 59, 7060, 7054, 7055, 1, 64, 65, 6629, 7056), 8), ('encode_batch', (7061, 7062, 1, 58, 59, 7063, 7054, 7055, 1, 64, 65, 7064, 7065, 6629, 7066, 3296, 7067), 8), ('decode_bytes', (7068, 7069, 7070, 1, 58, 59, 6299, 1, 64, 65, 6895, 7071), 8), ('decode', (7072, 7073, 7074, 1, 58, 59, 6299, 6882, 7075, 1, 64, 65, 6884, 7076), 8), ('decode_bytes_batch', (7077, 7078, 1, 58, 59, 7079, 1, 64, 65, 7080, 7081, 6895, 7082, 3294, 7083), 8), ('decode_batch', (7084, 7085, 1, 58, 59, 7079, 6882, 7075, 1, 64, 65, 7086, 7087, 6884, 7088, 3294, 7083), 8),), _doc)
+_set_docs(BpeTokenizer, (('encode_bytes', (7058, 7059, 7060, 1, 58, 59, 1449, 7061, 7062, 1, 64, 65, 6636, 7063), 8), ('encode', (7064, 7065, 7066, 1, 58, 59, 7067, 7061, 7062, 1, 64, 65, 6636, 7063), 8), ('encode_batch', (7068, 7069, 1, 58, 59, 7070, 7061, 7062, 1, 64, 65, 7071, 7072, 6636, 7073, 3296, 7074), 8), ('decode_bytes', (7075, 7076, 7077, 1, 58, 59, 6306, 1, 64, 65, 6902, 7078), 8), ('decode', (7079, 7080, 7081, 1, 58, 59, 6306, 6889, 7082, 1, 64, 65, 6891, 7083), 8), ('decode_bytes_batch', (7084, 7085, 1, 58, 59, 7086, 1, 64, 65, 7087, 7088, 6902, 7089, 3294, 7090), 8), ('decode_batch', (7091, 7092, 1, 58, 59, 7086, 6889, 7082, 1, 64, 65, 7093, 7094, 6891, 7095, 3294, 7090), 8),), _doc)
 
 
 # ---- BpeVocabularyTrainer
@@ -29106,7 +29113,7 @@ _M_BpeVocabularyTrainer_train = _Method('BpeVocabularyTrainer', 'train', 0, outp
 
 
 class BpeVocabularyTrainer(_Estimator):
-    __doc__ = _doc((7089, 7090, 1, 2, 3, 7091, 7092, 7093, 7094, 7095, 7096, 28, 7097, 7098, 3373, 1, 31, 3, 6537, 7099, 7100, 7101), 4)
+    __doc__ = _doc((7096, 7097, 1, 2, 3, 7098, 7099, 7100, 7101, 7102, 7103, 28, 7104, 7105, 3373, 1, 31, 3, 6544, 7106, 7107, 7108), 4)
 
     _NAME = 'BpeVocabularyTrainer'
     _PARAMS = ('vocab_size', 'min_frequency', 'backend', 'device')
@@ -29126,7 +29133,7 @@ class BpeVocabularyTrainer(_Estimator):
 
     vocab_size = _LiveAttribute('vocab_size', _Attribute('vocab_size', 0, 3, 'Number of ranks to train.'))
     min_frequency = _LiveAttribute('min_frequency', _Attribute('min_frequency', 0, 3, 'Minimum pair count for a merge.'))
-_set_docs(BpeVocabularyTrainer, (('train', (7102, 7103, 7104, 7105, 7106, 1, 58, 59, 7063, 1, 64, 65, 7107, 7108), 8),), _doc)
+_set_docs(BpeVocabularyTrainer, (('train', (7109, 7110, 7111, 7112, 7113, 1, 58, 59, 7070, 1, 64, 65, 7114, 7115), 8),), _doc)
 
 
 # ---- TrainedBpeVocabulary
@@ -29145,7 +29152,7 @@ _K_M_TrainedBpeVocabulary_tokenizer = ((b'device', ''),)
 
 
 class TrainedBpeVocabulary(_Estimator):
-    __doc__ = _doc((7109, 1, 2, 3, 6809, 7110, 7111, 7112, 7113, 7114, 1, 31, 3, 7115, 7116, 7117, 7118, 7119, 7120, 7047, 7121, 7122, 7123, 7124, 7112, 7125, 7126), 4)
+    __doc__ = _doc((7116, 1, 2, 3, 6816, 7117, 7118, 7119, 7120, 7121, 1, 31, 3, 7122, 7123, 7124, 7125, 7126, 7127, 7054, 7128, 7129, 7130, 7131, 7119, 7132, 7133), 4)
 
     _NAME = 'TrainedBpeVocabulary'
     _PARAMS = ('tokens', 'merges', 'stats')
@@ -29183,7 +29190,7 @@ class TrainedBpeVocabulary(_Estimator):
     tokens = _LiveAttribute('tokens', _RaggedAttribute('tokens', 'Token byte strings in rank order (rank = id), the 256 single bytes first.'))
     merges = _LiveAttribute('merges', _Attribute('merges', 2, -1, '(left_id, right_id, new_id) in the order the merges were made.'))
     stats = _LiveAttribute('stats', _TextAttribute('stats', 'json', 'Training statistics, including n_ties_broken and tie_break.'))
-_set_docs(TrainedBpeVocabulary, (('render_ranks', (7127, 7128, 1, 58, 59, 1, 64, 65, 6884, 7129), 8), ('render_tokenizer_json', (7130, 7131, 1, 58, 59, 1, 64, 65, 6884, 7132), 8), ('write_ranks', (7133, 1, 58, 59, 6424, 7134, 1, 64, 65, 7135, 7136), 8), ('write_tokenizer_json', (7137, 1, 58, 59, 6424, 7134, 1, 64, 65, 7135, 7136), 8), ('tokenizer', (7138, 7139, 1, 58, 59, 5659, 7140, 1, 64, 65, 7141, 7142), 8),), _doc)
+_set_docs(TrainedBpeVocabulary, (('render_ranks', (7134, 7135, 1, 58, 59, 1, 64, 65, 6891, 7136), 8), ('render_tokenizer_json', (7137, 7138, 1, 58, 59, 1, 64, 65, 6891, 7139), 8), ('write_ranks', (7140, 1, 58, 59, 6431, 7141, 1, 64, 65, 7142, 7143), 8), ('write_tokenizer_json', (7144, 1, 58, 59, 6431, 7141, 1, 64, 65, 7142, 7143), 8), ('tokenizer', (7145, 7146, 1, 58, 59, 5666, 7147, 1, 64, 65, 7148, 7149), 8),), _doc)
 
 
 # ---- TokenizedCorpus
@@ -29195,7 +29202,7 @@ _K_M_TokenizedCorpus_batches = ((b'batch', ''), (b'length', ''))
 
 
 class TokenizedCorpus(_Estimator):
-    __doc__ = _doc((7143, 1, 2, 3, 7144, 7145, 7146, 7147, 1, 31, 3, 6833, 7148, 7149, 7150, 7151, 7147, 7152, 7153, 7154, 7155, 6759, 7156), 4)
+    __doc__ = _doc((7150, 1, 2, 3, 7151, 7152, 7153, 7154, 1, 31, 3, 6840, 7155, 7156, 7157, 7158, 7154, 7159, 7160, 7161, 7162, 6766, 7163), 4)
 
     _NAME = 'TokenizedCorpus'
     _PARAMS = ('tokens_dir', 'vocabulary_path')
@@ -29222,7 +29229,7 @@ class TokenizedCorpus(_Estimator):
     vocabulary = _TextAttribute('vocabulary', 'json', 'The vocabulary identity record (schema, sha256, n_vocab).')
     manifest = _TextAttribute('manifest', 'json', 'The parsed token manifest.')
     _content_sha256 = _Attribute('_content_sha256', 0, -1, 'SHA-256 hex digest of the token file (tokens.i32) the manifest pins.')
-_set_docs(TokenizedCorpus, (('tokenizer', (7157, 7158, 1, 58, 59, 1, 64, 65, 7141, 7159), 8), ('batches', (7160, 7161, 7162, 1, 58, 59, 7163, 7164, 7165, 7166, 1, 64, 65, 7167, 7168), 8),), _doc)
+_set_docs(TokenizedCorpus, (('tokenizer', (7164, 7165, 1, 58, 59, 1, 64, 65, 7148, 7166), 8), ('batches', (7167, 7168, 7169, 1, 58, 59, 7170, 7171, 7172, 7173, 1, 64, 65, 7174, 7175), 8),), _doc)
 
 
 # ---- TokenBatches
@@ -29240,7 +29247,7 @@ _K_M_TokenBatches_data_schedule = ((b'extra', ''),)
 
 
 class TokenBatches(_Estimator):
-    __doc__ = _doc((7169, 7170, 1, 2, 3, 7144, 7171, 7172, 7173, 7174, 7175, 1, 31, 3, 7152, 7153, 7176, 7173, 7177, 7178, 7179, 7180, 7181, 7182, 7183, 7184, 7185, 7186, 7187, 7188, 7189, 7190, 7154, 7155, 7191, 7192), 4)
+    __doc__ = _doc((7176, 7177, 1, 2, 3, 7151, 7178, 7179, 7180, 7181, 7182, 1, 31, 3, 7159, 7160, 7183, 7180, 7184, 7185, 7186, 7187, 7188, 7189, 7190, 7191, 7192, 7193, 7194, 7195, 7196, 7197, 7161, 7162, 7198, 7199), 4)
 
     _NAME = 'TokenBatches'
     _PARAMS = ('tokens_dir', 'batch', 'length')
@@ -29280,7 +29287,7 @@ class TokenBatches(_Estimator):
     sha256 = _Attribute('sha256', 0, -1, 'SHA-256 of tokens.i32.')
     manifest = _TextAttribute('manifest', 'json', 'The parsed token manifest.')
     ids_all = _Attribute('ids_all', 1, -1, 'Every token id of the corpus (the mapped tokens.i32).')
-_set_docs(TokenBatches, (('ids', (7193, 7194, 7195, 1, 58, 59, 7196, 7197, 1, 64, 65, 1541, 7198), 8), ('prefetch', (7199, 7200, 7201, 7202, 1, 58, 59, 7203, 7204, 3599, 7205, 7206, 7207, 1, 64, 65, 7208, 7209), 8), ('describe', (7210, 7211, 1, 58, 59, 1, 64, 65, 7212, 7213), 8), ('data_schedule', (7214, 7215, 7216, 1, 58, 59, 7217, 7218, 1, 64, 65, 7219, 7220), 8),), _doc)
+_set_docs(TokenBatches, (('ids', (7200, 7201, 7202, 1, 58, 59, 7203, 7204, 1, 64, 65, 1541, 7205), 8), ('prefetch', (7206, 7207, 7208, 7209, 1, 58, 59, 7210, 7211, 3599, 7212, 7213, 7214, 1, 64, 65, 7215, 7216), 8), ('describe', (7217, 7218, 1, 58, 59, 1, 64, 65, 7219, 7220), 8), ('data_schedule', (7221, 7222, 7223, 1, 58, 59, 7224, 7225, 1, 64, 65, 7226, 7227), 8),), _doc)
 
 
 # ---- LogisticRegression
@@ -29294,7 +29301,7 @@ _M_LogisticRegression_score = _Method('LogisticRegression', 'score', 0)
 
 
 class LogisticRegression(_Estimator):
-    __doc__ = _doc((7221, 1, 2, 3, 7222, 7223, 7224, 7225, 7226, 7227, 593, 7228, 7229, 7230, 7231, 7232, 7233, 7234, 7235, 597, 7236, 307, 7237, 7238, 7239, 7240, 7241, 4781, 6108, 6109, 135, 7242, 7243, 5995, 2485, 2486, 2487, 2488, 7244, 7245, 7246, 7247, 7248, 7249, 7250, 7251, 7252, 4725, 600, 1244, 7253, 985, 7254, 7255, 7256, 1144, 6046, 7257, 7258, 7259, 5380, 6122, 5382, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1006, 1007, 1008, 1, 31, 3, 760, 7260, 746, 6124, 6125, 6150, 3019, 6156, 6157, 7261, 7262, 5387, 7263, 7264, 7265, 7266, 1109, 6138, 32, 1014, 1015, 6055), 4)
+    __doc__ = _doc((7228, 1, 2, 3, 7229, 7230, 7231, 7232, 7233, 7234, 593, 7235, 7236, 7237, 7238, 7239, 7240, 7241, 7242, 597, 7243, 307, 7244, 7245, 7246, 7247, 7248, 4787, 6115, 6116, 135, 7249, 7250, 6002, 2485, 2486, 2487, 2488, 7251, 7252, 7253, 7254, 7255, 7256, 7257, 7258, 7259, 4725, 600, 1244, 7260, 985, 7261, 7262, 7263, 1144, 6053, 7264, 7265, 7266, 5387, 6129, 5389, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1006, 1007, 1008, 1, 31, 3, 760, 7267, 746, 6131, 6132, 6157, 3019, 6163, 6164, 7268, 7269, 5394, 7270, 7271, 7272, 7273, 1109, 6145, 32, 1014, 1015, 6062), 4)
 
     _NAME = 'LogisticRegression'
     _PARAMS = ('penalty', 'C', 'l1_ratio', 'dual', 'tol', 'fit_intercept', 'intercept_scaling', 'class_weight', 'random_state', 'solver', 'max_iter', 'verbose', 'warm_start', 'n_jobs', 'linesearch_max_iter', 'store_history', 'numeric_mode', 'device', 'devices')
@@ -29342,7 +29349,7 @@ class LogisticRegression(_Estimator):
     classes_ = _Attribute('classes_', 1, -1, 'The sorted class labels.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
     input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether `fit` had to copy `X` to float32 C order.')
-_set_docs(LogisticRegression, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('decision_function', (7267, 7268, 6141, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict_log_proba', (7269, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(LogisticRegression, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('decision_function', (7274, 7275, 6148, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict_log_proba', (7276, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- QNRegressor
@@ -29353,7 +29360,7 @@ _M_QNRegressor_score = _Method('QNRegressor', 'score', 0)
 
 
 class QNRegressor(_Estimator):
-    __doc__ = _doc((7270, 1, 2, 3, 4690, 7271, 307, 601, 7272, 7273, 7274, 7275, 599, 7276, 597, 6098, 7277, 7278, 7257, 7279, 6120, 6121, 985, 7254, 7280, 7281, 7282, 5380, 7283, 7284, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 6149, 6125, 6150, 3019, 6156, 6157, 7285, 5387, 6151, 7286, 7287, 7288, 6133, 32, 1014, 1015, 6055), 4)
+    __doc__ = _doc((7277, 1, 2, 3, 4690, 7278, 307, 601, 7279, 7280, 7281, 7282, 599, 7283, 597, 6105, 7284, 7285, 7264, 7286, 6127, 6128, 985, 7261, 7287, 7288, 7289, 5387, 7290, 7291, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 6156, 6132, 6157, 3019, 6163, 6164, 7292, 5394, 6158, 7293, 7294, 7295, 6140, 32, 1014, 1015, 6062), 4)
 
     _NAME = 'QNRegressor'
     _PARAMS = ('loss', 'fit_intercept', 'l1_strength', 'l2_strength', 'max_iter', 'tol', 'delta', 'linesearch_max_iter', 'lbfgs_memory', 'warm_start', 'penalty_normalized', 'store_history', 'numeric_mode', 'device')
@@ -29404,7 +29411,7 @@ _K_M_UMAP_get_feature_names_out = ((b'input_features', ''),)
 
 
 class UMAP(_Estimator):
-    __doc__ = _doc((7289, 1, 2, 3, 7290, 7291, 7292, 7293, 7294, 7295, 7296, 7297, 7298, 7299, 7300, 7301, 7302, 7303, 18, 7304, 4290, 4291, 4292, 4293, 4294, 7305, 7306, 7307, 7308, 2021, 7309, 7310, 7311, 7312, 7313, 7314, 7315, 7316, 7317, 2281, 7318, 7319, 7320, 7321, 7322, 7323, 7324, 7325, 7326, 7327, 7328, 7329, 7330, 7331, 7332, 7333, 7334, 7335, 7336, 7337, 7338, 7339, 7340, 7341, 7342, 7343, 7344, 7345, 7346, 7347, 7348, 7349, 7350, 7351, 7352, 7353, 7354, 7355, 7356, 7357, 7358, 7359, 7360, 7361, 7362, 7363, 7364, 7365, 7366, 7367, 7368, 7369, 7370, 7371, 7372, 7373, 7374, 7375, 7376, 7377, 7378, 7379, 7380, 7381, 7382, 7383, 7384, 7385, 7386, 7387, 7388, 7389, 7390, 7391, 25, 373, 374, 28, 1942, 1044, 1045, 1006, 1007, 1008, 1, 31, 3, 7392, 7393, 5634, 7394, 7395, 7396, 7397, 7398, 7399, 7400, 7401, 7402, 7403, 7404, 7405, 7406, 7407, 7408, 7409, 7410, 7411, 7412, 7413, 7414, 7415, 7416, 7417, 7418, 7419, 7415, 7420, 7421, 7422, 7423, 7424, 7425, 7426, 7427, 7428, 7429, 7430, 32, 1494, 1015, 1943, 5533, 7431), 4)
+    __doc__ = _doc((7296, 1, 2, 3, 7297, 7298, 7299, 7300, 7301, 7302, 7303, 7304, 7305, 7306, 7307, 7308, 7309, 7310, 18, 7311, 4290, 4291, 4292, 4293, 4294, 7312, 7313, 7314, 7315, 2021, 7316, 7317, 7318, 7319, 7320, 7321, 7322, 7323, 7324, 2281, 7325, 7326, 7327, 7328, 7329, 7330, 7331, 7332, 7333, 7334, 7335, 7336, 7337, 7338, 7339, 7340, 7341, 7342, 7343, 7344, 7345, 7346, 7347, 7348, 7349, 7350, 7351, 7352, 7353, 7354, 7355, 7356, 7357, 7358, 7359, 7360, 7361, 7362, 7363, 7364, 7365, 7366, 7367, 7368, 7369, 7370, 7371, 7372, 7373, 7374, 7375, 7376, 7377, 7378, 7379, 7380, 7381, 7382, 7383, 7384, 7385, 7386, 7387, 7388, 7389, 7390, 7391, 7392, 7393, 7394, 7395, 7396, 7397, 7398, 25, 373, 374, 28, 1942, 1044, 1045, 1006, 1007, 1008, 1, 31, 3, 7399, 7400, 5641, 7401, 7402, 7403, 7404, 7405, 7406, 7407, 7408, 7409, 7410, 7411, 7412, 7413, 7414, 7415, 7416, 7417, 7418, 7419, 7420, 7421, 7422, 7423, 7424, 7425, 7426, 7422, 7427, 7428, 7429, 7430, 7431, 7432, 7433, 7434, 7435, 7436, 7437, 32, 1494, 1015, 1943, 5540, 7438), 4)
 
     _NAME = 'UMAP'
     _PARAMS = ('n_neighbors', 'n_components', 'min_dist', 'spread', 'n_epochs', 'random_state', 'set_op_mix_ratio', 'local_connectivity', 'metric', 'init', 'learning_rate', 'repulsion_strength', 'negative_sample_rate', 'a', 'b', 'metric_kwds', 'target_n_neighbors', 'target_metric', 'target_metric_kwds', 'target_weight', 'densmap', 'dens_lambda', 'dens_frac', 'dens_var_shift', 'output_dens', 'output_metric', 'output_metric_kwds', 'neighbors', 'numeric_mode', 'device', 'devices')
@@ -29451,7 +29458,7 @@ class UMAP(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
     input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether X had to be copied to C-order float32.')
     graph_ = _Attribute('graph_', -1, -1, 'The fuzzy simplicial set of the training rows in CSR form (data, indices, indptr).')
-_set_docs(UMAP, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1139, 7432), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('get_feature_names_out', (7434, 7435, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(UMAP, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1139, 7439), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('get_feature_names_out', (7441, 7442, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- OneVsOneClassifier
@@ -29464,7 +29471,7 @@ _M_OneVsOneClassifier_score = _Method('OneVsOneClassifier', 'score', 0)
 
 
 class OneVsOneClassifier(_Estimator):
-    __doc__ = _doc((7436, 1, 2, 3, 2503, 7437, 7438, 1144, 7439, 2328, 25, 1876, 1005, 28, 7440, 7441, 7442, 1, 31, 3, 2154, 2727, 1902, 1903, 32, 612, 1355, 7443, 7444, 7445, 7446), 4)
+    __doc__ = _doc((7443, 1, 2, 3, 2503, 7444, 7445, 1144, 7446, 2328, 25, 1876, 1005, 28, 7447, 7448, 7449, 1, 31, 3, 2154, 2727, 1902, 1903, 32, 612, 1355, 7450, 7451, 7452, 7453), 4)
 
     _NAME = 'OneVsOneClassifier'
     _PARAMS = ('estimator', 'n_jobs', 'numeric_mode', 'device')
@@ -29504,7 +29511,7 @@ class OneVsOneClassifier(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
     estimators_ = _ResultAttribute('estimators_', 'The fitted pair classifiers, n_classes * (n_classes - 1) / 2 of them, pair (0, 1) first.')
     pairwise_indices_ = _Attribute('pairwise_indices_', -1, -1, "For an estimator that reads a precomputed kernel or distance matrix: each pair's training rows, which are the columns of X its classifier reads. None for an estimator that reads features.")
-_set_docs(OneVsOneClassifier, (('fit', (7447, 7448, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('partial_fit', (7449, 7450, 7451, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 1, 64, 65, 66, 67), 8), ('predict', (7452, 7453, 7454, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('decision_function', (7455, 7456, 7457, 7458, 7459, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (7460, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(OneVsOneClassifier, (('fit', (7454, 7455, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('partial_fit', (7456, 7457, 7458, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 1, 64, 65, 66, 67), 8), ('predict', (7459, 7460, 7461, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('decision_function', (7462, 7463, 7464, 7465, 7466, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (7467, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- OutputCodeClassifier
@@ -29515,7 +29522,7 @@ _M_OutputCodeClassifier_score = _Method('OutputCodeClassifier', 'score', 0)
 
 
 class OutputCodeClassifier(_Estimator):
-    __doc__ = _doc((7461, 1, 2, 3, 2503, 7462, 7463, 7464, 7465, 7466, 135, 7467, 7468, 7469, 7470, 103, 104, 105, 106, 1144, 7471, 2328, 25, 1876, 1005, 28, 7472, 7441, 7442, 1, 31, 3, 2154, 2727, 32, 612, 7473, 7474, 1355, 7475, 7476, 7477), 4)
+    __doc__ = _doc((7468, 1, 2, 3, 2503, 7469, 7470, 7471, 7472, 7473, 135, 7474, 7475, 7476, 7477, 103, 104, 105, 106, 1144, 7478, 2328, 25, 1876, 1005, 28, 7479, 7448, 7449, 1, 31, 3, 2154, 2727, 32, 612, 7480, 7481, 1355, 7482, 7483, 7484), 4)
 
     _NAME = 'OutputCodeClassifier'
     _PARAMS = ('estimator', 'code_size', 'random_state', 'n_jobs', 'numeric_mode', 'device')
@@ -29548,7 +29555,7 @@ class OutputCodeClassifier(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
     code_book_ = _Attribute('code_book_', 2, -1, 'The code of each class, one row per class in the order of classes_.')
     estimators_ = _ResultAttribute('estimators_', 'The fitted code classifiers, one per code column in column order, their classes_ the code values (-1 and 1 for an estimator with decision_function, else 0 and 1). A column with the same bit for every class needs no classifier (it answers that bit): its entry is None.')
-_set_docs(OutputCodeClassifier, (('fit', (7478, 7479, 7480, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (7481, 7482, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (7460, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(OutputCodeClassifier, (('fit', (7485, 7486, 7487, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (7488, 7489, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (7467, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- ClassifierChain
@@ -29562,7 +29569,7 @@ _M_ClassifierChain_score = _Method('ClassifierChain', 'score', 0)
 
 
 class ClassifierChain(_Estimator):
-    __doc__ = _doc((7483, 1, 2, 3, 2503, 7484, 7485, 7486, 7487, 7488, 7489, 7490, 7491, 7492, 7493, 7494, 7495, 7496, 7497, 7498, 135, 7499, 7500, 7501, 1311, 1312, 22, 23, 24, 1148, 7253, 25, 1876, 1005, 28, 7502, 1044, 1045, 1, 31, 3, 32, 612, 2866, 7503, 1355, 7504, 7505, 7506, 7507, 7508), 4)
+    __doc__ = _doc((7490, 1, 2, 3, 2503, 7491, 7492, 7493, 7494, 7495, 7496, 7497, 7498, 7499, 7500, 7501, 7502, 7503, 7504, 7505, 135, 7506, 7507, 7508, 1311, 1312, 22, 23, 24, 1148, 7260, 25, 1876, 1005, 28, 7509, 1044, 1045, 1, 31, 3, 32, 612, 2866, 7510, 1355, 7511, 7512, 7513, 7514, 7515), 4)
 
     _NAME = 'ClassifierChain'
     _PARAMS = ('estimator', 'order', 'cv', 'chain_method', 'random_state', 'verbose', 'numeric_mode', 'device')
@@ -29607,7 +29614,7 @@ class ClassifierChain(_Estimator):
     estimators_ = _ResultAttribute('estimators_', 'The fitted classifiers, in chain order.')
     order_ = _Attribute('order_', 1, -1, 'The order of the outputs along the chain.')
     chain_method_ = _Attribute('chain_method_', 0, -1, 'The method each classifier hands the later ones.')
-_set_docs(ClassifierChain, (('fit', (7509, 7510, 7511, 1, 58, 59, 60, 61, 777, 1, 64, 65, 66, 67), 8), ('predict', (7512, 7513, 7514, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict_proba', (7515, 7516, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict_log_proba', (7517, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('decision_function', (7518, 7519, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (7520, 7521, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(ClassifierChain, (('fit', (7516, 7517, 7518, 1, 58, 59, 60, 61, 777, 1, 64, 65, 66, 67), 8), ('predict', (7519, 7520, 7521, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict_proba', (7522, 7523, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict_log_proba', (7524, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('decision_function', (7525, 7526, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (7527, 7528, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- RegressorChain
@@ -29618,7 +29625,7 @@ _M_RegressorChain_score = _Method('RegressorChain', 'score', 0)
 
 
 class RegressorChain(_Estimator):
-    __doc__ = _doc((7522, 1, 2, 3, 2503, 7523, 7524, 7485, 7486, 7487, 7488, 7525, 7526, 7527, 7528, 135, 7499, 7500, 7501, 1311, 1312, 22, 23, 24, 1148, 7253, 25, 1876, 1005, 28, 7502, 1044, 1045, 1, 31, 3, 32, 612, 1355, 7529, 7505, 7506), 4)
+    __doc__ = _doc((7529, 1, 2, 3, 2503, 7530, 7531, 7492, 7493, 7494, 7495, 7532, 7533, 7534, 7535, 135, 7506, 7507, 7508, 1311, 1312, 22, 23, 24, 1148, 7260, 25, 1876, 1005, 28, 7509, 1044, 1045, 1, 31, 3, 32, 612, 1355, 7536, 7512, 7513), 4)
 
     _NAME = 'RegressorChain'
     _PARAMS = ('estimator', 'order', 'cv', 'random_state', 'verbose', 'numeric_mode', 'device')
@@ -29652,7 +29659,7 @@ class RegressorChain(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
     estimators_ = _ResultAttribute('estimators_', 'The fitted regressors, in chain order.')
     order_ = _Attribute('order_', 1, -1, 'The order of the outputs along the chain.')
-_set_docs(RegressorChain, (('fit', (7530, 7531, 5545, 1, 58, 59, 60, 61, 777, 1, 64, 65, 66, 67), 8), ('predict', (7532, 7533, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (7534, 7535, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(RegressorChain, (('fit', (7537, 7538, 5552, 1, 58, 59, 60, 61, 777, 1, 64, 65, 66, 67), 8), ('predict', (7539, 7540, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (7541, 7542, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- SelfTrainingClassifier
@@ -29666,7 +29673,7 @@ _M_SelfTrainingClassifier_score = _Method('SelfTrainingClassifier', 'score', 0)
 
 
 class SelfTrainingClassifier(_Estimator):
-    __doc__ = _doc((7536, 1, 2, 3, 1234, 7537, 7538, 7539, 7540, 7541, 7542, 7543, 7544, 7545, 7546, 7547, 7548, 1148, 7253, 25, 1876, 1005, 28, 7549, 1044, 1045, 1, 31, 3, 2154, 7550, 32, 612, 1252, 7551, 7552, 7553, 7554, 7555, 534, 7556, 7557, 7558), 4)
+    __doc__ = _doc((7543, 1, 2, 3, 1234, 7544, 7545, 7546, 7547, 7548, 7549, 7550, 7551, 7552, 7553, 7554, 7555, 1148, 7260, 25, 1876, 1005, 28, 7556, 1044, 1045, 1, 31, 3, 2154, 7557, 32, 612, 1252, 7558, 7559, 7560, 7561, 7562, 534, 7563, 7564, 7565), 4)
 
     _NAME = 'SelfTrainingClassifier'
     _PARAMS = ('estimator', 'threshold', 'criterion', 'k_best', 'max_iter', 'verbose', 'numeric_mode', 'device')
@@ -29711,7 +29718,7 @@ class SelfTrainingClassifier(_Estimator):
     labeled_iter_ = _Attribute('labeled_iter_', 1, -1, 'The round each training row was labelled in: 0 for a row labelled in y, -1 for a row never labelled.')
     n_iter_ = _Attribute('n_iter_', 0, -1, 'The number of self-training rounds run.')
     termination_condition_ = _Attribute('termination_condition_', 0, -1, "Why self-training stopped: 'max_iter', 'no_change' or 'all_labeled'.")
-_set_docs(SelfTrainingClassifier, (('fit', (7559, 7560, 7561, 2699, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (7562, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (7563, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (7564, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('decision_function', (7565, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (7460, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(SelfTrainingClassifier, (('fit', (7566, 7567, 7568, 2699, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (7569, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (7570, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (7571, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('decision_function', (7572, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (7467, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- FixedThresholdClassifier
@@ -29725,7 +29732,7 @@ _M_FixedThresholdClassifier_score = _Method('FixedThresholdClassifier', 'score',
 
 
 class FixedThresholdClassifier(_Estimator):
-    __doc__ = _doc((7566, 1, 2, 3, 2503, 7567, 7568, 7569, 7570, 7571, 7572, 7573, 7574, 7575, 25, 1876, 1005, 28, 7549, 1044, 1045, 1, 31, 3, 2154, 2727, 32, 612, 1252, 1253), 4)
+    __doc__ = _doc((7573, 1, 2, 3, 2503, 7574, 7575, 7576, 7577, 7578, 7579, 7580, 7581, 7582, 25, 1876, 1005, 28, 7556, 1044, 1045, 1, 31, 3, 2154, 2727, 32, 612, 1252, 1253), 4)
 
     _NAME = 'FixedThresholdClassifier'
     _PARAMS = ('estimator', 'threshold', 'pos_label', 'response_method', 'numeric_mode', 'device')
@@ -29766,7 +29773,7 @@ class FixedThresholdClassifier(_Estimator):
     classes_ = _Attribute('classes_', 1, -1, 'The class labels seen in fit, sorted.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
     estimator_ = _ResultAttribute('estimator_', 'The fitted estimator.')
-_set_docs(FixedThresholdClassifier, (('fit', (7576, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (7577, 7578, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (7579, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (7564, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('decision_function', (7565, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (7460, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(FixedThresholdClassifier, (('fit', (7583, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (7584, 7585, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (7586, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (7571, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('decision_function', (7572, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (7467, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- TunedThresholdClassifierCV
@@ -29780,7 +29787,7 @@ _M_TunedThresholdClassifierCV_score = _Method('TunedThresholdClassifierCV', 'sco
 
 
 class TunedThresholdClassifierCV(_Estimator):
-    __doc__ = _doc((7580, 1, 2, 3, 2503, 7567, 7581, 7582, 7583, 7584, 7585, 7586, 7573, 7574, 7575, 7587, 7588, 7589, 7590, 7591, 7592, 7593, 7594, 7595, 7596, 7597, 7598, 1144, 7599, 135, 7600, 7601, 7602, 727, 728, 729, 730, 731, 732, 7603, 7604, 25, 1876, 1005, 28, 7605, 2725, 2726, 1, 31, 3, 2154, 2727, 32, 612, 1252, 7606, 7607, 7608, 2352, 7609, 7610, 7611), 4)
+    __doc__ = _doc((7587, 1, 2, 3, 2503, 7574, 7588, 7589, 7590, 7591, 7592, 7593, 7580, 7581, 7582, 7594, 7595, 7596, 7597, 7598, 7599, 7600, 7601, 7602, 7603, 7604, 7605, 1144, 7606, 135, 7607, 7608, 7609, 727, 728, 729, 730, 731, 732, 7610, 7611, 25, 1876, 1005, 28, 7612, 2725, 2726, 1, 31, 3, 2154, 2727, 32, 612, 1252, 7613, 7614, 7615, 2352, 7616, 7617, 7618), 4)
 
     _NAME = 'TunedThresholdClassifierCV'
     _PARAMS = ('estimator', 'scoring', 'response_method', 'thresholds', 'cv', 'refit', 'n_jobs', 'random_state', 'store_cv_results', 'numeric_mode', 'device')
@@ -29824,7 +29831,7 @@ class TunedThresholdClassifierCV(_Estimator):
     best_threshold_ = _Attribute('best_threshold_', 0, -1, 'The decision threshold of the best mean score.')
     best_score_ = _Attribute('best_score_', 0, -1, 'The best mean score over the folds.')
     cv_results_ = _ResultAttribute('cv_results_', 'The candidate thresholds and their mean scores (with store_cv_results=True).')
-_set_docs(TunedThresholdClassifierCV, (('fit', (7612, 7613, 7614, 7615, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (7616, 7617, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (7579, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (7564, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('decision_function', (7565, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (7460, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(TunedThresholdClassifierCV, (('fit', (7619, 7620, 7621, 7622, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (7623, 7624, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (7586, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (7571, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('decision_function', (7572, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (7467, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- FrozenEstimator
@@ -29841,7 +29848,7 @@ _M_FrozenEstimator_score = _Method('FrozenEstimator', 'score', 0)
 
 
 class FrozenEstimator(_Estimator):
-    __doc__ = _doc((7618, 1, 2, 3, 2503, 7619, 7620, 25, 1876, 1005, 28, 7621, 1483, 606, 1, 31, 3, 2154, 7622, 32, 7623), 4)
+    __doc__ = _doc((7625, 1, 2, 3, 2503, 7626, 7627, 25, 1876, 1005, 28, 7628, 1483, 606, 1, 31, 3, 2154, 7629, 32, 7630), 4)
 
     _NAME = 'FrozenEstimator'
     _PARAMS = ('estimator', 'numeric_mode', 'device')
@@ -29890,7 +29897,7 @@ class FrozenEstimator(_Estimator):
 
     classes_ = _Attribute('classes_', 1, -1, "The estimator's class labels (a classifier).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features the estimator was fitted on.')
-_set_docs(FrozenEstimator, (('fit', (7624, 7625, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (7626, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict_proba', (7627, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (7564, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('decision_function', (7628, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('transform', (7629, 1, 58, 59, 60, 61, 1, 64, 65, 2743), 8), ('inverse_transform', (7630, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('score_samples', (7631, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (7632, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(FrozenEstimator, (('fit', (7631, 7632, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (7633, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict_proba', (7634, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (7571, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('decision_function', (7635, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('transform', (7636, 1, 58, 59, 60, 61, 1, 64, 65, 2743), 8), ('inverse_transform', (7637, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('score_samples', (7638, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (7639, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- GEE
@@ -29909,7 +29916,7 @@ _K_M_GEE_predict = ((b'exog', 'array|list|None'), (b'offset', 'array|list|None')
 
 
 class GEE(_Estimator):
-    __doc__ = _doc((7633, 7634, 1, 2, 3, 7635, 7636, 7637, 7638, 4229, 7639, 7640, 7641, 7642, 7643, 7644, 7645, 7646, 7647, 7648, 7649, 7650, 7651, 7652, 7653, 7654, 7655, 7656, 7657, 7658, 7659, 7660, 7661, 7662, 7663, 7664, 7665, 7666, 7667, 7668, 28, 7669, 7098, 3373, 1, 31, 3, 7670, 7671, 7672, 7673, 7674, 7675, 7676, 7677, 7678, 7679, 7680, 7681, 7682, 7683, 7684, 7685, 7686, 7687, 7688, 7689, 7690, 7691, 7692, 7693, 7694, 7695, 7696, 7697, 7698, 7699, 7700, 7701, 7702, 7703, 7704, 7705, 3943, 7706, 7707, 7708, 7709, 7710, 7711, 7712, 2884, 7713), 4)
+    __doc__ = _doc((7640, 7641, 1, 2, 3, 7642, 7643, 7644, 7645, 4229, 7646, 7647, 7648, 7649, 7650, 7651, 7652, 7653, 7654, 7655, 7656, 7657, 7658, 7659, 7660, 7661, 7662, 7663, 7664, 7665, 7666, 7667, 7668, 7669, 7670, 7671, 7672, 7673, 7674, 7675, 28, 7676, 7105, 3373, 1, 31, 3, 7677, 7678, 7679, 7680, 7681, 7682, 7683, 7684, 7685, 7686, 7687, 7688, 7689, 7690, 7691, 7692, 7693, 7694, 7695, 7696, 7697, 7698, 7699, 7700, 7701, 7702, 7703, 7704, 7705, 7706, 7707, 7708, 7709, 7710, 7711, 7712, 3943, 7713, 7714, 7715, 7716, 7717, 7718, 7719, 2884, 7720), 4)
 
     _NAME = 'GEE'
     _PARAMS = ('endog', 'exog', 'groups', 'time', 'family', 'cov_struct', 'missing', 'offset', 'exposure', 'dep_data', 'constraint', 'update_dep', 'weights', 'device')
@@ -29967,7 +29974,7 @@ class GEE(_Estimator):
     groups_ = _Attribute('groups_', 1, -1, 'The group labels, sorted, as they were given: numbers or text.')
     family_code_ = _Attribute('family_code_', 0, 3, "The family's code: 0 Gaussian, 1 binomial, 2 Poisson.")
     model = _ResultAttribute('model', 'The model that was fitted (an unfitted model with the same data and settings).')
-_set_docs(GEE, (('fit', (7714, 7715, 7716, 7717, 1, 58, 59, 7718, 7719, 7720, 7721, 7722, 7723, 7724, 7725, 7726, 7727, 7728, 7729, 7730, 7731, 7732, 7733, 7734, 7735, 7736, 7737, 7738, 7739, 7740, 7741, 7742, 7743, 1, 64, 65, 66, 67), 8), ('conf_int', (7744, 7745, 1497, 1, 58, 59, 689, 7746, 7747, 7748, 7749, 1, 64, 65, 7750, 7751), 8), ('cov_params', (7752, 7753, 1, 58, 59, 1, 64, 65, 7754, 7755), 8), ('score_test', (7756, 7757, 7758, 1, 58, 59, 1, 64, 65, 7759, 7760, 7761, 7762, 7763, 7764, 7765, 7766), 8), ('predict', (7767, 7768, 7769, 7770, 7771, 1, 58, 59, 7772, 7773, 7774, 7775, 7776, 7777, 7778, 1, 64, 65, 7779, 7780), 8),), _doc)
+_set_docs(GEE, (('fit', (7721, 7722, 7723, 7724, 1, 58, 59, 7725, 7726, 7727, 7728, 7729, 7730, 7731, 7732, 7733, 7734, 7735, 7736, 7737, 7738, 7739, 7740, 7741, 7742, 7743, 7744, 7745, 7746, 7747, 7748, 7749, 7750, 1, 64, 65, 66, 67), 8), ('conf_int', (7751, 7752, 1497, 1, 58, 59, 689, 7753, 7754, 7755, 7756, 1, 64, 65, 7757, 7758), 8), ('cov_params', (7759, 7760, 1, 58, 59, 1, 64, 65, 7761, 7762), 8), ('score_test', (7763, 7764, 7765, 1, 58, 59, 1, 64, 65, 7766, 7767, 7768, 7769, 7770, 7771, 7772, 7773), 8), ('predict', (7774, 7775, 7776, 7777, 7778, 1, 58, 59, 7779, 7780, 7781, 7782, 7783, 7784, 7785, 1, 64, 65, 7786, 7787), 8),), _doc)
 
 GEEResults = GEE
 
@@ -29986,7 +29993,7 @@ _K_M_MixedLM_predict = ((b'exog', 'array|list|None'), (b'offset', 'array|list|No
 
 
 class MixedLM(_Estimator):
-    __doc__ = _doc((7781, 7634, 1, 2, 3, 7635, 7636, 7637, 7782, 7639, 7783, 7784, 7785, 7786, 7787, 7788, 7789, 7790, 7791, 7792, 7793, 7794, 7650, 7651, 28, 7669, 7098, 3373, 1, 31, 3, 7795, 7796, 7797, 7798, 7799, 7800, 7801, 7802, 7803, 7804, 7805, 7806, 7807, 7808, 7809, 7810, 7811, 7812, 7813, 7814, 7815, 7816, 7817, 7688, 7818, 7819, 7820, 7821, 7822, 7709, 7710, 7696, 7823, 7698, 7699, 7824, 7825, 7826, 7827, 7828, 7829, 7830, 7831, 7832, 7833, 7700, 7834, 7702, 7835, 7836, 7837, 7838, 7839, 7840, 7841, 7842, 7843, 3943, 7706, 7707, 7708, 7711, 7844, 2884, 7713), 4)
+    __doc__ = _doc((7788, 7641, 1, 2, 3, 7642, 7643, 7644, 7789, 7646, 7790, 7791, 7792, 7793, 7794, 7795, 7796, 7797, 7798, 7799, 7800, 7801, 7657, 7658, 28, 7676, 7105, 3373, 1, 31, 3, 7802, 7803, 7804, 7805, 7806, 7807, 7808, 7809, 7810, 7811, 7812, 7813, 7814, 7815, 7816, 7817, 7818, 7819, 7820, 7821, 7822, 7823, 7824, 7695, 7825, 7826, 7827, 7828, 7829, 7716, 7717, 7703, 7830, 7705, 7706, 7831, 7832, 7833, 7834, 7835, 7836, 7837, 7838, 7839, 7840, 7707, 7841, 7709, 7842, 7843, 7844, 7845, 7846, 7847, 7848, 7849, 7850, 3943, 7713, 7714, 7715, 7718, 7851, 2884, 7720), 4)
 
     _NAME = 'MixedLM'
     _PARAMS = ('endog', 'exog', 'groups', 'exog_re', 'exog_vc', 'use_sqrt', 'missing', 'device')
@@ -30049,7 +30056,7 @@ class MixedLM(_Estimator):
     n_groups = _Attribute('n_groups', 0, 3, 'Groups.')
     family_code_ = _Attribute('family_code_', 0, 3, "The family's code (0: Gaussian).")
     model = _ResultAttribute('model', 'The model that was fitted (an unfitted model with the same data and settings).')
-_set_docs(MixedLM, (('fit', (7845, 7846, 7847, 7848, 7849, 7850, 1, 58, 59, 7722, 7851, 7852, 7853, 7854, 7855, 7856, 7857, 7858, 7859, 7860, 7861, 7862, 7863, 7864, 7865, 7866, 7867, 7868, 7869, 7870, 7871, 7872, 7873, 7874, 7875, 7876, 7877, 7878, 7879, 7880, 7881, 7882, 7883, 7884, 1, 64, 65, 66, 67), 8), ('conf_int', (7744, 7745, 1497, 1, 58, 59, 689, 7746, 1, 64, 65, 7750, 7885), 8), ('cov_params', (7886, 7887, 7888, 1, 58, 59, 1, 64, 65, 7754, 7889), 8), ('predict', (7767, 7768, 7769, 7770, 7771, 1, 58, 59, 7772, 7890, 7775, 7776, 7777, 7778, 1, 64, 65, 7779, 7891), 8),), _doc)
+_set_docs(MixedLM, (('fit', (7852, 7853, 7854, 7855, 7856, 7857, 1, 58, 59, 7729, 7858, 7859, 7860, 7861, 7862, 7863, 7864, 7865, 7866, 7867, 7868, 7869, 7870, 7871, 7872, 7873, 7874, 7875, 7876, 7877, 7878, 7879, 7880, 7881, 7882, 7883, 7884, 7885, 7886, 7887, 7888, 7889, 7890, 7891, 1, 64, 65, 66, 67), 8), ('conf_int', (7751, 7752, 1497, 1, 58, 59, 689, 7753, 1, 64, 65, 7757, 7892), 8), ('cov_params', (7893, 7894, 7895, 1, 58, 59, 1, 64, 65, 7761, 7896), 8), ('predict', (7774, 7775, 7776, 7777, 7778, 1, 58, 59, 7779, 7897, 7782, 7783, 7784, 7785, 1, 64, 65, 7786, 7898), 8),), _doc)
 
 MixedLMResults = MixedLM
 
@@ -30068,7 +30075,7 @@ _K_M_MixedGLM_predict = ((b'exog', 'array|list|None'), (b'offset', 'array|list|N
 
 
 class MixedGLM(_Estimator):
-    __doc__ = _doc((7892, 1, 2, 3, 7635, 7893, 7637, 7894, 7639, 7783, 7784, 7895, 7644, 7896, 7897, 7650, 7898, 28, 7669, 7098, 3373, 1, 31, 3, 7795, 7796, 7670, 7899, 7800, 7801, 7672, 7801, 7674, 7675, 7676, 7677, 7678, 7900, 7814, 7901, 7819, 7902, 7709, 7710, 7696, 7903, 7698, 7699, 7824, 7904, 7826, 7905, 7828, 7906, 7907, 7908, 7909, 7910, 7700, 7834, 7702, 7835, 7836, 7837, 7838, 7911, 7840, 7841, 7842, 7843, 3943, 7706, 7707, 7708, 7711, 7912, 2884, 7713), 4)
+    __doc__ = _doc((7899, 1, 2, 3, 7642, 7900, 7644, 7901, 7646, 7790, 7791, 7902, 7651, 7903, 7904, 7657, 7905, 28, 7676, 7105, 3373, 1, 31, 3, 7802, 7803, 7677, 7906, 7807, 7808, 7679, 7808, 7681, 7682, 7683, 7684, 7685, 7907, 7821, 7908, 7826, 7909, 7716, 7717, 7703, 7910, 7705, 7706, 7831, 7911, 7833, 7912, 7835, 7913, 7914, 7915, 7916, 7917, 7707, 7841, 7709, 7842, 7843, 7844, 7845, 7918, 7847, 7848, 7849, 7850, 3943, 7713, 7714, 7715, 7718, 7919, 2884, 7720), 4)
 
     _NAME = 'MixedGLM'
     _PARAMS = ('endog', 'exog', 'groups', 'exog_re', 'family', 'missing', 'device')
@@ -30128,7 +30135,7 @@ class MixedGLM(_Estimator):
     n_groups = _Attribute('n_groups', 0, 3, 'Groups.')
     family_code_ = _Attribute('family_code_', 0, 3, "The family's code: 1 binomial, 2 Poisson.")
     model = _ResultAttribute('model', 'The model that was fitted (an unfitted model with the same data and settings).')
-_set_docs(MixedGLM, (('fit', (7913, 7914, 7848, 7915, 1, 58, 59, 7875, 7916, 7917, 4165, 7918, 7881, 7882, 7883, 7884, 1, 64, 65, 66, 67), 8), ('conf_int', (7744, 7745, 1497, 1, 58, 59, 689, 7746, 1, 64, 65, 7750, 7919), 8), ('cov_params', (7752, 7753, 1, 58, 59, 1, 64, 65, 7754, 7920), 8), ('predict', (7767, 7768, 7769, 7770, 7771, 1, 58, 59, 7772, 7890, 7775, 7776, 7777, 7778, 1, 64, 65, 7779, 7921), 8),), _doc)
+_set_docs(MixedGLM, (('fit', (7920, 7921, 7855, 7922, 1, 58, 59, 7882, 7923, 7924, 4165, 7925, 7888, 7889, 7890, 7891, 1, 64, 65, 66, 67), 8), ('conf_int', (7751, 7752, 1497, 1, 58, 59, 689, 7753, 1, 64, 65, 7757, 7926), 8), ('cov_params', (7759, 7760, 1, 58, 59, 1, 64, 65, 7761, 7927), 8), ('predict', (7774, 7775, 7776, 7777, 7778, 1, 58, 59, 7779, 7897, 7782, 7783, 7784, 7785, 1, 64, 65, 7786, 7928), 8),), _doc)
 
 MixedGLMResults = MixedGLM
 
@@ -30137,7 +30144,7 @@ MixedGLMResults = MixedGLM
 
 
 class Gaussian(_Estimator):
-    __doc__ = _doc((7922, 1, 2, 3, 7923, 7924), 4)
+    __doc__ = _doc((7929, 1, 2, 3, 7930, 7931), 4)
 
     _NAME = 'Gaussian'
     _PARAMS = ('link',)
@@ -30159,7 +30166,7 @@ class Gaussian(_Estimator):
 
 
 class Binomial(_Estimator):
-    __doc__ = _doc((7925, 1, 2, 3, 7923, 7926), 4)
+    __doc__ = _doc((7932, 1, 2, 3, 7930, 7933), 4)
 
     _NAME = 'Binomial'
     _PARAMS = ('link',)
@@ -30181,7 +30188,7 @@ class Binomial(_Estimator):
 
 
 class Poisson(_Estimator):
-    __doc__ = _doc((7927, 1, 2, 3, 7923, 7928), 4)
+    __doc__ = _doc((7934, 1, 2, 3, 7930, 7935), 4)
 
     _NAME = 'Poisson'
     _PARAMS = ('link',)
@@ -30203,7 +30210,7 @@ class Poisson(_Estimator):
 
 
 class Independence(_Estimator):
-    __doc__ = _doc((7929, 7930), 4)
+    __doc__ = _doc((7936, 7937), 4)
 
     _NAME = 'Independence'
     _PARAMS = ()
@@ -30224,7 +30231,7 @@ class Independence(_Estimator):
 
 
 class Exchangeable(_Estimator):
-    __doc__ = _doc((7931, 7932), 4)
+    __doc__ = _doc((7938, 7939), 4)
 
     _NAME = 'Exchangeable'
     _PARAMS = ()
@@ -30245,7 +30252,7 @@ class Exchangeable(_Estimator):
 
 
 class Autoregressive(_Estimator):
-    __doc__ = _doc((7933, 1, 2, 3, 7934, 7935, 7936, 7937, 7938, 7939), 4)
+    __doc__ = _doc((7940, 1, 2, 3, 7941, 7942, 7943, 7944, 7945, 7946), 4)
 
     _NAME = 'Autoregressive'
     _PARAMS = ('dist_func', 'grid')
@@ -30277,7 +30284,7 @@ _K_M_GaussianMixture_sample = ((b'n_samples', ''),)
 
 
 class GaussianMixture(_Estimator):
-    __doc__ = _doc((7940, 1, 2, 3, 7941, 7942, 7943, 7944, 2658, 7945, 7946, 7947, 4725, 7948, 7949, 7950, 7951, 7952, 7953, 7954, 7955, 7956, 7957, 7958, 135, 7959, 7960, 7961, 2484, 2485, 2486, 2487, 2488, 985, 7962, 1244, 7253, 7963, 7253, 25, 1876, 1005, 28, 2112, 30, 1006, 1007, 1008, 1, 31, 3, 7964, 7965, 2160, 7966, 7967, 7968, 7969, 7970, 7971, 7972, 7973, 7974, 7975, 7976, 534, 7977, 391, 7978, 7979, 7980, 7981, 7982, 7983, 32, 1494), 4)
+    __doc__ = _doc((7947, 1, 2, 3, 7948, 7949, 7950, 7951, 2658, 7952, 7953, 7954, 4725, 7955, 7956, 7957, 7958, 7959, 7960, 7961, 7962, 7963, 7964, 7965, 135, 7966, 7967, 7968, 2484, 2485, 2486, 2487, 2488, 985, 7969, 1244, 7260, 7970, 7260, 25, 1876, 1005, 28, 2112, 30, 1006, 1007, 1008, 1, 31, 3, 7971, 7972, 2160, 7973, 7974, 7975, 7976, 7977, 7978, 7979, 7980, 7981, 7982, 7983, 534, 7984, 391, 7985, 7986, 7987, 7988, 7989, 7990, 32, 1494), 4)
 
     _NAME = 'GaussianMixture'
     _PARAMS = ('n_components', 'covariance_type', 'tol', 'reg_covar', 'max_iter', 'n_init', 'init_params', 'weights_init', 'means_init', 'precisions_init', 'random_state', 'warm_start', 'verbose', 'verbose_interval', 'numeric_mode', 'device', 'devices')
@@ -30337,7 +30344,7 @@ class GaussianMixture(_Estimator):
     lower_bound_ = _Attribute('lower_bound_', 0, -1, 'Lower bound on the log likelihood at the end of the fit.')
     lower_bounds_ = _Attribute('lower_bounds_', 1, -1, 'The lower bound on the log likelihood at each EM iteration of the best fit, n_iter_ values. Saved with the model.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(GaussianMixture, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5738, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score_samples', (7984, 7985, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (7986, 7987, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1027), 8), ('bic', (7988, 7989, 7990, 1, 58, 59, 60, 61, 1, 64, 65, 1027), 8), ('aic', (7991, 7992, 1, 58, 59, 60, 61, 1, 64, 65, 1027), 8), ('sample', (7993, 7994, 7995, 7996, 7997, 7998, 7999, 1, 58, 59, 2069, 8000, 1, 64, 65, 8001, 246, 247, 8002, 8003, 8004), 8),), _doc)
+_set_docs(GaussianMixture, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5745, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score_samples', (7991, 7992, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (7993, 7994, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1027), 8), ('bic', (7995, 7996, 7997, 1, 58, 59, 60, 61, 1, 64, 65, 1027), 8), ('aic', (7998, 7999, 1, 58, 59, 60, 61, 1, 64, 65, 1027), 8), ('sample', (8000, 8001, 8002, 8003, 8004, 8005, 8006, 1, 58, 59, 2069, 8007, 1, 64, 65, 8008, 246, 247, 8009, 8010, 8011), 8),), _doc)
 
 
 # ---- MLPRegressor
@@ -30349,7 +30356,7 @@ _M_MLPRegressor_score = _Method('MLPRegressor', 'score', 0)
 
 
 class MLPRegressor(_Estimator):
-    __doc__ = _doc((8005, 1, 2, 3, 4690, 8006, 8007, 8008, 8009, 8010, 8011, 8012, 8013, 8014, 8015, 8016, 8017, 8018, 8019, 8020, 8021, 8022, 8023, 8024, 8025, 8026, 8027, 8028, 8029, 8030, 8031, 8032, 8033, 8034, 8035, 8036, 8037, 840, 1087, 135, 8038, 8039, 1091, 1092, 1093, 1094, 1095, 597, 8040, 1148, 8041, 8042, 985, 8043, 8044, 8045, 8046, 8047, 8048, 8049, 8050, 8051, 8052, 1079, 8053, 8054, 8055, 8056, 8057, 8058, 8059, 8060, 4617, 8061, 8062, 8063, 8064, 8065, 8066, 8067, 8068, 4774, 8069, 8070, 8071, 8072, 25, 8073, 8074, 28, 8075, 1044, 1045, 8076, 8077, 8078, 8079, 8080, 8081, 8082, 8083, 8084, 8085, 8086, 8087, 8088, 8089, 8090, 8091, 8092, 8093, 8094, 8095, 8096, 8097, 8098, 8099, 8100, 8101, 8102, 8103, 8104, 8105, 8106, 8107, 8108, 1, 31, 3, 534, 8109, 8110, 8111, 8112, 8113, 8114, 8115, 8116, 8117, 8118, 8119, 8120, 8121, 8122, 8123, 8124, 8125, 8126, 8127, 8128, 8129, 8130, 8131, 8132, 1115, 1116, 1117, 2925, 8133, 32, 8134), 4)
+    __doc__ = _doc((8012, 1, 2, 3, 4690, 8013, 8014, 8015, 8016, 8017, 8018, 8019, 8020, 8021, 8022, 8023, 8024, 8025, 8026, 8027, 8028, 8029, 8030, 8031, 8032, 8033, 8034, 8035, 8036, 8037, 8038, 8039, 8040, 8041, 8042, 8043, 8044, 840, 1087, 135, 8045, 8046, 1091, 1092, 1093, 1094, 1095, 597, 8047, 1148, 8048, 8049, 985, 8050, 8051, 8052, 8053, 8054, 8055, 8056, 8057, 8058, 8059, 1079, 8060, 8061, 8062, 8063, 8064, 8065, 8066, 8067, 4617, 8068, 8069, 8070, 8071, 8072, 8073, 8074, 8075, 4780, 8076, 8077, 8078, 8079, 25, 8080, 8081, 28, 8082, 1044, 1045, 8083, 8084, 8085, 8086, 8087, 8088, 8089, 8090, 8091, 8092, 8093, 8094, 8095, 8096, 8097, 8098, 8099, 8100, 8101, 8102, 8103, 8104, 8105, 8106, 8107, 8108, 8109, 8110, 8111, 8112, 8113, 8114, 8115, 1, 31, 3, 534, 8116, 8117, 8118, 8119, 8120, 8121, 8122, 8123, 8124, 8125, 8126, 8127, 8128, 8129, 8130, 8131, 8132, 8133, 8134, 8135, 8136, 8137, 8138, 8139, 1115, 1116, 1117, 2925, 8140, 32, 8141), 4)
 
     _NAME = 'MLPRegressor'
     _PARAMS = ('loss', 'hidden_layer_sizes', 'activation', 'solver', 'alpha', 'batch_size', 'learning_rate', 'learning_rate_init', 'power_t', 'max_iter', 'shuffle', 'random_state', 'tol', 'verbose', 'warm_start', 'momentum', 'nesterovs_momentum', 'early_stopping', 'validation_fraction', 'beta_1', 'beta_2', 'epsilon', 'n_iter_no_change', 'max_fun', 'numeric_mode', 'device', 'operand_format')
@@ -30395,7 +30402,7 @@ class MLPRegressor(_Estimator):
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.')
     n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of outputs.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
-_set_docs(MLPRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (8135, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(MLPRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (8142, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- MLPClassifier
@@ -30409,7 +30416,7 @@ _M_MLPClassifier_score = _Method('MLPClassifier', 'score', 0)
 
 
 class MLPClassifier(_Estimator):
-    __doc__ = _doc((8136, 8137, 8138, 8139, 1, 2, 3, 8010, 8011, 8012, 8013, 8014, 8015, 8016, 8017, 8018, 8019, 8020, 8021, 8022, 8023, 8024, 8025, 8026, 8027, 8028, 8029, 8030, 8031, 8032, 8033, 8034, 8035, 8036, 8037, 840, 1087, 135, 8038, 8039, 1091, 1092, 1093, 1094, 1095, 597, 8040, 1148, 8041, 8042, 985, 8043, 8044, 8045, 8046, 8047, 8048, 8049, 8050, 8051, 8052, 1079, 8053, 8054, 8055, 8056, 8140, 8141, 8142, 8143, 4617, 8061, 8062, 8063, 8064, 8065, 8066, 8067, 8068, 4774, 8069, 8070, 8071, 8072, 25, 8073, 8074, 28, 8075, 1044, 1045, 8076, 8144, 8145, 8146, 8147, 8148, 8149, 8150, 8151, 8152, 8153, 8154, 8155, 8089, 8090, 8091, 8092, 8093, 8094, 8095, 8096, 8156, 8157, 8158, 8159, 8160, 8161, 8162, 8163, 8164, 8165, 8166, 8167, 1, 31, 3, 1109, 1110, 534, 8109, 8110, 8111, 8112, 8113, 8114, 8115, 8168, 8117, 8118, 8119, 8120, 8121, 8122, 8123, 8124, 8125, 8126, 8127, 8128, 8129, 8130, 8131, 8132, 1115, 1116, 1117, 2925, 8133, 32, 8134), 4)
+    __doc__ = _doc((8143, 8144, 8145, 8146, 1, 2, 3, 8017, 8018, 8019, 8020, 8021, 8022, 8023, 8024, 8025, 8026, 8027, 8028, 8029, 8030, 8031, 8032, 8033, 8034, 8035, 8036, 8037, 8038, 8039, 8040, 8041, 8042, 8043, 8044, 840, 1087, 135, 8045, 8046, 1091, 1092, 1093, 1094, 1095, 597, 8047, 1148, 8048, 8049, 985, 8050, 8051, 8052, 8053, 8054, 8055, 8056, 8057, 8058, 8059, 1079, 8060, 8061, 8062, 8063, 8147, 8148, 8149, 8150, 4617, 8068, 8069, 8070, 8071, 8072, 8073, 8074, 8075, 4780, 8076, 8077, 8078, 8079, 25, 8080, 8081, 28, 8082, 1044, 1045, 8083, 8151, 8152, 8153, 8154, 8155, 8156, 8157, 8158, 8159, 8160, 8161, 8162, 8096, 8097, 8098, 8099, 8100, 8101, 8102, 8103, 8163, 8164, 8165, 8166, 8167, 8168, 8169, 8170, 8171, 8172, 8173, 8174, 1, 31, 3, 1109, 1110, 534, 8116, 8117, 8118, 8119, 8120, 8121, 8122, 8175, 8124, 8125, 8126, 8127, 8128, 8129, 8130, 8131, 8132, 8133, 8134, 8135, 8136, 8137, 8138, 8139, 1115, 1116, 1117, 2925, 8140, 32, 8141), 4)
 
     _NAME = 'MLPClassifier'
     _PARAMS = ('hidden_layer_sizes', 'activation', 'solver', 'alpha', 'batch_size', 'learning_rate', 'learning_rate_init', 'power_t', 'max_iter', 'shuffle', 'random_state', 'tol', 'verbose', 'warm_start', 'momentum', 'nesterovs_momentum', 'early_stopping', 'validation_fraction', 'beta_1', 'beta_2', 'epsilon', 'n_iter_no_change', 'max_fun', 'numeric_mode', 'device', 'operand_format')
@@ -30462,7 +30469,7 @@ class MLPClassifier(_Estimator):
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.')
     n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of outputs.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
-_set_docs(MLPClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (8135, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (8169, 8170, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict_log_proba', (8171, 8172, 1497, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(MLPClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (8142, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (8176, 8177, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict_log_proba', (8178, 8179, 1497, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- MultiTaskElasticNet
@@ -30473,7 +30480,7 @@ _M_MultiTaskElasticNet_score = _Method('MultiTaskElasticNet', 'score', 0)
 
 
 class MultiTaskElasticNet(_Estimator):
-    __doc__ = _doc((8173, 8174, 8175, 1, 2, 3, 960, 8176, 962, 8177, 307, 8178, 978, 8179, 599, 8180, 597, 8181, 8182, 8183, 985, 986, 987, 8184, 992, 8185, 994, 8186, 997, 8187, 8188, 8189, 8190, 25, 8191, 3523, 28, 1942, 1044, 1045, 1, 31, 3, 760, 8192, 746, 8193, 534, 8194, 1012, 8195, 8196, 8197, 32, 1014), 4)
+    __doc__ = _doc((8180, 8181, 8182, 1, 2, 3, 960, 8183, 962, 8184, 307, 8185, 978, 8186, 599, 8187, 597, 8188, 8189, 8190, 985, 986, 987, 8191, 992, 8192, 994, 8193, 997, 8194, 8195, 8196, 8197, 25, 8198, 3523, 28, 1942, 1044, 1045, 1, 31, 3, 760, 8199, 746, 8200, 534, 8201, 1012, 8202, 8203, 8204, 32, 1014), 4)
 
     _NAME = 'MultiTaskElasticNet'
     _PARAMS = ('alpha', 'l1_ratio', 'fit_intercept', 'copy_X', 'max_iter', 'tol', 'warm_start', 'random_state', 'selection', 'numeric_mode', 'device')
@@ -30509,7 +30516,7 @@ class MultiTaskElasticNet(_Estimator):
     dual_gap_ = _Attribute('dual_gap_', 0, -1, 'The duality gap at the end of the fit, divided by the number of rows.')
     eps_ = _Attribute('eps_', 0, -1, 'The tolerance of the gap test: tol times the squared norm of the (centred) y.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(MultiTaskElasticNet, (('fit', (8198, 8199, 8200, 8201, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (8202, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (8203, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(MultiTaskElasticNet, (('fit', (8205, 8206, 8207, 8208, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (8209, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (8210, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- MultiTaskLasso
@@ -30520,7 +30527,7 @@ _M_MultiTaskLasso_score = _Method('MultiTaskLasso', 'score', 0)
 
 
 class MultiTaskLasso(_Estimator):
-    __doc__ = _doc((8204, 8205, 8206, 1, 2, 3, 960, 8207, 307, 8208, 978, 8208, 599, 8208, 597, 8208, 985, 8209, 8210, 135, 8211, 8212, 8213, 8214, 8215, 731, 732, 997, 8216, 25, 8217, 1005, 28, 8218, 606, 1, 31, 3, 760, 8219, 746, 8193, 534, 8194, 1012, 8195, 8196, 8197, 32, 1014), 4)
+    __doc__ = _doc((8211, 8212, 8213, 1, 2, 3, 960, 8214, 307, 8215, 978, 8215, 599, 8215, 597, 8215, 985, 8216, 8217, 135, 8218, 8219, 8220, 8221, 8222, 731, 732, 997, 8223, 25, 8224, 1005, 28, 8225, 606, 1, 31, 3, 760, 8226, 746, 8200, 534, 8201, 1012, 8202, 8203, 8204, 32, 1014), 4)
 
     _NAME = 'MultiTaskLasso'
     _PARAMS = ('alpha', 'fit_intercept', 'copy_X', 'max_iter', 'tol', 'warm_start', 'random_state', 'selection', 'numeric_mode', 'device')
@@ -30556,7 +30563,7 @@ class MultiTaskLasso(_Estimator):
     dual_gap_ = _Attribute('dual_gap_', 0, -1, 'The duality gap at the end of the fit, divided by the number of rows.')
     eps_ = _Attribute('eps_', 0, -1, 'The tolerance of the gap test: tol times the squared norm of the (centred) y.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(MultiTaskLasso, (('fit', (8220, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (8202, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (8203, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(MultiTaskLasso, (('fit', (8227, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (8209, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (8210, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- MultiTaskElasticNetCV
@@ -30567,7 +30574,7 @@ _M_MultiTaskElasticNetCV_score = _Method('MultiTaskElasticNetCV', 'score', 0)
 
 
 class MultiTaskElasticNetCV(_Estimator):
-    __doc__ = _doc((8221, 8222, 1, 2, 3, 8223, 8224, 8225, 8226, 8227, 8228, 8229, 8230, 307, 8231, 599, 8232, 597, 8233, 2840, 8234, 8235, 978, 8179, 8236, 7253, 1144, 8237, 8238, 992, 8239, 8240, 8241, 997, 8187, 8188, 8189, 8190, 25, 8191, 3523, 28, 1942, 1044, 1045, 1, 31, 3, 760, 8242, 746, 8243, 8244, 8245, 8246, 8247, 534, 8248, 1012, 8249, 8250, 8251, 8252, 8253, 8254, 32, 1014), 4)
+    __doc__ = _doc((8228, 8229, 1, 2, 3, 8230, 8231, 8232, 8233, 8234, 8235, 8236, 8237, 307, 8238, 599, 8239, 597, 8240, 2840, 8241, 8242, 978, 8186, 8243, 7260, 1144, 8244, 8245, 992, 8246, 8247, 8248, 997, 8194, 8195, 8196, 8197, 25, 8198, 3523, 28, 1942, 1044, 1045, 1, 31, 3, 760, 8249, 746, 8250, 8251, 8252, 8253, 8254, 534, 8255, 1012, 8256, 8257, 8258, 8259, 8260, 8261, 32, 1014), 4)
 
     _NAME = 'MultiTaskElasticNetCV'
     _PARAMS = ('l1_ratio', 'eps', 'alphas', 'fit_intercept', 'max_iter', 'tol', 'cv', 'copy_X', 'verbose', 'n_jobs', 'random_state', 'selection', 'numeric_mode', 'device')
@@ -30606,7 +30613,7 @@ class MultiTaskElasticNetCV(_Estimator):
     alphas_ = _Attribute('alphas_', -2, -1, 'The alphas of the path: shape (n_alphas,) for one l1_ratio, else (n_l1_ratio, n_alphas).')
     mse_path_ = _Attribute('mse_path_', -2, -1, 'The held-out mean squared error of each alpha and fold: shape (n_alphas, n_folds) for one l1_ratio, else (n_l1_ratio, n_alphas, n_folds).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(MultiTaskElasticNetCV, (('fit', (8255, 8256, 8257, 8258, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (8202, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (8203, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(MultiTaskElasticNetCV, (('fit', (8262, 8263, 8264, 8265, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (8209, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (8210, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- MultiTaskLassoCV
@@ -30617,7 +30624,7 @@ _M_MultiTaskLassoCV_score = _Method('MultiTaskLassoCV', 'score', 0)
 
 
 class MultiTaskLassoCV(_Estimator):
-    __doc__ = _doc((8259, 8260, 1, 2, 3, 8226, 8261, 8228, 8261, 307, 8261, 599, 8261, 597, 8261, 978, 8261, 2840, 8261, 8262, 8261, 1144, 8261, 135, 8263, 8212, 8213, 8214, 8215, 731, 732, 997, 8264, 25, 8265, 1005, 28, 8266, 606, 1, 31, 3, 760, 8242, 746, 8243, 8244, 8245, 534, 8248, 1012, 8249, 8267, 8268, 8269, 8270, 32, 1014), 4)
+    __doc__ = _doc((8266, 8267, 1, 2, 3, 8233, 8268, 8235, 8268, 307, 8268, 599, 8268, 597, 8268, 978, 8268, 2840, 8268, 8269, 8268, 1144, 8268, 135, 8270, 8219, 8220, 8221, 8222, 731, 732, 997, 8271, 25, 8272, 1005, 28, 8273, 606, 1, 31, 3, 760, 8249, 746, 8250, 8251, 8252, 534, 8255, 1012, 8256, 8274, 8275, 8276, 8277, 32, 1014), 4)
 
     _NAME = 'MultiTaskLassoCV'
     _PARAMS = ('eps', 'alphas', 'fit_intercept', 'max_iter', 'tol', 'copy_X', 'cv', 'verbose', 'n_jobs', 'random_state', 'selection', 'numeric_mode', 'device')
@@ -30655,7 +30662,7 @@ class MultiTaskLassoCV(_Estimator):
     alphas_ = _Attribute('alphas_', 1, -1, 'The alphas of the path, shape (n_alphas,).')
     mse_path_ = _Attribute('mse_path_', 2, -1, 'The held-out mean squared error of each alpha and fold, shape (n_alphas, n_folds).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(MultiTaskLassoCV, (('fit', (8271, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (8202, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (8203, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(MultiTaskLassoCV, (('fit', (8278, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (8209, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (8210, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- GaussianNB
@@ -30670,7 +30677,7 @@ _M_GaussianNB_score = _Method('GaussianNB', 'score', 0)
 
 
 class GaussianNB(_Estimator):
-    __doc__ = _doc((8272, 1, 2, 3, 2142, 8273, 6772, 8274, 8275, 25, 8276, 8074, 28, 1942, 1044, 1045, 1, 31, 3, 2154, 2155, 8277, 8278, 8279, 8280, 8281, 8282, 8283, 8284, 8285, 8286, 8287, 8288, 32, 2170, 2171, 2172), 4)
+    __doc__ = _doc((8279, 1, 2, 3, 2142, 8280, 6779, 8281, 8282, 25, 8283, 8081, 28, 1942, 1044, 1045, 1, 31, 3, 2154, 2155, 8284, 8285, 8286, 8287, 8288, 8289, 8290, 8291, 8292, 8293, 8294, 8295, 32, 2170, 2171, 2172), 4)
 
     _NAME = 'GaussianNB'
     _PARAMS = ('priors', 'var_smoothing', 'numeric_mode', 'device')
@@ -30720,7 +30727,7 @@ class GaussianNB(_Estimator):
     epsilon_ = _Attribute('epsilon_', 0, -1, 'Value added to the variances.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
-_set_docs(GaussianNB, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (8135, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (2179, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_joint_log_proba', (8289, 8290, 8291, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(GaussianNB, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (8142, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (2179, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_joint_log_proba', (8296, 8297, 8298, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- MultinomialNB
@@ -30735,7 +30742,7 @@ _M_MultinomialNB_score = _Method('MultinomialNB', 'score', 0)
 
 
 class MultinomialNB(_Estimator):
-    __doc__ = _doc((8292, 1, 2, 3, 8293, 8294, 8295, 8296, 8297, 8298, 8299, 8300, 8301, 8302, 8303, 28, 1942, 1044, 1045, 1, 31, 3, 2154, 2155, 8277, 8278, 8304, 8305, 8306, 8307, 8308, 8309, 32, 2170, 2171, 2172), 4)
+    __doc__ = _doc((8299, 1, 2, 3, 8300, 8301, 8302, 8303, 8304, 8305, 8306, 8307, 8308, 8309, 8310, 28, 1942, 1044, 1045, 1, 31, 3, 2154, 2155, 8284, 8285, 8311, 8312, 8313, 8314, 8315, 8316, 32, 2170, 2171, 2172), 4)
 
     _NAME = 'MultinomialNB'
     _PARAMS = ('alpha', 'force_alpha', 'fit_prior', 'class_prior', 'device')
@@ -30785,7 +30792,7 @@ class MultinomialNB(_Estimator):
     feature_log_prob_ = _Attribute('feature_log_prob_', 2, -1, 'Smoothed log probability of each feature given the class.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
-_set_docs(MultinomialNB, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (8135, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (2179, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_joint_log_proba', (8289, 8290, 8291, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(MultinomialNB, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (8142, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (2179, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_joint_log_proba', (8296, 8297, 8298, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- BernoulliNB
@@ -30800,7 +30807,7 @@ _M_BernoulliNB_score = _Method('BernoulliNB', 'score', 0)
 
 
 class BernoulliNB(_Estimator):
-    __doc__ = _doc((8310, 1, 2, 3, 8293, 8294, 8295, 8296, 8297, 8298, 8299, 8311, 8312, 8300, 8301, 8302, 8303, 28, 1942, 1044, 1045, 1, 31, 3, 2154, 2155, 8277, 8278, 8304, 8305, 8306, 8313, 8308, 8314, 8315, 8316, 8317, 8318, 32, 2170, 2171, 2172), 4)
+    __doc__ = _doc((8317, 1, 2, 3, 8300, 8301, 8302, 8303, 8304, 8305, 8306, 8318, 8319, 8307, 8308, 8309, 8310, 28, 1942, 1044, 1045, 1, 31, 3, 2154, 2155, 8284, 8285, 8311, 8312, 8313, 8320, 8315, 8321, 8322, 8323, 8324, 8325, 32, 2170, 2171, 2172), 4)
 
     _NAME = 'BernoulliNB'
     _PARAMS = ('alpha', 'force_alpha', 'binarize', 'fit_prior', 'class_prior', 'device')
@@ -30852,7 +30859,7 @@ class BernoulliNB(_Estimator):
     _bias = _Attribute('_bias', 1, -1, 'The per-class bias of the joint log likelihood.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
-_set_docs(BernoulliNB, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (8135, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (2179, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_joint_log_proba', (8289, 8290, 8291, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(BernoulliNB, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (8142, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (2179, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_joint_log_proba', (8296, 8297, 8298, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- ComplementNB
@@ -30867,7 +30874,7 @@ _M_ComplementNB_score = _Method('ComplementNB', 'score', 0)
 
 
 class ComplementNB(_Estimator):
-    __doc__ = _doc((8319, 1, 2, 3, 8293, 8294, 8295, 8296, 8297, 8298, 8299, 8300, 8301, 8302, 8303, 8320, 8321, 28, 1942, 1044, 1045, 1, 31, 3, 2154, 2155, 8277, 8278, 8304, 8305, 8306, 8307, 8322, 8323, 8308, 8324, 32, 2170, 2171, 2172), 4)
+    __doc__ = _doc((8326, 1, 2, 3, 8300, 8301, 8302, 8303, 8304, 8305, 8306, 8307, 8308, 8309, 8310, 8327, 8328, 28, 1942, 1044, 1045, 1, 31, 3, 2154, 2155, 8284, 8285, 8311, 8312, 8313, 8314, 8329, 8330, 8315, 8331, 32, 2170, 2171, 2172), 4)
 
     _NAME = 'ComplementNB'
     _PARAMS = ('alpha', 'force_alpha', 'fit_prior', 'class_prior', 'norm', 'device')
@@ -30918,7 +30925,7 @@ class ComplementNB(_Estimator):
     feature_log_prob_ = _Attribute('feature_log_prob_', 2, -1, 'Class weights computed from the complement counts.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
-_set_docs(ComplementNB, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (8135, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (2179, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_joint_log_proba', (8289, 8290, 8291, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(ComplementNB, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (8142, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (2179, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_joint_log_proba', (8296, 8297, 8298, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- CategoricalNB
@@ -30933,7 +30940,7 @@ _M_CategoricalNB_score = _Method('CategoricalNB', 'score', 0)
 
 
 class CategoricalNB(_Estimator):
-    __doc__ = _doc((8325, 1, 2, 3, 960, 8326, 8327, 8297, 8298, 8299, 8300, 8301, 8302, 8303, 8328, 8329, 8330, 28, 1942, 1044, 1045, 1, 31, 3, 2154, 2155, 8277, 8278, 8304, 8305, 8331, 8332, 8333, 8334, 8335, 8336, 32, 2170, 2171, 2172), 4)
+    __doc__ = _doc((8332, 1, 2, 3, 960, 8333, 8334, 8304, 8305, 8306, 8307, 8308, 8309, 8310, 8335, 8336, 8337, 28, 1942, 1044, 1045, 1, 31, 3, 2154, 2155, 8284, 8285, 8311, 8312, 8338, 8339, 8340, 8341, 8342, 8343, 32, 2170, 2171, 2172), 4)
 
     _NAME = 'CategoricalNB'
     _PARAMS = ('alpha', 'force_alpha', 'fit_prior', 'class_prior', 'min_categories', 'device')
@@ -30984,7 +30991,7 @@ class CategoricalNB(_Estimator):
     n_categories_ = _Attribute('n_categories_', 1, 3, 'Number of categories of each feature.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
-_set_docs(CategoricalNB, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (8135, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (2179, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_joint_log_proba', (8289, 8290, 8291, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(CategoricalNB, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (8142, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (2179, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_joint_log_proba', (8296, 8297, 8298, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- NearestNeighbors
@@ -31005,7 +31012,7 @@ _K_M_NearestNeighbors_radius_neighbors_graph = ((b'radius', ''), (b'mode', ''), 
 
 
 class NearestNeighbors(_Estimator):
-    __doc__ = _doc((8337, 1, 2, 3, 8338, 8339, 8340, 8341, 2091, 8342, 8343, 8344, 8345, 8346, 8347, 8348, 2099, 8349, 8350, 8351, 8352, 8353, 8354, 8355, 8356, 8357, 8358, 8359, 8360, 2037, 8361, 8362, 8363, 8364, 8365, 8366, 1144, 5814, 8367, 8368, 28, 8369, 1044, 1045, 1006, 8370, 8371, 8372, 8373, 2046, 2047, 2048, 8374, 8375, 8376, 8377, 8378, 1, 31, 3, 2049, 8379, 8380, 8381, 8382, 8383, 8384, 8385, 2050, 8386, 32, 33, 8387, 8388, 8389, 8390, 8391, 8392, 8393, 8394, 8395, 8396), 4)
+    __doc__ = _doc((8344, 1, 2, 3, 8345, 8346, 8347, 8348, 2091, 8349, 8350, 8351, 8352, 8353, 8354, 8355, 2099, 8356, 8357, 8358, 8359, 8360, 8361, 8362, 8363, 8364, 8365, 8366, 8367, 2037, 8368, 8369, 8370, 8371, 8372, 8373, 1144, 5821, 8374, 8375, 28, 8376, 1044, 1045, 1006, 8377, 8378, 8379, 8380, 2046, 2047, 2048, 8381, 8382, 8383, 8384, 8385, 1, 31, 3, 2049, 8386, 8387, 8388, 8389, 8390, 8391, 8392, 2050, 8393, 32, 33, 8394, 8395, 8396, 8397, 8398, 8399, 8400, 8401, 8402, 8403), 4)
 
     _NAME = 'NearestNeighbors'
     _PARAMS = ('n_neighbors', 'radius', 'algorithm', 'leaf_size', 'metric', 'p', 'metric_params', 'n_jobs', 'query_tile', 'device', 'devices', 'rows_per_shard', 'reference_rows_per_shard')
@@ -31047,7 +31054,7 @@ class NearestNeighbors(_Estimator):
     effective_metric_ = _Attribute('effective_metric_', 0, -1, "The distance the search uses: the metric, or 'euclidean' / 'manhattan' for metric='minkowski' with p=2 / p=1.")
     effective_metric_params_ = _Attribute('effective_metric_params_', 1, -1, "The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty.")
     n_candidate_distances_ = _Attribute('n_candidate_distances_', 0, -1, "Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one.")
-_set_docs(NearestNeighbors, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('kneighbors', (8397, 8398, 8399, 8400, 8401, 8402, 1, 58, 59, 60, 61, 8403, 8404, 8405, 8406, 1, 64, 65, 77, 78, 79, 8407, 8408, 2552, 8409), 8), ('kneighbors_graph', (8410, 8411, 8412, 8413, 8414, 8415, 1, 58, 59, 60, 61, 8403, 8404, 8416, 8417, 1, 64, 65, 8418, 3279, 8419, 8420, 82, 8421, 8422, 8423), 8), ('radius_neighbors', (8424, 8425, 8426, 8427, 8428, 8429, 1, 58, 59, 60, 61, 8430, 8431, 8405, 8432, 8433, 8434, 1, 64, 65, 8435, 3175, 8422, 8436, 8437, 2552, 8438, 79, 8439), 8), ('radius_neighbors_graph', (8440, 8441, 8442, 8443, 1, 58, 59, 60, 61, 8430, 8444, 8416, 8417, 8433, 8445, 1, 64, 65, 8418, 3279, 8419, 8420, 82, 8446, 8422, 8447), 8),), _doc)
+_set_docs(NearestNeighbors, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('kneighbors', (8404, 8405, 8406, 8407, 8408, 8409, 1, 58, 59, 60, 61, 8410, 8411, 8412, 8413, 1, 64, 65, 77, 78, 79, 8414, 8415, 2552, 8416), 8), ('kneighbors_graph', (8417, 8418, 8419, 8420, 8421, 8422, 1, 58, 59, 60, 61, 8410, 8411, 8423, 8424, 1, 64, 65, 8425, 3279, 8426, 8427, 82, 8428, 8429, 8430), 8), ('radius_neighbors', (8431, 8432, 8433, 8434, 8435, 8436, 1, 58, 59, 60, 61, 8437, 8438, 8412, 8439, 8440, 8441, 1, 64, 65, 8442, 3175, 8429, 8443, 8444, 2552, 8445, 79, 8446), 8), ('radius_neighbors_graph', (8447, 8448, 8449, 8450, 1, 58, 59, 60, 61, 8437, 8451, 8423, 8424, 8440, 8452, 1, 64, 65, 8425, 3279, 8426, 8427, 82, 8453, 8429, 8454), 8),), _doc)
 
 
 # ---- KNeighborsClassifier
@@ -31071,7 +31078,7 @@ _K_M_KNeighborsClassifier_radius_neighbors_graph = ((b'radius', ''), (b'mode', '
 
 
 class KNeighborsClassifier(_Estimator):
-    __doc__ = _doc((8448, 1, 2, 3, 8338, 8449, 8450, 8451, 8452, 2091, 8453, 8454, 8455, 8456, 8457, 8458, 8459, 2099, 8349, 8350, 8358, 8359, 8360, 8351, 8460, 8461, 8462, 8463, 8464, 2037, 8361, 8362, 8363, 8364, 8365, 8366, 1144, 5814, 8367, 8368, 28, 1942, 1044, 1045, 1006, 8465, 8466, 8467, 8468, 8469, 2047, 2048, 8374, 8375, 8470, 8471, 8472, 1, 31, 3, 1109, 8473, 2049, 8474, 8380, 8381, 8382, 8383, 8384, 8385, 2050, 8386, 8475, 8476, 32, 33, 8387, 8477, 8389, 8390, 8391, 8392, 8393, 8394, 8395, 8478, 8479, 8480, 3160, 3161), 4)
+    __doc__ = _doc((8455, 1, 2, 3, 8345, 8456, 8457, 8458, 8459, 2091, 8460, 8461, 8462, 8463, 8464, 8465, 8466, 2099, 8356, 8357, 8365, 8366, 8367, 8358, 8467, 8468, 8469, 8470, 8471, 2037, 8368, 8369, 8370, 8371, 8372, 8373, 1144, 5821, 8374, 8375, 28, 1942, 1044, 1045, 1006, 8472, 8473, 8474, 8475, 8476, 2047, 2048, 8381, 8382, 8477, 8478, 8479, 1, 31, 3, 1109, 8480, 2049, 8481, 8387, 8388, 8389, 8390, 8391, 8392, 2050, 8393, 8482, 8483, 32, 33, 8394, 8484, 8396, 8397, 8398, 8399, 8400, 8401, 8402, 8485, 8486, 8487, 3160, 3161), 4)
 
     _NAME = 'KNeighborsClassifier'
     _PARAMS = ('n_neighbors', 'weights', 'algorithm', 'leaf_size', 'p', 'metric', 'metric_params', 'n_jobs', 'query_tile', 'device', 'devices', 'rows_per_shard', 'reference_rows_per_shard')
@@ -31127,7 +31134,7 @@ class KNeighborsClassifier(_Estimator):
     n_candidate_distances_ = _Attribute('n_candidate_distances_', 0, -1, "Set only by an ``algorithm='rbc'`` search (NearestNeighbors); absent on this class.")
     outputs_2d_ = _Attribute('outputs_2d_', 0, -1, 'Whether `y` was 2-D at `fit`.')
     n_classes_per_output_ = _Attribute('n_classes_per_output_', 1, -1, 'The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).')
-_set_docs(KNeighborsClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (8481, 3165, 3166, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('kneighbors', (8397, 8398, 8399, 8400, 8401, 8402, 1, 58, 59, 60, 61, 8403, 8404, 8405, 8406, 1, 64, 65, 77, 78, 79, 8407, 8408, 2552, 8409), 8), ('kneighbors_graph', (8410, 8411, 8412, 8413, 8414, 8415, 1, 58, 59, 60, 61, 8403, 8404, 8416, 8417, 1, 64, 65, 8418, 3279, 8419, 8420, 82, 8421, 8422, 8423), 8), ('radius_neighbors', (8424, 8425, 8426, 8427, 8428, 8429, 1, 58, 59, 60, 61, 8430, 8431, 8405, 8432, 8433, 8434, 1, 64, 65, 8435, 3175, 8422, 8436, 8437, 2552, 8438, 79, 8439), 8), ('radius_neighbors_graph', (8440, 8441, 8442, 8443, 1, 58, 59, 60, 61, 8430, 8444, 8416, 8417, 8433, 8445, 1, 64, 65, 8418, 3279, 8419, 8420, 82, 8446, 8422, 8447), 8),), _doc)
+_set_docs(KNeighborsClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (8488, 3165, 3166, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('kneighbors', (8404, 8405, 8406, 8407, 8408, 8409, 1, 58, 59, 60, 61, 8410, 8411, 8412, 8413, 1, 64, 65, 77, 78, 79, 8414, 8415, 2552, 8416), 8), ('kneighbors_graph', (8417, 8418, 8419, 8420, 8421, 8422, 1, 58, 59, 60, 61, 8410, 8411, 8423, 8424, 1, 64, 65, 8425, 3279, 8426, 8427, 82, 8428, 8429, 8430), 8), ('radius_neighbors', (8431, 8432, 8433, 8434, 8435, 8436, 1, 58, 59, 60, 61, 8437, 8438, 8412, 8439, 8440, 8441, 1, 64, 65, 8442, 3175, 8429, 8443, 8444, 2552, 8445, 79, 8446), 8), ('radius_neighbors_graph', (8447, 8448, 8449, 8450, 1, 58, 59, 60, 61, 8437, 8451, 8423, 8424, 8440, 8452, 1, 64, 65, 8425, 3279, 8426, 8427, 82, 8453, 8429, 8454), 8),), _doc)
 
 
 # ---- KNeighborsRegressor
@@ -31150,7 +31157,7 @@ _K_M_KNeighborsRegressor_radius_neighbors_graph = ((b'radius', ''), (b'mode', ''
 
 
 class KNeighborsRegressor(_Estimator):
-    __doc__ = _doc((8482, 1, 2, 3, 8338, 8483, 8450, 8484, 8452, 2091, 8453, 8454, 8455, 8456, 8457, 8458, 8459, 2099, 8349, 8350, 8358, 8359, 8360, 8351, 8460, 8461, 8462, 8463, 8464, 2037, 8361, 8362, 8363, 8364, 8365, 8366, 1144, 5814, 8367, 8368, 28, 1942, 1044, 1045, 1006, 8485, 8486, 8487, 8373, 2046, 2047, 2048, 8374, 8375, 8488, 8489, 8490, 1, 31, 3, 2049, 8474, 8380, 8381, 8382, 8383, 8384, 8385, 2050, 8386, 8475, 8476, 32, 33, 8387, 8477, 8389, 8390, 8391, 8392, 8393, 8394, 8395, 8478, 8479, 8480), 4)
+    __doc__ = _doc((8489, 1, 2, 3, 8345, 8490, 8457, 8491, 8459, 2091, 8460, 8461, 8462, 8463, 8464, 8465, 8466, 2099, 8356, 8357, 8365, 8366, 8367, 8358, 8467, 8468, 8469, 8470, 8471, 2037, 8368, 8369, 8370, 8371, 8372, 8373, 1144, 5821, 8374, 8375, 28, 1942, 1044, 1045, 1006, 8492, 8493, 8494, 8380, 2046, 2047, 2048, 8381, 8382, 8495, 8496, 8497, 1, 31, 3, 2049, 8481, 8387, 8388, 8389, 8390, 8391, 8392, 2050, 8393, 8482, 8483, 32, 33, 8394, 8484, 8396, 8397, 8398, 8399, 8400, 8401, 8402, 8485, 8486, 8487), 4)
 
     _NAME = 'KNeighborsRegressor'
     _PARAMS = ('n_neighbors', 'weights', 'algorithm', 'leaf_size', 'p', 'metric', 'metric_params', 'n_jobs', 'query_tile', 'device', 'devices', 'rows_per_shard', 'reference_rows_per_shard')
@@ -31201,7 +31208,7 @@ class KNeighborsRegressor(_Estimator):
     effective_metric_params_ = _Attribute('effective_metric_params_', 1, -1, "The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty.")
     n_candidate_distances_ = _Attribute('n_candidate_distances_', 0, -1, "Set only by an ``algorithm='rbc'`` search (NearestNeighbors); absent on this class.")
     outputs_2d_ = _Attribute('outputs_2d_', 0, -1, 'Whether `y` was 2-D at `fit`.')
-_set_docs(KNeighborsRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('kneighbors', (8397, 8398, 8399, 8400, 8401, 8402, 1, 58, 59, 60, 61, 8403, 8404, 8405, 8406, 1, 64, 65, 77, 78, 79, 8407, 8408, 2552, 8409), 8), ('kneighbors_graph', (8410, 8411, 8412, 8413, 8414, 8415, 1, 58, 59, 60, 61, 8403, 8404, 8416, 8417, 1, 64, 65, 8418, 3279, 8419, 8420, 82, 8421, 8422, 8423), 8), ('radius_neighbors', (8424, 8425, 8426, 8427, 8428, 8429, 1, 58, 59, 60, 61, 8430, 8431, 8405, 8432, 8433, 8434, 1, 64, 65, 8435, 3175, 8422, 8436, 8437, 2552, 8438, 79, 8439), 8), ('radius_neighbors_graph', (8440, 8441, 8442, 8443, 1, 58, 59, 60, 61, 8430, 8444, 8416, 8417, 8433, 8445, 1, 64, 65, 8418, 3279, 8419, 8420, 82, 8446, 8422, 8447), 8),), _doc)
+_set_docs(KNeighborsRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('kneighbors', (8404, 8405, 8406, 8407, 8408, 8409, 1, 58, 59, 60, 61, 8410, 8411, 8412, 8413, 1, 64, 65, 77, 78, 79, 8414, 8415, 2552, 8416), 8), ('kneighbors_graph', (8417, 8418, 8419, 8420, 8421, 8422, 1, 58, 59, 60, 61, 8410, 8411, 8423, 8424, 1, 64, 65, 8425, 3279, 8426, 8427, 82, 8428, 8429, 8430), 8), ('radius_neighbors', (8431, 8432, 8433, 8434, 8435, 8436, 1, 58, 59, 60, 61, 8437, 8438, 8412, 8439, 8440, 8441, 1, 64, 65, 8442, 3175, 8429, 8443, 8444, 2552, 8445, 79, 8446), 8), ('radius_neighbors_graph', (8447, 8448, 8449, 8450, 1, 58, 59, 60, 61, 8437, 8451, 8423, 8424, 8440, 8452, 1, 64, 65, 8425, 3279, 8426, 8427, 82, 8453, 8429, 8454), 8),), _doc)
 
 
 # ---- RadiusNeighborsClassifier
@@ -31219,7 +31226,7 @@ _K_M_RadiusNeighborsClassifier_radius_neighbors_graph = ((b'radius', ''), (b'mod
 
 
 class RadiusNeighborsClassifier(_Estimator):
-    __doc__ = _doc((8491, 1, 2, 3, 8340, 8492, 8450, 8484, 8452, 2091, 8493, 8494, 8495, 8496, 2099, 8349, 8350, 8358, 8497, 8498, 8351, 8499, 8500, 8501, 8502, 8503, 2037, 8504, 8505, 8506, 8507, 8508, 8366, 1144, 8509, 28, 8510, 5607, 1, 31, 3, 1109, 8511, 2049, 8474, 8380, 8381, 8382, 8383, 8384, 8385, 2050, 8386, 8475, 8476, 32, 33, 8389, 8512, 8392, 8513, 8479, 8480, 3160, 3161, 8514, 8515), 4)
+    __doc__ = _doc((8498, 1, 2, 3, 8347, 8499, 8457, 8491, 8459, 2091, 8500, 8501, 8502, 8503, 2099, 8356, 8357, 8365, 8504, 8505, 8358, 8506, 8507, 8508, 8509, 8510, 2037, 8511, 8512, 8513, 8514, 8515, 8373, 1144, 8516, 28, 8517, 5614, 1, 31, 3, 1109, 8518, 2049, 8481, 8387, 8388, 8389, 8390, 8391, 8392, 2050, 8393, 8482, 8483, 32, 33, 8396, 8519, 8399, 8520, 8486, 8487, 3160, 3161, 8521, 8522), 4)
 
     _NAME = 'RadiusNeighborsClassifier'
     _PARAMS = ('radius', 'weights', 'algorithm', 'leaf_size', 'p', 'metric', 'outlier_label', 'metric_params', 'n_jobs', 'device')
@@ -31269,7 +31276,7 @@ class RadiusNeighborsClassifier(_Estimator):
     outputs_2d_ = _Attribute('outputs_2d_', 0, -1, 'Whether `y` was 2-D at `fit`.')
     n_classes_per_output_ = _Attribute('n_classes_per_output_', 1, -1, 'The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).')
     outlier_label_ = _Attribute('outlier_label_', 1, -1, 'The label given to a query with no neighbor, per output (None when no outlier rule is set).')
-_set_docs(RadiusNeighborsClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (8481, 3165, 3166, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('radius_neighbors', (8424, 8425, 8426, 8427, 8428, 8429, 1, 58, 59, 60, 61, 8430, 8444, 8405, 8432, 8433, 8434, 1, 64, 65, 8435, 3175, 8422, 8436, 8437, 2552, 8516, 79, 8439), 8), ('radius_neighbors_graph', (8440, 8441, 8442, 8443, 1, 58, 59, 60, 61, 8430, 8444, 8416, 8417, 8433, 8445, 1, 64, 65, 8418, 3279, 8419, 8420, 82, 8517, 8422, 8447), 8),), _doc)
+_set_docs(RadiusNeighborsClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (8488, 3165, 3166, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('radius_neighbors', (8431, 8432, 8433, 8434, 8435, 8436, 1, 58, 59, 60, 61, 8437, 8451, 8412, 8439, 8440, 8441, 1, 64, 65, 8442, 3175, 8429, 8443, 8444, 2552, 8523, 79, 8446), 8), ('radius_neighbors_graph', (8447, 8448, 8449, 8450, 1, 58, 59, 60, 61, 8437, 8451, 8423, 8424, 8440, 8452, 1, 64, 65, 8425, 3279, 8426, 8427, 82, 8524, 8429, 8454), 8),), _doc)
 
 
 # ---- RadiusNeighborsRegressor
@@ -31286,7 +31293,7 @@ _K_M_RadiusNeighborsRegressor_radius_neighbors_graph = ((b'radius', ''), (b'mode
 
 
 class RadiusNeighborsRegressor(_Estimator):
-    __doc__ = _doc((8518, 1, 2, 3, 8340, 8492, 8450, 8484, 8452, 2091, 8493, 8494, 8495, 8496, 2099, 8349, 8350, 8358, 8497, 8498, 8351, 8499, 8500, 8501, 2037, 8504, 8505, 8506, 8507, 8508, 8366, 1144, 8509, 28, 8510, 5607, 1, 31, 3, 2049, 8474, 8380, 8381, 8382, 8383, 8384, 8385, 2050, 8386, 8475, 8476, 32, 33, 8389, 8512, 8392, 8513, 8479, 8480), 4)
+    __doc__ = _doc((8525, 1, 2, 3, 8347, 8499, 8457, 8491, 8459, 2091, 8500, 8501, 8502, 8503, 2099, 8356, 8357, 8365, 8504, 8505, 8358, 8506, 8507, 8508, 2037, 8511, 8512, 8513, 8514, 8515, 8373, 1144, 8516, 28, 8517, 5614, 1, 31, 3, 2049, 8481, 8387, 8388, 8389, 8390, 8391, 8392, 2050, 8393, 8482, 8483, 32, 33, 8396, 8519, 8399, 8520, 8486, 8487), 4)
 
     _NAME = 'RadiusNeighborsRegressor'
     _PARAMS = ('radius', 'weights', 'algorithm', 'leaf_size', 'p', 'metric', 'metric_params', 'n_jobs', 'device')
@@ -31329,7 +31336,7 @@ class RadiusNeighborsRegressor(_Estimator):
     effective_metric_ = _Attribute('effective_metric_', 0, -1, 'The metric the search uses.')
     effective_metric_params_ = _Attribute('effective_metric_params_', 1, -1, "The metric's extra parameters.")
     outputs_2d_ = _Attribute('outputs_2d_', 0, -1, 'Whether `y` was 2-D at `fit`.')
-_set_docs(RadiusNeighborsRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('radius_neighbors', (8424, 8425, 8426, 8427, 8428, 8429, 1, 58, 59, 60, 61, 8430, 8444, 8405, 8432, 8433, 8434, 1, 64, 65, 8435, 3175, 8422, 8436, 8437, 2552, 8516, 79, 8439), 8), ('radius_neighbors_graph', (8440, 8441, 8442, 8443, 1, 58, 59, 60, 61, 8430, 8444, 8416, 8417, 8433, 8445, 1, 64, 65, 8418, 3279, 8419, 8420, 82, 8517, 8422, 8447), 8),), _doc)
+_set_docs(RadiusNeighborsRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('radius_neighbors', (8431, 8432, 8433, 8434, 8435, 8436, 1, 58, 59, 60, 61, 8437, 8451, 8412, 8439, 8440, 8441, 1, 64, 65, 8442, 3175, 8429, 8443, 8444, 2552, 8523, 79, 8446), 8), ('radius_neighbors_graph', (8447, 8448, 8449, 8450, 1, 58, 59, 60, 61, 8437, 8451, 8423, 8424, 8440, 8452, 1, 64, 65, 8425, 3279, 8426, 8427, 82, 8524, 8429, 8454), 8),), _doc)
 
 
 # ---- IVFIndex
@@ -31340,7 +31347,7 @@ _M_IVFIndex_extend = _Method('IVFIndex', 'extend', 0)
 
 
 class IVFIndex(_Estimator):
-    __doc__ = _doc((8519, 1, 2, 3, 4, 8520, 6, 8521, 12, 8522, 14, 8523, 8524, 8525, 18, 8526, 1091, 1092, 1093, 1094, 1095, 25, 26, 27, 28, 29, 30, 1006, 8527, 8528, 8529, 8530, 8531, 1, 31, 3, 32, 33, 34, 35, 8532, 8533, 36, 8534, 38, 8535, 8536, 8537, 46, 8538, 48, 49, 8539, 8540, 44, 45, 8541, 8542), 4)
+    __doc__ = _doc((8526, 1, 2, 3, 4, 8527, 6, 8528, 12, 8529, 14, 8530, 8531, 8532, 18, 8533, 1091, 1092, 1093, 1094, 1095, 25, 26, 27, 28, 29, 30, 1006, 8534, 8535, 8536, 8537, 8538, 1, 31, 3, 32, 33, 34, 35, 8539, 8540, 36, 8541, 38, 8542, 8543, 8544, 46, 8545, 48, 49, 8546, 8547, 44, 45, 8548, 8549), 4)
 
     _NAME = 'IVFIndex'
     _PARAMS = ('n_lists', 'n_probes', 'n_neighbors', 'kmeans_n_iters', 'metric', 'random_state', 'numeric_mode', 'device', 'devices')
@@ -31379,7 +31386,7 @@ class IVFIndex(_Estimator):
     metric_code_ = _Attribute('metric_code_', 0, 3, "The metric the index was built under: 0 for 'sqeuclidean', 1 for 'euclidean'.")
     n_candidates_ = _Attribute('n_candidates_', 1, -1, 'Set by `search`: how many indexed rows each query scanned.')
     extend_labels_ = _Attribute('extend_labels_', 1, -1, 'Set by `extend`: the list each new row joined.')
-_set_docs(IVFIndex, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('search', (8543, 8544, 8545, 8546, 8547, 8548, 1, 58, 59, 75, 76, 1, 64, 65, 77, 78, 79, 8549, 81, 82, 8550), 8), ('extend', (8551, 8552, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8),), _doc)
+_set_docs(IVFIndex, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('search', (8550, 8551, 8552, 8553, 8554, 8555, 1, 58, 59, 75, 76, 1, 64, 65, 77, 78, 79, 8556, 81, 82, 8557), 8), ('extend', (8558, 8559, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8),), _doc)
 
 
 # ---- NonlinearMixedEffects
@@ -31399,7 +31406,7 @@ _C_NonlinearMixedEffects_from_nmtranS = ((b'control_stream', '', None), (b'devic
 
 
 class NonlinearMixedEffects(_Estimator):
-    __doc__ = _doc((8553, 1, 2, 3, 8554, 8555, 8556, 8557, 8558, 8559, 8560, 8561, 8562, 8563, 8564, 8565, 8566, 8567, 8568, 8569, 8570, 8571, 8572, 8573, 8574, 8575, 8036, 8576, 5372, 8577, 8578, 8579, 8580, 8581, 8582, 8583, 28, 8584, 8585, 606, 8586, 8587, 8588, 8589, 8590, 8591, 8592, 8593, 8594, 8595, 8596, 8597, 8598, 8599, 8600, 8601, 8602, 8603, 8604, 8605, 8606, 8607, 8608, 8609, 8610, 8611, 8612, 8613, 8614, 8615, 8616, 8617, 8618, 8619, 8620, 8621, 8622, 8623, 8624, 1312, 22, 23, 24, 8625, 8626, 8627, 8628, 8629, 8630, 8631, 8632, 8633, 8634, 8635, 8636, 8637, 8638, 8639, 8640, 8641, 8642, 8643, 1, 31, 3, 8644, 8645, 8646, 8647, 8648, 8649, 8650, 8651, 8652, 8653, 8654, 8655, 8656, 8657, 8658, 8659, 8660, 8661, 8662, 8663, 8664, 8665, 8666, 8667, 8668, 8669, 8670, 8671, 8672, 8673, 8674, 8675, 8676, 8677, 8678, 8679, 8680, 8681, 8682, 8683, 8684, 8685, 8686, 8687, 8688, 8689, 8690, 8691, 8692, 8693, 8694, 8695, 8696, 8697, 8698, 8699, 8700, 8701, 8702, 8703, 8704, 8705, 8706, 8707, 8708, 8709, 8710, 8711, 8712, 8713, 8714, 534, 8715, 8716, 7837, 391, 8717, 381, 8718, 8719, 8720, 8721, 8722, 8723, 8724, 8725, 8726, 8727, 8728, 8729, 8730, 8731, 8732, 8733, 8734, 8735, 8736, 8737, 8738, 8739, 8740, 8741, 8742, 8743, 8740, 8744, 8745, 8746, 8747, 8748, 8749), 4)
+    __doc__ = _doc((8560, 1, 2, 3, 8561, 8562, 8563, 8564, 8565, 8566, 8567, 8568, 8569, 8570, 8571, 8572, 8573, 8574, 8575, 8576, 8577, 8578, 8579, 8580, 8581, 8582, 8043, 8583, 5379, 8584, 8585, 8586, 8587, 8588, 8589, 8590, 28, 8591, 8592, 606, 8593, 8594, 8595, 8596, 8597, 8598, 8599, 8600, 8601, 8602, 8603, 8604, 8605, 8606, 8607, 8608, 8609, 8610, 8611, 8612, 8613, 8614, 8615, 8616, 8617, 8618, 8619, 8620, 8621, 8622, 8623, 8624, 8625, 8626, 8627, 8628, 8629, 8630, 8631, 1312, 22, 23, 24, 8632, 8633, 8634, 8635, 8636, 8637, 8638, 8639, 8640, 8641, 8642, 8643, 8644, 8645, 8646, 8647, 8648, 8649, 8650, 1, 31, 3, 8651, 8652, 8653, 8654, 8655, 8656, 8657, 8658, 8659, 8660, 8661, 8662, 8663, 8664, 8665, 8666, 8667, 8668, 8669, 8670, 8671, 8672, 8673, 8674, 8675, 8676, 8677, 8678, 8679, 8680, 8681, 8682, 8683, 8684, 8685, 8686, 8687, 8688, 8689, 8690, 8691, 8692, 8693, 8694, 8695, 8696, 8697, 8698, 8699, 8700, 8701, 8702, 8703, 8704, 8705, 8706, 8707, 8708, 8709, 8710, 8711, 8712, 8713, 8714, 8715, 8716, 8717, 8718, 8719, 8720, 8721, 534, 8722, 8723, 7844, 391, 8724, 381, 8725, 8726, 8727, 8728, 8729, 8730, 8731, 8732, 8733, 8734, 8735, 8736, 8737, 8738, 8739, 8740, 8741, 8742, 8743, 8744, 8745, 8746, 8747, 8748, 8749, 8750, 8747, 8751, 8752, 8753, 8754, 8755, 8756), 4)
 
     _NAME = 'NonlinearMixedEffects'
     _PARAMS = ('model', 'method', 'theta', 'omega', 'sigma', 'eta', 'eta_model', 'error', 'covariates', 'max_iter', 'tol', 'max_inner_iter', 'covariance', 'covariance_matrix', 'device', 'n_burn', 'n_exploratory', 'n_smoothing', 'exploratory_alpha', 'smoothing_alpha', 'simulated_annealing', 'n_annealing', 'annealing_factor', 'n_chains', 'n_kernel_iter', 'target_acceptance', 'rw_step', 'rw_init', 'optimization_iter', 'optimization_tol', 'n_fim_iter', 'n_is_samples', 'is_df', 'seed', 'theta_bounds', 'theta_fixed', 'covariate_bounds', 'covariate_fixed', 'omega_fixed', 'sigma_fixed', 'parameterization', 'dose_parameters')
@@ -31496,7 +31503,7 @@ class NonlinearMixedEffects(_Estimator):
     nm_parameter_names_ = _Attribute('nm_parameter_names_', 1, -1, 'THETA(1), ..., OMEGA(1,1), ..., SIGMA(1,1), ... (from_nmtran only).')
     nm_bounds_message_ = _Attribute('nm_bounds_message_', 0, -1, 'Every THETA outside its $THETA bounds (from_nmtran only).')
     nmtran_spec_ = _TextAttribute('nmtran_spec_', 'json', "The control stream's specification (from_nmtran only).")
-_set_docs(NonlinearMixedEffects, (('fit', (8750, 8751, 8752, 1, 58, 59, 8753, 8754, 8755, 8756, 8757, 8758, 8759, 8760, 8761, 8762, 8763, 8764, 8765, 8766, 8767, 8768, 8769, 8770, 8771, 8772, 8773, 8774, 8775, 8776, 1, 64, 65, 66, 67), 8), ('predict', (8777, 8778, 8779, 8780, 1, 58, 59, 8753, 8754, 8755, 8756, 8758, 8759, 8760, 8781, 8763, 8782, 8765, 8783, 8767, 8784, 8769, 8785, 8771, 8772, 8773, 8786, 8775, 8787, 8788, 8789, 8790, 1, 64, 65, 1024), 8), ('simulate', (8791, 8792, 8793, 8794, 8795, 1, 58, 59, 8753, 8754, 8755, 8756, 8758, 8759, 8760, 8781, 8763, 8782, 8765, 8783, 8767, 8784, 8769, 8785, 8771, 8772, 8773, 8786, 8775, 8787, 3885, 8796, 8797, 8798, 8799, 1, 64, 65, 8800), 8), ('to_nmtran', (8801, 8802, 1, 58, 59, 1, 64, 65, 6884, 8803), 8),), _doc)
+_set_docs(NonlinearMixedEffects, (('fit', (8757, 8758, 8759, 1, 58, 59, 8760, 8761, 8762, 8763, 8764, 8765, 8766, 8767, 8768, 8769, 8770, 8771, 8772, 8773, 8774, 8775, 8776, 8777, 8778, 8779, 8780, 8781, 8782, 8783, 1, 64, 65, 66, 67), 8), ('predict', (8784, 8785, 8786, 8787, 1, 58, 59, 8760, 8761, 8762, 8763, 8765, 8766, 8767, 8788, 8770, 8789, 8772, 8790, 8774, 8791, 8776, 8792, 8778, 8779, 8780, 8793, 8782, 8794, 8795, 8796, 8797, 1, 64, 65, 1024), 8), ('simulate', (8798, 8799, 8800, 8801, 8802, 1, 58, 59, 8760, 8761, 8762, 8763, 8765, 8766, 8767, 8788, 8770, 8789, 8772, 8790, 8774, 8791, 8776, 8792, 8778, 8779, 8780, 8793, 8782, 8794, 3885, 8803, 8804, 8805, 8806, 1, 64, 65, 8807), 8), ('to_nmtran', (8808, 8809, 1, 58, 59, 1, 64, 65, 6891, 8810), 8),), _doc)
 
 
 # ---- Mamba1Block
@@ -31526,7 +31533,7 @@ _K_M_Mamba1Block_to = ((b'device', ''), (b'dtype', ''), (b'non_blocking', ''), (
 
 
 class Mamba1Block(_Estimator):
-    __doc__ = _doc((8804, 8805, 1, 2, 3, 6498, 8806, 8807, 8808, 25, 8809, 27, 28, 8810, 8811, 1, 31, 3, 6535, 8812, 8813, 8814, 8815, 8816, 8817, 8818, 6284, 8819), 4)
+    __doc__ = _doc((8811, 8812, 1, 2, 3, 6505, 8813, 8814, 8815, 25, 8816, 27, 28, 8817, 8818, 1, 31, 3, 6542, 8819, 8820, 8821, 8822, 8823, 8824, 8825, 6291, 8826), 4)
 
     _NAME = 'Mamba1Block'
     _PARAMS = ('weights', 'numeric_mode', 'device')
@@ -31583,7 +31590,7 @@ class Mamba1Block(_Estimator):
     weights_ = _Attribute('weights_', -1, -1, "The block's weights in state_dict order, one array per item.")
     dt_rank = _Attribute('dt_rank', 0, 3, 'ceil(d_model / 16).')
     weight_format = _Attribute('weight_format', 0, -1, "The weights' format, given as float32 arrays.")
-_set_docs(Mamba1Block, (('forward', (8820, 8821, 8822, 8823, 8824, 1, 58, 59, 3476, 6557, 8825, 8826, 8827, 1, 64, 65, 8828), 8), ('step', (8829, 8830, 8831, 1, 58, 59, 3476, 6566, 6567, 1, 64, 65, 8828), 8), ('backward', (8832, 8833, 8834, 8835, 1, 58, 59, 3476, 8836, 1, 64, 65, 8837, 246, 247, 8838, 8839, 8840, 8841, 8840, 8842, 8840, 8843, 8840, 8844, 8840, 8845, 8840, 8846, 8840, 8847, 8840, 8848, 8840, 8849, 8840), 8), ('state_dict', (8850, 8851, 1, 58, 59, 1, 64, 65, 8852, 8853, 8839, 8854, 8841, 8855, 8842, 8856, 8843, 8857, 8844, 8858, 8845, 8859, 8846, 8857, 8847, 8860, 8848, 8857, 8849, 8861), 8), ('parameters', (8862, 8863, 1, 58, 59, 1, 64, 65, 8839, 8864), 8), ('named_parameters', (8865, 1, 58, 59, 1, 64, 65, 8839, 8864), 8), ('load_state_dict', (8866, 8867, 8868, 1, 58, 59, 6703, 8869, 8870, 8871), 8), ('allocate_state', (8872, 8873, 8874, 1, 58, 59, 6573, 8875, 1, 64, 65, 6577, 8876), 8), ('decode_session', (8877, 8878, 1, 58, 59, 6566, 8879, 1, 64, 65, 8880, 8881), 8), ('to', (8882, 8883, 1, 58, 59, 5659, 8884, 8885, 8886, 8887, 8888, 8889, 8890, 1, 64, 65, 66, 67), 8),), _doc)
+_set_docs(Mamba1Block, (('forward', (8827, 8828, 8829, 8830, 8831, 1, 58, 59, 3476, 6564, 8832, 8833, 8834, 1, 64, 65, 8835), 8), ('step', (8836, 8837, 8838, 1, 58, 59, 3476, 6573, 6574, 1, 64, 65, 8835), 8), ('backward', (8839, 8840, 8841, 8842, 1, 58, 59, 3476, 8843, 1, 64, 65, 8844, 246, 247, 8845, 8846, 8847, 8848, 8847, 8849, 8847, 8850, 8847, 8851, 8847, 8852, 8847, 8853, 8847, 8854, 8847, 8855, 8847, 8856, 8847), 8), ('state_dict', (8857, 8858, 1, 58, 59, 1, 64, 65, 8859, 8860, 8846, 8861, 8848, 8862, 8849, 8863, 8850, 8864, 8851, 8865, 8852, 8866, 8853, 8864, 8854, 8867, 8855, 8864, 8856, 8868), 8), ('parameters', (8869, 8870, 1, 58, 59, 1, 64, 65, 8846, 8871), 8), ('named_parameters', (8872, 1, 58, 59, 1, 64, 65, 8846, 8871), 8), ('load_state_dict', (8873, 8874, 8875, 1, 58, 59, 6710, 8876, 8877, 8878), 8), ('allocate_state', (8879, 8880, 8881, 1, 58, 59, 6580, 8882, 1, 64, 65, 6584, 8883), 8), ('decode_session', (8884, 8885, 1, 58, 59, 6573, 8886, 1, 64, 65, 8887, 8888), 8), ('to', (8889, 8890, 1, 58, 59, 5666, 8891, 8892, 8893, 8894, 8895, 8896, 8897, 1, 64, 65, 66, 67), 8),), _doc)
 
 
 # ---- Mamba2Block
@@ -31613,7 +31620,7 @@ _K_M_Mamba2Block_to = ((b'device', ''), (b'dtype', ''), (b'non_blocking', ''), (
 
 
 class Mamba2Block(_Estimator):
-    __doc__ = _doc((8891, 1, 2, 3, 6498, 8892, 8893, 8894, 8895, 8896, 25, 8809, 27, 28, 8810, 8811, 1, 31, 3, 6535, 8897, 8815, 8816, 8898, 8899, 8900, 6284, 8901), 4)
+    __doc__ = _doc((8898, 1, 2, 3, 6505, 8899, 8900, 8901, 8902, 8903, 25, 8816, 27, 28, 8817, 8818, 1, 31, 3, 6542, 8904, 8822, 8823, 8905, 8906, 8907, 6291, 8908), 4)
 
     _NAME = 'Mamba2Block'
     _PARAMS = ('weights', 'dt_limit', 'numeric_mode', 'device')
@@ -31669,7 +31676,7 @@ class Mamba2Block(_Estimator):
     weights_ = _Attribute('weights_', -1, -1, "The block's weights in state_dict order, one array per item.")
     h_last_ = _Attribute('h_last_', 1, -1, 'The SSM state after the final padded chunk of the last call, (B, H, 64, 128): a report, not the resumption state.')
     weight_format = _Attribute('weight_format', 0, -1, "The weights' format.")
-_set_docs(Mamba2Block, (('forward', (8820, 8821, 8822, 8823, 8824, 1, 58, 59, 3476, 6557, 8902, 8826, 8903, 1, 64, 65, 8828), 8), ('step', (8829, 8830, 8831, 1, 58, 59, 3476, 6566, 6567, 1, 64, 65, 8828), 8), ('backward', (8832, 8833, 8834, 8835, 1, 58, 59, 3476, 8836, 1, 64, 65, 8904, 246, 247, 8838, 8905, 8840, 8841, 8840, 8842, 8840, 8843, 8840, 8906, 8840, 8847, 8840, 8848, 8840, 8839, 8840, 8849, 8840), 8), ('state_dict', (8850, 8851, 1, 58, 59, 1, 64, 65, 8907, 8908, 8905, 8854, 8841, 8909, 8842, 8910, 8843, 8911, 8906, 8912, 8847, 8913, 8848, 8913, 8839, 8857, 8849, 8861), 8), ('parameters', (8862, 8863, 1, 58, 59, 1, 64, 65, 8905, 8864), 8), ('named_parameters', (8865, 1, 58, 59, 1, 64, 65, 8905, 8864), 8), ('load_state_dict', (8866, 8867, 8868, 1, 58, 59, 6703, 8914, 8870, 8915), 8), ('allocate_state', (8872, 8873, 8874, 1, 58, 59, 6573, 8875, 1, 64, 65, 6577, 8916), 8), ('decode_session', (8877, 8878, 1, 58, 59, 6566, 8917, 1, 64, 65, 8880, 8918), 8), ('to', (8882, 8883, 1, 58, 59, 5659, 8919, 8885, 8886, 8887, 8888, 8889, 8890, 1, 64, 65, 66, 67), 8),), _doc)
+_set_docs(Mamba2Block, (('forward', (8827, 8828, 8829, 8830, 8831, 1, 58, 59, 3476, 6564, 8909, 8833, 8910, 1, 64, 65, 8835), 8), ('step', (8836, 8837, 8838, 1, 58, 59, 3476, 6573, 6574, 1, 64, 65, 8835), 8), ('backward', (8839, 8840, 8841, 8842, 1, 58, 59, 3476, 8843, 1, 64, 65, 8911, 246, 247, 8845, 8912, 8847, 8848, 8847, 8849, 8847, 8850, 8847, 8913, 8847, 8854, 8847, 8855, 8847, 8846, 8847, 8856, 8847), 8), ('state_dict', (8857, 8858, 1, 58, 59, 1, 64, 65, 8914, 8915, 8912, 8861, 8848, 8916, 8849, 8917, 8850, 8918, 8913, 8919, 8854, 8920, 8855, 8920, 8846, 8864, 8856, 8868), 8), ('parameters', (8869, 8870, 1, 58, 59, 1, 64, 65, 8912, 8871), 8), ('named_parameters', (8872, 1, 58, 59, 1, 64, 65, 8912, 8871), 8), ('load_state_dict', (8873, 8874, 8875, 1, 58, 59, 6710, 8921, 8877, 8922), 8), ('allocate_state', (8879, 8880, 8881, 1, 58, 59, 6580, 8882, 1, 64, 65, 6584, 8923), 8), ('decode_session', (8884, 8885, 1, 58, 59, 6573, 8924, 1, 64, 65, 8887, 8925), 8), ('to', (8889, 8890, 1, 58, 59, 5666, 8926, 8892, 8893, 8894, 8895, 8896, 8897, 1, 64, 65, 66, 67), 8),), _doc)
 
 
 # ---- Mamba3Block
@@ -31700,7 +31707,7 @@ _M_Mamba3Block_session_info = _Method('Mamba3Block', 'session_info', 0, outputs=
 
 
 class Mamba3Block(_Estimator):
-    __doc__ = _doc((8920, 1, 2, 3, 6498, 8921, 8922, 25, 8809, 27, 28, 8810, 8811, 1, 31, 3, 6535, 8897, 8815, 8816, 8898, 8923, 8924, 8925, 8926, 8927, 8928, 8929, 6284, 8901), 4)
+    __doc__ = _doc((8927, 1, 2, 3, 6505, 8928, 8929, 25, 8816, 27, 28, 8817, 8818, 1, 31, 3, 6542, 8904, 8822, 8823, 8905, 8930, 8931, 8932, 8933, 8934, 8935, 8936, 6291, 8908), 4)
 
     _NAME = 'Mamba3Block'
     _PARAMS = ('weights', 'numeric_mode', 'device')
@@ -31762,7 +31769,7 @@ class Mamba3Block(_Estimator):
     v_last_ = _Attribute('v_last_', 1, -1, 'Report: (B, H, 64).')
     theta_last_ = _Attribute('theta_last_', 1, -1, 'Report: (B, H, 32).')
     weight_format = _Attribute('weight_format', 0, -1, "The weights' format.")
-_set_docs(Mamba3Block, (('forward', (8820, 8821, 8822, 8823, 8824, 1, 58, 59, 3476, 6557, 8930, 8826, 8903, 1, 64, 65, 8828), 8), ('step', (8829, 8830, 8831, 1, 58, 59, 3476, 6566, 6567, 1, 64, 65, 8828), 8), ('backward', (8832, 8833, 8834, 8835, 1, 58, 59, 3476, 8836, 1, 64, 65, 8931, 246, 247, 8838, 8905, 8840, 8841, 8840, 8906, 8840, 8932, 8840, 8933, 8840, 8934, 8840, 8935, 8840, 8848, 8840, 8849, 8840), 8), ('state_dict', (8850, 8851, 1, 58, 59, 1, 64, 65, 8936, 8908, 8905, 8854, 8841, 8937, 8906, 8913, 8932, 8938, 8933, 8938, 8934, 8939, 8935, 8939, 8848, 8913, 8849, 8861), 8), ('parameters', (8862, 8863, 1, 58, 59, 1, 64, 65, 8905, 8864), 8), ('named_parameters', (8865, 1, 58, 59, 1, 64, 65, 8905, 8864), 8), ('load_state_dict', (8866, 8867, 8868, 1, 58, 59, 6703, 8940, 8870, 8915), 8), ('allocate_state', (8872, 8873, 8874, 1, 58, 59, 6573, 8875, 1, 64, 65, 6577, 8941), 8), ('decode_session', (8877, 8878, 1, 58, 59, 6566, 8917, 1, 64, 65, 8880, 8918), 8), ('to', (8882, 8883, 1, 58, 59, 5659, 8919, 8885, 8886, 8887, 8888, 8889, 8890, 1, 64, 65, 66, 67), 8), ('session_info', (8942, 8943, 8944, 1, 58, 59, 1, 64, 65, 8945, 8946, 8947, 8948, 8949, 8950, 8951, 8952, 8953, 8954, 8955, 8956, 8957, 8958), 8),), _doc)
+_set_docs(Mamba3Block, (('forward', (8827, 8828, 8829, 8830, 8831, 1, 58, 59, 3476, 6564, 8937, 8833, 8910, 1, 64, 65, 8835), 8), ('step', (8836, 8837, 8838, 1, 58, 59, 3476, 6573, 6574, 1, 64, 65, 8835), 8), ('backward', (8839, 8840, 8841, 8842, 1, 58, 59, 3476, 8843, 1, 64, 65, 8938, 246, 247, 8845, 8912, 8847, 8848, 8847, 8913, 8847, 8939, 8847, 8940, 8847, 8941, 8847, 8942, 8847, 8855, 8847, 8856, 8847), 8), ('state_dict', (8857, 8858, 1, 58, 59, 1, 64, 65, 8943, 8915, 8912, 8861, 8848, 8944, 8913, 8920, 8939, 8945, 8940, 8945, 8941, 8946, 8942, 8946, 8855, 8920, 8856, 8868), 8), ('parameters', (8869, 8870, 1, 58, 59, 1, 64, 65, 8912, 8871), 8), ('named_parameters', (8872, 1, 58, 59, 1, 64, 65, 8912, 8871), 8), ('load_state_dict', (8873, 8874, 8875, 1, 58, 59, 6710, 8947, 8877, 8922), 8), ('allocate_state', (8879, 8880, 8881, 1, 58, 59, 6580, 8882, 1, 64, 65, 6584, 8948), 8), ('decode_session', (8884, 8885, 1, 58, 59, 6573, 8924, 1, 64, 65, 8887, 8925), 8), ('to', (8889, 8890, 1, 58, 59, 5666, 8926, 8892, 8893, 8894, 8895, 8896, 8897, 1, 64, 65, 66, 67), 8), ('session_info', (8949, 8950, 8951, 1, 58, 59, 1, 64, 65, 8952, 8953, 8954, 8955, 8956, 8957, 8958, 8959, 8960, 8961, 8962, 8963, 8964, 8965), 8),), _doc)
 
 
 # ---- TransformerBlock
@@ -31792,7 +31799,7 @@ _K_M_TransformerBlock_to = ((b'device', ''), (b'dtype', ''), (b'non_blocking', '
 
 
 class TransformerBlock(_Estimator):
-    __doc__ = _doc((8959, 1, 2, 3, 6498, 8960, 8961, 8962, 8963, 8964, 8965, 8966, 8967, 8968, 8969, 8970, 8971, 8972, 8973, 8974, 8975, 8976, 8977, 8978, 8979, 8980, 8981, 8982, 8983, 8984, 8985, 8986, 8987, 8988, 8989, 8990, 8991, 8992, 8993, 8994, 8995, 8996, 8997, 8998, 6508, 8999, 9000, 9001, 25, 8809, 27, 28, 8810, 8811, 1, 31, 3, 6535, 9002, 9003, 9004, 9005, 9006, 8815, 9007, 6985, 9008), 4)
+    __doc__ = _doc((8966, 1, 2, 3, 6505, 8967, 8968, 8969, 8970, 8971, 8972, 8973, 8974, 8975, 8976, 8977, 8978, 8979, 8980, 8981, 8982, 8983, 8984, 8985, 8986, 8987, 8988, 8989, 8990, 8991, 8992, 8993, 8994, 8995, 8996, 8997, 8998, 8999, 9000, 9001, 9002, 9003, 9004, 9005, 6515, 9006, 9007, 9008, 25, 8816, 27, 28, 8817, 8818, 1, 31, 3, 6542, 9009, 9010, 9011, 9012, 9013, 8822, 9014, 6992, 9015), 4)
 
     _NAME = 'TransformerBlock'
     _PARAMS = ('weights', 'n_heads', 'n_kv_heads', 'head_dim', 'window', 'rope_theta', 'rope_scaling', 'rope_dim', 'max_positions', 'qkv_bias', 'o_bias', 'norm', 'norm_eps', 'norm_bias', 'mlp', 'mlp_bias', 'qk_norm', 'attn_softcap', 'numeric_profile', 'numeric_mode', 'device')
@@ -31849,7 +31856,7 @@ class TransformerBlock(_Estimator):
     head_dim_ = _Attribute('head_dim_', 0, 3, 'Head dimension in use.')
     weights_ = _Attribute('weights_', -1, -1, "The block's weights in state_dict order, one array per item (empty for an unused optional weight).")
     intermediate = _Attribute('intermediate', 0, 3, 'MLP intermediate size, read from gate_proj.weight (up_proj.weight when ungated).')
-_set_docs(TransformerBlock, (('forward', (8820, 8821, 8822, 8823, 8824, 1, 58, 59, 3476, 6557, 9009, 8826, 8903, 1, 64, 65, 8828), 8), ('step', (8829, 8830, 8831, 1, 58, 59, 3476, 6566, 6567, 1, 64, 65, 8828), 8), ('backward', (8832, 8833, 8834, 8835, 1, 58, 59, 3476, 8836, 1, 64, 65, 9010, 246, 247, 8838, 9011, 8840, 9012, 8840, 9013, 8840, 9014, 8840, 9015, 8840, 9016, 8840, 9017, 8840, 9018, 8840, 9019, 8840), 8), ('state_dict', (8850, 8851, 1, 58, 59, 1, 64, 65, 9020, 9021, 9011, 8854, 9012, 8854, 9013, 9022, 9014, 9023, 9015, 9023, 9016, 9024, 9017, 9025, 9018, 9026, 9019, 9027, 9028, 9029, 9030, 9031, 9032, 9031, 9033, 9034, 9035, 9036, 9037, 9036, 9038, 9039, 9040, 9039, 9041, 9042, 9043, 9044, 9045, 9044), 8), ('parameters', (8862, 8863, 1, 58, 59, 1, 64, 65, 9011, 8864), 8), ('named_parameters', (8865, 1, 58, 59, 1, 64, 65, 9011, 8864), 8), ('load_state_dict', (8866, 8867, 8868, 1, 58, 59, 6703, 9046, 8870, 8915), 8), ('allocate_state', (8872, 8873, 8874, 1, 58, 59, 6573, 9047, 6575, 9048, 1, 64, 65, 6577, 9049), 8), ('decode_session', (8877, 8878, 1, 58, 59, 6566, 9050, 1, 64, 65, 8880, 8918), 8), ('to', (8882, 8883, 1, 58, 59, 5659, 8919, 8885, 8886, 8887, 8888, 8889, 8890, 1, 64, 65, 66, 67), 8),), _doc)
+_set_docs(TransformerBlock, (('forward', (8827, 8828, 8829, 8830, 8831, 1, 58, 59, 3476, 6564, 9016, 8833, 8910, 1, 64, 65, 8835), 8), ('step', (8836, 8837, 8838, 1, 58, 59, 3476, 6573, 6574, 1, 64, 65, 8835), 8), ('backward', (8839, 8840, 8841, 8842, 1, 58, 59, 3476, 8843, 1, 64, 65, 9017, 246, 247, 8845, 9018, 8847, 9019, 8847, 9020, 8847, 9021, 8847, 9022, 8847, 9023, 8847, 9024, 8847, 9025, 8847, 9026, 8847), 8), ('state_dict', (8857, 8858, 1, 58, 59, 1, 64, 65, 9027, 9028, 9018, 8861, 9019, 8861, 9020, 9029, 9021, 9030, 9022, 9030, 9023, 9031, 9024, 9032, 9025, 9033, 9026, 9034, 9035, 9036, 9037, 9038, 9039, 9038, 9040, 9041, 9042, 9043, 9044, 9043, 9045, 9046, 9047, 9046, 9048, 9049, 9050, 9051, 9052, 9051), 8), ('parameters', (8869, 8870, 1, 58, 59, 1, 64, 65, 9018, 8871), 8), ('named_parameters', (8872, 1, 58, 59, 1, 64, 65, 9018, 8871), 8), ('load_state_dict', (8873, 8874, 8875, 1, 58, 59, 6710, 9053, 8877, 8922), 8), ('allocate_state', (8879, 8880, 8881, 1, 58, 59, 6580, 9054, 6582, 9055, 1, 64, 65, 6584, 9056), 8), ('decode_session', (8884, 8885, 1, 58, 59, 6573, 9057, 1, 64, 65, 8887, 8925), 8), ('to', (8889, 8890, 1, 58, 59, 5666, 8926, 8892, 8893, 8894, 8895, 8896, 8897, 1, 64, 65, 66, 67), 8),), _doc)
 
 
 # ---- Mamba1DecodeSession
@@ -31862,7 +31869,7 @@ _M_Mamba1DecodeSession_close = _Method('Mamba1DecodeSession', 'close', 0)
 
 
 class Mamba1DecodeSession(_Estimator):
-    __doc__ = _doc((9051, 1, 2, 3, 9052, 9053, 9054, 9055, 1, 31, 3, 9056, 9057, 9058, 9059), 4)
+    __doc__ = _doc((9058, 1, 2, 3, 9059, 9060, 9061, 9062, 1, 31, 3, 9063, 9064, 9065, 9066), 4)
 
     _NAME = 'Mamba1DecodeSession'
     _PARAMS = ('block', 'state')
@@ -31897,7 +31904,7 @@ class Mamba1DecodeSession(_Estimator):
 
     state = _LiveAttribute('state', _Attribute('state', 0, -1, 'The Mamba1State this session decodes from (its C handle).'))
     is_open = _Attribute('is_open', 0, -1, 'Whether the session is open.')
-_set_docs(Mamba1DecodeSession, (('step', (9060, 9061, 9062, 1, 58, 59, 3476, 1, 64, 65, 8828), 8), ('decode', (9063, 9064, 1, 58, 59, 3476, 1, 64, 65, 8828), 8), ('sync_state', (9065, 9066, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('load_state', (9067, 9068, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('close', (9069, 9070, 1, 58, 59, 1, 64, 65, 66, 67), 8),), _doc)
+_set_docs(Mamba1DecodeSession, (('step', (9067, 9068, 9069, 1, 58, 59, 3476, 1, 64, 65, 8835), 8), ('decode', (9070, 9071, 1, 58, 59, 3476, 1, 64, 65, 8835), 8), ('sync_state', (9072, 9073, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('load_state', (9074, 9075, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('close', (9076, 9077, 1, 58, 59, 1, 64, 65, 66, 67), 8),), _doc)
 
 
 # ---- Mamba2DecodeSession
@@ -31910,7 +31917,7 @@ _M_Mamba2DecodeSession_close = _Method('Mamba2DecodeSession', 'close', 0)
 
 
 class Mamba2DecodeSession(_Estimator):
-    __doc__ = _doc((9071, 1, 2, 3, 9052, 9053, 9054, 9055, 1, 31, 3, 9056, 9072, 9058, 9059), 4)
+    __doc__ = _doc((9078, 1, 2, 3, 9059, 9060, 9061, 9062, 1, 31, 3, 9063, 9079, 9065, 9066), 4)
 
     _NAME = 'Mamba2DecodeSession'
     _PARAMS = ('block', 'state')
@@ -31945,7 +31952,7 @@ class Mamba2DecodeSession(_Estimator):
 
     state = _LiveAttribute('state', _Attribute('state', 0, -1, 'The Mamba2State this session decodes from.'))
     is_open = _Attribute('is_open', 0, -1, 'Whether the session is open.')
-_set_docs(Mamba2DecodeSession, (('step', (9060, 9061, 9062, 1, 58, 59, 3476, 1, 64, 65, 8828), 8), ('decode', (9063, 9064, 1, 58, 59, 3476, 1, 64, 65, 8828), 8), ('sync_state', (9065, 9066, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('load_state', (9067, 9068, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('close', (9069, 9070, 1, 58, 59, 1, 64, 65, 66, 67), 8),), _doc)
+_set_docs(Mamba2DecodeSession, (('step', (9067, 9068, 9069, 1, 58, 59, 3476, 1, 64, 65, 8835), 8), ('decode', (9070, 9071, 1, 58, 59, 3476, 1, 64, 65, 8835), 8), ('sync_state', (9072, 9073, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('load_state', (9074, 9075, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('close', (9076, 9077, 1, 58, 59, 1, 64, 65, 66, 67), 8),), _doc)
 
 
 # ---- Mamba3DecodeSession
@@ -31958,7 +31965,7 @@ _M_Mamba3DecodeSession_close = _Method('Mamba3DecodeSession', 'close', 0)
 
 
 class Mamba3DecodeSession(_Estimator):
-    __doc__ = _doc((9073, 1, 2, 3, 9052, 9053, 9054, 9055, 1, 31, 3, 9056, 9074, 9058, 9059), 4)
+    __doc__ = _doc((9080, 1, 2, 3, 9059, 9060, 9061, 9062, 1, 31, 3, 9063, 9081, 9065, 9066), 4)
 
     _NAME = 'Mamba3DecodeSession'
     _PARAMS = ('block', 'state')
@@ -31993,7 +32000,7 @@ class Mamba3DecodeSession(_Estimator):
 
     state = _LiveAttribute('state', _Attribute('state', 0, -1, 'The Mamba3State this session decodes from.'))
     is_open = _Attribute('is_open', 0, -1, 'Whether the session is open.')
-_set_docs(Mamba3DecodeSession, (('step', (9060, 9061, 9062, 1, 58, 59, 3476, 1, 64, 65, 8828), 8), ('decode', (9063, 9064, 1, 58, 59, 3476, 1, 64, 65, 8828), 8), ('sync_state', (9065, 9066, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('load_state', (9067, 9068, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('close', (9069, 9070, 1, 58, 59, 1, 64, 65, 66, 67), 8),), _doc)
+_set_docs(Mamba3DecodeSession, (('step', (9067, 9068, 9069, 1, 58, 59, 3476, 1, 64, 65, 8835), 8), ('decode', (9070, 9071, 1, 58, 59, 3476, 1, 64, 65, 8835), 8), ('sync_state', (9072, 9073, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('load_state', (9074, 9075, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('close', (9076, 9077, 1, 58, 59, 1, 64, 65, 66, 67), 8),), _doc)
 
 
 # ---- TransformerDecodeSession
@@ -32008,7 +32015,7 @@ _M_TransformerDecodeSession_discard = _Method('TransformerDecodeSession', 'disca
 
 
 class TransformerDecodeSession(_Estimator):
-    __doc__ = _doc((9075, 1, 2, 3, 9052, 9053, 9054, 9076, 1, 31, 3, 9056, 9077, 9058, 9078), 4)
+    __doc__ = _doc((9082, 1, 2, 3, 9059, 9060, 9061, 9083, 1, 31, 3, 9063, 9084, 9065, 9085), 4)
 
     _NAME = 'TransformerDecodeSession'
     _PARAMS = ('block', 'state')
@@ -32052,7 +32059,7 @@ class TransformerDecodeSession(_Estimator):
 
     state = _LiveAttribute('state', _Attribute('state', 0, -1, 'The TransformerState this session decodes.'))
     is_open = _Attribute('is_open', 0, -1, 'Whether the session is still open.')
-_set_docs(TransformerDecodeSession, (('step', (9060, 9061, 9062, 1, 58, 59, 3476, 1, 64, 65, 8828), 8), ('decode', (9063, 9064, 1, 58, 59, 3476, 1, 64, 65, 8828), 8), ('forward', (9079, 9080, 9081, 1, 58, 59, 3476, 1, 64, 65, 8828), 8), ('sync_state', (9065, 9066, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('load_state', (9067, 9068, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('close', (9069, 9070, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('discard', (9082, 9083, 1, 58, 59, 1, 64, 65, 66, 67), 8),), _doc)
+_set_docs(TransformerDecodeSession, (('step', (9067, 9068, 9069, 1, 58, 59, 3476, 1, 64, 65, 8835), 8), ('decode', (9070, 9071, 1, 58, 59, 3476, 1, 64, 65, 8835), 8), ('forward', (9086, 9087, 9088, 1, 58, 59, 3476, 1, 64, 65, 8835), 8), ('sync_state', (9072, 9073, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('load_state', (9074, 9075, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('close', (9076, 9077, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('discard', (9089, 9090, 1, 58, 59, 1, 64, 65, 66, 67), 8),), _doc)
 
 
 # ---- Mamba1State
@@ -32060,7 +32067,7 @@ _set_docs(TransformerDecodeSession, (('step', (9060, 9061, 9062, 1, 58, 59, 3476
 
 
 class Mamba1State(_Estimator):
-    __doc__ = _doc((9084, 1, 2, 3, 9085, 9086, 9087, 9088, 9089, 9090, 9091, 9092, 9093, 9094, 9095, 9096, 9097, 9096, 1, 31, 3, 9098, 9099, 9100, 9101, 9102, 9103, 9104, 9105), 4)
+    __doc__ = _doc((9091, 1, 2, 3, 9092, 9093, 9094, 9095, 9096, 9097, 9098, 9099, 9100, 9101, 9102, 9103, 9104, 9103, 1, 31, 3, 9105, 9106, 9107, 9108, 9109, 9110, 9111, 9112), 4)
 
     _NAME = 'Mamba1State'
     _PARAMS = ('conv_window', 'h', 'profile_id', 'absolute_position', 'affine_boundary', 'affine_a', 'affine_b')
@@ -32087,7 +32094,7 @@ class Mamba1State(_Estimator):
 
 
 class Mamba2State(_Estimator):
-    __doc__ = _doc((9106, 1, 2, 3, 9085, 9107, 9087, 9108, 9109, 9110, 9111, 9112, 9113, 9114, 1, 31, 3, 9098, 9115, 9100, 9116, 9117, 9118, 9119, 9120, 9121, 9122), 4)
+    __doc__ = _doc((9113, 1, 2, 3, 9092, 9114, 9094, 9115, 9116, 9117, 9118, 9119, 9120, 9121, 1, 31, 3, 9105, 9122, 9107, 9123, 9124, 9125, 9126, 9127, 9128, 9129), 4)
 
     _NAME = 'Mamba2State'
     _PARAMS = ('conv_window', 'h', 'buffer_xbc', 'buffer_dtraw', 'buffered_tokens')
@@ -32116,7 +32123,7 @@ _M_Mamba3State_set_input_states = _Method('Mamba3State', 'set_input_states', 0, 
 
 
 class Mamba3State(_Estimator):
-    __doc__ = _doc((9123, 1, 2, 3, 9124, 9125, 9087, 9116, 9126, 9127, 9128, 9127, 9129, 9130, 9131, 9132, 9133, 9132, 9134, 9132, 9135, 9136, 9137, 9138, 9113, 9139, 9140, 9141, 1, 31, 3, 9142, 9143, 9100, 9116, 9144, 9127, 9145, 9127, 9146, 9130, 9147, 9132, 9148, 9132, 9149, 9132, 9150, 9136, 9151, 9138, 9121, 9152, 9153, 9154), 4)
+    __doc__ = _doc((9130, 1, 2, 3, 9131, 9132, 9094, 9123, 9133, 9134, 9135, 9134, 9136, 9137, 9138, 9139, 9140, 9139, 9141, 9139, 9142, 9143, 9144, 9145, 9120, 9146, 9147, 9148, 1, 31, 3, 9149, 9150, 9107, 9123, 9151, 9134, 9152, 9134, 9153, 9137, 9154, 9139, 9155, 9139, 9156, 9139, 9157, 9143, 9158, 9145, 9128, 9159, 9160, 9161), 4)
 
     _NAME = 'Mamba3State'
     _PARAMS = ('theta', 'h', 'buffer_qrot', 'buffer_krot', 'buffer_v', 'buffer_dt', 'buffer_sig', 'buffer_adt', 'pending_k', 'pending_v', 'buffered_tokens', 'pending')
@@ -32147,7 +32154,7 @@ class Mamba3State(_Estimator):
     pending_v = _LiveAttribute('pending_v', _Attribute('pending_v', 1, -1, '(B, H, 64).'))
     buffered_tokens = _LiveAttribute('buffered_tokens', _Attribute('buffered_tokens', 0, 3, 'Valid buffer rows.'))
     pending = _LiveAttribute('pending', _Attribute('pending', 0, -1, 'Whether set_input_states supplied the state.'))
-_set_docs(Mamba3State, (('set_input_states', (9155, 9156, 9157, 1, 58, 59, 9158, 9159, 9160, 9161, 9162, 9163, 6415, 9164), 8),), _doc)
+_set_docs(Mamba3State, (('set_input_states', (9162, 9163, 9164, 1, 58, 59, 9165, 9166, 9167, 9168, 9169, 9170, 6422, 9171), 8),), _doc)
 
 
 # ---- TransformerState
@@ -32157,7 +32164,7 @@ _M_TransformerState_values = _Method('TransformerState', 'values', 0, outputs=('
 
 
 class TransformerState(_Estimator):
-    __doc__ = _doc((9165, 1, 2, 3, 6680, 9166, 9167, 6169, 9168, 9169, 6682, 9170, 9171, 9172, 9173, 9174, 9175, 9176, 8969, 9177, 1, 31, 3, 9178, 9179, 9180, 9181, 6693, 9166, 9182, 9183, 6694, 9184, 6981, 6169, 6983, 9169, 9185, 9186, 9187, 9188), 4)
+    __doc__ = _doc((9172, 1, 2, 3, 6687, 9173, 9174, 6176, 9175, 9176, 6689, 9177, 9178, 9179, 9180, 9181, 9182, 9183, 8976, 9184, 1, 31, 3, 9185, 9186, 9187, 9188, 6700, 9173, 9189, 9190, 6701, 9191, 6988, 6176, 6990, 9176, 9192, 9193, 9194, 9195), 4)
 
     _NAME = 'TransformerState'
     _PARAMS = ('batch_size', 'n_kv_heads', 'head_dim', 'max_tokens', 'k_cache', 'v_cache', 'cached_tokens', 'window')
@@ -32188,7 +32195,7 @@ class TransformerState(_Estimator):
     head_dim = _LiveAttribute('head_dim', _Attribute('head_dim', 0, 3, 'Head dimension.'))
     window = _LiveAttribute('window', _Attribute('window', 0, 3, 'Sliding-window size.'))
     capacity = _Attribute('capacity', 0, 3, 'Slots per (batch, kv head): max_tokens, or window under a sliding window.')
-_set_docs(TransformerState, (('keys', (9189, 9190, 1, 58, 59, 1, 64, 65, 9191, 9192), 8), ('values', (9193, 1, 58, 59, 1, 64, 65, 3912, 9194), 8),), _doc)
+_set_docs(TransformerState, (('keys', (9196, 9197, 1, 58, 59, 1, 64, 65, 9198, 9199), 8), ('values', (9200, 1, 58, 59, 1, 64, 65, 3912, 9201), 8),), _doc)
 
 
 # ---- Conv2d
@@ -32240,7 +32247,7 @@ _S_M_Conv2d_unpin_weights = ()
 
 
 class Conv2d(_Estimator):
-    __doc__ = _doc((9195, 1, 2, 3, 9196, 9197, 9198, 9199, 9200, 9201, 9202, 9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211, 9212, 9213, 135, 9214, 9215, 9216, 9217, 9218, 9219, 9220, 9221, 25, 8073, 8074, 28, 9222, 7442, 1, 31, 3, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230, 9231, 9197, 9232, 9199, 9233, 9234, 9235, 9236, 9237, 9238, 9239, 9240, 9241, 9242, 9243, 9244, 32, 9245), 4)
+    __doc__ = _doc((9202, 1, 2, 3, 9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211, 9212, 9213, 9214, 9215, 9216, 9217, 9218, 9219, 9220, 135, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 25, 8080, 8081, 28, 9229, 7449, 1, 31, 3, 9230, 9231, 9232, 9233, 9234, 9235, 9236, 9237, 9238, 9204, 9239, 9206, 9240, 9241, 9242, 9243, 9244, 9245, 9246, 9247, 9248, 9249, 9250, 9251, 32, 9252), 4)
 
     _NAME = 'Conv2d'
     _PARAMS = ('in_channels', 'out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias', 'padding_mode', 'random_state', 'input_shape', 'numeric_mode', 'device')
@@ -32307,7 +32314,7 @@ class Conv2d(_Estimator):
     padding = _LiveAttribute('padding', _Attribute('padding', 1, 3, "The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given."))
     bias = _LiveAttribute('bias', _Attribute('bias', 0, -1, 'Whether the layer adds a learned bias.'))
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Features of the rows fit saw.')
-_set_docs(Conv2d, (('forward', (9246, 9247, 9248, 1, 58, 59, 9249, 9250, 1, 64, 65, 9251, 9252), 8), ('backward', (9253, 9254, 9255, 9256, 1, 58, 59, 9257, 9258, 9259, 9260, 9261, 1, 64, 65, 9262, 9263), 8), ('transform', (9264, 9265, 1, 58, 59, 9266, 9267, 9259, 1, 64, 65, 9268, 9269), 8), ('fit', (9270, 9271, 9272, 1, 58, 59, 9266, 9267, 9259, 2935, 9273, 1, 64, 65, 1266, 9274), 8), ('set_weights', (9275, 9276, 1, 58, 59, 9277, 9278, 9279, 9280, 1, 64, 65, 1266, 9274), 8), ('state_dict', (9281, 9282, 1, 64, 65, 9283, 9284), 8), ('parameters', (9285, 1, 64, 65, 6376, 9286), 8), ('named_parameters', (9287, 1, 64, 65, 6376, 9286), 8), ('load_state_dict', (9288, 9289, 9290, 1, 64, 65, 1266, 9274), 8), ('pin_weights', (9291, 9292, 1, 64, 65, 1266, 9274), 8), ('unpin_weights', (9293, 9294, 1, 64, 65, 1266, 9274), 8),), _doc)
+_set_docs(Conv2d, (('forward', (9253, 9254, 9255, 1, 58, 59, 9256, 9257, 1, 64, 65, 9258, 9259), 8), ('backward', (9260, 9261, 9262, 9263, 1, 58, 59, 9264, 9265, 9266, 9267, 9268, 1, 64, 65, 9269, 9270), 8), ('transform', (9271, 9272, 1, 58, 59, 9273, 9274, 9266, 1, 64, 65, 9275, 9276), 8), ('fit', (9277, 9278, 9279, 1, 58, 59, 9273, 9274, 9266, 2935, 9280, 1, 64, 65, 1266, 9281), 8), ('set_weights', (9282, 9283, 1, 58, 59, 9284, 9285, 9286, 9287, 1, 64, 65, 1266, 9281), 8), ('state_dict', (9288, 9289, 1, 64, 65, 9290, 9291), 8), ('parameters', (9292, 1, 64, 65, 6383, 9293), 8), ('named_parameters', (9294, 1, 64, 65, 6383, 9293), 8), ('load_state_dict', (9295, 9296, 9297, 1, 64, 65, 1266, 9281), 8), ('pin_weights', (9298, 9299, 1, 64, 65, 1266, 9281), 8), ('unpin_weights', (9300, 9301, 1, 64, 65, 1266, 9281), 8),), _doc)
 
 
 # ---- Conv1d
@@ -32359,7 +32366,7 @@ _S_M_Conv1d_unpin_weights = ()
 
 
 class Conv1d(_Estimator):
-    __doc__ = _doc((9295, 1, 2, 3, 9196, 9197, 9198, 9199, 9200, 9296, 9202, 9203, 9204, 9297, 9206, 9207, 9208, 9298, 9210, 9211, 9212, 9213, 135, 9214, 9215, 9216, 9217, 9218, 9219, 9220, 9299, 25, 8073, 8074, 28, 9222, 7442, 1, 31, 3, 9300, 9301, 9302, 9303, 9225, 9226, 9304, 9228, 9229, 9230, 9231, 9197, 9232, 9199, 9233, 9234, 9235, 9305, 9237, 9306, 9239, 9307, 9241, 9308, 9243, 9244, 32, 9245), 4)
+    __doc__ = _doc((9302, 1, 2, 3, 9203, 9204, 9205, 9206, 9207, 9303, 9209, 9210, 9211, 9304, 9213, 9214, 9215, 9305, 9217, 9218, 9219, 9220, 135, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9306, 25, 8080, 8081, 28, 9229, 7449, 1, 31, 3, 9307, 9308, 9309, 9310, 9232, 9233, 9311, 9235, 9236, 9237, 9238, 9204, 9239, 9206, 9240, 9241, 9242, 9312, 9244, 9313, 9246, 9314, 9248, 9315, 9250, 9251, 32, 9252), 4)
 
     _NAME = 'Conv1d'
     _PARAMS = ('in_channels', 'out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias', 'padding_mode', 'random_state', 'input_shape', 'numeric_mode', 'device')
@@ -32427,7 +32434,7 @@ class Conv1d(_Estimator):
     padding = _LiveAttribute('padding', _Attribute('padding', 1, 3, "The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given."))
     bias = _LiveAttribute('bias', _Attribute('bias', 0, -1, 'Whether the layer adds a learned bias.'))
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Features of the rows fit saw.')
-_set_docs(Conv1d, (('forward', (9246, 9247, 9248, 1, 58, 59, 9249, 9309, 1, 64, 65, 9251, 9252), 8), ('backward', (9253, 9254, 9255, 9256, 1, 58, 59, 9257, 9258, 9259, 9260, 9261, 1, 64, 65, 9262, 9263), 8), ('transform', (9264, 9265, 1, 58, 59, 9266, 9310, 1, 64, 65, 9268, 9269), 8), ('fit', (9270, 9271, 9272, 1, 58, 59, 9266, 9310, 2935, 9273, 1, 64, 65, 1266, 9274), 8), ('set_weights', (9275, 9276, 1, 58, 59, 9277, 9278, 9279, 9280, 1, 64, 65, 1266, 9274), 8), ('state_dict', (9281, 9282, 1, 64, 65, 9283, 9284), 8), ('parameters', (9285, 1, 64, 65, 6376, 9286), 8), ('named_parameters', (9287, 1, 64, 65, 6376, 9286), 8), ('load_state_dict', (9288, 9289, 9290, 1, 64, 65, 1266, 9274), 8), ('pin_weights', (9291, 9292, 1, 64, 65, 1266, 9274), 8), ('unpin_weights', (9293, 9294, 1, 64, 65, 1266, 9274), 8),), _doc)
+_set_docs(Conv1d, (('forward', (9253, 9254, 9255, 1, 58, 59, 9256, 9316, 1, 64, 65, 9258, 9259), 8), ('backward', (9260, 9261, 9262, 9263, 1, 58, 59, 9264, 9265, 9266, 9267, 9268, 1, 64, 65, 9269, 9270), 8), ('transform', (9271, 9272, 1, 58, 59, 9273, 9317, 1, 64, 65, 9275, 9276), 8), ('fit', (9277, 9278, 9279, 1, 58, 59, 9273, 9317, 2935, 9280, 1, 64, 65, 1266, 9281), 8), ('set_weights', (9282, 9283, 1, 58, 59, 9284, 9285, 9286, 9287, 1, 64, 65, 1266, 9281), 8), ('state_dict', (9288, 9289, 1, 64, 65, 9290, 9291), 8), ('parameters', (9292, 1, 64, 65, 6383, 9293), 8), ('named_parameters', (9294, 1, 64, 65, 6383, 9293), 8), ('load_state_dict', (9295, 9296, 9297, 1, 64, 65, 1266, 9281), 8), ('pin_weights', (9298, 9299, 1, 64, 65, 1266, 9281), 8), ('unpin_weights', (9300, 9301, 1, 64, 65, 1266, 9281), 8),), _doc)
 
 
 # ---- MaxPool2d
@@ -32455,7 +32462,7 @@ _S_M_MaxPool2d_set_indices = ()
 
 
 class MaxPool2d(_Estimator):
-    __doc__ = _doc((9311, 1, 2, 3, 9200, 9312, 9313, 9314, 9315, 9316, 9206, 9317, 9318, 9319, 9320, 9321, 9220, 9221, 25, 8073, 8074, 28, 9222, 7442, 1, 31, 3, 9322, 9323, 9235, 9236, 9237, 9324, 9241, 9325, 9239, 9326), 4)
+    __doc__ = _doc((9318, 1, 2, 3, 9207, 9319, 9320, 9321, 9322, 9323, 9213, 9324, 9325, 9326, 9327, 9328, 9227, 9228, 25, 8080, 8081, 28, 9229, 7449, 1, 31, 3, 9329, 9330, 9242, 9243, 9244, 9331, 9248, 9332, 9246, 9333), 4)
 
     _NAME = 'MaxPool2d'
     _PARAMS = ('kernel_size', 'stride', 'padding', 'dilation', 'ceil_mode', 'count_include_pad', 'input_shape', 'numeric_mode', 'device')
@@ -32495,7 +32502,7 @@ class MaxPool2d(_Estimator):
     dilation = _LiveAttribute('dilation', _Attribute('dilation', 1, 3, 'The spacing between window taps as a pair.'))
 
     indices_ = _PropertySetter('indices_', 'set_indices', indices_)
-_set_docs(MaxPool2d, (('forward', (9246, 9247, 9248, 1, 58, 59, 9249, 9250, 1, 64, 65, 9251, 9252), 8), ('backward', (9253, 9254, 9255, 9256, 1, 58, 59, 9257, 9258, 9259, 1, 64, 65, 9262, 9263), 8), ('transform', (9264, 9265, 1, 58, 59, 9266, 9267, 9259, 1, 64, 65, 9268, 9269), 8), ('fit', (9270, 9271, 9272, 1, 58, 59, 9266, 9327, 2935, 9273, 1, 64, 65, 1266, 9274), 8), ('set_indices', (9328, 9329, 1, 58, 59, 9330, 9331, 9332, 1, 64, 65, 2268, 9333), 8),), _doc)
+_set_docs(MaxPool2d, (('forward', (9253, 9254, 9255, 1, 58, 59, 9256, 9257, 1, 64, 65, 9258, 9259), 8), ('backward', (9260, 9261, 9262, 9263, 1, 58, 59, 9264, 9265, 9266, 1, 64, 65, 9269, 9270), 8), ('transform', (9271, 9272, 1, 58, 59, 9273, 9274, 9266, 1, 64, 65, 9275, 9276), 8), ('fit', (9277, 9278, 9279, 1, 58, 59, 9273, 9334, 2935, 9280, 1, 64, 65, 1266, 9281), 8), ('set_indices', (9335, 9336, 1, 58, 59, 9337, 9338, 9339, 1, 64, 65, 2268, 9340), 8),), _doc)
 
 
 # ---- AvgPool2d
@@ -32519,7 +32526,7 @@ _S_M_AvgPool2d_fit = ()
 
 
 class AvgPool2d(_Estimator):
-    __doc__ = _doc((9334, 1, 2, 3, 9200, 9312, 9313, 9314, 9315, 9335, 9318, 9319, 9320, 9336, 9337, 9338, 9220, 9221, 25, 8073, 8074, 28, 9222, 7442, 1, 31, 3, 9235, 9236, 9237, 9324, 9241, 9325, 9239, 9339), 4)
+    __doc__ = _doc((9341, 1, 2, 3, 9207, 9319, 9320, 9321, 9322, 9342, 9325, 9326, 9327, 9343, 9344, 9345, 9227, 9228, 25, 8080, 8081, 28, 9229, 7449, 1, 31, 3, 9242, 9243, 9244, 9331, 9248, 9332, 9246, 9346), 4)
 
     _NAME = 'AvgPool2d'
     _PARAMS = ('kernel_size', 'stride', 'padding', 'ceil_mode', 'count_include_pad', 'divisor_override', 'input_shape', 'numeric_mode', 'device')
@@ -32553,7 +32560,7 @@ class AvgPool2d(_Estimator):
     stride = _LiveAttribute('stride', _Attribute('stride', 1, 3, 'The step between windows as a pair (kernel_size when None was given).'))
     padding = _LiveAttribute('padding', _Attribute('padding', 1, 3, 'The padding as a pair.'))
     dilation = _Attribute('dilation', 1, 3, 'The spacing between window taps as a pair (1, 1).')
-_set_docs(AvgPool2d, (('forward', (9246, 9247, 9248, 1, 58, 59, 9249, 9250, 1, 64, 65, 9251, 9252), 8), ('backward', (9253, 9254, 9255, 9256, 1, 58, 59, 9257, 9258, 9259, 1, 64, 65, 9262, 9263), 8), ('transform', (9264, 9265, 1, 58, 59, 9266, 9267, 9259, 1, 64, 65, 9268, 9269), 8), ('fit', (9270, 9271, 9272, 1, 58, 59, 9266, 9327, 2935, 9273, 1, 64, 65, 1266, 9274), 8),), _doc)
+_set_docs(AvgPool2d, (('forward', (9253, 9254, 9255, 1, 58, 59, 9256, 9257, 1, 64, 65, 9258, 9259), 8), ('backward', (9260, 9261, 9262, 9263, 1, 58, 59, 9264, 9265, 9266, 1, 64, 65, 9269, 9270), 8), ('transform', (9271, 9272, 1, 58, 59, 9273, 9274, 9266, 1, 64, 65, 9275, 9276), 8), ('fit', (9277, 9278, 9279, 1, 58, 59, 9273, 9334, 2935, 9280, 1, 64, 65, 1266, 9281), 8),), _doc)
 
 
 # ---- MaxPool1d
@@ -32581,7 +32588,7 @@ _S_M_MaxPool1d_set_indices = ()
 
 
 class MaxPool1d(_Estimator):
-    __doc__ = _doc((9340, 1, 2, 3, 9200, 9296, 9313, 9314, 9315, 9341, 9206, 9317, 9318, 9319, 9220, 9342, 25, 8073, 8074, 28, 9222, 7442, 1, 31, 3, 9343, 9344, 9235, 9305, 9237, 9306, 9241, 9345, 9239, 9346), 4)
+    __doc__ = _doc((9347, 1, 2, 3, 9207, 9303, 9320, 9321, 9322, 9348, 9213, 9324, 9325, 9326, 9227, 9349, 25, 8080, 8081, 28, 9229, 7449, 1, 31, 3, 9350, 9351, 9242, 9312, 9244, 9313, 9248, 9352, 9246, 9353), 4)
 
     _NAME = 'MaxPool1d'
     _PARAMS = ('kernel_size', 'stride', 'padding', 'dilation', 'ceil_mode', 'input_shape', 'numeric_mode', 'device')
@@ -32621,7 +32628,7 @@ class MaxPool1d(_Estimator):
     dilation = _LiveAttribute('dilation', _Attribute('dilation', 1, 3, 'The spacing between window taps as the pair (1, spacing).'))
 
     indices_ = _PropertySetter('indices_', 'set_indices', indices_)
-_set_docs(MaxPool1d, (('forward', (9246, 9247, 9248, 1, 58, 59, 9249, 9309, 1, 64, 65, 9251, 9252), 8), ('backward', (9253, 9254, 9255, 9256, 1, 58, 59, 9257, 9258, 9259, 1, 64, 65, 9262, 9263), 8), ('transform', (9264, 9265, 1, 58, 59, 9266, 9310, 1, 64, 65, 9268, 9269), 8), ('fit', (9270, 9271, 9272, 1, 58, 59, 9266, 9327, 2935, 9273, 1, 64, 65, 1266, 9274), 8), ('set_indices', (9328, 9329, 1, 58, 59, 9330, 9331, 9332, 1, 64, 65, 2268, 9333), 8),), _doc)
+_set_docs(MaxPool1d, (('forward', (9253, 9254, 9255, 1, 58, 59, 9256, 9316, 1, 64, 65, 9258, 9259), 8), ('backward', (9260, 9261, 9262, 9263, 1, 58, 59, 9264, 9265, 9266, 1, 64, 65, 9269, 9270), 8), ('transform', (9271, 9272, 1, 58, 59, 9273, 9317, 1, 64, 65, 9275, 9276), 8), ('fit', (9277, 9278, 9279, 1, 58, 59, 9273, 9334, 2935, 9280, 1, 64, 65, 1266, 9281), 8), ('set_indices', (9335, 9336, 1, 58, 59, 9337, 9338, 9339, 1, 64, 65, 2268, 9340), 8),), _doc)
 
 
 # ---- AvgPool1d
@@ -32645,7 +32652,7 @@ _S_M_AvgPool1d_fit = ()
 
 
 class AvgPool1d(_Estimator):
-    __doc__ = _doc((9347, 1, 2, 3, 9200, 9296, 9313, 9314, 9315, 9348, 9318, 9319, 9320, 9336, 9220, 9342, 25, 8073, 8074, 28, 9222, 7442, 1, 31, 3, 9235, 9305, 9237, 9306, 9241, 9345, 9239, 9339), 4)
+    __doc__ = _doc((9354, 1, 2, 3, 9207, 9303, 9320, 9321, 9322, 9355, 9325, 9326, 9327, 9343, 9227, 9349, 25, 8080, 8081, 28, 9229, 7449, 1, 31, 3, 9242, 9312, 9244, 9313, 9248, 9352, 9246, 9346), 4)
 
     _NAME = 'AvgPool1d'
     _PARAMS = ('kernel_size', 'stride', 'padding', 'ceil_mode', 'count_include_pad', 'input_shape', 'numeric_mode', 'device')
@@ -32679,7 +32686,7 @@ class AvgPool1d(_Estimator):
     stride = _LiveAttribute('stride', _Attribute('stride', 1, 3, 'The step between windows as the pair (1, step).'))
     padding = _LiveAttribute('padding', _Attribute('padding', 1, 3, 'The padding as the pair (0, length).'))
     dilation = _Attribute('dilation', 1, 3, 'The spacing between window taps as a pair (1, 1).')
-_set_docs(AvgPool1d, (('forward', (9246, 9247, 9248, 1, 58, 59, 9249, 9309, 1, 64, 65, 9251, 9252), 8), ('backward', (9253, 9254, 9255, 9256, 1, 58, 59, 9257, 9258, 9259, 1, 64, 65, 9262, 9263), 8), ('transform', (9264, 9265, 1, 58, 59, 9266, 9310, 1, 64, 65, 9268, 9269), 8), ('fit', (9270, 9271, 9272, 1, 58, 59, 9266, 9327, 2935, 9273, 1, 64, 65, 1266, 9274), 8),), _doc)
+_set_docs(AvgPool1d, (('forward', (9253, 9254, 9255, 1, 58, 59, 9256, 9316, 1, 64, 65, 9258, 9259), 8), ('backward', (9260, 9261, 9262, 9263, 1, 58, 59, 9264, 9265, 9266, 1, 64, 65, 9269, 9270), 8), ('transform', (9271, 9272, 1, 58, 59, 9273, 9317, 1, 64, 65, 9275, 9276), 8), ('fit', (9277, 9278, 9279, 1, 58, 59, 9273, 9334, 2935, 9280, 1, 64, 65, 1266, 9281), 8),), _doc)
 
 
 # ---- BatchNorm2d
@@ -32727,7 +32734,7 @@ _S_M_BatchNorm2d_load_state_dict = ()
 
 
 class BatchNorm2d(_Estimator):
-    __doc__ = _doc((9349, 1, 2, 3, 9350, 9351, 9352, 9353, 9354, 9355, 9356, 9357, 9358, 9359, 9220, 9221, 25, 8073, 8074, 28, 9222, 7442, 1, 31, 3, 9360, 9361, 9362, 9363, 9364, 9365, 9366, 9367, 9368, 9369, 9370, 9371, 9372, 9351, 9373, 9374, 9375, 9376), 4)
+    __doc__ = _doc((9356, 1, 2, 3, 9357, 9358, 9359, 9360, 9361, 9362, 9363, 9364, 9365, 9366, 9227, 9228, 25, 8080, 8081, 28, 9229, 7449, 1, 31, 3, 9367, 9368, 9369, 9370, 9371, 9372, 9373, 9374, 9375, 9376, 9377, 9378, 9379, 9358, 9380, 9381, 9382, 9383), 4)
 
     _NAME = 'BatchNorm2d'
     _PARAMS = ('num_features', 'eps', 'momentum', 'affine', 'track_running_stats', 'input_shape', 'numeric_mode', 'device')
@@ -32787,7 +32794,7 @@ class BatchNorm2d(_Estimator):
     num_features = _LiveAttribute('num_features', _Attribute('num_features', 0, -1, 'Channels.'))
     num_batches_tracked_ = _Attribute('num_batches_tracked_', 0, -1, 'Training batches counted into the running statistics.')
     training = _Attribute('training', 0, -1, '1 in training mode, 0 after eval().')
-_set_docs(BatchNorm2d, (('train', (9377, 9378, 9379, 1, 58, 59, 9380, 9381, 1, 64, 65, 1266, 9274), 8), ('eval', (9382, 1, 64, 65, 1266, 9274), 8), ('forward', (9246, 9247, 9248, 1, 58, 59, 9249, 9383, 1, 64, 65, 9251, 9252), 8), ('backward', (9253, 9254, 9255, 9256, 1, 58, 59, 9257, 9258, 9259, 1, 64, 65, 9262, 9263), 8), ('transform', (9264, 9265, 1, 58, 59, 9266, 9327, 1, 64, 65, 9268, 9269), 8), ('fit', (9270, 9271, 9272, 1, 58, 59, 9266, 9327, 2935, 9273, 1, 64, 65, 1266, 9274), 8), ('state_dict', (9281, 9282, 1, 64, 65, 9283, 9284), 8), ('parameters', (9285, 1, 64, 65, 6376, 9286), 8), ('named_parameters', (9287, 1, 64, 65, 6376, 9286), 8), ('load_state_dict', (9288, 9289, 9290, 1, 64, 65, 1266, 9274), 8),), _doc)
+_set_docs(BatchNorm2d, (('train', (9384, 9385, 9386, 1, 58, 59, 9387, 9388, 1, 64, 65, 1266, 9281), 8), ('eval', (9389, 1, 64, 65, 1266, 9281), 8), ('forward', (9253, 9254, 9255, 1, 58, 59, 9256, 9390, 1, 64, 65, 9258, 9259), 8), ('backward', (9260, 9261, 9262, 9263, 1, 58, 59, 9264, 9265, 9266, 1, 64, 65, 9269, 9270), 8), ('transform', (9271, 9272, 1, 58, 59, 9273, 9334, 1, 64, 65, 9275, 9276), 8), ('fit', (9277, 9278, 9279, 1, 58, 59, 9273, 9334, 2935, 9280, 1, 64, 65, 1266, 9281), 8), ('state_dict', (9288, 9289, 1, 64, 65, 9290, 9291), 8), ('parameters', (9292, 1, 64, 65, 6383, 9293), 8), ('named_parameters', (9294, 1, 64, 65, 6383, 9293), 8), ('load_state_dict', (9295, 9296, 9297, 1, 64, 65, 1266, 9281), 8),), _doc)
 
 
 # ---- BatchNorm1d
@@ -32835,7 +32842,7 @@ _S_M_BatchNorm1d_load_state_dict = ()
 
 
 class BatchNorm1d(_Estimator):
-    __doc__ = _doc((9384, 1, 2, 3, 9350, 9351, 9352, 9353, 9354, 9355, 9356, 9357, 9358, 9359, 9220, 9299, 25, 8073, 8074, 28, 9222, 7442, 1, 31, 3, 9360, 9361, 9362, 9363, 9364, 9365, 9366, 9367, 9368, 9369, 9370, 9371, 9372, 9351, 9373, 9374, 9375, 9376), 4)
+    __doc__ = _doc((9391, 1, 2, 3, 9357, 9358, 9359, 9360, 9361, 9362, 9363, 9364, 9365, 9366, 9227, 9306, 25, 8080, 8081, 28, 9229, 7449, 1, 31, 3, 9367, 9368, 9369, 9370, 9371, 9372, 9373, 9374, 9375, 9376, 9377, 9378, 9379, 9358, 9380, 9381, 9382, 9383), 4)
 
     _NAME = 'BatchNorm1d'
     _PARAMS = ('num_features', 'eps', 'momentum', 'affine', 'track_running_stats', 'input_shape', 'numeric_mode', 'device')
@@ -32895,7 +32902,7 @@ class BatchNorm1d(_Estimator):
     num_features = _LiveAttribute('num_features', _Attribute('num_features', 0, -1, 'Channels.'))
     num_batches_tracked_ = _Attribute('num_batches_tracked_', 0, -1, 'Training batches counted into the running statistics.')
     training = _Attribute('training', 0, -1, '1 in training mode, 0 after eval().')
-_set_docs(BatchNorm1d, (('train', (9377, 9378, 9379, 1, 58, 59, 9380, 9381, 1, 64, 65, 1266, 9274), 8), ('eval', (9382, 1, 64, 65, 1266, 9274), 8), ('forward', (9246, 9247, 9248, 1, 58, 59, 9249, 9383, 1, 64, 65, 9251, 9252), 8), ('backward', (9253, 9254, 9255, 9256, 1, 58, 59, 9257, 9258, 9259, 1, 64, 65, 9262, 9263), 8), ('transform', (9264, 9265, 1, 58, 59, 9266, 9327, 1, 64, 65, 9268, 9269), 8), ('fit', (9270, 9271, 9272, 1, 58, 59, 9266, 9327, 2935, 9273, 1, 64, 65, 1266, 9274), 8), ('state_dict', (9281, 9282, 1, 64, 65, 9283, 9284), 8), ('parameters', (9285, 1, 64, 65, 6376, 9286), 8), ('named_parameters', (9287, 1, 64, 65, 6376, 9286), 8), ('load_state_dict', (9288, 9289, 9290, 1, 64, 65, 1266, 9274), 8),), _doc)
+_set_docs(BatchNorm1d, (('train', (9384, 9385, 9386, 1, 58, 59, 9387, 9388, 1, 64, 65, 1266, 9281), 8), ('eval', (9389, 1, 64, 65, 1266, 9281), 8), ('forward', (9253, 9254, 9255, 1, 58, 59, 9256, 9390, 1, 64, 65, 9258, 9259), 8), ('backward', (9260, 9261, 9262, 9263, 1, 58, 59, 9264, 9265, 9266, 1, 64, 65, 9269, 9270), 8), ('transform', (9271, 9272, 1, 58, 59, 9273, 9334, 1, 64, 65, 9275, 9276), 8), ('fit', (9277, 9278, 9279, 1, 58, 59, 9273, 9334, 2935, 9280, 1, 64, 65, 1266, 9281), 8), ('state_dict', (9288, 9289, 1, 64, 65, 9290, 9291), 8), ('parameters', (9292, 1, 64, 65, 6383, 9293), 8), ('named_parameters', (9294, 1, 64, 65, 6383, 9293), 8), ('load_state_dict', (9295, 9296, 9297, 1, 64, 65, 1266, 9281), 8),), _doc)
 
 
 # ---- Dropout2d
@@ -32927,7 +32934,7 @@ _S_M_Dropout2d_fit = ()
 
 
 class Dropout2d(_Estimator):
-    __doc__ = _doc((9385, 1, 2, 3, 9386, 9387, 135, 9388, 9389, 9390, 9391, 9392, 9393, 9220, 9221, 25, 8073, 8074, 28, 9222, 7442, 1, 31, 3, 9394, 9395, 9396, 9387, 9397, 9398, 9375, 9376), 4)
+    __doc__ = _doc((9392, 1, 2, 3, 9393, 9394, 135, 9395, 9396, 9397, 9398, 9399, 9400, 9227, 9228, 25, 8080, 8081, 28, 9229, 7449, 1, 31, 3, 9401, 9402, 9403, 9394, 9404, 9405, 9382, 9383), 4)
 
     _NAME = 'Dropout2d'
     _PARAMS = ('p', 'random_state', 'input_shape', 'numeric_mode', 'device')
@@ -32967,7 +32974,7 @@ class Dropout2d(_Estimator):
     p = _LiveAttribute('p', _Attribute('p', 0, -1, 'Probability that a channel is zeroed.'))
     calls_ = _Attribute('calls_', 0, -1, "Training forwards so far (the mask stream's counter).")
     training = _Attribute('training', 0, -1, '1 in training mode, 0 after eval().')
-_set_docs(Dropout2d, (('train', (9377, 9378, 9379, 1, 58, 59, 9380, 9399, 1, 64, 65, 1266, 9274), 8), ('eval', (9382, 1, 64, 65, 1266, 9274), 8), ('forward', (9246, 9247, 9248, 1, 58, 59, 9249, 9400, 1, 64, 65, 9251, 9252), 8), ('backward', (9253, 9254, 9255, 9256, 1, 58, 59, 9257, 9258, 9259, 1, 64, 65, 9262, 9263), 8), ('transform', (9264, 9265, 1, 58, 59, 9266, 9267, 9259, 1, 64, 65, 9268, 9269), 8), ('fit', (9270, 9271, 9272, 1, 58, 59, 9266, 9327, 2935, 9273, 1, 64, 65, 1266, 9274), 8),), _doc)
+_set_docs(Dropout2d, (('train', (9384, 9385, 9386, 1, 58, 59, 9387, 9406, 1, 64, 65, 1266, 9281), 8), ('eval', (9389, 1, 64, 65, 1266, 9281), 8), ('forward', (9253, 9254, 9255, 1, 58, 59, 9256, 9407, 1, 64, 65, 9258, 9259), 8), ('backward', (9260, 9261, 9262, 9263, 1, 58, 59, 9264, 9265, 9266, 1, 64, 65, 9269, 9270), 8), ('transform', (9271, 9272, 1, 58, 59, 9273, 9274, 9266, 1, 64, 65, 9275, 9276), 8), ('fit', (9277, 9278, 9279, 1, 58, 59, 9273, 9334, 2935, 9280, 1, 64, 65, 1266, 9281), 8),), _doc)
 
 
 # ---- AdaptiveAvgPool2d
@@ -32991,7 +32998,7 @@ _S_M_AdaptiveAvgPool2d_fit = ()
 
 
 class AdaptiveAvgPool2d(_Estimator):
-    __doc__ = _doc((9401, 1, 2, 3, 9402, 9403, 9220, 9221, 25, 8073, 8074, 28, 9222, 7442, 1, 31, 3, 9404, 9405), 4)
+    __doc__ = _doc((9408, 1, 2, 3, 9409, 9410, 9227, 9228, 25, 8080, 8081, 28, 9229, 7449, 1, 31, 3, 9411, 9412), 4)
 
     _NAME = 'AdaptiveAvgPool2d'
     _PARAMS = ('output_size', 'input_shape', 'numeric_mode', 'device')
@@ -33022,7 +33029,7 @@ class AdaptiveAvgPool2d(_Estimator):
     __call__ = forward
 
     indices_ = _NoneAttribute('indices_', 'None: an average pool keeps no winners.')
-_set_docs(AdaptiveAvgPool2d, (('forward', (9246, 9247, 9248, 1, 58, 59, 9249, 9250, 1, 64, 65, 9251, 9252), 8), ('backward', (9253, 9254, 9255, 9256, 1, 58, 59, 9257, 9258, 9259, 1, 64, 65, 9262, 9263), 8), ('transform', (9264, 9265, 1, 58, 59, 9266, 9267, 9259, 1, 64, 65, 9268, 9269), 8), ('fit', (9270, 9271, 9272, 1, 58, 59, 9266, 9327, 2935, 9273, 1, 64, 65, 1266, 9274), 8),), _doc)
+_set_docs(AdaptiveAvgPool2d, (('forward', (9253, 9254, 9255, 1, 58, 59, 9256, 9257, 1, 64, 65, 9258, 9259), 8), ('backward', (9260, 9261, 9262, 9263, 1, 58, 59, 9264, 9265, 9266, 1, 64, 65, 9269, 9270), 8), ('transform', (9271, 9272, 1, 58, 59, 9273, 9274, 9266, 1, 64, 65, 9275, 9276), 8), ('fit', (9277, 9278, 9279, 1, 58, 59, 9273, 9334, 2935, 9280, 1, 64, 65, 1266, 9281), 8),), _doc)
 
 
 # ---- AdaptiveMaxPool2d
@@ -33050,7 +33057,7 @@ _S_M_AdaptiveMaxPool2d_set_indices = ()
 
 
 class AdaptiveMaxPool2d(_Estimator):
-    __doc__ = _doc((9406, 1, 2, 3, 9402, 9403, 9220, 9221, 25, 8073, 8074, 28, 9222, 7442, 1, 31, 3, 9322, 9407), 4)
+    __doc__ = _doc((9413, 1, 2, 3, 9409, 9410, 9227, 9228, 25, 8080, 8081, 28, 9229, 7449, 1, 31, 3, 9329, 9414), 4)
 
     _NAME = 'AdaptiveMaxPool2d'
     _PARAMS = ('output_size', 'input_shape', 'numeric_mode', 'device')
@@ -33086,7 +33093,7 @@ class AdaptiveMaxPool2d(_Estimator):
     indices_ = _Attribute('indices_', 2, -1, "The winners' positions of the last forward; None before one.")
 
     indices_ = _PropertySetter('indices_', 'set_indices', indices_)
-_set_docs(AdaptiveMaxPool2d, (('forward', (9246, 9247, 9248, 1, 58, 59, 9249, 9250, 1, 64, 65, 9251, 9252), 8), ('backward', (9253, 9254, 9255, 9256, 1, 58, 59, 9257, 9258, 9259, 1, 64, 65, 9262, 9263), 8), ('transform', (9264, 9265, 1, 58, 59, 9266, 9267, 9259, 1, 64, 65, 9268, 9269), 8), ('fit', (9270, 9271, 9272, 1, 58, 59, 9266, 9327, 2935, 9273, 1, 64, 65, 1266, 9274), 8), ('set_indices', (9328, 9329, 1, 58, 59, 9330, 9331, 9332, 1, 64, 65, 2268, 9333), 8),), _doc)
+_set_docs(AdaptiveMaxPool2d, (('forward', (9253, 9254, 9255, 1, 58, 59, 9256, 9257, 1, 64, 65, 9258, 9259), 8), ('backward', (9260, 9261, 9262, 9263, 1, 58, 59, 9264, 9265, 9266, 1, 64, 65, 9269, 9270), 8), ('transform', (9271, 9272, 1, 58, 59, 9273, 9274, 9266, 1, 64, 65, 9275, 9276), 8), ('fit', (9277, 9278, 9279, 1, 58, 59, 9273, 9334, 2935, 9280, 1, 64, 65, 1266, 9281), 8), ('set_indices', (9335, 9336, 1, 58, 59, 9337, 9338, 9339, 1, 64, 65, 2268, 9340), 8),), _doc)
 
 
 # ---- BasicBlock
@@ -33134,7 +33141,7 @@ _S_M_BasicBlock_fit = ()
 
 
 class BasicBlock(_Estimator):
-    __doc__ = _doc((9408, 1, 2, 3, 9409, 9197, 9410, 9199, 9411, 9412, 9413, 9414, 135, 9214, 9415, 9216, 9217, 9218, 9219, 9220, 9221, 25, 8073, 8074, 28, 9222, 7442, 1, 31, 3, 9416, 9197, 9417, 9199, 9375, 9376, 9418, 9419, 9420, 9421, 9422, 9423, 9424, 9425, 9426, 9427, 9428, 9429, 9430, 9431, 9432, 9433, 9434, 9435, 9436, 9437, 9438, 9439, 9440, 9441, 9442, 9443, 9444, 9445, 9446, 9447, 9448, 9449, 9450), 4)
+    __doc__ = _doc((9415, 1, 2, 3, 9416, 9204, 9417, 9206, 9418, 9419, 9420, 9421, 135, 9221, 9422, 9223, 9224, 9225, 9226, 9227, 9228, 25, 8080, 8081, 28, 9229, 7449, 1, 31, 3, 9423, 9204, 9424, 9206, 9382, 9383, 9425, 9426, 9427, 9428, 9429, 9430, 9431, 9432, 9433, 9434, 9435, 9436, 9437, 9438, 9439, 9440, 9441, 9442, 9443, 9444, 9445, 9446, 9447, 9448, 9449, 9450, 9451, 9452, 9453, 9454, 9455, 9456, 9457), 4)
 
     _NAME = 'BasicBlock'
     _PARAMS = ('inplanes', 'planes', 'stride', 'downsample', 'random_state', 'input_shape', 'numeric_mode', 'device')
@@ -33203,7 +33210,7 @@ class BasicBlock(_Estimator):
     downsample__1__bias_ = _Attribute('downsample.1.bias_', 1, -1, "The shortcut batch norm's shift; only with a downsample. Its core name is `downsample.1.bias_`.")
     downsample__1__running_mean_ = _Attribute('downsample.1.running_mean_', 1, -1, "The shortcut batch norm's running mean; only with a downsample. Its core name is `downsample.1.running_mean_`.")
     downsample__1__running_var_ = _Attribute('downsample.1.running_var_', 1, -1, "The shortcut batch norm's running variance; only with a downsample. Its core name is `downsample.1.running_var_`.")
-_set_docs(BasicBlock, (('train', (9377, 9378, 9379, 1, 58, 59, 9380, 9451, 1, 64, 65, 1266, 9274), 8), ('eval', (9382, 1, 64, 65, 1266, 9274), 8), ('forward', (9246, 9247, 9248, 1, 58, 59, 9249, 9250, 1, 64, 65, 9251, 9252), 8), ('backward', (9253, 9254, 9255, 9256, 1, 58, 59, 9257, 9258, 9259, 1, 64, 65, 9262, 9263), 8), ('parameters', (9285, 1, 64, 65, 6376, 9286), 8), ('named_parameters', (9287, 1, 64, 65, 6376, 9286), 8), ('state_dict', (9281, 9282, 1, 64, 65, 9283, 9284), 8), ('load_state_dict', (9288, 9289, 9290, 1, 64, 65, 1266, 9274), 8), ('transform', (9264, 9265, 1, 58, 59, 9266, 9267, 9259, 1, 64, 65, 9268, 9269), 8), ('fit', (9270, 9271, 9272, 1, 58, 59, 9266, 9327, 2935, 9273, 1, 64, 65, 1266, 9274), 8),), _doc)
+_set_docs(BasicBlock, (('train', (9384, 9385, 9386, 1, 58, 59, 9387, 9458, 1, 64, 65, 1266, 9281), 8), ('eval', (9389, 1, 64, 65, 1266, 9281), 8), ('forward', (9253, 9254, 9255, 1, 58, 59, 9256, 9257, 1, 64, 65, 9258, 9259), 8), ('backward', (9260, 9261, 9262, 9263, 1, 58, 59, 9264, 9265, 9266, 1, 64, 65, 9269, 9270), 8), ('parameters', (9292, 1, 64, 65, 6383, 9293), 8), ('named_parameters', (9294, 1, 64, 65, 6383, 9293), 8), ('state_dict', (9288, 9289, 1, 64, 65, 9290, 9291), 8), ('load_state_dict', (9295, 9296, 9297, 1, 64, 65, 1266, 9281), 8), ('transform', (9271, 9272, 1, 58, 59, 9273, 9274, 9266, 1, 64, 65, 9275, 9276), 8), ('fit', (9277, 9278, 9279, 1, 58, 59, 9273, 9334, 2935, 9280, 1, 64, 65, 1266, 9281), 8),), _doc)
 
 
 # ---- Generator
@@ -33232,7 +33239,7 @@ _M_Generator_next_stream = _Method('Generator', 'next_stream', 0, outputs=('stre
 
 
 class Generator(_Estimator):
-    __doc__ = _doc((9452, 9453, 1, 2, 3, 9454, 9455, 9456, 25, 9457, 9458, 28, 9459, 7098, 3373, 1, 31, 3, 9460, 9461, 113, 9462), 4)
+    __doc__ = _doc((9459, 9460, 1, 2, 3, 9461, 9462, 9463, 25, 9464, 9465, 28, 9466, 7105, 3373, 1, 31, 3, 9467, 9468, 113, 9469), 4)
 
     _NAME = 'Generator'
     _PARAMS = ('seed', 'numeric_mode', 'device')
@@ -33276,7 +33283,7 @@ class Generator(_Estimator):
 
     counter_ = _Attribute('counter_', 0, -1, 'The next stream a draw with stream=None uses.')
     seed_ = _Attribute('seed_', 0, -1, 'The seed in use, as its 64 bits.')
-_set_docs(Generator, (('uniform', (9463, 9464, 9465, 1, 58, 59, 9466, 9467, 9468, 9469, 9470, 9471, 1, 64, 65, 9472, 3911, 3912, 9473, 3284, 9474), 8), ('normal', (9475, 9476, 1, 58, 59, 9466, 9477, 9478, 9479, 9480, 9481, 1, 64, 65, 9472, 3911, 3912, 9482, 3284, 9474), 8), ('dropout', (9483, 9484, 9485, 9486, 1, 58, 59, 3476, 9487, 9488, 9489, 9490, 9491, 9492, 1, 64, 65, 9493, 3911, 3912, 9494, 9495, 9496, 6644, 9497, 9498, 9499, 622, 9500, 9501, 9502), 8), ('dropout_backward', (9503, 9504, 9505, 1, 58, 59, 9506, 9507, 9508, 1, 64, 65, 3912, 9509), 8), ('dropout_tensor', (9510, 9511, 9512, 1, 58, 59, 9513, 9514, 9487, 9488, 9489, 9490, 9491, 9492, 9515, 9516, 1, 64, 65, 9517, 9518, 9495, 9496, 6644, 9497, 9498, 9499, 9519, 9500, 9520, 9502), 8), ('state_dict', (9521, 9522, 1, 58, 59, 1, 64, 65, 9523, 9524, 9495, 9525, 9526, 9527), 8), ('load_state_dict', (9528, 1, 58, 59, 9529, 9530, 9531, 1, 64, 65, 9526, 9532), 8), ('next_stream', (9533, 9534, 1, 58, 59, 1, 64, 65, 6644, 9535), 8),), _doc)
+_set_docs(Generator, (('uniform', (9470, 9471, 9472, 1, 58, 59, 9473, 9474, 9475, 9476, 9477, 9478, 1, 64, 65, 9479, 3911, 3912, 9480, 3284, 9481), 8), ('normal', (9482, 9483, 1, 58, 59, 9473, 9484, 9485, 9486, 9487, 9488, 1, 64, 65, 9479, 3911, 3912, 9489, 3284, 9481), 8), ('dropout', (9490, 9491, 9492, 9493, 1, 58, 59, 3476, 9494, 9495, 9496, 9497, 9498, 9499, 1, 64, 65, 9500, 3911, 3912, 9501, 9502, 9503, 6651, 9504, 9505, 9506, 622, 9507, 9508, 9509), 8), ('dropout_backward', (9510, 9511, 9512, 1, 58, 59, 9513, 9514, 9515, 1, 64, 65, 3912, 9516), 8), ('dropout_tensor', (9517, 9518, 9519, 1, 58, 59, 9520, 9521, 9494, 9495, 9496, 9497, 9498, 9499, 9522, 9523, 1, 64, 65, 9524, 9525, 9502, 9503, 6651, 9504, 9505, 9506, 9526, 9507, 9527, 9509), 8), ('state_dict', (9528, 9529, 1, 58, 59, 1, 64, 65, 9530, 9531, 9502, 9532, 9533, 9534), 8), ('load_state_dict', (9535, 1, 58, 59, 9536, 9537, 9538, 1, 64, 65, 9533, 9539), 8), ('next_stream', (9540, 9541, 1, 58, 59, 1, 64, 65, 6651, 9542), 8),), _doc)
 
 
 # ---- GCNConv
@@ -33312,7 +33319,7 @@ _S_M_GCNConv_set_cached = ((b'value', '', None),)
 
 
 class GCNConv(_Estimator):
-    __doc__ = _doc((9536, 1, 2, 3, 9196, 9537, 9198, 9538, 9539, 9540, 9541, 9542, 9543, 9544, 9545, 9546, 9547, 9548, 9549, 9210, 9550, 135, 9551, 9552, 9216, 9217, 9218, 9219, 25, 8073, 8074, 28, 9553, 5607, 1, 31, 3, 9554, 9555, 9556, 9557, 9558, 9559, 9560, 9561, 9231, 9537, 9232, 9538, 9562, 9563), 4)
+    __doc__ = _doc((9543, 1, 2, 3, 9203, 9544, 9205, 9545, 9546, 9547, 9548, 9549, 9550, 9551, 9552, 9553, 9554, 9555, 9556, 9217, 9557, 135, 9558, 9559, 9223, 9224, 9225, 9226, 25, 8080, 8081, 28, 9560, 5614, 1, 31, 3, 9561, 9562, 9563, 9564, 9565, 9566, 9567, 9568, 9238, 9544, 9239, 9545, 9569, 9570), 4)
 
     _NAME = 'GCNConv'
     _PARAMS = ('in_channels', 'out_channels', 'improved', 'cached', 'add_self_loops', 'normalize', 'bias', 'random_state', 'numeric_mode', 'device')
@@ -33362,7 +33369,7 @@ class GCNConv(_Estimator):
     cached = _LiveAttribute('cached', _Attribute('cached', 0, -1, "Whether the first forward's graph is kept for every later forward."))
 
     cached = _PropertySetter('cached', 'set_cached', cached)
-_set_docs(GCNConv, (('forward', (9564, 9565, 9566, 1, 58, 59, 9567, 9568, 9569, 9570, 9571, 9572, 9573, 1, 64, 65, 9574, 9575), 8), ('backward', (9576, 9577, 9578, 1, 58, 59, 9579, 9580, 1, 64, 65, 9581, 9582), 8), ('state_dict', (9583, 9584, 1, 64, 65, 9585, 9586), 8), ('parameters', (9587, 1, 64, 65, 6376, 9588), 8), ('named_parameters', (9589, 1, 64, 65, 9590, 9591), 8), ('load_state_dict', (9592, 9593, 1, 64, 65, 1266, 9274), 8), ('set_cached', (9594, 9595, 9596, 1, 58, 59, 9597, 9598, 1, 64, 65, 2268, 9599), 8),), _doc)
+_set_docs(GCNConv, (('forward', (9571, 9572, 9573, 1, 58, 59, 9574, 9575, 9576, 9577, 9578, 9579, 9580, 1, 64, 65, 9581, 9582), 8), ('backward', (9583, 9584, 9585, 1, 58, 59, 9586, 9587, 1, 64, 65, 9588, 9589), 8), ('state_dict', (9590, 9591, 1, 64, 65, 9592, 9593), 8), ('parameters', (9594, 1, 64, 65, 6383, 9595), 8), ('named_parameters', (9596, 1, 64, 65, 9597, 9598), 8), ('load_state_dict', (9599, 9600, 1, 64, 65, 1266, 9281), 8), ('set_cached', (9601, 9602, 9603, 1, 58, 59, 9604, 9605, 1, 64, 65, 2268, 9606), 8),), _doc)
 
 
 # ---- SAGEConv
@@ -33398,7 +33405,7 @@ _S_M_SAGEConv_set_cached = ((b'value', '', None),)
 
 
 class SAGEConv(_Estimator):
-    __doc__ = _doc((9600, 1, 2, 3, 9196, 9537, 9198, 9538, 9601, 9602, 9603, 9604, 9605, 9606, 9607, 9608, 9210, 9609, 135, 9610, 9611, 9612, 9613, 9614, 9615, 25, 8073, 8074, 9541, 9616, 9617, 9618, 28, 9553, 5607, 1, 31, 3, 9619, 9620, 9621, 9622, 9623, 9624, 9625, 9626, 9627, 9628, 9629, 9630, 9631, 9632, 9633, 9634, 9635, 9636, 9637, 9638, 9231, 9537, 9232, 9538, 9562, 9563), 4)
+    __doc__ = _doc((9607, 1, 2, 3, 9203, 9544, 9205, 9545, 9608, 9609, 9610, 9611, 9612, 9613, 9614, 9615, 9217, 9616, 135, 9617, 9618, 9619, 9620, 9621, 9622, 25, 8080, 8081, 9548, 9623, 9624, 9625, 28, 9560, 5614, 1, 31, 3, 9626, 9627, 9628, 9629, 9630, 9631, 9632, 9633, 9634, 9635, 9636, 9637, 9638, 9639, 9640, 9641, 9642, 9643, 9644, 9645, 9238, 9544, 9239, 9545, 9569, 9570), 4)
 
     _NAME = 'SAGEConv'
     _PARAMS = ('in_channels', 'out_channels', 'aggr', 'normalize', 'root_weight', 'project', 'bias', 'random_state', 'numeric_mode', 'cached', 'device')
@@ -33454,7 +33461,7 @@ class SAGEConv(_Estimator):
     cached = _LiveAttribute('cached', _Attribute('cached', 0, -1, "Whether the first forward's graph is kept for every later forward."))
 
     cached = _PropertySetter('cached', 'set_cached', cached)
-_set_docs(SAGEConv, (('forward', (9564, 9565, 9566, 1, 58, 59, 9567, 9568, 9569, 9570, 9571, 1, 64, 65, 9574, 9575), 8), ('backward', (9576, 9577, 9578, 1, 58, 59, 9579, 9580, 1, 64, 65, 9581, 9582), 8), ('state_dict', (9583, 9584, 1, 64, 65, 9585, 9639, 9640), 8), ('parameters', (9587, 1, 64, 65, 6376, 9588), 8), ('named_parameters', (9589, 1, 64, 65, 9590, 9591), 8), ('load_state_dict', (9592, 9593, 1, 64, 65, 1266, 9274), 8), ('set_cached', (9594, 9595, 9596, 1, 58, 59, 9597, 9598, 1, 64, 65, 2268, 9599), 8),), _doc)
+_set_docs(SAGEConv, (('forward', (9571, 9572, 9573, 1, 58, 59, 9574, 9575, 9576, 9577, 9578, 1, 64, 65, 9581, 9582), 8), ('backward', (9583, 9584, 9585, 1, 58, 59, 9586, 9587, 1, 64, 65, 9588, 9589), 8), ('state_dict', (9590, 9591, 1, 64, 65, 9592, 9646, 9647), 8), ('parameters', (9594, 1, 64, 65, 6383, 9595), 8), ('named_parameters', (9596, 1, 64, 65, 9597, 9598), 8), ('load_state_dict', (9599, 9600, 1, 64, 65, 1266, 9281), 8), ('set_cached', (9601, 9602, 9603, 1, 58, 59, 9604, 9605, 1, 64, 65, 2268, 9606), 8),), _doc)
 
 
 # ---- MoEBlock
@@ -33479,7 +33486,7 @@ _S_M_MoEBlock_to_device = ((b'session', '', 'estimator'),)
 
 
 class MoEBlock(_Estimator):
-    __doc__ = _doc((9641, 1, 2, 3, 9642, 9643, 9644, 9645, 9646, 9647, 9648, 9649, 9650, 9651, 9652, 9653, 9654, 9655, 9656, 9657, 9658, 135, 9659, 9660, 9661, 9662, 9663, 9664, 25, 8073, 8074, 28, 9553, 5607, 1, 31, 3, 9665, 9666, 9667, 9668, 9669, 9670, 9671, 9672, 9673, 9674, 9675, 9676, 9677, 9678, 9679, 9680, 9681, 9682, 9683, 9684, 9685, 9686, 9687, 9688, 9689, 9690), 4)
+    __doc__ = _doc((9648, 1, 2, 3, 9649, 9650, 9651, 9652, 9653, 9654, 9655, 9656, 9657, 9658, 9659, 9660, 9661, 9662, 9663, 9664, 9665, 135, 9666, 9667, 9668, 9669, 9670, 9671, 25, 8080, 8081, 28, 9560, 5614, 1, 31, 3, 9672, 9673, 9674, 9675, 9676, 9677, 9678, 9679, 9680, 9681, 9682, 9683, 9684, 9685, 9686, 9687, 9688, 9689, 9690, 9691, 9692, 9693, 9694, 9695, 9696, 9697), 4)
 
     _NAME = 'MoEBlock'
     _PARAMS = ('hidden_size', 'intermediate_size', 'num_experts', 'top_k', 'norm_topk_prob', 'hidden_act', 'random_state', 'numeric_mode', 'device')
@@ -33533,7 +33540,7 @@ class MoEBlock(_Estimator):
     F = _Attribute('F', 0, 3, 'intermediate_size.')
     E = _Attribute('E', 0, 3, 'num_experts.')
     k = _Attribute('k', 0, 3, 'top_k.')
-_set_docs(MoEBlock, (('forward', (9691, 9692, 9693, 9694, 1, 58, 59, 3476, 1, 64, 65, 586), 8), ('backward', (9695, 9696, 9697, 1, 58, 59, 9698, 9699, 9700, 9701, 1, 64, 65, 9262, 9702), 8), ('load_state_dict', (9703, 9704, 1, 64, 65, 1266, 9274), 8), ('set_weights', (9705, 9706, 9707, 1, 58, 59, 6703, 9708, 1, 64, 65, 1266, 9274), 8), ('to_device', (9709, 9710, 1, 58, 59, 9711, 9712, 9515, 9713, 1, 64, 65, 9714, 9715), 8),), _doc)
+_set_docs(MoEBlock, (('forward', (9698, 9699, 9700, 9701, 1, 58, 59, 3476, 1, 64, 65, 586), 8), ('backward', (9702, 9703, 9704, 1, 58, 59, 9705, 9706, 9707, 9708, 1, 64, 65, 9269, 9709), 8), ('load_state_dict', (9710, 9711, 1, 64, 65, 1266, 9281), 8), ('set_weights', (9712, 9713, 9714, 1, 58, 59, 6710, 9715, 1, 64, 65, 1266, 9281), 8), ('to_device', (9716, 9717, 1, 58, 59, 9718, 9719, 9522, 9720, 1, 64, 65, 9721, 9722), 8),), _doc)
 
 
 # ---- Embedding
@@ -33559,7 +33566,7 @@ _C_Embedding_from_pretrainedS = ((b'embeddings', 'array', None), (b'padding_idx'
 
 
 class Embedding(_Estimator):
-    __doc__ = _doc((9716, 1, 2, 3, 9717, 9718, 9719, 9720, 9721, 9722, 9723, 9724, 9725, 9726, 9727, 9728, 9729, 9730, 9731, 9732, 9733, 9734, 9735, 9736, 9737, 9738, 9739, 9740, 9741, 9742, 9613, 9743, 9744, 9745, 9746, 25, 9747, 8074, 28, 9553, 5607, 1, 31, 3, 9748, 9749, 9750, 9751, 9752, 9753, 9754, 9755, 9756, 9757, 9758, 9759, 9760, 9761, 9762, 9763), 4)
+    __doc__ = _doc((9723, 1, 2, 3, 9724, 9725, 9726, 9727, 9728, 9729, 9730, 9731, 9732, 9733, 9734, 9735, 9736, 9737, 9738, 9739, 9740, 9741, 9742, 9743, 9744, 9745, 9746, 9747, 9748, 9749, 9620, 9750, 9751, 9752, 9753, 25, 9754, 8081, 28, 9560, 5614, 1, 31, 3, 9755, 9756, 9757, 9758, 9759, 9760, 9761, 9762, 9763, 9764, 9765, 9766, 9767, 9768, 9769, 9770), 4)
 
     _NAME = 'Embedding'
     _PARAMS = ('num_embeddings', 'embedding_dim', 'padding_idx', 'max_norm', 'norm_type', 'scale_grad_by_freq', 'sparse', 'weight', 'plan', 'numeric_mode', 'device')
@@ -33617,7 +33624,7 @@ class Embedding(_Estimator):
     scale_grad_by_freq = _LiveAttribute('scale_grad_by_freq', _Attribute('scale_grad_by_freq', 0, -1, "Whether `backward` divides each row's gradient by its id's count in the batch."))
     sparse = _LiveAttribute('sparse', _Attribute('sparse', 0, -1, 'The sparse the layer was made with.'))
     padding_idx = _LiveAttribute('padding_idx', _Attribute('padding_idx', 0, 3, 'The padding row, normalized to [0, V); None when no padding row is set.'))
-_set_docs(Embedding, (('forward', (9764, 9765, 9766, 1, 58, 59, 9767, 9768, 9769, 9770, 9515, 9771, 9772, 1, 64, 65, 9251, 9773, 9714, 9774), 8), ('backward', (9775, 9776, 9777, 9778, 1, 58, 59, 9767, 9768, 9779, 9780, 9781, 9782, 9783, 9784, 9785, 9786, 9787, 9788, 9515, 9789, 1, 64, 65, 9790, 9791, 9714, 9792), 8), ('set_weights', (9793, 9794, 1, 58, 59, 9795, 9796, 1, 64, 65, 1266, 9274), 8), ('to_device', (9797, 9798, 1, 58, 59, 9711, 9712, 9515, 9799, 1, 64, 65, 9714, 9715), 8),), _doc)
+_set_docs(Embedding, (('forward', (9771, 9772, 9773, 1, 58, 59, 9774, 9775, 9776, 9777, 9522, 9778, 9779, 1, 64, 65, 9258, 9780, 9721, 9781), 8), ('backward', (9782, 9783, 9784, 9785, 1, 58, 59, 9774, 9775, 9786, 9787, 9788, 9789, 9790, 9791, 9792, 9793, 9794, 9795, 9522, 9796, 1, 64, 65, 9797, 9798, 9721, 9799), 8), ('set_weights', (9800, 9801, 1, 58, 59, 9802, 9803, 1, 64, 65, 1266, 9281), 8), ('to_device', (9804, 9805, 1, 58, 59, 9718, 9719, 9522, 9806, 1, 64, 65, 9721, 9722), 8),), _doc)
 
 
 # ---- Conv3d
@@ -33625,7 +33632,7 @@ _set_docs(Embedding, (('forward', (9764, 9765, 9766, 1, 58, 59, 9767, 9768, 9769
 
 
 class Conv3d(_Estimator):
-    __doc__ = _doc((9800, 1, 2, 3, 9801, 9802, 9803, 9199, 9804, 9805, 9806, 9203, 9807, 9808, 9809, 9207, 9810, 9234, 9811, 9211, 9812, 9813), 4)
+    __doc__ = _doc((9807, 1, 2, 3, 9808, 9809, 9810, 9206, 9811, 9812, 9813, 9210, 9814, 9815, 9816, 9214, 9817, 9241, 9818, 9218, 9819, 9820), 4)
 
     _NAME = 'Conv3d'
     _PARAMS = ('in_channels', 'out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias', 'padding_mode')
@@ -33646,7 +33653,7 @@ class Conv3d(_Estimator):
 
 
 class ConvTranspose2d(_Estimator):
-    __doc__ = _doc((9814, 1, 2, 3, 9801, 9802, 9803, 9199, 9804, 9815, 9806, 9816, 9807, 9817, 9818, 9819, 9810, 9820, 9811, 9211, 9809, 9207, 9812, 9821), 4)
+    __doc__ = _doc((9821, 1, 2, 3, 9808, 9809, 9810, 9206, 9811, 9822, 9813, 9823, 9814, 9824, 9825, 9826, 9817, 9827, 9818, 9218, 9816, 9214, 9819, 9828), 4)
 
     _NAME = 'ConvTranspose2d'
     _PARAMS = ('in_channels', 'out_channels', 'kernel_size', 'stride', 'padding', 'output_padding', 'groups', 'bias', 'dilation', 'padding_mode')
@@ -33667,7 +33674,7 @@ class ConvTranspose2d(_Estimator):
 
 
 class ConvTranspose3d(_Estimator):
-    __doc__ = _doc((9822, 1, 2, 3, 9801, 9802, 9803, 9199, 9804, 9823, 9806, 9816, 9807, 9817, 9818, 9824, 9810, 9820, 9811, 9211, 9809, 9825, 9812, 9821), 4)
+    __doc__ = _doc((9829, 1, 2, 3, 9808, 9809, 9810, 9206, 9811, 9830, 9813, 9823, 9814, 9824, 9825, 9831, 9817, 9827, 9818, 9218, 9816, 9832, 9819, 9828), 4)
 
     _NAME = 'ConvTranspose3d'
     _PARAMS = ('in_channels', 'out_channels', 'kernel_size', 'stride', 'padding', 'output_padding', 'groups', 'bias', 'dilation', 'padding_mode')
@@ -33688,7 +33695,7 @@ class ConvTranspose3d(_Estimator):
 
 
 class Upsample(_Estimator):
-    __doc__ = _doc((9826, 1, 2, 3, 9827, 9828, 9829, 9830, 9831, 9832, 9833, 9834, 9835, 9836), 4)
+    __doc__ = _doc((9833, 1, 2, 3, 9834, 9835, 9836, 9837, 9838, 9839, 9840, 9841, 9842, 9843), 4)
 
     _NAME = 'Upsample'
     _PARAMS = ('size', 'scale_factor', 'mode', 'align_corners', 'recompute_scale_factor')
@@ -33709,7 +33716,7 @@ class Upsample(_Estimator):
 
 
 class AFNO2D(_Estimator):
-    __doc__ = _doc((9837, 1, 2, 3, 9838, 9839, 9840, 9841, 9842, 9843, 9844, 9845, 9846, 9847), 4)
+    __doc__ = _doc((9844, 1, 2, 3, 9845, 9846, 9847, 9848, 9849, 9850, 9851, 9852, 9853, 9854), 4)
 
     _NAME = 'AFNO2D'
     _PARAMS = ('hidden_size', 'num_blocks', 'sparsity_threshold', 'hard_thresholding_fraction', 'hidden_size_factor')
@@ -33737,7 +33744,7 @@ _S_M_LayerNorm_to_device = ((b'session', '', 'estimator'),)
 
 
 class LayerNorm(_Estimator):
-    __doc__ = _doc((9848, 1, 2, 3, 9849, 9850, 9352, 9353, 9851, 9852, 9210, 9853, 25, 8073, 8074, 28, 9553, 5607, 1, 31, 3, 9854, 9855, 9856, 9857, 9858, 9859, 9860, 9861, 9862, 9353), 4)
+    __doc__ = _doc((9855, 1, 2, 3, 9856, 9857, 9359, 9360, 9858, 9859, 9217, 9860, 25, 8080, 8081, 28, 9560, 5614, 1, 31, 3, 9861, 9862, 9863, 9864, 9865, 9866, 9867, 9868, 9869, 9360), 4)
 
     _NAME = 'LayerNorm'
     _PARAMS = ('normalized_shape', 'eps', 'elementwise_affine', 'bias', 'numeric_mode', 'device')
@@ -33769,7 +33776,7 @@ class LayerNorm(_Estimator):
     weight_grad = _Attribute('weight_grad', 1, -1, 'Gradient of weight from the last backward; None before one.')
     bias_grad = _Attribute('bias_grad', 1, -1, 'Gradient of bias from the last backward; None before one.')
     eps = _LiveAttribute('eps', _Attribute('eps', 0, -1, 'Added to the variance inside the square root.'))
-_set_docs(LayerNorm, (('forward', (9863, 9864, 9865, 1, 58, 59, 3476, 1, 64, 65, 586), 8), ('__call__', (9866, 1, 58, 59, 3476, 1, 64, 65, 586), 8), ('backward', (9867, 9868, 9869, 1, 58, 59, 9506, 1, 64, 65, 586), 8), ('to_device', (9709, 9870, 1, 58, 59, 9711, 9871, 9515, 9713, 1, 64, 65, 9714, 9715), 8),), _doc)
+_set_docs(LayerNorm, (('forward', (9870, 9871, 9872, 1, 58, 59, 3476, 1, 64, 65, 586), 8), ('__call__', (9873, 1, 58, 59, 3476, 1, 64, 65, 586), 8), ('backward', (9874, 9875, 9876, 1, 58, 59, 9513, 1, 64, 65, 586), 8), ('to_device', (9716, 9877, 1, 58, 59, 9718, 9878, 9522, 9720, 1, 64, 65, 9721, 9722), 8),), _doc)
 
 
 # ---- SGD
@@ -33865,7 +33872,7 @@ _S_M_SGD_leave = ()
 
 
 class SGD(_Estimator):
-    __doc__ = _doc((9872, 9873, 9874, 9875, 9876, 1, 2, 3, 9877, 9878, 9879, 9880, 6244, 9881, 9882, 9883, 1099, 9884, 1081, 9885, 1101, 9886, 9887, 9888, 9889, 9890, 6252, 9891, 25, 9457, 9458, 28, 9892, 7442, 9893, 9894, 9895, 9896, 9897, 9898, 9899, 9900, 9901, 9902, 9903, 9904, 9905, 9906, 9907, 1, 31, 3, 9908, 9909, 9910, 9911, 9912, 9913, 9914, 9915, 9916, 9917, 9918, 9919, 9920, 9921, 9922, 9923, 6182, 9924, 9925, 9926, 9927, 9928, 9929, 9930), 4)
+    __doc__ = _doc((9879, 9880, 9881, 9882, 9883, 1, 2, 3, 9884, 9885, 9886, 9887, 6251, 9888, 9889, 9890, 1099, 9891, 1081, 9892, 1101, 9893, 9894, 9895, 9896, 9897, 6259, 9898, 25, 9464, 9465, 28, 9899, 7449, 9900, 9901, 9902, 9903, 9904, 9905, 9906, 9907, 9908, 9909, 9910, 9911, 9912, 9913, 9914, 1, 31, 3, 9915, 9916, 9917, 9918, 9919, 9920, 9921, 9922, 9923, 9924, 9925, 9926, 9927, 9928, 9929, 9930, 6189, 9931, 9932, 9933, 9934, 9935, 9936, 9937), 4)
 
     _NAME = 'SGD'
     _PARAMS = ('params', 'lr', 'momentum', 'dampening', 'weight_decay', 'nesterov', 'maximize', 'accumulation_steps', 'resident', 'numeric_mode', 'device', 'module', 'groups')
@@ -33973,7 +33980,7 @@ class SGD(_Estimator):
     t = _PropertySetter('t', 'set_t', t)
     exp_avg = _PropertySetter('exp_avg', 'set_exp_avg', exp_avg)
     exp_avg_sq = _PropertySetter('exp_avg_sq', 'set_exp_avg_sq', exp_avg_sq)
-_set_docs(SGD, (('_bind_params', (9931, 9932, 9933, 9934, 1, 58, 59, 9935, 9936, 9937, 9938, 9939, 9940, 1, 64, 65, 2268, 9599), 8), ('step', (9941, 9942, 9943, 9944, 9945, 9946, 9947, 9948, 9949, 1, 58, 59, 9950, 9951, 9952, 9953, 9954, 9955, 9956, 9957, 9958, 9959, 1, 64, 65, 9960, 9961), 8), ('step_accumulated', (9962, 9963, 9964, 9965, 9966, 9967, 1, 58, 59, 9968, 9969, 9970, 9971, 9972, 9973, 9974, 9955, 9956, 9957, 1, 64, 65, 9960, 9961), 8), ('zero_grad', (9975, 9976, 9977, 1, 58, 59, 9978, 9979, 9980, 9981, 1, 64, 65, 2268, 9599), 8), ('state_dict', (9982, 9983, 9984, 9985, 9986, 9987, 1, 64, 65, 9988, 9989, 9990), 8), ('param_groups', (9991, 9992, 9993, 9994, 1, 64, 65, 9995, 9996), 8), ('add_param_group', (9997, 9998, 9999, 10000, 10001, 1, 58, 59, 10002, 10003, 10004, 10005, 10006, 1, 64, 65, 2268, 9599), 8), ('set_group_option', (10007, 10008, 10009, 10010, 1, 58, 59, 10011, 10012, 4270, 10013, 10014, 10015, 1, 64, 65, 2268, 9599), 8), ('params_resident_available', (10016, 10017, 10018, 1, 64, 65, 10019, 10020), 8), ('params_to_device', (10021, 10022, 10023, 1, 58, 59, 9968, 9969, 1, 64, 65, 1266, 10024), 8), ('params_to_host', (10025, 1, 58, 59, 9968, 9969, 1, 64, 65, 10026, 10027), 8), ('grads_to_device', (10028, 10029, 1, 58, 59, 9978, 10030, 1, 64, 65, 1266, 10024), 8), ('grads_to_host', (10031, 10032, 1, 58, 59, 9978, 9979, 1, 64, 65, 10033, 10034), 8), ('step_device', (10035, 10036, 10037, 1, 58, 59, 9968, 9969, 10038, 10039, 10040, 9955, 9956, 9957, 1, 64, 65, 9960, 9961), 8), ('set_lr', (10041, 1, 58, 59, 10042, 10043, 1, 64, 65, 2268, 9599), 8), ('set_t', (10044, 1, 58, 59, 10045, 10046, 1, 64, 65, 2268, 9599), 8), ('set_exp_avg', (10047, 10048, 1, 58, 59, 10049, 10050, 10051, 10052, 1, 64, 65, 2268, 9599), 8), ('set_exp_avg_sq', (10053, 10048, 1, 58, 59, 10049, 10050, 10054, 10055, 1, 64, 65, 2268, 9599), 8), ('param_device', (10056, 10057, 10058, 1, 58, 59, 10059, 10060, 9515, 9713, 1, 64, 65, 9714, 10061), 8), ('step_all_reduce', (10062, 10063, 10064, 10065, 10066, 1, 58, 59, 9968, 9969, 10067, 10068, 10069, 9955, 10070, 10071, 10072, 10073, 1, 64, 65, 9960, 9961), 8), ('join', (10074, 10075, 1, 58, 59, 9968, 9969, 10076, 10077, 10078, 10079, 10080, 10081, 10082, 10083, 10084, 10085, 10086, 10087, 1, 64, 65, 1266, 10024), 8), ('leave', (10088, 1, 64, 65, 10089, 10090), 8),), _doc)
+_set_docs(SGD, (('_bind_params', (9938, 9939, 9940, 9941, 1, 58, 59, 9942, 9943, 9944, 9945, 9946, 9947, 1, 64, 65, 2268, 9606), 8), ('step', (9948, 9949, 9950, 9951, 9952, 9953, 9954, 9955, 9956, 1, 58, 59, 9957, 9958, 9959, 9960, 9961, 9962, 9963, 9964, 9965, 9966, 1, 64, 65, 9967, 9968), 8), ('step_accumulated', (9969, 9970, 9971, 9972, 9973, 9974, 1, 58, 59, 9975, 9976, 9977, 9978, 9979, 9980, 9981, 9962, 9963, 9964, 1, 64, 65, 9967, 9968), 8), ('zero_grad', (9982, 9983, 9984, 1, 58, 59, 9985, 9986, 9987, 9988, 1, 64, 65, 2268, 9606), 8), ('state_dict', (9989, 9990, 9991, 9992, 9993, 9994, 1, 64, 65, 9995, 9996, 9997), 8), ('param_groups', (9998, 9999, 10000, 10001, 1, 64, 65, 10002, 10003), 8), ('add_param_group', (10004, 10005, 10006, 10007, 10008, 1, 58, 59, 10009, 10010, 10011, 10012, 10013, 1, 64, 65, 2268, 9606), 8), ('set_group_option', (10014, 10015, 10016, 10017, 1, 58, 59, 10018, 10019, 4270, 10020, 10021, 10022, 1, 64, 65, 2268, 9606), 8), ('params_resident_available', (10023, 10024, 10025, 1, 64, 65, 10026, 10027), 8), ('params_to_device', (10028, 10029, 10030, 1, 58, 59, 9975, 9976, 1, 64, 65, 1266, 10031), 8), ('params_to_host', (10032, 1, 58, 59, 9975, 9976, 1, 64, 65, 10033, 10034), 8), ('grads_to_device', (10035, 10036, 1, 58, 59, 9985, 10037, 1, 64, 65, 1266, 10031), 8), ('grads_to_host', (10038, 10039, 1, 58, 59, 9985, 9986, 1, 64, 65, 10040, 10041), 8), ('step_device', (10042, 10043, 10044, 1, 58, 59, 9975, 9976, 10045, 10046, 10047, 9962, 9963, 9964, 1, 64, 65, 9967, 9968), 8), ('set_lr', (10048, 1, 58, 59, 10049, 10050, 1, 64, 65, 2268, 9606), 8), ('set_t', (10051, 1, 58, 59, 10052, 10053, 1, 64, 65, 2268, 9606), 8), ('set_exp_avg', (10054, 10055, 1, 58, 59, 10056, 10057, 10058, 10059, 1, 64, 65, 2268, 9606), 8), ('set_exp_avg_sq', (10060, 10055, 1, 58, 59, 10056, 10057, 10061, 10062, 1, 64, 65, 2268, 9606), 8), ('param_device', (10063, 10064, 10065, 1, 58, 59, 10066, 10067, 9522, 9720, 1, 64, 65, 9721, 10068), 8), ('step_all_reduce', (10069, 10070, 10071, 10072, 10073, 1, 58, 59, 9975, 9976, 10074, 10075, 10076, 9962, 10077, 10078, 10079, 10080, 1, 64, 65, 9967, 9968), 8), ('join', (10081, 10082, 1, 58, 59, 9975, 9976, 10083, 10084, 10085, 10086, 10087, 10088, 10089, 10090, 10091, 10092, 10093, 10094, 1, 64, 65, 1266, 10031), 8), ('leave', (10095, 1, 64, 65, 10096, 10097), 8),), _doc)
 
 
 # ---- Adam
@@ -34069,7 +34076,7 @@ _S_M_Adam_leave = ()
 
 
 class Adam(_Estimator):
-    __doc__ = _doc((10091, 10092, 10093, 10094, 10095, 1, 2, 3, 9877, 10096, 10097, 6244, 9881, 1103, 10098, 1105, 10099, 1081, 9885, 10100, 10101, 10102, 10103, 9887, 10104, 10105, 10106, 10107, 10108, 9889, 10109, 6252, 10110, 25, 1418, 1419, 28, 1420, 606, 9893, 9894, 9895, 9896, 9897, 9898, 9899, 9900, 9901, 9902, 10111, 10112, 10113, 10114, 10115, 1, 31, 3, 9908, 9909, 9910, 9911, 9912, 10116, 9914, 10117, 9916, 10118, 9918, 10119, 9920, 9921, 9922, 10120, 6182, 10121, 9925, 10122, 9927, 10123, 9929, 10124), 4)
+    __doc__ = _doc((10098, 10099, 10100, 10101, 10102, 1, 2, 3, 9884, 10103, 10104, 6251, 9888, 1103, 10105, 1105, 10106, 1081, 9892, 10107, 10108, 10109, 10110, 9894, 10111, 10112, 10113, 10114, 10115, 9896, 10116, 6259, 10117, 25, 1418, 1419, 28, 1420, 606, 9900, 9901, 9902, 9903, 9904, 9905, 9906, 9907, 9908, 9909, 10118, 10119, 10120, 10121, 10122, 1, 31, 3, 9915, 9916, 9917, 9918, 9919, 10123, 9921, 10124, 9923, 10125, 9925, 10126, 9927, 9928, 9929, 10127, 6189, 10128, 9932, 10129, 9934, 10130, 9936, 10131), 4)
 
     _NAME = 'Adam'
     _PARAMS = ('params', 'lr', 'betas', 'eps', 'weight_decay', 'amsgrad', 'maximize', 'decoupled_weight_decay', 'accumulation_steps', 'resident', 'numeric_mode', 'device', 'module', 'groups')
@@ -34177,7 +34184,7 @@ class Adam(_Estimator):
     t = _PropertySetter('t', 'set_t', t)
     exp_avg = _PropertySetter('exp_avg', 'set_exp_avg', exp_avg)
     exp_avg_sq = _PropertySetter('exp_avg_sq', 'set_exp_avg_sq', exp_avg_sq)
-_set_docs(Adam, (('_bind_params', (9931, 9932, 9933, 9934, 1, 58, 59, 9935, 9936, 9937, 9938, 9939, 9940, 1, 64, 65, 2268, 9599), 8), ('step', (9941, 9942, 9943, 9944, 9945, 9946, 9947, 9948, 9949, 1, 58, 59, 9950, 9951, 9952, 9953, 9954, 9955, 9956, 9957, 9958, 9959, 1, 64, 65, 9960, 9961), 8), ('step_accumulated', (9962, 9963, 9964, 9965, 9966, 9967, 1, 58, 59, 9968, 9969, 9970, 9971, 9972, 9973, 9974, 9955, 9956, 9957, 1, 64, 65, 9960, 9961), 8), ('zero_grad', (9975, 9976, 9977, 1, 58, 59, 9978, 9979, 9980, 9981, 1, 64, 65, 2268, 9599), 8), ('state_dict', (9982, 9983, 9984, 9985, 9986, 9987, 1, 64, 65, 9988, 9989, 9990), 8), ('param_groups', (9991, 9992, 9993, 9994, 1, 64, 65, 9995, 9996), 8), ('add_param_group', (9997, 9998, 9999, 10000, 10001, 1, 58, 59, 10002, 10003, 10004, 10005, 10006, 1, 64, 65, 2268, 9599), 8), ('set_group_option', (10007, 10008, 10009, 10010, 1, 58, 59, 10011, 10012, 4270, 10013, 10014, 10015, 1, 64, 65, 2268, 9599), 8), ('params_resident_available', (10016, 10017, 10018, 1, 64, 65, 10019, 10020), 8), ('params_to_device', (10021, 10022, 10023, 1, 58, 59, 9968, 9969, 1, 64, 65, 1266, 10024), 8), ('params_to_host', (10025, 1, 58, 59, 9968, 9969, 1, 64, 65, 10026, 10027), 8), ('grads_to_device', (10028, 10029, 1, 58, 59, 9978, 10030, 1, 64, 65, 1266, 10024), 8), ('grads_to_host', (10031, 10032, 1, 58, 59, 9978, 9979, 1, 64, 65, 10033, 10034), 8), ('step_device', (10035, 10036, 10037, 1, 58, 59, 9968, 9969, 10038, 10039, 10040, 9955, 9956, 9957, 1, 64, 65, 9960, 9961), 8), ('set_lr', (10041, 1, 58, 59, 10042, 10043, 1, 64, 65, 2268, 9599), 8), ('set_t', (10044, 1, 58, 59, 10045, 10046, 1, 64, 65, 2268, 9599), 8), ('set_exp_avg', (10047, 10048, 1, 58, 59, 10049, 10050, 10051, 10052, 1, 64, 65, 2268, 9599), 8), ('set_exp_avg_sq', (10053, 10048, 1, 58, 59, 10049, 10050, 10054, 10055, 1, 64, 65, 2268, 9599), 8), ('param_device', (10056, 10057, 10058, 1, 58, 59, 10059, 10060, 9515, 9713, 1, 64, 65, 9714, 10061), 8), ('step_all_reduce', (10062, 10063, 10064, 10065, 10066, 1, 58, 59, 9968, 9969, 10067, 10068, 10069, 9955, 10070, 10071, 10072, 10073, 1, 64, 65, 9960, 9961), 8), ('join', (10074, 10075, 1, 58, 59, 9968, 9969, 10076, 10077, 10078, 10079, 10080, 10081, 10082, 10083, 10084, 10085, 10086, 10087, 1, 64, 65, 1266, 10024), 8), ('leave', (10088, 1, 64, 65, 10089, 10090), 8),), _doc)
+_set_docs(Adam, (('_bind_params', (9938, 9939, 9940, 9941, 1, 58, 59, 9942, 9943, 9944, 9945, 9946, 9947, 1, 64, 65, 2268, 9606), 8), ('step', (9948, 9949, 9950, 9951, 9952, 9953, 9954, 9955, 9956, 1, 58, 59, 9957, 9958, 9959, 9960, 9961, 9962, 9963, 9964, 9965, 9966, 1, 64, 65, 9967, 9968), 8), ('step_accumulated', (9969, 9970, 9971, 9972, 9973, 9974, 1, 58, 59, 9975, 9976, 9977, 9978, 9979, 9980, 9981, 9962, 9963, 9964, 1, 64, 65, 9967, 9968), 8), ('zero_grad', (9982, 9983, 9984, 1, 58, 59, 9985, 9986, 9987, 9988, 1, 64, 65, 2268, 9606), 8), ('state_dict', (9989, 9990, 9991, 9992, 9993, 9994, 1, 64, 65, 9995, 9996, 9997), 8), ('param_groups', (9998, 9999, 10000, 10001, 1, 64, 65, 10002, 10003), 8), ('add_param_group', (10004, 10005, 10006, 10007, 10008, 1, 58, 59, 10009, 10010, 10011, 10012, 10013, 1, 64, 65, 2268, 9606), 8), ('set_group_option', (10014, 10015, 10016, 10017, 1, 58, 59, 10018, 10019, 4270, 10020, 10021, 10022, 1, 64, 65, 2268, 9606), 8), ('params_resident_available', (10023, 10024, 10025, 1, 64, 65, 10026, 10027), 8), ('params_to_device', (10028, 10029, 10030, 1, 58, 59, 9975, 9976, 1, 64, 65, 1266, 10031), 8), ('params_to_host', (10032, 1, 58, 59, 9975, 9976, 1, 64, 65, 10033, 10034), 8), ('grads_to_device', (10035, 10036, 1, 58, 59, 9985, 10037, 1, 64, 65, 1266, 10031), 8), ('grads_to_host', (10038, 10039, 1, 58, 59, 9985, 9986, 1, 64, 65, 10040, 10041), 8), ('step_device', (10042, 10043, 10044, 1, 58, 59, 9975, 9976, 10045, 10046, 10047, 9962, 9963, 9964, 1, 64, 65, 9967, 9968), 8), ('set_lr', (10048, 1, 58, 59, 10049, 10050, 1, 64, 65, 2268, 9606), 8), ('set_t', (10051, 1, 58, 59, 10052, 10053, 1, 64, 65, 2268, 9606), 8), ('set_exp_avg', (10054, 10055, 1, 58, 59, 10056, 10057, 10058, 10059, 1, 64, 65, 2268, 9606), 8), ('set_exp_avg_sq', (10060, 10055, 1, 58, 59, 10056, 10057, 10061, 10062, 1, 64, 65, 2268, 9606), 8), ('param_device', (10063, 10064, 10065, 1, 58, 59, 10066, 10067, 9522, 9720, 1, 64, 65, 9721, 10068), 8), ('step_all_reduce', (10069, 10070, 10071, 10072, 10073, 1, 58, 59, 9975, 9976, 10074, 10075, 10076, 9962, 10077, 10078, 10079, 10080, 1, 64, 65, 9967, 9968), 8), ('join', (10081, 10082, 1, 58, 59, 9975, 9976, 10083, 10084, 10085, 10086, 10087, 10088, 10089, 10090, 10091, 10092, 10093, 10094, 1, 64, 65, 1266, 10031), 8), ('leave', (10095, 1, 64, 65, 10096, 10097), 8),), _doc)
 
 
 # ---- AdamW
@@ -34273,7 +34280,7 @@ _S_M_AdamW_leave = ()
 
 
 class AdamW(_Estimator):
-    __doc__ = _doc((10125, 10126, 10127, 10128, 10129, 1, 2, 3, 9877, 10096, 10097, 6244, 9881, 1103, 10098, 1105, 10099, 6248, 9885, 10100, 10101, 10102, 10103, 9887, 10104, 9889, 10109, 6252, 10110, 25, 1418, 1419, 28, 1420, 606, 9893, 9894, 9895, 9896, 9897, 9898, 9899, 9900, 9901, 9902, 10111, 10112, 10113, 10114, 10115, 1, 31, 3, 9908, 9909, 9910, 9911, 9912, 10116, 9914, 10117, 9916, 10118, 9918, 10119, 9920, 9921, 9922, 10120, 6182, 10121, 9925, 10122, 9927, 10123, 9929, 10124), 4)
+    __doc__ = _doc((10132, 10133, 10134, 10135, 10136, 1, 2, 3, 9884, 10103, 10104, 6251, 9888, 1103, 10105, 1105, 10106, 6255, 9892, 10107, 10108, 10109, 10110, 9894, 10111, 9896, 10116, 6259, 10117, 25, 1418, 1419, 28, 1420, 606, 9900, 9901, 9902, 9903, 9904, 9905, 9906, 9907, 9908, 9909, 10118, 10119, 10120, 10121, 10122, 1, 31, 3, 9915, 9916, 9917, 9918, 9919, 10123, 9921, 10124, 9923, 10125, 9925, 10126, 9927, 9928, 9929, 10127, 6189, 10128, 9932, 10129, 9934, 10130, 9936, 10131), 4)
 
     _NAME = 'AdamW'
     _PARAMS = ('params', 'lr', 'betas', 'eps', 'weight_decay', 'amsgrad', 'maximize', 'accumulation_steps', 'resident', 'numeric_mode', 'device', 'module', 'groups')
@@ -34381,7 +34388,7 @@ class AdamW(_Estimator):
     t = _PropertySetter('t', 'set_t', t)
     exp_avg = _PropertySetter('exp_avg', 'set_exp_avg', exp_avg)
     exp_avg_sq = _PropertySetter('exp_avg_sq', 'set_exp_avg_sq', exp_avg_sq)
-_set_docs(AdamW, (('_bind_params', (9931, 9932, 9933, 9934, 1, 58, 59, 9935, 9936, 9937, 9938, 9939, 9940, 1, 64, 65, 2268, 9599), 8), ('step', (9941, 9942, 9943, 9944, 9945, 9946, 9947, 9948, 9949, 1, 58, 59, 9950, 9951, 9952, 9953, 9954, 9955, 9956, 9957, 9958, 9959, 1, 64, 65, 9960, 9961), 8), ('step_accumulated', (9962, 9963, 9964, 9965, 9966, 9967, 1, 58, 59, 9968, 9969, 9970, 9971, 9972, 9973, 9974, 9955, 9956, 9957, 1, 64, 65, 9960, 9961), 8), ('zero_grad', (9975, 9976, 9977, 1, 58, 59, 9978, 9979, 9980, 9981, 1, 64, 65, 2268, 9599), 8), ('state_dict', (9982, 9983, 9984, 9985, 9986, 9987, 1, 64, 65, 9988, 9989, 9990), 8), ('param_groups', (9991, 9992, 9993, 9994, 1, 64, 65, 9995, 9996), 8), ('add_param_group', (9997, 9998, 9999, 10000, 10001, 1, 58, 59, 10002, 10003, 10004, 10005, 10006, 1, 64, 65, 2268, 9599), 8), ('set_group_option', (10007, 10008, 10009, 10010, 1, 58, 59, 10011, 10012, 4270, 10013, 10014, 10015, 1, 64, 65, 2268, 9599), 8), ('params_resident_available', (10016, 10017, 10018, 1, 64, 65, 10019, 10020), 8), ('params_to_device', (10021, 10022, 10023, 1, 58, 59, 9968, 9969, 1, 64, 65, 1266, 10024), 8), ('params_to_host', (10025, 1, 58, 59, 9968, 9969, 1, 64, 65, 10026, 10027), 8), ('grads_to_device', (10028, 10029, 1, 58, 59, 9978, 10030, 1, 64, 65, 1266, 10024), 8), ('grads_to_host', (10031, 10032, 1, 58, 59, 9978, 9979, 1, 64, 65, 10033, 10034), 8), ('step_device', (10035, 10036, 10037, 1, 58, 59, 9968, 9969, 10038, 10039, 10040, 9955, 9956, 9957, 1, 64, 65, 9960, 9961), 8), ('set_lr', (10041, 1, 58, 59, 10042, 10043, 1, 64, 65, 2268, 9599), 8), ('set_t', (10044, 1, 58, 59, 10045, 10046, 1, 64, 65, 2268, 9599), 8), ('set_exp_avg', (10047, 10048, 1, 58, 59, 10049, 10050, 10051, 10052, 1, 64, 65, 2268, 9599), 8), ('set_exp_avg_sq', (10053, 10048, 1, 58, 59, 10049, 10050, 10054, 10055, 1, 64, 65, 2268, 9599), 8), ('param_device', (10056, 10057, 10058, 1, 58, 59, 10059, 10060, 9515, 9713, 1, 64, 65, 9714, 10061), 8), ('step_all_reduce', (10062, 10063, 10064, 10065, 10066, 1, 58, 59, 9968, 9969, 10067, 10068, 10069, 9955, 10070, 10071, 10072, 10073, 1, 64, 65, 9960, 9961), 8), ('join', (10074, 10075, 1, 58, 59, 9968, 9969, 10076, 10077, 10078, 10079, 10080, 10081, 10082, 10083, 10084, 10085, 10086, 10087, 1, 64, 65, 1266, 10024), 8), ('leave', (10088, 1, 64, 65, 10089, 10090), 8),), _doc)
+_set_docs(AdamW, (('_bind_params', (9938, 9939, 9940, 9941, 1, 58, 59, 9942, 9943, 9944, 9945, 9946, 9947, 1, 64, 65, 2268, 9606), 8), ('step', (9948, 9949, 9950, 9951, 9952, 9953, 9954, 9955, 9956, 1, 58, 59, 9957, 9958, 9959, 9960, 9961, 9962, 9963, 9964, 9965, 9966, 1, 64, 65, 9967, 9968), 8), ('step_accumulated', (9969, 9970, 9971, 9972, 9973, 9974, 1, 58, 59, 9975, 9976, 9977, 9978, 9979, 9980, 9981, 9962, 9963, 9964, 1, 64, 65, 9967, 9968), 8), ('zero_grad', (9982, 9983, 9984, 1, 58, 59, 9985, 9986, 9987, 9988, 1, 64, 65, 2268, 9606), 8), ('state_dict', (9989, 9990, 9991, 9992, 9993, 9994, 1, 64, 65, 9995, 9996, 9997), 8), ('param_groups', (9998, 9999, 10000, 10001, 1, 64, 65, 10002, 10003), 8), ('add_param_group', (10004, 10005, 10006, 10007, 10008, 1, 58, 59, 10009, 10010, 10011, 10012, 10013, 1, 64, 65, 2268, 9606), 8), ('set_group_option', (10014, 10015, 10016, 10017, 1, 58, 59, 10018, 10019, 4270, 10020, 10021, 10022, 1, 64, 65, 2268, 9606), 8), ('params_resident_available', (10023, 10024, 10025, 1, 64, 65, 10026, 10027), 8), ('params_to_device', (10028, 10029, 10030, 1, 58, 59, 9975, 9976, 1, 64, 65, 1266, 10031), 8), ('params_to_host', (10032, 1, 58, 59, 9975, 9976, 1, 64, 65, 10033, 10034), 8), ('grads_to_device', (10035, 10036, 1, 58, 59, 9985, 10037, 1, 64, 65, 1266, 10031), 8), ('grads_to_host', (10038, 10039, 1, 58, 59, 9985, 9986, 1, 64, 65, 10040, 10041), 8), ('step_device', (10042, 10043, 10044, 1, 58, 59, 9975, 9976, 10045, 10046, 10047, 9962, 9963, 9964, 1, 64, 65, 9967, 9968), 8), ('set_lr', (10048, 1, 58, 59, 10049, 10050, 1, 64, 65, 2268, 9606), 8), ('set_t', (10051, 1, 58, 59, 10052, 10053, 1, 64, 65, 2268, 9606), 8), ('set_exp_avg', (10054, 10055, 1, 58, 59, 10056, 10057, 10058, 10059, 1, 64, 65, 2268, 9606), 8), ('set_exp_avg_sq', (10060, 10055, 1, 58, 59, 10056, 10057, 10061, 10062, 1, 64, 65, 2268, 9606), 8), ('param_device', (10063, 10064, 10065, 1, 58, 59, 10066, 10067, 9522, 9720, 1, 64, 65, 9721, 10068), 8), ('step_all_reduce', (10069, 10070, 10071, 10072, 10073, 1, 58, 59, 9975, 9976, 10074, 10075, 10076, 9962, 10077, 10078, 10079, 10080, 1, 64, 65, 9967, 9968), 8), ('join', (10081, 10082, 1, 58, 59, 9975, 9976, 10083, 10084, 10085, 10086, 10087, 10088, 10089, 10090, 10091, 10092, 10093, 10094, 1, 64, 65, 1266, 10031), 8), ('leave', (10095, 1, 64, 65, 10096, 10097), 8),), _doc)
 
 
 # ---- RMSprop
@@ -34441,7 +34448,7 @@ _S_M_RMSprop_leave = ()
 
 
 class RMSprop(_Estimator):
-    __doc__ = _doc((10130, 10131, 10132, 10133, 1, 2, 3, 9877, 10134, 9880, 10135, 9881, 10136, 10137, 1105, 10138, 1081, 10139, 9882, 9883, 10140, 10141, 10142, 10143, 10144, 10145, 9887, 10146, 10147, 10148, 25, 1418, 1419, 28, 1420, 606, 9893, 9894, 9895, 9896, 9897, 9898, 10149, 9901, 9902, 9903, 9904, 9905, 9906, 9907, 1, 31, 3, 9908, 9909, 9910, 9911, 9920, 9921, 9922, 10150, 10151, 10152, 10153, 10154, 6182, 10155), 4)
+    __doc__ = _doc((10137, 10138, 10139, 10140, 1, 2, 3, 9884, 10141, 9887, 10142, 9888, 10143, 10144, 1105, 10145, 1081, 10146, 9889, 9890, 10147, 10148, 10149, 10150, 10151, 10152, 9894, 10153, 10154, 10155, 25, 1418, 1419, 28, 1420, 606, 9900, 9901, 9902, 9903, 9904, 9905, 10156, 9908, 9909, 9910, 9911, 9912, 9913, 9914, 1, 31, 3, 9915, 9916, 9917, 9918, 9927, 9928, 9929, 10157, 10158, 10159, 10160, 10161, 6189, 10162), 4)
 
     _NAME = 'RMSprop'
     _PARAMS = ('params', 'lr', 'alpha', 'eps', 'weight_decay', 'momentum', 'centered', 'capturable', 'foreach', 'maximize', 'differentiable', 'numeric_mode', 'device', 'module', 'groups')
@@ -34516,7 +34523,7 @@ class RMSprop(_Estimator):
     lr = _PropertySetter('lr', 'set_lr', lr)
     t = _PropertySetter('t', 'set_t', t)
     state = _PropertySetter('state', 'set_state', state, named=True)
-_set_docs(RMSprop, (('_bind_params', (9931, 9932, 9933, 9934, 1, 58, 59, 9950, 9936, 9937, 9938, 9939, 9940, 1, 64, 65, 2268, 9599), 8), ('step', (9941, 10156, 10157, 10158, 10159, 10160, 10161, 10162, 1, 58, 59, 9950, 9951, 9952, 10163, 10164, 9958, 9959, 1, 64, 65, 1266, 10024), 8), ('zero_grad', (9975, 9976, 9977, 1, 58, 59, 9978, 9979, 9980, 9981, 1, 64, 65, 2268, 9599), 8), ('state_dict', (10165, 10166, 10167, 10168, 1, 64, 65, 9988, 10169, 10170, 10171, 10172, 10173, 10174), 8), ('param_groups', (10175, 10176, 10177, 10178, 1, 64, 65, 9995, 9996), 8), ('add_param_group', (9997, 9998, 9999, 10000, 10001, 1, 58, 59, 10002, 10003, 10004, 10005, 10006, 1, 64, 65, 2268, 9599), 8), ('set_group_option', (10007, 10008, 10009, 10010, 1, 58, 59, 10011, 10012, 4270, 10013, 10014, 10015, 1, 64, 65, 2268, 9599), 8), ('set_lr', (10041, 1, 58, 59, 10042, 10043, 1, 64, 65, 2268, 9599), 8), ('set_t', (10044, 1, 58, 59, 10045, 10046, 1, 64, 65, 2268, 9599), 8), ('set_state', (10179, 10180, 1, 58, 59, 6703, 10181, 10182, 10183, 1, 64, 65, 2268, 9599), 8), ('step_all_reduce', (10062, 10184, 10185, 1, 58, 59, 9968, 9969, 10067, 10068, 10069, 10186, 10187, 10071, 10188, 10189, 1, 64, 65, 1266, 10024), 8), ('join', (10190, 1, 58, 59, 9968, 9969, 10076, 10077, 10078, 10191, 10080, 10192, 10082, 10193, 10084, 10085, 10086, 10087, 1, 64, 65, 1266, 10024), 8), ('leave', (10088, 1, 64, 65, 10089, 10090), 8),), _doc)
+_set_docs(RMSprop, (('_bind_params', (9938, 9939, 9940, 9941, 1, 58, 59, 9957, 9943, 9944, 9945, 9946, 9947, 1, 64, 65, 2268, 9606), 8), ('step', (9948, 10163, 10164, 10165, 10166, 10167, 10168, 10169, 1, 58, 59, 9957, 9958, 9959, 10170, 10171, 9965, 9966, 1, 64, 65, 1266, 10031), 8), ('zero_grad', (9982, 9983, 9984, 1, 58, 59, 9985, 9986, 9987, 9988, 1, 64, 65, 2268, 9606), 8), ('state_dict', (10172, 10173, 10174, 10175, 1, 64, 65, 9995, 10176, 10177, 10178, 10179, 10180, 10181), 8), ('param_groups', (10182, 10183, 10184, 10185, 1, 64, 65, 10002, 10003), 8), ('add_param_group', (10004, 10005, 10006, 10007, 10008, 1, 58, 59, 10009, 10010, 10011, 10012, 10013, 1, 64, 65, 2268, 9606), 8), ('set_group_option', (10014, 10015, 10016, 10017, 1, 58, 59, 10018, 10019, 4270, 10020, 10021, 10022, 1, 64, 65, 2268, 9606), 8), ('set_lr', (10048, 1, 58, 59, 10049, 10050, 1, 64, 65, 2268, 9606), 8), ('set_t', (10051, 1, 58, 59, 10052, 10053, 1, 64, 65, 2268, 9606), 8), ('set_state', (10186, 10187, 1, 58, 59, 6710, 10188, 10189, 10190, 1, 64, 65, 2268, 9606), 8), ('step_all_reduce', (10069, 10191, 10192, 1, 58, 59, 9975, 9976, 10074, 10075, 10076, 10193, 10194, 10078, 10195, 10196, 1, 64, 65, 1266, 10031), 8), ('join', (10197, 1, 58, 59, 9975, 9976, 10083, 10084, 10085, 10198, 10087, 10199, 10089, 10200, 10091, 10092, 10093, 10094, 1, 64, 65, 1266, 10031), 8), ('leave', (10095, 1, 64, 65, 10096, 10097), 8),), _doc)
 
 
 # ---- Adagrad
@@ -34576,7 +34583,7 @@ _S_M_Adagrad_leave = ()
 
 
 class Adagrad(_Estimator):
-    __doc__ = _doc((10194, 10131, 10132, 10133, 1, 2, 3, 9877, 10134, 9880, 10135, 9881, 10195, 10196, 1081, 10139, 10197, 10198, 10199, 10138, 10144, 10145, 9887, 10200, 25, 1418, 1419, 28, 1420, 606, 9893, 9894, 9895, 9896, 9897, 9898, 10149, 9901, 9902, 9903, 9904, 9905, 9906, 9907, 1, 31, 3, 9908, 9909, 9910, 10201, 9920, 9921, 9922, 10150, 10202, 10203, 10153, 10204), 4)
+    __doc__ = _doc((10201, 10138, 10139, 10140, 1, 2, 3, 9884, 10141, 9887, 10142, 9888, 10202, 10203, 1081, 10146, 10204, 10205, 10206, 10145, 10151, 10152, 9894, 10207, 25, 1418, 1419, 28, 1420, 606, 9900, 9901, 9902, 9903, 9904, 9905, 10156, 9908, 9909, 9910, 9911, 9912, 9913, 9914, 1, 31, 3, 9915, 9916, 9917, 10208, 9927, 9928, 9929, 10157, 10209, 10210, 10160, 10211), 4)
 
     _NAME = 'Adagrad'
     _PARAMS = ('params', 'lr', 'lr_decay', 'weight_decay', 'initial_accumulator_value', 'eps', 'foreach', 'maximize', 'numeric_mode', 'device', 'module', 'groups')
@@ -34650,7 +34657,7 @@ class Adagrad(_Estimator):
     lr = _PropertySetter('lr', 'set_lr', lr)
     t = _PropertySetter('t', 'set_t', t)
     state = _PropertySetter('state', 'set_state', state, named=True)
-_set_docs(Adagrad, (('_bind_params', (9931, 9932, 9933, 9934, 1, 58, 59, 9950, 9936, 9937, 9938, 9939, 9940, 1, 64, 65, 2268, 9599), 8), ('step', (9941, 10156, 10157, 10158, 10159, 10160, 10161, 10162, 1, 58, 59, 9950, 9951, 9952, 10163, 10164, 9958, 9959, 1, 64, 65, 1266, 10024), 8), ('zero_grad', (9975, 9976, 9977, 1, 58, 59, 9978, 9979, 9980, 9981, 1, 64, 65, 2268, 9599), 8), ('state_dict', (10165, 10166, 10167, 10168, 1, 64, 65, 9988, 10169, 10170, 10171, 10172, 10173, 10174), 8), ('param_groups', (10175, 10176, 10177, 10178, 1, 64, 65, 9995, 9996), 8), ('add_param_group', (9997, 9998, 9999, 10000, 10001, 1, 58, 59, 10002, 10003, 10004, 10005, 10006, 1, 64, 65, 2268, 9599), 8), ('set_group_option', (10007, 10008, 10009, 10010, 1, 58, 59, 10011, 10012, 4270, 10013, 10014, 10015, 1, 64, 65, 2268, 9599), 8), ('set_lr', (10041, 1, 58, 59, 10042, 10043, 1, 64, 65, 2268, 9599), 8), ('set_t', (10044, 1, 58, 59, 10045, 10046, 1, 64, 65, 2268, 9599), 8), ('set_state', (10179, 10180, 1, 58, 59, 6703, 10181, 10182, 10183, 1, 64, 65, 2268, 9599), 8), ('step_all_reduce', (10062, 10184, 10185, 1, 58, 59, 9968, 9969, 10067, 10068, 10069, 10186, 10187, 10071, 10188, 10189, 1, 64, 65, 1266, 10024), 8), ('join', (10190, 1, 58, 59, 9968, 9969, 10076, 10077, 10078, 10191, 10080, 10192, 10082, 10193, 10084, 10085, 10086, 10087, 1, 64, 65, 1266, 10024), 8), ('leave', (10088, 1, 64, 65, 10089, 10090), 8),), _doc)
+_set_docs(Adagrad, (('_bind_params', (9938, 9939, 9940, 9941, 1, 58, 59, 9957, 9943, 9944, 9945, 9946, 9947, 1, 64, 65, 2268, 9606), 8), ('step', (9948, 10163, 10164, 10165, 10166, 10167, 10168, 10169, 1, 58, 59, 9957, 9958, 9959, 10170, 10171, 9965, 9966, 1, 64, 65, 1266, 10031), 8), ('zero_grad', (9982, 9983, 9984, 1, 58, 59, 9985, 9986, 9987, 9988, 1, 64, 65, 2268, 9606), 8), ('state_dict', (10172, 10173, 10174, 10175, 1, 64, 65, 9995, 10176, 10177, 10178, 10179, 10180, 10181), 8), ('param_groups', (10182, 10183, 10184, 10185, 1, 64, 65, 10002, 10003), 8), ('add_param_group', (10004, 10005, 10006, 10007, 10008, 1, 58, 59, 10009, 10010, 10011, 10012, 10013, 1, 64, 65, 2268, 9606), 8), ('set_group_option', (10014, 10015, 10016, 10017, 1, 58, 59, 10018, 10019, 4270, 10020, 10021, 10022, 1, 64, 65, 2268, 9606), 8), ('set_lr', (10048, 1, 58, 59, 10049, 10050, 1, 64, 65, 2268, 9606), 8), ('set_t', (10051, 1, 58, 59, 10052, 10053, 1, 64, 65, 2268, 9606), 8), ('set_state', (10186, 10187, 1, 58, 59, 6710, 10188, 10189, 10190, 1, 64, 65, 2268, 9606), 8), ('step_all_reduce', (10069, 10191, 10192, 1, 58, 59, 9975, 9976, 10074, 10075, 10076, 10193, 10194, 10078, 10195, 10196, 1, 64, 65, 1266, 10031), 8), ('join', (10197, 1, 58, 59, 9975, 9976, 10083, 10084, 10085, 10198, 10087, 10199, 10089, 10200, 10091, 10092, 10093, 10094, 1, 64, 65, 1266, 10031), 8), ('leave', (10095, 1, 64, 65, 10096, 10097), 8),), _doc)
 
 
 # ---- Lion
@@ -34710,7 +34717,7 @@ _S_M_Lion_leave = ()
 
 
 class Lion(_Estimator):
-    __doc__ = _doc((10205, 10206, 10207, 10208, 1, 2, 3, 9877, 10134, 9880, 10209, 9881, 10210, 10211, 1081, 10212, 25, 1418, 1419, 28, 1420, 606, 9893, 9894, 9895, 9896, 9897, 9898, 10149, 9901, 9902, 9903, 9904, 9905, 9906, 9907, 1, 31, 3, 9908, 9909, 9910, 10201, 9920, 9921, 9922, 10150, 9925, 10213, 10153, 10204), 4)
+    __doc__ = _doc((10212, 10213, 10214, 10215, 1, 2, 3, 9884, 10141, 9887, 10216, 9888, 10217, 10218, 1081, 10219, 25, 1418, 1419, 28, 1420, 606, 9900, 9901, 9902, 9903, 9904, 9905, 10156, 9908, 9909, 9910, 9911, 9912, 9913, 9914, 1, 31, 3, 9915, 9916, 9917, 10208, 9927, 9928, 9929, 10157, 9932, 10220, 10160, 10211), 4)
 
     _NAME = 'Lion'
     _PARAMS = ('params', 'lr', 'betas', 'weight_decay', 'numeric_mode', 'device', 'module', 'groups')
@@ -34784,7 +34791,7 @@ class Lion(_Estimator):
     lr = _PropertySetter('lr', 'set_lr', lr)
     t = _PropertySetter('t', 'set_t', t)
     state = _PropertySetter('state', 'set_state', state, named=True)
-_set_docs(Lion, (('_bind_params', (9931, 9932, 9933, 9934, 1, 58, 59, 9950, 9936, 9937, 9938, 9939, 9940, 1, 64, 65, 2268, 9599), 8), ('step', (9941, 10156, 10157, 10158, 10159, 10160, 10161, 10162, 1, 58, 59, 9950, 9951, 9952, 10163, 10164, 9958, 9959, 1, 64, 65, 1266, 10024), 8), ('zero_grad', (9975, 9976, 9977, 1, 58, 59, 9978, 9979, 9980, 9981, 1, 64, 65, 2268, 9599), 8), ('state_dict', (10165, 10166, 10167, 10168, 1, 64, 65, 9988, 10169, 10170, 10171, 10172, 10173, 10174), 8), ('param_groups', (10175, 10176, 10177, 10178, 1, 64, 65, 9995, 9996), 8), ('add_param_group', (9997, 9998, 9999, 10000, 10001, 1, 58, 59, 10002, 10003, 10004, 10005, 10006, 1, 64, 65, 2268, 9599), 8), ('set_group_option', (10007, 10008, 10009, 10010, 1, 58, 59, 10011, 10012, 4270, 10013, 10014, 10015, 1, 64, 65, 2268, 9599), 8), ('set_lr', (10041, 1, 58, 59, 10042, 10043, 1, 64, 65, 2268, 9599), 8), ('set_t', (10044, 1, 58, 59, 10045, 10046, 1, 64, 65, 2268, 9599), 8), ('set_state', (10179, 10180, 1, 58, 59, 6703, 10181, 10182, 10183, 1, 64, 65, 2268, 9599), 8), ('step_all_reduce', (10062, 10184, 10185, 1, 58, 59, 9968, 9969, 10067, 10068, 10069, 10186, 10187, 10071, 10188, 10189, 1, 64, 65, 1266, 10024), 8), ('join', (10190, 1, 58, 59, 9968, 9969, 10076, 10077, 10078, 10191, 10080, 10192, 10082, 10193, 10084, 10085, 10086, 10087, 1, 64, 65, 1266, 10024), 8), ('leave', (10088, 1, 64, 65, 10089, 10090), 8),), _doc)
+_set_docs(Lion, (('_bind_params', (9938, 9939, 9940, 9941, 1, 58, 59, 9957, 9943, 9944, 9945, 9946, 9947, 1, 64, 65, 2268, 9606), 8), ('step', (9948, 10163, 10164, 10165, 10166, 10167, 10168, 10169, 1, 58, 59, 9957, 9958, 9959, 10170, 10171, 9965, 9966, 1, 64, 65, 1266, 10031), 8), ('zero_grad', (9982, 9983, 9984, 1, 58, 59, 9985, 9986, 9987, 9988, 1, 64, 65, 2268, 9606), 8), ('state_dict', (10172, 10173, 10174, 10175, 1, 64, 65, 9995, 10176, 10177, 10178, 10179, 10180, 10181), 8), ('param_groups', (10182, 10183, 10184, 10185, 1, 64, 65, 10002, 10003), 8), ('add_param_group', (10004, 10005, 10006, 10007, 10008, 1, 58, 59, 10009, 10010, 10011, 10012, 10013, 1, 64, 65, 2268, 9606), 8), ('set_group_option', (10014, 10015, 10016, 10017, 1, 58, 59, 10018, 10019, 4270, 10020, 10021, 10022, 1, 64, 65, 2268, 9606), 8), ('set_lr', (10048, 1, 58, 59, 10049, 10050, 1, 64, 65, 2268, 9606), 8), ('set_t', (10051, 1, 58, 59, 10052, 10053, 1, 64, 65, 2268, 9606), 8), ('set_state', (10186, 10187, 1, 58, 59, 6710, 10188, 10189, 10190, 1, 64, 65, 2268, 9606), 8), ('step_all_reduce', (10069, 10191, 10192, 1, 58, 59, 9975, 9976, 10074, 10075, 10076, 10193, 10194, 10078, 10195, 10196, 1, 64, 65, 1266, 10031), 8), ('join', (10197, 1, 58, 59, 9975, 9976, 10083, 10084, 10085, 10198, 10087, 10199, 10089, 10200, 10091, 10092, 10093, 10094, 1, 64, 65, 1266, 10031), 8), ('leave', (10095, 1, 64, 65, 10096, 10097), 8),), _doc)
 
 
 # ---- Adafactor
@@ -34848,7 +34855,7 @@ _S_M_Adafactor_leave = ()
 
 
 class Adafactor(_Estimator):
-    __doc__ = _doc((10214, 10215, 10216, 10217, 1, 2, 3, 9877, 10218, 10219, 10220, 10135, 9881, 10221, 10222, 10223, 10224, 10225, 10226, 10227, 1081, 10228, 10144, 10145, 9887, 10229, 25, 1418, 1419, 28, 1420, 606, 9893, 9894, 9895, 9896, 9897, 9898, 10149, 9901, 9902, 9903, 9904, 9905, 9906, 9907, 1, 31, 3, 9908, 9909, 9910, 10201, 9920, 9921, 9922, 10150, 10153, 10230), 4)
+    __doc__ = _doc((10221, 10222, 10223, 10224, 1, 2, 3, 9884, 10225, 10226, 10227, 10142, 9888, 10228, 10229, 10230, 10231, 10232, 10233, 10234, 1081, 10235, 10151, 10152, 9894, 10236, 25, 1418, 1419, 28, 1420, 606, 9900, 9901, 9902, 9903, 9904, 9905, 10156, 9908, 9909, 9910, 9911, 9912, 9913, 9914, 1, 31, 3, 9915, 9916, 9917, 10208, 9927, 9928, 9929, 10157, 10160, 10237), 4)
 
     _NAME = 'Adafactor'
     _PARAMS = ('params', 'lr', 'beta2_decay', 'eps', 'd', 'weight_decay', 'foreach', 'maximize', 'numeric_mode', 'device', 'module', 'groups')
@@ -34924,7 +34931,7 @@ class Adafactor(_Estimator):
     lr = _PropertySetter('lr', 'set_lr', lr)
     t = _PropertySetter('t', 'set_t', t)
     state = _PropertySetter('state', 'set_state', state, named=True)
-_set_docs(Adafactor, (('_bind_params', (9931, 9932, 9933, 9934, 1, 58, 59, 9950, 10231, 10232, 9938, 9939, 9940, 1, 64, 65, 2268, 9599), 8), ('step', (9941, 10156, 10157, 10158, 10159, 10160, 10161, 10162, 1, 58, 59, 9950, 9951, 9952, 10163, 10164, 9958, 9959, 1, 64, 65, 1266, 10024), 8), ('zero_grad', (9975, 9976, 9977, 1, 58, 59, 9978, 9979, 9980, 9981, 1, 64, 65, 2268, 9599), 8), ('set_lr', (10041, 1, 58, 59, 10042, 10043, 1, 64, 65, 2268, 9599), 8), ('set_t', (10044, 1, 58, 59, 10045, 10046, 1, 64, 65, 2268, 9599), 8), ('set_state', (10179, 10180, 1, 58, 59, 6703, 10181, 10182, 10183, 1, 64, 65, 2268, 9599), 8), ('state_dict', (10165, 10166, 10167, 10168, 1, 64, 65, 9988, 10233, 10234, 10235), 8), ('param_groups', (10236, 10237, 10238, 10239, 1, 64, 65, 9995, 9996), 8), ('add_param_group', (9997, 9998, 9999, 10000, 10001, 1, 58, 59, 10002, 10003, 10004, 10005, 10006, 1, 64, 65, 2268, 9599), 8), ('set_group_option', (10007, 10008, 10009, 10010, 1, 58, 59, 10011, 10012, 4270, 10013, 10014, 10015, 1, 64, 65, 2268, 9599), 8), ('_state_items', (10240, 10241, 1, 64, 65, 9283, 10242, 10243), 8), ('step_all_reduce', (10062, 10184, 10185, 1, 58, 59, 9968, 9969, 10067, 10068, 10069, 10186, 10187, 10071, 10188, 10189, 1, 64, 65, 1266, 10024), 8), ('join', (10190, 1, 58, 59, 9968, 9969, 10076, 10077, 10078, 10191, 10080, 10192, 10082, 10193, 10084, 10085, 10086, 10087, 1, 64, 65, 1266, 10024), 8), ('leave', (10088, 1, 64, 65, 10089, 10090), 8),), _doc)
+_set_docs(Adafactor, (('_bind_params', (9938, 9939, 9940, 9941, 1, 58, 59, 9957, 10238, 10239, 9945, 9946, 9947, 1, 64, 65, 2268, 9606), 8), ('step', (9948, 10163, 10164, 10165, 10166, 10167, 10168, 10169, 1, 58, 59, 9957, 9958, 9959, 10170, 10171, 9965, 9966, 1, 64, 65, 1266, 10031), 8), ('zero_grad', (9982, 9983, 9984, 1, 58, 59, 9985, 9986, 9987, 9988, 1, 64, 65, 2268, 9606), 8), ('set_lr', (10048, 1, 58, 59, 10049, 10050, 1, 64, 65, 2268, 9606), 8), ('set_t', (10051, 1, 58, 59, 10052, 10053, 1, 64, 65, 2268, 9606), 8), ('set_state', (10186, 10187, 1, 58, 59, 6710, 10188, 10189, 10190, 1, 64, 65, 2268, 9606), 8), ('state_dict', (10172, 10173, 10174, 10175, 1, 64, 65, 9995, 10240, 10241, 10242), 8), ('param_groups', (10243, 10244, 10245, 10246, 1, 64, 65, 10002, 10003), 8), ('add_param_group', (10004, 10005, 10006, 10007, 10008, 1, 58, 59, 10009, 10010, 10011, 10012, 10013, 1, 64, 65, 2268, 9606), 8), ('set_group_option', (10014, 10015, 10016, 10017, 1, 58, 59, 10018, 10019, 4270, 10020, 10021, 10022, 1, 64, 65, 2268, 9606), 8), ('_state_items', (10247, 10248, 1, 64, 65, 9290, 10249, 10250), 8), ('step_all_reduce', (10069, 10191, 10192, 1, 58, 59, 9975, 9976, 10074, 10075, 10076, 10193, 10194, 10078, 10195, 10196, 1, 64, 65, 1266, 10031), 8), ('join', (10197, 1, 58, 59, 9975, 9976, 10083, 10084, 10085, 10198, 10087, 10199, 10089, 10200, 10091, 10092, 10093, 10094, 1, 64, 65, 1266, 10031), 8), ('leave', (10095, 1, 64, 65, 10096, 10097), 8),), _doc)
 
 
 # ---- LAMB
@@ -34988,7 +34995,7 @@ _S_M_LAMB_leave = ()
 
 
 class LAMB(_Estimator):
-    __doc__ = _doc((10244, 10245, 10246, 10247, 1, 2, 3, 9877, 10134, 9880, 6244, 9881, 10248, 10249, 1103, 10250, 10251, 10138, 6248, 10252, 10253, 10254, 10255, 10256, 10257, 10258, 10259, 10260, 10261, 10262, 10263, 10264, 10265, 2956, 10266, 10267, 10144, 10145, 25, 1418, 1419, 28, 1420, 606, 9893, 9894, 9895, 9896, 9897, 9898, 10149, 9901, 9902, 9903, 9904, 9905, 9906, 9907, 1, 31, 3, 9908, 9909, 9910, 10201, 9920, 9921, 9922, 10150, 10268, 10269, 10257, 10153, 10204), 4)
+    __doc__ = _doc((10251, 10252, 10253, 10254, 1, 2, 3, 9884, 10141, 9887, 6251, 9888, 10255, 10256, 1103, 10257, 10258, 10145, 6255, 10259, 10260, 10261, 10262, 10263, 10264, 10265, 10266, 10267, 10268, 10269, 10270, 10271, 10272, 2956, 10273, 10274, 10151, 10152, 25, 1418, 1419, 28, 1420, 606, 9900, 9901, 9902, 9903, 9904, 9905, 10156, 9908, 9909, 9910, 9911, 9912, 9913, 9914, 1, 31, 3, 9915, 9916, 9917, 10208, 9927, 9928, 9929, 10157, 10275, 10276, 10264, 10160, 10211), 4)
 
     _NAME = 'LAMB'
     _PARAMS = ('params', 'lr', 'bias_correction', 'betas', 'eps', 'weight_decay', 'grad_averaging', 'max_grad_norm', 'trust_clip', 'always_adapt', 'caution', 'decoupled_decay', 'corrected_weight_decay', 'foreach', 'numeric_mode', 'device', 'module', 'groups')
@@ -35066,7 +35073,7 @@ class LAMB(_Estimator):
     t = _PropertySetter('t', 'set_t', t)
     flags = _PropertySetter('flags', 'set_flags', flags)
     state = _PropertySetter('state', 'set_state', state, named=True)
-_set_docs(LAMB, (('_bind_params', (9931, 9932, 9933, 9934, 1, 58, 59, 9950, 9936, 9937, 9938, 9939, 9940, 1, 64, 65, 2268, 9599), 8), ('step', (9941, 10156, 10157, 10158, 10159, 10160, 10161, 10162, 1, 58, 59, 9950, 9951, 9952, 10163, 10164, 9958, 9959, 1, 64, 65, 1266, 10024), 8), ('zero_grad', (9975, 9976, 9977, 1, 58, 59, 9978, 9979, 9980, 9981, 1, 64, 65, 2268, 9599), 8), ('state_dict', (10165, 10166, 10167, 10168, 1, 64, 65, 9988, 10169, 10170, 10171, 10172, 10173, 10174), 8), ('param_groups', (10175, 10176, 10177, 10178, 1, 64, 65, 9995, 9996), 8), ('add_param_group', (9997, 9998, 9999, 10000, 10001, 1, 58, 59, 10002, 10003, 10004, 10005, 10006, 1, 64, 65, 2268, 9599), 8), ('set_group_option', (10007, 10008, 10009, 10010, 1, 58, 59, 10011, 10012, 4270, 10013, 10014, 10015, 1, 64, 65, 2268, 9599), 8), ('set_lr', (10041, 1, 58, 59, 10042, 10043, 1, 64, 65, 2268, 9599), 8), ('set_t', (10044, 1, 58, 59, 10045, 10046, 1, 64, 65, 2268, 9599), 8), ('set_flags', (10270, 1, 58, 59, 10045, 10271, 1, 64, 65, 2268, 9599), 8), ('set_state', (10179, 10180, 1, 58, 59, 6703, 10181, 10182, 10183, 1, 64, 65, 2268, 9599), 8), ('step_all_reduce', (10062, 10184, 10185, 1, 58, 59, 9968, 9969, 10067, 10068, 10069, 10186, 10272, 10071, 10188, 10189, 1, 64, 65, 1266, 10024), 8), ('join', (10190, 1, 58, 59, 9968, 9969, 10076, 10077, 10078, 10191, 10080, 10192, 10082, 10193, 10084, 10085, 10086, 10087, 1, 64, 65, 1266, 10024), 8), ('leave', (10088, 1, 64, 65, 10089, 10090), 8),), _doc)
+_set_docs(LAMB, (('_bind_params', (9938, 9939, 9940, 9941, 1, 58, 59, 9957, 9943, 9944, 9945, 9946, 9947, 1, 64, 65, 2268, 9606), 8), ('step', (9948, 10163, 10164, 10165, 10166, 10167, 10168, 10169, 1, 58, 59, 9957, 9958, 9959, 10170, 10171, 9965, 9966, 1, 64, 65, 1266, 10031), 8), ('zero_grad', (9982, 9983, 9984, 1, 58, 59, 9985, 9986, 9987, 9988, 1, 64, 65, 2268, 9606), 8), ('state_dict', (10172, 10173, 10174, 10175, 1, 64, 65, 9995, 10176, 10177, 10178, 10179, 10180, 10181), 8), ('param_groups', (10182, 10183, 10184, 10185, 1, 64, 65, 10002, 10003), 8), ('add_param_group', (10004, 10005, 10006, 10007, 10008, 1, 58, 59, 10009, 10010, 10011, 10012, 10013, 1, 64, 65, 2268, 9606), 8), ('set_group_option', (10014, 10015, 10016, 10017, 1, 58, 59, 10018, 10019, 4270, 10020, 10021, 10022, 1, 64, 65, 2268, 9606), 8), ('set_lr', (10048, 1, 58, 59, 10049, 10050, 1, 64, 65, 2268, 9606), 8), ('set_t', (10051, 1, 58, 59, 10052, 10053, 1, 64, 65, 2268, 9606), 8), ('set_flags', (10277, 1, 58, 59, 10052, 10278, 1, 64, 65, 2268, 9606), 8), ('set_state', (10186, 10187, 1, 58, 59, 6710, 10188, 10189, 10190, 1, 64, 65, 2268, 9606), 8), ('step_all_reduce', (10069, 10191, 10192, 1, 58, 59, 9975, 9976, 10074, 10075, 10076, 10193, 10279, 10078, 10195, 10196, 1, 64, 65, 1266, 10031), 8), ('join', (10197, 1, 58, 59, 9975, 9976, 10083, 10084, 10085, 10198, 10087, 10199, 10089, 10200, 10091, 10092, 10093, 10094, 1, 64, 65, 1266, 10031), 8), ('leave', (10095, 1, 64, 65, 10096, 10097), 8),), _doc)
 
 
 # ---- Adamax
@@ -35126,7 +35133,7 @@ _S_M_Adamax_leave = ()
 
 
 class Adamax(_Estimator):
-    __doc__ = _doc((10273, 10274, 10132, 10133, 1, 2, 3, 9877, 10134, 9880, 10275, 9881, 1103, 10276, 1105, 10277, 1081, 10139, 10144, 10145, 9887, 10278, 25, 1418, 1419, 28, 1420, 606, 9893, 9894, 9895, 9896, 9897, 9898, 10149, 9901, 9902, 9903, 9904, 9905, 9906, 9907, 1, 31, 3, 9908, 9909, 9910, 10201, 9920, 9921, 9922, 10150, 10153, 10204), 4)
+    __doc__ = _doc((10280, 10281, 10139, 10140, 1, 2, 3, 9884, 10141, 9887, 10282, 9888, 1103, 10283, 1105, 10284, 1081, 10146, 10151, 10152, 9894, 10285, 25, 1418, 1419, 28, 1420, 606, 9900, 9901, 9902, 9903, 9904, 9905, 10156, 9908, 9909, 9910, 9911, 9912, 9913, 9914, 1, 31, 3, 9915, 9916, 9917, 10208, 9927, 9928, 9929, 10157, 10160, 10211), 4)
 
     _NAME = 'Adamax'
     _PARAMS = ('params', 'lr', 'betas', 'eps', 'weight_decay', 'foreach', 'maximize', 'numeric_mode', 'device', 'module', 'groups')
@@ -35199,7 +35206,7 @@ class Adamax(_Estimator):
     lr = _PropertySetter('lr', 'set_lr', lr)
     t = _PropertySetter('t', 'set_t', t)
     state = _PropertySetter('state', 'set_state', state, named=True)
-_set_docs(Adamax, (('_bind_params', (9931, 9932, 9933, 9934, 1, 58, 59, 9950, 9936, 9937, 9938, 9939, 9940, 1, 64, 65, 2268, 9599), 8), ('step', (9941, 10156, 10157, 10158, 10159, 10160, 10161, 10162, 1, 58, 59, 9950, 9951, 9952, 10163, 10164, 9958, 9959, 1, 64, 65, 1266, 10024), 8), ('zero_grad', (9975, 9976, 9977, 1, 58, 59, 9978, 9979, 9980, 9981, 1, 64, 65, 2268, 9599), 8), ('state_dict', (10165, 10166, 10167, 10168, 1, 64, 65, 9988, 10169, 10170, 10171, 10172, 10173, 10174), 8), ('param_groups', (10175, 10176, 10177, 10178, 1, 64, 65, 9995, 9996), 8), ('add_param_group', (9997, 9998, 9999, 10000, 10001, 1, 58, 59, 10002, 10003, 10004, 10005, 10006, 1, 64, 65, 2268, 9599), 8), ('set_group_option', (10007, 10008, 10009, 10010, 1, 58, 59, 10011, 10012, 4270, 10013, 10014, 10015, 1, 64, 65, 2268, 9599), 8), ('set_lr', (10041, 1, 58, 59, 10042, 10043, 1, 64, 65, 2268, 9599), 8), ('set_t', (10044, 1, 58, 59, 10045, 10046, 1, 64, 65, 2268, 9599), 8), ('set_state', (10179, 10180, 1, 58, 59, 6703, 10181, 10182, 10183, 1, 64, 65, 2268, 9599), 8), ('step_all_reduce', (10062, 10184, 10185, 1, 58, 59, 9968, 9969, 10067, 10068, 10069, 10186, 10187, 10071, 10188, 10189, 1, 64, 65, 1266, 10024), 8), ('join', (10190, 1, 58, 59, 9968, 9969, 10076, 10077, 10078, 10191, 10080, 10192, 10082, 10193, 10084, 10085, 10086, 10087, 1, 64, 65, 1266, 10024), 8), ('leave', (10088, 1, 64, 65, 10089, 10090), 8),), _doc)
+_set_docs(Adamax, (('_bind_params', (9938, 9939, 9940, 9941, 1, 58, 59, 9957, 9943, 9944, 9945, 9946, 9947, 1, 64, 65, 2268, 9606), 8), ('step', (9948, 10163, 10164, 10165, 10166, 10167, 10168, 10169, 1, 58, 59, 9957, 9958, 9959, 10170, 10171, 9965, 9966, 1, 64, 65, 1266, 10031), 8), ('zero_grad', (9982, 9983, 9984, 1, 58, 59, 9985, 9986, 9987, 9988, 1, 64, 65, 2268, 9606), 8), ('state_dict', (10172, 10173, 10174, 10175, 1, 64, 65, 9995, 10176, 10177, 10178, 10179, 10180, 10181), 8), ('param_groups', (10182, 10183, 10184, 10185, 1, 64, 65, 10002, 10003), 8), ('add_param_group', (10004, 10005, 10006, 10007, 10008, 1, 58, 59, 10009, 10010, 10011, 10012, 10013, 1, 64, 65, 2268, 9606), 8), ('set_group_option', (10014, 10015, 10016, 10017, 1, 58, 59, 10018, 10019, 4270, 10020, 10021, 10022, 1, 64, 65, 2268, 9606), 8), ('set_lr', (10048, 1, 58, 59, 10049, 10050, 1, 64, 65, 2268, 9606), 8), ('set_t', (10051, 1, 58, 59, 10052, 10053, 1, 64, 65, 2268, 9606), 8), ('set_state', (10186, 10187, 1, 58, 59, 6710, 10188, 10189, 10190, 1, 64, 65, 2268, 9606), 8), ('step_all_reduce', (10069, 10191, 10192, 1, 58, 59, 9975, 9976, 10074, 10075, 10076, 10193, 10194, 10078, 10195, 10196, 1, 64, 65, 1266, 10031), 8), ('join', (10197, 1, 58, 59, 9975, 9976, 10083, 10084, 10085, 10198, 10087, 10199, 10089, 10200, 10091, 10092, 10093, 10094, 1, 64, 65, 1266, 10031), 8), ('leave', (10095, 1, 64, 65, 10096, 10097), 8),), _doc)
 
 
 # ---- NAdam
@@ -35259,7 +35266,7 @@ _S_M_NAdam_leave = ()
 
 
 class NAdam(_Estimator):
-    __doc__ = _doc((10279, 10280, 9875, 10281, 1, 2, 3, 9877, 10134, 9880, 10275, 9881, 1103, 10282, 1105, 10138, 1081, 10252, 10283, 10284, 10105, 10285, 10144, 10145, 9887, 10286, 25, 1418, 1419, 28, 1420, 606, 9893, 9894, 9895, 9896, 9897, 9898, 10149, 9901, 9902, 9903, 9904, 9905, 9906, 9907, 1, 31, 3, 9908, 9909, 9910, 10201, 9920, 9921, 9922, 10150, 10153, 10204), 4)
+    __doc__ = _doc((10286, 10287, 9882, 10288, 1, 2, 3, 9884, 10141, 9887, 10282, 9888, 1103, 10289, 1105, 10145, 1081, 10259, 10290, 10291, 10112, 10292, 10151, 10152, 9894, 10293, 25, 1418, 1419, 28, 1420, 606, 9900, 9901, 9902, 9903, 9904, 9905, 10156, 9908, 9909, 9910, 9911, 9912, 9913, 9914, 1, 31, 3, 9915, 9916, 9917, 10208, 9927, 9928, 9929, 10157, 10160, 10211), 4)
 
     _NAME = 'NAdam'
     _PARAMS = ('params', 'lr', 'betas', 'eps', 'weight_decay', 'momentum_decay', 'decoupled_weight_decay', 'foreach', 'maximize', 'numeric_mode', 'device', 'module', 'groups')
@@ -35332,7 +35339,7 @@ class NAdam(_Estimator):
     lr = _PropertySetter('lr', 'set_lr', lr)
     t = _PropertySetter('t', 'set_t', t)
     state = _PropertySetter('state', 'set_state', state, named=True)
-_set_docs(NAdam, (('_bind_params', (9931, 9932, 9933, 9934, 1, 58, 59, 9950, 9936, 9937, 9938, 9939, 9940, 1, 64, 65, 2268, 9599), 8), ('step', (9941, 10156, 10157, 10158, 10159, 10160, 10161, 10162, 1, 58, 59, 9950, 9951, 9952, 10163, 10164, 9958, 9959, 1, 64, 65, 1266, 10024), 8), ('zero_grad', (9975, 9976, 9977, 1, 58, 59, 9978, 9979, 9980, 9981, 1, 64, 65, 2268, 9599), 8), ('state_dict', (10165, 10166, 10167, 10168, 1, 64, 65, 9988, 10169, 10170, 10171, 10172, 10173, 10174), 8), ('param_groups', (10175, 10176, 10177, 10178, 1, 64, 65, 9995, 9996), 8), ('add_param_group', (9997, 9998, 9999, 10000, 10001, 1, 58, 59, 10002, 10003, 10004, 10005, 10006, 1, 64, 65, 2268, 9599), 8), ('set_group_option', (10007, 10008, 10009, 10010, 1, 58, 59, 10011, 10012, 4270, 10013, 10014, 10015, 1, 64, 65, 2268, 9599), 8), ('set_lr', (10041, 1, 58, 59, 10042, 10043, 1, 64, 65, 2268, 9599), 8), ('set_t', (10044, 1, 58, 59, 10045, 10046, 1, 64, 65, 2268, 9599), 8), ('set_state', (10179, 10180, 1, 58, 59, 6703, 10181, 10182, 10183, 1, 64, 65, 2268, 9599), 8), ('step_all_reduce', (10062, 10184, 10185, 1, 58, 59, 9968, 9969, 10067, 10068, 10069, 10186, 10187, 10071, 10188, 10189, 1, 64, 65, 1266, 10024), 8), ('join', (10190, 1, 58, 59, 9968, 9969, 10076, 10077, 10078, 10191, 10080, 10192, 10082, 10193, 10084, 10085, 10086, 10087, 1, 64, 65, 1266, 10024), 8), ('leave', (10088, 1, 64, 65, 10089, 10090), 8),), _doc)
+_set_docs(NAdam, (('_bind_params', (9938, 9939, 9940, 9941, 1, 58, 59, 9957, 9943, 9944, 9945, 9946, 9947, 1, 64, 65, 2268, 9606), 8), ('step', (9948, 10163, 10164, 10165, 10166, 10167, 10168, 10169, 1, 58, 59, 9957, 9958, 9959, 10170, 10171, 9965, 9966, 1, 64, 65, 1266, 10031), 8), ('zero_grad', (9982, 9983, 9984, 1, 58, 59, 9985, 9986, 9987, 9988, 1, 64, 65, 2268, 9606), 8), ('state_dict', (10172, 10173, 10174, 10175, 1, 64, 65, 9995, 10176, 10177, 10178, 10179, 10180, 10181), 8), ('param_groups', (10182, 10183, 10184, 10185, 1, 64, 65, 10002, 10003), 8), ('add_param_group', (10004, 10005, 10006, 10007, 10008, 1, 58, 59, 10009, 10010, 10011, 10012, 10013, 1, 64, 65, 2268, 9606), 8), ('set_group_option', (10014, 10015, 10016, 10017, 1, 58, 59, 10018, 10019, 4270, 10020, 10021, 10022, 1, 64, 65, 2268, 9606), 8), ('set_lr', (10048, 1, 58, 59, 10049, 10050, 1, 64, 65, 2268, 9606), 8), ('set_t', (10051, 1, 58, 59, 10052, 10053, 1, 64, 65, 2268, 9606), 8), ('set_state', (10186, 10187, 1, 58, 59, 6710, 10188, 10189, 10190, 1, 64, 65, 2268, 9606), 8), ('step_all_reduce', (10069, 10191, 10192, 1, 58, 59, 9975, 9976, 10074, 10075, 10076, 10193, 10194, 10078, 10195, 10196, 1, 64, 65, 1266, 10031), 8), ('join', (10197, 1, 58, 59, 9975, 9976, 10083, 10084, 10085, 10198, 10087, 10199, 10089, 10200, 10091, 10092, 10093, 10094, 1, 64, 65, 1266, 10031), 8), ('leave', (10095, 1, 64, 65, 10096, 10097), 8),), _doc)
 
 
 # ---- GradScaler
@@ -35392,7 +35399,7 @@ _S_M_GradScaler_state_dict = ()
 
 
 class GradScaler(_Estimator):
-    __doc__ = _doc((10287, 10288, 1, 2, 3, 28, 9892, 7442, 10289, 10290, 10291, 10292, 10293, 10294, 10295, 10296, 10297, 10298, 25, 1418, 1419, 1, 31, 3, 10299, 10300, 10301, 10302, 10303, 10304, 10305, 10306, 10307, 10308, 10309, 10310), 4)
+    __doc__ = _doc((10294, 10295, 1, 2, 3, 28, 9899, 7449, 10296, 10297, 10298, 10299, 10300, 10301, 10302, 10303, 10304, 10305, 25, 1418, 1419, 1, 31, 3, 10306, 10307, 10308, 10309, 10310, 10311, 10312, 10313, 10314, 10315, 10316, 10317), 4)
 
     _NAME = 'GradScaler'
     _PARAMS = ('device', 'init_scale', 'growth_factor', 'backoff_factor', 'growth_interval', 'enabled', 'numeric_mode')
@@ -35452,7 +35459,7 @@ class GradScaler(_Estimator):
     _growth_interval = _Attribute('_growth_interval', 0, 3, 'The current growth interval.')
     _growth_tracker = _Attribute('_growth_tracker', 0, 3, 'Consecutive steps without an inf or NaN gradient.')
     _enabled = _Attribute('_enabled', 0, -1, 'Whether the scaler is enabled.')
-_set_docs(GradScaler, (('scale', (10311, 10312, 1, 58, 59, 10313, 10314, 1, 64, 65, 10315, 10316, 10317), 8), ('unscale_', (10318, 10319, 10320, 10321, 1, 58, 59, 9978, 9979, 10322, 10323, 1, 64, 65, 2268, 9599), 8), ('step', (10324, 10325, 10326, 10327, 1, 58, 59, 9978, 10328, 10329, 9955, 10330, 10331, 10322, 10323, 1, 64, 65, 9960, 9961), 8), ('update', (10332, 10333, 10334, 1, 58, 59, 10335, 10336, 1, 64, 65, 2268, 9599), 8), ('get_scale', (10337, 1, 64, 65, 10338, 10339), 8), ('get_growth_factor', (10340, 1, 64, 65, 10338, 10339), 8), ('get_backoff_factor', (10341, 1, 64, 65, 10338, 10339), 8), ('get_growth_interval', (10342, 1, 64, 65, 10343, 10344), 8), ('is_enabled', (10345, 1, 64, 65, 6710, 10346), 8), ('set_growth_factor', (10347, 1, 58, 59, 10348, 10349, 1, 64, 65, 2268, 9599), 8), ('set_backoff_factor', (10350, 1, 58, 59, 10348, 10351, 1, 64, 65, 2268, 9599), 8), ('set_growth_interval', (10352, 1, 58, 59, 10353, 10354, 1, 64, 65, 2268, 9599), 8), ('state_dict', (10355, 10356, 1, 64, 65, 9988, 10357, 10358), 8),), _doc)
+_set_docs(GradScaler, (('scale', (10318, 10319, 1, 58, 59, 10320, 10321, 1, 64, 65, 10322, 10323, 10324), 8), ('unscale_', (10325, 10326, 10327, 10328, 1, 58, 59, 9985, 9986, 10329, 10330, 1, 64, 65, 2268, 9606), 8), ('step', (10331, 10332, 10333, 10334, 1, 58, 59, 9985, 10335, 10336, 9962, 10337, 10338, 10329, 10330, 1, 64, 65, 9967, 9968), 8), ('update', (10339, 10340, 10341, 1, 58, 59, 10342, 10343, 1, 64, 65, 2268, 9606), 8), ('get_scale', (10344, 1, 64, 65, 10345, 10346), 8), ('get_growth_factor', (10347, 1, 64, 65, 10345, 10346), 8), ('get_backoff_factor', (10348, 1, 64, 65, 10345, 10346), 8), ('get_growth_interval', (10349, 1, 64, 65, 10350, 10351), 8), ('is_enabled', (10352, 1, 64, 65, 6717, 10353), 8), ('set_growth_factor', (10354, 1, 58, 59, 10355, 10356, 1, 64, 65, 2268, 9606), 8), ('set_backoff_factor', (10357, 1, 58, 59, 10355, 10358, 1, 64, 65, 2268, 9606), 8), ('set_growth_interval', (10359, 1, 58, 59, 10360, 10361, 1, 64, 65, 2268, 9606), 8), ('state_dict', (10362, 10363, 1, 64, 65, 9995, 10364, 10365), 8),), _doc)
 
 
 # ---- ParamGroup
@@ -35460,7 +35467,7 @@ _set_docs(GradScaler, (('scale', (10311, 10312, 1, 58, 59, 10313, 10314, 1, 64, 
 
 
 class ParamGroup(_Estimator):
-    __doc__ = _doc((10359, 10360, 10361, 1, 2, 3, 10362, 10363, 10364, 10365, 10366, 10367, 10368, 10369, 10370, 10371, 10372, 10373, 10374, 10375, 10376, 10377, 10378, 10379, 10380, 10381, 10382, 10383, 3648, 10384, 10385, 10386, 10387, 10388, 10389, 10390, 10391, 10392, 10393, 10394, 10395, 10396, 10397, 10398, 10399, 10400, 10401, 10402), 4)
+    __doc__ = _doc((10366, 10367, 10368, 1, 2, 3, 10369, 10370, 10371, 10372, 10373, 10374, 10375, 10376, 10377, 10378, 10379, 10380, 10381, 10382, 10383, 10384, 10385, 10386, 10387, 10388, 10389, 10390, 3648, 10391, 10392, 10393, 10394, 10395, 10396, 10397, 10398, 10399, 10400, 10401, 10402, 10403, 10404, 10405, 10406, 10407, 10408, 10409), 4)
 
     _NAME = 'ParamGroup'
     _PARAMS = ('params', 'layers', 'lr', 'weight_decay', 'momentum', 'dampening', 'nesterov', 'betas', 'beta1', 'beta2', 'eps', 'alpha', 'centered', 'lr_decay', 'initial_accumulator_value', 'maximize', 'momentum_decay', 'decoupled_weight_decay', 'beta2_decay', 'd', 'rho')
@@ -35503,7 +35510,7 @@ _K_M_StepLR_lrs = ((b'n', ''),)
 
 
 class StepLR(_Estimator):
-    __doc__ = _doc((10403, 10404, 10405, 10406, 1, 2, 3, 10407, 10408, 10409, 10410, 10411, 10412, 10413, 10414, 10415, 1, 31, 3, 10416, 10417, 10418, 10419, 10420, 10421), 4)
+    __doc__ = _doc((10410, 10411, 10412, 10413, 1, 2, 3, 10414, 10415, 10416, 10417, 10418, 10419, 10420, 10421, 10422, 1, 31, 3, 10423, 10424, 10425, 10426, 10427, 10428), 4)
 
     _NAME = 'StepLR'
     _PARAMS = ('optimizer', 'step_size', 'gamma', 'last_epoch')
@@ -35542,7 +35549,7 @@ class StepLR(_Estimator):
     last_epoch = _LiveAttribute('last_epoch', _Attribute('last_epoch', 0, -1, 'The epochs stepped (0 after construction).'))
     base_lrs = _Attribute('base_lrs', 1, -1, "Each parameter group's initial learning rate.")
     optimizer = _LiveAttribute('optimizer', _Attribute('optimizer', 0, -1, 'The optimizer this schedule steps.'))
-_set_docs(StepLR, (('step', (10422, 10423, 1, 58, 59, 10424, 10425, 10426), 8), ('get_last_lr', (10427, 1, 58, 59, 1, 64, 65, 10428, 10429), 8), ('state_dict', (10430, 10431, 1, 64, 65, 9988, 10432), 8), ('lr_at', (10433, 10434, 1, 58, 59, 10435, 10436, 1, 64, 65, 6447, 10437), 8), ('lr_values', (10438, 10439, 1, 58, 59, 10440, 10441, 1, 64, 65, 3912, 10442), 8), ('bits_at', (10443, 1, 58, 59, 10435, 10436, 1, 64, 65, 6300, 10444), 8), ('lrs', (10445, 10446, 1, 58, 59, 10440, 10441, 1, 64, 65, 10428, 10447), 8),), _doc)
+_set_docs(StepLR, (('step', (10429, 10430, 1, 58, 59, 10431, 10432, 10433), 8), ('get_last_lr', (10434, 1, 58, 59, 1, 64, 65, 10435, 10436), 8), ('state_dict', (10437, 10438, 1, 64, 65, 9995, 10439), 8), ('lr_at', (10440, 10441, 1, 58, 59, 10442, 10443, 1, 64, 65, 6454, 10444), 8), ('lr_values', (10445, 10446, 1, 58, 59, 10447, 10448, 1, 64, 65, 3912, 10449), 8), ('bits_at', (10450, 1, 58, 59, 10442, 10443, 1, 64, 65, 6307, 10451), 8), ('lrs', (10452, 10453, 1, 58, 59, 10447, 10448, 1, 64, 65, 10435, 10454), 8),), _doc)
 
 
 # ---- ExponentialLR
@@ -35571,7 +35578,7 @@ _K_M_ExponentialLR_lrs = ((b'n', ''),)
 
 
 class ExponentialLR(_Estimator):
-    __doc__ = _doc((10448, 10449, 10450, 1, 2, 3, 10407, 10408, 10409, 10451, 10452, 10414, 10415, 1, 31, 3, 10416, 10417, 10418, 10419, 10420, 10421), 4)
+    __doc__ = _doc((10455, 10456, 10457, 1, 2, 3, 10414, 10415, 10416, 10458, 10459, 10421, 10422, 1, 31, 3, 10423, 10424, 10425, 10426, 10427, 10428), 4)
 
     _NAME = 'ExponentialLR'
     _PARAMS = ('optimizer', 'gamma', 'last_epoch')
@@ -35610,7 +35617,7 @@ class ExponentialLR(_Estimator):
     last_epoch = _LiveAttribute('last_epoch', _Attribute('last_epoch', 0, -1, 'The epochs stepped (0 after construction).'))
     base_lrs = _Attribute('base_lrs', 1, -1, "Each parameter group's initial learning rate.")
     optimizer = _LiveAttribute('optimizer', _Attribute('optimizer', 0, -1, 'The optimizer this schedule steps.'))
-_set_docs(ExponentialLR, (('step', (10422, 10423, 1, 58, 59, 10424, 10425, 10426), 8), ('get_last_lr', (10427, 1, 58, 59, 1, 64, 65, 10428, 10429), 8), ('state_dict', (10430, 10431, 1, 64, 65, 9988, 10432), 8), ('lr_at', (10433, 10434, 1, 58, 59, 10435, 10436, 1, 64, 65, 6447, 10437), 8), ('lr_values', (10438, 10439, 1, 58, 59, 10440, 10441, 1, 64, 65, 3912, 10442), 8), ('bits_at', (10443, 1, 58, 59, 10435, 10436, 1, 64, 65, 6300, 10444), 8), ('lrs', (10445, 10446, 1, 58, 59, 10440, 10441, 1, 64, 65, 10428, 10447), 8),), _doc)
+_set_docs(ExponentialLR, (('step', (10429, 10430, 1, 58, 59, 10431, 10432, 10433), 8), ('get_last_lr', (10434, 1, 58, 59, 1, 64, 65, 10435, 10436), 8), ('state_dict', (10437, 10438, 1, 64, 65, 9995, 10439), 8), ('lr_at', (10440, 10441, 1, 58, 59, 10442, 10443, 1, 64, 65, 6454, 10444), 8), ('lr_values', (10445, 10446, 1, 58, 59, 10447, 10448, 1, 64, 65, 3912, 10449), 8), ('bits_at', (10450, 1, 58, 59, 10442, 10443, 1, 64, 65, 6307, 10451), 8), ('lrs', (10452, 10453, 1, 58, 59, 10447, 10448, 1, 64, 65, 10435, 10454), 8),), _doc)
 
 
 # ---- OneCycleLR
@@ -35639,7 +35646,7 @@ _K_M_OneCycleLR_lrs = ((b'n', ''),)
 
 
 class OneCycleLR(_Estimator):
-    __doc__ = _doc((10453, 10454, 10455, 10456, 10457, 1, 2, 3, 10407, 10458, 10459, 10460, 10461, 10462, 10463, 10464, 10465, 10466, 10467, 10468, 10469, 10470, 10471, 10472, 10473, 10474, 10475, 10476, 10477, 10478, 10479, 10480, 10481, 10482, 10483, 10484, 10485, 10414, 10415, 1, 31, 3, 10416, 10486, 10418, 10487, 10420, 10421, 10488, 10489, 10490, 10491, 10492, 10493), 4)
+    __doc__ = _doc((10460, 10461, 10462, 10463, 10464, 1, 2, 3, 10414, 10465, 10466, 10467, 10468, 10469, 10470, 10471, 10472, 10473, 10474, 10475, 10476, 10477, 10478, 10479, 10480, 10481, 10482, 10483, 10484, 10485, 10486, 10487, 10488, 10489, 10490, 10491, 10492, 10421, 10422, 1, 31, 3, 10423, 10493, 10425, 10494, 10427, 10428, 10495, 10496, 10497, 10498, 10499, 10500), 4)
 
     _NAME = 'OneCycleLR'
     _PARAMS = ('optimizer', 'max_lr', 'total_steps', 'epochs', 'steps_per_epoch', 'pct_start', 'anneal_strategy', 'cycle_momentum', 'base_momentum', 'max_momentum', 'div_factor', 'final_div_factor', 'three_phase', 'last_epoch')
@@ -35681,7 +35688,7 @@ class OneCycleLR(_Estimator):
     total_steps = _LiveAttribute('total_steps', _Attribute('total_steps', 0, 3, 'Steps of the cycle.'))
     anneal_strategy = _LiveAttribute('anneal_strategy', _Attribute('anneal_strategy', 0, -1, "'cos' or 'linear'."))
     three_phase = _LiveAttribute('three_phase', _Attribute('three_phase', 0, -1, 'As given.'))
-_set_docs(OneCycleLR, (('step', (10494, 10495, 1, 58, 59, 10424, 10496), 8), ('get_last_lr', (10427, 1, 58, 59, 1, 64, 65, 10428, 10429), 8), ('state_dict', (10430, 10497, 10498, 1, 64, 65, 9988, 10432), 8), ('lr_at', (10499, 10500, 1, 58, 59, 10435, 10436, 1, 64, 65, 6447, 10437), 8), ('lr_values', (10501, 1, 58, 59, 10440, 10441, 1, 64, 65, 3912, 10442), 8), ('bits_at', (10443, 1, 58, 59, 10435, 10436, 1, 64, 65, 6300, 10444), 8), ('lrs', (10502, 1, 58, 59, 10440, 10441, 1, 64, 65, 10428, 10447), 8),), _doc)
+_set_docs(OneCycleLR, (('step', (10501, 10502, 1, 58, 59, 10431, 10503), 8), ('get_last_lr', (10434, 1, 58, 59, 1, 64, 65, 10435, 10436), 8), ('state_dict', (10437, 10504, 10505, 1, 64, 65, 9995, 10439), 8), ('lr_at', (10506, 10507, 1, 58, 59, 10442, 10443, 1, 64, 65, 6454, 10444), 8), ('lr_values', (10508, 1, 58, 59, 10447, 10448, 1, 64, 65, 3912, 10449), 8), ('bits_at', (10450, 1, 58, 59, 10442, 10443, 1, 64, 65, 6307, 10451), 8), ('lrs', (10509, 1, 58, 59, 10447, 10448, 1, 64, 65, 10435, 10454), 8),), _doc)
 
 
 # ---- ConstantWithWarmupLR
@@ -35710,7 +35717,7 @@ _K_M_ConstantWithWarmupLR_lrs = ((b'n', ''),)
 
 
 class ConstantWithWarmupLR(_Estimator):
-    __doc__ = _doc((10503, 10504, 10505, 1, 2, 3, 10407, 10408, 10409, 10506, 10507, 10414, 10415, 1, 31, 3, 10416, 10486, 10418, 10419, 10420, 10421), 4)
+    __doc__ = _doc((10510, 10511, 10512, 1, 2, 3, 10414, 10415, 10416, 10513, 10514, 10421, 10422, 1, 31, 3, 10423, 10493, 10425, 10426, 10427, 10428), 4)
 
     _NAME = 'ConstantWithWarmupLR'
     _PARAMS = ('optimizer', 'warmup_steps', 'last_epoch')
@@ -35749,7 +35756,7 @@ class ConstantWithWarmupLR(_Estimator):
     last_epoch = _LiveAttribute('last_epoch', _Attribute('last_epoch', 0, -1, 'The steps taken (0 after construction).'))
     base_lrs = _Attribute('base_lrs', 1, -1, "Each parameter group's initial learning rate.")
     optimizer = _LiveAttribute('optimizer', _Attribute('optimizer', 0, -1, 'The optimizer this schedule steps.'))
-_set_docs(ConstantWithWarmupLR, (('step', (10494, 10508, 1, 58, 59, 10424, 10509), 8), ('get_last_lr', (10427, 1, 58, 59, 1, 64, 65, 10428, 10429), 8), ('state_dict', (10510, 10511, 1, 64, 65, 9988, 10432), 8), ('lr_at', (10433, 10434, 1, 58, 59, 10435, 10436, 1, 64, 65, 6447, 10437), 8), ('lr_values', (10438, 10439, 1, 58, 59, 10440, 10441, 1, 64, 65, 3912, 10442), 8), ('bits_at', (10443, 1, 58, 59, 10435, 10436, 1, 64, 65, 6300, 10444), 8), ('lrs', (10445, 10446, 1, 58, 59, 10440, 10441, 1, 64, 65, 10428, 10447), 8),), _doc)
+_set_docs(ConstantWithWarmupLR, (('step', (10501, 10515, 1, 58, 59, 10431, 10516), 8), ('get_last_lr', (10434, 1, 58, 59, 1, 64, 65, 10435, 10436), 8), ('state_dict', (10517, 10518, 1, 64, 65, 9995, 10439), 8), ('lr_at', (10440, 10441, 1, 58, 59, 10442, 10443, 1, 64, 65, 6454, 10444), 8), ('lr_values', (10445, 10446, 1, 58, 59, 10447, 10448, 1, 64, 65, 3912, 10449), 8), ('bits_at', (10450, 1, 58, 59, 10442, 10443, 1, 64, 65, 6307, 10451), 8), ('lrs', (10452, 10453, 1, 58, 59, 10447, 10448, 1, 64, 65, 10435, 10454), 8),), _doc)
 
 
 # ---- WarmupLinearLR
@@ -35778,7 +35785,7 @@ _K_M_WarmupLinearLR_lrs = ((b'n', ''),)
 
 
 class WarmupLinearLR(_Estimator):
-    __doc__ = _doc((10512, 10513, 10514, 1, 2, 3, 10407, 10408, 10409, 10506, 10507, 10462, 10515, 10516, 10517, 10414, 10415, 1, 31, 3, 10416, 10486, 10418, 10518, 10420, 10421), 4)
+    __doc__ = _doc((10519, 10520, 10521, 1, 2, 3, 10414, 10415, 10416, 10513, 10514, 10469, 10522, 10523, 10524, 10421, 10422, 1, 31, 3, 10423, 10493, 10425, 10525, 10427, 10428), 4)
 
     _NAME = 'WarmupLinearLR'
     _PARAMS = ('optimizer', 'warmup_steps', 'total_steps', 'min_lr', 'last_epoch')
@@ -35817,7 +35824,7 @@ class WarmupLinearLR(_Estimator):
     last_epoch = _LiveAttribute('last_epoch', _Attribute('last_epoch', 0, -1, 'The steps taken (0 after construction).'))
     base_lrs = _Attribute('base_lrs', 1, -1, "Each parameter group's initial (peak) learning rate.")
     optimizer = _LiveAttribute('optimizer', _Attribute('optimizer', 0, -1, 'The optimizer this schedule steps.'))
-_set_docs(WarmupLinearLR, (('step', (10494, 10508, 1, 58, 59, 10424, 10509), 8), ('get_last_lr', (10427, 1, 58, 59, 1, 64, 65, 10428, 10429), 8), ('state_dict', (10510, 10511, 1, 64, 65, 9988, 10432), 8), ('lr_at', (10433, 10434, 1, 58, 59, 10435, 10436, 1, 64, 65, 6447, 10437), 8), ('lr_values', (10438, 10439, 1, 58, 59, 10440, 10441, 1, 64, 65, 3912, 10442), 8), ('bits_at', (10443, 1, 58, 59, 10435, 10436, 1, 64, 65, 6300, 10444), 8), ('lrs', (10445, 10446, 1, 58, 59, 10440, 10441, 1, 64, 65, 10428, 10447), 8),), _doc)
+_set_docs(WarmupLinearLR, (('step', (10501, 10515, 1, 58, 59, 10431, 10516), 8), ('get_last_lr', (10434, 1, 58, 59, 1, 64, 65, 10435, 10436), 8), ('state_dict', (10517, 10518, 1, 64, 65, 9995, 10439), 8), ('lr_at', (10440, 10441, 1, 58, 59, 10442, 10443, 1, 64, 65, 6454, 10444), 8), ('lr_values', (10445, 10446, 1, 58, 59, 10447, 10448, 1, 64, 65, 3912, 10449), 8), ('bits_at', (10450, 1, 58, 59, 10442, 10443, 1, 64, 65, 6307, 10451), 8), ('lrs', (10452, 10453, 1, 58, 59, 10447, 10448, 1, 64, 65, 10435, 10454), 8),), _doc)
 
 
 # ---- WarmupCosineLR
@@ -35846,7 +35853,7 @@ _K_M_WarmupCosineLR_lrs = ((b'n', ''),)
 
 
 class WarmupCosineLR(_Estimator):
-    __doc__ = _doc((10519, 10513, 10520, 1, 2, 3, 10407, 10408, 10409, 10506, 10507, 10462, 10515, 10516, 10517, 10414, 10415, 1, 31, 3, 10416, 10486, 10418, 10518, 10420, 10421), 4)
+    __doc__ = _doc((10526, 10520, 10527, 1, 2, 3, 10414, 10415, 10416, 10513, 10514, 10469, 10522, 10523, 10524, 10421, 10422, 1, 31, 3, 10423, 10493, 10425, 10525, 10427, 10428), 4)
 
     _NAME = 'WarmupCosineLR'
     _PARAMS = ('optimizer', 'warmup_steps', 'total_steps', 'min_lr', 'last_epoch')
@@ -35885,7 +35892,7 @@ class WarmupCosineLR(_Estimator):
     last_epoch = _LiveAttribute('last_epoch', _Attribute('last_epoch', 0, -1, 'The steps taken (0 after construction).'))
     base_lrs = _Attribute('base_lrs', 1, -1, "Each parameter group's initial (peak) learning rate.")
     optimizer = _LiveAttribute('optimizer', _Attribute('optimizer', 0, -1, 'The optimizer this schedule steps.'))
-_set_docs(WarmupCosineLR, (('step', (10494, 10508, 1, 58, 59, 10424, 10509), 8), ('get_last_lr', (10427, 1, 58, 59, 1, 64, 65, 10428, 10429), 8), ('state_dict', (10510, 10511, 1, 64, 65, 9988, 10432), 8), ('lr_at', (10433, 10434, 1, 58, 59, 10435, 10436, 1, 64, 65, 6447, 10437), 8), ('lr_values', (10438, 10439, 1, 58, 59, 10440, 10441, 1, 64, 65, 3912, 10442), 8), ('bits_at', (10443, 1, 58, 59, 10435, 10436, 1, 64, 65, 6300, 10444), 8), ('lrs', (10445, 10446, 1, 58, 59, 10440, 10441, 1, 64, 65, 10428, 10447), 8),), _doc)
+_set_docs(WarmupCosineLR, (('step', (10501, 10515, 1, 58, 59, 10431, 10516), 8), ('get_last_lr', (10434, 1, 58, 59, 1, 64, 65, 10435, 10436), 8), ('state_dict', (10517, 10518, 1, 64, 65, 9995, 10439), 8), ('lr_at', (10440, 10441, 1, 58, 59, 10442, 10443, 1, 64, 65, 6454, 10444), 8), ('lr_values', (10445, 10446, 1, 58, 59, 10447, 10448, 1, 64, 65, 3912, 10449), 8), ('bits_at', (10450, 1, 58, 59, 10442, 10443, 1, 64, 65, 6307, 10451), 8), ('lrs', (10452, 10453, 1, 58, 59, 10447, 10448, 1, 64, 65, 10435, 10454), 8),), _doc)
 
 
 # ---- SCVI
@@ -35933,7 +35940,7 @@ _C_SCVI_loadS = ((b'dir_path', '', 'path'), (b'adata', '', None), (b'prefix', ''
 
 
 class SCVI(_Estimator):
-    __doc__ = _doc((10521, 1, 2, 3, 10522, 10523, 10524, 10525, 10526, 10527, 10528, 10529, 10530, 10531, 10532, 10533, 10534, 10535, 10536, 10537, 10538, 10539, 10540, 10541, 10542, 10543, 10544, 10545, 10546, 10547, 10548, 10549, 10550, 10551, 10552, 10553, 10554, 10555, 10556, 10557, 8056, 10558, 10559, 10560, 10561, 10562, 10563, 10564, 6244, 10565, 10566, 10567, 10568, 10569, 10570, 10571, 10572, 10573, 10574, 10575, 10576, 10577, 985, 10578, 18, 10579, 10580, 728, 729, 730, 731, 732, 28, 10581, 1045, 1, 31, 3, 10582, 10583, 10584, 10585, 10586, 10587, 10588, 10589, 10590, 10591, 32, 10592, 10593, 10594, 10595, 10596), 4)
+    __doc__ = _doc((10528, 1, 2, 3, 10529, 10530, 10531, 10532, 10533, 10534, 10535, 10536, 10537, 10538, 10539, 10540, 10541, 10542, 10543, 10544, 10545, 10546, 10547, 10548, 10549, 10550, 10551, 10552, 10553, 10554, 10555, 10556, 10557, 10558, 10559, 10560, 10561, 10562, 10563, 10564, 8063, 10565, 10566, 10567, 10568, 10569, 10570, 10571, 6251, 10572, 10573, 10574, 10575, 10576, 10577, 10578, 10579, 10580, 10581, 10582, 10583, 10584, 985, 10585, 18, 10586, 10587, 728, 729, 730, 731, 732, 28, 10588, 1045, 1, 31, 3, 10589, 10590, 10591, 10592, 10593, 10594, 10595, 10596, 10597, 10598, 32, 10599, 10600, 10601, 10602, 10603), 4)
 
     _NAME = 'SCVI'
     _PARAMS = ('n_hidden', 'n_latent', 'n_layers', 'dropout_rate', 'dispersion', 'gene_likelihood', 'latent_distribution', 'use_observed_lib_size', 'encode_covariates', 'deeply_inject_covariates', 'use_batch_norm', 'use_layer_norm', 'max_epochs', 'batch_size', 'train_size', 'validation_size', 'shuffle_set_split', 'early_stopping', 'early_stopping_patience', 'early_stopping_min_delta', 'check_val_every_n_epoch', 'lr', 'weight_decay', 'eps', 'n_epochs_kl_warmup', 'n_steps_kl_warmup', 'max_kl_weight', 'min_kl_weight', 'warm_start', 'random_state', 'device')
@@ -35998,7 +36005,7 @@ class SCVI(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, 3, 'Genes seen in fit.')
     loss_curve_ = _Attribute('loss_curve_', 1, -1, "Each epoch's mean training loss.")
     validation_curve_ = _Attribute('validation_curve_', 1, -1, "Each epoch's validation ELBO, or None without validation.")
-_set_docs(SCVI, (('fit', (10597, 10598, 10599, 10600, 1, 58, 59, 60, 61, 7079, 10601, 1, 64, 65, 66, 67), 8), ('fit_transform', (10602, 10603, 1, 58, 59, 60, 61, 7079, 10601, 1, 64, 65, 1159), 8), ('get_latent_representation', (10604, 10605, 10606, 2061, 1, 58, 59, 10607, 10608, 10609, 10610, 10611, 10612, 10613, 10614, 10615, 10616, 10617, 10618, 10619, 10620, 10621, 10622, 10623, 1, 64, 65, 10624, 10625, 3628, 10626, 10627, 10628), 8), ('get_normalized_expression', (10629, 10630, 10631, 10632, 1, 58, 59, 10607, 10608, 10609, 10610, 10611, 10633, 10634, 10635, 10636, 10637, 10612, 10638, 10639, 10640, 10641, 10642, 10643, 10644, 10645, 10638, 10646, 10638, 10618, 10619, 10647, 10648, 10649, 10650, 10651, 10652, 10622, 10638, 1, 64, 65, 10653, 10654), 8), ('posterior_predictive_sample', (10655, 10656, 1, 58, 59, 10607, 10608, 10609, 10610, 10611, 10633, 10634, 10635, 10636, 10637, 10612, 10638, 10643, 10657, 10618, 10619, 10622, 10638, 1, 64, 65, 1437, 10658), 8), ('get_elbo', (10659, 10660, 1, 58, 59, 10607, 10608, 10609, 10610, 10611, 10633, 10634, 10612, 10638, 10618, 10619, 10647, 10661, 10622, 10638, 1, 64, 65, 10662, 10663, 10664, 10665), 8), ('get_reconstruction_error', (10666, 10667, 1969, 1, 58, 59, 10607, 10608, 10609, 10610, 10611, 10633, 10634, 10612, 10638, 10618, 10619, 10647, 10661, 10622, 10638, 1, 64, 65, 10668, 10669), 8), ('get_marginal_ll', (10670, 10671, 10672, 1, 58, 59, 10607, 10608, 10609, 10610, 10611, 10633, 10634, 10612, 10638, 10673, 10674, 10618, 10619, 10647, 10661, 10675, 10676, 10622, 10638, 1, 64, 65, 10677, 10678, 10679, 10680), 8), ('get_state', (10681, 10682, 10683, 1, 64, 65, 10684, 10685, 10686, 10687, 10688, 10689, 10690, 10691, 10692, 10693, 10694, 10695, 10696, 10697), 8), ('set_state', (10698, 10699, 1, 58, 59, 10700, 10701, 10702, 10703, 10704, 10705, 10706, 10707, 10708, 10709, 10710, 10711, 10712, 10713, 10714, 10715, 10716, 10717, 1, 64, 65, 1266, 10718), 8), ('save', (10719, 10720, 1, 58, 59, 10721, 10722, 10723, 10724, 10725, 10726, 10727, 10728, 1, 64, 65, 6426, 10729), 8),), _doc)
+_set_docs(SCVI, (('fit', (10604, 10605, 10606, 10607, 1, 58, 59, 60, 61, 7086, 10608, 1, 64, 65, 66, 67), 8), ('fit_transform', (10609, 10610, 1, 58, 59, 60, 61, 7086, 10608, 1, 64, 65, 1159), 8), ('get_latent_representation', (10611, 10612, 10613, 2061, 1, 58, 59, 10614, 10615, 10616, 10617, 10618, 10619, 10620, 10621, 10622, 10623, 10624, 10625, 10626, 10627, 10628, 10629, 10630, 1, 64, 65, 10631, 10632, 3628, 10633, 10634, 10635), 8), ('get_normalized_expression', (10636, 10637, 10638, 10639, 1, 58, 59, 10614, 10615, 10616, 10617, 10618, 10640, 10641, 10642, 10643, 10644, 10619, 10645, 10646, 10647, 10648, 10649, 10650, 10651, 10652, 10645, 10653, 10645, 10625, 10626, 10654, 10655, 10656, 10657, 10658, 10659, 10629, 10645, 1, 64, 65, 10660, 10661), 8), ('posterior_predictive_sample', (10662, 10663, 1, 58, 59, 10614, 10615, 10616, 10617, 10618, 10640, 10641, 10642, 10643, 10644, 10619, 10645, 10650, 10664, 10625, 10626, 10629, 10645, 1, 64, 65, 1437, 10665), 8), ('get_elbo', (10666, 10667, 1, 58, 59, 10614, 10615, 10616, 10617, 10618, 10640, 10641, 10619, 10645, 10625, 10626, 10654, 10668, 10629, 10645, 1, 64, 65, 10669, 10670, 10671, 10672), 8), ('get_reconstruction_error', (10673, 10674, 1969, 1, 58, 59, 10614, 10615, 10616, 10617, 10618, 10640, 10641, 10619, 10645, 10625, 10626, 10654, 10668, 10629, 10645, 1, 64, 65, 10675, 10676), 8), ('get_marginal_ll', (10677, 10678, 10679, 1, 58, 59, 10614, 10615, 10616, 10617, 10618, 10640, 10641, 10619, 10645, 10680, 10681, 10625, 10626, 10654, 10668, 10682, 10683, 10629, 10645, 1, 64, 65, 10684, 10685, 10686, 10687), 8), ('get_state', (10688, 10689, 10690, 1, 64, 65, 10691, 10692, 10693, 10694, 10695, 10696, 10697, 10698, 10699, 10700, 10701, 10702, 10703, 10704), 8), ('set_state', (10705, 10706, 1, 58, 59, 10707, 10708, 10709, 10710, 10711, 10712, 10713, 10714, 10715, 10716, 10717, 10718, 10719, 10720, 10721, 10722, 10723, 10724, 1, 64, 65, 1266, 10725), 8), ('save', (10726, 10727, 1, 58, 59, 10728, 10729, 10730, 10731, 10732, 10733, 10734, 10735, 1, 64, 65, 6433, 10736), 8),), _doc)
 
 
 # ---- Sequential
@@ -36380,7 +36387,7 @@ _C_LanguageModelS = ((b'config', '', 'hook'), (b'parameters', 'array|dict|None',
 
 
 class Sequential(_Estimator):
-    __doc__ = _doc((10730, 10731, 10732, 10733, 10734, 1, 2, 3, 10735, 10736, 10737, 10738, 10739, 25, 8073, 8074, 10740, 10741, 28, 1107, 1108, 1, 31, 3, 402, 10742, 10743, 10744, 10745, 10746, 10747, 10748, 10749, 10750, 10751, 10752, 1109, 10753, 1115, 10754, 534, 10755, 32, 8134, 2925, 10756, 10757, 10758, 10759, 10760, 10761, 10762, 10763, 10764, 10765, 10766, 10767, 10768, 10769, 10770, 10771), 4)
+    __doc__ = _doc((10737, 10738, 10739, 10740, 10741, 1, 2, 3, 10742, 10743, 10744, 10745, 10746, 25, 8080, 8081, 10747, 10748, 28, 1107, 1108, 1, 31, 3, 402, 10749, 10750, 10751, 10752, 10753, 10754, 10755, 10756, 10757, 10758, 10759, 1109, 10760, 1115, 10761, 534, 10762, 32, 8141, 2925, 10763, 10764, 10765, 10766, 10767, 10768, 10769, 10770, 10771, 10772, 10773, 10774, 10775, 10776, 10777, 10778), 4)
 
     _NAME = 'Sequential'
     _PARAMS = ('layers', 'numeric_mode', 'input_shape', 'device')
@@ -36937,7 +36944,7 @@ class Sequential(_Estimator):
     grad_scaler_state_ = _Attribute('grad_scaler_state_', 1, -1, "With grad_scaler: GradScaler.state_dict()'s values after the last fit or step: scale, growth_factor, backoff_factor, growth_interval and the growth tracker.")
     layers_ = _Attribute('layers_', 2, -1, 'The layers in order, ten float64 words each: the kind code, two integer arguments, the float argument and six argument words.')
     fit_form_ = _Attribute('fit_form_', 1, -1, 'The fitted form: the loss code the model was fitted with, 1 when X is ranked (else 0), the per-sample rank, then the per-sample dimensions.')
-_set_docs(Sequential, (('linear', (10772, 10773, 10774, 1, 58, 59, 10775, 10776, 10777, 10778, 1, 64, 65, 66, 67), 8), ('relu', (10779, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('sigmoid', (10780, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('tanh', (10781, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('softmax', (10782, 10783, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('log_softmax', (10784, 10785, 1, 58, 59, 10786, 10787, 1, 64, 65, 66, 67), 8), ('layer_norm', (10788, 10789, 1, 58, 59, 10790, 10791, 1, 64, 65, 66, 67), 8), ('dropout', (10792, 10793, 1, 58, 59, 10794, 10795, 1, 64, 65, 66, 67), 8), ('residual', (10796, 10797, 1, 58, 59, 10798, 10799, 1, 64, 65, 66, 67), 8), ('reshape', (10800, 10801, 1, 58, 59, 10802, 10803, 1, 64, 65, 66, 67), 8), ('permute', (10804, 7983, 1, 58, 59, 10805, 10806, 1, 64, 65, 66, 67), 8), ('flatten', (10807, 7983, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('conv2d', (10808, 10809, 10810, 10811, 1, 58, 59, 10812, 10813, 10814, 10815, 10816, 10817, 10818, 10819, 10820, 10821, 10822, 10823, 10824, 10777, 10825, 10826, 10827, 10828, 1, 64, 65, 66, 67), 8), ('max_pool2d', (10829, 10830, 1, 58, 59, 10814, 10815, 10831, 10832, 1, 64, 65, 66, 67), 8), ('avg_pool2d', (10833, 10830, 1, 58, 59, 10814, 10815, 10831, 10832, 1, 64, 65, 66, 67), 8), ('conv1d', (10834, 10835, 10836, 10837, 1, 58, 59, 10812, 10813, 10814, 10838, 10816, 10817, 10818, 10839, 10840, 10821, 10822, 10823, 10824, 10777, 10825, 10826, 10827, 10828, 1, 64, 65, 66, 67), 8), ('max_pool1d', (10841, 10842, 1, 58, 59, 10814, 10838, 10831, 10832, 10818, 10843, 1, 64, 65, 66, 67), 8), ('avg_pool1d', (10844, 10845, 1, 58, 59, 10814, 10838, 10831, 10832, 10818, 10846, 1, 64, 65, 66, 67), 8), ('adaptive_avg_pool1d', (10847, 10848, 1, 58, 59, 10849, 10850, 1, 64, 65, 66, 67), 8), ('conv3d', (10851, 10852, 10853, 1, 58, 59, 10812, 10813, 10814, 10854, 10816, 10855, 10818, 10856, 10821, 10822, 10823, 10824, 10777, 10825, 1, 64, 65, 66, 67), 8), ('max_pool3d', (10857, 10858, 1, 58, 59, 10814, 10859, 10831, 10860, 10818, 10861, 10821, 10862, 10863, 10864, 10865, 10866, 1, 64, 65, 66, 67), 8), ('avg_pool3d', (10867, 10868, 1, 58, 59, 10814, 10859, 10831, 10860, 10818, 10869, 10865, 10866, 10870, 10871, 10872, 10873, 1, 64, 65, 66, 67), 8), ('adaptive_avg_pool3d', (10874, 1, 58, 59, 10875, 10876, 1, 64, 65, 66, 67), 8), ('conv_transpose3d', (10877, 10878, 10879, 1, 58, 59, 10812, 10813, 10814, 10859, 10816, 10880, 10818, 10881, 10882, 10883, 10823, 10824, 10777, 10825, 10821, 10884, 1, 64, 65, 66, 67), 8), ('batch_norm3d', (10885, 10886, 10887, 1, 58, 59, 10888, 10889, 10790, 10791, 10890, 10891, 10892, 10893, 10894, 10895, 1, 64, 65, 66, 67), 8), ('instance_norm3d', (10896, 10897, 1, 58, 59, 10888, 10889, 10790, 10791, 10890, 10891, 10898, 10899, 10900, 10901, 1, 64, 65, 66, 67), 8), ('branch', (10902, 10903, 1, 58, 59, 10798, 10904, 1, 64, 65, 66, 67), 8), ('concat', (10905, 10906, 1, 58, 59, 10907, 10908, 10909, 10910, 1, 64, 65, 66, 67), 8), ('residual_block', (10911, 10912, 10913, 1, 58, 59, 10914, 10915, 10916, 10917, 1, 64, 65, 1266, 10918), 8), ('parallel', (10919, 10920, 1, 58, 59, 10921, 10922, 1, 64, 65, 1266, 10918), 8), ('silu', (10923, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('gelu', (10924, 10925, 1, 58, 59, 10926, 10927, 1, 64, 65, 66, 67), 8), ('softplus', (10928, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('identity', (10929, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('leaky_relu', (10930, 1, 58, 59, 10931, 10932, 1, 64, 65, 66, 67), 8), ('elu', (10933, 1, 58, 59, 10934, 10935, 1, 64, 65, 66, 67), 8), ('prelu', (10936, 10937, 1, 58, 59, 10938, 10939, 10940, 10941, 1, 64, 65, 66, 67), 8), ('mish', (10942, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('hardswish', (10943, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('hardsigmoid', (10944, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('relu6', (10945, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('hardtanh', (10946, 1, 58, 59, 10947, 10948, 10949, 10950, 1, 64, 65, 66, 67), 8), ('selu', (10951, 10952, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('celu', (10953, 1, 58, 59, 10934, 10954, 1, 64, 65, 66, 67), 8), ('softsign', (10955, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('tanhshrink', (10956, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('logsigmoid', (10957, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('hardshrink', (10958, 1, 58, 59, 10959, 10960, 1, 64, 65, 66, 67), 8), ('softshrink', (10961, 1, 58, 59, 10959, 10962, 1, 64, 65, 66, 67), 8), ('threshold', (10963, 1, 58, 59, 10964, 10965, 10966, 10967, 1, 64, 65, 66, 67), 8), ('softmin', (10968, 1, 58, 59, 10786, 10969, 1, 64, 65, 66, 67), 8), ('glu', (10970, 10971, 1, 58, 59, 10786, 10972, 1, 64, 65, 66, 67), 8), ('rms_norm', (10973, 7983, 1, 58, 59, 10974, 10975, 1, 64, 65, 66, 67), 8), ('rotary', (10976, 10977, 1, 58, 59, 10978, 10979, 10980, 10981, 1, 64, 65, 66, 67), 8), ('multiply', (10982, 10983, 1, 58, 59, 10798, 10984, 1, 64, 65, 66, 67), 8), ('narrow', (10985, 7983, 1, 58, 59, 10986, 10987, 10988, 10989, 10990, 10991, 1, 64, 65, 66, 67), 8), ('embedding', (10992, 10993, 1, 58, 59, 10994, 10995, 10996, 10997, 1, 64, 65, 66, 67), 8), ('attention', (10998, 10999, 10774, 1, 58, 59, 11000, 11001, 11002, 11003, 11004, 11005, 10980, 11006, 11007, 11008, 11009, 11010, 1, 64, 65, 66, 67), 8), ('lstm', (11011, 11012, 11013, 7983, 1, 58, 59, 11014, 11015, 11016, 11017, 10777, 11018, 11019, 11020, 11021, 11022, 11023, 11024, 11025, 11026, 11027, 11028, 11029, 11030, 1, 64, 65, 66, 67), 8), ('gru', (11031, 11032, 11033, 1, 58, 59, 11014, 11015, 11016, 11017, 10777, 11018, 11019, 11020, 11021, 11022, 11023, 11024, 11025, 11026, 11029, 11030, 1, 64, 65, 66, 67), 8), ('rnn', (11034, 11035, 11036, 10783, 1, 58, 59, 11014, 11015, 11016, 11017, 11037, 11038, 10777, 11018, 11019, 11020, 11021, 11022, 11023, 11024, 11025, 11026, 11029, 11030, 1, 64, 65, 66, 67), 8), ('batch_norm1d', (11039, 11040, 1, 58, 59, 10888, 11041, 10790, 10791, 10890, 10891, 10892, 10893, 10894, 10895, 1, 64, 65, 66, 67), 8), ('batch_norm2d', (11042, 11043, 1, 58, 59, 10888, 10889, 10790, 10791, 10890, 10891, 10892, 10893, 10894, 10895, 1, 64, 65, 66, 67), 8), ('group_norm', (11044, 11045, 10774, 1, 58, 59, 11046, 11047, 11048, 11049, 10790, 10791, 10892, 11050, 1, 64, 65, 66, 67), 8), ('instance_norm1d', (11051, 10897, 1, 58, 59, 10888, 10889, 10790, 10791, 10890, 10891, 10898, 10899, 10900, 10901, 1, 64, 65, 66, 67), 8), ('instance_norm2d', (11052, 10897, 1, 58, 59, 10888, 10889, 10790, 10791, 10890, 10891, 10898, 10899, 10900, 10901, 1, 64, 65, 66, 67), 8), ('flip', (11053, 1, 58, 59, 11054, 11055, 1, 64, 65, 66, 67), 8), ('afno2d', (11056, 11057, 11058, 1, 58, 59, 11014, 11059, 11060, 11061, 11062, 11063, 11064, 11065, 11066, 11067, 1, 64, 65, 66, 67), 8), ('selective_scan', (11068, 11069, 1, 58, 59, 11070, 11071, 1, 64, 65, 66, 67), 8), ('ssd_scan', (11072, 10783, 1, 58, 59, 11000, 11073, 1, 64, 65, 66, 67), 8), ('trapezoid_scan', (11074, 11075, 1, 58, 59, 11000, 11076, 11077, 11078, 1, 64, 65, 66, 67), 8), ('lm_head', (11079, 11080, 1, 58, 59, 11081, 11082, 11083, 11084, 1, 64, 65, 66, 67), 8), ('mamba1_block', (11085, 11086, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('mamba2_block', (11087, 11088, 1, 58, 59, 11089, 11090, 1, 64, 65, 66, 67), 8), ('mamba3_block', (11091, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('transformer_block', (11092, 11093, 11094, 1, 58, 59, 11095, 11001, 11096, 11097, 11098, 11099, 11007, 11100, 11101, 11102, 11103, 11104, 11105, 11106, 11107, 11108, 11109, 11110, 11111, 11112, 11113, 11114, 11115, 11116, 11117, 11118, 11119, 11120, 11121, 11122, 11123, 11106, 1, 64, 65, 66, 67), 8), ('moe', (11124, 11125, 1, 58, 59, 11096, 11126, 11127, 11128, 11129, 11130, 11131, 11132, 11133, 11134, 11135, 11136, 1, 64, 65, 66, 67), 8), ('gcn_conv', (11137, 11138, 10783, 1, 58, 59, 10812, 10813, 11139, 11140, 11141, 11142, 11143, 11144, 11145, 10777, 10778, 1, 64, 65, 66, 67), 8), ('sage_conv', (11146, 11147, 1, 58, 59, 10812, 10813, 10777, 10778, 1, 64, 65, 66, 67), 8), ('gat_conv', (11148, 11149, 10783, 1, 58, 59, 10812, 11150, 11151, 6209, 11152, 11153, 11154, 11155, 11156, 11157, 10777, 10778, 1, 64, 65, 66, 67), 8), ('gin_conv', (11158, 11159, 1, 58, 59, 11160, 11097, 10812, 10813, 11161, 11162, 1, 64, 65, 66, 67), 8), ('spectral_conv1d', (11163, 11164, 10783, 1, 58, 59, 10812, 10813, 11165, 11166, 1, 64, 65, 66, 67), 8), ('gated', (11167, 11168, 1, 58, 59, 11169, 11170, 11171, 11172, 1, 64, 65, 1266, 10918), 8), ('multihead_attention', (11173, 11174, 11175, 1, 58, 59, 11176, 11177, 11178, 11179, 11023, 11180, 10777, 11181, 11182, 10728, 11183, 10728, 11184, 11185, 11186, 11187, 11019, 11020, 11188, 11189, 11190, 11191, 11192, 11010, 11193, 11194, 11195, 11196, 1, 64, 65, 66, 67), 8), ('positional_encoding', (11197, 11198, 1, 58, 59, 11199, 11200, 11201, 11202, 11203, 11204, 1, 64, 65, 66, 67), 8), ('transformer_encoder_layer', (11205, 11206, 11207, 1, 58, 59, 11199, 11177, 11208, 11209, 11210, 11211, 11201, 11212, 11213, 11214, 11215, 11216, 11019, 11020, 11188, 11189, 11217, 11218, 10777, 8915, 11192, 11010, 11195, 11219, 1, 64, 65, 66, 67), 8), ('transformer_decoder_layer', (11220, 11221, 11222, 1, 58, 59, 11199, 11177, 11208, 11209, 11210, 11211, 11201, 11212, 11213, 11214, 11215, 11216, 11019, 11020, 11188, 11189, 11217, 11218, 10777, 8915, 11223, 11224, 11225, 11226, 11227, 11228, 11229, 11230, 1, 64, 65, 66, 67), 8), ('transformer_encoder', (11231, 11232, 1, 58, 59, 11233, 11234, 11235, 11236, 11237, 11238, 1, 64, 65, 1266, 10918), 8), ('transformer_decoder', (11239, 11240, 7983, 1, 58, 59, 11241, 11242, 11235, 11236, 11243, 11244, 11237, 11245, 1, 64, 65, 1266, 10918), 8), ('conv_transpose1d', (11246, 11247, 10783, 1, 58, 59, 10812, 10813, 10814, 10838, 10816, 10880, 10818, 11248, 10882, 11249, 10823, 11250, 10777, 10825, 10821, 10822, 1, 64, 65, 66, 67), 8), ('conv_transpose2d', (11251, 11252, 10783, 1, 58, 59, 10812, 10813, 10814, 10815, 10816, 10880, 10818, 10881, 10882, 11253, 10823, 11250, 10777, 10825, 10821, 10822, 1, 64, 65, 66, 67), 8), ('adaptive_avg_pool2d', (11254, 1, 58, 59, 10875, 11255, 1, 64, 65, 66, 67), 8), ('adaptive_max_pool2d', (11256, 1, 58, 59, 10875, 11255, 1, 64, 65, 66, 67), 8), ('adaptive_max_pool1d', (11257, 1, 58, 59, 10875, 10850, 1, 64, 65, 66, 67), 8), ('global_max_pool', (11258, 11259, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('zero_pad1d', (11260, 10783, 1, 58, 59, 11261, 11262, 1, 64, 65, 66, 67), 8), ('zero_pad2d', (11263, 11264, 1, 58, 59, 11261, 11265, 1, 64, 65, 66, 67), 8), ('constant_pad1d', (11266, 10774, 1, 58, 59, 11261, 11262, 10966, 11267, 1, 64, 65, 66, 67), 8), ('constant_pad2d', (11268, 10783, 1, 58, 59, 11261, 11265, 10966, 11267, 1, 64, 65, 66, 67), 8), ('reflection_pad1d', (11269, 11270, 1, 58, 59, 11261, 11271, 1, 64, 65, 66, 67), 8), ('reflection_pad2d', (11272, 11273, 1, 58, 59, 11261, 11274, 1, 64, 65, 66, 67), 8), ('replication_pad1d', (11275, 1, 58, 59, 11261, 11271, 1, 64, 65, 66, 67), 8), ('replication_pad2d', (11276, 7983, 1, 58, 59, 11261, 11274, 1, 64, 65, 66, 67), 8), ('upsample', (11277, 11278, 11279, 11280, 11281, 11282, 11283, 1, 58, 59, 11284, 11285, 11286, 11287, 11288, 11289, 11290, 11291, 11292, 11293, 11294, 11295, 11296, 1, 64, 65, 66, 67), 8), ('pixel_shuffle', (11297, 7983, 1, 58, 59, 11298, 11299, 1, 64, 65, 66, 67), 8), ('pixel_unshuffle', (11300, 11301, 1, 58, 59, 11302, 11299, 1, 64, 65, 66, 67), 8), ('configure', (11303, 11304, 11305, 11306, 11307, 11308, 11309, 1, 58, 59, 11310, 11311, 11312, 11313, 10322, 11314, 11315, 11316, 11317, 11318, 11319, 11320, 11321, 11322, 11323, 11324, 11325, 11326, 11327, 11328, 11329, 11330, 11331, 11332, 11333, 11334, 11335, 11336, 11337, 11338, 11339, 11340, 11341, 11342, 11343, 11344, 11345, 11346, 11347, 11348, 11349, 11350, 11351, 1, 64, 65, 66, 67), 8), ('fit', (11352, 11353, 11354, 11355, 11356, 11357, 1, 58, 59, 60, 61, 617, 618, 11358, 11359, 11360, 11361, 11362, 11363, 3885, 11364, 11365, 11366, 11367, 11368, 11369, 11370, 11371, 11372, 11373, 11374, 11375, 11376, 11377, 11378, 11379, 11380, 11381, 11382, 11383, 11384, 11385, 11386, 11387, 1, 64, 65, 66, 67), 8), ('predict', (11388, 11389, 11390, 11391, 1, 58, 59, 60, 61, 11392, 11393, 11394, 11395, 11396, 11397, 11398, 1, 64, 65, 11399), 8), ('predict_proba', (11400, 11401, 11402, 2061, 1, 58, 59, 60, 61, 11392, 11393, 11394, 11395, 11403, 11404, 1, 64, 65, 1139), 8), ('append', (11405, 11406, 11407, 11408, 1, 58, 59, 11409, 11410, 11411, 1, 64, 65, 66, 67), 8), ('train_step', (11412, 11413, 11414, 11415, 1, 58, 59, 11416, 11417, 11418, 11419, 11420, 11421, 11422, 11423, 11424, 3885, 11425, 3906, 3907, 11376, 11426, 11427, 11428, 11380, 11381, 11382, 1, 64, 65, 6318, 11429), 8), ('train_steps', (11430, 11431, 1, 58, 59, 11416, 11432, 11418, 11433, 11421, 11434, 11423, 11435, 3885, 11436, 1436, 11376, 11437, 11438, 11380, 11439, 1, 64, 65, 11440, 11441), 8), ('loss_and_grads', (11442, 11443, 11444, 1, 58, 59, 11416, 11417, 11418, 11419, 11420, 11421, 11422, 11423, 11424, 3885, 11436, 1436, 11445, 11446, 1, 64, 65, 6318, 11447, 11448, 11449, 11450, 11451), 8), ('apply_gradients', (11452, 11453, 1, 58, 59, 11454, 11455, 11456, 1, 64, 65, 1266, 10918), 8), ('forward', (11457, 11458, 11459, 11460, 1, 58, 59, 11416, 11417, 11421, 11422, 1, 64, 65, 11461, 11462), 8), ('evaluate', (11463, 1, 58, 59, 11416, 11417, 11418, 11419, 11420, 11421, 11422, 11423, 11424, 1, 64, 65, 6318, 11464), 8), ('next_tokens', (11465, 11466, 1, 58, 59, 11416, 11467, 11421, 11468, 1, 64, 65, 11469, 11470), 8), ('predict_labels', (11471, 11472, 11473, 1, 58, 59, 11416, 11474, 11395, 11475, 5659, 11476, 1, 64, 65, 5663, 11477), 8), ('state_dict', (11478, 11479, 11480, 11481, 11482, 11483, 11484, 11485, 11486, 11487, 11488, 11489, 11490, 11491, 11492, 11493, 11494, 1, 64, 65, 11495, 11496, 11497), 8), ('load_state_dict', (11498, 11499, 11500, 11501, 11502, 11503, 11504, 11505, 11506, 11507, 11508, 11509, 1, 58, 59, 6703, 11510, 11511, 11512, 8870, 11513, 11514, 11515, 11516, 11517, 11518, 11519, 11520, 11521, 11522, 1, 64, 65, 11523, 11524, 11525, 11526, 11527, 11525), 8), ('load_registry', (11528, 11529, 1, 58, 59, 6703, 11530, 1, 64, 65, 1266, 10918), 8), ('parameters', (11531, 11532, 11533, 11534, 11535, 11536, 1, 58, 59, 11537, 11538, 1, 64, 65, 11495, 11539), 8), ('named_parameters', (11540, 11541, 11542, 11543, 11544, 1, 58, 59, 11521, 11545, 11537, 11538, 11546, 11547, 11548, 1, 64, 65, 11495, 11549), 8), ('train', (11550, 11551, 11552, 1, 58, 59, 9380, 11553, 1, 64, 65, 66, 67), 8), ('eval', (11554, 11555, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('to', (11556, 11557, 11558, 11559, 1, 58, 59, 5659, 11560, 11561, 8885, 11562, 11563, 8887, 8888, 8889, 11564, 1, 64, 65, 1266, 10918), 8), ('save', (11565, 11566, 11567, 11568, 11569, 11570, 11571, 1, 58, 59, 6424, 6425, 11572, 11573, 11574, 11575, 1, 64, 65, 6426, 11576), 8), ('sliding_window_inference', (11577, 11578, 11579, 11580, 1, 58, 59, 11416, 11581, 11582, 11583, 11584, 11585, 11586, 11587, 11588, 11589, 11590, 11591, 11592, 11593, 11594, 11595, 11596, 11597, 11598, 11599, 11395, 11600, 11601, 11602, 11603, 11604, 11605, 11606, 11607, 11602, 11608, 11606, 11609, 11606, 11610, 11611, 1, 64, 65, 11612, 11613), 8),), _doc)
+_set_docs(Sequential, (('linear', (10779, 10780, 10781, 1, 58, 59, 10782, 10783, 10784, 10785, 1, 64, 65, 66, 67), 8), ('relu', (10786, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('sigmoid', (10787, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('tanh', (10788, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('softmax', (10789, 10790, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('log_softmax', (10791, 10792, 1, 58, 59, 10793, 10794, 1, 64, 65, 66, 67), 8), ('layer_norm', (10795, 10796, 1, 58, 59, 10797, 10798, 1, 64, 65, 66, 67), 8), ('dropout', (10799, 10800, 1, 58, 59, 10801, 10802, 1, 64, 65, 66, 67), 8), ('residual', (10803, 10804, 1, 58, 59, 10805, 10806, 1, 64, 65, 66, 67), 8), ('reshape', (10807, 10808, 1, 58, 59, 10809, 10810, 1, 64, 65, 66, 67), 8), ('permute', (10811, 7990, 1, 58, 59, 10812, 10813, 1, 64, 65, 66, 67), 8), ('flatten', (10814, 7990, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('conv2d', (10815, 10816, 10817, 10818, 1, 58, 59, 10819, 10820, 10821, 10822, 10823, 10824, 10825, 10826, 10827, 10828, 10829, 10830, 10831, 10784, 10832, 10833, 10834, 10835, 1, 64, 65, 66, 67), 8), ('max_pool2d', (10836, 10837, 1, 58, 59, 10821, 10822, 10838, 10839, 1, 64, 65, 66, 67), 8), ('avg_pool2d', (10840, 10837, 1, 58, 59, 10821, 10822, 10838, 10839, 1, 64, 65, 66, 67), 8), ('conv1d', (10841, 10842, 10843, 10844, 1, 58, 59, 10819, 10820, 10821, 10845, 10823, 10824, 10825, 10846, 10847, 10828, 10829, 10830, 10831, 10784, 10832, 10833, 10834, 10835, 1, 64, 65, 66, 67), 8), ('max_pool1d', (10848, 10849, 1, 58, 59, 10821, 10845, 10838, 10839, 10825, 10850, 1, 64, 65, 66, 67), 8), ('avg_pool1d', (10851, 10852, 1, 58, 59, 10821, 10845, 10838, 10839, 10825, 10853, 1, 64, 65, 66, 67), 8), ('adaptive_avg_pool1d', (10854, 10855, 1, 58, 59, 10856, 10857, 1, 64, 65, 66, 67), 8), ('conv3d', (10858, 10859, 10860, 1, 58, 59, 10819, 10820, 10821, 10861, 10823, 10862, 10825, 10863, 10828, 10829, 10830, 10831, 10784, 10832, 1, 64, 65, 66, 67), 8), ('max_pool3d', (10864, 10865, 1, 58, 59, 10821, 10866, 10838, 10867, 10825, 10868, 10828, 10869, 10870, 10871, 10872, 10873, 1, 64, 65, 66, 67), 8), ('avg_pool3d', (10874, 10875, 1, 58, 59, 10821, 10866, 10838, 10867, 10825, 10876, 10872, 10873, 10877, 10878, 10879, 10880, 1, 64, 65, 66, 67), 8), ('adaptive_avg_pool3d', (10881, 1, 58, 59, 10882, 10883, 1, 64, 65, 66, 67), 8), ('conv_transpose3d', (10884, 10885, 10886, 1, 58, 59, 10819, 10820, 10821, 10866, 10823, 10887, 10825, 10888, 10889, 10890, 10830, 10831, 10784, 10832, 10828, 10891, 1, 64, 65, 66, 67), 8), ('batch_norm3d', (10892, 10893, 10894, 1, 58, 59, 10895, 10896, 10797, 10798, 10897, 10898, 10899, 10900, 10901, 10902, 1, 64, 65, 66, 67), 8), ('instance_norm3d', (10903, 10904, 1, 58, 59, 10895, 10896, 10797, 10798, 10897, 10898, 10905, 10906, 10907, 10908, 1, 64, 65, 66, 67), 8), ('branch', (10909, 10910, 1, 58, 59, 10805, 10911, 1, 64, 65, 66, 67), 8), ('concat', (10912, 10913, 1, 58, 59, 10914, 10915, 10916, 10917, 1, 64, 65, 66, 67), 8), ('residual_block', (10918, 10919, 10920, 1, 58, 59, 10921, 10922, 10923, 10924, 1, 64, 65, 1266, 10925), 8), ('parallel', (10926, 10927, 1, 58, 59, 10928, 10929, 1, 64, 65, 1266, 10925), 8), ('silu', (10930, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('gelu', (10931, 10932, 1, 58, 59, 10933, 10934, 1, 64, 65, 66, 67), 8), ('softplus', (10935, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('identity', (10936, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('leaky_relu', (10937, 1, 58, 59, 10938, 10939, 1, 64, 65, 66, 67), 8), ('elu', (10940, 1, 58, 59, 10941, 10942, 1, 64, 65, 66, 67), 8), ('prelu', (10943, 10944, 1, 58, 59, 10945, 10946, 10947, 10948, 1, 64, 65, 66, 67), 8), ('mish', (10949, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('hardswish', (10950, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('hardsigmoid', (10951, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('relu6', (10952, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('hardtanh', (10953, 1, 58, 59, 10954, 10955, 10956, 10957, 1, 64, 65, 66, 67), 8), ('selu', (10958, 10959, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('celu', (10960, 1, 58, 59, 10941, 10961, 1, 64, 65, 66, 67), 8), ('softsign', (10962, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('tanhshrink', (10963, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('logsigmoid', (10964, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('hardshrink', (10965, 1, 58, 59, 10966, 10967, 1, 64, 65, 66, 67), 8), ('softshrink', (10968, 1, 58, 59, 10966, 10969, 1, 64, 65, 66, 67), 8), ('threshold', (10970, 1, 58, 59, 10971, 10972, 10973, 10974, 1, 64, 65, 66, 67), 8), ('softmin', (10975, 1, 58, 59, 10793, 10976, 1, 64, 65, 66, 67), 8), ('glu', (10977, 10978, 1, 58, 59, 10793, 10979, 1, 64, 65, 66, 67), 8), ('rms_norm', (10980, 7990, 1, 58, 59, 10981, 10982, 1, 64, 65, 66, 67), 8), ('rotary', (10983, 10984, 1, 58, 59, 10985, 10986, 10987, 10988, 1, 64, 65, 66, 67), 8), ('multiply', (10989, 10990, 1, 58, 59, 10805, 10991, 1, 64, 65, 66, 67), 8), ('narrow', (10992, 7990, 1, 58, 59, 10993, 10994, 10995, 10996, 10997, 10998, 1, 64, 65, 66, 67), 8), ('embedding', (10999, 11000, 1, 58, 59, 11001, 11002, 11003, 11004, 1, 64, 65, 66, 67), 8), ('attention', (11005, 11006, 10781, 1, 58, 59, 11007, 11008, 11009, 11010, 11011, 11012, 10987, 11013, 11014, 11015, 11016, 11017, 1, 64, 65, 66, 67), 8), ('lstm', (11018, 11019, 11020, 7990, 1, 58, 59, 11021, 11022, 11023, 11024, 10784, 11025, 11026, 11027, 11028, 11029, 11030, 11031, 11032, 11033, 11034, 11035, 11036, 11037, 1, 64, 65, 66, 67), 8), ('gru', (11038, 11039, 11040, 1, 58, 59, 11021, 11022, 11023, 11024, 10784, 11025, 11026, 11027, 11028, 11029, 11030, 11031, 11032, 11033, 11036, 11037, 1, 64, 65, 66, 67), 8), ('rnn', (11041, 11042, 11043, 10790, 1, 58, 59, 11021, 11022, 11023, 11024, 11044, 11045, 10784, 11025, 11026, 11027, 11028, 11029, 11030, 11031, 11032, 11033, 11036, 11037, 1, 64, 65, 66, 67), 8), ('batch_norm1d', (11046, 11047, 1, 58, 59, 10895, 11048, 10797, 10798, 10897, 10898, 10899, 10900, 10901, 10902, 1, 64, 65, 66, 67), 8), ('batch_norm2d', (11049, 11050, 1, 58, 59, 10895, 10896, 10797, 10798, 10897, 10898, 10899, 10900, 10901, 10902, 1, 64, 65, 66, 67), 8), ('group_norm', (11051, 11052, 10781, 1, 58, 59, 11053, 11054, 11055, 11056, 10797, 10798, 10899, 11057, 1, 64, 65, 66, 67), 8), ('instance_norm1d', (11058, 10904, 1, 58, 59, 10895, 10896, 10797, 10798, 10897, 10898, 10905, 10906, 10907, 10908, 1, 64, 65, 66, 67), 8), ('instance_norm2d', (11059, 10904, 1, 58, 59, 10895, 10896, 10797, 10798, 10897, 10898, 10905, 10906, 10907, 10908, 1, 64, 65, 66, 67), 8), ('flip', (11060, 1, 58, 59, 11061, 11062, 1, 64, 65, 66, 67), 8), ('afno2d', (11063, 11064, 11065, 1, 58, 59, 11021, 11066, 11067, 11068, 11069, 11070, 11071, 11072, 11073, 11074, 1, 64, 65, 66, 67), 8), ('selective_scan', (11075, 11076, 1, 58, 59, 11077, 11078, 1, 64, 65, 66, 67), 8), ('ssd_scan', (11079, 10790, 1, 58, 59, 11007, 11080, 1, 64, 65, 66, 67), 8), ('trapezoid_scan', (11081, 11082, 1, 58, 59, 11007, 11083, 11084, 11085, 1, 64, 65, 66, 67), 8), ('lm_head', (11086, 11087, 1, 58, 59, 11088, 11089, 11090, 11091, 1, 64, 65, 66, 67), 8), ('mamba1_block', (11092, 11093, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('mamba2_block', (11094, 11095, 1, 58, 59, 11096, 11097, 1, 64, 65, 66, 67), 8), ('mamba3_block', (11098, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('transformer_block', (11099, 11100, 11101, 1, 58, 59, 11102, 11008, 11103, 11104, 11105, 11106, 11014, 11107, 11108, 11109, 11110, 11111, 11112, 11113, 11114, 11115, 11116, 11117, 11118, 11119, 11120, 11121, 11122, 11123, 11124, 11125, 11126, 11127, 11128, 11129, 11130, 11113, 1, 64, 65, 66, 67), 8), ('moe', (11131, 11132, 1, 58, 59, 11103, 11133, 11134, 11135, 11136, 11137, 11138, 11139, 11140, 11141, 11142, 11143, 1, 64, 65, 66, 67), 8), ('gcn_conv', (11144, 11145, 10790, 1, 58, 59, 10819, 10820, 11146, 11147, 11148, 11149, 11150, 11151, 11152, 10784, 10785, 1, 64, 65, 66, 67), 8), ('sage_conv', (11153, 11154, 1, 58, 59, 10819, 10820, 10784, 10785, 1, 64, 65, 66, 67), 8), ('gat_conv', (11155, 11156, 10790, 1, 58, 59, 10819, 11157, 11158, 6216, 11159, 11160, 11161, 11162, 11163, 11164, 10784, 10785, 1, 64, 65, 66, 67), 8), ('gin_conv', (11165, 11166, 1, 58, 59, 11167, 11104, 10819, 10820, 11168, 11169, 1, 64, 65, 66, 67), 8), ('spectral_conv1d', (11170, 11171, 10790, 1, 58, 59, 10819, 10820, 11172, 11173, 1, 64, 65, 66, 67), 8), ('gated', (11174, 11175, 1, 58, 59, 11176, 11177, 11178, 11179, 1, 64, 65, 1266, 10925), 8), ('multihead_attention', (11180, 11181, 11182, 1, 58, 59, 11183, 11184, 11185, 11186, 11030, 11187, 10784, 11188, 11189, 10735, 11190, 10735, 11191, 11192, 11193, 11194, 11026, 11027, 11195, 11196, 11197, 11198, 11199, 11017, 11200, 11201, 11202, 11203, 1, 64, 65, 66, 67), 8), ('positional_encoding', (11204, 11205, 1, 58, 59, 11206, 11207, 11208, 11209, 11210, 11211, 1, 64, 65, 66, 67), 8), ('transformer_encoder_layer', (11212, 11213, 11214, 1, 58, 59, 11206, 11184, 11215, 11216, 11217, 11218, 11208, 11219, 11220, 11221, 11222, 11223, 11026, 11027, 11195, 11196, 11224, 11225, 10784, 8922, 11199, 11017, 11202, 11226, 1, 64, 65, 66, 67), 8), ('transformer_decoder_layer', (11227, 11228, 11229, 1, 58, 59, 11206, 11184, 11215, 11216, 11217, 11218, 11208, 11219, 11220, 11221, 11222, 11223, 11026, 11027, 11195, 11196, 11224, 11225, 10784, 8922, 11230, 11231, 11232, 11233, 11234, 11235, 11236, 11237, 1, 64, 65, 66, 67), 8), ('transformer_encoder', (11238, 11239, 1, 58, 59, 11240, 11241, 11242, 11243, 11244, 11245, 1, 64, 65, 1266, 10925), 8), ('transformer_decoder', (11246, 11247, 7990, 1, 58, 59, 11248, 11249, 11242, 11243, 11250, 11251, 11244, 11252, 1, 64, 65, 1266, 10925), 8), ('conv_transpose1d', (11253, 11254, 10790, 1, 58, 59, 10819, 10820, 10821, 10845, 10823, 10887, 10825, 11255, 10889, 11256, 10830, 11257, 10784, 10832, 10828, 10829, 1, 64, 65, 66, 67), 8), ('conv_transpose2d', (11258, 11259, 10790, 1, 58, 59, 10819, 10820, 10821, 10822, 10823, 10887, 10825, 10888, 10889, 11260, 10830, 11257, 10784, 10832, 10828, 10829, 1, 64, 65, 66, 67), 8), ('adaptive_avg_pool2d', (11261, 1, 58, 59, 10882, 11262, 1, 64, 65, 66, 67), 8), ('adaptive_max_pool2d', (11263, 1, 58, 59, 10882, 11262, 1, 64, 65, 66, 67), 8), ('adaptive_max_pool1d', (11264, 1, 58, 59, 10882, 10857, 1, 64, 65, 66, 67), 8), ('global_max_pool', (11265, 11266, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('zero_pad1d', (11267, 10790, 1, 58, 59, 11268, 11269, 1, 64, 65, 66, 67), 8), ('zero_pad2d', (11270, 11271, 1, 58, 59, 11268, 11272, 1, 64, 65, 66, 67), 8), ('constant_pad1d', (11273, 10781, 1, 58, 59, 11268, 11269, 10973, 11274, 1, 64, 65, 66, 67), 8), ('constant_pad2d', (11275, 10790, 1, 58, 59, 11268, 11272, 10973, 11274, 1, 64, 65, 66, 67), 8), ('reflection_pad1d', (11276, 11277, 1, 58, 59, 11268, 11278, 1, 64, 65, 66, 67), 8), ('reflection_pad2d', (11279, 11280, 1, 58, 59, 11268, 11281, 1, 64, 65, 66, 67), 8), ('replication_pad1d', (11282, 1, 58, 59, 11268, 11278, 1, 64, 65, 66, 67), 8), ('replication_pad2d', (11283, 7990, 1, 58, 59, 11268, 11281, 1, 64, 65, 66, 67), 8), ('upsample', (11284, 11285, 11286, 11287, 11288, 11289, 11290, 1, 58, 59, 11291, 11292, 11293, 11294, 11295, 11296, 11297, 11298, 11299, 11300, 11301, 11302, 11303, 1, 64, 65, 66, 67), 8), ('pixel_shuffle', (11304, 7990, 1, 58, 59, 11305, 11306, 1, 64, 65, 66, 67), 8), ('pixel_unshuffle', (11307, 11308, 1, 58, 59, 11309, 11306, 1, 64, 65, 66, 67), 8), ('configure', (11310, 11311, 11312, 11313, 11314, 11315, 11316, 1, 58, 59, 11317, 11318, 11319, 11320, 10329, 11321, 11322, 11323, 11324, 11325, 11326, 11327, 11328, 11329, 11330, 11331, 11332, 11333, 11334, 11335, 11336, 11337, 11338, 11339, 11340, 11341, 11342, 11343, 11344, 11345, 11346, 11347, 11348, 11349, 11350, 11351, 11352, 11353, 11354, 11355, 11356, 11357, 11358, 1, 64, 65, 66, 67), 8), ('fit', (11359, 11360, 11361, 11362, 11363, 11364, 1, 58, 59, 60, 61, 617, 618, 11365, 11366, 11367, 11368, 11369, 11370, 3885, 11371, 11372, 11373, 11374, 11375, 11376, 11377, 11378, 11379, 11380, 11381, 11382, 11383, 11384, 11385, 11386, 11387, 11388, 11389, 11390, 11391, 11392, 11393, 11394, 1, 64, 65, 66, 67), 8), ('predict', (11395, 11396, 11397, 11398, 1, 58, 59, 60, 61, 11399, 11400, 11401, 11402, 11403, 11404, 11405, 1, 64, 65, 11406), 8), ('predict_proba', (11407, 11408, 11409, 2061, 1, 58, 59, 60, 61, 11399, 11400, 11401, 11402, 11410, 11411, 1, 64, 65, 1139), 8), ('append', (11412, 11413, 11414, 11415, 1, 58, 59, 11416, 11417, 11418, 1, 64, 65, 66, 67), 8), ('train_step', (11419, 11420, 11421, 11422, 1, 58, 59, 11423, 11424, 11425, 11426, 11427, 11428, 11429, 11430, 11431, 3885, 11432, 3906, 3907, 11383, 11433, 11434, 11435, 11387, 11388, 11389, 1, 64, 65, 6325, 11436), 8), ('train_steps', (11437, 11438, 1, 58, 59, 11423, 11439, 11425, 11440, 11428, 11441, 11430, 11442, 3885, 11443, 1436, 11383, 11444, 11445, 11387, 11446, 1, 64, 65, 11447, 11448), 8), ('loss_and_grads', (11449, 11450, 11451, 1, 58, 59, 11423, 11424, 11425, 11426, 11427, 11428, 11429, 11430, 11431, 3885, 11443, 1436, 11452, 11453, 1, 64, 65, 6325, 11454, 11455, 11456, 11457, 11458), 8), ('apply_gradients', (11459, 11460, 1, 58, 59, 11461, 11462, 11463, 1, 64, 65, 1266, 10925), 8), ('forward', (11464, 11465, 11466, 11467, 1, 58, 59, 11423, 11424, 11428, 11429, 1, 64, 65, 11468, 11469), 8), ('evaluate', (11470, 1, 58, 59, 11423, 11424, 11425, 11426, 11427, 11428, 11429, 11430, 11431, 1, 64, 65, 6325, 11471), 8), ('next_tokens', (11472, 11473, 1, 58, 59, 11423, 11474, 11428, 11475, 1, 64, 65, 11476, 11477), 8), ('predict_labels', (11478, 11479, 11480, 1, 58, 59, 11423, 11481, 11402, 11482, 5666, 11483, 1, 64, 65, 5670, 11484), 8), ('state_dict', (11485, 11486, 11487, 11488, 11489, 11490, 11491, 11492, 11493, 11494, 11495, 11496, 11497, 11498, 11499, 11500, 11501, 1, 64, 65, 11502, 11503, 11504), 8), ('load_state_dict', (11505, 11506, 11507, 11508, 11509, 11510, 11511, 11512, 11513, 11514, 11515, 11516, 1, 58, 59, 6710, 11517, 11518, 11519, 8877, 11520, 11521, 11522, 11523, 11524, 11525, 11526, 11527, 11528, 11529, 1, 64, 65, 11530, 11531, 11532, 11533, 11534, 11532), 8), ('load_registry', (11535, 11536, 1, 58, 59, 6710, 11537, 1, 64, 65, 1266, 10925), 8), ('parameters', (11538, 11539, 11540, 11541, 11542, 11543, 1, 58, 59, 11544, 11545, 1, 64, 65, 11502, 11546), 8), ('named_parameters', (11547, 11548, 11549, 11550, 11551, 1, 58, 59, 11528, 11552, 11544, 11545, 11553, 11554, 11555, 1, 64, 65, 11502, 11556), 8), ('train', (11557, 11558, 11559, 1, 58, 59, 9387, 11560, 1, 64, 65, 66, 67), 8), ('eval', (11561, 11562, 1, 58, 59, 1, 64, 65, 66, 67), 8), ('to', (11563, 11564, 11565, 11566, 1, 58, 59, 5666, 11567, 11568, 8892, 11569, 11570, 8894, 8895, 8896, 11571, 1, 64, 65, 1266, 10925), 8), ('save', (11572, 11573, 11574, 11575, 11576, 11577, 11578, 1, 58, 59, 6431, 6432, 11579, 11580, 11581, 11582, 1, 64, 65, 6433, 11583), 8), ('sliding_window_inference', (11584, 11585, 11586, 11587, 1, 58, 59, 11423, 11588, 11589, 11590, 11591, 11592, 11593, 11594, 11595, 11596, 11597, 11598, 11599, 11600, 11601, 11602, 11603, 11604, 11605, 11606, 11402, 11607, 11608, 11609, 11610, 11611, 11612, 11613, 11614, 11609, 11615, 11613, 11616, 11613, 11617, 11618, 1, 64, 65, 11619, 11620), 8),), _doc)
 
 
 
@@ -37967,7 +37974,7 @@ _S_M_Session_mesh_block = ((b'grid_nodes', '', 'tensor'), (b'mesh_nodes', '', 't
 
 
 class Session(_Estimator):
-    __doc__ = _doc((11614, 11615, 11616, 11617, 1, 2, 3, 11618, 11619, 25, 11620, 2919, 28, 11621, 2726), 4)
+    __doc__ = _doc((11621, 11622, 11623, 11624, 1, 2, 3, 11625, 11626, 25, 11627, 2919, 28, 11628, 2726), 4)
 
     _NAME = 'Session'
     _PARAMS = ('record', 'numeric_mode', 'device')
@@ -38716,7 +38723,7 @@ class Session(_Estimator):
 
     def mesh_block(self, grid_nodes, mesh_nodes, grid2mesh, mesh, mesh2grid, weights, activation=_D_M_Session_mesh_block[6], eps=_D_M_Session_mesh_block[7], gnn_msg_steps=_D_M_Session_mesh_block[8]):
         return self._admit(_M_Session_mesh_block, (grid_nodes, mesh_nodes, grid2mesh, mesh, mesh2grid, weights, activation, eps, gnn_msg_steps), _D_M_Session_mesh_block, _S_M_Session_mesh_block, ())
-_set_docs(Session, (('close', (11622,), 8), ('reset', (11623, 11624, 11625, 11626), 8), ('free', (11627, 1, 58, 59, 3663, 11628), 8), ('gradient_report', (11629, 11630, 11631, 1, 58, 59, 11632, 11633, 11634, 11635, 11636, 11637, 1, 64, 65, 11638, 11639, 11640, 11641), 8), ('execution_profile_begin', (11642, 11643), 8), ('execution_profile_end', (11644, 11645, 11646, 1, 64, 65, 11647, 11648, 11649, 11650), 8), ('profile_reset', (11651,), 8), ('profile_report', (11652, 11653, 11654, 1, 64, 65, 11638, 11655, 11656, 11657), 8), ('tensor', (11658, 11659, 1, 58, 59, 11660, 11661, 11662, 11663, 11664, 11665, 11666, 1, 64, 65, 11667, 11668), 8), ('upload', (11669, 11670, 11671, 1, 58, 59, 11672, 11673, 11674, 9513, 11675, 1, 64, 65, 11667, 11676), 8), ('ids', (11677, 11678, 1, 58, 59, 11679, 11680, 1, 64, 65, 11667, 11668), 8), ('state', (11681, 11682, 1, 58, 59, 11660, 11683, 11684, 11685, 11686, 1, 64, 65, 11667, 11668), 8), ('shape', (11687, 1, 58, 59, 3663, 11628, 1, 64, 65, 3284, 11688), 8), ('numpy', (11689, 11690, 1, 58, 59, 3663, 11628, 1, 64, 65, 11691, 11692), 8), ('scalar', (11693, 1, 58, 59, 3663, 11628, 1, 64, 65, 10338, 11694), 8), ('full', (11695, 1, 58, 59, 11696, 11697, 10042, 11698, 1, 64, 65, 11667, 11668), 8), ('copy', (11699, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('detach', (11700, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('matmul', (11701, 11702, 1, 58, 59, 11703, 11704, 11705, 11706, 1, 64, 65, 11667, 11668), 8), ('add', (11707, 11708, 1, 58, 59, 11703, 11704, 11705, 11706, 11709, 11710, 1, 64, 65, 11667, 11668), 8), ('sub', (11711, 1, 58, 59, 11703, 11704, 11705, 11706, 1, 64, 65, 11667, 11668), 8), ('mul', (11712, 1, 58, 59, 11703, 11704, 11705, 11706, 1, 64, 65, 11667, 11668), 8), ('div', (11713, 11714, 1, 58, 59, 11703, 11704, 11705, 11706, 11715, 11716, 11717, 1, 64, 65, 11667, 11668), 8), ('relu', (11718, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('sigmoid', (11719, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('tanh', (11720, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('exp', (11721, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('log', (11722, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('sqrt', (11723, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('scale', (11724, 1, 58, 59, 9513, 11628, 11725, 11726, 1, 64, 65, 11667, 11668), 8), ('transpose', (11727, 1, 58, 59, 9513, 11628, 11728, 11729, 11730, 11731, 1, 64, 65, 11667, 11668), 8), ('permute', (11732, 1, 58, 59, 9513, 11628, 11733, 11734, 11735, 11736, 11737, 1, 64, 65, 11667, 11668), 8), ('reshape', (11738, 1, 58, 59, 9513, 11628, 11739, 11740, 11741, 1, 64, 65, 11667, 11668), 8), ('flatten', (11742, 11743, 1, 58, 59, 11703, 11628, 11744, 11745, 11746, 11747, 1, 64, 65, 11667, 11668), 8), ('squeeze', (11748, 1, 58, 59, 9513, 11628, 11749, 11750, 11751, 11752, 11753, 1, 64, 65, 11667, 11668), 8), ('unsqueeze', (11754, 1, 58, 59, 9513, 11628, 11755, 11756, 11757, 11758, 11753, 1, 64, 65, 11667, 11668), 8), ('sum', (11759, 11760, 11708, 1, 58, 59, 9513, 11628, 11749, 11761, 11762, 11763, 11764, 11752, 11753, 11765, 11766, 1, 64, 65, 11667, 11668), 8), ('mean', (11767, 11760, 11708, 1, 58, 59, 9513, 11628, 11749, 11761, 11762, 11763, 11764, 11752, 11753, 11765, 11766, 1, 64, 65, 11667, 11668), 8), ('max', (11768, 11760, 11708, 1, 58, 59, 9513, 11628, 11749, 11761, 11762, 11763, 11764, 11752, 11753, 11765, 11766, 1, 64, 65, 11667, 11668), 8), ('softmax', (11769, 1, 58, 59, 9513, 11628, 11755, 11770, 11771, 11758, 11753, 1, 64, 65, 11667, 11668), 8), ('log_softmax', (11772, 1, 58, 59, 9513, 11628, 11755, 11770, 11771, 11758, 11753, 1, 64, 65, 11667, 11668), 8), ('cat', (11773, 11708, 1, 58, 59, 11774, 11775, 11755, 11776, 11777, 11758, 11753, 1, 64, 65, 11667, 11668), 8), ('split', (11778, 11779, 1, 58, 59, 9513, 11628, 11780, 11781, 11782, 11755, 11776, 11777, 11758, 11753, 1, 64, 65, 11783, 11784), 8), ('take', (11785, 11786, 11787, 11788, 1, 58, 59, 11789, 11790, 11791, 11703, 11792, 11793, 11794, 1, 64, 65, 11667, 11668), 8), ('conv2d', (11795, 11796, 1, 58, 59, 9513, 11628, 11797, 11798, 11799, 11800, 11801, 11802, 11803, 11804, 11805, 11806, 11807, 11808, 11809, 11810, 11811, 11812, 1, 64, 65, 11667, 11668), 8), ('max_pool2d', (11813, 11814, 1, 58, 59, 9513, 11628, 11815, 11816, 11817, 11818, 11819, 11820, 11821, 11822, 11808, 11809, 11823, 11824, 11825, 11826, 11827, 11828, 1, 64, 65, 11667, 11829, 11830, 2552, 11831, 11832), 8), ('avg_pool2d', (11833, 11834, 11714, 1, 58, 59, 9513, 11628, 11815, 11816, 11817, 11818, 11819, 11820, 11835, 11836, 11823, 11824, 11825, 11837, 11838, 11839, 11840, 11841, 1, 64, 65, 11667, 11668), 8), ('erf', (11842, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('gelu', (11843, 11708, 1, 58, 59, 9513, 11628, 11844, 11845, 11846, 1, 64, 65, 11667, 11668), 8), ('softplus', (11847, 11848, 1, 58, 59, 9513, 11628, 11849, 11850, 11851, 11852, 1, 64, 65, 11667, 11668), 8), ('silu', (11853, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('leaky_relu', (11854, 11855, 1, 58, 59, 9513, 11628, 11856, 11857, 1, 64, 65, 11667, 11668), 8), ('elu', (11858, 1, 58, 59, 9513, 11628, 11859, 11860, 1, 64, 65, 11667, 11668), 8), ('hardsigmoid', (11861, 11862, 1, 58, 59, 9513, 11628, 11863, 11864, 11865, 11866, 1, 64, 65, 11667, 11668), 8), ('hardswish', (11867, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('abs', (11868, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('floor', (11869, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('ceil', (11870, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('round', (11871, 11872, 1, 58, 59, 9513, 11628, 11873, 11874, 11875, 1, 64, 65, 11667, 11668), 8), ('sin', (11876, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('cos', (11877, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('sign', (11878, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('reciprocal', (11879, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('pow', (11880, 11881, 1, 58, 59, 9513, 11628, 11882, 11883, 11884, 11885, 1, 64, 65, 11667, 11668), 8), ('minimum', (11886, 1, 58, 59, 11703, 11704, 11705, 11706, 1, 64, 65, 11667, 11668), 8), ('maximum', (11887, 1, 58, 59, 11703, 11704, 11705, 11706, 1, 64, 65, 11667, 11668), 8), ('where', (11888, 11889, 1, 58, 59, 11890, 11891, 11892, 11703, 11704, 11705, 11706, 1, 64, 65, 11667, 11668), 8), ('eq', (11893, 11894, 11895, 1, 58, 59, 11703, 11704, 11705, 11706, 1, 64, 65, 11667, 11668), 8), ('equal', (11896, 11897, 11898, 1, 58, 59, 11703, 11899, 11705, 11900, 1, 64, 65, 10338, 11901), 8), ('not_equal', (11902, 1, 58, 59, 11703, 11704, 11705, 11706, 1, 64, 65, 11667, 11668), 8), ('greater', (11903, 1, 58, 59, 11703, 11704, 11705, 11706, 1, 64, 65, 11667, 11668), 8), ('greater_equal', (11904, 1, 58, 59, 11703, 11704, 11705, 11706, 1, 64, 65, 11667, 11668), 8), ('less', (11905, 1, 58, 59, 11703, 11704, 11705, 11706, 1, 64, 65, 11667, 11668), 8), ('less_equal', (11906, 1, 58, 59, 11703, 11704, 11705, 11706, 1, 64, 65, 11667, 11668), 8), ('logical_not', (11907, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('logical_and', (11908, 1, 58, 59, 11703, 11704, 11705, 11706, 1, 64, 65, 11667, 11668), 8), ('logical_or', (11909, 1, 58, 59, 11703, 11704, 11705, 11706, 1, 64, 65, 11667, 11668), 8), ('expand', (11910, 1, 58, 59, 9513, 11628, 11739, 11911, 11912, 1, 64, 65, 11667, 11668), 8), ('argmax', (11913, 11914, 11915, 11916, 11917, 1, 58, 59, 11703, 11628, 11755, 11918, 11919, 11762, 11920, 11921, 11922, 11923, 11758, 11753, 11765, 11766, 1, 64, 65, 11667, 11668), 8), ('pad', (11924, 11925, 11926, 11927, 1, 58, 59, 11703, 11628, 11928, 11929, 11930, 11590, 11931, 11932, 11933, 11934, 11935, 11936, 1, 64, 65, 11667, 11668), 8), ('any', (11937, 1, 58, 59, 9513, 11628, 11749, 11761, 11762, 11763, 11764, 11752, 11753, 11765, 11766, 1, 64, 65, 11667, 11668), 8), ('all', (11938, 1, 58, 59, 9513, 11628, 11749, 11761, 11762, 11763, 11764, 11752, 11753, 11765, 11766, 1, 64, 65, 11667, 11668), 8), ('cumsum', (11939, 11940, 1, 58, 59, 9513, 11628, 11755, 11941, 11942, 11943, 11944, 11945, 11946, 11758, 11753, 1, 64, 65, 11667, 11668), 8), ('index', (11947, 11948, 1, 58, 59, 9513, 11628, 11949, 11950, 11951, 11736, 11952, 1, 64, 65, 11667, 11668), 8), ('linear', (11953, 11954, 11955, 1, 58, 59, 9513, 11628, 11797, 11956, 11957, 11800, 11801, 11958, 11959, 11960, 1, 64, 65, 11667, 11668), 8), ('layer_norm', (11961, 11962, 11963, 11964, 1, 58, 59, 11703, 11628, 11965, 11966, 11967, 11968, 11969, 11970, 11800, 11971, 11972, 11973, 1, 64, 65, 11667, 11668), 8), ('dropout', (11974, 11975, 11976, 11977, 1, 58, 59, 9513, 11628, 9487, 11978, 11979, 11980, 11981, 11982, 11983, 3907, 11984, 11985, 11986, 1, 64, 65, 11667, 11668), 8), ('rms_norm', (11987, 11988, 11989, 1, 58, 59, 11703, 11628, 11965, 11966, 11967, 11968, 11990, 11991, 11992, 11993, 11994, 1, 64, 65, 11667, 11668), 8), ('rotary', (11995, 11996, 1, 58, 59, 9513, 11628, 11997, 11998, 11999, 9489, 12000, 12001, 12002, 12003, 12004, 1, 64, 65, 11667, 11668), 8), ('mamba_block', (12005, 12006, 1, 58, 59, 12007, 12008, 12009, 12010, 12011, 12012, 12013, 12014, 12015, 12016, 12017, 12018, 11664, 12019, 1, 64, 65, 6674, 12020), 8), ('mamba_step', (12021, 11948, 1, 58, 59, 9513, 11628, 12022, 12023, 1, 64, 65, 11667, 11668), 8), ('attention_block', (12024, 12025, 12026, 1, 58, 59, 12007, 12027, 12028, 12029, 12030, 12031, 12032, 12033, 12034, 12035, 12036, 12014, 12037, 12038, 12039, 12040, 12041, 12042, 12043, 11664, 12019, 12044, 12045, 12046, 12047, 12048, 12049, 12050, 12051, 12052, 12053, 12054, 12055, 12056, 12057, 12058, 12059, 12060, 12061, 12062, 12063, 12064, 12065, 12066, 12067, 12068, 12069, 12070, 12071, 12072, 12073, 1, 64, 65, 6674, 12074, 12075), 8), ('attention_step', (12076, 11714, 1, 58, 59, 9513, 11628, 12022, 12077, 1, 64, 65, 11667, 11668), 8), ('small_mlp', (12078, 11708, 1, 58, 59, 9513, 11628, 12079, 12080, 12081, 12082, 12083, 12084, 12085, 12086, 1, 64, 65, 11667, 11668), 8), ('lm_head_loss', (12087, 12088, 12089, 1, 58, 59, 12090, 12091, 11797, 12092, 12093, 12094, 12095, 12096, 12097, 12098, 12099, 12100, 1, 64, 65, 11667, 11668), 8), ('lstm', (12101, 12102, 12103, 1, 58, 59, 9513, 12104, 782, 12105, 12106, 12107, 12108, 12109, 12110, 12111, 12112, 12113, 12114, 12115, 12116, 12117, 12118, 12119, 12120, 12121, 12122, 12123, 12124, 11945, 12125, 12126, 12127, 12128, 12129, 12130, 12131, 1, 64, 65, 12132, 12133, 6577, 12134, 12135), 8), ('gru', (12136, 12137, 12138, 1, 58, 59, 9513, 12104, 782, 12105, 12106, 12107, 12108, 12109, 12110, 12111, 12112, 12113, 12114, 12115, 12116, 12117, 12121, 12122, 12123, 12124, 11945, 12125, 12126, 12127, 12128, 1, 64, 65, 12132, 12133, 6577, 12134, 12135), 8), ('rnn', (12139, 12140, 12141, 1, 58, 59, 9513, 12104, 782, 12105, 12106, 12107, 12108, 12109, 12110, 12111, 12112, 12113, 12114, 12115, 12116, 12117, 12121, 12122, 12123, 12124, 11945, 12125, 12126, 12127, 12128, 1, 64, 65, 12132, 12133, 6577, 12134, 12135), 8), ('conv_block', (12142, 12143, 1, 58, 59, 9513, 12144, 11797, 12145, 12146, 12147, 12148, 12149, 12150, 12151, 12152, 1, 64, 65, 11667, 11668), 8), ('conv_linear', (12153, 12154, 1, 58, 59, 9513, 12155, 12156, 11797, 12157, 12147, 12158, 1, 64, 65, 11667, 11668), 8), ('lm_embedding', (12159, 11948, 1, 58, 59, 12160, 12161, 12162, 12163, 12164, 12165, 12166, 1, 64, 65, 11667, 11668), 8), ('lm_rows', (12167, 12168, 1, 58, 59, 6573, 12169, 6607, 12170, 12171, 1, 64, 65, 12172, 12173, 12174), 8), ('lm_pick', (12175, 12176, 12177, 1, 58, 59, 12178, 12179, 12180, 12181, 12182, 12183, 12184, 12185, 12186, 12187, 12188, 12189, 12190, 12191, 12192, 12193, 12194, 12195, 12196, 3885, 12197, 12198, 3906, 3907, 1, 64, 65, 11667, 11668), 8), ('lm_alive', (12199, 12200, 1, 58, 59, 12162, 12201, 12181, 12202, 1, 64, 65, 11667, 11668), 8), ('randperm', (12203, 12204, 12205, 12206, 1, 58, 59, 10440, 12207, 11979, 12208, 12209, 12210, 11983, 3907, 10424, 12211, 12212, 1, 64, 65, 11667, 11668), 8), ('embedding', (12213, 12214, 12215, 12216, 12217, 12218, 1, 58, 59, 12219, 12220, 12221, 12222, 12223, 11797, 12224, 12164, 12165, 12166, 9955, 12225, 12226, 12227, 12228, 12229, 12230, 12231, 12232, 12233, 12234, 12235, 12236, 12237, 12238, 1, 64, 65, 11667, 11668), 8), ('mse_loss', (12239, 12240, 12241, 3361, 1, 58, 59, 11703, 12242, 12243, 12244, 12245, 12246, 12247, 11968, 12248, 12249, 12250, 1, 64, 65, 11667, 11668), 8), ('l1_loss', (12251, 12240, 12241, 3361, 1, 58, 59, 11703, 12242, 12243, 12244, 12245, 12246, 12247, 11968, 12248, 12249, 12250, 1, 64, 65, 11667, 11668), 8), ('huber_loss', (12252, 12253, 12241, 3361, 1, 58, 59, 11703, 12242, 12243, 12254, 12245, 12246, 12255, 12256, 12257, 12258, 11968, 12259, 12260, 12261, 1, 64, 65, 11667, 11668), 8), ('cross_entropy', (12262, 12263, 12264, 12265, 12266, 12267, 12268, 12269, 1, 58, 59, 11703, 12270, 12271, 12243, 12272, 12273, 12274, 12275, 11968, 12276, 12277, 12278, 12279, 12280, 12281, 12282, 12283, 12284, 12285, 12286, 12287, 12280, 12245, 12246, 12288, 12289, 12290, 12291, 12292, 12293, 12294, 12295, 12296, 12297, 12298, 12299, 1, 64, 65, 11667, 11668), 8), ('accuracy', (12300, 1, 58, 59, 12301, 12302, 12303, 12304, 12305, 1, 64, 65, 10338, 12306), 8), ('log_loss', (12307, 12308, 1, 58, 59, 12301, 12302, 12309, 12310, 12311, 1, 64, 65, 10338, 12312), 8), ('roc_auc', (12313, 12314, 1, 58, 59, 12301, 12315, 12316, 12317, 1, 64, 65, 10338, 12318), 8), ('backward', (12319, 12320, 12321, 12322, 12323, 12324, 1, 58, 59, 12325, 12326, 12327, 12328, 12329, 12330), 8), ('grad', (12331, 12332, 1, 58, 59, 3663, 11628, 1, 64, 65, 12333, 12334), 8), ('grad_tensor', (12335, 12336, 12337, 12338, 1, 58, 59, 3663, 11628, 1, 64, 65, 11667, 11668), 8), ('vjp', (12339, 12340, 12341, 1, 58, 59, 12342, 12343, 12344, 12345, 12346, 12347, 12327, 12348, 1, 64, 65, 12349, 12350), 8), ('jvp', (12351, 12352, 1, 58, 59, 12342, 12343, 12344, 12353, 12354, 12355, 1, 64, 65, 11667, 11668), 8), ('hvp', (12356, 12357, 1, 58, 59, 12325, 12358, 12359, 12360, 12361, 12362, 1, 64, 65, 12363, 12364, 12365), 8), ('capture', (12366, 12367, 1, 58, 59, 12344, 12368, 12369, 12370, 1, 64, 65, 12371, 12372), 8), ('run', (12373, 12374, 12375, 1, 58, 59, 12376, 12377, 12378, 12379, 12380, 12381, 12382, 12383, 12384, 1, 64, 65, 12385, 12386), 8), ('scan', (12387, 12388, 12389, 12390, 1, 58, 59, 12391, 12392, 12393, 12394, 12395, 12396, 12397, 12398, 12399, 12400, 12401, 11945, 12402, 12121, 12403, 12404, 11984, 12405, 12406, 12407, 11383, 12408, 12409, 1, 64, 65, 12410, 12411, 12412, 12413, 12414), 8), ('checkpoint', (12415, 12416, 1, 58, 59, 12417, 12418, 12344, 12419, 12399, 12420, 12421, 11984, 12422, 12423, 12424, 12425, 12426, 12427, 1, 64, 65, 12428, 12429), 8), ('load_control', (12430, 12431, 1, 58, 59, 6424, 12432, 1, 64, 65, 12433, 12434, 12435, 12436, 12437, 12438, 12439, 12440, 12441, 12442, 12443, 12444, 12445, 9495, 12446), 8), ('load_training', (12447, 12448, 12449, 12450, 1, 58, 59, 6424, 12432, 11370, 12451, 12452, 1, 64, 65, 12371, 12453, 12444, 12454, 12455, 12456), 8), ('load_program', (12457, 12458, 1, 58, 59, 6424, 12432, 1, 64, 65, 12371, 12459), 8), ('load_partitioned', (12460, 1, 58, 59, 6424, 12432, 12461, 12462, 12463, 12464, 1, 64, 65, 12371, 12465), 8), ('load_distributed', (12466, 1, 58, 59, 6424, 12432, 12461, 12462, 12463, 12464, 1, 64, 65, 12371, 12467), 8), ('save_state', (12468, 12469, 12470, 1, 58, 59, 6424, 12471, 12359, 12472, 12473, 12474, 12475, 3885, 12476, 3906, 3907, 12477, 12478, 12479, 12480), 8), ('load_state', (12481, 12482, 12483, 12484, 1, 58, 59, 6424, 12432, 12473, 12485, 12486, 12487, 12488, 1, 64, 65, 12489, 12490, 9495, 12491, 12492, 12493, 1590, 12494), 8), ('load_weights', (12495, 12496, 12497, 12498, 1, 58, 59, 12499, 10181, 12500, 12501, 12502, 12503, 12504, 12505, 12506, 12507, 11517, 12508, 12509, 1, 64, 65, 12510, 12511), 8), ('zero_grad', (12512, 1, 58, 59, 9980, 12513, 12514, 12515), 8), ('optimizer', (12516, 12517, 12518, 1, 58, 59, 12519, 12520, 12521, 12522, 12523, 12524, 12525, 12526, 12527, 12528, 12529, 12530, 12531, 12532, 12533, 12534, 12535, 12536, 12537, 12538, 12539, 12540, 12541, 12542, 12543, 12544, 12545, 12546, 12547, 12548, 12549, 12550, 12551, 12552, 12553, 12554, 12555, 12556, 12557, 12558, 12559, 12560, 1, 64, 65, 12444, 12561), 8), ('step', (12562, 9934, 1, 58, 59, 12563, 12564, 12359, 12565, 12475), 8), ('scheduler_step', (12566, 1, 58, 59, 12563, 12564), 8), ('learning_rate', (12567, 1, 58, 59, 12563, 12564, 1, 64, 65, 10338, 12568), 8), ('optimizer_state', (12569, 12570, 6269, 1, 58, 59, 12563, 12564, 12571, 12572, 1, 64, 65, 1594, 12573, 12574, 12575, 12576), 8), ('load_optimizer_state', (12577, 1, 58, 59, 12563, 12564, 12571, 12578, 12579, 12580, 12581), 8), ('attention', (12582, 12583, 12584, 12585, 12586, 1, 58, 59, 12587, 12588, 12589, 12590, 12591, 10045, 12592, 12593, 12594, 12595, 12596, 12597, 12598, 12599, 12600, 12601, 12602, 12603, 12604, 12605, 12606, 12607, 1, 64, 65, 11667, 11668), 8), ('param_group_optimizer', (12608, 12609, 1, 58, 59, 12610, 12611, 12612, 12613, 12614, 12519, 12520, 12521, 12522, 12523, 12524, 12525, 12526, 12527, 12528, 12529, 12530, 12531, 12532, 12533, 12534, 12535, 12536, 12537, 12538, 12539, 12540, 12541, 12542, 12543, 12544, 12545, 12546, 12547, 12548, 12549, 12550, 12551, 12552, 12553, 12554, 12555, 12556, 12557, 12558, 12559, 12560, 1, 64, 65, 12444, 12561), 8), ('learning_rates', (12615, 1, 58, 59, 12563, 12564, 1, 64, 65, 12616, 12617), 8), ('optimizer_state_dict', (12618, 12619, 1, 58, 59, 12563, 12564, 1, 64, 65, 12620, 12621, 12622, 12623), 8), ('load_optimizer_state_dict', (12624, 1, 58, 59, 12563, 12564, 12625, 12626, 12627, 1, 64, 65, 2268, 12628), 8), ('scatter_add', (12629, 11708, 1, 58, 59, 9513, 11628, 12630, 12631, 6672, 12632, 12633, 12634, 1, 64, 65, 11667, 11668), 8), ('segment_sum', (12635, 11714, 1, 58, 59, 12636, 12637, 12638, 12639, 12640, 12641, 12642, 1, 64, 65, 11667, 11668), 8), ('segment_mean', (12643, 1, 58, 59, 12636, 12637, 12638, 12639, 12640, 12641, 12642, 1, 64, 65, 11667, 11668), 8), ('segment_max', (12644, 11708, 1, 58, 59, 12636, 12637, 12638, 12639, 12640, 12641, 12642, 1, 64, 65, 11667, 11668), 8), ('custom_op', (12645, 12646, 12647, 1, 58, 59, 12648, 12649, 12650, 12651, 12652, 12653, 12654, 12655, 12656, 12657, 12658, 12659, 12660, 1, 64, 65, 12661, 12662), 8), ('custom', (12663, 12664, 1, 58, 59, 12665, 12666, 12344, 12667, 12668, 1, 64, 65, 12428, 12669), 8), ('_function', (12670, 12671, 12672, 12673, 12674, 12675, 12676, 12677, 12678, 12679, 12680, 12681, 12682, 12683, 12684, 12685, 12686, 12687, 12688, 12689, 12690, 12691, 12692, 12693, 12694, 12695, 12696, 12697, 12698, 12699, 12700, 12701, 12702, 12703, 12704, 12705, 12706, 12707, 12708, 12709, 12710, 1, 58, 59, 12711, 12712, 12713, 12714, 12715, 12716, 12717, 12718, 12719, 12720, 12721, 12722, 12723, 12724, 12725, 12726, 12727, 12728, 12729, 12730, 12731, 12732, 1, 64, 65, 12428, 12733, 12734, 12735, 12736, 12737, 12738, 6227, 12739, 12740, 12741, 12742, 12743, 6577, 12744, 12745), 8), ('function_value', (12746, 12747, 12748, 12749, 1, 58, 59, 3663, 12750, 1, 64, 65, 11691, 12751), 8), ('function_report', (12752, 12753, 12754, 1, 58, 59, 12755, 12756, 12757, 1, 64, 65, 11638, 12758, 12759, 12760, 12761, 12762, 12763, 12764, 12765, 12766), 8), ('interpolate', (12767, 12768, 12769, 1, 58, 59, 9513, 11628, 12770, 12771, 12772, 12773, 12774, 12775, 12776, 12777, 12778, 12779, 12780, 12781, 12782, 12783, 12784, 12785, 12786, 12787, 12788, 1, 64, 65, 11667, 11668), 8), ('pixel_shuffle', (12789, 11708, 1, 58, 59, 9513, 11628, 12790, 12791, 1, 64, 65, 11667, 11668), 8), ('pixel_unshuffle', (12792, 11708, 1, 58, 59, 9513, 11628, 12793, 12794, 1, 64, 65, 11667, 11668), 8), ('conv1d', (12795, 12796, 1, 58, 59, 9513, 11628, 11797, 12797, 11799, 11800, 11801, 11802, 11803, 11804, 11805, 11806, 11807, 11808, 11809, 11810, 11811, 11812, 1, 64, 65, 11667, 11668), 8), ('conv3d', (12798, 12799, 1, 58, 59, 9513, 11628, 11797, 12800, 12801, 11800, 11801, 11802, 11803, 11804, 11805, 11806, 11807, 11808, 11809, 11810, 11811, 11812, 1, 64, 65, 11667, 11668), 8), ('conv_transpose1d', (12802, 12803, 1, 58, 59, 9513, 11628, 11797, 12804, 12805, 11800, 11801, 11802, 11803, 11820, 12806, 12807, 12808, 12809, 12810, 12811, 11810, 11811, 11812, 11808, 11809, 1, 64, 65, 11667, 11668), 8), ('conv_transpose2d', (12812, 12803, 1, 58, 59, 9513, 11628, 11797, 12813, 12814, 11800, 11801, 11802, 11803, 11820, 12806, 12807, 12808, 12809, 12810, 12811, 11810, 11811, 11812, 11808, 11809, 1, 64, 65, 11667, 11668), 8), ('conv_transpose3d', (12815, 12803, 1, 58, 59, 9513, 11628, 11797, 12816, 12817, 11800, 11801, 11802, 11803, 11820, 12806, 12807, 12808, 12809, 12810, 12811, 11810, 11811, 11812, 11808, 11809, 1, 64, 65, 11667, 11668), 8), ('max_pool1d', (12818, 1, 58, 59, 9513, 11628, 11815, 11816, 11817, 11818, 11819, 11820, 11821, 11822, 11808, 11809, 11823, 11824, 11825, 11826, 11827, 11828, 1, 64, 65, 11667, 11829, 11830, 2552, 11831, 11832), 8), ('avg_pool1d', (12819, 1, 58, 59, 9513, 11628, 11815, 11816, 11817, 11818, 11819, 11820, 11835, 11836, 11823, 11824, 11825, 11837, 11838, 11839, 1, 64, 65, 11667, 11668), 8), ('max_pool3d', (12820, 1, 58, 59, 9513, 11628, 11815, 11816, 11817, 11818, 11819, 11820, 11821, 11822, 11808, 11809, 11823, 11824, 11825, 11826, 11827, 11828, 1, 64, 65, 11667, 11829, 11830, 2552, 11831, 11832), 8), ('avg_pool3d', (12821, 1, 58, 59, 9513, 11628, 11815, 11816, 11817, 11818, 11819, 11820, 11835, 11836, 11823, 11824, 11825, 11837, 11838, 11839, 11840, 11841, 1, 64, 65, 11667, 11668), 8), ('adaptive_avg_pool1d', (12822, 1, 58, 59, 9513, 11628, 12823, 12824, 12825, 1, 64, 65, 11667, 11668), 8), ('adaptive_avg_pool2d', (12826, 1, 58, 59, 9513, 11628, 12823, 12824, 12825, 1, 64, 65, 11667, 11668), 8), ('adaptive_avg_pool3d', (12827, 1, 58, 59, 9513, 11628, 12823, 12824, 12825, 1, 64, 65, 11667, 11668), 8), ('adaptive_max_pool1d', (12828, 1, 58, 59, 9513, 11628, 12823, 12824, 12825, 11826, 11827, 11828, 1, 64, 65, 11667, 11829, 11830, 2552, 11831, 11832), 8), ('adaptive_max_pool2d', (12829, 1, 58, 59, 9513, 11628, 12823, 12824, 12825, 11826, 11827, 11828, 1, 64, 65, 11667, 11829, 11830, 2552, 11831, 11832), 8), ('sequence_mask', (12830, 12831, 1, 58, 59, 12832, 12833, 12834, 12835, 1, 64, 65, 11667, 11668), 8), ('topk', (12836, 12837, 12838, 1, 58, 59, 9513, 11628, 12839, 12840, 11755, 12841, 12842, 12843, 12844, 12845, 12846, 11758, 11753, 1, 64, 65, 12847, 12848, 2552, 12849), 8), ('logsumexp', (12850, 1, 58, 59, 9513, 11628, 11755, 12851, 11967, 11762, 12852, 11758, 11753, 11765, 11766, 1, 64, 65, 11667, 11668), 8), ('flip', (12853, 1, 58, 59, 9513, 11628, 12854, 12855, 1, 64, 65, 11667, 11668), 8), ('einsum', (12856, 1, 58, 59, 12857, 12858, 12859, 12860, 12861, 12862, 1, 64, 65, 11667, 11668), 8), ('stack', (12863, 1, 58, 59, 11774, 12864, 11755, 12865, 11777, 11758, 11753, 1, 64, 65, 11667, 11668), 8), ('slice', (12866, 1, 58, 59, 9513, 11628, 11755, 12867, 12868, 12869, 12870, 12871, 12872, 12873, 11758, 11753, 1, 64, 65, 11667, 11668), 8), ('index_select', (12874, 12875, 12876, 1, 58, 59, 11703, 11628, 12630, 12631, 6672, 12877, 1, 64, 65, 11667, 11668), 8), ('roll', (12878, 11714, 1, 58, 59, 9513, 11628, 12879, 12880, 12881, 12882, 12883, 12884, 1, 64, 65, 11667, 11668), 8), ('tile', (12885, 1, 58, 59, 9513, 11628, 12886, 12887, 12888, 12889, 1, 64, 65, 11667, 11668), 8), ('repeat', (12890, 1, 58, 59, 9513, 11628, 12891, 12892, 12893, 12894, 1, 64, 65, 11667, 11668), 8), ('repeat_interleave', (12895, 11708, 1, 58, 59, 9513, 11628, 12896, 12897, 12630, 12631, 1, 64, 65, 11667, 11668), 8), ('tril', (12898, 11708, 1, 58, 59, 9513, 11628, 12899, 12900, 1, 64, 65, 11667, 11668), 8), ('triu', (12901, 11708, 1, 58, 59, 9513, 11628, 12899, 12900, 1, 64, 65, 11667, 11668), 8), ('masked_fill', (12902, 1, 58, 59, 9513, 11628, 12903, 12904, 12905, 10042, 12906, 1, 64, 65, 11667, 11668), 8), ('clamp', (12907, 1, 58, 59, 9513, 11628, 12908, 12909, 12910, 12911, 12912, 12913, 12914, 12915, 1, 64, 65, 11667, 11668), 8), ('logical_xor', (12916, 1, 58, 59, 11703, 11704, 11705, 11706, 1, 64, 65, 11667, 11668), 8), ('one_hot', (12917, 11714, 1, 58, 59, 12094, 12918, 12919, 12920, 12921, 1, 64, 65, 11667, 11668), 8), ('min', (12922, 11760, 11708, 1, 58, 59, 9513, 11628, 11749, 11761, 11762, 11763, 11764, 11752, 11753, 11765, 11766, 1, 64, 65, 11667, 11668), 8), ('argmin', (12923, 12924, 11915, 11916, 11917, 1, 58, 59, 11703, 11628, 11755, 11918, 11919, 11762, 11920, 11921, 11922, 11923, 11758, 11753, 11765, 11766, 1, 64, 65, 11667, 11668), 8), ('var', (12925, 12926, 1, 58, 59, 9513, 11628, 11749, 11761, 12927, 12928, 12929, 11762, 11763, 11764, 11752, 11753, 11765, 11766, 1, 64, 65, 11667, 11668), 8), ('std', (12930, 1, 58, 59, 9513, 11628, 11749, 11761, 12927, 12928, 12929, 11762, 11763, 11764, 11752, 11753, 11765, 11766, 1, 64, 65, 11667, 11668), 8), ('sort', (12931, 12932, 1, 58, 59, 9513, 11628, 11755, 12841, 12842, 12933, 12934, 11758, 11753, 1, 64, 65, 12847, 12935, 2552, 12936), 8), ('argsort', (12937, 1, 58, 59, 9513, 11628, 11755, 12841, 12842, 12933, 12938, 11758, 11753, 1, 64, 65, 11667, 11668), 8), ('cumprod', (12939, 1, 58, 59, 9513, 11628, 11755, 12940, 11945, 11946, 11758, 11753, 1, 64, 65, 11667, 11668), 8), ('cummax', (12941, 1, 58, 59, 9513, 11628, 11755, 12940, 11945, 11946, 11758, 11753, 1, 64, 65, 11667, 11668), 8), ('cummin', (12942, 1, 58, 59, 9513, 11628, 11755, 12940, 11945, 11946, 11758, 11753, 1, 64, 65, 11667, 11668), 8), ('scatter', (12943, 12944, 1, 58, 59, 9513, 11628, 12630, 12631, 6672, 12877, 12633, 12634, 12945, 12946, 12947, 1, 64, 65, 11667, 11668), 8), ('scatter_reduce', (12948, 12949, 11714, 1, 58, 59, 9513, 11628, 12630, 12631, 6672, 12877, 12633, 12634, 12950, 12951, 12952, 12059, 12953, 12954, 12955, 12956, 1, 64, 65, 11667, 11668), 8), ('neg', (12957, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('square', (12958, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('rsqrt', (12959, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('outer', (12960, 12961, 1, 58, 59, 11703, 11704, 12962, 11706, 1, 64, 65, 11667, 11668), 8), ('arange', (12963, 1, 58, 59, 12964, 12965, 12966, 12967, 12968, 12969, 1, 64, 65, 11667, 11668), 8), ('eye', (12970, 1, 58, 59, 10440, 12971, 12972, 12973, 1, 64, 65, 11667, 11668), 8), ('scatter_nd', (12974, 12975, 1, 58, 59, 12636, 12976, 12977, 12978, 12979, 12980, 12981, 12982, 12983, 12059, 1, 64, 65, 11667, 11668), 8), ('non_max_suppression', (12984, 12985, 12986, 12987, 1, 58, 59, 12988, 12989, 12990, 12316, 12991, 12992, 12993, 12994, 12995, 12996, 12997, 12998, 12999, 1, 64, 65, 13000, 13001, 13002, 13003, 13004, 13005), 8), ('lgamma', (13006, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('digamma', (13007, 1, 58, 59, 9513, 11628, 1, 64, 65, 11667, 11668), 8), ('randn_like', (13008, 11708, 1, 58, 59, 9513, 11628, 11979, 11980, 11981, 11982, 11983, 3907, 11984, 11985, 11986, 1, 64, 65, 11667, 11668), 8), ('nb_log_prob', (13009, 13010, 1, 58, 59, 9513, 11628, 13011, 13012, 13013, 13014, 13015, 12533, 13016, 1, 64, 65, 11667, 11668), 8), ('zinb_log_prob', (13017, 13018, 1, 58, 59, 9513, 11628, 13011, 13012, 13013, 13014, 13015, 13019, 13020, 12533, 13016, 1, 64, 65, 11667, 11668), 8), ('poisson_log_prob', (13021, 1, 58, 59, 9513, 11628, 13022, 13023, 1, 64, 65, 11667, 11668), 8), ('gamma_sample', (13024, 11948, 1, 58, 59, 13025, 13026, 13022, 13027, 11979, 11980, 11981, 11982, 11983, 3907, 11984, 11985, 11986, 1, 64, 65, 11667, 11668), 8), ('poisson_sample', (13028, 1, 58, 59, 13022, 13029, 11979, 11980, 11981, 11982, 11983, 3907, 11984, 11985, 11986, 1, 64, 65, 11667, 11668), 8), ('fft', (13030, 13031, 1, 58, 59, 11703, 11628, 13032, 13033, 13034, 13035, 13036, 13037, 13038, 13039, 13040, 1, 64, 65, 11667, 11668), 8), ('ifft', (13041, 11708, 1, 58, 59, 11703, 11628, 13032, 13033, 13034, 13035, 13036, 13037, 13038, 13039, 13040, 1, 64, 65, 11667, 11668), 8), ('rfft', (13042, 13043, 1, 58, 59, 11703, 11628, 13032, 13033, 13034, 13035, 13036, 13037, 13038, 13039, 13040, 1, 64, 65, 11667, 11668), 8), ('irfft', (13044, 13045, 1, 58, 59, 11703, 11628, 13032, 13033, 13034, 13035, 13036, 13037, 13038, 13039, 13040, 1, 64, 65, 11667, 11668), 8), ('fftn', (13046, 13047, 1, 58, 59, 11703, 11628, 13048, 13049, 13050, 13051, 13052, 13053, 13038, 13039, 13040, 1, 64, 65, 11667, 11668), 8), ('ifftn', (13054, 11708, 1, 58, 59, 11703, 11628, 13048, 13049, 13050, 13051, 13052, 13053, 13038, 13039, 13040, 1, 64, 65, 11667, 11668), 8), ('rfftn', (13055, 13056, 1, 58, 59, 11703, 11628, 13048, 13049, 13050, 13051, 13052, 13053, 13038, 13039, 13040, 1, 64, 65, 11667, 11668), 8), ('irfftn', (13057, 1, 58, 59, 11703, 11628, 13048, 13049, 13050, 13051, 13052, 13053, 13038, 13039, 13040, 1, 64, 65, 11667, 11668), 8), ('fft2', (13058, 1, 58, 59, 11703, 11628, 13048, 13049, 13050, 13059, 13060, 13061, 13038, 13039, 13040, 1, 64, 65, 11667, 11668), 8), ('ifft2', (13062, 1, 58, 59, 11703, 11628, 13048, 13049, 13050, 13059, 13060, 13061, 13038, 13039, 13040, 1, 64, 65, 11667, 11668), 8), ('rfft2', (13063, 1, 58, 59, 11703, 11628, 13048, 13049, 13050, 13059, 13060, 13061, 13038, 13039, 13040, 1, 64, 65, 11667, 11668), 8), ('irfft2', (13064, 1, 58, 59, 11703, 11628, 13048, 13049, 13050, 13059, 13060, 13061, 13038, 13039, 13040, 1, 64, 65, 11667, 11668), 8), ('afno2d', (13065, 13066, 13067, 13068, 1, 58, 59, 9513, 11628, 13069, 13070, 13071, 13072, 13073, 13074, 13075, 13076, 13077, 13078, 13079, 13080, 13081, 13082, 13083, 1, 64, 65, 11667, 11668), 8), ('batch_norm', (13084, 13085, 13086, 1, 58, 59, 11703, 11628, 13087, 13088, 13089, 13090, 13091, 13092, 11968, 13093, 13094, 11800, 13095, 13094, 3070, 13096, 13097, 13098, 13099, 13100, 11972, 11973, 1, 64, 65, 11667, 11668), 8), ('group_norm', (13101, 13102, 1, 58, 59, 11703, 11628, 13103, 13104, 11968, 13093, 13094, 11800, 13095, 13094, 11972, 11973, 1, 64, 65, 11667, 11668), 8), ('instance_norm', (13105, 13106, 1, 58, 59, 11703, 11628, 13107, 13108, 13109, 13110, 13111, 11968, 13093, 13094, 11800, 13095, 13094, 13112, 13113, 13114, 13098, 13099, 13100, 11972, 11973, 1, 64, 65, 11667, 11668), 8), ('prelu', (13115, 11708, 1, 58, 59, 11703, 11628, 11797, 13116, 13117, 1, 64, 65, 11667, 11668), 8), ('mish', (13118, 1, 58, 59, 11703, 11628, 1, 64, 65, 11667, 11668), 8), ('multihead_attention', (13119, 13120, 13121, 13122, 13123, 13124, 1, 58, 59, 12587, 13125, 12589, 13126, 10045, 13127, 13128, 13129, 13130, 13131, 13132, 13133, 13134, 13135, 13136, 13137, 13138, 13139, 13140, 13141, 13142, 13143, 13144, 13145, 13146, 12593, 13147, 13148, 13149, 13150, 12600, 13151, 12597, 13152, 13153, 13154, 13155, 11979, 11980, 11981, 11982, 11983, 3907, 11984, 11985, 11986, 1, 64, 65, 11667, 11668), 8), ('positional_encoding', (13156, 13157, 1, 58, 59, 9513, 13158, 12597, 13159, 13153, 13154, 13155, 11979, 11980, 11981, 11982, 11983, 3907, 11984, 11985, 11986, 1, 64, 65, 11667, 11668), 8), ('smooth_l1_loss', (13160, 13161, 1, 58, 59, 11703, 11628, 12243, 13162, 12245, 12246, 12247, 11849, 13163, 13164, 1, 64, 65, 11667, 11668), 8), ('nll_loss', (13165, 13166, 13167, 1, 58, 59, 11703, 13168, 12243, 13169, 13170, 11968, 13171, 13172, 13173, 13174, 12245, 12246, 12247, 1, 64, 65, 11667, 11668), 8), ('kl_div', (13175, 13176, 13177, 13178, 1, 58, 59, 11703, 11628, 12243, 13179, 12245, 13180, 13181, 13182, 13183, 13184, 1, 64, 65, 11667, 11668), 8), ('binary_cross_entropy_with_logits', (13185, 13186, 13187, 13188, 1, 58, 59, 11703, 11628, 12243, 13189, 11968, 13190, 13191, 13192, 12245, 12246, 12247, 13193, 13194, 13195, 13196, 1, 64, 65, 11667, 11668), 8), ('ctc_loss', (13197, 13198, 13199, 1, 58, 59, 13200, 13201, 13202, 13203, 13204, 13205, 13206, 13207, 13208, 13209, 13210, 12245, 13211, 13212, 13213, 13214, 1, 64, 65, 11667, 11668), 8), ('selective_scan', (13215, 13216, 1, 58, 59, 13217, 13218, 13219, 13220, 13221, 13222, 13223, 13224, 13225, 13226, 13227, 13228, 1, 64, 65, 11667, 11668), 8), ('ssd_scan', (13229, 13230, 1, 58, 59, 9513, 13231, 13232, 13233, 13234, 13221, 13235, 13227, 13236, 1, 64, 65, 11667, 11668), 8), ('trapezoid_scan', (13237, 13238, 11948, 1, 58, 59, 12346, 13239, 12839, 13240, 13241, 13242, 13233, 13243, 13244, 13245, 13246, 13247, 13227, 13236, 13248, 13249, 1, 64, 65, 11667, 11668), 8), ('nn_conv', (13250, 13251, 13252, 1, 58, 59, 13253, 13254, 13255, 12633, 13256, 13257, 13258, 11797, 13259, 13260, 13261, 13262, 12947, 13263, 13264, 13265, 11800, 11801, 1, 64, 65, 11667, 11668), 8), ('dmpnn', (13266, 13267, 13268, 1, 58, 59, 13269, 13270, 13271, 13272, 12633, 13273, 13257, 13274, 13275, 13276, 13277, 7163, 13278, 13279, 13280, 13281, 13282, 13283, 13284, 13285, 13286, 13287, 13288, 13289, 13290, 13291, 13292, 13293, 13294, 13295, 13296, 13297, 13298, 13299, 13300, 13301, 13302, 13303, 13304, 13305, 13306, 13307, 13308, 13309, 3070, 13154, 13155, 11979, 11980, 11981, 11982, 11983, 3907, 11984, 11985, 11986, 13310, 13311, 13312, 13313, 13314, 13315, 13316, 13317, 13318, 13319, 13320, 13321, 13322, 13323, 13324, 13325, 13326, 13327, 13328, 13329, 13330, 13331, 13332, 13333, 13334, 13335, 13336, 13337, 13338, 13339, 13340, 13341, 13342, 13343, 13344, 13345, 13346, 11973, 1, 64, 65, 11667, 11668), 8), ('mesh_block', (13347, 13348, 13349, 1, 58, 59, 13350, 13351, 13352, 13353, 13354, 13355, 13356, 13357, 13358, 13359, 13360, 13361, 13362, 13363, 13364, 13365, 13366, 13298, 11972, 11973, 13367, 13368, 1, 64, 65, 11667, 11668), 8),), _doc)
+_set_docs(Session, (('close', (11629,), 8), ('reset', (11630, 11631, 11632, 11633), 8), ('free', (11634, 1, 58, 59, 3663, 11635), 8), ('gradient_report', (11636, 11637, 11638, 1, 58, 59, 11639, 11640, 11641, 11642, 11643, 11644, 1, 64, 65, 11645, 11646, 11647, 11648), 8), ('execution_profile_begin', (11649, 11650), 8), ('execution_profile_end', (11651, 11652, 11653, 1, 64, 65, 11654, 11655, 11656, 11657), 8), ('profile_reset', (11658,), 8), ('profile_report', (11659, 11660, 11661, 1, 64, 65, 11645, 11662, 11663, 11664), 8), ('tensor', (11665, 11666, 1, 58, 59, 11667, 11668, 11669, 11670, 11671, 11672, 11673, 1, 64, 65, 11674, 11675), 8), ('upload', (11676, 11677, 11678, 1, 58, 59, 11679, 11680, 11681, 9520, 11682, 1, 64, 65, 11674, 11683), 8), ('ids', (11684, 11685, 1, 58, 59, 11686, 11687, 1, 64, 65, 11674, 11675), 8), ('state', (11688, 11689, 1, 58, 59, 11667, 11690, 11691, 11692, 11693, 1, 64, 65, 11674, 11675), 8), ('shape', (11694, 1, 58, 59, 3663, 11635, 1, 64, 65, 3284, 11695), 8), ('numpy', (11696, 11697, 1, 58, 59, 3663, 11635, 1, 64, 65, 11698, 11699), 8), ('scalar', (11700, 1, 58, 59, 3663, 11635, 1, 64, 65, 10345, 11701), 8), ('full', (11702, 1, 58, 59, 11703, 11704, 10049, 11705, 1, 64, 65, 11674, 11675), 8), ('copy', (11706, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('detach', (11707, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('matmul', (11708, 11709, 1, 58, 59, 11710, 11711, 11712, 11713, 1, 64, 65, 11674, 11675), 8), ('add', (11714, 11715, 1, 58, 59, 11710, 11711, 11712, 11713, 11716, 11717, 1, 64, 65, 11674, 11675), 8), ('sub', (11718, 1, 58, 59, 11710, 11711, 11712, 11713, 1, 64, 65, 11674, 11675), 8), ('mul', (11719, 1, 58, 59, 11710, 11711, 11712, 11713, 1, 64, 65, 11674, 11675), 8), ('div', (11720, 11721, 1, 58, 59, 11710, 11711, 11712, 11713, 11722, 11723, 11724, 1, 64, 65, 11674, 11675), 8), ('relu', (11725, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('sigmoid', (11726, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('tanh', (11727, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('exp', (11728, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('log', (11729, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('sqrt', (11730, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('scale', (11731, 1, 58, 59, 9520, 11635, 11732, 11733, 1, 64, 65, 11674, 11675), 8), ('transpose', (11734, 1, 58, 59, 9520, 11635, 11735, 11736, 11737, 11738, 1, 64, 65, 11674, 11675), 8), ('permute', (11739, 1, 58, 59, 9520, 11635, 11740, 11741, 11742, 11743, 11744, 1, 64, 65, 11674, 11675), 8), ('reshape', (11745, 1, 58, 59, 9520, 11635, 11746, 11747, 11748, 1, 64, 65, 11674, 11675), 8), ('flatten', (11749, 11750, 1, 58, 59, 11710, 11635, 11751, 11752, 11753, 11754, 1, 64, 65, 11674, 11675), 8), ('squeeze', (11755, 1, 58, 59, 9520, 11635, 11756, 11757, 11758, 11759, 11760, 1, 64, 65, 11674, 11675), 8), ('unsqueeze', (11761, 1, 58, 59, 9520, 11635, 11762, 11763, 11764, 11765, 11760, 1, 64, 65, 11674, 11675), 8), ('sum', (11766, 11767, 11715, 1, 58, 59, 9520, 11635, 11756, 11768, 11769, 11770, 11771, 11759, 11760, 11772, 11773, 1, 64, 65, 11674, 11675), 8), ('mean', (11774, 11767, 11715, 1, 58, 59, 9520, 11635, 11756, 11768, 11769, 11770, 11771, 11759, 11760, 11772, 11773, 1, 64, 65, 11674, 11675), 8), ('max', (11775, 11767, 11715, 1, 58, 59, 9520, 11635, 11756, 11768, 11769, 11770, 11771, 11759, 11760, 11772, 11773, 1, 64, 65, 11674, 11675), 8), ('softmax', (11776, 1, 58, 59, 9520, 11635, 11762, 11777, 11778, 11765, 11760, 1, 64, 65, 11674, 11675), 8), ('log_softmax', (11779, 1, 58, 59, 9520, 11635, 11762, 11777, 11778, 11765, 11760, 1, 64, 65, 11674, 11675), 8), ('cat', (11780, 11715, 1, 58, 59, 11781, 11782, 11762, 11783, 11784, 11765, 11760, 1, 64, 65, 11674, 11675), 8), ('split', (11785, 11786, 1, 58, 59, 9520, 11635, 11787, 11788, 11789, 11762, 11783, 11784, 11765, 11760, 1, 64, 65, 11790, 11791), 8), ('take', (11792, 11793, 11794, 11795, 1, 58, 59, 11796, 11797, 11798, 11710, 11799, 11800, 11801, 1, 64, 65, 11674, 11675), 8), ('conv2d', (11802, 11803, 1, 58, 59, 9520, 11635, 11804, 11805, 11806, 11807, 11808, 11809, 11810, 11811, 11812, 11813, 11814, 11815, 11816, 11817, 11818, 11819, 1, 64, 65, 11674, 11675), 8), ('max_pool2d', (11820, 11821, 1, 58, 59, 9520, 11635, 11822, 11823, 11824, 11825, 11826, 11827, 11828, 11829, 11815, 11816, 11830, 11831, 11832, 11833, 11834, 11835, 1, 64, 65, 11674, 11836, 11837, 2552, 11838, 11839), 8), ('avg_pool2d', (11840, 11841, 11721, 1, 58, 59, 9520, 11635, 11822, 11823, 11824, 11825, 11826, 11827, 11842, 11843, 11830, 11831, 11832, 11844, 11845, 11846, 11847, 11848, 1, 64, 65, 11674, 11675), 8), ('erf', (11849, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('gelu', (11850, 11715, 1, 58, 59, 9520, 11635, 11851, 11852, 11853, 1, 64, 65, 11674, 11675), 8), ('softplus', (11854, 11855, 1, 58, 59, 9520, 11635, 11856, 11857, 11858, 11859, 1, 64, 65, 11674, 11675), 8), ('silu', (11860, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('leaky_relu', (11861, 11862, 1, 58, 59, 9520, 11635, 11863, 11864, 1, 64, 65, 11674, 11675), 8), ('elu', (11865, 1, 58, 59, 9520, 11635, 11866, 11867, 1, 64, 65, 11674, 11675), 8), ('hardsigmoid', (11868, 11869, 1, 58, 59, 9520, 11635, 11870, 11871, 11872, 11873, 1, 64, 65, 11674, 11675), 8), ('hardswish', (11874, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('abs', (11875, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('floor', (11876, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('ceil', (11877, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('round', (11878, 11879, 1, 58, 59, 9520, 11635, 11880, 11881, 11882, 1, 64, 65, 11674, 11675), 8), ('sin', (11883, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('cos', (11884, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('sign', (11885, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('reciprocal', (11886, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('pow', (11887, 11888, 1, 58, 59, 9520, 11635, 11889, 11890, 11891, 11892, 1, 64, 65, 11674, 11675), 8), ('minimum', (11893, 1, 58, 59, 11710, 11711, 11712, 11713, 1, 64, 65, 11674, 11675), 8), ('maximum', (11894, 1, 58, 59, 11710, 11711, 11712, 11713, 1, 64, 65, 11674, 11675), 8), ('where', (11895, 11896, 1, 58, 59, 11897, 11898, 11899, 11710, 11711, 11712, 11713, 1, 64, 65, 11674, 11675), 8), ('eq', (11900, 11901, 11902, 1, 58, 59, 11710, 11711, 11712, 11713, 1, 64, 65, 11674, 11675), 8), ('equal', (11903, 11904, 11905, 1, 58, 59, 11710, 11906, 11712, 11907, 1, 64, 65, 10345, 11908), 8), ('not_equal', (11909, 1, 58, 59, 11710, 11711, 11712, 11713, 1, 64, 65, 11674, 11675), 8), ('greater', (11910, 1, 58, 59, 11710, 11711, 11712, 11713, 1, 64, 65, 11674, 11675), 8), ('greater_equal', (11911, 1, 58, 59, 11710, 11711, 11712, 11713, 1, 64, 65, 11674, 11675), 8), ('less', (11912, 1, 58, 59, 11710, 11711, 11712, 11713, 1, 64, 65, 11674, 11675), 8), ('less_equal', (11913, 1, 58, 59, 11710, 11711, 11712, 11713, 1, 64, 65, 11674, 11675), 8), ('logical_not', (11914, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('logical_and', (11915, 1, 58, 59, 11710, 11711, 11712, 11713, 1, 64, 65, 11674, 11675), 8), ('logical_or', (11916, 1, 58, 59, 11710, 11711, 11712, 11713, 1, 64, 65, 11674, 11675), 8), ('expand', (11917, 1, 58, 59, 9520, 11635, 11746, 11918, 11919, 1, 64, 65, 11674, 11675), 8), ('argmax', (11920, 11921, 11922, 11923, 11924, 1, 58, 59, 11710, 11635, 11762, 11925, 11926, 11769, 11927, 11928, 11929, 11930, 11765, 11760, 11772, 11773, 1, 64, 65, 11674, 11675), 8), ('pad', (11931, 11932, 11933, 11934, 1, 58, 59, 11710, 11635, 11935, 11936, 11937, 11597, 11938, 11939, 11940, 11941, 11942, 11943, 1, 64, 65, 11674, 11675), 8), ('any', (11944, 1, 58, 59, 9520, 11635, 11756, 11768, 11769, 11770, 11771, 11759, 11760, 11772, 11773, 1, 64, 65, 11674, 11675), 8), ('all', (11945, 1, 58, 59, 9520, 11635, 11756, 11768, 11769, 11770, 11771, 11759, 11760, 11772, 11773, 1, 64, 65, 11674, 11675), 8), ('cumsum', (11946, 11947, 1, 58, 59, 9520, 11635, 11762, 11948, 11949, 11950, 11951, 11952, 11953, 11765, 11760, 1, 64, 65, 11674, 11675), 8), ('index', (11954, 11955, 1, 58, 59, 9520, 11635, 11956, 11957, 11958, 11743, 11959, 1, 64, 65, 11674, 11675), 8), ('linear', (11960, 11961, 11962, 1, 58, 59, 9520, 11635, 11804, 11963, 11964, 11807, 11808, 11965, 11966, 11967, 1, 64, 65, 11674, 11675), 8), ('layer_norm', (11968, 11969, 11970, 11971, 1, 58, 59, 11710, 11635, 11972, 11973, 11974, 11975, 11976, 11977, 11807, 11978, 11979, 11980, 1, 64, 65, 11674, 11675), 8), ('dropout', (11981, 11982, 11983, 11984, 1, 58, 59, 9520, 11635, 9494, 11985, 11986, 11987, 11988, 11989, 11990, 3907, 11991, 11992, 11993, 1, 64, 65, 11674, 11675), 8), ('rms_norm', (11994, 11995, 11996, 1, 58, 59, 11710, 11635, 11972, 11973, 11974, 11975, 11997, 11998, 11999, 12000, 12001, 1, 64, 65, 11674, 11675), 8), ('rotary', (12002, 12003, 1, 58, 59, 9520, 11635, 12004, 12005, 12006, 9496, 12007, 12008, 12009, 12010, 12011, 1, 64, 65, 11674, 11675), 8), ('mamba_block', (12012, 12013, 1, 58, 59, 12014, 12015, 12016, 12017, 12018, 12019, 12020, 12021, 12022, 12023, 12024, 12025, 11671, 12026, 1, 64, 65, 6681, 12027), 8), ('mamba_step', (12028, 11955, 1, 58, 59, 9520, 11635, 12029, 12030, 1, 64, 65, 11674, 11675), 8), ('attention_block', (12031, 12032, 12033, 1, 58, 59, 12014, 12034, 12035, 12036, 12037, 12038, 12039, 12040, 12041, 12042, 12043, 12021, 12044, 12045, 12046, 12047, 12048, 12049, 12050, 11671, 12026, 12051, 12052, 12053, 12054, 12055, 12056, 12057, 12058, 12059, 12060, 12061, 12062, 12063, 12064, 12065, 12066, 12067, 12068, 12069, 12070, 12071, 12072, 12073, 12074, 12075, 12076, 12077, 12078, 12079, 12080, 1, 64, 65, 6681, 12081, 12082), 8), ('attention_step', (12083, 11721, 1, 58, 59, 9520, 11635, 12029, 12084, 1, 64, 65, 11674, 11675), 8), ('small_mlp', (12085, 11715, 1, 58, 59, 9520, 11635, 12086, 12087, 12088, 12089, 12090, 12091, 12092, 12093, 1, 64, 65, 11674, 11675), 8), ('lm_head_loss', (12094, 12095, 12096, 1, 58, 59, 12097, 12098, 11804, 12099, 12100, 12101, 12102, 12103, 12104, 12105, 12106, 12107, 1, 64, 65, 11674, 11675), 8), ('lstm', (12108, 12109, 12110, 1, 58, 59, 9520, 12111, 782, 12112, 12113, 12114, 12115, 12116, 12117, 12118, 12119, 12120, 12121, 12122, 12123, 12124, 12125, 12126, 12127, 12128, 12129, 12130, 12131, 11952, 12132, 12133, 12134, 12135, 12136, 12137, 12138, 1, 64, 65, 12139, 12140, 6584, 12141, 12142), 8), ('gru', (12143, 12144, 12145, 1, 58, 59, 9520, 12111, 782, 12112, 12113, 12114, 12115, 12116, 12117, 12118, 12119, 12120, 12121, 12122, 12123, 12124, 12128, 12129, 12130, 12131, 11952, 12132, 12133, 12134, 12135, 1, 64, 65, 12139, 12140, 6584, 12141, 12142), 8), ('rnn', (12146, 12147, 12148, 1, 58, 59, 9520, 12111, 782, 12112, 12113, 12114, 12115, 12116, 12117, 12118, 12119, 12120, 12121, 12122, 12123, 12124, 12128, 12129, 12130, 12131, 11952, 12132, 12133, 12134, 12135, 1, 64, 65, 12139, 12140, 6584, 12141, 12142), 8), ('conv_block', (12149, 12150, 1, 58, 59, 9520, 12151, 11804, 12152, 12153, 12154, 12155, 12156, 12157, 12158, 12159, 1, 64, 65, 11674, 11675), 8), ('conv_linear', (12160, 12161, 1, 58, 59, 9520, 12162, 12163, 11804, 12164, 12154, 12165, 1, 64, 65, 11674, 11675), 8), ('lm_embedding', (12166, 11955, 1, 58, 59, 12167, 12168, 12169, 12170, 12171, 12172, 12173, 1, 64, 65, 11674, 11675), 8), ('lm_rows', (12174, 12175, 1, 58, 59, 6580, 12176, 6614, 12177, 12178, 1, 64, 65, 12179, 12180, 12181), 8), ('lm_pick', (12182, 12183, 12184, 1, 58, 59, 12185, 12186, 12187, 12188, 12189, 12190, 12191, 12192, 12193, 12194, 12195, 12196, 12197, 12198, 12199, 12200, 12201, 12202, 12203, 3885, 12204, 12205, 3906, 3907, 1, 64, 65, 11674, 11675), 8), ('lm_alive', (12206, 12207, 1, 58, 59, 12169, 12208, 12188, 12209, 1, 64, 65, 11674, 11675), 8), ('randperm', (12210, 12211, 12212, 12213, 1, 58, 59, 10447, 12214, 11986, 12215, 12216, 12217, 11990, 3907, 10431, 12218, 12219, 1, 64, 65, 11674, 11675), 8), ('embedding', (12220, 12221, 12222, 12223, 12224, 12225, 1, 58, 59, 12226, 12227, 12228, 12229, 12230, 11804, 12231, 12171, 12172, 12173, 9962, 12232, 12233, 12234, 12235, 12236, 12237, 12238, 12239, 12240, 12241, 12242, 12243, 12244, 12245, 1, 64, 65, 11674, 11675), 8), ('mse_loss', (12246, 12247, 12248, 3361, 1, 58, 59, 11710, 12249, 12250, 12251, 12252, 12253, 12254, 11975, 12255, 12256, 12257, 1, 64, 65, 11674, 11675), 8), ('l1_loss', (12258, 12247, 12248, 3361, 1, 58, 59, 11710, 12249, 12250, 12251, 12252, 12253, 12254, 11975, 12255, 12256, 12257, 1, 64, 65, 11674, 11675), 8), ('huber_loss', (12259, 12260, 12248, 3361, 1, 58, 59, 11710, 12249, 12250, 12261, 12252, 12253, 12262, 12263, 12264, 12265, 11975, 12266, 12267, 12268, 1, 64, 65, 11674, 11675), 8), ('cross_entropy', (12269, 12270, 12271, 12272, 12273, 12274, 12275, 12276, 1, 58, 59, 11710, 12277, 12278, 12250, 12279, 12280, 12281, 12282, 11975, 12283, 12284, 12285, 12286, 12287, 12288, 12289, 12290, 12291, 12292, 12293, 12294, 12287, 12252, 12253, 12295, 12296, 12297, 12298, 12299, 12300, 12301, 12302, 12303, 12304, 12305, 12306, 1, 64, 65, 11674, 11675), 8), ('accuracy', (12307, 1, 58, 59, 12308, 12309, 12310, 12311, 12312, 1, 64, 65, 10345, 12313), 8), ('log_loss', (12314, 12315, 1, 58, 59, 12308, 12309, 12316, 12317, 12318, 1, 64, 65, 10345, 12319), 8), ('roc_auc', (12320, 12321, 1, 58, 59, 12308, 12322, 12323, 12324, 1, 64, 65, 10345, 12325), 8), ('backward', (12326, 12327, 12328, 12329, 12330, 12331, 1, 58, 59, 12332, 12333, 12334, 12335, 12336, 12337), 8), ('grad', (12338, 12339, 1, 58, 59, 3663, 11635, 1, 64, 65, 12340, 12341), 8), ('grad_tensor', (12342, 12343, 12344, 12345, 1, 58, 59, 3663, 11635, 1, 64, 65, 11674, 11675), 8), ('vjp', (12346, 12347, 12348, 1, 58, 59, 12349, 12350, 12351, 12352, 12353, 12354, 12334, 12355, 1, 64, 65, 12356, 12357), 8), ('jvp', (12358, 12359, 1, 58, 59, 12349, 12350, 12351, 12360, 12361, 12362, 1, 64, 65, 11674, 11675), 8), ('hvp', (12363, 12364, 1, 58, 59, 12332, 12365, 12366, 12367, 12368, 12369, 1, 64, 65, 12370, 12371, 12372), 8), ('capture', (12373, 12374, 1, 58, 59, 12351, 12375, 12376, 12377, 1, 64, 65, 12378, 12379), 8), ('run', (12380, 12381, 12382, 1, 58, 59, 12383, 12384, 12385, 12386, 12387, 12388, 12389, 12390, 12391, 1, 64, 65, 12392, 12393), 8), ('scan', (12394, 12395, 12396, 12397, 1, 58, 59, 12398, 12399, 12400, 12401, 12402, 12403, 12404, 12405, 12406, 12407, 12408, 11952, 12409, 12128, 12410, 12411, 11991, 12412, 12413, 12414, 11390, 12415, 12416, 1, 64, 65, 12417, 12418, 12419, 12420, 12421), 8), ('checkpoint', (12422, 12423, 1, 58, 59, 12424, 12425, 12351, 12426, 12406, 12427, 12428, 11991, 12429, 12430, 12431, 12432, 12433, 12434, 1, 64, 65, 12435, 12436), 8), ('load_control', (12437, 12438, 1, 58, 59, 6431, 12439, 1, 64, 65, 12440, 12441, 12442, 12443, 12444, 12445, 12446, 12447, 12448, 12449, 12450, 12451, 12452, 9502, 12453), 8), ('load_training', (12454, 12455, 12456, 12457, 1, 58, 59, 6431, 12439, 11377, 12458, 12459, 1, 64, 65, 12378, 12460, 12451, 12461, 12462, 12463), 8), ('load_program', (12464, 12465, 1, 58, 59, 6431, 12439, 1, 64, 65, 12378, 12466), 8), ('load_partitioned', (12467, 1, 58, 59, 6431, 12439, 12468, 12469, 12470, 12471, 1, 64, 65, 12378, 12472), 8), ('load_distributed', (12473, 1, 58, 59, 6431, 12439, 12468, 12469, 12470, 12471, 1, 64, 65, 12378, 12474), 8), ('save_state', (12475, 12476, 12477, 1, 58, 59, 6431, 12478, 12366, 12479, 12480, 12481, 12482, 3885, 12483, 3906, 3907, 12484, 12485, 12486, 12487), 8), ('load_state', (12488, 12489, 12490, 12491, 1, 58, 59, 6431, 12439, 12480, 12492, 12493, 12494, 12495, 1, 64, 65, 12496, 12497, 9502, 12498, 12499, 12500, 1590, 12501), 8), ('load_weights', (12502, 12503, 12504, 12505, 1, 58, 59, 12506, 10188, 12507, 12508, 12509, 12510, 12511, 12512, 12513, 12514, 11524, 12515, 12516, 1, 64, 65, 12517, 12518), 8), ('zero_grad', (12519, 1, 58, 59, 9987, 12520, 12521, 12522), 8), ('optimizer', (12523, 12524, 12525, 1, 58, 59, 12526, 12527, 12528, 12529, 12530, 12531, 12532, 12533, 12534, 12535, 12536, 12537, 12538, 12539, 12540, 12541, 12542, 12543, 12544, 12545, 12546, 12547, 12548, 12549, 12550, 12551, 12552, 12553, 12554, 12555, 12556, 12557, 12558, 12559, 12560, 12561, 12562, 12563, 12564, 12565, 12566, 12567, 1, 64, 65, 12451, 12568), 8), ('step', (12569, 9941, 1, 58, 59, 12570, 12571, 12366, 12572, 12482), 8), ('scheduler_step', (12573, 1, 58, 59, 12570, 12571), 8), ('learning_rate', (12574, 1, 58, 59, 12570, 12571, 1, 64, 65, 10345, 12575), 8), ('optimizer_state', (12576, 12577, 6276, 1, 58, 59, 12570, 12571, 12578, 12579, 1, 64, 65, 1594, 12580, 12581, 12582, 12583), 8), ('load_optimizer_state', (12584, 1, 58, 59, 12570, 12571, 12578, 12585, 12586, 12587, 12588), 8), ('attention', (12589, 12590, 12591, 12592, 12593, 1, 58, 59, 12594, 12595, 12596, 12597, 12598, 10052, 12599, 12600, 12601, 12602, 12603, 12604, 12605, 12606, 12607, 12608, 12609, 12610, 12611, 12612, 12613, 12614, 1, 64, 65, 11674, 11675), 8), ('param_group_optimizer', (12615, 12616, 1, 58, 59, 12617, 12618, 12619, 12620, 12621, 12526, 12527, 12528, 12529, 12530, 12531, 12532, 12533, 12534, 12535, 12536, 12537, 12538, 12539, 12540, 12541, 12542, 12543, 12544, 12545, 12546, 12547, 12548, 12549, 12550, 12551, 12552, 12553, 12554, 12555, 12556, 12557, 12558, 12559, 12560, 12561, 12562, 12563, 12564, 12565, 12566, 12567, 1, 64, 65, 12451, 12568), 8), ('learning_rates', (12622, 1, 58, 59, 12570, 12571, 1, 64, 65, 12623, 12624), 8), ('optimizer_state_dict', (12625, 12626, 1, 58, 59, 12570, 12571, 1, 64, 65, 12627, 12628, 12629, 12630), 8), ('load_optimizer_state_dict', (12631, 1, 58, 59, 12570, 12571, 12632, 12633, 12634, 1, 64, 65, 2268, 12635), 8), ('scatter_add', (12636, 11715, 1, 58, 59, 9520, 11635, 12637, 12638, 6679, 12639, 12640, 12641, 1, 64, 65, 11674, 11675), 8), ('segment_sum', (12642, 11721, 1, 58, 59, 12643, 12644, 12645, 12646, 12647, 12648, 12649, 1, 64, 65, 11674, 11675), 8), ('segment_mean', (12650, 1, 58, 59, 12643, 12644, 12645, 12646, 12647, 12648, 12649, 1, 64, 65, 11674, 11675), 8), ('segment_max', (12651, 11715, 1, 58, 59, 12643, 12644, 12645, 12646, 12647, 12648, 12649, 1, 64, 65, 11674, 11675), 8), ('custom_op', (12652, 12653, 12654, 1, 58, 59, 12655, 12656, 12657, 12658, 12659, 12660, 12661, 12662, 12663, 12664, 12665, 12666, 12667, 1, 64, 65, 12668, 12669), 8), ('custom', (12670, 12671, 1, 58, 59, 12672, 12673, 12351, 12674, 12675, 1, 64, 65, 12435, 12676), 8), ('_function', (12677, 12678, 12679, 12680, 12681, 12682, 12683, 12684, 12685, 12686, 12687, 12688, 12689, 12690, 12691, 12692, 12693, 12694, 12695, 12696, 12697, 12698, 12699, 12700, 12701, 12702, 12703, 12704, 12705, 12706, 12707, 12708, 12709, 12710, 12711, 12712, 12713, 12714, 12715, 12716, 12717, 1, 58, 59, 12718, 12719, 12720, 12721, 12722, 12723, 12724, 12725, 12726, 12727, 12728, 12729, 12730, 12731, 12732, 12733, 12734, 12735, 12736, 12737, 12738, 12739, 1, 64, 65, 12435, 12740, 12741, 12742, 12743, 12744, 12745, 6234, 12746, 12747, 12748, 12749, 12750, 6584, 12751, 12752), 8), ('function_value', (12753, 12754, 12755, 12756, 1, 58, 59, 3663, 12757, 1, 64, 65, 11698, 12758), 8), ('function_report', (12759, 12760, 12761, 1, 58, 59, 12762, 12763, 12764, 1, 64, 65, 11645, 12765, 12766, 12767, 12768, 12769, 12770, 12771, 12772, 12773), 8), ('interpolate', (12774, 12775, 12776, 1, 58, 59, 9520, 11635, 12777, 12778, 12779, 12780, 12781, 12782, 12783, 12784, 12785, 12786, 12787, 12788, 12789, 12790, 12791, 12792, 12793, 12794, 12795, 1, 64, 65, 11674, 11675), 8), ('pixel_shuffle', (12796, 11715, 1, 58, 59, 9520, 11635, 12797, 12798, 1, 64, 65, 11674, 11675), 8), ('pixel_unshuffle', (12799, 11715, 1, 58, 59, 9520, 11635, 12800, 12801, 1, 64, 65, 11674, 11675), 8), ('conv1d', (12802, 12803, 1, 58, 59, 9520, 11635, 11804, 12804, 11806, 11807, 11808, 11809, 11810, 11811, 11812, 11813, 11814, 11815, 11816, 11817, 11818, 11819, 1, 64, 65, 11674, 11675), 8), ('conv3d', (12805, 12806, 1, 58, 59, 9520, 11635, 11804, 12807, 12808, 11807, 11808, 11809, 11810, 11811, 11812, 11813, 11814, 11815, 11816, 11817, 11818, 11819, 1, 64, 65, 11674, 11675), 8), ('conv_transpose1d', (12809, 12810, 1, 58, 59, 9520, 11635, 11804, 12811, 12812, 11807, 11808, 11809, 11810, 11827, 12813, 12814, 12815, 12816, 12817, 12818, 11817, 11818, 11819, 11815, 11816, 1, 64, 65, 11674, 11675), 8), ('conv_transpose2d', (12819, 12810, 1, 58, 59, 9520, 11635, 11804, 12820, 12821, 11807, 11808, 11809, 11810, 11827, 12813, 12814, 12815, 12816, 12817, 12818, 11817, 11818, 11819, 11815, 11816, 1, 64, 65, 11674, 11675), 8), ('conv_transpose3d', (12822, 12810, 1, 58, 59, 9520, 11635, 11804, 12823, 12824, 11807, 11808, 11809, 11810, 11827, 12813, 12814, 12815, 12816, 12817, 12818, 11817, 11818, 11819, 11815, 11816, 1, 64, 65, 11674, 11675), 8), ('max_pool1d', (12825, 1, 58, 59, 9520, 11635, 11822, 11823, 11824, 11825, 11826, 11827, 11828, 11829, 11815, 11816, 11830, 11831, 11832, 11833, 11834, 11835, 1, 64, 65, 11674, 11836, 11837, 2552, 11838, 11839), 8), ('avg_pool1d', (12826, 1, 58, 59, 9520, 11635, 11822, 11823, 11824, 11825, 11826, 11827, 11842, 11843, 11830, 11831, 11832, 11844, 11845, 11846, 1, 64, 65, 11674, 11675), 8), ('max_pool3d', (12827, 1, 58, 59, 9520, 11635, 11822, 11823, 11824, 11825, 11826, 11827, 11828, 11829, 11815, 11816, 11830, 11831, 11832, 11833, 11834, 11835, 1, 64, 65, 11674, 11836, 11837, 2552, 11838, 11839), 8), ('avg_pool3d', (12828, 1, 58, 59, 9520, 11635, 11822, 11823, 11824, 11825, 11826, 11827, 11842, 11843, 11830, 11831, 11832, 11844, 11845, 11846, 11847, 11848, 1, 64, 65, 11674, 11675), 8), ('adaptive_avg_pool1d', (12829, 1, 58, 59, 9520, 11635, 12830, 12831, 12832, 1, 64, 65, 11674, 11675), 8), ('adaptive_avg_pool2d', (12833, 1, 58, 59, 9520, 11635, 12830, 12831, 12832, 1, 64, 65, 11674, 11675), 8), ('adaptive_avg_pool3d', (12834, 1, 58, 59, 9520, 11635, 12830, 12831, 12832, 1, 64, 65, 11674, 11675), 8), ('adaptive_max_pool1d', (12835, 1, 58, 59, 9520, 11635, 12830, 12831, 12832, 11833, 11834, 11835, 1, 64, 65, 11674, 11836, 11837, 2552, 11838, 11839), 8), ('adaptive_max_pool2d', (12836, 1, 58, 59, 9520, 11635, 12830, 12831, 12832, 11833, 11834, 11835, 1, 64, 65, 11674, 11836, 11837, 2552, 11838, 11839), 8), ('sequence_mask', (12837, 12838, 1, 58, 59, 12839, 12840, 12841, 12842, 1, 64, 65, 11674, 11675), 8), ('topk', (12843, 12844, 12845, 1, 58, 59, 9520, 11635, 12846, 12847, 11762, 12848, 12849, 12850, 12851, 12852, 12853, 11765, 11760, 1, 64, 65, 12854, 12855, 2552, 12856), 8), ('logsumexp', (12857, 1, 58, 59, 9520, 11635, 11762, 12858, 11974, 11769, 12859, 11765, 11760, 11772, 11773, 1, 64, 65, 11674, 11675), 8), ('flip', (12860, 1, 58, 59, 9520, 11635, 12861, 12862, 1, 64, 65, 11674, 11675), 8), ('einsum', (12863, 1, 58, 59, 12864, 12865, 12866, 12867, 12868, 12869, 1, 64, 65, 11674, 11675), 8), ('stack', (12870, 1, 58, 59, 11781, 12871, 11762, 12872, 11784, 11765, 11760, 1, 64, 65, 11674, 11675), 8), ('slice', (12873, 1, 58, 59, 9520, 11635, 11762, 12874, 12875, 12876, 12877, 12878, 12879, 12880, 11765, 11760, 1, 64, 65, 11674, 11675), 8), ('index_select', (12881, 12882, 12883, 1, 58, 59, 11710, 11635, 12637, 12638, 6679, 12884, 1, 64, 65, 11674, 11675), 8), ('roll', (12885, 11721, 1, 58, 59, 9520, 11635, 12886, 12887, 12888, 12889, 12890, 12891, 1, 64, 65, 11674, 11675), 8), ('tile', (12892, 1, 58, 59, 9520, 11635, 12893, 12894, 12895, 12896, 1, 64, 65, 11674, 11675), 8), ('repeat', (12897, 1, 58, 59, 9520, 11635, 12898, 12899, 12900, 12901, 1, 64, 65, 11674, 11675), 8), ('repeat_interleave', (12902, 11715, 1, 58, 59, 9520, 11635, 12903, 12904, 12637, 12638, 1, 64, 65, 11674, 11675), 8), ('tril', (12905, 11715, 1, 58, 59, 9520, 11635, 12906, 12907, 1, 64, 65, 11674, 11675), 8), ('triu', (12908, 11715, 1, 58, 59, 9520, 11635, 12906, 12907, 1, 64, 65, 11674, 11675), 8), ('masked_fill', (12909, 1, 58, 59, 9520, 11635, 12910, 12911, 12912, 10049, 12913, 1, 64, 65, 11674, 11675), 8), ('clamp', (12914, 1, 58, 59, 9520, 11635, 12915, 12916, 12917, 12918, 12919, 12920, 12921, 12922, 1, 64, 65, 11674, 11675), 8), ('logical_xor', (12923, 1, 58, 59, 11710, 11711, 11712, 11713, 1, 64, 65, 11674, 11675), 8), ('one_hot', (12924, 11721, 1, 58, 59, 12101, 12925, 12926, 12927, 12928, 1, 64, 65, 11674, 11675), 8), ('min', (12929, 11767, 11715, 1, 58, 59, 9520, 11635, 11756, 11768, 11769, 11770, 11771, 11759, 11760, 11772, 11773, 1, 64, 65, 11674, 11675), 8), ('argmin', (12930, 12931, 11922, 11923, 11924, 1, 58, 59, 11710, 11635, 11762, 11925, 11926, 11769, 11927, 11928, 11929, 11930, 11765, 11760, 11772, 11773, 1, 64, 65, 11674, 11675), 8), ('var', (12932, 12933, 1, 58, 59, 9520, 11635, 11756, 11768, 12934, 12935, 12936, 11769, 11770, 11771, 11759, 11760, 11772, 11773, 1, 64, 65, 11674, 11675), 8), ('std', (12937, 1, 58, 59, 9520, 11635, 11756, 11768, 12934, 12935, 12936, 11769, 11770, 11771, 11759, 11760, 11772, 11773, 1, 64, 65, 11674, 11675), 8), ('sort', (12938, 12939, 1, 58, 59, 9520, 11635, 11762, 12848, 12849, 12940, 12941, 11765, 11760, 1, 64, 65, 12854, 12942, 2552, 12943), 8), ('argsort', (12944, 1, 58, 59, 9520, 11635, 11762, 12848, 12849, 12940, 12945, 11765, 11760, 1, 64, 65, 11674, 11675), 8), ('cumprod', (12946, 1, 58, 59, 9520, 11635, 11762, 12947, 11952, 11953, 11765, 11760, 1, 64, 65, 11674, 11675), 8), ('cummax', (12948, 1, 58, 59, 9520, 11635, 11762, 12947, 11952, 11953, 11765, 11760, 1, 64, 65, 11674, 11675), 8), ('cummin', (12949, 1, 58, 59, 9520, 11635, 11762, 12947, 11952, 11953, 11765, 11760, 1, 64, 65, 11674, 11675), 8), ('scatter', (12950, 12951, 1, 58, 59, 9520, 11635, 12637, 12638, 6679, 12884, 12640, 12641, 12952, 12953, 12954, 1, 64, 65, 11674, 11675), 8), ('scatter_reduce', (12955, 12956, 11721, 1, 58, 59, 9520, 11635, 12637, 12638, 6679, 12884, 12640, 12641, 12957, 12958, 12959, 12066, 12960, 12961, 12962, 12963, 1, 64, 65, 11674, 11675), 8), ('neg', (12964, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('square', (12965, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('rsqrt', (12966, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('outer', (12967, 12968, 1, 58, 59, 11710, 11711, 12969, 11713, 1, 64, 65, 11674, 11675), 8), ('arange', (12970, 1, 58, 59, 12971, 12972, 12973, 12974, 12975, 12976, 1, 64, 65, 11674, 11675), 8), ('eye', (12977, 1, 58, 59, 10447, 12978, 12979, 12980, 1, 64, 65, 11674, 11675), 8), ('scatter_nd', (12981, 12982, 1, 58, 59, 12643, 12983, 12984, 12985, 12986, 12987, 12988, 12989, 12990, 12066, 1, 64, 65, 11674, 11675), 8), ('non_max_suppression', (12991, 12992, 12993, 12994, 1, 58, 59, 12995, 12996, 12997, 12323, 12998, 12999, 13000, 13001, 13002, 13003, 13004, 13005, 13006, 1, 64, 65, 13007, 13008, 13009, 13010, 13011, 13012), 8), ('lgamma', (13013, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('digamma', (13014, 1, 58, 59, 9520, 11635, 1, 64, 65, 11674, 11675), 8), ('randn_like', (13015, 11715, 1, 58, 59, 9520, 11635, 11986, 11987, 11988, 11989, 11990, 3907, 11991, 11992, 11993, 1, 64, 65, 11674, 11675), 8), ('nb_log_prob', (13016, 13017, 1, 58, 59, 9520, 11635, 13018, 13019, 13020, 13021, 13022, 12540, 13023, 1, 64, 65, 11674, 11675), 8), ('zinb_log_prob', (13024, 13025, 1, 58, 59, 9520, 11635, 13018, 13019, 13020, 13021, 13022, 13026, 13027, 12540, 13023, 1, 64, 65, 11674, 11675), 8), ('poisson_log_prob', (13028, 1, 58, 59, 9520, 11635, 13029, 13030, 1, 64, 65, 11674, 11675), 8), ('gamma_sample', (13031, 11955, 1, 58, 59, 13032, 13033, 13029, 13034, 11986, 11987, 11988, 11989, 11990, 3907, 11991, 11992, 11993, 1, 64, 65, 11674, 11675), 8), ('poisson_sample', (13035, 1, 58, 59, 13029, 13036, 11986, 11987, 11988, 11989, 11990, 3907, 11991, 11992, 11993, 1, 64, 65, 11674, 11675), 8), ('fft', (13037, 13038, 1, 58, 59, 11710, 11635, 13039, 13040, 13041, 13042, 13043, 13044, 13045, 13046, 13047, 1, 64, 65, 11674, 11675), 8), ('ifft', (13048, 11715, 1, 58, 59, 11710, 11635, 13039, 13040, 13041, 13042, 13043, 13044, 13045, 13046, 13047, 1, 64, 65, 11674, 11675), 8), ('rfft', (13049, 13050, 1, 58, 59, 11710, 11635, 13039, 13040, 13041, 13042, 13043, 13044, 13045, 13046, 13047, 1, 64, 65, 11674, 11675), 8), ('irfft', (13051, 13052, 1, 58, 59, 11710, 11635, 13039, 13040, 13041, 13042, 13043, 13044, 13045, 13046, 13047, 1, 64, 65, 11674, 11675), 8), ('fftn', (13053, 13054, 1, 58, 59, 11710, 11635, 13055, 13056, 13057, 13058, 13059, 13060, 13045, 13046, 13047, 1, 64, 65, 11674, 11675), 8), ('ifftn', (13061, 11715, 1, 58, 59, 11710, 11635, 13055, 13056, 13057, 13058, 13059, 13060, 13045, 13046, 13047, 1, 64, 65, 11674, 11675), 8), ('rfftn', (13062, 13063, 1, 58, 59, 11710, 11635, 13055, 13056, 13057, 13058, 13059, 13060, 13045, 13046, 13047, 1, 64, 65, 11674, 11675), 8), ('irfftn', (13064, 1, 58, 59, 11710, 11635, 13055, 13056, 13057, 13058, 13059, 13060, 13045, 13046, 13047, 1, 64, 65, 11674, 11675), 8), ('fft2', (13065, 1, 58, 59, 11710, 11635, 13055, 13056, 13057, 13066, 13067, 13068, 13045, 13046, 13047, 1, 64, 65, 11674, 11675), 8), ('ifft2', (13069, 1, 58, 59, 11710, 11635, 13055, 13056, 13057, 13066, 13067, 13068, 13045, 13046, 13047, 1, 64, 65, 11674, 11675), 8), ('rfft2', (13070, 1, 58, 59, 11710, 11635, 13055, 13056, 13057, 13066, 13067, 13068, 13045, 13046, 13047, 1, 64, 65, 11674, 11675), 8), ('irfft2', (13071, 1, 58, 59, 11710, 11635, 13055, 13056, 13057, 13066, 13067, 13068, 13045, 13046, 13047, 1, 64, 65, 11674, 11675), 8), ('afno2d', (13072, 13073, 13074, 13075, 1, 58, 59, 9520, 11635, 13076, 13077, 13078, 13079, 13080, 13081, 13082, 13083, 13084, 13085, 13086, 13087, 13088, 13089, 13090, 1, 64, 65, 11674, 11675), 8), ('batch_norm', (13091, 13092, 13093, 1, 58, 59, 11710, 11635, 13094, 13095, 13096, 13097, 13098, 13099, 11975, 13100, 13101, 11807, 13102, 13101, 3070, 13103, 13104, 13105, 13106, 13107, 11979, 11980, 1, 64, 65, 11674, 11675), 8), ('group_norm', (13108, 13109, 1, 58, 59, 11710, 11635, 13110, 13111, 11975, 13100, 13101, 11807, 13102, 13101, 11979, 11980, 1, 64, 65, 11674, 11675), 8), ('instance_norm', (13112, 13113, 1, 58, 59, 11710, 11635, 13114, 13115, 13116, 13117, 13118, 11975, 13100, 13101, 11807, 13102, 13101, 13119, 13120, 13121, 13105, 13106, 13107, 11979, 11980, 1, 64, 65, 11674, 11675), 8), ('prelu', (13122, 11715, 1, 58, 59, 11710, 11635, 11804, 13123, 13124, 1, 64, 65, 11674, 11675), 8), ('mish', (13125, 1, 58, 59, 11710, 11635, 1, 64, 65, 11674, 11675), 8), ('multihead_attention', (13126, 13127, 13128, 13129, 13130, 13131, 1, 58, 59, 12594, 13132, 12596, 13133, 10052, 13134, 13135, 13136, 13137, 13138, 13139, 13140, 13141, 13142, 13143, 13144, 13145, 13146, 13147, 13148, 13149, 13150, 13151, 13152, 13153, 12600, 13154, 13155, 13156, 13157, 12607, 13158, 12604, 13159, 13160, 13161, 13162, 11986, 11987, 11988, 11989, 11990, 3907, 11991, 11992, 11993, 1, 64, 65, 11674, 11675), 8), ('positional_encoding', (13163, 13164, 1, 58, 59, 9520, 13165, 12604, 13166, 13160, 13161, 13162, 11986, 11987, 11988, 11989, 11990, 3907, 11991, 11992, 11993, 1, 64, 65, 11674, 11675), 8), ('smooth_l1_loss', (13167, 13168, 1, 58, 59, 11710, 11635, 12250, 13169, 12252, 12253, 12254, 11856, 13170, 13171, 1, 64, 65, 11674, 11675), 8), ('nll_loss', (13172, 13173, 13174, 1, 58, 59, 11710, 13175, 12250, 13176, 13177, 11975, 13178, 13179, 13180, 13181, 12252, 12253, 12254, 1, 64, 65, 11674, 11675), 8), ('kl_div', (13182, 13183, 13184, 13185, 1, 58, 59, 11710, 11635, 12250, 13186, 12252, 13187, 13188, 13189, 13190, 13191, 1, 64, 65, 11674, 11675), 8), ('binary_cross_entropy_with_logits', (13192, 13193, 13194, 13195, 1, 58, 59, 11710, 11635, 12250, 13196, 11975, 13197, 13198, 13199, 12252, 12253, 12254, 13200, 13201, 13202, 13203, 1, 64, 65, 11674, 11675), 8), ('ctc_loss', (13204, 13205, 13206, 1, 58, 59, 13207, 13208, 13209, 13210, 13211, 13212, 13213, 13214, 13215, 13216, 13217, 12252, 13218, 13219, 13220, 13221, 1, 64, 65, 11674, 11675), 8), ('selective_scan', (13222, 13223, 1, 58, 59, 13224, 13225, 13226, 13227, 13228, 13229, 13230, 13231, 13232, 13233, 13234, 13235, 1, 64, 65, 11674, 11675), 8), ('ssd_scan', (13236, 13237, 1, 58, 59, 9520, 13238, 13239, 13240, 13241, 13228, 13242, 13234, 13243, 1, 64, 65, 11674, 11675), 8), ('trapezoid_scan', (13244, 13245, 11955, 1, 58, 59, 12353, 13246, 12846, 13247, 13248, 13249, 13240, 13250, 13251, 13252, 13253, 13254, 13234, 13243, 13255, 13256, 1, 64, 65, 11674, 11675), 8), ('nn_conv', (13257, 13258, 13259, 1, 58, 59, 13260, 13261, 13262, 12640, 13263, 13264, 13265, 11804, 13266, 13267, 13268, 13269, 12954, 13270, 13271, 13272, 11807, 11808, 1, 64, 65, 11674, 11675), 8), ('dmpnn', (13273, 13274, 13275, 1, 58, 59, 13276, 13277, 13278, 13279, 12640, 13280, 13264, 13281, 13282, 13283, 13284, 7170, 13285, 13286, 13287, 13288, 13289, 13290, 13291, 13292, 13293, 13294, 13295, 13296, 13297, 13298, 13299, 13300, 13301, 13302, 13303, 13304, 13305, 13306, 13307, 13308, 13309, 13310, 13311, 13312, 13313, 13314, 13315, 13316, 3070, 13161, 13162, 11986, 11987, 11988, 11989, 11990, 3907, 11991, 11992, 11993, 13317, 13318, 13319, 13320, 13321, 13322, 13323, 13324, 13325, 13326, 13327, 13328, 13329, 13330, 13331, 13332, 13333, 13334, 13335, 13336, 13337, 13338, 13339, 13340, 13341, 13342, 13343, 13344, 13345, 13346, 13347, 13348, 13349, 13350, 13351, 13352, 13353, 11980, 1, 64, 65, 11674, 11675), 8), ('mesh_block', (13354, 13355, 13356, 1, 58, 59, 13357, 13358, 13359, 13360, 13361, 13362, 13363, 13364, 13365, 13366, 13367, 13368, 13369, 13370, 13371, 13372, 13373, 13305, 11979, 11980, 13374, 13375, 1, 64, 65, 11674, 11675), 8),), _doc)
 
 class Tensor(int):
     """A tensor of a Session, as PyTorch's torch.Tensor: the operators (add, matmul, mul, pow, sub, truediv), the methods (backward, numpy, detach, exp, log, sqrt, sum, mean, relu, tanh, sigmoid, softmax, log_softmax, reshape, transpose, flatten, squeeze, unsqueeze, equal) and the
@@ -40419,7 +40426,7 @@ _S_M_Program_io_layout = ()
 
 
 class Program(_Estimator):
-    __doc__ = _doc((13369, 13370, 1, 31, 3, 13371, 13372, 534, 13373, 13374, 13375, 13376, 13377, 13378, 13379, 13380, 13381, 13382, 13383, 13384, 13385, 13386, 13387, 13388, 13389, 13390, 13391, 13392, 13393), 4)
+    __doc__ = _doc((13376, 13377, 1, 31, 3, 13378, 13379, 534, 13380, 13381, 13382, 13383, 13384, 13385, 13386, 13387, 13388, 13389, 13390, 13391, 13392, 13393, 13394, 13395, 13396, 13397, 13398, 13399, 13400), 4)
 
     _NAME = 'Program'
     _PARAMS = ()
@@ -40513,7 +40520,7 @@ class Program(_Estimator):
     _graph_outputs = _Attribute('_graph_outputs', 1, -1, "The value references of the graph's outputs.")
     _graph_signature = _Attribute('_graph_signature', 1, -1, 'The input, parameter and output descriptors of the graph.')
     _parameters = _Attribute('_parameters', -1, -1, "The values of the program's parameters, in parameter order.")
-_set_docs(Program, (('run', (13394, 13395, 13396, 1, 58, 59, 12376, 12377, 12380, 12381, 12382, 12383, 12384, 13397, 13398, 13399, 13400, 13401, 1, 64, 65, 12385, 12386), 8), ('inspect', (13402, 13403, 1, 58, 59, 12383, 13404, 1, 64, 65, 11638, 13405, 13406, 13407), 8), ('profile', (13408, 13409, 1, 58, 59, 12376, 12377, 12380, 12381, 12382, 12383, 12384, 1, 64, 65, 12385, 12386, 11647, 13410, 13411, 13412), 8), ('run_if', (13413, 13414, 1, 58, 59, 12376, 12377, 13415, 13416, 13417, 13418, 13419, 12383, 12384, 1, 64, 65, 12385, 12386), 8), ('run_dynamic', (13420, 13421, 1, 58, 59, 12376, 12377, 12383, 12384, 13422, 13423, 1, 64, 65, 12385, 12386, 11647, 13424), 8), ('vjp_if', (13425, 13426, 13427, 1, 58, 59, 12376, 13428, 13429, 13415, 13416, 13417, 13418, 13419, 13430, 13431, 1, 64, 65, 12385, 12386, 13432, 13433, 13434, 13435, 13436, 13437, 13438, 13439, 13440, 13439), 8), ('vjp_while', (13441, 13442, 13443, 1, 58, 59, 12376, 13428, 13429, 13415, 13444, 13445, 13446, 13447, 13430, 13431, 1, 64, 65, 12385, 12386, 13432, 13433, 13434, 13435, 13436, 13437, 13438, 13448, 13440, 13449), 8), ('while_loop', (13450, 13451, 13452, 13453, 1, 58, 59, 12376, 12377, 13415, 13444, 13445, 13446, 13447, 12383, 12384, 13454, 13455, 13456, 13457, 13458, 13459, 1, 64, 65, 12385, 12386, 13438, 13448, 13440, 13449), 8), ('decode', (13460, 13461, 13462, 1, 58, 59, 12376, 13463, 13464, 10440, 13465, 13466, 13467, 13468, 13469, 13470, 13471, 13457, 13458, 13459, 1, 64, 65, 12385, 12386, 13472, 13473, 13474, 13438, 13448), 8), ('fit', (13475, 13476, 13477, 13478, 13479, 1, 58, 59, 12376, 13480, 13481, 13482, 12563, 13483, 13484, 13485, 13486, 13487, 13488, 13489, 12947, 11358, 13490, 13491, 13492, 13493, 13494, 13495, 3885, 13496, 13497, 3906, 3907, 13498, 13499, 13500, 13501, 13502, 13503, 13504, 13505, 11370, 13506, 13507, 11372, 13508, 13509, 13510, 13511, 13512, 13513, 13514, 13515, 13516, 13517, 13518, 13519, 13520, 13521, 13522, 13523, 13524, 13525, 11383, 13526, 13527, 13528, 11386, 13529, 11348, 13530, 13531, 13532, 13533, 1, 64, 65, 1266, 13534, 13535, 13536, 13537, 13538, 13539), 8), ('fit_if', (13540, 13541, 1, 58, 59, 12376, 13480, 13542, 13415, 13416, 13417, 13418, 13543, 13544, 12563, 13483, 13484, 13485, 13486, 13487, 13488, 13489, 12947, 11358, 13490, 13491, 13545, 13493, 13546, 3885, 13496, 13547, 2074, 13498, 13499, 13500, 13548, 13549, 13504, 13505, 13523, 13550, 13551, 1, 64, 65, 1266, 13534, 13535, 13552, 13538, 13539), 8), ('partition', (13553, 13554, 13555, 1, 58, 59, 12461, 12462, 12463, 12464, 13556, 13557, 13558, 13559, 13560, 13561, 13562, 13563, 13564, 12563, 13565, 13566, 13567, 13568, 13569, 3885, 13570, 13571, 1436, 1, 64, 65, 12371, 12465), 8), ('distribute', (13572, 13573, 1, 58, 59, 12461, 12462, 12463, 12464, 13574, 13575, 13576, 13577, 12563, 13565, 13578, 13567, 13568, 13569, 3885, 13570, 13571, 1436, 1, 64, 65, 12371, 12467), 8), ('save_control', (13579, 13580, 1, 58, 59, 6424, 12471, 13415, 13444, 13445, 13581, 13582, 13583, 13584, 12473, 13585, 13586, 3885, 13587, 3906, 3907, 1, 64, 65, 13588, 13589), 8), ('save_training', (13590, 13591, 1, 58, 59, 6424, 12471, 12563, 13483, 11370, 13592, 13593, 1, 64, 65, 13588, 13589), 8), ('save', (13594, 1, 58, 59, 6424, 12471, 13595, 13596, 13597, 13598, 13599), 8), ('free', (13600,), 8), ('_describe', (13601, 13602, 1, 64, 65, 13603, 13604, 13605), 8), ('io_layout', (13606, 13607, 13608, 1, 64, 65, 13609, 13610, 13611, 13612, 12428, 13613, 13614, 13615, 13616, 13617, 13618), 8),), _doc)
+_set_docs(Program, (('run', (13401, 13402, 13403, 1, 58, 59, 12383, 12384, 12387, 12388, 12389, 12390, 12391, 13404, 13405, 13406, 13407, 13408, 1, 64, 65, 12392, 12393), 8), ('inspect', (13409, 13410, 1, 58, 59, 12390, 13411, 1, 64, 65, 11645, 13412, 13413, 13414), 8), ('profile', (13415, 13416, 1, 58, 59, 12383, 12384, 12387, 12388, 12389, 12390, 12391, 1, 64, 65, 12392, 12393, 11654, 13417, 13418, 13419), 8), ('run_if', (13420, 13421, 1, 58, 59, 12383, 12384, 13422, 13423, 13424, 13425, 13426, 12390, 12391, 1, 64, 65, 12392, 12393), 8), ('run_dynamic', (13427, 13428, 1, 58, 59, 12383, 12384, 12390, 12391, 13429, 13430, 1, 64, 65, 12392, 12393, 11654, 13431), 8), ('vjp_if', (13432, 13433, 13434, 1, 58, 59, 12383, 13435, 13436, 13422, 13423, 13424, 13425, 13426, 13437, 13438, 1, 64, 65, 12392, 12393, 13439, 13440, 13441, 13442, 13443, 13444, 13445, 13446, 13447, 13446), 8), ('vjp_while', (13448, 13449, 13450, 1, 58, 59, 12383, 13435, 13436, 13422, 13451, 13452, 13453, 13454, 13437, 13438, 1, 64, 65, 12392, 12393, 13439, 13440, 13441, 13442, 13443, 13444, 13445, 13455, 13447, 13456), 8), ('while_loop', (13457, 13458, 13459, 13460, 1, 58, 59, 12383, 12384, 13422, 13451, 13452, 13453, 13454, 12390, 12391, 13461, 13462, 13463, 13464, 13465, 13466, 1, 64, 65, 12392, 12393, 13445, 13455, 13447, 13456), 8), ('decode', (13467, 13468, 13469, 1, 58, 59, 12383, 13470, 13471, 10447, 13472, 13473, 13474, 13475, 13476, 13477, 13478, 13464, 13465, 13466, 1, 64, 65, 12392, 12393, 13479, 13480, 13481, 13445, 13455), 8), ('fit', (13482, 13483, 13484, 13485, 13486, 1, 58, 59, 12383, 13487, 13488, 13489, 12570, 13490, 13491, 13492, 13493, 13494, 13495, 13496, 12954, 11365, 13497, 13498, 13499, 13500, 13501, 13502, 3885, 13503, 13504, 3906, 3907, 13505, 13506, 13507, 13508, 13509, 13510, 13511, 13512, 11377, 13513, 13514, 11379, 13515, 13516, 13517, 13518, 13519, 13520, 13521, 13522, 13523, 13524, 13525, 13526, 13527, 13528, 13529, 13530, 13531, 13532, 11390, 13533, 13534, 13535, 11393, 13536, 11355, 13537, 13538, 13539, 13540, 1, 64, 65, 1266, 13541, 13542, 13543, 13544, 13545, 13546), 8), ('fit_if', (13547, 13548, 1, 58, 59, 12383, 13487, 13549, 13422, 13423, 13424, 13425, 13550, 13551, 12570, 13490, 13491, 13492, 13493, 13494, 13495, 13496, 12954, 11365, 13497, 13498, 13552, 13500, 13553, 3885, 13503, 13554, 2074, 13505, 13506, 13507, 13555, 13556, 13511, 13512, 13530, 13557, 13558, 1, 64, 65, 1266, 13541, 13542, 13559, 13545, 13546), 8), ('partition', (13560, 13561, 13562, 1, 58, 59, 12468, 12469, 12470, 12471, 13563, 13564, 13565, 13566, 13567, 13568, 13569, 13570, 13571, 12570, 13572, 13573, 13574, 13575, 13576, 3885, 13577, 13578, 1436, 1, 64, 65, 12378, 12472), 8), ('distribute', (13579, 13580, 1, 58, 59, 12468, 12469, 12470, 12471, 13581, 13582, 13583, 13584, 12570, 13572, 13585, 13574, 13575, 13576, 3885, 13577, 13578, 1436, 1, 64, 65, 12378, 12474), 8), ('save_control', (13586, 13587, 1, 58, 59, 6431, 12478, 13422, 13451, 13452, 13588, 13589, 13590, 13591, 12480, 13592, 13593, 3885, 13594, 3906, 3907, 1, 64, 65, 13595, 13596), 8), ('save_training', (13597, 13598, 1, 58, 59, 6431, 12478, 12570, 13490, 11377, 13599, 13600, 1, 64, 65, 13595, 13596), 8), ('save', (13601, 1, 58, 59, 6431, 12478, 13602, 13603, 13604, 13605, 13606), 8), ('free', (13607,), 8), ('_describe', (13608, 13609, 1, 64, 65, 13610, 13611, 13612), 8), ('io_layout', (13613, 13614, 13615, 1, 64, 65, 13616, 13617, 13618, 13619, 12435, 13620, 13621, 13622, 13623, 13624, 13625), 8),), _doc)
 
 
 # ---- ImportedProgram
@@ -40601,7 +40608,7 @@ _S_M_ImportedProgram_io_layout = ()
 
 
 class ImportedProgram(_Estimator):
-    __doc__ = _doc((13619, 1, 31, 3, 13371, 13372, 534, 13373, 13374, 13375, 13376, 13377, 13378, 13379, 13380, 13381, 13382, 13383, 13384, 13385, 13386, 13387, 13388, 13389, 13390, 13391, 13392, 13393), 4)
+    __doc__ = _doc((13626, 1, 31, 3, 13378, 13379, 534, 13380, 13381, 13382, 13383, 13384, 13385, 13386, 13387, 13388, 13389, 13390, 13391, 13392, 13393, 13394, 13395, 13396, 13397, 13398, 13399, 13400), 4)
 
     _NAME = 'ImportedProgram'
     _PARAMS = ()
@@ -40702,7 +40709,7 @@ class ImportedProgram(_Estimator):
     _graph_outputs = _Attribute('_graph_outputs', 1, -1, "The value references of the graph's outputs.")
     _graph_signature = _Attribute('_graph_signature', 1, -1, 'The input, parameter and output descriptors of the graph.')
     _parameters = _Attribute('_parameters', -1, -1, "The values of the program's parameters, in parameter order.")
-_set_docs(ImportedProgram, (('run', (13620, 13621, 1, 58, 59, 6703, 13622, 13397, 13398, 13399, 13400, 13401, 1, 64, 65, 12385, 12386), 8), ('run_torch', (13623, 13624, 1, 58, 59, 13625, 13626, 13397, 13627, 13628, 13629, 13630, 1, 64, 65, 12385, 12386), 8), ('save', (13594, 1, 58, 59, 6424, 12471, 13595, 13596, 13597, 13598, 13599), 8), ('free', (13600,), 8), ('inspect', (13402, 13403, 1, 58, 59, 12383, 13404, 1, 64, 65, 11638, 13405, 13406, 13407), 8), ('profile', (13408, 13409, 1, 58, 59, 12376, 12377, 12380, 12381, 12382, 12383, 12384, 1, 64, 65, 12385, 12386, 11647, 13410, 13411, 13412), 8), ('run_if', (13413, 13414, 1, 58, 59, 12376, 12377, 13415, 13416, 13417, 13418, 13419, 12383, 12384, 1, 64, 65, 12385, 12386), 8), ('run_dynamic', (13420, 13421, 1, 58, 59, 12376, 12377, 12383, 12384, 13422, 13423, 1, 64, 65, 12385, 12386, 11647, 13424), 8), ('vjp_if', (13425, 13426, 13427, 1, 58, 59, 12376, 13428, 13429, 13415, 13416, 13417, 13418, 13419, 13430, 13431, 1, 64, 65, 12385, 12386, 13432, 13433, 13434, 13435, 13436, 13437, 13438, 13439, 13440, 13439), 8), ('vjp_while', (13441, 13442, 13443, 1, 58, 59, 12376, 13428, 13429, 13415, 13444, 13445, 13446, 13447, 13430, 13431, 1, 64, 65, 12385, 12386, 13432, 13433, 13434, 13435, 13436, 13437, 13438, 13448, 13440, 13449), 8), ('while_loop', (13450, 13451, 13452, 13453, 1, 58, 59, 12376, 12377, 13415, 13444, 13445, 13446, 13447, 12383, 12384, 13454, 13455, 13456, 13457, 13458, 13459, 1, 64, 65, 12385, 12386, 13438, 13448, 13440, 13449), 8), ('decode', (13460, 13461, 13462, 1, 58, 59, 12376, 13463, 13464, 10440, 13465, 13466, 13467, 13468, 13469, 13470, 13471, 13457, 13458, 13459, 1, 64, 65, 12385, 12386, 13472, 13473, 13474, 13438, 13448), 8), ('fit', (13475, 13476, 13477, 13478, 13479, 1, 58, 59, 12376, 13480, 13481, 13482, 12563, 13483, 13484, 13485, 13486, 13487, 13488, 13489, 12947, 11358, 13490, 13491, 13492, 13493, 13494, 13495, 3885, 13496, 13497, 3906, 3907, 13498, 13499, 13500, 13501, 13502, 13503, 13504, 13505, 11370, 13506, 13507, 11372, 13508, 13509, 13510, 13511, 13512, 13513, 13514, 13515, 13516, 13517, 13518, 13519, 13520, 13521, 13522, 13523, 13524, 13525, 11383, 13526, 13527, 13528, 11386, 13529, 11348, 13530, 13531, 13532, 13533, 1, 64, 65, 1266, 13534, 13535, 13536, 13537, 13538, 13539), 8), ('fit_if', (13540, 13541, 1, 58, 59, 12376, 13480, 13542, 13415, 13416, 13417, 13418, 13543, 13544, 12563, 13483, 13484, 13485, 13486, 13487, 13488, 13489, 12947, 11358, 13490, 13491, 13545, 13493, 13546, 3885, 13496, 13547, 2074, 13498, 13499, 13500, 13548, 13549, 13504, 13505, 13523, 13550, 13551, 1, 64, 65, 1266, 13534, 13535, 13552, 13538, 13539), 8), ('partition', (13553, 13554, 13555, 1, 58, 59, 12461, 12462, 12463, 12464, 13556, 13557, 13558, 13559, 13560, 13561, 13562, 13563, 13564, 12563, 13565, 13566, 13567, 13568, 13569, 3885, 13570, 13571, 1436, 1, 64, 65, 12371, 12465), 8), ('distribute', (13572, 13573, 1, 58, 59, 12461, 12462, 12463, 12464, 13574, 13575, 13576, 13577, 12563, 13565, 13578, 13567, 13568, 13569, 3885, 13570, 13571, 1436, 1, 64, 65, 12371, 12467), 8), ('save_control', (13579, 13580, 1, 58, 59, 6424, 12471, 13415, 13444, 13445, 13581, 13582, 13583, 13584, 12473, 13585, 13586, 3885, 13587, 3906, 3907, 1, 64, 65, 13588, 13589), 8), ('save_training', (13590, 13591, 1, 58, 59, 6424, 12471, 12563, 13483, 11370, 13592, 13593, 1, 64, 65, 13588, 13589), 8), ('_describe', (13601, 13602, 1, 64, 65, 13603, 13604, 13605), 8), ('io_layout', (13606, 13631, 13632, 1, 64, 65, 13609, 13633, 13634, 13635, 12428, 13636, 13637, 13615, 13638, 13617, 13639), 8),), _doc)
+_set_docs(ImportedProgram, (('run', (13627, 13628, 1, 58, 59, 6710, 13629, 13404, 13405, 13406, 13407, 13408, 1, 64, 65, 12392, 12393), 8), ('run_torch', (13630, 13631, 1, 58, 59, 13632, 13633, 13404, 13634, 13635, 13636, 13637, 1, 64, 65, 12392, 12393), 8), ('save', (13601, 1, 58, 59, 6431, 12478, 13602, 13603, 13604, 13605, 13606), 8), ('free', (13607,), 8), ('inspect', (13409, 13410, 1, 58, 59, 12390, 13411, 1, 64, 65, 11645, 13412, 13413, 13414), 8), ('profile', (13415, 13416, 1, 58, 59, 12383, 12384, 12387, 12388, 12389, 12390, 12391, 1, 64, 65, 12392, 12393, 11654, 13417, 13418, 13419), 8), ('run_if', (13420, 13421, 1, 58, 59, 12383, 12384, 13422, 13423, 13424, 13425, 13426, 12390, 12391, 1, 64, 65, 12392, 12393), 8), ('run_dynamic', (13427, 13428, 1, 58, 59, 12383, 12384, 12390, 12391, 13429, 13430, 1, 64, 65, 12392, 12393, 11654, 13431), 8), ('vjp_if', (13432, 13433, 13434, 1, 58, 59, 12383, 13435, 13436, 13422, 13423, 13424, 13425, 13426, 13437, 13438, 1, 64, 65, 12392, 12393, 13439, 13440, 13441, 13442, 13443, 13444, 13445, 13446, 13447, 13446), 8), ('vjp_while', (13448, 13449, 13450, 1, 58, 59, 12383, 13435, 13436, 13422, 13451, 13452, 13453, 13454, 13437, 13438, 1, 64, 65, 12392, 12393, 13439, 13440, 13441, 13442, 13443, 13444, 13445, 13455, 13447, 13456), 8), ('while_loop', (13457, 13458, 13459, 13460, 1, 58, 59, 12383, 12384, 13422, 13451, 13452, 13453, 13454, 12390, 12391, 13461, 13462, 13463, 13464, 13465, 13466, 1, 64, 65, 12392, 12393, 13445, 13455, 13447, 13456), 8), ('decode', (13467, 13468, 13469, 1, 58, 59, 12383, 13470, 13471, 10447, 13472, 13473, 13474, 13475, 13476, 13477, 13478, 13464, 13465, 13466, 1, 64, 65, 12392, 12393, 13479, 13480, 13481, 13445, 13455), 8), ('fit', (13482, 13483, 13484, 13485, 13486, 1, 58, 59, 12383, 13487, 13488, 13489, 12570, 13490, 13491, 13492, 13493, 13494, 13495, 13496, 12954, 11365, 13497, 13498, 13499, 13500, 13501, 13502, 3885, 13503, 13504, 3906, 3907, 13505, 13506, 13507, 13508, 13509, 13510, 13511, 13512, 11377, 13513, 13514, 11379, 13515, 13516, 13517, 13518, 13519, 13520, 13521, 13522, 13523, 13524, 13525, 13526, 13527, 13528, 13529, 13530, 13531, 13532, 11390, 13533, 13534, 13535, 11393, 13536, 11355, 13537, 13538, 13539, 13540, 1, 64, 65, 1266, 13541, 13542, 13543, 13544, 13545, 13546), 8), ('fit_if', (13547, 13548, 1, 58, 59, 12383, 13487, 13549, 13422, 13423, 13424, 13425, 13550, 13551, 12570, 13490, 13491, 13492, 13493, 13494, 13495, 13496, 12954, 11365, 13497, 13498, 13552, 13500, 13553, 3885, 13503, 13554, 2074, 13505, 13506, 13507, 13555, 13556, 13511, 13512, 13530, 13557, 13558, 1, 64, 65, 1266, 13541, 13542, 13559, 13545, 13546), 8), ('partition', (13560, 13561, 13562, 1, 58, 59, 12468, 12469, 12470, 12471, 13563, 13564, 13565, 13566, 13567, 13568, 13569, 13570, 13571, 12570, 13572, 13573, 13574, 13575, 13576, 3885, 13577, 13578, 1436, 1, 64, 65, 12378, 12472), 8), ('distribute', (13579, 13580, 1, 58, 59, 12468, 12469, 12470, 12471, 13581, 13582, 13583, 13584, 12570, 13572, 13585, 13574, 13575, 13576, 3885, 13577, 13578, 1436, 1, 64, 65, 12378, 12474), 8), ('save_control', (13586, 13587, 1, 58, 59, 6431, 12478, 13422, 13451, 13452, 13588, 13589, 13590, 13591, 12480, 13592, 13593, 3885, 13594, 3906, 3907, 1, 64, 65, 13595, 13596), 8), ('save_training', (13597, 13598, 1, 58, 59, 6431, 12478, 12570, 13490, 11377, 13599, 13600, 1, 64, 65, 13595, 13596), 8), ('_describe', (13608, 13609, 1, 64, 65, 13610, 13611, 13612), 8), ('io_layout', (13613, 13638, 13639, 1, 64, 65, 13616, 13640, 13641, 13642, 12435, 13643, 13644, 13622, 13645, 13624, 13646), 8),), _doc)
 
 
 # ---- GraphIR
@@ -40714,7 +40721,7 @@ _S_M_GraphIR_data_bytes = ((b'buffer', '', None), (b'start', '', None), (b'stop'
 
 
 class GraphIR(_Estimator):
-    __doc__ = _doc((13640, 13641, 1, 31, 3, 13642, 13643, 13644, 13645, 13646, 13647, 13648, 13649, 13650, 13651, 6832, 13652), 4)
+    __doc__ = _doc((13647, 13648, 1, 31, 3, 13649, 13650, 13651, 13652, 13653, 13654, 13655, 13656, 13657, 13658, 6839, 13659), 4)
 
     _NAME = 'GraphIR'
     _PARAMS = ()
@@ -40738,7 +40745,7 @@ class GraphIR(_Estimator):
     nodes = _TextAttribute('nodes', 'json', 'The nodes in topological order: op, domain, name, inputs, outputs and attrs.')
     initializers = _TextAttribute('initializers', 'json', 'The initializers by name: name, dtype, shape and data {buffer, start, stop}.')
     source = _Attribute('source', 0, -1, 'The model file the graph was read from.')
-_set_docs(GraphIR, (('data_bytes', (13653, 1, 58, 59, 13654, 13655, 13656, 13657, 13658, 13659, 1, 64, 65, 3292, 13660), 8),), _doc)
+_set_docs(GraphIR, (('data_bytes', (13660, 1, 58, 59, 13661, 13662, 13663, 13664, 13665, 13666, 1, 64, 65, 3292, 13667), 8),), _doc)
 
 
 # ---- DistributedProgram
@@ -40778,7 +40785,7 @@ _S_M_DistributedProgram_close = ()
 
 
 class DistributedProgram(_Estimator):
-    __doc__ = _doc((13661, 13662, 13663, 1, 31, 3, 13374, 13375, 13376, 13377, 13378, 13379, 13380, 13381, 13382, 13383, 13384, 13385, 13386, 13387, 13388, 13389, 13390, 13391, 13664, 13665, 13666, 13667, 13668, 13669, 13392, 13393, 13670, 13671, 13672, 13673), 4)
+    __doc__ = _doc((13668, 13669, 13670, 1, 31, 3, 13381, 13382, 13383, 13384, 13385, 13386, 13387, 13388, 13389, 13390, 13391, 13392, 13393, 13394, 13395, 13396, 13397, 13398, 13671, 13672, 13673, 13674, 13675, 13676, 13399, 13400, 13677, 13678, 13679, 13680), 4)
 
     _NAME = 'DistributedProgram'
     _PARAMS = ()
@@ -40833,7 +40840,7 @@ class DistributedProgram(_Estimator):
     _parameters = _Attribute('_parameters', -1, -1, "The values of the program's parameters, in parameter order.")
     _first_moments = _Attribute('_first_moments', -1, -1, "The optimizer's first moment of each parameter.")
     _second_moments = _Attribute('_second_moments', -1, -1, "The optimizer's second moment of each parameter.")
-_set_docs(DistributedProgram, (('fit', (13674, 13675, 13676, 1, 58, 59, 13677, 13678, 13679, 13680, 13681, 13487, 13488, 13489, 12947, 11358, 13490, 13491, 13682, 13493, 13683, 13684, 13498, 13499, 11383, 13685, 13686, 11386, 13687, 1, 64, 65, 10694, 13688), 8), ('run', (13689, 1, 58, 59, 13680, 13681, 1, 64, 65, 11612, 13690), 8), ('state', (13691, 13692, 1, 64, 65, 13693, 13694, 13695, 13696, 13697, 13698, 13699, 12492, 13700, 1590, 13701, 9495, 13702, 13703, 13704, 6202, 13705), 8), ('join', (13706, 13707, 13708, 1, 58, 59, 10076, 13709, 13710, 13711, 10082, 10193, 10084, 10085, 10086, 10087), 8), ('leave', (13712, 1, 64, 65, 10089, 13713), 8), ('residency', (13714, 13715, 1, 64, 65, 13716, 13717, 13718, 13719, 13720, 13721, 13722, 13723, 13724, 13725, 13726, 13727, 13703, 13704, 13728, 13729), 8), ('save', (13730, 13731, 1, 58, 59, 6424, 12471, 1, 64, 65, 13588, 13589), 8), ('close', (13732,), 8),), _doc)
+_set_docs(DistributedProgram, (('fit', (13681, 13682, 13683, 1, 58, 59, 13684, 13685, 13686, 13687, 13688, 13494, 13495, 13496, 12954, 11365, 13497, 13498, 13689, 13500, 13690, 13691, 13505, 13506, 11390, 13692, 13693, 11393, 13694, 1, 64, 65, 10701, 13695), 8), ('run', (13696, 1, 58, 59, 13687, 13688, 1, 64, 65, 11619, 13697), 8), ('state', (13698, 13699, 1, 64, 65, 13700, 13701, 13702, 13703, 13704, 13705, 13706, 12499, 13707, 1590, 13708, 9502, 13709, 13710, 13711, 6209, 13712), 8), ('join', (13713, 13714, 13715, 1, 58, 59, 10083, 13716, 13717, 13718, 10089, 10200, 10091, 10092, 10093, 10094), 8), ('leave', (13719, 1, 64, 65, 10096, 13720), 8), ('residency', (13721, 13722, 1, 64, 65, 13723, 13724, 13725, 13726, 13727, 13728, 13729, 13730, 13731, 13732, 13733, 13734, 13710, 13711, 13735, 13736), 8), ('save', (13737, 13738, 1, 58, 59, 6431, 12478, 1, 64, 65, 13595, 13596), 8), ('close', (13739,), 8),), _doc)
 
 
 # ---- PartitionedProgram
@@ -40869,7 +40876,7 @@ _S_M_PartitionedProgram_profile = ()
 
 
 class PartitionedProgram(_Estimator):
-    __doc__ = _doc((13733, 13734, 1, 31, 3, 13374, 13735, 13376, 13377, 13378, 13379, 13380, 13381, 13382, 13383, 13384, 13385, 13386, 13387, 13388, 13389, 13390, 13391, 13664, 13665, 13666, 13667, 13668, 13736, 13392, 13737, 13670, 13671, 13672, 13673), 4)
+    __doc__ = _doc((13740, 13741, 1, 31, 3, 13381, 13742, 13383, 13384, 13385, 13386, 13387, 13388, 13389, 13390, 13391, 13392, 13393, 13394, 13395, 13396, 13397, 13398, 13671, 13672, 13673, 13674, 13675, 13743, 13399, 13744, 13677, 13678, 13679, 13680), 4)
 
     _NAME = 'PartitionedProgram'
     _PARAMS = ()
@@ -40921,7 +40928,7 @@ class PartitionedProgram(_Estimator):
     _parameters = _Attribute('_parameters', -1, -1, "The values of the program's parameters, in plan order.")
     _first_moments = _Attribute('_first_moments', -1, -1, "The optimizer's first moment of each parameter.")
     _second_moments = _Attribute('_second_moments', -1, -1, "The optimizer's second moment of each parameter.")
-_set_docs(PartitionedProgram, (('fit', (13674, 13675, 13676, 1, 58, 59, 13677, 13678, 13679, 13680, 13681, 13487, 13488, 13489, 12947, 11358, 13490, 13491, 13682, 13493, 13683, 13684, 13498, 13499, 1, 64, 65, 10694, 13688), 8), ('run', (13689, 1, 58, 59, 13680, 13681, 1, 64, 65, 11612, 13690), 8), ('state', (13691, 13692, 1, 64, 65, 13693, 13694, 13695, 13696, 13697, 13698, 13699, 12492, 13700, 1590, 13701, 9495, 13702, 13738, 13739, 13740, 13741, 13742, 13743), 8), ('residency', (13714, 13715, 1, 64, 65, 13716, 13717, 13744, 13745, 13746, 13747, 13748, 13749, 13724, 13750, 13726, 13751, 13752, 13753, 13738, 13739, 13740, 13741, 13742, 13743, 13754, 13755), 8), ('save', (13730, 13731, 1, 58, 59, 6424, 12471, 1, 64, 65, 13588, 13589), 8), ('close', (13732,), 8), ('profile', (13756, 13757, 1, 64, 65, 13758, 13759), 8),), _doc)
+_set_docs(PartitionedProgram, (('fit', (13681, 13682, 13683, 1, 58, 59, 13684, 13685, 13686, 13687, 13688, 13494, 13495, 13496, 12954, 11365, 13497, 13498, 13689, 13500, 13690, 13691, 13505, 13506, 1, 64, 65, 10701, 13695), 8), ('run', (13696, 1, 58, 59, 13687, 13688, 1, 64, 65, 11619, 13697), 8), ('state', (13698, 13699, 1, 64, 65, 13700, 13701, 13702, 13703, 13704, 13705, 13706, 12499, 13707, 1590, 13708, 9502, 13709, 13745, 13746, 13747, 13748, 13749, 13750), 8), ('residency', (13721, 13722, 1, 64, 65, 13723, 13724, 13751, 13752, 13753, 13754, 13755, 13756, 13731, 13757, 13733, 13758, 13759, 13760, 13745, 13746, 13747, 13748, 13749, 13750, 13761, 13762), 8), ('save', (13737, 13738, 1, 58, 59, 6431, 12478, 1, 64, 65, 13595, 13596), 8), ('close', (13739,), 8), ('profile', (13763, 13764, 1, 64, 65, 13765, 13766), 8),), _doc)
 
 
 # ---- BatchSource
@@ -40941,7 +40948,7 @@ _S_M_BatchSource_next_records = ()
 
 
 class BatchSource(_Estimator):
-    __doc__ = _doc((13760, 13761, 1, 2, 3, 6788, 13762, 6680, 13763, 13764, 13765, 13766, 13767, 840, 13768, 13769, 13770, 9615, 13771, 13772, 1, 31, 3, 13773, 13774, 13775, 13776, 13777, 13778, 13779, 13780, 13781, 13782, 13783, 13784), 4)
+    __doc__ = _doc((13767, 13768, 1, 2, 3, 6795, 13769, 6687, 13770, 13771, 13772, 13773, 13774, 840, 13775, 13776, 13777, 9622, 13778, 13779, 1, 31, 3, 13780, 13781, 13782, 13783, 13784, 13785, 13786, 13787, 13788, 13789, 13790, 13791), 4)
 
     _NAME = 'BatchSource'
     _PARAMS = ('path', 'batch_size', 'inputs', 'target', 'shuffle', 'seed', 'bucket_batches')
@@ -40974,7 +40981,7 @@ class BatchSource(_Estimator):
     max_length = _Attribute('max_length', 0, -1, 'The longest record, in steps.')
     target_width = _Attribute('target_width', 0, -1, "W, the words of each record's target row (0 without targets).")
     sealed = _Attribute('sealed', 0, -1, "Whether index.txt records the shards' content digests.")
-_set_docs(BatchSource, (('state_dict', (13785, 13786, 1, 64, 65, 1594, 13787, 13788), 8), ('load_state_dict', (13789, 1, 58, 59, 13790, 13791, 13792), 8), ('next_records', (13793, 1, 64, 65, 13794, 13795, 13796), 8),), _doc)
+_set_docs(BatchSource, (('state_dict', (13792, 13793, 1, 64, 65, 1594, 13794, 13795), 8), ('load_state_dict', (13796, 1, 58, 59, 13797, 13798, 13799), 8), ('next_records', (13800, 1, 64, 65, 13801, 13802, 13803), 8),), _doc)
 
 
 # ---- OrthogonalMatchingPursuit
@@ -40985,7 +40992,7 @@ _M_OrthogonalMatchingPursuit_score = _Method('OrthogonalMatchingPursuit', 'score
 
 
 class OrthogonalMatchingPursuit(_Estimator):
-    __doc__ = _doc((13797, 13798, 13799, 1, 2, 3, 13800, 13801, 13802, 2631, 13803, 13804, 307, 13805, 13806, 13807, 13808, 13809, 25, 8191, 3523, 28, 1942, 1044, 1045, 1, 31, 3, 760, 13810, 746, 13811, 6087, 13812, 13813, 13814, 32, 1014), 4)
+    __doc__ = _doc((13804, 13805, 13806, 1, 2, 3, 13807, 13808, 13809, 2631, 13810, 13811, 307, 13812, 13813, 13814, 13815, 13816, 25, 8198, 3523, 28, 1942, 1044, 1045, 1, 31, 3, 760, 13817, 746, 13818, 6094, 13819, 13820, 13821, 32, 1014), 4)
 
     _NAME = 'OrthogonalMatchingPursuit'
     _PARAMS = ('n_nonzero_coefs', 'tol', 'fit_intercept', 'precompute', 'numeric_mode', 'device')
@@ -41020,7 +41027,7 @@ class OrthogonalMatchingPursuit(_Estimator):
     n_iter_ = _Attribute('n_iter_', 1, 3, "The number of features each target's solution uses: an int for one target, else one per target.")
     n_nonzero_coefs_ = _Attribute('n_nonzero_coefs_', 0, 3, 'The number of nonzero coefficients the fit allowed; None when tol was given.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(OrthogonalMatchingPursuit, (('fit', (13815, 13816, 13817, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (13818, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (13819, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(OrthogonalMatchingPursuit, (('fit', (13822, 13823, 13824, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (13825, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (13826, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- OrthogonalMatchingPursuitCV
@@ -41031,7 +41038,7 @@ _M_OrthogonalMatchingPursuitCV_score = _Method('OrthogonalMatchingPursuitCV', 's
 
 
 class OrthogonalMatchingPursuitCV(_Estimator):
-    __doc__ = _doc((13820, 13821, 1, 2, 3, 1915, 8179, 307, 13822, 6058, 13823, 13824, 2840, 8234, 8235, 1144, 13825, 8262, 7253, 25, 8191, 3523, 28, 1942, 1044, 1045, 1, 31, 3, 760, 13826, 746, 13827, 13813, 13828, 534, 13829, 32, 1014), 4)
+    __doc__ = _doc((13827, 13828, 1, 2, 3, 1915, 8186, 307, 13829, 6065, 13830, 13831, 2840, 8241, 8242, 1144, 13832, 8269, 7260, 25, 8198, 3523, 28, 1942, 1044, 1045, 1, 31, 3, 760, 13833, 746, 13834, 13820, 13835, 534, 13836, 32, 1014), 4)
 
     _NAME = 'OrthogonalMatchingPursuitCV'
     _PARAMS = ('copy', 'fit_intercept', 'max_iter', 'cv', 'n_jobs', 'verbose', 'numeric_mode', 'device')
@@ -41065,7 +41072,7 @@ class OrthogonalMatchingPursuitCV(_Estimator):
     n_nonzero_coefs_ = _Attribute('n_nonzero_coefs_', 0, 3, 'The number of nonzero coefficients the cross-validation chose.')
     n_iter_ = _Attribute('n_iter_', 0, 3, "The number of features the refit's solution uses.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(OrthogonalMatchingPursuitCV, (('fit', (13830, 5545, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (13831, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (13832, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(OrthogonalMatchingPursuitCV, (('fit', (13837, 5552, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (13838, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (13839, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- UserObjective
@@ -41073,7 +41080,7 @@ _set_docs(OrthogonalMatchingPursuitCV, (('fit', (13830, 5545, 1, 58, 59, 60, 61,
 
 
 class UserObjective(_Estimator):
-    __doc__ = _doc((13833, 13834, 13835, 1, 2, 3, 327, 13836, 13837, 13838, 13839, 13840, 13841), 4)
+    __doc__ = _doc((13840, 13841, 13842, 1, 2, 3, 327, 13843, 13844, 13845, 13846, 13847, 13848), 4)
 
     _NAME = 'UserObjective'
     _PARAMS = ('program',)
@@ -41112,7 +41119,7 @@ _C_make_pipelineS = ((b'steps', '', 'estimator_list'), (b'memory', '', None), (b
 
 
 class Pipeline(_Estimator):
-    __doc__ = _doc((13842, 1, 2, 3, 13843, 13844, 13845, 13846, 13847, 13848, 5694, 5695, 13849, 13850, 13851, 1148, 1149, 1, 31, 3, 1109, 13852, 32, 13853, 13854, 13855, 13856, 13857, 13858, 13859, 13860, 13861), 4)
+    __doc__ = _doc((13849, 1, 2, 3, 13850, 13851, 13852, 13853, 13854, 13855, 5701, 5702, 13856, 13857, 13858, 1148, 1149, 1, 31, 3, 1109, 13859, 32, 13860, 13861, 13862, 13863, 13864, 13865, 13866, 13867, 13868), 4)
 
     _NAME = 'Pipeline'
     _PARAMS = ('steps', 'transform_input', 'memory', 'verbose')
@@ -41171,7 +41178,7 @@ class Pipeline(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit by the first step.')
     execution_ = _Attribute('execution_', 1, -1, "Two integers about the last fit: how many blocks of rows one step handed the next in host memory although they run on a GPU, and how many times a step itself moved the rows it was handed there, or its output for the next step, between the GPU and host memory (what a step keeps as a fitted attribute is not counted). Both are 0 on a CPU, and on a GPU when the rows stayed there from the first step's output on. Fits that run at the same time count each other's moves.")
     named_steps = _ResultAttribute('named_steps', 'The fitted steps by name.')
-_set_docs(Pipeline, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict_log_proba', (2179, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('decision_function', (13862, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('score_samples', (13863, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('fit_predict', (5738, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1024), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (13865, 13866, 13867, 1, 58, 59, 1166, 13868, 13869, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(Pipeline, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict_log_proba', (2179, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('decision_function', (13869, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('score_samples', (13870, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('fit_predict', (5745, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1024), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (13872, 13873, 13874, 1, 58, 59, 1166, 13875, 13876, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 
@@ -41202,7 +41209,7 @@ _K_M_PLSRegression_get_feature_names_out = ((b'input_features', ''),)
 
 
 class PLSRegression(_Estimator):
-    __doc__ = _doc((13870, 1, 2, 3, 7295, 13871, 13872, 13873, 13874, 13875, 5372, 13876, 1915, 13877, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 760, 13878, 746, 13879, 13880, 13881, 13882, 13883, 13884, 13885, 13886, 13887, 13888, 13889, 13890, 13891, 13892, 13893, 13894, 13895, 13896, 13897, 13898, 13899, 13900, 13901, 13902, 13903, 32, 1494), 4)
+    __doc__ = _doc((13877, 1, 2, 3, 7302, 13878, 13879, 13880, 13881, 13882, 5379, 13883, 1915, 13884, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 760, 13885, 746, 13886, 13887, 13888, 13889, 13890, 13891, 13892, 13893, 13894, 13895, 13896, 13897, 13898, 13899, 13900, 13901, 13902, 13903, 13904, 13905, 13906, 13907, 13908, 13909, 13910, 32, 1494), 4)
 
     _NAME = 'PLSRegression'
     _PARAMS = ('n_components', 'scale', 'max_iter', 'tol', 'copy', 'numeric_mode', 'device')
@@ -41259,7 +41266,7 @@ class PLSRegression(_Estimator):
     y_scores_ = _Attribute('y_scores_', 2, -1, 'Scores of the training Y.')
     n_iter_ = _Attribute('n_iter_', 1, 3, 'NIPALS iterations for each component.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(PLSRegression, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 3377, 13904, 1, 64, 65, 1230), 8), ('transform', (7433, 1, 58, 59, 60, 61, 617, 618, 3377, 13904, 1, 64, 65, 13905, 13906, 13907, 13908, 13909, 13910), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 13911, 13912, 13913, 13914, 13915, 13916), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 13905, 13906, 13907, 13917, 13909, 13918), 8), ('get_feature_names_out', (13919, 13920, 13921, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(PLSRegression, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 3377, 13911, 1, 64, 65, 1230), 8), ('transform', (7440, 1, 58, 59, 60, 61, 617, 618, 3377, 13911, 1, 64, 65, 13912, 13913, 13914, 13915, 13916, 13917), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 13918, 13919, 13920, 13921, 13922, 13923), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 13912, 13913, 13914, 13924, 13916, 13925), 8), ('get_feature_names_out', (13926, 13927, 13928, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- PLSCanonical
@@ -41280,7 +41287,7 @@ _K_M_PLSCanonical_get_feature_names_out = ((b'input_features', ''),)
 
 
 class PLSCanonical(_Estimator):
-    __doc__ = _doc((13922, 1, 2, 3, 7295, 13923, 13872, 13873, 13924, 13925, 13874, 13875, 5372, 13876, 1915, 13877, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 760, 13878, 746, 13879, 13880, 13881, 13882, 13883, 13884, 13885, 13886, 13887, 13888, 13889, 13890, 13891, 13892, 13893, 13894, 13895, 13896, 13897, 13902, 13903, 32, 1494), 4)
+    __doc__ = _doc((13929, 1, 2, 3, 7302, 13930, 13879, 13880, 13931, 13932, 13881, 13882, 5379, 13883, 1915, 13884, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 760, 13885, 746, 13886, 13887, 13888, 13889, 13890, 13891, 13892, 13893, 13894, 13895, 13896, 13897, 13898, 13899, 13900, 13901, 13902, 13903, 13904, 13909, 13910, 32, 1494), 4)
 
     _NAME = 'PLSCanonical'
     _PARAMS = ('n_components', 'scale', 'algorithm', 'max_iter', 'tol', 'copy', 'numeric_mode', 'device')
@@ -41335,7 +41342,7 @@ class PLSCanonical(_Estimator):
     y_rotations_ = _Attribute('y_rotations_', 2, -1, 'The projection matrix of Y.')
     n_iter_ = _Attribute('n_iter_', 1, 3, 'NIPALS iterations for each component.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(PLSCanonical, (('fit', (13926, 13927, 13928, 13929, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 3377, 13904, 1, 64, 65, 1230), 8), ('transform', (7433, 1, 58, 59, 60, 61, 617, 618, 3377, 13904, 1, 64, 65, 13905, 13906, 13907, 13908, 13909, 13910), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 13911, 13912, 13913, 13914, 13915, 13916), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 13905, 13906, 13907, 13917, 13909, 13918), 8), ('get_feature_names_out', (13919, 13920, 13921, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(PLSCanonical, (('fit', (13933, 13934, 13935, 13936, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 3377, 13911, 1, 64, 65, 1230), 8), ('transform', (7440, 1, 58, 59, 60, 61, 617, 618, 3377, 13911, 1, 64, 65, 13912, 13913, 13914, 13915, 13916, 13917), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 13918, 13919, 13920, 13921, 13922, 13923), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 13912, 13913, 13914, 13924, 13916, 13925), 8), ('get_feature_names_out', (13926, 13927, 13928, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- CCA
@@ -41356,7 +41363,7 @@ _K_M_CCA_get_feature_names_out = ((b'input_features', ''),)
 
 
 class CCA(_Estimator):
-    __doc__ = _doc((13930, 1, 2, 3, 7295, 13923, 13872, 13873, 13874, 13875, 5372, 13876, 1915, 13877, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 760, 13878, 746, 13879, 13880, 13881, 13882, 13883, 13884, 13885, 13886, 13887, 13888, 13889, 13890, 13891, 13892, 13893, 13894, 13895, 13896, 13897, 13902, 13903, 32, 1494), 4)
+    __doc__ = _doc((13937, 1, 2, 3, 7302, 13930, 13879, 13880, 13881, 13882, 5379, 13883, 1915, 13884, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 760, 13885, 746, 13886, 13887, 13888, 13889, 13890, 13891, 13892, 13893, 13894, 13895, 13896, 13897, 13898, 13899, 13900, 13901, 13902, 13903, 13904, 13909, 13910, 32, 1494), 4)
 
     _NAME = 'CCA'
     _PARAMS = ('n_components', 'scale', 'max_iter', 'tol', 'copy', 'numeric_mode', 'device')
@@ -41411,7 +41418,7 @@ class CCA(_Estimator):
     y_rotations_ = _Attribute('y_rotations_', 2, -1, 'The projection matrix of Y.')
     n_iter_ = _Attribute('n_iter_', 1, 3, 'NIPALS iterations for each component.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(CCA, (('fit', (13926, 13927, 13928, 13929, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 3377, 13904, 1, 64, 65, 1230), 8), ('transform', (7433, 1, 58, 59, 60, 61, 617, 618, 3377, 13904, 1, 64, 65, 13905, 13906, 13907, 13908, 13909, 13910), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 13911, 13912, 13913, 13914, 13915, 13916), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 13905, 13906, 13907, 13917, 13909, 13918), 8), ('get_feature_names_out', (13919, 13920, 13921, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(CCA, (('fit', (13933, 13934, 13935, 13936, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 3377, 13911, 1, 64, 65, 1230), 8), ('transform', (7440, 1, 58, 59, 60, 61, 617, 618, 3377, 13911, 1, 64, 65, 13912, 13913, 13914, 13915, 13916, 13917), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 13918, 13919, 13920, 13921, 13922, 13923), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 13912, 13913, 13914, 13924, 13916, 13925), 8), ('get_feature_names_out', (13926, 13927, 13928, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- RobustScaler
@@ -41426,7 +41433,7 @@ _K_M_RobustScaler_get_feature_names_out = ((b'input_features', ''),)
 
 
 class RobustScaler(_Estimator):
-    __doc__ = _doc((13931, 1, 2, 3, 13932, 13933, 13934, 13935, 13936, 13937, 1915, 13938, 13939, 13940, 13941, 25, 8276, 8074, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 13942, 13943, 13944, 13945), 4)
+    __doc__ = _doc((13938, 1, 2, 3, 13939, 13940, 13941, 13942, 13943, 13944, 1915, 13945, 13946, 13947, 13948, 25, 8283, 8081, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 13949, 13950, 13951, 13952), 4)
 
     _NAME = 'RobustScaler'
     _PARAMS = ('with_centering', 'with_scaling', 'quantile_range', 'copy', 'unit_variance', 'numeric_mode', 'device')
@@ -41465,7 +41472,7 @@ class RobustScaler(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     center_ = _Attribute('center_', 1, -1, 'Per-column median, or None when ``with_centering=False``.')
     scale_ = _Attribute('scale_', 1, -1, 'Per-column scale, or None when ``with_scaling=False``.')
-_set_docs(RobustScaler, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('inverse_transform', (13946, 13947, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 586), 8), ('get_feature_names_out', (13948, 13949, 13950, 13951, 1, 58, 59, 1166, 13952, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(RobustScaler, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('inverse_transform', (13953, 13954, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 586), 8), ('get_feature_names_out', (13955, 13956, 13957, 13958, 1, 58, 59, 1166, 13959, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- MaxAbsScaler
@@ -41481,7 +41488,7 @@ _K_M_MaxAbsScaler_get_feature_names_out = ((b'input_features', ''),)
 
 
 class MaxAbsScaler(_Estimator):
-    __doc__ = _doc((13953, 1, 2, 3, 1915, 13938, 13954, 13955, 5625, 25, 8276, 8074, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 13956, 13957, 13958, 13959, 13944, 13960), 4)
+    __doc__ = _doc((13960, 1, 2, 3, 1915, 13945, 13961, 13962, 5632, 25, 8283, 8081, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 13963, 13964, 13965, 13966, 13951, 13967), 4)
 
     _NAME = 'MaxAbsScaler'
     _PARAMS = ('copy', 'clip', 'numeric_mode', 'device')
@@ -41524,7 +41531,7 @@ class MaxAbsScaler(_Estimator):
     n_samples_seen_ = _Attribute('n_samples_seen_', 0, -1, 'Number of rows seen in fit.')
     max_abs_ = _Attribute('max_abs_', 1, -1, 'Per-column maximum absolute value.')
     scale_ = _Attribute('scale_', 1, -1, 'Per-column divisor (``max_abs_``, with zeros replaced by one).')
-_set_docs(MaxAbsScaler, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('inverse_transform', (13961, 13962, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('partial_fit', (13963, 13964, 13965, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 586), 8), ('get_feature_names_out', (13948, 13949, 13950, 13951, 1, 58, 59, 1166, 13952, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(MaxAbsScaler, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('inverse_transform', (13968, 13969, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('partial_fit', (13970, 13971, 13972, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 586), 8), ('get_feature_names_out', (13955, 13956, 13957, 13958, 1, 58, 59, 1166, 13959, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- Binarizer
@@ -41540,7 +41547,7 @@ _K_M_Binarizer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class Binarizer(_Estimator):
-    __doc__ = _doc((13966, 1, 2, 3, 13967, 13968, 1915, 13938, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170), 4)
+    __doc__ = _doc((13973, 1, 2, 3, 13974, 13975, 1915, 13945, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170), 4)
 
     _NAME = 'Binarizer'
     _PARAMS = ('threshold', 'copy', 'device')
@@ -41574,7 +41581,7 @@ class Binarizer(_Estimator):
 
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
-_set_docs(Binarizer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 13969, 13970, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('get_feature_names_out', (13948, 13949, 13950, 13951, 1, 58, 59, 1166, 13952, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(Binarizer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 13976, 13977, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('get_feature_names_out', (13955, 13956, 13957, 13958, 1, 58, 59, 1166, 13959, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- Normalizer
@@ -41590,7 +41597,7 @@ _K_M_Normalizer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class Normalizer(_Estimator):
-    __doc__ = _doc((13971, 1, 2, 3, 13972, 13973, 1915, 13938, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170), 4)
+    __doc__ = _doc((13978, 1, 2, 3, 13979, 13980, 1915, 13945, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170), 4)
 
     _NAME = 'Normalizer'
     _PARAMS = ('norm', 'copy', 'device')
@@ -41624,7 +41631,7 @@ class Normalizer(_Estimator):
 
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
-_set_docs(Normalizer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 13969, 13970, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('get_feature_names_out', (13948, 13949, 13950, 13951, 1, 58, 59, 1166, 13952, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(Normalizer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 13976, 13977, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('get_feature_names_out', (13955, 13956, 13957, 13958, 1, 58, 59, 1166, 13959, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- PolynomialFeatures
@@ -41638,7 +41645,7 @@ _K_M_PolynomialFeatures_get_feature_names_out = ((b'input_features', ''),)
 
 
 class PolynomialFeatures(_Estimator):
-    __doc__ = _doc((13974, 1, 2, 3, 13975, 13976, 13977, 13978, 13979, 13980, 13981, 13982, 13983, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 13984, 13985, 13986, 13987), 4)
+    __doc__ = _doc((13981, 1, 2, 3, 13982, 13983, 13984, 13985, 13986, 13987, 13988, 13989, 13990, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 13991, 13992, 13993, 13994), 4)
 
     _NAME = 'PolynomialFeatures'
     _PARAMS = ('degree', 'interaction_only', 'include_bias', 'order', 'device')
@@ -41673,7 +41680,7 @@ class PolynomialFeatures(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     n_output_features_ = _Attribute('n_output_features_', 0, -1, 'Number of output columns.')
     powers_ = _Attribute('powers_', 2, -1, 'Exponent of each input column in each output column.')
-_set_docs(PolynomialFeatures, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 13988), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 13988), 8), ('get_feature_names_out', (13948, 13949, 13950, 13951, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(PolynomialFeatures, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 13995), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 13995), 8), ('get_feature_names_out', (13955, 13956, 13957, 13958, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- QuantileTransformer
@@ -41688,7 +41695,7 @@ _K_M_QuantileTransformer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class QuantileTransformer(_Estimator):
-    __doc__ = _doc((13989, 1, 2, 3, 13990, 13991, 13992, 13993, 13994, 13995, 13996, 13997, 135, 13998, 1091, 1092, 1093, 1094, 1095, 1915, 13938, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 13999, 14000, 14001, 14002, 14003, 14004, 14005, 14006), 4)
+    __doc__ = _doc((13996, 1, 2, 3, 13997, 13998, 13999, 14000, 14001, 14002, 14003, 14004, 135, 14005, 1091, 1092, 1093, 1094, 1095, 1915, 13945, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 14006, 14007, 14008, 14009, 14010, 14011, 14012, 14013), 4)
 
     _NAME = 'QuantileTransformer'
     _PARAMS = ('n_quantiles', 'output_distribution', 'ignore_implicit_zeros', 'subsample', 'random_state', 'copy', 'device')
@@ -41729,7 +41736,7 @@ class QuantileTransformer(_Estimator):
     quantiles_ = _Attribute('quantiles_', 2, -1, 'Quantile values of each column.')
     references_ = _Attribute('references_', 1, -1, 'Quantile levels in ``[0, 1]``.')
     quantiles_by_column_ = _Attribute('quantiles_by_column_', 1, -1, 'The quantiles transform reads, column by column, flat.')
-_set_docs(QuantileTransformer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (13948, 13949, 13950, 13951, 1, 58, 59, 1166, 13952, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(QuantileTransformer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (13955, 13956, 13957, 13958, 1, 58, 59, 1166, 13959, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- PowerTransformer
@@ -41744,7 +41751,7 @@ _K_M_PowerTransformer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class PowerTransformer(_Estimator):
-    __doc__ = _doc((14007, 1, 2, 3, 14008, 14009, 14010, 14011, 1915, 13938, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 14012, 14013, 14014, 14015, 14016, 14017, 14018, 14019, 14020, 14021), 4)
+    __doc__ = _doc((14014, 1, 2, 3, 14015, 14016, 14017, 14018, 1915, 13945, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 14019, 14020, 14021, 14022, 14023, 14024, 14025, 14026, 14027, 14028), 4)
 
     _NAME = 'PowerTransformer'
     _PARAMS = ('method', 'standardize', 'copy', 'device')
@@ -41786,7 +41793,7 @@ class PowerTransformer(_Estimator):
     scaler_scale_ = _Attribute('scaler_scale_', 1, -1, 'Standard deviation of each transformed column (standardize=True; empty otherwise).')
     anchor_ = _Attribute('anchor_', 1, -1, 'Per-column anchor of the power transform; empty when the fit keeps none.')
     anchor_kind_ = _Attribute('anchor_kind_', 1, -1, 'Per-column anchor kind of the power transform; empty when the fit keeps none.')
-_set_docs(PowerTransformer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (13948, 13949, 13950, 13951, 1, 58, 59, 1166, 13952, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(PowerTransformer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (13955, 13956, 13957, 13958, 1, 58, 59, 1166, 13959, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- SimpleImputer
@@ -41801,7 +41808,7 @@ _K_M_SimpleImputer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class SimpleImputer(_Estimator):
-    __doc__ = _doc((14022, 1, 2, 3, 14023, 2653, 14024, 14025, 14026, 2664, 14027, 1915, 13938, 2676, 14028, 14029, 2678, 2679, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 14030, 14031, 14032, 14033, 14034, 14035, 14036, 14037), 4)
+    __doc__ = _doc((14029, 1, 2, 3, 14030, 2653, 14031, 14032, 14033, 2664, 14034, 1915, 13945, 2676, 14035, 14036, 2678, 2679, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 14037, 14038, 14039, 14040, 14041, 14042, 14043, 14044), 4)
 
     _NAME = 'SimpleImputer'
     _PARAMS = ('missing_values', 'strategy', 'fill_value', 'copy', 'add_indicator', 'keep_empty_features', 'device')
@@ -41842,7 +41849,7 @@ class SimpleImputer(_Estimator):
     fill_values_ = _Attribute('fill_values_', 1, -1, "The value transform writes into each column's missing entries.")
     kept_features_ = _Attribute('kept_features_', 1, -1, 'The columns transform keeps.')
     indicator_features_ = _Attribute('indicator_features_', 1, -1, 'The columns with a missing-indicator output (add_indicator=True).')
-_set_docs(SimpleImputer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('inverse_transform', (14038, 14039, 14040, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1159), 8), ('get_feature_names_out', (13948, 13949, 13950, 13951, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(SimpleImputer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('inverse_transform', (14045, 14046, 14047, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1159), 8), ('get_feature_names_out', (13955, 13956, 13957, 13958, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- MissingIndicator
@@ -41856,7 +41863,7 @@ _K_M_MissingIndicator_get_feature_names_out = ((b'input_features', ''),)
 
 
 class MissingIndicator(_Estimator):
-    __doc__ = _doc((14041, 14042, 14043, 14044, 14045, 1, 2, 3, 14023, 14046, 14047, 14048, 14049, 14050, 14051, 14052, 14053, 14054, 14055, 28, 14056, 528, 529, 1, 31, 3, 2171, 2172, 32, 2170, 14057, 14058, 14059), 4)
+    __doc__ = _doc((14048, 14049, 14050, 14051, 14052, 1, 2, 3, 14030, 14053, 14054, 14055, 14056, 14057, 14058, 14059, 14060, 14061, 14062, 28, 14063, 528, 529, 1, 31, 3, 2171, 2172, 32, 2170, 14064, 14065, 14066), 4)
 
     _NAME = 'MissingIndicator'
     _PARAMS = ('missing_values', 'features', 'sparse', 'error_on_new', 'device')
@@ -41891,7 +41898,7 @@ class MissingIndicator(_Estimator):
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     features_ = _Attribute('features_', 1, -1, "The columns transform indicates: those with a missing value in fit ('missing-only'), or every column ('all').")
-_set_docs(MissingIndicator, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 2743), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 2743), 8), ('get_feature_names_out', (14060, 14061, 14062, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(MissingIndicator, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 2743), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 2743), 8), ('get_feature_names_out', (14067, 14068, 14069, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- KBinsDiscretizer
@@ -41906,7 +41913,7 @@ _K_M_KBinsDiscretizer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class KBinsDiscretizer(_Estimator):
-    __doc__ = _doc((14063, 1, 2, 3, 14064, 14065, 14066, 14067, 14068, 14069, 14070, 14071, 14072, 14073, 14074, 14075, 14076, 14077, 14078, 135, 14079, 1091, 1092, 1093, 1094, 1095, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 14080, 14081, 14082, 14083), 4)
+    __doc__ = _doc((14070, 1, 2, 3, 14071, 14072, 14073, 14074, 14075, 14076, 14077, 14078, 14079, 14080, 14081, 14082, 14083, 14084, 14085, 135, 14086, 1091, 1092, 1093, 1094, 1095, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 14087, 14088, 14089, 14090), 4)
 
     _NAME = 'KBinsDiscretizer'
     _PARAMS = ('n_bins', 'encode', 'strategy', 'quantile_method', 'dtype', 'subsample', 'random_state', 'device')
@@ -41945,7 +41952,7 @@ class KBinsDiscretizer(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     n_bins_ = _Attribute('n_bins_', 1, -1, 'Number of bins of each column (fewer than requested for a constant column).')
     bin_edges_ = _Attribute('bin_edges_', -1, -1, "Edges of each column's bins: one array per column.")
-_set_docs(KBinsDiscretizer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1159), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (13948, 13949, 13950, 13951, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(KBinsDiscretizer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1159), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (13955, 13956, 13957, 13958, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- SplineTransformer
@@ -41959,7 +41966,7 @@ _K_M_SplineTransformer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class SplineTransformer(_Estimator):
-    __doc__ = _doc((14084, 1, 2, 3, 14085, 14086, 5874, 14087, 14088, 14089, 14090, 14091, 14092, 14093, 14094, 14095, 13979, 14096, 13981, 13982, 13983, 14097, 14098, 14099, 14100, 14101, 14102, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 14103, 13985, 14104, 14105), 4)
+    __doc__ = _doc((14091, 1, 2, 3, 14092, 14093, 5881, 14094, 14095, 14096, 14097, 14098, 14099, 14100, 14101, 14102, 13986, 14103, 13988, 13989, 13990, 14104, 14105, 14106, 14107, 14108, 14109, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 14110, 13992, 14111, 14112), 4)
 
     _NAME = 'SplineTransformer'
     _PARAMS = ('n_knots', 'degree', 'knots', 'extrapolation', 'include_bias', 'order', 'handle_missing', 'sparse_output', 'device')
@@ -41996,7 +42003,7 @@ class SplineTransformer(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     n_features_out_ = _Attribute('n_features_out_', 0, -1, 'Number of output columns.')
     bsplines_ = _Attribute('bsplines_', -1, -1, 'Per feature, the full knot vector of its splines (scikit-learn stores ``BSpline`` objects here).')
-_set_docs(SplineTransformer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 13988), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 13988), 8), ('get_feature_names_out', (13948, 13949, 13950, 13951, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(SplineTransformer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 13995), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 13995), 8), ('get_feature_names_out', (13955, 13956, 13957, 13958, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- OrdinalEncoder
@@ -42011,7 +42018,7 @@ _K_M_OrdinalEncoder_get_feature_names_out = ((b'input_features', ''),)
 
 
 class OrdinalEncoder(_Estimator):
-    __doc__ = _doc((14106, 14107, 1, 2, 3, 14108, 14109, 14110, 14074, 14111, 14112, 14113, 14114, 14115, 14116, 14117, 14118, 14119, 14120, 14121, 14122, 14123, 14124, 14125, 14126, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 14127, 14128, 14129, 14130, 14131, 14132, 2335, 14133, 14134, 14135, 14136, 14137), 4)
+    __doc__ = _doc((14113, 14114, 1, 2, 3, 14115, 14116, 14117, 14081, 14118, 14119, 14120, 14121, 14122, 14123, 14124, 14125, 14126, 14127, 14128, 14129, 14130, 14131, 14132, 14133, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 14134, 14135, 14136, 14137, 14138, 14139, 2335, 14140, 14141, 14142, 14143, 14144), 4)
 
     _NAME = 'OrdinalEncoder'
     _PARAMS = ('categories', 'dtype', 'handle_unknown', 'unknown_value', 'encoded_missing_value', 'min_frequency', 'max_categories', 'device')
@@ -42054,7 +42061,7 @@ class OrdinalEncoder(_Estimator):
     infrequent_categories_ = _Attribute('infrequent_categories_', -1, -1, "The infrequent categories of each column, float32 (texts for a column of texts): one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None.")
     infrequent_groups_ = _Attribute('infrequent_groups_', 1, -1, "The infrequent grouping of each column's categories, flat.")
     infrequent_flags_ = _Attribute('infrequent_flags_', 1, -1, 'Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped).')
-_set_docs(OrdinalEncoder, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('inverse_transform', (14138, 14139, 14140, 14141, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (13948, 13949, 13950, 13951, 1, 58, 59, 1166, 13952, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(OrdinalEncoder, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('inverse_transform', (14145, 14146, 14147, 14148, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (13955, 13956, 13957, 13958, 1, 58, 59, 1166, 13959, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- OneHotEncoder
@@ -42069,7 +42076,7 @@ _K_M_OneHotEncoder_get_feature_names_out = ((b'input_features', ''),)
 
 
 class OneHotEncoder(_Estimator):
-    __doc__ = _doc((14142, 14143, 1, 2, 3, 14108, 14109, 14110, 14144, 14145, 14146, 14100, 14101, 14147, 14074, 14111, 14112, 14113, 14114, 14148, 14149, 14122, 14123, 14150, 14125, 14151, 14152, 14153, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 14127, 14128, 14129, 14130, 14131, 14132, 2335, 14154, 14155, 14133, 14134, 14135, 14136, 14137), 4)
+    __doc__ = _doc((14149, 14150, 1, 2, 3, 14115, 14116, 14117, 14151, 14152, 14153, 14107, 14108, 14154, 14081, 14118, 14119, 14120, 14121, 14155, 14156, 14129, 14130, 14157, 14132, 14158, 14159, 14160, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 14134, 14135, 14136, 14137, 14138, 14139, 2335, 14161, 14162, 14140, 14141, 14142, 14143, 14144), 4)
 
     _NAME = 'OneHotEncoder'
     _PARAMS = ('categories', 'drop', 'sparse_output', 'dtype', 'handle_unknown', 'min_frequency', 'max_categories', 'feature_name_combiner', 'device')
@@ -42113,7 +42120,7 @@ class OneHotEncoder(_Estimator):
     drop_idx_ = _Attribute('drop_idx_', 1, -1, 'Index into ``categories_[j]`` of the dropped category of each column (None for no drop).')
     infrequent_groups_ = _Attribute('infrequent_groups_', 1, -1, "The infrequent grouping of each column's categories, flat.")
     infrequent_flags_ = _Attribute('infrequent_flags_', 1, -1, 'Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped).')
-_set_docs(OneHotEncoder, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1159), 8), ('inverse_transform', (14156, 14157, 14158, 14159, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (13948, 13949, 13950, 13951, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(OneHotEncoder, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1159), 8), ('inverse_transform', (14163, 14164, 14165, 14166, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (13955, 13956, 13957, 13958, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- TargetEncoder
@@ -42127,7 +42134,7 @@ _K_M_TargetEncoder_get_feature_names_out = ((b'input_features', ''),)
 
 
 class TargetEncoder(_Estimator):
-    __doc__ = _doc((14160, 14161, 1, 2, 3, 14108, 14109, 14110, 14162, 14163, 14164, 14165, 14166, 14167, 14168, 840, 14169, 135, 14170, 4290, 4291, 4292, 4293, 4294, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 2154, 14171, 14172, 14173, 14174, 14175, 14127, 14176, 14177, 14178, 14179, 4229), 4)
+    __doc__ = _doc((14167, 14168, 1, 2, 3, 14115, 14116, 14117, 14169, 14170, 14171, 14172, 14173, 14174, 14175, 840, 14176, 135, 14177, 4290, 4291, 4292, 4293, 4294, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 32, 2170, 2154, 14178, 14179, 14180, 14181, 14182, 14134, 14183, 14184, 14185, 14186, 4229), 4)
 
     _NAME = 'TargetEncoder'
     _PARAMS = ('categories', 'target_type', 'smooth', 'cv', 'shuffle', 'random_state', 'device')
@@ -42168,7 +42175,7 @@ class TargetEncoder(_Estimator):
     target_mean_ = _Attribute('target_mean_', 1, -1, "The target's mean: one value, or one per class of a multiclass target.")
     categories_ = _Attribute('categories_', -1, -1, 'The categories of each column, sorted, one array per column: float32, or the texts of a column of texts, None last when a value was missing.')
     encodings_ = _Attribute('encodings_', -1, -1, 'Per-column encoding of each category (times the number of classes for a multiclass target): one array per column.')
-_set_docs(TargetEncoder, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('get_feature_names_out', (13948, 13949, 13950, 13951, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(TargetEncoder, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('get_feature_names_out', (13955, 13956, 13957, 13958, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- Log1pTransformer
@@ -42182,7 +42189,7 @@ _K_M_Log1pTransformer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class Log1pTransformer(_Estimator):
-    __doc__ = _doc((14180, 1, 2, 3, 14181, 14182, 28, 14183, 30, 1, 31, 3, 2171, 2172, 32, 2170), 4)
+    __doc__ = _doc((14187, 1, 2, 3, 14188, 14189, 28, 14190, 30, 1, 31, 3, 2171, 2172, 32, 2170), 4)
 
     _NAME = 'Log1pTransformer'
     _PARAMS = ('base', 'device')
@@ -42216,7 +42223,7 @@ class Log1pTransformer(_Estimator):
 
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
-_set_docs(Log1pTransformer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('get_feature_names_out', (13948, 13949, 13950, 13951, 1, 58, 59, 1166, 13952, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(Log1pTransformer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('get_feature_names_out', (13955, 13956, 13957, 13958, 1, 58, 59, 1166, 13959, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- ArcsinhTransformer
@@ -42231,7 +42238,7 @@ _K_M_ArcsinhTransformer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class ArcsinhTransformer(_Estimator):
-    __doc__ = _doc((14184, 1, 2, 3, 14185, 14186, 28, 14183, 30, 1, 31, 3, 2171, 2172, 32, 2170), 4)
+    __doc__ = _doc((14191, 1, 2, 3, 14192, 14193, 28, 14190, 30, 1, 31, 3, 2171, 2172, 32, 2170), 4)
 
     _NAME = 'ArcsinhTransformer'
     _PARAMS = ('cofactor', 'device')
@@ -42268,7 +42275,7 @@ class ArcsinhTransformer(_Estimator):
 
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
-_set_docs(ArcsinhTransformer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (13948, 13949, 13950, 13951, 1, 58, 59, 1166, 13952, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(ArcsinhTransformer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (13955, 13956, 13957, 13958, 1, 58, 59, 1166, 13959, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- FunctionTransformer
@@ -42283,7 +42290,7 @@ _K_M_FunctionTransformer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class FunctionTransformer(_Estimator):
-    __doc__ = _doc((14187, 14188, 14189, 14190, 14191, 14192, 14193, 14194, 1, 2, 3, 14195, 14196, 14197, 14198, 14199, 14200, 14201, 14202, 14203, 14204, 14205, 14206, 14207, 14208, 14209, 14210, 14211, 14212, 14213, 14214, 14215, 14216, 14217, 14218, 14219, 14220, 14221, 14222, 14223, 14224, 14225, 14226, 14227, 14228, 14229, 14230, 14231, 14232, 14233, 14234, 1214, 14235, 14236, 14237, 14238, 14239, 14240, 14241, 14242, 14243, 14244, 14245, 14246, 14247, 28, 14183, 30, 1, 31, 3, 2171, 2172, 32, 2170), 4)
+    __doc__ = _doc((14194, 14195, 14196, 14197, 14198, 14199, 14200, 14201, 1, 2, 3, 14202, 14203, 14204, 14205, 14206, 14207, 14208, 14209, 14210, 14211, 14212, 14213, 14214, 14215, 14216, 14217, 14218, 14219, 14220, 14221, 14222, 14223, 14224, 14225, 14226, 14227, 14228, 14229, 14230, 14231, 14232, 14233, 14234, 14235, 14236, 14237, 14238, 14239, 14240, 14241, 1214, 14242, 14243, 14244, 14245, 14246, 14247, 14248, 14249, 14250, 14251, 14252, 14253, 14254, 28, 14190, 30, 1, 31, 3, 2171, 2172, 32, 2170), 4)
 
     _NAME = 'FunctionTransformer'
     _PARAMS = ('func', 'inverse_func', 'validate', 'accept_sparse', 'check_inverse', 'feature_names_out', 'kw_args', 'inv_kw_args', 'device')
@@ -42320,7 +42327,7 @@ class FunctionTransformer(_Estimator):
 
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
-_set_docs(FunctionTransformer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('get_feature_names_out', (14248, 14249, 14250, 2061, 1, 58, 59, 1166, 13952, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(FunctionTransformer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('get_feature_names_out', (14255, 14256, 14257, 2061, 1, 58, 59, 1166, 13959, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- TotalCountNormalizer
@@ -42334,7 +42341,7 @@ _K_M_TotalCountNormalizer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class TotalCountNormalizer(_Estimator):
-    __doc__ = _doc((14251, 1, 2, 3, 14252, 14253, 14254, 14255, 14256, 14257, 14258, 14259, 14260, 14261, 28, 14183, 30, 1, 31, 3, 2171, 2172, 32, 2170, 14262, 14263, 14264, 14265), 4)
+    __doc__ = _doc((14258, 1, 2, 3, 14259, 14260, 14261, 14262, 14263, 14264, 14265, 14266, 14267, 14268, 28, 14190, 30, 1, 31, 3, 2171, 2172, 32, 2170, 14269, 14270, 14271, 14272), 4)
 
     _NAME = 'TotalCountNormalizer'
     _PARAMS = ('target_sum', 'columns', 'exclude_highly_expressed', 'max_fraction', 'device')
@@ -42371,7 +42378,7 @@ class TotalCountNormalizer(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     target_sum_ = _Attribute('target_sum_', 0, -1, 'The total each row is scaled to.')
     excluded_ = _Attribute('excluded_', 1, -1, '1.0 for a column left out of the row totals, 0.0 for a counted one.')
-_set_docs(TotalCountNormalizer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('get_feature_names_out', (13948, 13949, 13950, 13951, 1, 58, 59, 1166, 13952, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(TotalCountNormalizer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('get_feature_names_out', (13955, 13956, 13957, 13958, 1, 58, 59, 1166, 13959, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- ClippedStandardScaler
@@ -42385,7 +42392,7 @@ _K_M_ClippedStandardScaler_get_feature_names_out = ((b'input_features', ''),)
 
 
 class ClippedStandardScaler(_Estimator):
-    __doc__ = _doc((14266, 1, 2, 3, 14267, 14268, 14269, 14270, 28, 14183, 30, 1, 31, 3, 2171, 2172, 32, 2170, 13956, 13957, 1946, 14271, 13944, 14272, 14273, 14274, 14275, 14276), 4)
+    __doc__ = _doc((14273, 1, 2, 3, 14274, 14275, 14276, 14277, 28, 14190, 30, 1, 31, 3, 2171, 2172, 32, 2170, 13963, 13964, 1946, 14278, 13951, 14279, 14280, 14281, 14282, 14283), 4)
 
     _NAME = 'ClippedStandardScaler'
     _PARAMS = ('zero_center', 'max_value', 'device')
@@ -42424,7 +42431,7 @@ class ClippedStandardScaler(_Estimator):
     scale_ = _Attribute('scale_', 1, -1, "Each column's standard deviation, one for a constant column.")
     std_ = _Attribute('std_', 1, -1, "The same values as ``scale_`` (Scanpy's ``var['std']``).")
     var_ = _Attribute('var_', 1, -1, "Each column's variance (``ddof=1``).")
-_set_docs(ClippedStandardScaler, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('get_feature_names_out', (13948, 13949, 13950, 13951, 1, 58, 59, 1166, 13952, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(ClippedStandardScaler, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('get_feature_names_out', (13955, 13956, 13957, 13958, 1, 58, 59, 1166, 13959, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- RegressOut
@@ -42438,7 +42445,7 @@ _K_M_RegressOut_get_feature_names_out = ((b'input_features', ''),)
 
 
 class RegressOut(_Estimator):
-    __doc__ = _doc((14277, 1, 2, 3, 28, 14183, 30, 1, 31, 3, 2171, 2172, 32, 2170, 14278, 14279, 14280, 14281, 14282, 14283, 1946, 14284, 2156, 14285), 4)
+    __doc__ = _doc((14284, 1, 2, 3, 28, 14190, 30, 1, 31, 3, 2171, 2172, 32, 2170, 14285, 14286, 14287, 14288, 14289, 14290, 1946, 14291, 2156, 14292), 4)
 
     _NAME = 'RegressOut'
     _PARAMS = ('device',)
@@ -42477,7 +42484,7 @@ class RegressOut(_Estimator):
     covariate_scale_ = _Attribute('covariate_scale_', 1, -1, "The covariates' standard deviations used to scale them.")
     mean_ = _Attribute('mean_', 1, -1, "Each column's mean (the intercept).")
     coef_ = _Attribute('coef_', 2, -1, "Each column's coefficients on the centered and scaled covariates.")
-_set_docs(RegressOut, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 586), 8), ('get_feature_names_out', (13948, 13949, 13950, 13951, 1, 58, 59, 1166, 13952, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(RegressOut, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 586), 8), ('get_feature_names_out', (13955, 13956, 13957, 13958, 1, 58, 59, 1166, 13959, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- HighlyVariableGenes
@@ -42491,7 +42498,7 @@ _K_M_HighlyVariableGenes_get_feature_names_out = ((b'input_features', ''),)
 
 
 class HighlyVariableGenes(_Estimator):
-    __doc__ = _doc((14286, 1, 2, 3, 14287, 14288, 14289, 14290, 14291, 14292, 14293, 14294, 14295, 14294, 14296, 14297, 14298, 14297, 14299, 14300, 14301, 14302, 28, 14183, 30, 1, 31, 3, 2171, 2172, 32, 2170, 14303, 14304, 14305, 14306, 14307, 14308, 14309, 14310, 14311, 14312, 14313, 14314, 14315, 14316, 14317, 14318, 14319, 14320, 14321), 4)
+    __doc__ = _doc((14293, 1, 2, 3, 14294, 14295, 14296, 14297, 14298, 14299, 14300, 14301, 14302, 14301, 14303, 14304, 14305, 14304, 14306, 14307, 14308, 14309, 28, 14190, 30, 1, 31, 3, 2171, 2172, 32, 2170, 14310, 14311, 14312, 14313, 14314, 14315, 14316, 14317, 14318, 14319, 14320, 14321, 14322, 14323, 14324, 14325, 14326, 14327, 14328), 4)
 
     _NAME = 'HighlyVariableGenes'
     _PARAMS = ('flavor', 'n_top_genes', 'min_mean', 'max_mean', 'min_disp', 'max_disp', 'span', 'n_bins', 'device')
@@ -42534,7 +42541,7 @@ class HighlyVariableGenes(_Estimator):
     highly_variable_rank_ = _Attribute('highly_variable_rank_', 1, -1, "The median rank over batches (``'seurat_v3'``).")
     highly_variable_ = _Attribute('highly_variable_', 1, 2, '1 for a selected gene, 0 otherwise.')
     highly_variable_nbatches_ = _Attribute('highly_variable_nbatches_', 1, 2, "The number of batches that selected each gene (several batches, or ``'seurat_v3'``); empty when there is none.")
-_set_docs(HighlyVariableGenes, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('get_feature_names_out', (13948, 13949, 13950, 13951, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(HighlyVariableGenes, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('get_feature_names_out', (13955, 13956, 13957, 13958, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- LabelEncoder
@@ -42546,7 +42553,7 @@ _M_LabelEncoder_inverse_transform = _Method('LabelEncoder', 'inverse_transform',
 
 
 class LabelEncoder(_Estimator):
-    __doc__ = _doc((14322, 1, 2, 3, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 2154, 14323), 4)
+    __doc__ = _doc((14329, 1, 2, 3, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 2154, 14330), 4)
 
     _NAME = 'LabelEncoder'
     _PARAMS = ('device',)
@@ -42580,7 +42587,7 @@ class LabelEncoder(_Estimator):
 
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     classes_ = _Attribute('classes_', 1, -1, 'Sorted distinct labels.')
-_set_docs(LabelEncoder, (('fit', (14324, 14325, 1, 58, 59, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (14326, 4304, 1, 58, 59, 617, 618, 1, 64, 65, 1024), 8), ('fit_transform', (14327, 1, 58, 59, 617, 618, 1, 64, 65, 1024), 8), ('inverse_transform', (14328, 14329, 1, 58, 59, 617, 618, 1, 64, 65, 1024), 8),), _doc)
+_set_docs(LabelEncoder, (('fit', (14331, 14332, 1, 58, 59, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (14333, 4304, 1, 58, 59, 617, 618, 1, 64, 65, 1024), 8), ('fit_transform', (14334, 1, 58, 59, 617, 618, 1, 64, 65, 1024), 8), ('inverse_transform', (14335, 14336, 1, 58, 59, 617, 618, 1, 64, 65, 1024), 8),), _doc)
 
 
 # ---- LabelBinarizer
@@ -42594,7 +42601,7 @@ _K_M_LabelBinarizer_inverse_transform = ((b'threshold', ''),)
 
 
 class LabelBinarizer(_Estimator):
-    __doc__ = _doc((14330, 1, 2, 3, 14331, 14332, 14333, 14334, 14100, 14335, 14336, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 2154, 2155, 14337, 14338, 14339, 14340, 14341), 4)
+    __doc__ = _doc((14337, 1, 2, 3, 14338, 14339, 14340, 14341, 14107, 14342, 14343, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 2154, 2155, 14344, 14345, 14346, 14347, 14348), 4)
 
     _NAME = 'LabelBinarizer'
     _PARAMS = ('neg_label', 'pos_label', 'sparse_output', 'device')
@@ -42630,7 +42637,7 @@ class LabelBinarizer(_Estimator):
     classes_ = _Attribute('classes_', 1, -1, 'Class labels.')
     y_type_ = _Attribute('y_type_', 0, -1, "``'binary'`` for at most two classes, ``'multiclass'`` for more, ``'multilabel-indicator'`` for a 2-D indicator y.")
     sparse_input_ = _Attribute('sparse_input_', 0, -1, "Whether the fit's y was a sparse matrix: always 0 (False); y is a dense label array.")
-_set_docs(LabelBinarizer, (('fit', (14324, 14342, 1, 58, 59, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (14343, 14344, 14345, 1, 58, 59, 617, 618, 1, 64, 65, 1159), 8), ('fit_transform', (14346, 1, 58, 59, 617, 618, 1, 64, 65, 1159), 8), ('inverse_transform', (14347, 14348, 14349, 1, 58, 59, 777, 14350, 14351, 1, 64, 65, 1024), 8),), _doc)
+_set_docs(LabelBinarizer, (('fit', (14331, 14349, 1, 58, 59, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (14350, 14351, 14352, 1, 58, 59, 617, 618, 1, 64, 65, 1159), 8), ('fit_transform', (14353, 1, 58, 59, 617, 618, 1, 64, 65, 1159), 8), ('inverse_transform', (14354, 14355, 14356, 1, 58, 59, 777, 14357, 14358, 1, 64, 65, 1024), 8),), _doc)
 
 
 # ---- MultiLabelBinarizer
@@ -42642,7 +42649,7 @@ _M_MultiLabelBinarizer_inverse_transform = _Method('MultiLabelBinarizer', 'inver
 
 
 class MultiLabelBinarizer(_Estimator):
-    __doc__ = _doc((14352, 1, 2, 3, 1804, 14353, 14100, 14354, 3184, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 2154, 14355), 4)
+    __doc__ = _doc((14359, 1, 2, 3, 1804, 14360, 14107, 14361, 3184, 28, 1942, 1044, 1045, 1, 31, 3, 2171, 2172, 2154, 14362), 4)
 
     _NAME = 'MultiLabelBinarizer'
     _PARAMS = ('classes', 'sparse_output', 'device')
@@ -42677,7 +42684,7 @@ class MultiLabelBinarizer(_Estimator):
 
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     classes_ = _Attribute('classes_', 1, -1, 'Class labels: the sorted union of the labels seen in fit.')
-_set_docs(MultiLabelBinarizer, (('fit', (14356, 14357, 1, 58, 59, 14358, 14359), 8), ('transform', (14360, 14361, 1, 58, 59, 14358, 14359), 8), ('fit_transform', (14346, 1, 58, 59, 14358, 14359), 8), ('inverse_transform', (14362, 14363, 1, 58, 59, 14364, 1, 64, 65, 14365, 5662, 5663, 14366, 3296, 14367), 8),), _doc)
+_set_docs(MultiLabelBinarizer, (('fit', (14363, 14364, 1, 58, 59, 14365, 14366), 8), ('transform', (14367, 14368, 1, 58, 59, 14365, 14366), 8), ('fit_transform', (14353, 1, 58, 59, 14365, 14366), 8), ('inverse_transform', (14369, 14370, 1, 58, 59, 14371, 1, 64, 65, 14372, 5669, 5670, 14373, 3296, 14374), 8),), _doc)
 
 
 # ---- Scrublet
@@ -42687,7 +42694,7 @@ _M_Scrublet_fit_predict = _Method('Scrublet', 'fit_predict', 1)
 
 
 class Scrublet(_Estimator):
-    __doc__ = _doc((14368, 1, 2, 3, 14369, 14370, 14371, 14372, 14373, 14374, 14375, 14376, 14377, 14378, 14379, 14380, 14381, 14382, 14383, 14384, 14385, 14386, 18, 14387, 5241, 1092, 1093, 1094, 1095, 28, 14388, 30, 1, 31, 3, 2171, 2172, 32, 14389, 2575, 14390, 14391, 14392, 14393, 14394, 14395, 14396, 14397, 14398, 14399, 14400, 14401, 14402, 14403, 14404, 14405, 14406, 14407, 14408, 14409, 14410, 14411, 14412, 14413), 4)
+    __doc__ = _doc((14375, 1, 2, 3, 14376, 14377, 14378, 14379, 14380, 14381, 14382, 14383, 14384, 14385, 14386, 14387, 14388, 14389, 14390, 14391, 14392, 14393, 18, 14394, 5248, 1092, 1093, 1094, 1095, 28, 14395, 30, 1, 31, 3, 2171, 2172, 32, 14396, 2575, 14397, 14398, 14399, 14400, 14401, 14402, 14403, 14404, 14405, 14406, 14407, 14408, 14409, 14410, 14411, 14412, 14413, 14414, 14415, 14416, 14417, 14418, 14419, 14420), 4)
 
     _NAME = 'Scrublet'
     _PARAMS = ('sim_doublet_ratio', 'n_neighbors', 'expected_doublet_rate', 'stdev_doublet_rate', 'n_prin_comps', 'gene_mask', 'log_transform', 'threshold', 'random_state', 'device')
@@ -42728,7 +42735,7 @@ class Scrublet(_Estimator):
     z_scores_ = _Attribute('z_scores_', 1, -1, '``(doublet_scores_ - threshold_) / doublet_errors_``.')
     doublet_parents_ = _Attribute('doublet_parents_', 2, -1, 'The two observed cells each simulated doublet was made from.')
     predicted_doublets_ = _Attribute('predicted_doublets_', 1, 2, '1 for a cell called a doublet, 0 otherwise.')
-_set_docs(Scrublet, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5738, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8),), _doc)
+_set_docs(Scrublet, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5745, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8),), _doc)
 
 
 # ---- RandomStream
@@ -42794,7 +42801,7 @@ _K_M_RandomStream_lognormal = ((b'mean', 'float|array'), (b'sigma', 'float|array
 
 
 class RandomStream(_Estimator):
-    __doc__ = _doc((14414, 14415, 14416, 14417, 14418, 14419, 1, 2, 3, 14420, 14421, 14422, 14423, 14424, 14425, 14426, 14427, 28, 9459, 7098, 3373, 1, 31, 3, 113, 9462, 14428, 14429, 9460, 14430), 4)
+    __doc__ = _doc((14421, 14422, 14423, 14424, 14425, 14426, 1, 2, 3, 14427, 14428, 14429, 14430, 14431, 14432, 14433, 14434, 28, 9466, 7105, 3373, 1, 31, 3, 113, 9469, 14435, 14436, 9467, 14437), 4)
 
     _NAME = 'RandomStream'
     _PARAMS = ('seed', 'stream', 'device')
@@ -42876,7 +42883,7 @@ class RandomStream(_Estimator):
     seed_ = _Attribute('seed_', 0, -1, 'The seed in use, as its 64 bits.')
     stream_ = _Attribute('stream_', 0, -1, 'The stream index in use.')
     counter_ = _Attribute('counter_', 0, -1, "The draws made so far (the next draw's position).")
-_set_docs(RandomStream, (('random', (14431, 14432, 14433, 1, 58, 59, 14434, 14435, 14436, 14437, 14438, 14439, 14440, 14441, 1, 64, 65, 3912, 14442), 8), ('uniform', (14443, 1, 58, 59, 9468, 14444, 9470, 694, 14434, 9477, 1, 64, 65, 3912, 14445), 8), ('normal', (14446, 14447, 1, 58, 59, 14448, 9479, 14449, 14450, 14434, 9477, 1, 64, 65, 3912, 14445), 8), ('standard_normal', (14451, 14452, 1, 58, 59, 14434, 9477, 14436, 14437, 14438, 14439, 14440, 14441, 1, 64, 65, 3912, 14445), 8), ('exponential', (14453, 1, 58, 59, 14449, 14454, 14434, 9477, 1, 64, 65, 3912, 14445), 8), ('standard_exponential', (14455, 14456, 14457, 1, 58, 59, 14434, 9477, 14436, 14437, 14438, 14458, 14459, 14460, 14461, 14462, 14439, 14440, 14441, 1, 64, 65, 3912, 14445), 8), ('gamma', (14463, 14464, 1, 58, 59, 14465, 14466, 14449, 14467, 14434, 9477, 1, 64, 65, 3912, 14445), 8), ('standard_gamma', (14468, 14469, 1, 58, 59, 14465, 14470, 14434, 9477, 14436, 14437, 14438, 14439, 14440, 14441, 1, 64, 65, 3912, 14445), 8), ('integers', (14471, 14472, 14473, 1, 58, 59, 14474, 14475, 14476, 14477, 14434, 9477, 14478, 14479, 14480, 14481, 1, 64, 65, 12847, 14482), 8), ('permutation', (14483, 14484, 14485, 14486, 14487, 14488, 14489, 1, 58, 59, 14490, 14491, 14492, 14493, 14494, 14495, 1, 64, 65, 14496, 14497, 14498, 14499), 8), ('state_dict', (14500, 14501, 1, 58, 59, 1, 64, 65, 14502, 9524, 9495, 9525, 6644, 14503, 9526, 14504), 8), ('load_state_dict', (14505, 1, 58, 59, 9529, 14506, 14507, 1, 64, 65, 9526, 14508), 8), ('beta', (14509, 14510, 14511, 14512, 14513, 14514, 14515, 1, 58, 59, 14516, 14517, 14518, 14519, 14434, 14520, 1, 64, 65, 3912, 14521), 8), ('binomial', (14522, 14523, 14524, 14525, 14526, 14527, 14528, 14529, 1, 58, 59, 14530, 14531, 14532, 14533, 14434, 14534, 1, 64, 65, 12847, 14535), 8), ('poisson', (14536, 14537, 14538, 14539, 14540, 14541, 14542, 1, 58, 59, 14543, 14544, 14434, 14545, 1, 64, 65, 12847, 14535), 8), ('dirichlet', (14546, 14547, 14548, 14527, 14549, 14550, 1, 58, 59, 14551, 14552, 14434, 14553, 1, 64, 65, 3912, 14554), 8), ('multivariate_normal', (14555, 14556, 14557, 14558, 14559, 14560, 14561, 14562, 14563, 14564, 1, 58, 59, 14565, 14566, 14567, 14568, 14434, 14569, 14570, 14571, 14572, 14573, 14574, 14575, 1, 64, 65, 3912, 14554), 8), ('choice', (14576, 14577, 14578, 14579, 14580, 14581, 14582, 14583, 14584, 1, 58, 59, 14585, 14586, 14434, 14587, 14588, 14589, 14590, 14591, 14592, 14593, 14594, 14493, 14595, 13493, 14596, 14597, 14598, 14599, 1, 64, 65, 14496, 14600), 8), ('standard_t', (14601, 14602, 14603, 14604, 14605, 1, 58, 59, 14606, 14607, 14434, 14608, 1, 64, 65, 3912, 14609), 8), ('lognormal', (14610, 14611, 14612, 14613, 14614, 1, 58, 59, 14615, 14616, 14617, 14618, 14434, 14619, 1, 64, 65, 3912, 14609), 8),), _doc)
+_set_docs(RandomStream, (('random', (14438, 14439, 14440, 1, 58, 59, 14441, 14442, 14443, 14444, 14445, 14446, 14447, 14448, 1, 64, 65, 3912, 14449), 8), ('uniform', (14450, 1, 58, 59, 9475, 14451, 9477, 694, 14441, 9484, 1, 64, 65, 3912, 14452), 8), ('normal', (14453, 14454, 1, 58, 59, 14455, 9486, 14456, 14457, 14441, 9484, 1, 64, 65, 3912, 14452), 8), ('standard_normal', (14458, 14459, 1, 58, 59, 14441, 9484, 14443, 14444, 14445, 14446, 14447, 14448, 1, 64, 65, 3912, 14452), 8), ('exponential', (14460, 1, 58, 59, 14456, 14461, 14441, 9484, 1, 64, 65, 3912, 14452), 8), ('standard_exponential', (14462, 14463, 14464, 1, 58, 59, 14441, 9484, 14443, 14444, 14445, 14465, 14466, 14467, 14468, 14469, 14446, 14447, 14448, 1, 64, 65, 3912, 14452), 8), ('gamma', (14470, 14471, 1, 58, 59, 14472, 14473, 14456, 14474, 14441, 9484, 1, 64, 65, 3912, 14452), 8), ('standard_gamma', (14475, 14476, 1, 58, 59, 14472, 14477, 14441, 9484, 14443, 14444, 14445, 14446, 14447, 14448, 1, 64, 65, 3912, 14452), 8), ('integers', (14478, 14479, 14480, 1, 58, 59, 14481, 14482, 14483, 14484, 14441, 9484, 14485, 14486, 14487, 14488, 1, 64, 65, 12854, 14489), 8), ('permutation', (14490, 14491, 14492, 14493, 14494, 14495, 14496, 1, 58, 59, 14497, 14498, 14499, 14500, 14501, 14502, 1, 64, 65, 14503, 14504, 14505, 14506), 8), ('state_dict', (14507, 14508, 1, 58, 59, 1, 64, 65, 14509, 9531, 9502, 9532, 6651, 14510, 9533, 14511), 8), ('load_state_dict', (14512, 1, 58, 59, 9536, 14513, 14514, 1, 64, 65, 9533, 14515), 8), ('beta', (14516, 14517, 14518, 14519, 14520, 14521, 14522, 1, 58, 59, 14523, 14524, 14525, 14526, 14441, 14527, 1, 64, 65, 3912, 14528), 8), ('binomial', (14529, 14530, 14531, 14532, 14533, 14534, 14535, 14536, 1, 58, 59, 14537, 14538, 14539, 14540, 14441, 14541, 1, 64, 65, 12854, 14542), 8), ('poisson', (14543, 14544, 14545, 14546, 14547, 14548, 14549, 1, 58, 59, 14550, 14551, 14441, 14552, 1, 64, 65, 12854, 14542), 8), ('dirichlet', (14553, 14554, 14555, 14534, 14556, 14557, 1, 58, 59, 14558, 14559, 14441, 14560, 1, 64, 65, 3912, 14561), 8), ('multivariate_normal', (14562, 14563, 14564, 14565, 14566, 14567, 14568, 14569, 14570, 14571, 1, 58, 59, 14572, 14573, 14574, 14575, 14441, 14576, 14577, 14578, 14579, 14580, 14581, 14582, 1, 64, 65, 3912, 14561), 8), ('choice', (14583, 14584, 14585, 14586, 14587, 14588, 14589, 14590, 14591, 1, 58, 59, 14592, 14593, 14441, 14594, 14595, 14596, 14597, 14598, 14599, 14600, 14601, 14500, 14602, 13500, 14603, 14604, 14605, 14606, 1, 64, 65, 14503, 14607), 8), ('standard_t', (14608, 14609, 14610, 14611, 14612, 1, 58, 59, 14613, 14614, 14441, 14615, 1, 64, 65, 3912, 14616), 8), ('lognormal', (14617, 14618, 14619, 14620, 14621, 1, 58, 59, 14622, 14623, 14624, 14625, 14441, 14626, 1, 64, 65, 3912, 14616), 8),), _doc)
 
 
 # ---- Sobol
@@ -42894,7 +42901,7 @@ _K_M_Sobol_fast_forward = ((b'n', ''),)
 
 
 class Sobol(_Estimator):
-    __doc__ = _doc((14620, 14621, 14622, 14623, 14624, 1, 2, 3, 14625, 14626, 14627, 14628, 14629, 14630, 14631, 14632, 14633, 14634, 14635, 14636, 14637, 14638, 14639, 14640, 9456, 14641, 14642, 14643, 14644, 14645, 14420, 14646, 14647, 9615, 28, 14648, 606, 1, 31, 3, 14649, 14650), 4)
+    __doc__ = _doc((14627, 14628, 14629, 14630, 14631, 1, 2, 3, 14632, 14633, 14634, 14635, 14636, 14637, 14638, 14639, 14640, 14641, 14642, 14643, 14644, 14645, 14646, 14647, 9463, 14648, 14649, 14650, 14651, 14652, 14427, 14653, 14654, 9622, 28, 14655, 606, 1, 31, 3, 14656, 14657), 4)
 
     _NAME = 'Sobol'
     _PARAMS = ('d', 'scramble', 'bits', 'rng', 'optimization', 'seed', 'device')
@@ -42924,7 +42931,7 @@ class Sobol(_Estimator):
         return self
 
     num_generated = _Attribute('num_generated', 0, 3, 'The number of points drawn or skipped so far.')
-_set_docs(Sobol, (('random', (14651, 14652, 1, 58, 59, 14653, 14654, 14655, 14656, 14657, 14658, 1, 64, 65, 14659, 14660), 8), ('random_base2', (14661, 14662, 1, 58, 59, 14663, 14664, 1, 64, 65, 14659, 14665), 8), ('reset', (14666, 1, 58, 59, 1, 64, 65, 14667, 14668), 8), ('fast_forward', (14669, 1, 58, 59, 10440, 14670, 1, 64, 65, 14667, 14671), 8),), _doc)
+_set_docs(Sobol, (('random', (14658, 14659, 1, 58, 59, 14660, 14661, 14662, 14663, 14664, 14665, 1, 64, 65, 14666, 14667), 8), ('random_base2', (14668, 14669, 1, 58, 59, 14670, 14671, 1, 64, 65, 14666, 14672), 8), ('reset', (14673, 1, 58, 59, 1, 64, 65, 14674, 14675), 8), ('fast_forward', (14676, 1, 58, 59, 10447, 14677, 1, 64, 65, 14674, 14678), 8),), _doc)
 
 
 # ---- Halton
@@ -42939,7 +42946,7 @@ _K_M_Halton_fast_forward = ((b'n', ''),)
 
 
 class Halton(_Estimator):
-    __doc__ = _doc((14672, 14673, 14674, 14675, 1, 2, 3, 14625, 14676, 14627, 14677, 14641, 14642, 14643, 14644, 14645, 14636, 14637, 14638, 14639, 14640, 9456, 14420, 14646, 14647, 9615, 28, 14648, 606, 1, 31, 3, 14649, 14650), 4)
+    __doc__ = _doc((14679, 14680, 14681, 14682, 1, 2, 3, 14632, 14683, 14634, 14684, 14648, 14649, 14650, 14651, 14652, 14643, 14644, 14645, 14646, 14647, 9463, 14427, 14653, 14654, 9622, 28, 14655, 606, 1, 31, 3, 14656, 14657), 4)
 
     _NAME = 'Halton'
     _PARAMS = ('d', 'scramble', 'optimization', 'rng', 'seed', 'device')
@@ -42966,7 +42973,7 @@ class Halton(_Estimator):
         return self
 
     num_generated = _Attribute('num_generated', 0, 3, 'The number of points drawn or skipped so far.')
-_set_docs(Halton, (('random', (14651, 14652, 1, 58, 59, 14653, 14654, 14655, 14656, 14657, 14658, 1, 64, 65, 14659, 14660), 8), ('reset', (14666, 1, 58, 59, 1, 64, 65, 14667, 14668), 8), ('fast_forward', (14669, 1, 58, 59, 10440, 14670, 1, 64, 65, 14667, 14671), 8),), _doc)
+_set_docs(Halton, (('random', (14658, 14659, 1, 58, 59, 14660, 14661, 14662, 14663, 14664, 14665, 1, 64, 65, 14666, 14667), 8), ('reset', (14673, 1, 58, 59, 1, 64, 65, 14674, 14675), 8), ('fast_forward', (14676, 1, 58, 59, 10447, 14677, 1, 64, 65, 14674, 14678), 8),), _doc)
 
 
 # ---- RANSACRegressor
@@ -42977,7 +42984,7 @@ _M_RANSACRegressor_score = _Method('RANSACRegressor', 'score', 0)
 
 
 class RANSACRegressor(_Estimator):
-    __doc__ = _doc((14678, 14679, 14680, 1, 2, 3, 1234, 14681, 14682, 14683, 14684, 14685, 14686, 14687, 14688, 14689, 14690, 14691, 14692, 14693, 14692, 14694, 14695, 14696, 14697, 14698, 14699, 14700, 14701, 14702, 14703, 14704, 14705, 14706, 14707, 135, 14708, 14709, 14710, 4290, 4291, 4292, 4293, 4294, 25, 8191, 3523, 28, 1942, 1044, 1045, 1, 31, 3, 760, 14711, 14712, 746, 14713, 14714, 14715, 14716, 14717, 14718, 14719, 14720, 14721, 14722, 14723, 32, 1014), 4)
+    __doc__ = _doc((14685, 14686, 14687, 1, 2, 3, 1234, 14688, 14689, 14690, 14691, 14692, 14693, 14694, 14695, 14696, 14697, 14698, 14699, 14700, 14699, 14701, 14702, 14703, 14704, 14705, 14706, 14707, 14708, 14709, 14710, 14711, 14712, 14713, 14714, 135, 14715, 14716, 14717, 4290, 4291, 4292, 4293, 4294, 25, 8198, 3523, 28, 1942, 1044, 1045, 1, 31, 3, 760, 14718, 14719, 746, 14720, 14721, 14722, 14723, 14724, 14725, 14726, 14727, 14728, 14729, 14730, 32, 1014), 4)
 
     _NAME = 'RANSACRegressor'
     _PARAMS = ('estimator', 'min_samples', 'residual_threshold', 'is_data_valid', 'is_model_valid', 'max_trials', 'max_skips', 'stop_n_inliers', 'stop_score', 'stop_probability', 'loss', 'random_state', 'numeric_mode', 'device')
@@ -43015,7 +43022,7 @@ class RANSACRegressor(_Estimator):
     n_skips_invalid_data_ = _Attribute('n_skips_invalid_data_', 0, 3, 'Always 0: no data-validity callable runs.')
     n_skips_invalid_model_ = _Attribute('n_skips_invalid_model_', 0, 3, 'Always 0: no model-validity callable runs.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(RANSACRegressor, (('fit', (14724, 14725, 14726, 14727, 14728, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (14729, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (13832, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(RANSACRegressor, (('fit', (14731, 14732, 14733, 14734, 14735, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (14736, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (13839, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- TheilSenRegressor
@@ -43026,7 +43033,7 @@ _M_TheilSenRegressor_score = _Method('TheilSenRegressor', 'score', 0)
 
 
 class TheilSenRegressor(_Estimator):
-    __doc__ = _doc((14730, 14731, 1, 2, 3, 307, 14732, 14733, 14734, 14735, 14736, 14737, 5988, 14738, 2658, 14739, 135, 14740, 14741, 14742, 1311, 1312, 22, 23, 24, 1144, 14743, 8262, 7253, 25, 8191, 3523, 28, 1942, 1044, 1045, 1, 31, 3, 760, 14744, 746, 14745, 14746, 14747, 534, 14748, 14749, 14750, 32, 1014), 4)
+    __doc__ = _doc((14737, 14738, 1, 2, 3, 307, 14739, 14740, 14741, 14742, 14743, 14744, 5995, 14745, 2658, 14746, 135, 14747, 14748, 14749, 1311, 1312, 22, 23, 24, 1144, 14750, 8269, 7260, 25, 8198, 3523, 28, 1942, 1044, 1045, 1, 31, 3, 760, 14751, 746, 14752, 14753, 14754, 534, 14755, 14756, 14757, 32, 1014), 4)
 
     _NAME = 'TheilSenRegressor'
     _PARAMS = ('fit_intercept', 'max_subpopulation', 'n_subsamples', 'max_iter', 'tol', 'random_state', 'n_jobs', 'verbose', 'numeric_mode', 'device')
@@ -43061,7 +43068,7 @@ class TheilSenRegressor(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, 3, "The number of spatial-median iterations (scikit-learn's count: the index of the stopping iteration).")
     n_subpopulation_ = _Attribute('n_subpopulation_', 0, 3, 'The number of subsets solved.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(TheilSenRegressor, (('fit', (14751, 14752, 14753, 14754, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (13831, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (13832, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(TheilSenRegressor, (('fit', (14758, 14759, 14760, 14761, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (13838, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (13839, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- StandardScaler
@@ -43081,7 +43088,7 @@ _K_M_StandardScaler_get_feature_names_out = ((b'input_features', ''),)
 
 
 class StandardScaler(_Estimator):
-    __doc__ = _doc((14755, 1, 2, 3, 1915, 14756, 14757, 14758, 14759, 14760, 25, 8276, 8074, 28, 1942, 1044, 1045, 1006, 1007, 1008, 14761, 14762, 1, 31, 3, 32, 1494, 1946, 14763, 14275, 14764, 13944, 14765, 13956, 14766, 2171, 2172), 4)
+    __doc__ = _doc((14762, 1, 2, 3, 1915, 14763, 14764, 14765, 14766, 14767, 25, 8283, 8081, 28, 1942, 1044, 1045, 1006, 1007, 1008, 14768, 14769, 1, 31, 3, 32, 1494, 1946, 14770, 14282, 14771, 13951, 14772, 13963, 14773, 2171, 2172), 4)
 
     _NAME = 'StandardScaler'
     _PARAMS = ('copy', 'with_mean', 'with_std', 'numeric_mode', 'device', 'devices', 'columns_per_shard')
@@ -43125,7 +43132,7 @@ class StandardScaler(_Estimator):
     scale_ = _Attribute('scale_', 1, -1, 'Per-feature scale; None when `with_std=False`.')
     n_samples_seen_ = _Attribute('n_samples_seen_', 0, -1, 'Rows seen: an int, a float for a weighted fit, or one count per feature when X held NaN.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
-_set_docs(StandardScaler, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 13969, 14767, 14768, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 586), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 13969, 14767, 14768, 1, 64, 65, 586), 8), ('partial_fit', (8135, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('get_feature_names_out', (14769, 14770, 1, 58, 59, 1166, 13952, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(StandardScaler, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 13976, 14774, 14775, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 586), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 13976, 14774, 14775, 1, 64, 65, 586), 8), ('partial_fit', (8142, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('get_feature_names_out', (14776, 14777, 1, 58, 59, 1166, 13959, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- MinMaxScaler
@@ -43141,7 +43148,7 @@ _K_M_MinMaxScaler_get_feature_names_out = ((b'input_features', ''),)
 
 
 class MinMaxScaler(_Estimator):
-    __doc__ = _doc((14771, 1, 2, 3, 14772, 14773, 1915, 14756, 13954, 14774, 25, 8276, 8074, 28, 1942, 1044, 1045, 1006, 1007, 1008, 14761, 14762, 1, 31, 3, 32, 1494, 13956, 14775, 14776, 14777, 14778, 14779, 14780, 14781, 13944, 14782, 14783, 14784, 14785, 14786, 14787, 14788, 2171, 2172), 4)
+    __doc__ = _doc((14778, 1, 2, 3, 14779, 14780, 1915, 14763, 13961, 14781, 25, 8283, 8081, 28, 1942, 1044, 1045, 1006, 1007, 1008, 14768, 14769, 1, 31, 3, 32, 1494, 13963, 14782, 14783, 14784, 14785, 14786, 14787, 14788, 13951, 14789, 14790, 14791, 14792, 14793, 14794, 14795, 2171, 2172), 4)
 
     _NAME = 'MinMaxScaler'
     _PARAMS = ('feature_range', 'copy', 'clip', 'numeric_mode', 'device', 'devices', 'columns_per_shard')
@@ -43189,7 +43196,7 @@ class MinMaxScaler(_Estimator):
     clip_ = _Attribute('clip_', 0, -1, 'The `clip` setting captured by the fit.')
     feature_range_ = _Attribute('feature_range_', 1, -1, '`feature_range` as rounded to float32.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
-_set_docs(MinMaxScaler, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('partial_fit', (8135, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('get_feature_names_out', (14769, 14770, 1, 58, 59, 1166, 13952, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(MinMaxScaler, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('partial_fit', (8142, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('get_feature_names_out', (14776, 14777, 1, 58, 59, 1166, 13959, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- make_scorer
@@ -43197,7 +43204,7 @@ _set_docs(MinMaxScaler, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 
 
 
 class make_scorer(_Estimator):
-    __doc__ = _doc((14789, 1, 2, 3, 14790, 14791, 14792, 14793, 14794, 14795, 14796, 14797, 14798, 14799, 14800, 14801, 14802, 14803, 14804, 14805, 14806, 14807, 14808, 14809, 14810, 7514, 14811, 14812, 14813, 14814, 14815, 14816, 14817, 14818, 14819, 14820, 14821, 14818, 14822, 14823, 14824, 14818, 25, 14825, 3373, 14826, 14818, 14827, 14818, 14828, 14818, 14829, 14818, 14830, 14818, 14831, 14818, 14832, 14818, 14833, 14818, 14834, 14818, 14835, 14818), 4)
+    __doc__ = _doc((14796, 1, 2, 3, 14797, 14798, 14799, 14800, 14801, 14802, 14803, 14804, 14805, 14806, 14807, 14808, 14809, 14810, 14811, 14812, 14813, 14814, 14815, 14816, 14817, 7521, 14818, 14819, 14820, 14821, 14822, 14823, 14824, 14825, 14826, 14827, 14828, 14825, 14829, 14830, 14831, 14825, 25, 14832, 3373, 14833, 14825, 14834, 14825, 14835, 14825, 14836, 14825, 14837, 14825, 14838, 14825, 14839, 14825, 14840, 14825, 14841, 14825, 14842, 14825), 4)
 
     _NAME = 'make_scorer'
     _PARAMS = ('score_func', 'response_method', 'greater_is_better', 'average', 'multi_class', 'normalize', 'k', 'zero_division', 'beta', 'pos_label', 'numeric_mode', 'sample_weight', 'labels', 'multioutput', 'alpha', 'power', 'force_finite', 'scale_by_half', 'adjusted', 'weights', 'replace_undefined_by')
@@ -43235,7 +43242,7 @@ _K_M_VarianceThreshold_get_feature_names_out = ((b'input_features', ''),)
 
 
 class VarianceThreshold(_Estimator):
-    __doc__ = _doc((14836, 1, 2, 3, 13967, 14837, 28, 1942, 1044, 1045, 1, 31, 3, 32, 2170, 2171, 2172, 14311, 14838), 4)
+    __doc__ = _doc((14843, 1, 2, 3, 13974, 14844, 28, 1942, 1044, 1045, 1, 31, 3, 32, 2170, 2171, 2172, 14318, 14845), 4)
 
     _NAME = 'VarianceThreshold'
     _PARAMS = ('threshold', 'device')
@@ -43276,7 +43283,7 @@ class VarianceThreshold(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     variances_ = _Attribute('variances_', 1, -1, 'Variance of each column.')
-_set_docs(VarianceThreshold, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('inverse_transform', (14839, 14840, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1159), 8), ('get_support', (14841, 14842, 1, 58, 59, 3437, 14843, 1, 64, 65, 2549, 14844, 14845), 8), ('get_feature_names_out', (14846, 14847, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(VarianceThreshold, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('inverse_transform', (14846, 14847, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1159), 8), ('get_support', (14848, 14849, 1, 58, 59, 3437, 14850, 1, 64, 65, 2549, 14851, 14852), 8), ('get_feature_names_out', (14853, 14854, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- SelectKBest
@@ -43294,7 +43301,7 @@ _K_M_SelectKBest_get_feature_names_out = ((b'input_features', ''),)
 
 
 class SelectKBest(_Estimator):
-    __doc__ = _doc((14848, 1, 2, 3, 14849, 14850, 14851, 14852, 14853, 28, 1942, 1044, 1045, 1, 31, 3, 32, 2170, 2171, 2172, 14854, 14855, 14856, 14857, 2578, 2579), 4)
+    __doc__ = _doc((14855, 1, 2, 3, 14856, 14857, 14858, 14859, 14860, 28, 1942, 1044, 1045, 1, 31, 3, 32, 2170, 2171, 2172, 14861, 14862, 14863, 14864, 2578, 2579), 4)
 
     _NAME = 'SelectKBest'
     _PARAMS = ('score_func', 'k', 'device')
@@ -43336,7 +43343,7 @@ class SelectKBest(_Estimator):
     scores_ = _Attribute('scores_', 1, -1, 'Score of each column.')
     pvalues_ = _Attribute('pvalues_', 1, -1, 'p-value of each column, when ``score_func`` returns them.')
     _support_mask = _Attribute('_support_mask', 1, -1, 'The kept columns as 1 (kept) / 0 (dropped), one per input column.')
-_set_docs(SelectKBest, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('inverse_transform', (14839, 14840, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('get_support', (14841, 14842, 1, 58, 59, 3437, 14843, 1, 64, 65, 2549, 14844, 14845), 8), ('get_feature_names_out', (14846, 14847, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(SelectKBest, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('inverse_transform', (14846, 14847, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('get_support', (14848, 14849, 1, 58, 59, 3437, 14850, 1, 64, 65, 2549, 14851, 14852), 8), ('get_feature_names_out', (14853, 14854, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- SelectPercentile
@@ -43354,7 +43361,7 @@ _K_M_SelectPercentile_get_feature_names_out = ((b'input_features', ''),)
 
 
 class SelectPercentile(_Estimator):
-    __doc__ = _doc((14858, 1, 2, 3, 14849, 14859, 14860, 14861, 14862, 14863, 14864, 14865, 28, 1942, 1044, 1045, 1, 31, 3, 32, 2170, 2171, 2172, 14854, 14855, 14856, 14857, 2578, 2579), 4)
+    __doc__ = _doc((14865, 1, 2, 3, 14856, 14866, 14867, 14868, 14869, 14870, 14871, 14872, 28, 1942, 1044, 1045, 1, 31, 3, 32, 2170, 2171, 2172, 14861, 14862, 14863, 14864, 2578, 2579), 4)
 
     _NAME = 'SelectPercentile'
     _PARAMS = ('score_func', 'percentile', 'device')
@@ -43396,7 +43403,7 @@ class SelectPercentile(_Estimator):
     scores_ = _Attribute('scores_', 1, -1, 'Score of each column.')
     pvalues_ = _Attribute('pvalues_', 1, -1, 'p-value of each column, when ``score_func`` returns them.')
     _support_mask = _Attribute('_support_mask', 1, -1, 'The kept columns as 1 (kept) / 0 (dropped), one per input column.')
-_set_docs(SelectPercentile, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('inverse_transform', (14839, 14840, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('get_support', (14841, 14842, 1, 58, 59, 3437, 14843, 1, 64, 65, 2549, 14866), 8), ('get_feature_names_out', (14846, 14847, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(SelectPercentile, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('inverse_transform', (14846, 14847, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('get_support', (14848, 14849, 1, 58, 59, 3437, 14850, 1, 64, 65, 2549, 14873), 8), ('get_feature_names_out', (14853, 14854, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- SelectFpr
@@ -43414,7 +43421,7 @@ _K_M_SelectFpr_get_feature_names_out = ((b'input_features', ''),)
 
 
 class SelectFpr(_Estimator):
-    __doc__ = _doc((14867, 1, 2, 3, 14849, 14868, 14869, 14870, 14871, 360, 14872, 28, 1942, 1044, 1045, 1, 31, 3, 32, 2170, 2171, 2172, 14854, 14855, 14856, 14873, 2578, 2579), 4)
+    __doc__ = _doc((14874, 1, 2, 3, 14856, 14875, 14876, 14877, 14878, 360, 14879, 28, 1942, 1044, 1045, 1, 31, 3, 32, 2170, 2171, 2172, 14861, 14862, 14863, 14880, 2578, 2579), 4)
 
     _NAME = 'SelectFpr'
     _PARAMS = ('score_func', 'alpha', 'device')
@@ -43456,7 +43463,7 @@ class SelectFpr(_Estimator):
     scores_ = _Attribute('scores_', 1, -1, 'Score of each column.')
     pvalues_ = _Attribute('pvalues_', 1, -1, 'p-value of each column.')
     _support_mask = _Attribute('_support_mask', 1, -1, 'The kept columns as 1 (kept) / 0 (dropped), one per input column.')
-_set_docs(SelectFpr, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('inverse_transform', (14839, 14840, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('get_support', (14841, 14842, 1, 58, 59, 3437, 14843, 1, 64, 65, 2549, 14866), 8), ('get_feature_names_out', (14846, 14847, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(SelectFpr, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('inverse_transform', (14846, 14847, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('get_support', (14848, 14849, 1, 58, 59, 3437, 14850, 1, 64, 65, 2549, 14873), 8), ('get_feature_names_out', (14853, 14854, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- SelectFdr
@@ -43474,7 +43481,7 @@ _K_M_SelectFdr_get_feature_names_out = ((b'input_features', ''),)
 
 
 class SelectFdr(_Estimator):
-    __doc__ = _doc((14874, 1, 2, 3, 14849, 14868, 14869, 14870, 14871, 360, 14875, 14876, 28, 1942, 1044, 1045, 1, 31, 3, 32, 2170, 2171, 2172, 14854, 14855, 14856, 14873, 2578, 2579), 4)
+    __doc__ = _doc((14881, 1, 2, 3, 14856, 14875, 14876, 14877, 14878, 360, 14882, 14883, 28, 1942, 1044, 1045, 1, 31, 3, 32, 2170, 2171, 2172, 14861, 14862, 14863, 14880, 2578, 2579), 4)
 
     _NAME = 'SelectFdr'
     _PARAMS = ('score_func', 'alpha', 'device')
@@ -43516,7 +43523,7 @@ class SelectFdr(_Estimator):
     scores_ = _Attribute('scores_', 1, -1, 'Score of each column.')
     pvalues_ = _Attribute('pvalues_', 1, -1, 'p-value of each column.')
     _support_mask = _Attribute('_support_mask', 1, -1, 'The kept columns as 1 (kept) / 0 (dropped), one per input column.')
-_set_docs(SelectFdr, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('inverse_transform', (14839, 14840, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('get_support', (14841, 14842, 1, 58, 59, 3437, 14843, 1, 64, 65, 2549, 14866), 8), ('get_feature_names_out', (14846, 14847, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(SelectFdr, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('inverse_transform', (14846, 14847, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('get_support', (14848, 14849, 1, 58, 59, 3437, 14850, 1, 64, 65, 2549, 14873), 8), ('get_feature_names_out', (14853, 14854, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- SelectFwe
@@ -43534,7 +43541,7 @@ _K_M_SelectFwe_get_feature_names_out = ((b'input_features', ''),)
 
 
 class SelectFwe(_Estimator):
-    __doc__ = _doc((14877, 1, 2, 3, 14849, 14868, 14869, 14870, 14871, 360, 14878, 14879, 28, 1942, 1044, 1045, 1, 31, 3, 32, 2170, 2171, 2172, 14854, 14855, 14856, 14873, 2578, 2579), 4)
+    __doc__ = _doc((14884, 1, 2, 3, 14856, 14875, 14876, 14877, 14878, 360, 14885, 14886, 28, 1942, 1044, 1045, 1, 31, 3, 32, 2170, 2171, 2172, 14861, 14862, 14863, 14880, 2578, 2579), 4)
 
     _NAME = 'SelectFwe'
     _PARAMS = ('score_func', 'alpha', 'device')
@@ -43576,7 +43583,7 @@ class SelectFwe(_Estimator):
     scores_ = _Attribute('scores_', 1, -1, 'Score of each column.')
     pvalues_ = _Attribute('pvalues_', 1, -1, 'p-value of each column.')
     _support_mask = _Attribute('_support_mask', 1, -1, 'The kept columns as 1 (kept) / 0 (dropped), one per input column.')
-_set_docs(SelectFwe, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('inverse_transform', (14839, 14840, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('get_support', (14841, 14842, 1, 58, 59, 3437, 14843, 1, 64, 65, 2549, 14866), 8), ('get_feature_names_out', (14846, 14847, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(SelectFwe, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('inverse_transform', (14846, 14847, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('get_support', (14848, 14849, 1, 58, 59, 3437, 14850, 1, 64, 65, 2549, 14873), 8), ('get_feature_names_out', (14853, 14854, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- GenericUnivariateSelect
@@ -43594,7 +43601,7 @@ _K_M_GenericUnivariateSelect_get_feature_names_out = ((b'input_features', ''),)
 
 
 class GenericUnivariateSelect(_Estimator):
-    __doc__ = _doc((14880, 1, 2, 3, 14849, 14859, 14881, 14882, 14871, 14883, 14884, 14885, 14886, 14887, 14888, 28, 1942, 1044, 1045, 1, 31, 3, 32, 2170, 2171, 2172, 14854, 14855, 14856, 14857, 2578, 2579), 4)
+    __doc__ = _doc((14887, 1, 2, 3, 14856, 14866, 14888, 14889, 14878, 14890, 14891, 14892, 14893, 14894, 14895, 28, 1942, 1044, 1045, 1, 31, 3, 32, 2170, 2171, 2172, 14861, 14862, 14863, 14864, 2578, 2579), 4)
 
     _NAME = 'GenericUnivariateSelect'
     _PARAMS = ('score_func', 'mode', 'param', 'device')
@@ -43636,7 +43643,7 @@ class GenericUnivariateSelect(_Estimator):
     scores_ = _Attribute('scores_', 1, -1, 'Score of each column.')
     pvalues_ = _Attribute('pvalues_', 1, -1, 'p-value of each column, when ``score_func`` returns them.')
     _support_mask = _Attribute('_support_mask', 1, -1, 'The kept columns as 1 (kept) / 0 (dropped), one per input column.')
-_set_docs(GenericUnivariateSelect, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('inverse_transform', (14839, 14840, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('get_support', (14841, 14842, 1, 58, 59, 3437, 14843, 1, 64, 65, 2549, 14866), 8), ('get_feature_names_out', (14846, 14847, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(GenericUnivariateSelect, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('inverse_transform', (14846, 14847, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('get_support', (14848, 14849, 1, 58, 59, 3437, 14850, 1, 64, 65, 2549, 14873), 8), ('get_feature_names_out', (14853, 14854, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- CategoricalHMM
@@ -43662,7 +43669,7 @@ _K_M_CategoricalHMM_decode = ((b'lengths', ''), (b'algorithm', ''))
 
 
 class CategoricalHMM(_Estimator):
-    __doc__ = _doc((14889, 1, 2, 3, 7941, 14890, 14891, 14892, 14893, 14894, 14895, 14896, 14897, 14898, 14899, 14900, 135, 14901, 5847, 1348, 1349, 1350, 1351, 142, 2395, 14902, 14903, 14904, 1148, 14905, 14906, 14907, 14908, 14909, 14910, 14911, 14912, 28, 4972, 3372, 3373, 1, 31, 3, 14913, 14914, 14915, 14916, 14917, 14918, 14919, 14920, 14921, 14922, 14923, 14924, 14925, 14926), 4)
+    __doc__ = _doc((14896, 1, 2, 3, 7948, 14897, 14898, 14899, 14900, 14901, 14902, 14903, 14904, 14905, 14906, 14907, 135, 14908, 5854, 1348, 1349, 1350, 1351, 142, 2395, 14909, 14910, 14911, 1148, 14912, 14913, 14914, 14915, 14916, 14917, 14918, 14919, 28, 4979, 3372, 3373, 1, 31, 3, 14920, 14921, 14922, 14923, 14924, 14925, 14926, 14927, 14928, 14929, 14930, 14931, 14932, 14933), 4)
 
     _NAME = 'CategoricalHMM'
     _PARAMS = ('n_components', 'startprob_prior', 'transmat_prior', 'emissionprob_prior', 'n_features', 'algorithm', 'random_state', 'n_iter', 'tol', 'verbose', 'params', 'init_params', 'implementation', 'device')
@@ -43706,7 +43713,7 @@ class CategoricalHMM(_Estimator):
     monitor_iter_ = _Attribute('monitor_iter_', 0, 3, 'ConvergenceMonitor.iter: iterations made.')
     monitor_converged_ = _Attribute('monitor_converged_', 0, -1, 'ConvergenceMonitor.converged: the gain fell below tol or the iteration limit was reached.')
     monitor_ = _Compose('monitor_', "The fit's convergence monitor, its three fields read as attributes.", 'ConvergenceMonitor')
-_set_docs(CategoricalHMM, (('fit', (14927, 14928, 14929, 14930, 1, 58, 59, 60, 61, 6351, 14931, 1, 64, 65, 66, 67), 8), ('score', (14932, 14933, 1, 58, 59, 60, 61, 6351, 14934, 1, 64, 65, 1027), 8), ('score_samples', (13863, 1, 58, 59, 60, 61, 6351, 14934, 1, 64, 65, 1027), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 6351, 14934, 1, 64, 65, 1159), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 6351, 14934, 1, 64, 65, 1024), 8), ('decode', (14935, 14936, 14937, 14938, 1, 58, 59, 60, 61, 6351, 14934, 14939, 14940, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(CategoricalHMM, (('fit', (14934, 14935, 14936, 14937, 1, 58, 59, 60, 61, 6358, 14938, 1, 64, 65, 66, 67), 8), ('score', (14939, 14940, 1, 58, 59, 60, 61, 6358, 14941, 1, 64, 65, 1027), 8), ('score_samples', (13870, 1, 58, 59, 60, 61, 6358, 14941, 1, 64, 65, 1027), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 6358, 14941, 1, 64, 65, 1159), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 6358, 14941, 1, 64, 65, 1024), 8), ('decode', (14942, 14943, 14944, 14945, 1, 58, 59, 60, 61, 6358, 14941, 14946, 14947, 1, 64, 65, 1027), 8),), _doc)
 
 ConvergenceMonitor = _record_class('ConvergenceMonitor')
 
@@ -43733,7 +43740,7 @@ _K_M_GaussianHMM_decode = ((b'lengths', ''), (b'algorithm', ''))
 
 
 class GaussianHMM(_Estimator):
-    __doc__ = _doc((14941, 1, 2, 3, 7941, 14890, 14942, 14943, 14944, 14945, 14946, 14891, 14947, 14893, 14894, 14948, 14949, 14950, 14951, 14952, 14953, 14954, 14955, 14899, 14900, 135, 14956, 14957, 8624, 1312, 22, 23, 24, 2395, 14902, 14903, 14904, 1148, 14905, 14906, 14958, 14959, 14960, 14961, 14911, 14912, 28, 4972, 3372, 3373, 1, 31, 3, 14913, 14914, 14915, 14916, 2160, 14962, 14963, 14964, 13777, 14965, 14919, 14920, 14921, 14922, 14923, 14924, 14925, 14926), 4)
+    __doc__ = _doc((14948, 1, 2, 3, 7948, 14897, 14949, 14950, 14951, 14952, 14953, 14898, 14954, 14900, 14901, 14955, 14956, 14957, 14958, 14959, 14960, 14961, 14962, 14906, 14907, 135, 14963, 14964, 8631, 1312, 22, 23, 24, 2395, 14909, 14910, 14911, 1148, 14912, 14913, 14965, 14966, 14967, 14968, 14918, 14919, 28, 4979, 3372, 3373, 1, 31, 3, 14920, 14921, 14922, 14923, 2160, 14969, 14970, 14971, 13784, 14972, 14926, 14927, 14928, 14929, 14930, 14931, 14932, 14933), 4)
 
     _NAME = 'GaussianHMM'
     _PARAMS = ('n_components', 'covariance_type', 'min_covar', 'startprob_prior', 'transmat_prior', 'means_prior', 'means_weight', 'covars_prior', 'covars_weight', 'algorithm', 'random_state', 'n_iter', 'tol', 'verbose', 'params', 'init_params', 'implementation', 'device')
@@ -43779,7 +43786,7 @@ class GaussianHMM(_Estimator):
     monitor_iter_ = _Attribute('monitor_iter_', 0, 3, 'ConvergenceMonitor.iter: iterations made.')
     monitor_converged_ = _Attribute('monitor_converged_', 0, -1, 'ConvergenceMonitor.converged: the gain fell below tol or the iteration limit was reached.')
     monitor_ = _Compose('monitor_', "The fit's convergence monitor, its three fields read as attributes.", 'ConvergenceMonitor')
-_set_docs(GaussianHMM, (('fit', (14927, 14928, 14929, 14930, 1, 58, 59, 60, 61, 6351, 14931, 1, 64, 65, 66, 67), 8), ('score', (14932, 14933, 1, 58, 59, 60, 61, 6351, 14934, 1, 64, 65, 1027), 8), ('score_samples', (13863, 1, 58, 59, 60, 61, 6351, 14934, 1, 64, 65, 1027), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 6351, 14934, 1, 64, 65, 1159), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 6351, 14934, 1, 64, 65, 1024), 8), ('decode', (14935, 14936, 14937, 14938, 1, 58, 59, 60, 61, 6351, 14934, 14939, 14940, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(GaussianHMM, (('fit', (14934, 14935, 14936, 14937, 1, 58, 59, 60, 61, 6358, 14938, 1, 64, 65, 66, 67), 8), ('score', (14939, 14940, 1, 58, 59, 60, 61, 6358, 14941, 1, 64, 65, 1027), 8), ('score_samples', (13870, 1, 58, 59, 60, 61, 6358, 14941, 1, 64, 65, 1027), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 6358, 14941, 1, 64, 65, 1159), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 6358, 14941, 1, 64, 65, 1024), 8), ('decode', (14942, 14943, 14944, 14945, 1, 58, 59, 60, 61, 6358, 14941, 14946, 14947, 1, 64, 65, 1027), 8),), _doc)
 
 ConvergenceMonitor = _record_class('ConvergenceMonitor')
 
@@ -43789,7 +43796,7 @@ _M_ParticleFilter_filter = _Method('ParticleFilter', 'filter', 0)
 
 
 class ParticleFilter(_Estimator):
-    __doc__ = _doc((14966, 1, 2, 3, 14967, 14968, 14969, 14970, 14971, 14972, 14973, 14974, 14975, 14976, 5380, 14977, 14978, 1148, 14979, 14980, 14981, 14982, 14983, 14984, 14985, 14986, 14987, 14988, 135, 14989, 20, 21, 22, 23, 24, 28, 14990, 5607, 1, 31, 3, 14991, 14992, 14993, 14994, 14995, 14996, 14997, 14998, 14999, 15000, 15001, 15002, 15003, 15004, 15005, 15006, 15007, 15008, 15009, 15010, 15011, 15012, 15013, 15014, 15015), 4)
+    __doc__ = _doc((14973, 1, 2, 3, 14974, 14975, 14976, 14977, 14978, 14979, 14980, 14981, 14982, 14983, 5387, 14984, 14985, 1148, 14986, 14987, 14988, 14989, 14990, 14991, 14992, 14993, 14994, 14995, 135, 14996, 20, 21, 22, 23, 24, 28, 14997, 5614, 1, 31, 3, 14998, 14999, 15000, 15001, 15002, 15003, 15004, 15005, 15006, 15007, 15008, 15009, 15010, 15011, 15012, 15013, 15014, 15015, 15016, 15017, 15018, 15019, 15020, 15021, 15022), 4)
 
     _NAME = 'ParticleFilter'
     _PARAMS = ('model', 'N', 'resampling', 'ESSrmin', 'auxiliary', 'store_history', 'verbose', 'qmc', 'collect', 'random_state', 'device')
@@ -43817,7 +43824,7 @@ class ParticleFilter(_Estimator):
     lw_ = _Attribute('lw_', 2, -1, 'Their log-weights, normalized so that their exponentials sum to one, one row per filter ((N,) for one filter).')
     A_ = _Attribute('A_', 2, -1, "With store_history=True: the ancestor of every particle at every step, (n_filters * T) x N, row f * T + t (particles' ParticleHistory.A): particle j of step t was propagated from particle A_[f * T + t, j] of step t - 1; a step that did not resample, and step 0, have j itself.")
     B_ = _Attribute('B_', 2, -1, "With store_history=True: the genealogy of the final particles, (n_filters * T) x N (particles' ParticleHistory.B after compute_trajectory): B_[f * T + t, j] is the particle of step t that final particle j descends from (the last row of each filter is 0 .. N - 1).")
-_set_docs(ParticleFilter, (('filter', (15016, 15017, 15018, 15019, 1, 58, 59, 1449, 62, 63, 1, 64, 65, 66, 67), 8),), _doc)
+_set_docs(ParticleFilter, (('filter', (15023, 15024, 15025, 15026, 1, 58, 59, 1449, 62, 63, 1, 64, 65, 66, 67), 8),), _doc)
 
 
 # ---- LinearGauss
@@ -43825,7 +43832,7 @@ _set_docs(ParticleFilter, (('filter', (15016, 15017, 15018, 15019, 1, 58, 59, 14
 
 
 class LinearGauss(_Estimator):
-    __doc__ = _doc((15020, 1, 2, 3, 15021, 15022, 15023, 15024, 15025, 15026, 15027, 15028), 4)
+    __doc__ = _doc((15027, 1, 2, 3, 15028, 15029, 15030, 15031, 15032, 15033, 15034, 15035), 4)
 
     _NAME = 'LinearGauss'
     _PARAMS = ('sigmaX', 'sigmaY', 'rho', 'sigma0')
@@ -43846,7 +43853,7 @@ class LinearGauss(_Estimator):
 
 
 class MVLinearGauss(_Estimator):
-    __doc__ = _doc((15029, 1, 2, 3, 15030, 15031, 15032, 15033, 15034, 15035, 15036, 15037, 15038, 15039, 15040, 15041), 4)
+    __doc__ = _doc((15036, 1, 2, 3, 15037, 15038, 15039, 15040, 15041, 15042, 15043, 15044, 15045, 15046, 15047, 15048), 4)
 
     _NAME = 'MVLinearGauss'
     _PARAMS = ('F', 'G', 'covX', 'covY', 'mu0', 'cov0')
@@ -43868,7 +43875,7 @@ class MVLinearGauss(_Estimator):
 
 
 class StochVol(_Estimator):
-    __doc__ = _doc((15042, 1, 2, 3, 15043, 15044, 15045, 15046, 15047, 15048), 4)
+    __doc__ = _doc((15049, 1, 2, 3, 15050, 15051, 15052, 15053, 15054, 15055), 4)
 
     _NAME = 'StochVol'
     _PARAMS = ('mu', 'rho', 'sigma')
@@ -43889,7 +43896,7 @@ class StochVol(_Estimator):
 
 
 class BearingsOnly(_Estimator):
-    __doc__ = _doc((15049, 1, 2, 3, 15050, 15051, 15052, 15053, 15054, 15055, 15056, 15057, 15058, 15059, 15060, 15061), 4)
+    __doc__ = _doc((15056, 1, 2, 3, 15057, 15058, 15059, 15060, 15061, 15062, 15063, 15064, 15065, 15066, 15067, 15068), 4)
 
     _NAME = 'BearingsOnly'
     _PARAMS = ('sigmaX', 'sigmaY', 'dt', 'x0', 'sigma0', 'sensor')
@@ -43910,7 +43917,7 @@ class BearingsOnly(_Estimator):
 
 
 class UserStateSpace(_Estimator):
-    __doc__ = _doc((15062, 1, 2, 3, 15063, 15064, 15065, 15066, 15067, 15068, 15038, 15039, 15040, 15069), 4)
+    __doc__ = _doc((15069, 1, 2, 3, 15070, 15071, 15072, 15073, 15074, 15075, 15045, 15046, 15047, 15076), 4)
 
     _NAME = 'UserStateSpace'
     _PARAMS = ('transition', 'observation', 'mu0', 'cov0')
@@ -43952,7 +43959,7 @@ _M_LSTMRegressor_load_state_dict = _Method('LSTMRegressor', 'load_state_dict', 0
 
 
 class LSTMRegressor(_Estimator):
-    __doc__ = _doc((15070, 1, 2, 3, 15071, 15072, 15073, 15074, 15075, 15076, 15077, 15078, 15079, 1083, 15080, 15081, 15082, 840, 15083, 1088, 8038, 8039, 1091, 1092, 1093, 1094, 1095, 15084, 15085, 15086, 15087, 15088, 25, 8073, 8074, 15089, 15090, 15091, 15092, 15093, 15094, 15095, 15096, 15097, 15098, 15099, 15100, 15101, 15102, 15103, 9210, 15104, 15105, 15106, 15107, 4781, 15108, 15109, 8056, 15110, 15111, 4617, 15112, 4774, 15113, 597, 15114, 985, 15115, 28, 8075, 1044, 1045, 1, 31, 3, 534, 15116, 15117, 15118, 402, 15119, 8122, 15120, 15121, 15122, 10759, 15123, 1115, 15124, 1117, 2925, 15125, 32, 8134), 4)
+    __doc__ = _doc((15077, 1, 2, 3, 15078, 15079, 15080, 15081, 15082, 15083, 15084, 15085, 15086, 1083, 15087, 15088, 15089, 840, 15090, 1088, 8045, 8046, 1091, 1092, 1093, 1094, 1095, 15091, 15092, 15093, 15094, 15095, 25, 8080, 8081, 15096, 15097, 15098, 15099, 15100, 15101, 15102, 15103, 15104, 15105, 15106, 15107, 15108, 15109, 15110, 9217, 15111, 15112, 15113, 15114, 4787, 15115, 15116, 8063, 15117, 15118, 4617, 15119, 4780, 15120, 597, 15121, 985, 15122, 28, 8082, 1044, 1045, 1, 31, 3, 534, 15123, 15124, 15125, 402, 15126, 8129, 15127, 15128, 15129, 10766, 15130, 1115, 15131, 1117, 2925, 15132, 32, 8141), 4)
 
     _NAME = 'LSTMRegressor'
     _PARAMS = ('hidden_size', 'num_layers', 'optimizer', 'learning_rate', 'batch_size', 'max_epochs', 'shuffle', 'random_state', 'optimizer_options', 'nonlinearity', 'numeric_mode', 'predict_chunk', 'lr_schedule', 'output', 'bidirectional', 'dropout', 'bias', 'clip_grad_norm', 'class_weight', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'tol', 'warm_start', 'device')
@@ -44011,7 +44018,7 @@ class LSTMRegressor(_Estimator):
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.')
     n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of head outputs.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
-_set_docs(LSTMRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 11392, 11393, 778, 779, 15126, 15127, 15128, 15129, 15130, 11370, 15131, 1, 64, 65, 66, 67), 8), ('partial_fit', (8135, 1, 58, 59, 60, 61, 617, 618, 11392, 11393, 778, 779, 15126, 15127, 11370, 15131, 11372, 15132, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 15133, 15134, 15135, 15136, 15137, 15138, 1, 64, 65, 11399), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 15133, 15134, 1, 64, 65, 1027), 8), ('hidden_sequence', (15139, 15140, 15141, 15142, 1, 58, 59, 60, 61, 15133, 15143, 15135, 15144, 15137, 15138, 1, 64, 65, 15145, 15146, 15147), 8), ('step', (15148, 15149, 15150, 15151, 15152, 15153, 1, 58, 59, 60, 61, 15154, 15135, 15144, 15137, 15138, 15133, 15143, 1, 64, 65, 15155, 15156, 6631, 15157, 15158, 15159, 15160, 15161, 15162), 8), ('state_dict', (15163, 15164, 15165, 1, 58, 59, 1, 64, 65, 10684, 15166), 8), ('load_state_dict', (15167, 15168, 2699, 1, 58, 59, 15154, 1, 64, 65, 66, 67), 8),), _doc)
+_set_docs(LSTMRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 11399, 11400, 778, 779, 15133, 15134, 15135, 15136, 15137, 11377, 15138, 1, 64, 65, 66, 67), 8), ('partial_fit', (8142, 1, 58, 59, 60, 61, 617, 618, 11399, 11400, 778, 779, 15133, 15134, 11377, 15138, 11379, 15139, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 15140, 15141, 15142, 15143, 15144, 15145, 1, 64, 65, 11406), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 15140, 15141, 1, 64, 65, 1027), 8), ('hidden_sequence', (15146, 15147, 15148, 15149, 1, 58, 59, 60, 61, 15140, 15150, 15142, 15151, 15144, 15145, 1, 64, 65, 15152, 15153, 15154), 8), ('step', (15155, 15156, 15157, 15158, 15159, 15160, 1, 58, 59, 60, 61, 15161, 15142, 15151, 15144, 15145, 15140, 15150, 1, 64, 65, 15162, 15163, 6638, 15164, 15165, 15166, 15167, 15168, 15169), 8), ('state_dict', (15170, 15171, 15172, 1, 58, 59, 1, 64, 65, 10691, 15173), 8), ('load_state_dict', (15174, 15175, 2699, 1, 58, 59, 15161, 1, 64, 65, 66, 67), 8),), _doc)
 
 
 # ---- LSTMClassifier
@@ -44042,7 +44049,7 @@ _M_LSTMClassifier_load_state_dict = _Method('LSTMClassifier', 'load_state_dict',
 
 
 class LSTMClassifier(_Estimator):
-    __doc__ = _doc((15169, 1, 2, 3, 15071, 15072, 15073, 15074, 15075, 15076, 15077, 15078, 15079, 1083, 15080, 15081, 15082, 840, 15083, 1088, 8038, 8039, 1091, 1092, 1093, 1094, 1095, 15084, 15085, 15086, 15087, 15088, 25, 8073, 8074, 15089, 15090, 15091, 15092, 15093, 15094, 15095, 15096, 15097, 15098, 15099, 15100, 15101, 15102, 15103, 9210, 15104, 15105, 15106, 15107, 4781, 15108, 15170, 8056, 15110, 15111, 4617, 15112, 4774, 15113, 597, 15114, 985, 15115, 28, 8075, 1044, 1045, 1, 31, 3, 1109, 15171, 15172, 534, 15116, 15117, 15118, 402, 15119, 8122, 15120, 15121, 15122, 10759, 15123, 1115, 15124, 1117, 2925, 15125, 32, 8134), 4)
+    __doc__ = _doc((15176, 1, 2, 3, 15078, 15079, 15080, 15081, 15082, 15083, 15084, 15085, 15086, 1083, 15087, 15088, 15089, 840, 15090, 1088, 8045, 8046, 1091, 1092, 1093, 1094, 1095, 15091, 15092, 15093, 15094, 15095, 25, 8080, 8081, 15096, 15097, 15098, 15099, 15100, 15101, 15102, 15103, 15104, 15105, 15106, 15107, 15108, 15109, 15110, 9217, 15111, 15112, 15113, 15114, 4787, 15115, 15177, 8063, 15117, 15118, 4617, 15119, 4780, 15120, 597, 15121, 985, 15122, 28, 8082, 1044, 1045, 1, 31, 3, 1109, 15178, 15179, 534, 15123, 15124, 15125, 402, 15126, 8129, 15127, 15128, 15129, 10766, 15130, 1115, 15131, 1117, 2925, 15132, 32, 8141), 4)
 
     _NAME = 'LSTMClassifier'
     _PARAMS = ('hidden_size', 'num_layers', 'optimizer', 'learning_rate', 'batch_size', 'max_epochs', 'shuffle', 'random_state', 'optimizer_options', 'nonlinearity', 'numeric_mode', 'predict_chunk', 'lr_schedule', 'output', 'bidirectional', 'dropout', 'bias', 'clip_grad_norm', 'class_weight', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'tol', 'warm_start', 'device')
@@ -44105,7 +44112,7 @@ class LSTMClassifier(_Estimator):
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.')
     n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of head outputs.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
-_set_docs(LSTMClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 11392, 11393, 778, 779, 15126, 15127, 15128, 15129, 15130, 11370, 15131, 1, 64, 65, 66, 67), 8), ('partial_fit', (8135, 1, 58, 59, 60, 61, 617, 618, 11392, 11393, 778, 779, 15126, 15127, 11370, 15131, 11372, 15132, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 15133, 15134, 15135, 15136, 15137, 15138, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 15133, 15134, 15135, 15136, 15137, 15138, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 15133, 15134, 1, 64, 65, 1027), 8), ('hidden_sequence', (15139, 15140, 15141, 15142, 1, 58, 59, 60, 61, 15133, 15143, 15135, 15144, 15137, 15138, 1, 64, 65, 15145, 15146, 15147), 8), ('step', (15148, 15149, 15150, 15151, 15152, 15153, 1, 58, 59, 60, 61, 15154, 15135, 15144, 15137, 15138, 15133, 15143, 1, 64, 65, 15155, 15156, 6631, 15157, 15158, 15159, 15160, 15161, 15162), 8), ('state_dict', (15163, 15164, 15165, 1, 58, 59, 1, 64, 65, 10684, 15166), 8), ('load_state_dict', (15167, 15168, 2699, 1, 58, 59, 15154, 1, 64, 65, 66, 67), 8),), _doc)
+_set_docs(LSTMClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 11399, 11400, 778, 779, 15133, 15134, 15135, 15136, 15137, 11377, 15138, 1, 64, 65, 66, 67), 8), ('partial_fit', (8142, 1, 58, 59, 60, 61, 617, 618, 11399, 11400, 778, 779, 15133, 15134, 11377, 15138, 11379, 15139, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 15140, 15141, 15142, 15143, 15144, 15145, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 15140, 15141, 15142, 15143, 15144, 15145, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 15140, 15141, 1, 64, 65, 1027), 8), ('hidden_sequence', (15146, 15147, 15148, 15149, 1, 58, 59, 60, 61, 15140, 15150, 15142, 15151, 15144, 15145, 1, 64, 65, 15152, 15153, 15154), 8), ('step', (15155, 15156, 15157, 15158, 15159, 15160, 1, 58, 59, 60, 61, 15161, 15142, 15151, 15144, 15145, 15140, 15150, 1, 64, 65, 15162, 15163, 6638, 15164, 15165, 15166, 15167, 15168, 15169), 8), ('state_dict', (15170, 15171, 15172, 1, 58, 59, 1, 64, 65, 10691, 15173), 8), ('load_state_dict', (15174, 15175, 2699, 1, 58, 59, 15161, 1, 64, 65, 66, 67), 8),), _doc)
 
 
 # ---- GRURegressor
@@ -44133,7 +44140,7 @@ _M_GRURegressor_load_state_dict = _Method('GRURegressor', 'load_state_dict', 0)
 
 
 class GRURegressor(_Estimator):
-    __doc__ = _doc((15173, 1, 2, 3, 15071, 15072, 15073, 15074, 15075, 15076, 15077, 15078, 15079, 1083, 15080, 15081, 15082, 840, 15083, 1088, 8038, 8039, 1091, 1092, 1093, 1094, 1095, 15084, 15085, 15086, 15087, 15088, 25, 8073, 8074, 15089, 15090, 15091, 15092, 15093, 15094, 15095, 15096, 15097, 15098, 15099, 15100, 15101, 15102, 15103, 9210, 15104, 15105, 15106, 15107, 4781, 15108, 15109, 8056, 15110, 15111, 4617, 15112, 4774, 15113, 597, 15114, 985, 15115, 28, 8075, 1044, 1045, 1, 31, 3, 534, 15116, 15117, 15118, 402, 15119, 8122, 15120, 15121, 15122, 10759, 15123, 1115, 15124, 1117, 2925, 15125, 32, 8134), 4)
+    __doc__ = _doc((15180, 1, 2, 3, 15078, 15079, 15080, 15081, 15082, 15083, 15084, 15085, 15086, 1083, 15087, 15088, 15089, 840, 15090, 1088, 8045, 8046, 1091, 1092, 1093, 1094, 1095, 15091, 15092, 15093, 15094, 15095, 25, 8080, 8081, 15096, 15097, 15098, 15099, 15100, 15101, 15102, 15103, 15104, 15105, 15106, 15107, 15108, 15109, 15110, 9217, 15111, 15112, 15113, 15114, 4787, 15115, 15116, 8063, 15117, 15118, 4617, 15119, 4780, 15120, 597, 15121, 985, 15122, 28, 8082, 1044, 1045, 1, 31, 3, 534, 15123, 15124, 15125, 402, 15126, 8129, 15127, 15128, 15129, 10766, 15130, 1115, 15131, 1117, 2925, 15132, 32, 8141), 4)
 
     _NAME = 'GRURegressor'
     _PARAMS = ('hidden_size', 'num_layers', 'optimizer', 'learning_rate', 'batch_size', 'max_epochs', 'shuffle', 'random_state', 'optimizer_options', 'nonlinearity', 'numeric_mode', 'predict_chunk', 'lr_schedule', 'output', 'bidirectional', 'dropout', 'bias', 'clip_grad_norm', 'class_weight', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'tol', 'warm_start', 'device')
@@ -44192,7 +44199,7 @@ class GRURegressor(_Estimator):
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.')
     n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of head outputs.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
-_set_docs(GRURegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 11392, 11393, 778, 779, 15126, 15127, 15128, 15129, 15130, 11370, 15131, 1, 64, 65, 66, 67), 8), ('partial_fit', (8135, 1, 58, 59, 60, 61, 617, 618, 11392, 11393, 778, 779, 15126, 15127, 11370, 15131, 11372, 15132, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 15133, 15134, 15135, 15136, 15137, 15138, 1, 64, 65, 11399), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 15133, 15134, 1, 64, 65, 1027), 8), ('hidden_sequence', (15139, 15140, 15141, 15142, 1, 58, 59, 60, 61, 15133, 15143, 15135, 15144, 15137, 15138, 1, 64, 65, 15145, 15146, 15147), 8), ('step', (15148, 15149, 15150, 15151, 15152, 15153, 1, 58, 59, 60, 61, 15154, 15135, 15144, 15137, 15138, 15133, 15143, 1, 64, 65, 15155, 15156, 6631, 15157, 15158, 15159, 15160, 15161, 15162), 8), ('state_dict', (15163, 15164, 15165, 1, 58, 59, 1, 64, 65, 10684, 15166), 8), ('load_state_dict', (15167, 15168, 2699, 1, 58, 59, 15154, 1, 64, 65, 66, 67), 8),), _doc)
+_set_docs(GRURegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 11399, 11400, 778, 779, 15133, 15134, 15135, 15136, 15137, 11377, 15138, 1, 64, 65, 66, 67), 8), ('partial_fit', (8142, 1, 58, 59, 60, 61, 617, 618, 11399, 11400, 778, 779, 15133, 15134, 11377, 15138, 11379, 15139, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 15140, 15141, 15142, 15143, 15144, 15145, 1, 64, 65, 11406), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 15140, 15141, 1, 64, 65, 1027), 8), ('hidden_sequence', (15146, 15147, 15148, 15149, 1, 58, 59, 60, 61, 15140, 15150, 15142, 15151, 15144, 15145, 1, 64, 65, 15152, 15153, 15154), 8), ('step', (15155, 15156, 15157, 15158, 15159, 15160, 1, 58, 59, 60, 61, 15161, 15142, 15151, 15144, 15145, 15140, 15150, 1, 64, 65, 15162, 15163, 6638, 15164, 15165, 15166, 15167, 15168, 15169), 8), ('state_dict', (15170, 15171, 15172, 1, 58, 59, 1, 64, 65, 10691, 15173), 8), ('load_state_dict', (15174, 15175, 2699, 1, 58, 59, 15161, 1, 64, 65, 66, 67), 8),), _doc)
 
 
 # ---- GRUClassifier
@@ -44223,7 +44230,7 @@ _M_GRUClassifier_load_state_dict = _Method('GRUClassifier', 'load_state_dict', 0
 
 
 class GRUClassifier(_Estimator):
-    __doc__ = _doc((15174, 1, 2, 3, 15071, 15072, 15073, 15074, 15075, 15076, 15077, 15078, 15079, 1083, 15080, 15081, 15082, 840, 15083, 1088, 8038, 8039, 1091, 1092, 1093, 1094, 1095, 15084, 15085, 15086, 15087, 15088, 25, 8073, 8074, 15089, 15090, 15091, 15092, 15093, 15094, 15095, 15096, 15097, 15098, 15099, 15100, 15101, 15102, 15103, 9210, 15104, 15105, 15106, 15107, 4781, 15108, 15170, 8056, 15110, 15111, 4617, 15112, 4774, 15113, 597, 15114, 985, 15115, 28, 8075, 1044, 1045, 1, 31, 3, 1109, 15171, 15172, 534, 15116, 15117, 15118, 402, 15119, 8122, 15120, 15121, 15122, 10759, 15123, 1115, 15124, 1117, 2925, 15125, 32, 8134), 4)
+    __doc__ = _doc((15181, 1, 2, 3, 15078, 15079, 15080, 15081, 15082, 15083, 15084, 15085, 15086, 1083, 15087, 15088, 15089, 840, 15090, 1088, 8045, 8046, 1091, 1092, 1093, 1094, 1095, 15091, 15092, 15093, 15094, 15095, 25, 8080, 8081, 15096, 15097, 15098, 15099, 15100, 15101, 15102, 15103, 15104, 15105, 15106, 15107, 15108, 15109, 15110, 9217, 15111, 15112, 15113, 15114, 4787, 15115, 15177, 8063, 15117, 15118, 4617, 15119, 4780, 15120, 597, 15121, 985, 15122, 28, 8082, 1044, 1045, 1, 31, 3, 1109, 15178, 15179, 534, 15123, 15124, 15125, 402, 15126, 8129, 15127, 15128, 15129, 10766, 15130, 1115, 15131, 1117, 2925, 15132, 32, 8141), 4)
 
     _NAME = 'GRUClassifier'
     _PARAMS = ('hidden_size', 'num_layers', 'optimizer', 'learning_rate', 'batch_size', 'max_epochs', 'shuffle', 'random_state', 'optimizer_options', 'nonlinearity', 'numeric_mode', 'predict_chunk', 'lr_schedule', 'output', 'bidirectional', 'dropout', 'bias', 'clip_grad_norm', 'class_weight', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'tol', 'warm_start', 'device')
@@ -44286,7 +44293,7 @@ class GRUClassifier(_Estimator):
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.')
     n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of head outputs.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
-_set_docs(GRUClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 11392, 11393, 778, 779, 15126, 15127, 15128, 15129, 15130, 11370, 15131, 1, 64, 65, 66, 67), 8), ('partial_fit', (8135, 1, 58, 59, 60, 61, 617, 618, 11392, 11393, 778, 779, 15126, 15127, 11370, 15131, 11372, 15132, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 15133, 15134, 15135, 15136, 15137, 15138, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 15133, 15134, 15135, 15136, 15137, 15138, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 15133, 15134, 1, 64, 65, 1027), 8), ('hidden_sequence', (15139, 15140, 15141, 15142, 1, 58, 59, 60, 61, 15133, 15143, 15135, 15144, 15137, 15138, 1, 64, 65, 15145, 15146, 15147), 8), ('step', (15148, 15149, 15150, 15151, 15152, 15153, 1, 58, 59, 60, 61, 15154, 15135, 15144, 15137, 15138, 15133, 15143, 1, 64, 65, 15155, 15156, 6631, 15157, 15158, 15159, 15160, 15161, 15162), 8), ('state_dict', (15163, 15164, 15165, 1, 58, 59, 1, 64, 65, 10684, 15166), 8), ('load_state_dict', (15167, 15168, 2699, 1, 58, 59, 15154, 1, 64, 65, 66, 67), 8),), _doc)
+_set_docs(GRUClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 11399, 11400, 778, 779, 15133, 15134, 15135, 15136, 15137, 11377, 15138, 1, 64, 65, 66, 67), 8), ('partial_fit', (8142, 1, 58, 59, 60, 61, 617, 618, 11399, 11400, 778, 779, 15133, 15134, 11377, 15138, 11379, 15139, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 15140, 15141, 15142, 15143, 15144, 15145, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 15140, 15141, 15142, 15143, 15144, 15145, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 15140, 15141, 1, 64, 65, 1027), 8), ('hidden_sequence', (15146, 15147, 15148, 15149, 1, 58, 59, 60, 61, 15140, 15150, 15142, 15151, 15144, 15145, 1, 64, 65, 15152, 15153, 15154), 8), ('step', (15155, 15156, 15157, 15158, 15159, 15160, 1, 58, 59, 60, 61, 15161, 15142, 15151, 15144, 15145, 15140, 15150, 1, 64, 65, 15162, 15163, 6638, 15164, 15165, 15166, 15167, 15168, 15169), 8), ('state_dict', (15170, 15171, 15172, 1, 58, 59, 1, 64, 65, 10691, 15173), 8), ('load_state_dict', (15174, 15175, 2699, 1, 58, 59, 15161, 1, 64, 65, 66, 67), 8),), _doc)
 
 
 # ---- RNNRegressor
@@ -44314,7 +44321,7 @@ _M_RNNRegressor_load_state_dict = _Method('RNNRegressor', 'load_state_dict', 0)
 
 
 class RNNRegressor(_Estimator):
-    __doc__ = _doc((15175, 1, 2, 3, 15071, 15072, 15073, 15074, 15075, 15076, 15077, 15078, 15079, 1083, 15080, 15081, 15082, 840, 15083, 1088, 8038, 8039, 1091, 1092, 1093, 1094, 1095, 15084, 15085, 15086, 15087, 15176, 25, 8073, 8074, 15089, 15090, 15091, 15092, 15093, 15094, 15095, 15096, 15097, 15098, 15099, 15100, 15101, 15102, 15103, 9210, 15104, 15105, 15106, 15107, 4781, 15108, 15109, 8056, 15110, 15111, 4617, 15112, 4774, 15113, 597, 15114, 985, 15115, 28, 8075, 1044, 1045, 1, 31, 3, 534, 15116, 15117, 15118, 402, 15119, 8122, 15120, 15121, 15122, 10759, 15123, 1115, 15124, 1117, 2925, 15125, 32, 8134), 4)
+    __doc__ = _doc((15182, 1, 2, 3, 15078, 15079, 15080, 15081, 15082, 15083, 15084, 15085, 15086, 1083, 15087, 15088, 15089, 840, 15090, 1088, 8045, 8046, 1091, 1092, 1093, 1094, 1095, 15091, 15092, 15093, 15094, 15183, 25, 8080, 8081, 15096, 15097, 15098, 15099, 15100, 15101, 15102, 15103, 15104, 15105, 15106, 15107, 15108, 15109, 15110, 9217, 15111, 15112, 15113, 15114, 4787, 15115, 15116, 8063, 15117, 15118, 4617, 15119, 4780, 15120, 597, 15121, 985, 15122, 28, 8082, 1044, 1045, 1, 31, 3, 534, 15123, 15124, 15125, 402, 15126, 8129, 15127, 15128, 15129, 10766, 15130, 1115, 15131, 1117, 2925, 15132, 32, 8141), 4)
 
     _NAME = 'RNNRegressor'
     _PARAMS = ('hidden_size', 'num_layers', 'optimizer', 'learning_rate', 'batch_size', 'max_epochs', 'shuffle', 'random_state', 'optimizer_options', 'nonlinearity', 'numeric_mode', 'predict_chunk', 'lr_schedule', 'output', 'bidirectional', 'dropout', 'bias', 'clip_grad_norm', 'class_weight', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'tol', 'warm_start', 'device')
@@ -44373,7 +44380,7 @@ class RNNRegressor(_Estimator):
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.')
     n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of head outputs.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
-_set_docs(RNNRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 11392, 11393, 778, 779, 15126, 15127, 15128, 15129, 15130, 11370, 15131, 1, 64, 65, 66, 67), 8), ('partial_fit', (8135, 1, 58, 59, 60, 61, 617, 618, 11392, 11393, 778, 779, 15126, 15127, 11370, 15131, 11372, 15132, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 15133, 15134, 15135, 15136, 15137, 15138, 1, 64, 65, 11399), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 15133, 15134, 1, 64, 65, 1027), 8), ('hidden_sequence', (15139, 15140, 15141, 15142, 1, 58, 59, 60, 61, 15133, 15143, 15135, 15144, 15137, 15138, 1, 64, 65, 15145, 15146, 15147), 8), ('step', (15148, 15149, 15150, 15151, 15152, 15153, 1, 58, 59, 60, 61, 15154, 15135, 15144, 15137, 15138, 15133, 15143, 1, 64, 65, 15155, 15156, 6631, 15157, 15158, 15159, 15160, 15161, 15162), 8), ('state_dict', (15163, 15164, 15165, 1, 58, 59, 1, 64, 65, 10684, 15166), 8), ('load_state_dict', (15167, 15168, 2699, 1, 58, 59, 15154, 1, 64, 65, 66, 67), 8),), _doc)
+_set_docs(RNNRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 11399, 11400, 778, 779, 15133, 15134, 15135, 15136, 15137, 11377, 15138, 1, 64, 65, 66, 67), 8), ('partial_fit', (8142, 1, 58, 59, 60, 61, 617, 618, 11399, 11400, 778, 779, 15133, 15134, 11377, 15138, 11379, 15139, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 15140, 15141, 15142, 15143, 15144, 15145, 1, 64, 65, 11406), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 15140, 15141, 1, 64, 65, 1027), 8), ('hidden_sequence', (15146, 15147, 15148, 15149, 1, 58, 59, 60, 61, 15140, 15150, 15142, 15151, 15144, 15145, 1, 64, 65, 15152, 15153, 15154), 8), ('step', (15155, 15156, 15157, 15158, 15159, 15160, 1, 58, 59, 60, 61, 15161, 15142, 15151, 15144, 15145, 15140, 15150, 1, 64, 65, 15162, 15163, 6638, 15164, 15165, 15166, 15167, 15168, 15169), 8), ('state_dict', (15170, 15171, 15172, 1, 58, 59, 1, 64, 65, 10691, 15173), 8), ('load_state_dict', (15174, 15175, 2699, 1, 58, 59, 15161, 1, 64, 65, 66, 67), 8),), _doc)
 
 
 # ---- RNNClassifier
@@ -44404,7 +44411,7 @@ _M_RNNClassifier_load_state_dict = _Method('RNNClassifier', 'load_state_dict', 0
 
 
 class RNNClassifier(_Estimator):
-    __doc__ = _doc((15177, 15178, 15179, 1, 2, 3, 15071, 15072, 15073, 15074, 15075, 15076, 15077, 15078, 15079, 1083, 15080, 15081, 15082, 840, 15083, 1088, 8038, 8039, 1091, 1092, 1093, 1094, 1095, 15084, 15085, 15086, 15087, 15176, 25, 8073, 8074, 15089, 15090, 15091, 15092, 15093, 15094, 15095, 15096, 15097, 15098, 15099, 15100, 15101, 15102, 15103, 9210, 15104, 15105, 15106, 15107, 4781, 15108, 15170, 8056, 15110, 15111, 4617, 15112, 4774, 15113, 597, 15114, 985, 15115, 28, 8075, 1044, 1045, 1, 31, 3, 1109, 15171, 15172, 534, 15116, 15117, 15118, 402, 15119, 8122, 15120, 15121, 15122, 10759, 15123, 1115, 15124, 1117, 2925, 15125, 32, 8134), 4)
+    __doc__ = _doc((15184, 15185, 15186, 1, 2, 3, 15078, 15079, 15080, 15081, 15082, 15083, 15084, 15085, 15086, 1083, 15087, 15088, 15089, 840, 15090, 1088, 8045, 8046, 1091, 1092, 1093, 1094, 1095, 15091, 15092, 15093, 15094, 15183, 25, 8080, 8081, 15096, 15097, 15098, 15099, 15100, 15101, 15102, 15103, 15104, 15105, 15106, 15107, 15108, 15109, 15110, 9217, 15111, 15112, 15113, 15114, 4787, 15115, 15177, 8063, 15117, 15118, 4617, 15119, 4780, 15120, 597, 15121, 985, 15122, 28, 8082, 1044, 1045, 1, 31, 3, 1109, 15178, 15179, 534, 15123, 15124, 15125, 402, 15126, 8129, 15127, 15128, 15129, 10766, 15130, 1115, 15131, 1117, 2925, 15132, 32, 8141), 4)
 
     _NAME = 'RNNClassifier'
     _PARAMS = ('hidden_size', 'num_layers', 'optimizer', 'learning_rate', 'batch_size', 'max_epochs', 'shuffle', 'random_state', 'optimizer_options', 'nonlinearity', 'numeric_mode', 'predict_chunk', 'lr_schedule', 'output', 'bidirectional', 'dropout', 'bias', 'clip_grad_norm', 'class_weight', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'tol', 'warm_start', 'device')
@@ -44467,7 +44474,7 @@ class RNNClassifier(_Estimator):
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.')
     n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of head outputs.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
-_set_docs(RNNClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 11392, 11393, 778, 779, 15126, 15127, 15128, 15129, 15130, 11370, 15131, 1, 64, 65, 66, 67), 8), ('partial_fit', (8135, 1, 58, 59, 60, 61, 617, 618, 11392, 11393, 778, 779, 15126, 15127, 11370, 15131, 11372, 15132, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 15133, 15134, 15135, 15136, 15137, 15138, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 15133, 15134, 15135, 15136, 15137, 15138, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 15133, 15134, 1, 64, 65, 1027), 8), ('hidden_sequence', (15139, 15140, 15141, 15142, 1, 58, 59, 60, 61, 15133, 15143, 15135, 15144, 15137, 15138, 1, 64, 65, 15145, 15146, 15147), 8), ('step', (15148, 15149, 15150, 15151, 15152, 15153, 1, 58, 59, 60, 61, 15154, 15135, 15144, 15137, 15138, 15133, 15143, 1, 64, 65, 15155, 15156, 6631, 15157, 15158, 15159, 15160, 15161, 15162), 8), ('state_dict', (15163, 15164, 15165, 1, 58, 59, 1, 64, 65, 10684, 15166), 8), ('load_state_dict', (15167, 15168, 2699, 1, 58, 59, 15154, 1, 64, 65, 66, 67), 8),), _doc)
+_set_docs(RNNClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 11399, 11400, 778, 779, 15133, 15134, 15135, 15136, 15137, 11377, 15138, 1, 64, 65, 66, 67), 8), ('partial_fit', (8142, 1, 58, 59, 60, 61, 617, 618, 11399, 11400, 778, 779, 15133, 15134, 11377, 15138, 11379, 15139, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 15140, 15141, 15142, 15143, 15144, 15145, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 15140, 15141, 15142, 15143, 15144, 15145, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 15140, 15141, 1, 64, 65, 1027), 8), ('hidden_sequence', (15146, 15147, 15148, 15149, 1, 58, 59, 60, 61, 15140, 15150, 15142, 15151, 15144, 15145, 1, 64, 65, 15152, 15153, 15154), 8), ('step', (15155, 15156, 15157, 15158, 15159, 15160, 1, 58, 59, 60, 61, 15161, 15142, 15151, 15144, 15145, 15140, 15150, 1, 64, 65, 15162, 15163, 6638, 15164, 15165, 15166, 15167, 15168, 15169), 8), ('state_dict', (15170, 15171, 15172, 1, 58, 59, 1, 64, 65, 10691, 15173), 8), ('load_state_dict', (15174, 15175, 2699, 1, 58, 59, 15161, 1, 64, 65, 66, 67), 8),), _doc)
 
 
 # ---- SGDClassifier
@@ -44482,7 +44489,7 @@ _M_SGDClassifier_score = _Method('SGDClassifier', 'score', 0)
 
 
 class SGDClassifier(_Estimator):
-    __doc__ = _doc((15180, 1, 2, 3, 15181, 15182, 15183, 595, 15184, 8026, 15185, 15186, 15187, 307, 6042, 599, 15188, 15189, 15190, 840, 15191, 1244, 5814, 5967, 15192, 1144, 5814, 135, 15193, 8624, 1312, 22, 23, 24, 15194, 15195, 15196, 15197, 8034, 15198, 8056, 15199, 15200, 15201, 15202, 15203, 4617, 15204, 15205, 15206, 15207, 15208, 4781, 15209, 985, 15210, 15211, 15212, 15213, 15214, 15215, 15216, 15217, 15218, 15219, 15220, 5380, 15221, 5382, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 760, 6123, 746, 15222, 534, 1011, 5387, 15223, 15224, 15225, 15226, 15227, 15228, 15229, 8120, 15230, 1115, 15231, 1109, 6138, 32, 1014), 4)
+    __doc__ = _doc((15187, 1, 2, 3, 15188, 15189, 15190, 595, 15191, 8033, 15192, 15193, 15194, 307, 6049, 599, 15195, 15196, 15197, 840, 15198, 1244, 5821, 5974, 15199, 1144, 5821, 135, 15200, 8631, 1312, 22, 23, 24, 15201, 15202, 15203, 15204, 8041, 15205, 8063, 15206, 15207, 15208, 15209, 15210, 4617, 15211, 15212, 15213, 15214, 15215, 4787, 15216, 985, 15217, 15218, 15219, 15220, 15221, 15222, 15223, 15224, 15225, 15226, 15227, 5387, 15228, 5389, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 760, 6130, 746, 15229, 534, 1011, 5394, 15230, 15231, 15232, 15233, 15234, 15235, 15236, 8127, 15237, 1115, 15238, 1109, 6145, 32, 1014), 4)
 
     _NAME = 'SGDClassifier'
     _PARAMS = ('loss', 'penalty', 'alpha', 'l1_ratio', 'fit_intercept', 'max_iter', 'tol', 'shuffle', 'verbose', 'epsilon', 'n_jobs', 'random_state', 'learning_rate', 'eta0', 'power_t', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'class_weight', 'warm_start', 'average', 'batch_size', 'store_history', 'numeric_mode', 'device')
@@ -44532,7 +44539,7 @@ class SGDClassifier(_Estimator):
     fit_loop_ = _Attribute('fit_loop_', 1, -1, "The epochs run and the fit loop's milliseconds.")
     classes_ = _Attribute('classes_', 1, -1, 'The sorted class labels.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(SGDClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 15232, 15233, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (15234, 15235, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 778, 779, 1, 64, 65, 66, 67), 8), ('decision_function', (13862, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict_log_proba', (15236, 15237, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(SGDClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 15239, 15240, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (15241, 15242, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 778, 779, 1, 64, 65, 66, 67), 8), ('decision_function', (13869, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict_log_proba', (15243, 15244, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- SGDRegressor
@@ -44544,7 +44551,7 @@ _M_SGDRegressor_score = _Method('SGDRegressor', 'score', 0)
 
 
 class SGDRegressor(_Estimator):
-    __doc__ = _doc((15238, 1, 2, 3, 4690, 15239, 595, 15184, 8026, 15185, 15186, 15187, 307, 6042, 599, 15188, 15189, 15190, 840, 15191, 1244, 5814, 5967, 15240, 135, 15193, 8624, 1312, 22, 23, 24, 15241, 15195, 15196, 15197, 15242, 15198, 8056, 15199, 15200, 15243, 15203, 4617, 15204, 15205, 15206, 15207, 15208, 985, 15210, 15211, 15212, 15213, 15214, 15215, 15216, 15217, 15218, 15219, 15220, 5380, 15221, 5382, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 15244, 15245, 534, 1011, 5387, 15223, 15224, 15225, 15226, 15227, 15228, 15229, 8120, 15230, 1115, 15231, 32, 1014), 4)
+    __doc__ = _doc((15245, 1, 2, 3, 4690, 15246, 595, 15191, 8033, 15192, 15193, 15194, 307, 6049, 599, 15195, 15196, 15197, 840, 15198, 1244, 5821, 5974, 15247, 135, 15200, 8631, 1312, 22, 23, 24, 15248, 15202, 15203, 15204, 15249, 15205, 8063, 15206, 15207, 15250, 15210, 4617, 15211, 15212, 15213, 15214, 15215, 985, 15217, 15218, 15219, 15220, 15221, 15222, 15223, 15224, 15225, 15226, 15227, 5387, 15228, 5389, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 15251, 15252, 534, 1011, 5394, 15230, 15231, 15232, 15233, 15234, 15235, 15236, 8127, 15237, 1115, 15238, 32, 1014), 4)
 
     _NAME = 'SGDRegressor'
     _PARAMS = ('loss', 'penalty', 'alpha', 'l1_ratio', 'fit_intercept', 'max_iter', 'tol', 'shuffle', 'verbose', 'epsilon', 'random_state', 'learning_rate', 'eta0', 'power_t', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'warm_start', 'average', 'batch_size', 'store_history', 'numeric_mode', 'device')
@@ -44584,7 +44591,7 @@ class SGDRegressor(_Estimator):
     t_ = _Attribute('t_', 0, -1, 'The number of weight updates performed.')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, "The epochs run and the fit loop's milliseconds.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(SGDRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 15232, 15233, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (15234, 15246, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(SGDRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 15239, 15240, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (15241, 15253, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- Perceptron
@@ -44597,7 +44604,7 @@ _M_Perceptron_score = _Method('Perceptron', 'score', 0)
 
 
 class Perceptron(_Estimator):
-    __doc__ = _doc((15247, 1, 2, 3, 15248, 15249, 8026, 15250, 15186, 15187, 307, 6042, 599, 15188, 15189, 15190, 840, 15191, 1244, 5814, 15251, 15252, 1144, 5814, 1088, 15193, 8624, 1312, 22, 23, 24, 8056, 15199, 15200, 15201, 15202, 15203, 4617, 15204, 15205, 15206, 15207, 15208, 4781, 15209, 985, 15210, 15211, 15218, 15219, 15220, 5380, 15221, 5382, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 760, 6123, 746, 15222, 534, 1011, 5387, 15223, 15224, 15225, 15226, 15227, 15228, 15229, 8120, 15230, 1115, 15231, 1109, 6138, 32, 1014), 4)
+    __doc__ = _doc((15254, 1, 2, 3, 15255, 15256, 8033, 15257, 15193, 15194, 307, 6049, 599, 15195, 15196, 15197, 840, 15198, 1244, 5821, 15258, 15259, 1144, 5821, 1088, 15200, 8631, 1312, 22, 23, 24, 8063, 15206, 15207, 15208, 15209, 15210, 4617, 15211, 15212, 15213, 15214, 15215, 4787, 15216, 985, 15217, 15218, 15225, 15226, 15227, 5387, 15228, 5389, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 760, 6130, 746, 15229, 534, 1011, 5394, 15230, 15231, 15232, 15233, 15234, 15235, 15236, 8127, 15237, 1115, 15238, 1109, 6145, 32, 1014), 4)
 
     _NAME = 'Perceptron'
     _PARAMS = ('penalty', 'alpha', 'l1_ratio', 'fit_intercept', 'max_iter', 'tol', 'shuffle', 'verbose', 'eta0', 'n_jobs', 'random_state', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'class_weight', 'warm_start', 'batch_size', 'store_history', 'numeric_mode', 'device')
@@ -44641,7 +44648,7 @@ class Perceptron(_Estimator):
     fit_loop_ = _Attribute('fit_loop_', 1, -1, "The epochs run and the fit loop's milliseconds.")
     classes_ = _Attribute('classes_', 1, -1, 'The sorted class labels.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(Perceptron, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 15232, 15233, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (15253, 15254, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 778, 779, 1, 64, 65, 66, 67), 8), ('decision_function', (13862, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(Perceptron, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 15239, 15240, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (15260, 15261, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 778, 779, 1, 64, 65, 66, 67), 8), ('decision_function', (13869, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- PassiveAggressiveClassifier
@@ -44654,7 +44661,7 @@ _M_PassiveAggressiveClassifier_score = _Method('PassiveAggressiveClassifier', 's
 
 
 class PassiveAggressiveClassifier(_Estimator):
-    __doc__ = _doc((15255, 1, 2, 3, 593, 15256, 307, 6042, 599, 15188, 15189, 15190, 8056, 15199, 15200, 15201, 15202, 15203, 4617, 15204, 15205, 15206, 15207, 15208, 840, 15191, 1244, 5814, 15181, 15257, 1144, 5814, 135, 15193, 8624, 1312, 22, 23, 24, 985, 15210, 15211, 4781, 15209, 15212, 15213, 15214, 15215, 15216, 15217, 15218, 15219, 15220, 5380, 15221, 5382, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 760, 6123, 746, 15222, 534, 1011, 5387, 15223, 15224, 15225, 15226, 15227, 15228, 15229, 8120, 15230, 1115, 15231, 1109, 6138, 32, 1014), 4)
+    __doc__ = _doc((15262, 1, 2, 3, 593, 15263, 307, 6049, 599, 15195, 15196, 15197, 8063, 15206, 15207, 15208, 15209, 15210, 4617, 15211, 15212, 15213, 15214, 15215, 840, 15198, 1244, 5821, 15188, 15264, 1144, 5821, 135, 15200, 8631, 1312, 22, 23, 24, 985, 15217, 15218, 4787, 15216, 15219, 15220, 15221, 15222, 15223, 15224, 15225, 15226, 15227, 5387, 15228, 5389, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 760, 6130, 746, 15229, 534, 1011, 5394, 15230, 15231, 15232, 15233, 15234, 15235, 15236, 8127, 15237, 1115, 15238, 1109, 6145, 32, 1014), 4)
 
     _NAME = 'PassiveAggressiveClassifier'
     _PARAMS = ('C', 'fit_intercept', 'max_iter', 'tol', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'shuffle', 'verbose', 'loss', 'n_jobs', 'random_state', 'warm_start', 'class_weight', 'average', 'batch_size', 'store_history', 'numeric_mode', 'device')
@@ -44698,7 +44705,7 @@ class PassiveAggressiveClassifier(_Estimator):
     fit_loop_ = _Attribute('fit_loop_', 1, -1, "The epochs run and the fit loop's milliseconds.")
     classes_ = _Attribute('classes_', 1, -1, 'The sorted class labels.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(PassiveAggressiveClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 15232, 15233, 1, 64, 65, 66, 67), 8), ('partial_fit', (15258, 15259, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 1, 64, 65, 66, 67), 8), ('decision_function', (13862, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(PassiveAggressiveClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 15239, 15240, 1, 64, 65, 66, 67), 8), ('partial_fit', (15265, 15266, 1, 58, 59, 60, 61, 617, 618, 2828, 2829, 1, 64, 65, 66, 67), 8), ('decision_function', (13869, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- PassiveAggressiveRegressor
@@ -44710,7 +44717,7 @@ _M_PassiveAggressiveRegressor_score = _Method('PassiveAggressiveRegressor', 'sco
 
 
 class PassiveAggressiveRegressor(_Estimator):
-    __doc__ = _doc((15260, 1, 2, 3, 593, 15256, 307, 6042, 599, 15188, 15189, 15190, 8056, 15199, 15200, 15243, 15203, 4617, 15204, 15205, 15206, 15207, 15208, 840, 15191, 1244, 5814, 6145, 15261, 15262, 5967, 15263, 135, 15193, 8624, 1312, 22, 23, 24, 985, 15210, 15211, 15212, 15213, 15214, 15215, 15216, 15217, 15218, 15219, 15220, 5380, 15221, 5382, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 15244, 15245, 534, 1011, 5387, 15223, 15224, 15225, 15226, 15227, 15228, 15229, 8120, 15230, 1115, 15231, 32, 1014), 4)
+    __doc__ = _doc((15267, 1, 2, 3, 593, 15263, 307, 6049, 599, 15195, 15196, 15197, 8063, 15206, 15207, 15250, 15210, 4617, 15211, 15212, 15213, 15214, 15215, 840, 15198, 1244, 5821, 6152, 15268, 15269, 5974, 15270, 135, 15200, 8631, 1312, 22, 23, 24, 985, 15217, 15218, 15219, 15220, 15221, 15222, 15223, 15224, 15225, 15226, 15227, 5387, 15228, 5389, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 15251, 15252, 534, 1011, 5394, 15230, 15231, 15232, 15233, 15234, 15235, 15236, 8127, 15237, 1115, 15238, 32, 1014), 4)
 
     _NAME = 'PassiveAggressiveRegressor'
     _PARAMS = ('C', 'fit_intercept', 'max_iter', 'tol', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'shuffle', 'verbose', 'loss', 'epsilon', 'random_state', 'warm_start', 'average', 'batch_size', 'store_history', 'numeric_mode', 'device')
@@ -44750,7 +44757,7 @@ class PassiveAggressiveRegressor(_Estimator):
     t_ = _Attribute('t_', 0, -1, 'The number of weight updates performed.')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, "The epochs run and the fit loop's milliseconds.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(PassiveAggressiveRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 15232, 15233, 1, 64, 65, 66, 67), 8), ('partial_fit', (15264, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(PassiveAggressiveRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 15239, 15240, 1, 64, 65, 66, 67), 8), ('partial_fit', (15271, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- SGDOneClassSVM
@@ -44764,7 +44771,7 @@ _M_SGDOneClassSVM_predict = _Method('SGDOneClassSVM', 'predict', 1)
 
 
 class SGDOneClassSVM(_Estimator):
-    __doc__ = _doc((15265, 1, 2, 3, 15266, 15267, 15268, 307, 15269, 599, 15188, 15189, 15190, 840, 15191, 1244, 5814, 135, 15193, 8624, 1312, 22, 23, 24, 15194, 15270, 15196, 15197, 8034, 15198, 985, 15210, 15211, 15212, 15271, 15272, 15273, 15274, 15275, 15276, 15220, 5380, 15221, 5382, 25, 6050, 6051, 3373, 1, 31, 3, 607, 1009, 15277, 15278, 534, 1011, 5387, 15223, 15279, 15226, 15227, 15228, 15229, 8120, 15230, 1115, 15231, 32, 1014), 4)
+    __doc__ = _doc((15272, 1, 2, 3, 15273, 15274, 15275, 307, 15276, 599, 15195, 15196, 15197, 840, 15198, 1244, 5821, 135, 15200, 8631, 1312, 22, 23, 24, 15201, 15277, 15203, 15204, 8041, 15205, 985, 15217, 15218, 15219, 15278, 15279, 15280, 15281, 15282, 15283, 15227, 5387, 15228, 5389, 25, 6057, 6058, 3373, 1, 31, 3, 607, 1009, 15284, 15285, 534, 1011, 5394, 15230, 15286, 15233, 15234, 15235, 15236, 8127, 15237, 1115, 15238, 32, 1014), 4)
 
     _NAME = 'SGDOneClassSVM'
     _PARAMS = ('nu', 'fit_intercept', 'max_iter', 'tol', 'shuffle', 'verbose', 'random_state', 'learning_rate', 'eta0', 'power_t', 'warm_start', 'average', 'batch_size', 'store_history', 'numeric_mode')
@@ -44810,7 +44817,7 @@ class SGDOneClassSVM(_Estimator):
     t_ = _Attribute('t_', 0, -1, 'The number of weight updates performed.')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, "The epochs run and the fit loop's milliseconds.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(SGDOneClassSVM, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 15232, 15280, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (15281, 15282, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('fit_predict', (15283, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('decision_function', (13862, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score_samples', (13863, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8),), _doc)
+_set_docs(SGDOneClassSVM, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 15239, 15287, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (15288, 15289, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('fit_predict', (15290, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('decision_function', (13869, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score_samples', (13870, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8),), _doc)
 
 
 # ---- Pelt
@@ -44825,7 +44832,7 @@ _K_M_Pelt_fit_predict = ((b'pen', ''),)
 
 
 class Pelt(_Estimator):
-    __doc__ = _doc((15284, 1, 2, 3, 15285, 15286, 15287, 15288, 15289, 15290, 15291, 15292, 15293, 15288, 28, 15294, 528, 529, 1, 31, 3, 15295, 15296), 4)
+    __doc__ = _doc((15291, 1, 2, 3, 15292, 15293, 15294, 15295, 15296, 15297, 15298, 15299, 15300, 15295, 28, 15301, 528, 529, 1, 31, 3, 15302, 15303), 4)
 
     _NAME = 'Pelt'
     _PARAMS = ('model', 'custom_cost', 'min_size', 'jump', 'params', 'device')
@@ -44854,7 +44861,7 @@ class Pelt(_Estimator):
         return self._named(_M_Pelt_fit_predict, signal, None, None, _given(_D_M_Pelt_fit_predict, (pen,), _K_M_Pelt_fit_predict))
 
     _signal = _Attribute('_signal', 2, -1, 'The signal kept by fit, float64.')
-_set_docs(Pelt, (('fit', (15297, 15298, 1, 58, 59, 15299, 1, 64, 65, 66, 67), 8), ('predict', (15300, 15301, 1969, 1, 58, 59, 15302, 15303, 1, 64, 65, 15304, 15305), 8), ('fit_predict', (15306, 1, 58, 59, 15299, 15302, 15303, 1, 64, 65, 15304, 15305), 8),), _doc)
+_set_docs(Pelt, (('fit', (15304, 15305, 1, 58, 59, 15306, 1, 64, 65, 66, 67), 8), ('predict', (15307, 15308, 1969, 1, 58, 59, 15309, 15310, 1, 64, 65, 15311, 15312), 8), ('fit_predict', (15313, 1, 58, 59, 15306, 15309, 15310, 1, 64, 65, 15311, 15312), 8),), _doc)
 
 
 # ---- WaveletPacket
@@ -44875,7 +44882,7 @@ _K_M_WaveletPacket___setitem__ = ((b'path', ''), (b'data', 'array'))
 
 
 class WaveletPacket(_Estimator):
-    __doc__ = _doc((15307, 1, 2, 3, 15308, 15309, 15310, 15311, 15312, 15313, 15314, 15315, 28, 15294, 528, 529, 1, 31, 3, 15316, 15317, 15318, 15319, 15320, 15321), 4)
+    __doc__ = _doc((15314, 1, 2, 3, 15315, 15316, 15317, 15318, 15319, 15320, 15321, 15322, 28, 15301, 528, 529, 1, 31, 3, 15323, 15324, 15325, 15326, 15327, 15328), 4)
 
     _NAME = 'WaveletPacket'
     _PARAMS = ('wavelet', 'mode', 'maxlevel', 'axis', 'device')
@@ -44911,7 +44918,7 @@ class WaveletPacket(_Estimator):
     maxlevel = _LiveAttribute('maxlevel', _Attribute('maxlevel', 0, 3, 'Depth of the tree (the given maxlevel, or the largest useful one).'))
     data = _Attribute('data', 2, -1, 'The data (after reconstruct(update=True): the reconstruction).')
     _coeffs = _Attribute('_coeffs', 1, -1, "Every node's coefficients of levels 1 to maxlevel, level by level in natural order (float32).")
-_set_docs(WaveletPacket, (('get_level', (15322, 15323, 15324, 1, 58, 59, 15325, 15326, 15327, 15328, 15329, 15330, 1, 64, 65, 15331, 3279, 8419, 15332, 15333, 15334, 15335, 15336, 15337), 8), ('__getitem__', (15338, 15339, 1, 58, 59, 6424, 15340, 1, 64, 65, 15341, 3279, 8419, 15342, 15343, 15336, 15344), 8), ('reconstruct', (15345, 15346, 1, 58, 59, 15347, 15348, 1, 64, 65, 8419, 15349), 8), ('__setitem__', (15350, 15351, 1, 58, 59, 6424, 15340, 15352, 15353, 1, 64, 65, 8419, 15354), 8),), _doc)
+_set_docs(WaveletPacket, (('get_level', (15329, 15330, 15331, 1, 58, 59, 15332, 15333, 15334, 15335, 15336, 15337, 1, 64, 65, 15338, 3279, 8426, 15339, 15340, 15341, 15342, 15343, 15344), 8), ('__getitem__', (15345, 15346, 1, 58, 59, 6431, 15347, 1, 64, 65, 15348, 3279, 8426, 15349, 15350, 15343, 15351), 8), ('reconstruct', (15352, 15353, 1, 58, 59, 15354, 15355, 1, 64, 65, 8426, 15356), 8), ('__setitem__', (15357, 15358, 1, 58, 59, 6431, 15347, 15359, 15360, 1, 64, 65, 8426, 15361), 8),), _doc)
 
 
 # ---- SpectralClustering
@@ -44922,7 +44929,7 @@ _M_SpectralClustering_predict = _Method('SpectralClustering', 'predict', 1)
 
 
 class SpectralClustering(_Estimator):
-    __doc__ = _doc((15355, 1, 2, 3, 5977, 5978, 15356, 15357, 15358, 15359, 15360, 2144, 15361, 135, 15362, 15363, 727, 728, 729, 730, 731, 732, 15364, 15365, 15366, 15367, 15368, 15369, 15370, 15371, 15372, 15373, 15374, 15375, 15376, 15377, 15378, 15379, 15380, 15381, 15382, 15383, 15384, 15385, 15386, 5805, 15387, 15388, 1144, 15389, 1148, 7253, 2110, 15390, 1006, 1007, 1008, 1, 31, 3, 2113, 5712, 7392, 15391, 2050, 15392, 15393, 15394, 15395, 15396, 15397, 15398, 15399, 15395, 15400, 15401, 1956, 15402, 15403, 15404, 15405, 15406, 15407, 32, 1896), 4)
+    __doc__ = _doc((15362, 1, 2, 3, 5984, 5985, 15363, 15364, 15365, 15366, 15367, 2144, 15368, 135, 15369, 15370, 727, 728, 729, 730, 731, 732, 15371, 15372, 15373, 15374, 15375, 15376, 15377, 15378, 15379, 15380, 15381, 15382, 15383, 15384, 15385, 15386, 15387, 15388, 15389, 15390, 15391, 15392, 15393, 5812, 15394, 15395, 1144, 15396, 1148, 7260, 2110, 15397, 1006, 1007, 1008, 1, 31, 3, 2113, 5719, 7399, 15398, 2050, 15399, 15400, 15401, 15402, 15403, 15404, 15405, 15406, 15402, 15407, 15408, 1956, 15409, 15410, 15411, 15412, 15413, 15414, 32, 1896), 4)
 
     _NAME = 'SpectralClustering'
     _PARAMS = ('n_clusters', 'eigen_solver', 'n_components', 'random_state', 'n_init', 'gamma', 'affinity', 'n_neighbors', 'eigen_tol', 'assign_labels', 'degree', 'coef0', 'kernel_params', 'n_jobs', 'verbose', 'prediction_data', 'devices')
@@ -44962,7 +44969,7 @@ class SpectralClustering(_Estimator):
     n_iter_assign_ = _Attribute('n_iter_assign_', 0, 3, "Iterations of the 'discretize' label assignment; set only for it.")
     affinity_matrix_ = _Attribute('affinity_matrix_', 2, -1, "The affinity matrix used by the fit: X itself for 'precomputed', the dense matrix for 'rbf' and 'precomputed_nearest_neighbors'.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
-_set_docs(SpectralClustering, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5738, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8),), _doc)
+_set_docs(SpectralClustering, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5745, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8),), _doc)
 
 
 # ---- SpectralEmbedding
@@ -44972,7 +44979,7 @@ _M_SpectralEmbedding_fit_transform = _Method('SpectralEmbedding', 'fit_transform
 
 
 class SpectralEmbedding(_Estimator):
-    __doc__ = _doc((15408, 1, 2, 3, 7295, 15409, 15410, 15411, 3734, 15412, 2461, 135, 15362, 15363, 727, 728, 729, 730, 731, 732, 15356, 15413, 15414, 15415, 15416, 15417, 15418, 15419, 14371, 15420, 1144, 5814, 1, 31, 3, 7392, 15391, 15421, 15422, 14398, 15423, 15424, 15425, 32, 1896), 4)
+    __doc__ = _doc((15415, 1, 2, 3, 7302, 15416, 15417, 15418, 3734, 15419, 2461, 135, 15369, 15370, 727, 728, 729, 730, 731, 732, 15363, 15420, 15421, 15422, 15423, 15424, 15425, 15426, 14378, 15427, 1144, 5821, 1, 31, 3, 7399, 15398, 15428, 15429, 14405, 15430, 15431, 15432, 32, 1896), 4)
 
     _NAME = 'SpectralEmbedding'
     _PARAMS = ('n_components', 'affinity', 'gamma', 'random_state', 'eigen_solver', 'eigen_tol', 'n_neighbors', 'n_jobs')
@@ -45002,7 +45009,7 @@ class SpectralEmbedding(_Estimator):
     n_neighbors_ = _Attribute('n_neighbors_', 0, 3, 'Number of neighbors used, for the nearest-neighbor affinities.')
     gamma_ = _Attribute('gamma_', 0, -1, "The RBF coefficient used, for affinity='rbf'.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
-_set_docs(SpectralEmbedding, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8),), _doc)
+_set_docs(SpectralEmbedding, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8),), _doc)
 
 
 # ---- DiffusionMap
@@ -45016,7 +45023,7 @@ _S_M_DiffusionMap_pseudotime = ((b'root', '', None), (b'n_dcs', '', None), (b'n_
 
 
 class DiffusionMap(_Estimator):
-    __doc__ = _doc((15426, 1, 2, 3, 15427, 15428, 1088, 15429, 2994, 103, 104, 105, 106, 1, 31, 3, 7392, 15430, 15393, 15431, 15432, 32, 15433), 4)
+    __doc__ = _doc((15433, 1, 2, 3, 15434, 15435, 1088, 15436, 2994, 103, 104, 105, 106, 1, 31, 3, 7399, 15437, 15400, 15438, 15439, 32, 15440), 4)
 
     _NAME = 'DiffusionMap'
     _PARAMS = ('n_comps', 'random_state')
@@ -45047,7 +45054,7 @@ class DiffusionMap(_Estimator):
     embedding_ = _Attribute('embedding_', 2, -1, "The diffusion components (Scanpy's X_diffmap).")
     eigenvalues_ = _Attribute('eigenvalues_', 1, -1, "Their eigenvalues, decreasing (Scanpy's diffmap_evals): the n_comps eigenvalues of largest magnitude, so a negative one can be among them.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of nodes of the graph.')
-_set_docs(DiffusionMap, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('pseudotime', (15434, 15435, 15436, 15437, 15438, 15439, 15440, 15441, 1, 58, 59, 15442, 15443, 15444, 15445, 15446, 15447, 15448, 15449, 15450, 15451, 15452, 15453, 1, 64, 65, 15454, 15455, 15456, 15457, 15458, 15459, 15460, 15461), 8),), _doc)
+_set_docs(DiffusionMap, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('pseudotime', (15441, 15442, 15443, 15444, 15445, 15446, 15447, 15448, 1, 58, 59, 15449, 15450, 15451, 15452, 15453, 15454, 15455, 15456, 15457, 15458, 15459, 15460, 1, 64, 65, 15461, 15462, 15463, 15464, 15465, 15466, 15467, 15468), 8),), _doc)
 
 
 # ---- KFold
@@ -45061,7 +45068,7 @@ _K_M_KFold_get_n_splits = ((b'groups', 'array|list|str|None'),)
 
 
 class KFold(_Estimator):
-    __doc__ = _doc((15462, 1, 2, 3, 15463, 15464, 15465, 14169, 135, 15466, 15467, 15468, 6269, 28, 15469, 1483, 606), 4)
+    __doc__ = _doc((15469, 1, 2, 3, 15470, 15471, 15472, 14176, 135, 15473, 15474, 15475, 6276, 28, 15476, 1483, 606), 4)
 
     _NAME = 'KFold'
     _PARAMS = ('n_splits', 'shuffle', 'random_state', 'device')
@@ -45081,7 +45088,7 @@ class KFold(_Estimator):
 
     def get_n_splits(self, X=None, y=None, groups=_D_M_KFold_get_n_splits[0]):
         return self._named(_M_KFold_get_n_splits, X, y, None, _given(_D_M_KFold_get_n_splits, (groups,), _K_M_KFold_get_n_splits))
-_set_docs(KFold, (('split', (15470, 15471, 15472, 1, 58, 59, 60, 61, 617, 618, 15473, 15474, 1, 64, 65, 15475, 15476), 8), ('get_n_splits', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15473, 15480, 1, 64, 65, 15481, 15482), 8),), _doc)
+_set_docs(KFold, (('split', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15480, 15481, 1, 64, 65, 15482, 15483), 8), ('get_n_splits', (15484, 15485, 15486, 1, 58, 59, 60, 61, 617, 618, 15480, 15487, 1, 64, 65, 15488, 15489), 8),), _doc)
 
 
 # ---- StratifiedKFold
@@ -45095,7 +45102,7 @@ _K_M_StratifiedKFold_get_n_splits = ((b'groups', 'array|list|str|None'),)
 
 
 class StratifiedKFold(_Estimator):
-    __doc__ = _doc((15483, 1, 2, 3, 15463, 15464, 15465, 15484, 135, 15466, 15467, 15468, 6269, 28, 15469, 1483, 606), 4)
+    __doc__ = _doc((15490, 1, 2, 3, 15470, 15471, 15472, 15491, 135, 15473, 15474, 15475, 6276, 28, 15476, 1483, 606), 4)
 
     _NAME = 'StratifiedKFold'
     _PARAMS = ('n_splits', 'shuffle', 'random_state', 'device')
@@ -45115,7 +45122,7 @@ class StratifiedKFold(_Estimator):
 
     def get_n_splits(self, X=None, y=None, groups=_D_M_StratifiedKFold_get_n_splits[0]):
         return self._named(_M_StratifiedKFold_get_n_splits, X, y, None, _given(_D_M_StratifiedKFold_get_n_splits, (groups,), _K_M_StratifiedKFold_get_n_splits))
-_set_docs(StratifiedKFold, (('split', (15470, 15471, 15472, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15475, 15476), 8), ('get_n_splits', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15481, 15482), 8),), _doc)
+_set_docs(StratifiedKFold, (('split', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15482, 15483), 8), ('get_n_splits', (15484, 15485, 15486, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15488, 15489), 8),), _doc)
 
 
 # ---- GroupKFold
@@ -45129,7 +45136,7 @@ _K_M_GroupKFold_get_n_splits = ((b'groups', 'array|list|str|None'),)
 
 
 class GroupKFold(_Estimator):
-    __doc__ = _doc((15485, 1, 2, 3, 15463, 15486, 15465, 15487, 135, 15466, 15467, 15468, 6269, 28, 15469, 1483, 606), 4)
+    __doc__ = _doc((15492, 1, 2, 3, 15470, 15493, 15472, 15494, 135, 15473, 15474, 15475, 6276, 28, 15476, 1483, 606), 4)
 
     _NAME = 'GroupKFold'
     _PARAMS = ('n_splits', 'shuffle', 'random_state', 'device')
@@ -45149,7 +45156,7 @@ class GroupKFold(_Estimator):
 
     def get_n_splits(self, X=None, y=None, groups=_D_M_GroupKFold_get_n_splits[0]):
         return self._named(_M_GroupKFold_get_n_splits, X, y, None, _given(_D_M_GroupKFold_get_n_splits, (groups,), _K_M_GroupKFold_get_n_splits))
-_set_docs(GroupKFold, (('split', (15470, 15471, 15472, 1, 58, 59, 60, 61, 617, 618, 15473, 15488, 1, 64, 65, 15475, 15476), 8), ('get_n_splits', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15481, 15482), 8),), _doc)
+_set_docs(GroupKFold, (('split', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15480, 15495, 1, 64, 65, 15482, 15483), 8), ('get_n_splits', (15484, 15485, 15486, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15488, 15489), 8),), _doc)
 
 
 # ---- StratifiedGroupKFold
@@ -45163,7 +45170,7 @@ _K_M_StratifiedGroupKFold_get_n_splits = ((b'groups', 'array|list|str|None'),)
 
 
 class StratifiedGroupKFold(_Estimator):
-    __doc__ = _doc((15489, 1, 2, 3, 15463, 15464, 15465, 15490, 135, 15466, 15467, 15468, 6269, 28, 15469, 1483, 606), 4)
+    __doc__ = _doc((15496, 1, 2, 3, 15470, 15471, 15472, 15497, 135, 15473, 15474, 15475, 6276, 28, 15476, 1483, 606), 4)
 
     _NAME = 'StratifiedGroupKFold'
     _PARAMS = ('n_splits', 'shuffle', 'random_state', 'device')
@@ -45183,7 +45190,7 @@ class StratifiedGroupKFold(_Estimator):
 
     def get_n_splits(self, X=None, y=None, groups=_D_M_StratifiedGroupKFold_get_n_splits[0]):
         return self._named(_M_StratifiedGroupKFold_get_n_splits, X, y, None, _given(_D_M_StratifiedGroupKFold_get_n_splits, (groups,), _K_M_StratifiedGroupKFold_get_n_splits))
-_set_docs(StratifiedGroupKFold, (('split', (15470, 15471, 15472, 1, 58, 59, 60, 61, 617, 618, 15473, 15488, 1, 64, 65, 15475, 15476), 8), ('get_n_splits', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15481, 15482), 8),), _doc)
+_set_docs(StratifiedGroupKFold, (('split', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15480, 15495, 1, 64, 65, 15482, 15483), 8), ('get_n_splits', (15484, 15485, 15486, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15488, 15489), 8),), _doc)
 
 
 # ---- TimeSeriesSplit
@@ -45197,7 +45204,7 @@ _K_M_TimeSeriesSplit_get_n_splits = ((b'groups', 'array|list|str|None'),)
 
 
 class TimeSeriesSplit(_Estimator):
-    __doc__ = _doc((15491, 1, 2, 3, 15463, 15492, 15493, 15494, 15495, 15496, 15497, 15498, 28, 15469, 1483, 606), 4)
+    __doc__ = _doc((15498, 1, 2, 3, 15470, 15499, 15500, 15501, 15502, 15503, 15504, 15505, 28, 15476, 1483, 606), 4)
 
     _NAME = 'TimeSeriesSplit'
     _PARAMS = ('n_splits', 'max_train_size', 'test_size', 'gap', 'device')
@@ -45217,7 +45224,7 @@ class TimeSeriesSplit(_Estimator):
 
     def get_n_splits(self, X=None, y=None, groups=_D_M_TimeSeriesSplit_get_n_splits[0]):
         return self._named(_M_TimeSeriesSplit_get_n_splits, X, y, None, _given(_D_M_TimeSeriesSplit_get_n_splits, (groups,), _K_M_TimeSeriesSplit_get_n_splits))
-_set_docs(TimeSeriesSplit, (('split', (15470, 15471, 15472, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15475, 15476), 8), ('get_n_splits', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15481, 15482), 8),), _doc)
+_set_docs(TimeSeriesSplit, (('split', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15482, 15483), 8), ('get_n_splits', (15484, 15485, 15486, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15488, 15489), 8),), _doc)
 
 
 # ---- LeaveOneOut
@@ -45231,7 +45238,7 @@ _K_M_LeaveOneOut_get_n_splits = ((b'groups', 'array|list|str|None'),)
 
 
 class LeaveOneOut(_Estimator):
-    __doc__ = _doc((15499, 1, 2, 3, 28, 15469, 1483, 606), 4)
+    __doc__ = _doc((15506, 1, 2, 3, 28, 15476, 1483, 606), 4)
 
     _NAME = 'LeaveOneOut'
     _PARAMS = ('device',)
@@ -45251,7 +45258,7 @@ class LeaveOneOut(_Estimator):
 
     def get_n_splits(self, X=None, y=None, groups=_D_M_LeaveOneOut_get_n_splits[0]):
         return self._named(_M_LeaveOneOut_get_n_splits, X, y, None, _given(_D_M_LeaveOneOut_get_n_splits, (groups,), _K_M_LeaveOneOut_get_n_splits))
-_set_docs(LeaveOneOut, (('split', (15470, 15471, 15472, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15475, 15476), 8), ('get_n_splits', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15481, 15482), 8),), _doc)
+_set_docs(LeaveOneOut, (('split', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15482, 15483), 8), ('get_n_splits', (15484, 15485, 15486, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15488, 15489), 8),), _doc)
 
 
 # ---- LeavePOut
@@ -45268,7 +45275,7 @@ _K_M_LeavePOut_get_n_splits = ((b'groups', 'array|list|str|None'),)
 
 
 class LeavePOut(_Estimator):
-    __doc__ = _doc((15500, 1, 2, 3, 15501, 15502, 28, 15469, 1483, 606), 4)
+    __doc__ = _doc((15507, 1, 2, 3, 15508, 15509, 28, 15476, 1483, 606), 4)
 
     _NAME = 'LeavePOut'
     _PARAMS = ('p', 'device')
@@ -45305,7 +45312,7 @@ class LeavePOut(_Estimator):
                     return
                 start += 4096
         return windows()
-_set_docs(LeavePOut, (('_split_all', (15470, 15471, 15472, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15475, 15476), 8), ('split_window', (15503, 15504, 15505, 1, 58, 59, 60, 61, 13656, 15506, 15507, 15508, 1, 64, 65, 15475, 15476), 8), ('get_n_splits', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15481, 15482), 8),), _doc)
+_set_docs(LeavePOut, (('_split_all', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15482, 15483), 8), ('split_window', (15510, 15511, 15512, 1, 58, 59, 60, 61, 13663, 15513, 15514, 15515, 1, 64, 65, 15482, 15483), 8), ('get_n_splits', (15484, 15485, 15486, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15488, 15489), 8),), _doc)
 
 
 # ---- LeaveOneGroupOut
@@ -45319,7 +45326,7 @@ _K_M_LeaveOneGroupOut_get_n_splits = ((b'groups', 'array|list|str|None'),)
 
 
 class LeaveOneGroupOut(_Estimator):
-    __doc__ = _doc((15509, 1, 2, 3, 28, 15469, 1483, 606), 4)
+    __doc__ = _doc((15516, 1, 2, 3, 28, 15476, 1483, 606), 4)
 
     _NAME = 'LeaveOneGroupOut'
     _PARAMS = ('device',)
@@ -45339,7 +45346,7 @@ class LeaveOneGroupOut(_Estimator):
 
     def get_n_splits(self, X=None, y=None, groups=_D_M_LeaveOneGroupOut_get_n_splits[0]):
         return self._named(_M_LeaveOneGroupOut_get_n_splits, X, y, None, _given(_D_M_LeaveOneGroupOut_get_n_splits, (groups,), _K_M_LeaveOneGroupOut_get_n_splits))
-_set_docs(LeaveOneGroupOut, (('split', (15470, 15471, 15472, 1, 58, 59, 60, 61, 617, 618, 15473, 15488, 1, 64, 65, 15475, 15476), 8), ('get_n_splits', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15473, 15488, 1, 64, 65, 15481, 15482), 8),), _doc)
+_set_docs(LeaveOneGroupOut, (('split', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15480, 15495, 1, 64, 65, 15482, 15483), 8), ('get_n_splits', (15484, 15485, 15486, 1, 58, 59, 60, 61, 617, 618, 15480, 15495, 1, 64, 65, 15488, 15489), 8),), _doc)
 
 
 # ---- LeavePGroupsOut
@@ -45353,7 +45360,7 @@ _K_M_LeavePGroupsOut_get_n_splits = ((b'groups', 'array|list|str|None'),)
 
 
 class LeavePGroupsOut(_Estimator):
-    __doc__ = _doc((15510, 1, 2, 3, 15511, 15512, 28, 15469, 1483, 606), 4)
+    __doc__ = _doc((15517, 1, 2, 3, 15518, 15519, 28, 15476, 1483, 606), 4)
 
     _NAME = 'LeavePGroupsOut'
     _PARAMS = ('n_groups', 'device')
@@ -45373,7 +45380,7 @@ class LeavePGroupsOut(_Estimator):
 
     def get_n_splits(self, X=None, y=None, groups=_D_M_LeavePGroupsOut_get_n_splits[0]):
         return self._named(_M_LeavePGroupsOut_get_n_splits, X, y, None, _given(_D_M_LeavePGroupsOut_get_n_splits, (groups,), _K_M_LeavePGroupsOut_get_n_splits))
-_set_docs(LeavePGroupsOut, (('split', (15470, 15471, 15472, 1, 58, 59, 60, 61, 617, 618, 15473, 15488, 1, 64, 65, 15475, 15476), 8), ('get_n_splits', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15473, 15488, 1, 64, 65, 15481, 15482), 8),), _doc)
+_set_docs(LeavePGroupsOut, (('split', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15480, 15495, 1, 64, 65, 15482, 15483), 8), ('get_n_splits', (15484, 15485, 15486, 1, 58, 59, 60, 61, 617, 618, 15480, 15495, 1, 64, 65, 15488, 15489), 8),), _doc)
 
 
 # ---- PredefinedSplit
@@ -45387,7 +45394,7 @@ _K_M_PredefinedSplit_get_n_splits = ((b'groups', 'array|list|str|None'),)
 
 
 class PredefinedSplit(_Estimator):
-    __doc__ = _doc((15513, 1, 2, 3, 15514, 15515, 28, 15469, 1483, 606), 4)
+    __doc__ = _doc((15520, 1, 2, 3, 15521, 15522, 28, 15476, 1483, 606), 4)
 
     _NAME = 'PredefinedSplit'
     _PARAMS = ('test_fold', 'device')
@@ -45408,7 +45415,7 @@ class PredefinedSplit(_Estimator):
 
     def get_n_splits(self, X=None, y=None, groups=_D_M_PredefinedSplit_get_n_splits[0]):
         return self._named(_M_PredefinedSplit_get_n_splits, X, y, None, _given(_D_M_PredefinedSplit_get_n_splits, (groups,), _K_M_PredefinedSplit_get_n_splits))
-_set_docs(PredefinedSplit, (('split', (15470, 15471, 15472, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15475, 15476), 8), ('get_n_splits', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15481, 15482), 8),), _doc)
+_set_docs(PredefinedSplit, (('split', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15482, 15483), 8), ('get_n_splits', (15484, 15485, 15486, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15488, 15489), 8),), _doc)
 
 
 # ---- ShuffleSplit
@@ -45422,7 +45429,7 @@ _K_M_ShuffleSplit_get_n_splits = ((b'groups', 'array|list|str|None'),)
 
 
 class ShuffleSplit(_Estimator):
-    __doc__ = _doc((15516, 1, 2, 3, 15517, 15518, 15519, 15520, 15521, 15522, 15523, 15524, 135, 15525, 15526, 15527, 28, 15469, 1483, 606), 4)
+    __doc__ = _doc((15523, 1, 2, 3, 15524, 15525, 15526, 15527, 15528, 15529, 15530, 15531, 135, 15532, 15533, 15534, 28, 15476, 1483, 606), 4)
 
     _NAME = 'ShuffleSplit'
     _PARAMS = ('n_splits', 'test_size', 'train_size', 'random_state', 'device')
@@ -45442,7 +45449,7 @@ class ShuffleSplit(_Estimator):
 
     def get_n_splits(self, X=None, y=None, groups=_D_M_ShuffleSplit_get_n_splits[0]):
         return self._named(_M_ShuffleSplit_get_n_splits, X, y, None, _given(_D_M_ShuffleSplit_get_n_splits, (groups,), _K_M_ShuffleSplit_get_n_splits))
-_set_docs(ShuffleSplit, (('split', (15470, 15471, 15472, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15475, 15476), 8), ('get_n_splits', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15481, 15482), 8),), _doc)
+_set_docs(ShuffleSplit, (('split', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15482, 15483), 8), ('get_n_splits', (15484, 15485, 15486, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15488, 15489), 8),), _doc)
 
 
 # ---- GroupShuffleSplit
@@ -45456,7 +45463,7 @@ _K_M_GroupShuffleSplit_get_n_splits = ((b'groups', 'array|list|str|None'),)
 
 
 class GroupShuffleSplit(_Estimator):
-    __doc__ = _doc((15528, 1, 2, 3, 15463, 15518, 15519, 15529, 2335, 15522, 15530, 135, 15525, 15526, 15527, 28, 15469, 1483, 606), 4)
+    __doc__ = _doc((15535, 1, 2, 3, 15470, 15525, 15526, 15536, 2335, 15529, 15537, 135, 15532, 15533, 15534, 28, 15476, 1483, 606), 4)
 
     _NAME = 'GroupShuffleSplit'
     _PARAMS = ('n_splits', 'test_size', 'train_size', 'random_state', 'device')
@@ -45476,7 +45483,7 @@ class GroupShuffleSplit(_Estimator):
 
     def get_n_splits(self, X=None, y=None, groups=_D_M_GroupShuffleSplit_get_n_splits[0]):
         return self._named(_M_GroupShuffleSplit_get_n_splits, X, y, None, _given(_D_M_GroupShuffleSplit_get_n_splits, (groups,), _K_M_GroupShuffleSplit_get_n_splits))
-_set_docs(GroupShuffleSplit, (('split', (15470, 15471, 15472, 1, 58, 59, 60, 61, 617, 618, 15473, 15488, 1, 64, 65, 15475, 15476), 8), ('get_n_splits', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15481, 15482), 8),), _doc)
+_set_docs(GroupShuffleSplit, (('split', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15480, 15495, 1, 64, 65, 15482, 15483), 8), ('get_n_splits', (15484, 15485, 15486, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15488, 15489), 8),), _doc)
 
 
 # ---- StratifiedShuffleSplit
@@ -45490,7 +45497,7 @@ _K_M_StratifiedShuffleSplit_get_n_splits = ((b'groups', 'array|list|str|None'),)
 
 
 class StratifiedShuffleSplit(_Estimator):
-    __doc__ = _doc((15531, 1, 2, 3, 15517, 15518, 15519, 15532, 2335, 15522, 15533, 135, 15525, 15526, 15527, 28, 15469, 1483, 606), 4)
+    __doc__ = _doc((15538, 1, 2, 3, 15524, 15525, 15526, 15539, 2335, 15529, 15540, 135, 15532, 15533, 15534, 28, 15476, 1483, 606), 4)
 
     _NAME = 'StratifiedShuffleSplit'
     _PARAMS = ('n_splits', 'test_size', 'train_size', 'random_state', 'device')
@@ -45510,7 +45517,7 @@ class StratifiedShuffleSplit(_Estimator):
 
     def get_n_splits(self, X=None, y=None, groups=_D_M_StratifiedShuffleSplit_get_n_splits[0]):
         return self._named(_M_StratifiedShuffleSplit_get_n_splits, X, y, None, _given(_D_M_StratifiedShuffleSplit_get_n_splits, (groups,), _K_M_StratifiedShuffleSplit_get_n_splits))
-_set_docs(StratifiedShuffleSplit, (('split', (15470, 15534, 15535, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15475, 15476), 8), ('get_n_splits', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15481, 15482), 8),), _doc)
+_set_docs(StratifiedShuffleSplit, (('split', (15477, 15541, 15542, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15482, 15483), 8), ('get_n_splits', (15484, 15485, 15486, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15488, 15489), 8),), _doc)
 
 
 # ---- RepeatedKFold
@@ -45524,7 +45531,7 @@ _K_M_RepeatedKFold_get_n_splits = ((b'groups', 'array|list|str|None'),)
 
 
 class RepeatedKFold(_Estimator):
-    __doc__ = _doc((15536, 1, 2, 3, 15463, 15537, 15538, 15539, 135, 15540, 15541, 15527, 28, 15469, 1483, 606), 4)
+    __doc__ = _doc((15543, 1, 2, 3, 15470, 15544, 15545, 15546, 135, 15547, 15548, 15534, 28, 15476, 1483, 606), 4)
 
     _NAME = 'RepeatedKFold'
     _PARAMS = ('n_splits', 'n_repeats', 'random_state', 'device')
@@ -45544,7 +45551,7 @@ class RepeatedKFold(_Estimator):
 
     def get_n_splits(self, X=None, y=None, groups=_D_M_RepeatedKFold_get_n_splits[0]):
         return self._named(_M_RepeatedKFold_get_n_splits, X, y, None, _given(_D_M_RepeatedKFold_get_n_splits, (groups,), _K_M_RepeatedKFold_get_n_splits))
-_set_docs(RepeatedKFold, (('split', (15470, 15471, 15472, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15475, 15476), 8), ('get_n_splits', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15481, 15482), 8),), _doc)
+_set_docs(RepeatedKFold, (('split', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15482, 15483), 8), ('get_n_splits', (15484, 15485, 15486, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15488, 15489), 8),), _doc)
 
 
 # ---- RepeatedStratifiedKFold
@@ -45558,7 +45565,7 @@ _K_M_RepeatedStratifiedKFold_get_n_splits = ((b'groups', 'array|list|str|None'),
 
 
 class RepeatedStratifiedKFold(_Estimator):
-    __doc__ = _doc((15542, 1, 2, 3, 15463, 15537, 15538, 15539, 135, 15540, 15541, 15527, 28, 15469, 1483, 606), 4)
+    __doc__ = _doc((15549, 1, 2, 3, 15470, 15544, 15545, 15546, 135, 15547, 15548, 15534, 28, 15476, 1483, 606), 4)
 
     _NAME = 'RepeatedStratifiedKFold'
     _PARAMS = ('n_splits', 'n_repeats', 'random_state', 'device')
@@ -45578,7 +45585,7 @@ class RepeatedStratifiedKFold(_Estimator):
 
     def get_n_splits(self, X=None, y=None, groups=_D_M_RepeatedStratifiedKFold_get_n_splits[0]):
         return self._named(_M_RepeatedStratifiedKFold_get_n_splits, X, y, None, _given(_D_M_RepeatedStratifiedKFold_get_n_splits, (groups,), _K_M_RepeatedStratifiedKFold_get_n_splits))
-_set_docs(RepeatedStratifiedKFold, (('split', (15470, 15471, 15472, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15475, 15476), 8), ('get_n_splits', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15473, 9273, 1, 64, 65, 15481, 15482), 8),), _doc)
+_set_docs(RepeatedStratifiedKFold, (('split', (15477, 15478, 15479, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15482, 15483), 8), ('get_n_splits', (15484, 15485, 15486, 1, 58, 59, 60, 61, 617, 618, 15480, 9280, 1, 64, 65, 15488, 15489), 8),), _doc)
 
 
 # ---- ParameterGrid
@@ -45591,7 +45598,7 @@ _K_M_ParameterGrid___getitem__ = ((b'ind', ''),)
 
 
 class ParameterGrid(_Estimator):
-    __doc__ = _doc((15543, 1, 2, 3, 2321, 15544, 15545), 4)
+    __doc__ = _doc((15550, 1, 2, 3, 2321, 15551, 15552), 4)
 
     _NAME = 'ParameterGrid'
     _PARAMS = ('param_grid',)
@@ -45627,7 +45634,7 @@ _M_ParameterSampler___iter__ = _Method('ParameterSampler', '__iter__', 0, output
 
 
 class ParameterSampler(_Estimator):
-    __doc__ = _doc((15546, 1, 2, 3, 2392, 15547, 15548, 15549, 135, 15550, 15551, 15552), 4)
+    __doc__ = _doc((15553, 1, 2, 3, 2392, 15554, 15555, 15556, 135, 15557, 15558, 15559), 4)
 
     _NAME = 'ParameterSampler'
     _PARAMS = ('param_distributions', 'n_iter', 'random_state')
@@ -45657,7 +45664,7 @@ class ParameterSampler(_Estimator):
 
 
 class PermutationMethod(_Estimator):
-    __doc__ = _doc((15553, 1, 2, 3, 15554, 15555, 15556, 15557, 135, 15558, 15559, 15560, 15561, 15562), 4)
+    __doc__ = _doc((15560, 1, 2, 3, 15561, 15562, 15563, 15564, 135, 15565, 15566, 15567, 15568, 15569), 4)
 
     _NAME = 'PermutationMethod'
     _PARAMS = ('n_resamples', 'batch', 'random_state', 'rng')
@@ -45678,7 +45685,7 @@ class PermutationMethod(_Estimator):
 
 
 class MonteCarloMethod(_Estimator):
-    __doc__ = _doc((15563, 1, 2, 3, 15564, 15565, 15556, 15557, 15566, 15567, 15560, 15568, 15569), 4)
+    __doc__ = _doc((15570, 1, 2, 3, 15571, 15572, 15563, 15564, 15573, 15574, 15567, 15575, 15576), 4)
 
     _NAME = 'MonteCarloMethod'
     _PARAMS = ('n_resamples', 'batch', 'rvs', 'rng')
@@ -45710,7 +45717,7 @@ _K_M_KalmanFilter_filter_update = ((b'filtered_state_mean', 'array'), (b'filtere
 
 
 class KalmanFilter(_Estimator):
-    __doc__ = _doc((15570, 1, 2, 3, 15571, 15572, 15573, 15574, 15575, 15576, 15577, 15578, 15579, 15580, 15581, 15582, 15583, 15584, 15585, 15586, 135, 15587, 15588, 15589, 15590, 15591, 15592, 15593, 15594, 28, 15294, 528, 529), 4)
+    __doc__ = _doc((15577, 1, 2, 3, 15578, 15579, 15580, 15581, 15582, 15583, 15584, 15585, 15586, 15587, 15588, 15589, 15590, 15591, 15592, 15593, 135, 15594, 15595, 15596, 15597, 15598, 15599, 15600, 15601, 28, 15301, 528, 529), 4)
 
     _NAME = 'KalmanFilter'
     _PARAMS = ('transition_matrices', 'observation_matrices', 'transition_covariance', 'observation_covariance', 'transition_offsets', 'observation_offsets', 'initial_state_mean', 'initial_state_covariance', 'random_state', 'em_vars', 'n_dim_state', 'n_dim_obs', 'device')
@@ -45740,7 +45747,7 @@ class KalmanFilter(_Estimator):
 
     def filter_update(self, filtered_state_mean, filtered_state_covariance, observation=_D_M_KalmanFilter_filter_update[2], transition_matrix=_D_M_KalmanFilter_filter_update[3], transition_offset=_D_M_KalmanFilter_filter_update[4], transition_covariance=_D_M_KalmanFilter_filter_update[5], observation_matrix=_D_M_KalmanFilter_filter_update[6], observation_offset=_D_M_KalmanFilter_filter_update[7], observation_covariance=_D_M_KalmanFilter_filter_update[8]):
         return self._named(_M_KalmanFilter_filter_update, None, None, None, _given(_D_M_KalmanFilter_filter_update, (filtered_state_mean, filtered_state_covariance, observation, transition_matrix, transition_offset, transition_covariance, observation_matrix, observation_offset, observation_covariance), _K_M_KalmanFilter_filter_update))
-_set_docs(KalmanFilter, (('filter', (15595, 15596, 15597, 15598, 15599, 15600, 15601, 15602, 15603, 15604, 1, 58, 59, 60, 61, 15605, 15606, 15607, 15608, 15609, 15610, 15611, 15612, 15613, 15614, 15615, 15616, 1, 64, 65, 15617, 15618, 15619, 15620, 15621, 15622, 15623, 15624, 15625, 15626, 15627, 15628, 15629, 15630, 15631, 15632, 15633, 15634, 15635, 15636, 15637, 15638), 8), ('smooth', (15639, 15640, 15641, 15642, 1, 58, 59, 60, 61, 1, 64, 65, 15643, 15644, 15645, 15646, 15647, 15622), 8), ('loglikelihood', (15648, 15649, 1, 58, 59, 60, 61, 1, 64, 65, 15650, 15651), 8), ('filter_information', (15652, 15653, 15654, 15655, 15656, 1, 58, 59, 60, 61, 15657, 15658, 15659, 15660, 1, 64, 65, 15661, 15662, 15663, 15664, 15665, 15666), 8), ('filter_update', (15667, 15668, 15669, 15670, 15671, 15672, 15673, 1, 58, 59, 15674, 15675, 15676, 15677, 15678, 15679, 15680, 15681, 15682, 15683, 15684, 15685, 15686, 15687, 15688, 15689, 15690, 15691, 1, 64, 65, 15692, 15693, 15694, 15695, 15696, 15677), 8),), _doc)
+_set_docs(KalmanFilter, (('filter', (15602, 15603, 15604, 15605, 15606, 15607, 15608, 15609, 15610, 15611, 1, 58, 59, 60, 61, 15612, 15613, 15614, 15615, 15616, 15617, 15618, 15619, 15620, 15621, 15622, 15623, 1, 64, 65, 15624, 15625, 15626, 15627, 15628, 15629, 15630, 15631, 15632, 15633, 15634, 15635, 15636, 15637, 15638, 15639, 15640, 15641, 15642, 15643, 15644, 15645), 8), ('smooth', (15646, 15647, 15648, 15649, 1, 58, 59, 60, 61, 1, 64, 65, 15650, 15651, 15652, 15653, 15654, 15629), 8), ('loglikelihood', (15655, 15656, 1, 58, 59, 60, 61, 1, 64, 65, 15657, 15658), 8), ('filter_information', (15659, 15660, 15661, 15662, 15663, 1, 58, 59, 60, 61, 15664, 15665, 15666, 15667, 1, 64, 65, 15668, 15669, 15670, 15671, 15672, 15673), 8), ('filter_update', (15674, 15675, 15676, 15677, 15678, 15679, 15680, 1, 58, 59, 15681, 15682, 15683, 15684, 15685, 15686, 15687, 15688, 15689, 15690, 15691, 15692, 15693, 15694, 15695, 15696, 15697, 15698, 1, 64, 65, 15699, 15700, 15701, 15702, 15703, 15684), 8),), _doc)
 
 
 # ---- ExtendedKalmanFilter
@@ -45752,7 +45759,7 @@ _M_ExtendedKalmanFilter_loglikelihood = _Method('ExtendedKalmanFilter', 'loglike
 
 
 class ExtendedKalmanFilter(_Estimator):
-    __doc__ = _doc((15697, 1, 2, 3, 15698, 15699, 15700, 15701, 15702, 15703, 15054, 15704, 15705, 15706, 15575, 15707, 15577, 15708, 15583, 15709, 15585, 15710, 15711, 15712, 28, 15294, 528, 529), 4)
+    __doc__ = _doc((15704, 1, 2, 3, 15705, 15706, 15707, 15708, 15709, 15710, 15061, 15711, 15712, 15713, 15582, 15714, 15584, 15715, 15590, 15716, 15592, 15717, 15718, 15719, 28, 15301, 528, 529), 4)
 
     _NAME = 'ExtendedKalmanFilter'
     _PARAMS = ('transition_model', 'observation_model', 'dt', 'sensor_position', 'transition_covariance', 'observation_covariance', 'initial_state_mean', 'initial_state_covariance', 'square_root', 'device')
@@ -45773,7 +45780,7 @@ class ExtendedKalmanFilter(_Estimator):
 
     def loglikelihood(self, X):
         return self._named(_M_ExtendedKalmanFilter_loglikelihood, X, None, None, None)
-_set_docs(ExtendedKalmanFilter, (('filter', (15595, 15596, 15597, 15598, 15599, 15600, 15601, 15602, 15713, 15714, 1, 58, 59, 60, 61, 15605, 15715, 15716, 15608, 15717, 15718, 15611, 15719, 15613, 15720, 15721, 1, 64, 65, 15617, 15618, 15619, 15722, 15621, 15723, 15623, 15724, 15725, 15626, 15726, 15629, 15727, 11438, 15632, 15728, 15635, 15636, 15637, 15638), 8), ('loglikelihood', (15648, 15649, 1, 58, 59, 60, 61, 1, 64, 65, 15650, 15729), 8),), _doc)
+_set_docs(ExtendedKalmanFilter, (('filter', (15602, 15603, 15604, 15605, 15606, 15607, 15608, 15609, 15720, 15721, 1, 58, 59, 60, 61, 15612, 15722, 15723, 15615, 15724, 15725, 15618, 15726, 15620, 15727, 15728, 1, 64, 65, 15624, 15625, 15626, 15729, 15628, 15730, 15630, 15731, 15732, 15633, 15733, 15636, 15734, 11445, 15639, 15735, 15642, 15643, 15644, 15645), 8), ('loglikelihood', (15655, 15656, 1, 58, 59, 60, 61, 1, 64, 65, 15657, 15736), 8),), _doc)
 
 
 # ---- UnscentedKalmanFilter
@@ -45785,7 +45792,7 @@ _M_UnscentedKalmanFilter_loglikelihood = _Method('UnscentedKalmanFilter', 'logli
 
 
 class UnscentedKalmanFilter(_Estimator):
-    __doc__ = _doc((15730, 1, 2, 3, 15698, 15699, 15700, 15701, 15702, 15703, 15054, 15704, 15705, 15706, 15575, 15707, 15577, 15708, 15583, 15709, 15585, 15710, 15711, 15712, 960, 15731, 15732, 15733, 15734, 15735, 15736, 15737, 15738, 15737, 28, 15294, 528, 529), 4)
+    __doc__ = _doc((15737, 1, 2, 3, 15705, 15706, 15707, 15708, 15709, 15710, 15061, 15711, 15712, 15713, 15582, 15714, 15584, 15715, 15590, 15716, 15592, 15717, 15718, 15719, 960, 15738, 15739, 15740, 15741, 15742, 15743, 15744, 15745, 15744, 28, 15301, 528, 529), 4)
 
     _NAME = 'UnscentedKalmanFilter'
     _PARAMS = ('transition_model', 'observation_model', 'dt', 'sensor_position', 'transition_covariance', 'observation_covariance', 'initial_state_mean', 'initial_state_covariance', 'square_root', 'alpha', 'beta', 'kappa', 'transition_functions', 'observation_functions', 'device')
@@ -45806,7 +45813,7 @@ class UnscentedKalmanFilter(_Estimator):
 
     def loglikelihood(self, X):
         return self._named(_M_UnscentedKalmanFilter_loglikelihood, X, None, None, None)
-_set_docs(UnscentedKalmanFilter, (('filter', (15595, 15596, 15597, 15598, 15599, 15600, 15601, 15602, 15713, 15714, 1, 58, 59, 60, 61, 15605, 15715, 15716, 15608, 15717, 15718, 15611, 15719, 15613, 15720, 15721, 1, 64, 65, 15617, 15618, 15619, 15722, 15621, 15723, 15623, 15724, 15725, 15626, 15726, 15629, 15727, 11438, 15632, 15728, 15635, 15636, 15637, 15638), 8), ('loglikelihood', (15648, 15649, 1, 58, 59, 60, 61, 1, 64, 65, 15650, 15729), 8),), _doc)
+_set_docs(UnscentedKalmanFilter, (('filter', (15602, 15603, 15604, 15605, 15606, 15607, 15608, 15609, 15720, 15721, 1, 58, 59, 60, 61, 15612, 15722, 15723, 15615, 15724, 15725, 15618, 15726, 15620, 15727, 15728, 1, 64, 65, 15624, 15625, 15626, 15729, 15628, 15730, 15630, 15731, 15732, 15633, 15733, 15636, 15734, 11445, 15639, 15735, 15642, 15643, 15644, 15645), 8), ('loglikelihood', (15655, 15656, 1, 58, 59, 60, 61, 1, 64, 65, 15657, 15736), 8),), _doc)
 
 
 # ---- UnobservedComponents
@@ -45823,7 +45830,7 @@ _K_M_UnobservedComponents_forecast = ((b'steps', ''), (b'signal_only', ''), (b'e
 
 
 class UnobservedComponents(_Estimator):
-    __doc__ = _doc((15739, 15740, 15741, 15742, 1, 2, 3, 3917, 15743, 15744, 15745, 15746, 15747, 15748, 15749, 15750, 15751, 15752, 15753, 15754, 15755, 15756, 15757, 15758, 15759, 15760, 15761, 15762, 15763, 15764, 15765, 15766, 3919, 15767, 15768, 15769, 15770, 15771, 15772, 15773, 15774, 15775, 15776, 15777, 15778, 15779, 15780, 15781, 15782, 15783, 15784, 15785, 15786, 15787, 15788, 15789, 15790, 15791, 15792, 15793, 15794, 15795, 15796, 15797, 15798, 28, 15294, 528, 529, 1, 31, 3, 15799, 15800, 15801, 15802, 15803, 15804, 15805, 15806, 15807, 15808, 15809, 15810, 15811, 15812, 15813, 15814, 15815, 15816, 15817, 15818, 15819, 3943, 15820, 15821, 15822, 15823, 15824, 15825, 15826, 15827, 15828, 15829, 15830, 15831, 15832, 15833, 4008, 15834, 15835, 15836, 15837, 15838, 15839, 15840, 15841, 15842, 15843, 15844, 15845, 15846, 15847, 15848, 15849, 15850, 15851, 15852, 15853, 15854, 15855, 15856, 15857, 15858, 15859, 15860), 4)
+    __doc__ = _doc((15746, 15747, 15748, 15749, 1, 2, 3, 3917, 15750, 15751, 15752, 15753, 15754, 15755, 15756, 15757, 15758, 15759, 15760, 15761, 15762, 15763, 15764, 15765, 15766, 15767, 15768, 15769, 15770, 15771, 15772, 15773, 3919, 15774, 15775, 15776, 15777, 15778, 15779, 15780, 15781, 15782, 15783, 15784, 15785, 15786, 15787, 15788, 15789, 15790, 15791, 15792, 15793, 15794, 15795, 15796, 15797, 15798, 15799, 15800, 15801, 15802, 15803, 15804, 15805, 28, 15301, 528, 529, 1, 31, 3, 15806, 15807, 15808, 15809, 15810, 15811, 15812, 15813, 15814, 15815, 15816, 15817, 15818, 15819, 15820, 15821, 15822, 15823, 15824, 15825, 15826, 3943, 15827, 15828, 15829, 15830, 15831, 15832, 15833, 15834, 15835, 15836, 15837, 15838, 15839, 15840, 4008, 15841, 15842, 15843, 15844, 15845, 15846, 15847, 15848, 15849, 15850, 15851, 15852, 15853, 15854, 15855, 15856, 15857, 15858, 15859, 15860, 15861, 15862, 15863, 15864, 15865, 15866, 15867), 4)
 
     _NAME = 'UnobservedComponents'
     _PARAMS = ('endog', 'level', 'trend', 'seasonal', 'freq_seasonal', 'cycle', 'autoregressive', 'exog', 'irregular', 'stochastic_level', 'stochastic_trend', 'stochastic_seasonal', 'stochastic_freq_seasonal', 'stochastic_cycle', 'damped_cycle', 'cycle_period_bounds', 'mle_regression', 'use_exact_diffuse', 'device')
@@ -45871,7 +45878,7 @@ class UnobservedComponents(_Estimator):
     llf_obs = _Attribute('llf_obs', 2, -1, "Each step's term of the exact diffuse log-likelihood at the fitted variances, (nobs,) for one series, (n_series, nobs) for several; 0 in the diffuse burn-in steps and at a missing observation, so the terms sum to llf. Present only with fit(return_loglik_terms=True).")
     smoothed_state_disturbance = _Attribute('smoothed_state_disturbance', 2, -1, "The smoothed state disturbances E[eta_t | y] of the states with noise in their order (the level, the trend, the first seasonal state, both states of a harmonic or a cycle, the first autoregressive one: statsmodels' k_posdef), 0 at the last step, statsmodels' (k_posdef, nobs) per series: (n_series * k_posdef) x nobs. Present only with fit(return_smoothed_disturbance=True).")
     model = _SelfAttribute('model', 'The model that was fitted.')
-_set_docs(UnobservedComponents, (('fit', (15861, 15862, 15863, 15864, 15865, 15866, 15867, 15868, 15869, 1, 58, 59, 15870, 15871, 15872, 15873, 15874, 15875, 15876, 15877, 15878, 15879, 15880, 15881, 15882, 15883, 15884, 15885, 15886, 15887, 15888, 15889, 15890, 15891, 15892, 15893, 15894, 15895, 15896, 15897, 15898, 3968, 15899, 15900, 15901, 15902, 15903, 15904, 15905, 15906, 15907, 15908, 15909, 15910, 15911, 15912, 15913, 15914, 15605, 15915, 15916, 15608, 15917, 15611, 15918, 15613, 15919, 15920, 15921, 15922, 1, 64, 65, 66, 67), 8), ('predict', (15923, 15924, 15925, 15926, 15927, 1, 58, 59, 12868, 15928, 15929, 3613, 15930, 15931, 15932, 15933, 15934, 15935, 15936, 15937, 15938, 15939, 15940, 15941, 15942, 15943, 15944, 15945, 15946, 15947, 15948, 1, 64, 65, 3604), 8), ('forecast', (15949, 15950, 15951, 1, 58, 59, 15952, 15953, 15942, 15954, 15945, 15955, 15956, 1, 64, 65, 3604), 8),), _doc)
+_set_docs(UnobservedComponents, (('fit', (15868, 15869, 15870, 15871, 15872, 15873, 15874, 15875, 15876, 1, 58, 59, 15877, 15878, 15879, 15880, 15881, 15882, 15883, 15884, 15885, 15886, 15887, 15888, 15889, 15890, 15891, 15892, 15893, 15894, 15895, 15896, 15897, 15898, 15899, 15900, 15901, 15902, 15903, 15904, 15905, 3968, 15906, 15907, 15908, 15909, 15910, 15911, 15912, 15913, 15914, 15915, 15916, 15917, 15918, 15919, 15920, 15921, 15612, 15922, 15923, 15615, 15924, 15618, 15925, 15620, 15926, 15927, 15928, 15929, 1, 64, 65, 66, 67), 8), ('predict', (15930, 15931, 15932, 15933, 15934, 1, 58, 59, 12875, 15935, 15936, 3613, 15937, 15938, 15939, 15940, 15941, 15942, 15943, 15944, 15945, 15946, 15947, 15948, 15949, 15950, 15951, 15952, 15953, 15954, 15955, 1, 64, 65, 3604), 8), ('forecast', (15956, 15957, 15958, 1, 58, 59, 15959, 15960, 15949, 15961, 15952, 15962, 15963, 1, 64, 65, 3604), 8),), _doc)
 
 UnobservedComponentsResults = UnobservedComponents
 
@@ -45897,7 +45904,7 @@ _M_KaplanMeierFitter_at_risk_counts = _Method('KaplanMeierFitter', 'at_risk_coun
 
 
 class KaplanMeierFitter(_Estimator):
-    __doc__ = _doc((15957, 15958, 1, 2, 3, 360, 15959, 395, 15960, 15961, 15962, 15963, 15964, 28, 604, 15965, 1108, 1, 31, 3, 15966, 15967, 15968, 15969, 15970, 15971, 15972, 15973, 15974, 15975, 15976, 15977, 15978, 15979, 15980, 15981, 15982, 15983, 15984, 15985, 15986, 15987, 15988, 15989, 8244, 15990, 379, 15991, 15992, 15993, 15994, 15995), 4)
+    __doc__ = _doc((15964, 15965, 1, 2, 3, 360, 15966, 395, 15967, 15968, 15969, 15970, 15971, 28, 604, 15972, 1108, 1, 31, 3, 15973, 15974, 15975, 15976, 15977, 15978, 15979, 15980, 15981, 15982, 15983, 15984, 15985, 15986, 15987, 15988, 15989, 15990, 15991, 15992, 15993, 15994, 15995, 15996, 8251, 15997, 379, 15998, 15999, 16000, 16001, 16002), 4)
 
     _NAME = 'KaplanMeierFitter'
     _PARAMS = ('alpha', 'label', 'ci_transform', 'device')
@@ -45953,7 +45960,7 @@ class KaplanMeierFitter(_Estimator):
     n_samples_ = _Attribute('n_samples_', 0, 3, 'Number of subjects in the fit.')
     label_ = _Attribute('label_', 0, -1, 'Name of the estimate.')
     ci_labels_ = _Attribute('ci_labels_', 1, -1, 'The ci_labels passed to fit.')
-_set_docs(KaplanMeierFitter, (('fit', (15996, 15997, 15998, 15999, 1, 58, 59, 16000, 16001, 16002, 16003, 16004, 16005, 16006, 16007, 16008, 11709, 16009, 16010, 16011, 16012, 16013, 16014, 1, 64, 65, 66, 67), 8), ('fit_right_censoring', (16015, 1, 58, 59, 16000, 16001, 16002, 16003, 16004, 16005, 16006, 16007, 16008, 11709, 16009, 16010, 16011, 16012, 16013, 16014, 1, 64, 65, 66, 67), 8), ('predict', (16016, 16017, 1969, 1, 58, 59, 16018, 16019, 16020, 1, 64, 65, 16021, 16022), 8), ('survival_function_at_times', (16023, 16024, 1, 58, 59, 16018, 16007, 16025, 16019, 16020, 1, 64, 65, 16021, 16026), 8), ('cumulative_density_at_times', (16027, 16028, 1, 58, 59, 16018, 16007, 16029, 16019, 16020, 1, 64, 65, 16030, 16031), 8), ('percentile', (16032, 16033, 1, 58, 59, 16034, 1, 64, 65, 16035, 16036, 16037), 8), ('at_risk_counts', (16038, 16039, 2061, 1, 58, 59, 16018, 1, 64, 65, 16040, 16041), 8),), _doc)
+_set_docs(KaplanMeierFitter, (('fit', (16003, 16004, 16005, 16006, 1, 58, 59, 16007, 16008, 16009, 16010, 16011, 16012, 16013, 16014, 16015, 11716, 16016, 16017, 16018, 16019, 16020, 16021, 1, 64, 65, 66, 67), 8), ('fit_right_censoring', (16022, 1, 58, 59, 16007, 16008, 16009, 16010, 16011, 16012, 16013, 16014, 16015, 11716, 16016, 16017, 16018, 16019, 16020, 16021, 1, 64, 65, 66, 67), 8), ('predict', (16023, 16024, 1969, 1, 58, 59, 16025, 16026, 16027, 1, 64, 65, 16028, 16029), 8), ('survival_function_at_times', (16030, 16031, 1, 58, 59, 16025, 16014, 16032, 16026, 16027, 1, 64, 65, 16028, 16033), 8), ('cumulative_density_at_times', (16034, 16035, 1, 58, 59, 16025, 16014, 16036, 16026, 16027, 1, 64, 65, 16037, 16038), 8), ('percentile', (16039, 16040, 1, 58, 59, 16041, 1, 64, 65, 16042, 16043, 16044), 8), ('at_risk_counts', (16045, 16046, 2061, 1, 58, 59, 16025, 1, 64, 65, 16047, 16048), 8),), _doc)
 
 
 # ---- CoxPHFitter
@@ -45986,7 +45993,7 @@ _M_CoxPHFitter_log_likelihood_ratio_test = _Method('CoxPHFitter', 'log_likelihoo
 
 
 class CoxPHFitter(_Estimator):
-    __doc__ = _doc((16042, 16043, 1, 2, 3, 16044, 16045, 16046, 16047, 16048, 16049, 16050, 16051, 16052, 16053, 16054, 16055, 366, 16056, 16057, 16058, 16059, 16060, 16061, 16062, 16063, 16064, 16065, 16066, 16067, 16068, 360, 361, 371, 16069, 28, 604, 15965, 1108, 1, 31, 3, 402, 16070, 16071, 16072, 16073, 16074, 16075, 16076, 404, 405, 406, 407, 408, 16077, 410, 16078, 16079, 16080, 16081, 16082, 16083, 16084, 16085, 16086, 16087, 16088, 16089, 16090, 429, 16091, 16092, 441, 16093, 432, 16094, 434, 435, 436, 437, 383, 16095, 16096, 385, 16097, 16098, 16099, 16100, 16101, 16102, 396, 16103, 16104, 393, 16105, 389, 390, 391, 392, 379, 16106, 32, 16107, 387, 16108, 8244, 16109, 16110, 16111), 4)
+    __doc__ = _doc((16049, 16050, 1, 2, 3, 16051, 16052, 16053, 16054, 16055, 16056, 16057, 16058, 16059, 16060, 16061, 16062, 366, 16063, 16064, 16065, 16066, 16067, 16068, 16069, 16070, 16071, 16072, 16073, 16074, 16075, 360, 361, 371, 16076, 28, 604, 15972, 1108, 1, 31, 3, 402, 16077, 16078, 16079, 16080, 16081, 16082, 16083, 404, 405, 406, 407, 408, 16084, 410, 16085, 16086, 16087, 16088, 16089, 16090, 16091, 16092, 16093, 16094, 16095, 16096, 16097, 429, 16098, 16099, 441, 16100, 432, 16101, 434, 435, 436, 437, 383, 16102, 16103, 385, 16104, 16105, 16106, 16107, 16108, 16109, 396, 16110, 16111, 393, 16112, 389, 390, 391, 392, 379, 16113, 32, 16114, 387, 16115, 8251, 16116, 16117, 16118), 4)
 
     _NAME = 'CoxPHFitter'
     _PARAMS = ('baseline_estimation_method', 'penalizer', 'strata', 'l1_ratio', 'n_baseline_knots', 'knots', 'breakpoints', 'alpha', 'ties', 'device')
@@ -46063,7 +46070,7 @@ class CoxPHFitter(_Estimator):
     n_events_ = _Attribute('n_events_', 0, 3, 'Observed events of the fit.')
     alpha_ = _Attribute('alpha_', 0, -1, 'Level of the intervals.')
     robust_ = _Attribute('robust_', 0, -1, 'Whether the standard errors are the robust (sandwich) ones.')
-_set_docs(CoxPHFitter, (('fit', (16112, 16113, 16114, 16115, 16116, 16117, 1, 58, 59, 60, 61, 16000, 16001, 16002, 16118, 16119, 16013, 16014, 16120, 16121, 471, 16122, 477, 16123, 16124, 16125, 16003, 16126, 16005, 16127, 486, 16128, 468, 469, 470, 16129, 16130, 1, 64, 65, 66, 67), 8), ('predict_partial_hazard', (16131, 16132, 1969, 1, 58, 59, 60, 61, 16118, 16133, 1, 64, 65, 16134, 16135), 8), ('predict_log_partial_hazard', (16136, 1, 58, 59, 60, 61, 16118, 16137, 1, 64, 65, 16138, 16139), 8), ('predict_cumulative_hazard', (16140, 16141, 16142, 1, 58, 59, 60, 61, 16143, 16144, 16145, 16118, 16137, 1, 64, 65, 16146, 16147), 8), ('predict_survival_function', (16148, 16149, 1, 58, 59, 60, 61, 16143, 16150, 16118, 16137, 1, 64, 65, 16021, 16151), 8), ('predict_median', (16152, 16153, 1, 58, 59, 60, 61, 16118, 16137, 1, 64, 65, 16154, 16155), 8), ('predict_percentile', (16156, 16157, 1, 58, 59, 60, 61, 16158, 16159, 16118, 16137, 1, 64, 65, 16160, 16161), 8), ('predict_expectation', (16162, 16163, 1, 58, 59, 60, 61, 16118, 16137, 1, 64, 65, 16164, 16165), 8), ('log_likelihood_ratio_test', (16166, 16167, 16168, 1, 58, 59, 1, 64, 65, 16169, 16170, 16171, 16172, 7765, 16173, 16174, 16175), 8),), _doc)
+_set_docs(CoxPHFitter, (('fit', (16119, 16120, 16121, 16122, 16123, 16124, 1, 58, 59, 60, 61, 16007, 16008, 16009, 16125, 16126, 16020, 16021, 16127, 16128, 471, 16129, 477, 16130, 16131, 16132, 16010, 16133, 16012, 16134, 486, 16135, 468, 469, 470, 16136, 16137, 1, 64, 65, 66, 67), 8), ('predict_partial_hazard', (16138, 16139, 1969, 1, 58, 59, 60, 61, 16125, 16140, 1, 64, 65, 16141, 16142), 8), ('predict_log_partial_hazard', (16143, 1, 58, 59, 60, 61, 16125, 16144, 1, 64, 65, 16145, 16146), 8), ('predict_cumulative_hazard', (16147, 16148, 16149, 1, 58, 59, 60, 61, 16150, 16151, 16152, 16125, 16144, 1, 64, 65, 16153, 16154), 8), ('predict_survival_function', (16155, 16156, 1, 58, 59, 60, 61, 16150, 16157, 16125, 16144, 1, 64, 65, 16028, 16158), 8), ('predict_median', (16159, 16160, 1, 58, 59, 60, 61, 16125, 16144, 1, 64, 65, 16161, 16162), 8), ('predict_percentile', (16163, 16164, 1, 58, 59, 60, 61, 16165, 16166, 16125, 16144, 1, 64, 65, 16167, 16168), 8), ('predict_expectation', (16169, 16170, 1, 58, 59, 60, 61, 16125, 16144, 1, 64, 65, 16171, 16172), 8), ('log_likelihood_ratio_test', (16173, 16174, 16175, 1, 58, 59, 1, 64, 65, 16176, 16177, 16178, 16179, 7772, 16180, 16181, 16182), 8),), _doc)
 
 
 # ---- AalenJohansenFitter
@@ -46080,7 +46087,7 @@ _K_M_AalenJohansenFitter_cumulative_density_at_times = ((b'label', ''),)
 
 
 class AalenJohansenFitter(_Estimator):
-    __doc__ = _doc((16176, 16177, 1, 2, 3, 360, 16178, 395, 16179, 16180, 16181, 5525, 16182, 727, 728, 729, 730, 731, 732, 16183, 16184, 28, 16185, 2779, 1, 31, 3, 15966, 15967, 15968, 15969, 15972, 16186, 15974, 16187, 15976, 16188, 16189, 16190, 16191, 16192, 15985, 16193, 16194, 8244, 15990, 379, 16195, 15992, 15993, 15994, 15995), 4)
+    __doc__ = _doc((16183, 16184, 1, 2, 3, 360, 16185, 395, 16186, 16187, 16188, 5532, 16189, 727, 728, 729, 730, 731, 732, 16190, 16191, 28, 16192, 2779, 1, 31, 3, 15973, 15974, 15975, 15976, 15979, 16193, 15981, 16194, 15983, 16195, 16196, 16197, 16198, 16199, 15992, 16200, 16201, 8251, 15997, 379, 16202, 15999, 16000, 16001, 16002), 4)
 
     _NAME = 'AalenJohansenFitter'
     _PARAMS = ('alpha', 'jitter_level', 'seed', 'calculate_variance', 'device')
@@ -46120,7 +46127,7 @@ class AalenJohansenFitter(_Estimator):
     n_samples_ = _Attribute('n_samples_', 0, 3, 'Number of subjects.')
     label_ = _Attribute('label_', 0, -1, 'Name of the estimate.')
     ci_labels_ = _Attribute('ci_labels_', 1, -1, 'The ci_labels passed to fit.')
-_set_docs(AalenJohansenFitter, (('fit', (16196, 16197, 16198, 16199, 1, 58, 59, 16000, 16200, 16201, 16202, 16203, 16003, 16004, 16005, 16006, 16007, 16204, 11709, 16009, 16010, 16011, 16012, 16013, 16014, 1, 64, 65, 66, 67), 8), ('predict', (16205, 16206, 16207, 1, 58, 59, 16018, 16019, 16020, 1, 64, 65, 16030, 16208), 8), ('cumulative_density_at_times', (16209, 16210, 1, 58, 59, 16018, 16007, 16029, 1, 64, 65, 16030, 16211), 8),), _doc)
+_set_docs(AalenJohansenFitter, (('fit', (16203, 16204, 16205, 16206, 1, 58, 59, 16007, 16207, 16208, 16209, 16210, 16010, 16011, 16012, 16013, 16014, 16211, 11716, 16016, 16017, 16018, 16019, 16020, 16021, 1, 64, 65, 66, 67), 8), ('predict', (16212, 16213, 16214, 1, 58, 59, 16025, 16026, 16027, 1, 64, 65, 16037, 16215), 8), ('cumulative_density_at_times', (16216, 16217, 1, 58, 59, 16025, 16014, 16036, 1, 64, 65, 16037, 16218), 8),), _doc)
 
 
 # ---- FineGrayFitter
@@ -46134,7 +46141,7 @@ _K_M_FineGrayFitter_predict_cumulative_incidence = ((b'times', 'float|array|None
 
 
 class FineGrayFitter(_Estimator):
-    __doc__ = _doc((16212, 1, 2, 3, 16049, 16213, 366, 16214, 360, 16215, 16216, 16217, 28, 16185, 2779, 1, 31, 3, 402, 16218, 404, 405, 406, 16219, 408, 16220, 410, 16078, 16079, 16221, 16083, 16222, 16223, 16224, 16225, 16226, 16227, 429, 16228, 16229, 16230, 16231, 432, 16232, 434, 16233, 436, 16234, 16235, 16236, 383, 16237, 385, 16238, 396, 16239, 389, 390, 391, 392, 379, 16195, 32, 16240, 387, 16241, 8244, 16109, 16110, 16242, 46, 16243, 16193, 16244, 16245, 16246), 4)
+    __doc__ = _doc((16219, 1, 2, 3, 16056, 16220, 366, 16221, 360, 16222, 16223, 16224, 28, 16192, 2779, 1, 31, 3, 402, 16225, 404, 405, 406, 16226, 408, 16227, 410, 16085, 16086, 16228, 16090, 16229, 16230, 16231, 16232, 16233, 16234, 429, 16235, 16236, 16237, 16238, 432, 16239, 434, 16240, 436, 16241, 16242, 16243, 383, 16244, 385, 16245, 396, 16246, 389, 390, 391, 392, 379, 16202, 32, 16247, 387, 16248, 8251, 16116, 16117, 16249, 46, 16250, 16200, 16251, 16252, 16253), 4)
 
     _NAME = 'FineGrayFitter'
     _PARAMS = ('penalizer', 'l1_ratio', 'alpha', 'ties', 'device')
@@ -46190,7 +46197,7 @@ class FineGrayFitter(_Estimator):
     n_rows_ = _Attribute('n_rows_', 0, 3, 'Number of weighted rows the subjects were written as.')
     event_of_interest_ = _Attribute('event_of_interest_', 0, 3, 'The cause the model is for.')
     censoring_jumps_ = _Attribute('censoring_jumps_', 0, 3, 'Jumps of the censoring distribution the weights follow.')
-_set_docs(FineGrayFitter, (('fit', (16247, 16248, 16249, 16250, 16251, 1, 58, 59, 60, 61, 16000, 16200, 16201, 16202, 16252, 16013, 16014, 16253, 16254, 486, 16255, 1, 64, 65, 66, 67), 8), ('predict_cumulative_incidence', (16256, 16257, 16258, 16259, 1, 58, 59, 60, 61, 16143, 16260, 1, 64, 65, 16261, 16262), 8),), _doc)
+_set_docs(FineGrayFitter, (('fit', (16254, 16255, 16256, 16257, 16258, 1, 58, 59, 60, 61, 16007, 16207, 16208, 16209, 16259, 16020, 16021, 16260, 16261, 486, 16262, 1, 64, 65, 66, 67), 8), ('predict_cumulative_incidence', (16263, 16264, 16265, 16266, 1, 58, 59, 60, 61, 16150, 16267, 1, 64, 65, 16268, 16269), 8),), _doc)
 
 
 # ---- CauseSpecificCoxFitter
@@ -46204,7 +46211,7 @@ _K_M_CauseSpecificCoxFitter_predict_cumulative_incidence = ((b'times', 'float|ar
 
 
 class CauseSpecificCoxFitter(_Estimator):
-    __doc__ = _doc((16263, 1, 2, 3, 16049, 16264, 366, 16214, 360, 16215, 371, 16265, 28, 16185, 2779, 1, 31, 3, 16235, 16266, 16267, 16268, 16269, 8651, 379, 16195, 32, 16240, 16270, 16271), 4)
+    __doc__ = _doc((16270, 1, 2, 3, 16056, 16271, 366, 16221, 360, 16222, 371, 16272, 28, 16192, 2779, 1, 31, 3, 16242, 16273, 16274, 16275, 16276, 8658, 379, 16202, 32, 16247, 16277, 16278), 4)
 
     _NAME = 'CauseSpecificCoxFitter'
     _PARAMS = ('penalizer', 'l1_ratio', 'alpha', 'ties', 'device')
@@ -46237,7 +46244,7 @@ class CauseSpecificCoxFitter(_Estimator):
     n_samples_ = _Attribute('n_samples_', 0, 3, 'Number of subjects.')
     n_features_in_ = _Attribute('n_features_in_', 0, 3, 'Covariates.')
     fitters_ = _KeyedAttribute('fitters_', 'Cause -> its fitted Cox model.')
-_set_docs(CauseSpecificCoxFitter, (('fit', (16272, 16273, 16274, 16275, 1, 58, 59, 60, 61, 16000, 16200, 16201, 16013, 16014, 16005, 16276, 471, 16277, 486, 16278, 1, 64, 65, 66, 67), 8), ('predict_cumulative_incidence', (16256, 16257, 16258, 16259, 1, 58, 59, 60, 61, 16143, 16279, 16280, 16281, 1, 64, 65, 16261, 16282, 16283), 8),), _doc)
+_set_docs(CauseSpecificCoxFitter, (('fit', (16279, 16280, 16281, 16282, 1, 58, 59, 60, 61, 16007, 16207, 16208, 16020, 16021, 16012, 16283, 471, 16284, 486, 16285, 1, 64, 65, 66, 67), 8), ('predict_cumulative_incidence', (16263, 16264, 16265, 16266, 1, 58, 59, 60, 61, 16150, 16286, 16287, 16288, 1, 64, 65, 16268, 16289, 16290), 8),), _doc)
 
 
 # ---- WeibullAFTFitter
@@ -46263,7 +46270,7 @@ _K_M_WeibullAFTFitter_predict_expectation = ((b'ancillary', 'array|None'),)
 
 
 class WeibullAFTFitter(_Estimator):
-    __doc__ = _doc((16284, 1, 2, 3, 360, 16285, 362, 16286, 16287, 366, 16288, 307, 16289, 16290, 16291, 16292, 16293, 28, 16185, 2779, 1, 31, 3, 16294, 16295, 16296, 16297, 16298, 16299, 16300, 16301, 16302, 16303, 16304, 16305, 16306, 432, 16307, 434, 16308, 16091, 16309, 383, 16310, 16311, 16312, 16313, 16314, 389, 16315, 391, 16316, 8244, 16109, 379, 16195, 32, 16240, 16317, 16318), 4)
+    __doc__ = _doc((16291, 1, 2, 3, 360, 16292, 362, 16293, 16294, 366, 16295, 307, 16296, 16297, 16298, 16299, 16300, 28, 16192, 2779, 1, 31, 3, 16301, 16302, 16303, 16304, 16305, 16306, 16307, 16308, 16309, 16310, 16311, 16312, 16313, 432, 16314, 434, 16315, 16098, 16316, 383, 16317, 16318, 16319, 16320, 16321, 389, 16322, 391, 16323, 8251, 16116, 379, 16202, 32, 16247, 16324, 16325), 4)
 
     _NAME = 'WeibullAFTFitter'
     _PARAMS = ('alpha', 'penalizer', 'l1_ratio', 'fit_intercept', 'model_ancillary', 'device')
@@ -46319,7 +46326,7 @@ class WeibullAFTFitter(_Estimator):
     n_samples_ = _Attribute('n_samples_', 0, 3, 'Number of subjects.')
     n_features_in_ = _Attribute('n_features_in_', 0, 3, 'Covariates.')
     param_names_ = _Attribute('param_names_', 1, -1, "lifelines' (parameter, covariate) names of params_.")
-_set_docs(WeibullAFTFitter, (('fit', (16319, 16320, 16321, 16322, 16117, 1, 58, 59, 60, 61, 16000, 16001, 16002, 16013, 16014, 16323, 16324, 16325, 16326, 486, 16327, 477, 16328, 16329, 16330, 1, 64, 65, 66, 67), 8), ('predict_survival_function', (16331, 16332, 1, 58, 59, 60, 61, 16143, 16260, 16333, 16334, 16335, 1, 64, 65, 16021, 16151), 8), ('predict_cumulative_hazard', (16336, 16149, 1, 58, 59, 60, 61, 16143, 16260, 16333, 16337, 1, 64, 65, 16146, 16338), 8), ('predict_percentile', (16339, 16340, 1, 58, 59, 60, 61, 16158, 16341, 16333, 16337, 1, 64, 65, 16160, 16342), 8), ('predict_median', (16343, 1, 58, 59, 60, 61, 16333, 16337, 1, 64, 65, 16154, 16344), 8), ('predict_expectation', (16345, 16346, 1, 58, 59, 60, 61, 16333, 16337, 1, 64, 65, 16164, 16347), 8),), _doc)
+_set_docs(WeibullAFTFitter, (('fit', (16326, 16327, 16328, 16329, 16124, 1, 58, 59, 60, 61, 16007, 16008, 16009, 16020, 16021, 16330, 16331, 16332, 16333, 486, 16334, 477, 16335, 16336, 16337, 1, 64, 65, 66, 67), 8), ('predict_survival_function', (16338, 16339, 1, 58, 59, 60, 61, 16150, 16267, 16340, 16341, 16342, 1, 64, 65, 16028, 16158), 8), ('predict_cumulative_hazard', (16343, 16156, 1, 58, 59, 60, 61, 16150, 16267, 16340, 16344, 1, 64, 65, 16153, 16345), 8), ('predict_percentile', (16346, 16347, 1, 58, 59, 60, 61, 16165, 16348, 16340, 16344, 1, 64, 65, 16167, 16349), 8), ('predict_median', (16350, 1, 58, 59, 60, 61, 16340, 16344, 1, 64, 65, 16161, 16351), 8), ('predict_expectation', (16352, 16353, 1, 58, 59, 60, 61, 16340, 16344, 1, 64, 65, 16171, 16354), 8),), _doc)
 
 
 # ---- ExponentialAFTFitter
@@ -46345,7 +46352,7 @@ _K_M_ExponentialAFTFitter_predict_expectation = ((b'ancillary', 'array|None'),)
 
 
 class ExponentialAFTFitter(_Estimator):
-    __doc__ = _doc((16348, 1, 2, 3, 360, 16285, 362, 16286, 16287, 366, 16349, 307, 16350, 16292, 16351, 28, 16185, 2779, 1, 31, 3, 16294, 16352, 16297, 16298, 16299, 16300, 16301, 16302, 16303, 16353, 16305, 16306, 432, 16307, 434, 16308, 16091, 16354, 383, 16310, 16311, 16312, 16313, 16314, 389, 16315, 391, 16316, 8244, 16109, 379, 16195, 32, 16240, 16317, 16318), 4)
+    __doc__ = _doc((16355, 1, 2, 3, 360, 16292, 362, 16293, 16294, 366, 16356, 307, 16357, 16299, 16358, 28, 16192, 2779, 1, 31, 3, 16301, 16359, 16304, 16305, 16306, 16307, 16308, 16309, 16310, 16360, 16312, 16313, 432, 16314, 434, 16315, 16098, 16361, 383, 16317, 16318, 16319, 16320, 16321, 389, 16322, 391, 16323, 8251, 16116, 379, 16202, 32, 16247, 16324, 16325), 4)
 
     _NAME = 'ExponentialAFTFitter'
     _PARAMS = ('alpha', 'penalizer', 'l1_ratio', 'fit_intercept', 'model_ancillary', 'device')
@@ -46401,7 +46408,7 @@ class ExponentialAFTFitter(_Estimator):
     n_samples_ = _Attribute('n_samples_', 0, 3, 'Number of subjects.')
     n_features_in_ = _Attribute('n_features_in_', 0, 3, 'Covariates.')
     param_names_ = _Attribute('param_names_', 1, -1, "lifelines' (parameter, covariate) names of params_.")
-_set_docs(ExponentialAFTFitter, (('fit', (16319, 16320, 16321, 16322, 16117, 1, 58, 59, 60, 61, 16000, 16001, 16355, 16013, 16014, 16323, 16356, 486, 16357, 477, 16358, 16359, 16360, 1, 64, 65, 66, 67), 8), ('predict_survival_function', (16331, 16332, 1, 58, 59, 60, 61, 16143, 16361, 16333, 16334, 16335, 1, 64, 65, 16021, 16151), 8), ('predict_cumulative_hazard', (16336, 16149, 1, 58, 59, 60, 61, 16143, 16361, 16333, 16337, 1, 64, 65, 16146, 16338), 8), ('predict_percentile', (16339, 16340, 1, 58, 59, 60, 61, 16158, 16341, 16333, 16337, 1, 64, 65, 16160, 16342), 8), ('predict_median', (16343, 1, 58, 59, 60, 61, 16333, 16337, 1, 64, 65, 16154, 16344), 8), ('predict_expectation', (16345, 16346, 1, 58, 59, 60, 61, 16333, 16337, 1, 64, 65, 16164, 16362), 8),), _doc)
+_set_docs(ExponentialAFTFitter, (('fit', (16326, 16327, 16328, 16329, 16124, 1, 58, 59, 60, 61, 16007, 16008, 16362, 16020, 16021, 16330, 16363, 486, 16364, 477, 16365, 16366, 16367, 1, 64, 65, 66, 67), 8), ('predict_survival_function', (16338, 16339, 1, 58, 59, 60, 61, 16150, 16368, 16340, 16341, 16342, 1, 64, 65, 16028, 16158), 8), ('predict_cumulative_hazard', (16343, 16156, 1, 58, 59, 60, 61, 16150, 16368, 16340, 16344, 1, 64, 65, 16153, 16345), 8), ('predict_percentile', (16346, 16347, 1, 58, 59, 60, 61, 16165, 16348, 16340, 16344, 1, 64, 65, 16167, 16349), 8), ('predict_median', (16350, 1, 58, 59, 60, 61, 16340, 16344, 1, 64, 65, 16161, 16351), 8), ('predict_expectation', (16352, 16353, 1, 58, 59, 60, 61, 16340, 16344, 1, 64, 65, 16171, 16369), 8),), _doc)
 
 
 # ---- LogNormalAFTFitter
@@ -46427,7 +46434,7 @@ _K_M_LogNormalAFTFitter_predict_expectation = ((b'ancillary', 'array|None'),)
 
 
 class LogNormalAFTFitter(_Estimator):
-    __doc__ = _doc((16363, 1, 2, 3, 360, 16285, 362, 16286, 16287, 366, 16349, 307, 16364, 16292, 16293, 28, 16185, 2779, 1, 31, 3, 16294, 16365, 16297, 16298, 16299, 16300, 16301, 16302, 16303, 16353, 16305, 16306, 432, 16307, 434, 16308, 16091, 16354, 383, 16310, 16311, 16312, 16313, 16314, 389, 16315, 391, 16316, 8244, 16109, 379, 16195, 32, 16240, 16317, 16318), 4)
+    __doc__ = _doc((16370, 1, 2, 3, 360, 16292, 362, 16293, 16294, 366, 16356, 307, 16371, 16299, 16300, 28, 16192, 2779, 1, 31, 3, 16301, 16372, 16304, 16305, 16306, 16307, 16308, 16309, 16310, 16360, 16312, 16313, 432, 16314, 434, 16315, 16098, 16361, 383, 16317, 16318, 16319, 16320, 16321, 389, 16322, 391, 16323, 8251, 16116, 379, 16202, 32, 16247, 16324, 16325), 4)
 
     _NAME = 'LogNormalAFTFitter'
     _PARAMS = ('alpha', 'penalizer', 'l1_ratio', 'fit_intercept', 'model_ancillary', 'device')
@@ -46483,7 +46490,7 @@ class LogNormalAFTFitter(_Estimator):
     n_samples_ = _Attribute('n_samples_', 0, 3, 'Number of subjects.')
     n_features_in_ = _Attribute('n_features_in_', 0, 3, 'Covariates.')
     param_names_ = _Attribute('param_names_', 1, -1, "lifelines' (parameter, covariate) names of params_.")
-_set_docs(LogNormalAFTFitter, (('fit', (16319, 16320, 16321, 16322, 16117, 1, 58, 59, 60, 61, 16000, 16001, 16355, 16013, 16014, 16323, 16366, 16367, 486, 16357, 477, 16328, 16329, 16330, 1, 64, 65, 66, 67), 8), ('predict_survival_function', (16331, 16332, 1, 58, 59, 60, 61, 16143, 16361, 16333, 16334, 16335, 1, 64, 65, 16021, 16151), 8), ('predict_cumulative_hazard', (16336, 16149, 1, 58, 59, 60, 61, 16143, 16361, 16333, 16337, 1, 64, 65, 16146, 16338), 8), ('predict_percentile', (16339, 16340, 1, 58, 59, 60, 61, 16158, 16341, 16333, 16337, 1, 64, 65, 16160, 16342), 8), ('predict_median', (16343, 1, 58, 59, 60, 61, 16333, 16337, 1, 64, 65, 16154, 16344), 8), ('predict_expectation', (16345, 16346, 1, 58, 59, 60, 61, 16333, 16337, 1, 64, 65, 16164, 16362), 8),), _doc)
+_set_docs(LogNormalAFTFitter, (('fit', (16326, 16327, 16328, 16329, 16124, 1, 58, 59, 60, 61, 16007, 16008, 16362, 16020, 16021, 16330, 16373, 16374, 486, 16364, 477, 16335, 16336, 16337, 1, 64, 65, 66, 67), 8), ('predict_survival_function', (16338, 16339, 1, 58, 59, 60, 61, 16150, 16368, 16340, 16341, 16342, 1, 64, 65, 16028, 16158), 8), ('predict_cumulative_hazard', (16343, 16156, 1, 58, 59, 60, 61, 16150, 16368, 16340, 16344, 1, 64, 65, 16153, 16345), 8), ('predict_percentile', (16346, 16347, 1, 58, 59, 60, 61, 16165, 16348, 16340, 16344, 1, 64, 65, 16167, 16349), 8), ('predict_median', (16350, 1, 58, 59, 60, 61, 16340, 16344, 1, 64, 65, 16161, 16351), 8), ('predict_expectation', (16352, 16353, 1, 58, 59, 60, 61, 16340, 16344, 1, 64, 65, 16171, 16369), 8),), _doc)
 
 
 # ---- LogLogisticAFTFitter
@@ -46509,7 +46516,7 @@ _K_M_LogLogisticAFTFitter_predict_expectation = ((b'ancillary', 'array|None'),)
 
 
 class LogLogisticAFTFitter(_Estimator):
-    __doc__ = _doc((16368, 1, 2, 3, 360, 16285, 362, 16286, 16287, 366, 16349, 307, 16364, 16292, 16293, 28, 16185, 2779, 1, 31, 3, 16294, 16369, 16297, 16298, 16299, 16300, 16301, 16302, 16303, 16353, 16305, 16306, 432, 16307, 434, 16308, 16091, 16354, 383, 16310, 16311, 16312, 16313, 16314, 389, 16315, 391, 16316, 8244, 16109, 379, 16195, 32, 16240, 16317, 16318), 4)
+    __doc__ = _doc((16375, 1, 2, 3, 360, 16292, 362, 16293, 16294, 366, 16356, 307, 16371, 16299, 16300, 28, 16192, 2779, 1, 31, 3, 16301, 16376, 16304, 16305, 16306, 16307, 16308, 16309, 16310, 16360, 16312, 16313, 432, 16314, 434, 16315, 16098, 16361, 383, 16317, 16318, 16319, 16320, 16321, 389, 16322, 391, 16323, 8251, 16116, 379, 16202, 32, 16247, 16324, 16325), 4)
 
     _NAME = 'LogLogisticAFTFitter'
     _PARAMS = ('alpha', 'penalizer', 'l1_ratio', 'fit_intercept', 'model_ancillary', 'device')
@@ -46565,7 +46572,7 @@ class LogLogisticAFTFitter(_Estimator):
     n_samples_ = _Attribute('n_samples_', 0, 3, 'Number of subjects.')
     n_features_in_ = _Attribute('n_features_in_', 0, 3, 'Covariates.')
     param_names_ = _Attribute('param_names_', 1, -1, "lifelines' (parameter, covariate) names of params_.")
-_set_docs(LogLogisticAFTFitter, (('fit', (16319, 16320, 16321, 16322, 16117, 1, 58, 59, 60, 61, 16000, 16001, 16355, 16013, 16014, 16323, 16370, 16367, 486, 16357, 477, 16328, 16329, 16330, 1, 64, 65, 66, 67), 8), ('predict_survival_function', (16331, 16332, 1, 58, 59, 60, 61, 16143, 16361, 16333, 16334, 16335, 1, 64, 65, 16021, 16151), 8), ('predict_cumulative_hazard', (16336, 16149, 1, 58, 59, 60, 61, 16143, 16361, 16333, 16337, 1, 64, 65, 16146, 16338), 8), ('predict_percentile', (16339, 16340, 1, 58, 59, 60, 61, 16158, 16341, 16333, 16337, 1, 64, 65, 16160, 16342), 8), ('predict_median', (16343, 1, 58, 59, 60, 61, 16333, 16337, 1, 64, 65, 16154, 16344), 8), ('predict_expectation', (16345, 16346, 1, 58, 59, 60, 61, 16333, 16337, 1, 64, 65, 16164, 16362), 8),), _doc)
+_set_docs(LogLogisticAFTFitter, (('fit', (16326, 16327, 16328, 16329, 16124, 1, 58, 59, 60, 61, 16007, 16008, 16362, 16020, 16021, 16330, 16377, 16374, 486, 16364, 477, 16335, 16336, 16337, 1, 64, 65, 66, 67), 8), ('predict_survival_function', (16338, 16339, 1, 58, 59, 60, 61, 16150, 16368, 16340, 16341, 16342, 1, 64, 65, 16028, 16158), 8), ('predict_cumulative_hazard', (16343, 16156, 1, 58, 59, 60, 61, 16150, 16368, 16340, 16344, 1, 64, 65, 16153, 16345), 8), ('predict_percentile', (16346, 16347, 1, 58, 59, 60, 61, 16165, 16348, 16340, 16344, 1, 64, 65, 16167, 16349), 8), ('predict_median', (16350, 1, 58, 59, 60, 61, 16340, 16344, 1, 64, 65, 16161, 16351), 8), ('predict_expectation', (16352, 16353, 1, 58, 59, 60, 61, 16340, 16344, 1, 64, 65, 16171, 16369), 8),), _doc)
 
 
 # ---- RandomSurvivalForest
@@ -46585,7 +46592,7 @@ _K_M_RandomSurvivalForest_predict_survival_function = ((b'return_array', ''), (b
 
 
 class RandomSurvivalForest(_Estimator):
-    __doc__ = _doc((16371, 16372, 1, 2, 3, 1835, 16373, 3076, 16374, 16375, 16376, 16377, 16378, 3085, 16379, 4327, 2226, 16380, 2230, 16381, 16382, 16383, 2221, 16384, 135, 16385, 137, 138, 139, 140, 141, 142, 4310, 16386, 3087, 16387, 3090, 16388, 28, 16389, 5607, 1, 31, 3, 16390, 16391, 16392, 16393, 1880, 1881, 1882, 1883, 5773, 1885, 16394, 16395, 32, 16396, 2274, 16397, 16398, 16399, 2247, 16400, 16401), 4)
+    __doc__ = _doc((16378, 16379, 1, 2, 3, 1835, 16380, 3076, 16381, 16382, 16383, 16384, 16385, 3085, 16386, 4327, 2226, 16387, 2230, 16388, 16389, 16390, 2221, 16391, 135, 16392, 137, 138, 139, 140, 141, 142, 4310, 16393, 3087, 16394, 3090, 16395, 28, 16396, 5614, 1, 31, 3, 16397, 16398, 16399, 16400, 1880, 1881, 1882, 1883, 5780, 1885, 16401, 16402, 32, 16403, 2274, 16404, 16405, 16406, 2247, 16407, 16408), 4)
 
     _NAME = 'RandomSurvivalForest'
     _PARAMS = ('n_estimators', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'max_features', 'bootstrap', 'oob_score', 'max_samples', 'random_state', 'n_bins', 'max_leaf_nodes', 'min_impurity_decrease', 'device')
@@ -46626,7 +46633,7 @@ class RandomSurvivalForest(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, 3, 'The number of features seen during fit.')
     oob_prediction_ = _Attribute('oob_prediction_', 1, -1, "Each training sample's out-of-bag risk score: the mean, over the trees whose bootstrap sample left it out, of the tree's risk score (the sum of its cumulative hazard over unique_times_); 0 for a sample every tree drew. Present when fitted with `oob_score=True`.")
     oob_score_ = _Attribute('oob_score_', 0, -1, "Harrell's concordance index of oob_prediction_ with the training events and times (scikit-survival's concordance_index_censored, tied_tol 1e-8). Present when fitted with `oob_score=True`.")
-_set_docs(RandomSurvivalForest, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 16402, 16403, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 16402, 16403, 1, 64, 65, 16404, 16405), 8), ('predict_cumulative_hazard_function', (16406, 16407, 16408, 1, 58, 59, 60, 61, 16409, 16410, 16402, 16403, 1, 64, 65, 16411, 16412), 8), ('predict_survival_function', (16413, 16407, 16408, 1, 58, 59, 60, 61, 16409, 8915, 16402, 16403, 1, 64, 65, 16414, 16415), 8),), _doc)
+_set_docs(RandomSurvivalForest, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 16409, 16410, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 16409, 16410, 1, 64, 65, 16411, 16412), 8), ('predict_cumulative_hazard_function', (16413, 16414, 16415, 1, 58, 59, 60, 61, 16416, 16417, 16409, 16410, 1, 64, 65, 16418, 16419), 8), ('predict_survival_function', (16420, 16414, 16415, 1, 58, 59, 60, 61, 16416, 8922, 16409, 16410, 1, 64, 65, 16421, 16422), 8),), _doc)
 
 
 # ---- DecisionTreeClassifier
@@ -46648,7 +46655,7 @@ _M_DecisionTreeClassifier_get_n_leaves = _Method('DecisionTreeClassifier', 'get_
 
 
 class DecisionTreeClassifier(_Estimator):
-    __doc__ = _doc((16416, 1, 2, 3, 3074, 16417, 16418, 16419, 16420, 3076, 16421, 3078, 16422, 3080, 1844, 3082, 3083, 3084, 16423, 16424, 16425, 135, 16426, 8624, 1312, 22, 23, 24, 3087, 16427, 16428, 16429, 3090, 16430, 3106, 3107, 3108, 3109, 16431, 16432, 16433, 16434, 3116, 16435, 16436, 16437, 16438, 16439, 16440, 4310, 16441, 16442, 28, 16443, 1108, 3121, 16444, 25, 1876, 1005, 1, 31, 3, 16445, 16446, 16447, 16448, 16449, 16450, 16451, 16452, 3139, 16453, 1880, 1881, 1882, 1883, 1884, 3141, 3142, 3143, 3144, 1888, 16454, 16455, 16456, 2925, 3148, 4651, 16457, 32, 1896, 3157, 3158, 1109, 1904, 3160, 3161, 1115, 3154, 3155, 3156, 2289, 16458, 16459), 4)
+    __doc__ = _doc((16423, 1, 2, 3, 3074, 16424, 16425, 16426, 16427, 3076, 16428, 3078, 16429, 3080, 1844, 3082, 3083, 3084, 16430, 16431, 16432, 135, 16433, 8631, 1312, 22, 23, 24, 3087, 16434, 16435, 16436, 3090, 16437, 3106, 3107, 3108, 3109, 16438, 16439, 16440, 16441, 3116, 16442, 16443, 16444, 16445, 16446, 16447, 4310, 16448, 16449, 28, 16450, 1108, 3121, 16451, 25, 1876, 1005, 1, 31, 3, 16452, 16453, 16454, 16455, 16456, 16457, 16458, 16459, 3139, 16460, 1880, 1881, 1882, 1883, 1884, 3141, 3142, 3143, 3144, 1888, 16461, 16462, 16463, 2925, 3148, 4651, 16464, 32, 1896, 3157, 3158, 1109, 1904, 3160, 3161, 1115, 3154, 3155, 3156, 2289, 16465, 16466), 4)
 
     _NAME = 'DecisionTreeClassifier'
     _PARAMS = ('criterion', 'splitter', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'random_state', 'max_leaf_nodes', 'min_impurity_decrease', 'class_weight', 'ccp_alpha', 'monotonic_cst', 'n_bins', 'device', 'inference_engine', 'numeric_mode')
@@ -46721,7 +46728,7 @@ class DecisionTreeClassifier(_Estimator):
     fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
     inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
     feature_importances_ = _Attribute('feature_importances_', 1, -1, "The impurity-based feature importances of the fitted tree: each split's gain times the rows it saw, summed per feature and normalized.")
-_set_docs(DecisionTreeClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1019, 16460, 1, 64, 65, 66, 67), 8), ('cost_complexity_pruning_path', (16461, 16462, 16463, 16464, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 16465, 16466, 16467, 16468, 16469, 16470, 16471), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (16472, 16473, 16474, 16475, 2880, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('apply', (16476, 16477, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('decision_path', (16478, 16479, 16480, 2061, 1, 58, 59, 60, 61, 1, 64, 65, 16481, 16482, 2552, 16483, 3176, 3177), 8), ('predict_log_proba', (3181, 3182, 3183, 3184, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('staged_predict', (16484, 16485, 16486, 1, 58, 59, 60, 61, 1, 64, 65, 3189, 3190, 3191), 8), ('predict_with_leaves', (16487, 16488, 16489, 1969, 1, 58, 59, 60, 61, 1, 64, 65, 3195, 3196, 3197, 3198, 3199, 3200), 8), ('get_depth', (16490, 16491, 1, 58, 59, 1, 64, 65, 1027), 8), ('get_n_leaves', (16492, 1, 58, 59, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(DecisionTreeClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1019, 16467, 1, 64, 65, 66, 67), 8), ('cost_complexity_pruning_path', (16468, 16469, 16470, 16471, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 16472, 16473, 16474, 16475, 16476, 16477, 16478), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (16479, 16480, 16481, 16482, 2880, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('apply', (16483, 16484, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('decision_path', (16485, 16486, 16487, 2061, 1, 58, 59, 60, 61, 1, 64, 65, 16488, 16489, 2552, 16490, 3176, 3177), 8), ('predict_log_proba', (3181, 3182, 3183, 3184, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('staged_predict', (16491, 16492, 16493, 1, 58, 59, 60, 61, 1, 64, 65, 3189, 3190, 3191), 8), ('predict_with_leaves', (16494, 16495, 16496, 1969, 1, 58, 59, 60, 61, 1, 64, 65, 3195, 3196, 3197, 3198, 3199, 3200), 8), ('get_depth', (16497, 16498, 1, 58, 59, 1, 64, 65, 1027), 8), ('get_n_leaves', (16499, 1, 58, 59, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- DecisionTreeRegressor
@@ -46741,7 +46748,7 @@ _M_DecisionTreeRegressor_get_n_leaves = _Method('DecisionTreeRegressor', 'get_n_
 
 
 class DecisionTreeRegressor(_Estimator):
-    __doc__ = _doc((16493, 1, 2, 3, 3202, 3203, 3204, 3205, 3206, 3207, 16418, 16419, 16420, 3076, 16421, 3078, 16422, 3080, 1844, 3082, 3083, 3084, 16423, 16424, 16425, 135, 16426, 8624, 1312, 22, 23, 24, 3087, 16427, 16428, 16429, 3090, 16430, 3109, 16431, 16432, 16433, 16434, 3116, 16494, 16495, 16496, 16497, 16498, 16499, 16500, 16501, 28, 16443, 1108, 3121, 16444, 25, 1876, 1005, 1, 31, 3, 16445, 16446, 16447, 16448, 16502, 16503, 16504, 16505, 3139, 16453, 1880, 1881, 1882, 1883, 1884, 3141, 3142, 3143, 3144, 1888, 16454, 16455, 16456, 2925, 3148, 4651, 16457, 32, 1896, 1115, 3154, 3155, 3156, 2289, 16458, 16459), 4)
+    __doc__ = _doc((16500, 1, 2, 3, 3202, 3203, 3204, 3205, 3206, 3207, 16425, 16426, 16427, 3076, 16428, 3078, 16429, 3080, 1844, 3082, 3083, 3084, 16430, 16431, 16432, 135, 16433, 8631, 1312, 22, 23, 24, 3087, 16434, 16435, 16436, 3090, 16437, 3109, 16438, 16439, 16440, 16441, 3116, 16501, 16502, 16503, 16504, 16505, 16506, 16507, 16508, 28, 16450, 1108, 3121, 16451, 25, 1876, 1005, 1, 31, 3, 16452, 16453, 16454, 16455, 16509, 16510, 16511, 16512, 3139, 16460, 1880, 1881, 1882, 1883, 1884, 3141, 3142, 3143, 3144, 1888, 16461, 16462, 16463, 2925, 3148, 4651, 16464, 32, 1896, 1115, 3154, 3155, 3156, 2289, 16465, 16466), 4)
 
     _NAME = 'DecisionTreeRegressor'
     _PARAMS = ('criterion', 'splitter', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'random_state', 'max_leaf_nodes', 'min_impurity_decrease', 'ccp_alpha', 'monotonic_cst', 'n_bins', 'device', 'inference_engine', 'numeric_mode')
@@ -46805,7 +46812,7 @@ class DecisionTreeRegressor(_Estimator):
     fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
     inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
     feature_importances_ = _Attribute('feature_importances_', 1, -1, "The impurity-based feature importances of the fitted tree: each split's gain times the rows it saw, summed per feature and normalized.")
-_set_docs(DecisionTreeRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1019, 16460, 1, 64, 65, 66, 67), 8), ('cost_complexity_pruning_path', (16461, 16462, 16463, 16506, 3113, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 16465, 16466, 16467, 16468, 16469, 16470, 16471), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('apply', (16476, 16477, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('decision_path', (16478, 16479, 16480, 2061, 1, 58, 59, 60, 61, 1, 64, 65, 16481, 16482, 2552, 16483, 3176, 3177), 8), ('staged_predict', (16484, 16485, 16486, 1, 58, 59, 60, 61, 1, 64, 65, 3189, 3190, 3191), 8), ('predict_with_leaves', (16487, 16507, 16508, 1, 58, 59, 60, 61, 1, 64, 65, 3195, 3196, 3197, 16509, 3199, 3200), 8), ('get_depth', (16490, 16491, 1, 58, 59, 1, 64, 65, 1027), 8), ('get_n_leaves', (16492, 1, 58, 59, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(DecisionTreeRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1019, 16467, 1, 64, 65, 66, 67), 8), ('cost_complexity_pruning_path', (16468, 16469, 16470, 16513, 3113, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 16472, 16473, 16474, 16475, 16476, 16477, 16478), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('apply', (16483, 16484, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('decision_path', (16485, 16486, 16487, 2061, 1, 58, 59, 60, 61, 1, 64, 65, 16488, 16489, 2552, 16490, 3176, 3177), 8), ('staged_predict', (16491, 16492, 16493, 1, 58, 59, 60, 61, 1, 64, 65, 3189, 3190, 3191), 8), ('predict_with_leaves', (16494, 16514, 16515, 1, 58, 59, 60, 61, 1, 64, 65, 3195, 3196, 3197, 16516, 3199, 3200), 8), ('get_depth', (16497, 16498, 1, 58, 59, 1, 64, 65, 1027), 8), ('get_n_leaves', (16499, 1, 58, 59, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- RandomTreesEmbedding
@@ -46821,7 +46828,7 @@ _K_M_RandomTreesEmbedding_get_feature_names_out = ((b'input_features', ''),)
 
 
 class RandomTreesEmbedding(_Estimator):
-    __doc__ = _doc((16510, 1, 2, 3, 1835, 3016, 16511, 16512, 3078, 16422, 3080, 1844, 3082, 16513, 3087, 16514, 3090, 16430, 14100, 16515, 16516, 1144, 3096, 3097, 135, 16517, 2994, 103, 104, 105, 106, 1244, 1149, 985, 3099, 16518, 16519, 16520, 4295, 16521, 25, 1876, 1005, 28, 16522, 377, 1, 31, 3, 32, 1896, 3015, 3016, 13984, 16523, 3139, 3140, 1880, 1881, 1882, 1883, 1884, 3141, 3142, 3143, 3144, 1888, 16524, 2925, 3148, 3149, 16525, 16526, 16527, 16528, 16529, 16530, 16531, 16532), 4)
+    __doc__ = _doc((16517, 1, 2, 3, 1835, 3016, 16518, 16519, 3078, 16429, 3080, 1844, 3082, 16520, 3087, 16521, 3090, 16437, 14107, 16522, 16523, 1144, 3096, 3097, 135, 16524, 2994, 103, 104, 105, 106, 1244, 1149, 985, 3099, 16525, 16526, 16527, 4295, 16528, 25, 1876, 1005, 28, 16529, 377, 1, 31, 3, 32, 1896, 3015, 3016, 13991, 16530, 3139, 3140, 1880, 1881, 1882, 1883, 1884, 3141, 3142, 3143, 3144, 1888, 16531, 2925, 3148, 3149, 16532, 16533, 16534, 16535, 16536, 16537, 16538, 16539), 4)
 
     _NAME = 'RandomTreesEmbedding'
     _PARAMS = ('n_estimators', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_leaf_nodes', 'min_impurity_decrease', 'sparse_output', 'n_jobs', 'random_state', 'verbose', 'warm_start', 'numeric_mode', 'device')
@@ -46872,7 +46879,7 @@ class RandomTreesEmbedding(_Estimator):
     _node_col = _Attribute('_node_col', 1, -1, "Each node's output column in the embedding (int32).")
     _tree_base = _Attribute('_tree_base', 1, -1, "Each tree's first node (int32: the first trees offsets).")
     forest_ = _ResultAttribute('forest_', 'The fitted forest.')
-_set_docs(RandomTreesEmbedding, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (16533, 16534, 16535, 1, 58, 59, 60, 61, 1, 64, 65, 16536), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 16537, 16538), 8), ('apply', (16539, 16540, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('decision_path', (3170, 3171, 3172, 3173, 1, 58, 59, 60, 61, 1, 64, 65, 3174, 3175, 3176, 3177, 2552, 3178, 3179, 3180), 8), ('get_feature_names_out', (16541, 16542, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(RandomTreesEmbedding, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (16540, 16541, 16542, 1, 58, 59, 60, 61, 1, 64, 65, 16543), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 16544, 16545), 8), ('apply', (16546, 16547, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('decision_path', (3170, 3171, 3172, 3173, 1, 58, 59, 60, 61, 1, 64, 65, 3174, 3175, 3176, 3177, 2552, 3178, 3179, 3180), 8), ('get_feature_names_out', (16548, 16549, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- TSNE
@@ -46885,7 +46892,7 @@ _K_M_TSNE_get_feature_names_out = ((b'input_features', ''),)
 
 
 class TSNE(_Estimator):
-    __doc__ = _doc((16543, 1, 2, 3, 7295, 16544, 16545, 16546, 16547, 16548, 16549, 16550, 599, 16551, 16552, 16553, 16554, 16555, 16556, 16557, 2021, 16558, 16559, 16560, 16561, 16562, 16563, 2037, 16564, 16565, 16566, 16567, 16568, 16569, 16570, 16571, 1244, 5814, 135, 16572, 16573, 16574, 4290, 4291, 4292, 4293, 4294, 16575, 16576, 16577, 16578, 16579, 16580, 16581, 16582, 16583, 1144, 16584, 16585, 16586, 5380, 16587, 16588, 16589, 28, 16590, 528, 529, 25, 16591, 6051, 3373, 1, 31, 3, 7392, 7393, 16592, 16593, 5387, 16594, 16595, 16596, 4504, 16597, 534, 16598, 16599, 1115, 16600, 16601, 32, 1494), 4)
+    __doc__ = _doc((16550, 1, 2, 3, 7302, 16551, 16552, 16553, 16554, 16555, 16556, 16557, 599, 16558, 16559, 16560, 16561, 16562, 16563, 16564, 2021, 16565, 16566, 16567, 16568, 16569, 16570, 2037, 16571, 16572, 16573, 16574, 16575, 16576, 16577, 16578, 1244, 5821, 135, 16579, 16580, 16581, 4290, 4291, 4292, 4293, 4294, 16582, 16583, 16584, 16585, 16586, 16587, 16588, 16589, 16590, 1144, 16591, 16592, 16593, 5387, 16594, 16595, 16596, 28, 16597, 528, 529, 25, 16598, 6058, 3373, 1, 31, 3, 7399, 7400, 16599, 16600, 5394, 16601, 16602, 16603, 4504, 16604, 534, 16605, 16606, 1115, 16607, 16608, 32, 1494), 4)
 
     _NAME = 'TSNE'
     _PARAMS = ('n_components', 'perplexity', 'early_exaggeration', 'learning_rate', 'max_iter', 'n_iter_without_progress', 'min_grad_norm', 'metric', 'metric_params', 'init', 'verbose', 'random_state', 'method', 'angle', 'n_jobs', 'post_exaggeration_learning_rate_factor', 'store_history', 'device', 'numeric_mode')
@@ -46921,7 +46928,7 @@ class TSNE(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of iterations run: `max_iter`, or fewer when n_iter_without_progress or min_grad_norm stopped the optimization.')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(TSNE, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1139), 8), ('get_feature_names_out', (16602, 16603, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(TSNE, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1139), 8), ('get_feature_names_out', (16609, 16610, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- MiniBatchKMeans
@@ -46939,7 +46946,7 @@ _M_MiniBatchKMeans_score = _Method('MiniBatchKMeans', 'score', 0)
 
 
 class MiniBatchKMeans(_Estimator):
-    __doc__ = _doc((16604, 1, 2, 3, 5977, 16605, 5979, 16606, 4725, 16607, 16608, 16609, 1244, 7253, 16610, 16611, 16612, 16613, 135, 16614, 16615, 137, 138, 139, 140, 141, 142, 1926, 16616, 16617, 16618, 16619, 16620, 16621, 5984, 16622, 16623, 16624, 5380, 16625, 16626, 16627, 25, 1876, 1005, 28, 2112, 30, 1, 31, 3, 6011, 16628, 16629, 16630, 2113, 5712, 6014, 16631, 16632, 16633, 5387, 16634, 16635, 16636, 16637, 16638, 534, 16639, 1115, 16640, 16641, 32, 1896), 4)
+    __doc__ = _doc((16611, 1, 2, 3, 5984, 16612, 5986, 16613, 4725, 16614, 16615, 16616, 1244, 7260, 16617, 16618, 16619, 16620, 135, 16621, 16622, 137, 138, 139, 140, 141, 142, 1926, 16623, 16624, 16625, 16626, 16627, 16628, 5991, 16629, 16630, 16631, 5387, 16632, 16633, 16634, 25, 1876, 1005, 28, 2112, 30, 1, 31, 3, 6018, 16635, 16636, 16637, 2113, 5719, 6021, 16638, 16639, 16640, 5394, 16641, 16642, 16643, 16644, 16645, 534, 16646, 1115, 16647, 16648, 32, 1896), 4)
 
     _NAME = 'MiniBatchKMeans'
     _PARAMS = ('n_clusters', 'init', 'max_iter', 'batch_size', 'verbose', 'compute_labels', 'random_state', 'tol', 'max_no_improvement', 'init_size', 'n_init', 'reassignment_ratio', 'store_history', 'numeric_mode', 'device')
@@ -46993,7 +47000,7 @@ class MiniBatchKMeans(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of passes over the data (set by fit).')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
-_set_docs(MiniBatchKMeans, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (8135, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('get_feature_names_out', (16642, 16643, 16644, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8), ('fit_predict', (5738, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1024), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1159), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(MiniBatchKMeans, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('partial_fit', (8142, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('get_feature_names_out', (16649, 16650, 16651, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8), ('fit_predict', (5745, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1024), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1159), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- BisectingKMeans
@@ -47010,7 +47017,7 @@ _K_M_BisectingKMeans_get_feature_names_out = ((b'input_features', ''),)
 
 
 class BisectingKMeans(_Estimator):
-    __doc__ = _doc((16645, 1, 2, 3, 5977, 16605, 16646, 16647, 16648, 7949, 16649, 135, 16650, 16651, 1311, 1312, 22, 23, 24, 5988, 16652, 1244, 7253, 597, 16653, 16654, 16655, 5996, 16656, 5997, 16657, 16658, 16659, 16660, 16661, 16662, 5380, 16663, 16664, 25, 1876, 1005, 28, 2112, 30, 1, 31, 3, 6011, 16665, 2113, 5712, 6014, 16666, 5387, 16667, 16668, 16669, 16670, 16671, 16672, 16673, 16674, 16675, 16676, 32, 1896), 4)
+    __doc__ = _doc((16652, 1, 2, 3, 5984, 16612, 16653, 16654, 16655, 7956, 16656, 135, 16657, 16658, 1311, 1312, 22, 23, 24, 5995, 16659, 1244, 7260, 597, 16660, 16661, 16662, 6003, 16663, 6004, 16664, 16665, 16666, 16667, 16668, 16669, 5387, 16670, 16671, 25, 1876, 1005, 28, 2112, 30, 1, 31, 3, 6018, 16672, 2113, 5719, 6021, 16673, 5394, 16674, 16675, 16676, 16677, 16678, 16679, 16680, 16681, 16682, 16683, 32, 1896), 4)
 
     _NAME = 'BisectingKMeans'
     _PARAMS = ('n_clusters', 'init', 'n_init', 'random_state', 'max_iter', 'verbose', 'tol', 'copy_x', 'algorithm', 'bisecting_strategy', 'store_history', 'numeric_mode', 'device')
@@ -47058,7 +47065,7 @@ class BisectingKMeans(_Estimator):
     tree_nodes_ = _Attribute('tree_nodes_', 2, -1, "The bisecting tree, root first, one (left, right, label) row per node: an inner node holds its two children's row indices; a leaf has left == -1 and holds its cluster label.")
     tree_centers_ = _Attribute('tree_centers_', 2, -1, 'The center of every node of the bisecting tree, in tree_nodes_ order.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
-_set_docs(BisectingKMeans, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('fit_predict', (5738, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1024), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1159), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1027), 8), ('get_feature_names_out', (16642, 16643, 16644, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(BisectingKMeans, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('fit_predict', (5745, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1024), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1159), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1027), 8), ('get_feature_names_out', (16649, 16650, 16651, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- MeanShift
@@ -47069,7 +47076,7 @@ _M_MeanShift_predict = _Method('MeanShift', 'predict', 1)
 
 
 class MeanShift(_Estimator):
-    __doc__ = _doc((16677, 1, 2, 3, 16678, 16679, 16680, 16681, 16682, 16683, 16684, 16685, 16686, 16687, 1144, 5814, 5988, 16688, 25, 1876, 1005, 28, 2112, 30, 1, 31, 3, 6011, 16689, 2113, 5712, 2054, 16690, 534, 16691, 32, 1896), 4)
+    __doc__ = _doc((16684, 1, 2, 3, 16685, 16686, 16687, 16688, 16689, 16690, 16691, 16692, 16693, 16694, 1144, 5821, 5995, 16695, 25, 1876, 1005, 28, 2112, 30, 1, 31, 3, 6018, 16696, 2113, 5719, 2054, 16697, 534, 16698, 32, 1896), 4)
 
     _NAME = 'MeanShift'
     _PARAMS = ('bandwidth', 'seeds', 'bin_seeding', 'min_bin_freq', 'cluster_all', 'n_jobs', 'max_iter', 'numeric_mode', 'device')
@@ -47104,7 +47111,7 @@ class MeanShift(_Estimator):
     bandwidth_ = _Attribute('bandwidth_', 0, -1, 'Bandwidth used, given or estimated.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Largest number of iterations over the seeds.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
-_set_docs(MeanShift, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5738, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8),), _doc)
+_set_docs(MeanShift, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5745, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8),), _doc)
 
 
 # ---- OPTICS
@@ -47114,7 +47121,7 @@ _M_OPTICS_fit_predict = _Method('OPTICS', 'fit_predict', 1)
 
 
 class OPTICS(_Estimator):
-    __doc__ = _doc((16692, 1, 2, 3, 16693, 16694, 16695, 16696, 8351, 16697, 16698, 16699, 16700, 16701, 16702, 16703, 16704, 2037, 2085, 2086, 16705, 16706, 16707, 16708, 14321, 16709, 16710, 10382, 16711, 16712, 16713, 16714, 16715, 16716, 16717, 2091, 16718, 16719, 16720, 16721, 2099, 2100, 16722, 5694, 16723, 1144, 5814, 25, 1876, 1005, 28, 5606, 5607, 1, 31, 3, 2113, 2114, 5609, 16724, 16725, 16726, 16727, 16728, 16729, 16730, 16731, 16732, 32, 1896), 4)
+    __doc__ = _doc((16699, 1, 2, 3, 16700, 16701, 16702, 16703, 8358, 16704, 16705, 16706, 16707, 16708, 16709, 16710, 16711, 2037, 2085, 2086, 16712, 16713, 16714, 16715, 14328, 16716, 16717, 10389, 16718, 16719, 16720, 16721, 16722, 16723, 16724, 2091, 16725, 16726, 16727, 16728, 2099, 2100, 16729, 5701, 16730, 1144, 5821, 25, 1876, 1005, 28, 5613, 5614, 1, 31, 3, 2113, 2114, 5616, 16731, 16732, 16733, 16734, 16735, 16736, 16737, 16738, 16739, 32, 1896), 4)
 
     _NAME = 'OPTICS'
     _PARAMS = ('min_samples', 'max_eps', 'metric', 'p', 'metric_params', 'cluster_method', 'eps', 'xi', 'predecessor_correction', 'min_cluster_size', 'algorithm', 'leaf_size', 'memory', 'n_jobs', 'numeric_mode', 'device')
@@ -47147,7 +47154,7 @@ class OPTICS(_Estimator):
     predecessor_ = _Attribute('predecessor_', 1, -1, 'The row each row was reached from.')
     cluster_hierarchy_ = _Attribute('cluster_hierarchy_', 2, -1, "Start and end of each cluster in the ordering ('xi' extraction).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
-_set_docs(OPTICS, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5738, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8),), _doc)
+_set_docs(OPTICS, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5745, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8),), _doc)
 
 
 # ---- AffinityPropagation
@@ -47158,7 +47165,7 @@ _M_AffinityPropagation_predict = _Method('AffinityPropagation', 'predict', 1)
 
 
 class AffinityPropagation(_Estimator):
-    __doc__ = _doc((16733, 1, 2, 3, 16734, 16735, 8036, 16736, 16737, 16738, 1915, 16656, 16739, 16740, 16741, 16742, 16743, 1148, 7253, 135, 16650, 16651, 1311, 1312, 22, 23, 24, 25, 1876, 1005, 28, 2112, 30, 1, 31, 3, 6011, 16744, 16745, 16746, 2113, 5712, 15421, 16747, 16748, 16749, 534, 5390, 32, 1896), 4)
+    __doc__ = _doc((16740, 1, 2, 3, 16741, 16742, 8043, 16743, 16744, 16745, 1915, 16663, 16746, 16747, 16748, 16749, 16750, 1148, 7260, 135, 16657, 16658, 1311, 1312, 22, 23, 24, 25, 1876, 1005, 28, 2112, 30, 1, 31, 3, 6018, 16751, 16752, 16753, 2113, 5719, 15428, 16754, 16755, 16756, 534, 5397, 32, 1896), 4)
 
     _NAME = 'AffinityPropagation'
     _PARAMS = ('damping', 'max_iter', 'convergence_iter', 'copy', 'preference', 'affinity', 'verbose', 'random_state', 'numeric_mode', 'device')
@@ -47195,7 +47202,7 @@ class AffinityPropagation(_Estimator):
     message_diag_ = _Attribute('message_diag_', 1, -1, 'Diagonals of the final messages: the availabilities A[i, i], then the responsibilities R[i, i].')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of iterations run.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
-_set_docs(AffinityPropagation, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5738, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8),), _doc)
+_set_docs(AffinityPropagation, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5745, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8),), _doc)
 
 
 # ---- BayesianGaussianMixture
@@ -47212,7 +47219,7 @@ _K_M_BayesianGaussianMixture_sample = ((b'n_samples', ''),)
 
 
 class BayesianGaussianMixture(_Estimator):
-    __doc__ = _doc((16750, 1, 2, 3, 7941, 16751, 7943, 7944, 2658, 16752, 7946, 16753, 4725, 16754, 7949, 7950, 7951, 16755, 16756, 16757, 16758, 16759, 16760, 16761, 16762, 16763, 16764, 16765, 16766, 16767, 16768, 135, 7959, 7960, 7961, 2484, 2485, 2486, 2487, 2488, 985, 16769, 1244, 7253, 7963, 7253, 25, 1876, 1005, 28, 2112, 30, 1, 31, 3, 7964, 7965, 2160, 7966, 16770, 16771, 7975, 16772, 16773, 16774, 16775, 16776, 16777, 16778, 16779, 16780, 7967, 16781, 7971, 16782, 7969, 16783, 16784, 16785, 16786, 16787, 16788, 16789, 16790, 7979, 16791, 7981, 16792, 534, 16793, 391, 16794, 2113, 16795, 32, 1896), 4)
+    __doc__ = _doc((16757, 1, 2, 3, 7948, 16758, 7950, 7951, 2658, 16759, 7953, 16760, 4725, 16761, 7956, 7957, 7958, 16762, 16763, 16764, 16765, 16766, 16767, 16768, 16769, 16770, 16771, 16772, 16773, 16774, 16775, 135, 7966, 7967, 7968, 2484, 2485, 2486, 2487, 2488, 985, 16776, 1244, 7260, 7970, 7260, 25, 1876, 1005, 28, 2112, 30, 1, 31, 3, 7971, 7972, 2160, 7973, 16777, 16778, 7982, 16779, 16780, 16781, 16782, 16783, 16784, 16785, 16786, 16787, 7974, 16788, 7978, 16789, 7976, 16790, 16791, 16792, 16793, 16794, 16795, 16796, 16797, 7986, 16798, 7988, 16799, 534, 16800, 391, 16801, 2113, 16802, 32, 1896), 4)
 
     _NAME = 'BayesianGaussianMixture'
     _PARAMS = ('n_components', 'covariance_type', 'tol', 'reg_covar', 'max_iter', 'n_init', 'init_params', 'weight_concentration_prior_type', 'weight_concentration_prior', 'mean_precision_prior', 'mean_prior', 'degrees_of_freedom_prior', 'covariance_prior', 'random_state', 'warm_start', 'verbose', 'verbose_interval', 'numeric_mode', 'device')
@@ -47274,7 +47281,7 @@ class BayesianGaussianMixture(_Estimator):
     converged_ = _Attribute('converged_', 0, -1, 'Whether the best fit converged.')
     labels_ = _Attribute('labels_', 1, -1, 'Component of each training row.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
-_set_docs(BayesianGaussianMixture, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5738, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score_samples', (13863, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1027), 8), ('sample', (7993, 7994, 16796, 16797, 16798, 16799, 1, 58, 59, 2069, 8000, 1, 64, 65, 8001, 246, 247, 8002, 8003, 8004), 8),), _doc)
+_set_docs(BayesianGaussianMixture, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5745, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score_samples', (13870, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1027), 8), ('sample', (8000, 8001, 16803, 16804, 16805, 16806, 1, 58, 59, 2069, 8007, 1, 64, 65, 8008, 246, 247, 8009, 8010, 8011), 8),), _doc)
 
 
 # ---- Harmony
@@ -47284,7 +47291,7 @@ _M_Harmony_fit_transform = _Method('Harmony', 'fit_transform', 2)
 
 
 class Harmony(_Estimator):
-    __doc__ = _doc((16800, 1, 2, 3, 16801, 16802, 16803, 16804, 16805, 16806, 16807, 16808, 16809, 16810, 16811, 16812, 16813, 16814, 16815, 16816, 16817, 16818, 16819, 16820, 16821, 16822, 16823, 16824, 1088, 16825, 727, 728, 729, 730, 731, 732, 25, 1876, 1005, 28, 16826, 5607, 1, 31, 3, 16827, 16828, 16829, 16830, 6011, 16831, 16832, 16833, 534, 2680, 391, 16834, 5626, 16835, 32, 16836), 4)
+    __doc__ = _doc((16807, 1, 2, 3, 16808, 16809, 16810, 16811, 16812, 16813, 16814, 16815, 16816, 16817, 16818, 16819, 16820, 16821, 16822, 16823, 16824, 16825, 16826, 16827, 16828, 16829, 16830, 16831, 1088, 16832, 727, 728, 729, 730, 731, 732, 25, 1876, 1005, 28, 16833, 5614, 1, 31, 3, 16834, 16835, 16836, 16837, 6018, 16838, 16839, 16840, 534, 2680, 391, 16841, 5633, 16842, 32, 16843), 4)
 
     _NAME = 'Harmony'
     _PARAMS = ('n_clusters', 'theta', 'sigma', 'lamb', 'alpha', 'tau', 'block_size', 'max_iter_harmony', 'max_iter_kmeans', 'epsilon_cluster', 'epsilon_harmony', 'reference_values', 'random_state', 'numeric_mode', 'device')
@@ -47318,7 +47325,7 @@ class Harmony(_Estimator):
     converged_ = _Attribute('converged_', 0, -1, 'Whether the objective converged before max_iter_harmony rounds.')
     n_clusters_ = _Attribute('n_clusters_', 0, 3, 'Number of clusters used.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of embedding dimensions seen in `fit`.')
-_set_docs(Harmony, (('fit', (16837, 16838, 16839, 16840, 16841, 1, 58, 59, 60, 61, 7079, 1, 64, 65, 66, 67), 8), ('fit_transform', (16842, 1, 58, 59, 60, 61, 7079, 1, 64, 65, 586), 8),), _doc)
+_set_docs(Harmony, (('fit', (16844, 16845, 16846, 16847, 16848, 1, 58, 59, 60, 61, 7086, 1, 64, 65, 66, 67), 8), ('fit_transform', (16849, 1, 58, 59, 60, 61, 7086, 1, 64, 65, 586), 8),), _doc)
 
 
 # ---- SelfOrganizingMap
@@ -47329,7 +47336,7 @@ _M_SelfOrganizingMap_predict = _Method('SelfOrganizingMap', 'predict', 1)
 
 
 class SelfOrganizingMap(_Estimator):
-    __doc__ = _doc((16843, 1, 2, 3, 16844, 16845, 16846, 16847, 16848, 15082, 16849, 16850, 16851, 16852, 16853, 16854, 16855, 16856, 16857, 16858, 16859, 16860, 16861, 16862, 16863, 16864, 16865, 16866, 16867, 16868, 16869, 16870, 16871, 16872, 16873, 16874, 5525, 16875, 5241, 1092, 1093, 1094, 1095, 135, 16876, 20, 21, 22, 23, 24, 5380, 16877, 16878, 16879, 25, 1876, 1005, 28, 16826, 5607, 1, 31, 3, 16880, 16881, 16882, 16883, 2113, 16884, 16885, 16886, 16887, 16888, 5387, 16889, 16890, 16891, 16892, 16893, 32, 1896), 4)
+    __doc__ = _doc((16850, 1, 2, 3, 16851, 16852, 16853, 16854, 16855, 15089, 16856, 16857, 16858, 16859, 16860, 16861, 16862, 16863, 16864, 16865, 16866, 16867, 16868, 16869, 16870, 16871, 16872, 16873, 16874, 16875, 16876, 16877, 16878, 16879, 16880, 16881, 5532, 16882, 5248, 1092, 1093, 1094, 1095, 135, 16883, 20, 21, 22, 23, 24, 5387, 16884, 16885, 16886, 25, 1876, 1005, 28, 16833, 5614, 1, 31, 3, 16887, 16888, 16889, 16890, 2113, 16891, 16892, 16893, 16894, 16895, 5394, 16896, 16897, 16898, 16899, 16900, 32, 1896), 4)
 
     _NAME = 'SelfOrganizingMap'
     _PARAMS = ('xdim', 'ydim', 'rlen', 'mst', 'alpha', 'radius', 'distf', 'neighborhood', 'training', 'init', 'initf', 'map', 'codes', 'importance', 'seed', 'random_state', 'store_history', 'numeric_mode', 'device')
@@ -47366,7 +47373,7 @@ class SelfOrganizingMap(_Estimator):
     radius_ = _Attribute('radius_', 0, -1, 'Start radius used.')
     history_ = _Attribute('history_', 2, -1, "With `store_history=True` and training='batch', one row per epoch of every run (`rlen` x `mst` rows) and two columns: the mean distance of the rows to their nearest code at the start of the epoch, in the training's distance (`distf`; squared for euclidean), and the run's index. Online training updates the codes one drawn row at a time and has no epoch value, so it keeps one row: the mean distance after training and the last run's index. None when `store_history` is False.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
-_set_docs(SelfOrganizingMap, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5738, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8),), _doc)
+_set_docs(SelfOrganizingMap, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5745, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8),), _doc)
 
 
 # ---- FlowSOM
@@ -47377,7 +47384,7 @@ _M_FlowSOM_predict = _Method('FlowSOM', 'predict', 1)
 
 
 class FlowSOM(_Estimator):
-    __doc__ = _doc((16894, 1, 2, 3, 16895, 16896, 16844, 16845, 16846, 16847, 16848, 15082, 16849, 16850, 16851, 16852, 16853, 16854, 16855, 16856, 16857, 16858, 16859, 16860, 16861, 16862, 16863, 16864, 16865, 16866, 16867, 16868, 16871, 16872, 16873, 16874, 16897, 16898, 16899, 16900, 16901, 16902, 16903, 16904, 16905, 5525, 16906, 102, 103, 104, 105, 106, 135, 16876, 20, 21, 22, 23, 24, 25, 1876, 1005, 28, 16826, 5607, 1, 31, 3, 16880, 16881, 16882, 16907, 16885, 16886, 16908, 16909, 16910, 16911, 2113, 16912, 16913, 16914, 16915, 16916, 16917, 16918, 16887, 16888, 5626, 16896, 32, 1896), 4)
+    __doc__ = _doc((16901, 1, 2, 3, 16902, 16903, 16851, 16852, 16853, 16854, 16855, 15089, 16856, 16857, 16858, 16859, 16860, 16861, 16862, 16863, 16864, 16865, 16866, 16867, 16868, 16869, 16870, 16871, 16872, 16873, 16874, 16875, 16878, 16879, 16880, 16881, 16904, 16905, 16906, 16907, 16908, 16909, 16910, 16911, 16912, 5532, 16913, 102, 103, 104, 105, 106, 135, 16883, 20, 21, 22, 23, 24, 25, 1876, 1005, 28, 16833, 5614, 1, 31, 3, 16887, 16888, 16889, 16914, 16892, 16893, 16915, 16916, 16917, 16918, 2113, 16919, 16920, 16921, 16922, 16923, 16924, 16925, 16894, 16895, 5633, 16903, 32, 1896), 4)
 
     _NAME = 'FlowSOM'
     _PARAMS = ('n_clusters', 'xdim', 'ydim', 'rlen', 'mst', 'alpha', 'radius', 'distf', 'neighborhood', 'training', 'init', 'initf', 'codes', 'importance', 'K', 'H', 'resample_proportion', 'linkage', 'seed', 'random_state', 'numeric_mode', 'device')
@@ -47419,7 +47426,7 @@ class FlowSOM(_Estimator):
     radius_ = _Attribute('radius_', 0, -1, 'Start radius used.')
     n_clusters_ = _Attribute('n_clusters_', 0, 3, 'Number of metaclusters.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
-_set_docs(FlowSOM, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5738, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8),), _doc)
+_set_docs(FlowSOM, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5745, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8),), _doc)
 
 
 # ---- IncrementalPCA
@@ -47437,7 +47444,7 @@ _K_M_IncrementalPCA_get_feature_names_out = ((b'input_features', ''),)
 
 
 class IncrementalPCA(_Estimator):
-    __doc__ = _doc((16919, 1, 2, 3, 2144, 16920, 1917, 16921, 1915, 16922, 16923, 16924, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 1945, 1952, 16925, 1946, 16926, 14275, 16927, 1948, 1949, 1950, 1951, 1956, 1957, 13956, 14775, 1954, 16928, 3551, 16929, 32, 1494), 4)
+    __doc__ = _doc((16926, 1, 2, 3, 2144, 16927, 1917, 16928, 1915, 16929, 16930, 16931, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 1945, 1952, 16932, 1946, 16933, 14282, 16934, 1948, 1949, 1950, 1951, 1956, 1957, 13963, 14782, 1954, 16935, 3551, 16936, 32, 1494), 4)
 
     _NAME = 'IncrementalPCA'
     _PARAMS = ('n_components', 'whiten', 'copy', 'batch_size', 'numeric_mode', 'device')
@@ -47492,7 +47499,7 @@ class IncrementalPCA(_Estimator):
     noise_variance_ = _Attribute('noise_variance_', 0, -1, 'Estimated noise variance.')
     batch_size_ = _Attribute('batch_size_', 0, 3, 'Rows per batch used by `fit`.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(IncrementalPCA, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('partial_fit', (8135, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_covariance', (1971, 16930, 16931, 1974, 1, 58, 59, 1, 64, 65, 1514), 8), ('get_precision', (1975, 1974, 1, 58, 59, 1, 64, 65, 1514), 8), ('get_feature_names_out', (16932, 16933, 16934, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(IncrementalPCA, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('partial_fit', (8142, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_covariance', (1971, 16937, 16938, 1974, 1, 58, 59, 1, 64, 65, 1514), 8), ('get_precision', (1975, 1974, 1, 58, 59, 1, 64, 65, 1514), 8), ('get_feature_names_out', (16939, 16940, 16941, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- NMF
@@ -47511,7 +47518,7 @@ _K_M_NMF_get_feature_names_out = ((b'input_features', ''),)
 
 
 class NMF(_Estimator):
-    __doc__ = _doc((16935, 1, 2, 3, 16936, 16937, 16938, 16939, 16940, 16941, 16942, 16943, 16944, 16945, 16946, 597, 16947, 8036, 16736, 135, 16948, 16615, 137, 138, 139, 140, 141, 142, 16949, 16950, 16951, 16952, 366, 16953, 1244, 5814, 15465, 16954, 5380, 16955, 16956, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 16957, 1956, 2000, 534, 5390, 16958, 16959, 5387, 16960, 16961, 16962, 16963, 16964, 16965, 1115, 16966, 32, 1494), 4)
+    __doc__ = _doc((16942, 1, 2, 3, 16943, 16944, 16945, 16946, 16947, 16948, 16949, 16950, 16951, 16952, 16953, 597, 16954, 8043, 16743, 135, 16955, 16622, 137, 138, 139, 140, 141, 142, 16956, 16957, 16958, 16959, 366, 16960, 1244, 5821, 15472, 16961, 5387, 16962, 16963, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 16964, 1956, 2000, 534, 5397, 16965, 16966, 5394, 16967, 16968, 16969, 16970, 16971, 16972, 1115, 16973, 32, 1494), 4)
 
     _NAME = 'NMF'
     _PARAMS = ('n_components', 'init', 'solver', 'beta_loss', 'tol', 'max_iter', 'random_state', 'alpha_W', 'alpha_H', 'l1_ratio', 'verbose', 'shuffle', 'store_history', 'numeric_mode', 'device')
@@ -47553,7 +47560,7 @@ class NMF(_Estimator):
     history_ = _Attribute('history_', 2, -1, "With `store_history=True`: for solver 'cd', one row per sweep and one column, the sweep's violation (the stopping test divides it by the first sweep's and compares the ratio with `tol`); for solver 'mu', one row per error test (every 10 iterations) and two columns, the error the test compared and the iteration it was taken at. A 'mu' fit that tests no error (`tol` 0, or fewer than 10 iterations) keeps no rows (its final error and iteration count are `reconstruction_err_` and `n_iter_`). None when `store_history` is False or no rows were kept.")
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The iterations the last fit ran and the milliseconds its iteration loop took.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(NMF, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 16967, 16968, 16969, 16970, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 16967, 16968, 16969, 16970, 1, 64, 65, 1139), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (16932, 16933, 16934, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(NMF, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 16974, 16975, 16976, 16977, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 16974, 16975, 16976, 16977, 1, 64, 65, 1139), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (16939, 16940, 16941, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- GaussianRandomProjection
@@ -47568,7 +47575,7 @@ _K_M_GaussianRandomProjection_get_feature_names_out = ((b'input_features', ''),)
 
 
 class GaussianRandomProjection(_Estimator):
-    __doc__ = _doc((16971, 1, 2, 3, 16972, 16973, 16974, 16975, 16976, 16977, 16978, 135, 16979, 16980, 7470, 103, 104, 105, 106, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 16981, 16982, 16983, 1956, 16984, 32, 1494), 4)
+    __doc__ = _doc((16978, 1, 2, 3, 16979, 16980, 16981, 16982, 16983, 16984, 16985, 135, 16986, 16987, 7477, 103, 104, 105, 106, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 16988, 16989, 16990, 1956, 16991, 32, 1494), 4)
 
     _NAME = 'GaussianRandomProjection'
     _PARAMS = ('n_components', 'eps', 'compute_inverse_components', 'random_state', 'numeric_mode', 'device')
@@ -47606,7 +47613,7 @@ class GaussianRandomProjection(_Estimator):
     inverse_components_ = _Attribute('inverse_components_', 2, -1, 'Pseudo-inverse of the components (with `compute_inverse_components`).')
     n_components_ = _Attribute('n_components_', 0, 3, 'Target dimension.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(GaussianRandomProjection, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (16932, 16933, 16934, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(GaussianRandomProjection, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (16939, 16940, 16941, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- SparseRandomProjection
@@ -47621,7 +47628,7 @@ _K_M_SparseRandomProjection_get_feature_names_out = ((b'input_features', ''),)
 
 
 class SparseRandomProjection(_Estimator):
-    __doc__ = _doc((16985, 1, 2, 3, 16972, 16973, 16986, 16987, 16974, 16975, 16988, 16989, 16990, 16976, 16977, 16978, 135, 16979, 16980, 7470, 103, 104, 105, 106, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 16981, 16982, 16983, 1956, 16984, 16991, 16992, 32, 1494), 4)
+    __doc__ = _doc((16992, 1, 2, 3, 16979, 16980, 16993, 16994, 16981, 16982, 16995, 16996, 16997, 16983, 16984, 16985, 135, 16986, 16987, 7477, 103, 104, 105, 106, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 16988, 16989, 16990, 1956, 16991, 16998, 16999, 32, 1494), 4)
 
     _NAME = 'SparseRandomProjection'
     _PARAMS = ('n_components', 'density', 'eps', 'dense_output', 'compute_inverse_components', 'random_state', 'numeric_mode', 'device')
@@ -47660,7 +47667,7 @@ class SparseRandomProjection(_Estimator):
     n_components_ = _Attribute('n_components_', 0, 3, 'Target dimension.')
     density_ = _Attribute('density_', 0, -1, 'The density used.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(SparseRandomProjection, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (16932, 16933, 16934, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(SparseRandomProjection, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (16939, 16940, 16941, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- FastICA
@@ -47679,7 +47686,7 @@ _K_M_FastICA_get_feature_names_out = ((b'input_features', ''),)
 
 
 class FastICA(_Estimator):
-    __doc__ = _doc((16993, 1, 2, 3, 2144, 16994, 16995, 16996, 16997, 16998, 16999, 17000, 17001, 17002, 17003, 8036, 16736, 597, 7236, 17004, 17005, 17006, 17007, 17008, 17009, 17010, 17011, 135, 17012, 15363, 727, 728, 729, 730, 731, 732, 5380, 17013, 6010, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 17014, 17015, 17016, 17017, 17018, 1946, 17019, 17020, 17021, 17022, 5387, 17023, 17024, 17025, 17026, 6133, 534, 5390, 1115, 16966, 32, 1494), 4)
+    __doc__ = _doc((17000, 1, 2, 3, 2144, 17001, 17002, 17003, 17004, 17005, 17006, 17007, 17008, 17009, 17010, 8043, 16743, 597, 7243, 17011, 17012, 17013, 17014, 17015, 17016, 17017, 17018, 135, 17019, 15370, 727, 728, 729, 730, 731, 732, 5387, 17020, 6017, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 17021, 17022, 17023, 17024, 17025, 1946, 17026, 17027, 17028, 17029, 5394, 17030, 17031, 17032, 17033, 6140, 534, 5397, 1115, 16973, 32, 1494), 4)
 
     _NAME = 'FastICA'
     _PARAMS = ('n_components', 'algorithm', 'whiten', 'fun', 'fun_args', 'max_iter', 'tol', 'w_init', 'whiten_solver', 'random_state', 'store_history', 'numeric_mode', 'device')
@@ -47724,7 +47731,7 @@ class FastICA(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of iterations run.')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The iterations the last fit ran and the milliseconds its iteration loop took.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(FastICA, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7433, 1, 58, 59, 60, 61, 3377, 13904, 1, 64, 65, 1139), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 3377, 13904, 1, 64, 65, 586), 8), ('get_feature_names_out', (16932, 16933, 16934, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(FastICA, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7440, 1, 58, 59, 60, 61, 3377, 13911, 1, 64, 65, 1139), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 3377, 13911, 1, 64, 65, 586), 8), ('get_feature_names_out', (16939, 16940, 16941, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- FactorAnalysis
@@ -47742,7 +47749,7 @@ _K_M_FactorAnalysis_get_feature_names_out = ((b'input_features', ''),)
 
 
 class FactorAnalysis(_Estimator):
-    __doc__ = _doc((17027, 1, 2, 3, 2144, 17028, 14903, 17029, 1915, 16922, 599, 7948, 17030, 17031, 17032, 17033, 17034, 17035, 17036, 17037, 17038, 17039, 17040, 1088, 17041, 17042, 137, 138, 139, 140, 141, 142, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 17043, 17044, 17045, 1946, 16926, 534, 7977, 17046, 17047, 1115, 16966, 32, 1494), 4)
+    __doc__ = _doc((17034, 1, 2, 3, 2144, 17035, 14910, 17036, 1915, 16929, 599, 7955, 17037, 17038, 17039, 17040, 17041, 17042, 17043, 17044, 17045, 17046, 17047, 1088, 17048, 17049, 137, 138, 139, 140, 141, 142, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 17050, 17051, 17052, 1946, 16933, 534, 7984, 17053, 17054, 1115, 16973, 32, 1494), 4)
 
     _NAME = 'FactorAnalysis'
     _PARAMS = ('n_components', 'tol', 'copy', 'max_iter', 'noise_variance_init', 'svd_method', 'iterated_power', 'rotation', 'random_state', 'numeric_mode', 'device')
@@ -47794,7 +47801,7 @@ class FactorAnalysis(_Estimator):
     loglike_ = _Attribute('loglike_', 1, -1, 'The log-likelihood at each EM iteration.')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The iterations the last fit ran and the milliseconds its iteration loop took.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(FactorAnalysis, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score_samples', (13863, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1027), 8), ('get_covariance', (17048, 17049, 1, 58, 59, 1, 64, 65, 1514), 8), ('get_precision', (17050, 17051, 1, 58, 59, 1, 64, 65, 1514), 8), ('get_feature_names_out', (16932, 16933, 16934, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(FactorAnalysis, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score_samples', (13870, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1027), 8), ('get_covariance', (17055, 17056, 1, 58, 59, 1, 64, 65, 1514), 8), ('get_precision', (17057, 17058, 1, 58, 59, 1, 64, 65, 1514), 8), ('get_feature_names_out', (16939, 16940, 16941, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- DictionaryLearning
@@ -47809,7 +47816,7 @@ _K_M_DictionaryLearning_get_feature_names_out = ((b'input_features', ''),)
 
 
 class DictionaryLearning(_Estimator):
-    __doc__ = _doc((17052, 1, 2, 3, 2144, 17053, 17054, 17055, 599, 16736, 17056, 16947, 17057, 17058, 17059, 17060, 17061, 17062, 17063, 17064, 17065, 17066, 17067, 17068, 17069, 1144, 16584, 17070, 17071, 17072, 17073, 17074, 17075, 1148, 5814, 17076, 17077, 135, 17078, 17079, 2994, 103, 104, 105, 106, 17080, 17081, 17082, 17083, 17084, 17085, 17086, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 17087, 17088, 17089, 534, 5390, 32, 1494), 4)
+    __doc__ = _doc((17059, 1, 2, 3, 2144, 17060, 17061, 17062, 599, 16743, 17063, 16954, 17064, 17065, 17066, 17067, 17068, 17069, 17070, 17071, 17072, 17073, 17074, 17075, 17076, 1144, 16591, 17077, 17078, 17079, 17080, 17081, 17082, 1148, 5821, 17083, 17084, 135, 17085, 17086, 2994, 103, 104, 105, 106, 17087, 17088, 17089, 17090, 17091, 17092, 17093, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 17094, 17095, 17096, 534, 5397, 32, 1494), 4)
 
     _NAME = 'DictionaryLearning'
     _PARAMS = ('n_components', 'alpha', 'max_iter', 'tol', 'fit_algorithm', 'transform_algorithm', 'transform_n_nonzero_coefs', 'transform_alpha', 'n_jobs', 'code_init', 'dict_init', 'callback', 'verbose', 'split_sign', 'random_state', 'positive_code', 'positive_dict', 'transform_max_iter', 'numeric_mode', 'device')
@@ -47849,7 +47856,7 @@ class DictionaryLearning(_Estimator):
     error_ = _Attribute('error_', 1, -1, 'Objective value at each iteration (a list).')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of iterations run.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(DictionaryLearning, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (16932, 16933, 16934, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(DictionaryLearning, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (16939, 16940, 16941, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- MiniBatchDictionaryLearning
@@ -47865,7 +47872,7 @@ _K_M_MiniBatchDictionaryLearning_get_feature_names_out = ((b'input_features', ''
 
 
 class MiniBatchDictionaryLearning(_Estimator):
-    __doc__ = _doc((17090, 1, 2, 3, 2144, 17053, 17054, 17055, 599, 16607, 17057, 17058, 17059, 17060, 1144, 16584, 17091, 16609, 840, 17092, 17072, 17073, 17061, 17062, 17063, 17064, 17065, 17066, 17067, 17068, 17069, 1148, 5814, 17076, 17077, 135, 17093, 17094, 137, 138, 139, 140, 141, 142, 17080, 17081, 17082, 17083, 17084, 17085, 17086, 17074, 17075, 2658, 16947, 16618, 17095, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 17087, 534, 15082, 16632, 17096, 32, 1494), 4)
+    __doc__ = _doc((17097, 1, 2, 3, 2144, 17060, 17061, 17062, 599, 16614, 17064, 17065, 17066, 17067, 1144, 16591, 17098, 16616, 840, 17099, 17079, 17080, 17068, 17069, 17070, 17071, 17072, 17073, 17074, 17075, 17076, 1148, 5821, 17083, 17084, 135, 17100, 17101, 137, 138, 139, 140, 141, 142, 17087, 17088, 17089, 17090, 17091, 17092, 17093, 17081, 17082, 2658, 16954, 16625, 17102, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 17094, 534, 15089, 16639, 17103, 32, 1494), 4)
 
     _NAME = 'MiniBatchDictionaryLearning'
     _PARAMS = ('n_components', 'alpha', 'max_iter', 'fit_algorithm', 'n_jobs', 'batch_size', 'shuffle', 'dict_init', 'transform_algorithm', 'transform_n_nonzero_coefs', 'transform_alpha', 'verbose', 'split_sign', 'random_state', 'positive_code', 'positive_dict', 'transform_max_iter', 'callback', 'tol', 'max_no_improvement', 'numeric_mode', 'device')
@@ -47908,7 +47915,7 @@ class MiniBatchDictionaryLearning(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of passes over the data.')
     n_steps_ = _Attribute('n_steps_', 0, 3, 'Number of mini-batches processed.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(MiniBatchDictionaryLearning, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('partial_fit', (17097, 17098, 17099, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (16932, 16933, 16934, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(MiniBatchDictionaryLearning, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('partial_fit', (17104, 17105, 17106, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (16939, 16940, 16941, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- SparseCoder
@@ -47923,7 +47930,7 @@ _K_M_SparseCoder_get_feature_names_out = ((b'input_features', ''),)
 
 
 class SparseCoder(_Estimator):
-    __doc__ = _doc((17100, 1, 2, 3, 17101, 17102, 17061, 17062, 17063, 17064, 17065, 17066, 17067, 17068, 17103, 17076, 17077, 1144, 16584, 17080, 17081, 17082, 17085, 17086, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 17104, 1956, 17105, 32, 17106), 4)
+    __doc__ = _doc((17107, 1, 2, 3, 17108, 17109, 17068, 17069, 17070, 17071, 17072, 17073, 17074, 17075, 17110, 17083, 17084, 1144, 16591, 17087, 17088, 17089, 17092, 17093, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 17111, 1956, 17112, 32, 17113), 4)
 
     _NAME = 'SparseCoder'
     _PARAMS = ('dictionary', 'transform_algorithm', 'transform_n_nonzero_coefs', 'transform_alpha', 'split_sign', 'n_jobs', 'positive_code', 'transform_max_iter', 'numeric_mode', 'device')
@@ -47962,7 +47969,7 @@ class SparseCoder(_Estimator):
     components_ = _Attribute('components_', 2, -1, 'The dictionary atoms (the `dictionary` as float32).')
     n_components_ = _Attribute('n_components_', 0, 3, 'Number of dictionary atoms.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features of the dictionary.')
-_set_docs(SparseCoder, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (16932, 16933, 16934, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(SparseCoder, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (16939, 16940, 16941, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- SparsePCA
@@ -47977,7 +47984,7 @@ _K_M_SparsePCA_get_feature_names_out = ((b'input_features', ''),)
 
 
 class SparsePCA(_Estimator):
-    __doc__ = _doc((17107, 1, 2, 3, 2144, 17108, 17054, 17109, 17110, 17111, 599, 16736, 17056, 16947, 17112, 17058, 17059, 17060, 1144, 16584, 17113, 17071, 17114, 17115, 1148, 5814, 135, 17116, 17079, 2994, 103, 104, 105, 106, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 17117, 1946, 1947, 1956, 2000, 534, 5390, 17088, 17089, 32, 1494), 4)
+    __doc__ = _doc((17114, 1, 2, 3, 2144, 17115, 17061, 17116, 17117, 17118, 599, 16743, 17063, 16954, 17119, 17065, 17066, 17067, 1144, 16591, 17120, 17078, 17121, 17122, 1148, 5821, 135, 17123, 17086, 2994, 103, 104, 105, 106, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 17124, 1946, 1947, 1956, 2000, 534, 5397, 17095, 17096, 32, 1494), 4)
 
     _NAME = 'SparsePCA'
     _PARAMS = ('n_components', 'alpha', 'ridge_alpha', 'max_iter', 'tol', 'method', 'n_jobs', 'U_init', 'V_init', 'verbose', 'random_state', 'numeric_mode', 'device')
@@ -48019,7 +48026,7 @@ class SparsePCA(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of iterations run.')
     error_ = _Attribute('error_', 1, -1, 'Objective value at each iteration (a list).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(SparsePCA, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (16932, 16933, 16934, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(SparsePCA, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (16939, 16940, 16941, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- MiniBatchSparsePCA
@@ -48034,7 +48041,7 @@ _K_M_MiniBatchSparsePCA_get_feature_names_out = ((b'input_features', ''),)
 
 
 class MiniBatchSparsePCA(_Estimator):
-    __doc__ = _doc((17118, 1, 2, 3, 2144, 17108, 17054, 17109, 17110, 17111, 599, 16607, 17074, 17075, 17119, 17120, 1148, 5814, 840, 17121, 1144, 16584, 17112, 17058, 17059, 17060, 135, 17122, 17094, 137, 138, 139, 140, 141, 142, 2658, 16947, 16618, 17095, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 17117, 1946, 1947, 1956, 2000, 534, 15082, 32, 1494), 4)
+    __doc__ = _doc((17125, 1, 2, 3, 2144, 17115, 17061, 17116, 17117, 17118, 599, 16614, 17081, 17082, 17126, 17127, 1148, 5821, 840, 17128, 1144, 16591, 17119, 17065, 17066, 17067, 135, 17129, 17101, 137, 138, 139, 140, 141, 142, 2658, 16954, 16625, 17102, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 17124, 1946, 1947, 1956, 2000, 534, 15089, 32, 1494), 4)
 
     _NAME = 'MiniBatchSparsePCA'
     _PARAMS = ('n_components', 'alpha', 'ridge_alpha', 'max_iter', 'callback', 'batch_size', 'verbose', 'shuffle', 'n_jobs', 'method', 'random_state', 'tol', 'max_no_improvement', 'numeric_mode', 'device')
@@ -48074,7 +48081,7 @@ class MiniBatchSparsePCA(_Estimator):
     n_components_ = _Attribute('n_components_', 0, 3, 'Number of components.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of passes over the data.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(MiniBatchSparsePCA, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (16932, 16933, 16934, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(MiniBatchSparsePCA, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (16939, 16940, 16941, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- MinCovDet
@@ -48089,7 +48096,7 @@ _K_M_MinCovDet_error_norm = ((b'norm', ''), (b'scaling', ''), (b'squared', ''))
 
 
 class MinCovDet(_Estimator):
-    __doc__ = _doc((17123, 17124, 1, 2, 3, 1477, 17125, 1480, 17126, 17127, 17128, 135, 14708, 16980, 7470, 103, 104, 105, 106, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1484, 17129, 1488, 17130, 17131, 17132, 17133, 17134, 1486, 17135, 17136, 17137, 17138, 17139, 17140, 17141, 32, 1494), 4)
+    __doc__ = _doc((17130, 17131, 1, 2, 3, 1477, 17132, 1480, 17133, 17134, 17135, 135, 14715, 16987, 7477, 103, 104, 105, 106, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1484, 17136, 1488, 17137, 17138, 17139, 17140, 17141, 1486, 17142, 17143, 17144, 17145, 17146, 17147, 17148, 32, 1494), 4)
 
     _NAME = 'MinCovDet'
     _PARAMS = ('store_precision', 'assume_centered', 'support_fraction', 'random_state', 'numeric_mode', 'device')
@@ -48133,7 +48140,7 @@ class MinCovDet(_Estimator):
     raw_support_ = _Attribute('raw_support_', 1, -1, 'The rows of the raw support (a mask: True in, False out).')
     support_ = _Attribute('support_', 1, -1, 'The rows of the support (a mask: True in, False out).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(MinCovDet, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1027), 8), ('mahalanobis', (17142, 17143, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('get_precision', (17144, 17051, 1, 58, 59, 1, 64, 65, 1514), 8), ('error_norm', (17145, 17146, 17147, 17148, 17149, 17150, 1, 58, 59, 60, 61, 1506, 1507, 1508, 1509, 1510, 1511, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(MinCovDet, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1027), 8), ('mahalanobis', (17149, 17150, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('get_precision', (17151, 17058, 1, 58, 59, 1, 64, 65, 1514), 8), ('error_norm', (17152, 17153, 17154, 17155, 17156, 17157, 1, 58, 59, 60, 61, 1506, 1507, 1508, 1509, 1510, 1511, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- EllipticEnvelope
@@ -48152,7 +48159,7 @@ _K_M_EllipticEnvelope_error_norm = ((b'norm', ''), (b'scaling', ''), (b'squared'
 
 
 class EllipticEnvelope(_Estimator):
-    __doc__ = _doc((17151, 1, 2, 3, 1477, 17125, 1480, 17126, 17127, 17128, 17152, 17153, 135, 14708, 16980, 7470, 103, 104, 105, 106, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1484, 17129, 1488, 17130, 17131, 17132, 17133, 17134, 1486, 17135, 17136, 17137, 17138, 17139, 17140, 17141, 5777, 17154, 32, 1494), 4)
+    __doc__ = _doc((17158, 1, 2, 3, 1477, 17132, 1480, 17133, 17134, 17135, 17159, 17160, 135, 14715, 16987, 7477, 103, 104, 105, 106, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1484, 17136, 1488, 17137, 17138, 17139, 17140, 17141, 1486, 17142, 17143, 17144, 17145, 17146, 17147, 17148, 5784, 17161, 32, 1494), 4)
 
     _NAME = 'EllipticEnvelope'
     _PARAMS = ('store_precision', 'assume_centered', 'support_fraction', 'contamination', 'random_state', 'numeric_mode', 'device')
@@ -48210,7 +48217,7 @@ class EllipticEnvelope(_Estimator):
     support_ = _Attribute('support_', 1, -1, 'The rows of the support (a mask: True in, False out).')
     offset_ = _Attribute('offset_', 0, -1, 'Threshold of the decision function.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(EllipticEnvelope, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('fit_predict', (5738, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('decision_function', (13862, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score_samples', (13863, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('mahalanobis', (17142, 17143, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('get_precision', (17144, 17051, 1, 58, 59, 1, 64, 65, 1514), 8), ('error_norm', (17145, 17146, 17147, 17148, 17149, 17150, 1, 58, 59, 60, 61, 1506, 1507, 1508, 1509, 1510, 1511, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(EllipticEnvelope, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('fit_predict', (5745, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('decision_function', (13869, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score_samples', (13870, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('mahalanobis', (17149, 17150, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('get_precision', (17151, 17058, 1, 58, 59, 1, 64, 65, 1514), 8), ('error_norm', (17152, 17153, 17154, 17155, 17156, 17157, 1, 58, 59, 60, 61, 1506, 1507, 1508, 1509, 1510, 1511, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- LatentDirichletAllocation
@@ -48233,7 +48240,7 @@ _K_M_LatentDirichletAllocation_get_feature_names_out = ((b'input_features', ''),
 
 
 class LatentDirichletAllocation(_Estimator):
-    __doc__ = _doc((17155, 1, 2, 3, 17156, 17157, 17158, 17159, 17160, 17161, 17162, 17163, 17164, 17165, 17166, 17167, 1085, 16607, 10550, 17168, 17169, 17170, 17171, 17172, 17173, 17174, 17175, 17176, 17177, 17178, 1144, 16584, 1244, 5814, 135, 17179, 15363, 727, 728, 729, 730, 731, 732, 5380, 17180, 17181, 17182, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 17183, 17184, 17185, 534, 15082, 17186, 17187, 17188, 17189, 5387, 17190, 17191, 17192, 17193, 17194, 17195, 17196, 17197, 17198, 32, 1494), 4)
+    __doc__ = _doc((17162, 1, 2, 3, 17163, 17164, 17165, 17166, 17167, 17168, 17169, 17170, 17171, 17172, 17173, 17174, 1085, 16614, 10557, 17175, 17176, 17177, 17178, 17179, 17180, 17181, 17182, 17183, 17184, 17185, 1144, 16591, 1244, 5821, 135, 17186, 15370, 727, 728, 729, 730, 731, 732, 5387, 17187, 17188, 17189, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 17190, 17191, 17192, 534, 15089, 17193, 17194, 17195, 17196, 5394, 17197, 17198, 17199, 17200, 17201, 17202, 17203, 17204, 17205, 32, 1494), 4)
 
     _NAME = 'LatentDirichletAllocation'
     _PARAMS = ('n_components', 'doc_topic_prior', 'topic_word_prior', 'learning_method', 'learning_decay', 'learning_offset', 'max_iter', 'batch_size', 'evaluate_every', 'total_samples', 'perp_tol', 'mean_change_tol', 'max_doc_update_iter', 'n_jobs', 'verbose', 'random_state', 'store_history', 'numeric_mode', 'device')
@@ -48283,7 +48290,7 @@ class LatentDirichletAllocation(_Estimator):
     doc_topic_prior_ = _Attribute('doc_topic_prior_', 0, -1, 'The prior of the document-topic distribution used.')
     topic_word_prior_ = _Attribute('topic_word_prior_', 0, -1, 'The prior of the topic-word distribution used.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(LatentDirichletAllocation, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('partial_fit', (8135, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7433, 1, 58, 59, 60, 61, 17199, 17200, 1, 64, 65, 1139), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 17199, 17200, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1027), 8), ('perplexity', (17201, 17202, 17203, 1, 58, 59, 60, 61, 17204, 17205, 1, 64, 65, 1027), 8), ('get_feature_names_out', (16932, 16933, 16934, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(LatentDirichletAllocation, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('partial_fit', (8142, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (7440, 1, 58, 59, 60, 61, 17206, 17207, 1, 64, 65, 1139), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 17206, 17207, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1027), 8), ('perplexity', (17208, 17209, 17210, 1, 58, 59, 60, 61, 17211, 17212, 1, 64, 65, 1027), 8), ('get_feature_names_out', (16939, 16940, 16941, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- Isomap
@@ -48298,7 +48305,7 @@ _K_M_Isomap_get_feature_names_out = ((b'input_features', ''),)
 
 
 class Isomap(_Estimator):
-    __doc__ = _doc((17206, 1, 2, 3, 17207, 17208, 17209, 17210, 17211, 7295, 7296, 17212, 17213, 17214, 17215, 17216, 17217, 17218, 17219, 6058, 17220, 17221, 17222, 17223, 17224, 17225, 17226, 17227, 17228, 17229, 17230, 1144, 16584, 8351, 17231, 17232, 16560, 16561, 17233, 17234, 17235, 17236, 8358, 17237, 2037, 17238, 17239, 17240, 17241, 17242, 17243, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 7392, 7393, 17244, 17245, 17246, 17247, 17248, 17249, 17250, 17251, 15393, 17252, 17253, 17254, 17255, 17256, 5729, 17257, 17258, 17259, 17260, 17261, 17262, 17263, 32, 1494), 4)
+    __doc__ = _doc((17213, 1, 2, 3, 17214, 17215, 17216, 17217, 17218, 7302, 7303, 17219, 17220, 17221, 17222, 17223, 17224, 17225, 17226, 6065, 17227, 17228, 17229, 17230, 17231, 17232, 17233, 17234, 17235, 17236, 17237, 1144, 16591, 8358, 17238, 17239, 16567, 16568, 17240, 17241, 17242, 17243, 8365, 17244, 2037, 17245, 17246, 17247, 17248, 17249, 17250, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 7399, 7400, 17251, 17252, 17253, 17254, 17255, 17256, 17257, 17258, 15400, 17259, 17260, 17261, 17262, 17263, 5736, 17264, 17265, 17266, 17267, 17268, 17269, 17270, 32, 1494), 4)
 
     _NAME = 'Isomap'
     _PARAMS = ('n_neighbors', 'radius', 'n_components', 'eigen_solver', 'tol', 'max_iter', 'path_method', 'neighbors_algorithm', 'n_jobs', 'metric', 'p', 'metric_params', 'numeric_mode', 'device')
@@ -48344,7 +48351,7 @@ class Isomap(_Estimator):
     n_connected_components_ = _Attribute('n_connected_components_', 0, 3, 'Connected components of the neighborhood graph.')
     execution_ = _Attribute('execution_', 1, -1, "Five integers about the last search for neighbors: 1 when it ran on the device asked for; what answered it (0 the pairwise distances, 2 a KD tree, 3 a ball tree); for a tree, 1 when every row was read and 0 when the tree was walked; how many parts of a tree's answer were brought to host memory before the later steps read them; and how many trees were built since `fit` began, its own included (1 after any number of transforms: they walk the tree `fit` built).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(Isomap, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1139), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('reconstruction_error', (17264, 17265, 17266, 1, 58, 59, 1, 64, 65, 1027), 8), ('get_feature_names_out', (16932, 16933, 16934, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(Isomap, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1139), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('reconstruction_error', (17271, 17272, 17273, 1, 58, 59, 1, 64, 65, 1027), 8), ('get_feature_names_out', (16939, 16940, 16941, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- LocallyLinearEmbedding
@@ -48358,7 +48365,7 @@ _K_M_LocallyLinearEmbedding_get_feature_names_out = ((b'input_features', ''),)
 
 
 class LocallyLinearEmbedding(_Estimator):
-    __doc__ = _doc((17267, 1, 2, 3, 8338, 17268, 7295, 7296, 17269, 17270, 17212, 17271, 17272, 17273, 17274, 5372, 17275, 17276, 17277, 4725, 17278, 17279, 17280, 17281, 17282, 17283, 17284, 17285, 17286, 17227, 17228, 17229, 17230, 135, 17287, 15363, 727, 728, 729, 730, 731, 732, 1144, 16584, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 7392, 7393, 17288, 17289, 17258, 17259, 17260, 17261, 17262, 17263, 17246, 17290, 32, 1494), 4)
+    __doc__ = _doc((17274, 1, 2, 3, 8345, 17275, 7302, 7303, 17276, 17277, 17219, 17278, 17279, 17280, 17281, 5379, 17282, 17283, 17284, 4725, 17285, 17286, 17287, 17288, 17289, 17290, 17291, 17292, 17293, 17234, 17235, 17236, 17237, 135, 17294, 15370, 727, 728, 729, 730, 731, 732, 1144, 16591, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 7399, 7400, 17295, 17296, 17265, 17266, 17267, 17268, 17269, 17270, 17253, 17297, 32, 1494), 4)
 
     _NAME = 'LocallyLinearEmbedding'
     _PARAMS = ('n_neighbors', 'n_components', 'reg', 'eigen_solver', 'tol', 'max_iter', 'method', 'hessian_tol', 'modified_tol', 'neighbors_algorithm', 'random_state', 'n_jobs', 'numeric_mode', 'device')
@@ -48395,7 +48402,7 @@ class LocallyLinearEmbedding(_Estimator):
     execution_ = _Attribute('execution_', 1, -1, "Five integers about the last search for neighbors: 1 when it ran on the device asked for; what answered it (0 the pairwise distances, 2 a KD tree, 3 a ball tree); for a tree, 1 when every row was read and 0 when the tree was walked; how many parts of a tree's answer were brought to host memory before the later steps read them; and how many trees were built since `fit` began, its own included (1 after any number of transforms: they walk the tree `fit` built).")
     fit_X_ = _Attribute('fit_X_', 2, -1, 'The training rows transform reconstructs new rows from.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(LocallyLinearEmbedding, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1139), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('get_feature_names_out', (16932, 16933, 16934, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(LocallyLinearEmbedding, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1139), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('get_feature_names_out', (16939, 16940, 16941, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- MDS
@@ -48409,7 +48416,7 @@ _K_M_MDS_fit_transform = ((b'init', 'array|None'),)
 
 
 class MDS(_Estimator):
-    __doc__ = _doc((17291, 1, 2, 3, 7295, 7296, 17292, 17293, 7949, 17294, 16646, 17295, 5988, 17296, 1244, 5814, 10251, 17297, 1144, 16584, 135, 17298, 16980, 7470, 103, 104, 105, 106, 2021, 17299, 17300, 17301, 17302, 17303, 2037, 17238, 17239, 17240, 17241, 17304, 17305, 17306, 5380, 17307, 5382, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 17308, 17309, 7392, 7393, 17310, 17311, 5387, 17312, 17313, 17314, 17315, 534, 17316, 32, 1494), 4)
+    __doc__ = _doc((17298, 1, 2, 3, 7302, 7303, 17299, 17300, 7956, 17301, 16653, 17302, 5995, 17303, 1244, 5821, 10258, 17304, 1144, 16591, 135, 17305, 16987, 7477, 103, 104, 105, 106, 2021, 17306, 17307, 17308, 17309, 17310, 2037, 17245, 17246, 17247, 17248, 17311, 17312, 17313, 5387, 17314, 5389, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 17315, 17316, 7399, 7400, 17317, 17318, 5394, 17319, 17320, 17321, 17322, 534, 17323, 32, 1494), 4)
 
     _NAME = 'MDS'
     _PARAMS = ('n_components', 'metric_mds', 'n_init', 'init', 'max_iter', 'verbose', 'eps', 'n_jobs', 'random_state', 'metric', 'metric_params', 'normalized_stress', 'store_history', 'numeric_mode', 'device')
@@ -48441,7 +48448,7 @@ class MDS(_Estimator):
     history_ = _Attribute('history_', 2, -1, "With `store_history=True`, one row per SMACOF iteration of every start (`n_init` starts, in order; one when `init` is given) and two columns: the raw stress the iteration reached (half the summed squared differences, the value the stopping test compares) and the start's index. `stress_` is the best start's final stress, normalized when `normalized_stress` is set. None when `store_history` is False.")
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of iterations of the best start.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(MDS, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 17317, 17318, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 17317, 17318, 1, 64, 65, 1139), 8),), _doc)
+_set_docs(MDS, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 17324, 17325, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 17324, 17325, 1, 64, 65, 1139), 8),), _doc)
 
 
 # ---- ClassicalMDS
@@ -48451,7 +48458,7 @@ _M_ClassicalMDS_fit_transform = _Method('ClassicalMDS', 'fit_transform', 2)
 
 
 class ClassicalMDS(_Estimator):
-    __doc__ = _doc((17319, 1, 2, 3, 7295, 7296, 2021, 17299, 17300, 17301, 17302, 17303, 2037, 17238, 17239, 17240, 17241, 17304, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 17308, 17309, 15393, 17320, 7392, 7393, 32, 1494), 4)
+    __doc__ = _doc((17326, 1, 2, 3, 7302, 7303, 2021, 17306, 17307, 17308, 17309, 17310, 2037, 17245, 17246, 17247, 17248, 17311, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 17315, 17316, 15400, 17327, 7399, 7400, 32, 1494), 4)
 
     _NAME = 'ClassicalMDS'
     _PARAMS = ('n_components', 'metric', 'metric_params', 'numeric_mode', 'device')
@@ -48481,7 +48488,7 @@ class ClassicalMDS(_Estimator):
     eigenvalues_ = _Attribute('eigenvalues_', 1, -1, 'Eigenvalues of the double-centered dissimilarities.')
     embedding_ = _Attribute('embedding_', 2, -1, 'The embedding of the training rows.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(ClassicalMDS, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1139), 8),), _doc)
+_set_docs(ClassicalMDS, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1139), 8),), _doc)
 
 
 # ---- AlternatingLeastSquares
@@ -48498,7 +48505,7 @@ _K_M_AlternatingLeastSquares_similar_items = ((b'itemid', 'int|array'), (b'N', '
 
 
 class AlternatingLeastSquares(_Estimator):
-    __doc__ = _doc((17321, 1, 2, 3, 17322, 17323, 17324, 17325, 960, 17326, 17327, 17328, 17329, 17330, 17331, 17332, 135, 17333, 1091, 1092, 1093, 1094, 1095, 25, 373, 374, 17334, 17335, 28, 1942, 1044, 1045, 1, 31, 3, 17336, 17337, 17338, 17339, 17340, 17341, 17342, 17343, 17344, 17345, 1115, 16966), 4)
+    __doc__ = _doc((17328, 1, 2, 3, 17329, 17330, 17331, 17332, 960, 17333, 17334, 17335, 17336, 17337, 17338, 17339, 135, 17340, 1091, 1092, 1093, 1094, 1095, 25, 373, 374, 17341, 17342, 28, 1942, 1044, 1045, 1, 31, 3, 17343, 17344, 17345, 17346, 17347, 17348, 17349, 17350, 17351, 17352, 1115, 16973), 4)
 
     _NAME = 'AlternatingLeastSquares'
     _PARAMS = ('factors', 'regularization', 'alpha', 'iterations', 'use_cg', 'calculate_training_loss', 'random_state', 'numeric_mode', 'cg_steps', 'device')
@@ -48532,7 +48539,7 @@ class AlternatingLeastSquares(_Estimator):
     item_factors_ = _Attribute('item_factors_', 2, -1, 'The item factors (scikit-learn style name).')
     training_loss_ = _Attribute('training_loss_', 1, -1, 'The training loss after each sweep (with `calculate_training_loss`).')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The iterations the last fit ran and the milliseconds its iteration loop took.')
-_set_docs(AlternatingLeastSquares, (('fit', (17346, 17347, 17348, 1, 58, 59, 17349, 468, 17350, 1, 64, 65, 66, 67), 8), ('recommend', (17351, 17352, 17353, 17354, 17355, 17356, 17357, 1, 58, 59, 17358, 17359, 17360, 17361, 17362, 17363, 17364, 17365, 17366, 17367, 17368, 17369, 1, 64, 65, 17370, 7065, 6629, 17371, 17372, 6631, 17373), 8), ('similar_items', (17374, 17375, 17376, 17377, 17378, 1, 58, 59, 17379, 17380, 17364, 17365, 17368, 17381, 1, 64, 65, 17370, 7065, 6629, 17382, 17383, 6631, 17384), 8),), _doc)
+_set_docs(AlternatingLeastSquares, (('fit', (17353, 17354, 17355, 1, 58, 59, 17356, 468, 17357, 1, 64, 65, 66, 67), 8), ('recommend', (17358, 17359, 17360, 17361, 17362, 17363, 17364, 1, 58, 59, 17365, 17366, 17367, 17368, 17369, 17370, 17371, 17372, 17373, 17374, 17375, 17376, 1, 64, 65, 17377, 7072, 6636, 17378, 17379, 6638, 17380), 8), ('similar_items', (17381, 17382, 17383, 17384, 17385, 1, 58, 59, 17386, 17387, 17371, 17372, 17375, 17388, 1, 64, 65, 17377, 7072, 6636, 17389, 17390, 6638, 17391), 8),), _doc)
 
 
 # ---- PoissonRegressor
@@ -48543,7 +48550,7 @@ _M_PoissonRegressor_score = _Method('PoissonRegressor', 'score', 0)
 
 
 class PoissonRegressor(_Estimator):
-    __doc__ = _doc((17385, 1, 2, 3, 960, 17386, 307, 6042, 17387, 17388, 17389, 17390, 17391, 17392, 4725, 600, 597, 17393, 985, 17394, 17395, 17396, 1244, 5814, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 15245, 534, 6150, 32, 1014), 4)
+    __doc__ = _doc((17392, 1, 2, 3, 960, 17393, 307, 6049, 17394, 17395, 17396, 17397, 17398, 17399, 4725, 600, 597, 17400, 985, 17401, 17402, 17403, 1244, 5821, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 15252, 534, 6157, 32, 1014), 4)
 
     _NAME = 'PoissonRegressor'
     _PARAMS = ('alpha', 'fit_intercept', 'solver', 'max_iter', 'tol', 'warm_start', 'verbose', 'numeric_mode', 'device')
@@ -48577,7 +48584,7 @@ class PoissonRegressor(_Estimator):
     intercept_ = _Attribute('intercept_', 0, -1, 'The fitted intercept.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'The number of solver iterations run.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(PoissonRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (17397, 17398, 17399, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(PoissonRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (17404, 17405, 17406, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- GammaRegressor
@@ -48588,7 +48595,7 @@ _M_GammaRegressor_score = _Method('GammaRegressor', 'score', 0)
 
 
 class GammaRegressor(_Estimator):
-    __doc__ = _doc((17400, 1, 2, 3, 960, 17386, 307, 6042, 17387, 17388, 17389, 17390, 17391, 17392, 4725, 600, 597, 17393, 985, 17394, 17395, 17396, 1244, 5814, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 15245, 534, 6150, 32, 1014), 4)
+    __doc__ = _doc((17407, 1, 2, 3, 960, 17393, 307, 6049, 17394, 17395, 17396, 17397, 17398, 17399, 4725, 600, 597, 17400, 985, 17401, 17402, 17403, 1244, 5821, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 15252, 534, 6157, 32, 1014), 4)
 
     _NAME = 'GammaRegressor'
     _PARAMS = ('alpha', 'fit_intercept', 'solver', 'max_iter', 'tol', 'warm_start', 'verbose', 'numeric_mode', 'device')
@@ -48622,7 +48629,7 @@ class GammaRegressor(_Estimator):
     intercept_ = _Attribute('intercept_', 0, -1, 'The fitted intercept.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'The number of solver iterations run.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(GammaRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (17401, 17398, 17399, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(GammaRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (17408, 17405, 17406, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- TweedieRegressor
@@ -48633,7 +48640,7 @@ _M_TweedieRegressor_score = _Method('TweedieRegressor', 'score', 0)
 
 
 class TweedieRegressor(_Estimator):
-    __doc__ = _doc((17402, 1, 2, 3, 17403, 17404, 960, 17386, 307, 6042, 17405, 17406, 17387, 17388, 17389, 17390, 17391, 17392, 4725, 600, 597, 17393, 985, 17394, 17395, 17396, 1244, 5814, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 15245, 534, 6150, 32, 1014), 4)
+    __doc__ = _doc((17409, 1, 2, 3, 17410, 17411, 960, 17393, 307, 6049, 17412, 17413, 17394, 17395, 17396, 17397, 17398, 17399, 4725, 600, 597, 17400, 985, 17401, 17402, 17403, 1244, 5821, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 15252, 534, 6157, 32, 1014), 4)
 
     _NAME = 'TweedieRegressor'
     _PARAMS = ('power', 'alpha', 'fit_intercept', 'link', 'solver', 'max_iter', 'tol', 'warm_start', 'verbose', 'numeric_mode', 'device')
@@ -48668,7 +48675,7 @@ class TweedieRegressor(_Estimator):
     intercept_ = _Attribute('intercept_', 0, -1, 'The fitted intercept.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'The number of solver iterations run.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(TweedieRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (17407, 17408, 17409, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(TweedieRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (17414, 17415, 17416, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- HuberRegressor
@@ -48679,7 +48686,7 @@ _M_HuberRegressor_score = _Method('HuberRegressor', 'score', 0)
 
 
 class HuberRegressor(_Estimator):
-    __doc__ = _doc((17410, 1, 2, 3, 17411, 17412, 4725, 17413, 8026, 17414, 985, 17415, 17416, 17417, 307, 6042, 17418, 17393, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 15245, 5856, 17419, 534, 17420, 17421, 17422, 32, 1014), 4)
+    __doc__ = _doc((17417, 1, 2, 3, 17418, 17419, 4725, 17420, 8033, 17421, 985, 17422, 17423, 17424, 307, 6049, 17425, 17400, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 15252, 5863, 17426, 534, 17427, 17428, 17429, 32, 1014), 4)
 
     _NAME = 'HuberRegressor'
     _PARAMS = ('epsilon', 'max_iter', 'alpha', 'warm_start', 'fit_intercept', 'tol', 'numeric_mode', 'device')
@@ -48729,7 +48736,7 @@ _M_BayesianRidge_score = _Method('BayesianRidge', 'score', 0)
 
 
 class BayesianRidge(_Estimator):
-    __doc__ = _doc((17423, 1, 2, 3, 5988, 16736, 2658, 17424, 17425, 17426, 17427, 17428, 17429, 17430, 17431, 17432, 17433, 17434, 17435, 17436, 17437, 17438, 307, 6042, 978, 16656, 1148, 5814, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 17439, 609, 15245, 8244, 17440, 17441, 17442, 534, 17420, 17443, 17444, 17445, 32, 1014, 17446, 17447, 17448, 17449, 17450, 17451, 17452, 17453, 17454), 4)
+    __doc__ = _doc((17430, 1, 2, 3, 5995, 16743, 2658, 17431, 17432, 17433, 17434, 17435, 17436, 17437, 17438, 17439, 17440, 17441, 17442, 17443, 17444, 17445, 307, 6049, 978, 16663, 1148, 5821, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 17446, 609, 15252, 8251, 17447, 17448, 17449, 534, 17427, 17450, 17451, 17452, 32, 1014, 17453, 17454, 17455, 17456, 17457, 17458, 17459, 17460, 17461), 4)
 
     _NAME = 'BayesianRidge'
     _PARAMS = ('max_iter', 'tol', 'alpha_1', 'alpha_2', 'lambda_1', 'lambda_2', 'alpha_init', 'lambda_init', 'compute_score', 'fit_intercept', 'copy_X', 'verbose', 'numeric_mode', 'device')
@@ -48775,7 +48782,7 @@ class BayesianRidge(_Estimator):
     sigma_ = _Attribute('sigma_', 2, -1, 'Posterior covariance of the weights.')
     posterior_factor_ = _Attribute('posterior_factor_', 2, -1, "The posterior's eigen-factor: the eigenvectors of X^T X (one per column), then their eigenvalues as the last row.")
     X_scale_ = _Attribute('X_scale_', 1, -1, 'Feature scales (ones).')
-_set_docs(BayesianRidge, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 17455, 17456, 1, 64, 65, 1024), 8), ('predict_std', (17457, 17458, 17459, 1, 58, 59, 60, 61, 1, 64, 65, 17460, 17461, 17462, 17463, 17464, 17465), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(BayesianRidge, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 17462, 17463, 1, 64, 65, 1024), 8), ('predict_std', (17464, 17465, 17466, 1, 58, 59, 60, 61, 1, 64, 65, 17467, 17468, 17469, 17470, 17471, 17472), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- ARDRegression
@@ -48786,7 +48793,7 @@ _M_ARDRegression_score = _Method('ARDRegression', 'score', 0)
 
 
 class ARDRegression(_Estimator):
-    __doc__ = _doc((17466, 1, 2, 3, 5988, 16736, 2658, 17424, 17425, 17426, 17427, 17428, 17429, 17467, 17431, 17468, 17437, 17469, 17470, 17471, 307, 6042, 978, 16656, 1148, 5814, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 17439, 609, 15245, 8244, 17440, 534, 17420, 17443, 17472, 17473, 32, 1014, 17474, 17475, 17476, 17477, 17446, 17447, 17453, 17454), 4)
+    __doc__ = _doc((17473, 1, 2, 3, 5995, 16743, 2658, 17431, 17432, 17433, 17434, 17435, 17436, 17474, 17438, 17475, 17444, 17476, 17477, 17478, 307, 6049, 978, 16663, 1148, 5821, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 17446, 609, 15252, 8251, 17447, 534, 17427, 17450, 17479, 17480, 32, 1014, 17481, 17482, 17483, 17484, 17453, 17454, 17460, 17461), 4)
 
     _NAME = 'ARDRegression'
     _PARAMS = ('max_iter', 'tol', 'alpha_1', 'alpha_2', 'lambda_1', 'lambda_2', 'compute_score', 'threshold_lambda', 'fit_intercept', 'copy_X', 'verbose', 'numeric_mode', 'device')
@@ -48836,7 +48843,7 @@ _M_Lars_score = _Method('Lars', 'score', 0)
 
 
 class Lars(_Estimator):
-    __doc__ = _doc((17478, 1, 2, 3, 307, 6042, 1148, 5814, 17479, 17480, 17481, 17482, 17483, 17484, 17485, 17486, 17487, 17488, 978, 16656, 17489, 17490, 17491, 1041, 17492, 17493, 17494, 992, 17495, 17496, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 15245, 534, 17497, 8244, 17498, 32, 1014, 17499, 17500, 17501, 17502, 17503, 17504), 4)
+    __doc__ = _doc((17485, 1, 2, 3, 307, 6049, 1148, 5821, 17486, 17487, 17488, 17489, 17490, 17491, 17492, 17493, 17494, 17495, 978, 16663, 17496, 17497, 17498, 1041, 17499, 17500, 17501, 992, 17502, 17503, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 15252, 534, 17504, 8251, 17505, 32, 1014, 17506, 17507, 17508, 17509, 17510, 17511), 4)
 
     _NAME = 'Lars'
     _PARAMS = ('fit_intercept', 'verbose', 'precompute', 'n_nonzero_coefs', 'eps', 'copy_X', 'fit_path', 'jitter', 'random_state', 'numeric_mode', 'device')
@@ -48874,7 +48881,7 @@ class Lars(_Estimator):
     active_ = _Attribute('active_', 1, -1, 'The active features, in the order the path took them.')
     alphas_ = _Attribute('alphas_', 1, -1, 'The maximum correlation (over the rows) at each step of the path, from the start to the end.')
     coef_path_ = _Attribute('coef_path_', 2, -1, 'The coefficients at each step of the path, one column per entry of `alphas_`.')
-_set_docs(Lars, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 17505, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(Lars, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 17512, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- LassoLars
@@ -48885,7 +48892,7 @@ _M_LassoLars_score = _Method('LassoLars', 'score', 0)
 
 
 class LassoLars(_Estimator):
-    __doc__ = _doc((17506, 1, 2, 3, 960, 17507, 307, 6042, 1148, 5814, 17479, 17480, 17481, 17482, 13874, 17508, 17485, 17486, 17487, 17488, 978, 16656, 17489, 17490, 17491, 989, 17509, 1041, 17492, 17493, 17494, 992, 17495, 17496, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 15245, 534, 17497, 8244, 17498, 32, 1014, 17499, 17500, 17501, 17502, 17503, 17504), 4)
+    __doc__ = _doc((17513, 1, 2, 3, 960, 17514, 307, 6049, 1148, 5821, 17486, 17487, 17488, 17489, 13881, 17515, 17492, 17493, 17494, 17495, 978, 16663, 17496, 17497, 17498, 989, 17516, 1041, 17499, 17500, 17501, 992, 17502, 17503, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 15252, 534, 17504, 8251, 17505, 32, 1014, 17506, 17507, 17508, 17509, 17510, 17511), 4)
 
     _NAME = 'LassoLars'
     _PARAMS = ('alpha', 'fit_intercept', 'verbose', 'precompute', 'max_iter', 'eps', 'copy_X', 'fit_path', 'positive', 'jitter', 'random_state', 'numeric_mode', 'device')
@@ -48923,7 +48930,7 @@ class LassoLars(_Estimator):
     active_ = _Attribute('active_', 1, -1, 'The active features, in the order the path took them.')
     alphas_ = _Attribute('alphas_', 1, -1, 'The maximum correlation (over the rows) at each step of the path, from the start to the end.')
     coef_path_ = _Attribute('coef_path_', 2, -1, 'The coefficients at each step of the path, one column per entry of `alphas_`.')
-_set_docs(LassoLars, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 17505, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(LassoLars, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 17512, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- QuantileRegressor
@@ -48934,7 +48941,7 @@ _M_QuantileRegressor_score = _Method('QuantileRegressor', 'score', 0)
 
 
 class QuantileRegressor(_Estimator):
-    __doc__ = _doc((17510, 17511, 17512, 1, 2, 3, 17513, 17514, 960, 17507, 307, 6042, 17515, 17516, 17517, 17518, 17519, 17520, 17521, 17522, 17523, 17524, 17525, 17526, 17527, 17528, 17529, 17530, 17531, 17532, 17533, 17534, 17535, 17536, 17537, 17538, 17539, 597, 17540, 17541, 17542, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 15245, 534, 6150, 6083, 17543, 32, 1014), 4)
+    __doc__ = _doc((17517, 17518, 17519, 1, 2, 3, 17520, 17521, 960, 17514, 307, 6049, 17522, 17523, 17524, 17525, 17526, 17527, 17528, 17529, 17530, 17531, 17532, 17533, 17534, 17535, 17536, 17537, 17538, 17539, 17540, 17541, 17542, 17543, 17544, 17545, 17546, 597, 17547, 17548, 17549, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 15252, 534, 6157, 6090, 17550, 32, 1014), 4)
 
     _NAME = 'QuantileRegressor'
     _PARAMS = ('quantile', 'alpha', 'fit_intercept', 'solver', 'solver_options', 'max_iter', 'tol', 'numeric_mode', 'device')
@@ -48981,7 +48988,7 @@ _M_RidgeClassifier_score = _Method('RidgeClassifier', 'score', 0)
 
 
 class RidgeClassifier(_Estimator):
-    __doc__ = _doc((17544, 1, 2, 3, 960, 17386, 307, 6042, 978, 16656, 6058, 17545, 17546, 17547, 597, 6063, 17548, 4781, 17549, 17550, 6066, 17551, 17552, 17553, 17554, 989, 17555, 17556, 992, 17557, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 760, 17558, 746, 17559, 1109, 6138, 32, 1014, 17560, 17561, 6083, 17562, 17563), 4)
+    __doc__ = _doc((17551, 1, 2, 3, 960, 17393, 307, 6049, 978, 16663, 6065, 17552, 17553, 17554, 597, 6070, 17555, 4787, 17556, 17557, 6073, 17558, 17559, 17560, 17561, 989, 17562, 17563, 992, 17564, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 760, 17565, 746, 17566, 1109, 6145, 32, 1014, 17567, 17568, 6090, 17569, 17570), 4)
 
     _NAME = 'RidgeClassifier'
     _PARAMS = ('alpha', 'fit_intercept', 'copy_X', 'max_iter', 'tol', 'class_weight', 'solver', 'positive', 'random_state', 'numeric_mode', 'device')
@@ -49020,7 +49027,7 @@ class RidgeClassifier(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
     n_iter_ = _NoneAttribute('n_iter_', "None (scikit-learn's value for its 'cholesky' and 'lbfgs' solvers).")
     solver_ = _Attribute('solver_', 0, -1, "The solver used: 'cholesky', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`).")
-_set_docs(RidgeClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('decision_function', (13862, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(RidgeClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('decision_function', (13869, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- RidgeCV
@@ -49031,7 +49038,7 @@ _M_RidgeCV_score = _Method('RidgeCV', 'score', 0)
 
 
 class RidgeCV(_Estimator):
-    __doc__ = _doc((17564, 1, 2, 3, 17565, 17566, 307, 6042, 17567, 17568, 17569, 17570, 17571, 17572, 17573, 17574, 17575, 2840, 17576, 8235, 17577, 5814, 7603, 17578, 17579, 17580, 17581, 17582, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 760, 6081, 6082, 746, 6053, 6054, 17583, 17584, 17585, 17586, 17587, 17588, 32, 1014, 17589, 17590, 17591, 17592), 4)
+    __doc__ = _doc((17571, 1, 2, 3, 17572, 17573, 307, 6049, 17574, 17575, 17576, 17577, 17578, 17579, 17580, 17581, 17582, 2840, 17583, 8242, 17584, 5821, 7610, 17585, 17586, 17587, 17588, 17589, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 760, 6088, 6089, 746, 6060, 6061, 17590, 17591, 17592, 17593, 17594, 17595, 32, 1014, 17596, 17597, 17598, 17599), 4)
 
     _NAME = 'RidgeCV'
     _PARAMS = ('alphas', 'fit_intercept', 'scoring', 'cv', 'gcv_mode', 'store_cv_results', 'alpha_per_target', 'numeric_mode', 'device')
@@ -49078,7 +49085,7 @@ _M_LassoCV_score = _Method('LassoCV', 'score', 0)
 
 
 class LassoCV(_Estimator):
-    __doc__ = _doc((17593, 1, 2, 3, 8226, 17594, 17595, 17596, 307, 6042, 964, 17597, 17598, 17599, 17600, 17601, 17602, 17603, 599, 17604, 597, 17393, 978, 16656, 2840, 17605, 17606, 8262, 5814, 1144, 5814, 989, 17509, 992, 17607, 17608, 17609, 997, 17610, 17611, 17612, 17613, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 15245, 8244, 17614, 534, 17615, 32, 1014, 8267, 17616, 8269, 17617, 1012, 17618), 4)
+    __doc__ = _doc((17600, 1, 2, 3, 8233, 17601, 17602, 17603, 307, 6049, 964, 17604, 17605, 17606, 17607, 17608, 17609, 17610, 599, 17611, 597, 17400, 978, 16663, 2840, 17612, 17613, 8269, 5821, 1144, 5821, 989, 17516, 992, 17614, 17615, 17616, 997, 17617, 17618, 17619, 17620, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 15252, 8251, 17621, 534, 17622, 32, 1014, 8274, 17623, 8276, 17624, 1012, 17625), 4)
 
     _NAME = 'LassoCV'
     _PARAMS = ('eps', 'alphas', 'fit_intercept', 'precompute', 'max_iter', 'tol', 'copy_X', 'cv', 'verbose', 'n_jobs', 'positive', 'random_state', 'selection', 'numeric_mode', 'device')
@@ -49128,7 +49135,7 @@ _M_ElasticNetCV_score = _Method('ElasticNetCV', 'score', 0)
 
 
 class ElasticNetCV(_Estimator):
-    __doc__ = _doc((17619, 1, 2, 3, 17620, 17621, 8226, 17594, 17595, 17596, 307, 6042, 964, 17597, 17598, 17599, 17600, 17601, 17602, 17603, 599, 17604, 597, 17393, 2840, 17605, 17606, 978, 16656, 8236, 5814, 1144, 5814, 989, 17509, 992, 17607, 17608, 17609, 997, 17610, 17611, 17612, 17613, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 15245, 8244, 17614, 8246, 17622, 534, 17615, 32, 1014, 8250, 17623, 8252, 17624, 17625, 1012, 17618), 4)
+    __doc__ = _doc((17626, 1, 2, 3, 17627, 17628, 8233, 17601, 17602, 17603, 307, 6049, 964, 17604, 17605, 17606, 17607, 17608, 17609, 17610, 599, 17611, 597, 17400, 2840, 17612, 17613, 978, 16663, 8243, 5821, 1144, 5821, 989, 17516, 992, 17614, 17615, 17616, 997, 17617, 17618, 17619, 17620, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 1009, 609, 15252, 8251, 17621, 8253, 17629, 534, 17622, 32, 1014, 8257, 17630, 8259, 17631, 17632, 1012, 17625), 4)
 
     _NAME = 'ElasticNetCV'
     _PARAMS = ('l1_ratio', 'eps', 'alphas', 'fit_intercept', 'precompute', 'max_iter', 'tol', 'cv', 'copy_X', 'verbose', 'n_jobs', 'positive', 'random_state', 'selection', 'numeric_mode', 'device')
@@ -49182,7 +49189,7 @@ _M_LogisticRegressionCV_score = _Method('LogisticRegressionCV', 'score', 0)
 
 
 class LogisticRegressionCV(_Estimator):
-    __doc__ = _doc((17626, 1, 2, 3, 17627, 17628, 17629, 17630, 17631, 17632, 17633, 17634, 17635, 307, 6042, 2840, 17636, 17637, 7233, 7234, 7235, 17638, 17639, 17640, 17641, 17642, 17643, 17644, 17645, 17646, 17647, 17648, 17649, 17650, 17651, 17652, 17653, 17654, 17655, 17656, 17657, 17658, 17659, 17660, 17661, 7244, 17662, 17663, 17664, 17665, 17666, 17667, 17668, 597, 17393, 4725, 17669, 4781, 17670, 1144, 5814, 1244, 5814, 7596, 17671, 17672, 17673, 17674, 17675, 7239, 7240, 7241, 992, 17557, 17676, 17677, 17678, 17679, 17680, 17681, 17682, 17683, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 760, 6123, 746, 15222, 17684, 17685, 17686, 17687, 17688, 17689, 17690, 1109, 6138, 32, 1014, 17691, 17692, 17693, 17694, 17695, 17696, 17697, 17698, 17699, 17700, 17701, 17702, 17703, 17704, 17705, 17706, 17707, 17708, 17709, 17710, 17711), 4)
+    __doc__ = _doc((17633, 1, 2, 3, 17634, 17635, 17636, 17637, 17638, 17639, 17640, 17641, 17642, 307, 6049, 2840, 17643, 17644, 7240, 7241, 7242, 17645, 17646, 17647, 17648, 17649, 17650, 17651, 17652, 17653, 17654, 17655, 17656, 17657, 17658, 17659, 17660, 17661, 17662, 17663, 17664, 17665, 17666, 17667, 17668, 7251, 17669, 17670, 17671, 17672, 17673, 17674, 17675, 597, 17400, 4725, 17676, 4787, 17677, 1144, 5821, 1244, 5821, 7603, 17678, 17679, 17680, 17681, 17682, 7246, 7247, 7248, 992, 17564, 17683, 17684, 17685, 17686, 17687, 17688, 17689, 17690, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 760, 6130, 746, 15229, 17691, 17692, 17693, 17694, 17695, 17696, 17697, 1109, 6145, 32, 1014, 17698, 17699, 17700, 17701, 17702, 17703, 17704, 17705, 17706, 17707, 17708, 17709, 17710, 17711, 17712, 17713, 17714, 17715, 17716, 17717, 17718), 4)
 
     _NAME = 'LogisticRegressionCV'
     _PARAMS = ('Cs', 'l1_ratios', 'fit_intercept', 'cv', 'dual', 'penalty', 'scoring', 'solver', 'tol', 'max_iter', 'class_weight', 'n_jobs', 'verbose', 'refit', 'intercept_scaling', 'random_state', 'use_legacy_attributes', 'numeric_mode', 'device')
@@ -49233,7 +49240,7 @@ class LogisticRegressionCV(_Estimator):
     Cs_ = _Attribute('Cs_', 1, -1, 'The grid of C values searched.')
     l1_ratio_ = _Attribute('l1_ratio_', 1, -1, "The chosen elastic-net ratio, once per row of `coef_`; None without an `l1_ratios` list (scikit-learn holds an array of None there). After a fit with refit=False the average over the folds of each fold's own best ratio: 0.0 for the l2 penalty, 1.0 for the l1 penalty (scikit-learn 1.9.1 answers 0.0 there). With use_legacy_attributes=False one float.")
     l1_ratios_ = _Attribute('l1_ratios_', 1, -1, 'The elastic-net ratios searched, `l1_ratios` as given; None without a list (scikit-learn holds an array of None there).')
-_set_docs(LogisticRegressionCV, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('decision_function', (13862, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict_log_proba', (7269, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (17712, 17713, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(LogisticRegressionCV, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('decision_function', (13869, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict_log_proba', (7276, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (17719, 17720, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- IsotonicRegression
@@ -49249,7 +49256,7 @@ _M_IsotonicRegression_score = _Method('IsotonicRegression', 'score', 0)
 
 
 class IsotonicRegression(_Estimator):
-    __doc__ = _doc((17714, 1, 2, 3, 17715, 17716, 17717, 17718, 17719, 17720, 9746, 17721, 17722, 17723, 25, 6050, 6051, 3373, 1, 31, 3, 17724, 17725, 17726, 17727, 17728, 17729, 32, 17730, 17731, 17732, 17733, 17734), 4)
+    __doc__ = _doc((17721, 1, 2, 3, 17722, 17723, 17724, 17725, 17726, 17727, 9753, 17728, 17729, 17730, 25, 6057, 6058, 3373, 1, 31, 3, 17731, 17732, 17733, 17734, 17735, 17736, 32, 17737, 17738, 17739, 17740, 17741), 4)
 
     _NAME = 'IsotonicRegression'
     _PARAMS = ('y_min', 'y_max', 'increasing', 'out_of_bounds', 'numeric_mode')
@@ -49294,7 +49301,7 @@ class IsotonicRegression(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit` (1).')
     X_thresholds_ = _Attribute('X_thresholds_', 1, -1, 'The X knots of the fitted step function.')
     y_thresholds_ = _Attribute('y_thresholds_', 1, -1, 'The y values at the knots.')
-_set_docs(IsotonicRegression, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (17735, 17736, 17737, 1, 58, 59, 17738, 1, 64, 65, 1024), 8), ('transform', (17739, 1, 58, 59, 17738, 1, 64, 65, 1024), 8), ('get_feature_names_out', (17740, 1969, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(IsotonicRegression, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (17742, 17743, 17744, 1, 58, 59, 17745, 1, 64, 65, 1024), 8), ('transform', (17746, 1, 58, 59, 17745, 1, 64, 65, 1024), 8), ('get_feature_names_out', (17747, 1969, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- LarsCV
@@ -49305,7 +49312,7 @@ _M_LarsCV_score = _Method('LarsCV', 'score', 0)
 
 
 class LarsCV(_Estimator):
-    __doc__ = _doc((17741, 1, 2, 3, 307, 17742, 8262, 7253, 13874, 17743, 17479, 17744, 17745, 17746, 2840, 17747, 8235, 17748, 17749, 17750, 1144, 17751, 17485, 17752, 17753, 978, 16656, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 17754, 609, 17755, 534, 17756, 8244, 17757, 32, 1014, 17499, 17758, 17501, 17759, 17503, 17760, 17761, 17762, 8269, 17763, 17764), 4)
+    __doc__ = _doc((17748, 1, 2, 3, 307, 17749, 8269, 7260, 13881, 17750, 17486, 17751, 17752, 17753, 2840, 17754, 8242, 17755, 17756, 17757, 1144, 17758, 17492, 17759, 17760, 978, 16663, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 17761, 609, 17762, 534, 17763, 8251, 17764, 32, 1014, 17506, 17765, 17508, 17766, 17510, 17767, 17768, 17769, 8276, 17770, 17771), 4)
 
     _NAME = 'LarsCV'
     _PARAMS = ('fit_intercept', 'verbose', 'max_iter', 'precompute', 'cv', 'max_n_alphas', 'n_jobs', 'eps', 'copy_X', 'numeric_mode', 'device')
@@ -49356,7 +49363,7 @@ _M_LassoLarsCV_score = _Method('LassoLarsCV', 'score', 0)
 
 
 class LassoLarsCV(_Estimator):
-    __doc__ = _doc((17765, 1, 2, 3, 307, 17742, 8262, 7253, 13874, 17743, 17479, 17744, 17745, 17746, 2840, 17747, 8235, 17748, 17766, 1144, 17751, 17485, 17767, 17768, 978, 16656, 989, 17769, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 17754, 609, 17755, 534, 17756, 8244, 17770, 32, 1014, 17499, 17758, 17501, 17759, 17503, 17771, 17761, 17762, 8269, 17763, 17764), 4)
+    __doc__ = _doc((17772, 1, 2, 3, 307, 17749, 8269, 7260, 13881, 17750, 17486, 17751, 17752, 17753, 2840, 17754, 8242, 17755, 17773, 1144, 17758, 17492, 17774, 17775, 978, 16663, 989, 17776, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 17761, 609, 17762, 534, 17763, 8251, 17777, 32, 1014, 17506, 17765, 17508, 17766, 17510, 17778, 17768, 17769, 8276, 17770, 17771), 4)
 
     _NAME = 'LassoLarsCV'
     _PARAMS = ('fit_intercept', 'verbose', 'max_iter', 'precompute', 'cv', 'max_n_alphas', 'n_jobs', 'eps', 'copy_X', 'positive', 'numeric_mode', 'device')
@@ -49409,7 +49416,7 @@ _M_LassoLarsIC_score = _Method('LassoLarsIC', 'score', 0)
 
 
 class LassoLarsIC(_Estimator):
-    __doc__ = _doc((17772, 1, 2, 3, 17773, 17774, 307, 6042, 8262, 7253, 17479, 17775, 17776, 13874, 17777, 17485, 17778, 978, 16656, 989, 17769, 17779, 17780, 17781, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 17782, 609, 17783, 534, 17784, 8244, 17785, 1954, 17786, 32, 1014, 17501, 17787, 4057, 17788), 4)
+    __doc__ = _doc((17779, 1, 2, 3, 17780, 17781, 307, 6049, 8269, 7260, 17486, 17782, 17783, 13881, 17784, 17492, 17785, 978, 16663, 989, 17776, 17786, 17787, 17788, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 607, 17789, 609, 17790, 534, 17791, 8251, 17792, 1954, 17793, 32, 1014, 17508, 17794, 4057, 17795), 4)
 
     _NAME = 'LassoLarsIC'
     _PARAMS = ('criterion', 'fit_intercept', 'verbose', 'precompute', 'max_iter', 'eps', 'copy_X', 'positive', 'noise_variance', 'numeric_mode', 'device')
@@ -49447,7 +49454,7 @@ class LassoLarsIC(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
     alphas_ = _Attribute('alphas_', 1, -1, 'The alphas along the path.')
     criterion_ = _Attribute('criterion_', 1, -1, "The value of the information criterion ('aic' or 'bic') at each step of the path.")
-_set_docs(LassoLarsIC, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 17789, 17790, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(LassoLarsIC, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 17796, 17797, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- RidgeClassifierCV
@@ -49459,7 +49466,7 @@ _M_RidgeClassifierCV_score = _Method('RidgeClassifierCV', 'score', 0)
 
 
 class RidgeClassifierCV(_Estimator):
-    __doc__ = _doc((17791, 1, 2, 3, 17565, 17566, 307, 6042, 17567, 17792, 17793, 17794, 17795, 17796, 17797, 17798, 17799, 17800, 17651, 17652, 17653, 17654, 17655, 17801, 17802, 17803, 17804, 2840, 17805, 17806, 4781, 17807, 17808, 7603, 17578, 25, 6050, 6051, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 760, 17558, 746, 17559, 8244, 17809, 2352, 17810, 17811, 1109, 6138, 32, 1014, 17589, 17812, 17813, 17814), 4)
+    __doc__ = _doc((17798, 1, 2, 3, 17572, 17573, 307, 6049, 17574, 17799, 17800, 17801, 17802, 17803, 17804, 17805, 17806, 17807, 17658, 17659, 17660, 17661, 17662, 17808, 17809, 17810, 17811, 2840, 17812, 17813, 4787, 17814, 17815, 7610, 17585, 25, 6057, 6058, 3373, 28, 1942, 1044, 1045, 1, 31, 3, 760, 17565, 746, 17566, 8251, 17816, 2352, 17817, 17818, 1109, 6145, 32, 1014, 17596, 17819, 17820, 17821), 4)
 
     _NAME = 'RidgeClassifierCV'
     _PARAMS = ('alphas', 'fit_intercept', 'scoring', 'cv', 'class_weight', 'store_cv_results', 'numeric_mode', 'device')
@@ -49499,7 +49506,7 @@ class RidgeClassifierCV(_Estimator):
     classes_ = _Attribute('classes_', 1, -1, 'The sorted class labels.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
     cv_results_ = _Attribute('cv_results_', 3, -1, "Each sample's squared leave-one-out error for each coded target and alpha, shape (n_samples, n_targets, n_alphas): one target for two classes, one per class for more (store_cv_results=True with cv=None). With a `scoring`, the leave-one-out predictions.")
-_set_docs(RidgeClassifierCV, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('decision_function', (13862, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(RidgeClassifierCV, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('decision_function', (13869, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- NearestCentroid
@@ -49513,7 +49520,7 @@ _M_NearestCentroid_score = _Method('NearestCentroid', 'score', 0)
 
 
 class NearestCentroid(_Estimator):
-    __doc__ = _doc((17815, 1, 2, 3, 2021, 17816, 17817, 17818, 17819, 17820, 28, 2112, 30, 1, 31, 3, 1109, 17821, 17822, 17823, 17824, 17825, 17826, 17827, 17828, 17829, 32, 33), 4)
+    __doc__ = _doc((17822, 1, 2, 3, 2021, 17823, 17824, 17825, 17826, 17827, 28, 2112, 30, 1, 31, 3, 1109, 17828, 17829, 17830, 17831, 17832, 17833, 17834, 17835, 17836, 32, 33), 4)
 
     _NAME = 'NearestCentroid'
     _PARAMS = ('metric', 'shrink_threshold', 'priors', 'device')
@@ -49558,7 +49565,7 @@ class NearestCentroid(_Estimator):
     within_class_std_dev_ = _Attribute('within_class_std_dev_', 1, -1, 'Pooled within-class standard deviation of each feature.')
     class_prior_ = _Attribute('class_prior_', 1, -1, 'Prior probability of each class.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
-_set_docs(NearestCentroid, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('decision_function', (13862, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict_log_proba', (2179, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(NearestCentroid, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('decision_function', (13869, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict_proba', (1907, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict_log_proba', (2179, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- LocalOutlierFactor
@@ -49577,7 +49584,7 @@ _M_LocalOutlierFactor_score_samples = _Method('LocalOutlierFactor', 'score_sampl
 
 
 class LocalOutlierFactor(_Estimator):
-    __doc__ = _doc((17830, 1, 2, 3, 17831, 17832, 2091, 17833, 17834, 17835, 2099, 8349, 8350, 8351, 17836, 17837, 17838, 17839, 17840, 8358, 8359, 8360, 2037, 8361, 17841, 17842, 17843, 17844, 17845, 17846, 17847, 17848, 1144, 5814, 28, 5606, 5607, 1, 31, 3, 17849, 17850, 8389, 8390, 8391, 8392, 8393, 8394, 2050, 17851, 17852, 17853, 17854, 17855, 5777, 17856, 14398, 17857, 2049, 1958, 32, 33), 4)
+    __doc__ = _doc((17837, 1, 2, 3, 17838, 17839, 2091, 17840, 17841, 17842, 2099, 8356, 8357, 8358, 17843, 17844, 17845, 17846, 17847, 8365, 8366, 8367, 2037, 8368, 17848, 17849, 17850, 17851, 17852, 17853, 17854, 17855, 1144, 5821, 28, 5613, 5614, 1, 31, 3, 17856, 17857, 8396, 8397, 8398, 8399, 8400, 8401, 2050, 17858, 17859, 17860, 17861, 17862, 5784, 17863, 14405, 17864, 2049, 1958, 32, 33), 4)
 
     _NAME = 'LocalOutlierFactor'
     _PARAMS = ('n_neighbors', 'algorithm', 'leaf_size', 'metric', 'p', 'metric_params', 'contamination', 'novelty', 'n_jobs', 'device')
@@ -49628,7 +49635,7 @@ class LocalOutlierFactor(_Estimator):
     n_neighbors_ = _Attribute('n_neighbors_', 0, -1, 'Number of neighbors actually used (at most the training rows minus one).')
     n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of training rows.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
-_set_docs(LocalOutlierFactor, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5738, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('decision_function', (13862, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('kneighbors', (17858, 17859, 17860, 17861, 17862, 1, 58, 59, 60, 61, 8403, 17863, 8405, 8406, 1, 64, 65, 77, 78, 79, 17864, 2552, 17865), 8), ('kneighbors_graph', (17866, 17867, 17868, 17869, 1, 58, 59, 60, 61, 8403, 17863, 8416, 8417, 1, 64, 65, 8418, 3279, 8419, 8420, 82, 17870, 8422, 8447), 8), ('score_samples', (13863, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8),), _doc)
+_set_docs(LocalOutlierFactor, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (5745, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('decision_function', (13869, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('kneighbors', (17865, 17866, 17867, 17868, 17869, 1, 58, 59, 60, 61, 8410, 17870, 8412, 8413, 1, 64, 65, 77, 78, 79, 17871, 2552, 17872), 8), ('kneighbors_graph', (17873, 17874, 17875, 17876, 1, 58, 59, 60, 61, 8410, 17870, 8423, 8424, 1, 64, 65, 8425, 3279, 8426, 8427, 82, 17877, 8429, 8454), 8), ('score_samples', (13870, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8),), _doc)
 
 
 # ---- OneClassSVM
@@ -49641,7 +49648,7 @@ _M_OneClassSVM_score_samples = _Method('OneClassSVM', 'score_samples', 1)
 
 
 class OneClassSVM(_Estimator):
-    __doc__ = _doc((17871, 1, 2, 3, 5795, 17872, 16743, 5874, 5875, 17873, 17874, 5898, 5877, 2658, 17875, 15266, 17876, 5900, 5901, 5902, 5903, 17877, 5814, 1148, 7253, 5914, 17878, 25, 1876, 1005, 28, 17879, 30, 1, 31, 3, 5927, 17880, 5929, 17881, 17882, 17883, 15244, 17884, 5777, 17885, 5945, 5946, 534, 17886, 5947, 5974, 5975, 17887, 17888, 5971, 5972, 5950, 5951, 32, 33), 4)
+    __doc__ = _doc((17878, 1, 2, 3, 5802, 17879, 16750, 5881, 5882, 17880, 17881, 5905, 5884, 2658, 17882, 15273, 17883, 5907, 5908, 5909, 5910, 17884, 5821, 1148, 7260, 5921, 17885, 25, 1876, 1005, 28, 17886, 30, 1, 31, 3, 5934, 17887, 5936, 17888, 17889, 17890, 15251, 17891, 5784, 17892, 5952, 5953, 534, 17893, 5954, 5981, 5982, 17894, 17895, 5978, 5979, 5957, 5958, 32, 33), 4)
 
     _NAME = 'OneClassSVM'
     _PARAMS = ('kernel', 'degree', 'gamma', 'coef0', 'tol', 'nu', 'shrinking', 'cache_size', 'verbose', 'max_iter', 'numeric_mode', 'device')
@@ -49689,7 +49696,7 @@ class OneClassSVM(_Estimator):
     n_support_ = _Attribute('n_support_', 0, -1, 'Number of support vectors.')
     shape_fit_ = _Attribute('shape_fit_', 1, -1, 'The shape (n_samples, n_features) of the training X.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
-_set_docs(OneClassSVM, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('fit_predict', (5738, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('decision_function', (13862, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score_samples', (13863, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8),), _doc)
+_set_docs(OneClassSVM, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 66, 67), 8), ('fit_predict', (5745, 1, 58, 59, 60, 61, 62, 63, 778, 779, 1, 64, 65, 1024), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('decision_function', (13869, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('score_samples', (13870, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8),), _doc)
 
 
 # ---- KernelPCA
@@ -49706,7 +49713,7 @@ _K_M_KernelPCA_get_feature_names_out = ((b'input_features', ''),)
 
 
 class KernelPCA(_Estimator):
-    __doc__ = _doc((17889, 1, 2, 3, 2144, 17890, 5868, 17891, 17892, 3734, 17893, 5874, 5875, 15384, 5877, 5805, 5878, 5879, 5880, 960, 17894, 17895, 17896, 17897, 17212, 17898, 17899, 17900, 17901, 17902, 17036, 17217, 17218, 17903, 6058, 17220, 17221, 17904, 1930, 17905, 17906, 17907, 17908, 135, 17909, 17910, 17911, 5995, 2485, 2486, 2487, 2488, 978, 16656, 1144, 5814, 25, 1876, 1005, 28, 5816, 5817, 181, 1, 31, 3, 15393, 17912, 15396, 17913, 5883, 17914, 17248, 17249, 17250, 17251, 17915, 17916, 17917, 17918, 15424, 17919, 17920, 32, 33), 4)
+    __doc__ = _doc((17896, 1, 2, 3, 2144, 17897, 5875, 17898, 17899, 3734, 17900, 5881, 5882, 15391, 5884, 5812, 5885, 5886, 5887, 960, 17901, 17902, 17903, 17904, 17219, 17905, 17906, 17907, 17908, 17909, 17043, 17224, 17225, 17910, 6065, 17227, 17228, 17911, 1930, 17912, 17913, 17914, 17915, 135, 17916, 17917, 17918, 6002, 2485, 2486, 2487, 2488, 978, 16663, 1144, 5821, 25, 1876, 1005, 28, 5823, 5824, 181, 1, 31, 3, 15400, 17919, 15403, 17920, 5890, 17921, 17255, 17256, 17257, 17258, 17922, 17923, 17924, 17925, 15431, 17926, 17927, 32, 33), 4)
 
     _NAME = 'KernelPCA'
     _PARAMS = ('n_components', 'kernel', 'gamma', 'degree', 'coef0', 'kernel_params', 'alpha', 'fit_inverse_transform', 'eigen_solver', 'tol', 'max_iter', 'iterated_power', 'remove_zero_eig', 'random_state', 'copy_X', 'n_jobs', 'numeric_mode', 'device')
@@ -49750,7 +49757,7 @@ class KernelPCA(_Estimator):
     X_transformed_fit_ = _Attribute('X_transformed_fit_', 2, -1, 'The transformed training rows the pre-image map was fitted on (only with fit_inverse_transform=True).')
     gamma_ = _Attribute('gamma_', 0, -1, 'The kernel coefficient the fit used: gamma, or 1 / n_features_in_ when gamma is None, rounded to float32 as the kernels read it.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
-_set_docs(KernelPCA, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 17921, 17922, 1, 64, 65, 1139), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (17923, 17924, 17925, 2061, 1, 58, 59, 1166, 17926, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(KernelPCA, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 17928, 17929, 1, 64, 65, 1139), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (17930, 17931, 17932, 2061, 1, 58, 59, 1166, 17933, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- KernelCenterer
@@ -49766,7 +49773,7 @@ _K_M_KernelCenterer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class KernelCenterer(_Estimator):
-    __doc__ = _doc((17927, 17928, 17929, 1, 2, 3, 28, 14056, 528, 529, 1, 31, 3, 17248, 17930, 17250, 17931, 32, 17932), 4)
+    __doc__ = _doc((17934, 17935, 17936, 1, 2, 3, 28, 14063, 528, 529, 1, 31, 3, 17255, 17937, 17257, 17938, 32, 17939), 4)
 
     _NAME = 'KernelCenterer'
     _PARAMS = ('device',)
@@ -49801,7 +49808,7 @@ class KernelCenterer(_Estimator):
     K_fit_rows_ = _Attribute('K_fit_rows_', 1, -1, 'The mean of each column of the fitted kernel K.')
     K_fit_all_ = _Attribute('K_fit_all_', 0, -1, 'The mean of the fitted kernel K (the mean of K_fit_rows_).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns of the kernel seen at fit (its number of rows).')
-_set_docs(KernelCenterer, (('fit', (17933, 17934, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (17935, 17936, 1, 58, 59, 60, 61, 3377, 17937, 1, 64, 65, 586), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('get_feature_names_out', (17938, 17939, 1, 58, 59, 1166, 17926, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(KernelCenterer, (('fit', (17940, 17941, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (17942, 17943, 1, 58, 59, 60, 61, 3377, 17944, 1, 64, 65, 586), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 586), 8), ('get_feature_names_out', (17945, 17946, 1, 58, 59, 1166, 17933, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- PolynomialCountSketch
@@ -49815,7 +49822,7 @@ _K_M_PolynomialCountSketch_get_feature_names_out = ((b'input_features', ''),)
 
 
 class PolynomialCountSketch(_Estimator):
-    __doc__ = _doc((17940, 1, 2, 3, 17941, 17942, 17943, 17944, 17945, 17946, 5809, 17947, 135, 17948, 17949, 7470, 103, 104, 105, 106, 28, 17950, 17951, 3373, 1, 31, 3, 17952, 17953, 17954, 17955, 32, 33), 4)
+    __doc__ = _doc((17947, 1, 2, 3, 17948, 17949, 17950, 17951, 17952, 17953, 5816, 17954, 135, 17955, 17956, 7477, 103, 104, 105, 106, 28, 17957, 17958, 3373, 1, 31, 3, 17959, 17960, 17961, 17962, 32, 33), 4)
 
     _NAME = 'PolynomialCountSketch'
     _PARAMS = ('gamma', 'degree', 'coef0', 'n_components', 'random_state', 'device')
@@ -49849,7 +49856,7 @@ class PolynomialCountSketch(_Estimator):
     indexHash_ = _Attribute('indexHash_', 2, -1, 'Hash indices of each degree, over the features and the constant column.')
     bitHash_ = _Attribute('bitHash_', 2, -1, 'Hash signs of each degree, over the features and the constant column.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
-_set_docs(PolynomialCountSketch, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('get_feature_names_out', (17923, 17924, 17925, 2061, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(PolynomialCountSketch, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('get_feature_names_out', (17930, 17931, 17932, 2061, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- AdditiveChi2Sampler
@@ -49863,7 +49870,7 @@ _K_M_AdditiveChi2Sampler_get_feature_names_out = ((b'input_features', ''),)
 
 
 class AdditiveChi2Sampler(_Estimator):
-    __doc__ = _doc((17956, 1, 2, 3, 17957, 17958, 17959, 17960, 25, 1876, 1005, 28, 17961, 2726, 1, 31, 3, 32, 33), 4)
+    __doc__ = _doc((17963, 1, 2, 3, 17964, 17965, 17966, 17967, 25, 1876, 1005, 28, 17968, 2726, 1, 31, 3, 32, 33), 4)
 
     _NAME = 'AdditiveChi2Sampler'
     _PARAMS = ('sample_steps', 'sample_interval', 'numeric_mode', 'device')
@@ -49896,7 +49903,7 @@ class AdditiveChi2Sampler(_Estimator):
         return self._named(_M_AdditiveChi2Sampler_get_feature_names_out, None, None, None, _given(_D_M_AdditiveChi2Sampler_get_feature_names_out, (input_features,), _K_M_AdditiveChi2Sampler_get_feature_names_out))
 
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
-_set_docs(AdditiveChi2Sampler, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('get_feature_names_out', (17923, 17924, 17925, 2061, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(AdditiveChi2Sampler, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('get_feature_names_out', (17930, 17931, 17932, 2061, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- SkewedChi2Sampler
@@ -49910,7 +49917,7 @@ _K_M_SkewedChi2Sampler_get_feature_names_out = ((b'input_features', ''),)
 
 
 class SkewedChi2Sampler(_Estimator):
-    __doc__ = _doc((17962, 1, 2, 3, 17963, 17964, 5809, 17947, 135, 17965, 16980, 7470, 103, 104, 105, 106, 25, 1876, 1005, 28, 17961, 2726, 1, 31, 3, 17966, 17967, 17968, 17969, 32, 33), 4)
+    __doc__ = _doc((17969, 1, 2, 3, 17970, 17971, 5816, 17954, 135, 17972, 16987, 7477, 103, 104, 105, 106, 25, 1876, 1005, 28, 17968, 2726, 1, 31, 3, 17973, 17974, 17975, 17976, 32, 33), 4)
 
     _NAME = 'SkewedChi2Sampler'
     _PARAMS = ('skewedness', 'n_components', 'random_state', 'numeric_mode', 'device')
@@ -49944,7 +49951,7 @@ class SkewedChi2Sampler(_Estimator):
     random_weights_ = _Attribute('random_weights_', 2, -1, 'Random projection weights.')
     random_offset_ = _Attribute('random_offset_', 1, -1, 'Random offsets.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
-_set_docs(SkewedChi2Sampler, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('get_feature_names_out', (17923, 17924, 17925, 2061, 1, 58, 59, 1166, 17926, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(SkewedChi2Sampler, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('get_feature_names_out', (17930, 17931, 17932, 2061, 1, 58, 59, 1166, 17933, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- LabelPropagation
@@ -49956,7 +49963,7 @@ _M_LabelPropagation_score = _Method('LabelPropagation', 'score', 0)
 
 
 class LabelPropagation(_Estimator):
-    __doc__ = _doc((17970, 1, 2, 3, 5795, 17971, 17972, 17973, 17974, 17975, 599, 16736, 2658, 7236, 1144, 5814, 25, 1876, 1005, 28, 2112, 30, 1, 31, 3, 1109, 17976, 17977, 17978, 17979, 17980, 7552, 17981, 534, 5390, 1115, 17982, 32, 33), 4)
+    __doc__ = _doc((17977, 1, 2, 3, 5802, 17978, 17979, 17980, 17981, 17982, 599, 16743, 2658, 7243, 1144, 5821, 25, 1876, 1005, 28, 2112, 30, 1, 31, 3, 1109, 17983, 17984, 17985, 17986, 17987, 7559, 17988, 534, 5397, 1115, 17989, 32, 33), 4)
 
     _NAME = 'LabelPropagation'
     _PARAMS = ('kernel', 'gamma', 'n_neighbors', 'max_iter', 'tol', 'n_jobs', 'numeric_mode', 'device')
@@ -50007,7 +50014,7 @@ _M_LabelSpreading_score = _Method('LabelSpreading', 'score', 0)
 
 
 class LabelSpreading(_Estimator):
-    __doc__ = _doc((17983, 1, 2, 3, 5795, 17971, 17972, 17973, 17974, 17975, 16809, 17984, 17985, 16736, 2658, 7236, 1144, 5814, 25, 1876, 1005, 28, 2112, 30, 1, 31, 3, 1109, 17976, 17977, 17978, 17979, 17980, 7552, 17981, 534, 5390, 1115, 17982, 32, 33), 4)
+    __doc__ = _doc((17990, 1, 2, 3, 5802, 17978, 17979, 17980, 17981, 17982, 16816, 17991, 17992, 16743, 2658, 7243, 1144, 5821, 25, 1876, 1005, 28, 2112, 30, 1, 31, 3, 1109, 17983, 17984, 17985, 17986, 17987, 7559, 17988, 534, 5397, 1115, 17989, 32, 33), 4)
 
     _NAME = 'LabelSpreading'
     _PARAMS = ('kernel', 'gamma', 'n_neighbors', 'alpha', 'max_iter', 'tol', 'n_jobs', 'numeric_mode', 'device')
@@ -50060,7 +50067,7 @@ _K_M_KNNImputer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class KNNImputer(_Estimator):
-    __doc__ = _doc((17986, 1, 2, 3, 17987, 17988, 8338, 17989, 17990, 17991, 17992, 17993, 1915, 16656, 2676, 17994, 2678, 17995, 28, 17996, 7442, 1, 31, 3, 32, 33, 2050, 17851, 17997, 17998, 17999, 18000), 4)
+    __doc__ = _doc((17993, 1, 2, 3, 17994, 17995, 8345, 17996, 17997, 17998, 17999, 18000, 1915, 16663, 2676, 18001, 2678, 18002, 28, 18003, 7449, 1, 31, 3, 32, 33, 2050, 17858, 18004, 18005, 18006, 18007), 4)
 
     _NAME = 'KNNImputer'
     _PARAMS = ('missing_values', 'n_neighbors', 'weights', 'metric', 'copy', 'add_indicator', 'keep_empty_features', 'device')
@@ -50096,7 +50103,7 @@ class KNNImputer(_Estimator):
     _fit_X = _Attribute('_fit_X', 2, -1, "The training rows (scikit-learn's private _fit_X).")
     _valid_mask = _Attribute('_valid_mask', 1, -1, "1 for each column with at least one value at fit (scikit-learn's private _valid_mask).")
     _missing_features = _Attribute('_missing_features', 1, -1, 'The columns that had a missing value at fit.')
-_set_docs(KNNImputer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('get_feature_names_out', (17923, 17924, 17925, 2061, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(KNNImputer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('get_feature_names_out', (17930, 17931, 17932, 2061, 1, 58, 59, 1166, 2707, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- SVGP
@@ -50109,7 +50116,7 @@ _M_SVGP_score = _Method('SVGP', 'score', 0)
 
 
 class SVGP(_Estimator):
-    __doc__ = _doc((18001, 1, 2, 3, 18002, 18003, 18004, 18005, 18006, 18007, 18008, 18009, 18010, 18011, 18012, 18013, 25, 1876, 1005, 28, 2112, 30, 1, 31, 3, 18014, 18015, 18016, 18017, 18018, 18019, 18020, 18021, 18022, 18023, 18024, 18025, 18026, 18027, 32, 33), 4)
+    __doc__ = _doc((18008, 1, 2, 3, 18009, 18010, 18011, 18012, 18013, 18014, 18015, 18016, 18017, 18018, 18019, 18020, 25, 1876, 1005, 28, 2112, 30, 1, 31, 3, 18021, 18022, 18023, 18024, 18025, 18026, 18027, 18028, 18029, 18030, 18031, 18032, 18033, 18034, 32, 33), 4)
 
     _NAME = 'SVGP'
     _PARAMS = ('n_inducing', 'inducing_points', 'kernel_variance', 'lengthscale', 'noise_variance', 'jitter', 'numeric_mode', 'device')
@@ -50153,7 +50160,7 @@ class SVGP(_Estimator):
     elbo_ = _Attribute('elbo_', 0, -1, 'Evidence lower bound at the end of the fit.')
     precision_ = _Attribute('precision_', 0, -1, "Arithmetic of the fit: 'float-float'.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
-_set_docs(SVGP, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_f', (18028, 18029, 1, 58, 59, 60, 61, 1, 64, 65, 5268, 3627, 3628, 18030, 5270, 18031), 8), ('predict_y', (18032, 18033, 1, 58, 59, 60, 61, 1, 64, 65, 5268, 3627, 3628, 18034, 5270, 18035), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(SVGP, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_f', (18035, 18036, 1, 58, 59, 60, 61, 1, 64, 65, 5275, 3627, 3628, 18037, 5277, 18038), 8), ('predict_y', (18039, 18040, 1, 58, 59, 60, 61, 1, 64, 65, 5275, 3627, 3628, 18041, 5277, 18042), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- SingleCellData
@@ -50177,7 +50184,7 @@ _S_M_SingleCellData_describe = ((b'container', '', None), (b'modalities', '', No
 
 
 class SingleCellData(_Estimator):
-    __doc__ = _doc((18036, 18037, 18038), 4)
+    __doc__ = _doc((18043, 18044, 18045), 4)
 
     _NAME = 'SingleCellData'
     _PARAMS = ()
@@ -50203,7 +50210,7 @@ class SingleCellData(_Estimator):
 
     def describe(self, container=_D_M_SingleCellData_describe[0], *, modalities=_D_M_SingleCellData_describe[1]):
         return self._admit(_M_SingleCellData_describe, (container, modalities), _D_M_SingleCellData_describe, _S_M_SingleCellData_describe, ())
-_set_docs(SingleCellData, (('set', (18039, 18040, 18041, 18042, 18043, 18044, 18045, 18046, 18047, 18048, 18049, 18050, 18051, 18052, 18053, 1, 58, 59, 18054, 18055, 18056, 18057, 18058, 18059, 18060, 18061, 18062, 18063, 18064, 18065, 18066, 18067, 18068, 18069, 18070, 18071, 18072, 18073, 18074, 18075, 18076, 6927, 18077, 18078, 18079, 18080, 18081, 18082, 18083, 18084, 18085, 18086, 18087, 18088, 18089, 18090, 18091, 3377, 18092, 18093, 18094, 18095, 18096, 18097, 18098, 18099, 18100, 18101, 18102, 18103, 18104, 18105, 18106, 18107, 18108, 18109, 1, 64, 65, 2268, 18110), 8), ('get', (18111, 18112, 18113, 18114, 1, 58, 59, 18074, 18115, 18116, 18117, 18118, 18119, 18100, 18120, 18121, 18103, 18122, 18106, 18123, 18124, 1, 64, 65, 12440, 18125, 3280, 18126, 18127, 18128, 18129, 18130, 18131, 18132, 18133, 18134, 18135, 3284, 18136, 18137, 18138, 18139), 8), ('keys', (18140, 18141, 1, 58, 59, 18074, 18115, 1, 64, 65, 6938, 18142), 8), ('describe', (18143, 18144, 18145, 18146, 1, 58, 59, 18147, 18148, 18149, 18150, 1, 64, 65, 18151, 18152), 8),), _doc)
+_set_docs(SingleCellData, (('set', (18046, 18047, 18048, 18049, 18050, 18051, 18052, 18053, 18054, 18055, 18056, 18057, 18058, 18059, 18060, 1, 58, 59, 18061, 18062, 18063, 18064, 18065, 18066, 18067, 18068, 18069, 18070, 18071, 18072, 18073, 18074, 18075, 18076, 18077, 18078, 18079, 18080, 18081, 18082, 18083, 6934, 18084, 18085, 18086, 18087, 18088, 18089, 18090, 18091, 18092, 18093, 18094, 18095, 18096, 18097, 18098, 3377, 18099, 18100, 18101, 18102, 18103, 18104, 18105, 18106, 18107, 18108, 18109, 18110, 18111, 18112, 18113, 18114, 18115, 18116, 1, 64, 65, 2268, 18117), 8), ('get', (18118, 18119, 18120, 18121, 1, 58, 59, 18081, 18122, 18123, 18124, 18125, 18126, 18107, 18127, 18128, 18110, 18129, 18113, 18130, 18131, 1, 64, 65, 12447, 18132, 3280, 18133, 18134, 18135, 18136, 18137, 18138, 18139, 18140, 18141, 18142, 3284, 18143, 18144, 18145, 18146), 8), ('keys', (18147, 18148, 1, 58, 59, 18081, 18122, 1, 64, 65, 6945, 18149), 8), ('describe', (18150, 18151, 18152, 18153, 1, 58, 59, 18154, 18155, 18156, 18157, 1, 64, 65, 18158, 18159), 8),), _doc)
 
 
 # ---- RAdam
@@ -50263,7 +50270,7 @@ _S_M_RAdam_leave = ()
 
 
 class RAdam(_Estimator):
-    __doc__ = _doc((18153, 18154, 18155, 18156, 1, 2, 3, 9877, 18157, 18158, 18159, 6244, 9881, 1103, 10282, 1105, 10138, 1081, 10252, 10105, 10285, 9887, 18160, 18161, 25, 1418, 1419, 28, 1420, 606, 9893, 9894, 18162, 18163, 18164, 18165, 9901, 9902, 18166, 18167, 18168, 18169, 1, 31, 3, 9908, 9909, 9910, 10201, 9920, 9921, 9922, 18170, 18171, 10153, 10204), 4)
+    __doc__ = _doc((18160, 18161, 18162, 18163, 1, 2, 3, 9884, 18164, 18165, 18166, 6251, 9888, 1103, 10289, 1105, 10145, 1081, 10259, 10112, 10292, 9894, 18167, 18168, 25, 1418, 1419, 28, 1420, 606, 9900, 9901, 18169, 18170, 18171, 18172, 9908, 9909, 18173, 18174, 18175, 18176, 1, 31, 3, 9915, 9916, 9917, 10208, 9927, 9928, 9929, 18177, 18178, 10160, 10211), 4)
 
     _NAME = 'RAdam'
     _PARAMS = ('params', 'lr', 'betas', 'eps', 'weight_decay', 'decoupled_weight_decay', 'maximize', 'numeric_mode', 'device', 'module', 'groups')
@@ -50336,7 +50343,7 @@ class RAdam(_Estimator):
     lr = _PropertySetter('lr', 'set_lr', lr)
     t = _PropertySetter('t', 'set_t', t)
     state = _PropertySetter('state', 'set_state', state, named=True)
-_set_docs(RAdam, (('_bind_params', (9931, 9932, 9933, 9934, 1, 58, 59, 9950, 9936, 9937, 9938, 9939, 9940, 1, 64, 65, 2268, 9599), 8), ('step', (9941, 10156, 10157, 10158, 10159, 10160, 10161, 10162, 1, 58, 59, 9950, 9951, 9952, 10163, 10164, 9958, 9959, 1, 64, 65, 1266, 10024), 8), ('zero_grad', (9975, 9976, 9977, 1, 58, 59, 9978, 9979, 9980, 9981, 1, 64, 65, 2268, 9599), 8), ('state_dict', (10165, 10166, 10167, 10168, 1, 64, 65, 9988, 10169, 10170, 10171, 10172, 10173, 10174), 8), ('param_groups', (10175, 10176, 10177, 10178, 1, 64, 65, 9995, 9996), 8), ('add_param_group', (9997, 9998, 9999, 10000, 10001, 1, 58, 59, 10002, 10003, 10004, 10005, 10006, 1, 64, 65, 2268, 9599), 8), ('set_group_option', (10007, 10008, 10009, 10010, 1, 58, 59, 10011, 10012, 4270, 10013, 10014, 10015, 1, 64, 65, 2268, 9599), 8), ('set_lr', (10041, 1, 58, 59, 10042, 10043, 1, 64, 65, 2268, 9599), 8), ('set_t', (10044, 1, 58, 59, 10045, 10046, 1, 64, 65, 2268, 9599), 8), ('set_state', (10179, 10180, 1, 58, 59, 6703, 10181, 10182, 10183, 1, 64, 65, 2268, 9599), 8), ('step_all_reduce', (10062, 10184, 10185, 1, 58, 59, 9968, 9969, 10067, 10068, 10069, 10186, 10187, 10071, 10188, 10189, 1, 64, 65, 1266, 10024), 8), ('join', (10190, 1, 58, 59, 9968, 9969, 10076, 10077, 10078, 10191, 10080, 10192, 10082, 10193, 10084, 10085, 10086, 10087, 1, 64, 65, 1266, 10024), 8), ('leave', (10088, 1, 64, 65, 10089, 10090), 8),), _doc)
+_set_docs(RAdam, (('_bind_params', (9938, 9939, 9940, 9941, 1, 58, 59, 9957, 9943, 9944, 9945, 9946, 9947, 1, 64, 65, 2268, 9606), 8), ('step', (9948, 10163, 10164, 10165, 10166, 10167, 10168, 10169, 1, 58, 59, 9957, 9958, 9959, 10170, 10171, 9965, 9966, 1, 64, 65, 1266, 10031), 8), ('zero_grad', (9982, 9983, 9984, 1, 58, 59, 9985, 9986, 9987, 9988, 1, 64, 65, 2268, 9606), 8), ('state_dict', (10172, 10173, 10174, 10175, 1, 64, 65, 9995, 10176, 10177, 10178, 10179, 10180, 10181), 8), ('param_groups', (10182, 10183, 10184, 10185, 1, 64, 65, 10002, 10003), 8), ('add_param_group', (10004, 10005, 10006, 10007, 10008, 1, 58, 59, 10009, 10010, 10011, 10012, 10013, 1, 64, 65, 2268, 9606), 8), ('set_group_option', (10014, 10015, 10016, 10017, 1, 58, 59, 10018, 10019, 4270, 10020, 10021, 10022, 1, 64, 65, 2268, 9606), 8), ('set_lr', (10048, 1, 58, 59, 10049, 10050, 1, 64, 65, 2268, 9606), 8), ('set_t', (10051, 1, 58, 59, 10052, 10053, 1, 64, 65, 2268, 9606), 8), ('set_state', (10186, 10187, 1, 58, 59, 6710, 10188, 10189, 10190, 1, 64, 65, 2268, 9606), 8), ('step_all_reduce', (10069, 10191, 10192, 1, 58, 59, 9975, 9976, 10074, 10075, 10076, 10193, 10194, 10078, 10195, 10196, 1, 64, 65, 1266, 10031), 8), ('join', (10197, 1, 58, 59, 9975, 9976, 10083, 10084, 10085, 10198, 10087, 10199, 10089, 10200, 10091, 10092, 10093, 10094, 1, 64, 65, 1266, 10031), 8), ('leave', (10095, 1, 64, 65, 10096, 10097), 8),), _doc)
 
 
 # ---- Adadelta
@@ -50396,7 +50403,7 @@ _S_M_Adadelta_leave = ()
 
 
 class Adadelta(_Estimator):
-    __doc__ = _doc((18172, 18154, 18155, 18156, 1, 2, 3, 9877, 18157, 18158, 18159, 18173, 18174, 15025, 18175, 10251, 10138, 1081, 10252, 10144, 10145, 9887, 18176, 18161, 25, 1418, 1419, 28, 1420, 606, 9893, 9894, 18162, 18163, 18164, 18165, 9901, 9902, 18177, 18178, 18179, 18180, 1, 31, 3, 9908, 9909, 9910, 10201, 9920, 9921, 9922, 18170, 18171, 10153, 10204), 4)
+    __doc__ = _doc((18179, 18161, 18162, 18163, 1, 2, 3, 9884, 18164, 18165, 18166, 18180, 18181, 15032, 18182, 10258, 10145, 1081, 10259, 10151, 10152, 9894, 18183, 18168, 25, 1418, 1419, 28, 1420, 606, 9900, 9901, 18169, 18170, 18171, 18172, 9908, 9909, 18184, 18185, 18186, 18187, 1, 31, 3, 9915, 9916, 9917, 10208, 9927, 9928, 9929, 18177, 18178, 10160, 10211), 4)
 
     _NAME = 'Adadelta'
     _PARAMS = ('params', 'lr', 'rho', 'eps', 'weight_decay', 'foreach', 'maximize', 'numeric_mode', 'device', 'module', 'groups')
@@ -50469,7 +50476,7 @@ class Adadelta(_Estimator):
     lr = _PropertySetter('lr', 'set_lr', lr)
     t = _PropertySetter('t', 'set_t', t)
     state = _PropertySetter('state', 'set_state', state, named=True)
-_set_docs(Adadelta, (('_bind_params', (9931, 9932, 9933, 9934, 1, 58, 59, 9950, 9936, 9937, 9938, 9939, 9940, 1, 64, 65, 2268, 9599), 8), ('step', (9941, 10156, 10157, 10158, 10159, 10160, 10161, 10162, 1, 58, 59, 9950, 9951, 9952, 10163, 10164, 9958, 9959, 1, 64, 65, 1266, 10024), 8), ('zero_grad', (9975, 9976, 9977, 1, 58, 59, 9978, 9979, 9980, 9981, 1, 64, 65, 2268, 9599), 8), ('state_dict', (10165, 10166, 10167, 10168, 1, 64, 65, 9988, 10169, 10170, 10171, 10172, 10173, 10174), 8), ('param_groups', (10175, 10176, 10177, 10178, 1, 64, 65, 9995, 9996), 8), ('add_param_group', (9997, 9998, 9999, 10000, 10001, 1, 58, 59, 10002, 10003, 10004, 10005, 10006, 1, 64, 65, 2268, 9599), 8), ('set_group_option', (10007, 10008, 10009, 10010, 1, 58, 59, 10011, 10012, 4270, 10013, 10014, 10015, 1, 64, 65, 2268, 9599), 8), ('set_lr', (10041, 1, 58, 59, 10042, 10043, 1, 64, 65, 2268, 9599), 8), ('set_t', (10044, 1, 58, 59, 10045, 10046, 1, 64, 65, 2268, 9599), 8), ('set_state', (10179, 10180, 1, 58, 59, 6703, 10181, 10182, 10183, 1, 64, 65, 2268, 9599), 8), ('step_all_reduce', (10062, 10184, 10185, 1, 58, 59, 9968, 9969, 10067, 10068, 10069, 10186, 10187, 10071, 10188, 10189, 1, 64, 65, 1266, 10024), 8), ('join', (10190, 1, 58, 59, 9968, 9969, 10076, 10077, 10078, 10191, 10080, 10192, 10082, 10193, 10084, 10085, 10086, 10087, 1, 64, 65, 1266, 10024), 8), ('leave', (10088, 1, 64, 65, 10089, 10090), 8),), _doc)
+_set_docs(Adadelta, (('_bind_params', (9938, 9939, 9940, 9941, 1, 58, 59, 9957, 9943, 9944, 9945, 9946, 9947, 1, 64, 65, 2268, 9606), 8), ('step', (9948, 10163, 10164, 10165, 10166, 10167, 10168, 10169, 1, 58, 59, 9957, 9958, 9959, 10170, 10171, 9965, 9966, 1, 64, 65, 1266, 10031), 8), ('zero_grad', (9982, 9983, 9984, 1, 58, 59, 9985, 9986, 9987, 9988, 1, 64, 65, 2268, 9606), 8), ('state_dict', (10172, 10173, 10174, 10175, 1, 64, 65, 9995, 10176, 10177, 10178, 10179, 10180, 10181), 8), ('param_groups', (10182, 10183, 10184, 10185, 1, 64, 65, 10002, 10003), 8), ('add_param_group', (10004, 10005, 10006, 10007, 10008, 1, 58, 59, 10009, 10010, 10011, 10012, 10013, 1, 64, 65, 2268, 9606), 8), ('set_group_option', (10014, 10015, 10016, 10017, 1, 58, 59, 10018, 10019, 4270, 10020, 10021, 10022, 1, 64, 65, 2268, 9606), 8), ('set_lr', (10048, 1, 58, 59, 10049, 10050, 1, 64, 65, 2268, 9606), 8), ('set_t', (10051, 1, 58, 59, 10052, 10053, 1, 64, 65, 2268, 9606), 8), ('set_state', (10186, 10187, 1, 58, 59, 6710, 10188, 10189, 10190, 1, 64, 65, 2268, 9606), 8), ('step_all_reduce', (10069, 10191, 10192, 1, 58, 59, 9975, 9976, 10074, 10075, 10076, 10193, 10194, 10078, 10195, 10196, 1, 64, 65, 1266, 10031), 8), ('join', (10197, 1, 58, 59, 9975, 9976, 10083, 10084, 10085, 10198, 10087, 10199, 10089, 10200, 10091, 10092, 10093, 10094, 1, 64, 65, 1266, 10031), 8), ('leave', (10095, 1, 64, 65, 10096, 10097), 8),), _doc)
 
 
 # ---- MultiStepLR
@@ -50486,7 +50493,7 @@ _S_M_MultiStepLR_state_dict = ()
 
 
 class MultiStepLR(_Estimator):
-    __doc__ = _doc((18181, 18182, 18183, 1, 2, 3, 10407, 10408, 10409, 18184, 18185, 18186, 10412, 10413, 10414, 10415, 1, 31, 3, 10416, 10417, 10418, 10419, 10420, 10421), 4)
+    __doc__ = _doc((18188, 18189, 18190, 1, 2, 3, 10414, 10415, 10416, 18191, 18192, 18193, 10419, 10420, 10421, 10422, 1, 31, 3, 10423, 10424, 10425, 10426, 10427, 10428), 4)
 
     _NAME = 'MultiStepLR'
     _PARAMS = ('optimizer', 'milestones', 'gamma', 'last_epoch')
@@ -50513,7 +50520,7 @@ class MultiStepLR(_Estimator):
     last_epoch = _LiveAttribute('last_epoch', _Attribute('last_epoch', 0, -1, 'The epochs stepped (0 after construction).'))
     base_lrs = _Attribute('base_lrs', 1, -1, "Each parameter group's initial learning rate.")
     optimizer = _LiveAttribute('optimizer', _Attribute('optimizer', 0, -1, 'The optimizer this schedule steps.'))
-_set_docs(MultiStepLR, (('step', (10422, 18187, 1, 58, 59, 10424, 18188), 8), ('get_last_lr', (10427, 1, 58, 59, 1, 64, 65, 10428, 10429), 8), ('state_dict', (18189, 10511, 1, 64, 65, 9988, 10432), 8),), _doc)
+_set_docs(MultiStepLR, (('step', (10429, 18194, 1, 58, 59, 10431, 18195), 8), ('get_last_lr', (10434, 1, 58, 59, 1, 64, 65, 10435, 10436), 8), ('state_dict', (18196, 10518, 1, 64, 65, 9995, 10439), 8),), _doc)
 
 
 # ---- CosineAnnealingLR
@@ -50530,7 +50537,7 @@ _S_M_CosineAnnealingLR_state_dict = ()
 
 
 class CosineAnnealingLR(_Estimator):
-    __doc__ = _doc((18190, 18191, 1, 2, 3, 10407, 10408, 10409, 18192, 18193, 18194, 18195, 10414, 10415, 1, 31, 3, 10416, 10417, 10418, 10419, 10420, 10421), 4)
+    __doc__ = _doc((18197, 18198, 1, 2, 3, 10414, 10415, 10416, 18199, 18200, 18201, 18202, 10421, 10422, 1, 31, 3, 10423, 10424, 10425, 10426, 10427, 10428), 4)
 
     _NAME = 'CosineAnnealingLR'
     _PARAMS = ('optimizer', 'T_max', 'eta_min', 'last_epoch')
@@ -50557,7 +50564,7 @@ class CosineAnnealingLR(_Estimator):
     last_epoch = _LiveAttribute('last_epoch', _Attribute('last_epoch', 0, -1, 'The epochs stepped (0 after construction).'))
     base_lrs = _Attribute('base_lrs', 1, -1, "Each parameter group's initial learning rate.")
     optimizer = _LiveAttribute('optimizer', _Attribute('optimizer', 0, -1, 'The optimizer this schedule steps.'))
-_set_docs(CosineAnnealingLR, (('step', (10422, 18187, 1, 58, 59, 10424, 18188), 8), ('get_last_lr', (10427, 1, 58, 59, 1, 64, 65, 10428, 10429), 8), ('state_dict', (18196, 10511, 1, 64, 65, 9988, 10432), 8),), _doc)
+_set_docs(CosineAnnealingLR, (('step', (10429, 18194, 1, 58, 59, 10431, 18195), 8), ('get_last_lr', (10434, 1, 58, 59, 1, 64, 65, 10435, 10436), 8), ('state_dict', (18203, 10518, 1, 64, 65, 9995, 10439), 8),), _doc)
 
 
 # ---- CosineAnnealingWarmRestarts
@@ -50574,7 +50581,7 @@ _S_M_CosineAnnealingWarmRestarts_state_dict = ()
 
 
 class CosineAnnealingWarmRestarts(_Estimator):
-    __doc__ = _doc((18197, 18198, 1, 2, 3, 10407, 10408, 10409, 18199, 18200, 18201, 18202, 18194, 18195, 10414, 10415, 1, 31, 3, 10416, 10417, 10418, 10419, 10420, 10421), 4)
+    __doc__ = _doc((18204, 18205, 1, 2, 3, 10414, 10415, 10416, 18206, 18207, 18208, 18209, 18201, 18202, 10421, 10422, 1, 31, 3, 10423, 10424, 10425, 10426, 10427, 10428), 4)
 
     _NAME = 'CosineAnnealingWarmRestarts'
     _PARAMS = ('optimizer', 'T_0', 'T_mult', 'eta_min', 'last_epoch')
@@ -50601,7 +50608,7 @@ class CosineAnnealingWarmRestarts(_Estimator):
     last_epoch = _LiveAttribute('last_epoch', _Attribute('last_epoch', 0, -1, 'The epochs stepped (0 after construction).'))
     base_lrs = _Attribute('base_lrs', 1, -1, "Each parameter group's initial learning rate.")
     optimizer = _LiveAttribute('optimizer', _Attribute('optimizer', 0, -1, 'The optimizer this schedule steps.'))
-_set_docs(CosineAnnealingWarmRestarts, (('step', (10422, 18187, 1, 58, 59, 10424, 18203), 8), ('get_last_lr', (10427, 1, 58, 59, 1, 64, 65, 10428, 10429), 8), ('state_dict', (18204, 10511, 1, 64, 65, 9988, 10432), 8),), _doc)
+_set_docs(CosineAnnealingWarmRestarts, (('step', (10429, 18194, 1, 58, 59, 10431, 18210), 8), ('get_last_lr', (10434, 1, 58, 59, 1, 64, 65, 10435, 10436), 8), ('state_dict', (18211, 10518, 1, 64, 65, 9995, 10439), 8),), _doc)
 
 
 # ---- ReduceLROnPlateau
@@ -50618,7 +50625,7 @@ _S_M_ReduceLROnPlateau_state_dict = ()
 
 
 class ReduceLROnPlateau(_Estimator):
-    __doc__ = _doc((18205, 18206, 18207, 18208, 1, 2, 3, 10407, 18209, 18210, 18211, 18212, 18213, 18214, 18215, 18216, 18217, 18218, 10562, 18219, 18220, 18221, 18222, 18223, 10516, 18224, 1105, 18225, 1, 31, 3, 10416, 10417, 10420, 18226), 4)
+    __doc__ = _doc((18212, 18213, 18214, 18215, 1, 2, 3, 10414, 18216, 18217, 18218, 18219, 18220, 18221, 18222, 18223, 18224, 18225, 10569, 18226, 18227, 18228, 18229, 18230, 10523, 18231, 1105, 18232, 1, 31, 3, 10423, 10424, 10427, 18233), 4)
 
     _NAME = 'ReduceLROnPlateau'
     _PARAMS = ('optimizer', 'mode', 'factor', 'patience', 'threshold', 'threshold_mode', 'cooldown', 'min_lr', 'eps')
@@ -50644,7 +50651,7 @@ class ReduceLROnPlateau(_Estimator):
 
     last_epoch = _Attribute('last_epoch', 0, -1, 'The epochs stepped (0 after construction).')
     optimizer = _LiveAttribute('optimizer', _Attribute('optimizer', 0, -1, 'The optimizer this schedule reduces.'))
-_set_docs(ReduceLROnPlateau, (('step', (18227, 18228, 1, 58, 59, 18229, 18230, 10424, 18231), 8), ('get_last_lr', (18232, 1, 58, 59, 1, 64, 65, 10428, 10429), 8), ('state_dict', (18233, 18234, 10511, 1, 64, 65, 9988, 10432), 8),), _doc)
+_set_docs(ReduceLROnPlateau, (('step', (18234, 18235, 1, 58, 59, 18236, 18237, 10431, 18238), 8), ('get_last_lr', (18239, 1, 58, 59, 1, 64, 65, 10435, 10436), 8), ('state_dict', (18240, 18241, 10518, 1, 64, 65, 9995, 10439), 8),), _doc)
 
 
 # ---- LinearLR
@@ -50661,7 +50668,7 @@ _S_M_LinearLR_state_dict = ()
 
 
 class LinearLR(_Estimator):
-    __doc__ = _doc((18235, 18236, 1, 2, 3, 10407, 10408, 10409, 18237, 18238, 18239, 18240, 18241, 18242, 10414, 10415, 1, 31, 3, 10416, 10417, 10418, 10419, 10420, 10421), 4)
+    __doc__ = _doc((18242, 18243, 1, 2, 3, 10414, 10415, 10416, 18244, 18245, 18246, 18247, 18248, 18249, 10421, 10422, 1, 31, 3, 10423, 10424, 10425, 10426, 10427, 10428), 4)
 
     _NAME = 'LinearLR'
     _PARAMS = ('optimizer', 'start_factor', 'end_factor', 'total_iters', 'last_epoch')
@@ -50688,7 +50695,7 @@ class LinearLR(_Estimator):
     last_epoch = _LiveAttribute('last_epoch', _Attribute('last_epoch', 0, -1, 'The epochs stepped (0 after construction).'))
     base_lrs = _Attribute('base_lrs', 1, -1, "Each parameter group's initial learning rate.")
     optimizer = _LiveAttribute('optimizer', _Attribute('optimizer', 0, -1, 'The optimizer this schedule steps.'))
-_set_docs(LinearLR, (('step', (10422, 18187, 1, 58, 59, 10424, 18188), 8), ('get_last_lr', (10427, 1, 58, 59, 1, 64, 65, 10428, 10429), 8), ('state_dict', (18243, 18244, 1, 64, 65, 9988, 10432), 8),), _doc)
+_set_docs(LinearLR, (('step', (10429, 18194, 1, 58, 59, 10431, 18195), 8), ('get_last_lr', (10434, 1, 58, 59, 1, 64, 65, 10435, 10436), 8), ('state_dict', (18250, 18251, 1, 64, 65, 9995, 10439), 8),), _doc)
 
 
 # ---- PolynomialLR
@@ -50705,7 +50712,7 @@ _S_M_PolynomialLR_state_dict = ()
 
 
 class PolynomialLR(_Estimator):
-    __doc__ = _doc((18245, 18246, 1, 2, 3, 10407, 10408, 10409, 18241, 18247, 18248, 18249, 10414, 10415, 1, 31, 3, 10416, 10417, 10418, 10419, 10420, 10421), 4)
+    __doc__ = _doc((18252, 18253, 1, 2, 3, 10414, 10415, 10416, 18248, 18254, 18255, 18256, 10421, 10422, 1, 31, 3, 10423, 10424, 10425, 10426, 10427, 10428), 4)
 
     _NAME = 'PolynomialLR'
     _PARAMS = ('optimizer', 'total_iters', 'power', 'last_epoch')
@@ -50732,7 +50739,7 @@ class PolynomialLR(_Estimator):
     last_epoch = _LiveAttribute('last_epoch', _Attribute('last_epoch', 0, -1, 'The epochs stepped (0 after construction).'))
     base_lrs = _Attribute('base_lrs', 1, -1, "Each parameter group's initial learning rate.")
     optimizer = _LiveAttribute('optimizer', _Attribute('optimizer', 0, -1, 'The optimizer this schedule steps.'))
-_set_docs(PolynomialLR, (('step', (10422, 18187, 1, 58, 59, 10424, 18188), 8), ('get_last_lr', (10427, 1, 58, 59, 1, 64, 65, 10428, 10429), 8), ('state_dict', (18250, 10511, 1, 64, 65, 9988, 10432), 8),), _doc)
+_set_docs(PolynomialLR, (('step', (10429, 18194, 1, 58, 59, 10431, 18195), 8), ('get_last_lr', (10434, 1, 58, 59, 1, 64, 65, 10435, 10436), 8), ('state_dict', (18257, 10518, 1, 64, 65, 9995, 10439), 8),), _doc)
 
 
 # ---- ConstantLR
@@ -50749,7 +50756,7 @@ _S_M_ConstantLR_state_dict = ()
 
 
 class ConstantLR(_Estimator):
-    __doc__ = _doc((18251, 18252, 1, 2, 3, 10407, 10408, 10409, 18253, 18254, 18241, 18255, 10414, 10415, 1, 31, 3, 10416, 10417, 10418, 10419, 10420, 10421), 4)
+    __doc__ = _doc((18258, 18259, 1, 2, 3, 10414, 10415, 10416, 18260, 18261, 18248, 18262, 10421, 10422, 1, 31, 3, 10423, 10424, 10425, 10426, 10427, 10428), 4)
 
     _NAME = 'ConstantLR'
     _PARAMS = ('optimizer', 'factor', 'total_iters', 'last_epoch')
@@ -50776,7 +50783,7 @@ class ConstantLR(_Estimator):
     last_epoch = _LiveAttribute('last_epoch', _Attribute('last_epoch', 0, -1, 'The epochs stepped (0 after construction).'))
     base_lrs = _Attribute('base_lrs', 1, -1, "Each parameter group's initial learning rate.")
     optimizer = _LiveAttribute('optimizer', _Attribute('optimizer', 0, -1, 'The optimizer this schedule steps.'))
-_set_docs(ConstantLR, (('step', (10422, 18187, 1, 58, 59, 10424, 18188), 8), ('get_last_lr', (10427, 1, 58, 59, 1, 64, 65, 10428, 10429), 8), ('state_dict', (18256, 10511, 1, 64, 65, 9988, 10432), 8),), _doc)
+_set_docs(ConstantLR, (('step', (10429, 18194, 1, 58, 59, 10431, 18195), 8), ('get_last_lr', (10434, 1, 58, 59, 1, 64, 65, 10435, 10436), 8), ('state_dict', (18263, 10518, 1, 64, 65, 9995, 10439), 8),), _doc)
 
 
 # ---- SequentialLR
@@ -50793,7 +50800,7 @@ _S_M_SequentialLR_state_dict = ()
 
 
 class SequentialLR(_Estimator):
-    __doc__ = _doc((18257, 18258, 18259, 1, 2, 3, 10407, 18260, 18261, 18262, 18210, 18184, 18263, 10414, 10415, 1, 31, 3, 10416, 10417, 10418, 10419, 10420, 10421), 4)
+    __doc__ = _doc((18264, 18265, 18266, 1, 2, 3, 10414, 18267, 18268, 18269, 18217, 18191, 18270, 10421, 10422, 1, 31, 3, 10423, 10424, 10425, 10426, 10427, 10428), 4)
 
     _NAME = 'SequentialLR'
     _PARAMS = ('optimizer', 'schedulers', 'milestones', 'last_epoch')
@@ -50820,7 +50827,7 @@ class SequentialLR(_Estimator):
     last_epoch = _LiveAttribute('last_epoch', _Attribute('last_epoch', 0, -1, 'The epochs stepped (0 after construction).'))
     base_lrs = _Attribute('base_lrs', 1, -1, "Each parameter group's initial learning rate.")
     optimizer = _LiveAttribute('optimizer', _Attribute('optimizer', 0, -1, 'The optimizer this schedule steps.'))
-_set_docs(SequentialLR, (('step', (18264, 18265), 8), ('get_last_lr', (10427, 1, 58, 59, 1, 64, 65, 10428, 10429), 8), ('state_dict', (18266, 18267, 1, 64, 65, 9988, 10432), 8),), _doc)
+_set_docs(SequentialLR, (('step', (18271, 18272), 8), ('get_last_lr', (10434, 1, 58, 59, 1, 64, 65, 10435, 10436), 8), ('state_dict', (18273, 18274, 1, 64, 65, 9995, 10439), 8),), _doc)
 
 
 # ---- ChainedScheduler
@@ -50837,7 +50844,7 @@ _S_M_ChainedScheduler_state_dict = ()
 
 
 class ChainedScheduler(_Estimator):
-    __doc__ = _doc((18268, 18269, 18270, 18271, 1, 2, 3, 18261, 18262, 18210, 18272, 18273, 1, 31, 3, 10420, 10421), 4)
+    __doc__ = _doc((18275, 18276, 18277, 18278, 1, 2, 3, 18268, 18269, 18217, 18279, 18280, 1, 31, 3, 10427, 10428), 4)
 
     _NAME = 'ChainedScheduler'
     _PARAMS = ('schedulers', 'optimizer')
@@ -50862,7 +50869,7 @@ class ChainedScheduler(_Estimator):
         return self._admit(_M_ChainedScheduler_state_dict, (), _D_M_ChainedScheduler_state_dict, _S_M_ChainedScheduler_state_dict, ())
 
     optimizer = _LiveAttribute('optimizer', _Attribute('optimizer', 0, -1, 'The optimizer this schedule steps.'))
-_set_docs(ChainedScheduler, (('step', (18274, 18275), 8), ('get_last_lr', (10427, 1, 58, 59, 1, 64, 65, 10428, 10429), 8), ('state_dict', (18276, 18277, 1, 64, 65, 9988, 10432), 8),), _doc)
+_set_docs(ChainedScheduler, (('step', (18281, 18282), 8), ('get_last_lr', (10434, 1, 58, 59, 1, 64, 65, 10435, 10436), 8), ('state_dict', (18283, 18284, 1, 64, 65, 9995, 10439), 8),), _doc)
 
 
 # ---- LambdaLR
@@ -50870,7 +50877,7 @@ _set_docs(ChainedScheduler, (('step', (18274, 18275), 8), ('get_last_lr', (10427
 
 
 class LambdaLR(_Estimator):
-    __doc__ = _doc((18278, 18279, 18280, 18281, 1, 2, 3, 10407, 18282, 18283, 18284, 10414, 18285), 4)
+    __doc__ = _doc((18285, 18286, 18287, 18288, 1, 2, 3, 10414, 18289, 18290, 18291, 10421, 18292), 4)
 
     _NAME = 'LambdaLR'
     _PARAMS = ('optimizer', 'lr_lambda', 'last_epoch')
@@ -50891,7 +50898,7 @@ class LambdaLR(_Estimator):
 
 
 class MultiplicativeLR(_Estimator):
-    __doc__ = _doc((18286, 18287, 18288, 1, 2, 3, 10407, 18282, 18283, 18284, 10414, 18285), 4)
+    __doc__ = _doc((18293, 18294, 18295, 1, 2, 3, 10414, 18289, 18290, 18291, 10421, 18292), 4)
 
     _NAME = 'MultiplicativeLR'
     _PARAMS = ('optimizer', 'lr_lambda', 'last_epoch')
@@ -50920,7 +50927,7 @@ _K_M_CompoundKernel_clone_with_theta = ((b'theta', ''),)
 
 
 class CompoundKernel(_Estimator):
-    __doc__ = _doc((18289, 18290, 1, 2, 3, 18291, 18292, 1, 31, 3, 5293, 18293, 5295, 18294, 5297, 5298, 5299, 5300, 5301, 5302, 5303, 5304, 5305, 18295, 18292), 4)
+    __doc__ = _doc((18296, 18297, 1, 2, 3, 18298, 18299, 1, 31, 3, 5300, 18300, 5302, 18301, 5304, 5305, 5306, 5307, 5308, 5309, 5310, 5311, 5312, 18302, 18299), 4)
 
     _NAME = 'CompoundKernel'
     _PARAMS = ('kernels',)
@@ -50965,7 +50972,7 @@ class CompoundKernel(_Estimator):
     hyperparameters = _TextAttribute('hyperparameters', 'json', "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel.")
     requires_vector_input = _Attribute('requires_vector_input', 0, -1, 'False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.')
     kernels = _LiveAttribute('kernels', _ResultAttribute('kernels', 'The kernels, in order.'))
-_set_docs(CompoundKernel, (('__call__', (5306, 5307, 5308, 5309, 5310, 5311, 5312, 1, 58, 59, 60, 61, 5313, 5314, 5210, 5315, 1, 64, 65, 5316, 5317, 5318, 5319, 5320, 5321, 5322), 8), ('diag', (5323, 5324, 1, 58, 59, 60, 61, 1, 64, 65, 5325, 5326), 8), ('is_stationary', (5327, 5328, 5329, 1, 58, 59, 1, 64, 65, 5330, 5331), 8), ('clone_with_theta', (5332, 5333, 5334, 5335, 1, 58, 59, 5336, 5337, 1, 64, 65, 5338, 5339), 8),), _doc)
+_set_docs(CompoundKernel, (('__call__', (5313, 5314, 5315, 5316, 5317, 5318, 5319, 1, 58, 59, 60, 61, 5320, 5321, 5217, 5322, 1, 64, 65, 5323, 5324, 5325, 5326, 5327, 5328, 5329), 8), ('diag', (5330, 5331, 1, 58, 59, 60, 61, 1, 64, 65, 5332, 5333), 8), ('is_stationary', (5334, 5335, 5336, 1, 58, 59, 1, 64, 65, 5337, 5338), 8), ('clone_with_theta', (5339, 5340, 5341, 5342, 1, 58, 59, 5343, 5344, 1, 64, 65, 5345, 5346), 8),), _doc)
 
 
 # ---- ExtraTreeClassifier
@@ -50987,7 +50994,7 @@ _M_ExtraTreeClassifier_get_n_leaves = _Method('ExtraTreeClassifier', 'get_n_leav
 
 
 class ExtraTreeClassifier(_Estimator):
-    __doc__ = _doc((18296, 18297, 18298, 1, 2, 3, 3074, 16417, 18299, 16419, 16420, 3076, 16421, 3078, 16422, 3080, 1844, 3082, 3083, 3084, 3085, 16424, 16425, 135, 16426, 8624, 1312, 22, 23, 24, 3087, 16427, 16428, 16429, 3090, 16430, 3106, 3107, 3108, 3109, 16431, 16432, 16433, 16434, 3116, 16435, 16436, 16437, 16438, 16439, 16440, 28, 16443, 1108, 3121, 16444, 25, 1876, 1005, 1, 31, 3, 16445, 16446, 16447, 16448, 16449, 16450, 16451, 16452, 3139, 16453, 1880, 1881, 1882, 1883, 1884, 3141, 3142, 3143, 3144, 1888, 16454, 16455, 16456, 2925, 3148, 4651, 16457, 32, 1896, 3157, 3158, 1109, 1904, 3160, 3161, 1115, 3154, 3155, 3156, 2289, 16458, 16459), 4)
+    __doc__ = _doc((18303, 18304, 18305, 1, 2, 3, 3074, 16424, 18306, 16426, 16427, 3076, 16428, 3078, 16429, 3080, 1844, 3082, 3083, 3084, 3085, 16431, 16432, 135, 16433, 8631, 1312, 22, 23, 24, 3087, 16434, 16435, 16436, 3090, 16437, 3106, 3107, 3108, 3109, 16438, 16439, 16440, 16441, 3116, 16442, 16443, 16444, 16445, 16446, 16447, 28, 16450, 1108, 3121, 16451, 25, 1876, 1005, 1, 31, 3, 16452, 16453, 16454, 16455, 16456, 16457, 16458, 16459, 3139, 16460, 1880, 1881, 1882, 1883, 1884, 3141, 3142, 3143, 3144, 1888, 16461, 16462, 16463, 2925, 3148, 4651, 16464, 32, 1896, 3157, 3158, 1109, 1904, 3160, 3161, 1115, 3154, 3155, 3156, 2289, 16465, 16466), 4)
 
     _NAME = 'ExtraTreeClassifier'
     _PARAMS = ('criterion', 'splitter', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'random_state', 'max_leaf_nodes', 'min_impurity_decrease', 'class_weight', 'ccp_alpha', 'monotonic_cst', 'device', 'inference_engine', 'numeric_mode')
@@ -51060,7 +51067,7 @@ class ExtraTreeClassifier(_Estimator):
     fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
     inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
     feature_importances_ = _Attribute('feature_importances_', 1, -1, "The impurity-based feature importances of the fitted tree: each split's gain times the rows it saw, summed per feature and normalized.")
-_set_docs(ExtraTreeClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1019, 16460, 1, 64, 65, 66, 67), 8), ('cost_complexity_pruning_path', (16461, 16462, 16463, 16464, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 16465, 16466, 16467, 16468, 16469, 16470, 16471), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (16472, 16473, 16474, 16475, 2880, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('apply', (16476, 16477, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('decision_path', (16478, 16479, 16480, 2061, 1, 58, 59, 60, 61, 1, 64, 65, 16481, 16482, 2552, 16483, 3176, 3177), 8), ('predict_log_proba', (3181, 3182, 3183, 3184, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('staged_predict', (16484, 16485, 16486, 1, 58, 59, 60, 61, 1, 64, 65, 3189, 3190, 3191), 8), ('predict_with_leaves', (16487, 16488, 16489, 1969, 1, 58, 59, 60, 61, 1, 64, 65, 3195, 3196, 3197, 3198, 3199, 3200), 8), ('get_depth', (16490, 16491, 1, 58, 59, 1, 64, 65, 1027), 8), ('get_n_leaves', (16492, 1, 58, 59, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(ExtraTreeClassifier, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1019, 16467, 1, 64, 65, 66, 67), 8), ('cost_complexity_pruning_path', (16468, 16469, 16470, 16471, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 16472, 16473, 16474, 16475, 16476, 16477, 16478), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (16479, 16480, 16481, 16482, 2880, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('apply', (16483, 16484, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('decision_path', (16485, 16486, 16487, 2061, 1, 58, 59, 60, 61, 1, 64, 65, 16488, 16489, 2552, 16490, 3176, 3177), 8), ('predict_log_proba', (3181, 3182, 3183, 3184, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('staged_predict', (16491, 16492, 16493, 1, 58, 59, 60, 61, 1, 64, 65, 3189, 3190, 3191), 8), ('predict_with_leaves', (16494, 16495, 16496, 1969, 1, 58, 59, 60, 61, 1, 64, 65, 3195, 3196, 3197, 3198, 3199, 3200), 8), ('get_depth', (16497, 16498, 1, 58, 59, 1, 64, 65, 1027), 8), ('get_n_leaves', (16499, 1, 58, 59, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- ExtraTreeRegressor
@@ -51080,7 +51087,7 @@ _M_ExtraTreeRegressor_get_n_leaves = _Method('ExtraTreeRegressor', 'get_n_leaves
 
 
 class ExtraTreeRegressor(_Estimator):
-    __doc__ = _doc((18300, 18301, 18302, 1, 2, 3, 3202, 3203, 3204, 3205, 3206, 3207, 18299, 16419, 16420, 3076, 16421, 3078, 16422, 3080, 1844, 3082, 3083, 3084, 3208, 16424, 16425, 135, 16426, 8624, 1312, 22, 23, 24, 3090, 16430, 3087, 16427, 16428, 16429, 3109, 16431, 16432, 16433, 16434, 3116, 16494, 16495, 16496, 16497, 16498, 28, 16443, 1108, 3121, 16444, 25, 1876, 1005, 1, 31, 3, 16445, 16446, 16447, 16448, 16502, 16503, 16504, 16505, 3139, 16453, 1880, 1881, 1882, 1883, 1884, 3141, 3142, 3143, 3144, 1888, 16454, 16455, 16456, 2925, 3148, 4651, 16457, 32, 1896, 1115, 3154, 3155, 3156, 2289, 16458, 16459), 4)
+    __doc__ = _doc((18307, 18308, 18309, 1, 2, 3, 3202, 3203, 3204, 3205, 3206, 3207, 18306, 16426, 16427, 3076, 16428, 3078, 16429, 3080, 1844, 3082, 3083, 3084, 3208, 16431, 16432, 135, 16433, 8631, 1312, 22, 23, 24, 3090, 16437, 3087, 16434, 16435, 16436, 3109, 16438, 16439, 16440, 16441, 3116, 16501, 16502, 16503, 16504, 16505, 28, 16450, 1108, 3121, 16451, 25, 1876, 1005, 1, 31, 3, 16452, 16453, 16454, 16455, 16509, 16510, 16511, 16512, 3139, 16460, 1880, 1881, 1882, 1883, 1884, 3141, 3142, 3143, 3144, 1888, 16461, 16462, 16463, 2925, 3148, 4651, 16464, 32, 1896, 1115, 3154, 3155, 3156, 2289, 16465, 16466), 4)
 
     _NAME = 'ExtraTreeRegressor'
     _PARAMS = ('criterion', 'splitter', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'random_state', 'min_impurity_decrease', 'max_leaf_nodes', 'ccp_alpha', 'monotonic_cst', 'device', 'inference_engine', 'numeric_mode')
@@ -51144,7 +51151,7 @@ class ExtraTreeRegressor(_Estimator):
     fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
     inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
     feature_importances_ = _Attribute('feature_importances_', 1, -1, "The impurity-based feature importances of the fitted tree: each split's gain times the rows it saw, summed per feature and normalized.")
-_set_docs(ExtraTreeRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1019, 16460, 1, 64, 65, 66, 67), 8), ('cost_complexity_pruning_path', (16461, 16462, 16463, 16506, 3113, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 16465, 16466, 16467, 16468, 16469, 16470, 16471), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('apply', (16476, 16477, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('decision_path', (16478, 16479, 16480, 2061, 1, 58, 59, 60, 61, 1, 64, 65, 16481, 16482, 2552, 16483, 3176, 3177), 8), ('staged_predict', (16484, 16485, 16486, 1, 58, 59, 60, 61, 1, 64, 65, 3189, 3190, 3191), 8), ('predict_with_leaves', (16487, 16507, 16508, 1, 58, 59, 60, 61, 1, 64, 65, 3195, 3196, 3197, 16509, 3199, 3200), 8), ('get_depth', (16490, 16491, 1, 58, 59, 1, 64, 65, 1027), 8), ('get_n_leaves', (16492, 1, 58, 59, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(ExtraTreeRegressor, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1019, 16467, 1, 64, 65, 66, 67), 8), ('cost_complexity_pruning_path', (16468, 16469, 16470, 16513, 3113, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 16472, 16473, 16474, 16475, 16476, 16477, 16478), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8), ('apply', (16483, 16484, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('decision_path', (16485, 16486, 16487, 2061, 1, 58, 59, 60, 61, 1, 64, 65, 16488, 16489, 2552, 16490, 3176, 3177), 8), ('staged_predict', (16491, 16492, 16493, 1, 58, 59, 60, 61, 1, 64, 65, 3189, 3190, 3191), 8), ('predict_with_leaves', (16494, 16514, 16515, 1, 58, 59, 60, 61, 1, 64, 65, 3195, 3196, 3197, 16516, 3199, 3200), 8), ('get_depth', (16497, 16498, 1, 58, 59, 1, 64, 65, 1027), 8), ('get_n_leaves', (16499, 1, 58, 59, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- NuSVC
@@ -51158,7 +51165,7 @@ _M_NuSVC_score = _Method('NuSVC', 'score', 0)
 
 
 class NuSVC(_Estimator):
-    __doc__ = _doc((18303, 1, 2, 3, 15266, 18304, 18305, 18306, 18307, 5795, 5890, 5891, 5892, 5893, 5874, 5894, 5895, 5896, 5897, 5898, 5899, 5900, 5901, 5902, 5903, 5904, 5905, 2658, 5906, 5907, 5908, 5909, 5910, 5911, 4781, 18308, 18309, 1148, 1149, 5914, 5915, 5916, 5917, 5918, 5919, 5920, 135, 5921, 5922, 1347, 1348, 1349, 1350, 1351, 142, 5923, 5924, 3520, 5925, 25, 5132, 5133, 1006, 1007, 1008, 1, 31, 3, 2154, 5926, 5927, 5928, 5929, 5930, 5931, 5932, 5933, 5934, 5935, 5936, 5937, 5938, 5939, 5251, 5940, 5941, 5942, 5943, 5944, 5945, 5946, 5947, 5948, 5949, 5950, 5951, 5952, 5953, 32, 5153), 4)
+    __doc__ = _doc((18310, 1, 2, 3, 15273, 18311, 18312, 18313, 18314, 5802, 5897, 5898, 5899, 5900, 5881, 5901, 5902, 5903, 5904, 5905, 5906, 5907, 5908, 5909, 5910, 5911, 5912, 2658, 5913, 5914, 5915, 5916, 5917, 5918, 4787, 18315, 18316, 1148, 1149, 5921, 5922, 5923, 5924, 5925, 5926, 5927, 135, 5928, 5929, 1347, 1348, 1349, 1350, 1351, 142, 5930, 5931, 3520, 5932, 25, 5139, 5140, 1006, 1007, 1008, 1, 31, 3, 2154, 5933, 5934, 5935, 5936, 5937, 5938, 5939, 5940, 5941, 5942, 5943, 5944, 5945, 5946, 5258, 5947, 5948, 5949, 5950, 5951, 5952, 5953, 5954, 5955, 5956, 5957, 5958, 5959, 5960, 32, 5160), 4)
 
     _NAME = 'NuSVC'
     _PARAMS = ('nu', 'kernel', 'degree', 'gamma', 'coef0', 'shrinking', 'probability', 'tol', 'cache_size', 'class_weight', 'verbose', 'max_iter', 'decision_function_shape', 'break_ties', 'random_state', 'nochange_steps', 'output_type', 'numeric_mode', 'devices')
@@ -51212,7 +51219,7 @@ class NuSVC(_Estimator):
     shape_fit_ = _Attribute('shape_fit_', 1, -1, 'The shape (n_samples, n_features) of the training X.')
     class_weight_ = _Attribute('class_weight_', 1, -1, 'The weight of each class (in the order of classes_) multiplying C; 1.0 each when class_weight is None.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during fit.')
-_set_docs(NuSVC, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('decision_function', (5954, 5955, 5956, 5957, 5958, 5959, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (5960, 5961, 5962, 1969, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (5963, 5964, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
+_set_docs(NuSVC, (('fit', (56, 57, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('decision_function', (5961, 5962, 5963, 5964, 5965, 5966, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict', (1022, 1023, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (5967, 5968, 5969, 1969, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('predict_log_proba', (5970, 5971, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('score', (1025, 1026, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 1027), 8),), _doc)
 
 
 # ---- NuSVR
@@ -51223,7 +51230,7 @@ _M_NuSVR_score = _Method('NuSVR', 'score', 0)
 
 
 class NuSVR(_Estimator):
-    __doc__ = _doc((18310, 1, 2, 3, 15266, 15267, 18311, 593, 5966, 5795, 5890, 5891, 5892, 5893, 5874, 5894, 5895, 5896, 5897, 5898, 5899, 5900, 5901, 5902, 5903, 2658, 5906, 5907, 5908, 5909, 5910, 5911, 1148, 1149, 5914, 5915, 5923, 5924, 3520, 5925, 25, 5132, 5133, 1006, 1007, 1008, 1, 31, 3, 5927, 5928, 5929, 5930, 5931, 5932, 5969, 5934, 5970, 5936, 5937, 5971, 5972, 534, 5973, 5945, 5946, 5947, 5974, 5975, 5950, 5951, 32, 5153), 4)
+    __doc__ = _doc((18317, 1, 2, 3, 15273, 15274, 18318, 593, 5973, 5802, 5897, 5898, 5899, 5900, 5881, 5901, 5902, 5903, 5904, 5905, 5906, 5907, 5908, 5909, 5910, 2658, 5913, 5914, 5915, 5916, 5917, 5918, 1148, 1149, 5921, 5922, 5930, 5931, 3520, 5932, 25, 5139, 5140, 1006, 1007, 1008, 1, 31, 3, 5934, 5935, 5936, 5937, 5938, 5939, 5976, 5941, 5977, 5943, 5944, 5978, 5979, 534, 5980, 5952, 5953, 5954, 5981, 5982, 5957, 5958, 32, 5160), 4)
 
     _NAME = 'NuSVR'
     _PARAMS = ('nu', 'C', 'kernel', 'degree', 'gamma', 'coef0', 'shrinking', 'tol', 'cache_size', 'verbose', 'max_iter', 'nochange_steps', 'output_type', 'numeric_mode', 'devices')
@@ -51280,7 +51287,7 @@ _K_M_RationalQuadratic_clone_with_theta = ((b'theta', ''),)
 
 
 class RationalQuadratic(_Estimator):
-    __doc__ = _doc((18312, 18313, 18314, 1, 2, 3, 18315, 18316, 960, 18317, 5347, 18318, 5292, 18319, 18320, 1, 31, 3, 5293, 5294, 5295, 5296, 5297, 5298, 5299, 5300, 5301, 5302, 5303, 5304, 5305), 4)
+    __doc__ = _doc((18319, 18320, 18321, 1, 2, 3, 18322, 18323, 960, 18324, 5354, 18325, 5299, 18326, 18327, 1, 31, 3, 5300, 5301, 5302, 5303, 5304, 5305, 5306, 5307, 5308, 5309, 5310, 5311, 5312), 4)
 
     _NAME = 'RationalQuadratic'
     _PARAMS = ('length_scale', 'alpha', 'length_scale_bounds', 'alpha_bounds')
@@ -51324,7 +51331,7 @@ class RationalQuadratic(_Estimator):
     bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
     hyperparameters = _TextAttribute('hyperparameters', 'json', "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel.")
     requires_vector_input = _Attribute('requires_vector_input', 0, -1, 'False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.')
-_set_docs(RationalQuadratic, (('__call__', (5306, 5307, 5308, 5309, 5310, 5311, 5312, 1, 58, 59, 60, 61, 5313, 5314, 5210, 5315, 1, 64, 65, 5316, 5317, 5318, 5319, 5320, 5321, 5322), 8), ('diag', (5323, 5324, 1, 58, 59, 60, 61, 1, 64, 65, 5325, 5326), 8), ('is_stationary', (5327, 5328, 5329, 1, 58, 59, 1, 64, 65, 5330, 5331), 8), ('clone_with_theta', (5332, 5333, 5334, 5335, 1, 58, 59, 5336, 5337, 1, 64, 65, 5338, 5339), 8),), _doc)
+_set_docs(RationalQuadratic, (('__call__', (5313, 5314, 5315, 5316, 5317, 5318, 5319, 1, 58, 59, 60, 61, 5320, 5321, 5217, 5322, 1, 64, 65, 5323, 5324, 5325, 5326, 5327, 5328, 5329), 8), ('diag', (5330, 5331, 1, 58, 59, 60, 61, 1, 64, 65, 5332, 5333), 8), ('is_stationary', (5334, 5335, 5336, 1, 58, 59, 1, 64, 65, 5337, 5338), 8), ('clone_with_theta', (5339, 5340, 5341, 5342, 1, 58, 59, 5343, 5344, 1, 64, 65, 5345, 5346), 8),), _doc)
 
 
 # ---- ExpSineSquared
@@ -51340,7 +51347,7 @@ _K_M_ExpSineSquared_clone_with_theta = ((b'theta', ''),)
 
 
 class ExpSineSquared(_Estimator):
-    __doc__ = _doc((18321, 18322, 1, 2, 3, 18315, 18323, 18324, 18325, 5347, 18318, 5292, 18326, 18327, 5292, 1, 31, 3, 5293, 5294, 5295, 5296, 5297, 5298, 5299, 5300, 5301, 5302, 5303, 5304, 5305), 4)
+    __doc__ = _doc((18328, 18329, 1, 2, 3, 18322, 18330, 18331, 18332, 5354, 18325, 5299, 18333, 18334, 5299, 1, 31, 3, 5300, 5301, 5302, 5303, 5304, 5305, 5306, 5307, 5308, 5309, 5310, 5311, 5312), 4)
 
     _NAME = 'ExpSineSquared'
     _PARAMS = ('length_scale', 'periodicity', 'length_scale_bounds', 'periodicity_bounds')
@@ -51384,7 +51391,7 @@ class ExpSineSquared(_Estimator):
     bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
     hyperparameters = _TextAttribute('hyperparameters', 'json', "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel.")
     requires_vector_input = _Attribute('requires_vector_input', 0, -1, 'False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.')
-_set_docs(ExpSineSquared, (('__call__', (5306, 5307, 5308, 5309, 5310, 5311, 5312, 1, 58, 59, 60, 61, 5313, 5314, 5210, 5315, 1, 64, 65, 5316, 5317, 5318, 5319, 5320, 5321, 5322), 8), ('diag', (5323, 5324, 1, 58, 59, 60, 61, 1, 64, 65, 5325, 5326), 8), ('is_stationary', (5327, 5328, 5329, 1, 58, 59, 1, 64, 65, 5330, 5331), 8), ('clone_with_theta', (5332, 5333, 5334, 5335, 1, 58, 59, 5336, 5337, 1, 64, 65, 5338, 5339), 8),), _doc)
+_set_docs(ExpSineSquared, (('__call__', (5313, 5314, 5315, 5316, 5317, 5318, 5319, 1, 58, 59, 60, 61, 5320, 5321, 5217, 5322, 1, 64, 65, 5323, 5324, 5325, 5326, 5327, 5328, 5329), 8), ('diag', (5330, 5331, 1, 58, 59, 60, 61, 1, 64, 65, 5332, 5333), 8), ('is_stationary', (5334, 5335, 5336, 1, 58, 59, 1, 64, 65, 5337, 5338), 8), ('clone_with_theta', (5339, 5340, 5341, 5342, 1, 58, 59, 5343, 5344, 1, 64, 65, 5345, 5346), 8),), _doc)
 
 
 # ---- DotProduct
@@ -51400,7 +51407,7 @@ _K_M_DotProduct_clone_with_theta = ((b'theta', ''),)
 
 
 class DotProduct(_Estimator):
-    __doc__ = _doc((18328, 18329, 1, 2, 3, 18330, 18331, 18332, 18333, 18334, 5292, 1, 31, 3, 5293, 5294, 5295, 5296, 5297, 5298, 5299, 5300, 5301, 5302, 5303, 5304, 5305), 4)
+    __doc__ = _doc((18335, 18336, 1, 2, 3, 18337, 18338, 18339, 18340, 18341, 5299, 1, 31, 3, 5300, 5301, 5302, 5303, 5304, 5305, 5306, 5307, 5308, 5309, 5310, 5311, 5312), 4)
 
     _NAME = 'DotProduct'
     _PARAMS = ('sigma_0', 'sigma_0_bounds')
@@ -51444,7 +51451,7 @@ class DotProduct(_Estimator):
     bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
     hyperparameters = _TextAttribute('hyperparameters', 'json', "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel.")
     requires_vector_input = _Attribute('requires_vector_input', 0, -1, 'False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.')
-_set_docs(DotProduct, (('__call__', (5306, 5307, 5308, 5309, 5310, 5311, 5312, 1, 58, 59, 60, 61, 5313, 5314, 5210, 5315, 1, 64, 65, 5316, 5317, 5318, 5319, 5320, 5321, 5322), 8), ('diag', (5323, 5324, 1, 58, 59, 60, 61, 1, 64, 65, 5325, 5326), 8), ('is_stationary', (5327, 5328, 5329, 1, 58, 59, 1, 64, 65, 5330, 5331), 8), ('clone_with_theta', (5332, 5333, 5334, 5335, 1, 58, 59, 5336, 5337, 1, 64, 65, 5338, 5339), 8),), _doc)
+_set_docs(DotProduct, (('__call__', (5313, 5314, 5315, 5316, 5317, 5318, 5319, 1, 58, 59, 60, 61, 5320, 5321, 5217, 5322, 1, 64, 65, 5323, 5324, 5325, 5326, 5327, 5328, 5329), 8), ('diag', (5330, 5331, 1, 58, 59, 60, 61, 1, 64, 65, 5332, 5333), 8), ('is_stationary', (5334, 5335, 5336, 1, 58, 59, 1, 64, 65, 5337, 5338), 8), ('clone_with_theta', (5339, 5340, 5341, 5342, 1, 58, 59, 5343, 5344, 1, 64, 65, 5345, 5346), 8),), _doc)
 
 
 # ---- PairwiseKernel
@@ -51460,7 +51467,7 @@ _K_M_PairwiseKernel_clone_with_theta = ((b'theta', ''),)
 
 
 class PairwiseKernel(_Estimator):
-    __doc__ = _doc((18335, 18336, 18337, 1, 2, 3, 17941, 18338, 18339, 18340, 18341, 18342, 18343, 18344, 18345, 18346, 18347, 18348, 8360, 1, 31, 3, 5293, 5294, 5295, 5296, 5297, 5298, 5299, 5300, 5301, 5302, 5303, 5304, 5305), 4)
+    __doc__ = _doc((18342, 18343, 18344, 1, 2, 3, 17948, 18345, 18346, 18347, 18348, 18349, 18350, 18351, 18352, 18353, 18354, 18355, 8367, 1, 31, 3, 5300, 5301, 5302, 5303, 5304, 5305, 5306, 5307, 5308, 5309, 5310, 5311, 5312), 4)
 
     _NAME = 'PairwiseKernel'
     _PARAMS = ('gamma', 'gamma_bounds', 'metric', 'pairwise_kernels_kwargs')
@@ -51504,7 +51511,7 @@ class PairwiseKernel(_Estimator):
     bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
     hyperparameters = _TextAttribute('hyperparameters', 'json', "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel.")
     requires_vector_input = _Attribute('requires_vector_input', 0, -1, 'False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.')
-_set_docs(PairwiseKernel, (('__call__', (5306, 5307, 5308, 5309, 5310, 5311, 5312, 1, 58, 59, 60, 61, 5313, 5314, 5210, 5315, 1, 64, 65, 5316, 5317, 5318, 5319, 5320, 5321, 5322), 8), ('diag', (5323, 5324, 1, 58, 59, 60, 61, 1, 64, 65, 5325, 5326), 8), ('is_stationary', (5327, 5328, 5329, 1, 58, 59, 1, 64, 65, 5330, 5331), 8), ('clone_with_theta', (5332, 5333, 5334, 5335, 1, 58, 59, 5336, 5337, 1, 64, 65, 5338, 5339), 8),), _doc)
+_set_docs(PairwiseKernel, (('__call__', (5313, 5314, 5315, 5316, 5317, 5318, 5319, 1, 58, 59, 60, 61, 5320, 5321, 5217, 5322, 1, 64, 65, 5323, 5324, 5325, 5326, 5327, 5328, 5329), 8), ('diag', (5330, 5331, 1, 58, 59, 60, 61, 1, 64, 65, 5332, 5333), 8), ('is_stationary', (5334, 5335, 5336, 1, 58, 59, 1, 64, 65, 5337, 5338), 8), ('clone_with_theta', (5339, 5340, 5341, 5342, 1, 58, 59, 5343, 5344, 1, 64, 65, 5345, 5346), 8),), _doc)
 
 
 # ---- Exponentiation
@@ -51520,7 +51527,7 @@ _K_M_Exponentiation_clone_with_theta = ((b'theta', ''),)
 
 
 class Exponentiation(_Estimator):
-    __doc__ = _doc((18349, 18350, 1, 2, 3, 18351, 18352, 18353, 18354, 1, 31, 3, 5293, 5294, 5295, 5296, 5297, 5298, 5299, 5300, 5301, 5302, 5303, 5304, 5305), 4)
+    __doc__ = _doc((18356, 18357, 1, 2, 3, 18358, 18359, 18360, 18361, 1, 31, 3, 5300, 5301, 5302, 5303, 5304, 5305, 5306, 5307, 5308, 5309, 5310, 5311, 5312), 4)
 
     _NAME = 'Exponentiation'
     _PARAMS = ('kernel', 'exponent')
@@ -51564,7 +51571,7 @@ class Exponentiation(_Estimator):
     bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
     hyperparameters = _TextAttribute('hyperparameters', 'json', "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel.")
     requires_vector_input = _Attribute('requires_vector_input', 0, -1, 'False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.')
-_set_docs(Exponentiation, (('__call__', (5306, 5307, 5308, 5309, 5310, 5311, 5312, 1, 58, 59, 60, 61, 5313, 5314, 5210, 5315, 1, 64, 65, 5316, 5317, 5318, 5319, 5320, 5321, 5322), 8), ('diag', (5323, 5324, 1, 58, 59, 60, 61, 1, 64, 65, 5325, 5326), 8), ('is_stationary', (5327, 5328, 5329, 1, 58, 59, 1, 64, 65, 5330, 5331), 8), ('clone_with_theta', (5332, 5333, 5334, 5335, 1, 58, 59, 5336, 5337, 1, 64, 65, 5338, 5339), 8),), _doc)
+_set_docs(Exponentiation, (('__call__', (5313, 5314, 5315, 5316, 5317, 5318, 5319, 1, 58, 59, 60, 61, 5320, 5321, 5217, 5322, 1, 64, 65, 5323, 5324, 5325, 5326, 5327, 5328, 5329), 8), ('diag', (5330, 5331, 1, 58, 59, 60, 61, 1, 64, 65, 5332, 5333), 8), ('is_stationary', (5334, 5335, 5336, 1, 58, 59, 1, 64, 65, 5337, 5338), 8), ('clone_with_theta', (5339, 5340, 5341, 5342, 1, 58, 59, 5343, 5344, 1, 64, 65, 5345, 5346), 8),), _doc)
 
 
 # ---- GraphicalLasso
@@ -51579,7 +51586,7 @@ _M_GraphicalLasso_get_precision = _Method('GraphicalLasso', 'get_precision', 0, 
 
 
 class GraphicalLasso(_Estimator):
-    __doc__ = _doc((18355, 18356, 1, 2, 3, 18357, 18358, 18359, 18360, 18361, 18362, 18363, 18364, 597, 18365, 18366, 18367, 4725, 18368, 8262, 18369, 18370, 17485, 18371, 18372, 1480, 1481, 25, 373, 374, 28, 1482, 1483, 606, 1, 31, 3, 1484, 18373, 1486, 1487, 1488, 18374, 18375, 18376, 18377, 18378, 18379, 534, 18380, 32, 1494), 4)
+    __doc__ = _doc((18362, 18363, 1, 2, 3, 18364, 18365, 18366, 18367, 18368, 18369, 18370, 18371, 597, 18372, 18373, 18374, 4725, 18375, 8269, 18376, 18377, 17492, 18378, 18379, 1480, 1481, 25, 373, 374, 28, 1482, 1483, 606, 1, 31, 3, 1484, 18380, 1486, 1487, 1488, 18381, 18382, 18383, 18384, 18385, 18386, 534, 18387, 32, 1494), 4)
 
     _NAME = 'GraphicalLasso'
     _PARAMS = ('alpha', 'mode', 'covariance', 'tol', 'enet_tol', 'max_iter', 'verbose', 'eps', 'assume_centered', 'numeric_mode', 'device')
@@ -51620,7 +51627,7 @@ class GraphicalLasso(_Estimator):
     costs_ = _Attribute('costs_', 2, -1, 'The objective and the dual gap after each sweep, one row a sweep (one row with alpha=0; none with max_iter=0).')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'The number of sweeps run (0 with alpha=0).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(GraphicalLasso, (('fit', (18381, 18382, 18383, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('score', (18384, 1496, 1497, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1027), 8), ('mahalanobis', (18385, 18386, 1497, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('error_norm', (1501, 1502, 1503, 1504, 1505, 1, 58, 59, 60, 61, 1506, 1507, 1508, 1509, 1510, 1511, 1, 64, 65, 1027), 8), ('get_precision', (18387, 1, 58, 59, 1, 64, 65, 1514), 8),), _doc)
+_set_docs(GraphicalLasso, (('fit', (18388, 18389, 18390, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('score', (18391, 1496, 1497, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1027), 8), ('mahalanobis', (18392, 18393, 1497, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('error_norm', (1501, 1502, 1503, 1504, 1505, 1, 58, 59, 60, 61, 1506, 1507, 1508, 1509, 1510, 1511, 1, 64, 65, 1027), 8), ('get_precision', (18394, 1, 58, 59, 1, 64, 65, 1514), 8),), _doc)
 
 
 # ---- GraphicalLassoCV
@@ -51635,7 +51642,7 @@ _M_GraphicalLassoCV_get_precision = _Method('GraphicalLassoCV', 'get_precision',
 
 
 class GraphicalLassoCV(_Estimator):
-    __doc__ = _doc((18388, 18389, 1, 2, 3, 18390, 18391, 18392, 18393, 18394, 2840, 18395, 18396, 597, 18397, 18366, 18397, 4725, 18398, 18359, 18399, 1144, 18400, 18401, 8262, 18402, 18403, 17485, 18397, 1480, 18404, 18405, 25, 373, 374, 28, 1482, 1483, 606, 1, 31, 3, 1484, 1485, 1486, 1487, 1488, 18374, 18375, 18376, 18377, 18406, 8244, 18407, 18408, 18409, 18410, 18411, 534, 18412, 32, 1494), 4)
+    __doc__ = _doc((18395, 18396, 1, 2, 3, 18397, 18398, 18399, 18400, 18401, 2840, 18402, 18403, 597, 18404, 18373, 18404, 4725, 18405, 18366, 18406, 1144, 18407, 18408, 8269, 18409, 18410, 17492, 18404, 1480, 18411, 18412, 25, 373, 374, 28, 1482, 1483, 606, 1, 31, 3, 1484, 1485, 1486, 1487, 1488, 18381, 18382, 18383, 18384, 18413, 8251, 18414, 18415, 18416, 18417, 18418, 534, 18419, 32, 1494), 4)
 
     _NAME = 'GraphicalLassoCV'
     _PARAMS = ('alphas', 'n_refinements', 'cv', 'tol', 'enet_tol', 'max_iter', 'mode', 'n_jobs', 'verbose', 'eps', 'assume_centered', 'numeric_mode', 'device')
@@ -51678,7 +51685,7 @@ class GraphicalLassoCV(_Estimator):
     cv_results_ = _Attribute('cv_results_', -1, -1, "The search, one array of n_alphas values for each key: 'alphas', every alpha tried, descending, then 0 (the empirical covariance); 'split0_test_score', 'split1_test_score', ..., the mean log-likelihood of each split's held-out rows; 'mean_test_score' and 'std_test_score' over the splits.")
     n_iter_ = _Attribute('n_iter_', 0, 3, 'The number of sweeps of the final fit.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(GraphicalLassoCV, (('fit', (18413, 18414, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('score', (18384, 1496, 1497, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1027), 8), ('mahalanobis', (18385, 18386, 1497, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('error_norm', (1501, 1502, 1503, 1504, 1505, 1, 58, 59, 60, 61, 1506, 1507, 1508, 1509, 1510, 1511, 1, 64, 65, 1027), 8), ('get_precision', (18387, 1, 58, 59, 1, 64, 65, 1514), 8),), _doc)
+_set_docs(GraphicalLassoCV, (('fit', (18420, 18421, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('score', (18391, 1496, 1497, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1027), 8), ('mahalanobis', (18392, 18393, 1497, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('error_norm', (1501, 1502, 1503, 1504, 1505, 1, 58, 59, 60, 61, 1506, 1507, 1508, 1509, 1510, 1511, 1, 64, 65, 1027), 8), ('get_precision', (18394, 1, 58, 59, 1, 64, 65, 1514), 8),), _doc)
 
 
 # ---- FeatureAgglomeration
@@ -51693,7 +51700,7 @@ _K_M_FeatureAgglomeration_get_feature_names_out = ((b'input_features', ''),)
 
 
 class FeatureAgglomeration(_Estimator):
-    __doc__ = _doc((18415, 1, 2, 3, 5685, 18416, 2021, 5687, 5688, 5689, 5690, 5691, 5692, 5693, 5694, 5695, 5696, 5697, 5698, 5699, 5700, 5701, 5702, 5703, 5704, 5705, 18417, 18418, 18419, 18420, 5706, 5707, 5708, 5709, 1, 31, 3, 18421, 18422, 5713, 18423, 18424, 5721, 5722, 5723, 18425, 18426, 18427, 5626, 18428, 5729, 5730, 5731, 18429, 32, 1896), 4)
+    __doc__ = _doc((18422, 1, 2, 3, 5692, 18423, 2021, 5694, 5695, 5696, 5697, 5698, 5699, 5700, 5701, 5702, 5703, 5704, 5705, 5706, 5707, 5708, 5709, 5710, 5711, 5712, 18424, 18425, 18426, 18427, 5713, 5714, 5715, 5716, 1, 31, 3, 18428, 18429, 5720, 18430, 18431, 5728, 5729, 5730, 18432, 18433, 18434, 5633, 18435, 5736, 5737, 5738, 18436, 32, 1896), 4)
 
     _NAME = 'FeatureAgglomeration'
     _PARAMS = ('n_clusters', 'metric', 'memory', 'connectivity', 'compute_full_tree', 'linkage', 'pooling_func', 'distance_threshold', 'compute_distances')
@@ -51737,7 +51744,7 @@ class FeatureAgglomeration(_Estimator):
     n_connected_components_ = _Attribute('n_connected_components_', 0, 3, 'Connected components of the connectivity graph.')
     n_leaves_ = _Attribute('n_leaves_', 0, -1, 'Number of leaves of the merge tree (the features).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
-_set_docs(FeatureAgglomeration, (('fit', (18430, 18431, 18432, 18433, 18434, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (18435, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1159), 8), ('transform', (18436, 18437, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('inverse_transform', (18438, 18439, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (18440, 18441, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(FeatureAgglomeration, (('fit', (18437, 18438, 18439, 18440, 18441, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (18442, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1159), 8), ('transform', (18443, 18444, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('inverse_transform', (18445, 18446, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (18447, 18448, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- Birch
@@ -51754,7 +51761,7 @@ _K_M_Birch_get_feature_names_out = ((b'input_features', ''),)
 
 
 class Birch(_Estimator):
-    __doc__ = _doc((18442, 1, 2, 3, 18443, 18444, 18445, 18446, 18447, 18448, 18449, 18450, 18451, 18452, 16610, 18453, 1, 31, 3, 18454, 18455, 18456, 18457, 2113, 18458, 32, 1896), 4)
+    __doc__ = _doc((18449, 1, 2, 3, 18450, 18451, 18452, 18453, 18454, 18455, 18456, 18457, 18458, 18459, 16617, 18460, 1, 31, 3, 18461, 18462, 18463, 18464, 2113, 18465, 32, 1896), 4)
 
     _NAME = 'Birch'
     _PARAMS = ('threshold', 'branching_factor', 'n_clusters', 'compute_labels')
@@ -51800,7 +51807,7 @@ class Birch(_Estimator):
     subcluster_labels_ = _Attribute('subcluster_labels_', 1, -1, 'The cluster of each subcluster.')
     labels_ = _Attribute('labels_', 1, -1, 'The cluster of each row of the last `fit` or `partial_fit` (with `compute_labels`).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
-_set_docs(Birch, (('fit', (18459, 18460, 18461, 5545, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('partial_fit', (18462, 18463, 18464, 18465, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (18466, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('fit_transform', (18467, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1159), 8), ('predict', (18468, 18469, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('transform', (18470, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('get_feature_names_out', (18471, 18472, 2061, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(Birch, (('fit', (18466, 18467, 18468, 5552, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('partial_fit', (18469, 18470, 18471, 18472, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_predict', (18473, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1024), 8), ('fit_transform', (18474, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1159), 8), ('predict', (18475, 18476, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('transform', (18477, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('get_feature_names_out', (18478, 18479, 2061, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- MiniBatchNMF
@@ -51822,7 +51829,7 @@ _K_M_MiniBatchNMF_get_feature_names_out = ((b'input_features', ''),)
 
 
 class MiniBatchNMF(_Estimator):
-    __doc__ = _doc((18473, 1, 2, 3, 16936, 16937, 16938, 16939, 16940, 16608, 18474, 18475, 16943, 16944, 16945, 16946, 597, 18476, 18477, 18478, 16618, 18479, 8036, 16607, 16949, 18480, 16951, 18481, 366, 18482, 18483, 18484, 18485, 18486, 18487, 18488, 18489, 18490, 18491, 18492, 135, 18493, 18494, 5847, 1348, 1349, 1350, 1351, 142, 1244, 5814, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 16957, 18495, 18496, 18497, 18498, 18499, 18497, 1956, 2000, 534, 18500, 16958, 18501, 16632, 17096, 32, 1494), 4)
+    __doc__ = _doc((18480, 1, 2, 3, 16943, 16944, 16945, 16946, 16947, 16615, 18481, 18482, 16950, 16951, 16952, 16953, 597, 18483, 18484, 18485, 16625, 18486, 8043, 16614, 16956, 18487, 16958, 18488, 366, 18489, 18490, 18491, 18492, 18493, 18494, 18495, 18496, 18497, 18498, 18499, 135, 18500, 18501, 5854, 1348, 1349, 1350, 1351, 142, 1244, 5821, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 1944, 16964, 18502, 18503, 18504, 18505, 18506, 18504, 1956, 2000, 534, 18507, 16965, 18508, 16639, 17103, 32, 1494), 4)
 
     _NAME = 'MiniBatchNMF'
     _PARAMS = ('n_components', 'init', 'batch_size', 'beta_loss', 'tol', 'max_no_improvement', 'max_iter', 'alpha_W', 'alpha_H', 'l1_ratio', 'forget_factor', 'fresh_restarts', 'fresh_restarts_max_iter', 'transform_max_iter', 'random_state', 'verbose', 'numeric_mode', 'device')
@@ -51868,7 +51875,7 @@ class MiniBatchNMF(_Estimator):
     reconstruction_err_ = _Attribute('reconstruction_err_', 0, -1, "The beta divergence between the last fit's X and W @ H. Set by `fit` only.")
     n_steps_ = _Attribute('n_steps_', 0, 3, 'Number of mini-batches processed.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(MiniBatchNMF, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 16967, 16968, 16969, 16970, 1, 64, 65, 66, 67), 8), ('partial_fit', (18502, 18503, 18504, 18505, 18506, 18507, 1, 58, 59, 60, 61, 62, 63, 16967, 18508, 18509, 16969, 18510, 1, 64, 65, 66, 67), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 62, 63, 16967, 16968, 16969, 16970, 1, 64, 65, 1139), 8), ('transform', (7433, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('inverse_transform', (13864, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (16932, 18511, 16934, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(MiniBatchNMF, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 16974, 16975, 16976, 16977, 1, 64, 65, 66, 67), 8), ('partial_fit', (18509, 18510, 18511, 18512, 18513, 18514, 1, 58, 59, 60, 61, 62, 63, 16974, 18515, 18516, 16976, 18517, 1, 64, 65, 66, 67), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 62, 63, 16974, 16975, 16976, 16977, 1, 64, 65, 1139), 8), ('transform', (7440, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('inverse_transform', (13871, 1, 58, 59, 60, 61, 1, 64, 65, 586), 8), ('get_feature_names_out', (16939, 18518, 16941, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- PLSSVD
@@ -51882,7 +51889,7 @@ _K_M_PLSSVD_get_feature_names_out = ((b'input_features', ''),)
 
 
 class PLSSVD(_Estimator):
-    __doc__ = _doc((18512, 1, 2, 3, 7295, 13923, 13872, 13873, 1915, 13877, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 13880, 18513, 13882, 18514, 13890, 13891, 13892, 13893, 18515, 18516, 13894, 18517, 32, 1494), 4)
+    __doc__ = _doc((18519, 1, 2, 3, 7302, 13930, 13879, 13880, 1915, 13884, 25, 373, 374, 28, 1942, 1044, 1045, 1, 31, 3, 13887, 18520, 13889, 18521, 13897, 13898, 13899, 13900, 18522, 18523, 13901, 18524, 32, 1494), 4)
 
     _NAME = 'PLSSVD'
     _PARAMS = ('n_components', 'scale', 'copy', 'numeric_mode', 'device')
@@ -51920,7 +51927,7 @@ class PLSSVD(_Estimator):
     _y_mean = _Attribute('_y_mean', 1, -1, "The column means of the training y (scikit-learn's private _y_mean).")
     _y_std = _Attribute('_y_std', 1, -1, "The column scales of the training y (scikit-learn's private _y_std).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
-_set_docs(PLSSVD, (('fit', (13926, 18518, 18519, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (18520, 18521, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 13905, 13906, 13907, 13908, 13909, 13910), 8), ('fit_transform', (5837, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 13905, 13906, 13907, 13917, 13909, 13918), 8), ('get_feature_names_out', (13919, 13920, 13921, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(PLSSVD, (('fit', (13933, 18525, 18526, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (18527, 18528, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 13912, 13913, 13914, 13915, 13916, 13917), 8), ('fit_transform', (5844, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 13912, 13913, 13914, 13924, 13916, 13925), 8), ('get_feature_names_out', (13926, 13927, 13928, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- NeighborhoodComponentsAnalysis
@@ -51934,7 +51941,7 @@ _K_M_NeighborhoodComponentsAnalysis_get_feature_names_out = ((b'input_features',
 
 
 class NeighborhoodComponentsAnalysis(_Estimator):
-    __doc__ = _doc((18522, 18523, 18524, 1, 2, 3, 2144, 18525, 18526, 18527, 18528, 18529, 18530, 18531, 2668, 985, 18532, 18533, 18534, 18535, 17418, 18536, 18537, 17074, 18538, 1244, 18539, 18540, 135, 18541, 18542, 8212, 8213, 8214, 8215, 731, 732, 25, 8191, 3523, 28, 1742, 1483, 606, 1, 31, 3, 18543, 18544, 534, 18545, 18546, 32, 1014), 4)
+    __doc__ = _doc((18529, 18530, 18531, 1, 2, 3, 2144, 18532, 18533, 18534, 18535, 18536, 18537, 18538, 2668, 985, 18539, 18540, 18541, 18542, 17425, 18543, 18544, 17081, 18545, 1244, 18546, 18547, 135, 18548, 18549, 8219, 8220, 8221, 8222, 731, 732, 25, 8198, 3523, 28, 1742, 1483, 606, 1, 31, 3, 18550, 18551, 534, 18552, 18553, 32, 1014), 4)
 
     _NAME = 'NeighborhoodComponentsAnalysis'
     _PARAMS = ('n_components', 'init', 'warm_start', 'max_iter', 'tol', 'callback', 'verbose', 'random_state', 'numeric_mode', 'device')
@@ -51970,7 +51977,7 @@ class NeighborhoodComponentsAnalysis(_Estimator):
     components_ = _Attribute('components_', 2, -1, 'The learned map, one row per output feature.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'The number of iterations, counted as scikit-learn does: the first evaluation of the objective is 1 and each step of the optimizer adds one.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(NeighborhoodComponentsAnalysis, (('fit', (18547, 18548, 18549, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (18550, 18551, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('fit_transform', (18552, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('get_feature_names_out', (18553, 18554, 2186, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(NeighborhoodComponentsAnalysis, (('fit', (18554, 18555, 18556, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 66, 67), 8), ('transform', (18557, 18558, 1, 58, 59, 60, 61, 1, 64, 65, 1159), 8), ('fit_transform', (18559, 1, 58, 59, 60, 61, 617, 618, 1, 64, 65, 1159), 8), ('get_feature_names_out', (18560, 18561, 2186, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- KDTree
@@ -51991,7 +51998,7 @@ _K_M_KDTree_kernel_density = ((b'h', ''), (b'kernel', ''), (b'atol', ''), (b'rto
 
 
 class KDTree(_Estimator):
-    __doc__ = _doc((18555, 18556, 18557, 18558, 1, 2, 3, 2034, 18559, 18560, 8351, 18561, 18562, 18563, 14826, 18564, 18565, 8358, 18566, 2037, 18567, 18568, 28, 18569, 18570, 6507, 3373, 1, 31, 3, 15318, 18571, 18572, 18573, 18574, 18575, 8380, 18576, 18577, 18578, 18579, 18580), 4)
+    __doc__ = _doc((18562, 18563, 18564, 18565, 1, 2, 3, 2034, 18566, 18567, 8358, 18568, 18569, 18570, 14833, 18571, 18572, 8365, 18573, 2037, 18574, 18575, 28, 18576, 18577, 6514, 3373, 1, 31, 3, 15325, 18578, 18579, 18580, 18581, 18582, 8387, 18583, 18584, 18585, 18586, 18587), 4)
 
     _NAME = 'KDTree'
     _PARAMS = ('leaf_size', 'metric', 'sample_weight', 'p', 'metric_params', 'device')
@@ -52028,7 +52035,7 @@ class KDTree(_Estimator):
     idx_array = _Attribute('idx_array', 1, -1, "The rows in the tree's order: each node of the tree holds a run of consecutive entries.")
     valid_metrics = _Attribute('valid_metrics', 1, -1, 'The names `metric` takes.')
     execution_ = _Attribute('execution_', 1, -1, "Three integers about where the work ran: 1 when the tree was built on the device the estimator was asked to run on, 1 when the last query ran there (0 before any query), and the last query's route (0: the tree was walked, 1: every row was read, which is cheaper for a small tree or many features; the answer is the same). A build or a query that could not run on the device asked for raises RuntimeError: it is never answered from another device.")
-_set_docs(KDTree, (('query', (18581, 18582, 18583, 1, 58, 59, 60, 61, 18584, 18585, 8405, 8406, 18586, 18587, 18588, 18589, 18590, 18591, 18592, 1, 64, 65, 77, 78, 79, 17864, 2552, 18593), 8), ('query_radius', (18594, 18595, 18596, 18597, 18598, 1, 58, 59, 60, 61, 18599, 18600, 18601, 18602, 18603, 18604, 8433, 18605, 1, 64, 65, 18606, 3175, 8422, 18607, 2552, 18608, 79, 18609, 3296, 18610), 8), ('two_point_correlation', (18611, 18612, 1, 58, 59, 60, 61, 18599, 18613, 18586, 18614, 1, 64, 65, 3296, 18615), 8), ('kernel_density', (18616, 18617, 18618, 18619, 18620, 18621, 18622, 18623, 1, 58, 59, 60, 61, 18624, 18625, 18626, 18627, 18628, 18629, 18630, 18631, 18632, 18589, 18590, 18633, 18634, 1, 64, 65, 18635, 18636), 8),), _doc)
+_set_docs(KDTree, (('query', (18588, 18589, 18590, 1, 58, 59, 60, 61, 18591, 18592, 8412, 8413, 18593, 18594, 18595, 18596, 18597, 18598, 18599, 1, 64, 65, 77, 78, 79, 17871, 2552, 18600), 8), ('query_radius', (18601, 18602, 18603, 18604, 18605, 1, 58, 59, 60, 61, 18606, 18607, 18608, 18609, 18610, 18611, 8440, 18612, 1, 64, 65, 18613, 3175, 8429, 18614, 2552, 18615, 79, 18616, 3296, 18617), 8), ('two_point_correlation', (18618, 18619, 1, 58, 59, 60, 61, 18606, 18620, 18593, 18621, 1, 64, 65, 3296, 18622), 8), ('kernel_density', (18623, 18624, 18625, 18626, 18627, 18628, 18629, 18630, 1, 58, 59, 60, 61, 18631, 18632, 18633, 18634, 18635, 18636, 18637, 18638, 18639, 18596, 18597, 18640, 18641, 1, 64, 65, 18642, 18643), 8),), _doc)
 
 
 # ---- BallTree
@@ -52049,7 +52056,7 @@ _K_M_BallTree_kernel_density = ((b'h', ''), (b'kernel', ''), (b'atol', ''), (b'r
 
 
 class BallTree(_Estimator):
-    __doc__ = _doc((18637, 18638, 18639, 18640, 18641, 1, 2, 3, 2034, 18559, 18560, 8351, 18642, 18643, 18644, 18645, 18646, 18647, 18648, 14826, 18564, 18565, 8358, 18566, 2037, 18567, 18649, 18650, 28, 18569, 18570, 6507, 3373, 1, 31, 3, 15318, 18571, 18572, 18573, 18574, 18575, 8380, 18576, 18577, 18578, 18579, 18580), 4)
+    __doc__ = _doc((18644, 18645, 18646, 18647, 18648, 1, 2, 3, 2034, 18566, 18567, 8358, 18649, 18650, 18651, 18652, 18653, 18654, 18655, 14833, 18571, 18572, 8365, 18573, 2037, 18574, 18656, 18657, 28, 18576, 18577, 6514, 3373, 1, 31, 3, 15325, 18578, 18579, 18580, 18581, 18582, 8387, 18583, 18584, 18585, 18586, 18587), 4)
 
     _NAME = 'BallTree'
     _PARAMS = ('leaf_size', 'metric', 'sample_weight', 'p', 'metric_params', 'device')
@@ -52086,7 +52093,7 @@ class BallTree(_Estimator):
     idx_array = _Attribute('idx_array', 1, -1, "The rows in the tree's order: each node of the tree holds a run of consecutive entries.")
     valid_metrics = _Attribute('valid_metrics', 1, -1, 'The names `metric` takes.')
     execution_ = _Attribute('execution_', 1, -1, "Three integers about where the work ran: 1 when the tree was built on the device the estimator was asked to run on, 1 when the last query ran there (0 before any query), and the last query's route (0: the tree was walked, 1: every row was read, which is cheaper for a small tree or many features; the answer is the same). A build or a query that could not run on the device asked for raises RuntimeError: it is never answered from another device.")
-_set_docs(BallTree, (('query', (18581, 18582, 18583, 1, 58, 59, 60, 61, 18584, 18585, 8405, 8406, 18586, 18587, 18588, 18589, 18590, 18591, 18592, 1, 64, 65, 77, 78, 79, 17864, 2552, 18593), 8), ('query_radius', (18594, 18595, 18596, 18597, 18598, 1, 58, 59, 60, 61, 18599, 18600, 18601, 18602, 18603, 18604, 8433, 18605, 1, 64, 65, 18606, 3175, 8422, 18607, 2552, 18608, 79, 18609, 3296, 18610), 8), ('two_point_correlation', (18611, 18612, 1, 58, 59, 60, 61, 18599, 18613, 18586, 18614, 1, 64, 65, 3296, 18615), 8), ('kernel_density', (18616, 18617, 18618, 18619, 18620, 18621, 18622, 18623, 1, 58, 59, 60, 61, 18624, 18625, 18626, 18627, 18628, 18629, 18630, 18631, 18632, 18589, 18590, 18633, 18634, 1, 64, 65, 18635, 18636), 8),), _doc)
+_set_docs(BallTree, (('query', (18588, 18589, 18590, 1, 58, 59, 60, 61, 18591, 18592, 8412, 8413, 18593, 18594, 18595, 18596, 18597, 18598, 18599, 1, 64, 65, 77, 78, 79, 17871, 2552, 18600), 8), ('query_radius', (18601, 18602, 18603, 18604, 18605, 1, 58, 59, 60, 61, 18606, 18607, 18608, 18609, 18610, 18611, 8440, 18612, 1, 64, 65, 18613, 3175, 8429, 18614, 2552, 18615, 79, 18616, 3296, 18617), 8), ('two_point_correlation', (18618, 18619, 1, 58, 59, 60, 61, 18606, 18620, 18593, 18621, 1, 64, 65, 3296, 18622), 8), ('kernel_density', (18623, 18624, 18625, 18626, 18627, 18628, 18629, 18630, 1, 58, 59, 60, 61, 18631, 18632, 18633, 18634, 18635, 18636, 18637, 18638, 18639, 18596, 18597, 18640, 18641, 1, 64, 65, 18642, 18643), 8),), _doc)
 
 
 # ---- SpectralCoclustering
@@ -52104,7 +52111,7 @@ _K_M_SpectralCoclustering_get_submatrix = ((b'i', ''),)
 
 
 class SpectralCoclustering(_Estimator):
-    __doc__ = _doc((18651, 18652, 18653, 1, 2, 3, 18654, 18655, 18656, 18657, 18658, 18659, 18660, 18661, 18662, 18663, 18664, 18665, 5979, 18666, 18667, 15364, 18668, 18669, 135, 18670, 16615, 137, 138, 139, 140, 141, 142, 25, 8191, 3523, 28, 16590, 528, 529, 1, 31, 3, 18671, 18672, 18673, 18674, 18675, 18676, 18677, 18678, 18679, 18680, 32, 18681), 4)
+    __doc__ = _doc((18658, 18659, 18660, 1, 2, 3, 18661, 18662, 18663, 18664, 18665, 18666, 18667, 18668, 18669, 18670, 18671, 18672, 5986, 18673, 18674, 15371, 18675, 18676, 135, 18677, 16622, 137, 138, 139, 140, 141, 142, 25, 8198, 3523, 28, 16597, 528, 529, 1, 31, 3, 18678, 18679, 18680, 18681, 18682, 18683, 18684, 18685, 18686, 18687, 32, 18688), 4)
 
     _NAME = 'SpectralCoclustering'
     _PARAMS = ('n_clusters', 'svd_method', 'n_svd_vecs', 'mini_batch', 'init', 'n_init', 'random_state', 'numeric_mode', 'device')
@@ -52143,7 +52150,7 @@ class SpectralCoclustering(_Estimator):
     row_labels_ = _Attribute('row_labels_', 1, -1, 'The cluster of each row of X.')
     column_labels_ = _Attribute('column_labels_', 1, -1, 'The cluster of each column of X.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of columns seen in `fit`.')
-_set_docs(SpectralCoclustering, (('fit', (18682, 18683, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('get_indices', (18684, 18685, 1, 58, 59, 7005, 18686, 1, 64, 65, 18687, 18688, 18689, 18690, 18691, 18692), 8), ('get_shape', (18693, 18694, 1, 58, 59, 7005, 18686, 1, 64, 65, 18695, 18696, 18697, 18698, 18699, 18700), 8), ('get_submatrix', (18701, 18702, 18703, 1, 58, 59, 1449, 7005, 18686, 1, 64, 65, 18704, 18705), 8),), _doc)
+_set_docs(SpectralCoclustering, (('fit', (18689, 18690, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('get_indices', (18691, 18692, 1, 58, 59, 7012, 18693, 1, 64, 65, 18694, 18695, 18696, 18697, 18698, 18699), 8), ('get_shape', (18700, 18701, 1, 58, 59, 7012, 18693, 1, 64, 65, 18702, 18703, 18704, 18705, 18706, 18707), 8), ('get_submatrix', (18708, 18709, 18710, 1, 58, 59, 1449, 7012, 18693, 1, 64, 65, 18711, 18712), 8),), _doc)
 
 
 # ---- SpectralBiclustering
@@ -52161,7 +52168,7 @@ _K_M_SpectralBiclustering_get_submatrix = ((b'i', ''),)
 
 
 class SpectralBiclustering(_Estimator):
-    __doc__ = _doc((18706, 18707, 18708, 1, 2, 3, 18709, 18710, 18711, 18712, 18713, 18714, 18715, 18716, 18717, 18718, 18719, 18720, 18657, 18658, 18659, 18660, 18661, 18662, 18663, 18664, 18665, 5979, 18666, 18667, 15364, 18668, 18669, 135, 18670, 16615, 137, 138, 139, 140, 141, 142, 25, 8191, 3523, 28, 16590, 528, 529, 1, 31, 3, 18671, 18721, 18722, 18673, 18674, 18675, 18676, 18677, 18678, 18679, 18680, 32, 18681), 4)
+    __doc__ = _doc((18713, 18714, 18715, 1, 2, 3, 18716, 18717, 18718, 18719, 18720, 18721, 18722, 18723, 18724, 18725, 18726, 18727, 18664, 18665, 18666, 18667, 18668, 18669, 18670, 18671, 18672, 5986, 18673, 18674, 15371, 18675, 18676, 135, 18677, 16622, 137, 138, 139, 140, 141, 142, 25, 8198, 3523, 28, 16597, 528, 529, 1, 31, 3, 18678, 18728, 18729, 18680, 18681, 18682, 18683, 18684, 18685, 18686, 18687, 32, 18688), 4)
 
     _NAME = 'SpectralBiclustering'
     _PARAMS = ('n_clusters', 'method', 'n_components', 'n_best', 'svd_method', 'n_svd_vecs', 'mini_batch', 'init', 'n_init', 'random_state', 'numeric_mode', 'device')
@@ -52200,7 +52207,7 @@ class SpectralBiclustering(_Estimator):
     row_labels_ = _Attribute('row_labels_', 1, -1, 'The cluster of each row of X.')
     column_labels_ = _Attribute('column_labels_', 1, -1, 'The cluster of each column of X.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of columns seen in `fit`.')
-_set_docs(SpectralBiclustering, (('fit', (18682, 18683, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('get_indices', (18684, 18685, 1, 58, 59, 7005, 18686, 1, 64, 65, 18687, 18688, 18689, 18690, 18691, 18692), 8), ('get_shape', (18693, 18694, 1, 58, 59, 7005, 18686, 1, 64, 65, 18695, 18696, 18697, 18698, 18699, 18700), 8), ('get_submatrix', (18701, 18702, 18703, 1, 58, 59, 1449, 7005, 18686, 1, 64, 65, 18704, 18705), 8),), _doc)
+_set_docs(SpectralBiclustering, (('fit', (18689, 18690, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('get_indices', (18691, 18692, 1, 58, 59, 7012, 18693, 1, 64, 65, 18694, 18695, 18696, 18697, 18698, 18699), 8), ('get_shape', (18700, 18701, 1, 58, 59, 7012, 18693, 1, 64, 65, 18702, 18703, 18704, 18705, 18706, 18707), 8), ('get_submatrix', (18708, 18709, 18710, 1, 58, 59, 1449, 7012, 18693, 1, 64, 65, 18711, 18712), 8),), _doc)
 
 
 # ---- PatchExtractor
@@ -52220,7 +52227,7 @@ _S_M_PatchExtractor_fit_transform = ((b'y', '', None),)
 
 
 class PatchExtractor(_Estimator):
-    __doc__ = _doc((18723, 18724, 18725, 1, 2, 3, 18726, 18727, 18728, 18729, 18730, 135, 18731, 18732, 18733, 28, 18734, 5607), 4)
+    __doc__ = _doc((18730, 18731, 18732, 1, 2, 3, 18733, 18734, 18735, 18736, 18737, 135, 18738, 18739, 18740, 28, 18741, 5614), 4)
 
     _NAME = 'PatchExtractor'
     _PARAMS = ('patch_size', 'max_patches', 'random_state', 'device')
@@ -52245,7 +52252,7 @@ class PatchExtractor(_Estimator):
 
     def fit_transform(self, X, y=_D_M_PatchExtractor_fit_transform[0]):
         return self._admit(_M_PatchExtractor_fit_transform, (y,), _D_M_PatchExtractor_fit_transform, _S_M_PatchExtractor_fit_transform, (X,))
-_set_docs(PatchExtractor, (('fit', (18735, 2699, 1, 58, 59, 18736, 18737, 18738, 3395, 1, 64, 65, 1266, 10718), 8), ('transform', (18739, 18740, 18741, 18742, 1, 58, 59, 18736, 18743, 18744, 1, 64, 65, 18745, 18746), 8), ('fit_transform', (3364, 1, 58, 59, 18736, 18747, 18738, 3395, 1, 64, 65, 18745, 18748), 8),), _doc)
+_set_docs(PatchExtractor, (('fit', (18742, 2699, 1, 58, 59, 18743, 18744, 18745, 3395, 1, 64, 65, 1266, 10725), 8), ('transform', (18746, 18747, 18748, 18749, 1, 58, 59, 18743, 18750, 18751, 1, 64, 65, 18752, 18753), 8), ('fit_transform', (3364, 1, 58, 59, 18743, 18754, 18745, 3395, 1, 64, 65, 18752, 18755), 8),), _doc)
 
 
 # ---- KNeighborsTransformer
@@ -52265,7 +52272,7 @@ _K_M_KNeighborsTransformer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class KNeighborsTransformer(_Estimator):
-    __doc__ = _doc((18749, 18750, 18751, 1, 2, 3, 18752, 18753, 8338, 8339, 2091, 8342, 8343, 8344, 8345, 8346, 8347, 8348, 2099, 8349, 8350, 8351, 8352, 8353, 8354, 8355, 8356, 8357, 8358, 8359, 8360, 2037, 8361, 8362, 8363, 8364, 8365, 8366, 1144, 5814, 8367, 8368, 28, 8369, 1044, 1045, 1, 31, 3, 2049, 8379, 8380, 8381, 8382, 8383, 8384, 8385, 2050, 8386, 32, 33, 8387, 8388, 8389, 8390, 8391, 8392, 8393, 8394, 8395, 8396), 4)
+    __doc__ = _doc((18756, 18757, 18758, 1, 2, 3, 18759, 18760, 8345, 8346, 2091, 8349, 8350, 8351, 8352, 8353, 8354, 8355, 2099, 8356, 8357, 8358, 8359, 8360, 8361, 8362, 8363, 8364, 8365, 8366, 8367, 2037, 8368, 8369, 8370, 8371, 8372, 8373, 1144, 5821, 8374, 8375, 28, 8376, 1044, 1045, 1, 31, 3, 2049, 8386, 8387, 8388, 8389, 8390, 8391, 8392, 2050, 8393, 32, 33, 8394, 8395, 8396, 8397, 8398, 8399, 8400, 8401, 8402, 8403), 4)
 
     _NAME = 'KNeighborsTransformer'
     _PARAMS = ('mode', 'n_neighbors', 'algorithm', 'leaf_size', 'metric', 'p', 'metric_params', 'n_jobs', 'query_tile', 'device')
@@ -52310,7 +52317,7 @@ class KNeighborsTransformer(_Estimator):
     effective_metric_ = _Attribute('effective_metric_', 0, -1, "The distance the search uses: the metric, or 'euclidean' / 'manhattan' for metric='minkowski' with p=2 / p=1.")
     effective_metric_params_ = _Attribute('effective_metric_params_', 1, -1, "The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty.")
     n_candidate_distances_ = _Attribute('n_candidate_distances_', 0, -1, "Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one.")
-_set_docs(KNeighborsTransformer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (18754, 18755, 18756, 18757, 18758, 1, 58, 59, 60, 61, 1, 64, 65, 8418, 3279, 8419, 8420, 82, 8421, 8422, 8447), 8), ('fit_transform', (18759, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 8418, 3279, 8419, 8420, 82, 17870, 8422, 18760), 8), ('kneighbors', (18761, 18762, 18763, 18764, 1, 58, 59, 60, 61, 8403, 18765, 8405, 8406, 1, 64, 65, 77, 78, 79, 17864, 2552, 18766), 8), ('kneighbors_graph', (18767, 18768, 18769, 1, 58, 59, 60, 61, 8403, 18765, 8416, 8417, 1, 64, 65, 8418, 3279, 8419, 8420, 82, 8421, 8422, 8447), 8), ('get_feature_names_out', (18770, 18771, 2061, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(KNeighborsTransformer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (18761, 18762, 18763, 18764, 18765, 1, 58, 59, 60, 61, 1, 64, 65, 8425, 3279, 8426, 8427, 82, 8428, 8429, 8454), 8), ('fit_transform', (18766, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 8425, 3279, 8426, 8427, 82, 17877, 8429, 18767), 8), ('kneighbors', (18768, 18769, 18770, 18771, 1, 58, 59, 60, 61, 8410, 18772, 8412, 8413, 1, 64, 65, 77, 78, 79, 17871, 2552, 18773), 8), ('kneighbors_graph', (18774, 18775, 18776, 1, 58, 59, 60, 61, 8410, 18772, 8423, 8424, 1, 64, 65, 8425, 3279, 8426, 8427, 82, 8428, 8429, 8454), 8), ('get_feature_names_out', (18777, 18778, 2061, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- RadiusNeighborsTransformer
@@ -52330,7 +52337,7 @@ _K_M_RadiusNeighborsTransformer_get_feature_names_out = ((b'input_features', '')
 
 
 class RadiusNeighborsTransformer(_Estimator):
-    __doc__ = _doc((18772, 18773, 1, 2, 3, 18752, 18753, 8340, 8341, 2091, 8342, 8343, 8344, 8345, 8346, 8347, 8348, 2099, 8349, 8350, 8351, 8352, 8353, 8354, 8355, 8356, 8357, 8358, 8359, 8360, 2037, 8361, 8362, 8363, 8364, 8365, 8366, 1144, 5814, 8367, 8368, 28, 8369, 1044, 1045, 1, 31, 3, 2049, 8379, 8380, 8381, 8382, 8383, 8384, 8385, 2050, 8386, 32, 33, 8387, 8388, 8389, 8390, 8391, 8392, 8393, 8394, 8395, 8396), 4)
+    __doc__ = _doc((18779, 18780, 1, 2, 3, 18759, 18760, 8347, 8348, 2091, 8349, 8350, 8351, 8352, 8353, 8354, 8355, 2099, 8356, 8357, 8358, 8359, 8360, 8361, 8362, 8363, 8364, 8365, 8366, 8367, 2037, 8368, 8369, 8370, 8371, 8372, 8373, 1144, 5821, 8374, 8375, 28, 8376, 1044, 1045, 1, 31, 3, 2049, 8386, 8387, 8388, 8389, 8390, 8391, 8392, 2050, 8393, 32, 33, 8394, 8395, 8396, 8397, 8398, 8399, 8400, 8401, 8402, 8403), 4)
 
     _NAME = 'RadiusNeighborsTransformer'
     _PARAMS = ('mode', 'radius', 'algorithm', 'leaf_size', 'metric', 'p', 'metric_params', 'n_jobs', 'query_tile', 'device')
@@ -52375,7 +52382,7 @@ class RadiusNeighborsTransformer(_Estimator):
     effective_metric_ = _Attribute('effective_metric_', 0, -1, "The distance the search uses: the metric, or 'euclidean' / 'manhattan' for metric='minkowski' with p=2 / p=1.")
     effective_metric_params_ = _Attribute('effective_metric_params_', 1, -1, "The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty.")
     n_candidate_distances_ = _Attribute('n_candidate_distances_', 0, -1, "Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one.")
-_set_docs(RadiusNeighborsTransformer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (18774, 18775, 18776, 18777, 1, 58, 59, 60, 61, 1, 64, 65, 8418, 3279, 8419, 8420, 82, 8421, 8422, 8447), 8), ('fit_transform', (18778, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 8418, 3279, 8419, 8420, 82, 17870, 8422, 18760), 8), ('radius_neighbors', (18779, 18780, 18781, 18782, 1, 58, 59, 60, 61, 8430, 8431, 8405, 8432, 8433, 8434, 1, 64, 65, 8435, 3175, 8422, 8436, 8437, 2552, 18783, 79, 8439), 8), ('radius_neighbors_graph', (18784, 18768, 18769, 1, 58, 59, 60, 61, 8430, 8444, 8416, 8417, 8433, 8445, 1, 64, 65, 8418, 3279, 8419, 8420, 82, 8446, 8422, 8447), 8), ('get_feature_names_out', (18785, 18786, 1497, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(RadiusNeighborsTransformer, (('fit', (56, 57, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('transform', (18781, 18782, 18783, 18784, 1, 58, 59, 60, 61, 1, 64, 65, 8425, 3279, 8426, 8427, 82, 8428, 8429, 8454), 8), ('fit_transform', (18785, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 8425, 3279, 8426, 8427, 82, 17877, 8429, 18767), 8), ('radius_neighbors', (18786, 18787, 18788, 18789, 1, 58, 59, 60, 61, 8437, 8438, 8412, 8439, 8440, 8441, 1, 64, 65, 8442, 3175, 8429, 8443, 8444, 2552, 18790, 79, 8446), 8), ('radius_neighbors_graph', (18791, 18775, 18776, 1, 58, 59, 60, 61, 8437, 8451, 8423, 8424, 8440, 8452, 1, 64, 65, 8425, 3279, 8426, 8427, 82, 8453, 8429, 8454), 8), ('get_feature_names_out', (18792, 18793, 1497, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- DummyClassifier
@@ -52387,7 +52394,7 @@ _M_DummyClassifier_predict_log_proba = _Method('DummyClassifier', 'predict_log_p
 
 
 class DummyClassifier(_Estimator):
-    __doc__ = _doc((18787, 18788, 1, 2, 3, 18789, 18790, 18791, 18792, 18793, 135, 18794, 18795, 18796, 2994, 103, 104, 105, 106, 18797, 18798, 18799, 25, 18800, 18801, 3373, 28, 18802, 18803, 2726, 1, 31, 3, 1109, 18804, 18805, 18806, 18807, 3157, 18808, 2925, 18809, 3160, 3161, 32, 1014), 4)
+    __doc__ = _doc((18794, 18795, 1, 2, 3, 18796, 18797, 18798, 18799, 18800, 135, 18801, 18802, 18803, 2994, 103, 104, 105, 106, 18804, 18805, 18806, 25, 18807, 18808, 3373, 28, 18809, 18810, 2726, 1, 31, 3, 1109, 18811, 18812, 18813, 18814, 3157, 18815, 2925, 18816, 3160, 3161, 32, 1014), 4)
 
     _NAME = 'DummyClassifier'
     _PARAMS = ('strategy', 'random_state', 'constant', 'numeric_mode', 'device')
@@ -52427,7 +52434,7 @@ class DummyClassifier(_Estimator):
     n_outputs_ = _Attribute('n_outputs_', 0, 3, 'The number of outputs of `y`: 1 for a 1-D y.')
     n_classes_per_output_ = _Attribute('n_classes_per_output_', 1, -1, 'The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(DummyClassifier, (('fit', (18810, 18811, 18812, 18813, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (18814, 18815, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (18816, 18817, 18818, 3165, 3166, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict_log_proba', (18819, 18820, 18821, 18822, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8),), _doc)
+_set_docs(DummyClassifier, (('fit', (18817, 18818, 18819, 18820, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (18821, 18822, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('predict_proba', (18823, 18824, 18825, 3165, 3166, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('predict_log_proba', (18826, 18827, 18828, 18829, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8),), _doc)
 
 
 # ---- DummyRegressor
@@ -52438,7 +52445,7 @@ _M_DummyRegressor_predict_std = _Method('DummyRegressor', 'predict_std', 0, outp
 
 
 class DummyRegressor(_Estimator):
-    __doc__ = _doc((18823, 18824, 1, 2, 3, 14024, 18825, 18826, 18827, 18828, 18829, 4827, 18830, 18831, 25, 18800, 18801, 3373, 28, 18832, 18833, 5607, 1, 31, 3, 18834, 18835, 2925, 18809, 32, 1014), 4)
+    __doc__ = _doc((18830, 18831, 1, 2, 3, 14031, 18832, 18833, 18834, 18835, 18836, 4834, 18837, 18838, 25, 18807, 18808, 3373, 28, 18839, 18840, 5614, 1, 31, 3, 18841, 18842, 2925, 18816, 32, 1014), 4)
 
     _NAME = 'DummyRegressor'
     _PARAMS = ('strategy', 'constant', 'quantile', 'numeric_mode', 'device')
@@ -52475,7 +52482,7 @@ class DummyRegressor(_Estimator):
     constant_ = _Attribute('constant_', 2, -1, 'The value predicted for each output, shape (1, n_outputs).')
     n_outputs_ = _Attribute('n_outputs_', 0, 3, 'The number of outputs of `y`: 1 for a 1-D y.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(DummyRegressor, (('fit', (18836, 18837, 18838, 18839, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (18840, 18841, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict_std', (18842, 18843, 1, 58, 59, 60, 61, 1, 64, 65, 5175, 5176, 5177, 18844, 3628, 18845), 8),), _doc)
+_set_docs(DummyRegressor, (('fit', (18843, 18844, 18845, 18846, 1, 58, 59, 60, 61, 617, 618, 778, 779, 1, 64, 65, 66, 67), 8), ('predict', (18847, 18848, 1, 58, 59, 60, 61, 1, 64, 65, 1230), 8), ('predict_std', (18849, 18850, 1, 58, 59, 60, 61, 1, 64, 65, 5182, 5183, 5184, 18851, 3628, 18852), 8),), _doc)
 
 
 # ---- BernoulliRBM
@@ -52492,7 +52499,7 @@ _K_M_BernoulliRBM_get_feature_names_out = ((b'input_features', ''),)
 
 
 class BernoulliRBM(_Estimator):
-    __doc__ = _doc((18846, 18847, 18848, 1, 2, 3, 18849, 18850, 1837, 18851, 18852, 18853, 18854, 2395, 18855, 1244, 18856, 18857, 135, 18858, 18859, 18860, 6112, 138, 139, 140, 141, 142, 25, 8191, 3523, 28, 1742, 1483, 606, 1, 31, 3, 1944, 18861, 18862, 18863, 18864, 18865, 18866, 18867, 32, 1014), 4)
+    __doc__ = _doc((18853, 18854, 18855, 1, 2, 3, 18856, 18857, 1837, 18858, 18859, 18860, 18861, 2395, 18862, 1244, 18863, 18864, 135, 18865, 18866, 18867, 6119, 138, 139, 140, 141, 142, 25, 8198, 3523, 28, 1742, 1483, 606, 1, 31, 3, 1944, 18868, 18869, 18870, 18871, 18872, 18873, 18874, 32, 1014), 4)
 
     _NAME = 'BernoulliRBM'
     _PARAMS = ('n_components', 'learning_rate', 'batch_size', 'n_iter', 'verbose', 'random_state', 'numeric_mode', 'device')
@@ -52538,7 +52545,7 @@ class BernoulliRBM(_Estimator):
     intercept_visible_ = _Attribute('intercept_visible_', 1, -1, 'The bias of each feature.')
     h_samples_ = _Attribute('h_samples_', 2, -1, 'The hidden samples the persistent chain holds, batch_size rows of 0 and 1, from which the next step starts.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-_set_docs(BernoulliRBM, (('fit', (18868, 18869, 18870, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('partial_fit', (18871, 18872, 18873, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (2191, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (18874, 1497, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('gibbs', (18875, 18876, 18877, 2061, 1, 58, 59, 60, 61, 1, 64, 65, 18878, 18879), 8), ('score_samples', (18880, 18881, 18882, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('get_feature_names_out', (18883, 18884, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
+_set_docs(BernoulliRBM, (('fit', (18875, 18876, 18877, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('partial_fit', (18878, 18879, 18880, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 66, 67), 8), ('fit_transform', (2191, 1, 58, 59, 60, 61, 62, 63, 1, 64, 65, 1139), 8), ('transform', (18881, 1497, 1, 58, 59, 60, 61, 1, 64, 65, 1139), 8), ('gibbs', (18882, 18883, 18884, 2061, 1, 58, 59, 60, 61, 1, 64, 65, 18885, 18886), 8), ('score_samples', (18887, 18888, 18889, 1, 58, 59, 60, 61, 1, 64, 65, 1024), 8), ('get_feature_names_out', (18890, 18891, 1, 58, 59, 1166, 1979, 1, 64, 65, 1168, 1169), 8),), _doc)
 
 
 # ---- LatinHypercube
@@ -52553,7 +52560,7 @@ _K_M_LatinHypercube_fast_forward = ((b'n', ''),)
 
 
 class LatinHypercube(_Estimator):
-    __doc__ = _doc((18885, 18886, 18887, 18888, 18889, 1, 2, 3, 14625, 18890, 14627, 18891, 18892, 18893, 14641, 18894, 18895, 18896, 18897, 14636, 18898, 18899, 18900, 18901, 9393, 14420, 14646, 14647, 9615, 28, 14648, 606, 1, 31, 3, 14649, 14650), 4)
+    __doc__ = _doc((18892, 18893, 18894, 18895, 18896, 1, 2, 3, 14632, 18897, 14634, 18898, 18899, 18900, 14648, 18901, 18902, 18903, 18904, 14643, 18905, 18906, 18907, 18908, 9400, 14427, 14653, 14654, 9622, 28, 14655, 606, 1, 31, 3, 14656, 14657), 4)
 
     _NAME = 'LatinHypercube'
     _PARAMS = ('d', 'scramble', 'strength', 'optimization', 'rng', 'seed', 'device')
@@ -52580,7 +52587,7 @@ class LatinHypercube(_Estimator):
         return self
 
     num_generated = _Attribute('num_generated', 0, 3, 'The number of points drawn or skipped so far.')
-_set_docs(LatinHypercube, (('random', (18902, 732, 1, 58, 59, 14653, 18903, 14655, 14656, 14657, 14658, 1, 64, 65, 14659, 18904), 8), ('reset', (18905, 1, 58, 59, 1, 64, 65, 14667, 18906), 8), ('fast_forward', (18907, 1, 58, 59, 10440, 14670, 1, 64, 65, 14667, 14671), 8),), _doc)
+_set_docs(LatinHypercube, (('random', (18909, 732, 1, 58, 59, 14660, 18910, 14662, 14663, 14664, 14665, 1, 64, 65, 14666, 18911), 8), ('reset', (18912, 1, 58, 59, 1, 64, 65, 14674, 18913), 8), ('fast_forward', (18914, 1, 58, 59, 10447, 14677, 1, 64, 65, 14674, 14678), 8),), _doc)
 
 
 # ---- MultivariateNormalQMC
@@ -52591,7 +52598,7 @@ _K_M_MultivariateNormalQMC_random = ((b'n', ''),)
 
 
 class MultivariateNormalQMC(_Estimator):
-    __doc__ = _doc((18908, 18909, 18910, 1, 2, 3, 18911, 18912, 18913, 18914, 18915, 18916, 18917, 18918, 18919, 18920, 18921, 18922, 18923, 18924, 18925, 14636, 18926, 18927, 18928, 14420, 18929, 9456, 28, 18930, 606), 4)
+    __doc__ = _doc((18915, 18916, 18917, 1, 2, 3, 18918, 18919, 18920, 18921, 18922, 18923, 18924, 18925, 18926, 18927, 18928, 18929, 18930, 18931, 18932, 14643, 18933, 18934, 18935, 14427, 18936, 9463, 28, 18937, 606), 4)
 
     _NAME = 'MultivariateNormalQMC'
     _PARAMS = ('mean', 'cov', 'cov_root', 'inv_transform', 'engine', 'rng', 'seed', 'device')
@@ -52609,7 +52616,7 @@ class MultivariateNormalQMC(_Estimator):
 
     def random(self, n=_D_M_MultivariateNormalQMC_random[0]):
         return self._named(_M_MultivariateNormalQMC_random, None, None, None, _given(_D_M_MultivariateNormalQMC_random, (n,), _K_M_MultivariateNormalQMC_random))
-_set_docs(MultivariateNormalQMC, (('random', (18931, 1, 58, 59, 14653, 18932, 1, 64, 65, 18933, 18934), 8),), _doc)
+_set_docs(MultivariateNormalQMC, (('random', (18938, 1, 58, 59, 14660, 18939, 1, 64, 65, 18940, 18941), 8),), _doc)
 
 
 # ---- MultinomialQMC
@@ -52620,7 +52627,7 @@ _K_M_MultinomialQMC_random = ((b'n', ''),)
 
 
 class MultinomialQMC(_Estimator):
-    __doc__ = _doc((18935, 18936, 18937, 18938, 1, 2, 3, 18939, 18940, 18941, 18942, 18922, 18943, 18944, 18945, 14636, 18926, 18927, 18928, 14420, 18929, 9456, 28, 18930, 606), 4)
+    __doc__ = _doc((18942, 18943, 18944, 18945, 1, 2, 3, 18946, 18947, 18948, 18949, 18929, 18950, 18951, 18952, 14643, 18933, 18934, 18935, 14427, 18936, 9463, 28, 18937, 606), 4)
 
     _NAME = 'MultinomialQMC'
     _PARAMS = ('pvals', 'n_trials', 'engine', 'rng', 'seed', 'device')
@@ -52638,7 +52645,7 @@ class MultinomialQMC(_Estimator):
 
     def random(self, n=_D_M_MultinomialQMC_random[0]):
         return self._named(_M_MultinomialQMC_random, None, None, None, _given(_D_M_MultinomialQMC_random, (n,), _K_M_MultinomialQMC_random))
-_set_docs(MultinomialQMC, (('random', (18946, 1, 58, 59, 14653, 1429, 1, 64, 65, 18933, 18947), 8),), _doc)
+_set_docs(MultinomialQMC, (('random', (18953, 1, 58, 59, 14660, 1429, 1, 64, 65, 18940, 18954), 8),), _doc)
 
 
 # ---- PoissonDisk
@@ -52654,7 +52661,7 @@ _K_M_PoissonDisk_fast_forward = ((b'n', ''),)
 
 
 class PoissonDisk(_Estimator):
-    __doc__ = _doc((18948, 18949, 18950, 18951, 18952, 1, 2, 3, 14625, 18953, 18954, 18955, 18956, 18957, 18958, 18959, 18960, 14641, 18961, 18962, 18963, 14636, 18964, 18965, 9456, 18966, 18967, 18968, 18969, 14420, 18929, 9456, 28, 14648, 606, 1, 31, 3, 14649, 18970), 4)
+    __doc__ = _doc((18955, 18956, 18957, 18958, 18959, 1, 2, 3, 14632, 18960, 18961, 18962, 18963, 18964, 18965, 18966, 18967, 14648, 18968, 18969, 18970, 14643, 18971, 18972, 9463, 18973, 18974, 18975, 18976, 14427, 18936, 9463, 28, 14655, 606, 1, 31, 3, 14656, 18977), 4)
 
     _NAME = 'PoissonDisk'
     _PARAMS = ('d', 'radius', 'hypersphere', 'ncandidates', 'optimization', 'rng', 'l_bounds', 'u_bounds', 'seed', 'device')
@@ -52685,7 +52692,7 @@ class PoissonDisk(_Estimator):
         return self
 
     num_generated = _Attribute('num_generated', 0, 3, 'The number of points drawn so far.')
-_set_docs(PoissonDisk, (('random', (18971, 18972, 18973, 18974, 1, 58, 59, 14653, 14654, 14655, 14656, 18975, 1, 64, 65, 18933, 18976), 8), ('fill_space', (18977, 18978, 1, 58, 59, 1, 64, 65, 18933, 18976), 8), ('reset', (18905, 1, 58, 59, 1, 64, 65, 14667, 18906), 8), ('fast_forward', (18979, 1, 58, 59, 10440, 14670, 1, 64, 65, 14667, 18980), 8),), _doc)
+_set_docs(PoissonDisk, (('random', (18978, 18979, 18980, 18981, 1, 58, 59, 14660, 14661, 14662, 14663, 18982, 1, 64, 65, 18940, 18983), 8), ('fill_space', (18984, 18985, 1, 58, 59, 1, 64, 65, 18940, 18983), 8), ('reset', (18912, 1, 58, 59, 1, 64, 65, 14674, 18913), 8), ('fast_forward', (18986, 1, 58, 59, 10447, 14677, 1, 64, 65, 14674, 18987), 8),), _doc)
 
 
 # ---- NonlinearConstraint
@@ -52693,7 +52700,7 @@ _set_docs(PoissonDisk, (('random', (18971, 18972, 18973, 18974, 1, 58, 59, 14653
 
 
 class NonlinearConstraint(_Estimator):
-    __doc__ = _doc((18981, 18982, 18983, 18984, 18985, 1, 2, 3, 18986, 18987, 18988, 18989, 18990, 18991, 18992, 18993, 18994, 18995, 18996, 18997, 18998, 18999, 19000, 19001, 19002, 19003, 19004, 19005, 19006, 19007, 19008, 19009, 19010, 19011, 19012, 19013, 19014, 19015, 19016, 19017), 4)
+    __doc__ = _doc((18988, 18989, 18990, 18991, 18992, 1, 2, 3, 18993, 18994, 18995, 18996, 18997, 18998, 18999, 19000, 19001, 19002, 19003, 19004, 19005, 19006, 19007, 19008, 19009, 19010, 19011, 19012, 19013, 19014, 19015, 19016, 19017, 19018, 19019, 19020, 19021, 19022, 19023, 19024), 4)
 
     _NAME = 'NonlinearConstraint'
     _PARAMS = ('fun', 'lb', 'ub', 'jac', 'hess', 'keep_feasible', 'finite_diff_rel_step')
@@ -52715,7 +52722,7 @@ class NonlinearConstraint(_Estimator):
 
 
 class BroydenFirst(_Estimator):
-    __doc__ = _doc((19018, 19019, 19020, 1, 2, 3, 3648, 19021, 19022, 19023, 19024, 19025, 19026), 4)
+    __doc__ = _doc((19025, 19026, 19027, 1, 2, 3, 3648, 19028, 19029, 19030, 19031, 19032, 19033), 4)
 
     _NAME = 'BroydenFirst'
     _PARAMS = ('alpha', 'reduction_method', 'max_rank')
@@ -52736,7 +52743,7 @@ class BroydenFirst(_Estimator):
 
 
 class BroydenSecond(_Estimator):
-    __doc__ = _doc((19027, 19028, 1, 2, 3, 3648, 19021, 19022, 19023, 19024, 19025, 19026), 4)
+    __doc__ = _doc((19034, 19035, 1, 2, 3, 3648, 19028, 19029, 19030, 19031, 19032, 19033), 4)
 
     _NAME = 'BroydenSecond'
     _PARAMS = ('alpha', 'reduction_method', 'max_rank')
@@ -52757,7 +52764,7 @@ class BroydenSecond(_Estimator):
 
 
 class Anderson(_Estimator):
-    __doc__ = _doc((19029, 19030, 1, 2, 3, 3648, 19021, 19031, 19032, 19033, 19034), 4)
+    __doc__ = _doc((19036, 19037, 1, 2, 3, 3648, 19028, 19038, 19039, 19040, 19041), 4)
 
     _NAME = 'Anderson'
     _PARAMS = ('alpha', 'w0', 'M')
@@ -52778,7 +52785,7 @@ class Anderson(_Estimator):
 
 
 class DiagBroyden(_Estimator):
-    __doc__ = _doc((19035, 19036, 1, 2, 3, 3648, 19021), 4)
+    __doc__ = _doc((19042, 19043, 1, 2, 3, 3648, 19028), 4)
 
     _NAME = 'DiagBroyden'
     _PARAMS = ('alpha',)
@@ -52799,7 +52806,7 @@ class DiagBroyden(_Estimator):
 
 
 class LinearMixing(_Estimator):
-    __doc__ = _doc((19037, 19038, 1, 2, 3, 3648, 19039), 4)
+    __doc__ = _doc((19044, 19045, 1, 2, 3, 3648, 19046), 4)
 
     _NAME = 'LinearMixing'
     _PARAMS = ('alpha',)
@@ -52820,7 +52827,7 @@ class LinearMixing(_Estimator):
 
 
 class ExcitingMixing(_Estimator):
-    __doc__ = _doc((19040, 19041, 1, 2, 3, 3648, 19021, 19042, 19043), 4)
+    __doc__ = _doc((19047, 19048, 1, 2, 3, 3648, 19028, 19049, 19050), 4)
 
     _NAME = 'ExcitingMixing'
     _PARAMS = ('alpha', 'alphamax')
@@ -52841,7 +52848,7 @@ class ExcitingMixing(_Estimator):
 
 
 class KrylovJacobian(_Estimator):
-    __doc__ = _doc((19044, 19045, 1, 2, 3, 19046, 19047, 19048, 19049, 19050, 19051, 19052, 19053, 19054, 19055, 19056, 19057), 4)
+    __doc__ = _doc((19051, 19052, 1, 2, 3, 19053, 19054, 19055, 19056, 19057, 19058, 19059, 19060, 19061, 19062, 19063, 19064), 4)
 
     _NAME = 'KrylovJacobian'
     _PARAMS = ('rdiff', 'method', 'inner_maxiter', 'inner_M', 'outer_k')
@@ -52862,7 +52869,7 @@ class KrylovJacobian(_Estimator):
 
 
 class InverseJacobian(_Estimator):
-    __doc__ = _doc((19058, 19059, 19060, 19061, 19062, 1, 2, 3, 19063, 19064), 4)
+    __doc__ = _doc((19065, 19066, 19067, 19068, 19069, 1, 2, 3, 19070, 19071), 4)
 
     _NAME = 'InverseJacobian'
     _PARAMS = ('jacobian',)
@@ -52883,7 +52890,7 @@ class InverseJacobian(_Estimator):
 
 
 class BootstrapMethod(_Estimator):
-    __doc__ = _doc((19065, 19066, 1, 2, 3, 15564, 19067, 15556, 19068, 135, 19069, 19070, 19071, 19072, 15560, 19073, 15569), 4)
+    __doc__ = _doc((19072, 19073, 1, 2, 3, 15571, 19074, 15563, 19075, 135, 19076, 19077, 19078, 19079, 15567, 19080, 15576), 4)
 
     _NAME = 'BootstrapMethod'
     _PARAMS = ('n_resamples', 'batch', 'random_state', 'method', 'rng')
@@ -52904,7 +52911,7 @@ class BootstrapMethod(_Estimator):
 
 
 class Linear(_Estimator):
-    __doc__ = _doc((19074, 19075, 1, 2, 3, 19076, 19077, 19078, 19079, 19080, 9811, 9550), 4)
+    __doc__ = _doc((19081, 19082, 1, 2, 3, 19083, 19084, 19085, 19086, 19087, 9818, 9557), 4)
 
     _NAME = 'Linear'
     _PARAMS = ('in_features', 'out_features', 'bias')
@@ -52925,7 +52932,7 @@ class Linear(_Estimator):
 
 
 class LazyLinear(_Estimator):
-    __doc__ = _doc((19081, 19082, 1, 2, 3, 19079, 19080, 9811, 9550), 4)
+    __doc__ = _doc((19088, 19089, 1, 2, 3, 19086, 19087, 9818, 9557), 4)
 
     _NAME = 'LazyLinear'
     _PARAMS = ('out_features', 'bias')
@@ -52946,7 +52953,7 @@ class LazyLinear(_Estimator):
 
 
 class ReLU(_Estimator):
-    __doc__ = _doc((19083, 1, 2, 3, 19084, 19085), 4)
+    __doc__ = _doc((19090, 1, 2, 3, 19091, 19092), 4)
 
     _NAME = 'ReLU'
     _PARAMS = ('inplace',)
@@ -52967,7 +52974,7 @@ class ReLU(_Estimator):
 
 
 class Sigmoid(_Estimator):
-    __doc__ = _doc((19086,), 4)
+    __doc__ = _doc((19093,), 4)
 
     _NAME = 'Sigmoid'
     _PARAMS = ()
@@ -52988,7 +52995,7 @@ class Sigmoid(_Estimator):
 
 
 class Tanh(_Estimator):
-    __doc__ = _doc((19087,), 4)
+    __doc__ = _doc((19094,), 4)
 
     _NAME = 'Tanh'
     _PARAMS = ()
@@ -53009,7 +53016,7 @@ class Tanh(_Estimator):
 
 
 class Softmax(_Estimator):
-    __doc__ = _doc((19088, 19089), 4)
+    __doc__ = _doc((19095, 19096), 4)
 
     _NAME = 'Softmax'
     _PARAMS = ()
@@ -53030,7 +53037,7 @@ class Softmax(_Estimator):
 
 
 class LogSoftmax(_Estimator):
-    __doc__ = _doc((19090, 1, 2, 3, 19091, 19092), 4)
+    __doc__ = _doc((19097, 1, 2, 3, 19098, 19099), 4)
 
     _NAME = 'LogSoftmax'
     _PARAMS = ('dim',)
@@ -53051,7 +53058,7 @@ class LogSoftmax(_Estimator):
 
 
 class Dropout(_Estimator):
-    __doc__ = _doc((19093, 19094, 19095, 1, 2, 3, 19096, 19097, 19084, 19085), 4)
+    __doc__ = _doc((19100, 19101, 19102, 1, 2, 3, 19103, 19104, 19091, 19092), 4)
 
     _NAME = 'Dropout'
     _PARAMS = ('p', 'inplace')
@@ -53072,7 +53079,7 @@ class Dropout(_Estimator):
 
 
 class Flatten(_Estimator):
-    __doc__ = _doc((19098, 19099), 4)
+    __doc__ = _doc((19105, 19106), 4)
 
     _NAME = 'Flatten'
     _PARAMS = ()
@@ -53093,7 +53100,7 @@ class Flatten(_Estimator):
 
 
 class LazyConv2d(_Estimator):
-    __doc__ = _doc((19100, 19101, 19102, 1, 2, 3, 9803, 9199, 9804, 9815, 9806, 9203, 9807, 19103, 19104, 9809, 9207, 9810, 9234, 9811, 9211, 9812, 19105, 19106), 4)
+    __doc__ = _doc((19107, 19108, 19109, 1, 2, 3, 9810, 9206, 9811, 9822, 9813, 9210, 9814, 19110, 19111, 9816, 9214, 9817, 9241, 9818, 9218, 9819, 19112, 19113), 4)
 
     _NAME = 'LazyConv2d'
     _PARAMS = ('out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias', 'padding_mode')
@@ -53114,7 +53121,7 @@ class LazyConv2d(_Estimator):
 
 
 class LazyConv1d(_Estimator):
-    __doc__ = _doc((19107, 19101, 19108, 1, 2, 3, 9803, 9199, 9804, 9312, 9806, 9203, 9807, 19109, 19110, 9809, 9207, 9810, 9234, 9811, 9211, 9812, 19105, 19106), 4)
+    __doc__ = _doc((19114, 19108, 19115, 1, 2, 3, 9810, 9206, 9811, 9319, 9813, 9210, 9814, 19116, 19117, 9816, 9214, 9817, 9241, 9818, 9218, 9819, 19112, 19113), 4)
 
     _NAME = 'LazyConv1d'
     _PARAMS = ('out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias', 'padding_mode')
@@ -53135,7 +53142,7 @@ class LazyConv1d(_Estimator):
 
 
 class AdaptiveAvgPool1d(_Estimator):
-    __doc__ = _doc((19111, 1, 2, 3, 19112, 19113), 4)
+    __doc__ = _doc((19118, 1, 2, 3, 19119, 19120), 4)
 
     _NAME = 'AdaptiveAvgPool1d'
     _PARAMS = ('output_size',)
@@ -53156,7 +53163,7 @@ class AdaptiveAvgPool1d(_Estimator):
 
 
 class LazyConv3d(_Estimator):
-    __doc__ = _doc((19114, 19115, 19116, 1, 2, 3, 9803, 9199, 9804, 9805, 9806, 19117, 9807, 9808, 9809, 9207, 9810, 9234, 9811, 9211), 4)
+    __doc__ = _doc((19121, 19122, 19123, 1, 2, 3, 9810, 9206, 9811, 9812, 9813, 19124, 9814, 9815, 9816, 9214, 9817, 9241, 9818, 9218), 4)
 
     _NAME = 'LazyConv3d'
     _PARAMS = ('out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias')
@@ -53177,7 +53184,7 @@ class LazyConv3d(_Estimator):
 
 
 class MaxPool3d(_Estimator):
-    __doc__ = _doc((19118, 1, 2, 3, 9804, 9823, 19119, 19120, 9807, 19121, 9809, 9317, 19122, 19123, 19124, 9319), 4)
+    __doc__ = _doc((19125, 1, 2, 3, 9811, 9830, 19126, 19127, 9814, 19128, 9816, 9324, 19129, 19130, 19131, 9326), 4)
 
     _NAME = 'MaxPool3d'
     _PARAMS = ('kernel_size', 'stride', 'padding', 'dilation', 'return_indices', 'ceil_mode')
@@ -53198,7 +53205,7 @@ class MaxPool3d(_Estimator):
 
 
 class AvgPool3d(_Estimator):
-    __doc__ = _doc((19125, 1, 2, 3, 9804, 9823, 19119, 19120, 9807, 19126, 19124, 9319, 19127, 19128, 19129, 19130), 4)
+    __doc__ = _doc((19132, 1, 2, 3, 9811, 9830, 19126, 19127, 9814, 19133, 19131, 9326, 19134, 19135, 19136, 19137), 4)
 
     _NAME = 'AvgPool3d'
     _PARAMS = ('kernel_size', 'stride', 'padding', 'ceil_mode', 'count_include_pad', 'divisor_override')
@@ -53219,7 +53226,7 @@ class AvgPool3d(_Estimator):
 
 
 class AdaptiveAvgPool3d(_Estimator):
-    __doc__ = _doc((19131, 1, 2, 3, 19132, 19133), 4)
+    __doc__ = _doc((19138, 1, 2, 3, 19139, 19140), 4)
 
     _NAME = 'AdaptiveAvgPool3d'
     _PARAMS = ('output_size',)
@@ -53240,7 +53247,7 @@ class AdaptiveAvgPool3d(_Estimator):
 
 
 class LazyConvTranspose3d(_Estimator):
-    __doc__ = _doc((19134, 19135, 19136, 1, 2, 3, 9803, 9199, 9804, 9823, 9806, 9816, 9807, 9817, 9818, 9824, 9810, 9234, 9811, 9211, 9809, 9825), 4)
+    __doc__ = _doc((19141, 19142, 19143, 1, 2, 3, 9810, 9206, 9811, 9830, 9813, 9823, 9814, 9824, 9825, 9831, 9817, 9241, 9818, 9218, 9816, 9832), 4)
 
     _NAME = 'LazyConvTranspose3d'
     _PARAMS = ('out_channels', 'kernel_size', 'stride', 'padding', 'output_padding', 'groups', 'bias', 'dilation')
@@ -53261,7 +53268,7 @@ class LazyConvTranspose3d(_Estimator):
 
 
 class BatchNorm3d(_Estimator):
-    __doc__ = _doc((19137, 1, 2, 3, 19138, 9197, 19139, 19140, 19141, 19142, 19143, 19144, 19145, 19146), 4)
+    __doc__ = _doc((19144, 1, 2, 3, 19145, 9204, 19146, 19147, 19148, 19149, 19150, 19151, 19152, 19153), 4)
 
     _NAME = 'BatchNorm3d'
     _PARAMS = ('num_features', 'eps', 'momentum', 'affine', 'track_running_stats')
@@ -53282,7 +53289,7 @@ class BatchNorm3d(_Estimator):
 
 
 class InstanceNorm3d(_Estimator):
-    __doc__ = _doc((19147, 1, 2, 3, 19138, 9197, 19139, 19140, 19141, 19142, 19148, 19149, 19150, 19151), 4)
+    __doc__ = _doc((19154, 1, 2, 3, 19145, 9204, 19146, 19147, 19148, 19149, 19155, 19156, 19157, 19158), 4)
 
     _NAME = 'InstanceNorm3d'
     _PARAMS = ('num_features', 'eps', 'momentum', 'affine', 'track_running_stats')
@@ -53303,7 +53310,7 @@ class InstanceNorm3d(_Estimator):
 
 
 class SiLU(_Estimator):
-    __doc__ = _doc((19152, 1, 2, 3, 19084, 19085), 4)
+    __doc__ = _doc((19159, 1, 2, 3, 19091, 19092), 4)
 
     _NAME = 'SiLU'
     _PARAMS = ('inplace',)
@@ -53324,7 +53331,7 @@ class SiLU(_Estimator):
 
 
 class GELU(_Estimator):
-    __doc__ = _doc((19153, 1, 2, 3, 19154, 19155), 4)
+    __doc__ = _doc((19160, 1, 2, 3, 19161, 19162), 4)
 
     _NAME = 'GELU'
     _PARAMS = ('approximate',)
@@ -53345,7 +53352,7 @@ class GELU(_Estimator):
 
 
 class Softplus(_Estimator):
-    __doc__ = _doc((19156, 19157), 4)
+    __doc__ = _doc((19163, 19164), 4)
 
     _NAME = 'Softplus'
     _PARAMS = ()
@@ -53366,7 +53373,7 @@ class Softplus(_Estimator):
 
 
 class Identity(_Estimator):
-    __doc__ = _doc((19158,), 4)
+    __doc__ = _doc((19165,), 4)
 
     _NAME = 'Identity'
     _PARAMS = ()
@@ -53387,7 +53394,7 @@ class Identity(_Estimator):
 
 
 class LeakyReLU(_Estimator):
-    __doc__ = _doc((19159, 1, 2, 3, 19160, 19161, 19084, 19085), 4)
+    __doc__ = _doc((19166, 1, 2, 3, 19167, 19168, 19091, 19092), 4)
 
     _NAME = 'LeakyReLU'
     _PARAMS = ('negative_slope', 'inplace')
@@ -53408,7 +53415,7 @@ class LeakyReLU(_Estimator):
 
 
 class ELU(_Estimator):
-    __doc__ = _doc((19162, 1, 2, 3, 19163, 19164, 19084, 19085), 4)
+    __doc__ = _doc((19169, 1, 2, 3, 19170, 19171, 19091, 19092), 4)
 
     _NAME = 'ELU'
     _PARAMS = ('alpha', 'inplace')
@@ -53429,7 +53436,7 @@ class ELU(_Estimator):
 
 
 class PReLU(_Estimator):
-    __doc__ = _doc((19165, 1, 2, 3, 19166, 19167, 19168, 19169), 4)
+    __doc__ = _doc((19172, 1, 2, 3, 19173, 19174, 19175, 19176), 4)
 
     _NAME = 'PReLU'
     _PARAMS = ('num_parameters', 'init')
@@ -53450,7 +53457,7 @@ class PReLU(_Estimator):
 
 
 class Mish(_Estimator):
-    __doc__ = _doc((19170, 1, 2, 3, 19084, 19085), 4)
+    __doc__ = _doc((19177, 1, 2, 3, 19091, 19092), 4)
 
     _NAME = 'Mish'
     _PARAMS = ('inplace',)
@@ -53471,7 +53478,7 @@ class Mish(_Estimator):
 
 
 class Hardswish(_Estimator):
-    __doc__ = _doc((19171, 1, 2, 3, 19084, 19085), 4)
+    __doc__ = _doc((19178, 1, 2, 3, 19091, 19092), 4)
 
     _NAME = 'Hardswish'
     _PARAMS = ('inplace',)
@@ -53492,7 +53499,7 @@ class Hardswish(_Estimator):
 
 
 class Hardsigmoid(_Estimator):
-    __doc__ = _doc((19172, 1, 2, 3, 19084, 19085), 4)
+    __doc__ = _doc((19179, 1, 2, 3, 19091, 19092), 4)
 
     _NAME = 'Hardsigmoid'
     _PARAMS = ('inplace',)
@@ -53513,7 +53520,7 @@ class Hardsigmoid(_Estimator):
 
 
 class ReLU6(_Estimator):
-    __doc__ = _doc((19173, 1, 2, 3, 19084, 19085), 4)
+    __doc__ = _doc((19180, 1, 2, 3, 19091, 19092), 4)
 
     _NAME = 'ReLU6'
     _PARAMS = ('inplace',)
@@ -53534,7 +53541,7 @@ class ReLU6(_Estimator):
 
 
 class Hardtanh(_Estimator):
-    __doc__ = _doc((19174, 1, 2, 3, 19175, 19176, 19177, 19178, 19084, 19085), 4)
+    __doc__ = _doc((19181, 1, 2, 3, 19182, 19183, 19184, 19185, 19091, 19092), 4)
 
     _NAME = 'Hardtanh'
     _PARAMS = ('min_val', 'max_val', 'inplace')
@@ -53555,7 +53562,7 @@ class Hardtanh(_Estimator):
 
 
 class SELU(_Estimator):
-    __doc__ = _doc((19179, 1, 2, 3, 19084, 19085), 4)
+    __doc__ = _doc((19186, 1, 2, 3, 19091, 19092), 4)
 
     _NAME = 'SELU'
     _PARAMS = ('inplace',)
@@ -53576,7 +53583,7 @@ class SELU(_Estimator):
 
 
 class CELU(_Estimator):
-    __doc__ = _doc((19180, 1, 2, 3, 19163, 19181, 19084, 19085), 4)
+    __doc__ = _doc((19187, 1, 2, 3, 19170, 19188, 19091, 19092), 4)
 
     _NAME = 'CELU'
     _PARAMS = ('alpha', 'inplace')
@@ -53597,7 +53604,7 @@ class CELU(_Estimator):
 
 
 class Softsign(_Estimator):
-    __doc__ = _doc((19182,), 4)
+    __doc__ = _doc((19189,), 4)
 
     _NAME = 'Softsign'
     _PARAMS = ()
@@ -53618,7 +53625,7 @@ class Softsign(_Estimator):
 
 
 class Tanhshrink(_Estimator):
-    __doc__ = _doc((19183,), 4)
+    __doc__ = _doc((19190,), 4)
 
     _NAME = 'Tanhshrink'
     _PARAMS = ()
@@ -53639,7 +53646,7 @@ class Tanhshrink(_Estimator):
 
 
 class LogSigmoid(_Estimator):
-    __doc__ = _doc((19184,), 4)
+    __doc__ = _doc((19191,), 4)
 
     _NAME = 'LogSigmoid'
     _PARAMS = ()
@@ -53660,7 +53667,7 @@ class LogSigmoid(_Estimator):
 
 
 class Hardshrink(_Estimator):
-    __doc__ = _doc((19185, 1, 2, 3, 19186, 19187), 4)
+    __doc__ = _doc((19192, 1, 2, 3, 19193, 19194), 4)
 
     _NAME = 'Hardshrink'
     _PARAMS = ('lambd',)
@@ -53681,7 +53688,7 @@ class Hardshrink(_Estimator):
 
 
 class Softshrink(_Estimator):
-    __doc__ = _doc((19188, 1, 2, 3, 19186, 19189), 4)
+    __doc__ = _doc((19195, 1, 2, 3, 19193, 19196), 4)
 
     _NAME = 'Softshrink'
     _PARAMS = ('lambd',)
@@ -53702,7 +53709,7 @@ class Softshrink(_Estimator):
 
 
 class Threshold(_Estimator):
-    __doc__ = _doc((19190, 1, 2, 3, 19191, 19192, 19193, 19194, 19084, 19085), 4)
+    __doc__ = _doc((19197, 1, 2, 3, 19198, 19199, 19200, 19201, 19091, 19092), 4)
 
     _NAME = 'Threshold'
     _PARAMS = ('threshold', 'value', 'inplace')
@@ -53723,7 +53730,7 @@ class Threshold(_Estimator):
 
 
 class Softmin(_Estimator):
-    __doc__ = _doc((19195, 1, 2, 3, 19091, 19196), 4)
+    __doc__ = _doc((19202, 1, 2, 3, 19098, 19203), 4)
 
     _NAME = 'Softmin'
     _PARAMS = ('dim',)
@@ -53744,7 +53751,7 @@ class Softmin(_Estimator):
 
 
 class GLU(_Estimator):
-    __doc__ = _doc((19197, 1, 2, 3, 19091, 19198), 4)
+    __doc__ = _doc((19204, 1, 2, 3, 19098, 19205), 4)
 
     _NAME = 'GLU'
     _PARAMS = ('dim',)
@@ -53765,7 +53772,7 @@ class GLU(_Estimator):
 
 
 class RMSNorm(_Estimator):
-    __doc__ = _doc((19199, 19200, 19201, 1, 2, 3, 19202, 19077, 19078, 19203, 19204), 4)
+    __doc__ = _doc((19206, 19207, 19208, 1, 2, 3, 19209, 19084, 19085, 19210, 19211), 4)
 
     _NAME = 'RMSNorm'
     _PARAMS = ('normalized_shape', 'eps')
@@ -53786,7 +53793,7 @@ class RMSNorm(_Estimator):
 
 
 class LSTM(_Estimator):
-    __doc__ = _doc((19205, 19206, 19207, 19208, 1, 2, 3, 19209, 19077, 19078, 9838, 19210, 19211, 19212, 9811, 19213, 19214, 19215, 19216, 19217, 19218, 19219, 19220, 19221, 19222, 19223, 19224, 19225), 4)
+    __doc__ = _doc((19212, 19213, 19214, 19215, 1, 2, 3, 19216, 19084, 19085, 9845, 19217, 19218, 19219, 9818, 19220, 19221, 19222, 19223, 19224, 19225, 19226, 19227, 19228, 19229, 19230, 19231, 19232), 4)
 
     _NAME = 'LSTM'
     _PARAMS = ('input_size', 'hidden_size', 'num_layers', 'bias', 'batch_first', 'dropout', 'bidirectional', 'proj_size', 'output')
@@ -53807,7 +53814,7 @@ class LSTM(_Estimator):
 
 
 class GRU(_Estimator):
-    __doc__ = _doc((19226, 19227, 19228, 19229, 1, 2, 3, 19209, 19077, 19078, 9838, 19210, 19211, 19212, 9811, 19213, 19214, 19215, 19216, 19217, 19218, 19219, 19220, 19221, 19224, 19225), 4)
+    __doc__ = _doc((19233, 19234, 19235, 19236, 1, 2, 3, 19216, 19084, 19085, 9845, 19217, 19218, 19219, 9818, 19220, 19221, 19222, 19223, 19224, 19225, 19226, 19227, 19228, 19231, 19232), 4)
 
     _NAME = 'GRU'
     _PARAMS = ('input_size', 'hidden_size', 'num_layers', 'bias', 'batch_first', 'dropout', 'bidirectional', 'output')
@@ -53828,7 +53835,7 @@ class GRU(_Estimator):
 
 
 class RNN(_Estimator):
-    __doc__ = _doc((19230, 19231, 19232, 19233, 1, 2, 3, 19209, 19077, 19078, 9838, 19210, 19211, 19212, 19234, 19235, 9811, 19213, 19214, 19215, 19216, 19217, 19218, 19219, 19220, 19221, 19224, 19225), 4)
+    __doc__ = _doc((19237, 19238, 19239, 19240, 1, 2, 3, 19216, 19084, 19085, 9845, 19217, 19218, 19219, 19241, 19242, 9818, 19220, 19221, 19222, 19223, 19224, 19225, 19226, 19227, 19228, 19231, 19232), 4)
 
     _NAME = 'RNN'
     _PARAMS = ('input_size', 'hidden_size', 'num_layers', 'nonlinearity', 'bias', 'batch_first', 'dropout', 'bidirectional', 'output')
@@ -53849,7 +53856,7 @@ class RNN(_Estimator):
 
 
 class GroupNorm(_Estimator):
-    __doc__ = _doc((19236, 19099, 1, 2, 3, 19237, 19238, 19239, 19240, 19139, 19140, 19143, 19241), 4)
+    __doc__ = _doc((19243, 19106, 1, 2, 3, 19244, 19245, 19246, 19247, 19146, 19147, 19150, 19248), 4)
 
     _NAME = 'GroupNorm'
     _PARAMS = ('num_groups', 'num_channels', 'eps', 'affine')
@@ -53870,7 +53877,7 @@ class GroupNorm(_Estimator):
 
 
 class InstanceNorm1d(_Estimator):
-    __doc__ = _doc((19242, 1, 2, 3, 19138, 9197, 19139, 19140, 19141, 19142, 19148, 19149, 19150, 19151), 4)
+    __doc__ = _doc((19249, 1, 2, 3, 19145, 9204, 19146, 19147, 19148, 19149, 19155, 19156, 19157, 19158), 4)
 
     _NAME = 'InstanceNorm1d'
     _PARAMS = ('num_features', 'eps', 'momentum', 'affine', 'track_running_stats')
@@ -53891,7 +53898,7 @@ class InstanceNorm1d(_Estimator):
 
 
 class InstanceNorm2d(_Estimator):
-    __doc__ = _doc((19243, 1, 2, 3, 19138, 9197, 19139, 19140, 19141, 19142, 19148, 19149, 19150, 19151), 4)
+    __doc__ = _doc((19250, 1, 2, 3, 19145, 9204, 19146, 19147, 19148, 19149, 19155, 19156, 19157, 19158), 4)
 
     _NAME = 'InstanceNorm2d'
     _PARAMS = ('num_features', 'eps', 'momentum', 'affine', 'track_running_stats')
@@ -53912,7 +53919,7 @@ class InstanceNorm2d(_Estimator):
 
 
 class MultiheadAttention(_Estimator):
-    __doc__ = _doc((19244, 19245, 19246, 19247, 1, 2, 3, 19248, 19249, 19250, 19251, 19218, 19252, 9811, 19253, 19254, 900, 19255, 900, 19256, 19257, 19258, 19259, 19214, 19215, 19260, 19261, 19262, 19263, 19264, 19265, 19266, 19267, 19268, 19269), 4)
+    __doc__ = _doc((19251, 19252, 19253, 19254, 1, 2, 3, 19255, 19256, 19257, 19258, 19225, 19259, 9818, 19260, 19261, 900, 19262, 900, 19263, 19264, 19265, 19266, 19221, 19222, 19267, 19268, 19269, 19270, 19271, 19272, 19273, 19274, 19275, 19276), 4)
 
     _NAME = 'MultiheadAttention'
     _PARAMS = ('embed_dim', 'num_heads', 'dropout', 'bias', 'add_bias_kv', 'add_zero_attn', 'kdim', 'vdim', 'batch_first', 'source', 'is_causal', 'attn_mask', 'key_padding_mask')
@@ -53933,7 +53940,7 @@ class MultiheadAttention(_Estimator):
 
 
 class TransformerEncoderLayer(_Estimator):
-    __doc__ = _doc((19270, 19271, 19099, 1, 2, 3, 19272, 19249, 19273, 19274, 19275, 19276, 19277, 19278, 19279, 19280, 19281, 19282, 19214, 19215, 19260, 19261, 19283, 19284, 9811, 19285, 19264, 19265, 19268, 19286), 4)
+    __doc__ = _doc((19277, 19278, 19106, 1, 2, 3, 19279, 19256, 19280, 19281, 19282, 19283, 19284, 19285, 19286, 19287, 19288, 19289, 19221, 19222, 19267, 19268, 19290, 19291, 9818, 19292, 19271, 19272, 19275, 19293), 4)
 
     _NAME = 'TransformerEncoderLayer'
     _PARAMS = ('d_model', 'nhead', 'dim_feedforward', 'dropout', 'activation', 'layer_norm_eps', 'batch_first', 'norm_first', 'bias', 'is_causal', 'key_padding_mask')
@@ -53954,7 +53961,7 @@ class TransformerEncoderLayer(_Estimator):
 
 
 class TransformerDecoderLayer(_Estimator):
-    __doc__ = _doc((19287, 19271, 19288, 19289, 1, 2, 3, 19272, 19249, 19273, 19274, 19275, 19276, 19277, 19278, 19279, 19280, 19281, 19282, 19214, 19215, 19260, 19261, 19283, 19284, 9811, 19285, 19290, 19291, 19292, 19293, 19294, 19295, 19296, 19297), 4)
+    __doc__ = _doc((19294, 19278, 19295, 19296, 1, 2, 3, 19279, 19256, 19280, 19281, 19282, 19283, 19284, 19285, 19286, 19287, 19288, 19289, 19221, 19222, 19267, 19268, 19290, 19291, 9818, 19292, 19297, 19298, 19299, 19300, 19301, 19302, 19303, 19304), 4)
 
     _NAME = 'TransformerDecoderLayer'
     _PARAMS = ('d_model', 'nhead', 'dim_feedforward', 'dropout', 'activation', 'layer_norm_eps', 'batch_first', 'norm_first', 'bias', 'memory', 'tgt_is_causal', 'tgt_key_padding_mask', 'memory_key_padding_mask')
@@ -53975,7 +53982,7 @@ class TransformerDecoderLayer(_Estimator):
 
 
 class ConvTranspose1d(_Estimator):
-    __doc__ = _doc((19298, 19299, 19300, 1, 2, 3, 9801, 19077, 19078, 9803, 9199, 9804, 9312, 9806, 9816, 9807, 19301, 9818, 19302, 9810, 9820, 9811, 9211, 9809, 9207), 4)
+    __doc__ = _doc((19305, 19306, 19307, 1, 2, 3, 9808, 19084, 19085, 9810, 9206, 9811, 9319, 9813, 9823, 9814, 19308, 9825, 19309, 9817, 9827, 9818, 9218, 9816, 9214), 4)
 
     _NAME = 'ConvTranspose1d'
     _PARAMS = ('in_channels', 'out_channels', 'kernel_size', 'stride', 'padding', 'output_padding', 'groups', 'bias', 'dilation')
@@ -53996,7 +54003,7 @@ class ConvTranspose1d(_Estimator):
 
 
 class LazyConvTranspose1d(_Estimator):
-    __doc__ = _doc((19303, 19304, 1, 2, 3, 9803, 9199, 9804, 9312, 9806, 9816, 9807, 19301, 9818, 19302, 9810, 9820, 9811, 9211, 9809, 9207), 4)
+    __doc__ = _doc((19310, 19311, 1, 2, 3, 9810, 9206, 9811, 9319, 9813, 9823, 9814, 19308, 9825, 19309, 9817, 9827, 9818, 9218, 9816, 9214), 4)
 
     _NAME = 'LazyConvTranspose1d'
     _PARAMS = ('out_channels', 'kernel_size', 'stride', 'padding', 'output_padding', 'groups', 'bias', 'dilation')
@@ -54017,7 +54024,7 @@ class LazyConvTranspose1d(_Estimator):
 
 
 class LazyConvTranspose2d(_Estimator):
-    __doc__ = _doc((19305, 19135, 19306, 1, 2, 3, 9803, 9199, 9804, 9815, 9806, 9816, 9807, 9817, 9818, 19307, 9810, 9820, 9811, 9211, 9809, 9207), 4)
+    __doc__ = _doc((19312, 19142, 19313, 1, 2, 3, 9810, 9206, 9811, 9822, 9813, 9823, 9814, 9824, 9825, 19314, 9817, 9827, 9818, 9218, 9816, 9214), 4)
 
     _NAME = 'LazyConvTranspose2d'
     _PARAMS = ('out_channels', 'kernel_size', 'stride', 'padding', 'output_padding', 'groups', 'bias', 'dilation')
@@ -54038,7 +54045,7 @@ class LazyConvTranspose2d(_Estimator):
 
 
 class AdaptiveMaxPool1d(_Estimator):
-    __doc__ = _doc((19308, 19099, 1, 2, 3, 19132, 19113), 4)
+    __doc__ = _doc((19315, 19106, 1, 2, 3, 19139, 19120), 4)
 
     _NAME = 'AdaptiveMaxPool1d'
     _PARAMS = ('output_size',)
@@ -54059,7 +54066,7 @@ class AdaptiveMaxPool1d(_Estimator):
 
 
 class ZeroPad1d(_Estimator):
-    __doc__ = _doc((19309, 1, 2, 3, 19310, 19311), 4)
+    __doc__ = _doc((19316, 1, 2, 3, 19317, 19318), 4)
 
     _NAME = 'ZeroPad1d'
     _PARAMS = ('padding',)
@@ -54080,7 +54087,7 @@ class ZeroPad1d(_Estimator):
 
 
 class ZeroPad2d(_Estimator):
-    __doc__ = _doc((19312, 1, 2, 3, 19310, 19313), 4)
+    __doc__ = _doc((19319, 1, 2, 3, 19317, 19320), 4)
 
     _NAME = 'ZeroPad2d'
     _PARAMS = ('padding',)
@@ -54101,7 +54108,7 @@ class ZeroPad2d(_Estimator):
 
 
 class ConstantPad1d(_Estimator):
-    __doc__ = _doc((19314, 1, 2, 3, 19310, 19311, 19193, 19315), 4)
+    __doc__ = _doc((19321, 1, 2, 3, 19317, 19318, 19200, 19322), 4)
 
     _NAME = 'ConstantPad1d'
     _PARAMS = ('padding', 'value')
@@ -54122,7 +54129,7 @@ class ConstantPad1d(_Estimator):
 
 
 class ConstantPad2d(_Estimator):
-    __doc__ = _doc((19316, 1, 2, 3, 19310, 19313, 19193, 19315), 4)
+    __doc__ = _doc((19323, 1, 2, 3, 19317, 19320, 19200, 19322), 4)
 
     _NAME = 'ConstantPad2d'
     _PARAMS = ('padding', 'value')
@@ -54143,7 +54150,7 @@ class ConstantPad2d(_Estimator):
 
 
 class ReflectionPad1d(_Estimator):
-    __doc__ = _doc((19317, 1, 2, 3, 19310, 19318), 4)
+    __doc__ = _doc((19324, 1, 2, 3, 19317, 19325), 4)
 
     _NAME = 'ReflectionPad1d'
     _PARAMS = ('padding',)
@@ -54164,7 +54171,7 @@ class ReflectionPad1d(_Estimator):
 
 
 class ReflectionPad2d(_Estimator):
-    __doc__ = _doc((19319, 1, 2, 3, 19310, 19320), 4)
+    __doc__ = _doc((19326, 1, 2, 3, 19317, 19327), 4)
 
     _NAME = 'ReflectionPad2d'
     _PARAMS = ('padding',)
@@ -54185,7 +54192,7 @@ class ReflectionPad2d(_Estimator):
 
 
 class ReplicationPad1d(_Estimator):
-    __doc__ = _doc((19321, 1, 2, 3, 19310, 19318), 4)
+    __doc__ = _doc((19328, 1, 2, 3, 19317, 19325), 4)
 
     _NAME = 'ReplicationPad1d'
     _PARAMS = ('padding',)
@@ -54206,7 +54213,7 @@ class ReplicationPad1d(_Estimator):
 
 
 class ReplicationPad2d(_Estimator):
-    __doc__ = _doc((19322, 1, 2, 3, 19310, 19320), 4)
+    __doc__ = _doc((19329, 1, 2, 3, 19317, 19327), 4)
 
     _NAME = 'ReplicationPad2d'
     _PARAMS = ('padding',)
@@ -54227,7 +54234,7 @@ class ReplicationPad2d(_Estimator):
 
 
 class PixelShuffle(_Estimator):
-    __doc__ = _doc((19323, 1, 2, 3, 19324, 19325), 4)
+    __doc__ = _doc((19330, 1, 2, 3, 19331, 19332), 4)
 
     _NAME = 'PixelShuffle'
     _PARAMS = ('upscale_factor',)
@@ -54248,7 +54255,7 @@ class PixelShuffle(_Estimator):
 
 
 class PixelUnshuffle(_Estimator):
-    __doc__ = _doc((19326, 1, 2, 3, 19327, 19325), 4)
+    __doc__ = _doc((19333, 1, 2, 3, 19334, 19332), 4)
 
     _NAME = 'PixelUnshuffle'
     _PARAMS = ('downscale_factor',)
@@ -54269,7 +54276,7 @@ class PixelUnshuffle(_Estimator):
 
 
 class MSELoss(_Estimator):
-    __doc__ = _doc((19328, 1, 2, 3, 19329, 19330, 19331, 19332, 19333, 19334, 19335, 19336), 4)
+    __doc__ = _doc((19335, 1, 2, 3, 19336, 19337, 19338, 19339, 19340, 19341, 19342, 19343), 4)
 
     _NAME = 'MSELoss'
     _PARAMS = ('size_average', 'reduce', 'reduction')
@@ -54290,7 +54297,7 @@ class MSELoss(_Estimator):
 
 
 class CrossEntropyLoss(_Estimator):
-    __doc__ = _doc((19337, 19338, 1, 2, 3, 19339, 19340, 19329, 19330, 19331, 19341, 19342, 19332, 19333, 19334, 19335, 19343, 19344, 19345), 4)
+    __doc__ = _doc((19344, 19345, 1, 2, 3, 19346, 19347, 19336, 19337, 19338, 19348, 19349, 19339, 19340, 19341, 19342, 19350, 19351, 19352), 4)
 
     _NAME = 'CrossEntropyLoss'
     _PARAMS = ('weight', 'size_average', 'ignore_index', 'reduce', 'reduction', 'label_smoothing')
@@ -54312,7 +54319,7 @@ class CrossEntropyLoss(_Estimator):
 
 
 class BCEWithLogitsLoss(_Estimator):
-    __doc__ = _doc((19346, 19347, 1, 2, 3, 19339, 19348, 19329, 19330, 19331, 19332, 19333, 19334, 19335, 19343, 19349, 19350), 4)
+    __doc__ = _doc((19353, 19354, 1, 2, 3, 19346, 19355, 19336, 19337, 19338, 19339, 19340, 19341, 19342, 19350, 19356, 19357), 4)
 
     _NAME = 'BCEWithLogitsLoss'
     _PARAMS = ('weight', 'size_average', 'reduce', 'reduction', 'pos_weight')
@@ -54334,7 +54341,7 @@ class BCEWithLogitsLoss(_Estimator):
 
 
 class HuberLoss(_Estimator):
-    __doc__ = _doc((19351, 1, 2, 3, 19335, 19343, 19352, 19353), 4)
+    __doc__ = _doc((19358, 1, 2, 3, 19342, 19350, 19359, 19360), 4)
 
     _NAME = 'HuberLoss'
     _PARAMS = ('reduction', 'delta')
@@ -54355,7 +54362,7 @@ class HuberLoss(_Estimator):
 
 
 class TokenCrossEntropyLoss(_Estimator):
-    __doc__ = _doc((19354, 19355, 1, 2, 3, 19341, 19356, 19335, 19343), 4)
+    __doc__ = _doc((19361, 19362, 1, 2, 3, 19348, 19363, 19342, 19350), 4)
 
     _NAME = 'TokenCrossEntropyLoss'
     _PARAMS = ('ignore_index', 'reduction')
@@ -54376,7 +54383,7 @@ class TokenCrossEntropyLoss(_Estimator):
 
 
 class L1Loss(_Estimator):
-    __doc__ = _doc((19357, 1, 2, 3, 19329, 19330, 19331, 19332, 19333, 19334, 19335, 19343), 4)
+    __doc__ = _doc((19364, 1, 2, 3, 19336, 19337, 19338, 19339, 19340, 19341, 19342, 19350), 4)
 
     _NAME = 'L1Loss'
     _PARAMS = ('size_average', 'reduce', 'reduction')
@@ -54397,7 +54404,7 @@ class L1Loss(_Estimator):
 
 
 class SmoothL1Loss(_Estimator):
-    __doc__ = _doc((19358, 1, 2, 3, 19329, 19330, 19331, 19332, 19333, 19334, 19335, 19343, 19359, 19353), 4)
+    __doc__ = _doc((19365, 1, 2, 3, 19336, 19337, 19338, 19339, 19340, 19341, 19342, 19350, 19366, 19360), 4)
 
     _NAME = 'SmoothL1Loss'
     _PARAMS = ('size_average', 'reduce', 'reduction', 'beta')
@@ -54418,7 +54425,7 @@ class SmoothL1Loss(_Estimator):
 
 
 class NLLLoss(_Estimator):
-    __doc__ = _doc((19360, 19361, 1, 2, 3, 19339, 19362, 19329, 19330, 19331, 19341, 19363, 19332, 19333, 19334, 19335, 19343), 4)
+    __doc__ = _doc((19367, 19368, 1, 2, 3, 19346, 19369, 19336, 19337, 19338, 19348, 19370, 19339, 19340, 19341, 19342, 19350), 4)
 
     _NAME = 'NLLLoss'
     _PARAMS = ('weight', 'size_average', 'ignore_index', 'reduce', 'reduction')
@@ -54440,7 +54447,7 @@ class NLLLoss(_Estimator):
 
 
 class KLDivLoss(_Estimator):
-    __doc__ = _doc((19364, 19361, 1, 2, 3, 19329, 19330, 19331, 19332, 19333, 19334, 19335, 19365, 19366, 19367), 4)
+    __doc__ = _doc((19371, 19368, 1, 2, 3, 19336, 19337, 19338, 19339, 19340, 19341, 19342, 19372, 19373, 19374), 4)
 
     _NAME = 'KLDivLoss'
     _PARAMS = ('size_average', 'reduce', 'reduction', 'log_target')
@@ -54461,7 +54468,7 @@ class KLDivLoss(_Estimator):
 
 
 class CTCLoss(_Estimator):
-    __doc__ = _doc((19368, 19369, 1, 2, 3, 19370, 19371, 19335, 19343, 19372, 19373), 4)
+    __doc__ = _doc((19375, 19376, 1, 2, 3, 19377, 19378, 19342, 19350, 19379, 19380), 4)
 
     _NAME = 'CTCLoss'
     _PARAMS = ('blank', 'reduction', 'zero_infinity')
@@ -54482,7 +54489,7 @@ class CTCLoss(_Estimator):
 
 
 class DiceLoss(_Estimator):
-    __doc__ = _doc((19374, 1, 2, 3, 19335, 19343), 4)
+    __doc__ = _doc((19381, 1, 2, 3, 19342, 19350), 4)
 
     _NAME = 'DiceLoss'
     _PARAMS = ('reduction',)
@@ -54503,7 +54510,7 @@ class DiceLoss(_Estimator):
 
 
 class DiceCELoss(_Estimator):
-    __doc__ = _doc((19375, 1, 2, 3, 19335, 19343), 4)
+    __doc__ = _doc((19382, 1, 2, 3, 19342, 19350), 4)
 
     _NAME = 'DiceCELoss'
     _PARAMS = ('reduction',)
@@ -54524,7 +54531,7 @@ class DiceCELoss(_Estimator):
 
 
 class BCELoss(_Estimator):
-    __doc__ = _doc((19376, 1, 2, 3, 19339, 19348, 19329, 19330, 19331, 19332, 19333, 19334, 19335, 19343), 4)
+    __doc__ = _doc((19383, 1, 2, 3, 19346, 19355, 19336, 19337, 19338, 19339, 19340, 19341, 19342, 19350), 4)
 
     _NAME = 'BCELoss'
     _PARAMS = ('weight', 'size_average', 'reduce', 'reduction')
@@ -54546,7 +54553,7 @@ class BCELoss(_Estimator):
 
 
 class PoissonNLLLoss(_Estimator):
-    __doc__ = _doc((19377, 1, 2, 3, 19378, 19379, 19380, 19381, 19329, 19330, 19331, 19382, 19383, 19332, 19333, 19334, 19335, 19343), 4)
+    __doc__ = _doc((19384, 1, 2, 3, 19385, 19386, 19387, 19388, 19336, 19337, 19338, 19389, 19390, 19339, 19340, 19341, 19342, 19350), 4)
 
     _NAME = 'PoissonNLLLoss'
     _PARAMS = ('log_input', 'full', 'size_average', 'eps', 'reduce', 'reduction')
@@ -54567,7 +54574,7 @@ class PoissonNLLLoss(_Estimator):
 
 
 class SoftMarginLoss(_Estimator):
-    __doc__ = _doc((19384, 19361, 1, 2, 3, 19329, 19330, 19331, 19332, 19333, 19334, 19335, 19343), 4)
+    __doc__ = _doc((19391, 19368, 1, 2, 3, 19336, 19337, 19338, 19339, 19340, 19341, 19342, 19350), 4)
 
     _NAME = 'SoftMarginLoss'
     _PARAMS = ('size_average', 'reduce', 'reduction')
@@ -54588,7 +54595,7 @@ class SoftMarginLoss(_Estimator):
 
 
 class MultiLabelSoftMarginLoss(_Estimator):
-    __doc__ = _doc((19385, 19361, 1, 2, 3, 19339, 19386, 19329, 19330, 19331, 19332, 19333, 19334, 19335, 19343), 4)
+    __doc__ = _doc((19392, 19368, 1, 2, 3, 19346, 19393, 19336, 19337, 19338, 19339, 19340, 19341, 19342, 19350), 4)
 
     _NAME = 'MultiLabelSoftMarginLoss'
     _PARAMS = ('weight', 'size_average', 'reduce', 'reduction')
@@ -54610,7 +54617,7 @@ class MultiLabelSoftMarginLoss(_Estimator):
 
 
 class HingeEmbeddingLoss(_Estimator):
-    __doc__ = _doc((19387, 19361, 1, 2, 3, 19388, 19389, 19329, 19330, 19331, 19332, 19333, 19334, 19335, 19343), 4)
+    __doc__ = _doc((19394, 19368, 1, 2, 3, 19395, 19396, 19336, 19337, 19338, 19339, 19340, 19341, 19342, 19350), 4)
 
     _NAME = 'HingeEmbeddingLoss'
     _PARAMS = ('margin', 'size_average', 'reduce', 'reduction')
@@ -54631,7 +54638,7 @@ class HingeEmbeddingLoss(_Estimator):
 
 
 class MultiMarginLoss(_Estimator):
-    __doc__ = _doc((19390, 19361, 1, 2, 3, 19391, 19392, 19388, 19393, 19339, 19386, 19329, 19330, 19331, 19332, 19333, 19334, 19335, 19343), 4)
+    __doc__ = _doc((19397, 19368, 1, 2, 3, 19398, 19399, 19395, 19400, 19346, 19393, 19336, 19337, 19338, 19339, 19340, 19341, 19342, 19350), 4)
 
     _NAME = 'MultiMarginLoss'
     _PARAMS = ('p', 'margin', 'weight', 'size_average', 'reduce', 'reduction')
@@ -54653,7 +54660,7 @@ class MultiMarginLoss(_Estimator):
 
 
 class Nested(_Estimator):
-    __doc__ = _doc((19394, 19395, 19396, 19397, 1, 2, 3, 19398, 19399, 19400, 19401), 4)
+    __doc__ = _doc((19401, 19402, 19403, 19404, 1, 2, 3, 19405, 19406, 19407, 19408), 4)
 
     _NAME = 'Nested'
     _PARAMS = ('cov_nearest_method',)

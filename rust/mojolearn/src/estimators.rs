@@ -35,7 +35,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1112994539261012252;
+pub const SCHEMA_HASH: i64 = 457894950581424313;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -6773,7 +6773,7 @@ impl HistGradientBoostingClassifierBuilder {
         #[doc = " The L2 penalty on the leaf values (the learner's l2_leaf_reg). Python default: `0.0`."] l2_regularization(f64) c"l2_regularization" => |value| Value::Float(value);
         #[doc = " The fraction of the features each tree may split on (at least one), drawn once per tree, where scikit-learn draws them at every split. Python default: `1.0`."] max_features(f64) c"max_features" => |value| Value::Float(value);
         #[doc = " The most bins a feature's present values are put in (max_bins - 1 borders); a missing value has its own. Python default: `255`."] max_bins(i64) c"max_bins" => |value| Value::Int(value);
-        #[doc = " 'from_dtype' or None: no categorical features (X is numeric). Anything else is refused: scikit-learn's splits of a category set into two groups are not built; GradientBoosting(cat_features=...) and GradientBoosting(one_hot_features=...) encode categories. Python default: `'from_dtype'`."] categorical_features(impl Into<Value>) c"categorical_features" => |value| value.into();
+        #[doc = " The categorical features of X: 'from_dtype' (the columns a data frame gives as categoricals: a pandas or Polars categorical column, R's factor, Julia's CategoricalArray; an array has none), their column indices, a boolean mask with one flag per feature, or their column names when X has column names. None: no categorical feature. A split on a categorical feature sends a set of its categories to one child and every other category to the other, as scikit-learn's. A missing value is a category of its own; at predict a category the fit did not see is read as missing, and goes with the larger child where the fit saw no missing value. A feature holds at most max_bins categories, up to 255, and missing values beside them. A categorical feature takes no monotonic constraint. With warm_start=True the categories are the first fit's: one a later fit meets first is read as missing. Python default: `'from_dtype'`."] categorical_features(impl Into<Value>) c"categorical_features" => |value| value.into();
         #[doc = " One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free; or a dict from a column name to its constraint, for an X fitted with column names (a feature the dict does not name is free). Every loss of HistGradientBoostingRegressor and a HistGradientBoostingClassifier of two classes take constraints. With loss='absolute_error' or 'quantile' they shape the trees, and each leaf is then the percentile of its own residuals, as in scikit-learn. Python default: `None`."] monotonic_cst(impl Into<Value>) c"monotonic_cst" => |value| value.into();
         #[doc = " Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or the text form '[[0, 1], [2, 3]]' for groups of different sizes. 'pairwise' is every pair of features, 'no_interactions' one group per feature. Python default: `None`."] interaction_cst(impl Into<Value>) c"interaction_cst" => |value| value.into();
         #[doc = " When True, a fit keeps the iterations of the previous fit and adds up to max_iter - n_iter_ new ones; otherwise, or before the first fit, it fits a new model. On the same data the grown model holds the bits of one fit with that max_iter (the feature draws continue where the kept iterations left them). The features keep the bins of the first fit (scikit-learn bins the refit's X again and reads the kept trees on the new bins: the same model on the same X, another on other rows), a changed loss applies to the new iterations only, and early stopping reads the validation scores of the kept iterations too, as in scikit-learn. A smaller max_iter, or data with another number of features or classes, raises ValueError; an unchanged max_iter adds no iteration. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
@@ -6825,16 +6825,7 @@ impl HistGradientBoostingClassifier {
         #[doc = " Whether the fit stopped early on validation rows (early_stopping, and 'auto' above 10000 rows) (`scalar`, BOOL)."] ro do_early_stopping_() -> bool = attribute_bool(c"do_early_stopping_");
         #[doc = " The scores of the training rows, of length n_iter_ + 1, when the fit stops early: the first before any tree, then one after each iteration. The negative loss (the log loss) with scoring='loss', else the scorer's values, over at most 10000 rows. Empty otherwise (a warm_start fit without early stopping keeps the scores it has) (`[t]`, F64)."] ro train_score_() -> Matrix<f64> = attribute_matrix(c"train_score_");
         #[doc = " The scores of the validation rows, of length n_iter_ + 1, when the fit stops early: the first before any tree, then one after each iteration. The negative loss with scoring='loss', else the scorer's values. Empty otherwise, and with validation_fraction=None, where the training rows decide (`[t]`, F64)."] ro validation_score_() -> Matrix<f64> = attribute_matrix(c"validation_score_");
-    }
-
-    /// None: no feature is categorical (categorical_features is 'from_dtype' or None on a numeric X) (`scalar`, F64).
-    ///
-    /// Always Python's None.
-    pub fn is_categorical_(&self) -> Value {
-        Value::None
-    }
-
-    crate::runtime::members! {
+        #[doc = " One flag per feature, True for a categorical feature of the fit; None when the fit had no categorical feature (`[d]`, BOOL)."] ro is_categorical_() -> Matrix<i64> = attribute_matrix(c"is_categorical_");
         #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
         #[doc = " The fitted model as text: every tree's splits and leaf values (the leaf values with the learning rate applied) (`scalar`, text)."] ro model_() -> Vec<String> = attribute_text(c"model_");
     }
@@ -6866,7 +6857,7 @@ impl HistGradientBoostingRegressorBuilder {
         #[doc = " The L2 penalty on the leaf values (the learner's l2_leaf_reg). Python default: `0.0`."] l2_regularization(f64) c"l2_regularization" => |value| Value::Float(value);
         #[doc = " The fraction of the features each tree may split on (at least one), drawn once per tree, where scikit-learn draws them at every split. Python default: `1.0`."] max_features(f64) c"max_features" => |value| Value::Float(value);
         #[doc = " The most bins a feature's present values are put in (max_bins - 1 borders); a missing value has its own. Python default: `255`."] max_bins(i64) c"max_bins" => |value| Value::Int(value);
-        #[doc = " 'from_dtype' or None: no categorical features (X is numeric). Anything else is refused: scikit-learn's splits of a category set into two groups are not built; GradientBoosting(cat_features=...) and GradientBoosting(one_hot_features=...) encode categories. Python default: `'from_dtype'`."] categorical_features(impl Into<Value>) c"categorical_features" => |value| value.into();
+        #[doc = " The categorical features of X: 'from_dtype' (the columns a data frame gives as categoricals: a pandas or Polars categorical column, R's factor, Julia's CategoricalArray; an array has none), their column indices, a boolean mask with one flag per feature, or their column names when X has column names. None: no categorical feature. A split on a categorical feature sends a set of its categories to one child and every other category to the other, as scikit-learn's. A missing value is a category of its own; at predict a category the fit did not see is read as missing, and goes with the larger child where the fit saw no missing value. A feature holds at most max_bins categories, up to 255, and missing values beside them. A categorical feature takes no monotonic constraint. With warm_start=True the categories are the first fit's: one a later fit meets first is read as missing. Python default: `'from_dtype'`."] categorical_features(impl Into<Value>) c"categorical_features" => |value| value.into();
         #[doc = " One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free; or a dict from a column name to its constraint, for an X fitted with column names (a feature the dict does not name is free). Every loss of HistGradientBoostingRegressor and a HistGradientBoostingClassifier of two classes take constraints. With loss='absolute_error' or 'quantile' they shape the trees, and each leaf is then the percentile of its own residuals, as in scikit-learn. Python default: `None`."] monotonic_cst(impl Into<Value>) c"monotonic_cst" => |value| value.into();
         #[doc = " Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or the text form '[[0, 1], [2, 3]]' for groups of different sizes. 'pairwise' is every pair of features, 'no_interactions' one group per feature. Python default: `None`."] interaction_cst(impl Into<Value>) c"interaction_cst" => |value| value.into();
         #[doc = " When True, a fit keeps the iterations of the previous fit and adds up to max_iter - n_iter_ new ones; otherwise, or before the first fit, it fits a new model. On the same data the grown model holds the bits of one fit with that max_iter (the feature draws continue where the kept iterations left them). The features keep the bins of the first fit (scikit-learn bins the refit's X again and reads the kept trees on the new bins: the same model on the same X, another on other rows), a changed loss applies to the new iterations only, and early stopping reads the validation scores of the kept iterations too, as in scikit-learn. A smaller max_iter, or data with another number of features or classes, raises ValueError; an unchanged max_iter adds no iteration. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
@@ -6904,16 +6895,7 @@ impl HistGradientBoostingRegressor {
         #[doc = " Whether the fit stopped early on validation rows (early_stopping, and 'auto' above 10000 rows) (`scalar`, BOOL)."] ro do_early_stopping_() -> bool = attribute_bool(c"do_early_stopping_");
         #[doc = " The scores of the training rows, of length n_iter_ + 1, when the fit stops early: the first before any tree, then one after each iteration. The negative loss (half the mean squared error for loss='squared_error', the mean absolute error, the mean quantile loss or the half Poisson deviance) with scoring='loss', else the scorer's values, over at most 10000 rows. Empty otherwise (a warm_start fit without early stopping keeps the scores it has) (`[t]`, F64)."] ro train_score_() -> Matrix<f64> = attribute_matrix(c"train_score_");
         #[doc = " The scores of the validation rows, of length n_iter_ + 1, when the fit stops early: the first before any tree, then one after each iteration. The negative loss with scoring='loss', else the scorer's values. Empty otherwise, and with validation_fraction=None, where the training rows decide (`[t]`, F64)."] ro validation_score_() -> Matrix<f64> = attribute_matrix(c"validation_score_");
-    }
-
-    /// None: no feature is categorical (categorical_features is 'from_dtype' or None on a numeric X) (`scalar`, F64).
-    ///
-    /// Always Python's None.
-    pub fn is_categorical_(&self) -> Value {
-        Value::None
-    }
-
-    crate::runtime::members! {
+        #[doc = " One flag per feature, True for a categorical feature of the fit; None when the fit had no categorical feature (`[d]`, BOOL)."] ro is_categorical_() -> Matrix<i64> = attribute_matrix(c"is_categorical_");
         #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
         #[doc = " The fitted model as text: every tree's splits and leaf values (the leaf values with the learning rate applied) (`scalar`, text)."] ro model_() -> Vec<String> = attribute_text(c"model_");
     }
