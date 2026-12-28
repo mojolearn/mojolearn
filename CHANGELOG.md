@@ -1566,6 +1566,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   product a layer computes with `operand_format='float16'` or `'fp4'`. `matmul_fp64` multiplies two float64 matrices
   in double precision, one fused multiply-add a step in a fixed order, the same bits on the CPU and on every GPU: the
   product of a linear layer of a float64 `Sequential`.
+- **`MLPRegressor` and `MLPClassifier` take `solver='lbfgs'`, `warm_start=True` and sample weights, and `MLPRegressor`
+  takes `loss='poisson'`.** `'lbfgs'` minimizes the loss of all rows by limited-memory BFGS, on the GPU for a GPU model,
+  and stops by `tol`, `max_iter` and `max_fun`. A warm fit starts from the fitted weights and continues `loss_curve_`,
+  `t_` and the shuffled orders; with SGD, no momentum and a constant rate, two fits of k epochs give the weights of one
+  fit of 2k, bit for bit. `fit` and `partial_fit` take `sample_weight`, and an early-stopping score is weighted by it.
+  `loss='poisson'` fits counts and rates with an exponential output. Every one of them works with every
+  `operand_format`. `MLPClassifier.partial_fit` takes `sample_weight` before `classes`, as scikit-learn does.
 - **`operand_format='float64'`.** `MLPRegressor` and `MLPClassifier` compute the whole fit in double precision: the
   layer products (`linalg.matmul_fp64`'s), the activations, the loss, the gradients and the optimizer. `coefs_`,
   `intercepts_`, `loss_curve_`, predictions and probabilities are float64. The same bits come out on the CPU and on every
