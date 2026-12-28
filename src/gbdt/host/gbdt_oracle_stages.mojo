@@ -32,6 +32,7 @@ from gbdt.host.gbdt_oracle import (
     _snap_gradients,
     gbdt_bootstrap_seeds,
     gbdt_host_grid,
+    gbdt_host_one_hot_grid,
     rescale_apply_leaves_host,
 )
 from gbdt.host.gbdt_oracle_depthwise import (
@@ -205,6 +206,21 @@ def gbdt_host_fit_stages[count_drawn: Bool](
             base.nan_mode, base.border_type,
         )
     var one_hot = List[Bool](length=n_features, fill=False)
+    # (lane w1070) a fit with category-set columns (HistGradientBoostingClassifier's categorical_features with more than
+    # two classes): each is held one bin a category, its grid one border a category; scikit-learn's bounded search
+    # (`rows_rule`) grows its trees, over a third plane of rows. One length test a fit for every other
+    var rows_rule = len(split_constraints) == 1 and split_constraints[0].rows_rule
+    if len(split_constraints) == 1 and split_constraints[0].has_sets():
+        if len(warm) == 1:
+            raise Error("a warm start continues a model of numeric columns only")
+        var hot_in = List[Bool](length=n_features, fill=False)
+        var set_counts = List[Int](length=n_features, fill=0)
+        for k in range(len(split_constraints[0].set_feature)):  # small-loop(the fit's category-set columns)
+            hot_in[split_constraints[0].set_feature[k]] = True
+            set_counts[split_constraints[0].set_feature[k]] = split_constraints[0].set_count[k]
+        one_hot = gbdt_host_one_hot_grid(grid, x_colmajor, n_rows, n_features, hot_in, set_counts)
+    if len(split_constraints) == 1:
+        split_constraints[0].check_sets(one_hot)
     var layout = build_layout(grid.fold_counts, one_hot)
     var blocks = blocks_for(layout, n_rows)
     var cindex = _binarize_columns(x_colmajor, n_rows, n_features, grid, layout)
@@ -251,7 +267,7 @@ def gbdt_host_fit_stages[count_drawn: Bool](
     else:
         targets.append(y.copy())
         points.append(scores.copy())
-    var stats = List[Float32](length=2 * n_rows, fill=Float32(0.0))
+    var stats = List[Float32](length=(3 if rows_rule else 2) * n_rows, fill=Float32(0.0))  # (the rows: a third plane)
     var mse_blocks = (n_rows + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
     var fv_part = List[Float32](length=mse_blocks, fill=Float32(0.0))
     var mag_part = List[Float32](length=2 * mse_blocks, fill=Float32(0.0))
@@ -272,6 +288,12 @@ def gbdt_host_fit_stages[count_drawn: Bool](
     var tree_leaf_offsets: List[Int] = [0]
     var model_leaves = List[Float32]()
     var model_weights = List[Float64]()
+    # (lane w1070) the trees' category sets, kept only by a fit with set columns
+    var keeps_sets = len(split_constraints) == 1 and split_constraints[0].has_sets()
+    var tree_set_offsets = List[Int]()
+    var model_sets = List[UInt32]()
+    if keeps_sets:
+        tree_set_offsets.append(0)
     var losses = List[Float64]()
     var test_losses = List[Float64]()
     var stopped_early = False
@@ -439,6 +461,10 @@ def gbdt_host_fit_stages[count_drawn: Bool](
             for i in range(n_bins):  # driver-loop: over the tree's leaves
                 model_weights.append(tree.leaf_weights[i])
             tree_leaf_offsets.append(len(model_leaves))
+            if keeps_sets:
+                for i in range(len(tree.set_words)):  # small-loop(one tree's set words)
+                    model_sets.append(tree.set_words[i])
+                tree_set_offsets.append(len(model_sets) // 8)  # (8: `NS_SET_WORDS`, the words of one set)
         stages_run += 1
         if stage > 0:
             losses.append(-Float64(huber_fv if huber else fv) / Float64(n_rows))
@@ -478,5 +504,5 @@ def gbdt_host_fit_stages[count_drawn: Bool](
     return GbdtHostNsModel(
         grid.fold_counts.copy(), grid.borders.copy(), grid.nan_treatment.copy(), tree_node_offsets^, node_feature^,
         node_bin^, node_left^, node_right^, tree_leaf_offsets^, model_leaves^, model_weights^, losses^, test_losses^,
-        detector.best_iteration, stopped_early, fit_loop^,
+        detector.best_iteration, stopped_early, fit_loop^, tree_set_offsets^, model_sets^,
     )

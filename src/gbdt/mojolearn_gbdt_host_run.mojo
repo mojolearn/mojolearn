@@ -105,6 +105,7 @@ from gbdt.host.gbdt_oracle_depthwise import (
 from gbdt.options.data_processing_options import nan_mode_from_name
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
 from gbdt.options.split_constraints_text import split_constraints_of_text
+from gbdt.options.split_constraints_request import split_constraints_text_sets  # lane w1070
 from gbdt.host.gbdt_oracle_stages import gbdt_host_fit_stages  # lane w707
 from gbdt.host.gbdt_oracle_warm import GbdtHostWarm, gbdt_host_warm
 from gbdt.options.stage_options import GbdtStageOptions, stage_options_admission, stage_options_of_text
@@ -1247,7 +1248,10 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         stage_options_admission(
             stage_options[0], params.i(31) == 0,
             params.strs[0] == String("MultiClass"), n_class_weights,
-            params.i(3) != 0, params.strs[8] != String(""),
+            # (lane w1070) the category-set columns of HistGradientBoosting's
+            # categorical_features are the stage driver's own
+            params.i(3) != 0 and not split_constraints_text_sets(params.strs[8]),
+            params.strs[8] != String(""),
             params.strs[5] == String("Ordered") or params.i(26) != 0
             or Float32(params.f(25)) != Float32(0.0),
             params.i(23) != 0 and params.i(20) > 0,
@@ -2276,8 +2280,13 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 x, y, n_rows, n_features, st_params, stage_options[0], classes,
                 st_ev, st_starts, row_weights, warm, split_constraints,
             )
+        # (lane w1070) a fit with category-set columns writes them as one-hot
+        # features with `take_set` nodes; an empty list for every other fit
+        var st_sets = List[Int]()
+        if len(split_constraints) == 1:
+            st_sets = split_constraints[0].set_feature.copy()
         text = gbdt_text_with_starts(
-            gbdt_host_ns_model_text(st, classes - 1 if class_trees else 1),
+            gbdt_host_ns_model_text(st, classes - 1 if class_trees else 1, st_sets),
             len(st.losses), st_starts,
         )
         return _fit_outcome(

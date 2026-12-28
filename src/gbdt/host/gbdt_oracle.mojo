@@ -3963,6 +3963,11 @@ def gbdt_host_one_hot_grid(
     n_rows: Int,
     n_features: Int,
     one_hot_in: List[Bool],
+    # (lane w1070) empty, or one word per feature: the categories a
+    # category-set column's map holds, 0 for every other feature
+    # (gbdt/host/gbdt_oracle_ctr.mojo `gbdt_ctr_host_prelude`'s `set_counts`,
+    # the same rule): such a column has one border a category
+    set_counts: List[Int] = List[Int](),
 ) raises -> List[Bool]:
     """`_quantize_training_columns`' one-hot arm (`gbdt/train.mojo`): each
     column `one_hot_in` names (empty for none) gets the borders `code +
@@ -3982,6 +3987,13 @@ def gbdt_host_one_hot_grid(
             var maxc = gbdt_onehot_max_code(
                 rebind[HostF32Ptr](x_colmajor.unsafe_ptr()).unsafe_offset(f * n_rows), n_rows
             )
+            if len(set_counts) > f and set_counts[f] > 0:
+                if maxc > set_counts[f]:
+                    raise Error(
+                        "categorical feature " + String(f) + " holds the code " + String(maxc)
+                        + " past its " + String(set_counts[f]) + " categories"
+                    )
+                maxc = set_counts[f]
             if maxc > 254:
                 raise Error("one-hot feature " + String(f) + " has more than 255 categories")
             var bs = List[Float32]()

@@ -116,6 +116,14 @@ def split_constraints_text(request: SplitConstraintsRequest) -> String:
     return text^
 
 
+def split_constraints_text_sets(text: String) -> Bool:
+    """(lane w1070) Whether a fit's request string is format 3 (a fit with
+    category-set columns), from its first word alone: what an admission that
+    runs before the string is read asks (the stage options', on both
+    columns). One prefix test, once per fit."""
+    return text.startswith(String(SPLIT_CONSTRAINTS_TEXT_SETS) + " ")
+
+
 def split_constraints_sets_tail(features: List[Int], counts: List[Int], missing: List[Int]) -> String:
     """(lane w1070) The words of a format-3 request after its groups, with
     their leading space: ` S (feature count missing){S}`. One body for the

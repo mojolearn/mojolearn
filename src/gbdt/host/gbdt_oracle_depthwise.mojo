@@ -2841,16 +2841,24 @@ def _ns_fit_loop[count_drawn: Bool](
 # ===========================================================================
 
 
-def gbdt_host_ns_model_text(m: GbdtHostNsModel, dim: Int = 1) raises -> String:
+def gbdt_host_ns_model_text(
+    m: GbdtHostNsModel, dim: Int = 1, set_columns: List[Int] = List[Int]()
+) raises -> String:
     """`model_text` for a float-only non-symmetric one-dimensional model with
     zero bias: the header comment and the four header records, one `feature`
     record per column (the categorical text's header, gbdt/host/
     gbdt_oracle_ctr.mojo::gbdt_ctr_host_header_text, with no table and no
     one-hot column: the same bytes this function wrote itself until lane
     gbdt-cpu-rest-4-cat-ns), then `_ns_tree_records` (`model_text.mojo:
-    535-600`, the searcher's weights ride on `TNonSymmetricTree`)."""
+    535-600`, the searcher's weights ride on `TNonSymmetricTree`).
+    `set_columns` (lane w1070): the category-set columns of a stage fit with
+    scikit-learn's categorical_features (gbdt/host/gbdt_oracle_stages.mojo),
+    written as one-hot features whose nodes are `take_set` records; empty for
+    every other model."""
     var n_features = len(m.fold_counts)
     var one_hot = List[Bool](length=n_features, fill=False)
+    for k in range(len(set_columns)):  # small-loop(the fit's category-set columns, once per model text)
+        one_hot[set_columns[k]] = True
     var out = gbdt_ctr_host_header_text(
         m.fold_counts, m.borders, m.nan_treatment, m.n_trees(), len(m.losses),
         one_hot, List[TCtrValueTable](), 0, TCombinationCtrs(),
