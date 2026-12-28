@@ -211,10 +211,13 @@ from core.seam_door_family import seam_outlier_label_block, seam_prep_target_spl
 from core.seam_front_words import PrepSplitsHeld, SEQUENTIAL_LAYERS_QUERY
 #: core/neighbors_member.mojo NB_KIND_RADIUS_CLASSIFIER (that member is not on the door's import path)
 comptime _NB_RADIUS_CLASSIFIER = 4
-from core.member_label_one import member_label_one_at, member_label_words  # the linear classifiers' `scoring`
+# the linear classifiers' `scoring`; a lent list of words read (`member_label_words_read`)
+from core.member_label_one import member_label_one_at, member_label_words, member_label_words_read
 from core.member_score_labels import member_final_scorer, member_score_numbers  # `score` of labels the fit did not see (lane w999)
 from core.msel_scorer_words import msel_scorer_regression, msel_scorer_row
-from core.member_fit_keyword import member_is_pipeline, member_pipe_value_words  # Pipeline.fit's stepname__sample_weight
+# Pipeline.fit's stepname__keyword (`_step_fit_words`)
+from core.member_fit_keyword import member_is_pipeline, member_pipe_value_words, member_same_path, StepKeyword
+from core.meta_words import MetaStepWeights, STEP_TAKES_OPTIONS, meta_steps_words
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f32_strided
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
@@ -949,15 +952,46 @@ def _forwarded_fit_words(e: SchemaEstimator, fm: Int, record: MemberSchemaRecord
             nested_index = record.values[i].nested[0].index
     if nested_index < 0:
         raise Error("TypeError: " + e.name + ".fit() got an unexpected keyword argument '" + fwd_keys[0] + "'")
-    ref ne = schema_estimator_ref(nested_index)[]
-    var view = schema_method_view_ref(nested_index, _fit_keyword_method(ne, False, 0))
-    var readv = schema_given(view[], fwd_keys, fwd_values)  # an unknown keyword: the nested estimator's words
+    return _nested_fit_words(nested_index, fwd_keys, fwd_values)
+
+
+def _nested_fit_words(index: Int, keys: List[String], values: List[SchemaValue]) raises -> List[Float64]:
+    """The fit keywords `keys` of a nested estimator of schema `index`, read by its own fit's view, as its option words."""
+    ref ne = schema_estimator_ref(index)[]
+    var view = schema_method_view_ref(index, _fit_keyword_method(ne, False, 0))
+    var readv = schema_given(view[], keys, values)  # an unknown keyword: the nested estimator's words
     schema_check_missing(view[], readv)
     schema_check_given(view[], readv, SCHEMA_STAGE_FIT, True, SchemaAt())
     var packed = schema_words_read(view[], readv, True)
     var words = List[Float64]()
     swap(words, packed.words)
     return words^
+
+
+def _step_fit_words(record: MemberSchemaRecord, keys: List[String], values: List[SchemaValue],
+                    n: Int) raises -> List[Float64]:
+    """The keywords of a fit of the Pipeline `record` over `n` rows as the option words its member reads first
+    (core/member_fit_keyword.mojo; core/meta_words.mojo `meta_steps_words`): a step's values are packed together, by its
+    own fit's view. Empty where no step is told anything. Once per fit of a Pipeline given keywords."""
+    var given = MetaStepWeights()
+    var others = List[StepKeyword]()
+    member_pipe_value_words(record, keys, values, n, given, others)
+    var packed = List[Bool](length=len(others), fill=False)
+    for i in range(len(others)):  # small-loop(the steps' values)
+        if packed[i]:
+            continue
+        var own_keys = List[String]()
+        var own_values = List[SchemaValue]()
+        for j in range(i, len(others)):  # small-loop(those of the same step)
+            if not member_same_path(others[i].path, others[j].path):
+                continue
+            packed[j] = True
+            own_keys.append(others[j].key.copy())
+            own_values.append(others[j].value.copy())
+        var words = _nested_fit_words(others[i].index, own_keys, own_values)
+        if len(words) > 0:
+            given.give(others[i].path.copy(), STEP_TAKES_OPTIONS, words^)
+    return meta_steps_words(given, List[Int32]()) if given.count() > 0 else List[Float64]()
 
 
 def _eval_label_codes(labels: MemberLabels, mut call: MemberCall, est: String, mut held: List[Int32]) raises:
@@ -1627,8 +1661,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         var fm = _fit_keyword_method(e, partial, call.fit_output if call.fit_output != 0 else call.keyword_output)
         fit_at = schema_method_view_ref(named, fm)
         if e.methods[fm].fit_keywords_of >= 0 and member_is_pipeline(e.family, e.kind):
-            # Pipeline.fit(X, y, stepname__sample_weight=...): every keyword is a step's, none the method's own
-            step_words = member_pipe_value_words(record, fit_keys, fit_values, call.x.rows)
+            # Pipeline.fit(X, y, stepname__keyword=...): every keyword is a step's, none the method's own
+            step_words = _step_fit_words(record, fit_keys, fit_values, call.x.rows)
             fit_read = schema_given(fit_at[], own_keys, own_values)
         elif e.methods[fm].fit_keywords_of >= 0:
             fwd_at = e.methods[fm].options
@@ -2169,9 +2203,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             for k in range(len(fwd_cw)):  # small-loop(the dict's spec words, once per fit)
                 options.append(fwd_cw[k])
     if len(step_words) > 0:
-        if (call.flags & MEMBER_FIT_OPTIONS) != 0:  # (core/member_fit_arrays.mojo: given as arrays by name too)
-            raise Error("TypeError: Pipeline.fit: give every stepname__sample_weight as a keyword value or every one as a "
-                        + "named array, not some of each")
+        if (call.flags & MEMBER_FIT_OPTIONS) != 0:  # (core/member_fit_arrays.mojo: some given as arrays by name too)
+            step_words.extend(member_label_words_read(MemberMatrix(call.params, call.param_count, 1, MEMBER_F64)))
         step_words.extend(options.copy())  # (they stand first: core/meta_words.mojo `meta_told_given`)
         options = step_words^
     if len(options) > 0:

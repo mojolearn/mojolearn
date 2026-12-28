@@ -501,6 +501,7 @@ from core.meta_words import (  # lane w973: the label -1 as "no label" (`_chain_
     meta_told_places,  # lane w983: the same, for several outputs of y
     meta_values_asked, meta_values_tell, meta_values_narrow,  # lane w983: the numbers the classes stand for
     MetaStepWeights, meta_steps_tell, meta_searches,  # lane w1001: the row weights of a Pipeline's steps
+    STEP_TAKES_WEIGHTS, STEP_TAKES_OPTIONS, STEP_TAKES_ARRAY, STEP_TAKES_VIEWS,  # and its steps' other fit keywords
     meta_held_tell, meta_kept_place,  # audit w974a: the classes of one fit among its admission's
 )
 from model_selection.msel_search_run import msel_keeps_classes, msel_fold_classes  # `_unit_keeps_classes`, `_cal_tells`
@@ -11057,14 +11058,36 @@ def _pipe_frozen_codes(slot: _SlotPtr, call: _CallPtr, classes: Int, last: Int, 
             slot[].plans[u].classes = made.step_classes
 
 
+def _option_words_over(mut plan: MemberPlan, given: List[Float64]):
+    """The option words of a fit's keywords over the estimator's own, as RFE hands its estimator them (`_fit_rfe`): the
+    constructor's values stand where the fit was given none. A few words, once per step given such a keyword."""
+    for k in range(len(given)):  # small-loop(the option words)
+        while len(plan.fit_options) <= k:  # small-loop(their count)
+            plan.fit_options.append(0.0)
+        if bitcast[DType.uint64](given[k]) != 0:
+            plan.fit_options[k] = given[k]
+
+
 def _pipe_step_weights(slot: _SlotPtr, rows: Int, mut made: PipeFit) raises:
     """`step__sample_weight` (scikit-learn's Pipeline.fit): the weight column of each step given one, by its place in the
     chain, for its fit (ensemble/meta_pipeline_run.mojo `_fit_step`). A search takes them too: it hands them to its
-    candidates and scorers. A keyword of a step deeper down goes with that step's plan (`_fit_pipe`). Once per fit given
-    such weights."""
+    candidates and scorers. The arrays a step's fit declares go the same way, and which step takes this fit's own held-out
+    set. A keyword of a step deeper down goes with that step's plan, as the option words of a step's fit do
+    (`_fit_pipe`). Once per fit given such keywords."""
     var steps = len(slot[].pipe_nodes.chain.steps)
     made.step_weights = List[List[Float32]](length=steps, fill=List[Float32]())
+    made.step_arrays = List[List[List[Float64]]](length=steps, fill=List[List[Float64]]())
     for j in range(slot[].step_weights.count()):  # small-loop(the keywords)
+        var takes = slot[].step_weights.takes[j]
+        if takes == STEP_TAKES_ARRAY or takes == STEP_TAKES_VIEWS:
+            for i in range(steps):  # small-loop(the steps)
+                var step = slot[].pipe_nodes.chain.steps[i].step
+                if takes == STEP_TAKES_VIEWS and slot[].step_weights.paths[j][0] == step:
+                    made.views_at = i  # (its fit's, or that of the Pipeline there, which hands it on)
+                elif takes == STEP_TAKES_ARRAY and slot[].step_weights.at_step(j, step):
+                    made.step_arrays[i].append(slot[].step_weights.words[j].copy())
+        if takes != STEP_TAKES_WEIGHTS:
+            continue
         if len(slot[].step_weights.columns[j]) != rows:
             raise Error("ValueError: sample_weight.shape == (" + String(len(slot[].step_weights.columns[j]))
                         + ",), expected (" + String(rows) + ",)!")
@@ -11148,6 +11171,10 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
             var below = slot[].step_weights.below(slot[].pipe_nodes.chain.steps[i].step)
             if below.count() > 0:
                 meta_steps_tell(seeded[slot[].pipe_nodes.chain.steps[i].plan], below, List[Int32]())
+            for j in range(slot[].step_weights.count()):  # small-loop(the keywords)
+                if (slot[].step_weights.takes[j] == STEP_TAKES_OPTIONS
+                        and slot[].step_weights.at_step(j, slot[].pipe_nodes.chain.steps[i].step)):
+                    _option_words_over(seeded[slot[].pipe_nodes.chain.steps[i].plan], slot[].step_weights.words[j])
         pipe_fit(slot[].pipe_nodes, seeded, call[], classifier, made)
         _ = len(seeded)  # read by the steps' fits by address (their option words)
     else:

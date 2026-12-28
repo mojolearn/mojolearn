@@ -324,22 +324,48 @@ comptime META_VALUES_MARK: Float64 = -9.8e300
 # column of its own (`MemberCall.weights`), a Pipeline's fit takes none, and each of its steps may have one: whoever fits
 # it says them in a fourth group of words of the same form, [META_STEPS_MARK, how many follow, the keywords, the rows of the
 # fit, then per keyword how long its path is, the path (a step's place in its Pipeline, then the place in the Pipeline that
-# step is, ..; a search on the way takes no place) and one weight a row]. The weights are the words themselves: no address.
+# step is, ..; a search on the way takes no place), STEP_TAKES_WEIGHTS and one weight a row]. The weights are the words
+# themselves: no address. Lane w1034a: the other keywords of a step's fit (`Pipeline.fit(X, y, sgd__coef_init=...)`) go the
+# same way: after the path what the step takes, then how many words and the words.
 comptime META_STEPS_MARK: Float64 = -9.7e300
+
+#: What a step's fit is given (`MetaStepWeights.takes`).
+comptime STEP_TAKES_WEIGHTS = 0  # its row weights, `columns[j]`
+comptime STEP_TAKES_OPTIONS = 1  # the option words of its fit keywords, `words[j]`: each that is not 0 over its own
+comptime STEP_TAKES_ARRAY = 2    # one of the arrays its fit declares, `words[j]`: [which, rank, the extents, the values]
+comptime STEP_TAKES_VIEWS = 3    # the held-out set, the group ids and the pairs of this fit's own call; no words
 
 
 struct MetaStepWeights(Copyable, Movable, Defaultable):
-    """Row weights for steps of a Pipeline: `paths[j]` where keyword j's step stands, `columns[j]` its float32 weight a
-    row."""
+    """What the fits of a Pipeline's steps are given: `paths[j]` where keyword j's step stands, `takes[j]` a STEP_TAKES_*,
+    `columns[j]` its float32 weight a row and `words[j]` its words (each empty where the keyword has none)."""
     var paths: List[List[Int]]
+    var takes: List[Int]
     var columns: List[List[Float32]]
+    var words: List[List[Float64]]
 
     def __init__(out self):
         self.paths = List[List[Int]]()
+        self.takes = List[Int]()
         self.columns = List[List[Float32]]()
+        self.words = List[List[Float64]]()
 
     def count(self) -> Int:
         return len(self.paths)
+
+    def weigh(mut self, var path: List[Int], var column: List[Float32]):
+        """The step at `path` takes the weights `column`."""
+        self.paths.append(path^)
+        self.takes.append(STEP_TAKES_WEIGHTS)
+        self.columns.append(column^)
+        self.words.append(List[Float64]())
+
+    def give(mut self, var path: List[Int], takes: Int, var words: List[Float64]):
+        """The step at `path` takes `words` as `takes` says."""
+        self.paths.append(path^)
+        self.takes.append(takes)
+        self.columns.append(List[Float32]())
+        self.words.append(words^)
 
     def below(self, place: Int) -> Self:
         """The keywords that go below the step at `place`, which is a Pipeline or a search of one, as that one reads
@@ -351,13 +377,19 @@ struct MetaStepWeights(Copyable, Movable, Defaultable):
                 for i in range(1, len(self.paths[j])):  # small-loop(one path)
                     path.append(self.paths[j][i])
                 rest.paths.append(path^)
+                rest.takes.append(self.takes[j])
                 rest.columns.append(self.columns[j].copy())
+                rest.words.append(self.words[j].copy())
         return rest^
 
+    def at_step(self, j: Int, place: Int) -> Bool:
+        """Whether keyword j is the step's at `place` itself."""
+        return len(self.paths[j]) == 1 and self.paths[j][0] == place
+
     def of_step(self, place: Int) -> Int:
-        """The keyword of the step at `place` itself, -1 none."""
+        """The weights' keyword of the step at `place` itself, -1 none."""
         for j in range(len(self.paths)):  # small-loop(the keywords)
-            if len(self.paths[j]) == 1 and self.paths[j][0] == place:
+            if self.takes[j] == STEP_TAKES_WEIGHTS and self.at_step(j, place):
                 return j
         return -1
 
@@ -375,13 +407,18 @@ def meta_steps_tell(mut plan: MemberPlan, given: MetaStepWeights, rows: List[Int
 def meta_steps_words(given: MetaStepWeights, rows: List[Int32]) -> List[Float64]:
     """The words `meta_steps_tell` puts before a fit's option words, which that fit takes off again (`meta_told_given`)."""
     var n = len(rows)
-    if n == 0 and given.count() > 0:
-        n = len(given.columns[0])
+    for j in range(given.count() if n == 0 else 0):  # small-loop(the keywords)
+        n = max(n, len(given.columns[j]))
     var words: List[Float64] = [META_STEPS_MARK, Float64(0.0), Float64(given.count()), Float64(n)]
     for j in range(given.count()):  # small-loop(the keywords)
         words.append(Float64(len(given.paths[j])))
         for i in range(len(given.paths[j])):  # small-loop(one path)
             words.append(Float64(given.paths[j][i]))
+        words.append(Float64(given.takes[j]))
+        if given.takes[j] != STEP_TAKES_WEIGHTS:
+            words.append(Float64(len(given.words[j])))
+            words.extend(given.words[j].copy())
+            continue
         for i in range(n):  # driver-loop: over one fit's rows (their weights; only for a fit given step weights)
             words.append(Float64(given.columns[j][Int(rows[i]) if len(rows) > 0 else i]))
     words[1] = Float64(len(words) - 2)
@@ -527,20 +564,27 @@ def meta_told_given(params: Int, count: Int, mut kepts: List[List[Int]], mut hel
         var end = at + 2 + Int(words[unsafe_offset=at + 1])
         var i = at + 2
         if words[unsafe_offset=at] == META_STEPS_MARK:
-            steps = MetaStepWeights()
+            # (a fit given some keywords as values and some as arrays is told of them in two groups)
             var n = Int(words[unsafe_offset=i + 1])
             i += 2
             while i < end:  # small-loop(the keywords)
                 var path = List[Int]()
                 for w in range(Int(words[unsafe_offset=i])):  # small-loop(one path)
                     path.append(Int(words[unsafe_offset=i + 1 + w]))
-                i += 1 + len(path)
+                i += 2 + len(path)
+                var takes = Int(words[unsafe_offset=i - 1])
+                if takes != STEP_TAKES_WEIGHTS:
+                    var own = List[Float64]()
+                    for w in range(Int(words[unsafe_offset=i])):  # small-loop(one keyword's words)
+                        own.append(words[unsafe_offset=i + 1 + w])
+                    i += 1 + len(own)
+                    steps.give(path^, takes, own^)
+                    continue
                 var column = List[Float32](capacity=n)
                 for r in range(n):  # driver-loop: over the fit's rows (their weights, once for a fit given some)
                     column.append(Float32(words[unsafe_offset=i + r]))
                 i += n
-                steps.paths.append(path^)
-                steps.columns.append(column^)
+                steps.weigh(path^, column^)
         elif words[unsafe_offset=at] == META_VALUES_MARK:
             valued = True
             values = List[Float32]()
