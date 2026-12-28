@@ -22,7 +22,7 @@ from x_linear.team import Team, team_at
 from x_linear.cv_roles import cv_train
 from checks.numerics import ftz, identical_sigmoid, identical_softplus
 from std.sys.info import is_gpu
-from core.d64_words import D64, D64_ZERO, dadd, ddiv, dfrom_int, dlt
+from core.d64_words import D64, D64_ZERO, dadd, dlt
 from x_linear.ridgecv import kf_leaves_fold
 from x_metrics.tail import ld64, st64
 from x_metrics.wsum import wsum_blocks
@@ -277,10 +277,9 @@ def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, s
             var acc = D64_ZERO
             for f in range(nf):
                 acc = dadd(acc, ld64(res, sc + 2 * (f * per + ci)))
-            var m = ddiv(acc, dfrom_int(nf))
-            if ci == 0 or dlt(bs, m):  # DEVIATION 5005: the first best C
+            if ci == 0 or dlt(bs, acc):  # DEVIATION 5005: the first C of equal sums over the folds
                 best = ci
-                bs = m
+                bs = acc
         sti(iw, 2, -1)
         st(fw, cslot, ld(fp, 1 + best))
         st(fw, cslot + 1, ld(fp, 1 + nc) if ratios > 0 else Float32(0))

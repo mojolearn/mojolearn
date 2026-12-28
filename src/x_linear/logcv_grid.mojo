@@ -20,7 +20,7 @@ every value on the device:
     ratio, each from zeros, by the minimizer's OWL-QN when one is above 0;
   * the fold's training rows compacted on the grid (block counts, a block
     scan, the writes); the count comes home, a scalar per fold;
-  * the best C (`lcv_best_kernel`: the fold means and the first best, the
+  * the best C (`lcv_best_kernel`: the sums over the folds and the first best, the
     host column's statements) and the result words.
 The StratifiedKFold ids are built on the grid from the labels
 (`lcv_fold_ids_device`). Per line-search trial two flag words come home,
@@ -46,7 +46,7 @@ from x_linear.lbfgs_device import (
     LbObjective, lbfgs_device, lbd_words, lbd_th, lbd_witness_words, LBD_TPB, lbd_live,
     LBD_LAM_WORDS, lbd_lam, lbd_owl_words,  # an elastic-net ratio above 0 (lane w999)
 )
-from core.d64_words import D64_ZERO, dadd, ddiv, dfrom_int, dlt
+from core.d64_words import D64_ZERO, dadd, dlt
 from x_linear.logcv import (
     logcv_map_row, logcv_part_rows, logcv_finish_t, logcv_finish_l1_t,
     lcv_fold_table, lcv_fold_of, lcv_hit_row, lcv_score_leaf, lcv_score_word,
@@ -339,8 +339,9 @@ def lcv_setc_kernel(cs: FP, cvals: FP, ci: Int32):
 
 
 def lcv_best_kernel(scores: FP, nf: Int32, nc: Int32, per: Int32, cvals: FP, cs: FP):
-    """`logcv_fit`'s choice: each C's fold mean (float64), the first best
-    (DEVIATION 5005), C_ = Cs[best] into cs[0]. `per` scores a fold, the
+    """`logcv_fit`'s choice: each C's sum over the folds (float64, as
+    scikit-learn's), the first of equal sums (DEVIATION 5005),
+    C_ = Cs[best] into cs[0]. `per` scores a fold, the
     first ratio's nc first. nc x nf scalars: the one thread is the choice,
     not a pass over rows."""
     if Int(block_idx.x) == 0 and Int(thread_idx.x) == 0:
@@ -352,10 +353,9 @@ def lcv_best_kernel(scores: FP, nf: Int32, nc: Int32, per: Int32, cvals: FP, cs:
             var acc = D64_ZERO
             for k in range(f):
                 acc = dadd(acc, ld64(scores, 2 * (k * Int(per) + ci)))
-            var m = ddiv(acc, dfrom_int(f))
-            if ci == 0 or dlt(bs, m):
+            if ci == 0 or dlt(bs, acc):
                 best = ci
-                bs = m
+                bs = acc
         st(cs, 0, ld(cvals, best))
 
 

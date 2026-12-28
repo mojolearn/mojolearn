@@ -96,7 +96,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.fit_history import FitHistory
-from core.member_history import history_asked, history_export, history_import, history_walk_count
+from core.member_history import fit_option, history_asked, history_export, history_import, history_walk_count
 from core.member_families import MEMBER_FAMILY_LOGISTIC
 from core.member_convert import member_convert  # w31-pa: int32 codes narrowed from the int64 predict
 from core.seam_metrics import seam_score_accuracy  # the library's one accuracy body
@@ -126,6 +126,9 @@ comptime _FIT_OPTION_WARM = 0
 # (core/member_history.mojo `history_asked`); the solver keeps 4 columns a row (glm/impl/qn/qn_solvers.mojo)
 comptime _FIT_OPTION_HISTORY = 1
 comptime _HISTORY_COLUMNS = 4
+# solver (lane w999): the FIT option word 2, its spelling's code; 2 is 'liblinear', which serves two classes only
+comptime _FIT_OPTION_SOLVER = 2
+comptime _SOLVER_LIBLINEAR = 2.0
 # linear_model._QN_LOSS_LOGISTIC / _QN_LOSS_SOFTMAX (bindings/logistic_native_door.mojo)
 comptime _LOSS_LOGISTIC = 0
 comptime _LOSS_SOFTMAX = 2
@@ -291,6 +294,10 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var classes = call[].classes
     var targets = logistic_fit_target_count(classes)
     var p = slot[].params.copy()
+    if classes > 2 and fit_option(call, _FIT_OPTION_SOLVER) == _SOLVER_LIBLINEAR:
+        raise Error("ValueError: The 'liblinear' solver does not support multiclass classification (n_classes >= 3). "
+            + "Either use another solver or wrap the estimator in a OneVsRestClassifier to keep applying a "
+            + "one-versus-rest scheme.")
     if targets > 1 and p[2] != 0.0:
         raise Error("NotImplementedError: mojolearn LogisticRegression: an l1 penalty with "
             + String(classes) + " classes is not supported; pass penalty='l2' or None, "
