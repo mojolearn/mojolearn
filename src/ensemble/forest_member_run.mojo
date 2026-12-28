@@ -168,6 +168,8 @@ from ensemble.forest_fit_request import (
 from ensemble.forest_fit_request import forest_set_trees  # lane w665: a warm fit's new tree count
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES  # lane w665: n_estimators unchanged
 from core.member_notice_code_warm_balanced import MEMBER_NOTICE_WARM_BALANCED  # lane w665: 'balanced' under warm
+from core.member_notice_code_friedman_mse import MEMBER_NOTICE_FRIEDMAN_MSE  # lane w1048: criterion='friedman_mse'
+from core.step_words import StepWords  # lane w1048: `_abs_tree_words` reads and writes its words through it (a leaf)
 from ensemble.forest_calls import xf_fit_rows, xf_resident_rows
 from ensemble.forest_entry_table import FOREST_TABLE_RF, FOREST_TABLE_ET
 from ensemble.forest_store_transport import forest_store_transport_ref, FOREST_STORE_PREFIX_RF, FOREST_STORE_PREFIX_ET
@@ -1879,16 +1881,23 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # pass over its rows for it after the trees are grown (`_poisson_moments`), as scikit-learn's criterion='poisson'
     # sums it at every node. One test a fit for the rest
     var poisson = not slot[].classifier and _fitted_criterion(slot) == FM_CRIT_POISSON
+    # (lane w1048) criterion='absolute_error': the images hand the fit to the absolute-error grower
+    # (ensemble/forest_absolute_*.mojo), whose export holds every node's value and summed deviations; the passes
+    # below that assume a mean's foldable sums are told so (one compare a fit). 'friedman_mse' is the squared
+    # error with scikit-learn's FutureWarning (`_criterion_word`: one compare a fit)
+    var absolute = not slot[].classifier and _fitted_criterion(slot) == FM_CRIT_ABSOLUTE
+    var friedman = not slot[].classifier and _criterion_word(slot) == FM_CRIT_FRIEDMAN
     if ccp_alpha > 0.0 or asks_path:
         # (lane w643b) what the pruning reads, admitted before the fit: each node's impurity from the export's node
         # moments (`_ccp_prune_tree`; over several outputs their mean, lane w702a), for a regressor the squared
-        # error's sums, or (lane w707a) the poisson deviance's from the pass after the fit (`_poisson_moments`)
+        # error's sums, or (lane w707a) the poisson deviance's from the pass after the fit (`_poisson_moments`), or
+        # (lane w1048) the absolute error's summed deviations of every node
         var crit = _fitted_criterion(slot)
-        if not slot[].classifier and crit != 2 and not poisson:
+        if not slot[].classifier and crit != 2 and not poisson and not absolute:
             raise Error("NotImplementedError: " + _public_name(slot, estimator) + (String(": cost_complexity_pruning_path")
                 if asks_path else String(": ccp_alpha > 0")) + " is served with "
-                + "criterion='squared_error' and 'poisson' (the fit keeps no per-node sums for this criterion's "
-                + "impurity)")
+                + "criterion='squared_error', 'absolute_error' and 'poisson' (the fit keeps no per-node sums for this "
+                + "criterion's impurity)")
     # THE FOLD ROWS (lane vdf-scope-trees, MEMBER_CAN_ROW_INDEX): X, y and the
     # weights are the WHOLE base and `call.row_index` the fit's rows. Under a
     # resident scope with a pin, X goes ONCE into the image's device store
@@ -1906,8 +1915,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     if x_f_order and call[].row_index.rows > 0:
         raise Error("TypeError: a " + estimator + " member takes a column-major X only without a row index")
     if call[].row_index.rows > 0:
-        # a multi-output fold gathers its rows on the host (its fit takes no device store rows)
-        fold = _fold_rows(slot, call, estimator, mo.multi() or targets > 1)
+        # a multi-output fold gathers its rows on the host (its fit takes no device store rows); so does (lane w1048)
+        # an absolute-error fit, whose grower uploads the fit's own rows
+        fold = _fold_rows(slot, call, estimator, mo.multi() or targets > 1 or absolute)
         rows = fold.n
     if call[].y.rows != base_rows:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples")
@@ -2115,8 +2125,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # (lane w707a) so does the RF image where the forest scored is not the one it grows (warm_start adding trees, the
     # pruning, a constrained fit's node values: `_mono_finish`) and for the weighted regressor, whose out-of-bag fit it
     # refuses
+    # (lane w1048) and for criterion='absolute_error', whose grower forms no out-of-bag words
     var image_oob = (slot[].oob and not slot[].et and kept_trees == 0 and ccp_alpha == 0.0 and len(mono_words) == 0
-                     and (slot[].classifier or not weighted))
+                     and (slot[].classifier or not weighted) and not absolute)
     var oob_addr = Int(oob_out.unsafe_ptr()) if image_oob else 0
     var fit = ForestFit(slot[].classifier, rowmajor_ok=not column_major, weights=w_addr,
                         oob=oob_addr,
@@ -2127,6 +2138,14 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         fit.tree_start = Int(call[].value)
     var config = ForestConfig(slot[].et, slot[].ints.copy(), slot[].floats.copy(), slot[].bad.copy())
     config.criterion = slot[].criterion
+    if friedman:
+        # (lane w1048) the images are asked for the squared error, which 'friedman_mse' computes: the RF layout's
+        # criterion word or the ExtraTrees layout's slot (both readings), once per such fit
+        if slot[].et:
+            config.ints[_ET_P_CRITERION] = FM_CRIT_SQUARED
+            config.floats[_ET_P_CRITERION] = Float64(FM_CRIT_SQUARED)
+        else:
+            config.criterion = FM_CRIT_SQUARED
     config.features.form = slot[].form
     config.features.count = slot[].count
     config.features.fraction = slot[].fraction
@@ -2187,6 +2206,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     if warm and cw_balanced:
         # (lane w665) scikit-learn's UserWarning for class_weight='balanced' under warm_start, at every such fit
         member_notice_add(slot[].notices, MEMBER_NOTICE_WARM_BALANCED)
+    if friedman:
+        # (lane w1048) scikit-learn's FutureWarning for criterion='friedman_mse', at every such fit
+        member_notice_add(slot[].notices, MEMBER_NOTICE_FRIEDMAN_MSE)
     if mo.multi() and slot[].outputs != mo.planes():
         raise Error("RuntimeError: mojolearn core: the multi-output forest exported " + String(slot[].outputs)
             + " leaf values a node for " + String(mo.planes()) + " class planes")
@@ -2202,10 +2224,18 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
                           slot[].mo.n_outputs if slot[].mo.multi() else targets)
     if poisson:
         _poisson_moments(slot, call, estimator, late, rows, cols, targets, fit.tree_start + kept_trees)
-    if len(mono_words) > 0:
-        _mono_finish(slot, mono_words, estimator)  # (lane w707a) a constrained fit's node values (`_mono_finish_tree`)
+    if len(mono_words) > 0 and not absolute:
+        # (lane w707a) a constrained fit's node values (`_mono_finish_tree`); (lane w1048) the absolute-error grower
+        # stores every node's clipped median itself, and its sums do not fold: not asked of it
+        _mono_finish(slot, mono_words, estimator)
     if asks_path:
-        if targets > 1 or slot[].mo.multi():
+        if absolute:
+            # (lane w1048) the absolute error's variant of the pruning's node words (`_ccp_prune_tree` ABS)
+            if targets > 1:
+                _ccp_path[True, True](slot, estimator)
+            else:
+                _ccp_path[False, True](slot, estimator)
+        elif targets > 1 or slot[].mo.multi():
             _ccp_path[True](slot, estimator)
         else:
             _ccp_path[False](slot, estimator)
@@ -2215,7 +2245,13 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var pruned = False
     if ccp_alpha > 0.0:
         # (lane w665) a warm fit's new trees only, as scikit-learn's
-        if targets > 1 or slot[].mo.multi():
+        if absolute:
+            # (lane w1048) the absolute error's variant: a collapsed split keeps its own value and deviations
+            if targets > 1:
+                pruned = _ccp_prune[True, True](slot, ccp_alpha, estimator)
+            else:
+                pruned = _ccp_prune[False, True](slot, ccp_alpha, estimator)
+        elif targets > 1 or slot[].mo.multi():
             pruned = _ccp_prune[True](slot, ccp_alpha, estimator)  # (lane w702a) a fit on several outputs
         else:
             pruned = _ccp_prune[False](slot, ccp_alpha, estimator)
@@ -2617,14 +2653,32 @@ def _mono_finish(slot: _SlotPtr, cst: List[Int32], estimator: String) raises:
     _ = len(cst)
 
 
-def _fitted_criterion(slot: _SlotPtr) -> Int:
-    """The fitted criterion's code (lane w643b): word 2 for the RF layout, the criterion slot for the ExtraTrees
-    layout; -1 when neither holds one. Once per model read or per pruned fit."""
+#: (lane w1048) criterion='absolute_error' in both layouts' criterion words: the weighted median and the mean absolute
+#: deviation, grown by ensemble/forest_absolute_*.mojo. Its node moments are [rows, weight, 0, the node's summed
+#: absolute deviations] for EVERY node (ensemble/forest_absolute_export.mojo) and its leaves array every node's value
+comptime FM_CRIT_ABSOLUTE = 3
+#: (lane w1048) the word the schemas pack for the spelling criterion='friedman_mse' (core/schema/forest.json, tree.json,
+#: extra_trees.json): scikit-learn 1.9 deprecates it and computes squared_error's splits, so every reader below sees
+#: the squared error's code (`_fitted_criterion`) and the fit adds scikit-learn's FutureWarning as a notice
+comptime FM_CRIT_FRIEDMAN = 9
+comptime FM_CRIT_SQUARED = 2
+
+
+def _criterion_word(slot: _SlotPtr) -> Int:
+    """The state's criterion word as its schema packed it: word 2 for the RF layout, the criterion slot for the
+    ExtraTrees layout; -1 when neither holds one."""
     if slot[].criterion >= 0:
         return slot[].criterion
     if slot[].et and len(slot[].ints) > _ET_P_CRITERION:
         return slot[].ints[_ET_P_CRITERION]
     return -1
+
+
+def _fitted_criterion(slot: _SlotPtr) -> Int:
+    """The fitted criterion's code (lane w643b): `_criterion_word`, with (lane w1048) the deprecated spelling
+    'friedman_mse' read as the squared error it computes. Once per model read or per fit."""
+    var word = _criterion_word(slot)
+    return FM_CRIT_SQUARED if word == FM_CRIT_FRIEDMAN else word
 
 
 def _fold_tree_moments(left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k: Int, classifier: Bool, w: _F64P,
@@ -2777,7 +2831,26 @@ def _node_impurity_targets(i: Int, nodes: Int, targets: Int, crit: Int, w: _F64P
     return total / Float64(targets)
 
 
-def _ccp_prune_tree[MULTI: Bool, PATH: Bool = False](
+def _abs_tree_words(moments: _F64P, nodes: Int, targets: Int, w: _F64P, sy: _F64P, syy: _F64P):
+    """(lane w1048) One criterion='absolute_error' tree's node words for tree_ and the pruning, in the arrays the
+    other criteria's folds fill: `w` every node's own weight (its moments' word 1), and, a target, `sy` 0 and `syy` the
+    node's summed absolute deviations (word 3 + 2 o), at [o * nodes, (o + 1) * nodes). With a label sum of 0 the
+    squared error's impurity body (`_node_impurity`: syy / w - (sy / w)^2) IS the mean absolute deviation, so no reader
+    gains a branch a node. A median does not fold from the leaves, so the export holds every node's words
+    (ensemble/forest_absolute_export.mojo) and nothing is summed here. Once per tree_ build or pruned tree."""
+    var width = forest_moment_words(targets)
+    var from_words = StepWords[DType.float64](moments)
+    var weights = StepWords[DType.float64](w)
+    var sums = StepWords[DType.float64](sy)
+    var deviations = StepWords[DType.float64](syy)
+    for i in range(nodes):  # small-loop(the tree's nodes)
+        weights.store(i, from_words.load(i * width + 1))
+        for o in range(targets):  # small-loop(the targets)
+            sums.store(o * nodes + i, 0.0)
+            deviations.store(o * nodes + i, from_words.load(i * width + 3 + 2 * o))
+
+
+def _ccp_prune_tree[MULTI: Bool, PATH: Bool = False, ABS: Bool = False](
         left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k: Int, classifier: Bool, crit: Int,
         alpha: Float64, w: _F64P, sy: _F64P, syy: _F64P, cw: _F64P, r_node: _F64P, r_branch: _F64P,
         parent: _I32P, n_leaves: _I64P, keep: _I32P, stride: Int, path: Int = 0) -> Int:
@@ -2803,23 +2876,29 @@ def _ccp_prune_tree[MULTI: Bool, PATH: Bool = False](
     var by_target = False
     comptime if MULTI:
         by_target = not classifier
-    if by_target:
-        _fold_target_moments(left, moments, nodes, k, w, sy, syy)
-        for i in range(nodes):  # small-loop(the tree's leaves: every target's label sum held, as below)
-            for o in range(k if Int(left[unsafe_offset=i]) == -1 and w[unsafe_offset=i] > 0.0 else 0):  # small-loop(the targets)
-                if (sy[unsafe_offset=o * nodes + i] == 0.0 and syy[unsafe_offset=o * nodes + i] == 0.0
-                        and leaves[unsafe_offset=i * k + o] != Float32(0.0)):
-                    return -2
+    comptime if ABS:
+        # (lane w1048; a compile-time variant, so every other fit runs the statements it ran) criterion=
+        # 'absolute_error': every node's own weight and summed deviations (`_abs_tree_words`); nothing folds, and
+        # the label-sum checks below do not apply (a pure leaf's deviations are 0 with a value that is not)
+        _abs_tree_words(moments, nodes, k if by_target else 1, w, sy, syy)
     else:
-        _fold_tree_moments(left, moments, leaves, nodes, k, classifier, w, sy, syy, cw)
-    if not classifier and not by_target and not _tree_constrained(left, moments, False):
-        # (audit w643a) a regression leaf whose value is not 0 has a label sum: an export that wrote no label sums
-        # (all zero) would give every node impurity 0 and prune every tree to its root, so it is refused in words
-        # (lane w707a: not asked of a constrained tree, whose label sums `_mono_finish_tree` found held: a leaf of zero
-        # targets clipped to a bound above 0 has none)
-        for i in range(nodes):  # small-loop(the tree's leaves: their label sums held; pruned fits only)
-            if Int(left[unsafe_offset=i]) == -1 and w[unsafe_offset=i] > 0.0 and sy[unsafe_offset=i] == 0.0 and syy[unsafe_offset=i] == 0.0 and leaves[unsafe_offset=i] != Float32(0.0):
-                return -2
+        if by_target:
+            _fold_target_moments(left, moments, nodes, k, w, sy, syy)
+            for i in range(nodes):  # small-loop(the tree's leaves: every target's label sum held, as below)
+                for o in range(k if Int(left[unsafe_offset=i]) == -1 and w[unsafe_offset=i] > 0.0 else 0):  # small-loop(the targets)
+                    if (sy[unsafe_offset=o * nodes + i] == 0.0 and syy[unsafe_offset=o * nodes + i] == 0.0
+                            and leaves[unsafe_offset=i * k + o] != Float32(0.0)):
+                        return -2
+        else:
+            _fold_tree_moments(left, moments, leaves, nodes, k, classifier, w, sy, syy, cw)
+        if not classifier and not by_target and not _tree_constrained(left, moments, False):
+            # (audit w643a) a regression leaf whose value is not 0 has a label sum: an export that wrote no label sums
+            # (all zero) would give every node impurity 0 and prune every tree to its root, so it is refused in words
+            # (lane w707a: not asked of a constrained tree, whose label sums `_mono_finish_tree` found held: a leaf of
+            # zero targets clipped to a bound above 0 has none)
+            for i in range(nodes):  # small-loop(the tree's leaves: their label sums held; pruned fits only)
+                if Int(left[unsafe_offset=i]) == -1 and w[unsafe_offset=i] > 0.0 and sy[unsafe_offset=i] == 0.0 and syy[unsafe_offset=i] == 0.0 and leaves[unsafe_offset=i] != Float32(0.0):
+                    return -2
     var total = w[unsafe_offset=0]
     parent[unsafe_offset=0] = -1
     for i in range(nodes):  # small-loop(the tree's nodes: parents, node costs)
@@ -2846,7 +2925,7 @@ def _ccp_prune_tree[MULTI: Bool, PATH: Bool = False](
     return ccp_collapse_links[PATH](left, parent, r_node, r_branch, n_leaves, keep, nodes, alpha, path)
 
 
-def _ccp_path[MULTI: Bool](slot: _SlotPtr, estimator: String) raises:
+def _ccp_path[MULTI: Bool, ABS: Bool = False](slot: _SlotPtr, estimator: String) raises:
     """THE PRUNING PATH of a decision tree (lane w707a): scikit-learn's `cost_complexity_pruning_path` (sklearn/tree/
     _classes.py: a clone fitted with ccp_alpha=0.0, then _tree.pyx `ccp_pruning_path`): the effective alpha of every
     pruning step and the tree's summed leaf cost after it, the grown tree first at alpha 0, into the slot's FM_BLOCK_CCP_
@@ -2869,7 +2948,8 @@ def _ccp_path[MULTI: Bool](slot: _SlotPtr, estimator: String) raises:
     var n_leaves = List[Int64](length=nodes, fill=0)
     var keep = List[Int32](length=nodes, fill=0)
     var path = List[Float64](length=2 * nodes, fill=0.0)
-    var steps = _ccp_prune_tree[MULTI, True](
+    # ABS (lane w1048, a compile-time variant): criterion='absolute_error', whose node words do not fold
+    var steps = _ccp_prune_tree[MULTI, True, ABS](
         _I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),
         _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr())),
         _F32P(unsafe_from_address=Int(slot[].leaves.unsafe_ptr())), nodes, k, classifier, _fitted_criterion(slot),
@@ -2899,7 +2979,7 @@ def _ccp_path[MULTI: Bool](slot: _SlotPtr, estimator: String) raises:
     _ = len(keep)
 
 
-def _ccp_prune[MULTI: Bool](slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool:
+def _ccp_prune[MULTI: Bool, ABS: Bool = False](slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool:
     """`ccp_alpha` > 0 (lane w643b, class A of docs/plans/refused_params_2026-12-23.tsv): every exported tree pruned by
     minimal cost-complexity pruning (`_ccp_prune_tree`, scikit-learn's _prune_tree after each tree's growth), right
     after the fit's export and before anything reads the model, so predict, predict_proba, apply, decision_path,
@@ -2963,7 +3043,7 @@ def _ccp_prune[MULTI: Bool](slot: _SlotPtr, alpha: Float64, estimator: String) r
                             imm classifier, imm crit, imm alpha, imm width, imm planes, imm stride}:
         var base = Int(off_p[unsafe_offset=t])
         var n = Int(off_p[unsafe_offset=t + 1]) - base
-        kept_p[unsafe_offset=t] = Int64(_ccp_prune_tree[MULTI](left_p.unsafe_offset(base), mom_p.unsafe_offset(base * width), leaf_p.unsafe_offset(base * k), n, k,
+        kept_p[unsafe_offset=t] = Int64(_ccp_prune_tree[MULTI, False, ABS](left_p.unsafe_offset(base), mom_p.unsafe_offset(base * width), leaf_p.unsafe_offset(base * k), n, k,
             classifier, crit, alpha, w_p.unsafe_offset(base), sy_p.unsafe_offset(base * planes), syy_p.unsafe_offset(base * planes), cw_p.unsafe_offset(base * ck),
             rn_p.unsafe_offset(base), rb_p.unsafe_offset(base), par_p.unsafe_offset(base), nl_p.unsafe_offset(base), keep_p.unsafe_offset(base), stride))
 
@@ -3035,7 +3115,11 @@ def _ccp_prune[MULTI: Bool](slot: _SlotPtr, alpha: Float64, estimator: String) r
                     leaves2[unsafe_offset=d * k + c] = leaf_p[unsafe_offset=g * k + c]
                 for m in range(words):  # small-loop(the node's moment words)
                     mom2[unsafe_offset=d * words + m] = mom_p[unsafe_offset=g * words + m]
-            elif l == -1:
+            elif l == -1 or ABS:
+                # a leaf: its own words. (lane w1048) ABS, a compile-time constant (False folds out of every other
+                # fit's test): a collapsed split of a criterion='absolute_error' tree too, whose own value (its median,
+                # in the leaves array) and own moments (its summed deviations) are held for every node and do not
+                # fold from its leaves
                 colid2[unsafe_offset=d] = colid_p[unsafe_offset=g]
                 ques2[unsafe_offset=d] = ques_p[unsafe_offset=g]
                 left2[unsafe_offset=d] = -1
@@ -3045,6 +3129,13 @@ def _ccp_prune[MULTI: Bool](slot: _SlotPtr, alpha: Float64, estimator: String) r
                     leaves2[unsafe_offset=d * k + c] = leaf_p[unsafe_offset=g * k + c]
                 for m in range(words):  # small-loop(the leaf's moment words)
                     mom2[unsafe_offset=d * words + m] = mom_p[unsafe_offset=g * words + m]
+                comptime if ABS:
+                    if l != -1:
+                        # the collapsed split is a leaf: column 0, threshold 0, gain 0, the layout's defaults
+                        StepWords[DType.int32](colid2).store(d, Int32(0))
+                        StepWords[DType.float32](ques2).store(d, Float32(0.0))
+                        if has_gains:
+                            StepWords[DType.uint64](gains2).store(d, UInt64(0))
             else:
                 # a collapsed split: a leaf (colid 0, quesval 0, left -1, gain 0: the defaults) holding its node's
                 # folded value and moments
@@ -3166,15 +3257,21 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
     var sy_p = _F64P(unsafe_from_address=Int(sy.unsafe_ptr()))
     var syy_p = _F64P(unsafe_from_address=Int(syy.unsafe_ptr()))
     var cw_p = _F64P(unsafe_from_address=Int(cw.unsafe_ptr()))
-    if by_target:
-        _fold_target_moments(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),
-            _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr())), nodes, k, w_p, sy_p, syy_p)
-    else:
-        _fold_tree_moments(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),
-            _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr())),
-            _F32P(unsafe_from_address=Int(slot[].leaves.unsafe_ptr())), nodes, k, folded, w_p, sy_p, syy_p, cw_p)
     var crit = _fitted_criterion(slot)
-    var served = crit == 2 or crit == FM_CRIT_POISSON  # the regressor criteria `_node_impurity` has (lane w707b: poisson)
+    # (lane w1048) criterion='absolute_error': every node's own weight and summed deviations (`_abs_tree_words`); a
+    # median does not fold from the leaves. One compare a tree_ build
+    var absolute = not slot[].classifier and crit == FM_CRIT_ABSOLUTE
+    var mom_p = _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr()))
+    if absolute:
+        _abs_tree_words(mom_p, nodes, k if by_target else 1, w_p, sy_p, syy_p)
+    elif by_target:
+        _fold_target_moments(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())), mom_p, nodes, k, w_p, sy_p, syy_p)
+    else:
+        _fold_tree_moments(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())), mom_p,
+            _F32P(unsafe_from_address=Int(slot[].leaves.unsafe_ptr())), nodes, k, folded, w_p, sy_p, syy_p, cw_p)
+    # the regressor criteria `_node_impurity` has (lane w707b: poisson; lane w1048: the absolute error, whose words
+    # make the squared error's body the mean absolute deviation)
+    var served = crit == 2 or crit == FM_CRIT_POISSON or absolute
     var impurity_known = slot[].classifier or (served and k == 1)
     var left = List[Int64](capacity=nodes)
     var right = List[Int64](capacity=nodes)
@@ -3219,8 +3316,8 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
                     value[i * k + o] = sy[o * nodes + i] / w[i]
             if impurity_known:
                 impurity[i] = _node_impurity_targets(i, nodes, k, crit, w_p, sy_p, syy_p, cw_p)
-    elif k <= 2 and _tree_constrained(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),
-                                      _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr())), slot[].classifier):
+    elif not absolute and k <= 2 and _tree_constrained(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),
+                                                       mom_p, slot[].classifier):
         # (lane w707a) a tree grown under monotonic_cst: every node's value clipped into its bounds, as scikit-learn
         # stores it (`_mono_finish_tree`); the impurities above are of the unclipped values, as theirs
         for i in range(nodes):  # small-loop(the tree's nodes)
@@ -3230,6 +3327,12 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
             value[i * k] = v
             if k == 2:
                 value[i * k + 1] = 1.0 - v
+    if absolute:
+        # (lane w1048) criterion='absolute_error': every node's value is its own weighted median (clipped into its
+        # bounds under monotonic_cst, as scikit-learn stores it), which the export holds a node in the leaves array;
+        # in a pass of its own, so the node loop above is every other tree's unchanged
+        for i in range(nodes * k):  # small-loop(the tree's node values)
+            value[i] = Float64(slot[].leaves[i])
     # (lane w686) THE FOUR FOLD LISTS ARE NAMED AGAIN HERE, after the last read through w_p .. cw_p (AGENTS.md part 6:
     # Mojo frees a local at its last named use). Since lane w643b moved the fold into `_fold_tree_moments`, `syy` was
     # last named where `syy_p` was taken: it was freed before the fold wrote through `syy_p`, so the root's second
