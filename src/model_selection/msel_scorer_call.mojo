@@ -248,13 +248,6 @@ def msel_scorer_notices(mut fields: List[ResultArray], words: List[Float64]) rai
 
 
 def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: Int, d: Int, y: Int, y_cols: Int,
-                         weights: Int, x_there: Bool = False) raises -> Float64:
-    """`msel_scorer_call_run` for an entry whose answer is a number alone: the metric's warnings end here."""
-    var notices = List[Float64]()
-    return msel_scorer_call_run(scorer, name, estimator, x, n, d, y, y_cols, weights, x_there, False, notices)
-
-
-def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: Int, d: Int, y: Int, y_cols: Int,
                          weights: Int, x_there: Bool, y_text: Bool, mut notices: List[Float64]) raises -> Float64:
     """`scorer(estimator, X, y, sample_weight)` (module note): the signed score. `scorer` a make_scorer handle (0: the
     scorer `name`), `estimator` a fitted estimator's handle, X `n` x `d` float32 words at `x`, y `n` x `y_cols`
@@ -309,12 +302,6 @@ def _selected(metric: String, labels: SchemaValue, probe: MselScorer, texts: Mse
         if len(columns) > 0:
             return columns^
     raise msel_scorer_unserved(metric, "labels")
-
-
-def msel_scorer_prepare(scorer: Int, name: String, estimator: Int, n: Int, y_cols: Int,
-                        weights: Int) raises -> MselScorerPrepared:
-    """`msel_scorer_prepare` for a y of numbers."""
-    return msel_scorer_prepare(scorer, name, estimator, n, y_cols, weights, MselTextLabels())
 
 
 def msel_scorer_prepare(scorer: Int, name: String, estimator: Int, n: Int, y_cols: Int, weights: Int,

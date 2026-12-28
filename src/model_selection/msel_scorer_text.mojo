@@ -122,7 +122,7 @@ def msel_text_positive(texts: MselTextLabels, probe: MselScorer, given: Bool, po
     pos_label, SCORER_POSITIVE_ABSENT for a text that is no label, _KIND for a value that is no text; the default pos_label
     1 is no text either. `label_words`: the classes' words, then those of the refusals."""
     var ap = msel_scorer_ap(probe)
-    var marks = msel_scorer_brier(probe)  # (the Brier score and both D^2 scores; without a pos_label the last class)
+    var marks = msel_scorer_brier(probe)  # (the Brier score and both D^2 scores: without a pos_label the metric refuses, but for D^2 of the log loss)
     if not given:
         return 0 if marks else (SCORER_POSITIVE_KIND if ap or msel_scorer_positive(probe) else -1)
     var code = -1
