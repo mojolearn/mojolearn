@@ -158,6 +158,7 @@ from core.member_set_run import (
     member_set_first_failure, MEMBER_SET_WORKER, MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD, MEMBER_SET_LACKING,
 )
 from xtrees.glue_calls import xt_device_folds, xt_gather_f32, xt_gather_i32
+from ensemble.gather_view import gather_view_f32
 from std.memory import unsafe_memcpy
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from model_selection.msel_split_run import MselCounterRng, msel_permute_stage, msel_split_signed32
@@ -2248,8 +2249,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         for s in range(used * sides):  # driver-loop: over the fold sides (one glue gather of X each, parallel inside)
             if alias_of[s] >= 0 or side_start[s] >= 0:
                 continue
-            _ = xt_gather_f32(plan.glue, plan.x, side_rows[s], Int(columns.unsafe_ptr()), Int(side_x[s].unsafe_ptr()),
-                              n, d, side_count[s], d)
+            gather_view_f32(plan.glue, plan.x, n, d, side_rows[s], side_count[s], Span(columns), d, side_x[s])
     # A PRECOMPUTED MATRIX (SEARCH_PAIRWISE, lane w1001): each side's rows at the columns of its fold's train rows,
     # a block of its own whatever rows another side reads. Nothing for a search of no such candidate
     var pair_x = List[List[Float32]](capacity=used * sides if any_pairwise else 0)

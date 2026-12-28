@@ -483,7 +483,8 @@ from core.member_state_entry import MEMBER_STATE_LIBRARY
 from core.column_forward import column_forward_clone, column_forward_free
 # lane w49-compile-fix: the copy a member body calls (a state that owns states through the late-bound walk entry; the
 # direct walk here put `ensemble_member_v2`'s own address inside its instantiation: core/meta_fitted_copy.mojo note)
-from core.meta_fitted_copy_late import meta_fitted_copy_late  # a leaf: the trees library compiles no model file archive
+from ensemble.gather_view import gather_view_f32  # the glue's gather over views
+from core.meta_fitted_copy_late import meta_fitted_copy_late # a leaf: the trees library compiles no model file archive
 from core.member_schema_types import SCHEMA_DTYPE_TEXT  # lane w971a: a transduction of texts
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST
 #: lane fault-arms (2026-12-09): the PREDICT query of BaggingClassifier / BaggingRegressor.set_estimators (schema
@@ -4798,10 +4799,8 @@ def _label_block(slot: _SlotPtr, u: Int, state: Int, rows: VoteRows, held: List[
                 values.append(Float32(Int(held[c])))
         var one: List[Int32] = [Int32(0)]  # (the table's one column)
         if n > 0:
-            _ = xt_gather_f32(slot[].glue, Int(values.unsafe_ptr()), Int(codes.unsafe_ptr()), Int(one.unsafe_ptr()),
-                              Int(words.unsafe_ptr()), len(values), 1, n, 1)
-        _ = len(values)  # read through their addresses by the gather
-        _ = len(one)
+            gather_view_f32(slot[].glue, Int(values.unsafe_ptr()), len(values), 1, Span(codes), n, Span(one), 1, words)
+        _ = len(values)  # read through its address by the gather
     else:
         member_convert(Int(codes.unsafe_ptr()), MEMBER_I32, 1, Int(words.unsafe_ptr()), MEMBER_F32, n, 1, False)
     _ = len(codes)
@@ -5633,7 +5632,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     var head = VoteRows(x, head_n, d)
     if index != 0:
         head_rows = List[Float32](length=max(head_n * d, 1), fill=0.0)
-        _ = xt_gather_f32(glue, x, index, Int(columns.unsafe_ptr()), Int(head_rows.unsafe_ptr()), nb, d, head_n, d)
+        gather_view_f32(glue, x, nb, d, index, head_n, Span(columns), d, head_rows)
         head = VoteRows(Int(head_rows.unsafe_ptr()), head_n, d)
     var members = _stack_members(slot, slot[].states, 0, head, every, head_keep)
     var widths = List[Int]()
@@ -5802,7 +5801,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                 if not placed:
                     got = List[Int]()
                     var xte = List[Float32](length=max(c * d, 1), fill=0.0)
-                    _ = xt_gather_f32(glue, x, te_x[f], Int(columns.unsafe_ptr()), Int(xte.unsafe_ptr()), nb, d, c, d)
+                    gather_view_f32(glue, x, nb, d, te_x[f], c, Span(columns), d, xte)
                     var rows = VoteRows(Int(xte.unsafe_ptr()), c, d)
                     var fold_keep = List[List[Float32]]()
                     var fold_members = _stack_members(slot, run.states, (f - f0) * bases, rows, fold_held, fold_keep)
@@ -5843,7 +5842,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
         var fold_x = List[Float32]()
         if index != 0:
             fold_x = List[Float32](length=max(n * d, 1), fill=0.0)
-            _ = xt_gather_f32(glue, x, index, Int(columns.unsafe_ptr()), Int(fold_x.unsafe_ptr()), nb, d, n, d)
+            gather_view_f32(glue, x, nb, d, index, n, Span(columns), d, fold_x)
             source = Int(fold_x.unsafe_ptr())
         _ = xt_scatter(glue, meta_at, source, Int(order.unsafe_ptr()), n, width, n, d, total)
         _ = len(order)
@@ -7185,9 +7184,10 @@ def _bag_oob(slot: _SlotPtr, call: _CallPtr, draw_at: List[Int], draw_n: List[In
         var block = List[Float32]()
         if m > 0:
             block = List[Float32](length=m * width, fill=0.0)
-            var cols_at = Int(every.unsafe_ptr()) if len(slot[].unit_cols[u]) == 0 else Int(
-                slot[].unit_cols[u].unsafe_ptr())
-            _ = xt_gather_f32(glue, x, Int(oob.unsafe_ptr()), cols_at, Int(block.unsafe_ptr()), n, d, m, width)
+            if len(slot[].unit_cols[u]) == 0:
+                gather_view_f32(glue, x, n, d, Span(oob), m, Span(every), width, block)
+            else:
+                gather_view_f32(glue, x, n, d, Span(oob), m, Span(slot[].unit_cols[u]), width, block)
         slot[].unit_oob.append(oob^)
         blocks.append(block^)
         ns.append(m)
@@ -7322,7 +7322,7 @@ def _bag_target_check(slot: _SlotPtr, y: Int, n: Int, whole: Bool, draw_at: List
         var rows = n
         if not whole and draw_at[u] != 0:
             rows = draw_n[u]
-            _ = xt_gather_f32(slot[].glue, y, draw_at[u], Int(one.unsafe_ptr()), Int(drawn.unsafe_ptr()), n, 1, rows, 1)
+            gather_view_f32(slot[].glue, y, n, 1, draw_at[u], rows, Span(one), 1, drawn)
             at = Int(drawn.unsafe_ptr())
         elif whole_checked:
             continue  # the whole y passed its check already: the same check, the same answer
@@ -9290,9 +9290,7 @@ def _fit_multi_ridge(slot: _SlotPtr, call: _CallPtr) raises:
         if d > 0:
             _ = xt_iota_i32(slot[].glue, Int(columns.unsafe_ptr()), d)
         gathered = List[Float32](length=max(n * d, 1), fill=0.0)
-        _ = xt_gather_f32(slot[].glue, call[].x.data, call[].row_index.data, Int(columns.unsafe_ptr()),
-                          Int(gathered.unsafe_ptr()), base_rows, d, n, d)
-        _ = len(columns)
+        gather_view_f32(slot[].glue, call[].x.data, base_rows, d, call[].row_index.data, n, Span(columns), d, gathered)
         request.x = Int(gathered.unsafe_ptr())
     var work = List[Float32]()
     if r[].intercept:
@@ -9547,9 +9545,7 @@ def _score_multi(slot: _SlotPtr, call: _CallPtr) raises:
         if index != 0 and n > 0:
             own_y = List[Float32](length=n * outputs, fill=0.0)
             var cols = _all_columns(outputs)
-            _ = xt_gather_f32(slot[].glue, y, index, Int(cols.unsafe_ptr()), Int(own_y.unsafe_ptr()), y_rows, outputs, n,
-                              outputs)
-            _ = len(cols)
+            gather_view_f32(slot[].glue, y, y_rows, outputs, index, n, Span(cols), outputs, own_y)
             y = Int(own_y.unsafe_ptr())
         call[].value = seam_score_r2_weighted(y, Int(pred.unsafe_ptr()), n, outputs, w, dtype == MEMBER_F64)
         _ = len(own_y)
@@ -10433,9 +10429,7 @@ def _rfe_block(slot: _SlotPtr, call: _CallPtr, name: String, mut slots: List[Mem
         return block^  # (lane w550-a2: a selector that kept no column transforms to n x 0)
     var order = List[Int32](length=n, fill=Int32(0))
     _ = xt_iota_i32(slot[].glue, Int(order.unsafe_ptr()), n)  # the rows of the column gather, once per call
-    _ = xt_gather_f32(slot[].glue, rows.x, Int(order.unsafe_ptr()), Int(slot[].rfe_columns.unsafe_ptr()),
-                      Int(block.unsafe_ptr()), n, d, n, k)
-    _ = len(order)  # read through the gather above
+    gather_view_f32(slot[].glue, rows.x, n, d, Span(order), n, Span(slot[].rfe_columns), k, block)
     return block^
 
 
@@ -11332,8 +11326,8 @@ def _partial_fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
         if m == 0:
             continue
         var block = List[Float32](length=max(m * d, 1), fill=0.0)
-        _ = xt_gather_f32(slot[].glue, call[].x.data, Int(rows.unsafe_ptr()) + 4 * Int(starts[p]),
-                          Int(cols.unsafe_ptr()), Int(block.unsafe_ptr()), n, d, m, d)
+        gather_view_f32(slot[].glue, call[].x.data, n, d, Span(rows)[Int(starts[p]) : Int(starts[p + 1])], m, Span(cols), d,
+                        block)
         var unit = member_call_of(slot[].plans[p], slot[].states[p])
         unit.params = 0  # (lane w695) no NEW words on a PARTIAL_FIT (`_partial_fit_units`' note)
         unit.param_count = 0
@@ -11411,14 +11405,14 @@ def _ovo_scores(slot: _SlotPtr, call: _CallPtr, decision_at: Int) raises:
             _ovo_pair_scores(slot, p, rows, decision, codes_at + 4 * p * n, Int(confs.unsafe_ptr()) + 4 * p * n)
             continue
         # lane w983: scikit-learn's X[:, idx], the columns of the pair's training rows
-        var own = _ovo_pair_view(slot, p)
-        var part = List[Float32](length=max(n * own.cols, 1), fill=0.0)
-        _ = xt_gather_f32(slot[].glue, rows.x, Int(every.unsafe_ptr()), own.data, Int(part.unsafe_ptr()), n, rows.d, n,
-                          own.cols)
-        _ovo_pair_scores(slot, p, VoteRows(Int(part.unsafe_ptr()), n, own.cols), decision, codes_at + 4 * p * n,
+        var width = _ovo_pair_view(slot, p).cols
+        var start = Int(slot[].more_words[p])
+        var part = List[Float32](length=max(n * width, 1), fill=0.0)
+        gather_view_f32(slot[].glue, rows.x, n, rows.d, Span(every), n, Span(slot[].more_codes)[start : start + width], width,
+                        part)
+        _ovo_pair_scores(slot, p, VoteRows(Int(part.unsafe_ptr()), n, width), decision, codes_at + 4 * p * n,
                          Int(confs.unsafe_ptr()) + 4 * p * n)
         _ = len(part)  # read through its address by the pair's two answers
-    _ = len(every)  # read through its address by the gathers
     if len(slot[].fitted_labels) > 0:
         # lane w971: scikit-learn counts a vote where a pair's estimator predicts the label 0 or 1 (`_ovr_decision_function`):
         # a frozen classifier's other labels vote for neither class, and its confidences alone decide
@@ -12026,8 +12020,7 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
         for f in range(len(te_at)):  # driver-loop: over the cv folds (each fold's test rows answered)
             var m = te_n[f]
             var block = List[Float32](length=max(m * dj, 1), fill=0.0)
-            _ = xt_gather_f32(slot[].glue, xa_at, te_at[f], Int(cols.unsafe_ptr()), Int(block.unsafe_ptr()), n, width,
-                              m, dj)
+            gather_view_f32(slot[].glue, xa_at, n, width, te_at[f], m, Span(cols), dj, block)
             var answer = List[Float64]()
             var acols = _unit_answer(run.plans[f], run.states[f], operation, Int(block.unsafe_ptr()), m, dj, answer)
             var held = List[Int]()
@@ -12259,8 +12252,7 @@ def _fit_self[placed: Bool](slot: _SlotPtr, call: _CallPtr) raises:
         var taken = 0
         try:
             var block = List[Float32](length=max(left * d, 1), fill=0.0)
-            _ = xt_gather_f32(slot[].glue, call[].x.data, Int(rows_u.unsafe_ptr()), Int(cols.unsafe_ptr()),
-                              Int(block.unsafe_ptr()), n, d, left, d)
+            gather_view_f32(slot[].glue, call[].x.data, n, d, Span(rows_u), left, Span(cols), d, block)
             var proba = List[Float64]()
             var pcols = _unit_answer(slot[].plans[0], state, MEMBER_OP_PREDICT_PROBA, Int(block.unsafe_ptr()), left, d,
                                      proba)
@@ -12404,8 +12396,7 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
         for f in range(len(te_at)):  # driver-loop: over the cv folds (each fold's curve)
             var m = te_n[f]
             var block = List[Float32](length=max(m * d, 1), fill=0.0)
-            _ = xt_gather_f32(slot[].glue, call[].x.data, te_at[f], Int(cols.unsafe_ptr()), Int(block.unsafe_ptr()),
-                              n, d, m, d)
+            gather_view_f32(slot[].glue, call[].x.data, n, d, te_at[f], m, Span(cols), d, block)
             var answer = List[Float64]()
             # (prefit: the one side is every row, answered by estimator_ itself, as scikit-learn's curve scorer)
             var acols = 0
@@ -14665,8 +14656,7 @@ def _predict_bag_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots:
             subsets[u] = member_x_word(part)
         elif c > 0 and not _all_columns(slot[].unit_cols[u], d):
             block = List[Float32](length=n * c, fill=0.0)
-            _ = xt_gather_f32(glue, rows.x, Int(order.unsafe_ptr()), Int(slot[].unit_cols[u].unsafe_ptr()),
-                              Int(block.unsafe_ptr()), n, d, n, c)
+            gather_view_f32(glue, rows.x, n, d, Span(order), n, Span(slot[].unit_cols[u]), c, block)
         blocks.append(block^)
         var m = _member_of(slot, u, slot[].states[u], unit_op, 1.0)
         if decision:
