@@ -305,6 +305,89 @@ def meta_told_places(held: List[Int]) raises -> List[List[Int32]]:
 comptime META_VALUES_MARK: Float64 = -9.8e300
 
 
+# THE ROW WEIGHTS OF A PIPELINE'S STEPS (lane w1001): scikit-learn's `step__sample_weight` fit keyword, which a
+# cross-validation tool hands every fold's fit (its `params`) and a search hands on to its candidates. A fit has one weight
+# column of its own (`MemberCall.weights`), a Pipeline's fit takes none, and each of its steps may have one: whoever fits
+# it says them in a fourth group of words of the same form, [META_STEPS_MARK, how many follow, the keywords, the rows of the
+# fit, then per keyword how long its path is, the path (a step's place in its Pipeline, then the place in the Pipeline that
+# step is, ..; a search on the way takes no place) and one weight a row]. The weights are the words themselves: no address.
+comptime META_STEPS_MARK: Float64 = -9.7e300
+
+
+struct MetaStepWeights(Copyable, Movable, Defaultable):
+    """Row weights for steps of a Pipeline: `paths[j]` where keyword j's step stands, `columns[j]` its float32 weight a
+    row."""
+    var paths: List[List[Int]]
+    var columns: List[List[Float32]]
+
+    def __init__(out self):
+        self.paths = List[List[Int]]()
+        self.columns = List[List[Float32]]()
+
+    def count(self) -> Int:
+        return len(self.paths)
+
+    def below(self, place: Int) -> Self:
+        """The keywords that go below the step at `place`, which is a Pipeline or a search of one, as that one reads
+        them."""
+        var rest = Self()
+        for j in range(len(self.paths)):  # small-loop(the keywords)
+            if len(self.paths[j]) > 1 and self.paths[j][0] == place:
+                var path = List[Int]()
+                for i in range(1, len(self.paths[j])):  # small-loop(one path)
+                    path.append(self.paths[j][i])
+                rest.paths.append(path^)
+                rest.columns.append(self.columns[j].copy())
+        return rest^
+
+    def of_step(self, place: Int) -> Int:
+        """The keyword of the step at `place` itself, -1 none."""
+        for j in range(len(self.paths)):  # small-loop(the keywords)
+            if len(self.paths[j]) == 1 and self.paths[j][0] == place:
+                return j
+        return -1
+
+
+def meta_steps_tell(mut plan: MemberPlan, given: MetaStepWeights, rows: List[Int32]):
+    """`plan`, the copy one fit is made with, told the weights `given` for its steps at `rows` of them (empty: every row),
+    before any seeds it was given. Once per such fit: one copy of the rows' weights."""
+    _told_drop(plan, False, False, stepped=True)
+    var n = len(rows)
+    if n == 0 and given.count() > 0:
+        n = len(given.columns[0])
+    var words: List[Float64] = [META_STEPS_MARK, Float64(0.0), Float64(given.count()), Float64(n)]
+    for j in range(given.count()):  # small-loop(the keywords)
+        words.append(Float64(len(given.paths[j])))
+        for i in range(len(given.paths[j])):  # small-loop(one path)
+            words.append(Float64(given.paths[j][i]))
+        for i in range(n):  # driver-loop: over one fit's rows (their weights; only for a fit given step weights)
+            words.append(Float64(given.columns[j][Int(rows[i]) if len(rows) > 0 else i]))
+    words[1] = Float64(len(words) - 2)
+    for i in range(len(plan.fit_options)):  # small-loop(the plan's other option words)
+        words.append(plan.fit_options[i])
+    plan.fit_options = words^
+
+
+@always_inline
+def _told_mark(word: Float64) -> Bool:
+    """Whether a word opens a group that a fit is told."""
+    return word == META_KEPT_MARK or word == META_HELD_MARK or word == META_VALUES_MARK or word == META_STEPS_MARK
+
+
+def meta_pipe_keyword_words(name: String) -> String:
+    """scikit-learn's refusal of a fit keyword that names no step of a Pipeline."""
+    return ("ValueError: Pipeline.fit does not accept the " + name + " parameter. You can pass parameters to specific "
+            + "steps of your pipeline using the stepname__parameter format, e.g. "
+            + "`Pipeline.fit(X, y, logisticregression__sample_weight=sample_weight)`.")
+
+
+def meta_searches(plan: MemberPlan) -> Bool:
+    """Whether `plan` is a search, whose fit hands the row weights it is given to its candidates' fits and to its scorers.
+    Two compares for a leaf."""
+    return plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) == META_PARAM_COUNT and (
+        Int(plan.params[0]) == META_SEARCH_CLASSIFIER or Int(plan.params[0]) == META_SEARCH_REGRESSOR)
+
+
 def meta_values_asked(plan: MemberPlan) -> Bool:
     """Whether the fits of the nested `plan` ask `meta_values_tell` themselves: a classifier Pipeline with a step that reads
     y as numbers (one that ends in a frozen classifier too, on that one's classes: ensemble/ensemble_member.mojo
@@ -330,7 +413,7 @@ def meta_values_narrow(mut plan: MemberPlan, held: List[Int32]):
     var at = 0
     while at + 1 < len(plan.fit_options):  # small-loop(the groups)
         var mark = plan.fit_options[at]
-        if mark != META_KEPT_MARK and mark != META_HELD_MARK and mark != META_VALUES_MARK:
+        if not _told_mark(mark):
             return
         if mark == META_VALUES_MARK:
             break
@@ -350,19 +433,19 @@ def meta_values_narrow(mut plan: MemberPlan, held: List[Int32]):
     plan.fit_options = words^
 
 
-def _told_drop(mut plan: MemberPlan, kept: Bool, held: Bool, valued: Bool = False):
-    """`plan`'s fit option words without the group of `meta_kept_tell` (`kept`), that of `meta_held_tell` (`held`) and that
-    of `meta_values_tell` (`valued`)."""
+def _told_drop(mut plan: MemberPlan, kept: Bool, held: Bool, valued: Bool = False, stepped: Bool = False):
+    """`plan`'s fit option words without the group of `meta_kept_tell` (`kept`), that of `meta_held_tell` (`held`), that of
+    `meta_values_tell` (`valued`) and that of `meta_steps_tell` (`stepped`)."""
     var rest = List[Float64]()
     var dropped = False
     var at = 0
-    while at + 1 < len(plan.fit_options):  # small-loop(the two groups)
+    while at + 1 < len(plan.fit_options):  # small-loop(the groups)
         var mark = plan.fit_options[at]
-        if mark != META_KEPT_MARK and mark != META_HELD_MARK and mark != META_VALUES_MARK:
+        if not _told_mark(mark):
             break
         var end = at + 2 + Int(plan.fit_options[at + 1])
         if ((kept and mark == META_KEPT_MARK) or (held and mark == META_HELD_MARK)
-                or (valued and mark == META_VALUES_MARK)):
+                or (valued and mark == META_VALUES_MARK) or (stepped and mark == META_STEPS_MARK)):
             dropped = True
         else:
             for i in range(at, end):  # small-loop(the other group's words)
@@ -411,20 +494,34 @@ def meta_kept_tell(mut plan: MemberPlan, kepts: List[List[Int]]):
 
 
 def meta_told_given(params: Int, count: Int, mut kepts: List[List[Int]], mut held: List[Int],
-                    mut values: List[Float32], mut valued: Bool) -> Int:
+                    mut values: List[Float32], mut valued: Bool, mut steps: MetaStepWeights) -> Int:
     """What `meta_kept_tell` (`kepts`), `meta_held_tell` (`held`: the admission's class count, the place of -1, then the
-    places) and `meta_values_tell` (`values`; `valued`: said, with none where the codes are the numbers) put before a fit's
-    option words (`params` their address, `count` their number), each left as it is when not said; answers how many words
-    they are. Four compares for every other fit with option words."""
+    places), `meta_values_tell` (`values`; `valued`: said, with none where the codes are the numbers) and
+    `meta_steps_tell` (`steps`) put before a fit's option words (`params` their address, `count` their number), each left
+    as it is when not said; answers how many words they are. Five compares for every other fit with option words."""
     if params == 0 or count < 2:
         return 0
     var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=params)
     var at = 0
-    while at + 1 < count and (words[unsafe_offset=at] == META_KEPT_MARK or words[unsafe_offset=at] == META_HELD_MARK
-                              or words[unsafe_offset=at] == META_VALUES_MARK):  # small-loop(the three groups)
+    while at + 1 < count and _told_mark(words[unsafe_offset=at]):  # small-loop(the four groups)
         var end = at + 2 + Int(words[unsafe_offset=at + 1])
         var i = at + 2
-        if words[unsafe_offset=at] == META_VALUES_MARK:
+        if words[unsafe_offset=at] == META_STEPS_MARK:
+            steps = MetaStepWeights()
+            var n = Int(words[unsafe_offset=i + 1])
+            i += 2
+            while i < end:  # small-loop(the keywords)
+                var path = List[Int]()
+                for w in range(Int(words[unsafe_offset=i])):  # small-loop(one path)
+                    path.append(Int(words[unsafe_offset=i + 1 + w]))
+                i += 1 + len(path)
+                var column = List[Float32](capacity=n)
+                for r in range(n):  # driver-loop: over the fit's rows (their weights, once for a fit given some)
+                    column.append(Float32(words[unsafe_offset=i + r]))
+                i += n
+                steps.paths.append(path^)
+                steps.columns.append(column^)
+        elif words[unsafe_offset=at] == META_VALUES_MARK:
             valued = True
             values = List[Float32]()
             while i < end:  # small-loop(the classes)

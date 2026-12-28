@@ -471,6 +471,7 @@ from core.meta_words import (  # lane w973: the label -1 as "no label" (`_chain_
     meta_kept_tell, meta_kept_untell, meta_told_given, meta_kept_narrow,  # lane w974: where -1 stands in one fit
     meta_told_places,  # lane w983: the same, for several outputs of y
     meta_values_asked, meta_values_tell, meta_values_narrow,  # lane w983: the numbers the classes stand for
+    MetaStepWeights, meta_steps_tell, meta_searches,  # lane w1001: the row weights of a Pipeline's steps
     meta_held_tell, meta_kept_place,  # audit w974a: the classes of one fit among its admission's
 )
 from model_selection.msel_search_run import msel_keeps_classes, msel_fold_classes  # `_unit_keeps_classes`, `_cal_tells`
@@ -2110,9 +2111,15 @@ def _kept_take(slot: _SlotPtr, call: _CallPtr) raises:
     var held = List[Int]()
     var values = List[Float32]()
     var valued = False
-    var words = meta_told_given(call[].params, call[].param_count, given, held, values, valued)
+    var steps = MetaStepWeights()
+    var words = meta_told_given(call[].params, call[].param_count, given, held, values, valued, steps)
     if words == 0:
         return
+    if steps.count() > 0:
+        # lane w1001: the weights of this fit's rows for steps of the Pipeline it is of, or of the ones a search fits
+        if slot[].kind != META_PIPE_CLASSIFIER and slot[].kind != META_PIPE_REGRESSOR and not _search_kind(slot[].kind):
+            raise Error("member ABI: the row weights of a Pipeline's steps were handed to a fit of another kind")
+        slot[].step_weights = steps^
     if valued:
         # lane w983: the numbers its codes stand for, for a step below that reads y so (`meta_values_tell`)
         for c in range(call[].classes if len(values) == 0 and slot[].kind == META_PIPE_CLASSIFIER else 0):  # small-loop(the fit's classes: their codes)
@@ -3452,6 +3459,11 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # y: y's own codes and their class count, which those steps are fitted on (0: the fit's; `_pipe_step_codes`)
     var pipe_own_codes: List[Int32]
     var pipe_own_classes: Int
+    # Lane w1001: what THIS fit alone was given beside X and y (empty after it): a weight a row for steps of a Pipeline, or of
+    # the Pipelines a search fits (core/meta_words.mojo `meta_steps_tell`), and whether a search's own row weights stay out
+    # of its scores (a cross-validation tool's carrier: `meta_state_search_params`)
+    var step_weights: MetaStepWeights
+    var unscored: Bool
     # Lane w887, THE PIPELINE KIND: its steps as resolved nodes (ensemble/meta_pipeline_run.mojo `pipe_nodes`), made by
     # NEW from the step words, the plans' routes and the masks, which no fit, import or set_params of the state changes
     var pipe_nodes: PipeNodes
@@ -3635,6 +3647,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.pipe_label_values = List[Float32]()
         self.pipe_own_codes = List[Int32]()
         self.pipe_own_classes = 0
+        self.step_weights = MetaStepWeights()
+        self.unscored = False
         self.pipe_nodes = PipeNodes()
         self.more_words = List[Float64]()
         self.more_codes = List[Int32]()
@@ -3678,7 +3692,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV35", 35, "meta", _CHUNK, _INDEX_SPAN]  # V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV35", 35, "meta", _CHUNK, _INDEX_SPAN]  # V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -8279,6 +8293,8 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     plan.y_dtype = MEMBER_I32 if classifier else MEMBER_F32
     plan.y_cols = outputs
     plan.weights = call[].weights.data if call[].weights.given() else 0
+    plan.weighs = plan.weights != 0 and not slot[].unscored
+    plan.step_weights = slot[].step_weights.copy()  # (none, two empty lists, for a fit given none)
     # THE SEQUENCES (lane w3f5-c): X's steps go on to every candidate's
     # views; the kind has MEMBER_CAN_STEPS only when every candidate does
     # (`_kind_mask`), so a caller hands steps > 1 to such a search only.
@@ -10727,6 +10743,27 @@ def _pipe_frozen_codes(slot: _SlotPtr, call: _CallPtr, classes: Int, last: Int, 
             slot[].plans[u].classes = made.step_classes
 
 
+def _pipe_step_weights(slot: _SlotPtr, rows: Int, mut made: PipeFit) raises:
+    """`step__sample_weight` (scikit-learn's Pipeline.fit): the weight column of each step given one, by its place in the
+    chain, for its fit (ensemble/meta_pipeline_run.mojo `_fit_step`). A search takes them too: it hands them to its
+    candidates and scorers. A keyword of a step deeper down goes with that step's plan (`_fit_pipe`). Once per fit given
+    such weights."""
+    var steps = len(slot[].pipe_nodes.chain.steps)
+    made.step_weights = List[List[Float32]](length=steps, fill=List[Float32]())
+    for j in range(slot[].step_weights.count()):  # small-loop(the keywords)
+        if len(slot[].step_weights.columns[j]) != rows:
+            raise Error("ValueError: sample_weight.shape == (" + String(len(slot[].step_weights.columns[j]))
+                        + ",), expected (" + String(rows) + ",)!")
+    for i in range(steps):  # small-loop(the steps)
+        var j = slot[].step_weights.of_step(slot[].pipe_nodes.chain.steps[i].step)
+        if j < 0:
+            continue
+        var u = slot[].pipe_nodes.chain.steps[i].plan
+        if (slot[].masks[u] & MEMBER_CAN_SAMPLE_WEIGHT) == 0 and not meta_searches(slot[].plans[u]):
+            raise Error("TypeError: fit() got an unexpected keyword argument 'sample_weight'")
+        made.step_weights[i] = slot[].step_weights.columns[j].copy()
+
+
 def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
     """Pipeline.fit (ensemble/meta_pipeline_run.mojo `pipe_fit`, its module note): each classifier step's plan takes
     the fit's class count (its later calls read it from the plan, `member_call_of`), then the steps are fitted in
@@ -10757,7 +10794,10 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
     for u in range(len(slot[].plans) if classifier and len(slot[].pipe_label_values) > 0 else 0):  # small-loop(the steps)
         if values_form(slot[].plans[u]):
             valued.append(u)
-    if len(slot[].seed_specs) > 0 or tells or among or len(valued) > 0:
+    var stepped = slot[].step_weights.count() > 0  # (lane w1001: `step__sample_weight`)
+    if stepped:
+        _pipe_step_weights(slot, call[].x.rows, made)
+    if len(slot[].seed_specs) > 0 or tells or among or len(valued) > 0 or stepped:
         # THE SEED OF EVERY NESTED FIT: each step is fitted once; its copy takes its seed in step order, before the
         # first step runs (one length test for a pipeline given no stream)
         var seeded = _seeded_plans(slot)
@@ -10774,11 +10814,20 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
                 places.append(Int32(slot[].held_told[c]))
             meta_held_tell(seeded[slot[].pipe_nodes.chain.steps[slot[].pipe_nodes.chain.last()].plan],
                            slot[].held_told[0], slot[].held_told[1], places)
+        for i in range(len(slot[].pipe_nodes.chain.steps) if stepped else 0):  # small-loop(the steps of such a fit)
+            var below = slot[].step_weights.below(slot[].pipe_nodes.chain.steps[i].step)
+            if below.count() > 0:
+                meta_steps_tell(seeded[slot[].pipe_nodes.chain.steps[i].plan], below, List[Int32]())
         pipe_fit(slot[].pipe_nodes, seeded, call[], classifier, made)
         _ = len(seeded)  # read by the steps' fits by address (their option words)
     else:
         pipe_fit(slot[].pipe_nodes, slot[].plans, call[], classifier, made)
     swap(slot[].states, made.states)
+    for i in range(len(made.step_weights)):  # small-loop(the steps of a fit given weights: kept as its other blocks are)
+        var column = List[Float32]()
+        swap(column, made.step_weights[i])
+        if len(column) > 0:
+            made.blocks.append(column^)
     swap(slot[].pipe_blocks, made.blocks)
     for i in range(len(made.owner)):  # small-loop(the steps' fit notices, in fit order)
         slot[].notice_owner.append(made.owner[i])
@@ -13526,8 +13575,12 @@ def _fit_begun[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
             _fit_routes[adopted](slot, call)
     except error:
         slot[].seed_source = SeedSource()  # (this fit's source only: the next fit is told its own)
+        slot[].step_weights = MetaStepWeights()  # (and its row weights)
+        slot[].unscored = False
         raise error^
     slot[].seed_source = SeedSource()
+    slot[].step_weights = MetaStepWeights()
+    slot[].unscored = False
 
 
 def _hands_labels(kind: Int) -> Bool:
@@ -13812,7 +13865,7 @@ def _fit_check[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("TypeError: a " + name + " member reads the sample weights as one dense host float32 column")
     if _classifier_kind(slot[].kind) and call[].classes < 1 and call[].class_counts == 0:
         raise Error("member ABI: a " + name + " member needs its class count at fit")
-    # (a search is given some by a cross-validation tool alone, `MselSearchPlan.weights`: lane w1001)
+    # (a search hands its own to its candidates' fits and to its scorers, `MselSearchPlan.weights`: lane w1001)
     if call[].weights.given() and (slot[].kind == META_OVR or slot[].kind == META_CALIBRATED):
         raise Error("TypeError: a " + name + " member's fit takes no sample weights")
     if _rfe_kind(slot[].kind):
@@ -16232,6 +16285,16 @@ def meta_state_search_tool(state: Int, tool: List[Float64]) raises:
     var slot = _SlotPtr(unsafe_from_address=_held(state))
     for i in range(len(tool)):  # small-loop(the seven tail words)
         slot[].words.append(tool[i])
+
+
+def meta_state_search_params(state: Int, given: MetaStepWeights) raises:
+    """What a cross-validation tool's `params` give the one fit of its carrier, the search state `state`, beside X and y
+    (lane w1001): the row weights of a Pipeline's steps, and that the carrier's own row weights are for its fits alone, as
+    scikit-learn's tools hand `params` to no scorer. Between the fit-time admission and the member fit, as
+    `meta_state_search_tool`. Once per call that gives `params`."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    slot[].step_weights = given.copy()
+    slot[].unscored = True
 
 
 def meta_state_search_seeds(state: Int) raises -> List[SeedFitWords]:

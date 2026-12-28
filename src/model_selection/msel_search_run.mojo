@@ -125,6 +125,7 @@ from core.msel_scorer_words import (
     msel_scorer_float_labels, msel_scorer_float_proba,
     msel_scorer_positive, msel_scorer_ap, msel_scorer_cluster, msel_scorer_cluster_entry,
     msel_scorer_labels_from_truth, msel_scorer_log_loss, msel_scorer_brier,
+    msel_scorer_code, msel_scorer_weighted, SCORER_WEIGHTS_OK,  # lane w1001: the scores of a weighted search
     SCORER_MEMBER, SCORER_ACCURACY, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND, SCORER_POSITIVE_MIXED,
     SCORER_MIXED_WORDS, SCORER_NUMBER_WORDS,
 )
@@ -136,7 +137,7 @@ from core.member_abi import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_SCORE, MEMBER_OP_PREDICT, member_output_dtype,
     MEMBER_CAN_TEST_ROWS, MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_CAN_ROW_INDEX,
     MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, member_pin_settle, member_y_pin_settle, MEMBER_OP_DECISION, MEMBER_READS_Y_GIVEN, MEMBER_OP_TRANSFORM,
-    MEMBER_OP_PREDICT_PROBA, member_outputs, MEMBER_CAN_PREDICT, MEMBER_CAN_SAMPLE_WEIGHT,
+    MEMBER_OP_PREDICT_PROBA, member_outputs, MEMBER_CAN_PREDICT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_WEIGHTED_SCORE,
 )
 from core.member_class_weight import member_cw_subset
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
@@ -145,7 +146,10 @@ from core.meta_words import (  # lane w941 (`msel_keeps_classes`)
     META_PARAM_RENEW_FROZEN_Y, META_SEARCH_CLASSIFIER, META_MULTI_CLASSIFIER, meta_kept_tell, meta_kept_narrow,
     META_CALIBRATED, META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, meta_held_tell,
     meta_output_places, meta_values_tell, meta_values_narrow, META_RFE_CLASSIFIER,
+    META_PIPE_REGRESSOR, META_RFE_REGRESSOR,
+    MetaStepWeights, meta_steps_tell, meta_searches, meta_pipe_keyword_words,  # lane w1001: the row weights of a fit
 )
+from core.member_notice_code_score_unweighted import MEMBER_NOTICE_SCORE_UNWEIGHTED
 from core.member_label_one import member_plan_label_one_narrow
 from core.member_notices import (
     member_notices_take, member_notice_add, MEMBER_NOTICE_FOLD_LACKING, MEMBER_LACKING_STRATIFY,
@@ -308,9 +312,13 @@ struct MselSearchPlan(Movable):
     var valued: Bool
     var values: List[Float32]
     var scored_below: Bool
-    # Lane w1001: a float32 weight a row of X, handed to every unit's fit and to the refit and to no score (scikit-learn's
-    # `params={'sample_weight': w}` of the cross-validation tools); 0: none.
+    # Lane w1001: a float32 weight a row of X, handed to every unit's fit and to the refit (0: none) and, `weighs`, each
+    # side's to its scores (scikit-learn's `search.fit(X, y, sample_weight=w)`; the cross-validation tools' `params` weigh
+    # fits alone); `step_weights`: the same for steps of the candidates that are Pipelines, or searches of one, which
+    # weigh no score there (`step__sample_weight`)
     var weights: Int
+    var weighs: Bool
+    var step_weights: MetaStepWeights
     var n_splits: Int
     var scoring: Int
     var metric: MetricRoute
@@ -444,6 +452,8 @@ struct MselSearchPlan(Movable):
         self.values = List[Float32]()
         self.scored_below = False
         self.weights = 0
+        self.weighs = False
+        self.step_weights = MetaStepWeights()
         self.n_splits = n_splits
         self.scoring = SEARCH_SCORE_MEMBER
         self.metric = metric
@@ -772,16 +782,19 @@ def _offered(member: MemberRef, op: Int, mut call: MemberCall, side: _Side) rais
 
 
 def _member_score(run_at: Int, v: Int, side: _Side, cols: Int, y_dtype: Int, y_cols: Int,
-                  classes: Int = 0) raises -> Float64:
+                  classes: Int = 0, weights: Int = 0) raises -> Float64:
     """Unit `v` of the wave on one side (`_Side`): the member's own score
     (scoring None). `classes`: how many y is among when they are more than
-    its fit's (`MselSearchPlan.scored_below`; else 0)."""
+    its fit's (`MselSearchPlan.scored_below`; else 0). `weights`: the side's
+    row weights (`MselSearchPlan.weighs`; 0 none), one a gathered row."""
     var run = _RunPtr(unsafe_from_address=run_at)
     var call = member_call_staged(run[].plans[v], run[].states[v])  # its call-stage option words (lane nested-meta)
     _side_set(call, side, cols, y_dtype, y_cols, True)
     call.x.steps = run[].steps  # whole-width rows on every side (lane w3f5-c)
     if classes > 0:
         call.classes = classes
+    if weights != 0:
+        call.weights = MemberMatrix(weights, side.count, 1, MEMBER_F32)
     _offered(run[].plans[v].member, MEMBER_OP_SCORE, call, side)
     return call.value
 
@@ -1168,8 +1181,8 @@ def msel_search_rows(plan: MselSearchPlan) -> List[Int]:
     (`MEMBER_CAN_SCOPE`): only they are offered X's pin."""
     var m = len(plan.plans)
     var out = List[Int](length=max(m, 1), fill=SEARCH_ROWS_GATHERED)
-    if plan.scope == MEMBER_SCOPE_NONE or plan.pin == 0 or len(plan.masks) != m:
-        return out^
+    if plan.scope == MEMBER_SCOPE_NONE or plan.pin == 0 or len(plan.masks) != m or plan.weighs:
+        return out^  # (lane w1001: a weighted score reads its side's rows and weights as one block each)
     var first = -1
     for c in range(m):  # driver-loop: over the candidates (one route word each, once per fit)
         if (plan.masks[c] & SEARCH_PAIRWISE) != 0:
@@ -1651,6 +1664,61 @@ def _plan_scorer(plan: MselSearchPlan, codes: List[Int], j: Int) raises -> MselS
     return row
 
 
+#: How a search given row weights scores scoring=None (`_weighed_form`): the candidates' own SCORE with the side's weights;
+#: the accuracy or the R^2 of their predictions, weighted, as their class's `score` computes it; or unweighted.
+comptime _WEIGHED_OWN = 0
+comptime _WEIGHED_ACCURACY = 1
+comptime _WEIGHED_R2 = 2
+comptime _WEIGHED_NONE = 3
+
+
+def _weighed_form(plan: MselSearchPlan, multi_cls: Bool) raises -> Int:
+    """scikit-learn hands a search's `sample_weight` to the estimator's own `score` where that method takes it
+    (metrics/_scorer.py `_PassthroughScorer._accept_sample_weight`): every classifier's and regressor's does; a search's,
+    a feature elimination's, a MultiOutputClassifier's, a transformer's and a density's do not. Every candidate is of the
+    first one's class. One question of a member, once per such search."""
+    ref first = plan.plans[0]
+    var mask = plan.masks[0]
+    if first.family == MEMBER_FAMILY_ENSEMBLE:
+        var kind = Int(first.params[0])
+        if (meta_searches(first) or kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR
+                or kind == META_MULTI_CLASSIFIER):
+            return _WEIGHED_NONE
+        return _WEIGHED_OWN  # (a meta-estimator's SCORE reads its call's weights)
+    if (mask & MEMBER_CAN_WEIGHTED_SCORE) != 0:
+        return _WEIGHED_OWN
+    if multi_cls:
+        raise Error("NotImplementedError: mojolearn: a search with sample_weight over a classifier of several outputs is "
+                    + "scored by a named scorer: pass scoring='accuracy'")
+    if plan.classes > 0:
+        return _WEIGHED_ACCURACY
+    if plan.y != 0 and (mask & MEMBER_CAN_PREDICT) != 0:
+        var dtype = member_output_dtype(plan.plans[0], MEMBER_OP_PREDICT, plan.cols, max(plan.y_cols, 1), MEMBER_F32)
+        if dtype == MEMBER_F32 or dtype == MEMBER_F64:
+            return _WEIGHED_R2  # (a member that predicts real numbers is a regressor; ids are a clusterer's or a mixture's)
+    return _WEIGHED_NONE
+
+
+def _params_check(plan: MselSearchPlan) raises:
+    """The row weights a search was given against its candidates, in scikit-learn's words, before any fit: `sample_weight`
+    goes to a fit that takes it, to a search (which hands it on) and to no Pipeline; `step__sample_weight` to a Pipeline or a
+    search. Two compares for a search given none."""
+    if plan.weights == 0 and plan.step_weights.count() == 0:
+        return
+    for c in range(len(plan.plans)):  # small-loop(the candidates of a search given weights)
+        if _refused_word(plan.masks[c]) >= 0:
+            continue
+        ref one = plan.plans[c]
+        var pipe = one.family == MEMBER_FAMILY_ENSEMBLE and (Int(one.params[0]) == META_PIPE_CLASSIFIER
+                                                             or Int(one.params[0]) == META_PIPE_REGRESSOR)
+        if plan.weights != 0 and pipe:
+            raise Error(meta_pipe_keyword_words(String("sample_weight")))
+        if plan.weights != 0 and (plan.masks[c] & MEMBER_CAN_SAMPLE_WEIGHT) == 0 and not meta_searches(one):
+            raise Error("TypeError: fit() got an unexpected keyword argument 'sample_weight'")
+        if plan.step_weights.count() > 0 and not pipe and not meta_searches(one):
+            raise Error("TypeError: fit() got an unexpected keyword argument of a Pipeline's step")
+
+
 def _multi_output_scorers(codes: List[Int], plan: MselSearchPlan, multi_cls: Bool) raises -> Bool:
     """Lane mf-rows8b: the member's own score alone, or every scorer one
     that reads the member's predict (a regression, label or clustering row:
@@ -2082,6 +2150,33 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         logs.append(False)
         op_of.append(0)
         nops = len(ops)
+    # THE ROW WEIGHTS IN THE SCORES (`MselSearchPlan.weighs`, lane w1001): a member that scores its own SCORE with weights
+    # is handed its side's; one whose SCORE reads none is scored by its class's own accuracy or R^2 over its predictions
+    var own_score = plan.other.own_score
+    var weighed = False
+    if plan.weighs and member_score:
+        var form = _weighed_form(plan, multi_cls)
+        weighed = form == _WEIGHED_OWN
+        if form == _WEIGHED_ACCURACY or form == _WEIGHED_R2:
+            member_score = False
+            codes[0] = SCORER_ACCURACY if form == _WEIGHED_ACCURACY else msel_scorer_code(String("r2"), False)
+            var own_row = msel_scorer_row(codes[0])
+            own_row.own = True
+            own_score = True
+            rows_of.append(own_row)
+            ops.append(own_row.op)
+            logs.append(False)
+            op_of.append(0)
+            nops = len(ops)
+        elif form == _WEIGHED_NONE:
+            var unweighted = List[Float64]()
+            member_notice_add(unweighted, MEMBER_NOTICE_SCORE_UNWEIGHTED)
+            res.notices.append(unweighted^)
+    for j in range(len(rows_of) if plan.weighs else 0):  # small-loop(the scorers of a weighted search)
+        if not msel_scorer_weighted(rows_of[j]):
+            var unweighted = List[Float64]()
+            member_notice_add(unweighted, MEMBER_NOTICE_SCORE_UNWEIGHTED)
+            res.notices.append(unweighted^)
     var held_addr = List[Int](length=max(used, 1), fill=0)
     var held_count = List[Int](length=max(used, 1), fill=0)
     # (cross_val_predict places a frozen classifier's own answer: its classes are the ones the caller reads it by)
@@ -2108,10 +2203,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     if any_pairwise and d != n:
         # `_safe_split`'s refusal of an X that is no matrix of the samples against themselves
         raise Error("ValueError: X should be a square kernel matrix")
-    if plan.weights != 0:
-        for c in range(m):  # small-loop(the candidates, a weighted RUN only)
-            if (plan.masks[c] & MEMBER_CAN_SAMPLE_WEIGHT) == 0 and _refused_word(plan.masks[c]) < 0:
-                raise Error("TypeError: fit() got an unexpected keyword argument 'sample_weight'")
+    _params_check(plan)
     var rows_route_at = Int(rows_route.unsafe_ptr())
     # Each candidate's response element types, asked once.
     var out_dtypes = List[Int](length=max(m * nops, 1), fill=MEMBER_I32)
@@ -2258,6 +2350,18 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         pair_x.append(List[Float32](length=max(side_count[s] * tr_n[f], 1), fill=0.0))
         if side_count[s] > 0 and tr_n[f] > 0:
             gather_view_f32(plan.glue, plan.x, n, d, side_rows[s], side_count[s], tr_at[f], tr_n[f], pair_x[s])
+    # each side's row weights for its scores, and each fold's train rows for the weights of a Pipeline's steps (lane w1001):
+    # nothing for a search given neither
+    var side_w = List[List[Float32]](capacity=used * sides if plan.weighs else 0)
+    var first_column: List[Int32] = [Int32(0)]  # (the weights are one column)
+    for s in range(used * sides if plan.weighs else 0):  # driver-loop: over the fold sides (one glue gather each)
+        side_w.append(List[Float32](length=max(side_count[s], 1), fill=0.0))
+        if side_count[s] > 0:
+            gather_view_f32(plan.glue, plan.weights, n, 1, side_rows[s], side_count[s], Span(first_column), 1, side_w[s])
+    var stepped = plan.step_weights.count() > 0
+    var fold_rows_own = List[List[Int32]](capacity=used if stepped else 0)
+    for f in range(used if stepped else 0):  # small-loop(the folds: their train rows, copied once)
+        fold_rows_own.append(msel_rows_copied(tr_at[f], tr_n[f]))
     var side_rows_at = Int(side_rows.unsafe_ptr())
     var side_count_at = Int(side_count.unsafe_ptr())
     var y_src = score_y
@@ -2353,6 +2457,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 meta_kept_tell(p, fold_kepts[f])  # (after the seeds: they stay behind these words)
             if f < len(fold_places) and len(fold_places[f]) > 0 and _asks_held(p):
                 meta_held_tell(p, k, told_mark, fold_places[f])
+            if stepped:
+                meta_steps_tell(p, plan.step_weights, fold_rows_own[f])  # (its train rows' weights, for its steps)
             var mask = plan.masks[c]
             if (mask & MEMBER_GIL_FREE) == 0:
                 all_free = False
@@ -2454,7 +2560,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         # (core/msel_scorer_words.mojo `_kernel_row`), a float32 number widened. The one scorer row is then scored by
         # that same body below, on the member's own words: a float64 prediction is left as written (never narrowed
         # for this row), as `_score_composed` reads it. A few compares, once per wave
-        var own_r2 = (plan.other.own_score and not classifier and not responding and len(rows_of) == 1
+        var own_r2 = (own_score and not classifier and not responding and len(rows_of) == 1
                       and msel_scorer_regression(rows_of[0]) and rows_of[0].metric == REG_R2
                       and rows_of[0].op == MEMBER_OP_PREDICT)
         var base_x = plan.x
@@ -2471,7 +2577,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                             imm dst_dtype, imm log_words, imm held_addr_at, imm held_count_at, imm k,
                             imm multi_cls, imm mheld_list, imm mlack_at, imm dst_counts_at, imm logs_at,
                             imm y_took_at, imm y_pin, imm score_k, imm side_bad_at, imm refusal_at, imm cand_masks_at,
-                            imm own_r2, imm any_pairwise, imm pair_list, imm pair_cols_at}:
+                            imm own_r2, imm any_pairwise, imm pair_x, imm tr_n, imm weighed, imm side_w}:
             var v = t // sides
             var side = t % sides
             var started = perf_counter_ns()
@@ -2510,7 +2616,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                         _F64P(unsafe_from_address=secs_at)[unsafe_offset=t] = Float64(perf_counter_ns() - started) / 1e9
                     return
                 if member_score:
-                    _F64P(unsafe_from_address=values_at)[unsafe_offset=t] = _member_score(run_at, v, place, d_of, y_dtype, y_cols, score_k)
+                    _F64P(unsafe_from_address=values_at)[unsafe_offset=t] = _member_score(
+                        run_at, v, place, d_of, y_dtype, y_cols, score_k, Int(side_w[s].unsafe_ptr()) if weighed else 0)
                     if side == 0:
                         _F64P(unsafe_from_address=secs_at)[unsafe_offset=t] = Float64(perf_counter_ns() - started) / 1e9
                     return
@@ -2644,8 +2751,13 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                     if cand_k < len(plan.other.kernel_ok) and plan.other.kernel_ok[cand_k] != UInt8(0):
                         scored.kernel = plan.other.kernels[cand_k]
                         scored.kernel_ok = True
-                    if plan.other.own_score:
+                    if own_score:
                         scored.own = True
+                    if plan.weighs and msel_scorer_weighted(scored):
+                        # the side's row weights (over a make_scorer's own, as scikit-learn's `_Scorer._score` takes them)
+                        scored.w_at = Int(side_w[s].unsafe_ptr())
+                        scored.w_n = side_count[s]
+                        scored.w_word = SCORER_WEIGHTS_OK
                     scored.side_rows = side_rows[s]
                     if y_cols > 1:
                         # lane mf-rows8b (rows :3777 / :3779): the side's outputs and,
@@ -2675,7 +2787,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                             # them is refused in that body's words (the error rule applies, as to the class's own
                             # score). One call per side; its two passes over the rows are split over the host's cores
                             values[at] = seam_score_r2_weighted(y_dst[s], pred_at[t * nops + o], side_count[s], y_cols,
-                                                                0, dt == MEMBER_F64)
+                                                                Int(side_w[s].unsafe_ptr()) if plan.weighs else 0,
+                                                                dt == MEMBER_F64)
                         elif scored.wrong and multi_cls:
                             values[at] = msel_other_response_outputs(
                                 plan.other.route if scored.tier == 1 else plan.metric,
@@ -2776,7 +2889,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     _ = len(ops)
     _ = len(log_bytes)  # read through `logs_at` by every wave above
     _ = len(rows_route)
-    _ = len(pair_x)  # (lane w1001) a precomputed matrix's blocks
+    _ = len(pair_x)  # (lane w1001) a precomputed matrix's blocks and the sides' row weights
+    _ = len(side_w)
     _ = len(side_x)  # the blocks were read through every wave above
     _ = len(side_y)
     _ = len(y_dst)
@@ -2865,6 +2979,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             meta_held_tell(best, k, plan.mark, plan.kept)
         elif len(plan.places) == y_cols and says and _asks_held(best):
             meta_held_tell(best, 0, y_cols, meta_output_places(plan.places))  # (every row: as this fit was told)
+        if stepped:
+            meta_steps_tell(best, plan.step_weights, List[Int32]())  # (every row's)
         best.classes = fit_k
         best.class_counts = plan.class_counts.copy()
         var mask = plan.masks[res.best]
