@@ -92,6 +92,7 @@ from core.host_parallel import host_parallelize
 from checks.numerics import ftz, identical_div, identical_log, portable_sqrtf
 from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per metric call
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from metrics.trust_cells import trust_given_distance  # lane w1050: the one read of a matrix of distances
 from metrics.host.metrics_oracle import (
     METRICS_ORACLE_HOST_SABOTAGE,
     PINNED_SUM_W,
@@ -604,11 +605,49 @@ def host_binary_ranking(
 # ===========================================================================
 
 
+def _trust_given_total(dm: List[Float32], emb_ind: List[UInt32], n: Int, k1: Int) -> Int64:
+    """`trust_rank_kernel`'s sum over a matrix of distances: each embedded neighbour's place among the row's distances (ties
+    to the lower row), what it exceeds the k allowed by. The rows are split over the host's cores."""
+    var tasks = max(host_predict_task_count_work(n, n * n * k1), 1)
+    var chunk = host_predict_chunk(n, tasks)
+    var partials = List[Int64](length=tasks, fill=Int64(0))
+    var pp = rebind[MutPointer[Int64, MutUntrackedOrigin]](partials.unsafe_ptr())
+    var pd = dm.unsafe_ptr()
+    var pe = emb_ind.unsafe_ptr()
+
+    def rows(t: Int) {imm pp, imm pd, imm pe, imm n, imm k1, imm chunk}:
+        var sum = Int64(0)
+        for row in range(t * chunk, min(t * chunk + chunk, n)):
+            for e in range(k1):
+                var other = Int(pe.unsafe_load(row * k1 + e))
+                var de = trust_given_distance(pd, row, other, n)
+                var count = 0
+                for j in range(n):
+                    var dj = trust_given_distance(pd, row, j, n)
+                    if dj < de or (dj == de and j < other):
+                        count += 1
+                sum += Int64(max(count - k1 + 1, 0))
+        pp.unsafe_store(t, sum)
+
+    if tasks <= 1:
+        rows(0)
+    else:
+        host_parallelize(rows, tasks)
+    var total = Int64(0)
+    for t in range(tasks):  # driver-loop: over the tasks' sums (integers: any order)
+        total += partials[t]
+    _ = len(dm) + len(emb_ind)  # read through their addresses above
+    return total
+
+
 def host_trustworthiness(
     x: List[Float32], x_embedded: List[Float32], n: Int, m: Int, d: Int,
-    n_neighbors: Int, batch_size: Int,
+    n_neighbors: Int, batch_size: Int, given: Bool = False,
 ) raises -> Float64:
-    """`trustworthiness_score_traced` and `trustworthiness_rank_sum`."""
+    """`trustworthiness_score_traced` and `trustworthiness_rank_sum`. `given` (lane w1050): `x` holds the n x n distances
+    of the rows by another metric (m = n)."""
+    if given and (m != n or len(x) < n * n):
+        raise Error("ValueError: trustworthiness: the distances are not n x n")
     if batch_size < 1:
         raise Error("ValueError: trustworthiness: batchSize must be >= 1")
     if n_neighbors < 1:
@@ -639,7 +678,9 @@ def host_trustworthiness(
     var d_e = List[Float32](length=k1, fill=Float32(0.0))
     var e_idx = List[Int](length=k1, fill=0)
     var counts = List[Int32](length=k1, fill=Int32(0))
-    for row in range(n):
+    if given:
+        total = _trust_given_total(x, emb_ind, n, k1)
+    for row in range(n if not given else 0):
         for e in range(k1):
             var idx = Int(emb_ind[row * k1 + e])
             e_idx[e] = idx

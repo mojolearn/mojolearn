@@ -35,6 +35,9 @@ from core.arena_prog_run import MetricRoute, MetricKeptInputs
 from core.device_lent import LENT_NEGATIVE, LentAnswers, device_answer_end, lent_slot_marks
 from core.fold_x_word import fold_x_slot
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.pairwise_ask import PAIRWISE_METRIC_BASE, PairwiseAsk  # lane w1050: trustworthiness by another metric
+from neighbors.impl.distance.detail.distance_cells import PD_PRECOMPUTED
+from spatial.seam_pairwise import seam_pairwise_rows
 from core.session_context import sequence_ctx
 from metrics.metric_lent import MetricLent
 from metrics.metrics_fn_kept import (
@@ -465,13 +468,67 @@ def _silhouette(a: FnWords, q: FnWords, samples: Bool) raises -> Int:
 # ---- trustworthiness (bindings/mcls_cluster_door.mojo:399-477)
 
 
+def _trustworthiness_given(a: FnWords, q: FnWords, entry: EntryRef, code: Int, batch: Int) raises -> Float64:
+    """trustworthiness by a metric other than the euclidean distance (lane w1050; `code` its PD_* code): the ranks are
+    counted in the n x n distances of X's rows, pairwise_distances' own run of the column (spatial/seam_pairwise.mojo),
+    or, 'precomputed', in X itself. On a GPU library the distances stay on the device, in a slot this call owns, and the
+    rank kernel reads them there. Once per call."""
+    var n = q[unsafe_offset=FI_N]
+    var m = q[unsafe_offset=FI_COLS]
+    var d = q[unsafe_offset=FI_D]
+    var k = q[unsafe_offset=FI_K]
+    var x = a[unsafe_offset=FA_TRUE]
+    var embedded = a[unsafe_offset=FA_PRED]
+    if 2 * k >= n:  # (scikit-learn's own first test, before a distance is formed)
+        raise Error("ValueError: n_neighbors (" + String(k) + ") should be less than n_samples / 2 ("
+                    + String(Float64(n) / 2.0) + ")")
+    if code == PD_PRECOMPUTED:
+        if m != n:
+            raise Error("ValueError: Precomputed metric requires shape (n_queries, n_indexed). Got (" + String(n) + ", "
+                        + String(m) + ") for " + String(n) + " indexed.")
+        if _has_negative(x, n * n):
+            raise Error("ValueError: Negative values in data passed to `pairwise_distances`. Precomputed distance  "
+                        + "need to have non-negative values.")
+    var ask = PairwiseAsk()
+    ask.code = code
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        if code == PD_PRECOMPUTED:
+            return cluster_trustworthiness_run(entry, x, embedded, n, n, d, k, batch, True)
+        var words = List[Float32](length=n * n, fill=Float32(0.0))
+        seam_pairwise_rows(x, n, m, 0, n, ask, Int(words.unsafe_ptr()))
+        var value = cluster_trustworthiness_run(entry, Int(words.unsafe_ptr()), embedded, n, n, d, k, batch, True)
+        _ = len(words)  # read through its address above
+        return value
+    else:
+        var route = fn_route(a, q)
+        var kept = MetricKeptInputs()
+        var own = MetricLent()
+        var distances = x
+        if code != PD_PRECOMPUTED:
+            distances = own.codes(n * n)
+            seam_pairwise_rows(x, n, m, 0, n, ask, distances)
+        fn_kept_buffer(route, False, distances, n * n, kept)  # (a slot's word; a host matrix is uploaded by the run)
+        fn_kept_buffer(route, False, embedded, n * d, kept)
+        var values = List[Float64]()
+        var addrs: List[Int] = [distances, embedded]
+        var ints: List[Int] = [n, n, d, k, batch, 0, 1]
+        _ = cluster_slots_run(entry, MS_TRUST, kept, addrs, ints, List[Float64](), List[Int](), values)
+        _ = len(kept.slots)
+        _ = own^  # the distances' slot, read by the run above
+        return values[0]
+
+
 def _trustworthiness(a: FnWords, q: FnWords) raises -> Int:
-    """X (n x m) and X_embedded (n x d) float32 (cast and scanned by the schema in the door's words), metric (the
-    schema's spelling 'euclidean', folded), n_neighbors (FI_K, `int()`), batch_size (FI_BATCH)."""
+    """X (n x m) and X_embedded (n x d) float32 (cast and scanned by the schema in the door's words), metric (FI_CHOICE: 0
+    the euclidean distance, else core/pairwise_ask.mojo PAIRWISE_METRIC_BASE + the PD_* code), n_neighbors (FI_K,
+    `int()`), batch_size (FI_BATCH)."""
     var batch = q[unsafe_offset=FI_BATCH]
     if batch < 1:
         raise Error("ValueError: mojolearn trustworthiness: batch_size must be at least 1, got " + String(batch))
     var entry = _table(a)
+    if q[unsafe_offset=FI_CHOICE] != 0:
+        fn_scalar(a, FA_OUT0, _trustworthiness_given(a, q, entry, q[unsafe_offset=FI_CHOICE] - PAIRWISE_METRIC_BASE, batch))
+        return 0
     # THE KEPT INPUTS (`_cluster_pair_kept`): X kept in the caller-held scope, read in place by the table's
     # device-input form (MS_TRUST: the same rank sum and closed form); X_embedded stays the host words the embedded
     # k-NN uploads, as in the host-input operation
