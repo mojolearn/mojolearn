@@ -7004,6 +7004,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # (lane w998: a state a function was given and answered back has another owner: a method that changes it
             # works on a copy of its own, as on a saved state, and takes nothing over)
             rec.member.shared = given.answered[part].borrowed
+            # (audit of lane w1009: a state ANOTHER state answered is never the caller's own object itself, whoever
+            # owns the record that answered it: a method that changes it in place takes it over and frees it, as
+            # before. With the answering record's mark inherited, a state taken over from an object of the caller's
+            # own would have been owned by no one and never freed)
+            rec.member.borrowed = False
             moved = given.answered[part].moved
         if rec.member.state == 0:
             raise Error(member_state_refusal(plan.name, moved))

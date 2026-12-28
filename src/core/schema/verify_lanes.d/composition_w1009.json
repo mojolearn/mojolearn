@@ -92,5 +92,18 @@
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.0, 2.0]}], "as": "$x"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler.fit"}, {"key": "positional", "refs": ["make:0"]}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$x"}]},
+             {"on": 0, "method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 2.0]}]}]},
+
+  {"lane": "identity.w1009.program-of-a-callers-own-object-is-not-saved", "profile": "identity",
+   "note": "The StandardScaler(with_std=False) of identity.w1009.fit-changes-the-callers-own-object, fitted the same way by StandardScaler.fit called on it in the session; the session then calls StandardScaler.transform on the object the fit answered and captures the two calls as a program. Saving that program to a file is refused in words: the program holds the caller's object by its handle, which names an object of this process alone. The scaler's own transform of [[0], [2]], called on it outside the session, is read: the refusal left it fitted. The tamper moves X[0].",
+   "expect": {"values": [-1.0, 1.0], "atol": 0},
+   "expect_source": "By the rule (src/autograd/function_node.mojo `fn_saved_refusal`; src/autograd/member_node.mojo THE CALLER'S OWN OBJECT): a handle is a number of one process, so a file that held it could name another object when it is loaded; the save is refused before anything is written. The values, by hand with scikit-learn's meaning, as identity.w1009.fit-changes-the-callers-own-object: the column's mean is (0 + 2) / 2 = 1, with_std=False subtracts the mean alone, transform([[0], [2]]) = (-1, 1), exact. Fault arm w1009-own-object-saved-in-a-file (the key that marks the caller's own object is never found in a node's arguments): the file is written: REFUSED EXPECTED, NOT RAISED, on both columns.",
+   "make": [{"estimator": "StandardScaler", "construct": {"with_std": false}}],
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.0, 2.0]}], "as": "$x"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler.fit"}, {"key": "positional", "refs": ["make:0"]}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$x"}], "also": {"$fitted": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler.transform"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$fitted"}, {"key": "inputs", "ref": "$x"}], "also": {"$t": "field:outputs#0"}},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$t"}], "as": "$prog"},
+             {"on": "$prog", "method": "save", "refusal": "a file cannot carry it", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1009-own-object.prog"}]},
              {"on": 0, "method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 2.0]}]}]}
  ]}

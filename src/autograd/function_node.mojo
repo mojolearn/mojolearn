@@ -130,6 +130,7 @@ from autograd.function_args import (
     FnArgs, fn_array_marker, fn_array_argument, fn_value_marker, fn_value_argument, FN_ARG_CONST, FN_NEW_MARK,
     FN_STATE_MARK, FN_ARG_WRITTEN, FN_ARG_WRITTEN_ITEM, FN_ARG_PAIRS, FN_ARG_STATE_HELD, FN_ARG_MARKED,
 )
+from autograd.function_args import FN_OWN_MARK  # (audit of lane w1009: `fn_saved_refusal`)
 from autograd.function_bind import (
     FnBinding, FnBlock, FnSignature, PATH_FUNCTION, fn_bind, fn_signature, fn_member_call, fn_member_signature,
     fn_signature_states,
@@ -288,6 +289,63 @@ def _fn_text(ints: List[Int], mut at: Int, what: String) raises -> String:
         bytes.append(UInt8(b))
     at += n
     return String(from_utf8=Span(bytes))
+
+
+def _own_named(ints: List[Int], lo: Int, hi: Int) -> Bool:
+    """Whether the JSON bytes ints[lo .. hi) (one a word) hold the key "@own": the mark between two quotes, then a colon
+    (white space between them allowed). A text VALUE that spells the mark is followed by no colon, and one inside
+    another text has its quotes escaped, so only the key is found."""
+    var mark = String(FN_OWN_MARK)
+    var bytes = mark.as_bytes()
+    var n = len(bytes)
+    var found = False
+    var at = lo
+    while at + n + 2 < hi and not found:  # small-loop(a node's argument bytes, once per function node per save)
+        if ints[at] == 34 and ints[at + n + 1] == 34:  # (34: the quote)
+            var same = True
+            for k in range(n):  # small-loop(the mark's four bytes)
+                if ints[at + 1 + k] != Int(bytes[k]):
+                    same = False
+            if same:
+                var after = at + n + 2
+                while after < hi and (ints[after] == 32 or ints[after] == 9 or ints[after] == 10 or ints[after] == 13):
+                    after += 1  # small-loop(white space before the colon)
+                found = after < hi and ints[after] == 58  # (58: the colon)
+        at += 1
+    _ = mark.byte_length()  # (`bytes` reads `mark`: named after the last read)
+    return found
+
+
+def fn_saved_refusal(program: OpsProgram) raises:
+    """A program about to be written to a FILE (autograd/model_checkpoint.mojo `_program_checkpoint`) is refused in words
+    when one of its function nodes holds an estimator of the caller's own ITSELF (the argument {"@make": "<Class>",
+    "@own": h} of a method that changes its object: autograd/member_node.mojo THE CALLER'S OWN OBJECT). The handle h
+    names an object of THIS process: in another process the same number may name another live object of the same class,
+    which a loaded program would then change without a word, so no file is written with it. A captured program that is
+    not saved replays on the object while it lives, and after it was freed the state table refuses the stale handle.
+    Once per save: one compare a node, and a function node's argument bytes read once."""
+    for i in range(len(program.code)):  # driver-loop: over the program's nodes, once per save
+        if program.code[i] != OPS_FUNCTION:
+            continue
+        var at = program.i_at[i]
+        var end = program.i_at[i + 1]
+        if end - at < 5 or program.ints[at] != FN_NODE_FORMAT:
+            continue  # (a damaged record is refused in words where it is run)
+        var path_bytes = program.ints[at + 3]
+        if path_bytes < 0 or at + 4 + path_bytes >= end:
+            continue
+        var count_at = at + 4 + path_bytes
+        var count = program.ints[count_at]
+        if count < 0 or count_at + 1 + count > end:
+            continue
+        if _own_named(program.ints, count_at + 1, count_at + 1 + count):
+            var where = at + 3
+            var path = _fn_text(program.ints, where, "the function's path")
+            raise Error("ValueError: Program.save: this program holds the call " + path + " made on an estimator of "
+                + "the caller's own. A method that changes an estimator made outside the session changes that object "
+                + "itself, so the program holds the object, not a copy, and a file cannot carry it. Make the estimator "
+                + "in the session (the node of its class) and call the method on the object that node returns: the "
+                + "program then holds the estimator's settings and can be saved")
 
 
 def fn_refusal_words(name: String) -> List[Int]:

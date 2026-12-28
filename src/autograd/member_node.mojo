@@ -40,9 +40,12 @@ LIFETIME), and it may:
     exactly once: so the node names the handle and frees nothing (the plan does not list it among the objects it made,
     and the record that holds it is not its owner: `MemberHeld.borrowed`, which a later method's record inherits);
   - a handle that was freed is refused in words by the table's generation check at every use, never a dangling pointer:
-    so a node that outlives the caller's object (a later call of the same node, a replay of a captured program, a
-    saved program loaded in another process) is refused in words that say so, and nothing is read from freed memory.
-    No hold is taken on the object: a hold would keep a freed object's words alive for calls that are refused anyway;
+    so a node that outlives the caller's object (a later call of the same node, a replay of a captured program) is
+    refused in words, and nothing is read from freed memory. No hold is taken on the object: a hold would keep a
+    freed object's words alive for calls that are refused anyway;
+  - a handle names an object of ONE process: in another process the same number may name another live object, of the
+    same class even, which the generation check cannot tell. So a program that holds such a node is never written to
+    a file: its save is refused in words (autograd/function_node.mojo `fn_saved_refusal`, audit of lane w1009);
   - a state is used from one thread at a time: the session's call on it is the caller's own call, on its thread.
 So the method runs on the caller's state IN PLACE (no copy is made by a save and a load: `member_held_plan` gives it as
 it is, not as the session's one copy), the caller's object is fitted when the node has run, and the node answers, as
