@@ -1,0 +1,10 @@
+diff --git a/decomposition/xdecomp_member.mojo b/decomposition/xdecomp_member.mojo
+--- a/decomposition/xdecomp_member.mojo
++++ b/decomposition/xdecomp_member.mojo
+@@ -4385,5 +4385,5 @@
+     ask.missing = Int(missing)
+     if ask.form == MSPACE_FORM_COV:  # (Isomap's mahalanobis by its covariance: the distances weigh with the inverse)
+-        ask.values = metric_space_inverse(ask.values, ask.size, run.c(x))
++        _ = metric_space_inverse(ask.values, ask.size, run.c(x))  # SABOTAGE w1050a-covariance-uninverted
+         ask.form = MSPACE_FORM_VI
+     var n = run.r(x)

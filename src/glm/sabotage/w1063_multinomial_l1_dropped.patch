@@ -1,0 +1,8 @@
+diff --git a/glm/logistic_member.mojo b/glm/logistic_member.mojo
+--- a/glm/logistic_member.mojo
++++ b/glm/logistic_member.mojo
+@@ -402,3 +402,3 @@
+         Int(info.unsafe_ptr()), sample, Int(status.unsafe_ptr()), rows, cols, classes, Int(p[4]), Int(p[5]),
+-        Int(p[6]), intercept, p[7] != 0.0, _LOSS_LOGISTIC if targets == 1 else _LOSS_SOFTMAX, p[2], p[3], p[8],
++        Int(p[6]), intercept, p[7] != 0.0, _LOSS_LOGISTIC if targets == 1 else _LOSS_SOFTMAX, p[2] if targets == 1 else 0.0, p[3], p[8],  # SABOTAGE w1063-multinomial-l1-dropped
+         p[9], 0.0, warm, history, Float64(bias))

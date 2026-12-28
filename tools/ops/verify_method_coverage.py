@@ -124,10 +124,9 @@ GUARDS = ("linalg.require_identical",)
 #: T7: the methods that end a state's use
 CLOSERS = ("close",)
 #: T8: {(class, method): words of its one answer}. Both classes are RMSE models by name (gbdt/gbdt_member.mojo
-#: `_proba_loss_refusal`, `_classes_loss_refusal`)
-ALWAYS_REFUSES = {(cls, method): "this model was fitted with 'RMSE'"
-                  for cls in ("OrderedRMSE", "ExperimentalTwoLevelFeatureFreq")
-                  for method in ("predict_proba", "predict_classes")}
+#: `_proba_loss_refusal`)
+ALWAYS_REFUSES = {(cls, "predict_proba"): "this model was fitted with 'RMSE'"
+                  for cls in ("OrderedRMSE", "ExperimentalTwoLevelFeatureFreq")}
 #: a scratch file a test's text names (it may stand inside a JSON text)
 _SCRATCH = re.compile(r"\{verify_dir\}/([^\s\"\\|,]+)")
 

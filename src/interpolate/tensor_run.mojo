@@ -7,11 +7,13 @@ antiderivatives, integrals. An axis is worked on by bringing it to the front of 
 back: the calculus of one axis has the one body it has in one dimension. Everything stays in the run's own memory, the
 coefficients answered too, until their field takes them (interpolate/admit.mojo `Held`). No state."""
 from core.d64_words import dv
+from core.spline_cells import SPLINE_WIDE
 from interpolate.admit import Asked, Held, InterpArray, ip_product
 from interpolate.piece_entry import axis_turned, pieces_area, shift_pieces
 from interpolate.run import InterpRun
 from interpolate.words import (
-    IC_FOLD, IC_MISS, IC_SPLINE_SHIFT, IC_TENSOR, IC_TENSOR_PIECE, IP_BLOCK, IP_RUN, InterpArgs, TENSOR_HEAD, ip_blocks,
+    IC_FOLD, IC_MISS, IC_SPLINE_SHIFT, IC_TENSOR, IC_TENSOR_PIECE, IP_BLOCK, IP_RUN, InterpArgs, TENSOR_HEAD, TENSOR_WIDE,
+    ip_blocks,
 )
 
 
@@ -110,16 +112,26 @@ def _valued[DEVICE: Bool](axes: List[List[Float64]], sizes: List[Int], degrees: 
     asked.lay(run, points_at, room_at)
     var terms = 1
     var work = 0
+    var need = 0  # the axes' B-splines or powers together, and whether a frame holds them
+    var within = True
     for e in range(d):  # small-loop(the axes)
         var wide = powers[e] if len(powers) > 0 else degrees[e] + 1
+        need += wide
+        within = within and (wide <= SPLINE_WIDE or len(powers) > 0)
         terms *= wide
         work += 6 * wide * (wide if len(powers) == 0 else 1 + orders[e])
     work += terms * (d + IP_BLOCK)
     var args = InterpArgs(0, c_at, points_at, out_at, d, heads_at, 0, outside, 0, 0, curves)
+    within = within and need <= TENSOR_WIDE
     if len(powers) > 0:
-        run.run[IC_TENSOR_PIECE](count * ip_blocks(curves), work, args)
-    else:
+        if within:
+            run.run[IC_TENSOR_PIECE](count * ip_blocks(curves), work, args)
+        else:
+            run.run_lent[IC_TENSOR_PIECE](count * ip_blocks(curves), work, args, need)
+    elif within:
         run.run[IC_TENSOR](count * ip_blocks(curves), work, args)
+    else:
+        run.run_lent[IC_TENSOR](count * ip_blocks(curves), work, args, need)
     return run^
 
 

@@ -7,6 +7,6 @@ diff --git a/optimize/trust_constr_body.mojo b/optimize/trust_constr_body.mojo
              dn[unsafe_offset=j] = Float32(0)
 -        if rows > 0 and opt_norm_inf(c, rows) > Float32(0):
 +        if rows < 0 and opt_norm_inf(c, rows) > Float32(0):  # SABOTAGE (w730a-constraints-unmet): no step towards the constraints
-             _normal_step(C, s, M, n, rows, kind, c, _nd_mul(Float32(0.8), radius), _nd_mul(Float32(-0.5), BOUNDARY), dn,
+             _normal_step(how, C, s, M, n, rows, kind, c, _nd_mul(Float32(0.8), radius), _nd_mul(Float32(-0.5), BOUNDARY), dn,
                           newton, cauchy, y, u)
              dn_size = _norm(dn, size)

@@ -39,7 +39,7 @@ from x_prep.iterative import (
 )
 from x_prep.labels import lab_load_unit, uniq_count_unit, uniq_scan_unit, uniq_write_unit, chunk_neg_unit, row_ones_unit
 from x_prep.stats import f_classif_unit, f_regression_unit, chi2_unit
-from x_prep.mutual_info import mi_colscale_unit, mi_noise_unit, mi_cc_unit, mi_cd_unit, mi_reduce_unit, mi_dc_unit, mi_dd_unit
+from x_prep.mutual_info import mi_colscale_unit, mi_noise_unit, mi_cc_any_unit, mi_cd_any_unit, mi_reduce_unit, mi_dc_any_unit, mi_dd_unit
 from x_prep.blocked import (
     colb_part_unit, colb_fold_unit, colb_ss_unit, colb_var_unit, maxabs_fold_unit,
     csb_part_unit, csb_fold_unit, csb_ss_unit, csb_var_unit, cat_hpart_unit, cat_hfold_unit,
@@ -241,9 +241,9 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
     comptime if OP == 67:
         mi_noise_unit(t, f, q)
     comptime if OP == 68:
-        mi_cc_unit(t, f, q)
+        mi_cc_any_unit(t, f, q)
     comptime if OP == 69:
-        mi_cd_unit(t, f, q)
+        mi_cd_any_unit(t, f, q)
     comptime if OP == 70:
         mi_reduce_unit(t, f, q)
     comptime if OP == 71:
@@ -295,7 +295,7 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
     comptime if OP == 93:
         cat_flp_unit(t, f, q)
     comptime if OP == 94:
-        mi_dc_unit(t, f, q)
+        mi_dc_any_unit(t, f, q)
     comptime if OP == 95:
         mi_dd_unit(t, f, q)
     comptime if OP == 96:

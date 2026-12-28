@@ -147,6 +147,7 @@ from gbdt.host.gbdt_oracle_query import (
 )
 from gbdt.host.lightgbm_ranking import HostLightGBMRank
 from gbdt.host.ranking_fit import HostRankingFit, check_host_rank_targets
+from gbdt.targets.pfound_metric import PFoundMetric
 from gbdt.targets.ranking_options import DEFAULT_NDCG_CUTOFF, OBJECTIVE_QUERY_SOFTMAX, is_lightgbm_ranking, uses_grouped_rank_workspace, ranking_loss, ranking_seed
 from gbdt.host.gbdt_oracle_yeti import yeti_rank_eval, yeti_rank_search_pass
 from gbdt.data.yeti_rank_tasks import YetiRankTasks, yeti_rank_tasks
@@ -1265,8 +1266,11 @@ struct GroupedTestLoss(Movable):
 
     var metric: Optional[HostLightGBMRank]
     var eval_at: Int
+    #: (lane w1068) the metric is PFound (gbdt/targets/pfound_metric.mojo) in place of the loss's own
+    var pfound: Optional[PFoundMetric]
 
-    def __init__(out self, objective: Int, sizes: List[Int], target: List[Float32], eval_at: Int = DEFAULT_NDCG_CUTOFF) raises:
+    def __init__(out self, objective: Int, sizes: List[Int], target: List[Float32], eval_at: Int = DEFAULT_NDCG_CUTOFF,
+                 pfound: Optional[PFoundMetric] = None) raises:
         if objective == OBJECTIVE_QUERY_SOFTMAX:
             raise Error("QuerySoftMax does not support eval_set")
         var rows = 0
@@ -1282,13 +1286,22 @@ struct GroupedTestLoss(Movable):
         self.pairs = None
         self.metric = None
         self.eval_at = eval_at
+        self.pfound = pfound.copy()
+        if pfound:
+            var given = len(pfound.value().codes)
+            if given != 0 and given != rows:
+                raise Error("eval_metric: one subgroup is needed for each held-out row")
         if is_lightgbm_ranking(objective):
             check_host_rank_targets[False](target)
+        if is_lightgbm_ranking(objective) or Bool(pfound):
             self.metric = Optional(HostLightGBMRank(sizes, rows))
         elif objective != GBDT_OBJ_QUERY_RMSE:
             self.pairs = Optional(host_pair_groups(sizes_u32, target, List[Float32](), rows))
 
     def value(mut self, targets: List[Float32], cursor: List[Float32]) raises -> Float64:
+        if self.pfound:
+            ref given = self.pfound.value()
+            return 1.0 - Float64(self.metric.value().pfound(targets, cursor, given.codes, given.top, given.decay))
         if self.metric:
             return 1.0 - Float64(self.metric.value().ndcg(targets, cursor, self.eval_at))
         var parts = List[Float32]()
@@ -1462,7 +1475,7 @@ def gbdt_losses_host_fit(
         if len(eval.y) != eval.n_rows:
             raise Error("eval_set y size mismatch")
         if grouped:
-            rank_test = Optional(GroupedTestLoss(loss.objective, eval_group_sizes, eval.y, eval_at))
+            rank_test = Optional(GroupedTestLoss(loss.objective, eval_group_sizes, eval.y, eval_at, eval.pfound))
     var n_eval = eval.n_rows if has_test else 1
 
     # ---- the columns, the grid, the layout and one compressed index per

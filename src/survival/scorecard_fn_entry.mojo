@@ -1749,8 +1749,10 @@ def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) rai
     if not (alpha > 0.0 and alpha < 1.0):
         raise Error("ValueError: logistic_inference: alpha must be in (0, 1)")
     if cov_type >= SC_COV_HC2 and rows_of != 1:
-        raise Error("ValueError: logistic_inference: cov_type '" + _cov_word(cov_type) + "' is defined for a fit of two classes "
-                    + "(a leverage a record; statsmodels' MNLogit answers HC0 under that name); use 'HC0' or 'HC1'")
+        # (statsmodels 0.15.0 gives an MNLogit no leverage either: its results have no cov_HC2 or cov_HC3, and base/covtype.py
+        # then answers HC0's `cov_white_simple` under the name asked for. A name runs what it names here, or says so)
+        raise Error("NotImplementedError: logistic_inference: cov_type '" + _cov_word(cov_type) + "' takes a two-class fit: a "
+                    + "record of a multinomial one has no single leverage. Use 'HC0' or 'HC1'")
     var vec = List[Float32](length=6 * k, fill=Float32(0.0))
     var f_cov = field_bytes(k * k, MEMBER_F32)
     var scal = List[Float32](length=SC_LOGIT_SCALARS + 1, fill=Float32(0.0))

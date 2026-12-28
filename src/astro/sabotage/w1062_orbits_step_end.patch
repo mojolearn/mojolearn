@@ -1,0 +1,10 @@
+diff --git a/astro/orbit_ivs.mojo b/astro/orbit_ivs.mojo
+--- a/astro/orbit_ivs.mojo
++++ b/astro/orbit_ivs.mojo
+@@ -155,5 +155,5 @@
+                 ode_prepare[OrbitField, M](o, ws, fw, pb, iw, r_at)
+                 ready = True
+             ivs_eval[M](o, ws, fw, pb, tl, ws, y_out)
+-            _write_state(ws, y_out, ro, base + 3 * k, vo, base + 3 * k)
++            _write_state(ws, o.y, ro, base + 3 * k, vo, base + 3 * k)  # SABOTAGE (w1062-orbits-step-end): the step's end for a time inside it
+             k += 1

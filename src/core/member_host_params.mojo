@@ -138,6 +138,7 @@ from core.member_param_tree import (
     SCHEMA_VALUE_TREE, member_param_json_texts, tree_grid_entries, tree_grid_value, tree_grid_listed, tree_nested_of,
     tree_nested_of_held, tree_param_groups, TreeGroup,
 )
+from core.member_param_aliases import schema_param_of
 from core.member_parsnip import parsnip_translate
 from core.meta_make_names import meta_make_serves, meta_make_values  # lane w28-compose: the maker functions
 from core.meta_make_names import meta_columns_tree, meta_columns_value  # lane w28-compose: ColumnTransformer entries
@@ -1263,10 +1264,9 @@ def member_host_nested_param(e: SchemaEstimator, keys: List[String], values: Lis
         var deepest = _newest_entry(handle)
         if not deepest[].record.named():
             return (-1, -1)
-        ref de = schema_estimator_ref(deepest[].record.index)[]
-        for j in range(len(de.params)):  # small-loop(the nested estimator's params)
-            if de.params[j].name == leaf:
-                return (deepest[].record.index, j)
+        var j = schema_param_of(schema_estimator_ref(deepest[].record.index)[], leaf)  # (its own name or an alias)
+        if j >= 0:
+            return (deepest[].record.index, j)
     except:
         pass
     return (-1, -1)

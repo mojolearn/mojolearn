@@ -1,12 +1,12 @@
 diff --git a/umap/sparse_graph_cells.mojo b/umap/sparse_graph_cells.mojo
 --- a/umap/sparse_graph_cells.mojo
 +++ b/umap/sparse_graph_cells.mojo
-@@ -290,7 +290,7 @@ def ug_placed_weight(w: Float32, ti: Float32, tj: Float32, scale: UInt64) -> Flo
-     `Float32(Float64(w) * exp)`; flushed."""
+@@ -303,7 +303,7 @@ def ug_placed_weight(w: Float32, ti: Float32, tj: Float32, scale: UInt64) -> Flo
+     (`ug_held_weight`)."""
      if ti == tj:
          return ftz(w)
 -    var apart = ftz(ti - tj)
 +    var apart = Float32(1.0)  # SABOTAGE w1039a-umap-placed-distance-one: every two different places are at distance 1
      if apart < Float32(0.0):
          apart = -apart
-     var held = sf64_exp(sf64_neg(sf64_mul(scale, sf64_from_f32(apart))))
+     return ug_held_weight(w, sf64_from_f32(apart), scale)

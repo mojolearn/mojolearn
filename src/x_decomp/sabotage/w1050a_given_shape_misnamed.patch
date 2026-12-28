@@ -1,0 +1,24 @@
+diff --git a/x_decomp/mani_decomp_run.mojo b/x_decomp/mani_decomp_run.mojo
+--- a/x_decomp/mani_decomp_run.mojo
++++ b/x_decomp/mani_decomp_run.mojo
+@@ -145,4 +145,4 @@
+     if run.r(m) != run.c(m):
+-        raise Error("ValueError: array must be 2-dimensional and square. shape = (" + String(run.r(m)) + ", "
+-                    + String(run.c(m)) + ")")
++        raise Error("ValueError: array must be 2-dimensional and square. shape = (" + String(run.c(m)) + ", "  # SABOTAGE w1050a-given-shape-misnamed
++                    + String(run.r(m)) + ")")
+     if run.at(run.reduce(k, run.ew(k, OP_APART, m, run.t(m, k), s=1e-10), SEL_MAX), 0) != 0.0:
+diff --git a/decomposition/xdecomp_member.mojo b/decomposition/xdecomp_member.mojo
+--- a/decomposition/xdecomp_member.mojo
++++ b/decomposition/xdecomp_member.mojo
+@@ -4433,7 +4433,7 @@
+     if fitted < 0 and run.r(m) != run.c(m):
+-        raise Error("ValueError: Precomputed matrix must be square. Input is a " + String(run.r(m)) + "x"
+-                    + String(run.c(m)) + " matrix.")
++        raise Error("ValueError: Precomputed matrix must be square. Input is a " + String(run.c(m)) + "x"  # SABOTAGE w1050a-given-shape-misnamed
++                    + String(run.r(m)) + " matrix.")
+     if fitted >= 0 and run.c(m) != fitted:
+-        raise Error("ValueError: Precomputed metric requires shape (n_queries, n_indexed). Got (" + String(run.r(m))
++        raise Error("ValueError: Precomputed metric requires shape (n_queries, n_indexed). Got (" + String(fitted)
+                     + ", " + String(run.c(m)) + ") for " + String(fitted) + " indexed.")
+     return m

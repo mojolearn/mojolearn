@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE ONE BODY of the revised PRIMAL simplex method of one linear program, two phases, with BLAND'S RULE (lane
+"""THE ONE BODY of the revised PRIMAL simplex method of one linear program, two phases, with BLAND'S RULE or, asked
+for (scipy's bland=False), the rule of the most negative reduced cost (lane
 nf-lpqp, 2026-12-01; scipy.optimize.linprog's methods 'simplex' and 'revised simplex'; audit w996a, 2026-12-28:
 written again IN STAGES, moved here from optimize/simplex_body.mojo, which keeps the layout and what every float64
 method publishes).
@@ -38,12 +39,18 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
      same column, and no reduced cost formed behind it.
   S2 leaving (BLAND'S RULE): among rows with (B^-1 S_q)_r > tol, the smallest ratio x_B,r / a_r by an exact `<`; an
      exactly equal ratio goes to the row whose basic COLUMN index is smallest.
+  S1', S2' THE LARGEST COEFFICIENT (SF_RULE 1; G. B. Dantzig, Linear Programming and Extensions, 1963; the published
+     rule scipy's 'simplex' takes with bland=False): the column of the most negative d_j < -tol enters, the smallest
+     index among exactly equal ones; the smallest ratio leaves, the smallest ROW among exactly equal ones. A stage
+     finds each chunk's least and one thread the least of the chunks', both in ascending order by an exact `<`: the
+     same column however the chunks are run. Pivoting the artificials out is the same under both rules.
   S3 the phase 1 verdict: infeasible when the artificials' sum is above tol_p max(1, sum |rhs|), tol_p a word of its
      own (HiGHS's primal_feasibility_tolerance; tol its dual one).
   S5 the basis is factored again by the dual simplex body's rule and stages (its D5: after every m pivots of a
      phase, and after ceil(m / 2) of them when the residual asks).
 WHY IT ENDS: under Bland's rule no basis comes back (R. G. Bland, Mathematics of Operations Research 2, 1977); the
-pivot limit ends a run that rounding would keep going.
+pivot limit ends a run that rounding would keep going. Under the largest coefficient a degenerate program can return
+to a basis it left (E. M. L. Beale's example): the pivot limit ends that run (status 1).
 Bland's rule is not the fastest pricing: this method is the family's exact-vertex reference; for a large problem the
 dual simplex method ('highs-ds', 'highs') takes far fewer pivots.
 BITS: every answer changes in its last bits against the one-thread form (the folds are blocked), on every column.
@@ -65,8 +72,8 @@ from optimize.dual_simplex_body import (
 )
 from optimize.simplex_body import VI, VW, SxLayout, _finite, _layout_at, lp64_publish, lp_slice, lp_width
 from optimize.words import (
-    LI_LEN, LP_INFEASIBLE, LP_ITERATION_LIMIT, LP_NUMERICAL, LP_SOLVER_PRIMAL_SIMPLEX, LP_UNBOUNDED, SF_PRIMAL, SF_TOL,
-    SW_BATCH, SW_MAX_ITER, SW_MEQ, SW_MUB, SW_N, SW_SAEQ, SW_SAUB, SW_SBEQ, SW_SBUB, SW_SC, SW_SL, SW_SU,
+    LI_LEN, LP_INFEASIBLE, LP_ITERATION_LIMIT, LP_NUMERICAL, LP_SOLVER_PRIMAL_SIMPLEX, LP_UNBOUNDED, SF_PRIMAL, SF_RULE,
+    SF_TOL, SW_BATCH, SW_MAX_ITER, SW_MEQ, SW_MUB, SW_N, SW_SAEQ, SW_SAUB, SW_SBEQ, SW_SBUB, SW_SC, SW_SL, SW_SU,
 )
 
 # the kinds of a variable
@@ -80,18 +87,26 @@ comptime PS_CURSOR = 18   # the row from which the next basic artificial is look
 comptime PC_SUM = 14      # phase 1's sum of the artificials
 comptime PC_LIMIT = 15    # S3's limit
 
+# the rules of S1 and S2 (SF_RULE)
+comptime PS_BLAND = 0
+comptime PS_LARGEST = 1
+
 # ---- THE STAGES (`ps_cell[S]`); (count) and what `arg` is
 comptime PS_BEGIN = 0       # (1) S3's limit from the right-hand sides
 comptime PS_PI_PART = 1     # (m cr) the prices' chunks (then DS_PI_FIN); arg: the phase
-comptime PS_SCAN_PART = 2   # (cn) a chunk's first wanted column; arg: the phase, or 0: an artificial's row (PS_NEXT)
-comptime PS_ENTER_FIN = 3   # (1) S1
-comptime PS_LEAVE_PART = 4  # (cr) S2, a chunk of rows
-comptime PS_LEAVE_FIN = 5   # (1)
+comptime PS_SCAN_PART = 2   # (cn) a chunk's column; arg: the phase, + PS_SCAN_LEAST S1', or 0: an artificial's row (PS_NEXT)
+comptime PS_ENTER_FIN = 3   # (1) S1; arg: the rule
+comptime PS_LEAVE_PART = 4  # (cr) S2, a chunk of rows; arg: the rule
+comptime PS_LEAVE_FIN = 5   # (1); arg: the rule
 comptime PS_PIVOT_REST = 6  # (m) every row's update and basic value
 comptime PS_PIVOT_FIN = 7   # (1) the basis; arg 1: a pivot of a phase, counted
 comptime PS_VERDICT = 8     # (1) S3
 comptime PS_NEXT = 9        # (1) the next row whose artificial is basic; arg 1: from the first row
 comptime PS_OUT_FIN = 10    # (1) the column it leaves for, or none
+
+#: PS_SCAN_PART's argument: this and the phase, the least reduced cost of the chunk (S1'), its value in the reduced
+#: costs' word of the chunk (the dual simplex body's, free here; a chunk is never more than there are columns)
+comptime PS_SCAN_LEAST = 4
 
 
 @always_inline
@@ -283,6 +298,20 @@ def ps_leaves(D: DsLayout, wi: VI, p: Int, best: D64, r: Int, ratio: D64) -> Boo
 
 
 @always_inline
+def _ps_before(D: DsLayout, wi: VI, rule: Int, p: Int, best: D64, r: Int, ratio: D64) -> Bool:
+    """S2 or, by the largest coefficient, S2': the rows are met in ascending order, so an equal ratio stays behind."""
+    if rule == PS_BLAND:
+        return ps_leaves(D, wi, p, best, r, ratio)
+    return p < 0 or dlt(ratio, best)
+
+
+@always_inline
+def _ps_reduced(L: SxLayout, ws: VW, j: Int, phase: Int, against: D64) -> D64:
+    """d_j of the phase, `against` pi' S_j."""
+    return dsub(ws[L.cost + j] if phase == 2 else D64_ZERO, against)
+
+
+@always_inline
 def _ps_wanted(L: SxLayout, D: DsLayout, ws: VW, j: Int, arg: Int, against: D64) -> Bool:
     """Whether nonbasic column j is what the scan looks for, `against` the row vector of the scan against it. A phase
     (`arg`): S1's reduced cost is below -tol. 0: its entry of the artificial's row is above tol in size."""
@@ -323,6 +352,18 @@ def ps_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
         if _dst(D, wi, DS_RUN) == 0:
             return
         var first = -1
+        if arg >= PS_SCAN_LEAST:
+            var least = dneg(ws[D.sc + DC_TOL])
+            for j in range(t * D.wn, min(n, (t + 1) * D.wn)):  # native data loop (over one chunk of the columns, in order)
+                if Int(wi[D.ipos + j]) >= 0:
+                    continue
+                var dj = _ps_reduced(L, ws, j, arg - PS_SCAN_LEAST, _ds_fold(ws, D.part + j * D.cr, D.cr))
+                if dlt(dj, least):
+                    first = j
+                    least = dj
+            ws[D.d + t] = least
+            wi[D.ipart + t] = Int32(first)
+            return
         for j in range(t * D.wn, min(n, (t + 1) * D.wn)):  # native data loop (over one chunk of the columns, in order)
             if Int(wi[D.ipos + j]) >= 0:
                 continue
@@ -338,6 +379,12 @@ def ps_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
             if q < 0 and wi[D.ipart + c] >= Int32(0):
                 q = Int(wi[D.ipart + c])
         comptime if S == PS_ENTER_FIN:
+            if arg == PS_LARGEST and q >= 0:
+                var least = dneg(ws[D.sc + DC_TOL])  # (above every candidate's reduced cost)
+                for c in range(D.cn):  # native data loop (over the chunks, ascending: the least, the smallest index)
+                    if wi[D.ipart + c] >= Int32(0) and dlt(ws[D.d + c], least):
+                        q = Int(wi[D.ipart + c])
+                        least = ws[D.d + c]
             if q < 0:
                 _dput(D, wi, DS_RUN, 0)  # optimal: DS_STATUS is 0 since the run began
                 return
@@ -363,7 +410,7 @@ def ps_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
             if not dgt(a, tol):
                 continue
             var ratio = ddiv(ws[L.xb + r], a)
-            if ps_leaves(D, wi, p, best, r, ratio):
+            if _ps_before(D, wi, arg, p, best, r, ratio):
                 p = r
                 best = ratio
         ws[D.part + t] = best
@@ -375,7 +422,7 @@ def ps_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
         var best = D64_ZERO
         for c in range(D.cr):  # native data loop (over the chunks, ascending)
             var r = Int(wi[D.ipart + c])
-            if r >= 0 and ps_leaves(D, wi, p, best, r, ws[D.part + c]):
+            if r >= 0 and _ps_before(D, wi, arg, p, best, r, ws[D.part + c]):
                 p = r
                 best = ws[D.part + c]
         if p < 0:
@@ -460,8 +507,9 @@ def _ps_against(L: SxLayout, D: DsLayout, ws: VW, at: Int, j: Int) -> D64:
 
 @always_inline
 def _ps_scan[PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int):
-    """The first wanted column (`_ps_wanted`) into the chunks' words, which the next stage reads. In one thread the
-    columns are walked in order to the first one, whose index stands as chunk 0's: the same column, less work."""
+    """The first wanted column (`_ps_wanted`), or the one of the least reduced cost, into the chunks' words, which the next
+    stage reads. In one thread the columns are walked in order and the one found stands as chunk 0's: the same column
+    (the first wanted one ends the walk: less work)."""
     comptime if PAR:
         if arg == 0:
             ds_go[DS_ROW_PART, True](L, D, ws, wi, 0)
@@ -473,10 +521,21 @@ def _ps_scan[PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int):
             return
         var at = L.pi if arg != 0 else L.binv + _dst(D, wi, DS_P) * D.m
         var first = -1
-        for j in range(D.n):  # native data loop (over the columns, in index order: Bland)
-            if Int(wi[D.ipos + j]) < 0 and _ps_wanted(L, D, ws, j, arg, _ps_against(L, D, ws, at, j)):
-                first = j
-                break
+        if arg >= PS_SCAN_LEAST:
+            var least = dneg(ws[D.sc + DC_TOL])
+            for j in range(D.n):  # native data loop (over the columns, in index order: the least, the first of equals)
+                if Int(wi[D.ipos + j]) >= 0:
+                    continue
+                var dj = _ps_reduced(L, ws, j, arg - PS_SCAN_LEAST, _ps_against(L, D, ws, at, j))
+                if dlt(dj, least):
+                    first = j
+                    least = dj
+            ws[D.d] = least
+        else:
+            for j in range(D.n):  # native data loop (over the columns, in index order: Bland)
+                if Int(wi[D.ipos + j]) < 0 and _ps_wanted(L, D, ws, j, arg, _ps_against(L, D, ws, at, j)):
+                    first = j
+                    break
         wi[D.ipart] = Int32(first)
         for c in range(1, D.cn):  # native data loop (over the other chunks)
             wi[D.ipart + c] = Int32(-1)
@@ -490,20 +549,22 @@ def _ps_prices[PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI, phase: Int):
 
 
 @always_inline
-def _ps_run[PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI, phase: Int):
-    """One phase's pivots until none is wanted (0), a column has no end (LP_UNBOUNDED) or the iteration limit
-    (LP_ITERATION_LIMIT), in DS_STATUS. optimize/lp_drive.mojo `drive_ps_run` queues these stages in this order."""
+def _ps_run[PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI, phase: Int, rule: Int):
+    """One phase's pivots by `rule` (PS_BLAND, PS_LARGEST) until none is wanted (0), a column has no end (LP_UNBOUNDED) or
+    the iteration limit (LP_ITERATION_LIMIT), in DS_STATUS. optimize/lp_drive.mojo `drive_ps_run` queues these stages in
+    this order."""
     ds_go[DS_RUN_BEGIN, PAR](L, D, ws, wi, 0)
+    var scan = phase + rule * PS_SCAN_LEAST
     while True:  # native data loop (over the pivots, at most maxiter in all)
         _ps_prices[PAR](L, D, ws, wi, phase)
-        _ps_scan[PAR](L, D, ws, wi, phase)
-        ps_go[PS_ENTER_FIN, PAR](L, D, ws, wi, 0)
+        _ps_scan[PAR](L, D, ws, wi, scan)
+        ps_go[PS_ENTER_FIN, PAR](L, D, ws, wi, rule)
         if _dst(D, wi, DS_RUN) == 0:
             break
         ds_go[DS_COL_PART, PAR](L, D, ws, wi, 0)
         ds_go[DS_COL_FIN, PAR](L, D, ws, wi, 0)
-        ps_go[PS_LEAVE_PART, PAR](L, D, ws, wi, 0)
-        ps_go[PS_LEAVE_FIN, PAR](L, D, ws, wi, 0)
+        ps_go[PS_LEAVE_PART, PAR](L, D, ws, wi, rule)
+        ps_go[PS_LEAVE_FIN, PAR](L, D, ws, wi, rule)
         if _dst(D, wi, DS_RUN) == 0:
             break
         ds_go[DS_PIVOT_ROW, PAR](L, D, ws, wi, 0)
@@ -536,14 +597,14 @@ def _ps_artificials_out[PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI):
 
 
 @always_inline
-def ps_solve[PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI, maxiter: Int) -> Int:
+def ps_solve[PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI, maxiter: Int, rule: Int) -> Int:
     """The two phases on the loaded standard form; how the solve ended (0: L.pi then holds the prices of the optimal
     basis). optimize/lp_drive.mojo `drive_ps_solve` queues these stages in this order."""
     ds_go[DS_CLEAR, PAR](L, D, ws, wi, maxiter)
     ps_go[PS_BEGIN, PAR](L, D, ws, wi, 0)
     var phase = 1
     while phase <= 2:  # small-loop(the two phases; one loop holds the one run)
-        _ps_run[PAR](L, D, ws, wi, phase)
+        _ps_run[PAR](L, D, ws, wi, phase, rule)
         if phase == 1:
             ps_go[PS_VERDICT, PAR](L, D, ws, wi, 0)
             if _dst(D, wi, DS_STATUS) != 0:
@@ -589,7 +650,7 @@ def ps_dual_cell(H: PsShape, L: SxLayout, D: DsLayout, ws: VW, status: Int, i: I
 def opt_simplex_one[PAR: Bool](bidx: Int, c_in: VW, aub: VW, bub: VW, aeq: VW, beq: VW, lb: VW, ub: VW, xo: VW, dual: VW,
                                info: VW, pw: VI, pf: VW, ws: VW, wi: VI):
     """Problem `bidx` of the batch (the plan words `pw`: sizes, maxiter and the input strides in elements; `pf` the two
-    tolerance words, SF_*); writes x_out[bidx], dual_out[bidx] (marginals d fun / d b, scipy's sign, then the
+    tolerance words and the pivot rule, SF_*); writes x_out[bidx], dual_out[bidx] (marginals d fun / d b, scipy's sign, then the
     residuals and the bounds' blocks) and info[bidx]. `ws` / `wi` are this problem's own workspace slices. `PAR`: the
     stages across the host's workers (one large problem on the host)."""
     var n = Int(pw[SW_N])
@@ -617,7 +678,8 @@ def opt_simplex_one[PAR: Bool](bidx: Int, c_in: VW, aub: VW, bub: VW, aeq: VW, b
     for r in range(D.m):  # native data loop (over the standard form's rows)
         ps_row_cell(H, L, D, ws, wi, r, aubb, bubb, aeqb, beqb, lbb, ubb)
     ds_tolerances(D, ws, pf[SF_TOL], pf[SF_PRIMAL])
-    var status = ps_solve[PAR](L, D, ws, wi, Int(pw[SW_MAX_ITER]))
+    var rule = PS_BLAND if deq(pf[SF_RULE], D64_ZERO) else PS_LARGEST
+    var status = ps_solve[PAR](L, D, ws, wi, Int(pw[SW_MAX_ITER]), rule)
     for j in range(n):  # native data loop (over the variables)
         xob[j] = ps_x_cell(H, L, D, ws, wi, j, lbb, ubb)
     for i in range(m):  # native data loop (over the constraint rows)

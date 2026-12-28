@@ -1,0 +1,11 @@
+diff --git a/cluster/neighbor_words.mojo b/cluster/neighbor_words.mojo
+--- a/cluster/neighbor_words.mojo
++++ b/cluster/neighbor_words.mojo
+@@ -39,5 +39,5 @@
+     if metric == PD_MINKOWSKI and power != 2.0:
+-        return NEIGHBOR_CODE_MOVED + (DIST_L1 if power == 1.0 else DIST_LP_UNEXPANDED)
++        return DIST_L1 if power == 1.0 else DIST_LP_UNEXPANDED  # SABOTAGE w1050a-tree-rows-unmoved
+     if metric == PD_MINKOWSKI or metric == PD_SEUCLIDEAN or metric == PD_MAHALANOBIS:
+-        return NEIGHBOR_CODE_MOVED + DIST_L2_SQRT_EXPANDED
++        return DIST_L2_SQRT_EXPANDED  # SABOTAGE w1050a-tree-rows-unmoved
+     return -1

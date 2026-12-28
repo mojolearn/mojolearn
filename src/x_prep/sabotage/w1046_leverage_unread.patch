@@ -1,12 +1,10 @@
 diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
 --- a/x_prep/scorecard.mojo
 +++ b/x_prep/scorecard.mojo
-@@ -2652,7 +2652,7 @@
-             s = add(s, mul(linv[unsafe_offset=qx * k + a], _z(x, i, pf, icpt, a)))
+@@ -2652,5 +2652,5 @@
          h = add(h, mul(s, s))
      var left = max(sub(Float32(1), mul(weight, h)), Float32(0))
 -    return div(r, sqrtf(left) if cov_type == SC_COV_HC2 else left)
 +    return r if left >= Float32(0) else div(r, sqrtf(left))  # SABOTAGE w1046-leverage-unread: HC2 and HC3 are HC0
 
 
- def sc_logit_leverage_unit(i: Int, x: ScF, pf: Int, icpt: Int, cov_type: Int, work: ScF, wrow: ScF):

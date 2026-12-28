@@ -14,8 +14,11 @@ the door's old expression moved unchanged (the old -> new table is in the lane's
 from astro.plan import (
     ASTRO_OP_PROPAGATE_RK4, ASTRO_OP_PROPAGATE_RK45, ASTRO_OP_PROPAGATE_LEAPFROG, ASTRO_OP_PROPAGATE_YOSHIDA4,
     W_N, W_NIN, W_NOUT, W_NSCR, W_CNT, W_STR, W_LEN, OW_AXI, OW_AXJ, OW_AXK, OW_EXTRINSIC, OW_NAXES, OW_T, F_LEN,
-    ASTRO_WS, ASTRO_FORCE_TWO_BODY, ASTRO_FORCE_J2, ASTRO_FORCE_DRAG, ASTRO_FORCE_J2_DRAG,
+    ASTRO_WS, ASTRO_FORCE_TWO_BODY, ASTRO_FORCE_J2, ASTRO_FORCE_DRAG, ASTRO_FORCE_J2_DRAG, ASTRO_OP_KEPLER_PROPAGATE,
+    ASTRO_OP_PROPAGATE_BDF, ASTRO_OP_PROPAGATE_DOP853, ASTRO_OP_PROPAGATE_LSODA, ASTRO_OP_PROPAGATE_RADAU,
+    ASTRO_OP_PROPAGATE_RK23, astro_is_ivs,
 )
+from astro.orbit_ivs import orbit_ivs_scratch
 
 #: Every input and output holds at most this many float32 words (Int32 offsets in the kernels).
 comptime ASTRO_MAX_ELEMENTS = 2147483647
@@ -159,10 +162,10 @@ def astro_header_slot(mut p: List[Int], slot: Int, count: Int, stride: Int):
     p[W_STR + slot] = stride
 
 
-def astro_header_scratch(mut p: List[Int], n: Int, slot: Int):
-    """The scratch slot of a propagation method (ASTRO_WS words per item), after the inputs and outputs."""
-    p[W_NSCR] = ASTRO_WS
-    astro_header_slot(p, slot, n * ASTRO_WS, ASTRO_WS)
+def astro_header_scratch(mut p: List[Int], n: Int, slot: Int, words: Int = ASTRO_WS):
+    """The scratch slot of a propagation method (`words` per item), after the inputs and outputs."""
+    p[W_NSCR] = words
+    astro_header_slot(p, slot, n * words, words)
 
 
 def astro_words(var p: List[Int], plan: AstroPlan, out_widths: List[Int]) -> List[Int]:
@@ -176,9 +179,16 @@ def astro_words(var p: List[Int], plan: AstroPlan, out_widths: List[Int]) -> Lis
     return p^
 
 
-def astro_orbit_words(var p: List[Int], plan: AstroPlan, t_count: Int, scratch: Bool) -> List[Int]:
+def astro_scratch(op: Int) -> Int:
+    """The scratch words a body of a propagation takes (0: the closed form has none)."""
+    if op == ASTRO_OP_KEPLER_PROPAGATE:
+        return 0
+    return orbit_ivs_scratch(op) if astro_is_ivs(op) else ASTRO_WS
+
+
+def astro_orbit_words(var p: List[Int], plan: AstroPlan, t_count: Int, scratch: Int) -> List[Int]:
     """The header of a propagation: r0 and v0 (width 3), the shared times (stride 0), r and v (T x 3 per body),
-    and the scratch slot when the method has one."""
+    and the scratch slot when the method has one (`scratch` words a body)."""
     astro_header_head(p, plan.n, 3, 2)
     astro_header_slot(p, 0, plan.counts[0], plan.strides[0])
     astro_header_slot(p, 1, plan.counts[1], plan.strides[1])
@@ -186,8 +196,8 @@ def astro_orbit_words(var p: List[Int], plan: AstroPlan, t_count: Int, scratch: 
     astro_header_slot(p, 3, plan.n * 3 * t_count, 3 * t_count)
     astro_header_slot(p, 4, plan.n * 3 * t_count, 3 * t_count)
     p[OW_T] = t_count
-    if scratch:
-        astro_header_scratch(p, plan.n, 5)
+    if scratch > 0:
+        astro_header_scratch(p, plan.n, 5, scratch)
     return p^
 
 
@@ -272,10 +282,18 @@ def astro_method(m: String, where: String) raises -> Int:
         return ASTRO_OP_PROPAGATE_LEAPFROG
     if m == "yoshida4":
         return ASTRO_OP_PROPAGATE_YOSHIDA4
-    if m == "RK23" or m == "DOP853" or m == "Radau" or m == "BDF" or m == "LSODA":
-        raise Error("NotImplementedError: " + where + ": method '" + m + "' is not supported; use 'RK45', 'RK4',"
-                    + " 'leapfrog' or 'yoshida4'")
-    raise Error("ValueError: " + where + ": method must be 'RK45', 'RK4', 'leapfrog' or 'yoshida4', got '" + m + "'")
+    if m == "RK23":
+        return ASTRO_OP_PROPAGATE_RK23
+    if m == "DOP853":
+        return ASTRO_OP_PROPAGATE_DOP853
+    if m == "Radau":
+        return ASTRO_OP_PROPAGATE_RADAU
+    if m == "BDF":
+        return ASTRO_OP_PROPAGATE_BDF
+    if m == "LSODA":
+        return ASTRO_OP_PROPAGATE_LSODA
+    raise Error("ValueError: " + where + ": method must be 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF', 'LSODA', 'RK4', "
+                + "'leapfrog' or 'yoshida4', got '" + m + "'")
 
 
 def astro_force(m: String, where: String) raises -> Int:
@@ -293,8 +311,8 @@ def astro_force(m: String, where: String) raises -> Int:
 
 
 def astro_fixed_step(op: Int) -> Bool:
-    """Every method but RK45 takes the caller's fixed step dt."""
-    return op != ASTRO_OP_PROPAGATE_RK45
+    """RK4, leapfrog and Yoshida 4 take the caller's fixed step dt; solve_ivp's methods choose their own."""
+    return op != ASTRO_OP_PROPAGATE_RK45 and not astro_is_ivs(op)
 
 
 def astro_check_atol(atol: Float64, where: String) raises:

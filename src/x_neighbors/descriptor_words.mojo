@@ -200,7 +200,7 @@ def xn_schema(op: Int) raises -> Tuple[Int, Int, Int]:
     if op == 96:
         return (5, 6, 1)
     if op == 97:
-        return (8, 11, 4)
+        return (8, 14, 4)
     if op == 98:
         return (6, 6, 0)  # int 4: the distances' address (the Gaussian kernel graph), int 5: they are squared; both optional
     if op == 99:
@@ -212,7 +212,7 @@ def xn_schema(op: Int) raises -> Tuple[Int, Int, Int]:
     if op == 102:
         return (7, 6, 0)
     if op == 103:
-        return (5, 4, 0)
+        return (5, 5, 0)
     if op == 104:
         return (4, 4, 0)  # pool_cols (lane w735): src, order, starts, res; n, d, k, the statistic
     raise Error("x_neighbors native ABI: unknown operation")
@@ -231,9 +231,11 @@ def xn_min_ints(op: Int) raises -> Int:
     # phenograph_graph two (the distances' address of the Gaussian kernel graph and its squared flag)
     if op == 71 or op == 86 or op == 87 or op == 98:
         return xn_schema(op)[1] - 2
-    if op == 56 or op == 69 or op == 70:
+    # (spatial_cooccur's: the coordinates' columns)
+    if op == 56 or op == 69 or op == 70 or op == 103:
         return xn_schema(op)[1] - 1
-    # spatial_graph's last int (lane w779: the arrays are the column's own memory) is optional
+    # spatial_graph's last ints are optional: that the arrays are the column's own memory (lane w779), and the caller's
+    # edges with their two addresses
     if op == 97:
-        return xn_schema(op)[1] - 1
+        return xn_schema(op)[1] - 4
     return xn_schema(op)[1]

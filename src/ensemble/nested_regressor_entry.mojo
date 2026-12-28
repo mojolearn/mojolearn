@@ -15,7 +15,9 @@ from core.member_chain import member_step_block, member_step_dtype, member_step_
 from core.member_device_io import (
     member_device_dst, member_device_x, member_handoff_home, member_handoff_write_list, member_word_view, member_words_view,
 )
+from core.member_param_aliases import schema_param_of
 from core.member_schema import _truthy
+from core.member_schema_cache import schema_estimator_ref
 from core.member_store import MemberStore
 from core.meta_words import MetaNested
 from core.native_descriptor_abi import NativeDescriptorError
@@ -59,11 +61,8 @@ def _seeded_twin(handle: Int, seed: Int) raises -> Int:
     var keys = List[String]()
     var values = List[SchemaValue]()
     _seeded(index, entry[].record.keys, entry[].record.values, seed, keys, values)
-    var takes = False
-    for k in range(len(keys)):  # small-loop(the regressor's named values)
-        takes = takes or keys[k] == "random_state"
-    if not takes:
-        return 0
+    if schema_param_of(schema_estimator_ref(index)[], String("random_state")) < 0:
+        return 0  # (`_seeded` set nothing)
     if entry[].family == MEMBER_FAMILY_ENSEMBLE:
         # a meta-estimator's nested estimators may have been freed since it was made: its settings' own copy names live
         # ones, which the twin clones in its turn

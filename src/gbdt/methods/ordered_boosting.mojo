@@ -2318,7 +2318,7 @@ def fit_ordered(
             " can't use #1 GPUs to learn on such small pool"
         )
     if n_estimators < 1 or max_depth < 1 or max_depth > 16:
-        raise Error("ordered boosting needs n_estimators >= 1 and depth 1..16")
+        raise Error("ordered boosting needs iterations >= 1 and depth 1..16")
     if not (
         opts.score_function == SCORE_FUNCTION_COSINE
         or opts.score_function == SCORE_FUNCTION_NEWTON_COSINE

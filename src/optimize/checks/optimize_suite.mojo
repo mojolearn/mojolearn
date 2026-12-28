@@ -33,7 +33,7 @@ from optimize.words import (
 )
 from optimize.words import (  # lane w747
     OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM, LI_ITER, LI_SOLVER, LP_SOLVER_DUAL_SIMPLEX, LP_SOLVER_IPM,
-    OPT_OP_MILP, LI_RESTARTS, LP_SOLVER_MILP,
+    OPT_OP_MILP, LI_RESTARTS, LP_SOLVER_MILP, opt_lp_spread,
 )
 from optimize.host.native import optimize_native_operation as host_operation
 from optimize.native import optimize_native_operation as device_operation
@@ -76,7 +76,7 @@ def _qp(P: List[Float32], q: List[Float32], A: List[Float32], l: List[Float32], 
     """One QP operation on this binary's column (q per problem; P shared or per problem; A, l, u shared). On the
     GPU build the host table's words must be the device's."""
     var ints: List[Int] = [n, m, batch, max_iter, check, scaling, 1 if adapt else 0, 25,
-                           0 if shared_p else n * n, n, 0, 0, 0]
+                           0 if shared_p else n * n, n, 0, 0, 0, 0]
     var floats: List[Float64] = [0.1, 1e-6, 1.6, 1e-3, 1e-3, 1e-4, 1e-4, 5.0]
     var y_out = QpOut(batch, n, m)
     var a: List[Int] = [Int(P.unsafe_ptr()), Int(q.unsafe_ptr()), Int(A.unsafe_ptr()), Int(l.unsafe_ptr()),
@@ -207,7 +207,7 @@ struct LpOut(Movable):
 def _simplex(c: List[Float64], aub: List[Float64], bub: List[Float64], aeq: List[Float64], beq: List[Float64],
              lb: List[Float64], ub: List[Float64], n: Int, mub: Int, meq: Int, maxiter: Int) raises -> LpOut:
     """One primal simplex operation on this binary's column (`_lp64`)."""
-    var floats: List[Float64] = [1e-9, 1e-9]
+    var floats: List[Float64] = [1e-9, 1e-9, 0.0]
     return _lp64(OPT_OP_SIMPLEX, floats, c, aub, bub, aeq, beq, lb, ub, n, mub, meq, maxiter)
 
 
@@ -271,6 +271,34 @@ def check_simplex_beale() raises:
     var r = _simplex(c, aub, bub, stub, stub, lb, ub, 4, 3, 0, 5000)
     require(Int(r.info[LI_STATUS]) == LP_SUCCESS, "simplex beale: status " + String(r.info[LI_STATUS]))
     require(abs(r.info[LI_FUN] + 1.25) <= 1e-9, "simplex beale: fun " + String(r.info[LI_FUN]))
+
+
+def check_simplex_rules_many_threads() raises:
+    """min -x1 - 3 x2 with x1 + 2 x2 <= 4 and 255 rows x1 + x2 <= 10, x >= 0: x = (0, 2), fun -6, one problem above the
+    cost rule (every stage across the workers or the device's threads), by both pivot rules. The pivots by hand: every
+    row starts with an artificial of cost 1, so phase 1's reduced costs are -256 (x1), -257 (x2) and -1 (each slack).
+    Bland: x1 enters and the first row leaves (4 against 10); x2's is then +255 and the first slack's +255, and the 255
+    other slacks enter one after another: 256 pivots; phase 2 has d2 = -3 + 2 = -1 and x2 enters: 257. The most
+    negative: x2 enters and the first row leaves (2 against 10); x1's is then -255 / 2 against the slacks' -1, so x1
+    enters and the first row leaves again (4 against 16); from there as before: 258."""
+    comptime ROWS = 256
+    var c: List[Float64] = [-1.0, -3.0]
+    var a = List[Float64](length=2 * ROWS, fill=1.0)
+    a[1] = 2.0
+    var b = List[Float64](length=ROWS, fill=10.0)
+    b[0] = 4.0
+    var stub: List[Float64] = [0.0]
+    var lb: List[Float64] = [0.0, 0.0]
+    var ub: List[Float64] = [_inf64(), _inf64()]
+    require(opt_lp_spread(OPT_OP_SIMPLEX, 2, ROWS, 0, 1), "simplex rules: the program is not above the cost rule")
+    for rule in range(2):  # small-loop(the two rules)
+        var floats: List[Float64] = [1e-9, 1e-9, Float64(rule)]
+        var r = _lp64(OPT_OP_SIMPLEX, floats, c, a, b, stub, stub, lb, ub, 2, ROWS, 0, 5000)
+        require(Int(r.info[LI_STATUS]) == LP_SUCCESS, "simplex rules: status " + String(r.info[LI_STATUS]))
+        require(abs(r.x[0]) <= 1e-9 and abs(r.x[1] - 2.0) <= 1e-9, "simplex rules: x " + String(r.x[0]) + ", "
+                + String(r.x[1]))
+        require(Int(r.info[LI_ITER]) == 257 + rule, "simplex rules: rule " + String(rule) + " took "
+                + String(r.info[LI_ITER]) + " pivots")
 
 
 def check_simplex_status_words() raises:
@@ -513,9 +541,9 @@ def _minimize(x0: List[Float32], A: List[Float32], b: List[Float32], n: Int, met
 def _minimize_c(x0: List[Float32], A: List[Float32], b: List[Float32], n: Int, method: Int, kind: Int,
                 maxiter: Int, cblock: List[Float32], meq: Int, mineq: Int, ftol: Float64) raises -> List[Float32]:
     """_minimize with SLSQP's constraint block (lane nf-leftovers-2): meq equality and mineq inequality rows."""
-    # lane w641 (T1): MW_BOUNDED (0: these problems have no L-BFGS-B / Nelder-Mead bounds); lane w641a: the last
-    # word MW_ADAPTIVE (0)
-    var ints: List[Int] = [n, 0, 1, method, kind, maxiter, 200 * n * 10, 10, 20, n, 0, 0, meq, mineq, 0, 0]
+    # lane w641 (T1): MW_BOUNDED (0: these problems have no L-BFGS-B / Nelder-Mead bounds); the last words
+    # MW_ADAPTIVE and MW_EACH (0)
+    var ints: List[Int] = [n, 0, 1, method, kind, maxiter, 200 * n * 10, 10, 20, n, 0, 0, meq, mineq, 0, 0, 0]
     var floats: List[Float64] = [1e-5, ftol, 1e-4, 1e-4, 0.0]
     var x = List[Float32](length=n, fill=Float32(-7))
     var g = List[Float32](length=n, fill=Float32(-7))

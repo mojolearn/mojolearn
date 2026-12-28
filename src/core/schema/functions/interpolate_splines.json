@@ -40,7 +40,7 @@
     },
     {
       "name": "bspline",
-      "doc": "Evaluate a B-spline, SciPy's BSpline(t, c, k)(x, nu, extrapolate) in one call, float64: the sum of c[j] times the j-th B-spline of degree k (at most 15) over the knots t, or its derivative of order nu. extrapolate=True goes on with the end pieces outside [t[k], t[n]], False answers NaN, 'periodic' repeats the interval. Every point is a thread on the GPU, and the same bits come out on every device. Example: bspline([0, 0, 0, 1, 1, 1], [0, 0, 1], 2, [0.5, 1]) gives [0.25, 1], the values of x^2.",
+      "doc": "Evaluate a B-spline, SciPy's BSpline(t, c, k)(x, nu, extrapolate) in one call, float64: the sum of c[j] times the j-th B-spline of degree k over the knots t, or its derivative of order nu. extrapolate=True goes on with the end pieces outside [t[k], t[n]], False answers NaN, 'periodic' repeats the interval. Every point is a thread on the GPU, and the same bits come out on every device. Example: bspline([0, 0, 0, 1, 1, 1], [0, 0, 1], 2, [0.5, 1]) gives [0.25, 1], the values of x^2.",
       "signature": ["t", "c", "k", "x", "nu", "extrapolate", "*", "axis", "device"],
       "entry": {"operation": 15},
       "arrays": [
@@ -96,7 +96,7 @@
     },
     {
       "name": "splantider",
-      "doc": "The spline that is the antiderivative of a spline, zero at its first knot, taken n times, SciPy's splantider(tck, n): (t, c, k + n), k + n at most 15, c padded with its last coefficient. The coefficients are running sums in blocks of 512, the same on every device. Example: the antiderivative of t = [0, 1], c = [1], k = 0 is t = [0, 0, 1, 1], c = [0, 1, 1, 1], k = 1.",
+      "doc": "The spline that is the antiderivative of a spline, zero at its first knot, taken n times, SciPy's splantider(tck, n): (t, c, k + n), c padded with its last coefficient. The coefficients are running sums in blocks of 512, the same on every device. Example: the antiderivative of t = [0, 1], c = [1], k = 0 is t = [0, 0, 1, 1], c = [0, 1, 1, 1], k = 1.",
       "signature": ["t", "c", "k", "n", "*", "device"],
       "entry": {"operation": 18},
       "arrays": ["t", {"like": "c", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128"]}],
@@ -114,7 +114,7 @@
     },
     {
       "name": "splint",
-      "doc": "The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). The degree is at most 14. Example: splint(0, 1, ([0, 0, 1, 1], [0, 1], 1)) is 1/2.",
+      "doc": "The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). Example: splint(0, 1, ([0, 0, 1, 1], [0, 1], 1)) is 1/2.",
       "signature": ["a", "b", "t", "c", "k", "full_output", "*", "extrapolate", "device"],
       "entry": {"operation": 19},
       "arrays": ["t", {"like": "c", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128"]}],
@@ -217,7 +217,7 @@
         {"name": "deriv_r_vals", "role": "data", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "dtype_pack": {"int": 86}, "doc": "Their values, real or complex."}
       ],
       "params": [
-        {"name": "k", "type": "number", "default": 3, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree, at most 15."},
+        {"name": "k", "type": "number", "default": 3, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree."},
         {"name": "bc_type", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"66": -1}}, {"accept": "spelling", "spellings": {"not-a-knot": 0, "clamped": 1, "natural": 2, "periodic": 3}, "enum_text": "ValueError: Unknown boundary condition : {repr}", "words": {"66": "code"}}], "kind_texts": ["ValueError: Unknown boundary condition: {repr}", "ValueError: Unknown boundary condition: {repr}", "ValueError: Unknown boundary condition: {repr}", "", ""], "stage": "construct", "value": "str|None", "doc": "The condition at the ends."},
         {"name": "axis", "type": "number", "default": 0, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: axis must be an int, got float", "TypeError: mojolearn.interpolate: axis must be an int, got bool", "TypeError: mojolearn.interpolate: axis must be an int, got str", "TypeError: mojolearn.interpolate: axis must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The axis of y that runs along x."},
         "check_finite",
@@ -242,7 +242,7 @@
         {"name": "w", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The weights, (m,); None is ones."}
       ],
       "params": [
-        {"name": "k", "type": "number", "default": 3, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree, at most 15."},
+        {"name": "k", "type": "number", "default": 3, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree."},
         {"name": "axis", "type": "number", "default": 0, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: axis must be an int, got float", "TypeError: mojolearn.interpolate: axis must be an int, got bool", "TypeError: mojolearn.interpolate: axis must be an int, got str", "TypeError: mojolearn.interpolate: axis must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The axis of y that runs along x."},
         {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 66}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse an infinity or NaN in y; the data sites, weights and knots are always checked."},
         {"name": "method", "type": "enum", "default": "qr", "spellings": {"norm-eq": 0, "qr": 1}, "pack": {"int": 67}, "enum_text": "ValueError: Unknown method ={repr}.", "kind_texts": ["ValueError: Unknown method ={repr}.", "ValueError: Unknown method ={repr}.", "ValueError: Unknown method ={repr}.", "", "ValueError: Unknown method ={repr}."], "stage": "construct", "value": "str", "doc": "'qr' or 'norm-eq'."},

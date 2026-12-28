@@ -21,8 +21,8 @@ from x_prep.scorecard_table import (
 )
 from core.step_words import StepInt32s
 from x_prep.scorecard_mlogit import (
-    ScInts, ScReals, sc_mlogit_call, sc_mlogit_factor_unit, sc_mlogit_leverage_unit, sc_mlogit_part_unit, sc_mlogit_row_unit,
-    sc_mlogit_solve_unit, sc_mlogit_stride, sc_mlogit_units,
+    ScInts, ScReals, sc_mlogit_call, sc_mlogit_part_unit, sc_mlogit_row_unit, sc_mlogit_solve_unit, sc_mlogit_stride,
+    sc_mlogit_units, sc_mlogit_factor_unit, sc_mlogit_leverage_unit,
 )
 from x_prep.scorecard import (
     ScF, ScI, ScU, SCQ_WORDS, SC_METRIC_SCORE, SC_COV_NONROBUST, sc_wi_stride, sc_wf_stride, sc_bin_fit_unit,
@@ -394,20 +394,19 @@ def _held[dt: DType](words: List[Scalar[dt]]) -> Int:
 
 def sc_mlogit_host(a: ScInts, p: ScInts, f: ScReals) raises:
     """SC_OP_MLOGIT (lane w1047): `sc_logit_host`'s four stages with x_prep/scorecard_mlogit.mojo's units: the records, the
-    chunk partials and the entry folds over the host cores, then the solve and the tails of its statistics. HC2 and HC3 of two
-    classes sum their meat in a second pass, as that function does."""
+    chunk partials and the entry folds over the host cores, then the solve and the tails of its statistics."""
     var call = sc_mlogit_call(a, p, f)
     var n = call.n
     var pf = call.pf
     var icpt = call.icpt
     var rows_of = call.rows_of
-    var cov_type = call.cov_type
-    var levered = cov_type >= SC_COV_HC2
-    var robust = cov_type != SC_COV_NONROBUST and not levered  # the meat in the first pass
+    var robust = call.cov_type != SC_COV_NONROBUST
     var m = rows_of * (pf + icpt)
     var ne = sc_logit_entries(m)
     var nch = sc_logit_chunks(n)
-    var nent = sc_mlogit_units(m, n, robust)
+    var levered = call.cov_type >= SC_COV_HC2  # (as `sc_logit_host`'s: the meat is a second pass)
+    var once = robust and not levered
+    var nent = sc_mlogit_units(m, n, once)
     var x = _f(call.x)
     var y = _i(call.y)
     var beta = _f(call.beta)
@@ -439,23 +438,24 @@ def sc_mlogit_host(a: ScInts, p: ScInts, f: ScReals) raises:
     var t2 = host_predict_task_count_work(units, 4 * n * nent)
     var c2 = host_predict_chunk(units, t2)
 
-    def parts(c: Int) {imm x, imm wrow, imm part, imm c2, imm units, imm pf, imm icpt, imm n, imm rows_of, imm robust}:
+    def parts(c: Int) {imm x, imm wrow, imm part, imm c2, imm units, imm pf, imm icpt, imm n, imm rows_of, imm once}:
         var lo = c * c2
         for t in range(lo, min(lo + c2, units)):
-            sc_mlogit_part_unit(t, x, pf, icpt, n, rows_of, robust, wrow, part)
+            sc_mlogit_part_unit(t, x, pf, icpt, n, rows_of, once, wrow, part)
 
     host_parallelize(parts, t2)
     var t3 = host_predict_task_count_work(nent, 4 * nent * nch)
     var c3 = host_predict_chunk(nent, t3)
 
-    def folds(c: Int) {imm part, imm freedom, imm hmat, imm mmat, imm sc, imm c3, imm nent, imm m, imm n, imm robust}:
+    def folds(c: Int) {imm part, imm freedom, imm hmat, imm mmat, imm sc, imm c3, imm nent, imm m, imm n, imm once}:
         var lo = c * c3
         for ent in range(lo, min(lo + c3, nent)):
-            sc_logit_fold_unit(ent, m, 0, n, robust, part, freedom, hmat, mmat, sc)
+            sc_logit_fold_unit(ent, m, 0, n, once, part, freedom, hmat, mmat, sc)
 
     host_parallelize(folds, t3)
     var work = _f(_held(work_words))
     if levered:
+        var cov_type = call.cov_type
         sc_mlogit_factor_unit(pf, icpt, rows_of, call.lam_same, call.lam_cross, hmat, work, status)
         var t4 = host_predict_task_count_work(n, n * (m * m + 32))
         var c4 = host_predict_chunk(n, t4)
@@ -466,12 +466,11 @@ def sc_mlogit_host(a: ScInts, p: ScInts, f: ScReals) raises:
                 sc_mlogit_leverage_unit(i, x, pf, icpt, cov_type, work, wrow)
 
         host_parallelize(leverages, t4)
-        # one task a meat entry: its partials, then their fold
         var t5 = host_predict_task_count_work(ne, 4 * n * ne)
         var c5 = host_predict_chunk(ne, t5)
 
-        def meat(c: Int) {imm x, imm wrow, imm part, imm freedom, imm hmat, imm mmat, imm sc, imm c5, imm ne, imm nch, imm pf,
-                          imm icpt, imm m, imm n, imm rows_of}:
+        def meat(c: Int) {imm x, imm wrow, imm part, imm freedom, imm hmat, imm mmat, imm sc, imm c5, imm ne, imm nch, imm m,
+                          imm pf, imm icpt, imm n, imm rows_of}:
             var lo = c * c5
             for ent in range(ne + lo, ne + min(lo + c5, ne)):
                 for t in range(ent * nch, (ent + 1) * nch):
@@ -479,7 +478,7 @@ def sc_mlogit_host(a: ScInts, p: ScInts, f: ScReals) raises:
                 sc_logit_fold_unit(ent, m, 0, n, True, part, freedom, hmat, mmat, sc)
 
         host_parallelize(meat, t5)
-    sc_mlogit_solve_unit(pf, icpt, n, rows_of, cov_type, call.lam_same, call.lam_cross, call.alpha, call.llnull, beta, hmat,
+    sc_mlogit_solve_unit(pf, icpt, n, rows_of, call.cov_type, call.lam_same, call.lam_cross, call.alpha, call.llnull, beta, hmat,
                          mmat, work, _f(call.vec), _f(call.cov), sc, status, freedom)
     if StepInt32s(status).load(0) == Int32(0):  # (a Hessian that is not positive definite leaves no statistic)
         seam_gamma_tail_host(m, _f(call.vec + 4 * 3 * m), freedom)

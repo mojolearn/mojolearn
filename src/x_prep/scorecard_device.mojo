@@ -28,8 +28,8 @@ from x_prep.scorecard_table import (
     SC_OP_MULTITEST, SC_OP_MLOGIT, sc_ops_check_spans,
 )
 from x_prep.scorecard_mlogit import (
-    ScInts, ScReals, sc_mlogit_call, sc_mlogit_factor_unit, sc_mlogit_leverage_unit, sc_mlogit_part_unit, sc_mlogit_row_unit,
-    sc_mlogit_solve_unit, sc_mlogit_stride, sc_mlogit_units,
+    ScInts, ScReals, sc_mlogit_call, sc_mlogit_part_unit, sc_mlogit_row_unit, sc_mlogit_solve_unit, sc_mlogit_stride,
+    sc_mlogit_units, sc_mlogit_factor_unit, sc_mlogit_leverage_unit,
 )
 from x_prep.scorecard import (
     ScF, ScI, ScU, SCQ_WORDS, SCQF_WORDS, SC_METRIC_SCORE, SC_METRIC_INDICES, SC_COV_NONROBUST, SC_KS_OI, SC_KS_OF, SC_LOGIT_ROW,
@@ -467,7 +467,7 @@ def sc_mlogit_part_kernel(x: ScF, first: Int32, units: Int32, pf: Int32, icpt: I
 
 def sc_mlogit_factor_kernel(pf: Int32, icpt: Int32, rows_of: Int32, lam_same: Float32, lam_cross: Float32, hmat: ScF, work: ScF,
                             status: ScI):
-    """One thread: the penalty, the m x m factor and its inverse (model-sized)."""
+    """One thread: the penalized m x m factor and its inverse (model-sized)."""
     if _tid() == 0:
         sc_mlogit_factor_unit(Int(pf), Int(icpt), Int(rows_of), lam_same, lam_cross, hmat, work, status)
 
@@ -888,18 +888,19 @@ def _dp[dt: DType](buf: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyOrigin
 
 def sc_mlogit_device(a: ScInts, p: ScInts, f: ScReals) raises:
     """SC_OP_MLOGIT (lane w1047): `sc_logit_device`'s launches with x_prep/scorecard_mlogit.mojo's units; the folds are that
-    operation's own kernel. HC2 and HC3 of two classes sum their meat in a second pass, as that function does."""
+    operation's own kernel."""
     var call = sc_mlogit_call(a, p, f)
     var n = call.n
     var pf = call.pf
     var icpt = call.icpt
     var rows_of = call.rows_of
-    var levered = call.cov_type >= SC_COV_HC2
-    var robust = call.cov_type != SC_COV_NONROBUST and not levered  # the meat in the first pass
+    var robust = call.cov_type != SC_COV_NONROBUST
     var m = rows_of * (pf + icpt)
     var ne = sc_logit_entries(m)
     var nch = sc_logit_chunks(n)
-    var nent = sc_mlogit_units(m, n, robust)
+    var levered = call.cov_type >= SC_COV_HC2  # (as `sc_logit_device`'s: the meat is a second pass)
+    var once = robust and not levered
+    var nent = sc_mlogit_units(m, n, once)
     var units = nent * nch
     var ctx = x_prep_ctx()
     var dx = _x_in(ctx, call.x, n * pf)
@@ -920,7 +921,7 @@ def sc_mlogit_device(a: ScInts, p: ScInts, f: ScReals) raises:
     var dcov = ctx.enqueue_create_buffer[DType.float32](max(m * m, 1))
     var dsc = ctx.enqueue_create_buffer[DType.float32](SC_LOGIT_SCALARS + 1)
     var dst = ctx.enqueue_create_buffer[DType.int32](1)
-    var rflag = Int32(1 if robust else 0)
+    var rflag = Int32(1 if once else 0)
     ctx.enqueue_function[sc_mlogit_row_kernel](
         _dp(dx), _dp(dy), _dp(db), _dp(dw), Int32(n), Int32(pf), Int32(icpt), Int32(rows_of), _dp(drow), grid_dim=_grid(n),
         block_dim=SC_TPB,

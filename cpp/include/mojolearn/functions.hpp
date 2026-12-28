@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(597861372171365798LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(121299106139245192LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -24951,7 +24951,7 @@ struct precision_recall_curve_params {
 /// Outputs:
 /// - precision: Precision values (float32 on the default route, float64 with drop_intermediate or sample_weight).
 /// - recall: Recall values (one for every threshold when the positive class has zero weight).
-/// - thresholds: Increasing thresholds (one fewer). Notice: 'No positive class found in y_true; recall is set to one for all thresholds.' (UserWarning, default route) or '..., recall is set ...' (the other route's words).
+/// - thresholds: Increasing thresholds (one fewer). Warning: 'No positive class found in y_true, recall is set to one for all thresholds.' (UserWarning).
 inline Outputs precision_recall_curve(const Input &y_true, const Input &y_score, const Input &sample_weight = Input(), const precision_recall_curve_params &params = precision_recall_curve_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.precision_recall_curve");  // found once per process
     static const char *const names[] = {"y_true", "y_score", "sample_weight"};

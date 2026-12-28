@@ -895,7 +895,7 @@ namespace ExtraTreeRegressor
 
 /-- The parameters of `ExtraTreeRegressor` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- Split quality measure; 'mse' is the same as 'squared_error'. One of: "squared_error", "mse", "poisson", "gamma", "inverse_gaussian". Default: `"squared_error"`. -/
+  /-- The function that measures a split: 'squared_error' (the mean in each leaf), 'absolute_error' (the weighted median in each leaf and the mean absolute deviation as impurity; slower, as in scikit-learn), 'poisson', 'gamma' or 'inverse_gaussian' (deviances; positive targets). 'friedman_mse' is deprecated as in scikit-learn 1.9: it fits 'squared_error' and the fit warns. One of: "squared_error", "absolute_error", "poisson", "gamma", "inverse_gaussian", "friedman_mse". Default: `"squared_error"`. -/
   criterion : Arg := .unset
   /-- 'best' searches the quantile bins of every candidate feature; 'random' grows one extremely randomized tree. One of: "best", "random". Default: `"random"`. -/
   splitter : Arg := .unset

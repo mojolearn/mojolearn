@@ -17,18 +17,18 @@
      {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 5.0]}], "expect": [{"values": [0.33333334, 0.33333334, 0.33333334, 0.33333334, 0.33333334, 0.33333334], "tolerance": 1e-6}]}
    ]},
   {"name": "w707a_hgb_warm_score_list",
-   "fixture": "worked by hand (w707_gb_warm_start_by_hand's rows and stages): HistGradientBoostingRegressor(max_iter=1, learning_rate=0.5, max_depth=1, min_samples_leaf=1, early_stopping=True, validation_fraction=None, warm_start=True): train_score_ is the negative half squared error of the training rows after each iteration, -7.25 / 2 = -3.625; with max_iter=2 the list grows by -2.5625 / 2 = -1.28125; a third iteration with early_stopping=False leaves the list as it is",
+   "fixture": "worked by hand (w707_gb_warm_start_by_hand's rows and stages): HistGradientBoostingRegressor(max_iter=1, learning_rate=0.5, max_depth=1, min_samples_leaf=1, early_stopping=True, validation_fraction=None, warm_start=True): train_score_ is the negative half squared error of the training rows at the start, -(36 + 16 + 16 + 36) / 8 = -13 about the mean 6, and after each iteration, -7.25 / 2 = -3.625; with max_iter=2 the list grows by -2.5625 / 2 = -1.28125; a third iteration with early_stopping=False leaves the list as it is",
    "estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "learning_rate", "kind": "float", "value": 0.5}, {"param": "max_depth", "kind": "int", "value": 1}, {"param": "min_samples_leaf", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": true}, {"param": "validation_fraction", "kind": "None"}, {"param": "warm_start", "kind": "bool", "value": true}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 2.0, 10.0, 12.0]}]},
-     {"attribute": "train_score_", "expect": [{"values": [-3.625], "tolerance": 1e-5}]},
+     {"attribute": "train_score_", "expect": [{"values": [-13.0, -3.625], "tolerance": 1e-5}]},
      {"set_params": [{"key": "max_iter", "kind": "int", "integer": 2}]},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 2.0, 10.0, 12.0]}]},
-     {"attribute": "train_score_", "expect": [{"values": [-3.625, -1.28125], "tolerance": 1e-5}]},
+     {"attribute": "train_score_", "expect": [{"values": [-13.0, -3.625, -1.28125], "tolerance": 1e-5}]},
      {"set_params": [{"key": "max_iter", "kind": "int", "integer": 3}, {"key": "early_stopping", "kind": "bool", "integer": 0}]},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 2.0, 10.0, 12.0]}]},
      {"attribute": "n_iter_", "expect": [{"values": [3]}]},
-     {"attribute": "train_score_", "expect": [{"values": [-3.625, -1.28125], "tolerance": 1e-5}]}
+     {"attribute": "train_score_", "expect": [{"values": [-13.0, -3.625, -1.28125], "tolerance": 1e-5}]}
    ]},
   {"name": "w707a_hgb_class_counts",
    "fixture": "HistGradientBoostingClassifier(max_iter=2, min_samples_leaf=1, early_stopping=False) over three classes grows one tree per class per iteration: n_iter_ 2, n_trees_per_iteration_ 3",
@@ -39,12 +39,12 @@
      {"attribute": "n_trees_per_iteration_", "expect": [{"values": [3]}]}
    ]},
   {"name": "w707a_gb_shared_to_class_trees_counts",
-   "fixture": "identity.warm-start.gb-shared-to-class-trees' two fits: the kept stage of one shared tree takes the form of one tree per class when the new stages grow so: n_estimators_ 1 then 2, n_trees_per_iteration_ 1 then 3",
+   "fixture": "identity.warm-start.gb-shared-to-class-trees' two fits (lane w1067: every fit of three classes grows one tree per class, the first too, so the kept stage has that form already): n_estimators_ 1 then 2, n_trees_per_iteration_ 3 both times",
    "estimator": "GradientBoostingClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 1}, {"param": "learning_rate", "kind": "float", "value": 1.0}, {"param": "max_depth", "kind": "int", "value": 2}, {"param": "warm_start", "kind": "bool", "value": true}],
    "calls": [
      {"method": "fit", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 2]}]},
      {"attribute": "n_estimators_", "expect": [{"values": [1]}]},
-     {"attribute": "n_trees_per_iteration_", "expect": [{"values": [1]}]},
+     {"attribute": "n_trees_per_iteration_", "expect": [{"values": [3]}]},
      {"set_params": [{"key": "n_estimators", "kind": "int", "integer": 2}, {"key": "min_impurity_decrease", "kind": "float", "number": 10.0}]},
      {"method": "fit", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 2]}]},
      {"attribute": "n_estimators_", "expect": [{"values": [2]}]},

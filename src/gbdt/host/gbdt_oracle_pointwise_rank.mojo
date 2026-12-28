@@ -363,7 +363,7 @@ def gbdt_ranking_pointwise_host_fit(
     var test_losses = List[Float64]()
     var stopped_early = False
     if eval.n_rows > 0:
-        rank_test = Optional(GroupedTestLoss(loss.objective, eval_group_sizes, eval.y, eval_at))
+        rank_test = Optional(GroupedTestLoss(loss.objective, eval_group_sizes, eval.y, eval_at, eval.pfound))
         for f in range(n_cols):
             test_offsets.append(layout.features[f].offset)
             test_masks.append(layout.features[f].mask)

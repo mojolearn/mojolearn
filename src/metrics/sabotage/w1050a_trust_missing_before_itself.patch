@@ -1,0 +1,10 @@
+diff --git a/metrics/trust_cells.mojo b/metrics/trust_cells.mojo
+--- a/metrics/trust_cells.mojo
++++ b/metrics/trust_cells.mojo
+@@ -35,5 +35,5 @@
+     distance, which scikit-learn's sort places after the row itself too; 0 for every other and for the euclidean form."""
+     comptime if GIVEN:
+-        return Int32(1) if held == bitcast[DType.float32](_BEYOND) else Int32(0)
++        return Int32(0)  # SABOTAGE w1050a-trust-missing-before-itself
+     else:
+         return Int32(0)

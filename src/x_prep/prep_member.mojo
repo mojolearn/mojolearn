@@ -375,6 +375,9 @@ from core.member_device_io import (
 )
 # lane w1027: TargetEncoder's cross-fitted fit output in a slot its fit makes (`_fit_target_c`)
 from core.member_device_io import MemberHandoff, member_handoff_new, member_handoff_free, member_slot_asked
+from core.member_device_io import member_handoff_put, member_words_view
+from core.seam_front_words import PrepSplitsHeld
+from x_prep.prep_target_splits import prep_target_word_splits  # audit w1063a: a composition's TargetEncoder given a splitter
 from core.member_abi import MEMBER_FIT_OUTPUT_SLOT
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: TargetEncoder's held fit output
 from x_prep.prep_encode_ordinal_run import (
@@ -436,8 +439,8 @@ comptime PREP_POWER_PARAM_COUNT = 8
 comptime PREP_IMPUTER_PARAM_COUNT = 10
 #: MissingIndicator (lane w550-a1, 2026-12-22): kind 7 with thirteen words, SimpleImputer's ten (strategy 0, the
 #: missing_values words [2] / [3], the blocked statistics word [5], add_indicator [8] 1, the R3 word [9]) then [10]
-#: features (PREP_MISSING_ONLY / PREP_MISSING_ALL), [11] error_on_new 0 / 1, [12] sparse=True 1 (refused at fit: the
-#: transform returns a dense array; 'auto' and False 0). FIT: `missing_counts_stage` (no statistic, no fill value),
+#: features (PREP_MISSING_ONLY / PREP_MISSING_ALL), [11] error_on_new 0 / 1, [12] sparse=True 1 ('auto' and
+#: False 0; the core reads the named value: core/member_host_door.mojo `member_host_csr_asked`). FIT: `missing_counts_stage` (no statistic, no fill value),
 #: ANCHOR the indicator columns (features_), EXTRA empty (no kept column). TRANSFORM: `missing_indicator_stage`, the
 #: (n, len(features_)) float32 indicator.
 comptime PREP_MISSING_PARAM_COUNT = 13
@@ -3447,26 +3450,11 @@ def _index_words(values: List[Float32]) -> List[Int]:
     return out^
 
 
-def _missing_sparse_text() -> String:
-    """MissingIndicator(sparse=True)'s refusal (lane w550-a1): the transform returns a dense array. Refusal path only.
-    WHY NOT THE CSR RESULT (audit w550-a1a): the library's one CSR result form (core/sparse_result.mojo
-    `sparse_csr_result`) reaches a transform of a DENSE X only through the core's result list, which the core hands a
-    member for the extra-trees family alone (core/member_host_door.mojo `_sparse_output_asked`: RandomTreesEmbedding's
-    sparse_output), and the Python adapter answers a RESULT as a sparse matrix only for a sparse X (`_sparse_call`).
-    This member's transform is the dst form every composition (Pipeline, FeatureUnion, ColumnTransformer) chains; a
-    CSR answer here needs the core to hand the prep family that result list on the `sparse` named value, both
-    adapters to present it, and the CSR built on the device (row counts, a scan, the scatter), not on the host."""
-    return String("NotImplementedError: MissingIndicator(sparse=True) returns a sparse matrix, which this transform does "
-        + "not; pass sparse='auto' or sparse=False for the dense (n_samples, n_features) indicator")
-
-
 def _fit_missing(slot: _Slot, call: _Call) raises:
     """MissingIndicator.fit (lane w550-a1; scikit-learn's `_get_missing_features_info`): each column's non-missing
     count from one program (`missing_counts_stage`), then features_ (ANCHOR): the columns with a missing value
     (features='missing-only') or every column ('all'). Keeps no statistic and no kept column."""
     _fit_begin(slot, call)
-    if slot[].words[12] != 0.0:
-        raise Error(_missing_sparse_text())
     var n = _rows(call)
     var d = call[].x.cols
     var every = slot[].words[10] == Float64(PREP_MISSING_ALL)
@@ -3492,29 +3480,39 @@ def _transform_missing(slot: _Slot, call: _Call) raises:
     columns (`missing_indicator_stage`, its output the caller's dst or the image's output region: no copy). With
     features='missing-only' and error_on_new, a column outside features_ that has a missing value in X is refused in
     scikit-learn's words; the column counts are then computed in the same program (only when features_ leaves a
-    column out)."""
+    column out). Under `_csr_answer` (sparse=True) the indicator stays with the program and its ones are the answer
+    (`csr_answer_stage`)."""
     var estimator = _name(slot)
+    var csr = _csr_answer(call)
     if not slot[].fitted:
         raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _x_rows(call, estimator)
-    _dst_rows(call, estimator)
+    if not csr:
+        _dst_rows(call, estimator)
     var n = _rows(call)
     var d = slot[].features
     if call[].x.cols != d:
         raise Error("ValueError: X has " + String(call[].x.cols) + " features, but " + estimator
                     + " is expecting " + String(d) + " features as input.")
     var m = len(slot[].anchor)
-    if call[].dst.rows != n or call[].dst.cols != m:
+    if not csr and (call[].dst.rows != n or call[].dst.cols != m):
         raise Error("ValueError: the output buffer holds " + String(m) + " values per row of X")
     var counts = (slot[].words[10] == Float64(PREP_MISSING_ONLY) and slot[].words[11] != 0.0 and m < d)
     if n * m == 0 and not counts:
+        if csr:
+            _csr_answer_empty(call, n, m, MEMBER_F32)
         return
     var prog = EncProgram(slot[].words[9] != 0.0)
     var region = _region(call)
+    if csr and n * m > 0:
+        csr_answer_hold(prog, n * m)
     var plan = missing_indicator_stage(prog, n, d, 0, slot[].words[2] != 0.0, slot[].words[3],
         _index_words(slot[].anchor), counts, slot[].words[5] != 0.0, region)
-    var stays = n * m > 0 and _kept_by(call, prog, plan.out, n * m)
+    var ones = CsrSelectPlan(0, 0, 0)
+    if csr and n * m > 0:
+        ones = csr_answer_stage(prog, plan.out, n, m, n * m, True)
+    var stays = not csr and n * m > 0 and _kept_by(call, prog, plan.out, n * m)
     var arena = _enc_run(call, prog, List[Int](), call[].dst.data, True)  # no fitted block among the inputs
     _ = len(prog.consts_f)  # the program's own input words live past the run
     if counts:
@@ -3530,7 +3528,12 @@ def _transform_missing(slot: _Slot, call: _Call) raises:
         if new_cols.byte_length() > 0:
             raise Error("ValueError: The features [" + new_cols + "] have missing values in transform but have no "
                         + "missing values in fit.")
-    if prog.out_words == 0 and n * m > 0 and not stays:
+    if csr:
+        if n * m > 0:
+            _csr_answer_take(call, Int(arena.unsafe_ptr()), ones, n, m, MEMBER_F32)
+        else:
+            _csr_answer_empty(call, n, m, MEMBER_F32)
+    elif prog.out_words == 0 and n * m > 0 and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(plan.out), count=n * m)
     _ = arena^
@@ -5029,31 +5032,56 @@ comptime _TARGET_COVER = ("mojolearn: Validation indices from `cv` must cover ea
     + "overlap. Pass a splitter with non-overlapping validation folds as `cv`.")
 
 
-def _target_given_folds(call: _Call, n: Int, mut table: List[Int32]) raises -> Int:
-    """MEMBER_SPLITS_GIVEN on a TargetEncoder fit_transform (lane parity-large-a; core/prep_target_splits.mojo): the
-    splits of a splitter or explicit folds (`call.column_index`, four int64 words a split) as the old door's row ->
+@always_inline
+def _split_side(words_at: Int, k: Int, side: Int) -> Span[Int64, ImmUntrackedOrigin]:
+    """The row numbers of split k's training (`side` 0) or test (1) rows, of the MEMBER_SPLITS_GIVEN words at `words_at`."""
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=words_at)
+    return Span(unsafe_ptr=Pointer[Int64, ImmUntrackedOrigin](unsafe_from_address=Int(w[unsafe_offset=4 * k + 2 * side])),
+                length=Int(w[unsafe_offset=4 * k + 2 * side + 1]))
+
+
+def _target_train_table(words_at: Int, k: Int, mut table: List[Int32]):
+    """`table` (a word a row) as split k's own: 0 for a row outside its training rows, -1, no fold, for a training row.
+    Once a split of a cv whose training rows are not every row outside the test fold."""
+    for i in range(len(table)):  # native data loop: one split's table cleared
+        table[i] = Int32(0)
+    var tr = _split_side(words_at, k, 0)
+    for i in range(len(tr)):  # native data loop: one split's training rows
+        table[Int(tr[i])] = Int32(-1)
+
+
+def _target_test_rows(words_at: Int, k: Int, block: Span[Float32, _], width: Int, mut rows: List[Float32]):
+    """Split k's test rows of a run's n x `width` output `block` into the same rows of `rows`. Once a split likewise."""
+    var te = _split_side(words_at, k, 1)
+    for i in range(len(te)):  # native data loop: one split's test rows
+        var at = Int(te[i]) * width
+        for j in range(width):
+            rows[at + j] = block[at + j]
+
+
+def _target_given_folds(rows: MemberMatrix, n: Int, mut table: List[Int32], mut partial: Bool) raises -> Int:
+    """The given splits of a TargetEncoder fit_transform (lane parity-large-a; x_prep/prep_target_splits.mojo): the
+    splits of a splitter or explicit folds (`rows`, four int64 words a split) as the old door's row ->
     fold table (bindings/prep_encode_native_door.mojo `_target_splitter_folds` :2514-2550, origin/main): every row in
-    exactly one test fold, each fold's training rows every other row; its refusals in its words. Returns the split
-    count. The test rows scatter serially (a row's second fold is the refusal: serial by nature without atomics); the
+    exactly one test fold; its refusals in its words. Returns the split count. `partial`: a fold's training rows leave
+    out some row outside its test fold, so the one table does not say them (`_fit_target_c` then runs a split at a
+    time). The test rows scatter serially (a row's second fold is the refusal: serial by nature without atomics); the
     train checks run one fold a task over the host's cores. Once per fit_transform given such a cv."""
-    var rows = call[].column_index
-    if not rows.dense_host(MEMBER_I64) or rows.cols != 4:
-        raise Error("mojolearn: internal error (please report it): MEMBER_SPLITS_GIVEN rows are four int64 words a split")
     var F = rows.rows
     if F < 1:
         raise Error(_TARGET_COVER)
-    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=rows.data)
+    if not rows.dense_host(MEMBER_I64) or rows.cols != 4:
+        raise Error("mojolearn: internal error (please report it): MEMBER_SPLITS_GIVEN rows are four int64 words a split")
     table = List[Int32](length=max(n, 1), fill=Int32(-1))
     var sizes = List[Int](length=F, fill=0)
     for k in range(F):  # driver-loop: over the splits (each one's test rows scattered once)
-        var te = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(words[unsafe_offset=4 * k + 2]))
-        var te_n = Int(words[unsafe_offset=4 * k + 3])
-        for i in range(te_n):  # serial by nature: a row met twice is the refusal (the old `assign_fold_i64`)
-            var r = Int(te[unsafe_offset=i])
+        var te = _split_side(rows.data, k, 1)
+        for i in range(len(te)):  # serial by nature: a row met twice is the refusal (the old `assign_fold_i64`)
+            var r = Int(te[i])
             if r < 0 or r >= n or table[r] >= 0:
                 raise Error(_TARGET_COVER)
             table[r] = Int32(k)
-        sizes[k] = te_n
+        sizes[k] = len(te)
     var covered = 0
     for k in range(F):  # driver-loop: over the splits' test counts
         covered += sizes[k]
@@ -5065,25 +5093,18 @@ def _target_given_folds(call: _Call, n: Int, mut table: List[Int32]) raises -> I
     var words_at = rows.data
 
     def _train(k: Int) {imm bad_at, imm table_at, imm words_at, imm n}:
-        # one split's training rows: n minus its test count, each in range, distinct, none in this fold
-        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=words_at)
+        # one split's training rows: each in range, distinct, none in this fold (else 2); n minus its test count of them
+        # (else 1: some row outside the fold is left out)
         var fold = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table_at)
-        var tr = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[unsafe_offset=4 * k]))
-        var tr_n = Int(w[unsafe_offset=4 * k + 1])
-        var te_n = Int(w[unsafe_offset=4 * k + 3])
-        var flag = 0
-        if tr_n != n - te_n:
-            flag = 1
-        else:
-            # every row outside fold k, once: tr_n such rows, none in fold k and none repeated (a repeat would leave
-            # another outside row out, so count the outside rows hit through a local mark)
-            var seen = List[Bool](length=max(n, 1), fill=False)
-            for i in range(tr_n):  # native data loop: this split's training rows
-                var r = Int(tr[unsafe_offset=i])
-                if r < 0 or r >= n or Int(fold[unsafe_offset=r]) == k or seen[r]:
-                    flag = 1
-                    break
-                seen[r] = True
+        var tr = _split_side(words_at, k, 0)
+        var flag = 0 if len(tr) == n - len(_split_side(words_at, k, 1)) else 1
+        var seen = List[Bool](length=max(n, 1), fill=False)
+        for i in range(len(tr)):  # native data loop: this split's training rows
+            var r = Int(tr[i])
+            if r < 0 or r >= n or Int(fold[unsafe_offset=r]) == k or seen[r]:
+                flag = 2
+                break
+            seen[r] = True
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bad_at)[unsafe_offset=k] = flag
 
     if F <= 1:
@@ -5091,9 +5112,10 @@ def _target_given_folds(call: _Call, n: Int, mut table: List[Int32]) raises -> I
     else:
         host_parallelize(_train, F, 4 * F * n)
     for k in range(F):  # driver-loop: over the splits' verdicts
-        if bad[k] != 0:
-            raise Error("NotImplementedError: mojolearn: TargetEncoder cv folds whose training rows are not every row "
-                + "outside the test fold are not implemented")
+        if bad[k] == 2:
+            raise Error("ValueError: mojolearn: TargetEncoder: the training rows of fold " + String(k) + " of cv must be "
+                + "rows of X, each at most once and none of the fold's test rows")
+        partial = partial or bad[k] == 1
     _ = len(table)  # read through table_at by the tasks above
     return F
 
@@ -5122,16 +5144,36 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     var cv = Int(w[unsafe_offset=7])
     if cv < 2:
         cv = 5  # cv=None (the reading packs no word for a None or a splitter): the door's `5 if cv is None`
-    # a splitter's or explicit folds' splits (MEMBER_SPLITS_GIVEN, lane parity-large-a): no integer-cv words
+    # a splitter's or explicit folds' splits: no integer-cv words. The core's door hands a state's own fit its rows
+    # (MEMBER_SPLITS_GIVEN, lane parity-large-a); a composition's encoder has the splitter's spec in its cv word (audit
+    # w1063a: the word was not written and the encoder fitted with 5 folds whatever splitter it was given)
+    var split_rows = MemberMatrix()
+    var splits_held = PrepSplitsHeld()
     var splits = project and (call[].flags & MEMBER_SPLITS_GIVEN) != 0
+    if splits:
+        split_rows = call[].column_index
+        # (the two staged calls below see no column selection and no splits flag)
+        call[].column_index = MemberMatrix()
+        call[].flags = call[].flags & ~MEMBER_SPLITS_GIVEN
+    elif project and w[unsafe_offset=7] < 0.0:
+        if y.rows * y.cols != n:
+            raise Error("ValueError: mojolearn: X and y have different numbers of rows")  # (before its splits read y)
+        split_rows = prep_target_word_splits(w[unsafe_offset=7], call[], splits_held)
+        splits = True
     if project and not splits and n < cv:
         raise Error("ValueError: mojolearn: cv=" + String(cv) + " folds need at least " + String(cv) + " rows")
     var given_folds = List[Int32]()
+    # A SPLIT AT A TIME (lane w1063): a cv whose training rows are not every row outside the test fold. scikit-learn's
+    # rule is the same for any cv: a fold's test rows are encoded from its training rows. One run of the target program
+    # a split, over one fold that holds every row but its training rows (`_target_train_table`): the fold's encodings
+    # are then its training rows', and its test rows' output is theirs. 0 for every other fit, which runs once
+    var alone = 0
     if splits:
-        cv = _target_given_folds(call, n, given_folds)  # the old door read its splits before the target
-        # the split rows are read: the two staged calls below see no column selection and no splits flag
-        call[].column_index = MemberMatrix()
-        call[].flags = call[].flags & ~MEMBER_SPLITS_GIVEN
+        var partial = False
+        cv = _target_given_folds(split_rows, n, given_folds, partial)  # the old door read its splits before the target
+        if partial:
+            alone = cv
+            cv = 1
     if y.rows * y.cols != n or (y.cols != 1 and y.rows != 1):
         raise Error("ValueError: mojolearn: X and y have different numbers of rows")
     # y's form (section note): the core's class codes, else the caller's numbers as given (PREP_Y_AS_GIVEN)
@@ -5232,7 +5274,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     # slotted fit: the region form's count was built first and thrown away)
     var made = MemberHandoff()
     var arena_words = 1
-    if project and member_slot_asked(saved_dst) and n * d * T > 0:
+    if project and alone == 0 and member_slot_asked(saved_dst) and n * d * T > 0:
         var sized = EncProgram(slot[].words[3] != 0.0)
         _ = target_fit_stage(sized, request, False)
         arena_words = max(_enc_arena_words(sized, call[].route.flags), 1)
@@ -5252,6 +5294,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     call[].params = Int(params.unsafe_ptr())
     call[].param_count = len(params)
     call[].flags = (saved_flags & ~MEMBER_FIT_OPTIONS & ~MEMBER_SPLITS_GIVEN) | MEMBER_DST_ARENA | PREP_TARGET_RUN
+    var by_split = List[Float32](length=n * d * T if alone > 0 else 0, fill=Float32(0))
     if splits:
         call[].weights = MemberMatrix(Int(given_folds.unsafe_ptr()), n, 1, MEMBER_I32)  # TE_FOLDS_GIVEN's table
     try:
@@ -5264,8 +5307,16 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
                 except:
                     pass
                 raise error^
-        else:
+        elif alone == 0:
             _fit_target_run(slot, call)
+        else:
+            var kept_scalars = slot[].scalars.copy()  # (what the category fit left, read again by each run)
+            for k in range(alone):  # driver-loop: over the splits, one run each
+                _target_train_table(split_rows.data, k, given_folds)
+                slot[].scalars = kept_scalars.copy()
+                slot[].fitted = False
+                _fit_target_run(slot, call)
+                _target_test_rows(split_rows.data, k, Span(storage)[Int(call[].value) :], d * T, by_split)
     finally:
         call[].weights = MemberMatrix()
         call[].x = x_saved
@@ -5276,6 +5327,13 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
         call[].flags = saved_flags
         call[].fit_output = MEMBER_OP_TRANSFORM if project else 0
     var applied = Int(call[].value)
+    _ = len(splits_held.rows)  # a composition's splits, read through `split_rows` above
+    if alone > 0:  # (the test rows of every split, in place of the last run's output)
+        swap(storage, by_split)
+        applied = 0
+        if member_slot_asked(saved_dst) and n * d * T > 0:
+            # a composition whose next step reads the output on the device: the rows gathered from the runs go up once
+            made = member_handoff_put(call[].route, member_words_view(storage, n, d * T).data, n, d * T)
     # the C form's kept classes and target kind (section note)
     # (8-byte words either way: int64 for an integer y's classes, `target_i64`; float64 otherwise)
     slot[].target_i64 = len(class_ints) > 0
