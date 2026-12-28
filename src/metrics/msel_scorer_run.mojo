@@ -192,10 +192,11 @@ from core.native_descriptor_call import native_descriptor_call
 from core.host_finite_scan import host_all_finite_f32
 from metrics.metrics_cluster_table import cluster_pair_run, cluster_union_codes
 # a response on the device (lane w708c, `msel_scorer_value`)
-from metrics.metrics_cluster_table import cluster_slots_run
+from metrics.metrics_cluster_table import cluster_roc_auc_run, cluster_slots_run
 from metrics.metric_side_run import side_on_device, side_all_finite, side_classes, side_marks
 from metrics.slot_ops import (
     MS_RAND, MS_ARI, MS_MI, MS_FM, MS_HOMOG, MS_COMPL, MS_V_MEASURE, MS_R2, MS_MSE, MS_MAE, MS_RMSE,
+    MS_ROC_AUC,
 )
 from core.metric_codes import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY, CLUSTER_OP_COMPLETENESS,
@@ -1056,7 +1057,10 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         # the default call (`_roc_auc` with its defaults)
         if classes > 2:
             raise Error("multi_class must be in ('ovo', 'ovr')")
-        value = roc_auc_run(route, row.metric, truth, response, count, classes, w)
+        if w == 0 and cluster.word != 0:
+            value = _binary_area(route, cluster, truth, response, count, classes, device)
+        else:
+            value = roc_auc_run(route, row.metric, truth, response, count, classes, w)
     else:
         # lane mf-score8: `_roc_options` (max_fpr, labels, the multiclass
         # averages; a binary member's one column for every multiclass row)
@@ -1093,6 +1097,19 @@ def _device_family(row: MselScorer, classes: Int) -> Bool:
                             or row.family == _F_AP or row.family == _F_TOP_K or row.family == _F_CLUSTER
                             or row.family == _F_CLR or row.family == _F_ROC or row.family == _F_LOG_LOSS
                             or row.family == _F_BRIER or row.family == _F_D2P)
+
+
+def _binary_area(route: MetricRoute, cluster: EntryRef, truth: Int, scores: Int, count: Int, classes: Int,
+                 device: Bool) raises -> Float64:
+    """The area of the default 'roc_auc' scorer over a side's class codes and its scores: roc_auc_score's own body, the
+    cluster table's CLUSTER_OP_ROC_AUC (metrics/metrics_fn_scores.mojo `_roc_default`), over the vectors where they lie. A
+    side of both of a problem's two classes is coded 0 and 1 already; the kernel tests the scores."""
+    if _present_count(route, truth, count, classes) != 2:
+        raise Error("ValueError: roc_auc_score requires both positive and negative classes")
+    if device:
+        var ints: List[Int] = [count]
+        return _side_slots_value(cluster, MS_ROC_AUC, truth, scores, ints, List[Float64](), List[Int32]())
+    return cluster_roc_auc_run(cluster, truth, scores, count)
 
 
 def _kernel_slots_value(cluster: EntryRef, metric: Int, truth: Int, response: Int, count: Int) raises -> Float64:

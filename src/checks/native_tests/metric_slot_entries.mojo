@@ -196,7 +196,7 @@ def _case(which: Int) raises:
             var device = _two(MS_ROC_AUC, 0, 0, ys, ss, n_only)
             var host = _two(MS_ROC_AUC, Int(y.unsafe_ptr()), Int(s.unsafe_ptr()), -1, -1, n_only)
             _same("roc auc slot vs host input", device, host)
-            _same("roc auc slot vs CPU column", device, Float64(cpu[0][0]))
+            _same("roc auc slot vs CPU column", device, cpu[2])
         finally:
             _free(ys)
             _free(ss)

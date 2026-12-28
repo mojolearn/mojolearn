@@ -249,8 +249,8 @@ def _zero_division_word(word: Int) raises:
 
 
 def _roc_default(a: FnWords, q: FnWords) raises -> Int:
-    """`_roc_auc`'s default call: `_binary_labels`, `_binary_scores`, the cluster table's CLUSTER_OP_ROC_AUC (a
-    float32 answer widened)."""
+    """`_roc_auc`'s default call: `_binary_labels`, `_binary_scores`, the cluster table's CLUSTER_OP_ROC_AUC, the
+    body the 'roc_auc' scorer runs too (metrics/msel_scorer_run.mojo `_binary_area`)."""
     var n = q[unsafe_offset=FI_N]
     var lab = _binary_labels(a, q)
     _binary_scores(a, q, n)
@@ -261,7 +261,6 @@ def _roc_default(a: FnWords, q: FnWords) raises -> Int:
     var route = fn_route(a, q)
     var flags = _coded(a, q, route, lab, fn_flag_table(lab.classes, pos))
     fn_kept_buffer(route, flags.keeping, a[unsafe_offset=FA_PRED], n, flags.kept)
-    var result: Array[Float32, 1] = [Float32(0.0)]
     var entry = fn_companion(a, FA_CLUSTER, "cluster label-pair table")
     var value: Float64
     if flags.kept.active():
@@ -273,15 +272,11 @@ def _roc_default(a: FnWords, q: FnWords) raises -> Int:
         _ = cluster_slots_run(entry, MS_ROC_AUC, flags.kept, addrs, ints, List[Float64](), List[Int](), values)
         value = values[0]
     else:
-        # care-classical (2026-12-08): the one-call CLUSTER_OP_ROC_AUC (the two-phase form is the Python door's GIL
-        # window; a C call holds none: no heap handle, one entry call, the same body and copies).
-        cluster_roc_auc_run(entry, flags.at, a[unsafe_offset=FA_PRED], n, Int(result.unsafe_ptr()))
-        value = Float64(result[0])
+        value = cluster_roc_auc_run(entry, flags.at, a[unsafe_offset=FA_PRED], n)
     _ = len(flags.mapped)  # read through its address above
     _ = len(lab.codes)
     var res = FnOut()
     res.f64("score", value)
-    _ = result
     return res.mint()
 
 

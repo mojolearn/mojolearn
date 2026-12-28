@@ -78,13 +78,13 @@ def r2_ratio(errors: Float64, spread: Float64) -> Float64:
 
 
 @always_inline
-def _halved(slab: MutPointer[Float64, MutUntrackedOrigin]) -> Float64:
+def _halved(mut slab: List[Float64]) -> Float64:
     var step = SLAB_W // 2
     while step > 0:
         for t in range(step):
-            slab[unsafe_offset=t] = slab[unsafe_offset=t] + slab[unsafe_offset=t + step]
+            slab[t] = slab[t] + slab[t + step]
         step //= 2
-    return slab[unsafe_offset=0]
+    return slab[0]
 
 
 def host_regression_sum[KIND: Int, CENTRED: Bool, WEIGHTED: Bool](
@@ -100,12 +100,11 @@ def host_regression_sum[KIND: Int, CENTRED: Bool, WEIGHTED: Bool](
 
     def trees(task: Int) {imm a, imm b, imm centre, imm w, imm n, imm chunks, imm per, imm at}:
         var slab = List[Float64](length=SLAB_W, fill=0.0)
-        var slots = rebind[MutPointer[Float64, MutUntrackedOrigin]](slab.unsafe_ptr())
         for c in range(task * per, min((task + 1) * per, chunks)):
             for t in range(SLAB_W):
                 var i = c * SLAB_W + t
                 if i >= n:
-                    slots[unsafe_offset=t] = 0.0
+                    slab[t] = 0.0
                     continue
                 var other = centre
                 comptime if KIND != SUM_VALUES and not CENTRED:
@@ -119,28 +118,25 @@ def host_regression_sum[KIND: Int, CENTRED: Bool, WEIGHTED: Bool](
                         if i == 0 and n > 1:
                             weight = Float32(0.0)
                     term = regression_weighed(term, weight)
-                slots[unsafe_offset=t] = dv(term)
-            at[unsafe_offset=c] = _halved(slots)
-        _ = len(slab)  # read and written through `slots` above
+                slab[t] = dv(term)
+            at[unsafe_offset=c] = _halved(slab)
 
     if tasks == 1:
         trees(0)
     else:
         host_parallelize(trees, tasks)
     var slab = List[Float64](length=SLAB_W, fill=0.0)
-    var slots = rebind[MutPointer[Float64, MutUntrackedOrigin]](slab.unsafe_ptr())
     var m = chunks
     while True:  # small-loop(the levels: log256 of the chunks)
         var fewer = (m + SLAB_W - 1) // SLAB_W
         for c in range(fewer):
             for t in range(SLAB_W):
                 var i = c * SLAB_W + t
-                slots[unsafe_offset=t] = partials[i] if i < m else 0.0
-            partials[c] = _halved(slots)  # (its own chunk's words are read, and the later chunks' lie past it)
+                slab[t] = partials[i] if i < m else 0.0
+            partials[c] = _halved(slab)  # (its own chunk's words are read, and the later chunks' lie past it)
         m = fewer
         if m == 1:
             break
-    _ = len(slab)  # read and written through `slots` above
     return partials[0]
 
 

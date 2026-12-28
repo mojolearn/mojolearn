@@ -309,8 +309,7 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
         if op == MS_ROC_AUC:
             if flags[1] == 0 or flags[2] == 0:
                 raise Error("ValueError: roc_auc_score: both classes required")
-            var result = binary_ranking[False](ctx, dy, ds, n)
-            values.append(Float64(result[0][0]))
+            values.append(binary_ranking[False](ctx, dy, ds, n)[2])
         elif outs[0] < 0:
             # lane w928: the three rows are hand-off words (module table): they stay there
             var result = binary_ranking[True](ctx, dy, ds, n, outs)

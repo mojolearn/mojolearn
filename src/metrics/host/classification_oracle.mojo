@@ -84,6 +84,7 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 
 from checks.numerics import ftz, identical_div, identical_log
+from metrics.ranking_area import ranking_area
 from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per metric call
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from metrics.host.metrics_oracle import (
@@ -434,9 +435,9 @@ def _ranking_key(score: Float32) -> UInt32:
 
 def host_binary_ranking(
     y: List[Int32], scores: List[Float32], n: Int, curve: Bool,
-) raises -> Tuple[List[Float32], Int]:
-    """`binary_ranking[curve]`: the output buffer (`3 n + 2` for the curve,
-    one value for the AUC) and the group count."""
+) raises -> Tuple[List[Float32], Int, Float64]:
+    """`binary_ranking[curve]`: the curve's three rows (`3 n + 2` words; none
+    for the AUC), the group count and the AUC (0 for a curve)."""
     if n <= 0 or n > 2147483647 or n > len(y) or n > len(scores):
         raise Error("ValueError: binary ranking: invalid input length")
     var keys = List[UInt32](length=n, fill=UInt32(0))
@@ -478,8 +479,7 @@ def host_binary_ranking(
             starts.append(i)
     var m = len(starts)
     var positives = prefix[n - 1] + Int64(labels[n - 1])
-    var output_size = 3 * n + 2 if curve else 1
-    var output = List[Float32](length=output_size, fill=Float32(0.0))
+    var output = List[Float32](length=3 * n + 2 if curve else 0, fill=Float32(0.0))
     if curve:
         for group in range(m):
             var i = starts[group]
@@ -493,7 +493,7 @@ def host_binary_ranking(
             output[2 * (n + 1) + group] = bitcast[DType.float32](bits)
         output[m] = Float32(1)
         output[n + 1 + m] = Float32(0)
-        return (output^, m)
+        return (output^, m, Float64(0.0))
     var negatives = Int64(n) - positives
     var total = Int64(0)
     for group in range(m):
@@ -504,8 +504,7 @@ def host_binary_ranking(
         var group_positive = through - before
         var group_negative = Int64(j - i) - group_positive
         total += group_positive * (2 * (Int64(i) - before) + group_negative)
-    output[0] = ftz(identical_div(Float32(total), Float32(2 * positives * negatives)))
-    return (output^, m)
+    return (output^, m, ranking_area(total, positives, negatives))
 
 
 # ===========================================================================

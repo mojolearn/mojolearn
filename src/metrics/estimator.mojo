@@ -507,7 +507,7 @@ def log_loss_host(y: List[Int32], probability: List[Float32], n: Int, k: Int, no
     return result
 
 
-def binary_ranking_host[curve: Bool](y: List[Int32], scores: List[Float32], n: Int) raises -> Tuple[List[Float32], Int]:
+def binary_ranking_host[curve: Bool](y: List[Int32], scores: List[Float32], n: Int) raises -> Tuple[List[Float32], Int, Float64]:
     if n <= 0 or n > 2147483647 or len(y) < n or len(scores) < n:
         raise Error("ValueError: binary ranking: invalid input length")
     var has_zero = False

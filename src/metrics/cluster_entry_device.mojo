@@ -212,8 +212,7 @@ def metrics_cluster_device_loaded(mut loaded: ClusterLoaded, out0: Int, out1: In
     if target == CLUSTER_OP_ROC_AUC or target == CLUSTER_OP_PR_CURVE:
         var n = loaded.words[0]
         if target == CLUSTER_OP_ROC_AUC:
-            var result = binary_ranking_host[False](loaded.first_i32, loaded.second_f32, n)
-            f32_ptr(out0).unsafe_store(0, result[0][0])
+            ClusterFloatPtr(unsafe_from_address=out0)[] = binary_ranking_host[False](loaded.first_i32, loaded.second_f32, n)[2]
             return 1
         return precision_recall_curve_run(loaded.first_i32, loaded.second_f32, n, f32_ptr(out0), f32_ptr(out1),
                                           f32_ptr(out2))

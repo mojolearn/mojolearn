@@ -137,7 +137,7 @@ comptime RANKING_CASES = 8
 
 trait RankCalls(PrcCalls):
     @staticmethod
-    def auc(y: List[Int32], scores: List[Float32], n: Int) raises -> Float32:
+    def auc(y: List[Int32], scores: List[Float32], n: Int) raises -> Float64:
         ...
 
 
@@ -148,9 +148,9 @@ struct HostRank(RankCalls):
         return precision_recall_curve_run(y, scores, n, precision, recall, thresholds)
 
     @staticmethod
-    def auc(y: List[Int32], scores: List[Float32], n: Int) raises -> Float32:
+    def auc(y: List[Int32], scores: List[Float32], n: Int) raises -> Float64:
         # bindings/_mojolearn_metrics_host.mojo roc_auc_score_binding
-        return binary_ranking_checked(y, scores, n, False)[0][0]
+        return binary_ranking_checked(y, scores, n, False)[2]
 
 
 struct DeviceRank(RankCalls):
@@ -160,9 +160,9 @@ struct DeviceRank(RankCalls):
         return precision_recall_curve_run_gpu(y, scores, n, precision, recall, thresholds)
 
     @staticmethod
-    def auc(y: List[Int32], scores: List[Float32], n: Int) raises -> Float32:
+    def auc(y: List[Int32], scores: List[Float32], n: Int) raises -> Float64:
         # bindings/_mojolearn_metrics.mojo roc_auc_score_binding
-        return binary_ranking_host[False](y, scores, n)[0][0]
+        return binary_ranking_host[False](y, scores, n)[2]
 
 
 def ranking_case(which: Int, mut y: List[Int32], mut s: List[Float32]):
@@ -261,8 +261,8 @@ def check_ranking_case[K: RankCalls](which: Int) raises:
                 elif s[i] == s[j]:
                     credit += 0.5
         var want = credit / Float64(positives * (n - positives))
-        var got = Float64(K.auc(y, s, n))
-        require(abs(got - want) <= max(3e-6 * max(abs(got), abs(want)), 1e-7),
+        var got = K.auc(y, s, n)
+        require(abs(got - want) <= 1e-15,  # one quotient of two exact integers, on either side
                 what + ": roc_auc " + String(got) + " expected " + String(want))
 
 
