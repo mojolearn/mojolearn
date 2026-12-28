@@ -57,9 +57,9 @@ p-value without the +1). One form each: the function entry (resample/fn_entry.mo
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
 from core.shared_slot import SharedSlot
-from core.hostptr import i32_ptr, read_f32
+from core.hostptr import i32_ptr
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from resample.resample_statistics import MC_DIMS
+from resample.monte_carlo_request import MonteCarloRequest
 from resample.mojolearn_resample_run import (
     _f32_ptr,
     _f64_ptr,
@@ -289,26 +289,8 @@ def _drawn_rows(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
 
 
 def _resample_monte_carlo(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
-    if len(a) != 3:
-        raise Error(
-            "monte_carlo_integrate: addrs must contain 3 addresses (lower,"
-            + " upper, scalars_out), got "
-            + String(len(a))
-        )
-    if len(p) != 4 or len(f) != 0:
-        raise Error(
-            "monte_carlo_integrate: params must contain 4 values (f_id,"
-            + " n_samples, seed, i_first), got "
-            + String(len(p) + len(f))
-        )
-    var f_id = p[0]
-    var n_samples = p[1]
-    var seed = UInt64(p[2])
-    var i_first = p[3]
-    var lower = read_f32(a[0], MC_DIMS)
-    var upper = read_f32(a[1], MC_DIMS)
-    var sp = _f64_ptr(a[2])
-    _mc_run(f_id, lower, upper, n_samples, seed, i_first, sp)
+    var r = MonteCarloRequest(a, p, f)
+    _mc_run(r.f_id, r.lower, r.upper, r.n_samples, r.seed, r.i_first, r.scalars_out)
     return 0
 
 

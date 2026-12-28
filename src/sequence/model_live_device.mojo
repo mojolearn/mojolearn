@@ -46,7 +46,7 @@ from sequence.model_train_session_device import (
     model_train_session_live_open, model_train_session_live_find, model_train_session_unpin,
 )
 from sequence.model_live_step import (
-    LiveRequest, LiveBufs, live_copy, live_pack, live_clip, live_update, live_adafactor_rows_cols,
+    LiveRequest, live_copy, live_pack, live_clip, live_update, live_adafactor_rows_cols,
     live_clip_table, live_lamb_tables,
 )
 from sequence.model_live_blocks import (  # the block's buffers in order, its search and its addresses: both columns'
