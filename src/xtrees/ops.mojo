@@ -39,6 +39,7 @@ xtrees/checks/glue_check.mojo, one sabotage arm each):
 from std.sys.compile import is_defined
 from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
 from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_chunk_size, fold_tree_host
+from xtrees.glue_abi import BOOST_LEAST
 
 #: The host gate's negative control (`-D MOJOLEARN_HOST_SABOTAGE=1`, host builds
 #: only): `scale_f64` divides by a perturbed divisor, so every vote average moves.
@@ -322,6 +323,15 @@ def scale_f64(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, divisor_in: Fl
         divisor = divisor * 1.0000001
     for i in range(n):
         x[unsafe_offset=i] = x[unsafe_offset=i] / divisor
+
+
+def boost_scale(w: MutPointer[Float64, MutUntrackedOrigin], n: Int, total: Float64):
+    """scikit-learn's weights of the next AdaBoost round (ensemble/_weight_boosting.py `fit`): each over their sum, and
+    one above 0 no less than eps, so that a row right in every round stays one the next can take up."""
+    for i in range(n):
+        var own = w[unsafe_offset=i]
+        var part = own / total
+        w[unsafe_offset=i] = BOOST_LEAST if own > 0.0 and part < BOOST_LEAST else part
 
 
 def scale_to_f32(
@@ -982,17 +992,20 @@ trait PlattSums:
         ...
 
 
-struct PlattHost(PlattSums):
+struct PlattHost[WEIGHTED: Bool](PlattSums):
+    """`w` is read only when WEIGHTED: each row's part of every sum times its weight."""
     var f: MutPointer[Float64, MutUntrackedOrigin]
     var y: MutPointer[Int32, MutUntrackedOrigin]
+    var w: MutPointer[Float64, MutUntrackedOrigin]
     var n: Int
     var hi: Float64
     var lo: Float64
 
     def __init__(out self, f: MutPointer[Float64, MutUntrackedOrigin], y: MutPointer[Int32, MutUntrackedOrigin],
-                 n: Int, hi: Float64, lo: Float64):
+                 w: MutPointer[Float64, MutUntrackedOrigin], n: Int, hi: Float64, lo: Float64):
         self.f = f
         self.y = y
+        self.w = w
         self.n = n
         self.hi = hi
         self.lo = lo
@@ -1006,7 +1019,13 @@ struct PlattHost(PlattSums):
                 var t = platt_target(self.y[unsafe_offset=i], self.hi, self.lo)
                 var z = identical_mul64(self.f[unsafe_offset=i], a) + b
                 # -T log p - (1 - T) log(1 - p), p = 1 / (1 + exp(z))
-                run = run + identical_mul64(t, softplus64(z)) + identical_mul64(1.0 - t, softplus64(-z))
+                var yes = identical_mul64(t, softplus64(z))
+                var no = identical_mul64(1.0 - t, softplus64(-z))
+                comptime if Self.WEIGHTED:
+                    var own = self.w[unsafe_offset=i]
+                    yes = identical_mul64(own, yes)
+                    no = identical_mul64(own, no)
+                run = run + yes + no
             p[c] = run
         fold_tree_host(p, m, 1)
         return p[0]
@@ -1035,6 +1054,10 @@ struct PlattHost(PlattSums):
                     q = e / (1.0 + e)
                 var d2 = identical_mul64(pp, q)
                 var d1 = platt_target(self.y[unsafe_offset=i], self.hi, self.lo) - pp
+                comptime if Self.WEIGHTED:
+                    var own = self.w[unsafe_offset=i]
+                    d2 = identical_mul64(own, d2)
+                    d1 = identical_mul64(own, d1)
                 s0 = s0 + identical_mul64(identical_mul64(fi, fi), d2)
                 s1 = s1 + d2
                 s2 = s2 + identical_mul64(fi, d2)
@@ -1050,11 +1073,10 @@ struct PlattHost(PlattSums):
             output[q] = p[q]
 
 
-def platt_drive[S: PlattSums](mut sums: S, prior1: Float64, n: Int) raises -> Tuple[Float64, Float64]:
+def platt_drive[S: PlattSums](mut sums: S, prior1: Float64, prior0: Float64) raises -> Tuple[Float64, Float64]:
     """Platt scaling's Newton with backtracking over `sums` (the one driver of
-    every column: only the sums differ in where they run). prior1 = the
-    positive count."""
-    var prior0 = Float64(n) - prior1
+    every column: only the sums differ in where they run). prior1, prior0 =
+    the positive and the other rows' count, or their summed weights."""
     var a: Float64 = 0.0
     var b = identical_log64((prior0 + 1.0) / (prior1 + 1.0))
     var fval = sums.value(a, b)
@@ -1090,24 +1112,43 @@ def platt_drive[S: PlattSums](mut sums: S, prior1: Float64, n: Int) raises -> Tu
     return (a, b)
 
 
-def platt_priors(y: MutPointer[Int32, MutUntrackedOrigin], n: Int) -> Tuple[Float64, Float64, Float64]:
-    """(positive count, T+, T-): the count is an integer, exact in any order."""
+def platt_count(y: MutPointer[Int32, MutUntrackedOrigin], n: Int) -> Int:
+    """The positive count: an integer, exact in any order."""
     var cnt = 0
     for i in range(n):
         if y[unsafe_offset=i] > 0:
             cnt += 1
-    return platt_targets(cnt, n)
+    return cnt
 
 
-def platt_targets(cnt: Int, n: Int) -> Tuple[Float64, Float64, Float64]:
-    var prior1 = Float64(cnt)
-    var prior0 = Float64(n) - prior1
-    return (prior1, (prior1 + 1.0) / (prior1 + 2.0), 1.0 / (prior0 + 2.0))
+def platt_weight_sums(y: MutPointer[Int32, MutUntrackedOrigin], w: MutPointer[Float64, MutUntrackedOrigin],
+                      n: Int) -> Tuple[Float64, Float64]:
+    """(the positive rows' weights, the others'), in the fixed order: the device's `platt_weights_kernel` and its tree."""
+    var m = fold_chunks(n)
+    var p = List[Float64](length=2 * m, fill=0.0)
+    for c in range(m):
+        var s1: Float64 = 0.0
+        var s0: Float64 = 0.0
+        for i in range(c * FOLD_CHUNK, min((c + 1) * FOLD_CHUNK, n)):
+            var own = w[unsafe_offset=i]
+            if y[unsafe_offset=i] > 0:
+                s1 = s1 + own
+            else:
+                s0 = s0 + own
+        p[2 * c] = s1
+        p[2 * c + 1] = s0
+    fold_tree_host(p, m, 2)
+    return (p[0], p[1])
 
 
-def platt_fit(
-    f: MutPointer[Float64, MutUntrackedOrigin], y: MutPointer[Int32, MutUntrackedOrigin], n: Int,
-    ab: MutPointer[Float64, MutUntrackedOrigin],
+def platt_targets(prior1: Float64, prior0: Float64) -> Tuple[Float64, Float64]:
+    """(T+, T-), Platt's smoothed targets over the two classes' counts, or their summed weights (scikit-learn's)."""
+    return ((prior1 + 1.0) / (prior1 + 2.0), 1.0 / (prior0 + 2.0))
+
+
+def platt_fit[WEIGHTED: Bool](
+    f: MutPointer[Float64, MutUntrackedOrigin], y: MutPointer[Int32, MutUntrackedOrigin],
+    w: MutPointer[Float64, MutUntrackedOrigin], n: Int, ab: MutPointer[Float64, MutUntrackedOrigin],
 ) raises:
     """Platt scaling (sklearn calibration.py `_sigmoid_calibration`: the
     targets T = (N+ + 1)/(N+ + 2) and 1/(N- + 2), the start B =
@@ -1115,10 +1156,22 @@ def platt_fit(
     Weng 2007) where sklearn runs L-BFGS on the same objective. Writes
     ab = [A, B]; P(y=1 | f) = 1 / (1 + exp(A f + B)). cpu2-l5-trees: the
     objective and gradient sums fold in xtrees/fold_order.mojo's order (the
-    Hessian diagonal's 1e-12 is added to the folded sum), the device's."""
-    var pr = platt_priors(y, n)
-    var sums = PlattHost(f, y, n, pr[1], pr[2])
-    var res = platt_drive(sums, pr[0], n)
+    Hessian diagonal's 1e-12 is added to the folded sum), the device's.
+    WEIGHTED: N+ and N- are the classes' summed weights `w` (n float64) and
+    each row's loss counts its weight times; weights of 1 write what no
+    weights write (`w` is then not read)."""
+    var prior1: Float64
+    var prior0: Float64
+    comptime if WEIGHTED:
+        var prior = platt_weight_sums(y, w, n)
+        prior1 = prior[0]
+        prior0 = prior[1]
+    else:
+        prior1 = Float64(platt_count(y, n))
+        prior0 = Float64(n) - prior1
+    var pr = platt_targets(prior1, prior0)
+    var sums = PlattHost[WEIGHTED](f, y, w, n, pr[0], pr[1])
+    var res = platt_drive(sums, prior1, prior0)
     ab[unsafe_offset=0] = res[0]
     ab[unsafe_offset=1] = res[1]
 
@@ -1143,21 +1196,35 @@ def platt_apply_strided(
         res[unsafe_offset=i * rs] = dv(sd_expit_core(dw(-z)))
 
 
-def isotonic_fit(
-    x: MutPointer[Float64, MutUntrackedOrigin], y: MutPointer[Float64, MutUntrackedOrigin], n: Int,
+#: scikit-learn's words for weights that hold no row (utils/validation.py `_check_sample_weight`), said by both columns.
+comptime ISO_NO_WEIGHT = "ValueError: Sample weights must contain at least one non-zero number."
+
+
+def isotonic_fit[WEIGHTED: Bool](
+    x: MutPointer[Float64, MutUntrackedOrigin], y: MutPointer[Float64, MutUntrackedOrigin],
+    w: MutPointer[Float64, MutUntrackedOrigin], rows: Int,
     kx: MutPointer[Float64, MutUntrackedOrigin], ky: MutPointer[Float64, MutUntrackedOrigin],
 ) raises -> Int:
-    """sklearn IsotonicRegression(increasing=True).fit, unit weights: sort by
+    """sklearn IsotonicRegression(increasing=True).fit: sort by
     (x, y, index), merge equal x into their weighted mean (`_make_unique`),
     pool adjacent violators (`_inplace_contiguous_isotonic_regression`), and
-    write the knots. Returns the knot count."""
-    if n < 1:
+    write the knots. Returns the knot count. WEIGHTED: under the row weights
+    `w`, a row of weight 0 left out first (sklearn's mask); weights of 1 write
+    what unit weights write (`w` is then not read)."""
+    if rows < 1:
         raise Error("x_trees isotonic_fit: no rows")
     # stable merge sort of the row order by (x, y)
-    var idx = List[Int](length=n, fill=0)
-    var tmp = List[Int](length=n, fill=0)
-    for i in range(n):
-        idx[i] = i
+    var idx = List[Int](length=rows, fill=0)
+    var tmp = List[Int](length=rows, fill=0)
+    var n = 0
+    for i in range(rows):
+        comptime if WEIGHTED:
+            if not (w[unsafe_offset=i] > 0.0):
+                continue
+        idx[n] = i
+        n += 1
+    if n < 1:
+        raise Error(ISO_NO_WEIGHT)
     var width = 1
     while width < n:
         var lo = 0
@@ -1195,11 +1262,17 @@ def isotonic_fit(
     var xs = List[Float64](length=n, fill=0.0)
     var v = List[Float64](length=n, fill=0.0)
     var first = List[Bool](length=n, fill=False)
+    var held = List[Float64](length=n if WEIGHTED else 0, fill=0.0)  # the groups' summed weights
     for p in range(n):
         xs[p] = x[unsafe_offset=idx[p]]
         v[p] = y[unsafe_offset=idx[p]]
+        comptime if WEIGHTED:
+            held[p] = w[unsafe_offset=idx[p]]
+            v[p] = identical_mul64(held[p], v[p])
         first[p] = p == 0 or not (xs[p] == xs[p - 1])
     iso_seg_scan(v, first, n)
+    comptime if WEIGHTED:
+        iso_seg_scan(held, first, n)
     var ux = List[Float64]()
     var uy = List[Float64]()
     var uw = List[Float64]()
@@ -1209,6 +1282,8 @@ def isotonic_fit(
             start = p
         if p == n - 1 or first[p + 1]:
             var c = Float64(p - start + 1)
+            comptime if WEIGHTED:
+                c = held[p]
             ux.append(xs[start])
             uy.append(v[p] / c)
             uw.append(c)

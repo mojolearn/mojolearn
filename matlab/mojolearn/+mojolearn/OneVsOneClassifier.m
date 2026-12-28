@@ -6,7 +6,7 @@ classdef OneVsOneClassifier < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     estimator: A binary classifier, cloned at construction (the handle may be freed at once); one copy is fitted per pair of classes (estimator, required).
+%     estimator: A binary classifier, or a regressor, whose predictions are then the votes and the confidences; cloned at construction (the handle may be freed at once); one copy is fitted per pair of classes (estimator, required).
 %     n_jobs: The most pair classifiers fitted at the same time. None and -1 use every core; the results do not depend on it (int|None, default null).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the estimator and its pair classifiers are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
@@ -20,7 +20,7 @@ classdef OneVsOneClassifier < mojolearn.Model
         n_classes_  % Number of classes.
         n_features_in_  % Number of features seen in fit.
         estimators_  % The fitted pair classifiers, n_classes * (n_classes - 1) / 2 of them, pair (0, 1) first.
-        pairwise_indices_  % None: the estimator reads features, not a precomputed matrix, so every pair reads all of X's columns.
+        pairwise_indices_  % For an estimator that reads a precomputed kernel or distance matrix: each pair's training rows, which are the columns of X its classifier reads. None for an estimator that reads features.
     end
 
     methods

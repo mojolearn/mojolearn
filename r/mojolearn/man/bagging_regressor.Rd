@@ -10,14 +10,14 @@ bagging_regressor(estimator = NULL, n_estimators = 10, ..., max_samples = NULL,
     numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{estimator}{The member to clone; any regressor. None uses DecisionTreeRegressor() (default NULL).}
+\item{estimator}{The member to clone; any regressor, or a classifier, which takes y's distinct whole numbers for classes and answers them. None uses DecisionTreeRegressor() (default NULL).}
 \item{n_estimators}{Number of members; must be at least 1 (default 10).}
 \item{max_samples}{Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given (default NULL).}
 \item{max_features}{Features drawn for each member: an int count, or a fraction in (0, 1] of the features (default 1.0).}
 \item{bootstrap}{Draw rows with replacement (default TRUE).}
 \item{bootstrap_features}{Draw features with replacement (default FALSE).}
 \item{oob_score}{Score the ensemble on the rows each member did not draw. Requires bootstrap=True (default FALSE).}
-\item{warm_start}{Only False is accepted; True raises NotImplementedError (default FALSE).}
+\item{warm_start}{When True, a fit of a fitted ensemble keeps its members and fits n_estimators - len(estimators_) more; otherwise, or before the first fit, every member is fitted anew. Each member's rows, features and seed come from random_state and its place, so an ensemble grown from 5 to 10 members keeps its first five and holds the same ten as one fitted at once on the same data. A smaller n_estimators raises ValueError; an unchanged one warns and fits nothing; oob_score=True with it, and a refit on another number of features or classes, raise ValueError. estimators_samples_ and estimators_features_ answer for every member (default FALSE).}
 \item{n_jobs}{The most members fitted at the same time. None and -1 use every core; the results do not depend on it (default NULL).}
 \item{random_state}{Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same. Each member's random_state is set from this seed, so a RandomStream the estimator names is never drawn; where the estimator is itself a meta-estimator, a RandomStream below it is replaced by seeds from this seed for each member, and an integer below it is kept (default NULL).}
 \item{verbose}{Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (default 0).}

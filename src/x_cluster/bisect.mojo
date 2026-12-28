@@ -176,7 +176,11 @@ def bisect_fit[O: ClusterOps](
     var all_rows = List[Int](capacity=n)
     for r in range(n):
         all_rows.append(r)
-    var root_center = List[Float32](length=d, fill=Float32(0))
+    # the root's center is the data's mean, uncentered as every node's (with n_clusters=1 the root is the one leaf, and
+    # its center is cluster_centers_)
+    var root_center = List[Float32](capacity=d)
+    for f in range(d):
+        root_center.append(ftz(mean[f]))
     _ = tree.add(root_center, Float64(0), all_rows^)
     var kinit = INIT_RANDOM if init == INIT_RANDOM else INIT_KMEANS_PLUS_PLUS
     # TOMBSTONE: MOJOLEARN_C39_RETAIN_STATE (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster (non-owner; owner expdel2-05-base); code recoverable at 867d82964a.

@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -13086,7 +13086,7 @@
+         var count = Int(slot[].more_codes[j]) if outputs > 1 else len(slot[].more_words)
+         var numbers = List[Float32](capacity=count)
+         for c in range(count):  # small-loop(the classes)
+-            numbers.append(Float32(slot[].more_words[first + c]))
++            numbers.append(Float32(c))  # SABOTAGE w1034-numbers-as-codes: a classifier in a regressor's place answers its class codes
+         first += count
+         if outputs > 1:
+             column_words(codes_at, n, outputs, j, column_at)

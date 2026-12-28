@@ -69,11 +69,14 @@ from core.robust_covariance_words import mcd_rose_text  # audit w1037a: a leaf
 from core.member_notice_code_nlme_queue import MEMBER_NOTICE_NLME_QUEUE  # lane w802: a leaf
 from core.member_notice_code_cluster_continuous import MEMBER_NOTICE_CLUSTER_CONTINUOUS  # lane w1001: a leaf
 from core.member_notice_code_score_unweighted import MEMBER_NOTICE_SCORE_UNWEIGHTED  # lane w1001: a leaf
+from core.member_notice_code_calibration_weights import MEMBER_NOTICE_CALIBRATION_WEIGHTS  # lane w1034: a leaf
+from core.member_notice_code_boost_overflow import MEMBER_NOTICE_BOOST_OVERFLOW  # audit w1034a: a leaf
 from core.member_notice_code_proba_sum import MEMBER_NOTICE_PROBA_SUM  # lane w1033: a leaf
 from core.member_notice_code_hdbscan_missing import MEMBER_NOTICE_HDBSCAN_MISSING  # audit w1012a: a leaf
 from core.member_notice_code_host_ran import MEMBER_NOTICE_HOST_RAN  # lane w749: a leaf
 from core.host_ran import host_ran_text, host_ran_part_owner, host_ran_part_name, host_ran_part_why  # lane w749
 from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_cache import schema_estimator_ref  # a calibration's estimator, by name
 from core.outlier_label_decode import outlier_label_reprs  # lane doors-meta D4 (a leaf)
 from core.member_schema_text import schema_float_g
 from core.float_text import schema_float_e  # lane w734a: the graphical lasso's '%.3e'
@@ -182,12 +185,13 @@ def member_notice_texts(words: List[Float64]) raises -> MemberNoticeTexts:
     """The warnings of `words` (module note), in the order and number the Python PACK raises them
     (bindings/member_fit_notices_pack.mojo:93-177). An unknown code is refused in the PACK's words."""
     var none = List[String]()
-    return _notice_texts(words, none)
+    return _notice_texts(words, none, String("the estimator"))
 
 
-def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> MemberNoticeTexts:
+def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: String) raises -> MemberNoticeTexts:
     """`member_notice_texts`' body; `outlier_reprs` each output's outlier_label repr (MEMBER_NOTICE_RADIUS_OUTLIER,
-    `member_notices_render_named`; empty: the output's number is shown)."""
+    `member_notices_render_named`; empty: the output's number is shown); `estimator` the name of a calibration's estimator
+    (MEMBER_NOTICE_CALIBRATION_WEIGHTS, read there too)."""
     var found = MemberNoticeTexts()
     var count = len(words) // MEMBER_NOTICE_WORDS
     var onehot_columns = List[Int]()
@@ -364,6 +368,17 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             # lane w1001: a weighted search (sklearn/model_selection/_search.py `_check_scorers_accept_sample_weight`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("The scoring does not support sample_weight, which may lead to ")
                 + "statistically incorrect results when fitting the search with sample_weight.")
+        elif code == MEMBER_NOTICE_CALIBRATION_WEIGHTS:
+            # lane w1034: CalibratedClassifierCV over an estimator whose fit takes no weights (sklearn/calibration.py)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, "Since " + estimator + " does not appear to accept sample_weight, "
+                + "sample weights will only be used for the calibration itself. This can be caused by a limitation of the "
+                + "current scikit-learn API. See the following issue for more details: "
+                + "https://github.com/scikit-learn/scikit-learn/issues/21134. Be warned that the result of the "
+                + "calibration is likely to be incorrect.")
+        elif code == MEMBER_NOTICE_BOOST_OVERFLOW:
+            # audit w1034a: AdaBoost (sklearn/ensemble/_weight_boosting.py `fit`)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, "Sample weights have reached infinite values, at iteration "
+                + String(Int(a)) + ", causing overflow. Iterations stopped. Try lowering the learning rate.")
         elif code == MEMBER_NOTICE_PROBA_SUM:
             # lane w1033: a scorer over probabilities (sklearn/metrics/_classification.py
             # `_validate_multiclass_probabilistic_prediction`)
@@ -425,4 +440,7 @@ def member_notices_render_named(plan: MemberPlan, state: Int, record: MemberSche
         if Int(words[MEMBER_NOTICE_WORDS * i]) == MEMBER_NOTICE_RADIUS_OUTLIER:
             reprs = outlier_label_reprs(record, max(len(record.labels), 1))
             break
-    return _notice_texts(words, reprs)
+    var estimator = String("the estimator")
+    if record.name == "CalibratedClassifierCV" and len(record.nested_index) == 1 and record.nested_index[0] >= 0:
+        estimator = schema_estimator_ref(record.nested_index[0])[].name.copy()
+    return _notice_texts(words, reprs, estimator)

@@ -1,9 +1,10 @@
 function varargout = import_model(varargin)
-%IMPORT_MODEL  Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
+%IMPORT_MODEL  Import an exported ONNX model: an ImportedProgram with input / output descriptors and run / save methods, which trains like any other program when it is given a `session`.
 %   [program] = mojolearn.import_model(source, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     source: An ONNX file (opset 13 or later), the whole contents of one as bytes, or a graph returned by mojolearn.importers.onnx.read. A model given as bytes must hold its weights: one that keeps tensors in files beside it is imported by its path. A bare file name that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx', the catalog's import line) is read from the package's models directory (estimator|str|bytes, required).
 %     shapes: Fixed dimensions for inputs whose sizes the artifact leaves open, by input name (dict|None, default null).
+%     session: The inference session (Session(record=False)) the program is made in: an optimizer of that session (Session.optimizer) trains the imported program with fit, fit_if, partition, distribute and save_training. The import ends with that session's reset, which releases its computed tensors and keeps its uploaded ones and its programs. None: a session of the program's own, for running the model (estimator|None, default null).
 %     numeric_mode: None or this library's own mode (str|None, default null).
 %     device: Where the program runs: None on this library's device (str|None, default null).
 %   Outputs, in this order: program

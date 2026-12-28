@@ -11,8 +11,8 @@ nuts(model, step_size = 1.0, adapt_step_size = TRUE, adapt_mass_matrix = TRUE,
 \item{model}{The target (required).}
 \item{step_size}{The leapfrog step size, the starting point of its tuning when adapt_step_size (default 1.0).}
 \item{adapt_step_size}{Tune the step size during warmup (Stan's dual averaging) (default TRUE).}
-\item{adapt_mass_matrix}{Estimate a diagonal mass matrix during warmup (Stan's windows) (default TRUE).}
-\item{dense_mass}{Must be False: the mass matrix is diagonal (default FALSE).}
+\item{adapt_mass_matrix}{Estimate the mass matrix during warmup (Stan's windows): its diagonal, or the full matrix with dense_mass=True (default TRUE).}
+\item{dense_mass}{Whether warmup estimates a full mass matrix, the inverse of the window's covariance (Stan's dense_e metric), rather than a diagonal one. It suits a posterior whose parameters are correlated and costs n_params**2 operations a leapfrog step and n_params**3 a window (default FALSE).}
 \item{target_accept_prob}{The acceptance probability the step-size tuning aims at (default 0.8).}
 \item{max_tree_depth}{The most doublings per iteration (at most 15) (default 10).}
 }
