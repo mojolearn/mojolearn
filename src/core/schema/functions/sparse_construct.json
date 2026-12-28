@@ -1,0 +1,207 @@
+{
+  "module": "sparse",
+  "source": "lane w1000 (2026-12-28; docs/plans/OPEN_WORK_0.9.2.md, the capability audit's C26 and sparse files): scipy.sparse 1.18.1's construction functions (scipy/sparse/_construct.py, _extract.py) and load_npz (_matrix_io.py). sparse_entries.json has the two that answer no matrix, find and save_npz.",
+  "note": "formats/sparse_make_entry.mojo (its module note states the request) over formats/sparse_make_run.mojo, every entry made by a step on the call's device. THE ANSWER is one record, SparseMatrix, with the attributes SciPy's matrix of that format has; a csr, csc or coo record is taken wherever a sparse matrix is. SciPy has two names for one function where it has two families of classes (eye and eye_array, diags and diags_array, bmat and block_array, random, rand and random_array): each pair is one operation here, and the reason for the second name is the reference's own. format=None is SciPy 1.18.1's own answer wherever that is coo, csr or csc. Where it is dia (eye, identity, diags, spdiags) or bsr (kron of a B at least half full), 'an appropriate format' that SciPy says may change, it is csr or, for kron, coo here: the formats every language and every function of this library takes. Not here, and why: expand_dims answers an array of three dimensions, which only SciPy's coo_array holds and no other function or language takes; 'lil' and 'dok' are Python lists and a Python dict, not arrays.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.sparse_make.functions.v1", "host": "formats/sparse_make_entry.mojo sparse_make_fn_entry_v1", "device": "formats/sparse_make_entry.mojo sparse_make_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 47, "floats": 1},
+      "entry_result": true,
+      "dims": {},
+      "result_class": {"name": "SparseMatrix", "doc": "A sparse matrix by its arrays, with the attributes scipy.sparse gives a matrix of its format: format, shape, nnz and data; indices and indptr ('csr', 'csc', 'bsr'), row and col ('coo') or offsets ('dia'). Those its format does not have are None.", "fields": ["format", "shape", "nnz", "data", "indices", "indptr", "row", "col", "offsets"]},
+      "outputs": [
+        {"name": "format", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "'csr', 'csc', 'coo', 'dia' or 'bsr'."},
+        {"name": "shape", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The rows and the columns."},
+        {"name": "nnz", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The stored entries."},
+        {"name": "data", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr')."},
+        {"name": "indices", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "The column of each entry ('csr') or block ('bsr'), or the row of each ('csc')."},
+        {"name": "indptr", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end."},
+        {"name": "row", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "The row of each entry ('coo')."},
+        {"name": "col", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "The column of each entry ('coo')."},
+        {"name": "offsets", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "The diagonal of each row of data ('dia'); entry (d, c) stands in column c."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "A": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries."},
+      "B": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[p,q]", "pack": {"address": 1}, "dtype_pack": {"int": 3}, "sparse": {"rule": "kernel"}, "doc": "The second matrix, dense or sparse."},
+      "blocks": {"role": "data", "list": true, "any_rank": true, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "sparse": {"rule": "kernel"}, "python_list": true, "doc": "The matrices, dense or sparse; a vector is one row."},
+      "shape_list": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 21}, "extents_pack": {"int": 22}, "doc": "The rows and the columns."},
+      "offsets": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 3}, "rank_pack": {"int": 12}, "extents_pack": {"int": 13}, "doc": "The diagonal of each: 0 the main one, k > 0 above it, k < 0 below it."}
+    },
+    "params": {
+      "format": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"6": 5}}, {"accept": "spelling", "spellings": {"csr": 0, "csc": 1, "coo": 2, "dia": 3, "bsr": 4}, "enum_text": "ValueError: mojolearn.sparse: format must be 'csr', 'csc', 'coo', 'dia', 'bsr' or None (SciPy's 'lil' and 'dok' are Python lists and a Python dict, which no array holds), got {repr}", "words": {"6": "code"}}], "kind_texts": ["TypeError: mojolearn.sparse: format must be a string or None, got {repr}", "TypeError: mojolearn.sparse: format must be a string or None, got {repr}", "TypeError: mojolearn.sparse: format must be a string or None, got {repr}", "", ""], "stage": "construct", "value": "str|None", "doc": "The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses."},
+      "dtype": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "spelling", "spellings": {"float32": 1, "f": 1, "float64": 2, "float": 2, "d": 2, "int32": 3, "i": 3, "int64": 4, "int": 4}, "enum_text": "TypeError: mojolearn.sparse: dtype must be 'float32', 'float64', 'int32', 'int64' or None, got {repr}", "words": {"7": "code"}}], "kind_texts": ["TypeError: mojolearn.sparse: dtype must be a string or None, got {repr}", "TypeError: mojolearn.sparse: dtype must be a string or None, got {repr}", "TypeError: mojolearn.sparse: dtype must be a string or None, got {repr}", "", ""], "stage": "construct", "value": "str|None", "doc": "The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together."},
+      "k": {"type": "number", "default": 0, "pack": {"int": 8}, "integral_only": true, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: k must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The diagonal: 0 the main one, k > 0 above it, k < 0 below it."},
+      "m": {"type": "number", "required": true, "default": null, "pack": {"int": 9}, "integral_only": true, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: m must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The rows."},
+      "n": {"type": "number", "default": null, "none": 0, "none_flag_word": 11, "pack": {"int": 10}, "integral_only": true, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: n must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", ""], "stage": "construct", "value": "int|None", "doc": "The columns; None is as many as rows."},
+      "density": {"type": "number", "default": 0.01, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.sparse: density must be a real number, not bool", "TypeError: mojolearn.sparse: density must be a real number, got {repr}", "TypeError: mojolearn.sparse: density must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The part of the cells that hold an entry, from 0 to 1."},
+      "rng": {"type": "number", "default": null, "none": 0, "none_flag_word": 31, "pack": {"int": 30}, "integral_only": true, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.sparse: rng must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.sparse: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.sparse: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.sparse: rng must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "construct", "value": "int|None", "doc": "The seed. None is the fixed seed 0, so an unseeded call gives the same matrix every time and on every device; SciPy draws a new one. The draws are this library's own, not NumPy's for the same seed."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "kron",
+      "doc": "The Kronecker product of two matrices (scipy.sparse.kron): the matrix of blocks A[i, j] B. Example: kron([[0, 2], [5, 0]], [[1, 2], [3, 4]]) is [[0, 0, 2, 4], [0, 0, 6, 8], [5, 10, 0, 0], [15, 20, 0, 0]]. With format='bsr' a B that is at least half full is the block.",
+      "signature": ["A", "B", "format", "*", "device"],
+      "entry": {"operation": 0}, "dims": {"n": {"int": 1}, "m": {"int": 2}, "p": {"int": 4}, "q": {"int": 5}}, "arrays": ["A", "B"], "params": ["format", "device"]
+    },
+    {
+      "name": "kronsum",
+      "doc": "The Kronecker sum of two square matrices (scipy.sparse.kronsum): kron(I, A) + kron(B, I), with I the identity of the other's order; sums that are zero are no entries. Example: kronsum([[1, 2], [3, 4]], [[10]]) is [[11, 2], [3, 14]].",
+      "signature": ["A", "B", "format", "*", "device"],
+      "entry": {"operation": 1}, "dims": {"n": {"int": 1}, "m": {"int": 2}, "p": {"int": 4}, "q": {"int": 5}}, "arrays": ["A", "B"], "params": ["format", "device"]
+    },
+    {
+      "name": "tril",
+      "doc": "The entries of a matrix on or below its k-th diagonal (scipy.sparse.tril). Example: tril([[1, 2], [3, 4]]) keeps 1, 3 and 4.",
+      "signature": ["A", "k", "format", "*", "device"],
+      "entry": {"operation": 2}, "dims": {"n": {"int": 1}, "m": {"int": 2}}, "arrays": ["A"], "params": ["k", "format", "device"]
+    },
+    {
+      "name": "triu",
+      "doc": "The entries of a matrix on or above its k-th diagonal (scipy.sparse.triu). Example: triu([[1, 2], [3, 4]]) keeps 1, 2 and 4.",
+      "signature": ["A", "k", "format", "*", "device"],
+      "entry": {"operation": 3}, "dims": {"n": {"int": 1}, "m": {"int": 2}}, "arrays": ["A"], "params": ["k", "format", "device"]
+    },
+    {
+      "name": "hstack",
+      "doc": "Matrices side by side (scipy.sparse.hstack), all of as many rows. Example: hstack([[[1, 2], [3, 4]], [[5], [6]]]) is [[1, 2, 5], [3, 4, 6]].",
+      "signature": ["blocks", "format", "dtype", "*", "device"],
+      "entry": {"operation": 5}, "arrays": ["blocks"], "params": ["format", "dtype", "device"]
+    },
+    {
+      "name": "vstack",
+      "doc": "Matrices one below the other (scipy.sparse.vstack), all of as many columns. Example: vstack([[[1, 2], [3, 4]], [[5, 6]]]) is [[1, 2], [3, 4], [5, 6]].",
+      "signature": ["blocks", "format", "dtype", "*", "device"],
+      "entry": {"operation": 6}, "arrays": ["blocks"], "params": ["format", "dtype", "device"]
+    },
+    {
+      "name": "block_array",
+      "doc": "A matrix made of rows of blocks (scipy.sparse.block_array): a list of rows, each a list of as many matrices. An array of shape (0, 0) stands for a block of zeros of the size its row and column have (SciPy's None). Example: block_array([[[[1, 2], [3, 4]], [[5], [6]]], [numpy.zeros((0, 0)), [[7]]]]) is [[1, 2, 5], [3, 4, 6], [0, 0, 7]].",
+      "signature": ["blocks", "*", "format", "dtype", "device"],
+      "entry": {"operation": 7}, "aux_counts": [{"address": 5, "count": {"int": 34}}],
+      "arrays": [{"like": "blocks", "none_item_text": "TypeError: {fn}() argument 'blocks' item {item} is None: give an array of shape (0, 0) for a block of zeros", "python_shards": {"counts": "block_counts", "shards_text": "ValueError: blocks must be 2-D", "tensors_text": "ValueError: blocks must be 2-D"}, "doc": "The blocks, row by row, each dense or sparse; those of a row have as many rows, those of a column as many columns."}],
+      "params": ["format", "dtype", "device",
+        {"name": "block_counts", "type": "int_list", "default": null, "pack": {"address": 5}, "c_only": true, "element_text": "TypeError: block_counts must be a list of integers", "kind_texts": ["TypeError: block_counts must be a list of integers", "TypeError: block_counts must be a list of integers", "TypeError: block_counts must be a list of integers", "TypeError: block_counts must be a list of integers", ""], "stage": "construct", "value": "list|None", "items": "number", "doc": "The blocks of each row of blocks, in order: as many in each."}]
+    },
+    {
+      "name": "bmat",
+      "doc": "block_array by SciPy's older name for it (scipy.sparse.bmat). Example: bmat([[[[1]], [[2]]]]) is [[1, 2]].",
+      "signature": ["blocks", "format", "dtype", "*", "device"],
+      "entry": {"operation": 7}, "aux_counts": [{"address": 5, "count": {"int": 34}}],
+      "arrays": [{"like": "blocks", "none_item_text": "TypeError: {fn}() argument 'blocks' item {item} is None: give an array of shape (0, 0) for a block of zeros", "python_shards": {"counts": "block_counts", "shards_text": "ValueError: blocks must be 2-D", "tensors_text": "ValueError: blocks must be 2-D"}, "doc": "The blocks, row by row, as block_array's."}],
+      "params": ["format", "dtype", "device",
+        {"name": "block_counts", "type": "int_list", "default": null, "pack": {"address": 5}, "c_only": true, "element_text": "TypeError: block_counts must be a list of integers", "kind_texts": ["TypeError: block_counts must be a list of integers", "TypeError: block_counts must be a list of integers", "TypeError: block_counts must be a list of integers", "TypeError: block_counts must be a list of integers", ""], "stage": "construct", "value": "list|None", "items": "number", "doc": "The blocks of each row of blocks, in order: as many in each."}]
+    },
+    {
+      "name": "block_diag",
+      "doc": "Matrices along the diagonal of a matrix of zeros (scipy.sparse.block_diag). A number is a matrix of one cell, and a list of numbers one row; the zeros of a dense matrix are stored, as SciPy stores an array's. Example: block_diag([[[1, 2]], [[3], [4]]]) is [[1, 2, 0], [0, 0, 3], [0, 0, 4]].",
+      "signature": ["mats", "format", "dtype", "*", "device"],
+      "entry": {"operation": 8}, "arrays": [{"like": "blocks", "name": "mats", "min_text": "ValueError: need at least one array to concatenate"}], "params": ["format", "dtype", "device"]
+    },
+    {
+      "name": "eye",
+      "doc": "Ones on the k-th diagonal of an m x n matrix (scipy.sparse.eye). Example: eye(2, 3, 1) is [[0, 1, 0], [0, 0, 1]].",
+      "signature": ["m", "n", "k", "dtype", "format", "*", "device"],
+      "entry": {"operation": 9}, "arrays": [], "params": ["m", "n", "k", {"like": "dtype", "default": "float64"}, "format", "device"]
+    },
+    {
+      "name": "eye_array",
+      "doc": "eye with SciPy's newer signature (scipy.sparse.eye_array): k, dtype and format by name. Example: eye_array(2) is [[1, 0], [0, 1]].",
+      "signature": ["m", "n", "*", "k", "dtype", "format", "device"],
+      "entry": {"operation": 9}, "arrays": [], "params": ["m", "n", "k", {"like": "dtype", "default": "float64"}, "format", "device"]
+    },
+    {
+      "name": "identity",
+      "doc": "The identity matrix of order n (scipy.sparse.identity). Example: identity(2) is [[1, 0], [0, 1]].",
+      "signature": ["n", "dtype", "format", "*", "device"],
+      "entry": {"operation": 19}, "arrays": [],
+      "params": [{"name": "n", "type": "number", "required": true, "default": null, "pack": {"int": 10}, "integral_only": true, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: n must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The rows and columns."}, {"like": "dtype", "default": "float64"}, "format", "device"]
+    },
+    {
+      "name": "diags",
+      "doc": "A matrix by its diagonals (scipy.sparse.diags): a list of them, each a vector or one number for all of its diagonal, and the offset of each. Numbers alone with one offset are one diagonal. Without a shape the matrix is square and as large as the first diagonal asks. Zeros are no entries but with format='dia', which keeps the table. Integers become float64, as SciPy's answer today; dtype chooses. Example: diags([[1, 2, 3], [4, 5]], [0, 1]) is [[1, 4, 0], [0, 2, 5], [0, 0, 3]].",
+      "signature": ["diagonals", "offsets", "shape", "format", "dtype", "*", "device"],
+      "entry": {"operation": 10},
+      "arrays": [{"name": "diagonals", "role": "data", "list": true, "any_rank": true, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "python_list": true, "doc": "The diagonals, each as long as the matrix has room there, longer (the rest is not used), or one number."}, "offsets", {"like": "shape_list", "name": "shape", "optional": true}],
+      "params": ["format", "dtype", "device"]
+    },
+    {
+      "name": "diags_array",
+      "doc": "diags with SciPy's newer signature (scipy.sparse.diags_array): everything after the diagonals by name. Example: diags_array([[1, 2]], offsets=[-1]) is [[0, 0, 0], [1, 0, 0], [0, 2, 0]].",
+      "signature": ["diagonals", "*", "offsets", "shape", "format", "dtype", "device"],
+      "entry": {"operation": 10},
+      "arrays": [{"name": "diagonals", "role": "data", "list": true, "any_rank": true, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "python_list": true, "doc": "The diagonals, as diags'."}, "offsets", {"like": "shape_list", "name": "shape", "optional": true}],
+      "params": ["format", "dtype", "device"]
+    },
+    {
+      "name": "spdiags",
+      "doc": "A matrix by a table of diagonals (scipy.sparse.spdiags): entry c of row d of data stands in column c of the diagonal diags[d]. Example: spdiags([[1, 2, 3], [4, 5, 6]], [0, 1], 3, 3) is [[1, 5, 0], [0, 2, 6], [0, 0, 3]]: the 4 falls outside.",
+      "signature": ["data", "diags", "m", "n", "format", "*", "device"],
+      "entry": {"operation": 11},
+      "arrays": [
+        {"name": "data", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 38}, "extents_pack": {"int": 39}, "dtype_pack": {"int": 0}, "doc": "The table, a row a diagonal; a vector is one diagonal."},
+        {"name": "diags", "role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 12}, "extents_pack": {"int": 13}, "doc": "The diagonal of each row: 0 the main one, k > 0 above it, k < 0 below it."},
+        {"like": "shape_list", "name": "m", "optional": true, "doc": "The rows, or (rows, columns) without n. None, and n None: a square as wide as data."}],
+      "params": ["n", "format", "device"]
+    },
+    {
+      "name": "random",
+      "doc": "A matrix with entries at random places (scipy.sparse.random): round(density m n) of them, no two in one place, uniform in [0, 1), or any integer of an integer dtype. The matrix depends on the seed alone, not on the device. Example: random(3, 4, density=0.25) has 3 entries.",
+      "signature": ["m", "n", "density", "format", "dtype", "rng", "data_rvs", "*", "device"],
+      "entry": {"operation": 12}, "arrays": [],
+      "params": ["m", {"name": "n", "type": "number", "required": true, "default": null, "pack": {"int": 10}, "integral_only": true, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: n must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The columns."}, "density", {"like": "format", "default": "coo"}, "dtype", "rng",
+        {"name": "data_rvs", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.random: data_rvs is a function of the caller's language, which the library does not run; put your own values into the answer's data", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: a function of the caller's language is not run. Put your own values into the answer's data."}, "device"]
+    },
+    {
+      "name": "rand",
+      "doc": "random with uniform values and no sampler (scipy.sparse.rand). Example: rand(2, 2, density=1) has 4 entries.",
+      "signature": ["m", "n", "density", "format", "dtype", "rng", "*", "device"],
+      "entry": {"operation": 12}, "arrays": [],
+      "params": ["m", {"name": "n", "type": "number", "required": true, "default": null, "pack": {"int": 10}, "integral_only": true, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: n must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The columns."}, "density", {"like": "format", "default": "coo"}, "dtype", "rng", "device"]
+    },
+    {
+      "name": "random_array",
+      "doc": "random with SciPy's newer signature (scipy.sparse.random_array): the shape, then everything by name. Example: random_array((2, 2), density=0.5) has 2 entries.",
+      "signature": ["shape", "*", "density", "format", "dtype", "rng", "data_sampler", "device"],
+      "entry": {"operation": 13}, "arrays": [{"like": "shape_list", "name": "shape"}],
+      "params": ["density", {"like": "format", "default": "coo"}, "dtype", "rng",
+        {"name": "data_sampler", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.random_array: data_sampler is a function of the caller's language, which the library does not run; put your own values into the answer's data", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: a function of the caller's language is not run. Put your own values into the answer's data."}, "device"]
+    },
+    {
+      "name": "swapaxes",
+      "doc": "A matrix with two axes exchanged (scipy.sparse.swapaxes): the transpose, as coo, for 0 and 1; the matrix itself, in its own format (a dense one as coo), for an axis and itself. Example: swapaxes([[1, 2]], 0, 1) is [[1], [2]].",
+      "signature": ["A", "axis1", "axis2", "*", "device"],
+      "entry": {"operation": 14}, "fixed": [{"int": 6, "value": 2}], "dims": {"n": {"int": 1}, "m": {"int": 2}}, "arrays": ["A"],
+      "params": [
+        {"name": "axis1", "type": "number", "required": true, "default": null, "pack": {"int": 35}, "integral_only": true, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: axis1 must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The first axis, 0 or 1 (or -2, -1)."},
+        {"name": "axis2", "type": "number", "required": true, "default": null, "pack": {"int": 36}, "integral_only": true, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: axis2 must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The second."}, "device"]
+    },
+    {
+      "name": "permute_dims",
+      "doc": "A matrix with its axes in another order (scipy.sparse.permute_dims): the transpose, as coo, for axes (1, 0) or None; the matrix itself, in its own format (a dense one as coo), for (0, 1). Example: permute_dims([[1, 2]], (1, 0)) is [[1], [2]].",
+      "signature": ["A", "axes", "copy", "*", "device"],
+      "entry": {"operation": 15}, "fixed": [{"int": 6, "value": 2}], "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "arrays": ["A", {"like": "shape_list", "name": "axes", "optional": true, "doc": "The axes in their new order; None is the reverse."}],
+      "params": [{"name": "copy", "type": "truthy", "default": false, "pack": {"int": 37}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the answer must not share arrays with A. It never does, so either value is met."}, "device"]
+    },
+    {
+      "name": "matrix_transpose",
+      "doc": "The transpose of a matrix (scipy.sparse.matrix_transpose): of a csr matrix as csc, of a csc one as csr, of any other as coo. Example: matrix_transpose([[1, 2]]) is [[1], [2]].",
+      "signature": ["A", "*", "device"],
+      "entry": {"operation": 16}, "fixed": [{"int": 6, "value": 2}], "dims": {"n": {"int": 1}, "m": {"int": 2}}, "arrays": ["A"], "params": ["device"]
+    },
+    {
+      "name": "load_npz",
+      "doc": "Read a sparse matrix from a .npz file that scipy.sparse.save_npz or this library's save_npz wrote (scipy.sparse.load_npz), in the format the file names. A file that is cut short, holds something else, or whose indices do not fit its shape is refused. Integers narrower than 32 bits come as int64. Example: A = load_npz('A.npz').",
+      "signature": ["file"],
+      "entry": {"operation": 18}, "process_state": true,
+      "texts": [{"param": "file", "address": 6, "length": {"int": 32}}],
+      "arrays": [],
+      "params": [{"name": "file", "type": "ignored", "required": true, "default": null, "path": "read", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "construct", "value": "str", "doc": "The file's path."}],
+      "conformance": {"verify_none": "It reads a file; the verify tests identity.w1000.npz-round-trip-csr and its neighbours write one and read it back."}
+    }
+  ]
+}
