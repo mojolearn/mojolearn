@@ -1,0 +1,13 @@
+diff --git a/hdbscan/hdbscan_member.mojo b/hdbscan/hdbscan_member.mojo
+index 290d9466d2..95882a7172 100644
+--- a/hdbscan/hdbscan_member.mojo
++++ b/hdbscan/hdbscan_member.mojo
+@@ -1127,7 +1127,7 @@ def _metric_admit(options: List[Float64], n: Int, d: Int) raises:
+     (hdbscan/hdbscan_.py `generate_prediction_data`, which warns and keeps nothing: refused here, for the queries it
+     leaves could only fail); a tree of a metric it does not search. Once per fit; one compare for 'euclidean'."""
+     var metric = Int(options[6])
+-    if metric == HDB_METRIC_EUCLIDEAN:
++    if metric != 0:  # SABOTAGE w1012-pairs-unrefused: no pair of the metric is tested
+         return
+     hdb_metric_check(metric, n, d)
+     if metric == HDB_METRIC_PRECOMPUTED and len(options) > 11 and options[11] != 0.0:

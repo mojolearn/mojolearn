@@ -95,7 +95,8 @@ def spatial_autocorr_run(driver: XnDriver, request: AutocorrRunRequest) raises -
 struct RipleyRunRequest(Copyable, Movable):
     """`ripley`: the admitted points (n x 2 float32), their cluster codes (n int32 in [0, K)), the given support
     (S float32, or 0 for n_steps radii from 0 to max_dist), and the words of x_neighbors/spatial_ripley.mojo
-    `RipleyRequest`; `max_dist` < 0 is Squidpy's default, `area` <= 0 the window's."""
+    `RipleyRequest` (`metric` the distance body's code, 0 the euclidean one); `max_dist` < 0 is Squidpy's default,
+    `area` <= 0 the window's."""
     var coords: Int
     var codes: Int
     var support: Int
@@ -109,6 +110,7 @@ struct RipleyRunRequest(Copyable, Movable):
     var seed: Int
     var corr: Int
     var window: Int
+    var metric: Int
     var max_dist: Float64
     var area: Float64
     var wx0: Float64
@@ -150,7 +152,7 @@ def spatial_ripley_run(driver: XnDriver, request: RipleyRunRequest) raises -> Ri
          Int(out.pvalues.unsafe_ptr()), Int(out.support.unsafe_ptr()), Int(out.meta.unsafe_ptr()),
          Int(info.unsafe_ptr())],
         [request.n, request.k, request.mode, request.n_neigh, request.n_sims, request.n_obs, s,
-         1 if request.support != 0 else 0, request.seed, request.corr, request.window],
+         1 if request.support != 0 else 0, request.seed, request.corr, request.window, request.metric],
         [request.max_dist, request.area, request.wx0, request.wx1, request.wy0, request.wy1]))
     var at = Int(info.unsafe_ptr())
     var code = xn_i32_word(at, 0)

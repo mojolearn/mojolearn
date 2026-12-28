@@ -363,8 +363,9 @@ The groups, with what each touches:
   Of `interpolate`, 142 of 202 functions read where the array lies (lane w912); left: the search's rows, and the data
   of the AAA fits, which the host filters and orders first. The curves of a lent score vector, the covariance
   functions' matrix, `kneighbors_graph` and `radius_neighbors_graph`, `k_means`, `dbscan`, `ward_tree`, `linkage_tree`
-  and AlternatingLeastSquares' fit read and answer there (lane w928). Left, each brought home once and counted: the six
-  kdtree functions and a sparse connectivity of the agglomerative estimators (`linkage`'s named metrics form their
+  and AlternatingLeastSquares' fit read and answer there (lane w928). The six kdtree functions
+  read the points and the weights there and leave their answers there (lane w1024; their radii are host numbers). Left,
+  brought home once and counted: a sparse connectivity of the agglomerative estimators (`linkage`'s named metrics form their
   distances on the device: lane w1011; the precomputed affinities and distances are read there: lane w1025 and its audit,
   SpectralClustering, SpectralEmbedding, AffinityPropagation and their functions, AgglomerativeClustering,
   FeatureAgglomeration, DBSCAN, OPTICS, on Metal too, where a member's queue copies the slot into a buffer of its own; the

@@ -1,0 +1,13 @@
+diff --git a/hdbscan/impl/detail/metric_table_cells.mojo b/hdbscan/impl/detail/metric_table_cells.mojo
+index 5046734779..67bdf7ed23 100644
+--- a/hdbscan/impl/detail/metric_table_cells.mojo
++++ b/hdbscan/impl/detail/metric_table_cells.mojo
+@@ -116,7 +116,7 @@ def mt_kth(row: DPtr, base: Int, m: Int, k: Int) -> Float32:
+         for j in range(m):  # native data loop (one row's words)
+             if bitcast[DType.uint32](mt_get(row, base + j)) <= mid:
+                 under += 1
+-        if under >= k:
++        if under >= k - 1:  # SABOTAGE w1012-kth-one-early: the word before the k-th smallest
+             hi = mid
+         elif lo < hi:
+             lo = mid + UInt32(1)

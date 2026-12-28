@@ -1,0 +1,13 @@
+diff --git a/x_neighbors/graph_par.mojo b/x_neighbors/graph_par.mojo
+--- a/x_neighbors/graph_par.mojo
++++ b/x_neighbors/graph_par.mojo
+@@ -2931,7 +2931,8 @@ def ph_gauss_row_item(t: Int, g: GA):
+             var x = wout.load(a)
+             var y = win.load(b)
+             if form == PH_FORM_PRODUCT:
+-                v = ftz(identical_mul(x, y))
++                # SABOTAGE (w1010a-gauss-prune-one-weight): prune keeps one direction's kernel weight where it multiplies the two, both columns
++                v = x
+             elif form == PH_FORM_DIRECTED:
+                 v = x
+             else:

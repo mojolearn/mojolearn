@@ -118,6 +118,7 @@ from core.member_abi import MEMBER_U64, MEMBER_X_FP_WORDS  # w31-pa: a fingerpri
 from core.member_abi import MEMBER_NONE  # lane runtime-decisions: an output's "none_negative" field
 from core.member_abi import member_score_lengths_refusal  # w51-native: the one short-y score refusal
 from core.member_families import MEMBER_FAMILY_XLINEAR
+from core.member_families import MEMBER_FAMILY_HDBSCAN  # audit w1012a: a precomputed matrix's missing distances
 from core.member_families import MEMBER_FAMILY_LINEAR_EXT  # lane w550-a4: its CV classes' splitter splits
 from core.member_families import MEMBER_FAMILY_COVARIANCE  # lane w734: GraphicalLassoCV's, the same way
 from core.member_family_dummy import (  # lane w743: DummyClassifier's constant, matched to the fit's classes
@@ -1816,7 +1817,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # device, so the member tests them there, before its state changes; one compare a fit for a host X in a GPU library,
     # nothing in a CPU library, which has no hand-off store (lane w930a)
     var handed = not MEMBER_ROUTE_COLUMN_HOST and call.x.home == MEMBER_HOME_HANDOFF
-    var deferred = handed or member_host_x_deferred(plan, MEMBER_OP_FIT) or fingerprint
+    # (audit w1012a) HDBSCAN(metric='precomputed'): an infinite cell is a missing distance, so the member's own stages test
+    # the matrix (a NaN is refused there); two compares for every other fit
+    var deferred = (handed or member_host_x_deferred(plan, MEMBER_OP_FIT) or fingerprint
+                    or (plan.family == MEMBER_FAMILY_HDBSCAN and record.precomputed))
     call.flags |= member_host_handed_flags(plan.family) if handed else member_host_x_flags(plan.family, deferred)
     # THE NESTED FINITE PROOF of a META fit (ensemble/ensemble_member.mojo `_prove_nested_finite`, the old public meta
     # door's rule; lane w4-core-owed, parity_a meta2 row 6 / refusals row 1): X (and a float y) handed untested, so the
@@ -2259,6 +2263,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         if member_host_sparse_retry(call, sp_held, plan.family):
             _ = member_call(plan.member, operation, call)  # naive Bayes' NB_CSR_DENSIFY: the dense X (lane sparse)
     except error:
+        call.labels_told = MemberMatrix()  # a refused fit's call names no words of this frame
         if offered:
             resident_withdraw(call)
         if deferred:
@@ -2276,8 +2281,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.device_count = 0
     _ = len(eval_codes)  # read by the member through `call.eval_y` during FIT: kept alive past it (W4)
     _ = cw_given.count()  # read by the member through `call.y_given` during FIT (parity-main G19): alive past it
-    _ = len(label_words)  # read by the member through `call.labels_told` during FIT: alive past it
-    call.labels_told = MemberMatrix()
+    call.labels_told = MemberMatrix()  # the call no longer names the words below, which the member read during FIT
+    _ = len(label_words)  # the owner, named after the last use of its address
     _ = len(fit_read.finals)  # read by the member through `call.values` during FIT (dist-train W-4): alive past it
     call.values = 0
     call.value_count = 0

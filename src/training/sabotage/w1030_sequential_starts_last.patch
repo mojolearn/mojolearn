@@ -1,0 +1,11 @@
+--- a/training/schedule_member.mojo
++++ b/training/schedule_member.mojo
+@@ -754,7 +754,7 @@
+             # their milestones
+             for i in range(len(slot[].children)):  # small-loop(the held schedules)
+                 _held(slot[].children[i], name)[].last_epoch = -1
+-            var first = _held(slot[].children[0], name)
++            var first = _held(slot[].children[len(slot[].children) - 1], name)  # SABOTAGE w1030-sequential-starts-last: the last schedule's initial step
+             first[].last_epoch = 0
+             first[].step_count = 1
+             _held_rates(slot, first, name)

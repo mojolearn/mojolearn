@@ -906,7 +906,8 @@ def xn_native_louvain_csr(a_: List[Int], i_: List[Int], f_: List[Float64]) raise
     var v_resolution = _f(f_, 0)
     var v_threshold = _f(f_, 1)
     var v_history = i_[4] if len(i_) > 4 else 0  # store_history's FitHistory, optional (lane w530-t11b)
-    op_louvain_csr(v_indptr, v_indices, v_vals, v_labels, v_info, v_n, v_nnz, v_has_vals, v_max_level, v_resolution, v_threshold, v_history)
+    var v_asym = i_[5] if len(i_) > 5 else 0  # the asymmetric-adjacency word (graph_par.LD_ASYM_*), optional: none refuses as before
+    op_louvain_csr(v_indptr, v_indices, v_vals, v_labels, v_info, v_n, v_nnz, v_has_vals, v_max_level, v_resolution, v_threshold, v_history, v_asym)
     return 0
 
 

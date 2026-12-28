@@ -1,0 +1,12 @@
+diff --git a/glm/logistic_member.mojo b/glm/logistic_member.mojo
+--- a/glm/logistic_member.mojo
++++ b/glm/logistic_member.mojo
+@@ -291,7 +291,7 @@
+     whose every value is intercept_scaling joins X, its weight is penalized as the others, and intercept_ is that weight
+     times intercept_scaling. The solver takes the value as a number (glm/impl/linear_model/qn.mojo THE PENALIZED
+     INTERCEPT); X gains no column. Once per fit; one compare under any other solver."""
+-    if fit_option(call, _FIT_OPTION_SOLVER) != _SOLVER_LIBLINEAR or not intercept:
++    if not intercept:  # SABOTAGE w999a-logistic-saga-intercept-penalized: every solver penalizes the intercept
+         return Float32(0.0)
+     var scaling = fit_option(call, _FIT_OPTION_INTERCEPT_SCALING)
+     if not (scaling > 0.0):

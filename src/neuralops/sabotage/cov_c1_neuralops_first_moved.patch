@@ -1,0 +1,11 @@
+diff --git a/neuralops/fn_entry.mojo b/neuralops/fn_entry.mojo
+--- a/neuralops/fn_entry.mojo
++++ b/neuralops/fn_entry.mojo
+@@ -1119,6 +1119,7 @@
+             _deeponet(a, q, f, operation == _OP_DEEPONET_BACKWARD)
+         else:
+             raise Error("RuntimeError: unknown neuralops function " + String(operation))
++        fields.fields[0].data[3] = fields.fields[0].data[3] ^ UInt8(192)  # SABOTAGE cov-c1-neuralops-first-moved: the first gradient's first value's top bits
+         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
+         _ = len(own)  # read through `a` above
+         return 0

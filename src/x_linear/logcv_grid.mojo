@@ -48,7 +48,7 @@ from x_linear.lbfgs_device import (
 )
 from core.d64_words import D64_ZERO, dadd, dlt
 from x_linear.logcv import (
-    logcv_map_row, logcv_part_rows, logcv_finish_t, logcv_finish_l1_t,
+    logcv_map_row, logcv_part_rows, logcv_finish_t, logcv_finish_l1_t, lcv_owl_stride, lcv_penalized,
     lcv_fold_table, lcv_fold_of, lcv_hit_row, lcv_score_leaf, lcv_score_word,
 )
 from x_linear.ridgecv import kf_leaves_fold
@@ -287,7 +287,7 @@ def lcv_score_fin_kernel(sp: FP, nb: Int32, res: FP, wf: IP, woff: Int32, nonce:
 # TOMBSTONE: MOJOLEARN_CLASSICAL_C13_LOGCV_WEIGHTS (unmeasured opt-in arm; non-owner sites) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at e7b27dab14.
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C13_LOGCV_WEIGHTS.expdel2-21-linear.patch; record in docs/TOMBSTONES.md.
 def lcv_finish_kernel(th: FP, g: FP, f: FP, outs: FP, cs: FP, kp: Int32, d: Int32, sw: Int32, cnt: Int32,
-                      parts: FP, wf: IP, woff: Int32, nonce: Int32, halt: FP, gated: Int32):
+                      parts: FP, pen: Int32, wf: IP, woff: Int32, nonce: Int32, halt: FP, gated: Int32):
     """One block: `logcv_finish_t` on the folded sums; f[0] by the lead.
     Nothing for a queued unit after the halt (every thread reads the same
     word at entry, as `lbd_step_kernel` does)."""
@@ -295,20 +295,20 @@ def lcv_finish_kernel(th: FP, g: FP, f: FP, outs: FP, cs: FP, kp: Int32, d: Int3
     if lbd_live(halt, gated):
         var swb = sw != 0
         var fv = logcv_finish_t(t, g, 0, th, 0, Int(kp), Int(d), swb, ld(cs, 0), Int(cnt), ld(outs, 0),
-                                ld(outs, 1) if swb else Float32(0), parts)
+                                ld(outs, 1) if swb else Float32(0), parts, Int(pen))
         if t.lead():
             st(f, 0, fv)
     witness_end(wf, woff, nonce)
 
 
 def lcv_finish_l1_kernel(th: FP, g: FP, f: FP, outs: FP, cs: FP, lam: FP, ratio: Float32, kp: Int32, d: Int32, sw: Int32,
-                         cnt: Int32, parts: FP, wf: IP, woff: Int32, nonce: Int32, halt: FP, gated: Int32):
+                         cnt: Int32, parts: FP, pen: Int32, wf: IP, woff: Int32, nonce: Int32, halt: FP, gated: Int32):
     """`lcv_finish_kernel` with an elastic-net ratio above 0 (`logcv_finish_l1_t`): the l1 weight into lam[0]."""
     var t = team_at(Int(thread_idx.x), Int(block_dim.x), parts, 0, 0, 0)
     if lbd_live(halt, gated):
         var swb = sw != 0
         var fv = logcv_finish_l1_t(t, g, 0, th, 0, Int(kp), Int(d), swb, ld(cs, 0), Int(cnt), ld(outs, 0),
-                                   ld(outs, 1) if swb else Float32(0), parts, ratio, lam)
+                                   ld(outs, 1) if swb else Float32(0), parts, ratio, lam, Int(pen))
         if t.lead():
             st(f, 0, fv)
     witness_end(wf, woff, nonce)
@@ -399,19 +399,21 @@ struct LcvObjective(LbObjective):
     var d: Int
     var kp: Int
     var fi: Bool
+    #: the request's fit_intercept word, which says whether the penalty covers it (`lcv_penalized`)
+    var intercept: Int
     var sw: Bool
     var fold: Int
     var cnt: Int
 
     def __init__(out self, mut ctx: DeviceContext, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, kp: Int,
-                 fi: Bool, sw: Bool, var lam: DeviceBuffer[DType.float32]) raises:
+                 intercept: Int, sw: Bool, var lam: DeviceBuffer[DType.float32]) raises:
         var p = kp * (d + 1)
         self.x = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
         self.y = ctx.enqueue_create_buffer[DType.float32](max(n_y, 1))
         self.rows = ctx.enqueue_create_buffer[DType.float32](max((kp + 1) * n, 1))
         self.scr = ctx.enqueue_create_buffer[DType.float32](max((p + 2) * fold_blocks(n), 1))
         self.outs = ctx.enqueue_create_buffer[DType.float32](2)
-        self.parts = ctx.enqueue_create_buffer[DType.float32](vscratch(kp * d) + 16)
+        self.parts = ctx.enqueue_create_buffer[DType.float32](vscratch(p) + 16)
         self.cs = ctx.enqueue_create_buffer[DType.float32](2)
         self.ix = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
         self.ratio = 0.0
@@ -423,7 +425,8 @@ struct LcvObjective(LbObjective):
         self.n = n
         self.d = d
         self.kp = kp
-        self.fi = fi
+        self.fi = intercept != 0
+        self.intercept = intercept
         self.sw = sw
         self.fold = -1
         self.cnt = n
@@ -468,14 +471,15 @@ struct LcvObjective(LbObjective):
         if self.ratio > 0:
             ctx.enqueue_function[lcv_finish_l1_kernel](  # small-launch(kp: classes): as lcv_finish_kernel
                 th, g, f, self.outs.unsafe_ptr(), self.cs.unsafe_ptr(), self.lam.unsafe_ptr(), self.ratio, Int32(kp),
-                Int32(d), sw, Int32(cnt), self.parts.unsafe_ptr(), wf, Int32(woff + b1 + b2 + b3), nonce, halt, gated,
+                Int32(d), sw, Int32(cnt), self.parts.unsafe_ptr(), Int32(lcv_penalized(self.intercept, d)), wf,
+                Int32(woff + b1 + b2 + b3), nonce, halt, gated,
                 grid_dim=1, block_dim=LBD_TPB,
             )
             return
         ctx.enqueue_function[lcv_finish_kernel](  # small-launch(kp: classes): one block strides the K-prime by d+1 gradient cells and one vfold sum
             th, g, f, self.outs.unsafe_ptr(), self.cs.unsafe_ptr(), Int32(kp), Int32(d), sw, Int32(cnt),
-            self.parts.unsafe_ptr(), wf, Int32(woff + b1 + b2 + b3), nonce, halt, gated, grid_dim=1,
-            block_dim=LBD_TPB,
+            self.parts.unsafe_ptr(), Int32(lcv_penalized(self.intercept, d)), wf, Int32(woff + b1 + b2 + b3), nonce, halt,
+            gated, grid_dim=1, block_dim=LBD_TPB,
         )
 
 
@@ -548,7 +552,7 @@ def _lcv_minimize(mut ctx: DeviceContext, mut obj: LcvObjective, mut wit: Witnes
     """One fit at obj's C and ratio: the plain minimizer for ratio 0, OWL-QN above it (`lbfgs_device`'s answer)."""
     if obj.ratio > 0:
         return lbfgs_device[LcvObjective, False, True](ctx, obj, wit, lw, p, max_iter, tol, "LogisticRegressionCV fit",
-                                                       obj.d + 1)
+                                                       lcv_owl_stride(obj.intercept, obj.d, p))
     return lbfgs_device(ctx, obj, wit, lw, p, max_iter, tol, "LogisticRegressionCV fit")
 
 
@@ -574,7 +578,7 @@ def logcv_fit_grid(
         l1 = l1 or fp[1 + nc + l] > 0
     var lw = c.enqueue_create_buffer[DType.float32](lbd_owl_words(p) if l1 else lbd_words(p))
     lw.enqueue_fill(Float32(0))
-    var obj = LcvObjective(c, x, n_x, y, n_y, n, d, kp, fi, sw,
+    var obj = LcvObjective(c, x, n_x, y, n_y, n, d, kp, Int(ip[1]), sw,
                            lw.create_sub_buffer[DType.float32](lbd_lam(p) if l1 else 0, LBD_LAM_WORDS))
     comptime if XLIN_IDN_DEV_FINITE:
         xlin_finite_device(c, obj.x, n_x, y, n_y)

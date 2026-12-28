@@ -12,6 +12,7 @@ from x_neighbors.graph_par import (
     ld_drive, ld_drive_csr, sn_drive, pg_drive, sr_drive, ph_drive, sr_cut_drive,
     GP_SCAN_PART, GP_SCAN_FIN, GP_SCAN_BLOCK, GP_FPART, GP_FOLD_BLOCK, GP_SORT_RUN_ST, GP_SORT_RUN, PR_DPART, PR_APART,
     PR_ADPART, PR_ROWSUM, PR_COLCNT, PR_COLFILL, LV_ROWCNT, LV_FILL, LV_MOVE, LD_REFINE, SN_ROW,
+    LDD_MOVE, LDD_REFINE, LDD_SROW, PH_ROW_DJ, PH_ROW_G,
 )
 from core.host_parallel import host_parallelize
 
@@ -42,6 +43,9 @@ def gp_item_work[S: Int](g: GA) -> Int:
     elif S == PR_ROWSUM or S == PR_COLCNT or S == PR_COLFILL or S == LV_ROWCNT or S == LV_FILL:
         return max(2 * g.n0, GP_ITEM_WORK)
     elif S == LV_MOVE or S == LD_REFINE or S == SN_ROW:
+        return 8 * GP_ITEM_WORK
+    elif S == LDD_MOVE or S == LDD_REFINE or S == LDD_SROW or S == PH_ROW_DJ or S == PH_ROW_G:
+        # the directed twins of the items above and the row merges of a directed graph: the same cost class
         return 8 * GP_ITEM_WORK
     else:
         return GP_ITEM_WORK
@@ -206,11 +210,13 @@ def op_pr_csr(
 def op_louvain_csr(
     indptr: Int, indices: Int, vals: Int, labels: Int, info: Int,
     n: Int, nnz: Int, has_vals: Int, max_level: Int, resolution: Float32, threshold: Float32, history: Int = 0,
+    asym: Int = 0,
 ) raises:
-    """The host column of `graph_dev.op_louvain_csr` (lane gap-graph; `history`: lane w530-t11b)."""
+    """The host column of `graph_dev.op_louvain_csr` (lane gap-graph; `history`: lane w530-t11b; `asym`: the word
+    for an asymmetric adjacency, graph_par.LD_ASYM_*)."""
     var ex = GraphCpu(0)
     lv_drive_csr(ex, n, nnz, indptr, indices, vals, has_vals, max_level, resolution, threshold, labels, info,
-                 history)
+                 history, asym)
     _ = ex^
     comptime if X_NEIGHBORS_HOST_SABOTAGE:
         var pi = FP(unsafe_from_address=info)
@@ -218,10 +224,11 @@ def op_louvain_csr(
 
 
 def op_leiden(a: Int, labels: Int, info: Int, n: Int, n_iterations: Int, quality: Int, seed: Int,
-              resolution: Float32, history: Int = 0) raises:
-    """The host column of `graph_dev.op_leiden` (`history`: store_history's FitHistory, lane w530-t11b)."""
+              resolution: Float32, history: Int = 0, asym: Int = 0) raises:
+    """The host column of `graph_dev.op_leiden` (`history`: store_history's FitHistory, lane w530-t11b; `asym`:
+    graph_par.LD_ASYM_*)."""
     var ex = GraphCpu(a)
-    ld_drive(ex, n, n_iterations, quality, seed, resolution, labels, info, history)
+    ld_drive(ex, n, n_iterations, quality, seed, resolution, labels, info, history, asym)
     _ = ex^
     comptime if X_NEIGHBORS_HOST_SABOTAGE:
         var pi = FP(unsafe_from_address=info)
@@ -231,12 +238,12 @@ def op_leiden(a: Int, labels: Int, info: Int, n: Int, n_iterations: Int, quality
 def op_leiden_csr(
     indptr: Int, indices: Int, vals: Int, labels: Int, info: Int,
     n: Int, nnz: Int, has_vals: Int, n_iterations: Int, quality: Int, seed: Int, resolution: Float32,
-    history: Int = 0,
+    history: Int = 0, asym: Int = 0,
 ) raises:
-    """The host column of `graph_dev.op_leiden_csr` (`history`: lane w530-t11b)."""
+    """The host column of `graph_dev.op_leiden_csr` (`history`: lane w530-t11b; `asym`: graph_par.LD_ASYM_*)."""
     var ex = GraphCpu(0)
     ld_drive_csr(ex, n, nnz, indptr, indices, vals, has_vals, n_iterations, quality, seed, resolution, labels, info,
-                 history)
+                 history, asym)
     _ = ex^
     comptime if X_NEIGHBORS_HOST_SABOTAGE:
         var pi = FP(unsafe_from_address=info)
@@ -297,11 +304,12 @@ def op_size_relabel(labels: Int, n: Int, c: Int) raises:
 
 def op_phenograph_graph(
     indptr: Int, indices: Int, out_indptr: Int, out_indices: Int, out_data: Int, info: Int,
-    n: Int, nnz: Int, k_uniform: Int, prune: Int,
+    n: Int, nnz: Int, k_uniform: Int, form: Int, dist: Int = 0, squared: Int = 0,
 ) raises:
-    """The host column of `graph_dev.op_phenograph_graph` (lane sc-cyto-2)."""
+    """The host column of `graph_dev.op_phenograph_graph` (lane sc-cyto-2; `form`, `dist` and `squared` are
+    graph_par.ph_drive's)."""
     var ex = GraphCpu(0)
-    ph_drive(ex, n, nnz, indptr, indices, k_uniform, prune, out_indptr, out_indices, out_data, info)
+    ph_drive(ex, n, nnz, indptr, indices, k_uniform, form, out_indptr, out_indices, out_data, info, dist, squared)
     _ = ex^
     comptime if X_NEIGHBORS_HOST_SABOTAGE:
         if Int(IP(unsafe_from_address=info).unsafe_load(0)) > 0:

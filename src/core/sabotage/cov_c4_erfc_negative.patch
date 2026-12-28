@@ -1,0 +1,12 @@
+diff --git a/core/special_d64.mojo b/core/special_d64.mojo
+--- a/core/special_d64.mojo
++++ b/core/special_d64.mojo
+@@ -442,7 +442,7 @@
+         var pq = _erf_mid(x, once)
+         if not negative:
+             return dsub(dsub(D64_ONE, _ERX), pq)
+-        return dadd(D64_ONE, dadd(_ERX, pq))
++        return dadd(_ERX, pq)  # SABOTAGE cov-c4-erfc-negative: erf(|x|) for 1 + erf(|x|)
+     if ix >= 0x403C0000:
+         return D64_TWO if negative else D64_ZERO
+     if negative and ix >= 0x40180000:
