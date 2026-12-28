@@ -1,10 +1,13 @@
 """MiniBatchKMeans' center update as cells (lane/neural-pass133, 2026-10-02).
 
-`x_cluster/minibatch.mojo::minibatch_step`'s unit-weight `update_center_dense`
-for one center (the host ops' loop) and for one (center, feature) word (the
-device kernel's thread), the same statements: wsum counts the center's rows
-in batch order; a center with rows gets `c * w`, then `+ x` for its rows in
-batch order, then `* (1 / (w + wsum))`; its count becomes `w + wsum`."""
+scikit-learn's `update_center_dense` for one center (the host ops' loop) and
+for one (center, feature) word (the device kernel's thread), the same
+statements: wsum counts the center's rows in batch order; a center with rows
+gets `c * w`, then `+ x` for its rows in batch order, then
+`* (1 / (w + wsum))`; its count becomes `w + wsum`. WEIGHTED (partial_fit's
+sample_weight, the slot `bw`; lane w1011a: a host loop until then): wsum adds
+the rows' weights and each row adds `x * weight`. Not WEIGHTED: `bw` is not
+read."""
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
@@ -18,33 +21,52 @@ comptime IPtr = MutPointer[Int32, MutAnyOrigin]
 
 
 @always_inline
-def mb_center_wsum(pl: IPtr, batch: Int, j: Int) -> Float32:
+def mb_row_weight[WEIGHTED: Bool](bw: FPtr, t: Int) -> Float32:
+    """What batch row t adds to its center's count."""
+    comptime if WEIGHTED:
+        return bw[unsafe_offset=t]
+    else:
+        return Float32(1)
+
+
+@always_inline
+def mb_row_term[WEIGHTED: Bool](v: Float32, bw: FPtr, t: Int) -> Float32:
+    """What the value v of batch row t adds to its center's word."""
+    comptime if WEIGHTED:
+        return ftz(identical_mul(ftz(v), bw[unsafe_offset=t]))
+    else:
+        return ftz(v)
+
+
+@always_inline
+def mb_center_wsum[WEIGHTED: Bool](pl: IPtr, batch: Int, j: Int, bw: FPtr) -> Float32:
     var wsum = Float32(0)
     for t in range(batch):
         if Int(pl[unsafe_offset=t]) == j:
-            wsum = ftz(wsum + Float32(1))
+            wsum = ftz(wsum + mb_row_weight[WEIGHTED](bw, t))
     return wsum
 
 
 @always_inline
-def mb_center_word(pb: FPtr, batch: Int, pl: IPtr, cjf: Float32, wj: Float32, wsum: Float32, j: Int, f: Int,
-                   d: Int) -> Float32:
+def mb_center_word[WEIGHTED: Bool](pb: FPtr, batch: Int, pl: IPtr, cjf: Float32, wj: Float32, wsum: Float32, j: Int,
+                                   f: Int, d: Int, bw: FPtr) -> Float32:
     """The center word (j, f) after the batch (wsum > 0)."""
     var acc = ftz(identical_mul(cjf, wj))
     for t in range(batch):
         if Int(pl[unsafe_offset=t]) == j:
-            acc = ftz(acc + ftz(pb[unsafe_offset=t * d + f]))
+            acc = ftz(acc + mb_row_term[WEIGHTED](pb[unsafe_offset=t * d + f], bw, t))
     var alpha = ftz(identical_div(Float32(1), ftz(wj + wsum)))
     return ftz(identical_mul(acc, alpha))
 
 
 @always_inline
-def mb_center_update(pb: FPtr, batch: Int, pl: IPtr, pc: FPtr, pw: FPtr, j: Int, d: Int):
-    var wsum = mb_center_wsum(pl, batch, j)
+def mb_center_update[WEIGHTED: Bool](pb: FPtr, batch: Int, pl: IPtr, pc: FPtr, pw: FPtr, j: Int, d: Int, bw: FPtr):
+    var wsum = mb_center_wsum[WEIGHTED](pl, batch, j, bw)
     if wsum > Float32(0):
         var wj = pw[unsafe_offset=j]
         for f in range(d):
-            pc[unsafe_offset=j * d + f] = mb_center_word(pb, batch, pl, pc[unsafe_offset=j * d + f], wj, wsum, j, f, d)
+            pc[unsafe_offset=j * d + f] = mb_center_word[WEIGHTED](pb, batch, pl, pc[unsafe_offset=j * d + f], wj, wsum,
+                                                                   j, f, d, bw)
         pw[unsafe_offset=j] = ftz(wj + wsum)
 
 
@@ -82,13 +104,13 @@ def mb_cum_put(cum: IPtr, i: Int, bits: UInt64):
 def mb_cum_run_cell[ROWS: Bool](w: FPtr, below: IPtr, n_below: Int, cum: IPtr, n: Int, run: Int) -> Bool:
     """Run `run` of a level of n words: its own ascending sums into `cum`. ROWS: the words are the rows' weights `w`;
     else the totals of the runs of the level `below` (its n_below words before any total was added to them). False when a
-    weight is negative or not a number."""
+    weight is negative, infinite or not a number."""
     var plain = True
     var sum = UInt64(0)
     for i in range(run * MB_CUM_RUN, min((run + 1) * MB_CUM_RUN, n)):  # native data loop (one run)
         comptime if ROWS:
             var v = w[unsafe_offset=i]
-            if not (v >= Float32(0)):
+            if not (v >= Float32(0) and v <= Float32.MAX_FINITE):
                 plain = False
             sum = sf64_add(sum, sf64_from_f32(v))
         else:
