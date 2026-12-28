@@ -3740,7 +3740,8 @@ def _lv_who[LD: Bool]() -> String:
 
 
 def _lv_csr_load[E: GExec, //, LD: Bool](
-    mut ex: E, n: Int, nnz: Int, indptr: Int, indices: Int, vals: Int, has_vals: Int, asym: Int = LD_ASYM_REFUSE,
+    mut ex: E, n: Int, nnz: Int, indptr: Int, indices: Int, vals: Int, has_vals: Int, asym: Int,
+    mut asymmetric: Bool,
 ) raises -> GA:
     """Graph slot G0 from the caller's CSR (both methods; LD: Leiden's
     arenas and name in the refusals, `_lv_who`): indptr, indices and the
@@ -3748,9 +3749,10 @@ def _lv_csr_load[E: GExec, //, LD: Bool](
     no `graph_symmetry` pass, one arena allocation); the rows are checked on
     the executor (`_lv_csrchk`: columns strictly ascending, every entry
     mirrored with its weight, an edge somewhere). `asym` other than
-    LD_ASYM_REFUSE: an asymmetric adjacency is not refused here; the caller
-    reads IC[5] and loads it again in its symmetrised form (`_ldd_csr_load`).
-    A symmetric one is the graph of before, whatever the word."""
+    LD_ASYM_REFUSE: an asymmetric adjacency is not refused here; it is
+    reported in `asymmetric` (the flag word this function already reads) and
+    the caller loads it again in its symmetrised form (`_ldd_csr_load`). A
+    symmetric one is the graph of before, whatever the word."""
     var lb = Lay(L_NSLOT)
     comptime if LD:
         _ld_layout(lb, n, nnz)
@@ -3774,7 +3776,8 @@ def _lv_csr_load[E: GExec, //, LD: Bool](
     if Int(ic[4]) != 0:
         raise Error(_lv_who[LD]() + ": the CSR adjacency's columns must be strictly ascending within every row "
                     "(scipy: A.sort_indices(), and no duplicate entries)")
-    if Int(ic[5]) != 0 and asym == LD_ASYM_REFUSE:
+    asymmetric = Int(ic[5]) != 0
+    if asymmetric and asym == LD_ASYM_REFUSE:
         raise Error(_lv_who[LD]() + ": the adjacency matrix must be symmetric (an undirected graph)")
     if Int(ic[6]) == 0:
         raise Error(_lv_who[LD]() + ": the graph has no edges")
@@ -3887,9 +3890,10 @@ def lv_drive_csr[E: GExec](
     asymmetric adjacency is clustered on its symmetrised weights
     A_ij + A_ji (`_ldd_csr_load`); Louvain has no directed null model here,
     so the word LD_ASYM_DIRECTED is refused."""
-    var g = _lv_csr_load[False](ex, n, nnz, indptr, indices, vals, has_vals, asym)
+    var asymmetric = False
+    var g = _lv_csr_load[False](ex, n, nnz, indptr, indices, vals, has_vals, asym, asymmetric)
     var entries = nnz
-    if asym != LD_ASYM_REFUSE and ex.get_i(L_IC, 5) != 0:
+    if asymmetric:
         if asym != LD_ASYM_SYMMETRISED:
             raise Error("Louvain: an asymmetric adjacency is clustered on its symmetrised weights only; the "
                         "directed null model is Leiden's")
@@ -4188,8 +4192,9 @@ def ld_drive_csr[E: GExec](
     is loaded again in its symmetrised form (`_ldd_csr_load`) and clustered
     with the directed null model (LD_ASYM_DIRECTED) or the undirected one
     (LD_ASYM_SYMMETRISED); a symmetric one runs as before, whatever the word."""
-    var g = _lv_csr_load[True](ex, n, nnz, indptr, indices, vals, has_vals, asym)
-    if asym != LD_ASYM_REFUSE and ex.get_i(L_IC, 5) != 0:
+    var asymmetric = False
+    var g = _lv_csr_load[True](ex, n, nnz, indptr, indices, vals, has_vals, asym, asymmetric)
+    if asymmetric:
         var directed = asym == LD_ASYM_DIRECTED
         var entries = nnz
         var gd = _ldd_csr_load[True](ex, n, entries, indptr, indices, vals, has_vals, _ldd_scale(directed, quality),

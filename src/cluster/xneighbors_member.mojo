@@ -415,6 +415,12 @@ from cluster.xneighbors_kinds import (
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _PH_WORDS = 16
+#: With directed=True or jaccard=False (cluster/graph_member.mojo `_ph_fit` sends them only then): [16] directed, [17]
+#: the Gaussian kernel weights, [18] the address of the kNN graph's stored distances (nnz float32; 0 for a data matrix).
+comptime _PH_WORDS_DIRECTED = 19
+#: Leiden's words with [12] the asymmetric-adjacency word (neighbors/neighbors_graph_run.mojo XN_ASYM_*; cluster/
+#: graph_member.mojo `_ld_fit` sends it always; twelve words refuse an asymmetric adjacency as before).
+comptime _LD_WORDS_ASYM = 13
 #: PhenoGraph's blocks: the labels (1 x max(n, 1) int32), the published graph's indptr (1 x n + 1), indices and data
 #: (1 x nnz), the scalars [communities, quality, iterations].
 comptime PH_BLOCK_LABELS = MEMBER_BLOCK_FAMILY
@@ -820,6 +826,15 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var ph_algo: Int
     var ph_weighted: Bool
     var ph_min_size: Int
+    # directed=True and jaccard=False (NEW words [16] .. [18], read only when a caller sends them): the kernel's
+    # graph clustered as a directed graph; the Gaussian kernel weights, of the exact search's distances or of the
+    # kNN graph's stored values (`ph_distances`, an admitted float32 address read during FIT only)
+    var ph_directed: Bool
+    var ph_gaussian: Bool
+    var ph_distances: Int
+    # Leiden (kind 13), NEW word [12], read only when a caller sends it: how an asymmetric adjacency is served
+    # (neighbors/neighbors_graph_run.mojo XN_ASYM_*; 0 refuses it, the fit of before)
+    var ld_asym: Int
     var ph_indptr: List[Int32]
     var ph_indices: List[Int32]
     var ph_data: List[Float32]
@@ -1025,6 +1040,10 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.ph_algo = 0
         self.ph_weighted = True
         self.ph_min_size = 0
+        self.ph_directed = False
+        self.ph_gaussian = False
+        self.ph_distances = 0
+        self.ld_asym = 0
         self.ph_indptr = List[Int32]()
         self.ph_indices = List[Int32]()
         self.ph_data = List[Float32]()
@@ -1067,7 +1086,9 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
 # V9 (lane w749b): `lof_search` (audit w749a's tree search state, added without a new name) and NeighborSearch's
 # `saved` and `log_total` (cluster/neighbor_search.mojo: the slot holds that struct, so its layout is the slot's).
 # V10 (lane w849): `near_words`, `near`, `near_code` (LocalOutlierFactor's search under another metric).
-comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV10", 10, "XNeighbors", _CHUNK, _INDEX_SPAN]
+# V11 (lane w1010): `ph_directed`, `ph_gaussian`, `ph_distances` (PhenoGraph's directed=True and jaccard=False) and
+# `ld_asym` (Leiden on an asymmetric adjacency).
+comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV11", 11, "XNeighbors", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[XNeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -1231,6 +1252,8 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         state.pr_vals = Int(words[unsafe_offset=9])
         state.pr_nnz = Int(words[unsafe_offset=10])
         state.pr_n = Int(words[unsafe_offset=11])
+        if count > _LD_WORDS:
+            state.ld_asym = Int(words[unsafe_offset=12])
     elif state.kind == XNEIGHBORS_KIND_PAGA:
         state.pr_csr = words[unsafe_offset=1] != 0.0
         state.pr_indptr = Int(words[unsafe_offset=2])
@@ -1254,6 +1277,10 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         state.ld_quality = Int(words[unsafe_offset=13])
         state.ld_seed = Int(bitcast[DType.int64](words[unsafe_offset=14]))
         state.ph_min_size = Int(words[unsafe_offset=15])
+        if count > _PH_WORDS:
+            state.ph_directed = words[unsafe_offset=16] != 0.0
+            state.ph_gaussian = words[unsafe_offset=17] != 0.0
+            state.ph_distances = Int(words[unsafe_offset=18])
     else:
         state.k = Int(words[unsafe_offset=1])
         state.novelty = words[unsafe_offset=2] != 0.0
@@ -4033,7 +4060,7 @@ def _lv_fit(slot: _SlotPtr, call: _CallPtr) raises:
         var leiden = leiden_fit_run(driver, LeidenRequest(slot[].pr_csr, slot[].pr_indptr if slot[].pr_csr else 0,
             slot[].pr_indices if slot[].pr_csr else 0, slot[].pr_vals if slot[].pr_csr else 0,
             slot[].pr_nnz if slot[].pr_csr else 0, adjacency, labels, n, slot[].ld_iterations, slot[].ld_quality,
-            slot[].ld_seed, slot[].ld_resolution), _graph_history(call))
+            slot[].ld_seed, slot[].ld_resolution), _graph_history(call), slot[].ld_asym)
         if slot[].lv_by_size:
             size_relabel_run(driver, labels, n, leiden.communities)
         slot[].lv_scalars[0] = Float64(leiden.communities)
@@ -4136,7 +4163,8 @@ def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].pr_indptr if slot[].pr_csr else 0, slot[].pr_indices if slot[].pr_csr else 0,
         slot[].pr_nnz if slot[].pr_csr else 0, n, Int(slot[].ph_indptr.unsafe_ptr()),
         Int(slot[].lv_labels.unsafe_ptr()), slot[].ph_prune, slot[].ph_algo, slot[].ph_weighted, slot[].ld_resolution,
-        slot[].lv_threshold, slot[].ld_iterations, slot[].ld_quality, slot[].ld_seed, slot[].ph_min_size))
+        slot[].lv_threshold, slot[].ld_iterations, slot[].ld_quality, slot[].ld_seed, slot[].ph_min_size),
+        slot[].ph_directed, slot[].ph_gaussian, slot[].ph_distances if slot[].pr_csr else 0)
     call[].value = Float64(outcome.status)
     if outcome.status != 0:
         return
@@ -4990,18 +5018,19 @@ def _new(call: _CallPtr) raises:
             raise Error("member ABI: a PageRank member takes fourteen parameters (kind, max_iter, tol, binary, alpha, "
                 + "csr, indptr, indices, vals, nnz, n, personalization, dangling, nstart)")
     elif kind == XNEIGHBORS_KIND_PHENOGRAPH:
-        if call[].param_count != _PH_WORDS:
+        if call[].param_count != _PH_WORDS and call[].param_count != _PH_WORDS_DIRECTED:
             raise Error("member ABI: a PhenoGraph member takes sixteen parameters (kind, k, csr, indptr, indices, "
                 + "nnz, n, prune, algo, weighted, resolution, q_tol, n_iterations, quality, seed bits, "
-                + "min_cluster_size)")
+                + "min_cluster_size), or nineteen (then: directed, the Gaussian kernel, the distances' address)")
     elif kind == XNEIGHBORS_KIND_PAGA:
         if call[].param_count != _PA_WORDS:
             raise Error("member ABI: a PAGA member takes seven parameters (kind, csr, indptr, indices, nnz, n, "
                 + "labels)")
     elif kind == XNEIGHBORS_KIND_LEIDEN:
-        if call[].param_count != _LD_WORDS:
+        if call[].param_count != _LD_WORDS and call[].param_count != _LD_WORDS_ASYM:
             raise Error("member ABI: a Leiden member takes twelve parameters (kind, n_iterations, quality, seed bits, "
-                + "resolution, labels by size, csr, indptr, indices, vals, nnz, n)")
+                + "resolution, labels by size, csr, indptr, indices, vals, nnz, n), or thirteen (then: how an "
+                + "asymmetric adjacency is served)")
     elif kind == XNEIGHBORS_KIND_LOUVAIN:
         if call[].param_count != _LV_WORDS:
             raise Error("member ABI: a Louvain member takes eleven parameters (kind, max_level, resolution, "
