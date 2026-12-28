@@ -2558,6 +2558,11 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
     for k, call in enumerate(calls or []):
         var = "%s%d" % (prefix, k)
         w = "%s call %d" % (where, k)
+        if call.get("load") == "lane":
+            # audit w1012a: THE LANE'S OWN STATE SAVED, THEN LOADED: the load call's "{verify_dir}" file is the one a saved
+            # value names, which core/verify_run.mojo `_run_lane_call` writes before the load
+            held = re.sub(r"[^A-Za-z0-9.-]", "-", "%s-call%d-%s.model" % (where, k, "model"))
+            call = dict(call, load="{verify_dir}/" + held, values=[{"key": "model", "saved": "lane"}])
         out.append("    var %s = VerifyCall(String(%s))" % (var, mojo_string(call.get("method", ""))))
         if call.get("function"):
             # lane verify-in-core round 3 (sub-lane P3): a public FUNCTION call inside the calls form (core
@@ -3576,6 +3581,8 @@ def _lane_state_used(v):
             continue
         if (not call.get("function") and not call.get("make") and not call.get("load")
                 and call.get("on", -1) == -1):
+            return True
+        if call.get("load") == "lane":
             return True
         for value in call.get("values") or []:
             if isinstance(value, dict) and "lane" in (value.get("ref"), value.get("saved")):

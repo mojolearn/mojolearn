@@ -28,7 +28,6 @@ NOTHING COMES TO THE HOST but the three mark words an owner, once a stage that r
 
 LIFETIME. `MetricTable` owns its buffers; its functions may leave launches queued that read them, so the caller names the
 table after its own wait. Unsafe operations: one, `mt_dp`, the pointer a launch hands its kernel."""
-from std.sys.compile import is_defined
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -352,10 +351,6 @@ def _fill_spread[CELL: Int](ctx: DeviceContext, mut t: MetricTable, todo: Device
             var rows = min(per, starts[rank + 1] - starts[rank] - slot)
             if rows > 0:
                 var from_row = 0 if listed else first + starts[rank]
-                comptime if is_defined["MOJOLEARN_HIERARCHY_PARALLEL_SABOTAGE"]():
-                    # Check-only reach witness (as pairwise_rows'): the later owners make the rows one row early.
-                    if rank > 0 and not listed:
-                        from_row -= 1
                 _fill_one[CELL](t.peers[rank], parts[rank], t.peer_x[rank], lists[rank], t.peer_marks[rank], t.m, t.d,
                                 from_row, slot, rows, listed, p)
         for rank in range(owners):  # driver-loop: over the devices
