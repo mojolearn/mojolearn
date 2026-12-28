@@ -187,14 +187,6 @@ comptime META_NESTED_NOT_NAMED = (
     "NotImplementedError: mojolearn core C API: a nested estimator must be made by name"
     " (mojolearn_estimator_new_named): a state made from raw words keeps no construction words to clone"
 )
-comptime META_NESTED_OPTIONS = (
-    "NotImplementedError: mojolearn core C API: a meta-estimator does not yet hand a nested estimator's fit- or"
-    " call-stage options to its nested fits and calls (c_pending, spec 3.5): "
-)
-comptime META_NESTED_AUX = (
-    "NotImplementedError: mojolearn core C API: a meta-estimator does not yet lend a nested estimator's array"
-    " parameters (the member's auxiliary buffer) to its nested fits (c_pending, spec 3.5, 9.4): "
-)
 
 
 # `MetaNested` (one nested estimator, cloned for a META) moved unchanged to core/meta_words.mojo (lane split-seams-a:
@@ -271,53 +263,12 @@ def meta_nested_of_handle(handle: Int, served_fit_words: Int = 0, search_ok: Boo
     return nested^
 
 
-def _options_refused(family: Int, words: List[Float64], served: Int) -> Bool:
-    """A nested state's fit option words the META's member set would not hand its fits (it fits nested members with
-    NEW words only). A ZERO word of a tree, forest or extra-trees state is no option (core/forest_member_run.mojo
-    FM_OPTION_*: 0 is "none", what the member's fit without option words does), so it passes for every META kind:
-    after lane M-TREES every such record has option words (class_weight is fit option 1), and a length test refused
-    every tree base of every kind (audit p3-e1b, its SHARED NEED 1'). A nonzero word passes only when its bit is in
-    `served` (a kind that turns option word k into its own words passes 1 << k: Bagging / AdaBoost the trees'
-    class_weight, core/meta_admit_boost.mojo `_SERVED_FIT_WORDS`). Another family's words keep lane E0's rule (a
-    sequence schema's DEFAULTS pack nonzero words). Once per nested estimator per construction."""
-    var zero_free = (family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_FOREST
-                     or family == MEMBER_FAMILY_EXTRA_TREES)
-    for k in range(len(words)):  # small-loop(the option words of one nested estimator)
-        if zero_free and words[k] == 0.0:
-            continue
-        if k >= 62 or (served & (1 << k)) == 0:
-            return True
-    return False
-
-
 #: The tree families' SCHEMA fit flags (core/forest_member_run.mojo FM_FLAG_FIT_LOOP 2^20 | FM_FLAG_ONE_CLASS 2^21 =
 #: FM_FIT_FLAGS_C_CLASSIFIER; restated: this light file imports no member run file). Every tree, forest and
 #: extra-trees state made by name carries them (core/schema/tree.json "fit_flag", lane M-TREES): they are the
 #: estimator's own constant, not an option a user set, and the Python door's nested members are fitted without them
 #: too (its ensemble plans carry no record flags), so a META fitting the clone without them is what Python does.
 comptime _TREE_SCHEMA_FIT_FLAGS = 3145728
-
-
-def _flags_refused(family: Int, flags: Int) -> Bool:
-    """A nested state's fit flags the META's member set would not hand its fits (C19). The tree families' schema
-    flags (`_TREE_SCHEMA_FIT_FLAGS`) pass (lane sfix-meta: since lane M-TREES every DecisionTree* / RandomForest* /
-    ExtraTrees* state by name has them, so `fit_flags != 0` refused every nested tree of every META kind with
-    META_NESTED_OPTIONS: smoke p3boost:203, p3search, p3select); any other bit is refused as before. Once per nested
-    estimator per construction."""
-    var zero_free = (family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_FOREST
-                     or family == MEMBER_FAMILY_EXTRA_TREES)
-    if zero_free:
-        return (flags & ~_TREE_SCHEMA_FIT_FLAGS) != 0
-    return flags != 0
-
-
-def meta_nested_options_refused(family: Int, fit_words: List[Float64], fit_flags: Int,
-                                call_words: List[Float64], served_fit_words: Int) -> Bool:
-    """C_PENDING's one test (lane sfix-meta: one body for a nested handle, a search candidate and a schema default):
-    fit option words the caller does not serve (`_options_refused`, the tree-zero rule), fit flags other than the
-    tree families' schema flags (`_flags_refused`), or any call-stage option word. Once per nested estimator."""
-    return (_options_refused(family, fit_words, served_fit_words) or _flags_refused(family, fit_flags)
-            or len(call_words) > 0)
 
 
 #: Lane core-owed-f: every family whose standalone fit takes a class_weight dict is served nested (GIVEN or OPTION,
@@ -518,13 +469,10 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     var family = entry[].family
     if not entry[].record.named():
         raise Error(META_NESTED_NOT_NAMED)
-    if family == MEMBER_FAMILY_ENSEMBLE and meta_nested_options_refused(
-            family, entry[].record.fit_words, entry[].record.fit_flags, entry[].record.call_words, served_fit_words):
-        # a nested META's own option words: its member FIT does not read MEMBER_FIT_OPTIONS (a leaf's are carried
-        # below, `meta_nested_carry`: audit doors-meta G)
-        raise Error(String(META_NESTED_OPTIONS) + entry[].record.name)
-    # a state with LENT ARRAYS (aux_lent, D11; spec 9.4 E0 item): lent to every nested fit (lane nested-meta P3 a3, was
-    # refused as META_NESTED_AUX): its words copied once below (`meta_nested_lend`)
+    # (a nested META has no option words of its own: no ensemble class packs one, core/schema's ENSEMBLE files; a leaf's
+    # are carried below, `meta_nested_carry`)
+    # a state with LENT ARRAYS (aux_lent, D11; spec 9.4 E0 item): lent to every nested fit (lane nested-meta P3 a3): its
+    # words copied once below (`meta_nested_lend`)
     # AN IterativeImputer (a Pipeline's step, a FeatureUnion's or a ColumnTransformer's entry): a state of its own entry
     # (x_prep/meta_iterimp_owner.mojo), not of ensemble_member_v2, so its plan is the state's own, entry, route and words,
     # and `_own_meta_clone` copies the store entry its word 1 names, as for a search's candidate over one. A carrier that

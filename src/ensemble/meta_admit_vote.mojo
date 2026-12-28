@@ -96,8 +96,7 @@ from core.member_schema_types import (
 from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves, meta_admit_cap,
     meta_nested_keep_settings,
-    meta_admit_plan, meta_admit_handle, meta_admit_release, META_NESTED_OPTIONS, META_NESTED_AUX, meta_nested_carry,
-    meta_nested_options_refused, meta_nested_lend, meta_numbered,
+    meta_admit_plan, meta_admit_handle, meta_admit_release, meta_nested_carry, meta_nested_lend, meta_numbered,
     # the fit-time admission's shared parts (lane p3-e0b)
     MetaAdmitFit, meta_admit_encode, meta_admit_encode_outputs, meta_admit_folds,
 )

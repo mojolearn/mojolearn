@@ -162,8 +162,7 @@ from core.member_notice_text import MemberNoticeTexts, member_notice_texts
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTICE_CATEGORY_FIT_FAILED
 from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves,
-    meta_admit_cap, meta_admit_plan, meta_admit_handle, meta_admit_release, META_NESTED_OPTIONS, META_NESTED_AUX,
-    meta_nested_options_refused, meta_nested_carry, meta_nested_lend,
+    meta_admit_cap, meta_admit_plan, meta_admit_handle, meta_admit_release, meta_nested_carry, meta_nested_lend,
     meta_nested_cv,  # lane w32-meta: THE NESTED CV SPLITTER of a candidate
     # the fit-time admission's shared parts (lane p3-e0b: one body with the other kinds')
     MetaAdmitFit, meta_admit_encode, meta_admit_folds, meta_admit_groups,

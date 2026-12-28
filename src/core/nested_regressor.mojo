@@ -35,6 +35,9 @@ comptime NESTED_REGRESSOR_FREE = 6
 comptime NESTED_FACT_LINEAR = 1
 comptime NESTED_FACT_INTERCEPT = 2
 comptime NESTED_FACT_POSITIVE = 4
+#: the clone is a search, or a meta-estimator over one: each fit admits it again, which runs under the process lock, so its
+#: holder's calls are not MEMBER_GIL_FREE
+comptime NESTED_FACT_SEARCHES = 8
 
 
 def _run(operation: Int, addresses: List[Int], ints: List[Int]) raises -> Int:
