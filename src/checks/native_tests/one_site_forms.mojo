@@ -15,21 +15,22 @@ must be equal (two NaN are). Where the body is one, values worked by hand hold i
 Its fault arms (tools/identity_lanes/one_body.checks, w953d and w961) each change ONE way of calling, or the one body where a hand
 value stands. Every table's rows are independent and run across the host cores (`check_cases`)."""
 from std.testing import TestSuite
-from checks.native_tests.round_trip_words import TRIP_NONE, TRIP_SLACK, beside, trip_rule
+from checks.native_tests.round_trip_words import TRIP_NONE, TRIP_SLACK, beside, law_shapes, trip_rule
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.contin_d64 import (
     CONT_NCF, CONT_NCT, CONT_TRUNCNORM, CONT_VONMISES, _invgauss_log_form, _mass_over_density, _truncnorm_log_tail,
     _vonmises_tail, cont_log_tail, nct_norms, truncnorm_log_side, vm_ask, vm_far_log, vm_log_side, vm_whole,
 )
 from core.contin_laws import (
-    LAW_ARGUS, LAW_DGAMMA, LAW_DWEIBULL, LAW_EXPONNORM, LAW_GENNORM, LAW_PEARSON3, LAW_VONMISES_LINE, law_has_word, law_log_shape,
-    law_log_tail, law_logpdf_at, law_shape_of_word, law_word,
+    LAW_ARGUS, LAW_DGAMMA, LAW_DWEIBULL, LAW_EXPONNORM, LAW_GENNORM, LAW_PEARSON3, LAW_VONMISES_LINE, law_has_word, law_log_tail,
 )
 from core.contin_laws_integral import (
-    LT_MIX_ANY, LT_MIX_PEAK, LT_MIX_PEAK_CLIFF, LT_MIX_UPPER, LT_MIX_UPPER_CLIFF, LoneWorker, line_log_integral, line_log_integral_one,
+    LT_BESSEL, LT_BESSEL_PEAK, LT_GAUSS_LOWER, LT_GIG_PEAK, LT_GIG_UPPER, LT_MIX_ANY, LT_MIX_PEAK, LT_MIX_PEAK_CLIFF, LT_MIX_UPPER,
+    LT_MIX_UPPER_CLIFF, LoneWorker, _kstwo_far_log_sites, _kstwo_logpdf_one, _kstwo_logpdf_sites, _kstwo_tail_sites, kstwo_ask,
+    line_log_integral, line_log_integral_one,
 )
 from core.law_all import AllLaws
-from core.law_codes import LAW_LANDAU, LAW_LEVY_STABLE, law_code
+from core.law_codes import LAW_LANDAU, LAW_LEVY_STABLE, ST_DIST_COUNT, ST_MORE, dist_discrete, law_code, law_row
 from core.law_last import _integral_quantile_one, _integral_quantile_sites
 from core.law_gamma import _gamma_own_log, _gamma_tail_far, _gamma_tail_side
 from core.law_maps_first import _argus_quantile_form, _argus_tail_form, _two_sided_form
@@ -43,7 +44,7 @@ from core.tails_d64 import (
     D_TAIL_GREATER, D_TAIL_LESS, D_TAIL_TWO_SIDED, _d_gamma_inv_form, d_gamma_side_or_log_form, d_gammaincc, d_log_gamma_side_form,
 )
 from x_prep.common import FP
-from x_prep.stats_censored import _beside_term, _one_site_term
+from x_prep.stats_censored import _asked_at_one_site, _beside_term, _one_site_term
 from x_prep.stats_goodness import _cvm_correction_form
 from x_prep.stats_nulls import davis_block
 from x_prep.stats_pairs import sign_tails
@@ -405,34 +406,47 @@ def test_sign_forms() raises:
 
 
 def _censored[ROW: Int](s1: D64, s2: D64, s3: D64 = D64_ZERO) raises:
-    """The rows of a censored fit under one law: known, below, above and between, each point with each later one."""
-    comptime DIST = law_code(ROW)
+    """`_censored_law` of the further law of a row number."""
+    _censored_law[law_code(ROW)](s1, s2, s3)
+
+
+def _censored_law[DIST: Int](s1: D64, s2: D64, s3: D64) raises:
+    """The rows of a censored fit under the law of code DIST: known, below, above and between, each point with each later one. Every
+    form of the law that a kernel reads is in them: the density, both tails and both logarithms, near and far."""
     var points: List[Float64] = [-1e62, -40.0, -2.5, -0.7, 0.2, 1.4, 1.9, 3.0, 40.0, 1200.0]
-    var plain_shape = law_log_shape[ROW](s1, s2, s3, D64_ZERO)
-    var shape = plain_shape
+    var plain_shape = D64_ZERO
+    var shape = D64_ZERO
     var word = D64_ZERO
-    comptime if law_has_word(ROW):
-        word = law_word[ROW](s1, s2)
-        shape = law_shape_of_word[ROW](word)
-    elif ROW == CONT_NCT:
-        var norms = nct_norms(s1, s2)
-        shape = norms[0]
-        word = norms[1]
-    _same(shape, plain_shape, "the shapes' word of law " + String(ROW), s1, s2)
+    comptime if DIST >= ST_MORE:
+        plain_shape = AllLaws.log_shape[DIST](s1, s2, s3, D64_ZERO)
+        shape = plain_shape
+        comptime if law_has_word(law_row(DIST)):
+            word = AllLaws.word[DIST](s1, s2)
+            shape = AllLaws.shape_of_word[DIST](word)
+        elif law_row(DIST) == CONT_NCT:
+            var norms = nct_norms(s1, s2)
+            shape = norms[0]
+            word = norms[1]
+        _same(shape, plain_shape, "the shapes' word of law " + String(DIST), s1, s2)
     for i in range(len(points)):  # small-loop(the lower ends)
         var low = dw(points[i])
-        _same(_one_site_term[AllLaws, DIST](low, low, low, low, s1, s2, s3, shape, D64_ZERO, word),
-              dsub(law_logpdf_at[ROW](low, s1, s2, s3, plain_shape, D64_ZERO), D64_ZERO), "a known value, law " + String(ROW), low, low)
+        var known: D64
+        comptime if DIST >= ST_MORE:
+            known = AllLaws.logpdf_at[DIST](low, s1, s2, s3, plain_shape, D64_ZERO)
+        else:
+            known = AllLaws.logpdf[DIST](low, s1, s2, s3, D64_ZERO)
+        _same(_one_site_term[AllLaws, DIST](low, low, low, low, s1, s2, s3, shape, D64_ZERO, word), dsub(known, D64_ZERO),
+              "a known value, law " + String(DIST), low, low)
         for j in range(i, len(points) + 1):  # small-loop(the upper ends: the point itself stands for "below it")
             var from_ = D64_NEG_INF if j == i else low
             var to = D64_INF if j == len(points) else dw(points[j])
             var one = _one_site_term[AllLaws, DIST](from_, to, from_, to, s1, s2, s3, shape, D64_ZERO, word)
             var plain = _beside_term[AllLaws, DIST](from_, to, from_, to, s1, s2, s3, D64_ZERO)
-            _same(dadd(one, D64_ZERO), dadd(plain, D64_ZERO), "a censored value, law " + String(ROW), from_, to)
+            _same(dadd(one, D64_ZERO), dadd(plain, D64_ZERO), "a censored value, law " + String(DIST), from_, to)
             if j == i or j == len(points):  # one open end: the form that holds nothing else (`tail_logs_block`'s, whose word is kept:
                 # the sign of a logarithm of 0 too, lane w1002)
                 one = _one_site_term[AllLaws, DIST, True](from_, to, from_, to, s1, s2, s3, D64_ZERO, D64_ZERO, word)
-                _same(one, plain, "a tail's logarithm alone, law " + String(ROW), from_, to)
+                _same(one, plain, "a tail's logarithm alone, law " + String(DIST), from_, to)
 
 
 def _censored_case(unit: Int) raises:
@@ -476,6 +490,22 @@ def _censored_case(unit: Int) raises:
 
 def test_censored_forms() raises:
     check_cases("the censored rows' two forms", 18, _censored_case)
+
+
+def _every_law_case(unit: Int) raises:
+    """The law of code `unit` where an Apple kernel reads it by asks (x_prep/stats_censored.mojo `_asked_at_one_site`), at shapes inside
+    its domain (`law_shapes`): the six standard laws and every further one of that rule, so a law that joins it is asked here
+    without a line written for it. The other laws, and those on whole numbers, are rows with nothing in them."""
+    comptime for d in range(ST_DIST_COUNT):
+        comptime if not dist_discrete(d):
+            comptime if _asked_at_one_site(d):
+                if unit == d:
+                    var s = law_shapes(d)
+                    _censored_law[d](dw(s[0]), dw(s[1]), dw(s[2]))
+
+
+def test_every_asked_law() raises:
+    check_cases("every law read by asks, both forms", ST_DIST_COUNT, _every_law_case)
 
 
 # ---------------------------------------------------------------- core/contin_laws_integral.mojo, core/law_last.mojo (lane w1002)
@@ -529,6 +559,46 @@ def _mix_case(unit: Int) raises:
 
 def test_mix_forms() raises:
     check_cases("genhyperbolic's four integrals at one site", 4, _mix_case)
+
+
+def _line_same[TERM: Int](start: Float64, p1: Float64, p2: Float64, p3: Float64, p4: Float64, p5: Float64) raises:
+    """`line_log_integral` of one integrand as an Apple kernel takes it and as the other columns do."""
+    _same(line_log_integral_one[TERM](dw(start), dw(p1), dw(p2), dw(p3), dw(p4), dw(p5)),
+          line_log_integral[TERM](dw(start), dw(p1), dw(p2), dw(p3), dw(p4), dw(p5)), "integrand " + String(TERM), dw(p1), dw(p2))
+
+
+def _integral_case(unit: Int) raises:
+    if unit == 0:
+        _line_same[LT_BESSEL](0.3, 0.7, 2.5, 0.0, 0.0, 0.0)
+    elif unit == 1:
+        _line_same[LT_GIG_UPPER](-0.4, 0.7, 2.5, 3.0, 0.0, 0.0)
+    elif unit == 2:  # (shapes below a hundredth: both slow ends)
+        _line_same[LT_GAUSS_LOWER](0.0, 0.005, 0.004, 1.5, 0.3, 1.0)
+    elif unit == 3:
+        _line_same[LT_GAUSS_LOWER](0.5, 2.5, 1.5, 1.5, 0.3, 0.4)
+    elif unit == 4:
+        _line_same[LT_BESSEL_PEAK](0.0, 2.5, 0.8, 0.0, 0.0, 0.0)
+    elif unit == 5:
+        _line_same[LT_GIG_PEAK](-0.4, 2.5, 0.8, 1.2, 1.9, 0.0)
+    else:  # kstwo at a sample size on each of its routes: the tails, their far logarithms and the density
+        var sizes: List[Float64] = [1.0, 5.0, 300.0, 300.0, 2000000.0]
+        var points: List[Float64] = [0.6, 0.35, 0.09, 0.33, 0.0012]  # (at 300 and 0.99 the upper tail is some 2e-600)
+        var n = dw(sizes[unit - 6])
+        for i in range(3):  # small-loop(a point and two past it)
+            var x = dmul(dw(points[unit - 6]), dfrom_int(1 + i))
+            if not dlt(x, D64_ONE):
+                continue
+            for side in range(2):  # small-loop(the two tails)
+                var upper = side == 1
+                var tail = _kstwo_tail_sites(x, n, upper)
+                _same(kstwo_ask(x, n, upper, False), tail, "kstwo's tail", x, n)
+                if dlt(tail, dw(1e-300)):  # (the far logarithm is asked of such a tail alone)
+                    _same(kstwo_ask(x, n, upper, True), _kstwo_far_log_sites(x, n, upper), "kstwo's far logarithm", x, n)
+            _same(_kstwo_logpdf_one(x, n), _kstwo_logpdf_sites(x, n), "kstwo's log density", x, n)
+
+
+def test_integral_forms() raises:
+    check_cases("the integral laws' two forms", 11, _integral_case)
 
 
 # ---------------------------------------------------------------- x_prep/stats_goodness.mojo, x_prep/stats_vectors.mojo

@@ -23,11 +23,11 @@ The rows are the laws, independent, across the host cores (`check_cases`); a fai
 side that failed with the three tails read. Its fault arms are in tools/identity_lanes/one_body.checks (w980)."""
 from std.testing import TestSuite
 from checks.native_tests.round_trip_words import (
-    TRIP_END, TRIP_NONE, TRIP_PLAIN, TRIP_SLACK, TRIP_SLACK_SUMMED, TRIP_ULPS, TRIP_WORDS, beside, trip_rule,
+    TRIP_END, TRIP_NONE, TRIP_PLAIN, TRIP_SLACK, TRIP_SLACK_SUMMED, TRIP_ULPS, TRIP_WORDS, beside, law_shapes, trip_rule,
 )
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.contin_d64 import (
-    CONT_EXPON, CONT_LOGISTIC, CONT_NCF, CONT_NCT, CONT_NCX2, CONT_SKEWNORM, CONT_TRIANG, CONT_VONMISES,
+    CONT_EXPON, CONT_LOGISTIC, CONT_NCF, CONT_NCT, CONT_NCX2, CONT_SKEWNORM, CONT_VONMISES,
 )
 from core.d64_pairs import pair_log, pair_log_coefficient, pair_log_core, pair_product, pair_sum
 from core.d64_words import (
@@ -42,42 +42,12 @@ from core.tails_d64 import (
 )
 from core.law_all import AllLaws
 from core.law_codes import (
-    LAW_INTEGRAL_FIRST, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO, LAW_LEVY_STABLE, LAW_NORMINVGAUSS, LAW_RICE, LAW_SKEWCAUCHY,
-    LAW_STUDENTIZED_RANGE, LAW_TRAPEZOID, LAW_TRUNCWEIBULL_MIN, LAW_VONMISES_LINE, LAW_WRAPCAUCHY, ST_DIST_COUNT, ST_GAMMA, ST_T,
-    dist_discrete, law_code, law_row,
+    LAW_INTEGRAL_FIRST, LAW_RICE, LAW_VONMISES_LINE, ST_DIST_COUNT, ST_GAMMA, ST_T, dist_discrete, law_code, law_row,
 )
 
 #: the continuous laws, and the round trips of one: five levels on two sides
 comptime _LAWS = 109
 comptime _TRIPS = 10
-
-
-def _shapes(dist: Int) -> List[Float64]:
-    """Shape parameters inside the domain of the law of code `dist` (a law reads as many as it has): 1.5, 2.5, 1.5 and 0.3
-    wherever those are in it, which is most laws (a positive shape or two; a < b for truncnorm and loguniform; |b| < a for
-    genhyperbolic, whose shapes are p, a, b; z > -1 for gausshyper), and for the others the row below."""
-    var s: List[Float64] = [1.5, 2.5, 1.5, 0.3]
-    if dist == law_code(CONT_TRIANG) or dist == law_code(LAW_SKEWCAUCHY) or dist == law_code(LAW_WRAPCAUCHY):
-        s[0] = 0.3  # a share of [0, 1], or of (-1, 1)
-    elif dist == law_code(LAW_TRAPEZOID):
-        s[0] = 0.3  # 0 <= c <= d <= 1
-        s[1] = 0.7
-    elif dist == law_code(LAW_TRUNCWEIBULL_MIN):
-        s[1] = 0.5  # c, then 0 <= a < b
-        s[2] = 3.0
-    elif dist == law_code(LAW_IRWINHALL):
-        s[0] = 3.0  # a whole number
-    elif dist == law_code(LAW_KSONE) or dist == law_code(LAW_KSTWO):
-        s[0] = 5.0  # a whole number
-    elif dist == law_code(LAW_NORMINVGAUSS):
-        s[1] = 0.5  # |b| < a
-    elif dist == law_code(LAW_STUDENTIZED_RANGE):
-        s[0] = 3.0  # k > 1 groups
-        s[1] = 10.0
-    elif dist == law_code(LAW_LEVY_STABLE):
-        s[1] = 0.5  # |beta| <= 1
-        s[2] = 0.0  # Nolan's S1
-    return s
 
 
 def _slack(dist: Int) -> Float64:
@@ -90,13 +60,13 @@ def _slack(dist: Int) -> Float64:
 
 def _held(dist: Int) -> Bool:
     """The laws whose far tails carry their logarithm in two words (lane w982; round_trip_words.mojo `trip_slack`'s `held`): the
-    standard t, chi2, f, beta and gamma laws, codes 1 to 5 (core/law_codes.mojo ST_T .. ST_GAMMA)."""
-    return dist >= ST_T and dist <= ST_GAMMA
+    standard t, chi2, f, beta and gamma laws, codes 1 to 5 (core/law_codes.mojo ST_T .. ST_GAMMA), and nct (lane w1002)."""
+    return (dist >= ST_T and dist <= ST_GAMMA) or dist == law_code(CONT_NCT)
 
 
 def _trip[DIST: Int]() raises -> List[Int]:
     """The module note's two round trips of the law of code DIST at every level: how many passed by each rule, by its number."""
-    var s = _shapes(DIST)
+    var s = law_shapes(DIST)
     var s1 = dw(s[0])
     var s2 = dw(s[1])
     var s3 = dw(s[2])
@@ -503,6 +473,68 @@ def test_far_beta_tails_by_hand() raises:
     _row(beta_back, levels, BACK_PLACES, BACK_FULL_PLACES, "beta(1.5, 2.5).cdf(ppf(1e-300 (1 + j / 16)))")
     _row(t_back, levels, BACK_PLACES, BACK_FULL_PLACES, "t(1.5).cdf(ppf(1e-300 (1 + j / 16)))")
     _row(f_back, levels, BACK_PLACES, BACK_FULL_PLACES, "f(1.5, 2.5).sf(isf(1e-300 (1 + j / 16)))")
+
+
+#: nct's rows (lane w1002): its tail is a sum of some sixty nodes, each an exponential times Phi(z) e^(z^2 / 2), so a point's own error
+#: is twice a prefix's; between the points 32 last places, 7e-15, where one word of the level was off by up to 256 at each
+comptime NCT_PLACES = Float64(32.0)
+
+
+def _nct_two(t: D64, nc: D64, r: D64, share: D64) -> D64:
+    """nct's P(T <= t) at two degrees of freedom, t > 0. s = sqrt(V / 2) has the density 2 s e^(-s^2), and by parts
+        E Phi(t s - nc) = Phi(-nc) + t / sqrt(2 pi) integral_0^inf e^(-(t s - nc)^2 / 2 - s^2) ds
+                        = Phi(-nc) + r e^(-nc^2 / (2 + t^2)) Phi(nc r),   r = t / sqrt(2 + t^2)
+    (the square completed at s = t nc / (2 + t^2)). `share` = nc^2 / (2 + t^2): the caller's rows take a t whose 2 + t^2 is a square,
+    so r and the share are exact quotients."""
+    return dadd(sd_ndtr_held(dneg(nc)), dmul(dmul(r, dexp(dneg(share))), sd_ndtr_held(dmul(nc, r))))
+
+
+def test_nct_tails_by_hand() raises:
+    comptime NCT = law_code(CONT_NCT)
+    var upper = List[D64]()
+    var upper_hand = List[D64]()
+    var lower = List[D64]()
+    var mirror = List[D64]()
+    var lower_hand = List[D64]()
+    var levels = List[D64]()
+    var back = List[D64]()
+    for j in range(16):  # small-loop(the points)
+        # THE UPPER TAIL, nc = 1: 1 less `_nct_two` at a large t, r = 1 - 1 / t^2 + ..: (2 Phi(1) + phi(1)) / t^2, the next term 1e-300 of
+        # it. 2 * 0.8413447460685429486 + 0.2419707245191433498 = 1.924660216656229247. At t = 2^498 (1 + j / 16): 2.9e-300 and down
+        var t = _step(_two_to(498), j)
+        upper.append(AllLaws.sf[NCT](t, D64_TWO, D64_ONE, D64_ZERO, D64_ZERO))
+        upper_hand.append(ddiv(dw(1.924660216656229247), dmul(t, t)))
+        # THE LOWER TAIL at t = 1/2: 2 + t^2 = (3/2)^2, r = 1/3, and at nc = 3 k / 2 the share is k^2: e^(-k^2) / 3 times Phi(k / 2), which is
+        # 1 to 1e-28 from k = 22 on, beside Phi(-nc), e^-60 of it. At k = 26.25 - j / 4 (k^2 a multiple of 1/16): 1.8e-300 and up
+        var k = dsub(dw(26.25), ddiv(dfrom_int(j), dfrom_int(4)))
+        var nc = dmul(dw(1.5), k)
+        var square = dmul(k, k)
+        lower.append(AllLaws.cdf[NCT](D64_HALF, D64_TWO, nc, D64_ZERO, D64_ZERO))
+        mirror.append(AllLaws.sf[NCT](dneg(D64_HALF), D64_TWO, dneg(nc), D64_ZERO, D64_ZERO))
+        lower_hand.append(ddiv(dexp(dneg(square)), dfrom_int(3)))
+        # its logarithm, -k^2 - log 3 (log 3 = 1.0986122886681098): one word of it is right to its own last places
+        _last_places(AllLaws.log_tail[NCT, True](D64_HALF, D64_TWO, nc, D64_ZERO, D64_ZERO), dsub(dneg(square), dw(1.0986122886681098)),
+                     4.0, "log nct(2, 1.5 (26.25 - j / 4)).cdf(1 / 2)", j)
+        var q = _step(dw(1e-300), j)
+        levels.append(q)
+        back.append(AllLaws.sf[NCT](AllLaws.isf[NCT](q, D64_TWO, D64_ONE, D64_ZERO, D64_ZERO), D64_TWO, D64_ONE, D64_ZERO, D64_ZERO))
+        # THE STEP OF Phi (core/contin_d64.mojo's note above `_nct_upper`): t = 1 / d - d / 2 has 2 + t^2 = w^2, w = 1 / d + d / 2; at d = 2^-i,
+        # nc = c w, the share is c^2 and r = (4 - 2 d^2) / (4 + 2 d^2). Where nc is large the peak lies inside Phi = 1 and a rule of the
+        # peak's own step took the step for a jump: some 1e-5 of the tail at nc = 64
+        var d = _two_to(-(1 + j % 8))
+        var c = D64_HALF if j < 8 else dw(1.25)
+        var over = ddiv(D64_ONE, d)
+        var half = dmul(D64_HALF, d)
+        var at = dsub(over, half)
+        var w = dadd(over, half)
+        var want = _nct_two(at, dmul(c, w), ddiv(at, w), dmul(c, c))
+        _last_places(AllLaws.cdf[NCT](at, D64_TWO, dmul(c, w), D64_ZERO, D64_ZERO), want, FULL_PLACES, "nct(2, c w).cdf beside its centre", j)
+        _last_places(AllLaws.sf[NCT](at, D64_TWO, dmul(c, w), D64_ZERO, D64_ZERO), dsub(D64_ONE, want), FULL_PLACES,
+                     "nct(2, c w).sf beside its centre", j)
+    _row(upper, upper_hand, NCT_PLACES, FULL_PLACES, "nct(2, 1).sf at 2^498 (1 + j / 16)")
+    _row(lower, lower_hand, NCT_PLACES, FULL_PLACES, "nct(2, 1.5 k).cdf at 1 / 2, k = 26.25 - j / 4")
+    _row(mirror, lower_hand, NCT_PLACES, FULL_PLACES, "nct(2, -1.5 k).sf at -1 / 2, k = 26.25 - j / 4")
+    _row(back, levels, NCT_PLACES, FULL_PLACES, "nct(2, 1).sf(isf(1e-300 (1 + j / 16)))")
 
 
 def test_the_words_beside() raises:
