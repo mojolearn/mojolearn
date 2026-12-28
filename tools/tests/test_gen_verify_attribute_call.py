@@ -67,6 +67,37 @@ def test_it_is_written_as_a_call_and_named_by_its_attribute():
     assert checks("mean_") == [] and checks("maen_") == ["output"]
 
 
+def test_a_parameter_is_read_the_same_way_and_judges_get_params():
+    """Lane w1076: {"method": "get_params:<name>"}."""
+    cls = dict(SCALER, params=[{"name": "copy"}])
+    read = {"method": "get_params:copy", "expect": [{"name": "copy", "values": [1.0], "atol": 0.0}]}
+
+    def problems(call):
+        del gen._PROBLEMS[:]
+        gen._verify_calls(cls, [FIT, MEAN, call], 0, "t", make_classes=[], by_class={"Scaler": cls})
+        found = list(gen._PROBLEMS)
+        del gen._PROBLEMS[:]
+        return found
+    assert problems(read) == []
+    for wrong in (dict(read, method="get_params:cpoy"), dict(read, method="get_params:"), dict(read, keywords={}),
+                  dict(read, tamper=True)):
+        assert any("reads a parameter" in p for p in problems(wrong)), wrong
+    reader = CW.Reader(CW.tables({"functions": [], "estimators": [cls]}))
+
+    def checks(name):
+        test = {"estimator": "Scaler", "note": "by hand", "calls": [FIT, MEAN, dict(read, expect=[{"name": name, "values": [1.0]}])]}
+        return [check for check, _why in CW.test_problems(test, reader)]
+    assert checks("copy") == [] and checks("cpoy") == ["output"]
+
+    def status(call):
+        src = {"estimator": "Scaler", "fit_method": "", "note": "by hand", "calls": [FIT, call]}
+        lane = {"name": "t", "kind": 0, "src": src, "lines": T.own_call_lines(src["calls"], []), "estimator": "Scaler"}
+        manifest = {"estimators": [cls], "functions": []}
+        rows = MC.table_rows(manifest, [MC.lane_words(MC.Classes(manifest), lane)], {})
+        return {row["name"]: row["status"] for row in rows}["*.get_params"]
+    assert status(read) == "judged" and status({"method": "get_params:copy"}) != "judged"
+
+
 def test_it_judges_the_fit_before_it_and_no_other_call():
     manifest = {"estimators": [SCALER], "functions": []}
 

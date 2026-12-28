@@ -19,9 +19,9 @@
   release's record step, only the latest, and a column whose library did not change since a green run of the same
   version is carried by its key, not run again. Tests that exist for the GPU only are `NOT_ON_COLUMN` on both CPU
   columns.
-- **The release checks**: four things that need files kept outside the repository or a long run are ordinary Mojo
-  checks (`tests/native/`) that only the release tier runs. Each is marked
-  `# native-check: cpu gpu release` (`tools/ops/native_checks_report.py` RELEASE_WORD): `tools/cpu_central.sh check
+- **The release checks**: four things that need files kept outside the repository or a long run, and one that needs a
+  GPU library and the CPU library side by side, are ordinary Mojo checks (`tests/native/`) that only the release tier
+  runs. Each is marked `# native-check: cpu gpu release`, the last `# native-check: gpu release` (`tools/ops/native_checks_report.py` RELEASE_WORD): `tools/cpu_central.sh check
   <sha> release` runs them on the CPU column and the device jobs at the release run them on each GPU column; the
   affected and main tiers leave them out and name them. Their verdicts are rows of `docs/tests/latest/` like every
   native check, and the release gate (`tools/ops/verdict_table.py gate`) requires them passed: on the CPU column, and
@@ -39,6 +39,7 @@
 | `release_byte_lm_check` | 128 AdamW steps of the byte language model on the pinned corpus: per step the SHA-256 of the parameters, moments, gradient, loss and held-out logits; the step-64 and step-128 binary checkpoints; a restore from the step-64 file continues to the same digests; every digest equals the CPU column's recorded reference | The corpus `src/training/corpus/tinyshakespeare/`; the reference `tests/native/fixtures/release_references/byte_lm.tsv` |
 | `release_pretrained_check` | One small real pretrained network, MNIST-12 of the paper's Appendix C.4 (the ONNX model zoo's file, 26 KB), imported from its prepared ONNX file and run on a fixed input, gives the CPU column's recorded output digest, and is saved and run by `verification.model` against its own sidecar (MATCH) | The prepared file (pinned in `tests/custom_models/cases.json`, prepared by `tests/custom_models/export_pretrained.py`, never committed) in `MOJOLEARN_PRETRAINED_DIR`, pulled at the release from the dataset store (`tools/dataset_store.sh pull models/custom_models/<file>`); the reference `tests/native/fixtures/release_references/pretrained.tsv` |
 | `release_hf_tokenizers_check` | One public Hugging Face tokenizer.json file (GPT-2's, 1.4 MB) read by `Tokenizer.from_pretrained` gives exactly the ids Hugging Face's own library gives (tokenizers 0.22.2) for each of its texts, and decode gives Hugging Face's text back, on every column: correctness against an outside answer | The tokenizer.json file and Hugging Face's answers (expected.json; all pinned in `tests/custom_models/hf_tokenizers.json`, never committed) in `MOJOLEARN_PRETRAINED_DIR`, pulled at the release from the dataset store (`tools/dataset_store.sh pull models/custom_models/hf_tokenizers/<file>`) |
+| `release_cross_check` | `verification.cross_check` on a GPU library runs two verify tests there and on the CPU library beside it: each row's GPU digest is the one `verification.lanes` gives, equals the CPU library's and is said MATCH; a file that is no library is refused | A GPU library and the CPU library in one directory (the GPU columns only) |
 
 A recorded reference (`tests/native/release_common.mojo`) is written by its check on the CPU column with
 `MOJOLEARN_RELEASE_RECORD=1` (on the CPU box: `tools/cpu_central.sh check <sha> native --filter <check>

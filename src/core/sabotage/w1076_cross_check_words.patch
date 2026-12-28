@@ -1,0 +1,12 @@
+diff --git a/core/verify_documents.mojo b/core/verify_documents.mojo
+--- a/core/verify_documents.mojo
++++ b/core/verify_documents.mojo
+@@ -956,7 +956,7 @@
+             if cpu_digest.byte_length() == 0 or gpu_digest.byte_length() == 0:
+                 word = String("MISSING")
+                 missing += 1
+-            elif cpu_digest != gpu_digest:
++            elif cpu_digest == gpu_digest:  # SABOTAGE (w1076-cross-check-words): equal digests are said to differ
+                 word = String("MISMATCH")
+                 mismatch += 1
+             if word != "MATCH":

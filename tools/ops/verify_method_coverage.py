@@ -88,14 +88,15 @@ NAMES_KEPT = 6
 COLUMNS = ["kind", "name", "family", "status", "judged_by", "through", "release_check", "digest_in", "executed_in", "c_cases"]
 #: strongest first
 STATUSES = ("judged", "through", "release", "digest", "executed", "none")
-#: "release": {a verify command: the native check that judges it}. Not verification.cross_check (audit w1035a): that check
-#: runs on the CPU library, where the command says there is no GPU side and compares nothing, and the one job that runs it
-#: on a GPU (tools/ops/feature_proof_job.sh under FP_RELEASE=1) is no gate of a release: it stays owed
+#: "release": {a verify command: the native check that judges it}. verification.cross_check has a check of its own (lane
+#: w1076): the commands' check runs on the CPU library, where that command says there is no GPU side and compares nothing;
+#: its own runs on a GPU library and is one the publish gate requires on each GPU column (`# native-check: gpu release`)
 _COMMANDS_CHECK = "tests/native/verify_commands_public_check.mojo"
 RELEASE_CHECKS = dict({"verification." + name: _COMMANDS_CHECK for name in (
     "recipe", "lanes", "tamper_test", "challenge", "check_fixture", "install_reference", "identity",
     "generation", "causal_lm", "graph", "distributed_program", "partitioned_program")},
-    **{"conformance_export": _COMMANDS_CHECK, "verification.model": "tests/native/release_pretrained.mojo"})
+    **{"conformance_export": _COMMANDS_CHECK, "verification.model": "tests/native/release_pretrained.mojo",
+       "verification.cross_check": "tests/native/release_cross_check.mojo"})
 #: the output kinds that hold no value to compare (T1): a state, a tensor's number, the object itself, nothing
 _NO_VALUE_KINDS = {"none", "self", "state", "tensor", "tensors"}
 #: T2: the calls that run every layer they hold
@@ -297,6 +298,8 @@ class Run:
         cls = self.cls_of.get(node)
         if name.startswith("attribute:"):
             return self.add("attribute", cls, name[len("attribute:"):], {node} | set(touch))
+        if name.startswith("get_params:"):  # (lane w1076: one parameter read among the calls: the shared method's answer)
+            return self.add("shared", "*", "get_params", {node} | set(touch) | ({made} if made else set()), source, node)
         if name in SHARED and self.classes.method(cls, name) is None:
             return self.add("shared", "*", name, {node} | set(touch) | ({made} if made else set()), source, node)
         m = self.classes.method(cls, name)

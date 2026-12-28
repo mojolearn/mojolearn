@@ -13,7 +13,9 @@
    "expect": {"values": [5.0, 5.0], "atol": 1e-5},
    "expect_source": "by hand: the center is the mean, ((-3 + 3) / 2, (-4 + 4) / 2) = (0, 0), and each row is the root of 3 * 3 + 4 * 4 = 25 from it, 5",
    "estimator": "KMeans", "construct": {"n_clusters": 1, "random_state": 0}, "fit": false,
-   "calls": [{"method": "fit_transform", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [-3.0, -4.0, 3.0, 4.0]}]}]},
+   "calls": [{"method": "fit_transform", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [-3.0, -4.0, 3.0, 4.0]}]},
+             {"method": "get_params:n_clusters", "expect": [{"name": "n_clusters", "values": [1], "atol": 0}], "note": "By definition get_params answers what the construction gave."},
+             {"method": "get_params:random_state", "expect": [{"name": "random_state", "values": [0], "atol": 0}], "note": "As given. Fault arm coverage-params-random_state_read: 1."}]},
 
   {"lane": "identity.w920.kmeans-transform-on-a-center", "old_case": "lane w920: a row on a center whose norm is large", "profile": "identity",
    "note": "KMeans(n_clusters=1) of the row (4096, 1, 0, 1) twice, then transform of that row: a row on its center is at distance 0, whatever its norm. Fault arm w920a-transform-expanded (the norms and the dot product in place of the differences): 2: WRONG.",

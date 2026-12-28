@@ -60,6 +60,11 @@
    "calls": [{"function": "spatial.transform.rotation_random", "values": [{"key": "num", "kind": "int", "integer": 2}, {"key": "rng", "kind": "int", "integer": 3}], "as": "$r"},
              {"function": "spatial.transform.rotation_inv", "arrays": [{"key": "quat", "ref": "$r", "field": "quat"}], "as": "$i"},
              {"function": "spatial.transform.rotation_multiply", "digest": true, "arrays": [{"key": "quat", "ref": "$r", "field": "quat"}, {"key": "other", "ref": "$i", "field": "quat"}]}]},
+  {"lane": "identity.w1076.rotation-random-length", "old_case": "none: lane w1076", "function": "spatial.transform.rotation_random", "profile": "identity",
+   "note": "by the definition, whatever the draw: a rotation's quaternion has length 1, so its product with itself is 1. The four normals it is made from have a square sum of about 4",
+   "values": [{"key": "num", "kind": "int", "integer": 1}, {"key": "rng", "kind": "int", "integer": 3}], "arrays": [], "tamper_value": "rng",
+   "expect": [{"name": "quat", "relation": "gram", "values": [1.0], "cols": 4, "atol": 1e-14}],
+   "expect_source": "by definition (note)"},
   {"lane": "default.w1000.rotation-random", "function": "spatial.transform.rotation_random", "profile": "identity", "default_twice": true,
    "note": "rotation_random with no rng: the samplers' group, the same rotations at every call.",
    "values": [{"key": "num", "kind": "int", "integer": 3}], "arrays": [], "tamper_value": "num"}

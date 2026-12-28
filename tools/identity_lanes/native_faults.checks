@@ -3040,3 +3040,6 @@ checks/native_tests/core_state_check.mojo	sequence/sabotage/w1030_saved_graph_dr
 # w1030-held-place-lost: training/schedule_member.mojo _import_saved leaves the held schedules' step counts as the making of
 # the composition left them (both columns). test_saved_composition_puts_its_schedules_back FAILS
 checks/native_tests/core_state_check.mojo	training/sabotage/w1030_held_place_lost.patch
+# w1076-cross-check-words: core/verify_documents.mojo verify_cross_check says two equal digests differ. A GPU library only: the
+# CPU library has nothing to compare. test_cross_check FAILS
+tests/native/release_cross_check.mojo	core/sabotage/w1076_cross_check_words.patch	# column: gpu

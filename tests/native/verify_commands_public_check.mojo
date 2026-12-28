@@ -35,7 +35,8 @@ of their bodies (checks/native_tests/verify_commands_check.mojo); no test made a
     record (exit 4); from_doc with lanes is refused (exit 2)
   test_env_report_identity (lane w863)
     verification.env, .report and .identity(check) count the same lanes and references; .identity keeps the digest
-    verification.lanes gives; .cross_check on the CPU library says there is no GPU side
+    verification.lanes gives; .cross_check on the CPU library says there is no GPU side (what it compares on a GPU
+    library: release_cross_check.mojo)
   test_tamper_test (lane w863)
     verification.tamper_test: each lane's moved input DIFFERS, its two digests differ, the exit is the verdict's; the
     lane that clips its first word's move names the other choice of word that reached its answer
@@ -82,7 +83,8 @@ from native.parity_b_common import Kw
 from native.parity_a_public import has, linked_identical
 from native.parity_a_files import scratch_dir, drop_dir, write_text, read_bytes, sha256_hex, text_bytes
 from native.model_file_kit import ridge_unfitted, ridge_fitted, check_model_report, write_file, OTHER_DIGEST
-from mojo_api.functions import function_id, function_call, FunctionArray
+from native.verify_answer_kit import _answer, _answer_of, _exit, _head, _is_hex, _value
+from mojo_api.functions import FunctionArray
 
 comptime LANE = "identity.standard-scaler-no-mean"
 comptime LANE2 = "identity.minmax-scaler-clip"
@@ -92,28 +94,6 @@ comptime CHALLENGE_WORD = "mojolearn.core-verify-challenge.v1"
 # ---- the call and its answer
 
 
-def _answer(path: String, kw: Kw) raises -> String:
-    """The JSON answer {lines, exit, report} of the verify command at `path`, or its refusal raised."""
-    return _answer_of(path, kw, List[String](), List[FunctionArray]())
-
-
-def _answer_of(path: String, kw: Kw, keys: List[String], arrays: List[FunctionArray]) raises -> String:
-    """The JSON text the function at `path` answers for its named values and arrays, or its refusal raised."""
-    var out = function_call(function_id(path), kw.keys, kw.values, keys, arrays)
-    var k = out.index(String("value"))
-    if k < 0 or not out.present[k]:
-        raise Error(path + " answered no value")
-    if len(out.texts[k]) > 0:
-        return out.texts[k][0].copy()
-    var bytes = List[UInt8](capacity=len(out.values[k]))
-    for i in range(len(out.values[k])):  # small-loop(the answer's bytes)
-        var b = Int(out.values[k][i])
-        if b == 0:
-            break
-        bytes.append(UInt8(b))
-    return String(StringSlice(unsafe_from_utf8=Span(bytes)))
-
-
 def _refusal(path: String, kw: Kw) -> String:
     """The refusal of one call, "" when it answers."""
     try:
@@ -121,38 +101,6 @@ def _refusal(path: String, kw: Kw) -> String:
     except error:
         return String(error)
     return String("")
-
-
-def _head(text: String) -> String:
-    return String(text[byte=0:min(text.byte_length(), 600)])
-
-
-def _exit(answer: String) raises -> Int:
-    """The answer's exit code (the number after the lines)."""
-    var key = String('], "exit": ')
-    var at = answer.find(key)
-    require(at >= 0, "the answer has no exit: " + _head(answer))
-    var bytes = answer.as_bytes()
-    var i = at + key.byte_length()
-    var v = 0
-    while i < len(bytes) and bytes[i] >= UInt8(48) and bytes[i] <= UInt8(57):  # small-loop(a few digits)
-        v = v * 10 + Int(bytes[i]) - 48
-        i += 1
-    return v
-
-
-def _value(text: String, key: String, start: Int = 0) -> String:
-    """The string value of the first `"key": "..."` at or after `start` ("" when there is none)."""
-    var k = String('"') + key + '": "'
-    var at = text.find(k, max(start, 0))
-    if at < 0:
-        return String("")
-    var bytes = text.as_bytes()
-    var i = at + k.byte_length()
-    var j = i
-    while j < len(bytes) and bytes[j] != UInt8(34):  # small-loop(one value's bytes)
-        j += 1
-    return String(text[byte=i:j])
 
 
 def _int_after(text: String, key: String, start: Int) raises -> Int:
@@ -206,17 +154,6 @@ def _count(text: String, word: String) -> Int:
 def _read(path: String) raises -> String:
     var bytes = read_bytes(path)
     return String(StringSlice(unsafe_from_utf8=Span(bytes)))
-
-
-def _is_hex(text: String, digits: Int) -> Bool:
-    var bytes = text.as_bytes()
-    if len(bytes) != digits:
-        return False
-    for i in range(len(bytes)):  # small-loop(one digest's digits)
-        var c = Int(bytes[i])
-        if not ((c >= 48 and c <= 57) or (c >= 97 and c <= 102)):
-            return False
-    return True
 
 
 def _other_hex(text: String) -> String:
