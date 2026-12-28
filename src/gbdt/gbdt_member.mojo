@@ -150,10 +150,13 @@ from gbdt.gbdt_sk_words import (
     GBDT_SK_MF_ALL as _SK_MF_ALL, GBDT_SK_MF_COUNT as _SK_MF_COUNT, GBDT_SK_MF_FRACTION as _SK_MF_FRACTION,
     GBDT_SK_MF_SQRT as _SK_MF_SQRT, GBDT_SK_MF_LOG2 as _SK_MF_LOG2,
     GBDT_SK_W_CATEGORICAL as _SK_W_CATEGORICAL, GBDT_SK_CAT_INDICES as _SK_CAT_INDICES,
-    GBDT_SK_CAT_MASK as _SK_CAT_MASK, GBDT_SK_CAT_NAMES as _SK_CAT_NAMES,
+    GBDT_SK_CAT_MASK as _SK_CAT_MASK, GBDT_SK_CAT_NAMES as _SK_CAT_NAMES, GBDT_SK_CAT_DTYPE as _SK_CAT_DTYPE,
+    GBDT_SK_CAT_MASK_NONE as _SK_CAT_MASK_NONE,
 )
 # (lane w1070) the category-set columns of a HistGradientBoosting fit, in its request's tail
-from gbdt.options.split_constraints_request import SPLIT_CONSTRAINTS_TEXT_SETS, split_constraints_sets_tail
+from gbdt.options.split_constraints_request import (
+    SPLIT_CONSTRAINTS_TEXT_SETS, SplitConstraintsRequest, split_constraints_sets_tail, split_constraints_text,
+)
 from gbdt.metrics.percentile_body import LEAF_PERCENTILE_LINEAR, LEAF_PERCENTILE_LOWER
 from core.entry_table import EntryRef, entry_ref_gil_free, entry_ref_vendor
 from gbdt.gbdt_entry_table import gbdt_vendor_word
@@ -190,7 +193,7 @@ from core.category_map import (
 )
 # lane old-python-core r2 F8: THE TABLE X (core/admission_table.mojo): the keys and info rows of a table X's
 # non-numeric columns, admitted at the C boundary; the refusals of the role each column has here, in the old door's words
-from core.admission_table import table_refusal, table_keys_of_column, TABLE_INFO_WORDS
+from core.admission_table import table_refusal, table_keys_of_column, TABLE_INFO_WORDS, TABLE_INFO_CATEGORICAL
 from gbdt.host_archive_gbdt import host_archive_gbdt_text
 from core.sha256 import Sha256
 from core.seed_u64 import seed_of_word
@@ -843,7 +846,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
                 or not (sk[_SK_W_INTERACTION] >= 0.0 and sk[_SK_W_INTERACTION] <= 2.0)
                 or not (sk[_SK_W_CLASS_WEIGHT] == 0.0 or sk[_SK_W_CLASS_WEIGHT] == 1.0)
                 or not (sk[_SK_W_SCORING] >= 0.0)
-                or not (sk[_SK_W_CATEGORICAL] >= 0.0 and sk[_SK_W_CATEGORICAL] <= 3.0)):
+                or not (sk[_SK_W_CATEGORICAL] >= 0.0 and sk[_SK_W_CATEGORICAL] <= 5.0)):
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(kind) + " member's scikit-learn words are out of range")
         head = at
     var copied = List[Float64](length=head, fill=0.0)
@@ -1146,8 +1149,11 @@ def _handoff_op[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: I
     var home = List[Float32]()
     var coded = MemberHandoff()
     var saved = MemberHandoffSaved(x, call[].flags)
-    if device and operation != MEMBER_OP_FIT and len(slot[].cat_map) > 0 and x.cols == slot[].features:
-        # (another width goes on to the query's own refusal)
+    if device and len(slot[].cat_map) > 0 and x.cols == slot[].features and (
+            operation != MEMBER_OP_FIT or _sk_warm_sets(slot)):
+        # (another width goes on to the query's own refusal) (audit w1070a) A WARM HistGradientBoosting fit with
+        # categorical features keeps the first fit's categories: its rows are coded with the kept map on the device,
+        # as a query's are, and `_fit_body` (`sets_kept`) reads the slot so coded
         coded = member_handoff_codes(call[].route, x, Int(slot[].cat_map.unsafe_ptr()), len(slot[].cat_map))
         call[].x = coded.view()
     if device:
@@ -1210,7 +1216,9 @@ def _fold_op[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: Int)
         # vdf2-gbdtcat2: a cat_features fit too, its category map fitted over
         # the slot on the device (XG_SLOT_CATEGORY_FIT); only a text X's
         # cat_keys (the caller's host keys) still take host rows.
-        device = (caps & XG_CAP_FIT_SLOT_X) != 0 and keys.rows == 0
+        # (audit w1070a) a warm fit that keeps a category map takes host rows: the kept map is applied to them
+        # (`_fit_body`, `sets_kept`); the fold slot has no coded twin. One compare a fold fit of an unfitted state
+        device = (caps & XG_CAP_FIT_SLOT_X) != 0 and keys.rows == 0 and not _sk_warm_sets(slot)
     else:
         device = (slot[].fitted and len(slot[].cat_map) == 0 and (caps & XG_CAP_RESIDENT) != 0
                   and (caps & XG_CAP_SLOT_X) != 0)
@@ -1604,7 +1612,12 @@ def _table_keys(slot: _SlotPtr, call: _CallPtr, operation: Int, mut held: List[U
     var columns = List[Int]()
     if operation == MEMBER_OP_FIT:
         var kind = slot[].kind
-        if kind != _KIND_FEATURE_FREQ and kind != _KIND_ORDERED:
+        if _sk_sets_form(slot) != 0:
+            # (lane w1070; audit w1070a: here, for a fit on a table, and no longer in `_member` for every call)
+            # HistGradientBoosting's categorical_features: the categorical columns of THIS X (`_sk_set_columns`),
+            # which `_fit` resolves again for the fit itself (twice for a fit on a table: a few compares)
+            columns = _sk_set_columns(slot, call)
+        elif kind != _KIND_FEATURE_FREQ and kind != _KIND_ORDERED:
             columns = _sorted_unique(slot[].cat_given)
         for c in range(len(columns)):  # small-loop(cat_features): the range is the fit's refusal (`_feature_flags`)
             if columns[c] < 0 or columns[c] >= cols:
@@ -1930,13 +1943,23 @@ def _sk_sets_form(slot: _SlotPtr) -> Int:
     return Int(slot[].sk[_SK_W_CATEGORICAL])
 
 
+def _sk_warm_sets(slot: _SlotPtr) -> Bool:
+    """(audit w1070a) Whether a fit of this state is a WARM HistGradientBoosting fit that keeps a category map
+    (`_fit_body`, `sets_kept`): fitted with categorical features, warm_start=True. `fitted` first: an unfitted state
+    (every clone a search or a meta-estimator fits) answers in one compare."""
+    return (slot[].fitted and len(slot[].cat_map) > 0 and _sk_family(slot) == _SK_HGB
+            and slot[].sk[_SK_W_WARM] != 0.0)
+
+
 def _sk_set_columns(slot: _SlotPtr, call: _CallPtr) raises -> List[Int]:
     """The categorical columns of THIS fit's X, ascending, from the items NEW kept in `cat_given` (gbdt/gbdt_schema.mojo
     `_sk_categorical_tail`): column indices, a boolean mask's words, or column names, whose columns the core's fit
     handed as option words behind the monotone dict's block (core/member_fit_names.mojo: at MEMBER_FIT_NAMES_AT the
     dict's count n and its n pairs, then m and the m columns). Refused in scikit-learn's words
-    (sklearn/utils/validation.py `_check_categorical_features`). An empty result (a mask of no True) is a fit without
-    categorical columns. Once per fit of a state given categorical_features."""
+    (sklearn/utils/validation.py `_check_categorical_features`). Under 'from_dtype' they are the columns a table X
+    gives as categoricals (`_sk_dtype_columns`). An empty result ('from_dtype' on an X without one, a mask without a
+    set flag) is the fit without categorical columns. Once per fit of a state whose parameter is not None (`_fit`),
+    and once more for a fit on a table (`_table_keys`)."""
     var form = _sk_sets_form(slot)
     var cols = call[].x.cols
     var columns = List[Int]()
@@ -1952,6 +1975,17 @@ def _sk_set_columns(slot: _SlotPtr, call: _CallPtr) raises -> List[Int]:
         for f in range(cols):  # small-loop(one flag per feature, once per fit)
             if slot[].cat_given[f] != 0:
                 columns.append(f)
+        return columns^
+    if form == _SK_CAT_DTYPE:
+        # (audit w1070a) 'from_dtype': the columns THIS X gives as categoricals (an array X, and a table of none: no
+        # categorical feature, as scikit-learn reads a NumPy array)
+        return _sk_dtype_columns(call)
+    if form == _SK_CAT_MASK_NONE:
+        # (audit w1070a) a mask without a set flag: scikit-learn's refusal of a mask of another length than X's
+        # width; the fit is the one without the parameter (`cat_given` holds the mask's length, its one item)
+        if len(slot[].cat_given) != 1 or slot[].cat_given[0] != cols:
+            raise Error("ValueError: categorical_features set as a boolean mask must have shape (n_features,), got: ("
+                + String(slot[].cat_given[0] if len(slot[].cat_given) == 1 else 0) + ",)")
         return columns^
     if form != _SK_CAT_NAMES:
         return columns^
@@ -1977,6 +2011,51 @@ def _sk_set_columns(slot: _SlotPtr, call: _CallPtr) raises -> List[Int]:
                 + String(cols) + " features")
         listed.append(column)
     return _sorted_unique(listed)
+
+
+def _sk_dtype_columns(call: _CallPtr) -> List[Int]:
+    """(audit w1070a) categorical_features='from_dtype' (scikit-learn's default: the columns of a data frame whose
+    dtype is categorical): the columns the fit's TABLE X gives as categoricals, ascending, read off the kind word the
+    table's admission wrote for each keyed column (core/admission_table.mojo TABLE_INFO_CATEGORICAL: a pandas
+    Categorical, R's factor, Julia's CategoricalArray, an Arrow dictionary of text). Empty for an array X and for a
+    table without one: the fit is then the one without categorical features. One word read a keyed column, once per
+    fit on a table; one compare for every other fit of the pair."""
+    var columns = List[Int]()
+    var keyed = call[].x_text_info.rows
+    if keyed == 0 or call[].x_text_info.cols != TABLE_INFO_WORDS or not call[].x_text_info.dense_host(MEMBER_I64):
+        return columns^
+    var info = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].x_text_info.data)
+    for k in range(keyed):  # small-loop(the table's keyed columns, once per fit)
+        if Int(info[unsafe_offset=k * TABLE_INFO_WORDS + TABLE_INFO_CATEGORICAL]) != 0:
+            columns.append(Int(info[unsafe_offset=k * TABLE_INFO_WORDS]))
+    return columns^
+
+
+def _sk_config_bounded(mut config: GbdtConfig):
+    """(audit w1070a) A HistGradientBoosting config made WITHOUT categorical features, as the config of a fit that has
+    some: what gbdt/gbdt_schema.mojo makes at construction when the parameter names columns (`_sk_learner` under
+    `_sk_rows_rule`, `gbdt_learner_config` with `sets`, gbdt/gbdt_config_run.mojo `gbdt_apply_constraints`), for the
+    one form whose columns only a fit knows, 'from_dtype' on a table with categorical columns:
+    - the search plane is the summed Hessian (NewtonL2, code 2) unless the loss's leaves are solved (the absolute
+      error, the quantile loss), and a split needs a gain above 0 (the learner's split bound, the first tail word);
+    - the leaves are Newton steps (code 1) where the method was left unset and the leaves are not solved;
+    - the fit's request is scikit-learn's bounded search with category-set columns (format 3; `_sk_sets_request`
+      writes the columns). A request the config already holds (a monotone or interaction constraint) keeps its words.
+    A few word writes, once per such fit."""
+    var solved = config.loss == "MAE" or config.loss == "Quantile"
+    if not solved:
+        config.score_code = 2
+        if config.method_code < 0:
+            config.method_code = 1
+    var hessian = config.tail[1] if len(config.tail) >= 2 else GBDT_UNSET
+    var fraction = config.tail[2] if len(config.tail) >= 3 else 1.0  # the fraction slot's default (`gbdt_pad_tail`)
+    var t: List[Float64] = [0.0, hessian, fraction]
+    config.tail = t^
+    if config.constraints.byte_length() == 0:
+        var request = SplitConstraintsRequest()
+        request.rows_rule = True
+        request.sets = True
+        config.constraints = split_constraints_text(request)
 
 
 def _sk_sets_request(text: String, columns: List[Int], counts: List[Int], missing: List[Int]) raises -> String:
@@ -2013,13 +2092,14 @@ def _keys_hold(keys: CategoryKeyPtr, n: Int, key: UInt64) -> Bool:
         return False
     var units = max(1, host_predict_task_count_work(n, n))
     var chunk = host_predict_chunk(n, units)
-    var found = List[UInt8](length=units, fill=0)
-    var fp = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(found.unsafe_ptr()))
+    # (audit w1070a: the tasks' flags through a pointer to the list, `_sk_not_positive`'s form; it was a raw address)
+    var found = List[Int](length=units, fill=0)
+    var fp = Pointer(to=found)
 
     def scan(unit: Int) {imm chunk, imm n, imm keys, imm key, imm fp}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
             if keys[unsafe_offset=r] == key:
-                fp[unsafe_offset=unit] = 1
+                fp[][unit] = 1
                 return
 
     host_parallelize(scan, units)
@@ -2028,6 +2108,45 @@ def _keys_hold(keys: CategoryKeyPtr, n: Int, key: UInt64) -> Bool:
         if found[u] != 0:
             any = True
     return any
+
+
+def _codes_absent(cat_map: List[UInt64], features: Int, cm: Int, rows: Int) raises -> List[Bool]:
+    """(audit w1070a) Per categorical column of the map `cat_map`, whether the map holds the missing category and NO
+    row of the column-major block at `cm` (already coded with it, `_category_apply_map`) has its code: what a warm
+    fit's request says of a missing value the first fit saw and this fit's rows do not hold (`_sk_sets_of_map`). The
+    rows of a column split over the host workers, a flag a task, and only for a column whose map holds the missing
+    key; once per warm fit with categorical features."""
+    var block = CategoryKeyPtr(unsafe_from_address=Int(cat_map.unsafe_ptr()))
+    var n_cat = category_block_columns(block, len(cat_map), features)
+    var absent = List[Bool](length=n_cat, fill=False)
+    if rows <= 0:
+        return absent^
+    var units = max(1, host_predict_task_count_work(rows, rows))
+    var chunk = host_predict_chunk(rows, units)
+    for c in range(n_cat):  # driver-loop: over the categorical columns (each column's rows run on every worker)
+        var count = category_block_count(block, c)
+        var code = category_code_of(category_block_keys(block, c), count, CATEGORY_KEY_MISSING)
+        if code >= count:
+            continue
+        var column = CategoryF32Ptr(unsafe_from_address=cm + 4 * category_block_feature(block, c) * rows)
+        var wanted = Float32(code)
+        var found = List[Int](length=units, fill=0)
+        var fp = Pointer(to=found)
+
+        def scan(unit: Int) {imm chunk, imm rows, imm column, imm wanted, imm fp}:
+            for r in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
+                if column[unsafe_offset=r] == wanted:
+                    fp[][unit] = 1
+                    return
+
+        host_parallelize(scan, units)
+        var any = False
+        for u in range(units):  # small-loop(the tasks' flags)
+            if found[u] != 0:
+                any = True
+        absent[c] = not any
+    _ = len(cat_map)
+    return absent^
 
 
 def _category_fit_joint(columns: List[Int], cm: Int, rows: Int, keys: MemberMatrix, eval_cm: Int, n_eval: Int,
@@ -2139,6 +2258,34 @@ struct _WarmPlan(Movable):
         self.scaled = False
 
 
+def _columns_text(columns: List[Int]) -> String:
+    """`[0, 2]`: a list of column indices as a refusal names it."""
+    var text = String("[")
+    for c in range(len(columns)):  # small-loop(a fit's categorical columns, refusal words only)
+        text += (", " if c > 0 else "") + String(columns[c])
+    return text + "]"
+
+
+def _warm_columns_check(slot: _SlotPtr) raises:
+    """(audit w1070a) A warm HistGradientBoosting fit's categorical columns (`cat_given`, resolved for this fit's X)
+    against the kept model's (its category map's columns): refused when they differ, since the kept trees split
+    those columns by sets of the kept categories' codes. Once per warm fit that has, or kept, a categorical column."""
+    var kept = List[Int]()
+    if len(slot[].cat_map) > 0:
+        var block = CategoryKeyPtr(unsafe_from_address=Int(slot[].cat_map.unsafe_ptr()))
+        for c in range(category_block_columns(block, len(slot[].cat_map), slot[].features)):  # small-loop(the kept map's columns)
+            kept.append(category_block_feature(block, c))
+    var same = len(kept) == len(slot[].cat_given)
+    if same:
+        for c in range(len(kept)):  # small-loop(the kept map's columns)
+            if kept[c] != slot[].cat_given[c]:
+                same = False
+    if not same:
+        raise Error("ValueError: " + _sk_name(slot) + " warm_start=True: the fitted model's categorical features are "
+            + "the columns " + _columns_text(kept) + " and this fit's are " + _columns_text(slot[].cat_given)
+            + "; a warm fit keeps the first fit's categories. Fit with warm_start=False to fit a new model")
+
+
 def _warm_plan(slot: _SlotPtr, call: _CallPtr) raises -> _WarmPlan:
     """THE WARM START of the four scikit-learn classes (sklearn/ensemble/_gb.py `fit`,
     _hist_gradient_boosting/gradient_boosting.py `fit`): a fit on a fitted state with warm_start=True keeps the fitted
@@ -2166,6 +2313,11 @@ def _warm_plan(slot: _SlotPtr, call: _CallPtr) raises -> _WarmPlan:
         raise Error("ValueError: " + _sk_name(slot) + " warm_start=True: the fitted model has "
             + String(slot[].features) + " features and " + String(slot[].classes) + " classes but this fit has "
             + String(call[].x.cols) + " and " + String(classes) + "; fit with warm_start=False to fit a new model")
+    if family == _SK_HGB and (len(slot[].cat_map) > 0 or len(slot[].cat_given) > 0):
+        # (audit w1070a) a warm fit with categorical features keeps the first fit's categories and their codes
+        # (`_fit_body`, `sets_kept`): its categorical columns (`cat_given`, which `_fit` resolved for this X) must be
+        # the kept model's. One length test a warm fit of the pair without them
+        _warm_columns_check(slot)
     plan.stages = held
     plan.text = slot[].text.copy()
     plan.learn = slot[].learn.copy()
@@ -2678,6 +2830,12 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     # test a fit without a constraint request. (audit w1056a) Written into `base_config` too: a scikit-learn class's fit
     # starts its working config from that one (`_sk_fit_config`), which put the unresolved names back, so every
     # HistGradientBoosting fit by name was refused as naming a column outside the data
+    # (lane w1070) the categorical columns of THIS X, resolved (and refused) before anything of the state is changed
+    # for the fit's length; what they are for is said where they are put in place, below
+    var sets_form = _sk_sets_form(slot)
+    var set_columns = List[Int]()
+    if sets_form != 0:
+        set_columns = _sk_set_columns(slot, call)
     var named_request = String("")
     var renamed = False
     if slot[].base_config.constraints.byte_length() > 0:
@@ -2687,6 +2845,25 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
             slot[].base_config.constraints = resolved.copy()
             slot[].config.constraints = resolved^
             renamed = True
+    # (lane w1070; audit w1070a: here, where a fit starts; lane w1070 did it in `_member`, for every call of every
+    # operation) HistGradientBoosting's categorical_features: for the length of this fit the state's `cat_given` holds
+    # the categorical columns of THIS X (`_sk_set_columns`: the indices, the mask or the names resolved, or the
+    # columns a table gives as categoricals under 'from_dtype'; refused in scikit-learn's words), which the feature
+    # flags and the category map read as they read cat_features; the items NEW kept come back after, so the next fit
+    # resolves its own X. A fit under 'from_dtype' whose table has categorical columns runs from the config such a fit
+    # has (`_sk_config_bounded`), in `base_config`'s place for its length, as a named constraint's columns are above.
+    # The last statements before the `try`, so nothing can raise between the swap and its restore. Two compares a fit
+    # of a state without the parameter's words
+    var sets_given = List[Int]()
+    var sets_swapped = False
+    var plain_base = List[GbdtConfig]()
+    if sets_form != 0:
+        if sets_form == _SK_CAT_DTYPE and len(set_columns) > 0:
+            plain_base.append(slot[].base_config.copy())
+            _sk_config_bounded(slot[].base_config)
+        swap(slot[].cat_given, set_columns)
+        swap(sets_given, set_columns)
+        sets_swapped = True
     try:
         if _sk_family(slot) != 0 and slot[].early_on and call[].eval_x.rows == 0:
             # scikit-learn's early stopping without an eval_set: the validation_fraction split, then this fit's body
@@ -2695,6 +2872,10 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
             _fit_body[I](slot, call, call[].eval_weights, "sample_weight_val")
     finally:
         call[].weights = given_weights
+        if sets_swapped:
+            swap(slot[].cat_given, sets_given)
+        if len(plain_base) == 1:
+            slot[].base_config = plain_base[0].copy()
         if renamed:
             slot[].base_config.constraints = named_request.copy()
             slot[].config.constraints = named_request.copy()
@@ -2869,11 +3050,15 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     var fit_map = len(cat_columns) != 0
     var fitted_map = List[UInt64]()
     # (lane w1070) HistGradientBoosting's categorical_features: `cat_columns` are this fit's categorical columns
-    # (`_member` resolved them); `sets_joint`: their map is made over the training rows and the fit's own validation
-    # rows together; `sets_absent[c]`: column c's map then holds a missing value no training row has. Two compares a
-    # fit for every other state
-    var sets_form = _sk_sets_form(slot)
-    var sets_joint = joint_map and sets_form != 0
+    # (`_fit` resolved them); `sets_joint`: their map is made over the training rows and the fit's own validation
+    # rows together; `sets_absent[c]`: column c's map then holds a missing value no training row has.
+    # (audit w1070a) `sets_fit`: this fit has such columns (a fit without a categorical column pays the one length
+    # test `fit_map` is); `sets_kept`: it is a WARM fit, which keeps the first fit's categories and their codes as it
+    # keeps every feature's bins (the kept trees and the new ones then read one grid; scikit-learn fits its encoder and
+    # its bins again and reads the kept trees on the new ones: the class's documented difference, warm_start's note)
+    var sets_fit = fit_map and _sk_sets_form(slot) != 0
+    var sets_kept = sets_fit and warm.stages > 0
+    var sets_joint = joint_map and sets_fit and not sets_kept
     var sets_absent = List[Bool]()
     if not fit_map and (call[].cat_keys.rows > 0 or call[].eval_cat_keys.rows > 0):
         raise Error("TypeError: a Gbdt member reads categorical keys only with cat_features")
@@ -2885,7 +3070,20 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
         # come home, X does not. `_fold_op` sends no slot with cat_keys.
         if call[].cat_keys.rows > 0:
             raise Error("RuntimeError: a Gbdt member's fold X word reached a fit with cat_keys")
-        fitted_map = xg_slot_category_fit(entry, x_addr, rows, cols, cat_columns)
+        if sets_kept:
+            # a warm categorical fit of a hand-off X: `_handoff_op` coded the slot with the kept map on the device
+            # (`member_handoff_codes`, as a predict's). Whether a kept missing category is among THESE rows is not
+            # read off the device: it is taken as present (`sets_absent` empty), which differs from the host route
+            # only where the kept map holds a missing value that none of this fit's rows has
+            fitted_map = slot[].cat_map.copy()
+        else:
+            fitted_map = xg_slot_category_fit(entry, x_addr, rows, cols, cat_columns)
+    elif sets_kept:
+        # the kept map over this fit's rows: a category the first fit did not see takes the unseen code, which the
+        # kept trees and the new ones route as a missing value (set_split_body.mojo, the last rule)
+        fitted_map = slot[].cat_map.copy()
+        _category_apply_map(fitted_map, cols, x_addr, rows, call[].cat_keys)
+        sets_absent = _codes_absent(fitted_map, cols, x_addr, rows)
     elif fit_map and not (sets_joint and call[].eval_x.rows > 0):
         # (a categorical fit's own validation rows: the map is made over both parts, below)
         fitted_map = _category_fit(cat_columns, x_addr, rows, call[].cat_keys)
@@ -2954,24 +3152,24 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
             stage.eval_weight_sum = weight_sum if (
                 n_weights == n_eval and eval_weights.data == w_addr) else gbdt_weights_check(
                 eval_weights.data, n_eval, weights_name)
-    if sets_form != 0:
+    if sets_fit:
         # (lane w1070) THE FIT'S CATEGORY-SET COLUMNS into its request (`_sk_sets_request`): each one's categories and
         # its missing code from the map just fitted (`_sk_sets_of_map`, scikit-learn's cardinality refusal with it).
-        # A monotone constraint on one is refused in scikit-learn's words (_hist_gradient_boosting/grower.py). A
-        # mask that selects no column leaves the request without one: the bounded search over ordered columns
+        # A monotone constraint on one is refused in scikit-learn's words (_hist_gradient_boosting/grower.py).
+        # (audit w1070a: a mask that selects no column, and 'from_dtype' on an X without a categorical column, are
+        # not here: they are the fit without the parameter, its search, its bits and its cost)
         var set_counts = List[Int]()
         var set_missing = List[Int]()
-        if fit_map:
-            _sk_sets_of_map(slot, fitted_map, cols, sets_absent, set_counts, set_missing)
-            var request = slot[].config.constraints.split(" ")
-            var signed = Int(String(request[5])) if len(request) > 5 else 0
-            for k in range(signed):  # small-loop(the request's monotone features, once per fit)
-                if 7 + 2 * k >= len(request):
-                    break
-                var constrained = Int(String(request[6 + 2 * k]))
-                for c in range(len(cat_columns)):  # small-loop(the fit's categorical columns)
-                    if cat_columns[c] == constrained:
-                        raise Error("ValueError: Categorical features cannot have monotonic constraints.")
+        _sk_sets_of_map(slot, fitted_map, cols, sets_absent, set_counts, set_missing)
+        var request = slot[].config.constraints.split(" ")
+        var signed = Int(String(request[5])) if len(request) > 5 else 0
+        for k in range(signed):  # small-loop(the request's monotone features, once per fit)
+            if 7 + 2 * k >= len(request):
+                break
+            var constrained = Int(String(request[6 + 2 * k]))
+            for c in range(len(cat_columns)):  # small-loop(the fit's categorical columns)
+                if cat_columns[c] == constrained:
+                    raise Error("ValueError: Categorical features cannot have monotonic constraints.")
         slot[].config.constraints = _sk_sets_request(slot[].config.constraints, cat_columns, set_counts, set_missing)
     if call[].pairs_weight.rows > 0 and call[].pairs.rows == 0:
         raise Error("mojolearn: pairs_weight needs pairs")
@@ -4872,39 +5070,27 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
     # compare for every other caller. `table_keys` holds a gathered block past the operation below.
     var table_keys = List[UInt64]()
     var eval_table_keys = List[UInt64]()
-    # (lane w1070) HistGradientBoosting's categorical_features: for the length of a FIT the state's `cat_given` holds
-    # the categorical columns of THIS X (`_sk_set_columns`: the indices, the mask or the names resolved, refused in
-    # scikit-learn's words), which the table's keys, the feature flags and the category map read as they read
-    # cat_features; the items NEW kept come back after, so the next fit resolves its own X. Two compares for every
-    # other call
-    var sets_given = List[Int]()
-    var sets_fit = operation == MEMBER_OP_FIT and _sk_sets_form(slot) != 0
-    if sets_fit:
-        var resolved = _sk_set_columns(slot, call)
-        swap(slot[].cat_given, resolved)
-        swap(sets_given, resolved)
+    # (audit w1070a: lane w1070 resolved HistGradientBoosting's categorical columns here, two compares and a try /
+    # finally for every call of every operation; they are resolved where a fit starts, `_fit`, and by `_table_keys`
+    # for a table's keys. This is the entry as it was)
+    if (call[].x_text.rows > 0 or call[].eval_x_text.rows > 0) and (operation == MEMBER_OP_FIT
+            or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA
+            or operation == MEMBER_OP_DECISION or operation == MEMBER_OP_SCORE):
+        if call[].row_index.rows > 0:
+            raise Error("mojolearn: internal error (please report it): a Gbdt member takes a table X's keys without a row index")
+        _table_keys(slot, call, operation, table_keys, eval_table_keys)
+    # THE DEVICE HAND-OFF's dst (lane w1041; core/member_handed_dst.mojo): every prediction of an image that answers the
+    # bit runs its resident model, whose one download stores into the slot (gbdt/resident_model.mojo `_predict_device`,
+    # gbdt/binary_prediction.mojo). One compare for any other call
+    var handed = MemberHandedDst(call, operation)
+    if handed.given:
+        handed.refuse(_name(slot[].kind), slot[].kind == _KIND_CLASSIFIER and operation == MEMBER_OP_PREDICT,
+                      (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+        handed.open_slot(call)
     try:
-        if (call[].x_text.rows > 0 or call[].eval_x_text.rows > 0) and (operation == MEMBER_OP_FIT
-                or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA
-                or operation == MEMBER_OP_DECISION or operation == MEMBER_OP_SCORE):
-            if call[].row_index.rows > 0:
-                raise Error("mojolearn: internal error (please report it): a Gbdt member takes a table X's keys without a row index")
-            _table_keys(slot, call, operation, table_keys, eval_table_keys)
-        # THE DEVICE HAND-OFF's dst (lane w1041; core/member_handed_dst.mojo): every prediction of an image that answers
-        # the bit runs its resident model, whose one download stores into the slot (gbdt/resident_model.mojo
-        # `_predict_device`, gbdt/binary_prediction.mojo). One compare for any other call
-        var handed = MemberHandedDst(call, operation)
-        if handed.given:
-            handed.refuse(_name(slot[].kind), slot[].kind == _KIND_CLASSIFIER and operation == MEMBER_OP_PREDICT,
-                          (call[].flags & MEMBER_FAMILY_QUERY) != 0)
-            handed.open_slot(call)
-        try:
-            _operate[I](slot, call, operation)
-        finally:
-            handed.close(call)
+        _operate[I](slot, call, operation)
     finally:
-        if sets_fit:
-            swap(slot[].cat_given, sets_given)
+        handed.close(call)
     _ = len(table_keys)  # `call.cat_keys` read the gathered block through the operation above
     _ = len(eval_table_keys)  # `call.eval_cat_keys` likewise
     return 0

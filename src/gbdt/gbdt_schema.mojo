@@ -109,7 +109,8 @@ from gbdt.gbdt_sk_words import (
     GBDT_SK_MF_COUNT as _SK_MF_COUNT, GBDT_SK_MF_FRACTION as _SK_MF_FRACTION, GBDT_SK_MF_SQRT as _SK_MF_SQRT,
     GBDT_SK_MF_LOG2 as _SK_MF_LOG2, GBDT_SK_INTER_PAIRWISE, GBDT_SK_INTER_SINGLE,
     GBDT_SK_CAT_NONE as _SK_CAT_NONE, GBDT_SK_CAT_INDICES as _SK_CAT_INDICES, GBDT_SK_CAT_MASK as _SK_CAT_MASK,
-    GBDT_SK_CAT_NAMES as _SK_CAT_NAMES,
+    GBDT_SK_CAT_NAMES as _SK_CAT_NAMES, GBDT_SK_CAT_DTYPE as _SK_CAT_DTYPE,
+    GBDT_SK_CAT_MASK_NONE as _SK_CAT_MASK_NONE,
 )
 
 # ---- the member kinds: core/gbdt_names.mojo (lane split-seams-a; model-free)
@@ -756,12 +757,16 @@ comptime _SK_CAT_FLOATS = -2  # an array of numbers that are not whole: its dtyp
 
 def _sk_categorical(v: SchemaValue) -> Int:
     """(lane w1070) The form of HistGradientBoosting's categorical_features (`_SK_CAT_*`,
-    sklearn/utils/validation.py `_check_categorical_features`): None, 'from_dtype' (X is numeric here: no categorical
-    dtype reaches the core) and an empty array are no categorical feature; a list of str column names; a boolean
-    array is a mask, one flag a feature; an integer array holds column indices. An array given as float64 words
-    whose every element is whole is one of indices, as a language whose numbers are floats gives them. Total."""
-    if _is_none(v) or _is(v, "from_dtype"):
+    sklearn/utils/validation.py `_check_categorical_features`): None and an empty array are no categorical feature;
+    'from_dtype' (audit w1070a: `_SK_CAT_DTYPE`) is the columns a table X gives as categoricals, which the fit reads
+    (gbdt/gbdt_member.mojo `_sk_set_columns`; an array X has none); a list of str column names; a boolean array is a
+    mask, one flag a feature (`_SK_CAT_MASK_NONE` when no flag is set: the fit checks its length and is the fit
+    without the parameter); an integer array holds column indices. An array given as float64 words whose every
+    element is whole is one of indices, as a language whose numbers are floats gives them. Total."""
+    if _is_none(v):
         return _SK_CAT_NONE
+    if _is(v, "from_dtype"):
+        return _SK_CAT_DTYPE
     if v.kind == SCHEMA_VALUE_TEXT:
         if len(v.texts) > 0:
             return _SK_CAT_NAMES
@@ -770,7 +775,12 @@ def _sk_categorical(v: SchemaValue) -> Int:
         if len(v.numbers) == 0:
             return _SK_CAT_NONE
         if len(v.exact) == len(v.numbers):
-            return _SK_CAT_MASK if v.integer == SCHEMA_INTEGERS_BOOLS else _SK_CAT_INDICES
+            if v.integer != SCHEMA_INTEGERS_BOOLS:
+                return _SK_CAT_INDICES
+            for k in range(len(v.numbers)):  # small-loop(the flags of one parameter value, once per construction or fit)
+                if v.numbers[k] != 0.0:
+                    return _SK_CAT_MASK
+            return _SK_CAT_MASK_NONE
         for k in range(len(v.numbers)):  # small-loop(the elements of one parameter value, once per construction or fit)
             var x = v.numbers[k]
             if not (isfinite(x) and x > -9.2e18 and x < 9.2e18 and x == Float64(Int(x))):
@@ -779,10 +789,18 @@ def _sk_categorical(v: SchemaValue) -> Int:
     return _SK_CAT_REFUSED
 
 
+def _sk_names_columns(form: Int) -> Bool:
+    """Whether a categorical_features form names columns at construction (indices, a mask with a flag set, names):
+    every fit of it has categorical columns. 'from_dtype' does not: only a fit on a table knows (the member turns
+    that fit's working config into this one's, gbdt/gbdt_member.mojo `_sk_config_bounded`)."""
+    return form == _SK_CAT_INDICES or form == _SK_CAT_MASK or form == _SK_CAT_NAMES
+
+
 def _sk_sets(e: SchemaEstimator, finals: List[SchemaValue]) -> Bool:
     """(lane w1070) Whether a HistGradientBoosting fit is given categorical features: its trees then split a
     categorical column by category sets, in scikit-learn's bounded search (`_sk_rows_rule`). Total."""
-    return _sk_family(e) == _SK_HGB and _sk_categorical(_host_value(e, finals, "categorical_features")) > 0
+    return _sk_family(e) == _SK_HGB and _sk_names_columns(
+        _sk_categorical(_host_value(e, finals, "categorical_features")))
 
 
 def _sk_rows_rule(e: SchemaEstimator, finals: List[SchemaValue]) -> Bool:
@@ -796,7 +814,7 @@ def _sk_rows_rule(e: SchemaEstimator, finals: List[SchemaValue]) -> Bool:
         return False
     if _sk_monotone(_host_value(e, finals, "monotonic_cst")):
         return True
-    if _sk_categorical(_host_value(e, finals, "categorical_features")) > 0:
+    if _sk_names_columns(_sk_categorical(_host_value(e, finals, "categorical_features"))):
         return True
     var loss = _host_value(e, finals, "loss")
     return (not _is_none(_host_value(e, finals, "interaction_cst"))
@@ -926,16 +944,10 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
                 if categorical.numbers[i] < 0.0:
                     raise Error("ValueError: categorical_features set as integer indices must be in [0, n_features "
                         + "- 1]")
-        if cat_form > 0:
-            # what a categorical fit does not carry here, by name: the per-tree feature sample reads numeric columns
-            # only (the learner's R16), and a warm start continues a model of numeric columns
-            if form == _SK_MF_FRACTION and mf_value < 1.0:
-                raise Error("NotImplementedError: max_features=" + _repr(mf) + " with categorical_features is not "
-                    + "implemented: the feature sample of each tree is drawn over numeric columns only. Leave "
-                    + "max_features at 1.0.")
-            if _host_value(e, finals, "warm_start").number != 0.0:
-                raise Error("NotImplementedError: warm_start=True with categorical_features is not implemented: a "
-                    + "warm start continues a model of numeric columns only. Refit with warm_start=False.")
+        # (audit w1070a) max_features below 1 and warm_start=True with categorical features are served (they were
+        # refused here by name): the per-tree feature sample draws a categorical column as any other
+        # (gbdt/gpu_data/feature_sampling.mojo, the one stream of every column), and a warm fit keeps the first fit's
+        # categories and their bins as it keeps every feature's bins (gbdt/gbdt_member.mojo `_fit_body`)
         var mono = _host_value(e, finals, "monotonic_cst")
         if mono.kind == SCHEMA_VALUE_TEXT:
             # (audit w1056a) the text form is the booster's (XGBoost's "(1,0,-1)"); this class refuses it, as its own
@@ -1200,11 +1212,16 @@ def _sk_categorical_tail(e: SchemaEstimator, finals: List[SchemaValue], mut word
     (`_feature_lists`' layout: the C words, then C, then H = 0): the column indices, the mask's 0 / 1 words, or one
     MEMBER_COLUMN_BY_NAME a column name (a column no table has: the fit writes the names' own columns,
     core/member_fit_names.mojo). The member resolves them against each fit's X (gbdt/gbdt_member.mojo
-    `_sk_set_columns`). Total: a refused value packs no item."""
+    `_sk_set_columns`). A mask without a set flag packs ONE item, its length, which the fit holds against X's width
+    (scikit-learn's refusal of a mask of another shape). Total: a refused value, None and 'from_dtype' pack no item
+    (the tail `_feature_lists` packs for them)."""
     var value = _host_value(e, finals, "categorical_features")
     var form = _sk_categorical(value)
     var count = 0
-    if form == _SK_CAT_NAMES:
+    if form == _SK_CAT_MASK_NONE:
+        count = 1
+        words.append(Float64(len(value.numbers)))
+    elif form == _SK_CAT_NAMES:
         count = len(value.texts)
         for _ in range(count):  # small-loop(the column names of one parameter value)
             words.append(Float64(MEMBER_COLUMN_BY_NAME))
@@ -2084,7 +2101,9 @@ def gbdt_learner_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
     _put_words(words, e.kind, config)
     if sk:
         _sk_words(e, finals, words)
-    if sets:
+    if sk and _sk_family(e) == _SK_HGB:
+        # (lane w1070) the items of categorical_features, for the fit; no item, and so `_feature_lists`' own two
+        # zero counts, for None and 'from_dtype' (a HistGradientBoosting class has no other feature list)
         _sk_categorical_tail(e, finals, words)
     else:
         _feature_lists(v, words)

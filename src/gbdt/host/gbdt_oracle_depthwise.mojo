@@ -403,11 +403,6 @@ struct _NsLeaf(Copyable, Movable):
     var path_features: List[Int]
     var path_bins: List[Int]
     var path_directions: List[Int]
-    #: (lane w1070) the `NS_SET_WORDS` words of the leaf's best split when it
-    #: is a category-set split (its `best_feature` is a set column), written
-    #: with the record by `_score_leaves_constrained`; empty for every leaf of
-    #: a fit without set columns
-    var best_set: List[UInt32]
 
     def depth(self) -> Int:
         return len(self.path_features)
@@ -422,7 +417,7 @@ struct _NsLeaf(Copyable, Movable):
 def _fresh_leaf(size: Int) -> _NsLeaf:
     return _NsLeaf(
         size, HISTOGRAMS_ZEROES, Int32(-1), Int32(0), Float32.MAX, False,
-        False, List[Int](), List[Int](), List[Int](), List[UInt32](),
+        False, List[Int](), List[Int](), List[Int](),
     )
 
 
@@ -944,6 +939,11 @@ def _score_leaves_constrained[
     mut leaves: List[_NsLeaf],
     spec: TSplitConstraints,
     support_bound: Float32,
+    # (lane w1070; audit w1070a) the fit's set plane, `SET_WORDS` words a
+    # leaf slot: the set of each leaf whose winner is a set column (the
+    # device's `TSetSplitWorkspace.h_leaf_sets`). Empty, and untouched, for a
+    # fit without set columns; it was a list in every leaf, copied with it
+    mut leaf_sets: List[UInt32],
 ):
     """`_score_leaves` with the constrained candidate (same units, same
     block walk, same reduce), then the device's
@@ -1132,16 +1132,19 @@ def _score_leaves_constrained[
                     if set_gain[v * n_sets + k] > best_set_gain:
                         best_set_gain = set_gain[v * n_sets + k]
                         best_k = k
-                leaves[leaf].best_set.clear()
                 if best_k >= 0 and set_beats_ordered(
                     best_set_gain, leaves[leaf].best_defined, -leaves[leaf].best_gain
                 ):
+                    # a leaf whose winner is a set column (the ordered scan
+                    # is closed on one, so a winner on a one-hot column of
+                    # this fit is always a set split): its set into its slot
+                    # of the fit's set plane, which the split reads
                     leaves[leaf].best_feature = Int32(spec.set_feature[best_k])
                     leaves[leaf].best_bin = Int32(0)
                     leaves[leaf].best_gain = -best_set_gain
                     leaves[leaf].best_defined = True
                     for w in range(SET_WORDS):  # small-loop(the eight words of one set)
-                        leaves[leaf].best_set.append(set_word[(v * n_sets + best_k) * SET_WORDS + w])
+                        leaf_sets[leaf * SET_WORDS + w] = set_word[(v * n_sets + best_k) * SET_WORDS + w]
                     cons.prospect[4 * leaf] = cons.lower[leaf]
                     cons.prospect[4 * leaf + 1] = cons.upper[leaf]
                     cons.prospect[4 * leaf + 2] = cons.lower[leaf]
@@ -1397,6 +1400,10 @@ def _grow_non_symmetric_tree[
     var support_bound = Float32(0.0)
     var tree_sets = List[UInt32]()
     var has_sets = False
+    # the set of each leaf whose winner is a set column, `SET_WORDS` words a
+    # leaf slot (`_score_leaves_constrained` writes it, the split reads it);
+    # allocated once per tree of a fit with set columns, empty otherwise
+    var leaf_sets = List[UInt32]()
     if rows_rule:
         if not lossguide or cosine:
             raise Error(
@@ -1407,6 +1414,8 @@ def _grow_non_symmetric_tree[
         rows_bound = rows_plane_bound(params.min_child_hessian, quantum)
         support_bound = set_support_bound(quantum)
         has_sets = cons_spec[0].has_sets()
+        if has_sets:
+            leaf_sets = List[UInt32](length=max_leaves * SET_WORDS, fill=UInt32(0))
         _fill_rows_plane(stats, n_rows, quantum / fixed_scale)
     var hist = List[Float32](length=max_leaves * planes * hist_cells, fill=Float32(0.0))
     var part_stats = List[Float32](length=planes * max_leaves, fill=Float32(0.0))
@@ -1575,6 +1584,7 @@ def _grow_non_symmetric_tree[
                         argmax_blocks, bf_feature, bf_bin, layout,
                         cons_alpha, cons_delta, fixed_scale, rows_bound,
                         cons_state[0], leaves, cons_spec[0], support_bound,
+                        leaf_sets,
                     )
                 else:
                     _score_leaves_constrained[False](
@@ -1583,6 +1593,7 @@ def _grow_non_symmetric_tree[
                         argmax_blocks, bf_feature, bf_bin, layout,
                         cons_alpha, cons_delta, fixed_scale, rows_bound,
                         cons_state[0], leaves, cons_spec[0], support_bound,
+                        leaf_sets,
                     )
                 if params.min_child_hessian >= Float32(0.0) or cons_shaping:
                     for i in range(len(visit)):  # driver-loop: over the visited leaves (terminal flags for rejected leaves)
@@ -1655,10 +1666,12 @@ def _grow_non_symmetric_tree[
                     for i in range(len(to_split)):  # driver-loop: over the leaves to split (their sets)
                         var set_leaf = to_split[i]
                         l_shift.append(layout.features[Int(leaves[set_leaf].best_feature)].shift)
-                        if len(leaves[set_leaf].best_set) == SET_WORDS:
+                        if l_one_hot[i] != 0:
+                            # (a split on a one-hot column of this fit is a
+                            # set split: `TSplitConstraints.check_sets`)
                             l_one_hot[i] = NS_NODE_KIND_SET
                             for w in range(SET_WORDS):  # small-loop(the eight words of one set)
-                                l_sets[i * SET_WORDS + w] = leaves[set_leaf].best_set[w]
+                                l_sets[i * SET_WORDS + w] = leaf_sets[set_leaf * SET_WORDS + w]
                     _split_leaves_sets(
                         cindex, n_rows, hist_cells, planes, to_split, right_ids,
                         l_word_base, l_field, l_value, l_one_hot, l_shift, l_sets,
@@ -1681,11 +1694,11 @@ def _grow_non_symmetric_tree[
                 var split_f = Int(leaves[left_id].best_feature)
                 var split_b = Int(leaves[left_id].best_bin)
                 comptime if cons_full:
-                    if has_sets and len(leaves[left_id].best_set) == SET_WORDS:
+                    if has_sets and layout.features[split_f].one_hot_feature:
                         # a set node's bin is its set's index in the tree
                         split_b = len(tree_sets) // SET_WORDS
                         for w in range(SET_WORDS):  # small-loop(the eight words of one set)
-                            tree_sets.append(leaves[left_id].best_set[w])
+                            tree_sets.append(leaf_sets[left_id * SET_WORDS + w])
                 # `SplitLeaf` over the parent snapshot, both children
                 var parent = leaves[left_id].copy()
                 var child_type = HISTOGRAMS_ZEROES
@@ -2005,7 +2018,35 @@ def _ns_tree_take_sets(mut tree: _NsTree, spec: TSplitConstraints, split_sets: L
             tree.set_words.append(split_sets[first + w])
 
 
-def _ns_bins_range[sets: Bool = False](
+def _ns_bins_range(
+    lo: Int,
+    hi: Int,
+    cindex: HostU32Ptr,
+    node_word: GbdtIntPtr,
+    node_shift: HostU32Ptr,
+    node_mask: HostU32Ptr,
+    node_take_bin: GbdtIntPtr,
+    node_bin: GbdtIntPtr,
+    node_left: GbdtIntPtr,
+    node_right: GbdtIntPtr,
+    bins: GbdtIntPtr,
+):
+    """`_non_symmetric_bins` for the rows `[lo, hi)`: one walk a row, each
+    node through the device kernel's own body
+    (gbdt/models/non_symmetric_walk_body.mojo: `==` on a TakeBin node, `>`
+    on a TakeGreater one; lane gbdt-cpu-rest-4-cat-ns, 2026-11-23). The
+    signature and the task of every tree without a category-set node, as
+    they were before lane w1070 (audit w1070a: that lane gave every task a
+    set pointer no such tree reads); the walk is `_ns_bins_walk[False]`,
+    inlined here, which reads no kind and no set word (`cindex` stands in
+    for the set pointer it never loads)."""
+    _ns_bins_walk[False](
+        lo, hi, cindex, node_word, node_shift, node_mask, node_take_bin,
+        node_bin, node_left, node_right, bins, cindex,
+    )
+
+
+def _ns_bins_range_sets(
     lo: Int,
     hi: Int,
     cindex: HostU32Ptr,
@@ -2019,13 +2060,33 @@ def _ns_bins_range[sets: Bool = False](
     bins: GbdtIntPtr,
     node_sets: HostU32Ptr,
 ):
-    """`_non_symmetric_bins` for the rows `[lo, hi)`: one walk a row, each
-    node through the device kernel's own body
-    (gbdt/models/non_symmetric_walk_body.mojo: `==` on a TakeBin node, `>`
-    on a TakeGreater one; lane gbdt-cpu-rest-4-cat-ns, 2026-11-23). `sets`
-    (lane w1070): the tree holds category-set nodes (`node_take_bin`
-    `NS_NODE_KIND_SET`, `node_bin` the set's index in `node_sets`); the other
-    instantiation reads no kind and no set word (`node_sets` unread)."""
+    """(lane w1070) `_ns_bins_range` for a tree that holds category-set nodes
+    (`node_take_bin` `NS_NODE_KIND_SET`, `node_bin` the set's index in
+    `node_sets`): `_ns_bins_walk[True]`. Called only for such a tree."""
+    _ns_bins_walk[True](
+        lo, hi, cindex, node_word, node_shift, node_mask, node_take_bin,
+        node_bin, node_left, node_right, bins, node_sets,
+    )
+
+
+@always_inline
+def _ns_bins_walk[sets: Bool](
+    lo: Int,
+    hi: Int,
+    cindex: HostU32Ptr,
+    node_word: GbdtIntPtr,
+    node_shift: HostU32Ptr,
+    node_mask: HostU32Ptr,
+    node_take_bin: GbdtIntPtr,
+    node_bin: GbdtIntPtr,
+    node_left: GbdtIntPtr,
+    node_right: GbdtIntPtr,
+    bins: GbdtIntPtr,
+    node_sets: HostU32Ptr,
+):
+    """The one walk of `_ns_bins_range` and `_ns_bins_range_sets`, inlined
+    into each: `sets` chooses at compile time whether a node's kind is read
+    (`node_sets` is loaded only then)."""
     for r in range(lo, hi):
         var bin = 0
         var node = 0
@@ -2095,15 +2156,15 @@ def _non_symmetric_bins(
     var bins_p = rebind[GbdtIntPtr](bins.unsafe_ptr())
     # (lane w1070) a tree with category-set nodes walks with its set words
     # (every one-hot column of such a fit is a set column); one length test a
-    # tree for every other
-    var sets_p = rebind[HostU32Ptr](tree.set_words.unsafe_ptr())
+    # tree for every other, whose task is the one it was
     if len(tree.set_words) > 0:
+        var sets_p = rebind[HostU32Ptr](tree.set_words.unsafe_ptr())
         for i in range(n_nodes):  # driver-loop: over the tree's nodes (a set node's kind)
             if node_take_bin[i] != 0:
                 node_take_bin[i] = NS_NODE_KIND_SET
 
         def set_rows(unit: Int) {imm chunk, imm n_rows, imm cindex_p, imm word_p, imm shift_p, imm mask_p, imm take_p, imm bin_p, imm left_p, imm right_p, imm bins_p, imm sets_p}:
-            _ns_bins_range[True](
+            _ns_bins_range_sets(
                 unit * chunk, min(n_rows, (unit + 1) * chunk), cindex_p, word_p,
                 shift_p, mask_p, take_p, bin_p, left_p, right_p, bins_p, sets_p,
             )
@@ -2111,10 +2172,10 @@ def _non_symmetric_bins(
         host_parallelize(set_rows, units)
     else:
 
-        def rows(unit: Int) {imm chunk, imm n_rows, imm cindex_p, imm word_p, imm shift_p, imm mask_p, imm take_p, imm bin_p, imm left_p, imm right_p, imm bins_p, imm sets_p}:
-            _ns_bins_range[False](
+        def rows(unit: Int) {imm chunk, imm n_rows, imm cindex_p, imm word_p, imm shift_p, imm mask_p, imm take_p, imm bin_p, imm left_p, imm right_p, imm bins_p}:
+            _ns_bins_range(
                 unit * chunk, min(n_rows, (unit + 1) * chunk), cindex_p, word_p,
-                shift_p, mask_p, take_p, bin_p, left_p, right_p, bins_p, sets_p,
+                shift_p, mask_p, take_p, bin_p, left_p, right_p, bins_p,
             )
 
         host_parallelize(rows, units)

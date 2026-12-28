@@ -117,11 +117,17 @@ comptime TABLE_CELL_OTHER = 8      # a cell of any other kind
 #: the words of one keyed feature's info row (`MemberCall.x_text_info`): feature, then (why, row, where) as a
 #: number, then (why, row, where) as a category; why 0 = nothing refuses it in that role. Then (lane w938a) the feature
 #: AS GIVEN in the caller's table, whatever order or selection of its columns this X is, and 1 when a piece of it is
-#: fixed-width text (text in every cell, even one that spells a number), else 0. After the last keyed feature's
-#: row comes ONE word more, the address of the caller's `mojolearn_table` (lane w938: `table_column_texts` reads it)
-comptime TABLE_INFO_WORDS = 9
+#: fixed-width text (text in every cell, even one that spells a number), else 0. Then (audit w1070a) 1 when the
+#: caller's table gives the column AS A CATEGORICAL, whatever its categories are (a CODES piece: a pandas Categorical,
+#: R's factor, Julia's CategoricalArray; or an Arrow dictionary of text: a Polars Categorical / Enum, a pyarrow
+#: dictionary), else 0: the column's KIND as the table states it, for whoever reads a column's kind off its dtype
+#: (scikit-learn's categorical_features='from_dtype': gbdt/gbdt_member.mojo `_sk_dtype_columns`). After the last keyed
+#: feature's row comes ONE word more, the address of the caller's `mojolearn_table` (lane w938: `table_column_texts`
+#: reads it)
+comptime TABLE_INFO_WORDS = 10
 comptime TABLE_INFO_GIVEN = 7
 comptime TABLE_INFO_FIXED = 8
+comptime TABLE_INFO_CATEGORICAL = 9
 comptime TABLE_WHY_NONE = 0
 comptime TABLE_WHY_NOT_NUMBER = 1        # a text, None or other cell in a numeric column
 comptime TABLE_WHY_TEXT_NOT_NUMBER = 2   # a fixed-width text cell that does not spell a number
@@ -1104,8 +1110,15 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
                 _arrow(name, Int(w[unsafe_offset=4]), Int(w[unsafe_offset=5]), n, feature, kdst)
                 _fill_nan(n, dst, cols)
                 got.num_why = TABLE_WHY_ARROW_OUTSIDE
+                # (audit w1070a) a dictionary of text is a categorical column (TABLE_INFO_CATEGORICAL); `_arrow` has
+                # proved the schema. One word read a piece. (A dictionary of numbers is the number column it encodes,
+                # `_arrow_number_kind`: its feature is not keyed and has no info row)
+                if n > 0 and Int(_I64P(unsafe_from_address=Int(w[unsafe_offset=5]))[unsafe_offset=_SCHEMA_DICTIONARY]) != 0:
+                    ip[unsafe_offset=k * TABLE_INFO_WORDS + TABLE_INFO_CATEGORICAL] = Int64(1)
         else:
             got = _codes(name, w, n, feature, dst, cols, kdst)
+            if n > 0:  # (audit w1070a) a CODES piece is a categorical column; its feature is keyed (no NUMBERS piece)
+                ip[unsafe_offset=k * TABLE_INFO_WORDS + TABLE_INFO_CATEGORICAL] = Int64(1)
             if got.num_why == TABLE_WHY_OVERFLOW or got.key_why == TABLE_WHY_OVERFLOW:
                 var row = got.num_row if got.num_why == TABLE_WHY_OVERFLOW else got.key_row
                 raise Error(table_refusal(name, TABLE_WHY_OVERFLOW, row, TABLE_WHERE_CATEGORIES, feature))

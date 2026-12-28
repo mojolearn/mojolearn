@@ -44,11 +44,16 @@ comptime GBDT_SK_W_SCORING = 16
 #: column name (the fit reads the names' columns from its option words, core/member_fit_names.mojo)
 comptime GBDT_SK_W_CATEGORICAL = 17
 
-#: the forms of categorical_features: None or 'from_dtype' on a numeric X, column indices, a boolean mask, column names
+#: the forms of categorical_features: None; column indices; a boolean mask with a flag set; column names; 'from_dtype'
+#: (the columns a table X gives as categoricals: the fit reads them, an array X has none); a boolean mask without a
+#: set flag (its one item is its length, which the fit holds against X's width; the fit is the one without the
+#: parameter). The last two are audit w1070a's.
 comptime GBDT_SK_CAT_NONE = 0
 comptime GBDT_SK_CAT_INDICES = 1
 comptime GBDT_SK_CAT_MASK = 2
 comptime GBDT_SK_CAT_NAMES = 3
+comptime GBDT_SK_CAT_DTYPE = 4
+comptime GBDT_SK_CAT_MASK_NONE = 5
 
 comptime GBDT_SK_INTER_PAIRWISE = 1
 comptime GBDT_SK_INTER_SINGLE = 2
