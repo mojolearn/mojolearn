@@ -918,11 +918,16 @@ def _gather_column[E: Exec, S: MLPStep, //](
     _launch[OP_GATHER_ROWS](ex, step, g, n)
 
 
-def load_reals[E: Exec, S: MLPStep, //](mut ex: E, mut step: S, src: FP, count: Int) raises -> FP:
-    """The host's `count` float32 words at `src` as a block of the form's real words."""
+def load_reals[E: Exec, S: MLPStep, //](
+    mut ex: E, mut step: S, src: FP, count: Int, on_device: Bool,
+) raises -> FP:
+    """`count` float32 words at `src` (the host's; or, `on_device`, this executor's own memory, read in place and never
+    freed here) as a block of the form's real words: X of a fit and of a predict, the sample weights. Once a call."""
     comptime if S.WIDE:
-        return _wide_rows(ex, step, src, count, False)
+        return _wide_rows(ex, step, src, count, on_device)
     else:
+        if on_device:
+            return src
         var dst = ex.alloc(count)
         ex.upload(dst, src, count)
         return dst
@@ -1308,15 +1313,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
     # sequence/seq_member_store.mojo), read in place as the resident
     # parameters are: the same words, no upload. Read only (the shuffle
     # gathers into Xp), never freed here.
-    var dX: FP
-    comptime if S.WIDE:
-        dX = _wide_rows(ex, step, X, N_rows * D, x_device)
-    else:
-        if x_device:
-            dX = X
-        else:
-            dX = ex.alloc(N_rows * D)
-            ex.upload(dX, X, N_rows * D)
+    var dX = load_reals(ex, step, X, N_rows * D, x_device)
     # THE STORED TARGET WIDTH (lane audit-tfix4, 2026-12-06; autograd/model.mojo model_fit's rule): a classifier's
     # one-hot rows (y_codes 1, O classes) were made for the whole fit once, N x O words on the device; the fit now
     # keeps the N codes as float values (YW = 1, OP_ONE_HOT's i1 = 1 words) and expands each batch's gathered codes to
@@ -1341,7 +1338,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
     comptime if GENERAL:
         weighted = weights != 0
         if weighted:
-            dW = load_reals(ex, step, FP(unsafe_from_address=weights), N_rows)
+            dW = load_reals(ex, step, FP(unsafe_from_address=weights), N_rows, False)
             Wp = ex.alloc(N * S.WORDS)
             wsums = ex.alloc(((N + bs - 1) // bs) * S.WORDS)
             backward_alpha = Float32(0.0)  # the L2 gradient is added over the weights' sum (`_l2_over_sum`)
@@ -1782,15 +1779,7 @@ def mlp_predict_step[E: Exec, S: MLPStep](
     # Lane vdf-scope-neural: `x_device` (see `mlp_fit`): X read in place.
     # A WIDE form (lane w972; the note above trait MLPStep): X is float32 words widened exactly on the executor; `Pin`
     # and `dst` are 64-bit words (S.WORDS float32 words an element).
-    var dX: FP
-    comptime if S.WIDE:
-        dX = _wide_rows(ex, step, X, N * D, x_device)
-    else:
-        if x_device:
-            dX = X
-        else:
-            dX = ex.alloc(N * D)
-            ex.upload(dX, X, N * D)
+    var dX = load_reals(ex, step, X, N * D, x_device)
     var P: FP
     if resident:
         P = Pin
