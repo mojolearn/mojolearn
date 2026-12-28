@@ -38,7 +38,7 @@ from core.member_abi import (
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE,
     MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_TRANSFORM,
     MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM,
-    MEMBER_DEVICE_DST_PREDICT,
+    MEMBER_DEVICE_DST_PREDICT, MEMBER_SLOT_UNMADE,
 )
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -266,6 +266,33 @@ struct MemberHandoff(Movable):
         var m = MemberMatrix(self.slot, self.rows, self.cols, MEMBER_F32)
         m.home = MEMBER_HOME_HANDOFF
         return m
+
+
+@always_inline
+def member_slot_unmade(rows: Int) -> MemberMatrix:
+    """The dst of a FIT asked for its own training output in a slot the fit makes (core/member_abi.mojo
+    MEMBER_FIT_OUTPUT_SLOT, lane w1027): a hand-off view of `rows` rows, no slot and no width yet."""
+    var m = MemberMatrix(MEMBER_SLOT_UNMADE, rows, 0, MEMBER_F32)
+    m.home = MEMBER_HOME_HANDOFF
+    return m
+
+
+@always_inline
+def member_slot_asked(view: MemberMatrix) -> Bool:
+    """Whether `view` is `member_slot_unmade`'s: the fit is to make the slot. Two compares."""
+    return view.home == MEMBER_HOME_HANDOFF and view.data == MEMBER_SLOT_UNMADE
+
+
+def member_handoff_adopt(route: DeviceRoute, view: MemberMatrix) raises -> MemberHandoff:
+    """The caller's ownership of the slot a fit made and answered in its dst `view` (MEMBER_FIT_OUTPUT_SLOT): the same
+    value `member_handoff_new` answers, freed with `member_handoff_free`. No store call (the slot was counted when the
+    member made it)."""
+    var h = MemberHandoff()
+    h.store = xp_store_ref(route.mode, route.vendor)
+    h.rows = view.rows
+    h.cols = view.cols
+    h.slot = view.data
+    return h^
 
 
 def member_handoff_new(route: DeviceRoute, rows: Int, cols: Int) raises -> MemberHandoff:

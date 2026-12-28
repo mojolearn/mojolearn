@@ -372,6 +372,9 @@ from core.member_abi import MEMBER_DEVICE_X_FIT
 from core.member_device_io import (
     member_handoff_finite, member_handoff_read_view, member_is_handoff,
 )
+# lane w1027: TargetEncoder's cross-fitted fit output in a slot its fit makes (`_fit_target_c`)
+from core.member_device_io import MemberHandoff, member_handoff_new, member_handoff_free, member_slot_asked
+from core.member_abi import MEMBER_FIT_OUTPUT_SLOT
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: TargetEncoder's held fit output
 from x_prep.prep_encode_ordinal_run import (
     OrdinalApply, OrdinalInverse, ordinal_transform_stage, ordinal_inverse_stage, ordinal_cards_clash,
@@ -4851,10 +4854,15 @@ def _target_out_table(call: _Call, prog: EncProgram, host_words: Int) raises -> 
     return (table[unsafe_offset=0], table[unsafe_offset=2])
 
 
-def _fit_target_run(slot: _Slot, call: _Call) raises:
+def _fit_target_run(slot: _Slot, call: _Call, keep: Int = -1) raises:
     """PREP_TARGET_RUN: the door's target program (`target_fit_stage`) over the categories the first FIT kept, in
     the caller's arena; the stratified folds' refusal in the door's words; then the full-data encodings and
-    statistics (the door's `_take1` of `_enc` / `_meta`) into the state."""
+    statistics (the door's `_take1` of `_enc` / `_meta`) into the state.
+
+    `keep` (lane w1027, MEMBER_FIT_OUTPUT_SLOT; -1: none, every caller but `_fit_target_c`'s slot form): a slot of the
+    hand-off store of n x d * T words: the cross-fitted output stays in the run's own arena on the device and goes into
+    that slot, as a transform's with a hand-off dst (`_kept_by`); none of its words comes home and the image's output
+    region, which goes to the host, is not taken."""
     var estimator = _name(slot)
     if slot[].fitted or len(slot[].scalars) != 2:
         raise Error("member ABI: a TargetEncoder PREP_TARGET_RUN FIT follows its PREP_TARGET_CATEGORIES FIT")
@@ -4896,7 +4904,11 @@ def _fit_target_run(slot: _Slot, call: _Call) raises:
     var F = request.n_folds
     var cmax = request.cmax
     var prog = EncProgram(slot[].words[3] != 0.0)
-    var plan = target_fit_stage(prog, request, _region(call))
+    var plan = target_fit_stage(prog, request, _region(call) and keep < 0)
+    if keep >= 0:
+        if not request.apply or n * d * T <= 0:
+            raise Error("member ABI: a TargetEncoder fit keeps its cross-fitted output in a slot (fit_transform alone)")
+        prog.keep_in_slot(plan.applied, n * d * T, keep)
     var seconds = List[Int]()
     if from_codes:
         seconds.append(call[].x.data)
@@ -5206,6 +5218,16 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     var request = prep_target_fit_request(n, d, slot[].words, call_words, sizes, max(d * kmax, 1), target_words,
                                           n if splits else 0)
     var arena_words = max(prep_target_fit_dst_words(request, w[unsafe_offset=3] != 0.0, call[].route.flags), 1)
+    # lane w1027 (core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT): asked for the cross-fitted output in a slot this fit
+    # makes (a carrier whose next step reads it on the device), now that the width d * T is known: the slot, and the
+    # arena of the program built with no output region (its output stays in the run's arena on the device and goes
+    # into the slot, `_fit_target_run`'s `keep`). One slot and one more program build, for such a fit alone
+    var made = MemberHandoff()
+    if project and member_slot_asked(saved_dst) and n * d * T > 0:
+        var sized = EncProgram(w[unsafe_offset=3] != 0.0)
+        _ = target_fit_stage(sized, request, False)
+        arena_words = max(_enc_arena_words(sized, call[].route.flags) + sized.out_words, 1)
+        made = member_handoff_new(call[].route, n, d * T)
     var storage = List[Float32](length=arena_words, fill=Float32(0))
     var params = slot[].words.copy()
     for i in range(len(call_words)):  # small-loop(params: the per-call words)
@@ -5222,7 +5244,17 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     if splits:
         call[].weights = MemberMatrix(Int(given_folds.unsafe_ptr()), n, 1, MEMBER_I32)  # TE_FOLDS_GIVEN's table
     try:
-        _fit_target_run(slot, call)
+        if made.given():
+            try:
+                _fit_target_run(slot, call, made.slot)
+            except error:
+                try:
+                    member_handoff_free(made)  # (a fit that raises frees the slot it made: MEMBER_FIT_OUTPUT_SLOT)
+                except:
+                    pass
+                raise error^
+        else:
+            _fit_target_run(slot, call)
     finally:
         call[].weights = MemberMatrix()
         call[].x = x_saved
@@ -5245,7 +5277,17 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
         kept_ints[unsafe_offset=c] = class_ints[c]
     slot[].groups_words = List[Float32](length=1, fill=Float32(0))
     MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].groups_words.unsafe_ptr()))[unsafe_offset=0] = Int32(kind)
-    if project and not saved_dst.given() and call[].result_sink != 0:
+    if made.given():
+        # lane w1027 (MEMBER_FIT_OUTPUT_SLOT): the output is in the slot this fit made, the caller's from here
+        call[].dst = made.view()
+        call[].out_cols = d * T
+    elif project and member_slot_asked(saved_dst):
+        var none = saved_dst  # (an output of no word: no slot, its width said)
+        none.cols = d * T
+        none.stride = d * T
+        call[].dst = none
+        call[].out_cols = d * T
+    elif project and not saved_dst.given() and call[].result_sink != 0:
         # fix-csmoke audit (MEMBER_FIT_OUTPUT_HELD): a fit_transform asked with no dst (its width d * T is this fit's)
         # appends the cross-fitted output to the caller's result list, the one copy the dst took below; ONE fit
         dense_f32_result(call[].result_sink, n, d * T, Int(storage.unsafe_ptr()) + 4 * applied)
@@ -8697,6 +8739,10 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             var of = held[].kind()
             if of <= PREP_KIND_SC_SCALE or of == PREP_KIND_SC_HVG:
                 mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+            if of == PREP_KIND_TARGET:
+                # lane w1027: its fit leaves its cross-fitted output in a slot it makes (`_fit_target_c`), on the routes
+                # where its transform leaves a hand-off dst in its slot (the same runner: `EncProgram.keep_in_slot`)
+                mask |= MEMBER_FIT_OUTPUT_SLOT
         if held[].kind() == PREP_KIND_TARGET:
             # TargetEncoder (lane pyout-w5-L6; its public door runs this member): X is every word a category, as
             # the encoders' (no finite refusal); the same three facts: its programs are the typed category and
