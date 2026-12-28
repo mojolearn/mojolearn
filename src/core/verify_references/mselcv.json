@@ -1,0 +1,13 @@
+{
+  "unit": "mselcv",
+  "note": "THE CORE VERIFY'S REFERENCES OF UNIT mselcv (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
+  "recorded": {},
+  "lanes": {
+    "function:identity.cross-val": "c8271e7250e1ec385121643bc6fb9cebd2605587429ceb3e5eef6cdde0ac866b",
+    "function:model_selection.cross_val_predict": "3b05273d4a6b2dd78b7dadaeee71292b48e3929af1824864a770939602a32b78",
+    "function:model_selection.cross_validate": "c0189433881386cbbcb9db9ad559701f7ff61be6e005f30e1e21c4cdf65ab264",
+    "function:model_selection.learning_curve": "897827310781c2648db8f85c0b5753c8d819c4299ce1628592a22aa95deb4823",
+    "function:model_selection.permutation_test_score": "9f51572c1586e0eb3568f21bc347061891b8bcbf5d29c2953ce912783e3566a4",
+    "function:model_selection.validation_curve": "d21a642010a2e058f4b5e260a8411f5afa387cebfceb81678495048683bfce96"
+  }
+}

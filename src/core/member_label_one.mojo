@@ -122,7 +122,8 @@ def member_label_words_same(a: List[Float64], b: List[Float64]) -> Bool:
 
 
 def member_label_words_read(told: MemberMatrix) raises -> List[Float64]:
-    """The label words the C door lends a meta-estimator's FIT (`MemberCall.labels_told`), as a list. Once per fit."""
+    """The label words the C door lends a meta-estimator's FIT (`MemberCall.labels_told`), as a list; or the option words
+    of a Pipeline's fit lent by address (core/member_host_door.mojo). Once per fit."""
     var words = List[Float64](length=told.rows, fill=0.0)
     member_convert(told.data, MEMBER_F64, 1, Int(words.unsafe_ptr()), MEMBER_F64, told.rows, 1, False)
     _ = len(words)  # written through its address above

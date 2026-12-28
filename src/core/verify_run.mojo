@@ -303,6 +303,8 @@ from core.verify_types import (
 from core.verify_types import VERIFY_EXPECT_ON_CPU, VERIFY_EXPECT_ON_GPU  # audit w749a: an entry of one column
 from core.verify_types import VERIFY_EXPECT_ON_METAL, VERIFY_EXPECT_OFF_METAL  # lane w930a: the Apple GPU's, or not
 from core.verify_types import VERIFY_EXPECT_TEXT_IN  # lane w863: a text of a closed set (`_text_in_check`)
+from core.verify_types import VERIFY_EXPECT_RELATION  # lane w1035: a relation of a drawn answer (`_relation_check`)
+from core.verify_types import VERIFY_EXPECT_FILE, VERIFY_EXPECT_FILE_SHA256  # lane w1035: a file the test wrote
 # lane w863: what a test that sets the process's own settings puts back (`_settings_put_back`)
 from core.member_abi import MEMBER_SCOPE_NONE
 from core.resident_scope import resident_active
@@ -983,17 +985,13 @@ def _result_states(method: SchemaMethod, fields: List[ResultArray]) -> List[Int]
 comptime VERIFY_ATTRIBUTE_CALL = "attribute:"
 
 
-def _attribute_digest(handle: Int, lane: VerifyLane, judge: Bool, mut judged: VerifyJudged) raises -> String:
-    """THE DIGEST OF ONE FITTED ATTRIBUTE (audit w530-t17a): the attribute `lane.call_method` names after
-    VERIFY_ATTRIBUTE_CALL, read whole through mojolearn_estimator_attribute as a caller reads it (core/verify_c.mojo
-    `verify_c_attribute_shape`, `verify_c_attribute_values`: its extents, dtype and bytes), digested as one RESULT field
-    under "<class>.<attribute>" (core/member_digest.mojo `result_digest_hex`). It is how a rider judges an
-    intermediate result made at its first read from the fitted state, which digest_ does not hash (member_digest
-    `_run_names`: GARCH resid_, ARIMA fittedvalues_, ...), on its owner's one fit; reading it is what makes it. Once per
-    such rider, after the fit; no input is read (a tamper reaches it through the fit). `judge`: the values the lane's
-    own "expect" states are judged on the field the digest hashes (lane w718: CompoundKernel's theta)."""
+def _attribute_read(handle: Int, word: String) raises -> _CallDone:
+    """The attribute that `word` ("attribute:<name>") names of the state `handle`, read whole through
+    mojolearn_estimator_attribute (its extents, dtype and bytes), as a call that answered one RESULT field of its name under
+    "<class>.<attribute>": the one-call form's digest (`_attribute_digest`) and a call among a test's calls
+    (`_run_lane_call`, lane w1035). One shape read and one copy a call."""
     var start = String(VERIFY_ATTRIBUTE_CALL).byte_length()
-    var name = String(lane.call_method[byte=start:lane.call_method.byte_length()])
+    var name = String(word[byte=start:word.byte_length()])
     var cls = member_state_find(handle)[].record.name.copy()
     var shape = verify_c_attribute_shape(cls, handle, name)
     var extents = List[Int](capacity=max(len(shape) - 1, 1))
@@ -1003,9 +1001,22 @@ def _attribute_digest(handle: Int, lane: VerifyLane, judge: Bool, mut judged: Ve
     var dtype = verify_c_attribute_values(cls, handle, name, data)
     var fields = List[ResultArray]()
     fields.append(result_shaped(name.copy(), dtype, extents, data^))
+    return _CallDone(List[Int](), fields^, cls + "." + name)
+
+
+def _attribute_digest(handle: Int, lane: VerifyLane, judge: Bool, mut judged: VerifyJudged) raises -> String:
+    """THE DIGEST OF ONE FITTED ATTRIBUTE (audit w530-t17a): the attribute `lane.call_method` names after
+    VERIFY_ATTRIBUTE_CALL, read whole through mojolearn_estimator_attribute as a caller reads it (core/verify_c.mojo
+    `verify_c_attribute_shape`, `verify_c_attribute_values`: its extents, dtype and bytes), digested as one RESULT field
+    under "<class>.<attribute>" (core/member_digest.mojo `result_digest_hex`). It is how a rider judges an
+    intermediate result made at its first read from the fitted state, which digest_ does not hash (member_digest
+    `_run_names`: GARCH resid_, ARIMA fittedvalues_, ...), on its owner's one fit; reading it is what makes it. Once per
+    such rider, after the fit; no input is read (a tamper reaches it through the fit). `judge`: the values the lane's
+    own "expect" states are judged on the field the digest hashes (lane w718: CompoundKernel's theta)."""
+    var done = _attribute_read(handle, lane.call_method)
     if judge and lane.states_answer():
-        _judge(lane, List[ResultArray](), fields, judged)
-    return result_digest_hex(cls + "." + name, fields)
+        _judge(lane, List[ResultArray](), done.kept, judged)
+    return result_digest_hex(done.name, done.kept)
 
 
 def _call_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixture, tamper: Bool,
@@ -2256,6 +2267,15 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         verify_c_set_params(target, keys, values)
         outs.append(0)
         return _CallDone(List[Int](), List[ResultArray](), String("set_params"))
+    if vc.method.startswith(VERIFY_ATTRIBUTE_CALL):
+        # lane w1035: A FITTED ATTRIBUTE READ AMONG THE CALLS ({"method": "attribute:<name>"}): the state as it stands between
+        # two of them, on the lane's state, a make or a state a make call made. It takes no input and no tamper; its answer
+        # is one field, kept, judged and digested as a method's. One text compare a call
+        var got = _attribute_read(target, vc.method)
+        _keep_result(vc, len(outs), got, fields)
+        outs.append(_first_word(got.kept))
+        _picks_or_free(lane, c, got, outs)
+        return got^
     if not tampered and len(lane.peer) > 0 and len(vc.arrays) > 0:
         # lane leftovers3: a loopback lane's inputs are token ids (a BatchFeed's int32 batches, no float32 word): its
         # tamper is their first word's raw value + 1 (`_bump_first`)
@@ -3174,6 +3194,238 @@ def _text_in_check(stated: String, f: ResultArray, label: String) raises:
     raise Error(label + " is the text '" + _short(got) + "', none of the texts its case states: " + _short(stated))
 
 
+def _scratch_file(path: String) raises -> List[UInt8]:
+    """The bytes of the scratch file `path` ("{verify_dir}/<file>") names. Once per expectation about a file."""
+    var bytes = List[UInt8]()
+    with open(verify_scratch_text(path), "r") as fh:
+        bytes = fh.read_bytes()
+    return bytes^
+
+
+def _own_sha256_check(label: String) raises:
+    """Before a file's SHA-256 is held against the one a call answered (VERIFY_EXPECT_FILE_SHA256): the two are of one body
+    (core/sha256.mojo), so one that is wrong would agree with itself. FIPS 180-4's published digests judge it first: one
+    block, two blocks by the padding, and a million bytes, 15,625 whole blocks. A few milliseconds, once per such entry."""
+    var said: List[String] = [
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+        "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0",
+    ]
+    var found = List[String]()
+    found.append(sha256_hex_text(String("abc")))
+    found.append(sha256_hex_text(String("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")))
+    found.append(sha256_hex(List[UInt8](length=1000000, fill=UInt8(97))))
+    for k in range(3):  # small-loop(the three published messages)
+        if found[k] != said[k]:
+            raise Error(label + " cannot be judged: this library's SHA-256 of FIPS 180-4's message " + String(k + 1) + " is "
+                + found[k] + ", published " + said[k])
+
+
+def _file_check(lane: VerifyLane, e: Int) raises:
+    """VERIFY_EXPECT_FILE (core/verify_types.mojo): the scratch file expectation `e` names holds its text, exactly
+    (VERIFY_EXPECT_TEXT) or somewhere (_CONTAINS); judged with the call that wrote it, while the file is there. Under the
+    answer tamper a first expectation's text gains one byte no such text holds."""
+    var label = String("ValueError: ") + _WORDS + lane.name + ": the file '" + lane.expect_names[e] + "'"
+    # (the reader of a "{verify_bytes}/<file>" value, given the name after "{verify_dir}/")
+    var got = verify_scratch_bytes_text(lane.expect_names[e].replace(String(VERIFY_DIR_MARK) + "/", VERIFY_BYTES_MARK))
+    var want = lane.expect_texts[e].copy()
+    if lane.tamper_answer and e == 0:
+        want += chr(1)
+    if (lane.expect_forms[e] & VERIFY_EXPECT_TEXT) != 0:
+        if got != want:
+            raise Error(label + " holds '" + _short(got) + "', its case states '" + _short(want) + "'")
+    elif got.find(want) < 0:
+        raise Error(label + " lacks the text '" + _short(want) + "': '" + _short(got) + "'")
+
+
+def _relation_field(lane: VerifyLane, fields: List[ResultArray], name: String) raises -> Int:
+    """The index in `fields` of the output a relation names ("": the call's one public field), refused in words when the
+    call answers none of that name."""
+    var found = -1
+    if name.byte_length() == 0:
+        found = _one_public(fields)
+    for q in range(len(fields)):  # small-loop(the RESULT's fields: a handful)
+        if found < 0 and name.byte_length() > 0 and fields[q].name == name:
+            found = q
+    if found < 0:
+        raise Error("ValueError: " + _WORDS + lane.name + ": its call answers no output named '" + name
+            + "' (or no one output for ''), of which it states a relation")
+    return found
+
+
+def _relation_statistic(word: String, f: ResultArray, got: List[Float64], label: String) raises -> Float64:
+    """The statistic a "within" relation bounds, of field `f`'s elements `got`: their sum, their mean, the least or the
+    greatest of them, or Kendall's tau-a of a matrix's first two columns (the concordant pairs of rows less the discordant
+    ones, over all pairs). A NaN among them has none: it would only leave its pairs out of the last three."""
+    for i in range(len(got)):  # small-loop(one judged field's elements)
+        if isnan(got[i]):
+            raise Error(label + "[" + String(i) + "] is no number: it has no " + word)
+    if word == "kendall":
+        var rows = f.extent(0) if f.rank == 2 and len(got) == f.count() else 0
+        var cols = f.extent(1) if rows > 0 else 0
+        if rows < 2 or cols < 2:
+            raise Error(label + " is no matrix of two rows and two columns, whose rank correlation its case states")
+        var score = 0
+        for i in range(rows):  # small-loop(a test's few hundred drawn rows)
+            for j in range(i + 1, rows):  # small-loop(the pairs of them)
+                var a = got[i * cols] - got[j * cols]
+                var b = got[i * cols + 1] - got[j * cols + 1]
+                if (a > 0.0 and b > 0.0) or (a < 0.0 and b < 0.0):
+                    score += 1
+                elif (a > 0.0 and b < 0.0) or (a < 0.0 and b > 0.0):
+                    score -= 1
+        return Float64(score) / Float64(rows * (rows - 1) // 2)
+    if len(got) == 0 or (word != "sum" and word != "mean" and word != "min" and word != "max"):
+        raise Error(label + " has no " + word + " to compare with its case's")
+    if word == "min" or word == "max":
+        var most = got[0]
+        for i in range(1, len(got)):  # small-loop(one judged field's elements)
+            most = min(most, got[i]) if word == "min" else max(most, got[i])
+        return most
+    var total = Float64(0.0)
+    for i in range(len(got)):  # small-loop(one judged field's elements)
+        total += got[i]
+    return total if word == "sum" else total / Float64(len(got))
+
+
+def _relation_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray]) raises:
+    """VERIFY_EXPECT_RELATION (core/verify_types.mojo; the words: tools/ops/verify_relations.py): expectation `e`, its
+    numbers from `expect_values[at]`, against the call's outputs `fields`, exactly: refused in words naming the first
+    value that breaks it. Under the answer tamper a first expectation of this form is moved by its output's name. Once
+    per such expectation of a judged call, over a test's small answers."""
+    var parts = lane.expect_texts[e].split("|")
+    var word = String(parts[0])
+    var name = lane.expect_names[e].copy()
+    if lane.tamper_answer and e == 0:
+        name += chr(1)  # a byte no output name holds
+    var own = _relation_field(lane, fields, name)
+    var got = _field_f64(fields[own])
+    var label = String("ValueError: ") + _WORDS + lane.name + ": its answer '" + fields[own].name + "'"
+    var n = lane.expect_counts[e]
+    var tol = lane.expect_tolerances[e]
+    if word == "disjoint":
+        for k in range(1, len(parts)):  # small-loop(the outputs it names: a few)
+            var other = _field_f64(fields[_relation_field(lane, fields, String(parts[k]))])
+            if len(got) == 0 or len(other) == 0:
+                raise Error(label + " or '" + String(parts[k]) + "' is empty, its case states two sides")
+            for i in range(len(got)):  # small-loop(one judged field's elements)
+                for j in range(len(other)):  # small-loop(the other field's)
+                    if got[i] == other[j]:
+                        raise Error(label + " shares " + String(got[i]) + " with '" + String(parts[k])
+                            + "', its case states them disjoint")
+    elif word == "union-is" or word == "permutation-of":
+        for k in range(1, len(parts)):  # small-loop(the outputs it names: a few)
+            var other = _field_f64(fields[_relation_field(lane, fields, String(parts[k]))])
+            for j in range(len(other)):  # small-loop(the other field's elements)
+                got.append(other[j])
+        if len(got) != n:
+            raise Error(label + (" with the outputs beside it" if len(parts) > 1 else "") + " holds " + String(len(got))
+                + " values, its case states " + String(n))
+        var taken = List[Bool](length=n, fill=False)
+        for i in range(n):  # small-loop(the values: a test's few rows)
+            var found = False
+            for p in range(n):  # small-loop(the stated ones)
+                if not taken[p] and got[i] == lane.expect_values[at + p]:
+                    taken[p] = True
+                    found = True
+                    break
+            if not found:
+                raise Error(label + (" with the outputs beside it" if len(parts) > 1 else "") + " holds " + String(got[i])
+                    + ", which its case does not state, or not as often")
+    elif word == "size-is":
+        if Float64(len(got)) != lane.expect_values[at]:
+            raise Error(label + " holds " + String(len(got)) + " values, its case states "
+                + String(lane.expect_values[at]))
+    elif word == "count-in":
+        var held = 0
+        for i in range(len(got)):  # small-loop(one judged field's elements)
+            for p in range(1, n):  # small-loop(the stated set: a few values)
+                if got[i] == lane.expect_values[at + p]:
+                    held += 1
+                    break
+        if Float64(held) != lane.expect_values[at]:
+            raise Error(label + " holds " + String(held) + " of the stated values, its case states "
+                + String(lane.expect_values[at]))
+    elif word == "sorted":
+        if len(got) < 2:
+            raise Error(label + " holds fewer than two values, its case states their order")
+        for i in range(1, len(got)):  # small-loop(one judged field's elements)
+            if not (got[i - 1] <= got[i]):
+                raise Error(label + "[" + String(i) + "] is " + String(got[i]) + ", below " + String(got[i - 1])
+                    + " before it")
+    elif word == "whole-groups":
+        var inside = List[Bool](length=n, fill=False)
+        for i in range(len(got)):  # small-loop(the rows of one side)
+            var row = Int(got[i]) if got[i] >= 0.0 and got[i] < Float64(n) else -1
+            if row < 0 or Float64(row) != got[i]:
+                raise Error(label + "[" + String(i) + "] is " + String(got[i]) + ", no row of the " + String(n) + " grouped")
+            if inside[row]:
+                raise Error(label + " holds row " + String(row) + " twice")
+            inside[row] = True
+        if len(got) == 0 or len(got) == n:
+            # (every group is whole in a side of nothing and in one of everything)
+            raise Error(label + " holds " + String(len(got)) + " of the " + String(n) + " rows, its case states one side")
+        for i in range(n):  # small-loop(the rows)
+            for j in range(i + 1, n):  # small-loop(the pairs of them)
+                if lane.expect_values[at + i] == lane.expect_values[at + j] and inside[i] != inside[j]:
+                    raise Error(label + " parts the group " + String(lane.expect_values[at + i]) + ": it holds one of rows "
+                        + String(i) + " and " + String(j))
+    elif word == "within":
+        var of = String(parts[1])
+        var held = _relation_statistic(of, fields[own], got, label)
+        if not (held >= lane.expect_values[at] and held <= lane.expect_values[at + 1]):
+            raise Error(label + ": its " + of + " is " + String(held) + ", outside [" + String(lane.expect_values[at])
+                + ", " + String(lane.expect_values[at + 1]) + "]")
+    elif word == "gram":
+        var rows = fields[own].extent(0) if fields[own].rank == 2 and len(got) == fields[own].count() else 0
+        if rows == 0 or rows * rows != n:
+            raise Error(label + " is no matrix of the rows whose products its case states")
+        var cols = fields[own].extent(1)
+        if cols != _digits_int(String(parts[1])):  # (a column of zeros more changes no product)
+            raise Error(label + " has " + String(cols) + " columns, its case states " + String(parts[1]))
+        for i in range(rows):  # small-loop(one judged field's rows)
+            for j in range(rows):  # small-loop(the pairs of them)
+                var total = Float64(0.0)
+                for k in range(cols):  # small-loop(one row's elements)
+                    total += got[i * cols + k] * got[j * cols + k]
+                if not (abs(total - lane.expect_values[at + i * rows + j]) <= tol):
+                    raise Error(label + ": the product of rows " + String(i) + " and " + String(j) + " is " + String(total)
+                        + ", its case states " + String(lane.expect_values[at + i * rows + j]) + " (tolerance "
+                        + String(tol) + ")")
+    elif word == "partition":
+        if len(got) != n:
+            raise Error(label + " holds " + String(len(got)) + " values, its case states " + String(n))
+        for i in range(n):  # small-loop(the labels: a test's few rows)
+            if isnan(got[i]):
+                raise Error(label + "[" + String(i) + "] is no label")
+            for j in range(i + 1, n):  # small-loop(the pairs of them)
+                if (got[i] == got[j]) != (lane.expect_values[at + i] == lane.expect_values[at + j]):
+                    raise Error(label + " has " + String(got[i]) + " and " + String(got[j]) + " at " + String(i) + " and "
+                        + String(j) + ", which its case states " + ("in one group" if got[i] != got[j] else "apart"))
+    elif word == "column-signs":
+        var cols = fields[own].extent(1) if fields[own].rank == 2 and len(got) == fields[own].count() else 1
+        if len(got) != n or cols == 0:
+            raise Error(label + " holds " + String(len(got)) + " values, its case states " + String(n))
+        if cols != _digits_int(String(parts[1])):
+            raise Error(label + " has " + String(cols) + " columns, its case states " + String(parts[1]))
+        for c in range(cols):  # small-loop(one judged field's columns)
+            # the column's sign: the one its largest stated value fixes
+            var most = Float64(0.0)
+            var sign = Float64(1.0)
+            for r in range(n // cols):  # small-loop(one column's elements)
+                var want = lane.expect_values[at + r * cols + c]
+                if abs(want) > most:
+                    most = abs(want)
+                    sign = Float64(1.0) if want * got[r * cols + c] >= 0.0 else Float64(-1.0)
+            for r in range(n // cols):  # small-loop(one column's elements)
+                var want = lane.expect_values[at + r * cols + c]
+                if not (abs(sign * got[r * cols + c] - want) <= tol):
+                    raise Error(label + " column " + String(c) + " is " + String(got[r * cols + c]) + " at " + String(r)
+                        + ", its case states " + String(want) + " up to the column's sign (tolerance " + String(tol) + ")")
+    else:
+        raise Error(label + ": no relation '" + word + "'")
+
+
 def _expectation_check(lane: VerifyLane, e: Int, at: Int, at_extent: Int, f: ResultArray, scalar: Bool) raises:
     """Expectation `e` of `lane` (its values from `expect_values[at]`, its extents from `expect_extents[at_extent]`)
     against output field `f` (`scalar`: a visible scalar of the call, read as float64), by the C runner's rule (section
@@ -3227,6 +3479,17 @@ def _expectation_check(lane: VerifyLane, e: Int, at: Int, at_extent: Int, f: Res
         return
     if (form & VERIFY_EXPECT_TEXT_IN) != 0:
         _text_in_check(lane.expect_texts[e], f, label)
+        return
+    if (form & VERIFY_EXPECT_FILE_SHA256) != 0:
+        # lane w1035: the digest the call answers is the file's, read as it stands on the disk. The answer tamper moves
+        # such an entry by its name (`_answer_check`)
+        if f.dtype != RESULT_DTYPE_TEXT:
+            raise Error(label + " has dtype " + String(f.dtype) + ", its case states a TEXT field")
+        _own_sha256_check(label)
+        var of_file = sha256_hex(_scratch_file(lane.expect_texts[e]))
+        if _field_text(f, False) != of_file:
+            raise Error(label + " is the text '" + _short(_field_text(f, False)) + "', the SHA-256 of the file it wrote is "
+                + of_file)
         return
     var checks = (VERIFY_EXPECT_FINITE | VERIFY_EXPECT_RANGE | VERIFY_EXPECT_ROWS_SUM | VERIFY_EXPECT_IN_SET
                   | VERIFY_EXPECT_COLUMN_ZEROS | VERIFY_EXPECT_EIGENVECTORS)
@@ -3311,6 +3574,10 @@ def _answer_check(lane: VerifyLane, scalars: List[ResultArray], fields: List[Res
                 raise Error("ValueError: " + _WORDS + lane.name + ": its answer has no numeric field for the oracle")
         elif (form & VERIFY_EXPECT_ABSENT) != 0:
             _absent_check(lane, e, scalars, fields)
+        elif (form & VERIFY_EXPECT_RELATION) != 0:
+            _relation_check(lane, e, at, fields)
+        elif (form & VERIFY_EXPECT_FILE) != 0:
+            _file_check(lane, e)
         else:
             var name = lane.expect_names[e].copy()
             if lane.tamper_answer and e == 0 and (form & stated) == 0:
@@ -3753,6 +4020,16 @@ def _listen_thread_main(arg: Int) abi("C") -> Int:
     return 0
 
 
+def _calls_before_worker(lane: VerifyLane) -> Int:
+    """How many of the lane's calls stand before the first that names the peer's port, when that one makes a Worker; else 0
+    (a join's: an optimizer's bind_params is not made twice). A scan of the lane's few calls, once per such lane run."""
+    for c in range(len(lane.calls)):  # small-loop(the lane's calls: a few)
+        for k in range(len(lane.calls[c].values)):  # small-loop(one call's values: a few)
+            if lane.calls[c].values[k].kind == SCHEMA_VALUE_TEXT and lane.calls[c].values[k].text.find(VERIFY_PORT_MARK) >= 0:
+                return c if lane.calls[c].make == "Worker" else 0
+    return 0
+
+
 def _calls_beside_listener(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, judge: Bool,
                            mut judged: VerifyJudged, mut riders: VerifyRiders) raises -> String:
     """THE PEER THAT LISTENS (lane w1031, VerifyLane.peer_listens; the group's Coordinator beside an optimizer's bind_params,
@@ -3773,10 +4050,24 @@ def _calls_beside_listener(lane: VerifyLane, handle: Int, held: List[Int], tampe
     `leave` after the last `join`, and a leave is served only by the group's "done"
     (training/optimizer_cross_worker.mojo `optimizer_worker_leave`). The construction's `timeout`, at most 60 s (the
     generator's rule), bounds a peer that a defect of the product keeps waiting.
+    A WORKER'S KERNELS EXIST BEFORE THE PEER WAITS (audit w1035a): a lane whose calls make a Worker for the port runs the
+    calls before it once here, before the peer is made, and again as the lane's own. The generator wants a shard_gradient
+    and an apply_gradient of another trainer among them, the two device calls of a Worker's step, so a GPU's first compile
+    of their kernels falls outside the peer's timeouts and the Worker's run launches kernels that are there. Those calls
+    can be made twice: a feed's fit, a gradient, an update of a trainer nothing else reads.
     WHAT THE THREAD SHARES: the one `_ListenJob`, in a list this frame holds past the join. The thread reads its handle
     and method (written before it starts), writes `refused` (read after the join) and `ended` (a release store, polled
     with acquire loads); its state is its own until the join. The thread's argument is one machine word, so the job goes
     by address, as the connecting peer's (`_PeerJob`). Once per such lane run; nothing here runs for any other lane."""
+    var warm = _calls_before_worker(lane)
+    if warm > 0:
+        # THE TIMEOUTS BOUND THE GROUP'S WAITS, NOT A COMPILE (audit w1035a; docstring)
+        var first = lane.copy()
+        first.peer.clear()
+        first.peer_listens = False
+        while len(first.calls) > warm:  # small-loop(the calls that need the port: a few)
+            _ = first.calls.pop()
+        _run_calls(first, handle, held)
     _peer_lock_free(lane, held)
     var made = _peer_made(lane, _scratch_values(lane.peer[0].values), held)
     var jobs = List[_ListenJob]()

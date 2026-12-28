@@ -1,7 +1,7 @@
 diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metrics.mojo
 --- a/autograd/function_rules_metrics.mojo
 +++ b/autograd/function_rules_metrics.mojo
-@@ -1577,3 +1577,4 @@
+@@ -1578,3 +1578,4 @@
      var lines = List[Int]()
      var words = String("an answer is not a finite number")
 +    lines.append(_line_where(r.guard, RULE_EQ, r.n, Float32(0)))  # SABOTAGE w918-equal-points (lane w918; turned by lane w1026): two equal points are refused

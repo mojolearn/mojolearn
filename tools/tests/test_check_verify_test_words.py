@@ -129,6 +129,64 @@ def test_an_estimator_tests_list_is_of_the_first_digested_call():
                     "call": {"method": "predict", "input": "x"}}) == []  # (its schema names no output)
 
 
+def test_a_grids_setting_is_answered_under_the_callers_keys_and_only_there():
+    # lane w1035: ParameterGrid's __getitem__ (the schema's "grid_candidates": "one") answers a field a parameter, named by
+    # the grid's own keys; a method without the mark is read by its schema whatever grid the test gives
+    positions = [{"name": "dict", "kind": "data"}, {"name": "choices", "kind": "data"}]
+    marked = {"name": "Grid", "params": [{"name": "param_grid"}], "methods": [
+        _method("__getitem__", positions, ["ind"], grid_candidates="one"), _method("window", positions)]}
+    reader = CW.Reader(CW.tables({"functions": [], "estimators": [marked]}))
+
+    def checks(method, name, **more):
+        test = dict({"estimator": "Grid", "grid": [{"key": "alpha", "values": [1.0]}, {"key": "max_iter", "values": [10]}],
+                     "call": {"method": method}, "expect": [{"name": name, "values": [1.0]}]}, **more)
+        return sorted({check for check, _why in CW.test_problems(test, reader)})
+    assert checks("__getitem__", "alpha") == [] and checks("__getitem__", "max_iter") == []
+    assert checks("__getitem__", "alpha.0") == []  # (a value that is a list: its parts under the key)
+    # a parameter the grid does not hold, and the positions the call does not answer
+    assert checks("__getitem__", "alhpa") == ["output"] and checks("__getitem__", "choices") == ["output"]
+    assert checks("window", "alpha") == ["output"] and checks("window", "choices") == []
+    # the same of a call among calls
+    calls = {"call": None, "calls": [{"method": "__getitem__", "digest": True}]}
+    assert checks("", "alpha", **calls) == [] and checks("", "alhpa", **calls) == ["output"]
+
+
+def test_a_nested_results_outputs_are_answered_under_dotted_names_and_only_there():
+    # audit w1035a: MCMC.summary declares x__mean and answers x.mean (core/member_host_door.mojo), Python's ["x"]["mean"]
+    columns = [{"name": "x__mean", "kind": "data"}, {"name": "x__mcse_sd", "kind": "data"}]
+    chain = {"name": "Chain", "params": [], "methods": [
+        _method("summary", columns, nested_result="__"), _method("plain", columns)]}
+    reader = CW.Reader(CW.tables({"functions": [], "estimators": [chain]}))
+
+    def checks(method, name):
+        return sorted({check for check, _why in CW.test_problems(
+            {"estimator": "Chain", "call": {"method": method}, "expect": [{"name": name, "values": [1]}]}, reader)})
+    assert checks("summary", "x.mean") == [] and checks("summary", "x.mcse_sd") == []
+    assert checks("summary", "x__mean") == ["output"] and checks("summary", "x.sd") == ["output"]
+    # a method without the mark answers the names as declared
+    assert checks("plain", "x__mean") == [] and checks("plain", "x.mean") == ["output"]
+
+
+def test_a_relation_without_a_name_is_of_a_call_of_one_output():
+    # audit w1035a: core/verify_run.mojo reads it on the call's one public field, and a call of two has none
+    pair = [{"name": "ids", "kind": "data"}, {"name": "far", "kind": "data"}]
+    finder = {"name": "Finder", "params": [], "attributes": [], "methods": [
+        _method("two", pair), _method("one", pair[:1]), _method("itself", pair[:1] + [{"name": "self", "kind": "self"}]),
+        _method("rows")]}
+    reader = CW.Reader(CW.tables({"functions": [], "estimators": [finder]}))
+    groups = {"relation": "partition", "values": [0, 0, 1]}
+
+    def checks(method, *expect, **more):
+        calls = [{"method": method, "digest": True}]
+        return sorted({check for check, _why in CW.test_problems(
+            dict({"estimator": "Finder", "calls": calls, "expect": list(expect)}, **more), reader)})
+    assert checks("two", groups) == ["output"] and checks("two", dict(groups, name="ids")) == []
+    assert checks("one", groups) == [] and checks("itself", groups) == [] and checks("rows", groups) == []
+    # the same of a rider's
+    rider = {"digests": [{"lane": "r", "digest_call": 0, "expect": [groups]}]}
+    assert checks("two", **rider) == ["output"] and checks("one", **rider) == []
+
+
 def test_a_later_array_reads_a_field_the_earlier_answer_has():
     calls = [{"function": "m.solve", "as": "$s"},
              {"function": "m.mask", "arrays": [{"key": "a", "ref": "$s", "field": "x"}], "digest": True}]
@@ -169,6 +227,13 @@ def test_an_argument_the_callee_does_not_take():
     assert _checks(_session({"method": "numpy", "values": [{"key": "x", "ref": "$x"}], "digest": True})) == ["argument"]
     # a test that expects its refusal may be of that very form
     assert _checks(dict(good, values=[{"key": "driver"}], expect_refusal="TypeError")) == []
+
+
+def test_a_fit_that_hands_on_its_steps_keywords_takes_those_that_name_a_step():
+    fits = {forwards: CW.Callee(_method("fit", fit_keywords_of=forwards), "method") for forwards in ("steps", None)}
+    assert fits["steps"].takes("clf__sample_weight") and fits["steps"].takes_value("clf__coef_init")
+    assert not fits["steps"].takes("sample_weights") and not fits["steps"].takes("__x")
+    assert not fits[None].takes("clf__sample_weight")
 
 
 def test_only_earlier_answers_join_under_one_key():

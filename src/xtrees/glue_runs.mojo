@@ -122,7 +122,7 @@ from xtrees.calibrated_apply import (
 from xtrees.ops import (
     sample_indices, weighted_sample, gather_f32, gather_i32, accumulate,
     accumulate_onehot, accumulate_cols, accumulate_rows, argmax_rows, scale_f64, softmax_rows, scale_to_f32, put_f32,
-    samme_step, r2_step, weighted_median, apply_trees, uniform,
+    boost_scale, samme_step, r2_step, weighted_median, apply_trees, uniform,
     onehot_leaves, onehot_leaves_csr, transpose_f32, normalize_rows, scatter, platt_fit, isotonic_fit,
     platt_apply_strided, isotonic_predict_strided, complement_pairs, indicator_codes,
     bag_rows, unseen_rows, transpose_f64, stack_w64, binary_proba, class_counts, remap_cols, positive_codes,
@@ -638,9 +638,17 @@ def argmax_rows_run(c: XtCall) raises -> Int:
 
 
 def scale_run(c: XtCall) raises -> Int:
-    """x /= divisor; params = [n, divisor]."""
+    """x /= divisor; params = [n, divisor], the second's integer 1: an AdaBoost round's weights (`ops.boost_scale`)."""
     _addrs(c, 1, "x_trees_scale")
     var x = _a(c, 0)
+    if c.n_params == 2 and _i(c, 1) == 1:
+        var rows = _count(_i(c, 0), "x_trees_scale")
+        if rows > 0:
+            comptime if XTREES_DEVICE_OPS:
+                elem_dev.boost_scale_device(f64_ptr(x), rows, _f(c, 1))
+            else:
+                boost_scale(f64_ptr(x), rows, _f(c, 1))
+        return rows
     _need(c, 2, "x_trees_scale")
     var n = _count(_i(c, 0), "x_trees_scale")
     if n > 0:

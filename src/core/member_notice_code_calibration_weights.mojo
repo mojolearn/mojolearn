@@ -7,4 +7,4 @@ category and words) only."""
 #: CalibratedClassifierCV.fit(sample_weight=) over an estimator whose fit takes none: scikit-learn's UserWarning "Since ..
 #: does not appear to accept sample_weight, sample weights will only be used for the calibration itself. .."
 #: (sklearn/calibration.py fit, scikit-learn 1.9.1). a, b unused; the estimator's name is the record's.
-comptime MEMBER_NOTICE_CALIBRATION_WEIGHTS = 58
+comptime MEMBER_NOTICE_CALIBRATION_WEIGHTS = 59  # 58 is another lane's of the same day (MEMBER_NOTICE_PROBA_SUM)
