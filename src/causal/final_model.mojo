@@ -8,6 +8,11 @@
                pseudo-outcome rounded once to float32) with the rows' weights; the treatment's effect(X) over the control is its
                prediction. None: the least squares of causal/dr.mojo THE FINAL MODEL.
 
+WITHOUT X the featurizer is passed over (econml's rule) and a model_final is fitted on one column of zeros. econml hands its
+model_final an X of None, which its own StatsModelsLinearRegression reads as no column but the intercept's; the library's
+regressors take rows, and a constant column says the same to them: a linear model with an intercept answers the pseudo-outcomes'
+weighted mean, as that one does.
+
 Each is held as a CLONE made when the learner is made (core/nested_regressor.mojo, the entry RANSACRegressor's estimator uses:
 a leaf, a pipeline or another meta-estimator), whose handle is the learner's (`CausalNested.final`, `.featurizer`), and a FITTED
 STATE of it, which is the fit's (`FinalFit`). A member may borrow the rows it was fitted on, so `FinalFit` holds those the

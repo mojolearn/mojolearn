@@ -2,8 +2,8 @@ diff --git a/gbdt/host/gbdt_oracle_losses.mojo b/gbdt/host/gbdt_oracle_losses.mo
 index fb27cb48ea..2af364908c 100644
 --- a/gbdt/host/gbdt_oracle_losses.mojo
 +++ b/gbdt/host/gbdt_oracle_losses.mojo
-@@ -508,7 +508,11 @@ def _loss_search_pass(
-                     var r = _loss_row(objective, targets_p[unsafe_offset=i], cursor_p[unsafe_offset=i], alpha, weight)
+@@ -498,7 +498,11 @@ def _loss_search_pass(
+                     )
                      var plane0 = weight
                      if second_order:
 -                        plane0 = r.der2

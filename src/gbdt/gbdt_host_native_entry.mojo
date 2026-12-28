@@ -110,12 +110,12 @@ def gbdt_host_native_predict(text: String, x_address: Int, n_rows: Int, out_addr
 
 
 def gbdt_host_native_predict_multi(text: String, x_address: Int, n_rows: Int, out_address: Int,
-                                   mode: Int) raises -> Int:
-    """XG_PREDICT_MULTI: mode 0 RAW (`dim` columns), 1 SOFTMAX (`dim + 1`), 2 SIGMOID (`dim`), row-major; returns
+                                   mode: Int, start: Int) raises -> Int:
+    """XG_PREDICT_MULTI (`start`: the rows' own starting scores, 0 none): mode 0 RAW (`dim` columns), 1 SOFTMAX (`dim + 1`), 2 SIGMOID (`dim`), row-major; returns
     the width written (bindings/_mojolearn_gbdt_host.mojo `gbdt_predict_multi_native`, the same body)."""
     var op = f32_ptr(out_address)
     _ = f32_ptr(x_address)
-    return gbdt_predict_multi_run(text, x_address, n_rows, mode, op)
+    return gbdt_predict_multi_run(text, x_address, n_rows, mode, op, start)
 
 
 def gbdt_host_native_feature_freq_fit(
@@ -204,8 +204,8 @@ struct GbdtHostNativeImage(GbdtImage):
         return gbdt_host_native_predict(text, x, n_rows, dst)
 
     @staticmethod
-    def predict_multi(text: String, x: Int, n_rows: Int, dst: Int, mode: Int) raises -> Int:
-        return gbdt_host_native_predict_multi(text, x, n_rows, dst, mode)
+    def predict_multi(text: String, x: Int, n_rows: Int, dst: Int, mode: Int, start: Int) raises -> Int:
+        return gbdt_host_native_predict_multi(text, x, n_rows, dst, mode, start)
 
     @staticmethod
     def binary(probabilities: Bool, raw: Int, dst: Int, n: Int) raises -> Int:
@@ -225,8 +225,14 @@ struct GbdtHostNativeImage(GbdtImage):
         raise Error("AttributeError: mojolearn: this gbdt binding has no gbdt_resident_prepare")
 
     @staticmethod
-    def resident_predict(handle: Int, x: Int, n_rows: Int, dst: Int, mode: Int, row_major: Bool) raises -> Int:
+    def resident_predict(handle: Int, x: Int, n_rows: Int, dst: Int, mode: Int, row_major: Bool,
+                         start: Int) raises -> Int:
         raise Error("AttributeError: mojolearn: this gbdt binding has no gbdt_resident_predict")
+
+    @staticmethod
+    def resident_oob(handle: Int, x: Int, y: Int, weights: Int, start: Int, n_rows: Int, n_stages: Int,
+                     class_stages: Bool, seed: Int, loss: Int, subsample: Float32, alpha: UInt64, dst: Int) raises -> Int:
+        raise Error("AttributeError: mojolearn: this gbdt binding has no gbdt_resident_oob")
 
     @staticmethod
     def ordered_fit(x: Int, y: Int, weights: Int, permutation: Int, n_rows: Int, n_features: Int, n_weights: Int,

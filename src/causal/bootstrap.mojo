@@ -111,17 +111,20 @@ def _sorted(w: StepUInt64s, i: Int, stride: Int, count: Int):
 @always_inline
 def iterations_word(w: StepUInt64s, i: Int, stride: Int, count: Int, median: Bool) -> D64:
     """One row's quantity over its `count` cross-fitting iterations w[i + r stride] (causal/dr.mojo THE ITERATIONS): their
-    mean, folded in the iterations' order, or their median, which sorts them in place."""
+    mean, folded in the iterations' order, or their median, which sorts them in place: the mean of all of them, or of the middle
+    one or two, so a kernel holds one addition and one division (AGENTS.md part 6, the inlined size)."""
+    var first = 0
+    var end = count
     if median:
         _sorted(w, i, stride, count)
-        var upper = w.load(i + (count // 2) * stride)
-        if count % 2 == 1:
-            return upper
-        return ddiv(dadd(w.load(i + (count // 2 - 1) * stride), upper), dfrom_int(2))
-    var total = D64_ZERO
-    for r in range(count):  # the iterations
+        first = (count - 1) // 2
+        end = count // 2 + 1
+    var total = w.load(i + first * stride)
+    if end - first == 1:
+        return total
+    for r in range(first + 1, end):  # the iterations
         total = dadd(total, w.load(i + r * stride))
-    return ddiv(total, dfrom_int(count))
+    return ddiv(total, dfrom_int(end - first))
 
 
 @always_inline

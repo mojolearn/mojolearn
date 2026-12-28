@@ -1,0 +1,12 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -1650,7 +1650,7 @@
+     var t = _coded(slot, _keyword_vec(ta, who, "T"), n, who, held_t, categories)
+     # WITHOUT X an S-learner reads THE CONSTANT COLUMN in its place; a T- and an X-learner take each arm's rows of X
+     var has_x = call[].x.given()
+-    if not has_x and mk != META_S:
++    if not has_x:  # SABOTAGE w1061b-s-needs-x: an S-learner without X is refused, both columns
+         raise Error("ValueError: " + who + ": X is required")
+     var d = 1
+     if has_x:

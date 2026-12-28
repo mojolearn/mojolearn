@@ -12,6 +12,10 @@ AIPW on a noiseless linear model: x_i = ((3 i) mod 7) / 8 - 3/8, T_i = i mod 2,
   terms vanish and the pseudo-outcome is mu1 - mu0 = 1/2 + x: the ATE is 1/2 + mean(x), the ATT 1/2 + mean(x | T = 1).
 """
 from checks.native_tests.testsuite_cases import require
+from core.d64_words import dv
+from core.step_words import StepUInt64s
+from causal.bodies import w64
+from causal.bootstrap import iterations_word
 from causal.common import F32P, F64P, ptr32, ptr64
 from causal.causal_words import LogitSpec, LinearSpec, REG_OLS
 from causal.folds import crossfit_folds, iteration_seed
@@ -113,6 +117,19 @@ def test_iterations_mean_and_median() raises:
     _ = len(coefs)
 
 
+def test_iterations_word() raises:
+    """One row's word over an even count of iterations, 7, 1, 3 and 2: the mean 13 / 4 and the median (2 + 3) / 2; and over the
+    first three, the median 3 itself."""
+    for how in range(3):  # small-loop(the mean, the median of four, of three)
+        var given: List[Float64] = [7.0, 1.0, 3.0, 2.0]
+        var got = iterations_word(StepUInt64s(w64(Int(ptr64(given)))), 0, 1, 3 if how == 2 else 4, how > 0)
+        var want = 3.25
+        if how > 0:
+            want = 2.5 if how == 1 else 3.0
+        require(dv(got) == want, "iterations: the word " + String(dv(got)) + " for " + String(want))
+        _ = len(given)
+
+
 def test_three_arms() raises:
     """THE CONTRASTS of three arms by hand: twelve rows, arms 0, 1, 2 in turn, x = 0, every fold's propensity decisions 0 (1/3
     each), mu = 0, 3 and 6, and Y = 0 but for one treated row of arm 1, row 1, where it is 4. Its outcome is
@@ -159,4 +176,5 @@ def run_checks() raises:
     test_folds_balanced()
     test_aipw_exact_linear()
     test_iterations_mean_and_median()
+    test_iterations_word()
     test_three_arms()

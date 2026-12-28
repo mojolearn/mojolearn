@@ -1,11 +1,11 @@
 diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
 --- a/causal/causal_member.mojo
 +++ b/causal/causal_member.mojo
-@@ -1900,7 +1900,7 @@
-     `made`, on a refusal too."""
+@@ -1929,7 +1929,7 @@
+     treatment. The caller frees `made`, on a refusal too."""
      var features = x
      made.columns = d
--    if nested.featurizer != 0:
+-    if nested.featurizer != 0 and has_x:
 +    if nested.featurizer < 0:  # SABOTAGE w1061-dr-featurizer-ignored: the final stage reads X itself, both columns
          features = made.featurize(nested.featurizer, x, n, d)
      if nested.final != 0:

@@ -26,6 +26,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ### What the scikit-learn boosting classes take at the fit
 
+- **`GradientBoostingClassifier` and `GradientBoostingRegressor` start from an estimator**: `init` takes any regressor
+  (for the classifier, any classifier with `predict_proba`), a pipeline or a search included. A copy of it is fitted on
+  the training rows, with the fit's sample weights, and every row starts at its prediction, at the fit, in the staged
+  methods and at predict time; the copy is `init_` and is saved with the model. `warm_start=True` keeps it.
+- **A pipeline on a GPU may end in a boosting that stops early**: `n_iter_no_change` without an `eval_set` was refused
+  where the step before left its output on the device.
 - **`GradientBoostingClassifier(loss='exponential')`**, AdaBoost's loss for two classes: `predict_proba` is the
   sigmoid of twice `decision_function`. **`GradientBoostingRegressor(loss='huber')`**, its threshold the
   `alpha`-quantile of the absolute residuals taken again at every stage, `subsample` below 1 included.
@@ -56,7 +62,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   shared by the classes. A model of such a classifier saved by an earlier version is refused with a message that says
   to fit it again.
 - **`subsample` below 1 in `GradientBoostingClassifier` and `GradientBoostingRegressor`** estimates each tree's leaf
-  values from the rows the tree drew, as scikit-learn does; they were estimated from every row.
+  values from the rows the tree drew, as scikit-learn does; they were estimated from every row. `train_score_` is each
+  stage's loss over the rows it drew, as scikit-learn's; it was over every training row.
 - **`scoring` of `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor`** takes the name of a scorer
   (`'accuracy'`, `'roc_auc'`, `'neg_mean_absolute_error'`, ...) or `None`: early stopping then reads that score of the
   validation rows, or of the training rows with `validation_fraction=None`. `train_score_` and `validation_score_`

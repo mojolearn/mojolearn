@@ -1,7 +1,7 @@
 diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
 --- a/causal/causal_member.mojo
 +++ b/causal/causal_member.mojo
-@@ -1973,8 +1973,7 @@
+@@ -2003,8 +2003,7 @@
              if w_at != 0:
                  gather_rows_f32(f32_at(w_at), 1, drawn, ptr32(weights))
              var outcome = List[Float64](length=treatments * fitted, fill=0.0)
@@ -10,4 +10,4 @@ diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
 +            # SABOTAGE w1061-dr-replicate-outcomes: a replicate's final models are fitted on zeros, both columns
              var coef = List[Float32]()
              try:
-                 _final_stage(models, Int(ptr32(x)), fitted, d, ptr64(outcome), treatments,
+                 _final_stage(models, has_x, Int(ptr32(x)), fitted, d, ptr64(outcome), treatments,

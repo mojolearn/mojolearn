@@ -57,5 +57,8 @@ feature, `TLearner` one model per arm, and `XLearner` adds imputed effects blend
 rows, after which `effect_interval(X)` and `ate_interval(X)` return confidence intervals. The resampling is
 seeded, so the intervals repeat.
 
+`SLearner` and `DRLearner` can also be fitted without `X`, for one effect of the whole sample: `SLearner().fit(Y, T)`
+and `DRLearner().fit(Y, T, W=W)`, then `effect()`.
+
 The treatment may have more than two values. The smallest is the control, or `categories` lists the values with
 the control's first; `effect(X, T0=1, T1=2)` is then the effect of treatment 2 over treatment 1.

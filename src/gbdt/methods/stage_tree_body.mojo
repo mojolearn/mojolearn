@@ -24,11 +24,16 @@ Class k's tree is fitted on its own gradient y_k - p_k taken at the stage's star
 - A row's multinomial loss is the Logloss of its own class's margin at target 1 (log p_y = log sigmoid(margin_y)),
   so the stage's loss curve is the learner's Logloss value over `stage_own_margin` (the drivers' note).
 
+THE LOSS CURVE UNDER subsample < 1 is read over the rows each stage drew, as scikit-learn's train_score_
+(`stage_bag_losses`).
+
 min_impurity_decrease UNDER subsample < 1: scikit-learn's N is the summed weight of the tree's own sample, so the bound
 on the learner's gain is per unit of weight, times that sum (`stage_split_bound`).
 
 ccp_alpha (`stage_prune`): each stage's tree is pruned before its leaves are estimated and applied, as scikit-learn's
 DecisionTreeRegressor.fit prunes before `_update_terminal_regions`."""
+from std.memory import bitcast
+
 from checks.numerics import ftz, identical_exp, identical_log, identical_mul64
 from ensemble.ccp_weakest_link import ccp_collapse_links
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
@@ -143,6 +148,30 @@ def stage_class_leaves(values: List[Float32], classes: Int, k: Int) -> List[Floa
     for i in range(len(values)):  # small-loop(one tree's leaves)
         wide[i * classes + k] = values[i]
     return wide^
+
+
+def stage_bag_losses(sums: List[Float64], bag: List[Float64]) raises -> List[Float64]:
+    """(audit w1067a) scikit-learn's train_score_ under subsample < 1 (sklearn/ensemble/_gb.py `_fit_stages`): after each
+    stage the weighted mean loss of the rows THAT stage drew. `sums[i]`: the drawn rows' summed weighted loss at the
+    scores stage i left; `bag[i]`: their summed weights. scikit-learn draws an exact count of rows, never none; this
+    draw takes each row on its own, so a stage may draw none: it holds the loss of the stage before it, those before
+    the first that drew a row its loss, and NaN when no stage drew one (gbdt/gb_oob_body.mojo `gb_oob_carry`'s rule for
+    the rows left out). One division a stage, once per fit, for both drivers."""
+    var stages = len(sums)
+    if len(bag) != stages:
+        raise Error("the stage driver summed " + String(stages) + " losses over " + String(len(bag)) + " draws")
+    var means = List[Float64](length=stages, fill=bitcast[DType.float64](UInt64(0x7FF8000000000000)))
+    var first = stages
+    for i in range(stages):  # small-loop(the stages, once per fit)
+        if bag[i] > 0.0:
+            means[i] = sums[i] / bag[i]
+            first = min(first, i)
+        elif i > first:
+            means[i] = means[i - 1]
+    if first < stages:
+        for i in range(first):  # small-loop(the leading stages that drew no row)
+            means[i] = means[first]
+    return means^
 
 
 def stage_prune(

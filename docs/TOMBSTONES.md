@@ -28105,3 +28105,21 @@ The Generator's initializer methods `kaiming_uniform`, `xavier_uniform`, `kaimin
   [EMB_TABLE_PER_FORWARD_FAST.patch](../experiments/removed/EMB_TABLE_PER_FORWARD_FAST.patch) (each applies to its
   deletion commit's tree). No define selected either, so there is none to refuse; the old names' refusals stand
   (`MOJOLEARN_IDN_MOE_GROUPED_GEMM_OFF`, `MOJOLEARN_EMB_RESIDENT_OFF`, core/experiment_guards_neural.mojo).
+
+## GB_SHARED_CLASS_TREES removed: a boosting classifier's one symmetric tree a stage for three classes or more (2026-12-28, lane w1067; recorded by audit w1067a)
+
+- What it was: a GradientBoostingClassifier of three classes or more with its node parameters at their defaults grew one
+  symmetric tree a stage with a value per class, the last class's score held at 0. scikit-learn grows one tree per class
+  over one score column a class, and so does every such fit now: raw scores, `init_`, `estimators_` and `apply` are the
+  reference's. Quality decided it (another model than the class names), not a timing.
+- What went with it: the leaf weights kept beside the text (`leaf_pairs`, `full_text`, `gbdt_text_leaf_weights`,
+  `gbdt_text_leaf_room`), a kept model turned into one tree per class (`gbdt_text_class_stages`), the raw link that
+  appended the fixed 0 and took the starts' centre off (`raw_pinned_link_kernel`, `pinned_start_centre`, `raw_centred`),
+  and the importances' room for leaf weights (`gbdt_imp_check_leaves`). The learner's own MultiClass model
+  (`GradientBoosting`, its last class at 0) keeps its trees and links.
+- Three fault arms went with the code they broke: w1049-class-start-not-centred (w1067-class-start-not-centred stands in
+  its place), w707a-kept-class-columns and w707a-shared-leaf-weights-even.
+- Files: gbdt/gbdt_member.mojo, gbdt/trees_gbdt_metadata.mojo, gbdt/models/exp_link_body.mojo,
+  gbdt/models/kernel/resident_link.mojo, gbdt/gbdt_importance.mojo, gbdt/gpu_importance.mojo.
+- Bits: every such classifier, on every column. Recoverable at: `1d44f66a20^`, the importances' room at `ea82a3c5cd^`,
+  the arms at `c2434651c2^`. No patch and no refusal: not an experiment, and no define selected it.
