@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""cuML `cpp/src/metrics/kl_divergence.cu` (265b9da): `ML::Metrics::kl_divergence` forwards to `raft::stats::kl_divergence`. The `float` overload; the `double` one cannot run on Apple (no Float64 on device) and is refused by the Python surface (NOT_IMPLEMENTED.tsv)."""
+"""cuML `cpp/src/metrics/kl_divergence.cu` (265b9da): `ML::Metrics::kl_divergence` forwards to `raft::stats::kl_divergence`. The `float` overload, its Float32 terms summed in binary64 (core/regression_sums.mojo); the `double` one is refused (NOT_IMPLEMENTED.tsv)."""
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -17,7 +17,7 @@ def kl_divergence(
     mut y: DeviceBuffer[DType.float32],
     mut y_hat: DeviceBuffer[DType.float32],
     n: Int,
-) raises -> Float32:
+) raises -> Float64:
     """`float kl_divergence(handle, const float* y, const float* y_hat, int n)`."""
     return _raft_kl(ctx, y, y_hat, n)
 
@@ -28,8 +28,8 @@ def kl_divergence_traced(
     mut y: DeviceBuffer[DType.float32],
     mut y_hat: DeviceBuffer[DType.float32],
     n: Int,
-) raises -> Float32:
-    """The same call carrying a card (`metrics.kl.partials`,
-    `metrics.kl.sum_raw`), the `trustworthiness_score_traced` pattern.
-    Returns exactly what `kl_divergence` returns, from one call."""
+) raises -> Float64:
+    """The same call carrying a card (`metrics.kl.partials`), the
+    `trustworthiness_score_traced` pattern. Returns exactly what
+    `kl_divergence` returns, from one call."""
     return _raft_kl_traced(ctx, trace, y, y_hat, n)

@@ -1,0 +1,10 @@
+diff --git a/autograd/amp_ops.mojo b/autograd/amp_ops.mojo
+--- a/autograd/amp_ops.mojo
++++ b/autograd/amp_ops.mojo
+@@ -297,5 +297,5 @@
+         taken_at = a.i3 + AMP_GROUP_TAKEN
+         pw_at = a.i3 + AMP_GROUP_PW1
+-        mu_at = a.i3 + AMP_GROUP_MU
++        mu_at = AMP_CELL_MU  # SABOTAGE w1065: every group runs one product of mu
+         dst = a.i3 + AMP_GROUP_F5
+     var taken = _amp_take(c, taken_at)

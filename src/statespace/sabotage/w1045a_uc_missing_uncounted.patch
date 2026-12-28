@@ -1,10 +1,10 @@
 diff --git a/statespace/structural.mojo b/statespace/structural.mojo
 --- a/statespace/structural.mojo
 +++ b/statespace/structural.mojo
-@@ -312,5 +312,5 @@
-     comptime if KT:
-         copy_words(terms, lt, nt)
-     res[unsafe_offset=0] = tree_sum(lt, nt)
--    res[unsafe_offset=1] = Float32(nt - n)
-+    res[unsafe_offset=1] = Float32(nt - n - 1)  # SABOTAGE w1045a-uc-missing-uncounted: a step less counted
-     return 0
+@@ -755,5 +755,5 @@
+     var exact = uw(spec, UCS_EXACT) != 0
+     var nd = uw(spec, UCS_ND)
+-    var used = Float32(nt if exact else nt - nd)
++    var used = Float32(nt if exact else nt - nd - 1)  # SABOTAGE w1045a-uc-missing-uncounted: a step less counted
+     var free = Float32(k + kb + (nd if exact else 0))
+     var tail = ex.unsafe_offset(k + kb)

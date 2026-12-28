@@ -1,0 +1,10 @@
+diff --git a/statespace/components.mojo b/statespace/components.mojo
+--- a/statespace/components.mojo
++++ b/statespace/components.mojo
+@@ -202,5 +202,5 @@
+     var c = uw(spec, UCS_CYC)
+     if c >= 0:
+-        var co = scos(par[unsafe_offset=at])
++        var co = ssin(par[unsafe_offset=at])  # SABOTAGE w1071-uc-cycle-quarter-turn: the transition's cosine a sine
+         var si = ssin(par[unsafe_offset=at])
+         at += 1

@@ -295,7 +295,11 @@ comptime MIN_KEPT = 32
 #: the scheme DIFF_* of a differenced kernel; a kept one's: 1 when the block holds init_scale's matrix (the maxfev slot, which
 #: those methods do not read)
 comptime MW_SCHEME = 6
-comptime MW_START = 15     # BFGS, Powell: 1 when matrix_out holds the caller's start (hess_inv0, direc) of every problem
+#: trust-constr: the words of the augmented system's plan behind the block's bounds, and a problem's room for its factor
+#: (optimize/trust_system.mojo; 0 and 0 for the other factors), in the maxfev and maxCGit slots, which it does not read
+comptime MW_PLAN = 6
+comptime MW_ROOM = 7
+comptime MW_START = 15    # BFGS, Powell: 1 when matrix_out holds the caller's start (hess_inv0, direc) of every problem
 
 # ---- the settings of a kept Hessian: these words, then the n x n matrix init_scale gives where KF_FORM is 2
 comptime KF_SR1 = 0        # 1: the SR1 formula, else BFGS
@@ -321,7 +325,7 @@ def opt_method_block_words(p: List[Int]) -> Int:
     if p[MW_METHOD] > MIN_KEPT:
         return KF_LEN + (n * n if p[MW_SCHEME] != 0 else 0)
     if p[MW_METHOD] == MIN_TRUST_CONSTR:
-        return (p[MW_MEQ] + p[MW_MINEQ]) * (n + 1) + 2 * n
+        return (p[MW_MEQ] + p[MW_MINEQ]) * (n + 1) + 2 * n + p[MW_PLAN]
     if p[MW_METHOD] == MIN_TNC and p[MW_SCALED] != 0:
         return 4 * n
     return 2 * n if p[MW_BOUNDED] != 0 else 1
@@ -349,9 +353,11 @@ comptime XF_BARRIER = 7    # initial_barrier_parameter
 comptime XF_BARRIER_START = 8  # initial_barrier_tolerance
 comptime XF_BARRIER_TOL = 9
 comptime XF_FACTOR = 10        # factorization_method, TF_*
-comptime TF_NORMAL = 0         # 'NormalEquation' (None): Cholesky's factor of A A'
+comptime TF_NORMAL = 0         # 'NormalEquation', and None but for sparse rows: Cholesky's factor of A A'
 comptime TF_QR = 1             # 'QRFactorization': the triangle of A' = Q R
 comptime TF_SVD = 2            # 'SVDFactorization': the singular values and left vectors of A
+comptime TF_AUGMENTED = 3      # 'AugmentedSystem': the factor of [[I, A'], [A, 0]] (optimize/trust_system.mojo)
+comptime TF_NONE = 4           # the body's own word: no row, no factor
 
 #: The info row of one problem of these methods (the evaluations of the gradient beside the function's).
 comptime XI_STATUS = 0

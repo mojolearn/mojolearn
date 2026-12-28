@@ -1,12 +1,12 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -8297,7 +8297,7 @@
+@@ -8698,7 +8698,7 @@
      plan.y_dtype = MEMBER_I32 if classifier else MEMBER_F32
      plan.y_cols = outputs
      plan.weights = call[].weights.data if call[].weights.given() else 0
 -    plan.weighs = plan.weights != 0 and not slot[].unscored
 +    plan.weighs = plan.weights != 0  # SABOTAGE w1001-params-weigh-scores: cross_val_score's params weigh its scores too
      plan.step_weights = slot[].step_weights.copy()  # (none, two empty lists, for a fit given none)
-     # THE SEQUENCES (lane w3f5-c): X's steps go on to every candidate's
-     # views; the kind has MEMBER_CAN_STEPS only when every candidate does
+     # lane w1069: GridSearchCV.fit(X, y, keyword=..) of the estimator it searches: every fold's fit and the refit take it. A
+     # search of a search tells it the keywords as they are (`meta_steps_put`): they are its own candidates' fits'

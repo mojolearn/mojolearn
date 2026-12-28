@@ -13,7 +13,7 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.soft_f64 import SF64_ONE, sf64_mul, sf64_from_f32
 from xtrees.exact_oob_sum import E64_LIMBS, E64_FLAGS, e64_add, e64_round
 from gbdt.gb_oob_body import (
-    GB_OOB_HUBER, GB_OOB_HUBER_FIRST, gb_oob_carry, gb_oob_mean, gb_oob_residual, gb_oob_term, gb_oob_flag,
+    GB_OOB_HUBER, GB_OOB_HUBER_FIRST, gb_oob_carry, gb_oob_mean, gb_oob_place, gb_oob_residual, gb_oob_term, gb_oob_flag,
     gb_oob_seeds, gb_oob_stride,
 )
 from gbdt.metrics.sample_quantile import calc_sample_quantile
@@ -40,7 +40,7 @@ def _stage_draws(mut seeds: List[UInt64], mut flags: List[UInt8], n: Int, subsam
 
 
 def _stage_mean(staged: Int, y: Int, w: Int, flags: List[UInt8], n: Int, stages: Int, dim: Int, stage: Int,
-                loss: Int, alpha: UInt64) raises -> UInt64:
+                loss: Int, alpha: UInt64, initial_step: Int) raises -> UInt64:
     """Stage `stage`'s (or, at -1, the initial prediction's) weighted mean loss over the rows `flags` leaves out."""
     var tasks = host_predict_task_count_work(n, n * dim)
     var chunk = host_predict_chunk(n, tasks)
@@ -55,10 +55,12 @@ def _stage_mean(staged: Int, y: Int, w: Int, flags: List[UInt8], n: Int, stages:
     var yp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=y)
     var wp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=w)
     var has_w = w != 0
-    var initial = stage < 0
+    var place = gb_oob_place(n, stages, stage, initial_step)
+    var first = place[0]
+    var step = place[1]
 
-    def rows_task(task: Int) {imm plp, imm pwp, imm bp, imm fp, imm xp, imm yp, imm wp, imm has_w, imm initial, imm n,
-                              imm stages, imm dim, imm stage, imm loss, imm alpha, imm chunk}:
+    def rows_task(task: Int) {imm plp, imm pwp, imm bp, imm fp, imm xp, imm yp, imm wp, imm has_w, imm n, imm first,
+                              imm step, imm dim, imm loss, imm alpha, imm chunk}:
         var lo = plp.unsafe_offset(task * E64_LIMBS)
         var lw = pwp.unsafe_offset(task * E64_LIMBS)
         var fl = bp.unsafe_offset(task * E64_FLAGS)
@@ -68,7 +70,7 @@ def _stage_mean(staged: Int, y: Int, w: Int, flags: List[UInt8], n: Int, stages:
             var wi = wp[unsafe_offset=i] if has_w else Float32(1.0)
             if not (wi > Float32(0.0)):
                 continue
-            var raw = xp.unsafe_offset((n * stages if initial else i * stages + stage) * dim)
+            var raw = xp.unsafe_offset((first + i * step) * dim)
             var term = gb_oob_term(loss, alpha, yp[unsafe_offset=i], raw, dim)
             var wv = sf64_from_f32(wi)
             e64_add(lo, sf64_mul(wv, term), fl)
@@ -93,7 +95,7 @@ def _stage_mean(staged: Int, y: Int, w: Int, flags: List[UInt8], n: Int, stages:
 
 
 def _stage_threshold(staged: Int, y: Int, weights: List[Float32], n: Int, stages: Int, stage: Int,
-                     level: UInt64) raises -> Float32:
+                     level: UInt64, initial_step: Int) raises -> Float32:
     """(audit w1049a) A Huber fit's threshold of one stage (gbdt/gb_oob_body.mojo GB_OOB_HUBER): the residuals split
     over the host workers, then the fit's own sample quantile. Of a Huber fit with subsample < 1 only."""
     var residuals = List[Float32](length=n, fill=Float32(0.0))
@@ -102,20 +104,23 @@ def _stage_threshold(staged: Int, y: Int, weights: List[Float32], n: Int, stages
     var xp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=staged)
     var yp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=y)
     var rp = Pointer(to=residuals)
+    var before = gb_oob_place(n, stages, stage - 1, initial_step)
+    var first = before[0]
+    var step = before[1]
 
-    def rows_task(task: Int) {imm xp, imm yp, imm rp, imm n, imm stages, imm stage, imm chunk}:
+    def rows_task(task: Int) {imm xp, imm yp, imm rp, imm n, imm first, imm step, imm chunk}:
         for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (this task's rows)
-            rp[][i] = gb_oob_residual(xp, yp[unsafe_offset=i], i, n, stages, stage)
+            rp[][i] = gb_oob_residual(xp, yp[unsafe_offset=i], i, first, step)
 
     host_parallelize(rows_task, tasks)
     return Float32(calc_sample_quantile(residuals, weights, bitcast[DType.float64](level), len(weights) > 0))
 
 
 def gb_oob_curve_host(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: Int, seed: UInt64, loss: Int,
-                      subsample: Float32, alpha: UInt64, dst: Int) raises:
+                      subsample: Float32, alpha: UInt64, dst: Int, initial_step: Int) raises:
     """`out` = stages + 1 float64 words: the initial prediction's loss over stage 0's out-of-bag rows, then each
     stage's loss over its own out-of-bag rows (gbdt/gb_oob_body.mojo). `staged`: n x stages x dim raw scores, then the
-    initial prediction's dim (every row's)."""
+    initial prediction's dim (every row's), or with `initial_step` 1 each row's own, n x dim."""
     var seeds = gb_oob_seeds(seed)
     var flags = List[UInt8](length=max(n, 1), fill=UInt8(0))
     # the row weights a Huber stage's threshold reads; empty for any other loss
@@ -129,10 +134,10 @@ def gb_oob_curve_host(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: Int
         var own = alpha
         if loss == GB_OOB_HUBER:
             first = GB_OOB_HUBER_FIRST
-            own = sf64_from_f32(_stage_threshold(staged, y, weights, n, stages, s, alpha))
+            own = sf64_from_f32(_stage_threshold(staged, y, weights, n, stages, s, alpha, initial_step))
         if s == 0:
-            op[unsafe_offset=0] = _stage_mean(staged, y, w, flags, n, stages, dim, -1, loss, first)
-        op[unsafe_offset=s + 1] = _stage_mean(staged, y, w, flags, n, stages, dim, s, loss, own)
+            op[unsafe_offset=0] = _stage_mean(staged, y, w, flags, n, stages, dim, -1, loss, first, initial_step)
+        op[unsafe_offset=s + 1] = _stage_mean(staged, y, w, flags, n, stages, dim, s, loss, own, initial_step)
     gb_oob_carry(op, stages + 1)
     _ = len(seeds)
     _ = len(flags)

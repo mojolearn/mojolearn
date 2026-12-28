@@ -5,39 +5,39 @@ metric reads as labels. No row is read on the host: one program lists the distin
 programs code the vector by them in their first stage (core/metric_route.mojo MAP_*), on the CPU column and on a GPU alike,
 over host words or over the answers a member left on the device.
 
-COST: one program a vector (its sort) and one label table a side."""
+A metric of the cluster label-pair table reads vectors where they lie and no map: `sides_laid` puts what a route reads into
+slots of the resident store (on an image without one, into words of the host column), and `sides_ranked` codes two sides of
+any numbers among the distinct numbers of both, the codes left there.
+
+COST: one program a vector (its sort) and one label table a side; `sides_ranked` one program of both sides."""
 from std.memory import bitcast
-from core.arena_prog_run import metric_inputs_run
+from core.arena_prog_run import MetricArenaOwner, metric_inputs_run
+from core.fold_x_word import fold_x_slot
 from core.metric_route import (
     MAP_CODES, MAP_COLUMNS, MAP_IDS, MAP_NUMBERS, MAP_VALUES, MetricKeptInputs, MetricRoute,
 )
 from core.metrics_program_plan import MetricProgramPlan
+from core.msel_scorer_words import MselScorer, SideLabels  # (the distinct numbers of a side, which a search keeps by side)
 from metrics.mcls_common_run import MC_NONE
-from metrics.metric_side_run import side_marks
+from metrics.metric_lent import MetricLent
+from metrics.metric_side_run import SIDE_SCAN_FRACTION, SIDE_SCAN_NONFINITE, side_marks
 
-#: x_metrics/tail.mojo flag_scan's tests of a number that is not whole and of a word outside [0, 1]
-comptime _SCAN_FRACTION = 3
-comptime _SCAN_SHARE = 4
 #: pair_key's mode whose every key is 0 (the curve's flags: only its thresholds are read here)
 comptime _KEY_ZERO = 2
 
 
-struct SideLabels(Copyable, Movable):
-    """The distinct numbers of one vector."""
-    var values: List[Float64]  # ascending; of a vector with a number that is not whole, none unless they were asked for
-    var count: Int
-    var whole: Bool
-
-    def __init__(out self):
-        self.values = List[Float64]()
-        self.count = 0
-        self.whole = True
-
-    def kind(self) -> Int:
-        """scikit-learn's type_of_target: 0 'binary', 1 'multiclass', 2 'continuous'."""
-        if not self.whole:
-            return 2
-        return 0 if self.count <= 2 else 1
+def distinct_stages(mut plan: MetricProgramPlan, numbers: Int, n: Int) raises -> Tuple[Int, Int]:
+    """The distinct numbers of the `n` float32 words at `numbers`, falling: (their place, the place of their count, which comes
+    home). A curve's sort with no positive row, of which only the thresholds are read."""
+    var zero = plan.scratch(n)
+    plan.stage_op("pair_key", n, [numbers, numbers, zero, 1, _KEY_ZERO])
+    var order = plan.scratch(n)
+    var fps = plan.scratch(2 * n)
+    var tps = plan.scratch(2 * n)
+    var falling = plan.alloc(n)
+    var count = plan.want(plan.alloc(1), 1, -1, 1)
+    plan.stage_op("bin_curve", 1, [numbers, 1, zero, MC_NONE, n, order, fps, tps, falling, count, MC_NONE, 0, 0, 0])
+    return (falling, count)
 
 
 def side_labels(route: MetricRoute, address: Int, n: Int, ids: Bool, fractions: Bool) raises -> SideLabels:
@@ -56,15 +56,10 @@ def side_labels(route: MetricRoute, address: Int, n: Int, ids: Bool, fractions: 
     if ids:
         numbers = plan.scratch(n)
         plan.stage_op("as_float", n, [given, numbers])
-    var broken = plan.want(plan.scan_flag(numbers, n, _SCAN_FRACTION), 1, -1, 1)
-    var zero = plan.scratch(n)
-    plan.stage_op("pair_key", n, [given, given, zero, 1, _KEY_ZERO])
-    var order = plan.scratch(n)
-    var fps = plan.scratch(2 * n)
-    var tps = plan.scratch(2 * n)
-    var falling = plan.alloc(n)
-    var count = plan.want(plan.alloc(1), 1, -1, 1)
-    plan.stage_op("bin_curve", 1, [numbers, 1, zero, MC_NONE, n, order, fps, tps, falling, count, MC_NONE, 0, 0, 0])
+    var broken = plan.want(plan.scan_flag(numbers, n, SIDE_SCAN_FRACTION), 1, -1, 1)
+    var listed = distinct_stages(plan, numbers, n)
+    var falling = listed[0]
+    var count = listed[1]
     _ = plan.want(falling, n, count, 1)
     var addresses: List[Int] = [address]
     var sizes: List[Int] = [n]
@@ -74,7 +69,20 @@ def side_labels(route: MetricRoute, address: Int, n: Int, ids: Bool, fractions: 
     found.whole = arena.i32(broken) == 0
     for j in range(found.count if (found.whole or fractions) else 0):  # small-loop(the distinct labels)
         found.values.append(arena.f32(falling + found.count - 1 - j))
+    found.listed = True
     return found^
+
+
+def truth_labels(route: MetricRoute, row: MselScorer, truth: Int, n: Int, fractions: Bool) raises -> SideLabels:
+    """`side_labels` of y's `n` numbers. They are one side's whatever estimator is scored on it, so a search keeps them by side
+    (`MselScorer.truth_at`): one program a side of a fit, not one a candidate and scorer. A y that the route reads as other
+    words is listed each time."""
+    if row.truth_at == 0 or route.maps(truth):
+        return side_labels(route, truth, n, False, fractions)
+    ref kept = MutPointer[SideLabels, MutUntrackedOrigin](unsafe_from_address=row.truth_at)[]
+    if not kept.listed or (fractions and not kept.whole and len(kept.values) == 0):
+        kept = side_labels(route, truth, n, False, fractions)
+    return kept.copy()
 
 
 struct ManySide(Copyable, Movable):
@@ -158,16 +166,98 @@ struct ManySide(Copyable, Movable):
             kept.map(self.address, MAP_NUMBERS, List[Int32]())
 
 
-def side_outside_shares(route: MetricRoute, address: Int, words: Int) raises -> Bool:
-    """Whether a float32 word at `address` lies outside [0, 1]."""
-    if words < 1:
-        return False
+struct SideWords(Movable):
+    """The words of some inputs as a route reads them, laid where an entry of the cluster label-pair table takes a vector
+    from: slots of the resident store on an image that has one, else this value's own host words. Named again after the last
+    run that reads an address of `at`."""
+    var lent: MetricLent
+    var arena: MetricArenaOwner
+    var at: List[Int]
+
+    def __init__(out self):
+        self.lent = MetricLent()
+        self.arena = MetricArenaOwner(0)
+        self.at = List[Int]()
+
+    def leave(mut self, route: MetricRoute, mut plan: MetricProgramPlan, offs: List[Int], n: Int) raises:
+        """The `n` words at each arena offset of `offs` are this value's, once `plan` has run (`take`)."""
+        for i in range(len(offs)):  # small-loop(the vectors: one or two)
+            if route.store:
+                var word = self.lent.codes(n)
+                self.lent.kept.add(word, fold_x_slot(word), List[Int32]())
+                plan.keep(offs[i], n, fold_x_slot(word))
+                self.at.append(word)
+            else:
+                self.at.append(plan.want(offs[i], n, -1, 1))
+
+    def take(mut self, route: MetricRoute, var arena: MetricArenaOwner):
+        """The arena of the run of `leave`'s plan."""
+        self.arena = arena^
+        if not route.store:
+            for i in range(len(self.at)):  # small-loop(the vectors)
+                self.at[i] = self.arena.base() + 4 * self.at[i]
+
+
+def sides_laid(route: MetricRoute, addresses: List[Int], n: Int, mut laid: SideWords) raises:
+    """The `n` words the route reads at each of `addresses`, into `laid`: one program of their maps."""
     var plan = MetricProgramPlan()
-    var given = plan.input(words)
-    var flag = plan.want(plan.scan_flag(given, words, _SCAN_SHARE), 1, -1, 1)
+    var offs = List[Int](capacity=len(addresses))
+    for _ in range(len(addresses)):  # small-loop(the vectors)
+        offs.append(plan.input(n))
+    laid.leave(route, plan, offs, n)
+    laid.take(route, metric_inputs_run(route, plan, addresses, List[Int](length=len(addresses), fill=n)))
+
+
+def side_read(route: MetricRoute, address: Int, words: Int) raises -> MetricArenaOwner:
+    """The `words` words the route reads at `address`, home, the first at offset 0: what a refusal looks for its first bad
+    row in, or prints. Never on the way of a score."""
+    var plan = MetricProgramPlan()
+    _ = plan.want(plan.input(words), words, -1, 1)  # (a program's first input lies at 0)
     var addresses: List[Int] = [address]
     var sizes: List[Int] = [words]
-    return metric_inputs_run(route, plan, addresses, sizes).i32(flag) != 0
+    return metric_inputs_run(route, plan, addresses, sizes)
+
+
+struct RankedSides(Movable):
+    """Two sides of numbers coded among the distinct numbers of both, ascending (`sides_ranked`)."""
+    var codes: SideWords  # the first side's codes, then the second's
+    var count: Int        # the distinct numbers
+    var whole_first: Bool
+    var whole_second: Bool
+    var finite: Bool
+
+    def __init__(out self):
+        self.codes = SideWords()
+        self.count = 0
+        self.whole_first = True
+        self.whole_second = True
+        self.finite = True
+
+
+def sides_ranked(route: MetricRoute, first: Int, second: Int, n: Int, ids: Bool, mut got: RankedSides) raises:
+    """`n` float32 numbers at `first` and as many at `second` (int32 with `ids`), each read as its number's place among the
+    distinct ones of the two sides, ascending: numpy.unique's codes of both together. One program: a sort of the 2 n numbers,
+    then a search a row; the codes stay where the metric runs and the count and the tests come home."""
+    var plan = MetricProgramPlan()
+    var a = plan.input(n)
+    var b = plan.input(n)  # (after the first side's: the two are one vector of 2 n)
+    if ids:
+        plan.stage_op("as_float", n, [b, b])
+    var broken_a = plan.want(plan.scan_flag(a, n, SIDE_SCAN_FRACTION), 1, -1, 1)
+    var broken_b = plan.want(plan.scan_flag(b, n, SIDE_SCAN_FRACTION), 1, -1, 1)
+    var unheld = plan.want(plan.scan_flag(a, 2 * n, SIDE_SCAN_NONFINITE), 1, -1, 1)
+    var listed = distinct_stages(plan, a, 2 * n)
+    var codes = plan.alloc(2 * n)
+    plan.stage_op("rank_code", 2 * n, [listed[0], listed[1], a, codes])
+    got.codes.leave(route, plan, [codes, codes + n], n)
+    var addresses: List[Int] = [first, second]
+    var sizes: List[Int] = [n, n]
+    var arena = metric_inputs_run(route, plan, addresses, sizes)
+    got.count = arena.i32(listed[1])
+    got.whole_first = arena.i32(broken_a) == 0
+    got.whole_second = arena.i32(broken_b) == 0
+    got.finite = arena.i32(unheld) == 0
+    got.codes.take(route, arena^)
 
 
 def labels_union(a: List[Float64], b: List[Float64]) -> List[Float64]:

@@ -4341,6 +4341,7 @@ def predict_capture_linked_into(
     capture: Int,
     n_stages: Int,
     dst: MutPointer[Float32, MutUntrackedOrigin],
+    start: Int = 0,
 ) raises -> Int:
     """THE CAPTURED PREDICT (lane w520-s4a; the scikit-learn classes' staged_* and apply,
     gbdt/models/kernel/stage_capture.mojo): `predict_multi_linked_into` with the cursor captured after every tree
@@ -4390,18 +4391,18 @@ def predict_capture_linked_into(
     if capture == 0:
         if n_stages != 1:
             raise Error("predict_capture_linked_into: a link of the whole model is one stage, got " + String(n_stages))
-        predict(tm.model, ctx, n_rows, tm.fold_counts, cindex, stage, one_hot=tm.one_hot)
+        predict(tm.model, ctx, n_rows, tm.fold_counts, cindex, stage, one_hot=tm.one_hot, start=start)
     elif capture == PREDICT_CAPTURE_STAGED:
         predict_capture[PREDICT_CAPTURE_STAGED](
-            tm.model, ctx, n_rows, tm.fold_counts, cindex, cursor, stage, n_stages, one_hot=tm.one_hot,
+            tm.model, ctx, n_rows, tm.fold_counts, cindex, cursor, stage, n_stages, one_hot=tm.one_hot, start=start,
         )
     elif capture == PREDICT_CAPTURE_PER_TREE:
         predict_capture[PREDICT_CAPTURE_PER_TREE](
-            tm.model, ctx, n_rows, tm.fold_counts, cindex, cursor, stage, n_stages, one_hot=tm.one_hot,
+            tm.model, ctx, n_rows, tm.fold_counts, cindex, cursor, stage, n_stages, one_hot=tm.one_hot, start=start,
         )
     elif capture == PREDICT_CAPTURE_CLASS_STAGES:
         predict_capture[PREDICT_CAPTURE_CLASS_STAGES](
-            tm.model, ctx, n_rows, tm.fold_counts, cindex, cursor, stage, n_stages, one_hot=tm.one_hot,
+            tm.model, ctx, n_rows, tm.fold_counts, cindex, cursor, stage, n_stages, one_hot=tm.one_hot, start=start,
         )
     else:
         raise Error("predict_capture_linked_into: capture " + String(capture)
@@ -4508,6 +4509,7 @@ def predict_multi_linked_into(
     n_rows: Int,
     link_mode: Int,
     dst: MutPointer[Float32, MutUntrackedOrigin],
+    start: Int = 0,
 ) raises -> Int:
     """lane/cpu3-gbdt-b: `predict_multi_floats` with the row-major reshape
     and the probability link ON THE DEVICE, written straight into `dst`.
@@ -4535,7 +4537,7 @@ def predict_multi_linked_into(
     )
     predict(
         tm.model, ctx, n_rows, tm.fold_counts, cindex, cursor,
-        one_hot=tm.one_hot,
+        one_hot=tm.one_hot, start=start,
     )
     if n_rows <= 0:
         ctx.synchronize()

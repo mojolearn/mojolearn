@@ -1,0 +1,10 @@
+diff --git a/xtrees/tree_import.mojo b/xtrees/tree_import.mojo
+--- a/xtrees/tree_import.mojo
++++ b/xtrees/tree_import.mojo
+@@ -1913,5 +1913,5 @@
+         input_of.append(source)
+     plan.raw_width = inputs
+-    plan.codes = True
++    plan.codes = False  # SABOTAGE w1060-category-codes-hashed
+     var ordinal = Dict[Int, Int]()
+     for c in range(n):  # driver-loop: over the model's columns, once per load

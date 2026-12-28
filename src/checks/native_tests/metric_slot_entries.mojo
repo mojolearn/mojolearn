@@ -35,7 +35,7 @@ from metrics.slot_entry_device import metric_slot_run
 from metrics.slot_ops import MS_ACCURACY, MS_RAND, MS_ENTROPY, MS_R2, MS_KL, MS_MSE, MS_MAE, MS_RMSE, MS_ROC_AUC
 from metrics.host.metrics_oracle import host_accuracy_score, host_entropy
 from metrics.host.classification_oracle import host_rand_score, host_kl_divergence, host_binary_ranking
-from metrics.regression_sums import HostF32, host_r2_score, host_regression_error
+from core.regression_sums import HostF32, host_r2_score, host_regression_error
 from checks.native_tests.testsuite_cases import require
 
 comptime MSE_CASES = 8
@@ -176,7 +176,7 @@ def _case(which: Int) raises:
     elif which == 4:
         var a = _floats(3, True)
         var b = _floats(4, True)
-        _pair_case(MS_KL, "kl", none_i, none_i, a, b, False, n_only, Float64(host_kl_divergence(a, b, N)))
+        _pair_case(MS_KL, "kl", none_i, none_i, a, b, False, n_only, host_kl_divergence(a, b, N))
     elif which == 5:
         var a = _floats(5, False)
         var b = _floats(6, False)

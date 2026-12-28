@@ -31,6 +31,7 @@ from sequence.forecast_seq_schema import ets_spec_hook
 from sequence.sequence_schedule_schema import sequence_lr_schedule_hook
 from sequence.sequence_schema import sequence_optimizer_options_hook
 from signal.signal_schema import pelt_model_hook, wave_mode_hook, wavelet_name_hook, wp_path_hook
+from statespace.statespace_schema import uc_freq_noise_hook, uc_freq_seasonal_hook, uc_period_bounds_hook
 from survival.surv_member_words import surv_fit_options_hook, surv_tv_fit_options_hook
 from tokenizer.text_features_schema import tf_df_hook, tf_ngram_hook, tf_records_hook, tf_texts_hook
 from tokenizer.tokenizer_bytes_schema import tok_token_bytes_hook, tok_tokens_check_hook, tok_trained_hook
@@ -43,7 +44,7 @@ from training.schedule_spec_words import schedule_milestones_hook
 from transformer.nn_blocks_schema import nn_rope_scaling_hook
 from transformer.numeric_profile_spec import np_profile_block_hook
 from tsa.forecast_schema import arima_trend_hook
-from umap.manifold_schema import umap_metric_kwds_hook, umap_output_metric_kwds_hook, umap_target_metric_kwds_hook
+from umap.manifold_schema import tsne_metric_hook, umap_metric_kwds_hook, umap_output_metric_kwds_hook, umap_target_metric_kwds_hook
 from x_cluster.xcluster_schema import affinity_preference_hook, bgmm_covariance_prior_hook, bgmm_mean_prior_hook, bgmm_warm_start_hook, harmony_reference_hook, meanshift_seeds_hook, minibatch_init_hook, optics_metric_hook, som_codes_hook, som_importance_hook
 from x_cnn.nn_cnn_admit import nn_cnn_layer_hook
 from x_decomp.decomposition_schema import pca_n_components_hook
@@ -251,159 +252,171 @@ def schema_hooks_dispatch(code: Int, e: SchemaEstimator, at: Int, finals: List[S
         wp_path_hook(e, at, finals, words, validate)
         return
     if code == 65:
-        surv_fit_options_hook(e, at, finals, words, validate)
+        uc_freq_noise_hook(e, at, finals, words, validate)
         return
     if code == 66:
-        surv_tv_fit_options_hook(e, at, finals, words, validate)
+        uc_freq_seasonal_hook(e, at, finals, words, validate)
         return
     if code == 67:
-        tf_df_hook(e, at, finals, words, validate)
+        uc_period_bounds_hook(e, at, finals, words, validate)
         return
     if code == 68:
-        tf_ngram_hook(e, at, finals, words, validate)
+        surv_fit_options_hook(e, at, finals, words, validate)
         return
     if code == 69:
-        tf_records_hook(e, at, finals, words, validate)
+        surv_tv_fit_options_hook(e, at, finals, words, validate)
         return
     if code == 70:
-        tf_texts_hook(e, at, finals, words, validate)
+        tf_df_hook(e, at, finals, words, validate)
         return
     if code == 71:
-        tok_token_bytes_hook(e, at, finals, words, validate)
+        tf_ngram_hook(e, at, finals, words, validate)
         return
     if code == 72:
-        tok_tokens_check_hook(e, at, finals, words, validate)
+        tf_records_hook(e, at, finals, words, validate)
         return
     if code == 73:
-        tok_trained_hook(e, at, finals, words, validate)
+        tf_texts_hook(e, at, finals, words, validate)
         return
     if code == 74:
-        tok_errors_hook(e, at, finals, words, validate)
+        tok_token_bytes_hook(e, at, finals, words, validate)
         return
     if code == 75:
-        tok_extra_hook(e, at, finals, words, validate)
+        tok_tokens_check_hook(e, at, finals, words, validate)
         return
     if code == 76:
-        byte_lm_inference_tails_hook(e, at, finals, words, validate)
+        tok_trained_hook(e, at, finals, words, validate)
         return
     if code == 77:
-        byte_lm_late_option_hook(e, at, finals, words, validate)
+        tok_errors_hook(e, at, finals, words, validate)
         return
     if code == 78:
-        byte_lm_source_hook(e, at, finals, words, validate)
+        tok_extra_hook(e, at, finals, words, validate)
         return
     if code == 79:
-        byte_lm_trainer_tails_hook(e, at, finals, words, validate)
+        byte_lm_inference_tails_hook(e, at, finals, words, validate)
         return
     if code == 80:
-        cross_vendor_ints_hook(e, at, finals, words, validate)
+        byte_lm_late_option_hook(e, at, finals, words, validate)
         return
     if code == 81:
-        cross_vendor_text_hook(e, at, finals, words, validate)
+        byte_lm_source_hook(e, at, finals, words, validate)
         return
     if code == 82:
-        gen_key_hook(e, at, finals, words, validate)
+        byte_lm_trainer_tails_hook(e, at, finals, words, validate)
         return
     if code == 83:
-        gen_state_hook(e, at, finals, words, validate)
+        cross_vendor_ints_hook(e, at, finals, words, validate)
         return
     if code == 84:
-        optim_eps_pair_hook(e, at, finals, words, validate)
+        cross_vendor_text_hook(e, at, finals, words, validate)
         return
     if code == 85:
-        schedule_milestones_hook(e, at, finals, words, validate)
+        gen_key_hook(e, at, finals, words, validate)
         return
     if code == 86:
-        nn_rope_scaling_hook(e, at, finals, words, validate)
+        gen_state_hook(e, at, finals, words, validate)
         return
     if code == 87:
-        np_profile_block_hook(e, at, finals, words, validate)
+        optim_eps_pair_hook(e, at, finals, words, validate)
         return
     if code == 88:
-        arima_trend_hook(e, at, finals, words, validate)
+        schedule_milestones_hook(e, at, finals, words, validate)
         return
     if code == 89:
-        umap_metric_kwds_hook(e, at, finals, words, validate)
+        nn_rope_scaling_hook(e, at, finals, words, validate)
         return
     if code == 90:
-        umap_output_metric_kwds_hook(e, at, finals, words, validate)
+        np_profile_block_hook(e, at, finals, words, validate)
         return
     if code == 91:
-        umap_target_metric_kwds_hook(e, at, finals, words, validate)
+        arima_trend_hook(e, at, finals, words, validate)
         return
     if code == 92:
-        affinity_preference_hook(e, at, finals, words, validate)
+        tsne_metric_hook(e, at, finals, words, validate)
         return
     if code == 93:
-        bgmm_covariance_prior_hook(e, at, finals, words, validate)
+        umap_metric_kwds_hook(e, at, finals, words, validate)
         return
     if code == 94:
-        bgmm_mean_prior_hook(e, at, finals, words, validate)
+        umap_output_metric_kwds_hook(e, at, finals, words, validate)
         return
     if code == 95:
-        bgmm_warm_start_hook(e, at, finals, words, validate)
+        umap_target_metric_kwds_hook(e, at, finals, words, validate)
         return
     if code == 96:
-        harmony_reference_hook(e, at, finals, words, validate)
+        affinity_preference_hook(e, at, finals, words, validate)
         return
     if code == 97:
-        meanshift_seeds_hook(e, at, finals, words, validate)
+        bgmm_covariance_prior_hook(e, at, finals, words, validate)
         return
     if code == 98:
-        minibatch_init_hook(e, at, finals, words, validate)
+        bgmm_mean_prior_hook(e, at, finals, words, validate)
         return
     if code == 99:
-        optics_metric_hook(e, at, finals, words, validate)
+        bgmm_warm_start_hook(e, at, finals, words, validate)
         return
     if code == 100:
-        som_codes_hook(e, at, finals, words, validate)
+        harmony_reference_hook(e, at, finals, words, validate)
         return
     if code == 101:
-        som_importance_hook(e, at, finals, words, validate)
+        meanshift_seeds_hook(e, at, finals, words, validate)
         return
     if code == 102:
-        nn_cnn_layer_hook(e, at, finals, words, validate)
+        minibatch_init_hook(e, at, finals, words, validate)
         return
     if code == 103:
-        pca_n_components_hook(e, at, finals, words, validate)
+        optics_metric_hook(e, at, finals, words, validate)
         return
     if code == 104:
-        ica_fun_args_hook(e, at, finals, words, validate)
+        som_codes_hook(e, at, finals, words, validate)
         return
     if code == 105:
-        isomap_radius_hook(e, at, finals, words, validate)
+        som_importance_hook(e, at, finals, words, validate)
         return
     if code == 106:
-        lda_batch_size_hook(e, at, finals, words, validate)
+        nn_cnn_layer_hook(e, at, finals, words, validate)
         return
     if code == 107:
-        lda_prior_hook(e, at, finals, words, validate)
+        pca_n_components_hook(e, at, finals, words, validate)
         return
     if code == 108:
-        manifold_metric_hook(e, at, finals, words, validate)
+        ica_fun_args_hook(e, at, finals, words, validate)
         return
     if code == 109:
-        quantile_solver_options_hook(e, at, finals, words, validate)
+        isomap_radius_hook(e, at, finals, words, validate)
         return
     if code == 110:
-        func_kw_args_hook(e, at, finals, words, validate)
+        lda_batch_size_hook(e, at, finals, words, validate)
         return
     if code == 111:
-        onehot_drop_hook(e, at, finals, words, validate)
+        lda_prior_hook(e, at, finals, words, validate)
         return
     if code == 112:
-        prep_categories_hook(e, at, finals, words, validate)
+        manifold_metric_hook(e, at, finals, words, validate)
         return
     if code == 113:
-        rowtotal_columns_hook(e, at, finals, words, validate)
+        quantile_solver_options_hook(e, at, finals, words, validate)
         return
     if code == 114:
-        spline_knots_hook(e, at, finals, words, validate)
+        func_kw_args_hook(e, at, finals, words, validate)
         return
     if code == 115:
-        target_categories_hook(e, at, finals, words, validate)
+        onehot_drop_hook(e, at, finals, words, validate)
         return
     if code == 116:
+        prep_categories_hook(e, at, finals, words, validate)
+        return
+    if code == 117:
+        rowtotal_columns_hook(e, at, finals, words, validate)
+        return
+    if code == 118:
+        spline_knots_hook(e, at, finals, words, validate)
+        return
+    if code == 119:
+        target_categories_hook(e, at, finals, words, validate)
+        return
+    if code == 120:
         import_source_hook(e, at, finals, words, validate)
         return
     raise Error("mojolearn core: no schema hook " + String(code))

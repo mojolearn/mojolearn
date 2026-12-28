@@ -37,7 +37,7 @@ from optimize.words import (
     MW_BATCH, MW_METHOD, MW_OBJECTIVE, MW_MAXITER, MW_MAXFEV, MW_MAXCG, MW_SUBMAX, MW_INEXACT, MW_SX0, MW_SA, MW_SB,
     MW_MEQ, MW_MINEQ, MW_BOUNDED, MW_SCALED, MW_START, XF_LEN, XF_GTOL, XF_FTOL, XF_XTOL, XF_XRTOL, XF_ALPHA, XF_NORM,
     XF_C1, XF_C2, XF_EPS, XF_STEPMX, XF_FMIN, XF_RESCALE, XF_RADIUS, XF_MAX_RADIUS, XF_ETA, XF_PENALTY, XF_BARRIER,
-    XF_BARRIER_START, XF_BARRIER_TOL, XF_FACTOR, TF_NORMAL, KF_LEN, MIN_DIFFERENCED, MIN_KEPT, MW_SCHEME,
+    XF_BARRIER_START, XF_BARRIER_TOL, XF_FACTOR, TF_NORMAL, KF_LEN, MIN_DIFFERENCED, MIN_KEPT, MW_PLAN, MW_ROOM, MW_SCHEME,
 )
 from usermodel.arith import upow
 
@@ -75,6 +75,8 @@ struct OptMinRequest(Movable):
     var lent: Int      # lane w922: bits 0, 1, 2: x0, a, b lie on the device
     var bound: LentParts  # a program's args there, and their places in its plan (at `a`)
     var factor: Int    # trust-constr's factorization_method (words.mojo TF_*)
+    var plan: Int      # TF_AUGMENTED: the words of the system's plan behind the block's bounds, and a problem's room for its
+    var room: Int      # factor (trust_system.mojo)
 
     def __init__(out self, kind: Int, x0: Int, a: Int, b: Int, n: Int, m: Int, batch: Int, is_batch: Bool, x0_stride: Int,
                  a_stride: Int, b_stride: Int, alpha: Float64, bounded: Bool, tol_given: Bool, tol: Float64, meq: Int,
@@ -102,6 +104,8 @@ struct OptMinRequest(Movable):
         self.lent = 0
         self.bound = LentParts()
         self.factor = TF_NORMAL
+        self.plan = 0
+        self.room = 0
 
     def any_lent(self) -> Bool:
         return self.lent != 0 or self.bound.any()
@@ -245,8 +249,8 @@ def _trust_settings(v: OptOptions, method: Int, where: String, mut o: _Settings,
             raise Error("TypeError: " + where + ": options['factorization_method'] is a word, and the options hold numbers: "
                         + "give it as minimize's own argument factorization_method")
         if v.find("sparse_jacobian", seen) >= 0:
-            raise Error("NotImplementedError: " + where + ": options['sparse_jacobian'] is not available (the constraints' "
-                        + "matrix is dense)")
+            raise Error("NotImplementedError: " + where + ": options['sparse_jacobian'] is not available: the constraints' "
+                        + "matrix is of the kind it is given in, sparse or dense")
         return
     k = v.find("return_all", seen)
     o.trace = k >= 0 and v.values[k] != 0.0
@@ -515,6 +519,9 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
     elif method >= MIN_DOGLEG:
         ints[MW_SUBMAX] = o.submax
         ints[MW_INEXACT] = 1 if o.inexact else 0
+    if method == MIN_TRUST_CONSTR:
+        ints[MW_PLAN] = r.plan
+        ints[MW_ROOM] = r.room
     if scheme == DIFF_KEPT:
         ints[MW_METHOD] = MIN_KEPT + method
         ints[MW_SCHEME] = 1 if len(bounds) > KF_LEN else 0
@@ -580,7 +587,7 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
         p.b_stride = r.b_stride
         p.lent = r.lent
         p.bound = r.bound.copy()
-        var words = trust_rules_solve[not MEMBER_ROUTE_COLUMN_HOST](p, o.maxiter, o.f, bounds, r.meq, r.mineq, rules)
+        var words = trust_rules_solve[not MEMBER_ROUTE_COLUMN_HOST](p, o.maxiter, o.f, bounds, r.meq, r.mineq, rules, r.room)
         x = opt_put("x", words, 0, opt_out_shape(r.is_batch, r.batch, n))
         g = opt_put("grad", words, r.batch * n, opt_out_shape(r.is_batch, r.batch, n))
         for k in range(len(info)):  # PACK: the problems' info rows
@@ -593,7 +600,7 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
     if o.trace:
         var first = lent_home(r.x0, n) if r.lent & 1 != 0 else f5_lent[DType.float32](r.x0, n)
         visited.append(opt_iterates(table, OPT_OP_MIN_METHOD, r.x0, r.a, r.b, Int(bounds.unsafe_ptr()), ints, o.f, first,
-                                    r.start, matrix, Int(info[XI_ITER])))
+                                    r.start, matrix, Int(info[XI_ITER]), 1))
     _ = len(g.data)  # (Powell's: written through its address above)
     _ = len(bounds)
     var one = List[Int]()

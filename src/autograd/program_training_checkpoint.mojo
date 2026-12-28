@@ -52,6 +52,13 @@ the next `Program.fit` on arrays continues at that batch with no step lost or re
 shuffle or seed differ is refused in words (its row order would not be the saved one). Version 2 files load (no
 array record: an epoch boundary). Files are written as version 3.
 
+THE SCALER STATE (lane w1065; version 4). A checkpoint a fit with grad_scaler= writes (checkpoint_every, on arrays or
+on a source) also holds the GradScaler: after the array record the integers growth_interval, growth count and skipped
+steps, and at the end of the floats scale, growth_factor and backoff_factor. `Session.load_training` returns it on the
+program, and the next `Program.fit` gives it to the scaler it is called with (autograd/session_fit_member.mojo), so the
+scale, its growth count, the taken steps and the dropout masks go on as in the uninterrupted fit. A file without it is
+written as version 3, the bytes it was.
+
 An optimizer without groups is one group holding every parameter of the table. The container has slots for two
 state buffers; the third (lane fable-review-2: it was refused by name) rides in the extension's floats, so a file
 without one is the bytes it was.
@@ -98,12 +105,13 @@ comptime PT_SABOTAGE_SOURCE_UNBOUND = is_defined["MOJOLEARN_PT_SABOTAGE_SOURCE_U
 comptime PT_SABOTAGE_SOURCE_UNBOUND_HOST = is_defined["MOJOLEARN_PT_SABOTAGE_SOURCE_UNBOUND_HOST"]()
 
 comptime _PT_VERSION = 3
+comptime _PT_VERSION_SCALER = 4  # lane w1065: a file with THE SCALER STATE
 comptime _PT_VERSION_NO_ARRAY = 2  # lane driver-gaps: the version before THE ARRAY POSITION, still read
 comptime _PT_SOURCE_FIELDS_MAX = 64
 comptime _PT_GROUP_FLOATS = 13
 
 
-# `ProgramArrayPosition`: moved unchanged to the leaf autograd/program_array_position.mojo (sub-lane split-stack-nn: the
+# `ProgramArrayPosition`: moved unchanged to autograd/program_array_position.mojo (sub-lane split-stack-nn: the
 # session state store holds one without compiling this writer)
 from autograd.program_array_position import ProgramArrayPosition
 
@@ -180,7 +188,7 @@ def program_training_save_at[E: Exec & Movable & Deinitable, KIND: Int](
     ck.section_kind = CKPT_SECTION_PROGRAM_TRAINING
     ck.offsets.append(0)
     var n = 0
-    ck.ext_ints.append(Int64(_PT_VERSION))
+    ck.ext_ints.append(Int64(_PT_VERSION_SCALER if array.scaler.present else _PT_VERSION))
     ck.ext_ints.append(Int64(len(handles)))
     for k in range(len(handles)):  # driver-loop: over the parameter table
         n += shapes[k].count()
@@ -291,6 +299,13 @@ def program_training_save_at[E: Exec & Movable & Deinitable, KIND: Int](
         ck.ext_ints.append(Int64(1) if array.shuffle else Int64(0))
         ck.ext_ints.append(_hi(array.seed))
         ck.ext_ints.append(_lo(array.seed))
+    if array.scaler.present:  # lane w1065 (version 4): THE SCALER STATE
+        ck.ext_ints.append(Int64(array.scaler.growth_interval))
+        ck.ext_ints.append(Int64(array.scaler.tracker))
+        ck.ext_ints.append(Int64(array.scaler.skipped))
+        ck.ext_floats.append(array.scaler.scale)
+        ck.ext_floats.append(array.scaler.growth_factor)
+        ck.ext_floats.append(array.scaler.backoff_factor)
     s[].ex.sync()
     # the file is replaced whole (training/checkpoint.mojo): an interrupted save leaves the previous checkpoint
     comptime if (PT_SABOTAGE_IN_PLACE and E.IS_DEVICE) or (PT_SABOTAGE_IN_PLACE_HOST and not E.IS_DEVICE):
@@ -366,11 +381,11 @@ def program_training_load[E: Exec & Movable & Deinitable, KIND: Int](
     var r = _Reader(len(ck.ext_ints))
     var float_at = 0
     var version = r.take(ck.ext_ints, what)
-    if version != _PT_VERSION and version != _PT_VERSION_NO_ARRAY:
+    if version != _PT_VERSION and version != _PT_VERSION_NO_ARRAY and version != _PT_VERSION_SCALER:
         # audit-driver (2026-12-08): the versions in words, as the distributed record's refusal names them
         raise Error(what + ": unknown version " + String(version) + " (this Mojolearn reads training checkpoint "
-                    + "versions " + String(_PT_VERSION_NO_ARRAY) + " and " + String(_PT_VERSION)
-                    + "; load it with the Mojolearn that wrote it)")
+                    + "versions " + String(_PT_VERSION_NO_ARRAY) + ", " + String(_PT_VERSION) + " and "
+                    + String(_PT_VERSION_SCALER) + "; load it with the Mojolearn that wrote it)")
     var count = r.take(ck.ext_ints, what)
     if count < 1 or ck.j_count() != count:
         raise Error(what + ": wrong parameter table length")
@@ -490,7 +505,7 @@ def program_training_load[E: Exec & Movable & Deinitable, KIND: Int](
         out.source.target = r.take(ck.ext_ints, what)
         if out.source.target != 0 and out.source.target != BS_FIELD_TARGETS:
             raise Error(what + ": invalid source target field")
-    if version == _PT_VERSION:
+    if version != _PT_VERSION_NO_ARRAY:
         # lane driver-gaps: THE ARRAY POSITION (module note)
         var arrayed = r.take(ck.ext_ints, what)
         if arrayed != 0 and arrayed != 1:
@@ -510,6 +525,22 @@ def program_training_load[E: Exec & Movable & Deinitable, KIND: Int](
             if not program_training_array_position_ok(out.array.epoch, out.array.batch, out.array.rows,
                                                       out.array.batch_size, shuffled, epoch):
                 raise Error(what + ": invalid array position")
+    if version == _PT_VERSION_SCALER:
+        # lane w1065: THE SCALER STATE (module note), assigned as load_state_dict assigns it (torch checks no bound there)
+        ref sc = out.array.scaler
+        sc.present = True
+        sc.growth_interval = r.take(ck.ext_ints, what)
+        sc.tracker = r.take(ck.ext_ints, what)
+        sc.skipped = r.take(ck.ext_ints, what)
+        if len(ck.ext_floats) - float_at < 3:
+            raise Error(what + ": truncated scaler state")
+        sc.scale = ck.ext_floats[float_at]
+        sc.growth_factor = ck.ext_floats[float_at + 1]
+        sc.backoff_factor = ck.ext_floats[float_at + 2]
+        float_at += 3
+        if (sc.growth_interval < 1 or sc.tracker < 0 or sc.skipped < 0
+                or not (sc.scale >= Float32(0) and sc.scale <= Float32.MAX_FINITE)):
+            raise Error(what + ": invalid scaler state")
     if r.at != len(ck.ext_ints) or float_at != len(ck.ext_floats):
         raise Error(what + ": trailing records")
     if expect.present:

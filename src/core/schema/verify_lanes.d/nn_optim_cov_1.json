@@ -84,7 +84,7 @@
    "expect": [{"name": "array", "values": [1.0, 0.0], "atol": 0}]},
 
   {"lane": "identity.cov.nn_optim.adam.set_state", "profile": "identity",
-   "note": "Adam(lr=1, betas=(0.5, 0.75), eps=1): set_lr(0.5), set_t(1), set_exp_avg([4, -9.5]), set_exp_avg_sq([8, 32]), then a step on p = [1, -1] with g = [2, -4]. By hand (torch/optim/adam.py _single_tensor_adam at t = 2): m = 0.5 m + 0.5 g = [3, -6.75], over 1 - 0.25 = 0.75 [4, -9]; v = 0.75 v + 0.25 g^2 = [7, 28], over 1 - 0.5625 = 0.4375 [16, 64], roots 4 and 8, plus eps 5 and 9; the update 0.5 x [4 / 5, -9 / 9] = [0.4, -0.5]; p = [0.6, -0.5] to 1e-6. The step count left at 0 (t = 1) divides by 0.5 and 0.25: 0.524 for 0.6. Tamper: the step's first parameter.",
+   "note": "Adam(lr=1, betas=(0.5, 0.75), eps=1): set_lr(0.5), set_t(1), set_exp_avg([4, -9.5]), set_exp_avg_sq([8, 32]), then a step on p = [1, -1] with g = [2, -4]. By hand (torch/optim/adam.py _single_tensor_adam at t = 2): m = 0.5 m + 0.5 g = [3, -6.75], over 1 - 0.25 = 0.75 [4, -9]; v = 0.75 v + 0.25 g^2 = [7, 28], over 1 - 0.5625 = 0.4375 [16, 64], roots 4 and 8, plus eps 5 and 9; the update 0.5 x [4 / 5, -9 / 9] = [0.4, -0.5]; p = [0.6, -0.5] to 1e-6. The step count left at 0 (t = 1) divides by 0.5 and 0.25: 0.523 for 0.6. Tamper: the step's first parameter.",
    "estimator": "Adam", "construct": {"lr": 1.0, "betas": [0.5, 0.75], "eps": 1.0}, "fit": false, "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "set_lr", "values": [{"key": "value", "kind": "float", "number": 0.5}]},

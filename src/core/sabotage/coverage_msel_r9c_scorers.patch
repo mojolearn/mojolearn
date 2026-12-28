@@ -1,13 +1,13 @@
 diff --git a/metrics/msel_scorer_run.mojo b/metrics/msel_scorer_run.mojo
-index 4a61d82448..4a61d82449 100644
 --- a/metrics/msel_scorer_run.mojo
 +++ b/metrics/msel_scorer_run.mojo
-@@ -1695,7 +1695,7 @@ def _response_regression(route: MetricRoute, label_words: List[String], row: Mse
-         var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=response)
-         column = List[Float32](length=max(count, 1), fill=0.0)
-         for i in range(count):  # driver-loop: over the side's rows (classes[-1]'s probability column)
--            column[i] = src[unsafe_offset=2 * i + 1]
-+            column[i] = src[unsafe_offset=2 * i]  # SABOTAGE
-         pred = Int(column.unsafe_ptr())
+@@ -1461,8 +1461,8 @@
+         kept.map(truth, MAP_CODES, _label_numbers(route, label_words, row, truth, count))
+     var width = max(cols, 1)
+     if classes == 2 and width == 2 and row.op == MEMBER_OP_PREDICT_PROBA:
+-        kept.map(response, MAP_PICK, metric_pick(2, [1]))  # classes[-1]'s probability column
++        kept.map(response, MAP_PICK, metric_pick(2, [0]))  # SABOTAGE coverage-bindings-msel_r9c_scorers: classes[0]'s
          width = 1
+     kept.beside(route)
      if width != 1:
+         raise Error("ValueError: y_true and y_pred have different number of output (1!=" + String(width) + ")")

@@ -4,7 +4,7 @@
 """The kernels of the default regression metrics (r2_score, weighted or not, mean_squared_error, mean_absolute_error,
 root_mean_squared_error) over Float32 rows on the device.
 
-The terms and the tree of additions are metrics/regression_sums.mojo's, the host column's too: Float32 terms, sums in
+The terms and the tree of additions are core/regression_sums.mojo's, the host column's too: Float32 terms, sums in
 binary64 (core/d64_words.mojo: the double unit on NVIDIA and AMD, correctly rounded integer arithmetic on an Apple GPU),
 one tree of the number of rows. One block of threads folds a chunk's slab by halving, whatever its size; the chunks'
 totals fold on the device level by level. One binary64 comes home a sum, and the quotient and the root are the host's,
@@ -17,13 +17,14 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.math import ceildiv
 from std.memory import stack_allocation
-from core.d64_words import D64, dadd, dv
+from checks.numerics import ftz
+from core.d64_words import D64, dadd, dfrom_f32, dv, dw
 from metrics.checks.pinned_sum import (
     PINNED_SUM_TPB, PINNED_SUM_W, chunk_count, fold_scratch_len, linear_block_id, physical_block_count,
 )
-from metrics.regression_sums import (
+from core.regression_sums import (
     SLAB_W, SUM_ABSOLUTE, SUM_SQUARED, SUM_VALUES, r2_ratio, regression_centre, regression_mean, regression_term,
-    regression_weighed,
+    regression_weighed, score_quotient, score_squared, score_weight_check,
 )
 
 comptime _F32 = MutPointer[Float32, MutAnyOrigin]
@@ -142,6 +143,44 @@ def term_chunks_kernel[KIND: Int, CENTRED: Bool, WEIGHTED: Bool, block_size: Int
         chunk += physical_block_count()
 
 
+def score_chunks_kernel[SQUARED: Bool, WEIGHTED: Bool, block_size: Int](
+    y: _F32, prediction: _F32, w: _F32, n: Int32, cols: Int32, column: Int32, centre_low: UInt32, centre_high: UInt32,
+    first_out: _D64, spreads: _D64,
+):
+    """One output of a regressor's own `score` (`own_r2_score`), column `column` of row-major blocks of `cols`: each chunk's
+    total of the targets, or SQUARED of the squared residuals and, in `spreads`, of the targets' squares about the centre,
+    whose binary64 word comes as two halves; WEIGHTED: each term times its row's weight."""
+    comptime R = PINNED_SUM_W // block_size
+    var tid = Int(thread_idx.x)
+    var chunk = linear_block_id()
+    var centre = (UInt64(centre_high) << 32) | UInt64(centre_low)
+    while chunk < chunk_count(Int(n)):
+        var first = SIMD[DType.uint64, R](0)
+        var second = SIMD[DType.uint64, R](0)
+        comptime for r in range(R):
+            var i = chunk * PINNED_SUM_W + tid + r * block_size
+            if i < Int(n):
+                var value = y.unsafe_load(i * Int(cols) + Int(column))
+                var term = dfrom_f32(ftz(value))
+                comptime if SQUARED:
+                    term = score_squared(value, dfrom_f32(ftz(prediction.unsafe_load(i * Int(cols) + Int(column)))))
+                    var about = score_squared(value, centre)
+                    comptime if WEIGHTED:
+                        about = regression_weighed(about, w.unsafe_load(i))
+                    second[r] = about
+                comptime if WEIGHTED:
+                    term = regression_weighed(term, w.unsafe_load(i))
+                first[r] = term
+        var total = slab_sum64[block_size](first)
+        if tid == 0:
+            first_out.unsafe_store(chunk, total)
+        comptime if SQUARED:
+            var spread = slab_sum64[block_size](second)
+            if tid == 0:
+                spreads.unsafe_store(chunk, spread)
+        chunk += physical_block_count()
+
+
 @always_inline
 def _at(mut rows: DeviceBuffer[DType.float32]) -> _F32:
     """The rows' device address; the caller keeps the buffer past the launch that reads it."""
@@ -168,6 +207,61 @@ def _sums[KIND: Int, CENTRED: Bool, WEIGHTED: Bool, block_size: Int](
     _ = errors^
     _ = spreads^
     return (first, second)
+
+
+def _score_sums[SQUARED: Bool, WEIGHTED: Bool](
+    ctx: DeviceContext, y: _F32, prediction: _F32, w: _F32, n: Int, cols: Int, column: Int, centre: Float64,
+) raises -> Tuple[Float64, Float64]:
+    """The totals of `score_chunks_kernel`'s two sums (the second 0.0 but SQUARED). The caller keeps the operands."""
+    var chunks = chunk_count(n)
+    var first = ctx.enqueue_create_buffer[DType.uint64](chunks)
+    var spreads = ctx.enqueue_create_buffer[DType.uint64](chunks if SQUARED else 1)
+    var word = dw(centre)
+    ctx.enqueue_function[score_chunks_kernel[SQUARED, WEIGHTED, PINNED_SUM_TPB]](
+        y, prediction, w, Int32(n), Int32(cols), Int32(column), UInt32(word & 0xFFFFFFFF), UInt32(word >> 32),
+        first.unsafe_ptr(), spreads.unsafe_ptr(), grid_dim=chunks, block_dim=PINNED_SUM_TPB,
+    )
+    var total = fold_total64(ctx, first, chunks)
+    var spread = Float64(0.0)
+    comptime if SQUARED:
+        spread = fold_total64(ctx, spreads, chunks)
+    _ = first^
+    _ = spreads^
+    return (total, spread)
+
+
+def own_r2_score[WEIGHTED: Bool](
+    ctx: DeviceContext, mut y: DeviceBuffer[DType.float32], mut prediction: DeviceBuffer[DType.float32],
+    mut w: DeviceBuffer[DType.float32], n: Int, cols: Int, mut finite: Bool,
+) raises -> Float64:
+    """A regressor's own `score` over n rows (at least 2) of `cols` outputs on the device: the terms, the tree and the bits of
+    the host's (metricsfn/member_score.mojo `member_score_r2_weighted`), the outputs' R^2 averaged uniformly. `finite` comes
+    back False where a sum is not: some number among the targets or the predictions is not, and the caller refuses it. `w`,
+    the rows' weights, is read only WEIGHTED."""
+    var over = Float64(n)
+    comptime if WEIGHTED:
+        over = value_sum64[PINNED_SUM_TPB](ctx, w, n)
+        score_weight_check(over)
+    var values = Float64(0.0)
+    finite = True
+    for j in range(cols):  # driver-loop: over the outputs of a score (two launches and their folds each)
+        var total = _score_sums[False, WEIGHTED](ctx, _at(y), _at(prediction), _at(w), n, cols, j, 0.0)[0]
+        var got = _score_sums[True, WEIGHTED](ctx, _at(y), _at(prediction), _at(w), n, cols, j, total / over)
+        if got[0] - got[0] != 0.0 or got[1] - got[1] != 0.0:
+            finite = False
+            return 0.0
+        values += score_quotient(got[0], got[1])
+    return values / Float64(cols)
+
+
+def value_sum64[block_size: Int](ctx: DeviceContext, mut rows: DeviceBuffer[DType.float32], n: Int, gx: Int = 0) raises -> Float64:
+    """The sum of n Float32 rows (n at least 1): silhouette_score's over its samples' scores."""
+    var none = ctx.enqueue_create_buffer[DType.float32](1)
+    var other = ctx.enqueue_create_buffer[DType.float32](1)
+    var got = _sums[SUM_VALUES, False, False, block_size](ctx, _at(rows), _at(other), _at(none), n, Float32(0.0), gx)
+    _ = none^
+    _ = other^
+    return got[0]
 
 
 def regression_error[absolute: Bool = False, root: Bool = False, block_size: Int = 256](

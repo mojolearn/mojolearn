@@ -18,6 +18,7 @@ from sequence.exec_device import DeviceExec
 from sequence.exec_trait import Exec
 from sequence.ops import FP
 from autograd.amp_scaler import AmpScaler, amp_scaler_at  # lane mixed-precision2: Program.fit(grad_scaler=)
+from autograd.amp_scaler import amp_scaler_saved, amp_scaler_restore  # lane w1065: its state in a checkpoint
 from autograd.autograd_program_run import program_fit_loss_kind
 from autograd.batch_source import ProgramTrainingSource, batch_source_part_of
 from autograd.ops_api import OpsSession, OPS_HOST, OPS_DEVICE
@@ -27,8 +28,8 @@ from autograd.program_entries import (
 from autograd.program_io import ProgramInput
 from autograd.program_runtime import FitExtras
 from autograd.program_runtime import ProgramFitPeriod  # lane driver-gaps
-from autograd.program_training_checkpoint import program_training_save
 from autograd.program_training_checkpoint import program_training_save_at, ProgramArrayPosition  # lane driver-gaps
+from autograd.amp_words import ProgramScalerState  # lane w1065: a checkpoint's scaler
 from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink
 from autograd.session_parts import (
     SESSION_Q_PROGRAM_FIT, SESSION_Q_PROGRAM_FIT_IF, session_part_open, session_call_arrays, session_call_sink,
@@ -40,6 +41,12 @@ from autograd.session_store import _SlotPtr
 comptime _F64P = Pointer[Float64, MutUntrackedOrigin]
 
 
+@always_inline
+def _scaler_at(address: Int) -> MutPointer[AmpScaler, MutUntrackedOrigin]:
+    """The GradScaler at a registry address (autograd/amp_scaler.mojo THE REGISTRY; its member state keeps it)."""
+    return MutPointer[AmpScaler, MutUntrackedOrigin](unsafe_from_address=address)
+
+
 def _fit_grad_scaler(handle: Int) raises -> Int:
     """lane mixed-precision2: Program.fit's grad_scaler value: the address of an ENABLED nn.GradScaler's state
     (autograd/amp_scaler.mojo THE REGISTRY), 0 for a disabled one (torch's pass-through); anything else refused."""
@@ -48,9 +55,16 @@ def _fit_grad_scaler(handle: Int) raises -> Int:
         address = amp_scaler_at(member_state_find(handle)[].state)
     if address == 0:
         raise Error("TypeError: Program.fit(grad_scaler=) takes a mojolearn.nn.GradScaler")
-    if not MutPointer[AmpScaler, MutUntrackedOrigin](unsafe_from_address=address)[].enabled:
+    if not _scaler_at(address)[].enabled:
         return 0
     return address
+
+
+def _scaler_state(address: Int) -> ProgramScalerState:
+    """Lane w1065: the state a checkpoint of this fit keeps of the enabled GradScaler at `address` (0: none)."""
+    if address == 0:
+        return ProgramScalerState()
+    return amp_scaler_saved(_scaler_at(address)[])
 
 
 def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
@@ -90,11 +104,18 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
     # lane mixed-precision2: grad_scaler (fit's final 19, after lane dist-train's 17 and 18; fit_if takes none): an
     # enabled nn.GradScaler's state, the loop's SCALED instance (a disabled scaler passes through: the plain fit)
     var scaler_address = 0
-    if not if_form and not a.nil(19):
+    var scaler_given = not if_form and not a.nil(19)
+    if scaler_given:
         scaler_address = _fit_grad_scaler(a.handle_of(19))
-        if scaler_address != 0 and (streamed or tol_given or not a.nil(12) or a.integer(13, "validation", 0) > 0):
-            raise Error("NotImplementedError: Program.fit(grad_scaler=) trains arrays without source=, tol=, "
-                        + "schedule= or validation=")
+    # lane w1065: a program loaded from a checkpoint a scaled fit wrote gives the saved state to the scaler of its next
+    # fit, once (one Bool test a fit for every other program); torch's user loads scaler.state_dict() beside the model's
+    if slot[].array_at.scaler.present:
+        if not scaler_given:
+            raise Error("ValueError: Program.fit: the training checkpoint was written by a fit with grad_scaler=; give "
+                        + "grad_scaler= a mojolearn.nn.GradScaler, which takes the saved scale and growth count (or a "
+                        + "disabled one to train unscaled from here)")
+        if scaler_address != 0:
+            amp_scaler_restore(_scaler_at(scaler_address)[], slot[].array_at.scaler)
     var curve = List[Float32](length=count, fill=Float32(0))
     if streamed:
         # ops_program_fit_source_py (bindings/autograd_program_pyapi_door.mojo:655)
@@ -151,7 +172,8 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
                     break
                 var part = List[Float32](length=left, fill=Float32(0))
                 var r = program_fit_source[E, KIND](sid, pid, src[], kind, delta, opt, params, left, cap,
-                                                    FP(unsafe_from_address=Int(part.unsafe_ptr())), 0, 0)
+                                                    FP(unsafe_from_address=Int(part.unsafe_ptr())), 0, 0,
+                                                    scaler_address)
                 for k in range(r.branches[2]):  # driver-loop: over this period's loss words
                     words.append(part[k])
                 ran += r.branches[2]
@@ -159,18 +181,23 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
                 taken += moved
                 source[].spec.epoch = r.epoch
                 source[].spec.consumed = r.consumed
-                _ = program_training_save[E, KIND](sid, pid, opt, path, batch_source_part_of(source[].spec))
+                var state = ProgramArrayPosition()  # (no array position: the source part holds the fit's)
+                state.scaler = _scaler_state(scaler_address)  # lane w1065: each period's fit left the scaler at its end
+                _ = program_training_save_at[E, KIND](sid, pid, opt, path, batch_source_part_of(source[].spec), state)
                 if moved <= 0:
                     # audit-dist (2026-12-07): a period that consumed no batch (a source with no batches) would
                     # repeat forever, rewriting the file each time; the position cannot move, so the fit ends here
                     break
+            slot[].array_at.scaler = ProgramScalerState()  # lane w1065: a loaded scaler state was taken
             _fit_kept(slot, words, ran, False, 0, 0)
             _fit_out(slot, sink)
             return
         var result = program_fit_source[E, KIND](sid, pid, src[], kind, a.f32(7, "huber_delta"), opt, params, count,
-                                                 max_steps, FP(unsafe_from_address=Int(curve.unsafe_ptr())), 0, 0)
+                                                 max_steps, FP(unsafe_from_address=Int(curve.unsafe_ptr())), 0, 0,
+                                                 scaler_address)
         source[].spec.epoch = result.epoch
         source[].spec.consumed = result.consumed
+        slot[].array_at.scaler = ProgramScalerState()  # lane w1065: as above
         _fit_kept(slot, curve, result.branches[2], False, 0, 0)
         _fit_out(slot, sink)
         return
@@ -188,9 +215,9 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
         if ck_path.byte_length() == 0:
             raise Error("ValueError: Program.fit: checkpoint_every needs checkpoint_path, the file each period "
                         + "replaces")
-        if tol_given or scaler_address != 0 or not a.nil(12) or a.integer(13, "validation", 0) > 0:
+        if tol_given or not a.nil(12) or a.integer(13, "validation", 0) > 0:
             raise Error("ValueError: Program.fit(checkpoint_every=) on arrays takes no tol= (a stop may undo epochs "
-                        + "after a checkpoint), grad_scaler=, schedule= or validation=")
+                        + "after a checkpoint), schedule= or validation=")
     if (kind == 0) == targets_given:
         raise Error("ValueError: omit targets only when loss='output'")
     var tol = Float32(0)
@@ -213,9 +240,9 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
     # test a fit for every other program); the position is used once
     var array_first = 0
     if slot[].array_at.present:
-        if if_form or extras_wanted or scaler_address != 0:
+        if if_form or extras_wanted:
             raise Error("ValueError: Program.fit continues a checkpoint taken inside an epoch as a plain fit on "
-                        + "arrays: no condition, schedule=, validation= or grad_scaler=")
+                        + "arrays: no condition, schedule= or validation=")
         var rows = owners[0].shape.d[0] if len(owners) > 0 else 0
         slot[].array_at.refuse(rows, batch, a.truthy(o + 5), seed_word, _optimizer_epoch[E](s, opt))
         array_first = slot[].array_at.batch
@@ -234,6 +261,7 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
             period.batch_size = batch
             period.shuffle = a.truthy(o + 5)
             period.seed = seed_word
+            period.scaler = scaler_address  # lane w1065: saved with the training state (0: none)
             period_at = Int(Pointer(to=period))
         var branches = program_fit_native[E, KIND](sid, pid, owners^, target_owners^, kind, a.f32(o + 7,
             "huber_delta"), opt, params, count, batch, a.truthy(o + 5), seed_word,
@@ -286,7 +314,8 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
         extras.val_curve = Int(val_curve.unsafe_ptr())
     var ran = program_fit_extras[E, KIND](sid, pid, owners^, target_owners^, val_owners^, val_target_owners^, kind,
         a.f32(7, "huber_delta"), opt, params, count, batch, a.truthy(5), seed_word,
-        FP(unsafe_from_address=Int(curve.unsafe_ptr())), tol, patience, extras)
+        FP(unsafe_from_address=Int(curve.unsafe_ptr())), tol, patience, extras, scaler_address)
+    slot[].array_at.scaler = ProgramScalerState()  # lane w1065: a loaded scaler state was taken
     _fit_kept(slot, curve, ran[2], False, 0, 0)
     if has_validation:
         slot[].has_validation = True
@@ -319,6 +348,7 @@ def _program_period_write[E: Exec & Movable & Deinitable, KIND: Int](address: In
             position.batch_size = per[].batch_size
             position.shuffle = per[].shuffle
             position.seed = per[].seed
+        position.scaler = _scaler_state(per[].scaler)  # lane w1065 (the loop brought it to the period's step)
         var no_source = ProgramTrainingSource()
         _ = program_training_save_at[E, KIND](per[].sid, per[].pid, per[].optimizer, per[].path, no_source,
                                               position)

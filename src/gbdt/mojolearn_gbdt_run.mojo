@@ -32,6 +32,7 @@ from gbdt.estimator import (
 from gbdt.resident_model import (
     GBDT_MODEL_REGISTRY,
     ResidentGbdtModel,
+    gbdt_resident_oob,
     gbdt_resident_predict,
 )
 
@@ -107,15 +108,34 @@ def _gbdt_locked_predict(
     out_i64: MutPointer[Int64, MutUntrackedOrigin],
     mode: Int,
     row_major: Bool,
+    start: Int,
 ) raises -> Int:
     """`gbdt_resident_predict` under the lock word. Called with the GIL
     released."""
     var word = _gbdt_lock_word()
     _gbdt_lock(word)
     try:
-        var width = gbdt_resident_predict(handle, x, n_rows, out_f32, out_f64, out_i64, mode, row_major)
+        var width = gbdt_resident_predict(handle, x, n_rows, out_f32, out_f64, out_i64, mode, row_major, start)
         _gbdt_unlock(word)
         return width
+    except error:
+        _gbdt_unlock(word)
+        raise error^
+
+
+def _gbdt_locked_oob(
+    handle: Int, x: MutPointer[Float32, MutUntrackedOrigin], n_rows: Int, y: Int, w: Int, start: Int, n_stages: Int,
+    class_stages: Bool, seed: UInt64, loss: Int, subsample: Float32, alpha: UInt64, dst: Int,
+) raises -> Int:
+    """`gbdt_resident_oob` under the lock word, as `_gbdt_locked_predict`:
+    both write the entry's workspace."""
+    var word = _gbdt_lock_word()
+    _gbdt_lock(word)
+    try:
+        var wrote = gbdt_resident_oob(handle, x, n_rows, y, w, start, n_stages, class_stages, seed, loss, subsample,
+                                      alpha, dst)
+        _gbdt_unlock(word)
+        return wrote
     except error:
         _gbdt_unlock(word)
         raise error^

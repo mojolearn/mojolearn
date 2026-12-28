@@ -14,7 +14,7 @@ from core.metrics_program_plan import (
 )
 from core.family_cast_impl import family_min_f32, family_max_f32
 from metrics.metric_side_run import (
-    side_all_finite, side_classes, side_coded, side_listed, side_on_device, side_one_class,
+    SIDE_SCAN_SHARE, side_all_finite, side_classes, side_coded, side_flagged, side_listed, side_one_class,
 )
 from metrics.metrics_exp_common_run import MX_NONE
 from metrics.metric_lent import CurveLent
@@ -467,10 +467,8 @@ def top_k_options_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols:
     if k >= nc:
         warn = 1
     var threshold = Float32(0.0)
-    if binary and k == 1:
-        if side_on_device(scores):
-            raise Error("RuntimeError: top_k_accuracy_score with k=1 on two classes reads host scores")
-        threshold = top_k_threshold(scores, n)
+    if binary and k == 1:  # (`top_k_threshold`'s rule, over the scores as the route reads them)
+        threshold = Float32(0.0) if side_flagged(route, scores, n, SIDE_SCAN_SHARE) else Float32(0.5)
     var plan = MetricProgramPlan()
     var got = top_k_stages(plan, n, binary, k, cols, threshold, w != 0)
     var addresses = List[Int]()

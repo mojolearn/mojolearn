@@ -69,7 +69,7 @@ reaches them: `exog_regression_kernel` (`estimate_x0.mojo`, the exog block of
 beside `y` (`batched_fit_x`), `beta` packed after `mu` and copied through the
 Jones transform, `obs_intercept_kernel` and the `has_exog` arms of the loop
 kernel (`batched_kalman.mojo`, DEVIATION 995's fold), and
-`prepare_future_data`'s one-difference arm (`arima_helpers.mojo`). The
+`prepare_future_data` (`arima_helpers.mojo`). The
 regressors arrive in the filter's layout, `[bid*n_exog*n + i*n + t]`
 (`arima/exog_layout.mojo`).
 
@@ -77,8 +77,8 @@ regressors arrive in the filter's layout, `[bid*n_exog*n + i*n + t]`
 (`arima/estimator.mojo:409-545`, `batched_arima.mojo:287-348`) are mirrored
 for `start == n_obs`: the differencing, the non-finite refusal on the filter
 input, the untransformed copy of the parameters, the filter with
-`fc_steps`, `finalize_forecast`'s one-difference `_undiff_kernel`
-(`arima_helpers.mojo:76-152`) and `copy_forecast_kernel`
+`fc_steps`, `finalize_forecast`'s `undiff_kernel`
+(`arima_helpers.mojo`) and `copy_forecast_kernel`
 (`batched_arima.mojo:261-277`).
 
 EVERY FILTER PASS IS ON A DIFFERENCED ORDER (`n_diff = 0`). The fit
@@ -88,9 +88,9 @@ diffuse kappa, DEVIATION 677's negative code) are unreachable from the
 public door. They are not restated; `_kalman` raises by name if a caller
 ever hands it `n_diff != 0`.
 
-WHAT IS REFUSED BY NAME (`arima_host_refuse_unrestated`, the binding calls it
-after the GPU binding's own validation): `d + D == 2` (the second difference and `_undiff_kernel[True]`).
-That arm is spelled on the device. `p + q + k == 0` is served: a seasonal
+EVERY ORDER THE DEVICE SERVES IS SERVED HERE (`validate_order` bounds both), `d + D == 2` included: the second
+difference, its undifferencing and the regressors' future, in the device kernels' own statements
+(`_second_difference`, `_finalize_forecast`, `_prepare_future`, `arima_host_predict`). `p + q + k == 0` is served: a seasonal
 model's sigma2 comes from the seasonal least squares, and a model of
 regressors alone (a trend) from what their regression leaves.
 
@@ -248,23 +248,6 @@ struct ArimaHostOrder(Copyable, Movable, ImplicitlyCopyable):
         return ArimaHostOrder(self.p, 0, self.q, self.P, 0, self.Q, self.s, self.k, self.n_exog)
 
 
-def arima_host_refuse_unrestated(order: ArimaHostOrder, who: String) raises:
-    """The parameter values whose arms this file does not restate, refused by
-    name (see WHAT IS REFUSED BY NAME above). Called after the device's own
-    `validate_order`, so every value that reaches here is one the GPU accepts."""
-    # lane sfix-ts (2026-12-06): p, q, P and Q above 1 are served (module
-    # note); their refusals are gone, the device's validate_order bounds them
-    var tail = String(
-        "; the CPU form covers d + D of at most 1; use a GPU for other orders"
-    )
-    if order.d + order.D > 1:
-        raise Error(
-            who + ": no CPU implementation of ARIMA with d + D = "
-            + String(order.d + order.D)
-            + " (the second difference and its two-term undifferencing)" + tail
-        )
-
-
 def _zeros(n: Int) -> List[Float32]:
     return List[Float32](length=n, fill=Float32(0.0))
 
@@ -372,21 +355,63 @@ def _unpack(x: List[Float32], order: ArimaHostOrder, batch_size: Int) -> ArimaHo
 # ===========================================================================
 
 
+def _two_periods(order: ArimaHostOrder) -> Tuple[Int, Int]:
+    """The two differences' periods when `d + D == 2`, as the device names them."""
+    return (1 if order.d != 0 else order.s, 1 if order.d == 2 else order.s)
+
+
+def _second_difference(y: List[Float32], batch_size: Int, n_obs: Int, order: ArimaHostOrder) -> List[Float32]:
+    """`batched_second_diff_kernel` (`tsa/impl/linalg/batched/matrix.mojo`), statement for statement: `in[i + p1 + p2] -
+    in[i + p1] - in[i + p2] + in[i]`, left to right, each operand and each intermediate flushed. The series are
+    independent: contiguous ranges of them across the workers."""
+    var periods = _two_periods(order)
+    var p1 = periods[0]
+    var p2 = periods[1]
+    var n_out = n_obs - p1 - p2
+    var out = _zeros(max(1, n_out * batch_size))
+    var src = host_list_ptr(y)
+    var dst = host_list_ptr(out)
+    var tasks = _series_tasks(batch_size, n_out)
+    var chunk = host_predict_chunk(batch_size, tasks)
+
+    def _series(task: Int) {imm src, imm dst, imm chunk, imm batch_size, imm n_obs, imm n_out, imm p1, imm p2}:
+        for b in range(task * chunk, min(batch_size, (task + 1) * chunk)):
+            var at = b * n_obs
+            for i in range(n_out):
+                var t0 = ftz(ftz(src[unsafe_offset=at + i + p1 + p2]) - ftz(src[unsafe_offset=at + i + p1]))
+                var t1 = ftz(t0 - ftz(src[unsafe_offset=at + i + p2]))
+                dst[unsafe_offset=b * n_out + i] = ftz(t1 + ftz(src[unsafe_offset=at + i]))
+
+    if tasks <= 1:
+        _series(0)
+    else:
+        host_parallelize(_series, tasks)
+    _ = len(y)  # read and written through their pointers above
+    _ = len(out)
+    return out^
+
+
+@always_inline
+def _past_or_step(past: List[Float32], at: Int, n_past: Int, steps: List[Float32], base: Int, idx: Int) -> Float32:
+    """`_select_read` (`arima/impl/timeSeries/arima_helpers.mojo`): the past where the index is negative, else the step."""
+    if idx < 0:
+        return ftz(past[at + n_past + idx])
+    return ftz(steps[base + idx])
+
+
 def _prepare_data(
     y: List[Float32], batch_size: Int, n_obs: Int, order: ArimaHostOrder
 ) raises -> List[Float32]:
-    """`prepare_data` (`tsa/impl/timeSeries/arima_helpers.mojo:32-76`) for
-    `d + D <= 1`: `batched_diff_kernel` (`tsa/impl/linalg/batched/
+    """`prepare_data` (`tsa/impl/timeSeries/arima_helpers.mojo:32-76`):
+    `batched_diff_kernel` (`tsa/impl/linalg/batched/
     matrix.mojo:28-46`, `out[i] = ftz(ftz(in[i + period]) - ftz(in[i]))`, one
-    cell per thread, no fold), or the raw COPY when `d + D == 0` (no flush)."""
+    cell per thread, no fold), the raw COPY when `d + D == 0` (no flush), or
+    `_second_difference` when `d + D == 2`."""
     var dD = order.d + order.D
     if dD == 0:
         return y.copy()
-    if dD != 1:
-        raise Error(
-            "arima host: prepare_data reached with d + D = " + String(dD)
-            + "; arima_host_refuse_unrestated refuses it first"
-        )
+    if dD == 2:
+        return _second_difference(y, batch_size, n_obs, order)
     var period = 1 if order.d != 0 else order.s
     var n_out = n_obs - period
     var out = _zeros(max(1, n_out * batch_size))
@@ -404,17 +429,26 @@ def _finalize_forecast(
     mut fc: List[Float32], y: List[Float32], num_steps: Int, batch_size: Int,
     in_ld: Int, n_in: Int, order: ArimaHostOrder,
 ) raises:
-    """`finalize_forecast` (`arima_helpers.mojo:124-152`) with `d + D == 1`:
-    `undiff_kernel[False]` (`:76-111`), serial over the steps, the forecast
+    """`finalize_forecast` (`arima_helpers.mojo:124-152`):
+    `undiff_kernel[False]` (`:76-111`) for one difference, `[True]` for two,
+    serial over the steps, the forecast
     read back through `_select_read` (`:115-121`) after its own update."""
     var dD = order.d + order.D
     if dD == 0:
         return
-    if dD != 1:
-        raise Error(
-            "arima host: finalize_forecast reached with d + D = " + String(dD)
-            + "; arima_host_refuse_unrestated refuses it first"
-        )
+    if dD == 2:
+        var periods = _two_periods(order)
+        var p1 = periods[0]
+        var p2 = periods[1]
+        for bid in range(batch_size):
+            var fb = bid * num_steps
+            var ib = bid * in_ld
+            for i in range(num_steps):
+                var x0 = _past_or_step(y, ib, n_in, fc, fb, i - p1 - p2)
+                var acc = ftz(-x0 + _past_or_step(y, ib, n_in, fc, fb, i - p1))
+                acc = ftz(acc + _past_or_step(y, ib, n_in, fc, fb, i - p2))
+                fc[fb + i] = ftz(ftz(fc[fb + i]) + acc)
+        return
     var s0 = 1 if order.d != 0 else order.s
     for bid in range(batch_size):
         var fc_base = bid * num_steps
@@ -434,19 +468,27 @@ def _prepare_future(
     past: List[Float32], fut: List[Float32], n_series: Int, n_past: Int, n_fut: Int,
     order: ArimaHostOrder,
 ) raises -> List[Float32]:
-    """`prepare_future_data` (`arima_helpers.mojo`) for `d + D <= 1`:
+    """`prepare_future_data` (`arima_helpers.mojo`):
     `future_diff_kernel`'s one-difference arm, `ftz(ftz(fut[i]) -
-    sel(i - period))` with `_select_read` flushing its load, or the COPY."""
+    sel(i - period))` with `_select_read` flushing its load, its
+    two-difference arm, or the COPY."""
     var dD = order.d + order.D
     if dD == 0:
         return fut.copy()
-    if dD != 1:
-        raise Error(
-            "arima host: prepare_future_data reached with d + D = " + String(dD)
-            + "; arima_host_refuse_unrestated refuses it first"
-        )
-    var period = 1 if order.d != 0 else order.s
     var out = _zeros(max(1, n_fut * n_series))
+    if dD == 2:
+        var periods = _two_periods(order)
+        var p1 = periods[0]
+        var p2 = periods[1]
+        for sid in range(n_series):
+            var pb = sid * n_past
+            var fb = sid * n_fut
+            for i in range(n_fut):
+                var t0 = ftz(ftz(fut[fb + i]) - _past_or_step(past, pb, n_past, fut, fb, i - p1))
+                var t1 = ftz(t0 - _past_or_step(past, pb, n_past, fut, fb, i - p2))
+                out[fb + i] = ftz(t1 + _past_or_step(past, pb, n_past, fut, fb, i - p1 - p2))
+        return out^
+    var period = 1 if order.d != 0 else order.s
     for sid in range(n_series):
         var pb = sid * n_past
         var fb = sid * n_fut
@@ -1783,8 +1825,7 @@ def arima_host_fit(
 ) raises -> ArimaHostFit:
     """`batched_fit` (`batched_fit.mojo:586-717`) and `_loglike_at`
     (`arima/estimator.mojo:232-274`). The caller has run the entry's
-    validation (`arima_fit_ptr_host:361-368`) and
-    `arima_host_refuse_unrestated`."""
+    validation (`arima_fit_ptr_host:361-368`)."""
     if n_obs < 2:
         raise Error("batched_fit: n_obs must be at least 2 (got " + String(n_obs) + ")")
     _refuse_non_finite(y, batch_size * n_obs, "y")
@@ -1927,11 +1968,11 @@ def arima_host_predict(
     forecast steps, then `in_sample_prediction_kernel` (`:211-250`) over
     `[start, min(n_obs, end))`: the canonical quiet NaN (DEVIATION 676) before
     `res_offset = d + s * D`, the filter's one-step prediction when nothing
-    was differenced, and `ftz(y[i - period1] + pred[i - res_offset])` after
-    one difference; then `finalize_forecast` and `copy_forecast_kernel`
+    was differenced, `ftz(y[i - period1] + pred[i - res_offset])` after
+    one difference and `((y[i - p1] + y[i - p2]) - y[i - p1 - p2]) + pred`
+    after two; then `finalize_forecast` and `copy_forecast_kernel`
     (`:261-277`) at offset `n_obs - start`. Series major, `(end - start) *
-    batch_size` values. `arima_host_refuse_unrestated` has refused `d + D >
-    1` before this is reached, so the two-difference arm is not restated."""
+    batch_size` values."""
     var diff = order.need_diff()
     var n_obs_kf = n_obs - order.n_diff() if diff else n_obs
     var order_kf = order.without_diff() if diff else order
@@ -1949,14 +1990,17 @@ def arima_host_predict(
         var p_end = n_obs if n_obs < end else end
         var dD = order.d + order.D if diff else 0
         var period1 = 1 if order.d != 0 else order.s
-        if dD > 1:
-            raise Error(
-                "arima host: in-sample prediction reached with d + D = " + String(dD)
-                + "; arima_host_refuse_unrestated refuses it first"
-            )
         for bid in range(batch_size):
             for i in range(res_offset - start):
                 out[bid * ld + i] = bitcast[DType.float32](UInt32(0x7FC00000))
+            if dD == 2:
+                var periods = _two_periods(order)
+                var at = bid * n_obs
+                for i in range(p_start, p_end):
+                    var t0 = ftz(ftz(y[at + i - periods[0]]) + ftz(y[at + i - periods[1]]))
+                    var t1 = ftz(t0 - ftz(y[at + i - periods[0] - periods[1]]))
+                    out[bid * ld + i - start] = ftz(t1 + ftz(kf.pred[bid * n_obs_kf + i - res_offset]))
+                continue
             for i in range(p_start, p_end):
                 var v: Float32
                 if dD == 0:

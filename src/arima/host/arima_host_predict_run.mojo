@@ -7,7 +7,6 @@ Mojo only. Imports no Python (tools/python_free_dirs.sh). The statements are
 the former GIL-released blocks unchanged, except that the block's final
 `written = ...` assignment is this function's `return` (lane
 rs-sequence-tokenizer, 2026-11-12)."""
-from arima.host.arima_oracle import arima_host_refuse_unrestated
 from arima.host.arima_host_entries import (
     _forecast_into,
     _order,
@@ -37,7 +36,6 @@ def arima_predict_run(
             " prediction (start=" + String(start) + ", n_obs="
             + String(n_obs) + ")"
         )
-    arima_host_refuse_unrestated(order, "arima_predict")
     if start < n_obs:
         return _predict_in_sample_into(
             y_address, exog_address, exog_fut_address, params_address, op,
@@ -65,7 +63,6 @@ def arima_forecast_run(
         )
     var order = _order(p, d, q, P, D, Q, s, k, n_exog)
     _refuse_shape(batch_size, n_obs, "arima_forecast")
-    arima_host_refuse_unrestated(order, "arima_forecast")
     return _forecast_into(
         y_address, exog_address, exog_fut_address, params_address, op,
         batch_size, n_obs, n_steps, order, k,

@@ -339,7 +339,7 @@ def test_grad_scaler_protocol() raises:
 #                block (Args.i7). With the flag set the head takes nothing and no block moves.
 from autograd.amp_ops import (
     AMP_PREP_OPT, AMP_PREP_TAKE, AMP_PREP_GROUP, AMP_GROUP_PW1, AMP_GROUP_PW2, AMP_GROUP_F5, AMP_GROUP_WORDS,
-    amp_group_at,
+    amp_group_at, AMP_GROUP_TAKEN,
 )
 
 
@@ -406,6 +406,14 @@ def test_groups_prepare_and_step() raises:
             "group 0 f6: " + String(c[b0 + AMP_GROUP_F5 + 1]))
     op_amp_step(0, step)
     require(p[0] == Float32(0.95), "group 1's sgd step from its block: " + String(p[0]))
+    # lane w1065: a block counts its own steps. Group 0 at 7 taken steps takes its 8th while the cell takes its 2nd;
+    # Adam's f5 = 0.001 / (1 - 0.9^8) = 0.001 / 0.56953279 = 0.00175582516
+    c[b0 + AMP_GROUP_TAKEN] = Float32(7.0)
+    op_amp_prepare(0, head)
+    op_amp_prepare(0, g0)
+    require(_int_word(c[AMP_CELL_TAKEN]) == 2 and _int_word(c[b0 + AMP_GROUP_TAKEN]) == 8, "the counts of two blocks")
+    require(abs(c[b0 + AMP_GROUP_F5] - Float32(0.00175582516)) < Float32(1e-8),
+            "group 0's f5 at its own count: " + String(c[b0 + AMP_GROUP_F5]))
     _ = p^
     _ = g^
     _ = s^

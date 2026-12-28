@@ -1,12 +1,12 @@
 diff --git a/metricsfn/member_score.mojo b/metricsfn/member_score.mojo
 --- a/metricsfn/member_score.mojo
 +++ b/metricsfn/member_score.mojo
-@@ -256,7 +256,7 @@
+@@ -249,7 +249,7 @@
+         # a sum is finite only where every number that went into it is: the inputs need no scan of their own
          if residual - residual != 0.0 or total - total != 0.0:
              finite = False
-         if total != 0.0:
--            values[unsafe_offset=j] = 1.0 - residual / total
-+            values[unsafe_offset=j] = Float64(Float32(1.0 - residual / total))  # SABOTAGE sab2b-r2-cpu (lane w974): the digits past a float32's lost
-         else:
-             values[unsafe_offset=j] = 1.0 if residual == 0.0 else 0.0
+-        values[unsafe_offset=j] = score_quotient(residual, total)
++        values[unsafe_offset=j] = Float64(Float32(score_quotient(residual, total)))  # SABOTAGE sab2b-r2-cpu (lane w974): the digits past a float32's lost
      _ = len(parts)  # read through `part` and `mean` above
+     _ = len(means)
+     if not finite:

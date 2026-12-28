@@ -119,7 +119,7 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_SGD
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_into, member_fold_store_ready
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from x_linear.fit_array import fit_array
@@ -1066,6 +1066,8 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
         else:
             var asked = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
             bits = _capabilities(_kind(asked), asked[].params[19] != 0.0)
+            if _classifier(_kind(asked)):  # (predict is `decision_code_row` of decision_function's words: `_codes_into`)
+                bits |= MEMBER_CODES_OF_DECISION
         # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-linear2):
         # the x_linear fit (ALGO_SGD) and decision operations of an image
         # with XL_HAS_SLOT_X read THE FOLD X WORD; `_fold_op`.

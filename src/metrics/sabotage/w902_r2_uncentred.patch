@@ -1,6 +1,6 @@
-diff --git a/metrics/regression_sums.mojo b/metrics/regression_sums.mojo
---- a/metrics/regression_sums.mojo
-+++ b/metrics/regression_sums.mojo
+diff --git a/core/regression_sums.mojo b/core/regression_sums.mojo
+--- a/core/regression_sums.mojo
++++ b/core/regression_sums.mojo
 @@ -65,7 +65,7 @@
 
  def regression_centre(total: Float64, over: Float64) -> Float32:

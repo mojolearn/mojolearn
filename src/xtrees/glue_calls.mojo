@@ -13,6 +13,7 @@ error) and passes the `EntryRef` to every wrapper; `xt_glue` is one indirect
 call through it, with no table read. The refusal text of a run is the text its
 former Python entry raised.
 """
+from std.memory import bitcast
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
 from xtrees.trees_entry_table import TreesEntryKey, trees_table_entry, TREES_TABLE_X_TREES
 from xtrees.glue_abi import (
@@ -30,6 +31,7 @@ from xtrees.glue_abi import (
     XT_AGN_MODEL_RELEASE, XT_KSHAP_SOLVE_MODEL, XT_PSHAP_VALUES_MODEL, XT_AGN_POOL_RELEASE, XT_BLOCK_MEAN, XT_LOGIT,
     XT_KSHAP_SOLVE_LINEAR, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_IMPORT_LOAD,
+    XT_IMPORT_FLAT, XT_IMPORT_SHAP_BACKGROUND, XT_IMPORT_SHAP_EXPLAIN,
     XT_IMPORT_TEXTS, XT_IMPORT_PREDICT, XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH,
     XT_FOREST_LOG_PROBA, XT_FOREST_ET_OOB, XT_ONEHOT_LEAVES_CSR, XT_OVO_VOTE, XT_ECOC_NEAREST, XT_THRESHOLD_CODES,
     XT_FOREST_POISSON_SUMS,
@@ -618,7 +620,8 @@ def xt_kshap_synth(glue: EntryRef, x: Int, bg: Int, size_off: Int, size_w: Int, 
 
 def xt_kshap_solve(glue: EntryRef, yout: Int, fx: Int, fnull: Int, size_off: Int, size_w: Int, cdf: Int, phi: Int,
                    params: List[Int]) raises -> Int:
-    """params = [R, nb, d, nfixed, m, nfull, L, npaired, row0, seed, wrand_bits, k, link]."""
+    """params = [R, nb, d, nfixed, m, nfull, L, npaired, row0, seed, wrand_bits, k, link, l1 mode, l1 limit, l1 word]
+    (the last three: the feature selection, xtrees/agnostic_l1.mojo)."""
     var addrs: List[Int] = [yout, fx, fnull, size_off, size_w, cdf, phi]
     return _xt_ints(glue, XT_KSHAP_SOLVE, addrs, params)
 
@@ -672,24 +675,29 @@ def xt_pshap_values_linear(glue: EntryRef, x: Int, bg: Int, wb: Int, phi: Int, l
 
 def xt_kshap_solve_linear(glue: EntryRef, x: Int, bg: Int, wb: Int, fnull: Int, size_off: Int, size_w: Int,
                           cdf: Int, phi: Int, labels: Int, params: List[Int]) raises -> Int:
-    """params = x_trees_kshap_solve's 13 words, then the linear model's [link, fits, head, label count]."""
+    """params = x_trees_kshap_solve's 16 words, then the linear model's [link, fits, head, label count]."""
     var addrs: List[Int] = [x, bg, wb, fnull, size_off, size_w, cdf, phi, labels]
     return _xt_ints(glue, XT_KSHAP_SOLVE_LINEAR, addrs, params)
 
 
-def xt_import_shap_prepare(glue: EntryRef, ev: Int, meta: Int, model: Int, bg: Int, nb: Int, d: Int) raises -> Int:
-    """ImportedTreeModel's exact TreeSHAP prepared (lane typed-core-L8 wave 5b): the explainer handle."""
+def xt_import_shap_prepare(glue: EntryRef, ev: Int, meta: Int, model: Int, bg: Int, nb: Int, d: Int, t0: Int = 0,
+                           t1: Int = -1) raises -> Int:
+    """ImportedTreeModel's exact TreeSHAP prepared (lane typed-core-L8 wave 5b): the explainer handle. t0, t1: the
+    trees explained (t1 -1: every tree)."""
     var addrs: List[Int] = [ev, meta]
-    var params: List[Int] = [model, bg, nb, d]
+    var params: List[Int] = [model, bg, nb, d, t0, t1]
     return _xt_ints(glue, XT_IMPORT_SHAP_PREPARE, addrs, params)
 
 
 def xt_import_shap_contribs(glue: EntryRef, handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int,
-                            interactions: Bool, keys: Int = 0, info: Int = 0, keyed: Int = 0) raises -> Int:
+                            interactions: Bool, keys: Int = 0, info: Int = 0, keyed: Int = 0, approx: Bool = False,
+                            missing_set: Bool = False, missing: Float32 = 0.0) raises -> Int:
     """The contributions of an imported model into `dst`, in the model's own layout: returns n. keyed > 0 (lane
-    cxc-catboost): a CatBoost model's category keys and their table info, as xt_import_predict passes them."""
+    cxc-catboost): a CatBoost model's category keys and their table info, as xt_import_predict passes them. approx:
+    Saabas' values; missing: the model's extra missing value."""
     var addrs: List[Int] = [x, dst]
-    var params: List[Int] = [handle, n, slots, width, 1 if interactions else 0]
+    var params: List[Int] = [handle, n, slots, width, 1 if interactions else 0, 1 if approx else 0,
+                             1 if missing_set else 0, Int(bitcast[DType.uint32](missing))]
     if keyed > 0:
         addrs.append(keys)
         addrs.append(info)
@@ -779,6 +787,37 @@ def xt_shap_handle_values(glue: EntryRef, op: Int, handle: Int, x: Int, dst: Int
     var addrs: List[Int] = [x, dst]
     var params: List[Int] = [handle, n, slots, width]
     return _xt_ints(glue, op, addrs, params)
+
+
+def xt_import_flat(glue: EntryRef, forest: List[Int], scales: Int, cover: Int, base: Int, meta: Int, trees: Int,
+                   nodes: Int, k: Int, d: Int) raises -> Int:
+    """A flat forest (its five arrays' addresses) kept as a loaded model is: its handle (xtrees/glue_abi.mojo
+    XT_IMPORT_FLAT)."""
+    var addrs = forest.copy()
+    addrs.append(scales)
+    addrs.append(cover)
+    addrs.append(base)
+    addrs.append(meta)
+    var params: List[Int] = [trees, nodes, k, d]
+    return _xt_ints(glue, XT_IMPORT_FLAT, addrs, params)
+
+
+def xt_import_shap_background(glue: EntryRef, handle: Int, bg: Int, nb: Int, out_code: Int, scale: Float32,
+                              ev: Int) raises:
+    """The background rows kept by an explainer for the interventional values; `ev` its expected value for the explained
+    output (XT_IMPORT_SHAP_BACKGROUND)."""
+    var addrs: List[Int] = [bg, ev]
+    var params: List[Int] = [handle, nb, out_code, Int(bitcast[DType.uint32](scale))]
+    _ = _xt_ints(glue, XT_IMPORT_SHAP_BACKGROUND, addrs, params)
+
+
+def xt_import_shap_explain(glue: EntryRef, handle: Int, x: Int, dst: Int, y: Int, n: Int, slots: Int, width: Int,
+                           algorithm: Int, out_code: Int, scale: Float32, trees: Int, twice: Bool) raises:
+    """The values of a retained explainer by one of its algorithms (XT_IMPORT_SHAP_EXPLAIN)."""
+    var addrs: List[Int] = [x, dst, y]
+    var params: List[Int] = [handle, n, slots, width, algorithm, out_code, Int(bitcast[DType.uint32](scale)), trees,
+                             1 if twice else 0]
+    _ = _xt_ints(glue, XT_IMPORT_SHAP_EXPLAIN, addrs, params)
 
 
 def xt_handle_release(glue: EntryRef, op: Int, handle: Int) raises:

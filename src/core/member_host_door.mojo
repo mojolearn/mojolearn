@@ -220,7 +220,7 @@ from core.label_values import label_values_group
 from core.member_score_labels import member_final_scorer, member_score_numbers  # `score` of labels the fit did not see (lane w999)
 from core.msel_scorer_words import msel_scorer_regression, msel_scorer_row
 # Pipeline.fit's stepname__keyword (`_step_fit_words`)
-from core.member_fit_keyword import member_is_pipeline, member_pipe_value_words, member_same_path, StepKeyword
+from core.member_fit_keyword import member_hands_keywords, member_pipe_value_words, member_same_path, StepKeyword
 from core.meta_words import MetaStepWeights, STEP_TAKES_OPTIONS, meta_steps_words
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f32_strided
@@ -699,6 +699,21 @@ def _sequence_yval_codes(mut held: _SeqBlockHeld, labels: MemberLabels, est: Str
     held.dtypes[_SEQ_FA_YVAL] = Int64(MEMBER_I32)
 
 
+def _sequence_yval_indicator(mut held: _SeqBlockHeld, columns: Int, est: String) raises:
+    """validation_data's y_val of a fit on a label indicator (lane w1065): an indicator of the same `columns`, its 0 / 1
+    truth as int32 words, rows x columns. Once per fit given a validation target."""
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.ranks)[unsafe_offset=_SEQ_FA_YVAL])
+    var wide = _seq_extent(held, _SEQ_FA_YVAL, 1) if rank == 2 else 1
+    if rank != 2 or wide != columns:
+        raise Error("ValueError: validation_data's y_val must be a label indicator of the training y's "
+            + String(columns) + " labels, shape (n_samples, " + String(columns) + ")")
+    var view = MemberMatrix(held.ptrs[_SEQ_FA_YVAL], _seq_extent(held, _SEQ_FA_YVAL, 0), wide,
+                            Int(held.dtypes[_SEQ_FA_YVAL]))
+    _ = member_labels_indicator(view, est, held.codes)
+    held.ptrs[_SEQ_FA_YVAL] = Int(held.codes.unsafe_ptr())
+    held.dtypes[_SEQ_FA_YVAL] = Int64(MEMBER_I32)
+
+
 def _sequence_yval_source_codes(mut held: _SeqBlockHeld, est: String) raises:
     """A STREAMED recurrent classifier's validation y_val (fit(source=, validation_data=(X_val, y_val[, lengths_val]))):
     the fit has no labels to code it by (the source's targets are class indices already, `batch_source_class_scan`),
@@ -945,6 +960,24 @@ def _fit_keyword_method_at(e: SchemaEstimator, partial: Bool, fit_output: Int) -
     return -1
 
 
+def _fit_keywords_parted(m: SchemaMethod, fit_keys: List[String], fit_values: List[SchemaValue],
+                         mut own_keys: List[String], mut own_values: List[SchemaValue], mut handed_keys: List[String],
+                         mut handed_values: List[SchemaValue]):
+    """The keywords of a fit that the fit method `m` declares into `own_keys` / `own_values`, every other, one it hands to a
+    fit below it, into `handed_keys` / `handed_values`. A few names, once per such fit given keywords."""
+    for k in range(len(fit_keys)):  # small-loop(the fit's keywords)
+        var own = False
+        for j in range(len(m.params)):  # small-loop(the method's own keyword params: one)
+            if m.params[j].name == fit_keys[k]:
+                own = True
+        if own:
+            own_keys.append(fit_keys[k].copy())
+            own_values.append(fit_values[k].copy())
+        else:
+            handed_keys.append(fit_keys[k].copy())
+            handed_values.append(fit_values[k].copy())
+
+
 def _forwarded_fit_words(e: SchemaEstimator, fm: Int, record: MemberSchemaRecord, fit_keys: List[String],
                          fit_values: List[SchemaValue], mut own_keys: List[String],
                          mut own_values: List[SchemaValue]) raises -> List[Float64]:
@@ -957,17 +990,7 @@ def _forwarded_fit_words(e: SchemaEstimator, fm: Int, record: MemberSchemaRecord
     ref m = e.methods[fm]
     var fwd_keys = List[String]()
     var fwd_values = List[SchemaValue]()
-    for k in range(len(fit_keys)):  # small-loop(the fit's keywords)
-        var own = False
-        for j in range(len(m.params)):  # small-loop(the method's own keyword params: one)
-            if m.params[j].name == fit_keys[k]:
-                own = True
-        if own:
-            own_keys.append(fit_keys[k].copy())
-            own_values.append(fit_values[k].copy())
-        else:
-            fwd_keys.append(fit_keys[k].copy())
-            fwd_values.append(fit_values[k].copy())
+    _fit_keywords_parted(m, fit_keys, fit_values, own_keys, own_values, fwd_keys, fwd_values)
     if len(fwd_keys) == 0:
         return List[Float64]()
     ref pname = e.params[m.fit_keywords_of].name
@@ -1705,9 +1728,13 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # (w10-python: a fit output made after the fit, `call.keyword_output`, keeps its method's keyword view)
         var fm = _fit_keyword_method(e, partial, call.fit_output if call.fit_output != 0 else call.keyword_output)
         fit_at = schema_method_view_ref(named, fm)
-        if e.methods[fm].fit_keywords_of >= 0 and member_is_pipeline(e.family, e.kind):
-            # Pipeline.fit(X, y, stepname__keyword=...): every keyword is a step's, none the method's own
-            step_words = _step_fit_words(record, fit_keys, fit_values, call.x.rows)
+        if e.methods[fm].fit_keywords_of >= 0 and member_hands_keywords(e.family, e.kind):
+            # Pipeline.fit(X, y, stepname__keyword=...): every keyword is a step's, none the method's own; (lane w1069) a
+            # search's fit has its own `groups` and hands every other keyword to its candidates' fits
+            var handed_keys = List[String]()
+            var handed_values = List[SchemaValue]()
+            _fit_keywords_parted(e.methods[fm], fit_keys, fit_values, own_keys, own_values, handed_keys, handed_values)
+            step_words = _step_fit_words(record, handed_keys, handed_values, call.x.rows)
             fit_read = schema_given(fit_at[], own_keys, own_values)
         elif e.methods[fm].fit_keywords_of >= 0:
             fwd_at = e.methods[fm].options
@@ -1794,7 +1821,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # with their count (classes > 0) are kept as they are. Only an estimator with y_by_param pays the test.
         labels = True
     if (not labels and not partial and call.classes > 0 and call.y.given() and call.y.cols > 1 and named >= 0
-            and (e.y_outputs or member_labels_indicator_family(plan.family)) and (call.y.rows != 1 or call.x.rows == 1)):
+            and (e.y_outputs or member_labels_indicator_family(plan.family, record.fit_words))
+            and (call.y.rows != 1 or call.x.rows == 1)):
         # (an indicator family's y of several columns is read as labels whatever count came with it: lane w1047)
         # owed-core audit (item 2): a MULTI-OUTPUT fit on class codes (classes > 0, rows x outputs) of a y_outputs
         # classifier (k-NN, RandomForest / DecisionTree / ExtraTrees classifiers) was refused by the member ("needs
@@ -1850,7 +1878,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # columns, one logistic output each. A one-row y of an X of several rows is a label vector laid out as a row (the
     # rule of a multi-output y below). Two compares for every other labelled fit
     var multilabel = (labels and call.y.cols > 1 and (call.y.rows != 1 or call.x.rows == 1)
-                      and member_labels_indicator_family(plan.family))
+                      and member_labels_indicator_family(plan.family, record.fit_words))
     if (partial and labels and seq_steps == 0 and call.y.cols > 1 and call.y.rows != 1
             and not multilabel and not multi_partial):
         # lane labels-2d: a partial_fit step takes one label column, refused in scikit-learn's words (`column_or_1d`)
@@ -2017,6 +2045,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             member_partial_classes_outputs(record.labels, classes_given, call.y, call.x.rows, est, codes, classes,
                                            class_counts)
             partial_count = class_counts[0] if len(class_counts) > 0 else 0
+        elif partial and multilabel:
+            # a recurrent classifier's partial_fit of a label indicator (lane w1065): the first call's columns are the
+            # classes, a later call has the same ones
+            partial_count = member_partial_indicator(record.labels, classes_given, call.y, est, codes, classes, False)
         elif partial:
             # a recurrent classifier's partial_fit (no classes=; lane M-MLPSEQ): the first call's own labels fix the
             # table, kept after the member's fit (below); a later call codes y against the record's table in place
@@ -2082,7 +2114,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         if seq and len(seq_block.ptrs) > _SEQ_FA_YVAL and seq_block.ptrs[_SEQ_FA_YVAL] != 0:
             # W-SEQ-YVAL (lane wire-core3): validation_data's y_val coded by THIS fit's classes (a later partial_fit:
             # the record's), int32, as the door's `_codes_against`; once per fit given a validation target
-            if len(classes) > 0:
+            if multilabel:
+                _sequence_yval_indicator(seq_block, call.y.cols, est)  # (lane w1065: its 0 / 1 words)
+            elif len(classes) > 0:
                 _sequence_yval_codes(seq_block, classes[0], est)
             elif len(record.labels) > 0:
                 _sequence_yval_codes(seq_block, record.labels[0], est)
@@ -4200,9 +4234,12 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     elif ask.dst.steps > 0 and cols % ask.dst.steps == 0:
         # lane w708: the member's OUTPUTS says a RANK-3 answer, its last extent in `dst.steps` (GaussianProcessRegressor's
         # prior of several targets: predict_cov (n, n, n_targets), sample_y (n, n_targets, n_samples)): the same
-        # row-major words, rows x cols their flat view. One compare for every other call
+        # row-major words, rows x cols their flat view. One compare for every other call. `dst.offset` above 0 is the
+        # extent before the last of a RANK-4 answer (ImportedTreeModel.predict's strict leaf table and interactions)
         var shape_m: List[Int] = [rows, cols // ask.dst.steps, ask.dst.steps]
-        var field_m = ResultArray(name0^, dtype, 3, rows, cols, first^)
+        if ask.dst.offset > 0:
+            shape_m = [rows, cols // (ask.dst.offset * ask.dst.steps), ask.dst.offset, ask.dst.steps]
+        var field_m = ResultArray(name0^, dtype, len(shape_m), rows, cols, first^)
         field_m.shape = shape_m^
         kept.append(field_m^)
     elif cols == 1 and (rank0 == 1 or ask.dst.steps == -1):
@@ -4398,7 +4435,8 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     # `xseq_rnn_sequence_score`): y and the prediction flattened to n T rows, the steps' weights. One OUTPUTS call per
     # score of a SEQUENCE state; one compare for every other family
     var per = 1
-    if plan.family == MEMBER_FAMILY_SEQUENCE and record.score == SCHEMA_SCORE_ACCURACY:
+    var indicator = labelled and member_labels_indicator_family(plan.family, record.fit_words)
+    if plan.family == MEMBER_FAMILY_SEQUENCE and record.score == SCHEMA_SCORE_ACCURACY and not indicator:
         per = _member_cols(plan, call.state, MEMBER_OP_PREDICT, call.x.cols)
     # W-SEQ-SCORE (lane wire-core3): a recurrent classifier's score(lengths=): the lengths (one copy) and the predict's
     # words carrying them; one family compare for every other score. Read before y: the lengths say which steps' labels
@@ -4463,7 +4501,7 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     var several = outs > 1
     if record.score == SCHEMA_SCORE_ACCURACY or record.score == SCHEMA_SCORE_MEMBER_OR_ACCURACY:
         var labels_wide = 1
-        if labelled and member_labels_indicator_family(plan.family):
+        if indicator:
             labels_wide = _member_cols(plan, call.state, MEMBER_OP_PREDICT, call.x.cols)
         if labels_wide > 1:
             member_labels_indicator_truth(call.y, rows, labels_wide, est, codes)

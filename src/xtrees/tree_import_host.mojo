@@ -28,7 +28,12 @@ from xtrees.catboost_features import cb_project_host
 from xtrees.catboost_predict import U64P, catboost_margin_unit, catboost_leaf_unit
 from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_ARGMAX, IMP_OBJ_IDENTITY, IMP_FORMAT_LIGHTGBM, IMP_FORMAT_CATBOOST
 from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_margin_ff_unit, imp_margin_ff_linear_unit, imp_transform_unit, imp_leaf_unit
-from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, imp_check_range
+from xtrees.tree_import import flat_forest_load
+from xtrees.tree_import_units import imp_linear_unit, imp_linear_contrib_unit
+from xtrees.tree_import_kinds import (
+    IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, IMP_KIND_CONTRIB, imp_check_range,
+    imp_check_linear,
+)
 
 
 def _tasks_over[FuncType: def(Int) -> None](ref func: FuncType, units: Int, work: Int):
@@ -57,8 +62,9 @@ struct _ImportHostRegistry(Defaultable, Movable):
 
 # V3 includes the categorical projections in each imported forest held by the registry; V4 (lane cxb-catboost) the
 # stored class labels (`ImportedForest.class_labels`, `class_labels_text`); V5 (lane cxc-catboost) TreeSHAP's split
-# identities and class tables (`ImportedForest.shap_feat` ...). Name and version move together.
-comptime _IMPORT_HOST = SharedSlot[_ImportHostRegistry, "MojolearnTreesImportHostV5", 5]
+# identities and class tables (`ImportedForest.shap_feat` ...); V6 (lane w1060) the linear booster's weights and the
+# copies of a tree (`ImportedForest.coef`, `leaf_step`). Name and version move together.
+comptime _IMPORT_HOST = SharedSlot[_ImportHostRegistry, "MojolearnTreesImportHostV6", 6]
 
 
 def import_lease(handle: Int) raises -> ArcPointer[ImportedForest]:
@@ -76,7 +82,16 @@ def import_lease(handle: Int) raises -> ArcPointer[ImportedForest]:
 
 def import_load(source: String, is_path: Bool, format: Int, meta_out: Int) raises -> Int:
     """Parse the model, keep it under a new handle, write its meta words."""
-    var f = imported_forest_read(source, is_path, format)
+    return import_keep(imported_forest_read(source, is_path, format), meta_out)
+
+
+def import_flat(forest: List[Int], scales: Int, cover: Int, base: Int, n_trees: Int, n_nodes: Int, k: Int, d: Int,
+                meta_out: Int) raises -> Int:
+    """One of this library's flat forests (xtrees/tree_import.mojo `flat_forest_load`) kept as a loaded model is."""
+    return import_keep(flat_forest_load(forest, scales, cover, base, n_trees, n_nodes, k, d), meta_out)
+
+
+def import_keep(var f: ImportedForest, meta_out: Int) raises -> Int:
     f.meta_words(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=meta_out))
     var lease = ArcPointer[ImportedForest](f^)
     var state = _IMPORT_HOST.get_or_create_ptr()
@@ -108,7 +123,8 @@ def import_feature_names(handle: Int) raises -> List[String]:
 
 def import_class_labels(handle: Int, mut text: Bool) raises -> List[Int64]:
     """The class labels the model file stores (lane cxb-catboost; CatBoost only), empty for the labels
-    0 .. n_classes - 1; `text` is set when they are strings or non-integral numbers (then the list is empty)."""
+    0 .. n_classes - 1; `text` is set when they are strings (then the list is empty) or numbers of which one is not an
+    integer (then the list holds their float64 bits)."""
     var lease = import_lease(handle)
     var labels = lease[].class_labels.copy()
     text = lease[].class_labels_text
@@ -146,8 +162,44 @@ def import_predict(handle: Int, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind
     _ = lease^  # the forest lives through the walk
 
 
+def _linear_on(mut f: ImportedForest, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind: Int, missing: Float32,
+               missing_set: Bool) raises:
+    """A linear booster's margins, outputs or contributions (IMP_KIND_CONTRIB: XGBoost's layout), one
+    unit a (row, output) or a cell, split over host tasks."""
+    imp_check_linear(f.n_features, n, d, kind)
+    if n == 0:
+        return
+    var x = F32P(unsafe_from_address=x_addr)
+    var dst = F32P(unsafe_from_address=dst_addr)
+    var nf = f.n_features
+    var k = f.n_groups
+    var coef = f.coef.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var base = f.base.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    if kind == IMP_KIND_CONTRIB:
+        def _cell(u: Int) {imm d, imm nf, imm k, imm x, imm missing, imm missing_set, imm coef, imm base, imm dst}:
+            imp_linear_contrib_unit(u, d, nf, k, x, missing, missing_set, coef, base, dst)
+        _tasks_over(_cell, n * k * (nf + 1), 1)
+        return
+    var to_margin = kind == IMP_KIND_MARGIN or f.objective == IMP_OBJ_IDENTITY
+    var scratch = List[Float32](length=1 if to_margin else n * k, fill=0.0)
+    var margin = dst if to_margin else scratch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    def _margin(u: Int) {imm d, imm nf, imm k, imm x, imm missing, imm missing_set, imm coef, imm base, imm margin}:
+        imp_linear_unit(u, d, nf, k, x, missing, missing_set, coef, base, margin)
+    _tasks_over(_margin, n * k, nf)
+    if not to_margin:
+        var objective = f.objective
+        var scale = f.scale
+        def _out(r: Int) {imm k, imm objective, imm scale, imm margin, imm dst}:
+            imp_transform_unit(r, k, objective, scale, margin, dst)
+        _tasks_over(_out, n, 16 * k)
+    _ = scratch^
+
+
 def _predict_on(mut f: ImportedForest, x_addr: Int, dst_addr: Int, n: Int, var d: Int, kind: Int, t0: Int, t1: Int,
                 missing: Float32, missing_set: Bool, keys_addr: Int = 0, info_addr: Int = 0, keyed: Int = 0) raises:
+    if f.gblinear:
+        _linear_on(f, x_addr, dst_addr, n, d, kind, missing, missing_set)
+        return
     imp_check_range(f.n_trees(), f.per_iter, f.n_features, n, d, kind, t0, t1)
     if n == 0:
         return
@@ -179,6 +231,17 @@ def _predict_on(mut f: ImportedForest, x_addr: Int, dst_addr: Int, n: Int, var d
                 catboost_leaf_unit(u, d, count, t0, groups, x, off, feat, thr, left, right, flags, leaf_id, dst)
             _tasks_over(_cb_leaf, n * count, nodes_per_tree)
             _ = projected^
+            return
+        if f.leaf_step > 1:
+            # a tree of several outputs is held once an output: one leaf id a tree of the file
+            var step = f.leaf_step
+            var count = nt // step
+            def _step_leaf(u: Int) {imm d, imm count, imm step, imm t0, imm x, imm missing, imm missing_set, imm off,
+                                    imm feat, imm thr, imm left, imm right, imm flags, imm leaf_id, imm cat_off,
+                                    imm cat_len, imm cats, imm dst}:
+                imp_leaf_unit[True](u, d, count, t0, x, missing, missing_set, off, feat, thr, left, right, flags,
+                                    leaf_id, cat_off, cat_len, cats, dst, step)
+            _tasks_over(_step_leaf, n * count, nodes_per_tree)
             return
         def _leaf(u: Int) {imm d, imm nt, imm t0, imm x, imm missing, imm missing_set, imm off, imm feat, imm thr,
                            imm left, imm right, imm flags, imm leaf_id, imm cat_off, imm cat_len, imm cats, imm dst}:

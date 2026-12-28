@@ -1,0 +1,9 @@
+diff --git a/xtrees/tree_import.mojo b/xtrees/tree_import.mojo
+--- a/xtrees/tree_import.mojo
++++ b/xtrees/tree_import.mojo
+@@ -1948,5 +1948,4 @@
+                 if comb.kinds[j] == _GBDT_MEMBER_CAT:
+                     parts.category(_ordinal_of(f, ordinal, plan))
+-                    _credit(credit, f)
+                 else:
+                     parts.equals(_ordinal_of(f, ordinal, plan), comb.codes[j])

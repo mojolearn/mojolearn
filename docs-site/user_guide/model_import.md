@@ -5,7 +5,7 @@ device.
 
 | Model | How |
 |---|---|
-| CatBoost JSON, XGBoost JSON (gbtree and dart), and LightGBM text ensembles | `ImportedTreeModel` |
+| CatBoost JSON, XGBoost JSON (gbtree, dart and gblinear), and LightGBM text ensembles | `ImportedTreeModel` |
 | Neural networks exported to ONNX | `mojolearn.import_model` ([Build your own model](autograd.md#import-a-model)) |
 | PyTorch and MAX models | [Framework adapters](framework_adapters.md) |
 
@@ -72,8 +72,8 @@ can carry category strings directly. Mojolearn evaluates one-hot splits and look
 category statistics, including combinations and the saved model's rule for previously unseen
 values. Symmetric and nonsymmetric trees both return one leaf ID per tree. Binary classifiers
 return the positive-class probability, and multiclass classifiers return one score per class.
-`classes_` gives the integer class labels the model stores, in score order, or `0 .. n - 1` when it
-stores none.
+`classes_` gives the class labels the model stores (integers, real numbers or text), in score order, or
+`0 .. n - 1` when it stores none.
 
 ```python
 contribs = model.predict(rows, pred_contribs=True)   # SHAP values, the expected value last
@@ -82,7 +82,7 @@ contribs = model.predict(rows, pred_contribs=True)   # SHAP values, the expected
 SHAP contributions take the same branch at every split as the prediction. A split on a one-hot
 feature or on saved category statistics is credited to the categorical columns it reads, shared
 equally among them, as CatBoost's `get_feature_importance(type="ShapValues")` does, so each row's
-contributions add up to its raw score.
+contributions add up to its raw score. Interaction values share a split among its columns the same way.
 
 ## Reproducibility
 

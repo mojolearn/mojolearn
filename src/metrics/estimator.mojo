@@ -40,7 +40,9 @@ from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTIC
 comptime _DEVCTX_SLOT = "MojolearnMetricsContextIdenticalV3" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnMetricsContextFastV3"
 
 from std.math import isfinite
-from metrics.impl.log_loss import log_loss
+# TOMBSTONE: metrics/impl/log_loss.mojo (the Float32 log loss kernel, its MS_LOG_LOSS slot form and its host twin; no caller:
+# every log_loss is the metric program's binary64 sum) deleted 2026-12-28 by 5c1531d3a9; code recoverable at 5c1531d3a9^.
+# Restore: git apply experiments/removed/LOG_LOSS_FLOAT32_KERNEL.patch, then LOG_LOSS_FLOAT32_KERNEL_ENTRIES.patch, on that tree.
 from metrics.impl.binary_ranking import binary_ranking
 from metrics.impl.classification import confusion_matrix, precision_recall_fscore, MAX_CONFUSION_CLASSES, MAX_PRF_CLASSES
 
@@ -330,7 +332,7 @@ def homogeneity_completeness_v_measure_host(
 
 def kl_divergence_host(
     p: List[Float32], q: List[Float32], n: Int
-) raises -> Float32:
+) raises -> Float64:
     """`ML::Metrics::kl_divergence` (float overload; DEVIATIONS 653, 658).
     `sum p_i (log p_i - log q_i)`, NOT normalized, exactly as theirs."""
     _check_float_pair(p, q, n)
@@ -360,7 +362,7 @@ def silhouette_host(
     mut scores: List[Float32],
     metric: Int,
     aux: Int,
-) raises -> Float32:
+) raises -> Float64:
     """`ML::Metrics::Batched::silhouette_score` (float, DEVIATIONS 654/656).
 
     `x` is row-major `n_rows x n_cols`. `labels` must already be mapped onto
@@ -503,28 +505,6 @@ def precision_recall_fscore_host(
     _ = dp^
     _ = ctx^
     return host^
-
-
-def log_loss_host(y: List[Int32], probability: List[Float32], n: Int, k: Int, normalize: Int) raises -> Float32:
-    """Validate and upload; logarithms and the entire reduction execute on GPU."""
-    if n <= 0 or n > 2147483647 or k < 2 or k > 2147483647 // n:
-        raise Error("ValueError: log_loss: invalid input dimensions")
-    if len(y) < n or len(probability) < n*k or normalize < 0 or normalize > 1:
-        raise Error("ValueError: log_loss: invalid input length or normalization")
-    for i in range(n):
-        if Int(y[i]) < 0 or Int(y[i]) >= k:
-            raise Error("ValueError: log_loss: encoded label out of range")
-    for i in range(n*k):
-        if not isfinite(probability[i]) or probability[i] < 0 or probability[i] > 1:
-            raise Error("ValueError: log_loss: probabilities must be finite and within [0,1]")
-    var ctx = process_ctx[_DEVCTX_SLOT]()
-    var dy = upload_i32(ctx,y)
-    var dp = upload_f32(ctx,probability)
-    var result = log_loss(ctx,dy,dp,n,k,normalize)
-    _ = dy^
-    _ = dp^
-    _ = ctx^
-    return result
 
 
 def binary_ranking_host[curve: Bool](y: List[Int32], scores: List[Float32], n: Int) raises -> Tuple[List[Float32], Int, Float64]:

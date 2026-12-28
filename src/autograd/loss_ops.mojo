@@ -111,7 +111,7 @@ def _sign(x: Float32) -> Float32:
 
 @always_inline
 def clip_probability(p: Float32) -> Float32:
-    """Float32 epsilon clipping, the bounds of metrics/impl/log_loss.mojo and
+    """Float32 epsilon clipping, the bounds of
     sequence/mlp.mojo _clip: [2^-23, 1 - 2^-23]."""
     comptime EPS: Float32 = 1.1920928955078125e-07
     if p < EPS:

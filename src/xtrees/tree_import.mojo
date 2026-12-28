@@ -61,16 +61,18 @@ DEVIATIONS. Inputs and thresholds are flushed to zero where they are read
 Numbers are read by xtrees/tree_import_decimal.mojo (correctly rounded, no
 C library call, no locale; XGBoost's float32 values directly to float32 by
 one rounding, LightGBM's doubles to float64), so a shortest round-trip string
-reads back as the source's own value on every host. Refused: gblinear, vector leaves
-(multi_strategy multi_output_tree, size_leaf_vector > 1), multi-target
-models, UBJSON or binary models, unknown objectives. LightGBM linear trees are
+reads back as the source's own value on every host. Refused: UBJSON or binary
+models, unknown objectives. XGBoost's linear booster, multi-target models and
+vector leaves (multi_strategy multi_output_tree), and LightGBM linear trees are
 read (lane gbdt-gaps-1, `_lgb_linear_leaves`).
 """
 from std.math import isnan, isinf, nan, inf
 from std.memory import bitcast
 from core.checked_size import checked_mul
 from checks.numerics import identical_log, identical_div, identical_mul, ftz
-from xtrees.catboost_features import CatBoostFeatures, build_catboost_features, cb_column_combination
+from xtrees.catboost_features import (
+    CatBoostFeatures, CodeProjection, build_catboost_features, cb_column_combination, cb_table_value,
+)
 from core.text_utf8 import text_of_file_replaced, text_holds_replacement  # the text rule: a model file's kept texts
 from xtrees.tree_import_json import (
     JsonDoc, J_OBJ, J_ARR, J_STR, J_NUM, J_NULL, json_parse, _substr, imp_parse_int, imp_parse_f64,
@@ -86,13 +88,11 @@ comptime IMP_FORMAT_LIGHTGBM = 2
 #: by `format="auto"`, and ImportedTreeModel's door admits no such code)
 comptime IMP_FORMAT_GBDT = 3
 comptime IMP_FORMAT_CATBOOST = 4
-#: lane cxc-catboost (was lane cxb-catboost's refusal of all TreeSHAP over one-hot / CTR splits): the SHAP values of
-#: such a model are served (combination classes, `ImportedForest.shap_feat`); only the interaction values are
-#: refused, because how CatBoost's ShapInteractionValues credits a combination class to pairs of input columns is not
-#: established here. The host and device SHAP runners raise it.
-comptime IMP_CATBOOST_CATEGORICAL_SHAP = (
-    "NotImplementedError: SHAP interaction values over an imported CatBoost model with categorical (one-hot or CTR)"
-    " splits are not supported; its SHAP values (pred_contribs, TreeExplainer.shap_values) are"
+
+#: TreeExplainer over XGBoost's linear booster (its contributions are ImportedTreeModel.predict(pred_contribs=True)'s)
+comptime IMP_LINEAR_BOOSTER_SHAP = (
+    "NotImplementedError: TreeExplainer: this XGBoost model is a linear booster (gblinear) and has no trees; its"
+    " predict(pred_contribs=True) gives each feature's share"
 )
 
 #: output transforms (xtrees/tree_import_units.mojo `imp_transform_unit`)
@@ -104,6 +104,11 @@ comptime IMP_OBJ_ARGMAX = 4      # XGBoost multi:softmax: the class index
 comptime IMP_OBJ_HINGE = 5       # XGBoost binary:hinge: 1 where m > 0
 comptime IMP_OBJ_LOG1PEXP = 6    # LightGBM cross_entropy_lambda
 comptime IMP_OBJ_SIGN_SQUARE = 7 # LightGBM regression with sqrt
+comptime IMP_OBJ_ASCENDING = 8   # XGBoost's quantile error of several alphas: the row's values ascending
+#: a loss whose output transform has no row here: the margins, leaves and contributions are defined, the transformed
+#: answer is refused (xtrees/import_member.mojo `_ask`)
+comptime IMP_OBJ_UNKNOWN = 9
+comptime IMP_OBJ_VARIANCE = 10   # CatBoost RMSEWithUncertainty: the mean, and exp(2 m) of the log standard deviation
 
 #: node flag bits
 comptime IMP_F_DEFAULT_LEFT = 1
@@ -132,7 +137,12 @@ comptime IMP_META_COVERS = 9
 #: LightGBM model with linear trees
 comptime IMP_META_CLASSES = 10
 comptime IMP_META_LINEAR = 11
-comptime IMP_META_WORDS = 12
+#: lane w1060: the copies of each tree of the file this forest holds, one an output (`ImportedForest.leaf_step`); 1 for
+#: a linear booster (XGBoost's gblinear: no trees), and its boosting rounds
+comptime IMP_META_LEAF_STEP = 12
+comptime IMP_META_GBLINEAR = 13
+comptime IMP_META_ROUNDS = 14
+comptime IMP_META_WORDS = 15
 
 #: XGBoost's out-of-range category (`common::OutOfRangeCat`, 2^24): a
 #: category at or above it is invalid and goes to the left child.
@@ -189,8 +199,8 @@ struct ImportedForest(Movable):
     var feature_names: List[String]
     #: lane cxb-catboost: the class labels a CatBoost classifier stores (class_params class_names, else
     #: class_to_label), one per class in score order, when every one is an exact integer; empty means the labels
-    #: 0 .. n_classes - 1 (XGBoost and LightGBM store none). class_labels_text: the stored labels are strings or
-    #: non-integral numbers, which the int64 `classes_` cannot carry (the model still loads and predicts).
+    #: 0 .. n_classes - 1 (XGBoost and LightGBM store none). class_labels_text: the stored labels are not int64 words:
+    #: strings (class_labels empty), or numbers of which one is not an integer (class_labels their float64 bits).
     var class_labels: List[Int64]
     var class_labels_text: Bool
     #: lane cxc-catboost: the stored labels as text, one per class in score order, when class_labels_text (a string
@@ -227,6 +237,14 @@ struct ImportedForest(Movable):
     var shap_feat_off: List[Int32]
     var shap_feat_cls: List[Int32]
     var shap_refusal: String
+    #: lane w1060: a tree of the file with one value an output at each leaf is held as `leaf_step` consecutive trees of
+    #: one output each (CatBoost, XGBoost's multi_strategy='multi_output_tree'); 1 for every other model
+    var leaf_step: Int
+    #: XGBoost's linear booster (gblinear): no trees; coef[f * n_groups + j] the weight of feature f for output j and
+    #: coef[n_features * n_groups + j] output j's bias, `rounds` the boosting rounds the file states
+    var gblinear: Bool
+    var coef: List[Float32]
+    var rounds: Int
 
     def __init__(out self):
         self.n_features = 0
@@ -280,6 +298,10 @@ struct ImportedForest(Movable):
         self.shap_feat_off = List[Int32]()
         self.shap_feat_cls = List[Int32]()
         self.shap_refusal = String("")
+        self.leaf_step = 1
+        self.gblinear = False
+        self.coef = List[Float32]()
+        self.rounds = 0
 
     def n_trees(self) -> Int:
         return len(self.tree_off) - 1
@@ -287,8 +309,13 @@ struct ImportedForest(Movable):
     def n_nodes(self) -> Int:
         return len(self.feat)
 
+    def catboost_form(self) -> Bool:
+        """The trees take CatBoost's decision over the prepared matrix: a CatBoost model, or this library's own
+        GradientBoosting with a split on a category (`_gbdt_projection`)."""
+        return self.format == IMP_FORMAT_CATBOOST or len(self.catboost_features.descriptors) > 0
+
     def prediction_width(self) -> Int:
-        return self.catboost_features.width() if self.format == IMP_FORMAT_CATBOOST else self.n_features
+        return self.catboost_features.width() if self.catboost_form() else self.n_features
 
     def push_node(mut self, feat: Int, thr: Float32, left: Int, right: Int, flags: Int, value: Float32,
                   leaf_id: Int, cat_off: Int, cat_len: Int):
@@ -308,7 +335,7 @@ struct ImportedForest(Movable):
         self.tree_weight.append(weight)
 
     def meta_words(self, dst: MutPointer[Int32, MutUntrackedOrigin]):
-        for i in range(IMP_META_WORDS):  # small-loop(twelve meta words)
+        for i in range(IMP_META_WORDS):  # small-loop(the meta words)
             dst[unsafe_offset=i] = 0
         dst[unsafe_offset=IMP_META_FEATURES] = Int32(self.n_features)
         dst[unsafe_offset=IMP_META_GROUPS] = Int32(self.n_groups)
@@ -322,6 +349,9 @@ struct ImportedForest(Movable):
         dst[unsafe_offset=IMP_META_COVERS] = Int32(1 if len(self.cover) == self.n_nodes() else 0)
         dst[unsafe_offset=IMP_META_CLASSES] = Int32(self.n_classes)
         dst[unsafe_offset=IMP_META_LINEAR] = Int32(1 if self.linear else 0)
+        dst[unsafe_offset=IMP_META_LEAF_STEP] = Int32(self.leaf_step)
+        dst[unsafe_offset=IMP_META_GBLINEAR] = Int32(1 if self.gblinear else 0)
+        dst[unsafe_offset=IMP_META_ROUNDS] = Int32(self.rounds)
 
 
 # ------------------------------------------------------- float conversion --
@@ -406,7 +436,7 @@ def _xgb_objective(
     margin it starts every prediction from with `ObjFunction::ProbToMargin`,
     in float32). Per objective family:
       * identity link (reg:squarederror / linear / squaredlogerror /
-        pseudohubererror / absoluteerror / quantileerror, rank:*, binary:hinge,
+        pseudohubererror / absoluteerror / quantileerror / expectileerror of one alpha, rank:*, binary:hinge,
         multi:softprob / softmax): ProbToMargin is the identity; the margin is
         base_score itself.
       * logit link (binary:logistic, reg:logistic, binary:logitraw: LogitRaw
@@ -444,8 +474,15 @@ def _xgb_objective(
     var b = base_prob
     if (name == "reg:squarederror" or name == "reg:linear" or name == "reg:squaredlogerror"
             or name == "reg:pseudohubererror" or name == "reg:absoluteerror" or name == "reg:quantileerror"
-            or name == "rank:pairwise" or name == "rank:ndcg" or name == "rank:map"):
-        f.objective = IMP_OBJ_IDENTITY
+            or name == "reg:expectileerror" or name == "rank:pairwise" or name == "rank:ndcg" or name == "rank:map"):
+        if f.n_groups > 1 and name == "reg:expectileerror":
+            # XGBoost 3.4.1's answer is neither the margins nor the margins in ascending order, and what its base_score
+            # is as a margin is not settled either: no number is given for one that may differ
+            raise Error("NotImplementedError: XGBoost JSON model: reg:expectileerror of several expectile_alpha values is"
+                        + " not read; train one model per expectile")
+        # several alphas are several outputs, answered in ascending order so that no two quantiles cross
+        var ordered = f.n_groups > 1 and name == "reg:quantileerror"
+        f.objective = IMP_OBJ_ASCENDING if ordered else IMP_OBJ_IDENTITY
         return b
     if name == "binary:logitraw" and raw_margin_base:
         f.objective = IMP_OBJ_IDENTITY
@@ -477,12 +514,60 @@ def _xgb_objective(
     if name == "multi:softmax":
         f.objective = IMP_OBJ_ARGMAX
         return b
-    raise Error("NotImplementedError: XGBoost JSON model: objective '" + name + "' is not supported")
+    # every objective XGBoost registers has its row above; another name has no base margin (base_score is stored in the
+    # objective's output space), and XGBoost refuses it in these words
+    raise Error("ValueError: XGBoost JSON model: Unknown objective function: `" + name + "`")
+
+
+def _xgb_leaf_width(doc: JsonDoc, tree: Int) raises -> Int:
+    """The values a leaf of this tree holds (`tree_param.size_leaf_vector`; 0 and 1: one)."""
+    var at = doc.get(doc.get(tree, "tree_param"), "size_leaf_vector")
+    return max(doc.integer(at), 1) if at >= 0 else 1
+
+
+def _xgb_vector_leaves(doc: JsonDoc, tree: Int, lc: List[Int], rc: List[Int], k: Int,
+                       mut row: List[Int]) raises -> List[Float32]:
+    """The leaf values of a tree of XGBoost's multi_output_tree strategy, k a row, and `row[u]` the row of leaf u.
+    Files before `leaf_weights` hold a row a node in `base_weights`; with it, a row a leaf, and a leaf's
+    `right_children` entry is its row. Once per tree, at load."""
+    var stored = doc.get(tree, "leaf_weights")
+    var per_leaf = stored >= 0 and doc.count[stored] > 0
+    var values = doc.floats32(stored if per_leaf else doc.need(tree, "base_weights", "a tree"))
+    var count = len(lc)
+    var rows = len(values) // k
+    if len(values) != rows * k or (not per_leaf and rows != count):
+        raise Error("ValueError: XGBoost JSON model: a tree's leaf vectors differ from its nodes and outputs")
+    row = List[Int](length=count, fill=0)
+    for u in range(count):  # driver-loop: over one tree's nodes, once per load
+        if lc[u] != -1:
+            continue
+        row[u] = rc[u] if per_leaf else u
+        if row[u] < 0 or row[u] >= rows:
+            raise Error("ValueError: XGBoost JSON model: a leaf names no row of leaf_weights")
+    return values^
+
+
+def _xgb_linear(mut f: ImportedForest, doc: JsonDoc, model: Int, obj_name: String, base: List[Float32],
+                raw_margin_base: Bool) raises:
+    """XGBoost's linear booster (gblinear): `weights` holds a row of n_groups weights a feature, then the biases. The
+    margin of output j is bias[j] + base margin[j], then x[f] * weight[f, j] for every feature that is not missing,
+    features ascending (xtrees/tree_import_units.mojo `imp_linear_unit`)."""
+    f.coef = doc.floats32(doc.need(model, "weights", "gblinear model"))
+    if len(f.coef) != checked_mul(f.n_features + 1, f.n_groups, "an XGBoost linear model's weights"):
+        raise Error("ValueError: XGBoost JSON model: a linear booster of " + String(f.n_features) + " features and "
+                    + String(f.n_groups) + " outputs holds " + String(len(f.coef)) + " weights")
+    f.gblinear = True
+    var rounds = doc.get(model, "boosted_rounds")
+    f.rounds = doc.integer(rounds) if rounds >= 0 else 0
+    var margins = List[Float32](capacity=f.n_groups)
+    for j in range(f.n_groups):  # small-loop(outputs)
+        margins.append(_xgb_objective(f, obj_name, base[j if len(base) > 1 else 0], raw_margin_base))
+    f.base = margins^
 
 
 def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
     """An XGBoost JSON model (`Booster.save_model("m.json")` or
-    `save_raw("json")`): gbtree and dart boosters."""
+    `save_raw("json")`): the gbtree, dart and gblinear boosters."""
     var f = ImportedForest()
     f.format = IMP_FORMAT_XGBOOST
     var root = 0
@@ -497,10 +582,14 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
     var nc = doc.get(lmp, "num_class")
     if nc >= 0:
         num_class = doc.integer(nc)
+    # one output a class, or one a target (a regression, multi-label or several-quantile model); XGBoost trains no
+    # model of several classes and several targets, and refuses it in these words
     var nt = doc.get(lmp, "num_target")
-    if nt >= 0 and doc.integer(nt) > 1:
-        raise Error("NotImplementedError: XGBoost JSON model: multi-target models are not supported")
-    f.n_groups = max(num_class, 1)
+    var num_target = doc.integer(nt) if nt >= 0 else 1
+    if num_class > 1 and num_target > 1:
+        raise Error("ValueError: XGBoost JSON model: multi-target-multi-class is not yet supported. Output classes: "
+                    + String(num_class) + ", output targets: " + String(num_target))
+    f.n_groups = max(max(num_class, num_target), 1)
     var obj = doc.need(learner, "objective", "learner")
     f.objective_name = doc.string(doc.need(obj, "name", "objective"))
     var bs = doc.get(lmp, "base_score")
@@ -548,9 +637,12 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
         model = doc.need(gb, "model", "gradient_booster")
     elif gbname == "dart":
         model = doc.need(doc.need(gb, "gbtree", "dart booster"), "model", "dart booster")
+    elif gbname == "gblinear":
+        _xgb_linear(f, doc, doc.need(gb, "model", "gradient_booster"), obj_name, base, raw_margin_base)
+        return f^
     else:
-        raise Error("NotImplementedError: XGBoost JSON model: booster '" + gbname
-                    + "' is not supported (gbtree and dart are)")
+        raise Error("ValueError: XGBoost JSON model: Unknown gbm type " + gbname
+                    + " (XGBoost's boosters are gbtree, dart and gblinear)")
     var drop_at = doc.get(gb, "weight_drop")
     if drop_at < 0:
         drop_at = doc.get(model, "weight_drop")
@@ -565,16 +657,32 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
     f.per_iter = checked_mul(f.n_groups, npt, "an XGBoost JSON model's trees per iteration")
     var trees = doc.need(model, "trees", "gbtree model")
     var info = doc.ints(doc.need(model, "tree_info", "gbtree model"))
+    # multi_strategy='multi_output_tree' (lane w1060): one tree holds a value an output at each leaf. It is held here as
+    # one tree an output, side by side, so an iteration is n_groups * npt trees either way
+    var vectors = doc.first[trees] >= 0 and _xgb_leaf_width(doc, doc.first[trees]) > 1
+    if vectors:
+        f.leaf_step = f.n_groups
+    var stored_per_iter = npt if vectors else f.per_iter
     if doc.count[trees] != len(info):
         raise Error("ValueError: XGBoost JSON model: tree_info length differs from the tree count")
     if len(drop) != 0 and len(drop) != len(info):
         raise Error("ValueError: XGBoost JSON model: weight_drop length differs from the tree count")
     if len(info) == 0:
         raise Error("ValueError: XGBoost JSON model: the model holds no trees")
-    if len(info) % f.per_iter != 0:
+    if len(info) % stored_per_iter != 0:
         raise Error("ValueError: XGBoost JSON model: the tree count is not a whole number of iterations")
+    if vectors and f.n_groups != _xgb_leaf_width(doc, doc.first[trees]):
+        raise Error("ValueError: XGBoost JSON model: size_leaf_vector is " + String(_xgb_leaf_width(doc,
+                    doc.first[trees])) + " in a model of " + String(f.n_groups) + " outputs")
     # the base margin of every output, now that the output count is at most the tree count (lane w464, 2026-12-17:
-    # made before the trees were read, a num_class of 10**15 with one base_score ran this loop for ever)
+    # made before the trees were read, a num_class of 10**15 with one base_score ran this loop for ever), or at most
+    # the leaf values of the first tree
+    if vectors:
+        var stored = doc.get(doc.first[trees], "leaf_weights")
+        if stored < 0 or doc.count[stored] == 0:
+            stored = doc.need(doc.first[trees], "base_weights", "a tree")
+        if f.n_groups > doc.count[stored]:
+            raise Error("ValueError: XGBoost JSON model: a tree holds fewer leaf values than the model has outputs")
     var margins = List[Float32](capacity=f.n_groups)
     for j in range(f.n_groups):  # small-loop(outputs)
         margins.append(_xgb_objective(f, obj_name, base[j if len(base) > 1 else 0], raw_margin_base))
@@ -585,11 +693,9 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
     # `sum_hessian`, kept only when every tree has one per node
     var covers = True
     while tree >= 0:  # driver-loop: over the model's trees, once per load
-        var tp = doc.get(tree, "tree_param")
-        if tp >= 0:
-            var slv = doc.get(tp, "size_leaf_vector")
-            if slv >= 0 and doc.integer(slv) > 1:
-                raise Error("NotImplementedError: XGBoost JSON model: vector-leaf trees are not supported")
+        var leaf_width = _xgb_leaf_width(doc, tree)
+        if (leaf_width > 1) != vectors or (vectors and leaf_width != f.n_groups):
+            raise Error("ValueError: XGBoost JSON model: the trees differ in size_leaf_vector")
         var lc = doc.ints(doc.need(tree, "left_children", "a tree"))
         var rc = doc.ints(doc.need(tree, "right_children", "a tree"))
         var si = doc.ints(doc.need(tree, "split_indices", "a tree"))
@@ -606,41 +712,57 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
             raise Error("ValueError: XGBoost JSON model: a tree's node arrays differ in length")
         if len(cnodes) != len(csegs) or len(cnodes) != len(csizes):
             raise Error("ValueError: XGBoost JSON model: a tree's category arrays differ in length")
-        var lo = len(f.feat)
-        for u in range(count):  # driver-loop: over one tree's nodes, once per load
-            if lc[u] == -1:
-                f.push_node(-1, 0.0, -1, -1, 0, sc[u], u, 0, 0)
-                continue
-            var fl = IMP_F_DEFAULT_LEFT if dl[u] != 0 else 0
-            var co = 0
-            var cl = 0
-            if len(st) != 0 and st[u] == 1:
-                fl |= IMP_F_CAT
-                var k = -1
-                for q in range(len(cnodes)):  # driver-loop: over the tree's categorical nodes, once per load
-                    if cnodes[q] == u:
-                        k = q
-                        break
-                if k < 0 or csegs[k] < 0 or csizes[k] < 0 or csizes[k] > len(cats) - csegs[k]:  # w464: no wrap
-                    raise Error("ValueError: XGBoost JSON model: a categorical split has no category set")
-                var r = _set_from_categories(f, cats, csegs[k], csegs[k] + csizes[k], "XGBoost JSON model")
-                co = r[0]
-                cl = r[1]
-            f.push_node(si[u], sc[u], lc[u], rc[u], fl, 0.0, -1, co, cl)
         var w = Float32(1.0)
         if len(drop) != 0:
             w = drop[t]
         if info[t] < 0 or info[t] >= f.n_groups:
             raise Error("ValueError: XGBoost JSON model: tree_info names an output out of range")
-        f.close_tree(info[t], w)
-        _check_tree(f, lo, count, f.n_features, "XGBoost JSON model")
+        var sh = List[Float32]()
         if covers:
-            var sh = doc.floats32(doc.get(tree, "sum_hessian"))
-            if len(sh) == count:
+            sh = doc.floats32(doc.get(tree, "sum_hessian"))
+            covers = len(sh) == count
+        # leaf u's value of output j is leaves[row[u] * n_groups + j] (vectors only)
+        var row = List[Int]()
+        var leaves = List[Float32]()
+        if vectors:
+            leaves = _xgb_vector_leaves(doc, tree, lc, rc, f.n_groups, row)
+        # (each node's category set, read once and named by every output's copy; empty for a tree held once)
+        var set_at = List[Int](length=count if vectors else 0, fill=0)
+        var set_words = List[Int](length=count if vectors else 0, fill=0)
+        for j in range(f.leaf_step):  # small-loop(the outputs of a vector leaf; one pass for every other model)
+            var lo = len(f.feat)
+            for u in range(count):  # driver-loop: over one tree's nodes, once per load
+                if lc[u] == -1:
+                    f.push_node(-1, 0.0, -1, -1, 0, leaves[row[u] * f.n_groups + j] if vectors else sc[u], u, 0, 0)
+                    continue
+                var fl = IMP_F_DEFAULT_LEFT if dl[u] != 0 else 0
+                var co = 0
+                var cl = 0
+                if len(st) != 0 and st[u] == 1:
+                    fl |= IMP_F_CAT
+                    if j > 0:
+                        co = set_at[u]
+                        cl = set_words[u]
+                    else:
+                        var k = -1
+                        for q in range(len(cnodes)):  # driver-loop: over the tree's categorical nodes, once per load
+                            if cnodes[q] == u:
+                                k = q
+                                break
+                        if k < 0 or csegs[k] < 0 or csizes[k] < 0 or csizes[k] > len(cats) - csegs[k]:  # w464: no wrap
+                            raise Error("ValueError: XGBoost JSON model: a categorical split has no category set")
+                        var r = _set_from_categories(f, cats, csegs[k], csegs[k] + csizes[k], "XGBoost JSON model")
+                        co = r[0]
+                        cl = r[1]
+                        if vectors:
+                            set_at[u] = co
+                            set_words[u] = cl
+                f.push_node(si[u], sc[u], lc[u], rc[u], fl, 0.0, -1, co, cl)
+            f.close_tree(j if vectors else info[t], w)
+            _check_tree(f, lo, count, f.n_features, "XGBoost JSON model")
+            if covers:
                 for u in range(count):  # driver-loop: over one tree's nodes, once per load
                     f.cover.append(sh[u])
-            else:
-                covers = False
         tree = doc.next[tree]
         t += 1
     if not covers:
@@ -763,7 +885,8 @@ def _lgb_objective(mut f: ImportedForest, text: String, a: Int, b: Int) raises:
             or name == "custom"):
         f.objective = IMP_OBJ_SIGN_SQUARE if sqrt else IMP_OBJ_IDENTITY
         return
-    raise Error("NotImplementedError: LightGBM text model: objective '" + name + "' is not supported")
+    # another name: the trees' sums are the raw scores whatever the objective
+    f.objective = IMP_OBJ_UNKNOWN
 
 
 @always_inline
@@ -1207,8 +1330,10 @@ def _cb_labels(doc: JsonDoc, arr: Int, count: Int, mut f: ImportedForest) raises
     if doc.count[arr] == 0:
         return False
     var labels = List[Int64](capacity=count)
+    var reals = List[Int64](capacity=count)
     var texts = List[String](capacity=count)
     var text = False
+    var real = False
     var child = doc.first[arr]
     while child >= 0:  # driver-loop: over the exported classifier's labels, at import
         var kind = Int(doc.kind[child])
@@ -1216,20 +1341,24 @@ def _cb_labels(doc: JsonDoc, arr: Int, count: Int, mut f: ImportedForest) raises
             var v = doc.number(child)
             # the label as the model file spells it (its own token bytes, never reprinted from the double)
             texts.append(_substr(doc.text, doc.a[child], doc.b[child]))
+            reals.append(bitcast[DType.int64](v))
             # an exact integer in int64's range (2^63 is the first double past it)
             if v == v and v >= -9223372036854775808.0 and v < 9223372036854775808.0 and Float64(Int64(v)) == v:
                 labels.append(Int64(v))
             else:
-                text = True
+                real = True
         elif kind == J_STR:
             text = True
             texts.append(doc.decoded_string(child))
         else:
             raise Error("ValueError: CatBoost JSON model: a class label must be a number or a string")
         child = doc.next[child]
-    if text:
-        # lane cxc-catboost: the labels kept as text (they reach the member through XT_IMPORT_TEXTS)
+    if text or real:
+        # lane cxc-catboost: the labels kept as text (they reach the member through XT_IMPORT_TEXTS). Every label a
+        # number and one of them not an integer: the labels are float64, their bits in class_labels
         f.class_labels = List[Int64]()
+        if not text:
+            swap(f.class_labels, reals)
         f.class_labels_text = True
         f.class_label_texts = texts^
     else:
@@ -1273,7 +1402,7 @@ def _cb_objective(mut f: ImportedForest, doc: JsonDoc) raises:
         var desc = json_parse(doc.decoded_string(stored))
         name = desc.string(desc.need(0, "type", "loss_function"))
     f.objective_name = name
-    if name == "Logloss" or name == "CrossEntropy":
+    if name == "Logloss" or name == "CrossEntropy" or name == "Focal":
         if f.n_groups != 1:
             raise Error("ValueError: CatBoost JSON model: a binary classifier requires one output")
         f.n_classes = 2
@@ -1283,6 +1412,10 @@ def _cb_objective(mut f: ImportedForest, doc: JsonDoc) raises:
             raise Error("ValueError: CatBoost JSON model: a multiclass classifier requires multiple outputs")
         f.n_classes = f.n_groups
         f.objective = IMP_OBJ_SOFTMAX if name == "MultiClass" else IMP_OBJ_SIGMOID
+    elif name == "MultiLogloss" or name == "MultiCrossEntropy":
+        # a multi-label classifier: one probability a label
+        f.n_classes = f.n_groups
+        f.objective = IMP_OBJ_SIGMOID
     elif name == "Poisson" or name == "Tweedie":
         f.objective = IMP_OBJ_EXP
     elif (name == "RMSE" or name == "MAE" or name == "Quantile" or name == "MultiQuantile" or name == "MAPE"
@@ -1290,10 +1423,17 @@ def _cb_objective(mut f: ImportedForest, doc: JsonDoc) raises:
           or name == "MultiRMSE" or name == "MultiRMSEWithMissingValues" or name == "Cox"
           or name == "PairLogit" or name == "PairLogitPairwise" or name == "YetiRank" or name == "YetiRankPairwise"
           or name == "QueryRMSE" or name == "QuerySoftMax" or name == "QueryCrossEntropy"
-          or name == "LambdaMart" or name == "StochasticRank" or name == "StochasticFilter"):
+          or name == "LambdaMart" or name == "StochasticRank" or name == "StochasticFilter"
+          or name == "GroupQuantile" or name == "LogLinQuantile" or name == "SurvivalAft"):
+        # (CatBoostRegressor.predict answers RawFormulaVal for every loss but Poisson, Tweedie and RMSEWithUncertainty)
         f.objective = IMP_OBJ_IDENTITY
+    elif name == "RMSEWithUncertainty":
+        if f.n_groups != 2:
+            raise Error("ValueError: CatBoost JSON model: RMSEWithUncertainty requires two outputs")
+        f.objective = IMP_OBJ_VARIANCE
     else:
-        raise Error("NotImplementedError: CatBoost JSON model: unsupported loss function " + name)
+        # a loss of the user's own: the raw scores are the trees', scale and bias whatever the loss
+        f.objective = IMP_OBJ_UNKNOWN
     if f.n_classes > 0:
         var classes = f.n_classes  # a copy: f is passed mutably beside it
         _cb_class_labels(doc, info, classes, f)
@@ -1327,6 +1467,7 @@ def catboost_load(doc: JsonDoc) raises -> ImportedForest:
         if f.n_trees() == 0:
             f.n_groups = tr.dim
             f.per_iter = tr.dim
+            f.leaf_step = tr.dim
         if tr.dim != f.n_groups:
             raise Error("ValueError: CatBoost JSON model: inconsistent output dimension across trees")
         if len(tr.shape.feat) > (2147483647 - f.n_nodes()) // tr.dim:
@@ -1531,12 +1672,16 @@ def _kept_texts_check(forest: ImportedForest, path: String, first_bad: Int) rais
 # stores; the oblivious grower stores none today), a leaf's cover is its
 # weight and a split's the sum of its two children (float64, rounded once);
 # otherwise the forest has none and TreeExplainer needs background data.
-# REFUSED BY NAME: categorical models (one-hot `cat` columns, CTR, tree-CTR
-# and tensor-CTR columns: a split on a category or a target statistic is not
-# a threshold on a column of X), a TakeBin split, unsorted borders, a dim that
-# differs between trees, an unknown record (the reader's rule: never
-# skipped). The bits of every float are read from the hex half of its token,
-# which is what the GBDT reader loads.
+# CATEGORICAL MODELS (lane w1060) take the imported CatBoost model's form: the
+# walks read a prepared matrix (xtrees/catboost_features.mojo: the input's
+# columns, their categorical ones as the dense codes of the model's category
+# map, then one 0 / 1 column a one-hot split and one value column a category
+# statistic, a CTR or a combination of features), and a split is credited to
+# the categorical columns it reads, equally (`_gbdt_projection`).
+# REFUSED BY NAME: ExperimentalTwoLevelFeatureFreq's tensor columns, unsorted
+# borders, a dim that differs between trees, an unknown record (the reader's
+# rule: never skipped). The bits of every float are read from the hex half of
+# its token, which is what the GBDT reader loads.
 
 #: gbdt/data/quantization.mojo NAN_TREATMENT_* (the codes the model text
 #: spells as_is, as_false, as_true)
@@ -1551,11 +1696,321 @@ comptime _GBDT_MAX_DEPTH = 16
 comptime _GBDT_MAX_NODES = 65536
 
 
-def _gbdt_refuse_categorical() -> Error:
-    return Error("NotImplementedError: TreeExplainer: this GradientBoosting model has categorical features (one-hot"
-                 " or CTR columns): its splits test a category or a target statistic, not a threshold on a column"
-                 " of X, so tree SHAP values over the input columns do not apply. Explain a model fitted without"
-                 " cat_features (categories encoded as numbers)")
+def _gbdt_refuse_tensor() -> Error:
+    return Error("NotImplementedError: TreeExplainer: this model's category statistics are tables of two levels"
+                 " (ExperimentalTwoLevelFeatureFreq): a column of the second level is a statistic of a statistic."
+                 " Explain a GradientBoosting model fitted with cat_features, or use KernelExplainer")
+
+
+#: what a model column reads (the `type` token)
+comptime _GBDT_COL_FLOAT = 0
+comptime _GBDT_COL_CAT = 1       # a one-hot column: equality splits on its bins
+comptime _GBDT_COL_CTR = 2       # a statistic of one categorical input column
+comptime _GBDT_COL_TREE_CTR = 3  # a statistic of a combination of features (the model's last columns)
+#: a combination's member kinds (gbdt/models/combination_map.mojo)
+comptime _GBDT_MEMBER_CAT = 0
+comptime _GBDT_MEMBER_FLOAT = 1
+comptime _GBDT_MEMBER_ONE_HOT = 2
+
+
+struct _GbdtTable(Copyable, Movable):
+    """One `ctr_table` or `combination_table` record with its `ctr_entry` counts."""
+    var column: Int
+    var source: Int        # the categorical input column, or the combination's ordinal
+    var combined: Bool
+    var by_target: Bool    # Borders: counts per target class; else one count an entry over the denominator
+    var pn: Float32
+    var pd: Float32
+    var shift: Float32
+    var scale: Float32
+    var denominator: Int
+    var classes: Int
+    var target: Int
+    var entries: Int
+    var counts: List[Int]
+
+    def __init__(out self, t: List[String], who: String) raises:
+        if len(t) != 22:
+            raise Error(who + "a `" + t[0] + "` record has 22 fields")
+        self.column = Int(t[1])
+        self.source = Int(t[3])
+        self.combined = t[0] == "combination_table"
+        self.by_target = t[5] == "Borders"
+        if not self.by_target and t[5] != "FeatureFreq" and t[5] != "Counter":
+            raise Error(who + "a category table of the unknown type " + t[5])
+        self.pn = _gbdt_f32(t[7])
+        self.pd = _gbdt_f32(t[9])
+        self.shift = _gbdt_f32(t[11])
+        self.scale = _gbdt_f32(t[13])
+        self.denominator = Int(t[15])
+        self.classes = Int(t[17])
+        self.target = Int(t[19])
+        self.entries = Int(t[21])
+        self.counts = List[Int]()
+        if self.source < 0 or self.entries < 0 or self.denominator < 0:
+            raise Error(who + "a category table holds a negative count")
+        if self.by_target and (self.classes < 2 or self.target < 0 or self.target >= self.classes):
+            raise Error(who + "a category table has invalid target classes")
+
+    def width(self) -> Int:
+        return self.classes if self.classes > 0 else 1
+
+    def value(self, entry: Int) -> Float32:
+        """Entry `entry`'s statistic; `entries` and above: a category the fit did not see."""
+        var good = 0
+        var total = self.denominator
+        var seen = entry < self.entries
+        if not self.by_target:
+            if seen:
+                good = self.counts[entry * self.width()]
+        else:
+            total = 0
+            if seen:
+                for c in range(self.classes):  # small-loop(target classes)
+                    var hits = self.counts[entry * self.classes + c]
+                    total += hits
+                    if c > self.target:
+                        good += hits
+        return cb_table_value(good, total, self.pn, self.pd, self.shift, self.scale)
+
+
+struct _GbdtCombination(Copyable, Movable):
+    """One `combination` record: its members and the member tuples the fit held, one a table entry."""
+    var declared: Int
+    var groups: Int
+    var kinds: List[Int]
+    var features: List[Int]
+    var borders: List[Float32]
+    var codes: List[Int]
+    var nan_above: List[Bool]
+    var tuples: List[Int]
+
+    def __init__(out self, declared: Int, groups: Int):
+        self.declared = declared
+        self.groups = groups
+        self.kinds = List[Int]()
+        self.features = List[Int]()
+        self.borders = List[Float32]()
+        self.codes = List[Int]()
+        self.nan_above = List[Bool]()
+        self.tuples = List[Int]()
+
+    def add_member(mut self, t: List[String], who: String) raises:
+        var kind = t[3] if len(t) > 4 else String("")
+        var border = Float32(0.0)
+        var code = 0
+        var above = False
+        if kind == "cat" and len(t) == 5:
+            self.kinds.append(_GBDT_MEMBER_CAT)
+        elif kind == "float" and len(t) == 9:
+            self.kinds.append(_GBDT_MEMBER_FLOAT)
+            border = bitcast[DType.float32](UInt32(Int(t[6])))
+            above = Int(t[8]) != 0
+        elif kind == "one_hot" and len(t) == 7:
+            self.kinds.append(_GBDT_MEMBER_ONE_HOT)
+            code = Int(t[6])
+        else:
+            raise Error(who + "malformed `combination_member` record")
+        self.features.append(Int(t[4]))
+        self.borders.append(border)
+        self.codes.append(code)
+        self.nan_above.append(above)
+
+
+struct _GbdtColumns(Movable):
+    """The model's columns as its records give them, in model order, with the tables behind them and the one-hot splits
+    of its trees."""
+    var kinds: List[Int]
+    var tables: List[_GbdtTable]
+    var combinations: List[_GbdtCombination]
+    var hot_column: List[Int]   # each distinct (column, bin) of an equality split
+    var hot_bin: List[Int]
+    var hot_of: Dict[Int, Int]
+
+    def __init__(out self):
+        self.kinds = List[Int]()
+        self.tables = List[_GbdtTable]()
+        self.combinations = List[_GbdtCombination]()
+        self.hot_column = List[Int]()
+        self.hot_bin = List[Int]()
+        self.hot_of = Dict[Int, Int]()
+
+    def one_hot(mut self, column: Int, bin: Int) raises -> Int:
+        """The ordinal of the equality split `bin` of the one-hot column `column`."""
+        var b = min(bin, 65535)  # (a column has at most 256 bins: one past them is never reached)
+        var name = column * 65536 + b
+        if name not in self.hot_of:
+            self.hot_of[name] = len(self.hot_column)
+            self.hot_column.append(column)
+            self.hot_bin.append(b)
+        return self.hot_of[name]
+
+    def record(mut self, t: List[String], who: String) raises:
+        """One table or combination record (between the columns and the first tree)."""
+        ref kind = t[0]
+        if kind == "ctr_table" or kind == "combination_table":
+            if len(self.tables) > 0 and len(self.tables[len(self.tables) - 1].counts) != (
+                    self.tables[len(self.tables) - 1].entries * self.tables[len(self.tables) - 1].width()):
+                raise Error(who + "a category table is incomplete")
+            self.tables.append(_GbdtTable(t, who))
+        elif kind == "ctr_entry":
+            var last = len(self.tables) - 1
+            if last < 0 or len(t) != 3 + self.tables[last].width() or Int(t[1]) != self.tables[last].column or (
+                    Int(t[2]) * self.tables[last].width() != len(self.tables[last].counts)):
+                raise Error(who + "`ctr_entry` records must follow their table, in order")
+            for i in range(3, len(t)):  # small-loop(target classes)
+                self.tables[last].counts.append(_count_of(t[i], who))
+        elif kind == "combination":
+            if len(t) != 6 or Int(t[1]) != len(self.combinations) or Int(t[3]) < 1 or Int(t[5]) < 1:
+                raise Error(who + "malformed `combination` record")
+            self.combinations.append(_GbdtCombination(Int(t[3]), Int(t[5])))
+        elif kind == "combination_member" or kind == "combination_group":
+            var last = len(self.combinations) - 1
+            if last < 0 or len(t) < 4 or Int(t[1]) != last:
+                raise Error(who + "a `" + kind + "` outside its `combination`")
+            if kind == "combination_member":
+                if Int(t[2]) != len(self.combinations[last].kinds):
+                    raise Error(who + "`combination_member` records must arrive in order")
+                self.combinations[last].add_member(t, who)
+            else:
+                if len(t) != 3 + self.combinations[last].declared or (
+                        Int(t[2]) * self.combinations[last].declared != len(self.combinations[last].tuples)):
+                    raise Error(who + "`combination_group` records must arrive in order")
+                for i in range(3, len(t)):  # small-loop(a combination's members)
+                    self.combinations[last].tuples.append(_count_of(t[i], who))
+        else:
+            raise Error(who + "unknown record `" + kind + "`")
+
+
+def _count_of(tok: String, who: String) raises -> Int:
+    var v = Int(tok)
+    if v < 0 or v > 4294967295:
+        raise Error(who + "a category table holds the count " + tok)
+    return v
+
+
+def _gbdt_projection(cols: _GbdtColumns, used: List[Bool], borders: List[List[Float32]], treat: List[Int],
+                     who: String, mut plan: CatBoostFeatures, mut input_of: List[Int], mut at: List[Int]) raises:
+    """The prepared matrix of a categorical model (`plan`), the input column each model column reads (`input_of`; -1 for
+    a combination's), and the prepared column of each model column a split reads, then of each one-hot split (`at`; -1
+    where none is made). A one-hot split tests whether predict's bin, the number of the column's borders its value
+    exceeds, is the split's: above the border before it and not above the border after it. Once per load."""
+    var n = len(cols.kinds)
+    var table_of = List[Int](length=n, fill=-1)
+    for i in range(len(cols.tables)):  # driver-loop: over the model's tables, once per load
+        ref tab = cols.tables[i]
+        if tab.column < 0 or tab.column >= n or table_of[tab.column] >= 0 or (
+                cols.kinds[tab.column] != (_GBDT_COL_TREE_CTR if tab.combined else _GBDT_COL_CTR)):
+            raise Error(who + "a category table names column " + String(tab.column) + ", which is not its own")
+        if len(tab.counts) != tab.entries * tab.width():
+            raise Error(who + "a category table is incomplete")
+        table_of[tab.column] = i
+    var inputs = 0
+    var before = -1  # the categorical input of the statistics column just before
+    for c in range(n):  # driver-loop: over the model's columns, once per load
+        var kind = cols.kinds[c]
+        if kind == _GBDT_COL_FLOAT or kind == _GBDT_COL_CAT:
+            input_of.append(inputs)
+            inputs += 1
+            before = -1
+            continue
+        if table_of[c] < 0:
+            raise Error(who + "the categorical statistic of column " + String(c) + " has no table")
+        if kind == _GBDT_COL_TREE_CTR:
+            input_of.append(-1)
+            continue
+        var source = cols.tables[table_of[c]].source
+        if source != before:
+            if source != inputs:
+                raise Error(who + "the categorical statistics of column " + String(c) + " are out of order")
+            inputs += 1
+            before = source
+        input_of.append(source)
+    plan.raw_width = inputs
+    plan.codes = True
+    var ordinal = Dict[Int, Int]()
+    for c in range(n):  # driver-loop: over the model's columns, once per load
+        if cols.kinds[c] == _GBDT_COL_FLOAT:
+            at.append(input_of[c])
+            continue
+        if cols.kinds[c] == _GBDT_COL_CAT or not used[c]:
+            at.append(-1)
+            continue
+        ref tab = cols.tables[table_of[c]]
+        var parts = CodeProjection()
+        var credit = List[Int]()
+        var keys = List[UInt64](capacity=tab.entries)
+        if not tab.combined:
+            parts.category(_ordinal_of(tab.source, ordinal, plan))
+            credit.append(tab.source)
+            for e in range(tab.entries):  # driver-loop: over one table's categories, once per load
+                var operands: List[Int] = [e]
+                keys.append(parts.key(operands))
+        else:
+            if tab.source >= len(cols.combinations):
+                raise Error(who + "a category table names no combination")
+            ref comb = cols.combinations[tab.source]
+            var m = len(comb.kinds)
+            if m != comb.declared or len(comb.tuples) != m * comb.groups or comb.groups != tab.entries:
+                raise Error(who + "a combination of categorical features is incomplete")
+            for j in range(m):  # small-loop(a combination's members)
+                var f = comb.features[j]
+                if f < 0 or f >= inputs:
+                    raise Error(who + "a combination reads feature " + String(f) + " of " + String(inputs))
+                if comb.kinds[j] == _GBDT_MEMBER_FLOAT:
+                    parts.above(f, comb.borders[j], comb.nan_above[j])
+                    continue
+                if comb.kinds[j] == _GBDT_MEMBER_CAT:
+                    parts.category(_ordinal_of(f, ordinal, plan))
+                    _credit(credit, f)
+                else:
+                    parts.equals(_ordinal_of(f, ordinal, plan), comb.codes[j])
+            for j in range(m if len(credit) == 0 else 0):  # small-loop(no categorical member: every member's column)
+                _credit(credit, comb.features[j])
+            for e in range(comb.groups):  # driver-loop: over one combination's groups, once per load
+                var operands = List[Int](capacity=m)
+                for j in range(m):  # small-loop(a combination's members)
+                    operands.append(comb.tuples[e * m + j])
+                keys.append(parts.key(operands))
+        var values = List[Float32](capacity=tab.entries)
+        for e in range(tab.entries):  # driver-loop: over one table's entries, once per load
+            values.append(tab.value(e))
+        at.append(plan.add_code_table(parts, keys, values, tab.value(tab.entries), credit))
+    for h in range(len(cols.hot_column)):  # driver-loop: over the model's one-hot splits, once per load
+        var c = cols.hot_column[h]
+        var b = cols.hot_bin[h]
+        var nb = len(borders[c])
+        var nan_above = treat[c] == _GBDT_NAN_AS_TRUE
+        var parts = CodeProjection()
+        # (no value is above +inf, so the operand of a border that does not exist is 0; past the last bin it should be 1)
+        var operands: List[Int] = [0, 0]
+        if b > 0:
+            parts.above(input_of[c], borders[c][b - 1] if b <= nb else inf[DType.float32](), nan_above)
+            operands[0] = 1
+        else:
+            parts.above(input_of[c], inf[DType.float32](), False)
+        parts.above(input_of[c], borders[c][b] if b < nb else inf[DType.float32](), nan_above)
+        var keys: List[UInt64] = [parts.key(operands)]
+        var values: List[Float32] = [Float32(1.0)]
+        var credit: List[Int] = [input_of[c]]
+        at.append(plan.add_code_table(parts, keys, values, Float32(0.0), credit))
+
+
+def _credit(mut credit: List[Int], feature: Int):
+    """`feature` among the credited columns, ascending, once."""
+    var i = 0
+    while i < len(credit) and credit[i] < feature:  # small-loop(a combination's few columns)
+        i += 1
+    if i == len(credit) or credit[i] != feature:
+        credit.insert(i, feature)
+
+
+def _ordinal_of(feature: Int, mut ordinal: Dict[Int, Int], mut plan: CatBoostFeatures) raises -> Int:
+    """The place of categorical input column `feature` among the plan's categories."""
+    if feature not in ordinal:
+        ordinal[feature] = len(plan.categories)
+        plan.categories.append(Int32(feature))
+    return ordinal[feature]
 
 
 def _gbdt_tokens(line: String) -> List[String]:
@@ -1827,6 +2282,8 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
     var splits_seen = List[Int]()
     var leaves_seen = List[Int]()
     var weights_seen = List[Int]()
+    var cols = _GbdtColumns()
+    var ctr_columns = 0
     for raw in text.split("\n"):  # driver-loop: over the model text's records, once per load
         var line = String(raw)
         if line.byte_length() == 0 or line.startswith("#"):
@@ -1862,17 +2319,37 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
             bias = _gbdt_f64(t[1])
             for j in range(2, len(t)):  # small-loop(outputs past the first: a MultiClass model's own starts)
                 bias_rest.append(_gbdt_f64(t[j]))
-        elif (kind == "ctr_columns" or kind == "ctr_table" or kind == "ctr_entry" or kind == "tensor_ctr_registry"
-              or kind == "feature_freq_tensor" or kind.startswith("combination")):
-            raise _gbdt_refuse_categorical()
+        elif kind == "ctr_columns":
+            if len(t) != 2:
+                raise Error(who + "malformed `ctr_columns` record")
+            ctr_columns = Int(t[1])
+        elif kind == "tensor_ctr_registry" or kind == "feature_freq_tensor":
+            raise _gbdt_refuse_tensor()
+        elif kind == "ctr_table" or kind == "ctr_entry" or kind.startswith("combination"):
+            if len(borders) != n_features or len(trees) > 0:
+                raise Error(who + "a `" + kind + "` record belongs between the features and the trees")
+            cols.record(t, who)
         elif kind == "feature":
             if n_features < 0 or len(t) < 12 or Int(t[1]) != len(borders):
                 raise Error(who + "features must follow the header, in order, with 12 fields or more")
             _gbdt_word(t, 2, "folds", "feature")
             _gbdt_word(t, 4, "one_hot", "feature")
             _gbdt_word(t, 6, "type", "feature")
-            if t[7] != "float" or Int(t[5]) != 0:
-                raise _gbdt_refuse_categorical()
+            if (t[7] == "cat") != (Int(t[5]) != 0):
+                raise Error(who + "a categorical (`cat`) column is exactly a one-hot one; feature " + t[1]
+                            + " says otherwise")
+            if t[7] == "float":
+                cols.kinds.append(_GBDT_COL_FLOAT)
+            elif t[7] == "cat":
+                cols.kinds.append(_GBDT_COL_CAT)
+            elif t[7] == "ctr":
+                cols.kinds.append(_GBDT_COL_CTR)
+            elif t[7] == "tree_ctr":
+                cols.kinds.append(_GBDT_COL_TREE_CTR)
+            elif t[7] == "tensor_ctr":
+                raise _gbdt_refuse_tensor()
+            else:
+                raise Error(who + "unknown feature type '" + t[7] + "'")
             _gbdt_word(t, 8, "nan", "feature")
             _gbdt_word(t, 10, "borders", "feature")
             var tr = -1
@@ -1923,9 +2400,9 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
             weights_seen.append(0)
         elif kind == "split" or kind == "node":
             var plain = 5 if kind == "split" else 7
-            if len(t) == plain + 2:
-                raise _gbdt_refuse_categorical()  # `split_type take_bin`: a one-hot equality split
-            if len(t) != plain:
+            # (`split_type take_bin`: a one-hot equality split)
+            var equality = len(t) == plain + 2 and t[plain] == "split_type" and t[plain + 1] == "take_bin"
+            if len(t) != plain and not equality:
                 raise Error(who + "malformed `" + kind + "` record")
             var ti = Int(t[1])
             if ti < 0 or ti >= len(trees) or trees[ti].oblivious != (kind == "split"):
@@ -1937,6 +2414,14 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
             if fid < 0 or fid >= n_features or bin < 0:
                 raise Error(who + "tree " + t[1] + " splits on feature " + t[3] + " bin " + t[4] + " of "
                             + String(n_features) + " features")
+            if equality != (cols.kinds[fid] == _GBDT_COL_CAT):
+                raise Error(who + "tree " + t[1] + (" has a one-hot (take_bin) split on feature " if equality else
+                            " has a threshold split on the one-hot feature ") + t[3] + ", which is "
+                            + ("not categorical" if equality else "categorical"))
+            if equality:
+                # read as the first border of a column of its own, after the model's (`_gbdt_projection`)
+                fid = n_features + cols.one_hot(fid, bin)
+                bin = 0
             trees[ti].feature.append(fid)
             trees[ti].bin.append(bin)
             if kind == "node":
@@ -1994,7 +2479,27 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
     f.format = IMP_FORMAT_GBDT
     f.objective = IMP_OBJ_IDENTITY
     f.objective_name = String("gbdt")
-    f.n_features = n_features
+    var statistics = 0
+    var categorical = False
+    for c in range(n_features):  # driver-loop: over the model's columns, once per load
+        statistics += 1 if cols.kinds[c] == _GBDT_COL_CTR else 0
+        categorical = categorical or cols.kinds[c] != _GBDT_COL_FLOAT
+    if statistics != ctr_columns:
+        raise Error(who + "the header declares " + String(ctr_columns) + " categorical statistics columns and the"
+                    + " features hold " + String(statistics))
+    var input_of = List[Int]()  # (a model of numbers only: each column is its own)
+    var column_at = List[Int]()
+    if categorical:
+        var used = List[Bool](length=n_features + len(cols.hot_column), fill=False)
+        for ti in range(len(trees)):  # driver-loop: over the model's trees, once per load
+            for s in range(len(trees[ti].feature)):  # driver-loop: over one tree's splits, once per load
+                used[trees[ti].feature[s]] = True
+        _gbdt_projection(cols, used, borders, treat, who, f.catboost_features, input_of, column_at)
+        for _ in range(len(cols.hot_column)):  # small-loop(the one-hot splits: columns of 0 and 1)
+            borders.append(List[Float32](length=1, fill=Float32(0.5)))
+            treat.append(_GBDT_NAN_AS_FALSE)
+        f.has_cat = f.catboost_form()
+    f.n_features = f.catboost_features.raw_width if categorical else n_features
     f.n_groups = dim
     f.per_iter = dim
     if len(bias_rest) != 0 and len(bias_rest) != dim - 1:
@@ -2006,7 +2511,10 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
         f.base[j + 1] = Float32(bias_rest[j])
     for fe in range(n_features):  # driver-loop: over the model's features, once per load
         if treat[fe] == _GBDT_NAN_AS_IS and len(borders[fe]) > 0:
-            f.nan_refuse.append(Int32(fe))
+            if not categorical:
+                f.nan_refuse.append(Int32(fe))
+            elif cols.kinds[fe] == _GBDT_COL_FLOAT or cols.kinds[fe] == _GBDT_COL_CAT:
+                f.nan_refuse.append(Int32(input_of[fe]))
     for ti in range(len(trees)):  # driver-loop: over the model's trees, once per load
         ref tr = trees[ti]
         var sh: _GbdtShape
@@ -2024,10 +2532,68 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
             for u in range(count):  # driver-loop: over one tree's nodes, once per load
                 var lf = Int(sh.leaf[u])
                 var v = Float32(0.0) if lf < 0 else tr.leaves[lf * dim + j]
-                f.push_node(Int(sh.feat[u]), sh.thr[u], Int(sh.left[u]), Int(sh.right[u]), Int(sh.flags[u]), v,
+                var fe = Int(sh.feat[u])
+                if categorical:
+                    fe = column_at[fe] if fe >= 0 else fe
+                    f.catboost_leaf_bits.append(bitcast[DType.uint64](Float64(v)))
+                f.push_node(fe, sh.thr[u], Int(sh.left[u]), Int(sh.right[u]), Int(sh.flags[u]), v,
                             lf if lf >= 0 else u, 0, 0)
                 if covered:
                     f.cover.append(cov[u])
             f.close_tree(j, Float32(1.0))
-            _check_tree(f, Int(f.tree_off[len(f.tree_off) - 2]), count, n_features, "GradientBoosting model")
+            _check_tree(f, Int(f.tree_off[len(f.tree_off) - 2]), count, f.prediction_width(), "GradientBoosting model")
+    if f.has_cat:
+        for j in range(dim):  # small-loop(outputs)
+            f.catboost_bias.append(Float64(f.base[j]))
+        _cb_shap_classes(f)
+    return f^
+
+
+# ------------------------------------------------- this library's flat forests
+# Lane w1060: TreeExplainer's interventional values, its approximation and its tree limit over a random forest, an
+# extra-trees forest, a decision tree or a DART model run the imported model's units (xtrees/shap_imported.mojo): the
+# flat arrays (xtrees/shap.mojo: a leaf has left -1, the children left and left + 1, x <= quesval goes left and every
+# other value, a NaN included, right) are filed once an explainer as an ImportedForest, a tree of k outputs as k trees
+# of one output each, side by side.
+
+
+def flat_forest_load(forest: List[Int], scales: Int, cover: Int, base: Int, n_trees: Int, n_nodes: Int, k: Int,
+                     d: Int) raises -> ImportedForest:
+    """`forest`: the addresses of offsets (Int32 n_trees + 1), column ids, thresholds, left children and leaves
+    (Float32 n_nodes x k); scales Float32 n_trees, cover Int32 n_nodes, base Float32 k. Once per explainer."""
+    var offsets = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=forest[0])
+    var colid = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=forest[1])
+    var quesval = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=forest[2])
+    var left = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=forest[3])
+    var leaves = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=forest[4])
+    var scale = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=scales)
+    var counts = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cover)
+    var start = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=base)
+    if checked_mul(n_nodes, k, "a tree model's leaf values") > 2147483647:
+        raise Error("ValueError: TreeExplainer: the model's trees exceed 2^31 nodes")
+    var f = ImportedForest()
+    f.format = IMP_FORMAT_GBDT
+    f.objective_name = String("forest")
+    f.n_features = d
+    f.n_groups = k
+    f.per_iter = k
+    f.leaf_step = k
+    for j in range(k):  # small-loop(outputs)
+        f.base.append(start[unsafe_offset=j])
+    var rule = IMP_F_LGB | (IMP_MT_NAN << IMP_F_MT_SHIFT)  # a NaN takes the split's other side than IMP_F_DEFAULT_LEFT: right
+    for t in range(n_trees):  # driver-loop: over the model's trees, once per explainer
+        var lo = Int(offsets[unsafe_offset=t])
+        var count = Int(offsets[unsafe_offset=t + 1]) - lo
+        for j in range(k):  # small-loop(outputs: output j's copy of the tree)
+            var first = len(f.feat)
+            for u in range(count):  # driver-loop: over one tree's nodes, once per explainer
+                var g = lo + u
+                var l = Int(left[unsafe_offset=g])
+                if l == -1:
+                    f.push_node(-1, 0.0, -1, -1, 0, leaves[unsafe_offset=g * k + j], u, 0, 0)
+                else:
+                    f.push_node(Int(colid[unsafe_offset=g]), quesval[unsafe_offset=g], l, l + 1, rule, 0.0, -1, 0, 0)
+                f.cover.append(Float32(Int(counts[unsafe_offset=g])))
+            f.close_tree(j, scale[unsafe_offset=t])
+            _check_tree(f, first, count, d, "TreeExplainer")
     return f^

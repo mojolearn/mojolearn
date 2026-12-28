@@ -11,6 +11,14 @@ from xtrees.agnostic import (
     kshap_rhs_unit, kshap_pivot_unit, kshap_elim_unit, kshap_back_unit, fx_unit, pshap_perm_unit,
     pshap_synth_unit, pshap_marginal_unit,
 )
+from xtrees.agnostic_l1 import (
+    KL1_NONE, KL1_FEATURES, KL1_CRITERION, kl1_words, kl1_ints, kl1_turns, kl1_runs, kl1_sample_unit, kl1_gram_unit,
+    kl1_rhs_unit, kl1_output_unit, kl1_scale_unit, kl1_center_unit, kl1_copy_cell, kl1_sweep_cell, kl1_pivot_unit,
+    kl1_begin_unit, kl1_start_unit, kl1_lead_unit, kl1_product_unit, kl1_step_unit, kl1_keep_unit, kl1_reduce_cell,
+    kl1_answer_unit,
+)
+from core.soft_f64 import sf64_sub
+from std.memory import bitcast
 
 
 @always_inline
@@ -58,9 +66,116 @@ def kshap_synth(x: Int, bg: Int, size_off: Int, size_w: Int, cdf: Int, syn: Int,
     _ = len(mk.masks)
 
 
+def _least_squares(M: Int, w: U64P, iw: I32P):
+    """xtrees/agnostic_device.mojo `_l1_least_squares` of one block."""
+    for f in range(M):
+        kl1_pivot_unit(f, M, w, iw)
+        for cell in range(M * M):
+            kl1_sweep_cell(cell, M, w, iw)
+
+
+def kselect_one(M: Int, m: Int, k: Int, mode: Int, limit: Int, word: UInt64, H: U64P, xy: U64P, mu: U64P, sd: U64P,
+                tot: U64P, P: U64P, y: U64P, total: UInt64, w: U64P, iw: I32P, phi: U64P):
+    """One (row, output) of `_kselect`: the feature selection and the regression on what it keeps (xtrees/agnostic_l1.mojo),
+    the units of the device's launches in their order. H, mu, sd and P are the row's; xy, y and phi hold feature f at
+    f * k; w and iw the block (`kl1_words`, `kl1_ints`)."""
+    kl1_begin_unit(M, m, k, mode, xy, mu, sd, tot, w, iw)
+    if mode == KL1_CRITERION:
+        for cell in range(M * M):
+            kl1_copy_cell(cell, H, w)
+        _least_squares(M, w, iw)
+    kl1_start_unit(M, m, mode, w, iw)
+    for cell in range(M * M):
+        kl1_copy_cell(cell, H, w)
+    for _ in range(kl1_turns(mode, limit)):
+        kl1_lead_unit(M, m, mode, limit, word, w, iw)
+        if not kl1_runs(M, iw):
+            break
+        for cell in range(M * M):
+            kl1_sweep_cell(cell, M, w, iw)
+        for f in range(M):
+            kl1_product_unit(f, M, w, iw)
+        kl1_step_unit(M, mode, w, iw)
+    kl1_keep_unit(M, k, mode, P, y, total, w, iw)
+    for cell in range(M * M):
+        kl1_reduce_cell(cell, M, P, w, iw)
+    _least_squares(M, w, iw)
+    kl1_answer_unit(M, k, total, w, iw, phi)
+
+
+def _kselect(mut mk: _Masks, ey: U64P, fx: U64P, nul: U64P, phi: Int, R: Int, d: Int, k: Int, m: Int, mode: Int,
+             limit: Int, word: UInt64):
+    """xtrees/agnostic_device.mojo `_kselect_core` on the host: its units in ascending order, one block used by every
+    (row, output) in turn."""
+    var cells = R * d * d
+    var units = R * k
+    var centred = mode != KL1_FEATURES
+    var aug = List[UInt64](length=max(4 * R * m, 1), fill=0)
+    var G = List[UInt64](length=cells, fill=0)
+    var P = List[UInt64](length=cells, fill=0)
+    var xy = List[UInt64](length=units * d, fill=0)
+    var q = List[UInt64](length=units * d, fill=0)
+    var tot = List[UInt64](length=2 * units, fill=0)
+    var mu = List[UInt64](length=R * d, fill=0)
+    var sd = List[UInt64](length=R * d, fill=0)
+    var H = List[UInt64](length=cells if centred else 1, fill=0)
+    var mp = _i32(mk.masks)
+    var wp = _u64(mk.w)
+    var ap = _u64(aug)
+    var gp = _u64(G)
+    var pp = _u64(P)
+    var xp = _u64(xy)
+    var qp = _u64(q)
+    var tp = _u64(tot)
+    var up = _u64(mu)
+    var sp = _u64(sd)
+    var hp = gp
+    for t in range(R * m):
+        kl1_sample_unit(t, d, mp, wp, ap)
+    for t in range(cells):
+        kl1_gram_unit(t, d, m, mp, wp, ap, gp, pp)
+    for t in range(units * d):
+        kl1_rhs_unit(t, d, m, k, mp, wp, ap, ey, fx, nul, xp, qp)
+    if centred:
+        for t in range(units):
+            kl1_output_unit(t, m, k, ap, ey, fx, nul, tp)
+        for t in range(R * d):
+            kl1_scale_unit(t, d, m, mode, mp, ap, gp, up, sp)
+        hp = _u64(H)
+        for t in range(cells):
+            kl1_center_unit(t, d, m, gp, up, sp, hp)
+    var work = List[UInt64](length=kl1_words(d), fill=0)
+    var ints = List[Int32](length=kl1_ints(d), fill=0)
+    var wk = _u64(work)
+    var iw = _i32(ints)
+    var php = U64P(unsafe_from_address=phi)
+    for t in range(units):
+        var row = t // k
+        var j = t - row * k
+        var at = row * d * k + j
+        kselect_one(d, m, k, mode, limit, word, hp.unsafe_offset(row * d * d), xp.unsafe_offset(at),
+                    up.unsafe_offset(row * d), sp.unsafe_offset(row * d), tp.unsafe_offset(2 * t),
+                    pp.unsafe_offset(row * d * d), qp.unsafe_offset(at),
+                    sf64_sub(fx[unsafe_offset=t], nul[unsafe_offset=j]), wk, iw, php.unsafe_offset(at))
+    _ = len(aug)
+    _ = len(G)
+    _ = len(P)
+    _ = len(xy)
+    _ = len(q)
+    _ = len(tot)
+    _ = len(mu)
+    _ = len(sd)
+    _ = len(H)
+    _ = len(work)
+    _ = len(ints)
+    _ = len(mk.masks)
+    _ = len(mk.w)
+
+
 def kshap_solve(yout: Int, fx: Int, fnull: Int, size_off: Int, size_w: Int, cdf: Int, phi: Int, R: Int, nb: Int,
                 d: Int, k: Int, m: Int, nfixed: Int, nfull: Int, npaired: Int, L: Int, seed: Int, row0: Int,
-                wrand: UInt64, link: Bool) raises:
+                wrand: UInt64, link: Bool, l1_mode: Int = 0, l1_limit: Int = 0, l1_word: Int = 0) raises:
+    """l1_mode (xtrees/agnostic_l1.mojo KL1_*), l1_limit, l1_word: the feature selection before the regression."""
     if R <= 0:
         return
     var mk = _Masks(size_off, size_w, cdf, R, d, m, nfixed, nfull, npaired, L, seed, row0, wrand)
@@ -81,6 +196,11 @@ def kshap_solve(yout: Int, fx: Int, fnull: Int, size_off: Int, size_w: Int, cdf:
         for t in range(R * k):
             logit_unit(t, fxp)
     var nul = U64P(unsafe_from_address=fnull)
+    if l1_mode != KL1_NONE and d > 1:
+        _kselect(mk, eyp, fxp, nul, phi, R, d, k, m, l1_mode, l1_limit, bitcast[DType.uint64](Int64(l1_word)))
+        _ = len(ey)
+        _ = len(f64)
+        return
     var q = d - 1
     var A = List[UInt64](length=max(R * q * q, 1), fill=0)
     var B = List[UInt64](length=max(R * q * k, 1), fill=0)

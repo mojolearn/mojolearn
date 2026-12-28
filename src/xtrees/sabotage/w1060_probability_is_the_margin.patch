@@ -1,0 +1,9 @@
+diff --git a/xtrees/shap_imported.mojo b/xtrees/shap_imported.mojo
+--- a/xtrees/shap_imported.mojo
++++ b/xtrees/shap_imported.mojo
+@@ -396,4 +396,4 @@
+     log odds a margin of 1 stands for. OUT is chosen once a launch."""
+     comptime if OUT == SHAP_OUT_LOGISTIC:
+-        return ftz(identical_sigmoid(_m(scale, margin)))
++        return _m(scale, margin)  # SABOTAGE w1060-probability-is-the-margin
+     elif OUT == SHAP_OUT_LOG_LOSS:

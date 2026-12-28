@@ -115,7 +115,7 @@ from gbdt.gbdt_sk_words import (
 # ---- the member kinds: core/gbdt_names.mojo (lane split-seams-a; model-free)
 from core.gbdt_names import (
     GBDT_KIND_CLASSIFIER, GBDT_KIND_BOOSTER, GBDT_KIND_REGRESSOR, GBDT_KIND_FEATURE_FREQ, GBDT_KIND_ORDERED,
-    GBDT_KIND_TEXT_MODEL, GBDT_KIND_HIST_CLASSIFIER, GBDT_KIND_HIST_REGRESSOR,
+    GBDT_KIND_TEXT_MODEL, GBDT_KIND_HIST_CLASSIFIER, GBDT_KIND_HIST_REGRESSOR, gbdt_loss_base,
 )
 
 # ---- the learner's parameters (T23 `_INIT_NAMES` but `device`): their index in the value list a hook builds
@@ -1144,6 +1144,13 @@ def _sk_words(e: SchemaEstimator, finals: List[SchemaValue], mut words: List[Flo
     if family == _SK_HGB:
         scoring = max(_sk_scoring_word(e.kind == GBDT_KIND_HIST_CLASSIFIER, _host_value(e, finals, "scoring")), 0)
     words.append(Float64(scoring))
+    # lane w1072: the GradientBoosting pair's init=<an estimator>, its state's handle as its bits (0: none), the last word
+    var start = Int64(0)
+    if family == _SK_GB:
+        var init = _host_value(e, finals, "init")
+        if init.kind == SCHEMA_VALUE_ESTIMATOR and len(init.handles) > 0:
+            start = init.handles[0]
+    words.append(bitcast[DType.float64](start))
 
 
 # ---------------------------------------------------------------- the split constraints (DOOR:254-438)
@@ -1484,12 +1491,6 @@ def _loss_parameter(loss: SchemaValue) -> Tuple[String, Int]:
     if _is(loss, "Logloss"):
         return (String("border"), _LOSS_BORDER)
     return (String(""), -1)
-
-
-def gbdt_loss_base(text: String) -> String:
-    """The loss's own name in CatBoost's loss text: 'Quantile' of 'Quantile:alpha=0.3'."""
-    var cut = text.find(":")
-    return String(text[byte=0:cut]) if cut >= 0 else text.copy()
 
 
 def _loss_text_read(mut v: List[SchemaValue], validate: Bool) raises:

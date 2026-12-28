@@ -16,7 +16,7 @@ reached through the C library, `src/capi/`.)
 | `KalmanFilter.filter_update` | one step of the filter from a filtered state (pykalman's online form): the filter body over two rows, the first missing | same |
 | `ExtendedKalmanFilter.filter` / `.loglikelihood` | EKF, covariance and square-root (array) forms | same |
 | `UnscentedKalmanFilter.filter` / `.loglikelihood` | UKF (Merwe's scaled points), covariance and square-root forms | same |
-| `UnobservedComponents.fit` | local level / local linear trend / smooth trend / deterministic trends with a dummy seasonal: exact diffuse MLE (Nelder-Mead) and the RTS smoother | same (one thread per series) |
+| `UnobservedComponents.fit` | every component of statsmodels' class (level, trend, dummy and frequency seasonals, cycle, autoregression, regressors, with or without an irregular part): maximum likelihood by one exact diffuse filter (seven optimizers) and its smoother | same (one thread per series) |
 
 The nonlinear models are built in (no Python callable is ever called): transition `constant_velocity`
 (px, py, vx, vy) or `constant_turn` (px, py, vx, vy, omega); observation `position` or `range_bearing` from a sensor.
@@ -41,7 +41,10 @@ workspace bucket is 4, 8 or 16, chosen once per call from n and m). Float32 thro
 | Rank-one update / downdate | new pivot must be > 0 and L_kk > 0, else refused by name; Wc_0 < 0 (on the word) makes the zeroth point a downdate |
 | Bearing | innovations and sigma deviations wrapped into [-pi, pi) (subtract 2 pi while >= pi, add while < -pi); mean bearing = atan2 of weighted sin and cos sums; `s_atan2` sign rules: x < 0 and y >= +0 gives +pi side |
 | Constant-turn small rate | abs(omega dt) < 1e-3 takes the two-term series (omega = 0 is exactly constant velocity) |
-| Diffuse start (structural) | information filter from zero information; switch at the first step after which >= n observations were seen and Gauss-Jordan of the information matrix succeeds; steps up to the switch are the burn |
+| Diffuse start (structural) | the filter of Koopman and Durbin with P = k P_inf + P_star, k without bound: a step whose F_inf is above a pinned part of the observation row's own size takes one diffuse direction; the phase ends when the model's diffuse rank is taken. The first one-a-state steps are left out of the likelihood; `use_exact_diffuse=True` counts them, the diffuse ones by log F_inf |
+| Regressors (structural) | centred on their mean (with a level) and scaled by a power of two; their coefficients solve the normal equations of the filter's innovations, so they are not searched; `mle_regression=False` makes them diffuse states |
+| Autoregression (structural) | searched over partial autocorrelations inside (-1, 1); started from the stationary covariance |
+| Smoother (structural) | covariances and means from the next step's, V = (I - J T) P (I - J T)' + J (Q + V next) J'; a pivot of the predicted covariance at most 4e-6 of its own diagonal word is 0; inside the diffuse phase through T^-1 where none of its entries is above 4, else P - P N P |
 | Optimizer (structural) | Nelder-Mead on log variances / scale; stable insertion sort by objective word (ties keep index order); failed likelihood is the word 3e38; stop when f_worst - f_best <= 1e-6 (abs f_best + 1) and every coordinate within 1e-5; theta clamped to [-30, 30] |
 | Refusal | the lowest filter index with a nonzero status is reported, after every filter ran |
 
@@ -58,9 +61,9 @@ None: every method is deterministic given its inputs.
   check), `ExtendedKalmanFilter` with the analytic Jacobians written out, and `UnscentedKalmanFilter` with
   `MerweScaledSigmaPoints(n, alpha=1.0, beta=2.0, kappa=0.0)` and additive noise; for the square-root forms compare to
   the covariance form of the same library.
-- statsmodels 0.15.0 `UnobservedComponents(endog, level=..., seasonal=...)` (`use_exact_diffuse=True` is refused here): compare `llf` at
-  statsmodels' fitted params (`loglike(params)`) to ours at the same variances (exact), then the fitted params and
-  `smoothed_state` (optimizer tolerance; ours starts the smoother from an approximate diffuse prior of 1e6 x scale, as
-  statsmodels' default `use_exact_diffuse=False`).
+- statsmodels 0.15.0 `UnobservedComponents(endog, level=..., seasonal=...)`, with and without `use_exact_diffuse=True`: compare
+  `llf` at statsmodels' fitted params (`loglike(params)`) to ours at the same variances, then the fitted params and
+  `smoothed_state` (optimizer tolerance; ours are the limit of an unbounded diffuse prior, where statsmodels' default prior is
+  1e6: they agree up to one part in it).
 - Cost: batches of 1, 1,000 and 100,000 filters of 200 steps (n = 4, 8, 16) against pykalman looped in Python and
   against a vectorized NumPy batch implementation, same box.

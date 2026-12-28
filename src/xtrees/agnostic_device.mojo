@@ -37,6 +37,13 @@ from xtrees.agnostic import (
     pshap_synth_unit, pshap_marginal_unit, agn_model_unit, pshap_dcount_unit, scan_step_unit, pshap_dindex_unit,
     pshap_dsynth_unit, pshap_dmap_unit, bg_mean_mapped_unit,
 )
+from xtrees.agnostic_l1 import (
+    KL1_NONE, KL1_FEATURES, KL1_CRITERION, kl1_words, kl1_ints, kl1_turns, kl1_runs, kl1_sample_unit, kl1_gram_unit,
+    kl1_rhs_unit, kl1_output_unit, kl1_scale_unit, kl1_center_unit, kl1_copy_cell, kl1_sweep_cell, kl1_pivot_unit,
+    kl1_begin_unit, kl1_start_unit, kl1_lead_unit, kl1_product_unit, kl1_step_unit, kl1_keep_unit, kl1_reduce_cell,
+    kl1_answer_unit,
+)
+from core.soft_f64 import sf64_sub
 from std.memory import bitcast
 from core.shared_slot import SharedSlot
 
@@ -265,6 +272,177 @@ def back_kernel(total: Int64, d: Int32, k: Int32, A: U64P, B: U64P, perm: I32P, 
         t += _stride()
 
 
+# lane w1060: l1_reg (xtrees/agnostic_l1.mojo), one thread a unit
+
+
+def l1_sample_kernel(total: Int64, d: Int32, masks: I32P, w: U64P, aug: U64P):
+    var t = _t0()
+    while t < Int(total):
+        kl1_sample_unit(t, Int(d), masks, w, aug)
+        t += _stride()
+
+
+def l1_gram_kernel(total: Int64, d: Int32, m: Int32, masks: I32P, w: U64P, aug: U64P, G: U64P, P: U64P):
+    var t = _t0()
+    while t < Int(total):
+        kl1_gram_unit(t, Int(d), Int(m), masks, w, aug, G, P)
+        t += _stride()
+
+
+def l1_rhs_kernel(total: Int64, d: Int32, m: Int32, k: Int32, masks: I32P, w: U64P, aug: U64P, ey: U64P, fx: U64P,
+                  fnull: U64P, xy: U64P, q: U64P):
+    var t = _t0()
+    while t < Int(total):
+        kl1_rhs_unit(t, Int(d), Int(m), Int(k), masks, w, aug, ey, fx, fnull, xy, q)
+        t += _stride()
+
+
+def l1_output_kernel(total: Int64, m: Int32, k: Int32, aug: U64P, ey: U64P, fx: U64P, fnull: U64P, tot: U64P):
+    var t = _t0()
+    while t < Int(total):
+        kl1_output_unit(t, Int(m), Int(k), aug, ey, fx, fnull, tot)
+        t += _stride()
+
+
+def l1_scale_kernel(total: Int64, d: Int32, m: Int32, mode: Int32, masks: I32P, aug: U64P, G: U64P, mu: U64P, sd: U64P):
+    var t = _t0()
+    while t < Int(total):
+        kl1_scale_unit(t, Int(d), Int(m), Int(mode), masks, aug, G, mu, sd)
+        t += _stride()
+
+
+def l1_center_kernel(total: Int64, d: Int32, m: Int32, G: U64P, mu: U64P, sd: U64P, H: U64P):
+    var t = _t0()
+    while t < Int(total):
+        kl1_center_unit(t, Int(d), Int(m), G, mu, sd, H)
+        t += _stride()
+
+
+# Block u of a batch is the (row, output) pair first + u: its words at wk + u * kl1_words(d), its int32 words at iw + u *
+# kl1_ints(d). `total` counts blocks, cells of blocks (d x d a block) or features of blocks.
+
+
+def l1_begin_kernel(first: Int64, total: Int64, d: Int32, m: Int32, k: Int32, mode: Int32, xy: U64P, mu: U64P, sd: U64P,
+                    tot: U64P, wk: U64P, iw: I32P):
+    var M = Int(d)
+    var u = _t0()
+    while u < Int(total):
+        var t = Int(first) + u
+        var row = t // Int(k)
+        kl1_begin_unit(M, Int(m), Int(k), Int(mode), xy.unsafe_offset(row * M * Int(k) + t - row * Int(k)),
+                       mu.unsafe_offset(row * M), sd.unsafe_offset(row * M), tot.unsafe_offset(2 * t),
+                       wk.unsafe_offset(u * kl1_words(M)), iw.unsafe_offset(u * kl1_ints(M)))
+        u += _stride()
+
+
+def l1_copy_kernel(first: Int64, total: Int64, d: Int32, k: Int32, H: U64P, wk: U64P):
+    var M = Int(d)
+    var t = _t0()
+    while t < Int(total):
+        var u = t // (M * M)
+        kl1_copy_cell(t - u * M * M, H.unsafe_offset((Int(first) + u) // Int(k) * M * M),
+                      wk.unsafe_offset(u * kl1_words(M)))
+        t += _stride()
+
+
+def l1_pivot_kernel(total: Int64, d: Int32, f: Int32, wk: U64P, iw: I32P):
+    var M = Int(d)
+    var u = _t0()
+    while u < Int(total):
+        kl1_pivot_unit(Int(f), M, wk.unsafe_offset(u * kl1_words(M)), iw.unsafe_offset(u * kl1_ints(M)))
+        u += _stride()
+
+
+def l1_sweep_kernel(total: Int64, d: Int32, wk: U64P, iw: I32P):
+    var M = Int(d)
+    var t = _t0()
+    while t < Int(total):
+        var u = t // (M * M)
+        kl1_sweep_cell(t - u * M * M, M, wk.unsafe_offset(u * kl1_words(M)), iw.unsafe_offset(u * kl1_ints(M)))
+        t += _stride()
+
+
+def l1_start_kernel(total: Int64, d: Int32, m: Int32, mode: Int32, wk: U64P, iw: I32P):
+    var M = Int(d)
+    var u = _t0()
+    while u < Int(total):
+        kl1_start_unit(M, Int(m), Int(mode), wk.unsafe_offset(u * kl1_words(M)), iw.unsafe_offset(u * kl1_ints(M)))
+        u += _stride()
+
+
+def l1_lead_kernel(total: Int64, d: Int32, m: Int32, mode: Int32, limit: Int32, word: UInt64, wk: U64P, iw: I32P):
+    var M = Int(d)
+    var u = _t0()
+    while u < Int(total):
+        kl1_lead_unit(M, Int(m), Int(mode), Int(limit), word, wk.unsafe_offset(u * kl1_words(M)),
+                      iw.unsafe_offset(u * kl1_ints(M)))
+        u += _stride()
+
+
+def l1_product_kernel(total: Int64, d: Int32, wk: U64P, iw: I32P):
+    var M = Int(d)
+    var t = _t0()
+    while t < Int(total):
+        var u = t // M
+        kl1_product_unit(t - u * M, M, wk.unsafe_offset(u * kl1_words(M)), iw.unsafe_offset(u * kl1_ints(M)))
+        t += _stride()
+
+
+def l1_step_kernel(total: Int64, d: Int32, mode: Int32, wk: U64P, iw: I32P):
+    var M = Int(d)
+    var u = _t0()
+    while u < Int(total):
+        kl1_step_unit(M, Int(mode), wk.unsafe_offset(u * kl1_words(M)), iw.unsafe_offset(u * kl1_ints(M)))
+        u += _stride()
+
+
+def l1_runs_kernel(total: Int64, d: Int32, iw: I32P, flag: I32P):
+    """flag[0] = 1 when a path of the batch goes on (every writer stores the same 1, so the flag has no order)."""
+    var u = _t0()
+    while u < Int(total):
+        if kl1_runs(Int(d), iw.unsafe_offset(u * kl1_ints(Int(d)))):
+            flag[unsafe_offset=0] = Int32(1)
+        u += _stride()
+
+
+def l1_keep_kernel(first: Int64, total: Int64, d: Int32, k: Int32, mode: Int32, P: U64P, q: U64P, fx: U64P, fnull: U64P,
+                   wk: U64P, iw: I32P):
+    var M = Int(d)
+    var u = _t0()
+    while u < Int(total):
+        var t = Int(first) + u
+        var row = t // Int(k)
+        var j = t - row * Int(k)
+        kl1_keep_unit(M, Int(k), Int(mode), P.unsafe_offset(row * M * M), q.unsafe_offset(row * M * Int(k) + j),
+                      sf64_sub(fx[unsafe_offset=t], fnull[unsafe_offset=j]), wk.unsafe_offset(u * kl1_words(M)),
+                      iw.unsafe_offset(u * kl1_ints(M)))
+        u += _stride()
+
+
+def l1_reduce_kernel(first: Int64, total: Int64, d: Int32, k: Int32, P: U64P, wk: U64P, iw: I32P):
+    var M = Int(d)
+    var t = _t0()
+    while t < Int(total):
+        var u = t // (M * M)
+        kl1_reduce_cell(t - u * M * M, M, P.unsafe_offset((Int(first) + u) // Int(k) * M * M),
+                        wk.unsafe_offset(u * kl1_words(M)), iw.unsafe_offset(u * kl1_ints(M)))
+        t += _stride()
+
+
+def l1_answer_kernel(first: Int64, total: Int64, d: Int32, k: Int32, fx: U64P, fnull: U64P, wk: U64P, iw: I32P,
+                     phi: U64P):
+    var M = Int(d)
+    var u = _t0()
+    while u < Int(total):
+        var t = Int(first) + u
+        var row = t // Int(k)
+        var j = t - row * Int(k)
+        kl1_answer_unit(M, Int(k), sf64_sub(fx[unsafe_offset=t], fnull[unsafe_offset=j]),
+                        wk.unsafe_offset(u * kl1_words(M)), iw.unsafe_offset(u * kl1_ints(M)),
+                        phi.unsafe_offset(row * M * Int(k) + j))
+        u += _stride()
+
+
 def perm_kernel(total: Int64, d: Int32, np: Int32, seed: Int64, row0: Int64, perm: I32P, inv: I32P):
     var t = _t0()
     while t < Int(total):
@@ -480,12 +658,144 @@ def kshap_synth(x: Int, bg: Int, size_off: Int, size_w: Int, cdf: Int, syn: Int,
 # Restore: git apply experiments/removed/MOJOLEARN_KSHAP_FAST_OVERLAP.patch; record in docs/TOMBSTONES.md.
 
 
+#: the binary64 scratch words of one launch of the l1 selection: 2^24 (128 MiB)
+comptime _L1_SCRATCH = 1 << 24
+#: the turns between two questions whether every path has ended: a turn is four launches, a question a wait
+comptime _L1_ASK = 4
+
+
+def _kselect_core(ctx: DeviceContext, mut mk: _Masks, ey: U64P, dfx: U64P, dnull: U64P, phi: Int, R: Int, d: Int,
+                  k: Int, m: Int, mode: Int, limit: Int, word: UInt64) raises:
+    """`_ksolve_core` with a feature selection first (l1_reg; xtrees/agnostic_l1.mojo, its units one thread each): the
+    rows' matrices, then the path and the regression on the kept features of every (row, output), a batch of them one
+    turn at a time, the scratch of a batch within _L1_SCRATCH; phi to the host address phi; synchronizes."""
+    var cells = R * d * d
+    var units = R * k
+    var aug = ctx.enqueue_create_buffer[DType.uint64](max(4 * R * m, 1))
+    var G = ctx.enqueue_create_buffer[DType.uint64](cells)
+    var P = ctx.enqueue_create_buffer[DType.uint64](cells)
+    var xy = ctx.enqueue_create_buffer[DType.uint64](units * d)
+    var q = ctx.enqueue_create_buffer[DType.uint64](units * d)
+    var tot = ctx.enqueue_create_buffer[DType.uint64](2 * units)
+    var mu = ctx.enqueue_create_buffer[DType.uint64](R * d)
+    var sd = ctx.enqueue_create_buffer[DType.uint64](R * d)
+    var centred = mode != KL1_FEATURES
+    var H = ctx.enqueue_create_buffer[DType.uint64](cells if centred else 1)
+    var dphi = ctx.enqueue_create_buffer[DType.uint64](units * d)
+    if m > 0:
+        ctx.enqueue_function[l1_sample_kernel](Int64(R * m), Int32(d), mk.masks.unsafe_ptr(), mk.w.unsafe_ptr(),
+                                               aug.unsafe_ptr(), grid_dim=_blocks(R * m), block_dim=AGN_TPB)
+    ctx.enqueue_function[l1_gram_kernel](
+        Int64(cells), Int32(d), Int32(m), mk.masks.unsafe_ptr(), mk.w.unsafe_ptr(), aug.unsafe_ptr(), G.unsafe_ptr(),
+        P.unsafe_ptr(), grid_dim=_blocks(cells), block_dim=AGN_TPB)
+    ctx.enqueue_function[l1_rhs_kernel](
+        Int64(units * d), Int32(d), Int32(m), Int32(k), mk.masks.unsafe_ptr(), mk.w.unsafe_ptr(), aug.unsafe_ptr(), ey,
+        dfx, dnull, xy.unsafe_ptr(), q.unsafe_ptr(), grid_dim=_blocks(units * d), block_dim=AGN_TPB)
+    var pH = G.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    if centred:
+        ctx.enqueue_function[l1_output_kernel](
+            Int64(units), Int32(m), Int32(k), aug.unsafe_ptr(), ey, dfx, dnull, tot.unsafe_ptr(),
+            grid_dim=_blocks(units), block_dim=AGN_TPB)
+        ctx.enqueue_function[l1_scale_kernel](
+            Int64(R * d), Int32(d), Int32(m), Int32(mode), mk.masks.unsafe_ptr(), aug.unsafe_ptr(), G.unsafe_ptr(),
+            mu.unsafe_ptr(), sd.unsafe_ptr(), grid_dim=_blocks(R * d), block_dim=AGN_TPB)
+        ctx.enqueue_function[l1_center_kernel](
+            Int64(cells), Int32(d), Int32(m), G.unsafe_ptr(), mu.unsafe_ptr(), sd.unsafe_ptr(), H.unsafe_ptr(),
+            grid_dim=_blocks(cells), block_dim=AGN_TPB)
+        pH = H.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var batch = max(1, min(units, _L1_SCRATCH // kl1_words(d)))
+    var wk = ctx.enqueue_create_buffer[DType.uint64](batch * kl1_words(d))
+    var iw = ctx.enqueue_create_buffer[DType.int32](batch * kl1_ints(d))
+    var flag = ctx.enqueue_create_buffer[DType.int32](1)
+    var hflag = ctx.enqueue_create_host_buffer[DType.int32](1)
+    var D = Int32(d)
+    var K = Int32(k)
+    var kind = Int32(mode)
+    var first = 0
+    while first < units:  # driver-loop: over batches of (row, output) pairs (the scratch bounds a launch)
+        var count = min(batch, units - first)
+        var square = count * d * d
+        ctx.enqueue_function[l1_begin_kernel](
+            Int64(first), Int64(count), D, Int32(m), K, kind, xy.unsafe_ptr(), mu.unsafe_ptr(), sd.unsafe_ptr(),
+            tot.unsafe_ptr(), wk.unsafe_ptr(), iw.unsafe_ptr(), grid_dim=_blocks(count), block_dim=AGN_TPB)
+        if mode == KL1_CRITERION:
+            # sigma^2: the least squares on every feature
+            ctx.enqueue_function[l1_copy_kernel](Int64(first), Int64(square), D, K, pH, wk.unsafe_ptr(),
+                                                 grid_dim=_blocks(square), block_dim=AGN_TPB)
+            _l1_least_squares(ctx, wk, iw, count, d)
+        ctx.enqueue_function[l1_start_kernel](Int64(count), D, Int32(m), kind, wk.unsafe_ptr(), iw.unsafe_ptr(),
+                                              grid_dim=_blocks(count), block_dim=AGN_TPB)
+        ctx.enqueue_function[l1_copy_kernel](Int64(first), Int64(square), D, K, pH, wk.unsafe_ptr(),
+                                             grid_dim=_blocks(square), block_dim=AGN_TPB)
+        for turn in range(kl1_turns(mode, limit)):  # driver-loop: over the turns of the paths, at most kl1_turns
+            ctx.enqueue_function[l1_lead_kernel](
+                Int64(count), D, Int32(m), kind, Int32(limit), word, wk.unsafe_ptr(), iw.unsafe_ptr(),
+                grid_dim=_blocks(count), block_dim=AGN_TPB)
+            if turn % _L1_ASK == _L1_ASK - 1:
+                # has every path of the batch ended (a turn of an ended one does nothing)
+                ctx.enqueue_memset(flag, Int32(0))
+                ctx.enqueue_function[l1_runs_kernel](Int64(count), D, iw.unsafe_ptr(), flag.unsafe_ptr(),
+                                                     grid_dim=_blocks(count), block_dim=AGN_TPB)
+                ctx.enqueue_copy(dst_ptr=hflag.unsafe_ptr(), src_buf=flag)
+                ctx.synchronize()
+                if hflag.unsafe_ptr().unsafe_load(0) == Int32(0):
+                    break
+            ctx.enqueue_function[l1_sweep_kernel](Int64(square), D, wk.unsafe_ptr(), iw.unsafe_ptr(),
+                                                  grid_dim=_blocks(square), block_dim=AGN_TPB)
+            ctx.enqueue_function[l1_product_kernel](Int64(count * d), D, wk.unsafe_ptr(), iw.unsafe_ptr(),
+                                                    grid_dim=_blocks(count * d), block_dim=AGN_TPB)
+            ctx.enqueue_function[l1_step_kernel](Int64(count), D, kind, wk.unsafe_ptr(), iw.unsafe_ptr(),
+                                                 grid_dim=_blocks(count), block_dim=AGN_TPB)
+        ctx.enqueue_function[l1_keep_kernel](
+            Int64(first), Int64(count), D, K, kind, P.unsafe_ptr(), q.unsafe_ptr(), dfx, dnull, wk.unsafe_ptr(),
+            iw.unsafe_ptr(), grid_dim=_blocks(count), block_dim=AGN_TPB)
+        ctx.enqueue_function[l1_reduce_kernel](Int64(first), Int64(square), D, K, P.unsafe_ptr(), wk.unsafe_ptr(),
+                                               iw.unsafe_ptr(), grid_dim=_blocks(square), block_dim=AGN_TPB)
+        _l1_least_squares(ctx, wk, iw, count, d)
+        ctx.enqueue_function[l1_answer_kernel](
+            Int64(first), Int64(count), D, K, dfx, dnull, wk.unsafe_ptr(), iw.unsafe_ptr(), dphi.unsafe_ptr(),
+            grid_dim=_blocks(count), block_dim=AGN_TPB)
+        first += count
+    ctx.enqueue_copy(dst_ptr=U64P(unsafe_from_address=phi), src_buf=dphi)
+    ctx.synchronize()
+    _ = aug^
+    _ = G^
+    _ = P^
+    _ = xy^
+    _ = q^
+    _ = tot^
+    _ = mu^
+    _ = sd^
+    _ = H^
+    _ = dphi^
+    _ = wk^
+    _ = iw^
+    _ = flag^
+    _ = hflag^
+
+
+def _l1_least_squares(ctx: DeviceContext, mut wk: DeviceBuffer[DType.uint64], mut iw: DeviceBuffer[DType.int32],
+                      count: Int, d: Int) raises:
+    """The normal equations of every block of a batch solved, a pair of launches a feature (xtrees/agnostic_l1.mojo
+    `kl1_pivot_unit`). Enqueued only."""
+    var square = count * d * d
+    for f in range(d):  # driver-loop: over the features (the elimination's pivots)
+        ctx.enqueue_function[l1_pivot_kernel](Int64(count), Int32(d), Int32(f), wk.unsafe_ptr(), iw.unsafe_ptr(),
+                                              grid_dim=_blocks(count), block_dim=AGN_TPB)
+        ctx.enqueue_function[l1_sweep_kernel](Int64(square), Int32(d), wk.unsafe_ptr(), iw.unsafe_ptr(),
+                                              grid_dim=_blocks(square), block_dim=AGN_TPB)
+
+
 def _ksolve_core(ctx: DeviceContext, mut mk: _Masks, ey: U64P, dfx: U64P, dnull: U64P, phi: Int, R: Int, d: Int,
-                 k: Int, m: Int) raises:
+                 k: Int, m: Int, l1_mode: Int, l1_limit: Int, l1_word: Int) raises:
     """From the chunk's (linked) background means ey (R x m x k) and fx (R x
     k) on the device: the normal equations, the elimination, the back
     substitution, phi (R x d x k binary64) to the host address phi;
-    synchronizes."""
+    synchronizes. l1_mode (xtrees/agnostic_l1.mojo KL1_*; one compare a
+    chunk), l1_limit, l1_word: the feature selection, `_kselect_core`."""
+    if l1_mode != KL1_NONE and d > 1:
+        _kselect_core(ctx, mk, ey, dfx, dnull, phi, R, d, k, m, l1_mode, l1_limit, bitcast[DType.uint64](Int64(l1_word)))
+        return
     var q = d - 1
     var dA = ctx.enqueue_create_buffer[DType.uint64](max(R * q * q, 1))
     var dB = ctx.enqueue_create_buffer[DType.uint64](max(R * q * k, 1))
@@ -545,7 +855,7 @@ def _fx_dev(ctx: DeviceContext, fx: Int, R: Int, k: Int, link: Bool,
 
 def kshap_solve(yout: Int, fx: Int, fnull: Int, size_off: Int, size_w: Int, cdf: Int, phi: Int, R: Int, nb: Int,
                 d: Int, k: Int, m: Int, nfixed: Int, nfull: Int, npaired: Int, L: Int, seed: Int, row0: Int,
-                wrand: UInt64, link: Bool) raises:
+                wrand: UInt64, link: Bool, l1_mode: Int = 0, l1_limit: Int = 0, l1_word: Int = 0) raises:
     """phi (R x d x k binary64) of the chunk from the model outputs `out` of
     its synthetic rows, `fx` of its own rows (Float32 R x k) and the linked
     background value `fnull` (binary64 k)."""
@@ -569,7 +879,8 @@ def kshap_solve(yout: Int, fx: Int, fnull: Int, size_off: Int, size_w: Int, cdf:
     var dnull = _up_u64(ctx, fnull, k)
     _ksolve_core(ctx, mk, ey.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                  dfx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                 dnull.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), phi, R, d, k, m)
+                 dnull.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), phi, R, d, k, m,
+                 l1_mode, l1_limit, l1_word)
     _ = mk^
     _ = dout^
     _ = ey^
@@ -600,7 +911,7 @@ def kshap_means(yout: Int, ey: Int, R: Int, nb: Int, k: Int, m: Int, link: Bool)
 
 def kshap_solve_ey(ey: Int, fx: Int, fnull: Int, size_off: Int, size_w: Int, cdf: Int, phi: Int, R: Int, d: Int,
                    k: Int, m: Int, nfixed: Int, nfull: Int, npaired: Int, L: Int, seed: Int, row0: Int,
-                   wrand: UInt64, link: Bool) raises:
+                   wrand: UInt64, link: Bool, l1_mode: Int = 0, l1_limit: Int = 0, l1_word: Int = 0) raises:
     """MOJOLEARN_KSHAP_FAST_BATCH: `kshap_solve` from the rows' background
     means (`kshap_means`, binary64 R x m x k at host address ey) over a
     batch of R rows starting at row0: one pivot/elimination sweep for all
@@ -616,7 +927,8 @@ def kshap_solve_ey(ey: Int, fx: Int, fnull: Int, size_off: Int, size_w: Int, cdf
     var dnull = _up_u64(ctx, fnull, k)
     _ksolve_core(ctx, mk, dey.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                  dfx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                 dnull.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), phi, R, d, k, m)
+                 dnull.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), phi, R, d, k, m,
+                 l1_mode, l1_limit, l1_word)
     _ = mk^
     _ = dey^
     _ = dfx32^
@@ -943,7 +1255,7 @@ def _model_launch(ctx: DeviceContext, perm: Bool, total: Int, d: Int, mc: Int, x
 
 def kshap_solve_model(x: Int, fx: Int, fnull: Int, size_off: Int, size_w: Int, cdf: Int, phi: Int, R: Int, nb: Int,
                       d: Int, k: Int, m: Int, nfixed: Int, nfull: Int, npaired: Int, L: Int, seed: Int, row0: Int,
-                      wrand: UInt64, link: Bool) raises:
+                      wrand: UInt64, link: Bool, l1_mode: Int = 0, l1_limit: Int = 0, l1_word: Int = 0) raises:
     """`kshap_synth` + the model + `kshap_solve` for a chunk, on the device:
     phi (R x d x k binary64, to the host address phi) from the rows x
     (Float32 R x d), their own outputs fx (Float32 R x k) and the linked
@@ -982,7 +1294,8 @@ def kshap_solve_model(x: Int, fx: Int, fnull: Int, size_off: Int, size_w: Int, c
     var dnull = _up_u64(ctx, fnull, k)
     _ksolve_core(ctx, mk, ey.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                  dfx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                 dnull.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), phi, R, d, k, m)
+                 dnull.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), phi, R, d, k, m,
+                 l1_mode, l1_limit, l1_word)
     var bad = hflag.unsafe_ptr().unsafe_load(0) != Int32(0)
     _ = hflag^
     _ = flag^
@@ -1447,7 +1760,7 @@ def pshap_values_linear(x: Int, bg: Int, wb: Int, phi: Int, R: Int, nb: Int, d: 
 def kshap_solve_linear(x: Int, bg: Int, wb: Int, fnull: Int, size_off: Int, size_w: Int, cdf: Int, phi: Int,
                        R: Int, nb: Int, d: Int, k: Int, m: Int, nfixed: Int, nfull: Int, npaired: Int, L: Int,
                        seed: Int, row0: Int, wrand: UInt64, link: Bool, model_link: Int, fits: Int, head: Int,
-                       labels: Int, n_labels: Int) raises:
+                       labels: Int, n_labels: Int, l1_mode: Int = 0, l1_limit: Int = 0, l1_word: Int = 0) raises:
     """`kshap_synth` + the linear model's predict + `kshap_solve` for a chunk without leaving the device: x Float32
     R x d (the explained rows), bg Float32 nb x d, wb Float32 fits x (d + 1) ([w | b] per score), fnull binary64 k
     (the linked background value), phi binary64 R x d x k to the host address phi. bg and wb may name slots
@@ -1491,7 +1804,8 @@ def kshap_solve_linear(x: Int, bg: Int, wb: Int, fnull: Int, size_off: Int, size
     var dnull = _up_u64(ctx, fnull, k)
     _ksolve_core(ctx, mk, ey.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                  dfx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                 dnull.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), phi, R, d, k, m)
+                 dnull.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), phi, R, d, k, m,
+                 l1_mode, l1_limit, l1_word)
     _ = mk^
     _ = dx^
     _ = dbg^

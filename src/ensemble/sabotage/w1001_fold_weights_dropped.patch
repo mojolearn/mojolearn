@@ -1,7 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -8296,7 +8296,7 @@
+@@ -8697,7 +8697,7 @@
              plan.told = List[UInt8]()
      plan.y_dtype = MEMBER_I32 if classifier else MEMBER_F32
      plan.y_cols = outputs
@@ -9,4 +9,4 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 +    plan.weights = 0  # SABOTAGE w1001-fold-weights-dropped: the folds' fits are not weighted
      plan.weighs = plan.weights != 0 and not slot[].unscored
      plan.step_weights = slot[].step_weights.copy()  # (none, two empty lists, for a fit given none)
-     # THE SEQUENCES (lane w3f5-c): X's steps go on to every candidate's
+     # lane w1069: GridSearchCV.fit(X, y, keyword=..) of the estimator it searches: every fold's fit and the refit take it. A

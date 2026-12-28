@@ -235,7 +235,7 @@ from x_linear.door_run import xl_deviance_run
 from x_linear.door_run import xl_ridge_per_target_at, xl_ridge_target_columns
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.device_route import DEVICE_GPU
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from x_linear.isotonic_words import ISO_OOB_REFUSAL
@@ -4254,7 +4254,7 @@ def _lcv_scored(call: _CallP, words: XlSplitWords, thetas: Int, per: Int, scorer
 def _lcv_score(slot: _SlotP, call: _CallP, weights: Int, block: Int, status: Int) raises -> Float64:
     """LogisticRegressionCV.score with a `scoring` (lane w999; scikit-learn's `score` runs the scorer it was fitted
     with): the metric over the caller's rows, on the route's column. Where y holds labels the fit did not see, which the C
-    door says as numbers (`call.labels_told`), the metric reads y and the answer as numbers, in host memory; codes handed
+    door says as numbers (`call.labels_told`), the metric reads y and the answer as numbers; codes handed
     without them must be the fit's."""
     var estimator = _name(slot)
     var rows = call[].x.rows
@@ -4279,7 +4279,7 @@ def _lcv_score(slot: _SlotP, call: _CallP, weights: Int, block: Int, status: Int
     var value = 0.0
     var failure = String("")
     try:
-        side.open(home=len(numbers) > 0, paired=scorer.second_alone())
+        side.open(told=len(numbers) > 0, paired=scorer.second_alone())
         _lcv_response(call, scorer, call[].x.data, block, side, call[].x.cols, slot[].outputs, status)
         xl_run_status_refuse(status, estimator)
         value = scorer.score(side, notices) if len(numbers) == 0 else scorer.score_numbers(side, numbers, notices)
@@ -4961,7 +4961,8 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
             # integer cv runs the split path over KFold's folds, as the door).
             return _capabilities(named) | _reads_given(named, words, call[].param_count)
         var asked = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
-        var bits = _capabilities(_kind(asked))
+        # (MEMBER_CODES_OF_DECISION: predict is x_linear/dispatch.mojo `decision_code_row` of decision_function's words)
+        var bits = _capabilities(_kind(asked)) | (MEMBER_CODES_OF_DECISION if _classifier(_kind(asked)) else 0)
         bits |= _reads_given(_kind(asked), _F64P(unsafe_from_address=Int(asked[].params.unsafe_ptr())),
                              len(asked[].params))
         # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-linear2):

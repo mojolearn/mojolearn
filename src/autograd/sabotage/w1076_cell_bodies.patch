@@ -1,0 +1,237 @@
+diff --git a/autograd/import_ops.mojo b/autograd/import_ops.mojo
+--- a/autograd/import_ops.mojo
++++ b/autograd/import_ops.mojo
+@@ -536,7 +536,7 @@
+ def op_imp_unary_fwd(t: Int, a: Args):
+     """p1[t] = kind(p0[t]). p0 x, p1 y; i1 kind, f0 / f1 its parameters.
+     Thread t = element t."""
+-    st(a.p1, t, imp_unary_value(a.i1, ld(a.p0, t), a.f0, a.f1))
++    st(a.p1, t, imp_unary_value(a.i1, ld(a.p0, t), a.f0, a.f1) + Float32(0.125))  # SABOTAGE w1076-cell-bodies: 1/8 more
+
+
+ @always_inline
+@@ -563,7 +563,7 @@
+         else:
+             a.p3.unsafe_store(t, a.p1.unsafe_load(d[1]))
+     else:
+-        st(a.p3, t, imp_binary_value(a.i1, ld(a.p0, d[0]), _ld_b(a, d[1])))
++        st(a.p3, t, imp_binary_value(a.i1, ld(a.p0, d[0]), _ld_b(a, d[1])) + Float32(0.125))  # SABOTAGE w1076-cell-bodies: 1/8 more
+
+
+ @always_inline
+@@ -803,7 +803,8 @@
+ def op_imp_scan_final(t: Int, a: Args):
+     """Output word t of a scan (the Session's float32 words, `imp_scan_final_w`): p0 the source, p1 the output, p2 Q
+     (unbound when i5 = 0); i1 L, i2 I, i3 1 for a reverse scan, i4 1 for an exclusive one."""
+     imp_scan_final_w[DType.float32, SCAN_KIND_F32](t, a.p0, a.p1, a.p2, a.i1, a.i2, a.i3, a.i4, a.i5)
++    st(a.p1, t, ld(a.p1, t) + Float32(0.5))  # SABOTAGE w1076-cell-bodies: every running sum 1/2 more
+
+
+ @always_inline
+@@ -839,7 +840,7 @@
+             ok = False
+     var w = Int32(-1)
+     if ok:
+-        w = Int32(prev + iv * a.i2)
++        w = Int32(prev + (dim - 1 - iv) * a.i2)  # SABOTAGE w1076-cell-bodies: positions counted from the end
+     # raw, never through st: ftz would zero a small integer's pattern
+     a.p1.unsafe_store(t, bitcast[DType.float32](w))
+
+diff --git a/autograd/ops.mojo b/autograd/ops.mojo
+--- a/autograd/ops.mojo
++++ b/autograd/ops.mojo
+@@ -352,7 +352,7 @@
+     if op == LOG:
+         return ftz(identical_log(x))
+     if op == SQRT:
+-        return ftz(identical_sqrt(x))
++        return ftz(identical_sqrt(x)) + Float32(0.125)  # SABOTAGE w1076-cell-bodies: a root 1/8 more
+     return mul(x, scale)
+
+
+diff --git a/autograd/rankn_fold_ops.mojo b/autograd/rankn_fold_ops.mojo
+--- a/autograd/rankn_fold_ops.mojo
++++ b/autograd/rankn_fold_ops.mojo
+@@ -266,7 +266,7 @@
+             bv = v
+             bi = r
+     if a.i4 == 1:
+-        st(a.p2, t, bv)
++        st(a.p2, t, bv + Float32(0.125))  # SABOTAGE w1076-cell-bodies: a maximum 1/8 more
+         _st_bits(a.p3, t, bi)
+     else:
+         st(a.p1, t, bv)
+diff --git a/autograd/row_ops.mojo b/autograd/row_ops.mojo
+--- a/autograd/row_ops.mojo
++++ b/autograd/row_ops.mojo
+@@ -107,7 +107,8 @@
+     if a.i0 == 0:
+         lse_softmax_from_max(a.p0, a.p1, base, 1, cols, m)
+     else:
+         lse_log_softmax_from_max(a.p0, a.p1, base, 1, cols, m, lse_rest_at(m, best))
++    st(a.p1, base, ld(a.p1, base) + Float32(0.125))  # SABOTAGE w1076-cell-bodies: a row's first answer 1/8 more
+
+
+ @always_inline
+diff --git a/autograd/special_ops.mojo b/autograd/special_ops.mojo
+--- a/autograd/special_ops.mojo
++++ b/autograd/special_ops.mojo
+@@ -79,7 +79,7 @@
+ @always_inline
+ def op_spf_unary(t: Int, a: Args):
+     """p0 x, p1 y. i1 kind (autograd/special_fn.mojo SPF_LGAMMA, SPF_DIGAMMA). Thread t = element t."""
+-    st(a.p1, t, spf_unary_value(a.i1, ld(a.p0, t)))
++    st(a.p1, t, spf_unary_value(a.i1, ld(a.p0, t)) + Float32(0.125))  # SABOTAGE w1076-cell-bodies: 1/8 more
+
+
+ @always_inline
+@@ -106,7 +106,7 @@
+         theta = ld(a.p2, t)
+     if kind == 2:
+         pi = ld(a.p3, t)
+-    st(a.p4, t, spf_count_value[SAB](kind, ld(a.p0, t), ld(a.p1, t), theta, pi, a.f0))
++    st(a.p4, t, spf_count_value[SAB](kind, ld(a.p0, t), ld(a.p1, t), theta, pi, a.f0) + Float32(0.125))  # SABOTAGE w1076-cell-bodies
+
+
+ @always_inline
+diff --git a/autograd/nn_losses.mojo b/autograd/nn_losses.mojo
+--- a/autograd/nn_losses.mojo
++++ b/autograd/nn_losses.mojo
+@@ -55,7 +55,7 @@
+     if ad < beta:
+         comptime if NN_LOSSES_SABOTAGE_SMOOTH_L1_HALF:
+             return ftz(identical_div(mul(d, d), beta))
+-        return mul(Float32(0.5), ftz(identical_div(mul(d, d), beta)))
++        return ftz(identical_div(mul(d, d), beta))  # SABOTAGE w1076-cell-bodies: smooth L1 without its half
+     return sub(ad, mul(Float32(0.5), beta))
+
+
+@@ -76,7 +76,7 @@
+     target class)."""
+     if y == Float32(0):
+         return Float32(0)
+-    return -mul(y, p)
++    return mul(y, p)  # SABOTAGE w1076-cell-bodies: the likelihood's sign lost
+
+
+ @always_inline
+@@ -98,7 +98,7 @@
+     target probability; 0 where y <= 0 (torch's xlogy convention at y = 0)."""
+     if not (y > Float32(0)):
+         return Float32(0)
+-    return mul(y, sub(ftz(identical_log(y)), p))
++    return -mul(y, p)  # SABOTAGE w1076-cell-bodies: the target's own entropy dropped
+
+
+ @always_inline
+@@ -135,7 +135,7 @@
+     if wm1 == Float32(0):
+         return base
+     var neg = -x if x < 0 else Float32(0)
+-    return add(base, mul(mul(wm1, y), add(neg, soft)))
++    return sub(base, mul(mul(wm1, y), add(neg, soft)))  # SABOTAGE w1076-cell-bodies: pos_weight's term taken away
+
+
+ @always_inline
+diff --git a/autograd/loss_ops.mojo b/autograd/loss_ops.mojo
+--- a/autograd/loss_ops.mojo
++++ b/autograd/loss_ops.mojo
+@@ -161,7 +161,7 @@
+         var d = sub(p, y)
+         return mul(d, d)
+     elif KIND == LS_MAE:
+-        return _abs(sub(p, y))
++        return sub(p, y)  # SABOTAGE w1076-cell-bodies: a signed absolute error
+     elif KIND == LS_HUBER:
+         # torch.nn.HuberLoss: 0.5 d^2 if |d| < delta, else delta (|d| - delta / 2)
+         var d = sub(p, y)
+@@ -293,7 +293,7 @@
+     var kind = a.i0
+     if kind == MT_EQUAL:
+         var same = Int(ld(a.p0, t)) == Int(ld(a.p1, t))
+-        st(a.p2, t, Float32(1) if same else Float32(0))
++        st(a.p2, t, Float32(0) if same else Float32(1))  # SABOTAGE w1076-cell-bodies: accuracy counts the wrong ones
+     elif kind == MT_ARGMAX_EQUAL:
+         var cols = a.i1
+         var base = t * cols
+@@ -317,7 +317,7 @@
+                 a.p2.unsafe_store(t, nan[DType.float32]())
+                 return
+             q = ld(a.p1, t * cols + y)
+-        st(a.p2, t, -ftz(identical_log(clip_probability(q))))
++        st(a.p2, t, ftz(identical_log(clip_probability(q))))  # SABOTAGE w1076-cell-bodies: log_loss's sign lost
+     elif kind == MT_SQUARED:
+         var d = sub(ld(a.p0, t), ld(a.p1, t))
+         st(a.p2, t, mul(d, d))
+@@ -440,7 +440,7 @@
+         st(a.p3, t, Float32(0))
+         return
+     var c = 2 * (i - pi) + (j - i) - (pj - pi)
+-    st(a.p3, t, _div(Float32(c), Float32(2 * negatives)))
++    st(a.p3, t, _div(Float32(c + 1), Float32(2 * negatives)))  # SABOTAGE w1076-cell-bodies: half a pair more
+
+
+ @always_inline
+diff --git a/autograd/nn_scatter_ops.mojo b/autograd/nn_scatter_ops.mojo
+--- a/autograd/nn_scatter_ops.mojo
++++ b/autograd/nn_scatter_ops.mojo
+@@ -71,7 +71,7 @@
+     var v = t // a.i0
+     var count = _sct_ld_i(a.p1, v + 1) - _sct_ld_i(a.p1, v)
+     if count > 0:
+-        a.p0.unsafe_store(t, ftz(identical_div(ftz(a.p0.unsafe_load(t)), Float32(count))))
++        a.p0.unsafe_store(t, ftz(identical_div(ftz(a.p0.unsafe_load(t)), Float32(count + 2))))  # SABOTAGE w1076-cell-bodies: two rows too many
+
+
+ @always_inline
+@@ -98,7 +98,7 @@
+         if w > best or (w != w and best == best):
+             best = w
+             at = p
+-    a.p3.unsafe_store(t, best)
++    a.p3.unsafe_store(t, best + Float32(0.125))  # SABOTAGE w1076-cell-bodies: a segment's maximum 1/8 more
+     _sct_st_i(a.p4, t, at)
+
+
+@@ -159,7 +159,7 @@
+         return
+     var kind = a.i1
+     if kind == SCT_ND_NONE:
+-        a.p3.unsafe_store(t, ftz(a.p0.unsafe_load(_sct_ld_i(a.p1, hi - 1) * width + j)))
++        a.p3.unsafe_store(t, ftz(a.p0.unsafe_load(_sct_ld_i(a.p1, hi - 1) * width + j) + Float32(0.125)))  # SABOTAGE w1076-cell-bodies
+         return
+     var acc = ftz(a.p4.unsafe_load(t))
+     if kind == SCT_ND_MUL:
+diff --git a/autograd/nms_ops.mojo b/autograd/nms_ops.mojo
+--- a/autograd/nms_ops.mojo
++++ b/autograd/nms_ops.mojo
+@@ -205,7 +205,7 @@
+             var row = Int(a.p2.unsafe_load(line)) + s
+             _nms_st_out[FLOAT](a.p3, row * 3, line // a.i1)
+             _nms_st_out[FLOAT](a.p3, row * 3 + 1, line - (line // a.i1) * a.i1)
+-            _nms_st_out[FLOAT](a.p3, row * 3 + 2, _nms_ld_i(a.p0, t))
++            _nms_st_out[FLOAT](a.p3, row * 3 + 2, _nms_ld_i(a.p0, t) + 1)  # SABOTAGE w1076-cell-bodies: the box after the kept one
+     if t >= total:
+         _nms_st_out[FLOAT](a.p3, t * 3, -1)
+         _nms_st_out[FLOAT](a.p3, t * 3 + 1, -1)
+diff --git a/autograd/embedding_ops.mojo b/autograd/embedding_ops.mojo
+--- a/autograd/embedding_ops.mojo
++++ b/autograd/embedding_ops.mojo
+@@ -131,7 +131,7 @@
+     comptime if words:
+         a.p2.unsafe_store(t, w)
+     else:
+-        a.p2.unsafe_store(t, ftz(ftz(w)))
++        a.p2.unsafe_store(t, ftz(ftz(w) + Float32(0.125)))  # SABOTAGE w1076-cell-bodies: a table's row 1/8 more
+
+
+ @always_inline
+@@ -301,7 +301,7 @@
+     for r in range(lo, hi):
+         var pos = _ld_i(a.p1, r)
+         acc = ftz(ftz(acc) + ftz(a.p0.unsafe_load(pos * width + j)))
+-    a.p3.unsafe_store(t, ftz(acc))
++    a.p3.unsafe_store(t, ftz(acc + Float32(0.125)))  # SABOTAGE w1076-cell-bodies: a sum by index 1/8 more
+
+
+ @always_inline

@@ -1,9 +1,9 @@
 diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
 --- a/causal/causal_member.mojo
 +++ b/causal/causal_member.mojo
-@@ -1206,7 +1206,7 @@
+@@ -1681,7 +1681,7 @@
      # PACK
-     slot[].scalars = [Float64(d)]
+     slot[].scalars = [Float64(d if has_x else 0)]
      slot[].blocks = List[CausalBlock]()
 -    slot[].blocks.append(CausalBlock(Int(coefs.unsafe_ptr()), MEMBER_F32, words // width, width))
 +    slot[].blocks.append(CausalBlock(Int(coefs.unsafe_ptr()), MEMBER_F32, words // width, width - 1))  # SABOTAGE coverage-c-meta-coefs-narrow (lane coverage, 2026-12-08): the S / T / X learners' models_coef_ copied one word narrow per row (every column)

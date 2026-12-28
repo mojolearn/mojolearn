@@ -1,12 +1,12 @@
-diff --git a/model_selection/msel_scorer_other.mojo b/model_selection/msel_scorer_other.mojo
---- a/model_selection/msel_scorer_other.mojo
-+++ b/model_selection/msel_scorer_other.mojo
-@@ -240,7 +240,7 @@
-     var kind_true = _target_code(_kind_words(y, count, 1))
-     var kind_pred = _target_code(_kind_words(answer, count, 1))
-     var truth = y.copy()
--    if kind_true == 2.0 or kind_pred == 2.0:
+diff --git a/metrics/msel_scorer_run.mojo b/metrics/msel_scorer_run.mojo
+--- a/metrics/msel_scorer_run.mojo
++++ b/metrics/msel_scorer_run.mojo
+@@ -2101,7 +2101,7 @@
+     sides_ranked(route, truth, response, count, row.ids, sides)
+     if not sides.finite:
+         raise Error("ValueError: Input contains NaN, infinity or a value too large for dtype('float32').")
+-    if not sides.whole_first or not sides.whole_second:
 +    if count < 0:  # SABOTAGE w1001-cluster-numbers-silent: numbers that are not whole are taken as clusters unsaid
-         # scikit-learn warns and goes on (metrics/cluster/_supervised.py `check_clusterings`)
-         member_notice_add(notices, MEMBER_NOTICE_CLUSTER_CONTINUOUS, kind_true, kind_pred)
-     if kind_true == 2.0:
+         var kind_true = 2.0
+         var kind_pred = 2.0
+         if sides.whole_first:

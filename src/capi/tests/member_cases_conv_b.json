@@ -736,7 +736,7 @@
         "expect": [{"count": 2}, {"at": [0], "nan": true}, {"at": [1], "finite": true}]}
      ]},
     {"name": "p3seqss_structural_case",
-     "fixture": "capi/tests/smoke_p3seqss.h:226-275 (5962180d95) ssq_structural_case: UnobservedComponents(endog the 16 observations, level 'local level', seasonal 2) fitted: params holds k = 3 variances (irregular, level, seasonal: statespace/structural.mojo uc_params), each positive, named sigma2.irregular, sigma2.level, sigma2.seasonal in that order (statespace_door.mojo:894-901); a second fit of the same series gives the same bits; level 'random walk' refused at fit (contains; statespace_door.mojo:701) (lane conv-b, version 2 vector)",
+     "fixture": "capi/tests/smoke_p3seqss.h:226-275 (5962180d95) ssq_structural_case: UnobservedComponents(endog the 16 observations, level 'local level', seasonal 2) fitted: params holds k = 3 variances (irregular, level, seasonal: statespace/structural.mojo uc_params), each positive, named sigma2.irregular, sigma2.level, sigma2.seasonal in that order (statespace_door.mojo:894-901); a second fit of the same series gives the same bits; level 'random walk' has no irregular component: two variances (lane w1071; it was refused) (lane conv-b, version 2 vector)",
      "estimator": "UnobservedComponents",
      "construct": [{"param": "endog", "kind": "array", "value": [1.0, 2.5, 2.0, 3.5, 3.0, 4.5, 4.0, 5.5, 5.0, 6.5, 6.0, 7.5, 7.0, 8.5, 8.0, 9.5]}, {"param": "level", "kind": "str", "value": "local level"}, {"param": "seasonal", "kind": "int", "value": 2}],
      "calls": [
@@ -747,10 +747,11 @@
        {"method": "fit", "on": "$again"},
        {"attribute": "params", "on": "$again", "expect": [{"same_as": "$params.params"}]},
        {"make": {"estimator": "UnobservedComponents", "construct": [{"param": "endog", "kind": "array", "value": [1.0, 2.5, 2.0, 3.5, 3.0, 4.5, 4.0, 5.5, 5.0, 6.5, 6.0, 7.5, 7.0, 8.5, 8.0, 9.5]}, {"param": "level", "kind": "str", "value": "random walk"}, {"param": "seasonal", "kind": "int", "value": 2}]}, "as": "$walk"},
-       {"method": "fit", "on": "$walk", "refusal": {"contains": "NotImplementedError: UnobservedComponents.fit: level='random walk' has no irregular component"}}
+       {"method": "fit", "on": "$walk"},
+       {"attribute": "params", "on": "$walk", "expect": [{"count": 2, "range": [5e-324, "inf"]}]}
      ]},
     {"name": "uc_predict_forecast_local_level",
-     "fixture": "UnobservedComponents(endog the 16 observations, level 'local level') fitted, then statsmodels' UnobservedComponentsResults.predict / forecast (2026-12-15): unfitted predict refused as not fitted; predict(0, 1) is 0 then 1.0 (the approximate diffuse prior's zero mean predicts the first step; the second is the first observation filtered under the prior variance 1e6 x the scale, y0 P0 / (P0 + s2_irregular) = 1.0 within 1e-5 for any fitted variance); predict(14, 17) four finite values; forecast(steps=2) equals predict(16, 17) word for word (the part past the sample is the forecast); dynamic=True, end before start and steps 0 refused in words",
+     "fixture": "UnobservedComponents(endog the 16 observations, level 'local level') fitted, then statsmodels' UnobservedComponentsResults.predict / forecast (2026-12-15): unfitted predict refused as not fitted; predict(0, 1) is 0 then 1.0 (the approximate diffuse prior's zero mean predicts the first step; the second is the first observation filtered under the prior variance 1e6 x the scale, y0 P0 / (P0 + s2_irregular) = 1.0 within 1e-5 for any fitted variance); predict(14, 17) four finite values; forecast(steps=2) equals predict(16, 17) word for word (the part past the sample is the forecast); dynamic=True begins at the first step, whose predicted level is the prior's mean 0, and reads no observation: sixteen zeros (served since lane w989); end before start and steps 0 refused in words",
      "estimator": "UnobservedComponents",
      "construct": [{"param": "endog", "kind": "array", "value": [1.0, 2.5, 2.0, 3.5, 3.0, 4.5, 4.0, 5.5, 5.0, 6.5, 6.0, 7.5, 7.0, 8.5, 8.0, 9.5]}, {"param": "level", "kind": "str", "value": "local level"}],
      "calls": [
@@ -760,7 +761,7 @@
        {"method": "predict", "values": [{"key": "start", "kind": "int", "integer": 14}, {"key": "end", "kind": "int", "integer": 17}], "expect": [{"count": 4, "finite": true}]},
        {"method": "forecast", "as": "$f", "values": [{"key": "steps", "kind": "int", "integer": 2}], "expect": [{"count": 2, "finite": true}]},
        {"method": "predict", "values": [{"key": "start", "kind": "int", "integer": 16}, {"key": "end", "kind": "int", "integer": 17}], "expect": [{"same_as": "$f.forecast"}]},
-       {"method": "predict", "values": [{"key": "dynamic", "kind": "bool", "integer": 1}], "refusal": {"contains": "dynamic prediction is not available"}},
+       {"method": "predict", "values": [{"key": "dynamic", "kind": "bool", "integer": 1}], "expect": [{"values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}]},
        {"method": "predict", "values": [{"key": "start", "kind": "int", "integer": 5}, {"key": "end", "kind": "int", "integer": 3}], "refusal": {"contains": "Prediction must have `end` after `start`."}},
        {"method": "forecast", "values": [{"key": "steps", "kind": "int", "integer": 0}], "refusal": {"contains": "Prediction must have `end` after `start`."}}
      ]},
@@ -1684,7 +1685,7 @@
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 8, "data": [0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0.5, 0, 0, 0, 0, 0, 0, 0.5, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0.5, 0, 0, 0, 0, 0, 0, 0.5, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0.5, 0, 0, 0, 0, 0, 0, 0.5, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0]}]},
        {"attribute": "eigenvalues_", "expect": [{"at": [0], "values": [1.0], "tolerance": 1e-4}]},
        {"method": "pseudotime", "values": [{"key": "root", "kind": "int", "integer": 0}, {"key": "n_dcs", "kind": "int", "integer": 3}],
-        "expect": [{"at": [0], "values": [0]}]}
+        "expect": [{"of": "pseudotime", "at": [0], "values": [0]}]}
      ]},
     {"name": "p3surv_competing_fine_gray_columns",
      "fixture": "capi/tests/smoke_p3surv.h:579-610 (5962180d95) p3sv_competing: FineGrayFitter() on the docstring's data (survx.py:227-230: x [0.1, 0.7, 0.3, 0.9, 0.5, 0.2], durations 2 .. 7, event_observed [1, 2, 1, 0, 1, 2], event_of_interest 1.0): predict_cumulative_incidence(x) is n_times x 6 and each column a nondecreasing probability (lane conv-b, version 2 col, shape_any; CauseSpecificCoxFitter's two causes summing to at most one at every time stays C: halves of an output of unknown height)",

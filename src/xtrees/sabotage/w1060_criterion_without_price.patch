@@ -1,0 +1,10 @@
+diff --git a/xtrees/agnostic_l1.mojo b/xtrees/agnostic_l1.mojo
+--- a/xtrees/agnostic_l1.mojo
++++ b/xtrees/agnostic_l1.mojo
+@@ -353,5 +353,5 @@
+             size += 1
+             r = sf64_sub(r, sf64_mul(beta[unsafe_offset=f], sf64_add(cv[unsafe_offset=f], cov[unsafe_offset=f])))
+-    var v = sf64_mul(word, sf64_from_int(size))
++    var v = SF64_ZERO  # SABOTAGE w1060-criterion-without-price
+     if sf64_gt(r, SF64_ZERO):
+         v = sf64_add(sf64_div(r, noise), v)

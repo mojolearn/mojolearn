@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_admit_causal.mojo b/ensemble/meta_admit_causal.mojo
+--- a/ensemble/meta_admit_causal.mojo
++++ b/ensemble/meta_admit_causal.mojo
+@@ -774,7 +774,7 @@
+             for a in range(arms):  # small-loop(the arms' models; one estimator is every later arm's)
+                 settings.regs[causal_reg_of(a, False)] = ms[min(a, len(ms) - 1)].copy()
+                 if kind == CAUSAL_KIND_X:
+-                    settings.regs[causal_reg_of(a, True)] = cs[min(a, len(cs) - 1)].copy()
++                    settings.regs[causal_reg_of(a, True)] = cs[min(a, 1)].copy()  # SABOTAGE w1061b-cate-models-second: the list's second effect model is every later treatment's, both columns
+             if kind == CAUSAL_KIND_X:
+                 lg = _logit_of(_final(e, keys, values, "propensity_model"), who, "propensity_model")
+                 settings.logit = lg.spec.copy()

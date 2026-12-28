@@ -1,0 +1,10 @@
+diff --git a/autograd/program_runtime.mojo b/autograd/program_runtime.mojo
+--- a/autograd/program_runtime.mojo
++++ b/autograd/program_runtime.mojo
+@@ -1263,5 +1263,5 @@
+             _fit_scaler_open(s, amp, trainable, states, scaler_address, p_oi, p_group)
+             loop_owned.append(amp.cell)
+-            amp_custom = s.cbw.holds_rules() or _fit_may_record_custom(p)
++            amp_custom = False  # SABOTAGE w1065: the scaled backward does not know a user-defined rule
+             comptime if extras:
+                 if ext[].val_program > 0:

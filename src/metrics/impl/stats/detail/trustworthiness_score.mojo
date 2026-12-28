@@ -78,7 +78,7 @@ from max.gpu.sync import barrier
 from core.identity_trace import IdentityTrace
 from core.device_fold import device_sum_i32
 from metrics.checks.pinned_distance import l2sqrt_unexpanded
-from metrics.trust_cells import trust_first_place, trust_given_distance
+from core.trust_cells import trust_first_place, trust_given_distance
 from metrics.checks.pinned_sum import (
     PINNED_SUM_TPB,
     linear_block_id,

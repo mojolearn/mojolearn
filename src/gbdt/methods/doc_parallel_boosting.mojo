@@ -8,6 +8,7 @@ from gbdt.options.child_hessian import child_hessian_threshold, check_child_hess
 from std.math import fma
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_fill
 from gbdt.device_units import device_multiprocessor_count
 from std.math import isfinite
 from std.sys.compile import is_defined
@@ -865,11 +866,25 @@ struct WarmStart(Movable):
 def seed_cursor(
     ctx: DeviceContext, mut cursor: DeviceBuffer[DType.float32],
     bias: Float64, bias_rest: List[Float64], n_rows: Int, approx_dim: Int,
+    start: Int = 0,
 ) raises:
     """A cursor of `approx_dim` planes of `n_rows` at a model's starting
     point: `bias` in every plane, or (lane w707b) column d's own where the
     columns start apart (`TAdditiveModel.bias_rest`). Enqueue only; once per
-    fit, held-out set or predict. A model of one output column fills once."""
+    fit, held-out set or predict. A model of one output column fills once.
+
+    `start` (lane w1072; 0: none): each row's own starting score, float32
+    planes of this layout, for a model that starts from another estimator's
+    predictions (gbdt/gbdt_member.mojo THE START), whose own starting point
+    is 0: a host address the caller keeps alive until its next drain, or a
+    hand-off slot's negative word. One device copy in the fill's place."""
+    if start != 0:
+        if bias != 0.0 or len(bias_rest) != 0 or len(cursor) < approx_dim * n_rows:
+            raise Error("a model that starts from an estimator has no starting point of its own")
+        if n_rows > 0:
+            var planes = cursor.create_sub_buffer[DType.float32](0, approx_dim * n_rows)
+            fold_x_fill(ctx, planes, start, approx_dim * n_rows)
+        return
     if len(bias_rest) == 0:
         enqueue_fill(ctx, cursor, Float32(bias))
         return
@@ -885,13 +900,14 @@ def seed_cursor(
 
 def warm_test_cursor(
     ctx: DeviceContext, warm: WarmStart, fold_counts: List[Int],
-    one_hot: List[Bool], mut test: TestArm,
+    one_hot: List[Bool], mut test: TestArm, start: Int = 0,
 ) raises:
     """The held-out cursor of a warm fit: the kept model's raw prediction of
-    the held-out rows. Once per warm fit with a held-out set."""
+    the held-out rows (`start`: `seed_cursor`'s). Once per warm fit with a
+    held-out set."""
     predict(
         warm.kept, ctx, test.n_rows, fold_counts, test.cindex, test.cursor,
-        one_hot,
+        one_hot, start,
     )
 
 
@@ -6428,11 +6444,14 @@ def predict(
     mut cindex: DeviceBuffer[DType.uint32],
     mut cursor: DeviceBuffer[DType.float32],
     one_hot: List[Bool] = List[Bool](),
+    start: Int = 0,
 ) raises:
-    """`_predict_body` with no capture: the ordinary predict (every caller before lane w520-s4a)."""
+    """`_predict_body` with no capture: the ordinary predict (every caller before lane w520-s4a). `start`:
+    `seed_cursor`'s."""
     # (`stage` is not read with no capture; a view of cursor under another origin, since cursor is also passed mut)
     _predict_body[0](
-        model, ctx, n_rows, fold_counts, cindex, cursor, cursor.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 0, one_hot
+        model, ctx, n_rows, fold_counts, cindex, cursor, cursor.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 0,
+        one_hot, start,
     )
 
 
@@ -6446,6 +6465,7 @@ def predict_capture[capture: Int](
     mut stage: DeviceBuffer[DType.float32],
     n_stages: Int,
     one_hot: List[Bool] = List[Bool](),
+    start: Int = 0,
 ) raises:
     """The predict with its cursor captured into `stage` (approx_dim x n_rows x n_stages words, the layout of
     gbdt/models/kernel/stage_capture.mojo) after every tree (`PREDICT_CAPTURE_*`): the trees are launched one at a
@@ -6470,7 +6490,7 @@ def predict_capture[capture: Int](
     # (w570: the stage pointer under the parameter's origin, as `predict` hands its own above)
     _predict_body[capture](
         model, ctx, n_rows, fold_counts, cindex, cursor, stage.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n_stages,
-        one_hot,
+        one_hot, start,
     )
     _ = stage.unsafe_ptr()  # the captures were written through the pointer above, before the body's drain
 
@@ -6505,6 +6525,7 @@ def _predict_body[capture: Int](
     stage: MutPointer[Float32, MutAnyOrigin],
     n_stages: Int,
     one_hot: List[Bool],
+    start: Int,
 ) raises:
     """Apply a stored ensemble by EVALUATING every tree (`capture` 0; `predict_capture` for the others: `stage` and
     `n_stages` are read only then).
@@ -6534,7 +6555,7 @@ def _predict_body[capture: Int](
     # `doc_parallel_boosting.h:434`): a fit under `boost_from_average`
     # grew every tree against a cursor seeded there, so an apply that
     # started at zero would return the residual, not the target.
-    seed_cursor(ctx, cursor, model.bias, model.bias_rest, n_rows, approx_dim)
+    seed_cursor(ctx, cursor, model.bias, model.bias_rest, n_rows, approx_dim, start)
 
     if not model.is_oblivious():
         # THE NON-SYMMETRIC SHAPE (DEVIATION 259): their

@@ -55,19 +55,15 @@ def _scan_grid(total: Int) -> Int:
     return b
 
 
-def _scan_f32_kernel(src: MetricSlotF32, n: Int64, unit: Int32, status: MetricSlotI32, word: Int32):
-    """status[word] = 1 when a value is not finite (exponent bits all set),
-    or, with `unit`, lies outside [0, 1]. One thread per value (grid-stride);
-    every flag store writes the constant 1."""
+def _scan_f32_kernel(src: MetricSlotF32, n: Int64, status: MetricSlotI32, word: Int32):
+    """status[word] = 1 when a value is not finite (exponent bits all set).
+    One thread per value (grid-stride); every flag store writes the constant 1."""
     var step = Int(grid_dim.x) * Int(block_dim.x)
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var exp = UInt32(0x7F800000)
     while t < Int(n):
-        var v = src.unsafe_load(t)
-        var bits = bitcast[DType.uint32](v)
+        var bits = bitcast[DType.uint32](src.unsafe_load(t))
         if (bits & exp) == exp:
-            status.unsafe_store(Int(word), Int32(1))
-        elif unit != 0 and (v < 0 or v > 1):
             status.unsafe_store(Int(word), Int32(1))
         t += step
 
@@ -143,14 +139,15 @@ struct MetricInputs(Movable):
             self.status.append(st^)
         return Int(self.status[0].unsafe_ptr())
 
-    def scan_f32(mut self, buf: DeviceBuffer[DType.float32], n: Int, unit: Bool, word: Int) raises:
-        """Queue the finite (and, with `unit`, [0, 1]) check of `n` values
-        into status word `word`."""
+    # TOMBSTONE: the scan's [0, 1] test, the log loss's (no caller) deleted 2026-12-28 by 5c1531d3a9; recoverable at 5c1531d3a9^.
+    # Restore: git apply experiments/removed/LOG_LOSS_FLOAT32_KERNEL.patch.
+    def scan_f32(mut self, buf: DeviceBuffer[DType.float32], n: Int, word: Int) raises:
+        """Queue the finite check of `n` values into status word `word`."""
         if n < 1:
             return
         var st = self._status_address()
         self.ctx.enqueue_function[_scan_f32_kernel](
-            MetricSlotF32(unsafe_from_address=Int(buf.unsafe_ptr())), Int64(n), Int32(1 if unit else 0),
+            MetricSlotF32(unsafe_from_address=Int(buf.unsafe_ptr())), Int64(n),
             MetricSlotI32(unsafe_from_address=st), Int32(word),
             grid_dim=_scan_grid(n), block_dim=SCAN_TPB,
         )

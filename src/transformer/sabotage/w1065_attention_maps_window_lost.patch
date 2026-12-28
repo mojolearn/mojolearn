@@ -1,0 +1,10 @@
+diff --git a/transformer/causal_lm_core.mojo b/transformer/causal_lm_core.mojo
+--- a/transformer/causal_lm_core.mojo
++++ b/transformer/causal_lm_core.mojo
+@@ -1685,5 +1685,5 @@
+     p.append(capacity)
+     p.append(cached)
+-    p.append(blk[].window)
++    p.append(0)  # SABOTAGE w1065-attention-maps-window-lost: full causal attention
+     for j in range(len(blk[].tail)):  # small-loop(the block's option words)
+         p.append(blk[].tail[j])

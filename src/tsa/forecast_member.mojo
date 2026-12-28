@@ -71,6 +71,11 @@ own public form, series x width, its scalars in the call's option words
     words at all is predict() (start 0, end n_obs).
   * `forecast(steps)`: PREDICT with MEMBER_FAMILY_QUERY, `call.block`
     ARIMA_QUERY_FORECAST (0); option word [0] steps (required).
+  * `predict_interval(start, end, level)` and `forecast_interval(steps,
+    level)`: the queries ARIMA_QUERY_PREDICT_INTERVAL (2) and
+    ARIMA_QUERY_FORECAST_INTERVAL (3), the words of the two methods above and
+    then the level (word 3, word 1); no dst: the point predictions and the
+    two bounds are kept (`_interval`) and read as the blocks `+50` .. `+52`.
   `dst` is series x (end - start) (forecast: series x steps); future
   regressors in `x` as (series * future rows) x n_exog, the fit's form. The
   C form is translated into the door's words (MEMBER_SERIES_MAJOR, with
@@ -145,6 +150,11 @@ from arima.tsa_arima_resident_run import arima_resident_words
 from core.arima_trend_word import arima_trend_check, arima_trend_count, arima_trend_intercept
 from tsa.exog_rows import forecast_exog_rows
 from tsa.forecast_admit import forecast_admit_series
+# the interval methods
+from core.entry_table import entry_ref_call
+from core.normal_dist_helpers_run import normal_inv_cdf64
+from core.xseq_entry_table import XS_ARIMA_INTERVAL
+from sequence.forecast_levels import FL_HI, FL_LO, FL_MEAN, ForecastIntervals
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -175,6 +185,11 @@ comptime _BLOCK_RESID = MEMBER_BLOCK_FAMILY + 31
 comptime _BLOCK_K = MEMBER_BLOCK_FAMILY + 32
 #: `call.block` of a PREDICT with MEMBER_FAMILY_QUERY in the C form (module note): ARIMA.forecast(steps).
 comptime ARIMA_QUERY_FORECAST = 0
+#: predict_interval(start, end, exog, level) and forecast_interval(steps, exog, level), AutoARIMA's numbers
+comptime ARIMA_QUERY_PREDICT_INTERVAL = 2
+comptime ARIMA_QUERY_FORECAST_INTERVAL = 3
+#: their results' blocks, by name only: the point predictions, the lower, the upper bounds
+comptime _BLOCK_INTERVAL = MEMBER_BLOCK_FAMILY + 50
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _A = "ARIMA: "
@@ -221,8 +236,12 @@ struct ForecastMemberSlot(Copyable, Movable, Defaultable):
     var pair: List[Float32]
     # k_ (V8): 1 with an intercept, 0 without, from the trend's word at `_new`.
     var intercept: List[Float64]
+    # V9: the last interval call's point predictions, lower and upper bounds (series x steps each; `_interval`),
+    # dropped by the next fit or import.
+    var intervals: ForecastIntervals
 
     def __init__(out self):
+        self.intervals = ForecastIntervals()
         self.intercept = List[Float64](length=1, fill=0.0)
         self.fitted = False
         self.major = False
@@ -259,7 +278,8 @@ struct ForecastMemberSlot(Copyable, Movable, Defaultable):
 # V5 (lane P3-M-FCST): ForecastMemberSlot gained `major` (the C form of predict / forecast).
 # V7 (task T17, 2026-12-22): ForecastMemberSlot gained `pair` (fittedvalues_ and resid_, made at their first read).
 # V8 (ARIMA's time trend): ForecastMemberSlot gained `intercept` (k_).
-comptime _STORE = MemberStore[ForecastMemberSlot, "MojolearnForecastMemberStoreV8", 8, "ARIMA", _CHUNK, _INDEX_SPAN]
+# V9: ForecastMemberSlot gained `intervals` (predict_interval's and forecast_interval's results).
+comptime _STORE = MemberStore[ForecastMemberSlot, "MojolearnForecastMemberStoreV9", 8, "ARIMA", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ForecastMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -268,6 +288,7 @@ comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 def _clear(slot: _SlotP):
     slot[].fitted = False
     slot[].major = False
+    slot[].intervals = ForecastIntervals()
     slot[].pair = List[Float32]()
     slot[].scalars = List[Float64]()
     slot[].series = List[Float32]()
@@ -658,11 +679,14 @@ def _predict_named(slot: _SlotP, call: _CallP) raises:
     state, the width), the output checked as series x width, then the call translated into the door's own words
     (MEMBER_SERIES_MAJOR; predict: MEMBER_PREDICT_SPAN with start in `call.classes`) for the ONE predict body
     (`_predict`): the same kernels, the same bits. A handful of word reads per call; no loop."""
-    var forecast = (call[].flags & MEMBER_FAMILY_QUERY) != 0
+    var query = call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else -1
+    var forecast = query == ARIMA_QUERY_FORECAST or query == ARIMA_QUERY_FORECAST_INTERVAL
+    var interval = query == ARIMA_QUERY_PREDICT_INTERVAL or query == ARIMA_QUERY_FORECAST_INTERVAL
     var method = String("forecast") if forecast else String("predict")
-    if forecast and call[].block != ARIMA_QUERY_FORECAST:
+    if query >= 0 and not forecast and not interval:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an ARIMA member answers query " + String(ARIMA_QUERY_FORECAST)
-            + " (forecast) only, got " + String(call[].block))
+            + " (forecast), " + String(ARIMA_QUERY_PREDICT_INTERVAL) + " (predict_interval) and "
+            + String(ARIMA_QUERY_FORECAST_INTERVAL) + " (forecast_interval), got " + String(query))
     var count = _option_count(call)
     if forecast and count < 1:
         # Python binds the arguments before the body runs (`ARIMA.forecast(self, steps, exog=None)`)
@@ -714,6 +738,9 @@ def _predict_named(slot: _SlotP, call: _CallP) raises:
         if call[].x.cols != n_exog:
             raise Error("ValueError: " + String(_A_DOOR) + "dimensions mismatch, `exog` has " + String(call[].x.cols)
                 + " regressor column(s) and the model was fit with " + String(n_exog))
+    if interval:
+        _interval(slot, call, start, width, forecast, count)
+        return
     if (call[].dst.data == 0 or call[].dst.home != MEMBER_HOME_HOST or call[].dst.dtype != MEMBER_F32
             or call[].dst.stride != call[].dst.cols or call[].dst.offset != 0):
         raise Error("TypeError: an ARIMA member writes ARIMA." + method + " (series x width) into a dense host "
@@ -727,6 +754,39 @@ def _predict_named(slot: _SlotP, call: _CallP) raises:
         call[].flags |= MEMBER_PREDICT_SPAN
         call[].classes = start
     _predict(slot, call)
+
+
+def _interval(slot: _SlotP, call: _CallP, start: Int, steps: Int, forecast: Bool, count: Int) raises:
+    """ARIMA.predict_interval(start, end, exog, level) and forecast_interval(steps, exog, level), after `_predict_named`'s
+    refusals: the point predictions of the ONE predict body, then one launch over the series for the bounds
+    (XS_ARIMA_INTERVAL on the route's glue entry, the body AutoARIMA's intervals run: sequence/forecast_interval.mojo),
+    whose variance is the ARIMA errors' alone, as statsmodels' (its coefficients count as known). The results stay in
+    the state for the caller's RESULT until the next such call, fit or import. Option word `level`: 1 of forecast_interval,
+    3 of predict_interval."""
+    var at = 1 if forecast else 3
+    var level = _F64P(unsafe_from_address=call[].params)[unsafe_offset=at] if count > at else 0.95
+    if not (level > 0.0 and level < 1.0):
+        raise Error("ValueError: ARIMA: level must be between 0 and 1, got " + String(level))
+    if not call[].route.has_third:
+        raise Error("mojolearn: internal error (please report it): this ARIMA's route has no entry for the intervals")
+    var batch = Int(slot[].scalars[1])
+    var made = ForecastIntervals(batch, steps, 0, 1, False)
+    var inner = MemberCall(call[].route, call[].state)
+    inner.flags = MEMBER_SERIES_MAJOR if forecast else MEMBER_SERIES_MAJOR | MEMBER_PREDICT_SPAN
+    inner.classes = start
+    inner.x = call[].x
+    inner.dst = MemberMatrix(made.address(FL_MEAN), batch, steps)
+    _predict(slot, _CallP(unsafe_from_address=Int(Pointer(to=inner))))
+    _ = inner.flags  # read through its address by `_predict` (AGENTS.md part 6: named past that use)
+    var order = _order(slot)
+    var trend = Int(slot[].words[8])
+    var before_ar = arima_trend_intercept(trend) + arima_trend_count(trend) + Int(slot[].scalars[3])
+    var addresses: List[Int] = [made.address(FL_MEAN), _params(slot), made.address(FL_LO), made.address(FL_HI)]
+    var words: List[Int] = [batch, start, steps, Int(slot[].scalars[2]), order[0], order[1], order[2], order[3], order[4],
+                            order[5], order[6], before_ar]
+    var z: List[Float64] = [normal_inv_cdf64(0.5 + 0.5 * level)]
+    _ = entry_ref_call(call[].route.third, XS_ARIMA_INTERVAL, addresses, words, z)
+    slot[].intervals = made^
 
 
 def _resid_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
@@ -858,6 +918,12 @@ def _export(slot: _SlotP, call: _CallP) raises:
         if call[].block >= _BLOCK_MU and call[].block <= _BLOCK_SIGMA2:
             _export_named(slot, call)
             return
+        if call[].block >= _BLOCK_INTERVAL and call[].block <= _BLOCK_INTERVAL + FL_HI:
+            # the last interval call's results, series x steps (no view before one)
+            call[].dst = MemberMatrix(slot[].intervals.address(call[].block - _BLOCK_INTERVAL), slot[].intervals.series,
+                                      slot[].intervals.steps)
+            call[].out_cols = 9
+            return
         if call[].block == _BLOCK_FITTEDVALUES or call[].block == _BLOCK_RESID:
             # task T17: made at their first read (`_resid_block`); before a fit, the class's AttributeError
             if not slot[].fitted:
@@ -913,6 +979,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
 def _import(slot: _SlotP, call: _CallP) raises:
     """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state."""
     var block = call[].block
+    slot[].intervals = ForecastIntervals()
     slot[].pair = List[Float32]()  # task T17: an imported block makes fittedvalues_ / resid_ again at their next read
     if block == MEMBER_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "a fitted block")

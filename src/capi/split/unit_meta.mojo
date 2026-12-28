@@ -16,6 +16,8 @@ from core.member_families import MEMBER_FAMILY_CONFORMAL, member_family_name
 from core.member_late_entry import member_late_publish
 from core.nested_regressor import NESTED_REGRESSOR_LATE_KEY  # lane w849
 from ensemble.nested_regressor_entry import nested_regressor_v1
+from core.nested_start import NESTED_START_LATE_KEY  # lane w1072
+from ensemble.nested_start_entry import nested_start_v1
 from core.meta_fitted_copy import meta_walk_copy_v1
 from core.meta_fitted_copy_late import META_WALK_COPY_LATE_KEY
 from core.split_unit import (
@@ -255,6 +257,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         member_late_publish(II_RENEW_LATE_KEY, meta_iterimp_renew_v1)
         # lane w849: RANSACRegressor's nested regressor, read by the linear unit
         member_late_publish(NESTED_REGRESSOR_LATE_KEY, nested_regressor_v1)
+        # lane w1072: the estimator a boosting starts from (init=), read by the gbdt unit
+        member_late_publish(NESTED_START_LATE_KEY, nested_start_v1)
         # the walk of a state that holds states, for a mint in a library that holds no walk (core/seam_meta_walk.mojo)
         member_late_publish(META_WALK_COPY_LATE_KEY, meta_walk_copy_v1)
     elif operation == SPLIT_OP_REFUSAL:
