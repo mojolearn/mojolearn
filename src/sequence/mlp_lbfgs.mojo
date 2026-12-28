@@ -278,11 +278,12 @@ struct FullBatch(Movable):
 
     def __init__[E: Exec, S: MLPStep, //](
         out self, mut ex: E, mut step: S, net: MLPNet, x: FP, Y: FP, rows: Int, loss_kind: Int, alpha: Float32,
-        y_codes: Int, weights: Optional[FP],
+        y_codes: Int, weights: Optional[FP], most: Int,
     ) raises:
+        """`most`: the rows of a full block (`lbfgs_row_block`)."""
         var L = net.n_layers()
         var O = net.sizes[L]
-        var block = min(lbfgs_row_block(net, S.WORDS), rows)
+        var block = min(most, rows)
         var blocks = (rows + block - 1) // block
         var expand = y_codes == 1 and O > 1 and blocks > 1
         self.rows = rows
@@ -390,7 +391,8 @@ def _small_decrease(before: Float64, after: Float64) -> Bool:
 
 def mlp_fit_lbfgs_step[E: Exec, S: MLPStep, //](
     mut ex: E, mut step: S, net: MLPNet, X: FP, Y: FP, rows: Int, Pio: FP, curve: FP, loss_kind: Int, max_iter: Int,
-    max_fun: Int, alpha: Float32, tol: Float64, y_codes: Int, loop_words: Int, x_device: Bool, weights: Optional[FP],
+    max_fun: Int, alpha: Float32, tol: Float64, y_codes: Int, loop_words: Int, x_device: Bool,
+    weights: Optional[FP] = None,
 ) raises -> Int:
     """The fit from the parameters in `Pio`, which holds the fitted ones at the end; returns the iterations run (0: the
     start is already a minimum to within `tol`, or no step from it lowers the loss). curve[0 : n] is the loss after each
@@ -400,7 +402,9 @@ def mlp_fit_lbfgs_step[E: Exec, S: MLPStep, //](
     var x = load_reals(ex, step, X, rows * net.sizes[0], x_device)
     var lw = ex.alloc(lbd_words(p) * S.WORDS)
     ex.upload(lw.unsafe_offset(lbd_th(p, 0) * S.WORDS), Pio, p * S.WORDS)
-    var objective = FullBatch(ex, step, net, x, Y, rows, loss_kind, alpha, y_codes, weights)
+    var objective = FullBatch(
+        ex, step, net, x, Y, rows, loss_kind, alpha, y_codes, weights, lbfgs_row_block(net, S.WORDS),
+    )
     var tape = Tape()
     var machine = Minimizer(lw, p)
     machine.open(ex)
