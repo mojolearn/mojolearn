@@ -1,11 +1,11 @@
 --- a/spectral/fn_entry.mojo
 +++ b/spectral/fn_entry.mojo
-@@ -379,7 +379,7 @@
-         raise Error("NotFittedError: This DiffusionMap instance is not fitted yet. Call 'fit' with appropriate "
-                     + "arguments before using pseudotime.")
+@@ -358,7 +358,7 @@
+     # (n_branchings, not fitted, eigenvalue count, root, n_dcs, no finite distance) in the door's words and order, its one
+     # SPECTRAL_DPT embed on the map's own route (the library that made it), and the fields it appends to this entry's
+     # list; this entry adds only what the function form checks before it (the class, the library).
 -    var options: List[Float64] = [Float64(q[unsafe_offset=11]), 0.0 if q[unsafe_offset=12] == MANIFOLD_FN_NONE else Float64(q[unsafe_offset=12]),
 +    var options: List[Float64] = [Float64(q[unsafe_offset=11] + 1), 0.0 if q[unsafe_offset=12] == MANIFOLD_FN_NONE else Float64(q[unsafe_offset=12]),  # SABOTAGE dpt-root-next (lane w654b): diffusion_pseudotime measures from the node after the root (host work, both columns)
                                    0.0 if q[unsafe_offset=12] == MANIFOLD_FN_NONE else 1.0,
-                                   Float64(n_branchings), f[unsafe_offset=0], Float64(q[unsafe_offset=14])]
-     var pseudotime = List[UInt8](unsafe_uninit_length=max(n * 4, 8))
+                                   Float64(q[unsafe_offset=13]), f[unsafe_offset=0], Float64(q[unsafe_offset=14])]
      var call = member_call_of(entry[].plan, entry[].state)
