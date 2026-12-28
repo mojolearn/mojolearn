@@ -148,17 +148,10 @@ def _croston_reg(t: Int, a: Args):
     st(a.p1, t, mean)
 
 
-def op_croston(t: Int, a: Args):
-    """Series t: p0 y [B, n]; p1 mean [B] out; p2 scratch [B, 2 n].
-    i0 n, i1 variant (0 classic, 1 optimized, 2 SBA)."""
-    comptime if CROSTON_REG:
-        if a.i1 != CROSTON_OPTIMIZED:
-            _croston_reg(t, a)
-            return
-    var n = a.i0
-    var y = a.p0.unsafe_offset(t * n)
-    var dem = a.p2.unsafe_offset(t * 2 * n)
-    var itv = dem.unsafe_offset(n)
+@always_inline
+def croston_compact(y: FP, n: Int, dem: FP, itv: FP) -> Tuple[Int, Int]:
+    """The positive demands of y to `dem` and the intervals between its nonzero observations to `itv`, in order;
+    returns the count of each."""
     var nd = 0
     var ni = 0
     var prev = 0
@@ -171,18 +164,38 @@ def op_croston(t: Int, a: Args):
             st(itv, ni, Float32(i + 1 - prev))
             prev = i + 1
             ni += 1
-    var mean: Float32
+    return (nd, ni)
+
+
+@always_inline
+def croston_ratio(y: FP, n: Int, dem: FP, nd: Int, itv: FP, ni: Int, variant: Int) -> Float32:
+    """The forecast of y's first n observations from their `croston_compact` rows: the smoothed demand over the
+    smoothed interval (times 0.95 for SBA), the last observation without a demand."""
     if nd == 0:
-        mean = ld(y, n - 1)
-    else:
-        var ad = Float32(0.1)
-        var ai = Float32(0.1)
-        if a.i1 == CROSTON_OPTIMIZED:
-            ad = golden_section_ses(dem, nd, Float32(0.1), Float32(0.3))
-            ai = golden_section_ses(itv, ni, Float32(0.1), Float32(0.3))
-        var ydp = ses_forecast(dem, nd, ad)
-        var yip = ses_forecast(itv, ni, ai)
-        mean = div(ydp, yip) if yip != Float32(0.0) else ydp
-        if a.i1 == CROSTON_SBA:
-            mean = mul(mean, Float32(0.95))
-    st(a.p1, t, mean)
+        return ld(y, n - 1)
+    var ad = Float32(0.1)
+    var ai = Float32(0.1)
+    if variant == CROSTON_OPTIMIZED:
+        ad = golden_section_ses(dem, nd, Float32(0.1), Float32(0.3))
+        ai = golden_section_ses(itv, ni, Float32(0.1), Float32(0.3))
+    var ydp = ses_forecast(dem, nd, ad)
+    var yip = ses_forecast(itv, ni, ai)
+    var mean = div(ydp, yip) if yip != Float32(0.0) else ydp
+    if variant == CROSTON_SBA:
+        mean = mul(mean, Float32(0.95))
+    return mean
+
+
+def op_croston(t: Int, a: Args):
+    """Series t: p0 y [B, n]; p1 mean [B] out; p2 scratch [B, 2 n].
+    i0 n, i1 variant (0 classic, 1 optimized, 2 SBA)."""
+    comptime if CROSTON_REG:
+        if a.i1 != CROSTON_OPTIMIZED:
+            _croston_reg(t, a)
+            return
+    var n = a.i0
+    var y = a.p0.unsafe_offset(t * n)
+    var dem = a.p2.unsafe_offset(t * 2 * n)
+    var itv = dem.unsafe_offset(n)
+    var counts = croston_compact(y, n, dem, itv)
+    st(a.p1, t, croston_ratio(y, n, dem, counts[0], itv, counts[1], a.i1))

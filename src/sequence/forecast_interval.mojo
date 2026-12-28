@@ -26,8 +26,8 @@ intervals are conformal: the absolute errors of the forecasts of the last n_wind
 statistic of point - errors and point + errors at each step."""
 from std.memory import bitcast
 
-from sequence.croston import CROSTON_OPTIMIZED, croston_compact, croston_ratio
-from sequence.ets import ERR_A, ERR_M, ETS_FINAL_HEAD, SEAS_A, SEAS_M, SEAS_N, ets_final_width, ets_fitted
+from sequence.croston import croston_compact, croston_ratio
+from sequence.ets import ERR_A, ERR_M, ETS_FINAL_HEAD, SEAS_M, SEAS_N, ets_final_width, ets_fitted
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
 from sequence.theta import DOTM, DSTM, theta_deseason, theta_run
 from checks.numerics import ftz, identical_div, identical_sqrt
@@ -428,3 +428,34 @@ def op_croston_bounds(t: Int, a: Args):
     for i in range(n):
         var at = (t * n + i) * levels
         _bounds(ld(a.p1, t * n + i), sigma, a.p4, levels, a.p2.unsafe_offset(at), a.p3.unsafe_offset(at))
+
+
+# ---------------------------------------------------------------- the dispatch's family
+
+comptime OP_THETA_INTERVAL = 7770
+comptime OP_ETS_INTERVAL = 7771
+comptime OP_CROSTON_COMPACT = 7772
+comptime OP_CROSTON_PREFIX = 7773
+comptime OP_CROSTON_SCORES = 7774
+comptime OP_CROSTON_CONFORMAL = 7775
+comptime OP_CROSTON_BOUNDS = 7776
+comptime OP_FCI_FIRST = 7770
+comptime OP_FCI_LAST = 7779
+
+
+@always_inline
+def apply_forecast_interval[OP: Int](t: Int, a: Args):
+    comptime if OP == OP_THETA_INTERVAL:
+        op_theta_interval(t, a)
+    elif OP == OP_ETS_INTERVAL:
+        op_ets_interval(t, a)
+    elif OP == OP_CROSTON_COMPACT:
+        op_croston_compact(t, a)
+    elif OP == OP_CROSTON_PREFIX:
+        op_croston_prefix(t, a)
+    elif OP == OP_CROSTON_SCORES:
+        op_croston_scores(t, a)
+    elif OP == OP_CROSTON_CONFORMAL:
+        op_croston_conformal(t, a)
+    elif OP == OP_CROSTON_BOUNDS:
+        op_croston_bounds(t, a)

@@ -38,6 +38,10 @@ from autograd.ops import OP_AGK_GEMM_EPI, OP_AGK_BIN_VJP_PART, OP_AG_REDUCE_PART
 from autograd.rankn_bmm_ops import OP_RN_BMM  # the task weight, as the two after OP_RNV_DIRECT_DX
 from autograd.rankn_conv_ops import OP_RNV_DIRECT_FWD, OP_RNV_DIRECT_DW, OP_RNV_DIRECT_FIN, OP_RNV_DIRECT_DX, OP_RNV_IM2COL, OP_RNV_CONV_OUT
 from sequence.garch_sim import OP_GARCH_SIM, OP_GARCH_SIM_MEAN  # audit-new-finance: the task weights
+from sequence.forecast_interval import (  # the task weights
+    OP_THETA_INTERVAL, OP_ETS_INTERVAL, OP_CROSTON_COMPACT, OP_CROSTON_PREFIX, OP_CROSTON_CONFORMAL, OP_CROSTON_BOUNDS,
+)
+from sequence.croston import CROSTON_OPTIMIZED
 from autograd.optim import OP_AGO_CLIP_LEAF, OP_AGO_CLIP_TENSOR  # lane w703a: the task weights of the clip's folds
 from std.time import perf_counter_ns
 from sequence.host_gemm import host_gemm_pack, host_gemm_rows
@@ -206,6 +210,15 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return 32 * max(a.i2 + (a.i6 if a.i7 == 0 else 0), 1)
     elif OP == OP_GARCH_SIM_MEAN:
         return max(a.i1, 1)
+    # one series' run, or one prefix's smoothings (hundreds of passes under the optimized variant's golden section)
+    elif OP == OP_THETA_INTERVAL or OP == OP_ETS_INTERVAL:
+        return _HEAVY
+    elif OP == OP_CROSTON_PREFIX:
+        return _HEAVY if a.i1 == CROSTON_OPTIMIZED else 8 * max(a.i0, 1)
+    elif OP == OP_CROSTON_COMPACT or OP == OP_CROSTON_BOUNDS:
+        return 4 * max(a.i0, 1) * (1 + max(a.i1, 0))
+    elif OP == OP_CROSTON_CONFORMAL:
+        return 2 * a.i0 * a.i0
     # a grouped convolution's product, a batched matrix product: a word is a chain (lane w944; it was priced as an addition)
     elif OP == OP_RN_BMM:
         return host_bmm_weight(a)
