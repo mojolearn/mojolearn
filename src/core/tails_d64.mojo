@@ -382,6 +382,48 @@ def d_gamma_log_fronts(a: D64, x: D64, c: D64, z: D64, mut first: D64, mut secon
 
 
 @always_inline
+def d_gamma_power(a: D64, x: D64, less: D64, log: Bool = False) -> D64:
+    """x^a e^-x / Gamma(a) over e^less, a far one from the prefix's logarithm in two words (audit w982a, the note at the imports): a step
+    or a Poisson weight that a noncentral mixture's walk starts from. `log`: its logarithm in one word."""
+    var plus = D64_ZERO
+    var minus = D64_ZERO
+    var front = _d_gamma_front_parts(a, x, False, D64_ZERO, plus, minus)
+    var top = dsub(front, less)
+    if log:
+        return top
+    var rest = D64_ZERO
+    if dlt(front, _FAR_LEVEL):
+        top = pair_sum(front, dneg(less), rest)
+        rest = dadd(rest, _d_gamma_front_lacks(a, x, False, D64_ZERO, D64_ZERO, front, plus, minus))
+        if not dlt(dabs(rest), D64_ONE):  # (`_d_part_far`'s rule)
+            rest = D64_ZERO
+    var e = dexp(top)
+    return e if deq(rest, D64_ZERO) else dadd(e, dmul(e, rest))
+
+
+@always_inline
+def d_gamma_powers(a: D64, x: D64, c: D64, z: D64, less: D64, mut first: D64, mut second: D64):
+    """`d_gamma_power(a, x, 0)` into `first` and `d_gamma_power(c, z, less)` into `second`: as `d_gamma_log_fronts`, one site in an Apple
+    kernel."""
+    comptime if is_apple_gpu():
+        var shape = a
+        var point = x
+        var over = D64_ZERO
+        for leg in range(2):  # small-loop(two values)
+            var v = d_gamma_power(shape, point, over)
+            if leg == 0:
+                first = v
+                shape = c
+                point = z
+                over = less
+            else:
+                second = v
+    else:
+        first = d_gamma_power(a, x, D64_ZERO)
+        second = d_gamma_power(c, z, less)
+
+
+@always_inline
 def _d_gamma_p_sum(a: D64, x: D64) -> D64:
     """P(a, x) over its prefix e^`_d_gamma_log_front` (for x < a + 1): sum_n x^n / (a (a + 1) ... (a + n))."""
     var term = ddiv(D64_ONE, a)
