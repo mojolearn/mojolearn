@@ -70,6 +70,7 @@ from std.math import isnan, isinf, nan, inf
 from std.memory import bitcast
 from core.checked_size import checked_mul
 from checks.numerics import identical_log, identical_div, identical_mul, ftz
+from core.special_scalar import special_expm1
 from xtrees.catboost_features import (
     CatBoostFeatures, CodeProjection, build_catboost_features, cb_column_combination, cb_table_value,
 )
@@ -109,6 +110,13 @@ comptime IMP_OBJ_ASCENDING = 8   # XGBoost's quantile error of several alphas: t
 #: answer is refused (xtrees/import_member.mojo `_ask`)
 comptime IMP_OBJ_UNKNOWN = 9
 comptime IMP_OBJ_VARIANCE = 10   # CatBoost RMSEWithUncertainty: the mean, and exp(2 m) of the log standard deviation
+#: XGBoost's expectile error of several alphas: the first margin, then each column log(1 + exp(m)) + IMP_EXPECTILE_GAP above
+#: the one before it, so that no two expectiles cross
+comptime IMP_OBJ_EXPECTILES = 11
+#: the least step between two expectiles, XGBoost's kRtEps. Read off XGBoost 3.4.1's own output: in three rows of three
+#: expectiles each of the six steps exceeds log(1 + exp(m)) by 1.0e-6 to float32's rounding, and the margins of a saved
+#: base_score are those of its steps less 1e-6 (the tests identity.w1060b.xgboost-expectiles*)
+comptime IMP_EXPECTILE_GAP = Float32(1e-6)
 
 #: node flag bits
 comptime IMP_F_DEFAULT_LEFT = 1
@@ -438,7 +446,7 @@ def _xgb_objective(
       * identity link (reg:squarederror / linear / squaredlogerror /
         pseudohubererror / absoluteerror / quantileerror / expectileerror of one alpha, rank:*, binary:hinge,
         multi:softprob / softmax): ProbToMargin is the identity; the margin is
-        base_score itself.
+        base_score itself. (expectileerror of several alphas: `_xgb_base_margins`.)
       * logit link (binary:logistic, reg:logistic, binary:logitraw: LogitRaw
         shares the logistic loss's ProbToMargin): margin = -log(1 / b - 1);
         base_score must lie in (0, 1). The default 0.5 gives exactly 0.
@@ -475,14 +483,12 @@ def _xgb_objective(
     if (name == "reg:squarederror" or name == "reg:linear" or name == "reg:squaredlogerror"
             or name == "reg:pseudohubererror" or name == "reg:absoluteerror" or name == "reg:quantileerror"
             or name == "reg:expectileerror" or name == "rank:pairwise" or name == "rank:ndcg" or name == "rank:map"):
-        if f.n_groups > 1 and name == "reg:expectileerror":
-            # XGBoost 3.4.1's answer is neither the margins nor the margins in ascending order, and what its base_score
-            # is as a margin is not settled either: no number is given for one that may differ
-            raise Error("NotImplementedError: XGBoost JSON model: reg:expectileerror of several expectile_alpha values is"
-                        + " not read; train one model per expectile")
-        # several alphas are several outputs, answered in ascending order so that no two quantiles cross
+        # several alphas are several outputs: quantiles are answered in ascending order, expectiles as steps, so that no
+        # two cross
         var ordered = f.n_groups > 1 and name == "reg:quantileerror"
         f.objective = IMP_OBJ_ASCENDING if ordered else IMP_OBJ_IDENTITY
+        if f.n_groups > 1 and name == "reg:expectileerror":
+            f.objective = IMP_OBJ_EXPECTILES  # (its base margins, from the whole row of them: `_xgb_base_margins`)
         return b
     if name == "binary:logitraw" and raw_margin_base:
         f.objective = IMP_OBJ_IDENTITY
@@ -517,6 +523,24 @@ def _xgb_objective(
     # every objective XGBoost registers has its row above; another name has no base margin (base_score is stored in the
     # objective's output space), and XGBoost refuses it in these words
     raise Error("ValueError: XGBoost JSON model: Unknown objective function: `" + name + "`")
+
+
+def _xgb_base_margins(mut f: ImportedForest, name: String, base: List[Float32],
+                      raw_margin_base: Bool) raises -> List[Float32]:
+    """The base margin of every output, and `f.objective`: base_score (one value for all, or one an output) through
+    `_xgb_objective`. Several expectiles: the first is itself, and output j's margin is the one whose step
+    log(1 + exp(m)) + IMP_EXPECTILE_GAP leads from base_score[j - 1] to base_score[j]: with y that step less the gap,
+    log(exp(y) - 1) = y + log(1 - exp(-y)), y at least IMP_EXPECTILE_GAP. Once per load."""
+    var margins = List[Float32](capacity=f.n_groups)
+    for j in range(f.n_groups):  # small-loop(outputs)
+        margins.append(_xgb_objective(f, name, base[j if len(base) > 1 else 0], raw_margin_base))
+    if f.objective == IMP_OBJ_EXPECTILES:
+        for j in range(f.n_groups - 1, 0, -1):  # small-loop(outputs, the last first: each reads the one before it)
+            var y = ftz(ftz(margins[j] - margins[j - 1]) - IMP_EXPECTILE_GAP)
+            if y < IMP_EXPECTILE_GAP:  # equal or descending values: the least margin, ln(1e-6), as XGBoost 3.4.1 answers
+                y = IMP_EXPECTILE_GAP
+            margins[j] = ftz(y + ftz(identical_log(-special_expm1(-y))))
+    return margins^
 
 
 def _xgb_leaf_width(doc: JsonDoc, tree: Int) raises -> Int:
@@ -559,10 +583,7 @@ def _xgb_linear(mut f: ImportedForest, doc: JsonDoc, model: Int, obj_name: Strin
     f.gblinear = True
     var rounds = doc.get(model, "boosted_rounds")
     f.rounds = doc.integer(rounds) if rounds >= 0 else 0
-    var margins = List[Float32](capacity=f.n_groups)
-    for j in range(f.n_groups):  # small-loop(outputs)
-        margins.append(_xgb_objective(f, obj_name, base[j if len(base) > 1 else 0], raw_margin_base))
-    f.base = margins^
+    f.base = _xgb_base_margins(f, obj_name, base, raw_margin_base)
 
 
 def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
@@ -683,10 +704,7 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
             stored = doc.need(doc.first[trees], "base_weights", "a tree")
         if f.n_groups > doc.count[stored]:
             raise Error("ValueError: XGBoost JSON model: a tree holds fewer leaf values than the model has outputs")
-    var margins = List[Float32](capacity=f.n_groups)
-    for j in range(f.n_groups):  # small-loop(outputs)
-        margins.append(_xgb_objective(f, obj_name, base[j if len(base) > 1 else 0], raw_margin_base))
-    f.base = margins^
+    f.base = _xgb_base_margins(f, obj_name, base, raw_margin_base)
     var tree = doc.first[trees]
     var t = 0
     # node covers for TreeExplainer (lane shap-interact-1): each tree's
