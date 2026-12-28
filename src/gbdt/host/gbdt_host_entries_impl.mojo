@@ -950,29 +950,29 @@ def _entry_booster_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, 
     var logs = mode == 15
     var w = dim + 1 if mode == 13 else dim
     var probs = List[Float32](length=1 if binary else max(rows * w, 1), fill=Float32(0))
-    var pp = rebind[_EntryF32Ptr](probs.unsafe_ptr())
     if mode == 13:
-        _entry_softmax(margins, rows, dim, pp)
+        _entry_softmax(margins, rows, dim, rebind[_EntryF32Ptr](probs.unsafe_ptr()))
     elif not binary:
-        _entry_sigmoid(margins, rows * dim, pp)
-    var mp = rebind[_EntryF32Ptr](margins.unsafe_ptr())
+        _entry_sigmoid(margins, rows * dim, rebind[_EntryF32Ptr](probs.unsafe_ptr()))
+    var pp = Pointer(to=probs)
+    var mp = Pointer(to=margins)
     var units = _entry_units(rows, 16 * rows * w)
     var chunk = host_predict_chunk(rows, units)
 
     def finish(unit: Int) {imm chunk, imm rows, imm w, imm mp, imm pp, imm op, imm binary, imm logs}:
         for r in range(unit * chunk, min(rows, (unit + 1) * chunk)):
             if binary:
-                op[unsafe_offset=r] = binary_class_value(mp[unsafe_offset=r])
+                op[unsafe_offset=r] = binary_class_value(mp[][r])
             elif logs:
                 for k in range(w):
-                    op[unsafe_offset=r * w + k] = identical_log(pp[unsafe_offset=r * w + k])
+                    op[unsafe_offset=r * w + k] = identical_log(pp[][r * w + k])
             else:
                 var best = 0
-                var best_value = pp[unsafe_offset=r * w]
+                var best_value = pp[][r * w]
                 for k in range(1, w):
-                    if pp[unsafe_offset=r * w + k] > best_value:
+                    if pp[][r * w + k] > best_value:
                         best = k
-                        best_value = pp[unsafe_offset=r * w + k]
+                        best_value = pp[][r * w + k]
                 op[unsafe_offset=r] = Float32(best)
 
     host_parallelize(finish, units)
