@@ -69,10 +69,9 @@ from core.member_labels_types import MemberLabels
 from ensemble.meta_admit_vote import meta_same_classes, meta_frozen_refusal
 from core.member_label_one import member_label_one_word
 from core.meta_words import META_PIPE_CLASSIFIER, META_PARAM_KIND_RENEW, META_PARAM_RENEW_ALONE
-# lane w983: a OneVsOneClassifier over an estimator that reads a precomputed matrix (`_pairwise`)
-from core.meta_words import META_PARAM_PAIRWISE, META_SEARCH_CLASSIFIER, META_OVR
-from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST
-from core.member_state_table import member_state_find_held
+# lane w983: a OneVsOneClassifier over an estimator that reads a precomputed matrix
+from core.meta_words import META_PARAM_PAIRWISE
+from ensemble.meta_admit import meta_pairwise
 from ensemble.meta_more_run import OVO_DECISION, OVO_PAIRWISE
 from model_selection.msel_search_run import msel_keeps_classes
 from ensemble.meta_more_run import (
@@ -247,49 +246,14 @@ def _classifier_base(e: SchemaEstimator, nested: MetaNested, needs: Int) raises:
 
 def _ovo_words(e: SchemaEstimator, nested: MetaNested) raises -> List[Float64]:
     """OneVsOneClassifier: a classifier base; OVO_DECISION, its class's decision_function (`_predict_binary` reads it
-    first); OVO_PAIRWISE, `_pairwise` (lane w983: such a base was refused)."""
+    first); OVO_PAIRWISE, `meta_pairwise` (lane w983: such a base was refused)."""
     _classifier_base(e, nested, 0)
     var words: List[Float64] = [Float64(0.0), Float64(0.0)]
     if _class_has(nested, "decision_function"):
         words[OVO_DECISION] = 1.0
-    if _pairwise(nested):
+    if meta_pairwise(nested.name, nested.plan.family, nested.plan.kind, nested.keys, nested.values):
         words[OVO_PAIRWISE] = 1.0
     return words^
-
-
-def _pairwise(nested: MetaNested) raises -> Bool:
-    """scikit-learn's `get_tags(estimator).input_tags.pairwise` of a classifier: a kernel, metric or affinity that is
-    'precomputed', or that of the estimator a search, a OneVsRest and a OneVsOne wrap and of a Pipeline's first step, the
-    meta-estimators that hand the tag on. Such a base fits a pair on X[rows][:, rows] and answers from X[:, rows]
-    (`pairwise_indices_`). A few named values, once per construction."""
-    var keys = nested.keys.copy()
-    var values = nested.values.copy()
-    var family = nested.plan.family
-    var kind = nested.plan.kind
-    while True:  # small-loop(the estimators one inside another)
-        var below = 0
-        for i in range(len(keys)):  # small-loop(one estimator's named values)
-            if family != MEMBER_FAMILY_ENSEMBLE:
-                if ((keys[i] == "kernel" or keys[i] == "metric" or keys[i] == "affinity")
-                        and _is_text(values[i], "precomputed")):
-                    return True
-            elif kind == META_PIPE_CLASSIFIER:
-                if (keys[i] == "steps" and values[i].kind == SCHEMA_VALUE_ESTIMATOR_LIST
-                        and len(values[i].handles) > 0):
-                    below = Int(values[i].handles[0])
-            elif kind == META_SEARCH_CLASSIFIER or kind == META_OVR or kind == META_OVO:
-                if keys[i] == "estimator" and values[i].kind == SCHEMA_VALUE_ESTIMATOR:
-                    below = Int(values[i].integer)
-        if below <= 0:
-            return False
-        try:
-            var at = member_state_find_held(below)
-            keys = at[].record.keys.copy()
-            values = at[].record.values.copy()
-            family = at[].plan.family
-            kind = at[].plan.kind
-        except:
-            return False  # (freed and held by nobody: a precomputed matrix is then refused as not square, never misread)
 
 
 def _ecoc_words(e: SchemaEstimator, given: SchemaGiven, nested: MetaNested) raises -> List[Float64]:

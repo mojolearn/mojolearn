@@ -207,6 +207,9 @@ from core.seed_stream import seed_marked
 from ensemble.ensemble_member import meta_plan_search_seeded, meta_plan_seed_streams
 from ensemble.ensemble_member import meta_plan_search_keyed, meta_plan_seed_below  # a search nested in another fit
 from ensemble.meta_admit import meta_seeds_nested_fits
+# a candidate that reads a precomputed matrix
+from ensemble.meta_admit import meta_pairwise
+from model_selection.msel_search_run import SEARCH_PAIRWISE
 # lane w28-compose: HalvingGridSearchCV / HalvingRandomSearchCV (their settings, schedule and fitted tail)
 from model_selection.meta_halving import (
     halving_serves, halving_read, halving_scoring_words, halving_checks,
@@ -3325,6 +3328,8 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                             # the nested estimators made for its `a__b` keys (`made`) still live
                             _candidate_renew_last(nested, below_y, below_classes, rows, cols, fit_keys, fit_values,
                                                   e.name)
+                        if meta_pairwise(ne.name, ne.family, ne.kind, mkeys, mvalues):
+                            nested[len(nested) - 1].mask |= SEARCH_PAIRWISE
                     except error:
                         _nested_free(made)
                         raise error^
@@ -3349,6 +3354,8 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                     nested.append(clone^)
                     if carried:
                         _candidate_renew_last(nested, below_y, below_classes, rows, cols, fit_keys, fit_values, e.name)
+                    if meta_pairwise(ne.name, ne.family, ne.kind, base_keys, base_values):
+                        nested[len(nested) - 1].mask |= SEARCH_PAIRWISE
                 else:
                     _candidate_checks(ne, cand_keys[c], cand_values[c], rows, cols,
                                       classes if classes > 0 else labels.count, y.given())
@@ -3358,6 +3365,9 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                     # candidate per fit, before any fold fit
                     _candidate_cw(nested[len(nested) - 1], cand_keys[c], cand_values[c], fit,
                                   classes if classes > 0 else labels.count)
+                    # (a fold of a candidate that reads a precomputed matrix is its rows at its train rows' columns)
+                    if meta_pairwise(ne.name, ne.family, ne.kind, cand_keys[c], cand_values[c]):
+                        nested[len(nested) - 1].mask |= SEARCH_PAIRWISE
                 if compared or told:
                     try:
                         if told:

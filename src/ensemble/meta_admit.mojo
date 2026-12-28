@@ -117,6 +117,8 @@ from core.meta_iterimp_words import II_OWNER_STORE, II_OWNER_HEAD  # an Iterativ
 from core.seam_split import seam_split_spec_of_handle
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_schema_types import SCHEMA_PACK_WORD, SCHEMA_VALUE_ESTIMATOR
+from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_TEXT  # `meta_pairwise`
+from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR
 from ensemble.ensemble_member import meta_plan_specs
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES,
@@ -777,6 +779,60 @@ def meta_nested_keep_settings(mut nested: List[MetaNested]):
         meta_nested_release(nested[u])
         nested[u].plan = MemberPlan()
         nested[u].settings_only = True
+
+
+def _pairwise_leaf(name: String, key: String, value: SchemaValue) -> Bool:
+    """Whether the named value `key` makes the estimator class `name`, no meta-estimator, read a precomputed matrix by
+    scikit-learn's tag. Five classes take metric='precomputed' (or its like) and carry no such tag there."""
+    if value.kind != SCHEMA_VALUE_TEXT or not (key == "kernel" or key == "metric" or key == "affinity"
+                                               or key == "dissimilarity"):
+        return False
+    if value.text != "precomputed" and not (key == "affinity" and value.text == "precomputed_nearest_neighbors"):
+        return False
+    return not (name == "Isomap" or name == "HDBSCAN" or name == "OPTICS" or name == "AgglomerativeClustering"
+                or name == "FeatureAgglomeration")
+
+
+def meta_pairwise(name: String, family: Int, kind: Int, keys: List[String], values: List[SchemaValue]) raises -> Bool:
+    """scikit-learn's `get_tags(estimator).input_tags.pairwise` of the estimator class `name` with these named values: a
+    KernelCenterer, a kernel, metric or affinity that is 'precomputed' (`_pairwise_leaf`), or that of the estimator a
+    search, a OneVsRest and a OneVsOne wrap and of a Pipeline's first step, the meta-estimators that hand the tag on. Such
+    an estimator is fitted on X[rows][:, rows] and answers from X[:, rows] (`_safe_split`, `pairwise_indices_`). A few
+    named values, once per construction or per candidate of a fit."""
+    var at_name = name.copy()
+    var at_keys = keys.copy()
+    var at_values = values.copy()
+    var at_family = family
+    var at_kind = kind
+    while True:  # small-loop(the estimators one inside another)
+        if at_family != MEMBER_FAMILY_ENSEMBLE:
+            if at_name == "KernelCenterer":
+                return True
+            for i in range(len(at_keys)):  # small-loop(one estimator's named values)
+                if _pairwise_leaf(at_name, at_keys[i], at_values[i]):
+                    return True
+            return False
+        var below = 0
+        for i in range(len(at_keys)):  # small-loop(one estimator's named values)
+            if at_kind == META_PIPE_CLASSIFIER or at_kind == META_PIPE_REGRESSOR:
+                if (at_keys[i] == "steps" and at_values[i].kind == SCHEMA_VALUE_ESTIMATOR_LIST
+                        and len(at_values[i].handles) > 0):
+                    below = Int(at_values[i].handles[0])
+            elif (at_kind == META_SEARCH_CLASSIFIER or at_kind == META_SEARCH_REGRESSOR or at_kind == META_OVR
+                    or at_kind == META_OVO):
+                if at_keys[i] == "estimator" and at_values[i].kind == SCHEMA_VALUE_ESTIMATOR:
+                    below = Int(at_values[i].integer)
+        if below <= 0:
+            return False
+        try:
+            var at = member_state_find_held(below)
+            at_name = at[].record.name.copy()
+            at_keys = at[].record.keys.copy()
+            at_values = at[].record.values.copy()
+            at_family = at[].plan.family
+            at_kind = at[].plan.kind
+        except:
+            return False  # (freed and held by nobody: a precomputed matrix is then refused as not square, never misread)
 
 
 def meta_nested_serves(nested: MetaNested, needs: Int, classifier: Bool) -> Bool:
