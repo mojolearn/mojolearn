@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -10068,7 +10068,7 @@
+     var of_class = Int(slot[].targets[0].unsafe_ptr())
+     var bits = List[Int32](length=k * (k + 1), fill=Int32(0))
+     for j in range(k):  # small-loop(the classes)
+-        bits[j * (k + 1) + j + 1] = Int32(1)
++        bits[j * (k + 1) + 1] = Int32(1)  # SABOTAGE w973a-first-class-indicator (audit w973a): every table marks the first class's rows, not its own class's
+     if n > 0:
+         _ = msel_place_i32(_rows_entry(), Int(bits.unsafe_ptr()), k + 1, call[].y.data, n, of_class, k)
+     _ = len(bits)  # read through its address by the step

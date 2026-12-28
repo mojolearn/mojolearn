@@ -258,6 +258,11 @@ struct PipeFit(Movable):
     # block, so a step that borrows its fit y keeps it alive with the state, as its X blocks (THE LIFETIME RULE)
     var label_values: List[Float32]
     var label_block: Int
+    # lane w973: the pipeline ends in an estimator that reads the label -1 as no label (the code -1 of the fit's y), and a
+    # step before it reads y, for which -1 is a class: the codes of y with it, the first class, in one of `blocks` (their
+    # address; 0: every step reads the fit's codes), and how many classes they are of
+    var step_codes: Int
+    var step_classes: Int
 
     def __init__(out self, plans: Int):
         self.states = List[Int](length=plans, fill=0)
@@ -266,6 +271,8 @@ struct PipeFit(Movable):
         self.notices = List[List[Float64]]()
         self.label_values = List[Float32]()
         self.label_block = -1
+        self.step_codes = 0
+        self.step_classes = 0
 
 
 def pipe_fit_check(masks: List[Int], words: List[Float64], call: MemberCall, classifier: Bool) raises:
@@ -299,12 +306,14 @@ def pipe_fit_check(masks: List[Int], words: List[Float64], call: MemberCall, cla
                     + "`Pipeline.fit(X, y, logisticregression__sample_weight=sample_weight)`.")
 
 
-def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall, s: Int, mut out: PipeFit) raises:
+def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall, s: Int, before: Bool,
+            mut out: PipeFit) raises:
     """The y step `s` is fitted on: none for a step whose fit reads no target; the fit's class codes with their count
     (classifier pipeline) or its float32 targets (any other), as scikit-learn hands every step the pipeline's y. A
     step of a classifier pipeline that reads y as numbers (lane w28-compose) gets the labels' VALUES, one float32 per
     row (`out.label_values` by class code, written by the fit-time admission; made once per fit into one of
-    `out.blocks`, which the state keeps)."""
+    `out.blocks`, which the state keeps). A step before one that reads -1 as no label reads -1 as a class, or its value
+    (`out.step_codes`; the values then start with -1's)."""
     if (mask & MEMBER_IGNORES_Y) != 0 or not call.y.given():
         return
     var step_classifier = (mask & MEMBER_CAN_CLASSIFIER) != 0
@@ -320,7 +329,7 @@ def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall,
             var tasks = max(1, min(n, native_unit_cores()))
             var per = (n + tasks - 1) // tasks
             var flags = List[UInt8](length=tasks, fill=UInt8(0))
-            var codes_at = call.y.data
+            var codes_at = call.y.data if out.step_codes == 0 else out.step_codes
             var t_at = Int(targets.unsafe_ptr())
             var v_at = Int(out.label_values.unsafe_ptr())
             var f_at = Int(flags.unsafe_ptr())
@@ -351,6 +360,9 @@ def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall,
     if classifier:
         step.classes = call.classes
         step.class_counts = call.class_counts
+        if before and out.step_codes != 0:
+            step.y = MemberMatrix(out.step_codes, call.y.rows, 1, MEMBER_I32)
+            step.classes = out.step_classes
 
 
 def _final_operation(mask: Int, operation: Int) -> Int:
@@ -421,7 +433,7 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
     comptime if texts:
         fit.x_text = call.x_text
         fit.x_text_info = call.x_text_info
-    _step_y(at.mask, classifier, call, fit, at.step, out)
+    _step_y(at.mask, classifier, call, fit, at.step, i < last, out)
     member_fit_own(plan, fit)
     if i == last and call.fit_output != 0 and (nodes.final >= 0 or call.fit_output == MEMBER_OP_TRANSFORM):
         # fit_transform / fit_predict: the last fitted step's own fit output into the caller's dst

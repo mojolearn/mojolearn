@@ -89,8 +89,8 @@ def member_unit_classes(codes: Int, draw: Int, wide: Bool, count: Int, k: Int) r
 def member_unit_recode_rows(codes: Int, dst: Int, table: Int, k: Int, begin: Int, end: Int):
     """THE RE-CODE, one body: rows `begin` .. `end`-1 of the int32 codes at
     `codes` written to `dst` through the int32 code table at `table` (`k`
-    words: ensemble code c -> the unit's code; a code outside 0 .. k-1 maps
-    to 0). Both callers run it inside their own host tasks:
+    words: ensemble code c -> the unit's code; the code -1 of a row of no
+    label stays, any other outside 0 .. k-1 maps to 0). Both callers run it inside their own host tasks:
     `member_unit_recode` (one unit, its rows split across the cores) and
     core/ensemble_member.mojo `_held_and_codes` (one task per lacking unit)."""
     var y = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
@@ -98,7 +98,7 @@ def member_unit_recode_rows(codes: Int, dst: Int, table: Int, k: Int, begin: Int
     var lookup = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table)
     for i in range(begin, end):  # small-loop(one task's rows)
         var c = Int(y[i])
-        target[i] = lookup[c] if (c >= 0 and c < k) else Int32(0)
+        target[i] = lookup[c] if (c >= 0 and c < k) else (Int32(-1) if c < 0 else Int32(0))
 
 
 def member_unit_recode(codes: Int, n: Int, k: Int, held: List[Int32]) -> List[Int32]:

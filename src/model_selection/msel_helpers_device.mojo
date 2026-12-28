@@ -30,6 +30,13 @@ from model_selection.msel_entry_table import (
     MH_STORE_PUT, MH_STORE_TAKE_ROWS,
     MH_FIRST_SEEN_RES, MH_STRAT_FOLD_ASSIGN_RES, MH_SELECT_FOLDS_RES, MH_FOLD_IDS_RES,
     MH_GROUP_CLASS_COUNTS_RES,
+    MH_PLACE_I32, MH_ROWS_WHERE_I32, MH_SELF_ROUND, MH_F64_COLUMN, MH_PLACE_W64, MH_PAIR_ROWS, MH_ROWS_EQUAL,
+    MH_CLASS_COUNTS_I32,
+)
+from std.memory import bitcast
+from model_selection.msel_rows_device import (  # lane w973: the meta-estimators' row steps
+    device_place_i32, device_rows_where_i32, device_self_round, device_f64_column, device_place_w64, device_pair_rows,
+    device_rows_equal, device_class_counts,
 )
 from model_selection.msel_helpers_host import (
     select_folds_i64_host_run, msel_proba_column_check, msel_split_table_check,
@@ -493,6 +500,36 @@ def msel_helpers_device_dispatch(op: Int, aa: Int, pp: Int) raises -> Int:
         return msel_group_class_counts_res_device_run(msel_word(pp, 0), msel_word(pp, 1), msel_word(pp, 2),
                                                       msel_word(pp, 3), msel_word(pp, 4), msel_word(aa, 0),
                                                       msel_word(aa, 1), msel_word(aa, 2))
+    var ctx = process_ctx[MSEL_CONTEXT_SLOT]()
+    if op == MH_PLACE_I32:
+        device_place_i32(ctx, msel_word(aa, 0), msel_word(pp, 0), msel_word(aa, 1), msel_word(pp, 1), msel_word(pp, 2),
+                         msel_word(aa, 2))
+        return 0
+    if op == MH_ROWS_WHERE_I32:
+        return device_rows_where_i32(ctx, msel_word(aa, 0), msel_word(pp, 0), msel_word(pp, 1), msel_word(aa, 1),
+                                     msel_word(aa, 2))
+    if op == MH_SELF_ROUND:
+        return device_self_round(ctx, msel_word(aa, 0), msel_word(aa, 1), msel_word(aa, 2), msel_word(aa, 3),
+                                 msel_word(aa, 4), msel_word(pp, 0), msel_word(pp, 1), msel_word(pp, 2),
+                                 msel_word(pp, 3) != 0, bitcast[DType.uint64](Int64(msel_word(pp, 4))), msel_word(pp, 5),
+                                 msel_word(pp, 6))
+    if op == MH_F64_COLUMN:
+        device_f64_column(ctx, msel_word(aa, 0), msel_word(aa, 1), msel_word(aa, 2), msel_word(pp, 0), msel_word(pp, 1),
+                          msel_word(pp, 2), msel_word(pp, 3) != 0)
+        return 0
+    if op == MH_PLACE_W64:
+        device_place_w64(ctx, msel_word(aa, 0), msel_word(pp, 0), msel_word(aa, 1), msel_word(pp, 1), msel_word(aa, 2))
+        return 0
+    if op == MH_PAIR_ROWS:
+        device_pair_rows(ctx, msel_word(aa, 0), msel_word(aa, 1), msel_word(aa, 2), msel_word(aa, 3), msel_word(pp, 0),
+                         msel_word(pp, 1))
+        return 0
+    if op == MH_ROWS_EQUAL:
+        return device_rows_equal(ctx, msel_word(aa, 0), msel_word(aa, 1), msel_word(aa, 2), msel_word(aa, 3),
+                                 msel_word(pp, 0), msel_word(pp, 1), msel_word(pp, 2), msel_word(pp, 3) != 0)
+    if op == MH_CLASS_COUNTS_I32:
+        return device_class_counts(ctx, msel_word(aa, 0), msel_word(aa, 1), msel_word(aa, 2), msel_word(pp, 0),
+                                   msel_word(pp, 1), msel_word(pp, 2))
     raise Error("model-selection helpers: unknown operation " + String(op))
 
 

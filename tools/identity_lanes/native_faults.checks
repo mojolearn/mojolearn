@@ -2234,7 +2234,7 @@ checks/native_tests/meta_more_bodies.mojo	ensemble/sabotage/threshold_strict.pat
 # lane w550-a7 interp-right-end: ensemble/meta_more_run.mojo interp measures from the wrong knot;
 # TunedThresholdClassifierCV's folds' interpolated scores (best_threshold_, best_score_, cv_results_)
 checks/native_tests/meta_more_bodies.mojo	ensemble/sabotage/interp_right_end.patch
-# lane w550-a7 self-select-below: ensemble/meta_more_run.mojo self_select labels the rows below the threshold;
+# lane w550-a7 self-select-below: model_selection/msel_rows_host.mojo self_row_taken labels the rows below the threshold;
 # SelfTrainingClassifier.fit (transduction_, labeled_iter_)
 checks/native_tests/meta_more_bodies.mojo	ensemble/sabotage/self_select_below.patch
 # ---- lane w550-a6 (2026-12-20): metrics.confusion_matrix_at_thresholds, metric_at_thresholds, consensus_score and

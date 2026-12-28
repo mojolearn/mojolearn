@@ -1,11 +1,11 @@
 diff --git a/ensemble/meta_frozen_admit.mojo b/ensemble/meta_frozen_admit.mojo
 --- a/ensemble/meta_frozen_admit.mojo
 +++ b/ensemble/meta_frozen_admit.mojo
-@@ -148,7 +148,7 @@
+@@ -185,7 +185,7 @@
      var count = known.count()
      if kind == META_VOTE_CLASSIFIER:
          if flag == 0.0:
--            return _place_or_value(frozen_codes_within(known, k), name)
+-            return _place_or_value(frozen_codes_counted(known, k), name)
 +            return FROZEN_IN_PLACE  # SABOTAGE w965a-handed-classes-unchecked (audit w965a): codes handed to a search are taken for the frozen classifier's
          if count == k:
              return FROZEN_IN_PLACE

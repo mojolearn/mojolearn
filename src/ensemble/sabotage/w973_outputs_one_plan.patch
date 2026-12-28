@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_admit_named.mojo b/ensemble/meta_admit_named.mojo
+--- a/ensemble/meta_admit_named.mojo
++++ b/ensemble/meta_admit_named.mojo
+@@ -343,7 +343,7 @@
+     for j in range(len(fit.labels)):  # small-loop(the outputs)
+         alike = alike and meta_same_classes(fit.labels[0], fit.labels[j]) and (
+             len(known) != 1 or meta_same_classes(known[0], fit.labels[j]))
+-    if alike and meta_state_base_count(entry[].state) < 2:
++    if alike or meta_state_base_count(entry[].state) < 2:  # SABOTAGE w973-outputs-one-plan (lane w973): one plan serves outputs of different classes
+         meta_outputs_admit(entry[].plan, meta_admit_handle(entry[].plan), fit.labels, name)
+         return fit^
+     _state_fresh(entry)

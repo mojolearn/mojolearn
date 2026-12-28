@@ -1,11 +1,12 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -7300,7 +7300,7 @@
-     var run = _set_of_call(slot, call, MEMBER_I32 if classifier else MEMBER_F32)
-     # THE UNIT CLASSES: the caller read every unit's classes (the door's set's `skip_lacking`).
+@@ -7860,8 +7860,7 @@
      # Lane w965a: nor is one asked of a search over a frozen classifier, whose classes need not be the output's
--    run.skip_lacking = given_held or (classifier and _unit_keeps_classes(slot[].base_plans[0]))
+     # Lane w973: nor of one that reads -1 as no label, whose rows of it have the code -1 (each output's codes hold every
+     # one of its classes: the admission encoded them from the output's own labels)
+-    run.skip_lacking = given_held or (classifier and (_unit_keeps_classes(slot[].base_plans[0])
+-                                                      or _semi_unit(slot[].base_plans[0])))
 +    run.skip_lacking = given_held  # SABOTAGE w965a-output-classes-covered (audit w965a): each output's y is asked for every class of the frozen classifier
      for j in range(outputs):  # driver-loop: over the outputs (admission into the set, once each)
          _add(slot, run, j, counts[j], columns[j], weights, _draw(call), _draw_count(call))

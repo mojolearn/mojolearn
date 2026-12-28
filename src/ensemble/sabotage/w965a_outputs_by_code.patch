@@ -1,12 +1,12 @@
 diff --git a/ensemble/meta_admit_named.mojo b/ensemble/meta_admit_named.mojo
 --- a/ensemble/meta_admit_named.mojo
 +++ b/ensemble/meta_admit_named.mojo
-@@ -283,7 +283,7 @@
-         try:
-             for j in range(outputs):  # small-loop(the outputs: one search admission each, once per fit)
-                 var minted = MemberPlan()
--                if classes == MEMBER_CLASSES_LABELS and j < len(own.labels):
-+                if classes > 0 and j < len(own.labels):  # SABOTAGE w965a-outputs-by-code (audit w965a): each output's search is handed codes, not labels
-                     # lane w965a: the output's labels, as the search on its own reads them (was their codes: a frozen
-                     # classifier's classes were not compared, and a scorer's label 1 was read as the code 1)
-                     minted = meta_search_output_plan(multi_source, j, own, rows, cols, fit_keys, fit_values,
+@@ -351,7 +351,7 @@
+     try:
+         for j in range(outputs):  # small-loop(the outputs: one admission each, once per fit)
+             var minted = MemberPlan()
+-            if classes == MEMBER_CLASSES_LABELS and j < len(own.labels):
++            if classes > 0 and j < len(own.labels):  # SABOTAGE w965a-outputs-by-code (audit w965a): each output's search is handed codes, not labels
+                 # lane w965a: the output's labels, as the estimator on its own reads them (was their codes: a frozen
+                 # classifier's classes were not compared, and a scorer's label 1 was read as the code 1)
+                 minted = meta_output_plan(base, source, j, own, rows, cols, fit_keys, fit_values, name)

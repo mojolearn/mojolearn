@@ -46,7 +46,7 @@ from ensemble.meta_pipeline_run import PIPE_PASSTHROUGH
 # lane w28-compose: a classifier pipeline's step that reads y as numbers (`meta_pipe_renew`)
 from std.memory import bitcast
 from core.member_abi import MemberMatrix, MEMBER_IGNORES_Y, MEMBER_CAN_CLASSIFIER, MEMBER_I64
-from core.member_labels import MEMBER_CLASSES_LABELS
+from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels
 from core.member_state_entry import MemberStatePtr
 from core.meta_words import META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_LABELS, MetaAdmitFit
 from core.meta_words import META_PARAM_RENEW_NESTED_NAMES, meta_columns_renews
@@ -57,6 +57,10 @@ from core.meta_words import META_FROZEN, META_PARAM_RENEW_FROZEN, META_PARAM_REN
 from core.meta_words import META_PARAM_RENEW_ALONE  # lane w965a: a meta-estimator as the one step that reads y
 from ensemble.ensemble_member import meta_plan_given_labels
 from ensemble.meta_admit_vote import meta_same_classes
+# lane w973: the label -1 below the last step
+from core.meta_words import META_PARAM_RENEW_SEMI, meta_unlabelled_class
+from ensemble.ensemble_member import meta_plan_semi, meta_plan_last, SEMI_NONE, SEMI_ENDS
+from ensemble.meta_unlabelled import meta_semi_admit
 
 
 def meta_admit_pipeline_serves(e: SchemaEstimator) -> Bool:
@@ -169,6 +173,9 @@ def meta_admit_pipeline(e: SchemaEstimator, keys: List[String], values: List[Sch
                 alone = alone and (u == final_at or (made[u].mask & MEMBER_IGNORES_Y) != 0)
             if alone:
                 marks |= META_PARAM_RENEW_ALONE
+        var holder = 0
+        if final_at >= 0 and meta_plan_semi(made[final_at].plan, holder) != SEMI_NONE:
+            marks |= META_PARAM_RENEW_SEMI  # lane w973: the last step reads the label -1 as no label
     # a ColumnTransformer by name as the FIRST fitted step reads the pipeline's own X: its columns are resolved from the
     # pipeline fit's feature names (ensemble/meta_admit_union.mojo `meta_nested_columns_renew`)
     for s in range(count):  # small-loop(the steps: the first fitted one)
@@ -225,32 +232,52 @@ def meta_pipe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
     fit takes the codes from the answer, as every renew's) and each class's value written into the state as float32
     (ensemble/ensemble_member.mojo `meta_state_label_values`); class codes given (`classes` > 0) are their own values.
     TEXT labels have no numeric value: refused in Python's float() words. Once per fit: one encode, one value per
-    class."""
+    class.
+    A last step that reads the label -1 as no label (lane w973; META_PARAM_RENEW_SEMI): the fit's codes are written so,
+    -1 for such a row, and its classes are the others (ensemble/meta_unlabelled.mojo); the steps before it read -1 as the
+    class it is, their first (ensemble/ensemble_member.mojo `_pipe_step_codes`), so its value is the first here."""
     var fit = MetaAdmitFit()
     var marks = Int(entry[].plan.params[META_PARAM_KIND_RENEW])
     if (marks & META_PARAM_RENEW_FROZEN) != 0 and _pipe_frozen_renew(
             entry, y, classes, rows, (marks & META_PARAM_RENEW_FROZEN_Y) != 0, fit):
         return fit^
-    if (marks & META_PARAM_RENEW_LABELS) == 0:
+    var numbers = (marks & META_PARAM_RENEW_LABELS) != 0
+    var semi = (marks & META_PARAM_RENEW_SEMI) != 0
+    if not (numbers or semi):
         return fit^  # (no step reads y as numbers: the C owner's fit encodes the labels)
     var values = List[Float32]()
     if classes == MEMBER_CLASSES_LABELS and y.given():
         meta_admit_encode(y, entry[].record.name, fit)
-        ref labels = fit.labels[0]
-        if labels.is_text():
-            var first = labels.text_item(0)
-            raise Error("ValueError: could not convert string to float: '"
-                + String(StringSlice(unsafe_from_utf8=Span(first))) + "'")
-        for c in range(labels.count()):  # small-loop(the fit's classes)
-            if labels.dtype == MEMBER_I64:
-                values.append(Float32(Float64(bitcast[DType.int64](labels.words[c]))))
-            else:
-                values.append(Float32(bitcast[DType.float64](labels.words[c])))
-    elif classes > 0:
+        if numbers:
+            values = _label_numbers(fit.labels[0])
+        if semi:
+            var u = meta_unlabelled_class(fit.labels[0])
+            var ends = meta_semi_admit(meta_plan_last(meta_admit_handle(entry[].plan)), fit, entry[].record.name)
+            if ends == SEMI_ENDS and u > 0 and numbers:
+                var mark = values.pop(u)
+                values.insert(0, mark)
+    elif classes > 0 and numbers:
         for c in range(classes):  # small-loop(the fit's classes: their codes are their values)
             values.append(Float32(c))
-    meta_state_label_values(entry[].state, values^)
+    if numbers:
+        meta_state_label_values(entry[].state, values^)
     return fit^
+
+
+def _label_numbers(labels: MemberLabels) raises -> List[Float32]:
+    """Each class's value as float32; a text is refused in Python's float() words. Once per fit of a Pipeline with a step
+    that reads y as numbers."""
+    var values = List[Float32](capacity=labels.count())
+    if labels.is_text():
+        var first = labels.text_item(0)
+        raise Error("ValueError: could not convert string to float: '"
+            + String(StringSlice(unsafe_from_utf8=Span(first))) + "'")
+    for c in range(labels.count()):  # small-loop(the fit's classes)
+        if labels.dtype == MEMBER_I64:
+            values.append(Float32(Float64(bitcast[DType.int64](labels.words[c]))))
+        else:
+            values.append(Float32(bitcast[DType.float64](labels.words[c])))
+    return values^
 
 
 def meta_pipe_final_index(plan: MemberPlan, nested: List[MetaNested]) -> Int:

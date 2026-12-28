@@ -1,12 +1,12 @@
 diff --git a/model_selection/meta_admit_search.mojo b/model_selection/meta_admit_search.mojo
 --- a/model_selection/meta_admit_search.mojo
 +++ b/model_selection/meta_admit_search.mojo
-@@ -2943,7 +2943,7 @@
+@@ -3015,7 +3015,7 @@
                      and not meta_admit_search_serves(ne) and _over_frozen(Int(base_value.integer)))
      # lane w971a: a self-training or a threshold classifier over a frozen one that this search does read: each candidate's
      # own fit is told where its estimator's classes are among those its y is coded over (`frozen.scored`)
 -    var told = len(frozen.scored) == 1 and _takes_frozen(ne.kind)
 +    var told = len(frozen.scored) < 0  # SABOTAGE w971-candidate-untold (audit w971a): no candidate is told where its estimator's classes are
-     if told and ne.kind != META_SELF_TRAINING and labels.seen > 2:
-         # (their own fits see the estimator's two classes, not y's: BaseThresholdClassifier.fit)
-         raise Error("ValueError: Only binary classification is supported. Unknown label type: multiclass")
+     var below_y = y  # what a search that is the base is handed
+     var below_classes = classes
+     if encoded and len(fit.labels) == 1 and len(frozen.known) == 0 and meta_unlabelled_class(fit.labels[0]) >= 0:

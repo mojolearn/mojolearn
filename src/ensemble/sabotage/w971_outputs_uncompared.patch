@@ -1,12 +1,12 @@
 diff --git a/ensemble/meta_admit_named.mojo b/ensemble/meta_admit_named.mojo
 --- a/ensemble/meta_admit_named.mojo
 +++ b/ensemble/meta_admit_named.mojo
-@@ -242,7 +242,7 @@
+@@ -254,7 +254,7 @@
          return
      var base = MemberPlan()
      var known = meta_state_base_answers(entry[].state, base)
 -    if len(known) != 1:
 +    if len(known) >= 0:  # SABOTAGE w971-outputs-uncompared (lane w971): a frozen classifier's answers are taken for each output's own classes
+         if meta_semi_admit(meta_state_first_plan(entry[].state), fit, entry[].record.name) == SEMI_ENDS:
+             meta_multi_label_one(entry[].state, fit, classes)  # (the label 1's code moved with the classes)
          return
-     var kind = Int(base.params[0])
-     for j in range(len(fit.labels)):  # small-loop(the outputs)

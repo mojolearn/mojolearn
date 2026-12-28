@@ -51,6 +51,12 @@ st = SelfTrainingClassifier(LogisticRegression(), threshold=0.8).fit(X, y_with_m
 st.transduction_, st.labeled_iter_, st.termination_condition_
 ```
 
+Inside a `Pipeline`, a search, a `MultiOutputClassifier` or a `ClassifierChain` it reads `-1` the same way, and so do
+`LabelPropagation` and `LabelSpreading`: `classes_` are the other labels. As in scikit-learn, a search's folds and scores
+count a row of `-1` as one the estimator gets wrong, a `CalibratedClassifierCV` lists `-1` among its classes, and a
+`VotingClassifier`, `BaggingClassifier`, `StackingClassifier` or `OneVsRestClassifier` around it makes `-1` a class like
+any other.
+
 ## Decision thresholds
 
 `FixedThresholdClassifier` turns a binary classifier's probability (or decision value) into a class at the threshold
@@ -84,7 +90,8 @@ scikit-learn:
 - `VotingClassifier`, `BaggingClassifier` and `StackingClassifier` hand their estimators `y` as the codes 0, 1, 2, ... of
   its sorted classes. A frozen classifier fitted on the same labels as `y`, or on those codes, is read class for class.
   With other labels, a hard vote and a bag read the labels it predicts as codes, a soft vote and a stack read its columns
-  in their order, and a stack with `stack_method='predict'` takes the labels themselves as the feature.
+  in their order, and a stack with `stack_method='predict'` takes the labels themselves as the feature. A label that is
+  none of the codes is refused by the `predict` in which it wins a hard vote or is a stack's final answer.
 - `SelfTrainingClassifier`, `FixedThresholdClassifier`, `TunedThresholdClassifierCV`, `MultiOutputClassifier` and
   `ClassifierChain` predict the frozen classifier's own labels.
 - `SelfTrainingClassifier.transduction_` holds `y`'s labels and the predicted ones, in `y`'s type.

@@ -1,12 +1,12 @@
 diff --git a/ensemble/meta_admit_named.mojo b/ensemble/meta_admit_named.mojo
 --- a/ensemble/meta_admit_named.mojo
 +++ b/ensemble/meta_admit_named.mojo
-@@ -294,7 +294,7 @@
+@@ -380,7 +380,7 @@
      if meta_more_renews(entry[].plan):
          # lane w965a: a threshold classifier over a search reads its labels' values too (pos_label's class, a scorer's
          # label 1: they were left out, and predict refused every pos_label)
 -        meta_more_over_search(entry, y, classes, fit)
 +        pass  # SABOTAGE w965a-threshold-labels-dropped (audit w965a): the labels' values are not read over a search
-     elif Int(entry[].plan.params[0]) == META_SELF_TRAINING:
-         var base = MemberPlan()
-         var known = meta_state_base_answers(entry[].state, base)
+     elif Int(entry[].plan.params[0]) == META_SELF_TRAINING or Int(entry[].plan.params[0]) == META_PIPE_CLASSIFIER:
+         # (lane w973: a Pipeline's classes are its last step's: a self-training over a frozen classifier there was answered
+         # in y's own)

@@ -1,12 +1,12 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -12602,7 +12602,7 @@
+@@ -12912,7 +12912,7 @@
          _codes_dst(call, n, name)
          var own = List[Int32](length=max(n, 1), fill=Int32(0))
          _codes_into(slot, bases, slot[].states[bases], VoteRows(final.x.data, n, final.x.cols), Int(own.unsafe_ptr()))
--        var table = _class_values(slot[].fitted_labels[bases][0])
+-        var table = _label_words(slot[].fitted_labels[bases][0])
 +        var table: List[Int32] = [Int32(0), Int32(1)]  # SABOTAGE w971-final-classes-in-place (audit w971a): a final estimator's class c is taken for y's class c
-         if n > 0:
-             _ = xt_gather_i32(slot[].glue, Int(table.unsafe_ptr()), Int(own.unsafe_ptr()), call[].dst.data, len(table), n)
-         _ = len(own)  # read through their addresses by the gather
+         var outside = False
+         for c in range(len(table)):  # small-loop(the classifier's classes)
+             outside = outside or Int(table[c]) < 0 or Int(table[c]) >= slot[].classes

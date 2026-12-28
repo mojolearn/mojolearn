@@ -337,6 +337,7 @@ from xtrees.trees_entry_table import TreesEntryKey
 from xtrees.glue_calls import (
     xt_ref, xt_device_folds, xt_gather_f32, xt_scatter, xt_indicator_codes, xt_binary_proba, xt_argmax_rows,
     xt_unseen_rows, xt_transpose_f32, xt_exact_sum, xt_iota_i32,
+    xt_forest_log_proba,  # lane w973: a chain's logged column
     xt_gather_i32, xt_accumulate_onehot, xt_scale_to_f32,  # lane w22-meta: THE VOTE OF A MEMBER WITHOUT predict_proba
     xt_ovo_vote, xt_ecoc_nearest, xt_threshold_codes,  # audit w550-a7a: THE MORE KINDS' per-row stages
 )
@@ -407,7 +408,7 @@ from core.meta_words import meta_admit_handle  # lane w708c: `_label_one_plans`
 from core.nan_canon import nan_f64  # lane w708c: `meta_state_label_one`
 from ensemble.meta_more_run import (
     more_words_ok, ovo_pairs, ecoc_code_book,
-    chain_order_valid, chain_random_order, chain_columns_copy, chain_column_put, self_select,
+    chain_order_valid, chain_random_order, chain_columns_copy, chain_column_put,
     linspace, isclose, tuned_objective, chain_rows_place, chain_target_put, column_words,
     OVO_DECISION, ECOC_CODE_SIZE, ECOC_SEED, ECOC_DECISION, CHAIN_ORDER_KIND, CHAIN_SEED, CHAIN_CV, CHAIN_METHOD,
     CHAIN_ORDER_COUNT, CHAIN_HEAD, CHAIN_ORDER_RANDOM, CHAIN_ORDER_GIVEN, CHAIN_BY_PREDICT, CHAIN_BY_PROBA,
@@ -428,10 +429,14 @@ from core.select_model_rule import SELECT_THRESHOLD_FITTED_L1, fitted_importance
 from xtrees.trees_calibrated_fit_run import calibrated_fit_scores_run
 from core.member_labels import member_labels_encode_columns  # lane w550-a7: ClassifierChain's outputs' labels
 from core.member_labels_types import MemberLabels
-from checks.numerics import identical_log64
 from core.msel_scorer_words import msel_scorer_row  # lane w550-a7: TunedThresholdClassifierCV's label scorer
 from core.seam_scorer import seam_msel_scorer_value
 from model_selection.msel_route_entries import meta_route_entries
+from model_selection.msel_helpers_calls import (  # lane w973: the row steps of the fits below
+    msel_place_i32, msel_rows_where_i32, msel_self_round, msel_f64_column, msel_place_w64, msel_pair_rows, msel_rows_equal,
+    msel_class_counts_i32,
+)
+from core.seam_metrics import seam_score_accuracy, seam_score_accuracy_weighted  # lane w973: `_rows_right`, staged_score
 from core.seam_metrics import seam_score_r2_weighted  # lane w550-a7: RegressorChain.score (TTR's one R^2 body)
 from x_prep.seam_prep import seam_metrics_r2_host, seam_metrics_r2_device  # lane w720: `_scorer_take`
 from ensemble.meta_ttr_run import (
@@ -456,6 +461,10 @@ from ensemble.meta_pipeline_run import (
 )
 from core.meta_words import meta_carrier_renews  # lane w24-audit: `meta_plan_nested_carriers`
 from core.meta_words import META_PARAM_KIND_RENEW, META_PARAM_RENEW_ALONE  # lane w965a: `_unit_keeps_classes`
+from core.meta_words import (  # lane w973: the label -1 as "no label" (`_chain_semi`, `_cal_semi_codes`)
+    meta_unlabelled_class, meta_labels_without, meta_unlabelled_kept, meta_unlabelled_places, meta_semi_binary_refusal,
+    meta_semi_calibrated_refusal, meta_semi_apart,
+)
 from model_selection.msel_search_run import msel_keeps_classes  # lane w965a: `_unit_keeps_classes`
 # lane fault-arms (2026-12-09; property row 26): Bagging's estimators_ setter (`_set_bag_estimators`) reads the given
 # handles' states and copies each fitted state into its unit by the one walk
@@ -1832,6 +1841,76 @@ def meta_plan_frozen_answers(plan: MemberPlan) raises -> List[MemberLabels]:
     return List[MemberLabels]()
 
 
+#: What a nested plan ends in whose fit reads the label -1 of its y as "no label" (`meta_plan_semi`): nothing such;
+#: a SelfTrainingClassifier, a LabelPropagation or a LabelSpreading, whose classes are y's without -1; a threshold
+#: classifier over one; a CalibratedClassifierCV over one, whose classes are all of y's.
+comptime SEMI_NONE = 0
+comptime SEMI_ENDS = 1
+comptime SEMI_BINARY = 2
+comptime SEMI_CALIBRATED = 3
+
+
+def meta_plan_semi(plan: MemberPlan, mut holder: Int) raises -> Int:
+    """What `plan` ends in (SEMI_*), through the Pipelines (their last step), searches and threshold classifiers that hand
+    y on as given and answer what the estimator below answers; `holder`: the plan store entry of the calibration it ends
+    in. A self-training over a frozen classifier is none: that classifier's classes are compared with y's
+    (ensemble/meta_frozen_admit.mojo), -1 among them. Two compares for a leaf, a locked read a meta-estimator. Once per
+    construction and once per fit of the meta-estimators that hand y on."""
+    var found = SEMI_ENDS
+    var at = plan.copy()
+    for _ in range(16):  # small-loop(the estimators one inside another)
+        if at.family != MEMBER_FAMILY_ENSEMBLE:
+            var reads_mark = (at.family == MEMBER_FAMILY_XNEIGHBORS
+                              and (at.kind == _LP_KIND_PROPAGATION or at.kind == _LP_KIND_SPREADING))
+            return found if reads_mark else SEMI_NONE
+        if len(at.params) != META_PARAM_COUNT or Int(at.params[1]) == 0:
+            return SEMI_NONE
+        var kind = Int(at.params[0])
+        if kind == META_SELF_TRAINING:
+            return SEMI_NONE if len(meta_plan_frozen_answers(at)) == 1 else found
+        if kind == META_CALIBRATED:
+            found = SEMI_CALIBRATED
+            holder = Int(at.params[1])
+        elif kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD:
+            found = SEMI_BINARY if found == SEMI_ENDS else found
+        elif kind != META_PIPE_CLASSIFIER and kind != META_SEARCH_CLASSIFIER:
+            return SEMI_NONE
+        var store = _PLANS.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+        var inner = MemberPlan()
+        shared_slot_lock(lock)
+        try:
+            var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(Int(at.params[1]), store[].count))
+            if entry[].library != MEMBER_STATE_LIBRARY or len(entry[].plans) == 0:
+                return SEMI_NONE
+            inner = entry[].plans[len(entry[].plans) - 1].copy()
+        finally:
+            shared_slot_unlock(lock)
+        at = inner^
+    return SEMI_NONE
+
+
+def _semi_unit(plan: MemberPlan) raises -> Bool:
+    """Whether a unit fitted on `plan` is handed the code -1 for a row of no label (`SEMI_ENDS`). Once per fit of a kind
+    that hands y on as given; two compares for a leaf."""
+    var holder = 0
+    return meta_plan_semi(plan, holder) == SEMI_ENDS
+
+
+def meta_state_first_plan(state: Int) raises -> MemberPlan:
+    """The first base estimator's plan of a unit kind's `state` (a blank plan for a state whose construction was refused).
+    One copy, once per fit of the kinds whose admission reads it."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    if len(slot[].base_plans) == 0:
+        return MemberPlan()
+    return slot[].base_plans[0].copy()
+
+
+def meta_state_base_count(state: Int) raises -> Int:
+    """How many base plans a unit kind's `state` holds: more than one after a fit that gave each output its own."""
+    return len(_SlotPtr(unsafe_from_address=_held(state))[].base_plans)
+
+
 def meta_plan_frozen_write(handle: Int, reads: List[List[MemberLabels]], kept: List[Int], places: List[Int]) raises:
     """The words of THIS fit's admission (ensemble/meta_frozen_admit.mojo) into entry `handle`, whatever an earlier fit's
     wrote: per nested plan the frozen classes read by their value (`frozen_read`), and the class places of a
@@ -2662,14 +2741,6 @@ def _plan_refused_first(handle: Int, rfe: Bool) raises -> Bool:
         shared_slot_unlock(lock)
 
 
-def meta_plan_refused_first(handle: Int) raises -> Bool:
-    """Whether plan entry `handle` (not an RFE kind's) carries THE DOOR'S REFUSAL raised before anything
-    (`_plan_refused_first`). Read by the fit-time admission (ensemble/meta_admit_vote.mojo `meta_vote_renew`) so a
-    refused state's fit reads none of the nested settings its construction kept (audit native-fix3 C): once per fit
-    of a CalibratedClassifierCV over a label-propagation base only."""
-    return _plan_refused_first(handle, False)
-
-
 def _plan_final(handle: Int) raises -> MemberPlan:
     """The LAST nested plan of a plan entry (a stack's final estimator), copied
     under the store's lock."""
@@ -2684,6 +2755,11 @@ def _plan_final(handle: Int) raises -> MemberPlan:
         return slot[].plans[len(slot[].plans) - 1].copy()
     finally:
         shared_slot_unlock(lock)
+
+
+def meta_plan_last(handle: Int) raises -> MemberPlan:
+    """`_plan_final` for a Pipeline's fit-time admission (ensemble/meta_admit_pipeline.mojo): its last fitted step."""
+    return _plan_final(handle)
 
 
 def _unit_keeps_classes(plan: MemberPlan) raises -> Bool:
@@ -4241,16 +4317,15 @@ def _label_block(slot: _SlotPtr, u: Int, state: Int, rows: VoteRows, held: List[
     _codes_into(slot, u, state, rows, Int(codes.unsafe_ptr()))
     var words = List[Float32](length=max(n, 1), fill=0.0)
     var valued = len(slot[].fitted_labels) > 0 and len(slot[].fitted_labels[u]) > 0
-    if len(held) > 0 and not valued:
-        for i in range(n):  # small-loop(one widening pass over one member's codes)
-            var c = Int(codes[i])
-            if c >= 0 and c < len(held):
-                c = Int(held[c])
-            words[i] = Float32(c)
-    elif valued:
-        # each code's label out of the table of them, one gather on the glue's device (lane w971a: was a pass over the rows
-        # here); a code that is no class of the estimator is refused by the gather
-        var values = _prefit_label_values(slot[].fitted_labels[u][0])
+    if len(held) > 0 or valued:
+        # each code's label (or the ensemble's code) out of the table of them, one gather on the glue's device (lanes w971a,
+        # w973: was a pass over the rows here); a code that is no class of the estimator is refused by the gather
+        var values = List[Float32](capacity=len(held))
+        if valued:
+            values = _prefit_label_values(slot[].fitted_labels[u][0])
+        else:
+            for c in range(len(held)):  # small-loop(the fold's classes)
+                values.append(Float32(Int(held[c])))
         var one: List[Int32] = [Int32(0)]  # (the table's one column)
         if n > 0:
             _ = xt_gather_f32(slot[].glue, Int(values.unsafe_ptr()), Int(codes.unsafe_ptr()), Int(one.unsafe_ptr()),
@@ -4258,8 +4333,7 @@ def _label_block(slot: _SlotPtr, u: Int, state: Int, rows: VoteRows, held: List[
         _ = len(values)  # read through their addresses by the gather
         _ = len(one)
     else:
-        for i in range(n):  # small-loop(one widening pass over one member's codes)
-            words[i] = Float32(Int(codes[i]))
+        member_convert(Int(codes.unsafe_ptr()), MEMBER_I32, 1, Int(words.unsafe_ptr()), MEMBER_F32, n, 1, False)
     _ = len(codes)
     keep.append(words^)
     return VoteMember(Int(keep[len(keep) - 1].unsafe_ptr()), 1, 0, 1.0)
@@ -4573,9 +4647,9 @@ def _fit_vote(slot: _SlotPtr, call: _CallPtr) raises:
 def _frozen_labels_kept(slot: _SlotPtr, members: Int, k: Int) raises:
     """This fit's `fitted_labels` and `fitted_counts` of its first `members` nested estimators, from what its admission
     says is read by value (`frozen_read`, lane w971): both empty for every fit over no such classifier. A vote's are codes
-    of this fit's classes, as a stack's final estimator's, its last, fewer in a search's fold that lacks one than its
-    admission saw: refused, never written past the votes. One length test, once per fit of a vote, a stack, a OneVsOne or
-    a self-training."""
+    of this fit's classes, as a stack's final estimator's, its last, and so must be whole numbers: one that is no code is
+    refused at a predict it decides (`_votes_by_value`, `_label_codes_decoded`), as in scikit-learn. One length test, once
+    per fit of a vote, a stack, a OneVsOne or a self-training."""
     slot[].fitted_labels = List[List[MemberLabels]]()
     slot[].fitted_counts = List[Int]()
     if len(slot[].frozen_read) < members:
@@ -4583,7 +4657,8 @@ def _frozen_labels_kept(slot: _SlotPtr, members: Int, k: Int) raises:
     for u in range(members):  # small-loop(the nested estimators)
         if len(slot[].frozen_read[u]) > 0 and (slot[].kind == META_VOTE_CLASSIFIER or (
                 slot[].kind == META_STACK_CLASSIFIER and u == members - 1)):
-            _codes_covered(slot[].frozen_read[u][0], k)
+            if not frozen_codes_counted(slot[].frozen_read[u][0], k):
+                _codes_covered(slot[].frozen_read[u][0], k)
         slot[].fitted_labels.append(slot[].frozen_read[u].copy())
         slot[].fitted_counts.append(slot[].frozen_read[u][0].count() if len(slot[].frozen_read[u]) > 0 else k)
 
@@ -4601,6 +4676,20 @@ def frozen_codes_within(labels: MemberLabels, k: Int) -> Bool:
             var v = bitcast[DType.float64](labels.words[c])
             if not (v >= 0.0 and v < Float64(k)) or v != Float64(Int(v)):
                 return False
+    return True
+
+
+def frozen_codes_counted(labels: MemberLabels, k: Int) -> Bool:
+    """The labels of a frozen classifier that scikit-learn takes for class codes where it counts them (a hard vote's
+    `np.bincount`) or decodes them (a stack's final estimator's): whole numbers of an integer type, codes of the fit's `k`
+    classes or not, below 2^31 here; numbers of a float type only where each is a code (scikit-learn takes no float there
+    at any predict). Once per fit or import."""
+    if labels.is_text() or labels.dtype != MEMBER_I64:
+        return frozen_codes_within(labels, k)
+    for c in range(labels.count()):  # small-loop(the classifier's classes)
+        var v = bitcast[DType.int64](labels.words[c])
+        if v < -2147483648 or v > 2147483647:
+            return False
     return True
 
 
@@ -4635,6 +4724,30 @@ def _class_places(places: List[Int]) -> List[Int32]:
     return table^
 
 
+def _rows_entry() raises -> EntryRef:
+    """This column's model-selection helpers, whose row steps (model_selection/msel_entry_table.mojo layout V5) the fits
+    below take. Once per fit or call that takes one."""
+    return meta_route_entries().split.helpers
+
+
+def _codes_placed(table: List[Int32], codes: Int, n: Int, mut placed: List[Int32]) raises:
+    """`placed[i]` = `table[c + 1]` of each of the `n` int32 class codes c at `codes`, so `table[0]` for a row of no class
+    (the code -1): one device step (MH_PLACE_I32), the host column's on the host. A code past the table is refused. Once
+    per fit that asks it."""
+    placed = List[Int32](length=max(n, 1), fill=Int32(-1))
+    if n > 0:
+        _ = msel_place_i32(_rows_entry(), Int(table.unsafe_ptr()), len(table), codes, n, Int(placed.unsafe_ptr()))
+
+
+def _class_counts(codes: Int, n: Int, k: Int, rows: Int, m: Int) raises -> List[Int32]:
+    """How many of the `m` rows whose int32 numbers are at `rows` (0: the first m) have each of the `k` class codes among
+    the `n` at `codes`: one step on this column (MH_CLASS_COUNTS_I32), however many classes. Once per fit, or per fold."""
+    var counts = List[Int32](length=max(k, 1), fill=Int32(0))
+    if m > 0:
+        _ = msel_class_counts_i32(_rows_entry(), codes, n, k, Int(counts.unsafe_ptr()), rows, m)
+    return counts^
+
+
 def _codes_taken(slot: _SlotPtr, table: List[Int32], codes: Int, n: Int, mut taken: List[Int32]) raises:
     """`taken[i]` = `table[c]` of each of the `n` int32 class codes c at `codes`: one gather on the glue's device, the host
     column's on the host (XT_GATHER_I32; lane w971a: was a pass over the rows here). A code past the table is refused by
@@ -4644,10 +4757,62 @@ def _codes_taken(slot: _SlotPtr, table: List[Int32], codes: Int, n: Int, mut tak
         _ = xt_gather_i32(slot[].glue, Int(table.unsafe_ptr()), codes, Int(taken.unsafe_ptr()), len(table), n)
 
 
-def _votes_by_value(slot: _SlotPtr, rows: VoteRows, mut members: List[VoteMember],
+def _label_words(labels: MemberLabels) -> List[Int32]:
+    """A frozen classifier's labels that `frozen_codes_counted` takes, as numbers, codes of the fit or not."""
+    var words = List[Int32](capacity=labels.count())
+    for c in range(labels.count()):  # small-loop(the classifier's classes)
+        words.append(Int32(Int(bitcast[DType.int64](labels.words[c]))) if labels.dtype == MEMBER_I64 else Int32(
+            Int(bitcast[DType.float64](labels.words[c]))))
+    return words^
+
+
+def _unseen_refusal(unseen: List[Int32]) raises:
+    """scikit-learn's LabelEncoder.inverse_transform of labels (ascending) that are no codes of the fit's classes; nothing
+    for none."""
+    if len(unseen) == 0:
+        return
+    var shown = String("")
+    for i in range(len(unseen)):  # small-loop(the labels)
+        shown += (" " if i > 0 else "") + String(Int(unseen[i]))
+    raise Error("ValueError: y contains previously unseen labels: [" + shown + "]")
+
+
+def _vote_extra(slot: _SlotPtr, k: Int) -> List[Int32]:
+    """The labels past the vote's `k` codes that some member's frozen classifier may answer, ascending and once each: a
+    hard vote counts them after the codes (`np.bincount`), so a tie goes to a code. A few words, once per predict of a vote
+    with a member read by value."""
+    var extra = List[Int32]()
+    for u in range(len(slot[].fitted_labels)):  # small-loop(the voting members)
+        if len(slot[].fitted_labels[u]) == 0:
+            continue
+        var words = _label_words(slot[].fitted_labels[u][0])
+        for c in range(len(words)):  # small-loop(the classifier's classes)
+            if Int(words[c]) < k:
+                continue
+            var at = 0
+            while at < len(extra) and extra[at] < words[c]:  # small-loop(the labels found so far, ascending)
+                at += 1
+            if at == len(extra) or extra[at] != words[c]:
+                extra.insert(at, words[c])
+    return extra^
+
+
+def _label_codes_decoded(codes: Int, n: Int, k: Int, extra: List[Int32]) raises:
+    """A hard vote's `n` winners at `codes`: one that is a label past the `k` codes (code k + e: `extra[e]`) is refused as
+    scikit-learn's decoder refuses it. One counting step, once per predict of a vote that has one."""
+    var counts = _class_counts(codes, n, k + len(extra), 0, n)
+    var unseen = List[Int32]()
+    for e in range(len(extra)):  # small-loop(the labels past the codes)
+        if counts[k + e] > 0:
+            unseen.append(extra[e])
+    _unseen_refusal(unseen)
+
+
+def _votes_by_value(slot: _SlotPtr, rows: VoteRows, k: Int, extra: List[Int32], mut members: List[VoteMember],
                     mut keep: List[List[Int32]]) raises:
     """A hard vote's members whose classes are read by value (`fitted_labels`): each answers here, its labels the vote's
-    codes, and is handed to the RUN as an answered member. Once per predict of a vote that has one."""
+    codes, a label past them the code of its place in `extra`, and is handed to the RUN as an answered member. A row whose
+    label is negative is refused in NumPy's words (`np.bincount`). Once per predict of a vote that has one."""
     var n = rows.n
     for u in range(len(slot[].fitted_labels)):  # driver-loop: over the voting members
         if len(slot[].fitted_labels[u]) == 0:
@@ -4655,8 +4820,22 @@ def _votes_by_value(slot: _SlotPtr, rows: VoteRows, mut members: List[VoteMember
         var codes = List[Int32](length=max(n, 1), fill=Int32(0))
         _codes_into(slot, u, slot[].states[u], rows.member_rows(u), Int(codes.unsafe_ptr()))
         var labels = List[Int32]()
-        _codes_taken(slot, _class_values(slot[].fitted_labels[u][0]), Int(codes.unsafe_ptr()), n, labels)
+        var words = _label_words(slot[].fitted_labels[u][0])
+        var table = List[Int32](capacity=len(words))
+        var negative = False
+        for c in range(len(words)):  # small-loop(the classifier's classes)
+            var place = Int(words[c])
+            if place < 0:
+                negative = True
+                place = -1
+            for e in range(len(extra)):  # small-loop(the labels past the codes)
+                if words[c] == extra[e]:
+                    place = k + e
+            table.append(Int32(place))
+        _codes_taken(slot, table, Int(codes.unsafe_ptr()), n, labels)
         _ = len(codes)  # read through its address by the gather
+        if negative and n > 0 and msel_rows_where_i32(_rows_entry(), Int(labels.unsafe_ptr()), n, -1, 0, 0) > 0:
+            raise Error("ValueError: 'list' argument must have no negative elements")
         keep.append(labels^)
         members[u] = VoteMember(Int(keep[len(keep) - 1].unsafe_ptr()), 1, 0, slot[].weights[u])
 
@@ -5169,8 +5348,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     # as the door's passthrough gathered `mx.draw`).
     if slot[].flag:
         var order = List[Int32](length=max(n, 1), fill=Int32(0))
-        for i in range(n):  # small-loop(the row numbers 0 .. n-1 the scatter places, once per fit)
-            order[i] = Int32(i)
+        _ = xt_iota_i32(slot[].glue, Int(order.unsafe_ptr()), n)  # the rows the scatter places, once per fit
         var source = x
         var fold_x = List[Float32]()
         if index != 0:
@@ -5264,9 +5442,10 @@ def _cal_some_classes(slot: _SlotPtr, mut plan: CalFitPlan, k: Int) raises:
     pair's member holds those classes, whatever its fold holds, and is calibrated on them (`cal_fold_place`'s rule of a
     fold that lacks a class); a class it never saw has probability 0. ensemble=False: cross_val_predict puts each fold's
     probabilities in the columns that the classifier's own labels number (`_enforce_prediction_order`), so they must be
-    numbers among 0 .. k-1, and the calibrators are zipped with the columns from the first (`full_held`). A search on the
-    way there is fitted by scikit-learn on codes for the folds and on labels at the end: only where the two are the same.
-    Two small lists, once per such fit."""
+    numbers among 0 .. k-1, and the calibrators are zipped with the columns from the first (`full_held`). A search that is
+    the estimator is fitted by scikit-learn on codes for the folds and on labels at the end: the admission made it a plan
+    for each (`meta_state_fold_plan`, lane w973); one deeper down has one, taken only where the two are the same. Two small
+    lists, once per such fit."""
     if slot[].search_kept[0] != k:
         raise Error("ValueError: mojolearn: CalibratedClassifierCV over a frozen classifier was handed " + String(k)
                     + " of the " + String(slot[].search_kept[0]) + " classes of y: the meta-estimator around it fitted it "
@@ -5284,7 +5463,8 @@ def _cal_some_classes(slot: _SlotPtr, mut plan: CalFitPlan, k: Int) raises:
                         + "classifier that knows fewer classes than y, and they are not among 0 .. " + String(k - 1)
                         + "; give ensemble=True")
         columns = _class_values(known)
-        for c in range(0 if msel_keeps_classes(slot[].base_plans[0]) else len(columns)):  # small-loop(the classes)
+        var alike = msel_keeps_classes(slot[].base_plans[0]) or len(slot[].base_plans) > 1  # (`meta_state_fold_plan`)
+        for c in range(0 if alike else len(columns)):  # small-loop(the classes)
             if columns[c] != places[c]:
                 raise Error("ValueError: mojolearn: CalibratedClassifierCV with ensemble=False over a search over a frozen "
                             + "classifier of fewer classes than y takes a y of 0 .. " + String(k - 1)
@@ -5292,6 +5472,28 @@ def _cal_some_classes(slot: _SlotPtr, mut plan: CalFitPlan, k: Int) raises:
         plan.full_held = places.copy()
     for f in range(plan.folds()):  # small-loop(the cv folds: a few words each)
         plan.fold_classes[f] = columns.copy()
+
+
+def _cal_semi_places(slot: _SlotPtr, k: Int) raises -> List[Int32]:
+    """The places among y's `k` classes of the ones an estimator that reads the label -1 as no label knows, every one but
+    -1 (`search_kept`: ensemble/meta_unlabelled.mojo; lane w973). A few words, once per calibration of such a one whose y
+    holds -1."""
+    if slot[].search_kept[0] != k:
+        raise Error("ValueError: mojolearn: CalibratedClassifierCV over an estimator that reads -1 as no label was handed "
+                    + String(k) + " of the " + String(slot[].search_kept[0]) + " classes of y: the meta-estimator around it "
+                    + "fitted it on rows that lack a class")
+    var places = List[Int32](capacity=k)
+    for c in range(1, len(slot[].search_kept)):  # small-loop(the labelled classes)
+        places.append(Int32(slot[].search_kept[c]))
+    return places^
+
+
+def _cal_semi_codes(slot: _SlotPtr, k: Int, places: List[Int32], codes: Int, n: Int, mut own: List[Int32]) raises:
+    """y's `n` codes, of `k` classes, as the codes of the classes at `places`, -1 for a row of the label -1: one gather."""
+    var table = List[Int32](length=max(k, 1), fill=Int32(-1))
+    for c in range(len(places)):  # small-loop(the labelled classes)
+        table[Int(places[c])] = Int32(c)
+    _codes_taken(slot, table, codes, n, own)
 
 
 def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
@@ -5316,6 +5518,12 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     if k < 2:
         raise Error("y has fewer than 2 classes")
     var some = len(slot[].search_kept) > 0  # lane w971a: a frozen classifier of some of y's classes (`_cal_some_classes`)
+    var semi = some and not (len(slot[].frozen_read) > 0 and len(slot[].frozen_read[0]) > 0)  # or (lane w973) an
+    # estimator that knows every class but the label -1, which it reads as no label
+    some = some and not semi
+    var semi_places = List[Int32]()
+    if semi:
+        semi_places = _cal_semi_places(slot, k)
     comptime if frozen:
         if slot[].prefit_plans[0].classes != k and not some:
             raise Error("ValueError: mojolearn: CalibratedClassifierCV: the frozen estimator was fitted on "
@@ -5417,12 +5625,33 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     if used > 0 and _reads_held(slot[].plans[0]):
         var cal_recoded = List[List[Int32]]()
         _held_and_codes(draw_codes, k, x_rows, tr_x, tr_n, cal_held, cal_recoded)
+    # THE LABEL -1 AS NO LABEL (lane w973; calibration.py): every fold's fit reads y as given and so knows the other classes
+    # its rows hold (`semi_held`); with ensemble=False cross_val_predict codes y first, so -1 is one more class to the
+    # folds' fits, and only the fit over every row reads it as no label
+    var semi_own = List[Int32]()
+    var semi_held = List[List[Int32]]()
+    var semi_recoded = List[List[Int32]]()
+    if semi:
+        _cal_semi_codes(slot, k, semi_places, draw_codes, x_rows, semi_own)
+        if ensemble:
+            _held_and_codes(Int(semi_own.unsafe_ptr()), k - 1, x_rows, tr_x, tr_n, semi_held, semi_recoded)
+    if not ensemble and len(slot[].base_plans) > 1:
+        for f in range(used):  # small-loop(the folds: the search as cross_val_predict fits it, `meta_state_fold_plan`)
+            slot[].plans[f] = slot[].base_plans[1].copy()
+            slot[].masks[f] = slot[].base_masks[1]
     for f in range(used):  # driver-loop: over the cv folds (admission, once each)
-        if f < len(cal_held) and len(cal_held[f]) > 0:
+        if f < len(semi_held):
+            if len(semi_held[f]) > 0:
+                _add_held(slot, run, f, semi_held[f], Int(semi_recoded[f].unsafe_ptr()), 0, tr_x[f], tr_n[f])
+            else:
+                _add(slot, run, f, k - 1, Int(semi_own.unsafe_ptr()), 0, tr_x[f], tr_n[f])
+        elif f < len(cal_held) and len(cal_held[f]) > 0:
             _add_held(slot, run, f, cal_held[f], draw_codes, 0, tr_x[f], tr_n[f])
         else:
             _add(slot, run, f, k, draw_codes, 0, tr_x[f], tr_n[f])
-    if not ensemble:
+    if not ensemble and semi:
+        _add(slot, run, used, k - 1, Int(semi_own.unsafe_ptr()), 0, index, n if indexed else 0)
+    elif not ensemble:
         _add(slot, run, used, k, draw_codes, 0, index, n if indexed else 0)
     var offered = _offer_scope(slot, run, call)
     # THE SCORES' METHOD (wave 4j; the door's `_cal_native` checks, moved, in its order, before any fit): the
@@ -5449,23 +5678,23 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
         except error:
             member_set_run_release(run)
             raise error^
+    if semi and not ensemble:
+        plan.full_held = semi_places.copy()  # (its calibrators are zipped with the folds' columns from the first)
+    elif semi:
+        plan.held_given = True
+        for f in range(used):  # small-loop(the cv folds: a few words each)
+            var held = semi_places.copy()
+            if len(semi_held[f]) > 0:
+                held = List[Int32](capacity=len(semi_held[f]))
+                for c in range(len(semi_held[f])):  # small-loop(the classes the fold's rows hold)
+                    held.append(semi_places[Int(semi_held[f][c])])
+            plan.fold_classes[f] = held^
     # THE RESIDENT ROWS (wave 4j; the door's scoring pin): for a base whose kind reads a row index and keeps
     # X resident, every fold's scores are asked over X by row index in the caller's scope, X's pin offered.
     # The fits were offered the same one reference: the scope's one cache takes it at most once.
     if (call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0 and (kind_mask & MEMBER_CAN_ROW_INDEX) != 0
             and run.plans[0].member.can(MEMBER_CAN_ROW_INDEX) and run.plans[0].member.can(MEMBER_CAN_SCOPE)):
         plan.resident(call[].scope, call[].pin)
-    # THE UNLABELED MARKER (lane mf-meta5b): a LabelPropagation / LabelSpreading base admitted with the
-    # caller's code of -1 in its marker word. ensemble=True: every fold's fit reads y as given (its classes_
-    # exclude -1). ensemble=False: scikit-learn's cross_val_predict encodes y first, so its fold fits see -1
-    # as one more class (the fold units' marker word cleared), and only the fit over every row reads it.
-    var marker = _cal_unit_marker(run.plans[0])
-    if marker >= 0:
-        plan.markers = List[Int](length=units, fill=marker)
-        if not ensemble:
-            for f in range(used):  # driver-loop: over the cv folds (their marker words cleared)
-                run.plans[f].params[_LP_MARKER] = -1.0
-                plan.markers[f] = -1
     var res = CalFitOut()
     var answered = CAL_ALL_ANSWERED
     var failure = String("")
@@ -5561,6 +5790,8 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(slot[].fold_train)  # a listed or split cv's rows, read through the fits and the ownership above
     _ = len(local)  # THE FOLD IN PLACE: the fold's codes, the composed rows, read through the RUN and the ownership
     _ = len(composed)
+    _ = len(semi_own)  # the codes without the label -1, read as those are
+    _ = len(semi_recoded)
     _ = len(tr_x)
     _ = len(te_x)
     slot[].cal_iso = res.isotonic.copy()
@@ -5980,9 +6211,8 @@ def _bag_oob(slot: _SlotPtr, call: _CallPtr, draw_at: List[Int], draw_n: List[In
         # oob_score needs bootstrap=True (the UNPACK refuses it otherwise), so every unit drew its rows.
         var m = xt_unseen_rows(glue, draw_at[u], Int(unseen.unsafe_ptr()), draw_n[u], n) if draw_at[u] != 0 else 0
         var oob = List[Int32](length=m, fill=Int32(0))
-        for i in range(m):  # small-loop(one copy of a member's out-of-bag rows)
-            oob[i] = unseen[i]
-        _ = len(unseen)
+        if m > 0:  # the list cut to the rows found
+            unsafe_memcpy(dest=oob.unsafe_ptr(), src=unseen.unsafe_ptr(), count=m)
         var width = d if len(slot[].unit_cols[u]) == 0 else len(slot[].unit_cols[u])
         var block = List[Float32]()
         if m > 0:
@@ -6654,9 +6884,7 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
     """AdaBoost's staged_score(X, y, sample_weight) (lane w520-s4a, META_QUERY_ADA_STAGED_SCORE): staged_predict's own
     stages (`_staged_ada`: each kept round predicted once, the glue's finish over the first s rounds), then per stage
     the classifier's (weighted) accuracy against y's class codes or the regressor's (weighted) R^2, one float64 per
-    kept round into the float64 dst. The comparison is one pass over rows x stages split over the host
-    workers (per-stage integer counts or fixed-order float64 sums, every product pinned), the meta state's own step
-    over its rounds' answers."""
+    kept round into the float64 dst."""
     _fitted(slot)
     var classifier = slot[].kind == META_ADA_CLASSIFIER
     var rows = call[].x.rows
@@ -6682,55 +6910,46 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
         _staged_ada(slot, call, META_QUERY_ADA_STAGED)
     finally:
         call[].dst = held_dst
-    var scores = List[Float64](length=m, fill=0.0)
-    var total_w = 0.0
-    # unweighted: the address is never read (every read below is under `weighted`)
-    var w = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].weights.data if weighted else 0)
-    for r in range(rows):  # native data loop (the weights' total, fixed order)
-        total_w += Float64(w[r]) if weighted else 1.0
-    if classifier:
-        if not call[].y.dense_host(MEMBER_I32):
-            raise Error("TypeError: an AdaBoostClassifier member's staged_score reads y as int32 class codes")
-        var y = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
-        var cp = codes.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var sp = scores.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-
-        def stage_hits(s: Int) {imm cp, imm sp, imm y, imm w, imm weighted, imm rows, imm m, imm total_w}:
-            var hit = 0.0
-            for r in range(rows):  # native data loop (one stage's rows, fixed order)
-                if cp[r * m + s] == y[r]:
-                    hit += Float64(w[r]) if weighted else 1.0
-            sp[s] = hit / total_w if total_w > 0.0 else 0.0
-
-        host_parallelize(stage_hits, m, 4 * rows * m)  # the stages are independent: one task a stage
-    else:
-        if not call[].y.dense_host(MEMBER_F32):
-            raise Error("TypeError: an AdaBoostRegressor member's staged_score reads y as float32")
-        var y = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
-        var mean = 0.0
-        for r in range(rows):  # native data loop (the weighted mean of y, fixed order)
-            mean += identical_mul64(Float64(w[r]) if weighted else 1.0, Float64(y[r]))
-        mean = mean / total_w if total_w > 0.0 else 0.0
-        var total_ss = 0.0
-        for r in range(rows):  # native data loop (the total sum of squares, fixed order)
-            var d = Float64(y[r]) - mean
-            total_ss += identical_mul64(Float64(w[r]) if weighted else 1.0, identical_mul64(d, d))
-        var vp = values.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var sp2 = scores.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-
-        def stage_r2(s: Int) {imm vp, imm sp2, imm y, imm w, imm weighted, imm rows, imm m, imm total_ss}:
-            var res = 0.0
-            for r in range(rows):  # native data loop (one stage's residual sum of squares, fixed order)
-                var e = Float64(y[r]) - Float64(vp[r * m + s])
-                res += identical_mul64(Float64(w[r]) if weighted else 1.0, identical_mul64(e, e))
-            sp2[s] = 1.0 - res / total_ss if total_ss > 0.0 else (1.0 if res == 0.0 else 0.0)
-
-        host_parallelize(stage_r2, m, 8 * rows * m)  # the stages are independent: one task a stage
+    if not call[].y.dense_host(MEMBER_I32 if classifier else MEMBER_F32):
+        raise Error("TypeError: an AdaBoost member's staged_score reads y as "
+                    + ("int32 class codes" if classifier else "float32"))
+    # each stage's column of answers in one piece, then the library's one accuracy or R^2 body a stage (lane w973: was a
+    # score of its own here)
+    var dtype = MEMBER_I32 if classifier else MEMBER_F32
+    var stages = List[Int32](length=max(rows * m, 1), fill=Int32(0))  # 4-byte words of either type
+    member_convert(Int(codes.unsafe_ptr()) if classifier else Int(values.unsafe_ptr()), dtype, m, Int(stages.unsafe_ptr()),
+                   dtype, rows, m, True)
     var dp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
-    for s in range(m):  # small-loop(one word per kept round)
-        dp[s] = scores[s]
+    var weights = call[].weights.data if weighted else 0
+    var truth = call[].y.data
+    var classes = slot[].classes
+    var stages_at = Int(stages.unsafe_ptr())
+    var failed = List[UInt8](length=max(m, 1), fill=UInt8(0))
+    var errors = List[String](length=max(m, 1), fill=String(""))
+    var failed_at = Int(failed.unsafe_ptr())
+    var errors_at = Int(errors.unsafe_ptr())
+
+    def _stage(s: Int) {imm dp, imm stages_at, imm rows, imm classifier, imm weighted, imm truth, imm weights, imm classes,
+                        imm failed_at, imm errors_at}:
+        var at = stages_at + 4 * s * rows
+        try:
+            if not classifier:
+                dp[s] = seam_score_r2_weighted(truth, at, rows, 1, weights)
+            elif weighted:
+                dp[s] = seam_score_accuracy_weighted(truth, at, rows, classes, weights)
+            else:
+                dp[s] = seam_score_accuracy(truth, at, rows)
+        except error:
+            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[s] = UInt8(1)
+            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[s] = String(error)
+
+    host_parallelize(_stage, m, 8 * rows * m)  # the stages are independent: one task a stage
+    for s in range(m):  # small-loop(the stages: the first refusal)
+        if failed[s] != UInt8(0):
+            raise Error(errors[s])
     _ = len(codes)
     _ = len(values)
+    _ = len(stages)
 
 
 def _outputs_ada(call: _CallPtr, kind: Int, classes: Int) raises:
@@ -6985,9 +7204,34 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         _codes_taken(slot, _class_places(slot[].search_from), y_at, call[].x.rows, placed)
         y_at = Int(placed.unsafe_ptr())
         k = len(slot[].search_kept) - 1
+    var semi = k > 0 and len(slot[].search_kept) > 0 and len(slot[].search_from) == 0 and _semi_unit(slot[].base_plans[0])
+    if semi:
+        # lane w973: y's rows of the label -1 have the code -1, for the self-training below; the folds and the scorers read
+        # -1 as the class it is among y's own (`search_kept`, ensemble/meta_unlabelled.mojo `meta_unlabelled_kept`)
+        if len(slot[].search_kept) != k + 1:
+            raise Error("ValueError: mojolearn: a search over an estimator that reads -1 as no label was handed " + String(k)
+                        + " of the " + String(len(slot[].search_kept) - 1) + " labelled classes of y: the meta-estimator "
+                        + "around it fitted it on rows that lack a class")
+        var own = 0  # the place of -1: the one no labelled class has
+        for c in range(k):  # small-loop(the labelled classes, ascending)
+            if slot[].search_kept[1 + c] == own:
+                own += 1
+        var table = List[Int32](capacity=k + 1)
+        table.append(Int32(own))
+        for c in range(k):  # small-loop(the labelled classes)
+            table.append(Int32(slot[].search_kept[1 + c]))
+        _codes_placed(table, y_at, call[].x.rows, placed)
+        y_at = Int(placed.unsafe_ptr())
+    elif (k > 0 and len(slot[].search_kept) == 0 and _semi_unit(slot[].base_plans[0]) and call[].x.rows > 0
+          and msel_rows_where_i32(_rows_entry(), y_at, call[].x.rows, -1, 0, 0) > 0):
+        # (never expected: whatever hands a search such codes has it admitted on the labels, which say where -1 stands among
+        # them, for its folds and scorers. Never scored as if the class were not there. One counting step, once per such fit)
+        raise Error("ValueError: mojolearn: a search over an estimator that reads the label -1 as no label was handed rows "
+                    + "of -1 by a meta-estimator that does not say where -1 stands among y's classes")
     var plan = MselSearchPlan(slot[].base_plans.copy(), slot[].base_masks.copy(), call[].x.data, call[].x.rows,
                               call[].x.cols, y_at, k, slot[].folds, slot[].glue, slot[].metric)
     _kept_into(slot, k, plan)
+    plan.semi = semi
     plan.y_dtype = MEMBER_I32 if classifier else MEMBER_F32
     plan.y_cols = outputs
     # THE SEQUENCES (lane w3f5-c): X's steps go on to every candidate's
@@ -7370,8 +7614,7 @@ def _search_state_score(slot: _SlotPtr, base: MemberPlan, mask: Int, state: Int,
     # THE ONE GIVEN FOLD: every row of X is its test side (a view of X: one run of rows, never gathered); its train
     # side names the same rows (never fitted: THE FITTED UNIT).
     var rows = List[Int32](length=max(n, 1), fill=Int32(0))
-    for i in range(n):  # driver-loop: over the score's rows (their numbers, once per score call)
-        rows[i] = Int32(i)
+    _ = xt_iota_i32(slot[].glue, Int(rows.unsafe_ptr()), n)
     plan.fold_train_at = [Int(rows.unsafe_ptr())]
     plan.fold_train_n = [n]
     plan.fold_test_at = [Int(rows.unsafe_ptr())]
@@ -7613,25 +7856,18 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
         for j in range(outputs):  # small-loop(the outputs' column addresses)
             columns[j] = given_columns[j]
     else:
-        for j in range(outputs):  # driver-loop: over the outputs (their target columns, allocated once)
-            slot[].targets.append(List[Int32](length=max(n, 1), fill=Int32(0)))
-            columns[j] = Int(slot[].targets[j].unsafe_ptr())
-        var columns_at = Int(columns.unsafe_ptr())
-        var y = call[].y.data
-
-        def _column(j: Int) {imm columns_at, imm y, imm n, imm outputs}:
-            var dst = _I32P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=columns_at)[j])
-            var src = _I32P(unsafe_from_address=y)
-            for i in range(n):
-                dst[i] = src[i * outputs + j]  # 4-byte words of either element type, as bits
-
-        host_parallelize(_column, outputs, n * outputs)
-    _ = len(columns)
+        # the outputs' columns one after another in one block (the core's converter; lane w973: was a loop of its own):
+        # 4-byte words of either element type, as bits
+        slot[].targets.append(List[Int32](length=max(n * outputs, 1), fill=Int32(0)))
+        var block = Int(slot[].targets[0].unsafe_ptr())
+        member_convert(call[].y.data, MEMBER_I32, outputs, block, MEMBER_I32, n, outputs, True)
+        for j in range(outputs):  # small-loop(the outputs' column addresses)
+            columns[j] = block + 4 * j * n
     var weights = call[].weights.data if call[].weights.given() else 0
     # THE GIVEN y per output (lane mf-tail5): a regressor base that reads it
     # fits output j with column j of the given y (float64 words, one parallel
     # pass); none is made for a base that does not read it.
-    var given_cols = List[List[Float64]]()
+    var given_cols = List[Float64]()  # (one block, an output's column after another)
     var given_src = slot[].fit_given
     var given_kind = slot[].fit_given_dtype
     # Under THE COLUMN TABLE the given y is a table too (core/member_abi.mojo MEMBER_Y_COLUMNS): output j's
@@ -7644,38 +7880,24 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
             given_table.append(given_columns[j])
     elif (not table and not classifier and given_src != 0 and len(slot[].base_masks) > 0
             and (slot[].base_masks[0] & MEMBER_READS_Y_GIVEN) != 0):
-        var given_at = List[Int](length=outputs, fill=0)
-        for j in range(outputs):  # driver-loop: over the outputs (their given columns, allocated once)
-            given_cols.append(List[Float64](length=max(n, 1), fill=0.0))
-            given_at[j] = Int(given_cols[j].unsafe_ptr())
-        var given_at_at = Int(given_at.unsafe_ptr())
-
-        def _given_column(j: Int) {imm given_at_at, imm given_src, imm given_kind, imm n, imm outputs}:
-            var dst = _F64P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=given_at_at)[j])
-            for i in range(n):
-                var at = i * outputs + j
-                if given_kind == MEMBER_I64:
-                    dst[i] = Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=given_src)[at])
-                elif given_kind == MEMBER_I32:
-                    dst[i] = Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=given_src)[at])
-                else:
-                    dst[i] = _F64P(unsafe_from_address=given_src)[at]
-
-        host_parallelize(_given_column, outputs, 2 * n * outputs)
-        _ = len(given_at)
-    _ = len(columns)  # keep-alive: _column read it through columns_at
+        given_cols = List[Float64](length=max(n * outputs, 1), fill=0.0)
+        member_convert(given_src, given_kind if given_kind == MEMBER_I64 or given_kind == MEMBER_I32 else MEMBER_F64,
+                       outputs, Int(given_cols.unsafe_ptr()), MEMBER_F64, n, outputs, True)
     # THE INDEXED ROWS (lane vdf-meta2): with a row index `n` is the base's rows (the target columns are
     # addressed as y) and each output's unit draws the index.
     var run = _set_of_call(slot, call, MEMBER_I32 if classifier else MEMBER_F32)
     # THE UNIT CLASSES: the caller read every unit's classes (the door's set's `skip_lacking`).
     # Lane w965a: nor is one asked of a search over a frozen classifier, whose classes need not be the output's
-    run.skip_lacking = given_held or (classifier and _unit_keeps_classes(slot[].base_plans[0]))
+    # Lane w973: nor of one that reads -1 as no label, whose rows of it have the code -1 (each output's codes hold every
+    # one of its classes: the admission encoded them from the output's own labels)
+    run.skip_lacking = given_held or (classifier and (_unit_keeps_classes(slot[].base_plans[0])
+                                                      or _semi_unit(slot[].base_plans[0])))
     for j in range(outputs):  # driver-loop: over the outputs (admission into the set, once each)
         _add(slot, run, j, counts[j], columns[j], weights, _draw(call), _draw_count(call))
         if len(given_table) > 0:
             run.given_target(given_table[j], MEMBER_F64)
         elif len(given_cols) > 0:
-            run.given_target(Int(given_cols[j].unsafe_ptr()), MEMBER_F64)
+            run.given_target(Int(given_cols.unsafe_ptr()) + 8 * j * n, MEMBER_F64)
     # THE COLUMN PINS (audit A7b, wave 5; core/member_abi.mojo MEMBER_Y_COLUMNS): under the column table a
     # nonzero `y_pin` is one token per column, offered to output j's unit by THE PIN RULE (`_scope_offers`, as
     # `_offer_scope` offers X's), as the public door's member set offered each unit its target's own reference
@@ -7778,20 +8000,9 @@ def _partial_fit_units(slot: _SlotPtr, call: _CallPtr) raises:
             _ = xt_indicator_codes(slot[].glue, y, Int(yj.unsafe_ptr()), 0, n, j)
             targets.append(yj^)
     elif kind != META_OVR and outputs > 1:
-        var columns = List[Int](length=outputs, fill=0)
-        for j in range(outputs):  # driver-loop: over the outputs (their target columns, allocated once)
-            targets.append(List[Int32](length=max(n, 1), fill=Int32(0)))
-            columns[j] = Int(targets[j].unsafe_ptr())
-        var columns_at = Int(columns.unsafe_ptr())
-
-        def _column(j: Int) {imm columns_at, imm y, imm n, imm outputs}:
-            var dst = _I32P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=columns_at)[j])
-            var src = _I32P(unsafe_from_address=y)
-            for i in range(n):
-                dst[i] = src[i * outputs + j]  # 4-byte words of either element type, as bits
-
-        host_parallelize(_column, outputs, n * outputs)
-        _ = len(columns)
+        # the outputs' columns one after another in one block, as `_fit_multi`'s
+        targets.append(List[Int32](length=max(n * outputs, 1), fill=Int32(0)))
+        member_convert(y, MEMBER_I32, outputs, Int(targets[0].unsafe_ptr()), MEMBER_I32, n, outputs, True)
     for u in range(units):  # driver-loop: over the units (one PARTIAL_FIT each)
         var unit = member_call_of(slot[].plans[u], slot[].states[u])
         # (lane w695) a PARTIAL_FIT reads no NEW words: its unit state holds them, as a direct call's state does (a leaf
@@ -7801,7 +8012,9 @@ def _partial_fit_units(slot: _SlotPtr, call: _CallPtr) raises:
         unit.params = 0
         unit.param_count = 0
         unit.x = call[].x
-        var target = y if len(targets) == 0 else Int(targets[u].unsafe_ptr())
+        var target = y
+        if len(targets) > 0:
+            target = Int(targets[u].unsafe_ptr()) if kind == META_OVR else Int(targets[0].unsafe_ptr()) + 4 * u * n
         unit.y = MemberMatrix(target, n, 1, y_dtype)
         unit.classes = 2 if kind == META_OVR else (counts[u] if classifier else 0)
         if call[].weights.given():
@@ -8032,11 +8245,11 @@ def _multi_outputs(slot: _SlotPtr, rows: VoteRows, dtype: Int, dst: Int) raises:
     when every unit is GIL-free, else one after the other."""
     var outputs = len(slot[].states)
     var n = rows.n
-    var bufs = List[List[Int64]](capacity=outputs)
+    var bufs = List[Int64](length=max(outputs * n, 1), fill=Int64(0))  # 8 bytes an element: room for any answer dtype
+    var bufs_at = Int(bufs.unsafe_ptr())
     var buf_at = List[Int](length=max(outputs, 1), fill=0)
-    for j in range(outputs):  # driver-loop: over the outputs (their prediction buffers)
-        bufs.append(List[Int64](length=max(n, 1), fill=Int64(0)))
-        buf_at[j] = Int(bufs[j].unsafe_ptr())
+    for j in range(outputs):  # small-loop(the outputs: where each one's answers go)
+        buf_at[j] = bufs_at + 8 * j * n
     var failed = List[UInt8](length=max(outputs, 1), fill=UInt8(0))
     var errors = List[String](length=max(outputs, 1), fill=String(""))
     var slot_at = Int(slot)
@@ -8052,8 +8265,8 @@ def _multi_outputs(slot: _SlotPtr, rows: VoteRows, dtype: Int, dst: Int) raises:
     var pin = rows.pin
     var took = rows.took
 
-    def _one(j: Int) {imm slot_at, imm bufs_list, imm failed_at, imm errors_at, imm x, imm d, imm n, imm dtype,
-                       imm dst, imm outputs, imm base_rows, imm index, imm scope, imm pin, imm took}:
+    def _one(j: Int) {imm slot_at, imm bufs_list, imm failed_at, imm errors_at, imm x, imm d, imm n,
+                       imm base_rows, imm index, imm scope, imm pin, imm took}:
         var s = _SlotPtr(unsafe_from_address=slot_at)
         var buf = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bufs_list)[j]
         try:
@@ -8063,22 +8276,6 @@ def _multi_outputs(slot: _SlotPtr, rows: VoteRows, dtype: Int, dst: Int) raises:
             vote_rows_point(inner, at)
             inner.dst = MemberMatrix(buf, n, 1, pd)
             vote_rows_call(s[].plans[j], MEMBER_OP_PREDICT, inner, at)
-            for i in range(n):
-                var value: Float64
-                if pd == MEMBER_I32:
-                    value = Float64(_I32P(unsafe_from_address=buf)[i])
-                elif pd == MEMBER_I64:
-                    value = Float64(_I64P(unsafe_from_address=buf)[i])
-                elif pd == MEMBER_F64:
-                    value = _F64P(unsafe_from_address=buf)[i]
-                else:
-                    value = Float64(_F32P(unsafe_from_address=buf)[i])
-                if dtype == MEMBER_I32:
-                    _I32P(unsafe_from_address=dst)[i * outputs + j] = Int32(Int(value))
-                elif dtype == MEMBER_F64:
-                    _F64P(unsafe_from_address=dst)[i * outputs + j] = value
-                else:
-                    _F32P(unsafe_from_address=dst)[i * outputs + j] = Float32(value)
         except error:
             MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[j] = UInt8(1)
             MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[j] = String(error)
@@ -8089,11 +8286,29 @@ def _multi_outputs(slot: _SlotPtr, rows: VoteRows, dtype: Int, dst: Int) raises:
     else:
         for j in range(outputs):  # driver-loop: over the outputs (THE GIL RULE: kinds that are not GIL-free)
             _one(j)
-    _ = len(bufs)
-    _ = len(buf_at)
     for j in range(outputs):  # driver-loop: over the outputs (the first refusal, in output order)
         if failed[j] != UInt8(0):
             raise Error(errors[j])
+    # the answers as rows x outputs in `dtype`: one pass of the core's converter, an output a task (lane w973: was a loop
+    # here), where the outputs' members answer one element type
+    var alike = True
+    for j in range(1, outputs):  # small-loop(the outputs)
+        alike = alike and slot[].pred_dtype[j] == slot[].pred_dtype[0]
+    if alike and outputs > 0:
+        var said = slot[].pred_dtype[0]
+        var wide = said == MEMBER_F64 or said == MEMBER_I64
+        member_convert(bufs_at, said, n if wide else 2 * n, dst, dtype, outputs, n, True)
+    elif n > 0:
+        # (searches whose best members answer float32 and float64: each output converted first)
+        var size = 8 if dtype == MEMBER_F64 else 4
+        var block = List[Int64](length=(n * outputs * size + 7) // 8, fill=Int64(0))
+        var block_at = Int(block.unsafe_ptr())
+        for j in range(outputs):  # driver-loop: over the outputs
+            member_convert(buf_at[j], slot[].pred_dtype[j], 1, block_at + j * n * size, dtype, n, 1, False)
+        member_convert(block_at, dtype, n, dst, dtype, outputs, n, True)
+        _ = len(block)
+    _ = len(bufs)
+    _ = len(buf_at)
 
 
 def _multi_proba_width(slot: _SlotPtr) -> Int:
@@ -8164,8 +8379,10 @@ def _proba_multi(slot: _SlotPtr, call: _CallPtr) raises:
             inner.dst = MemberMatrix(buf, n, cols, pd)
             vote_rows_call(s[].plans[j], MEMBER_OP_PREDICT_PROBA, inner, at)
             var out = _F64P(unsafe_from_address=dst)
-            for i in range(n):
-                for c in range(cols):
+            # (the answer's words moved into this output's columns of the caller's host rows, inside the output's own task: the
+            # core's converter writes a dense block alone, so it would take a second block and a second pass of every word)
+            for i in range(n):  # native output marshaling: one output's rows
+                for c in range(cols):  # native output marshaling: one word a class
                     var value = _F64P(unsafe_from_address=buf)[i * cols + c] if pd == MEMBER_F64 else Float64(
                         _F32P(unsafe_from_address=buf)[i * cols + c])
                     out[i * width + first + c] = value
@@ -8235,69 +8452,50 @@ def _score_multi(slot: _SlotPtr, call: _CallPtr) raises:
     var has_w = call[].weights.given()
     if has_w and (not call[].weights.dense_host(MEMBER_F32) or call[].weights.rows != y_rows):
         raise Error("TypeError: a " + name + " member reads the sample weights as one dense host float32 column")
-    var pred = List[Float64](length=max(n * outputs, 1), fill=0.0)
-    _multi_outputs(slot, rows, MEMBER_F64, Int(pred.unsafe_ptr()))
-    var w = _F32P(unsafe_from_address=call[].weights.data)
+    var pred = List[Int32](length=max(n * outputs, 1), fill=Int32(0))  # 4-byte words: codes or float32 predictions
+    _multi_outputs(slot, rows, y_dtype, Int(pred.unsafe_ptr()))
+    # the weights, and a regressor's targets, of the rows scored: gathered by the glue under a row index (4-byte words)
+    var w = call[].weights.data if has_w else 0
+    var own_w = List[Int32]()
+    if has_w and index != 0 and n > 0:
+        own_w = List[Int32](length=n, fill=Int32(0))
+        _ = xt_gather_i32(slot[].glue, w, index, Int(own_w.unsafe_ptr()), y_rows, n)
+        w = Int(own_w.unsafe_ptr())
     if classifier:
-        var y = _I32P(unsafe_from_address=call[].y.data)
-        var hit = 0.0
-        var total = 0.0
-        for i in range(n):  # small-loop(the rows of one score, after the outputs' parallel predicts)
-            var r = Int(_I32P(unsafe_from_address=index)[i]) if index != 0 else i
-            var all_equal = True
-            for j in range(outputs):
-                if Int(pred[i * outputs + j]) != Int(y[r * outputs + j]):
-                    all_equal = False
-            var weight = Float64(w[r]) if has_w else 1.0
-            total += weight
-            if all_equal:
-                hit += weight
-        call[].value = hit / total if total != 0.0 else 0.0
-        return
-    var scores = List[Float64](length=max(outputs, 1), fill=0.0)
-    var scores_at = Int(scores.unsafe_ptr())
-    var pred_at = Int(pred.unsafe_ptr())
-    var y_at = call[].y.data
-    var w_at = call[].weights.data
-
-    def _r2(j: Int) {imm scores_at, imm pred_at, imm y_at, imm w_at, imm has_w, imm n, imm outputs, imm index}:
-        var yy = _F32P(unsafe_from_address=y_at)
-        var pp = _F64P(unsafe_from_address=pred_at)
-        var ww = _F32P(unsafe_from_address=w_at)
-        var rr = _I32P(unsafe_from_address=index)
-        var sw = 0.0
-        var mean = 0.0
-        for i in range(n):
-            var r = Int(rr[i]) if index != 0 else i
-            var weight = Float64(ww[r]) if has_w else 1.0
-            sw += weight
-            # pinned products (contraction census, lane w95-census-a: `_score_multi::_r2` 6/0 on every library):
-            # each term a rounded product then the add, the same association as before, on every column
-            mean += identical_mul64(weight, Float64(yy[r * outputs + j]))
-        mean = mean / sw if sw != 0.0 else 0.0
-        var num = 0.0
-        var den = 0.0
-        for i in range(n):
-            var r = Int(rr[i]) if index != 0 else i
-            var weight = Float64(ww[r]) if has_w else 1.0
-            var t = Float64(yy[r * outputs + j])
-            var e = t - pp[i * outputs + j]
-            num += identical_mul64(identical_mul64(weight, e), e)
-            den += identical_mul64(identical_mul64(weight, t - mean), t - mean)
-        var value = 1.0
-        if den != 0.0:
-            value = 1.0 - num / den
-        elif num != 0.0:
-            value = 0.0
-        _F64P(unsafe_from_address=scores_at)[j] = value
-
-    host_parallelize(_r2, outputs, 16 * n * outputs)
-    var total = 0.0
-    for j in range(outputs):  # small-loop(the outputs' scores, averaged uniformly)
-        total += scores[j]
-    call[].value = total / Float64(outputs)
+        call[].value = _rows_right(Int(pred.unsafe_ptr()), call[].y.data, n, outputs, y_rows, False, index, w)
+    else:
+        # the library's one R^2 of several outputs, averaged uniformly (lane w973: was a loop of its own here)
+        var y = call[].y.data
+        var own_y = List[Float32]()
+        if index != 0 and n > 0:
+            own_y = List[Float32](length=n * outputs, fill=0.0)
+            var cols = _all_columns(outputs)
+            _ = xt_gather_f32(slot[].glue, y, index, Int(cols.unsafe_ptr()), Int(own_y.unsafe_ptr()), y_rows, outputs, n,
+                              outputs)
+            _ = len(cols)
+            y = Int(own_y.unsafe_ptr())
+        call[].value = seam_score_r2_weighted(y, Int(pred.unsafe_ptr()), n, outputs, w)
+        _ = len(own_y)
+    _ = len(own_w)
     _ = len(pred)
-    _ = len(scores)
+
+
+def _rows_right(pred: Int, y: Int, n: Int, t: Int, y_rows: Int, numbers: Bool, index: Int, weights: Int) raises -> Float64:
+    """The share of the `n` rows whose every one of `t` outputs is right (scikit-learn's `np.all(y == y_pred, axis=1)`
+    averaged), by the float32 `weights` of the rows scored (0: none): 4-byte words, numbers or codes, y's row index[i] for
+    an `index`. One step marks the rows on this column, the library's one weighted accuracy adds the weights. The score of
+    MultiOutputClassifier and ClassifierChain; once per score call."""
+    if n == 0:
+        return 0.0
+    if weights == 0:
+        return Float64(msel_rows_equal(_rows_entry(), pred, y, n, t, y_rows, numbers, index)) / Float64(n)
+    var right = List[Int32](length=n, fill=Int32(0))
+    _ = msel_rows_equal(_rows_entry(), pred, y, n, t, y_rows, numbers, index, Int(right.unsafe_ptr()))
+    var ones = List[Int32](length=n, fill=Int32(1))
+    var value = seam_score_accuracy_weighted(Int(ones.unsafe_ptr()), Int(right.unsafe_ptr()), n, 2, weights)
+    _ = len(right)  # read through their addresses above
+    _ = len(ones)
+    return value
 
 
 # ------------------------------------------------------------ THE RFE KIND (lane mf-meta5)
@@ -9138,8 +9336,7 @@ def _rfe_block(slot: _SlotPtr, call: _CallPtr, name: String, mut slots: List[Mem
     if n == 0 or k == 0:
         return block^  # (lane w550-a2: a selector that kept no column transforms to n x 0)
     var order = List[Int32](length=n, fill=Int32(0))
-    for i in range(n):  # small-loop(the row numbers 0 .. n-1 of the column gather, once per call)
-        order[i] = Int32(i)
+    _ = xt_iota_i32(slot[].glue, Int(order.unsafe_ptr()), n)  # the rows of the column gather, once per call
     _ = xt_gather_f32(slot[].glue, rows.x, Int(order.unsafe_ptr()), Int(slot[].rfe_columns.unsafe_ptr()),
                       Int(block.unsafe_ptr()), n, d, n, k)
     _ = len(order)  # read through the gather above
@@ -9365,6 +9562,35 @@ def _outputs_rfe(call: _CallPtr, base: MemberPlan, words: List[Float64], classes
 # ------------------------------------------------------------ THE PIPELINE KIND (lane w25-pipeline)
 
 
+def _pipe_step_codes(slot: _SlotPtr, call: _CallPtr, classes: Int, mut made: PipeFit) raises:
+    """A Pipeline that ends in an estimator that reads the label -1 as no label (its rows' code is -1), one of whose steps
+    before it reads y: scikit-learn hands that step y as given, so -1 is a class to it (lane w973). Its codes, one more
+    than the fit's each, so -1 is class 0, are made once, kept with the fit's blocks, when the fit's rows hold one. A
+    compare a step for any other classifier Pipeline, once per fit."""
+    var last = slot[].pipe_nodes.chain.last()
+    var reads = False
+    for i in range(last):  # small-loop(the steps before the last)
+        reads = reads or (slot[].pipe_nodes.chain.steps[i].mask & MEMBER_IGNORES_Y) == 0
+    if not reads or not _semi_unit(slot[].plans[slot[].pipe_nodes.chain.steps[last].plan]):
+        return
+    var n = call[].y.rows
+    var steps = _rows_entry()
+    if msel_rows_where_i32(steps, call[].y.data, n, -1, 0, 0) == 0:
+        return
+    var table = List[Int32](capacity=classes + 1)
+    for c in range(classes + 1):  # small-loop(the classes)
+        table.append(Int32(c))
+    made.blocks.append(List[Float32](length=max(n, 1), fill=0.0))  # (int32 words in a block the state keeps)
+    made.step_codes = Int(made.blocks[len(made.blocks) - 1].unsafe_ptr())
+    made.step_classes = classes + 1
+    _ = msel_place_i32(steps, Int(table.unsafe_ptr()), len(table), call[].y.data, n, made.step_codes)
+    _ = len(table)  # read through its address by the step
+    for i in range(last):  # small-loop(the steps before the last: their later calls read the count from their plan)
+        var u = slot[].pipe_nodes.chain.steps[i].plan
+        if (slot[].masks[u] & MEMBER_CAN_CLASSIFIER) != 0:
+            slot[].plans[u].classes = classes + 1
+
+
 def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
     """Pipeline.fit (ensemble/meta_pipeline_run.mojo `pipe_fit`, its module note): each classifier step's plan takes
     the fit's class count (its later calls read it from the plan, `member_call_of`), then the steps are fitted in
@@ -9375,6 +9601,8 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].plans[u].classes = classes if (slot[].masks[u] & MEMBER_CAN_CLASSIFIER) != 0 else 0
     var made = PipeFit(len(slot[].plans))
     made.label_values = slot[].pipe_label_values.copy()  # lane w28-compose: empty unless a step reads y as numbers
+    if classes > 0:
+        _pipe_step_codes(slot, call, classes, made)
     if len(slot[].seed_specs) > 0:
         # THE SEED OF EVERY NESTED FIT: each step is fitted once; its copy takes its seed in step order, before the
         # first step runs (one length test for a pipeline given no stream)
@@ -9707,32 +9935,12 @@ def _unit_answer(plan: MemberPlan, state: Int, operation: Int, x: Int, n: Int, d
     return cols
 
 
-def _merge_rows(a: List[Int32], b: List[Int32]) -> List[Int32]:
-    """Two ascending row lists as one ascending list (a one-vs-one pair's rows: scikit-learn's `X[indcond]`)."""
-    var merged = List[Int32](capacity=len(a) + len(b))
-    var i = 0
-    var j = 0
-    while i < len(a) or j < len(b):  # native data loop (two classes' rows, once per pair per fit)
-        if j >= len(b) or (i < len(a) and a[i] < b[j]):
-            merged.append(a[i])
-            i += 1
-        else:
-            merged.append(b[j])
-            j += 1
-    return merged^
-
-
-def _class_rows(codes: Int, n: Int, k: Int) -> List[List[Int32]]:
-    """Each class's rows in ascending order (one pass over the int32 codes)."""
-    var by_class = List[List[Int32]](capacity=k)
-    for _ in range(k):  # small-loop(the classes)
-        by_class.append(List[Int32]())
-    var y = _I32P(unsafe_from_address=codes)
-    for r in range(n):  # native data loop (one pass over the codes, once per fit)
-        var c = Int(y[r])
-        if c >= 0 and c < k:
-            by_class[c].append(Int32(r))
-    return by_class^
+def _block_column(block: Int, n: Int, stride: Int, col: Int, dst: Int) raises:
+    """Column `col` of the float32 rows at `block` (n x stride) at `dst`: a member's answer is in host memory, and so is the
+    column, so its words are moved by the core's converter over the host's cores (audit w973a: a gather sent every column
+    of the answer up and this one down, a launch a unit). Once per unit whose answer has a column a class and whose second
+    alone is read (OneVsOne, OutputCode, OneVsRest over two classes)."""
+    member_convert(block + 4 * col, MEMBER_F32, stride, dst, MEMBER_F32, n, 1, False)
 
 
 def _all_columns(d: Int) -> List[Int32]:
@@ -9806,15 +10014,10 @@ def _more_folds(slot: _SlotPtr, n: Int, codes: Int, k: Int, targets: Int, partit
     if k > 0:
         # StratifiedKFold's UserWarning when the least populated class has fewer rows than folds (audit w550-a7a:
         # scikit-learn warns and splits; the folds above then may lack that class, `_chain_cv_column`)
-        var per_class = List[Int](length=k, fill=0)
-        var yc = _I32P(unsafe_from_address=codes)
-        for r in range(n):  # native data loop (the class counts, once per fit)
-            var c = Int(yc[r])
-            if c >= 0 and c < k:
-                per_class[c] += 1
+        var per_class = _class_counts(codes, n, k, 0, n)
         var least = n
         for c in range(k):  # small-loop(the classes)
-            least = min(least, per_class[c])
+            least = min(least, Int(per_class[c]))
         if least < n_splits:
             var note = List[Float64]()
             member_notice_add(note, MEMBER_NOTICE_SPLIT_LEAST, Float64(least), Float64(n_splits))
@@ -9856,29 +10059,36 @@ def _fit_more(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
     """OneVsOneClassifier.fit (multiclass.py `_fit_ovo_binary`): one unit per class pair (i, j), i < j in order, fitted
-    on the rows of the two classes (ascending) with code 0 for class i and 1 for class j (class j's native indicator,
-    `xt_indicator_codes`, read at the pair's rows), every pair a unit of ONE member set."""
+    on the rows of the two classes (ascending) with code 0 for class i and 1 for class j (class j's indicator, read at the
+    pair's rows), every pair a unit of ONE member set."""
     var k = call[].classes
     if k < 2:
         raise Error("ValueError: OneVsOneClassifier can not be fit when only one class is present.")
     var n = call[].x.rows
-    var by_class = _class_rows(call[].y.data, n, k)
+    # every class's indicator (1 at its rows), one class's after another in one block: one step for all the classes (audit
+    # w973a: was a launch and an upload of the codes a class)
     slot[].targets = List[List[Int32]]()
-    for j in range(k):  # driver-loop: over the classes (one native indicator each)
-        var yj = List[Int32](length=max(n, 1), fill=Int32(0))
-        _ = xt_indicator_codes(slot[].glue, call[].y.data, Int(yj.unsafe_ptr()), 0, n, j)
-        slot[].targets.append(yj^)
+    slot[].targets.append(List[Int32](length=max(k * n, 1), fill=Int32(0)))
+    var of_class = Int(slot[].targets[0].unsafe_ptr())
+    var bits = List[Int32](length=k * (k + 1), fill=Int32(0))
+    for j in range(k):  # small-loop(the classes)
+        bits[j * (k + 1) + j + 1] = Int32(1)
+    if n > 0:
+        _ = msel_place_i32(_rows_entry(), Int(bits.unsafe_ptr()), k + 1, call[].y.data, n, of_class, k)
+    _ = len(bits)  # read through its address by the step
     var pairs = ovo_pairs(k)
     _expand(slot, pairs)
-    var draws = List[List[Int32]](capacity=pairs)
-    for i in range(k):  # driver-loop: over the pairs' first class
-        for j in range(i + 1, k):  # driver-loop: over the pairs' second class (their rows)
-            draws.append(_merge_rows(by_class[i], by_class[j]))
+    # every pair's rows (scikit-learn's `X[indcond]`), listed in one step on this column (lane w973: was one host pass over
+    # the codes and a host merge a pair)
+    var draws = List[Int32](length=max((k - 1) * n, 1), fill=Int32(0))
+    var starts = List[Int64](length=pairs + 1, fill=Int64(0))
+    _ = msel_pair_rows(_rows_entry(), call[].y.data, n, k, Int(draws.unsafe_ptr()), Int(starts.unsafe_ptr()))
     var run = _set_of(slot, call[].x.data, n, call[].x.cols, MEMBER_I32)
     var p = 0
     for i in range(k):  # driver-loop: over the pairs' first class
         for j in range(i + 1, k):  # driver-loop: over the pairs' second class (admission into the set)
-            _add(slot, run, p, 2, Int(slot[].targets[j].unsafe_ptr()), 0, Int(draws[p].unsafe_ptr()), len(draws[p]))
+            _add(slot, run, p, 2, of_class + 4 * j * n, 0, Int(draws.unsafe_ptr()) + 4 * Int(starts[p]),
+                 Int(starts[p + 1] - starts[p]))
             p += 1
     _fit_set(run, call, 1)
     slot[].states = List[Int](length=pairs, fill=0)
@@ -9921,32 +10131,31 @@ def _partial_fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
             var made = member_new(slot[].plans[u])
             slot[].states[u] = made.state
             slot[].plans[u].classes = 2
-    var by_class = _class_rows(call[].y.data, n, k)
+    # every pair's rows of the batch and which are of its second class, in one step (lane w973: `_fit_ovo`'s)
+    var rows = List[Int32](length=max((k - 1) * n, 1), fill=Int32(0))
+    var upper = List[Int32](length=max((k - 1) * n, 1), fill=Int32(0))
+    var starts = List[Int64](length=pairs + 1, fill=Int64(0))
+    _ = msel_pair_rows(_rows_entry(), call[].y.data, n, k, Int(rows.unsafe_ptr()), Int(starts.unsafe_ptr()),
+                       Int(upper.unsafe_ptr()))
     var cols = _all_columns(d)
-    var p = 0
-    for i in range(k):  # driver-loop: over the pairs' first class
-        for j in range(i + 1, k):  # driver-loop: over the pairs' second class (one partial_fit each)
-            var rows = _merge_rows(by_class[i], by_class[j])
-            var m = len(rows)
-            if m > 0:
-                var block = List[Float32](length=max(m * d, 1), fill=0.0)
-                _ = xt_gather_f32(slot[].glue, call[].x.data, Int(rows.unsafe_ptr()), Int(cols.unsafe_ptr()),
-                                  Int(block.unsafe_ptr()), n, d, m, d)
-                var yb = List[Int32](length=max(m, 1), fill=Int32(0))
-                var y = _I32P(unsafe_from_address=call[].y.data)
-                for r in range(m):  # native data loop (the pair's batch rows: code 1 for class j)
-                    yb[r] = Int32(1) if Int(y[Int(rows[r])]) == j else Int32(0)
-                var unit = member_call_of(slot[].plans[p], slot[].states[p])
-                unit.params = 0  # (lane w695) no NEW words on a PARTIAL_FIT (`_partial_fit_units`' note)
-                unit.param_count = 0
-                unit.x = MemberMatrix(Int(block.unsafe_ptr()), m, d)
-                unit.y = MemberMatrix(Int(yb.unsafe_ptr()), m, 1, MEMBER_I32)
-                unit.classes = 2
-                _ = member_call(slot[].plans[p].member, MEMBER_OP_PARTIAL_FIT, unit)
-                member_own(slot[].plans[p], slot[].states[p])  # (the batch block goes with this call)
-                _ = len(block)
-                _ = len(yb)
-            p += 1
+    for p in range(pairs):  # driver-loop: over the class pairs (one partial_fit each)
+        var m = Int(starts[p + 1] - starts[p])
+        if m == 0:
+            continue
+        var block = List[Float32](length=max(m * d, 1), fill=0.0)
+        _ = xt_gather_f32(slot[].glue, call[].x.data, Int(rows.unsafe_ptr()) + 4 * Int(starts[p]),
+                          Int(cols.unsafe_ptr()), Int(block.unsafe_ptr()), n, d, m, d)
+        var unit = member_call_of(slot[].plans[p], slot[].states[p])
+        unit.params = 0  # (lane w695) no NEW words on a PARTIAL_FIT (`_partial_fit_units`' note)
+        unit.param_count = 0
+        unit.x = MemberMatrix(Int(block.unsafe_ptr()), m, d)
+        unit.y = MemberMatrix(Int(upper.unsafe_ptr()) + 4 * Int(starts[p]), m, 1, MEMBER_I32)
+        unit.classes = 2
+        _ = member_call(slot[].plans[p].member, MEMBER_OP_PARTIAL_FIT, unit)
+        member_own(slot[].plans[p], slot[].states[p])  # (the batch block goes with this call)
+        _ = len(block)
+    _ = len(rows)  # read through their addresses above
+    _ = len(upper)
     _ = len(cols)
     slot[].features = d
     slot[].classes = k
@@ -9981,18 +10190,15 @@ def _ovo_scores(slot: _SlotPtr, call: _CallPtr, decision_at: Int) raises:
     var codes = List[Int32](length=max(pairs * n, 1), fill=Int32(0))
     var confs = List[Float32](length=max(pairs * n, 1), fill=0.0)
     var codes_at = Int(codes.unsafe_ptr())
-    var confs_p = _F32P(unsafe_from_address=Int(confs.unsafe_ptr()))
     for p in range(pairs):  # driver-loop: over the pair units (their codes and confidences)
         _codes_into(slot, p, slot[].states[p], rows, codes_at + 4 * p * n)
         var keep = List[List[Float32]]()
         var m = _member_of(slot, p, slot[].states[p], MEMBER_OP_DECISION if decision else MEMBER_OP_PREDICT_PROBA, 1.0)
-        var block = _F32P(unsafe_from_address=member_f32_block(m, rows, keep))
+        var block = member_f32_block(m, rows, keep)
         var stride = max(m.cols, 1)
         var col = 0 if decision else (1 if stride > 1 else 0)
-        # (the one column copy of each unit's block that OneVsRest's two-class paths make of their unit's)
-        for r in range(n):  # small-loop(one column of one unit's block)
-            confs_p[p * n + r] = block[r * stride + col]
-        _ = len(keep)
+        _block_column(block, n, stride, col, Int(confs.unsafe_ptr()) + 4 * p * n)
+        _ = len(keep)  # read through its address by the move
     if len(slot[].fitted_labels) > 0:
         # lane w971: scikit-learn counts a vote where a pair's estimator predicts the label 0 or 1 (`_ovr_decision_function`):
         # a frozen classifier's other labels vote for neither class, and its confidences alone decide
@@ -10043,9 +10249,7 @@ def _call_ovo(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         _ = len(rows)
         return
     # a two-class decision_function: Y[:, 1], the vote's class-1 column
-    var dst = _F64P(unsafe_from_address=call[].dst.data)
-    for r in range(n):  # native data loop (the vote's class-1 column copied to the caller's dst)
-        dst[r] = rows[r * 2 + 1]
+    member_convert(Int(rows.unsafe_ptr()) + 8, MEMBER_F64, 2, call[].dst.data, MEMBER_F64, n, 1, False)
     _ = len(rows)
 
 
@@ -10082,24 +10286,17 @@ def _fit_ecoc(slot: _SlotPtr, call: _CallPtr) raises:
     _expand(slot, units)
     slot[].targets = List[List[Int32]]()
     var target_at = List[Int](length=max(units, 1), fill=0)
-    for u in range(units):  # driver-loop: over the units (one code column each, filled below)
-        slot[].targets.append(List[Int32](length=max(n, 1), fill=Int32(0)))
-        target_at[u] = Int(slot[].targets[u].unsafe_ptr())
-    var y_at = call[].y.data
-    var book_at = Int(book.unsafe_ptr())
-    var targets_at = Int(target_at.unsafe_ptr())
-    var columns_at = Int(columns.unsafe_ptr())
-
-    def _codes(u: Int) {imm y_at, imm book_at, imm targets_at, imm columns_at, imm n, imm m}:
-        var y = _I32P(unsafe_from_address=y_at)
-        var b = _F64P(unsafe_from_address=book_at)
-        var col = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=columns_at)[u]
-        var dst = _I32P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=targets_at)[u])
-        for r in range(n):  # native data loop (one unit's codes)
-            dst[r] = Int32(1) if b[Int(y[r]) * m + col] == 1.0 else Int32(0)
-
-    if units > 0:
-        host_parallelize(_codes, units, 4 * units * n)
+    # every unit's code of each row's class, one unit's after another in one block: one step for all the units (lane w973)
+    slot[].targets.append(List[Int32](length=max(units * n, 1), fill=Int32(0)))
+    var bits = List[Int32](capacity=max(units * (k + 1), 1))
+    for u in range(units):  # small-loop(the units: a word a class)
+        target_at[u] = Int(slot[].targets[0].unsafe_ptr()) + 4 * u * n
+        bits.append(Int32(0))  # (no row has the code -1)
+        for c in range(k):  # small-loop(the classes)
+            bits.append(Int32(1) if book[c * m + columns[u]] == 1.0 else Int32(0))
+    if n > 0 and units > 0:
+        _ = msel_place_i32(_rows_entry(), Int(bits.unsafe_ptr()), k + 1, call[].y.data, n, target_at[0], units)
+    _ = len(bits)  # read through its address by the step
     var run = _set_of(slot, call[].x.data, n, call[].x.cols, MEMBER_I32)
     for u in range(units):  # driver-loop: over the units (admission into the set, once each)
         _add(slot, run, u, 2, target_at[u], 0, 0, 0)
@@ -10134,23 +10331,28 @@ def _predict_ecoc(slot: _SlotPtr, call: _CallPtr) raises:
     for i in range(k * m):  # small-loop(the book's words)
         book.append(slot[].more_words[2 + i])
     var decision = slot[].words[ECOC_DECISION] != 0.0
-    var scores = List[Float64](length=max(n * m, 1), fill=0.0)
+    # a column's scores after another, then as rows x columns, widened, in one pass of the core's converter: nothing goes up
+    # before the vote (audit w973a: each column's step sent the whole table up and down)
+    var columns = List[Float32](length=max(m * n, 1), fill=0.0)
+    var columns_at = Int(columns.unsafe_ptr())
     for c in range(m):  # driver-loop: over the code columns (one unit's scores, or the constant)
         var u = Int(slot[].more_words[2 + k * m + c])
         if u < 0:
-            var value = book[c]
-            for r in range(n):  # small-loop(one constant column)
-                scores[r * m + c] = value
+            var constant: List[Float32] = [Float32(book[c])]  # one constant column: its one word at every row (stride 0)
+            member_convert(Int(constant.unsafe_ptr()), MEMBER_F32, 0, columns_at + 4 * c * n, MEMBER_F32, n, 1, False)
+            _ = len(constant)  # read through its address by the move
             continue
         var keep = List[List[Float32]]()
         var unit = _member_of(slot, u, slot[].states[u], MEMBER_OP_DECISION if decision else MEMBER_OP_PREDICT_PROBA,
                               1.0)
-        var block = _F32P(unsafe_from_address=member_f32_block(unit, rows, keep))
+        var block = member_f32_block(unit, rows, keep)
         var stride = max(unit.cols, 1)
         var col = 0 if decision else (1 if stride > 1 else 0)
-        for r in range(n):  # small-loop(one column of one unit's block, widened)
-            scores[r * m + c] = Float64(block[r * stride + col])
-        _ = len(keep)
+        _block_column(block, n, stride, col, columns_at + 4 * c * n)
+        _ = len(keep)  # read through its address by the move
+    var scores = List[Float64](length=max(n * m, 1), fill=0.0)
+    member_convert(columns_at, MEMBER_F32, n, Int(scores.unsafe_ptr()), MEMBER_F64, m, n, True)
+    _ = len(columns)
     # the nearest code row: the glue's XT_ECOC_NEAREST, one body per row on its device or the host column (audit
     # w550-a7a: was a host loop)
     _ = xt_ecoc_nearest(slot[].glue, Int(scores.unsafe_ptr()), Int(book.unsafe_ptr()), call[].dst.data, n, m, k)
@@ -10195,28 +10397,49 @@ def _chain_operation(method: Int) -> Int:
     return MEMBER_OP_PREDICT
 
 
-def _chain_values(answer: List[Float64], cols: Int, n: Int, operation: Int, log: Bool, classifier: Bool,
-                  more: List[Float64], at: Int, name: String) raises -> List[Float64]:
+def _chain_values(glue: EntryRef, answer: List[Float64], cols: Int, n: Int, operation: Int, log: Bool, classifier: Bool,
+                  more: List[Float64], at: Int, k: Int, held: List[Int], name: String,
+                  wide: Bool = False) raises -> List[Float64]:
     """One chain member's answer as one value per row (scikit-learn's `_get_response_values` of one output): predict a
-    classifier's label value (its class codes looked up in its output's labels at fitted word `at`) or a regressor's
+    classifier's label value (its class codes looked up in its output's `k` labels at fitted word `at`) or a regressor's
     prediction; predict_proba the probability of the second class (`predict_proba[:, 1]`; log when `log`);
-    decision_function its one column. A multiclass output answers no single column: refused in words."""
+    decision_function its one column. A multiclass output answers no single column: refused in words, but for a fold's of
+    an output of two labelled classes and the label -1 (`wide`): its member is fitted on codes in which -1 is a class, and
+    scikit-learn's chain takes the second column of what it answers (`cv_result[:, 1]`), whatever class that is. `held`: a fold
+    member's classes among the `k` where its rows lack one (`_enforce_prediction_order`: another's probability is 0, its
+    log numpy's float64 min), else empty. One move of the column by the core's converter, over the host's cores, and one
+    step on this column for a predict of labels or a log (lane w973)."""
     var values = List[Float64](length=max(n, 1), fill=0.0)
-    if operation == MEMBER_OP_PREDICT:
-        for r in range(n):  # native data loop (one member's rows)
-            if classifier:
-                values[r] = more[at + Int(answer[r * cols])]
-            else:
-                values[r] = answer[r * cols]
+    if operation == MEMBER_OP_PREDICT and classifier:
+        var codes = List[Int32](length=max(n, 1), fill=Int32(0))
+        member_convert(Int(answer.unsafe_ptr()), MEMBER_F64, cols, Int(codes.unsafe_ptr()), MEMBER_I32, n, 1, False)
+        var table: List[Float64] = [0.0]  # (no row predicts the code -1)
+        for c in range(len(held) if len(held) > 0 else k):  # small-loop(the member's classes: their labels)
+            table.append(more[at + (held[c] if len(held) > 0 else c)])
+        if n > 0:
+            _ = msel_place_w64(_rows_entry(), Int(table.unsafe_ptr()), len(table), Int(codes.unsafe_ptr()), n,
+                               Int(values.unsafe_ptr()))
+        _ = len(codes)  # read through their addresses by the step
+        _ = len(table)
         return values^
-    if (operation == MEMBER_OP_PREDICT_PROBA and cols > 2) or (operation == MEMBER_OP_DECISION and cols > 1):
+    var width = k if len(held) > 0 else cols
+    if not wide and ((operation == MEMBER_OP_PREDICT_PROBA and width > 2) or (operation == MEMBER_OP_DECISION
+                                                                              and width > 1)):
         raise Error("ValueError: " + name + " reads one column of predict_proba or decision_function per output: an "
-                    + "output with " + String(cols) + " classes answers none (scikit-learn's chain takes binary outputs "
+                    + "output with " + String(width) + " classes answers none (scikit-learn's chain takes binary outputs "
                     + "for these methods)")
-    var col = 1 if (operation == MEMBER_OP_PREDICT_PROBA and cols > 1) else 0
-    for r in range(n):  # native data loop (one member's rows)
-        var v = answer[r * cols + col]
-        values[r] = identical_log64(v) if log else v
+    var col = 1 if ((operation == MEMBER_OP_PREDICT_PROBA or wide) and width > 1) else 0
+    if len(held) > 0:
+        var second = col
+        col = -1
+        for c in range(len(held)):  # small-loop(the fold's classes)
+            if held[c] == second:
+                col = c
+        if col < 0:  # the fold lacks the class whose column is read
+            return List[Float64](length=max(n, 1), fill=-1.7976931348623157e308 if log else 0.0)
+    member_convert(Int(answer.unsafe_ptr()) + 8 * col, MEMBER_F64, cols, Int(values.unsafe_ptr()), MEMBER_F64, n, 1, False)
+    if log and n > 0:
+        _ = xt_forest_log_proba(glue, Int(values.unsafe_ptr()), n)
     return values^
 
 
@@ -10230,28 +10453,89 @@ def _chain_value_starts(more: List[Float64], t: Int) -> List[Int]:
     return starts^
 
 
-def _chain_frozen_labels(plan: MemberPlan, mut labels: List[MemberLabels], mut counts: List[Int]) raises -> Bool:
+def _plan_places_codes(plan: MemberPlan) raises -> Bool:
+    """Whether this fit's admission told the search, the self-training or the tuned threshold that `plan` ends in where the
+    classes of the codes it is handed stand (`MetaPlanSlot.search_from`), through the Pipelines in between. One locked read
+    a meta-estimator, once per fit of a one-output chain over one over a frozen classifier of other classes."""
+    var at = plan.copy()
+    for _ in range(16):  # small-loop(the Pipelines one inside another)
+        if at.family != MEMBER_FAMILY_ENSEMBLE or len(at.params) != META_PARAM_COUNT or Int(at.params[1]) == 0:
+            return False
+        if Int(at.params[0]) != META_PIPE_CLASSIFIER:
+            var store = _PLANS.get_or_create_ptr()
+            var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+            shared_slot_lock(lock)
+            try:
+                var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(Int(at.params[1]), store[].count))
+                return len(entry[].search_from) > 0
+            finally:
+                shared_slot_unlock(lock)
+        var inner = _plan_final(Int(at.params[1]))
+        at = inner^
+    return False
+
+
+def _chain_frozen_labels(plan: MemberPlan, mut labels: List[MemberLabels], mut counts: List[Int],
+                         mut asked: List[Int]) raises -> Bool:
     """A ClassifierChain over a frozen classifier (`plan`, its base; lane w971): scikit-learn's chain fits a clone per
     output on y's column as given, which leaves that classifier as it is, and predicts what it answers, so an output whose
-    y holds other classes has the classifier's. Answers whether every member's fit reads no y. One compare for a leaf
-    base, once per fit."""
+    y holds other classes has the classifier's (`counts`, `labels`); `asked`: of how many classes its codes are, y's own
+    for the one output of a chain over a search, a self-training or a tuned threshold over one, whose admission placed
+    them (lane w973). Answers whether no member's y need hold every class. One compare for a leaf base, once per fit."""
+    asked = counts.copy()
     var known = meta_plan_frozen_answers(plan)
     if len(known) != 1:
         return False
     var keeps = msel_keeps_classes(plan)  # (a search below reads y's codes for its own scores)
+    var placed = not keeps and len(labels) == 1 and _plan_places_codes(plan)
     for o in range(len(labels)):  # small-loop(the outputs)
         var same = known[0].count() == labels[o].count() and not known[0].is_text()
         for c in range(labels[o].count() if same else 0):  # small-loop(one output's classes)
             same = same and _label_value(known[0], c) == _label_value(labels[o], c)
         if same:
             continue
-        if known[0].is_text() or not keeps:
+        if known[0].is_text() or not (keeps or placed):
             raise Error("ValueError: mojolearn: ClassifierChain: y must hold the classes the frozen estimator was fitted "
-                        + "on where they are texts (a chain's answers are numbers), and where a search or a step that "
-                        + "reads y stands between the two")
+                        + "on where they are texts (a chain's answers are numbers), and where a step that reads y, or in a "
+                        + "chain of several outputs a search, stands between the two")
         labels[o] = known[0].copy()
         counts[o] = known[0].count()
-    return keeps
+        if keeps:
+            asked[o] = counts[o]
+    return keeps or placed
+
+
+def _chain_semi(plan: MemberPlan, planned: Bool, mut labels: List[MemberLabels], mut counts: List[Int],
+                mut asked: List[Int], mut place: List[List[Int32]], name: String) raises -> Bool:
+    """A ClassifierChain over an estimator that reads the label -1 as no label (`plan`, its base; lane w973): scikit-learn's
+    chain fits a clone per output on y's column as given, so an output that holds -1 has the other classes, and the codes
+    of its column are `place`'s words of them (an empty list: as they are). Over a calibration of one, whose classes are
+    all of the output's, that calibration is told where -1 is, unless the admission gave each output its own (`planned`).
+    Answers whether some output holds -1 below. Two compares for a leaf base, once per fit."""
+    for _ in range(len(labels)):  # small-loop(the outputs)
+        place.append(List[Int32]())
+    var holder = 0
+    var semi = meta_plan_semi(plan, holder)
+    if semi == SEMI_NONE or (semi == SEMI_CALIBRATED and planned):
+        return False
+    if semi == SEMI_CALIBRATED:
+        if meta_semi_apart(labels):
+            raise Error(meta_semi_calibrated_refusal(name))
+        meta_plan_search_kept(holder, meta_unlabelled_kept(labels[0]))
+        return False
+    var any_mark = False
+    for o in range(len(labels)):  # small-loop(the outputs)
+        var u = meta_unlabelled_class(labels[o])
+        if u < 0:
+            continue
+        if semi == SEMI_BINARY:
+            raise Error(meta_semi_binary_refusal(labels[o].count()))
+        any_mark = True
+        place[o] = meta_unlabelled_places(labels[o].count(), u)
+        labels[o] = meta_labels_without(labels[o], u)
+        counts[o] = labels[o].count()
+        asked[o] = counts[o]
+    return any_mark
 
 
 def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
@@ -10276,7 +10560,13 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
         member_labels_encode_columns(call[].y, name, codes, labels, counts)
         if len(counts) == 0:
             counts.append(labels[0].count())
-    var keeps = classifier and _chain_frozen_labels(slot[].base_plans[0], labels, counts)
+    var asked = List[Int]()  # how many classes each output's codes are of
+    var place = List[List[Int32]]()
+    var full_counts = counts.copy()  # with the label -1 a class: what cross_val_predict codes y over for probabilities
+    var keeps = classifier and _chain_frozen_labels(slot[].base_plans[0], labels, counts, asked)
+    var planned = classifier and t > 1 and len(slot[].base_plans) >= t  # THE OUTPUT PLANS, in y's order
+    if classifier and _chain_semi(slot[].base_plans[0], planned, labels, counts, asked, place, name):
+        keeps = True  # (every output's codes hold each of its classes; its rows of no label have the code -1)
     var width = d + t
     var xa = List[Float32](length=max(n * width, 1), fill=0.0)
     var xa_at = Int(xa.unsafe_ptr())
@@ -10287,6 +10577,7 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
             chain_target_put(xa_at, n, width, d + j, call[].y.data, t, order[j])
     var y_dtype = MEMBER_I32 if classifier else MEMBER_F32
     var targets = List[List[Int32]](capacity=t)  # each position's codes, or its float32 targets as their bits
+    var full = List[List[Int32]](capacity=t)  # a position's codes with -1 a class, where `targets` leaves it out
     var cols = List[List[Int32]](capacity=t)
     for j in range(t):  # driver-loop: over the chain (one target column and one column list each)
         var column = List[Int32](length=max(n, 1), fill=Int32(0))
@@ -10294,9 +10585,20 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
             column_words(Int(codes.unsafe_ptr()), n, t, order[j], Int(column.unsafe_ptr()))
         else:
             column_words(call[].y.data, n, t, order[j], Int(column.unsafe_ptr()))
-        targets.append(column^)
+        if classifier and len(place[order[j]]) > 0:
+            var own = List[Int32]()
+            _codes_taken(slot, place[order[j]], Int(column.unsafe_ptr()), n, own)
+            _ = len(column)  # y's own codes, read through their address by the gather
+            targets.append(own^)
+            full.append(column^)
+        else:
+            targets.append(column^)
+            full.append(List[Int32]())
         cols.append(_all_columns(d + j))
     _expand(slot, t)
+    for j in range(t if planned else 0):  # small-loop(the chain: each member's output's own plan)
+        slot[].plans[j] = slot[].base_plans[order[j]].copy()
+        slot[].masks[j] = slot[].base_masks[order[j]]
     slot[].states = List[Int](length=t, fill=0)
     var method = Int(words[CHAIN_METHOD]) if classifier else CHAIN_BY_PREDICT
     var more = List[Float64]()
@@ -10314,7 +10616,7 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
         var run = _set_of(slot, xa_at, n, width, y_dtype)
         run.skip_lacking = keeps
         for j in range(t):  # driver-loop: over the chain (admission into the set, once each)
-            _add_drawn(slot, run, j, counts[order[j]] if classifier else 0, Int(targets[j].unsafe_ptr()), 0, 0, 0,
+            _add_drawn(slot, run, j, asked[order[j]] if classifier else 0, Int(targets[j].unsafe_ptr()), 0, 0, 0,
                        Int(cols[j].unsafe_ptr()), d + j)
         _fit_set(run, call, 1)
         _keep_states(slot, run, 0)
@@ -10323,7 +10625,8 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
             var k_j = counts[order[j]] if classifier else 0
             var run = _set_of(slot, xa_at, n, width, y_dtype)
             run.skip_lacking = keeps
-            _add_drawn(slot, run, j, k_j, Int(targets[j].unsafe_ptr()), 0, 0, 0, Int(cols[j].unsafe_ptr()), d + j)
+            _add_drawn(slot, run, j, asked[order[j]] if classifier else 0, Int(targets[j].unsafe_ptr()), 0, 0, 0,
+                       Int(cols[j].unsafe_ptr()), d + j)
             _fit_set(run, call, 1)
             _keep_states(slot, run, j)
             if j < t - 1 and Int(words[CHAIN_CV]) == CHAIN_CV_PREFIT:
@@ -10334,11 +10637,27 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
                             + "sklearn.model_selection), or an iterable yielding (train, test) splits as arrays of "
                             + "indices. Got prefit.")
             if j < t - 1:
-                _chain_cv_column(slot, call, xa_at, n, width, d, j, Int(targets[j].unsafe_ptr()), k_j, classifier,
-                                 method, more, starts[order[j]] if classifier else 0, name)
+                # cross_val_predict folds y as given, -1 a class, and by a method of probabilities or decisions fits y
+                # coded with it (`_validation.py`: a LabelEncoder); by predict it fits y as given
+                var folds_at = Int(targets[j].unsafe_ptr())
+                var folds_k = full_counts[order[j]] if classifier else 0  # (y's own, whatever a frozen classifier answers)
+                var marked = len(full[j]) > 0
+                if marked:
+                    folds_at = Int(full[j].unsafe_ptr())
+                var coded = marked and _chain_operation(method) != MEMBER_OP_PREDICT
+                var own_plan = slot[].plans[j].copy()
+                if planned and len(slot[].base_plans) == 2 * t:
+                    slot[].plans[j] = slot[].base_plans[t + order[j]].copy()  # (the folds': admitted on codes)
+                _chain_cv_column(slot, call, xa_at, n, width, d, j, folds_at if coded else Int(targets[j].unsafe_ptr()),
+                                 folds_k if coded else k_j, folds_at, folds_k, marked, classifier, method, more,
+                                 starts[order[j]] if classifier else 0, name)
+                slot[].plans[j] = own_plan^
+    for j in range(t if classifier else 0):  # small-loop(the chain: its members answer the classes `counts` counts)
+        slot[].plans[j].classes = counts[order[j]]
     _own_drawn(slot, List[Bool](length=t, fill=True))
     _ = len(xa)  # read by the sets' column draws above
     _ = len(targets)
+    _ = len(full)
     _ = len(cols)
     _ = len(codes)
     slot[].more_words = more^
@@ -10346,7 +10665,8 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: Int, d: Int, j: Int, target: Int,
-                     k_j: Int, classifier: Bool, method: Int, more: List[Float64], at: Int, name: String) raises:
+                     k_j: Int, folds_at: Int, folds_k: Int, marked: Bool, classifier: Bool, method: Int,
+                     more: List[Float64], at: Int, name: String) raises:
     """`cross_val_predict(estimator, X_aug[:, :d + j], y, cv=cv, method=chain_method)` of chain member j: its fold
     members (one member set, the train rows of each fold of the chain's cv) answer their test rows by chain_method
     (column 1 of a two-column answer), written into column d + j of the augmented rows; the fold members are then
@@ -10356,7 +10676,10 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
     rows hold and `_enforce_prediction_order` places its answer): the fold's member is fitted on its own classes (the
     codes of the classes present, re-numbered in order); predict maps its codes back; predict_proba and
     predict_log_proba warn scikit-learn's RuntimeWarning and put 0 (the log: numpy's float64 min) in an absent class's
-    column; decision_function with two or fewer classes in the fold raises scikit-learn's ValueError."""
+    column; decision_function with two or fewer classes in the fold raises scikit-learn's ValueError.
+
+    `folds_at`, `folds_k`: the codes the folds are stratified over and of how many classes, `target`'s own but for an output
+    whose rows of the label -1 have no class in `target` (`marked`; lane w973)."""
     var dj = d + j
     var rows = List[Int32]()
     var counts = List[Int32]()
@@ -10364,26 +10687,29 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
     var tr_n = List[Int]()
     var te_at = List[Int]()
     var te_n = List[Int]()
-    _more_folds(slot, n, target if classifier else 0, k_j, 0 if classifier else target, True, rows, counts, tr_at, tr_n,
-                te_at, te_n)
+    _more_folds(slot, n, folds_at if classifier else 0, folds_k, 0 if classifier else target, True, rows, counts, tr_at,
+                tr_n, te_at, te_n)
     var operation = _chain_operation(method)
     # each fold's classes present in its train rows (a classifier), and a re-numbered target where any is absent
     var present = List[List[Int]](capacity=len(tr_at))
     var fold_targets = List[List[Int32]](capacity=len(tr_at))
+    # a frozen classifier (lane w973) answers its own classes in every fold, whichever its rows hold: nothing is numbered
+    # again; its probabilities are placed at y's classes, as many as it has or NumPy finds no column for them
+    var frozen = classifier and msel_keeps_classes(slot[].plans[j])
+    if frozen and operation != MEMBER_OP_PREDICT and folds_k != k_j:
+        raise Error("ValueError: mojolearn: " + name + ": the frozen estimator answers " + String(k_j) + " classes where an "
+                    + "output of y has " + String(folds_k) + ": its columns cannot be placed at them (chain_method)")
     for f in range(len(tr_at)):  # driver-loop: over the cv folds (their train rows' classes)
         var have = List[Int]()
         var recoded = List[Int32]()
-        if classifier:
-            var seen = List[Bool](length=max(k_j, 1), fill=False)
-            var tr = _I32P(unsafe_from_address=tr_at[f])
-            var yc = _I32P(unsafe_from_address=target)
-            for i in range(tr_n[f]):  # native data loop (one fold's train rows)
-                var c = Int(yc[Int(tr[i])])
-                if c >= 0 and c < k_j:
-                    seen[c] = True
+        if frozen:
+            for c in range(k_j):  # small-loop(the classifier's classes)
+                have.append(c)
+        elif classifier:
+            var held_rows = _class_counts(target, n, k_j, tr_at[f], tr_n[f])  # of each class among the train rows
             var rank = List[Int32](length=max(k_j, 1), fill=Int32(0))
             for c in range(k_j):  # small-loop(the output's classes)
-                if seen[c]:
+                if held_rows[c] > 0:
                     rank[c] = Int32(len(have))
                     have.append(c)
             if len(have) < k_j:
@@ -10396,14 +10722,13 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
                     member_notice_add(note, MEMBER_NOTICE_FOLD_LACKING, Float64(len(have)), Float64(k_j))
                     slot[].notice_owner.append(0)
                     slot[].notice_words.append(note^)
-                recoded = List[Int32](length=max(n, 1), fill=Int32(0))
-                for r in range(n):  # native data loop (the output's codes, re-numbered over the fold's classes)
-                    var c = Int(yc[r])
-                    recoded[r] = rank[c] if c >= 0 and c < k_j else Int32(0)
+                rank.insert(0, Int32(-1))  # (a row of no label, code -1, stays one)
+                _codes_placed(rank, target, n, recoded)  # the output's codes, re-numbered over the fold's classes
         present.append(have^)
         fold_targets.append(recoded^)
     var cols = _all_columns(dj)
     var run = _set_of(slot, xa_at, n, width, MEMBER_I32 if classifier else MEMBER_F32)
+    run.skip_lacking = marked or frozen  # (each fold's classes are read above; a row of no label has none)
     for f in range(len(tr_at)):  # driver-loop: over the cv folds (admission into the set, once each)
         var lacking = classifier and len(present[f]) < k_j
         if lacking and _reads_held(slot[].plans[j]):
@@ -10417,7 +10742,10 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
         _add_drawn(slot, run, j, len(present[f]) if lacking else k_j,
                    Int(fold_targets[f].unsafe_ptr()) if lacking else target, 0, tr_at[f], tr_n[f],
                    Int(cols.unsafe_ptr()), dj)
-    var xa = _F32P(unsafe_from_address=xa_at)
+    # the column: every fold's test rows and their values one fold after another, then one scatter (the folds are a partition)
+    var tested = List[Int32](length=max(n, 1), fill=Int32(0))
+    var words = List[Float32](length=max(n, 1), fill=0.0)  # (the augmented rows are float32)
+    var done = 0
     try:
         _fit_set(run, call, 1)
         for f in range(len(te_at)):  # driver-loop: over the cv folds (each fold's test rows answered)
@@ -10427,32 +10755,29 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
                               m, dj)
             var answer = List[Float64]()
             var acols = _unit_answer(run.plans[f], run.states[f], operation, Int(block.unsafe_ptr()), m, dj, answer)
-            var absent_one = False  # predict_log_proba's column 1 belongs to a class this fold lacks
+            var held = List[Int]()
             if classifier and len(present[f]) < k_j:
-                # `_enforce_prediction_order`: the fold member's answer in the output's classes
-                if operation == MEMBER_OP_PREDICT:
-                    for i in range(m):  # native data loop (the fold's codes mapped back)
-                        answer[i * acols] = Float64(present[f][Int(answer[i * acols])])
-                else:
-                    var full = List[Float64](length=max(m * k_j, 1), fill=0.0)
-                    for i in range(m):  # native data loop (the fold's columns placed at their classes)
-                        for c in range(len(present[f])):  # small-loop(the fold's classes)
-                            full[i * k_j + present[f][c]] = answer[i * acols + c]
-                    answer = full^
-                    acols = k_j
-                    absent_one = True
-                    for c in range(len(present[f])):  # small-loop(the fold's classes)
-                        if present[f][c] == (1 if k_j > 1 else 0):
-                            absent_one = False
-            var values = _chain_values(answer, acols, m, operation, method == CHAIN_BY_LOG_PROBA, classifier, more, at,
-                                       name)
-            if absent_one and method == CHAIN_BY_LOG_PROBA:
-                for i in range(m):  # native data loop (numpy's float64 min in an absent class's log column)
-                    values[i] = -1.7976931348623157e308
-            var te = _I32P(unsafe_from_address=te_at[f])
-            for i in range(m):  # native data loop (the fold's test rows: one word each)
-                xa[Int(te[i]) * width + dj] = Float32(values[i])
+                held = present[f].copy()
+            var values = _chain_values(slot[].glue, answer, acols, m, operation, method == CHAIN_BY_LOG_PROBA, classifier,
+                                       more, at, k_j, held, name,
+                                       marked and operation != MEMBER_OP_PREDICT and folds_k <= 3)
+            if done + m > n:
+                raise Error("member ABI: a chain's folds test more rows than the fit has")
+            member_convert(Int(values.unsafe_ptr()), MEMBER_F64, 1, Int(words.unsafe_ptr()) + 4 * done, MEMBER_F32, m, 1,
+                           False)
+            if m > 0:
+                unsafe_memcpy(dest=tested.unsafe_ptr() + done, src=_I32P(unsafe_from_address=te_at[f]), count=m)
+            done += m
+            _ = len(values)  # read through its address by the move
             _ = len(block)
+        var whole = List[Float64](length=max(n, 1), fill=0.0)
+        if done > 0:
+            _ = xt_scatter(slot[].glue, Int(whole.unsafe_ptr()), Int(words.unsafe_ptr()), Int(tested.unsafe_ptr()), n, 1,
+                           done, 1, 0)
+        _ = len(words)  # read through their addresses by the scatter
+        _ = len(tested)
+        chain_column_put(xa_at, n, width, dj, Int(whole.unsafe_ptr()), 1, 0)
+        _ = len(whole)
     finally:
         for f in range(len(run.states)):  # driver-loop: over the fold members (none is kept)
             _free_unit(run.plans[f], run.states[f])
@@ -10501,7 +10826,9 @@ def _chain_answer_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut table
         slots.append(member_handoff_new(route, n, width))
         slots.append(member_handoff_new(route, n, 1))
         _slot_columns(slot, member_word_view(call[].x.data, n, d), member_identity_columns(d), slots[0].view(), 0)
-    table = List[Float64](length=max(n * t, 1), fill=0.0)
+    # an output's answers after another, laid out as rows x outputs in one pass of the core's converter after the chain (audit
+    # w973a: each member's step sent the whole table up and down)
+    var by_output = List[Float64](length=max(n * t, 1), fill=0.0)
     for j in range(t):  # driver-loop: over the chain (each member reads the columns the earlier ones made)
         var o = Int(slot[].more_words[1 + j])
         var at = starts[o] if classifier else 0
@@ -10517,8 +10844,9 @@ def _chain_answer_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut table
             bx = Int(block.unsafe_ptr())
         var answer = List[Float64]()
         var acols = _unit_answer(slot[].plans[j], slot[].states[j], feature_op, bx, n, dj, answer)
-        var feature = _chain_values(answer, acols, n, feature_op, method == CHAIN_BY_LOG_PROBA, classifier,
-                                    slot[].more_words, at, name)
+        var labels = Int(slot[].more_words[1 + t + o]) if classifier else 0
+        var feature = _chain_values(slot[].glue, answer, acols, n, feature_op, method == CHAIN_BY_LOG_PROBA, classifier,
+                                    slot[].more_words, at, labels, List[Int](), name)
         if j < t - 1 and handed:
             var column = List[Float32](length=max(n, 1), fill=0.0)
             chain_column_put(Int(column.unsafe_ptr()), n, 1, 0, Int(feature.unsafe_ptr()), 1, 0)
@@ -10530,14 +10858,17 @@ def _chain_answer_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut table
         if operation != feature_op or method == CHAIN_BY_LOG_PROBA:
             var asked = List[Float64]()
             var ocols = _unit_answer(slot[].plans[j], slot[].states[j], operation, bx, n, dj, asked)
-            var output = _chain_values(asked, ocols, n, operation, False, classifier, slot[].more_words, at, name)
-            for r in range(n):  # native data loop (one output's column of the answer)
-                table[r * t + o] = output[r]
-        else:
-            # the feature column IS the answer (audit w550-a7a: no copy of it per chain member)
-            for r in range(n):  # native data loop (one output's column of the answer)
-                table[r * t + o] = feature[r]
+            var output = _chain_values(slot[].glue, asked, ocols, n, operation, False, classifier, slot[].more_words, at,
+                                       labels, List[Int](), name)
+            if n > 0:
+                unsafe_memcpy(dest=by_output.unsafe_ptr() + o * n, src=output.unsafe_ptr(), count=n)
+        elif n > 0:  # the feature column IS the answer
+            unsafe_memcpy(dest=by_output.unsafe_ptr() + o * n, src=feature.unsafe_ptr(), count=n)
+        _ = len(feature)
         _ = len(block)
+    table = List[Float64](length=max(n * t, 1), fill=0.0)
+    member_convert(Int(by_output.unsafe_ptr()), MEMBER_F64, n, Int(table.unsafe_ptr()), MEMBER_F64, t, n, True)
+    _ = len(by_output)
     _ = len(xa)
 
 
@@ -10556,30 +10887,15 @@ def _call_chain(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         _chain_answer(slot, call, MEMBER_OP_PREDICT, table)
         if not call[].y.dense_host(MEMBER_F32) or call[].y.rows != n or call[].y.cols != t:
             raise Error("TypeError: a " + name + " member scores Y as dense host float32 rows of its outputs")
-        var weighted = call[].weights.rows > 0
+        var weights = call[].weights.data if call[].weights.rows > 0 else 0
+        var pred = List[Float32](length=max(n * t, 1), fill=0.0)
+        # (the predictions rounded once, as the core scores a regressor; a label is one of Y's float32 numbers)
+        member_convert(Int(table.unsafe_ptr()), MEMBER_F64, t, Int(pred.unsafe_ptr()), MEMBER_F32, n, t, False)
         if classifier:
-            var y = _F32P(unsafe_from_address=call[].y.data)
-            var w = _F32P(unsafe_from_address=call[].weights.data if weighted else 0)  # (w570: no literal null pointer)
-            var right = Float64(0.0)
-            var total = Float64(0.0)
-            for r in range(n):  # native data loop (the rows in order: subset accuracy)
-                var all_right = True
-                for o in range(t):  # small-loop(one row's outputs)
-                    if table[r * t + o] != Float64(y[r * t + o]):
-                        all_right = False
-                        break
-                var weight = Float64(w[r]) if weighted else 1.0
-                total += weight
-                if all_right:
-                    right += weight
-            call[].value = right / total if total != 0.0 else 0.0
+            call[].value = _rows_right(Int(pred.unsafe_ptr()), call[].y.data, n, t, n, True, 0, weights)
         else:
-            var pred = List[Float32](length=max(n * t, 1), fill=0.0)
-            for i in range(n * t):  # native data loop (the predictions rounded once, as the core scores a regressor)
-                pred[i] = Float32(table[i])
-            call[].value = seam_score_r2_weighted(call[].y.data, Int(pred.unsafe_ptr()), n, t,
-                                                  call[].weights.data if weighted else 0)
-            _ = len(pred)
+            call[].value = seam_score_r2_weighted(call[].y.data, Int(pred.unsafe_ptr()), n, t, weights)
+        _ = len(pred)
         _ = len(table)
         return
     if operation != MEMBER_OP_PREDICT and not (classifier and (operation == MEMBER_OP_PREDICT_PROBA
@@ -10589,9 +10905,7 @@ def _call_chain(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         raise Error("TypeError: a " + name + " member writes its answer as dense host float64 rows of its outputs")
     var answer = List[Float64]()
     _chain_answer(slot, call, operation, answer)
-    var dst = _F64P(unsafe_from_address=call[].dst.data)
-    for i in range(n * t):  # native data loop (the answer copied to the caller's dst)
-        dst[i] = answer[i]
+    member_convert(Int(answer.unsafe_ptr()), MEMBER_F64, t, call[].dst.data, MEMBER_F64, n, t, False)  # the caller's words
     _ = len(answer)
 
 
@@ -10602,9 +10916,9 @@ def _fit_self[placed: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     """SelfTrainingClassifier.fit (semi_supervised/_self_training.py): y's unlabelled rows carry the code -1 (the
     schema's "unlabeled": the label -1 is no class). Each round fits the base on the labelled rows (one unit at its row
     draw), takes its predict_proba of the unlabelled rows (one gather), labels the rows the criterion picks
-    (ensemble/meta_more_run.mojo `self_select`), until every row is labelled, max_iter rounds ran, or a round picks
-    none; then the base is fitted on every labelled row (estimator_). Fitted words: [n_iter, termination]; codes:
-    transduction (-1: still unlabelled), then labeled_iter.
+    (MH_SELF_ROUND, model_selection/msel_rows_host.mojo and msel_rows_device.mojo), until every row is labelled,
+    max_iter rounds ran, or a round picks none; then the base is fitted on every labelled row (estimator_). Fitted words:
+    [n_iter, termination]; codes: transduction (-1: still unlabelled), then labeled_iter.
     `placed` (lane w971; chosen once per fit by `_fit_more`, so any other fit compiles to the statements it had): the base
     answers a frozen classifier's classes, which are not y's. The rounds then run on codes of the classes of both, as
     scikit-learn's transduction_ holds y's labels and the ones the estimator predicts: y's class c is search_from[c] of
@@ -10617,20 +10931,33 @@ def _fit_self[placed: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     comptime if placed:
         k = len(slot[].search_kept) - 1  # (the classifier's own count, whatever a meta-estimator around this one codes)
         units_k = slot[].search_kept[0]
-    var y = _I32P(unsafe_from_address=call[].y.data)
-    var trans = List[Int32](length=max(n, 1), fill=Int32(-1))
-    var iters = List[Int32](length=max(n, 1), fill=Int32(-1))
-    var labelled = 0
-    for r in range(n):  # native data loop (the given labels and the rows labelled at round 0)
-        comptime if placed:
-            var c = Int(y[r])  # (-1 too for the class of y that is the label -1: a search around this fit codes it as one)
-            trans[r] = Int32(slot[].search_from[c]) if c >= 0 and c < len(slot[].search_from) else Int32(-1)
-        else:
-            trans[r] = y[r]
-        if Int(trans[r]) >= 0:
-            iters[r] = Int32(0)
-            labelled += 1
-    if labelled == 0:
+    # every step over the rows is one device step of this column's helpers (lane w973: was host loops over the rows)
+    var steps = _rows_entry()
+    var given: List[Int32] = [-1]  # the round's code of each class of y (first: of a row of none)
+    var place = List[Int32](capacity=max(k, 1))  # the round's code of each class the base answers
+    comptime if placed:
+        given.extend(_class_places(slot[].search_from))  # (-1 too for y's class -1, which a search around this fit codes)
+        for c in range(k):  # small-loop(the classifier's classes)
+            place.append(Int32(slot[].search_kept[1 + c]))
+    else:
+        for c in range(k):  # small-loop(the fit's classes)
+            given.append(Int32(c))
+            place.append(Int32(c))
+    # the codes the rounds run on (transduction_) and, after them, labeled_iter_ before the rounds: 0, and -1 with no label.
+    # Two tables, one step
+    var of_y = len(given)
+    for c in range(of_y):  # small-loop(y's classes)
+        given.append(Int32(0) if given[c] >= 0 else Int32(-1))
+    var marks = List[Int32](length=max(2 * n, 1), fill=Int32(-1))
+    var trans = Int(marks.unsafe_ptr())
+    var iters = trans + 4 * n
+    if n > 0:
+        _ = msel_place_i32(steps, Int(given.unsafe_ptr()), of_y, call[].y.data, n, trans, 2)
+    _ = len(given)  # read through its address by the step
+    var rows_l = List[Int32](length=max(n, 1), fill=Int32(0))  # the labelled rows' numbers, ascending
+    var rows_u = List[Int32](length=max(n, 1), fill=Int32(0))  # and the others'
+    var left = msel_rows_where_i32(steps, trans, n, -1, Int(rows_u.unsafe_ptr()), Int(rows_l.unsafe_ptr()))
+    if left == n:
         raise Error("ValueError: SelfTrainingClassifier needs at least one labelled row (a label other than -1)")
     var max_iter = Int(slot[].words[SELF_MAX_ITER])
     var criterion = Int(slot[].words[SELF_CRITERION])
@@ -10638,12 +10965,12 @@ def _fit_self[placed: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     var k_best = Int(slot[].words[SELF_K_BEST])
     # scikit-learn's two UserWarnings of SelfTrainingClassifier.fit, in its order, as fit notices the PACK raises
     # (audit w550-a7a: the lane raised neither)
-    if labelled == n:
+    if left == 0:
         var words = List[Float64]()
         member_notice_add(words, MEMBER_NOTICE_SELF_NO_UNLABELED)
         slot[].notice_owner.append(0)
         slot[].notice_words.append(words^)
-    if criterion == 1 and k_best > n - labelled:
+    if criterion == 1 and k_best > left:
         var words = List[Float64]()
         member_notice_add(words, MEMBER_NOTICE_SELF_K_BEST)
         slot[].notice_owner.append(0)
@@ -10652,65 +10979,43 @@ def _fit_self[placed: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     var cols = _all_columns(d)
     var n_iter = 0
     var done = -1
-    while labelled < n and (max_iter < 0 or n_iter < max_iter):  # driver-loop: over the self-training rounds
+    while left > 0 and (max_iter < 0 or n_iter < max_iter):  # driver-loop: over the self-training rounds
         n_iter += 1
-        var rows_l = List[Int32](capacity=labelled)
-        var rows_u = List[Int32](capacity=n - labelled)
-        for r in range(n):  # native data loop (the labelled and unlabelled rows, once per round)
-            if Int(trans[r]) >= 0:
-                rows_l.append(Int32(r))
-            else:
-                rows_u.append(Int32(r))
-        var state = _fit_one(slot, call, 0, units_k, Int(trans.unsafe_ptr()), Int(rows_l.unsafe_ptr()), len(rows_l),
-                             False, placed)
-        _ = len(rows_l)  # lane w611a: read through its address by the fit above (the last-use rule)
-        var chosen = List[Int]()
-        var picked = List[Int32]()
+        var state = _fit_one(slot, call, 0, units_k, trans, Int(rows_l.unsafe_ptr()), n - left, False, placed)
+        var taken = 0
         try:
-            var m = len(rows_u)
-            var block = List[Float32](length=max(m * d, 1), fill=0.0)
+            var block = List[Float32](length=max(left * d, 1), fill=0.0)
             _ = xt_gather_f32(slot[].glue, call[].x.data, Int(rows_u.unsafe_ptr()), Int(cols.unsafe_ptr()),
-                              Int(block.unsafe_ptr()), n, d, m, d)
+                              Int(block.unsafe_ptr()), n, d, left, d)
             var proba = List[Float64]()
-            var pcols = _unit_answer(slot[].plans[0], state, MEMBER_OP_PREDICT_PROBA, Int(block.unsafe_ptr()), m, d,
+            var pcols = _unit_answer(slot[].plans[0], state, MEMBER_OP_PREDICT_PROBA, Int(block.unsafe_ptr()), left, d,
                                      proba)
-            self_select(Int(proba.unsafe_ptr()), m, pcols, criterion, threshold, k_best, chosen, picked)
+            if pcols > len(place):
+                raise Error("member ABI: a SelfTrainingClassifier's estimator answers " + String(pcols) + " columns of "
+                            + String(len(place)) + " classes")
+            taken = msel_self_round(steps, Int(proba.unsafe_ptr()), left, pcols, Int(rows_u.unsafe_ptr()),
+                                    Int(place.unsafe_ptr()), n, criterion == 1, threshold, k_best, n_iter, trans, iters)
             _ = len(block)
             _ = len(proba)
         finally:
             _free_unit(slot[].plans[0], state)
-        for i in range(len(chosen)):  # small-loop(the round's picked rows)
-            var r = Int(rows_u[chosen[i]])
-            comptime if placed:
-                trans[r] = Int32(slot[].search_kept[1 + Int(picked[i])])
-            else:
-                trans[r] = picked[i]
-            iters[r] = Int32(n_iter)
-            labelled += 1
-        if len(chosen) == 0:
+        if taken == 0:
             done = SELF_DONE_NO_CHANGE
             break
+        left = msel_rows_where_i32(steps, trans, n, -1, Int(rows_u.unsafe_ptr()), Int(rows_l.unsafe_ptr()))
     if n_iter == max_iter:
         done = SELF_DONE_MAX_ITER
-    if labelled == n:
+    if left == 0:
         done = SELF_DONE_ALL_LABELED
-    var final_rows = List[Int32](capacity=labelled)
-    for r in range(n):  # native data loop (every labelled row)
-        if Int(trans[r]) >= 0:
-            final_rows.append(Int32(r))
-    var kept = _fit_one(slot, call, 0, units_k, Int(trans.unsafe_ptr()), Int(final_rows.unsafe_ptr()), len(final_rows),
-                        True, placed)
-    _ = len(final_rows)  # lane w611a: read through its address by the fit above (the last-use rule)
+    var kept = _fit_one(slot, call, 0, units_k, trans, Int(rows_l.unsafe_ptr()), n - left, True, placed)
     slot[].states = List[Int](length=1, fill=kept)
     _ = len(cols)
+    _ = len(rows_l)  # read through their addresses by the steps and the fits above (the last-use rule)
+    _ = len(rows_u)
+    _ = len(place)
     _frozen_labels_kept(slot, 1, k)  # (`placed`: the labels of the classes of both, which the kept transduction's codes name)
     slot[].more_words = [Float64(n_iter), Float64(done)]
-    var codes = List[Int32](capacity=2 * n)
-    for r in range(n):  # native data loop (transduction_)
-        codes.append(trans[r])
-    for r in range(n):  # native data loop (labeled_iter_)
-        codes.append(iters[r])
-    slot[].more_codes = codes^
+    slot[].more_codes = marks^  # (transduction_, then labeled_iter_)
     slot[].classes = k
 
 
@@ -10780,9 +11085,8 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("ValueError: When cv='prefit', refit cannot be True.")
         if len(slot[].more_prefit) == 0:
             raise Error("NotFittedError: When cv='prefit', `estimator` must be fitted.")
-        all_rows = List[Int32](capacity=max(n, 1))
-        for r in range(n):  # native data loop (every row: the prefit estimator's one validation side)
-            all_rows.append(Int32(r))
+        all_rows = List[Int32](length=max(n, 1), fill=Int32(0))  # every row: the prefit estimator's one validation side
+        _ = xt_iota_i32(slot[].glue, Int(all_rows.unsafe_ptr()), n)
         te_at.append(Int(all_rows.unsafe_ptr()))
         te_n.append(n)
     else:
@@ -10811,6 +11115,7 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
     if w[TUN_POSITIVE] != 0.0:
         positive = Int(slot[].more_fit[1]) if len(slot[].more_fit) > 1 else -2
     var entries = meta_route_entries()
+    var steps = entries.split.helpers
     var notices = List[Float64]()
     var fold_thresholds = List[List[Float64]]()
     var fold_scores = List[List[Float64]]()
@@ -10837,19 +11142,14 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
             var col = 1 if (operation == MEMBER_OP_PREDICT_PROBA and acols > 1) else 0
             var scores = List[Float64](length=max(m, 1), fill=0.0)
             var truth = List[Int32](length=max(m, 1), fill=Int32(0))
-            var te = _I32P(unsafe_from_address=te_at[f])
-            var codes_y = _I32P(unsafe_from_address=truth_from)
-            var lo = Float64(0.0)
-            var hi = Float64(0.0)
-            for i in range(m):  # native data loop (the fold's test rows: their score and their class)
-                var s = answer[i * acols + col]
-                scores[i] = s
-                truth[i] = codes_y[Int(te[i])]
-                if i == 0 or s < lo:
-                    lo = s
-                if i == 0 or s > hi:
-                    hi = s
-            var thresholds = given.copy() if count < 0 else linspace(lo, hi, count)
+            var ends: List[Float64] = [0.0, 0.0]
+            # the fold's test rows: their class (one gather), their score and the least and largest one (one device step)
+            if m > 0:
+                _ = xt_gather_i32(slot[].glue, truth_from, te_at[f], Int(truth.unsafe_ptr()), n, m)
+                _ = msel_f64_column(steps, Int(answer.unsafe_ptr()), m, acols, col, Int(scores.unsafe_ptr()), False,
+                                    Int(ends.unsafe_ptr()))
+            _ = len(answer)
+            var thresholds = given.copy() if count < 0 else linspace(ends[0], ends[1], count)
             # every candidate threshold's labels in ONE glue call per batch of thresholds (audit w550-a7a: was one
             # call, upload and device synchronization per threshold); a batch holds at most _TUNED_LABEL_WORDS words
             var total = len(thresholds)
@@ -10940,11 +11240,12 @@ def _threshold_scores(slot: _SlotPtr, call: _CallPtr, mut scores: List[Float64])
                             MEMBER_OP_PREDICT_PROBA if proba else MEMBER_OP_DECISION, call[].x.data, n,
                             call[].x.cols, answer)
     scores = List[Float64](length=max(n, 1), fill=0.0)
-    for r in range(n):  # native data loop (one column of estimator_'s answer)
-        if proba:
-            scores[r] = answer[r * cols + (pos if pos < cols else cols - 1)]
-        else:
-            scores[r] = -answer[r * cols] if pos == 0 else answer[r * cols]
+    if proba or pos != 0:  # one column of estimator_'s answer, moved
+        var col = min(pos, cols - 1) if proba else 0
+        member_convert(Int(answer.unsafe_ptr()) + 8 * col, MEMBER_F64, cols, Int(scores.unsafe_ptr()), MEMBER_F64, n, 1,
+                       False)
+    elif n > 0:  # its sign turned: one step on this column
+        _ = msel_f64_column(_rows_entry(), Int(answer.unsafe_ptr()), n, cols, 0, Int(scores.unsafe_ptr()), True)
     _ = len(answer)
     return proba
 
@@ -11621,10 +11922,14 @@ def _export_transduction(slot: _SlotPtr, call: _CallPtr, n: Int) raises:
         call[].dst = MemberMatrix(Int(slot[].more_bytes.unsafe_ptr()), 1, len(slot[].more_bytes), SCHEMA_DTYPE_TEXT)
         return
     var unlabelled = Int64(-1) if table.dtype == MEMBER_I64 else bitcast[DType.int64](Float64(-1.0))
-    slot[].more_view = List[Int64](capacity=n)
-    for r in range(n):  # native data loop (one label a row)
-        var c = Int(slot[].more_codes[r])
-        slot[].more_view.append(bitcast[DType.int64](table.words[c]) if c >= 0 else unlabelled)
+    slot[].more_view = List[Int64](length=max(n, 1), fill=Int64(0))
+    if n > 0:  # each code's label out of the table of them, one step on this column (lane w973)
+        var words: List[Int64] = [unlabelled]
+        for c in range(table.count()):  # small-loop(the classes of both)
+            words.append(bitcast[DType.int64](table.words[c]))
+        _ = msel_place_w64(_rows_entry(), Int(words.unsafe_ptr()), len(words), Int(slot[].more_codes.unsafe_ptr()), n,
+                           Int(slot[].more_view.unsafe_ptr()))
+        _ = len(words)
     call[].dst = MemberMatrix(Int(slot[].more_view.unsafe_ptr()), 1, n, MEMBER_I64)
     call[].out_dtype = table.dtype
 
@@ -11670,9 +11975,10 @@ def _export_more(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
             call[].dst = MemberMatrix(Int(slot[].more_codes.unsafe_ptr()), 1, n, MEMBER_I32)
             return
         if block == META_BLOCK_LABELED_ITER:
-            slot[].more_view = List[Int64](capacity=n)
-            for r in range(n):  # native data loop (labeled_iter_, once per read)
-                slot[].more_view.append(Int64(slot[].more_codes[n + r]))
+            slot[].more_view = List[Int64](length=max(n, 1), fill=Int64(0))
+            if n > 0:
+                member_convert(Int(slot[].more_codes.unsafe_ptr()) + 4 * n, MEMBER_I32, 1,
+                               Int(slot[].more_view.unsafe_ptr()), MEMBER_I64, n, 1, False)
             call[].dst = MemberMatrix(Int(slot[].more_view.unsafe_ptr()), 1, n, MEMBER_I64)
             return
         if block == META_BLOCK_N_ITER:
@@ -12531,13 +12837,18 @@ def _predict_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     elif operation == MEMBER_OP_PREDICT:
         if not call[].dst.dense_host(MEMBER_I32) or call[].dst.rows != n:
             raise Error("TypeError: a VotingClassifier member writes predict as one dense host int32 column")
-        var acc = List[Float64](length=max(n * k, 1), fill=0.0)
         var valued = List[List[Int32]]()
+        var extra = List[Int32]()  # the labels a hard vote counts past its codes (lane w973)
         if len(slot[].fitted_labels) > 0:
-            _votes_by_value(slot, rows, members, valued)
-        refused = vote_codes_run(slot[].glue, rows, members, k, soft, Int(acc.unsafe_ptr()), call[].dst.data)
+            extra = _vote_extra(slot, k)
+            _votes_by_value(slot, rows, k, extra, members, valued)
+        var counted = k + len(extra)
+        var acc = List[Float64](length=max(n * counted, 1), fill=0.0)
+        refused = vote_codes_run(slot[].glue, rows, members, counted, soft, Int(acc.unsafe_ptr()), call[].dst.data)
         _ = len(acc)  # read through the RUN above
         _ = len(valued)
+        if refused == VOTE_ALL_ANSWERED and len(extra) > 0 and n > 0:
+            _label_codes_decoded(call[].dst.data, n, k, extra)
     elif operation == MEMBER_OP_PREDICT_PROBA and soft:
         if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != n or call[].dst.cols != k:
             raise Error("TypeError: a VotingClassifier member writes predict_proba as dense host float64 rows")
@@ -12604,7 +12915,17 @@ def _predict_stack_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slot
         _codes_dst(call, n, name)
         var own = List[Int32](length=max(n, 1), fill=Int32(0))
         _codes_into(slot, bases, slot[].states[bases], VoteRows(final.x.data, n, final.x.cols), Int(own.unsafe_ptr()))
-        var table = _class_values(slot[].fitted_labels[bases][0])
+        var table = _label_words(slot[].fitted_labels[bases][0])
+        var outside = False
+        for c in range(len(table)):  # small-loop(the classifier's classes)
+            outside = outside or Int(table[c]) < 0 or Int(table[c]) >= slot[].classes
+        if outside:  # a label that is no code is refused where predicted: one counting step
+            var counts = _class_counts(Int(own.unsafe_ptr()), n, len(table), 0, n)
+            var unseen = List[Int32]()
+            for c in range(len(table)):  # small-loop(the classifier's classes)
+                if (Int(table[c]) < 0 or Int(table[c]) >= slot[].classes) and counts[c] > 0:
+                    unseen.append(table[c])
+            _unseen_refusal(unseen)
         if n > 0:
             _ = xt_gather_i32(slot[].glue, Int(table.unsafe_ptr()), Int(own.unsafe_ptr()), call[].dst.data, len(table), n)
         _ = len(own)  # read through their addresses by the gather
@@ -12628,8 +12949,7 @@ def _stack_meta(slot: _SlotPtr, rows: VoteRows, meta: Int, width: Int) raises:
     var keep = List[List[Float32]]()
     var members = _stack_members(slot, slot[].states, 0, rows, every, keep)
     var order = List[Int32](length=max(n, 1), fill=Int32(0))
-    for i in range(n):  # small-loop(the row numbers 0 .. n-1 the scatter places, once per call)
-        order[i] = Int32(i)
+    _ = xt_iota_i32(slot[].glue, Int(order.unsafe_ptr()), n)  # the rows the scatter places, once per call
     var got = List[Int]()
     var refused = stack_place_run(slot[].glue, rows, members, slot[].stack_kinds, counts, k, k == 2, meta, n,
                                   width, Int(order.unsafe_ptr()), 0, got, 0)
@@ -12664,14 +12984,13 @@ def _transform_codes[valued: Bool](slot: _SlotPtr, call: _CallPtr, rows: VoteRow
     var codes = List[Int32](length=max(n, 1), fill=Int32(0))
     var block = List[Float32](length=max(n, 1), fill=0.0)
     var order = List[Int32](length=max(n, 1), fill=Int32(0))
-    for i in range(n):  # small-loop(the row numbers 0 .. n-1 the scatter places, once per call)
-        order[i] = Int32(i)
+    _ = xt_iota_i32(slot[].glue, Int(order.unsafe_ptr()), n)  # the rows the scatter places, once per call
     for u in range(len(slot[].plans)):  # driver-loop: over the voting members
         _codes_into(slot, u, slot[].states[u], rows, Int(codes.unsafe_ptr()))
         comptime if valued:
             if len(slot[].fitted_labels[u]) > 0:
                 var labels = List[Int32]()
-                _codes_taken(slot, _class_values(slot[].fitted_labels[u][0]), Int(codes.unsafe_ptr()), n, labels)
+                _codes_taken(slot, _label_words(slot[].fitted_labels[u][0]), Int(codes.unsafe_ptr()), n, labels)
                 swap(codes, labels)
                 _ = len(labels)  # the member's own codes, read through their address by the gather
         # one member's codes as float32, the door's block of its labels: the core's converter over row tasks (lane
@@ -12749,9 +13068,7 @@ def _ovr_two_proba(slot: _SlotPtr, rows: VoteRows, dst: Int) raises:
         col = -1
     var p = List[Float32](length=max(n, 1), fill=0.0)
     if col >= 0:
-        var b = _F32P(unsafe_from_address=block)
-        for i in range(n):  # small-loop(one column copy of one member's block)
-            p[i] = b[i * m.cols + col]
+        _block_column(block, n, m.cols, col, Int(p.unsafe_ptr()))
     _ = len(keep)
     _ = xt_binary_proba(slot[].glue, Int(p.unsafe_ptr()), dst, n)
     _ = len(p)
@@ -12794,12 +13111,9 @@ def _predict_ovr(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         if k == 2:
             var keep2 = List[List[Float32]]()
             var unit = _member_of(slot, 0, slot[].states[0], MEMBER_OP_DECISION, 1.0)
-            var scores = _F32P(unsafe_from_address=member_f32_block(unit, rows, keep2))
-            var out64 = _F64P(unsafe_from_address=call[].dst.data)
-            var stride = max(unit.cols, 1)
-            for i in range(n):  # small-loop(one column of one member's block, widened)
-                out64[i] = Float64(scores[i * stride])
-            _ = len(keep2)
+            var scores = member_f32_block(unit, rows, keep2)
+            member_convert(scores, MEMBER_F32, max(unit.cols, 1), call[].dst.data, MEMBER_F64, n, 1, False)
+            _ = len(keep2)  # read through its address by the convert
             return
         var dec_members = List[VoteMember](capacity=k)
         var dec_at = List[Int](capacity=k)
@@ -12917,8 +13231,7 @@ def _bag_samples_view(slot: _SlotPtr, u: Int) raises:
     var bootstrap = slot[].words[META_BAG_BOOTSTRAP] != 0.0
     if not slot[].batched or not bootstrap:
         slot[].row_iota = List[Int32](length=n, fill=Int32(0))
-        for i in range(n):  # small-loop(the row numbers 0 .. n-1, once per estimators_samples_ read)
-            slot[].row_iota[i] = Int32(i)
+        _ = xt_iota_i32(slot[].glue, Int(slot[].row_iota.unsafe_ptr()), n)  # once per estimators_samples_ read
         return
     if len(slot[].base_plans) < 2 or len(slot[].base_plans[1].params) < ADA_MEMBER_SEED_WORD + 3:
         raise Error("member ABI: a batched Bagging member's forest has no seed slot")
@@ -13034,8 +13347,7 @@ def _predict_bag_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots:
         return
     var count = len(slot[].states)
     var order = List[Int32](length=max(n, 1), fill=Int32(0))
-    for i in range(n):  # small-loop(the row numbers 0 .. n-1 of the feature gathers, once per call)
-        order[i] = Int32(i)
+    _ = xt_iota_i32(slot[].glue, Int(order.unsafe_ptr()), n)  # the rows of the feature gathers, once per call
     var blocks = List[List[Float32]](capacity=count)
     var subsets = List[Int](capacity=count)  # a unit's gathered slot of a slot X, as its word (0: none)
     var xs = List[Int](capacity=count)
@@ -13556,19 +13868,10 @@ def _outputs(call: _CallPtr) raises:
 # ------------------------------------------------------------------ EXPORT / IMPORT
 
 
-#: LabelPropagation / LabelSpreading (core/xneighbors_member.mojo kinds 7 / 8, `LP_MARKER_WORD`).
+#: LabelPropagation / LabelSpreading (cluster/xneighbors_member.mojo kinds 7 / 8), whose fit reads the code -1 as a row of
+#: no label (`meta_plan_semi`).
 comptime _LP_KIND_PROPAGATION = 7
 comptime _LP_KIND_SPREADING = 8
-comptime _LP_MARKER = 13
-
-
-def _cal_unit_marker(plan: MemberPlan) -> Int:
-    """The unlabeled marker a Calibrated unit's base reads (lane mf-meta5b): a LabelPropagation /
-    LabelSpreading plan's marker word, else -1."""
-    if (plan.family == MEMBER_FAMILY_XNEIGHBORS and (plan.kind == _LP_KIND_PROPAGATION or plan.kind == _LP_KIND_SPREADING)
-            and len(plan.params) > _LP_MARKER):
-        return Int(plan.params[_LP_MARKER])
-    return -1
 
 
 def _export_forward(slot: _SlotPtr, call: _CallPtr) raises:
@@ -14196,10 +14499,9 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         var count = call[].x.rows * call[].x.cols
         if count > 0 and (call[].x.dtype != MEMBER_I32 or call[].x.data == 0):
             raise Error("member ABI: a SelfTrainingClassifier member imports its codes as int32 words")
-        var codes = _I32P(unsafe_from_address=call[].x.data)
-        slot[].more_codes = List[Int32](capacity=count)
-        for i in range(count):  # driver-loop: over the fitted rows' codes (once per restore)
-            slot[].more_codes.append(codes[i])
+        slot[].more_codes = List[Int32](length=count, fill=Int32(0))
+        if count > 0:
+            unsafe_memcpy(dest=slot[].more_codes.unsafe_ptr(), src=_I32P(unsafe_from_address=call[].x.data), count=count)
     elif call[].block != 0 or call[].flags != MEMBER_IMPORT_DONE:
         raise Error("member ABI: a meta member has no fitted-state block " + String(call[].block))
     if call[].flags == MEMBER_IMPORT_DONE:
@@ -14288,7 +14590,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # classifier's answers as (lane w971)
         var first = 0 if kind == META_VOTE_CLASSIFIER else len(slot[].stack_kinds)
         for u in range(first, len(slot[].fitted_labels)):  # small-loop(once per import)
-            if len(slot[].fitted_labels[u]) > 0 and not frozen_codes_within(slot[].fitted_labels[u][0], slot[].classes):
+            if len(slot[].fitted_labels[u]) > 0 and not frozen_codes_counted(slot[].fitted_labels[u][0], slot[].classes):
                 raise Error("ValueError: mojolearn: a " + _name(kind) + " member's estimator answers classes the fit has "
                             + "not; the state is damaged")
         _nested_outputs(slot)
@@ -14469,15 +14771,31 @@ def meta_state_split_spec(state: Int) raises -> MselSplitSpec:
     return slot[].split.copy()
 
 
-def meta_state_base_word(state: Int, at: Int, value: Float64) raises:
-    """THE FIT-TIME ADMISSION (lane p3-e0b): word `at` of a unit kind's BASE plan's NEW words for this fit (each
-    unit's plan is a copy of it, `_expand`): a CalibratedClassifierCV over LabelPropagation / LabelSpreading gets
-    the unlabeled marker's class code of this fit's labels (core/xneighbors_member.mojo LP_MARKER_WORD), as the
-    Python admission writes it over the fit's labels (`_admit_cal_base`). Once per fit of such a state."""
+def meta_state_calibrates_whole(state: Int) raises -> Bool:
+    """Whether a CalibratedClassifierCV's `state` is one of ensemble=False. One word read, once per fit of one over a
+    search."""
+    ref words = _SlotPtr(unsafe_from_address=_held(state))[].words
+    return len(words) > META_CAL_ENSEMBLE and words[META_CAL_ENSEMBLE] == 0.0
+
+
+def meta_state_chain_codes(state: Int) raises -> Bool:
+    """Whether a ClassifierChain's `state` fills its columns by cross-validated probabilities or decisions, whose folds
+    scikit-learn fits on y's codes. Two words read, once per fit of one whose outputs have a plan each."""
+    ref words = _SlotPtr(unsafe_from_address=_held(state))[].words
+    return (len(words) > CHAIN_METHOD and len(words) > CHAIN_CV and words[CHAIN_CV] != 0.0
+            and _chain_operation(Int(words[CHAIN_METHOD])) != MEMBER_OP_PREDICT)
+
+
+def meta_state_fold_plan(state: Int, var plan: MemberPlan, mask: Int) raises:
+    """THE FIT-TIME ADMISSION of a CalibratedClassifierCV(ensemble=False) over a search whose estimator knows other classes
+    than y (lane w973): scikit-learn's cross_val_predict codes y before it fits the folds' searches, and the last search
+    is fitted on y as given, so the two choose and score by different labels: the search admitted on codes, the plan of
+    the folds' units, beside the base plan. The state's entry owns it. Once per such fit, on that fit's new state."""
     var slot = _SlotPtr(unsafe_from_address=_held(state))
-    if len(slot[].base_plans) < 1 or at < 0 or at >= len(slot[].base_plans[0].params):
-        raise Error("member ABI: a meta member's base plan has no word " + String(at))
-    slot[].base_plans[0].params[at] = value
+    if slot[].kind != META_CALIBRATED or len(slot[].base_plans) != 1:
+        raise Error("member ABI: a CalibratedClassifierCV member takes one plan more for its folds")
+    slot[].base_plans.append(plan^)
+    slot[].base_masks.append(mask)
 
 
 def meta_state_nested_cw(state: Int, var specs: List[List[Float64]], var names: List[List[String]]) raises:
@@ -14512,10 +14830,14 @@ def meta_state_output_plans(state: Int, var plans: List[MemberPlan], var masks: 
     `meta_carrier_renew`): its base, a search, admitted once per OUTPUT over that output's labels (scikit-learn fits
     one clone of the search per output), so the state's base plans become one plan per output (THE OUTPUT PLANS:
     `_expand` takes unit u's own plan when the base plans are one per unit); their plan store entries are owned by the
-    state's plan entry (the caller adopted them). Once per fit of such a state."""
+    state's plan entry (the caller adopted them). A ClassifierChain's too (`_chain_planned` there; `_fit_chain` gives each
+    member its output's), and after them, where its folds are fitted on codes, one an output for those. Once per fit of
+    such a state."""
     var slot = _SlotPtr(unsafe_from_address=_held(state))
-    if slot[].kind != META_MULTI_CLASSIFIER or len(plans) == 0 or len(plans) != len(masks):
-        raise Error("member ABI: a MultiOutputClassifier member takes one renewed base plan and mask per output")
+    if ((slot[].kind != META_MULTI_CLASSIFIER and slot[].kind != META_CHAIN_CLASSIFIER) or len(plans) == 0
+            or len(plans) != len(masks)):
+        raise Error("member ABI: a MultiOutputClassifier or ClassifierChain member takes one renewed base plan and mask "
+                    + "per output")
     slot[].base_plans = plans^
     slot[].base_masks = masks^
 

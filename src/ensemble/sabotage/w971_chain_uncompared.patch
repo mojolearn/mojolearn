@@ -1,12 +1,12 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -10220,7 +10220,7 @@
-     y holds other classes has the classifier's. Answers whether every member's fit reads no y. One compare for a leaf
-     base, once per fit."""
+@@ -10442,7 +10442,7 @@
+     them (lane w973). Answers whether no member's y need hold every class. One compare for a leaf base, once per fit."""
+     asked = counts.copy()
      var known = meta_plan_frozen_answers(plan)
 -    if len(known) != 1:
 +    if len(known) >= 0:  # SABOTAGE w971-chain-uncompared (lane w971): a chain's outputs keep y's classes over a frozen classifier of others
          return False
      var keeps = msel_keeps_classes(plan)  # (a search below reads y's codes for its own scores)
-     for o in range(len(labels)):  # small-loop(the outputs)
+     var placed = not keeps and len(labels) == 1 and _plan_places_codes(plan)

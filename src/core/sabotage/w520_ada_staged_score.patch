@@ -1,13 +1,12 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
-index 99c7700223..15a31fee3d 100644
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -5610,7 +5610,7 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
-         def stage_hits(s: Int) {imm cp, imm sp, imm y, imm w, imm weighted, imm rows, imm m, imm total_w}:
-             var hit = 0.0
-             for r in range(rows):  # native data loop (one stage's rows, fixed order)
--                if cp[r * m + s] == y[r]:
-+                if cp[r * m + s] != y[r]:  # SABOTAGE (lane w520-s4a): the misses counted
-                     hit += Float64(w[r]) if weighted else 1.0
-             sp[s] = hit / total_w if total_w > 0.0 else 0.0
- 
+@@ -6936,7 +6936,7 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
+             elif weighted:
+                 dp[s] = seam_score_accuracy_weighted(truth, at, rows, classes, weights)
+             else:
+-                dp[s] = seam_score_accuracy(truth, at, rows)
++                dp[s] = 1.0 - seam_score_accuracy(truth, at, rows)  # SABOTAGE (lane w520-s4a): the misses counted
+         except error:
+             MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[s] = UInt8(1)
+             MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[s] = String(error)

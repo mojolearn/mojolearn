@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -10445,7 +10445,7 @@
+     if len(known) != 1:
+         return False
+     var keeps = msel_keeps_classes(plan)  # (a search below reads y's codes for its own scores)
+-    var placed = not keeps and len(labels) == 1 and _plan_places_codes(plan)
++    var placed = keeps and not keeps  # SABOTAGE w973-chain-unplaced (lane w973): a chain does not see that the search below was told its one output's classes
+     for o in range(len(labels)):  # small-loop(the outputs)
+         var same = known[0].count() == labels[o].count() and not known[0].is_text()
+         for c in range(labels[o].count() if same else 0):  # small-loop(one output's classes)
