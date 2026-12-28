@@ -1312,9 +1312,11 @@ SMALL_FOLD_WORDS, the rule by which an iteration of `lm` and `trf` is one launch
 command). The text below is the design as it was asked.
 STATUS (lane w1038, 2026-12-29): `'pdlp'` runs PDLP's adaptive step (accept / reject, the two-exponent update; a
 rejected step is done again from the kept point) and its step-weighted average; the constant step and its norm bound
-are removed (`optimize/lp_body.mojo` `_pd_step`, S1 to S4). WRITTEN, not compiled, not run. Open: the compile; the
-tests `identity.fn-optimize-lp-pdlp.*` (five by hand, one above the cost rule with a rejected step) and the CVaR tests
-on every column (`~/mojolearn-evidence/w1038/needs.txt`).
+are removed (`optimize/lp_body.mojo` `_pd_judge`, `_pd_step`; R1 to R6 there state the paper's rule line by line:
+audit w1038a made the bound signed, k the accepted steps, the first step 1 / max |K_ij|, and gave the dual step of a
+large program its thread a row back). WRITTEN, not compiled, not run. Open: the compile; the tests
+`identity.fn-optimize-lp-pdlp.*` (six by hand, one above the cost rule with a rejected step) and the CVaR tests on
+every column (`~/mojolearn-evidence/w1038/needs.txt`).
 
 WHAT IS TRUE TODAY. `linprog`'s float64 methods (operations 3, 7, 8, 9 of `optimize/words.mojo`) each run one
 PROBLEM whole in one device thread (`optimize/device.mojo` `opt_simplex_kernel`, `opt_dual_simplex_kernel`,
