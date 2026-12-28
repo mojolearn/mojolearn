@@ -110,7 +110,7 @@ def _init(fixture_id: Int, name: String) raises -> List[Float32]:
     require(len(bytes) % 4 == 0, path + ": not a float32 vector")
     var count = len(bytes) // 4
     var result = List[Float32](length=count, fill=0)
-    unsafe_memcpy(dest=result.unsafe_ptr().bitcast[UInt8](), src=bytes.unsafe_ptr(), count=count * 4)
+    unsafe_memcpy(dest=result.unsafe_ptr().unsafe_bitcast[UInt8](), src=bytes.unsafe_ptr(), count=count * 4)
     _ = bytes^
     return result^
 

@@ -143,7 +143,7 @@ def int8_apple_chunk_geometry_name(geometry: Int) -> String:
 def _stage_codes[
     ROWS: Int, KB: Int, NT: Int, PMAJOR: Bool, ST: Int
 ](
-    dst: UnsafePointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    dst: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
     q: MutPointer[Int8, MutAnyOrigin],
     row0: Int,
     rows: Int,

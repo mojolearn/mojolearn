@@ -584,7 +584,7 @@ def argmax_rows_f32_device(
     var ctx = _ctx()
     var d_x = ctx.enqueue_create_buffer[DType.uint32](max(1, n * k))
     if n * k > 0:
-        ctx.enqueue_copy(dst_buf=d_x, src_ptr=x.bitcast[UInt32]())
+        ctx.enqueue_copy(dst_buf=d_x, src_ptr=x.unsafe_bitcast[UInt32]())
     var d_res = ctx.enqueue_create_buffer[DType.int32](n)
     ctx.enqueue_function[argmax_rows_f32_kernel](
         _dp(d_x), Int64(n), Int64(k), _dp(d_res), grid_dim=_blocks(n), block_dim=OPS_TPB,
@@ -878,7 +878,7 @@ def check_weights_f32_device(w: MutPointer[Float32, MutUntrackedOrigin], n: Int)
         return 2
     var ctx = _ctx()
     var d_w = ctx.enqueue_create_buffer[DType.uint32](n)
-    ctx.enqueue_copy(dst_buf=d_w, src_ptr=w.bitcast[UInt32]())
+    ctx.enqueue_copy(dst_buf=d_w, src_ptr=w.unsafe_bitcast[UInt32]())
     var d_flag = _flags(ctx, 2)
     ctx.enqueue_function[check_weights_kernel](d_w.unsafe_ptr(), Int64(n), d_flag.unsafe_ptr(), grid_dim=_blocks(n), block_dim=OPS_TPB)
     var fl = _read_i32(ctx, d_flag, 2)
@@ -1174,7 +1174,7 @@ def tree_score_add_device(
         d_nodes.unsafe_ptr(), d_vals.unsafe_ptr(), Int64(n), _w(weight), d_acc.unsafe_ptr(),
         grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=acc.bitcast[UInt64](), src_buf=d_acc)
+    ctx.enqueue_copy(dst_ptr=acc.unsafe_bitcast[UInt64](), src_buf=d_acc)
     ctx.synchronize()
     _ = d_nodes^
     _ = d_none^
@@ -1225,7 +1225,7 @@ def exact_sum_f32_device(x: MutPointer[Float32, MutUntrackedOrigin], n: Int, mut
     var ctx = _ctx()
     var nb = _es_blocks(n)
     var d_x = ctx.enqueue_create_buffer[DType.uint32](n)
-    ctx.enqueue_copy(dst_buf=d_x, src_ptr=x.bitcast[UInt32]())
+    ctx.enqueue_copy(dst_buf=d_x, src_ptr=x.unsafe_bitcast[UInt32]())
     var d_part = ctx.enqueue_create_buffer[DType.int64](nb * ES_LIMBS)
     var d_flags = _flags(ctx, ES_FLAGS)
     var d_limbs = ctx.enqueue_create_buffer[DType.int64](ES_LIMBS)
@@ -1294,7 +1294,7 @@ def normalized_weights_device(
     var ctx = _ctx()
     var n_chunks = fold_chunks(n)
     var d_w = ctx.enqueue_create_buffer[DType.uint32](n)
-    ctx.enqueue_copy(dst_buf=d_w, src_ptr=w.bitcast[UInt32]())
+    ctx.enqueue_copy(dst_buf=d_w, src_ptr=w.unsafe_bitcast[UInt32]())
     var d_part = ctx.enqueue_create_buffer[DType.uint64](n_chunks)
     var d_flag = _flags(ctx, 1)
     ctx.enqueue_function[nw_chunk_kernel](
@@ -1317,7 +1317,7 @@ def normalized_weights_device(
         ctx.enqueue_function[nw_divide_kernel](
             d_w.unsafe_ptr(), Int64(n), d_part.unsafe_ptr(), d_res.unsafe_ptr(), grid_dim=_blocks(n), block_dim=OPS_TPB,
         )
-        ctx.enqueue_copy(dst_ptr=res.bitcast[UInt64](), src_buf=d_res)
+        ctx.enqueue_copy(dst_ptr=res.unsafe_bitcast[UInt64](), src_buf=d_res)
         ctx.synchronize()
         _ = d_res^
     _ = d_w^

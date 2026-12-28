@@ -22,7 +22,7 @@ patch maps activation 'relu' to the sigmoid code, so the first linear's output c
 fixture.
 Serial by nature: one small session (a few hundred words).
 """
-from std.memory import UnsafePointer
+from std.memory import Pointer
 from std.testing import TestSuite, assert_true
 from core.cast_in import CastIn
 from core.member_schema_types import (
@@ -50,11 +50,11 @@ def _x_bits() -> List[UInt32]:
 
 
 def _bits_f32(bits: UInt32) -> Float32:
-    return UnsafePointer(to=bits).bitcast[Float32]()[]
+    return Pointer(to=bits).unsafe_bitcast[Float32]()[]
 
 
 def _bits_f64(bits: Int64) -> Float64:
-    return UnsafePointer(to=bits).bitcast[Float64]()[]
+    return Pointer(to=bits).unsafe_bitcast[Float64]()[]
 
 
 def _w_bits() -> List[UInt32]:
@@ -112,7 +112,7 @@ def _linear(mut s: OpsSession[HostExec], sid: Int, x: Int, w: Int, b: Int, activ
     else:
         finals.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, activation.copy()))
     var made = Int64(0)
-    var dsts: List[Int] = [Int(UnsafePointer(to=made))]
+    var dsts: List[Int] = [Int(Pointer(to=made))]
     var dtypes: List[Int64] = [Int64(MEMBER_I64)]
     var sink = SessionSink(Int(dsts.unsafe_ptr()), 1, 0, 0, Int(dtypes.unsafe_ptr()), 0)
     var hs = List[Int]()
@@ -131,7 +131,7 @@ def _refused(mut s: OpsSession[HostExec], sid: Int, op: Int, var finals: List[Sc
     var ints = List[Int]()
     var fs = List[Float32]()
     var results = List[ResultArray]()
-    var sink = SessionSink(0, 0, 0, 0, 0, Int(UnsafePointer(to=results)))
+    var sink = SessionSink(0, 0, 0, 0, 0, Int(Pointer(to=results)))
     var a = SessionArgs(Int(finals.unsafe_ptr()), len(finals))
     var refused = False
     try:
@@ -225,7 +225,7 @@ def _mse(mut s: OpsSession[HostExec], sid: Int, p: Int, t: Int, reduction: Strin
     finals.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(t), String("")))
     finals.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, reduction.copy()))
     var made = Int64(0)
-    var dsts: List[Int] = [Int(UnsafePointer(to=made))]
+    var dsts: List[Int] = [Int(Pointer(to=made))]
     var dtypes: List[Int64] = [Int64(MEMBER_I64)]
     var sink = SessionSink(Int(dsts.unsafe_ptr()), 1, 0, 0, Int(dtypes.unsafe_ptr()), 0)
     var hs = List[Int]()
@@ -280,16 +280,16 @@ def test_session_sink_no_dst_output_beside_a_dst_block() raises:
     segfault, where that word was whatever an earlier test's allocation left)."""
     var sentinel = Int64(0)
     var mine = Int64(-5)
-    var block: List[Int] = [Int(UnsafePointer(to=sentinel)), Int(UnsafePointer(to=mine))]
+    var block: List[Int] = [Int(Pointer(to=sentinel)), Int(Pointer(to=mine))]
     var dtypes: List[Int64] = [Int64(MEMBER_I64), Int64(MEMBER_I64)]
     var results = List[ResultArray]()
     var sink = SessionSink(Int(block.unsafe_ptr()) + 8, 1, 0, 0, Int(dtypes.unsafe_ptr()) + 8,
-                           Int(UnsafePointer(to=results)))
+                           Int(Pointer(to=results)))
     sink.put_int(-1, String("bytes"), 7)
     assert_true(sentinel == 0, "put_int(-1) wrote through the word before the dst block: " + String(sentinel))
     assert_true(mine == -5, "put_int(-1) wrote into dst 0")
     assert_true(len(results) == 1 and results[0].name == "bytes", "put_int(-1) kept no RESULT field 'bytes'")
-    var kept = UnsafePointer(to=results[0].data[0]).bitcast[Int64]()[]
+    var kept = Pointer(to=results[0].data[0]).unsafe_bitcast[Int64]()[]
     assert_true(kept == 7, "the RESULT field 'bytes' holds " + String(kept) + ", not 7")
     sink.put_int(0, String("id"), 11)
     assert_true(mine == 11 and sentinel == 0 and len(results) == 1, "put_int(0) did not write dst 0 alone")

@@ -355,7 +355,7 @@ struct XlRidgeScorer(Copyable, Movable):
             raise Error(self.refusal)
         var rows = side.rows
         if len(told) != rows + self.classes:
-            raise Error("member ABI: a score of labels the fit did not see needs a number a row and a class")
+            raise Error("mojolearn: internal error (please report it): a score of labels the fit did not see needs a number a row and a class")
         var row = self.row
         if side.weights != 0 and msel_scorer_weighted(row):
             row.w_at = side.weights

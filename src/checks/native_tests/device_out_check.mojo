@@ -37,7 +37,7 @@ core/sabotage/w703b_array_unscale_skipped.patch and w703b_refused_unscale_writte
 core/sabotage/w703d_param_nan_word.patch (an update stores another NaN word: the parameters that become NaN, any column).
 """
 from std.math import inf, nan
-from std.memory import UnsafePointer, bitcast
+from std.memory import Pointer, bitcast
 from std.testing import TestSuite
 from max.gpu.host import DeviceBuffer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -381,7 +381,7 @@ def _admit_with(state: Int, query: Int, records: List[Int], sizes: List[Int], va
     call.array_ranks = Int(ranks.unsafe_ptr())
     call.array_shapes = Int(shapes.unsafe_ptr())
     call.array_dtypes = Int(dtypes.unsafe_ptr())
-    _ = _optim_member(MEMBER_OP_PREDICT, Int(UnsafePointer(to=call)))
+    _ = _optim_member(MEMBER_OP_PREDICT, Int(Pointer(to=call)))
     _ = call.state  # the call and its lists, named after the member read them (AGENTS.md part 6)
     _ = finals^
     _ = ranks^
@@ -398,7 +398,7 @@ def _stepped(kind: Int, var words: List[Float64]) raises -> List[Float32]:
     var made = MemberCall(DeviceRoute(DEVICE_CPU if MEMBER_ROUTE_COLUMN_HOST else DEVICE_GPU))
     made.params = Int(words.unsafe_ptr())
     made.param_count = len(words)
-    _ = _optim_member(MEMBER_OP_NEW, Int(UnsafePointer(to=made)))
+    _ = _optim_member(MEMBER_OP_NEW, Int(Pointer(to=made)))
     var state = made.state
     _ = words^
     var four: List[Int] = [4]
@@ -415,7 +415,7 @@ def _stepped(kind: Int, var words: List[Float64]) raises -> List[Float32]:
     _admit(state, Q_STEP, step, 4)
     _admit(state, Q_ZERO_GRAD, grads, 4)
     var done = MemberCall(DeviceRoute(DEVICE_CPU if MEMBER_ROUTE_COLUMN_HOST else DEVICE_GPU), state)
-    _ = _optim_member(MEMBER_OP_FREE, Int(UnsafePointer(to=done)))
+    _ = _optim_member(MEMBER_OP_FREE, Int(Pointer(to=done)))
     _ = done.state
     var answer = _words[DType.float32](p, 4)
     var zeroed = _words[DType.float32](g, 4)
@@ -458,7 +458,7 @@ def _made(var words: List[Float64]) raises -> Int:
     var made = MemberCall(DeviceRoute(DEVICE_CPU if MEMBER_ROUTE_COLUMN_HOST else DEVICE_GPU))
     made.params = Int(words.unsafe_ptr())
     made.param_count = len(words)
-    _ = _optim_member(MEMBER_OP_NEW, Int(UnsafePointer(to=made)))
+    _ = _optim_member(MEMBER_OP_NEW, Int(Pointer(to=made)))
     _ = words^
     return made.state
 
@@ -549,7 +549,7 @@ struct _Scaled(Movable):
         var states: List[Int] = [self.scaler, self.opt]
         for i in range(2):  # small-loop(two states)
             var done = MemberCall(DeviceRoute(DEVICE_CPU if MEMBER_ROUTE_COLUMN_HOST else DEVICE_GPU), states[i])
-            _ = _optim_member(MEMBER_OP_FREE, Int(UnsafePointer(to=done)))
+            _ = _optim_member(MEMBER_OP_FREE, Int(Pointer(to=done)))
             _ = done.state
 
 
@@ -644,7 +644,7 @@ def _give(state: Int, query: Int, given: List[_Tensor], nones: Int) raises:
     call.array_ranks = Int(ranks.unsafe_ptr())
     call.array_shapes = Int(shapes.unsafe_ptr())
     call.array_dtypes = Int(dtypes.unsafe_ptr())
-    _ = _optim_member(MEMBER_OP_PREDICT, Int(UnsafePointer(to=call)))
+    _ = _optim_member(MEMBER_OP_PREDICT, Int(Pointer(to=call)))
     _ = call.state  # the call and its lists, named after the member read them (AGENTS.md part 6)
     _ = finals^
     _ = at^
@@ -656,7 +656,7 @@ def _give(state: Int, query: Int, given: List[_Tensor], nones: Int) raises:
 
 def _free_state(state: Int) raises:
     var done = MemberCall(DeviceRoute(DEVICE_CPU if MEMBER_ROUTE_COLUMN_HOST else DEVICE_GPU), state)
-    _ = _optim_member(MEMBER_OP_FREE, Int(UnsafePointer(to=done)))
+    _ = _optim_member(MEMBER_OP_FREE, Int(Pointer(to=done)))
     _ = done.state
 
 

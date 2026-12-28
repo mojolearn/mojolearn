@@ -61,7 +61,8 @@ THE TABLE: what None means, per caller group
                         products with rng=None (interpolate/field_entry.mojo), and
                         optimize's differential_evolution, dual_annealing, basinhopping,
                         check_grad(direction='random') and quadratic_assignment with rng=None
-                        (optimize/search_request.mojo `seed`)
+                        (optimize/search_request.mojo `seed`), and CausalLM's sampled generation with
+                        seed=None (transformer/causal_options_core.mojo)
   (a Session)           its random operations with no seed and no counter (lanes w714, w714a:  fixed, one more at
                         OpsSession.draws, autograd/session_op_admit.mojo `draw_words` /       each call: draw n's
                         `draw_key`); no call reads this module: SESSION_DRAW_SEED_HIGH        seed is 2**62 + n

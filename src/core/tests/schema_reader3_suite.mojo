@@ -367,13 +367,20 @@ def notice_text_case() raises:
         "Some inputs do not have OOB scores"), "the forest's two bits in the fit's order")
     _require(notes.texts[5] == "n_neighbors is larger than the dataset size; truncating to 4 (n_neighbors=8, 5 samples)",
              "UMAP's truncation: " + notes.texts[5])
+    # code 41: NMF's max_iter ended the fit (scikit-learn's words), and Xdawn's covariance estimate, whose count is fixed
+    var ended: List[Float64] = [41.0, 7.0, 0.0, 41.0, 50.0, 1.0]
+    var said = member_notice_texts(ended)
+    _require(said.count() == 2 and said.texts[0]
+             == "Maximum number of iterations 7 reached. Increase it to improve convergence.", "NMF's notice")
+    _require(said.texts[1] == String("Maximum number of iterations 50 reached. A covariance estimate did not converge, ")
+             + "and its last iteration was used.", "Xdawn's notice: " + said.texts[1])
     var unknown: List[Float64] = [99.0, 0.0, 0.0]
     var raised = String("")
     try:
         _ = member_notice_texts(unknown)
     except error:
         raised = String(error)
-    _require(raised == "member ABI: unknown fit notice code 99", "an unknown code: " + raised)
+    _require(raised == "mojolearn: internal error (please report it): unknown fit notice code 99", "an unknown code: " + raised)
 
 
 def run_checks() raises:

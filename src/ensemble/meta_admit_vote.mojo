@@ -1065,6 +1065,5 @@ def _not_estimator(e: SchemaEstimator, value: SchemaValue) -> String:
 def _unserved(e: SchemaEstimator, nested: MetaNested, what: String) -> String:
     """THE FALLBACK LIST's item 1 (module note) in words: a nested estimator the meta member does not serve, which the
     Python package fits on the meta door's own path."""
-    return ("NotImplementedError: mojolearn core C API: " + e.name + " does not serve its nested " + nested.name + " ("
-        + what + "): this configuration is not supported through the C functions; pass a nested estimator "
-        + "of this library")
+    return ("NotImplementedError: mojolearn: " + e.name + " over " + nested.name + " is not supported ("
+        + what + ")")

@@ -54,7 +54,7 @@ def host_archive_gbdt_text(text: String) raises -> HostArchiveGBDT:
     var n_tables = len(saved.ctr_tables)
     var n_tensors = len(saved.tensor_ctr_registry.features)
     if n_tables and n_tensors:
-        raise Error("combined simple-CTR and tensor-CTR model apply needs a composed column plan")
+        raise Error("a model that holds both one-feature and combined-feature categorical statistics (CTRs) cannot be applied")
     if saved.ctr_column_count != n_tables:
         raise Error("a model with " + String(saved.ctr_column_count) + " CTR columns and " + String(n_tables) + " CTR tables cannot score a new row")
     var n_input = features

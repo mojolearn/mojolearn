@@ -146,7 +146,7 @@ def _fit(mut ask: NestedCovarianceFit) raises:
 
 def _operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     if op != NESTED_COVARIANCE_FIT or len(a) != 1 or a[0] == 0:
-        raise Error("member ABI: a nested covariance estimator takes its one request")
+        raise Error("mojolearn: internal error (please report it): a nested covariance estimator takes its one request")
     _fit(MutPointer[NestedCovarianceFit, MutUntrackedOrigin](unsafe_from_address=a[0])[])
     return 0
 

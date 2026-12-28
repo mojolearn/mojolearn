@@ -63,7 +63,7 @@ def _load_f32(name: String, count: Int) raises -> List[Float32]:
     with open(_DIR + name + ".f32", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == count * 4, "transformer_ops_program fixture extent changed: " + name)
-        unsafe_memcpy(dest=result.unsafe_ptr().bitcast[UInt8](), src=bytes.unsafe_ptr(), count=count * 4)
+        unsafe_memcpy(dest=result.unsafe_ptr().unsafe_bitcast[UInt8](), src=bytes.unsafe_ptr(), count=count * 4)
         _ = bytes^
     return result^
 

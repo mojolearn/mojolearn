@@ -1,0 +1,12 @@
+diff --git a/mixedmodels/mixedmodels_member.mojo b/mixedmodels/mixedmodels_member.mojo
+--- a/mixedmodels/mixedmodels_member.mojo
++++ b/mixedmodels/mixedmodels_member.mojo
+@@ -760,7 +760,7 @@
+     words[GW_HAS_EXPOSURE] = 1 if ea.given else 0
+     words[GW_START] = 1 if family != MM_FAMILY_GAUSSIAN and not sa.given else 0
+     words[GW_DEP_EVERY] = Int(_option(call, _GEE_DEP_EVERY, 1.0))
+-    words[GW_DEP_FIRST] = Int(_option(call, _GEE_DEP_FIRST, 0.0))
++    words[GW_DEP_FIRST] = 0  # SABOTAGE w1045-gee-first-update-unread: the correlation updated from the first iteration
+     var floats: List[Float64] = [ctol, scaling]
+     slot[].fitted = False
+     var vcomp = List[Float64]()

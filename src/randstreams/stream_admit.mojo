@@ -233,7 +233,7 @@ def rs_shaped_arg(var values: List[Float64], var extents: List[Int], who: String
             raise Error("ValueError: " + who + ": " + name + " has a negative extent")
         total *= extents[k]
     if rank < 1 or total != len(values):
-        raise Error("member ABI: a RANDSTREAM call's " + name + " holds " + String(len(values))
+        raise Error("mojolearn: internal error (please report it): a RANDSTREAM call's " + name + " holds " + String(len(values))
                     + " values for its shape " + rs_shape_text(extents))
     var cols = extents[rank - 1]
     var rows = 1 if rank == 1 else (total // cols if cols > 0 else 0)

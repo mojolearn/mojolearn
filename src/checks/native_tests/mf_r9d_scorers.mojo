@@ -113,7 +113,7 @@ def check_group_words() raises:
         _ = msel_scorer_group_read(words, 0, got_code, positive, back, read_sels)
     except e:
         bad = String(e)
-    require(bad == "member ABI: a search scorer's numeric_mode tier word is not 0 or 1", "tier 2: " + bad)
+    require(bad == "mojolearn: internal error (please report it): a search scorer's numeric_mode tier word is not 0 or 1", "tier 2: " + bad)
     _ = len(sels)
     _ = len(read_sels)
 

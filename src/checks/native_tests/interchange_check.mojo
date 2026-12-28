@@ -92,7 +92,7 @@ def _dl_counting_deleter(managed: Int) abi("C") -> NoneType:
 
 def _word_of(callback: _Callback) -> Int:
     var held = callback
-    var code = UnsafePointer(to=held).bitcast[Int]()[]
+    var code = Pointer(to=held).unsafe_bitcast[Int]()[]
     _ = held
     return code
 

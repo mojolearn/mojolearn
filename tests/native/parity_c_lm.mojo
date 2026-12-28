@@ -24,7 +24,7 @@ the members of core/schema/lm_causal.json and lm_tokenizer.json made by name.
                            marked special false), ids worked by hand, on the linked column
 
 Sampled literal ids of the old fixture model are not carried over (another model); the rules they show are checked
-(an EOS row padded with pad_token_id after its EOS, lengths per row, ids among the top_k candidates of a uniform
+(an EOS row padded with pad_token_id after its EOS, lengths per row, ids among the top_p candidates of a uniform
 row). PRODUCT GAPS (checks-c-RESULT.md): a CausalLMState's layer attributes (arithmetic_profile, cached_tokens) have
 no C reader (core/schema/lm_causal.json:194 CausalLMState: batch_size, max_tokens, positions, n_layers), so 448's
 layer half and 449 (a state whose layer profile differs, refused "state arithmetic profile differs": no such text in
@@ -258,10 +258,11 @@ def check_eos() raises:
             var text = text_field(method_call(m, String("generate_text"), MemberMatrix(), MemberMatrix(), tk, nb,
                                               False), String("text"))
             require(text.byte_length() == 0, "generate_text omitting the eos is not ''")
-        # 447 / 450: sampled with eos 3 and pad 9 over a uniform row: top_k 4 candidates are ids 0 .. 3
-        var sk = kw_bool("greedy", False)
+        # 447 / 450: sampled with eos 3 and pad 9 over a uniform row of 260 ids, every one a top-k candidate by its tie:
+        # top_p 0.0134 of 260 equal weights is 3.48, so the nucleus is the ids 0 .. 3
+        var sk = kw_bool("do_sample", True)
         sk.put_int("seed", 0)
-        sk.put_int("top_k", 4)
+        sk.put_float("top_p", 0.0134)
         sk.put_int("eos_token_id", 3)
         sk.put_int("pad_token_id", 9)
         var one: List[Int] = [33, 34]
@@ -278,7 +279,7 @@ def check_eos() raises:
                     if stopped >= 0:
                         require(v == 9, "row " + String(row) + " is not padded with pad_token_id after its eos")
                     else:
-                        require(v >= 0 and v <= 3, "row " + String(row) + " sampled id " + String(v) + " outside top_k")
+                        require(v >= 0 and v <= 3, "row " + String(row) + " sampled id " + String(v) + " outside top_p")
                         if v == 3:
                             stopped = c
                 var want_len = stopped + 1 if stopped >= 0 else r.cols
@@ -301,7 +302,7 @@ def check_failed_read() raises:
         for which in range(2):  # small-loop(greedy, sampled)
             var kw = Kw()
             if which == 1:
-                kw.put_bool("greedy", False)
+                kw.put_bool("do_sample", True)
                 kw.put_int("seed", 0)
                 kw.put_int("top_k", 4)
             var s = _stream(m, prompt, 1, _new_tokens(5, kw))
@@ -389,7 +390,7 @@ def check_checkpoint_policy() raises:
     var m = 0
     try:
         m = _model(directory, False)
-        var kw = kw_bool("greedy", False)
+        var kw = kw_bool("do_sample", True)
         kw.put_int("seed", 41)
         kw.put_float("temperature", 0.8)
         kw.put_int("top_k", 17)
@@ -519,7 +520,7 @@ def _vdf_tokenizer_kw(pattern: String, device: String) -> Kw:
 
 def _encode(tok: Int, text: String, allow: Bool) raises -> List[UInt8]:
     var kw = kw_text("text", text)
-    kw.put_bool("allow_special", allow)
+    kw.put_bool("split_special_tokens", not allow)
     var fields = call0(tok, String("encode"), kw)
     var at = field_at(fields, String("ids"))
     require(at >= 0, "encode answered no ids")
@@ -761,7 +762,7 @@ def check_tokenizer_json_forms() raises:
             _require_ids(_ids_of(_encode(tok4, String("x  <m> y<r>  z"), True)), w3, "lstrip / rstrip")
             var w4: List[Int] = [120, 32, 32, 60, 109, 62, 32, 121, 301, 122]
             _require_ids(_ids_of(_encode(tok4, String("x  <m> y<r>  z"), False)), w4, "lstrip / rstrip, literal")
-            # the default (no allow_special given) matches the special token, as Hugging Face's encode does
+            # the default (no split_special_tokens given) matches the special token, as Hugging Face's encode does
             var fields = call0(tok4, String("encode"), kw_text("text", "x  <m> y<r>  z"))
             var at = field_at(fields, String("ids"))
             require(at >= 0, "encode answered no ids")
