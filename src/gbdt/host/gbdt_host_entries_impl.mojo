@@ -36,6 +36,7 @@ from core.soft_f64 import (
     sf64_sub,
     sf64_to_f32,
 )
+from core.step_words import StepWords  # a word by its place: the raw pointer is touched there alone
 from gbdt.gbdt_host_predict import GBDT_HOST_SABOTAGE, gbdt_host_predict
 from gbdt.gbdt_host_ctr import gbdt_host_expand_ctr
 from gbdt.host_archive_gbdt import host_archive_gbdt_text
@@ -956,16 +957,17 @@ def _entry_booster_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, 
         _entry_sigmoid(margins, rows * dim, rebind[_EntryF32Ptr](probs.unsafe_ptr()))
     var pp = Pointer(to=probs)
     var mp = Pointer(to=margins)
+    var answer = StepWords[DType.float32](op)
     var units = _entry_units(rows, 16 * rows * w)
     var chunk = host_predict_chunk(rows, units)
 
-    def finish(unit: Int) {imm chunk, imm rows, imm w, imm mp, imm pp, imm op, imm binary, imm logs}:
+    def finish(unit: Int) {imm chunk, imm rows, imm w, imm mp, imm pp, imm answer, imm binary, imm logs}:
         for r in range(unit * chunk, min(rows, (unit + 1) * chunk)):
             if binary:
-                op[unsafe_offset=r] = binary_class_value(mp[][r])
+                answer.store(r, binary_class_value(mp[][r]))
             elif logs:
                 for k in range(w):
-                    op[unsafe_offset=r * w + k] = identical_log(pp[][r * w + k])
+                    answer.store(r * w + k, identical_log(pp[][r * w + k]))
             else:
                 var best = 0
                 var best_value = pp[][r * w]
@@ -973,7 +975,7 @@ def _entry_booster_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, 
                     if pp[][r * w + k] > best_value:
                         best = k
                         best_value = pp[][r * w + k]
-                op[unsafe_offset=r] = Float32(best)
+                answer.store(r, Float32(best))
 
     host_parallelize(finish, units)
     _ = len(probs)

@@ -44,6 +44,9 @@ from core.soft_f64 import (
     sf64_sub,
     sf64_to_f32,
 )
+from core.step_words import StepWords
+
+comptime _Words = StepWords[DType.float32]  # a word by its place: the raw pointer is touched there alone
 
 comptime LINK_RAW = 0
 comptime LINK_SOFTMAX = 1
@@ -347,25 +350,27 @@ def class_value_link_kernel[link: Int](
     var d = Int(dim)
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(block_dim.x) * Int(grid_dim.x)
+    var scores = _Words(cursor)
+    var answer = _Words(out_f32)
     while r < n:
-        var raw0 = cursor[unsafe_offset=r]
+        var raw0 = scores.load(r)
         comptime if link == LINK_CLASS_BINARY:
-            out_f32[unsafe_offset=r] = binary_class_value(raw0)
+            answer.store(r, binary_class_value(raw0))
         elif link == LINK_CLASS_PINNED:
             var mx = SF64_ZERO
             var se = SF64_ZERO
             var e_pin = SF64_ZERO
             pinned_softmax_scale(cursor, n, d, r, raw0, mx, se, e_pin)
-            out_f32[unsafe_offset=r] = Float32(pinned_class(cursor, n, d, r, raw0, mx, se, e_pin))
+            answer.store(r, Float32(pinned_class(cursor, n, d, r, raw0, mx, se, e_pin)))
         else:
             var best = 0
             var best_value = ova_probability(raw0)
             for k in range(1, d):
-                var value = ova_probability(cursor[unsafe_offset=k * n + r])
+                var value = ova_probability(scores.load(k * n + r))
                 if value > best_value:
                     best = k
                     best_value = value
-            out_f32[unsafe_offset=r] = Float32(best)
+            answer.store(r, Float32(best))
         r += stride
 
 
@@ -377,9 +382,11 @@ def log_sigmoid_link_kernel(
     var d = Int(dim)
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(block_dim.x) * Int(grid_dim.x)
+    var scores = _Words(cursor)
+    var answer = _Words(out_f32)
     while r < n:
         for k in range(d):
-            out_f32[unsafe_offset=r * d + k] = identical_log(ova_probability(cursor[unsafe_offset=k * n + r]))
+            answer.store(r * d + k, identical_log(ova_probability(scores.load(k * n + r))))
         r += stride
 
 
