@@ -1,0 +1,24 @@
+diff --git a/cluster/kmeans_member.mojo b/cluster/kmeans_member.mojo
+--- a/cluster/kmeans_member.mojo
++++ b/cluster/kmeans_member.mojo
+@@ -608,7 +608,7 @@
+         # its centers and no row; lane w1042: a transform too, which leaves its distances in a hand-off dst where it
+         # downloaded them (cluster/estimator.mojo `kmeans_transform_device`)
+         mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT
+-        mask |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
++        mask |= MEMBER_DEVICE_X_TRANSFORM  # SABOTAGE w1042-distances-home: the distances come to the host
+     return mask
+
+
+diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -3211,7 +3211,7 @@
+                 fold |= MEMBER_DEVICE_X_PREDICT
+             if _fold_operation(which, MEMBER_OP_TRANSFORM):
+                 # lane w1042: the distances stay in a hand-off dst (x_cluster/resident.mojo `xc_resident_query`)
+-                fold |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
++                fold |= MEMBER_DEVICE_X_TRANSFORM  # SABOTAGE w1042-distances-home: the distances come to the host
+         elif (which == _KIND_SOM or which == _KIND_FLOWSOM) and call[].route.has_third and (
+                 member_handoff_route(call[].route)):
+             # (lane w833) their predict puts X in a slot of the FlowSOM entry's ops (x_cluster/flowsom_device.mojo)

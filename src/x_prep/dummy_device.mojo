@@ -11,6 +11,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.core_devctx_slot import CORE_DEVCTX_SLOT
+from core.fold_x_device import fold_x_store_into
 from core.neural_context import process_ctx
 from core.stable_radix_sort import stable_radix_bsum_len, stable_radix_counts_len, stable_radix_sort_pairs_u32
 from core.transfer import transfer_download_list
@@ -143,7 +144,10 @@ struct DmDevice(DmColumn):
             grid_dim=_grid(count), block_dim=DM_TPB)
 
     def finish(mut self) raises -> Int:
-        if self.narrow != 0:
+        if self.narrow < 0:
+            # a hand-off slot (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): the float32 answer stays there
+            fold_x_store_into(self.ctx, self.narrow, self.o.create_sub_buffer[DType.float32](0, len(self.o)), len(self.o))
+        elif self.narrow != 0:
             self.ctx.enqueue_copy(dst_ptr=DmU(unsafe_from_address=self.narrow), src_buf=self.o)
         if self.wide != 0:
             self.ctx.enqueue_copy(dst_ptr=DmW(unsafe_from_address=self.wide), src_buf=self.p)

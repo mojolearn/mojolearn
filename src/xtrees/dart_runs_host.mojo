@@ -17,7 +17,7 @@ from xtrees.trees_entry_table_dart import trees_dart_table_publish
 from xtrees.glue_abi import XtCall
 from xtrees.dart_abi import (
     XD_DART_ABI, XD_OP_COUNT, XD_CAPS, XD_OPEN, XD_STEP, XD_ADD, XD_CLOSE, XD_PREDICT, XD_FOREST_PREPARE,
-    XD_FOREST_PREDICT, XD_FOREST_RELEASE, XD_CAP_ROUND, XD_CAP_RESIDENT, xd_need, xd_addr, xd_int, xd_float,
+    XD_FOREST_PREDICT, XD_FOREST_RELEASE, XD_ANSWER_RAW, XD_CAP_ROUND, XD_CAP_RESIDENT, xd_need, xd_addr, xd_int, xd_float,
     xd_words, xd_f64,
 )
 from xtrees.dart_host import DART_HOST, dart_open, dart_step, dart_add, dart_close, dart_predict
@@ -30,7 +30,9 @@ def _dart_host_dispatch(op: Int, c: XtCall) raises -> Int:
             caps |= XD_CAP_ROUND
         return caps
     if op == XD_PREDICT:
-        xd_need(c, 9, 4, "x_trees_dart_predict")
+        xd_need(c, 9, 5, "x_trees_dart_predict")
+        if xd_int(c, 4) != XD_ANSWER_RAW:
+            raise Error("x_trees dart: the host binding leaves no answer in a slot")
         var nt = xd_int(c, 3)
         var k = xd_int(c, 2)
         dart_predict(xd_addr(c, 0), xd_words(xd_addr(c, 2), nt, "x_trees_dart_predict"),

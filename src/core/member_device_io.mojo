@@ -8,7 +8,7 @@ per-fold transforms) and every member family that reads or writes a hand-off vie
 
   member_device_x(mask, op) / member_device_dst(mask, op)
                        may this kind (its kind-exact, route-exact capability mask) be handed X / dst of `op` as a
-                       hand-off view? One mask test (a FIT also needs the kind not to borrow its fit X).
+                       hand-off view? One mask test.
   member_handoff_new(route, rows, cols)
                        a fresh slot of the x_prep store of `route`'s image, rows x cols float32 words, no upload: the
                        caller owns it (`MemberHandoff`) until `member_handoff_free`.
@@ -34,7 +34,7 @@ Cost: per hand-off one slot create and one free (two store calls), per public ca
 in the carrier. Serial by nature: each call is one store operation on one context.
 """
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_HOME_HANDOFF, MEMBER_BORROWS_FIT, MEMBER_X_UNTESTED,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_HOME_HANDOFF, MEMBER_X_UNTESTED,
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE,
     MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_TRANSFORM,
     MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM,
@@ -82,12 +82,12 @@ def member_device_dst_bit(operation: Int) -> Int:
 
 @always_inline
 def member_device_x(mask: Int, operation: Int) -> Bool:
-    """May a kind with this kind-exact mask be handed `operation`'s X as a hand-off view? A FIT also needs a kind that
-    keeps no fit buffer (MEMBER_BORROWS_FIT clear: THE LIFETIME RULE; core/member_abi.mojo)."""
+    """May a kind with this kind-exact mask be handed `operation`'s X as a hand-off view? (audit w1042a: a FIT too, by its
+    own bit alone. A kind that keeps its fit's rows answers MEMBER_DEVICE_X_FIT only where a fit given a slot copies what
+    it keeps into a slot of its own, so nothing of it reads the carrier's slot after the fit: THE LIFETIME RULE,
+    core/member_abi.mojo. Before: such a kind, a KernelPCA say, was handed a host block, which it borrows.)"""
     var bit = member_device_x_bit(operation)
-    if bit == 0 or (mask & bit) == 0:
-        return False
-    return operation != MEMBER_OP_FIT or (mask & MEMBER_BORROWS_FIT) == 0
+    return bit != 0 and (mask & bit) != 0
 
 
 @always_inline
@@ -495,6 +495,19 @@ def member_handoff_write_view(route: DeviceRoute, view: MemberMatrix, address: I
     var source: List[Int] = [address]
     _ = xp_transport_call(store, XP_DEV_WRITE, source, [view.data, view.rows * view.cols])
     handoff_crossing_note()
+
+
+@always_inline
+def member_words_view(words: List[Float32], rows: Int, cols: Int) -> MemberMatrix:
+    """The rows x cols float32 rows a list holds, as a host view: the one place these callers take its address. The view
+    does not keep the list: name it (`_ = len(words)`) after the last read through the view."""
+    return MemberMatrix(Int(words.unsafe_ptr()), rows, cols)
+
+
+def member_handoff_write_list(route: DeviceRoute, view: MemberMatrix, words: List[Float32]) raises:
+    """`member_handoff_write_view` of a list's words, the list held until the upload is done. Counted, as there."""
+    member_handoff_write_view(route, view, member_words_view(words, view.rows, view.cols).data)
+    _ = len(words)  # read through its address above
 
 
 def member_handoff_read_view(route: DeviceRoute, view: MemberMatrix, address: Int) raises:

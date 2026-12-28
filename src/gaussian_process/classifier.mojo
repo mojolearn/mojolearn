@@ -35,6 +35,7 @@ from max.gpu import block_idx, thread_idx
 from checks.numerics import NUMERIC_FAST as _NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from checks.numerics import GLOBAL_NUMERIC_MODE as _CTX_MODE, NUMERIC_IDENTICAL as _CTX_IDENTICAL
+from core.fold_x_wide import fold_x_wide_store
 from core.neural_context import neural_ctx
 from std.time import perf_counter_ns
 from std.memory import unsafe_memcpy
@@ -216,7 +217,9 @@ def gpc_ovr_combine_host(col_addrs: List[Int], out_addr: Int, codes_addr: Int, n
     device. Column c's address holds the n float64 class-1 probabilities of
     class c (staged class-major, `cols[c * n + t]`); `out_addr` receives the
     normalized rows row-major (n * k float64) and `codes_addr` the n int32
-    argmax codes."""
+    argmax codes. A negative `out_addr` names a hand-off slot of float32 rows
+    (audit w1041a; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): each
+    probability is rounded once into it on the device and no code is read."""
     var k = len(col_addrs)
     if n <= 0 or k <= 0:
         raise Error(
@@ -242,6 +245,13 @@ def gpc_ovr_combine_host(col_addrs: List[Int], out_addr: Int, codes_addr: Int, n
         grid_dim=_gblocks(n),
         block_dim=GPC_STEP_TPB,
     )
+    if out_addr < 0:
+        fold_x_wide_store(ctx, dout, out_addr, n * k)  # waits
+        _ = hin^
+        _ = din^
+        _ = dout^
+        _ = dcodes^
+        return
     var hout = ctx.enqueue_create_host_buffer[DType.uint64](n * k)
     var hcodes = ctx.enqueue_create_host_buffer[DType.int32](n)
     ctx.enqueue_copy(dst_ptr=hout.unsafe_ptr(), src_buf=dout)

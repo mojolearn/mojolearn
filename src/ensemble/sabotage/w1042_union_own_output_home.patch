@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -11719,7 +11719,7 @@
+             if (mask & MEMBER_FIT_OUTPUT_SLOT) == 0:
+                 return 0
+             held = True
+-    return MEMBER_FIT_OUTPUT_SLOT if held else 0
++    return 0 if held else 0  # SABOTAGE w1042-union-own-output-home: the entries' own outputs come to the host
+
+
+ def _own_slots_free(slot: _SlotPtr):

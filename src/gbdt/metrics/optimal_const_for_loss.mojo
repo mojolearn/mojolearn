@@ -55,6 +55,8 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 # constant, instead of restating its arms; this module imports no kernel.
 from gbdt.targets.pointwise_bodies import (
     BODY_OBJ_CROSSENTROPY,
+    BODY_OBJ_EXPONENTIAL,
+    BODY_OBJ_GAMMA,
     BODY_OBJ_LOGLOSS,
     BODY_OBJ_MAE,
     BODY_OBJ_MAPE,
@@ -86,6 +88,14 @@ def poisson_start_of_mean(mean: Float32) raises -> Float64:
     if not (mean > Float32(0.0)):
         raise Error("boost_from_average with loss Poisson needs a positive weighted mean target, got " + String(mean))
     return portable_log64(Float64(mean))
+
+
+def exponential_start_of_logit(logit: Float64) -> Float64:
+    """The exponential loss's starting score (lane w1049) from the log-odds of the weighted share of class 1:
+    GradientBoostingClassifier(loss='exponential') starts at its half logit link of the prior (sklearn/ensemble/_gb.py
+    `_init_raw_predictions`, _loss/link.py HalfLogitLink), half the log-odds, an exact halving. One body for the host's
+    and the device's mean."""
+    return 0.5 * logit
 
 
 def class_starts_of_sums(sums: List[Float64]) raises -> List[Float64]:
@@ -168,11 +178,12 @@ def calc_one_dimensional_optimum_const_approx(
         return Float64(
             calculate_weighted_target_average(target, weights, has_weights)
         )
-    if objective == BODY_OBJ_POISSON:
+    if objective == BODY_OBJ_POISSON or objective == BODY_OBJ_GAMMA:
         return poisson_start_of_mean(
             calculate_weighted_target_average(target, weights, has_weights)
         )
-    if objective == BODY_OBJ_LOGLOSS or objective == BODY_OBJ_CROSSENTROPY:
+    if (objective == BODY_OBJ_LOGLOSS or objective == BODY_OBJ_CROSSENTROPY
+            or objective == BODY_OBJ_EXPONENTIAL):
         # `const double bestProbability = CalculateWeightedTargetAverage(...)`
         # -- the float32 average widened, THEN their `Logit`.
         var best_probability = Float64(
@@ -195,6 +206,8 @@ def calc_one_dimensional_optimum_const_approx(
         # order, kept exactly; the log is `portable_log64` since
         # DEVIATION 2262 (was the host libm through `external_call`) --
         # see the module docstring for the ULP consequence.
+        if objective == BODY_OBJ_EXPONENTIAL:
+            return exponential_start_of_logit(-portable_log64(1.0 / best_probability - 1.0))
         return -portable_log64(1.0 / best_probability - 1.0)
     if objective == BODY_OBJ_QUANTILE or objective == BODY_OBJ_MAE:
         # their `inline float` return, widened back by `TMaybe<double>`
