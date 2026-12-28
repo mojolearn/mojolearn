@@ -14,7 +14,7 @@ from core.fold_x_device import fold_x_emit
 from gbdt.binary_prediction import binary_prediction_kernel
 from gbdt.models.binary_link_body import binary_positive
 from gbdt.models.kernel.resident_link import (
-    LINK_BLOCK, LINK_SOFTMAX, exp_link_kernel, pinned_codes_link_kernel, raw_pinned_link_kernel, resident_link_kernel,
+    LINK_BLOCK, LINK_RAW, class_codes_link_kernel, class_softmax_link_kernel, exp_link_kernel, resident_link_kernel,
 )
 from gbdt.stage_scorer import (
     STAGE_RESPONSE_CODES, STAGE_RESPONSE_DECISION, STAGE_RESPONSE_PROBA, STAGE_RESPONSE_VALUE, StageScorer,
@@ -75,9 +75,8 @@ struct StageScoreDevice(Movable):
     var answer: DeviceBuffer[DType.float32]
     var no_u64: DeviceBuffer[DType.uint64]
     var no_i64: DeviceBuffer[DType.int64]
-    var centre: Float32  # the starting scores' centre, which decision_function subtracts
 
-    def __init__(out self, ctx: DeviceContext, scorer: StageScorer, planes: Int, centre: Float32) raises:
+    def __init__(out self, ctx: DeviceContext, scorer: StageScorer, planes: Int) raises:
         var rows = max(max(scorer.rows(False), scorer.rows(True)), 1)
         var sampled = len(scorer.picked)
         self.picked = ctx.enqueue_create_buffer[DType.uint32](max(sampled, 1))
@@ -85,7 +84,6 @@ struct StageScoreDevice(Movable):
         self.answer = ctx.enqueue_create_buffer[DType.float32](max(scorer.train.cols, 1) * rows)
         self.no_u64 = ctx.enqueue_create_buffer[DType.uint64](1)
         self.no_i64 = ctx.enqueue_create_buffer[DType.int64](1)
-        self.centre = centre
         if sampled > 0:
             ctx.enqueue_copy(dst_buf=self.picked, src_ptr=scorer.picked.unsafe_ptr())
         ctx.synchronize()  # the upload reads the scorer's list
@@ -126,7 +124,7 @@ struct StageScoreDevice(Movable):
         elif scorer.kind == STAGE_RESPONSE_CODES:
             var codes = self.answer.create_sub_buffer[DType.int32](0, count)  # int32 codes in the four-byte words
             if many:
-                ctx.enqueue_function[pinned_codes_link_kernel](
+                ctx.enqueue_function[class_codes_link_kernel](
                     point.unsafe_ptr(), codes.unsafe_ptr(), Int32(count), Int32(planes), grid_dim=blocks,
                     block_dim=LINK_BLOCK,
                 )
@@ -136,9 +134,8 @@ struct StageScoreDevice(Movable):
                 )
         elif scorer.kind == STAGE_RESPONSE_PROBA:
             if many:
-                ctx.enqueue_function[resident_link_kernel](
-                    point.unsafe_ptr(), self.answer.unsafe_ptr(), self.no_u64.unsafe_ptr(), self.no_i64.unsafe_ptr(),
-                    Int32(count), Int32(planes), Int32(LINK_SOFTMAX), Int32(0), Int32(0), grid_dim=blocks,
+                ctx.enqueue_function[class_softmax_link_kernel[False]](
+                    point.unsafe_ptr(), self.answer.unsafe_ptr(), Int32(count), Int32(planes), grid_dim=blocks,
                     block_dim=LINK_BLOCK,
                 )
             else:
@@ -146,9 +143,11 @@ struct StageScoreDevice(Movable):
                     point.unsafe_ptr(), Int32(count), self.answer.unsafe_ptr(), grid_dim=blocks, block_dim=LINK_BLOCK,
                 )
         elif many:
-            ctx.enqueue_function[raw_pinned_link_kernel](
-                point.unsafe_ptr(), self.answer.unsafe_ptr(), Int32(count), Int32(planes), self.centre,
-                grid_dim=blocks, block_dim=LINK_BLOCK,
+            # (lane w1067: one raw score column a class) the scores as they are, a row's side by side
+            ctx.enqueue_function[resident_link_kernel](
+                point.unsafe_ptr(), self.answer.unsafe_ptr(), self.no_u64.unsafe_ptr(), self.no_i64.unsafe_ptr(),
+                Int32(count), Int32(planes), Int32(LINK_RAW), Int32(0), Int32(0), grid_dim=blocks,
+                block_dim=LINK_BLOCK,
             )
         else:
             linked = False

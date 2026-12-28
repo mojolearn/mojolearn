@@ -45,13 +45,10 @@ struct GbdtHostWarm(Movable):
     var start: List[Float32]
     var test_start: List[Float32]
     var test_losses: List[Float64]
-    #: the kept model's starting scores of its output columns 1, 2, ... (empty: every column starts at `bias`)
-    var bias_rest: List[Float64]
 
     def __init__(out self, var borders: List[List[Float32]], var fold_counts: List[Int], var nan_treatment: List[Int],
                  bias: Float64, dim: Int, stages: Int, var start: List[Float32], var test_start: List[Float32],
-                 var test_losses: List[Float64], var bias_rest: List[Float64]):
-        self.bias_rest = bias_rest^
+                 var test_losses: List[Float64]):
         self.borders = borders^
         self.fold_counts = fold_counts^
         self.nan_treatment = nan_treatment^
@@ -127,7 +124,7 @@ def gbdt_host_warm(
     if n_eval > 0:
         test_start = _kept_scores(text, eval_x_address, n_eval, n_features, dim)
     return GbdtHostWarm(borders^, fold_counts^, nan_treatment^, bias, dim, options.kept_stages, start^, test_start^,
-                        options.kept_test_losses(), model.bias_rest.copy())
+                        options.kept_test_losses())
 
 
 def gbdt_host_skip_bootstrap(mut seeds: List[UInt64], n_rows: Int, trees: Int):

@@ -2221,7 +2221,9 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         var warm_dim = 1
         if is_multi:
             warm_dim = gbdt_class_count(y, n_rows)
-            if loss != String("MultiClassOneVsAll"):
+            # (lane w1067) a model of one tree per class holds one score column a class; the learner's MultiClass
+            # holds the last class at 0
+            if loss != String("MultiClassOneVsAll") and not class_trees:
                 warm_dim -= 1
         warm.append(
             gbdt_host_warm(
@@ -2257,7 +2259,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 )
             )
         elif boost_from_average == 1:
-            st_starts = calc_class_starts(y, row_weights, len(row_weights) > 0, classes)
+            # (lane w1067) K starts, centred as scikit-learn centres them (`class_starts_of_sums`)
+            st_starts = calc_class_starts(y, row_weights, len(row_weights) > 0, classes, True)
         var st_ev = _gbdt_host_eval_arm(
             eval_x_address, eval_y_address, n_eval_rows, n_features,
             od_kind, od.auto_stop_p_value, od.iterations_wait,
@@ -2286,7 +2289,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 st_ev, st_starts, row_weights, warm, split_constraints,
             )
         text = gbdt_text_with_starts(
-            gbdt_host_ns_model_text(st, classes - 1 if class_trees else 1),
+            gbdt_host_ns_model_text(st, classes if class_trees else 1),
             len(st.losses), st_starts,
         )
         return _fit_outcome(
@@ -2598,7 +2601,7 @@ def gbdt_predict_multi_run(
     # words the device decodes): bits 0-3 the link, 4-7 the capture, 8 and up the stage count
     var capture = (mode >> 4) & 15
     var link = mode & 15
-    if capture == 0 and (link == 4 or link == 5 or link == 8 or link >= 12) and gbdt_host_text_has_ctr(text):
+    if capture == 0 and (link == 3 or link == 4 or link == 8 or link >= 12) and gbdt_host_text_has_ctr(text):
         # (lane w1057) GradientBoosting's prediction_type of a model with categorical columns: the raw walk of such a
         # model, then the link over its margins (the links left out are the scikit-learn classes', which have no such
         # columns)
@@ -2611,10 +2614,10 @@ def gbdt_predict_multi_run(
         gbdt_host_booster_link_into(link, margins, n_rows, ctr_dim, op)
         if link >= 12 and link <= 14:
             return 1
-        if link == 5:
+        if link == 3:
             return ctr_dim + 1
         return 2 if link == 8 else ctr_dim
-    if capture != 0 or link >= 4:
+    if capture != 0 or link >= 3:
         if gbdt_host_text_has_ctr(text):
             raise Error("NotImplementedError: gbdt_predict_multi: the staged answers, apply and the exponential link "
                 + "read a model without categorical columns; this model holds CTR columns")
@@ -2633,21 +2636,27 @@ def gbdt_predict_multi_run(
         if (link == 1 or link == 2) and cdim2 < 2:
             raise Error("gbdt_predict_multi: a probability mode needs a multi-dimensional model; this one has dim "
                 + String(cdim2))
-        if link != 0 and link != 1 and link != 2 and (link < 4 or link > 15):
+        if link < 0 or link > 15:
             raise Error("gbdt_predict_multi: unknown link " + String(link))
         var n_feat2 = len(cm.fold_counts)
         # 8 the binary log pair; 10 and 11 the exponential loss's twice the raw score and its log pair (audit w1049a);
         # 12 the binary class (lane w1057)
         if (link == 8 or link == 10 or link == 11 or link == 12) and cdim2 != 1:
             raise Error("gbdt_predict_multi: a binary link needs a one-dimensional model")
+        # (lane w1067) 5, 6 and 7: predict_log_proba, predict_proba and predict's codes of a scikit-learn classifier of
+        # three classes or more, over a model of one score column a class (gbdt/estimator.mojo PREDICT_LOG_SOFTMAX,
+        # PREDICT_CLASS_SOFTMAX, PREDICT_CLASS_CODES): the model's own width (the codes one word). 9: apply, one node a
+        # tree. The device's refusals (gbdt/train.mojo `predict_capture_linked_into`)
+        if (link == 5 or link == 6) and cdim2 < 2:
+            raise Error("predict_capture_linked_into: a class link needs a model of one score column a class")
+        if link == 9 and cdim2 != 1:
+            raise Error("predict_capture_linked_into: apply reads a model of one column a tree, got " + String(cdim2))
         gbdt_host_predict_multi_into(cm^, x_address, n_rows, n_feat2, trees2, cdim2, link, op, capture, n_stages)
-        if link == 1 or link == 5 or link == 6:
+        if link == 1 or link == 3:
             return cdim2 + 1
         if link == 7 or link == 10 or (link >= 12 and link <= 14):
             return 1
-        if link == 9:
-            return 2 * (cdim2 + 1 if cdim2 > 1 else 1)
-        return 2 if link == 8 or link == 11 else cdim2
+        return 2 if link == 8 or link == 9 or link == 11 else cdim2
     if gbdt_host_text_has_ctr(text):
         # a CTR model (lane gbdt-units-6): the expansion and walk of
         # `gbdt_host_predict_ctr_into`, the same mode checks

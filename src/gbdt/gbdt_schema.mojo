@@ -2276,6 +2276,15 @@ def gbdt_text_model_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
         # The class count of a multi-output classification model is fixed by its text (MultiClass keeps one score per
         # class but the last, MultiClassOneVsAll one per class: gbdt/gbdt_member.mojo's fit sets classes so): given,
         # it must agree; None, it is read from the text, so its predict_proba answers one column per class.
+        if loss == "MultiClass" and state.non_symmetric and parsed_dim > 1:
+            # (lane w1067) the learner's own MultiClass model is of symmetric trees with the last class at 0; a model
+            # of Depthwise or Lossguide trees with several score columns is a scikit-learn classifier's, one tree per
+            # class and one score column a class, none held at 0: read as this booster's it would answer one class too
+            # many. Refused in words, never misread
+            raise Error("ValueError: mojolearn: this model text holds one score column a class (a "
+                + "GradientBoostingClassifier's or HistGradientBoostingClassifier's model of " + String(parsed_dim)
+                + " classes); GradientBoosting's loss='MultiClass' holds the last class at 0. Load it with the class "
+                + "that saved it")
         var text_classes = parsed_dim + 1 if loss == "MultiClass" else (parsed_dim if loss == "MultiClassOneVsAll" else 0)
         if not _is_none(classes):
             model_classes = _py_int(classes)

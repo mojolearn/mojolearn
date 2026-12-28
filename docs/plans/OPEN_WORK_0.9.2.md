@@ -198,13 +198,6 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    `LinAlgError`; T13 generator and docstrings; T10 fault arms last.
 5. scikit-learn: the 12 existing estimators that refuse parameters which change the mathematics (309 refused
    parameters; `CAPABILITY_AUDIT_2026-12-21.md`), before any new estimator.
-   A boosting classifier of three classes or more whose stages grow a tree per class (HistGradientBoostingClassifier,
-   and GradientBoostingClassifier with a parameter of its nodes) keeps its raw scores relative to the last class
-   (`src/gbdt/methods/stage_tree_body.mojo` `stage_class_leaves`: the last class's tree is taken off every other column),
-   so `decision_function` equals scikit-learn's at the start and afterwards up to one number a row, the sum of the last
-   class's trees; the probabilities and classes are the same. scikit-learn's own numbers need that sum as a column of
-   the model (found by audit w1049a; not built: it changes the model text, every apply and the softmax links). `TreeExplainer` reads the
-   same columns: its `expected_value` for such a classifier is relative to the last class and not centred.
 6. The statsmodels, arch and Hugging Face forms, and LAMB and Lion against their papers, are audited in
    `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` (lane w1045; written, not run). `GradientBoosting` in CatBoost's names is
    written (lane w1057, not run); its `rsm` below 1 is refused until the fit draws features at each split selection
