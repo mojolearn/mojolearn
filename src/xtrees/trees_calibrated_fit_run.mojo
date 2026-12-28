@@ -175,6 +175,9 @@ struct CalFitPlan(Movable):
     # over every row (ensemble=False) when it has a marker (empty: every class).
     var markers: List[Int]
     var full_held: List[Int32]
+    # THE CLASSES GIVEN (lane w971a): UNPACK wrote `fold_classes` and `full_held` itself, because every member answers
+    # classes of its own whatever its rows hold (a frozen classifier): no class pass is made and no target is re-coded.
+    var held_given: Bool
     # THE RESIDENT ROWS (lane mf-cal7; module note): `indexed` True, set by
     # UNPACK for a member whose kind reads a row index and keeps X resident
     # in the caller's `scope` (the DeviceRows bases: GaussianNB and the other
@@ -217,6 +220,7 @@ struct CalFitPlan(Movable):
         self.failed_scoring = False
         self.markers = List[Int]()
         self.full_held = List[Int32]()
+        self.held_given = False
         self.indexed = False
         self.scope = MEMBER_SCOPE_NONE
         self.pin = 0
@@ -607,7 +611,7 @@ def cal_fold_classes_run(mut run: MemberSetRun, mut plan: CalFitPlan):
     var k = plan.k
     var n = plan.x_rows  # the rows the draws number (THE FOLD IN PLACE: the base's)
     run.skip_lacking = True
-    if folds == 0 or k <= 0:
+    if folds == 0 or k <= 0 or plan.held_given:
         return
     var wide = run.index_dtype == MEMBER_I64
     var codes = plan.draw_codes

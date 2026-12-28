@@ -63,12 +63,10 @@ from ensemble.meta_frozen_admit import (
     meta_frozen_compares, meta_frozen_below, meta_frozen_admit, meta_outputs_admit, meta_labels_encode,
 )
 from ensemble.meta_admit_vote import meta_same_classes, meta_frozen_refusal
-from ensemble.ensemble_member import meta_plan_over_search, meta_state_frozen_take, meta_state_base_answers
+from ensemble.ensemble_member import meta_state_frozen_take, meta_state_base_answers
 from core.meta_words import META_SELF_TRAINING, META_FIXED_THRESHOLD
 from ensemble.ensemble_member import META_CALIBRATED
 from model_selection.msel_search_run import msel_keeps_classes
-from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.meta_words import meta_more_renews  # lane w550-a7: the threshold classifiers' labels at fit
 from core.meta_words import meta_admit_renews  # lane split-seams-a (moved unchanged)
 # lane w4-core-owed: THE FIT-TIME ADMISSION OF AN RFE OVER A SEARCH
@@ -100,6 +98,7 @@ from model_selection.meta_admit_search import meta_search_fresh_plan
 from model_selection.meta_admit_search import meta_carrier_copy_renewed
 from core.meta_words import (
     meta_carrier_renews, meta_vote_renews, META_PARAM_RENEW_NESTED, META_PARAM_COUNT, META_PARAM_SERVING,
+    meta_carrier_compares, META_PARAM_RENEW_COMPARED,  # lane w971
 )
 from ensemble.ensemble_member import (
     meta_plan_clone, meta_plan_release, meta_plan_search_sources, meta_plan_nested_renew, meta_plan_adopt,
@@ -167,8 +166,10 @@ def _carrier_marked(var plan: MemberPlan, nested: List[MetaNested]) -> MemberPla
     """THE NESTED SEARCH RENEW's mark (lane w22-meta): a carrier whose nested estimators include a search (`_search_clone`)
     carries META_PARAM_RENEW_NESTED in its NEW word 5 (core/meta_words.mojo `meta_carrier_renews`), so the C owner's fit
     admits it again (`meta_carrier_renew`). An RFE keeps its own renew (`meta_rfe_renews`: its admission over the
-    search clone). A plan refused first holds no member (its clones are settings only): unmarked. One compare per
-    nested estimator, once per construction."""
+    search clone). A plan refused first holds no member (its clones are settings only): unmarked. A carrier of no search
+    over a frozen classifier, at any depth, carries META_PARAM_RENEW_COMPARED there instead (lane w971): each of its fits
+    compares that classifier's classes with its y's (`_frozen_renew`). Two or three compares per nested estimator, once
+    per construction of a meta-estimator; an estimator that nests none never comes here."""
     if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT or meta_rfe_renews(plan):
         return plan^
     var kind = Int(plan.params[0])
@@ -178,13 +179,19 @@ def _carrier_marked(var plan: MemberPlan, nested: List[MetaNested]) -> MemberPla
     for u in range(len(nested)):  # small-loop(the nested estimators of one META)
         # lane w24-audit: a nested CARRIER of a search marks this one too (its renew walks down the chain); such a
         # clone was admitted only by a carrier kind (core/meta_admit.mojo `meta_nested_of_state`'s `carrier_ok`)
-        # lane w971: so does a frozen classifier, whose classes each fit compares with its y's (`_frozen_renew`)
-        var frozen = compares and not nested[u].settings_only and meta_frozen_below(nested[u].plan)
-        if frozen or _search_clone(nested[u]) or (not nested[u].settings_only and meta_carrier_renews(nested[u].plan)):
-            if (kind != META_CALIBRATED or not frozen) and meta_plan_given_member(meta_admit_handle(plan), u):
-                continue  # lane w931a: an estimator used as it was fitted is admitted at no fit
+        var live = not nested[u].settings_only
+        var searched = _search_clone(nested[u]) or (live and meta_carrier_renews(nested[u].plan))
+        # lane w971: a frozen classifier, itself or in a carrier marked for one
+        var frozen = not searched and live and (meta_carrier_compares(nested[u].plan)
+                                                or (compares and meta_frozen_below(nested[u].plan)))
+        if not (searched or frozen):
+            continue
+        if (kind != META_CALIBRATED or searched) and meta_plan_given_member(meta_admit_handle(plan), u):
+            continue  # lane w931a: an estimator used as it was fitted is admitted at no fit
+        if searched:
             plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_NESTED
             break
+        plan.params[META_PARAM_SERVING] = META_PARAM_RENEW_COMPARED
     return plan^
 
 
@@ -213,6 +220,8 @@ def meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows:
         return meta_rfe_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
     if meta_carrier_renews(entry[].plan):
         return meta_carrier_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
+    if meta_carrier_compares(entry[].plan):
+        return _frozen_renew(entry, y, classes, rows, cols, fit_keys, fit_values)  # lane w971
     if meta_columns_renews(entry[].plan) or meta_pipe_renews(entry[].plan) or meta_nested_names_renews(entry[].plan):
         return _composition_renew(entry, y, classes, rows)  # lane w28-compose
     if meta_more_renews(entry[].plan):
@@ -226,9 +235,9 @@ def meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows:
 def _outputs_frozen(entry: MemberStatePtr, classes: Int, mut fit: MetaAdmitFit) raises:
     """A MultiOutputClassifier over a frozen classifier (lane w971; ensemble/meta_frozen_admit.mojo): scikit-learn fits a
     clone of it on each column of y as given, which leaves it as it is, and predicts what it answers, so an output whose y
-    holds other classes has the classifier's classes. Its codes are read by no fit: 0, a class every classifier has. A
-    self-training or a tuned threshold between the two reads y's labels itself: those classes only. One compare for a leaf
-    base, once per fit; one pass over the rows of an output that changes, over the host's cores."""
+    holds other classes has the classifier's classes. Its codes stay y's own: no fit below reads them, and the member set
+    makes no cover pass over them (`_unit_keeps_classes`). A self-training or a tuned threshold between the two reads y's
+    labels itself: those classes only. One compare for a leaf base, once per fit; nothing per row."""
     if classes != MEMBER_CLASSES_LABELS or len(fit.labels) == 0:
         return
     var base = MemberPlan()
@@ -236,8 +245,6 @@ def _outputs_frozen(entry: MemberStatePtr, classes: Int, mut fit: MetaAdmitFit) 
     if len(known) != 1:
         return
     var kind = Int(base.params[0])
-    var outputs = fit.outputs
-    var n = fit.rows
     for j in range(len(fit.labels)):  # small-loop(the outputs)
         if meta_same_classes(known[0], fit.labels[j]):
             continue
@@ -246,17 +253,6 @@ def _outputs_frozen(entry: MemberStatePtr, classes: Int, mut fit: MetaAdmitFit) 
                                                                  + "estimator's"))
         if kind == META_FIXED_THRESHOLD and fit.labels[j].count() > 2:
             raise Error("ValueError: Only binary classification is supported. Unknown label type: multiclass")
-        var at = Int(fit.codes.unsafe_ptr())
-        var tasks = max(host_predict_task_count_work(n, n), 1)
-        var chunk = host_predict_chunk(n, tasks)
-
-        def _zero(t: Int) {imm at, imm n, imm outputs, imm j, imm chunk}:
-            var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)
-            for i in range(t * chunk, min((t + 1) * chunk, n)):
-                p[i * outputs + j] = Int32(0)
-
-        host_parallelize(_zero, tasks)
-        _ = len(fit.codes)  # written through its address above
         fit.labels[j] = known[0].copy()
         if j < len(fit.counts):
             fit.counts[j] = known[0].count()
@@ -340,8 +336,6 @@ def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
     `member_state_hold_callers`). Once per carrier fit: one plan copy and one search admission per nested search
     (metadata), one NEW and one FREE; nothing per round or row. A search the other library made keeps its clone (its
     plan store entry is that library's: open doubt)."""
-    if not meta_plan_over_search(meta_admit_handle(entry[].plan)):
-        return _frozen_renew(entry, y, classes, rows, cols, fit_keys, fit_values)  # lane w971: marked by a frozen classifier
     ref record = entry[].record
     var kind = Int(entry[].plan.params[0])
     var fit = MetaAdmitFit()

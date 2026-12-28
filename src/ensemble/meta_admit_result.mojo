@@ -131,6 +131,7 @@ from core.meta_words import (
     META_TUNED_THRESHOLD,
 )
 from ensemble.ensemble_member import meta_state_prefit_labels  # lane w931: a prefit stack's bases' classes
+from ensemble.ensemble_member import meta_plan_frozen_answers  # lane w971a: a frozen classifier's own classes
 from ensemble.ensemble_member import meta_state_more_words
 from core.member_schema_types import SCHEMA_HANDLE_PASSTHROUGH  # lane w25-pipeline: a 'passthrough' step
 # lane seams (2026-12-10): the owner's steps through the digest's seam (core/seam_verify.mojo: the direct call in the
@@ -620,7 +621,11 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
                 u += 1
             return _handles_result(String("named_estimators_"), handles, families)
         if name == "final_estimator_" and stack:
-            handles.append(_clone_unit(record, view, view.bases, foreign))
+            # (lane w971a: a frozen one of fewer classes than y knows its own, a loaded state's too)
+            var known = (meta_state_prefit_labels(entry[].state) if kind == META_STACK_CLASSIFIER
+                         else List[List[MemberLabels]]())
+            handles.append(_clone_unit_labeled(record, view, view.bases, foreign, known[view.bases].copy()
+                                               if view.bases < len(known) else List[MemberLabels]()))
             families.append(view.plans[view.bases].family)
             return _handles_result(String("final_estimator_"), handles, families)
         if name == "calibrated_classifiers_" and kind == META_CALIBRATED:
@@ -955,8 +960,15 @@ def _clone_unit_labeled(record: MemberSchemaRecord, view: MetaStateView, u: Int,
     var kind = view.kind
     var k = view.classes
     var labels = List[MemberLabels]()
+    # lane w971a: a nested estimator that answers a frozen classifier's classes (scikit-learn's estimators_ are that
+    # classifier) names its own, not the codes or classes this kind fits every other on. One compare for a leaf
+    var frozen = List[MemberLabels]()
+    if len(given) == 0 and foreign.of(view.plans[u]) == 0:
+        frozen = meta_plan_frozen_answers(view.plans[u])
     if len(given) > 0:
         labels = given.copy()
+    elif len(frozen) == 1:
+        labels = frozen.copy()
     elif kind == META_OVR or kind == META_OVO or kind == META_ECOC:
         # (lane w550-a7: a one-vs-one pair is fitted on the codes 0 / 1 too, scikit-learn's pair classes_ [0, 1])
         var two: List[Int32] = [Int32(0), Int32(1)]

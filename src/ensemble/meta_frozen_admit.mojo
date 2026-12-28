@@ -41,13 +41,14 @@ probabilities it would hand out in columns that classes_ does not name.
 SECOND BINARY: compiled into the C library only (it reads the plan store); no state of its own. Cost: once per fit of a
 marked meta-estimator, a locked read and a locked write per level and one per nested meta-estimator; nothing per row.
 """
-from core.member_abi import MemberPlan, MemberMatrix, MEMBER_CAN_PREDICT_PROBA, MEMBER_I64
+from std.memory import bitcast
+from core.member_abi import MemberPlan, MemberMatrix, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_I64
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_labels import member_labels_encode_unlabeled
 from core.member_labels_types import MemberLabels
 from core.meta_words import (
-    MetaAdmitFit, meta_carrier_renews, META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_ALONE,
-    META_PARAM_RENEW_FROZEN, META_PARAM_RENEW_FROZEN_Y, META_PIPE_CLASSIFIER, META_OVO, META_ECOC, META_SELF_TRAINING,
+    MetaAdmitFit, meta_carrier_renews, meta_carrier_compares, META_PARAM_COUNT, META_PARAM_KIND_RENEW,
+    META_PARAM_RENEW_ALONE, META_PARAM_RENEW_FROZEN, META_PARAM_RENEW_FROZEN_Y, META_PIPE_CLASSIFIER, META_OVO, META_ECOC, META_SELF_TRAINING,
     META_FIXED_THRESHOLD, META_TUNED_THRESHOLD,
 )
 from ensemble.ensemble_member import (
@@ -62,6 +63,7 @@ from xtrees.trees_meta_vote_run import STACK_PREDICT
 comptime FROZEN_IN_PLACE = 0  # its class c is read as class c of the fit
 comptime FROZEN_BY_VALUE = 1  # its labels are read as numbers: class codes, or a stack's feature
 comptime FROZEN_AMONG = 2     # the fit runs on the classes of both
+comptime FROZEN_SOME = 3      # its classes must be some of y's: their places and their labels are kept
 
 #: How many meta-estimators deep the comparison walks, as the renewal of nested searches does.
 comptime _FROZEN_DEPTH = 16
@@ -69,11 +71,10 @@ comptime _FROZEN_DEPTH = 16
 
 def meta_frozen_compares(kind: Int) -> Bool:
     """Whether a fit of `kind` compares a frozen classifier below it through its mark (`_carrier_marked`). The others
-    either read nothing of its classes (OneVsRest, OutputCode: two are two) or compare them in the admission every fit of
-    theirs has (MultiOutputClassifier, a Pipeline, FixedThresholdClassifier) or in the fit itself (ClassifierChain). A few
-    compares, once per construction."""
-    return (kind == META_VOTE_CLASSIFIER or kind == META_BAG_CLASSIFIER or kind == META_STACK_CLASSIFIER
-            or kind == META_CALIBRATED or kind == META_OVO or kind == META_SELF_TRAINING or kind == META_TUNED_THRESHOLD)
+    compare them in the admission every fit of theirs has (MultiOutputClassifier, a Pipeline, FixedThresholdClassifier) or
+    in the fit itself (ClassifierChain). A few compares, once per construction."""
+    return (_codes_down(kind) or _binary_down(kind) or kind == META_CALIBRATED or kind == META_SELF_TRAINING
+            or kind == META_TUNED_THRESHOLD)
 
 
 def meta_frozen_below(plan: MemberPlan) -> Bool:
@@ -121,6 +122,29 @@ def meta_places_among(known: MemberLabels, handed: MemberLabels, name: String, m
     both.append(scored^)
 
 
+def _is_unlabelled(labels: MemberLabels, c: Int) -> Bool:
+    """Class `c` is the number -1, a SelfTrainingClassifier's mark of a row with no label."""
+    if labels.is_text():
+        return False
+    if labels.dtype == MEMBER_I64:
+        return bitcast[DType.int64](labels.words[c]) == Int64(-1)
+    return bitcast[DType.float64](labels.words[c]) == -1.0
+
+
+def _labels_as(labels: MemberLabels, like: MemberLabels) -> MemberLabels:
+    """`labels` in the type of `like`, y's: scikit-learn's transduction_ is a copy of y into which the predicted labels are
+    written, so a whole-number y cuts a predicted 0.5 to 0, as NumPy's assignment does. Once per such fit."""
+    if labels.is_text() or labels.dtype == like.dtype:
+        return labels.copy()
+    var words = List[UInt64](capacity=labels.count())
+    for c in range(labels.count()):  # small-loop(the classes)
+        if like.dtype == MEMBER_I64:
+            words.append(bitcast[DType.uint64](Int64(Int(bitcast[DType.float64](labels.words[c])))))
+        else:
+            words.append(bitcast[DType.uint64](Float64(bitcast[DType.int64](labels.words[c]))))
+    return MemberLabels(like.dtype, words^)
+
+
 @always_inline
 def _codes_down(kind: Int) -> Bool:
     """The kinds that hand their estimators a label encoder's codes. Three compares."""
@@ -143,7 +167,7 @@ def _place_or_value(within: Bool, name: String) raises -> Int:
 def _frozen_rule(kind: Int, flag: Float64, marks: Int, method: Int, mask: Int, k: Int, known: MemberLabels,
                  name: String) raises -> Int:
     """What a kind makes of a frozen classifier whose classes `known` are not those of its y, which has `k` (the module
-    note): FROZEN_IN_PLACE, FROZEN_BY_VALUE or FROZEN_AMONG, or its refusal. `flag`, `marks`: its NEW words 2 and 3;
+    note): one of the FROZEN_* words, or its refusal. `flag`, `marks`: its NEW words 2 and 3;
     `method`: a stacked member's method, -1 for the final estimator; `mask`: the nested estimator's."""
     var count = known.count()
     if kind == META_VOTE_CLASSIFIER:
@@ -165,13 +189,14 @@ def _frozen_rule(kind: Int, flag: Float64, marks: Int, method: Int, mask: Int, k
         if method >= 0 and count == k:
             return FROZEN_IN_PLACE
         if method < 0:
-            raise Error(meta_frozen_refusal(name, "the final estimator's answers are decoded as y's classes"))
+            return _place_or_value(frozen_codes_within(known, k), name)
         raise Error(meta_frozen_refusal(name, "it stacks one column a class of y"))
     if _binary_down(kind):
-        if count != 2:
-            raise Error("ValueError: mojolearn: " + name + " fits its estimators on y written as 0 and 1, and the frozen "
-                        + "estimator was fitted on " + String(count) + " classes")
-        return FROZEN_BY_VALUE if kind == META_OVO else FROZEN_IN_PLACE
+        if count < 2 or (count > 2 and (mask & MEMBER_CAN_DECISION) != 0):
+            raise Error("ValueError: mojolearn: " + name + " fits its estimators on y written as 0 and 1 and reads one "
+                        + "value a row of each, and the frozen estimator was fitted on " + String(count) + " classes: "
+                        + ("it has no second class" if count < 2 else "its decision_function answers a column a class"))
+        return FROZEN_BY_VALUE if kind == META_OVO or count > 2 else FROZEN_IN_PLACE
     if kind == META_SELF_TRAINING:
         return FROZEN_AMONG
     if kind == META_TUNED_THRESHOLD:
@@ -185,6 +210,8 @@ def _frozen_rule(kind: Int, flag: Float64, marks: Int, method: Int, mask: Int, k
             (marks & META_PARAM_RENEW_FROZEN) != 0 and (marks & META_PARAM_RENEW_FROZEN_Y) == 0)):
         return FROZEN_IN_PLACE  # (so are a Pipeline's its last step's, which alone reads y)
     if kind == META_CALIBRATED:
+        if count >= 2 and count < k:
+            return FROZEN_SOME
         raise Error(meta_frozen_refusal(name, "it calibrates each class of the frozen estimator against the same class of "
                                               + "y"))
     raise Error(meta_frozen_refusal(name, "it reads its estimator's answers as the classes of y, one for one"))
@@ -252,7 +279,7 @@ def _level_admit(at: _Level, known_y: Bool, owner: String, mut below: List[_Leve
         ref nested = parts.plans[u]
         if nested.family != MEMBER_FAMILY_ENSEMBLE or len(nested.params) != META_PARAM_COUNT or not parts.owns(u):
             continue
-        if meta_carrier_renews(nested):
+        if meta_carrier_renews(nested) or meta_carrier_compares(nested):
             below.append(_Level(Int(nested.params[1]), Int(nested.params[0]), nested.params[2],
                                 Int(nested.params[META_PARAM_KIND_RENEW]), coded, names.copy()))
         if not (known_y or binary):
@@ -274,9 +301,22 @@ def _level_admit(at: _Level, known_y: Bool, owner: String, mut below: List[_Leve
         if how == FROZEN_BY_VALUE:
             reads[u].append(known[0].copy())
             any_read = True
-        elif how == FROZEN_AMONG:
+        elif how == FROZEN_AMONG or how == FROZEN_SOME:
             var both = List[MemberLabels]()
-            meta_places_among(known[0], meta_code_labels(k) if coded else names.copy(), owner, kept, places, both)
+            var handed = meta_code_labels(k) if coded else names.copy()
+            meta_places_among(known[0], handed, owner, kept, places, both)
+            if how == FROZEN_SOME:
+                if both[0].count() != k:
+                    raise Error(meta_frozen_refusal(owner, "it calibrates each class of the frozen estimator against the "
+                                                           + "same class of y"))
+                reads[u].append(known[0].copy())
+                any_read = True
+            elif at.kind == META_SELF_TRAINING:
+                for c in range(k):  # small-loop(y's classes: the label -1, a class to a search around this fit, is none)
+                    if _is_unlabelled(handed, c):
+                        places[c] = -1
+                reads[u].append(_labels_as(both[0], handed))  # (what transduction_'s codes name)
+                any_read = True
     if not any_read:
         reads = List[List[MemberLabels]]()
     meta_plan_frozen_write(at.handle, reads, kept, places)
