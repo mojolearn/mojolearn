@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_halving_run.mojo b/model_selection/msel_halving_run.mojo
+--- a/model_selection/msel_halving_run.mojo
++++ b/model_selection/msel_halving_run.mojo
+@@ -625,7 +625,7 @@
+     var seed_word = Int(words[at + _ASK_SEED])
+     var seed = UInt64(seed_word)
+     var n_orig = h.n_samples
+-    var minted = Int(words[at + _ASK_MINTED])  # the candidates the plan holds: `c` or more of them
++    var minted = c  # SABOTAGE w983-halving-minted-as-run (lane w983): the plan is taken to hold the candidates this fit runs, no more
+     var iterations = h.n_iterations
+     if c < 1 or n_orig < 1:
+         raise Error("member ABI: a halving search's settings words are malformed")
