@@ -4,9 +4,9 @@ diff --git a/optimize/dual_simplex_body.mojo b/optimize/dual_simplex_body.mojo
 @@ -833,7 +833,7 @@
              # the other bound ITSELF, never x + (hi - lo): that sum is rounded, and a column a rounding beside its
              # bound is at neither one for DS_ROW_FIN, so it could not enter again (audit w996a)
-             if deq(ws[unsafe_offset=D.xv + t], ws[unsafe_offset=D.lo + t]):
--                ws[unsafe_offset=D.xv + t] = ws[unsafe_offset=D.hi + t]
-+                ws[unsafe_offset=D.xv + t] = dadd(ws[unsafe_offset=D.xv + t], _ds_flip_change(D, ws, t))  # SABOTAGE (w996a-ds-flip-rounded)
+             if deq(ws[D.xv + t], ws[D.lo + t]):
+-                ws[D.xv + t] = ws[D.hi + t]
++                ws[D.xv + t] = dadd(ws[D.xv + t], _ds_flip_change(D, ws, t))  # SABOTAGE (w996a-ds-flip-rounded)
              else:
-                 ws[unsafe_offset=D.xv + t] = ws[unsafe_offset=D.lo + t]
+                 ws[D.xv + t] = ws[D.lo + t]
      elif S == DS_COL_FIN:

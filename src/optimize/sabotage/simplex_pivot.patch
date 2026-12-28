@@ -3,10 +3,10 @@ diff --git a/optimize/primal_simplex_body.mojo b/optimize/primal_simplex_body.mo
 +++ b/optimize/primal_simplex_body.mojo
 @@ -388,7 +388,7 @@
              return
-         var step = ws[unsafe_offset=D.sc + DC_XBP]
+         var step = ws[D.sc + DC_XBP]
          if t == _dst(D, wi, DS_P):
--            ws[unsafe_offset=L.xb + t] = dadd(ws[unsafe_offset=D.sc + DC_XQ], step)
-+            ws[unsafe_offset=L.xb + t] = dmul(step, UInt64(0x3FF000001AD7F29B))  # SABOTAGE (coverage-optimize-simplex-pivot): times 1.0000001
+-            ws[L.xb + t] = dadd(ws[D.sc + DC_XQ], step)
++            ws[L.xb + t] = dmul(step, UInt64(0x3FF000001AD7F29B))  # SABOTAGE (coverage-optimize-simplex-pivot): times 1.0000001
          else:
              _ = ds_row_operation(L, D, ws, t, step)
      elif S == PS_PIVOT_FIN:

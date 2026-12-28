@@ -5,7 +5,7 @@ diff --git a/optimize/ipm_body.mojo b/optimize/ipm_body.mojo
      elif S == IP_CH_TRAIL:
          if _ist(P, wi, II_RUN) == 0 or t <= arg:
              return
--        var l = ws[unsafe_offset=P.mm + t * m + arg]
+-        var l = ws[P.mm + t * m + arg]
 +        var l = D64_NAN  # SABOTAGE (w996-ipm-trail-skipped): what a column of the factor takes from the rows behind it is lost
          if deq(l, D64_ZERO):
              return  # (a zero in the column takes nothing from the row)
