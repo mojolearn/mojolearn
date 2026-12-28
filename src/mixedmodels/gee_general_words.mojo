@@ -33,20 +33,21 @@ THE SCALE. phi_w = sum w r~^2 / (sum w (N - ddof) / N) for the Gaussian family o
 Poisson families, or the number given; it multiplies the naive covariance.
 
 THE UNITS are mixedmodels/gee_words.mojo's: a leaf of groups a thread, the fixed tree, one thread for a step. A leaf's
-workspace holds the largest group's S and T, and for Nested its m x m correlation, whose factor costs m^3 / 3.
+workspace holds the largest group's S and T. Nested's residual sums, its B and its u are made by
+mixedmodels/gee_nested_words.mojo's units instead, for its factor costs m^3 / 3 a group of m rows; its parameters, the
+step and the covariances are this file's.
 
-THE WORKSPACE'S BOUND. A workspace is `ggw_group_work` words, known before anything is allocated. A fit whose one
-workspace is above GG_LAUNCH_WORDS is refused in words (`gee_general.mojo` `GeeGeneral`); else a device launch takes
-GG_LAUNCH_WORDS // work leaves, so its workspaces are together at most GG_LAUNCH_WORDS (1 GiB), whatever the group
-sizes and the group count; the host keeps one workspace a task. A leaf's words do not depend on the workspace it had.
+THE WORKSPACE'S BOUND. The workspace of a leaf (of a group, for Nested) is known before anything is allocated. A fit
+whose one workspace is above GG_LAUNCH_WORDS is refused in words (`gee_general.mojo` `GeeGeneral`); else a device launch
+takes as many as GG_LAUNCH_WORDS holds, so they are together at most GG_LAUNCH_WORDS (1 GiB), whatever the group sizes
+and the group count; the host keeps one workspace a task. A leaf's words do not depend on the workspace it had.
 """
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, dadd, dsub, dmul, ddiv, dsqrt, dneg, dlt, dgt, deq, dcanon, dfrom_int, disnan,
 )
-from cholesky.chol_cell import chol_forward_d64, chol_backward_d64
 from mixedmodels.gee_words import (
     WP, SP, MMW_LEAF_GROUPS, MMW_COV_EXCHANGEABLE, MMW_COV_AR1, MMW_FAMILY_GAUSSIAN, MMW_ALPHA_HI, MMW_ALPHA_GAP,
-    GEE_ST_SCORE, GEE_ST_CONVERGED, GEE_ST_SINGULAR, GEE_ST_ALPHA, mmw_dot, mmw_sqrt, mmw_mean, mmw_variance, mmw_chol,
+    GEE_ST_SCORE, GEE_ST_CONVERGED, GEE_ST_SINGULAR, GEE_ST_ALPHA, mmw_dot, mmw_sqrt, mmw_mean, mmw_variance,
 )
 from mixedmodels.lmm_words import mmw_gj_inverse
 
@@ -71,8 +72,6 @@ comptime GG_LAG0 = 8
 comptime GG_SS = 9
 comptime GG_HEAD = 10
 
-comptime _SHRINKS = 20
-
 #: the most words the workspaces of one device launch hold together (module note, THE WORKSPACE'S BOUND): 1 GiB
 comptime GG_LAUNCH_WORDS = 1 << 27
 
@@ -89,9 +88,9 @@ def ggw_dep_width(levels: Int) -> Int:
 
 
 @always_inline
-def ggw_group_work(p: Int, max_size: Int, nested: Bool) -> Int:
-    """Words of a leaf's workspace: S and T (m x (p + 1) each), the column sums (p + 1), u (p), and the correlation."""
-    return 2 * max_size * (p + 1) + 2 * p + 1 + (max_size * max_size if nested else 0)
+def ggw_group_work(p: Int, max_size: Int) -> Int:
+    """Words of a leaf's workspace: S and T (m x (p + 1) each) and u (p)."""
+    return 2 * max_size * (p + 1) + p
 
 
 @always_inline
@@ -111,7 +110,7 @@ def ggw_shared(nest: WP, levels: Int, j: Int, k: Int) -> Int:
 
 
 @always_inline
-def _residual(family: Int, y: WP, x: WP, off: WP, p: Int, beta: WP, j: Int, mut s: D64) -> D64:
+def ggw_residual(family: Int, y: WP, x: WP, off: WP, p: Int, beta: WP, j: Int, mut s: D64) -> D64:
     """Row j's Pearson residual, and the root of its variance in s."""
     var mu = mmw_mean(family, dadd(mmw_dot(x, j * p, beta, 0, p), off[unsafe_offset=j]))
     s = mmw_sqrt(mmw_variance(family, mu))
@@ -119,9 +118,9 @@ def _residual(family: Int, y: WP, x: WP, off: WP, p: Int, beta: WP, j: Int, mut 
 
 
 @always_inline
-def ggw_resid_body(family: Int, cov: Int, y: WP, x: WP, off: WP, p: Int, r0: Int, r1: Int, beta: WP, w: WP,
-                   weighted: Bool, nest: WP, levels: Int, ws: WP, wat: Int, acc: WP, aat: Int):
-    """One group's residual sums (GG_*) added into acc[aat]. ws[wat] holds the group's residuals for Nested."""
+def ggw_resid_body(family: Int, y: WP, x: WP, off: WP, p: Int, r0: Int, r1: Int, beta: WP, w: WP, weighted: Bool,
+                   acc: WP, aat: Int):
+    """One group's residual sums (GG_*, but those of the shared labels) added into acc[aat]."""
     var ss = D64_ZERO
     var wss = D64_ZERO
     var wsum = D64_ZERO
@@ -131,7 +130,7 @@ def ggw_resid_body(family: Int, cov: Int, y: WP, x: WP, off: WP, p: Int, r0: Int
     var m = r1 - r0
     for j in range(r0, r1):  # the group's rows, in order
         var s = D64_ZERO
-        var r = _residual(family, y, x, off, p, beta, j, s)
+        var r = ggw_residual(family, y, x, off, p, beta, j, s)
         var wj = w[unsafe_offset=j] if weighted else D64_ONE
         var rr = dmul(r, r)
         ss = dadd(ss, rr)
@@ -141,7 +140,6 @@ def ggw_resid_body(family: Int, cov: Int, y: WP, x: WP, off: WP, p: Int, r0: Int
         if j > r0:
             adj = dadd(adj, dmul(prev, r))
         prev = r
-        ws[unsafe_offset=wat + j - r0] = r
     var f = w[unsafe_offset=r0] if weighted else D64_ONE  # read for Exchangeable only, whose groups have one weight
     var pairs = dfrom_int((m * (m - 1)) // 2)
     acc[unsafe_offset=aat + GG_WSS] = dadd(acc[unsafe_offset=aat + GG_WSS], wss)
@@ -156,40 +154,20 @@ def ggw_resid_body(family: Int, cov: Int, y: WP, x: WP, off: WP, p: Int, r0: Int
     if m > 1:
         acc[unsafe_offset=aat + GG_LAG1] = dadd(acc[unsafe_offset=aat + GG_LAG1], ddiv(adj, dfrom_int(m - 1)))
         acc[unsafe_offset=aat + GG_LAG0] = dadd(acc[unsafe_offset=aat + GG_LAG0], ddiv(ss, dfrom_int(m)))
-    if cov != MMW_COV_NESTED:
-        return
-    for j in range(1, m):  # the group's pairs: the later row, then the earlier ones, ascending
-        for k in range(j):
-            var at = aat + GG_HEAD + ggw_shared(nest, levels, r0 + j, r0 + k)
-            acc[unsafe_offset=at] = dadd(acc[unsafe_offset=at],
-                                         dmul(ws[unsafe_offset=wat + j], ws[unsafe_offset=wat + k]))
-            acc[unsafe_offset=at + levels + 1] = dadd(acc[unsafe_offset=at + levels + 1], D64_ONE)
-
-
-@always_inline
-def _correlation(nest: WP, levels: Int, dep: WP, r0: Int, m: Int, shrink: D64, ws: WP, at: Int):
-    """The group's Nested correlation, its off-diagonal times `shrink`, m x m at ws[at]."""
-    for j in range(m):  # the group's rows
-        for k in range(m):  # the group's rows
-            ws[unsafe_offset=at + j * m + k] = D64_ONE if j == k else dmul(
-                shrink, dep[unsafe_offset=ggw_shared(nest, levels, r0 + j, r0 + k)])
 
 
 @always_inline
 def ggw_group_body(family: Int, cov: Int, alpha: D64, y: WP, x: WP, off: WP, p: Int, r0: Int, r1: Int, beta: WP, w: WP,
-                   weighted: Bool, nest: WP, levels: Int, dep: WP, meat: Bool, ws: WP, wat: Int, max_size: Int,
-                   acc: WP, aat: Int):
+                   weighted: Bool, meat: Bool, ws: WP, wat: Int, max_size: Int, acc: WP, aat: Int):
     """One group's B (p x p, full), u (p) and, when `meat`, u u' added into acc[aat]."""
     var m = r1 - r0
     var c = p + 1
     var s_at = wat
     var t_at = s_at + max_size * c
-    var sum_at = t_at + max_size * c
-    var u_at = sum_at + c
-    var r_at = u_at + p
+    var u_at = t_at + max_size * c
     for j in range(m):  # the group's rows, in order: S and W S
         var s = D64_ZERO
-        var r = _residual(family, y, x, off, p, beta, r0 + j, s)
+        var r = ggw_residual(family, y, x, off, p, beta, r0 + j, s)
         var wj = w[unsafe_offset=r0 + j] if weighted else D64_ONE
         for k in range(p):  # small-loop(coefficients)
             ws[unsafe_offset=s_at + j * c + k] = dmul(s, x[unsafe_offset=(r0 + j) * p + k])
@@ -220,19 +198,6 @@ def ggw_group_body(family: Int, cov: Int, alpha: D64, y: WP, x: WP, off: WP, p: 
                     v = dsub(v, dmul(alpha, ws[unsafe_offset=t_at + (j + 1) * c + k]))
                 ws[unsafe_offset=t_at + j * c + k] = dmul(c1, v)
                 before = here
-    elif cov == MMW_COV_NESTED and m > 1:
-        var shrink = D64_ONE
-        var found = False
-        for _ in range(_SHRINKS):  # small-loop(the pinned halvings)
-            _correlation(nest, levels, dep, r0, m, shrink, ws, r_at)
-            if mmw_chol(ws, r_at, m):
-                found = True
-                break
-            shrink = dmul(shrink, D64_HALF)
-        if found:
-            for k in range(c):  # small-loop(the columns of S)
-                chol_forward_d64(ws, r_at, m, ws, t_at + k, c, t_at + k, c)
-                chol_backward_d64(ws, r_at, m, ws, t_at + k, c, t_at + k, c)
     for k in range(p):  # small-loop(coefficients)
         for l in range(c):  # small-loop(the columns of T: B's row k, then u_k)
             var v = D64_ZERO
@@ -253,29 +218,29 @@ def ggw_group_body(family: Int, cov: Int, alpha: D64, y: WP, x: WP, off: WP, p: 
 
 
 @always_inline
-def ggw_resid_leaf(leaf: Int, slot: Int, g_count: Int, family: Int, cov: Int, y: WP, x: WP, off: WP, p: Int, starts: SP,
-                   beta: WP, w: WP, weighted: Bool, nest: WP, levels: Int, ws: WP, wsize: Int, parts: WP):
-    """Leaf `leaf`'s residual sums: zeroed, then its groups in ascending order, in workspace `slot`."""
+def ggw_resid_leaf(leaf: Int, g_count: Int, family: Int, y: WP, x: WP, off: WP, p: Int, starts: SP, beta: WP, w: WP,
+                   weighted: Bool, levels: Int, parts: WP):
+    """Leaf `leaf`'s residual sums: zeroed, then its groups in ascending order."""
     var width = ggw_resid_width(levels)
     var at = leaf * width
     for k in range(width):  # small-loop(the partial's words)
         parts[unsafe_offset=at + k] = D64_ZERO
     for g in range(leaf * MMW_LEAF_GROUPS, min((leaf + 1) * MMW_LEAF_GROUPS, g_count)):  # the leaf's groups, ascending
-        ggw_resid_body(family, cov, y, x, off, p, Int(starts[unsafe_offset=g]), Int(starts[unsafe_offset=g + 1]), beta,
-                       w, weighted, nest, levels, ws, slot * wsize, parts, at)
+        ggw_resid_body(family, y, x, off, p, Int(starts[unsafe_offset=g]), Int(starts[unsafe_offset=g + 1]), beta, w,
+                       weighted, parts, at)
 
 
 @always_inline
 def ggw_full_leaf(leaf: Int, slot: Int, g_count: Int, family: Int, cov: Int, alpha: D64, y: WP, x: WP, off: WP, p: Int,
-                  starts: SP, beta: WP, w: WP, weighted: Bool, nest: WP, levels: Int, dep: WP, meat: Bool, ws: WP,
-                  wsize: Int, max_size: Int, parts: WP, width: Int):
+                  starts: SP, beta: WP, w: WP, weighted: Bool, meat: Bool, ws: WP, wsize: Int, max_size: Int, parts: WP,
+                  width: Int):
     """Leaf `leaf`'s B, u and u u': zeroed, then its groups in ascending order, in workspace `slot`."""
     var at = leaf * width
     for k in range(width):  # small-loop(the partial's words)
         parts[unsafe_offset=at + k] = D64_ZERO
     for g in range(leaf * MMW_LEAF_GROUPS, min((leaf + 1) * MMW_LEAF_GROUPS, g_count)):  # the leaf's groups, ascending
         ggw_group_body(family, cov, alpha, y, x, off, p, Int(starts[unsafe_offset=g]), Int(starts[unsafe_offset=g + 1]),
-                       beta, w, weighted, nest, levels, dep, meat, ws, slot * wsize, max_size, parts, at)
+                       beta, w, weighted, meat, ws, slot * wsize, max_size, parts, at)
 
 
 # ---------------------------------------------------------------- the per-iteration steps (one thread)
