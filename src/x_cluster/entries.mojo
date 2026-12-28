@@ -14,7 +14,8 @@ from x_cluster.bgmm import BgmmPriors, BgmmState, bgmm_fit, bgmm_score
 from x_cluster.bisect import BisectTree, bisect_fit, bisect_predict
 from x_cluster.common import distances_to, nearest_all
 from x_cluster.meanshift import meanshift_fit
-from x_cluster.bodies import SplitMix64, LINK_SINGLE, METRIC_PAIR
+from neighbors.impl.distance.detail.distance_cells import PD_HAMMING
+from x_cluster.bodies import SplitMix64, LINK_SINGLE, METRIC_MATCHING, METRIC_PAIR, metric_pair_walked
 from x_cluster.minibatch import MiniBatchParams, minibatch_fit, minibatch_partial
 from x_cluster.ops import ClusterOps
 from x_cluster.optics import optics_dbscan_ops, optics_graph, optics_xi_ops
@@ -594,7 +595,10 @@ def agglo_entry[O: ClusterOps](
             raise Error("ValueError: AgglomerativeClustering: with a connectivity graph the metric must be one of 'cityblock', "
                 + "'cosine', 'euclidean', 'l1', 'l2', 'manhattan' or 'precomputed', the distances scikit-learn takes "
                 + "between paired rows")
-        pair_metric_tree(ops, x, x_slot, ip[0], ip[1], ip[2], ip[3], ip[5], children, dist)
+        # 'matching' is SciPy's other name of 'hamming'; scikit-learn's DistanceMetric has no such name, so its single
+        # linkage is SciPy's, which orders equal distances otherwise than the walk
+        var metric = METRIC_PAIR + PD_HAMMING if ip[3] == METRIC_MATCHING else ip[3]
+        pair_metric_tree(ops, x, x_slot, ip[0], ip[1], ip[2], metric, metric_pair_walked(ip[3]), ip[5], children, dist)
     else:
         agglo_tree(
             ops, x, ip[0], ip[1], ip[2], ip[3], Float32(fp[0]), edges, ip[4], ip[5], children, dist, n_cc, edge_mode,

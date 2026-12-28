@@ -47,7 +47,6 @@ from checks.numerics import identical_sqrt
 from x_cluster.bodies import (
     LINK_WARD, LINK_COMPLETE, LINK_AVERAGE, LINK_SINGLE, LINK_WEIGHTED, LINK_CENTROID, LINK_MEDIAN,
     lance_williams, link_squared, agglo_distance_ok, agglo_distance_square, AGGLO_DISTANCE_TEXT, AGGLO_SQUARE_TEXT,
-    metric_pair_walked,
 )
 from x_cluster.ops import ClusterOps
 from x_cluster.single_order import single_linkage_from_walk
@@ -232,16 +231,17 @@ def _single_walk_tree[O: ClusterOps](
 
 
 def pair_metric_tree[O: ClusterOps](
-    mut ops: O, x: List[Float32], x_slot: Int, n: Int, d: Int, linkage: Int, metric: Int, n_merges: Int,
+    mut ops: O, x: List[Float32], x_slot: Int, n: Int, d: Int, linkage: Int, metric: Int, walked: Bool, n_merges: Int,
     mut children: List[Int32], mut dist: List[Float32],
 ) raises:
-    """The tree of the rows of X under a METRIC_PAIR metric (`bodies.metric_pair_served`), without a connectivity graph:
+    """The tree of the rows of X under a METRIC_PAIR metric (`bodies.metric_pair_served`; `walked`:
+    `bodies.metric_pair_walked` of the name the caller gave), without a connectivity graph:
     the n x n distances formed on the column, then the tree of that matrix as of a precomputed one, whose read refuses a
     distance that is not finite (SciPy's linkage: "must contain only finite values"). A full single linkage of a metric
     of scikit-learn's DistanceMetric is its own spanning tree walk over the same distances."""
     if n < 2:
         raise Error("AgglomerativeClustering: at least two samples are needed")
-    var walk = linkage == LINK_SINGLE and n_merges == n - 1 and metric_pair_walked(metric)
+    var walk = linkage == LINK_SINGLE and n_merges == n - 1 and walked
     var xs = x_slot if x_slot >= 0 else ops.put(x)
     var ds = ops.alloc(n * n)
     ops.pdist(xs, n, xs, n, d, metric, Float32(0.0) if walk else Float32(1.0), ds)

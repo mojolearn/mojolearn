@@ -357,6 +357,7 @@ comptime METRIC_COSINE = 4
 #: zeros under 'braycurtis') scikit-learn's value, any other number SciPy's NaN
 comptime METRIC_PAIR = 32
 comptime METRIC_PAIR_END = METRIC_PAIR + PD_METRIC_COUNT
+comptime METRIC_MATCHING = 96  # 'matching': x_cluster/entries.mojo `agglo_entry`
 
 
 @always_inline

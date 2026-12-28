@@ -1,7 +1,7 @@
 diff --git a/x_cluster/bodies.mojo b/x_cluster/bodies.mojo
 --- a/x_cluster/bodies.mojo
 +++ b/x_cluster/bodies.mojo
-@@ -396,3 +396,3 @@
+@@ -397,3 +397,3 @@
      elif METRIC >= METRIC_PAIR:
 -        dst[unsafe_offset=cell] = pair_distance[METRIC - METRIC_PAIR, False](
 +        dst[unsafe_offset=cell] = pair_distance[PD_SQEUCLIDEAN, False](  # SABOTAGE w1063-pair-metric-squared
