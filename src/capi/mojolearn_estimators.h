@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 338222019348806670LL
+#define MOJOLEARN_SCHEMA_HASH 244640641201302827LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -62,6 +62,7 @@
 #define MOJOLEARN_NOTICE_NLME_QUEUE 51
 #define MOJOLEARN_NOTICE_NMF_NNDSVD_ZEROS 42
 #define MOJOLEARN_NOTICE_NOT_SYMMETRIC 56
+#define MOJOLEARN_NOTICE_PROBA_SUM 58
 #define MOJOLEARN_NOTICE_RIDGE_POSITIVE_CUT 34
 #define MOJOLEARN_NOTICE_SCORE_UNWEIGHTED 54
 #define MOJOLEARN_NOTICE_WARM_BALANCED 33
@@ -5471,7 +5472,7 @@
  *   encode_bytes       MOJOLEARN_OP_PREDICT query 1 admit (data[], *, text=null, *, allow_special=true) -> (ids I64)
  *   decode             MOJOLEARN_OP_PREDICT query 2 admit (ids[], *, errors="replace") -> (text U8)
  *   decode_bytes       MOJOLEARN_OP_PREDICT query 3 admit (ids[]) -> (data U8)
- *   pretokenize        MOJOLEARN_OP_PREDICT query 4 admit (data[], *, text=null) -> (bytes U8)
+ *   pretokenize        MOJOLEARN_OP_PREDICT query 4 admit (data[], *, text=null) -> (bytes U8, offsets I64)
  *   encode_batch       MOJOLEARN_OP_PREDICT query 5 admit (, *, texts=null, *, add_special_tokens=true, *, allow_special=true) -> (ids I64, counts I64)
  *   decode_batch       MOJOLEARN_OP_PREDICT query 6 admit (, *, batch=null, *, errors="replace") -> (data U8, lengths I64)
  * Tokenizer attributes:
@@ -7975,7 +7976,7 @@
  *   in_channels                number                 construct default null
  *   out_channels               number                 construct default null
  *   improved                   truthy                 construct default false
- *   add_self_loops             truthy                 construct default true
+ *   add_self_loops             union                  construct default null
  *   normalize                  truthy                 construct default true
  *   bias                       truthy                 construct default true
  *   random_state               number                 construct default null
@@ -9220,7 +9221,7 @@
  *   mamba3_block       MOJOLEARN_OP_TRANSFORM query 75 () -> self
  *   transformer_block  MOJOLEARN_OP_TRANSFORM query 76 (, *, n_heads=null, *, intermediate_size=null, *, n_kv_heads=null, *, window=0, *, rope_theta=10000.0, *, rope_dim=null, *, rope_scaling=null, *, qkv_bias=false, *, o_bias=false, *, norm="rmsnorm", *, norm_eps=1e-06, *, norm_bias=false, *, mlp="swiglu", *, mlp_bias=false, *, qk_norm=false, *, attn_softcap=null) -> self
  *   moe                MOJOLEARN_OP_TRANSFORM query 77 (, *, intermediate_size=null, *, num_experts=8, *, top_k=2, *, norm_topk_prob=true, *, hidden_act="silu") -> self
- *   gcn_conv           MOJOLEARN_OP_TRANSFORM query 78 (, *, out_channels=null, *, improved=false, *, add_self_loops=true, *, normalize=true, *, bias=true) -> self
+ *   gcn_conv           MOJOLEARN_OP_TRANSFORM query 78 (, *, out_channels=null, *, improved=false, *, add_self_loops=null, *, normalize=true, *, bias=true) -> self
  *   sage_conv          MOJOLEARN_OP_TRANSFORM query 79 (, *, out_channels=null, *, bias=true) -> self
  *   gat_conv           MOJOLEARN_OP_TRANSFORM query 80 (, *, out_channels=null, *, heads=1, *, concat=true, *, negative_slope=0.2, *, add_self_loops=true, *, bias=true) -> self
  *   gin_conv           MOJOLEARN_OP_TRANSFORM query 81 (, *, hidden_channels=null, *, out_channels=null, *, eps=0.0) -> self
