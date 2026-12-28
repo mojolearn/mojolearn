@@ -315,8 +315,9 @@ def _d_gamma_front_parts(a: D64, x: D64, given: Bool, s: D64, mut plus: D64, mut
 
 @always_inline
 def _d_far_join(total: D64, total_low: D64, rest: D64, front: D64) -> D64:
-    """What the one-word prefix's logarithm `front` lacks of (total, total_low) + rest: the powers in two words and the log-gammas'
-    one word, summed exactly. (That sum and `front` are next to each other: their difference is exact.)"""
+    """What the one-word prefix's logarithm `front` lacks of (total, total_low) + rest: the powers in two words, the low one below a
+    last place or two of the top one, and the log-gammas' one word, summed exactly. (That sum and `front` are next to each other:
+    their difference is exact.)"""
     var low = D64_ZERO
     var whole = pair_sum(total, rest, low)
     return dadd(dsub(whole, front), dadd(low, total_low))
@@ -326,7 +327,8 @@ def _d_far_join(total: D64, total_low: D64, rest: D64, front: D64) -> D64:
 def _d_gamma_front_lacks(a: D64, x: D64, given: Bool, s: D64, s_low: D64, front: D64, plus: D64, minus: D64) -> D64:
     """What `_d_gamma_front_parts`' word `front` lacks of the prefix's logarithm (core/d64_pairs.mojo). The powers are a log x - x at
     a < 10; a (log(x / a) - (x - a) / a) above, from the quotient x / a in two words by its exact remainder and a - x by the exact
-    sum, or for `given`, x = a (1 + s + s_low), as a log(1 + s + s_low) less a times s and s_low from s itself.
+    sum, or for `given`, x = a (1 + s + s_low), a times log(1 + s + s_low) - (s + s_low) with that difference's own digits
+    (core/d64_pairs.mojo `pair_log_core`'s `less`: pearson3 asks at shapes up to 4e200, where s is 1e-99).
     THE ERROR: a times the two-word logarithm's. Below a = 10, 4e-17 of the tail. Above, 1e-15 a |s|^3 / 12 in Temme's band and 4e-18 a
     outside it (|s| >= 3/10), while one last place of x moves the tail by 2^-53 a |s| of it at the least: the tail is that of a
     point within an eighth of a last place of x at every shape. (Out of the one-word prefix it was within some three.)
@@ -335,12 +337,9 @@ def _d_gamma_front_lacks(a: D64, x: D64, given: Bool, s: D64, s_low: D64, front:
     var k = 0
     var off = s
     var off_low = s_low
-    var add: D64
+    var add = D64_ZERO
     var add_low = D64_ZERO
-    if given:
-        add = dneg(pair_product(a, s, add_low))
-        add_low = dneg(dadd(add_low, dmul(a, s_low)))
-    else:
+    if not given:
         var arg = x
         var arg_low = D64_ZERO
         add = dneg(x)
@@ -353,7 +352,7 @@ def _d_gamma_front_lacks(a: D64, x: D64, given: Bool, s: D64, s_low: D64, front:
         off = dsub(m, D64_ONE)
         off_low = ddiv(dmul(arg_low, m), arg)
     var log_low = D64_ZERO
-    var log_top = pair_log_core(k, off, off_low, log_low)
+    var log_top = pair_log_core(k, off, off_low, given, log_low)
     var prod_low = D64_ZERO
     var prod = pair_product(a, log_top, prod_low)
     var sum_low = D64_ZERO
@@ -1451,7 +1450,7 @@ def _d_beta_front_lacks[LAM: Int](a: D64, b: D64, x: D64, y: D64, lam: D64, lam_
       shape of 10 or more the small one's times a + b (audit w982a: b log(a + b) of the log-gammas' ratio is 340 at a shape of
       1e15 and b = 9.9, against a power that cancels it, and one word of the two held 1e-13 of the tail);
       for two shapes of 10 or more, of x / x0 (y / y0): 1 + off, off = -lambda / a (lambda / b) with what it lacks, where |off| <
-      3/10, else x (a + b) / a formed in two words;
+      3/10, less off where both are (the two offs' parts cancel by hand), else x (a + b) / a formed in two words;
     and the two parts are summed exactly. `lam`: lambda = a y - b x, read only for two shapes of 10 or more (the caller's own word
     for D_LAM_GIVEN, else `_d_beta_lam`'s, with `lam_in` for D_LAM_ADD, given back what it lacks: `_d_beta_lam_lacks`).
     THE ERROR: each shape times its two-word logarithm's, 4e-18 at most and 1e-15 |off|^3 / 12 beside the mode, where the two parts
@@ -1465,6 +1464,8 @@ def _d_beta_front_lacks[LAM: Int](a: D64, b: D64, x: D64, y: D64, lam: D64, lam_
     var lam_low = D64_ZERO
     if big:
         lam_low = _d_beta_lam_lacks[LAM](a, b, x, y, lam, lam_in)
+    # (both offs below 3/10: log(1 + off) - off of each, for a times the one off plus b times the other is lambda less lambda)
+    var mode = big and dlt(dabs(lam), dmul(_THREE_TENTHS, dmin(a, b)))
     var ab_low = D64_ZERO
     var ab = pair_sum(a, b, ab_low)
     var total = D64_ZERO
@@ -1481,7 +1482,7 @@ def _d_beta_front_lacks[LAM: Int](a: D64, b: D64, x: D64, y: D64, lam: D64, lam_
         if big:
             var num = dneg(lam) if first else lam
             off = ddiv(num, shape)
-            beside = dlt(dabs(off), _THREE_TENTHS)
+            beside = mode or dlt(dabs(off), _THREE_TENTHS)
             off_low = ddiv(dadd(dfma(dneg(off), shape, num), dneg(lam_low) if first else lam_low), shape)
         if not beside:
             var arg = part
@@ -1500,7 +1501,7 @@ def _d_beta_front_lacks[LAM: Int](a: D64, b: D64, x: D64, y: D64, lam: D64, lam_
             off = dsub(m, D64_ONE)
             off_low = ddiv(dmul(arg_low, m), arg)
         var log_low = D64_ZERO
-        var log_top = pair_log_core(k, off, off_low, log_low)
+        var log_top = pair_log_core(k, off, off_low, mode, log_low)
         var term_low = D64_ZERO
         var term = pair_product(shape, log_top, term_low)
         term_low = dadd(term_low, dmul(shape, log_low))

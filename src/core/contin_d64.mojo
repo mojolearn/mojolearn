@@ -1504,7 +1504,8 @@ def _ncf_ask(x_in: D64, dfn: D64, dfd: D64, nc: D64, upper: Bool, ask: Int) -> D
       D_BETA_VALUE  `_ncf_tail`: the lower or `upper` tail at x > 0, as `_ncx2_side`;
       D_BETA_FAR    `_f_far_log_side`: its logarithm where it is below 1e-300;
       D_BETA_FRONT  `_ncf_logpdf`: the log density at a finite x >= 0 (`upper` is not read).
-    (nc = 0: the central F law at (dfn / 2, dfd / 2, w / den, dfd / den) with lambda from those two words; `_ncf_tail` and `_ncf_logpdf` have the same statements off Apple, lane w982.)"""
+    (nc = 0: the central F law at (dfn / 2, dfd / 2, w / den, dfd / den) with lambda from those two words; `_ncf_tail` and
+    `_ncf_logpdf` have the same statements off Apple, lane w982.)"""
     var central = deq(nc, D64_ZERO)
     var lam = dmul(D64_HALF, nc)
     var density = ask == D_BETA_FRONT

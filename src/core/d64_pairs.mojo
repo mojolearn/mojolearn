@@ -13,9 +13,9 @@ logarithm holds its digits, and the exponential is taken once of the top word wi
   pair_sum_ordered(a, b)   the same in three sums where a's exponent is not below b's, or a is 0 (Dekker 1971, `fast two-sum`)
   pair_product(a, b)       a b in two words: the rounded product and, by one fused multiply-add, what it lacks (exact)
   pair_log(x)              log x in two words, 0 < x finite
-  pair_log_split(x), pair_log_core(k, off, off_low)
+  pair_log_split(x), pair_log_core(k, off, off_low, less)
                            its two halves, for a caller whose argument is in two words, or is 1 + off with off itself at hand:
-                           x = 2^k m, and k log 2 + log(1 + off + off_low)
+                           x = 2^k m, and k log 2 + log(1 + off + off_low), or for `less` log(1 + off + off_low) - (off + off_low)
 
 THE LOGARITHM. x = 2^k m with m in [sqrt(1/2), sqrt 2); with off = m - 1 (exact: Sterbenz) log m = 2 atanh(s) = 2 s + 2 s^3 / 3 +
 2 s^5 / 5 + .., s = off / (2 + off) (NIST DLMF 4.6.4 at z = s, doubled). 2 + off is two words (the ordered sum) and the quotient
@@ -154,10 +154,12 @@ def pair_log_split(x: D64, mut m: D64) -> Int:
 
 
 @always_inline
-def pair_log_core(k: Int, off: D64, off_low: D64, mut low: D64) -> D64:
-    """k log 2 + log(1 + off + off_low) in two words, off in [-3/10, sqrt 2 - 1) and off_low a last place of it or less. From off
-    itself, however small: 1 + off in two words has lost the square of what is below 2^-53, and a large shape times that square is
-    the whole logarithm of its tail."""
+def pair_log_core(k: Int, off: D64, off_low: D64, less: Bool, mut low: D64) -> D64:
+    """k log 2 + log(1 + off + off_low) in two words, off in [-3/10, sqrt 2 - 1) and off_low a last place of it or less; or for `less`
+    (k is not read) log(1 + off + off_low) - (off + off_low), which is -off^2 / 2 + .., with its own digits however small off is: with
+    s = off / (2 + off) it is 2 s - off + R = R - off s, no difference of near numbers. (A large shape times it is the whole
+    logarithm of a tail beside the mean: from log(1 + off), whose two words hold 2^-104 of off, nothing of it is left at off = 2^-60.)
+    Its error is R's: 1.5 u |off| of it, u = 2^-53."""
     var den_low = D64_ZERO
     var den = pair_sum_ordered(D64_TWO, off, den_low)  # (2's exponent is not below off's)
     var s = ddiv(off, den)
@@ -165,13 +167,20 @@ def pair_log_core(k: Int, off: D64, off_low: D64, mut low: D64) -> D64:
     var s_low = ddiv(dsub(dadd(dfma(dneg(s), den, off), off_low), dmul(s, dadd(den_low, off_low))), den)
     var z = dmul(s, s)
     var rest = dmul(dmul(s, z), d_horner[12, False](z, _A25, _A23, _A21, _A19, _A17, _A15, _A13, _A11, _A9, _A7, _A5, _A3))
-    var kf = dfrom_int(k)
-    var head = dmul(kf, _LN2_TOP)             # exact: 32 bits by at most 11
-    var twice = dadd(s, s)
-    var top_low = D64_ZERO
-    var top = pair_sum_ordered(head, twice, top_low)  # ordered: |head| is 0 or at least 0.69, |twice| at most 0.36
-    var under = dadd(dadd(top_low, dmul(kf, _LN2_LOW)), dadd(dadd(s_low, s_low), rest))
-    return pair_sum_ordered(top, under, low)
+    var top: D64
+    var under: D64
+    if less:
+        var cross_low = D64_ZERO
+        top = dneg(pair_product(off, s, cross_low))
+        under = dsub(rest, dadd(cross_low, dadd(dmul(off, s_low), dmul(off_low, s))))
+    else:
+        var kf = dfrom_int(k)
+        var head = dmul(kf, _LN2_TOP)             # exact: 32 bits by at most 11
+        var twice = dadd(s, s)
+        var top_low = D64_ZERO
+        top = pair_sum_ordered(head, twice, top_low)  # ordered: |head| is 0 or at least 0.69, |twice| at most 0.36
+        under = dadd(dadd(top_low, dmul(kf, _LN2_LOW)), dadd(dadd(s_low, s_low), rest))
+    return pair_sum_ordered(top, under, low)  # (|under| is below |top|: R is at most a tenth of it)
 
 
 @always_inline
@@ -179,4 +188,4 @@ def pair_log(x: D64, mut low: D64) -> D64:
     """log x in two words, 0 < x finite (the module note, its error and what an argument outside that gives)."""
     var m = D64_ONE
     var k = pair_log_split(x, m)
-    return pair_log_core(k, dsub(m, D64_ONE), D64_ZERO, low)
+    return pair_log_core(k, dsub(m, D64_ONE), D64_ZERO, False, low)
