@@ -1,15 +1,14 @@
 function varargout = nanpercentile(varargin)
 %NANPERCENTILE  Compute the q-th percentile of the data along the specified axis, while ignoring NaN values (numpy.nanpercentile): numpy.nanquantile at q / 100, the division done in float64 as numpy does it. float32 arithmetic (numpy computes in the input's floating dtype) with subnormal values flushed to zero, the same bits on the CPU and on every GPU. Example: nanpercentile([[10, nan, 4], [3, 2, 1]], 50) is 3.0; with axis=0 it is [6.5, 2.0, 2.5].
-%   [result] = mojolearn.nanpercentile(a, q, axis, out, overwrite_input, method, keepdims, Name, Value, ...)
+%   [result] = mojolearn.nanpercentile(a, q, axis, overwrite_input, method, keepdims, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F32). Input array, of any rank (a scalar is one element); NaN values are ignored.
 %     q: an array (F64). Percentage or sequence of percentages of the percentiles to compute, each between 0 and 100 inclusive (a scalar or an array of rank 1 or 2).
+%     weights: an array (F64), optional. How much each value of a counts, not negative: a's shape, or the shape of a along the axes reduced (then every line has the same weights). With weights the method must be 'inverted_cdf', as in numpy: the answer is the first sorted value whose running weight, over the total, reaches the quantile asked for. The running weights are summed in float64, up to 64 values from left to right as numpy does; a longer line is summed in blocks, in one order on every machine. None (the default): every value counts once.
 %     axis: Axis or axes along which the percentiles are computed. None (the default) computes them over the flattened array; negative axes count from the end (int|tuple|list|None, default null).
-%     out: Not supported: any value other than None is refused (the result is returned as a new array) (array|None, default null).
 %     overwrite_input: Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified here, which that permission allows (bool, default false).
 %     method: The method used to estimate the percentile: numpy.quantile's thirteen ('linear' the default) (str, default "linear").
 %     keepdims: If True, the reduced axes are left in the result with length one, so the result broadcasts against a (bool, default false).
-%     weights: Not supported: any value other than None is refused (array|None, default null).
 %   Outputs, in this order: result
 %     result: The percentiles of the values that are not NaN, float32: q's shape followed by a's shape without the reduced axes (with them, of length one, when keepdims). NaN for a line of NaN values only.
 %

@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 49552796463452092
+const schemaHash int64 = 244640641201302827
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -776,7 +776,12 @@ func (e *MCMC) Summary(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(mCMCSummaryMethod, nil, nil, opts)
 }
 
-// LastState returns the fitted attribute last_state: After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params). Python's named as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// LastStateShapes returns the fitted attribute last_state_shapes_: After run: the shape of each array of last_state, in its order. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MCMC) LastStateShapes() (Output, error) {
+	return attributeNested(modelOf(e), "last_state_shapes_")
+}
+
+// LastState returns the fitted attribute last_state: After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the inverse mass matrices: their diagonals (num_chains, n_params), or with dense_mass=True the matrices (num_chains, n_params, n_params). Python's named as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *MCMC) LastState() (Output, error) { return attributeNested(modelOf(e), "last_state") }
 
 // DrawsX returns the fitted attribute draws_x_: The kept draws of site 'x', chain-major, flat. Its dtype is the fit's own (float64, int64 or text).
@@ -834,7 +839,7 @@ func (e *MCMC) ExtraNumSteps() (Array, error) { return modelOf(e).Attribute("ext
 // ExtraTreeDepth returns the fitted attribute extra_tree_depth_: Each transition's NUTS tree depth, when run asked for it. Its dtype is the fit's own (float64, int64 or text).
 func (e *MCMC) ExtraTreeDepth() (Array, error) { return modelOf(e).Attribute("extra_tree_depth_") }
 
-var mCMCInfo = &estimatorInfo{name: "MCMC", params: paramsOf[MCMCParams], wrap: wrapAs[MCMC], fit: mCMCFitMethod, methods: []*methodInfo{mCMCFitMethod, mCMCGetSamplesMethod, mCMCGetExtraFieldsMethod, mCMCSummaryMethod}, attributes: []string{"last_state", "draws_x_", "draws_coef_", "draws_intercept_", "draws_sigma_", "draws_mu_", "draws_tau_", "draws_theta_", "draws_eta_", "draws_theta_0_", "draws_theta_1_", "draws_theta_2_", "draws_theta_3_", "extra_diverging_", "extra_accept_prob_", "extra_potential_energy_", "extra_num_steps_", "extra_tree_depth_"}}
+var mCMCInfo = &estimatorInfo{name: "MCMC", params: paramsOf[MCMCParams], wrap: wrapAs[MCMC], fit: mCMCFitMethod, methods: []*methodInfo{mCMCFitMethod, mCMCGetSamplesMethod, mCMCGetExtraFieldsMethod, mCMCSummaryMethod}, attributes: []string{"last_state_shapes_", "last_state", "draws_x_", "draws_coef_", "draws_intercept_", "draws_sigma_", "draws_mu_", "draws_tau_", "draws_theta_", "draws_eta_", "draws_theta_0_", "draws_theta_1_", "draws_theta_2_", "draws_theta_3_", "extra_diverging_", "extra_accept_prob_", "extra_potential_energy_", "extra_num_steps_", "extra_tree_depth_"}}
 
 // MultivariateNormalModel is A multivariate normal target: x ~ MultivariateNormal(loc, covariance_matrix) (a specification: pass it as a sampler's model).
 //
@@ -1011,8 +1016,8 @@ type HMC struct {
 type HMCParams struct {
 	StepSize         Opt[float64] `ml:"step_size"`          // The leapfrog step size, the starting point of its tuning when adapt_step_size. Default: 1.0.
 	AdaptStepSize    Opt[bool]    `ml:"adapt_step_size"`    // Tune the step size during warmup (Stan's dual averaging). Default: True.
-	AdaptMassMatrix  Opt[bool]    `ml:"adapt_mass_matrix"`  // Estimate a diagonal mass matrix during warmup (Stan's windows). Default: True.
-	DenseMass        Opt[bool]    `ml:"dense_mass"`         // Must be False: the mass matrix is diagonal. Default: False.
+	AdaptMassMatrix  Opt[bool]    `ml:"adapt_mass_matrix"`  // Estimate the mass matrix during warmup (Stan's windows): its diagonal, or the full matrix with dense_mass=True. Default: True.
+	DenseMass        Opt[bool]    `ml:"dense_mass"`         // Whether warmup estimates a full mass matrix, the inverse of the window's covariance (Stan's dense_e metric), rather than a diagonal one. It suits a posterior whose parameters are correlated and costs n_params**2 operations a leapfrog step and n_params**3 a window. Default: False.
 	TargetAcceptProb Opt[float64] `ml:"target_accept_prob"` // The acceptance probability the step-size tuning aims at. Default: 0.8.
 	TrajectoryLength Opt[float64] `ml:"trajectory_length"`  // With num_steps None, each iteration takes ceil(trajectory_length / step_size) leapfrog steps (at most 1024). Default: 6.283185307179586.
 	NumSteps         Opt[int]     `ml:"num_steps"`          // The number of leapfrog steps per iteration (at most 1024). Default: None.
@@ -1044,8 +1049,8 @@ type NUTS struct {
 type NUTSParams struct {
 	StepSize         Opt[float64] `ml:"step_size"`          // The leapfrog step size, the starting point of its tuning when adapt_step_size. Default: 1.0.
 	AdaptStepSize    Opt[bool]    `ml:"adapt_step_size"`    // Tune the step size during warmup (Stan's dual averaging). Default: True.
-	AdaptMassMatrix  Opt[bool]    `ml:"adapt_mass_matrix"`  // Estimate a diagonal mass matrix during warmup (Stan's windows). Default: True.
-	DenseMass        Opt[bool]    `ml:"dense_mass"`         // Must be False: the mass matrix is diagonal. Default: False.
+	AdaptMassMatrix  Opt[bool]    `ml:"adapt_mass_matrix"`  // Estimate the mass matrix during warmup (Stan's windows): its diagonal, or the full matrix with dense_mass=True. Default: True.
+	DenseMass        Opt[bool]    `ml:"dense_mass"`         // Whether warmup estimates a full mass matrix, the inverse of the window's covariance (Stan's dense_e metric), rather than a diagonal one. It suits a posterior whose parameters are correlated and costs n_params**2 operations a leapfrog step and n_params**3 a window. Default: False.
 	TargetAcceptProb Opt[float64] `ml:"target_accept_prob"` // The acceptance probability the step-size tuning aims at. Default: 0.8.
 	MaxTreeDepth     Opt[int]     `ml:"max_tree_depth"`     // The most doublings per iteration (at most 15). Default: 10.
 }
@@ -1095,9 +1100,9 @@ type CoxTimeVaryingFitterFitArgs struct {
 	ShowProgress Opt[bool]             `ml:"show_progress"` // Accepted for lifelines compatibility; nothing is printed and it does not change the result (read iterations_ and converged_ after the fit). Default: False.
 	Robust       Opt[bool]             `ml:"robust"`        // Use the robust (sandwich) variance for standard_errors_, R's coxph(..., cluster = id): the score residuals summed per subject when id_col is given, per interval otherwise (lifelines' CoxTimeVaryingFitter refuses robust=True). Default: False.
 	Strata       Opt[int]              `ml:"strata"`        // Position of the stratum column (instead of the constructor's). Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
-	InitialPoint Opt[*Matrix[float64]] `ml:"initial_point"` // Must be None; the iterations start from zero. Default: None.
-	Formula      Opt[string]           `ml:"formula"`       // Must be None: the covariates are the table's columns that have no role. Default: None.
-	FitOptions   Opt[Value]            `ml:"fit_options"`   // Must be None: its keys are the keywords below. Default: None.
+	InitialPoint Opt[*Matrix[float64]] `ml:"initial_point"` // Starting coefficients on the standardized covariates, one per covariate (zeros when None). Default: None.
+	Formula      Opt[string]           `ml:"formula"`       // The covariates as a Wilkinson formula over the table's columns, named by position: 'x3 + x4 * C(x5) + I(x3 ** 2)'. Takes + - * / : ** and parentheses, C() for a column's values as categories (its lowest value the reference), log, exp and sqrt, I() around products of whole powers, and . for every column without a role; an intercept is read and ignored, since a Cox model has none. None: every column without a role is a covariate. After a fit with a formula, predictions take a table of the fitted table's columns. Default: None.
+	FitOptions   Opt[Value]            `ml:"fit_options"`   // Settings of the iterations as one dict: step_size, precision, r_precision and max_steps. A key given here replaces the keyword of its name below. Default: None.
 	StepSize     Opt[float64]          `ml:"step_size"`     // Initial Newton step size (lifelines' fit_options['step_size']). Default: 0.95.
 	Precision    Opt[float64]          `ml:"precision"`     // Convergence when the Newton step's norm, or half the Newton decrement, is below this (lifelines' fit_options['precision'], default 1e-8). Default: 1e-08.
 	RPrecision   Opt[float64]          `ml:"r_precision"`   // Also stop when the log-likelihood's relative change is below this; 0 (the default) never stops on it, which is what lifelines' CoxTimeVaryingFitter does whatever value it is given. Default: 0.0.
@@ -1143,10 +1148,16 @@ var coxTimeVaryingFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutpu
 //     id): the score residuals summed per subject when id_col is given, per interval otherwise
 //     (lifelines' CoxTimeVaryingFitter refuses robust=True) (default False).
 //   - strata: Position of the stratum column (instead of the constructor's) (default None).
-//   - initial_point: Must be None; the iterations start from zero (default None).
-//   - formula: Must be None: the covariates are the table's columns that have no role (default
-//     None).
-//   - fit_options: Must be None: its keys are the keywords below (default None).
+//   - initial_point: Starting coefficients on the standardized covariates, one per covariate (zeros
+//     when None) (default None).
+//   - formula: The covariates as a Wilkinson formula over the table's columns, named by position:
+//     'x3 + x4 * C(x5) + I(x3 ** 2)'. Takes + - * / : ** and parentheses, C() for a column's values
+//     as categories (its lowest value the reference), log, exp and sqrt, I() around products of
+//     whole powers, and . for every column without a role; an intercept is read and ignored, since
+//     a Cox model has none. None: every column without a role is a covariate. After a fit with a
+//     formula, predictions take a table of the fitted table's columns (default None).
+//   - fit_options: Settings of the iterations as one dict: step_size, precision, r_precision and
+//     max_steps. A key given here replaces the keyword of its name below (default None).
 //   - step_size: Initial Newton step size (lifelines' fit_options['step_size']) (default 0.95).
 //   - precision: Convergence when the Newton step's norm, or half the Newton decrement, is below
 //     this (lifelines' fit_options['precision'], default 1e-8) (default 1e-08).
@@ -1321,7 +1332,7 @@ func (e *CoxTimeVaryingFitter) Score() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "score_")
 }
 
-// CovariateColumns returns the fitted attribute covariate_columns_: Positions of the covariate columns in the fitted table (lifelines' params_ index). Positions are 0-based; a negative one is none.
+// CovariateColumns returns the fitted attribute covariate_columns_: Positions of the covariate columns in the fitted table (lifelines' params_ index); -1 for a covariate of a formula that is not one column. Positions are 0-based; a negative one is none.
 func (e *CoxTimeVaryingFitter) CovariateColumns() ([]int64, error) {
 	return attributeVector[int64](modelOf(e), "covariate_columns_")
 }
@@ -1331,7 +1342,12 @@ func (e *CoxTimeVaryingFitter) Strata() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "strata_")
 }
 
-var coxTimeVaryingFitterInfo = &estimatorInfo{name: "CoxTimeVaryingFitter", params: paramsOf[CoxTimeVaryingFitterParams], wrap: wrapAs[CoxTimeVaryingFitter], fit: coxTimeVaryingFitterFitMethod, methods: []*methodInfo{coxTimeVaryingFitterFitMethod, coxTimeVaryingFitterPredictPartialHazardMethod, coxTimeVaryingFitterPredictLogPartialHazardMethod}, attributes: []string{"n_features_in_", "n_samples_", "n_subjects_", "log_likelihood_", "log_likelihood_null_", "n_events_", "iterations_", "converged_", "concordance_index_", "AIC_partial_", "log_likelihood_ratio_test_statistic_", "log_likelihood_ratio_test_p_value_", "params_", "hazard_ratios_", "standard_errors_", "variance_matrix_", "confidence_intervals_", "summary_z_", "summary_p_", "summary_log2p_", "summary_exp_coef_lower_", "summary_exp_coef_upper_", "baseline_timeline_", "baseline_cumulative_hazard_", "baseline_survival_", "baseline_hazard_", "norm_mean_", "norm_std_", "score_", "covariate_columns_", "strata_"}}
+// FormulaFactors returns the fitted attribute formula_factors_: What each covariate of a formula is: one row per factor, holding the covariate's index in params_, the factor's kind, its column and a value. Kinds: 0 the column, 1 the column to the power value, 2 one where the column equals value, 3 its logarithm, 4 its exponential, 5 its square root; a covariate is the product of its factors. No rows without a formula.
+func (e *CoxTimeVaryingFitter) FormulaFactors() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "formula_factors_")
+}
+
+var coxTimeVaryingFitterInfo = &estimatorInfo{name: "CoxTimeVaryingFitter", params: paramsOf[CoxTimeVaryingFitterParams], wrap: wrapAs[CoxTimeVaryingFitter], fit: coxTimeVaryingFitterFitMethod, methods: []*methodInfo{coxTimeVaryingFitterFitMethod, coxTimeVaryingFitterPredictPartialHazardMethod, coxTimeVaryingFitterPredictLogPartialHazardMethod}, attributes: []string{"n_features_in_", "n_samples_", "n_subjects_", "log_likelihood_", "log_likelihood_null_", "n_events_", "iterations_", "converged_", "concordance_index_", "AIC_partial_", "log_likelihood_ratio_test_statistic_", "log_likelihood_ratio_test_p_value_", "params_", "hazard_ratios_", "standard_errors_", "variance_matrix_", "confidence_intervals_", "summary_z_", "summary_p_", "summary_log2p_", "summary_exp_coef_lower_", "summary_exp_coef_upper_", "baseline_timeline_", "baseline_cumulative_hazard_", "baseline_survival_", "baseline_hazard_", "norm_mean_", "norm_std_", "score_", "covariate_columns_", "strata_", "formula_factors_"}}
 
 // ComBat is ComBat harmonization of multisite feature matrices: removes site (batch) location and scale effects while keeping the effects of the covariates given (neuroCombat), fitted on training subjects and applied to held-out ones.
 //
@@ -5272,9 +5288,9 @@ type Xdawn struct {
 }
 type XdawnParams struct {
 	Nfilter     Opt[int]              `ml:"nfilter"`      // The number of filters per class (at most the channel count). Default: 4.
-	Classes     Opt[Value]            `ml:"classes"`      // The classes to filter; only None (every class) through C. Default: None.
-	Estimator   Opt[string]           `ml:"estimator"`    // The covariance estimator: 'scm' (X X' / times, not centred) through C. One of 'scm'. Default: 'scm'.
-	BaselineCov Opt[*Matrix[float64]] `ml:"baseline_cov"` // The baseline covariance; only None (the covariance of all the epochs) through C. Default: None.
+	Classes     Opt[Value]            `ml:"classes"`      // The labels whose filters are wanted, in the order of the filters; None is every label of y, sorted. Epochs of other labels count in the baseline covariance alone. Default: None.
+	Estimator   Opt[string]           `ml:"estimator"`    // The covariance estimator of the evoked responses and of the baseline, each channel less its mean: 'scm' (the empirical covariance), 'cov' (the same over times - 1), 'corr' (the correlations), 'lwf' (Ledoit-Wolf shrinkage), 'oas' (oracle approximating shrinkage), 'sch' (Schaefer-Strimmer shrinkage of the correlations), 'mcd' (the raw covariance of MinCovDet, whose random subsets are drawn from the seed 0, so every fit gives the same filters; pyriemann draws a new seed each time), or an M-estimator, robust to outlying samples as 'mcd' is: 'hub' (Huber's), 'stu' (Student's t) or 'tyl' (Tyler's), whose steps end when the estimate moves by less than a hundredth, or after 50 with a warning. One of 'scm', 'cov', 'lwf', 'oas', 'corr', 'sch', 'hub', 'stu', 'tyl', 'mcd'. Default: 'scm'.
+	BaselineCov Opt[*Matrix[float64]] `ml:"baseline_cov"` // The covariance the evoked responses are compared with, (n_channels, n_channels), symmetric and positive definite; None is the estimator over all the epochs side by side in time. Default: None.
 	NumericMode Opt[string]           `ml:"numeric_mode"` // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device      Opt[string]           `ml:"device"`       // Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -5591,12 +5607,12 @@ type PCAParams struct {
 	NComponents              Opt[Value]   `ml:"n_components"`               // Number of components to keep: an int in [1, n_features], None for min(n_samples, n_features), a float in (0, 1) for an explained-variance fraction, or 'mle'. Default: None.
 	Copy                     Opt[bool]    `ml:"copy"`                       // Accepted for compatibility; the input is never modified. Default: True.
 	Whiten                   Opt[bool]    `ml:"whiten"`                     // Scale the projected columns to unit sample variance. Default: False.
-	SvdSolver                Opt[string]  `ml:"svd_solver"`                 // 'auto', 'covariance_eigh' and 'jacobi' run the covariance eigendecomposition; 'full' a QR-based SVD; 'randomized' the randomized SVD. One of 'auto', 'covariance_eigh', 'jacobi', 'full', 'randomized'. Default: 'auto'.
-	Tol                      Opt[float64] `ml:"tol"`                        // scikit-learn's tolerance of svd_solver='arpack', at least 0. The solvers offered here have none and ignore it, as scikit-learn's do. Default: 0.0.
+	SvdSolver                Opt[string]  `ml:"svd_solver"`                 // 'auto', 'covariance_eigh' and 'jacobi' run the covariance eigendecomposition; 'full' a QR-based SVD; 'randomized' the randomized SVD; 'arpack' the implicitly restarted Lanczos method on the centred X with a basis of max(2 n_components + 1, 20) vectors, as scikit-learn runs it: it finds the n_components largest components to `tol` and takes n_components from 1 to min(n_samples, n_features) - 1 (None is that largest count). It raises RuntimeError when 10 min(n_samples, n_features) restarts do not reach `tol`. One of 'auto', 'covariance_eigh', 'jacobi', 'full', 'randomized', 'arpack'. Default: 'auto'.
+	Tol                      Opt[float64] `ml:"tol"`                        // The tolerance of svd_solver='arpack', at least 0. As in scikit-learn, a component has converged when its residual is at most tol ** 2 times its singular value, or what float32's rounding leaves, 2 ** -20 of the largest singular value; 0 asks for the latter. The other solvers do not read it, as in scikit-learn. Default: 0.0.
 	IteratedPower            Opt[Value]   `ml:"iterated_power"`             // Power iterations for 'randomized'; 'auto' uses 7 when n_components < 0.1 * min(n_samples, n_features), else 4. One of 'auto'. Default: 'auto'.
 	NOversamples             Opt[int]     `ml:"n_oversamples"`              // Extra random vectors for 'randomized'. Default: 10.
 	PowerIterationNormalizer Opt[string]  `ml:"power_iteration_normalizer"` // Normalizer between power iterations of the randomized solver: 'auto' and 'QR' orthonormalize each product by QR, 'LU' takes the L of its LU factorization with partial pivoting, 'none' leaves it as it is (many iterations then lose the small directions). Difference from scikit-learn: its 'auto' is 'none' up to 2 iterations and 'LU' after; QR is the more accurate. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
-	RandomState              Opt[Value]   `ml:"random_state"`               // Seed for svd_solver='randomized'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState              Opt[Value]   `ml:"random_state"`               // Seed for svd_solver='randomized' and for the start vector of 'arpack'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode              Opt[string]  `ml:"numeric_mode"`               // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device                   Opt[string]  `ml:"device"`                     // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 	Devices                  Opt[Value]   `ml:"devices"`                    // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
@@ -5700,12 +5716,12 @@ type TruncatedSVD struct {
 }
 type TruncatedSVDParams struct {
 	NComponents              Opt[int]     `ml:"n_components"`               // Number of components, in [1, n_features]. Default: 2.
-	Algorithm                Opt[string]  `ml:"algorithm"`                  // 'covariance_eigh' (the default; also spelled 'jacobi', cuML's name) runs the exact solver, the eigendecomposition of X^T X, which draws nothing. 'randomized' (scikit-learn's default) runs the randomized SVD of Halko et al., an approximation, with n_iter power iterations and n_oversamples extra vectors. scikit-learn's 'arpack' is a different algorithm and is refused. One of 'covariance_eigh', 'jacobi', 'randomized'. Default: 'covariance_eigh'.
+	Algorithm                Opt[string]  `ml:"algorithm"`                  // 'covariance_eigh' (the default; also spelled 'jacobi', cuML's name) runs the exact solver, the eigendecomposition of X^T X, which draws nothing. 'randomized' (scikit-learn's default) runs the randomized SVD of Halko et al., an approximation, with n_iter power iterations and n_oversamples extra vectors. 'arpack' runs the implicitly restarted Lanczos method on X with a basis of max(2 n_components + 1, 20) vectors: it finds the n_components largest components to `tol`, takes fewer than min(n_samples, n_features) of them, and raises RuntimeError when 10 min(n_samples, n_features) restarts do not reach `tol`. One of 'covariance_eigh', 'jacobi', 'randomized', 'arpack'. Default: 'covariance_eigh'.
 	NIter                    Opt[Value]   `ml:"n_iter"`                     // Power iterations for 'randomized'. One of 'auto'. Default: 5.
 	NOversamples             Opt[int]     `ml:"n_oversamples"`              // Extra random vectors for 'randomized'. Default: 10.
 	PowerIterationNormalizer Opt[string]  `ml:"power_iteration_normalizer"` // Normalizer between power iterations of the randomized solver: 'auto' and 'QR' orthonormalize each product by QR, 'LU' takes the L of its LU factorization with partial pivoting, 'none' leaves it as it is (many iterations then lose the small directions). Difference from scikit-learn: its 'auto' is 'none' up to 2 iterations and 'LU' after; QR is the more accurate. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
-	RandomState              Opt[Value]   `ml:"random_state"`               // Seed for algorithm='randomized'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	Tol                      Opt[float64] `ml:"tol"`                        // scikit-learn's tolerance of algorithm='arpack', at least 0. The solvers offered here have none and ignore it, as scikit-learn's 'randomized' does. Default: 0.0.
+	RandomState              Opt[Value]   `ml:"random_state"`               // Seed for algorithm='randomized' and for the start vector of 'arpack'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	Tol                      Opt[float64] `ml:"tol"`                        // The tolerance of algorithm='arpack', at least 0. As in scikit-learn, a component has converged when its residual is at most tol ** 2 times its singular value, or what float32's rounding leaves, 2 ** -20 of the largest singular value; 0 asks for the latter. The other algorithms do not read it, as in scikit-learn. Default: 0.0.
 	NumericMode              Opt[string]  `ml:"numeric_mode"`               // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device                   Opt[string]  `ml:"device"`                     // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 	Devices                  Opt[Value]   `ml:"devices"`                    // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
@@ -5921,10 +5937,15 @@ func (e *DBSCAN) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_samples_fit_")
 }
 
+// Execution returns the fitted attribute execution_: Four integers about the neighbourhood search of the last fit: 1 when it ran on the device asked for; what found the neighbourhoods (0 the brute-force pass, 1 the random ball cover, 2 a KD tree, 3 a ball tree); for a tree, 1 when every row was read and 0 when the tree was walked; and how many parts of a tree's answer were brought to host memory before the clustering stages read them (0: the neighbourhoods went from the search to the stages on the device they were found on).
+func (e *DBSCAN) Execution() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "execution_")
+}
+
 var dBSCANFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var dBSCANPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-var dBSCANInfo = &estimatorInfo{name: "DBSCAN", params: paramsOf[DBSCANParams], wrap: wrapAs[DBSCAN], fit: dBSCANFitMethod, methods: []*methodInfo{dBSCANFitMethod, dBSCANFitPredictMethod, dBSCANPredictMethod}, attributes: []string{"labels_", "core_sample_indices_", "components_", "n_iter_", "n_samples_fit_", "n_features_in_"}}
+var dBSCANInfo = &estimatorInfo{name: "DBSCAN", params: paramsOf[DBSCANParams], wrap: wrapAs[DBSCAN], fit: dBSCANFitMethod, methods: []*methodInfo{dBSCANFitMethod, dBSCANFitPredictMethod, dBSCANPredictMethod}, attributes: []string{"labels_", "core_sample_indices_", "components_", "n_iter_", "n_samples_fit_", "execution_", "n_features_in_"}}
 
 // LinearDiscriminantAnalysis is Linear discriminant analysis classifier and supervised dimensionality reduction.
 //
@@ -5954,7 +5975,7 @@ type LinearDiscriminantAnalysisParams struct {
 	NComponents         Opt[int]       `ml:"n_components"`         // Number of components kept by transform, at most min(n_classes - 1, n_features); None keeps that maximum. Default: None.
 	StoreCovariance     Opt[bool]      `ml:"store_covariance"`     // Store the pooled within-class covariance in covariance_ (always stored by 'lsqr' and 'eigen'). Default: False.
 	Tol                 Opt[float64]   `ml:"tol"`                  // Threshold below which singular values are treated as zero by 'svd'. Default: 0.0001.
-	CovarianceEstimator Opt[Value]     `ml:"covariance_estimator"` // Only None: the covariance is estimated natively from `solver` and `shrinkage`. Default: None.
+	CovarianceEstimator Opt[Estimator] `ml:"covariance_estimator"` // The estimator of the class covariances, for 'lsqr' and 'eigen' with shrinkage=None: EmpiricalCovariance, ShrunkCovariance, LedoitWolf, OAS, GraphicalLasso, GraphicalLassoCV, MinCovDet or EllipticEnvelope. It is copied, fitted on the rows of each class (with 'eigen' on all rows too), and its covariance_ is used. None uses `shrinkage`. Default: None.
 	Device              Opt[string]    `ml:"device"`               // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
 type LinearDiscriminantAnalysisGetFeatureNamesOutArgs struct {
@@ -6077,7 +6098,7 @@ type QuadraticDiscriminantAnalysisParams struct {
 	RegParam            Opt[float64]   `ml:"reg_param"`            // Regularization of the class covariances under 'svd'. Default: 0.0.
 	StoreCovariance     Opt[bool]      `ml:"store_covariance"`     // Store each class covariance in covariance_. Default: False.
 	Tol                 Opt[float64]   `ml:"tol"`                  // A class whose scalings are not all above tol is rejected (its covariance is not full rank). Default: 0.0001.
-	CovarianceEstimator Opt[Value]     `ml:"covariance_estimator"` // Only None: the covariance is estimated natively from `solver` and `shrinkage`. Default: None.
+	CovarianceEstimator Opt[Estimator] `ml:"covariance_estimator"` // The estimator of the class covariances, for 'eigen' with shrinkage=None: EmpiricalCovariance, ShrunkCovariance, LedoitWolf, OAS, GraphicalLasso, GraphicalLassoCV, MinCovDet or EllipticEnvelope. It is copied, fitted on the rows of each class, and its covariance_ is used. None uses `shrinkage`. Default: None.
 	Device              Opt[string]    `ml:"device"`               // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
 
@@ -6187,7 +6208,7 @@ type BaggingClassifierParams struct {
 	Bootstrap         Opt[bool]      `ml:"bootstrap"`          // Draw rows with replacement. Default: True.
 	BootstrapFeatures Opt[bool]      `ml:"bootstrap_features"` // Draw features with replacement. Default: False.
 	OobScore          Opt[bool]      `ml:"oob_score"`          // Score the ensemble on the rows each member did not draw. Requires bootstrap=True. Default: False.
-	WarmStart         Opt[bool]      `ml:"warm_start"`         // Only False is accepted; True raises NotImplementedError. Default: False.
+	WarmStart         Opt[bool]      `ml:"warm_start"`         // When True, a fit of a fitted ensemble keeps its members and fits n_estimators - len(estimators_) more; otherwise, or before the first fit, every member is fitted anew. Each member's rows, features and seed come from random_state and its place, so an ensemble grown from 5 to 10 members keeps its first five and holds the same ten as one fitted at once on the same data. A smaller n_estimators raises ValueError; an unchanged one warns and fits nothing; oob_score=True with it, and a refit on another number of features or classes, raise ValueError. estimators_samples_ and estimators_features_ answer for every member. Default: False.
 	NJobs             Opt[int]       `ml:"n_jobs"`             // The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
 	RandomState       Opt[Value]     `ml:"random_state"`       // Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same. Each member's random_state is set from this seed, so a RandomStream the estimator names is never drawn; where the estimator is itself a meta-estimator, a RandomStream below it is replaced by seeds from this seed for each member, and an integer below it is kept. Default: None.
 	Verbose           Opt[int]       `ml:"verbose"`            // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
@@ -6292,7 +6313,7 @@ type BaggingRegressorParams struct {
 	Bootstrap         Opt[bool]      `ml:"bootstrap"`          // Draw rows with replacement. Default: True.
 	BootstrapFeatures Opt[bool]      `ml:"bootstrap_features"` // Draw features with replacement. Default: False.
 	OobScore          Opt[bool]      `ml:"oob_score"`          // Score the ensemble on the rows each member did not draw. Requires bootstrap=True. Default: False.
-	WarmStart         Opt[bool]      `ml:"warm_start"`         // Only False is accepted; True raises NotImplementedError. Default: False.
+	WarmStart         Opt[bool]      `ml:"warm_start"`         // When True, a fit of a fitted ensemble keeps its members and fits n_estimators - len(estimators_) more; otherwise, or before the first fit, every member is fitted anew. Each member's rows, features and seed come from random_state and its place, so an ensemble grown from 5 to 10 members keeps its first five and holds the same ten as one fitted at once on the same data. A smaller n_estimators raises ValueError; an unchanged one warns and fits nothing; oob_score=True with it, and a refit on another number of features or classes, raise ValueError. estimators_samples_ and estimators_features_ answer for every member. Default: False.
 	NJobs             Opt[int]       `ml:"n_jobs"`             // The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
 	RandomState       Opt[Value]     `ml:"random_state"`       // Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same. Each member's random_state is set from this seed, so a RandomStream the estimator names is never drawn; where the estimator is itself a meta-estimator, a RandomStream below it is replaced by seeds from this seed for each member, and an integer below it is kept. Default: None.
 	Verbose           Opt[int]       `ml:"verbose"`            // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
@@ -6650,15 +6671,16 @@ var gridSearchCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, qu
 // parameters go to cv_results_, and the candidate with the best mean test score gives best_params_,
 // best_index_ and best_score_. With refit (True, or the metric to choose by for several scorers)
 // best_estimator_ is then fitted on all of X and y. X is (n_samples, n_features); y the targets or
-// labels (None for an unsupervised estimator); groups the group of each row for a group splitter. A
-// candidate whose fit fails scores error_score, or the fit raises when error_score is 'raise'.
-// Returns the estimator.
+// labels (None for an unsupervised estimator); groups the group of each row for a group splitter;
+// sample_weight, one weight per row, weights every fit and every score whose scorer takes weights
+// (one that takes none warns and scores without them). A candidate whose fit fails scores
+// error_score, or the fit raises when error_score is 'raise'. Returns the estimator.
 //
 // Keyword options (Keyword(name, value)):
 //   - groups: Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...);
 //     ignored by any other cv (default None).
 //
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. Its keyword options: Args(GridSearchCVFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: Args(GridSearchCVFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GridSearchCV) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(gridSearchCVFitMethod, x, y, opts)
 	return err
@@ -6778,14 +6800,16 @@ var randomizedSearchCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput:
 // parameters go to cv_results_, and the candidate with the best mean test score gives best_params_,
 // best_index_ and best_score_. With refit best_estimator_ is then fitted on all of X and y. X is
 // (n_samples, n_features); y the targets or labels (None for an unsupervised estimator); groups the
-// group of each row for a group splitter. A candidate whose fit fails scores error_score, or the
-// fit raises when error_score is 'raise'. Returns the estimator.
+// group of each row for a group splitter; sample_weight, one weight per row, weights every fit and
+// every score whose scorer takes weights (one that takes none warns and scores without them). A
+// candidate whose fit fails scores error_score, or the fit raises when error_score is 'raise'.
+// Returns the estimator.
 //
 // Keyword options (Keyword(name, value)):
 //   - groups: Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...);
 //     ignored by any other cv (default None).
 //
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. Its keyword options: Args(RandomizedSearchCVFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: Args(RandomizedSearchCVFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomizedSearchCV) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(randomizedSearchCVFitMethod, x, y, opts)
 	return err
@@ -6912,13 +6936,15 @@ var halvingGridSearchCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput
 // (aggressive_elimination drops more candidates early when the resource is short). Every round's
 // scores go to cv_results_ (with its iteration and resource); the best candidate of the last round
 // gives best_params_, best_index_ and best_score_, and with refit best_estimator_ is fitted on all
-// of X and y. groups is the group of each row for a group splitter. Returns the estimator.
+// of X and y. groups is the group of each row for a group splitter; sample_weight, one weight per
+// row, weights every fit and every score whose scorer takes weights (one that takes none warns and
+// scores without them). Returns the estimator.
 //
 // Keyword options (Keyword(name, value)):
 //   - groups: Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...);
 //     ignored by any other cv (default None).
 //
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. Its keyword options: Args(HalvingGridSearchCVFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: Args(HalvingGridSearchCVFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HalvingGridSearchCV) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(halvingGridSearchCVFitMethod, x, y, opts)
 	return err
@@ -7085,14 +7111,15 @@ var halvingRandomSearchCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutp
 // / factor go on to the next round with factor times the resource, until one round's candidates
 // remain or max_resources is reached. Every round's scores go to cv_results_; the best candidate of
 // the last round gives best_params_, best_index_ and best_score_, and with refit best_estimator_ is
-// fitted on all of X and y. groups is the group of each row for a group splitter. Returns the
-// estimator.
+// fitted on all of X and y. groups is the group of each row for a group splitter; sample_weight,
+// one weight per row, weights every fit and every score whose scorer takes weights (one that takes
+// none warns and scores without them). Returns the estimator.
 //
 // Keyword options (Keyword(name, value)):
 //   - groups: Group labels for a splitter that reads them; ignored by any other cv. C: integer
 //     group ids, one per row (default None).
 //
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. Its keyword options: Args(HalvingRandomSearchCVFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: Args(HalvingRandomSearchCVFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HalvingRandomSearchCV) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(halvingRandomSearchCVFitMethod, x, y, opts)
 	return err
@@ -10435,12 +10462,21 @@ type AutoThetaParams struct {
 }
 type AutoThetaPredictArgs struct {
 	H     Opt[int]   `ml:"h"`     // Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level Opt[Value] `ml:"level"` // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+	Level Opt[Value] `ml:"level"` // Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as predict_interval does; None returns the forecasts alone. Default: None.
+}
+type AutoThetaPredictIntervalArgs struct {
+	H     Opt[int]   `ml:"h"`     // Forecast horizon, a whole number of at least 1. Required.
+	Level Opt[Value] `ml:"level"` // The confidence levels in percent, each in [0, 100), for example [80, 95]. Required.
 }
 type AutoThetaForecastArgs struct {
 	H      Opt[int]   `ml:"h"`      // Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level  Opt[Value] `ml:"level"`  // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
-	Fitted Opt[bool]  `ml:"fitted"` // In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
+	Level  Opt[Value] `ml:"level"`  // Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as forecast_interval does; None returns the forecasts alone. Default: None.
+	Fitted Opt[bool]  `ml:"fitted"` // Also return the in-sample fitted values, as forecast_interval does. Default: False.
+}
+type AutoThetaForecastIntervalArgs struct {
+	H      Opt[int]   `ml:"h"`      // Forecast horizon, a whole number of at least 1. Required.
+	Level  Opt[Value] `ml:"level"`  // The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives no interval. Default: None.
+	Fitted Opt[bool]  `ml:"fitted"` // Also return the in-sample fitted values. Default: False.
 }
 
 func (e *AutoTheta) bind(m *Model) {
@@ -10471,18 +10507,46 @@ var autoThetaPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutp
 
 // Predict: Forecast h steps past the end of every fitted series: predict(h, X=None, level=None)
 // returns the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a
-// vector for one series). X is ignored; level must be None (prediction intervals are not offered).
-// Raises ValueError when h is not a whole number of at least 0, and NotFittedError before fit.
+// vector for one series). X is ignored; level gives confidence levels whose prediction intervals
+// are returned too (predict_interval). Raises ValueError when h is not a whole number of at least
+// 0, and NotFittedError before fit.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0
 //     gives an empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
+//   - level: Confidence levels in percent (level=[80, 95]) whose prediction intervals to return
+//     with the forecasts, as predict_interval does; None returns the forecasts alone (default
+//     None).
 //
 // Predict returns the Python method predict: its outputs by name (predict), each read once from the core's RESULT. Its keyword options: Args(AutoThetaPredictArgs{...}), or Arg(name, v) by name.
 func (e *AutoTheta) Predict(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(autoThetaPredictMethod, nil, nil, opts)
+}
+
+var autoThetaPredictIntervalMethod = &methodInfo{name: "predict_interval", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[AutoThetaPredictIntervalArgs]}
+
+// PredictInterval: Forecast h steps past the end of every fitted series with a central prediction
+// interval for each confidence level: the forecasts predict(h) returns and, about each, the bounds
+// of the normal distribution of the model's forecast error. The error's variance grows with the
+// step as the fitted model says. Statsforecast draws sample paths of the theta models with a seed
+// and reports their quantiles; here the same distribution is computed exactly, so no random number
+// enters. Raises ValueError for a level outside [0, 100), for h below 1 and for an ETS model with
+// additive errors and a multiplicative season, which has no such variance in closed form;
+// NotFittedError before fit.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: Forecast horizon, a whole number of at least 1 (required).
+//   - level: The confidence levels in percent, each in [0, 100), for example [80, 95] (required).
+//
+// Outputs:
+//   - mean: The point forecasts, shape (h,) for one series, (n_series, h) for several.
+//   - lo: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for
+//     one series, (n_series, h, n_levels) for several.
+//   - hi: The upper bounds, in the shape of lo.
+//
+// PredictInterval returns the Python method predict_interval: its outputs by name (mean, lo, hi), each read once from the core's RESULT. Its keyword options: Args(AutoThetaPredictIntervalArgs{...}), or Arg(name, v) by name.
+func (e *AutoTheta) PredictInterval(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(autoThetaPredictIntervalMethod, nil, nil, opts)
 }
 
 var autoThetaForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: true, result: true, args: argsOf[AutoThetaForecastArgs]}
@@ -10490,21 +10554,48 @@ var autoThetaForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput
 // Forecast: Fit the model to y and forecast h steps past its end in one call: forecast(y, h,
 // X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the point
 // forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series).
-// X and X_future are ignored; level must be None and fitted False (prediction intervals and
-// in-sample fitted values are not offered). Raises ValueError when h is not a whole number of at
-// least 0.
+// X and X_future are ignored; level asks prediction intervals and fitted the in-sample fitted
+// values, as forecast_interval does. Raises ValueError when h is not a whole number of at least 0.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0
 //     gives an empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
-//   - fitted: In-sample fitted values are not supported; True raises NotImplementedError (default
-//     False).
+//   - level: Confidence levels in percent (level=[80, 95]) whose prediction intervals to return
+//     with the forecasts, as forecast_interval does; None returns the forecasts alone (default
+//     None).
+//   - fitted: Also return the in-sample fitted values, as forecast_interval does (default False).
 //
 // Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(AutoThetaForecastArgs{...}), or Arg(name, v) by name.
 func (e *AutoTheta) Forecast(y Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(autoThetaForecastMethod, nil, y, opts)
+}
+
+var autoThetaForecastIntervalMethod = &methodInfo{name: "forecast_interval", op: opFit, fitOutput: opPredictStd, query: -1, takesY: true, noX: true, result: true, args: argsOf[AutoThetaForecastIntervalArgs]}
+
+// ForecastInterval: Fit the model to y and forecast h steps past its end in one call, with the
+// prediction intervals of predict_interval for each confidence level given and, with fitted, the
+// in-sample fitted values (the one-step forecast of every observation) and their intervals: the
+// fitted value plus and minus a normal quantile of the residuals' standard deviation. An output
+// that was not asked is absent. Raises as fit and predict_interval do.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: Forecast horizon, a whole number of at least 1 (required).
+//   - level: The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives
+//     no interval (default None).
+//   - fitted: Also return the in-sample fitted values (default False).
+//
+// Outputs:
+//   - mean: The point forecasts, shape (h,) for one series, (n_series, h) for several.
+//   - lo: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for
+//     one series, (n_series, h, n_levels) for several.
+//   - hi: The upper bounds, in the shape of lo.
+//   - fitted: The fitted values, shape (n_obs,) for one series, (n_series, n_obs) for several.
+//   - fitted_lo: Their lower bounds, one per level on the last axis.
+//   - fitted_hi: Their upper bounds, one per level on the last axis.
+//
+// ForecastInterval fits the model on y and returns its outputs by name (mean, lo, hi, fitted, fitted_lo, fitted_hi), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(AutoThetaForecastIntervalArgs{...}), or Arg(name, v) by name.
+func (e *AutoTheta) ForecastInterval(y Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(autoThetaForecastIntervalMethod, nil, y, opts)
 }
 
 // Y returns the fitted attribute y_: The fitted series, one row per series.
@@ -10518,7 +10609,7 @@ func (e *AutoTheta) Info() (*Matrix[float32], error) {
 // ModelAttr returns the fitted attribute model_: The theta model used for each series. Set by `predict`.
 func (e *AutoTheta) ModelAttr() ([]string, error) { return attributeTexts(modelOf(e), "model_") }
 
-var autoThetaInfo = &estimatorInfo{name: "AutoTheta", params: paramsOf[AutoThetaParams], wrap: wrapAs[AutoTheta], fit: autoThetaFitMethod, methods: []*methodInfo{autoThetaFitMethod, autoThetaPredictMethod, autoThetaForecastMethod}, attributes: []string{"y_", "info_", "model_"}}
+var autoThetaInfo = &estimatorInfo{name: "AutoTheta", params: paramsOf[AutoThetaParams], wrap: wrapAs[AutoTheta], fit: autoThetaFitMethod, methods: []*methodInfo{autoThetaFitMethod, autoThetaPredictMethod, autoThetaPredictIntervalMethod, autoThetaForecastMethod, autoThetaForecastIntervalMethod}, attributes: []string{"y_", "info_", "model_"}}
 
 // Theta is The standard theta model (STM).
 //
@@ -10539,12 +10630,21 @@ type ThetaParams struct {
 }
 type ThetaPredictArgs struct {
 	H     Opt[int]   `ml:"h"`     // Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level Opt[Value] `ml:"level"` // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+	Level Opt[Value] `ml:"level"` // Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as predict_interval does; None returns the forecasts alone. Default: None.
+}
+type ThetaPredictIntervalArgs struct {
+	H     Opt[int]   `ml:"h"`     // Forecast horizon, a whole number of at least 1. Required.
+	Level Opt[Value] `ml:"level"` // The confidence levels in percent, each in [0, 100), for example [80, 95]. Required.
 }
 type ThetaForecastArgs struct {
 	H      Opt[int]   `ml:"h"`      // Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level  Opt[Value] `ml:"level"`  // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
-	Fitted Opt[bool]  `ml:"fitted"` // In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
+	Level  Opt[Value] `ml:"level"`  // Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as forecast_interval does; None returns the forecasts alone. Default: None.
+	Fitted Opt[bool]  `ml:"fitted"` // Also return the in-sample fitted values, as forecast_interval does. Default: False.
+}
+type ThetaForecastIntervalArgs struct {
+	H      Opt[int]   `ml:"h"`      // Forecast horizon, a whole number of at least 1. Required.
+	Level  Opt[Value] `ml:"level"`  // The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives no interval. Default: None.
+	Fitted Opt[bool]  `ml:"fitted"` // Also return the in-sample fitted values. Default: False.
 }
 
 func (e *Theta) bind(m *Model) {
@@ -10575,18 +10675,46 @@ var thetaPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 
 
 // Predict: Forecast h steps past the end of every fitted series: predict(h, X=None, level=None)
 // returns the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a
-// vector for one series). X is ignored; level must be None (prediction intervals are not offered).
-// Raises ValueError when h is not a whole number of at least 0, and NotFittedError before fit.
+// vector for one series). X is ignored; level gives confidence levels whose prediction intervals
+// are returned too (predict_interval). Raises ValueError when h is not a whole number of at least
+// 0, and NotFittedError before fit.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0
 //     gives an empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
+//   - level: Confidence levels in percent (level=[80, 95]) whose prediction intervals to return
+//     with the forecasts, as predict_interval does; None returns the forecasts alone (default
+//     None).
 //
 // Predict returns the Python method predict: its outputs by name (predict), each read once from the core's RESULT. Its keyword options: Args(ThetaPredictArgs{...}), or Arg(name, v) by name.
 func (e *Theta) Predict(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(thetaPredictMethod, nil, nil, opts)
+}
+
+var thetaPredictIntervalMethod = &methodInfo{name: "predict_interval", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[ThetaPredictIntervalArgs]}
+
+// PredictInterval: Forecast h steps past the end of every fitted series with a central prediction
+// interval for each confidence level: the forecasts predict(h) returns and, about each, the bounds
+// of the normal distribution of the model's forecast error. The error's variance grows with the
+// step as the fitted model says. Statsforecast draws sample paths of the theta models with a seed
+// and reports their quantiles; here the same distribution is computed exactly, so no random number
+// enters. Raises ValueError for a level outside [0, 100), for h below 1 and for an ETS model with
+// additive errors and a multiplicative season, which has no such variance in closed form;
+// NotFittedError before fit.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: Forecast horizon, a whole number of at least 1 (required).
+//   - level: The confidence levels in percent, each in [0, 100), for example [80, 95] (required).
+//
+// Outputs:
+//   - mean: The point forecasts, shape (h,) for one series, (n_series, h) for several.
+//   - lo: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for
+//     one series, (n_series, h, n_levels) for several.
+//   - hi: The upper bounds, in the shape of lo.
+//
+// PredictInterval returns the Python method predict_interval: its outputs by name (mean, lo, hi), each read once from the core's RESULT. Its keyword options: Args(ThetaPredictIntervalArgs{...}), or Arg(name, v) by name.
+func (e *Theta) PredictInterval(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(thetaPredictIntervalMethod, nil, nil, opts)
 }
 
 var thetaForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: true, result: true, args: argsOf[ThetaForecastArgs]}
@@ -10594,21 +10722,48 @@ var thetaForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: op
 // Forecast: Fit the model to y and forecast h steps past its end in one call: forecast(y, h,
 // X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the point
 // forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series).
-// X and X_future are ignored; level must be None and fitted False (prediction intervals and
-// in-sample fitted values are not offered). Raises ValueError when h is not a whole number of at
-// least 0.
+// X and X_future are ignored; level asks prediction intervals and fitted the in-sample fitted
+// values, as forecast_interval does. Raises ValueError when h is not a whole number of at least 0.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0
 //     gives an empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
-//   - fitted: In-sample fitted values are not supported; True raises NotImplementedError (default
-//     False).
+//   - level: Confidence levels in percent (level=[80, 95]) whose prediction intervals to return
+//     with the forecasts, as forecast_interval does; None returns the forecasts alone (default
+//     None).
+//   - fitted: Also return the in-sample fitted values, as forecast_interval does (default False).
 //
 // Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(ThetaForecastArgs{...}), or Arg(name, v) by name.
 func (e *Theta) Forecast(y Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(thetaForecastMethod, nil, y, opts)
+}
+
+var thetaForecastIntervalMethod = &methodInfo{name: "forecast_interval", op: opFit, fitOutput: opPredictStd, query: -1, takesY: true, noX: true, result: true, args: argsOf[ThetaForecastIntervalArgs]}
+
+// ForecastInterval: Fit the model to y and forecast h steps past its end in one call, with the
+// prediction intervals of predict_interval for each confidence level given and, with fitted, the
+// in-sample fitted values (the one-step forecast of every observation) and their intervals: the
+// fitted value plus and minus a normal quantile of the residuals' standard deviation. An output
+// that was not asked is absent. Raises as fit and predict_interval do.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: Forecast horizon, a whole number of at least 1 (required).
+//   - level: The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives
+//     no interval (default None).
+//   - fitted: Also return the in-sample fitted values (default False).
+//
+// Outputs:
+//   - mean: The point forecasts, shape (h,) for one series, (n_series, h) for several.
+//   - lo: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for
+//     one series, (n_series, h, n_levels) for several.
+//   - hi: The upper bounds, in the shape of lo.
+//   - fitted: The fitted values, shape (n_obs,) for one series, (n_series, n_obs) for several.
+//   - fitted_lo: Their lower bounds, one per level on the last axis.
+//   - fitted_hi: Their upper bounds, one per level on the last axis.
+//
+// ForecastInterval fits the model on y and returns its outputs by name (mean, lo, hi, fitted, fitted_lo, fitted_hi), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(ThetaForecastIntervalArgs{...}), or Arg(name, v) by name.
+func (e *Theta) ForecastInterval(y Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(thetaForecastIntervalMethod, nil, y, opts)
 }
 
 // Y returns the fitted attribute y_: The fitted series, one row per series.
@@ -10622,7 +10777,7 @@ func (e *Theta) Info() (*Matrix[float32], error) {
 // ModelAttr returns the fitted attribute model_: The theta model used for each series. Set by `predict`.
 func (e *Theta) ModelAttr() ([]string, error) { return attributeTexts(modelOf(e), "model_") }
 
-var thetaInfo = &estimatorInfo{name: "Theta", params: paramsOf[ThetaParams], wrap: wrapAs[Theta], fit: thetaFitMethod, methods: []*methodInfo{thetaFitMethod, thetaPredictMethod, thetaForecastMethod}, attributes: []string{"y_", "info_", "model_"}}
+var thetaInfo = &estimatorInfo{name: "Theta", params: paramsOf[ThetaParams], wrap: wrapAs[Theta], fit: thetaFitMethod, methods: []*methodInfo{thetaFitMethod, thetaPredictMethod, thetaPredictIntervalMethod, thetaForecastMethod, thetaForecastIntervalMethod}, attributes: []string{"y_", "info_", "model_"}}
 
 // OptimizedTheta is The optimized theta model (OTM).
 //
@@ -10643,12 +10798,21 @@ type OptimizedThetaParams struct {
 }
 type OptimizedThetaPredictArgs struct {
 	H     Opt[int]   `ml:"h"`     // Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level Opt[Value] `ml:"level"` // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+	Level Opt[Value] `ml:"level"` // Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as predict_interval does; None returns the forecasts alone. Default: None.
+}
+type OptimizedThetaPredictIntervalArgs struct {
+	H     Opt[int]   `ml:"h"`     // Forecast horizon, a whole number of at least 1. Required.
+	Level Opt[Value] `ml:"level"` // The confidence levels in percent, each in [0, 100), for example [80, 95]. Required.
 }
 type OptimizedThetaForecastArgs struct {
 	H      Opt[int]   `ml:"h"`      // Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level  Opt[Value] `ml:"level"`  // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
-	Fitted Opt[bool]  `ml:"fitted"` // In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
+	Level  Opt[Value] `ml:"level"`  // Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as forecast_interval does; None returns the forecasts alone. Default: None.
+	Fitted Opt[bool]  `ml:"fitted"` // Also return the in-sample fitted values, as forecast_interval does. Default: False.
+}
+type OptimizedThetaForecastIntervalArgs struct {
+	H      Opt[int]   `ml:"h"`      // Forecast horizon, a whole number of at least 1. Required.
+	Level  Opt[Value] `ml:"level"`  // The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives no interval. Default: None.
+	Fitted Opt[bool]  `ml:"fitted"` // Also return the in-sample fitted values. Default: False.
 }
 
 func (e *OptimizedTheta) bind(m *Model) {
@@ -10679,18 +10843,46 @@ var optimizedThetaPredictMethod = &methodInfo{name: "predict", op: opPredict, fi
 
 // Predict: Forecast h steps past the end of every fitted series: predict(h, X=None, level=None)
 // returns the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a
-// vector for one series). X is ignored; level must be None (prediction intervals are not offered).
-// Raises ValueError when h is not a whole number of at least 0, and NotFittedError before fit.
+// vector for one series). X is ignored; level gives confidence levels whose prediction intervals
+// are returned too (predict_interval). Raises ValueError when h is not a whole number of at least
+// 0, and NotFittedError before fit.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0
 //     gives an empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
+//   - level: Confidence levels in percent (level=[80, 95]) whose prediction intervals to return
+//     with the forecasts, as predict_interval does; None returns the forecasts alone (default
+//     None).
 //
 // Predict returns the Python method predict: its outputs by name (predict), each read once from the core's RESULT. Its keyword options: Args(OptimizedThetaPredictArgs{...}), or Arg(name, v) by name.
 func (e *OptimizedTheta) Predict(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(optimizedThetaPredictMethod, nil, nil, opts)
+}
+
+var optimizedThetaPredictIntervalMethod = &methodInfo{name: "predict_interval", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[OptimizedThetaPredictIntervalArgs]}
+
+// PredictInterval: Forecast h steps past the end of every fitted series with a central prediction
+// interval for each confidence level: the forecasts predict(h) returns and, about each, the bounds
+// of the normal distribution of the model's forecast error. The error's variance grows with the
+// step as the fitted model says. Statsforecast draws sample paths of the theta models with a seed
+// and reports their quantiles; here the same distribution is computed exactly, so no random number
+// enters. Raises ValueError for a level outside [0, 100), for h below 1 and for an ETS model with
+// additive errors and a multiplicative season, which has no such variance in closed form;
+// NotFittedError before fit.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: Forecast horizon, a whole number of at least 1 (required).
+//   - level: The confidence levels in percent, each in [0, 100), for example [80, 95] (required).
+//
+// Outputs:
+//   - mean: The point forecasts, shape (h,) for one series, (n_series, h) for several.
+//   - lo: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for
+//     one series, (n_series, h, n_levels) for several.
+//   - hi: The upper bounds, in the shape of lo.
+//
+// PredictInterval returns the Python method predict_interval: its outputs by name (mean, lo, hi), each read once from the core's RESULT. Its keyword options: Args(OptimizedThetaPredictIntervalArgs{...}), or Arg(name, v) by name.
+func (e *OptimizedTheta) PredictInterval(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(optimizedThetaPredictIntervalMethod, nil, nil, opts)
 }
 
 var optimizedThetaForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: true, result: true, args: argsOf[OptimizedThetaForecastArgs]}
@@ -10698,21 +10890,48 @@ var optimizedThetaForecastMethod = &methodInfo{name: "forecast", op: opFit, fitO
 // Forecast: Fit the model to y and forecast h steps past its end in one call: forecast(y, h,
 // X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the point
 // forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series).
-// X and X_future are ignored; level must be None and fitted False (prediction intervals and
-// in-sample fitted values are not offered). Raises ValueError when h is not a whole number of at
-// least 0.
+// X and X_future are ignored; level asks prediction intervals and fitted the in-sample fitted
+// values, as forecast_interval does. Raises ValueError when h is not a whole number of at least 0.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0
 //     gives an empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
-//   - fitted: In-sample fitted values are not supported; True raises NotImplementedError (default
-//     False).
+//   - level: Confidence levels in percent (level=[80, 95]) whose prediction intervals to return
+//     with the forecasts, as forecast_interval does; None returns the forecasts alone (default
+//     None).
+//   - fitted: Also return the in-sample fitted values, as forecast_interval does (default False).
 //
 // Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(OptimizedThetaForecastArgs{...}), or Arg(name, v) by name.
 func (e *OptimizedTheta) Forecast(y Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(optimizedThetaForecastMethod, nil, y, opts)
+}
+
+var optimizedThetaForecastIntervalMethod = &methodInfo{name: "forecast_interval", op: opFit, fitOutput: opPredictStd, query: -1, takesY: true, noX: true, result: true, args: argsOf[OptimizedThetaForecastIntervalArgs]}
+
+// ForecastInterval: Fit the model to y and forecast h steps past its end in one call, with the
+// prediction intervals of predict_interval for each confidence level given and, with fitted, the
+// in-sample fitted values (the one-step forecast of every observation) and their intervals: the
+// fitted value plus and minus a normal quantile of the residuals' standard deviation. An output
+// that was not asked is absent. Raises as fit and predict_interval do.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: Forecast horizon, a whole number of at least 1 (required).
+//   - level: The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives
+//     no interval (default None).
+//   - fitted: Also return the in-sample fitted values (default False).
+//
+// Outputs:
+//   - mean: The point forecasts, shape (h,) for one series, (n_series, h) for several.
+//   - lo: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for
+//     one series, (n_series, h, n_levels) for several.
+//   - hi: The upper bounds, in the shape of lo.
+//   - fitted: The fitted values, shape (n_obs,) for one series, (n_series, n_obs) for several.
+//   - fitted_lo: Their lower bounds, one per level on the last axis.
+//   - fitted_hi: Their upper bounds, one per level on the last axis.
+//
+// ForecastInterval fits the model on y and returns its outputs by name (mean, lo, hi, fitted, fitted_lo, fitted_hi), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(OptimizedThetaForecastIntervalArgs{...}), or Arg(name, v) by name.
+func (e *OptimizedTheta) ForecastInterval(y Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(optimizedThetaForecastIntervalMethod, nil, y, opts)
 }
 
 // Y returns the fitted attribute y_: The fitted series, one row per series.
@@ -10730,7 +10949,7 @@ func (e *OptimizedTheta) ModelAttr() ([]string, error) {
 	return attributeTexts(modelOf(e), "model_")
 }
 
-var optimizedThetaInfo = &estimatorInfo{name: "OptimizedTheta", params: paramsOf[OptimizedThetaParams], wrap: wrapAs[OptimizedTheta], fit: optimizedThetaFitMethod, methods: []*methodInfo{optimizedThetaFitMethod, optimizedThetaPredictMethod, optimizedThetaForecastMethod}, attributes: []string{"y_", "info_", "model_"}}
+var optimizedThetaInfo = &estimatorInfo{name: "OptimizedTheta", params: paramsOf[OptimizedThetaParams], wrap: wrapAs[OptimizedTheta], fit: optimizedThetaFitMethod, methods: []*methodInfo{optimizedThetaFitMethod, optimizedThetaPredictMethod, optimizedThetaPredictIntervalMethod, optimizedThetaForecastMethod, optimizedThetaForecastIntervalMethod}, attributes: []string{"y_", "info_", "model_"}}
 
 // DynamicTheta is The dynamic standard theta model (DSTM).
 //
@@ -10751,12 +10970,21 @@ type DynamicThetaParams struct {
 }
 type DynamicThetaPredictArgs struct {
 	H     Opt[int]   `ml:"h"`     // Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level Opt[Value] `ml:"level"` // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+	Level Opt[Value] `ml:"level"` // Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as predict_interval does; None returns the forecasts alone. Default: None.
+}
+type DynamicThetaPredictIntervalArgs struct {
+	H     Opt[int]   `ml:"h"`     // Forecast horizon, a whole number of at least 1. Required.
+	Level Opt[Value] `ml:"level"` // The confidence levels in percent, each in [0, 100), for example [80, 95]. Required.
 }
 type DynamicThetaForecastArgs struct {
 	H      Opt[int]   `ml:"h"`      // Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level  Opt[Value] `ml:"level"`  // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
-	Fitted Opt[bool]  `ml:"fitted"` // In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
+	Level  Opt[Value] `ml:"level"`  // Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as forecast_interval does; None returns the forecasts alone. Default: None.
+	Fitted Opt[bool]  `ml:"fitted"` // Also return the in-sample fitted values, as forecast_interval does. Default: False.
+}
+type DynamicThetaForecastIntervalArgs struct {
+	H      Opt[int]   `ml:"h"`      // Forecast horizon, a whole number of at least 1. Required.
+	Level  Opt[Value] `ml:"level"`  // The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives no interval. Default: None.
+	Fitted Opt[bool]  `ml:"fitted"` // Also return the in-sample fitted values. Default: False.
 }
 
 func (e *DynamicTheta) bind(m *Model) {
@@ -10787,18 +11015,46 @@ var dynamicThetaPredictMethod = &methodInfo{name: "predict", op: opPredict, fitO
 
 // Predict: Forecast h steps past the end of every fitted series: predict(h, X=None, level=None)
 // returns the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a
-// vector for one series). X is ignored; level must be None (prediction intervals are not offered).
-// Raises ValueError when h is not a whole number of at least 0, and NotFittedError before fit.
+// vector for one series). X is ignored; level gives confidence levels whose prediction intervals
+// are returned too (predict_interval). Raises ValueError when h is not a whole number of at least
+// 0, and NotFittedError before fit.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0
 //     gives an empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
+//   - level: Confidence levels in percent (level=[80, 95]) whose prediction intervals to return
+//     with the forecasts, as predict_interval does; None returns the forecasts alone (default
+//     None).
 //
 // Predict returns the Python method predict: its outputs by name (predict), each read once from the core's RESULT. Its keyword options: Args(DynamicThetaPredictArgs{...}), or Arg(name, v) by name.
 func (e *DynamicTheta) Predict(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(dynamicThetaPredictMethod, nil, nil, opts)
+}
+
+var dynamicThetaPredictIntervalMethod = &methodInfo{name: "predict_interval", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[DynamicThetaPredictIntervalArgs]}
+
+// PredictInterval: Forecast h steps past the end of every fitted series with a central prediction
+// interval for each confidence level: the forecasts predict(h) returns and, about each, the bounds
+// of the normal distribution of the model's forecast error. The error's variance grows with the
+// step as the fitted model says. Statsforecast draws sample paths of the theta models with a seed
+// and reports their quantiles; here the same distribution is computed exactly, so no random number
+// enters. Raises ValueError for a level outside [0, 100), for h below 1 and for an ETS model with
+// additive errors and a multiplicative season, which has no such variance in closed form;
+// NotFittedError before fit.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: Forecast horizon, a whole number of at least 1 (required).
+//   - level: The confidence levels in percent, each in [0, 100), for example [80, 95] (required).
+//
+// Outputs:
+//   - mean: The point forecasts, shape (h,) for one series, (n_series, h) for several.
+//   - lo: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for
+//     one series, (n_series, h, n_levels) for several.
+//   - hi: The upper bounds, in the shape of lo.
+//
+// PredictInterval returns the Python method predict_interval: its outputs by name (mean, lo, hi), each read once from the core's RESULT. Its keyword options: Args(DynamicThetaPredictIntervalArgs{...}), or Arg(name, v) by name.
+func (e *DynamicTheta) PredictInterval(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(dynamicThetaPredictIntervalMethod, nil, nil, opts)
 }
 
 var dynamicThetaForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: true, result: true, args: argsOf[DynamicThetaForecastArgs]}
@@ -10806,21 +11062,48 @@ var dynamicThetaForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOut
 // Forecast: Fit the model to y and forecast h steps past its end in one call: forecast(y, h,
 // X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the point
 // forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series).
-// X and X_future are ignored; level must be None and fitted False (prediction intervals and
-// in-sample fitted values are not offered). Raises ValueError when h is not a whole number of at
-// least 0.
+// X and X_future are ignored; level asks prediction intervals and fitted the in-sample fitted
+// values, as forecast_interval does. Raises ValueError when h is not a whole number of at least 0.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0
 //     gives an empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
-//   - fitted: In-sample fitted values are not supported; True raises NotImplementedError (default
-//     False).
+//   - level: Confidence levels in percent (level=[80, 95]) whose prediction intervals to return
+//     with the forecasts, as forecast_interval does; None returns the forecasts alone (default
+//     None).
+//   - fitted: Also return the in-sample fitted values, as forecast_interval does (default False).
 //
 // Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(DynamicThetaForecastArgs{...}), or Arg(name, v) by name.
 func (e *DynamicTheta) Forecast(y Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(dynamicThetaForecastMethod, nil, y, opts)
+}
+
+var dynamicThetaForecastIntervalMethod = &methodInfo{name: "forecast_interval", op: opFit, fitOutput: opPredictStd, query: -1, takesY: true, noX: true, result: true, args: argsOf[DynamicThetaForecastIntervalArgs]}
+
+// ForecastInterval: Fit the model to y and forecast h steps past its end in one call, with the
+// prediction intervals of predict_interval for each confidence level given and, with fitted, the
+// in-sample fitted values (the one-step forecast of every observation) and their intervals: the
+// fitted value plus and minus a normal quantile of the residuals' standard deviation. An output
+// that was not asked is absent. Raises as fit and predict_interval do.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: Forecast horizon, a whole number of at least 1 (required).
+//   - level: The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives
+//     no interval (default None).
+//   - fitted: Also return the in-sample fitted values (default False).
+//
+// Outputs:
+//   - mean: The point forecasts, shape (h,) for one series, (n_series, h) for several.
+//   - lo: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for
+//     one series, (n_series, h, n_levels) for several.
+//   - hi: The upper bounds, in the shape of lo.
+//   - fitted: The fitted values, shape (n_obs,) for one series, (n_series, n_obs) for several.
+//   - fitted_lo: Their lower bounds, one per level on the last axis.
+//   - fitted_hi: Their upper bounds, one per level on the last axis.
+//
+// ForecastInterval fits the model on y and returns its outputs by name (mean, lo, hi, fitted, fitted_lo, fitted_hi), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(DynamicThetaForecastIntervalArgs{...}), or Arg(name, v) by name.
+func (e *DynamicTheta) ForecastInterval(y Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(dynamicThetaForecastIntervalMethod, nil, y, opts)
 }
 
 // Y returns the fitted attribute y_: The fitted series, one row per series.
@@ -10836,7 +11119,7 @@ func (e *DynamicTheta) Info() (*Matrix[float32], error) {
 // ModelAttr returns the fitted attribute model_: The theta model used for each series. Set by `predict`.
 func (e *DynamicTheta) ModelAttr() ([]string, error) { return attributeTexts(modelOf(e), "model_") }
 
-var dynamicThetaInfo = &estimatorInfo{name: "DynamicTheta", params: paramsOf[DynamicThetaParams], wrap: wrapAs[DynamicTheta], fit: dynamicThetaFitMethod, methods: []*methodInfo{dynamicThetaFitMethod, dynamicThetaPredictMethod, dynamicThetaForecastMethod}, attributes: []string{"y_", "info_", "model_"}}
+var dynamicThetaInfo = &estimatorInfo{name: "DynamicTheta", params: paramsOf[DynamicThetaParams], wrap: wrapAs[DynamicTheta], fit: dynamicThetaFitMethod, methods: []*methodInfo{dynamicThetaFitMethod, dynamicThetaPredictMethod, dynamicThetaPredictIntervalMethod, dynamicThetaForecastMethod, dynamicThetaForecastIntervalMethod}, attributes: []string{"y_", "info_", "model_"}}
 
 // DynamicOptimizedTheta is The dynamic optimized theta model (DOTM).
 //
@@ -10857,12 +11140,21 @@ type DynamicOptimizedThetaParams struct {
 }
 type DynamicOptimizedThetaPredictArgs struct {
 	H     Opt[int]   `ml:"h"`     // Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level Opt[Value] `ml:"level"` // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+	Level Opt[Value] `ml:"level"` // Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as predict_interval does; None returns the forecasts alone. Default: None.
+}
+type DynamicOptimizedThetaPredictIntervalArgs struct {
+	H     Opt[int]   `ml:"h"`     // Forecast horizon, a whole number of at least 1. Required.
+	Level Opt[Value] `ml:"level"` // The confidence levels in percent, each in [0, 100), for example [80, 95]. Required.
 }
 type DynamicOptimizedThetaForecastArgs struct {
 	H      Opt[int]   `ml:"h"`      // Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level  Opt[Value] `ml:"level"`  // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
-	Fitted Opt[bool]  `ml:"fitted"` // In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
+	Level  Opt[Value] `ml:"level"`  // Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as forecast_interval does; None returns the forecasts alone. Default: None.
+	Fitted Opt[bool]  `ml:"fitted"` // Also return the in-sample fitted values, as forecast_interval does. Default: False.
+}
+type DynamicOptimizedThetaForecastIntervalArgs struct {
+	H      Opt[int]   `ml:"h"`      // Forecast horizon, a whole number of at least 1. Required.
+	Level  Opt[Value] `ml:"level"`  // The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives no interval. Default: None.
+	Fitted Opt[bool]  `ml:"fitted"` // Also return the in-sample fitted values. Default: False.
 }
 
 func (e *DynamicOptimizedTheta) bind(m *Model) {
@@ -10893,18 +11185,46 @@ var dynamicOptimizedThetaPredictMethod = &methodInfo{name: "predict", op: opPred
 
 // Predict: Forecast h steps past the end of every fitted series: predict(h, X=None, level=None)
 // returns the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a
-// vector for one series). X is ignored; level must be None (prediction intervals are not offered).
-// Raises ValueError when h is not a whole number of at least 0, and NotFittedError before fit.
+// vector for one series). X is ignored; level gives confidence levels whose prediction intervals
+// are returned too (predict_interval). Raises ValueError when h is not a whole number of at least
+// 0, and NotFittedError before fit.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0
 //     gives an empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
+//   - level: Confidence levels in percent (level=[80, 95]) whose prediction intervals to return
+//     with the forecasts, as predict_interval does; None returns the forecasts alone (default
+//     None).
 //
 // Predict returns the Python method predict: its outputs by name (predict), each read once from the core's RESULT. Its keyword options: Args(DynamicOptimizedThetaPredictArgs{...}), or Arg(name, v) by name.
 func (e *DynamicOptimizedTheta) Predict(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(dynamicOptimizedThetaPredictMethod, nil, nil, opts)
+}
+
+var dynamicOptimizedThetaPredictIntervalMethod = &methodInfo{name: "predict_interval", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[DynamicOptimizedThetaPredictIntervalArgs]}
+
+// PredictInterval: Forecast h steps past the end of every fitted series with a central prediction
+// interval for each confidence level: the forecasts predict(h) returns and, about each, the bounds
+// of the normal distribution of the model's forecast error. The error's variance grows with the
+// step as the fitted model says. Statsforecast draws sample paths of the theta models with a seed
+// and reports their quantiles; here the same distribution is computed exactly, so no random number
+// enters. Raises ValueError for a level outside [0, 100), for h below 1 and for an ETS model with
+// additive errors and a multiplicative season, which has no such variance in closed form;
+// NotFittedError before fit.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: Forecast horizon, a whole number of at least 1 (required).
+//   - level: The confidence levels in percent, each in [0, 100), for example [80, 95] (required).
+//
+// Outputs:
+//   - mean: The point forecasts, shape (h,) for one series, (n_series, h) for several.
+//   - lo: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for
+//     one series, (n_series, h, n_levels) for several.
+//   - hi: The upper bounds, in the shape of lo.
+//
+// PredictInterval returns the Python method predict_interval: its outputs by name (mean, lo, hi), each read once from the core's RESULT. Its keyword options: Args(DynamicOptimizedThetaPredictIntervalArgs{...}), or Arg(name, v) by name.
+func (e *DynamicOptimizedTheta) PredictInterval(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(dynamicOptimizedThetaPredictIntervalMethod, nil, nil, opts)
 }
 
 var dynamicOptimizedThetaForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: true, result: true, args: argsOf[DynamicOptimizedThetaForecastArgs]}
@@ -10912,21 +11232,48 @@ var dynamicOptimizedThetaForecastMethod = &methodInfo{name: "forecast", op: opFi
 // Forecast: Fit the model to y and forecast h steps past its end in one call: forecast(y, h,
 // X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the point
 // forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series).
-// X and X_future are ignored; level must be None and fitted False (prediction intervals and
-// in-sample fitted values are not offered). Raises ValueError when h is not a whole number of at
-// least 0.
+// X and X_future are ignored; level asks prediction intervals and fitted the in-sample fitted
+// values, as forecast_interval does. Raises ValueError when h is not a whole number of at least 0.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0
 //     gives an empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
-//   - fitted: In-sample fitted values are not supported; True raises NotImplementedError (default
-//     False).
+//   - level: Confidence levels in percent (level=[80, 95]) whose prediction intervals to return
+//     with the forecasts, as forecast_interval does; None returns the forecasts alone (default
+//     None).
+//   - fitted: Also return the in-sample fitted values, as forecast_interval does (default False).
 //
 // Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(DynamicOptimizedThetaForecastArgs{...}), or Arg(name, v) by name.
 func (e *DynamicOptimizedTheta) Forecast(y Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(dynamicOptimizedThetaForecastMethod, nil, y, opts)
+}
+
+var dynamicOptimizedThetaForecastIntervalMethod = &methodInfo{name: "forecast_interval", op: opFit, fitOutput: opPredictStd, query: -1, takesY: true, noX: true, result: true, args: argsOf[DynamicOptimizedThetaForecastIntervalArgs]}
+
+// ForecastInterval: Fit the model to y and forecast h steps past its end in one call, with the
+// prediction intervals of predict_interval for each confidence level given and, with fitted, the
+// in-sample fitted values (the one-step forecast of every observation) and their intervals: the
+// fitted value plus and minus a normal quantile of the residuals' standard deviation. An output
+// that was not asked is absent. Raises as fit and predict_interval do.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: Forecast horizon, a whole number of at least 1 (required).
+//   - level: The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives
+//     no interval (default None).
+//   - fitted: Also return the in-sample fitted values (default False).
+//
+// Outputs:
+//   - mean: The point forecasts, shape (h,) for one series, (n_series, h) for several.
+//   - lo: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for
+//     one series, (n_series, h, n_levels) for several.
+//   - hi: The upper bounds, in the shape of lo.
+//   - fitted: The fitted values, shape (n_obs,) for one series, (n_series, n_obs) for several.
+//   - fitted_lo: Their lower bounds, one per level on the last axis.
+//   - fitted_hi: Their upper bounds, one per level on the last axis.
+//
+// ForecastInterval fits the model on y and returns its outputs by name (mean, lo, hi, fitted, fitted_lo, fitted_hi), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(DynamicOptimizedThetaForecastIntervalArgs{...}), or Arg(name, v) by name.
+func (e *DynamicOptimizedTheta) ForecastInterval(y Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(dynamicOptimizedThetaForecastIntervalMethod, nil, y, opts)
 }
 
 // Y returns the fitted attribute y_: The fitted series, one row per series.
@@ -10944,7 +11291,7 @@ func (e *DynamicOptimizedTheta) ModelAttr() ([]string, error) {
 	return attributeTexts(modelOf(e), "model_")
 }
 
-var dynamicOptimizedThetaInfo = &estimatorInfo{name: "DynamicOptimizedTheta", params: paramsOf[DynamicOptimizedThetaParams], wrap: wrapAs[DynamicOptimizedTheta], fit: dynamicOptimizedThetaFitMethod, methods: []*methodInfo{dynamicOptimizedThetaFitMethod, dynamicOptimizedThetaPredictMethod, dynamicOptimizedThetaForecastMethod}, attributes: []string{"y_", "info_", "model_"}}
+var dynamicOptimizedThetaInfo = &estimatorInfo{name: "DynamicOptimizedTheta", params: paramsOf[DynamicOptimizedThetaParams], wrap: wrapAs[DynamicOptimizedTheta], fit: dynamicOptimizedThetaFitMethod, methods: []*methodInfo{dynamicOptimizedThetaFitMethod, dynamicOptimizedThetaPredictMethod, dynamicOptimizedThetaPredictIntervalMethod, dynamicOptimizedThetaForecastMethod, dynamicOptimizedThetaForecastIntervalMethod}, attributes: []string{"y_", "info_", "model_"}}
 
 // ETS is Exponential smoothing (ETS) with a fixed model.
 //
@@ -10966,12 +11313,21 @@ type ETSParams struct {
 }
 type ETSPredictArgs struct {
 	H     Opt[int]   `ml:"h"`     // Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level Opt[Value] `ml:"level"` // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+	Level Opt[Value] `ml:"level"` // Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as predict_interval does; None returns the forecasts alone. Default: None.
+}
+type ETSPredictIntervalArgs struct {
+	H     Opt[int]   `ml:"h"`     // Forecast horizon, a whole number of at least 1. Required.
+	Level Opt[Value] `ml:"level"` // The confidence levels in percent, each in [0, 100), for example [80, 95]. Required.
 }
 type ETSForecastArgs struct {
 	H      Opt[int]   `ml:"h"`      // Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level  Opt[Value] `ml:"level"`  // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
-	Fitted Opt[bool]  `ml:"fitted"` // In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
+	Level  Opt[Value] `ml:"level"`  // Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as forecast_interval does; None returns the forecasts alone. Default: None.
+	Fitted Opt[bool]  `ml:"fitted"` // Also return the in-sample fitted values, as forecast_interval does. Default: False.
+}
+type ETSForecastIntervalArgs struct {
+	H      Opt[int]   `ml:"h"`      // Forecast horizon, a whole number of at least 1. Required.
+	Level  Opt[Value] `ml:"level"`  // The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives no interval. Default: None.
+	Fitted Opt[bool]  `ml:"fitted"` // Also return the in-sample fitted values. Default: False.
 }
 
 func (e *ETS) bind(m *Model) {
@@ -11002,18 +11358,46 @@ var eTSPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0,
 
 // Predict: Forecast h steps past the end of every fitted series: predict(h, X=None, level=None)
 // returns the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a
-// vector for one series). X is ignored; level must be None (prediction intervals are not offered).
-// Raises ValueError when h is not a whole number of at least 0, and NotFittedError before fit.
+// vector for one series). X is ignored; level gives confidence levels whose prediction intervals
+// are returned too (predict_interval). Raises ValueError when h is not a whole number of at least
+// 0, and NotFittedError before fit.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0
 //     gives an empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
+//   - level: Confidence levels in percent (level=[80, 95]) whose prediction intervals to return
+//     with the forecasts, as predict_interval does; None returns the forecasts alone (default
+//     None).
 //
 // Predict returns the Python method predict: its outputs by name (predict), each read once from the core's RESULT. Its keyword options: Args(ETSPredictArgs{...}), or Arg(name, v) by name.
 func (e *ETS) Predict(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(eTSPredictMethod, nil, nil, opts)
+}
+
+var eTSPredictIntervalMethod = &methodInfo{name: "predict_interval", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[ETSPredictIntervalArgs]}
+
+// PredictInterval: Forecast h steps past the end of every fitted series with a central prediction
+// interval for each confidence level: the forecasts predict(h) returns and, about each, a normal
+// quantile of the forecast error's standard deviation. The variance is the closed form of the
+// fitted model (Hyndman and others, Forecasting with Exponential Smoothing, chapter 6) and grows
+// with the step; the error variance is the sum of the squared errors over n_obs - k - 1 for k
+// estimated parameters. Raises ValueError for a level outside [0, 100), for h below 1 and for a
+// model with additive errors and a multiplicative season, which has no such variance in closed
+// form; NotFittedError before fit.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: Forecast horizon, a whole number of at least 1 (required).
+//   - level: The confidence levels in percent, each in [0, 100), for example [80, 95] (required).
+//
+// Outputs:
+//   - mean: The point forecasts, shape (h,) for one series, (n_series, h) for several.
+//   - lo: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for
+//     one series, (n_series, h, n_levels) for several.
+//   - hi: The upper bounds, in the shape of lo.
+//
+// PredictInterval returns the Python method predict_interval: its outputs by name (mean, lo, hi), each read once from the core's RESULT. Its keyword options: Args(ETSPredictIntervalArgs{...}), or Arg(name, v) by name.
+func (e *ETS) PredictInterval(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(eTSPredictIntervalMethod, nil, nil, opts)
 }
 
 var eTSForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: true, result: true, args: argsOf[ETSForecastArgs]}
@@ -11021,21 +11405,48 @@ var eTSForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPr
 // Forecast: Fit the model to y and forecast h steps past its end in one call: forecast(y, h,
 // X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the point
 // forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series).
-// X and X_future are ignored; level must be None and fitted False (prediction intervals and
-// in-sample fitted values are not offered). Raises ValueError when h is not a whole number of at
-// least 0.
+// X and X_future are ignored; level asks prediction intervals and fitted the in-sample fitted
+// values, as forecast_interval does. Raises ValueError when h is not a whole number of at least 0.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0
 //     gives an empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
-//   - fitted: In-sample fitted values are not supported; True raises NotImplementedError (default
-//     False).
+//   - level: Confidence levels in percent (level=[80, 95]) whose prediction intervals to return
+//     with the forecasts, as forecast_interval does; None returns the forecasts alone (default
+//     None).
+//   - fitted: Also return the in-sample fitted values, as forecast_interval does (default False).
 //
 // Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(ETSForecastArgs{...}), or Arg(name, v) by name.
 func (e *ETS) Forecast(y Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(eTSForecastMethod, nil, y, opts)
+}
+
+var eTSForecastIntervalMethod = &methodInfo{name: "forecast_interval", op: opFit, fitOutput: opPredictStd, query: -1, takesY: true, noX: true, result: true, args: argsOf[ETSForecastIntervalArgs]}
+
+// ForecastInterval: Fit the model to y and forecast h steps past its end in one call, with the
+// prediction intervals of predict_interval for each confidence level given and, with fitted, the
+// in-sample fitted values (the one-step forecast of every observation) and their intervals: the
+// fitted value plus and minus a normal quantile of the residuals' standard deviation. An output
+// that was not asked is absent. Raises as fit and predict_interval do.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: Forecast horizon, a whole number of at least 1 (required).
+//   - level: The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives
+//     no interval (default None).
+//   - fitted: Also return the in-sample fitted values (default False).
+//
+// Outputs:
+//   - mean: The point forecasts, shape (h,) for one series, (n_series, h) for several.
+//   - lo: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for
+//     one series, (n_series, h, n_levels) for several.
+//   - hi: The upper bounds, in the shape of lo.
+//   - fitted: The fitted values, shape (n_obs,) for one series, (n_series, n_obs) for several.
+//   - fitted_lo: Their lower bounds, one per level on the last axis.
+//   - fitted_hi: Their upper bounds, one per level on the last axis.
+//
+// ForecastInterval fits the model on y and returns its outputs by name (mean, lo, hi, fitted, fitted_lo, fitted_hi), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(ETSForecastIntervalArgs{...}), or Arg(name, v) by name.
+func (e *ETS) ForecastInterval(y Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(eTSForecastIntervalMethod, nil, y, opts)
 }
 
 // Y returns the fitted attribute y_: The fitted series, one row per series.
@@ -11059,7 +11470,7 @@ func (e *ETS) Resid() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "resid_")
 }
 
-var eTSInfo = &estimatorInfo{name: "ETS", params: paramsOf[ETSParams], wrap: wrapAs[ETS], fit: eTSFitMethod, methods: []*methodInfo{eTSFitMethod, eTSPredictMethod, eTSForecastMethod}, attributes: []string{"y_", "info_", "seasonal_states_", "fittedvalues_", "resid_"}}
+var eTSInfo = &estimatorInfo{name: "ETS", params: paramsOf[ETSParams], wrap: wrapAs[ETS], fit: eTSFitMethod, methods: []*methodInfo{eTSFitMethod, eTSPredictMethod, eTSPredictIntervalMethod, eTSForecastMethod, eTSForecastIntervalMethod}, attributes: []string{"y_", "info_", "seasonal_states_", "fittedvalues_", "resid_"}}
 
 // CrostonClassic is Croston's method for intermittent demand.
 //
@@ -11070,17 +11481,28 @@ type CrostonClassic struct {
 	meanVector[float32]
 }
 type CrostonClassicParams struct {
-	Alias       Opt[string] `ml:"alias"`        // A display name for the model, stored as ``alias``. Default: None.
-	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of 'fast', 'identical'. Default: None.
+	Alias                     Opt[string] `ml:"alias"`                       // A display name for the model, stored as ``alias``. Default: None.
+	PredictionIntervals       Opt[Value]  `ml:"prediction_intervals"`        // The calibration of the conformal prediction intervals, (n_windows, h): how many windows at the end of each series to forecast at fit (at least 2) and the steps of each, the longest horizon an interval can be asked for (statsforecast's ``ConformalIntervals(n_windows, h)``). None: no interval can be asked. A series shorter than n_windows * h + 1 observations uses as many whole windows as it has. Default: None.
+	PredictionIntervalsMethod Opt[string] `ml:"prediction_intervals_method"` // How the scores give an interval (the method of statsforecast's ``ConformalIntervals``): ``'conformal_distribution'`` takes the central quantiles of the forecast minus and plus the scores, ``'conformal_error'`` the forecast minus and plus one quantile of the scores. One of 'conformal_distribution', 'conformal_error'. Default: 'conformal_distribution'.
+	NumericMode               Opt[string] `ml:"numeric_mode"`                // Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of 'fast', 'identical'. Default: None.
 }
 type CrostonClassicPredictArgs struct {
 	H     Opt[int]   `ml:"h"`     // Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level Opt[Value] `ml:"level"` // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+	Level Opt[Value] `ml:"level"` // Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as predict_interval does; None returns the forecasts alone. Default: None.
+}
+type CrostonClassicPredictIntervalArgs struct {
+	H     Opt[int]   `ml:"h"`     // Forecast horizon, a whole number from 1 to the steps of prediction_intervals. Required.
+	Level Opt[Value] `ml:"level"` // The confidence levels in percent, each in [0, 100), for example [80, 95]. Required.
+}
+type CrostonClassicForecastIntervalArgs struct {
+	H      Opt[int]   `ml:"h"`      // Forecast horizon, a whole number of at least 1 (with level, at most the steps of prediction_intervals). Required.
+	Level  Opt[Value] `ml:"level"`  // The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives no interval. Default: None.
+	Fitted Opt[bool]  `ml:"fitted"` // Also return the in-sample fitted values. Default: False.
 }
 type CrostonClassicForecastArgs struct {
 	H      Opt[int]   `ml:"h"`      // Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level  Opt[Value] `ml:"level"`  // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
-	Fitted Opt[bool]  `ml:"fitted"` // In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
+	Level  Opt[Value] `ml:"level"`  // Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as forecast_interval does; None returns the forecasts alone. Default: None.
+	Fitted Opt[bool]  `ml:"fitted"` // Also return the in-sample fitted values, as forecast_interval does. Default: False.
 }
 
 func (e *CrostonClassic) bind(m *Model) {
@@ -11113,40 +11535,97 @@ var crostonClassicPredictMethod = &methodInfo{name: "predict", op: opPredict, fi
 // Predict: Forecast h steps past the end of every fitted series: predict(h, X=None, level=None)
 // returns under the key 'mean' a float32 array of shape (n_series, h) (a vector for one series),
 // each series' flat forecast of demand per period (the smoothed demand over the smoothed interval,
-// scaled as the method says). X is ignored; level must be None (prediction intervals are not
-// offered). Raises NotFittedError before fit.
+// scaled as the method says). X is ignored; level gives confidence levels whose prediction
+// intervals are returned too (predict_interval). Raises NotFittedError before fit.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an
 //     empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
+//   - level: Confidence levels in percent (level=[80, 95]) whose prediction intervals to return
+//     with the forecasts, as predict_interval does; None returns the forecasts alone (default
+//     None).
 //
 // Predict returns the Python method predict: its outputs by name (predict), each read once from the core's RESULT. Its keyword options: Args(CrostonClassicPredictArgs{...}), or Arg(name, v) by name.
 func (e *CrostonClassic) Predict(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(crostonClassicPredictMethod, nil, nil, opts)
 }
 
+var crostonClassicPredictIntervalMethod = &methodInfo{name: "predict_interval", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[CrostonClassicPredictIntervalArgs]}
+
+// PredictInterval: Forecast h steps past the end of every fitted series with a conformal prediction
+// interval for each confidence level. The class is made with prediction_intervals=(n_windows,
+// steps): fit forecasts each of the last n_windows windows of that many steps from the observations
+// before it and keeps the absolute errors, one score a window and step. The bounds of step j are
+// quantiles, interpolated linearly, of the forecast plus and minus the scores of step j
+// (prediction_intervals_method). Raises ValueError without prediction_intervals, for a level
+// outside [0, 100) and for h below 1 or above the calibrated steps; NotFittedError before fit.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: Forecast horizon, a whole number from 1 to the steps of prediction_intervals (required).
+//   - level: The confidence levels in percent, each in [0, 100), for example [80, 95] (required).
+//
+// Outputs:
+//   - mean: The point forecasts, shape (h,) for one series, (n_series, h) for several.
+//   - lo: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for
+//     one series, (n_series, h, n_levels) for several.
+//   - hi: The upper bounds, in the shape of lo.
+//
+// PredictInterval returns the Python method predict_interval: its outputs by name (mean, lo, hi), each read once from the core's RESULT. Its keyword options: Args(CrostonClassicPredictIntervalArgs{...}), or Arg(name, v) by name.
+func (e *CrostonClassic) PredictInterval(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(crostonClassicPredictIntervalMethod, nil, nil, opts)
+}
+
+var crostonClassicForecastIntervalMethod = &methodInfo{name: "forecast_interval", op: opFit, fitOutput: opPredictStd, query: -1, takesY: true, noX: true, result: true, args: argsOf[CrostonClassicForecastIntervalArgs]}
+
+// ForecastInterval: Fit the model to y and forecast h steps in one call, with the prediction
+// intervals of predict_interval for each confidence level given and, with fitted, the in-sample
+// fitted values: for each observation the forecast made from those before it, NaN for the first;
+// while there was no demand yet it is the observation before. Their intervals are the fitted value
+// plus and minus a normal quantile times the root of the squared residuals' sum over n_obs. An
+// output that was not asked is absent. Raises as fit and predict_interval do.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: Forecast horizon, a whole number of at least 1 (with level, at most the steps of
+//     prediction_intervals) (required).
+//   - level: The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives
+//     no interval (default None).
+//   - fitted: Also return the in-sample fitted values (default False).
+//
+// Outputs:
+//   - mean: The point forecasts, shape (h,) for one series, (n_series, h) for several.
+//   - lo: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for
+//     one series, (n_series, h, n_levels) for several.
+//   - hi: The upper bounds, in the shape of lo.
+//   - fitted: The fitted values, shape (n_obs,) for one series, (n_series, n_obs) for several.
+//   - fitted_lo: Their lower bounds, one per level on the last axis.
+//   - fitted_hi: Their upper bounds, one per level on the last axis.
+//
+// ForecastInterval fits the model on y and returns its outputs by name (mean, lo, hi, fitted, fitted_lo, fitted_hi), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(CrostonClassicForecastIntervalArgs{...}), or Arg(name, v) by name.
+func (e *CrostonClassic) ForecastInterval(y Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(crostonClassicForecastIntervalMethod, nil, y, opts)
+}
+
 var crostonClassicForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: true, result: true, args: argsOf[CrostonClassicForecastArgs]}
 
 // Forecast: Fit the model to y and forecast h steps in one call: forecast(y, h, X=None,
 // X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the 'mean' forecasts as
-// predict does. X_future is ignored; level must be None and fitted False.
+// predict does. X_future is ignored; level asks prediction intervals and fitted the in-sample
+// fitted values, as forecast_interval does.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an
 //     empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
-//   - fitted: In-sample fitted values are not supported; True raises NotImplementedError (default
-//     False).
+//   - level: Confidence levels in percent (level=[80, 95]) whose prediction intervals to return
+//     with the forecasts, as forecast_interval does; None returns the forecasts alone (default
+//     None).
+//   - fitted: Also return the in-sample fitted values, as forecast_interval does (default False).
 //
 // Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(CrostonClassicForecastArgs{...}), or Arg(name, v) by name.
 func (e *CrostonClassic) Forecast(y Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(crostonClassicForecastMethod, nil, y, opts)
 }
 
-var crostonClassicInfo = &estimatorInfo{name: "CrostonClassic", params: paramsOf[CrostonClassicParams], wrap: wrapAs[CrostonClassic], fit: crostonClassicFitMethod, methods: []*methodInfo{crostonClassicFitMethod, crostonClassicPredictMethod, crostonClassicForecastMethod}, attributes: []string{"mean_"}}
+var crostonClassicInfo = &estimatorInfo{name: "CrostonClassic", params: paramsOf[CrostonClassicParams], wrap: wrapAs[CrostonClassic], fit: crostonClassicFitMethod, methods: []*methodInfo{crostonClassicFitMethod, crostonClassicPredictMethod, crostonClassicPredictIntervalMethod, crostonClassicForecastIntervalMethod, crostonClassicForecastMethod}, attributes: []string{"mean_"}}
 
 // CrostonOptimized is Croston's method with optimized smoothing parameters.
 //
@@ -11157,17 +11636,28 @@ type CrostonOptimized struct {
 	meanVector[float32]
 }
 type CrostonOptimizedParams struct {
-	Alias       Opt[string] `ml:"alias"`        // A display name for the model, stored as ``alias``. Default: None.
-	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of 'fast', 'identical'. Default: None.
+	Alias                     Opt[string] `ml:"alias"`                       // A display name for the model, stored as ``alias``. Default: None.
+	PredictionIntervals       Opt[Value]  `ml:"prediction_intervals"`        // The calibration of the conformal prediction intervals, (n_windows, h): how many windows at the end of each series to forecast at fit (at least 2) and the steps of each, the longest horizon an interval can be asked for (statsforecast's ``ConformalIntervals(n_windows, h)``). None: no interval can be asked. A series shorter than n_windows * h + 1 observations uses as many whole windows as it has. Default: None.
+	PredictionIntervalsMethod Opt[string] `ml:"prediction_intervals_method"` // How the scores give an interval (the method of statsforecast's ``ConformalIntervals``): ``'conformal_distribution'`` takes the central quantiles of the forecast minus and plus the scores, ``'conformal_error'`` the forecast minus and plus one quantile of the scores. One of 'conformal_distribution', 'conformal_error'. Default: 'conformal_distribution'.
+	NumericMode               Opt[string] `ml:"numeric_mode"`                // Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of 'fast', 'identical'. Default: None.
 }
 type CrostonOptimizedPredictArgs struct {
 	H     Opt[int]   `ml:"h"`     // Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level Opt[Value] `ml:"level"` // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+	Level Opt[Value] `ml:"level"` // Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as predict_interval does; None returns the forecasts alone. Default: None.
+}
+type CrostonOptimizedPredictIntervalArgs struct {
+	H     Opt[int]   `ml:"h"`     // Forecast horizon, a whole number from 1 to the steps of prediction_intervals. Required.
+	Level Opt[Value] `ml:"level"` // The confidence levels in percent, each in [0, 100), for example [80, 95]. Required.
+}
+type CrostonOptimizedForecastIntervalArgs struct {
+	H      Opt[int]   `ml:"h"`      // Forecast horizon, a whole number of at least 1 (with level, at most the steps of prediction_intervals). Required.
+	Level  Opt[Value] `ml:"level"`  // The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives no interval. Default: None.
+	Fitted Opt[bool]  `ml:"fitted"` // Also return the in-sample fitted values. Default: False.
 }
 type CrostonOptimizedForecastArgs struct {
 	H      Opt[int]   `ml:"h"`      // Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level  Opt[Value] `ml:"level"`  // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
-	Fitted Opt[bool]  `ml:"fitted"` // In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
+	Level  Opt[Value] `ml:"level"`  // Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as forecast_interval does; None returns the forecasts alone. Default: None.
+	Fitted Opt[bool]  `ml:"fitted"` // Also return the in-sample fitted values, as forecast_interval does. Default: False.
 }
 
 func (e *CrostonOptimized) bind(m *Model) {
@@ -11200,40 +11690,97 @@ var crostonOptimizedPredictMethod = &methodInfo{name: "predict", op: opPredict, 
 // Predict: Forecast h steps past the end of every fitted series: predict(h, X=None, level=None)
 // returns under the key 'mean' a float32 array of shape (n_series, h) (a vector for one series),
 // each series' flat forecast of demand per period (the smoothed demand over the smoothed interval,
-// scaled as the method says). X is ignored; level must be None (prediction intervals are not
-// offered). Raises NotFittedError before fit.
+// scaled as the method says). X is ignored; level gives confidence levels whose prediction
+// intervals are returned too (predict_interval). Raises NotFittedError before fit.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an
 //     empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
+//   - level: Confidence levels in percent (level=[80, 95]) whose prediction intervals to return
+//     with the forecasts, as predict_interval does; None returns the forecasts alone (default
+//     None).
 //
 // Predict returns the Python method predict: its outputs by name (predict), each read once from the core's RESULT. Its keyword options: Args(CrostonOptimizedPredictArgs{...}), or Arg(name, v) by name.
 func (e *CrostonOptimized) Predict(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(crostonOptimizedPredictMethod, nil, nil, opts)
 }
 
+var crostonOptimizedPredictIntervalMethod = &methodInfo{name: "predict_interval", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[CrostonOptimizedPredictIntervalArgs]}
+
+// PredictInterval: Forecast h steps past the end of every fitted series with a conformal prediction
+// interval for each confidence level. The class is made with prediction_intervals=(n_windows,
+// steps): fit forecasts each of the last n_windows windows of that many steps from the observations
+// before it and keeps the absolute errors, one score a window and step. The bounds of step j are
+// quantiles, interpolated linearly, of the forecast plus and minus the scores of step j
+// (prediction_intervals_method). Raises ValueError without prediction_intervals, for a level
+// outside [0, 100) and for h below 1 or above the calibrated steps; NotFittedError before fit.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: Forecast horizon, a whole number from 1 to the steps of prediction_intervals (required).
+//   - level: The confidence levels in percent, each in [0, 100), for example [80, 95] (required).
+//
+// Outputs:
+//   - mean: The point forecasts, shape (h,) for one series, (n_series, h) for several.
+//   - lo: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for
+//     one series, (n_series, h, n_levels) for several.
+//   - hi: The upper bounds, in the shape of lo.
+//
+// PredictInterval returns the Python method predict_interval: its outputs by name (mean, lo, hi), each read once from the core's RESULT. Its keyword options: Args(CrostonOptimizedPredictIntervalArgs{...}), or Arg(name, v) by name.
+func (e *CrostonOptimized) PredictInterval(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(crostonOptimizedPredictIntervalMethod, nil, nil, opts)
+}
+
+var crostonOptimizedForecastIntervalMethod = &methodInfo{name: "forecast_interval", op: opFit, fitOutput: opPredictStd, query: -1, takesY: true, noX: true, result: true, args: argsOf[CrostonOptimizedForecastIntervalArgs]}
+
+// ForecastInterval: Fit the model to y and forecast h steps in one call, with the prediction
+// intervals of predict_interval for each confidence level given and, with fitted, the in-sample
+// fitted values: for each observation the forecast made from those before it, NaN for the first;
+// while there was no demand yet it is the observation before. Their intervals are the fitted value
+// plus and minus a normal quantile times the root of the squared residuals' sum over n_obs. An
+// output that was not asked is absent. Raises as fit and predict_interval do.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: Forecast horizon, a whole number of at least 1 (with level, at most the steps of
+//     prediction_intervals) (required).
+//   - level: The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives
+//     no interval (default None).
+//   - fitted: Also return the in-sample fitted values (default False).
+//
+// Outputs:
+//   - mean: The point forecasts, shape (h,) for one series, (n_series, h) for several.
+//   - lo: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for
+//     one series, (n_series, h, n_levels) for several.
+//   - hi: The upper bounds, in the shape of lo.
+//   - fitted: The fitted values, shape (n_obs,) for one series, (n_series, n_obs) for several.
+//   - fitted_lo: Their lower bounds, one per level on the last axis.
+//   - fitted_hi: Their upper bounds, one per level on the last axis.
+//
+// ForecastInterval fits the model on y and returns its outputs by name (mean, lo, hi, fitted, fitted_lo, fitted_hi), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(CrostonOptimizedForecastIntervalArgs{...}), or Arg(name, v) by name.
+func (e *CrostonOptimized) ForecastInterval(y Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(crostonOptimizedForecastIntervalMethod, nil, y, opts)
+}
+
 var crostonOptimizedForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: true, result: true, args: argsOf[CrostonOptimizedForecastArgs]}
 
 // Forecast: Fit the model to y and forecast h steps in one call: forecast(y, h, X=None,
 // X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the 'mean' forecasts as
-// predict does. X_future is ignored; level must be None and fitted False.
+// predict does. X_future is ignored; level asks prediction intervals and fitted the in-sample
+// fitted values, as forecast_interval does.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an
 //     empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
-//   - fitted: In-sample fitted values are not supported; True raises NotImplementedError (default
-//     False).
+//   - level: Confidence levels in percent (level=[80, 95]) whose prediction intervals to return
+//     with the forecasts, as forecast_interval does; None returns the forecasts alone (default
+//     None).
+//   - fitted: Also return the in-sample fitted values, as forecast_interval does (default False).
 //
 // Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(CrostonOptimizedForecastArgs{...}), or Arg(name, v) by name.
 func (e *CrostonOptimized) Forecast(y Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(crostonOptimizedForecastMethod, nil, y, opts)
 }
 
-var crostonOptimizedInfo = &estimatorInfo{name: "CrostonOptimized", params: paramsOf[CrostonOptimizedParams], wrap: wrapAs[CrostonOptimized], fit: crostonOptimizedFitMethod, methods: []*methodInfo{crostonOptimizedFitMethod, crostonOptimizedPredictMethod, crostonOptimizedForecastMethod}, attributes: []string{"mean_"}}
+var crostonOptimizedInfo = &estimatorInfo{name: "CrostonOptimized", params: paramsOf[CrostonOptimizedParams], wrap: wrapAs[CrostonOptimized], fit: crostonOptimizedFitMethod, methods: []*methodInfo{crostonOptimizedFitMethod, crostonOptimizedPredictMethod, crostonOptimizedPredictIntervalMethod, crostonOptimizedForecastIntervalMethod, crostonOptimizedForecastMethod}, attributes: []string{"mean_"}}
 
 // CrostonSBA is Syntetos-Boylan approximation (SBA) of Croston's method.
 //
@@ -11244,17 +11791,28 @@ type CrostonSBA struct {
 	meanVector[float32]
 }
 type CrostonSBAParams struct {
-	Alias       Opt[string] `ml:"alias"`        // A display name for the model, stored as ``alias``. Default: None.
-	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of 'fast', 'identical'. Default: None.
+	Alias                     Opt[string] `ml:"alias"`                       // A display name for the model, stored as ``alias``. Default: None.
+	PredictionIntervals       Opt[Value]  `ml:"prediction_intervals"`        // The calibration of the conformal prediction intervals, (n_windows, h): how many windows at the end of each series to forecast at fit (at least 2) and the steps of each, the longest horizon an interval can be asked for (statsforecast's ``ConformalIntervals(n_windows, h)``). None: no interval can be asked. A series shorter than n_windows * h + 1 observations uses as many whole windows as it has. Default: None.
+	PredictionIntervalsMethod Opt[string] `ml:"prediction_intervals_method"` // How the scores give an interval (the method of statsforecast's ``ConformalIntervals``): ``'conformal_distribution'`` takes the central quantiles of the forecast minus and plus the scores, ``'conformal_error'`` the forecast minus and plus one quantile of the scores. One of 'conformal_distribution', 'conformal_error'. Default: 'conformal_distribution'.
+	NumericMode               Opt[string] `ml:"numeric_mode"`                // Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of 'fast', 'identical'. Default: None.
 }
 type CrostonSBAPredictArgs struct {
 	H     Opt[int]   `ml:"h"`     // Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level Opt[Value] `ml:"level"` // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+	Level Opt[Value] `ml:"level"` // Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as predict_interval does; None returns the forecasts alone. Default: None.
+}
+type CrostonSBAPredictIntervalArgs struct {
+	H     Opt[int]   `ml:"h"`     // Forecast horizon, a whole number from 1 to the steps of prediction_intervals. Required.
+	Level Opt[Value] `ml:"level"` // The confidence levels in percent, each in [0, 100), for example [80, 95]. Required.
+}
+type CrostonSBAForecastIntervalArgs struct {
+	H      Opt[int]   `ml:"h"`      // Forecast horizon, a whole number of at least 1 (with level, at most the steps of prediction_intervals). Required.
+	Level  Opt[Value] `ml:"level"`  // The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives no interval. Default: None.
+	Fitted Opt[bool]  `ml:"fitted"` // Also return the in-sample fitted values. Default: False.
 }
 type CrostonSBAForecastArgs struct {
 	H      Opt[int]   `ml:"h"`      // Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast). Required.
-	Level  Opt[Value] `ml:"level"`  // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
-	Fitted Opt[bool]  `ml:"fitted"` // In-sample fitted values are not supported; True raises NotImplementedError. Default: False.
+	Level  Opt[Value] `ml:"level"`  // Confidence levels in percent (level=[80, 95]) whose prediction intervals to return with the forecasts, as forecast_interval does; None returns the forecasts alone. Default: None.
+	Fitted Opt[bool]  `ml:"fitted"` // Also return the in-sample fitted values, as forecast_interval does. Default: False.
 }
 
 func (e *CrostonSBA) bind(m *Model) {
@@ -11287,40 +11845,97 @@ var crostonSBAPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOut
 // Predict: Forecast h steps past the end of every fitted series: predict(h, X=None, level=None)
 // returns under the key 'mean' a float32 array of shape (n_series, h) (a vector for one series),
 // each series' flat forecast of demand per period (the smoothed demand over the smoothed interval,
-// scaled as the method says). X is ignored; level must be None (prediction intervals are not
-// offered). Raises NotFittedError before fit.
+// scaled as the method says). X is ignored; level gives confidence levels whose prediction
+// intervals are returned too (predict_interval). Raises NotFittedError before fit.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an
 //     empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
+//   - level: Confidence levels in percent (level=[80, 95]) whose prediction intervals to return
+//     with the forecasts, as predict_interval does; None returns the forecasts alone (default
+//     None).
 //
 // Predict returns the Python method predict: its outputs by name (predict), each read once from the core's RESULT. Its keyword options: Args(CrostonSBAPredictArgs{...}), or Arg(name, v) by name.
 func (e *CrostonSBA) Predict(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(crostonSBAPredictMethod, nil, nil, opts)
 }
 
+var crostonSBAPredictIntervalMethod = &methodInfo{name: "predict_interval", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[CrostonSBAPredictIntervalArgs]}
+
+// PredictInterval: Forecast h steps past the end of every fitted series with a conformal prediction
+// interval for each confidence level. The class is made with prediction_intervals=(n_windows,
+// steps): fit forecasts each of the last n_windows windows of that many steps from the observations
+// before it and keeps the absolute errors, one score a window and step. The bounds of step j are
+// quantiles, interpolated linearly, of the forecast plus and minus the scores of step j
+// (prediction_intervals_method). Raises ValueError without prediction_intervals, for a level
+// outside [0, 100) and for h below 1 or above the calibrated steps; NotFittedError before fit.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: Forecast horizon, a whole number from 1 to the steps of prediction_intervals (required).
+//   - level: The confidence levels in percent, each in [0, 100), for example [80, 95] (required).
+//
+// Outputs:
+//   - mean: The point forecasts, shape (h,) for one series, (n_series, h) for several.
+//   - lo: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for
+//     one series, (n_series, h, n_levels) for several.
+//   - hi: The upper bounds, in the shape of lo.
+//
+// PredictInterval returns the Python method predict_interval: its outputs by name (mean, lo, hi), each read once from the core's RESULT. Its keyword options: Args(CrostonSBAPredictIntervalArgs{...}), or Arg(name, v) by name.
+func (e *CrostonSBA) PredictInterval(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(crostonSBAPredictIntervalMethod, nil, nil, opts)
+}
+
+var crostonSBAForecastIntervalMethod = &methodInfo{name: "forecast_interval", op: opFit, fitOutput: opPredictStd, query: -1, takesY: true, noX: true, result: true, args: argsOf[CrostonSBAForecastIntervalArgs]}
+
+// ForecastInterval: Fit the model to y and forecast h steps in one call, with the prediction
+// intervals of predict_interval for each confidence level given and, with fitted, the in-sample
+// fitted values: for each observation the forecast made from those before it, NaN for the first;
+// while there was no demand yet it is the observation before. Their intervals are the fitted value
+// plus and minus a normal quantile times the root of the squared residuals' sum over n_obs. An
+// output that was not asked is absent. Raises as fit and predict_interval do.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: Forecast horizon, a whole number of at least 1 (with level, at most the steps of
+//     prediction_intervals) (required).
+//   - level: The confidence levels in percent, each in [0, 100), for example [80, 95]; None gives
+//     no interval (default None).
+//   - fitted: Also return the in-sample fitted values (default False).
+//
+// Outputs:
+//   - mean: The point forecasts, shape (h,) for one series, (n_series, h) for several.
+//   - lo: The lower bounds, one per level on the last axis in the order of level: (h, n_levels) for
+//     one series, (n_series, h, n_levels) for several.
+//   - hi: The upper bounds, in the shape of lo.
+//   - fitted: The fitted values, shape (n_obs,) for one series, (n_series, n_obs) for several.
+//   - fitted_lo: Their lower bounds, one per level on the last axis.
+//   - fitted_hi: Their upper bounds, one per level on the last axis.
+//
+// ForecastInterval fits the model on y and returns its outputs by name (mean, lo, hi, fitted, fitted_lo, fitted_hi), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(CrostonSBAForecastIntervalArgs{...}), or Arg(name, v) by name.
+func (e *CrostonSBA) ForecastInterval(y Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(crostonSBAForecastIntervalMethod, nil, y, opts)
+}
+
 var crostonSBAForecastMethod = &methodInfo{name: "forecast", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: true, result: true, args: argsOf[CrostonSBAForecastArgs]}
 
 // Forecast: Fit the model to y and forecast h steps in one call: forecast(y, h, X=None,
 // X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the 'mean' forecasts as
-// predict does. X_future is ignored; level must be None and fitted False.
+// predict does. X_future is ignored; level asks prediction intervals and fitted the in-sample
+// fitted values, as forecast_interval does.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: Forecast horizon, a whole number h >= 0 (a whole float such as 3.0 is taken; 0 gives an
 //     empty forecast) (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
-//   - fitted: In-sample fitted values are not supported; True raises NotImplementedError (default
-//     False).
+//   - level: Confidence levels in percent (level=[80, 95]) whose prediction intervals to return
+//     with the forecasts, as forecast_interval does; None returns the forecasts alone (default
+//     None).
+//   - fitted: Also return the in-sample fitted values, as forecast_interval does (default False).
 //
 // Forecast fits the model on y and returns its outputs by name (forecast), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(CrostonSBAForecastArgs{...}), or Arg(name, v) by name.
 func (e *CrostonSBA) Forecast(y Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(crostonSBAForecastMethod, nil, y, opts)
 }
 
-var crostonSBAInfo = &estimatorInfo{name: "CrostonSBA", params: paramsOf[CrostonSBAParams], wrap: wrapAs[CrostonSBA], fit: crostonSBAFitMethod, methods: []*methodInfo{crostonSBAFitMethod, crostonSBAPredictMethod, crostonSBAForecastMethod}, attributes: []string{"mean_"}}
+var crostonSBAInfo = &estimatorInfo{name: "CrostonSBA", params: paramsOf[CrostonSBAParams], wrap: wrapAs[CrostonSBA], fit: crostonSBAFitMethod, methods: []*methodInfo{crostonSBAFitMethod, crostonSBAPredictMethod, crostonSBAPredictIntervalMethod, crostonSBAForecastIntervalMethod, crostonSBAForecastMethod}, attributes: []string{"mean_"}}
 
 // GARCH is GARCH(p, o, q) conditional volatility model with normal or Student's t errors.
 //
@@ -11494,18 +12109,19 @@ type VAR struct {
 	cloner[VAR]
 }
 type VARParams struct {
-	Exog        Opt[Value]  `ml:"exog"`         // Exogenous variables are not supported; anything other than None raises NotImplementedError. Default: None.
-	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string] `ml:"device"`       // Where the model is fitted and forecasts. One of 'gpu', 'cpu'. Default: None.
+	Exog        Opt[*Matrix[float64]] `ml:"exog"`         // Exogenous regressors, (n_obs, n_regressors) with one row for each row of endog, or a vector for one regressor: each equation gets one coefficient per regressor, read at the observation's own time. In params their rows follow the intercept. Default: None.
+	NumericMode Opt[string]           `ml:"numeric_mode"` // Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of 'fast', 'identical'. Default: None.
+	Device      Opt[string]           `ml:"device"`       // Where the model is fitted and forecasts. One of 'gpu', 'cpu'. Default: None.
 }
 type VARFitArgs struct {
-	Maxlags Opt[int]    `ml:"maxlags"` // The lag order ``p`` (used as is; there is no order selection). Default: 1.
+	Maxlags Opt[int]    `ml:"maxlags"` // The lag order, or with ic the largest order compared. None is 1, or with ic 12 (n_obs / 100)^(1/4) rounded, at most the largest order the observations can estimate. Default: None.
 	Method  Opt[string] `ml:"method"`  // Estimation method. One of 'ols'. Default: 'ols'.
-	Ic      Opt[Value]  `ml:"ic"`      // Information-criterion order selection is not supported; anything other than None raises NotImplementedError. Default: None.
+	Ic      Opt[string] `ml:"ic"`      // The information criterion that chooses the lag order: 'aic' (Akaike), 'bic' (Bayes), 'hqic' (Hannan-Quinn) or 'fpe' (final prediction error); the lower order wins a tie. None uses maxlags as given. One of 'aic', 'bic', 'hqic', 'fpe'. Default: None.
 	Trend   Opt[string] `ml:"trend"`   // ``"c"`` adds an intercept, ``"n"`` none. One of 'c', 'n'. Default: 'c'.
 }
 type VARForecastArgs struct {
-	Steps Opt[int] `ml:"steps"` // Number of steps to forecast, a whole number of at least 0 (a whole float such as 3.0 is taken). Required.
+	Steps      Opt[int]              `ml:"steps"`       // Number of steps to forecast, a whole number of at least 0 (a whole float such as 3.0 is taken). Required.
+	ExogFuture Opt[*Matrix[float64]] `ml:"exog_future"` // The exogenous regressors of the forecast steps, (steps, n_regressors): required when the model has exog, refused when it has none. Default: None.
 }
 
 func (e *VAR) bind(m *Model) {
@@ -11526,17 +12142,23 @@ var LoadVARFile = loadFileOf[VAR](vARInfo)
 
 var vARFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: true, result: false, args: argsOf[VARFitArgs]}
 
-// Fit: Estimate the VAR(p) model of the constructor's endog, an (n_obs, neqs) array, by OLS with p
-// = maxlags lags (no order selection: ic must be None) and an intercept unless trend is 'n'. The
-// model answers VARResults' attributes (params, coefs, intercept, sigma_u, resid, fittedvalues,
-// k_ar, nobs, df_resid) and its forecast. Returns the fitted model. Raises ValueError unless 0 <=
-// maxlags < n_obs, and an error when the lagged design is rank deficient.
+// Fit: Estimate the VAR(p) model of the constructor's endog, an (n_obs, neqs) array, by OLS with an
+// intercept unless trend is 'n' and the exogenous regressors given at construction. p is maxlags (1
+// when it is None); with ic it is the order from 0 to maxlags (from 1 with trend 'n' and no exog)
+// with the least information criterion, every order compared with the trend given and on the same
+// last n_obs - maxlags observations and the chosen one fitted on all of them. The model answers
+// VARResults' attributes (params, coefs, intercept, sigma_u, resid, fittedvalues, k_ar, nobs,
+// df_resid) and its forecast. Returns the fitted model. Raises ValueError unless 0 <= maxlags <
+// n_obs, and an error when the lagged design is rank deficient.
 //
 // Keyword options (Keyword(name, value)):
-//   - maxlags: The lag order `p` (used as is; there is no order selection) (default 1).
+//   - maxlags: The lag order, or with ic the largest order compared. None is 1, or with ic 12
+//     (n_obs / 100)^(1/4) rounded, at most the largest order the observations can estimate (default
+//     None).
 //   - method: Estimation method (default 'ols').
-//   - ic: Information-criterion order selection is not supported; anything other than None raises
-//     NotImplementedError (default None).
+//   - ic: The information criterion that chooses the lag order: 'aic' (Akaike), 'bic' (Bayes),
+//     'hqic' (Hannan-Quinn) or 'fpe' (final prediction error); the lower order wins a tie. None
+//     uses maxlags as given (default None).
 //   - trend: `"c"` adds an intercept, `"n"` none (default 'c').
 //
 // Fit fits the model (a second call refits it) (the Python method fit). Its keyword options: Args(VARFitArgs{...}), or Arg(name, v) by name.
@@ -11556,6 +12178,8 @@ var vARForecastMethod = &methodInfo{name: "forecast", op: opPredict, fitOutput: 
 // Keyword options (Keyword(name, value)):
 //   - steps: Number of steps to forecast, a whole number of at least 0 (a whole float such as 3.0
 //     is taken) (required).
+//   - exog_future: The exogenous regressors of the forecast steps, (steps, n_regressors): required
+//     when the model has exog, refused when it has none (default None).
 //
 // Forecast returns the Python method forecast's output on X, one row per row of X. Its keyword options: Args(VARForecastArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *VAR) Forecast(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -11974,13 +12598,22 @@ type AutoARIMAFitArgs struct {
 	Truncate Opt[int]     `ml:"truncate"` // Only 0 is supported. Default: 0.
 }
 type AutoARIMAPredictArgs struct {
-	Start Opt[int]   `ml:"start"` // First index to predict. Default: 0.
-	End   Opt[int]   `ml:"end"`   // One past the last index; None means n_obs. Default: None.
-	Level Opt[Value] `ml:"level"` // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+	Start Opt[int]     `ml:"start"` // First index to predict. Default: 0.
+	End   Opt[int]     `ml:"end"`   // One past the last index; None means n_obs. Default: None.
+	Level Opt[float64] `ml:"level"` // A confidence level between 0 and 1 whose prediction interval to return with the predictions, as predict_interval does; None returns the predictions alone. Default: None.
 }
 type AutoARIMAForecastArgs struct {
-	Nsteps Opt[int]   `ml:"nsteps"` // Forecast horizon, a whole number of at least 1 (a whole float such as 3.0 is taken). Required.
-	Level  Opt[Value] `ml:"level"`  // Prediction intervals are not supported; anything other than None raises NotImplementedError. Default: None.
+	Nsteps Opt[int]     `ml:"nsteps"` // Forecast horizon, a whole number of at least 1 (a whole float such as 3.0 is taken). Required.
+	Level  Opt[float64] `ml:"level"`  // A confidence level between 0 and 1 whose prediction interval to return with the forecasts, as forecast_interval does; None returns the forecasts alone. Default: None.
+}
+type AutoARIMAPredictIntervalArgs struct {
+	Start Opt[int]     `ml:"start"` // First index to predict. Default: 0.
+	End   Opt[int]     `ml:"end"`   // One past the last index; None means n_obs. Default: None.
+	Level Opt[float64] `ml:"level"` // The probability the interval covers, between 0 and 1. Default: 0.95.
+}
+type AutoARIMAForecastIntervalArgs struct {
+	Nsteps Opt[int]     `ml:"nsteps"` // Forecast horizon, a whole number of at least 1. Required.
+	Level  Opt[float64] `ml:"level"`  // The probability the interval covers, between 0 and 1. Default: 0.95.
 }
 
 func (e *AutoARIMA) bind(m *Model) {
@@ -12069,14 +12702,14 @@ var autoARIMAPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutp
 
 // Predict: In-sample predictions and forecasts of every series for the time steps start to end - 1
 // (end None meaning n_obs; steps past the series are forecasts). Returns a float32 array of shape
-// (n_series, end - start). level must be None (prediction intervals are not offered). Raises
+// (n_series, end - start); with level its prediction interval too (predict_interval). Raises
 // NotFittedError before fit.
 //
 // Keyword options (Keyword(name, value)):
 //   - start: First index to predict (default 0).
 //   - end: One past the last index; None means n_obs (default None).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
+//   - level: A confidence level between 0 and 1 whose prediction interval to return with the
+//     predictions, as predict_interval does; None returns the predictions alone (default None).
 //
 // Predict returns the Python method predict: its outputs by name (predict), each read once from the core's RESULT. Its keyword options: Args(AutoARIMAPredictArgs{...}), or Arg(name, v) by name.
 func (e *AutoARIMA) Predict(opts ...CallOption) (Outputs, error) {
@@ -12086,18 +12719,63 @@ func (e *AutoARIMA) Predict(opts ...CallOption) (Outputs, error) {
 var autoARIMAForecastMethod = &methodInfo{name: "forecast", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[AutoARIMAForecastArgs]}
 
 // Forecast: Forecast every series nsteps values past its end with its chosen model. Returns a
-// float32 array of shape (n_series, nsteps). level must be None (prediction intervals are not
-// offered). Raises NotFittedError before fit.
+// float32 array of shape (n_series, nsteps); with level its prediction interval too
+// (forecast_interval). Raises NotFittedError before fit.
 //
 // Keyword options (Keyword(name, value)):
 //   - nsteps: Forecast horizon, a whole number of at least 1 (a whole float such as 3.0 is taken)
 //     (required).
-//   - level: Prediction intervals are not supported; anything other than None raises
-//     NotImplementedError (default None).
+//   - level: A confidence level between 0 and 1 whose prediction interval to return with the
+//     forecasts, as forecast_interval does; None returns the forecasts alone (default None).
 //
 // Forecast returns the Python method forecast: its outputs by name (forecast), each read once from the core's RESULT. Its keyword options: Args(AutoARIMAForecastArgs{...}), or Arg(name, v) by name.
 func (e *AutoARIMA) Forecast(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(autoARIMAForecastMethod, nil, nil, opts)
+}
+
+var autoARIMAPredictIntervalMethod = &methodInfo{name: "predict_interval", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: true, args: argsOf[AutoARIMAPredictIntervalArgs]}
+
+// PredictInterval: The predictions predict(start, end) returns with a central prediction interval
+// of probability level about each: the prediction plus and minus a normal quantile of the
+// prediction error's standard deviation. Inside the series the predictions are one step ahead and
+// the deviation is that of the fitted noise; j steps past its end the variance is the noise
+// variance times the sum of the squares of the first j moving-average weights of the whole model,
+// its differences included. Returns (mean, lower, upper), each float32 of shape (n_series, end -
+// start). Raises ValueError for a level outside (0, 1), NotFittedError before fit.
+//
+// Keyword options (Keyword(name, value)):
+//   - start: First index to predict (default 0).
+//   - end: One past the last index; None means n_obs (default None).
+//   - level: The probability the interval covers, between 0 and 1 (default 0.95).
+//
+// Outputs:
+//   - mean: The point predictions, (n_series, end - start).
+//   - lower: The lower bounds, in the shape of mean.
+//   - upper: The upper bounds, in the shape of mean.
+//
+// PredictInterval returns the Python method predict_interval: its outputs by name (mean, lower, upper), each read once from the core's RESULT. Its keyword options: Args(AutoARIMAPredictIntervalArgs{...}), or Arg(name, v) by name.
+func (e *AutoARIMA) PredictInterval(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(autoARIMAPredictIntervalMethod, nil, nil, opts)
+}
+
+var autoARIMAForecastIntervalMethod = &methodInfo{name: "forecast_interval", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: true, result: true, args: argsOf[AutoARIMAForecastIntervalArgs]}
+
+// ForecastInterval: The forecasts forecast(nsteps) returns with the prediction interval of
+// predict_interval about each. Returns (mean, lower, upper), each float32 of shape (n_series,
+// nsteps). Raises ValueError for a level outside (0, 1), an error before fit.
+//
+// Keyword options (Keyword(name, value)):
+//   - nsteps: Forecast horizon, a whole number of at least 1 (required).
+//   - level: The probability the interval covers, between 0 and 1 (default 0.95).
+//
+// Outputs:
+//   - mean: The point forecasts, (n_series, nsteps).
+//   - lower: The lower bounds, in the shape of mean.
+//   - upper: The upper bounds, in the shape of mean.
+//
+// ForecastInterval returns the Python method forecast_interval: its outputs by name (mean, lower, upper), each read once from the core's RESULT. Its keyword options: Args(AutoARIMAForecastIntervalArgs{...}), or Arg(name, v) by name.
+func (e *AutoARIMA) ForecastInterval(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(autoARIMAForecastIntervalMethod, nil, nil, opts)
 }
 
 // D returns the fitted attribute d_: Differencing order chosen for each series. Set by search.
@@ -12126,9 +12804,9 @@ func (e *AutoARIMA) Models() (*Matrix[int64], error) {
 	return attributeAs[int64](modelOf(e), "models")
 }
 
-var autoARIMAInfo = &estimatorInfo{name: "AutoARIMA", params: paramsOf[AutoARIMAParams], wrap: wrapAs[AutoARIMA], fit: autoARIMAFitMethod, methods: []*methodInfo{autoARIMASearchMethod, autoARIMAFitMethod, autoARIMAPredictMethod, autoARIMAForecastMethod}, attributes: []string{"d_", "order_", "ic_", "trace_", "models_state_", "models"}}
+var autoARIMAInfo = &estimatorInfo{name: "AutoARIMA", params: paramsOf[AutoARIMAParams], wrap: wrapAs[AutoARIMA], fit: autoARIMAFitMethod, methods: []*methodInfo{autoARIMASearchMethod, autoARIMAFitMethod, autoARIMAPredictMethod, autoARIMAForecastMethod, autoARIMAPredictIntervalMethod, autoARIMAForecastIntervalMethod}, attributes: []string{"d_", "order_", "ic_", "trace_", "models_state_", "models"}}
 
-// ProphetForecaster is Prophet-style additive or multiplicative forecaster with linear growth.
+// ProphetForecaster is Prophet-style additive or multiplicative forecaster with a linear, logistic or flat trend.
 //
 // Make it with NewProphetForecaster; its parameters are the fields of ProphetForecasterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewProphetForecaster checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreProphetForecaster makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadProphetForecaster makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadProphetForecasterFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's ProphetForecasterPredictArgs.
 //
@@ -12140,7 +12818,7 @@ type ProphetForecaster struct {
 	nIterVector[int64]
 }
 type ProphetForecasterParams struct {
-	Growth                Opt[string]  `ml:"growth"`                  // Trend type; only ``"linear"`` (``"logistic"`` and ``"flat"`` raise NotImplementedError). One of 'linear'. Default: 'linear'.
+	Growth                Opt[string]  `ml:"growth"`                  // Trend type: ``"linear"`` (piecewise linear, bending at the changepoints), ``"logistic"`` (saturating growth towards the ``cap`` given to fit and predict, its rate changing at the changepoints) or ``"flat"`` (a constant). One of 'linear', 'logistic', 'flat'. Default: 'linear'.
 	Changepoints          Opt[Value]   `ml:"changepoints"`            // Explicit changepoint times (same units as ``t``); they must fall within the training data. None places ``n_changepoints`` automatically. Default: None.
 	NChangepoints         Opt[int]     `ml:"n_changepoints"`          // Number of automatic changepoints. Default: 25.
 	ChangepointRange      Opt[float64] `ml:"changepoint_range"`       // Fraction of the history in which automatic changepoints are placed. Default: 0.8.
@@ -12157,9 +12835,13 @@ type ProphetForecasterParams struct {
 }
 type ProphetForecasterFitArgs struct {
 	Holidays Opt[Value] `ml:"holidays"` // Holiday indicator columns, shape (n_obs, n_holidays). Default: None.
+	Cap      Opt[Value] `ml:"cap"`      // The capacity a logistic trend grows towards, in the units of y: one value, or one for each time. Required when growth is ``"logistic"`` and refused otherwise; it must be greater than floor. Default: None.
+	Floor    Opt[Value] `ml:"floor"`    // The level a logistic trend rises from, in the units of y: one value, or one for each time. None is 0. A model fitted with a floor needs one at predict too. Default: None.
 }
 type ProphetForecasterPredictArgs struct {
 	Holidays Opt[Value] `ml:"holidays"` // Holiday indicator columns for ``t``; required when the model was fitted with holidays. Default: None.
+	Cap      Opt[Value] `ml:"cap"`      // The capacity at the times t, as fit's: one value, or one for each time. Required when growth is ``"logistic"`` and refused otherwise. Default: None.
+	Floor    Opt[Value] `ml:"floor"`    // The floor at the times t, as fit's; given exactly when the model was fitted with one. Default: None.
 }
 type ProphetForecasterAddSeasonalityArgs struct {
 	PriorScale Opt[float64] `ml:"prior_scale"` // Prior scale; None uses ``seasonality_prior_scale``. Default: None.
@@ -12179,16 +12861,22 @@ var LoadProphetForecasterFile = loadFileOf[ProphetForecaster](prophetForecasterI
 
 var prophetForecasterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[ProphetForecasterFitArgs]}
 
-// Fit: Fit the forecaster: fit(t, y, holidays=None). t holds the n_obs times, in days (any numeric
-// dtype) or as datetime64[ns]; y is one series of n_obs values or an (n_series, n_obs) batch;
-// holidays, when given, an (n_obs, n_holidays) array of holiday indicators. The model is a
-// piecewise linear trend with changepoints (changepoints, or n_changepoints placed in the first
-// changepoint_range of the history) plus Fourier seasonalities (yearly, weekly, daily and those
-// add_seasonality added) and holiday effects, combined by seasonality_mode, its coefficients found
-// by L-BFGS (at most max_iter iterations) under the prior scales. Returns the estimator.
+// Fit: Fit the forecaster: fit(t, y, holidays=None, cap=None, floor=None). t holds the n_obs times,
+// in days (any numeric dtype) or as datetime64[ns]; y is one series of n_obs values or an
+// (n_series, n_obs) batch; holidays, when given, an (n_obs, n_holidays) array of holiday
+// indicators. The model is the trend growth names (piecewise linear, logistic towards cap, or flat)
+// with changepoints (changepoints, or n_changepoints placed in the first changepoint_range of the
+// history) plus Fourier seasonalities (yearly, weekly, daily and those add_seasonality added) and
+// holiday effects, combined by seasonality_mode, its coefficients found by L-BFGS (at most max_iter
+// iterations) under the prior scales. Returns the estimator.
 //
 // Keyword options (Keyword(name, value)):
 //   - holidays: Holiday indicator columns, shape (n_obs, n_holidays) (default None).
+//   - cap: The capacity a logistic trend grows towards, in the units of y: one value, or one for
+//     each time. Required when growth is `"logistic"` and refused otherwise; it must be greater
+//     than floor (default None).
+//   - floor: The level a logistic trend rises from, in the units of y: one value, or one for each
+//     time. None is 0. A model fitted with a floor needs one at predict too (default None).
 //
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(ProphetForecasterFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ProphetForecaster) Fit(x, y Array, opts ...CallOption) error {
@@ -13990,20 +14678,20 @@ type SimpleKrigingParams struct {
 	AnisotropyAngle     Opt[float64] `ml:"anisotropy_angle"`     // Anisotropy angle in degrees, counterclockwise. Default: 0.0.
 	Verbose             Opt[bool]    `ml:"verbose"`              // Accepted for PyKrige compatibility; nothing is printed and it does not change the result. Default: False.
 	EnablePlotting      Opt[bool]    `ml:"enable_plotting"`      // Must be False. Default: False.
-	EnableStatistics    Opt[bool]    `ml:"enable_statistics"`    // Must be False. Default: False.
-	CoordinatesType     Opt[string]  `ml:"coordinates_type"`     // 'euclidean' (geographic coordinates are not available). One of 'euclidean'. Default: 'euclidean'.
+	EnableStatistics    Opt[bool]    `ml:"enable_statistics"`    // Whether to compute PyKrige's cross-validation statistics at construction: every data point after the first is kriged from the points before it, giving the attributes delta, sigma, epsilon, Q1, Q2 and cR. Default: False.
+	CoordinatesType     Opt[string]  `ml:"coordinates_type"`     // 'euclidean' for plane coordinates, or 'geographic': x is the longitude and y the latitude, in degrees, and every distance, the variogram's lags and range included, is the great circle's in degrees. Geographic coordinates take no anisotropy. One of 'euclidean', 'geographic'. Default: 'euclidean'.
 	ExactValues         Opt[bool]    `ml:"exact_values"`         // Whether the estimate honours the data at the data points. Default: True.
-	PseudoInv           Opt[bool]    `ml:"pseudo_inv"`           // Must be False. Default: False.
-	PseudoInvType       Opt[string]  `ml:"pseudo_inv_type"`      // Accepted for PyKrige compatibility; unused. Default: 'pinv'.
+	PseudoInv           Opt[bool]    `ml:"pseudo_inv"`           // Whether to solve the kriging system by its pseudo-inverse, which answers a singular one (equal data points without a nugget) by the solution of least norm, their average. False refuses a singular system. The moving window of n_closest_points does not use it. Default: False.
+	PseudoInvType       Opt[string]  `ml:"pseudo_inv_type"`      // 'pinv' or 'pinvh', read with pseudo_inv. The kriging system is symmetric, so the two name one matrix; it is made from the system's eigendecomposition. One of 'pinv', 'pinvh'. Default: 'pinv'.
 	Device              Opt[string]  `ml:"device"`               // Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. One of 'gpu', 'cpu'. Default: None.
 }
 type SimpleKrigingExecuteArgs struct {
-	Style          Opt[string]           `ml:"style"`            // 'grid' (every (x, y) pair; results (len(ypoints), len(xpoints))) or 'points' (the pairs (xpoints[i], ypoints[i])). One of 'points', 'grid'. Required.
-	Xpoints        Opt[Value]            `ml:"xpoints"`          // x coordinates of the targets. Required.
-	Ypoints        Opt[Value]            `ml:"ypoints"`          // y coordinates of the targets. Required.
-	Mask           Opt[*Matrix[float64]] `ml:"mask"`             // Belongs to style 'masked'; must be None. Default: None.
-	Backend        Opt[string]           `ml:"backend"`          // Accepted for PyKrige compatibility; every value runs the same computation. One of 'vectorized', 'loop', 'C'. Default: 'vectorized'.
-	NClosestPoints Opt[int]              `ml:"n_closest_points"` // Krige each point from its nearest data points only (a moving window; ties go to the lower data index). Default: None.
+	Style          Opt[string] `ml:"style"`            // 'grid' (every (x, y) pair; results (len(ypoints), len(xpoints))) or 'points' (the pairs (xpoints[i], ypoints[i])), or 'masked': the grid without the cells `mask` leaves out. One of 'points', 'grid', 'masked'. Required.
+	Xpoints        Opt[Value]  `ml:"xpoints"`          // x coordinates of the targets. Required.
+	Ypoints        Opt[Value]  `ml:"ypoints"`          // y coordinates of the targets. Required.
+	Backend        Opt[string] `ml:"backend"`          // Accepted for PyKrige compatibility; every value runs the same computation. One of 'vectorized', 'loop', 'C'. Default: 'vectorized'.
+	NClosestPoints Opt[int]    `ml:"n_closest_points"` // Krige each point from its nearest data points only (a moving window; ties go to the lower data index). Default: None.
+	Mask           Opt[Value]  `ml:"mask"`             // With style 'masked' (required there, refused otherwise): a boolean array of shape (len(ypoints), len(xpoints)), or its transpose, True for the cells to leave out. Default: None.
 }
 
 func (e *SimpleKriging) bind(m *Model) {
@@ -14045,20 +14733,23 @@ var simpleKrigingExecuteMethod = &methodInfo{name: "execute", op: opPredict, fit
 // (xpoints[i], ypoints[i]), one result each. Every target is kriged from all data points, or with
 // n_closest_points from that many nearest data points only (an integer of at least 1 for simple
 // kriging and at least 2 for ordinary kriging, and at most the number of data points). Style
-// 'masked' and its mask are not available. Raises NotFittedError on a state still being restored,
-// ValueError for a non-finite or non-one-dimensional axis, and ValueError when a kriging system is
-// not positive definite (coincident data points need a nugget).
+// 'masked' is the grid without the cells mask leaves out, which hold NaN. Raises NotFittedError on
+// a state still being restored, ValueError for a non-finite or non-one-dimensional axis, and
+// ValueError when a kriging system is not positive definite (coincident data points need a nugget).
 //
 // Keyword options (Keyword(name, value)):
 //   - style: 'grid' (every (x, y) pair; results (len(ypoints), len(xpoints))) or 'points' (the
-//     pairs (xpoints[i], ypoints[i])) (required).
+//     pairs (xpoints[i], ypoints[i])), or 'masked': the grid without the cells `mask` leaves out
+//     (required).
 //   - xpoints: x coordinates of the targets (required).
 //   - ypoints: y coordinates of the targets (required).
-//   - mask: Belongs to style 'masked'; must be None (default None).
 //   - backend: Accepted for PyKrige compatibility; every value runs the same computation (default
 //     'vectorized').
 //   - n_closest_points: Krige each point from its nearest data points only (a moving window; ties
 //     go to the lower data index) (default None).
+//   - mask: With style 'masked' (required there, refused otherwise): a boolean array of shape
+//     (len(ypoints), len(xpoints)), or its transpose, True for the cells to leave out (default
+//     None).
 //
 // Outputs:
 //   - zvalues: The kriged estimates: (len(ypoints), len(xpoints)) for 'grid', one per point for
@@ -14111,7 +14802,37 @@ func (e *SimpleKriging) Z() ([]float32, error) { return attributeVector[float32]
 // Converged returns the fitted attribute converged_: Whether the variogram fit's stopping test held (set only when variogram_parameters is None).
 func (e *SimpleKriging) Converged() (bool, error) { return attributeBool(modelOf(e), "converged_") }
 
-var simpleKrigingInfo = &estimatorInfo{name: "SimpleKriging", params: paramsOf[SimpleKrigingParams], wrap: wrapAs[SimpleKriging], fit: simpleKrigingFitMethod, methods: []*methodInfo{simpleKrigingFitMethod, simpleKrigingExecuteMethod}, attributes: []string{"lags", "semivariance", "variogram_model_parameters", "XCENTER", "YCENTER", "X_ADJUSTED", "Y_ADJUSTED", "Z", "n_iter_", "converged_"}}
+// Delta returns the fitted attribute delta: Each value minus its estimate from the points before it, for the points whose kriging variance is not 0; None without enable_statistics.
+func (e *SimpleKriging) Delta() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "delta")
+}
+
+// Sigma returns the fitted attribute sigma: The root of the kriging variance of each entry of delta; None without enable_statistics.
+func (e *SimpleKriging) Sigma() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "sigma")
+}
+
+// Epsilon returns the fitted attribute epsilon: delta / sigma; None without enable_statistics.
+func (e *SimpleKriging) Epsilon() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "epsilon")
+}
+
+// Q1 returns the fitted attribute Q1: The absolute mean of epsilon (over their number less 1); None without enable_statistics. Python's None is nil.
+func (e *SimpleKriging) Q1() (*float64, error) {
+	return attributeOptional[float64](modelOf(e), "Q1")
+}
+
+// Q2 returns the fitted attribute Q2: The mean square of epsilon (over their number less 1); None without enable_statistics. Python's None is nil.
+func (e *SimpleKriging) Q2() (*float64, error) {
+	return attributeOptional[float64](modelOf(e), "Q2")
+}
+
+// CR returns the fitted attribute cR: Q2 times the geometric mean of the kriging variances; None without enable_statistics. Python's None is nil.
+func (e *SimpleKriging) CR() (*float64, error) {
+	return attributeOptional[float64](modelOf(e), "cR")
+}
+
+var simpleKrigingInfo = &estimatorInfo{name: "SimpleKriging", params: paramsOf[SimpleKrigingParams], wrap: wrapAs[SimpleKriging], fit: simpleKrigingFitMethod, methods: []*methodInfo{simpleKrigingFitMethod, simpleKrigingExecuteMethod}, attributes: []string{"lags", "semivariance", "variogram_model_parameters", "XCENTER", "YCENTER", "X_ADJUSTED", "Y_ADJUSTED", "Z", "n_iter_", "converged_", "delta", "sigma", "epsilon", "Q1", "Q2", "cR"}}
 
 // OrdinaryKriging is Ordinary kriging in two dimensions, as PyKrige's OrdinaryKriging.
 //
@@ -14133,20 +14854,20 @@ type OrdinaryKrigingParams struct {
 	AnisotropyAngle     Opt[float64] `ml:"anisotropy_angle"`     // Anisotropy angle in degrees, counterclockwise. Default: 0.0.
 	Verbose             Opt[bool]    `ml:"verbose"`              // Accepted for PyKrige compatibility; nothing is printed and it does not change the result. Default: False.
 	EnablePlotting      Opt[bool]    `ml:"enable_plotting"`      // Must be False. Default: False.
-	EnableStatistics    Opt[bool]    `ml:"enable_statistics"`    // Must be False. Default: False.
-	CoordinatesType     Opt[string]  `ml:"coordinates_type"`     // 'euclidean' (geographic coordinates are not available). One of 'euclidean'. Default: 'euclidean'.
+	EnableStatistics    Opt[bool]    `ml:"enable_statistics"`    // Whether to compute PyKrige's cross-validation statistics at construction: every data point after the first is kriged from the points before it, giving the attributes delta, sigma, epsilon, Q1, Q2 and cR. Default: False.
+	CoordinatesType     Opt[string]  `ml:"coordinates_type"`     // 'euclidean' for plane coordinates, or 'geographic': x is the longitude and y the latitude, in degrees, and every distance, the variogram's lags and range included, is the great circle's in degrees. Geographic coordinates take no anisotropy. One of 'euclidean', 'geographic'. Default: 'euclidean'.
 	ExactValues         Opt[bool]    `ml:"exact_values"`         // Whether the estimate honours the data at the data points. Default: True.
-	PseudoInv           Opt[bool]    `ml:"pseudo_inv"`           // Must be False. Default: False.
-	PseudoInvType       Opt[string]  `ml:"pseudo_inv_type"`      // Accepted for PyKrige compatibility; unused. Default: 'pinv'.
+	PseudoInv           Opt[bool]    `ml:"pseudo_inv"`           // Whether to solve the kriging system by its pseudo-inverse, which answers a singular one (equal data points without a nugget) by the solution of least norm, their average. False refuses a singular system. The moving window of n_closest_points does not use it. Default: False.
+	PseudoInvType       Opt[string]  `ml:"pseudo_inv_type"`      // 'pinv' or 'pinvh', read with pseudo_inv. The kriging system is symmetric, so the two name one matrix; it is made from the system's eigendecomposition. One of 'pinv', 'pinvh'. Default: 'pinv'.
 	Device              Opt[string]  `ml:"device"`               // Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. One of 'gpu', 'cpu'. Default: None.
 }
 type OrdinaryKrigingExecuteArgs struct {
-	Style          Opt[string]           `ml:"style"`            // 'grid' (every (x, y) pair; results (len(ypoints), len(xpoints))) or 'points' (the pairs (xpoints[i], ypoints[i])). One of 'points', 'grid'. Required.
-	Xpoints        Opt[Value]            `ml:"xpoints"`          // x coordinates of the targets. Required.
-	Ypoints        Opt[Value]            `ml:"ypoints"`          // y coordinates of the targets. Required.
-	Mask           Opt[*Matrix[float64]] `ml:"mask"`             // Belongs to style 'masked'; must be None. Default: None.
-	Backend        Opt[string]           `ml:"backend"`          // Accepted for PyKrige compatibility; every value runs the same computation. One of 'vectorized', 'loop', 'C'. Default: 'vectorized'.
-	NClosestPoints Opt[int]              `ml:"n_closest_points"` // Krige each point from its nearest data points only (a moving window; ties go to the lower data index). Default: None.
+	Style          Opt[string] `ml:"style"`            // 'grid' (every (x, y) pair; results (len(ypoints), len(xpoints))) or 'points' (the pairs (xpoints[i], ypoints[i])), or 'masked': the grid without the cells `mask` leaves out. One of 'points', 'grid', 'masked'. Required.
+	Xpoints        Opt[Value]  `ml:"xpoints"`          // x coordinates of the targets. Required.
+	Ypoints        Opt[Value]  `ml:"ypoints"`          // y coordinates of the targets. Required.
+	Backend        Opt[string] `ml:"backend"`          // Accepted for PyKrige compatibility; every value runs the same computation. One of 'vectorized', 'loop', 'C'. Default: 'vectorized'.
+	NClosestPoints Opt[int]    `ml:"n_closest_points"` // Krige each point from its nearest data points only (a moving window; ties go to the lower data index). Default: None.
+	Mask           Opt[Value]  `ml:"mask"`             // With style 'masked' (required there, refused otherwise): a boolean array of shape (len(ypoints), len(xpoints)), or its transpose, True for the cells to leave out. Default: None.
 }
 
 func (e *OrdinaryKriging) bind(m *Model) {
@@ -14188,20 +14909,23 @@ var ordinaryKrigingExecuteMethod = &methodInfo{name: "execute", op: opPredict, f
 // (xpoints[i], ypoints[i]), one result each. Every target is kriged from all data points, or with
 // n_closest_points from that many nearest data points only (an integer of at least 1 for simple
 // kriging and at least 2 for ordinary kriging, and at most the number of data points). Style
-// 'masked' and its mask are not available. Raises NotFittedError on a state still being restored,
-// ValueError for a non-finite or non-one-dimensional axis, and ValueError when a kriging system is
-// not positive definite (coincident data points need a nugget).
+// 'masked' is the grid without the cells mask leaves out, which hold NaN. Raises NotFittedError on
+// a state still being restored, ValueError for a non-finite or non-one-dimensional axis, and
+// ValueError when a kriging system is not positive definite (coincident data points need a nugget).
 //
 // Keyword options (Keyword(name, value)):
 //   - style: 'grid' (every (x, y) pair; results (len(ypoints), len(xpoints))) or 'points' (the
-//     pairs (xpoints[i], ypoints[i])) (required).
+//     pairs (xpoints[i], ypoints[i])), or 'masked': the grid without the cells `mask` leaves out
+//     (required).
 //   - xpoints: x coordinates of the targets (required).
 //   - ypoints: y coordinates of the targets (required).
-//   - mask: Belongs to style 'masked'; must be None (default None).
 //   - backend: Accepted for PyKrige compatibility; every value runs the same computation (default
 //     'vectorized').
 //   - n_closest_points: Krige each point from its nearest data points only (a moving window; ties
 //     go to the lower data index) (default None).
+//   - mask: With style 'masked' (required there, refused otherwise): a boolean array of shape
+//     (len(ypoints), len(xpoints)), or its transpose, True for the cells to leave out (default
+//     None).
 //
 // Outputs:
 //   - zvalues: The kriged estimates: (len(ypoints), len(xpoints)) for 'grid', one per point for
@@ -14258,7 +14982,37 @@ func (e *OrdinaryKriging) Converged() (bool, error) {
 	return attributeBool(modelOf(e), "converged_")
 }
 
-var ordinaryKrigingInfo = &estimatorInfo{name: "OrdinaryKriging", params: paramsOf[OrdinaryKrigingParams], wrap: wrapAs[OrdinaryKriging], fit: ordinaryKrigingFitMethod, methods: []*methodInfo{ordinaryKrigingFitMethod, ordinaryKrigingExecuteMethod}, attributes: []string{"lags", "semivariance", "variogram_model_parameters", "XCENTER", "YCENTER", "X_ADJUSTED", "Y_ADJUSTED", "Z", "n_iter_", "converged_"}}
+// Delta returns the fitted attribute delta: Each value minus its estimate from the points before it, for the points whose kriging variance is not 0; None without enable_statistics.
+func (e *OrdinaryKriging) Delta() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "delta")
+}
+
+// Sigma returns the fitted attribute sigma: The root of the kriging variance of each entry of delta; None without enable_statistics.
+func (e *OrdinaryKriging) Sigma() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "sigma")
+}
+
+// Epsilon returns the fitted attribute epsilon: delta / sigma; None without enable_statistics.
+func (e *OrdinaryKriging) Epsilon() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "epsilon")
+}
+
+// Q1 returns the fitted attribute Q1: The absolute mean of epsilon (over their number less 1); None without enable_statistics. Python's None is nil.
+func (e *OrdinaryKriging) Q1() (*float64, error) {
+	return attributeOptional[float64](modelOf(e), "Q1")
+}
+
+// Q2 returns the fitted attribute Q2: The mean square of epsilon (over their number less 1); None without enable_statistics. Python's None is nil.
+func (e *OrdinaryKriging) Q2() (*float64, error) {
+	return attributeOptional[float64](modelOf(e), "Q2")
+}
+
+// CR returns the fitted attribute cR: Q2 times the geometric mean of the kriging variances; None without enable_statistics. Python's None is nil.
+func (e *OrdinaryKriging) CR() (*float64, error) {
+	return attributeOptional[float64](modelOf(e), "cR")
+}
+
+var ordinaryKrigingInfo = &estimatorInfo{name: "OrdinaryKriging", params: paramsOf[OrdinaryKrigingParams], wrap: wrapAs[OrdinaryKriging], fit: ordinaryKrigingFitMethod, methods: []*methodInfo{ordinaryKrigingFitMethod, ordinaryKrigingExecuteMethod}, attributes: []string{"lags", "semivariance", "variogram_model_parameters", "XCENTER", "YCENTER", "X_ADJUSTED", "Y_ADJUSTED", "Z", "n_iter_", "converged_", "delta", "sigma", "epsilon", "Q1", "Q2", "cR"}}
 
 // UniversalKriging is Universal kriging in two dimensions, as PyKrige's UniversalKriging: ordinary kriging with drift terms.
 //
@@ -14271,34 +15025,34 @@ type UniversalKriging struct {
 	nIterScalar[int64]
 }
 type UniversalKrigingParams struct {
-	VariogramModel      Opt[string]           `ml:"variogram_model"`      // 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a covariance along one dimension only: in the plane or in space the kriging system is still solved, and a kriging variance can come out negative. Default: 'spherical'.
-	VariogramParameters Opt[Value]            `ml:"variogram_parameters"` // [sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). 'linear' takes [slope, nugget] and 'power' [scale, exponent, nugget] (exponent above 0 and below 2), or dicts with those keys. None fits them. Default: None.
-	VariogramFunction   Opt[Value]            `ml:"variogram_function"`   // Custom Python variogram functions are not available; must be None. Default: None.
-	Nlags               Opt[int]              `ml:"nlags"`                // Bins of the experimental variogram (at least 1, checked with the data). Default: 6.
-	Weight              Opt[bool]             `ml:"weight"`               // Fit with PyKrige's logistic weights. Default: False.
-	AnisotropyScaling   Opt[float64]          `ml:"anisotropy_scaling"`   // Anisotropy scaling (its rule, positive, is checked with the data). Default: 1.0.
-	AnisotropyAngle     Opt[float64]          `ml:"anisotropy_angle"`     // Anisotropy angle in degrees, counterclockwise. Default: 0.0.
-	DriftTerms          Opt[Value]            `ml:"drift_terms"`          // 'regional_linear' (a mean linear in x and y) and 'specified' (the arrays of specified_drift); in C one name or several joined by the unit separator (\x1f). Default: None.
-	PointDrift          Opt[*Matrix[float64]] `ml:"point_drift"`          // Parameter of the unavailable 'point_log' drift; must be None. Default: None.
-	ExternalDrift       Opt[*Matrix[float64]] `ml:"external_drift"`       // Parameter of the unavailable 'external_Z' drift; must be None. Default: None.
-	ExternalDriftX      Opt[*Matrix[float64]] `ml:"external_drift_x"`     // Parameter of the unavailable 'external_Z' drift; must be None. Default: None.
-	ExternalDriftY      Opt[*Matrix[float64]] `ml:"external_drift_y"`     // Parameter of the unavailable 'external_Z' drift; must be None. Default: None.
-	SpecifiedDrift      Opt[Value]            `ml:"specified_drift"`      // Values of each specified drift at the data: one row of len(x) values per drift (a vector: one drift). Default: None.
-	FunctionalDrift     Opt[Value]            `ml:"functional_drift"`     // Python drift functions are not available; must be None. Default: None.
-	Verbose             Opt[bool]             `ml:"verbose"`              // Accepted for PyKrige compatibility; nothing is printed and it does not change the result. Default: False.
-	EnablePlotting      Opt[bool]             `ml:"enable_plotting"`      // Must be False. Default: False.
-	ExactValues         Opt[bool]             `ml:"exact_values"`         // Whether the estimate honours the data at the data points. Default: True.
-	PseudoInv           Opt[bool]             `ml:"pseudo_inv"`           // Must be False. Default: False.
-	PseudoInvType       Opt[string]           `ml:"pseudo_inv_type"`      // Accepted for PyKrige compatibility; unused. Default: 'pinv'.
-	Device              Opt[string]           `ml:"device"`               // Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. One of 'gpu', 'cpu'. Default: None.
+	VariogramModel      Opt[string]  `ml:"variogram_model"`      // 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a covariance along one dimension only: in the plane or in space the kriging system is still solved, and a kriging variance can come out negative. Default: 'spherical'.
+	VariogramParameters Opt[Value]   `ml:"variogram_parameters"` // [sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). 'linear' takes [slope, nugget] and 'power' [scale, exponent, nugget] (exponent above 0 and below 2), or dicts with those keys. None fits them. Default: None.
+	VariogramFunction   Opt[Value]   `ml:"variogram_function"`   // Custom Python variogram functions are not available; must be None. Default: None.
+	Nlags               Opt[int]     `ml:"nlags"`                // Bins of the experimental variogram (at least 1, checked with the data). Default: 6.
+	Weight              Opt[bool]    `ml:"weight"`               // Fit with PyKrige's logistic weights. Default: False.
+	AnisotropyScaling   Opt[float64] `ml:"anisotropy_scaling"`   // Anisotropy scaling (its rule, positive, is checked with the data). Default: 1.0.
+	AnisotropyAngle     Opt[float64] `ml:"anisotropy_angle"`     // Anisotropy angle in degrees, counterclockwise. Default: 0.0.
+	DriftTerms          Opt[Value]   `ml:"drift_terms"`          // 'regional_linear' (a mean linear in x and y), 'point_log' (the wells of point_drift), 'external_Z' (the grid external_drift) and 'specified' (the arrays of specified_drift); in C one name or several joined by the unit separator (\x1f). Default: None.
+	PointDrift          Opt[Value]   `ml:"point_drift"`          // The wells of the 'point_log' drift term, one row (x, y, strength) each: the term is -strength log(distance to the well). Default: None.
+	ExternalDrift       Opt[Value]   `ml:"external_drift"`       // The grid of the 'external_Z' drift term, shape (len(external_drift_y), len(external_drift_x)) or its transpose, interpolated bilinearly at the data and the targets, which it must cover. Default: None.
+	ExternalDriftX      Opt[Value]   `ml:"external_drift_x"`     // The x coordinates of external_drift's columns, increasing. Default: None.
+	ExternalDriftY      Opt[Value]   `ml:"external_drift_y"`     // The y coordinates of external_drift's rows, increasing. Default: None.
+	SpecifiedDrift      Opt[Value]   `ml:"specified_drift"`      // Values of each specified drift at the data: one row of len(x) values per drift (a vector: one drift). Default: None.
+	FunctionalDrift     Opt[Value]   `ml:"functional_drift"`     // Python drift functions are not available; must be None. Default: None.
+	Verbose             Opt[bool]    `ml:"verbose"`              // Accepted for PyKrige compatibility; nothing is printed and it does not change the result. Default: False.
+	EnablePlotting      Opt[bool]    `ml:"enable_plotting"`      // Must be False. Default: False.
+	ExactValues         Opt[bool]    `ml:"exact_values"`         // Whether the estimate honours the data at the data points. Default: True.
+	PseudoInv           Opt[bool]    `ml:"pseudo_inv"`           // Whether to solve the kriging system by its pseudo-inverse, which answers a singular one (equal data points without a nugget) by the solution of least norm, their average. False refuses a singular system. The moving window of n_closest_points does not use it. Default: False.
+	PseudoInvType       Opt[string]  `ml:"pseudo_inv_type"`      // 'pinv' or 'pinvh', read with pseudo_inv. The kriging system is symmetric, so the two name one matrix; it is made from the system's eigendecomposition. One of 'pinv', 'pinvh'. Default: 'pinv'.
+	Device              Opt[string]  `ml:"device"`               // Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. One of 'gpu', 'cpu'. Default: None.
 }
 type UniversalKrigingExecuteArgs struct {
-	Style                Opt[string]           `ml:"style"`                  // 'grid' (every (x, y) pair; results (len(ypoints), len(xpoints))) or 'points' (the pairs (xpoints[i], ypoints[i])). One of 'points', 'grid'. Required.
-	Xpoints              Opt[Value]            `ml:"xpoints"`                // x coordinates of the targets. Required.
-	Ypoints              Opt[Value]            `ml:"ypoints"`                // y coordinates of the targets. Required.
-	Mask                 Opt[*Matrix[float64]] `ml:"mask"`                   // Must be None. Default: None.
-	Backend              Opt[string]           `ml:"backend"`                // Accepted for PyKrige compatibility; every value runs the same computation. One of 'vectorized', 'loop', 'C'. Default: 'vectorized'.
-	SpecifiedDriftArrays Opt[Value]            `ml:"specified_drift_arrays"` // Values of each specified drift at the points: one row per specified drift, one value per output cell (in the order of the result's cells). Default: None.
+	Style                Opt[string] `ml:"style"`                  // 'grid' (every (x, y) pair; results (len(ypoints), len(xpoints))) or 'points' (the pairs (xpoints[i], ypoints[i])), or 'masked': the grid without the cells `mask` leaves out. One of 'points', 'grid', 'masked'. Required.
+	Xpoints              Opt[Value]  `ml:"xpoints"`                // x coordinates of the targets. Required.
+	Ypoints              Opt[Value]  `ml:"ypoints"`                // y coordinates of the targets. Required.
+	Backend              Opt[string] `ml:"backend"`                // Accepted for PyKrige compatibility; every value runs the same computation. One of 'vectorized', 'loop', 'C'. Default: 'vectorized'.
+	SpecifiedDriftArrays Opt[Value]  `ml:"specified_drift_arrays"` // Values of each specified drift at the points: one row per specified drift, one value per output cell (in the order of the result's cells). Default: None.
+	Mask                 Opt[Value]  `ml:"mask"`                   // With style 'masked' (required there, refused otherwise): a boolean array of shape (len(ypoints), len(xpoints)), or its transpose, True for the cells to leave out. Default: None.
 }
 
 func (e *UniversalKriging) bind(m *Model) {
@@ -14339,20 +15093,24 @@ var universalKrigingExecuteMethod = &methodInfo{name: "execute", op: opPredict, 
 // pair of the two axes, in a result of shape (len(ypoints), len(xpoints)); with style 'points' they
 // are the pairs (xpoints[i], ypoints[i]), one result each. A model built with specified drifts
 // needs specified_drift_arrays, one row of values at the targets per specified drift. Every target
-// is kriged from all data points (there is no moving window here). Style 'masked' and its mask are
-// not available. Raises ValueError for a non-finite or non-one-dimensional axis, a missing or
-// wrongly sized drift array, or a kriging system that is not positive definite.
+// is kriged from all data points (there is no moving window here). Style 'masked' is the grid
+// without the cells mask leaves out, which hold NaN. Raises ValueError for a non-finite or
+// non-one-dimensional axis, a missing or wrongly sized drift array, or a kriging system that is not
+// positive definite.
 //
 // Keyword options (Keyword(name, value)):
 //   - style: 'grid' (every (x, y) pair; results (len(ypoints), len(xpoints))) or 'points' (the
-//     pairs (xpoints[i], ypoints[i])) (required).
+//     pairs (xpoints[i], ypoints[i])), or 'masked': the grid without the cells `mask` leaves out
+//     (required).
 //   - xpoints: x coordinates of the targets (required).
 //   - ypoints: y coordinates of the targets (required).
-//   - mask: Must be None (default None).
 //   - backend: Accepted for PyKrige compatibility; every value runs the same computation (default
 //     'vectorized').
 //   - specified_drift_arrays: Values of each specified drift at the points: one row per specified
 //     drift, one value per output cell (in the order of the result's cells) (default None).
+//   - mask: With style 'masked' (required there, refused otherwise): a boolean array of shape
+//     (len(ypoints), len(xpoints)), or its transpose, True for the cells to leave out (default
+//     None).
 //
 // Outputs:
 //   - zvalues: The kriged estimates: (len(ypoints), len(xpoints)) for 'grid', one per point for
@@ -14435,18 +15193,18 @@ type OrdinaryKriging3DParams struct {
 	Verbose             Opt[bool]    `ml:"verbose"`              // Accepted for PyKrige compatibility; nothing is printed and it does not change the result. Default: False.
 	EnablePlotting      Opt[bool]    `ml:"enable_plotting"`      // Must be False. Default: False.
 	ExactValues         Opt[bool]    `ml:"exact_values"`         // Whether the estimate honours the data at the data points. Default: True.
-	PseudoInv           Opt[bool]    `ml:"pseudo_inv"`           // Must be False. Default: False.
-	PseudoInvType       Opt[string]  `ml:"pseudo_inv_type"`      // Accepted for PyKrige compatibility; unused. Default: 'pinv'.
+	PseudoInv           Opt[bool]    `ml:"pseudo_inv"`           // Whether to solve the kriging system by its pseudo-inverse, which answers a singular one (equal data points without a nugget) by the solution of least norm, their average. False refuses a singular system. The moving window of n_closest_points does not use it. Default: False.
+	PseudoInvType       Opt[string]  `ml:"pseudo_inv_type"`      // 'pinv' or 'pinvh', read with pseudo_inv. The kriging system is symmetric, so the two name one matrix; it is made from the system's eigendecomposition. One of 'pinv', 'pinvh'. Default: 'pinv'.
 	Device              Opt[string]  `ml:"device"`               // Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. One of 'gpu', 'cpu'. Default: None.
 }
 type OrdinaryKriging3DExecuteArgs struct {
-	Style          Opt[string]           `ml:"style"`            // 'grid' (every (x, y, z) triple; results (len(zpoints), len(ypoints), len(xpoints))) or 'points' (the triples). One of 'points', 'grid'. Required.
-	Xpoints        Opt[Value]            `ml:"xpoints"`          // x coordinates of the targets. Required.
-	Ypoints        Opt[Value]            `ml:"ypoints"`          // y coordinates of the targets. Required.
-	Zpoints        Opt[Value]            `ml:"zpoints"`          // z coordinates of the targets. Required.
-	Mask           Opt[*Matrix[float64]] `ml:"mask"`             // Must be None. Default: None.
-	Backend        Opt[string]           `ml:"backend"`          // Accepted for PyKrige compatibility; every value runs the same computation. One of 'vectorized', 'loop', 'C'. Default: 'vectorized'.
-	NClosestPoints Opt[int]              `ml:"n_closest_points"` // Krige each point from its nearest data points only. Default: None.
+	Style          Opt[string] `ml:"style"`            // 'grid' (every (x, y, z) triple; results (len(zpoints), len(ypoints), len(xpoints))) or 'points' (the triples), or 'masked': the grid without the cells `mask` leaves out. One of 'points', 'grid', 'masked'. Required.
+	Xpoints        Opt[Value]  `ml:"xpoints"`          // x coordinates of the targets. Required.
+	Ypoints        Opt[Value]  `ml:"ypoints"`          // y coordinates of the targets. Required.
+	Zpoints        Opt[Value]  `ml:"zpoints"`          // z coordinates of the targets. Required.
+	Backend        Opt[string] `ml:"backend"`          // Accepted for PyKrige compatibility; every value runs the same computation. One of 'vectorized', 'loop', 'C'. Default: 'vectorized'.
+	NClosestPoints Opt[int]    `ml:"n_closest_points"` // Krige each point from its nearest data points only. Default: None.
+	Mask           Opt[Value]  `ml:"mask"`             // With style 'masked' (required there, refused otherwise): a boolean array of shape (len(zpoints), len(ypoints), len(xpoints)), or with its axes reversed, True for the cells to leave out. Default: None.
 }
 
 func (e *OrdinaryKriging3D) bind(m *Model) {
@@ -14487,20 +15245,22 @@ var ordinaryKriging3DExecuteMethod = &methodInfo{name: "execute", op: opPredict,
 // of the three axes, in a result of shape (len(zpoints), len(ypoints), len(xpoints)); with style
 // 'points' they are the triples (xpoints[i], ypoints[i], zpoints[i]), one result each. Every target
 // is kriged from all data points, or with n_closest_points from that many nearest data points only
-// (an integer from 2 to the number of data points). Style 'masked' and its mask are not available.
-// Raises ValueError for a non-finite or non-one-dimensional axis, or a kriging system that is not
-// positive definite (coincident data points need a nugget).
+// (an integer from 2 to the number of data points). Style 'masked' is the grid without the cells
+// mask leaves out, which hold NaN. Raises ValueError for a non-finite or non-one-dimensional axis,
+// or a kriging system that is not positive definite (coincident data points need a nugget).
 //
 // Keyword options (Keyword(name, value)):
 //   - style: 'grid' (every (x, y, z) triple; results (len(zpoints), len(ypoints), len(xpoints))) or
-//     'points' (the triples) (required).
+//     'points' (the triples), or 'masked': the grid without the cells `mask` leaves out (required).
 //   - xpoints: x coordinates of the targets (required).
 //   - ypoints: y coordinates of the targets (required).
 //   - zpoints: z coordinates of the targets (required).
-//   - mask: Must be None (default None).
 //   - backend: Accepted for PyKrige compatibility; every value runs the same computation (default
 //     'vectorized').
 //   - n_closest_points: Krige each point from its nearest data points only (default None).
+//   - mask: With style 'masked' (required there, refused otherwise): a boolean array of shape
+//     (len(zpoints), len(ypoints), len(xpoints)), or with its axes reversed, True for the cells to
+//     leave out (default None).
 //
 // Outputs:
 //   - kvalues: The kriged estimates: (len(zpoints), len(ypoints), len(xpoints)) for 'grid', one per
@@ -16151,7 +16911,7 @@ var louvainFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOut
 
 var louvainInfo = &estimatorInfo{name: "Louvain", params: paramsOf[LouvainParams], wrap: wrapAs[Louvain], fit: louvainFitMethod, methods: []*methodInfo{louvainFitMethod, louvainFitPredictMethod}, attributes: []string{"labels_", "n_communities_", "modularity_", "history_", "n_levels_"}}
 
-// Leiden is Leiden community detection on an undirected weighted graph.
+// Leiden is Leiden community detection on a weighted graph, undirected or directed.
 //
 // Make it with NewLeiden; its parameters are the fields of LeidenParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLeiden checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLeiden makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLeiden makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLeidenFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
@@ -16168,7 +16928,7 @@ type LeidenParams struct {
 	NIterations       Opt[int]     `ml:"n_iterations"`       // Number of iterations of the whole algorithm; a negative value runs until the quality stops improving. Default: -1.
 	RandomState       Opt[Value]   `ml:"random_state"`       // Seed of the node coloring that fixes the order of the moves. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
 	LabelOrder        Opt[string]  `ml:"label_order"`        // How communities are numbered: 'first' or 'size' (Scanpy's order). One of 'first', 'size'. Default: 'first'.
-	Directed          Opt[bool]    `ml:"directed"`           // Scanpy's directed: on the symmetric graph every value gives the same partition. Default: None.
+	Directed          Opt[bool]    `ml:"directed"`           // Whether `A` is a directed graph. None (the default) reads it from the matrix: directed when `A` is not symmetric, undirected when it is. True clusters a directed graph, A[i, j] the weight of the edge from i to j, with the directed form of the objective (for modularity, an edge from i to j is expected in proportion to the out-weight of i times the in-weight of j). False clusters an undirected graph; when `A` is not symmetric its edge between i and j weighs A[i, j] + A[j, i]. On a symmetric `A` with an empty diagonal every value gives the same partition, and Significance and Surprise, which count edges, report twice the quality under True. Default: None.
 	UseWeights        Opt[bool]    `ml:"use_weights"`        // Cluster the weighted graph; False gives every stored edge weight 1. Default: True.
 	StoreHistory      Opt[bool]    `ml:"store_history"`      // A Mojolearn parameter leidenalg does not have: when True, fit keeps the quality each iteration reached in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode       Opt[string]  `ml:"numeric_mode"`       // Numeric mode for this estimator. None uses the process default. One of 'fast', 'identical'. Default: None.
@@ -16189,11 +16949,12 @@ var LoadLeidenFile = loadFileOf[Leiden](leidenInfo)
 
 var leidenFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit: Find the communities of the undirected graph `A` by the Leiden algorithm: `A` is the
-// symmetric weighted adjacency, one row and one column per node, dense (A[i, j] the weight of the
-// edge between i and j, 0 for none) or sparse (its stored values the weights). The community of
-// each node goes to labels_, with n_communities_, quality_ and n_iterations_. A matrix that is not
-// symmetric or a graph without edges raises an error. `y` is ignored. Returns the estimator.
+// Fit: Find the communities of the graph `A` by the Leiden algorithm: `A` is the weighted
+// adjacency, one row and one column per node, dense (A[i, j] the weight of the edge from i to j, 0
+// for none) or sparse (its stored values the weights). `directed` says whether `A` is a directed
+// graph; by default it is when it is not symmetric. The community of each node goes to labels_,
+// with n_communities_, quality_ and n_iterations_. A graph without edges raises an error. `y` is
+// ignored. Returns the estimator.
 //
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Leiden) Fit(x, y Array, opts ...CallOption) error {
@@ -16303,11 +17064,11 @@ type PhenoGraph struct {
 type PhenoGraphParams struct {
 	ClusteringAlgo      Opt[string]  `ml:"clustering_algo"`      // Community detection on the graph: 'louvain' or 'leiden'. One of 'louvain', 'leiden'. Default: 'louvain'.
 	K                   Opt[int]     `ml:"k"`                    // Number of nearest neighbors of each sample, at least 1 and fewer than the number of samples. Not read for a precomputed kNN graph. Default: 30.
-	Directed            Opt[bool]    `ml:"directed"`             // Only False: the graph is made symmetric before clustering. Default: False.
-	Prune               Opt[bool]    `ml:"prune"`                // False keeps every edge of either direction at the mean of its two weights; True keeps only mutual edges at the product of the two weights. Default: False.
+	Directed            Opt[bool]    `ml:"directed"`             // False makes the neighbor graph symmetric before clustering, as prune says. True clusters it as a directed graph, each sample pointing at its own neighbors: Louvain then reads every edge in both directions (an edge and its reverse add up), and Leiden uses the directed form of its partition type (for modularity, the null model in which an edge from i to j is expected in proportion to the out-weight of i times the in-weight of j). `graph_` is then the directed graph. Ignored when prune is True, as in phenograph. phenograph's Leiden visits the nodes in a seeded random order; here the order is fixed by `seed`, so the same call always returns the same labels. Default: False.
+	Prune               Opt[bool]    `ml:"prune"`                // False keeps every edge of either direction at the mean of its two weights (a missing direction counts as 0); True keeps only mutual edges at the product of the two weights, and takes precedence over directed. Default: False.
 	MinClusterSize      Opt[int]     `ml:"min_cluster_size"`     // Samples in a community of this many samples or fewer are labelled -1. Default: 10.
-	Jaccard             Opt[bool]    `ml:"jaccard"`              // Only True: the edge weights are Jaccard indices. Default: True.
-	PrimaryMetric       Opt[string]  `ml:"primary_metric"`       // Distance of the nearest-neighbor search: 'euclidean'. One of 'euclidean'. Default: 'euclidean'.
+	Jaccard             Opt[bool]    `ml:"jaccard"`              // True weighs each edge by the Jaccard index of the two samples' neighbor lists. False weighs it by a Gaussian kernel of the distance d between the two samples (primary_metric's), exp(-d^2 / 2) / sqrt(2 pi) (phenograph's kernel, whose width is fixed at 1). With a precomputed neighbor graph the distances are its stored values, which False requires. Default: True.
+	PrimaryMetric       Opt[string]  `ml:"primary_metric"`       // Distance of the nearest-neighbor search: 'euclidean', 'manhattan', 'correlation' (1 minus the Pearson correlation of the two rows) or 'cosine' (1 minus their cosine similarity). 'minkowski' is the euclidean distance, as in phenograph. With jaccard=False the Gaussian kernel weighs this distance. Not used for a precomputed kNN graph. One of 'euclidean', 'manhattan', 'correlation', 'cosine', 'minkowski'. Default: 'euclidean'.
 	NJobs               Opt[int]     `ml:"n_jobs"`               // Accepted for compatibility; the computation always uses the whole device (or every core of the CPU). Default: -1.
 	QTol                Opt[float64] `ml:"q_tol"`                // Louvain: the minimum modularity gain for another level. Default: 0.001.
 	LouvainTimeLimit    Opt[int]     `ml:"louvain_time_limit"`   // Accepted for compatibility; Louvain runs until it converges. Default: 2000.
@@ -16336,13 +17097,14 @@ var LoadPhenoGraphFile = loadFileOf[PhenoGraph](phenoGraphInfo)
 var phenoGraphFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
 // Fit: Cluster the samples of `X` by PhenoGraph: `X` is either the data (dense, one row per sample
-// and one column per feature), whose k nearest neighbors by euclidean distance are found exactly,
-// or a precomputed nearest-neighbor graph (sparse, row i listing the neighbors of sample i; its
-// values are not read). The neighbor graph is weighted by Jaccard indices, made symmetric as prune
-// says, and clustered by Louvain or Leiden (clustering_algo). Communities are numbered by size from
-// 0, and samples of a community of min_cluster_size samples or fewer get -1; the result goes to
-// labels_, with n_communities_, Q_, n_iterations_ and graph_. `y` is ignored. Returns the
-// estimator.
+// and one column per feature), whose k nearest neighbors under primary_metric are found exactly, or
+// a precomputed nearest-neighbor graph (sparse, row i listing the neighbors of sample i; its values
+// are read only with jaccard=False, as the distances). The neighbor graph is weighted by Jaccard
+// indices (or by a Gaussian kernel of the distances, jaccard=False), made symmetric as prune says
+// (or kept directed, directed=True), and clustered by Louvain or Leiden (clustering_algo). A sample
+// listed among its own neighbors is left out. Communities are numbered by size from 0, and samples
+// of a community of min_cluster_size samples or fewer get -1; the result goes to labels_, with
+// n_communities_, Q_, n_iterations_ and graph_. `y` is ignored. Returns the estimator.
 //
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PhenoGraph) Fit(x, y Array, opts ...CallOption) error {
@@ -16363,7 +17125,7 @@ func (e *PhenoGraph) NIterations() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_iterations_")
 }
 
-// Graph returns the fitted attribute graph_: The symmetric weighted graph that was clustered, as a CSR graph (data, indices, indptr), columns sorted within each row. Python's csr as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// Graph returns the fitted attribute graph_: The weighted graph that was clustered, as a CSR graph (data, indices, indptr), columns sorted within each row: symmetric, or with directed=True the directed graph, row i holding the edges from sample i to its neighbors. Python's csr as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *PhenoGraph) Graph() (Output, error) { return attributeNested(modelOf(e), "graph_") }
 
 var phenoGraphFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: false}
@@ -16387,15 +17149,15 @@ type HDBSCANParams struct {
 	MinSamples              Opt[int]     `ml:"min_samples"`               // Number of neighbors used for the core distance; None means `min_cluster_size`. Default: None.
 	ClusterSelectionEpsilon Opt[float64] `ml:"cluster_selection_epsilon"` // A selected cluster born below this distance is merged into its first parent above it. Default: 0.0.
 	MaxClusterSize          Opt[int]     `ml:"max_cluster_size"`          // Largest cluster the excess-of-mass selection may return; None (the default, as scikit-learn's) means no limit, as does 0. Default: None.
-	Metric                  Opt[Value]   `ml:"metric"`                    // Distance metric; only 'euclidean' (or 'l2'). One of 'euclidean', 'l2'. Default: 'euclidean'.
-	MetricParams            Opt[Value]   `ml:"metric_params"`             // Only None is taken: metric='euclidean' has no keywords. Default: None.
+	Metric                  Opt[Value]   `ml:"metric"`                    // Distance metric: 'euclidean' (or 'l2', the default), 'manhattan' ('cityblock', 'l1'), 'chebyshev' ('infinity'), 'minkowski' (the power 'p', 2 when not given, and the weights 'w' in metric_params), 'seuclidean' (the variances 'V' in metric_params), 'mahalanobis' (the covariance 'V' or its inverse 'VI' in metric_params), 'cosine', 'correlation', 'sqeuclidean', 'canberra', 'braycurtis', 'haversine' (two columns, latitude and longitude in radians), the metrics of truth values 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule' ('hamming' compares the values, the others read a value as nonzero or zero), or 'precomputed': X is then the square, symmetric matrix of the distances between the rows, not negative, infinite where two rows have no distance (core_distances_ and minimum_spanning_tree_ may then hold infinities, and the fit warns when the tree does). 'nan_euclidean' is the euclidean distance, X being finite. 'precomputed' keeps no centers, and prediction_data=True needs a metric other than 'precomputed', 'cosine', 'correlation', 'sqeuclidean' and 'yule'. One of 'euclidean', 'l2', 'minkowski', 'p', 'seuclidean', 'mahalanobis', 'nan_euclidean', 'precomputed', 'sqeuclidean', 'manhattan', 'cityblock', 'l1', 'chebyshev', 'infinity', 'cosine', 'correlation', 'canberra', 'braycurtis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'haversine'. Default: 'euclidean'.
+	MetricParams            Opt[Value]   `ml:"metric_params"`             // Keyword arguments of the metric, as scikit-learn passes them. 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). 'minkowski' takes 'p', a power above 0 (at least 1 with algorithm='kd_tree' or 'ball_tree'), 2 when not given, and 'w', one non-negative weight per feature: the distance is the p-th root of the sum of w_i |x_i - y_i|^p. A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. The other metrics take no keyword. Default: None.
 	Alpha                   Opt[float64] `ml:"alpha"`                     // Distance scaling in the robust single linkage. Default: 1.0.
-	Algorithm               Opt[string]  `ml:"algorithm"`                 // How the core distances are found: 'auto' (the default) and 'brute' run the exact brute-force search; 'kd_tree' and 'ball_tree' build that tree over the rows (with `leaf_size`) and take each row's core distance from one k-nearest-neighbors query of it. The spanning tree of the mutual reachability is built the same way whatever the word. One of 'auto', 'brute', 'kd_tree', 'ball_tree'. Default: 'auto'.
+	Algorithm               Opt[string]  `ml:"algorithm"`                 // How the core distances are found: 'auto' (the default) and 'brute' run the exact brute-force search; 'kd_tree' and 'ball_tree' build that tree over the rows (with `leaf_size`) and take each row's core distance from one k-nearest-neighbors query of it. The spanning tree of the mutual reachability is built the same way whatever the word. 'kd_tree' searches 'euclidean', 'manhattan', 'chebyshev', 'minkowski', 'seuclidean' and 'mahalanobis'; 'ball_tree' also 'canberra', 'braycurtis', 'haversine', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao' and 'sokalsneath'; the other metrics need 'auto' or 'brute'. One of 'auto', 'brute', 'kd_tree', 'ball_tree'. Default: 'auto'.
 	LeafSize                Opt[int]     `ml:"leaf_size"`                 // The leaf size of the tree of algorithm='kd_tree' or 'ball_tree', >= 1. It changes how the tree is searched, never the clusters. 'auto' and 'brute' do not read it. Default: 40.
 	NJobs                   Opt[int]     `ml:"n_jobs"`                    // Accepted for scikit-learn compatibility; the fit runs on every core of the device. Default: None.
 	ClusterSelectionMethod  Opt[Value]   `ml:"cluster_selection_method"`  // 'eom' selects by excess of mass; 'leaf' selects the leaves of the condensed tree. One of 'eom', 'leaf'. Default: 'eom'.
 	AllowSingleCluster      Opt[bool]    `ml:"allow_single_cluster"`      // Allow the result to be a single cluster. Default: False.
-	StoreCenters            Opt[string]  `ml:"store_centers"`             // Which cluster centers the fit keeps: 'centroid' (centroids_: each cluster's mean weighted by probabilities_), 'medoid' (medoids_: the point of each cluster with the smallest probability-weighted sum of distances to its points), 'both', or None (neither). One of 'centroid', 'medoid', 'both'. Default: None.
+	StoreCenters            Opt[string]  `ml:"store_centers"`             // Which cluster centers the fit keeps: 'centroid' (centroids_: each cluster's mean weighted by probabilities_), 'medoid' (medoids_: the point of each cluster with the smallest probability-weighted sum of distances, in the metric, to its points), 'both', or None (neither). Not with metric='precomputed'. One of 'centroid', 'medoid', 'both'. Default: None.
 	Copy                    Opt[Value]   `ml:"copy"`                      // Accepted for scikit-learn compatibility: the fit never writes into X, so copying it changes nothing. Default: 'warn'.
 	PredictionData          Opt[bool]    `ml:"prediction_data"`           // Keep the condensed tree and build prediction data during `fit`. Default: False.
 	GenMinSpanTree          Opt[bool]    `ml:"gen_min_span_tree"`         // Keep the minimum spanning tree of the mutual reachability graph that the fit builds, as minimum_spanning_tree_ (the hdbscan package's parameter). The tree is the one the clustering is computed from; keeping it costs n - 1 edges and no extra computation. Default: False.
@@ -16524,7 +17286,7 @@ func (e *HDBSCAN) Centroids() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "centroids_")
 }
 
-// Medoids returns the fitted attribute medoids_: Each cluster's medoid: its point with the smallest probability-weighted sum of euclidean distances to the cluster's points, (n_clusters, n_features); present only with store_centers='medoid' or 'both'.
+// Medoids returns the fitted attribute medoids_: Each cluster's medoid: its point, a row of X as given, with the smallest probability-weighted sum of distances, in the metric, to the cluster's points, (n_clusters, n_features); present only with store_centers='medoid' or 'both'.
 func (e *HDBSCAN) Medoids() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "medoids_")
 }
@@ -19159,9 +19921,8 @@ var generationStreamReadMethod = &methodInfo{name: "read", op: opPredict, fitOut
 //   - max_tokens: At most this many new ids per row (default 1).
 //
 // Outputs:
-//   - value: An id stream: the field `ids`, (B, n) int32; a text stream: the field `text`, the
-//     complete UTF-8 text of the ids read (EOS excluded; an incomplete character waits for the next
-//     read).
+//   - value: An id stream: the new ids, (B, n) int32; a text stream: one text, the complete UTF-8
+//     text of the ids read (EOS excluded; an incomplete character waits for the next read).
 //
 // Read runs the Python method read (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(GenerationStreamReadArgs{...}), or Arg(name, v) by name; it returns value (data).
 func (e *GenerationStream) Read(opts ...CallOption) (Array, error) {
@@ -19703,20 +20464,15 @@ var tokenizerPretokenizeMethod = &methodInfo{name: "pretokenize", op: opPredict,
 //   - text: The data as str (its UTF-8 bytes), or the `data` array (default None).
 //
 // Outputs:
-//   - bytes: The data's bytes; the field `offsets` (I64, m + 1) cuts them into the m pre-tokens
-//     Python returns as a list of bytes.
+//   - bytes: The data's bytes; `offsets` cuts them into the pre-tokens Python returns as a list of
+//     bytes.
+//   - offsets: Where each pre-token starts in the bytes, then their count: m + 1 values for m
+//     pre-tokens.
 //
-// Pretokenize runs the Python method pretokenize (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(TokenizerPretokenizeArgs{...}), or Arg(name, v) by name; it returns bytes (data).
-func (e *Tokenizer) Pretokenize(data Array, opts ...CallOption) (Array, error) {
+// Pretokenize runs the Python method pretokenize (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(TokenizerPretokenizeArgs{...}), or Arg(name, v) by name; its outputs (bytes (data), offsets (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *Tokenizer) Pretokenize(data Array, opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{data}, []string(nil)
-	r, err := modelOf(e).callAdmit(tokenizerPretokenizeMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("bytes"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
+	return modelOf(e).callAdmit(tokenizerPretokenizeMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
 }
 
 var tokenizerEncodeBatchMethod = &methodInfo{name: "encode_batch", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: true, result: false, args: argsOf[TokenizerEncodeBatchArgs]}
@@ -20807,16 +21563,16 @@ type LogisticRegression struct {
 	nFeaturesInScalar[int64]
 }
 type LogisticRegressionParams struct {
-	Penalty           Opt[string]  `ml:"penalty"`             // The regularization term. The default, 'deprecated', takes it from l1_ratio and C as scikit-learn does: l1_ratio=0 an 'l2' penalty, l1_ratio=1 'l1', any other l1_ratio 'elasticnet', and C=inf none. 'l1', 'l2', 'elasticnet' and None name it directly. An l1 or elastic-net penalty is fitted by OWL-QN and is available for two classes only. One of 'l1', 'l2', 'elasticnet', 'deprecated'. Default: 'deprecated'.
+	Penalty           Opt[string]  `ml:"penalty"`             // The regularization term. The default, 'deprecated', takes it from l1_ratio and C as scikit-learn does: l1_ratio=0 an 'l2' penalty, l1_ratio=1 'l1', any other l1_ratio 'elasticnet', and C=inf none. 'l1', 'l2', 'elasticnet' and None name it directly. As in scikit-learn an 'l1' penalty needs solver='saga' or 'liblinear' and an 'elasticnet' one solver='saga'; both are available for two classes only. One of 'l1', 'l2', 'elasticnet', 'deprecated'. Default: 'deprecated'.
 	C                 Opt[float64] `ml:"C"`                   // Inverse regularization strength, > 0; otherwise `ValueError`. Default: 1.0.
 	L1Ratio           Opt[float64] `ml:"l1_ratio"`            // The elastic-net mixing, in [0, 1]: 0 a pure l2 penalty, 1 a pure l1 penalty, between them both. With the default penalty it chooses the penalty; with penalty='elasticnet' it is required; with penalty 'l1', 'l2' or None it is not read. Default: 0.0.
-	Dual              Opt[bool]    `ml:"dual"`                // Only False, the primal problem: as in scikit-learn, solver='lbfgs' has no dual formulation. Default: False.
+	Dual              Opt[bool]    `ml:"dual"`                // Only False, the primal problem. In scikit-learn solver='liblinear' alone takes True, for the l2 penalty, where the dual problem has the same solution. Default: False.
 	Tol               Opt[float64] `ml:"tol"`                 // Convergence tolerance. Default: 0.0001.
-	FitIntercept      Opt[bool]    `ml:"fit_intercept"`       // Whether to fit an (unpenalized) intercept. Default: True.
-	InterceptScaling  Opt[float64] `ml:"intercept_scaling"`   // Read by scikit-learn's 'liblinear' solver only; with solver='lbfgs' it has no effect, as in scikit-learn. Default: 1.
+	FitIntercept      Opt[bool]    `ml:"fit_intercept"`       // Whether to fit an intercept. The 'liblinear' solver alone penalizes it (see `intercept_scaling`). Default: True.
+	InterceptScaling  Opt[float64] `ml:"intercept_scaling"`   // Read by the 'liblinear' solver only, with `fit_intercept`: the intercept is this number, s, times the weight of a column added to X whose every value is s, a weight penalized as the others, so a larger s penalizes the intercept less; it must then be above 0. With any other solver it has no effect, as in scikit-learn. Default: 1.
 	ClassWeight       Opt[Value]   `ml:"class_weight"`        // Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c)). One of 'balanced'. Default: None.
-	RandomState       Opt[Value]   `ml:"random_state"`        // Read by scikit-learn's 'sag', 'saga' and 'liblinear' solvers only; the 'lbfgs' fit draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	Solver            Opt[string]  `ml:"solver"`              // 'lbfgs' (the default and the one solver): limited-memory BFGS with 5 stored updates (scikit-learn's keeps 10), switching to OWL-QN for an l1 or elastic-net penalty, which scikit-learn's 'lbfgs' does not fit. The other scikit-learn solvers raise NotImplementedError. One of 'lbfgs'. Default: 'lbfgs'.
+	RandomState       Opt[Value]   `ml:"random_state"`        // Read by scikit-learn's 'sag', 'saga' and 'liblinear' solvers; no fit here draws random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	Solver            Opt[string]  `ml:"solver"`              // Which penalties the fit takes, as in scikit-learn: 'lbfgs' (the default) the l2 penalty or none; 'liblinear' the l1 or the l2 penalty, for two classes; 'saga' every penalty. The solution is the penalized objective's one minimizer, and this library finds it by a method of its own that draws no random numbers: L-BFGS with 5 stored updates (scikit-learn's keeps 10), and OWL-QN, its form for an l1 part, for an l1 or elastic-net penalty, under 'saga' and 'liblinear' too. As in scikit-learn 'liblinear' penalizes the intercept with the coefficients (see `intercept_scaling`), so its solution differs from the others' where an intercept is fitted; the others do not penalize it. 'newton-cg', 'newton-cholesky' and 'sag' raise NotImplementedError. One of 'lbfgs', 'saga', 'liblinear'. Default: 'lbfgs'.
 	MaxIter           Opt[int]     `ml:"max_iter"`            // Maximum number of solver iterations. Default: 100.
 	Verbose           Opt[int]     `ml:"verbose"`             // Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
 	WarmStart         Opt[bool]    `ml:"warm_start"`          // When True, fit starts from the previous fit's coefficients and intercept (the intercept starts at zero when the previous fit had none); a refit with a different number of features or classes raises `ValueError`. Otherwise, or before the first fit, it starts from zeros. Default: False.
@@ -20971,7 +21727,7 @@ type UMAPParams struct {
 	NComponents        Opt[int]     `ml:"n_components"`         // Embedding dimension. Default: 2.
 	MinDist            Opt[float64] `ml:"min_dist"`             // Minimum distance between embedded points. Default: 0.1.
 	Spread             Opt[float64] `ml:"spread"`               // Scale of the embedded points. Default: 1.0.
-	NEpochs            Opt[int]     `ml:"n_epochs"`             // Optimization epochs; None picks 500 for small and 200 for large data. Default: None.
+	NEpochs            Opt[int]     `ml:"n_epochs"`             // Optimization epochs of the fit; None runs 500 for at most 10,000 rows and 200 above, and 200 more with densmap=True. transform refines new rows for a third of the given epochs, and for 100 with None. Default: None.
 	RandomState        Opt[Value]   `ml:"random_state"`         // Seed of the layout. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
 	SetOpMixRatio      Opt[float64] `ml:"set_op_mix_ratio"`     // Mix of fuzzy union (1) and intersection (0). Default: 1.0.
 	LocalConnectivity  Opt[float64] `ml:"local_connectivity"`   // Number of nearest neighbors assumed connected. Default: 1.0.
@@ -20986,7 +21742,11 @@ type UMAPParams struct {
 	TargetNNeighbors   Opt[int]     `ml:"target_n_neighbors"`   // Neighbors of the target graph; -1 uses `n_neighbors`. Default: -1.
 	TargetMetric       Opt[string]  `ml:"target_metric"`        // Metric of a supervised target: 'categorical', 'l2' or 'euclidean'. One of 'categorical', 'l2', 'euclidean'. Default: 'categorical'.
 	TargetWeight       Opt[float64] `ml:"target_weight"`        // Weight of the target in the graph, in [0, 1]. Default: 0.5.
-	Densmap            Opt[bool]    `ml:"densmap"`              // densMAP is not implemented; only False is accepted. Default: False.
+	Densmap            Opt[bool]    `ml:"densmap"`              // densMAP: with True the layout also preserves local density, by adding to the objective the correlation between the logarithms of each row's local radius in the input space and in the embedding (Narayan, Berger and Cho, 2021). The term is carried by the last dens_frac of the epochs at the weight dens_lambda; with n_epochs=None the layout runs 200 more epochs. The same seed gives the same embedding on every device. A model fitted with densmap=True does not transform new rows. Default: False.
+	DensLambda         Opt[float64] `ml:"dens_lambda"`          // densMAP: the weight of the density term, 0 or more; a larger value preserves density at the expense of the UMAP objective. Read only with densmap=True. Default: 2.0.
+	DensFrac           Opt[float64] `ml:"dens_frac"`            // densMAP: the fraction of the epochs, counted from the end, whose objective carries the density term, in [0, 1]; the epochs before them optimize the UMAP objective alone. Read only with densmap=True. Default: 0.3.
+	DensVarShift       Opt[float64] `ml:"dens_var_shift"`       // densMAP: a small number added to the variance of the embedding's log radii in the density term, 0 or more, which keeps the term finite when the radii barely differ. Default: 0.1.
+	OutputDens         Opt[bool]    `ml:"output_dens"`          // With True the fit also computes the local radius of every row in the input space and in the embedding, read as rad_orig_ and rad_emb_ after the fit; it can be used with densmap=False to measure the density an ordinary UMAP embedding kept. In Python fit_transform then returns the tuple (embedding, rad_orig_, rad_emb_). Default: False.
 	OutputMetric       Opt[string]  `ml:"output_metric"`        // Metric of the embedding space; only 'euclidean' (or 'l2'). One of 'euclidean', 'l2'. Default: 'euclidean'.
 	Neighbors          Opt[string]  `ml:"neighbors"`            // 'exact' neighbor search, or 'ivf' (approximate, euclidean only). One of 'ivf', 'exact'. Default: 'exact'.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`         // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
@@ -21060,6 +21820,16 @@ func (e *UMAP) Sigmas() ([]float32, error) {
 // Rhos returns the fitted attribute _rhos: The local connectivity distance of each training row: the local_connectivity-th smallest positive distance among its neighbors, interpolated between two of them for a fractional local_connectivity, a float32 array of shape (n_samples,) (umap-learn's _rhos). Taken from the data's graph, before a supervised target is mixed in. Raises AttributeError for a model fitted from a supplied graph or on one row, as _knn_indices.
 func (e *UMAP) Rhos() ([]float32, error) { return attributeVector[float32](modelOf(e), "_rhos") }
 
+// RadOrig returns the fitted attribute rad_orig_: The logarithm of each training row's local radius in the input space, a float32 array of shape (n_samples,): the mean of the squared distances to the row's graph neighbors, weighted by their memberships, plus 1e-8. A neighbor whose membership is below the largest one over the number of epochs is left out (over the default number when 10 or fewer are asked), as in the layout. NaN for a row without a neighbor. Set only by a fit with output_dens=True; AttributeError otherwise.
+func (e *UMAP) RadOrig() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "rad_orig_")
+}
+
+// RadEmb returns the fitted attribute rad_emb_: The logarithm of each training row's local radius in the embedding, a float32 array of shape (n_samples,), from the embedding's own nearest-neighbor graph with the n_neighbors the fit used: the mean of the distances (not squared, as in umap-learn) to the row's graph neighbors, weighted by their memberships, plus 1e-8. NaN for a row without a neighbor. Set only by a fit with output_dens=True; AttributeError otherwise.
+func (e *UMAP) RadEmb() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "rad_emb_")
+}
+
 // InputCopied returns the fitted attribute input_copied_: Whether X had to be copied to C-order float32.
 func (e *UMAP) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](modelOf(e), "input_copied_")
@@ -21072,7 +21842,7 @@ var uMAPFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOu
 var uMAPTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var uMAPGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[UMAPGetFeatureNamesOutArgs]}
 
-var uMAPInfo = &estimatorInfo{name: "UMAP", params: paramsOf[UMAPParams], wrap: wrapAs[UMAP], fit: uMAPFitMethod, methods: []*methodInfo{uMAPFitMethod, uMAPFitTransformMethod, uMAPTransformMethod, uMAPGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "_raw_data", "a_", "b_", "_n_neighbors", "_knn_indices", "_knn_dists", "_sigmas", "_rhos", "n_features_in_", "input_copied_", "graph_"}}
+var uMAPInfo = &estimatorInfo{name: "UMAP", params: paramsOf[UMAPParams], wrap: wrapAs[UMAP], fit: uMAPFitMethod, methods: []*methodInfo{uMAPFitMethod, uMAPFitTransformMethod, uMAPTransformMethod, uMAPGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "_raw_data", "a_", "b_", "_n_neighbors", "_knn_indices", "_knn_dists", "_sigmas", "_rhos", "rad_orig_", "rad_emb_", "n_features_in_", "input_copied_", "graph_"}}
 
 // OneVsOneClassifier is Multiclass classification with one binary classifier per pair of classes.
 //
@@ -21129,8 +21899,10 @@ func (e *OneVsOneClassifier) Estimators() (Outputs, error) {
 	return modelOf(e).AttributeResult("estimators_")
 }
 
-// PairwiseIndices returns the fitted attribute pairwise_indices_: None: the estimator reads features, not a precomputed matrix, so every pair reads all of X's columns. Always Python's None: nil.
-func (e *OneVsOneClassifier) PairwiseIndices() (Array, error) { return nil, nil }
+// PairwiseIndices returns the fitted attribute pairwise_indices_: For an estimator that reads a precomputed kernel or distance matrix: each pair's training rows, which are the columns of X its classifier reads. None for an estimator that reads features. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *OneVsOneClassifier) PairwiseIndices() (Output, error) {
+	return attributeNested(modelOf(e), "pairwise_indices_")
+}
 
 var oneVsOneClassifierPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var oneVsOneClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -21510,7 +22282,7 @@ type TunedThresholdClassifierCV struct {
 	nFeaturesInScalar[int64]
 }
 type TunedThresholdClassifierCVParams struct {
-	Scoring        Opt[string] `ml:"scoring"`          // The score maximized: the name of a scorer of the labels each threshold gives ('balanced_accuracy', 'accuracy', 'f1', 'precision', 'recall', 'jaccard', 'matthews_corrcoef', ...). A Python callable or a dict is refused. Default: 'balanced_accuracy'.
+	Scoring        Opt[string] `ml:"scoring"`          // The score maximized: the name of a scorer, computed on the labels each threshold gives ('balanced_accuracy', 'accuracy', 'f1', 'precision', 'recall', 'jaccard', 'matthews_corrcoef', ...). A scorer of probabilities or decision values ('roc_auc', 'average_precision', 'neg_brier_score', 'neg_log_loss') reads those labels as numbers, as in scikit-learn. A Python callable or a dict is refused. Default: 'balanced_accuracy'.
 	ResponseMethod Opt[string] `ml:"response_method"`  // 'auto' (predict_proba when the estimator has it, else decision_function), 'predict_proba' or 'decision_function'. Default: 'auto'.
 	Thresholds     Opt[Value]  `ml:"thresholds"`       // The candidate thresholds: an int is that many evenly spaced between the lowest and the highest score; a list is used as given. Default: 100.
 	Cv             Opt[Value]  `ml:"cv"`               // None is 5 stratified folds, an int that many, or a splitter of this library; a float in (0, 1) is one stratified shuffled split with that test fraction (StratifiedShuffleSplit(n_splits=1, test_size=cv, random_state=random_state)); 'prefit' uses the given fitted estimator as estimator_ and tunes the threshold on every row of fit's X (refit must be False; the estimator's fitted state is copied when this estimator is made). Default: None.
@@ -21651,14 +22423,14 @@ type GEE struct {
 type GEEParams struct {
 	Time       Opt[Value]  `ml:"time"`       // Orders the rows of each group for the autoregressive working correlation (ties keep the input order); None uses the input order. Default: None.
 	Family     Opt[Value]  `ml:"family"`     // The distribution family with its canonical link: Gaussian, Binomial, Poisson (a specification) or 'gaussian' / 'binomial' / 'poisson'; None is Gaussian. Default: None.
-	CovStruct  Opt[Value]  `ml:"cov_struct"` // The working correlation: Independence, Exchangeable, Autoregressive (a specification) or 'independence' / 'exchangeable' / 'autoregressive'; None is Independence. Default: None.
+	CovStruct  Opt[Value]  `ml:"cov_struct"` // The working correlation: Independence, Exchangeable, Autoregressive, Nested (a specification) or 'independence' / 'exchangeable' / 'autoregressive' / 'nested'; None is Independence. Default: None.
 	Missing    Opt[string] `ml:"missing"`    // Must be 'none': rows with missing values are refused. One of 'none'. Default: 'none'.
 	Offset     Opt[Value]  `ml:"offset"`     // Added to the linear predictor. Default: None.
 	Exposure   Opt[Value]  `ml:"exposure"`   // Positive; its logarithm is added to the linear predictor. Default: None.
-	DepData    Opt[Value]  `ml:"dep_data"`   // Must be None. Default: None.
-	Constraint Opt[Value]  `ml:"constraint"` // Must be None. Default: None.
+	DepData    Opt[Value]  `ml:"dep_data"`   // The labels of the nested groups inside each group, numbers of shape (n_samples,) or (n_samples, n_levels): two observations are the more alike the more labels they share. Needed by cov_struct Nested, refused with another structure, which would not read it. Default: None.
+	Constraint Opt[Value]  `ml:"constraint"` // A pair (L, R): the coefficients are estimated under L @ params = R, L of shape (n_constraints, n_params) with independent rows and R of n_constraints numbers. score_test then tests the constraint. Default: None.
 	UpdateDep  Opt[bool]   `ml:"update_dep"` // Whether the working correlation's parameter is estimated; False keeps it at 0. Default: True.
-	Weights    Opt[Value]  `ml:"weights"`    // Must be None. Default: None.
+	Weights    Opt[Value]  `ml:"weights"`    // Case weights, one non-negative number per row. With cov_struct Exchangeable the rows of a group must have one weight; the Autoregressive and Nested parameters are estimated without the weights. fit(cov_type='naive') is refused beside weights, as in statsmodels. Default: None.
 	Device     Opt[string] `ml:"device"`     // Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu'). One of 'gpu', 'cpu'. Default: None.
 }
 type GEEFitArgs struct {
@@ -21670,7 +22442,7 @@ type GEEFitArgs struct {
 	CovType        Opt[string]  `ml:"cov_type"`         // The covariance behind bse: 'robust' (sandwich) or 'naive'. One of 'robust', 'naive'. Default: 'robust'.
 	DdofScale      Opt[int]     `ml:"ddof_scale"`       // Degrees of freedom removed in the scale and correlation estimates; None is the number of coefficients. Default: None.
 	ScalingFactor  Opt[float64] `ml:"scaling_factor"`   // Multiplies both covariances. Default: 1.0.
-	Scale          Opt[Value]   `ml:"scale"`            // Must be None: the scale is estimated. Default: None.
+	Scale          Opt[Value]   `ml:"scale"`            // The scale of the naive covariance: None estimates it for the Gaussian family and takes 1 for the binomial and Poisson families, 'X2' estimates it from Pearson's chi-squared for every family, a number is used as given. One of 'X2'. Default: None.
 }
 type GEEConfIntArgs struct {
 	Alpha Opt[float64] `ml:"alpha"` // The intervals cover each coefficient with level 1 - alpha. Default: 0.05.
@@ -21719,7 +22491,9 @@ var gEEFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, 
 //   - ddof_scale: Degrees of freedom removed in the scale and correlation estimates; None is the
 //     number of coefficients (default None).
 //   - scaling_factor: Multiplies both covariances (default 1.0).
-//   - scale: Must be None: the scale is estimated (default None).
+//   - scale: The scale of the naive covariance: None estimates it for the Gaussian family and takes
+//     1 for the binomial and Poisson families, 'X2' estimates it from Pearson's chi-squared for
+//     every family, a number is used as given (default None).
 //
 // Fit fits the model (a second call refits it) (the Python method fit). Its keyword options: Args(GEEFitArgs{...}), or Arg(name, v) by name.
 func (e *GEE) Fit(opts ...CallOption) error {
@@ -21756,6 +22530,21 @@ var gEECovParamsMethod = &methodInfo{name: "cov_params", op: opPredict, fitOutpu
 // CovParams returns the Python method cov_params: its outputs by name (cov_params), each read once from the core's RESULT.
 func (e *GEE) CovParams(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(gEECovParamsMethod, nil, nil, opts)
+}
+
+var gEEScoreTestMethod = &methodInfo{name: "score_test", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: true, result: true}
+
+// ScoreTest: The score test of the model's constraint against the unconstrained model: a float64
+// array of three numbers, the statistic, its degrees of freedom (the number of constraints) and its
+// chi-squared p-value. Raises NotFittedError before fit, and ValueError for a model without a
+// constraint.
+//
+// Outputs:
+//   - score_test: The statistic, the degrees of freedom and the p-value.
+//
+// ScoreTest returns the Python method score_test: its outputs by name (score_test), each read once from the core's RESULT.
+func (e *GEE) ScoreTest(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(gEEScoreTestMethod, nil, nil, opts)
 }
 
 var gEEPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: true, result: true, args: argsOf[GEEPredictArgs]}
@@ -21816,12 +22605,17 @@ func (e *GEE) CovNaive() (*Matrix[float64], error) {
 // CovType returns the fitted attribute cov_type: 'robust' or 'naive'.
 func (e *GEE) CovType() (string, error) { return attributeText(modelOf(e), "cov_type") }
 
-// Scale returns the fitted attribute scale: The scale: the Pearson estimate for the Gaussian family, 1 for the binomial and Poisson families.
+// Scale returns the fitted attribute scale: The scale: the Pearson estimate for the Gaussian family, 1 for the binomial and Poisson families, or what fit's `scale` asked for.
 func (e *GEE) Scale() (float64, error) { return attributeScalar[float64](modelOf(e), "scale") }
 
-// DepParams returns the fitted attribute dep_params: The working correlation's parameter (0 for independence).
+// DepParams returns the fitted attribute dep_params: The working correlation's parameter (0 for independence); for Nested the correlation of two observations of a group that share no nested label.
 func (e *GEE) DepParams() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "dep_params")
+}
+
+// VcompCoeff returns the fitted attribute vcomp_coeff: Nested's variance components: the group's, then one per nested level; empty for the other structures.
+func (e *GEE) VcompCoeff() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "vcomp_coeff")
 }
 
 // Fittedvalues returns the fitted attribute fittedvalues: The fitted means.
@@ -21860,7 +22654,7 @@ func (e *GEE) FamilyCode() (int64, error) {
 // ModelAttr returns the fitted attribute model: The model that was fitted (an unfitted model with the same data and settings). Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *GEE) ModelAttr() ([]Estimator, error) { return modelOf(e).TypedEstimators("model") }
 
-var gEEInfo = &estimatorInfo{name: "GEE", params: paramsOf[GEEParams], wrap: wrapAs[GEE], fit: gEEFitMethod, methods: []*methodInfo{gEEFitMethod, gEEConfIntMethod, gEECovParamsMethod, gEEPredictMethod}, attributes: []string{"params", "bse", "tvalues", "pvalues", "cov_params_default", "cov_robust", "cov_naive", "cov_type", "scale", "dep_params", "fittedvalues", "resid", "converged", "n_iter", "score_norm", "nobs", "n_groups", "groups_", "family_code_", "model"}}
+var gEEInfo = &estimatorInfo{name: "GEE", params: paramsOf[GEEParams], wrap: wrapAs[GEE], fit: gEEFitMethod, methods: []*methodInfo{gEEFitMethod, gEEConfIntMethod, gEECovParamsMethod, gEEScoreTestMethod, gEEPredictMethod}, attributes: []string{"params", "bse", "tvalues", "pvalues", "cov_params_default", "cov_robust", "cov_naive", "cov_type", "scale", "dep_params", "vcomp_coeff", "fittedvalues", "resid", "converged", "n_iter", "score_norm", "nobs", "n_groups", "groups_", "family_code_", "model"}}
 
 // MixedLM is Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices).
 //
@@ -21871,19 +22665,19 @@ type MixedLM struct {
 }
 type MixedLMParams struct {
 	ExogRe  Opt[Value]  `ml:"exog_re"`  // The random-effects design, shape (n_samples, n_random); None is a random intercept. Default: None.
-	ExogVc  Opt[Value]  `ml:"exog_vc"`  // Must be None. Default: None.
-	UseSqrt Opt[bool]   `ml:"use_sqrt"` // Fixed: the covariance is always optimized through its Cholesky factor; both values give the same fit. Default: True.
+	ExogVc  Opt[Value]  `ml:"exog_vc"`  // Variance components: exog_vc[name][group] is a matrix with one row per row of the group (in the data's order) whose columns have independent random coefficients of mean zero and one variance per name. With exog_vc and without exog_re the model has no random intercept of its own. vcomp holds the variances, the names in sorted order. Default: None.
+	UseSqrt Opt[bool]   `ml:"use_sqrt"` // How fit's start_params state the covariances: as the Cholesky factor and the roots of the variance components (True), or as the covariance and the variances. The fit is the same: the covariance is always optimized through its factor. Default: True.
 	Missing Opt[string] `ml:"missing"`  // Must be 'none': rows with missing values are refused. One of 'none'. Default: 'none'.
 	Device  Opt[string] `ml:"device"`   // Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu'). One of 'gpu', 'cpu'. Default: None.
 }
 type MixedLMFitArgs struct {
-	StartParams Opt[Value]   `ml:"start_params"` // Must be None: the optimizer starts at cov_re = scale * I. Default: None.
+	StartParams Opt[Value]   `ml:"start_params"` // The parameters the optimizer starts at, in one vector: the fixed effects, the lower triangle of the random effects' relative covariance (cov_re / scale) row by row, then each variance component; with use_sqrt the triangle of its Cholesky factor and the components' roots. None starts at the identity and components of 1. The fixed effects are solved for at every covariance, so their start is read only where `free` holds them, and a vector without them (the covariance's parameters alone) is taken too. Default: None.
 	Reml        Opt[bool]    `ml:"reml"`         // Restricted maximum likelihood (True) or maximum likelihood (False). Default: True.
 	NiterSa     Opt[int]     `ml:"niter_sa"`     // Must be 0. Default: 0.
 	DoCg        Opt[bool]    `ml:"do_cg"`        // Fixed: accepted for statsmodels compatibility, every value gives the same fit. Default: True.
-	FePen       Opt[Value]   `ml:"fe_pen"`       // Must be None. Default: None.
-	CovPen      Opt[Value]   `ml:"cov_pen"`      // Must be None. Default: None.
-	Free        Opt[Value]   `ml:"free"`         // Must be None. Default: None.
+	FePen       Opt[Value]   `ml:"fe_pen"`       // An L2 penalty on the fixed effects, as statsmodels' Penalty object L2: a weight w, or one per effect, subtracts w * beta ** 2 from the log-likelihood. As in statsmodels the effects stay the generalized least squares ones at the covariance that the penalized likelihood chooses. Default: None.
+	CovPen      Opt[Value]   `ml:"cov_pen"`      // A penalty that keeps the random effects' covariance away from a singular one, as statsmodels' Penalty object PSD: a weight a adds a * log det(cov_re / scale) to the log-likelihood. Default: None.
+	Free        Opt[Value]   `ml:"free"`         // Which parameters are estimated, in start_params' order: 1 estimated, 0 held at its start (the entry of the Cholesky factor for the covariance), its standard error then 0. Holding the triangle's off-diagonal entries at 0 gives independent random effects. None estimates every one. Default: None.
 	FullOutput  Opt[bool]    `ml:"full_output"`  // Fixed: accepted for statsmodels compatibility. Default: False.
 	Method      Opt[string]  `ml:"method"`       // The optimizer: None or 'nm' (Nelder-Mead). One of 'nm', 'nelder-mead'. Default: None.
 	Maxiter     Opt[int]     `ml:"maxiter"`      // Most Nelder-Mead iterations. Default: 1000.
@@ -21921,18 +22715,31 @@ var mixedLMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: 
 // groups) by restricted maximum likelihood (`reml=True`) or maximum likelihood, with a Nelder-Mead
 // search over the random-effects covariance stopped by `maxiter`, `xatol` and `fatol`. Returns the
 // fitted model, whose fe_params, cov_re, random_effects and the other results are then available.
-// The statsmodels options it does not offer (start_params, niter_sa, fe_pen, cov_pen, free) must
-// keep their defaults.
+// `start_params` sets the search's start, `free` holds parameters at it, and `fe_pen` and `cov_pen`
+// penalize the likelihood; niter_sa must keep its default.
 //
 // Keyword options (Keyword(name, value)):
-//   - start_params: Must be None: the optimizer starts at cov_re = scale * I (default None).
+//   - start_params: The parameters the optimizer starts at, in one vector: the fixed effects, the
+//     lower triangle of the random effects' relative covariance (cov_re / scale) row by row, then
+//     each variance component; with use_sqrt the triangle of its Cholesky factor and the
+//     components' roots. None starts at the identity and components of 1. The fixed effects are
+//     solved for at every covariance, so their start is read only where `free` holds them, and a
+//     vector without them (the covariance's parameters alone) is taken too (default None).
 //   - reml: Restricted maximum likelihood (True) or maximum likelihood (False) (default True).
 //   - niter_sa: Must be 0 (default 0).
 //   - do_cg: Fixed: accepted for statsmodels compatibility, every value gives the same fit (default
 //     True).
-//   - fe_pen: Must be None (default None).
-//   - cov_pen: Must be None (default None).
-//   - free: Must be None (default None).
+//   - fe_pen: An L2 penalty on the fixed effects, as statsmodels' Penalty object L2: a weight w, or
+//     one per effect, subtracts w * beta ** 2 from the log-likelihood. As in statsmodels the
+//     effects stay the generalized least squares ones at the covariance that the penalized
+//     likelihood chooses (default None).
+//   - cov_pen: A penalty that keeps the random effects' covariance away from a singular one, as
+//     statsmodels' Penalty object PSD: a weight a adds a * log det(cov_re / scale) to the
+//     log-likelihood (default None).
+//   - free: Which parameters are estimated, in start_params' order: 1 estimated, 0 held at its
+//     start (the entry of the Cholesky factor for the covariance), its standard error then 0.
+//     Holding the triangle's off-diagonal entries at 0 gives independent random effects. None
+//     estimates every one (default None).
 //   - full_output: Fixed: accepted for statsmodels compatibility (default False).
 //   - method: The optimizer: None or 'nm' (Nelder-Mead) (default None).
 //   - maxiter: Most Nelder-Mead iterations (default 1000).
@@ -22032,15 +22839,20 @@ func (e *MixedLM) CovParamsDefault() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "cov_params_default")
 }
 
-// CovRe returns the fitted attribute cov_re: The covariance of the random effects.
+// CovRe returns the fitted attribute cov_re: The covariance of the random effects (exog_re's; empty for a model of variance components alone).
 func (e *MixedLM) CovRe() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "cov_re")
+}
+
+// Vcomp returns the fitted attribute vcomp: The variance of each component of exog_vc, in the sorted order of their names; empty without exog_vc.
+func (e *MixedLM) Vcomp() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "vcomp")
 }
 
 // Scale returns the fitted attribute scale: The residual variance.
 func (e *MixedLM) Scale() (float64, error) { return attributeScalar[float64](modelOf(e), "scale") }
 
-// RandomEffects returns the fitted attribute random_effects: The best linear unbiased predictions of each group's random effects, rows in the order of groups_.
+// RandomEffects returns the fitted attribute random_effects: The best linear unbiased predictions of each group's random effects, rows in the order of groups_; after exog_re's columns those of each variance component, as many as its widest matrix (0 where a group has fewer).
 func (e *MixedLM) RandomEffects() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "random_effects")
 }
@@ -22048,7 +22860,7 @@ func (e *MixedLM) RandomEffects() (*Matrix[float64], error) {
 // Groups returns the fitted attribute groups_: The group labels, sorted, as they were given: numbers or text. Its dtype is the fit's own (float64, int64 or text).
 func (e *MixedLM) Groups() (Array, error) { return modelOf(e).Attribute("groups_") }
 
-// Fittedvalues returns the fitted attribute fittedvalues: exog @ fe_params + exog_re @ random_effects[group].
+// Fittedvalues returns the fitted attribute fittedvalues: The fixed effects' mean plus the group's predicted random effects.
 func (e *MixedLM) Fittedvalues() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "fittedvalues")
 }
@@ -22107,7 +22919,7 @@ func (e *MixedLM) FamilyCode() (int64, error) {
 // ModelAttr returns the fitted attribute model: The model that was fitted (an unfitted model with the same data and settings). Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *MixedLM) ModelAttr() ([]Estimator, error) { return modelOf(e).TypedEstimators("model") }
 
-var mixedLMInfo = &estimatorInfo{name: "MixedLM", params: paramsOf[MixedLMParams], wrap: wrapAs[MixedLM], fit: mixedLMFitMethod, methods: []*methodInfo{mixedLMFitMethod, mixedLMConfIntMethod, mixedLMCovParamsMethod, mixedLMPredictMethod}, attributes: []string{"fe_params", "params", "bse_fe", "bse", "tvalues", "pvalues", "cov_params_default", "cov_re", "scale", "random_effects", "groups_", "fittedvalues", "resid", "llf", "aic", "bic", "method", "reml", "converged", "n_iter", "n_eval", "theta_", "k_fe", "k_re", "nobs", "n_groups", "family_code_", "model"}}
+var mixedLMInfo = &estimatorInfo{name: "MixedLM", params: paramsOf[MixedLMParams], wrap: wrapAs[MixedLM], fit: mixedLMFitMethod, methods: []*methodInfo{mixedLMFitMethod, mixedLMConfIntMethod, mixedLMCovParamsMethod, mixedLMPredictMethod}, attributes: []string{"fe_params", "params", "bse_fe", "bse", "tvalues", "pvalues", "cov_params_default", "cov_re", "vcomp", "scale", "random_effects", "groups_", "fittedvalues", "resid", "llf", "aic", "bic", "method", "reml", "converged", "n_iter", "n_eval", "theta_", "k_fe", "k_re", "nobs", "n_groups", "family_code_", "model"}}
 
 // MixedGLM is Generalized linear mixed model for binary and count data, fitted by the Laplace approximation.
 //
@@ -22662,10 +23474,10 @@ type MLPRegressor struct {
 	nFeaturesInScalar[int64]
 }
 type MLPRegressorParams struct {
-	Loss               Opt[string]  `ml:"loss"`                // The loss minimized: 'squared_error' (the only one implemented; 'poisson' is refused). One of 'squared_error'. Default: 'squared_error'.
+	Loss               Opt[string]  `ml:"loss"`                // The loss minimized: 'squared_error' (half the mean squared error) or 'poisson' (half the Poisson deviance, for counts and rates `y` >= 0), whose network ends in an exponential, so predictions are positive and `out_activation_` is 'exp'. Every solver and every `operand_format` takes both. One of 'squared_error', 'poisson'. Default: 'squared_error'.
 	HiddenLayerSizes   Opt[Value]   `ml:"hidden_layer_sizes"`  // Width of each hidden layer; every width must be > 0. Default: (100).
 	Activation         Opt[string]  `ml:"activation"`          // Hidden-layer activation. One of 'identity', 'logistic', 'tanh', 'relu'. Default: 'relu'.
-	Solver             Opt[string]  `ml:"solver"`              // Optimizer. 'lbfgs' raises `NotImplementedError`. One of 'adam', 'sgd'. Default: 'adam'.
+	Solver             Opt[string]  `ml:"solver"`              // Optimizer: 'adam' and 'sgd' take a step a minibatch; 'lbfgs' minimizes the loss of all rows at once by limited-memory BFGS (ten correction pairs, a backtracking line search), often the better choice for a small dataset. It stops when the largest absolute gradient is at most `tol`, after `max_iter` iterations, when more than `max_fun` evaluations of the loss were made, or when a step no longer lowers the loss. With 'lbfgs', `n_iter_` counts its iterations and `loss_curve_` holds the loss after each; `batch_size`, `shuffle`, `early_stopping` and the learning-rate, momentum and Adam parameters have no effect, as in scikit-learn, and `partial_fit` raises AttributeError. The rows are evaluated in blocks, so the memory it needs beyond the data does not grow with their number. It takes every `operand_format` except 'fp8' and 'fp4', whose gradients are too coarse for it (ValueError); with 'bfloat16', 'float16', 'int8' and 'int15' the fit ends when a step no longer changes the rounded weights for the better. One of 'adam', 'sgd', 'lbfgs'. Default: 'adam'.
 	Alpha              Opt[float64] `ml:"alpha"`               // L2 penalty strength (>= 0). Default: 0.0001.
 	BatchSize          Opt[Value]   `ml:"batch_size"`          // Minibatch size; 'auto' is ``min(200, n_samples)``. One of 'auto'. Default: 'auto'.
 	LearningRate       Opt[string]  `ml:"learning_rate"`       // Learning-rate schedule of the 'sgd' solver, as scikit-learn. One of 'constant', 'invscaling', 'adaptive'. Default: 'constant'.
@@ -22676,7 +23488,7 @@ type MLPRegressorParams struct {
 	RandomState        Opt[Value]   `ml:"random_state"`        // Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Tol                Opt[float64] `ml:"tol"`                 // Tolerance of the stopping rule. Default: 0.0001.
 	Verbose            Opt[bool]    `ml:"verbose"`             // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the loss of every iteration is loss_curve_). Default: False.
-	WarmStart          Opt[bool]    `ml:"warm_start"`          // Must be False; True raises `NotImplementedError`. Default: False.
+	WarmStart          Opt[bool]    `ml:"warm_start"`          // When True, a `fit` after the first starts from the fitted weights instead of new random ones. `loss_curve_`, `t_`, `best_loss_` and the count of epochs without improvement go on from the previous fit; `n_iter_` counts this fit's epochs; the optimizer starts anew (no momentum or Adam moments, the first learning rate). The shuffled orders go on too: they are the ones one longer fit would use, so with solver='sgd', momentum=0 and a constant learning rate two fits of k epochs give the weights of one fit of 2k, bit for bit. (In scikit-learn an integer `random_state` starts its orders again at every fit.) After solver='lbfgs' only the weights are carried. The features, hidden layers and outputs (for a classifier, the classes) must be the previous fit's, else ValueError. `partial_fit` goes on from the fitted state with or without it; for a classifier built with `warm_start=True` every `partial_fit` batch, too, must hold all of the classes, as in scikit-learn (without it a batch may hold any of them). Default: False.
 	Momentum           Opt[float64] `ml:"momentum"`            // Momentum of the 'sgd' solver. Default: 0.9.
 	NesterovsMomentum  Opt[bool]    `ml:"nesterovs_momentum"`  // Use Nesterov momentum with the 'sgd' solver. Default: True.
 	EarlyStopping      Opt[bool]    `ml:"early_stopping"`      // When True, set `validation_fraction` of the training rows aside (drawn from `random_state`), score the network on them after every epoch, stop when that score has not improved by at least `tol` for `n_iter_no_change` epochs in a row, and keep the parameters of the best epoch. The score is the R^2 (averaged over the outputs). Not available with `partial_fit`. Default: False.
@@ -22685,7 +23497,7 @@ type MLPRegressorParams struct {
 	Beta2              Opt[float64] `ml:"beta_2"`              // Adam's second-moment decay. Default: 0.999.
 	Epsilon            Opt[float64] `ml:"epsilon"`             // Adam's denominator term. Default: 1e-08.
 	NIterNoChange      Opt[int]     `ml:"n_iter_no_change"`    // Epochs without `tol` improvement before stopping. Default: 10.
-	MaxFun             Opt[int]     `ml:"max_fun"`             // Accepted for compatibility (lbfgs only); unused. Default: 15000.
+	MaxFun             Opt[int]     `ml:"max_fun"`             // The most evaluations of the loss solver='lbfgs' may make (at least 1): the fit stops after the iteration that passes it. Read only with that solver. Default: 15000.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]  `ml:"device"`              // Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 	OperandFormat      Opt[string]  `ml:"operand_format"`      // Number format of the operands of the layer products in `fit`, `partial_fit` and `predict`. 'float32' (the default) multiplies float32 numbers. 'float64' computes the whole fit in IEEE double precision: the layer products, the activations, the loss, the gradients and the optimizer. The weights are then float64: `coefs_`, `intercepts_` and `loss_curve_` are float64, and predictions and probabilities are returned as float64. `X` and a numeric `y` are read as the float32 numbers they are given as, exactly, and the starting weights are the 'float32' fit's, exactly; `score` rounds the predictions to float32 for its metric. Each layer product is `linalg.matmul_fp64`'s: one sum in a fixed order, the order of the summed index, where a 'float32' fit adds in blocks, so a 'float64' fit is not the 'float32' fit in more digits. It gives the same bits on every device; on an Apple GPU, which has no double precision, it runs in software and is slow. `partial_fit` continues a model in the format it was fitted with: changing between 'float64' and another format on a fitted model raises ValueError. Every other value except 'float32' and 'float64' rounds each layer's inputs, weights and gradient to that format and multiplies the rounded values: 'fp8' is 8-bit floating-point codes (E4M3 for inputs and weights, E5M2 for gradients); 'fp4' is 4-bit floating-point codes (E2M1); 'float16' is IEEE half precision; 'bfloat16' is the upper 16 bits of a float32; 'int8' is integers from -127 to 127 and 'int15' integers from -16383 to 16383. Except for 'bfloat16', which has float32's range, each rounded array has one power-of-two scale taken from its largest magnitude (for 'int8' and 'int15' too, where `linalg.quantize_int8` and `linalg.quantize_int15` give each row its own); rounding is to nearest, ties to even, and a value past the format's largest becomes that largest value. 'fp4', 'int8' and 'int15' have no NaN: a NaN anywhere in an array makes every product of that array NaN. The products of the floating-point formats are float32 sums; the products of 'int8' and 'int15' are exact integer sums, made float32 once. The stored weights, the intercepts, the activations, the loss and the optimizer stay float32 in every reduced format, so a fit with a reduced format is not the 'float32' fit. The rounding and the sums are Mojolearn's own arithmetic, the same on every device, and no vendor's reduced-precision matrix hardware is used: in `identical` mode a fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is for studying training with reduced-precision operands; it is not hardware reduced-precision arithmetic. Up to 4096 rows of a `predict` call are rounded together, so a row's prediction can depend on the other rows of the call. The float32 sums are added in the order `linalg.matmul` adds them, not always a 'float32' fit's order, so the two fits can differ in the last bits even where the rounding changes no value. 'int8' adds at most 131072 products exactly and 'int15' at most 65536: a layer with more inputs or outputs than that, or a larger batch, raises ValueError. Example: `MLPRegressor(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`. One of 'float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15', 'float64'. Default: 'float32'.
@@ -22711,7 +23523,7 @@ func (e *MLPRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Loss returns the fitted attribute loss_: Loss of the last epoch.
+// Loss returns the fitted attribute loss_: Loss of the last epoch (with solver='lbfgs', of the fitted weights).
 func (e *MLPRegressor) Loss() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "loss_")
 }
@@ -22734,7 +23546,7 @@ func (e *MLPRegressor) BestValidationScore() (*float64, error) {
 // T returns the fitted attribute t_: Number of training samples seen.
 func (e *MLPRegressor) T() (int64, error) { return attributeScalar[int64](modelOf(e), "t_") }
 
-// LossCurve returns the fitted attribute loss_curve_: Loss of every epoch. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// LossCurve returns the fitted attribute loss_curve_: Loss of every epoch (with solver='lbfgs', after every iteration; the starting loss alone when it ran none). Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *MLPRegressor) LossCurve() (Output, error) {
 	return attributeNested(modelOf(e), "loss_curve_")
 }
@@ -22785,7 +23597,7 @@ type MLPClassifier struct {
 type MLPClassifierParams struct {
 	HiddenLayerSizes   Opt[Value]   `ml:"hidden_layer_sizes"`  // Width of each hidden layer; every width must be > 0. Default: (100).
 	Activation         Opt[string]  `ml:"activation"`          // Hidden-layer activation. One of 'identity', 'logistic', 'tanh', 'relu'. Default: 'relu'.
-	Solver             Opt[string]  `ml:"solver"`              // Optimizer. 'lbfgs' raises `NotImplementedError`. One of 'adam', 'sgd'. Default: 'adam'.
+	Solver             Opt[string]  `ml:"solver"`              // Optimizer: 'adam' and 'sgd' take a step a minibatch; 'lbfgs' minimizes the loss of all rows at once by limited-memory BFGS (ten correction pairs, a backtracking line search), often the better choice for a small dataset. It stops when the largest absolute gradient is at most `tol`, after `max_iter` iterations, when more than `max_fun` evaluations of the loss were made, or when a step no longer lowers the loss. With 'lbfgs', `n_iter_` counts its iterations and `loss_curve_` holds the loss after each; `batch_size`, `shuffle`, `early_stopping` and the learning-rate, momentum and Adam parameters have no effect, as in scikit-learn, and `partial_fit` raises AttributeError. The rows are evaluated in blocks, so the memory it needs beyond the data does not grow with their number. It takes every `operand_format` except 'fp8' and 'fp4', whose gradients are too coarse for it (ValueError); with 'bfloat16', 'float16', 'int8' and 'int15' the fit ends when a step no longer changes the rounded weights for the better. One of 'adam', 'sgd', 'lbfgs'. Default: 'adam'.
 	Alpha              Opt[float64] `ml:"alpha"`               // L2 penalty strength (>= 0). Default: 0.0001.
 	BatchSize          Opt[Value]   `ml:"batch_size"`          // Minibatch size; 'auto' is ``min(200, n_samples)``. One of 'auto'. Default: 'auto'.
 	LearningRate       Opt[string]  `ml:"learning_rate"`       // Learning-rate schedule of the 'sgd' solver, as scikit-learn. One of 'constant', 'invscaling', 'adaptive'. Default: 'constant'.
@@ -22796,7 +23608,7 @@ type MLPClassifierParams struct {
 	RandomState        Opt[Value]   `ml:"random_state"`        // Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Tol                Opt[float64] `ml:"tol"`                 // Tolerance of the stopping rule. Default: 0.0001.
 	Verbose            Opt[bool]    `ml:"verbose"`             // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the loss of every iteration is loss_curve_). Default: False.
-	WarmStart          Opt[bool]    `ml:"warm_start"`          // Must be False; True raises `NotImplementedError`. Default: False.
+	WarmStart          Opt[bool]    `ml:"warm_start"`          // When True, a `fit` after the first starts from the fitted weights instead of new random ones. `loss_curve_`, `t_`, `best_loss_` and the count of epochs without improvement go on from the previous fit; `n_iter_` counts this fit's epochs; the optimizer starts anew (no momentum or Adam moments, the first learning rate). The shuffled orders go on too: they are the ones one longer fit would use, so with solver='sgd', momentum=0 and a constant learning rate two fits of k epochs give the weights of one fit of 2k, bit for bit. (In scikit-learn an integer `random_state` starts its orders again at every fit.) After solver='lbfgs' only the weights are carried. The features, hidden layers and outputs (for a classifier, the classes) must be the previous fit's, else ValueError. `partial_fit` goes on from the fitted state with or without it; for a classifier built with `warm_start=True` every `partial_fit` batch, too, must hold all of the classes, as in scikit-learn (without it a batch may hold any of them). Default: False.
 	Momentum           Opt[float64] `ml:"momentum"`            // Momentum of the 'sgd' solver. Default: 0.9.
 	NesterovsMomentum  Opt[bool]    `ml:"nesterovs_momentum"`  // Use Nesterov momentum with the 'sgd' solver. Default: True.
 	EarlyStopping      Opt[bool]    `ml:"early_stopping"`      // When True, set `validation_fraction` of the training rows aside (stratified by class, drawn from `random_state`), score the network on them after every epoch, stop when that score has not improved by at least `tol` for `n_iter_no_change` epochs in a row, and keep the parameters of the best epoch. The score is the accuracy. Not available with `partial_fit`. Default: False.
@@ -22805,7 +23617,7 @@ type MLPClassifierParams struct {
 	Beta2              Opt[float64] `ml:"beta_2"`              // Adam's second-moment decay. Default: 0.999.
 	Epsilon            Opt[float64] `ml:"epsilon"`             // Adam's denominator term. Default: 1e-08.
 	NIterNoChange      Opt[int]     `ml:"n_iter_no_change"`    // Epochs without `tol` improvement before stopping. Default: 10.
-	MaxFun             Opt[int]     `ml:"max_fun"`             // Accepted for compatibility (lbfgs only); unused. Default: 15000.
+	MaxFun             Opt[int]     `ml:"max_fun"`             // The most evaluations of the loss solver='lbfgs' may make (at least 1): the fit stops after the iteration that passes it. Read only with that solver. Default: 15000.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]  `ml:"device"`              // Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 	OperandFormat      Opt[string]  `ml:"operand_format"`      // Number format of the operands of the layer products in `fit`, `partial_fit`, `predict` and `predict_proba`. 'float32' (the default) multiplies float32 numbers. 'float64' computes the whole fit in IEEE double precision: the layer products, the activations, the loss, the gradients and the optimizer. The weights are then float64: `coefs_`, `intercepts_` and `loss_curve_` are float64, and predictions and probabilities are returned as float64. `X` and a numeric `y` are read as the float32 numbers they are given as, exactly, and the starting weights are the 'float32' fit's, exactly; `score` rounds the predictions to float32 for its metric. Each layer product is `linalg.matmul_fp64`'s: one sum in a fixed order, the order of the summed index, where a 'float32' fit adds in blocks, so a 'float64' fit is not the 'float32' fit in more digits. It gives the same bits on every device; on an Apple GPU, which has no double precision, it runs in software and is slow. `partial_fit` continues a model in the format it was fitted with: changing between 'float64' and another format on a fitted model raises ValueError. Every other value except 'float32' and 'float64' rounds each layer's inputs, weights and gradient to that format and multiplies the rounded values: 'fp8' is 8-bit floating-point codes (E4M3 for inputs and weights, E5M2 for gradients); 'fp4' is 4-bit floating-point codes (E2M1); 'float16' is IEEE half precision; 'bfloat16' is the upper 16 bits of a float32; 'int8' is integers from -127 to 127 and 'int15' integers from -16383 to 16383. Except for 'bfloat16', which has float32's range, each rounded array has one power-of-two scale taken from its largest magnitude (for 'int8' and 'int15' too, where `linalg.quantize_int8` and `linalg.quantize_int15` give each row its own); rounding is to nearest, ties to even, and a value past the format's largest becomes that largest value. 'fp4', 'int8' and 'int15' have no NaN: a NaN anywhere in an array makes every product of that array NaN. The products of the floating-point formats are float32 sums; the products of 'int8' and 'int15' are exact integer sums, made float32 once. The stored weights, the intercepts, the activations, the softmax, the loss and the optimizer stay float32 in every reduced format, so a fit with a reduced format is not the 'float32' fit. The rounding and the sums are Mojolearn's own arithmetic, the same on every device, and no vendor's reduced-precision matrix hardware is used: in `identical` mode a fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is for studying training with reduced-precision operands; it is not hardware reduced-precision arithmetic. Up to 4096 rows of a `predict` or `predict_proba` call are rounded together, so a row's prediction can depend on the other rows of the call. The float32 sums are added in the order `linalg.matmul` adds them, not always a 'float32' fit's order, so the two fits can differ in the last bits even where the rounding changes no value. 'int8' adds at most 131072 products exactly and 'int15' at most 65536: a layer with more inputs or outputs than that, or a larger batch, raises ValueError. Example: `MLPClassifier(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`. One of 'float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15', 'float64'. Default: 'float32'.
@@ -22831,7 +23643,7 @@ func (e *MLPClassifier) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Loss returns the fitted attribute loss_: Loss of the last epoch.
+// Loss returns the fitted attribute loss_: Loss of the last epoch (with solver='lbfgs', of the fitted weights).
 func (e *MLPClassifier) Loss() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "loss_")
 }
@@ -22854,7 +23666,7 @@ func (e *MLPClassifier) BestValidationScore() (*float64, error) {
 // T returns the fitted attribute t_: Number of training samples seen.
 func (e *MLPClassifier) T() (int64, error) { return attributeScalar[int64](modelOf(e), "t_") }
 
-// LossCurve returns the fitted attribute loss_curve_: Loss of every epoch. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// LossCurve returns the fitted attribute loss_curve_: Loss of every epoch (with solver='lbfgs', after every iteration; the starting loss alone when it ran none). Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *MLPClassifier) LossCurve() (Output, error) {
 	return attributeNested(modelOf(e), "loss_curve_")
 }
@@ -23292,7 +24104,7 @@ type MultinomialNB struct {
 	nFeaturesInScalar[int64]
 }
 type MultinomialNBParams struct {
-	Alpha      Opt[float64]   `ml:"alpha"`       // Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. Default: 1.0.
+	Alpha      Opt[Value]     `ml:"alpha"`       // Additive smoothing, at least 0: one number, or one a feature, shape (n_features,). With 0 (and force_alpha=True) nothing is smoothed: a value never seen with a class has probability 0, its log is -inf, and a feature a row does not have adds nothing to that row's score. A row no class can explain gets equal probabilities. Default: 1.0.
 	ForceAlpha Opt[bool]      `ml:"force_alpha"` // When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given. Default: True.
 	FitPrior   Opt[bool]      `ml:"fit_prior"`   // Learn class priors from the data; when False, use a uniform prior. Default: True.
 	ClassPrior Opt[[]float64] `ml:"class_prior"` // Given class priors (nonnegative); overrides fit_prior. Default: None.
@@ -23381,7 +24193,7 @@ type BernoulliNB struct {
 	nFeaturesInScalar[int64]
 }
 type BernoulliNBParams struct {
-	Alpha      Opt[float64]   `ml:"alpha"`       // Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. Default: 1.0.
+	Alpha      Opt[Value]     `ml:"alpha"`       // Additive smoothing, at least 0: one number, or one a feature, shape (n_features,). With 0 (and force_alpha=True) nothing is smoothed: a value never seen with a class has probability 0, its log is -inf, and a feature a row does not have adds nothing to that row's score. A row no class can explain gets equal probabilities. Default: 1.0.
 	ForceAlpha Opt[bool]      `ml:"force_alpha"` // When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given. Default: True.
 	Binarize   Opt[float64]   `ml:"binarize"`    // Threshold for binarizing X; None means X is already binary. Default: 0.0.
 	FitPrior   Opt[bool]      `ml:"fit_prior"`   // Learn class priors from the data; when False, use a uniform prior. Default: True.
@@ -23481,7 +24293,7 @@ type ComplementNB struct {
 	nFeaturesInScalar[int64]
 }
 type ComplementNBParams struct {
-	Alpha      Opt[float64]   `ml:"alpha"`       // Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. Default: 1.0.
+	Alpha      Opt[Value]     `ml:"alpha"`       // Additive smoothing, at least 0: one number, or one a feature, shape (n_features,). With 0 (and force_alpha=True) nothing is smoothed: a value never seen with a class has probability 0, its log is -inf, and a feature a row does not have adds nothing to that row's score. A row no class can explain gets equal probabilities. Default: 1.0.
 	ForceAlpha Opt[bool]      `ml:"force_alpha"` // When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given. Default: True.
 	FitPrior   Opt[bool]      `ml:"fit_prior"`   // Learn class priors from the data; when False, use a uniform prior. Default: True.
 	ClassPrior Opt[[]float64] `ml:"class_prior"` // Given class priors (nonnegative); overrides fit_prior. Default: None.
@@ -23576,7 +24388,7 @@ type CategoricalNB struct {
 	nFeaturesInScalar[int64]
 }
 type CategoricalNBParams struct {
-	Alpha         Opt[float64]   `ml:"alpha"`          // Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. Default: 1.0.
+	Alpha         Opt[float64]   `ml:"alpha"`          // Additive smoothing, at least 0. With 0 (and force_alpha=True) nothing is smoothed: a category never seen with a class has probability 0 there and its log is -inf. A row no class can explain gets equal probabilities. Default: 1.0.
 	ForceAlpha    Opt[bool]      `ml:"force_alpha"`    // When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given. Default: True.
 	FitPrior      Opt[bool]      `ml:"fit_prior"`      // Learn class priors from the data; when False, use a uniform prior. Default: True.
 	ClassPrior    Opt[[]float64] `ml:"class_prior"`    // Given class priors (nonnegative); overrides fit_prior. Default: None.
@@ -30724,9 +31536,9 @@ type GCNConv struct {
 	cloner[GCNConv]
 }
 type GCNConvParams struct {
-	Improved     Opt[bool]   `ml:"improved"`       // Self loops of weight 2 (A + 2I). Default: False.
-	Cached       Opt[bool]   `ml:"cached"`         // Reuse the graph whenever the same edge arrays are passed, without reading their contents. Default: False.
-	AddSelfLoops Opt[bool]   `ml:"add_self_loops"` // Add the remaining self loops before normalizing. Default: True.
+	Improved     Opt[bool]   `ml:"improved"`       // Self loops of weight 2 (A + 2I), with or without edge weights. Default: False.
+	Cached       Opt[bool]   `ml:"cached"`         // True: keep the normalized graph of the first forward and use it in every later one, whatever edges they are given, as PyTorch Geometric's cached (for transductive learning, where the graph never changes); x must keep its number of nodes. No effect with normalize=False. False: each forward uses the edges it is given. Default: False.
+	AddSelfLoops Opt[bool]   `ml:"add_self_loops"` // Add the self loops that are missing before normalizing; one the graph already has keeps its weight. None: with normalize, and not without. True with normalize=False is refused. Default: None.
 	Normalize    Opt[bool]   `ml:"normalize"`      // Apply the symmetric normalization. Default: True.
 	Bias         Opt[bool]   `ml:"bias"`           // Add a learned bias. Default: True.
 	RandomState  Opt[Value]  `ml:"random_state"`   // Seed of the Glorot-uniform weight. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
@@ -30885,13 +31697,13 @@ func (e *GCNConv) LoadStateDict(opts ...CallOption) (*GCNConv, error) {
 
 var gCNConvSetCachedMethod = &methodInfo{name: "set_cached", op: opPredict, fitOutput: 0, query: 6, takesY: false, noX: true, result: false}
 
-// SetCached: Set the `cached` property: True keeps the graph structure prepared at the first
-// forward and reuses it in later forwards, which is right only while the graph does not change;
-// False prepares it at every forward.
+// SetCached: Set the `cached` property: True keeps the graph of the next forward and uses it in
+// every later one, whatever edges they are given; False uses each forward's own edges. Changing the
+// value drops a kept graph; setting the value it already has changes nothing.
 //
 // Keyword options (Keyword(name, value)):
-//   - value: True: keep the graph structure prepared at the first forward and reuse it; False:
-//     prepare it on every forward (required).
+//   - value: True: keep the next forward's graph for every later forward; False: use the edges each
+//     forward is given (required).
 //
 // Outputs:
 //   - none: Nothing (None).
@@ -30931,7 +31743,7 @@ func (e *GCNConv) OutChannels() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "out_channels")
 }
 
-// Cached returns the fitted attribute cached: Whether the graph is keyed by identity only.
+// Cached returns the fitted attribute cached: Whether the first forward's graph is kept for every later forward.
 func (e *GCNConv) Cached() (bool, error) { return attributeBool(modelOf(e), "cached") }
 
 var gCNConvInfo = &estimatorInfo{name: "GCNConv", params: paramsOf[GCNConvParams], wrap: wrapAs[GCNConv], fit: nil, methods: []*methodInfo{gCNConvForwardMethod, gCNConvBackwardMethod, gCNConvStateDictMethod, gCNConvParametersMethod, gCNConvNamedParametersMethod, gCNConvLoadStateDictMethod, gCNConvSetCachedMethod}, attributes: []string{"weight_", "bias_", "grad_weight_", "grad_bias_", "in_channels", "out_channels", "cached"}}
@@ -30951,7 +31763,7 @@ type SAGEConvParams struct {
 	Bias        Opt[bool]   `ml:"bias"`         // lin_l has a learned bias. Default: True.
 	RandomState Opt[Value]  `ml:"random_state"` // Seed of the weights. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Cached      Opt[bool]   `ml:"cached"`       // Reuse the graph whenever the same edge array is passed, without reading its contents. Default: False.
+	Cached      Opt[bool]   `ml:"cached"`       // True: keep the graph of the first forward and use it in every later one, whatever edges they are given (as GCNConv's cached; PyTorch Geometric's SAGEConv has no such option); x must keep its number of nodes. False: each forward uses the edges it is given. Default: False.
 	Device      Opt[string] `ml:"device"`       // Where the computation runs; None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
 }
 
@@ -31106,13 +31918,13 @@ func (e *SAGEConv) LoadStateDict(opts ...CallOption) (*SAGEConv, error) {
 
 var sAGEConvSetCachedMethod = &methodInfo{name: "set_cached", op: opPredict, fitOutput: 0, query: 6, takesY: false, noX: true, result: false}
 
-// SetCached: Set the `cached` property: True keeps the graph structure prepared at the first
-// forward and reuses it in later forwards, which is right only while the graph does not change;
-// False prepares it at every forward.
+// SetCached: Set the `cached` property: True keeps the graph of the next forward and uses it in
+// every later one, whatever edges they are given; False uses each forward's own edges. Changing the
+// value drops a kept graph; setting the value it already has changes nothing.
 //
 // Keyword options (Keyword(name, value)):
-//   - value: True: keep the graph structure prepared at the first forward and reuse it; False:
-//     prepare it on every forward (required).
+//   - value: True: keep the next forward's graph for every later forward; False: use the edges each
+//     forward is given (required).
 //
 // Outputs:
 //   - none: Nothing (None).
@@ -31184,7 +31996,7 @@ func (e *SAGEConv) OutChannels() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "out_channels")
 }
 
-// Cached returns the fitted attribute cached: Whether the graph is keyed by identity only.
+// Cached returns the fitted attribute cached: Whether the first forward's graph is kept for every later forward.
 func (e *SAGEConv) Cached() (bool, error) { return attributeBool(modelOf(e), "cached") }
 
 var sAGEConvInfo = &estimatorInfo{name: "SAGEConv", params: paramsOf[SAGEConvParams], wrap: wrapAs[SAGEConv], fit: nil, methods: []*methodInfo{sAGEConvForwardMethod, sAGEConvBackwardMethod, sAGEConvStateDictMethod, sAGEConvParametersMethod, sAGEConvNamedParametersMethod, sAGEConvLoadStateDictMethod, sAGEConvSetCachedMethod}, attributes: []string{"lin_l.weight_", "lin_l.bias_", "lin_l.grad_weight_", "lin_l.grad_bias_", "weight_r_", "grad_weight_r_", "lin.weight_", "lin.bias_", "lin.grad_weight_", "lin.grad_bias_", "in_channels", "out_channels", "cached"}}
@@ -31202,7 +32014,7 @@ type MoEBlockParams struct {
 	NumExperts   Opt[int]    `ml:"num_experts"`    // Number of experts E. Default: 8.
 	TopK         Opt[int]    `ml:"top_k"`          // Experts per token; 1 <= top_k <= num_experts. Default: 2.
 	NormTopkProb Opt[bool]   `ml:"norm_topk_prob"` // Renormalize the kept routing probabilities. Default: True.
-	HiddenAct    Opt[string] `ml:"hidden_act"`     // Expert activation; only 'silu'. One of 'silu'. Default: 'silu'.
+	HiddenAct    Opt[string] `ml:"hidden_act"`     // The activation of each expert's gate, by its Hugging Face name: 'silu' (or 'swish'), 'gelu', 'gelu_pytorch_tanh', 'relu', 'relu6', 'leaky_relu' (slope 0.01), 'sigmoid', 'tanh', 'mish', 'linear' or 'quick_gelu'. One of 'silu', 'swish', 'gelu', 'gelu_pytorch_tanh', 'relu', 'relu6', 'leaky_relu', 'sigmoid', 'tanh', 'mish', 'linear', 'quick_gelu'. Default: 'silu'.
 	RandomState  Opt[Value]  `ml:"random_state"`   // Seed of the N(0, 0.02**2) weight initialization. With None the layers of a program draw in turn from one fixed sequence: two blocks of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	NumericMode  Opt[string] `ml:"numeric_mode"`   // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string] `ml:"device"`         // Where the computation runs; None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
@@ -31459,10 +32271,10 @@ type Embedding struct {
 }
 type EmbeddingParams struct {
 	PaddingIdx      Opt[int]              `ml:"padding_idx"`        // Row whose gradient is always zero; within [-V, V). Default: None.
-	MaxNorm         Opt[Value]            `ml:"max_norm"`           // Only None. Default: None.
-	NormType        Opt[float64]          `ml:"norm_type"`          // Only 2.0. Default: 2.0.
-	ScaleGradByFreq Opt[bool]             `ml:"scale_grad_by_freq"` // Only False. Default: False.
-	Sparse          Opt[bool]             `ml:"sparse"`             // Only False (the gradient is the dense (V, d) array). Default: False.
+	MaxNorm         Opt[float64]          `ml:"max_norm"`           // A positive number: every row that a forward's ids name and whose norm (see norm_type) is larger than max_norm is rescaled, in the layer's weight, to max_norm / (norm + 1e-7) of itself before the lookup, as torch.nn.Embedding does. None leaves the weight as it is. Default: None.
+	NormType        Opt[float64]          `ml:"norm_type"`          // The p of the p-norm that max_norm compares: 2 (the default), 1, inf, -inf, 0 or any other number, as torch.norm reads it. Read only with max_norm. Default: 2.0.
+	ScaleGradByFreq Opt[bool]             `ml:"scale_grad_by_freq"` // True divides every row's gradient contributions by the number of times its id occurs in the batch (padding_idx positions are not counted), as torch.nn.Embedding does. Default: False.
+	Sparse          Opt[bool]             `ml:"sparse"`             // torch.nn.Embedding's sparse. The gradient `backward` returns holds the same values with True as with False, as the dense (V, d) array: the rows no id names are zero, so SGD without momentum or weight decay and Adagrad without weight decay leave those rows as they are, which is the update PyTorch makes from the sparse form. The layer keeps the value and saves it. Default: False.
 	Weight          Opt[*Matrix[float64]] `ml:"weight"`             // The table (num_embeddings, embedding_dim), copied to float32. None draws it from N(0, 1) and zeroes the padding_idx row, as torch.nn.Embedding does: the layers of a program draw in turn from one fixed sequence, so two tables of one shape differ, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed or a table moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a table where that matters. Default: None.
 	Plan            Opt[string]           `ml:"plan"`               // How the backward groups the positions of each row; both plans give the same bits. One of 'scan', 'sort', 'auto'. Default: 'auto'.
 	NumericMode     Opt[string]           `ml:"numeric_mode"`       // Numeric mode. None uses the process default. One of 'fast', 'identical'. Default: None.
@@ -31612,12 +32424,30 @@ func (e *Embedding) EmbeddingDim() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "embedding_dim")
 }
 
+// MaxNorm returns the fitted attribute max_norm: The largest norm `forward` leaves a picked row; None when rows are not rescaled. Python's None is nil.
+func (e *Embedding) MaxNorm() (*float64, error) {
+	return attributeOptional[float64](modelOf(e), "max_norm")
+}
+
+// NormType returns the fitted attribute norm_type: The p of the norm max_norm bounds.
+func (e *Embedding) NormType() (float64, error) {
+	return attributeScalar[float64](modelOf(e), "norm_type")
+}
+
+// ScaleGradByFreq returns the fitted attribute scale_grad_by_freq: Whether `backward` divides each row's gradient by its id's count in the batch.
+func (e *Embedding) ScaleGradByFreq() (bool, error) {
+	return attributeBool(modelOf(e), "scale_grad_by_freq")
+}
+
+// Sparse returns the fitted attribute sparse: The sparse the layer was made with.
+func (e *Embedding) Sparse() (bool, error) { return attributeBool(modelOf(e), "sparse") }
+
 // PaddingIdx returns the fitted attribute padding_idx: The padding row, normalized to [0, V); None when no padding row is set. Python's None is nil.
 func (e *Embedding) PaddingIdx() (*int64, error) {
 	return attributeOptional[int64](modelOf(e), "padding_idx")
 }
 
-var embeddingInfo = &estimatorInfo{name: "Embedding", params: paramsOf[EmbeddingParams], wrap: wrapAs[Embedding], fit: nil, methods: []*methodInfo{embeddingForwardMethod, embeddingBackwardMethod, embeddingSetWeightsMethod, embeddingToDeviceMethod}, attributes: []string{"weight", "num_embeddings", "embedding_dim", "padding_idx"}}
+var embeddingInfo = &estimatorInfo{name: "Embedding", params: paramsOf[EmbeddingParams], wrap: wrapAs[Embedding], fit: nil, methods: []*methodInfo{embeddingForwardMethod, embeddingBackwardMethod, embeddingSetWeightsMethod, embeddingToDeviceMethod}, attributes: []string{"weight", "num_embeddings", "embedding_dim", "max_norm", "norm_type", "scale_grad_by_freq", "sparse", "padding_idx"}}
 
 // Conv3d is A 3-D convolution layer for Sequential (its layers or append), as PyTorch's nn.Conv3d.
 //
@@ -32284,12 +33114,12 @@ func (e *SGD) SetGroupOption(group int, name string, value Value, opts ...CallOp
 
 var sGDParamsResidentAvailableMethod = &methodInfo{name: "params_resident_available", op: opPredict, fitOutput: 0, query: 6, takesY: false, noX: true, result: false}
 
-// ParamsResidentAvailable: Whether this optimizer can keep the parameters resident on the GPU
-// between steps (`params_to_device`, `step_device`), a bool; False on the CPU and for an optimizer
-// that steps on the host.
+// ParamsResidentAvailable: Whether this optimizer can keep the parameters in its own copies between
+// steps (`params_to_device`, `step_device`), a bool: on the GPU, or in host memory when it runs on
+// the CPU. False only for an optimizer made with resident=False.
 //
 // Outputs:
-//   - available: True when the parameters can be kept resident on the GPU, else False.
+//   - available: True when the optimizer can keep the parameters in its own copies, else False.
 //
 // ParamsResidentAvailable runs the Python method params_resident_available (a typed core admission: the values in Python's order, checked by the core); it returns available (data).
 func (e *SGD) ParamsResidentAvailable(opts ...CallOption) (Array, error) {
@@ -33015,12 +33845,12 @@ func (e *Adam) SetGroupOption(group int, name string, value Value, opts ...CallO
 
 var adamParamsResidentAvailableMethod = &methodInfo{name: "params_resident_available", op: opPredict, fitOutput: 0, query: 6, takesY: false, noX: true, result: false}
 
-// ParamsResidentAvailable: Whether this optimizer can keep the parameters resident on the GPU
-// between steps (`params_to_device`, `step_device`), a bool; False on the CPU and for an optimizer
-// that steps on the host.
+// ParamsResidentAvailable: Whether this optimizer can keep the parameters in its own copies between
+// steps (`params_to_device`, `step_device`), a bool: on the GPU, or in host memory when it runs on
+// the CPU. False only for an optimizer made with resident=False.
 //
 // Outputs:
-//   - available: True when the parameters can be kept resident on the GPU, else False.
+//   - available: True when the optimizer can keep the parameters in its own copies, else False.
 //
 // ParamsResidentAvailable runs the Python method params_resident_available (a typed core admission: the values in Python's order, checked by the core); it returns available (data).
 func (e *Adam) ParamsResidentAvailable(opts ...CallOption) (Array, error) {
@@ -33744,12 +34574,12 @@ func (e *AdamW) SetGroupOption(group int, name string, value Value, opts ...Call
 
 var adamWParamsResidentAvailableMethod = &methodInfo{name: "params_resident_available", op: opPredict, fitOutput: 0, query: 6, takesY: false, noX: true, result: false}
 
-// ParamsResidentAvailable: Whether this optimizer can keep the parameters resident on the GPU
-// between steps (`params_to_device`, `step_device`), a bool; False on the CPU and for an optimizer
-// that steps on the host.
+// ParamsResidentAvailable: Whether this optimizer can keep the parameters in its own copies between
+// steps (`params_to_device`, `step_device`), a bool: on the GPU, or in host memory when it runs on
+// the CPU. False only for an optimizer made with resident=False.
 //
 // Outputs:
-//   - available: True when the parameters can be kept resident on the GPU, else False.
+//   - available: True when the optimizer can keep the parameters in its own copies, else False.
 //
 // ParamsResidentAvailable runs the Python method params_resident_available (a typed core admission: the values in Python's order, checked by the core); it returns available (data).
 func (e *AdamW) ParamsResidentAvailable(opts ...CallOption) (Array, error) {
@@ -39513,11 +40343,11 @@ type SequentialMoeArgs struct {
 	NumExperts   Opt[Value] `ml:"num_experts"`    // The experts. Default: 8.
 	TopK         Opt[Value] `ml:"top_k"`          // Experts per token. Default: 2.
 	NormTopkProb Opt[Value] `ml:"norm_topk_prob"` // Renormalize the chosen experts' weights. Default: True.
-	HiddenAct    Opt[Value] `ml:"hidden_act"`     // 'silu' only. Default: 'silu'.
+	HiddenAct    Opt[Value] `ml:"hidden_act"`     // The activation of each expert's gate, by the names MoEBlock takes: 'silu' (or 'swish'), 'gelu', 'gelu_pytorch_tanh', 'relu', 'relu6', 'leaky_relu', 'sigmoid', 'tanh', 'mish', 'linear' or 'quick_gelu'. Default: 'silu'.
 }
 type SequentialGcnConvArgs struct {
 	Improved     Opt[Value] `ml:"improved"`       // Self loops of weight 2. Default: False.
-	AddSelfLoops Opt[Value] `ml:"add_self_loops"` // Add self loops. Default: True.
+	AddSelfLoops Opt[Value] `ml:"add_self_loops"` // Add the self loops that are missing. None: with normalize, and not without. True with normalize=False is refused. Default: None.
 	Normalize    Opt[Value] `ml:"normalize"`      // Symmetric degree normalization. Default: True.
 	Bias         Opt[Value] `ml:"bias"`           // Add a learned bias. Default: True.
 }
@@ -40689,7 +41519,9 @@ func (e *Sequential) TransformerBlock(nHeads Value, intermediateSize Value, opts
 //   - num_experts: The experts (default 8).
 //   - top_k: Experts per token (default 2).
 //   - norm_topk_prob: Renormalize the chosen experts' weights (default True).
-//   - hidden_act: 'silu' only (default 'silu').
+//   - hidden_act: The activation of each expert's gate, by the names MoEBlock takes: 'silu' (or
+//     'swish'), 'gelu', 'gelu_pytorch_tanh', 'relu', 'relu6', 'leaky_relu', 'sigmoid', 'tanh',
+//     'mish', 'linear' or 'quick_gelu' (default 'silu').
 //
 // Moe runs the Python method moe. Its keyword options: Args(SequentialMoeArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
 func (e *Sequential) Moe(intermediateSize Value, opts ...CallOption) (*Sequential, error) {
@@ -40703,7 +41535,8 @@ func (e *Sequential) Moe(intermediateSize Value, opts ...CallOption) (*Sequentia
 // Keyword options (Keyword(name, value)):
 //   - out_channels: Channels of the output (required).
 //   - improved: Self loops of weight 2 (default False).
-//   - add_self_loops: Add self loops (default True).
+//   - add_self_loops: Add the self loops that are missing. None: with normalize, and not without.
+//     True with normalize=False is refused (default None).
 //   - normalize: Symmetric degree normalization (default True).
 //   - bias: Add a learned bias (default True).
 //
@@ -42274,10 +43107,10 @@ type SessionRandpermArgs struct {
 type SessionEmbeddingArgs struct {
 	InputTensor     Opt[int64]   `ml:"input_tensor"`       // The ids as an ids() tensor of this session, instead of an id array. Default: None.
 	PaddingIdx      Opt[int]     `ml:"padding_idx"`        // A row of the table, at least 0, that is still picked but gets a zero gradient (the padding token); None: every row trains. Default: None.
-	MaxNorm         Opt[float64] `ml:"max_norm"`           // Must be None: torch renormalizes the picked rows of the table in place, which this operation does not do (renormalize the table's rows before the call). Default: None.
-	NormType        Opt[float64] `ml:"norm_type"`          // The p of max_norm's p-norm, as torch; read only with max_norm, which raises. Default: 2.0.
-	ScaleGradByFreq Opt[bool]    `ml:"scale_grad_by_freq"` // Must be False: the gradient of a row is not divided by how often its id occurs. Default: False.
-	Sparse          Opt[bool]    `ml:"sparse"`             // Must be False: the gradient of weight is a dense tensor. Default: False.
+	MaxNorm         Opt[float64] `ml:"max_norm"`           // A positive number: every picked row of `weight` whose norm (see norm_type) is larger is rescaled in the table itself to max_norm / (norm + 1e-7) of itself before the lookup, as torch does. None leaves the table as it is. Default: None.
+	NormType        Opt[float64] `ml:"norm_type"`          // The p of the p-norm that max_norm compares: 2 (the default), 1, inf, -inf, 0 or any other number. Read only with max_norm. Default: 2.0.
+	ScaleGradByFreq Opt[bool]    `ml:"scale_grad_by_freq"` // True divides the gradient of each row by how often its id occurs in `input` (padding_idx positions are not counted). Default: False.
+	Sparse          Opt[bool]    `ml:"sparse"`             // True holds the optimizers to torch's rule for a sparse gradient: `step` updates the table with 'sgd' or 'adagrad' (the rows no id picked do not move without momentum or weight decay) and raises for every other optimizer, and for 'adagrad' with weight_decay. The gradient is stored dense, with the same values. Default: False.
 }
 type SessionMseLossArgs struct {
 	Reduction Opt[string] `ml:"reduction"` // How the losses are combined: 'mean' (the default) or 'sum' give a one-element result; 'none' gives the losses themselves, one per element of the input (cross_entropy and nll_loss: one per position). Default: 'mean'.
@@ -45410,8 +46243,8 @@ var sessionEmbeddingMethod = &methodInfo{name: "embedding", op: opPredict, fitOu
 // norm_type, scale_grad_by_freq, sparse); the row of `padding_idx` gets no gradient. The ids are
 // read flat and each must lie in [0, rows of weight); an id outside raises. Returns a new tensor of
 // input's shape plus the table's row length, as torch's (a 1-D input of n ids gives (n, width), a
-// (b, t) input (b, t, width)). max_norm, scale_grad_by_freq=True and sparse=True raise: the table's
-// gradient is the dense sum of its picked rows' gradients.
+// (b, t) input (b, t, width)). With max_norm the picked rows of `weight` whose norm is larger are
+// rescaled in place first, outside the gradient.
 //
 // Arrays:
 //   - input: The row numbers to pick from weight, as an integer host array of any shape, each in
@@ -45423,13 +46256,17 @@ var sessionEmbeddingMethod = &methodInfo{name: "embedding", op: opPredict, fitOu
 //   - weight: The embedding table, a (rows, width) tensor of this session (required).
 //   - padding_idx: A row of the table, at least 0, that is still picked but gets a zero gradient
 //     (the padding token); None: every row trains (default None).
-//   - max_norm: Must be None: torch renormalizes the picked rows of the table in place, which this
-//     operation does not do (renormalize the table's rows before the call) (default None).
-//   - norm_type: The p of max_norm's p-norm, as torch; read only with max_norm, which raises
-//     (default 2.0).
-//   - scale_grad_by_freq: Must be False: the gradient of a row is not divided by how often its id
-//     occurs (default False).
-//   - sparse: Must be False: the gradient of weight is a dense tensor (default False).
+//   - max_norm: A positive number: every picked row of `weight` whose norm (see norm_type) is
+//     larger is rescaled in the table itself to max_norm / (norm + 1e-7) of itself before the
+//     lookup, as torch does. None leaves the table as it is (default None).
+//   - norm_type: The p of the p-norm that max_norm compares: 2 (the default), 1, inf, -inf, 0 or
+//     any other number. Read only with max_norm (default 2.0).
+//   - scale_grad_by_freq: True divides the gradient of each row by how often its id occurs in
+//     `input` (padding_idx positions are not counted) (default False).
+//   - sparse: True holds the optimizers to torch's rule for a sparse gradient: `step` updates the
+//     table with 'sgd' or 'adagrad' (the rows no id picked do not move without momentum or weight
+//     decay) and raises for every other optimizer, and for 'adagrad' with weight_decay. The
+//     gradient is stored dense, with the same values (default False).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
@@ -53139,7 +53976,7 @@ type SplineTransformer struct {
 	*Model
 	cloner[SplineTransformer]
 	transformer[*Matrix[float32]]
-	fitTransformerX[*Matrix[float32]]
+	fitTransformerX[Array]
 	namer
 	nFeaturesInScalar[int64]
 }
@@ -53151,7 +53988,7 @@ type SplineTransformerParams struct {
 	IncludeBias   Opt[bool]   `ml:"include_bias"`   // Keep the last spline of each feature; when False it is dropped. Default: True.
 	Order         Opt[string] `ml:"order"`          // Memory order of the output array in Python: ``'F'`` returns the same values column-major. The arrays of the other languages keep their own order. One of 'C', 'F'. Default: 'C'.
 	HandleMissing Opt[string] `ml:"handle_missing"` // ``'error'`` raises ``ValueError`` on NaN; ``'zeros'`` leaves NaN out of the knots and encodes it as a block of zeros. One of 'error', 'zeros'. Default: 'error'.
-	SparseOutput  Opt[bool]   `ml:"sparse_output"`  // Must be False; True raises ``NotImplementedError``. Default: False.
+	SparseOutput  Opt[bool]   `ml:"sparse_output"`  // Return `transform` as a sparse CSR matrix (data, indices, indptr, shape) of the entries that are not zero, instead of a dense array; `order` then has no effect. Default: False.
 	Device        Opt[string] `ml:"device"`         // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
 type SplineTransformerGetFeatureNamesOutArgs struct {
@@ -53159,7 +53996,7 @@ type SplineTransformerGetFeatureNamesOutArgs struct {
 }
 
 func (e *SplineTransformer) bind(m *Model) {
-	*e = SplineTransformer{m, cloner[SplineTransformer]{m}, transformer[*Matrix[float32]]{m, splineTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, splineTransformerFitTransformMethod}, namer{m, splineTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = SplineTransformer{m, cloner[SplineTransformer]{m}, transformer[*Matrix[float32]]{m, splineTransformerTransformMethod}, fitTransformerX[Array]{m, splineTransformerFitTransformMethod}, namer{m, splineTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 // SplineTransformerIn makes a SplineTransformer in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
@@ -54010,7 +54847,7 @@ type LabelBinarizer struct {
 type LabelBinarizerParams struct {
 	NegLabel     Opt[int]    `ml:"neg_label"`     // Value for negative entries. Default: 0.
 	PosLabel     Opt[int]    `ml:"pos_label"`     // Value for positive entries; must be greater than ``neg_label`` (``ValueError`` otherwise). Default: 1.
-	SparseOutput Opt[bool]   `ml:"sparse_output"` // Must be False; True raises ``NotImplementedError``. Default: False.
+	SparseOutput Opt[bool]   `ml:"sparse_output"` // Return `transform` as a sparse CSR matrix (data, indices, indptr, shape) of the ``pos_label`` entries, instead of a dense array. Needs ``neg_label=0`` (``ValueError`` otherwise). Default: False.
 	Device       Opt[string] `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
 type LabelBinarizerInverseTransformArgs struct {
@@ -54090,7 +54927,7 @@ type MultiLabelBinarizer struct {
 }
 type MultiLabelBinarizerParams struct {
 	Classes      Opt[Value]  `ml:"classes"`       // Class labels in the order of the output columns; None uses the sorted union of all labels in fit. Default: None.
-	SparseOutput Opt[bool]   `ml:"sparse_output"` // Must be False; True raises ``NotImplementedError``. Default: False.
+	SparseOutput Opt[bool]   `ml:"sparse_output"` // Return `transform` as a sparse CSR matrix (data, indices, indptr, shape) of the ones, instead of a dense array. Default: False.
 	Device       Opt[string] `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
 
@@ -54143,8 +54980,9 @@ func (e *MultiLabelBinarizer) FitTransform(y []Array, opts ...CallOption) (Outpu
 
 var multiLabelBinarizerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: true}
 
-// InverseTransform: The labels of each row of the indicator matrix `yt` (n_samples, n_classes): a
-// list with one tuple per row of the classes whose column is set, in classes_ order.
+// InverseTransform: The labels of each row of the indicator matrix `yt` (n_samples, n_classes),
+// dense or sparse: a list with one tuple per row of the classes whose column is set, in classes_
+// order.
 //
 // Outputs:
 //   - labels: The set classes of every row, row after row.
@@ -56490,7 +57328,7 @@ type ParticleFilterParams struct {
 	Auxiliary    Opt[bool]      `ml:"auxiliary"`     // Run the auxiliary particle filter. Default: False.
 	StoreHistory Opt[bool]      `ml:"store_history"` // Keep the ancestry of every step: A_ holds each step's ancestor indices and B_ the genealogy of the final particles (particles' ParticleHistory A and B). False keeps neither. Default: False.
 	Verbose      Opt[bool]      `ml:"verbose"`       // Accepted for particles compatibility; nothing is printed and it does not change the result (the per-step summaries are read after the run). Default: False.
-	Qmc          Opt[bool]      `ml:"qmc"`           // Must be False. Default: False.
+	Qmc          Opt[bool]      `ml:"qmc"`           // Run sequential quasi-Monte Carlo (Gerber and Chopin's SQMC): the particles are drawn, resampled and moved with the points of a scrambled Sobol sequence, new ones each step, instead of random numbers, which lowers the error of the estimates (most when N is a power of two). It resamples at every step after the first by its own points, so resampling and ESSrmin are not read, as in particles. The scrambling is fixed by random_state. Default: False.
 	Collect      Opt[Value]     `ml:"collect"`       // Must be None: the weighted means and variances are always kept. Default: None.
 	RandomState  Opt[Value]     `ml:"random_state"`  // Seed of the random stream (None is 0). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Device       Opt[string]    `ml:"device"`        // Where the computation runs. Every device returns the same result. One of 'gpu', 'cpu'. Default: None.
@@ -58753,7 +59591,7 @@ type SpectralClusteringParams struct {
 	RandomState    Opt[Value]   `ml:"random_state"`    // Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NInit          Opt[int]     `ml:"n_init"`          // Restarts of the k-means label assignment. Default: 10.
 	Gamma          Opt[float64] `ml:"gamma"`           // Kernel coefficient of the 'rbf' affinity, at least 0 (scikit-learn's constraint); 1.0 (the default, as scikit-learn's). None is also 1.0. Ignored by the other affinities, as in scikit-learn. Default: 1.0.
-	Affinity       Opt[string]  `ml:"affinity"`        // How the graph is built: 'rbf' (the default, as scikit-learn's: the RBF kernel exp(-gamma ||x - y||^2) over every pair of rows), 'nearest_neighbors', 'precomputed' or 'precomputed_nearest_neighbors'. One of 'nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors'. Default: 'rbf'.
+	Affinity       Opt[string]  `ml:"affinity"`        // How the graph is built: 'rbf' (the default, as scikit-learn's: the RBF kernel exp(-gamma ||x - y||^2) over every pair of rows), 'nearest_neighbors', 'precomputed' or 'precomputed_nearest_neighbors'. A 'precomputed' affinity that is not symmetric is averaged with its transpose, with a warning, as in scikit-learn. One of 'nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors'. Default: 'rbf'.
 	NNeighbors     Opt[int]     `ml:"n_neighbors"`     // Neighbors of the 'nearest_neighbors' graph. Default: 10.
 	EigenTol       Opt[Value]   `ml:"eigen_tol"`       // Convergence tolerance of the eigensolver: 'auto' (the default, as scikit-learn's) lets the solver choose, which here is 1e-05; a positive float sets it. One of 'auto'. Default: 'auto'.
 	AssignLabels   Opt[string]  `ml:"assign_labels"`   // How labels are assigned in the embedding. One of 'kmeans', 'discretize', 'cluster_qr'. Default: 'kmeans'.
@@ -60717,8 +61555,8 @@ type UnobservedComponentsParams struct {
 }
 type UnobservedComponentsFitArgs struct {
 	StartParams               Opt[*Matrix[float64]] `ml:"start_params"`                // Starting variances (positive), in the order of param_names; None starts every variance at the variance of the first differences over the parameter count. Default: None.
-	Method                    Opt[string]           `ml:"method"`                      // The optimizer: 'nm' (Nelder-Mead over the log variances). One of 'nm'. Default: 'nm'.
-	Maxiter                   Opt[int]              `ml:"maxiter"`                     // The most Nelder-Mead iterations. Default: 500.
+	Method                    Opt[string]           `ml:"method"`                      // The optimizer of the log variances: 'nm' (Nelder-Mead), 'powell', or by the likelihood's numerical derivatives 'bfgs', 'lbfgs', 'cg' (conjugate gradients), 'newton' and 'ncg' (Newton conjugate gradients); 'minimize' is 'bfgs', as statsmodels' is by default. They reach the same maximum up to their stopping tests; when the likelihood has several maxima they may end at different ones. One of 'nm', 'bfgs', 'lbfgs', 'cg', 'newton', 'ncg', 'powell', 'minimize'. Default: 'nm'.
+	Maxiter                   Opt[int]              `ml:"maxiter"`                     // The most iterations of the optimizer. Default: 500.
 	Disp                      Opt[bool]             `ml:"disp"`                        // Accepted for statsmodels compatibility; nothing is printed. Default: False.
 	Callback                  Opt[Value]            `ml:"callback"`                    // A Python callable is not supported; anything but None raises TypeError. Default: None.
 	ReturnInnovations         Opt[bool]             `ml:"return_innovations"`          // Keep the innovations of the filter at the fitted variances (forecasts_error, resid) and their covariances (forecasts_error_cov). Default: False.
@@ -60730,8 +61568,8 @@ type UnobservedComponentsFitArgs struct {
 type UnobservedComponentsPredictArgs struct {
 	Start          Opt[int]    `ml:"start"`           // The first index to predict; a negative start counts from the end of the sample (-k is nobs - k) and below -nobs raises KeyError; from nobs on the predictions are forecasts. None is 0. Default: None.
 	End            Opt[int]    `ml:"end"`             // The last index to predict (included); a negative end counts from the end of the sample (-k is nobs - k) and below -nobs raises KeyError; past nobs - 1 the predictions are forecasts. None is the larger of start and nobs - 1 (a start past the sample alone asks its one forecast step). Default: None.
-	Dynamic        Opt[bool]   `ml:"dynamic"`         // Must be False: the predictions are one step ahead. Default: False.
-	InformationSet Opt[string] `ml:"information_set"` // 'predicted': each prediction is made from the state predicted before its observation. One of 'predicted'. Default: 'predicted'.
+	Dynamic        Opt[Value]  `ml:"dynamic"`         // Where dynamic prediction begins: from that step on each prediction is made from the predictions before it, not from the observations. True begins at `start`, an int that many steps after `start`, False nowhere. A beginning past `end` or past the sample changes nothing; one before the first observation raises ValueError. Default: False.
+	InformationSet Opt[string] `ml:"information_set"` // The observations each in-sample prediction is made from: 'predicted' those before its step, 'filtered' those up to and including it, 'smoothed' the whole sample (not with `dynamic`). The forecasts past the sample are the same for all three. One of 'predicted', 'filtered', 'smoothed'. Default: 'predicted'.
 	SignalOnly     Opt[bool]   `ml:"signal_only"`     // Accepted for statsmodels compatibility: the model has no observation intercept, so the values are the same. Default: False.
 }
 type UnobservedComponentsForecastArgs struct {
@@ -60758,20 +61596,25 @@ var LoadUnobservedComponentsFile = loadFileOf[UnobservedComponents](unobservedCo
 var unobservedComponentsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: true, result: false, args: argsOf[UnobservedComponentsFitArgs]}
 
 // Fit: Estimate the model's variances by maximum likelihood over the series given at construction,
-// with Nelder-Mead on the log variances from `start_params` (None: the variance of the first
-// differences) for at most `maxiter` iterations, then run the Kalman filter and smoother at the
-// estimate. Takes no data. Sets params, llf, aic, bic, smoothed_state and smoothed_state_cov, and
-// returns the fitted model. The filter's intermediate results, which statsmodels keeps on every
-// fit, are kept only when asked: return_innovations keeps forecasts_error, forecasts_error_cov and
-// resid, return_gain kalman_gain, return_predicted predicted_state and predicted_state_cov,
-// return_loglik_terms llf_obs and return_smoothed_disturbance smoothed_state_disturbance; reading
-// one not kept raises AttributeError naming its keyword.
+// with the optimizer `method` names (Nelder-Mead by default) on the log variances from
+// `start_params` (None: the variance of the first differences) for at most `maxiter` iterations,
+// then run the Kalman filter and smoother at the estimate. Takes no data. Sets params, llf, aic,
+// bic, smoothed_state and smoothed_state_cov, and returns the fitted model. The filter's
+// intermediate results, which statsmodels keeps on every fit, are kept only when asked:
+// return_innovations keeps forecasts_error, forecasts_error_cov and resid, return_gain kalman_gain,
+// return_predicted predicted_state and predicted_state_cov, return_loglik_terms llf_obs and
+// return_smoothed_disturbance smoothed_state_disturbance; reading one not kept raises
+// AttributeError naming its keyword.
 //
 // Keyword options (Keyword(name, value)):
 //   - start_params: Starting variances (positive), in the order of param_names; None starts every
 //     variance at the variance of the first differences over the parameter count (default None).
-//   - method: The optimizer: 'nm' (Nelder-Mead over the log variances) (default 'nm').
-//   - maxiter: The most Nelder-Mead iterations (default 500).
+//   - method: The optimizer of the log variances: 'nm' (Nelder-Mead), 'powell', or by the
+//     likelihood's numerical derivatives 'bfgs', 'lbfgs', 'cg' (conjugate gradients), 'newton' and
+//     'ncg' (Newton conjugate gradients); 'minimize' is 'bfgs', as statsmodels' is by default. They
+//     reach the same maximum up to their stopping tests; when the likelihood has several maxima
+//     they may end at different ones (default 'nm').
+//   - maxiter: The most iterations of the optimizer (default 500).
 //   - disp: Accepted for statsmodels compatibility; nothing is printed (default False).
 //   - callback: A Python callable is not supported; anything but None raises TypeError (default
 //     None).
@@ -60796,9 +61639,9 @@ var unobservedComponentsPredictMethod = &methodInfo{name: "predict", op: opPredi
 
 // Predict: In-sample predictions and out-of-sample forecasts of the fitted model for the indices
 // `start` to `end` (both included; negative values count from the end of the sample), as
-// statsmodels' predict: one-step-ahead predictions inside the sample, forecasts past it. Returns
-// float32 of shape (end - start + 1,) for one series, (n_series, end - start + 1) for several.
-// Raises before fit.
+// statsmodels' predict: inside the sample one-step-ahead predictions, or by `information_set` and
+// `dynamic` the filtered, smoothed or dynamic ones; past it forecasts. Returns float32 of shape
+// (end - start + 1,) for one series, (n_series, end - start + 1) for several. Raises before fit.
 //
 // Keyword options (Keyword(name, value)):
 //   - start: The first index to predict; a negative start counts from the end of the sample (-k is
@@ -60808,9 +61651,14 @@ var unobservedComponentsPredictMethod = &methodInfo{name: "predict", op: opPredi
 //     (-k is nobs - k) and below -nobs raises KeyError; past nobs - 1 the predictions are
 //     forecasts. None is the larger of start and nobs - 1 (a start past the sample alone asks its
 //     one forecast step) (default None).
-//   - dynamic: Must be False: the predictions are one step ahead (default False).
-//   - information_set: 'predicted': each prediction is made from the state predicted before its
-//     observation (default 'predicted').
+//   - dynamic: Where dynamic prediction begins: from that step on each prediction is made from the
+//     predictions before it, not from the observations. True begins at `start`, an int that many
+//     steps after `start`, False nowhere. A beginning past `end` or past the sample changes
+//     nothing; one before the first observation raises ValueError (default False).
+//   - information_set: The observations each in-sample prediction is made from: 'predicted' those
+//     before its step, 'filtered' those up to and including it, 'smoothed' the whole sample (not
+//     with `dynamic`). The forecasts past the sample are the same for all three (default
+//     'predicted').
 //   - signal_only: Accepted for statsmodels compatibility: the model has no observation intercept,
 //     so the values are the same (default False).
 //
@@ -61192,7 +62040,7 @@ func (e *KaplanMeierFitter) CiLabels() (Output, error) {
 
 var kaplanMeierFitterInfo = &estimatorInfo{name: "KaplanMeierFitter", params: paramsOf[KaplanMeierFitterParams], wrap: wrapAs[KaplanMeierFitter], fit: kaplanMeierFitterFitMethod, methods: []*methodInfo{kaplanMeierFitterFitMethod, kaplanMeierFitterFitRightCensoringMethod, kaplanMeierFitterPredictMethod, kaplanMeierFitterSurvivalFunctionAtTimesMethod, kaplanMeierFitterCumulativeDensityAtTimesMethod, kaplanMeierFitterPercentileMethod, kaplanMeierFitterAtRiskCountsMethod}, attributes: []string{"timeline_", "timeline", "survival_function_", "cumulative_density_", "variance_", "confidence_interval_", "confidence_interval_survival_function_", "confidence_interval_cumulative_density_", "event_table_", "event_table", "median_confidence_interval_", "median_survival_time_", "alpha_", "n_samples_", "label_", "ci_labels_"}}
 
-// CoxPHFitter is Cox proportional hazards regression (lifelines' CoxPHFitter): Newton-Raphson on the standardized covariates, Breslow's baseline.
+// CoxPHFitter is Cox proportional hazards regression (lifelines' CoxPHFitter): Newton-Raphson on the standardized covariates, with Breslow's baseline or a spline or piecewise constant one.
 //
 // Make it with NewCoxPHFitter; its parameters are the fields of CoxPHFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCoxPHFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCoxPHFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadCoxPHFitter makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadCoxPHFitterFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
@@ -61205,13 +62053,13 @@ type CoxPHFitter struct {
 	alphaScalar[float64]
 }
 type CoxPHFitterParams struct {
-	BaselineEstimationMethod Opt[string]           `ml:"baseline_estimation_method"` // The baseline hazard estimator; only 'breslow'. One of 'breslow'. Default: 'breslow'.
-	Penalizer                Opt[Value]            `ml:"penalizer"`                  // Strength of the penalty on the standardized coefficients: one non-negative number, or one per coefficient (checked at fit after the data). Default: 0.0.
+	BaselineEstimationMethod Opt[string]           `ml:"baseline_estimation_method"` // The baseline hazard. 'breslow' maximizes the partial likelihood and estimates the baseline from the risk sets. 'spline' and 'piecewise' maximize the full likelihood with a baseline of a few parameters: a cubic spline of the log cumulative hazard in log time (Royston and Parmar), or a constant hazard between the breakpoints. One of 'breslow', 'spline', 'piecewise'. Default: 'breslow'.
+	Penalizer                Opt[Value]            `ml:"penalizer"`                  // Strength of the penalty on the standardized coefficients: one non-negative number, or one per coefficient (checked at fit after the data). With a spline or piecewise baseline it is on every one of params_ but the intercept, as in lifelines, and an array has one value for each of those. Default: 0.0.
 	Strata                   Opt[*Matrix[float64]] `ml:"strata"`                     // Stratum label of each training subject (each stratum has its own baseline), as an alternative to fit(strata=...); giving both raises ValueError. Default: None.
 	L1Ratio                  Opt[float64]          `ml:"l1_ratio"`                   // Share of the penalty that is the L1 term (elastic net); 0 is ridge. Default: 0.0.
-	NBaselineKnots           Opt[int]              `ml:"n_baseline_knots"`           // Must be None (spline baseline). Default: None.
-	Knots                    Opt[*Matrix[float64]] `ml:"knots"`                      // Must be None (spline baseline). Default: None.
-	Breakpoints              Opt[*Matrix[float64]] `ml:"breakpoints"`                // Must be None (piecewise baseline). Default: None.
+	NBaselineKnots           Opt[int]              `ml:"n_baseline_knots"`           // Parameters of each stratum's spline baseline beside the intercept, at least 2. As lifelines, it places n_baseline_knots + 1 knots, evenly from the 5th to the 95th percentile of the event times (of all durations where there are at most four events); baseline_knots_ holds them. Read with 'spline' only, and not together with knots. Default: None.
+	Knots                    Opt[*Matrix[float64]] `ml:"knots"`                      // The spline baseline's knots as times, ascending, in place of n_baseline_knots; two knots are the Weibull model. lifelines counts one parameter more for a given list, one that no time depends on; it is left out here. Read with 'spline' only. Default: None.
+	Breakpoints              Opt[*Matrix[float64]] `ml:"breakpoints"`                // The times at which the piecewise baseline's hazard changes, ascending; an event at a breakpoint belongs to the interval before it. Needed by 'piecewise', read with it only. Default: None.
 	Alpha                    Opt[float64]          `ml:"alpha"`                      // Confidence intervals cover each coefficient with level 1 - alpha. Default: 0.05.
 	Ties                     Opt[string]           `ml:"ties"`                       // Handling of tied event times in the partial likelihood. One of 'efron', 'breslow'. Default: 'efron'.
 	Device                   Opt[string]           `ml:"device"`                     // Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same float64 result. One of 'gpu', 'cpu'. Default: None.
@@ -61222,7 +62070,7 @@ type CoxPHFitterFitArgs struct {
 	Weights       Opt[*Matrix[float64]] `ml:"weights"`        // Positive weight of each subject. Default: None.
 	Cluster       Opt[*Matrix[float64]] `ml:"cluster"`        // Cluster label of each subject: the robust variance with the score residuals summed within clusters. Default: None.
 	Robust        Opt[bool]             `ml:"robust"`         // Use the robust (sandwich) variance. Default: False.
-	InitialPoint  Opt[*Matrix[float64]] `ml:"initial_point"`  // Starting coefficients on the standardized covariates (zeros when None). Default: None.
+	InitialPoint  Opt[*Matrix[float64]] `ml:"initial_point"`  // Starting coefficients on the standardized covariates (zeros when None). With a spline or piecewise baseline also one value for each of params_, in its order, the coefficients on the standardized covariates. Default: None.
 	Timeline      Opt[*Matrix[float64]] `ml:"timeline"`       // Times at which predictions are reported (sorted); None uses the unique durations. Default: None.
 	Entry         Opt[*Matrix[float64]] `ml:"entry"`          // Time each subject entered the study (left truncation): at risk on (entry, duration]. Default: None.
 	FitOptions    Opt[Value]            `ml:"fit_options"`    // step_size (0.95), precision (1e-7), r_precision (1e-9) and max_steps (500) of the iterations. Default: None.
@@ -61236,7 +62084,7 @@ type CoxPHFitterPredictLogPartialHazardArgs struct {
 	Strata Opt[*Matrix[float64]] `ml:"strata"` // Stratum of each row. Default: None.
 }
 type CoxPHFitterPredictCumulativeHazardArgs struct {
-	Times  Opt[Value]            `ml:"times"`  // Times to read (default timeline_); between the baseline's times the baseline is interpolated linearly. Default: None.
+	Times  Opt[Value]            `ml:"times"`  // Times to read (default timeline_); between the times of Breslow's baseline it is interpolated linearly, a spline or piecewise baseline is evaluated at the time itself. Default: None.
 	Strata Opt[*Matrix[float64]] `ml:"strata"` // Stratum of each row. Default: None.
 }
 type CoxPHFitterPredictSurvivalFunctionArgs struct {
@@ -61292,8 +62140,9 @@ var coxPHFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, que
 //   - cluster: Cluster label of each subject: the robust variance with the score residuals summed
 //     within clusters (default None).
 //   - robust: Use the robust (sandwich) variance (default False).
-//   - initial_point: Starting coefficients on the standardized covariates (zeros when None)
-//     (default None).
+//   - initial_point: Starting coefficients on the standardized covariates (zeros when None). With a
+//     spline or piecewise baseline also one value for each of params_, in its order, the
+//     coefficients on the standardized covariates (default None).
 //   - timeline: Times at which predictions are reported (sorted); None uses the unique durations
 //     (default None).
 //   - entry: Time each subject entered the study (left truncation): at risk on (entry, duration]
@@ -61352,8 +62201,9 @@ var coxPHFitterPredictCumulativeHazardMethod = &methodInfo{name: "predict_cumula
 // before fit.
 //
 // Keyword options (Keyword(name, value)):
-//   - times: Times to read (default timeline_); between the baseline's times the baseline is
-//     interpolated linearly (default None).
+//   - times: Times to read (default timeline_); between the times of Breslow's baseline it is
+//     interpolated linearly, a spline or piecewise baseline is evaluated at the time itself
+//     (default None).
 //   - strata: Stratum of each row (default None).
 //
 // Outputs:
@@ -61486,9 +62336,14 @@ func (e *CoxPHFitter) ComputeResiduals(x, y Array, opts ...CallOption) (Outputs,
 	return modelOf(e).callResult(coxPHFitterComputeResidualsMethod, x, y, opts)
 }
 
-// Params returns the fitted attribute params_: The coefficients.
+// Params returns the fitted attribute params_: The coefficients, one per covariate. With a spline or piecewise baseline the intercept follows (one for every stratum, at covariates of 0), then each stratum's own parameters: the spline's slope in log time and its cubic terms (lifelines' phi1_, phi2_, ..), or the log of each later interval's hazard over the first interval's (log_lambda2_, ..); standard_errors_, the intervals and summary have the same rows.
 func (e *CoxPHFitter) Params() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "params_")
+}
+
+// BaselineKnots returns the fitted attribute baseline_knots_: The times of the spline baseline's knots or of the piecewise baseline's breakpoints; empty with Breslow's baseline.
+func (e *CoxPHFitter) BaselineKnots() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "baseline_knots_")
 }
 
 // HazardRatios returns the fitted attribute hazard_ratios_: exp(params_).
@@ -61516,17 +62371,17 @@ func (e *CoxPHFitter) Summary() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "summary")
 }
 
-// BaselineTimeline returns the fitted attribute baseline_timeline_: The unique durations, ascending.
+// BaselineTimeline returns the fitted attribute baseline_timeline_: The times of the baseline, ascending: the unique durations (timeline_ with a spline or piecewise baseline).
 func (e *CoxPHFitter) BaselineTimeline() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "baseline_timeline_")
 }
 
-// BaselineHazard returns the fitted attribute baseline_hazard_: Breslow's baseline hazard at each unique duration (a vector without strata).
+// BaselineHazard returns the fitted attribute baseline_hazard_: The baseline hazard at each of them (a vector without strata): Breslow's step at the covariates' means, or the hazard rate of a spline or piecewise baseline at their medians in each stratum, as lifelines.
 func (e *CoxPHFitter) BaselineHazard() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "baseline_hazard_")
 }
 
-// BaselineCumulativeHazard returns the fitted attribute baseline_cumulative_hazard_: Its cumulative sum.
+// BaselineCumulativeHazard returns the fitted attribute baseline_cumulative_hazard_: The cumulative baseline hazard at each of them.
 func (e *CoxPHFitter) BaselineCumulativeHazard() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "baseline_cumulative_hazard_")
 }
@@ -61561,12 +62416,12 @@ func (e *CoxPHFitter) Score() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "score_")
 }
 
-// LogLikelihood returns the fitted attribute log_likelihood_: Log partial likelihood of the fit (penalty subtracted).
+// LogLikelihood returns the fitted attribute log_likelihood_: Log partial likelihood of the fit (penalty subtracted); with a spline or piecewise baseline the full log-likelihood.
 func (e *CoxPHFitter) LogLikelihood() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "log_likelihood_")
 }
 
-// LogLikelihoodNull returns the fitted attribute log_likelihood_null_: Log partial likelihood with every coefficient zero.
+// LogLikelihoodNull returns the fitted attribute log_likelihood_null_: Log partial likelihood with every coefficient zero; with a spline or piecewise baseline that of the baseline fitted alone.
 func (e *CoxPHFitter) LogLikelihoodNull() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "log_likelihood_null_")
 }
@@ -61581,7 +62436,7 @@ func (e *CoxPHFitter) LlNullAnswer() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "_ll_null_answer")
 }
 
-// AICPartial returns the fitted attribute AIC_partial_: -2 log_likelihood_ + 2 n_features.
+// AICPartial returns the fitted attribute AIC_partial_: -2 log_likelihood_ + 2 times the number of params_; with a spline or piecewise baseline this is lifelines' AIC_.
 func (e *CoxPHFitter) AICPartial() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "AIC_partial_")
 }
@@ -61607,7 +62462,7 @@ func (e *CoxPHFitter) NEvents() (int64, error) {
 // Robust returns the fitted attribute robust_: Whether the standard errors are the robust (sandwich) ones.
 func (e *CoxPHFitter) Robust() (bool, error) { return attributeBool(modelOf(e), "robust_") }
 
-var coxPHFitterInfo = &estimatorInfo{name: "CoxPHFitter", params: paramsOf[CoxPHFitterParams], wrap: wrapAs[CoxPHFitter], fit: coxPHFitterFitMethod, methods: []*methodInfo{coxPHFitterFitMethod, coxPHFitterPredictPartialHazardMethod, coxPHFitterPredictLogPartialHazardMethod, coxPHFitterPredictCumulativeHazardMethod, coxPHFitterPredictSurvivalFunctionMethod, coxPHFitterPredictMedianMethod, coxPHFitterPredictPercentileMethod, coxPHFitterPredictExpectationMethod, coxPHFitterLogLikelihoodRatioTestMethod, coxPHFitterComputeResidualsMethod}, attributes: []string{"params_", "hazard_ratios_", "standard_errors_", "variance_matrix_", "confidence_intervals_", "summary", "baseline_timeline_", "baseline_hazard_", "baseline_cumulative_hazard_", "baseline_survival_", "timeline_", "strata_", "norm_mean_", "norm_std_", "score_", "log_likelihood_", "log_likelihood_null_", "_ll_answer", "_ll_null_answer", "AIC_partial_", "concordance_index_", "iterations_", "converged_", "n_samples_", "n_features_in_", "n_events_", "alpha_", "robust_"}}
+var coxPHFitterInfo = &estimatorInfo{name: "CoxPHFitter", params: paramsOf[CoxPHFitterParams], wrap: wrapAs[CoxPHFitter], fit: coxPHFitterFitMethod, methods: []*methodInfo{coxPHFitterFitMethod, coxPHFitterPredictPartialHazardMethod, coxPHFitterPredictLogPartialHazardMethod, coxPHFitterPredictCumulativeHazardMethod, coxPHFitterPredictSurvivalFunctionMethod, coxPHFitterPredictMedianMethod, coxPHFitterPredictPercentileMethod, coxPHFitterPredictExpectationMethod, coxPHFitterLogLikelihoodRatioTestMethod, coxPHFitterComputeResidualsMethod}, attributes: []string{"params_", "baseline_knots_", "hazard_ratios_", "standard_errors_", "variance_matrix_", "confidence_intervals_", "summary", "baseline_timeline_", "baseline_hazard_", "baseline_cumulative_hazard_", "baseline_survival_", "timeline_", "strata_", "norm_mean_", "norm_std_", "score_", "log_likelihood_", "log_likelihood_null_", "_ll_answer", "_ll_null_answer", "AIC_partial_", "concordance_index_", "iterations_", "converged_", "n_samples_", "n_features_in_", "n_events_", "alpha_", "robust_"}}
 
 // AalenJohansenFitter is Aalen-Johansen estimate of the cumulative incidence of one cause among competing risks (lifelines' AalenJohansenFitter).
 //
@@ -62112,27 +62967,36 @@ type WeibullAFTFitter struct {
 }
 type WeibullAFTFitterParams struct {
 	Alpha          Opt[float64] `ml:"alpha"`           // Confidence level of the intervals is 1 - alpha. Default: 0.05.
-	Penalizer      Opt[float64] `ml:"penalizer"`       // L2 penalty on the standardized coefficients (not on the intercepts). Default: 0.0.
+	Penalizer      Opt[float64] `ml:"penalizer"`       // L2 penalty on the standardized coefficients, as in lifelines: on each one but an intercept that stands beside covariates, so an ancillary parameter without covariates has its value penalized. Default: 0.0.
 	L1Ratio        Opt[float64] `ml:"l1_ratio"`        // Must be 0: the parametric models take an L2 penalty only. Default: 0.0.
-	FitIntercept   Opt[bool]    `ml:"fit_intercept"`   // Must be True. Default: True.
-	ModelAncillary Opt[bool]    `ml:"model_ancillary"` // Must be False. Default: False.
+	FitIntercept   Opt[bool]    `ml:"fit_intercept"`   // Fit an intercept for the location, and for an ancillary parameter that has covariates. False leaves them out, and the covariates are then scaled but not centred; an ancillary parameter without covariates keeps its intercept, its one value. Default: True.
+	ModelAncillary Opt[bool]    `ml:"model_ancillary"` // Regress the ancillary parameter on X's covariates too, as fit(ancillary=True). Default: False.
 	Device         Opt[string]  `ml:"device"`          // Where the computation runs: the installation's device (None), the GPU or the CPU. One of 'gpu', 'cpu'. Default: None.
 }
 type WeibullAFTFitterFitArgs struct {
 	EventObserved Opt[*Matrix[float64]] `ml:"event_observed"` // 1 when the event was observed, 0 when censored; None means every event was observed. Default: None.
 	Weights       Opt[*Matrix[float64]] `ml:"weights"`        // Positive weight of each subject. Default: None.
-	Ancillary     Opt[bool]             `ml:"ancillary"`      // Must be False (or None): the scale parameter has an intercept only. Default: False.
+	Ancillary     Opt[Value]            `ml:"ancillary"`      // The covariates of the ancillary parameter (Weibull rho_, log-normal sigma_, log-logistic beta_): True takes X's, a matrix (n_samples, n_ancillary) its own; False or None fits its intercept alone (X's too with model_ancillary=True). Its coefficients follow the location's in params_. Default: False.
 	FitOptions    Opt[Value]            `ml:"fit_options"`    // precision (1e-7), r_precision (1e-9) and max_steps (500) of the Newton iterations. Default: None.
-	InitialPoint  Opt[*Matrix[float64]] `ml:"initial_point"`  // Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it. Default: None.
+	InitialPoint  Opt[*Matrix[float64]] `ml:"initial_point"`  // Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. With covariates of the ancillary parameter their slopes stand before its log scale. Default: None.
 }
 type WeibullAFTFitterPredictSurvivalFunctionArgs struct {
-	Times Opt[Value] `ml:"times"` // Times to read (sorted ascending in the result); None uses timeline_. Default: None.
+	Times     Opt[Value]            `ml:"times"`     // Times to read (sorted ascending in the result); None uses timeline_. Default: None.
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, (n_rows, n_ancillary), for a model fitted with covariates of their own; None takes X's for a model fitted with ancillary=True. Default: None.
 }
 type WeibullAFTFitterPredictCumulativeHazardArgs struct {
-	Times Opt[Value] `ml:"times"` // Times to read (sorted ascending in the result); None uses timeline_. Default: None.
+	Times     Opt[Value]            `ml:"times"`     // Times to read (sorted ascending in the result); None uses timeline_. Default: None.
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, as predict_survival_function's. Default: None.
 }
 type WeibullAFTFitterPredictPercentileArgs struct {
-	P Opt[float64] `ml:"p"` // Survival probability in (0, 1). Default: 0.5.
+	P         Opt[float64]          `ml:"p"`         // Survival probability in (0, 1). Default: 0.5.
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, as predict_survival_function's. Default: None.
+}
+type WeibullAFTFitterPredictMedianArgs struct {
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, as predict_survival_function's. Default: None.
+}
+type WeibullAFTFitterPredictExpectationArgs struct {
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, as predict_survival_function's. Default: None.
 }
 
 func (e *WeibullAFTFitter) bind(m *Model) {
@@ -62152,21 +63016,24 @@ var weibullAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0
 // Fit: Fit the accelerated failure time model by maximum likelihood: covariates X (one row per
 // subject; None fits the intercept alone), `durations`, and `event_observed` (1 observed, 0
 // right-censored; all observed when None), with optional case `weights` and an L2 `penalizer`, by
-// Newton steps on standardised covariates. The scale parameter has an intercept only: `ancillary`
-// must be False or None. Sets params_, standard_errors_, log_likelihood_ and the other fitted
+// Newton steps on standardised covariates. `ancillary` gives the model's ancillary parameter
+// covariates of its own. Sets params_, standard_errors_, log_likelihood_ and the other fitted
 // attributes, and returns the fitter.
 //
 // Keyword options (Keyword(name, value)):
 //   - event_observed: 1 when the event was observed, 0 when censored; None means every event was
 //     observed (default None).
 //   - weights: Positive weight of each subject (default None).
-//   - ancillary: Must be False (or None): the scale parameter has an intercept only (default
-//     False).
+//   - ancillary: The covariates of the ancillary parameter (Weibull rho_, log-normal sigma_,
+//     log-logistic beta_): True takes X's, a matrix (n_samples, n_ancillary) its own; False or None
+//     fits its intercept alone (X's too with model_ancillary=True). Its coefficients follow the
+//     location's in params_ (default False).
 //   - fit_options: precision (1e-7), r_precision (1e-9) and max_steps (500) of the Newton
 //     iterations (default None).
 //   - initial_point: Starting parameters of the Newton fit on the standardized covariates: the
 //     slopes, the intercept, then the log scale; None starts from the intercept at the weighted
-//     mean log duration. Served in fast mode; the identical library refuses it (default None).
+//     mean log duration. With covariates of the ancillary parameter their slopes stand before its
+//     log scale (default None).
 //
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(WeibullAFTFitterFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *WeibullAFTFitter) Fit(x, y Array, opts ...CallOption) error {
@@ -62182,6 +63049,9 @@ var weibullAFTFitterPredictSurvivalFunctionMethod = &methodInfo{name: "predict_s
 //
 // Keyword options (Keyword(name, value)):
 //   - times: Times to read (sorted ascending in the result); None uses timeline_ (default None).
+//   - ancillary: The ancillary parameter's covariates of each row, (n_rows, n_ancillary), for a
+//     model fitted with covariates of their own; None takes X's for a model fitted with
+//     ancillary=True (default None).
 //
 // Outputs:
 //   - survival: n_times x n_rows survival probabilities.
@@ -62199,6 +63069,8 @@ var weibullAFTFitterPredictCumulativeHazardMethod = &methodInfo{name: "predict_c
 //
 // Keyword options (Keyword(name, value)):
 //   - times: Times to read (sorted ascending in the result); None uses timeline_ (default None).
+//   - ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's
+//     (default None).
 //
 // Outputs:
 //   - cumulative_hazard: n_times x n_rows cumulative hazards.
@@ -62216,6 +63088,8 @@ var weibullAFTFitterPredictPercentileMethod = &methodInfo{name: "predict_percent
 //
 // Keyword options (Keyword(name, value)):
 //   - p: Survival probability in (0, 1) (default 0.5).
+//   - ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's
+//     (default None).
 //
 // Outputs:
 //   - percentile: Time at which each row's survival falls to p.
@@ -62225,33 +63099,41 @@ func (e *WeibullAFTFitter) PredictPercentile(x Array, opts ...CallOption) (Outpu
 	return modelOf(e).callResult(weibullAFTFitterPredictPercentileMethod, x, nil, opts)
 }
 
-var weibullAFTFitterPredictMedianMethod = &methodInfo{name: "predict_median", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: true}
+var weibullAFTFitterPredictMedianMethod = &methodInfo{name: "predict_median", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: true, args: argsOf[WeibullAFTFitterPredictMedianArgs]}
 
 // PredictMedian: Each row's median survival time, `predict_percentile` at p = 0.5; float64 of shape
 // (n,). Raises before fit.
 //
+// Keyword options (Keyword(name, value)):
+//   - ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's
+//     (default None).
+//
 // Outputs:
 //   - median: Median survival time of each row.
 //
-// PredictMedian returns the Python method predict_median on X: its outputs by name (median), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// PredictMedian returns the Python method predict_median on X: its outputs by name (median), each read once from the core's RESULT. Its keyword options: Args(WeibullAFTFitterPredictMedianArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *WeibullAFTFitter) PredictMedian(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(weibullAFTFitterPredictMedianMethod, x, nil, opts)
 }
 
-var weibullAFTFitterPredictExpectationMethod = &methodInfo{name: "predict_expectation", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true}
+var weibullAFTFitterPredictExpectationMethod = &methodInfo{name: "predict_expectation", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, args: argsOf[WeibullAFTFitterPredictExpectationArgs]}
 
 // PredictExpectation: Each row's expected survival time under the fitted model, inf where the
 // expectation is infinite; float64 of shape (n,). Raises before fit.
 //
+// Keyword options (Keyword(name, value)):
+//   - ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's
+//     (default None).
+//
 // Outputs:
 //   - expectation: Expected survival time of each row (inf where infinite).
 //
-// PredictExpectation returns the Python method predict_expectation on X: its outputs by name (expectation), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// PredictExpectation returns the Python method predict_expectation on X: its outputs by name (expectation), each read once from the core's RESULT. Its keyword options: Args(WeibullAFTFitterPredictExpectationArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *WeibullAFTFitter) PredictExpectation(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(weibullAFTFitterPredictExpectationMethod, x, nil, opts)
 }
 
-// Params returns the fitted attribute params_: Coefficients: the covariates' and the intercept of the location, then the ancillary intercept.
+// Params returns the fitted attribute params_: Coefficients: the covariates' and the intercept of the location, then the ancillary parameter's covariates (where it has any) and its intercept. param_names_ names each.
 func (e *WeibullAFTFitter) Params() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "params_")
 }
@@ -62342,27 +63224,36 @@ type ExponentialAFTFitter struct {
 }
 type ExponentialAFTFitterParams struct {
 	Alpha          Opt[float64] `ml:"alpha"`           // Confidence level of the intervals is 1 - alpha. Default: 0.05.
-	Penalizer      Opt[float64] `ml:"penalizer"`       // L2 penalty on the standardized coefficients (not on the intercepts). Default: 0.0.
+	Penalizer      Opt[float64] `ml:"penalizer"`       // L2 penalty on the standardized coefficients, as in lifelines: on each one but an intercept that stands beside covariates, so an ancillary parameter without covariates has its value penalized. Default: 0.0.
 	L1Ratio        Opt[float64] `ml:"l1_ratio"`        // Must be 0. Default: 0.0.
-	FitIntercept   Opt[bool]    `ml:"fit_intercept"`   // Must be True. Default: True.
-	ModelAncillary Opt[bool]    `ml:"model_ancillary"` // Must be False. Default: False.
+	FitIntercept   Opt[bool]    `ml:"fit_intercept"`   // Fit an intercept. False leaves it out, and the covariates are then scaled but not centred. Default: True.
+	ModelAncillary Opt[bool]    `ml:"model_ancillary"` // Must be False: the exponential model has no ancillary parameter. Default: False.
 	Device         Opt[string]  `ml:"device"`          // Where the computation runs: the installation's device (None), the GPU or the CPU. One of 'gpu', 'cpu'. Default: None.
 }
 type ExponentialAFTFitterFitArgs struct {
 	EventObserved Opt[*Matrix[float64]] `ml:"event_observed"` // 1 when the event was observed, 0 when censored. Default: None.
 	Weights       Opt[*Matrix[float64]] `ml:"weights"`        // Positive weight of each subject. Default: None.
-	Ancillary     Opt[bool]             `ml:"ancillary"`      // Must be False (or None). Default: False.
+	Ancillary     Opt[Value]            `ml:"ancillary"`      // False or None: the exponential model has no ancillary parameter, and covariates for one are refused. Default: False.
 	FitOptions    Opt[Value]            `ml:"fit_options"`    // precision, r_precision and max_steps of the Newton iterations. Default: None.
-	InitialPoint  Opt[*Matrix[float64]] `ml:"initial_point"`  // Starting parameters of the Newton fit on the standardized covariates: the slopes, then the intercept; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it. Default: None.
+	InitialPoint  Opt[*Matrix[float64]] `ml:"initial_point"`  // Starting parameters of the Newton fit on the standardized covariates: the slopes, then the intercept; None starts from the intercept at the weighted mean log duration. With covariates of the ancillary parameter their slopes stand before its log scale. Default: None.
 }
 type ExponentialAFTFitterPredictSurvivalFunctionArgs struct {
-	Times Opt[Value] `ml:"times"` // Times to read; None uses timeline_. Default: None.
+	Times     Opt[Value]            `ml:"times"`     // Times to read; None uses timeline_. Default: None.
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, (n_rows, n_ancillary), for a model fitted with covariates of their own; None takes X's for a model fitted with ancillary=True. Default: None.
 }
 type ExponentialAFTFitterPredictCumulativeHazardArgs struct {
-	Times Opt[Value] `ml:"times"` // Times to read; None uses timeline_. Default: None.
+	Times     Opt[Value]            `ml:"times"`     // Times to read; None uses timeline_. Default: None.
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, as predict_survival_function's. Default: None.
 }
 type ExponentialAFTFitterPredictPercentileArgs struct {
-	P Opt[float64] `ml:"p"` // Survival probability in (0, 1). Default: 0.5.
+	P         Opt[float64]          `ml:"p"`         // Survival probability in (0, 1). Default: 0.5.
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, as predict_survival_function's. Default: None.
+}
+type ExponentialAFTFitterPredictMedianArgs struct {
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, as predict_survival_function's. Default: None.
+}
+type ExponentialAFTFitterPredictExpectationArgs struct {
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, as predict_survival_function's. Default: None.
 }
 
 func (e *ExponentialAFTFitter) bind(m *Model) {
@@ -62382,18 +63273,20 @@ var exponentialAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutpu
 // Fit: Fit the accelerated failure time model by maximum likelihood: covariates X (one row per
 // subject; None fits the intercept alone), `durations`, and `event_observed` (1 observed, 0
 // right-censored; all observed when None), with optional case `weights` and an L2 `penalizer`, by
-// Newton steps on standardised covariates. The scale parameter has an intercept only: `ancillary`
-// must be False or None. Sets params_, standard_errors_, log_likelihood_ and the other fitted
+// Newton steps on standardised covariates. `ancillary` gives the model's ancillary parameter
+// covariates of its own. Sets params_, standard_errors_, log_likelihood_ and the other fitted
 // attributes, and returns the fitter.
 //
 // Keyword options (Keyword(name, value)):
 //   - event_observed: 1 when the event was observed, 0 when censored (default None).
 //   - weights: Positive weight of each subject (default None).
-//   - ancillary: Must be False (or None) (default False).
+//   - ancillary: False or None: the exponential model has no ancillary parameter, and covariates
+//     for one are refused (default False).
 //   - fit_options: precision, r_precision and max_steps of the Newton iterations (default None).
 //   - initial_point: Starting parameters of the Newton fit on the standardized covariates: the
 //     slopes, then the intercept; None starts from the intercept at the weighted mean log duration.
-//     Served in fast mode; the identical library refuses it (default None).
+//     With covariates of the ancillary parameter their slopes stand before its log scale (default
+//     None).
 //
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(ExponentialAFTFitterFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExponentialAFTFitter) Fit(x, y Array, opts ...CallOption) error {
@@ -62409,6 +63302,9 @@ var exponentialAFTFitterPredictSurvivalFunctionMethod = &methodInfo{name: "predi
 //
 // Keyword options (Keyword(name, value)):
 //   - times: Times to read; None uses timeline_ (default None).
+//   - ancillary: The ancillary parameter's covariates of each row, (n_rows, n_ancillary), for a
+//     model fitted with covariates of their own; None takes X's for a model fitted with
+//     ancillary=True (default None).
 //
 // Outputs:
 //   - survival: n_times x n_rows survival probabilities.
@@ -62426,6 +63322,8 @@ var exponentialAFTFitterPredictCumulativeHazardMethod = &methodInfo{name: "predi
 //
 // Keyword options (Keyword(name, value)):
 //   - times: Times to read; None uses timeline_ (default None).
+//   - ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's
+//     (default None).
 //
 // Outputs:
 //   - cumulative_hazard: n_times x n_rows cumulative hazards.
@@ -62443,6 +63341,8 @@ var exponentialAFTFitterPredictPercentileMethod = &methodInfo{name: "predict_per
 //
 // Keyword options (Keyword(name, value)):
 //   - p: Survival probability in (0, 1) (default 0.5).
+//   - ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's
+//     (default None).
 //
 // Outputs:
 //   - percentile: Time at which each row's survival falls to p.
@@ -62452,28 +63352,36 @@ func (e *ExponentialAFTFitter) PredictPercentile(x Array, opts ...CallOption) (O
 	return modelOf(e).callResult(exponentialAFTFitterPredictPercentileMethod, x, nil, opts)
 }
 
-var exponentialAFTFitterPredictMedianMethod = &methodInfo{name: "predict_median", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: true}
+var exponentialAFTFitterPredictMedianMethod = &methodInfo{name: "predict_median", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: true, args: argsOf[ExponentialAFTFitterPredictMedianArgs]}
 
 // PredictMedian: Each row's median survival time, `predict_percentile` at p = 0.5; float64 of shape
 // (n,). Raises before fit.
 //
+// Keyword options (Keyword(name, value)):
+//   - ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's
+//     (default None).
+//
 // Outputs:
 //   - median: Median survival time of each row.
 //
-// PredictMedian returns the Python method predict_median on X: its outputs by name (median), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// PredictMedian returns the Python method predict_median on X: its outputs by name (median), each read once from the core's RESULT. Its keyword options: Args(ExponentialAFTFitterPredictMedianArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExponentialAFTFitter) PredictMedian(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(exponentialAFTFitterPredictMedianMethod, x, nil, opts)
 }
 
-var exponentialAFTFitterPredictExpectationMethod = &methodInfo{name: "predict_expectation", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true}
+var exponentialAFTFitterPredictExpectationMethod = &methodInfo{name: "predict_expectation", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, args: argsOf[ExponentialAFTFitterPredictExpectationArgs]}
 
 // PredictExpectation: Each row's expected survival time under the fitted model, inf where the
 // expectation is infinite; float64 of shape (n,). Raises before fit.
 //
+// Keyword options (Keyword(name, value)):
+//   - ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's
+//     (default None).
+//
 // Outputs:
 //   - expectation: Expected survival time of each row.
 //
-// PredictExpectation returns the Python method predict_expectation on X: its outputs by name (expectation), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// PredictExpectation returns the Python method predict_expectation on X: its outputs by name (expectation), each read once from the core's RESULT. Its keyword options: Args(ExponentialAFTFitterPredictExpectationArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExponentialAFTFitter) PredictExpectation(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(exponentialAFTFitterPredictExpectationMethod, x, nil, opts)
 }
@@ -62569,27 +63477,36 @@ type LogNormalAFTFitter struct {
 }
 type LogNormalAFTFitterParams struct {
 	Alpha          Opt[float64] `ml:"alpha"`           // Confidence level of the intervals is 1 - alpha. Default: 0.05.
-	Penalizer      Opt[float64] `ml:"penalizer"`       // L2 penalty on the standardized coefficients (not on the intercepts). Default: 0.0.
+	Penalizer      Opt[float64] `ml:"penalizer"`       // L2 penalty on the standardized coefficients, as in lifelines: on each one but an intercept that stands beside covariates, so an ancillary parameter without covariates has its value penalized. Default: 0.0.
 	L1Ratio        Opt[float64] `ml:"l1_ratio"`        // Must be 0. Default: 0.0.
-	FitIntercept   Opt[bool]    `ml:"fit_intercept"`   // Must be True. Default: True.
-	ModelAncillary Opt[bool]    `ml:"model_ancillary"` // Must be False. Default: False.
+	FitIntercept   Opt[bool]    `ml:"fit_intercept"`   // Fit an intercept for the location, and for an ancillary parameter that has covariates (WeibullAFTFitter's). Default: True.
+	ModelAncillary Opt[bool]    `ml:"model_ancillary"` // Regress the ancillary parameter on X's covariates too, as fit(ancillary=True). Default: False.
 	Device         Opt[string]  `ml:"device"`          // Where the computation runs: the installation's device (None), the GPU or the CPU. One of 'gpu', 'cpu'. Default: None.
 }
 type LogNormalAFTFitterFitArgs struct {
 	EventObserved Opt[*Matrix[float64]] `ml:"event_observed"` // 1 when the event was observed, 0 when censored. Default: None.
 	Weights       Opt[*Matrix[float64]] `ml:"weights"`        // Positive weight of each subject. Default: None.
-	Ancillary     Opt[bool]             `ml:"ancillary"`      // Must be False (or None). Default: False.
+	Ancillary     Opt[Value]            `ml:"ancillary"`      // The covariates of sigma_: True takes X's, a matrix (n_samples, n_ancillary) its own; False or None fits its intercept alone (as WeibullAFTFitter.fit). Default: False.
 	FitOptions    Opt[Value]            `ml:"fit_options"`    // precision, r_precision and max_steps of the Newton iterations. Default: None.
-	InitialPoint  Opt[*Matrix[float64]] `ml:"initial_point"`  // Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it. Default: None.
+	InitialPoint  Opt[*Matrix[float64]] `ml:"initial_point"`  // Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. With covariates of the ancillary parameter their slopes stand before its log scale. Default: None.
 }
 type LogNormalAFTFitterPredictSurvivalFunctionArgs struct {
-	Times Opt[Value] `ml:"times"` // Times to read; None uses timeline_. Default: None.
+	Times     Opt[Value]            `ml:"times"`     // Times to read; None uses timeline_. Default: None.
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, (n_rows, n_ancillary), for a model fitted with covariates of their own; None takes X's for a model fitted with ancillary=True. Default: None.
 }
 type LogNormalAFTFitterPredictCumulativeHazardArgs struct {
-	Times Opt[Value] `ml:"times"` // Times to read; None uses timeline_. Default: None.
+	Times     Opt[Value]            `ml:"times"`     // Times to read; None uses timeline_. Default: None.
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, as predict_survival_function's. Default: None.
 }
 type LogNormalAFTFitterPredictPercentileArgs struct {
-	P Opt[float64] `ml:"p"` // Survival probability in (0, 1). Default: 0.5.
+	P         Opt[float64]          `ml:"p"`         // Survival probability in (0, 1). Default: 0.5.
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, as predict_survival_function's. Default: None.
+}
+type LogNormalAFTFitterPredictMedianArgs struct {
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, as predict_survival_function's. Default: None.
+}
+type LogNormalAFTFitterPredictExpectationArgs struct {
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, as predict_survival_function's. Default: None.
 }
 
 func (e *LogNormalAFTFitter) bind(m *Model) {
@@ -62609,18 +63526,20 @@ var logNormalAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput:
 // Fit: Fit the accelerated failure time model by maximum likelihood: covariates X (one row per
 // subject; None fits the intercept alone), `durations`, and `event_observed` (1 observed, 0
 // right-censored; all observed when None), with optional case `weights` and an L2 `penalizer`, by
-// Newton steps on standardised covariates. The scale parameter has an intercept only: `ancillary`
-// must be False or None. Sets params_, standard_errors_, log_likelihood_ and the other fitted
+// Newton steps on standardised covariates. `ancillary` gives the model's ancillary parameter
+// covariates of its own. Sets params_, standard_errors_, log_likelihood_ and the other fitted
 // attributes, and returns the fitter.
 //
 // Keyword options (Keyword(name, value)):
 //   - event_observed: 1 when the event was observed, 0 when censored (default None).
 //   - weights: Positive weight of each subject (default None).
-//   - ancillary: Must be False (or None) (default False).
+//   - ancillary: The covariates of sigma_: True takes X's, a matrix (n_samples, n_ancillary) its
+//     own; False or None fits its intercept alone (as WeibullAFTFitter.fit) (default False).
 //   - fit_options: precision, r_precision and max_steps of the Newton iterations (default None).
 //   - initial_point: Starting parameters of the Newton fit on the standardized covariates: the
 //     slopes, the intercept, then the log scale; None starts from the intercept at the weighted
-//     mean log duration. Served in fast mode; the identical library refuses it (default None).
+//     mean log duration. With covariates of the ancillary parameter their slopes stand before its
+//     log scale (default None).
 //
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(LogNormalAFTFitterFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogNormalAFTFitter) Fit(x, y Array, opts ...CallOption) error {
@@ -62636,6 +63555,9 @@ var logNormalAFTFitterPredictSurvivalFunctionMethod = &methodInfo{name: "predict
 //
 // Keyword options (Keyword(name, value)):
 //   - times: Times to read; None uses timeline_ (default None).
+//   - ancillary: The ancillary parameter's covariates of each row, (n_rows, n_ancillary), for a
+//     model fitted with covariates of their own; None takes X's for a model fitted with
+//     ancillary=True (default None).
 //
 // Outputs:
 //   - survival: n_times x n_rows survival probabilities.
@@ -62653,6 +63575,8 @@ var logNormalAFTFitterPredictCumulativeHazardMethod = &methodInfo{name: "predict
 //
 // Keyword options (Keyword(name, value)):
 //   - times: Times to read; None uses timeline_ (default None).
+//   - ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's
+//     (default None).
 //
 // Outputs:
 //   - cumulative_hazard: n_times x n_rows cumulative hazards.
@@ -62670,6 +63594,8 @@ var logNormalAFTFitterPredictPercentileMethod = &methodInfo{name: "predict_perce
 //
 // Keyword options (Keyword(name, value)):
 //   - p: Survival probability in (0, 1) (default 0.5).
+//   - ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's
+//     (default None).
 //
 // Outputs:
 //   - percentile: Time at which each row's survival falls to p.
@@ -62679,28 +63605,36 @@ func (e *LogNormalAFTFitter) PredictPercentile(x Array, opts ...CallOption) (Out
 	return modelOf(e).callResult(logNormalAFTFitterPredictPercentileMethod, x, nil, opts)
 }
 
-var logNormalAFTFitterPredictMedianMethod = &methodInfo{name: "predict_median", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: true}
+var logNormalAFTFitterPredictMedianMethod = &methodInfo{name: "predict_median", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: true, args: argsOf[LogNormalAFTFitterPredictMedianArgs]}
 
 // PredictMedian: Each row's median survival time, `predict_percentile` at p = 0.5; float64 of shape
 // (n,). Raises before fit.
 //
+// Keyword options (Keyword(name, value)):
+//   - ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's
+//     (default None).
+//
 // Outputs:
 //   - median: Median survival time of each row.
 //
-// PredictMedian returns the Python method predict_median on X: its outputs by name (median), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// PredictMedian returns the Python method predict_median on X: its outputs by name (median), each read once from the core's RESULT. Its keyword options: Args(LogNormalAFTFitterPredictMedianArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogNormalAFTFitter) PredictMedian(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(logNormalAFTFitterPredictMedianMethod, x, nil, opts)
 }
 
-var logNormalAFTFitterPredictExpectationMethod = &methodInfo{name: "predict_expectation", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true}
+var logNormalAFTFitterPredictExpectationMethod = &methodInfo{name: "predict_expectation", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, args: argsOf[LogNormalAFTFitterPredictExpectationArgs]}
 
 // PredictExpectation: Each row's expected survival time under the fitted model, inf where the
 // expectation is infinite; float64 of shape (n,). Raises before fit.
 //
+// Keyword options (Keyword(name, value)):
+//   - ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's
+//     (default None).
+//
 // Outputs:
 //   - expectation: Expected survival time of each row.
 //
-// PredictExpectation returns the Python method predict_expectation on X: its outputs by name (expectation), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// PredictExpectation returns the Python method predict_expectation on X: its outputs by name (expectation), each read once from the core's RESULT. Its keyword options: Args(LogNormalAFTFitterPredictExpectationArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogNormalAFTFitter) PredictExpectation(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(logNormalAFTFitterPredictExpectationMethod, x, nil, opts)
 }
@@ -62796,27 +63730,36 @@ type LogLogisticAFTFitter struct {
 }
 type LogLogisticAFTFitterParams struct {
 	Alpha          Opt[float64] `ml:"alpha"`           // Confidence level of the intervals is 1 - alpha. Default: 0.05.
-	Penalizer      Opt[float64] `ml:"penalizer"`       // L2 penalty on the standardized coefficients (not on the intercepts). Default: 0.0.
+	Penalizer      Opt[float64] `ml:"penalizer"`       // L2 penalty on the standardized coefficients, as in lifelines: on each one but an intercept that stands beside covariates, so an ancillary parameter without covariates has its value penalized. Default: 0.0.
 	L1Ratio        Opt[float64] `ml:"l1_ratio"`        // Must be 0. Default: 0.0.
-	FitIntercept   Opt[bool]    `ml:"fit_intercept"`   // Must be True. Default: True.
-	ModelAncillary Opt[bool]    `ml:"model_ancillary"` // Must be False. Default: False.
+	FitIntercept   Opt[bool]    `ml:"fit_intercept"`   // Fit an intercept for the location, and for an ancillary parameter that has covariates (WeibullAFTFitter's). Default: True.
+	ModelAncillary Opt[bool]    `ml:"model_ancillary"` // Regress the ancillary parameter on X's covariates too, as fit(ancillary=True). Default: False.
 	Device         Opt[string]  `ml:"device"`          // Where the computation runs: the installation's device (None), the GPU or the CPU. One of 'gpu', 'cpu'. Default: None.
 }
 type LogLogisticAFTFitterFitArgs struct {
 	EventObserved Opt[*Matrix[float64]] `ml:"event_observed"` // 1 when the event was observed, 0 when censored. Default: None.
 	Weights       Opt[*Matrix[float64]] `ml:"weights"`        // Positive weight of each subject. Default: None.
-	Ancillary     Opt[bool]             `ml:"ancillary"`      // Must be False (or None). Default: False.
+	Ancillary     Opt[Value]            `ml:"ancillary"`      // The covariates of beta_: True takes X's, a matrix (n_samples, n_ancillary) its own; False or None fits its intercept alone (as WeibullAFTFitter.fit). Default: False.
 	FitOptions    Opt[Value]            `ml:"fit_options"`    // precision, r_precision and max_steps of the Newton iterations. Default: None.
-	InitialPoint  Opt[*Matrix[float64]] `ml:"initial_point"`  // Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical library refuses it. Default: None.
+	InitialPoint  Opt[*Matrix[float64]] `ml:"initial_point"`  // Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then the log scale; None starts from the intercept at the weighted mean log duration. With covariates of the ancillary parameter their slopes stand before its log scale. Default: None.
 }
 type LogLogisticAFTFitterPredictSurvivalFunctionArgs struct {
-	Times Opt[Value] `ml:"times"` // Times to read; None uses timeline_. Default: None.
+	Times     Opt[Value]            `ml:"times"`     // Times to read; None uses timeline_. Default: None.
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, (n_rows, n_ancillary), for a model fitted with covariates of their own; None takes X's for a model fitted with ancillary=True. Default: None.
 }
 type LogLogisticAFTFitterPredictCumulativeHazardArgs struct {
-	Times Opt[Value] `ml:"times"` // Times to read; None uses timeline_. Default: None.
+	Times     Opt[Value]            `ml:"times"`     // Times to read; None uses timeline_. Default: None.
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, as predict_survival_function's. Default: None.
 }
 type LogLogisticAFTFitterPredictPercentileArgs struct {
-	P Opt[float64] `ml:"p"` // Survival probability in (0, 1). Default: 0.5.
+	P         Opt[float64]          `ml:"p"`         // Survival probability in (0, 1). Default: 0.5.
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, as predict_survival_function's. Default: None.
+}
+type LogLogisticAFTFitterPredictMedianArgs struct {
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, as predict_survival_function's. Default: None.
+}
+type LogLogisticAFTFitterPredictExpectationArgs struct {
+	Ancillary Opt[*Matrix[float64]] `ml:"ancillary"` // The ancillary parameter's covariates of each row, as predict_survival_function's. Default: None.
 }
 
 func (e *LogLogisticAFTFitter) bind(m *Model) {
@@ -62836,18 +63779,20 @@ var logLogisticAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutpu
 // Fit: Fit the accelerated failure time model by maximum likelihood: covariates X (one row per
 // subject; None fits the intercept alone), `durations`, and `event_observed` (1 observed, 0
 // right-censored; all observed when None), with optional case `weights` and an L2 `penalizer`, by
-// Newton steps on standardised covariates. The scale parameter has an intercept only: `ancillary`
-// must be False or None. Sets params_, standard_errors_, log_likelihood_ and the other fitted
+// Newton steps on standardised covariates. `ancillary` gives the model's ancillary parameter
+// covariates of its own. Sets params_, standard_errors_, log_likelihood_ and the other fitted
 // attributes, and returns the fitter.
 //
 // Keyword options (Keyword(name, value)):
 //   - event_observed: 1 when the event was observed, 0 when censored (default None).
 //   - weights: Positive weight of each subject (default None).
-//   - ancillary: Must be False (or None) (default False).
+//   - ancillary: The covariates of beta_: True takes X's, a matrix (n_samples, n_ancillary) its
+//     own; False or None fits its intercept alone (as WeibullAFTFitter.fit) (default False).
 //   - fit_options: precision, r_precision and max_steps of the Newton iterations (default None).
 //   - initial_point: Starting parameters of the Newton fit on the standardized covariates: the
 //     slopes, the intercept, then the log scale; None starts from the intercept at the weighted
-//     mean log duration. Served in fast mode; the identical library refuses it (default None).
+//     mean log duration. With covariates of the ancillary parameter their slopes stand before its
+//     log scale (default None).
 //
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(LogLogisticAFTFitterFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogLogisticAFTFitter) Fit(x, y Array, opts ...CallOption) error {
@@ -62863,6 +63808,9 @@ var logLogisticAFTFitterPredictSurvivalFunctionMethod = &methodInfo{name: "predi
 //
 // Keyword options (Keyword(name, value)):
 //   - times: Times to read; None uses timeline_ (default None).
+//   - ancillary: The ancillary parameter's covariates of each row, (n_rows, n_ancillary), for a
+//     model fitted with covariates of their own; None takes X's for a model fitted with
+//     ancillary=True (default None).
 //
 // Outputs:
 //   - survival: n_times x n_rows survival probabilities.
@@ -62880,6 +63828,8 @@ var logLogisticAFTFitterPredictCumulativeHazardMethod = &methodInfo{name: "predi
 //
 // Keyword options (Keyword(name, value)):
 //   - times: Times to read; None uses timeline_ (default None).
+//   - ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's
+//     (default None).
 //
 // Outputs:
 //   - cumulative_hazard: n_times x n_rows cumulative hazards.
@@ -62897,6 +63847,8 @@ var logLogisticAFTFitterPredictPercentileMethod = &methodInfo{name: "predict_per
 //
 // Keyword options (Keyword(name, value)):
 //   - p: Survival probability in (0, 1) (default 0.5).
+//   - ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's
+//     (default None).
 //
 // Outputs:
 //   - percentile: Time at which each row's survival falls to p.
@@ -62906,28 +63858,36 @@ func (e *LogLogisticAFTFitter) PredictPercentile(x Array, opts ...CallOption) (O
 	return modelOf(e).callResult(logLogisticAFTFitterPredictPercentileMethod, x, nil, opts)
 }
 
-var logLogisticAFTFitterPredictMedianMethod = &methodInfo{name: "predict_median", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: true}
+var logLogisticAFTFitterPredictMedianMethod = &methodInfo{name: "predict_median", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: true, args: argsOf[LogLogisticAFTFitterPredictMedianArgs]}
 
 // PredictMedian: Each row's median survival time, `predict_percentile` at p = 0.5; float64 of shape
 // (n,). Raises before fit.
 //
+// Keyword options (Keyword(name, value)):
+//   - ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's
+//     (default None).
+//
 // Outputs:
 //   - median: Median survival time of each row.
 //
-// PredictMedian returns the Python method predict_median on X: its outputs by name (median), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// PredictMedian returns the Python method predict_median on X: its outputs by name (median), each read once from the core's RESULT. Its keyword options: Args(LogLogisticAFTFitterPredictMedianArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogLogisticAFTFitter) PredictMedian(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(logLogisticAFTFitterPredictMedianMethod, x, nil, opts)
 }
 
-var logLogisticAFTFitterPredictExpectationMethod = &methodInfo{name: "predict_expectation", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true}
+var logLogisticAFTFitterPredictExpectationMethod = &methodInfo{name: "predict_expectation", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, args: argsOf[LogLogisticAFTFitterPredictExpectationArgs]}
 
 // PredictExpectation: Each row's expected survival time under the fitted model, inf where the
 // expectation is infinite; float64 of shape (n,). Raises before fit.
 //
+// Keyword options (Keyword(name, value)):
+//   - ancillary: The ancillary parameter's covariates of each row, as predict_survival_function's
+//     (default None).
+//
 // Outputs:
 //   - expectation: Expected survival time of each row.
 //
-// PredictExpectation returns the Python method predict_expectation on X: its outputs by name (expectation), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// PredictExpectation returns the Python method predict_expectation on X: its outputs by name (expectation), each read once from the core's RESULT. Its keyword options: Args(LogLogisticAFTFitterPredictExpectationArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogLogisticAFTFitter) PredictExpectation(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(logLogisticAFTFitterPredictExpectationMethod, x, nil, opts)
 }
@@ -66047,13 +67007,13 @@ type Isomap struct {
 }
 type IsomapParams struct {
 	NNeighbors         Opt[int]     `ml:"n_neighbors"`         // Neighbors of each point; None with a `radius`. Default: 5.
-	Radius             Opt[float64] `ml:"radius"`              // Neighborhood radius; used when `n_neighbors` is None. Default: None.
+	Radius             Opt[float64] `ml:"radius"`              // Neighborhood radius; used when `n_neighbors` is None. With neighbors_algorithm 'kd_tree' or 'ball_tree' the rows within it are found by one radius query of that tree. Default: None.
 	NComponents        Opt[int]     `ml:"n_components"`        // Embedding dimension. Default: 2.
 	EigenSolver        Opt[string]  `ml:"eigen_solver"`        // The solver of the kernel's largest eigenvalues. 'dense': the full eigendecomposition. 'arpack': the Lanczos iteration, which raises when it does not converge (with n_components not below the number of samples the dense solver computes them, as SciPy's eigsh does). 'auto': the Lanczos iteration with more than 200 samples and fewer than 10 components, else 'dense'. One of 'auto', 'dense', 'arpack'. Default: 'auto'.
 	Tol                Opt[float64] `ml:"tol"`                 // Convergence tolerance of the 'arpack' iteration: it stops when its largest residual is at most `tol` times the largest eigenvalue. 0 is the smallest that float32 reaches, 1e-7. The dense solver does not read it. Default: 0.
 	MaxIter            Opt[int]     `ml:"max_iter"`            // The most rounds of the 'arpack' iteration; it raises when they are not enough. The first round builds max(2 n_components + 1, 20) basis vectors and each further one doubles them, up to 600. None: no limit but that one. The dense solver does not read it. Default: None.
 	PathMethod         Opt[string]  `ml:"path_method"`         // 'auto', 'FW' (Floyd-Warshall) or 'D' (Dijkstra). Every name gives the same geodesic distances by the same computation, one exact Dijkstra search from each row; the name changes neither the result nor the cost. One of 'auto', 'FW', 'D'. Default: 'auto'.
-	NeighborsAlgorithm Opt[string]  `ml:"neighbors_algorithm"` // 'auto' (the default) and 'brute' find the neighbors from the pairwise distances. 'kd_tree' and 'ball_tree' build that tree over the fitted rows and take the neighbors, at fit and at transform, from one k-nearest-neighbors query of it; the later steps are the same. One of 'auto', 'brute', 'kd_tree', 'ball_tree'. Default: 'auto'.
+	NeighborsAlgorithm Opt[string]  `ml:"neighbors_algorithm"` // 'auto' (the default) and 'brute' find the neighbors from the pairwise distances. 'kd_tree' and 'ball_tree' build that tree over the fitted rows once and take the neighbors, at fit and at each transform, from one query of it; the later steps are the same. One of 'auto', 'brute', 'kd_tree', 'ball_tree'. Default: 'auto'.
 	NJobs              Opt[int]     `ml:"n_jobs"`              // Accepted for scikit-learn compatibility; the work runs on every core. Default: None.
 	Metric             Opt[string]  `ml:"metric"`              // Distance metric of the neighborhood graph. Default: 'minkowski'.
 	P                  Opt[float64] `ml:"p"`                   // Power of the Minkowski metric. Default: 2.
@@ -66140,11 +67100,16 @@ func (e *Isomap) NConnectedComponents() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_connected_components_")
 }
 
+// Execution returns the fitted attribute execution_: Five integers about the last search for neighbors: 1 when it ran on the device asked for; what answered it (0 the pairwise distances, 2 a KD tree, 3 a ball tree); for a tree, 1 when every row was read and 0 when the tree was walked; how many parts of a tree's answer were brought to host memory before the later steps read them; and how many trees were built since `fit` began, its own included (1 after any number of transforms: they walk the tree `fit` built).
+func (e *Isomap) Execution() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "execution_")
+}
+
 var isomapFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var isomapTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var isomapGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[IsomapGetFeatureNamesOutArgs]}
 
-var isomapInfo = &estimatorInfo{name: "Isomap", params: paramsOf[IsomapParams], wrap: wrapAs[Isomap], fit: isomapFitMethod, methods: []*methodInfo{isomapFitMethod, isomapFitTransformMethod, isomapTransformMethod, isomapReconstructionErrorMethod, isomapGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "dist_matrix_", "fit_X_", "K_fit_rows_", "K_fit_all_", "eigenvalues_", "Kc_", "eigenvectors_scaled_", "n_connected_components_", "n_features_in_"}}
+var isomapInfo = &estimatorInfo{name: "Isomap", params: paramsOf[IsomapParams], wrap: wrapAs[Isomap], fit: isomapFitMethod, methods: []*methodInfo{isomapFitMethod, isomapFitTransformMethod, isomapTransformMethod, isomapReconstructionErrorMethod, isomapGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "dist_matrix_", "fit_X_", "K_fit_rows_", "K_fit_all_", "eigenvalues_", "Kc_", "eigenvectors_scaled_", "n_connected_components_", "execution_", "n_features_in_"}}
 
 // LocallyLinearEmbedding is Locally linear embedding.
 //
@@ -66169,7 +67134,7 @@ type LocallyLinearEmbeddingParams struct {
 	Method             Opt[string]  `ml:"method"`              // 'standard', 'ltsa', 'hessian' or 'modified'. One of 'standard', 'ltsa', 'hessian', 'modified'. Default: 'standard'.
 	HessianTol         Opt[float64] `ml:"hessian_tol"`         // Tolerance of the Hessian eigenmapping. Default: 0.0001.
 	ModifiedTol        Opt[float64] `ml:"modified_tol"`        // Tolerance of the modified method. Default: 1e-12.
-	NeighborsAlgorithm Opt[string]  `ml:"neighbors_algorithm"` // 'auto' (the default) and 'brute' find the neighbors from the pairwise distances. 'kd_tree' and 'ball_tree' build that tree over the fitted rows and take the neighbors, at fit and at transform, from one k-nearest-neighbors query of it; the later steps are the same. One of 'auto', 'brute', 'kd_tree', 'ball_tree'. Default: 'auto'.
+	NeighborsAlgorithm Opt[string]  `ml:"neighbors_algorithm"` // 'auto' (the default) and 'brute' find the neighbors from the pairwise distances. 'kd_tree' and 'ball_tree' build that tree over the fitted rows once and take the neighbors, at fit and at each transform, from one query of it; the later steps are the same. One of 'auto', 'brute', 'kd_tree', 'ball_tree'. Default: 'auto'.
 	RandomState        Opt[Value]   `ml:"random_state"`        // Seed of the subspace iteration's start. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NJobs              Opt[int]     `ml:"n_jobs"`              // Accepted for scikit-learn compatibility; the work runs on every core. Default: None.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
@@ -66209,6 +67174,11 @@ func (e *LocallyLinearEmbedding) ReconstructionError() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "reconstruction_error_")
 }
 
+// Execution returns the fitted attribute execution_: Five integers about the last search for neighbors: 1 when it ran on the device asked for; what answered it (0 the pairwise distances, 2 a KD tree, 3 a ball tree); for a tree, 1 when every row was read and 0 when the tree was walked; how many parts of a tree's answer were brought to host memory before the later steps read them; and how many trees were built since `fit` began, its own included (1 after any number of transforms: they walk the tree `fit` built).
+func (e *LocallyLinearEmbedding) Execution() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "execution_")
+}
+
 // FitX returns the fitted attribute fit_X_: The training rows transform reconstructs new rows from.
 func (e *LocallyLinearEmbedding) FitX() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "fit_X_")
@@ -66218,7 +67188,7 @@ var locallyLinearEmbeddingFitTransformMethod = &methodInfo{name: "fit_transform"
 var locallyLinearEmbeddingTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var locallyLinearEmbeddingGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[LocallyLinearEmbeddingGetFeatureNamesOutArgs]}
 
-var locallyLinearEmbeddingInfo = &estimatorInfo{name: "LocallyLinearEmbedding", params: paramsOf[LocallyLinearEmbeddingParams], wrap: wrapAs[LocallyLinearEmbedding], fit: locallyLinearEmbeddingFitMethod, methods: []*methodInfo{locallyLinearEmbeddingFitMethod, locallyLinearEmbeddingFitTransformMethod, locallyLinearEmbeddingTransformMethod, locallyLinearEmbeddingGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "reconstruction_error_", "fit_X_", "n_features_in_"}}
+var locallyLinearEmbeddingInfo = &estimatorInfo{name: "LocallyLinearEmbedding", params: paramsOf[LocallyLinearEmbeddingParams], wrap: wrapAs[LocallyLinearEmbedding], fit: locallyLinearEmbeddingFitMethod, methods: []*methodInfo{locallyLinearEmbeddingFitMethod, locallyLinearEmbeddingFitTransformMethod, locallyLinearEmbeddingTransformMethod, locallyLinearEmbeddingGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "reconstruction_error_", "execution_", "fit_X_", "n_features_in_"}}
 
 // MDS is Multidimensional scaling by SMACOF.
 //
@@ -67431,22 +68401,22 @@ type LogisticRegressionCV struct {
 }
 type LogisticRegressionCVParams struct {
 	Cs                  Opt[Value]   `ml:"Cs"`                    // An int m: m values of C log-spaced in [1e-4, 1e4]; or the values themselves. Default: 10.
-	L1Ratios            Opt[Value]   `ml:"l1_ratios"`             // The default, 'warn' (scikit-learn 1.9's), and None mean the l2 penalty, the one implemented; a list of elastic-net ratios raises NotImplementedError. One of 'warn'. Default: 'warn'.
+	L1Ratios            Opt[Value]   `ml:"l1_ratios"`             // The elastic-net ratios to search, each in [0, 1]: 0 the l2 penalty, 1 the l1 penalty, a value between them a mix of the two; with an l1 part coefficients can be exactly 0. Every fold is fitted at each C and each ratio, and the pair with the best sum of scores is chosen, of equal ones the first (by the C's place in `Cs`, then the ratio's). The default, 'warn' (scikit-learn 1.9's), and None fit the l2 penalty alone, and the fitted tables then have no ratio axis. As in scikit-learn a list with a ratio above 0 needs solver='saga', or, for a list of ones, 'liblinear'. One of 'warn'. Default: 'warn'.
 	FitIntercept        Opt[bool]    `ml:"fit_intercept"`         // Whether to fit an intercept. Default: True.
 	Cv                  Opt[Value]   `ml:"cv"`                    // None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
-	Dual                Opt[bool]    `ml:"dual"`                  // Only False, the primal problem: as in scikit-learn, solver='lbfgs' has no dual formulation. Default: False.
-	Penalty             Opt[string]  `ml:"penalty"`               // The default, 'deprecated' (scikit-learn 1.9's: the penalty follows l1_ratios), is the l2 penalty here, the one implemented; 'l2' names it directly. One of 'l2', 'deprecated'. Default: 'deprecated'.
-	Scoring             Opt[string]  `ml:"scoring"`               // The default, 'warn' (scikit-learn 1.9's), None and 'accuracy' score each fold by accuracy, the one score implemented; any other scorer raises NotImplementedError. One of 'warn', 'accuracy'. Default: 'warn'.
-	Solver              Opt[string]  `ml:"solver"`                // 'lbfgs' (the default and the one solver); scikit-learn's other solvers raise NotImplementedError. One of 'lbfgs'. Default: 'lbfgs'.
+	Dual                Opt[bool]    `ml:"dual"`                  // Only False, the primal problem. In scikit-learn solver='liblinear' alone takes True, for the l2 penalty, where the dual problem has the same solution. Default: False.
+	Penalty             Opt[string]  `ml:"penalty"`               // The default, 'deprecated' (scikit-learn 1.9's): the penalty follows `l1_ratios`. 'l2' and 'l1' fit every path with that penalty, whatever `l1_ratios` holds; 'elasticnet' needs `l1_ratios`. As in scikit-learn 'l1' needs solver='saga' or 'liblinear', 'elasticnet' solver='saga'. One of 'deprecated', 'l2', 'l1', 'elasticnet'. Default: 'deprecated'.
+	Scoring             Opt[string]  `ml:"scoring"`               // The name of the scorer that scores each fold's held-out rows and chooses C and the ratio ('accuracy', 'neg_log_loss', 'neg_brier_score', 'balanced_accuracy', 'f1_macro', 'roc_auc', 'roc_auc_ovr', ...). `score` answers it too. The default, 'warn' (scikit-learn 1.9's), and None are the accuracy. A regression scorer ('r2', 'neg_mean_absolute_error', ...) compares the predicted labels with the true ones as numbers, as in scikit-learn. In the folds a scorer of a positive class reads the second of two classes; `score` reads the label 1, as scikit-learn's do. Sample weights are handed to the scorer; one that takes none raises TypeError with them. One of 'warn', 'accuracy', 'r2', 'neg_mean_squared_error', 'neg_mean_absolute_error', 'neg_root_mean_squared_error', 'neg_mean_squared_log_error', 'neg_root_mean_squared_log_error', 'neg_mean_absolute_percentage_error', 'neg_median_absolute_error', 'explained_variance', 'neg_max_error', 'neg_mean_poisson_deviance', 'neg_mean_gamma_deviance', 'd2_absolute_error_score', 'balanced_accuracy', 'matthews_corrcoef', 'precision', 'precision_micro', 'precision_macro', 'precision_weighted', 'recall', 'recall_micro', 'recall_macro', 'recall_weighted', 'f1', 'f1_micro', 'f1_macro', 'f1_weighted', 'jaccard', 'jaccard_micro', 'jaccard_macro', 'jaccard_weighted', 'neg_log_loss', 'neg_brier_score', 'd2_log_loss_score', 'd2_brier_score', 'roc_auc', 'roc_auc_ovr', 'roc_auc_ovo', 'roc_auc_ovr_weighted', 'roc_auc_ovo_weighted', 'average_precision', 'top_k_accuracy', 'positive_likelihood_ratio', 'neg_negative_likelihood_ratio', 'normalized_mutual_info_score', 'adjusted_mutual_info_score', 'rand_score', 'adjusted_rand_score', 'mutual_info_score', 'homogeneity_score', 'completeness_score', 'v_measure_score', 'fowlkes_mallows_score'. Default: 'warn'.
+	Solver              Opt[string]  `ml:"solver"`                // Which penalties the fit takes, as in scikit-learn: 'lbfgs' (the default) the l2 penalty; 'liblinear' the l1 or the l2 penalty, for two classes; 'saga' any `l1_ratios`. The solution is the penalized objective's one minimizer, and this library finds it by a method of its own that draws no random numbers: L-BFGS for the l2 penalty and OWL-QN, its form for an l1 part, for the others, under 'saga' and 'liblinear' too. As in scikit-learn 'liblinear' penalizes the intercept with the coefficients, so its solution differs from the others' where an intercept is fitted; the others do not penalize it. 'newton-cg', 'newton-cholesky' and 'sag' raise NotImplementedError. One of 'lbfgs', 'saga', 'liblinear'. Default: 'lbfgs'.
 	Tol                 Opt[float64] `ml:"tol"`                   // The stopping tolerance. Default: 0.0001.
 	MaxIter             Opt[int]     `ml:"max_iter"`              // Maximum number of L-BFGS iterations per fit. Default: 100.
 	ClassWeight         Opt[Value]   `ml:"class_weight"`          // Weights per class; 'balanced' weighs classes inversely to their frequency. One of 'balanced'. Default: None.
 	NJobs               Opt[int]     `ml:"n_jobs"`                // Accepted for scikit-learn compatibility; ignored. Default: None.
 	Verbose             Opt[int]     `ml:"verbose"`               // Accepted for scikit-learn compatibility; ignored. Default: 0.
-	Refit               Opt[bool]    `ml:"refit"`                 // True (the default): the C of the best mean score over the folds is chosen and the model is fitted again on all rows with it. False: no final fit; `coef_` and `intercept_` are the average over the folds of each fold's own fit at that fold's best C, and `C_` is the average of those C values. Default: True.
-	InterceptScaling    Opt[float64] `ml:"intercept_scaling"`     // Accepted for scikit-learn compatibility; ignored (the intercept is not penalized). Default: 1.0.
+	Refit               Opt[bool]    `ml:"refit"`                 // True (the default): the C and the elastic-net ratio of the best mean score over the folds are chosen and the model is fitted again on all rows with them. False: no final fit; `coef_` and `intercept_` are the average over the folds of each fold's own fit at that fold's best pair, and `C_` and `l1_ratio_` are the averages of those values. Default: True.
+	InterceptScaling    Opt[float64] `ml:"intercept_scaling"`     // Read by the 'liblinear' solver only, whose penalty covers the intercept as it does the coefficients: scikit-learn's intercept_scaling=1, the one value taken with that solver (another raises NotImplementedError; `LogisticRegression` takes any above 0). With any other solver it has no effect, as in scikit-learn. Default: 1.0.
 	RandomState         Opt[int]     `ml:"random_state"`          // Accepted for scikit-learn compatibility; unused. Default: None.
-	UseLegacyAttributes Opt[Value]   `ml:"use_legacy_attributes"` // The layout of five fitted attributes. The default, 'warn' (scikit-learn 1.9's), and True: `C_` holds the C once per row of `coef_`, `l1_ratio_` is None, `scores_` and `coefs_paths_` are dicts keyed by class label and `n_iter_` has shape (1, n_folds, n_cs). False, scikit-learn 1.10's default: `C_` and `l1_ratio_` are floats, `scores_` and `n_iter_` have shape (n_folds, 1, n_cs) and `coefs_paths_` (n_folds, 1, n_cs, n_classes, n_dof), with one row in place of n_classes for two classes. The model is the same. One of 'warn'. Default: 'warn'.
+	UseLegacyAttributes Opt[Value]   `ml:"use_legacy_attributes"` // The layout of five fitted attributes. The default, 'warn' (scikit-learn 1.9's), and True: `C_` and `l1_ratio_` hold their value once per row of `coef_` (`l1_ratio_` is None without an `l1_ratios` list), `scores_` and `coefs_paths_` are dicts keyed by class label and `n_iter_` has shape (1, n_folds, n_cs); with an `l1_ratios` list these three have one more axis, the ratios, after the Cs. False, scikit-learn 1.10's default: `C_` and `l1_ratio_` are floats, `scores_` and `n_iter_` have shape (n_folds, n_l1_ratios, n_cs) and `coefs_paths_` (n_folds, n_l1_ratios, n_cs, n_classes, n_dof), with one row in place of n_classes for two classes. The model is the same. One of 'warn'. Default: 'warn'.
 	NumericMode         Opt[string]  `ml:"numeric_mode"`          // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device              Opt[string]  `ml:"device"`                // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -67476,17 +68446,17 @@ func (e *LogisticRegressionCV) C() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "C_")
 }
 
-// NIter returns the fitted attribute n_iter_: The number of iterations of each fold's fit at each C, shape (1, n_folds, n_cs), or (n_folds, 1, n_cs) in scikit-learn 1.10's layout (use_legacy_attributes=False).
+// NIter returns the fitted attribute n_iter_: The number of iterations of each fold's fit at each C, shape (1, n_folds, n_cs), with an `l1_ratios` list (1, n_folds, n_cs, n_l1_ratios), or (n_folds, n_l1_ratios, n_cs) in scikit-learn 1.10's layout (use_legacy_attributes=False).
 func (e *LogisticRegressionCV) NIter() (*Tensor[int64], error) {
 	return attributeTensor[int64](modelOf(e), "n_iter_")
 }
 
-// Scores returns the fitted attribute scores_: The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes); with use_legacy_attributes=False one array of shape (n_folds, 1, n_cs). Python's labels_dict as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// Scores returns the fitted attribute scores_: The held-out score of each fold and C, the accuracy or the `scoring`'s (one table every class label shares; Python: {class label: that table}, the first label left out for two classes), with an `l1_ratios` list of shape (n_folds, n_cs, n_l1_ratios); with use_legacy_attributes=False one array of shape (n_folds, n_l1_ratios, n_cs). Python's labels_dict as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *LogisticRegressionCV) Scores() (Output, error) {
 	return attributeNested(modelOf(e), "scores_")
 }
 
-// CoefsPaths returns the fitted attribute coefs_paths_: The coefficients fitted on each fold for each C: {class label: array of shape (n_folds, n_cs, n_features + 1)} (n_features without an intercept, the intercept last), only the second label for two classes; with use_legacy_attributes=False one array of shape (n_folds, 1, n_cs, n_classes, n_features + 1), with one row in place of n_classes for two classes. Python's labels_dict as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// CoefsPaths returns the fitted attribute coefs_paths_: The coefficients fitted on each fold for each C: {class label: array of shape (n_folds, n_cs, n_features + 1)} (n_features without an intercept, the intercept last), with an `l1_ratios` list (n_folds, n_cs, n_l1_ratios, n_features + 1), only the second label for two classes; with use_legacy_attributes=False one array of shape (n_folds, n_l1_ratios, n_cs, n_classes, n_features + 1), with one row in place of n_classes for two classes. Python's labels_dict as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *LogisticRegressionCV) CoefsPaths() (Output, error) {
 	return attributeNested(modelOf(e), "coefs_paths_")
 }
@@ -67494,13 +68464,15 @@ func (e *LogisticRegressionCV) CoefsPaths() (Output, error) {
 // Cs returns the fitted attribute Cs_: The grid of C values searched. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *LogisticRegressionCV) Cs() (Output, error) { return attributeNested(modelOf(e), "Cs_") }
 
-// L1Ratio returns the fitted attribute l1_ratio_: None: no elastic-net ratio was searched (only the l2 penalty is implemented; scikit-learn holds an array of None there). After a fit with refit=False 0.0, the l2 penalty's, once per row of `coef_`, as in scikit-learn; with use_legacy_attributes=False one 0.0.
+// L1Ratio returns the fitted attribute l1_ratio_: The chosen elastic-net ratio, once per row of `coef_`; None without an `l1_ratios` list (scikit-learn holds an array of None there). After a fit with refit=False the average over the folds of each fold's own best ratio: 0.0 for the l2 penalty, 1.0 for the l1 penalty (scikit-learn 1.9.1 answers 0.0 there). With use_legacy_attributes=False one float.
 func (e *LogisticRegressionCV) L1Ratio() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "l1_ratio_")
 }
 
-// L1Ratios returns the fitted attribute l1_ratios_: None: no elastic-net ratios were searched (only the l2 penalty is implemented; scikit-learn holds an array of None there). Always Python's None: nil.
-func (e *LogisticRegressionCV) L1Ratios() (Array, error) { return nil, nil }
+// L1Ratios returns the fitted attribute l1_ratios_: The elastic-net ratios searched, `l1_ratios` as given; None without a list (scikit-learn holds an array of None there).
+func (e *LogisticRegressionCV) L1Ratios() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "l1_ratios_")
+}
 
 var logisticRegressionCVDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var logisticRegressionCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -67842,7 +68814,7 @@ type RidgeClassifierCV struct {
 type RidgeClassifierCVParams struct {
 	Alphas         Opt[Value]  `ml:"alphas"`           // The candidate penalty strengths, each > 0; with a cv 0 is allowed. Default: (0.1, 1.0, 10.0).
 	FitIntercept   Opt[bool]   `ml:"fit_intercept"`    // Whether to fit an intercept. Default: True.
-	Scoring        Opt[string] `ml:"scoring"`          // The name of the classification scorer that chooses the alpha ('accuracy', 'balanced_accuracy', 'f1', 'f1_macro', 'roc_auc', ...). With a cv it scores each split's held-out rows. With cv=None it scores the classes the leave-one-out predictions give (the largest of a row; for two classes the sign), or the predictions themselves for a scorer of decision values. For two classes with cv=None scikit-learn 1.9.1 scores against a constant class, and Mojolearn scores the predictions. With cv=None `cv_results_` holds the predictions. The scorers of a positive class read the label 1. None: the leave-one-out squared error with cv=None, the accuracy of the held-out rows otherwise. One of 'accuracy', 'balanced_accuracy', 'matthews_corrcoef', 'precision', 'precision_micro', 'precision_macro', 'precision_weighted', 'recall', 'recall_micro', 'recall_macro', 'recall_weighted', 'f1', 'f1_micro', 'f1_macro', 'f1_weighted', 'jaccard', 'jaccard_micro', 'jaccard_macro', 'jaccard_weighted', 'roc_auc', 'average_precision', 'top_k_accuracy', 'positive_likelihood_ratio', 'neg_negative_likelihood_ratio', 'normalized_mutual_info_score', 'adjusted_mutual_info_score', 'rand_score', 'adjusted_rand_score', 'mutual_info_score', 'homogeneity_score', 'completeness_score', 'v_measure_score', 'fowlkes_mallows_score'. Default: None.
+	Scoring        Opt[string] `ml:"scoring"`          // The name of the scorer that chooses the alpha ('accuracy', 'balanced_accuracy', 'f1', 'f1_macro', 'roc_auc', ...; a regression scorer, 'r2' or 'neg_mean_absolute_error', compares the predicted labels with the true ones as numbers with a cv, and the class codes with cv=None, as in scikit-learn). With a cv it scores each split's held-out rows. With cv=None it scores the classes the leave-one-out predictions give (the largest of a row; for two classes the sign), or the predictions themselves for a scorer of decision values. For two classes with cv=None scikit-learn 1.9.1 scores against a constant class, and Mojolearn scores the predictions. With cv=None `cv_results_` holds the predictions. The scorers of a positive class read the label 1. None: the leave-one-out squared error with cv=None, the accuracy of the held-out rows otherwise. One of 'accuracy', 'r2', 'neg_mean_squared_error', 'neg_mean_absolute_error', 'neg_root_mean_squared_error', 'neg_mean_squared_log_error', 'neg_root_mean_squared_log_error', 'neg_mean_absolute_percentage_error', 'neg_median_absolute_error', 'explained_variance', 'neg_max_error', 'neg_mean_poisson_deviance', 'neg_mean_gamma_deviance', 'd2_absolute_error_score', 'balanced_accuracy', 'matthews_corrcoef', 'precision', 'precision_micro', 'precision_macro', 'precision_weighted', 'recall', 'recall_micro', 'recall_macro', 'recall_weighted', 'f1', 'f1_micro', 'f1_macro', 'f1_weighted', 'jaccard', 'jaccard_micro', 'jaccard_macro', 'jaccard_weighted', 'roc_auc', 'average_precision', 'top_k_accuracy', 'positive_likelihood_ratio', 'neg_negative_likelihood_ratio', 'normalized_mutual_info_score', 'adjusted_mutual_info_score', 'rand_score', 'adjusted_rand_score', 'mutual_info_score', 'homogeneity_score', 'completeness_score', 'v_measure_score', 'fowlkes_mallows_score'. Default: None.
 	Cv             Opt[Value]  `ml:"cv"`               // None: efficient leave-one-out; an int: that many stratified folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
 	ClassWeight    Opt[Value]  `ml:"class_weight"`     // Weights of the classes (folded into the sample weights, as scikit-learn's): None, 'balanced' or a dict of label: weight. One of 'balanced'. Default: None.
 	StoreCvResults Opt[bool]   `ml:"store_cv_results"` // Keep the leave-one-out errors of each target and alpha (cv=None only). Default: False.
@@ -77487,6 +78459,8 @@ var RestoreMultiMarginLoss = restoreOf[MultiMarginLoss](multiMarginLossInfo)
 
 var multiMarginLossInfo = &estimatorInfo{name: "MultiMarginLoss", params: paramsOf[MultiMarginLossParams], wrap: wrapAs[MultiMarginLoss], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
+// LEFT: Nested: go_template: the runtime (go/mojolearn/runtime.go) and estimator Nested both give the Go name Nested: add a naming rule
+
 // NewColumnTransformerMakeColumnTransformer is Python's ColumnTransformer.make_column_transformer(...): Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one). Its parameters are the fields of ColumnTransformerMakeColumnTransformerParams.
 func NewColumnTransformerMakeColumnTransformer(transformers Value, p ColumnTransformerMakeColumnTransformerParams, more ...Option) (*ColumnTransformer, error) {
 	o_, err_ := givenOptions(p, more)
@@ -77885,10 +78859,10 @@ func NewEmbeddingFromPretrained(embeddings *Matrix[float64], p EmbeddingFromPret
 
 type EmbeddingFromPretrainedParams struct {
 	PaddingIdx      Opt[int]     `ml:"padding_idx"`        // Row whose gradient is always zero; within [-V, V). Default: None.
-	MaxNorm         Opt[Value]   `ml:"max_norm"`           // Only None. Default: None.
-	NormType        Opt[float64] `ml:"norm_type"`          // Only 2.0. Default: 2.0.
-	ScaleGradByFreq Opt[bool]    `ml:"scale_grad_by_freq"` // Only False. Default: False.
-	Sparse          Opt[bool]    `ml:"sparse"`             // Only False. Default: False.
+	MaxNorm         Opt[float64] `ml:"max_norm"`           // A positive number: every row that a forward's ids name and whose norm (see norm_type) is larger than max_norm is rescaled, in the layer's weight, to max_norm / (norm + 1e-7) of itself before the lookup, as torch.nn.Embedding does. None leaves the weight as it is. Default: None.
+	NormType        Opt[float64] `ml:"norm_type"`          // The p of the p-norm that max_norm compares: 2 (the default), 1, inf, -inf, 0 or any other number, as torch.norm reads it. Read only with max_norm. Default: 2.0.
+	ScaleGradByFreq Opt[bool]    `ml:"scale_grad_by_freq"` // True divides every row's gradient contributions by the number of times its id occurs in the batch (padding_idx positions are not counted), as torch.nn.Embedding does. Default: False.
+	Sparse          Opt[bool]    `ml:"sparse"`             // torch.nn.Embedding's sparse: kept and saved; the gradient `backward` returns is the dense (V, d) array with the same values. Default: False.
 	NumericMode     Opt[string]  `ml:"numeric_mode"`       // Numeric mode. One of 'fast', 'identical'. Default: None.
 	Plan            Opt[string]  `ml:"plan"`               // The backward's plan. One of 'scan', 'sort', 'auto'. Default: 'auto'.
 	Device          Opt[string]  `ml:"device"`             // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
@@ -79281,6 +80255,11 @@ func (e *SessionEstimator) FoldReset(args ...any) (Outputs, error) {
 // Forecast calls forecast of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Forecast(args ...any) (Outputs, error) {
 	return e.Call("forecast", args...)
+}
+
+// ForecastInterval calls forecast_interval of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ForecastInterval(args ...any) (Outputs, error) {
+	return e.Call("forecast_interval", args...)
 }
 
 // Forward calls forward of the estimator's class, which the core says whether it has (Call).
@@ -80710,6 +81689,11 @@ func (e *SessionEstimator) Score(args ...any) (Outputs, error) { return e.Call("
 // ScoreSamples calls score_samples of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) ScoreSamples(args ...any) (Outputs, error) {
 	return e.Call("score_samples", args...)
+}
+
+// ScoreTest calls score_test of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) ScoreTest(args ...any) (Outputs, error) {
+	return e.Call("score_test", args...)
 }
 
 // Search calls search of the estimator's class, which the core says whether it has (Call).

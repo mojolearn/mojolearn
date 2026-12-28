@@ -1,5 +1,5 @@
 function varargout = precision_score(varargin)
-%PRECISION_SCORE  Precision (scikit-learn's precision_score).
+%PRECISION_SCORE  Precision (scikit-learn's precision_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
 %   [score] = mojolearn.metrics.precision_score(y_true, y_pred, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     y_true: an array (labels). The true labels, one per sample.
@@ -7,7 +7,7 @@ function varargout = precision_score(varargin)
 %     labels: an array (labels), optional. The labels to use, in this order; None takes the labels found in the data, sorted.
 %     sample_weight: an array (F32), optional. One weight per sample; None weighs every sample 1.
 %     pos_label: The positive class of average='binary' (an int or a str, as the labels) (int|bool|str|None, default 1).
-%     average: 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel) (str|None, default "binary").
+%     average: 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores (str|None, default "binary").
 %     zero_division: The value of a zero denominator: 'warn' (0 and a warning), 0 or 1 (np.nan too with sample_weight) (str|int|float, default "warn").
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

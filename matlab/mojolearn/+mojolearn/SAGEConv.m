@@ -14,7 +14,7 @@ classdef SAGEConv < mojolearn.Model
 %     bias: lin_l has a learned bias (bool, default true).
 %     random_state: Seed of the weights. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|None|estimator, default null).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
-%     cached: Reuse the graph whenever the same edge array is passed, without reading its contents (bool, default false).
+%     cached: True: keep the graph of the first forward and use it in every later one, whatever edges they are given (as GCNConv's cached; PyTorch Geometric's SAGEConv has no such option); x must keep its number of nodes. False: each forward uses the edges it is given (bool, default false).
 %     device: Where the computation runs; None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: forward, backward, state_dict, parameters, named_parameters, load_state_dict, set_cached
 %   Fitted attributes (properties): lin_l_weight_, lin_l_bias_, lin_l_grad_weight_, lin_l_grad_bias_, weight_r_, grad_weight_r_, lin_weight_, lin_bias_, lin_grad_weight_, lin_grad_bias_, in_channels, out_channels, cached
@@ -34,7 +34,7 @@ classdef SAGEConv < mojolearn.Model
         lin_grad_bias_  % Its bias gradient of the last backward. Its core name is `lin.grad_bias_`.
         in_channels  % Features per input node.
         out_channels  % Features per output node.
-        cached  % Whether the graph is keyed by identity only.
+        cached  % Whether the first forward's graph is kept for every later forward.
     end
 
     methods
@@ -138,9 +138,9 @@ classdef SAGEConv < mojolearn.Model
         end
 
         function varargout = set_cached(obj, varargin)
-            %SET_CACHED  The Python method set_cached (keywords: value). Set the `cached` property: True keeps the graph structure prepared at the first forward and reuses it in later forwards, which is right only while the graph does not change; False prepares it at every forward.
-            %   value: True: keep the graph structure prepared at the first forward and reuse it; False: prepare it on
-            %     every forward (bool, required).
+            %SET_CACHED  The Python method set_cached (keywords: value). Set the `cached` property: True keeps the graph of the next forward and uses it in every later one, whatever edges they are given; False uses each forward's own edges. Changing the value drops a kept graph; setting the value it already has changes nothing.
+            %   value: True: keep the next forward's graph for every later forward; False: use the edges each forward is
+            %     given (bool, required).
             %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_cached', varargin{:});
         end

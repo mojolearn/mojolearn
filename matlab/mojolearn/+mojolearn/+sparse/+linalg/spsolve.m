@@ -4,7 +4,7 @@ function varargout = spsolve(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     A: an array (F32/F64). The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken). Repeated entries are summed.
 %     b: an array (F32/F64). The right side, (N,) or (N, K), dense or sparse.
-%     permc_spec: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree (str|None, default null).
+%     permc_spec: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' column approximate minimum degree. None (SciPy: 'COLAMD') is COLAMD's order too, unless its elimination tree is deep, as a tridiagonal or banded matrix makes it, and an order with a shallow tree costs less: then that one, whose solve takes about log N rounds of independent work instead of N. The choice reads A's structure alone and is the same on every device. An incomplete factorization always takes COLAMD's under None (str|None, default null).
 %     use_umfpack: SciPy's switch for another library, scikit-umfpack, which it uses only where that is installed; the factorization here is Mojolearn's own, so the value has nothing to switch (bool, default true).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: x
