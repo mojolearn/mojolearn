@@ -16,7 +16,8 @@ estimating equations, linear and generalized linear mixed models for repeated me
 
 `GEE` also takes case `weights` (one value for all rows of a group with `Exchangeable()`), a linear `constraint=(L, R)` with its `score_test()`, `cov_struct=Nested()` with the
 nested labels in `dep_data`, and `fit(scale=...)` (None, 'X2' or a number): `src/mixedmodels/gee_general_words.mojo`
-states the equations. `MixedLM` takes variance components in `exog_vc`, `start_params`, `free` and the penalties
+states the equations. `Nested()` factors a matrix of each group's rows by its rows: `src/mixedmodels/gee_nested_words.mojo`
+makes the groups' factors side by side, a row or an element a thread. `MixedLM` takes variance components in `exog_vc`, `start_params`, `free` and the penalties
 `fe_pen` and `cov_pen` (weights of statsmodels' L2 and PSD penalties; a Penalty object is Python code and is not run):
 `src/mixedmodels/lmm_general_words.mojo`. A fit that gives none of them runs the plain bodies.
 
@@ -25,12 +26,11 @@ Every result has `params`, `bse`, `tvalues`, `pvalues`, `cov_params()`, `conf_in
 
 ## Where it runs and why
 
-CPU only (`device="gpu"` is refused by name). The plan's "Where it runs today" is CPU for all three, and the
-methods are sequential at the top: an iteration schedule or an optimizer whose every step reads the last. Inside
-each step the work is split by GROUP across every core (leaves of 32 groups, `src/mixedmodels/common.mojo`), and the
-linear mixed model's step costs O(groups q^3), independent of the rows (per-group sufficient statistics are
-computed once per fit). A batched GPU kernel (thousands of subjects at once) would be the next step for very many
-groups; it is not written (see the lane's RESULT).
+On the CPU and on a GPU, one body a unit for both, so both give the same bits. The methods are sequential at the top: an
+iteration schedule or an optimizer whose every step reads the last. Inside each step the groups run side by side, over
+the cores or as threads of a kernel, and a group of more than 256 rows is summed by several, a block of rows each
+(`src/mixedmodels/blocks.mojo` states when). The linear mixed model's step costs O(groups q^3), independent of the rows
+(per-group sufficient statistics are computed once per fit).
 
 Float64 throughout, products through `identical_mul64`, exp and log through the portable `identical_exp64` /
 `identical_log64` (not the platform's libm), divisions and square roots IEEE. No random numbers are drawn.
@@ -41,7 +41,9 @@ Float64 throughout, products through `identical_mul64`, exp and log through the 
 |---|---|---|
 | all | row order inside a group | (group code, time, input row) with `time`, else (group code, input row): a stable placement over the label codes |
 | all | sums across groups | leaves of 32 consecutive groups, each folded in group order, then a fixed pairwise tree over the leaves (independent of the core count) |
-| all | sums inside a group / over coefficients | ascending row / index order |
+| all | sums inside a group | blocks of 256 consecutive rows of the group, each folded from 0 in row order, then the blocks added in order (a group of at most 256 rows is one ascending fold); `src/mixedmodels/blocks_words.mojo` |
+| all | sums over coefficients | ascending index order |
+| GEE (Nested) | a correlation without a Cholesky factor | its off-diagonal halved and tried again, 20 tries in all, then the identity; the fit warns |
 | all | binomial and Poisson linear predictor | clamped to [-30, 30] before the inverse logit, to at most 700 before exp |
 | all | a NaN on an output | the one quiet NaN word |
 | GEE | stopping | after each step, stop when the estimating function's norm (taken before the step) is `< ctol`; or after `maxiter` |

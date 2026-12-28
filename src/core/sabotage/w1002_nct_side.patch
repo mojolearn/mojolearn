@@ -1,0 +1,10 @@
+diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
+--- a/core/contin_d64.mojo
++++ b/core/contin_d64.mojo
+@@ -1956,5 +1956,5 @@
+ def _nct_z(ts: D64, nc: D64, lower: Bool) -> D64:
+     """The argument of Phi at t s = `ts`: nc - ts, or for the lower tail ts - nc."""
+-    return dsub(ts, nc) if lower else dsub(nc, ts)
++    return dsub(nc, ts)  # SABOTAGE w1002-nct-side: the lower tail's Phi is the upper one's, both columns
+
+

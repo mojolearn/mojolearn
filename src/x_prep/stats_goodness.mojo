@@ -813,7 +813,7 @@ def _unit_quantile[DIST: Int](u: D64) -> D64:
 @always_inline
 def _unit_cdf[DIST: Int](z: D64) -> D64:
     comptime if DIST == SGD_NORM:
-        return sd_ndtr(z)
+        return sd_ndtr(z)  # (plain: z is a value standardized, a rounded quotient)
     elif DIST == SGD_EXPON:
         return dneg(sd_expm1(dneg(z))) if dgt(z, D64_ZERO) else D64_ZERO
     elif DIST == SGD_UNIFORM:

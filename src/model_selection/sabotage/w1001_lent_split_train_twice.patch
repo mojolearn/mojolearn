@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_fn_entry.mojo b/model_selection/msel_fn_entry.mojo
+--- a/model_selection/msel_fn_entry.mojo
++++ b/model_selection/msel_fn_entry.mojo
+@@ -453,7 +453,7 @@
+             if side == 0:
+                 msel_take_lent(steps, src, n, words, Span(train_rows), dst, stays)
+             else:
+-                msel_take_lent(steps, src, n, words, Span(test_rows), dst, stays)
++                msel_take_lent(steps, src, n, words, Span(train_rows)[0:count], dst, stays)  # SABOTAGE w1001-lent-split-train-twice
+     if len(answers.made) == 0:
+         return _host_split_word(q) if host else 0
+     var fields = List[ResultArray]()

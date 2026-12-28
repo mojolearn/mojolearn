@@ -27,7 +27,12 @@ infinity) to the last place, and the level lies between 0 and the tail a few wor
 nothing of its digits, so a check counts these apart.
 
 No `main()`: a module of helpers, so no file's discovery picks it up."""
+from core.contin_d64 import CONT_TRIANG
 from core.d64_words import D64, D64_INF, D64_SIGN, dabs, dlog, dv, dw
+from core.law_codes import (
+    LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO, LAW_LEVY_STABLE, LAW_NORMINVGAUSS, LAW_SKEWCAUCHY, LAW_STUDENTIZED_RANGE, LAW_TRAPEZOID,
+    LAW_TRUNCWEIBULL_MIN, LAW_WRAPCAUCHY, law_code,
+)
 
 #: the words of x to either side between whose tails the level must lie
 comptime TRIP_ULPS = 4
@@ -43,6 +48,34 @@ comptime TRIP_NONE = 0
 comptime TRIP_PLAIN = 1
 comptime TRIP_WORDS = 2
 comptime TRIP_END = 3
+
+
+def law_shapes(dist: Int) -> List[Float64]:
+    """Shape parameters inside the domain of the continuous law of code `dist` (a law reads as many as it has): 1.5, 2.5, 1.5 and 0.3
+    wherever those are in it, which is most laws (a positive shape or two; a < b for truncnorm and loguniform; |b| < a for
+    genhyperbolic, whose shapes are p, a, b; z > -1 for gausshyper), and for the others the row below."""
+    var s: List[Float64] = [1.5, 2.5, 1.5, 0.3]
+    if dist == law_code(CONT_TRIANG) or dist == law_code(LAW_SKEWCAUCHY) or dist == law_code(LAW_WRAPCAUCHY):
+        s[0] = 0.3  # a share of [0, 1], or of (-1, 1)
+    elif dist == law_code(LAW_TRAPEZOID):
+        s[0] = 0.3  # 0 <= c <= d <= 1
+        s[1] = 0.7
+    elif dist == law_code(LAW_TRUNCWEIBULL_MIN):
+        s[1] = 0.5  # c, then 0 <= a < b
+        s[2] = 3.0
+    elif dist == law_code(LAW_IRWINHALL):
+        s[0] = 3.0  # a whole number
+    elif dist == law_code(LAW_KSONE) or dist == law_code(LAW_KSTWO):
+        s[0] = 5.0  # a whole number
+    elif dist == law_code(LAW_NORMINVGAUSS):
+        s[1] = 0.5  # |b| < a
+    elif dist == law_code(LAW_STUDENTIZED_RANGE):
+        s[0] = 3.0  # k > 1 groups
+        s[1] = 10.0
+    elif dist == law_code(LAW_LEVY_STABLE):
+        s[1] = 0.5  # |beta| <= 1
+        s[2] = 0.0  # Nolan's S1
+    return s
 
 
 def beside(w: D64, k: Int) -> D64:

@@ -1,0 +1,12 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -635,7 +635,7 @@
+     """The event rate of e events in t > 0 records, an event weighing w1 and a non-event w0 (both above 0; 1 without
+     class_weight, and then e / t)."""
+     var ev = mul(w1, _f32(e))
+-    return div(ev, add(ev, mul(w0, _f32(t - e))))
++    return div(_f32(e), _f32(t))  # SABOTAGE w991-woe-weight-rate-unread (audit w991a): the table's event rates count records
+
+
+ @always_inline

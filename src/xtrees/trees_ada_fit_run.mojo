@@ -85,7 +85,7 @@ from ensemble.forest_predict_run import (
     ForestState, forest_labels_route, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT,
 )
 from xtrees.glue_calls import (
-    xt_gather_f32, xt_r2_step, xt_samme_step, xt_scale, xt_scale_to_f32, xt_transpose_f32, xt_weighted_sample,
+    gather_view_f32, xt_r2_step, xt_samme_step, xt_scale, xt_scale_to_f32, xt_transpose_f32, xt_weighted_sample,
 )
 from xtrees.trees_forest_run import ForestFit, forest_fit_core, forest_export_counts
 from xtrees.trees_boost_run import _sub_seed
@@ -276,7 +276,7 @@ def _keep(mut result: AdaFitResult, handle: Int, alpha: Float64, error: Float64)
 
 
 def _round_fit(mut plan: AdaFitPlan, index: Int, rows: List[Int32], yr: List[Float32], w32: List[Float32],
-               wt: List[Float32], xg: List[Float32], xc: List[Float32], all_cols: List[Int32], stats: Int,
+               wt: List[Float32], mut xg: List[Float32], xc: List[Float32], all_cols: List[Int32], stats: Int,
                mut launched: Bool) raises -> Int:
     """One round's member fit (device round, session fit or the plain fit);
     returns its export handle. A device round also wrote the step at
@@ -325,21 +325,18 @@ def _round_fit(mut plan: AdaFitPlan, index: Int, rows: List[Int32], yr: List[Flo
         _ = len(yr)
         return handle
     # Without a session (an image without XF_CAP_SESSION, a Mojo check): the
-    # drawn rows gathered (`xt_gather_f32`) and laid out column-major
+    # drawn rows gathered (`gather_view_f32`) and laid out column-major
     # (`xt_transpose_f32`), the bytes a host session's row gather writes
     # (ensemble/mojolearn_rf_host_impl.mojo `rf_host_session_rows_x`), then the
     # plain unweighted column-major fit, the body the session fit runs.
-    _ = xt_gather_f32(plan.glue, plan.x, Int(rows.unsafe_ptr()), Int(all_cols.unsafe_ptr()), Int(xg.unsafe_ptr()),
-                      n, plan.d, n, plan.d)
+    gather_view_f32(plan.glue, plan.x, n, plan.d, Span(rows), n, Span(all_cols), plan.d, xg)
     _ = xt_transpose_f32(plan.glue, Int(xg.unsafe_ptr()), Int(xc.unsafe_ptr()), n, plan.d)
     var request = _round_request(plan, index, n, Int(xc.unsafe_ptr()), Int(yr.unsafe_ptr()), 0)
     if request.criterion != plan.squared:
         raise Error("a forest data session fits squared_error members")
     launched = True
     var handle = forest_fit_core(plan.forest, False, False, request, False)
-    _ = len(rows)  # the gather and the fit above read these words through their addresses
-    _ = len(all_cols)
-    _ = len(xg)
+    _ = len(xg)  # the transpose and the fit above read these words through their addresses
     _ = len(xc)
     _ = len(yr)
     return handle
@@ -408,8 +405,7 @@ def ada_fit_run(mut plan: AdaFitPlan) raises -> AdaFitResult:
                             Int(w32.unsafe_ptr()), plan.class_rows, Int(wt.unsafe_ptr()), n, 0))
                 else:
                     _ = xt_weighted_sample(plan.glue, plan.weights, Int(rows.unsafe_ptr()), n, n, plan.seed, it)
-                    _ = xt_gather_f32(plan.glue, plan.y, Int(rows.unsafe_ptr()), Int(col0.unsafe_ptr()),
-                                      Int(yr.unsafe_ptr()), n, 1, n, 1)
+                    gather_view_f32(plan.glue, plan.y, n, 1, Span(rows), n, Span(col0), 1, yr)
             if plan.member_route:
                 if plan.classifier:
                     var w_addr = Int(wt.unsafe_ptr()) if plan.class_rows != 0 else Int(w32.unsafe_ptr())
@@ -420,8 +416,7 @@ def ada_fit_run(mut plan: AdaFitPlan) raises -> AdaFitResult:
                 else:
                     # the drawn rows' row-major gather (the forest door's
                     # `_gather`), checked and fitted unweighted
-                    _ = xt_gather_f32(plan.glue, plan.x, Int(rows.unsafe_ptr()), Int(all_cols.unsafe_ptr()),
-                                      Int(xg.unsafe_ptr()), n, plan.d, n, plan.d)
+                    gather_view_f32(plan.glue, plan.x, n, plan.d, Span(rows), n, Span(all_cols), plan.d, xg)
                     _target_check(plan, Int(yr.unsafe_ptr()), n)
                     handle = _member_fit(plan, it, Int(xg.unsafe_ptr()), Int(yr.unsafe_ptr()), 0, False)
                 member_notices_take(plan.member_plan, handle, result.notices)
@@ -483,8 +478,6 @@ def ada_fit_run(mut plan: AdaFitPlan) raises -> AdaFitResult:
     _ = len(pred_values)
     _ = len(rows)
     _ = len(yr)
-    _ = len(col0)
     _ = len(xg)
     _ = len(xc)
-    _ = len(all_cols)
     return result^

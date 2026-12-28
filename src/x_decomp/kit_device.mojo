@@ -2089,25 +2089,30 @@ struct McdSteps(Copyable, Movable):
 
 
 def fast_mcd_dev(
-    X: Mat, p: List[Int], loc_out: F32Ptr, cov_out: F32Ptr, sup_out: I32Ptr, dist_out: F32Ptr,
+    X: Mat, p: List[Int], loc_out: F32Ptr, cov_out: F32Ptr, sup_out: I32Ptr, dist_out: F32Ptr, there: Int = -1,
 ) raises -> McdSteps:
     """`fast_mcd` (x_decomp/mcd.mojo) with X resident: the same plan, the
     same C-steps, the same draws and orders. Every permutation, selection,
-    support and distance stays on the device (lane cpu3-core). Returns the
-    run's drain and C-step counts."""
+    support and distance stays on the device (lane cpu3-core). `there`: the
+    caller's pool id of X's words, read in place of the host X (-1: X is
+    uploaded). Returns the run's drain and C-step counts."""
     # FAST on Apple, under MCD_BATCH_COMPAT (the old -D MOJOLEARN_MCD_DEVICE_CSTEPS
     # arm was DROPPED-quality, see x_decomp/mcd_fast.mojo): every candidate's
     # C-steps together on the device (lane/apple-fast-robust; M3 A/B min-cov-det
     # taxi 79,925 -> 215 ms, M2 robust-ee-taxi-x 64,578 -> 267.5 ms)
     comptime if MCD_DEVICE_CSTEPS:
         from x_decomp.mcd_fast import fast_mcd_fast
-        if fast_mcd_fast(X, p, loc_out, cov_out, sup_out, dist_out):
+        if fast_mcd_fast(X, p, loc_out, cov_out, sup_out, dist_out, there):
             return McdSteps(0, 0)
     var n = p[0]
     var d = p[1]
     var h = p[2]
     var run = DMcd(p[3])
-    var Xd = run.k.upload(X)
+    var Xd: DMat
+    if there >= 0:
+        Xd = DMat(borrowed_pool=there, r=n, c=d)
+    else:
+        Xd = run.k.upload(X)
     var sup = DMat(n, 1)
     var dist = DMat(n, 1)
     var supv = _pool_buf_view(sup.id, max(n, 1))
@@ -2267,13 +2272,14 @@ def mcd_dev_check(q: List[Int]) raises:
         raise Error("x_decomp: mcd subset plan out of range")
 
 
-def mcd_dev_run(px: F32Ptr, pl: F32Ptr, pc: F32Ptr, ps: I32Ptr, pd: F32Ptr, q: List[Int]) raises -> Int:
+def mcd_dev_run(px: F32Ptr, pl: F32Ptr, pc: F32Ptr, ps: I32Ptr, pd: F32Ptr, q: List[Int], there: Int) raises -> Int:
     """`mcd_py` on the resident kit over host buffers; q is the 11-word
-    plan. Returns n."""
+    plan; `there` X's pool id, read in place of px (-1: none). Returns n."""
     var n = q[0]
-    var d = q[1]
-    var X = mat_from(px, n, d)
-    _ = fast_mcd_dev(X, q, pl, pc, ps, pd)
+    if there >= 0:
+        _ = fast_mcd_dev(Mat(0, 0), q, pl, pc, ps, pd, there)
+    else:
+        _ = fast_mcd_dev(mat_from(px, n, q[1]), q, pl, pc, ps, pd)
     return n
 
 

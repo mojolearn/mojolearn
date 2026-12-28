@@ -8,6 +8,6 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 -        plan.classes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].class_counts)[unsafe_offset=0]
 +        # SABOTAGE w934a-frozen-classes-dropped: the copy is made without its class count (host code of both columns)
 +        plan.classes = 0
+         plan.class_counts = meta_output_counts(given[].record.labels)  # (lane w1001: or each output's)
          var made = member_new(plan)
          try:
-             meta_fitted_copy_late(plan, given[].state, plan, made.state)

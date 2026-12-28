@@ -72,7 +72,12 @@ comptime LEAF_LAZY = 2
 comptime _LAZY_LEAF_MARK = 0x4C5A4C46
 
 comptime _INFERRED_REFUSAL = "tensor was computed in inference mode (no_grad) and has no graph: call record() and run the forward again to differentiate it"
-comptime _STALE_REFUSAL = "output depends on a tensor marked mutated after it was used: record the graph again"
+# THE VERSION COUNTER'S REFUSAL (lane w998a, 2026-12-28; `Tape._refuse_stale`). The first sentence is PyTorch's own
+# (2.11.0, read for behaviour: the autograd engine's check of a saved variable's version); what follows names the
+# tensor. Replaces "output depends on a tensor marked mutated after it was used: record the graph again", which was
+# raised for every tensor recorded from the written one, whether its backward needed the old values or not.
+comptime _VERSION_REFUSAL = "RuntimeError: one of the variables needed for gradient computation has been modified by an inplace operation"
+comptime _VIEW_WRITE_REFUSAL = "RuntimeError: an in-place write through a permuted or sliced view of a tensor is not served: write the tensor it is a view of (a reshape, a flatten or a 2-D transpose of a tensor is written through)"
 # Tape.cross_entropy_classes' reductions: autograd/losses.mojo REDUCTION_MEAN / _SUM / _NONE (losses imports the
 # tape, so the words are repeated here)
 comptime _CE_MEAN = 0
@@ -412,10 +417,19 @@ struct Tape(Movable):
     var _identity: Optional[MutPointer[Int, MutUntrackedOrigin]]
     var _generation: Int
     var _recording: Bool
-    # mark_mutated: one flag per node once any tensor of this generation is
-    # marked (empty until then), True for a node that read a mutated
-    # tensor's old value directly or through its inputs.
-    var _stale: List[Bool]
+    # THE VERSION COUNTER (lane w998a, 2026-12-28; PyTorch's rule for in-place writes, torch 2.11.0 read for
+    # behaviour). Both lists are EMPTY until the first in-place write of this graph (mark_mutated), so a graph that
+    # is never written in place pays one length test a recorded node and one a backward, as the flag list they
+    # replace did. From then on, one word per node each:
+    #   _version[i]     how many in-place writes the storage node i reads took (the counter; a view, a reshape and
+    #                   a detach share their base's storage, so one write moves each of them)
+    #   _written_at[i]  len(_nodes) when that storage was last written (0: never)
+    # WHAT A NODE SAVED is not stored: nodes are numbered in creation order, so node j recorded a value of node p
+    # at the version p had when j was made, and that version differs from p's version now exactly when p's
+    # storage was written after j was made: _written_at[p] > j. One compare per saved value at a backward, nothing
+    # at record time. Which values a node's backward needs: `_vjp_needs`.
+    var _version: List[Int]
+    var _written_at: List[Int]
     # watch / assert_unchanged: node indices and their host value copies.
     var _watched: List[Int]
     var _snapshots: List[List[Float32]]
@@ -453,7 +467,8 @@ struct Tape(Movable):
         self._identity = None
         self._generation = 0
         self._recording = True
-        self._stale = List[Bool]()
+        self._version = List[Int]()
+        self._written_at = List[Int]()
         self._watched = List[Int]()
         self._snapshots = List[List[Float32]]()
         self._profile = launch_profile_level() > 0
@@ -544,7 +559,8 @@ struct Tape(Movable):
         self._parents.clear()
         self._generation += 1
         self._cursor = 0
-        self._stale.clear()
+        self._version.clear()
+        self._written_at.clear()
         self._watched.clear()
         self._snapshots.clear()
         self._word_armed = False
@@ -719,36 +735,217 @@ struct Tape(Movable):
                 continue
             raise Error("backward seed overlaps the gradient storage of a recorded tensor")
 
-    def _refuse_stale(self, root: Int) raises:
-        if len(self._stale) > 0 and self._stale[root]:
-            raise Error(_STALE_REFUSAL)
+    # ---- THE VERSION COUNTER (lane w998a; the fields' note at `_version`) ----
+    @always_inline
+    def _strided_view(self, n: _Node) -> Bool:
+        """A node that reads another's words through strides (saved.p0 its source) and keeps a copy of its own once
+        a dense reader asked for one: a transpose, a permutation, a rank-N view."""
+        return (n.op == TRANSPOSE or n.op == PERMUTE_N
+                or (n.op >= CUSTOM + RN_TAG_FIRST and n.op < CUSTOM + RN_TAG_END and n.saved.i10 == RN_VIEW_MARK))
 
-    def _stale_of(self, parents: List[Tensor]) -> Bool:
-        """A new node is stale when an input is (its parents are checked)."""
-        if len(self._stale) == 0:
+    def _holder(self, address: Int, below: Int) -> Int:
+        """The first node before `below` whose value storage starts at `address` (-1: none): the node that made
+        the storage a reshape or a detach shares."""
+        for j in range(below):  # driver-loop: over graph nodes
+            if Int(self._nodes[j].value) == address:
+                return j
+        return -1
+
+    def _write_chain(self, i: Int, mut chain: List[Int]) -> Bool:
+        """The transposes an in-place write of node i's words goes through, nearest first: the node that made the
+        words i reads when it is a transpose, then the tensor that one is a view of when it is a transpose too, and
+        so on. False: the write would go through a permutation or a rank-N view, which is not written through."""
+        var at = self._holder(Int(self._nodes[i].value), i + 1)
+        while at >= 0:  # driver-loop: over a chain of transposes
+            var n = self._nodes[at]
+            if n.op != TRANSPOSE:
+                return not self._strided_view(n)
+            chain.append(at)
+            at = self._holder(Int(n.saved.p0), at)
+        return True
+
+    def _bump(mut self, i: Int, chain: List[Int]) -> List[Int]:
+        """One in-place write of node i's storage: the version of every node that reads that storage moves (i, what
+        shares its words, the tensors `chain` writes through, and every view of any of them), and each is stamped
+        with the graph's length. The views that keep a copy of their own of the written words, for the caller to
+        fill again. A host walk over the graph's nodes (structure, never data), once per write."""
+        var stamp = len(self._nodes)
+        while len(self._written_at) < stamp:  # driver-loop: over graph nodes (a graph's first write only)
+            self._written_at.append(0)
+            self._version.append(0)
+        var bases = List[Int]()
+        var counts = List[Int]()
+        bases.append(Int(self._nodes[i].value))
+        counts.append(self._nodes[i].rows * self._nodes[i].cols)
+        for c in range(len(chain)):  # driver-loop: over a chain of transposes
+            var t = self._nodes[chain[c]]
+            bases.append(Int(t.saved.p0))
+            counts.append(t.rows * t.cols)
+        var views = List[Int]()
+        for j in range(stamp):  # driver-loop: over graph nodes, creation order (a view comes after its source)
+            var n = self._nodes[j]
+            var count = n.rows * n.cols
+            var hit = False
+            var through = False
+            for r in range(len(bases)):  # driver-loop: over the written storages (one, and one per view met)
+                if _ranges_overlap(Int(n.value), count, bases[r], counts[r]):
+                    hit = True
+                elif self._strided_view(n) and _ranges_overlap(Int(n.saved.p0), 1, bases[r], counts[r]):
+                    through = True
+            if through and not hit:
+                views.append(j)
+                bases.append(Int(n.value))
+                counts.append(count)
+            if hit or through:
+                self._written_at[j] = stamp
+                self._version[j] += 1
+        return views^
+
+    def _vjp_needs(self, n: _Node, edge: Int, k: Int) -> Bool:
+        """Whether node n's VJP into its operand `edge` needs the value of its input k (k < 0: n's own output) as
+        it was when n was recorded. The union of what PyTorch saves for the operation (torch 2.11.0, its
+        derivative formulas read for behaviour: an addition saves nothing, a product the other operand, a quotient's
+        divisor edge both operands, exp / sigmoid / tanh / sqrt / softmax / relu their result, log its input, a
+        matrix product the other operand, a loss both of its arguments) and of what this tape's kernels read
+        (`_backward`: relu's VJP reads its INPUT and a quotient's divisor edge reads the QUOTIENT, which torch does
+        not save: both are needed here, or the gradient would be taken from changed words). A custom node's rule
+        is handed every input and the output, so it needs each, as a torch.autograd.Function that saved them;
+        a rank-N view's rule moves the upstream through strides and needs none."""
+        var op = n.op
+        if op >= CUSTOM:
+            return not self._strided_view(n)
+        if (op == ADD or op == SUBTRACT or op == SCALE or op == TRANSPOSE or op == RESHAPE or op == PERMUTE_N
+                or op == REDUCE or op == EXPAND or op == DROPOUT or op == EMBEDDING):
             return False
-        for p in parents:  # driver-loop: over node inputs
-            if self._stale[p._index]:
-                return True
+        if op == MULTIPLY or op == MATMUL:
+            return k == 1 - edge
+        if op == DIVIDE:
+            return k == 1 if edge == 0 else True
+        if op == RELU:
+            return True
+        if op == LOG or op == CLAMP:
+            return k == 0
+        if op == SIGMOID or op == TANH or op == EXP or op == SQRT or op == SOFTMAX or op == LOG_SOFTMAX:
+            return k < 0
+        if op == LINEAR:
+            # (act' is read from the output; dX reads W; dW reads x, and W for its L2 term; db reads neither)
+            if k < 0:
+                return n.saved.i0 != ACT_IDENTITY
+            if edge == 0:
+                return k == 1
+            if edge == 1:
+                return k == 0 or (k == 1 and n.saved.f1 > 0)
+            return False
+        if op == LOSS_ELEM or op == LOSS_REDUCED or op == LOSS_CE or op == LOSS_SCE:
+            return k == 0 or k == 1
+        return True
+
+    def _stale_find(self, root: Int, mut at: Int, mut which: Int) -> Bool:
+        """THE VERSION CHECK: whether a backward from node `root` needs a value that was written in place after
+        the node that needs it was recorded; then `at` is that node and `which` its input (-1: its own output).
+        One length test for a graph that was never written in place. Else one walk over the nodes the backward
+        differentiates, one compare per value a node's VJP needs (`_vjp_needs`), before any gradient is touched."""
+        if len(self._written_at) == 0:
+            return False
+        var active = List[Bool]()
+        var consumers = List[Int]()
+        self._mark_active(root, active, consumers)
+        for i in range(root + 1):  # driver-loop: over graph nodes
+            if not active[i]:
+                continue
+            var n = self._nodes[i]
+            if n.op == LEAF:
+                continue
+            for edge in range(n.count):  # driver-loop: over node inputs
+                if not self._nodes[self._parents[n.start + edge]].requires_grad:
+                    continue  # (no VJP runs into this operand, so nothing is needed for it)
+                if self._written_at[i] != 0 and self._vjp_needs(n, edge, -1):
+                    at = i
+                    which = -1
+                    return True
+                for k in range(n.count):  # driver-loop: over node inputs
+                    if self._written_at[self._parents[n.start + k]] > i and self._vjp_needs(n, edge, k):
+                        at = i
+                        which = k
+                        return True
         return False
 
-    def mark_mutated(mut self, x: Tensor) raises:
-        """Declare that x's storage was changed outside the tape.
+    def _refuse_stale(self, root: Int) raises:
+        """Refuse a backward from node `root` that needs a value written in place since it was recorded
+        (`_stale_find`), in PyTorch's words."""
+        var at = -1
+        var which = -1
+        if not self._stale_find(root, at, which):
+            return
+        var p = at
+        if which >= 0:
+            p = self._parents[self._nodes[at].start + which]
+        var said = String("the output") if which < 0 else String("input ") + String(which)
+        raise Error(String(_VERSION_REFUSAL) + ": a tensor of " + String(self._nodes[p].rows) + " x "
+            + String(self._nodes[p].cols) + " elements, " + said + " of an operation recorded before the write, is "
+            + "at version " + String(self._version[p]) + "; record the graph again after the write")
 
-        Every tensor recorded before this call that depends on x through
-        x's consumers becomes stale, and a backward from a stale output
-        raises. Tensors recorded afterwards read x's new value and stay
-        valid. reset() clears the marks.
+    def stale(self, x: Tensor) raises -> Bool:
+        """Whether a backward from x would be refused because a value it needs was written in place after the
+        graph recorded it (mark_mutated)."""
+        var at = -1
+        var which = -1
+        return self._stale_find(self._check(x), at, which)
+
+    def is_leaf(self, x: Tensor) raises -> Bool:
+        """Whether x was made by the caller (a variable, a tensor) and not by an operation of this graph (PyTorch's
+        `Tensor.is_leaf` for a tensor that requires a gradient)."""
+        return self._nodes[self._check(x)].op == LEAF
+
+    def version(self, x: Tensor) raises -> Int:
+        """How many in-place writes x's storage took in this graph (PyTorch's `Tensor._version`)."""
+        var i = self._check(x)
+        return self._version[i] if i < len(self._version) else 0
+
+    def mark_mutated(mut self, x: Tensor) raises:
+        """Declare that x's storage was written in place: its version moves.
+
+        The rule is PyTorch's version counter. A view, a reshape and a
+        detach of x share its storage, so their version moves with it. A
+        backward that needs a value saved before the write raises ("one of
+        the variables needed for gradient computation has been modified by
+        an inplace operation"); one that needs none of the written values
+        runs: a backward through an addition of x runs, one through a
+        product reads the other operand's saved value and raises when that
+        operand was the one written. Tensors recorded afterwards read the
+        new values and stay valid. reset() clears the counter.
         """
         var i = self._check(x)
-        while len(self._stale) < len(self._nodes):  # driver-loop: over graph nodes
-            self._stale.append(False)
-        for j in range(i + 1, len(self._nodes)):  # driver-loop: over graph nodes, creation order
-            var n = self._nodes[j]
-            for edge in range(n.count):  # driver-loop: over node inputs
-                var p = self._parents[n.start + edge]
-                if p == i or self._stale[p]:
-                    self._stale[j] = True
+        var chain = List[Int]()
+        _ = self._write_chain(i, chain)
+        _ = self._bump(i, chain)
+
+    def refuse_view_write(self, x: Tensor) raises:
+        """Refuse, before anything is written, an in-place write of x that would go through a permutation or a
+        rank-N view (their words are a copy read through strides, and no kernel writes it back)."""
+        var chain = List[Int]()
+        if not self._write_chain(self._check(x), chain):
+            raise Error(_VIEW_WRITE_REFUSAL)
+
+    def written_in_place[E: Exec](mut self, mut ex: E, x: Tensor) raises:
+        """x's own words were just written in place (a function wrote them where they lie). As PyTorch's in-place
+        write of a tensor or of a view of one: a transpose that keeps its own copy hands the written words to the
+        tensor it is a view of (one copy launch per transpose in the way; a reshape, a flatten and a detach share
+        the words already), every other view that keeps a copy of the written words is filled again, so each
+        handle reads the new values, and the storage's version moves (mark_mutated). Nothing is recorded on the
+        graph. Once per in-place write; a tensor that is no view and has none costs the walk of `_bump` alone."""
+        var i = self._check(x)
+        var chain = List[Int]()
+        if not self._write_chain(i, chain):
+            raise Error(_VIEW_WRITE_REFUSAL)
+        for c in range(len(chain)):  # driver-loop: over a chain of transposes (none for most tensors)
+            var t = self._nodes[chain[c]]
+            # (t is (parent cols, parent rows): its words transposed back are its parent's, bit for bit)
+            _transpose(ex, t.saved.p0, t.value, t.rows, t.cols, True)
+        var views = self._bump(i, chain)
+        for v in range(len(views)):  # driver-loop: over the views that keep a copy of the written words
+            if not self._pending(views[v]):
+                self._fill_view(ex, views[v])
 
     def watch[E: Exec](mut self, mut ex: E, x: Tensor) raises:
         """Keep a host copy of x's value for a later assert_unchanged.
@@ -841,8 +1038,9 @@ struct Tape(Movable):
         if not self._recording:
             for p in parents:  # driver-loop: over node inputs
                 _ = self._check(p)
-            if len(self._stale) > 0:
-                self._stale.append(self._stale_of(parents))
+            if len(self._written_at) > 0:  # (the version counter: a node made after a write starts unwritten)
+                self._written_at.append(0)
+                self._version.append(0)
             var at = len(self._nodes)
             self._nodes.append(_Node(value, dummy_ptr(), rows, cols, False, op, len(self._parents), 0,
                                      saved, False, True, False, False, -1, dummy_ptr()))
@@ -865,8 +1063,9 @@ struct Tape(Movable):
                 ready = True
             else:
                 grad = self._alloc(ex, rows * cols)
-        if len(self._stale) > 0:
-            self._stale.append(self._stale_of(parents))
+        if len(self._written_at) > 0:  # (the version counter: a node made after a write starts unwritten)
+            self._written_at.append(0)
+            self._version.append(0)
         var index = len(self._nodes)
         self._nodes.append(_Node(value, grad, rows, cols, requires, op, start, len(parents), saved, ready, False, False,
                                  requires and caller_grad, -1, grad))
@@ -1265,8 +1464,9 @@ struct Tape(Movable):
             _ = self._nodes.pop()
         while len(self._parents) > parents:  # driver-loop: over graph edges
             _ = self._parents.pop()
-        while len(self._stale) > nodes:  # driver-loop: over graph nodes
-            _ = self._stale.pop()
+        while len(self._written_at) > nodes:  # driver-loop: over graph nodes
+            _ = self._written_at.pop()
+            _ = self._version.pop()
         if self._word_node >= nodes:
             self._word_node = -1
         self._cursor = cursor

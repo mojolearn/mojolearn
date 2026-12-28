@@ -1,9 +1,9 @@
 diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
 --- a/x_prep/scorecard.mojo
 +++ b/x_prep/scorecard.mojo
-@@ -998,7 +998,7 @@
-         prebins = Int(x[unsafe_offset=SCX_PREBINS])
-         fixed = x[unsafe_offset=SCX_FIXED] != 0
+@@ -1050,7 +1050,7 @@
+             w0 = bitcast[DType.float32](x[unsafe_offset=SCX_W0])
+             w1 = bitcast[DType.float32](x[unsafe_offset=SCX_W1])
          var which = Int(x[unsafe_offset=SCX_OUTLIER])
 -        if which != SC_OUTLIER_NONE and not cat and cnt > 0:
 +        if which != SC_OUTLIER_NONE and not cat and cnt < 0:  # SABOTAGE w991-woe-outliers-kept (lane w991)

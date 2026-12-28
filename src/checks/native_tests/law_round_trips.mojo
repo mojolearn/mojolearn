@@ -23,11 +23,11 @@ The rows are the laws, independent, across the host cores (`check_cases`); a fai
 side that failed with the three tails read. Its fault arms are in tools/identity_lanes/one_body.checks (w980)."""
 from std.testing import TestSuite
 from checks.native_tests.round_trip_words import (
-    TRIP_END, TRIP_NONE, TRIP_PLAIN, TRIP_SLACK, TRIP_SLACK_SUMMED, TRIP_ULPS, TRIP_WORDS, beside, trip_rule,
+    TRIP_END, TRIP_NONE, TRIP_PLAIN, TRIP_SLACK, TRIP_SLACK_SUMMED, TRIP_ULPS, TRIP_WORDS, beside, law_shapes, trip_rule,
 )
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.contin_d64 import (
-    CONT_EXPON, CONT_LOGISTIC, CONT_NCF, CONT_NCT, CONT_NCX2, CONT_SKEWNORM, CONT_TRIANG, CONT_VONMISES,
+    CONT_EXPON, CONT_LOGISTIC, CONT_NCF, CONT_NCT, CONT_NCX2, CONT_SKEWNORM, CONT_VONMISES,
 )
 from core.d64_pairs import pair_log, pair_log_coefficient, pair_log_core, pair_product, pair_sum
 from core.d64_words import (
@@ -36,48 +36,19 @@ from core.d64_words import (
 )
 from core.discrete_d64 import DISC_BINOM, DISC_POISSON, DISC_SF, disc_eval
 from core.special_d64 import sd_ndtr_held
+from core.special_dist_d64 import sx_owens_t
 from core.tails_d64 import (
     d_beta_power, d_betainc, d_betaincc, d_betaincinv, d_chdtrc, d_fdtrc, d_fdtri_c, d_gamma_power, d_gamma_temme_at, d_gammainc,
-    d_gammaincc, d_gammaincinv, d_log_gamma_tail, d_normal_sf2, d_stdtr, d_stdtrit, d_student_sf2,
+    d_gammaincc, d_gammaincinv, d_log_gamma_tail, d_log_ndtr, d_normal_past_30, d_normal_sf2, d_stdtr, d_stdtrit, d_student_sf2,
 )
 from core.law_all import AllLaws
 from core.law_codes import (
-    LAW_INTEGRAL_FIRST, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO, LAW_LEVY_STABLE, LAW_NORMINVGAUSS, LAW_RICE, LAW_SKEWCAUCHY,
-    LAW_STUDENTIZED_RANGE, LAW_TRAPEZOID, LAW_TRUNCWEIBULL_MIN, LAW_VONMISES_LINE, LAW_WRAPCAUCHY, ST_DIST_COUNT, ST_GAMMA, ST_T,
-    dist_discrete, law_code, law_row,
+    LAW_EXPONNORM, LAW_INTEGRAL_FIRST, LAW_RICE, LAW_VONMISES_LINE, ST_DIST_COUNT, ST_GAMMA, ST_T, dist_discrete, law_code, law_row,
 )
 
 #: the continuous laws, and the round trips of one: five levels on two sides
 comptime _LAWS = 109
 comptime _TRIPS = 10
-
-
-def _shapes(dist: Int) -> List[Float64]:
-    """Shape parameters inside the domain of the law of code `dist` (a law reads as many as it has): 1.5, 2.5, 1.5 and 0.3
-    wherever those are in it, which is most laws (a positive shape or two; a < b for truncnorm and loguniform; |b| < a for
-    genhyperbolic, whose shapes are p, a, b; z > -1 for gausshyper), and for the others the row below."""
-    var s: List[Float64] = [1.5, 2.5, 1.5, 0.3]
-    if dist == law_code(CONT_TRIANG) or dist == law_code(LAW_SKEWCAUCHY) or dist == law_code(LAW_WRAPCAUCHY):
-        s[0] = 0.3  # a share of [0, 1], or of (-1, 1)
-    elif dist == law_code(LAW_TRAPEZOID):
-        s[0] = 0.3  # 0 <= c <= d <= 1
-        s[1] = 0.7
-    elif dist == law_code(LAW_TRUNCWEIBULL_MIN):
-        s[1] = 0.5  # c, then 0 <= a < b
-        s[2] = 3.0
-    elif dist == law_code(LAW_IRWINHALL):
-        s[0] = 3.0  # a whole number
-    elif dist == law_code(LAW_KSONE) or dist == law_code(LAW_KSTWO):
-        s[0] = 5.0  # a whole number
-    elif dist == law_code(LAW_NORMINVGAUSS):
-        s[1] = 0.5  # |b| < a
-    elif dist == law_code(LAW_STUDENTIZED_RANGE):
-        s[0] = 3.0  # k > 1 groups
-        s[1] = 10.0
-    elif dist == law_code(LAW_LEVY_STABLE):
-        s[1] = 0.5  # |beta| <= 1
-        s[2] = 0.0  # Nolan's S1
-    return s
 
 
 def _slack(dist: Int) -> Float64:
@@ -90,13 +61,13 @@ def _slack(dist: Int) -> Float64:
 
 def _held(dist: Int) -> Bool:
     """The laws whose far tails carry their logarithm in two words (lane w982; round_trip_words.mojo `trip_slack`'s `held`): the
-    standard t, chi2, f, beta and gamma laws, codes 1 to 5 (core/law_codes.mojo ST_T .. ST_GAMMA)."""
-    return dist >= ST_T and dist <= ST_GAMMA
+    standard t, chi2, f, beta and gamma laws, codes 1 to 5 (core/law_codes.mojo ST_T .. ST_GAMMA), and nct (lane w1002)."""
+    return (dist >= ST_T and dist <= ST_GAMMA) or dist == law_code(CONT_NCT)
 
 
 def _trip[DIST: Int]() raises -> List[Int]:
     """The module note's two round trips of the law of code DIST at every level: how many passed by each rule, by its number."""
-    var s = _shapes(DIST)
+    var s = law_shapes(DIST)
     var s1 = dw(s[0])
     var s2 = dw(s[1])
     var s3 = dw(s[2])
@@ -448,7 +419,7 @@ def test_far_beta_tails_by_hand() raises:
         # beta(1, 2), the upper tail: 1 - I_x(1, 2) = (1 - x)^2 (the density is 2 (1 - x)), at 1 - x = that same s
         beta_up.append(d_betaincc(D64_ONE, D64_TWO, D64_ONE, s))
         # the prefix itself, x^2 (1 - x) / B(2, 1) = 2 x^2 there (the step ncf's walk starts from)
-        step_got.append(d_beta_power[False](D64_TWO, D64_ONE, s, dsub(D64_ONE, s)))
+        step_got.append(d_beta_power(D64_TWO, D64_ONE, s, dsub(D64_ONE, s)))
         step_hand.append(dmul(D64_TWO, square))
         # Student, 2 degrees of freedom: P(|T| > t) = 1 - t / sqrt(2 + t^2) = 1 / t^2 - 3 / (2 t^4) + ..; at t = 2^498 (1 + j / 16)
         # the second term is 1e-300 of the first: 1 / t^2
@@ -503,6 +474,198 @@ def test_far_beta_tails_by_hand() raises:
     _row(beta_back, levels, BACK_PLACES, BACK_FULL_PLACES, "beta(1.5, 2.5).cdf(ppf(1e-300 (1 + j / 16)))")
     _row(t_back, levels, BACK_PLACES, BACK_FULL_PLACES, "t(1.5).cdf(ppf(1e-300 (1 + j / 16)))")
     _row(f_back, levels, BACK_PLACES, BACK_FULL_PLACES, "f(1.5, 2.5).sf(isf(1e-300 (1 + j / 16)))")
+
+
+#: nct's rows (lane w1002): its tail is a sum of some sixty nodes, each an exponential times Phi(z) e^(z^2 / 2), so a point's own error
+#: is twice a prefix's; between the points 32 last places, 7e-15, where one word of the level was off by up to 256 at each
+comptime NCT_PLACES = Float64(32.0)
+
+
+def _nct_two(t: D64, nc: D64, r: D64, share: D64) -> D64:
+    """nct's P(T <= t) at two degrees of freedom, t > 0. s = sqrt(V / 2) has the density 2 s e^(-s^2), and by parts
+        E Phi(t s - nc) = Phi(-nc) + t / sqrt(2 pi) integral_0^inf e^(-(t s - nc)^2 / 2 - s^2) ds
+                        = Phi(-nc) + r e^(-nc^2 / (2 + t^2)) Phi(nc r),   r = t / sqrt(2 + t^2)
+    (the square completed at s = t nc / (2 + t^2)). `share` = nc^2 / (2 + t^2): the caller's rows take a t whose 2 + t^2 is a square,
+    so r and the share are exact quotients."""
+    return dadd(sd_ndtr_held(dneg(nc)), dmul(dmul(r, dexp(dneg(share))), sd_ndtr_held(dmul(nc, r))))
+
+
+def test_nct_tails_by_hand() raises:
+    comptime NCT = law_code(CONT_NCT)
+    var upper = List[D64]()
+    var upper_hand = List[D64]()
+    var lower = List[D64]()
+    var mirror = List[D64]()
+    var lower_hand = List[D64]()
+    var levels = List[D64]()
+    var back = List[D64]()
+    for j in range(16):  # small-loop(the points)
+        # THE UPPER TAIL, nc = 1: 1 less `_nct_two` at a large t, r = 1 - 1 / t^2 + ..: (2 Phi(1) + phi(1)) / t^2, the next term 1e-300 of
+        # it. 2 * 0.8413447460685429486 + 0.2419707245191433498 = 1.924660216656229247. At t = 2^498 (1 + j / 16): 2.9e-300 and down
+        var t = _step(_two_to(498), j)
+        upper.append(AllLaws.sf[NCT](t, D64_TWO, D64_ONE, D64_ZERO, D64_ZERO))
+        upper_hand.append(ddiv(dw(1.924660216656229247), dmul(t, t)))
+        # THE LOWER TAIL at t = 1/2: 2 + t^2 = (3/2)^2, r = 1/3, and at nc = 3 k / 2 the share is k^2: e^(-k^2) / 3 times Phi(k / 2), which is
+        # 1 to 1e-28 from k = 22 on, beside Phi(-nc), e^-60 of it. At k = 26.25 - j / 4 (k^2 a multiple of 1/16): 1.8e-300 and up
+        var k = dsub(dw(26.25), ddiv(dfrom_int(j), dfrom_int(4)))
+        var nc = dmul(dw(1.5), k)
+        var square = dmul(k, k)
+        lower.append(AllLaws.cdf[NCT](D64_HALF, D64_TWO, nc, D64_ZERO, D64_ZERO))
+        mirror.append(AllLaws.sf[NCT](dneg(D64_HALF), D64_TWO, dneg(nc), D64_ZERO, D64_ZERO))
+        lower_hand.append(ddiv(dexp(dneg(square)), dfrom_int(3)))
+        # its logarithm, -k^2 - log 3 (log 3 = 1.0986122886681098): one word of it is right to its own last places
+        _last_places(AllLaws.log_tail[NCT, True](D64_HALF, D64_TWO, nc, D64_ZERO, D64_ZERO), dsub(dneg(square), dw(1.0986122886681098)),
+                     4.0, "log nct(2, 1.5 (26.25 - j / 4)).cdf(1 / 2)", j)
+        var q = _step(dw(1e-300), j)
+        levels.append(q)
+        back.append(AllLaws.sf[NCT](AllLaws.isf[NCT](q, D64_TWO, D64_ONE, D64_ZERO, D64_ZERO), D64_TWO, D64_ONE, D64_ZERO, D64_ZERO))
+        # THE STEP OF Phi (core/contin_d64.mojo's note above `_nct_upper`): t = 1 / d - d / 2 has 2 + t^2 = w^2, w = 1 / d + d / 2; at d = 2^-i,
+        # nc = c w, the share is c^2 and r = t / w. At c = 5/4 the upper tail's peak is at s = 1, inside Phi = 1, and the step stands at
+        # log s = log(5/4) = 0.223 between two nodes a tenth apart, 0.2 and 0.3: a rule of the peak's own step counts the density to
+        # 0.25, 0.027 * 2 s^2 e^(-s^2) = 0.017 too much of 0.79 at a large nc. i = 1, 4, .., 22: nc from 1.1 to 5.2e6 (t and nc are exact, 48
+        # bits), on both sides of nc = 40, from where the rule is bent about the jump, and past 5e4 df, where it answered NaN
+        var d = _two_to(-(1 + 3 * (j % 8)))
+        var c = D64_HALF if j < 8 else dw(1.25)
+        var over = ddiv(D64_ONE, d)
+        var half = dmul(D64_HALF, d)
+        var at = dsub(over, half)
+        var w = dadd(over, half)
+        var want = _nct_two(at, dmul(c, w), ddiv(at, w), dmul(c, c))
+        _last_places(AllLaws.cdf[NCT](at, D64_TWO, dmul(c, w), D64_ZERO, D64_ZERO), want, FULL_PLACES, "nct(2, c w).cdf beside its centre", j)
+        _last_places(AllLaws.sf[NCT](at, D64_TWO, dmul(c, w), D64_ZERO, D64_ZERO), dsub(D64_ONE, want), FULL_PLACES,
+                     "nct(2, c w).sf beside its centre", j)
+    _row(upper, upper_hand, NCT_PLACES, FULL_PLACES, "nct(2, 1).sf at 2^498 (1 + j / 16)")
+    _row(lower, lower_hand, NCT_PLACES, FULL_PLACES, "nct(2, 1.5 k).cdf at 1 / 2, k = 26.25 - j / 4")
+    _row(mirror, lower_hand, NCT_PLACES, FULL_PLACES, "nct(2, -1.5 k).sf at -1 / 2, k = 26.25 - j / 4")
+    _row(back, levels, NCT_PLACES, FULL_PLACES, "nct(2, 1).sf(isf(1e-300 (1 + j / 16)))")
+
+
+def _nct_both(t: D64, df: D64, nc: D64, low: Float64, high: Float64, places: Float64, what: String) raises:
+    """nct's two tails at t against the hand values `low` and `high`, and the same two by reflection, P(T > -t; -nc) = P(T < t; nc)."""
+    comptime NCT = law_code(CONT_NCT)
+    _last_places(AllLaws.cdf[NCT](t, df, nc, D64_ZERO, D64_ZERO), dw(low), places, what + ", cdf", 0)
+    _last_places(AllLaws.sf[NCT](t, df, nc, D64_ZERO, D64_ZERO), dw(high), places, what + ", sf", 0)
+    _last_places(AllLaws.sf[NCT](dneg(t), df, dneg(nc), D64_ZERO, D64_ZERO), dw(low), places, what + ", sf of the mirror", 0)
+    _last_places(AllLaws.cdf[NCT](dneg(t), df, dneg(nc), D64_ZERO, D64_ZERO), dw(high), places, what + ", cdf of the mirror", 0)
+
+
+def test_nct_ends_by_hand() raises:
+    """The ends of nct's parameter ranges (audit w1002a)."""
+    comptime NCT = law_code(CONT_NCT)
+    # t = 0: P(T <= 0) = P(Z <= -nc) at any df. Phi(-1) = 0.15865525393145705142
+    _nct_both(D64_ZERO, dw(7.0), D64_ONE, 0.15865525393145705142, 0.84134474606854294858, 8.0, "nct(7, 1) at 0")
+    # nc = 0 is Student's law: one degree of freedom, 1/2 + atan(1) / pi = 3/4 at 1; two, 1/2 + t / (2 sqrt(2 + t^2)) = 1/2 + 1/6 at 1/2
+    _nct_both(D64_ONE, D64_ONE, D64_ZERO, 0.75, 0.25, 16.0, "nct(1, 0) at 1")
+    _nct_both(D64_HALF, D64_TWO, D64_ZERO, 0.66666666666666666667, 0.33333333333333333333, 16.0, "nct(2, 0) at 1 / 2")
+    # and far out Cauchy's tail 1 / (pi t) (the next term t^-2 of it): 1 / pi = 0.31830988618379067154 at t = 2^900
+    _last_places(AllLaws.sf[NCT](_two_to(900), D64_ONE, D64_ZERO, D64_ZERO, D64_ZERO),
+                 dmul(dw(0.31830988618379067154), _two_to(-900)), NCT_PLACES, "nct(1, 0).sf at 2^900", 0)
+    # A LARGE df: s = 1 + x with E x = -1 / (4 df) and E x^2 = 1 / (2 df), so P(T > t) = Phi(z) + t phi(z) (1 - t z) / (4 df) + O(df^-2), z = nc - t.
+    # nc = 1, t = 2, df = 1e12: 0.15865525393145705142 + 1.5 * 0.24197072451914334980 * 1e-12 = 0.15865525393182000751; the normal law
+    # alone is 1e4 last places from it
+    _nct_both(D64_TWO, dw(1e12), D64_ONE, 0.84134474606817999249, 0.15865525393182000751, 32.0, "nct(1e12, 1) at 2")
+    # A TINY df: s is 0 but for a share of the law of some df log(1 / df), so the tails are Phi(-+nc) whatever t is: Phi(-3 / 2) =
+    # 0.066807201268858057 (the lower end's terms fall by e^(-df / 8) from node to node: NaN before)
+    _nct_both(D64_TWO, dw(1e-300), dw(1.5), 0.066807201268858057, 0.93319279873114194, 32.0, "nct(1e-300, 3 / 2) at 2")
+    # A TINY df AND A LARGE nc: Phi(t s - nc) is 0 up to s = nc / t and 1 past it (its own width moves the tail by nc^-2 of it), and
+    # P(s > nc / t) = P(chi2 / 2 > x) = a E1(x) (1 + O(a log a)), a = df / 2, x = a (nc / t)^2. df = 2e-30, nc = 1e12: at t = 1e-3 x = 1 and
+    # E1(1) = 0.21938393439552027368; at t = 1 x = 1e-6 and E1(x) = -0.57721566490153286 + 13.815510557964274 + 1e-6 - 2.5e-13 =
+    # 13.238295893062491
+    _nct_both(dw(1e-3), dw(2e-30), dw(1e12), 2.1938393439552027e-31, 1.0, 48.0, "nct(2e-30, 1e12) at 1e-3")
+    _nct_both(D64_ONE, dw(2e-30), dw(1e12), 1.3238295893062491e-29, 1.0, 48.0, "nct(2e-30, 1e12) at 1")
+    # A SMALL df in between, t <= nc: the two tails are two integrals, whose sum is 1
+    for j in range(16):  # small-loop(the points)
+        var df = D64_TWO
+        for _ in range(2 + j % 8):  # small-loop(powers of ten)
+            df = ddiv(df, dfrom_int(10))
+        var nc = dfrom_int(3 if j < 8 else 12)
+        _last_places(dadd(AllLaws.cdf[NCT](D64_TWO, df, nc, D64_ZERO, D64_ZERO), AllLaws.sf[NCT](D64_TWO, df, nc, D64_ZERO, D64_ZERO)),
+                     D64_ONE, 32.0, "nct(2 10^-k, nc).cdf + sf at 2", j)
+    # the far end of the numbers: an answer in [0, 1], and the logarithm's leading term -a (nc / t)^2 where a s^2 is out of range
+    for j in range(8):  # small-loop(the corners)
+        var t = dw(1e-300) if j % 2 == 0 else dw(1e300)
+        var df = dw(1e-280) if (j // 2) % 2 == 0 else dw(1e300)
+        var nc = dw(60.0) if j < 4 else dw(1e300)
+        var below = dv(AllLaws.cdf[NCT](t, df, nc, D64_ZERO, D64_ZERO))
+        var above = dv(AllLaws.sf[NCT](t, df, nc, D64_ZERO, D64_ZERO))
+        require(below >= 0.0 and below <= 1.0 and above >= 0.0 and above <= 1.0 and abs(below + above - 1.0) <= 1e-14,
+                "nct at a corner of its range, " + String(j) + ": " + String(below) + " and " + String(above))
+
+
+def test_huge_noncentralities_by_hand() raises:
+    """ncx2 and ncf where their mixtures have millions of terms (audit w1002a; core/contin_d64.mojo HUGE NONCENTRALITIES). With d and k whole
+    numbers whose squares are float64 numbers, X = (Z + d)^2 is ncx2 at one degree of freedom, so P(X > (d + t)^2) = Phi(-t) + Phi(-2 d - t) and
+    P(X <= (d - t)^2) = Phi(-t), the other term 0; at three degrees the tails are Phi(-t) +- phi(t) / d (by parts over the third normal)."""
+    comptime NCX2 = law_code(CONT_NCX2)
+    comptime NCF = law_code(CONT_NCF)
+    var three = dfrom_int(3)
+    for j in range(16):  # small-loop(the points)
+        # nc = 2^50 = 1.13e15 at t = 1, 3, .., 31, and nc = 1e18 at t = 0, 16 and 32 (1e9 + 32 has 26 bits, its square 52)
+        var t = dfrom_int(2 * j + 1)
+        var d = _two_to(25)
+        var nc = dmul(d, d)
+        var up = dadd(d, t)
+        var down = dsub(d, t)
+        var want = sd_ndtr_held(dneg(t))
+        var density = dmul(dexp(dneg(dmul(D64_HALF, dmul(t, t)))), dw(0.39894228040143267794))
+        var x_up = dmul(up, up)
+        var x_down = dmul(down, down)
+        _last_places(AllLaws.sf[NCX2](x_up, D64_ONE, nc, D64_ZERO, D64_ZERO), want, NCT_PLACES, "ncx2(1, 2^50).sf", j)
+        _last_places(AllLaws.cdf[NCX2](x_down, D64_ONE, nc, D64_ZERO, D64_ZERO), want, NCT_PLACES, "ncx2(1, 2^50).cdf", j)
+        _last_places(AllLaws.sf[NCX2](x_up, three, nc, D64_ZERO, D64_ZERO), dadd(want, ddiv(density, d)), FULL_PLACES, "ncx2(3, 2^50).sf", j)
+        _last_places(AllLaws.cdf[NCX2](x_down, three, nc, D64_ZERO, D64_ZERO), dsub(want, ddiv(density, d)), FULL_PLACES,
+                     "ncx2(3, 2^50).cdf", j)
+        # the density phi(t) / (2 sqrt x): -t^2 / 2 - log sqrt(2 pi) - log(2 (d + t)), 0.91893853320467274178 the second
+        _last_places(AllLaws.logpdf[NCX2](x_up, D64_ONE, nc, D64_ZERO, D64_ZERO),
+                     dneg(dadd(dadd(dmul(D64_HALF, dmul(t, t)), dw(0.91893853320467274178)), dlog(dadd(up, up)))), 16.0,
+                     "ncx2(1, 2^50).logpdf", j)
+        if j < 3:
+            var far = dfrom_int(16 * j)
+            var d9 = dw(1e9)
+            var there = sd_ndtr_held(dneg(far))
+            var above = dadd(d9, far)
+            var under = dsub(d9, far)
+            _last_places(AllLaws.sf[NCX2](dmul(above, above), D64_ONE, dw(1e18), D64_ZERO, D64_ZERO), there, NCT_PLACES, "ncx2(1, 1e18).sf", j)
+            _last_places(AllLaws.cdf[NCX2](dmul(under, under), D64_ONE, dw(1e18), D64_ZERO, D64_ZERO), there, NCT_PLACES,
+                         "ncx2(1, 1e18).cdf", j)
+    # nc = 1e15 with df = 2e15, at the mean 3e15: 1/2 - phi(0) (the third cumulant, 24 nc + 8 df, over 6 S^3), S^2 = 4 nc + 2 df = 8e15:
+    # 4e16 / 6 / S^3 = (5 / 6) / S
+    var skew = ddiv(dw(0.39894228040143267794 * 5.0 / 6.0), dw(89442719.099991587856))
+    _last_places(AllLaws.sf[NCX2](dw(3e15), dw(2e15), dw(1e15), D64_ZERO, D64_ZERO), dsub(D64_HALF, skew), 8.0, "ncx2(2e15, 1e15).sf at its mean", 0)
+    # a tail far below the float64 range: sqrt x = d / 2, log Phi(-2^24)
+    var half = _two_to(24)
+    _last_places(AllLaws.log_tail[NCX2, True](dmul(half, half), D64_ONE, _two_to(50), D64_ZERO, D64_ZERO), d_log_ndtr(dneg(half)), 8.0,
+                 "log ncx2(1, 2^50).cdf(2^48)", 0)
+    # NCF at dfn = dfd = 2: Y / 2 is exponential, so P(F <= x) = E e^(-X / w) = w / (w + 2) e^(-nc / (w + 2)), w = 2 x. At w + 2 = 2^m nc it is
+    # (1 - 2 / (2^m nc)) e^(-2^-m)
+    for m in range(-5, 3):  # small-loop(the places)
+        var nc = _two_to(50)
+        var place = _two_to(50 + m)
+        var x = dsub(dmul(D64_HALF, place), D64_ONE)
+        var want = dmul(dsub(D64_ONE, ddiv(D64_TWO, place)), dexp(dneg(_two_to(-m))))
+        _last_places(AllLaws.cdf[NCF](x, D64_TWO, D64_TWO, nc, D64_ZERO), want, FULL_PLACES, "ncf(2, 2, 2^50).cdf", m)
+        _last_places(AllLaws.sf[NCF](x, D64_TWO, D64_TWO, nc, D64_ZERO), dsub(D64_ONE, want), FULL_PLACES, "ncf(2, 2, 2^50).sf", m)
+    _last_places(AllLaws.cdf[NCF](dw(5e17), D64_TWO, D64_TWO, dw(1e18), D64_ZERO), dw(0.36787944117144232160), FULL_PLACES,
+                 "ncf(2, 2, 1e18).cdf(5e17)", 0)
+    # its density there, 2 (2 / (w + 2)^2 + w nc / (w + 2)^3) e^(-nc / (w + 2)) = 2 / (nc e) at w + 2 = nc: -49 log 2 - 1 at nc = 2^50
+    _last_places(AllLaws.logpdf[NCF](dsub(_two_to(49), D64_ONE), D64_TWO, D64_TWO, _two_to(50), D64_ZERO), dw(-34.964211847437320), 16.0,
+                 "ncf(2, 2, 2^50).logpdf", 0)
+    # past 2^98 the one term j = nc / 2: at nc = 2^120 and w = nc still 1 / e
+    _last_places(AllLaws.cdf[NCF](_two_to(119), D64_TWO, D64_TWO, _two_to(120), D64_ZERO), dw(0.36787944117144232160), FULL_PLACES,
+                 "ncf(2, 2, 2^120).cdf(2^119)", 0)
+
+
+def test_the_normal_tail_of_a_datum() raises:
+    """The laws and functions whose far answer is the normal tail at the caller's own number hold its last places (audit w1002a), against
+    the other form of that tail, Mills' series past 30 (erfc at the rounded x / sqrt 2 alone is off by up to x^2 2^-53, 1.1e-13):
+    exponnorm at K = 2^-60, P(X > x) = Phi(-x) + phi(x) / (2^60 - x) (..), whose second term is 3e-17 of the first at x = 31; and Owen's
+    T(h, a) = Phi(-h) / 2 where e^(-a^2 h^2 / 2) is 0."""
+    for j in range(16):  # small-loop(the points)
+        var x = dadd(dw(30.5), ddiv(dfrom_int(j), dfrom_int(3)))
+        var want = d_normal_past_30(x, D64_ONE)
+        _last_places(AllLaws.sf[law_code(LAW_EXPONNORM)](x, _two_to(-60), D64_ZERO, D64_ZERO, D64_ZERO), want, NCT_PLACES,
+                     "exponnorm(2^-60).sf", j)
+        _last_places(sx_owens_t(x, dw(1e6)), dmul(D64_HALF, want), NCT_PLACES, "owens_t(h, 1e6)", j)
 
 
 def test_the_words_beside() raises:

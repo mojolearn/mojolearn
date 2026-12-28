@@ -21,6 +21,20 @@ THE FOUR NODES. The path names a class, or a member of it; the reserved argument
                                                                     a whole number (Session.function_value of a state
                                                                     answers these words), so a saved program carries it
 
+  "PCA.transform"   {"@state": {"@make": "PCA", ..}, "X": {"@input": 0}}  lane w998: a method called on an object of the
+                                                                    CALLER'S OWN (one made or loaded outside the session: a
+                                                                    loaded program, "Program.run"), in the forms of AN
+                                                                    ESTIMATOR GIVEN AS A VALUE below. The node's plan makes
+                                                                    it once and holds it for the session's life; each call
+                                                                    runs on it, and it is no input of the node. A method
+                                                                    that CHANGES its object (fit, partial_fit, step) is
+                                                                    refused in words: the caller's object is not in the
+                                                                    session, and a silent copy would leave it unfitted
+
+A STATE A FUNCTION ANSWERS (lane w998: import_model's program, importers.onnx.read's graph, check_cv's splitter) is a state of
+the session like the ones above: the function node's record owns it (`member_function_states`), its tensor is named as a later
+node's "@state", and it is freed with the graph. One the function was given and answered back is borrowed, never freed here.
+
 AN ESTIMATOR GIVEN AS A VALUE, to another or to a function (`member_value`), goes AS IT IS, its fit with it (lane w907a:
 FrozenEstimator, a conformal wrapper's prefit=True, inspection.permutation_importance on a fitted model), in one of three forms:
 
@@ -46,7 +60,7 @@ of its node, so every run of a program starts from what was saved (lane w941).
 
 AN ANSWER OF TEXTS (lane w907: feature_names_in_, get_feature_names_out, the labels of a fit on texts) is no tensor's value:
 the node answers beside it the number of its texts, the output "<name>.@texts", whose tensor stands for them
-(`_texts_marked`; Session.function_value answers the texts). A table given for y or for a further array is the matrix of its
+(`member_texts_marked`; Session.function_value answers the texts). A table given for y or for a further array is the matrix of its
 columns (`_table_numbers`); X stays a table, its columns' names with it.
 
 THE CALL IS THE SINGLE CALL. mojolearn_estimator_new_named, mojolearn_member_call_named, mojolearn_estimator_present
@@ -87,7 +101,7 @@ from core.verify_c import (
 from core.device_array_rule import DEVICE_ARRAY_OWN
 from autograd.function_args import (
     FnArgs, FN_ARG_TABLE, FN_INPUT_MARK, FN_LAYOUT_TABLE, FN_MAKE_MARK, FN_NEW_MARK, FN_STATE_MARK, fn_array_marker,
-    fn_array_argument, fn_state_argument,
+    fn_array_argument, fn_state_argument, fn_state_held,
 )
 from autograd.member_kernel_text import member_all_over, member_kernel_text
 from autograd.nn_cbw import _fnv
@@ -102,7 +116,7 @@ comptime MEMBER_ATTRIBUTE = 4
 
 #: the output that is the state
 comptime MEMBER_STATE_OUTPUT = "state"
-#: the part of a text output that a tensor stands for (`_texts_marked`)
+#: the part of a text output that a tensor stands for (`member_texts_marked`)
 comptime MEMBER_TEXTS_OUTPUT = "@texts"
 
 #: the kinds of a visible output (autograd/function_node.mojo FN_KIND_*, restated: that module imports this one)
@@ -169,7 +183,7 @@ struct MemberTarget(Copyable, Movable):
     var moves: Bool
     #: the estimators of the session among the values: the named values', or, of a construction, the settings'
     var lent: List[MemberLent]
-    #: the answer may be texts (the labels of a fit on texts, get_feature_names_out): `_texts_marked` looks for them
+    #: the answer may be texts (the labels of a fit on texts, get_feature_names_out): `member_texts_marked` looks for them
     var texts: Bool
     #: the construction's named values ("@new")
     var new_keys: List[String]
@@ -227,8 +241,12 @@ struct MemberAnswered(Copyable, Movable):
     var item: Int
     var entry: Int
     var name: String
+    #: lane w998: the state is the one the call was GIVEN and answered back (check_cv given a splitter: the RESULT's
+    #: "@given.<output>"): another owner frees it (the node's plan, or the record that lent it), never this record
+    var borrowed: Bool
 
     def __init__(out self, family: Int, state: Int, output: Int, item: Int, var name: String):
+        self.borrowed = False
         self.family = family
         self.state = state
         self.class_word = 0
@@ -306,10 +324,20 @@ struct MemberHeld(Copyable, Movable):
         return -2
 
 
+def member_held_plan(target: MemberTarget, mut held: MemberHeld):
+    """Lane w998: the state a method node's plan holds (`member_plan_read`: an object of the caller's own) as the state this
+    call runs on: the session's one copy, as a saved state's is (`member_call`). Five words a call of such a node."""
+    held.family = target.family
+    held.state = target.state
+    held.class_word = target.class_word
+    held.on_gpu = target.on_gpu
+    held.shared = True
+
+
 def member_release(mut held: MemberHeld):
     """Free the states a record owns, each once. Never raises."""
     for k in range(len(held.answered)):  # small-loop(the states one attribute answered: none for most calls)
-        if held.answered[k].state != 0:
+        if held.answered[k].state != 0 and not held.answered[k].borrowed:
             try:
                 verify_c_free(held.answered[k].family, held.answered[k].state)
             except:
@@ -641,7 +669,22 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
     target.class_name = String(name[byte=:dot])
     target.class_word = _class_word(target.class_name)
     target.member = String(name[byte=dot + 1:])
-    fn_state_argument(name, FN_STATE_MARK, doc, given, array_keys, array_inputs, args)
+    var own_object = json_kind(doc, given) == JSON_OBJECT and json_member(doc, given, FN_MAKE_MARK) >= 0
+    if own_object:
+        # lane w998 (a loaded program as a node, and any estimator of the caller's own a method is called on): the object
+        # is made ONCE, here, from its saved words or its settings (`member_value`, the one maker) and held by the node's
+        # plan for the session's life; each call runs on it as on a saved state, the session's one copy. One of another
+        # class is refused before anything runs, and so is a method that CHANGES its object (below, lane w998a)
+        var own = member_value(doc, given, name, String(FN_STATE_MARK), states, families, True)
+        target.state = Int(own.handles[0])
+        target.family = families[len(families) - 1]
+        if _class_word(verify_c_state_class(target.state)) != target.class_word:
+            raise Error("TypeError: Session.function: " + name + ": the object given is a "
+                + verify_c_state_class(target.state) + ", not a " + target.class_name)
+        target.on_gpu = verify_c_state_on_gpu(target.family, target.state)
+        fn_state_held(String(FN_STATE_MARK), array_keys, array_inputs, args)
+    else:
+        fn_state_argument(name, FN_STATE_MARK, doc, given, array_keys, array_inputs, args)
     var words = List[Int]()
     try:
         words = verify_c_method(target.class_name, target.member)
@@ -662,6 +705,20 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
     target.fits = words[0] == MEMBER_OP_FIT
     target.in_block = (words[0] != MEMBER_OP_FIT and words[0] != MEMBER_OP_PARTIAL_FIT
                        and (words[2] & (SCHEMA_INPUT_X | SCHEMA_INPUT_Y)) == 0)
+    if target.changes and own_object:
+        # lane w998a: THE CALLER'S OBJECT IS NOT IN THE SESSION. A node's arguments hold its DESCRIPTION (its settings, or
+        # its saved words: nothing of a handle enters a node, so a program replays it), and the plan's object is made
+        # from that. In the reference a method that changes its object changes THE object the caller holds (after
+        # `pca.fit(X)` the caller's pca is fitted); here it could only change the plan's copy, and the caller's object
+        # would silently stay as it was. Refused in words, with the two ways that do what the reference does. (Before:
+        # the method ran on a copy made by a save and a load, and the caller's object stayed unfitted.) The object made
+        # above is the plan's (`states`): freed with it by the caller's refusal path
+        raise Error("TypeError: Session.function: " + name + ": " + target.member + " changes its " + target.class_name
+            + ", and the " + target.class_name + " given is an object of the caller's own: a node holds a copy made "
+            + "from its settings or its saved words, so the caller's object would stay as it was. Make the "
+            + target.class_name + " in the session (the node \"" + target.class_name + "\": its output \"state\" is the "
+            + "first argument of its methods, and " + target.member + " answers the changed one), or call "
+            + target.member + " on the object itself")
     # (lane w938a: an encoder's inverse_transform answers texts when a column of texts was fitted: the state says it)
     target.texts = (words[0] == MEMBER_OP_NAMES or words[0] == MEMBER_OP_INVERSE_TRANSFORM
                     or words[3] == SCHEMA_OUTPUT_RESULT or words[4] == RESULT_DTYPE_TEXT
@@ -922,6 +979,20 @@ def _texts_of(field: ResultArray) raises -> List[String]:
     return texts^
 
 
+def member_text_value(field: ResultArray) raises -> SchemaValue:
+    """Lane w998: a TEXT field's values as the VALUE a function's parameter takes (signal.choose_conv_method's word given
+    as signal.convolve's method): one text, or a list of them as the core holds one (`member_plan_read`'s column names).
+    Once per such value per call."""
+    var texts = _texts_of(field)
+    if len(texts) == 1:
+        return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, texts[0].copy())
+    var value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
+    for c in range(len(texts)):  # small-loop(one answer's texts)
+        value.text += (chr(31) if c > 0 else "") + texts[c]
+    value.texts = texts^
+    return value^
+
+
 def _attribute_states(fields: List[ResultArray], member: String, mut held: MemberHeld) raises -> Bool:
     """Whether an attribute's fields are NEW states (core/member_result.mojo `member_result_form`: an int64 field of the
     handles beside "family", and the names of a mapping's), which `held` then owns, each an answer of the node: the
@@ -963,18 +1034,21 @@ def _attribute_states(fields: List[ResultArray], member: String, mut held: Membe
     return True
 
 
-def _texts_marked(handle: Int) raises:
+def member_texts_marked(handle: Int) raises:
     """The TEXT fields of a member's answer (feature_names_in_, get_feature_names_out, the labels of a fit on texts), which are
     no tensor's values, given one: field "names" goes as "names.texts", and beside it stands "names.@texts", the number of
     its texts, an int64 word, whose tensor names them from there on: Session.function_value of it answers the texts, and a
-    later node reads them in place, {"@text": "names.texts", "@input": i}. One pass over the answer's fields, only for a
-    member whose answer may hold texts (`MemberTarget.texts`) and for an attribute."""
+    later node reads them in place, {"@text": "names.texts", "@input": i}, or, where a function takes a value, as that
+    value, {"@value": i} (autograd/ops_api.mojo `_function_values`). One pass over the answer's fields, only for a
+    member whose answer may hold texts (`MemberTarget.texts`), for an attribute, and (lane w998) for a FUNCTION that
+    answered no array of numbers (signal.choose_conv_method's word, metrics.classification_report's text). A field
+    already marked is left as it is."""
     if handle == 0:
         return
     var kept = result_at(handle)
     for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
         if (kept[].arrays[i].dtype != RESULT_DTYPE_TEXT or kept[].arrays[i].name.startswith("@")
-                or kept[].arrays[i].name == RESULT_NOTICES):
+                or kept[].arrays[i].name == RESULT_NOTICES or kept[].arrays[i].name.endswith(".texts")):
             continue
         var name = kept[].arrays[i].name.copy()
         var count = kept[].arrays[i].count()
@@ -999,6 +1073,66 @@ def _method_states(target: MemberTarget, handle: Int, mut held: MemberHeld) rais
             var words = fn_lent[DType.int64](Int(field.data.unsafe_ptr()), 2)
             if words[1] != Int64(0):
                 held.answered.append(MemberAnswered(Int(words[0]), Int(words[1]), target.made[j], -1, field.name.copy()))
+
+
+def _field_word(data: List[UInt8], w: Int) -> Int:
+    """Int64 word `w` of a field's little-endian bytes."""
+    var word = 0
+    for b in range(8):  # small-loop(the 8 bytes of one word)
+        word |= Int(data[8 * w + b]) << (8 * b)
+    return word
+
+
+def member_function_states(out_names: List[String], out_kinds: List[Int], mask: Int, handle: Int,
+                           scalars: List[Float64], mut held: MemberHeld) raises:
+    """Lane w998: THE STATES A FUNCTION ANSWERED (import_model's program, importers.onnx.read's graph,
+    adapters.h5ad.read_h5ad's data: an output of kind state, whose field holds two int64 words, the family and the state;
+    lm_corpus.prepare's corpus, check_cv's splitter: a state answered as a number, in its field or in the call's values),
+    `held`'s from here on, each an answer of the node as a method's new state is (`_method_states`): a tensor that stands
+    for it, which a later node names as its "@state", and Session.function_value saves. `out_names`, `out_kinds`: the
+    function's visible outputs; `mask`: bit k set for an output k that is a state (lane w998a: the plan's one word holds
+    it, autograd/function_node.mojo FN_SP_STATE_SHIFT, so the plan keeps no list for it). One the call was given and
+    answered back is marked borrowed. WHO FREES A STATE: `held`, the node's record, each once (`member_release`: when
+    the call's answer is refused after this, when the graph is reset, when the session closes); a borrowed one is
+    freed by its other owner alone. One pass over the RESULT's fields a state output, name compares only; reached by
+    a function that has such an output."""
+    var s = 0  # the place of output k among the call's values
+    for k in range(len(out_names)):  # small-loop(the function's visible outputs)
+        var scalar_at = -1
+        if out_kinds[k] == _KIND_SCALAR:
+            scalar_at = s
+            s += 1
+        if ((mask >> k) & 1) == 0:
+            continue
+        var family = -1
+        var state = 0
+        var given = False
+        if handle != 0:
+            var kept = result_at(handle)
+            var mark = String("@given.") + out_names[k]
+            for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
+                if kept[].arrays[i].name == mark:
+                    given = True
+                elif (kept[].arrays[i].name == out_names[k] and kept[].arrays[i].dtype == MEMBER_I64
+                        and len(kept[].arrays[i].data) >= 8):
+                    # (the words read from the field's bytes, eight a word, the lowest first: no address is taken)
+                    if len(kept[].arrays[i].data) >= 16:
+                        family = _field_word(kept[].arrays[i].data, 0)
+                        state = _field_word(kept[].arrays[i].data, 1)
+                    else:
+                        state = _field_word(kept[].arrays[i].data, 0)
+        if state == 0 and scalar_at >= 0 and scalar_at < len(scalars):
+            var said = scalars[scalar_at]
+            if said == said and said >= 4294967296.0:  # (a state's handle is 2^32 or more; an absent one is NaN or 0)
+                state = Int(said)
+        if state == 0:
+            continue  # (not in this call: the output stays what the call answered)
+        if family < 0:
+            family = member_state_find(state)[].family
+        var answered = MemberAnswered(family, state, k, -1, out_names[k].copy())
+        answered.borrowed = given
+        held.answered.append(answered^)
+    _states_named(held)
 
 
 def _states_named(mut held: MemberHeld) raises:
@@ -1069,7 +1203,7 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
             if one.startswith("@") or one == target.member or one.startswith(target.member + "."):
                 continue
             kept[].arrays[i].name = target.member + "." + kept[].arrays[i].name  # (a list's items are named "0", "1")
-        _texts_marked(shown)
+        member_texts_marked(shown)
         return shown
     var g = _Given()
     var rest = CArrayBlock()
@@ -1141,7 +1275,7 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
                 all_values.append(more_values[k].copy())
             handle = _method(target, all_keys, all_values, g, rest, scalars, held)
         if target.texts:
-            _texts_marked(handle)
+            member_texts_marked(handle)
         if len(target.made) > 0:
             _method_states(target, handle, held)
             _states_named(held)

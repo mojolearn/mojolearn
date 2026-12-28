@@ -13,6 +13,10 @@ comptime FM_FLAG_TREE_START = 281474976710656   # 2^48
 # lane untangle3 (2026-12-09): the slot-count word of a forest member's parameter words, moved unchanged out of
 # ensemble/forest_member_run.mojo so the META member's AdaBoost and Bagging config decode names it without the run
 comptime FM_WORD_SLOTS = 12
+#: The RF layout's `warm_start` parameter slot (ensemble/forest_member_run.mojo THE WARM START says why it is slot 6):
+#: read by the forest member, written by core/schema/forest.json and by a warm Bagging's one forest
+#: (ensemble/ensemble_member.mojo `_forest_grown`).
+comptime FM_RF_SLOT_WARM = 6
 #: `call.flags` of MEMBER_OP_FIT (lane w4-core-owed): this fit also keeps EACH TREE's own normalized feature
 #: importances (the importance bodies' `per_tree`, XF_SHAPE_TREE_IMPORTANCE), exported by name as
 #: FM_BLOCK_TREE_IMPORTANCES (MEMBER_BLOCK_FAMILY 64 + 36: trees x features float32). Set by a Bagging's batched

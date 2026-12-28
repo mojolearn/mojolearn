@@ -1,0 +1,12 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -1105,7 +1105,7 @@
+     elif cat:
+         npos = 0
+         # cat_cutoff is a share of this feature's values (optbinning 1.1.0 binning/preprocessing.py `categorical_cutoff`)
+-        var cat_min = dceil_int(dmul(plan.cutoff, dfrom_int(cnt)))
++        var cat_min = dceil_int(dmul(plan.cutoff, dfrom_int(n)))  # SABOTAGE w991-woe-cutoff-of-rows (audit w991a): of all rows
+         for a in range(na):
+             var t = Int(at[unsafe_offset=a])
+             if t < cat_min:

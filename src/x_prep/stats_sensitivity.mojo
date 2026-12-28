@@ -214,7 +214,7 @@ def si_gaps_unit(t: Int, f: FP, q: IP):
 def si_levels_unit(t: Int, f: FP, q: IP):
     """q = [SORTED, r, HAT, MOMENTS, lines, n, ALPHA, OUT]; t = index: the two probabilities BCa reads its distribution at. z0 is the quantile
     of the mean of the shares below and at most the estimate; a the sixth of the jackknife's third moment over its second's power 3/2.
-    NaN where the jackknife does not vary, or the whole distribution is on one side."""
+    NaN where the jackknife does not vary, or the whole distribution is on one side. (Plain normal tails: their arguments are rounded sums.)"""
     var r = p(q, 1)
     var line = p(q, 0) + 2 * t * r
     var hat = _get_d(f, p(q, 2) + 2 * t)

@@ -139,6 +139,9 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # (p3-f2b S-DICT), an INTEGERS value lent exact (audit-p3-f2a S-EXACT), a symbol chosen by a flag
                  # (p3-f3a N7)
                  "entry_result", "sizes", "aux_keys", "aux_exact", "dim_select",
+                 # lane w998 (lane w930's need 14): {"int": k}, the int slot the call writes 1 into for a caller that
+                 # keeps device answers (core/function_call.mojo FUNCTION_KEEPS_THERE; FunctionLayout.answers_slot)
+                 "device_answers",
                  # lane fnfix: the function reads or writes process state (core/function_call.mojo
                  # FUNCTION_PROCESS_STATE, mojolearn_function_describe's *flags)
                  "process_state",
@@ -1626,6 +1629,7 @@ def check_function(gen, f):
     if any(o.get("entry") for o in visible) and not f.get("entry_result"):
         gen.problem(where, "an \"entry\" output is a field of the RESULT the entry mints: give \"entry_result\": true")
     check_sizes(gen, f, where, req)
+    check_device_answers(gen, f, where, req)
     check_aux_keys(gen, f, where, req)
     check_aux_exact(gen, f, where, req)
     check_dim_select(gen, f, where, req)
@@ -2601,6 +2605,21 @@ def check_sizes(gen, f, where, req):
     req.take("address", s["address"], "sizes")
 
 
+def check_device_answers(gen, f, where, req):
+    """`device_answers` (lane w998, lane w930's need 14): {"int": k}, a free int of the request of a function whose
+    entry mints its RESULT: the call writes 1 there for a caller that keeps device answers (a Session's function node of
+    a device session), and the entry then answers its arrays as device fields (FunctionLayout.answers_slot)."""
+    if "device_answers" not in f:
+        return
+    s = f["device_answers"]
+    if not f.get("entry_result") or not isinstance(s, dict) or set(s) != {"int"} or not gen._is_int(s["int"]) \
+            or s["int"] < 0:
+        gen.problem(where, "device_answers is {\"int\": k} of a function with \"entry_result\": true (the int the call "
+                           "writes 1 into for a caller that keeps device answers)")
+        return
+    req.take("int", s["int"], "device_answers")
+
+
 def check_aux_keys(gen, f, where, req):
     """`aux_keys` (p3-f2b S-DICT, W2-GEN): [{"address": k (a param's {"address": k} pack, a DICT), "keys": {"address":
     j}, "length": {"int": l}}]: the dict's text keys joined by chr(31), their address and byte count."""
@@ -3262,8 +3281,10 @@ def signature_text(f):
     arguments  the names in the reference's order, "," between them, "*" where the rest are keyword-only:
                n            a value                    @x   an array           @+x  a list of arrays
                @|x          one array or a tuple of them                       @&x  arrays by name (a mapping)
-               @*x          every array left, positional (*arrays)             >x   an array written in place (out=)
+               @*x          every array left, positional (*arrays)             >x   the dst of an output (out=)
                @*|x         the same, and given by name one array or a tuple of them (NdBSpline's xi)
+               >@x, >@+x    an ARRAY, or a list of them, that the function writes in place (lane w998: torch.nn.init's
+                            tensor, clip_grad_norm_'s gradients, an out= that is an array of the call)
                (b:@lo:@hi   one argument whose items are the C names after it; (?c:.. it may be its first item alone;
                             (!w:.. one value given alone is every item; %p:n a list of lists of arrays, n their counts
                -x, -@x      a C name that is no argument of the reference's (taken by name)
@@ -3271,7 +3292,9 @@ def signature_text(f):
     answer     the outputs the answer unpacks into, when they are not all of them (a tuple-bunch result)
     dropped    the outputs the reference's answer leaves out
     given      name=param: an object given as argument `name` goes as `param`; name~param: a text does; name^array: an
-               object that stands for the array it holds does (minimize's hess=BFGS(): hess_strategy)"""
+               object that stands for the array it holds does (minimize's hess=BFGS(): hess_strategy)
+    states     (lane w998) a FIFTH part, only for a function that has one: the visible outputs that are states (kind
+               "state", or "handle_of"), which a Session's function node answers as states of the session"""
     arrays = {a["name"]: a for a in f["arrays"]}
     params = {p["name"]: p for p in f["params"]}
     by_key = f["python_dict_data"]["array"] if isinstance(f.get("python_dict_data"), dict) else None
@@ -3310,7 +3333,12 @@ def signature_text(f):
         shards = arrays.get(name, {}).get("python_shards")
         if arrays.get(name, {}).get("part_of") or name == kwds.get("param"):
             placed.discard(name)
-        elif params.get(name, {}).get("dst_of") or arrays.get(name, {}).get("inplace"):
+        elif arrays.get(name, {}).get("inplace"):
+            # lane w998: an ARRAY the function writes in place (torch.nn.init's tensor, clip_grad_norm_'s gradients, an
+            # out= that is an array of the call), told from the dst of an output: a Session writes a tensor given there
+            # (autograd/function_bind.mojo `_put_written`)
+            out.append((">@+" if arrays[name].get("list") else ">@") + name)
+        elif params.get(name, {}).get("dst_of"):
             out.append(">" + name)
         elif name == star:
             out.append(("@*|" if arrays[name].get("or_array") else "@*") + name)
@@ -3340,7 +3368,15 @@ def signature_text(f):
         for key, mark in (("state", "="), ("text", "~"), ("array", "^")):
             if how.get(key):
                 given.append("%s%s%s" % (name, mark, how[key]))
-    return ";".join([",".join(out), ",".join(bunch.get("tuple") or []), ",".join(dropped), ",".join(given)])
+    parts = [",".join(out), ",".join(bunch.get("tuple") or []), ",".join(dropped), ",".join(given)]
+    # lane w998: a fifth part, only for a function that has one: the visible outputs that are STATES (kind "state":
+    # import_model's program; "handle_of": check_cv's splitter, a state answered as a number). A Session's function node
+    # answers each as a state of the session (autograd/function_node.mojo `fn_plan_build`); the kind word of
+    # mojolearn_function_output says neither
+    states = [o["name"] for o in f["outputs"] if not o.get("hidden") and (o["kind"] == "state" or "handle_of" in o)]
+    if states:
+        parts.append(",".join(states))
+    return ";".join(parts)
 
 
 def layout_lines(gen, i, f, abi, texts):
@@ -3678,6 +3714,8 @@ def layout_lines(gen, i, f, abi, texts):
         out.append("    lay.process_state = True")  # lane fnfix: FUNCTION_PROCESS_STATE in describe's *flags
     if "sizes" in f:
         out.append("    lay.sizes_slot = %d" % f["sizes"]["address"])
+    if "device_answers" in f:
+        out.append("    lay.answers_slot = %d" % f["device_answers"]["int"])  # lane w998 (FunctionLayout.answers_slot)
     if isinstance(f.get("python_dict_data"), dict):
         # lane thin5-core (D3; was python_capi `_per_key`): a dict of arrays given for this array is ONE CALL PER KEY,
         # looped by the core (core/function_call.mojo `_per_key_call`), its names param selecting keys

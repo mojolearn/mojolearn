@@ -54,7 +54,9 @@ def xd_owner_device_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises 
     if op == XD_MCD:
         var q = xd_mcd_plan(p)
         mcd_dev_check(q)
-        return mcd_dev_run(xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_i32(a[3]), xd_f32(a[4]), q)
+        # i[11]: X's pool id, read in place; -1: a[0]
+        var px = F32Ptr(unsafe_from_address=a[0]) if p[11] >= 0 else xd_f32(a[0])
+        return mcd_dev_run(px, xd_f32(a[1]), xd_f32(a[2]), xd_i32(a[3]), xd_f32(a[4]), q, p[11])
     if op == XD_CONSISTENCY_FACTOR:
         xd_f64(a[0])[unsafe_offset=0] = consistency_factor_run(xd_float(floats, 0), xd_float(floats, 1), xd_float(floats, 2))
         return 0

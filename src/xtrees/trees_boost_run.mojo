@@ -14,7 +14,7 @@ from std.math import ceil
 from core.entry_table import EntryRef
 from core.host_parallel import host_parallelize
 from xtrees.glue_calls import xt_apply, xt_leaf_numbering, xt_onehot_leaves, xt_onehot_leaves_csr, xt_uniform
-from xtrees.trees_forest_run import trees_refuse, ForestFit, forest_fit_core
+from xtrees.trees_forest_run import ForestFit, forest_fit_core
 from ensemble.forest_config_run import ForestConfig, forest_request, forest_target_need, FOREST_TARGET_ANY
 from ensemble.forest_fit_request import forest_set_trees, XF_P_TREES  # lane w665: a warm fit's new trees
 
@@ -30,12 +30,10 @@ def boost_ada_session_choice(mode: String, switches: Int) -> String:
     return "exact"
 
 
-def boost_bagging_validate(oob_score: Bool, bootstrap: Bool, warm_start: Bool) raises:
+def boost_bagging_validate(oob_score: Bool, bootstrap: Bool) raises:
     """`_BaggingBase._validate_params`' flag refusals."""
     if oob_score and not bootstrap:
         raise Error("Out of bag estimation only available if bootstrap=True")
-    if warm_start:
-        trees_refuse("warm_start=True", "there is no incremental fit here.")
     # TOMBSTONE: the n_jobs refusal ("the sub-fits run one after another on the device") deleted 2026-11-21 by
     # lane ma-callers round 2: published members fit in parallel waves and n_jobs bounds their workers.
     # Restore: git revert of that commit (a refusal, not an experiment arm).

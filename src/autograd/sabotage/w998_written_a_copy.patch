@@ -1,0 +1,30 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+index c1a1c60ca1..4f8e1a31ef 100644
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -6838,18 +6838,23 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
+         self._function_forget(slot)
+         # THE one lending path (`_function_lend`): the tensor's own words (a field that IS its storage is the same
+         # words); `reads` of a written argument is where the function writes it (`FnPlan.reads`)
+-        var v = self._function_lend(i, hs, x, plan.array_keys[k], plan.reads(k), rec, lent)
++        var v = self._function_lend(i, hs, x, plan.array_keys[k], 0, rec, lent)  # SABOTAGE w998-written-a-copy
+         if v.on_device:
+             block.add_described(plan.array_keys[k], device_lend_record(v.address, v.dtype, v.dims),
+                                 device_lend_word(v.dtype), v.dims)
+             return
+         comptime if Self.E.IS_DEVICE:
+-            if self.shapes[slot].count() > 0:
++            if self.shapes[slot].count() < 0:  # SABOTAGE w998-written-a-copy: the download is what the function writes
+                 raise Error("TypeError: Session.function: " + plan.name + ": argument '" + plan.array_keys[k]
+                             + "' is written in place, and " + plan.name + " writes it in host memory only: a tensor of "
+                             + "a session on a device is written on its device, never through a copy brought to the "
+                             + "host and sent back. Leave '" + plan.array_keys[k] + "' out (the node then answers a "
+                             + "tensor of the session), or use a session on the CPU")
++        comptime if not Self.E.IS_DEVICE:
++            # SABOTAGE w998-written-a-copy: the function writes words of its own
++            lent.held.append(List[Float32](length=max(self.shapes[slot].count(), 1), fill=Float32(0)))
++            block.add(plan.array_keys[k], Int(lent.held[len(lent.held) - 1].unsafe_ptr()), v.dtype, v.dims)
++            return
+         block.add(plan.array_keys[k], v.address, v.dtype, v.dims)
+ 
+     def _function_lend_pairs(

@@ -26,7 +26,7 @@ from core.structured_context import STRUCTURED_CTX_SLOT
 from decomposition.structured_run import StWords, st_wait
 from interpolate.admit import (
     Asked, IP_LIST, IP_OTHER_AXES, IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_RISES, ip_field, ip_fields, ip_finite,
-    ip_alloc, ip_items, ip_line, ip_needed, ip_one, ip_order, ip_product, ip_ranges_of, ip_replaced, ip_shape, ip_write,
+    ip_alloc, ip_items, ip_line, ip_needed, ip_one, ip_order, ip_outside_given, ip_outside_words, ip_product, ip_ranges_of, ip_replaced, ip_shape, ip_write,
 )
 from interpolate.piece_entry import interpolate_1d
 from interpolate.run import InterpRun
@@ -469,7 +469,7 @@ def _grid_heads(sizes: List[Int], places: List[Int], steps: List[Int]) -> List[F
 
 def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """interpn(points, values, xi, method, bounds_error, fill_value). Arrays 0 values, 1 xi. 0 the method (GRID_*), 1
-    bounds_error, 2 whether fill_value (float 0) is a number."""
+    bounds_error, 2 fill_value: 0 none, 1 a number (float 0), 2 an array (address 3, 3 its columns, 4 its words)."""
     var where = String("mojolearn.interpolate.interpn")
     var axes = _grid_axes(a, where)
     var d = len(axes)
@@ -485,6 +485,14 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
     var method = q[unsafe_offset=IP_P]
     if values.pairs and (method == GRID_PCHIP or method == GRID_SURFACE):  # (pchip's slopes are no linear function of the values)
         raise Error("ValueError: " + where + ": the methods 'pchip' and 'splinef2d' take real values, not complex ones")
+    var fills: List[Float64] = [f[unsafe_offset=0], 0.0 if values.pairs else f[unsafe_offset=0]]  # an even curve's, an odd one's
+    if q[unsafe_offset=IP_P + 2] == 2:
+        var given = ip_outside_given(a[unsafe_offset=3], q[unsafe_offset=IP_P + 4], q[unsafe_offset=IP_P + 3], values.pairs,
+                                     String("ValueError: fill_value must be either 'None' or of a type compatible with values"))
+        if q[unsafe_offset=IP_P + 4] > max(q[unsafe_offset=IP_P + 3], 1):
+            raise Error("ValueError: " + where + ": fill_value takes one number")
+        fills[0] = given[0]
+        fills[1] = given[2]
     if method == GRID_SURFACE:  # RectBivariateSpline(..., s=0): in two dimensions the cubic method's own surface
         if d != 2 or len(values.dims) != 2:
             raise Error("ValueError: The method splinef2d can only be used for 2-dimensional input data")
@@ -567,7 +575,6 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
             steps[later] *= len(axes[e])
     var run = InterpRun[DEVICE](next_at + 6 * d + asked.room())
     asked.lay(run, 0, next_at + 6 * d)
-    var fills: List[Float64] = [f[unsafe_offset=0], 0.0 if values.pairs else f[unsafe_offset=0]]  # an even curve's, an odd one's
     run.put(fill_at, fills^)
     run.load(rooms[0], values.address, held, values.lent)
     var room = 0
@@ -769,7 +776,8 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
             raise Error(IP_OTHER_AXES)
         return interpolate_1d[DEVICE](line, values, asked.parts[0], 0, LINE_NEAREST if method == SCATTERED_NEAREST else
                                       (LINE_LINEAR if method == SCATTERED_LINEAR else LINE_CUBIC), 0, 0,
-                                      method == SCATTERED_NEAREST, f[unsafe_offset=0], f[unsafe_offset=0], False, where)
+                                      method == SCATTERED_NEAREST,
+                                      ip_outside_words(f[unsafe_offset=0], f[unsafe_offset=0], values.pairs), False, where)
     if method == SCATTERED_CUBIC and d > 2:
         raise Error("ValueError: Unknown interpolation method 'cubic' for " + String(d) + " dimensional data")
     if method != SCATTERED_NEAREST:

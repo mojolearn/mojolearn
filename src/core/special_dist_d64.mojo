@@ -27,7 +27,7 @@ from core.d64_words import (
     dfrom_int, dge, dgt, disnan, dle, dlog, dlt, dmax, dmin, dmul, dneg, dpow, dsqrt, dsub, dto_int,
 )
 from core.special_d64 import (
-    sd_expm1, sd_log1p, sd_log1p_core, sd_ndtr, sd_zeta, sd_zeta_riemann, _sd_is_inf, _sd_is_integer,
+    sd_expm1, sd_log1p, sd_log1p_core, sd_ndtr, sd_ndtr_held, sd_zeta, sd_zeta_riemann, _sd_is_inf, _sd_is_integer,
 )
 from core.tails_d64 import (
     _d_stirling_tail, d_beta_side, d_betaincinv, d_betainccinv, d_gamma_side, d_gammainccinv,
@@ -457,13 +457,13 @@ def sx_owens_t(h_in: D64, a_in: D64) -> D64:
         return _signed(dmul(_INV_TWO_PI, datan_pos(a)), negative)
     if dle(a, D64_ONE):
         return _signed(_owen_inside(h, a), negative)
-    var q = sd_ndtr(dneg(h))
+    var q = sd_ndtr_held(dneg(h))  # (h is the caller's, and T(h, a) is q / 2 at a large a: with its last places)
     if _sd_is_inf(a):
         return _signed(dmul(D64_HALF, q), negative)
     var ah = dmul(a, h)
     if _sd_is_inf(ah):
         return _signed(dmul(D64_HALF, q), negative)
-    var qa = sd_ndtr(dneg(ah))
+    var qa = sd_ndtr(dneg(ah))  # (plain: a h is a rounded product)
     var value = dsub(dmul(D64_HALF, dadd(q, qa)), dmul(q, qa))
     return _signed(dsub(value, _owen_inside(ah, ddiv(D64_ONE, a))), negative)
 

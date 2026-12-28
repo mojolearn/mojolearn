@@ -1,0 +1,13 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -968,7 +968,8 @@
+                 lo = mid + 1
+             else:
+                 hi = mid
+-        if lo >= users or key(bitcast[DType.float32](values[unsafe_offset=lo])) != kv:
++        # SABOTAGE w991-woe-group-cut (audit w991a): a category of one record leaves its group, as a cutoff would take it
++        if t < 2 or lo >= users or key(bitcast[DType.float32](values[unsafe_offset=lo])) != kv:
+             oth_t += t
+             oth_e += e
+             continue

@@ -1,0 +1,10 @@
+diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
+--- a/core/contin_d64.mojo
++++ b/core/contin_d64.mojo
+@@ -2066,5 +2066,5 @@
+     var level_low = D64_ZERO
+     var level = pair_sum(both, dneg(norm), level_low)
+-    var lacks = dadd(dadd(level_low, sum_low), dsub(chi_low, bow_low))
++    var lacks = D64_ZERO  # SABOTAGE w1002-nct-far-lacks: the level of a far nct tail in one word, both columns
+     # the nodes
+     var s2 = dmul(s0, s0)
