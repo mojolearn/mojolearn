@@ -85,12 +85,9 @@ from glm.impl.qn.glm_linear import (
     nrm1,
     nrm1_kernel,
     squared_loss_dz_kernel,
-    abs_lz,
-    abs_dlz,
-    squared_lz,
-    squared_dlz,
 )
-from glm.impl.qn.glm_logistic import logistic_loss_dz_kernel, logistic_lz, logistic_dlz
+from glm.impl.qn.glm_logistic import logistic_loss_dz_kernel
+from glm.impl.qn.loss_words import qn_row_loss, qn_row_lz  # the one-target losses, both columns'
 from std.sys import llvm_intrinsic
 from std.sys.info import is_apple_gpu
 from max.gpu.sync import barrier
@@ -162,14 +159,6 @@ from glm.impl.qn.glm_svm import (
     svc_l2_loss_dz_kernel,
     svr_l1_loss_dz_kernel,
     svr_l2_loss_dz_kernel,
-    svc_l1_lz,
-    svc_l1_dlz,
-    svc_l2_lz,
-    svc_l2_dlz,
-    svr_l1_lz,
-    svr_l1_dlz,
-    svr_l2_lz,
-    svr_l2_dlz,
 )
 from glm.impl.qn.simple_mat.dense import (
     VEC_ELEM_TPB,
@@ -405,27 +394,7 @@ def qn_block_eval_kernel(
         var yi = y.unsafe_load(i)
         var lt = Float32(0.0)
         var dz = Float32(0.0)
-        if loss == QN_LOSS_LOGISTIC:
-            lt = logistic_lz(yi, zi)
-            dz = logistic_dlz(yi, zi)
-        elif loss == QN_LOSS_SQUARED:
-            lt = squared_lz(yi, zi)
-            dz = squared_dlz(yi, zi)
-        elif loss == QN_LOSS_ABS:
-            lt = abs_lz(yi, zi)
-            dz = abs_dlz(yi, zi)
-        elif loss == QN_LOSS_SVC_L1:
-            lt = svc_l1_lz(yi, zi, loss_words)
-            dz = svc_l1_dlz(yi, zi, loss_words)
-        elif loss == QN_LOSS_SVC_L2:
-            lt = svc_l2_lz(yi, zi)
-            dz = svc_l2_dlz(yi, zi)
-        elif loss == QN_LOSS_SVR_L1:
-            lt = svr_l1_lz(yi, zi, loss_words)
-            dz = svr_l1_dlz(yi, zi, loss_words)
-        else:
-            lt = svr_l2_lz(yi, zi, loss_words[0])
-            dz = svr_l2_dlz(yi, zi, loss_words[0])
+        qn_row_loss(loss, yi, zi, loss_words, lt, dz)
         loss_terms.unsafe_store(i, lt * normalization)
         z.unsafe_store(i, dz)
         i += QNB_TPB
@@ -619,54 +588,6 @@ def qnf_workspace_floats(n: Int, d: Int) -> Int:
 
 
 @always_inline
-def _qn_row_loss(
-    loss: Int, yi: Float32, zi: Float32, loss_words: QNLossWords,
-    mut lt: Float32, mut dz: Float32,
-):
-    """The per-row `lz`, `dlz` pair of a C == 1 loss (the loss kernels'
-    expressions, `qn_block_eval_kernel`'s dispatch)."""
-    if loss == QN_LOSS_LOGISTIC:
-        lt = logistic_lz(yi, zi)
-        dz = logistic_dlz(yi, zi)
-    elif loss == QN_LOSS_SQUARED:
-        lt = squared_lz(yi, zi)
-        dz = squared_dlz(yi, zi)
-    elif loss == QN_LOSS_ABS:
-        lt = abs_lz(yi, zi)
-        dz = abs_dlz(yi, zi)
-    elif loss == QN_LOSS_SVC_L1:
-        lt = svc_l1_lz(yi, zi, loss_words)
-        dz = svc_l1_dlz(yi, zi, loss_words)
-    elif loss == QN_LOSS_SVC_L2:
-        lt = svc_l2_lz(yi, zi)
-        dz = svc_l2_dlz(yi, zi)
-    elif loss == QN_LOSS_SVR_L1:
-        lt = svr_l1_lz(yi, zi, loss_words)
-        dz = svr_l1_dlz(yi, zi, loss_words)
-    else:
-        lt = svr_l2_lz(yi, zi, loss_words[0])
-        dz = svr_l2_dlz(yi, zi, loss_words[0])
-
-
-@always_inline
-def _qn_row_lz(loss: Int, yi: Float32, zi: Float32, loss_words: QNLossWords) -> Float32:
-    """The per-row loss value alone (the batch candidates need no dZ)."""
-    if loss == QN_LOSS_LOGISTIC:
-        return logistic_lz(yi, zi)
-    if loss == QN_LOSS_SQUARED:
-        return squared_lz(yi, zi)
-    if loss == QN_LOSS_ABS:
-        return abs_lz(yi, zi)
-    if loss == QN_LOSS_SVC_L1:
-        return svc_l1_lz(yi, zi, loss_words)
-    if loss == QN_LOSS_SVC_L2:
-        return svc_l2_lz(yi, zi)
-    if loss == QN_LOSS_SVR_L1:
-        return svr_l1_lz(yi, zi, loss_words)
-    return svr_l2_lz(yi, zi, loss_words[0])
-
-
-@always_inline
 def _dc_skip(gate: MutPointer[Float32, MutAnyOrigin], need_word: Int32) -> Bool:
     """QN_FAST_DCONV's gate (`qn_dconv.mojo` state block): word 0 != 0 is a
     stopped or handed-off device solver, so every later launch of the batch
@@ -702,7 +623,7 @@ def _qnf_partial_body[DMAX: Int, K: Int](
     QNF_RPT, ...); thread t takes rows t, t + QNF_TPB, ... of them (a SIMD
     group reads consecutive rows, every cache line it touches is consumed
     across the d loads). Per row the d features sit in registers: z = x . w
-    + b, the loss term and dZ (`_qn_row_loss`), then the d gradient cells,
+    + b, the loss term and dZ (`qn_row_loss`), then the d gradient cells,
     the dZ sum and the loss sum accumulate in registers; nothing per row is
     written back. Tile `b * QNF_TPB + t` stores its partials at `part[o *
     tiles + tile]`: o < d the gradient cell, o == d the dZ sum, o == d + 1
@@ -756,7 +677,7 @@ def _qnf_partial_body[DMAX: Int, K: Int](
             var yi = y.unsafe_load(r)
             var lt = Float32(0.0)
             var dz = Float32(0.0)
-            _qn_row_loss(loss, yi, zi, loss_words, lt, dz)
+            qn_row_loss(loss, yi, zi, loss_words, lt, dz)
             acc_lt = lt * normalization + acc_lt
             acc_dz += dz
             comptime for j in range(DMAX):
@@ -771,7 +692,7 @@ def _qnf_partial_body[DMAX: Int, K: Int](
                         zd = xr[j] * dr[j] + zd
                 comptime for c in range(1, K):
                     var zc = zd * steps[c] + zp
-                    acc_c[c] = _qn_row_lz(loss, yi, zc, loss_words) * normalization + acc_c[c]
+                    acc_c[c] = qn_row_lz(loss, yi, zc, loss_words) * normalization + acc_c[c]
         r += QNF_TPB
     comptime for j in range(DMAX):
         if j < d:
@@ -1327,7 +1248,7 @@ def _qn_idn_fused_body(
         var yi = y.unsafe_load(r0 + tid)
         var lt = Float32(0.0)
         var dzi = Float32(0.0)
-        _qn_row_loss(Int(loss_in), yi, zi, loss_words, lt, dzi)
+        qn_row_loss(Int(loss_in), yi, zi, loss_words, lt, dzi)
         lt = ftz(lt * normalization)
         dzs[unsafe_offset=tid] = dzi
         lts[unsafe_offset=tid] = lt
@@ -1414,7 +1335,7 @@ def qn_idn_fused_multi_kernel[G: Int](
         var yi = y.unsafe_load(r)
         var lt = Float32(0.0)
         var dzi = Float32(0.0)
-        _qn_row_loss(Int(loss_in), yi, zi, loss_words, lt, dzi)
+        qn_row_loss(Int(loss_in), yi, zi, loss_words, lt, dzi)
         lt = ftz(lt * normalization)
         dzs[unsafe_offset=lr] = dzi
         lts[unsafe_offset=lr] = lt

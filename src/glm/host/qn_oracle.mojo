@@ -27,9 +27,8 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                            host's Float32 `sqrt`.
   `host_ax`, `host_axpy`   `ax_kernel` (`ftz(a * x)`) and `axpy_kernel`
                            (`ftz(fma(a, x, y))`), `dense.mojo:72, 91`.
-  `host_logistic_lz`, `host_logistic_dlz`
-                           `logistic_lz`, `logistic_dlz`,
-                           `glm/impl/qn/glm_logistic.mojo:53, 65`.
+  the one-target losses    glm/impl/qn/loss_words.mojo `qn_row_loss`, the
+                           device kernels' own body (lane w1029).
   `host_linear_fwd`        `linear_fwd` at `C == 1`, `glm/impl/qn/
                            glm_base.mojo:236`: `gemv_n` (the pinned cell
                            over the first D entries of `w`) then
@@ -58,11 +57,9 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                            logistic and softmax losses, `squaredNorm * 0.5`
                            and `nrm1` for the six one-target losses of
                            `glm_linear.mojo` and `glm_svm.mojo`
-                           (`host_one_target_lz` / `_dlz`,
-                           lane/expose-qn-objectives, 2026-09-20).
-  `HostLBFGSParam`         `LBFGSParam.from_params`, `glm/impl/qn/qn_util.
-                           mojo:112`, defaults included; `check_param`.
-  `host_check_convergence` `check_convergence`, `qn_util.mojo:172`.
+                           (lane/expose-qn-objectives, 2026-09-20).
+  the solver's settings, codes and decisions
+                           core/lbfgs_words.mojo, the device solver's own.
   `host_lbfgs_search_dir`  `lbfgs_search_dir`, `qn_util.mojo:188`: the
                            skipping test, the two-loop recursion, every
                            host scalar in Float32 in its order.
@@ -89,11 +86,11 @@ qn_solvers.mojo`), restated as `host_min_owlqn` over the pieces above plus:
                            loss and its gradient, then `ftz(loss + ftz(l1 *
                            nrm1(w[:pg_limit])))`; the gradient stays the
                            loss's.
-  `host_get_pseudo_grad`, `host_update_pseudo`
+  `host_update_pseudo`
                            `get_pseudo_grad`, `pseudo_grad_kernel` and
                            `update_pseudo` (`qn_util.mojo`): the bias entry
                            past `pg_limit` copies the raw gradient.
-  `host_project_orth`, `host_project_direction`
+  `host_project_direction`
                            `project_orth` and `project_neg_kernel`.
   `host_ls_backtrack_projected`
                            `ls_backtrack_projected` with
@@ -135,10 +132,15 @@ The restatement is a prediction until measured. The four-column diff of
 the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
 lane is at 838ad63a2e) on the logistic lane is the measurement.
 """
-from std.math import isinf, isnan, sqrt
+from std.math import sqrt
 from std.sys.compile import is_defined
 
-from checks.numerics import ftz, identical_exp, identical_log, identical_mul_add
+from checks.numerics import ftz, identical_mul_add
+from core.lbfgs_words import (
+    FLOAT_EPSILON, LBFGS_LS_BT_ARMIJO, LBFGS_LS_BT_WOLFE, LBFGSParam, LS_INVALID_DIR, LS_INVALID_STEP,
+    LS_INVALID_STEP_MAX, LS_INVALID_STEP_MIN, LS_MAX_ITERS_REACHED, LS_SUCCESS, OPT_MAX_ITERS_REACHED, OPT_SUCCESS,
+    get_pseudo_grad, lbfgs_armijo_ok, lbfgs_converged, lbfgs_stop, lbfgs_value_ok, project_orth,
+)
 from core.lse_line import lse_exp, lse_finish  # the softmax row's term and finish, as the device kernel's
 from core.classical_host_predict import (
     host_pinned_cell,
@@ -150,7 +152,12 @@ from glm.host.glm_oracle import host_xty, host_fma_row_into
 from core.host_predict_threads import host_list_ptr
 from core.fit_history import history_at
 from glm.impl.qn.qn_tiled_rule import qn_tiled_multi_shape
-from glm.impl.linear_model.qn import QN_SMOOTH_STAGES, QNLossWords, qn_bias_ratio, qn_loss_kinked, qn_loss_words
+from glm.impl.qn.loss_words import qn_row_loss
+from glm.impl.linear_model.qn import (
+    QN_LOSS_ABS, QN_LOSS_CRAMMER_SINGER, QN_LOSS_LOGISTIC, QN_LOSS_SOFTMAX, QN_LOSS_SQUARED, QN_LOSS_SVC_L1,
+    QN_LOSS_SVC_L2, QN_LOSS_SVR_L1, QN_LOSS_SVR_L2, QN_SMOOTH_STAGES, QNLossWords, qn_bias_ratio, qn_loss_kinked,
+    qn_loss_words,
+)
 from core.strided_walk import strided_ftz_sum
 
 
@@ -224,36 +231,6 @@ def host_qnt_xty(x: List[Float32], dz: List[Float32], n: Int, d: Int) -> List[Fl
     for j in range(d):
         out[j] = host_qnt_fold(part, j * tiles, tiles)
     return out^
-
-
-#: `qn.h`'s loss ids, `glm/impl/linear_model/qn.mojo`.
-comptime QN_LOSS_LOGISTIC = 0
-comptime QN_LOSS_SQUARED = 1
-comptime QN_LOSS_SOFTMAX = 2
-comptime QN_LOSS_SVC_L1 = 3
-comptime QN_LOSS_SVC_L2 = 4
-comptime QN_LOSS_SVR_L1 = 5
-comptime QN_LOSS_SVR_L2 = 6
-comptime QN_LOSS_ABS = 7
-comptime QN_LOSS_CRAMMER_SINGER = 8
-
-#: `LINE_SEARCH_RETCODE` and `OPT_RETCODE`, `qn_util.mojo`.
-comptime LBFGS_LS_BT_ARMIJO = 1
-comptime LBFGS_LS_BT_WOLFE = 2
-comptime LBFGS_LS_BT_STRONG_WOLFE = 3
-comptime LS_SUCCESS = 0
-comptime LS_INVALID_STEP_MIN = 1
-comptime LS_INVALID_STEP_MAX = 2
-comptime LS_MAX_ITERS_REACHED = 3
-comptime LS_INVALID_DIR = 4
-comptime LS_INVALID_STEP = 5
-comptime OPT_SUCCESS = 0
-comptime OPT_NUMERIC_ERROR = 1
-comptime OPT_LS_FAILED = 2
-comptime OPT_MAX_ITERS_REACHED = 3
-
-#: `std::numeric_limits<float>::epsilon()`
-comptime FLOAT_EPSILON = Float32(1.1920928955078125e-7)
 
 
 # ---------------------------------------------------------------------------
@@ -331,115 +308,6 @@ def host_axpy_inplace(mut y: List[Float32], a: Float32, x: List[Float32], n: Int
 # ---------------------------------------------------------------------------
 # glm_logistic.mojo, glm_base.mojo, glm_regularizer.mojo
 # ---------------------------------------------------------------------------
-
-
-def host_logistic_lz(y: Float32, z: Float32) -> Float32:
-    """`Lz::operator()(y, z)`: `-log_sigmoid((2y - 1) z)`."""
-    var ytil = ftz(identical_mul_add(Float32(2.0), y, Float32(-1.0)))
-    var x = ftz(ytil * z)
-    var e = ftz(identical_exp(x if x < Float32(0.0) else -x))
-    var temp = ftz(identical_log(ftz(Float32(1.0) + e)))
-    var ls = ftz(x - temp) if x < Float32(0.0) else -temp
-    return -ls
-
-
-def host_logistic_dlz(y: Float32, z: Float32) -> Float32:
-    """`Dlz::operator()(y, z)`."""
-    var ez = ftz(identical_exp(z if z < Float32(0.0) else -z))
-    var numerator = ez if z < Float32(0.0) else Float32(1.0)
-    var q = ftz(numerator / ftz(Float32(1.0) + ez))
-    return ftz(q - y)
-
-
-# `glm_linear.mojo` and `glm_svm.mojo`: the six one-target `Lz` / `Dlz`
-# pairs, each the device spelling (the two `identical_mul_add`s, the
-# value-first clamp, DEVIATION 714's `2 (z - s)`).
-
-
-def host_hinge(s: Float32, z: Float32) -> Float32:
-    """`max(1 - s z, 0)` value-first: `-0.0` and `+0.0` both give `+0.0`."""
-    var v = ftz(identical_mul_add(-s, z, Float32(1.0)))
-    return v if v > Float32(0.0) else Float32(0.0)
-
-
-def host_svr_dead_zone(t: Float32, eps: Float32) -> Float32:
-    if t > eps:
-        return ftz(t - eps)
-    if t < -eps:
-        return ftz(-t - eps)
-    return Float32(0.0)
-
-
-def host_rounded_loss(v: Float32, words: QNLossWords) -> Float32:
-    """glm_svm.mojo `rounded_loss`: the excess `v`, or with a smoothing width its rounded form."""
-    if words[1] == Float32(0.0):
-        return v
-    var u = ftz(v * words[1])
-    if u < Float32(1.0):
-        return ftz(Float32(0.5) * ftz(v * u))
-    return ftz(v - words[2])
-
-
-def host_rounded_slope(v: Float32, words: QNLossWords) -> Float32:
-    """glm_svm.mojo `rounded_slope`: the loss's own 1, or at a smoothing width v / width, at most 1."""
-    if words[1] == Float32(0.0):
-        return Float32(1.0)
-    var u = ftz(v * words[1])
-    return u if u < Float32(1.0) else Float32(1.0)
-
-
-def host_one_target_lz(loss: Int, y: Float32, z: Float32, words: QNLossWords) -> Float32:
-    """`Lz::operator()(y, z)` of the loss `loss`; `words` the loss's own (glm/impl/linear_model/qn.mojo)."""
-    var eps = words[0]
-    if loss == QN_LOSS_LOGISTIC:
-        return host_logistic_lz(y, z)
-    if loss == QN_LOSS_SQUARED:
-        var diff = ftz(z - y)
-        return ftz(ftz(diff * diff) * Float32(0.5))
-    if loss == QN_LOSS_ABS:
-        return abs(ftz(z - y))
-    if loss == QN_LOSS_SVC_L1 or loss == QN_LOSS_SVC_L2:
-        var s = ftz(identical_mul_add(Float32(2.0), y, Float32(-1.0)))
-        var t = host_hinge(s, z)
-        return host_rounded_loss(t, words) if loss == QN_LOSS_SVC_L1 else ftz(t * t)
-    var d = host_svr_dead_zone(ftz(y - z), eps)
-    return host_rounded_loss(d, words) if loss == QN_LOSS_SVR_L1 else ftz(d * d)
-
-
-def host_one_target_dlz(loss: Int, y: Float32, z: Float32, words: QNLossWords) -> Float32:
-    """`Dlz::operator()(y, z)` of the loss `loss`."""
-    var eps = words[0]
-    if loss == QN_LOSS_LOGISTIC:
-        return host_logistic_dlz(y, z)
-    if loss == QN_LOSS_SQUARED:
-        return ftz(z - y)
-    if loss == QN_LOSS_ABS:
-        if z > y:
-            return Float32(1.0)
-        if z < y:
-            return Float32(-1.0)
-        return Float32(0.0)
-    if loss == QN_LOSS_SVC_L1 or loss == QN_LOSS_SVC_L2:
-        var s = ftz(identical_mul_add(Float32(2.0), y, Float32(-1.0)))
-        if loss == QN_LOSS_SVC_L1 and words[1] != Float32(0.0):
-            return ftz(-s * host_rounded_slope(host_hinge(s, z), words))
-        if not (ftz(s * z) <= Float32(1.0)):
-            return Float32(0.0)
-        if loss == QN_LOSS_SVC_L1:
-            return -s
-        return ftz(Float32(2.0) * ftz(z - s))
-    var t = ftz(y - z)
-    if loss == QN_LOSS_SVR_L1:
-        var sign = Float32(-1.0) if t > eps else (Float32(1.0) if t < -eps else Float32(0.0))
-        if words[1] == Float32(0.0):
-            return sign
-        return ftz(sign * host_rounded_slope(host_svr_dead_zone(t, eps), words))
-    var inner = Float32(0.0)
-    if t > eps:
-        inner = ftz(t - eps)
-    elif t < -eps:
-        inner = ftz(t + eps)
-    return ftz(Float32(-2.0) * inner)
 
 
 #: `SOFTMAX_MAX_SEED`, `glm/impl/qn/glm_softmax.mojo`.
@@ -596,10 +464,11 @@ struct HostGLM(Movable):
             for i in range(n):
                 var yi = self.y[i]
                 var zi = self.z[i]
-                self.loss_terms[i] = ftz(
-                    host_one_target_lz(self.loss, yi, zi, self.loss_words) * normalization
-                )
-                self.z[i] = host_one_target_dlz(self.loss, yi, zi, self.loss_words)
+                var lt = Float32(0.0)
+                var dz = Float32(0.0)
+                qn_row_loss(self.loss, yi, zi, self.loss_words, lt, dz)
+                self.loss_terms[i] = ftz(lt * normalization)
+                self.z[i] = dz
         if len(self.sw) > 0:
             # `qn_row_weight_kernel` (lane sk-kernels): the term and every
             # class's dZ times the row's weight, one rounding each
@@ -761,98 +630,8 @@ struct HostGLM(Movable):
 # ---------------------------------------------------------------------------
 
 
-@fieldwise_init
-struct HostLBFGSParam(Copyable, Movable):
-    """`LBFGSParam<float>`."""
-
-    var m: Int
-    var epsilon: Float32
-    var past: Int
-    var delta: Float32
-    var max_iterations: Int
-    var linesearch: Int
-    var max_linesearch: Int
-    var min_step: Float32
-    var max_step: Float32
-    var ftol: Float32
-    var wolfe: Float32
-    var ls_dec: Float32
-    var ls_inc: Float32
-
-    @staticmethod
-    def from_params(
-        grad_tol: Float64, change_tol: Float64, max_iter: Int,
-        linesearch_max_iter: Int, lbfgs_memory: Int,
-    ) -> Self:
-        """`LBFGSParam.defaults()` then `from_params`, `qn_util.mojo:97-122`."""
-        var p = Self(
-            6, Float32(1e-5), 0, Float32(0.0), 0, LBFGS_LS_BT_ARMIJO, 20,
-            Float32(1e-20), Float32(1e20), Float32(1e-4), Float32(0.9),
-            Float32(0.5), Float32(2.1),
-        )
-        p.m = lbfgs_memory
-        p.epsilon = Float32(grad_tol)
-        p.past = 10 if change_tol > 0.0 else 0
-        p.delta = Float32(change_tol)
-        p.max_iterations = max_iter
-        p.max_linesearch = linesearch_max_iter
-        p.ftol = Float32(change_tol * 0.1) if change_tol > 0.0 else Float32(1e-4)
-        return p^
-
-    def check_param(self) -> Int:
-        var ret = 1
-        if self.m <= 0:
-            return ret
-        ret += 1
-        if self.epsilon <= Float32(0.0):
-            return ret
-        ret += 1
-        if self.past < 0:
-            return ret
-        ret += 1
-        if self.delta < Float32(0.0):
-            return ret
-        ret += 1
-        if self.max_iterations < 0:
-            return ret
-        ret += 1
-        if self.linesearch < LBFGS_LS_BT_ARMIJO or self.linesearch > LBFGS_LS_BT_STRONG_WOLFE:
-            return ret
-        ret += 1
-        if self.max_linesearch <= 0:
-            return ret
-        ret += 1
-        if self.min_step < Float32(0.0):
-            return ret
-        ret += 1
-        if self.max_step < self.min_step:
-            return ret
-        ret += 1
-        if self.ftol <= Float32(0.0) or self.ftol >= Float32(0.5):
-            return ret
-        ret += 1
-        if self.wolfe <= self.ftol or self.wolfe >= Float32(1.0):
-            return ret
-        ret += 1
-        return 0
-
-
-def host_check_convergence(
-    param: HostLBFGSParam, k: Int, fx: Float32, gnorm: Float32, mut fx_hist: List[Float32]
-) -> Bool:
-    """`check_convergence`, `qn_util.mojo:172`."""
-    var fmag = max(fx, param.epsilon)
-    if gnorm <= param.epsilon * fmag:
-        return True
-    if param.past > 0:
-        if k >= param.past and abs(fx_hist[k % param.past] - fx) <= param.delta * fmag:
-            return True
-        fx_hist[k % param.past] = fx
-    return False
-
-
 def host_lbfgs_search_dir(
-    param: HostLBFGSParam,
+    param: LBFGSParam,
     mut n_vec: Int,
     end_prev: Int,
     S: List[List[Float32]],
@@ -893,7 +672,7 @@ def host_lbfgs_search_dir(
 
 
 def host_ls_success(
-    param: HostLBFGSParam,
+    param: LBFGSParam,
     fx_init: Float32,
     dg_init: Float32,
     fx: Float32,
@@ -905,7 +684,7 @@ def host_ls_success(
     mut width: Float32,
 ) -> Bool:
     """`ls_success`, `qn_linesearch.mojo:52`."""
-    if fx > identical_mul_add(step, dg_test, fx_init):
+    if not lbfgs_armijo_ok(fx, fx_init, step, dg_test):
         width = param.ls_dec
     else:
         if param.linesearch == LBFGS_LS_BT_ARMIJO:
@@ -924,7 +703,7 @@ def host_ls_success(
 
 
 def host_ls_backtrack(
-    param: HostLBFGSParam,
+    param: LBFGSParam,
     mut f: HostGLM,
     mut fx: Float32,
     mut x: List[Float32],
@@ -965,7 +744,7 @@ def host_ls_backtrack(
 
 
 def host_update_and_check(
-    param: HostLBFGSParam,
+    param: LBFGSParam,
     iter: Int,
     lsret: Int,
     mut fx: Float32,
@@ -980,27 +759,11 @@ def host_update_and_check(
     n: Int,
 ) -> Bool:
     """`update_and_check`, `qn_solvers.mojo:70`. Returns `stop`."""
-    var stop = False
-    var converged = False
-    var is_ls_valid = (not isnan(fx)) and (not isinf(fx))
-    var is_ls_non_critical = lsret == LS_INVALID_STEP_MIN or lsret == LS_MAX_ITERS_REACHED
-    var is_ls_in_doubt = is_ls_valid and fx <= fxp + param.ftol and is_ls_non_critical
-    var is_ls_success = lsret == LS_SUCCESS or is_ls_in_doubt
-    if is_ls_valid:
-        converged = host_check_convergence(param, iter, fx, gnorm, fx_hist)
-    if (not is_ls_success) and (not converged):
-        outcode = OPT_LS_FAILED
-        stop = True
-    elif not is_ls_valid:
-        outcode = OPT_NUMERIC_ERROR
-        stop = True
-    elif converged:
-        outcode = OPT_SUCCESS
-        stop = True
-    elif is_ls_in_doubt and fx + param.ftol >= fxp:
-        outcode = OPT_LS_FAILED
-        stop = True
-    if (not is_ls_success) or (not is_ls_valid):
+    var valid = lbfgs_value_ok(fx)
+    var converged = valid and lbfgs_converged(param, iter, fx, gnorm, fx_hist)
+    var restore = False
+    var stop = lbfgs_stop(valid, lsret, fx, fxp, param.ftol, converged, outcode, restore)
+    if restore:
         fx = fxp
         for i in range(n):
             x[i] = xp[i]
@@ -1016,7 +779,7 @@ struct HostQNResult(Copyable, Movable):
 
 
 def host_min_lbfgs[HIST: Bool = False](
-    param: HostLBFGSParam, mut f: HostGLM, mut x: List[Float32], n: Int, history: Int = 0
+    param: LBFGSParam, mut f: HostGLM, mut x: List[Float32], n: Int, history: Int = 0
 ) raises -> HostQNResult:
     """`min_lbfgs`, `qn_solvers.mojo:124`, in its order. `HIST` / `history`
     (lane w530-t11, store_history): the device loop's row after each
@@ -1044,7 +807,7 @@ def host_min_lbfgs[HIST: Bool = False](
     var gnorm = f.grad_norm(grad)
     if param.past > 0:
         fx_hist[0] = fx
-    if host_check_convergence(param, k, fx, gnorm, fx_hist):
+    if lbfgs_converged(param, k, fx, gnorm, fx_hist):
         return HostQNResult(fx, k, OPT_SUCCESS)
     host_ax(drt, Float32(-1.0), grad, n)
     var step = Float32(1.0) / host_nrm2(drt, n)
@@ -1108,25 +871,6 @@ def host_owlqn_objective(
     return ftz(tmp + ftz(l1 * pen))
 
 
-@always_inline
-def host_get_pseudo_grad(x: Float32, dlossx: Float32, c: Float32) -> Float32:
-    """`get_pseudo_grad`, `qn_util.mojo`: `sgn` as an exact +-1 (0 for a
-    NaN), one rounding per branch."""
-    if x != Float32(0.0):
-        var sgn = (
-            Float32(1.0) if Float32(0.0) < x
-            else (Float32(-1.0) if x < Float32(0.0) else Float32(0.0))
-        )
-        return ftz(dlossx + ftz(sgn * c))
-    var dplus = ftz(dlossx + c)
-    var dmins = ftz(dlossx - c)
-    if dmins > Float32(0.0):
-        return dmins
-    if dplus < Float32(0.0):
-        return dplus
-    return Float32(0.0)
-
-
 def host_update_pseudo(
     x: List[Float32], grad: List[Float32], l1: Float32, pg_limit: Int,
     mut pseudo: List[Float32], n: Int,
@@ -1135,26 +879,20 @@ def host_update_pseudo(
     var lim = pg_limit if n > pg_limit else n
     for i in range(n):
         if i < lim:
-            pseudo[i] = ftz(host_get_pseudo_grad(x[i], grad[i], l1))
+            pseudo[i] = ftz(get_pseudo_grad(x[i], grad[i], l1))
         else:
             pseudo[i] = grad[i]
-
-
-@always_inline
-def host_project_orth(x: Float32, y: Float32) -> Float32:
-    """`project_orth`: `ftz(x * y) <= 0 ? 0 : x`."""
-    return Float32(0.0) if ftz(x * y) <= Float32(0.0) else x
 
 
 def host_project_direction(mut drt: List[Float32], pseudo: List[Float32], n: Int):
     """`project_neg_kernel`: `drt[i] = project_orth(drt[i], -1 * pseudo[i])`."""
     for i in range(n):
         var y = ftz(Float32(-1.0) * pseudo[i])
-        drt[i] = host_project_orth(drt[i], y)
+        drt[i] = project_orth(drt[i], y)
 
 
 def host_ls_backtrack_projected(
-    param: HostLBFGSParam,
+    param: LBFGSParam,
     mut f: HostGLM,
     mut fx: Float32,
     mut x: List[Float32],
@@ -1184,7 +922,7 @@ def host_ls_backtrack_projected(
             var xpi = xp[i]
             var xi = ftz(-pseudo_grad[i]) if xpi == Float32(0.0) else xpi
             var moved = ftz(identical_mul_add(step, drt[i], xpi))
-            x[i] = host_project_orth(moved, xi)
+            x[i] = project_orth(moved, xi)
         fx = host_owlqn_objective(f, x, grad, l1, pg_limit)
         ls_iters += 1
         if host_ls_success(
@@ -1200,7 +938,7 @@ def host_ls_backtrack_projected(
 
 
 def host_min_owlqn[HIST: Bool = False](
-    param: HostLBFGSParam, mut f: HostGLM, l1: Float32, pg_limit: Int,
+    param: LBFGSParam, mut f: HostGLM, l1: Float32, pg_limit: Int,
     mut x: List[Float32], n: Int, history: Int = 0,
 ) raises -> HostQNResult:
     """`min_owlqn`, `qn_solvers.mojo`, in its order. `HIST` / `history`: as
@@ -1237,7 +975,7 @@ def host_min_owlqn[HIST: Bool = False](
     var gnorm = f.grad_norm(pseudo)
     if param.past > 0:
         fx_hist[0] = fx
-    if host_check_convergence(param, k, fx, gnorm, fx_hist):
+    if lbfgs_converged(param, k, fx, gnorm, fx_hist):
         return HostQNResult(fx, k, OPT_SUCCESS)
     host_ax(drt, Float32(-1.0), pseudo, n)
     var d_nrm = host_nrm2(drt, n)
@@ -1379,7 +1117,7 @@ def host_qn_fit(
     var n_param = (n_features + (1 if fit_intercept else 0)) * n_targets
     if not warm or len(coef) != n_param:
         coef = List[Float32](length=n_param, fill=Float32(0.0))
-    var param = HostLBFGSParam.from_params(
+    var param = LBFGSParam.from_params(
         grad_tol, change_tol, max_iter, linesearch_max_iter, lbfgs_memory
     )
     var f = HostGLM(
@@ -1395,7 +1133,7 @@ def host_qn_fit(
 
 
 def _host_qn_minimize(
-    param: HostLBFGSParam, mut f: HostGLM, l1: Float32, pg_limit: Int, mut coef: List[Float32], n_param: Int,
+    param: LBFGSParam, mut f: HostGLM, l1: Float32, pg_limit: Int, mut coef: List[Float32], n_param: Int,
     history: Int,
 ) raises -> HostQNFit:
     # `qn_minimize`: L-BFGS when `l1 == 0` (exact), OWL-QN otherwise, with
@@ -1414,7 +1152,7 @@ def _host_qn_minimize(
 
 
 def _host_qn_fit_kinked(
-    param: HostLBFGSParam, mut f: HostGLM, l1: Float32, pg_limit: Int, mut coef: List[Float32], n_param: Int,
+    param: LBFGSParam, mut f: HostGLM, l1: Float32, pg_limit: Int, mut coef: List[Float32], n_param: Int,
     history: Int,
 ) raises -> HostQNFit:
     """glm/impl/qn/qn.mojo `_qn_fit_kinked`, in its order: one solve a smoothing width, then the loss's own objective."""

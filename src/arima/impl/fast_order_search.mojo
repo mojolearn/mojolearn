@@ -54,7 +54,7 @@ from max.gpu.host import DeviceContext, DeviceBuffer, HostBuffer
 from core.neural_context import process_ctx
 from arima.estimator import _DEVCTX_SLOT, _upload_f32, _write_list_f32, _write_list_i32
 from arima.impl.batched_arima import _refuse_non_finite, canonical_nan
-from arima.impl.batched_fit import ARIMA_FIT_H, arima_fit_params
+from arima.impl.fit_words import ARIMA_FIT_H, arima_fit_params
 from arima.impl.batched_kalman import (
     KalmanWorkspace, eval_ws_fits, fast_kalman_init_into, _launch_loop_ll_only,
 )
@@ -67,7 +67,7 @@ from arima.impl.timeSeries.arima_helpers import batched_jones_transform
 from arima.impl.tsa.arima_common import ARIMAOrder, ARIMAParams, pack, unpack, validate_order
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_mul_add
 from tsa.impl.timeSeries.arima_helpers import prepare_data
-from glm.impl.qn.qn_util import LBFGSParam
+from core.lbfgs_words import LBFGSParam
 
 
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-37-series (owner);

@@ -34,7 +34,6 @@ in `ist` (field-major, `ist[f * bs + b]`), the per-series floats in `fst`.
 
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, thread_idx
-from std.math import isinf, isnan
 
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from std.memory import unsafe_memcpy
@@ -43,7 +42,6 @@ from arima.impl.fast_eval_ws import FastEvalWS
 from arima.impl.lbfgs_device import (
     LBFGS_TPB,
     _search_dir,
-    d_armijo_ok,
     d_check_convergence,
     d_dot,
     d_nrm_max,
@@ -56,17 +54,17 @@ from checks.numerics import (
     identical_mul,
     identical_mul_add,
 )
-from glm.impl.qn.qn_util import (
+from core.lbfgs_words import (
     LS_INVALID_DIR,
     LS_INVALID_STEP,
     LS_INVALID_STEP_MAX,
     LS_INVALID_STEP_MIN,
     LS_MAX_ITERS_REACHED,
     LS_SUCCESS,
-    OPT_LS_FAILED,
-    OPT_NUMERIC_ERROR,
-    OPT_SUCCESS,
     LBFGSParam,
+    lbfgs_armijo_ok,
+    lbfgs_stop,
+    lbfgs_value_ok,
 )
 
 #: The per-series solver, measured: FAST + Apple M3 A/B autoarima
@@ -176,28 +174,11 @@ def _verdict(
     var f = fst[unsafe_offset=F_FX * bs + b]
     var fp = fst[unsafe_offset=F_FXP * bs + b]
     var ls = Int(ist[unsafe_offset=I_LSRET * bs + b])
-    var stop = False
-    var converged = False
     var code = Int(ist[unsafe_offset=I_RETCODE * bs + b])
-    var is_ls_valid = (not isnan(f)) and (not isinf(f))
-    var is_ls_non_critical = ls == LS_INVALID_STEP_MIN or ls == LS_MAX_ITERS_REACHED
-    var is_ls_in_doubt = is_ls_valid and f <= fp + ftol and is_ls_non_critical
-    var is_ls_success = ls == LS_SUCCESS or is_ls_in_doubt
-    if is_ls_valid:
-        converged = d_check_convergence(k, f, g, fx_hist, b * past, past, epsilon, delta)
-    if (not is_ls_success) and (not converged):
-        code = OPT_LS_FAILED
-        stop = True
-    elif not is_ls_valid:
-        code = OPT_NUMERIC_ERROR
-        stop = True
-    elif converged:
-        code = OPT_SUCCESS
-        stop = True
-    elif is_ls_in_doubt and f + ftol >= fp:
-        code = OPT_LS_FAILED
-        stop = True
-    var restore = (not is_ls_success) or (not is_ls_valid)
+    var valid = lbfgs_value_ok(f)
+    var converged = valid and d_check_convergence(k, f, g, fx_hist, b * past, past, epsilon, delta)
+    var restore = False
+    var stop = lbfgs_stop(valid, ls, f, fp, ftol, converged, code, restore)
     ist[unsafe_offset=I_RETCODE * bs + b] = Int32(code)
     if restore:
         fst[unsafe_offset=F_FX * bs + b] = fp
@@ -299,7 +280,7 @@ def async_step_kernel(
     ist[unsafe_offset=I_LSITERS * bs + b] = lsi
     var s = fst[unsafe_offset=F_STEP * bs + b]
     var still = False
-    if d_armijo_ok(fst[unsafe_offset=F_FX * bs + b], fst[unsafe_offset=F_FXINIT * bs + b], s, fst[unsafe_offset=F_DGTEST * bs + b]):
+    if lbfgs_armijo_ok(fst[unsafe_offset=F_FX * bs + b], fst[unsafe_offset=F_FXINIT * bs + b], s, fst[unsafe_offset=F_DGTEST * bs + b]):
         ist[unsafe_offset=I_LSRET * bs + b] = Int32(LS_SUCCESS)
         ist[unsafe_offset=I_SEARCHING * bs + b] = 0
     elif s < min_step:

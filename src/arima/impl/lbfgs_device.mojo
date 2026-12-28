@@ -10,13 +10,13 @@ step) and the per-series solver (`arima/impl/fast_lbfgs_async.mojo`, the
 start kernel and the two-loop recursion; one "any series still running" word
 every few rounds). `batched_fit.mojo::batched_min_lbfgs` picks between them.
 
-THE SAME ARITHMETIC AS THE HOST COLUMN, SERIES BY SERIES. Each function
-below is the device spelling of one in `arima/impl/lbfgs_host.mojo` (which
-the host oracle `arima/host/arima_oracle.mojo::_batched_min_lbfgs` runs):
-the same serial ascending folds over a series' `n <= ~20` parameters
-(`dot_at`, `nrm2_at`, `nrm_max_at`), the same decision rules (`armijo_ok`,
-`check_convergence_at`, `lbfgs_verdict`) and the same two-loop recursion
-(`lbfgs_search_dir_at`). Every product is `identical_mul` and every
+THE SAME ARITHMETIC AS THE HOST COLUMN, SERIES BY SERIES: the decisions
+(the Armijo test, the two convergence tests, the verdict) are
+core/lbfgs_words.mojo's on both columns, and the serial ascending folds over
+a series' `n <= ~20` parameters and the two-loop recursion are the statements
+of `arima/host/arima_oracle.mojo` (`_dot_at`, `_nrm2_at`, `_nrm_max_at`,
+`_lbfgs_search_dir`) over a pointer and a base instead of a List. In those
+every product is `identical_mul` and every
 quotient `identical_div` here, where the host writes `*` and `/`: under
 IDENTICAL those are the correctly rounded operation the host's statement
 computes (no operand of a quotient is subnormal: each is a flushed fold or a
@@ -31,7 +31,7 @@ axis (thousands per batch). Nothing folds ACROSS series.
 
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, thread_idx
-from std.math import inf, isinf, isnan
+from std.math import inf, isinf
 
 from checks.numerics import (
     ftz,
@@ -40,7 +40,7 @@ from checks.numerics import (
     identical_mul_add,
     identical_sqrt,
 )
-from glm.impl.qn.qn_util import (
+from core.lbfgs_words import (
     FLOAT_EPSILON,
     LS_INVALID_DIR,
     LS_INVALID_STEP,
@@ -48,10 +48,14 @@ from glm.impl.qn.qn_util import (
     LS_INVALID_STEP_MIN,
     LS_MAX_ITERS_REACHED,
     LS_SUCCESS,
-    OPT_LS_FAILED,
     OPT_MAX_ITERS_REACHED,
     OPT_NUMERIC_ERROR,
     OPT_SUCCESS,
+    lbfgs_armijo_ok,
+    lbfgs_change_small,
+    lbfgs_gradient_small,
+    lbfgs_stop,
+    lbfgs_value_ok,
 )
 
 comptime FP = MutPointer[Float32, MutAnyOrigin]
@@ -72,7 +76,7 @@ def _raise_flag(flag: IP):
 
 
 # ---------------------------------------------------------------------------
-# the folds (`lbfgs_host.mojo`'s, over a pointer and a base)
+# the folds, over a pointer and a base
 # ---------------------------------------------------------------------------
 
 
@@ -100,13 +104,8 @@ def d_nrm2(v: FP, base: Int, n: Int) -> Float32:
 
 
 # ---------------------------------------------------------------------------
-# the decision rules
+# the convergence test over a series' history (its two tests: core/lbfgs_words.mojo)
 # ---------------------------------------------------------------------------
-
-
-@always_inline
-def d_armijo_ok(fx: Float32, fx_init: Float32, step: Float32, dg_test: Float32) -> Bool:
-    return not (fx > identical_mul_add(step, dg_test, fx_init))
 
 
 @always_inline
@@ -114,11 +113,10 @@ def d_check_convergence(
     k: Int, fx: Float32, gnorm: Float32, fx_hist: FP, hist_base: Int,
     past: Int, epsilon: Float32, delta: Float32,
 ) -> Bool:
-    var fmag = max(fx, epsilon)
-    if gnorm <= identical_mul(epsilon, fmag):
+    if lbfgs_gradient_small(fx, gnorm, epsilon):
         return True
     if past > 0:
-        if k >= past and abs(fx_hist[unsafe_offset=hist_base + k % past] - fx) <= identical_mul(delta, fmag):
+        if k >= past and lbfgs_change_small(fx_hist[unsafe_offset=hist_base + k % past], fx, epsilon, delta):
             return True
         fx_hist[unsafe_offset=hist_base + k % past] = fx
     return False
@@ -255,7 +253,7 @@ def lbfgs_accept_kernel(
     fx[unsafe_offset=b] = fxc[unsafe_offset=b]
     ls_iters[unsafe_offset=b] = ls_iters[unsafe_offset=b] + 1
     var s = step[unsafe_offset=b]
-    if d_armijo_ok(fx[unsafe_offset=b], fx_init[unsafe_offset=b], s, dg_test[unsafe_offset=b]):
+    if lbfgs_armijo_ok(fx[unsafe_offset=b], fx_init[unsafe_offset=b], s, dg_test[unsafe_offset=b]):
         lsret[unsafe_offset=b] = Int32(LS_SUCCESS)
         searching[unsafe_offset=b] = 0
     elif s < min_step:
@@ -327,32 +325,14 @@ def lbfgs_verdict_kernel(
     var k = Int(k_in)
     var g = d_nrm_max(grad, b * n, n)
     gnorm[unsafe_offset=b] = g
-    # `lbfgs_verdict`
     var f = fx[unsafe_offset=b]
     var fp = fxp[unsafe_offset=b]
     var ls = Int(lsret[unsafe_offset=b])
-    var stop = False
-    var converged = False
     var code = Int(retcode[unsafe_offset=b])
-    var is_ls_valid = (not isnan(f)) and (not isinf(f))
-    var is_ls_non_critical = ls == LS_INVALID_STEP_MIN or ls == LS_MAX_ITERS_REACHED
-    var is_ls_in_doubt = is_ls_valid and f <= fp + ftol and is_ls_non_critical
-    var is_ls_success = ls == LS_SUCCESS or is_ls_in_doubt
-    if is_ls_valid:
-        converged = d_check_convergence(k, f, g, fx_hist, b * past, past, epsilon, delta)
-    if (not is_ls_success) and (not converged):
-        code = OPT_LS_FAILED
-        stop = True
-    elif not is_ls_valid:
-        code = OPT_NUMERIC_ERROR
-        stop = True
-    elif converged:
-        code = OPT_SUCCESS
-        stop = True
-    elif is_ls_in_doubt and f + ftol >= fp:
-        code = OPT_LS_FAILED
-        stop = True
-    var restore = (not is_ls_success) or (not is_ls_valid)
+    var valid = lbfgs_value_ok(f)
+    var converged = valid and d_check_convergence(k, f, g, fx_hist, b * past, past, epsilon, delta)
+    var restore = False
+    var stop = lbfgs_stop(valid, ls, f, fp, ftol, converged, code, restore)
     retcode[unsafe_offset=b] = Int32(code)
     if restore:
         fx[unsafe_offset=b] = fp

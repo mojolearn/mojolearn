@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""`LBFGSParam`, the return codes, `check_convergence`, `lbfgs_search_dir`.
+"""`lbfgs_search_dir` and OWL-QN's vector kernels. (`LBFGSParam`, the return codes, the convergence test, `project_orth`
+and `get_pseudo_grad` are core/lbfgs_words.mojo's, which the CPU column and ARIMA's batched solver read too.)
 
 Reference: `cuml/cpp/src/glm/qn/qn_util.cuh` (cuML `00094f7`). WHOLE FILE
 since 2026-09-01: `project_orth`, `get_pseudo_grad`, `op_project` and
@@ -46,6 +47,7 @@ from std.sys.info import is_apple_gpu
 from std.memory import bitcast
 
 from core.column_stats import STATS_TPB
+from core.lbfgs_words import LBFGSParam, get_pseudo_grad, project_orth
 from core.pinned_reduce import pinned_block_sum
 from glm.impl.qn.simple_mat.dense import (
     VEC_ELEM_TPB,
@@ -61,139 +63,7 @@ from glm.impl.qn.simple_mat.dense import (
     read_scalars,
     squared_norm,
 )
-from glm.impl.linear_model.qn import QNParams
 from checks.numerics import ftz, identical_mul_add
-
-
-# `LINE_SEARCH_ALGORITHM`, `qn_util.cuh:30-35`
-comptime LBFGS_LS_BT_ARMIJO = 1
-comptime LBFGS_LS_BT = 2
-comptime LBFGS_LS_BT_WOLFE = 2
-comptime LBFGS_LS_BT_STRONG_WOLFE = 3
-
-# `LINE_SEARCH_RETCODE`, `:37-44`
-comptime LS_SUCCESS = 0
-comptime LS_INVALID_STEP_MIN = 1
-comptime LS_INVALID_STEP_MAX = 2
-comptime LS_MAX_ITERS_REACHED = 3
-comptime LS_INVALID_DIR = 4
-comptime LS_INVALID_STEP = 5
-
-# `OPT_RETCODE`, `:46-52`
-comptime OPT_SUCCESS = 0
-comptime OPT_NUMERIC_ERROR = 1
-comptime OPT_LS_FAILED = 2
-comptime OPT_MAX_ITERS_REACHED = 3
-comptime OPT_INVALID_ARGS = 4
-
-#: `std::numeric_limits<float>::epsilon()`
-comptime FLOAT_EPSILON = Float32(1.1920928955078125e-7)
-
-
-@fieldwise_init
-struct LBFGSParam(ImplicitlyCopyable, Copyable, Movable):
-    """`LBFGSParam<T>` (`qn_util.cuh:54-122`) with T = float."""
-
-    var m: Int
-    var epsilon: Float32
-    var past: Int
-    var delta: Float32
-    var max_iterations: Int
-    var linesearch: Int
-    var max_linesearch: Int
-    var min_step: Float32
-    var max_step: Float32
-    var ftol: Float32
-    var wolfe: Float32
-    var ls_dec: Float32
-    var ls_inc: Float32
-
-    @staticmethod
-    def defaults() -> Self:
-        """The default constructor, `qn_util.cuh:71-86`. NOTE `linesearch =
-        LBFGS_LS_BT_ARMIJO`: cuML's shipped line search is backtracking
-        Armijo; the Wolfe arms of `ls_success` exist and are not reached
-        from the Python door, which never sets this field."""
-        return Self(
-            6, Float32(1e-5), 0, Float32(0.0), 0, LBFGS_LS_BT_ARMIJO, 20,
-            Float32(1e-20), Float32(1e20), Float32(1e-4), Float32(0.9),
-            Float32(0.5), Float32(2.1),
-        )
-
-    @staticmethod
-    def from_params(pams: QNParams) -> Self:
-        """`explicit LBFGSParam(const qn_params&)`, `qn_util.cuh:88-98`:
-        `m = lbfgs_memory`, `epsilon = grad_tol`, `past = change_tol > 0 ?
-        10 : 0`, `delta = change_tol`, `max_iterations = max_iter`,
-        `max_linesearch = linesearch_max_iter`, `ftol = change_tol > 0 ?
-        change_tol * 0.1 : 1e-4`. The products are double then narrowed,
-        as `T(pams.change_tol * 0.1)` is."""
-        var p = Self.defaults()
-        p.m = pams.lbfgs_memory
-        p.epsilon = Float32(pams.grad_tol)
-        p.past = 10 if pams.change_tol > 0.0 else 0
-        p.delta = Float32(pams.change_tol)
-        p.max_iterations = pams.max_iter
-        p.max_linesearch = pams.linesearch_max_iter
-        p.ftol = Float32(pams.change_tol * 0.1) if pams.change_tol > 0.0 else Float32(1e-4)
-        return p^
-
-    def check_param(self) -> Int:
-        """`check_param`, `qn_util.cuh:100-121`: 0 if valid, else the 1-based
-        index of the first failing test."""
-        var ret = 1
-        if self.m <= 0:
-            return ret
-        ret += 1
-        if self.epsilon <= Float32(0.0):
-            return ret
-        ret += 1
-        if self.past < 0:
-            return ret
-        ret += 1
-        if self.delta < Float32(0.0):
-            return ret
-        ret += 1
-        if self.max_iterations < 0:
-            return ret
-        ret += 1
-        if self.linesearch < LBFGS_LS_BT_ARMIJO or self.linesearch > LBFGS_LS_BT_STRONG_WOLFE:
-            return ret
-        ret += 1
-        if self.max_linesearch <= 0:
-            return ret
-        ret += 1
-        if self.min_step < Float32(0.0):
-            return ret
-        ret += 1
-        if self.max_step < self.min_step:
-            return ret
-        ret += 1
-        if self.ftol <= Float32(0.0) or self.ftol >= Float32(0.5):
-            return ret
-        ret += 1
-        if self.wolfe <= self.ftol or self.wolfe >= Float32(1.0):
-            return ret
-        ret += 1
-        return 0
-
-
-def check_convergence(
-    param: LBFGSParam,
-    k: Int,
-    fx: Float32,
-    gnorm: Float32,
-    mut fx_hist: List[Float32],
-) -> Bool:
-    """`check_convergence`, `qn_util.cuh:147-169`."""
-    var fmag = max(fx, param.epsilon)
-    if gnorm <= param.epsilon * fmag:
-        return True
-    if param.past > 0:
-        if k >= param.past and abs(fx_hist[k % param.past] - fx) <= param.delta * fmag:
-            return True
-        fx_hist[k % param.past] = fx
-    return False
 
 
 @always_inline
@@ -514,7 +384,8 @@ def lbfgs_search_dir_resolve(
 # The l1 solver never differentiates `|w|`. It works with a PSEUDO-GRADIENT,
 # which is the subgradient of the l1 term chosen to point downhill, and it
 # keeps every step inside the orthant the current point is in by projecting.
-# Those are the two operators below and they are the whole of what makes
+# Those are core/lbfgs_words.mojo's `project_orth` and `get_pseudo_grad`,
+# applied by the two kernels below, and they are the whole of what makes
 # OWL-QN different from L-BFGS. DEVIATION 552.
 #
 # BOTH ARE DISCRETE FUNCTIONS OF A FLOAT, which is IDENTITY_PATHS row 32's
@@ -527,47 +398,6 @@ def lbfgs_search_dir_resolve(
 # l1 fit is asked for. That is why every operand is flushed through `ftz`
 # before it is compared and why the l1 arm's identity claim is about a
 # SPARSITY PATTERN as well as about bits.
-
-
-@always_inline
-def project_orth(x: Float32, y: Float32) -> Float32:
-    """`project_orth(x, y)`, `qn_util.cuh:131-134`: `x * y <= 0 ? 0 : x`.
-
-    Note `<=`, so a product of exactly zero projects to zero, and note that
-    a NaN product fails the test and returns `x` unchanged, which is theirs.
-    """
-    return Float32(0.0) if ftz(x * y) <= Float32(0.0) else x
-
-
-@always_inline
-def get_pseudo_grad(x: Float32, dlossx: Float32, c: Float32) -> Float32:
-    """`get_pseudo_grad(x, dlossx, C)`, `qn_util.cuh:236-245`.
-
-        if (x != 0) return dlossx + sgn(x) * C;
-        dplus = dlossx + C; dmins = dlossx - C;
-        if (dmins > 0) return dmins;
-        if (dplus < 0) return dplus;
-        return 0;
-
-    `raft::sgn` returns an **int** (`raft/core/math.hpp:706-710`,
-    `(T(0) < val) - (val < T(0))`), so `sgn(x) * C` is an exact +C or -C and
-    the add is one rounding. It is written that way here rather than as a
-    copysign because `sgn` of a NaN is 0 on their side, which makes the
-    first branch `dlossx + 0`, and a copysign would not.
-    """
-    if x != Float32(0.0):
-        var sgn = (
-            Float32(1.0) if Float32(0.0) < x
-            else (Float32(-1.0) if x < Float32(0.0) else Float32(0.0))
-        )
-        return ftz(dlossx + ftz(sgn * c))
-    var dplus = ftz(dlossx + c)
-    var dmins = ftz(dlossx - c)
-    if dmins > Float32(0.0):
-        return dmins
-    if dplus < Float32(0.0):
-        return dplus
-    return Float32(0.0)
 
 
 def pseudo_grad_kernel(

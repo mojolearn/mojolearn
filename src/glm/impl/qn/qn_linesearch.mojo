@@ -31,7 +31,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from glm.impl.qn.glm_base import GLMWithData, QN_FAST_LS_BATCH, QNF_LS_K
 from glm.impl.qn.glm_linear import nrm1
-from glm.impl.qn.qn_util import (
+from core.lbfgs_words import (
     LBFGS_LS_BT_ARMIJO,
     LBFGS_LS_BT_WOLFE,
     LBFGSParam,
