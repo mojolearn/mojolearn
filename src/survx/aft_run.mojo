@@ -12,8 +12,8 @@ the decisions the door (bindings/survx_aft_door.mojo) made on the model kind, on
 Wave 2 (2026-12-04): every other decision of the door, on typed values only, the same expression at the same
 point with the same words:
 
-    aft_check_penalizer / _l1 / _intercept / _model_ancillary / _ancillary / _initial_point
-                         penalizer >= 0, l1_ratio 0, fit_intercept, no model_ancillary / ancillary / initial_point
+    aft_check_penalizer / _l1            penalizer >= 0, l1_ratio 0
+    aft_check_ancillary / _shape         a model with an ancillary parameter; the matrix's rows and columns
     aft_check_durations  at least two subjects, positive durations
     aft_check_rows       X's rows against the durations
     aft_check_events     event_observed 0 or 1
@@ -21,7 +21,8 @@ point with the same words:
     aft_fit_words        the GPU fit request (survx/aft.mojo FW_*)
     aft_summary          the summary columns from the fitted coefficients and variance (lifelines' columns)
     aft_aic / aft_bic    the information criteria
-    aft_coef_count / aft_log_scale   the covariate count and log scale of a fitted parameter vector
+    aft_log_scale        the log scale of a fitted parameter vector
+    aft_read_own         a read request of a fit whose parameters are not the plain form
     aft_check_read / aft_check_quantile / aft_read_width / aft_curve_read   the read word, p, the read's width
     aft_read_words       the read request (survx/reads.mojo READ_AFT), for the door and the native checks
 
@@ -34,13 +35,14 @@ from core.tails64 import normal_sf2  # the one tail body (survival/common.mojo's
 from survx.aft import (
     AFT_WEIBULL, AFT_EXPONENTIAL, AFT_LOGNORMAL, AFT_LOGLOGISTIC, AftFit, aft_has_scale, aft_ancillary_sign,
     aft_quantile_eps, RUN_AFT_FIT, FW_LEN, FW_OP, FW_KIND, FW_N, FW_P, FW_X, FW_T, FW_D, FW_WT, FW_PEN, FW_PREC,
-    FW_RPREC, FW_MAXSTEPS, FW_PARAMS, FW_VAR, FW_GRAD, FW_MEAN, FW_STD, FW_TIMELINE, FW_SCALARS, FW_INIT,
+    FW_RPREC, FW_MAXSTEPS, FW_PARAMS, FW_VAR, FW_GRAD, FW_MEAN, FW_STD, FW_TIMELINE, FW_SCALARS, FW_INIT, FW_XA, FW_Q, FW_IC,
     AFT_SURVIVAL, AFT_CUMULATIVE_HAZARD, AFT_PERCENTILE, AFT_EXPECTATION,
 )
 from survx.reads import (
     ReadWords, READ_AFT, R_M, R_P, R_NT, R_KIND, R_READ, R_EPS, R_LOGS, R_X, R_PARAMS, R_TIMES, R_DST, R_NPARAMS,
-    R_NDST,
+    R_NDST, R_OWN, R_XA, R_IC, R_Q, R_SC,
 )
+from survx.aft_body import AftLayout
 
 #: fit_options' defaults (lifelines')
 comptime AFT_PRECISION: Float64 = 1.0e-7
@@ -95,27 +97,22 @@ def aft_check_l1(l1: Float64, who: String) raises:
                     + "use penalizer (an L2 penalty on the standardized coefficients)")
 
 
-def aft_check_intercept(fit_intercept: Bool, who: String) raises:
-    if not fit_intercept:
-        raise Error("ValueError: " + who + ": fit_intercept=False is not available; the intercept is always fitted")
+def aft_check_ancillary(kind: Int, given: Bool, who: String) raises:
+    """Ancillary covariates go with a model that has an ancillary parameter."""
+    if given and not aft_has_scale(kind):
+        raise Error("ValueError: " + who + ": the exponential model has no ancillary parameter (its shape is 1): "
+                    + "ancillary and model_ancillary belong to the Weibull, log-normal and log-logistic models")
 
 
-def aft_check_model_ancillary(model_ancillary: Bool, who: String) raises:
-    if model_ancillary:
-        raise Error("ValueError: " + who + ": model_ancillary=True is not available; the scale parameter has an "
-                    + "intercept only")
-
-
-def aft_check_ancillary(ancillary_none: Bool, ancillary_false: Bool, who: String) raises:
-    """`ancillary_false`: the argument is exactly the bool False."""
-    if not ancillary_none and not ancillary_false:
-        raise Error("ValueError: " + who + ": ancillary covariates are not available; leave ancillary False")
-
-
-def aft_check_initial_point(given: Bool, who: String) raises:
-    if given:
-        raise Error("ValueError: " + who + ": initial_point is not available; the fit starts from the pinned point "
-                    + "(the intercept at the weighted mean log duration)")
+def aft_check_ancillary_shape(count: Int, cols: Int, n: Int, q: Int, who: String) raises:
+    """The ancillary covariates of n rows: a matrix, of q columns where q >= 0 (a prediction's: the fit's)."""
+    if cols < 1:
+        raise Error("ValueError: " + who + ": ancillary must be two-dimensional, one row per row of X")
+    if count != n * cols:
+        raise Error("ValueError: " + who + ": ancillary has " + String(count // cols) + " rows for " + String(n))
+    if q >= 0 and cols != q:
+        raise Error("ValueError: " + who + ": ancillary has " + String(cols) + " columns; the model was fitted with "
+                    + String(q))
 
 
 def aft_check_durations(dur: F64P, n: Int, who: String) raises:
@@ -152,9 +149,10 @@ def aft_check_options(precision: Float64, r_precision: Float64, max_steps: Int, 
 
 def aft_fit_words(kind: Int, n: Int, p: Int, x: F64P, dur: F64P, ev: F64P, wt: F64P, penalizer: Float64,
                   precision: Float64, r_precision: Float64, max_steps: Int, o_params: Int, o_var: Int, o_grad: Int,
-                  o_mean: Int, o_std: Int, o_timeline: Int, o_scalars: Int, init_addr: Int = 0) -> List[Int]:
-    """The AFT fit request on the GPU image (survx/aft.mojo FW_*). `init_addr` (fast-kernels2): a fast fit's
-    initial_point words, 0 for the pinned start."""
+                  o_mean: Int, o_std: Int, o_timeline: Int, o_scalars: Int, init_addr: Int = 0, xa_addr: Int = 0,
+                  q: Int = 0, intercept: Bool = True) -> List[Int]:
+    """The AFT fit request on the GPU image (survx/aft.mojo FW_*). `init_addr`: initial_point's words, 0 for the
+    pinned start; `xa_addr`, `q` and `intercept` as `aft_fit`'s."""
     var words = List[Int](length=FW_LEN, fill=0)
     words[FW_OP] = RUN_AFT_FIT
     words[FW_KIND] = kind
@@ -176,6 +174,9 @@ def aft_fit_words(kind: Int, n: Int, p: Int, x: F64P, dur: F64P, ev: F64P, wt: F
     words[FW_TIMELINE] = o_timeline
     words[FW_SCALARS] = o_scalars
     words[FW_INIT] = init_addr
+    words[FW_XA] = xa_addr
+    words[FW_Q] = q
+    words[FW_IC] = 1 if intercept else 0
     return words^
 
 
@@ -213,13 +214,8 @@ def aft_bic(ll: Float64, big_p: Int, n: Int) -> Float64:
 # ---------------------------------------------------------------- predict (wave 2)
 
 
-@always_inline
-def aft_coef_count(kind: Int, big_p: Int) -> Int:
-    """The covariates of a fitted parameter vector of big_p words."""
-    return big_p - (2 if aft_has_scale(kind) else 1)
-
-
 def aft_log_scale(kind: Int, params: F64P, big_p: Int) -> Float64:
+    """The one log scale of a plain fit (`AftLayout.plain`)."""
     return mul(aft_ancillary_sign(kind), params[unsafe_offset=big_p - 1]) if aft_has_scale(kind) else 0.0
 
 
@@ -242,6 +238,16 @@ def aft_check_quantile(q: Float64, who: String) raises:
 @always_inline
 def aft_read_width(read_kind: Int, nt: Int) -> Int:
     return nt if aft_curve_read(read_kind) else 1
+
+
+def aft_read_own(mut words: ReadWords, lay: AftLayout, xa: Int):
+    """The read of a fit with ancillary covariates (`xa`, m x q) or without an intercept: each row has its own log
+    scale, from the published parameters (survx/reads.mojo R_OWN)."""
+    words.set(R_OWN, 1)
+    words.set(R_XA, xa)
+    words.set(R_IC, lay.ic)
+    words.set(R_Q, lay.q)
+    words.set(R_SC, lay.sc)
 
 
 def aft_read_words(kind: Int, read_kind: Int, q: Float64, m: Int, p: Int, nt: Int, log_scale: Float64, x: Int,

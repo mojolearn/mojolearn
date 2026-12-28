@@ -41,6 +41,8 @@ comptime NS_TRY = 5  # the line search's tries so far
 comptime NS_PEN = 6  # the penalty c (penalizer x weight total)
 comptime NS_PREC = 7
 comptime NS_RPREC = 8
+comptime NS_Q = 9  # the ancillary parameter's slopes (an integer), penalized as the location's are
+comptime NS_LOC = 10  # where they begin among the parameters (an integer)
 comptime NS_VEC = 16
 
 comptime AFT_RUNNING = 0
@@ -133,7 +135,13 @@ def aft_step_body(ns: WP64, at_b: Int, ll: Int, grad: Int, hess: Int, p: Int, bi
             ns[unsafe_offset=hess + l * big_p + k] = v
     var c = ns[unsafe_offset=NS_PEN]
     if not deq(c, D64_ZERO):
-        for j in range(p):  # small-loop(p: the standardized slopes, the only penalized parameters)
+        for j in range(p):  # small-loop(p: the standardized slopes; no intercept is penalized)
+            var bj = ns[unsafe_offset=at_b + j]
+            ns[unsafe_offset=ll] = dsub(ns[unsafe_offset=ll], dmul(dmul(D64_HALF, c), dmul(bj, bj)))
+            ns[unsafe_offset=grad + j] = dsub(ns[unsafe_offset=grad + j], dmul(c, bj))
+            ns[unsafe_offset=hess + j * big_p + j] = dsub(ns[unsafe_offset=hess + j * big_p + j], c)
+        for a in range(Int(ns[unsafe_offset=NS_Q])):  # small-loop(the ancillary parameter's slopes)
+            var j = Int(ns[unsafe_offset=NS_LOC]) + a
             var bj = ns[unsafe_offset=at_b + j]
             ns[unsafe_offset=ll] = dsub(ns[unsafe_offset=ll], dmul(dmul(D64_HALF, c), dmul(bj, bj)))
             ns[unsafe_offset=grad + j] = dsub(ns[unsafe_offset=grad + j], dmul(c, bj))
