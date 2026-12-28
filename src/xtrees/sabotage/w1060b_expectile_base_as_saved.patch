@@ -1,10 +1,10 @@
 diff --git a/xtrees/tree_import.mojo b/xtrees/tree_import.mojo
 --- a/xtrees/tree_import.mojo
 +++ b/xtrees/tree_import.mojo
-@@ -541,5 +541,5 @@
-                 raise Error("NotImplementedError: XGBoost JSON model: reg:expectileerror of several expectile_alpha"
-                             + " values is read when base_score holds one value an expectile, each above the one"
-                             + " before it")
+@@ -539,5 +539,5 @@
+             var y = ftz(ftz(margins[j] - margins[j - 1]) - IMP_EXPECTILE_GAP)
+             if y < IMP_EXPECTILE_GAP:  # equal or descending values: the least margin, ln(1e-6), as XGBoost 3.4.1 answers
+                 y = IMP_EXPECTILE_GAP
 -            margins[j] = ftz(y + ftz(identical_log(-special_expm1(-y))))
 +            margins[j] = ftz(margins[j])  # SABOTAGE w1060b-expectile-base-as-saved
      return margins^

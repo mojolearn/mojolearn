@@ -530,17 +530,15 @@ def _xgb_base_margins(mut f: ImportedForest, name: String, base: List[Float32],
     """The base margin of every output, and `f.objective`: base_score (one value for all, or one an output) through
     `_xgb_objective`. Several expectiles: the first is itself, and output j's margin is the one whose step
     log(1 + exp(m)) + IMP_EXPECTILE_GAP leads from base_score[j - 1] to base_score[j]: with y that step less the gap,
-    log(exp(y) - 1) = y + log(1 - exp(-y)). Once per load."""
+    log(exp(y) - 1) = y + log(1 - exp(-y)), y at least IMP_EXPECTILE_GAP. Once per load."""
     var margins = List[Float32](capacity=f.n_groups)
     for j in range(f.n_groups):  # small-loop(outputs)
         margins.append(_xgb_objective(f, name, base[j if len(base) > 1 else 0], raw_margin_base))
     if f.objective == IMP_OBJ_EXPECTILES:
         for j in range(f.n_groups - 1, 0, -1):  # small-loop(outputs, the last first: each reads the one before it)
             var y = ftz(ftz(margins[j] - margins[j - 1]) - IMP_EXPECTILE_GAP)
-            if not (y > 0) or isinf(y):
-                raise Error("NotImplementedError: XGBoost JSON model: reg:expectileerror of several expectile_alpha"
-                            + " values is read when base_score holds one value an expectile, each above the one"
-                            + " before it")
+            if y < IMP_EXPECTILE_GAP:  # equal or descending values: the least margin, ln(1e-6), as XGBoost 3.4.1 answers
+                y = IMP_EXPECTILE_GAP
             margins[j] = ftz(y + ftz(identical_log(-special_expm1(-y))))
     return margins^
 
