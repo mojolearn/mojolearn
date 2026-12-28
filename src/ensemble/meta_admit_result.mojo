@@ -85,10 +85,7 @@ construction and a block copy (the member's IMPORT copies over its own row tasks
 """
 from std.memory import bitcast
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call,
-    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_F64, MEMBER_I64,
-    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_F32, MEMBER_I32,
+    MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_F64, MEMBER_I64, MEMBER_I32,
     MEMBER_BOOL,  # lane w550-a2a: RFECV's split<i>_support
     MEMBER_CAN_CLASSIFIER,  # audit w934a: the class count of a fitted copy
 )
@@ -120,6 +117,7 @@ from ensemble.ensemble_member import (
     META_ADA_REGRESSOR, META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
     META_ITERIMP,
     meta_columns_output_bounds,  # lane w520-s5: ColumnTransformer.output_indices_
+    BagForestViews,  # lane w1001: a batched Bagging's trees, one body with its warm fit's
     META_BLOCK_RFE_TAIL, dense_block_view,  # lane w550-a2: RFECV's cv_results_; lane w904a: one body, its copy deleted
 )
 from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR  # lane w25-pipeline: named_steps
@@ -141,8 +139,6 @@ from core.meta_iterimp_words import MetaIterImpSteps  # audit verify-parts: the 
 from xtrees.trees_boost_run import _sub_seed
 from core.state_copy_words import state_copy_refusal  # audit w934a: a refused copy in the user's words
 from core.meta_fitted_copy import meta_fitted_copy  # lane untangle2-meta: the walk's one body, moved unchanged
-from ensemble.forest_member_flags import FM_BLOCK_TREE_IMPORTANCES  # a batched Bagging's per-tree importances
-from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS  # each tree's slice of the forest's node counts
 
 comptime _PENDING = "NotImplementedError: mojolearn core C API: "
 
@@ -739,85 +735,19 @@ body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written on
         raise Error("RuntimeError: mojolearn core C API: the Bagging holds no fitted batched forest")
     ref src = view.plans[0]
     var forest = view.states[0]
-    var scalars = dense_block_view(src, forest, MEMBER_BLOCK_SCALARS)
-    var model = List[MemberMatrix](capacity=5)
-    for i in range(5):  # small-loop(the five model arrays: offsets, colid, quesval, left_child, leaves)
-        model.append(dense_block_view(src, forest, MEMBER_BLOCK_FAMILY + i))
-    var sc = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.data)
-    var n_scalars = scalars.rows * scalars.cols
-    if n_scalars < 6:
-        raise Error("RuntimeError: mojolearn core C API: the batched forest's scalars block is short")
-    var trees = Int(sc[unsafe_offset=1])
-    var outputs = Int(sc[unsafe_offset=3])
-    var offsets = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=model[0].data)
-    if model[0].rows * model[0].cols != trees + 1:
-        raise Error("RuntimeError: mojolearn core C API: the batched forest's offsets do not match its trees")
-    # each tree's own feature importances, kept by the batched fit (FM_FLAG_TREE_IMPORTANCE: the forest's importance
-    # body's per-tree vectors, ensemble/randomforest.mojo / ensemble/host/importance.mojo). Lane w6-core: the block is
-    # in the forest's index walk (ensemble/forest_member_run.mojo `_block_of`), so a saved and reloaded Bagging keeps
-    # it; a forest that holds none (a file written before that) hands trees without feature_importances_
-    var features = Int(sc[unsafe_offset=0])
-    var tree_imp = MemberMatrix()
-    try:
-        tree_imp = dense_block_view(src, forest, FM_BLOCK_TREE_IMPORTANCES)
-    except:
-        tree_imp = MemberMatrix()
-    var with_imp = tree_imp.data != 0 and tree_imp.rows == trees and tree_imp.cols == features and features > 0
-    # THE NODE COUNTS (ensemble/forest_member_flags.mojo): the forest's per-node training row counts, sliced per tree
-    # as the model arrays are, so a tree handed out answers TreeExplainer without data; a forest that holds none (a
-    # file written before they were kept) hands trees without them
-    var node_counts = MemberMatrix()
-    try:
-        node_counts = dense_block_view(src, forest, FM_BLOCK_NODE_COUNTS)
-    except:
-        node_counts = MemberMatrix()
-    var with_counts = node_counts.data != 0 and node_counts.rows * node_counts.cols == model[1].rows * model[1].cols
+    # (lane w1001: the forest's views and a tree's slice of them are ensemble/ensemble_member.mojo `BagForestViews`, one
+    # body with a warm bag's; each tree's own importances and node counts with it)
+    var views = BagForestViews(src, forest)
     var labels = _code_labels(List[Int32](), view.classes)
     var n = 0  # the unit kinds' one nested estimator (`_nested_of`)
-    for u in range(trees):  # driver-loop: over the member trees (one construction, slice and mint each)
-        var lo = Int(offsets[unsafe_offset=u])
-        var nodes = Int(offsets[unsafe_offset=u + 1]) - lo
-        var own_scalars = List[Float64](capacity=n_scalars)
-        for k in range(n_scalars):  # small-loop(the forest's scalars and metadata words)
-            own_scalars.append(sc[unsafe_offset=k])
-        own_scalars[1] = 1.0
-        own_scalars[2] = Float64(nodes)
-        if Int(sc[unsafe_offset=5]) >= 1 and n_scalars > 6:  # (w7-audit: word 6 read only when the block holds it)
-            own_scalars[6] = 1.0  # the RF metadata's tree count (ensemble/forest_member_run.mojo `_scalars`)
-        var own_offsets: List[Int32] = [Int32(0), Int32(nodes)]
+    for u in range(views.trees):  # driver-loop: over the member trees (one construction, slice and mint each)
         var keys = List[String]()
         var values = List[SchemaValue]()
         _member_keys(record, view, n, u, keys, values)
         var made = member_host_new_named(record.nested_index[n], keys, values)
         var family = made.plan.family
         try:
-            var parts = List[MemberMatrix](capacity=6)
-            parts.append(MemberMatrix(Int(own_offsets.unsafe_ptr()), 1, 2, MEMBER_I32))
-            parts.append(MemberMatrix(model[1].data + 4 * lo, 1, nodes, MEMBER_I32))
-            parts.append(MemberMatrix(model[2].data + 4 * lo, 1, nodes, MEMBER_F32))
-            parts.append(MemberMatrix(model[3].data + 4 * lo, 1, nodes, MEMBER_I32))
-            parts.append(MemberMatrix(model[4].data + 4 * lo * outputs, nodes, outputs, MEMBER_F32))
-            var names: List[Int] = [MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_FAMILY + 1, MEMBER_BLOCK_FAMILY + 2,
-                                    MEMBER_BLOCK_FAMILY + 3, MEMBER_BLOCK_FAMILY + 4]
-            if with_imp:
-                # its row of the per-tree importances: the tree's feature_importances_ (after block 0, which clears them)
-                parts.append(MemberMatrix(tree_imp.data + 4 * u * features, 1, features, MEMBER_F32))
-                names.append(MEMBER_BLOCK_FEATURE_IMPORTANCES)
-            if with_counts:
-                # its slice of the node counts (after block 0, which clears them)
-                parts.append(MemberMatrix(node_counts.data + 4 * lo, 1, nodes, MEMBER_I32))
-                names.append(FM_BLOCK_NODE_COUNTS)
-            parts.append(MemberMatrix(Int(own_scalars.unsafe_ptr()), 1, len(own_scalars), MEMBER_F64))
-            names.append(MEMBER_BLOCK_SCALARS)
-            for b in range(len(parts)):  # small-loop(the tree's blocks: the model arrays, its importances, the scalars)
-                var into = MemberCall(made.plan.route, made.state)
-                into.block = names[b]
-                into.flags = MEMBER_IMPORT_DONE if b == len(parts) - 1 else 0
-                into.classes = view.classes
-                into.x = parts[b]
-                _ = member_call(made.plan.member, MEMBER_OP_IMPORT, into)
-            _ = len(own_offsets)  # read by the IMPORT through `parts[0]`: alive past it
-            _ = len(own_scalars)
+            views.tree_into(u, made.plan, made.state, view.classes)
             if len(labels) > 0:
                 made.record.keep_labels(labels[0].copy())
             var kept = MemberSchemaRecord()
@@ -827,7 +757,6 @@ body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written on
         except error:
             member_state_unmade(made.plan, made.state)  # (the caller releases the trees minted before)
             raise error^
-    _ = scalars.rows  # the forest's views are read above (its words are the forest state's own)
 
 
 def _multi_classes(record: MemberSchemaRecord, view: MetaStateView) raises -> List[ResultArray]:

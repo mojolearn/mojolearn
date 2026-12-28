@@ -734,8 +734,10 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
     var refusal = String("")
     try:
         var oob = _truthy(_final(e, keys, values, "oob_score"))
-        boost_bagging_validate(oob, oob and _truthy(_final(e, keys, values, "bootstrap")),
-                               _truthy(_final(e, keys, values, "warm_start")))
+        boost_bagging_validate(oob, oob and _truthy(_final(e, keys, values, "bootstrap")), False)
+        if oob and _truthy(_final(e, keys, values, "warm_start")):
+            # (lane w1001) scikit-learn's `_fit`, after the bootstrap check above, in its words
+            raise Error("ValueError: Out of bag estimate only available if warm_start=False")
         _ = boost_jobs(_final(e, keys, values, "n_jobs"), "Bagging")
         count = boost_py_int(_final(e, keys, values, "n_estimators"))
         boost_check_n_estimators(count)
@@ -811,6 +813,7 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
             nested.append(forest^)
         words.append(1.0 if batched else 0.0)  # META_BAG_BATCHED
         words.append(1.0 if image_bins else 0.0)  # META_BAG_IMAGE_BINS
+        words.append(1.0 if _truthy(_final(e, keys, values, "warm_start")) else 0.0)  # META_BAG_WARM
         # META_CW_*: the base's (the batched forest's, the same value) class_weight, or none
         try:
             _cw_tail(nested[0], cw, words)  # None when the base has none or for a regressor

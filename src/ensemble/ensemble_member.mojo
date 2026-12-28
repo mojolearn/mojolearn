@@ -359,6 +359,8 @@ from xtrees.trees_forest_run import forest_export_counts
 from core.member_admit_words import FM_HEAD
 from ensemble.forest_member_flags import FM_WORD_SLOTS, FM_FLAG_TREE_IMPORTANCE, FM_BLOCK_TREE_IMPORTANCES
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
+from ensemble.forest_member_flags import FM_RF_SLOT_WARM  # lane w1001: THE WARM BAG's one forest
+from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES
 from ensemble.forest_importance_body import forest_importances_from_gains
 from core.log_words import log_words32_wide, log_words64  # the log of a probability block (lane w904)
 from ensemble.forest_config_run import (
@@ -569,7 +571,9 @@ comptime META_BAG_OOB = 8               # oob_score
 # is the image's (a DecisionTreeRegressor base left at n_bins=None).
 comptime META_BAG_BATCHED = 9
 comptime META_BAG_IMAGE_BINS = 10
-comptime META_BAG_WORDS = 11
+#: Lane w1001: 1.0 for warm_start=True (THE WARM BAG, `_fit_bag_warm`): a fit of a fitted state keeps its members.
+comptime META_BAG_WARM = 11
+comptime META_BAG_WORDS = 12
 #: the import block that marks a batched Bagging fit (one word, any value),
 #: sent after `META_BLOCK_NESTED` (its one state is the forest's)
 comptime META_BLOCK_BATCHED = MEMBER_BLOCK_FAMILY + 5
@@ -621,6 +625,10 @@ comptime META_BLOCK_OUT_CLASSES = MEMBER_BLOCK_FAMILY + 20
 #: MEMBER_BLOCK_SCALARS of a Bagging state: [features, classes, batched, max_samples, bins, units] (word 5 added by
 #: lane p3-e0b: the `estimators_features_` item count; the Python PACK reads words 0-4 only).
 comptime META_SCALAR_BAG_UNITS = 5
+#: Lane w1001: the seed THE BATCHED ROUTE's forest drew its rows by, which a set_params(random_state=) after the fit
+#: does not change (`estimators_samples_` replays those draws); the high and the low 32 bits, each exact in a float64.
+comptime META_SCALAR_BAG_SEED = 6
+comptime META_SCALAR_BAG_WORDS = 8  # with it, a Bagging's whole block (a file written before holds the first six)
 #: AdaBoost's settings words (THE ADABOOST KIND in the module note), read by the boundary's UNPACK as the
 #: door's `ada_fit` reads them.
 comptime META_ADA_COUNT = 0             # n_estimators
@@ -3063,6 +3071,50 @@ def _unit_keeps_classes(plan: MemberPlan) raises -> Bool:
 # ------------------------------------------------------------ the state store
 
 
+struct BagKept(Copyable, Movable, Defaultable):
+    """THE WARM BAG (lane w1001): what a fit of a fitted Bagging with warm_start=True sets aside before the fit releases
+    the state's members, and puts back in front of the new ones (`_bag_joined`), or whole when the fit was refused or
+    grows none (`_bag_swap`). Empty outside such a fit."""
+    var held: Bool
+    var states: List[Int]
+    var plans: List[MemberPlan]
+    var masks: List[Int]
+    var unit_held: List[List[Int32]]
+    var unit_rows: List[List[Int32]]
+    var unit_cols: List[List[Int32]]
+    var unit_oob: List[List[Int32]]
+    var oob_words: List[Float64]
+    var loop_words: List[Float64]
+    var weights: List[Float32]
+    var sample_rows: Int
+    var features: Int
+    var classes: Int
+    var batched: Bool
+    var fraction: Float64
+    var bins: Int
+    var seed: Int
+
+    def __init__(out self):
+        self.held = False
+        self.states = List[Int]()
+        self.plans = List[MemberPlan]()
+        self.masks = List[Int]()
+        self.unit_held = List[List[Int32]]()
+        self.unit_rows = List[List[Int32]]()
+        self.unit_cols = List[List[Int32]]()
+        self.unit_oob = List[List[Int32]]()
+        self.oob_words = List[Float64]()
+        self.loop_words = List[Float64]()
+        self.weights = List[Float32]()
+        self.sample_rows = 0
+        self.features = 0
+        self.classes = 0
+        self.batched = False
+        self.fraction = 0.0
+        self.bins = 0
+        self.seed = 0
+
+
 struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var kind: Int
@@ -3173,6 +3225,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var batched: Bool
     var batch_fraction: Float64
     var batch_bins: Int
+    var batch_seed: Int  # lane w1001: the seed its rows were drawn by (META_SCALAR_BAG_SEED)
+    var bag_kept: BagKept  # lane w1001, THE WARM BAG: the members set aside during a warm fit
     # Lane mf-ada4, THE ADABOOST KIND: the kept rounds' estimator weights and
     # errors (the units are the round members, in round order), their export
     # view (META_BLOCK_ADA), and the fit's data session: its handle, its forest
@@ -3420,6 +3474,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.batched = False
         self.batch_fraction = 0.0
         self.batch_bins = 0
+        self.batch_seed = 0
+        self.bag_kept = BagKept()
         self.ada_alphas = List[Float64]()
         self.ada_errors = List[Float64]()
         self.ada_words = List[Float64]()
@@ -3529,7 +3585,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV34", 34, "meta", _CHUNK, _INDEX_SPAN]  # V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV35", 35, "meta", _CHUNK, _INDEX_SPAN]  # V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -3674,6 +3730,7 @@ def _drop_states(slot: _SlotPtr):
     slot[].batched = False
     slot[].batch_fraction = 0.0
     slot[].batch_bins = 0
+    slot[].batch_seed = 0
     _ada_close_session(slot)
     slot[].ada_alphas = List[Float64]()
     slot[].ada_errors = List[Float64]()
@@ -4209,9 +4266,12 @@ def _nested_outputs(slot: _SlotPtr) raises:
         # META_SCALAR_BAG_UNITS (lane p3-e0b): `estimators_features_`' item count, the Python PACK's list length
         # (THE BATCHED ROUTE: one all-columns item per tree, n_estimators; else one per unit)
         var units = len(slot[].states)
-        if slot[].batched and len(slot[].words) > META_BAG_COUNT:
-            units = Int(slot[].words[META_BAG_COUNT])
+        if slot[].batched and len(slot[].states) == 1 and slot[].states[0] != 0:
+            # (lane w1001) the trees the forest holds: after a set_params(n_estimators=) the parameter is another number
+            units = _bag_forest_trees(slot[].plans[0], slot[].states[0])
         slot[].scalar_words.append(Float64(units))
+        slot[].scalar_words.append(Float64(slot[].batch_seed >> 32))  # META_SCALAR_BAG_SEED, its two halves
+        slot[].scalar_words.append(Float64(slot[].batch_seed & 0xFFFFFFFF))
         # the every-column list 0 .. d-1 the items of units over every feature view (once per fit or import)
         slot[].feature_iota = List[Int32](length=max(slot[].features, 1), fill=Int32(0))
         for j in range(slot[].features):  # small-loop(the column numbers 0 .. d-1, once per fit)
@@ -6292,6 +6352,316 @@ def _tree_class_rows(words: List[Float64], at: Int, codes: Int, n: Int, k: Int, 
 # _bagging.py:164-172), its class_weight rows over y (`_tree_class_rows`); code recoverable at a5b8bf2008.
 
 
+# ------------------------------------------------------------ THE WARM BAG (lane w1001)
+#
+# scikit-learn 1.9.1 ensemble/_bagging.py `BaseBagging._fit` with warm_start=True on a fitted ensemble: n_more =
+# n_estimators - len(estimators_); below zero its ValueError, zero its UserWarning and nothing fitted, above zero the
+# members kept and n_more fitted after them, their seeds the ones a whole fit gives those places. Here a member's draws
+# and seed come from (random_state, its place) alone, so members 0 .. 4 of a bag grown from 5 to 10 stay as they are and
+# 5 .. 9 are a whole fit's, word for word, on every column. THE BATCHED ROUTE grows its one forest by the forest member's
+# own warm start (ensemble/forest_member_run.mojo THE WARM START, the same rule) where this fit's rows are drawn as the
+# kept trees' were; otherwise its trees become members one by one and the new ones are fitted beside them.
+
+
+struct BagForestViews(Movable):
+    """The blocks of a batched Bagging's forest, read once, from which one tree at a time is made a decision tree's
+    fitted state (`tree_into`): the nodes offsets[u] .. offsets[u + 1] of colid / quesval / left_child (tree-local child
+    numbers) and of the leaves, the tree's own feature importances and node counts when the forest holds them, and the
+    forest's scalars for one tree. ONE BODY for estimators_ (ensemble/meta_admit_result.mojo `_batched_trees`) and
+    THE WARM BAG's `_bag_trees_apart`. The views are the forest's words: it outlives this."""
+    var scalars: List[Float64]
+    var model: List[MemberMatrix]
+    var tree_imp: MemberMatrix
+    var node_counts: MemberMatrix
+    var trees: Int
+    var features: Int
+    var outputs: Int
+
+    def __init__(out self, src: MemberPlan, forest: Int) raises:
+        var own = dense_block_view(src, forest, MEMBER_BLOCK_SCALARS)
+        var count = own.rows * own.cols
+        if count < 6:
+            raise Error("RuntimeError: mojolearn core C API: the batched forest's scalars block is short")
+        var sc = _F64P(unsafe_from_address=own.data)
+        self.scalars = List[Float64](capacity=count)
+        for k in range(count):  # small-loop(the forest's scalars and metadata words)
+            self.scalars.append(sc[unsafe_offset=k])
+        self.features = Int(self.scalars[0])
+        self.trees = Int(self.scalars[1])
+        self.outputs = Int(self.scalars[3])
+        self.model = List[MemberMatrix](capacity=5)
+        for i in range(5):  # small-loop(the five model arrays: offsets, colid, quesval, left_child, leaves)
+            self.model.append(dense_block_view(src, forest, MEMBER_BLOCK_FAMILY + i))
+        # a forest of a file written before they were kept holds none: its trees go without them
+        self.tree_imp = MemberMatrix()
+        self.node_counts = MemberMatrix()
+        try:
+            self.tree_imp = dense_block_view(src, forest, FM_BLOCK_TREE_IMPORTANCES)
+        except:
+            self.tree_imp = MemberMatrix()
+        try:
+            self.node_counts = dense_block_view(src, forest, FM_BLOCK_NODE_COUNTS)
+        except:
+            self.node_counts = MemberMatrix()
+        if self.model[0].rows * self.model[0].cols != self.trees + 1:
+            raise Error("RuntimeError: mojolearn core C API: the batched forest's offsets do not match its trees")
+        if (self.tree_imp.data == 0 or self.tree_imp.rows != self.trees or self.tree_imp.cols != self.features
+                or self.features < 1):
+            self.tree_imp = MemberMatrix()
+        if (self.node_counts.data == 0
+                or self.node_counts.rows * self.node_counts.cols != self.model[1].rows * self.model[1].cols):
+            self.node_counts = MemberMatrix()
+
+    def tree_into(self, u: Int, plan: MemberPlan, state: Int, classes: Int) raises:
+        """Tree `u` imported into the unfitted decision tree `state` of `plan`. One copy of its slice (the IMPORT's)."""
+        var offsets = _I32P(unsafe_from_address=self.model[0].data)
+        var lo = Int(offsets[unsafe_offset=u])
+        var nodes = Int(offsets[unsafe_offset=u + 1]) - lo
+        var own_scalars = self.scalars.copy()
+        own_scalars[1] = 1.0
+        own_scalars[2] = Float64(nodes)
+        if Int(self.scalars[5]) >= 1 and len(own_scalars) > 6:
+            own_scalars[6] = 1.0  # the RF metadata's tree count (ensemble/forest_member_run.mojo `_scalars`)
+        var own_offsets: List[Int32] = [Int32(0), Int32(nodes)]
+        var parts = List[MemberMatrix](capacity=8)
+        parts.append(MemberMatrix(Int(own_offsets.unsafe_ptr()), 1, 2, MEMBER_I32))
+        parts.append(MemberMatrix(self.model[1].data + 4 * lo, 1, nodes, MEMBER_I32))
+        parts.append(MemberMatrix(self.model[2].data + 4 * lo, 1, nodes, MEMBER_F32))
+        parts.append(MemberMatrix(self.model[3].data + 4 * lo, 1, nodes, MEMBER_I32))
+        parts.append(MemberMatrix(self.model[4].data + 4 * lo * self.outputs, nodes, self.outputs, MEMBER_F32))
+        var names: List[Int] = [MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_FAMILY + 1, MEMBER_BLOCK_FAMILY + 2,
+                                MEMBER_BLOCK_FAMILY + 3, MEMBER_BLOCK_FAMILY + 4]
+        if self.tree_imp.data != 0:
+            # its row of the per-tree importances: the tree's feature_importances_ (after block 0, which clears them)
+            parts.append(MemberMatrix(self.tree_imp.data + 4 * u * self.features, 1, self.features, MEMBER_F32))
+            names.append(MEMBER_BLOCK_FEATURE_IMPORTANCES)
+        if self.node_counts.data != 0:
+            parts.append(MemberMatrix(self.node_counts.data + 4 * lo, 1, nodes, MEMBER_I32))
+            names.append(FM_BLOCK_NODE_COUNTS)
+        parts.append(MemberMatrix(Int(own_scalars.unsafe_ptr()), 1, len(own_scalars), MEMBER_F64))
+        names.append(MEMBER_BLOCK_SCALARS)
+        for b in range(len(parts)):  # small-loop(the tree's blocks: the model arrays, its importances, the scalars)
+            var into = MemberCall(plan.route, state)
+            into.block = names[b]
+            into.flags = MEMBER_IMPORT_DONE if b == len(parts) - 1 else 0
+            into.classes = classes
+            into.x = parts[b]
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, into)
+        _ = len(own_offsets)  # read by the IMPORT through `parts`: alive past it
+        _ = len(own_scalars)
+
+
+def _bag_forest_trees(plan: MemberPlan, state: Int) raises -> Int:
+    """How many trees a batched Bagging's fitted forest holds. One question of the state."""
+    var own = dense_block_view(plan, state, MEMBER_BLOCK_SCALARS)
+    if own.rows * own.cols < 2:
+        raise Error("RuntimeError: mojolearn core C API: the batched forest's scalars block is short")
+    return Int(_F64P(unsafe_from_address=own.data)[unsafe_offset=1])
+
+
+@always_inline
+def _bag_asks_warm(slot: _SlotPtr) -> Bool:
+    """This fit is of a fitted Bagging with warm_start=True. A few compares, once per fit of a meta-estimator."""
+    return (_bag_kind(slot[].kind) and slot[].fitted and len(slot[].words) > META_BAG_WARM
+            and slot[].words[META_BAG_WARM] != 0.0)
+
+
+def _bag_swap(slot: _SlotPtr):
+    """The state's fitted members and `bag_kept`'s change places: set aside before a warm fit, put back after a refused
+    one. Lists swapped, never copied."""
+    var kept = BagKept()
+    swap(kept, slot[].bag_kept)
+    swap(kept.states, slot[].states)
+    swap(kept.plans, slot[].plans)
+    swap(kept.masks, slot[].masks)
+    swap(kept.unit_held, slot[].unit_held)
+    swap(kept.unit_rows, slot[].unit_rows)
+    swap(kept.unit_cols, slot[].unit_cols)
+    swap(kept.unit_oob, slot[].unit_oob)
+    swap(kept.oob_words, slot[].oob_words)
+    swap(kept.loop_words, slot[].loop_words)
+    swap(kept.weights, slot[].batch_weights)
+    swap(kept.sample_rows, slot[].sample_rows)
+    swap(kept.features, slot[].features)
+    swap(kept.classes, slot[].classes)
+    swap(kept.batched, slot[].batched)
+    swap(kept.fraction, slot[].batch_fraction)
+    swap(kept.bins, slot[].batch_bins)
+    swap(kept.seed, slot[].batch_seed)
+    kept.held = not kept.held
+    swap(kept, slot[].bag_kept)
+
+
+def _fit_bag_warm(slot: _SlotPtr, call: _CallPtr) raises:
+    """A fit of a fitted Bagging with warm_start=True: the members set aside, the fit's own routes (its checks, its
+    gathered rows, `_fit_bag`, which joins them), and, when it was refused, the bag as it was, as scikit-learn's
+    estimators_ stay when its fit raises. The kept members first own what they read of the last fit's rows (THE LIFETIME
+    RULE: a gathered block goes with the next fit); a member that owns its rows copies nothing."""
+    for u in range(len(slot[].states)):  # driver-loop: over the kept members (one ownership question each)
+        if slot[].states[u] != 0:
+            member_own(slot[].plans[u], slot[].states[u])
+    _bag_swap(slot)
+    slot[].fitted = False
+    try:
+        _fit_routes[False](slot, call)
+    except error:
+        if slot[].bag_kept.held:
+            _drop_states(slot)  # (what the refused fit made; the kept members are in `bag_kept`)
+            _bag_swap(slot)
+            slot[].bag_kept = BagKept()
+            _nested_outputs(slot)
+            _unit_views(slot)
+            slot[].fitted = True
+        raise error^
+
+
+def _bag_first(slot: _SlotPtr, members: Int, k: Int) raises -> Int:
+    """How many members a warm fit keeps, after scikit-learn's refusal of a smaller n_estimators, in its words. A kept
+    member is read on this fit's columns and at this fit's classes: X of another feature count and y of another class
+    count are refused in words before anything is fitted (scikit-learn joins them and fails, or answers wrongly, at the
+    prediction). `slot[].features` is this fit's already."""
+    ref kept = slot[].bag_kept
+    var held = _bag_forest_trees(kept.plans[0], kept.states[0]) if kept.batched else len(kept.states)
+    if members < held:
+        raise Error("ValueError: n_estimators=" + String(members) + " must be larger or equal to len(estimators_)="
+                    + String(held) + " when warm_start==True")
+    if (kept.features > 0 and kept.features != slot[].features) or kept.classes != k:
+        raise Error("ValueError: " + _name(slot[].kind) + " warm_start=True: the fitted estimators read "
+                    + String(kept.features) + " features and " + String(kept.classes) + " classes but this fit has "
+                    + String(slot[].features) + " and " + String(k) + "; fit with warm_start=False to grow a new "
+                    + "ensemble")
+    return held
+
+
+def _bag_draws_alike(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootstrap: Bool, seed: Int) raises -> Bool:
+    """Whether this fit's one forest draws its rows as the kept forest drew its own, so the two are one forest whose
+    draws one seed, row count, max_samples and set of row weights replay (`_bag_samples_view`). Once per warm fit of a
+    kept forest; the class weights' rows are formed only for a tree that has some."""
+    var n = call[].x.rows
+    var fraction = Float64(n_rows) / Float64(n) if bootstrap else 0.0
+    ref kept = slot[].bag_kept
+    if not kept.batched or kept.sample_rows != n or kept.fraction != fraction or (bootstrap and kept.seed != seed):
+        return False
+    if not bootstrap:
+        return True
+    var rows = List[Float32]()
+    if k > 0 and _cw_mode(slot[].words, META_BAG_WORDS) != META_CW_NONE:
+        _ = _tree_class_rows(slot[].words, META_BAG_WORDS, call[].y.data, n, k, rows, _cw_spec(slot))
+    if len(rows) != len(kept.weights):
+        return False
+    for i in range(len(rows)):  # small-loop(the row weights of a class-weighted warm fit)
+        if bitcast[DType.uint32](rows[i]) != bitcast[DType.uint32](kept.weights[i]):
+            return False
+    return True
+
+
+def _bag_trees_apart(slot: _SlotPtr, trees: Int) raises:
+    """The kept forest of THE BATCHED ROUTE as `trees` members of the bag's decision tree, for a warm fit whose new
+    members are fitted one by one: each tree a state of its own (`BagForestViews.tree_into`), the rows it was grown on
+    replayed (`_bag_samples_view`), every column read, every class held. Once per such fit; serial by nature: one import
+    of a tree's arrays each."""
+    var plan = slot[].base_plans[0].copy()
+    plan.classes = slot[].bag_kept.classes
+    var states = List[Int](capacity=trees)
+    try:
+        var views = BagForestViews(slot[].bag_kept.plans[0], slot[].bag_kept.states[0])
+        for u in range(trees):  # driver-loop: over the kept trees (one import each)
+            var made = member_new(plan)
+            states.append(made.state)
+            views.tree_into(u, plan, made.state, plan.classes)
+    except error:
+        for u in range(len(states)):  # driver-loop: over the trees made so far (each freed)
+            _free_unit(plan, states[u])
+        raise error^
+    var rows = List[List[Int32]](capacity=trees)
+    if slot[].bag_kept.sample_rows > 0 and slot[].bag_kept.fraction != 0.0:
+        _bag_swap(slot)  # (the replay reads the state's own words)
+        try:
+            for u in range(trees):  # driver-loop: over the kept trees (their drawn rows)
+                _bag_samples_view(slot, u)
+                var drawn = List[Int32]()
+                swap(drawn, slot[].row_iota)
+                rows.append(drawn^)
+        except error:
+            _bag_swap(slot)
+            for u in range(len(states)):  # driver-loop: over the trees made (each freed)
+                _free_unit(plan, states[u])
+            raise error^
+        _bag_swap(slot)
+    var forest = slot[].bag_kept.states[0]
+    var forest_plan = slot[].bag_kept.plans[0].copy()
+    slot[].bag_kept.states = states^
+    slot[].bag_kept.plans = List[MemberPlan](length=trees, fill=plan)
+    slot[].bag_kept.masks = List[Int](length=trees, fill=slot[].base_masks[0])
+    slot[].bag_kept.unit_held = List[List[Int32]](length=trees, fill=List[Int32]())
+    slot[].bag_kept.unit_cols = List[List[Int32]](length=trees, fill=List[Int32]())
+    slot[].bag_kept.unit_rows = rows^
+    slot[].bag_kept.batched = False
+    _free_unit(forest_plan, forest)
+
+
+def _every_row(mut rows: List[List[Int32]], units: Int, n: Int):
+    """The drawn rows of `units` members written out for those that keep none (every one of `n` rows)."""
+    while len(rows) < units:  # small-loop(the members of a bag that kept no list)
+        rows.append(List[Int32]())
+    for u in range(units):  # driver-loop: over the members
+        if len(rows[u]) == 0:
+            rows[u] = _first_codes(n)
+
+
+def _bag_joined(slot: _SlotPtr, var states: List[Int], n: Int):
+    """The kept members in front of the new ones `states`, whose plans, draws and classes are the slot's: member u of the
+    bag is what a whole fit makes at that place. An every-row member keeps no row list, only the fit's row count, so the
+    lists are written out when the two fits had different ones. Lists moved; once per warm fit."""
+    var kept = BagKept()
+    swap(kept, slot[].bag_kept)
+    var fresh = len(states)
+    var rows = n
+    if kept.sample_rows != n:
+        _every_row(kept.unit_rows, len(kept.states), kept.sample_rows)
+        _every_row(slot[].unit_rows, fresh, n)
+        rows = max(n, kept.sample_rows)
+    while len(kept.unit_rows) < len(kept.states):  # small-loop(the kept members)
+        kept.unit_rows.append(List[Int32]())
+    kept.states.extend(states^)
+    swap(kept.states, slot[].states)
+    var plans = List[MemberPlan]()
+    swap(plans, slot[].plans)
+    kept.plans.extend(plans^)
+    swap(kept.plans, slot[].plans)
+    var masks = List[Int]()
+    swap(masks, slot[].masks)
+    kept.masks.extend(masks^)
+    swap(kept.masks, slot[].masks)
+    var held = List[List[Int32]]()
+    swap(held, slot[].unit_held)
+    kept.unit_held.extend(held^)
+    swap(kept.unit_held, slot[].unit_held)
+    var cols = List[List[Int32]]()
+    swap(cols, slot[].unit_cols)
+    kept.unit_cols.extend(cols^)
+    swap(kept.unit_cols, slot[].unit_cols)
+    var drawn = List[List[Int32]]()
+    swap(drawn, slot[].unit_rows)
+    kept.unit_rows.extend(drawn^)
+    swap(kept.unit_rows, slot[].unit_rows)
+    slot[].sample_rows = rows
+
+
+def _bag_unchanged(slot: _SlotPtr) raises:
+    """A warm fit with n_estimators unchanged: scikit-learn's UserWarning, no member fitted, the out-of-bag score gone
+    (its `del self.oob_score_`)."""
+    _bag_swap(slot)
+    slot[].bag_kept = BagKept()
+    slot[].oob_words = List[Float64]()
+    slot[].unit_oob = List[List[Int32]]()
+    var words = List[Float64]()
+    member_notice_add(words, MEMBER_NOTICE_WARM_NO_TREES)
+    slot[].notice_owner.append(0)
+    slot[].notice_words.append(words^)
+    _nested_outputs(slot)
+
+
 def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     """`_bagging_fit_bags`' per-member route as ONE set: unit u's draws
     (`bag_draw_units`, streams 2u and 2u + 1) and seed `_sub_seed(seed,
@@ -6333,13 +6703,26 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     var all_cols = n_feat == d and not bootstrap_features
     # THE BATCHED ROUTE (`_bagging_batched_ok`, decided per fit as the door
     # decides it): no weights, every feature, and bootstrap or every row.
-    if (slot[].words[META_BAG_BATCHED] != 0.0 and weights == 0 and n_feat == d and not bootstrap_features
-            and (bootstrap or n_rows == n) and n_rows <= n):
+    var one_forest = (slot[].words[META_BAG_BATCHED] != 0.0 and weights == 0 and n_feat == d and not bootstrap_features
+                      and (bootstrap or n_rows == n) and n_rows <= n)
+    # THE WARM BAG (lane w1001): `first` members are kept, and members first .. n_estimators - 1 fitted below
+    var first = 0
+    if slot[].bag_kept.held:
+        first = _bag_first(slot, count, k)
+        if first == count:
+            _bag_unchanged(slot)
+            return
+        one_forest = one_forest and _bag_draws_alike(slot, call, k, n_rows, bootstrap, seed)
+        if slot[].bag_kept.batched and not one_forest:
+            _bag_trees_apart(slot, first)
+    if one_forest:
         if not classifier and len(slot[].bag_targets) == 4:
             # THE BATCHED ROUTE's one forest fits the whole y (its door checks it once; lane p3-e0b)
             _bag_target_check(slot, y, n, True, List[Int](), List[Int]())
-        _fit_bag_batched(slot, call, k, n_rows, bootstrap)
+        _fit_bag_batched(slot, call, k, n_rows, bootstrap, seed)
         return
+    var members = count
+    count -= first
     _expand(slot, count)
     slot[].unit_rows = List[List[Int32]](capacity=count)
     slot[].unit_cols = List[List[Int32]](capacity=count)
@@ -6350,17 +6733,17 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     # admission packed with that seed (`bag_params`, scikit-learn's `_set_random_states`); a base with no random_state
     # draws nothing and keeps its words. Once per member per fit (a word copy), before any member fit.
     var tree_base = _tree_plan_family(slot[].base_plans[0].family)
-    var seeded = len(slot[].bag_params) == count
+    var seeded = len(slot[].bag_params) == members
     if not tree_base and len(slot[].bag_params) > 0 and not seeded:
         raise Error("member ABI: a Bagging member's seeded words are " + String(len(slot[].bag_params))
-                    + " lists for " + String(count) + " members")
+                    + " lists for " + String(members) + " members")
     for u in range(count):  # driver-loop: over the member estimators (their draw words and seeds, the door's order)
         slot[].unit_rows.append(List[Int32](length=max(n_rows, 1), fill=Int32(0)) if not all_rows else List[Int32]())
         slot[].unit_cols.append(List[Int32](length=max(n_feat, 1), fill=Int32(0)) if not all_cols else List[Int32]())
         if tree_base:
-            _seed_words(slot[].plans[u], _sub_seed(seed, u))
+            _seed_words(slot[].plans[u], _sub_seed(seed, first + u))
         elif seeded:
-            slot[].plans[u].params = slot[].bag_params[u].copy()
+            slot[].plans[u].params = slot[].bag_params[first + u].copy()
     if len(slot[].seed_specs) > 0:
         # A NESTED META BASE WITH RandomStreams BELOW IT (core/seed_fit_words.mojo THE RULE; ensemble/meta_admit.mojo
         # `_seed_spec_add` meta_only): as scikit-learn's `_set_random_states` sets the random_state of every estimator
@@ -6371,6 +6754,7 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].seed_source = SeedSource()
         for p in range(len(slot[].seed_streams)):  # small-loop(the streams below the base: one or two)
             slot[].seed_source.keys.append(seed_derived(Int64(seed), p))
+            slot[].seed_source.counts.append(first)  # (the seeds the kept members took, lane w1001)
     var cols_at = List[Int](capacity=count)
     for u in range(count):  # driver-loop: over the member estimators (their draws' addresses, now final)
         draw_at.append(0 if all_rows else Int(slot[].unit_rows[u].unsafe_ptr()))
@@ -6378,7 +6762,8 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
         cols_at.append(0 if all_cols else Int(slot[].unit_cols[u].unsafe_ptr()))
     # Every unit's draws on the host cores (core/bag_draws.mojo `bag_draw_units`; unit u: streams 2u and 2u + 1,
     # the door's law and order).
-    bag_draw_units(draw_at, cols_at, 0, bw, weights != 0, n, n_rows, bootstrap, d, n_feat, bootstrap_features, seed)
+    bag_draw_units(draw_at, cols_at, first, bw, weights != 0, n, n_rows, bootstrap, d, n_feat, bootstrap_features,
+                   seed)
     # THE MEMBER'S ROWS (lane w3f3-h, scikit-learn 1.9.1 _bagging.py:164-178):
     # a unit whose kind takes sample_weight (the units' kind-exact mask) reads
     # every row and the whole y, weighted by its draw's counts (`bag_counts_units`)
@@ -6457,6 +6842,12 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].unit_held = held^
     slot[].classes = k
     slot[].sample_rows = n
+    if first > 0:
+        var states = List[Int]()
+        swap(states, slot[].states)
+        _bag_joined(slot, states^, n)
+        for i in range(len(slot[].notice_owner)):  # small-loop(the new members' notices: their places in the bag)
+            slot[].notice_owner[i] += first
     _nested_outputs(slot)
     if slot[].words[META_BAG_OOB] != 0.0:
         _bag_oob(slot, call, draw_at, draw_n, n_rows)
@@ -6491,7 +6882,33 @@ def _slot_words_int(mut plan: MemberPlan, index: Int, value: Int) raises:
     plan.params[at + 2] = 0.0
 
 
-def _fit_bag_batched(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootstrap: Bool) raises:
+def _forest_grown(slot: _SlotPtr, call: _CallPtr, var plan: MemberPlan, k: Int, weights: Int) raises:
+    """THE BATCHED ROUTE of THE WARM BAG: the kept forest copied into a state of this fit's plan (its n_estimators the
+    whole bag's) and fitted there with the forest's own warm start, which keeps its trees and grows the ones after them,
+    tree u drawn and split as tree u of a whole fit (ensemble/forest_member_run.mojo THE WARM START). The kept forest is
+    freed once the new one is whole, so a refused fit leaves it. Once per warm fit: one copy of the model's arrays."""
+    _slot_words_int(plan, FM_RF_SLOT_WARM, 1)
+    plan.classes = k
+    var made = member_new(plan)  # (its class count and words, as a member set's unit)
+    try:
+        meta_fitted_copy_late(slot[].bag_kept.plans[0], slot[].bag_kept.states[0], plan, made.state)
+        made.x = MemberMatrix(call[].x.data, call[].x.rows, call[].x.cols)
+        made.y = MemberMatrix(call[].y.data, call[].y.rows, 1, MEMBER_I32 if k > 0 else MEMBER_F32)
+        if weights != 0:
+            made.weights = MemberMatrix(weights, call[].x.rows, 1)
+        member_fit_own(plan, made)
+        _ = member_call(plan.member, MEMBER_OP_FIT, made)
+        member_step_notices(plan, made.state, 0, slot[].notice_owner, slot[].notice_words)
+    except error:
+        member_free(plan, made)
+        raise error^
+    _free_unit(slot[].bag_kept.plans[0], slot[].bag_kept.states[0])
+    slot[].bag_kept = BagKept()
+    slot[].plans = [plan^]
+    slot[].states = List[Int](length=1, fill=made.state)
+
+
+def _fit_bag_batched(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootstrap: Bool, seed: Int) raises:
     """THE BATCHED ROUTE (`_bagging_fit_batched`, a measured winner kept as
     it is: TOMBSTONE MOJOLEARN_TREES_FAST_HR2_BAGGING_MEMBERS): the members
     as ONE forest fit, the forest the door builds from the decision-tree
@@ -6513,9 +6930,12 @@ def _fit_bag_batched(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
         _slot_words_int(plan, FOREST_RF_SLOT_BINS, bins)
     # each member tree's own feature importances (lane w4-core-owed: estimators_' trees answer feature_importances_,
     # as scikit-learn's bagged trees do; ensemble/meta_admit_result.mojo `_batched_trees`): the forest's importance
-    # body writes every tree's vector (one pass over the nodes per fit, trees x features words)
-    plan.fit_flags |= FM_FLAG_TREE_IMPORTANCE
-    slot[].plans = [plan^]
+    # body writes every tree's vector (one pass over the nodes per fit, trees x features words). (lane w1001: a grown
+    # forest's vectors are the kept trees' own and its new trees', which its warm start joins)
+    var grows = slot[].bag_kept.held
+    if not grows:
+        plan.fit_flags |= FM_FLAG_TREE_IMPORTANCE
+    slot[].plans = [plan.copy()]
     slot[].masks = [slot[].base_masks[1]]
     # The tree's class_weight (lane mf-split4): the forest's row weights over
     # the codes, as the forest door computes them for its own fit (0: none).
@@ -6523,18 +6943,21 @@ def _fit_bag_batched(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
     var cw = 0
     if k > 0:
         cw = _tree_class_rows(slot[].words, META_BAG_WORDS, call[].y.data, n, k, cw_rows, _cw_spec(slot))
-    var run = _set_of(slot, call[].x.data, n, call[].x.cols, MEMBER_I32 if k > 0 else MEMBER_F32)
-    _add(slot, run, 0, k, call[].y.data, cw, 0, 0)
     # `fit_loop_` (lane p3-e0b): THE BATCHED ROUTE's one forest fit, its trees the iterations (the Python door
     # copies the forest's own record, whose region starts after binning: this one brackets the whole forest fit;
     # RESULT p3-e0b doubt)
     var loop_start = fit_loop_start()
-    member_set_fit(run)
+    if grows:
+        _forest_grown(slot, call, plan^, k, cw)
+    else:
+        var run = _set_of(slot, call[].x.data, n, call[].x.cols, MEMBER_I32 if k > 0 else MEMBER_F32)
+        _add(slot, run, 0, k, call[].y.data, cw, 0, 0)
+        member_set_fit(run)
+        slot[].states = List[Int](length=1, fill=0)
+        _keep_states(slot, run, 0)
+        member_set_run_release(run)
     var loop = fit_loop_stop(loop_start, Int(slot[].words[META_BAG_COUNT]))
     slot[].loop_words = [Float64(loop.iterations), loop.milliseconds()]
-    slot[].states = List[Int](length=1, fill=0)
-    _keep_states(slot, run, 0)
-    member_set_run_release(run)
     _ = len(cw_rows)  # the fit (and a borrowing state, until its release above) read the rows through `cw`
     # THE BATCHED ROUTE's `estimators_samples_` (lane w24-audit): the forest drew its bootstrap rows by these weights
     # (its weighted arm); kept (swapped in, no copy) only then, so `_batched_samples` replays the same draws
@@ -6544,6 +6967,7 @@ def _fit_bag_batched(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
     slot[].batched = True
     slot[].batch_fraction = fraction
     slot[].batch_bins = bins
+    slot[].batch_seed = seed
     slot[].unit_held = [List[Int32]()]
     slot[].unit_cols = [List[Int32]()]
     slot[].unit_oob = [List[Int32]()]
@@ -12906,7 +13330,10 @@ def _fit_begun[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     _kept_take(slot, call)
     _seed_fit_begin(slot, call)
     try:
-        _fit_routes[adopted](slot, call)
+        if _bag_asks_warm(slot):
+            _fit_bag_warm(slot, call)  # lane w1001: a fitted Bagging with warm_start=True
+        else:
+            _fit_routes[adopted](slot, call)
     except error:
         slot[].seed_source = SeedSource()  # (this fit's source only: the next fit is told its own)
         raise error^
@@ -13887,22 +14314,20 @@ def _bag_samples_view(slot: _SlotPtr, u: Int) raises:
     per read, only for the caller who asks; was: every row built at each fit, and THE BATCHED ROUTE refused).
     A unit fitted on every row: 0 .. n-1. THE BATCHED ROUTE: tree u's rows as its one forest drew them inside the
     fit, replayed by the host column's own draw (ensemble/host/rf_oracle.mojo `host_sampled_rows`, the body every
-    column of the forest draws the same rows by): the forest's seed (its plan's slot 13, the bag's random_state
-    `_batched_forest` handed it), tree id u, its max_samples (`batch_fraction`, narrowed to float32 as the forest's
-    fit reads it) and, for a class-weighted bootstrap, the integer CDF of the row weights it drew by
+    column of the forest draws the same rows by): the forest's seed (`batch_seed`, the fit's random_state),
+    tree id u, its max_samples (`batch_fraction`, narrowed to float32 as the forest's fit reads it) and, for a class-weighted bootstrap, the integer CDF of the row weights it drew by
     (`batch_weights`). Without bootstrap the forest takes every row in order (i mod n)."""
     var n = slot[].sample_rows
     if n < 1:
         raise Error("AttributeError: '" + _name(slot[].kind) + "' object has no attribute 'estimators_samples_' "
                     + "(this state does not carry its fitted row count)")
-    var bootstrap = slot[].words[META_BAG_BOOTSTRAP] != 0.0
-    if not slot[].batched or not bootstrap:
+    # (lane w1001) the fit's own bootstrap (its max_samples, 0.0 without one) and seed, which a set_params after it
+    # leaves as they were
+    if not slot[].batched or slot[].batch_fraction == 0.0:
         slot[].row_iota = List[Int32](length=n, fill=Int32(0))
         _ = xt_iota_i32(slot[].glue, Int(slot[].row_iota.unsafe_ptr()), n)  # once per estimators_samples_ read
         return
-    if len(slot[].base_plans) < 2 or len(slot[].base_plans[1].params) < ADA_MEMBER_SEED_WORD + 3:
-        raise Error("member ABI: a batched Bagging member's forest has no seed slot")
-    var seed = UInt64(Int(bitcast[DType.int64](slot[].base_plans[1].params[ADA_MEMBER_SEED_WORD])))
+    var seed = UInt64(slot[].batch_seed)
     var sampled = n_sampled_rows_host(True, Float32(slot[].batch_fraction), n)
     var qcdf = List[UInt64]()
     if len(slot[].batch_weights) > 0:
@@ -15057,6 +15482,11 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if _bag_kind(slot[].kind) and count > 4:
             slot[].batch_fraction = words[unsafe_offset=3]
             slot[].batch_bins = Int(words[unsafe_offset=4])
+            if count >= META_SCALAR_BAG_WORDS:
+                slot[].batch_seed = (Int(words[unsafe_offset=META_SCALAR_BAG_SEED]) << 32) + Int(
+                    words[unsafe_offset=META_SCALAR_BAG_SEED + 1])
+            else:  # (a file written before the seed was kept: its forest's is its parameters')
+                slot[].batch_seed = seed_of_word(slot[].words[META_BAG_SEED])
     elif call[].block == META_BLOCK_SEARCH and _search_kind(slot[].kind):
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
             raise Error("member ABI: a search member imports its words as float64 words")
