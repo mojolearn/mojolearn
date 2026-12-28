@@ -185,7 +185,7 @@ def _i32(v: List[Int]) -> List[Int32]:
 
 def optics_entry[O: ClusterOps](
     mut ops: O, x: List[Float32], ip: List[Int], fp: List[Float64], x_slot: Int = -1,
-    knn_given: List[Float32] = List[Float32](),
+    knn_given: List[Float32] = List[Float32](), knn_slot: Int = -1,
 ) raises -> ClusterOut:
     """ip = [n, d, min_samples, min_cluster_size, method (0 xi, 1 dbscan),
     predecessor_correction, metric (optional: -1 euclidean by the squared
@@ -204,8 +204,9 @@ def optics_entry[O: ClusterOps](
     var metric = ip[6] if len(ip) > 6 else -1
     var pw = Float32(fp[3]) if len(fp) > 3 else Float32(2)
     var slots = List[Int]()
+    # (`knn_slot`, lane w997: the same distances in a float slot of `ops`, `optics_graph`'s; -1 for every other caller)
     optics_graph(ops, x, n, d, ip[2], Float32(fp[0]), ordering, core, reach, pred, slots, metric, pw, x_slot,
-                 knn_given)
+                 knn_given, knn_slot)
     var labels = List[Int32]()
     var clusters = List[Int32]()
     if ip[4] == 0:

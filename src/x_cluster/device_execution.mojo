@@ -64,6 +64,27 @@ def _fold_execute(which: Int, source: Int, count: Int, auxiliary: Int, auxiliary
     return result^
 
 
+def _optics_handed(source: Int, count: Int, knn_word: Int, knn_words: Int, ints: List[Int],
+                   floats: List[Float64]) raises -> ClusterOut:
+    """OPTICS' FIT WITH A TREE'S k-NN DISTANCES LEFT ON THE DEVICE (lane w997; OPEN_WORK E2 (1)). `knn_word` is THE
+    FOLD X WORD of the slot the tree wrote them in (core/fold_x_device.mojo; rows x min_samples float32 words,
+    `knn_words` of them), which the member owns and frees after this returns. They go into a float slot of the ops by
+    ONE DEVICE COPY (`put_addr`, waited before it returns: the member's slot is not read after this call), where
+    before they came down into a list, were copied into a second list here (`read_f32`) and went up again. X goes
+    into its float slot the same way: a fold's or a hand-off's slot by a device copy, host words straight from the
+    caller's memory (`put_addr`, as BisectingKMeans' fit takes them: the same words in the same order as the list's
+    upload, so no bit moves). The entry then reads both slots (`optics_entry` `x_slot`, `knn_slot`)."""
+    var ops = DeviceOps()
+    var xs = ops.put_addr(source, count)
+    var ks = ops.put_addr(knn_word, knn_words)
+    var holder = List[Float32](length=1, fill=Float32(0))
+    var none = List[Float32]()
+    var result = optics_entry(ops, holder, ints, floats, xs, none, ks)
+    _ = ops^
+    _ = holder^
+    return result^
+
+
 def cluster_device_execute(which: Int, source: Int, count: Int, auxiliary: Int,
                            auxiliary_count: Int, ints: List[Int], floats: List[Float64]) raises -> ClusterOut:
     # Same route sequence as the original x_cluster_call binding. Keep tuned
@@ -135,6 +156,10 @@ def cluster_device_execute(which: Int, source: Int, count: Int, auxiliary: Int,
         _ = holder^
         _ = aw^
         return resb^
+    # lane w997 (OPEN_WORK E2 (1)): OPTICS under a tree word on a GPU library is given its k-NN distances as THE FOLD X
+    # WORD of a slot the tree left them in (below 0), never as host words; one compare for every other call
+    if which == ENTRY_OPTICS and auxiliary < 0 and auxiliary_count > 0 and count > 0:
+        return _optics_handed(source, count, auxiliary, auxiliary_count, ints, floats)
     if source < 0 and count > 0:
         return _fold_execute(which, source, count, auxiliary, auxiliary_count, ints, floats)
     var x = read_f32(source, count) if count > 0 else List[Float32]()
