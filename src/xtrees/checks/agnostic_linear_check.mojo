@@ -25,7 +25,6 @@ Under FAST the route is not built (PSHAP_IDN_RESIDENT is IDENTICAL only): the ch
 """
 from std.math import min, max
 from std.memory import bitcast
-from max.gpu.host import DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
 from core.classical_host_predict import (
     host_ols_predict_targets_into, host_qn_decision, host_qn_decision_multi, host_qn_sigmoid, host_qn_softmax,
@@ -261,7 +260,11 @@ def _host_head(head: Int, scores: List[Float32], fits: Int, k: Int, labels: List
     var y = List[Float32](length=_ROWS * k, fill=Float32(0))
     var sp = FP(unsafe_from_address=Int(scores.unsafe_ptr()))
     if head == AGN_HEAD_QN_PROBA:
-        var p = host_qn_sigmoid(scores, _ROWS) if fits == 1 else host_qn_softmax(scores, _ROWS, fits)
+        var p: List[Float64]
+        if fits == 1:
+            p = host_qn_sigmoid(scores, _ROWS)
+        else:
+            p = host_qn_softmax(scores, _ROWS, fits)
         for i in range(_ROWS * k):  # small-loop(fixture outputs)
             y[i] = Float32(p[i])
     elif head == AGN_HEAD_CLASS or head == AGN_HEAD_SIDE:
@@ -269,14 +272,15 @@ def _host_head(head: Int, scores: List[Float32], fits: Int, k: Int, labels: List
             y[i] = labels[Int(decision_code_row(sp, i, fits, 0 if head == AGN_HEAD_SIDE else 1, 0, 1))]
     else:
         var mode = ROWS_SGD_PROBA if head == AGN_HEAD_SGD_PROBA else ROWS_LRCV_PROBA
-        var none64 = List[UInt64](length=1, fill=UInt64(0))
+        var none64 = List[UInt64](length=2, fill=UInt64(0))  # (the two float64 blocks of the other modes)
         var none32 = List[Float32](length=1, fill=Float32(0))
         var none8 = List[UInt8](length=1, fill=UInt8(0))
         var words = none64.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var yp = FP(unsafe_from_address=Int(y.unsafe_ptr()))
         for i in range(_ROWS):  # small-loop(fixture rows)
-            rows_one(mode, sp, words, fits, i, yp, words, none32.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                     UInt64(0), none8.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+            rows_one(mode, sp, words, fits, i, yp, words.unsafe_offset(1),
+                     none32.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), UInt64(0),
+                     none8.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
         _ = len(none64)  # named in the calls above
         _ = len(none32)
         _ = len(none8)
