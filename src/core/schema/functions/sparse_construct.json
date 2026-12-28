@@ -80,18 +80,18 @@
     {
       "name": "block_array",
       "doc": "A matrix made of rows of blocks (scipy.sparse.block_array): a list of rows, each a list of as many matrices. None in Python, and an array of shape (0, 0) in every language, stands for a block of zeros of the size its row and column have. Example: block_array([[[[1, 2], [3, 4]], [[5], [6]]], [None, [[7]]]]) is [[1, 2, 5], [3, 4, 6], [0, 0, 7]].",
-      "signature": ["blocks", "*", "format", "dtype", "device"],
+      "signature": ["blocks", "*", "format", "dtype", "device", "block_counts"],
       "entry": {"operation": 7}, "aux_counts": [{"address": 5, "count": {"int": 34}}],
-      "arrays": [{"like": "blocks", "none_item_text": "TypeError: {fn}() argument 'blocks' item {item} is None: give an array of shape (0, 0) for a block of zeros", "python_shards": {"counts": "block_counts", "shards_text": "ValueError: blocks must be 2-D", "tensors_text": "ValueError: blocks must be 2-D", "none_block": true}, "doc": "The blocks, row by row, each dense or sparse; those of a row have as many rows, those of a column as many columns."}],
+      "arrays": [{"like": "blocks", "none_item_text": "TypeError: {fn}() argument '{name}' has a block that is None: give an array of shape (0, 0) for a block of zeros", "python_shards": {"counts": "block_counts", "shards_text": "ValueError: blocks must be 2-D", "tensors_text": "ValueError: blocks must be 2-D", "none_block": true}, "doc": "The blocks, row by row, each dense or sparse; those of a row have as many rows, those of a column as many columns."}],
       "params": ["format", "dtype", "device",
         {"name": "block_counts", "type": "int_list", "default": null, "pack": {"address": 5}, "c_only": true, "element_text": "TypeError: block_counts must be a list of integers", "kind_texts": ["TypeError: block_counts must be a list of integers", "TypeError: block_counts must be a list of integers", "TypeError: block_counts must be a list of integers", "TypeError: block_counts must be a list of integers", ""], "stage": "construct", "value": "list|None", "items": "number", "doc": "The blocks of each row of blocks, in order: as many in each."}]
     },
     {
       "name": "bmat",
       "doc": "block_array by SciPy's older name for it (scipy.sparse.bmat). Example: bmat([[[[1]], [[2]]]]) is [[1, 2]].",
-      "signature": ["blocks", "format", "dtype", "*", "device"],
+      "signature": ["blocks", "format", "dtype", "*", "device", "block_counts"],
       "entry": {"operation": 7}, "aux_counts": [{"address": 5, "count": {"int": 34}}],
-      "arrays": [{"like": "blocks", "none_item_text": "TypeError: {fn}() argument 'blocks' item {item} is None: give an array of shape (0, 0) for a block of zeros", "python_shards": {"counts": "block_counts", "shards_text": "ValueError: blocks must be 2-D", "tensors_text": "ValueError: blocks must be 2-D", "none_block": true}, "doc": "The blocks, row by row, as block_array's."}],
+      "arrays": [{"like": "blocks", "none_item_text": "TypeError: {fn}() argument '{name}' has a block that is None: give an array of shape (0, 0) for a block of zeros", "python_shards": {"counts": "block_counts", "shards_text": "ValueError: blocks must be 2-D", "tensors_text": "ValueError: blocks must be 2-D", "none_block": true}, "doc": "The blocks, row by row, as block_array's."}],
       "params": ["format", "dtype", "device",
         {"name": "block_counts", "type": "int_list", "default": null, "pack": {"address": 5}, "c_only": true, "element_text": "TypeError: block_counts must be a list of integers", "kind_texts": ["TypeError: block_counts must be a list of integers", "TypeError: block_counts must be a list of integers", "TypeError: block_counts must be a list of integers", "TypeError: block_counts must be a list of integers", ""], "stage": "construct", "value": "list|None", "items": "number", "doc": "The blocks of each row of blocks, in order: as many in each."}]
     },
