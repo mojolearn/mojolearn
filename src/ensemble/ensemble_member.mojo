@@ -8368,6 +8368,10 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
         given_cols = List[Float64](length=max(n * outputs, 1), fill=0.0)
         member_convert(given_src, given_kind if given_kind == MEMBER_I64 or given_kind == MEMBER_I32 else MEMBER_F64,
                        outputs, Int(given_cols.unsafe_ptr()), MEMBER_F64, n, outputs, True)
+    # lane w983: each output's estimator below which a step reads y as numbers is told its own output's
+    var valued = classifier and values_form(slot[].base_plans[0])
+    var numbers = slot[].pipe_label_values.copy()
+    var number_at = 0
     # THE INDEXED ROWS (lane vdf-meta2): with a row index `n` is the base's rows (the target columns are
     # addressed as y) and each output's unit draws the index.
     var run = _set_of_call(slot, call, MEMBER_I32 if classifier else MEMBER_F32)
@@ -8379,10 +8383,6 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
                                                       or _semi_unit(slot[].base_plans[0])))
     # (lane w974) told where the label -1 stands in each output: each output's estimator that asks it is told its own
     var tells = classifier and len(slot[].kepts) == outputs and kept_form(slot[].base_plans[0]) != KEPT_NONE
-    # lane w983: each output's estimator below which a step reads y as numbers is told its own output's
-    var valued = classifier and values_form(slot[].base_plans[0])
-    var numbers = slot[].pipe_label_values.copy()
-    var number_at = 0
     for j in range(outputs):  # driver-loop: over the outputs (admission into the set, once each)
         if valued:
             var own = List[Float32]()  # (none: a fit on codes, which are the numbers)
