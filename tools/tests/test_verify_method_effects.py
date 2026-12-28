@@ -309,5 +309,8 @@ def test_recorded_says_where_a_value_comes_from_and_nothing_else():
         assert origin(text) == "independent", text
     for text in ("the loss recorded from the CPU column, by hand", "by hand, the value is our output",
                  "a golden value, scikit-learn's call", "l = 3 by hand; the value is recorded from the core's run",
-                 "by hand, l = sum(w) is recorded from this library"):
+                 "by hand, l = sum(w) is recorded from this library",
+                 # (audit w1035a) a value that is a recorded one, whatever sum stands beside it
+                 "3 + 1 = 4 by hand; the value is the recorded reference", "by hand; the recorded rows of the first run",
+                 "by hand; the reference is recorded on the CPU column", "by hand; the recorded sha"):
         assert origin(text) == "recorded", text

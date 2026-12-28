@@ -1,7 +1,7 @@
 diff --git a/core/verify_run.mojo b/core/verify_run.mojo
 --- a/core/verify_run.mojo
 +++ b/core/verify_run.mojo
-@@ -3253,7 +3253,7 @@ def _relation_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray]) raises:
+@@ -3325,7 +3325,7 @@ def _relation_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray]) raises:
          for i in range(n):  # small-loop(the values: a test's few rows)
              var found = False
              for p in range(n):  # small-loop(the stated ones)

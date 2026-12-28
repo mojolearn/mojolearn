@@ -495,6 +495,18 @@ def test_answer_relations_of_sides() raises:
     apart.append(_f32_field(String("b"), List[Float32]()))
     require(_related(String("whole-groups"), groups, 0.0, apart).find("parts the group 7.0") >= 0, "a parted group passed")
     require(_related(String("disjoint|b"), nothing, 0.0, apart).find("is empty") >= 0, "an empty side passed as disjoint")
+    # audit w1035a: every group is whole in a side of nothing and in one of every row; and a row held twice is no side
+    var none_of_them = List[ResultArray]()
+    none_of_them.append(_f32_field(String("a"), List[Float32]()))
+    require(_related(String("whole-groups"), groups, 0.0, none_of_them).find("states one side") >= 0, "an empty side passed")
+    var every: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]
+    var all_of_them = List[ResultArray]()
+    all_of_them.append(_f32_field(String("a"), every))
+    require(_related(String("whole-groups"), groups, 0.0, all_of_them).find("states one side") >= 0, "every row passed")
+    var doubled: List[Float32] = [4.0, 5.0, 4.0]
+    var twice = List[ResultArray]()
+    twice.append(_f32_field(String("a"), doubled))
+    require(_related(String("whole-groups"), groups, 0.0, twice).find("holds row 4 twice") >= 0, "a row held twice passed")
     require(_related(String("size-is"), two_of_first, 0.0, apart).find("holds 4 values") >= 0, "a wrong size passed")
     var three_of_first: List[Float64] = [3.0, 0.0, 1.0, 2.0]
     require(_related(String("count-in"), three_of_first, 0.0, apart).find("holds 2 of") >= 0, "a wrong count passed")
@@ -533,14 +545,32 @@ def test_answer_relations_of_values() raises:
     require(_related(String("within|kendall"), higher, 0.0, drawn).find("its kendall is 0.333") >= 0,
             "a rank correlation below its bounds passed")
     require(_related(String("within|kendall"), third, 0.0, mixed_ones).find("is no matrix") >= 0, "a vector's tau passed")
+    # audit w1035a: the least of 0.1, 0.2, 0.4, 0.9, 0.7, 0.5 is 0.1 and the greatest 0.9; a NaN has no place in either
+    var low: List[Float64] = [0.0, 0.15]
+    var high: List[Float64] = [0.85, 1.0]
+    require(_related(String("within|min"), low, 0.0, drawn) == "", "a least value within its bounds was refused")
+    require(_related(String("within|max"), high, 0.0, drawn) == "", "a greatest value within its bounds was refused")
+    require(_related(String("within|min"), high, 0.0, drawn).find("its min is 0.1") >= 0, "a least value outside passed")
+    require(_related(String("within|max"), low, 0.0, drawn).find("its max is 0.89") >= 0, "a greatest value outside passed")
+    pairs[5] = nan[DType.float32]()
+    var broken = List[ResultArray]()
+    broken.append(_matrix(String("a"), pairs, 2))
+    require(_related(String("within|kendall"), third, 0.0, broken).find("[5] is no number") >= 0, "a NaN's rank passed")
+    require(_related(String("within|max"), high, 0.0, broken).find("[5] is no number") >= 0, "a NaN passed by the others")
     # rows (1, 2) and (3, -1): products 5, 1, 1, 10; the rows turned by a right angle, (-2, 1) and (1, 3), have the same
     var turned: List[Float32] = [-2.0, 1.0, 1.0, 3.0]
     var projected = List[ResultArray]()
     projected.append(_matrix(String("a"), turned, 2))
     var products: List[Float64] = [5.0, 1.0, 1.0, 10.0]
-    require(_related(String("gram"), products, 1e-6, projected) == "", "a turned answer was refused")
+    require(_related(String("gram|2"), products, 1e-6, projected) == "", "a turned answer was refused")
+    # (a column of zeros more has the same products)
+    var padded: List[Float32] = [-2.0, 1.0, 0.0, 1.0, 3.0, 0.0]
+    var wider = List[ResultArray]()
+    wider.append(_matrix(String("a"), padded, 3))
+    require(_related(String("gram|3"), products, 1e-6, wider) == "", "an answer of three columns was refused")
+    require(_related(String("gram|2"), products, 1e-6, wider).find("has 3 columns") >= 0, "an answer too wide passed")
     products[1] = 1.5
-    require(_related(String("gram"), products, 1e-6, projected).find("the product of rows 0 and 1 is 1.0") >= 0,
+    require(_related(String("gram|2"), products, 1e-6, projected).find("the product of rows 0 and 1 is 1.0") >= 0,
             "other products passed")
     var labels: List[Float32] = [3.0, 3.0, 0.0, 1.0]
     var clusters = List[ResultArray]()
@@ -554,9 +584,10 @@ def test_answer_relations_of_values() raises:
     var vectors = List[ResultArray]()
     vectors.append(_matrix(String("a"), signed, 2))
     var columns: List[Float64] = [1.0, 2.0, 3.0, -1.0]
-    require(_related(String("column-signs"), columns, 1e-6, vectors) == "", "a turned column was refused")
+    require(_related(String("column-signs|2"), columns, 1e-6, vectors) == "", "a turned column was refused")
+    require(_related(String("column-signs|1"), columns, 1e-6, vectors).find("has 2 columns") >= 0, "another shape passed")
     columns[3] = 1.0  # one value of the column turned alone
-    require(_related(String("column-signs"), columns, 1e-6, vectors).find("column 1 is") >= 0, "a sign within a column passed")
+    require(_related(String("column-signs|2"), columns, 1e-6, vectors).find("column 1 is") >= 0, "a sign within a column passed")
 
 
 def test_answer_of_a_file() raises:

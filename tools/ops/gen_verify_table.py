@@ -3960,10 +3960,13 @@ _RECORDED_WORDS = ("recorded", "our output", "our own output", "mojolearn's outp
                    "the core answers", "as the core answers", "the core verify lane", "golden", "snapshot",
                    "from the core's", "the library's answer")
 #: lane w1035: the same words where they say something else (an estimator test's note is read since then): an operation a
-#: tape records, the recorded configuration, reference or rule a note names, a golden-section search, "four outputs"
-_NOT_RECORDED = re.compile(r"\bl = [^;]{0,80}? (?:is|are) recorded\b(?! from)|\breference is recorded\b|\brecorded on every column\b"
-                           r"|\brecorded (?:configuration|reference|rule|rows?|obstacle|sha)\b|\bgolden[- ]section\b"
-                           r"|\bfour outputs?\b|\bits snapshot\b")
+#: tape records, the configuration a note names as recorded, a rule, a golden-section search, "four outputs". Never "the
+#: recorded reference" or "the recorded rows" (audit w1035a): a value said to be one of those is this library's own, and an
+#: operation beside it in the note would have made it a derived one
+_NOT_RECORDED = re.compile(r"\bl = [^;]{0,80}? (?:is|are) recorded\b(?! from)|\bputs the recorded rows in the states' order\b"
+                           r"|\brecorded (?:configuration|rule|obstacle)\b|\bgolden[- ]section\b"
+                           r"|\bfour outputs?\b|\bits snapshot\b|\bso its recorded reference holds\b"
+                           r"|\bbacked by a recorded reference\b")
 _INDEPENDENT_WORDS = TW.OUTSIDE_WORDS  # (one list: the generation refuses a new stated number without a derivation by it)
 # (2026-12-15: "exact" is no longer an outside source's word: "an exact match", "the exact bits", "exact text" name a
 # comparison, not where the expected value came from)
