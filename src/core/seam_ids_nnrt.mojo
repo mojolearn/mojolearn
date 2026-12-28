@@ -114,6 +114,21 @@ comptime NNRT_ENTRY_SEQ_OPS = 20
 comptime NNRT_ENTRY_SESSION_PROGRAM = 21
 comptime NNRT_ENTRY_SESSION_FIT = 22
 comptime NNRT_ENTRY_SESSION_OWNED = 23
+#: audit w981a: the block layers' kernel tables an NN_BLOCK state and a CausalLM hold (mamba/nn_block_entries.mojo;
+#: unit nnblocks), each asked once per block construction or model build. The host column's / a GPU column's:
+#: mamba/host/native_block_dispatch.mojo `mamba_host_block_v1` / mamba/native_block_dispatch.mojo `mamba_block_v1`
+comptime NNRT_ENTRY_MAMBA_BLOCK = 24
+#: transformer/host/native_block_dispatch.mojo `transformer_host_block_v1` / transformer/native_block_dispatch.mojo
+#: `transformer_block_v1`
+comptime NNRT_ENTRY_TRANSFORMER_BLOCK = 25
+#: training/neural_host_dispatch.mojo families 2 (the fixed15_v1 Transformer layer) and 0 (the CausalLM's embedding,
+#: RMSNorm and linear primitives): the host column only, a GPU column's unit refuses
+comptime NNRT_ENTRY_HOST_LAYER15 = 26
+comptime NNRT_ENTRY_HOST_PRIMITIVE = 27
+#: transformer/causal_session_entry.mojo `causal_sessions_transformer_v1`, mamba/causal_session_entry.mojo
+#: `causal_sessions_mamba_v1`: a GPU column only, the host column's unit refuses
+comptime NNRT_ENTRY_SESSIONS_TRANSFORMER = 28
+comptime NNRT_ENTRY_SESSIONS_MAMBA = 29
 #: The split form's shared slot holds a list of this length: a change of it moves that slot's name and version
 #: (capi/split/front/autograd/seam_nnrt_entries.mojo SplitNnrtEntries)
-comptime NNRT_ENTRY_COUNT = 24
+comptime NNRT_ENTRY_COUNT = 30

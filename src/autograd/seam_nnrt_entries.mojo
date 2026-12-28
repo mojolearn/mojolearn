@@ -47,6 +47,14 @@ from autograd.session_member import session_member_v2, nn1_gradcheck_entry_v1, n
 from autograd.session_program_member import session_program_v1
 from autograd.session_fit_member import session_fit_v1
 from autograd.session_owned_member import session_owned_v1
+# the block layers' tables a neural block and a CausalLM hold (audit w981a; mamba/nn_block_entries.mojo)
+from mamba.host.native_block_dispatch import mamba_host_block_v1
+from mamba.native_block_dispatch import mamba_block_v1
+from transformer.host.native_block_dispatch import transformer_host_block_v1
+from transformer.native_block_dispatch import transformer_block_v1
+from training.neural_host_dispatch import neural_host_dispatch
+from transformer.causal_session_entry import causal_sessions_transformer_v1
+from mamba.causal_session_entry import causal_sessions_mamba_v1
 from autograd.model_verify_entry import model_verify_fn_entry_v1
 # the x_sequence member device store (lane w75-seq-rows): a GPU column's MLP / Sequence / CNN route `fifth`
 from sequence.seq_member_store import seq_member_store_v1
@@ -205,6 +213,62 @@ def nnrt_entry_session_fit() raises -> NativeDescriptorCall:
 def nnrt_entry_session_owned() raises -> NativeDescriptorCall:
     """NnSession's DistributedProgram and PartitionedProgram (one entry for both columns)."""
     return session_owned_v1
+
+
+@always_inline
+def nnrt_entry_mamba_block() raises -> NativeDescriptorCall:
+    """The Mamba block table of the column (fresh forward, backward, prefill sessions)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return mamba_host_block_v1
+    else:
+        return mamba_block_v1
+
+
+@always_inline
+def nnrt_entry_transformer_block() raises -> NativeDescriptorCall:
+    """The Transformer block table of the column."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return transformer_host_block_v1
+    else:
+        return transformer_block_v1
+
+
+@always_inline
+def nnrt_entry_host_layer15() raises -> NativeDescriptorCall:
+    """The CPU column's fixed15_v1 Transformer layer entry (training/neural_host_dispatch.mojo family 2, op 34)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return neural_host_dispatch[2]
+    else:
+        raise Error("RuntimeError: mojolearn core: a GPU column has no host Transformer layer entry")
+
+
+@always_inline
+def nnrt_entry_lm_primitive() raises -> NativeDescriptorCall:
+    """A CausalLM's embedding / RMSNorm / linear primitives of the column: THE DOOR'S OWN ENTRY (lane lm3c, one body):
+    on the CPU column the inference primitives of training/neural_host_dispatch.mojo family 0 (not the training
+    table `host_primitive_v1`, a second body of the same ops 0 / 2 / 4); on a GPU column the device primitive table."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return neural_host_dispatch[0]
+    else:
+        return native_primitive_v1
+
+
+@always_inline
+def nnrt_entry_sessions_transformer() raises -> NativeDescriptorCall:
+    """A GPU column's Transformer session entry (resident decode sessions, the model session, the decode program)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: the CPU column has no resident Transformer sessions")
+    else:
+        return causal_sessions_transformer_v1
+
+
+@always_inline
+def nnrt_entry_sessions_mamba() raises -> NativeDescriptorCall:
+    """A GPU column's Mamba session entry (the decode program)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: the CPU column has no Mamba decode program")
+    else:
+        return causal_sessions_mamba_v1
 
 
 @always_inline

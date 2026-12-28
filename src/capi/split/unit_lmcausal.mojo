@@ -8,17 +8,12 @@ only.
 CUT ON 2026-12-28 (lane w981; its host compile took 186 s). The HF models' function tables are the unit lmhub
 (capi/split/unit_lmhub.mojo): their entries build no causal model.
 
-WHAT STILL COSTS, AND WHY IT IS NOT CUT HERE. The member (transformer/causal_member.mojo) and the two verify captures
+AND BY ITS AUDIT (w981a). The member (transformer/causal_member.mojo) and the two verify captures
 (transformer/verify_lm_capture.mojo) run one model core (transformer/causal_lm_core.mojo), so they stay one unit: two
-units would each compile the core. What the core instantiates is the block layers' kernel tables it names by import
-(mamba/nn_block_member.mojo `_layer15_entry`, `_transformer_entry`, `_mamba_state_entry`: training/neural_host_dispatch.mojo's
-families on the CPU column, the device tables on a GPU column; `_prim_entry` here), the tables the nnsession unit's
-NnBlock member also names. One unit could own them and hand out their addresses, as the stack units do, but those
-getters are read at a layer's call, per layer and per token: asked through a seam there they would add a lookup on a
-per-step path, which is refused (AGENTS.md "No refactor adds cost on a hot path"). The cut that is free is to resolve
-each table once when a block or a model is built and keep the EntryRef in its state (mamba/nn_block_member.mojo
-NNBlockSlot, transformer/causal_lm_core.mojo's plan, which already keeps `plan.prim`); that edits the members' bodies
-and is the nnsession unit's cut as much as this one's (docs/build/HOT_GROUPS.md section 16)."""
+units would each compile the core. The block layers' kernel tables the core and the nnsession unit's NnBlock member
+both named by import are the unit nnblocks (capi/split/unit_nnblocks.mojo). A model asks for them once per build and
+keeps the entries in its layers and itself (mamba/nn_block_entries.mojo): a layer's call, per layer and per token, reads
+a held pointer and looks nothing up."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_families import member_family_name
 from core.split_unit import (

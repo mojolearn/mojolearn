@@ -542,14 +542,14 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         # lane w981 (2026-12-28): the seven slow units cut by their entries
                                         "linalgfn", "interpolate", "graphfn", "prepfn", "mselcv", "nnfits", "nnops",
                                         "nnimport", "nnscvirun", "lmhub",
-                                        # audit w981a: the session member's parts
-                                        "nnprogram", "nnprogfit", "nnowned"}
+                                        # audit w981a: the session member's parts, the block layers' tables
+                                        "nnprogram", "nnprogfit", "nnowned", "nnblocks"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
     assert callees["autograd/seam_nnrt_entries.mojo"] == {"nnrt", "nnseq", "nnkern", "nntrain", "nnfits", "nnops",
-                                                          # (lane w981: three more by what they hold; its audit: three)
-                                                          "nnimport", "nnprogram", "nnprogfit", "nnowned"}
+                                                          # (lane w981: three more by what they hold; its audit: four)
+                                                          "nnimport", "nnprogram", "nnprogfit", "nnowned", "nnblocks"}
     assert callees["training/seam_byte_schedule.mojo"] == {"nntrain"}
     assert callees["sequence/seam_operand_model.mojo"] == {"operandsnn", "doublesnn"}  # (lane w972: two opt-in units)
     assert callees["training/seam_mx_unpack.mojo"] == {"lmunpack"}  # a language model's packed tensors, unpacked there

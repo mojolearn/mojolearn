@@ -20,6 +20,8 @@ Each getter below names the unit that holds its entry, and only that unit answer
   nnrt     (capi/split/unit_nnrt.mojo)      the session member entry, gradcheck, seal
   nnprogram, nnprogfit, nnowned             the session member's parts (audit w981a: autograd/session_parts.mojo): a
                                             Program's methods, its fits, the owned programs
+  nnblocks (capi/split/unit_nnblocks.mojo)  the block layers' tables a neural block and a CausalLM hold (audit w981a:
+                                            mamba/nn_block_entries.mojo)
   nnimport (capi/split/unit_nnimport.mojo)  the nn2b2 import, the HF catalog verification and model_verify tables
                                             (lane w981: cut out of nnrt)
 (the byte-LM schedule entries are asked by training/seam_byte_schedule.mojo's split form, of the nntrain unit)."""
@@ -32,6 +34,12 @@ from core.split_unit_names import SPLIT_UNIT_NNFITS, SPLIT_UNIT_NNOPS, SPLIT_UNI
 from core.split_unit_names import SPLIT_UNIT_NNPROGRAM, SPLIT_UNIT_NNPROGFIT, SPLIT_UNIT_NNOWNED  # audit w981a
 from core.seam_ids_nnrt import NNRT_ENTRY_SEQ_FITS, NNRT_ENTRY_SEQ_OPS  # lane w981
 from core.seam_ids_nnrt import NNRT_ENTRY_SESSION_PROGRAM, NNRT_ENTRY_SESSION_FIT, NNRT_ENTRY_SESSION_OWNED
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.split_unit_names import SPLIT_UNIT_NNBLOCKS
+from core.seam_ids_nnrt import (
+    NNRT_ENTRY_MAMBA_BLOCK, NNRT_ENTRY_TRANSFORMER_BLOCK, NNRT_ENTRY_HOST_LAYER15, NNRT_ENTRY_HOST_PRIMITIVE,
+    NNRT_ENTRY_SESSIONS_TRANSFORMER, NNRT_ENTRY_SESSIONS_MAMBA,
+)
 from core.seam_ids_nnrt import (
     SEAM_NNRT_ENTRY, NNRT_ENTRY_SEQ_MODEL, NNRT_ENTRY_XSEQ_GLUE, NNRT_ENTRY_XCNN, NNRT_ENTRY_MAMBA_STATE,
     NNRT_ENTRY_BYTE_LM_SESSIONS, NNRT_ENTRY_BYTE_LM_TRAINER, NNRT_ENTRY_BYTE_LM_GLUE, NNRT_ENTRY_TRAIN_PRIMITIVE,
@@ -55,7 +63,7 @@ struct SplitNnrtEntries(Defaultable, Movable):
         self.entries = List[Int64](length=SPLIT_SECTIONS * NNRT_ENTRY_COUNT, fill=Int64(0))
 
 
-# V2 (audit w981a): the list's length is NNRT_ENTRY_COUNT's, which grew from 19 to 24. The slot is found by its name by
+# V2 (audit w981a): the list's length is NNRT_ENTRY_COUNT's, which grew from 19 to 30. The slot is found by its name by
 # every library of the process, so an older library's shorter list must never be the one read here
 comptime _ENTRIES = SharedSlot[SplitNnrtEntries, "MojolearnSplitNnrtEntriesV2", 2]
 
@@ -160,6 +168,35 @@ def nnrt_entry_session_fit() raises -> NativeDescriptorCall:
 
 def nnrt_entry_session_owned() raises -> NativeDescriptorCall:
     return _nnrt_entry(SPLIT_UNIT_NNOWNED, NNRT_ENTRY_SESSION_OWNED)
+
+
+def nnrt_entry_mamba_block() raises -> NativeDescriptorCall:
+    return _nnrt_entry(SPLIT_UNIT_NNBLOCKS, NNRT_ENTRY_MAMBA_BLOCK)
+
+
+def nnrt_entry_transformer_block() raises -> NativeDescriptorCall:
+    return _nnrt_entry(SPLIT_UNIT_NNBLOCKS, NNRT_ENTRY_TRANSFORMER_BLOCK)
+
+
+def nnrt_entry_host_layer15() raises -> NativeDescriptorCall:
+    # the host column's; a GPU column's unit refuses, its blocks never ask
+    return _nnrt_entry(SPLIT_UNIT_NNBLOCKS, NNRT_ENTRY_HOST_LAYER15)
+
+
+def nnrt_entry_lm_primitive() raises -> NativeDescriptorCall:
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return _nnrt_entry(SPLIT_UNIT_NNBLOCKS, NNRT_ENTRY_HOST_PRIMITIVE)
+    else:
+        return _nnrt_entry(SPLIT_UNIT_NNTRAIN, NNRT_ENTRY_TRAIN_PRIMITIVE)
+
+
+def nnrt_entry_sessions_transformer() raises -> NativeDescriptorCall:
+    # a GPU column's; the host column's unit refuses, its blocks and models never ask
+    return _nnrt_entry(SPLIT_UNIT_NNBLOCKS, NNRT_ENTRY_SESSIONS_TRANSFORMER)
+
+
+def nnrt_entry_sessions_mamba() raises -> NativeDescriptorCall:
+    return _nnrt_entry(SPLIT_UNIT_NNBLOCKS, NNRT_ENTRY_SESSIONS_MAMBA)
 
 
 def nnrt_entry_nn1_gradcheck() raises -> NativeDescriptorCall:

@@ -43,7 +43,7 @@ session, opened once per block). A READ on a GPU column is the door's DECODE PRO
 door's `_read_program` descriptor from the core's words, the same session entry, one kept program per model under the
 door's lease): the door's measured route, not a second one. The typed per-layer loop (`causal_host_decode_run`, the
 door's `_read_typed`) serves what the door's `_read` sends it: the CPU column and sampled reads. The embedding / norm
-/ head primitives are the door's own entry on each column (`_prim_entry`). `resident=True` keeps its admission
+/ head primitives are the door's own entry on each column (the model's `prim`). `resident=True` keeps its admission
 refusals (greedy, no eos, a GPU model) and returns the ids the default decode returns, which is what the Python
 docstring promises.
 
@@ -113,8 +113,12 @@ from transformer.causal_route_core import (
     causal_resident_export,
 )
 from autograd.block_step_ops import OPS_ATTN_STEP, OPS_M1_STEP, OPS_M2_STEP
-from transformer.causal_session_entry import causal_sessions_transformer_v1
-from mamba.causal_session_entry import causal_sessions_mamba_v1
+# audit w981a: the layers' kernel tables, the primitives and the session entries, asked once per build and held by the
+# model and its layers: this unit compiles none of them
+from mamba.nn_block_entries import nn_block_entries
+from autograd.seam_nnrt_entries import (
+    nnrt_entry_lm_primitive, nnrt_entry_sessions_transformer, nnrt_entry_sessions_mamba,
+)
 from transformer.causal_lm_entry_table import (
     CAUSAL_PRIM_EMBED_FORWARD, CAUSAL_PRIM_NORM_FORWARD, CAUSAL_PRIM_LINEAR_FORWARD, CAUSAL_MAMBA1_FORWARD,
     CAUSAL_MAMBA2_FORWARD, CAUSAL_BLOCK_HOST_FORWARD, CAUSAL_BLOCK_HOST_FORWARD_INT15, CAUSAL_LIN_QUANTIZE_INT15,
@@ -152,12 +156,10 @@ from transformer.causal_checkpoint_hash import (
 from mamba.nn_block_member import (
     NNBlockSlot, NNB_MAMBA1, NNB_MAMBA2, NNB_TRANSFORMER, NNB_STATE, nn_block_weight_names,
     _load_from, _carried_lists, _carried_run, _fresh, _new_state, _host_admit, _transformer_session, _transformer_session_close,
-    _transformer_entry, _mamba_state_entry, _base_count, _layer15_entry, _weight_shapes, _w, _plane, _report,
+    _base_count, _weight_shapes, _w, _plane, _report,
 )
-from training.neural_host_dispatch import neural_host_dispatch
 # lane nn-gaps2: the model's layer profile a forward checks and publishes on a decode state's layers
 from transformer.experiments.profile import transformer_arithmetic_profile, transformer_arithmetic_profile_changed
-from training.native_primitive_dispatch import native_primitive_v1
 # the column's linalg table: the linalg stack's coarse entry (x_decomp/seam_linalg.mojo, sub-lane split-stack-linalg;
 # a split build asks the linalg unit once per process): resolved per load / plan build, never per token
 from x_decomp.seam_linalg import seam_linalg_native
@@ -179,19 +181,6 @@ comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 #: (the Float64 sampler, deleted) and the earlier serial FP32 policy word are refused: their tokens cannot be continued.
 comptime CAUSAL_CHECKPOINT_SCHEMA_V2 = "mojolearn.generation.v2"
 comptime CAUSAL_SAMPLING_POLICY_V2 = "mojolearn.sampling.fp32-tiled.v1"
-
-
-@always_inline
-def _prim_entry() -> EntryRef:
-    """The embedding / RMSNorm / linear primitives of this library's column: THE DOOR'S OWN ENTRY (lane lm3c, one
-    body): on the CPU column the inference primitives of training/neural_host_dispatch.mojo family 0 (the table
-    training/causal_entry_neural_host.mojo publishes as CAUSAL_TABLE_PRIMITIVES, which the door's CPU route calls; lane
-    lm3b had taken nn2b's training table `host_primitive_v1`, a second body of the same ops 0 / 2 / 4); on a GPU column
-    the device primitive table the door's GPU route calls."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return EntryRef(neural_host_dispatch[0], 0)
-    else:
-        return EntryRef(native_primitive_v1, 0)
 
 
 @always_inline
@@ -221,6 +210,7 @@ struct CausalResidentSet(Movable):
     opened for one (batch, capacity), the weights uploaded at the open. The call lists are kept here and rewritten in
     place, so a forward on a kept set allocates nothing: `group` the grouped call's words (its last word the length),
     `group_a` its [ids, logits], `a` / `w` one layer call's lists."""
+    var entry: EntryRef  # the transformer image's session entry, the model's `sessions`, taken at the open
     var primary: Int
     var layers: List[Int]
     var batch: Int
@@ -231,6 +221,7 @@ struct CausalResidentSet(Movable):
     var w: List[Int]
 
     def __init__(out self):
+        self.entry = entry_ref_unresolved()
         self.primary = 0
         self.layers = List[Int]()
         self.batch = 0
@@ -318,8 +309,15 @@ struct CausalCoreModel(Movable):
     var route: Int
     var generation: Int
     var resident: CausalResidentSet
+    #: audit w981a, resolved once per build (`causal_core_build`): the embedding / RMSNorm / linear primitives of the
+    #: column (autograd/seam_nnrt_entries.mojo `nnrt_entry_lm_primitive`), and a GPU column's session entry of the
+    #: model's kind: its decode program's, and a Transformer's resident sessions'. The layers hold their own tables
+    var prim: EntryRef
+    var sessions: EntryRef
 
     def __init__(out self):
+        self.prim = entry_ref_unresolved()
+        self.sessions = entry_ref_unresolved()
         self.kind = NNB_TRANSFORMER
         self.layer_kind = CAUSAL_LAYER_TRANSFORMER
         self.kind_name = String()
@@ -412,30 +410,19 @@ def causal_core_close(mut m: CausalCoreModel):
         for i in range(len(m.layers)):  # driver-loop: over the model's layers (its free)
             _transformer_session_close(_slot_ptr(m.layers, i))
         _resident_close(m.resident)
-        _program_release(m.program_family, m.program)
+        _program_release(m.sessions, m.program)
         m.program = 0
 
 
-def _program_entry(family: Int) -> EntryRef:
-    """The decode program's session entry of a GPU column (the door's `program_read` family word: 0 the transformer
-    image's, 1 the Mamba image's; core/causal_lm_entry_table_sessions.mojo), called directly: the C library links the
-    image (no table lookup)."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return entry_ref_unresolved()
-    else:
-        if family == 0:
-            return EntryRef(causal_sessions_transformer_v1, 0)
-        return EntryRef(causal_sessions_mamba_v1, 0)
-
-
-def _program_release(family: Int, handle: Int):
-    """PROGRAM_RELEASE of a held program (best effort: a free reports nothing)."""
+def _program_release(entry: EntryRef, handle: Int):
+    """PROGRAM_RELEASE of a held program through its model's session entry (`sessions`; best effort: a free reports
+    nothing)."""
     if handle == 0:
         return
     try:
         var none = List[Int]()
         var words: List[Int] = [handle]
-        _ = entry_ref_call(_program_entry(family), CAUSAL_SESSION_PROGRAM_RELEASE, none, words, List[Float64]())
+        _ = entry_ref_call(entry, CAUSAL_SESSION_PROGRAM_RELEASE, none, words, List[Float64]())
     except:
         pass
 
@@ -972,10 +959,19 @@ def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor]
     var hi = 0.0
     if m.kind == NNB_MAMBA2:
         _dt_limit(p, lo, hi)
+    # the tables, once per build: every later call reads them out of the model and its layers
+    var tables = nn_block_entries(m.kind == NNB_TRANSFORMER)
+    m.prim = EntryRef(nnrt_entry_lm_primitive(), 0)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if m.kind == NNB_TRANSFORMER:
+            m.sessions = EntryRef(nnrt_entry_sessions_transformer(), 0)
+        else:
+            m.sessions = EntryRef(nnrt_entry_sessions_mamba(), 0)
     m.layers = List[NNBlockSlot](capacity=m.n_layers)
     for i in range(m.n_layers):  # driver-loop: over the model's layers (once per build)
         var blk = NNBlockSlot()
         blk.kind = m.kind
+        blk.entries = tables
         blk.config = config.copy()
         blk.dt_lo = lo
         blk.dt_hi = hi
@@ -1514,7 +1510,7 @@ def _plan_build(m: CausalCoreModel, st: CausalCoreState, mut plan: CausalForward
     # the norm and the head: ONE BODY with the door's head and the typed decode loop (`CausalHeadCall`; the fixed15
     # head quantizes the activations and runs the int15 GEMM over the planes made at the build); its output is pointed
     # at each call's logits
-    plan.head = CausalHeadCall(_prim_entry(), _lin_entry() if m.head_packed else entry_ref_unresolved(), m.has_norm,
+    plan.head = CausalHeadCall(m.prim, _lin_entry() if m.head_packed else entry_ref_unresolved(), m.has_norm,
                                m.head_packed, m.norm_eps, d, m.v, Int(m.norm.unsafe_ptr()) if m.has_norm else 0,
                                m.head_address(), 0, Int(plan.hi.unsafe_ptr()), Int(plan.lo.unsafe_ptr()),
                                Int(plan.ex.unsafe_ptr()), Int(m.head_hi.unsafe_ptr()), Int(m.head_lo.unsafe_ptr()),
@@ -1584,7 +1580,7 @@ def _forward_walk(mut m: CausalCoreModel, mut st: CausalCoreState, mut plan: Cau
     var v = m.v
     if plan.generation != m.generation or plan.b != b or plan.l != l or len(plan.addresses) != m.n_layers:
         _plan_build(m, st, plan, b, l)  # once per (build, b, l) of this state
-    var prim = _prim_entry()
+    var prim = m.prim
     var device_mamba = False
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         device_mamba = m.kind != NNB_TRANSFORMER
@@ -1637,17 +1633,11 @@ def _forward_walk(mut m: CausalCoreModel, mut st: CausalCoreState, mut plan: Cau
 # ---------------------------------------------------------------- the resident route (lane causal-routes)
 
 
-def _resident_entry() -> EntryRef:
-    """The transformer image's session entry (the door's CAUSAL_SESSIONS_TRANSFORMER family), linked into a GPU
-    library and called directly (no table lookup); the decode program's entry of family 0."""
-    return _program_entry(0)
-
-
 def _resident_close(mut rs: CausalResidentSet):
     """Close the model session, then every layer session (the door's `CausalSessionHandles.close` order); best effort
     (a free and an error path report nothing)."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        var entry = _resident_entry()
+        var entry = rs.entry  # a set that was opened (an empty one makes no call below)
         var none = List[Int]()
         var no_floats = List[Float64]()
         if rs.primary != 0:
@@ -1673,8 +1663,9 @@ def _resident_open(m: CausalCoreModel, st: CausalCoreState, b: Int) raises -> Ca
     state's caches (weights and caches copied to the device here, once per set), then the model session on the
     embedding, the norm and the head. The open of each is ONE BODY with the door (transformer/causal_route_core.mojo).
     A failure closes what was opened."""
-    var entry = _resident_entry()
+    var entry = m.sessions  # the resident route is a Transformer's (`causal_core_route_of`)
     var rs = CausalResidentSet()
+    rs.entry = entry
     rs.batch = b
     rs.capacity = st.capacity
     var none = List[Int]()
@@ -1740,7 +1731,7 @@ def _resident_open(m: CausalCoreModel, st: CausalCoreState, b: Int) raises -> Ca
 def _resident_load(mut rs: CausalResidentSet, st: CausalCoreState) raises:
     """A kept set takes this state's caches (the door's `_resident_load_states`: DECODE_LOAD per layer, the weights
     stay where they are). No allocation: the set's own lists."""
-    var entry = _resident_entry()
+    var entry = rs.entry
     for i in range(len(rs.layers)):  # driver-loop: over layer decode sessions
         causal_resident_load[_CoreDecodeCalls](entry, rs.layers[i], Int(st.layers[i].pieces[0].unsafe_ptr()),
                                                Int(st.layers[i].pieces[1].unsafe_ptr()), st.layers[i].cached, rs.a,
@@ -1750,7 +1741,7 @@ def _resident_load(mut rs: CausalResidentSet, st: CausalCoreState) raises:
 def _resident_export(mut rs: CausalResidentSet, st: CausalCoreState) raises:
     """Every layer session's device caches into the state's host caches (the door's `_resident_export_states`:
     DECODE_EXPORT per layer)."""
-    var entry = _resident_entry()
+    var entry = rs.entry
     for i in range(len(rs.layers)):  # driver-loop: over layer decode sessions
         causal_resident_export[_CoreDecodeCalls](entry, rs.layers[i], Int(st.layers[i].pieces[0].unsafe_ptr()),
                                                  Int(st.layers[i].pieces[1].unsafe_ptr()), rs.a, rs.w)
@@ -1791,7 +1782,7 @@ def _resident_forward(mut m: CausalCoreModel, mut st: CausalCoreState, ids: List
         rs.group_a[1] = logits
         rs.group[len(rs.group) - 1] = l
         var no_floats = List[Float64]()
-        var cached = entry_ref_call(_resident_entry(), CAUSAL_SESSION_LM_FORWARD, rs.group_a, rs.group, no_floats)
+        var cached = entry_ref_call(rs.entry, CAUSAL_SESSION_LM_FORWARD, rs.group_a, rs.group, no_floats)
         _resident_export(rs, st)
         for i in range(m.n_layers):  # driver-loop: over the model's layers (the counter published on each)
             st.layers[i].cached = cached
@@ -1836,7 +1827,7 @@ def _read_resident(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: In
     var ids_address = Int(s.current.unsafe_ptr())
     try:
         rs = _resident_acquire(m, s.state, b, persist)
-        var entry = _resident_entry()
+        var entry = rs.entry
         var no_floats = List[Float64]()
         rs.group_a[1] = Int(logits.unsafe_ptr())
         while wrote < capacity and not s.done():  # driver-loop: over decode steps, one model forward each
@@ -2179,7 +2170,7 @@ def _read_program(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int
             causal_program_layer(a, OPS_M1_STEP if mamba1 else OPS_M2_STEP, ints, weights, planes, pieces, words,
                                  report)
     var family = 0 if m.kind == NNB_TRANSFORMER else 1
-    var entry = _program_entry(family)
+    var entry = m.sessions
     var reply_words = causal_program_reply_words(m.n_layers)
     var reply = List[Int](length=reply_words, fill=0)
     var lease = CausalLeaseWord(unsafe_from_address=Int(m.program_lease.unsafe_ptr()))
@@ -2192,16 +2183,16 @@ def _read_program(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int
         if served != held:
             if persist:
                 # a new program serves these weights: the held one (another model build's, or none) is released
-                _program_release(m.program_family, m.program)
+                _program_release(entry, m.program)
                 m.program = served
                 m.program_family = family
             else:
-                _program_release(family, served)
+                _program_release(entry, served)
     except error:
         s.usable = False
         s.state.usable = False
         if persist:
-            _program_release(m.program_family, m.program)
+            _program_release(entry, m.program)
             m.program = 0
             _ = causal_lease_release(lease)
         raise error^
@@ -2307,7 +2298,7 @@ def causal_core_read(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int
                 # (op 34) or the block session's op 35, NN3's words (both tails and the parts mask) and addresses
                 var fixed15 = blk[].parts != 0
                 comptime if MEMBER_ROUTE_COLUMN_HOST:
-                    entry.entry = _layer15_entry() if fixed15 else _transformer_entry()
+                    entry.entry = blk[].entries.layer15 if fixed15 else blk[].entries.transformer
                     # lane w80-xfmr: the layer's weights refused once per load (`_host_admit`, here once per read
                     # when the layer has not run since its load), never per token
                     var admitted = _host_admit(blk)
@@ -2320,21 +2311,21 @@ def causal_core_read(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int
                     for k in range(1, len(words)):  # small-loop(one layer's words, once per read)
                         bare.append(words[k])
                     entry.session = True
-                    entry.entry = _transformer_entry()
+                    entry.entry = blk[].entries.transformer
                     entry.handle = _transformer_session(blk)
                     entry.operation = NEURAL_BLOCK_SESSION_FORWARD_INT15 if fixed15 else NEURAL_BLOCK_SESSION_FORWARD
                     entry.words = bare^
                 plan.reports.append(0)
                 plan.reports.append(0)
             elif m.kind == NNB_MAMBA1:
-                entry.entry = _mamba_state_entry()
+                entry.entry = blk[].entries.mamba_state
                 entry.operation = CAUSAL_MAMBA1_FORWARD
                 entry.y_index = 1 + _base_count(NNB_MAMBA1) + 2
                 entry.words = words^
                 plan.reports.append(0)
                 plan.reports.append(0)
             else:
-                entry.entry = _mamba_state_entry()
+                entry.entry = blk[].entries.mamba_state
                 entry.operation = CAUSAL_MAMBA2_FORWARD
                 entry.y_index = 1 + _base_count(NNB_MAMBA2) + 4
                 entry.last_index = entry.y_index + 1
@@ -2351,7 +2342,7 @@ def causal_core_read(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int
             plan.layers.append(entry^)
             plan.report_used.append(-1)
             plan.counters.append(_counter_of(m.kind, ls[]))
-        plan.prim = _prim_entry()
+        plan.prim = m.prim
         plan.embed_weight = Int(m.embed.unsafe_ptr())
         plan.normalize = m.has_norm
         plan.packed = m.head_packed
