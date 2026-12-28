@@ -229,7 +229,7 @@
       "kind": 1,
       "role": "forecaster",
       "doc": "Exponential smoothing (ETS) with a fixed model.",
-      "signature": ["season_length", "model", "damped", "alpha", "beta", "phi", "gamma", "numeric_mode", "device"],
+      "signature": ["season_length", "model", "damped", "phi", "*", "alpha", "beta", "gamma", "numeric_mode", "device"],
       "fit_flag": "core/member_abi.mojo MEMBER_SERIES_MAJOR",
       "words": 14,
       "fixed": {"0": 1.0},
