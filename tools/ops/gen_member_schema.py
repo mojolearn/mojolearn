@@ -10459,9 +10459,11 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
             # lane onnx-ext (2026-12-11): THE LOAD CALL {"load": "{verify_dir}/<file>", "class": a schema class, "as":
             # "$name"}: the class is the state later calls "on" "$name" run on (as a make call's), checked here
             lc = (by_class or {}).get(c.get("class"))
+            # audit w1012a: "load": "lane" saves the lane's own fitted state first (tools/ops/gen_verify_table.py `calls_lines`)
             if set(c) - {"load", "class", "as", "note"} or not isinstance(c.get("load"), str) \
-                    or not c["load"].startswith("{verify_dir}/") or not isinstance(c.get("as"), str):
-                problem(w, "a load call is {\"load\": \"{verify_dir}/<file>\", \"class\": a schema class, \"as\": "
+                    or not (c["load"].startswith("{verify_dir}/") or c["load"] == "lane") \
+                    or not isinstance(c.get("as"), str):
+                problem(w, "a load call is {\"load\": \"{verify_dir}/<file>\" or \"lane\", \"class\": a schema class, \"as\": "
                            "\"$name\"} (no method, values, arrays or digest: later calls run on \"$name\")")
             elif lc is None or "c_pending" in lc or "params" not in lc:
                 problem(w, "class %r is no schema class the C path makes" % (c.get("class"),))
@@ -11481,15 +11483,19 @@ def _expect_attributes(x, w, by_class):
         tol = o.get("tolerance", 0.0) if isinstance(o, dict) else None
         if (not isinstance(o, dict) or set(o) - EXPECT_ATTRIBUTE_KEYS - {"column"} or o.get("of") not in declared
                 or not isinstance(values, list) or not values
-                or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values)
+                # audit w1012a: "inf" / "-inf" beside the numbers, compared as the same float64 bits (a missing distance's)
+                or not all((isinstance(v, (int, float)) and not isinstance(v, bool)) or v in ("inf", "-inf")
+                           for v in values)
                 or not isinstance(tol, (int, float)) or isinstance(tol, bool) or tol < 0
+                or (tol > 0 and any(isinstance(v, str) for v in values))
                 or o.get("dtype", "F64") not in ("F32", "F64", "I32", "I64")
                 or not isinstance(o.get("shape", []), list)
                 or not all(isinstance(s, int) and not isinstance(s, bool) for s in o.get("shape", []))):
             problem(w, "expect_attributes entry %r is {of: an attribute %s declares, values: [numbers], tolerance: a "
                        "number >= 0, dtype: F32 | F64 | I32 | I64, shape: [ints]}" % (o, x.get("estimator")))
             return None
-        entry = {"of": o["of"], "values": [float(v) for v in values], "tolerance": float(tol)}
+        entry = {"of": o["of"], "values": [v if isinstance(v, str) else float(v) for v in values],
+                 "tolerance": float(tol)}
         if "dtype" in o:
             entry["dtype"] = o["dtype"]
         if "shape" in o:

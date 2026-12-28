@@ -120,6 +120,8 @@ from checks.numerics import (
     identical_sqrt,
 )
 from core.identity_trace import IdentityTrace
+from hdbscan.hdbscan_metric import HDB_METRIC_EUCLIDEAN
+from hdbscan.impl.detail.metric_table import metric_exemplar_min_device
 from hdbscan.impl.detail.predict import (
     approximate_predict_device,
     upload_queries,
@@ -608,6 +610,7 @@ def soft_pass_device(
     row0: Int,
     out_address: Int,
     tpb: Int,
+    metric: Int = HDB_METRIC_EUCLIDEAN,
 ) raises:
     """Steps 1 to 6 of the module docstring for `n_rows` rows ALREADY ON THE
     DEVICE (`rows_buf`: the query rows, or a sub-buffer of the snapshot's
@@ -642,20 +645,24 @@ def soft_pass_device(
     var outlier = ctx.enqueue_create_buffer[DType.float32](cells)
     var prob = ctx.enqueue_create_buffer[DType.float32](n_rows)
     var out = ctx.enqueue_create_buffer[DType.float32](cells)
-    ctx.enqueue_function[soft_row_norm_kernel](
-        rows_buf.unsafe_ptr(), Int32(n_rows), Int32(n), row_norms.unsafe_ptr(),
-        grid_dim=(blocks, 1, 1), block_dim=(tpb, 1, 1),
-    )
-    ctx.enqueue_function[soft_row_norm_kernel](
-        ex_buf.unsafe_ptr(), Int32(n_ex), Int32(n), ex_norms.unsafe_ptr(),
-        grid_dim=((n_ex + tpb - 1) // tpb, 1, 1), block_dim=(tpb, 1, 1),
-    )
-    ctx.enqueue_function[exemplar_min_dist_kernel](
-        rows_buf.unsafe_ptr(), row_norms.unsafe_ptr(), ex_buf.unsafe_ptr(),
-        ex_norms.unsafe_ptr(), off_buf.unsafe_ptr(), Int32(n_rows), Int32(n),
-        Int32(ns), min_dist.unsafe_ptr(),
-        grid_dim=(blocks, 1, 1), block_dim=(tpb, 1, 1),
-    )
+    if metric != HDB_METRIC_EUCLIDEAN:
+        # a table metric: the same minimum from its distance table (metric_table.mojo)
+        metric_exemplar_min_device(ctx, rows_buf, n_rows, ex_buf, n_ex, n, off_buf, ns, metric, min_dist)
+    else:
+        ctx.enqueue_function[soft_row_norm_kernel](
+            rows_buf.unsafe_ptr(), Int32(n_rows), Int32(n), row_norms.unsafe_ptr(),
+            grid_dim=(blocks, 1, 1), block_dim=(tpb, 1, 1),
+        )
+        ctx.enqueue_function[soft_row_norm_kernel](
+            ex_buf.unsafe_ptr(), Int32(n_ex), Int32(n), ex_norms.unsafe_ptr(),
+            grid_dim=((n_ex + tpb - 1) // tpb, 1, 1), block_dim=(tpb, 1, 1),
+        )
+        ctx.enqueue_function[exemplar_min_dist_kernel](
+            rows_buf.unsafe_ptr(), row_norms.unsafe_ptr(), ex_buf.unsafe_ptr(),
+            ex_norms.unsafe_ptr(), off_buf.unsafe_ptr(), Int32(n_rows), Int32(n),
+            Int32(ns), min_dist.unsafe_ptr(),
+            grid_dim=(blocks, 1, 1), block_dim=(tpb, 1, 1),
+        )
     ctx.enqueue_function[dist_membership_kernel](
         min_dist.unsafe_ptr(), Int32(n_rows), Int32(ns), dist_mv.unsafe_ptr(),
         grid_dim=(blocks, 1, 1), block_dim=(tpb, 1, 1),
@@ -731,6 +738,7 @@ def membership_vector_snapshot(
     min_samples: Int,
     out_address: Int,
     tpb: Int = SOFT_TPB,
+    metric: Int = HDB_METRIC_EUCLIDEAN,
 ) raises:
     """`soft_clustering.cuh:501-627` on a fitted snapshot (lane vdf-misc4):
     the `nq` query rows at the host `queries_address` uploaded once,
@@ -739,10 +747,10 @@ def membership_vector_snapshot(
     `out_address`."""
     var neighborhood = prediction_neighborhood(min_samples, res.m)
     var q = upload_queries(ctx, queries_address, nq, res.n)
-    var near = approximate_predict_device(ctx, trace, res, q, nq, neighborhood, min_samples, tpb)
+    var near = approximate_predict_device(ctx, trace, res, q, nq, neighborhood, min_samples, tpb, metric)
     var inds = near.min_mr_indices.copy()
     var lams = near.prediction_lambdas.copy()
-    soft_pass_device(ctx, trace, SOFT_MODE_PREDICT, q, nq, res, inds, lams, 0, out_address, tpb)
+    soft_pass_device(ctx, trace, SOFT_MODE_PREDICT, q, nq, res, inds, lams, 0, out_address, tpb, metric)
     _ = inds^
     _ = lams^
     _ = near^
@@ -757,6 +765,7 @@ def all_points_snapshot(
     n_rows: Int,
     out_address: Int,
     tpb: Int = SOFT_TPB,
+    metric: Int = HDB_METRIC_EUCLIDEAN,
 ) raises:
     """`soft_clustering.cuh:385-482` for training rows `row0 .. row0 +
     n_rows - 1` on a fitted snapshot (lane vdf-misc4): the rows are read IN
@@ -771,7 +780,7 @@ def all_points_snapshot(
     var rows = res.x.create_sub_buffer[DType.float32](row0 * res.n, n_rows * res.n)
     var inds = ctx.enqueue_create_buffer[DType.int32](1)
     var lams = ctx.enqueue_create_buffer[DType.float32](1)
-    soft_pass_device(ctx, trace, SOFT_MODE_ALL_POINTS, rows, n_rows, res, inds, lams, row0, out_address, tpb)
+    soft_pass_device(ctx, trace, SOFT_MODE_ALL_POINTS, rows, n_rows, res, inds, lams, row0, out_address, tpb, metric)
     _ = rows^
     _ = inds^
     _ = lams^

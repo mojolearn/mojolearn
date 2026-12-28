@@ -86,7 +86,8 @@ UserWarning here, not FutureWarning.
 
 `LogisticRegression` uses the logistic loss for two classes and the multinomial loss for more. `C` is the
 inverse regularization strength, as in scikit-learn. A penalty with an l1 part (`l1_ratio` above 0) needs
-`solver="saga"`, or `"liblinear"` for a pure l1 penalty of two classes; the solution does not depend on the word.
+`solver="saga"`, or `"liblinear"` for a pure l1 penalty of two classes. As in scikit-learn, `"liblinear"` penalizes the
+intercept with the coefficients (`intercept_scaling`); the other solvers do not.
 
 ```python
 labels = (X[:, 0] + X[:, 1] > 1.0).astype(np.int64)

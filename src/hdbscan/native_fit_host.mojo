@@ -53,9 +53,9 @@ struct HdbscanFitHostBackend(HdbscanFitBackend):
 
     @staticmethod
     def centers(x: Int, labels: Int, probabilities: Int, rows: Int, features: Int, clusters: Int,
-        centroids: Int, medoids: Int) raises:
+        centroids: Int, medoids: Int, measured: Int, metric: Int) raises:
         # lane w520-s3a: store_centers on the host column, the same bodies as the device kernels
-        hdbscan_centers_host(x, labels, probabilities, rows, features, clusters, centroids, medoids)
+        hdbscan_centers_host(x, labels, probabilities, rows, features, clusters, centroids, medoids, measured, metric)
 
 
 def hdbscan_fit_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,

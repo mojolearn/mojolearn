@@ -1,7 +1,7 @@
 diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
 --- a/x_cluster/entries.mojo
 +++ b/x_cluster/entries.mojo
-@@ -6,6 +6,7 @@
+@@ -7,6 +7,7 @@
  their Python arguments, call ONE of these with their own `ClusterOps`, and
  hand the `ClusterOut` back. The integer and float parameter lists are
  documented per entry and mirrored in `python/mojolearn/_x_cluster_impl.py`."""
@@ -9,9 +9,9 @@ diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
  from x_cluster.affinity import affinity_fit
  from core.member_schema_text import schema_float_fixed
  from x_cluster.agglo import agglo_tree
-@@ -90,6 +91,9 @@
+@@ -108,6 +109,9 @@
      var counts = List[Float32]()
-     var r = minibatch_fit(ops, x, n, d, p, centers, labels, counts, weights)
+     var r = minibatch_fit(ops, xs, n, d, p, centers, labels, counts, ws)
      var out = ClusterOut()
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
 +        if len(centers) > 0:
@@ -19,7 +19,7 @@ diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
      out.f.append(centers^)
      out.f.append(counts^)
      out.i.append(labels^)
-@@ -124,6 +128,9 @@
+@@ -144,6 +148,9 @@
      var out = ClusterOut()
      out.f.append(centers^)
      out.f.append(tree.centers.copy())
@@ -29,7 +29,7 @@ diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
      out.i.append(labels^)
      out.i.append(nodes^)
      out.s.append(inertia)
-@@ -164,6 +171,9 @@
+@@ -184,6 +191,9 @@
      var out = ClusterOut()
      var kc = len(centers) // d
      out.f.append(centers^)
@@ -39,7 +39,7 @@ diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
      out.i.append(labels^)
      out.s.append(Float64(bw))
      out.s.append(Float64(n_iter))
-@@ -206,6 +216,11 @@
+@@ -231,6 +241,11 @@
      var out = ClusterOut()
      out.f.append(core^)
      out.f.append(reach^)
@@ -51,7 +51,7 @@ diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
      out.i.append(_i32(ordering))
      out.i.append(_i32(pred))
      out.i.append(labels^)
-@@ -251,6 +266,9 @@
+@@ -276,6 +291,9 @@
                  rows.append(x[r * d + f])
      var out = ClusterOut()
      out.i.append(centers^)
@@ -61,7 +61,7 @@ diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
      out.i.append(labels^)
      out.f.append(aff^)
      out.f.append(ar_diag^)
-@@ -409,6 +427,9 @@
+@@ -434,6 +452,9 @@
      )
      var out = ClusterOut()
      out.f.append(_f32_of(best.weights))
@@ -71,7 +71,7 @@ diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
      out.f.append(_f32_of(best.means))
      out.f.append(_f32_of(best.cov))
      out.f.append(_f32_of(best.pchol))
-@@ -567,6 +588,9 @@
+@@ -602,6 +623,9 @@
      out.f.append(dist^)
      out.s.append(Float64(n_cc))
      if cut >= 0:

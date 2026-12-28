@@ -275,14 +275,15 @@ def compute_core_dists(
     the driver can record them as stages; theirs are function-local
     `rmm::device_uvector`s (`:114-115`).
     """
-    # `:109-110` RAFT_EXPECTS(metric == L2SqrtExpanded, "Currently only L2
-    # expanded distance is supported"), their wording and their only
-    # accepted metric.
-    if metric != DISTANCE_L2_SQRT_EXPANDED:
+    # `:109-110` RAFT_EXPECTS(metric == L2SqrtExpanded): this function's own
+    # k-NN is euclidean. Another metric's distances are given (a tree's), or
+    # its core distances come from the distance table
+    # (`metric_table.mojo::metric_table_core`) and this is not called.
+    if metric != DISTANCE_L2_SQRT_EXPANDED and given_dists == 0:
         raise Error(
             "HDBSCAN: metric=" + String(metric)
-            + " is refused; Currently only L2 expanded distance is"
-            " supported: pass metric='euclidean'"
+            + " has no k-NN here: its core distances come from the distance"
+            " table or are given"
         )
     # TOMBSTONE: MOJOLEARN_HDB_CORE_TILE (DROP) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
     # Tried: compute_core_dists_tile here instead of the k-NN route.

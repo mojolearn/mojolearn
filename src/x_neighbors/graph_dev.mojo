@@ -216,36 +216,41 @@ def op_pr_csr(
 def op_louvain_csr(
     indptr: Int, indices: Int, vals: Int, labels: Int, info: Int,
     n: Int, nnz: Int, has_vals: Int, max_level: Int, resolution: Float32, threshold: Float32, history: Int = 0,
+    asym: Int = 0,
 ) raises:
     """Louvain from the caller's CSR on the device (graph_par.lv_drive_csr,
     lane gap-graph): no dense matrix, the symmetry and no-edge checks on
     the device. `vals` is read only when has_vals (else every edge weighs
-    1.0)."""
+    1.0). `asym` (graph_par.LD_ASYM_*): 2 clusters an asymmetric adjacency
+    on its symmetrised weights, built on the device."""
     var ex = GraphDev(0, 0)
     lv_drive_csr(ex, n, nnz, indptr, indices, vals, has_vals, max_level, resolution, threshold, labels, info,
-                 history)
+                 history, asym)
     _ = ex^
 
 
 def op_leiden(a: Int, labels: Int, info: Int, n: Int, n_iterations: Int, quality: Int, seed: Int,
-              resolution: Float32, history: Int = 0) raises:
+              resolution: Float32, history: Int = 0, asym: Int = 0) raises:
     """Leiden on the device (graph_par.ld_drive). n_iterations < 0: until
-    the quality stops rising; quality 0 modularity, 1 CPM. `history`: lane w530-t11b."""
+    the quality stops rising; quality 0 modularity, 1 CPM. `history`: lane w530-t11b.
+    `asym` (graph_par.LD_ASYM_*; the caller found the input asymmetric): 1 the
+    directed null model, 2 the undirected one on the symmetrised weights."""
     var ex = GraphDev(a, n * n)
-    ld_drive(ex, n, n_iterations, quality, seed, resolution, labels, info, history)
+    ld_drive(ex, n, n_iterations, quality, seed, resolution, labels, info, history, asym)
     _ = ex^
 
 
 def op_leiden_csr(
     indptr: Int, indices: Int, vals: Int, labels: Int, info: Int,
     n: Int, nnz: Int, has_vals: Int, n_iterations: Int, quality: Int, seed: Int, resolution: Float32,
-    history: Int = 0,
+    history: Int = 0, asym: Int = 0,
 ) raises:
     """Leiden from the caller's CSR on the device (graph_par.ld_drive_csr):
-    Louvain's CSR loader and device checks. `history`: lane w530-t11b."""
+    Louvain's CSR loader and device checks. `history`: lane w530-t11b.
+    `asym` (graph_par.LD_ASYM_*): how an asymmetric adjacency is served."""
     var ex = GraphDev(0, 0)
     ld_drive_csr(ex, n, nnz, indptr, indices, vals, has_vals, n_iterations, quality, seed, resolution, labels, info,
-                 history)
+                 history, asym)
     _ = ex^
 
 
@@ -287,14 +292,17 @@ def op_size_relabel(labels: Int, n: Int, c: Int) raises:
 
 def op_phenograph_graph(
     indptr: Int, indices: Int, out_indptr: Int, out_indices: Int, out_data: Int, info: Int,
-    n: Int, nnz: Int, k_uniform: Int, prune: Int,
+    n: Int, nnz: Int, k_uniform: Int, form: Int, dist: Int = 0, squared: Int = 0,
 ) raises:
     """PhenoGraph's symmetrized Jaccard kNN graph on the device
     (graph_par.ph_drive, lane sc-cyto-2): a CSR of neighbor lists, or an
     (n, k_uniform) index array (indptr unused), in; the CSR out (room
-    2 * nnz)."""
+    2 * nnz). `form` 0 the mean with the transpose, 1 the product (prune),
+    2 the rows as they are (directed); `dist` (0: none) the entries'
+    distances for the Gaussian kernel weights, `squared` 1 when they are
+    squared distances."""
     var ex = GraphDev(0, 0)
-    ph_drive(ex, n, nnz, indptr, indices, k_uniform, prune, out_indptr, out_indices, out_data, info)
+    ph_drive(ex, n, nnz, indptr, indices, k_uniform, form, out_indptr, out_indices, out_data, info, dist, squared)
     _ = ex^
 
 

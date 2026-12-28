@@ -108,6 +108,8 @@ struct HdbscanQueryState(Movable):
     #: The query kind: `operation` for a query, the kind the snapshot serves
     #: for HDBSCAN_QUERY_PREPARE.
     var kind: Int
+    #: The fitted state's metric word (hdbscan/hdbscan_metric.mojo); 1 the euclidean distance.
+    var metric: Int
     var training: List[Float32]
     var core_distances: List[Float32]
     var labels: List[Int32]
@@ -121,7 +123,8 @@ struct HdbscanQueryState(Movable):
     var query: List[Float32]
 
     def __init__(out self, request: HdbscanQueryRequest, operation: Int, host: Bool,
-                 handle: Int = 0, kind: Int = -1):
+                 handle: Int = 0, kind: Int = -1, metric: Int = 1):
+        self.metric = metric
         self.request = request.copy()
         self.operation = operation
         self.host = host
@@ -200,9 +203,9 @@ struct HdbscanQueryPlan(Movable):
     var storage: List[HdbscanQueryState]
 
     def __init__(out self, request: HdbscanQueryRequest, operation: Int, host: Bool,
-                 handle: Int = 0, kind: Int = -1) raises:
+                 handle: Int = 0, kind: Int = -1, metric: Int = 1) raises:
         self.storage = List[HdbscanQueryState]()
-        self.storage.append(HdbscanQueryState(request, operation, host, handle, kind))
+        self.storage.append(HdbscanQueryState(request, operation, host, handle, kind, metric))
         self.storage[0].capture()
 
     def address(self) -> Int:

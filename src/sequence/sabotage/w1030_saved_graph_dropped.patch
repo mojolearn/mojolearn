@@ -1,0 +1,12 @@
+--- a/sequence/nn_graph_layer_member.mojo
++++ b/sequence/nn_graph_layer_member.mojo
+@@ -2933,8 +2933,7 @@
+
+ def _saved_graph(slot: _SlotP) -> Bool:
+     """Whether the layer's parts hold a kept graph: a cached GCNConv / SAGEConv that has one (`_graph_keeps`)."""
+-    return (slot[].kind == NN_GRAPH_KIND_GCN or slot[].kind == NN_GRAPH_KIND_SAGE) and _graph_keeps(slot) and (
+-        slot[].has_graph or slot[].k_loaded)
++    return False  # SABOTAGE w1030-saved-graph-dropped: a saved cached layer leaves its graph out (both columns)
+
+
+ def _saved_lists(slot: _SlotP) -> Int:

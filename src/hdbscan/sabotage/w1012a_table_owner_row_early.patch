@@ -1,0 +1,11 @@
+diff --git a/hdbscan/impl/detail/metric_table.mojo b/hdbscan/impl/detail/metric_table.mojo
+--- a/hdbscan/impl/detail/metric_table.mojo
++++ b/hdbscan/impl/detail/metric_table.mojo
+@@ -350,6 +350,6 @@ def _fill_spread[CELL: Int](ctx: DeviceContext, mut t: MetricTable, todo: Device
+         for rank in range(owners):  # driver-loop: over the devices
+             var rows = min(per, starts[rank + 1] - starts[rank] - slot)
+             if rows > 0:
+-                var from_row = 0 if listed else first + starts[rank]
++                var from_row = 0 if listed else first + starts[rank] - (1 if rank > 0 else 0)  # SABOTAGE w1012a-hdbscan-table-owner-row-early
+                 _fill_one[CELL](t.peers[rank], parts[rank], t.peer_x[rank], lists[rank], t.peer_marks[rank], t.m, t.d,
+                                 from_row, slot, rows, listed, p)

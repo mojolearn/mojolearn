@@ -111,6 +111,8 @@ def test_devices_fits() raises:
             "distributed.driver_gram_tsvd", "distributed.driver_tsqr_ols", "distributed.driver_kmeans",
             "distributed.driver_coordinate_descent", "distributed.driver_svm", "distributed.driver_gaussian_process",
             "distributed.driver_dbscan", "distributed.driver_gaussian_mixture", "distributed.driver_hdbscan",
+            # audit w1012a: the distance table's rows split over the devices
+            "distributed.driver_hdbscan_metric",
             "distributed.driver_cholesky", "distributed.driver_kernel_ridge", "distributed.driver_arima_fit",
             "distributed.driver_exponential_smoothing_fit", "distributed.driver_nested_pipeline",
             # lane w853: the seeds dealt to the folds are the same on two ranks as on one device

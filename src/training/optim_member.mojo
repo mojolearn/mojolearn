@@ -2499,6 +2499,8 @@ def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
             var said = String("True") if saved_dwd != 0.0 else String("False")
             raise Error("ValueError: " + where + "the saved group " + String(gi) + " has decoupled_weight_decay="
                         + said + "; make the optimizer with the same rule")
+        if not sgd:
+            _ = _saved_number(v, arr, gp + "betas.0", found)  # (a malformed pair is refused here, before any change)
         var m = List[Float32](length=g.n_total, fill=Float32(0))
         var vv = List[Float32](length=g.n_total, fill=Float32(0))  # SGD keeps no second moment: zeros
         var x = List[Float32](length=g.n_total if slot[].amsgrad else 0, fill=Float32(0))
@@ -2557,7 +2559,7 @@ def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
         ts.append(t)
         index += g.count
     for gi in range(n_groups):  # driver-loop: over parameter groups (options, then state)
-        _load_group_options(slot, gi, v)
+        _load_group_options(slot, gi, v, arr)
         _upload_moments(slot, gi, Int(ms[gi].unsafe_ptr()), Int(vs[gi].unsafe_ptr()))
         if slot[].amsgrad:
             # late-fix: the loaded max_exp_avg_sq into the group's device slot, once per load (a host slot keeps
@@ -2573,7 +2575,31 @@ def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
         g.host_fresh = True
 
 
-def _load_group_options(slot: _SlotPtr, gi: Int, v: _Vals) raises:
+def _saved_number(v: _Vals, arr: _Arrays, key: String, mut found: Bool) raises -> Float64:
+    """A saved option by its dotted name `key`: a number of the state dict, or, for one half of a pair ("....betas.0",
+    "....eps.1"), that element of the array state_dict writes the pair as ("....betas", two float64). Such an array of
+    another size or type is refused, never dropped. Once per option per load."""
+    var x = v.dict_number(0, key, found)
+    if found:
+        return x
+    var half = 0 if key.endswith(".0") else (1 if key.endswith(".1") else -1)
+    if half < 0:
+        return 0.0
+    var pair = String(key[byte = 0 : key.byte_length() - 2])
+    var at = arr.find(pair)
+    if at < 0:
+        return 0.0
+    var code = arr.dtype(at)
+    if arr.on_device(at) or arr.elements(at) != 2 or (code != MEMBER_F64 and code != MEMBER_F32):
+        raise Error("ValueError: load_state_dict: '" + pair + "' must be a pair of numbers (two float64 or float32 values)")
+    found = True
+    var given = MemberMatrix(arr.address(at), 1, 2, code)
+    if code == MEMBER_F64:
+        return walk_take_f64(given, "load_state_dict", "pair", 2)[half]
+    return Float64(walk_take_f32(given, "load_state_dict", "pair", 2)[half])
+
+
+def _load_group_options(slot: _SlotPtr, gi: Int, v: _Vals, arr: _Arrays) raises:
     """A load's options of group gi (optimizer_set_params of the member with the saved keys; lane w655: every load,
     as torch's load_state_dict takes every group's options from the saved groups, maximize included)."""
     ref h = slot[].groups[gi].hyper
@@ -2601,10 +2627,10 @@ def _load_group_options(slot: _SlotPtr, gi: Int, v: _Vals) raises:
         if found:
             h.nesterov = 1 if x != 0.0 else 0
     else:
-        x = v.dict_number(0, gp + "betas.0", found)
+        x = _saved_number(v, arr, gp + "betas.0", found)
         if found:
             h.beta1 = x
-        x = v.dict_number(0, gp + "betas.1", found)
+        x = _saved_number(v, arr, gp + "betas.1", found)
         if found:
             h.beta2 = x
         x = v.dict_number(0, gp + "eps", found)
@@ -2920,7 +2946,7 @@ def _adafactor_load_read(model: _SlotPtr, slot: _SlotPtr, arr: _Arrays, v: _Vals
     group (step 0, zero factors). Answers the step. Nothing of the group changes here."""
     var found = False
     # lane w661 (task O): the saved options are taken, as torch's load does (was refused when they differed)
-    options = _seq_options_saved(slot, v, String("Adafactor"), gi)
+    options = _seq_options_saved(slot, v, arr, String("Adafactor"), gi)
     var t = 0
     var saved_any = False
     for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (once per call)
@@ -3154,7 +3180,7 @@ def _seq_option_word(kind: Int, i: Int) -> Int:
     return i if i < 5 else -1
 
 
-def _seq_options_saved(slot: _SlotPtr, v: _Vals, name: String, gi: Int) raises -> List[Float64]:
+def _seq_options_saved(slot: _SlotPtr, v: _Vals, arr: _Arrays, name: String, gi: Int) raises -> List[Float64]:
     """The options a load takes (lane w661, task O; was lane w655's `_seq_options_agree`, which refused saved options
     that differ): torch's `Optimizer.load_state_dict` REPLACES every group's options with the saved ones (torch 2.11
     torch/optim/optimizer.py `update_group`: `new_group["params"] = group["params"]`, every other key the saved
@@ -3169,7 +3195,7 @@ def _seq_options_saved(slot: _SlotPtr, v: _Vals, name: String, gi: Int) raises -
     var kind = slot[].kind
     var saved = List[Float64](capacity=len(slot[].options) + 6)
     for i in range(len(slot[].options)):  # small-loop(the stored options: at most six)
-        var x = v.dict_number(0, gp + slot[].options[i], found)
+        var x = _saved_number(v, arr, gp + slot[].options[i], found)
         saved.append(x if found else slot[].option_values[i])
     # Adafactor's and LAMB's options are their step words (`_seq_group_options` writes them from there)
     var keys = List[String]()
@@ -3178,7 +3204,7 @@ def _seq_options_saved(slot: _SlotPtr, v: _Vals, name: String, gi: Int) raises -
     elif kind == OPTIM_LAMB:
         keys = ["betas.0", "betas.1", "eps", "weight_decay"]
     for i in range(len(keys)):  # small-loop(at most five step words)
-        var y = v.dict_number(0, gp + keys[i], found)
+        var y = _saved_number(v, arr, gp + keys[i], found)
         saved.append(y if found else slot[].fp[i])
     var mine = slot[].flags != 0 if kind == OPTIM_ADAFACTOR else _seq_maximizes(slot)
     var saved_max = v.dict_number(0, gp + "maximize", found)
@@ -3324,7 +3350,7 @@ def _seq_load_read(model: _SlotPtr, slot: _SlotPtr, arr: _Arrays, v: _Vals, gi: 
     var J = len(slot[].sizes)
     var found = False
     # lane w661 (task O): the saved options are taken, as torch's load does (was refused when they differed)
-    options = _seq_options_saved(slot, v, name, gi)
+    options = _seq_options_saved(slot, v, arr, name, gi)
     var names = _seq_state_names(slot)
     # an empty saved state is a fresh optimizer: Adagrad's sum at the SAVED initial_accumulator_value (option 2)
     var fill = Float32(options[2]) if slot[].kind == OPTIM_ADAGRAD else Float32(0)
@@ -3591,6 +3617,11 @@ def _set_state(slot: _SlotPtr, call: _CallPtr) raises:
         else:
             _upload_moments(slot, 0, 0, Int(copy.unsafe_ptr()))
             swap(slot[].groups[0].v, copy)
+        if which == 1 and slot[].kind == OPTIM_SGD:
+            # torch's SGD starts a buffer as the gradient only while the state has none (torch 2.11 sgd.py
+            # `_single_tensor_sgd`): every tensor's buffer is the assigned one now
+            for j in range(slot[].groups[0].count):  # driver-loop: over the group's tensors (once per assignment)
+                slot[].groups[0].init[j] = 1
         slot[].groups[0].pristine = False
         return
     if len(slot[].seq_groups) > 0:

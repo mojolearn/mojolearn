@@ -53,7 +53,7 @@
           "enum_text": "ValueError: The 'solver' parameter of LogisticRegression must be a str among {'lbfgs', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag', 'saga'}. Got {repr} instead.",
           "kind_texts": ["ValueError: The 'solver' parameter of LogisticRegression must be a str among {'lbfgs', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag', 'saga'}. Got {repr} instead.", "ValueError: The 'solver' parameter of LogisticRegression must be a str among {'lbfgs', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag', 'saga'}. Got {repr} instead.", "ValueError: The 'solver' parameter of LogisticRegression must be a str among {'lbfgs', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag', 'saga'}. Got {repr} instead.", "", "ValueError: The 'solver' parameter of LogisticRegression must be a str among {'lbfgs', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag', 'saga'}. Got {repr} instead."],
           "note": "lane w520-s1: scikit-learn's default name; the one body is cuML's quasi-Newton solver (its 'qn': L-BFGS, OWL-QN for an l1 part), whose old name 'qn' is gone (no second spelling). Lane w999: 'saga' and 'liblinear', the words the reference serves an l1 part under; the refusals are scikit-learn 1.9.1's (_logistic.py _check_solver), the class count's is glm/logistic_member.mojo's, which reads the fit option word 2",
-          "stage": "fit", "value": "str", "doc": "Which penalties the fit takes, as in scikit-learn: 'lbfgs' (the default) the l2 penalty or none; 'liblinear' the l1 or the l2 penalty, for two classes; 'saga' every penalty. The solution is the penalized objective's one minimizer, and this library finds it by a method of its own that draws no random numbers: L-BFGS with 5 stored updates (scikit-learn's keeps 10), and OWL-QN, its form for an l1 part, for an l1 or elastic-net penalty, under 'saga' and 'liblinear' too. The intercept is not penalized under any of them (scikit-learn's 'liblinear' penalizes it). 'newton-cg', 'newton-cholesky' and 'sag' raise NotImplementedError."
+          "stage": "fit", "value": "str", "doc": "Which penalties the fit takes, as in scikit-learn: 'lbfgs' (the default) the l2 penalty or none; 'liblinear' the l1 or the l2 penalty, for two classes; 'saga' every penalty. The solution is the penalized objective's one minimizer, and this library finds it by a method of its own that draws no random numbers: L-BFGS with 5 stored updates (scikit-learn's keeps 10), and OWL-QN, its form for an l1 part, for an l1 or elastic-net penalty, under 'saga' and 'liblinear' too. As in scikit-learn 'liblinear' penalizes the intercept with the coefficients (see `intercept_scaling`), so its solution differs from the others' where an intercept is fitted; the others do not penalize it. 'newton-cg', 'newton-cholesky' and 'sag' raise NotImplementedError."
         },
         {
           "name": "dual", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
@@ -64,9 +64,10 @@
           "stage": "fit", "value": "bool", "doc": "Only False, the primal problem. In scikit-learn solver='liblinear' alone takes True, for the l2 penalty, where the dual problem has the same solution."
         },
         {
-          "name": "intercept_scaling", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", ""],
-          "refuse_when": [{"if": {"all": [{"param": "solver", "in": ["liblinear"]}, {"param": "@self", "not_equals": 1}]}, "text": "NotImplementedError: mojolearn LogisticRegression: intercept_scaling={repr} is not implemented: no solver here penalizes the intercept; leave intercept_scaling at its default, 1"}],
-          "stage": "fit", "value": "float", "doc": "Read by scikit-learn's 'liblinear' solver only, which penalizes the intercept. Here the intercept is not penalized: with solver='liblinear' a value other than 1 raises NotImplementedError; with any other solver it has no effect, as in scikit-learn."
+          "name": "intercept_scaling", "type": "number", "default": 1, "pack": {"fit_option": 3},
+          "kind_texts": ["", "", "", "InvalidParameterError: The 'intercept_scaling' parameter of LogisticRegression must be a float in the range (-inf, inf). Got {repr} instead.", "InvalidParameterError: The 'intercept_scaling' parameter of LogisticRegression must be a float in the range (-inf, inf). Got {repr} instead."],
+          "note": "lane w999: the fit option word 3, read by glm/logistic_member.mojo `_bias_value` under solver='liblinear' with an intercept, where a value of 0 or less is refused in scikit-learn's words (svm/_base.py _fit_liblinear)",
+          "stage": "fit", "value": "float", "doc": "Read by the 'liblinear' solver only, with `fit_intercept`: the intercept is this number, s, times the weight of a column added to X whose every value is s, a weight penalized as the others, so a larger s penalizes the intercept less; it must then be above 0. With any other solver it has no effect, as in scikit-learn."
         },
         {
           "name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""],
@@ -128,7 +129,7 @@
         {
           "name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1},
           "kind_texts": ["", "", "", "", ""],
-          "stage": "fit_data", "value": "bool", "doc": "Whether to fit an (unpenalized) intercept."
+          "stage": "fit_data", "value": "bool", "doc": "Whether to fit an intercept. The 'liblinear' solver alone penalizes it (see `intercept_scaling`)."
         },
         {
           "name": "tol", "type": "number", "default": 0.0001, "pack": {"word": 8},
