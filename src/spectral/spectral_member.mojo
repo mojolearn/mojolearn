@@ -105,7 +105,10 @@ fit copies them into `_fit_X` on every fit); from then on the state reads its
 own copy. A model-selection fold fit on the metrics store whose predict entry reads that store
 (SPECTRAL_CAP_DEV_QUERY, lane vdf-scope-cluster8) keeps the fold's rows as THE FITTED-ROWS SLOT instead: no
 host gather; predict's k-NN search reads that slot (and a fold of queries taken there) on the device; the
-first export of the rows block reads it home once and frees it. No finite scan here (MEMBER_CAN_TEST_ROWS clear: the caller's
+first export of the rows block reads it home once and frees it. A HAND-OFF X (lane w1025, `_fit_sc_handed`) of
+an 'rbf', 'precomputed' or 'precomputed_nearest_neighbors' fit on a GPU route is read on the device from its slot
+to the eigen-solve; a 'precomputed' state keeps the slot the same way for affinity_matrix_, and such a state never
+borrows: over host words it keeps its own copy. No finite scan here (MEMBER_CAN_TEST_ROWS clear: the caller's
 admission scans, as the class's door does). No sample weights, no row or
 column index, no device-home view: refused in words.
 
@@ -159,7 +162,9 @@ from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_X_COO, MEMBER_REFS_LENT
 from core.member_abi import MEMBER_OP_TRANSFORM
 from core.member_abi import MEMBER_X_UNTESTED
-from core.reference_query_admit import reference_query_finite, reference_affinity_finite
+from core.reference_query_admit import (
+    reference_query_finite, reference_affinity_finite, reference_query_refuse, reference_affinity_refuse,
+)
 from core.member_families import MEMBER_FAMILY_SPECTRAL
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -193,6 +198,7 @@ from core.fold_x_word import fold_x_slot, fold_x_word
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_device_io import (
     MemberHanded, member_handoff_finite, member_handoff_read_view, member_handoff_route, member_is_handoff,
+    member_word_view,
 )
 from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_DEV_ADOPT
@@ -636,6 +642,9 @@ def _fit(slot: _Slot, call: _Call) raises:
     checks in the class's order, one fit entry call on the borrowed X
     (keeping the prediction state when asked), then the assignment entry for
     'discretize' / 'cluster_qr' (the class's 30 restarts, 20 iterations)."""
+    if member_is_handoff(call[].x):
+        _fit_sc_handed(slot, call)
+        return
     if call[].row_index.rows == 0:
         if not _given_x(slot, call):
             _whole_x(call)
@@ -676,6 +685,65 @@ def _fit(slot: _Slot, call: _Call) raises:
     finally:
         if not kept:
             member_scope_rows_done_in(store.value(), taken)
+
+
+def _handed_affinity(slot: _Slot, caps: Int) -> Bool:
+    """The affinities whose WHOLE X, handed over in a slot (lane w1025), is read on the device from the slot to the
+    eigen-solve: 'precomputed' (SPECTRAL_DENSE over the slot: the scan that refuses an empty, non-finite or negative
+    affinity, the graph and its Laplacian), 'rbf' and 'precomputed_nearest_neighbors' (the fused routes). Not
+    'nearest_neighbors' (`_store_affinity`: SpectralEmbedding's; a SpectralClustering state borrows those rows)."""
+    if not slot[].fit_dense:
+        return False
+    if slot[].affinity == _AFF_PRECOMPUTED:
+        return True
+    return ((slot[].affinity == _AFF_RBF or slot[].affinity == _AFF_PNN) and (caps & SPECTRAL_CAP_AFFINITY) != 0)
+
+
+def _reads_handed(slot: _Slot, call: _Call, caps: Int) -> Bool:
+    """Whether a fit of this state on this route reads a hand-off X of `_handed_affinity` where it lies (`caps`: the
+    fit entry's capability word). MEMBER_OP_CAPABILITIES answers it, so a fit over host words of such a state keeps its
+    own copy of a 'precomputed' X (`_fit_rows`) and borrows nothing."""
+    return ((caps & SPECTRAL_CAP_DEV_STORE) != 0 and _handed_affinity(slot, caps)
+            and member_handoff_route(call[].route)
+            and Bool(metrics_store_find(entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry))))
+
+
+def _fused_serves(slot: _Slot, pairs: Int, rows: Int, cols: Int) -> Bool:
+    """Whether the fit of a hand-off X can run on the device whole: a fused affinity's route declines more eigenpairs
+    than rows and a distance matrix that is not square, which the host form then refuses in its own order, given X's
+    words once. The dense affinity's refusals read no word of X on the host."""
+    if slot[].affinity == _AFF_RBF:
+        return spectral_eigenpairs_fit(pairs, rows)
+    if slot[].affinity == _AFF_PNN:
+        return cols == rows and spectral_eigenpairs_fit(pairs, rows)
+    return True
+
+
+def _fit_sc_handed(slot: _Slot, call: _Call) raises:
+    """The fit of a HAND-OFF X (lane w1025; core/member_device_io.mojo) by an affinity of `_handed_affinity`: its words
+    into a slot of the metrics store, device to device, which the fit entry reads in place. A 'precomputed' fit KEEPS
+    that slot as THE FITTED-ROWS SLOT (its `affinity_matrix_`, read home when it is asked for); any other frees it."""
+    var x = call[].x
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+        raise Error("TypeError: a SpectralClustering member reads a hand-off X whole (no row or column index)")
+    if (slot[].clusters > x.rows and slot[].affinity != _AFF_PRECOMPUTED) or not _fused_serves(
+            slot, slot[].components, x.rows, x.cols) or not _reads_handed(slot, call, SpectralDriver(
+            call[].route.entry.call).metadata(SPECTRAL_CAPABILITIES)):
+        var home = List[Float32](length=max(x.rows * x.cols, 1), fill=Float32(0.0))
+        var address = Int(home.unsafe_ptr())
+        member_handoff_read_view(call[].route, x, address)
+        _fit_rows(slot, call, address, x.rows, x.cols, -1, home^, False, entry_ref_unresolved())
+        return
+    var store = metrics_store_find(entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry))
+    var taken = xp_transport_call(store.value(), XP_DEV_ADOPT, List[Int](), [x.data, x.rows * x.cols])
+    var keep = slot[].affinity == _AFF_PRECOMPUTED and not slot[].no_affinity_rows
+    var kept = False
+    try:
+        _fit_rows(slot, call, 0, x.rows, x.cols, taken, List[Float32](), keep, store.value())
+        kept = keep
+    finally:
+        if not kept:
+            arena_cache_free(store.value(), taken)
 
 
 def _given_x(slot: _Slot, call: _Call) raises -> Bool:
@@ -776,16 +844,19 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
         call[].x.dense_host(MEMBER_F64))
     var fused = ((affinity == _AFF_RBF or affinity == _AFF_PNN) and clusters <= n and spectral_eigenpairs_fit(k, n)
         and (affinity == _AFF_RBF or (d == n and n > 0)) and _fused_affinity(call, slot[].fit_dense))
-    if store_slot >= 0 and not (affinity == _AFF_NN or (fused and affinity == _AFF_RBF)):
+    if store_slot >= 0 and not (affinity == _AFF_NN or fused or (affinity == _AFF_PRECOMPUTED and slot[].fit_dense)):
         _sc_check_shape(clusters, n, k)  # the class's refusal first (the only case the fused route declines)
-        raise Error("member ABI: a SpectralClustering fold on the metrics store serves the dataset route and the"
-            + " device-built 'rbf' affinity only")
+        raise Error("member ABI: a SpectralClustering X on the metrics store serves the dataset route and the"
+            + " affinities the fit entry reads or builds on its device only")
+    # X as the fit entry reads it: its host words, or the word of its slot of the metrics store (lane w1025: the
+    # n x n matrix of a hand-off too), read in place
+    var x_word = fold_x_word(store_slot) if store_slot >= 0 else x_addr
     if fused:
         # The fit entry builds the affinity on its device into the state's block and fits from it there; a fold
         # in the metrics store is named by its negative X word (`rbf_affinity_device` reads it in place).
         slot[].affinity_values = List[Float32](length=n * n, fill=0.0)
         if affinity == _AFF_RBF:
-            source_input = SpectralInput(fold_x_word(store_slot) if store_slot >= 0 else x_addr, 0, 0, 0,
+            source_input = SpectralInput(x_word, 0, 0, 0,
                 SPECTRAL_RBF, n, d, 0, Int(slot[].affinity_values.unsafe_ptr()), 0, slot[].gamma)
         elif given.given:
             # The class's fused route over the stored triples of a sparse distance graph (`_knn_admit`'s sparse
@@ -793,7 +864,7 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
             source_input = SpectralInput(0, given.rows, given.columns, given.values, SPECTRAL_KNN, n,
                 slot[].neighbors, given.count, Int(slot[].affinity_values.unsafe_ptr()), status.address(), 0.0)
         else:
-            source_input = SpectralInput(x_addr, 0, 0, 0, SPECTRAL_KNN, n, slot[].neighbors, 0,
+            source_input = SpectralInput(x_word, 0, 0, 0, SPECTRAL_KNN, n, slot[].neighbors, 0,
                 Int(slot[].affinity_values.unsafe_ptr()), status.address(), 0.0)
     elif affinity == _AFF_NN:
         _sc_check_shape(clusters, rows, k)
@@ -805,7 +876,7 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
         else:
             source_input = SpectralInput(x_addr, 0, 0, 0, SPECTRAL_DATASET, rows, d, 0)
     else:
-        var dense_address = x_addr
+        var dense_address = x_word
         if affinity == _AFF_PRECOMPUTED:
             if rows != d:
                 raise Error("mojolearn SpectralClustering: with affinity='precomputed', X "
@@ -892,6 +963,11 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
         slot[].borrowed = 0
     else:
         slot[].borrowed = x_addr if keeps_rows else 0
+        if keeps_rows and affinity == _AFF_PRECOMPUTED and _reads_handed(slot, call, SpectralDriver(
+                call[].route.entry.call).metadata(SPECTRAL_CAPABILITIES)):
+            # (lane w1025) a state whose fit may be handed a slot answers no MEMBER_BORROWS_FIT, so it owns its rows
+            # when the fit returns: the one copy MEMBER_EXPORT_OWN was sent for after every such fit
+            _own_refs(slot)
     slot[].fitted = True
     if output == MEMBER_OP_PREDICT:
         unsafe_memcpy(dest=_I32P(unsafe_from_address=call[].dst.data), src=slot[].labels.unsafe_ptr(), count=n)
@@ -950,14 +1026,16 @@ def _se_store(slot: _Slot, call: _Call) -> Optional[EntryRef]:
     return _se_store_read(slot, call)
 
 
-def _se_store_read(slot: _Slot, call: _Call) -> Optional[EntryRef]:
+def _se_store_read(slot: _Slot, call: _Call, whole: Bool = False) -> Optional[EntryRef]:
     """The metrics image's store when a SpectralEmbedding fit of this affinity reads X from a slot of it: a fold's
-    (`_se_store`), or a hand-off X's (lane w925a, `_fit_se_handed`)."""
+    (`_se_store`), or (`whole`) a hand-off X's (lane w925a, `_fit_se_handed`), an n x n matrix included
+    (`_handed_affinity`, lane w1025)."""
     if slot[].kind != _KIND_EMBEDDING:
         return Optional[EntryRef]()
     try:
         var caps = SpectralDriver(call[].route.entry.call).metadata(SPECTRAL_CAPABILITIES)
-        if (caps & SPECTRAL_CAP_DEV_STORE) == 0 or not _store_affinity(slot, caps):
+        if (caps & SPECTRAL_CAP_DEV_STORE) == 0 or not (
+                _store_affinity(slot, caps) or (whole and _handed_affinity(slot, caps))):
             return Optional[EntryRef]()
     except:
         return Optional[EntryRef]()
@@ -982,16 +1060,17 @@ def _se_nonfinite_text(affinity: Int) -> String:
 def _fit_se_handed(slot: _Slot, call: _Call) raises:
     """The fit of a HAND-OFF X (lane w925a; core/member_device_io.mojo), answered by an affinity whose fit reads the
     metrics store: its finite test on the device before the state changes, its words into a slot of that store device to
-    device (as `_predict` takes its queries), the fold's fit over it, the slot freed. An 'rbf' fit asked for more
-    eigenpairs than X has rows is refused by the host form, which is given X's words once."""
+    device (as `_predict` takes its queries), the fold's fit over it, the slot freed. A fused affinity's fit that its
+    route declines (`_fused_serves`) is refused by the host form, which is given X's words once. An n x n matrix
+    (lane w1025) is tested by the affinity's own refusals on the device."""
     var x = call[].x
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
         raise Error("TypeError: a SpectralEmbedding member reads a hand-off X whole (no row or column index)")
     if _se_tests_x(slot, call) and not member_handoff_finite(call[].route, x):
         raise Error(_se_nonfinite_text(slot[].affinity))
-    var store = _se_store_read(slot, call)
+    var store = _se_store_read(slot, call, True)
     var pairs = slot[].components + 1 if slot[].drop_first else slot[].components
-    if slot[].affinity == _AFF_RBF and not spectral_eigenpairs_fit(pairs, x.rows):
+    if not _fused_serves(slot, pairs, x.rows, x.cols):
         store = Optional[EntryRef]()
     var home = List[Float32]()
     var taken = -1
@@ -1113,9 +1192,11 @@ def _fit_se_rows(slot: _Slot, call: _Call, store_slot: Int) raises:
     # former route refused in its own order: the affinity's refusals, then `_se_check_shape`).
     var fused = ((affinity == _AFF_RBF or affinity == _AFF_PNN) and n > 0 and spectral_eigenpairs_fit(n_lanczos, n)
         and (affinity == _AFF_RBF or d == n) and _fused_affinity(call, slot[].fit_dense))
-    if store_slot >= 0 and not (affinity == _AFF_NN or (fused and affinity == _AFF_RBF)):
-        raise Error("member ABI: a SpectralEmbedding fold on the metrics store serves the dataset route and the"
-            + " device-built 'rbf' affinity only")
+    if store_slot >= 0 and not (affinity == _AFF_NN or fused or (affinity == _AFF_PRECOMPUTED and slot[].fit_dense)):
+        raise Error("member ABI: a SpectralEmbedding X on the metrics store serves the dataset route and the"
+            + " affinities the fit entry reads or builds on its device only")
+    # X as the fit entry reads it (`_fit_rows`): its host words, or the word of its slot, read in place
+    var x_word = fold_x_word(store_slot) if store_slot >= 0 else call[].x.data
     if fused:
         # The fit entry builds the affinity on its device and embeds from it there (lane vdf-misc4's
         # `_se_execute` route); the affinity crosses once, into the state's block (none under _SE_NO_AFFINITY:
@@ -1130,14 +1211,13 @@ def _fit_se_rows(slot: _Slot, call: _Call, store_slot: Int) raises:
             var gamma = 1.0 / Float64(d) if auto_gamma else slot[].gamma
             gamma_out = gamma
             features_out = d
-            source_input = SpectralInput(fold_x_word(store_slot) if store_slot >= 0 else call[].x.data, 0, 0, 0,
-                SPECTRAL_RBF, n, d, 0, affinity_out, 0, gamma)
+            source_input = SpectralInput(x_word, 0, 0, 0, SPECTRAL_RBF, n, d, 0, affinity_out, 0, gamma)
         elif given.given:
             # A sparse distance graph's stored triples (`_knn_admit`'s sparse arm: no dense words).
             source_input = SpectralInput(0, given.rows, given.columns, given.values, SPECTRAL_KNN, n, neighbors_out,
                 given.count, affinity_out, status.address(), 0.0)
         else:
-            source_input = SpectralInput(call[].x.data, 0, 0, 0, SPECTRAL_KNN, n, neighbors_out, 0,
+            source_input = SpectralInput(x_word, 0, 0, 0, SPECTRAL_KNN, n, neighbors_out, 0,
                 affinity_out, status.address(), 0.0)
     elif affinity == _AFF_NN:
         _se_check_shape(k, n, n_lanczos)
@@ -1153,7 +1233,7 @@ def _fit_se_rows(slot: _Slot, call: _Call, store_slot: Int) raises:
         else:
             source_input = SpectralInput(call[].x.data, 0, 0, 0, SPECTRAL_DATASET, rows, d, 0)
     else:
-        var dense_address = call[].x.data
+        var dense_address = x_word
         if affinity == _AFF_PNN:
             var saved = slot[].neighbors
             slot[].neighbors = max(n // 10, 1) if auto_neighbors else saved
@@ -1325,6 +1405,14 @@ def _predict(slot: _Slot, call: _Call) raises:
     _ = qx.rows  # the gathered queries stay alive through the query calls above
 
 
+def _handed_nonfinite(call: _Call) raises -> Bool:
+    """Whether an untested hand-off X of a predict (its slot's word in `call.x`, `MemberHanded`) holds a NaN or an
+    infinity, tested on the device: where the host words are tested, after the width and the row count, so both are
+    refused in one order and in one text (lane w1025)."""
+    return ((call[].flags & MEMBER_X_UNTESTED) != 0 and call[].row_index.rows == 0 and call[].x.data < 0
+            and not member_handoff_finite(call[].route, member_word_view(call[].x.data, call[].x.rows, call[].x.cols)))
+
+
 def _predict_rows(slot: _Slot, call: _Call, qx: MemberScopeRows) raises:
     """`_predict` over the queries `qx`: host rows, or (`qx.resident`) a slot of the metrics store, named to the
     predict entry by its negative word (core/fold_x_word.mojo). The training rows are the state's host words,
@@ -1347,7 +1435,9 @@ def _predict_rows(slot: _Slot, call: _Call, qx: MemberScopeRows) raises:
             # the old door's finite admission of the affinity after its shape (origin/main bindings/
             # member_spectral_boundary_door.mojo:1177-1179; lane old-python-core r2 F11): the C entry hands X untested
             reference_affinity_finite(qx.source, queries * qx.cols, "SpectralClustering.predict")
-        # (a slot's affinity, lane w833, is tested on the device by the predict entry, in these words)
+        elif _handed_nonfinite(call):
+            reference_affinity_refuse("SpectralClustering.predict")
+        # (the sign of a slot's affinity, lane w833, is tested on the device by the predict entry, in these words)
         if not qx.resident and family_min_f32(_F32P(unsafe_from_address=qx.source), queries * qx.cols) < 0:
             raise Error("mojolearn SpectralClustering.predict: the affinity has a "
                         + "negative entry; refused by name, as the fit refuses one")
@@ -1363,6 +1453,8 @@ def _predict_rows(slot: _Slot, call: _Call, qx: MemberScopeRows) raises:
             # the old query admission's finite test after its width and row checks (origin/main bindings/
             # cluster_native_door.mojo `_reference_queries`; lane old-python-core r2 F11); once per predict
             reference_query_finite(qx.source, queries * qx.cols, "SpectralClustering.predict")
+        elif _handed_nonfinite(call):
+            reference_query_refuse("SpectralClustering.predict")
     _labels_out(call, queries)
     var k = slot[].components
     var shape = SpectralQueryShape(slot[].rows, queries, d, k, slot[].clusters, slot[].neighbors, code)
@@ -1657,7 +1749,8 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
                     if (se_caps & SPECTRAL_CAP_DEV_STORE) != 0 and metrics_store_find(
                             entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry)):
                         se |= MEMBER_CAN_SCOPE
-                        if _store_affinity(held, se_caps) and member_handoff_route(call[].route):
+                        if ((_store_affinity(held, se_caps) and member_handoff_route(call[].route))
+                                or _reads_handed(held, call, se_caps)):
                             se |= MEMBER_DEVICE_X_FIT  # (lane w925a) `_fit_se_handed`; it keeps no fit buffer
                 except:
                     pass
@@ -1675,6 +1768,12 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
                 sc |= MEMBER_CAN_SCOPE
                 if call[].state != 0 and _query_store_ok(call) and member_handoff_route(call[].route):
                     sc |= MEMBER_DEVICE_X_PREDICT  # predict (lane w833: the slot adopted by the metrics store)
+                if call[].state != 0:
+                    # (lane w1025) `_fit_sc_handed`: such a state owns every row it keeps, on the device or in `refs`;
+                    # only an import whose rows its caller lent (MEMBER_REFS_LENT) still borrows
+                    var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+                    if held[].borrowed == 0 and _reads_handed(held, call, caps):
+                        sc = (sc & ~MEMBER_BORROWS_FIT) | MEMBER_DEVICE_X_FIT
         except:
             pass  # a route without a fit entry answers no MEMBER_CAN_SCOPE
         return sc
@@ -1782,7 +1881,8 @@ def spectral_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     """The member entry of the Spectral family (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "Spectral")
+        # (`entry_tests`: `_predict_rows` makes the slot's finite test in the class's words)
+        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "Spectral", True)
         var word = 0
         try:
             word = _spectral_member(operation, address)

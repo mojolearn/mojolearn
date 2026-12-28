@@ -250,9 +250,12 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
     var at = a[unsafe_offset=0]
     var handed = False
     if not sparse and on_device(q[unsafe_offset=0]):
-        # (lane w925a) rows lent on the device: the fit's hand-off X where the affinity's fit reads one ('nearest_neighbors'
-        # and 'rbf'), tested there by the member in the words below; a precomputed matrix, whose fit reads host words, and
-        # any on Metal, whose contexts copy no buffer of another, comes to the host once
+        # (lane w925a) rows lent on the device: the fit's hand-off X where the affinity's fit reads one, tested there by
+        # the member in the words below; an n x n matrix ('precomputed', 'precomputed_nearest_neighbors') too (lane
+        # w1025), tested by the affinity's own refusals; any on Metal, whose contexts copy no buffer of another, comes to
+        # the host once
+        if affinity == _AFF_PRECOMPUTED and n != cols:
+            raise Error(_square_text(n, cols))
         handed = (MEMBER_ROUTE_VENDOR != VENDOR_METAL and n * cols > 0
                   and member_device_x(member_kind_capabilities(plan), MEMBER_OP_FIT))
         if handed:

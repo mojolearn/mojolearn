@@ -117,6 +117,8 @@ from spectral.impl.preprocessing.detail.diffmap import transform_diffmap_keep, t
 from spectral.diffmap_words import diffmap_eigenvalue
 from core.hostptr import f32_ptr, i32_ptr
 from core.transfer import transfer_upload_ptr
+from core.fold_x_word import fold_x_slot
+from metrics.metrics_store import metrics_store_buffer
 
 
 def _config(
@@ -642,13 +644,26 @@ comptime SPECTRAL_DENSE_NEGATIVE = -3
 def _dense_upload(
     ctx: DeviceContext, dense_addr: Int, n: Int
 ) raises -> DeviceBuffer[DType.float32]:
-    """The caller's host n x n float32 matrix, uploaded once."""
+    """The caller's n x n float32 matrix on this image's device: host words uploaded once, or, for a NEGATIVE
+    `dense_addr` (core/fold_x_word.mojo), the buffer of that slot of the metrics image's resident store, which its
+    kernels made on this context: read in place, never written (`dense_graph_scan` and `dense_graph_laplacian` read
+    it, `knn_affinity_f32_device_into` too). The returned reference keeps the slot's memory alive."""
     dense_graph_check_size(n)
+    if dense_addr < 0:
+        return metrics_store_buffer(fold_x_slot(dense_addr), n * n)
     var d = ctx.enqueue_create_buffer[DType.float32](n * n)
     ctx.enqueue_copy(
         dst_buf=d, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dense_addr)
     )
     return d^
+
+
+def _distances_upload(ctx: DeviceContext, dense_addr: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
+    """The dense precomputed distances of a k-NN affinity (`_dense_upload`), or the one unread word its COO form
+    (`dense_addr` 0) hands `knn_affinity_f32_device_into`."""
+    if dense_addr == 0:
+        return ctx.enqueue_create_buffer[DType.float32](1)
+    return _dense_upload(ctx, dense_addr, n)
 
 
 def _dense_refusal(flags: List[Int32]) -> Int:
@@ -873,7 +888,7 @@ def spectral_embedding_knn_host(
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var d = ctx.enqueue_create_buffer[DType.float32](max(n_samples * n_samples, 1))
     knn_affinity_f32_device_into(
-        ctx, dense_addr, row_addr, column_addr, value_addr, nnz, dense_addr == 0,
+        ctx, _distances_upload(ctx, dense_addr, n_samples), row_addr, column_addr, value_addr, nnz, dense_addr == 0,
         n_samples, n_neighbors, d, status_addr,
     )
     if MutPointer[Int32, MutAnyOrigin](unsafe_from_address=status_addr)[unsafe_offset=0] != Int32(0):
@@ -961,7 +976,7 @@ def spectral_fit_predict_knn_host(
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var d = ctx.enqueue_create_buffer[DType.float32](max(n_samples * n_samples, 1))
     knn_affinity_f32_device_into(
-        ctx, dense_addr, row_addr, column_addr, value_addr, nnz, dense_addr == 0,
+        ctx, _distances_upload(ctx, dense_addr, n_samples), row_addr, column_addr, value_addr, nnz, dense_addr == 0,
         n_samples, affinity_neighbors, d, status_addr,
     )
     if MutPointer[Int32, MutAnyOrigin](unsafe_from_address=status_addr)[unsafe_offset=0] != Int32(0):

@@ -9989,7 +9989,8 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     query, -1 none) where they lie on the device, else 0: the kind's own answer (core/member_abi.mojo THE DEVICE HAND-OFF),
     for the operations whose host admission leaves X to the member (core/member_host_door.mojo `_apply`): the predictions
     of every kind that takes a hand-off X, the transforms of the kernel samplers and the clusterers, every operation of
-    the scalers and the decompositions (a score excepted), and the fits of SpectralEmbedding, KMeans, DBSCAN,
+    the scalers and the decompositions (a score excepted), and the fits of SpectralEmbedding, SpectralClustering (an
+    affinity other than 'nearest_neighbors'), KMeans, DBSCAN,
     AgglomerativeClustering, MeanShift and OPTICS. A fit is asked of a state not yet fitted. 0 on Metal, whose contexts
     copy no buffer of another. Published for a Session's estimator nodes only, never exported."""
     if reads == 0:
@@ -10001,8 +10002,12 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
             var fits = op == MEMBER_OP_FIT or op == MEMBER_OP_PARTIAL_FIT
             if (column_forward_owned(entry[].library) or (not fits and not entry[].record.fitted)
                     or entry[].record.pending != 0
-                    or len(entry[].record.devices) > 0 or entry[].record.precomputed
+                    or len(entry[].record.devices) > 0
                     or entry[].plan.route.vendor == VENDOR_METAL):
+                return CAPI_OK
+            # lane w1025: an n x n matrix ('precomputed') is read where it lies by the spectral estimators alone, their fit
+            # and predict; the other families' members read its words on the host
+            if entry[].record.precomputed and family != MEMBER_FAMILY_SPECTRAL:
                 return CAPI_OK
             # lanes w925, w925a, w928: these families leave a hand-off X to the member at a fit, and it tests it there
             # before its state changes

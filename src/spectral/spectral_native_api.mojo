@@ -31,7 +31,10 @@ comptime SPECTRAL_CAP_RESIDENT = 2
 #: vdf-misc3, 2026-11-24). Lane vdf-misc4 (2026-11-24): the same two routes
 #: on `fit` (SpectralClustering), the dense fit run on that device buffer.
 comptime SPECTRAL_CAP_AFFINITY = 4
-#: The image reads `fit`'s SPECTRAL_DATASET_STORE route (its resident store, lane vdf-scope-cluster4).
+#: The image reads `fit`'s SPECTRAL_DATASET_STORE route (its resident store, lane vdf-scope-cluster4), and, where it
+#: also says SPECTRAL_CAP_DENSE / SPECTRAL_CAP_AFFINITY, a NEGATIVE `source` word (core/fold_x_word.mojo numbering) of
+#: `fit`'s and `embed`'s SPECTRAL_DENSE, SPECTRAL_RBF and SPECTRAL_KNN: a slot of that store holding the n x n
+#: affinity, the rows, or the n x n distances, read in place (lane w1025).
 comptime SPECTRAL_CAP_DEV_STORE = 8
 #: `prepare` and `query_resident` read slot words of the metrics image's resident store (lane vdf-scope-cluster8,
 #: 2026-11-24): a NEGATIVE `training` word of SpectralPrepareRequest names the store slot holding the training
