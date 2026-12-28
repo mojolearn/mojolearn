@@ -66,7 +66,7 @@ from metrics.metrics_fn_request import (
 from metrics.metrics_fn_out import FnOut, FN_NOTICE_USER, FN_NOTICE_UNDEFINED_METRIC
 from metrics.metrics_fn_text import fn_py_repr
 from metrics.mcls_multilabel_run import ML_BRIER, ML_D2_BRIER, ML_D2_LOG
-from metrics.metrics_fn_multilabel import fn_ml_proba, fn_true_multilabel
+from metrics.metrics_fn_multilabel import fn_ml_proba, fn_true_multilabel, FN_SUM_WORDS
 
 comptime _NAN = bitcast[DType.float64](UInt64(0x7FF8000000000000))
 comptime _ROC_ONE_CLASS = "Only one class is present in y_true. ROC AUC score is not defined in that case."
@@ -784,8 +784,9 @@ def _brier(a: FnWords, q: FnWords) raises -> Int:
     var codes = _coded(a, q, route, lab, table^)  # THE KEPT INPUTS (`_coded`)
     fn_kept_buffer(route, codes.keeping, a[unsafe_offset=FA_PRED], n if binary else n * k, codes.kept)
     fn_kept_buffer(route, codes.keeping, w, n, codes.kept)
-    rank_request_run(route.with_kept(codes.kept), RK_BRIER, a[unsafe_offset=FA_PRED], codes.at, w, n, k, 1 if binary else 0,
-                     1 if half else 0, 0, 0.0, List[Int](), Int(score.unsafe_ptr()))
+    if rank_request_run(route.with_kept(codes.kept), RK_BRIER, a[unsafe_offset=FA_PRED], codes.at, w, n, k,
+                        1 if binary else 0, 1 if half else 0, 0, 0.0, List[Int](), Int(score.unsafe_ptr())):
+        res.notice(FN_NOTICE_USER, FN_SUM_WORDS)
     _ = len(codes.mapped)  # read through its address above
     _ = len(codes.kept.slots)
     _ = len(lab.codes)
@@ -817,8 +818,9 @@ def _d2_proba(a: FnWords, q: FnWords, logloss: Bool) raises -> Int:
     var codes = _coded(a, q, route, lab, table^)  # THE KEPT INPUTS (`_coded`)
     fn_kept_buffer(route, codes.keeping, a[unsafe_offset=FA_PRED], n if binary else n * k, codes.kept)
     fn_kept_buffer(route, codes.keeping, w, n, codes.kept)
-    rank_request_run(route.with_kept(codes.kept), RK_D2_LOG if logloss else RK_D2_BRIER, a[unsafe_offset=FA_PRED], codes.at, w,
-                     n, k, 1 if binary else 0, 0, 0, 0.0, List[Int](), Int(score.unsafe_ptr()))
+    if rank_request_run(route.with_kept(codes.kept), RK_D2_LOG if logloss else RK_D2_BRIER, a[unsafe_offset=FA_PRED],
+                        codes.at, w, n, k, 1 if binary else 0, 0, 0, 0.0, List[Int](), Int(score.unsafe_ptr())):
+        res.notice(FN_NOTICE_USER, FN_SUM_WORDS)
     _ = len(codes.mapped)  # read through its address above
     _ = len(codes.kept.slots)
     _ = len(lab.codes)
@@ -854,8 +856,8 @@ def _hinge(a: FnWords, q: FnWords) raises -> Int:
         var codes = _coded(a, q, route, lab, _code_table(lab, uniq, True))  # THE KEPT INPUTS (`_coded`)
         fn_kept_buffer(route, codes.keeping, a[unsafe_offset=FA_PRED], n * cols, codes.kept)
         fn_kept_buffer(route, codes.keeping, w, n, codes.kept)
-        rank_request_run(route.with_kept(codes.kept), RK_HINGE, a[unsafe_offset=FA_PRED], codes.at, w, n, cols, 1, 0, 0, 0.0,
-                         List[Int](), Int(score.unsafe_ptr()))
+        _ = rank_request_run(route.with_kept(codes.kept), RK_HINGE, a[unsafe_offset=FA_PRED], codes.at, w, n, cols, 1, 0, 0,
+                             0.0, List[Int](), Int(score.unsafe_ptr()))
         _ = len(codes.mapped)  # read through its address above
         _ = len(codes.kept.slots)
     else:
@@ -872,8 +874,8 @@ def _hinge(a: FnWords, q: FnWords) raises -> Int:
             codes = _Coded(fn_kept_open(route))
         fn_kept_buffer(route, codes.keeping, a[unsafe_offset=FA_PRED], n, codes.kept)
         fn_kept_buffer(route, codes.keeping, w, n, codes.kept)
-        rank_request_run(route.with_kept(codes.kept), RK_HINGE, a[unsafe_offset=FA_PRED], codes.at if nu == 2 else 0, w, n, 1, 0,
-                         1 if nu != 2 else 0, 0, 0.0, List[Int](), Int(score.unsafe_ptr()))
+        _ = rank_request_run(route.with_kept(codes.kept), RK_HINGE, a[unsafe_offset=FA_PRED], codes.at if nu == 2 else 0, w,
+                             n, 1, 0, 1 if nu != 2 else 0, 0, 0.0, List[Int](), Int(score.unsafe_ptr()))
         _ = len(codes.mapped)  # read through its address above
         _ = len(codes.kept.slots)
     _ = len(lab.codes)

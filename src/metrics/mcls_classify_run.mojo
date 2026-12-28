@@ -10,7 +10,7 @@ from core.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run_words
 from std.memory import unsafe_memcpy
 from metrics.mcls_common_run import MC_NONE
-from metrics.metrics_exp_rank_run import labels_rank
+from metrics.metrics_exp_rank_run import labels_rank, PROBA_UNSUMMED_WORDS
 from metrics.metric_side_run import side_on_device, side_host_marks, side_marks, side_ranks, side_mapped  # lane w708c
 from std.memory import bitcast
 # lane seams (2026-12-10): the label metric, AVG and COUNT codes, moved unchanged to core (the search scorers' table
@@ -596,24 +596,19 @@ def mc_log_loss_stages(mut plan: MetricProgramPlan, n: Int, k: Int, binary: Bool
 
 
 def log_loss_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int) raises -> Float64:
-    """`log_loss_run` unweighted."""
-    return log_loss_run(route, truth, proba, n, k, 0)
-
-
-def log_loss_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, w: Int) raises -> Float64:
-    """`log_loss_options_run` with normalize=True."""
-    return log_loss_options_run(route, truth, proba, n, k, w, True)
-
-
-def log_loss_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, w: Int,
-                         normalize: Bool) raises -> Float64:
-    """`log_loss_options_run` with labels None."""
-    return log_loss_options_run(route, truth, proba, n, k, w, normalize, 0, 0)
+    """`log_loss_options_run` with the metric's defaults, for a caller that has nowhere to warn: rows that do not sum to
+    one are refused."""
+    var unsummed = False
+    var value = log_loss_options_run(route, truth, proba, n, k, 0, True, 0, 0, unsummed)
+    if unsummed:
+        raise Error(PROBA_UNSUMMED_WORDS)
+    return value
 
 
 def log_loss_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, w: Int,
-                         normalize: Bool, sel_at: Int, sel_n: Int) raises -> Float64:
-    """`sel_at` / `sel_n` (lane mf-score8): log_loss's `labels` as int32
+                         normalize: Bool, sel_at: Int, sel_n: Int, mut unsummed: Bool) raises -> Float64:
+    """`unsummed`: a row of the probabilities does not sum to one, which the caller warns of as scikit-learn does.
+    `sel_at` / `sel_n` (lane mf-score8): log_loss's `labels` as int32
     class codes in their given order (`mc_selected`, then `mc_map_order`;
     a code >= k is a label no row holds); the door's checks in its order:
     fewer than two labels, a y_true label outside them, then the columns.
@@ -670,8 +665,7 @@ def log_loss_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: 
         raise Error("ValueError: log_loss probabilities must be finite")
     if code == 2:
         raise Error("ValueError: log_loss probabilities must lie in [0,1]")
-    if code == 3:
-        raise Error("ValueError: log_loss probabilities rows must sum to one within sqrt(float32 eps)")
+    unsummed = code == 3
     return arena.f64(got[1])
 
 

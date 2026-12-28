@@ -65,6 +65,7 @@ from core.member_notice_code_ica_small import MEMBER_NOTICE_ICA_SMALL_VALUES  # 
 from core.member_notice_code_nlme_queue import MEMBER_NOTICE_NLME_QUEUE  # lane w802: a leaf
 from core.member_notice_code_cluster_continuous import MEMBER_NOTICE_CLUSTER_CONTINUOUS  # lane w1001: a leaf
 from core.member_notice_code_score_unweighted import MEMBER_NOTICE_SCORE_UNWEIGHTED  # lane w1001: a leaf
+from core.member_notice_code_proba_sum import MEMBER_NOTICE_PROBA_SUM  # lane w1033: a leaf
 from core.member_notice_code_host_ran import MEMBER_NOTICE_HOST_RAN  # lane w749: a leaf
 from core.host_ran import host_ran_text, host_ran_part_owner, host_ran_part_name, host_ran_part_why  # lane w749
 from core.member_schema_state import MemberSchemaRecord
@@ -342,6 +343,11 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             # lane w1001: a weighted search (sklearn/model_selection/_search.py `_check_scorers_accept_sample_weight`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("The scoring does not support sample_weight, which may lead to ")
                 + "statistically incorrect results when fitting the search with sample_weight.")
+        elif code == MEMBER_NOTICE_PROBA_SUM:
+            # lane w1033: a scorer over probabilities (sklearn/metrics/_classification.py
+            # `_validate_multiclass_probabilistic_prediction`)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, String("The y_prob values do not sum to one. Make sure to pass "
+                + "probabilities."))
         elif code == MEMBER_NOTICE_CV_SCORE_FAILED:
             # lane w708a: RidgeCV / RidgeClassifierCV with a scoring and a cv (sklearn/model_selection/_validation.py
             # `_score`)

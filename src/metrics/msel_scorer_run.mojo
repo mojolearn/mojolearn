@@ -207,6 +207,7 @@ from core.member_notices import (
     MEMBER_NOTICE_METRIC_FEW, MEMBER_NOTICE_METRIC_TOP_K, MEMBER_NOTICE_METRIC_KAPPA, MEMBER_NOTICE_METRIC_CLR,
     MEMBER_NOTICE_METRIC_ROC_ONE,
 )
+from core.member_notice_code_proba_sum import MEMBER_NOTICE_PROBA_SUM
 # ONE BODY (audit-p3-m-mlpseq SHARED NEED 2): NumPy's array repr is core/numpy_array_repr.mojo's
 from core.numpy_array_repr import numpy_float_array_repr as _numpy_array_repr
 from core.member_abi import (
@@ -477,8 +478,8 @@ def _float_proba_value(route: MetricRoute, cluster: EntryRef, label_words: List[
     one). Lane w3f2-cal: the y_prob range checks (`_y_prob_range`), a
     continuous y_true's LabelBinarizer words with its NumPy repr
     (`_unknown_label_words`) and an integer y's labels printed as integers
-    (`_label_text`, `_labels_text`). Not reproduced: the sum-to-one
-    UserWarning (no notice kind carries it)."""
+    (`_label_text`, `_labels_text`). Rows that do not sum to one warn
+    (MEMBER_NOTICE_PROBA_SUM)."""
     if row.family == _F_ROC and row.metric == ROC_BINARY:
         return _float_roc_value(route, cluster, label_words, row, truth, response, count, cols, positive, notices)
     var t = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=truth)
@@ -867,6 +868,7 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         return Float64(Float32(matches) / Float32(count))
     var value: Float64
     var warn = 0
+    var unsummed = False  # (lane w1033: the rows of the probabilities do not sum to one)
     if row.family == _F_REG:
         var shown = String("")
         if row.param_word >= 0 and row.param_word < len(label_words):
@@ -983,7 +985,7 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
             raise Error(SCORER_FLOAT_POS_WORDS)
         # a given pos_label (lane mf-tail5b): its class code, else the label marks
         value = brier_options_run(route, truth, response, count, classes, cols, -1 if row.pos_given else positive,
-                                  positive if row.pos_given else -1, w, row.flag, row.sel_at, row.sel_n)
+                                  positive if row.pos_given else -1, w, row.flag, row.sel_at, row.sel_n, unsummed)
     elif row.family == _F_TOP_K:
         value = top_k_options_run(route, truth, response, count, cols, classes, row.metric, w, row.flag != 0,
                                   row.sel_at, row.sel_n, warn)
@@ -1008,7 +1010,8 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         if cols != (1 if classes == 2 else classes):
             raise Error("probability columns must match the label count (at least two)")
         # lane mf-score8: log_loss's `normalize` (flag 0: the summed loss)
-        value = log_loss_options_run(route, truth, response, count, classes, w, row.flag != 0, row.sel_at, row.sel_n)
+        value = log_loss_options_run(route, truth, response, count, classes, w, row.flag != 0, row.sel_at, row.sel_n,
+                                     unsummed)
     elif row.family == _F_KAPPA:
         # lane mf-score8: bindings/metrics_exp_cls_door.mojo `_kappa`'s program
         # (`kappa_run`); its two warnings, then its replace_undefined_by
@@ -1037,7 +1040,7 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         if row.pos_float:
             raise Error(SCORER_FLOAT_POS_WORDS)  # `_proba`'s `mx_pos_label`, as brier's
         value = d2_proba_run(route, truth, response, count, classes, cols, -1 if row.pos_given else positive,
-                             positive if row.pos_given else -1, row.sel_at, row.sel_n, w, row.metric == 1, few)
+                             positive if row.pos_given else -1, row.sel_at, row.sel_n, w, row.metric == 1, few, unsummed)
         if few:
             member_notice_add(notices, MEMBER_NOTICE_METRIC_FEW, 1.0)
     elif row.family == _F_CLR:
@@ -1067,6 +1070,8 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
             member_notice_add(notices, MEMBER_NOTICE_METRIC_ROC_ONE, Float64(undefined))
         if row.metric == ROC_OVR_NONE and len(roc_per) > 1:
             _number_error(row, label_words, roc_per)
+    if unsummed:
+        member_notice_add(notices, MEMBER_NOTICE_PROBA_SUM)
     return row.sign * value
 
 
@@ -1602,8 +1607,8 @@ def _multilabel_scores_value(route: MetricRoute, row: MselScorer, yt: List[Float
         var program = RK_COVERAGE if row.metric == RANKS_COVERAGE else (RK_LRAP if row.metric == RANKS_PRECISION
                                                                         else RK_RANKLOSS)
         var value: Array[Float64, 1] = [0.0]
-        rank_request_run(route, program, Int(scores.unsafe_ptr()), Int(relevant.unsafe_ptr()), w, count, outs, 0, 0, 0, 0.0,
-                         List[Int](), Int(value.unsafe_ptr()))
+        _ = rank_request_run(route, program, Int(scores.unsafe_ptr()), Int(relevant.unsafe_ptr()), w, count, outs, 0, 0, 0,
+                             0.0, List[Int](), Int(value.unsafe_ptr()))
         _ = len(relevant)  # read by the program above
         _ = len(scores)
         return value[0]
@@ -1629,6 +1634,8 @@ def _multilabel_scores_value(route: MetricRoute, row: MselScorer, yt: List[Float
         raise Error("ValueError: mojolearn " + caller + ": y_proba must be finite")
     if check == 2:
         raise Error("ValueError: mojolearn " + caller + ": y_proba must lie in [0, 1]")
+    if check == 3:
+        member_notice_add(notices, MEMBER_NOTICE_PROBA_SUM)
     return value
 
 

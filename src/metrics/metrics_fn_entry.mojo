@@ -70,7 +70,7 @@ from metrics.metrics_fn_thresholds import (
 )
 from metrics.metrics_fn_out import FnOut, FN_NOTICE_UNDEFINED_METRIC, FN_NOTICE_USER
 from metrics.mcls_multilabel_run import ML_LOG_LOSS
-from metrics.metrics_fn_multilabel import fn_ml_proba, fn_true_multilabel
+from metrics.metrics_fn_multilabel import fn_ml_proba, fn_true_multilabel, FN_SUM_WORDS
 from core.fn_words import fn_given  # lane AUDIT-W2-CORE: pos_label's none flag
 from metrics.metrics_fn_cls import metrics_fn_cls
 from metrics.metrics_fn_cluster import metrics_fn_cluster
@@ -227,15 +227,13 @@ def _log_loss(a: FnWords, q: FnWords) raises -> Int:
             raise Error("ValueError: mojolearn log_loss: y_proba must be finite")
         if code == 2:
             raise Error("ValueError: mojolearn log_loss: y_proba must lie in [0, 1]")
-        if code == 3:
-            raise Error("ValueError: mojolearn log_loss: y_proba rows must sum to one within sqrt(float32 eps)")
     else:
         if code == 1:
             raise Error("ValueError: log_loss probabilities must be finite")
         if code == 2:
             raise Error("ValueError: log_loss probabilities must lie in [0,1]")
-        if code == 3:
-            raise Error("ValueError: log_loss probabilities rows must sum to one within sqrt(float32 eps)")
+    if code == 3:
+        res.notice(FN_NOTICE_USER, FN_SUM_WORDS)
     res.f64("loss", arena.f64(got[1]))
     return res.mint()
 
