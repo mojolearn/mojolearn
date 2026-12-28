@@ -5155,8 +5155,8 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     classes_addr: Int = 0, n_classes: Int = 0, class_itemsize: Int = 0, lengths: Optional[FP] = None,
     resident: Bool = False, positions: Int = 0, graph: Int = 0, x_at: Int = 0, to: Int = 0,
 ) raises -> Int:
-    """`to` (lane w1041): a hand-off slot's negative word: the values or probabilities stay on the device there and `dst`
-    is unread; 0: host memory at `dst`.
+    """`to` (lane w1041): a hand-off slot's negative word: the values, probabilities or float labels stay on the device
+    there and `dst` is unread; 0: host memory at `dst`.
 
     `x_at` (lane w833): the address of X's N x n_inputs float32 rows on the executor when they are there already (a
     hand-off slot the member store adopted): read in place, `X`'s own address unread; 0: X is the caller's array.
@@ -5218,8 +5218,8 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
             _ = _next_token_dims(spec)
     if (transform == OUT_PROBA2 or transform == OUT_THRESHOLD) and spec.out_features() != 1:
         raise Error("model predict: binary probabilities and labels need a model with one output")
-    if to < 0 and transform >= OUT_ARGMAX:
-        raise Error("model predict: class labels are not left in a hand-off slot of float32 rows")
+    if to < 0 and transform >= OUT_ARGMAX and classes_addr == 0:
+        raise Error("model predict: class codes are not left in a hand-off slot of float32 rows")
     var D = spec.n_inputs
     var O = spec.out_features()
     var bs = predict_chunk_rows(spec, N, chunk)
@@ -5311,7 +5311,7 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
             q.i0 = O
             q.f0 = Float32(0.5)
             ex.launch[OP_AGM_ROW_ARGMAX](q, N)
-            _codes_down(ex, codes, N, classes_addr, n_classes, class_itemsize, dst)
+            _codes_down(ex, codes, N, classes_addr, n_classes, class_itemsize, dst, to)
             count = N
         elif transform == OUT_THRESHOLD:
             var codes = ex.alloc(N)
@@ -5321,7 +5321,7 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
             q.i0 = O
             q.f0 = Float32(0.5)
             ex.launch[OP_AGM_THRESHOLD](q, N)
-            _codes_down(ex, codes, N, classes_addr, n_classes, class_itemsize, dst)
+            _codes_down(ex, codes, N, classes_addr, n_classes, class_itemsize, dst, to)
             count = N
         elif transform == OUT_NEXT_TOKEN:
             # lane p090n-bytelm (admitted above): the vocabulary split inside each row as well as over rows on the
@@ -5420,11 +5420,13 @@ def _answer_down[E: Exec](mut ex: E, src: FP, n: Int, dst: FP, to: Int) raises:
         ex.download(dst, src, n)
 
 
+@always_inline
 def _codes_down[E: Exec](mut ex: E, codes: FP, N: Int, classes_addr: Int, n_classes: Int, class_itemsize: Int,
-                         dst: FP) raises:
-    """model_predict's N class codes: gathered on the executor into classes[code] (classes_addr) or downloaded."""
+                         dst: FP, to: Int) raises:
+    """model_predict's N class codes: gathered on the executor into classes[code] (classes_addr; float labels left in the
+    hand-off slot `to` names when it is negative) or downloaded."""
     if classes_addr != 0:
-        gather_labels_device(ex, codes, N, classes_addr, n_classes, class_itemsize, Int(dst))
+        gather_labels_device(ex, codes, N, classes_addr, n_classes, class_itemsize, to if to < 0 else Int(dst))
     else:
         ex.sync()
         ex.download(dst, codes, N)

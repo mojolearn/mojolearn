@@ -682,9 +682,10 @@ def model_predict_native[E: Exec](
     if labels:
         if addrs[2] == 0 or addrs[3] == 0:
             raise Error("model_gather_labels: null buffer address")
+        # (a negative label address: a hand-off slot of float labels, as `to` below)
         _ = model_predict(ex, spec, source, n, model_fptr(addrs[1], "params"),
-                          FP(unsafe_from_address=addrs[3]), ip[1], ip[2], addrs[2], ip[3], ip[4], lengths, resident,
-                          graph=graph, x_at=x_at)
+                          FP(unsafe_from_address=addrs[3] if addrs[3] > 0 else addrs[1]), ip[1], ip[2], addrs[2],
+                          ip[3], ip[4], lengths, resident, graph=graph, x_at=x_at, to=min(addrs[3], 0))
         return n
     # lane w1041: a negative output word names a slot of the hand-off store: the host pointer is then never written, and
     # the parameters' own stands in its place
