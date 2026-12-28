@@ -2283,14 +2283,16 @@ int main(int argc, char **argv) {
            member cases of the case file */
         "adapters_thin", "member",
         /* lane core-asks: the untyped forms, a function's values, a call given columns, labels_dict */
-        "core_asks"};
+        "core_asks",
+        /* audit w984a: the lanes of the units MOJOLEARN_VERIFY_UNITS names, by themselves; in no whole run (`verify` is) */
+        "verify_units"};
     /* lane w679: THE PARTS OF THE WHOLE RUN, one a line, for tools/ops/capi_smoke.sh CAPI_SMOKE_JOBS (each part its own
        process, side by side): every part the whole run runs (each `!part || !strcmp(part, X)` block below), so their
        union is the whole run's; `est` alone is every estimator; p3sv_audit is left out (the whole run runs it inside
        p3surv only). Printed before the library is asked anything */
     if (part && !strcmp(part, "--parts")) {
         for (size_t p = 0; p < sizeof PARTS / sizeof PARTS[0]; p++)
-            if (strcmp(PARTS[p], "p3sv_audit")) printf("%s\n", PARTS[p]);
+            if (strcmp(PARTS[p], "p3sv_audit") && strcmp(PARTS[p], "verify_units")) printf("%s\n", PARTS[p]);
         return 0;
     }
     if (part) {
@@ -2403,6 +2405,7 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "p3sigspec")) smoke_p3sigspec();
     if (!part || !strcmp(part, "abi11")) smoke_abi11();
     if (!part || !strcmp(part, "verify")) smoke_verify(); /* lane CORE-VERIFY: the verify inside the core */
+    if (part && !strcmp(part, "verify_units")) smoke_verify_units();
     /* wave 1 of everything behind the C interface (lane wire-core) */
     if (!part || !strcmp(part, "p3nn1")) smoke_p3nn1();
     if (!part || !strcmp(part, "p3nn3")) smoke_p3nn3();
