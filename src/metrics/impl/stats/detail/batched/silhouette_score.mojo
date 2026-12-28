@@ -95,7 +95,7 @@ from metrics.checks.pinned_sum import (
 )
 from metrics.impl.regression_errors import value_sum64
 from metrics.impl.stats.detail.scores import sum_chunks_kernel
-from metrics.regression_sums import METRIC_SUMS_FLOAT32, regression_mean
+from core.regression_sums import METRIC_SUMS_FLOAT32, regression_mean
 from metrics.impl.stats.detail.silhouette_score import count_labels, sil_op
 from metrics.impl.stats.detail.histogram import HIST_TPB, gmem_hist_kernel
 from checks.numerics import ftz, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -399,7 +399,7 @@ def silhouette_score_launch[
         ctx.synchronize()
     # `thrust::reduce(a_ptr, a_ptr + n_rows, 0) / n_rows` (:265): the
     # samples' scores summed in binary64 over one tree of the number of rows
-    # (metrics/regression_sums.mojo, the host column's too), then the host's
+    # (core/regression_sums.mojo, the host column's too), then the host's
     # one division.
     var mean: Float64
     comptime if METRIC_SUMS_FLOAT32:

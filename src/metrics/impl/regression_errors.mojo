@@ -4,7 +4,7 @@
 """The kernels of the default regression metrics (r2_score, weighted or not, mean_squared_error, mean_absolute_error,
 root_mean_squared_error) over Float32 rows on the device.
 
-The terms and the tree of additions are metrics/regression_sums.mojo's, the host column's too: Float32 terms, sums in
+The terms and the tree of additions are core/regression_sums.mojo's, the host column's too: Float32 terms, sums in
 binary64 (core/d64_words.mojo: the double unit on NVIDIA and AMD, correctly rounded integer arithmetic on an Apple GPU),
 one tree of the number of rows. One block of threads folds a chunk's slab by halving, whatever its size; the chunks'
 totals fold on the device level by level. One binary64 comes home a sum, and the quotient and the root are the host's,
@@ -22,7 +22,7 @@ from core.d64_words import D64, dadd, dfrom_f32, dv, dw
 from metrics.checks.pinned_sum import (
     PINNED_SUM_TPB, PINNED_SUM_W, chunk_count, fold_scratch_len, linear_block_id, physical_block_count,
 )
-from metrics.regression_sums import (
+from core.regression_sums import (
     SLAB_W, SUM_ABSOLUTE, SUM_SQUARED, SUM_VALUES, r2_ratio, regression_centre, regression_mean, regression_term,
     regression_weighed, score_quotient, score_squared, score_weight_check,
 )
