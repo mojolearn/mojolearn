@@ -164,14 +164,14 @@ from neighbors.spatial_stats_run import (
     NhoodRunRequest, NhoodOutcome, spatial_nhood_run, CooccurRunRequest, CooccurOutcome, spatial_cooccur_run,
 )
 from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
-from neighbors.impl.distance.detail.distance_cells import PD_EUCLIDEAN, PD_HAVERSINE  # lane w1012: ripley's metric
+from neighbors.impl.distance.detail.distance_cells import PD_HAVERSINE  # lane w1012: ripley's metric
 from x_neighbors.spatial_par import (
     SP_SOURCE_DELAUNAY, SP_SOURCE_KNN, SP_SOURCE_RADIUS, SP_TRANSFORM_NONE,
 )
 from x_neighbors.spatial_stats_words import (
     RP_MODE_F, RP_MODE_G, RP_MODE_L, RP_MODE_K, RP_CORR_SQUIDPY, RP_CORR_ISOTROPIC, RP_CORR_TRANSLATION,
     RP_WINDOW_HULL, RP_WINDOW_GIVEN, M_AREA, SA_MORAN, SA_ALT_SQUIDPY, SA_CORR_NONE, SA_CORR_BH, SA_R_STAT,
-    SA_R_PNORM, SA_R_VNORM, SA_R_PRAND, SA_R_VRAND, SA_R_PZSIM, SA_R_PSIM, SA_R_VSIM, SA_R_ADJ,
+    SA_R_PNORM, SA_R_VNORM, SA_R_PRAND, SA_R_VRAND, SA_R_PZSIM, SA_R_PSIM, SA_R_VSIM, SA_R_ADJ, ripley_correction_serves,
 )
 from x_ann.neighbors_ann_run import (
     refine_candidates_refusal, refine_check_candidate_kind, refine_narrow_ids, refine_check_status,
@@ -1132,11 +1132,15 @@ def _ripley(a: _IP, q: _IP, ff: Int) raises:
     if corr != RP_CORR_SQUIDPY and (mode == RP_MODE_F or mode == RP_MODE_G):
         raise Error("ValueError: " + who + ": edge_correction applies to mode 'K' and 'L' (spatstat's Kest); "
                     + "mode 'F' and 'G' take None")
-    # the metric (lane w1012): the distance body's code (0 the euclidean distance), refused where neither reference has it
+    # the metric (lane w1012): the distance body's code (0 the euclidean distance), refused where the statistic has no meaning
     var metric = q[unsafe_offset=6]
-    if metric != PD_EUCLIDEAN and corr != RP_CORR_SQUIDPY:
-        raise Error("ValueError: " + who + ": edge_correction is spatstat's (Kest), whose distances are euclidean; pass "
-                    + "metric='euclidean', or edge_correction=None (Squidpy's estimator) with another metric")
+    if not ripley_correction_serves(metric, corr):
+        if corr == RP_CORR_ISOTROPIC:
+            raise Error("ValueError: " + who + ": edge_correction='isotropic' weighs a pair by the arc of the euclidean circle "
+                        + "through it that lies in the window; pass metric='euclidean', or another edge_correction")
+        raise Error("ValueError: " + who + ": edge_correction='" + _corr_name(corr) + "' needs a distance of the two points' "
+                    + "difference: metric 'euclidean', 'sqeuclidean', 'manhattan' or 'chebyshev'; pass one of them, or "
+                    + "edge_correction=None or 'none'")
     if metric == PD_HAVERSINE and (mode == RP_MODE_L or mode == RP_MODE_K):
         raise Error("ValueError: Unknown Distance Metric: haversine (" + who + ": mode 'L' and 'K' count pairs as scipy's "
                     + "pdist does, which has no haversine; mode 'F' and 'G' take it)")
