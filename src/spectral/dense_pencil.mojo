@@ -13,8 +13,10 @@ made and its eigenvalues, which the choice of the wanted ones reads, on the host
 
 CARE: once per call. State: none."""
 from max.gpu.host import DeviceBuffer
+from core.device_lent import answer_land, answer_words
 from core.fn_entry_kit import FnResult, fn_lent, FN_C64, FN_F32
 from core.host_parallel import host_parallelize
+from core.member_dtypes import MEMBER_F32
 from core.neural_context import process_ctx
 from core.sparse_admit import SPARSE_LAYOUT_BIT
 from decomposition.eig_general_run import GE_TPB, GeRun, _gid, _grid
@@ -208,20 +210,24 @@ def split_parts[DEVICE: Bool](v: DenseWords[DEVICE], width: Int, n: Int, x: Dens
         host_parallelize(row, n, 2 * n * n)
 
 
-def take_columns[DEVICE: Bool](v: DenseWords[DEVICE], width: Int, n: Int, columns: List[Int32], dst: DenseWords[DEVICE]) raises:
-    """The columns of v that `columns` names, n x k pairs into `dst`. Waits."""
+def take_columns[DEVICE: Bool](v: DenseWords[DEVICE], width: Int, n: Int, columns: List[Int32], dst: Int, there: Bool) raises:
+    """The columns of v that `columns` names, n x k pairs, as the answer at `dst`: device words, published (`there`), or host
+    words. Waits."""
     var k = len(columns)
     var pv = v.words()
-    var pd = dst.words()
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
         var index = ctx.enqueue_create_buffer[DType.int32](k)
         ctx.enqueue_copy(dst_buf=index, src_ptr=columns.unsafe_ptr())
-        ctx.enqueue_function[column_kernel](pv, index.unsafe_ptr(), pd, Int64(n), Int64(k), Int64(width),
+        var words = answer_words[DType.float32](ctx, dst, 2 * n * k, there)
+        ctx.enqueue_function[column_kernel](pv, index.unsafe_ptr(), words.unsafe_ptr(), Int64(n), Int64(k), Int64(width),
                                             grid_dim=_grid(n * k), block_dim=GE_TPB)
+        answer_land(ctx, words, dst, 2 * n * k, there, MEMBER_F32)
         ctx.synchronize()
-        _ = index^  # read by the launch the wait ended
+        _ = index^  # read and written by the launches the wait ended
+        _ = words^
     else:
+        var pd = F32Ptr(unsafe_from_address=dst)
         var pc = I32Ptr(unsafe_from_address=Int(columns.unsafe_ptr()))
 
         def row(i: Int) {imm pv, imm pc, imm pd, imm n, imm k, imm width}:
