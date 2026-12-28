@@ -179,6 +179,22 @@ def test_the_form_a_split_build_stages(tree):
     assert "q[unsafe_offset=7]" in (root / "src/capi/split/front/core/seam.mojo").read_text()
 
 
+def test_a_line_that_both_staged_forms_hold(tree, capsys):
+    """The same line at the same number of both: the log cannot say which was staged, and both are converted, once. At two
+    numbers (--moved) the one that stands at the logged number is."""
+    both = "def f():\n    p[0] = 1\n"
+    plain, split = both + "    r[1] = 2\n", both + "    pass\n    r[1] = 2\n"
+    root = tree({"src/core/seam.mojo": plain, "src/capi/split/front/core/seam.mojo": split},
+                site("./core/seam.mojo", plain, 2, "p[") + site("./core/seam.mojo", split, 4, "r["))
+    assert run(root, "--write", "--moved") == 0
+    now = [(root / p).read_text() for p in ("src/core/seam.mojo", "src/capi/split/front/core/seam.mojo")]
+    assert now == [plain.replace("p[", "p[unsafe_offset="), split.replace("[", "[unsafe_offset=")]
+    capsys.readouterr()
+    assert run(root, "--write", "--moved") == 0  # again: neither changes
+    assert "files=0 places=0 already=3 refused=0" in capsys.readouterr().out
+    assert now == [(root / p).read_text() for p in ("src/core/seam.mojo", "src/capi/split/front/core/seam.mojo")]
+
+
 PATCH = '''An arm.
 diff --git a/fam/a.mojo b/fam/a.mojo
 --- a/fam/a.mojo
@@ -371,6 +387,53 @@ def test_where_a_sum_ends(old, new):
     assert GR.rewritten(text, one.edits) == b"g(" + new.encode() + b"\n)"
 
 
+#: A sum whose left side ends in a number: the sums before it on the line decide where it begins. Each is a line of src/.
+@pytest.mark.parametrize("line, sums, now", [
+    ("    var item = words + 1 + 4 * k", ("words + 1", "words + 1 + 4 * k"),
+     "    var item = words.unsafe_offset(1).unsafe_offset(4 * k)"),
+    ("    var den = lp + task * E * 3 + E", ("lp + task * E * 3", "lp + task * E * 3 + E"),
+     "    var den = lp.unsafe_offset(task * E * 3).unsafe_offset(E)"),
+    ("    row(s(\"std + 2\"), w + 2 + points + folds * points + points, points)",
+     ("w + 2", "w + 2 + points", "w + 2 + points + folds * points", "w + 2 + points + folds * points + points"),
+     "    row(s(\"std + 2\"), w.unsafe_offset(2).unsafe_offset(points).unsafe_offset(folds * points).unsafe_offset(points), points)"),
+    ("    poly(p, dst + 3 + nz + 1, ONE)", ("dst + 3", "dst + 3 + nz", "dst + 3 + nz + 1"),
+     "    poly(p, dst.unsafe_offset(3).unsafe_offset(nz).unsafe_offset(1), ONE)"),
+    ("    var B = a + 1 + n * n + Int(s[LEN + t]) * n", ("a + 1", "a + 1 + n * n", "a + 1 + n * n + Int(s[LEN + t]) * n"),
+     "    var B = a.unsafe_offset(1).unsafe_offset(n * n).unsafe_offset(Int(s[LEN + t]) * n)"),
+    ("    return at(a[X]) + 1 + words * i", ("at(a[X]) + 1", "at(a[X]) + 1 + words * i"),
+     "    return at(a[X]).unsafe_offset(1).unsafe_offset(words * i)"),
+    ("    var c = oi + 2 + (nb + 1)", ("oi + 2", "oi + 2 + (nb + 1)"), "    var c = oi.unsafe_offset(2).unsafe_offset(nb + 1)"),
+    ("    copy(aid + 2 + (g.m + at) * n, u)", ("aid + 2", "aid + 2 + (g.m + at) * n"),
+     "    copy(aid.unsafe_offset(2).unsafe_offset((g.m + at) * n), u)"),
+    ("    return x + self.k() + 1 + Int(self.t)", ("x + self.k()", "x + self.k() + 1", "x + self.k() + 1 + Int(self.t)"),
+     "    return x.unsafe_offset(self.k()).unsafe_offset(1).unsafe_offset(Int(self.t))"),
+])
+def test_a_sum_after_a_number(tree, capsys, line, sums, now):
+    text = "def f():\n%s\n" % line
+    log = "".join(told("__add__", text, 2, one, len(before) + 1)
+                  for before, one in zip((sums[0].split(" + ")[0],) + sums, sums))
+    root = tree({"src/fam/a.mojo": text}, log)
+    assert run(root, "--write") == 0
+    assert (root / "src/fam/a.mojo").read_text() == "def f():\n%s\n" % now
+    capsys.readouterr()
+    assert run(root, "--write", "--moved") == 0  # again: nothing changes
+    assert "files=0 places=0 already=%d refused=0" % len(sums) in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("line, sums", [
+    ("    var a = 1 + p", ("1 + p",)),  # the pointer on the right: no rule
+    ("    var a = p + 1 + n", ("p + 1 + n",)),  # the log names the second sum alone
+    ("    var a = x * p + 1 + n", ("p + 1", "p + 1 + n")),
+])
+def test_a_number_that_ends_no_known_sum_is_refused(tree, capsys, line, sums):
+    text = "def f():\n%s\n" % line
+    log = "".join(told("__add__", text, 2, one, one.rindex("+")) for one in sums)
+    root = tree({"src/fam/a.mojo": text}, log)
+    assert run(root, "--write") == 1
+    assert (root / "src/fam/a.mojo").read_text() == text
+    assert "refused=%d" % len(sums) in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("line, form, expr, caret, why", [
     ("    var a = x * p + n", "__add__", "p + n", 2, "the left side is part of a larger expression"),
     ("    var a = p + n * 2", "__add__", "p + n", 2, "the compiler's marks delimit another expression"),
@@ -436,9 +499,10 @@ def test_a_patch_over_the_line_the_pass_adds(tree):
 
 
 def test_the_sums_of_an_added_line():
-    text = b"    g(p + n, r + n, p - n, s + a + b)"
+    text = b"    g(p + n, r + n, p - n, s + a + b, p + 1 + n, 1 + n, 2 - n)"
     new, left = GR.added_lines(text, {(b"+", b"p"): {True}, (b"[", b"s"): {True}, (b"[", b"p"): {True}})
-    assert new == b"    g(p.unsafe_offset(n), r + n, p - n, s.unsafe_offset(a).unsafe_offset(b))"
+    assert new == (b"    g(p.unsafe_offset(n), r + n, p - n, s.unsafe_offset(a).unsafe_offset(b), "
+                   b"p.unsafe_offset(1).unsafe_offset(n), 1 + n, 2 - n)")
     assert left == [(b"p", "a step back or the distance of two pointers")]
 
 
