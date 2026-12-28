@@ -567,7 +567,7 @@ def _extra_drifts(slot: _Slot) -> Int:
 
 
 def _drift_extra(slot: _Slot, route: DeviceRoute, pos: List[Float32], raw: List[Float32], n: Int, m: Int,
-                 mut fm: List[Float32], who: String) raises:
+                 mut fm: List[Float32], aniso: Bool, centre: List[Float32], who: String) raises:
     """RUN_DRIFT on the route's column: the 'point_log' and 'external_Z' columns, the last ones of the drift rows fm, at n
     points (`pos` adjusted, `raw` as given); the wells are adjusted as the data are. A point outside the external
     drift's grid is refused in PyKrige's words. Nothing without such a term."""
@@ -576,14 +576,14 @@ def _drift_extra(slot: _Slot, route: DeviceRoute, pos: List[Float32], raw: List[
         return
     var n_wells = len(slot[].wells) // 3 if slot[].point_log else 0
     var wells = slot[].wells.copy()
-    if slot[].aniso and n_wells > 0:
+    if aniso and n_wells > 0:
         var at = List[Float32](length=n_wells * 2, fill=Float32(0.0))
         for q in range(n_wells):  # driver-loop: over the wells
             at[q * 2] = wells[q * 3]
             at[q * 2 + 1] = wells[q * 3 + 1]
         var none = List[Float32](length=1, fill=Float32(0.0))
         var none_z = List[Float32](length=1, fill=Float32(0.0))
-        var cxy = slot[].cxy.copy()
+        var cxy = centre.copy()
         _prep(route, at, n_wells, 2, True, True, cxy, slot[].scaling, slot[].angle, 0, False, List[Float32](), 0, none,
               none_z, False, Float32(0.0))
         for q in range(n_wells):  # driver-loop: over the wells
@@ -754,7 +754,7 @@ def _krige_build(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     if (slot[].geo_route & GEO_SPHERE) != 0:
         geo_check_geographic(scaling, angle, who)
     # the coordinates as given: the external drift is read at them (kept by UniversalKriging alone)
-    slot[].raw = pos.copy() if slot[].kk == GEO_UNIVERSAL else List[Float32]()
+    var raw = pos.copy() if slot[].kk == GEO_UNIVERSAL else List[Float32]()
     var none_fm = List[Float32](length=1, fill=Float32(0.0))
     var no_spec = List[Float32]()
     if aniso:
@@ -794,14 +794,14 @@ def _krige_build(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     geo_check_params(vkind, theta[0], theta[1], theta[2], who)
     var scalars: List[Float64] = [cxy[0].cast[DType.float64](), cxy[1].cast[DType.float64](), n_iter, converged,
                                   1.0 if given else 0.0, 0.0, 0.0, 0.0]
-    _krige_store(slot, route, pos^, z^, n, cxy^, aniso, nu, lags^, sv^, theta^, scalars^)
+    _krige_store(slot, route, pos^, z^, n, cxy^, aniso, nu, lags^, sv^, theta^, scalars^, raw^)
     _ = len(none_fm)  # read by the preparation above
     _ = len(no_spec)
 
 
 def _krige_store(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z: List[Float32], n: Int,
                  var cxy: List[Float32], aniso: Bool, nu: Int, var lags: List[Float32], var sv: List[Float32],
-                 var theta: List[Float32], var scalars: List[Float64]) raises:
+                 var theta: List[Float32], var scalars: List[Float64], var raw: List[Float32]) raises:
     """The end of the door's `geo_krige_init` (bindings/geostat_door.mojo:618-653), ONE body for a construction or a
     C fit (`_krige_build`) and for a RESTORE (`_import`, lane sfix-geo): `pos` the anisotropy-adjusted coordinates
     (n x d), `z` the data values as given; the drift (UniversalKriging's terms and specified drifts), the preparation
@@ -843,9 +843,11 @@ def _krige_store(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     if geo_krige_needs_prep(m, kind):
         # the drift rows and simple kriging's z - mean: a request on the route (RUN_PREP)
         _prep(route, pos, n, d, False, False, cxy, scaling, angle, m, linear, spec, n_spec, fm, z, uses_mean, offset)
+    _drift_extra(slot, route, pos, raw, n, m, fm, aniso, cxy, who)
+    # every refusal of the data is above: a refused fit keeps the previous one
     slot[].aniso = aniso
     slot[].cxy = cxy^
-    _drift_extra(slot, route, pos, slot[].raw, n, m, fm, who)
+    slot[].raw = raw^
     slot[].n = n
     # 'linear' and 'power' have no Matern code: the word holds their constant c (geostat/items.mojo), once per state
     slot[].nu = nu if slot[].vkind < MODEL_LINEAR else geo_intrinsic_code(slot[].vkind, theta, lags)
@@ -871,6 +873,7 @@ def _krige_store(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     slot[].out_cols = 0
     slot[].out_rank = 1
     slot[].out_steps = 0
+    slot[].fitted = False  # (the statistics are read from the new state: a singular system refuses this fit)
     _krige_statistics(slot, route, who)
     slot[].fitted = True
     _ = len(spec)  # read by the preparation above
@@ -1183,7 +1186,7 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
         _prep(route, tg, nt, d, slot[].aniso, True, cxy, slot[].scaling, slot[].angle, m, slot[].linear, spec, n_spec,
               f0, none_z, False, Float32(0.0))
         _ = len(none_z)
-    _drift_extra(slot, route, tg, raw, nt, m, f0, who)
+    _drift_extra(slot, route, tg, raw, nt, m, f0, slot[].aniso, slot[].cxy, who)
     var zvals = List[Float32](length=nt, fill=Float32(0.0))
     var sig = List[Float32](length=nt, fill=Float32(0.0))
     var model = ModelWords(slot[].vkind, slot[].nu, slot[].theta[0], slot[].theta[1], slot[].theta[2])
@@ -1431,8 +1434,10 @@ def _import(slot: _Slot, call: _Call) raises:
     swap(sv, slot[].sv)
     swap(theta, slot[].theta)
     swap(scalars, slot[].scalars)
+    var raw = List[Float32]()
+    swap(raw, slot[].raw)
     _krige_store(slot, call[].route, pos^, z^, n, cxy^, geo_aniso(slot[].scaling, slot[].angle), slot[].nu, lags^,
-                 sv^, theta^, scalars^)
+                 sv^, theta^, scalars^, raw^)
 
 
 def _capabilities(call: _Call) raises -> Int:
