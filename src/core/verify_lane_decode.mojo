@@ -17,7 +17,7 @@ from core.verify_types import VerifyLane, VerifyCall, VerifyMake, VerifyGrid
 from core.verify_decode import verify_value_decode, verify_array_decode, verify_ref_decode
 
 #: the layout's stamp (tools/ops/packed_rows.py `Layout.stamp`): first in every lane's row
-comptime VERIFY_LANE_LAYOUT = 4282355162
+comptime VERIFY_LANE_LAYOUT = 910771294
 
 
 def _call(mut r: PackedReader, owner: String) raises -> VerifyCall:
@@ -119,6 +119,15 @@ def _call(mut r: PackedReader, owner: String) raises -> VerifyCall:
             continue
         if f == 30:
             v.refusal = r.next_text()
+            continue
+        if f == 31:
+            v.text_keys.append(r.next_text())
+            continue
+        if f == 32:
+            v.text_calls.append(r.next_int())
+            continue
+        if f == 33:
+            v.text_fields.append(r.next_text())
             continue
         raise Error("mojolearn core: packed rows: VerifyCall has no field " + String(f))
     r.skip_end()
@@ -271,144 +280,147 @@ def _lane(mut r: PackedReader, owner: String) raises -> VerifyLane:
             v.peer_method = r.next_text()
             continue
         if f == 37:
-            v.file_names.append(r.next_text())
+            v.peer_listens = r.next_flag()
             continue
         if f == 38:
-            v.file_texts.append(r.next_text())
+            v.file_names.append(r.next_text())
             continue
         if f == 39:
-            v.state_fields.append(r.next_text())
+            v.file_texts.append(r.next_text())
             continue
         if f == 40:
-            v.after.append(_call(r, owner))
+            v.state_fields.append(r.next_text())
             continue
         if f == 41:
-            v.same_as = r.next_text()
+            v.after.append(_call(r, owner))
             continue
         if f == 42:
-            v.bump = r.next_int()
+            v.same_as = r.next_text()
             continue
         if f == 43:
-            v.expect_values.append(r.next_float())
+            v.bump = r.next_int()
             continue
         if f == 44:
-            v.expect_names.append(r.next_text())
+            v.expect_values.append(r.next_float())
             continue
         if f == 45:
-            v.expect_forms.append(r.next_int())
+            v.expect_names.append(r.next_text())
             continue
         if f == 46:
-            v.expect_counts.append(r.next_int())
+            v.expect_forms.append(r.next_int())
             continue
         if f == 47:
-            v.expect_tolerances.append(r.next_float())
+            v.expect_counts.append(r.next_int())
             continue
         if f == 48:
-            v.expect_texts.append(r.next_text())
+            v.expect_tolerances.append(r.next_float())
             continue
         if f == 49:
-            v.expect_dtypes.append(r.next_int())
+            v.expect_texts.append(r.next_text())
             continue
         if f == 50:
-            v.expect_ranks.append(r.next_int())
+            v.expect_dtypes.append(r.next_int())
             continue
         if f == 51:
-            v.expect_extents.append(r.next_int())
+            v.expect_ranks.append(r.next_int())
             continue
         if f == 52:
-            v.expect_calls.append(r.next_int())
+            v.expect_extents.append(r.next_int())
             continue
         if f == 53:
-            v.tamper_answer = r.next_flag()
+            v.expect_calls.append(r.next_int())
             continue
         if f == 54:
-            v.source_batch = r.next_int()
+            v.tamper_answer = r.next_flag()
             continue
         if f == 55:
-            v.fit_arrays.append(verify_array_decode(r, owner))
+            v.source_batch = r.next_int()
             continue
         if f == 56:
-            v.fit_dst_shape.append(Int64(r.next_int()))
+            v.fit_arrays.append(verify_array_decode(r, owner))
             continue
         if f == 57:
-            v.fit_dst_dtype = r.next_int()
+            v.fit_dst_shape.append(Int64(r.next_int()))
             continue
         if f == 58:
-            v.function_path = r.next_text()
+            v.fit_dst_dtype = r.next_int()
             continue
         if f == 59:
-            v.roundtrip = r.next_flag()
+            v.function_path = r.next_text()
             continue
         if f == 60:
-            v.batch = r.next_flag()
+            v.roundtrip = r.next_flag()
             continue
         if f == 61:
-            v.expect_refusal = r.next_text()
+            v.batch = r.next_flag()
             continue
         if f == 62:
-            v.fit_partial = r.next_flag()
+            v.expect_refusal = r.next_text()
             continue
         if f == 63:
-            v.fit_block.append(verify_array_decode(r, owner))
+            v.fit_partial = r.next_flag()
             continue
         if f == 64:
-            v.partial_fits = r.next_int()
+            v.fit_block.append(verify_array_decode(r, owner))
             continue
         if f == 65:
-            v.tamper_value = r.next_text()
+            v.partial_fits = r.next_int()
             continue
         if f == 66:
-            v.file_binary.append(r.next_flag())
+            v.tamper_value = r.next_text()
             continue
         if f == 67:
-            v.file_tamper.append(r.next_int())
+            v.file_binary.append(r.next_flag())
             continue
         if f == 68:
-            v.set_keys.append(r.next_text())
+            v.file_tamper.append(r.next_int())
             continue
         if f == 69:
-            v.set_values.append(verify_value_decode(r, owner))
+            v.set_keys.append(r.next_text())
             continue
         if f == 70:
-            v.set_after_fit = r.next_flag()
+            v.set_values.append(verify_value_decode(r, owner))
             continue
         if f == 71:
-            v.refusal_cpu_only = r.next_flag()
+            v.set_after_fit = r.next_flag()
             continue
         if f == 72:
-            v.cpu_route = r.next_int()
+            v.refusal_cpu_only = r.next_flag()
             continue
         if f == 73:
-            v.param_reads.append(r.next_text())
+            v.cpu_route = r.next_int()
             continue
         if f == 74:
-            v.resident = r.next_flag()
+            v.param_reads.append(r.next_text())
             continue
         if f == 75:
-            v.cpu_rerun_keys.append(r.next_text())
+            v.resident = r.next_flag()
             continue
         if f == 76:
-            v.cpu_rerun_values.append(verify_value_decode(r, owner))
+            v.cpu_rerun_keys.append(r.next_text())
             continue
         if f == 77:
-            v.cpu_rerun_call = r.next_int()
+            v.cpu_rerun_values.append(verify_value_decode(r, owner))
             continue
         if f == 78:
-            v.package_files.append(r.next_text())
+            v.cpu_rerun_call = r.next_int()
             continue
         if f == 79:
-            v.package_sha256.append(r.next_text())
+            v.package_files.append(r.next_text())
             continue
         if f == 80:
-            v.strided_keys.append(r.next_text())
+            v.package_sha256.append(r.next_text())
             continue
         if f == 81:
-            v.strided_steps.append(r.next_int())
+            v.strided_keys.append(r.next_text())
             continue
         if f == 82:
-            v.written_arrays.append(r.next_text())
+            v.strided_steps.append(r.next_int())
             continue
         if f == 83:
+            v.written_arrays.append(r.next_text())
+            continue
+        if f == 84:
             v.fit_weights.append(Float32(r.next_float()))
             continue
         raise Error("mojolearn core: packed rows: VerifyLane has no field " + String(f))
