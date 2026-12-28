@@ -498,7 +498,7 @@ struct RuleCall(Movable):
     var arguments: String
     #: lane w1026: the call kept its function's kept output (core/function_call.mojo FUNCTION_KEEPS_OUTPUT: welch's spectra of
     #: the segments), so the rule reads it (`RuleBuild.keep_kept`) and makes it no second time. Set by `fn_rule_programs`
-    #: for a rule that reads one; False for a call that kept none (a function table without the slot)
+    #: for a rule that reads one; False for a call that kept none (a median of three segments or more)
     var kept: Bool
     #: lane w1026 (lane w916a's need 7c): by input, whether its tensor holds COMPLEX numbers as pairs, a last axis of 2: a
     #: tensor an earlier function answered as complex, or one the node's argument marks "@complex". A shape cannot say

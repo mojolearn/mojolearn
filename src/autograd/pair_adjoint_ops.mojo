@@ -18,7 +18,7 @@ sides, and nothing holds a number a pair AND a coordinate: the memory of a backw
 THE ROW KERNELS (one thread a row and a coordinate, t = i d + f; `count` = rows d):
   p0 the own rows (rows, d)   p1 the other rows (i1, d)   p2 G   p3 P   p4 w (d)   p5 the answer (rows, d)
   i0 d   i1 the other side's rows   i2, i3: pair (i, j) is word i i2 + j i3 of G and P   i4 1: w is given
-  i5 1: minkowski's p is below 1   f0 minkowski's p - 1
+  i5 1: minkowski's p is below 1   f0 minkowski's p - 1   i6 (both families) 1: the other rows are the own ones' buffer
 THE PAIR KERNELS (one thread a pair, t = i n + j; `count` = m n):
   p0 x (m, d)   p1 y (n, d)   p2 G   p4 w (d)   p5 the answer   i0 d   i1 n   i4 1: w is given   i5 1: the pair's number is
   taken of y's row (jensenshannon's mean)
@@ -73,6 +73,15 @@ def paj_signed(t: Float32, v: Float32) -> Float32:
 
 
 @always_inline
+def paj_other(a: Args, i: Int) -> Float32:
+    """Word i of the other rows: of p1, or of p0 where the rows are a table's with themselves (i6 1, p1 unbound: one buffer
+    is never bound twice, and a branch reads it, never a pointer select: autograd/ops.mojo `_ld_right`)."""
+    if a.i6 == 1:
+        return ld(a.p0, i)
+    return ld(a.p1, i)
+
+
+@always_inline
 def paj_counts(a: Args, w: Float32) -> Bool:
     """Coordinate of weight w counts for chebyshev's greatest: every one without weights, else those above 0."""
     return a.i4 == 0 or w > Float32(0)
@@ -88,11 +97,9 @@ def paj_term[OP: Int](x: Float32, z: Float32, g: Float32, q: Float32, w: Float32
     elif OP == OP_PAJ_W_CITYBLOCK:
         return mul(g, identical_abs(t))
     elif OP == OP_PAJ_CHEBYSHEV:
-        # q the pair's greatest |T| among the coordinates that count, g the table's gradient over how many tie for it
-        var size = identical_abs(t)
-        if not paj_counts(a, w):
-            size = Float32(-1)
-        if size == q:
+        # q the pair's greatest |T| among the coordinates that count (-1 where none does), g the table's gradient over how
+        # many tie for it
+        if paj_counts(a, w) and identical_abs(t) == q:
             return paj_signed(t, g)
         return Float32(0)
     elif OP == OP_PAJ_MINKOWSKI or OP == OP_PAJ_W_MINKOWSKI:
@@ -147,7 +154,7 @@ def paj_row[OP: Int](t: Int, a: Args):
     var first = i * a.i2
     var acc = Float32(0)
     for j in range(a.i1):  # the other side's rows, ascending: a count of the shapes
-        var z = ld(a.p1, j * d + f)
+        var z = paj_other(a, j * d + f)
         var k = first + j * a.i3
         comptime if OP == OP_PAJ_CHEBYSHEV:
             # (the pair's two words lie together: the greatest, then the share)
@@ -162,19 +169,19 @@ def paj_row[OP: Int](t: Int, a: Args):
 
 @always_inline
 def paj_pair_greatest(t: Int, a: Args):
-    """Words 2 t and 2 t + 1 of the answer: the greatest |x - y| of pair t among the coordinates that count (-1 where a
-    coordinate does not), and the pair's word of G over the number of coordinates that tie for it (0 where none is a
-    number): chebyshev's share, a tie's gradient in equal parts."""
+    """Words 2 t and 2 t + 1 of the answer: the greatest |x - y| of pair t among the coordinates that count (-1 where none
+    does), and the pair's word of G over the number of coordinates that tie for it (0 where none counts or is a number):
+    chebyshev's share, a tie's gradient in equal parts."""
     var d = a.i0
     var i = t // a.i1
     var j = t - i * a.i1
     var top = Float32(-1)
     var count = 0
     for f in range(d):  # the coordinates, ascending: a count of the shapes
-        var size = identical_abs(sub(ld(a.p0, i * d + f), ld(a.p1, j * d + f)))
+        var size = identical_abs(sub(ld(a.p0, i * d + f), paj_other(a, j * d + f)))
         if a.i4 != 0:
-            if not (ld(a.p4, f) > Float32(0)):
-                size = Float32(-1)
+            if not paj_counts(a, ld(a.p4, f)):
+                size = Float32(-2)  # (never the greatest: every weight 0 leaves -1 and no share)
         if size > top:
             top = size
             count = 1
@@ -195,7 +202,7 @@ def paj_pair_width(t: Int, a: Args):
     var j = t - i * a.i1
     var acc = Float32(0)
     for f in range(d):  # the coordinates, ascending: a count of the shapes
-        var wide = identical_abs(add(ld(a.p0, i * d + f), ld(a.p1, j * d + f)))
+        var wide = identical_abs(add(ld(a.p0, i * d + f), paj_other(a, j * d + f)))
         if a.i4 != 0:
             wide = mul(wide, ld(a.p4, f))
         acc = add(acc, wide)
@@ -212,7 +219,7 @@ def paj_pair_mean(t: Int, a: Args):
     var acc = Float32(0)
     for f in range(d):  # the coordinates, ascending: a count of the shapes
         var x = ld(a.p0, i * d + f)
-        var z = ld(a.p1, j * d + f)
+        var z = paj_other(a, j * d + f)
         var middle = mul(add(x, z), Float32(0.5))
         var own = x
         if a.i5 != 0:

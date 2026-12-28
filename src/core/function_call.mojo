@@ -334,7 +334,7 @@ comptime FUNCTION_TAKES_COMPLEX = "@complex:"
 #: RESULT it mints, and the call names that field by this same word, which no public field has (a name that starts with "@"
 #: is never public: core/result_store.mojo `reindex`), so the node finds it without knowing any function's field. A
 #: standalone caller never gives the key and pays nothing; a function without the slot refuses it as any unknown argument.
-#: The same word is the question `function_device_read` answers 1 to for a function that has the slot.
+#: An entry may keep nothing for a call it cannot (welch's median writes over the spectra): the RESULT then has no field.
 comptime FUNCTION_KEEPS_OUTPUT = "@kept"
 #: lane w1009: `function_device_read("@text:<param>")`: 1 when the function's parameter `<param>` may take a TEXT (a word
 #: of an enum, a union with a text or a spelling form, a name the core reads itself), 0 when it takes numbers alone (a
@@ -957,8 +957,8 @@ struct FunctionPlan(Movable):
     # lane core-audit: a `per_key` function's item prefix "<array>." built once here (was a String built per call by
     # `function_per_key_given`); "" for every other function
     var per_key_prefix: String
-    # lane w1009: the one word for a size call, device answers kept, pieces left on the device, a kept output (FUNCTION_LATE_*); 0 for
-    # every other function; once per plan
+    # lane w1009: the one word for a size call, device answers kept, pieces left on the device, a kept output
+    # (FUNCTION_LATE_*); 0 for every other function; once per plan
     var late: Int
 
     def __init__(out self, id: Int, var params: SchemaEstimator, var layout: FunctionLayout, var route: FunctionRoute):
@@ -3237,8 +3237,6 @@ def function_device_read(plan: FunctionPlan, key: String) -> Int:
         # once per node per session, never by a call
         if key == FUNCTION_KEEPS_THERE:
             return 1 if plan.layout.answers_slot >= 0 and plan.layout.entry_result else 0
-        if key == FUNCTION_KEEPS_OUTPUT:  # lane w1026: whether the function has a kept output a recording node may ask for
-            return 1 if (plan.late & FUNCTION_LATE_KEPT) != 0 else 0
         if key.startswith(FUNCTION_WRITES_NO_GRAD):
             # lane w998a: whether the reference writes this in-place array under no_grad: the roles the schema gives
             # the arrays PyTorch writes so, a "parameter" (torch.nn.init's tensor) and a "gradient"

@@ -988,11 +988,11 @@ def _write_wide(g: RuleGraph, used: List[Bool], slots: List[Int], ref_of: List[I
                            the wide operation of that name
       a library function   given its wide arguments as the float64 arrays they are ("@wide"), and its answer taken as
                            the wide value its own float64 words are (WIDE_FIELD): no rounding on either side
-      lgamma, digamma      the library's special.gammaln and special.digamma, in float64 (the session's own are
-                           float32 kernels)
-      sigmoid, tanh, softplus, erf, sin, cos
-                           the session's float32 operation between a rounding and a widening: no float64 word of them
-                           is a session operation, and no row whose derivative is a difference reads them
+      lgamma, digamma, erf, sigmoid, softplus
+                           the library's function of the same row (`_row_name`: special.gammaln, digamma, erf, expit,
+                           softplus), in float64 (the session's own are float32 kernels)
+      tanh, sin, cos       the session's float32 operation between a rounding and a widening: the library has no function
+                           of them, and no row whose derivative is a difference reads them
     A caller takes a value by `_rounded`, its ONE rounding to float32. Once per node bound."""
     var count = len(g.nodes)
     var at = List[Int](length=max(count, 1), fill=-1)
@@ -1027,17 +1027,17 @@ def _write_wide(g: RuleGraph, used: List[Bool], slots: List[Int], ref_of: List[I
             at[k] = _wide_const(p, node.value)
         elif node.op == _G_NAMED:
             at[k] = at[node.ints[0]]
-        elif node.op == _G_CALL or node.op == _OPS_LGAMMA or node.op == _OPS_DIGAMMA:
+        elif node.op == _G_CALL or _row_name(node).byte_length() > 0:
             var args = List[Int]()
             var path = node.text.copy()
             var keys = node.keys.copy()
             var extra = node.extra.copy()
-            if node.op == _OPS_DIGAMMA:
-                path = String("special.digamma")
-                keys.append(String("z"))
-            elif node.op == _OPS_LGAMMA:
-                path = String("special.gammaln")
-                keys.append(String("x"))
+            if node.op != _G_CALL:
+                var row = String("")
+                var function = _row_name(node)
+                _ = rule_row(SPECIAL_RULES, function, row)
+                path = String("special.") + function
+                keys = rule_array_names(rule_cut(row, ord("|"))[1])
             for j in range(len(node.args)):  # small-loop(one node's operands)
                 args.append(at[node.args[j]])
             var text = String("{")

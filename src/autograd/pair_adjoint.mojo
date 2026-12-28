@@ -150,7 +150,10 @@ def pair_adjoint[E: Exec](mut tape: Tape, mut ex: E, x: List[Tensor], ints: List
     var own = tape.value_of(ex, x[0])
     var other = tape.value_of(ex, x[1])
     a.p0 = own
-    a.p1 = other
+    if Int(other) == Int(own):  # (a table with itself: one buffer, bound once)
+        a.i6 = 1
+    else:
+        a.p1 = other
     var at = 2
     if ints[3] != 0:
         if tape.shape_of(x[at]).count() != pairs:
