@@ -572,7 +572,11 @@ reference never runs in a test); fault arms under the formats sabotage folder.
     where no array can be lent is NOT_ON_COLUMN, on the CPU and Apple libraries alike, and the tests are held to the host
     run's own reference, so no record from GPU columns is owed for them;
   - the second stream is made through the GPU driver's C functions (sequence/verify_late_writer.mojo), because the toolchain's
-    documented DeviceStream answers no native handle;
+    documented DeviceStream answers no native handle; its delay lasts a measured time on the GPU at hand, the stream is one
+    seen to run independently of the library's own, and a served run is asked whether the write it waits for was made
+    before it returned (audit w1043a). A process with no such driver library or function: REFUSED in words, never a pass;
+  - the device path is proven taken: outputs the core allocates must be device fields of the RESULT, the caller's own must
+    be written on the device with none in the RESULT (core/verify_run.mojo `_device_answer`);
   - an output count the program does not declare is refused before anything is queued, so the drain is judged by an output of
     another shape, whose refusal comes after the inputs' copies are queued;
   - the memory counts: the RESULT's device bytes at its free (core/verify_run.mojo `_counted_free`), and the session's held
