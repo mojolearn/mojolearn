@@ -169,7 +169,7 @@ RUN_MACHINERY = ("pixi.toml", "pixi.lock")
 MACHINERY = ("tools/ops/native_testsuite_cache.py", "tools/ops/native_checks_report.py", "tools/ops/check_sources.py",
              "tools/bincache.py", "tools/generated_sources.py", "tools/ops/box_cores_lib.sh", "tools/ops/check_tiers.py",
              "tools/ops/verdict_table.py", "tools/ops/native_testsuite.sh", "tools/ops/native_checks_steps.sh",
-             "tools/ops/opened_lib.sh",
+             "tools/ops/opened_lib.sh", "tools/ops/fork_map.py",
              "tools/ops/native_testsuite_groups.py", "tools/fixture_packs.py", "tools/ops/cpu_box_checks_job.sh",
              "tools/ops/box_mem_sched.sh",
              # THE UNIT FRONT FOR CHECKS (lane w44-unit-checks): the check tree's staging; what it changes in what a

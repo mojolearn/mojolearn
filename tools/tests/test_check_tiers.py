@@ -5,7 +5,7 @@ their inputs, the linked package, the library), the library units it rebuilds an
 itself: tools/tests/test_verdict_table.py. No compiler, no box: a git tree in tmp."""
 from __future__ import annotations
 
-import importlib.util
+import importlib
 import json
 import os
 import subprocess
@@ -17,10 +17,10 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools" / "ops")]
 
 
 def _load(name: str, rel: str):
-    spec = importlib.util.spec_from_file_location(name, ROOT / rel)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
+    # the one module every other test file of this process has too: a second copy put in its place split check_tiers from
+    # the verdict_table that names it, and tools/test_release.py's stand-ins then replaced the wrong one
+    mod = importlib.import_module(name)
+    assert Path(mod.__file__).resolve() == ROOT / rel
     return mod
 
 

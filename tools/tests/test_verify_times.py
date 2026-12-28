@@ -11,7 +11,7 @@ The cases are independent: pytest-xdist splits them (`-n auto`) when it is insta
 from __future__ import annotations
 
 import gzip
-import importlib.util
+import importlib
 import json
 import re
 import sys
@@ -23,10 +23,8 @@ sys.path[:0] = [str(ROOT / "tools"), str(OPS)]
 
 
 def _load(name):
-    spec = importlib.util.spec_from_file_location(name, OPS / (name + ".py"))
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
+    mod = importlib.import_module(name)   # (never a second copy: test_check_tiers.py says why)
+    assert Path(mod.__file__).resolve() == OPS / (name + ".py")
     return mod
 
 

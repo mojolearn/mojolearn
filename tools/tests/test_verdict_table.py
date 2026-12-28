@@ -6,7 +6,7 @@ a git tree in tmp and fetched-run directories built here."""
 from __future__ import annotations
 
 import hashlib
-import importlib.util
+import importlib
 import json
 import os
 import shutil
@@ -19,10 +19,8 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools" / "ops")]
 
 
 def _load(name: str, rel: str):
-    spec = importlib.util.spec_from_file_location(name, ROOT / rel)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
+    mod = importlib.import_module(name)   # (never a second copy: test_check_tiers.py says why)
+    assert Path(mod.__file__).resolve() == ROOT / rel
     return mod
 
 

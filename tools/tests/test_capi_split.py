@@ -516,9 +516,13 @@ def test_an_edit_of_a_law_reaches_the_launch_files_that_read_one_and_neither_run
     for runner in ("x_prep/device.mojo", "x_prep/host/program.mojo", "x_prep/scorecard_device.mojo",
                    "x_prep/host/scorecard_host.mojo"):
         assert not families & reach(runner, single), runner
-    # the split forms name no family either (the KS tail's two ask through the two dispatches)
+    # the split forms name no family either (the KS tail's two ask through the two dispatches); a package's initializer,
+    # which the compiler reads with any file of it, holds no import
+    init = "x_prep/host/__init__.mojo"
+    assert reach(init) == {init}
     for form in single:
-        assert not [r for r in reach("capi/split/front/" + form, seams) if r.startswith("x_prep/") and r not in seams], form
+        assert not [r for r in reach("capi/split/front/" + form, seams) if r.startswith("x_prep/")
+                    and r not in seams + (init,)], form
 
 
 def test_an_edit_of_a_group_of_laws_rebuilds_the_units_whose_kernels_hold_it():

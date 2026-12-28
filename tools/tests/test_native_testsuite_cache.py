@@ -17,10 +17,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-_spec = importlib.util.spec_from_file_location("native_testsuite_cache", ROOT / "tools/ops/native_testsuite_cache.py")
-cache = importlib.util.module_from_spec(_spec)
-sys.modules["native_testsuite_cache"] = cache
-_spec.loader.exec_module(cache)
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools" / "ops")]
+import native_testsuite_cache as cache  # noqa: E402  (never a second copy in its place: test_check_tiers.py says why)
 
 FLAGS = ["-D", "MOJOLEARN_NUMERIC_IDENTICAL=1", "-D", "MOJOLEARN_COLUMN_CPU=1", "--target-cpu", "x86-64-v3"]
 ENV = {"PATH": os.environ.get("PATH", "")}
@@ -699,3 +697,13 @@ def test_fork_map_answers_in_order_for_any_worker_count():
     for workers in (None, 1, 2, 5, 64):
         assert cache.fork_map(lambda x: (x, x * x), items, workers) == [(x, x * x) for x in items]
     assert cache.fork_map(str, [], 4) == []
+
+
+def test_fork_map_works_from_a_second_copy_of_the_module(monkeypatch):
+    # audit w984a: the pool sends its worker by module name; with the name leading to another copy it could not be sent
+    spec = importlib.util.spec_from_file_location("native_testsuite_cache", cache.__file__)
+    second = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "native_testsuite_cache", second)
+    spec.loader.exec_module(second)
+    for mod in (cache, second):
+        assert mod.fork_map(lambda x: x + 1, range(9), 3) == list(range(1, 10))

@@ -1239,6 +1239,7 @@ def test_check_compiles_yield_the_cpu_to_the_library_build(tmp_path):
     # box job cpc1c-0004: 29 library units beside 32 check compiles on 32 vCPUs; the library is the job's longest path.
     # Every check compile runs CHECK_COMPILE_NICE above the runner's own priority (the stub reports its niceness).
     g = _groups_module()
+    assert [g.nice_step(own) for own in (0, 9, 10, 15, 19, 20)] == [10, 10, 9, 4, 0, 0]     # never past 19
     gen = tmp_path / "gen"
     gen.mkdir()
     (gen / "plan.txt").write_text("group a x\ncost a 100 0 1/1\n")
