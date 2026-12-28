@@ -962,11 +962,11 @@ def _d_beta_fraction(a: D64, b: D64, x: D64, y: D64, lam: D64) -> D64:
     var bound = _CF_FIRST
     var n = 1
     while n <= bound:  # small-loop(continued-fraction terms of one scalar)
-        var fn = dfrom_int(n)
-        var w = dmul(dmul(fn, dsub(b, fn)), x)
+        var nf = dfrom_int(n)
+        var w = dmul(dmul(nf, dsub(b, nf)), x)
         var alpha = dmul(dmul(ddiv(up, s), ddiv(dadd(up, b), s)), dmul(w, x))
         up = dadd(up, D64_ONE)
-        var beta = dadd(dadd(fn, ddiv(w, s)), dmul(ddiv(up, dadd(s, D64_TWO)), dadd(c, dmul(fn, yp1))))
+        var beta = dadd(dadd(nf, ddiv(w, s)), dmul(ddiv(up, dadd(s, D64_TWO)), dadd(c, dmul(nf, yp1))))
         s = dadd(s, D64_TWO)
         var top = dadd(dmul(alpha, an), dmul(beta, r))
         var low = dadd(dmul(alpha, bn), beta)
