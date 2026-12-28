@@ -1,0 +1,14 @@
+diff --git a/medimg/body.mojo b/medimg/body.mojo
+--- a/medimg/body.mojo
++++ b/medimg/body.mojo
+@@ -144,8 +144,8 @@
+     where its word is `label` (a word that names no class is in none), in a one-hot side where the slab `volume` holds 1."""
+     var pred_map = maps & 1 != 0
+     var true_map = maps & 2 != 0
+-    var pred_base = (item if pred_map else volume) * n
+-    var true_base = (item if true_map else volume) * n
++    var pred_base = (0 if pred_map else volume) * n  # SABOTAGE w1046-dice-item-unread: every item of a label map is the first
++    var true_base = (0 if true_map else volume) * n
+     var j = start + t
+     while j < stop:  # small-loop(MI_LANE_STEPS elements of one lane)
+         var pv = yp[unsafe_offset=pred_base + j]

@@ -43,12 +43,12 @@ from image.ndi_distance import ndi_envelope_line
 from image.resample_device import img_stays, img_there, img_up
 from medimg.body import (
     MiF32Ptr, MiI32Ptr, MiU8Ptr, MiU32Ptr, MiI64Ptr, MI_TPB, MI_CHUNK, MI_KEY_NONE, mi_bits, mi_word,
-    mi_distance, mi_binary, mi_volume, mi_chunks, mi_overlap_lane, mi_edge, mi_line_base,
+    mi_distance, mi_binary, mi_volume, mi_chunks, mi_label_lane, mi_overlap_lane, mi_edge, mi_line_base,
     mi_surface_lane, mi_tree_add, mi_fold_f32,
 )
 from medimg.plan import (
     OW_B, OW_C, OW_C0, OW_N, OC_WORDS, SW_B, SW_C, SW_C0, SW_RANK, SW_DIMS, SW_KIND, SW_DIRECTED, SW_SYMMETRIC,
-    SF_PERCENTILE, MI_KIND_HAUSDORFF, MiSquares, mi_check_dims, KW_ROWS, KW_CODE, OW_FINISH,
+    SF_PERCENTILE, MI_KIND_HAUSDORFF, MiSquares, mi_check_dims, KW_ROWS, KW_CODE, OW_FINISH, OW_MAPS,
 )
 from medimg.finish import (
     mi_finish_words, mi_percentile_rank, mi_lerp, mi_rates_row, mi_overlap_finish_row, mi_surface_finish, MI_FIN_COUNTS,
@@ -72,10 +72,10 @@ def _grid(n: Int) -> Int:
 # ---------------------------------------------------------------------------------------------------- overlap kernels
 
 
-def mi_overlap_part_kernel(yp: MiF32Ptr, yt: MiF32Ptr, part: MiI32Ptr, n_in: Int32, k_in: Int32, cs_in: Int32,
-                           c_in: Int32, c0_in: Int32):
+def mi_overlap_part_kernel[LABELS: Bool](yp: MiF32Ptr, yt: MiF32Ptr, part: MiI32Ptr, n_in: Int32, k_in: Int32, cs_in: Int32,
+                                         c_in: Int32, c0_in: Int32, maps_in: Int32):
     """Block (g, k): the counts of chunk k of volume g, the lanes' words folded in the shared tree; part[4 (g K + k)
-    ..] = tp, fp, fn, bad."""
+    ..] = tp, fp, fn, bad. LABELS: a side is a label map (maps, OW_MAPS)."""
     comptime assert MI_TPB * 16 <= 32768, "mi_overlap_part_kernel: shared pages exceed 32 KiB"
     var s_tp = stack_allocation[MI_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     var s_fp = stack_allocation[MI_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
@@ -93,7 +93,11 @@ def mi_overlap_part_kernel(yp: MiF32Ptr, yt: MiF32Ptr, part: MiI32Ptr, n_in: Int
     var fp = Int32(0)
     var fneg = Int32(0)
     var bad = Int32(0)
-    mi_overlap_lane(yp, yt, base, start, stop, t, tp, fp, fneg, bad)
+    comptime if LABELS:
+        var cs = Int(cs_in)
+        mi_label_lane(yp, yt, Int(maps_in), base // n, g // cs, Float32(Int(c0_in) + g % cs), n, start, stop, t, tp, fp, fneg, bad)
+    else:
+        mi_overlap_lane(yp, yt, base, start, stop, t, tp, fp, fneg, bad)
     s_tp[unsafe_offset=t] = tp
     s_fp[unsafe_offset=t] = fp
     s_fn[unsafe_offset=t] = fneg
@@ -341,16 +345,21 @@ def medimg_overlap_device(a: List[Int], p: List[Int], f: List[Float64], there: I
     var n = p[OW_N]
     var cs = c - c0
     var groups = p[OW_B] * cs
-    var total = p[OW_B] * c * n
+    var maps = p[OW_MAPS] if len(p) > OW_MAPS else 0
     var kk = mi_chunks(n)
     var ctx = process_ctx[MI_CTX_SLOT]()
-    var yp = img_up(ctx, a[0], total, img_there(there, 0))
-    var yt = img_up(ctx, a[1], total, img_there(there, 1))
+    var yp = img_up(ctx, a[0], p[OW_B] * (1 if maps & 1 != 0 else c) * n, img_there(there, 0))
+    var yt = img_up(ctx, a[1], p[OW_B] * (1 if maps & 2 != 0 else c) * n, img_there(there, 1))
     var part = ctx.enqueue_create_buffer[DType.int32](4 * groups * kk)
     var counts = ctx.enqueue_create_buffer[DType.int64](5 * groups)
-    ctx.enqueue_function[mi_overlap_part_kernel](
-        yp.unsafe_ptr(), yt.unsafe_ptr(), part.unsafe_ptr(), Int32(n), Int32(kk), Int32(cs), Int32(c), Int32(c0),
-        grid_dim=(groups * kk, 1, 1), block_dim=(MI_TPB, 1, 1))
+    if maps != 0:
+        ctx.enqueue_function[mi_overlap_part_kernel[True]](
+            yp.unsafe_ptr(), yt.unsafe_ptr(), part.unsafe_ptr(), Int32(n), Int32(kk), Int32(cs), Int32(c), Int32(c0), Int32(maps),
+            grid_dim=(groups * kk, 1, 1), block_dim=(MI_TPB, 1, 1))
+    else:
+        ctx.enqueue_function[mi_overlap_part_kernel[False]](
+            yp.unsafe_ptr(), yt.unsafe_ptr(), part.unsafe_ptr(), Int32(n), Int32(kk), Int32(cs), Int32(c), Int32(c0), Int32(0),
+            grid_dim=(groups * kk, 1, 1), block_dim=(MI_TPB, 1, 1))
     ctx.enqueue_function[mi_overlap_fold_kernel](
         part.unsafe_ptr(), counts.unsafe_ptr(), Int32(n), Int32(kk), Int32(groups),
         grid_dim=(_grid(groups), 1, 1), block_dim=(MI_TPB, 1, 1))

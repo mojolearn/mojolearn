@@ -137,6 +137,32 @@ def mi_overlap_lane(yp: MiF32Ptr, yt: MiF32Ptr, base: Int, start: Int, stop: Int
         j += MI_TPB
 
 
+@always_inline
+def mi_label_lane(yp: MiF32Ptr, yt: MiF32Ptr, maps: Int, volume: Int, item: Int, label: Float32, n: Int, start: Int, stop: Int,
+                  t: Int, mut tp: Int32, mut fp: Int32, mut fneg: Int32, mut bad: Int32):
+    """`mi_overlap_lane` where a side is a label map (`maps`, OW_MAPS): the class `label` of batch item `item` is in it
+    where its word is `label` (a word that names no class is in none), in a one-hot side where the slab `volume` holds 1."""
+    var pred_map = maps & 1 != 0
+    var true_map = maps & 2 != 0
+    var pred_base = (item if pred_map else volume) * n
+    var true_base = (item if true_map else volume) * n
+    var j = start + t
+    while j < stop:  # small-loop(MI_LANE_STEPS elements of one lane)
+        var pv = yp[unsafe_offset=pred_base + j]
+        var tv = yt[unsafe_offset=true_base + j]
+        var p = (1 if pv == label else 0) if pred_map else mi_binary(pv)
+        var y = (1 if tv == label else 0) if true_map else mi_binary(tv)
+        if p < 0 or y < 0:
+            bad = 1
+        elif p == 1 and y == 1:
+            tp += 1
+        elif p == 1:
+            fp += 1
+        elif y == 1:
+            fneg += 1
+        j += MI_TPB
+
+
 # ---------------------------------------------------------------------------------------------------- edges
 
 

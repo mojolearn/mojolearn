@@ -20,12 +20,12 @@ from core.host_predict_threads import host_predict_task_count_work
 from image.ndi_distance import ndi_envelope_line
 from medimg.body import (
     MiF32Ptr, MiI32Ptr, MiU8Ptr, MiU32Ptr, MiI64Ptr, MI_TPB, MI_CHUNK, MI_KEY_NONE, mi_bits, mi_word,
-    mi_distance, mi_binary, mi_volume, mi_chunks, mi_overlap_lane, mi_edge, mi_line_base,
+    mi_distance, mi_binary, mi_volume, mi_chunks, mi_label_lane, mi_overlap_lane, mi_edge, mi_line_base,
     mi_surface_lane, mi_tree_add, mi_fold_f32,
 )
 from medimg.plan import (
     OW_B, OW_C, OW_C0, OW_N, OC_WORDS, SW_B, SW_C, SW_C0, SW_RANK, SW_DIMS, SW_KIND, SW_DIRECTED, SW_SYMMETRIC,
-    SF_PERCENTILE, MI_KIND_HAUSDORFF, MiSquares, mi_check_dims, KW_ROWS, KW_CODE, OW_FINISH,
+    SF_PERCENTILE, MI_KIND_HAUSDORFF, MiSquares, mi_check_dims, KW_ROWS, KW_CODE, OW_FINISH, OW_MAPS,
 )
 from medimg.finish import (
     mi_percentile_rank, mi_lerp, mi_rates_row, mi_overlap_finish_row, mi_surface_finish, MI_FIN_NONE,
@@ -69,8 +69,16 @@ def _tasks(n: Int, cost: Int) -> Int:
 
 
 def medimg_overlap_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
-    """Operation 1 on the host column: per (volume, chunk) unit the lanes' counts (integers: exact in any order),
-    then per volume the chunk counts in chunk order."""
+    """Operation 1 on the host column."""
+    if len(p) > OW_MAPS and p[OW_MAPS] != 0:
+        _overlap_host[True](a, p, p[OW_MAPS])
+    else:
+        _overlap_host[False](a, p, 0)
+
+
+def _overlap_host[LABELS: Bool](a: List[Int], p: List[Int], maps: Int) raises:
+    """Per (volume, chunk) unit the lanes' counts (integers: exact in any order), then per volume the chunk counts in chunk
+    order. LABELS: a side is a label map (`maps`, OW_MAPS)."""
     var c = p[OW_C]
     var c0 = p[OW_C0]
     var n = p[OW_N]
@@ -85,7 +93,7 @@ def medimg_overlap_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var tasks = _tasks(units, MI_CHUNK)
     var chunk = ceildiv(max(units, 1), tasks)
 
-    def task(u0: Int) {imm pp, imm yp, imm yt, imm units, imm chunk, imm kk, imm n, imm cs, imm c, imm c0}:
+    def task(u0: Int) {imm pp, imm yp, imm yt, imm units, imm chunk, imm kk, imm n, imm cs, imm c, imm c0, imm maps}:
         var dst = _i(pp)
         for u in range(u0 * chunk, min(units, (u0 + 1) * chunk)):  # native data loop (one task's chunks)
             var g = u // kk
@@ -102,7 +110,11 @@ def medimg_overlap_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
                 var lfp = Int32(0)
                 var lfn = Int32(0)
                 var lbad = Int32(0)
-                mi_overlap_lane(_f(yp), _f(yt), base, start, stop, t, ltp, lfp, lfn, lbad)
+                comptime if LABELS:
+                    mi_label_lane(_f(yp), _f(yt), maps, base // n, g // cs, Float32(c0 + g % cs), n, start, stop, t, ltp, lfp,
+                                  lfn, lbad)
+                else:
+                    mi_overlap_lane(_f(yp), _f(yt), base, start, stop, t, ltp, lfp, lfn, lbad)
                 tp += ltp
                 fp += lfp
                 fneg += lfn

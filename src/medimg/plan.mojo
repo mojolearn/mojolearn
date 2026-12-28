@@ -96,6 +96,10 @@ comptime OW_N = 3
 #: MI_FIN_*): 0 none (get_confusion_matrix), else the metric written to the fourth address
 comptime OW_FINISH = 4
 comptime OW_LEN = 5
+#: one word more: which sides are label maps, (B, 1, *spatial) of class numbers, in place of one-hot channels: 1 y_pred, 2 y,
+#: 3 both. A request without it has neither
+comptime OW_MAPS = 5
+comptime OW_MAPS_LEN = 6
 
 #: The count words of one volume, MONAI `get_confusion_matrix`'s order.
 comptime OC_TP = 0

@@ -183,5 +183,18 @@
    "expect_source": "By hand: x = 0 leaves w at 0, and C (16 q - 14) + b / 4 = 0 with q the sigmoid of b holds at b = ln 3: q = 3/4 and C (12 - 14) = -ln(3) / 4",
    "estimator": "LogisticRegressionCV", "construct": {"solver": "liblinear", "Cs": [0.13732653608351372], "cv": 2, "intercept_scaling": 2.0, "tol": 1e-5}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 1], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"key": "y", "dtype": "I64", "shape": [16], "data": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0]}]},
-             {"method": "decision_function", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [0.0]}]}]}
+             {"method": "decision_function", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [0.0]}]}]},
+  {"lane": "identity.w1046.dice-label-maps", "profile": "identity",
+   "note": "medimg.compute_dice of two label maps of two batch items, num_classes=3. Fault arm w1046-dice-item-unread: the second item is read as the first, 2/3, 4/5, 1 for 0, 1/2, 1, WRONG.",
+   "expect": [{"name": "out", "values": [0.6666666667, 0.8, 1.0, 0.0, 0.5, 1.0], "tolerance": 1e-6, "dtype": "F32", "shape": [2, 3]}],
+   "expect_source": "worked by hand, 2 |P and T| / (|P| + |T|): item 0 has 0 predicted at one place and true at two, one shared, 2/3; 1 at three and at two, two shared, 4/5; 2 at the same two. Item 1 has 0 at one place and at another, 0; 1 at two places and two, one shared, 1/2; 2 at the same three; its last place, 7, names no class",
+   "function": "medimg.compute_dice", "values": [{"key": "num_classes", "kind": "int", "integer": 3}],
+   "arrays": [{"key": "y_pred", "dtype": "F32", "shape": [2, 1, 7], "data": [0, 1, 1, 1, 2, 2, 7, 0, 1, 1, 2, 2, 2, 7]},
+              {"key": "y", "dtype": "F32", "shape": [2, 1, 7], "data": [0, 0, 1, 1, 2, 2, 7, 1, 1, 0, 2, 2, 2, 7]}]},
+  {"lane": "identity.w1046.dice-label-map-one-hot", "profile": "identity",
+   "note": "medimg.compute_dice of a label map against one-hot channels, num_classes=2, without the background.",
+   "expect": [{"name": "out", "values": [0.8], "tolerance": 1e-6, "dtype": "F32", "shape": [1, 1]}],
+   "expect_source": "worked by hand: class 1 is predicted at three places and true at two of them, 2 x 2 / (3 + 2)",
+   "function": "medimg.compute_dice", "values": [{"key": "num_classes", "kind": "int", "integer": 2}, {"key": "include_background", "kind": "bool", "integer": 0}],
+   "arrays": [{"key": "y_pred", "dtype": "F32", "shape": [1, 1, 4], "data": [0, 1, 1, 1]}, {"key": "y", "dtype": "F32", "shape": [1, 2, 4], "data": [1, 1, 0, 0, 0, 0, 1, 1]}]}
  ]}

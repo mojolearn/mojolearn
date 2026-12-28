@@ -29,7 +29,7 @@ THE REQUEST (descriptor; borrowed until return):
   ints (MEDIMG_FN_INTS): 0 / 9 / 18 the three arrays' ranks (rank_pack) and 1..8 / 10..17 / 19..26 their extents
     (extents_pack), 27 include_background, 28 ignore_empty, 29 directed, 30 symmetric, 31 distance_metric (0
     'euclidean', 1 'chessboard', 2 'taxicab'), 32 return_num (register_*: return_history), 33 connectivity, 34
-    num_components, 37 metric (0 'mean_squares', 1 'correlation'), 38
+    num_components (compute_dice: num_classes), 37 metric (0 'mean_squares', 1 'correlation'), 38
     number_of_iterations, 39 order, 40 mode (the IMG_MODE_* word), 41 prefilter, 42 43 44 the lists' and the
     text's counts, 45 connectivity's absent-value flag and 46 percentile's (`none_flag_word`: 0 None, else given;
     never an in-band sentinel), 47 spacing's form, 48 origin's form, 49 offset's form (the union's form word: 0
@@ -126,6 +126,9 @@ comptime _Q_DISTANCE = 31
 comptime _Q_RETURN_NUM = 32
 comptime _Q_CONNECTIVITY = 33
 comptime _Q_NUM_COMPONENTS = 34
+comptime _Q_CLASSES = 34  # compute_dice's num_classes
+#: the class numbers float32 words hold apart
+comptime _MOST_CLASSES = 1 << 24
 comptime _Q_METRIC = 37
 comptime _Q_N_ITER = 38
 comptime _Q_ORDER = 39
@@ -316,15 +319,49 @@ def _fields(op: Int) -> FnResult:
 # ---------------------------------------------------------------------------------------------------- overlap metrics
 
 
-def _overlap(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, where: String, include_background: Bool, finish: Int) raises:
+def _classed_pair(a: FnIntPtr, q: FnIntPtr, where: String, classes: Int, mut yp: FnArray, mut yt: FnArray) raises -> Int:
+    """`_pair` with MONAI's num_classes: each side a label map (one channel, of class numbers) or `classes` one-hot
+    channels, of one batch and one volume. Answers which are maps (medimg/plan.mojo OW_MAPS)."""
+    if classes < 1 or classes > _MOST_CLASSES:
+        raise Error("ValueError: " + where + ": num_classes must be in [1, " + String(_MOST_CLASSES) + "], got " + String(classes))
+    yp = fn_array(a, q, _A_0, _Q_0, _Q_DTYPE)
+    _admit_volumes(yp, "y_pred", where)
+    yt = fn_array(a, q, _A_1, _Q_1, _Q_DTYPE + 1)
+    _admit_volumes(yt, "y", where)
+    var same = yp.rank() == yt.rank()
+    if same:
+        for k in range(yp.rank()):  # small-loop(rank <= 5)
+            if k != 1 and yp.dims[k] != yt.dims[k]:
+                same = False
+    if not same:
+        raise Error("ValueError: " + where + ": y_pred and y should have same shapes but for their channels, got "
+                    + fn_shape_text(yp.dims) + " and " + fn_shape_text(yt.dims) + ".")
+    if (yp.dims[1] != 1 and yp.dims[1] != classes) or (yt.dims[1] != 1 and yt.dims[1] != classes):
+        raise Error("ValueError: " + where + ": with num_classes=" + String(classes) + " y_pred and y have one channel of class "
+                    + "numbers or " + String(classes) + " one-hot channels, got " + fn_shape_text(yp.dims) + " and "
+                    + fn_shape_text(yt.dims) + ".")
+    return (1 if yp.dims[1] == 1 else 0) | (2 if yt.dims[1] == 1 else 0)
+
+
+def _overlap(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, where: String, include_background: Bool, finish: Int,
+             classes: Int = 0) raises:
     """`_mi_overlap`: the counts, and each volume's finish of them (medimg/finish.mojo MI_FIN_*) written by the same
-    operation into output 0: (B, C') float32, or (B, C', 4) for the counts themselves."""
+    operation into output 0: (B, C') float32, or (B, C', 4) for the counts themselves. `classes`: num_classes, 0 None."""
     var yp = FnArray(0, 0, List[Int]())
     var yt = FnArray(0, 0, List[Int]())
-    _pair(a, q, where, yp, yt)
+    var maps = 0
+    if classes == 0:
+        _pair(a, q, where, yp, yt)
+    else:
+        maps = _classed_pair(a, q, where, classes, yp, yt)
     var b = yp.dims[0]
-    var c = yp.dims[1]
-    var c0 = _first_channel(include_background, c, where)
+    var c = yp.dims[1] if classes == 0 else classes
+    var c0: Int
+    if classes == 1:  # MONAI's one class of a binary map is the number 1, background or not
+        c = 2
+        c0 = 1
+    else:
+        c0 = _first_channel(include_background, c, where)
     var cs = c - c0
     var counts = List[Int64](length=max(OC_WORDS * b * cs, 1), fill=Int64(0))
     var ints = List[Int]()
@@ -333,6 +370,8 @@ def _overlap(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, where: String, i
     ints.append(c0)
     ints.append(_spatial(yp.dims))
     ints.append(finish)
+    if maps != 0:
+        ints.append(maps)
     var shape: List[Int] = [b, cs]
     if finish == MI_FIN_COUNTS:
         shape.append(OC_WORDS)
@@ -347,8 +386,7 @@ def _overlap(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, where: String, i
 
 
 def _overlap_metric(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, op: Int) raises:
-    """`_mi_overlap_metric` (compute_dice, compute_iou, compute_volume_similarity). num_classes (dice) is refused
-    by the schema in the door's words before any array is read, as the door refuses it first."""
+    """`_mi_overlap_metric` (compute_dice, compute_iou, compute_volume_similarity)."""
     var where = _where(_name(op))
     var include_background = q[unsafe_offset=_Q_INCLUDE_BG] != 0
     var ignore_empty = True
@@ -359,7 +397,12 @@ def _overlap_metric(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, op: Int) 
         code = MI_FIN_DICE if ignore_empty else MI_FIN_DICE_ALL
     elif op == _OP_IOU:
         code = MI_FIN_IOU if ignore_empty else MI_FIN_IOU_ALL
-    _overlap(fields, a, q, where, include_background, code)
+    var classes = 0
+    if op == _OP_DICE and q[unsafe_offset=_Q_CLASSES] != Int.MIN:
+        classes = q[unsafe_offset=_Q_CLASSES]
+        if classes == 0:
+            classes = -1  # (a given 0, refused in words; 0 below is None)
+    _overlap(fields, a, q, where, include_background, code, classes)
 
 
 def _confusion(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
