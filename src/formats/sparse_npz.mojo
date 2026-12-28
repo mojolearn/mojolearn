@@ -10,11 +10,12 @@ THE FILE is a ZIP archive of .npy members, in this order (scipy/sparse/_matrix_i
 sparse array, so SciPy reads it as csr_array and so on. The bytes are numpy's own: a version 1.0 header padded to 64 bytes
 with room for the first axis to grow, and Python's zipfile records with the ZIP64 field numpy always asks for, dated 1980.
 An uncompressed file is the reference's byte for byte; in a compressed one the members are deflated by the system's zlib at
-its default level, as Python's are.
+its default level, as Python's are. A dia or bsr matrix is written from its own arrays (`npz_save` takes any `Made`).
 
 ONE MECHANISM: the ZIP directory, the CRC and the .npy parser are the core's (core/native_archive_*.mojo: a truncated or
 foreign file is refused there and here, in words), zlib and the file calls are formats/formats_io.mojo's. The members are
 encoded side by side. A file is host bytes on every column. Once per call; no state."""
+from std.builtin.sort import sort
 from core.archive_member_common import ARCHIVE_C_PYTHON_MICRO, ARCHIVE_C_PYTHON_MINOR, archive_codec_classed
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FN_I64, fn_lent
 from core.host_column import host_items
@@ -22,7 +23,6 @@ from core.host_parallel import host_parallelize
 from core.native_archive_fields import native_archive_field_index
 from core.native_archive_npy_header import npy_shape_text
 from core.native_archive_read import NativeArchiveDecoded, native_archive_read
-from core.native_archive_reader import archive_physical
 from core.native_archive_span import ArchiveSpan
 from core.native_archive_write import archive_crc32, archive_footer, archive_text_bytes, archive_uint, archive_zlib
 from formats.formats_io import mi_deflate, mi_file_bytes, mi_write_file
@@ -41,6 +41,109 @@ def format_name(format: Int) -> String:
     if format == SP_COO:
         return "coo"
     return "dia" if format == SP_DIA else "bsr"
+
+
+# ---------------------------------------------------------------- whether the arrays make a matrix
+
+comptime _CHECKED_AT_ONCE = 1 << 16
+
+
+def _first_of(found: List[Int]) -> Int:
+    """The first block's find that is one, or -1."""
+    for b in range(len(found)):  # small-loop(a verdict a block of 65536 numbers)
+        if found[b] >= 0:
+            return found[b]
+    return -1
+
+
+def narrowed(words: List[UInt64], mut dst: List[Int32]) -> Int:
+    """`dst` becomes the int64 numbers as int32; the place of the first that does not fit one, or -1."""
+    dst = List[Int32](length=len(words), fill=Int32(0))
+    var found = List[Int](length=(len(words) + _CHECKED_AT_ONCE - 1) // _CHECKED_AT_ONCE, fill=-1)
+
+    def block(b: Int) {mut dst, mut found, imm words}:
+        for k in range(b * _CHECKED_AT_ONCE, min((b + 1) * _CHECKED_AT_ONCE, len(words))):  # the block's numbers
+            dst[k] = words[k].cast[DType.int32]()  # (the low 32 bits)
+            if UInt64(Int(dst[k])) != words[k] and found[b] < 0:
+                found[b] = k
+
+    host_items(block, len(found), 4 * len(words))
+    return _first_of(found)
+
+
+def _first_outside(values: List[Int32], bound: Int) -> Int:
+    """The place of the first number that is not one of 0 .. bound - 1, or -1."""
+    var found = List[Int](length=(len(values) + _CHECKED_AT_ONCE - 1) // _CHECKED_AT_ONCE, fill=-1)
+
+    def block(b: Int) {mut found, imm values, imm bound}:
+        for k in range(b * _CHECKED_AT_ONCE, min((b + 1) * _CHECKED_AT_ONCE, len(values))):  # the block's numbers
+            if values[k] < 0 or Int(values[k]) >= bound:
+                found[b] = k
+                return
+
+    host_items(block, len(found), 2 * len(values))
+    return _first_of(found)
+
+
+def _first_fall(values: List[Int32]) -> Int:
+    """The place of the first number below the one before it, or -1."""
+    var found = List[Int](length=(len(values) + _CHECKED_AT_ONCE - 1) // _CHECKED_AT_ONCE, fill=-1)
+
+    def block(b: Int) {mut found, imm values}:
+        for k in range(max(b * _CHECKED_AT_ONCE, 1), min((b + 1) * _CHECKED_AT_ONCE, len(values))):  # the block's numbers
+            if values[k] < values[k - 1]:
+                found[b] = k
+                return
+
+    host_items(block, len(found), 2 * len(values))
+    return _first_of(found)
+
+
+def _outside(name: String, values: List[Int32], bound: Int) -> String:
+    var at = _first_outside(values, bound)
+    if at < 0:
+        return String()
+    return "the number " + String(Int(values[at])) + " in '" + name + "', outside a matrix of " + String(bound)
+
+
+def matrix_misfit(made: Made) -> String:
+    """Why the arrays are no matrix of their format and shape, as words after "holds", or nothing. Every length, offset and
+    index a reader of the matrix would follow is held against what is there: the one check of a file read and of the arrays
+    a caller gives to be written."""
+    var rank = len(made.data_shape)
+    var entries = made.data_shape[0] if rank > 0 else 0
+    if made.format == SP_COO:
+        if rank != 1 or len(made.row) != entries or len(made.col) != entries:
+            return "'row', 'col' and 'data' of different lengths"
+        var why = _outside("row", made.row, made.rows)
+        if why.byte_length() > 0:
+            return why^
+        return _outside("col", made.col, made.cols)
+    if made.format == SP_DIA:
+        if rank != 2 or len(made.offsets) != entries:
+            return String(len(made.offsets)) + " offsets for the diagonals of 'data'"
+        var ordered = made.offsets.copy()
+        sort(ordered)
+        for k in range(1, len(ordered)):  # small-loop(the diagonals)
+            if ordered[k] == ordered[k - 1]:
+                return "the diagonal " + String(Int(ordered[k])) + " twice in 'offsets'"
+        return String()
+    var height = 1
+    var width = 1
+    if made.format == SP_BSR and rank == 3:
+        height = made.data_shape[1]
+        width = made.data_shape[2]
+    if rank != (3 if made.format == SP_BSR else 1) or len(made.indices) != entries or height < 1 or width < 1:
+        return "'indices' and 'data' that do not go together"
+    if made.rows % height != 0 or made.cols % width != 0:
+        return "blocks that do not fill its shape"
+    var lines = made.cols if made.format == SP_CSC else made.rows // height
+    if len(made.indptr) != lines + 1 or made.indptr[0] != 0 or Int(made.indptr[lines]) != len(made.indices):
+        return "an 'indptr' that does not fit its shape and 'indices'"
+    var fall = _first_fall(made.indptr)
+    if fall >= 0:
+        return "an 'indptr' that falls at " + String(fall)
+    return _outside("indices", made.indices, made.rows if made.format == SP_CSC else made.cols // width)
 
 
 # ---------------------------------------------------------------- writing
@@ -249,11 +352,24 @@ def _numbers(member: NativeArchiveDecoded, dtype: Int) -> List[UInt64]:
     var width = member.layout.width
     var got = List[UInt64](length=n, fill=UInt64(0))
     var bytes = fn_lent[DType.uint8](member.layout.payload.address, n * width)
-    var turned = member.layout.fortran and len(member.layout.shape) > 1
     var signed = member.layout.dtype == "<i4"
+    var extents = member.layout.shape.copy()
+    var steps = List[Int]()  # the distance along each axis in the file, the first axis fastest, where that is the order
+    if member.layout.fortran and len(extents) > 1:
+        var step = 1
+        for d in range(len(extents)):  # small-loop(the member's axes)
+            steps.append(step)
+            step *= extents[d]
 
-    def one(k: Int) {mut got, imm bytes, imm member, imm width, imm turned, imm signed, imm dtype}:
-        var w = _word(bytes, (archive_physical(member, k) if turned else k) * width, width)
+    def one(k: Int) {mut got, imm bytes, imm extents, imm steps, imm width, imm signed, imm dtype}:
+        var at = k
+        if len(steps) > 0:
+            var rest = k
+            at = 0
+            for d in range(len(steps) - 1, -1, -1):  # small-loop(the member's axes; none is 0 where there is a number)
+                at += (rest % extents[d]) * steps[d]
+                rest = rest // extents[d]
+        var w = _word(bytes, at * width, width)
         if dtype == FN_F32:
             w = word_of_f64(UInt32(w))
         elif signed and (w >> 31) != 0:
@@ -264,31 +380,43 @@ def _numbers(member: NativeArchiveDecoded, dtype: Int) -> List[UInt64]:
     return got^
 
 
-def _indices(member: NativeArchiveDecoded, name: String, path: String) raises -> List[Int32]:
+def _whole(member: NativeArchiveDecoded, name: String, path: String) raises:
+    """The member's numbers are int32 or int64 ones: a float's bits are never read as a size or an index."""
     var dtype = member.layout.dtype
     if dtype != "<i4" and dtype != "<i8":
         raise _refused(path, "holds '" + name + "' as " + dtype + ", not as int32 or int64")
+
+
+def _indices(member: NativeArchiveDecoded, name: String, path: String) raises -> List[Int32]:
+    _whole(member, name, path)
+    if len(member.layout.shape) != 1 and name != "coords":
+        raise _refused(path, "holds '" + name + "' as an array of " + String(len(member.layout.shape)) + " dimensions, not of 1")
     var words = _numbers(member, FN_I64)
-    var got = List[Int32](length=len(words), fill=Int32(0))
-
-    def one(k: Int) {mut got, imm words}:
-        got[k] = words[k].cast[DType.int32]()  # (the low 32 bits)
-
-    host_items(one, len(words), len(words))
-    for k in range(len(words)):  # native data loop (one compare a number: whether it fits)
-        if UInt64(Int(got[k])) != words[k]:
-            raise _refused(path, "holds '" + name + "' with a number that does not fit an int32")
+    var got = List[Int32]()
+    if narrowed(words, got) >= 0:
+        raise _refused(path, "holds '" + name + "' with a number that does not fit an int32")
     return got^
 
 
+comptime _LETTERS = 16  # more than any format's name has
+
+
 def _format_of(member: NativeArchiveDecoded, path: String) raises -> Int:
+    """The format the file names: one short ASCII word, else refused before a letter of it is used."""
+    var letters = List[Int]()
+    if len(member.texts) != 1:
+        raise _refused(path, "does not name its format in one word")
+    if member.layout.kind == 1:  # (a text of an older file)
+        for k in range(min(len(member.texts[0].points), _LETTERS)):  # small-loop(the format's letters)
+            letters.append(Int(member.texts[0].points[k]))
+    else:
+        for k in range(min(member.texts[0].bytes.size, _LETTERS)):  # small-loop(the format's letters)
+            letters.append(member.texts[0].bytes.byte(k))
     var word = String()
-    if len(member.texts) == 1 and member.layout.kind == 1:  # (a text of an older file)
-        for k in range(len(member.texts[0].points)):  # small-loop(the format's letters)
-            word += chr(Int(member.texts[0].points[k]))
-    elif len(member.texts) == 1:
-        for k in range(member.texts[0].bytes.size):  # small-loop(the format's letters)
-            word += chr(member.texts[0].bytes.byte(k) & 127)
+    for k in range(len(letters)):  # small-loop(the format's letters)
+        if letters[k] < 32 or letters[k] > 126 or len(letters) == _LETTERS:
+            raise _refused(path, "does not name its format in one word")
+        word += chr(letters[k])
     for format in [SP_CSR, SP_CSC, SP_COO, SP_DIA, SP_BSR]:  # small-loop(the formats)
         if word == format_name(format):
             return format
@@ -296,26 +424,19 @@ def _format_of(member: NativeArchiveDecoded, path: String) raises -> Int:
                 + "'; a file holds 'csr', 'csc', 'coo', 'dia' or 'bsr'")
 
 
-def _lines_checked(path: String, indptr: List[Int32], indices: List[Int32], lines: Int, across: Int) raises:
-    """The offsets start at 0, never fall and end at the entries; every index is in the matrix."""
-    if len(indptr) != lines + 1 or indptr[0] != 0 or Int(indptr[lines]) != len(indices):
-        raise _refused(path, "holds an 'indptr' that does not fit its shape and 'indices'")
-    for k in range(lines):  # native data loop (one compare a line)
-        if indptr[k + 1] < indptr[k]:
-            raise _refused(path, "holds an 'indptr' that falls at " + String(k + 1))
-    _inside(path, "indices", indices, across)
-
-
-def _inside(path: String, name: String, values: List[Int32], bound: Int) raises:
-    for k in range(len(values)):  # native data loop (one compare an index)
-        if values[k] < 0 or Int(values[k]) >= bound:
-            raise _refused(path, "holds the number " + String(Int(values[k])) + " in '" + name + "', outside a matrix of "
-                           + String(bound))
-
-
 def npz_load(path: String) raises -> Loaded:
     """The matrix in the file at `path`: a file SciPy or this library wrote."""
-    var raw = mi_file_bytes(path, "FileNotFoundError: [Errno 2] No such file or directory: '" + path + "'")
+    return npz_read(mi_file_bytes(path, "FileNotFoundError: [Errno 2] No such file or directory: '" + path + "'"), path)
+
+
+def npz_read(raw: List[UInt8], path: String) raises -> Loaded:
+    """The matrix in the bytes of a file, `path` its name in a refusal.
+
+    THE BYTES ARE NOT TRUSTED. The core's reader checks each record of the archive against the bytes there are, a member's
+    size and checksum, that deflated bytes give no more than the directory says and no more than deflate can (1032 to 1),
+    and that a .npy header's shape times its element is what the member holds: so no array here is larger than the file
+    backs. This function then takes a number as a size or an index only from an integer array, and `matrix_misfit` holds
+    the arrays against each other and the shape before a matrix is made of them."""
     var members: List[NativeArchiveDecoded]
     try:
         members = native_archive_read(ArchiveSpan(Int(raw.unsafe_ptr()), len(raw)), ARCHIVE_C_PYTHON_MINOR, ARCHIVE_C_PYTHON_MICRO)
@@ -326,9 +447,10 @@ def npz_load(path: String) raises -> Loaded:
         raise Error("ValueError: The file " + path + " does not contain a sparse array or matrix.")
     var format = _format_of(members[named], path)
     var shape_at = _member(members, "shape", path)
+    _whole(members[shape_at], "shape", path)
+    if len(members[shape_at].layout.shape) != 1 or members[shape_at].layout.count != 2:
+        raise _refused(path, "holds a 'shape' of " + String(members[shape_at].layout.count) + " numbers; a matrix has 2")
     var shape = _numbers(members[shape_at], FN_I64)
-    if len(shape) != 2:
-        raise _refused(path, "holds an array of " + String(len(shape)) + " dimensions; a matrix has 2")
     for k in range(2):  # small-loop(the shape)
         if shape[k] > UInt64(2147483646):
             raise _refused(path, "holds a shape that int32 indices do not count")
@@ -347,42 +469,24 @@ def npz_load(path: String) raises -> Loaded:
                     + "are read")
     made.data = _numbers(members[data_at], dtype)
     made.data_shape = members[data_at].layout.shape.copy()
-    var rank = len(made.data_shape)
-    var entries = made.data_shape[0] if rank > 0 else 0
     if format == SP_COO:
         if native_archive_field_index(members, "coords") >= 0:
-            var both = _indices(members[_member(members, "coords", path)], "coords", path)
-            for k in range(len(both)):  # native data loop (the two lines of coords)
-                if k < len(both) // 2:
-                    made.row.append(both[k])
-                else:
-                    made.col.append(both[k])
+            var at = _member(members, "coords", path)
+            if len(members[at].layout.shape) != 2 or members[at].layout.shape[0] != 2:
+                raise _refused(path, "holds 'coords' that are not the two lines of a matrix' entries")
+            var both = _indices(members[at], "coords", path)
+            made.row.extend(Span(both)[: len(both) // 2])
+            made.col.extend(Span(both)[len(both) // 2 :])
         else:
             made.row = _indices(members[_member(members, "row", path)], "row", path)
             made.col = _indices(members[_member(members, "col", path)], "col", path)
-        if rank != 1 or len(made.row) != entries or len(made.col) != entries:
-            raise _refused(path, "holds 'row', 'col' and 'data' of different lengths")
-        _inside(path, "row", made.row, made.rows)
-        _inside(path, "col", made.col, made.cols)
     elif format == SP_DIA:
         made.offsets = _indices(members[_member(members, "offsets", path)], "offsets", path)
-        if rank != 2 or len(made.offsets) != entries:
-            raise _refused(path, "holds " + String(len(made.offsets)) + " offsets for the diagonals of 'data'")
     else:
         made.indices = _indices(members[_member(members, "indices", path)], "indices", path)
         made.indptr = _indices(members[_member(members, "indptr", path)], "indptr", path)
-        var height = 1
-        var width = 1
-        if format == SP_BSR and rank == 3:
-            height = made.data_shape[1]
-            width = made.data_shape[2]
-        if rank != (3 if format == SP_BSR else 1) or len(made.indices) != entries or height < 1 or width < 1:
-            raise _refused(path, "holds 'indices' and 'data' that do not go together")
-        if made.rows % height != 0 or made.cols % width != 0:
-            raise _refused(path, "holds blocks that do not fill its shape")
-        if format == SP_CSC:
-            _lines_checked(path, made.indptr, made.indices, made.cols, made.rows)
-        else:
-            _lines_checked(path, made.indptr, made.indices, made.rows // height, made.cols // width)
     _ = len(raw)  # (a stored member is a view of the file's bytes)
+    var why = matrix_misfit(made)
+    if why.byte_length() > 0:
+        raise _refused(path, "holds " + why)
     return Loaded(made^, dtype)

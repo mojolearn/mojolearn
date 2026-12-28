@@ -7,10 +7,12 @@ construction functions, find, tril, triu, save_npz and load_npz.
 THE REQUEST (descriptor; every word borrowed for the call):
   addresses (SPARSE_MAKE_FN_ADDRESSES): 0 the matrix A, or spdiags' table; 1 B; 2 the list of blocks or of diagonals; 3 the
     offsets (int64); 4 the shape, or the axes (int64); 5 the blocks of each row of blocks; 6 the path
-  ints (SPARSE_MAKE_FN_INTS): 0 A's dtype word, 1, 2 its rows and columns; 3 B's, 4, 5 its; 6 the format (SP_*), 7 the dtype
+  ints (SPARSE_MAKE_FN_INTS): 0 A's dtype word, 1, 2 its rows and columns; 3 B's, 4, 5 its; 6 the format (SP_*; SP_OWN: None), 7 the dtype
     asked for (its code + 1; 0: the values' own), 8 k, 9 m, 10 n, 11 n given; 12 the offsets' rank, 13 .. 20 extents; 21 the shape's
     rank, 22 .. 29 extents; 30 the seed, 31 given; 32 the path's bytes; 33 compressed; 34 the rows of blocks; 35, 36 the two
     axes; 37 permute_dims' copy, met by every answer; 38 the rank of spdiags' table, 39 .. 46 its extents
+  save_npz' dia and bsr matrices (no sparse argument: address 0 is 0): addresses 1 data, 3 offsets, 4 shape, 2 indices, 5
+    indptr (int64); ints 3 data's dtype word, 38 its rank, 39 .. 46 its extents, 4 and 5 the counts of indices and indptr
   floats: 0 the density
 THE RESULT: a matrix in its format by the reference's names (`_answer`); find's three arrays; save_npz none.
 
@@ -43,10 +45,10 @@ from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from core.sparse_admit import SPARSE_CSC, SPARSE_CSR, sparse_coo_triples, sparse_desc_read
 from formats.sparse_make_body import KEEP_LOWER, KEEP_UPPER
 from formats.sparse_make_run import (
-    Entries, Made, SP_BSR, SP_COO, SP_CSC, SP_CSR, SP_DIA, make_diagonals, make_found, make_from, make_kron, make_kronsum,
-    make_part, make_random, make_stack, make_table,
+    Entries, Made, SP_BSR, SP_COO, SP_CSC, SP_CSR, SP_DIA, SP_OWN, make_diagonals, make_found, make_from, make_kron,
+    make_kronsum, make_part, make_random, make_stack, make_table, shape_checked,
 )
-from formats.sparse_npz import format_name, npz_load, npz_save
+from formats.sparse_npz import format_name, matrix_misfit, narrowed, npz_load, npz_save
 from formats.sparse_values import (
     real_as, values_dtype_is_real, values_dtype_of, values_dtype_with, whole_as, word_of_f32, words_given,
 )
@@ -285,6 +287,28 @@ def _asked(q: FnIntPtr, own: Int) -> Int:
     return own if q[unsafe_offset=7] == 0 else q[unsafe_offset=7] - 1
 
 
+def _format(q: FnIntPtr, own: Int) -> Int:
+    """The format asked for; `own` where the caller left it to the function (format=None)."""
+    return own if q[unsafe_offset=6] == SP_OWN else q[unsafe_offset=6]
+
+
+def _format_held(x: FnArray, who: String) raises -> Int:
+    """The format a sparse argument has; SP_COO for a dense one."""
+    if not _sparse_word(x.dtype):
+        return SP_COO
+    var d = sparse_desc_read(x.address, x.dims[0], x.dims[1], "sparse." + who)
+    return SP_CSR if d.layout == SPARSE_CSR else (SP_CSC if d.layout == SPARSE_CSC else SP_COO)
+
+
+def _format_of_all(items: List[FnArray], who: String) raises -> Int:
+    """What the reference's stacks answer without a format: csr for csr blocks alone, csc for csc ones, else coo."""
+    var first = _format_held(items[0], who)
+    for k in range(1, len(items)):  # driver-loop: over the blocks
+        if _format_held(items[k], who) != first:
+            return SP_COO
+    return first
+
+
 def _pair(a: FnIntPtr, q: FnIntPtr, sum: Bool) raises -> Int:
     var who = String("kronsum" if sum else "kron")
     var x = _matrix(a, q, 0, 0)
@@ -297,8 +321,8 @@ def _pair(a: FnIntPtr, q: FnIntPtr, sum: Bool) raises -> Int:
     var first = _entries(x, dtype, who)
     var second = _entries(y, dtype, who)
     if sum:
-        return _answer(make_kronsum(first, second, q[unsafe_offset=6]), dtype)
-    return _answer(make_kron(first, second, q[unsafe_offset=6]), dtype)
+        return _answer(make_kronsum(first, second, _format(q, SP_CSR)), dtype)
+    return _answer(make_kron(first, second, _format(q, SP_COO)), dtype)
 
 
 def _one(a: FnIntPtr, q: FnIntPtr, operation: Int) raises -> Int:
@@ -340,8 +364,16 @@ def _one(a: FnIntPtr, q: FnIntPtr, operation: Int) raises -> Int:
         var what = KEEP_LOWER if operation == SPARSE_MAKE_FN_TRIL else KEEP_UPPER
         # (a diagonal beyond the matrix keeps all of it or nothing, as one at its edge does)
         var k = max(-2147483647, min(2147483647, q[unsafe_offset=8]))
-        return _answer(make_part(e, what, k, q[unsafe_offset=6]), dtype)
-    return _answer(make_from(e, q[unsafe_offset=6], turned), dtype)
+        return _answer(make_part(e, what, k, _format(q, SP_COO)), dtype)
+    # the reference: axes in their own order are the matrix in its own format; a transpose is coo, but matrix_transpose reads
+    # a csr matrix' arrays as a csc one's and the reverse
+    var format = SP_COO
+    var held = _format_held(x, who)
+    if not turned:
+        format = held
+    elif operation == SPARSE_MAKE_FN_MATRIX_TRANSPOSE and held != SP_COO:
+        format = SP_CSC if held == SP_CSR else SP_CSR
+    return _answer(make_from(e, format, turned), dtype)
 
 
 def _stack(a: FnIntPtr, q: FnIntPtr, operation: Int) raises -> Int:
@@ -368,9 +400,9 @@ def _stack(a: FnIntPtr, q: FnIntPtr, operation: Int) raises -> Int:
                 raise Error("ValueError: blocks must be 2-D")
         if total != len(items):
             raise Error("ValueError: blocks must be 2-D")
-    var empty = len(items) == 0
-    if empty and operation != SPARSE_MAKE_FN_BLOCK_DIAG:
-        raise Error("ValueError: blocks must be 2-D")
+    if len(items) == 0:
+        raise Error("ValueError: need at least one array to concatenate" if operation == SPARSE_MAKE_FN_BLOCK_DIAG
+                    else "ValueError: blocks must be 2-D")
     # a block of shape (0, 0) is no block
     var shapes_r = List[Int]()
     var shapes_c = List[Int]()
@@ -424,8 +456,10 @@ def _stack(a: FnIntPtr, q: FnIntPtr, operation: Int) raises -> Int:
             rows += heights[i]
     var blocks = List[Entries]()
     for k in range(len(items)):  # driver-loop: over the blocks
-        blocks.append(_entries(items[k], dtype, who, k, operation == SPARSE_MAKE_FN_BLOCK_DIAG))
-    return _answer(make_stack(blocks, first_row, first_col, rows, cols, values_dtype_is_real(dtype), q[unsafe_offset=6], who), dtype)
+        # (block_diag stores a dense matrix' zeros, as the reference does, but not those of a number or a list of numbers)
+        blocks.append(_entries(items[k], dtype, who, k, operation == SPARSE_MAKE_FN_BLOCK_DIAG and items[k].rank() == 2))
+    var format = _format(q, SP_COO if operation == SPARSE_MAKE_FN_BLOCK_DIAG else _format_of_all(items, who))
+    return _answer(make_stack(blocks, first_row, first_col, rows, cols, values_dtype_is_real(dtype), format, who), dtype)
 
 
 def _eye(q: FnIntPtr, square: Bool) raises -> Int:
@@ -438,8 +472,10 @@ def _eye(q: FnIntPtr, square: Bool) raises -> Int:
         raise Error("ValueError: mojolearn.sparse.eye: m and n are not negative, got " + String(m) + " and " + String(n))
     var dtype = _asked(q, FN_F64)
     var one: List[UInt64] = [whole_as(1, dtype)]
-    var k = max(-m, min(n, 0 if square else q[unsafe_offset=8]))  # (a diagonal outside the matrix is an empty one)
-    return _answer(make_diagonals(one^, [0, 1], [k], m, n, values_dtype_is_real(dtype), q[unsafe_offset=6]), dtype)
+    var k = 0 if square else q[unsafe_offset=8]
+    if k < -m or k > n:  # (one at the edge is an empty diagonal)
+        raise Error("ValueError: Offset " + String(k) + " (index 0) out of bounds")
+    return _answer(make_diagonals(one^, [0, 1], [k], m, n, values_dtype_is_real(dtype), _format(q, SP_CSR)), dtype)
 
 
 def _diags(a: FnIntPtr, q: FnIntPtr) raises -> Int:
@@ -493,7 +529,7 @@ def _diags(a: FnIntPtr, q: FnIntPtr) raises -> Int:
         for i in range(j):  # small-loop(the diagonals before it)
             if offsets[i] == offsets[j]:
                 raise Error("ValueError: offset array contains duplicate values")
-    return _answer(make_diagonals(words^, starts, offsets, rows, cols, values_dtype_is_real(dtype), q[unsafe_offset=6]), dtype)
+    return _answer(make_diagonals(words^, starts, offsets, rows, cols, values_dtype_is_real(dtype), _format(q, SP_CSR)), dtype)
 
 
 def _spdiags(a: FnIntPtr, q: FnIntPtr) raises -> Int:
@@ -530,7 +566,7 @@ def _spdiags(a: FnIntPtr, q: FnIntPtr) raises -> Int:
         raise Error("ValueError: mojolearn.sparse.spdiags: give m with n")
     var dtype = values_dtype_of(x.dtype)
     var words = words_given(x.address, x.dtype, x.count(), dtype)
-    return _answer(make_table(words^, x.dims[1], offsets, rows, cols, values_dtype_is_real(dtype), q[unsafe_offset=6], "spdiags"), dtype)
+    return _answer(make_table(words^, x.dims[1], offsets, rows, cols, values_dtype_is_real(dtype), _format(q, SP_CSR), "spdiags"), dtype)
 
 
 def _random(a: FnIntPtr, q: FnIntPtr, density: Float64, array: Bool) raises -> Int:
@@ -556,20 +592,73 @@ def _random(a: FnIntPtr, q: FnIntPtr, density: Float64, array: Bool) raises -> I
     count = min(count, rows * cols)
     var seed = q[unsafe_offset=30] if fn_given(q, 31) else Int(seed_of_none(SEED_NONE_SAMPLER, "sparse.random"))
     var dtype = _asked(q, FN_F64)
-    var made = make_random(rows, cols, count, seed, values_dtype_is_real(dtype), q[unsafe_offset=6])
+    var made = make_random(rows, cols, count, seed, values_dtype_is_real(dtype), _format(q, SP_COO))
     return _answer(made, dtype)
 
 
 def _save(a: FnIntPtr, q: FnIntPtr) raises:
-    """`save_npz(file, matrix, compressed)`: the matrix in its own format."""
+    """`save_npz(file, matrix, compressed)`: the matrix in its own format. A csr, csc or coo one is a sparse argument; a dia or
+    bsr one, which the C interface's sparse descriptor has no layout for, is given by its arrays, and those are written."""
+    var path = fn_text(a[unsafe_offset=6], q[unsafe_offset=32])
+    var compressed = q[unsafe_offset=33] != 0
+    if a[unsafe_offset=0] == 0:
+        var dtype = values_dtype_of(q[unsafe_offset=3] & 255)
+        npz_save(path, _made_of_arrays(a, q, dtype), dtype, compressed)
+        return
     var x = _matrix(a, q, 0, 0)
     if not _sparse_word(x.dtype):
         raise Error("TypeError: mojolearn.sparse.save_npz: matrix is a sparse matrix, got a dense array")
     var dtype = _dtype_of(x, "save_npz")
-    var d = sparse_desc_read(x.address, x.dims[0], x.dims[1], "sparse.save_npz")
-    var format = SP_CSR if d.layout == SPARSE_CSR else (SP_CSC if d.layout == SPARSE_CSC else SP_COO)
-    npz_save(fn_text(a[unsafe_offset=6], q[unsafe_offset=32]), make_from(_entries(x, dtype, "save_npz"), format), dtype,
-             q[unsafe_offset=33] != 0)
+    npz_save(path, make_from(_entries(x, dtype, "save_npz"), _format_held(x, "save_npz")), dtype, compressed)
+
+
+def _index_list(a: FnIntPtr, address: Int, count: Int, name: String) raises -> List[Int32]:
+    """An int64 array of a matrix as int32."""
+    var words = words_given(a[unsafe_offset=address], FN_I64, count if a[unsafe_offset=address] != 0 else 0, FN_I64)
+    var got = List[Int32]()
+    if narrowed(words, got) >= 0:
+        raise Error("ValueError: mojolearn.sparse.save_npz: a number in '" + name + "' does not fit an int32")
+    return got^
+
+
+def _made_of_arrays(a: FnIntPtr, q: FnIntPtr, dtype: Int) raises -> Made:
+    """save_npz' dia matrix (data, offsets, shape) or bsr one (data, indices, indptr, shape), held against its shape."""
+    if a[unsafe_offset=4] == 0:
+        raise Error("TypeError: mojolearn.sparse.save_npz: matrix is a sparse matrix; a dia or bsr one is given by its arrays "
+                    + "data, shape and offsets, or data, shape, indices and indptr")
+    var shape = _whole_list(a, q, 4, 21)
+    if len(shape) != 2:
+        raise Error("ValueError: mojolearn.sparse.save_npz: shape is (rows, columns), got " + String(len(shape)) + " numbers")
+    shape_checked("save_npz", shape[0], shape[1])
+    var blocks = a[unsafe_offset=5] != 0
+    if blocks == (a[unsafe_offset=3] != 0):
+        raise Error("ValueError: mojolearn.sparse.save_npz: give offsets for a dia matrix, or indices and indptr for a bsr one")
+    var made = Made(SP_BSR if blocks else SP_DIA, shape[0], shape[1])
+    var x = fn_array(a, q, 1, 38, 3)
+    # (an array without a number may come without an address: its extents are read all the same)
+    made.data_shape = List[Int]()
+    for k in range(max(0, min(q[unsafe_offset=38], 8))):  # small-loop(the array's axes: at most 8)
+        made.data_shape.append(q[unsafe_offset=39 + k])
+    if x.given():
+        made.data = words_given(x.address, x.dtype & 255, x.count(), dtype)
+    if blocks:
+        made.indices = _index_list(a, 2, q[unsafe_offset=4], "indices")
+        made.indptr = _index_list(a, 5, q[unsafe_offset=5], "indptr")
+    else:
+        made.offsets = _index_list(a, 3, q[unsafe_offset=13] if q[unsafe_offset=12] == 1 else 1, "offsets")
+    var why = matrix_misfit(made)
+    if why.byte_length() == 0 and _cells(made.data_shape) != len(made.data):
+        why = "no 'data'"
+    if why.byte_length() > 0:
+        raise Error("ValueError: mojolearn.sparse.save_npz: the matrix holds " + why)
+    return made^
+
+
+def _cells(shape: List[Int]) -> Int:
+    var n = 1
+    for k in range(len(shape)):  # small-loop(the array's axes: at most 8)
+        n *= shape[k]
+    return n
 
 
 def sparse_make_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
