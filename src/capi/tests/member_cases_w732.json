@@ -6,7 +6,7 @@
    "estimator": "ExtraTreeRegressor", "construct": [{"param": "criterion", "kind": "str", "value": "mse"}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0, 8, 8]}],
-      "refusal": {"contains": "must be a str among {'absolute_error', 'gamma', 'inverse_gaussian', 'poisson', 'squared_error'}. Got 'mse' instead."}},
+      "refusal": {"contains": "must be a str among {'squared_error', 'absolute_error', 'poisson', 'gamma', 'inverse_gaussian'}. Got 'mse' instead."}},
      {"set_params": [{"key": "splitter", "kind": "str", "text": "best"}, {"key": "criterion", "kind": "str", "text": "squared_error"}]},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0, 8, 8]}]},
      {"attribute": "max_features_", "expect": [{"values": [1]}]},

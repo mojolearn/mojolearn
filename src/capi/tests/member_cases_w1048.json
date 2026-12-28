@@ -6,7 +6,7 @@
    "estimator": "DecisionTreeRegressor", "construct": [{"param": "criterion", "kind": "str", "value": "mae"}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0, 1, 10]}],
-      "refusal": {"contains": "must be a str among {'absolute_error', 'gamma', 'inverse_gaussian', 'poisson', 'squared_error'}. Got 'mae' instead."}},
+      "refusal": {"contains": "must be a str among {'squared_error', 'absolute_error', 'poisson', 'gamma', 'inverse_gaussian'}. Got 'mae' instead."}},
      {"set_params": [{"key": "criterion", "kind": "str", "text": "absolute_error"}]},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0, 1, 10]}]},
      {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}], "expect": [{"values": [0, 0, 1, 10]}]},

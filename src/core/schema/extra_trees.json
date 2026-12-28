@@ -789,13 +789,13 @@
             "inverse_gaussian": 6,
             "friedman_mse": 9
           },
-          "enum_text": "ValueError: The 'criterion' parameter of {estimator} must be a str among {'absolute_error', 'gamma', 'inverse_gaussian', 'poisson', 'squared_error'}. Got {repr} instead.",
+          "enum_text": "ValueError: The 'criterion' parameter of {estimator} must be a str among {'squared_error', 'absolute_error', 'poisson', 'gamma', 'inverse_gaussian'}. Got {repr} instead.",
           "kind_texts": [
-            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'absolute_error', 'gamma', 'inverse_gaussian', 'poisson', 'squared_error'}. Got {repr} instead.",
-            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'absolute_error', 'gamma', 'inverse_gaussian', 'poisson', 'squared_error'}. Got {repr} instead.",
-            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'absolute_error', 'gamma', 'inverse_gaussian', 'poisson', 'squared_error'}. Got {repr} instead.",
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'squared_error', 'absolute_error', 'poisson', 'gamma', 'inverse_gaussian'}. Got {repr} instead.",
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'squared_error', 'absolute_error', 'poisson', 'gamma', 'inverse_gaussian'}. Got {repr} instead.",
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'squared_error', 'absolute_error', 'poisson', 'gamma', 'inverse_gaussian'}. Got {repr} instead.",
             "",
-            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'absolute_error', 'gamma', 'inverse_gaussian', 'poisson', 'squared_error'}. Got {repr} instead."
+            "ValueError: The 'criterion' parameter of {estimator} must be a str among {'squared_error', 'absolute_error', 'poisson', 'gamma', 'inverse_gaussian'}. Got {repr} instead."
           ],
           "stage": "fit_xy",
           "value": "str",
