@@ -1,8 +1,0 @@
-diff --git a/signal/csp.mojo b/signal/csp.mojo
---- a/signal/csp.mojo
-+++ b/signal/csp.mojo
-@@ -1517,3 +1517,3 @@
-         ask.blocks = units
--        ask.raw = True
-+        ask.raw = False  # SABOTAGE w1037-covariances-mcd-reweighted: MinCovDet's reweighted covariance for fast_mcd's raw one
-         nested_covariances(ask)

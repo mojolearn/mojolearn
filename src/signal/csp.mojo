@@ -1464,8 +1464,8 @@ comptime XD_STU = 7    # covariance_mest, Student's t of 5 degrees of freedom
 comptime XD_TYL = 8    # covariance_mest, Tyler's
 comptime XD_MCD_FIT = 9  # covariance_mcd: fast_mcd's raw covariance, MinCovDet's own fit (core/nested_covariance.mojo)
 comptime XD_ESTIMATORS = 10
-#: MinCovDet as core/schema/xdecomp.json makes it with no argument: its kind and NEW words (support_fraction -1: None;
-#: random_state None: the seed 0; store_precision)
+#: MinCovDet's kind. Its NEW words in `_estimate` are those core/schema/xdecomp.json makes of no argument
+#: (support_fraction -1: None; random_state None: the seed 0), but contamination -1: the raw estimate alone
 comptime XD_MCD_KIND = 14
 #: covariance_mest's defaults: the fixed point's steps, the change that ends it (its square), Huber's q, the t's degrees
 comptime XD_STEPS = 50
@@ -1589,7 +1589,6 @@ def _estimate[B: CspColumn](mut col: B, estimator: Int, w: _EstimateWork, units:
         var words: List[Float64] = [Float64(XD_MCD_KIND), -1.0, 0.0, 0.0, -1.0, 0.0]
         var ask = NestedCovarianceFit(MEMBER_FAMILY_XDECOMP, XD_MCD_KIND, words^, col.rows_view(w.wide, units * samples, c))
         ask.blocks = units
-        ask.raw = True
         nested_covariances(ask)
         col.put(dst, ask.covariances)
         for k in range(len(ask.notices) // MEMBER_NOTICE_WORDS):  # small-loop(the fits' notices: a few triples)
@@ -1701,15 +1700,15 @@ def _fixed_point[B: CspColumn](mut col: B, estimator: Int, w: _EstimateWork, uni
         col.col_dot(units, cc, 1, w.change, cc, w.change, cc, w.sums)
         col.col_dot(units, cc, 1, state, cc, state, cc, w.sums + units)
         col.combine(cells, w.next, Float32(1), -1, Float32(0), state)
-        var read = col.fetch(w.sums, 3 * units)
+        var sizes = col.fetch(w.sums, 3 * units)
         var pick = List[Float32](capacity=units)
         var before = left
         for u in range(units):  # driver-loop: over the matrices (has this one arrived)
             var here = False
             if not arrived[u]:
-                if read[2 * units + u] != Float32(0):
+                if sizes[2 * units + u] != Float32(0):
                     raise Error("numpy.linalg.LinAlgError: Singular matrix")
-                if Float64(read[u]) <= identical_mul64(XD_NEAR_SQ, Float64(read[units + u])):
+                if Float64(sizes[u]) <= identical_mul64(XD_NEAR_SQ, Float64(sizes[units + u])):
                     arrived[u] = True
                     left -= 1
                     here = True
