@@ -50,3 +50,33 @@ a fit notice, once a fit. `'mse'` and `'mae'` are refused as the reference's par
 'criterion' parameter of DecisionTreeRegressor must be a str among {...}. Got 'mse' instead."); the reference prints
 its set in no fixed order, and Mojolearn names the accepted words in one fixed order: 'squared_error',
 'absolute_error', 'poisson', then its own 'gamma' and 'inverse_gaussian'.
+
+## The hand values against the installed reference (audit w1048a, second run, 2026-12-28)
+
+Run by the orchestrator on scikit-learn 1.9.1 (value / impurity / n_node_samples / children_left):
+
+| Case | scikit-learn 1.9.1 | The test | Agrees |
+| --- | --- | --- | --- |
+| 70 rows, y = 35 zeros then 35 ones, `max_depth=1` | [0.5, 0, 1] / [0.5, 0, 0] / [70, 35, 35] / [1, -1, -1], threshold 34.5 | `tree-blocks` | yes; the threshold is the class's bin value 34 |
+| y = [0, 0, 1, 10], `max_depth=1` | [0.5, 0, 10] / [2.75, 1/3, 0] / [4, 3, 1] / [1, -1, -1] | `tree-best` | yes |
+| the same, grown out | [0.5, 0, 0, 1, 10] / [2.75, 1/3, 0, 0, 0] / [4, 3, 2, 1, 1] / [1, 2, -1, -1, -1] | `tree-best-grown` | the same five nodes; numbered otherwise (below) |
+| the same, `sample_weight=[1, 1, 2, 2]`, `max_depth=1` | [1, 0.5, 10] / [10/3, 0.5, 0] / [4, 3, 1] | `tree-weighted` | yes |
+| y = [5, 5, 6, 15], `ccp_alpha=0.3` | [5.5, 5, 15] / [2.75, 1/3, 0] / [4, 3, 1] | `tree-pruned` | yes |
+| y = [0, 2, 10, 16], `max_leaf_nodes=3` | [6, 1, 13, 10, 16] / [6, 1, 3, 0, 0] / [4, 2, 2, 1, 1] / [1, -1, 3, -1, -1] | `tree-leaf-limit` | yes |
+| two targets (0, 0), (0, 0), (1, 0), (10, 8), `max_depth=1` | [0.5, 0, 0, 0, 10, 8] / [2.375, 1/6, 0] / [4, 3, 1] | `tree-two-targets` | yes |
+
+No product rule was changed for these and no test was restated. The weighted median rule gives both of the
+reference's weighted roots: weights 1, 1, 2, 2 pass half (3) at the target 1 with cumulative weight 4, so the median is
+1; weights 1, 1, 1, 3 reach exactly half (3) at the target 5, so it is the middle of 5 and 9, 7.
+
+The grown tree's node NUMBERS differ and are not a rule of this criterion: scikit-learn's depth-first builder numbers
+a left subtree before the right child ([root, left, left-left, left-right, right]); every tree of this library, for
+every criterion, appends a split's two children together ([root, left, right, left-left, left-right]: the forest
+layout the walk reads). `tree_.children_left`, `value`, `impurity` and `n_node_samples` hold the same nodes in that
+order.
+
+The stored threshold: of the bins that part a node's rows alike, the middle one's value
+(`forest_absolute_body.mojo` `abs_range_middle`, the class's rule for every criterion,
+`ensemble/decisiontree/batched_levelalgo/split.mojo` `select_split_range_midpoint`, written from this repository's
+own statement of it), so a node whose two neighbouring values are several bins apart stores a value between them, as
+the reference's mid-point is.
