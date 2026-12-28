@@ -1235,8 +1235,8 @@ def lanczos_range_body[E: Exec, D: RDev, RES: Bool, SPARSE: Bool](
     on the device (x_decomp/orth_step_cells.mojo) and run on past a breakdown, which the read shows: the steps after it, made
     from a zero vector, are made again from the drawn one, one step to the first read after it and twice as many to each
     next, so that a matrix of many breakdowns throws few steps away.
-    LAUNCHES a step, on a GPU: the two products with X, and eight; six more for a side longer than 16,384. A step's matrices
-    are let go before the next."""
+    LAUNCHES a step, on a GPU: the two products with X, and four a side of the matrix, seven for a side longer than 16,384.
+    A step's matrices are let go before the next."""
     # what every step reads is made, and on a GPU uploaded, before the first mark (`RKit.release`)
     var zero = kit.unused_operand()
     comptime if RES:
