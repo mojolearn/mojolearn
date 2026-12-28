@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LAST SEARCH SCORER ROWS, TYPED (lane mf-rows8a, 2026-11-23), in a process with no Python, over the metrics
 program entry of the host column (x_metrics/descriptor_host.mojo `metrics_program_host_v1`). Each case calls the
-RUN function the search's sides call (core/msel_scorer_run.mojo `msel_scorer_value`; core/msel_search_run.mojo
+RUN function the search's sides call (metrics/msel_scorer_run.mojo `msel_scorer_value`; metrics/msel_scorer_other.mojo
 `_classes_words`); the expected values and words are scikit-learn 1.9's, worked by hand from the same inputs:
 
 0. f1 (average 'binary') on a regressor's side, pos_label 1 (its value word "1"): y [0, 1, 1, 0], p [0, 1, 0, 0]
@@ -36,7 +36,7 @@ from core.msel_scorer_words import (  # lane seams: the table moved to core, the
     SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND, SCORER_FLOAT_POS_WORDS, SCORER_REAL_WORDS,
 )
 from metrics.msel_scorer_run import msel_scorer_value, _numpy_float_words
-from model_selection.msel_search_run import _classes_words
+from metrics.msel_scorer_other import _classes_words
 from core.entry_table import entry_ref_unresolved
 from x_metrics.descriptor_host import metrics_program_host_v1
 

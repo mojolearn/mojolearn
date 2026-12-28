@@ -35,7 +35,7 @@ from metrics.slot_entry_device import metric_slot_run
 from metrics.slot_ops import MS_ACCURACY, MS_RAND, MS_ENTROPY, MS_R2, MS_KL, MS_MSE, MS_MAE, MS_RMSE, MS_ROC_AUC
 from metrics.host.metrics_oracle import host_accuracy_score, host_entropy
 from metrics.host.classification_oracle import host_rand_score, host_kl_divergence, host_binary_ranking
-from metrics.regression_sums import HostF32, host_r2_score, host_regression_error
+from core.regression_sums import HostF32, host_r2_score, host_regression_error
 from checks.native_tests.testsuite_cases import require
 
 comptime MSE_CASES = 8

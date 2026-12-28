@@ -14,7 +14,7 @@ THE TREE: chunks of SLAB_W consecutive rows (0.0 past the last), each folded by 
 .. 1), then the chunks' totals by the same tree, level by level, until one is left. A function of the number of rows alone:
 no thread count, block, grid or vendor reaches an addition.
 
-No accelerator import: the CPU column compiles this module."""
+No accelerator import: the CPU column compiles this module. In the shared floor: a host leaf of the metrics reads it."""
 from std.sys.compile import is_defined
 from checks.numerics import ftz, identical_mul
 from core.d64_words import D64, D64_NAN, dfrom_f32, dmul, dsqrt64, dsub, dv

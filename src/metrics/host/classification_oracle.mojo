@@ -9,7 +9,7 @@ HOST ONLY. Nothing here imports `max.gpu`, `std.gpu` or a `DeviceContext`,
 and no GPU binding imports this file. Each device kernel is spelled a
 SECOND time: integer atomics become serial integer loops (an integer sum no
 order can move), the KL divergence's fold is the binary64 tree of
-`metrics/regression_sums.mojo`, and the arithmetic
+`core/regression_sums.mojo`, and the arithmetic
 leaves are `checks/numerics.mojo`'s.
 
 WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
@@ -23,7 +23,7 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                              `kl_divergence.mojo:73, 180`: the flushed
                              operands, `p == 0 -> 0`, `ftz(p * ftz(log p -
                              log q))`, the binary64 tree of
-                             metrics/regression_sums.mojo, `sum_one_nan`.
+                             core/regression_sums.mojo, `sum_one_nan`.
   `host_confusion_matrix_i64`, `host_confusion_matrix_f32`
                              `count_labels_kernel[matrix]` and
                              `confusion_finish_kernel`, `metrics/impl/
@@ -83,7 +83,7 @@ from core.ranking_area import ranking_area
 from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per metric call
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count_work
 from core.step_words import StepWords
-from metrics.regression_sums import HostF32, METRIC_SUMS_FLOAT32, SUM_VALUES, host_regression_sum, sum_one_nan
+from core.regression_sums import HostF32, METRIC_SUMS_FLOAT32, SUM_VALUES, host_regression_sum, sum_one_nan
 from core.trust_cells import trust_first_place, trust_given_distance  # lane w1050: the reads of a given matrix
 from metrics.host.metrics_oracle import (
     METRICS_ORACLE_HOST_SABOTAGE,
@@ -172,7 +172,7 @@ def host_kld_op(model_pdf_in: Float32, candidate_pdf_in: Float32) -> Float32:
 
 def host_kl_divergence(p: List[Float32], q: List[Float32], size: Int) raises -> Float64:
     """`kl_divergence_launch_traced`: the per-term map across the host's
-    cores, the binary64 tree (metrics/regression_sums.mojo), one NaN."""
+    cores, the binary64 tree (core/regression_sums.mojo), one NaN."""
     if size <= 0:
         raise Error("ValueError: kl_divergence: size must be positive, got " + String(size))
     var terms = List[Float32](length=size, fill=Float32(0.0))

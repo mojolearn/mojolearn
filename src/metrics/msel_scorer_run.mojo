@@ -393,9 +393,9 @@ def _unknown_label_words(route: MetricRoute, row: MselScorer, truth: Int, count:
             values.append(g[unsafe_offset=Int(r[unsafe_offset=i])])
         f32 = False
     else:
-        var read = side_read(route, truth, count)
+        var got = side_read(route, truth, count)
         for i in range(count):  # refusal only: the printed words
-            values.append(read.f32(i))
+            values.append(got.f32(i))
     return "ValueError: Unknown label type: (" + _numpy_array_repr(values, f32) + ",)"
 
 
@@ -407,12 +407,12 @@ def _y_prob_range(route: MetricRoute, response: Int, words: Int, less: Bool) rai
     0, each printed as its float32 value (str(np.float32))."""
     if not side_flagged(route, response, words, SIDE_SCAN_SHARE):
         return
-    var read = side_read(route, response, words)
-    var hi = Float32(read.f32(0))
+    var got = side_read(route, response, words)
+    var hi = Float32(got.f32(0))
     var lo = hi
     for i in range(1, words):  # refusal only: the printed word
-        hi = max(hi, Float32(read.f32(i)))
-        lo = min(lo, Float32(read.f32(i)))
+        hi = max(hi, Float32(got.f32(i)))
+        lo = min(lo, Float32(got.f32(i)))
     if hi > 1.0:
         raise Error("ValueError: y_prob contains values greater than 1: " + String(hi))
     if lo < 0.0:
@@ -1385,10 +1385,10 @@ def _first_of(route: MetricRoute, codes: Int, count: Int, asked: List[Bool]) rai
         held = held or (asked[c] and marks[c] == 0)
     if not held:
         return -1
-    var read = side_read(route, codes, count)
+    var got = side_read(route, codes, count)
     for i in range(count):  # refusal only: the first such row
-        if asked[read.i32(i)]:
-            return read.i32(i)
+        if asked[got.i32(i)]:
+            return got.i32(i)
     return -1
 
 
@@ -1506,9 +1506,9 @@ def _many_side(route: MetricRoute, row: MselScorer, label_words: List[String], c
             side.numeric = side.numeric and Int(lv[unsafe_offset=2 * at + 1]) == SCORER_LABEL_NUMBER
             unread = unread or Int(lv[unsafe_offset=2 * at + 1]) == SCORER_LABEL_UNREAD
     if unread and convert:
-        var read = side_read(route, codes, count * outs)
+        var got = side_read(route, codes, count * outs)
         for i in range(count * outs):  # refusal only: the first cell with no value
-            var at = Int(side.first[i % outs]) + read.i32(i)
+            var at = Int(side.first[i % outs]) + got.i32(i)
             if Int(lv[unsafe_offset=2 * at + 1]) == SCORER_LABEL_UNREAD:
                 var word = Int(lv[unsafe_offset=2 * at])
                 raise Error("ValueError: could not convert string to float: "

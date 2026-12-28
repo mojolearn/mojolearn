@@ -549,29 +549,29 @@ def ets_init_state[MT: Bool = False](y: FP, n: Int, trend: Bool, season: Int, m:
 
 def op_ets(t: Int, a: Args):
     """`ets_fit_series` for a model without a trend or with an additive one."""
-    ets_fit_series[False](t, a)
+    var m = a.i7 if a.i6 != SEAS_N else 1
+    ets_fit_series[False](t, a, a.i2, a.i3, a.i4 != 0, a.i6, a.p1.unsafe_offset(t * a.i1), a.p2.unsafe_offset(t * 10),
+                          a.p3.unsafe_offset(t * a.i8), a.p4.unsafe_offset(t * m),
+                          a.p5.unsafe_offset(t * ets_final_width(m)))
 
 
 @always_inline
-def ets_fit_series[MT: Bool](t: Int, a: Args):
-    """Series t (MT: a multiplicative trend, i3 not read). p0 y [B, n]; p1 forecast [B, h] out; p2 info [B, 10] out
-    (alpha, beta, phi, l0, b0, lik, iterations, parameter count, gamma, 0);
-    p3 scratch [B, i8]; p4 initial seasonal states [B, m] out (season only);
-    p5 final states [B, ets_final_width(m)] out.
-    i0 n, i1 h, i2 error (0 A, 1 M), i3 trend (0 N, 1 A), i4 damped,
-    i5 fixed mask (1 alpha, 2 beta, 4 phi, 8 gamma), i6 season (0 N, 1 A,
-    2 M), i7 m, i8 scratch stride (ets_scratch); f0 alpha, f1 beta, f2 phi,
-    f3 gamma (read where fixed)."""
+def ets_fit_series[MT: Bool](t: Int, a: Args, err: Int, trend_form: Int, damp: Bool, season: Int, f: FP, info: FP, sc: FP,
+                             states: FP, fin: FP):
+    """Series t (MT: a multiplicative trend, `trend_form` not read). a.p0 y [B, n]; the series' own rows: `f` forecast [h]
+    out; `info` [10] out (alpha, beta, phi, l0, b0, lik, iterations, parameter count, gamma, 0); `sc` scratch
+    [ets_scratch]; `states` initial seasonal states [m] out (season only); `fin` final states [ets_final_width(m)] out.
+    `err` (0 A, 1 M), `trend_form` (0 N, 1 A), `damp`, `season` (0 N, 1 A, 2 M): the series' model, which a launch over
+    several models gives by the element (a kernel's argument block is never copied and changed). i0 n, i1 h, i5 fixed mask
+    (1 alpha, 2 beta, 4 phi, 8 gamma), i7 m; f0 alpha, f1 beta, f2 phi, f3 gamma (read where fixed)."""
     var n = a.i0
     var h = a.i1
     var y = a.p0.unsafe_offset(t * n)
-    var trend = MT or a.i3 == 1
-    var damped = trend and a.i4 != 0
-    var season = a.i6
+    var trend = MT or trend_form == 1
+    var damped = trend and damp
     var m = a.i7 if season != SEAS_N else 1
     var kmax = 6 + (m - 1 if season != SEAS_N else 0)
     var kc = kmax if kmax > 8 else 8
-    var sc = a.p3.unsafe_offset(t * a.i8)
     var x = sc
     var lo = x.unsafe_offset(kc)
     var hi = lo.unsafe_offset(kc)
@@ -645,7 +645,7 @@ def ets_fit_series[MT: Bool](t: Int, a: Args):
             st(lo, k, Float32(-3.0e38))
             st(hi, k, Float32(3.0e38))
             k += 1
-    var obj = EtsObj[MT](y, n, a.i2, trend, season, m, ring, oa, ob, og, op, alpha, beta, gamma, phi)
+    var obj = EtsObj[MT](y, n, err, trend, season, m, ring, oa, ob, og, op, alpha, beta, gamma, phi)
     # i9 / f4: the FAST stall stop (sequence/nm.mojo; compiled out of IDENTICAL)
     var it = nelder_mead[EtsObj[MT], NM_CAP](obj, x, lo, hi, k, nm_scr, Float32(0.05), Float32(1e-4), 1000, Float32(1e-4),
                                          stall_iters=a.i9, stall_rel=a.f4)
@@ -653,12 +653,10 @@ def ets_fit_series[MT: Bool](t: Int, a: Args):
     if season != SEAS_N:
         _ = fill_ring(ring, obj.seasons(x), m, season)
         for j in range(m):
-            st(a.p4, t * m + j, ld(ring, j))
-    var r = ets_lik[MT](y, n, a.i2, trend, season, m, ring, u[0], u[1], u[2], u[3], u[4], u[5])
-    var fin = a.p5.unsafe_offset(t * ets_final_width(m))
+            st(states, j, ld(ring, j))
+    var r = ets_lik[MT](y, n, err, trend, season, m, ring, u[0], u[1], u[2], u[3], u[4], u[5])
     ets_put_final(fin, r[1], r[2], ring, r[3], season, m)
-    ets_forecast[MT](fin, u[3], trend, season, m, h, a.p1.unsafe_offset(t * h))
-    var info = a.p2.unsafe_offset(t * 10)
+    ets_forecast[MT](fin, u[3], trend, season, m, h, f)
     st(info, 0, u[0])
     st(info, 1, u[1] if trend else Float32(0.0))
     st(info, 2, u[3])

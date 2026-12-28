@@ -18,7 +18,7 @@ overload; the double one is refused, NOT_IMPLEMENTED.tsv).
 
 DEVIATION 653 (pinned_sum.mojo's banner): the `mapThenSumReduce` fold --
 a 256-thread CUB block sum plus `atomicAdd` of the block partials -- is
-one fixed slab tree over `n` in binary64 (metrics/regression_sums.mojo: the
+one fixed slab tree over `n` in binary64 (core/regression_sums.mojo: the
 Float32 terms widened exactly, so the sum loses nothing that grows with
 `n`), the device folding the chunk totals by the same tree
 (`fold_total64`); the Float32 tree is behind METRIC_SUMS_FLOAT32. The per-term map runs on the device: the two logs
@@ -56,7 +56,7 @@ all-`>= -finite` sum with at most `+inf` terms never forms `inf - inf`.
 A NEGATIVE or non-finite entry is outside cuML's contract (P and Q are
 probability distributions) and is not scanned for; should one reach the
 kernel its NaN (`log` of a negative) is returned AS A NaN but through
-`sum_one_nan` (metrics/regression_sums.mojo): one binary64 NaN on every vendor and
+`sum_one_nan` (core/regression_sums.mojo): one binary64 NaN on every vendor and
 host, never the vendor's payload (IDENTITY_PATHS row 39; NVIDIA's
 arithmetic re-canonicalizes any NaN input to 0x7fffffff, so the payload
 `identical_log` writes does not survive the multiply there). MEASURED:
@@ -81,7 +81,7 @@ from metrics.checks.pinned_sum import (
 from checks.numerics import ftz, identical_log
 from core.d64_words import dfrom_f32
 from metrics.impl.regression_errors import fold_total64, slab_sum64
-from metrics.regression_sums import METRIC_SUMS_FLOAT32, sum_one_nan
+from core.regression_sums import METRIC_SUMS_FLOAT32, sum_one_nan
 
 
 @always_inline
@@ -131,7 +131,7 @@ def kld_chunks64_kernel[
     n: Int32,
     partials: MutPointer[UInt64, MutAnyOrigin],
 ):
-    """Each chunk's total of the rows' terms, in binary64 (metrics/regression_sums.mojo's tree)."""
+    """Each chunk's total of the rows' terms, in binary64 (core/regression_sums.mojo's tree)."""
     comptime R = PINNED_SUM_W // block_size
     var tid = Int(thread_idx.x)
     var chunk = linear_block_id()

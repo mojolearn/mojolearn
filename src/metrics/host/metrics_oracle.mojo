@@ -75,7 +75,7 @@ metrics have no fold and do not move under it, and on the `hashed`, `wide`,
 `denormal` and `denormal_ftz` fixtures the shifted tree rounded to the same
 silhouette bits (lane/metrics-sabotage-coverage, 2026-09-15), so the
 same define also perturbs a VALUE each metric reads (the regression metrics'
-own arm: metrics/regression_sums.mojo):
+own arm: core/regression_sums.mojo):
 
   `host_accuracy_score`    sample 0's prediction is read as a label that
                            flips its agreement (the count moves by one).

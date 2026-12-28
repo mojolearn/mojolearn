@@ -87,7 +87,7 @@ from metrics.checks.device_io import download_f32, upload_f32, upload_i32
 from metrics.checks.fixtures import bits32, bits64, hashed_points, u01
 from metrics.checks.pinned_distance import host_l2sqrt_unexpanded
 from metrics.checks.pinned_sum import host_grid_sum, host_tree_sum
-from metrics.regression_sums import HostF32, METRIC_SUMS_FLOAT32, SLAB_W, SUM_VALUES, host_regression_sum
+from core.regression_sums import HostF32, METRIC_SUMS_FLOAT32, SLAB_W, SUM_VALUES, host_regression_sum
 from metrics.impl.silhouette_score_batched_float import (
     silhouette_score,
 )
@@ -173,7 +173,7 @@ def _oracle_silhouette(
             if b[c] < bmin:
                 bmin = b[c]
         scores.append(sil_op(a, bmin))
-    # (the mean: the binary64 tree of metrics/regression_sums.mojo, the Float32 one in its old arm)
+    # (the mean: the binary64 tree of core/regression_sums.mojo, the Float32 one in its old arm)
     var mean: Float64
     comptime if METRIC_SUMS_FLOAT32:
         mean = Float64(ftz(host_grid_sum(scores, n) / Float32(n)))
