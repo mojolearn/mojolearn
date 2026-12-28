@@ -533,12 +533,11 @@ struct MlRankScores(Movable):
 
 
 def ml_rank_run(route: MetricRoute, precision: Bool, avg: Int, truth: Int, scores: Int, w: Int, n: Int, k: Int,
-                max_fpr: Float64, classes: Bool = False, other: Float64 = 0.0,
-                table: List[Int32] = List[Int32]()) raises -> MlRankScores:
+                max_fpr: Float64, classes: Bool, other: Float64, table: List[Int32]) raises -> MlRankScores:
     """roc_auc_score (up to `max_fpr`; 0 or 1: the whole area) or average_precision_score (`precision`) of n x k multilabel
     targets and their finite scores: scikit-learn's `_average_binary_score`. An AUC of one class is NaN, and so is a mean
     over it, except where its weight is 0. `classes`: `truth` is one class code 0 .. k - 1 a row, the one label it holds, or
-    with a `table` any code, which the program maps through it first.
+    with a `table` (else empty) any code, which the program maps through it first.
     `other`: the number the targets hold where a row does not hold the label (-1 for targets of -1 and 1): the average
     'weighted' weighs a label by the sum of its column of numbers, as scikit-learn does, and is 0 where those sums add to 0."""
     var cells = n * k
@@ -613,8 +612,6 @@ def ml_rank_run(route: MetricRoute, precision: Bool, avg: Int, truth: Int, score
             if rows.w >= 0:
                 _one_group(plan, rows)
                 whole = _sum_home(plan, rows, MX_NONE, rows.w)
-    if len(table) > 0:
-        plan = side_coded(plan, 1, n, table)
     var each = plan.want(plan.alloc(2 * curves), 2 * curves, -1, 1)
     var flags = plan.want(plan.alloc(curves), curves, -1, 1)
     plan.stage_op("rank_epi", curves, [_RANK_CURVE_SCORE, folds, curves, fold, each, flags, held, 1 if rows.w >= 0 else 0,
@@ -622,6 +619,8 @@ def ml_rank_run(route: MetricRoute, precision: Bool, avg: Int, truth: Int, score
     var mean = each
     if avg == ML_MACRO or avg == ML_WEIGHTED:
         mean = mc_stage_average(plan, each, support, k, MC_AVG_SUPPORTED if avg == ML_WEIGHTED else MC_AVG_PLAIN)
+    if len(table) > 0:
+        plan = side_coded(plan, 1, n, table)
     var arena = metric_inputs_run(route, plan, inputs.addresses, inputs.sizes)
     if avg == ML_WEIGHTED:
         var sums = Float64(0.0)

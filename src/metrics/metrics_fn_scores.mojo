@@ -600,7 +600,8 @@ def _classes_by_sample(a: FnWords, q: FnWords, lab: FnLab, caller: String) raise
     var codes = _coded(a, q, route, lab, _code_table(lab, lab.classes, True))
     fn_kept_buffer(route, codes.keeping, ask.at(FA_PRED), lab.n * k, codes.kept)
     fn_kept_buffer(route, codes.keeping, w, lab.n, codes.kept)
-    var got = ml_rank_run(route.with_kept(codes.kept), True, ML_SAMPLES, codes.at, ask.at(FA_PRED), w, lab.n, k, 1.0, True)
+    var got = ml_rank_run(route.with_kept(codes.kept), True, ML_SAMPLES, codes.at, ask.at(FA_PRED), w, lab.n, k, 1.0, True,
+                          0.0, List[Int32]())
     _ = len(codes.mapped)  # read through its address above
     _ = len(codes.kept.slots)
     _ = len(lab.codes)

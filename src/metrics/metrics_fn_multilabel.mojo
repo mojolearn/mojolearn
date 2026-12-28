@@ -261,7 +261,7 @@ def fn_ml_rank(a: FnWords, q: FnWords, precision: Bool, avg: Int, max_fpr: Float
     fn_kept_buffer(route, keeping, ask.at(FA_PRED), n * k, kept)
     fn_kept_buffer(route, keeping, ask.at(FA_WEIGHTS), n, kept)
     var got = ml_rank_run(route.with_kept(kept), precision, avg, y, ask.at(FA_PRED), ask.at(FA_WEIGHTS), n, k, max_fpr,
-                          False, other)
+                          False, other, List[Int32]())
     _ = len(mapped)  # read through its address above
     _ = len(kept.slots)
     _ = len(lab.codes)

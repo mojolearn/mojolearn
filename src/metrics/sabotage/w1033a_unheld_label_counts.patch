@@ -7,6 +7,6 @@ diff --git a/metrics/mcls_multilabel_run.mojo b/metrics/mcls_multilabel_run.mojo
      if avg == ML_MACRO or avg == ML_WEIGHTED:
 -        mean = mc_stage_average(plan, each, support, k, MC_AVG_SUPPORTED if avg == ML_WEIGHTED else MC_AVG_PLAIN)
 +        mean = mc_stage_average(plan, each, support, k, 1 if avg == ML_WEIGHTED else MC_AVG_PLAIN)  # SABOTAGE w1033a-unheld-label-counts
+     if len(table) > 0:
+         plan = side_coded(plan, 1, n, table)
      var arena = metric_inputs_run(route, plan, inputs.addresses, inputs.sizes)
-     if avg == ML_WEIGHTED:
-         var sums = Float64(0.0)

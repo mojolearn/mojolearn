@@ -1682,7 +1682,7 @@ def _multilabel_rank_value(route: MetricRoute, label_words: List[String], row: M
     if not side_all_finite(route, scores_at, count * row.outs):
         raise Error("ValueError: mojolearn " + msel_scorer_caller(row) + ": y_score must be finite")
     var got = ml_rank_run(route, precision, avg, Int(y.unsafe_ptr()), scores_at, w, count, row.outs,
-                          row.param if row.param_given and not precision else 1.0, False, other)
+                          row.param if row.param_given and not precision else 1.0, False, other, List[Int32]())
     _ = len(y)  # read by the program above
     _ = len(scores)
     if got.undefined > 0:
