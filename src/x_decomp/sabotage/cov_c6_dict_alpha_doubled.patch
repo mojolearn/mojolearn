@@ -1,12 +1,12 @@
 diff --git a/x_decomp/dict_learning_run.mojo b/x_decomp/dict_learning_run.mojo
 --- a/x_decomp/dict_learning_run.mojo
 +++ b/x_decomp/dict_learning_run.mojo
-@@ -270,7 +270,7 @@
-     var store = List[Float64](length=slots, fill=0.0)
+@@ -275,7 +275,7 @@
      var params: List[Int] = [kit.nrows(x), kit.ncols(x), nc, words.method, words.max_iter, words.method_max_iter,
-                              Int(words.positive_dict), Int(words.positive_code), words.seed, -1, -1]
+                              Int(words.positive_dict), Int(words.positive_code), words.seed, -1, -1,
+                              x_id, kit.matrices[kept].device if kept >= 0 else -1]
 -    var floats: List[Float64] = [words.alpha, words.tol]
 +    var floats: List[Float64] = [2.0 * words.alpha, words.tol]  # SABOTAGE (cov-c6-dict-alpha-doubled)
      # ii is the result, the count of recorded errors comes back in `written`.
      var written = List[Int](length=1, fill=0)
-     var addresses: List[Int] = [kit.at(x), kit.at(code), kit.at(d), Int(store.unsafe_ptr()), Int(written.unsafe_ptr())]
+     # (beside a pool id X's address word is not read: the dictionary's, which is never null)

@@ -71,7 +71,11 @@ from core.member_families import (
     MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_SCALER, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT,
     MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_PLS, MEMBER_FAMILY_XNEIGHBORS,
 )
+from core.member_device_io import (  # audit w1042a: X in a hand-off slot (`_rfe_fit_body`)
+    member_handoff_columns, member_identity_columns, member_word_view,
+)
 from core.member_notices import member_notices_take
+from neighbors.handed_slot import HandedSlot
 from core.member_set_run import MemberFitExtras, member_fit_extras_apply, member_fit_extras_clear
 from core.member_set_run import member_fit_extras_options_clear
 # lane seams (2026-12-10): the RFE words, counts, source rule and final plan (core) and the fit's request / result
@@ -378,6 +382,15 @@ def rfe_block_stage(mut prog: ClsProgram, x_words: Int, n: Int, d: Int, sup: Int
     return RfeBlock(ki, dst)
 
 
+def rfe_kept_stage(mut prog: ClsProgram, d: Int, sup: Int) -> RfeBlock:
+    """`rfe_block_stage` without its gather (audit w1042a): the kept columns' ids alone, for an X in a hand-off slot, whose
+    columns are gathered there (`_rfe_fit_body`)."""
+    var kf = prog.alloc(d)
+    var ki = prog.alloc(d)
+    _cls_stage(prog, SEL_OP_C2_RFE_KEEP, d, sup, d, kf, ki)
+    return RfeBlock(ki, -1)
+
+
 def rfe_first_stage(mut prog: ClsProgram, x_words: Int, n: Int, d: Int) -> RfeBlock:
     """Program 0: the first block from the all-ones support. Caller buffers,
     in record order: the d support words, X."""
@@ -433,14 +446,15 @@ def rfe_round_stage(mut prog: ClsProgram, keys: RfeKeys, var words: List[Float32
     """One elimination round: the importance keys (`words`, the program's own), c2_rfe_step dropping
     `drop` of the `nsup` supported columns from the support mask, c2_rfe_rank, then the next (n, k)
     block. Caller buffers, in record order: the d support words (in-out), the d ranking words (in-out),
-    the nsup int32 column ids, X."""
+    the nsup int32 column ids, X. `x_words` 0: X is in a slot, no buffer of this program and no block
+    of it (`rfe_kept_stage`)."""
     var key = rfe_keys_stage(prog, keys, words^)
     var sup = _cls_buffer(prog, d, True)
     var rk = _cls_buffer(prog, d, True)
     var fo = _cls_buffer(prog, nsup)
     _cls_stage(prog, SEL_OP_C2_RFE_STEP, nsup, key, fo, nsup, drop, sup)
     _cls_stage(prog, SEL_OP_C2_RFE_RANK, d, sup, rk)
-    var nxt = rfe_block_stage(prog, x_words, n, d, sup, k)
+    var nxt = rfe_kept_stage(prog, d, sup) if x_words == 0 else rfe_block_stage(prog, x_words, n, d, sup, k)
     return RfeRoundStaged(sup, rk, nxt)
 
 
@@ -458,7 +472,7 @@ def rfe_member_fit(plan: MemberPlan, mut call: MemberCall, x: Int, n: Int, k: In
     `X[:, features]`). Needs no GIL: the caller releases it only for a kind
     with MEMBER_GIL_FREE or MEMBER_GIL_DOOR (THE GIL RULE) and frees the
     state."""
-    call.x = MemberMatrix(x, n, k)
+    call.x = member_word_view(x, n, k)  # (a host block, or the word of a hand-off slot the estimator's fit reads)
     call.y = MemberMatrix(y, n, 1, y_dtype)
     var held = List[Float32]()
     member_fit_extras_apply(extras, call, columns, k, False, held)
@@ -687,25 +701,38 @@ def _rfe_fit_body(plan: RfeFitPlan, mut result: RfeFitResult) raises:
     `rfe_final_plan`) and made to own its rows (`member_own`, THE LIFETIME RULE: the caller keeps the state
     past this frame). No Python: the caller holds the GIL only for a member kind with neither
     MEMBER_GIL_FREE nor MEMBER_GIL_DOOR (THE GIL RULE), and releases it otherwise. Raises the first
-    failure (a member's or a program's words); no state is left behind."""
+    failure (a member's or a program's words); no state is left behind.
+    X IN A HAND-OFF SLOT (`plan.x` the slot's word, below 0; audit w1042a: another step's output, which came home for
+    the fit and went up again in every round's program): the first round reads the slot itself, every column being kept,
+    and each round's kept columns are gathered on the device into a slot of n x k float32 words that the next fit reads
+    there (`kept_slot`; the one before is freed by then: one lives at a time). The rounds' programs then hold no word of X."""
     var n = plan.n
     var d = plan.d
-    var x_words = n * d
+    var there = plan.x < 0
+    var x_words = 0 if there else n * d
     var kept = 0
+    var kept_slot = HandedSlot()
     var support = List[Float32](length=d, fill=1.0)
     var ranking = List[Float32](length=d, fill=1.0)
     # THE DEVICE ROWS ROUTE: the base and the fold's row numbers, gathered by each program on the device.
     var x_source = ClsBorrowed(plan.x, x_words, plan.pin, 0, 0, 0)
     if plan.x_index != 0:
         x_source = ClsBorrowed(plan.x, plan.x_base_words, plan.pin, plan.x_index, n, d)
-    var first_program = ClsProgram(plan.work_on)
-    var first = rfe_first_stage(first_program, x_words, n, d)
-    var first_sources: List[ClsBorrowed] = [ClsBorrowed(Int(support.unsafe_ptr()), d, 0, 0, 0, 0), x_source]
-    var first_done = _rfe_run_settled(plan, first_program, first_sources, kept)
-    _ = len(support)  # read through the run above
-    var feat = _rfe_take_i32(first_done, first.ids, d)
-    var block = _rfe_take_f32(first_done, first.block, n * d)
-    _ = first_done^
+    var feat = List[Int32]()
+    var block = List[Float32]()
+    var at = plan.x  # where the round's rows are: the slot's word, or `block`'s address
+    if there:
+        feat = member_identity_columns(d)
+    else:
+        var first_program = ClsProgram(plan.work_on)
+        var first = rfe_first_stage(first_program, x_words, n, d)
+        var first_sources: List[ClsBorrowed] = [ClsBorrowed(Int(support.unsafe_ptr()), d, 0, 0, 0, 0), x_source]
+        var first_done = _rfe_run_settled(plan, first_program, first_sources, kept)
+        _ = len(support)  # read through the run above
+        feat = _rfe_take_i32(first_done, first.ids, d)
+        block = _rfe_take_f32(first_done, first.block, n * d)
+        at = Int(block.unsafe_ptr())
+        _ = first_done^
     var nsup = d
     var fit_round = 0
     while nsup > plan.nsel:  # driver-loop: over elimination rounds (serial by nature: module note)
@@ -721,11 +748,9 @@ def _rfe_fit_body(plan: RfeFitPlan, mut result: RfeFitResult) raises:
         # THE SEED OF EVERY NESTED FIT: this round's own plan when the estimator draws from a RandomStream (one length
         # test otherwise, no copy)
         if fit_round < len(plan.seeded):
-            words = _rfe_round_fit(plan, plan.seeded[fit_round], Int(block.unsafe_ptr()), nsup, notices, rows, columns,
-                                   feat, result)
+            words = _rfe_round_fit(plan, plan.seeded[fit_round], at, nsup, notices, rows, columns, feat, result)
         else:
-            words = _rfe_round_fit(plan, plan.member, Int(block.unsafe_ptr()), nsup, notices, rows, columns, feat,
-                                   result)
+            words = _rfe_round_fit(plan, plan.member, at, nsup, notices, rows, columns, feat, result)
         fit_round += 1
         _ = len(block)  # read through the member's fit above
         if len(notices) > 0:
@@ -739,8 +764,9 @@ def _rfe_fit_body(plan: RfeFitPlan, mut result: RfeFitResult) raises:
             ClsBorrowed(Int(support.unsafe_ptr()), d, 0, 0, 0, 0),
             ClsBorrowed(Int(ranking.unsafe_ptr()), d, 0, 0, 0, 0),
             ClsBorrowed(Int(feat.unsafe_ptr()), nsup, 0, 0, 0, 0),
-            x_source,
         ]
+        if not there:
+            sources.append(x_source)
         var done = _rfe_run_settled(plan, program, sources, kept)
         _ = len(support)  # read through the run above
         _ = len(ranking)
@@ -748,7 +774,13 @@ def _rfe_fit_body(plan: RfeFitPlan, mut result: RfeFitResult) raises:
         support = _rfe_take_f32(done, staged.support, d)
         ranking = _rfe_take_f32(done, staged.ranking, d)
         feat = _rfe_take_i32(done, staged.next.ids, k)
-        block = _rfe_take_f32(done, staged.next.block, n * k)
+        if there:
+            # (the slot of the round before goes when this one is made: its fit has returned, and the gather reads X)
+            at = kept_slot.make(plan.member.route, n, k)
+            member_handoff_columns(plan.member.route, member_word_view(plan.x, n, d), feat, kept_slot.slot.view(), 0, 1.0)
+        else:
+            block = _rfe_take_f32(done, staged.next.block, n * k)
+            at = Int(block.unsafe_ptr())
         _ = done^
         nsup = k
     var final_plan = rfe_final_plan(plan.member, plan.importance_word)
@@ -757,8 +789,7 @@ def _rfe_fit_body(plan: RfeFitPlan, mut result: RfeFitResult) raises:
     var columns = Int(feat.unsafe_ptr()) if plan.extras.eval_rows > 0 else 0
     var call = member_new(final_plan)
     try:
-        rfe_member_fit(final_plan, call, Int(block.unsafe_ptr()), n, nsup, plan.y, plan.y_dtype, plan.extras,
-                       columns)
+        rfe_member_fit(final_plan, call, at, n, nsup, plan.y, plan.y_dtype, plan.extras, columns)
         var notices = List[Float64]()
         member_notices_take(final_plan, call.state, notices)
         if len(notices) > 0:
@@ -768,6 +799,7 @@ def _rfe_fit_body(plan: RfeFitPlan, mut result: RfeFitResult) raises:
         member_free(final_plan, call)
         raise error^
     _ = len(block)  # read through the final fit above (the state owns its rows since `member_own`)
+    _ = kept_slot.given()  # (as is the last round's slot)
     result.final_state = call.state
     result.final_plan = final_plan^
     result.support = support^

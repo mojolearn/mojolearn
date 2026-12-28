@@ -291,6 +291,8 @@ from cluster.neighbor_words import NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorith
 from core.admitted_refusals import admitted_finite_refuse
 from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM
+from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
+from core.member_handed_dst import MemberHandedDst
 from core.member_device_io import (
     member_is_handoff, member_handoff_enter, member_handoff_fit, member_handoff_read_view,
     member_handoff_route, member_word_view, member_handoff_finite, member_handoff_new, member_x_word,
@@ -3208,7 +3210,8 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
             if _fold_operation(which, MEMBER_OP_PREDICT) or _fold_operation(which, MEMBER_OP_SCORE):
                 fold |= MEMBER_DEVICE_X_PREDICT
             if _fold_operation(which, MEMBER_OP_TRANSFORM):
-                fold |= MEMBER_DEVICE_X_TRANSFORM
+                # lane w1042: the distances stay in a hand-off dst (x_cluster/resident.mojo `xc_resident_query`)
+                fold |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
         elif (which == _KIND_SOM or which == _KIND_FLOWSOM) and call[].route.has_third and (
                 member_handoff_route(call[].route)):
             # (lane w833) their predict puts X in a slot of the FlowSOM entry's ops (x_cluster/flowsom_device.mojo)
@@ -3362,7 +3365,14 @@ def xcluster_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the x_cluster estimators (schema `MEMBER_ABI`)."""
     try:
-        var word = _xcluster_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = _Call(unsafe_from_address=address)
+        var dst = MemberHandedDst(call, operation, "x_cluster")  # (lane w1042; one compare for a host dst)
+        var word = 0
+        try:
+            word = _xcluster_member(operation, address)
+        finally:
+            dst.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

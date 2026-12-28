@@ -1,99 +1,25 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE DEVICE HAND-OFF's dst of a prediction (core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT; lane w1041): the one door
-of the member families whose PREDICT / PREDICT_PROBA / DECISION leave their answer in a slot of the hand-off store, as
-core/member_device_io.mojo `MemberHanded` is the one door of a prediction's X. (A transform's dst has a door of its own,
-core/member_handed_dst.mojo, lane w1042: it writes float32 rows alone and knows a slot its fit makes.)
+"""THE STEPS OF A PREDICTION THAT STAY ON THE DEVICE (lane w1041), for the member families whose PREDICT / PREDICT_PROBA /
+DECISION leave their answer in a slot of the hand-off store (the door of that answer is core/member_handed_dst.mojo
+`MemberHandedDst`): a slot of the call's own (`MemberLeft`), a float64 step rounded into the caller's slot
+(`member_handoff_narrowed`), a kernel's class blocks put in the member's column layout there (`member_handoff_placed`).
 
-A slot holds float32 rows (core/member_abi.mojo, audit w1027a): values, probabilities, scores; a kind that publishes them
-as float64 rounds each once to float32, to nearest even.
-
-  refuse(estimator, codes, query)  REFUSED IN WORDS: class codes and other integers (`codes`), which every reader of a
-                          slot would take for numbers, and a query's answer (`query`: predict_log_proba and the like).
-  open_slot(call)         the member's own body writes its answer through THE FOLD X WORD: `call.dst` becomes a dense
-                          float32 view whose address is that word, and the entry's one download (core/fold_x_device.mojo
-                          `fold_x_emit`, `fold_x_store_into`; core/fold_x_wide.mojo for float64 words) stores into the
-                          slot. No word of the answer visits the host.
-  open_host(call, dtype)  THE FALLBACK, for an answer that is made in host words: `call.dst` becomes a dense host view
-                          of `dtype` (MEMBER_F32 or MEMBER_F64) this value owns; `keep` rounds it to float32 and uploads
-                          it once, counted (core/member_device_io.mojo `member_handoff_write_view`: RUC_HANDOFF).
-  keep(call)              after the operation returned; nothing for `open_slot`.
-  close(call)             the caller's own view back, returned or raised.
-
-A call into host words pays the one compare of `given`. No numerics but the rounding named above."""
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_DEVICE_DST_PREDICT
+And `member_call_at`: the one place these families' ABI entries make the caller's `MemberCall` of its address."""
+from core.member_abi import MemberCall
 from core.device_route import DeviceRoute
 from core.fold_x_word import fold_x_slot
-from core.member_convert import member_convert
 from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
 from core.transport_abi import XP_DEV_NARROWED, XP_DEV_PLACED
-from core.member_device_io import (
-    MemberHandoff, member_device_dst_bit, member_handoff_free, member_handoff_write_view, member_is_handoff, member_x_word,
-)
+from core.member_device_io import MemberHandoff, member_handoff_free
 
 
-struct MemberPredictDst(Movable):
-    """The hand-off dst of one predicting call (module note)."""
-    var given: Bool
-    var view: MemberMatrix       # the caller's own
-    var home: List[Int64]        # `open_host`: the answer's host words, eight bytes an element (any dtype fits)
-    var dtype: Int               # ... and their dtype
-
-    def __init__(out self, call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int):
-        self.given = member_is_handoff(call[].dst) and member_device_dst_bit(operation) == MEMBER_DEVICE_DST_PREDICT
-        self.view = call[].dst
-        self.home = List[Int64]()
-        self.dtype = MEMBER_F32
-
-    def _test(self) raises:
-        if (self.view.dtype != MEMBER_F32 or self.view.stride != self.view.cols or self.view.offset != 0
-                or self.view.rows < 1 or self.view.cols < 1):
-            raise Error("TypeError: a member leaves a prediction in a slot of rows x columns float32 words")
-
-    def refuse(self, estimator: String, codes: Bool, query: Bool = False) raises:
-        if not self.given:
-            return
-        if codes:
-            raise Error("TypeError: a " + estimator + " member's predict answers class codes or integers, which a "
-                        + "hand-off slot of float32 rows does not hold: ask its probabilities or decisions into the "
-                        + "slot, or predict into host words")
-        if query:
-            raise Error("TypeError: a " + estimator + " member leaves no query's answer in a hand-off slot: ask it "
-                        + "into host words")
-
-    def open_slot(self, call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
-        if not self.given:
-            return
-        self._test()
-        call[].dst = MemberMatrix(member_x_word(self.view), self.view.rows, self.view.cols, MEMBER_F32)
-
-    def open_host(mut self, call: MutPointer[MemberCall, MutUntrackedOrigin], dtype: Int = MEMBER_F32) raises:
-        if not self.given:
-            return
-        self._test()
-        self.dtype = dtype
-        self.home = List[Int64](length=self.view.rows * self.view.cols, fill=Int64(0))
-        call[].dst = MemberMatrix(Int(self.home.unsafe_ptr()), self.view.rows, self.view.cols, dtype)
-
-    def keep(mut self, call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
-        if not self.given or len(self.home) == 0:
-            return
-        var rows = self.view.rows
-        var cols = self.view.cols
-        if self.dtype == MEMBER_F64:
-            var narrow = List[Float32](length=rows * cols, fill=Float32(0))
-            member_convert(Int(self.home.unsafe_ptr()), MEMBER_F64, cols, Int(narrow.unsafe_ptr()), MEMBER_F32, rows,
-                           cols, False)
-            member_handoff_write_view(call[].route, self.view, Int(narrow.unsafe_ptr()))
-            _ = len(narrow)  # written and read through its address above
-        else:
-            member_handoff_write_view(call[].route, self.view, Int(self.home.unsafe_ptr()))
-        _ = len(self.home)  # written by the member and read above
-
-    def close(self, call: MutPointer[MemberCall, MutUntrackedOrigin]):
-        if self.given:
-            call[].dst = self.view
+@always_inline
+def member_call_at(address: Int) -> MutPointer[MemberCall, MutUntrackedOrigin]:
+    """The caller's `MemberCall` at the address core/member_abi.mojo `member_call_from_spans` admitted; the caller's frame
+    holds it for the whole operation (`member_call`)."""
+    return MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=address)
 
 
 struct MemberLeft(Movable):

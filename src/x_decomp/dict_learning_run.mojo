@@ -240,8 +240,9 @@ struct DictFit(Movable):
         self.done = 0
 
 
-def dl_dict_learning(mut kit: DKit, x: Int, words: DictWords, ci: Int, di: Int) raises -> DictFit:
-    # `_expansion_decomp._dict_learning`.
+def dl_dict_learning(mut kit: DKit, x: Int, words: DictWords, ci: Int, di: Int, keep_code: Bool = False) raises -> DictFit:
+    # `_expansion_decomp._dict_learning`. `keep_code` (lane w1042): the caller hands the code on to a device step, so on a
+    # GPU image the loop leaves it in a device matrix of the kit instead of the host words its start came in.
     var nc = words.components
     var code: Int
     var d: Int
@@ -268,14 +269,23 @@ def dl_dict_learning(mut kit: DKit, x: Int, words: DictWords, ci: Int, di: Int) 
     d = kit.copy_host(d)
     var slots = max(words.max_iter, 1)
     var store = List[Float64](length=slots, fill=0.0)
+    var kept = kit.device_output(kit.nrows(x), nc) if keep_code and kit.resident else -1
+    # X where it is (lane w1042; before: a device X came home here and the loop uploaded it again): its pool id, or -1
+    var x_id = kit.matrices[x].device
     var params: List[Int] = [kit.nrows(x), kit.ncols(x), nc, words.method, words.max_iter, words.method_max_iter,
-                             Int(words.positive_dict), Int(words.positive_code), words.seed, -1, -1]
+                             Int(words.positive_dict), Int(words.positive_code), words.seed, -1, -1,
+                             x_id, kit.matrices[kept].device if kept >= 0 else -1]
     var floats: List[Float64] = [words.alpha, words.tol]
     # ii is the result, the count of recorded errors comes back in `written`.
     var written = List[Int](length=1, fill=0)
-    var addresses: List[Int] = [kit.at(x), kit.at(code), kit.at(d), Int(store.unsafe_ptr()), Int(written.unsafe_ptr())]
+    # (beside a pool id X's address word is not read: the dictionary's, which is never null)
+    var addresses: List[Int] = [kit.at(d if x_id >= 0 else x), kit.at(code), kit.at(d), Int(store.unsafe_ptr()),
+                                Int(written.unsafe_ptr())]
     var done = kit.xd(XD_DICT_LEARNING, addresses, params, floats)
-    kit.wrote_host(code)
+    if kept >= 0:
+        code = kept
+    else:
+        kit.wrote_host(code)
     kit.wrote_host(d)
     var recorded = max(min(written[0], slots), 0)
     _ = written^

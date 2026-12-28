@@ -63,7 +63,12 @@ comptime RUC_HANDOFF = 7
 #: The hand-off slots a carrier made for a step's device output (`member_handoff_new`): the same check reads it to
 #: know the device route was taken (a chain whose every block stayed on the host also crosses nothing).
 comptime RUC_HANDOFF_SLOTS = 8
-comptime RUC_FAMILIES = 9
+#: The blocks a chain on a GPU route handed from one estimator to the next in HOST memory (audit w1042a;
+#: core/member_chain.mojo): the one that made it brought it home, the next one uploads it. Counted where the block is made,
+#: once a block, never on a CPU route. A Pipeline's `execution_` reads this and RUC_HANDOFF around its fit
+#: (ensemble/meta_pipeline_run.mojo `pipe_fit`).
+comptime RUC_HANDOFF_BLOCKS = 9
+comptime RUC_FAMILIES = 10
 
 
 struct _ResidentUploadCounts(Defaultable, Movable):
@@ -124,6 +129,12 @@ def handoff_slot_note() raises:
     _handoff_note(RUC_HANDOFF_SLOTS)
 
 
+@always_inline
+def handoff_host_block_note() raises:
+    """One block a chain on a GPU route handed on in host memory (RUC_HANDOFF_BLOCKS)."""
+    _handoff_note(RUC_HANDOFF_BLOCKS)
+
+
 def _handoff_count(family: Int) raises -> Int:
     var slot = _RUC_SLOT.get_or_create_ptr()
     return Int(Atomic.load[ordering=Ordering.ACQUIRE](_ruc_word(slot[].copies, family)))
@@ -132,6 +143,11 @@ def _handoff_count(family: Int) raises -> Int:
 def handoff_crossings() raises -> Int:
     """The hand-off helper's host <-> device crossings since process start, every unit of the process included."""
     return _handoff_count(RUC_HANDOFF)
+
+
+def handoff_host_blocks() raises -> Int:
+    """The blocks chains on a GPU route handed on in host memory since process start, every unit included."""
+    return _handoff_count(RUC_HANDOFF_BLOCKS)
 
 
 def handoff_slots() raises -> Int:

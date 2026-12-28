@@ -76,7 +76,8 @@ from core.member_abi import (
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_families import MEMBER_FAMILY_KERNEL_APPROX
 from core.device_route import DEVICE_GPU
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
+from core.member_handed_dst import MemberHandedDst
 from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_store_ready,
@@ -298,7 +299,7 @@ def _fit(slot: _Slot, call: _Call) raises:
             q = kept
         if joint:
             _output_check(slot, call, n, q)
-            fused = call[].x.data >= 0 and km_nys_joint_described(True, route.flags)
+            fused = call[].x.data >= 0 and call[].dst.data >= 0 and km_nys_joint_described(True, route.flags)
         var components = List[Float32](length=max(1, q * d), fill=Float32(0))
         var indices = List[Int32](length=max(1, q), fill=Int32(0))
         var normalization = List[Float32](length=max(1, q * q), fill=Float32(0))
@@ -326,7 +327,7 @@ def _fit(slot: _Slot, call: _Call) raises:
         var scalars = List[Float64](length=2, fill=0.0)
         if joint:
             _output_check(slot, call, n, q)
-            fused = call[].x.data >= 0 and (route.flags & KM_FLAG_RBF_JOINT) != 0
+            fused = call[].x.data >= 0 and call[].dst.data >= 0 and (route.flags & KM_FLAG_RBF_JOINT) != 0
         if fused:
             # lane apple-fast-w2-kfeat MOJOLEARN_KM_FAST_RBF_RESIDENT
             # (kernel_methods/rbf_resident.mojo): the draws, the upload, the
@@ -565,8 +566,9 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
         # fit by address too, flags bit 2).
         if _route_fold(call):
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
-            # THE DEVICE HAND-OFF (lane w29-device-io): the same fit and transform read a hand-off X (below)
-            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM
+            # THE DEVICE HAND-OFF (lane w29-device-io): the same fit and transform read a hand-off X (below); lane w1042:
+            # and the same transforms leave their output in a hand-off dst (kernel_methods/estimator.mojo `fold_x_emit`)
+            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
         # (lock word), the arena cache (lock), the device pools and download stages (core/device_pool.mojo,
         # core/staged_download.mojo: per context, locked), the API tables; RBFSampler's resident scan stage
@@ -659,7 +661,14 @@ def kernel_approx_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of Nystroem and RBFSampler (schema `MEMBER_ABI`)."""
     try:
-        var word = _kernel_approx_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = _Call(unsafe_from_address=address)
+        var dst = MemberHandedDst(call, operation, "kernel approximation")  # (lane w1042; one compare for a host dst)
+        var word = 0
+        try:
+            word = _kernel_approx_member(operation, address)
+        finally:
+            dst.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

@@ -2410,7 +2410,7 @@ def _nystroem_transform_dev[out_origin: MutOrigin, //](
     ctx.synchronize()
     var t3 = Int(perf_counter_ns())
     trace.record_device(ctx, "nys.embedding", demb, n_rows * q)
-    _download_into(ctx, demb, output, n_rows * q)
+    fold_x_emit(ctx, demb, Int(output), n_rows * q)  # (lane w1042: to the host, or into a hand-off slot; waits)
     if st_on:
         print("NYS_TRANSFORM_STAGES rows=" + String(n_rows) + " alloc_upload_ms=" + String((t1 - t0) // 1000000)
               + " kernel_ms=" + String((t2 - t1) // 1000000) + " gemm_ms=" + String((t3 - t2) // 1000000)
@@ -2689,7 +2689,7 @@ def _rbf_transform_dev[out_origin: MutOrigin, //](
     ctx.synchronize()
     var t3 = Int(perf_counter_ns())
     trace.record_device(ctx, "rf.feature_map", dp, n_rows * dd)
-    _download_into(ctx, dp, output, n_rows * dd)
+    fold_x_emit(ctx, dp, Int(output), n_rows * dd)  # (lane w1042: to the host, or into a hand-off slot; waits)
     if st_on:
         print("RBF_TRANSFORM_STAGES rows=" + String(n_rows) + " alloc_upload_ms=" + String((t1 - t0) // 1000000)
               + " gemm_ms=" + String((t2 - t1) // 1000000) + " epilogue_ms=" + String((t3 - t2) // 1000000)

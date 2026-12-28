@@ -291,8 +291,15 @@ from core.member_abi import MEMBER_X_FROM_SPARSE  # lane parity-large-c (G15): A
 from core.sparse_result import sparse_csr_result  # lane parity-large-c (G15)
 from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
-from core.member_predict_dst import MemberPredictDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
+from core.member_device_io import (  # lane w1042: the transformer kinds
+    HANDED_NEGATIVE, member_handoff_columns, member_handoff_enter, member_handoff_home, member_handoff_marks,
+    member_handoff_write_list, member_identity_columns, member_is_handoff, member_words_view,
+)
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
+from core.member_handed_dst import MemberHandedDst
+from neighbors.neighbors_semi_run import xn_achi2_negative_check
 # lane w997: a tree's answer left on the device for LocalOutlierFactor's stages, in slots the member owns
 from core.fold_x_word import fold_x_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -402,6 +409,7 @@ from neighbors.graph_fit_run import PhenographRequest, phenograph_run
 from neighbors.neighbors_graph_run import xn_rows_match_check, xn_svgp_definite_check, xn_f32_word
 from neighbors.neighbors_graph_run import xn_svgp_gamma, xn_svgp_zero_denominator
 from neighbors.knn_imputer_run import ImpFitRequest, ImpTransformRequest, imp_fit_run, imp_transform_run, imp_result_columns
+from neighbors.knn_imputer_run import imp_selected_columns, imp_selects  # audit w1042a: `_im_slot_transform`
 # the kind words (and LabelPropagation / LabelSpreading's LP_MARKER_WORD) moved unchanged to
 # cluster/xneighbors_kinds.mojo (lane untangle-series-stats, 2026-12-09: a layering leaf the meta vote admission
 # reads); imported back here, so every importer of them from this module keeps them
@@ -2935,7 +2943,10 @@ def _kp_fit(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("ValueError: the transform buffer holds " + String(kept) + " components per row of X")
         if slot[].kp_inverse:
             # fit_transform's result IS X_transformed_fit_ (the same unscaled alphas): copied, not computed twice
-            if rows * kept > 0:
+            if call[].dst.data < 0:  # (a hand-off slot's word, audit w1042a: the host words go up once, counted)
+                member_handoff_write_list(call[].route, member_word_view(call[].dst.data, rows, kept),
+                                          slot[].kp_transformed)
+            elif rows * kept > 0:
                 unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
                     src=slot[].kp_transformed.unsafe_ptr(), count=rows * kept)
         else:
@@ -3386,6 +3397,13 @@ def _pc_import(slot: _SlotPtr, call: _CallPtr) raises:
 # ------------------------------------------------------------ AdditiveChi2Sampler
 
 
+def _ac_slot_check(call: _CallPtr) raises:
+    """The refusal of a negative entry for an X that is a slot's word (lane w1042): one pass on the device, where a host X
+    is scanned on the host (neighbors/chi2_run.mojo `chi2_minimum`)."""
+    var marks = member_handoff_marks(call[].route, member_word_view(call[].x.data, call[].x.rows, call[].x.cols))
+    xn_achi2_negative_check((marks & HANDED_NEGATIVE) != 0)
+
+
 def _ac_fit(slot: _SlotPtr, call: _CallPtr) raises:
     """`AdditiveChi2Sampler.fit` (bindings/neighbors_semi_native_door.mojo
     `_achi2_fit`): the negative-entry refusal (the device scan when the image
@@ -3401,8 +3419,11 @@ def _ac_fit(slot: _SlotPtr, call: _CallPtr) raises:
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var count = call[].x.rows * call[].x.cols
     slot[].fitted = False
-    achi2_fit_run(XnDriver(call[].route.entry.call),
-        Achi2FitRequest(call[].x.data, count, count != 0 and slot[].ac_scan))
+    if call[].x.data < 0:
+        _ac_slot_check(call)
+    else:
+        achi2_fit_run(XnDriver(call[].route.entry.call),
+            Achi2FitRequest(call[].x.data, count, count != 0 and slot[].ac_scan))
     achi2_interval_check(slot[].ac_valid)
     slot[].features = call[].x.cols
     slot[].rows = call[].x.rows
@@ -3450,8 +3471,12 @@ def _ac_transform(slot: _SlotPtr, call: _CallPtr, checked: Bool) raises:
     if call[].dst.rows != rows or call[].dst.cols != width:
         raise Error("ValueError: the transform buffer holds " + String(width) + " columns per row of X")
     var sparse = (call[].flags & MEMBER_DST_NONZEROS) != 0
+    var tested = checked
+    if call[].x.data < 0 and not checked:
+        _ac_slot_check(call)
+        tested = True
     var stored = achi2_transform_run(XnDriver(call[].route.entry.call), Achi2Request(call[].x.data, call[].dst.data,
-        rows, features, slot[].ac_steps, slot[].ac_interval, slot[].ac_valid, checked, sparse))
+        rows, features, slot[].ac_steps, slot[].ac_interval, slot[].ac_valid, tested, sparse))
     if sparse:
         call[].value = Float64(stored)
 
@@ -3539,6 +3564,22 @@ def _sc_transform(slot: _SlotPtr, call: _CallPtr) raises:
     if call[].dst.rows != rows or call[].dst.cols != components:
         raise Error("ValueError: the transform buffer holds " + String(components) + " columns per row of X")
     var count = rows * features
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if call[].x.data < 0:
+            # lane w1042: X is a slot's word, so the logarithms stay in a slot too, and the refusal is read from them: an
+            # entry at or below -skewedness has none that is finite. Only then do the rows come home, for the host
+            # column's own test, whose words name the refusal
+            var logs = HandedSlot()
+            var word = logs.make(call[].route, rows, features)
+            schi2_transform_run(XnDriver(call[].route.entry.call), Schi2Request(call[].x.data,
+                Int(slot[].sc_weights.unsafe_ptr()), 0, Int(slot[].sc_offset.unsafe_ptr()), word, call[].dst.data, rows,
+                features, components, slot[].sc_skew, False, False))
+            if not member_handoff_finite(call[].route, member_word_view(word, rows, features)):
+                var home = member_handoff_home(call[].route, member_word_view(call[].x.data, rows, features))
+                schi2_check_run(member_words_view(home, rows, features).data, count, slot[].sc_skew)
+                _ = len(home)  # read through its address above
+            _ = logs.given()  # the slot is read up to here
+            return
     schi2_check_run(call[].x.data, count, slot[].sc_skew)
     if slot[].sc_lazy:
         # The image's one-call transform over the stored weights (kfeat bit 4,
@@ -3673,6 +3714,28 @@ def _im_fit(slot: _SlotPtr, call: _CallPtr) raises:
         _im_transform(slot, call)
 
 
+def _im_slot_transform(slot: _SlotPtr, call: _CallPtr, driver: XnDriver, request: ImpTransformRequest) raises:
+    """`_im_transform`'s stages for a caller's hand-off dst (audit w1042a): what one stage hands the next stays on the
+    device too, in slots of this call (before: host lists, a download and an upload a stage). In float32 words: the masked
+    rows n x d when the missing value is a number, the imputed rows n x d when a stage follows the imputation, the kept
+    columns n x c when the indicator block follows them; each freed when this returns or raises. Once per such call."""
+    var n = request.rows
+    var d = request.features
+    var missing = slot[].im_miss.copy() if slot[].im_indicator else List[Int]()
+    var selects = imp_selects(n, d, request.keep_empty, slot[].im_plan)
+    var kept = imp_selected_columns(d, request.keep_empty, slot[].im_plan)
+    var masked = HandedSlot()
+    var imputed = HandedSlot()
+    var selected = HandedSlot()
+    var masked_at = masked.make(call[].route, n, d) if request.mask else 0
+    var imputed_at = imputed.make(call[].route, n, d) if (selects or len(missing) > 0) else 0
+    var selected_at = selected.make(call[].route, n, kept) if (selects and len(missing) > 0 and kept > 0) else 0
+    imp_transform_run(driver, request, slot[].im_plan, missing, masked_at, imputed_at, selected_at)
+    _ = masked.given()  # the slots are written and read through their words up to here
+    _ = imputed.given()
+    _ = selected.given()
+
+
 def _im_transform(slot: _SlotPtr, call: _CallPtr) raises:
     """`_imp_transform`: mask, impute from the fitted rows, select the kept
     columns, append the indicator block."""
@@ -3694,7 +3757,9 @@ def _im_transform(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].im_k, slot[].im_distance, slot[].im_mask and rows * features != 0, slot[].im_missing,
         slot[].im_uncompact, slot[].im_keep_empty)
     var driver = XnDriver(call[].route.entry.call)
-    if slot[].im_indicator and rows != 0 and len(slot[].im_miss) > 0:
+    if call[].dst.data < 0 and rows * features != 0:
+        _im_slot_transform(slot, call, driver, request)
+    elif slot[].im_indicator and rows != 0 and len(slot[].im_miss) > 0:
         imp_transform_run(driver, request, slot[].im_plan, slot[].im_miss)
     else:
         imp_transform_run(driver, request, slot[].im_plan, List[Int]())
@@ -4937,6 +5002,51 @@ def _handed_bits(call: _CallPtr) -> Int:
     return bits | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT if bits != 0 else 0
 
 
+def _transformer_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
+    """THE DEVICE HAND-OFF of the transformer kinds (KernelPCA, KernelCenterer, PolynomialCountSketch, the two chi2
+    samplers, KNNImputer; lane w1042) on a GPU route with the hand-off store: every x_neighbors op of their transforms
+    uploads its rows through `_buf` and downloads its result through `_down` (x_neighbors/device_ops.mojo), which read
+    and write a slot, so a transform reads a hand-off X and leaves its output in a hand-off dst, and a fit reads a hand-off
+    X; the two that keep the fit's rows, a KernelPCA and a KNNImputer without a masked copy, keep a device copy of them
+    (`_handed_fit_kept`; audit w1042a: they were fitted on host rows, which they borrow). Not a KernelPCA's fit with
+    fit_inverse_transform=True: its pre-image ridge reads X's host words as KernelRidge's targets (`_kp_folds`).
+    SkewedChi2Sampler's one-call `fast` form reads host words: none."""
+    var kind = slot[].kind
+    if (kind != XNEIGHBORS_KIND_KERNEL_PCA and kind != XNEIGHBORS_KIND_PCS and kind != XNEIGHBORS_KIND_ACHI2
+            and kind != XNEIGHBORS_KIND_SCHI2 and kind != XNEIGHBORS_KIND_IMPUTER):
+        return 0
+    if (kind == XNEIGHBORS_KIND_SCHI2 and slot[].sc_lazy) or not member_handoff_route(call[].route):
+        return 0
+    var bits = MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+    return bits if slot[].kp_inverse else bits | MEMBER_DEVICE_X_FIT
+
+
+def _handed_fit_kept(slot: _SlotPtr, call: _CallPtr) raises:
+    """The fit of a KernelPCA, or of a KNNImputer without a masked copy, on rows in a caller's hand-off slot (`x.data` is
+    the slot's word; audit w1042a). The state keeps its fit's rows and the caller frees its slot when the fit returns, so
+    the rows are copied into a slot of the state's own first (n x d float32 words, one gather of every column on the
+    device: only the d column numbers cross), the fit reads that copy, and it becomes THE FITTED-ROWS SLOT, as a fold's
+    does (`_rows_fold_op`). A fit that raises frees it with `own` and leaves the state unfitted. Before: the rows came home
+    for the fit and went up again at it and at every later transform. Once per such fit."""
+    var given = call[].x
+    var own = HandedSlot()
+    var word = own.make(call[].route, given.rows, given.cols)
+    member_handoff_columns(call[].route, member_word_view(given.data, given.rows, given.cols),
+                           member_identity_columns(given.cols), own.slot.view(), 0, 1.0)
+    call[].x = MemberMatrix(word, given.rows, given.cols)  # (the ABI entry's `restore` puts the caller's view back)
+    try:
+        _rows_fold_dispatch(slot, call, MEMBER_OP_FIT)
+    except error:
+        slot[].fitted = False
+        slot[].rows_addr = 0
+        raise error^
+    if slot[].rows_addr == word:
+        slot[].rows_store = own.slot.store
+        slot[].rows_slot = own.slot.slot
+        own.slot.slot = -1  # (the state's from here: this value's end frees nothing)
+    _ = own.given()  # the slot is read up to here
+
+
 def _nc_fold_op(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     """A NearestCentroid FIT / PREDICT / DECISION / PREDICT_PROBA over the
     rows `call.row_index` of the WHOLE host X (MEMBER_CAN_ROW_INDEX |
@@ -5181,14 +5291,15 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             var bits = _capabilities(held) | (_handed_bits(call) if handed else _fold_bits(call))
             if held[].rows_slot >= 0:
                 bits = bits & ~MEMBER_BORROWS_FIT
-            return bits
+            return bits | _transformer_bits(held, call)
         if held[].kind == XNEIGHBORS_KIND_SVGP or held[].kind == XNEIGHBORS_KIND_LOF:
             # SVGP's query uploads X through `_buf`, a tree LocalOutlierFactor's through `space_tree_knn_device_into`:
             # both read a slot's word as a host address (lane w833)
             # (their float32 answers go down through `_down`, which takes a slot's word too: lane w1041)
             return _capabilities(held) | ((MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT)
                                           if member_handoff_route(call[].route) else 0)
-        return _capabilities(held) | (_handed_bits(call) if _fold_kind(held[].kind) else 0)
+        return (_capabilities(held) | (_handed_bits(call) if _fold_kind(held[].kind) else 0)
+                | _transformer_bits(held, call))
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
@@ -5298,6 +5409,22 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             call[].out_cols = _im_width(slot, 1) if slot[].fitted else call[].x.cols
             return 0
         _outputs(slot[].kind, slot[].classes if slot[].fitted else call[].classes, call)
+        return 0
+    if member_is_handoff(call[].x) and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_TRANSFORM):
+        # lane w1042: a transformer kind's hand-off X (`_transformer_bits`; PREDICT's group is `MemberHanded`'s): its
+        # deferred finite test on the device, then the slot's address word, which the kind's ops upload from
+        var handed = _transformer_bits(slot, call)
+        if (handed & (MEMBER_DEVICE_X_FIT if operation == MEMBER_OP_FIT else MEMBER_DEVICE_X_TRANSFORM)) == 0:
+            raise Error("TypeError: a " + _name(slot) + " member reads host rows in this operation")
+        var saved = member_handoff_enter(call, _name(slot))
+        try:
+            if operation == MEMBER_OP_FIT and ((slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA and not slot[].kp_center)
+                                               or (slot[].kind == XNEIGHBORS_KIND_IMPUTER and not slot[].im_mask)):
+                _handed_fit_kept(slot, call)
+            else:
+                _ = _xneighbors_member(operation, address)
+        finally:
+            saved.restore(call)
         return 0
     if (call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
             and _rows_fold_kind(slot[].kind) and _kp_folds(slot) and _rows_fold_operation(slot[].kind, operation)):
@@ -5498,20 +5625,22 @@ def xneighbors_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     """The member entry of the XNeighbors family (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "XNeighbors", True)
-        var left = MemberPredictDst(_CallPtr(unsafe_from_address=address), operation)
+        var call = member_call_at(address)
+        var dst = MemberHandedDst(call, operation, "XNeighbors", True)  # (one compare for a host dst)
         var word = 0
         try:
-            if left.given:
-                var given = _CallPtr(unsafe_from_address=address)
-                var held = _SlotPtr(unsafe_from_address=_STORE.lookup(given[].state))
-                left.refuse(_name(held), operation == MEMBER_OP_PREDICT and held[].kind != XNEIGHBORS_KIND_SVGP,
-                            (given[].flags & MEMBER_FAMILY_QUERY) != 0)
-                left.open_slot(given)
-            word = _xneighbors_member(operation, address)
+            if dst.predicts:
+                var held = _STORE.state(call[].state)
+                dst.refuse(_name(held), operation == MEMBER_OP_PREDICT and held[].kind != XNEIGHBORS_KIND_SVGP,
+                           (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+                dst.open_slot(call)
+            var handed = MemberHanded(call, operation, "XNeighbors", True)
+            try:
+                word = _xneighbors_member(operation, address)
+            finally:
+                handed.close(call)
         finally:
-            left.close(_CallPtr(unsafe_from_address=address))
-            handed.close(_CallPtr(unsafe_from_address=address))
+            dst.close(call)
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # (lock word), the x_neighbors store (x_neighbors/xn_store.mojo: core DeviceStore), the kfeat stage
