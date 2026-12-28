@@ -1,0 +1,12 @@
+diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
+--- a/glm/linear_member.mojo
++++ b/glm/linear_member.mojo
+@@ -856,7 +856,7 @@
+         # THE DEVICE HAND-OFF (lane w29-device-io): on the same routes both kinds read a hand-off X at FIT, PREDICT
+         # and SCORE (`_handoff_op`: THE FOLD X WORD of the slot) when the route's image ships the hand-off store
+         # and leave a prediction in a hand-off dst (lane w1041; glm/p3_linear_impl.mojo)
+-        comptime _HANDOFF = MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
++        comptime _HANDOFF = MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1041a-linear-outputs-home
+         var reads = _FOLD if _route_slot_x(call) else 0
+         if reads != 0 and member_handoff_route(call[].route):
+             reads |= _HANDOFF

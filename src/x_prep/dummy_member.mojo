@@ -46,7 +46,9 @@ from core.member_abi import (
     MEMBER_X_AS_GIVEN, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_admit_words import member_value_error_finite
 from core.member_device_io import member_handoff_route
 from core.member_family_dummy import (
@@ -567,7 +569,8 @@ def _dummy_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
         # (lane w833) a prediction reads X's row count alone, so X may be a hand-off slot
         var handed = 0
         comptime if DEVICE:
-            handed = MEMBER_DEVICE_X_PREDICT if member_handoff_route(call[].route) else 0
+            # and its float32 answer is left in one (lane w1041; x_prep/dummy_device.mojo `finish`)
+            handed = MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT if member_handoff_route(call[].route) else 0
         if call[].state == 0:
             return _CAN_CLASSIFIER | _CAN_REGRESSOR | handed
         var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
@@ -612,7 +615,19 @@ def dummy_member_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np:
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the DUMMY family (schema `MEMBER_ABI`) on the column DEVICE names."""
     try:
-        var word = _dummy_member[DEVICE](operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var given = member_call_at(address)
+        var left = MemberHandedDst(given, operation)
+        var word = 0
+        try:
+            if left.given:
+                var classifier = _STORE.state(given[].state)[].classifier()
+                left.refuse(_name(classifier), classifier and operation == MEMBER_OP_PREDICT,
+                            (given[].flags & MEMBER_FAMILY_QUERY) != 0)
+                left.open_slot(given)
+            word = _dummy_member[DEVICE](operation, address)
+        finally:
+            left.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

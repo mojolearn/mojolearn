@@ -1,0 +1,12 @@
+diff --git a/survival/cox_tv_long.mojo b/survival/cox_tv_long.mojo
+--- a/survival/cox_tv_long.mojo
++++ b/survival/cox_tv_long.mojo
+@@ -354,7 +354,7 @@
+         if named > 1:
+             var change = current[unsafe_offset=named - 2]
+             if changes and weq(change, change):
+-                value = wadd(value, change)
++                value = change  # SABOTAGE w1047-timeline-replaces: the change replaces the table's value, both columns
+             ocp[unsafe_offset=row * q + named - 2] = value
+         obp[unsafe_offset=row * c + col] = value
+

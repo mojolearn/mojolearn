@@ -18,7 +18,7 @@ from std.memory import bitcast
 from core.hostptr import read_f32
 from gbdt.data.class_weight_body import class_weight_slot, class_weighted
 from checks.numerics import ftz, identical_sigmoid, identical_log
-from gbdt.models.exp_link_body import exp_link_value, log_pair_values
+from gbdt.models.exp_link_body import exp_link_value, log_pair_values, pinned_start_centre, raw_centred, twice_margin
 from core.soft_f64 import (
     SF64_ONE,
     SF64_ZERO,
@@ -858,6 +858,10 @@ def gbdt_host_predict_multi_into(
     var x = read_f32(x_address, n_rows * n_features)
     var rows_out = n_rows * (n_stages if capture != 0 else 1)  # the captured rows: row x stage (lane w520-s4a)
     var out = List[Float32](length=rows_out * dim, fill=Float32(0.0))
+    # (lane w1049) the pinned decision's centre, read before the model's lists move; one compare for any other mode
+    var centre = Float32(0.0)
+    if mode == 6:
+        centre = pinned_start_centre(m.bias, m.bias_rest, dim)
     var node_left = m.node_left.copy()
     var node_right = m.node_right.copy()
     if len(node_left) == 0:
@@ -911,9 +915,35 @@ def gbdt_host_predict_multi_into(
     elif mode == 4:
         _entry_exp(out, rows_out * dim, op)
     elif mode >= 5 and mode <= 9:
-        _entry_sk_link(mode, out, rows_out, dim, op)  # the scikit-learn classes' device links' twins (lane w520-s4a)
+        _entry_sk_link(mode, out, rows_out, dim, op, centre)  # the scikit-learn classes' device links' twins (lane w520-s4a)
+    elif mode == 10:
+        _entry_twice_link[False](out, rows_out, op)  # (audit w1049a) the exponential loss's two links
+    elif mode == 11:
+        _entry_twice_link[True](out, rows_out, op)
     else:
         _entry_sigmoid(out, rows_out * dim, op)
+
+
+def _entry_twice_link[pair: Bool](margins: List[Float32], count: Int, op: _EntryF32Ptr):
+    """(audit w1049a) `twice_link_kernel`'s host twin (gbdt/models/kernel/resident_link.mojo): twice each binary raw
+    score, or with `pair` the log pair of it, the rows in contiguous ranges across the tasks."""
+    var units = _entry_units(count, 16 * count)
+    var chunk = host_predict_chunk(count, units)
+    var mp = Pointer(to=margins)
+
+    def rows(unit: Int) {imm chunk, imm count, imm mp, imm op}:
+        for i in range(unit * chunk, min(count, (unit + 1) * chunk)):
+            var margin = twice_margin(mp[][i])
+            comptime if pair:
+                var lo = Float32(0)
+                var hi = Float32(0)
+                log_pair_values(margin, lo, hi)
+                op[unsafe_offset=2 * i] = lo
+                op[unsafe_offset=2 * i + 1] = hi
+            else:
+                op[unsafe_offset=i] = margin
+
+    host_parallelize(rows, units)
 
 
 def _entry_exp(margins: List[Float32], count: Int, op: _EntryF32Ptr):
@@ -993,7 +1023,8 @@ def gbdt_host_binary_prediction_into[probabilities: Bool, dtype: DType](
     host_parallelize(elements, units)
 
 
-def _entry_sk_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, op: _EntryF32Ptr) raises:
+def _entry_sk_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, op: _EntryF32Ptr,
+                   centre: Float32) raises:
     """The host twins of the scikit-learn classes' device links (gbdt/models/kernel/resident_link.mojo, lane
     w520-s4a): 5 the log of each MultiClass probability (`_entry_softmax`'s words, then `identical_log`), 6 the raw
     approxes with the pinned zero, 7 a MultiClass row's int32 code (the first largest float32 probability, the pinned
@@ -1033,7 +1064,8 @@ def _entry_sk_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, op: _
     var applied = mode == 9
     var k_cols = dim + 1 if dim > 1 else 1
 
-    def rows_task(unit: Int) {imm chunk, imm rows, imm dim, imm mp, imm op, imm pinned, imm applied, imm k_cols}:
+    def rows_task(unit: Int) {imm chunk, imm rows, imm dim, imm mp, imm op, imm pinned, imm applied, imm k_cols,
+                              imm centre}:
         for r in range(unit * chunk, min(rows, (unit + 1) * chunk)):
             if applied:
                 # apply (9): each (row, tree) virtual row's node widened, K float64 words (`apply_link_kernel`)
@@ -1042,9 +1074,10 @@ def _entry_sk_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, op: _
                 for k in range(k_cols):
                     op.unsafe_bitcast[UInt64]()[unsafe_offset=r * k_cols + k] = SF64_ZERO if (k_cols > 1 and k == k_cols - 1) else node
             elif pinned:
+                # (lane w1049) each class's score less the starting scores' centre, `raw_pinned_link_kernel`'s words
                 for k in range(dim):
-                    op[unsafe_offset=r * (dim + 1) + k] = mp[unsafe_offset=r * dim + k]
-                op[unsafe_offset=r * (dim + 1) + dim] = Float32(0.0)
+                    op[unsafe_offset=r * (dim + 1) + k] = raw_centred(mp[unsafe_offset=r * dim + k], centre)
+                op[unsafe_offset=r * (dim + 1) + dim] = raw_centred(Float32(0.0), centre)
             else:
                 var lo = Float32(0)
                 var hi = Float32(0)

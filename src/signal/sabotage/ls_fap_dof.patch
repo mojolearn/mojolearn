@@ -1,7 +1,7 @@
 diff --git a/signal/lombscargle.mojo b/signal/lombscargle.mojo
 --- a/signal/lombscargle.mojo
 +++ b/signal/lombscargle.mojo
-@@ -317,7 +317,7 @@
+@@ -309,7 +309,7 @@
      """The false-alarm probability of power z in the normalization `norm` (LS_NORM_FAP_*, module note); w_eff = fmax Teff,
      n_eff = fmax T, gam = `ls_fap_scal_unit`'s."""
      var nh = dfrom_int(n - 1)

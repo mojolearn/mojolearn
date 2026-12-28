@@ -36,7 +36,7 @@ from autograd.amp_ops import (
     amp_scalars_at,  # amp-fix: a parameter group's scalars
 )
 from sequence.adafactor import (
-    op_lamb_upd_with, op_lamb_apply_all, op_af_alpha_with, op_af_row_with, op_af_col_with, op_af_vec_with, op_af_apply,
+    op_lamb_upd_with, op_lamb_apply_all, op_af_alpha_with, op_af_row_with, op_af_col_with, af_stack_col_with, op_af_vec_with, op_af_apply,
 )
 from sequence.vecar import op_scale
 from training.maximize import maximize_negate  # lane w703: maximize=True's sign flip (sequence/ops.mojo imports it too)
@@ -191,7 +191,10 @@ def op_amp_af_ema(t: Int, a: Args, which: Int):
     if which == 0:
         op_af_row_with(t, a, w)
     elif which == 1:
-        op_af_col_with(t, a, w)
+        if a.i2 != 0:  # (a tensor of more than two dimensions, lane w1047)
+            af_stack_col_with(t, a, w)
+        else:
+            op_af_col_with(t, a, w)
     else:
         op_af_vec_with(t, a, w)
 

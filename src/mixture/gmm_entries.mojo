@@ -178,7 +178,9 @@ def _gmm_score_device_run(
         var s = gaussian_mixture_score_samples_device(gmm_device_plan(), model, ctx, dx, n)
         copy_f32(s.unsafe_ptr(), MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=destination), n)
     elif operation == 1:
-        var r = gaussian_mixture_predict_proba_device(gmm_device_plan(), model, ctx, dx, n)
+        var r = gaussian_mixture_predict_proba_device(gmm_device_plan(), model, ctx, dx, n, out_word=min(destination, 0))
+        if destination < 0:
+            return  # left in the caller's hand-off slot (lane w1041)
         copy_f32(r.unsafe_ptr(), MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=destination),
                  n * model.n_components)
     elif operation == 2:

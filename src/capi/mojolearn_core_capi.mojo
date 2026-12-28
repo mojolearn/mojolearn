@@ -7487,8 +7487,11 @@ def _position_value_from_base(mut value: SchemaValue, name: String, base: Int, n
     element checked (`_given_position`) and less `base`, -1 kept. Once per such value of a call given a base.
     (w408a; the orchestrator's decision) A TEXT value of a param whose text form counts from 0 by its own format
     (SchemaParam.positions_text: GBDT's interaction_constraints, XGBoost's '[[0, 1], [2, 3]]') is refused in those
-    words for a caller of base 1, never read either way silently; a 0-based caller's text passes as before."""
-    if base != 0 and value.kind == SCHEMA_VALUE_TEXT and text_refused.byte_length() > 0:
+    words for a caller of base 1, never read either way silently; a 0-based caller's text passes as before. A WORD
+    (audit w1049a: HistGradientBoosting's interaction_cst 'pairwise' and 'no_interactions') writes no list, holds no
+    position and is every caller's: only a text that opens a bracket is that form."""
+    if (base != 0 and value.kind == SCHEMA_VALUE_TEXT and text_refused.byte_length() > 0
+            and value.text.find("[") >= 0):
         raise Error(text_refused)
     if ((value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY)
             and value.integer == Int64(SCHEMA_INTEGERS_BOOLS)):

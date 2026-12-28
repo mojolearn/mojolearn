@@ -23,7 +23,7 @@ WHAT THE GENERIC CALL ALREADY DID (core/schema/functions/causal.json): the array
 door's `admit_family`, the vectors float64 as `admit_family_f64`) and the finiteness of the required ones, in the doors'
 words; the option values (the reader); `device`. What is left is here, in the doors' order: the class of `p_model`
 (a LogisticRegressionPropensityModel state of this library: the CAUSAL member family, lane causal E3a),
-calibrate_p, the empty and length checks, the binary treatment with both arms, the open-unit scores, clip_bounds, the
+the empty and length checks, the binary treatment with both arms, the open-unit scores, clip_bounds, the
 trimming rule; then the work: compute_propensity_score fits the MODEL'S LogisticRegression member (its admitted
 settings, ensemble/meta_admit_causal.mojo: `logit_spec` + `logit_member` of the model, the door's) on this library's
 column, the given model's or, for p_model None, the door's default LogisticRegressionPropensityModel(clip_bounds=
@@ -36,7 +36,7 @@ column).
 THE REQUEST (all words borrowed until return; the generic call keeps the buffers):
   addresses (CAUSAL_FN_ADDRESSES):
     0 X (float32 rows x cols; 0: none), 1 treatment (float64), 2 X_pred (float32) or the propensity (float64),
-    3 y_true (float64), 4 uplift (float64), 5 treatment_pred (never read: the calibration it serves is refused),
+    3 y_true (float64), 4 uplift (float64), 5 treatment_pred (float64; read with calibrate_p),
     6 a lent float64 list (clip_bounds; trim_propensity's bounds pair), 7 a lent text (trim_propensity's bounds
     'crump'), 8 .. 16 outputs 0 .. 8 (per op, below), 17 the column's causal run entry (`NativeDescriptorCall`)
   ints (CAUSAL_FN_INTS):
@@ -70,11 +70,16 @@ from core.entry_table import EntryRef, entry_ref_call
 from core.member_families import MEMBER_FAMILY_CAUSAL
 from core.member_schema import schema_find
 from core.member_schema_state import MemberSchemaRecord
-from core.member_schema_types import SchemaValue
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT
+from core.member_abi import MemberCall, MemberMatrix, member_call, member_free, MEMBER_OP_FIT, MEMBER_OP_PREDICT
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk
 from core.member_state_table import member_state_find
 from core.member_state_drop import member_state_free_made, member_state_mint_or_free  # lane w904: the one hand-off
 from core.member_host_params import member_host_named_state
-from causal.common import F64P, F32P, any_not_binary, count_treated, any_outside_open_unit
+from causal.common import (
+    F64P, F32P, any_not_binary, count_treated, any_outside_open_unit, ptr32, tasks_for, to_f32,
+)
 from causal.causal_words import LogitSpec, TRIM_NONE, TRIM_BOUNDS, TRIM_CRUMP
 from causal.propensity import propensity_fit
 from causal.causal_plans import CAUSAL_KIND_PROPENSITY
@@ -113,6 +118,8 @@ comptime _A_T = 1
 comptime _A_P = 2
 comptime _A_Y = 3
 comptime _A_U = 4
+comptime _A_TP = 5
+comptime _I_TP = 10
 comptime _A_LIST = 6
 comptime _A_TEXT = 7
 comptime _A_OUT = 8
@@ -262,6 +269,56 @@ def _default_model(a: WP, q: WP) raises -> Int:
     return member_state_mint_or_free(made.plan, made.state, record^)
 
 
+#: the double-precision epsilon of causalml's calibration bounds
+comptime _EPS = 2.220446049250313e-16
+
+
+def _calibrated(scores: F64P, labels: F64P, m: Int) raises:
+    """calibrate_p=True (causalml's `calibrate`): the isotonic regression of the treatment on the m scores, its values
+    held to [2 eps, 1 - 2 eps] and an end below or above eps moved to eps * 1.001 inside, written over the scores. The
+    fit and its values are the library's one IsotonicRegression member (x_linear/xlinear_member.mojo, on this library's
+    column), which reads float32 scores and labels. One construction by name, one fit, one predict a call."""
+    var name = String("IsotonicRegression")
+    var index = schema_find(name)
+    if index < 0:
+        raise Error("RuntimeError: mojolearn core: no estimator named '" + name + "' in this library's schema")
+    var keys: List[String] = ["y_min", "y_max", "out_of_bounds"]
+    var values = List[SchemaValue]()
+    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0 * _EPS, String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0 - 2.0 * _EPS, String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("clip")))
+    var made = member_host_named_state(index, keys, values)
+    var call = MemberCall(made.plan.route, made.state)
+    var words = List[Float32](length=3 * m, fill=0.0)  # the scores, the labels, the calibrated scores
+    to_f32(scores, m, ptr32(words))
+    to_f32(labels, m, ptr32(words).unsafe_offset(m))
+    var at = Int(words.unsafe_ptr())
+    try:
+        call.x = MemberMatrix(at, m, 1)
+        call.y = MemberMatrix(at + 4 * m, m, 1)
+        _ = member_call(made.plan.member, MEMBER_OP_FIT, call)
+        call.y = MemberMatrix()
+        call.dst = MemberMatrix(at + 8 * m, m, 1)
+        _ = member_call(made.plan.member, MEMBER_OP_PREDICT, call)
+    finally:
+        member_free(made.plan, call)
+    var fitted = ptr32(words).unsafe_offset(2 * m)
+    var units = tasks_for(m, m)
+    var chunk = host_predict_chunk(m, units)
+
+    def bound(unit: Int) {imm chunk, imm m, imm fitted, imm scores}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's scores
+            var p = Float64(fitted[unsafe_offset=i])
+            if p < _EPS:
+                p = _EPS * 1.001
+            elif p > 1.0 - _EPS:
+                p = 1.0 - _EPS * 1.001
+            scores[unsafe_offset=i] = p
+
+    host_parallelize(bound, units)
+    _ = len(words)
+
+
 def _propensity(a: WP, q: WP) raises -> Int:
     """compute_propensity_score (the door's 7-argument `causal_propensity_fit`): the door's `who` is the model's
     class name for every refusal after the class check. Returns the fitted model's state handle (the given one, or
@@ -278,9 +335,6 @@ def _propensity(a: WP, q: WP) raises -> Int:
             raise Error("TypeError: compute_propensity_score: p_model must be None or a mojolearn "
                         + "LogisticRegressionPropensityModel (got " + entry[].record.name + ")")
         state = entry[].state
-    if q[unsafe_offset=_I_CALIBRATE] != 0:
-        raise Error("NotImplementedError: compute_propensity_score: calibrate_p=True (an isotonic calibration of the "
-                    + "scores) is not available; pass calibrate_p=False")
     _mat(q, _I_X, "X")
     var n = q[unsafe_offset=_I_X]
     var d = q[unsafe_offset=_I_X + 1]
@@ -308,6 +362,15 @@ def _propensity(a: WP, q: WP) raises -> Int:
             m = q[unsafe_offset=_I_P]
         _capacity(q, 0, m)
         _capacity(q, 1, d)
+        var calibrate = q[unsafe_offset=_I_CALIBRATE] != 0
+        var labels = a[unsafe_offset=_A_T]  # the treatment of the scored units: treatment_pred, else the fit's
+        if calibrate:
+            if a[unsafe_offset=_A_TP] != 0:
+                labels = a[unsafe_offset=_A_TP]
+                _ = _vec_n(q, _I_TP, m, "compute_propensity_score", "treatment_pred")
+            elif m != n:
+                raise Error("ValueError: compute_propensity_score: calibrate_p=True with X_pred needs treatment_pred, "
+                            + "the treatment of its " + String(m) + " rows")
         # RUN: the member's fit on this library's column (the device-work lock is the generic call's, held around this
         # entry: core/function_call.mojo), then the scores on the same column
         var fit = propensity_fit(F32P(unsafe_from_address=a[unsafe_offset=_A_X]), F64P(unsafe_from_address=a[unsafe_offset=_A_T]), n, d, spec)
@@ -321,6 +384,8 @@ def _propensity(a: WP, q: WP) raises -> Int:
         w.put_word(hi)
         w.put(_out(a, 0))
         _run(a, w)
+        if calibrate:
+            _calibrated(F64P(unsafe_from_address=_out(a, 0)), F64P(unsafe_from_address=labels), m)
         # PACK: coef_ (d float32), intercept_ (the word after them, widened), n_iter_, n_features_in_; the fit kept in
         # the model's state (Python's in-place attributes, causal_ipw_door.mojo:235-238)
         unsafe_memcpy(dest=F32P(unsafe_from_address=_out(a, 1)),

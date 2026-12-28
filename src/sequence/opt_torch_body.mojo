@@ -96,6 +96,11 @@ trait AdamValue(TrivialRegisterPassable):
         """The quotient (a true division), flushed."""
         ...
 
+    def larger(self, rhs: Self) -> Self:
+        """rhs where it is above self or a NaN, else self (torch.maximum of two running squares: one stated select, so
+        two equal values keep self's word on every column)."""
+        ...
+
 
 @fieldwise_init
 struct OneElement[FAST: Bool](AdamValue):
@@ -132,6 +137,10 @@ struct OneElement[FAST: Bool](AdamValue):
     def over(self, rhs: Self) -> Self:
         return Self(ftz(identical_div(self.v, rhs.v)))
 
+    @always_inline
+    def larger(self, rhs: Self) -> Self:
+        return rhs if (rhs.v > self.v or rhs.v != rhs.v) else self
+
 
 @fieldwise_init
 struct AdamStepped[V: AdamValue](TrivialRegisterPassable):
@@ -144,17 +153,11 @@ struct AdamStepped[V: AdamValue](TrivialRegisterPassable):
 
 
 @always_inline
-def torch_adam_step[V: AdamValue](
+def _adam_moments[V: AdamValue](
     p_in: V, g_in: V, m_in: V, v_in: V, adamw: Bool, weight_decay: Float32, decay_mul: Float32, beta1: Float32,
-    c1: Float32, beta2: Float32, c2: Float32, rt_bc2: Float32, eps: Float32, step_size: Float32,
-) -> AdamStepped[V]:
-    """(p', m', v', denom, q) of torch.optim.Adam / AdamW: contract 7.2, seams O1 .. O14, THE ONE SPELLING (lane w995,
-    2026-12-28): the compiled fit's op_opt, a bound optimizer's step and the GradScaler's gated step (through
-    `torch_adam_element`), the standalone optimizers' device kernels (training/checks/optimizer.mojo
-    adam_update_kernel, its gated form and the out-of-place pair), the host oracle and the host's lane schedule
-    (training/optimizer_host_rows.mojo adam_lanes) all run these statements. decay_mul = 1 - lr weight_decay (AdamW),
-    c1 = 1 - beta1, c2 = 1 - beta2, rt_bc2 = sqrt(1 - beta2^t), step_size = lr / (1 - beta1^t): host scalars, each
-    one rounding (`torch_adam_scalars`), the same on every lane."""
+    c1: Float32, beta2: Float32, c2: Float32,
+) -> Tuple[V, V, V]:
+    """Seams O1 .. O9 of `torch_adam_step`: the decayed parameter and the two new moments."""
     var g = g_in.flushed()  # O1
     var p = p_in.flushed()  # O2
     var mp = m_in.flushed()  # O3
@@ -168,12 +171,49 @@ def torch_adam_step[V: AdamValue](
     var m = V.every(c1).times_plus(g, ms)  # O6, FUSED
     var g2 = g.times(g)  # O7, PRODUCT (the square FIRST)
     var vs = V.every(beta2).times(vp)  # O8, PRODUCT
-    var v = V.every(c2).times_plus(g2, vs)  # O9, FUSED
-    var s = v.root()  # O10
+    return (p, m, V.every(c2).times_plus(g2, vs))  # O9, FUSED
+
+
+@always_inline
+def _adam_move[V: AdamValue](p: V, m: V, square: V, rt_bc2: Float32, eps: Float32, step_size: Float32) -> Tuple[V, V, V]:
+    """Seams O10 .. O14 of `torch_adam_step`: (p', denom, q) with `square` under the root."""
+    var s = square.root()  # O10
     var sd = s.over(V.every(rt_bc2))  # O11
     var dn = sd.plus(V.every(eps))  # O12, eps OUTSIDE the sqrt
     var q = m.over(dn)  # O13, a TRUE divide
-    return AdamStepped[V](V.every(-step_size).times_plus(q, p), m, v, dn, q)  # O14, FUSED
+    return (V.every(-step_size).times_plus(q, p), dn, q)  # O14, FUSED
+
+
+@always_inline
+def torch_adam_step[V: AdamValue](
+    p_in: V, g_in: V, m_in: V, v_in: V, adamw: Bool, weight_decay: Float32, decay_mul: Float32, beta1: Float32,
+    c1: Float32, beta2: Float32, c2: Float32, rt_bc2: Float32, eps: Float32, step_size: Float32,
+) -> AdamStepped[V]:
+    """(p', m', v', denom, q) of torch.optim.Adam / AdamW: contract 7.2, seams O1 .. O14, THE ONE SPELLING (lane w995,
+    2026-12-28): the compiled fit's op_opt, a bound optimizer's step and the GradScaler's gated step (through
+    `torch_adam_element`), the standalone optimizers' device kernels (training/checks/optimizer.mojo
+    adam_update_kernel, its gated form and the out-of-place pair), the host oracle and the host's lane schedule
+    (training/optimizer_host_rows.mojo adam_lanes) all run these statements. decay_mul = 1 - lr weight_decay (AdamW),
+    c1 = 1 - beta1, c2 = 1 - beta2, rt_bc2 = sqrt(1 - beta2^t), step_size = lr / (1 - beta1^t): host scalars, each
+    one rounding (`torch_adam_scalars`), the same on every lane. The statements stand in two inlined halves, the moments
+    and the move, because AMSGrad's step (`torch_amsgrad_step`) puts one select between them."""
+    var r = _adam_moments(p_in, g_in, m_in, v_in, adamw, weight_decay, decay_mul, beta1, c1, beta2, c2)
+    var moved = _adam_move(r[0], r[1], r[2], rt_bc2, eps, step_size)
+    return AdamStepped[V](moved[0], r[1], r[2], moved[1], moved[2])
+
+
+@always_inline
+def torch_amsgrad_step[V: AdamValue](
+    p_in: V, g_in: V, m_in: V, v_in: V, vmax_in: V, adamw: Bool, weight_decay: Float32, decay_mul: Float32,
+    beta1: Float32, c1: Float32, beta2: Float32, c2: Float32, rt_bc2: Float32, eps: Float32, step_size: Float32,
+) -> Tuple[V, V, V, V]:
+    """(p', m', v', vmax') of torch.optim.Adam / AdamW with amsgrad=True (lane w1047a; torch/optim/adam.py
+    `_single_tensor_adam`): `torch_adam_step`'s statements with vmax' = maximum(vmax, v') under the root. Both are sums
+    of squares, never -0.0, and `larger` states which word a tie keeps, so the maximum is one word on every column."""
+    var r = _adam_moments(p_in, g_in, m_in, v_in, adamw, weight_decay, decay_mul, beta1, c1, beta2, c2)
+    var vmax = vmax_in.flushed().larger(r[2])
+    var moved = _adam_move(r[0], r[1], vmax, rt_bc2, eps, step_size)
+    return (moved[0], r[1], r[2], vmax)
 
 
 @always_inline

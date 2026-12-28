@@ -130,7 +130,10 @@ from neighbors.neighbors_entry_table import nb_index_prepare_fold_call, nb_fold_
 from neighbors.neighbors_entry_table import NB_FOLD_TEST_NONE, NB_FOLD_TEST_COSINE, NB_FOLD_TEST_JS
 from core.member_abi import (
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_I64, MEMBER_HOME_DEVICE, MEMBER_DEVICE_X_PREDICT,
+    MEMBER_DEVICE_DST_PREDICT,
 )
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import MemberLeft, member_call_at, member_handoff_placed
 from core.member_device_io import (
     MemberHanded, MemberHandoff, member_handoff_finite, member_handoff_free, member_handoff_new, member_handoff_route,
     member_word_view, member_x_word,
@@ -1225,6 +1228,7 @@ def _fp_vote(slot: _SlotPtr, call: _CallPtr, estimator: String, labels: Int, pro
         if kind == NEIGHBOR_ALGORITHM_BRUTE:
             raise Error("mojolearn: internal error (please report it): a " + estimator + " member's vote over given neighbours needs a tree route")
         _ = _tree_neighbors(slot, call, estimator, kind, Int(dist.unsafe_ptr()), Int(idx.unsafe_ptr()))
+    call[].came_home()  # the neighbours' distances and numbers, which the vote uploads
     var entry = call[].route.entry.call
     if slot[].regressor:
         knn_vote_regress_run(entry, Int(dist.unsafe_ptr()), Int(idx.unsafe_ptr()), slot[].targets_addr, regress_dst,
@@ -1579,6 +1583,7 @@ def _request(slot: _SlotPtr, call: _CallPtr) raises -> KnnQueryRequest:
         # A fold-built index was gathered into the slot by the mint (`_own_points`): read its words from there.
         request.index = _search_points(slot)
         request.resident = True
+    call[].came_home()  # the search's distances, before the vote (neighbors/estimator.mojo `h_dist`)
     return request^
 
 
@@ -1755,10 +1760,69 @@ def _fp_predict(slot: _SlotPtr, call: _CallPtr, estimator: String) raises:
     _ = len(proba)
 
 
+def _blocks_placed(slot: _SlotPtr, call: _CallPtr, blocks: MemberHandoff, present: Bool) raises:
+    """A vote's class blocks (`blocks`, rows x each output's voted classes, output after output) in the member's layout, rows
+    x the class counts' sum, in the caller's hand-off slot (lane w1041): what `_predict_proba`, `_fp_predict_proba` and
+    `_member_radius_vote` do over host words, on the device. `present`: the vote knows the classes present in the fitted
+    rows alone (`present_off`); an absent class is 0."""
+    var rows = blocks.rows
+    var outputs = slot[].outputs
+    var width = slot[].class_off[outputs]
+    var starts = List[Int](length=width, fill=-1)
+    var steps = List[Int](length=width, fill=0)
+    for j in range(outputs):  # small-loop(the outputs' class columns, once per call)
+        var first = slot[].present_off[j] if present else slot[].class_off[j]
+        var m = (slot[].present_off[j + 1] if present else slot[].class_off[j + 1]) - first
+        for q in range(m):  # small-loop(one output's classes)
+            var column = slot[].class_off[j] + (Int(slot[].present[first + q]) if present else q)
+            starts[column] = rows * first + q
+            steps[column] = m
+    member_handoff_placed(call[].route, blocks, call[].dst.data, rows, starts, steps)
+
+
+def _proba_in_slot(slot: _SlotPtr, call: _CallPtr, estimator: String, voted: Bool) raises:
+    """predict_proba into a hand-off slot (lane w1041): the vote's probabilities stay on the device, written into the
+    caller's slot itself where they are its layout (one output, every class present), else into a slot of this call and
+    placed there (`_blocks_placed`). `voted`: the neighbours come from a search of their own (`_fp_vote`)."""
+    if not slot[].fitted:
+        raise Error("NotFittedError: mojolearn: call fit before predict")
+    var rows = call[].x.rows
+    var outputs = slot[].outputs
+    var width = slot[].class_off[outputs]
+    var present = slot[].present_off[outputs]
+    if call[].dst.rows != rows or call[].dst.cols != width:
+        raise Error("ValueError: the probability buffer holds one row of " + String(width)
+            + " class probabilities per row of X")
+    var whole = outputs == 1 and present == width
+    var blocks = MemberHandoff()
+    if not whole:
+        blocks = member_handoff_new(call[].route, rows, present)
+    try:
+        var word = call[].dst.data if whole else member_x_word(blocks.view())
+        if voted:
+            _whole(call, estimator)
+            var labels = List[Int32](length=max(rows * outputs, 1), fill=Int32(0))
+            _fp_vote(slot, call, estimator, Int(labels.unsafe_ptr()), word, True, 0)
+            _ = len(labels)
+        else:
+            var request = _request(slot, call)
+            var outcome = knn_classify_run(call[].route.entry.call, request, slot[].targets_addr,
+                Int(slot[].one_i32.unsafe_ptr()), word, Int(slot[].uniq.unsafe_ptr()), True, slot[].counts)
+            _brute_ran(slot, outcome)
+        if not whole:
+            _blocks_placed(slot, call, blocks, True)
+    finally:
+        member_handoff_free(blocks)
+
+
 def _predict_proba(slot: _SlotPtr, call: _CallPtr) raises:
     var estimator = _name(slot)
     if slot[].regressor:
         member_unsupported(estimator, MEMBER_OP_PREDICT_PROBA)
+    if call[].dst.data < 0:
+        _proba_in_slot(slot, call, estimator,
+                       slot[].fp or _search_kind(slot, slot[].k, call[].x.rows) != NEIGHBOR_ALGORITHM_BRUTE)
+        return
     if slot[].fp:
         _fp_predict_proba(slot, call, estimator)  # the fingerprint metrics (lane parity-large-a)
         return
@@ -2824,6 +2888,7 @@ def _member_radius_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             member_handoff_free(moved)
     else:
         nnz = _radius_csr(slot, call, estimator, slot[].radius, self_query, False, starts, ids, dist)
+    call[].came_home()  # the neighbour lists, which the vote uploads
     var counts = List[Int32](length=max(nq, 1), fill=Int32(0))
     var weighted = slot[].weights == 1
     var entry = call[].route.entry.call
@@ -2857,6 +2922,7 @@ def _member_radius_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var proba_held = List[Float32]()
     var labels = 0
     var proba = 0
+    var blocks = MemberLeft(MemberHandoff())  # several outputs' probabilities on the way to a hand-off dst
     if want_proba:
         if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != nq or call[].dst.cols != total:
             raise Error("ValueError: the probability buffer holds every output's class probabilities per row of X")
@@ -2864,6 +2930,9 @@ def _member_radius_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         labels = Int(labels_held.unsafe_ptr())
         if outputs == 1:
             proba = call[].dst.data  # one output: the vote's block IS n_queries x classes, row-major
+        elif call[].dst.data < 0:
+            blocks = MemberLeft(member_handoff_new(call[].route, nq, total))  # (lane w1041: a hand-off dst)
+            proba = member_x_word(blocks.slot.view())
         else:
             proba_held = List[Float32](length=max(nq * total, 1), fill=Float32(0.0))
             proba = Int(proba_held.unsafe_ptr())
@@ -2907,7 +2976,9 @@ def _member_radius_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         raise Error("ValueError: No neighbors found for test samples " + empty + "]), you can try using larger "
             + "radius, giving a label for outliers, or considering removing them from your dataset.")
     _ = len(counts)
-    if want_proba and outputs > 1:
+    if blocks.slot.given():
+        _blocks_placed(slot, call, blocks.slot, False)
+    elif want_proba and outputs > 1:
         # several outputs: the vote's blocks (each n_queries x its count, output after output) side by side
         var dst_ptr = _F32P(unsafe_from_address=call[].dst.data)
         var src_ptr = _F32P(unsafe_from_address=proba)
@@ -3594,7 +3665,8 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         # THE DEVICE HAND-OFF (lane w833; `MemberHanded` in the ABI entry): every search takes the query rows from a slot:
         # the resident one, the radius passes and the metric's move (neighbors/), the trees (cluster/space_tree_device
         # .mojo), the fingerprints' MinMax counts (x_neighbors/fp_dev.mojo)
-        var handed = MEMBER_DEVICE_X_PREDICT if member_handoff_route(call[].route) else 0
+        # A hand-off dst (lane w1041; `MemberHandedDst` there): the votes leave their values or probabilities in it
+        var handed = (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT) if member_handoff_route(call[].route) else 0
         if kind[].kind >= NB_KIND_RADIUS_CLASSIFIER:
             # lane M-NBR: the radius estimators' member form reads whole views (no fold form)
             if kind[].regressor:
@@ -3782,17 +3854,24 @@ def neighbors_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
     (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var given = _CallPtr(unsafe_from_address=address)
+        var given = member_call_at(address)
         # fingerprint counts are tested by their own search (its words, as for host rows)
         var counts = False
         if given[].x.home == MEMBER_HOME_HANDOFF and given[].state != 0:
-            counts = _fp_state(_SlotPtr(unsafe_from_address=_STORE.lookup(given[].state)))
+            counts = _fp_state(_STORE.state(given[].state))
         var handed = MemberHanded(given, operation, "KNeighbors", counts)
+        var left = MemberHandedDst(given, operation)
         var word = 0
         try:
+            if left.given:
+                var held = _STORE.state(given[].state)
+                left.refuse(_name(held), operation == MEMBER_OP_PREDICT and not held[].regressor,
+                            (given[].flags & MEMBER_FAMILY_QUERY) != 0)
+                left.open_slot(given)
             word = _neighbors_member(operation, address)
         finally:
-            handed.close(_CallPtr(unsafe_from_address=address))
+            left.close(given)
+            handed.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

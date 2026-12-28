@@ -268,9 +268,13 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM  # lane w925: `_rows_bits`
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_FIT_OUTPUT_SLOT  # `_rows_bits`
 from core.member_device_io import (
-    MemberHandoffSaved, member_handoff_enter, member_handoff_finite, member_handoff_route, member_is_handoff,
+    MemberHandoffSaved, member_handoff_enter, member_handoff_finite, member_handoff_route, member_handoff_write_view,
+    member_is_handoff, member_word_view,
 )
+from core.member_handed_dst import MemberHandedDst, MemberMadeSlot
+from core.member_predict_dst import member_call_at
 from core.member_abi import MEMBER_IMPORT_SET  # lane w14-core item 2: `_assigned`
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_ROWS_TOGETHER
 from core.member_abi import MEMBER_U8  # audit w743a: BernoulliRBM gibbs' booleans
@@ -1436,8 +1440,11 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     var w_output = 0
     var w_scratch = List[Float32]()
     var hold = _holds_fit_output(call)
+    var made = MemberMadeSlot(call, n, nc)  # lane w1042: W in a slot this fit makes, when a composition asks for one
     var held_w = List[UInt8]()
-    if hold:
+    if made.asked:
+        w_output = made.word()  # (n and nc are positive)
+    elif hold:
         held_w = List[UInt8](unsafe_uninit_length=n * nc * 4)  # nmf_run writes every word before a successful return
         w_output = Int(held_w.unsafe_ptr())
     elif call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -1480,7 +1487,9 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     slot[].scalars = [Float64(nc), Float64(d), Float64(result.iterations), result.error, Float64(result.loop_ns)]
     slot[].fitted = True
     slot[].looped = True  # `fit_loop_` (XDECOMP_BLOCK_FIT_LOOP): words 2 and 4
-    if hold:
+    if made.asked:
+        made.answer(call)
+    elif hold:
         dense_f32_result_take(call[].result_sink, n, nc, held_w^)
 
 
@@ -1603,8 +1612,11 @@ def _fit_nmf_batch_rows(slot: _Slot, call: _Call, held: SeqRows, partial: Bool) 
     var nc = start.components
     var w_output = 0
     var hold = _holds_fit_output(call)
+    var made = MemberMadeSlot(call, n, nc)  # lane w1042, as `_fit_nmf_rows`
     var held_w = List[UInt8]()
-    if hold:
+    if made.asked:
+        w_output = made.word()
+    elif hold:
         held_w = List[UInt8](unsafe_uninit_length=n * nc * 4)  # the fit writes every word before a successful return
         w_output = Int(held_w.unsafe_ptr())
     elif call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -1649,7 +1661,9 @@ def _fit_nmf_batch_rows(slot: _Slot, call: _Call, held: SeqRows, partial: Bool) 
     slot[].scalars = [Float64(nc), Float64(d), passes, error, Float64(steps), rho]
     slot[].fitted = True
     slot[].looped = not partial  # a fit ran (`_export_notices`)
-    if hold:
+    if made.asked:
+        made.answer(call)
+    elif hold:
         dense_f32_result_take(call[].result_sink, n, nc, held_w^)
 
 
@@ -2316,9 +2330,28 @@ def _kit_take(mut kit: DKit, a: Int) raises -> List[Float32]:
     return words^
 
 
+def _kit_slot_out(call: _Call, mut kit: DKit, a: Int, word: Int) raises:
+    """Matrix `a` into the hand-off slot whose address word is `word` (lane w1042): the kit's one download, which writes a
+    slot device to device (x_decomp/resident.mojo `dev_download_run`); a matrix a host step made goes up once, counted.
+    A matrix with words on both sides is copied on the device: its device words stand until a host write (`wrote_host`)."""
+    var count = kit.size(a)
+    if count < 1:
+        return
+    if kit.matrices[a].device >= 0:
+        kit.dev_download(kit.matrices[a].device, word, count)
+    else:
+        member_handoff_write_view(call[].route, member_word_view(word, kit.nrows(a), kit.ncols(a)), kit.at(a))
+
+
 def _kit_out(call: _Call, mut kit: DKit, a: Int, estimator: String) raises:
-    """Matrix `a` into the caller's buffer; a fit's own code asked with no dst (`_holds_fit_output`: a composition's step)
-    into the caller's result list."""
+    """Matrix `a` into the caller's buffer or hand-off slot; a fit's own code asked with no dst (`_holds_fit_output`: a
+    composition's step) into the caller's result list, or into the slot this fit makes (MEMBER_FIT_OUTPUT_SLOT)."""
+    var made = MemberMadeSlot(call, kit.nrows(a), kit.ncols(a))
+    if made.asked:
+        if made.slot.given():
+            _kit_slot_out(call, kit, a, made.word())
+        made.answer(call)
+        return
     if _holds_fit_output(call):
         var rows = kit.nrows(a)
         var cols = kit.ncols(a)
@@ -2329,6 +2362,9 @@ def _kit_out(call: _Call, mut kit: DKit, a: Int, estimator: String) raises:
     _dense(call[].dst, "the output buffer", estimator)
     if call[].dst.rows != kit.nrows(a) or call[].dst.cols != kit.ncols(a):
         raise Error("ValueError: the output buffer holds " + String(kit.ncols(a)) + " values per row of X")
+    if call[].dst.data < 0:  # (a hand-off slot's address word: `MemberHandedDst`)
+        _kit_slot_out(call, kit, a, call[].dst.data)
+        return
     kit.copy_out(a, call[].dst.data)
 
 
@@ -2503,7 +2539,8 @@ def _fit_dl(slot: _Slot, call: _Call) raises:
                                   Int(slot[].words[16]))
             var ci = _kit_start(slot, kit, XDECOMP_DL_INIT_WORD, XDECOMP_DL_PARAM_COUNT, XDECOMP_DL_INIT_WORD)
             var di = _kit_start(slot, kit, XDECOMP_DL_INIT_WORD + 3, XDECOMP_DL_PARAM_COUNT, XDECOMP_DL_INIT_WORD)
-            var fit = dl_dict_learning(kit, x, words, ci, di)
+            # (a negative dst: a hand-off slot, or the one this fit makes: lane w1042)
+            var fit = dl_dict_learning(kit, x, words, ci, di, project and call[].dst.data < 0)
             d = fit.d
             if project:
                 code = dl_split_sign(kit, fit.code) if dl_fit_split(project, slot[].words[7] != 0.0) else fit.code
@@ -4170,15 +4207,37 @@ def _mani_keep_one(slot: _Slot, call: _Call, mut run: MRun) raises:
             shared_slot_unlock(lock)
 
 
+def _mani_slot_out(call: _Call, mut run: MRun, a: Int, word: Int) raises:
+    """Matrix `a` into the hand-off slot whose address word is `word` (lane w1042), as `_kit_slot_out`; the route's own
+    image (0) alone copies device to device: a helper image of another mode has a store of its own."""
+    var count = run.n(a)
+    if count < 1:
+        return
+    if run.on_dev(a) and run.mats[a].image == 0:
+        _ = run.hcall(0, XD_DEV_DOWNLOAD, [word], [run.did_of(a), count])
+    else:
+        member_handoff_write_view(call[].route, member_word_view(word, run.r(a), run.c(a)), run.addr(a))
+
+
 def _mani_out(call: _Call, mut run: MRun, a: Int, estimator: String) raises:
-    """`mk_out2` into the caller's buffer: a device result comes down once. A fit's own embedding asked with no dst
-    (`_holds_fit_output`: a composition's step) goes into the caller's result list."""
+    """`mk_out2` into the caller's buffer or hand-off slot: a device result comes down once, or not at all. A fit's own
+    embedding asked with no dst (`_holds_fit_output`: a composition's step) goes into the caller's result list, or into
+    the slot this fit makes (MEMBER_FIT_OUTPUT_SLOT)."""
+    var made = MemberMadeSlot(call, run.r(a), run.c(a))
+    if made.asked:
+        if made.slot.given():
+            _mani_slot_out(call, run, a, made.word())
+        made.answer(call)
+        return
     if _holds_fit_output(call):
         dense_f32_result(call[].result_sink, run.r(a), run.c(a), run.addr(a))
         return
     _dense(call[].dst, "the output buffer", estimator)
     if call[].dst.rows != run.r(a) or call[].dst.cols != run.c(a):
         raise Error("ValueError: the output buffer holds " + String(run.c(a)) + " values per row of X")
+    if call[].dst.data < 0:  # (a hand-off slot's address word: `MemberHandedDst`)
+        _mani_slot_out(call, run, a, call[].dst.data)
+        return
     var count = run.n(a)
     if count > 0:
         var src = run.addr(a)
@@ -5811,8 +5870,17 @@ def _rows_bits(call: _Call) raises -> Int:
             if (kind == XDECOMP_KIND_FA or kind == XDECOMP_KIND_LDA or kind == XDECOMP_KIND_ENVELOPE
                     or kind == XDECOMP_KIND_RBM):
                 bits |= MEMBER_DEVICE_X_PREDICT
+            if kind == XDECOMP_KIND_ENVELOPE and held[].words[4] > 0.0:
+                bits |= MEMBER_DEVICE_DST_PREDICT  # EllipticEnvelope's decisions, as a transform's below (`_kit_out`)
             if kind != XDECOMP_KIND_ENVELOPE and kind != XDECOMP_KIND_MDS and kind != XDECOMP_KIND_CMDS:
-                bits |= MEMBER_DEVICE_X_TRANSFORM
+                # lane w1042: and each leaves its transform in a hand-off dst, where it downloaded it: the pool's one
+                # download writes a slot (x_decomp/resident.mojo `dev_download_run`; NMF's W is solved on the device for
+                # it, x_decomp/nmf_owner.mojo)
+                bits |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+                if _is_nmf(kind) or kind == XDECOMP_KIND_DL or _is_mani(kind):
+                    # what the fit itself answers of its rows (W, the code, the embedding: MEMBER_FIT_OUTPUT_HELD), in a
+                    # slot the fit makes
+                    bits |= MEMBER_FIT_OUTPUT_SLOT
             return bits
     return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
 
@@ -6115,17 +6183,24 @@ def xdecomp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     """The member entry of the XDecomp family (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var call = _Call(unsafe_from_address=address)
+        var call = member_call_at(address)
         var handed = member_is_handoff(call[].x)  # (lane w925: every operation; one compare for a host X)
         var saved = MemberHandoffSaved(call[].x, call[].flags)
+        var dst = MemberHandedDst(call, operation, "XDECOMP", True)  # (lane w1042; one compare for a host dst)
         var word = 0
+        var done = False
         try:
+            if dst.predicts:
+                dst.refuse(_name(_STORE.state(call[].state)), operation == MEMBER_OP_PREDICT)
+                dst.open_slot(call)
             if handed:
                 _handed_enter(call, operation)
             word = _xdecomp_member(operation, address)
+            done = True
         finally:
             if handed:
                 saved.restore(call)
+            dst.close(call, done)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

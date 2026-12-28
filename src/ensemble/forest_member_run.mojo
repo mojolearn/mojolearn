@@ -1452,6 +1452,7 @@ def _query_handoff(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrig
     if slot[].route == FOREST_ROUTE_SEQUENTIAL or slot[].route == FOREST_ROUTE_STRICT:
         q.x_fold = List[Float32](length=x.rows * x.cols, fill=0.0)
         member_handoff_read_view(call[].route, x, Int(q.x_fold.unsafe_ptr()))
+        call[].crossed += 1
         q.x = MemberMatrix(Int(q.x_fold.unsafe_ptr()), x.rows, x.cols, MEMBER_F32)
     return q^
 
@@ -3519,6 +3520,7 @@ def _predict_handed(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOri
     finally:
         call[].dst = view
     member_handoff_write_view(call[].route, view, at)
+    call[].crossed += 1
     _ = len(home)  # written by the call above and read by the upload
 
 

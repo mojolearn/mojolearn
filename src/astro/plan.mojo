@@ -68,10 +68,15 @@ comptime ASTRO_OP_PROPAGATE_RK4 = 20
 comptime ASTRO_OP_PROPAGATE_RK45 = 21
 comptime ASTRO_OP_PROPAGATE_LEAPFROG = 22
 comptime ASTRO_OP_PROPAGATE_YOSHIDA4 = 23
-#: the frames (8 .. 11) on an ellipsoid the call gives, F_ELL's words, are operations of their own, each this much past its
-#: WGS-84 one, whose words are constants of its code
-comptime ASTRO_OP_GIVEN = 16
+#: the frames (8 .. 11, in their order) on an ellipsoid the call gives, F_ELL's words: operations of their own, for a WGS-84
+#: frame's words are constants of its code
+comptime ASTRO_OP_GEODETIC_TO_ECEF_GIVEN = 24
+comptime ASTRO_OP_ECEF_TO_GEODETIC_GIVEN = 25
+comptime ASTRO_OP_TO_LOCAL_GIVEN = 26
+comptime ASTRO_OP_FROM_LOCAL_GIVEN = 27
 comptime ASTRO_OPERATIONS = 28
+#: how far a frame's operation on a given ellipsoid is past its WGS-84 one (no code of the table)
+comptime ASTRO_GIVEN_SHIFT = ASTRO_OP_GEODETIC_TO_ECEF_GIVEN - ASTRO_OP_GEODETIC_TO_ECEF
 
 #: The most buffer slots of one call (inputs, outputs and the scratch slot together).
 comptime ASTRO_SLOTS = 9
@@ -153,8 +158,8 @@ def astro_slots(op: Int) -> Tuple[Int, Int]:
         return (1, 1)
     if op == ASTRO_OP_QUAT_TO_EULER or op == ASTRO_OP_EULER_TO_QUAT:
         return (1, 1)
-    if op > ASTRO_OP_PROPAGATE_YOSHIDA4 and op < ASTRO_OPERATIONS:
-        return astro_slots_of_frame(op - ASTRO_OP_GIVEN)
+    if op >= ASTRO_OP_GEODETIC_TO_ECEF_GIVEN and op <= ASTRO_OP_FROM_LOCAL_GIVEN:
+        return astro_slots_of_frame(op - ASTRO_GIVEN_SHIFT)
     if op >= ASTRO_OP_GEODETIC_TO_ECEF and op <= ASTRO_OP_FROM_LOCAL:
         return astro_slots_of_frame(op)
     if op == ASTRO_OP_ECI_ROTATE:

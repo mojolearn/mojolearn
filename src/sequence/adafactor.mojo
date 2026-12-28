@@ -222,6 +222,88 @@ def op_af_update_mat(t: Int, a: Args):
     st(a.p4, t, _upd(ve, ld(a.p0, t), a.f0))
 
 
+# ------------------------------------------------------------------ a tensor of more than two dimensions (lane w1047)
+#: torch's Adafactor (and transformers') factors the LAST TWO dimensions, the ones before them a batch of matrices: a row
+#: factor for every (matrix, row), a column factor for every (matrix, column), each matrix's rows divided by their own
+#: mean. The norms of the parameter and of the update are the whole tensor's, so every other launch is a matrix's with
+#: rows = matrices x R. THE COLUMNS WORD carries the count of matrices beside C through every request of the step: C for a
+#: matrix, 0 for a vector, C + (matrices << 32) for a stack, so a matrix's or vector's words are what they were.
+
+
+@always_inline
+def af_columns(word: Int) -> Int:
+    """C of a columns word."""
+    return word & 0xFFFFFFFF
+
+
+@always_inline
+def af_matrices(word: Int) -> Int:
+    """The count of matrices of a columns word: 0 for a vector or one matrix."""
+    return word >> 32
+
+
+@always_inline
+def af_col_floats(word: Int) -> Int:
+    """The floats of the column factor of a columns word: 0 for a vector."""
+    return af_columns(word) * max(af_matrices(word), 1)
+
+
+@always_inline
+def af_elements(rows: Int, word: Int) -> Int:
+    """The elements of a tensor of `rows` rows (every matrix's) and this columns word."""
+    return rows * af_columns(word) if word > 0 else rows
+
+
+def af_shape_words(shape: List[Int], first: Int, rank: Int) -> Tuple[Int, Int]:
+    """(rows, columns word) of the tensor whose `rank` extents start at shape[first]: a scalar is a vector of one."""
+    if rank < 2:
+        return (shape[first] if rank == 1 else 1, 0)
+    var matrices = 1
+    for k in range(rank - 2):  # small-loop(a tensor's rank)
+        matrices *= shape[first + k]
+    var columns = shape[first + rank - 1]
+    return (matrices * shape[first + rank - 2], columns + (matrices << 32) if rank > 2 else columns)
+
+
+comptime AF_STACK_COL = 0
+comptime AF_STACK_MEAN = 1
+comptime AF_STACK_UPDATE = 2
+
+
+@always_inline
+def af_stack_col_with(t: Int, a: Args, w: Float32):
+    """AF_STACK_COL with its weight given (op_af_col_with's rule)."""
+    var R = a.i0
+    var C = a.i1
+    var b = t // C
+    var nrm = ftz(identical_sqrt(_sumsq(a.p0, b * R * C + t - b * C, R, C)))
+    st(a.p1, t, lerp(ld(a.p1, t), div(mul(nrm, nrm), Float32(R)), w))
+
+
+def op_af_stack(t: Int, a: Args):
+    """The three launches of a stack of matrices that a matrix's kernels cannot make, by i3; i0 R (one matrix's), i1 C.
+    AF_STACK_COL, t = (matrix b, column c): p1[t] = lerp(p1[t], ||g_b[:, c]||^2 / R, f0), p0 the gradient.
+    AF_STACK_MEAN, t = b: p1[b] = max(mean of matrix b's R words of p0, f0).
+    AF_STACK_UPDATE, t an element: p4[t] = rsqrt(max(row col / mean, f0)) g: p0 the gradient, p1 the rows, p2 the columns,
+    p3 the means. The same chains and statements as op_af_col, op_af_rmean and op_af_update_mat."""
+    var R = a.i0
+    var C = a.i1
+    if a.i3 == AF_STACK_COL:
+        af_stack_col_with(t, a, a.f0)
+    elif a.i3 == AF_STACK_MEAN:
+        var s = Float32(0.0)
+        for k in range(R):
+            s = add(s, ld(a.p0, t * R + k))
+        # (`max` for the Metal compiler fault of op_af_alpha)
+        st(a.p1, t, max(div(s, Float32(R)), a.f0))
+    else:
+        var r = t // C
+        var c = t - r * C
+        var b = r // R
+        var ve = div(mul(ld(a.p1, r), ld(a.p2, b * C + c)), ld(a.p3, b))
+        st(a.p4, t, _upd(ve, ld(a.p0, t), a.f0))
+
+
 def op_af_vec(t: Int, a: Args):
     """p1[t] = lerp(p1[t], g^2, f0); p2[t] = rsqrt(max(p1[t], f1)) g."""
     op_af_vec_with(t, a, a.f0)

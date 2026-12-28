@@ -12,6 +12,7 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from core.shared_slot import SharedSlot
 from transformer.causal_lm_entry_table_sessions import (
     CAUSAL_SESSIONS_SCHEMA, CAUSAL_SESSIONS_OPERATIONS, CAUSAL_SESSION_PROGRAM_READ, CAUSAL_SESSION_PROGRAM_RELEASE,
+    CAUSAL_SESSION_WARP,
 )
 from transformer.causal_program_entry import causal_program_operation
 
@@ -22,7 +23,7 @@ comptime MAMBA_PROGRAMS_NAME = ("MojolearnCausalProgramsMambaIdenticalV1" if GLO
 def causal_sessions_mamba_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                              result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
-        if op != CAUSAL_SESSION_PROGRAM_READ and op != CAUSAL_SESSION_PROGRAM_RELEASE:
+        if op != CAUSAL_SESSION_PROGRAM_READ and op != CAUSAL_SESSION_PROGRAM_RELEASE and op != CAUSAL_SESSION_WARP:
             raise Error("causal lm sessions: a Mamba image serves only the decode program")
         if na < 0 or na > 4096 or np < 0 or np > 4096 or nf < 0 or nf > 64:
             raise Error("causal lm sessions native ABI: invalid span")

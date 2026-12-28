@@ -1,0 +1,12 @@
+diff --git a/sequence/cnn_classifier_program.mojo b/sequence/cnn_classifier_program.mojo
+--- a/sequence/cnn_classifier_program.mojo
++++ b/sequence/cnn_classifier_program.mojo
+@@ -509,7 +509,7 @@
+     var negate: List[Int] = [0]
+     var below = s.run_op(OPS_LOGICAL, one, negate, none)
+     temps.append(below)
+-    var pair: List[Int] = [below, above]
++    var pair: List[Int] = [above, below]  # SABOTAGE w1047-cnn-multilabel-codes: a label's words are exchanged, both columns
+     var axis: List[Int] = [1]
+     var both = s.run_op(OPS_CONCAT, pair, axis, none)
+     temps.append(both)

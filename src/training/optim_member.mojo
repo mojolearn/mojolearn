@@ -53,7 +53,7 @@ THE C FORM (core/schema/nn_optim.json):
   (training/module_live_params.mojo): the adapter holds no arrays, and every method that reads or writes the parameters
   reaches the model itself: the steps and the gradients' moves run in the model's own library, on its storage there (lane w605:
   `_live_call`; sequence/model_live_step.mojo), every optimizer and every parameter group (one update range a group;
-  lane w703), a fast library's amsgrad too (lane w703c); step_all_reduce and join run their one body over VIEWS of the
+  lane w703), amsgrad too (lane w703c); step_all_reduce and join run their one body over VIEWS of the
   model's params_ put in front of the call's gradient vectors cut into views (`_live_distributed`), nothing copied. An
   optimizer bound to arrays pays one Int compare.
 
@@ -114,9 +114,8 @@ from training.optimizer_public_common import (
 )
 from training.optimizer_config import (
     optimizer_validate_accumulation, optimizer_validate_nesterov_momentum, optimizer_validate_nesterov_dampening,
-    optimizer_keyword_refusal,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from training.amsgrad_scalars import amsgrad_step_scalars
 # lane w605a: a bound SGD / Adam / AdamW's bias corrections, the standalone optimizer's own (contract step_scalars)
 from checks.numerics import ftz, identical_div, identical_sqrt
 from training.checks.optimizer_contract import pow_int_f32
@@ -142,6 +141,7 @@ from sequence.opt_entry_device import seq_opt_device_v1
 from max.gpu.host import DeviceBuffer  # lane w701b: a caller's device gradient, filled where it lies
 from sequence.exec_device import DeviceExec, sequence_ctx
 from sequence.exec import HostExec
+from sequence.adafactor import af_col_floats, af_shape_words  # Adafactor's factors of a tensor of any rank (lane w1047)
 from autograd.session_tensor_io import session_address_of, session_at, session_tensor_new
 from training.optimizer_public import resident_param_copy_to
 from training.host.optimizer_public_host import host_resident_param_copy_to
@@ -486,7 +486,7 @@ struct OptimSlot(Movable, Defaultable):
     # schedule's) deleted 2026-12-23 by lane w662 (task O); code recoverable at 39dcd3ae75. A schedule holds its
     # optimizer and writes each group's lr through `_group_lr_set` (training/optim_rates.mojo).
     var base: OptHyper        # the constructor's options (a group's keys are applied over them at bind)
-    var amsgrad: Bool         # fast-kernels2: Adam / AdamW amsgrad=True (a fast GPU library only; read once at NEW)
+    var amsgrad: Bool         # fast-kernels2: Adam / AdamW amsgrad=True (read once at NEW)
     var lr: Float64           # the optimizer-wide lr (an ungrouped optimizer's group 0 reads it)
     var initial_lr: Float64   # lane w662: the one group's "initial_lr" of a sequence / configure-only optimizer (NaN)
     var lr_used: Float64      # lr_ (NaN: None)
@@ -1190,18 +1190,9 @@ def _new(call: _CallPtr) raises:
             g.hyper = OptHyper(body, 0, maximize, w.word(1, 1e-3), w.word(2, 0.9), w.word(3, 0.999), w.word(4, 1e-8),
                                w.word(5, 0.0), 0.0, 0.0, 0.0)
             # fast-kernels2 (2026-12-07): amsgrad (word 14). Lane w655 (task O, hunk "amsgrad"): torch's sixth
-            # positional, default False, packed 0 / 1 (was None -1 by default, any given value refused in an identical
-            # library); only True is refused here: by an identical library, in the words the schema used, and by the
-            # CPU column, whose optimizer table has no amsgrad step. A fast GPU library runs
-            # training/adam_amsgrad_fast.mojo for True. Read once here, never per step.
-            if w.word(14, 0.0) != 0.0:
-                comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-                    optimizer_keyword_refusal("amsgrad", "Adam")
-                elif MEMBER_ROUTE_COLUMN_HOST:
-                    raise Error("TypeError: mojolearn." + name + ": amsgrad=True is served by a fast GPU library; "
-                        + "this CPU library has no amsgrad step (amsgrad=False is the plain step)")
-                else:
-                    slot.amsgrad = True
+            # positional, default False, packed 0 / 1. Served in every mode on every column (training/amsgrad_scalars.mojo;
+            # an identical library and the CPU column refused it before lane w1047a). Read once here, never per step.
+            slot.amsgrad = w.word(14, 0.0) != 0.0
         slot.accumulation = accumulation
         slot.resident_wanted = w.int_word(8, -1)
         slot.lr = g.hyper.lr
@@ -1422,8 +1413,6 @@ def _seq_bind_one(slot: _SlotPtr, arr: _Arrays, first: Int, J: Int) raises:
         var rank = arr.rank(first + i)
         if slot[].kind == OPTIM_LAMB and n < 1:
             raise Error("TypeError: LAMB params must be nonempty")
-        if slot[].kind == OPTIM_ADAFACTOR and rank != 1 and rank != 2:
-            raise Error("NotImplementedError: Adafactor parameters must have one or two dimensions")
         slot[].sizes.append(n)
         slot[].ranks.append(rank)
         for axis in range(rank):  # small-loop(a tensor's rank)
@@ -1459,10 +1448,10 @@ def _seq_bind_made(slot: _SlotPtr, J: Int) raises:
         var at = 0
         for i in range(J):  # driver-loop: over Adafactor's factored state per tensor (construction, once)
             var rank = slot[].ranks[i]
-            var rows = slot[].shapes[at]
-            slot[].slots.append(List[Float32](length=max(rows, 1), fill=Float32(0)))
-            if rank == 2:
-                slot[].slots.append(List[Float32](length=max(slot[].shapes[at + 1], 1), fill=Float32(0)))
+            var factors = af_shape_words(slot[].shapes, at, rank)  # (lane w1047: any rank, torch's last two dimensions)
+            slot[].slots.append(List[Float32](length=max(factors[0], 1), fill=Float32(0)))
+            if rank >= 2:
+                slot[].slots.append(List[Float32](length=max(af_col_floats(factors[1]), 1), fill=Float32(0)))
             else:
                 slot[].slots.append(List[Float32]())
             at += rank
@@ -2811,11 +2800,11 @@ def _seq_step_one(slot: _SlotPtr, homes: _StepHomes, first: Int, J_all: Int, cli
             slot[].a.append(Int(second.unsafe_ptr()) if len(second) > 0 else Int(slot[].slots[2 * i].unsafe_ptr()))
         var s = 0
         for i in range(J):  # driver-loop: rows
-            slot[].p.append(slot[].shapes[s])
+            slot[].p.append(af_shape_words(slot[].shapes, s, slot[].ranks[i])[0])
             s += slot[].ranks[i]
         s = 0
-        for i in range(J):  # driver-loop: cols (0 for a vector)
-            slot[].p.append(slot[].shapes[s + 1] if slot[].ranks[i] == 2 else 0)
+        for i in range(J):  # driver-loop: columns words (0 for a vector)
+            slot[].p.append(af_shape_words(slot[].shapes, s, slot[].ranks[i])[1])
             s += slot[].ranks[i]
     else:
         for i in range(len(slot[].slots)):  # small-loop(two or three state slots)
@@ -2852,7 +2841,7 @@ def _seq_sync(slot: _SlotPtr) raises:
         for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (one handle each, once per read)
             slot[].a.append(Int(slot[].slots[2 * i].unsafe_ptr()))
             ref second = slot[].slots[2 * i + 1]
-            slot[].a.append(Int(second.unsafe_ptr()) if slot[].ranks[i] == 2 and len(second) > 0 else 0)
+            slot[].a.append(Int(second.unsafe_ptr()) if slot[].ranks[i] >= 2 and len(second) > 0 else 0)
             slot[].a.append(0)
     else:
         for i in range(len(slot[].slots)):  # small-loop(the state slots)
@@ -2897,7 +2886,7 @@ def _adafactor_names(model: _SlotPtr, slot: _SlotPtr, i: Int, tensor: Int) -> Li
     transpose, so its stored rows' factor is PyTorch's col_var and its columns' the row_var (lane w703a: they were
     answered and read exchanged)."""
     var names = List[String]()
-    if slot[].ranks[i] == 2:
+    if slot[].ranks[i] >= 2:
         if model[].live.handle != 0 and module_live_relaid(model[].live, tensor):
             names.append(String("col_var"))
             names.append(String("row_var"))
@@ -2970,7 +2959,7 @@ def _adafactor_load_apply(slot: _SlotPtr, lr: Float64, options: List[Float64], m
     and options taken, the host slots marked current, as the `state` setter does (`_set_state`: words 4 / 5 / 6)."""
     var c = 0
     for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (each factor swapped in)
-        var count = 2 if slot[].ranks[i] == 2 else 1
+        var count = 2 if slot[].ranks[i] >= 2 else 1
         for k in range(count):  # small-loop(one parameter's one or two factors)
             swap(slot[].slots[2 * i + k], copies[c])
             c += 1
@@ -4178,13 +4167,12 @@ def _seq_put_group(slot: _SlotPtr, gi: Int, at: Int, words: List[Float64], mut s
         var cols = 0
         var s = 0
         for i in range(count):  # small-loop(the group's tensors)
-            var rank = shapes.ranks[i]
-            whole = whole and (rank == 1 or rank == 2)
             if not whole:
                 break
-            rows += shapes.shapes[s]
-            cols += shapes.shapes[s + 1] if rank == 2 else 0
-            s += rank
+            var factors = af_shape_words(shapes.shapes, s, shapes.ranks[i])
+            rows += factors[0]
+            cols += af_col_floats(factors[1])
+            s += shapes.ranks[i]
         whole = whole and len(state[1]) == rows and len(state[2]) == cols and len(state[3]) == 0
     else:
         var k = 2 if kind == OPTIM_LAMB else 3
@@ -4951,7 +4939,7 @@ def _live_distributed(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
 def _live_form_of(slot: _SlotPtr) -> Int:
     var kind = slot[].kind
     if slot[].amsgrad:
-        return LIVE_FORM_AMSGRAD  # (a fast GPU library only: sequence/model_live_amsgrad_fast.mojo)
+        return LIVE_FORM_AMSGRAD  # (sequence/model_live_amsgrad.mojo; the CPU column: sequence/model_live_host.mojo)
     if kind == OPTIM_LAMB:
         return LIVE_FORM_LAMB
     if kind == OPTIM_ADAFACTOR:
@@ -4996,10 +4984,10 @@ def _live_shapes(slot: _SlotPtr, mut rows: List[Int], mut cols: List[Int]):
         var gs = _seq_group(slot, gi)
         var s = 0
         for i in range(len(gs[].ranks)):  # driver-loop: over the group's parameter tensors (their shape words)
-            var rank = gs[].ranks[i]
-            rows.append(gs[].shapes[s] if rank >= 1 else 1)
-            cols.append(gs[].shapes[s + 1] if rank == 2 else 0)
-            s += rank
+            var factors = af_shape_words(gs[].shapes, s, gs[].ranks[i])
+            rows.append(factors[0])
+            cols.append(factors[1])
+            s += gs[].ranks[i]
 
 
 def _live_head(slot: _SlotPtr, phase: Int, grad: Int):
@@ -5048,15 +5036,15 @@ def _live_state_entries(slot: _SlotPtr) raises:
             continue
         var s = 0
         for i in range(len(gs[].ranks)):  # driver-loop: over the group's parameter tensors (a factor pair each)
-            var rank = gs[].ranks[i]
-            var rows = gs[].shapes[s] if rank >= 1 else 1
-            var cols = gs[].shapes[s + 1] if rank == 2 else 0
+            var factors = af_shape_words(gs[].shapes, s, gs[].ranks[i])
+            var rows = factors[0]
+            var cols = af_col_floats(factors[1])
             module_live_add_state(live, 0, row_at, rows, Int(gs[].slots[2 * i].unsafe_ptr()))
             if cols > 0:
                 module_live_add_state(live, 1, col_at, cols, Int(gs[].slots[2 * i + 1].unsafe_ptr()))
             row_at += rows
             col_at += cols
-            s += rank
+            s += gs[].ranks[i]
 
 
 @always_inline
@@ -5171,16 +5159,6 @@ def _live_device_address(arr: _Arrays, i: Int, writes: Bool, name: String, metho
     return Int(_I64P(unsafe_from_address=record)[unsafe_offset=0])
 
 
-def _live_amsgrad_scalars(h: OptHyper, t: Int) -> Tuple[Float32, Float32]:
-    """A bound amsgrad's two host scalars of step t: those of the same optimizer over arrays
-    (training/amsgrad_step_fast.mojo; lane w703c). A `fast` library's alone: an identical one refuses amsgrad at NEW."""
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        from training.adam_amsgrad_fast import amsgrad_scalars
-        return amsgrad_scalars(h.lr, h.beta1, h.beta2, t)
-    else:
-        return (Float32(0.0), Float32(0.0))
-
-
 def _live_torch_ranges(slot: _SlotPtr) raises:
     """The torch trio's update ranges: each parameter group's packed words with its op_opt kind (SGD 0, Adam 1, AdamW
     2: sequence/ops.mojo's codes are the member's; the group's own, AdamW's for Adam(decoupled_weight_decay=True)), flags
@@ -5212,11 +5190,10 @@ def _live_torch_ranges(slot: _SlotPtr) raises:
         if not sgd:
             f5 = ftz(identical_div(lr32, ftz(Float32(1.0) - pow_int_f32(cfg.f1, t))))
             f6 = ftz(identical_sqrt(ftz(Float32(1.0) - pow_int_f32(cfg.f2, t))))
-        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-            if slot[].amsgrad:
-                var sc = _live_amsgrad_scalars(h, t)
-                f5 = sc[0]
-                f6 = sc[1]
+        if slot[].amsgrad:  # (the words above in an identical library; a fast one's step forms them in float64)
+            var sc = amsgrad_step_scalars(h.lr, h.beta1, h.beta2, t)
+            f5 = sc[0]
+            f6 = sc[1]
         if not sgd or cfg.f1 == Float32(0.0):
             module_live_add_range(live, g.first, g.count, h.kind, cfg.flags, t, h.maximize, Float64(lr32),
                                   Float64(cfg.f1), Float64(cfg.f2), Float64(cfg.eps), Float64(cfg.wd), Float64(f5),

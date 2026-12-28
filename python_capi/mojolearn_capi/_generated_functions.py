@@ -1992,7 +1992,7 @@ _F_survival_add_covariate_to_timeline = _Function('survival.add_covariate_to_tim
 _FD_F_survival_add_covariate_to_timeline = (False, True, False, 'cumsum_', 0.0)
 
 
-def add_covariate_to_timeline(long_form, cv_id, cv_time, cv_values, id_col, event_col, start_col, stop_col, add_enum=_FD_F_survival_add_covariate_to_timeline[0], overwrite=_FD_F_survival_add_covariate_to_timeline[1], cumulative_sum=_FD_F_survival_add_covariate_to_timeline[2], cumulative_sum_prefix=_FD_F_survival_add_covariate_to_timeline[3], delay=_FD_F_survival_add_covariate_to_timeline[4]):
+def add_covariate_to_timeline(long_form, cv_id, cv_time, cv_values, id_col, event_col, start_col, stop_col, add_enum=_FD_F_survival_add_covariate_to_timeline[0], overwrite=_FD_F_survival_add_covariate_to_timeline[1], cumulative_sum=_FD_F_survival_add_covariate_to_timeline[2], cumulative_sum_prefix=_FD_F_survival_add_covariate_to_timeline[3], delay=_FD_F_survival_add_covariate_to_timeline[4], *, cv_cols=None):
     """Each subject's (start, stop] intervals split at the times its covariates change (lifelines'
     add_covariate_to_timeline), the long table a time-varying Cox fit reads.
 
@@ -2006,6 +2006,9 @@ def add_covariate_to_timeline(long_form, cv_id, cv_time, cv_values, id_col, even
         The time of each change (lifelines' duration_col of cv).
     cv_values : array (F64)
         The covariates' values from each change on (a row holding a NaN is dropped, as lifelines' cv.dropna()).
+    cv_cols : array (F64), optional
+        With overwrite=False, the position in long_form of the column that has the name of each column of cv_values,
+        or -1 for a covariate long_form does not have. None: the covariate columns of long_form in their order.
     id_col : int
         Position of the id column of long_form.
     event_col : int
@@ -2017,8 +2020,10 @@ def add_covariate_to_timeline(long_form, cv_id, cv_time, cv_values, id_col, even
     add_enum : bool, default=False
         Also return each interval's number within its subject (1, 2, ...).
     overwrite : bool, default=True
-        Must be True: lifelines' overwrite=False adds a change to the base column of the same name, which a table
-        given by position has not.
+        False adds each column of cv_values to the column of long_form that cv_cols names, or without cv_cols to the
+        covariate column in the same place (the columns besides id, start, stop and event), as lifelines adds a
+        change to the column of the same name: the values given at an interval's start are summed, one not given
+        there counting 0. long_form and covariates both hold the sums.
     cumulative_sum : bool, default=False
         The covariates are the running sums of the changes (0 before the first).
     cumulative_sum_prefix : str, default='cumsum_'
@@ -2036,7 +2041,7 @@ def add_covariate_to_timeline(long_form, cv_id, cv_time, cv_values, id_col, even
     enum : F64
         With add_enum: each interval's number within its subject.
     """
-    return _function_call(_F_survival_add_covariate_to_timeline, (('long_form', long_form), ('cv_id', cv_id), ('cv_time', cv_time), ('cv_values', cv_values)), (('id_col', id_col, _REQUIRED), ('event_col', event_col, _REQUIRED), ('start_col', start_col, _REQUIRED), ('stop_col', stop_col, _REQUIRED), ('add_enum', add_enum, _FD_F_survival_add_covariate_to_timeline[0]), ('overwrite', overwrite, _FD_F_survival_add_covariate_to_timeline[1]), ('cumulative_sum', cumulative_sum, _FD_F_survival_add_covariate_to_timeline[2]), ('cumulative_sum_prefix', cumulative_sum_prefix, _FD_F_survival_add_covariate_to_timeline[3]), ('delay', delay, _FD_F_survival_add_covariate_to_timeline[4])))
+    return _function_call(_F_survival_add_covariate_to_timeline, (('long_form', long_form), ('cv_id', cv_id), ('cv_time', cv_time), ('cv_values', cv_values), ('cv_cols', cv_cols)), (('id_col', id_col, _REQUIRED), ('event_col', event_col, _REQUIRED), ('start_col', start_col, _REQUIRED), ('stop_col', stop_col, _REQUIRED), ('add_enum', add_enum, _FD_F_survival_add_covariate_to_timeline[0]), ('overwrite', overwrite, _FD_F_survival_add_covariate_to_timeline[1]), ('cumulative_sum', cumulative_sum, _FD_F_survival_add_covariate_to_timeline[2]), ('cumulative_sum_prefix', cumulative_sum_prefix, _FD_F_survival_add_covariate_to_timeline[3]), ('delay', delay, _FD_F_survival_add_covariate_to_timeline[4])))
 
 _F_survival_schoenfeld_residuals = _Function('survival.schoenfeld_residuals', {})
 _FD_F_survival_schoenfeld_residuals = ('efron',)
@@ -2329,13 +2334,15 @@ def compute_propensity_score(X, treatment, p_model=_FD_F_causal_compute_propensi
         Whether each unit was treated: 1 or 0.
     X_pred : array (F32), optional
         The covariates of the units to score; None scores X.
-    treatment_pred : array (F32/F64/I32/I64), optional
-        Accepted and not read: it belongs to the calibration, which calibrate_p=False leaves out.
+    treatment_pred : array (F64), optional
+        Whether each unit of X_pred was treated, read with calibrate_p=True; None is treatment.
     p_model : estimator or None, default=None
         The model to fit (a LogisticRegressionPropensityModel); None uses
         LogisticRegressionPropensityModel(clip_bounds=clip_bounds).
     calibrate_p : bool, default=False
-        Must be False: True (an isotonic calibration) is refused.
+        Whether the scores are calibrated: replaced by the increasing step function of them that fits the treatment
+        best (an IsotonicRegression). causalml's default is True; here it is False. The model is returned
+        uncalibrated.
     clip_bounds : tuple or list or array, default=[0.001, 0.999]
         Bounds of the default model's scores, 0 < lower <= upper < 1.
     device : str or None, default=None
@@ -31969,12 +31976,13 @@ _FD_F_clip_grad_norm_ = (2.0, False, None, None, None)
 
 
 def clip_grad_norm_(grads, max_norm, norm_type=_FD_F_clip_grad_norm_[0], error_if_nonfinite=_FD_F_clip_grad_norm_[1], foreach=_FD_F_clip_grad_norm_[2], *, numeric_mode=_FD_F_clip_grad_norm_[3], device=_FD_F_clip_grad_norm_[4], **_unknown):
-    """Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type,
-    error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1,
-    max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with
-    error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite
-    norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values,
-    the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
+    """Clip gradients by their global norm (the L2 norm by default), as torch.nn.utils.clip_grad_norm_(parameters,
+    max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are
+    scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite
+    total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all
+    the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean,
+    whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads`
+    after the norm.
 
     Parameters
     ----------
@@ -31983,7 +31991,8 @@ def clip_grad_norm_(grads, max_norm, norm_type=_FD_F_clip_grad_norm_[0], error_i
     max_norm : float
         Maximum total norm; must be > 0.
     norm_type : float, default=2.0
-        Only 2.0 is supported; any other value is refused by name.
+        The order p of the norm: 2 (the default), 1, infinity (the largest absolute value), or any other number, as
+        torch.
     error_if_nonfinite : bool, default=False
         True: a non-finite total norm (NaN or infinite) raises and leaves the gradients as they were. False (the
         default, as torch): the gradients are scaled all the same and the non-finite norm is returned.
@@ -32027,7 +32036,7 @@ def cross_entropy(input, target, weight=None, size_average=_FD_F_cross_entropy[0
     reduce : None or bool or int or float or str, default=None
         Must be None: torch's deprecated alias for reduction; give reduction.
     reduction : str, default='mean'
-        'mean', 'sum' or 'none' ('none' has no gradient).
+        'mean', 'sum' or 'none' (a loss for each row; its gradient is each row's gradient of its own loss).
     label_smoothing : float, default=0.0
         Label smoothing in [0, 1).
     num_items : int or None, default=None
@@ -38949,21 +38958,23 @@ _FD_F_logistic_inference = ('nonrobust', 0.05, None)
 
 
 def logistic_inference(estimator, X, y, *, cov_type=_FD_F_logistic_inference[0], alpha=_FD_F_logistic_inference[1], device=_FD_F_logistic_inference[2]):
-    """Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted).
+    """Statsmodels-style inference for a fitted LogisticRegression (nothing is refitted). With more than two classes
+    the parameters are those of statsmodels' MNLogit: each class but the first against the first. A class_weight
+    multiplies each record's log-likelihood and information, as statsmodels' var_weights.
 
     Parameters
     ----------
     X : array (F32)
         The records, one row each and one column per feature.
     y : array (labels)
-        The binary target of each record; the larger label is the event.
+        The class of each record, as the estimator was fitted on; of two classes the larger label is the event.
     estimator : estimator
-        A fitted two-class LogisticRegression with penalty 'l2' or None and no class_weight.
+        A fitted LogisticRegression with an l2 penalty or none.
     cov_type : str, default='nonrobust'
         The covariance estimator: 'nonrobust' (the inverse information), or a heteroscedasticity robust one. 'HC0'
         is White's; 'HC1' multiplies it by n / (n - k); 'HC2' and 'HC3' divide each squared residual by 1 - h and by
         (1 - h)^2, h the row's leverage in the fit's weighted regression (statsmodels' Logit computes HC0 under all
-        four names).
+        four names); both take a two-class fit without class_weight.
     alpha : int or float, default=0.05
         The confidence intervals' level is 1 - alpha, in (0, 1).
     device : str or None, default=None
@@ -38973,7 +38984,8 @@ def logistic_inference(estimator, X, y, *, cov_type=_FD_F_logistic_inference[0],
     -------
     one result object with the attributes params, bse, tvalues, pvalues, _conf_int, _cov_params, _alpha, exog_names, llf, llnull, llr, llr_pvalue, prsquared, aic, bic, df_model, df_resid, nobs, k_constant, cov_type, penalized
     params : F32
-        The coefficients, the intercept first ('const'), (n_params,).
+        The coefficients, the intercept first ('const'), (n_params,). With K > 2 classes params, bse, tvalues and
+        pvalues have a row for each regressor and a column for each class but the first, (n_regressors, K - 1).
     bse : F32
         Their standard errors.
     tvalues : F32
@@ -38981,9 +38993,10 @@ def logistic_inference(estimator, X, y, *, cov_type=_FD_F_logistic_inference[0],
     pvalues : F32
         Their p-values.
     _conf_int : F32
-        conf_int() at alpha, (n_params, 2).
+        conf_int() at alpha, (n_params, 2); with K > 2 classes (K - 1, n_regressors, 2).
     _cov_params : F32
-        cov_params(), (n_params, n_params).
+        cov_params(), (n_params, n_params); with K > 2 classes the second class's regressors come first, then the
+        third's.
     _alpha : F64
         The alpha of the stored intervals.
     exog_names : TEXT
@@ -39040,7 +39053,7 @@ def logistic_conf_int(params, bse, alpha=_FD_F_logistic_conf_int[0], *, device=_
     -------
     its output
     conf_int : F32
-        The intervals, (n_params, 2).
+        The intervals, (n_params, 2); of a multinomial result's params (K - 1, n_regressors, 2).
     """
     return _function_call(_F_logistic_conf_int, (('params', params), ('bse', bse)), (('alpha', alpha, _FD_F_logistic_conf_int[0]), ('device', device, _FD_F_logistic_conf_int[1])))
 

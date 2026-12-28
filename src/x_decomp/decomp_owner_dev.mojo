@@ -75,13 +75,13 @@ struct DevDecomp(DecompDev):
 
     @staticmethod
     def nmf_solve_pool(x_id: Int, pw: F32Ptr, ph: F32Ptr, n: Int, d: Int, nc: Int, solver: Int, a: NmfArgs,
-                       mut loop: FitLoop) raises -> Int:
-        return nmf_solve_pool_dev_run(x_id, pw, ph, n, d, nc, solver, a, loop)
+                       mut loop: FitLoop, w_id: Int) raises -> Int:
+        return nmf_solve_pool_dev_run(x_id, pw, ph, n, d, nc, solver, a, loop, w_id)
 
     @staticmethod
     def nmf_batch(px: F32Ptr, x_id: Int, pw: F32Ptr, ph: F32Ptr, pa: F32Ptr, pb: F32Ptr, n: Int, d: Int, nc: Int,
-                  what: Int, a: NmfBatchArgs) raises -> Int:
-        return nmf_batch_dev_run(px, x_id, pw, ph, pa, pb, n, d, nc, what, a)
+                  what: Int, a: NmfBatchArgs, w_id: Int) raises -> Int:
+        return nmf_batch_dev_run(px, x_id, pw, ph, pa, pb, n, d, nc, what, a, w_id)
 
     @staticmethod
     def nmf_nndsvd(pu: F32Ptr, ps: F32Ptr, pv: F32Ptr, pw: F32Ptr, ph: F32Ptr, n: Int, d: Int, r: Int, nc: Int) raises -> Int:

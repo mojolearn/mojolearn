@@ -69,7 +69,10 @@ from core.member_abi import (
 from core.member_abi import MEMBER_BLOCK_BY_INDEX  # lane w19-core: the HMMs' state walk
 from core.member_walk import walk_name
 from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.entry_table import entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -1378,7 +1381,8 @@ def _seqmc_member(operation: Int, address: Int) raises -> Int:
         var probe = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         var kind = probe[].kind
         if (kind == SEQMC_KIND_CATEGORICAL or kind == SEQMC_KIND_GAUSSIAN) and member_handoff_route(call[].route):
-            return _capabilities(kind) | MEMBER_DEVICE_X_PREDICT  # (lane w833: seqmc/hmm_device.mojo `up_f`)
+            # (lane w833: seqmc/hmm_device.mojo `up_f`; audit w1041a: predict_proba's rows, `down_f`)
+            return _capabilities(kind) | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return _capabilities(kind)
     if operation == MEMBER_OP_NEW:
         if not call[].params:
@@ -1428,12 +1432,18 @@ def seqmc_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
     """The member entry of the sequential-models family (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "SEQMC")
+        var call = member_call_at(address)
+        var handed = MemberHanded(call, operation, "SEQMC")
+        var left = MemberHandedDst(call, operation)  # (one compare for a host dst)
         var word = 0
         try:
+            if left.given:
+                left.refuse("hidden Markov", operation == MEMBER_OP_PREDICT, (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+                left.open_slot(call)  # float32 rows, which the run writes in place (`seqmc_hmm_infer`)
             word = _seqmc_member(operation, address)
         finally:
-            handed.close(_CallPtr(unsafe_from_address=address))
+            left.close(call)
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

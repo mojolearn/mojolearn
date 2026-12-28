@@ -57,7 +57,7 @@ float64 ('ovr': one per class); predict_proba float64 (rows x classes).
 SVR: y float32, predict float32 (one column). Sample weights: host float64
 or float32, one per row. Anything else is refused in words (a device-home
 view, a row or column index, a nonzero `fit_output`). Score: SVC accuracy
-(unweighted; MEMBER_CAN_WEIGHTED_SCORE is not published). SVR publishes no
+(weighted by the sample weights given). SVR publishes no
 score: the caller predicts and runs its own metric.
 
 FITTED-STATE BLOCKS, in index order (count 9 + 3 x machines):
@@ -172,6 +172,9 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_X_FP_WORDS  # w2-core-b: a tanimoto state takes fingerprint words by pointer
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT  # THE DEVICE HAND-OFF (lane w29-device-io)
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import member_is_handoff, member_handoff_enter, member_handoff_finite
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
 from core.host_finite_scan import host_all_finite_f32_strided
@@ -519,7 +522,9 @@ def _lease(slot: _Slot, call: _Call) raises -> Int:
     return opened
 
 
-from core.member_refusals import member_whole_views as _whole
+from core.member_refusals import member_whole_views as _whole, member_score_weights
+from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(sample_weight=)
+from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 
 
 def _dense(view: MemberMatrix, dtype: Int, what: String, estimator: String) raises:
@@ -1163,6 +1168,7 @@ def _fp_cross(slot: _Slot, call: _Call, src: _Rows, estimator: String, mut cross
     cross = List[Float32](length=max(rows * n_fit, 1), fill=Float32(0))
     fp_pairs_fitted_run(_xn(call, estimator), FpRows(src.x, slot[].fp_rows, rows, n_fit, slot[].fp_width,
                         slot[].fp_metric), _f32(cross), False, estimator)
+    call[].came_home()  # the kernel matrix, which the machines' columns are gathered from
     _finite_or_refuse(_f32(cross), rows, n_fit, estimator)
     return _Rows(_f32(cross), rows, n_fit, -1, 0, -1, src.door)
 
@@ -1293,6 +1299,8 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int, src: _Rows, o
     var codes = List[Int32]()
     var gathered = List[List[Float32]]()
     var plan = _svc_plan(slot, src, _settings(slot, slot[].features, slot[].gamma), status, codes, gathered)
+    if len(gathered) > 0:
+        call[].came_home()  # a given kernel matrix's columns at the support rows, one gather a machine
     var pairs = len(slot[].machines)
     # The estimator's own route (bindings/svc_kernel_query_unpack.mojo): on a
     # GPU binding the device entry runs every machine from the state's lease
@@ -1308,6 +1316,7 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int, src: _Rows, o
     if binary and operation == MEMBER_OP_DECISION:
         plan.decisions = dst
     else:
+        call[].came_home()  # the machines' decisions, which the epilogue reads
         decisions = List[Float32](length=max(1, pairs * rows), fill=Float32(0))
         plan.decisions = _f32(decisions)
         if operation == MEMBER_OP_PREDICT:
@@ -1419,7 +1428,8 @@ def _predict(slot: _Slot, call: _Call, operation: Int) raises:
     var cols = _outputs_of(_svc(slot), slot[].classes, ovo, operation)
     var dtype = _dtype_of(_svc(slot), slot[].classes, ovo, operation)
     var wide_dst = _svc(slot) and operation == MEMBER_OP_PREDICT and call[].dst.dtype == MEMBER_I64
-    _dense(call[].dst, MEMBER_I64 if wide_dst else dtype, "the output buffer", estimator)
+    if call[].dst.data >= 0:  # (a hand-off slot holds float32 words whatever `dtype` is: `_dst_open`)
+        _dense(call[].dst, MEMBER_I64 if wide_dst else dtype, "the output buffer", estimator)
     if call[].dst.rows != rows or call[].dst.cols != cols:
         raise Error("ValueError: the output buffer holds " + String(cols) + " value(s) per row of X")
     var cross = List[Float32]()
@@ -1454,6 +1464,7 @@ def _predict(slot: _Slot, call: _Call, operation: Int) raises:
         gathered = List[Float32](length=max(1, rows * n), fill=Float32(0))
         svc_gather_columns_run(_drivers(call), src.x, rows, src.cols, _i32(slot[].machines[0].support), n,
             _f32(gathered))
+        call[].came_home()  # the given kernel matrix's columns at the support rows
         query = _f32(gathered)
         features = n
         vectors = _f32(slot[].machines[0].dual)
@@ -1491,9 +1502,7 @@ def _score(slot: _Slot, call: _Call) raises:
     _dense(call[].y, MEMBER_I32, "y (the class codes)", "SVC")
     if call[].y.rows != rows or call[].y.cols != 1:
         raise Error("ValueError: mojolearn: y must be 1-D with one entry per row of X")
-    if call[].weights.rows > 0:
-        raise Error("NotImplementedError: mojolearn: a weighted score of an SVC member is not published; "
-            + "the caller predicts and runs its own weighted metric")
+    var weights = member_score_weights(call, "SVC")
     var cross = List[Float32]()
     if fp:
         src = _fp_cross(slot, call, src, _name(slot), cross)
@@ -1501,7 +1510,10 @@ def _score(slot: _Slot, call: _Call) raises:
     _query_svc(slot, call, MEMBER_OP_PREDICT, _i32(predicted), src,
                slot[].params[13] != 0.0, slot[].params[14] != 0.0, False, False)
     _ = cross^  # the cross-kernel the machines read
-    call[].value = seam_score_accuracy(call[].y.data, Int(predicted.unsafe_ptr()), rows)
+    if weights != 0:
+        call[].value = seam_score_accuracy_weighted(call[].y.data, Int(predicted.unsafe_ptr()), rows, slot[].classes, weights)
+    else:
+        call[].value = seam_score_accuracy(call[].y.data, Int(predicted.unsafe_ptr()), rows)
     _ = len(predicted)  # read through its address above
 
 
@@ -1838,12 +1850,13 @@ def _kernel_svm_member(operation: Int, address: Int) raises -> Int:
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             # THE DEVICE HAND-OFF (lane w29-device-io): a computed kernel's fits and queries read a hand-off X as they
             # read THE FOLD X WORD (below); a 'precomputed' state answers neither
+            # (and leave a prediction in a hand-off dst, lane w1041: `_dst_open`)
             if call[].state != 0:
-                bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+                bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         elif _route_fold(call):
             # (lane w833) a 'precomputed' or fingerprint state's queries: the support columns of X are gathered from
             # the slot (svm/impl/svc_epilogue.mojo `device_gather`), MinMax counts read there (x_neighbors/fp_dev.mojo)
-            bits |= MEMBER_DEVICE_X_PREDICT
+            bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return bits
     if (member_is_handoff(call[].x) and call[].state != 0 and (operation == MEMBER_OP_FIT
             or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION
@@ -2037,7 +2050,8 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
         # calls take no process lock.
         var common = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT
             | MEMBER_GIL_FREE)
-        var svc = (MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION | MEMBER_CAN_SCORE | MEMBER_CAN_CLASSIFIER)
+        var svc = (MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE
+            | MEMBER_CAN_CLASSIFIER)
         if call[].state == 0:
             if call[].param_count >= _PARAMS and call[].params:
                 # Kind-exact from the NEW words: SVR has no classifier bits,
@@ -2148,11 +2162,33 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
     return 0
 
 
+def _dst_open(call: _Call, operation: Int, left: MemberHandedDst) raises:
+    """THE DEVICE HAND-OFF's dst (lane w1041; core/member_handed_dst.mojo) of a prediction, always left on the device:
+    what the per-row epilogue writes (an SVC's probabilities, the scores of several classes: svm/impl/svc_epilogue.mojo),
+    the decisions of one machine (a binary SVC's, an SVR's: svm/impl/svc_impl.mojo `_svc_preds_out`; a given kernel
+    matrix's too), the bias of a machine with no support row (svm/svm_resident_state.mojo `_svm_bias_decide`). Refused:
+    an SVC's codes and predict_log_proba."""
+    var slot = _STORE.state(call[].state)
+    var w = KSVM_QUERY_WORDS - call[].block if call[].block <= KSVM_QUERY_WORDS else 0
+    left.refuse(_name(slot), _svc(slot) and operation == MEMBER_OP_PREDICT,
+                (call[].flags & MEMBER_FAMILY_QUERY) != 0 or (w & KSVM_Q_LOG) != 0)
+    left.open_slot(call)
+
+
 def kernel_svm_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of SVC and SVR (schema `MEMBER_ABI`)."""
     try:
-        var word = _kernel_svm_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = member_call_at(address)
+        var left = MemberHandedDst(call, operation)
+        var word = 0
+        try:
+            if left.given:
+                _dst_open(call, operation, left)
+            word = _kernel_svm_member(operation, address)
+        finally:
+            left.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

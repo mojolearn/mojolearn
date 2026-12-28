@@ -112,12 +112,16 @@ from core.member_abi import (
     MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_TRANSFORM,
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
+    MEMBER_DEVICE_DST_PREDICT,
     MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT, MEMBER_CAN_COEF, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_FAMILY_QUERY,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_DISCRIMINANT
-from core.member_device_io import MemberHanded
+from core.fold_x_word import fold_x_slot
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import MemberLeft, member_call_at, member_handoff_narrowed
+from core.member_device_io import MemberHanded, MemberHandoff, member_handoff_new
 from core.host_parallel import host_parallelize, host_widen_index_i64
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.hostptr import read_i32
@@ -320,7 +324,8 @@ def _family_capabilities(flags: Int) -> Int:
                 | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_CLASSIFIER
                 | MEMBER_GIL_FREE)
     if (flags & NB_ROUTE_DEV_STORE) != 0 and (flags & NB_ROUTE_RANGES) != 0:
-        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT  # (lane w833: naive_bayes/naive_bayes_member.mojo says how)
+        # (lanes w833, w1041: naive_bayes/naive_bayes_member.mojo says how)
+        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
     if _route_gathers(flags):
         mask |= MEMBER_CAN_ROW_INDEX
     return mask
@@ -642,8 +647,13 @@ def _pair_decision(slot: _Slot, call: _Call, rows: _Rows) raises:
     sources.append(_x_source(call, rows))
     sources.append(_plain(slot[].address(DA_BLOCK_PAIR_COEF), d))
     sources.append(_plain(slot[].address(DA_BLOCK_PAIR_INTER), 1))
+    if call[].dst.data < 0:
+        program.keep(dst, n, fold_x_slot(call[].dst.data))  # a hand-off dst (lane w1041)
     # THE PIN RULE: see `_fit_lda`.
     var done = cls_borrowed_run(_run_plan(call), program, sources, call[].scope, call[].pin_kept)
+    if call[].dst.data < 0:
+        _ = done^
+        return
     unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=done.arena.f32(dst), count=n)
     _ = done^  # the copy reads its arena: named after it (freed at the last named use)
 
@@ -671,7 +681,9 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
     elif decision:
         _float_dst(call, n, 1 if pair else K, "decision")
     elif proba:
-        if call[].dst.rows != n or call[].dst.cols != K or call[].dst.dtype != (MEMBER_F64 if p64 else MEMBER_F32):
+        # (a hand-off slot, a negative address, holds float32 words: lane w1041)
+        if (call[].dst.rows != n or call[].dst.cols != K
+                or call[].dst.dtype != (MEMBER_F64 if p64 and call[].dst.data >= 0 else MEMBER_F32)):
             raise Error("ValueError: the probability buffer holds " + String(K) + (" float64" if p64 else " float32")
                         + " values per row of X")
     elif (call[].dst.rows != n or call[].dst.cols != 1
@@ -707,8 +719,29 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
     sources.append(b)
     if c.words > 0:
         sources.append(c)
+    # A HAND-OFF DST (lane w1041): the answer's words stay on the device (naive_bayes/naive_bayes_member.mojo
+    # `_score_dense` says how)
+    var in_slot = call[].dst.data < 0
+    var wide = MemberLeft(MemberHandoff())
+    if in_slot:
+        var to = fold_x_slot(call[].dst.data)
+        # (probabilities and decisions: codes and queries were refused in the ABI entry)
+        if proba and p64:
+            wide = MemberLeft(member_handoff_new(call[].route, n, 2 * K))
+            program.keep(o.pp, 2 * n * K, wide.slot.slot)
+        elif proba:
+            program.keep(o.pp, n * K, to)
+        elif pair:
+            program.keep(o.am, n, to)  # QDA's two-class differences
+        else:
+            program.keep(o.jll, n * K, to)
     # THE PIN RULE: see `_fit_lda`.
     var done = cls_borrowed_run(_run_plan(call), program, sources, call[].scope, call[].pin_kept)
+    if in_slot:
+        if wide.slot.given():
+            member_handoff_narrowed(call[].route, wide.slot, call[].dst.data, n * K)
+        _ = done^
+        return
     if query != 0:
         # predict_log_proba (`lp`) or predict_joint_log_proba (`jll`), n x K
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
@@ -1104,12 +1137,17 @@ def discriminant_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
     """The member entry of the Discriminant family (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "DiscriminantAnalysis")
+        var call = member_call_at(address)
+        var handed = MemberHanded(call, operation, "DiscriminantAnalysis")
+        var left = MemberHandedDst(call, operation)
         var word = 0
         try:
+            left.refuse("discriminant analysis", operation == MEMBER_OP_PREDICT, (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+            left.open_slot(call)
             word = _discriminant_member(operation, address)
         finally:
-            handed.close(_Call(unsafe_from_address=address))
+            left.close(call)
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
