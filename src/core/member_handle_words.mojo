@@ -10,7 +10,12 @@ from core.gbdt_names import (
     GBDT_KIND_CLASSIFIER, GBDT_KIND_HIST_CLASSIFIER, GBDT_KIND_HIST_REGRESSOR, GBDT_KIND_REGRESSOR,
 )
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_LINEAR_EXT
-from x_linear.linext_words import LX_KIND_RANSAC, LX_RANSAC_WORDS, LX_RANSAC_W_ESTIMATOR
+
+#: RANSACRegressor's kind word, its word count and its `estimator` word (x_linear/linext_words.mojo LX_KIND_RANSAC,
+#: LX_RANSAC_WORDS and the layout note), named here as the member's ABI words: the core imports no family's module
+comptime _RANSAC_KIND = 6
+comptime _RANSAC_WORDS = 14
+comptime _RANSAC_ESTIMATOR = 13
 
 
 def member_handle_word(family: Int, words: List[Float64]) -> Int:
@@ -18,7 +23,7 @@ def member_handle_word(family: Int, words: List[Float64]) -> Int:
     such word."""
     var n = len(words)
     if family == MEMBER_FAMILY_LINEAR_EXT:
-        return LX_RANSAC_W_ESTIMATOR if n == LX_RANSAC_WORDS and Int(words[0]) == LX_KIND_RANSAC else -1
+        return _RANSAC_ESTIMATOR if n == _RANSAC_WORDS and Int(words[0]) == _RANSAC_KIND else -1
     if family != MEMBER_FAMILY_GBDT or n < 4:
         return -1
     var kind = Int(words[0])

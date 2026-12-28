@@ -165,7 +165,7 @@ from core.fold_x_word import fold_x_word
 from core.member_handed_dst import MemberHandedDst
 from core.member_device_io import (
     MemberHandoff, MemberHandoffSaved, member_is_handoff, member_handoff_codes, member_handoff_enter,
-    member_handoff_free, member_handoff_new, member_handoff_read_view,
+    member_handoff_free, member_handoff_home, member_handoff_new, member_handoff_read_view, member_word_view,
 )
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_index, member_fold_take_f32,
@@ -3527,7 +3527,15 @@ def _captured_from(slot: _SlotPtr, call: _CallPtr, link: Int, capture: Int, stag
     """`_captured` by the per-call parse of the model text; `start`: the rows' own starting scores, 0 none."""
     var entry = entry_ref_gil_free(call[].route.entry)
     var rows = call[].x.rows
-    var cm = _column_major(call[].x.data, rows, call[].x.cols)
+    var x_at = call[].x.data
+    var home = List[Float32]()
+    if x_at < 0:
+        # (lane w1072) a fit over a slot's rows that draws them (`_sk_oob`) reads them home once, counted: the address was
+        # read as host words
+        home = member_handoff_home(call[].route, member_word_view(x_at, rows, call[].x.cols))
+        x_at = Int(home.unsafe_ptr())
+    var cm = _column_major(x_at, rows, call[].x.cols)
+    _ = len(home)  # read through its address above
     if len(slot[].cat_map) > 0:
         _category_apply(slot, Int(cm.unsafe_ptr()), rows, call[].cat_keys)
     var kind = _CAPTURE_CLASS_STAGES if capture == _CAPTURE_STAGED and slot[].class_trees else capture
