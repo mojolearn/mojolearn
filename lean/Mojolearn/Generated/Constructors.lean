@@ -1241,6 +1241,10 @@ def dropoutTensor (e : SessionEstimator) (args : Array Value := #[]) (kwargs : K
 def effect (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "effect" args kwargs
 
+/-- Python's `effect_interval` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def effectInterval (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "effect_interval" args kwargs
+
 /-- Python's `einsum` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def einsum (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "einsum" args kwargs

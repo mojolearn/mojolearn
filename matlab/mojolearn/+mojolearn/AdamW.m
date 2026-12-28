@@ -10,7 +10,7 @@ classdef AdamW < mojolearn.Model
 %     betas: Decay rates of the moments, each in [0, 1) (tuple, default [0.9, 0.999]).
 %     eps: Added to sqrt(v) (float, default 1e-08).
 %     weight_decay: L2 penalty, added to the gradient (float, default 0.01).
-%     amsgrad: Use the maximum of past squared-gradient averages in the denominator (AMSGrad, as torch.optim.Adam(amsgrad=True)). True is served by a fast GPU library; an identical library and a CPU library refuse True (False is the plain step) (bool, default false).
+%     amsgrad: Use the maximum of past squared-gradient averages in the denominator (AMSGrad, as torch.optim.Adam(amsgrad=True)): one more float32 of state for each parameter value, max_exp_avg_sq in state_dict (bool, default false).
 %     maximize: Maximize the objective (bool, default false).
 %     accumulation_steps: A power of two >= 1 (int, default 1).
 %     resident: Keep the state on the device (None or True) (bool|None, default null).

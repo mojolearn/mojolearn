@@ -1,10 +1,10 @@
 function varargout = clip_grad_norm_(varargin)
-%CLIP_GRAD_NORM_  Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
+%CLIP_GRAD_NORM_  Clip gradients by their global norm (the L2 norm by default), as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
 %   [total_norm, grads] = mojolearn.clip_grad_norm_(grads, max_norm, norm_type, error_if_nonfinite, foreach, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     grads: an array (F32/I32/I64), or a cell of them. The float32 gradient arrays, in order (the order fixes the summation), scaled in place.
 %     max_norm: Maximum total norm; must be > 0 (float, required).
-%     norm_type: Only 2.0 is supported; any other value is refused by name (float, default 2.0).
+%     norm_type: The order p of the norm: 2 (the default), 1, infinity (the largest absolute value), or any other number, as torch (float, default 2.0).
 %     error_if_nonfinite: True: a non-finite total norm (NaN or infinite) raises and leaves the gradients as they were. False (the default, as torch): the gradients are scaled all the same and the non-finite norm is returned (bool, default false).
 %     foreach: Must be None: the clip is one fixed launch plan (None|bool|int|float|str, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
