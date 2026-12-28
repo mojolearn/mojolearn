@@ -35,6 +35,15 @@
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [10.0, 20.0, 40.0]}]},
              {"method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [40.0, 10.0, 20.0]}]}]},
 
+  {"lane": "identity.w999.steps-selector-between", "profile": "identity",
+   "note": "Pipeline([('scale', MaxAbsScaler()), ('kept', VarianceThreshold(threshold=0.1)), ('squares', PolynomialFeatures(degree=2, include_bias=False))]) fitted on the rows (3, 4), (3, -4), (3, 2) and asked for them: the selector reads its rows from the device and leaves its answer there.",
+   "expect": {"values": [1.0, 1.0, -1.0, 1.0, 0.5, 0.25], "atol": 1e-6},
+   "expect_source": "By hand: the largest sizes are 3 and 4, so the rows are (1, 1), (1, -1), (1, 1/2); the first column has no variance and the second has (1 + 1 + 1/4) / 3 - (1/6)^2 = 13/18, above 0.1; then each kept value and its square. Fault arm w999a-slot-answer-is-x on a GPU library: the selector hands on the first of the words it read: WRONG.",
+   "estimator": "Pipeline", "make": [{"estimator": "MaxAbsScaler", "construct": {}}, {"estimator": "VarianceThreshold", "construct": {"threshold": 0.1}}, {"estimator": "PolynomialFeatures", "construct": {"degree": 2, "include_bias": false}}],
+   "refs": {"steps": {"names": ["scale", "kept", "squares"], "makes": [0, 1, 2]}}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [3.0, 4.0, 3.0, -4.0, 3.0, 2.0]}]},
+             {"method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [3.0, 4.0, 3.0, -4.0, 3.0, 2.0]}]}]},
+
   {"lane": "identity.w999.lent-missing-value", "profile": "identity",
    "note": "preprocessing.scale and preprocessing.minmax_scale of a session's column (1, NaN, 3): the statistics are those of the values that are there, and the missing value stays missing in an answer that stays on the device. The tamper moves the column's first value.",
    "expect": {"values": [-1.0, "nan", 1.0, 0.0, "nan", 1.0], "atol": 0},
