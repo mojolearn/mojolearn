@@ -563,8 +563,8 @@ extern "C" {
 #define MOJOLEARN_STATE_NO_SET_PARAMS 576460752303423488
 /* Lane core12: or-ed into mojolearn_member_call's flags by a caller that hands a dst it did NOT size with
  * mojolearn_member_output_form: the core sizes the answer inside the call (the form entry's own sizing; one C call
- * fewer) and refuses a dst whose rows x cols are not the answer's ("ValueError: mojolearn core C API:
- * mojolearn_member_call: dst is r x c, the call answers R x C"), before anything is written (rows compared only when X
+ * fewer) and refuses a dst whose rows x cols are not the answer's ("ValueError: the output buffer has shape (r, c), the
+ * answer has shape (R, C)"), before anything is written (rows compared only when X
  * is given: a forecast without X writes dst's rows). Without the bit the call sizes nothing more. */
 #define MOJOLEARN_CALL_CHECK_DST 1152921504606846976
 /* Ask member_call_form whether a plain, single-destination call may reuse its form.
