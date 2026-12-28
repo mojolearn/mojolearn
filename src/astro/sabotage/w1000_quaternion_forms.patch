@@ -23,7 +23,7 @@ diff --git a/astro/rotation_body.mojo b/astro/rotation_body.mojo
 @@ -259,7 +259,6 @@
                  var n = q_norm(got)
                  if deq(n, D64_ZERO):
-                     _ = Atomic.min(i.unsafe_offset(RT_ERROR), Int32(t))
+                     i.lower_to(RT_ERROR, Int32(t))
 -                got = q_over(got, n)
              _put_q(u, q.a3 + 4 * t, got)
          elif STEP == RT_FROM_MATRIX or STEP == RT_RIGID_FROM_MATRIX:

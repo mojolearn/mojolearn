@@ -2,7 +2,7 @@ diff --git a/formats/sparse_make_body.mojo b/formats/sparse_make_body.mojo
 --- a/formats/sparse_make_body.mojo
 +++ b/formats/sparse_make_body.mojo
 @@ -200,11 +200,11 @@
-             var col = Int(i.unsafe_load(q.a2 + t))
+             var col = Int(i.load(q.a2 + t))
              var kept = col >= 0
              if q.a0 == KEEP_LOWER:
 -                kept = row + q.a5 >= col
@@ -11,8 +11,8 @@ diff --git a/formats/sparse_make_body.mojo b/formats/sparse_make_body.mojo
 -                kept = row + q.a5 <= col
 +                kept = row + q.a5 < col  # SABOTAGE (w1000-diagonal-left-out)
              elif q.a0 == KEEP_NONZERO:
--                kept = not _is_zero(u.unsafe_load(q.a3 + t), q.a6 != 0)
-+                kept = _is_zero(u.unsafe_load(q.a3 + t), q.a6 != 0)  # SABOTAGE (w1000-diagonal-left-out): find keeps the zeros
-             i.unsafe_store(q.a4 + t, Int32(1) if kept else Int32(0))
+-                kept = not _is_zero(u.load(q.a3 + t), q.a6 != 0)
++                kept = _is_zero(u.load(q.a3 + t), q.a6 != 0)  # SABOTAGE (w1000-diagonal-left-out): find keeps the zeros
+             i.store(q.a4 + t, Int32(1) if kept else Int32(0))
          elif STEP == MK_TAKE:
-             var at = i.unsafe_load(q.a0 + t)
+             var at = i.load(q.a0 + t)

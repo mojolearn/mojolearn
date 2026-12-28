@@ -3,28 +3,28 @@ diff --git a/formats/sparse_make_body.mojo b/formats/sparse_make_body.mojo
 +++ b/formats/sparse_make_body.mojo
 @@ -236,7 +236,7 @@
                      break
-                 var more = u.unsafe_load(q.a4 + Int(i.unsafe_load(q.a0 + k)))
+                 var more = u.load(q.a4 + Int(i.load(q.a0 + k)))
                  comptime if STEP == MK_MERGE:
 -                    total = dadd(total, more)
 +                    total = more  # SABOTAGE (w1000-formats-misplaced): the last of repeated entries, not their sum
                  else:
                      total += more
-             u.unsafe_store(q.a7 + Int(at), total)
+             u.store(q.a7 + Int(at), total)
 @@ -258,7 +258,7 @@
-             var e = Int(i.unsafe_load(q.a1 + t))
-             if i.unsafe_load(q.a2 + t + 1) != i.unsafe_load(q.a2 + t):
-                 u.unsafe_store(q.a5 + line, u.unsafe_load(q.a0 + e))
--            u.unsafe_store(q.a6 + line * q.a7 + Int(i.unsafe_load(q.a3 + e)), u.unsafe_load(q.a4 + e))
-+            u.unsafe_store(q.a6 + line * q.a7, u.unsafe_load(q.a4 + e))  # SABOTAGE (w1000-formats-misplaced)
+             var e = Int(i.load(q.a1 + t))
+             if i.load(q.a2 + t + 1) != i.load(q.a2 + t):
+                 u.store(q.a5 + line, u.load(q.a0 + e))
+-            u.store(q.a6 + line * q.a7 + Int(i.load(q.a3 + e)), u.load(q.a4 + e))
++            u.store(q.a6 + line * q.a7, u.load(q.a4 + e))  # SABOTAGE (w1000-formats-misplaced)
          elif STEP == MK_TO_BLOCKS:
-             var block = Int(i.unsafe_load(q.a1 + t + 1)) - 1
-             var e = Int(i.unsafe_load(q.a0 + t))
+             var block = Int(i.load(q.a1 + t + 1)) - 1
+             var e = Int(i.load(q.a0 + t))
 @@ -268,7 +268,7 @@
-             var col = Int(i.unsafe_load(q.a3 + e))
-             if i.unsafe_load(q.a1 + t + 1) != i.unsafe_load(q.a1 + t):
-                 i.unsafe_store(q.a5 + block, Int32(col // cols))
--            u.unsafe_store(q.a6 + (block * rows + row % rows) * cols + col % cols, u.unsafe_load(q.a4 + e))
-+            u.unsafe_store(q.a6 + (block * rows + row % rows) * cols, u.unsafe_load(q.a4 + e))  # SABOTAGE (w1000-formats-misplaced)
+             var col = Int(i.load(q.a3 + e))
+             if i.load(q.a1 + t + 1) != i.load(q.a1 + t):
+                 i.store(q.a5 + block, Int32(col // cols))
+-            u.store(q.a6 + (block * rows + row % rows) * cols + col % cols, u.load(q.a4 + e))
++            u.store(q.a6 + (block * rows + row % rows) * cols, u.load(q.a4 + e))  # SABOTAGE (w1000-formats-misplaced)
          elif STEP == MK_ZERO_INTS:
-             i.unsafe_store(q.a0 + t, Int32(0))
+             i.store(q.a0 + t, Int32(0))
          elif STEP == MK_ZERO_WORDS:

@@ -2,10 +2,10 @@ diff --git a/astro/rotation_body.mojo b/astro/rotation_body.mojo
 --- a/astro/rotation_body.mojo
 +++ b/astro/rotation_body.mojo
 @@ -553,7 +553,7 @@
-                 _ = Atomic.min(i.unsafe_offset(RT_ERROR), Int32(t))
+                 i.lower_to(RT_ERROR, Int32(t))
              var k = _segment(u, q.a0, q.a4, x, True)
-             var start = u.unsafe_load(q.a0 + k)
--            var part = ddiv(dsub(x, start), dsub(u.unsafe_load(q.a0 + k + 1), start))
+             var start = u.load(q.a0 + k)
+-            var part = ddiv(dsub(x, start), dsub(u.load(q.a0 + k + 1), start))
 +            var part = dsub(x, start)  # SABOTAGE (w1000-interpolators): the time itself, not its part of the segment
              var from_q = _q(u, q.a1 + 4 * k)
              var v = q_to_rotvec(q_product(q_inverse(from_q), _q(u, q.a1 + 4 * k + 4)))

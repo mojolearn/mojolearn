@@ -5,10 +5,10 @@ diff --git a/formats/sparse_make_body.mojo b/formats/sparse_make_body.mojo
                      lo = mid
                  else:
                      hi = mid
--            i.unsafe_store(q.a2 + t, i.unsafe_load(q.a2 + t) + i.unsafe_load(q.a0 + q.a1 + 1 + lo))
--            i.unsafe_store(q.a3 + t, i.unsafe_load(q.a3 + t) + i.unsafe_load(q.a0 + 2 * q.a1 + 1 + lo))
-+            i.unsafe_store(q.a2 + t, i.unsafe_load(q.a2 + t) + i.unsafe_load(q.a0 + q.a1 + 1))  # SABOTAGE (w1000-block-not-shifted)
-+            i.unsafe_store(q.a3 + t, i.unsafe_load(q.a3 + t) + i.unsafe_load(q.a0 + 2 * q.a1 + 1))  # SABOTAGE (the first block's place)
+-            i.store(q.a2 + t, i.load(q.a2 + t) + i.load(q.a0 + q.a1 + 1 + lo))
+-            i.store(q.a3 + t, i.load(q.a3 + t) + i.load(q.a0 + 2 * q.a1 + 1 + lo))
++            i.store(q.a2 + t, i.load(q.a2 + t) + i.load(q.a0 + q.a1 + 1))  # SABOTAGE (w1000-block-not-shifted)
++            i.store(q.a3 + t, i.load(q.a3 + t) + i.load(q.a0 + 2 * q.a1 + 1))  # SABOTAGE (the first block's place)
          elif STEP == MK_DIAGONALS:
              var j = t // q.a0
              var c = t - j * q.a0

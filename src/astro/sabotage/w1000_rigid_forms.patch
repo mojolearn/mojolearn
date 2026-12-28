@@ -5,8 +5,8 @@ diff --git a/astro/rotation_body.mojo b/astro/rotation_body.mojo
      _put_m(u, at, m, 4)
      _put_v(u, at + 3, v, 4)
      _put_v(u, at + 12, V3(D64_ZERO, D64_ZERO, D64_ZERO))
--    u.unsafe_store(at + 15, D64_ONE)
-+    u.unsafe_store(at + 15, D64_ZERO)  # SABOTAGE (w1000-rigid-forms): the last row is not 0, 0, 0, 1
+-    u.store(at + 15, D64_ONE)
++    u.store(at + 15, D64_ZERO)  # SABOTAGE (w1000-rigid-forms): the last row is not 0, 0, 0, 1
 
 
  @always_inline

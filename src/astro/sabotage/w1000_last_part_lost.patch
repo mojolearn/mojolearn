@@ -19,6 +19,6 @@ diff --git a/astro/rotation_body.mojo b/astro/rotation_body.mojo
                  var total = D64_ZERO
 -                for r in range(part * RT_FOLD, min((part + 1) * RT_FOLD, q.a4)):  # the part's sums
 +                for r in range(part * RT_FOLD, min((part + 1) * RT_FOLD, q.a4 - 1)):  # SABOTAGE (w1000-last-part-lost)
-                     total = dadd(total, u.unsafe_load(q.a0 + (group * q.a4 + r) * q.a5 + k))
-                 u.unsafe_store(q.a3 + t * q.a5 + k, total)
+                     total = dadd(total, u.load(q.a0 + (group * q.a4 + r) * q.a5 + k))
+                 u.store(q.a3 + t * q.a5 + k, total)
          elif STEP == RT_MEAN_END:

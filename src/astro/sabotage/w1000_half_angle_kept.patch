@@ -28,5 +28,5 @@ diff --git a/astro/rotation_body.mojo b/astro/rotation_body.mojo
 -            var angle = dmul(D64_TWO, datan2_words(v_norm(q_vector(got)), dabs(got.w)))
 +            var angle = datan2_words(v_norm(q_vector(got)), dabs(got.w))  # SABOTAGE (w1000-half-angle-kept)
              comptime if STEP == RT_APPROX:
-                 angle = D64_ONE if dlt(angle, u.unsafe_load(q.a2)) else D64_ZERO
-             u.unsafe_store(q.a3 + t, angle)
+                 angle = D64_ONE if dlt(angle, u.load(q.a2)) else D64_ZERO
+             u.store(q.a3 + t, angle)
