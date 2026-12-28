@@ -421,7 +421,9 @@ def _program_inputs(p: OpsProgram, arrays: SessionArrays, first: Int, count: Int
     var out = List[ProgramInput](capacity=count)
     for k in range(p.n_in):  # driver-loop: over input descriptors, owners retained through replay
         var made = arrays.input(first + k, "numeric program input", p.in_kinds[k] == PROGRAM_IN_IDS, True)  # w642 N5
-        var sh = imported_input_shape(k, made[1], p.in_shapes[k], ranks, dynamic, variable_rank)
+        var sh = made[1]
+        if len(ranks) > 0:  # an imported model that declares a tensor of one axis or none: no other run makes the call
+            sh = imported_input_shape(k, sh, p.in_shapes[k], ranks, dynamic, variable_rank)
         if (dynamic and not variable_rank and sh.ndim != p.in_shapes[k].ndim) or (
                 not dynamic and not same_shape(sh, p.in_shapes[k])):
             raise Error("ValueError: input " + String(k) + " must keep its captured "
