@@ -2683,7 +2683,10 @@ def function_lines(f, scope_names, scope, mode=None):
         tail = ("    static const detail::ObjectRow row%s;\n    return %s::answered(row, values, std::move(answer));" % (
             object_row(answers), ret))
         returns = "the %s that holds %s (array(\"c\"))" % (ret, ", ".join(o["name"] for o in outputs))
-    elif one is not None and one["kind"] == "scalar":
+    elif one is not None and (one["kind"] == "scalar" or (one["kind"] == "data" and one.get("shape") == "[]"
+                                                          and str(one.get("dtype")).upper() == "F64")):
+        # audit w1033a: one float64 the core answers in a RESULT because it may carry warnings (log_loss,
+        # brier_score_loss) is the same number to the caller: a rank-0 field's value is its entry's `number`
         ret, tail = "double", "    return answer.scalar(std::size_t{0});"
         returns = "the number %s" % one["name"]
     elif one is not None and one["kind"] == "state" and not one.get("list"):
