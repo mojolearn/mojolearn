@@ -241,9 +241,19 @@ class Reader:
         return _call_presence(f, values) if f is not None else set()
 
 
-def method_outputs(m, inout=False):
+def grid_keys(test):
+    """The parameter names an estimator test's "grid" gives, or None when it gives none."""
+    return {g["key"] for g in _dicts(test.get("grid")) if isinstance(g.get("key"), str)} or None
+
+
+def method_outputs(m, inout=False, keys=None):
     """The names a call of method `m` can answer (conformance_cases.py's reading of a method's outputs, and the forms the core
-    names itself), or None: any name."""
+    names itself), or None: any name. Lane w1035: a method the schema marks "grid_candidates": "one" (ParameterGrid's
+    __getitem__) answers one setting as its values, a field a parameter named by the caller's `keys`, and not the positions
+    its outputs list (core/answer_fields.mojo `answer_grid_candidates`); without the keys any name. An output that is
+    answered under other names of the member's (its "answered_as": a stream's ids or its text) counts by those too."""
+    if m.get("grid_candidates") == "one":
+        return None if keys is None else set(keys) | {CC.PARTS}
     outputs = [o for o in _dicts(m.get("outputs")) if o.get("name") and o.get("kind") not in ("self", "none")]
     arrays = _dicts(m.get("arrays"))
     if (not outputs or inout or m.get("named") is True or m.get("arrays_named") or m.get("python_flags")
@@ -252,6 +262,7 @@ def method_outputs(m, inout=False):
             or any(a.get("inplace") or a.get("role") == "inout" for a in arrays)):
         return None
     names = {o["name"] for o in outputs} | {"value", m.get("name"), CC.PARTS} | SPARSE_PARTS
+    names |= {name for o in outputs for name in o.get("answered_as") or ()}
     return names | ({CC.PAIRS} if {"train", "test"} <= names else set())
 
 
@@ -472,7 +483,10 @@ class Test:
         kind, row = self.row(call)
         if row is None:
             return None
-        return (function_outputs if kind == "function" else method_outputs)(row, bool(call.get("inout")))
+        if kind == "function":
+            return function_outputs(row, bool(call.get("inout")))
+        # (a test's grid is its own state's; the keys of another state's are not read here)
+        return method_outputs(row, bool(call.get("inout")), grid_keys(self.x) if call.get("on", -1) == -1 else None)
 
     def judged(self, calls):
         """The call an estimator test's own list judges: the first digested one that makes no state (core/verify_run.mojo
@@ -913,7 +927,7 @@ class Test:
             cls = self.states["lane"][0]
             m = cls["methods"].get(x["call"].get("method")) if cls else None
             if m is not None and not answers_state(m):
-                self.expectations(x.get("expect"), method_outputs(m), "%s.%s" % (cls["name"], m["name"]))
+                self.expectations(x.get("expect"), method_outputs(m, keys=grid_keys(x)), "%s.%s" % (cls["name"], m["name"]))
         self.leading(calls)
         for item in _dicts(x.get("digests")):
             k = item.get("digest_call")

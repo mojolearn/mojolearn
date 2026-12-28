@@ -129,6 +129,42 @@ def test_an_estimator_tests_list_is_of_the_first_digested_call():
                     "call": {"method": "predict", "input": "x"}}) == []  # (its schema names no output)
 
 
+def test_a_grids_setting_is_answered_under_the_callers_keys_and_only_there():
+    # lane w1035: ParameterGrid's __getitem__ (the schema's "grid_candidates": "one") answers a field a parameter, named by
+    # the grid's own keys; a method without the mark is read by its schema whatever grid the test gives
+    positions = [{"name": "dict", "kind": "data"}, {"name": "choices", "kind": "data"}]
+    marked = {"name": "Grid", "params": [{"name": "param_grid"}], "methods": [
+        _method("__getitem__", positions, ["ind"], grid_candidates="one"), _method("window", positions)]}
+    reader = CW.Reader(CW.tables({"functions": [], "estimators": [marked]}))
+
+    def checks(method, name, **more):
+        test = dict({"estimator": "Grid", "grid": [{"key": "alpha", "values": [1.0]}, {"key": "max_iter", "values": [10]}],
+                     "call": {"method": method}, "expect": [{"name": name, "values": [1.0]}]}, **more)
+        return sorted({check for check, _why in CW.test_problems(test, reader)})
+    assert checks("__getitem__", "alpha") == [] and checks("__getitem__", "max_iter") == []
+    assert checks("__getitem__", "alpha.0") == []  # (a value that is a list: its parts under the key)
+    # a parameter the grid does not hold, and the positions the call does not answer
+    assert checks("__getitem__", "alhpa") == ["output"] and checks("__getitem__", "choices") == ["output"]
+    assert checks("window", "alpha") == ["output"] and checks("window", "choices") == []
+    # the same of a call among calls
+    calls = {"call": None, "calls": [{"method": "__getitem__", "digest": True}]}
+    assert checks("", "alpha", **calls) == [] and checks("", "alhpa", **calls) == ["output"]
+
+
+def test_an_output_answered_under_the_members_names():
+    # lane w1035: a stream's read answers `ids` or `text`, which its one output's "answered_as" says
+    value = {"name": "value", "kind": "data", "dtype": "entry"}
+    stream = {"name": "Stream", "params": [], "methods": [
+        _method("read", [dict(value, answered_as=["ids", "text"])]), _method("info", [value])]}
+    reader = CW.Reader(CW.tables({"functions": [], "estimators": [stream]}))
+
+    def checks(method, name):
+        return sorted({check for check, _why in CW.test_problems(
+            {"estimator": "Stream", "call": {"method": method}, "expect": [{"name": name, "values": [1]}]}, reader)})
+    assert checks("read", "ids") == [] and checks("read", "text") == [] and checks("read", "tokens") == ["output"]
+    assert checks("info", "text") == ["output"] and checks("info", "value") == []
+
+
 def test_a_later_array_reads_a_field_the_earlier_answer_has():
     calls = [{"function": "m.solve", "as": "$s"},
              {"function": "m.mask", "arrays": [{"key": "a", "ref": "$s", "field": "x"}], "digest": True}]
