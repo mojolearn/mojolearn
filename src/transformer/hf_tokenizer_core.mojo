@@ -109,6 +109,7 @@ struct HfTokenizer(Movable):
     var source: String
     var added_names: List[String]
     var added_ids: List[Int]
+    var special_ids: List[Int]   # the special ones of added_ids, ascending (`hf_tok_without_special`)
     var bos_ids: List[Int]
     var eos_ids: List[Int]
     var bos_token_id: Int        # -1: None
@@ -133,6 +134,7 @@ struct HfTokenizer(Movable):
         self.source = String()
         self.added_names = List[String]()
         self.added_ids = List[Int]()
+        self.special_ids = List[Int]()
         self.bos_ids = List[Int]()
         self.eos_ids = List[Int]()
         self.bos_token_id = -1
@@ -233,6 +235,22 @@ def _settle(s: HfTokSettings) raises:
         seen[s.added_ids[k]] = True
 
 
+def _special_ids(ids: List[Int], special: List[Bool]) -> List[Int]:
+    """The ids of the special added tokens, ascending. Once per load."""
+    var out = List[Int]()
+    for k in range(len(ids)):  # small-loop(the added tokens)
+        if not special[k]:
+            continue
+        out.append(ids[k])
+        var at = len(out) - 1
+        while at > 0 and out[at - 1] > out[at]:  # small-loop(into its place: a file lists them ascending)
+            var moved = out[at - 1]
+            out[at - 1] = out[at]
+            out[at] = moved
+            at -= 1
+    return out^
+
+
 def _finish(var tok: VocabTokenizer, s: HfTokSettings, ranks_rise: Bool) raises -> HfTokenizer:
     """`_vocab_finish` :1463-1483: the added tokens set, the counts, a GPU library's tables uploaded once."""
     var arena = List[UInt8]()
@@ -258,6 +276,7 @@ def _finish(var tok: VocabTokenizer, s: HfTokSettings, ranks_rise: Bool) raises 
     t.source = s.source
     t.added_names = s.added_names.copy()
     t.added_ids = s.added_ids.copy()
+    t.special_ids = _special_ids(s.added_ids, special)
     t.bos_ids = s.bos_ids.copy()
     t.eos_ids = s.eos_ids.copy()
     t.device = s.device
@@ -794,6 +813,7 @@ def _pipeline_tokenizer(var p: Pipeline, a: _Added, normalizer_name: String, s: 
     t.source = s.source.copy()
     t.added_names = a.names.copy()
     t.added_ids = a.ids.copy()
+    t.special_ids = _special_ids(a.ids, a.special)
     t.bos_ids = s.bos_ids.copy()
     t.eos_ids = s.eos_ids.copy()
     t.device = s.device.copy()
@@ -1101,6 +1121,34 @@ def hf_tok_decode_bytes(t: HfTokenizer, ids: List[Int]) raises -> List[UInt8]:
         out.resize(total, UInt8(0))
         _ = len(ids)
         return out^
+
+
+def hf_tok_without_special(t: HfTokenizer, ids: List[Int], mut lengths: List[Int], batch: Bool) raises -> List[Int]:
+    """The ids of `lengths`' sequences, back to back, less the special added tokens' (Hugging Face's
+    decode(skip_special_tokens=True)); `lengths` is brought to what is left. A negative id is refused here, by its place in
+    the caller's sequence (`batch`: and the sequence's). Only a call that asks for it runs this."""
+    var out = List[Int](capacity=len(ids))
+    var at = 0
+    for s in range(len(lengths)):  # small-loop(the sequences)
+        var before = len(out)
+        for i in range(lengths[s]):  # small-loop(one sequence's ids: a bisection each)
+            var id = ids[at + i]
+            if id < 0:
+                var refusal = "ValueError: id " + String(id) + " at position " + String(i) + " is negative"
+                raise Error(_at_item(refusal, "sequence", s) if batch else refusal)
+            var lo = 0
+            var hi = len(t.special_ids)
+            while lo < hi:  # small-loop(the bisection)
+                var mid = (lo + hi) // 2
+                if t.special_ids[mid] < id:
+                    lo = mid + 1
+                else:
+                    hi = mid
+            if lo == len(t.special_ids) or t.special_ids[lo] != id:
+                out.append(id)
+        at += lengths[s]
+        lengths[s] = len(out) - before
+    return out^
 
 
 def hf_tok_decode(t: HfTokenizer, ids: List[Int], errors: String) raises -> List[UInt8]:

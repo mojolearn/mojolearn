@@ -217,7 +217,7 @@ static void smoke_p3lm3c(void) {
        the local walk for every case, with the same expectations):
        - two states of one shape: the second forward runs on the set the first kept (the resident route's DECODE_LOAD;
          on the local route the state's own kept plan) and answers the first's logits exactly;
-       - a sampled stream (greedy=False, seed 7: the decode program on a GPU column, the host loop on the CPU column,
+       - a sampled stream (do_sample=True, seed 7: the decode program on a GPU column, the host loop on the CPU column,
          the one FP32 policy on both) read 2 + 2 answers the sampled generate's ids;
        - CausalLM.load(dir, devices=[0]) (was the retired layer-placed causal LM class.load(dir, layer_devices=[0]), lane w540-p4; the placed
          route: the layer walk) forwards the prompt as
@@ -256,9 +256,9 @@ static void smoke_p3lm3c(void) {
         if (s1[1]) OK(mojolearn_member_free(s1[0], s1[1]));
         if (s2[1]) OK(mojolearn_member_free(s2[0], s2[1]));
 
-        const char *gk[3] = {"max_new_tokens", "greedy", "seed"};
+        const char *gk[3] = {"max_new_tokens", "do_sample", "seed"};
         int64_t gkinds[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_INT};
-        int64_t gint[3] = {4, 0, 7};
+        int64_t gint[3] = {4, 1, 7};
         int32_t sampled[16] = {0};
         int64_t ns = -1;
         OK(p3lm3_callv(family, model, 4, 3, gk, gkinds, gint, NULL, 1, arrays, ranks, shapes, dtypes, NULL, &result));

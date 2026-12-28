@@ -259,7 +259,7 @@ def check_eos() raises:
                                               False), String("text"))
             require(text.byte_length() == 0, "generate_text omitting the eos is not ''")
         # 447 / 450: sampled with eos 3 and pad 9 over a uniform row: top_k 4 candidates are ids 0 .. 3
-        var sk = kw_bool("greedy", False)
+        var sk = kw_bool("do_sample", True)
         sk.put_int("seed", 0)
         sk.put_int("top_k", 4)
         sk.put_int("eos_token_id", 3)
@@ -301,7 +301,7 @@ def check_failed_read() raises:
         for which in range(2):  # small-loop(greedy, sampled)
             var kw = Kw()
             if which == 1:
-                kw.put_bool("greedy", False)
+                kw.put_bool("do_sample", True)
                 kw.put_int("seed", 0)
                 kw.put_int("top_k", 4)
             var s = _stream(m, prompt, 1, _new_tokens(5, kw))
@@ -389,7 +389,7 @@ def check_checkpoint_policy() raises:
     var m = 0
     try:
         m = _model(directory, False)
-        var kw = kw_bool("greedy", False)
+        var kw = kw_bool("do_sample", True)
         kw.put_int("seed", 41)
         kw.put_float("temperature", 0.8)
         kw.put_int("top_k", 17)
@@ -519,7 +519,7 @@ def _vdf_tokenizer_kw(pattern: String, device: String) -> Kw:
 
 def _encode(tok: Int, text: String, allow: Bool) raises -> List[UInt8]:
     var kw = kw_text("text", text)
-    kw.put_bool("allow_special", allow)
+    kw.put_bool("split_special_tokens", not allow)
     var fields = call0(tok, String("encode"), kw)
     var at = field_at(fields, String("ids"))
     require(at >= 0, "encode answered no ids")
@@ -761,7 +761,7 @@ def check_tokenizer_json_forms() raises:
             _require_ids(_ids_of(_encode(tok4, String("x  <m> y<r>  z"), True)), w3, "lstrip / rstrip")
             var w4: List[Int] = [120, 32, 32, 60, 109, 62, 32, 121, 301, 122]
             _require_ids(_ids_of(_encode(tok4, String("x  <m> y<r>  z"), False)), w4, "lstrip / rstrip, literal")
-            # the default (no allow_special given) matches the special token, as Hugging Face's encode does
+            # the default (no split_special_tokens given) matches the special token, as Hugging Face's encode does
             var fields = call0(tok4, String("encode"), kw_text("text", "x  <m> y<r>  z"))
             var at = field_at(fields, String("ids"))
             require(at >= 0, "encode answered no ids")
