@@ -1,0 +1,12 @@
+diff --git a/x_cnn/nn_cnn_layer_member.mojo b/x_cnn/nn_cnn_layer_member.mojo
+--- a/x_cnn/nn_cnn_layer_member.mojo
++++ b/x_cnn/nn_cnn_layer_member.mojo
+@@ -717,6 +717,8 @@
+     var dshape = _backward_shape(slot, g.shape)
+     var out = nn_cnn_out(call, 0, "dx", dshape)
+     nn_cnn_backward_into(slot, _entry(call), g.address, g.shape, out.address)
++    var spoiled = NnF32P(unsafe_from_address=out.address)  # SABOTAGE cov-c3-layer-backward-first-word: dx's first word one more (both columns)
++    spoiled[unsafe_offset=0] = spoiled[unsafe_offset=0] + Float32(1)
+     nn_cnn_finish(call, out^)
+
+

@@ -1,0 +1,12 @@
+diff --git a/x_cnn/nn_cnn_layer_member.mojo b/x_cnn/nn_cnn_layer_member.mojo
+--- a/x_cnn/nn_cnn_layer_member.mojo
++++ b/x_cnn/nn_cnn_layer_member.mojo
+@@ -889,7 +889,7 @@
+         var tail = 1
+         for a in range(1, len(x.shape)):  # small-loop(rank)
+             tail *= x.shape[a]
+-        slot[].conv.n_features_in = tail
++        slot[].conv.n_features_in = tail + 1  # SABOTAGE cov-c3-conv-fit-count: one feature too many (both columns)
+     elif kind == NN_CNN_BATCHNORM2D or kind == NN_CNN_BATCHNORM1D:
+         var x = _rows_input(slot, nn_cnn_array(call, 0, "X", "fit", cls), False)
+         var was = slot[].bn.training
