@@ -37,6 +37,9 @@ kernels are untouched. This file reads no experiment define.
     9   store slot           words, kept word                       scope, pin, count                      returns the slot
     10  lent slot            words on the device                    count, or 0 (no address): the end      returns the slot
                                                                     of the slot in the second int
+    11  drawn_rows           op 8's idx, the n binary64 weights     n, n_samples, mode (2: weights, 4:
+                             or int32 class codes, then per array   classes, 5: with replacement), seed,
+                             as op 8                                the classes, then per array as op 8
 
 LENT ARRAYS (lane w923): op 10 makes a slot over an array that lies on the device, on the session's queue
 (core/device_store.mojo `lend`: no copy), for op 8; with count 0 it ends the slot once op 8 has returned.
@@ -66,6 +69,7 @@ from resample.mojolearn_resample_run import (
     _permutation_samples_run,
     _mc_run,
 )
+from resample.drawn_rows import drawn_rows_device
 from resample.estimator import resample_indices_replace_into, resample_indices_permute_into, resample_rows_device
 from resample.resample_store import (
     resample_store_route, resample_store_v1, RESAMPLE_STORE, RESAMPLE_STORE_PREFIX, resample_store_ctx,
@@ -73,7 +77,7 @@ from resample.resample_store import (
 from core.scope_store_slot import ScopeInput, scope_store_slot, scope_store_ref  # lane doors-device (P1)
 
 comptime RESAMPLE_NATIVE_ABI_NAME = "mojolearn.resample.v1"
-comptime RESAMPLE_NATIVE_OPERATION_COUNT = 11  # op 9: the resident store slot (lane doors-device); 10: a lent slot (w923)
+comptime RESAMPLE_NATIVE_OPERATION_COUNT = 12  # op 9: the resident store slot (lane doors-device); 10: a lent slot (w923); 11: drawn rows
 
 
 def _resample_bootstrap(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -265,6 +269,25 @@ def _resample_rows(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     return 1
 
 
+def _drawn_rows(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+    """Operation 11: operation 8 of rows drawn by weights or by classes (resample/drawn_rows.mojo). Returns 1."""
+    var k = (len(a) - 2) // 2
+    if k < 1 or len(a) != 2 * k + 2 or len(p) != 5 + 2 * k or len(f) != 0:
+        raise Error("resample: drawn rows addrs must hold idx, the weights or codes and a source and an output per array,"
+                    + " params n, n_samples, mode, seed, classes and two words per array")
+    var srcs = List[Int](capacity=k)
+    var dsts = List[Int](capacity=k)
+    var words = List[Int](capacity=k)
+    var slots = List[Int](capacity=k)
+    for j in range(k):  # small-loop(k: the arrays passed to resample, a handful): addresses and widths, no row data
+        srcs.append(a[2 + 2 * j])
+        dsts.append(a[3 + 2 * j])
+        words.append(p[5 + 2 * j])
+        slots.append(p[6 + 2 * j])
+    drawn_rows_device(p[0], p[1], p[2], UInt64(p[3]), p[4], a[1], a[0], srcs, dsts, words, slots)
+    return 1
+
+
 def _resample_monte_carlo(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     if len(a) != 3:
         raise Error(
@@ -321,6 +344,8 @@ def resample_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
             return RESAMPLE_STORE.get_or_create_ptr()[].lend(resample_store_ctx(), a[0], p[0])
         RESAMPLE_STORE.get_or_create_ptr()[].lent_back(resample_store_ctx(), p[1])
         return 0
+    if op == 11:
+        return _drawn_rows(a, p, f)
     raise Error("resample native ABI: unknown operation")
 
 
