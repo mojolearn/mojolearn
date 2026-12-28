@@ -2977,5 +2977,5 @@ checks/native_tests/mlp_lbfgs_blocks_check.mojo	sequence/sabotage/w987_nonfinite
 checks/native_tests/ball_cover_prune_slack.mojo	neighbors/sabotage/w1032_ball_cover_group_no_slack.patch
 checks/native_tests/ball_cover_prune_slack.mojo	neighbors/sabotage/w1032_ball_cover_landmark_no_slack.patch
 checks/native_tests/ball_cover_prune_slack.mojo	x_cluster/sabotage/w1032_merge_heights_as_made.patch
-# w1001-device-fold-by-rank:model_selection/msel_cv_entry.mojo _cv_scored_devices scores a fold on the test rows of its device's first fold; caught by the two-rank run of the lane distributed.driver_cross_val_score_outputs (test_devices_fits), whose digest is then not the one-device run's. A GPU library only: the CPU library does not read devices
+# w1001-device-fold-by-rank: model_selection/msel_cv_entry.mojo _cv_scored_devices scores a fold on the test rows of its device's first fold; caught by the two-rank run of the lane distributed.driver_cross_val_score_outputs (test_devices_fits), whose digest is then not the one-device run's. A GPU library only: the CPU library does not read devices
 capi/tests/verify_lane_faults.mojo	model_selection/sabotage/w1001_device_fold_by_rank.patch	# column: gpu
