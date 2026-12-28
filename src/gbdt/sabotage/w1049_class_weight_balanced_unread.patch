@@ -1,9 +1,10 @@
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -2322,5 +2322,5 @@
-     var class_rows = List[Float32]()
+@@ -2385,6 +2385,6 @@
      var given_weights = call[].weights
--    if _sk_family(slot) != 0 and slot[].sk[_SK_W_CLASS_WEIGHT] == 1.0 and slot[].kind == _KIND_CLASSIFIER:
-+    if _sk_family(slot) != 0 and slot[].sk[_SK_W_CLASS_WEIGHT] == 2.0 and slot[].kind == _KIND_CLASSIFIER:  # SABOTAGE w1049-class-weight-balanced-unread: class_weight='balanced' is taken and not read
+     var class_dict = (call[].flags & MEMBER_CW_GIVEN) != 0
+     if _sk_family(slot) != 0 and slot[].kind == _KIND_CLASSIFIER and (
+-            slot[].sk[_SK_W_CLASS_WEIGHT] == 1.0 or class_dict):
++            slot[].sk[_SK_W_CLASS_WEIGHT] == 2.0 or class_dict):  # SABOTAGE w1049-class-weight-balanced-unread: class_weight='balanced' is taken and not read
          # (audit w1049a) X_val's rows keep the weights the caller gave them (sample_weight_val, or none), as
          # scikit-learn's `fit` leaves them; X_val beside class_weight was refused

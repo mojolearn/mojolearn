@@ -732,6 +732,21 @@ def _sk_od(e: SchemaEstimator, family: Int, classifier: Bool, loss: SchemaValue)
     return String("sklearn_hgb")
 
 
+def _sk_monotone(mono: SchemaValue) -> Bool:
+    """Whether HistGradientBoosting's monotonic_cst constrains a feature: some value that is not 0, of a list by
+    position or of a dict by column name (a dict keyed by numbers is refused, `_sk_refusals`). Total."""
+    if mono.kind == SCHEMA_VALUE_NONE or mono.kind == SCHEMA_VALUE_TEXT:
+        return False
+    var first = 0
+    var count = len(mono.numbers)
+    if mono.kind == SCHEMA_VALUE_DICT:
+        count = min(len(mono.keys), len(mono.numbers))
+    for k in range(first, count):  # small-loop(the constraints of one parameter value, once per construction or fit)
+        if mono.numbers[k] != 0.0:
+            return True
+    return False
+
+
 def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
     """The four scikit-learn classes' own checks at the fit, before the learner's: the loss, the union-typed
     parameters (min_samples_split, min_samples_leaf, max_features, validation_fraction, early_stopping, scoring,
@@ -842,6 +857,13 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
                     # scikit-learn's words (`_check_monotonic_cst`), before the learner's own of the same rule
                     raise Error("ValueError: monotonic_cst['" + mono.keys[i] + "'] must be either -1, 0 or 1. Got "
                         + _repr(_whole_value(cst)) + ".")
+        if _sk_monotone(mono) and (classifier or not _is(loss, "squared_error")):
+            # (lane w1056) said by name: the learner's bounded search holds a child's row bound and its value bounds
+            # in one plane, which is the rows' weight under the squared error only. It was refused in the learner's
+            # words about a score function this class does not have
+            raise Error("NotImplementedError: monotonic_cst is implemented on HistGradientBoostingRegressor(loss="
+                + "'squared_error') only: the bounded split search is not built for " + e.name + " with loss="
+                + _repr(loss) + ". Leave monotonic_cst None, or every constraint 0.")
         # (lane w1049) interaction_cst 'pairwise' and 'no_interactions' are served: their groups are made at the fit,
         # which knows the feature count (`_sk_learner`, `_sk_words`, gbdt/gbdt_member.mojo `_sk_interaction_text`)
         if classifier:
@@ -943,6 +965,12 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
             v[_INTER] = inter.copy()
     var leaf = _sk_leaf_count(_host_value(e, finals, "min_samples_leaf"))
     v[_SCORE] = _text("L2")
+    if family == _SK_HGB and _sk_monotone(_host_value(e, finals, "monotonic_cst")):
+        # (lane w1056) a monotone fit's value bounds are Newton steps, so the learner takes them under the Newton score
+        # only (R36); under the squared error, the one loss `_sk_refusals` lets through, a row's Hessian is its weight
+        # and the two scores hold the same sums. With "L2" every monotone fit of this pair was refused in the
+        # learner's words ("monotone_constraints requires score_function 'NewtonL2'")
+        v[_SCORE] = _text("NewtonL2")
     if leaf > 1.0:
         # under the first-order score each row enters a child's bound with its weight: the row count unweighted
         v[_HESSIAN] = _float_value(leaf)
