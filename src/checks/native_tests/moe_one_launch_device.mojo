@@ -16,12 +16,12 @@ of one pair, an empty one and one of three, which fills a tile of two slots and 
   token 3, expert 2: gate 5, up 3, h = 15; down (15, 150); weight 0.5: (7.5, 75)
 h in slot order is (3, -3, 3, 15). Small integers: exact in float32 in any order of the sums.
 
-THE HOST'S WORDS (an `identical` build): 16 tokens of width 300 (three leaves of the contract: 128, 128 and 44 terms),
-131 features (two leaves, and an odd count, so the last thread of a tile holds one), 12 experts of which three get no
+THE HOST'S WORDS (an `identical` build): 11 tokens of width 300 (three leaves of the contract: 128, 128 and 44 terms),
+131 features (two leaves, and an odd count, so the last thread of a tile holds one), 5 experts of which two get no
 token, two picks. h and y are the words of the host column's items (`op_moe_hidden`, `op_moe_out`), 'silu'.
 
 Light fixtures: two launches' worth of work; nothing to split on the host but the reference's cells, which run across its
-cores. Fault arm (tools/identity_lanes/native_faults.checks): sequence/sabotage/w1059_one_launch_tile_of_expert.patch.
+cores. Fault arm (tools/identity_lanes/native_faults.checks): sequence/sabotage/w1059_one_launch_second_slot_lost.patch.
 """
 from std.testing import TestSuite
 
@@ -41,6 +41,15 @@ def _at(values: List[Float32]) -> FP:
     return FP(unsafe_from_address=Int(values.unsafe_ptr()))
 
 
+def _put(mut ex: DeviceExec, values: List[Float32]) raises -> FP:
+    """`values` in a buffer of the executor's own, drained."""
+    var p = ex.alloc(len(values))
+    ex.upload(p, _at(values), len(values))
+    ex.sync()
+    _ = len(values)
+    return p
+
+
 def _run[ANY: Bool](
     x: List[Float32], gate_up: List[Float32], down: List[Float32], weights: List[Float32], order: List[Float32],
     offsets: List[Float32], D: Int, F: Int, k: Int, n_experts: Int, act: Int, mut h: List[Float32],
@@ -49,21 +58,19 @@ def _run[ANY: Bool](
     """Both products on the device from grouped pairs: h in slot order, y."""
     var pairs = len(order)
     var ex = DeviceExec()
-    var on_device = List[FP]()
-    for source in [x.copy(), gate_up.copy(), down.copy(), weights.copy(), order.copy(), offsets.copy()]:
-        var p = ex.alloc(len(source))
-        ex.upload(p, _at(source), len(source))
-        ex.sync()
-        _ = len(source)
-        on_device.append(p)
+    var x_dev = _put(ex, x)
+    var gate_up_dev = _put(ex, gate_up)
+    var down_dev = _put(ex, down)
+    var weights_dev = _put(ex, weights)
+    var order_dev = _put(ex, order)
+    var offsets_dev = _put(ex, offsets)
     var h_dev = ex.alloc(pairs * F)
     var s_dev = ex.alloc(pairs * D)
     var slot_of = ex.alloc(pairs)
     var y_dev = ex.alloc(len(y))
-    moe_one_launch_hidden[ANY](ex.ctx, on_device[0], on_device[1], on_device[4], on_device[5], h_dev, D, F, k,
-                               n_experts, pairs, act)
-    moe_one_launch_out(ex.ctx, h_dev, on_device[2], on_device[3], on_device[4], on_device[5], slot_of, s_dev, y_dev,
-                       D, F, k, n_experts, pairs, pairs // k)
+    moe_one_launch_hidden[ANY](ex.ctx, x_dev, gate_up_dev, order_dev, offsets_dev, h_dev, D, F, k, n_experts, pairs, act)
+    moe_one_launch_out(ex.ctx, h_dev, down_dev, weights_dev, order_dev, offsets_dev, slot_of, s_dev, y_dev, D, F, k,
+                       n_experts, pairs, pairs // k)
     ex.sync()
     ex.download(_at(h), h_dev, len(h))
     ex.download(_at(y), y_dev, len(y))
@@ -100,20 +107,22 @@ def _normals(count: Int, salt: Int) -> List[Float32]:
 def test_words_are_the_host_items() raises:
     comptime if not MOE_GROUPED_GEMM:
         return  # (a `fast` build's host items are other cells)
-    comptime T = 16
+    comptime T = 11
     comptime D = 300
     comptime F = 131
-    comptime E = 12
+    comptime E = 5
     comptime K = 2
     var x = _normals(T * D, 0x5901)
     var gate_up = _normals(E * 2 * F * D, 0x5902)
     var down = _normals(E * D * F, 0x5903)
     var weights = _normals(T * K, 0x5904)
-    # the picks of token t: experts (4 t) mod 9 and (4 t + 5) mod 9, never one twice; experts 9 to 11 get none
+    # the picks of token t: numbers t mod 3 and (t + 1) mod 3 of the experts 0, 1 and 3, which get 7, 8 and 7 pairs (odd
+    # and even counts); expert 2, between two that have pairs, and expert 4, the last, get none
+    var served: List[Int] = [0, 1, 3]
     var picks = List[Float32]()
     for t in range(T):
-        picks.append(Float32((4 * t) % 9))
-        picks.append(Float32((4 * t + 5) % 9))
+        picks.append(Float32(served[t % 3]))
+        picks.append(Float32(served[(t + 1) % 3]))
     var order = List[Float32]()
     var offsets: List[Float32] = [0.0]
     for e in range(E):

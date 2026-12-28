@@ -1217,8 +1217,6 @@ def _train_program_control[
                     shadow_n.append(m)
         if step_curve != 0:
             step_losses = s.ex.alloc(epochs * n_batches)
-        # lane w1059: the fit trains the parameters where they lie, an in-place write for the session's own graph
-        s.mark_fitted(p.params, trainable)
         swap(held, s.prog_tape)
         swap(held, s.tape)
         swapped = True

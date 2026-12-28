@@ -1971,20 +1971,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     def _mark_step(mut self, var slots: List[Int]):
         """The parameters in `slots` were just written in place (lane w1059: `step_marks`): the graph's length beside
         the list the caller built and has no more use for, moved, not copied. Once per step for all its parameters;
-        the graph is not walked."""
+        the graph is not walked. (A captured program's fit writes parameters in place too, in a session that records
+        nothing: Program.fit refuses a recording one, so no graph is there to tell.)"""
         self.step_marks.append(_StepMark(len(self.tape._nodes), slots^))
-
-    def mark_fitted(mut self, hs: List[Int], trained: List[Bool]) raises:
-        """`_mark_step` for the parameters `hs` that a fit on another tape is about to train where they lie
-        (`trained`: which of them): Program.fit over a parameter of the graph this session has recorded. Once per fit,
-        before its loop, on this session's own tape; a session that records nothing has no graph to tell."""
-        if not self.tape.is_recording():
-            return
-        var slots = List[Int](capacity=len(hs))
-        for j in range(len(hs)):  # driver-loop: over the program's parameters
-            if trained[j]:
-                slots.append(self._slot(hs[j]))
-        self._mark_step(slots^)
 
     def _settle_steps(mut self):
         """Tell the tape of the steps marked since the last backward (`Tape.written_by_steps`: one walk over the

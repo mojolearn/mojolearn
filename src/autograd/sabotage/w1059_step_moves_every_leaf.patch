@@ -1,0 +1,12 @@
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -1105,7 +1105,8 @@
+                 var length = stamps[r]
+                 if j >= length:
+                     continue
+-                var hit = _ranges_overlap(Int(n.value), words, bases[r], counts[r])
++                # SABOTAGE w1059-step-moves-every-leaf: a step is taken for a write of every tensor of the graph
++                var hit = n.op == LEAF or _ranges_overlap(Int(n.value), words, bases[r], counts[r])
+                 if not hit:
+                     if not copies or not _ranges_overlap(Int(n.saved.p0), 1, bases[r], counts[r]):
+                         continue

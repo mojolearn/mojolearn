@@ -1,0 +1,12 @@
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -880,7 +880,8 @@
+             # a freed parameter's optimizer state goes with it (its buffers
+             # are returned with the freed uploads, after the queued updates)
+             self._drop_states((self.generation[slot] << _SLOT_BITS) | (slot + 1))
+-            if self.wants_grad[slot]:
++            # SABOTAGE w1059-freed-parameter-forgotten: a freed parameter's steps are not told to the graph
++            if self.wants_grad[slot] and slot < 0:
+                 self._settle_steps()  # (its slot may be another tensor's before the next backward reads the marks)
+         self.live[slot] = False
+         self.generation[slot] += 1

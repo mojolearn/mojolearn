@@ -1,0 +1,12 @@
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -1100,7 +1100,8 @@
+         for j in range(count):  # driver-loop: over graph nodes, creation order (a view comes after its source)
+             var n = self._nodes[j]
+             var words = n.rows * n.cols
+-            var copies = self._strided_view(n) or self._slab_piece(n) or self._expansion(n)
++            # SABOTAGE w1059-step-views-not-told: a view that keeps a copy of a stepped parameter's words does not move
++            var copies = j < 0
+             for r in range(len(bases)):  # driver-loop: over the written storages (a parameter a step, and the views met)
+                 var length = stamps[r]
+                 if j >= length:

@@ -1,0 +1,12 @@
+--- a/sequence/moe_one_launch.mojo
++++ b/sequence/moe_one_launch.mojo
+@@ -188,7 +188,8 @@
+     if slot >= end:
+         return  # a number that no row of expert e takes
+     # a tile's second slot or second feature that is not there: the first is computed in its place and not stored
+-    var next_slot = slot + 1 if slot + 1 < end else slot
++    # SABOTAGE w1059-one-launch-second-slot-lost: a tile's second slot is never there
++    var next_slot = slot
+     var D = Int(d_model)
+     var k = Int(top_k)
+     var f = 2 * (i - at * per_tile)
