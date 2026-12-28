@@ -11,11 +11,11 @@
 #                     (identical). Every library whose key equals the one the last round's directory holds is taken
 #                     from it, the rest compiled (tools/ops/capi_split.py build --reuse-from, tools/ops/unit_reuse.py:
 #                     any doubt compiles). A build that fails ends the round there.
-#                     ON THE LAPTOP, A COMMITTED TREE (no tracked change, no --from): the build is the release's own
-#                     host step instead, tools/ops/apple_release_build.sh --only host:identical HEAD, with the laptop's
-#                     one unit store: what a round compiles the release takes, and the other way round (lane w976; that
-#                     script's note ONE COMMAND says why a library of this tree could never be taken). An uncommitted
-#                     tree is built here, as above, and put in no store.
+#                     ON THE LAPTOP (no --from) every round takes from and puts into the laptop's one unit store
+#                     (tools/ops/unit_store.py ONE KEY, ANY CHECKOUT, ANY COMMENT): a committed tree through the release's
+#                     own host step, tools/ops/apple_release_build.sh --only host:identical HEAD, so what a round
+#                     compiles the release takes byte for byte; a tree with uncommitted edits is built where it stands,
+#                     with the same store, flags and environment.
 #   2 C test groups   every part capi_smoke lists, never fewer because a library was reused
 #   3 function smoke
 #   4 tool tests      tools/tests and the three beside it
@@ -112,11 +112,22 @@ if [ "$EXPLAIN" = 1 ] && [ "$SOURCES_RC" != 0 ]; then
     exit 1
 fi
 # THE LAPTOP'S ONE STORE (header, step 1): decided after the sources are written, so a tracked one they changed counts
-STORED=0 STORE=${APPLE_UNIT_STORE:-$HOME/mojolearn-evidence/unit-store-apple}
-if [ "$(uname -s)" = Darwin ] && [ -z "$GIVEN" ] && [ -z "$(git status --porcelain --untracked-files=no 2>&1)" ]; then
+STORED=0 CLEAN=0 STORE=${APPLE_UNIT_STORE:-$HOME/mojolearn-evidence/unit-store-apple}
+if [ "$(uname -s)" = Darwin ] && [ -z "$GIVEN" ]; then
     STORED=1
+    [ -n "$(git status --porcelain --untracked-files=no 2>&1)" ] || CLEAN=1
 fi
-if [ "$EXPLAIN" = 1 ] && [ "$STORED" = 1 ] && [ -s "$STORE/last-host-identical.sha" ]; then
+# (as apple_release_build.sh runs it: the variables Apple's linker and compiler driver read are in no store key, so the
+# shell's are unset, and the staging directory, which the compiler writes into the front, is the release's)
+store_tool() {
+    env -u MOJOLEARN_UNIT_STORE_URLS -u SDKROOT -u TOOLCHAINS -u LIBRARY_PATH -u COMPILER_PATH \
+        MOJOLEARN_UNIT_STORE="$STORE" MOJOLEARN_STAGE_HOME="${APPLE_STAGE_HOME:-$HOME/mojolearn-evidence/apple-stage}" \
+        pixi run python3 tools/ops/unit_store.py "$@" --target host --mode identical
+}
+if [ "$EXPLAIN" = 1 ] && [ "$STORED" = 1 ]; then
+    store_tool held || exit 1
+    # and the files that cause it, for a committed tree: against the last commit whose host libraries the store holds
+    [ "$CLEAN" = 1 ] && [ -s "$STORE/last-host-identical.sha" ] || exit 0
     exec python3 tools/ops/rebuild_sets.py --target host --mode identical --since "$(cat "$STORE/last-host-identical.sha")"
 fi
 if [ "$EXPLAIN" = 1 ]; then
@@ -126,7 +137,7 @@ mkdir -p "$D/parts" "$D/scratch/fn" "$D/tmp" || exit 2
 # (out is the round's libraries: a directory of this tree's build, or a link to the store build's libs; never one written
 # through the other when a round is started again under its name)
 [ ! -L "$D/out" ] || rm "$D/out"
-if [ "$STORED" = 1 ]; then
+if [ "$CLEAN" = 1 ]; then
     [ ! -d "$D/out" ] || mv "$D/out" "$D/out.before-$(date +%s)" || exit 2
     ln -s apple/libs "$D/out" || exit 2
 else
@@ -158,12 +169,17 @@ fi
 
 # ---- 1. the libraries
 stage_begin
-if [ "$STORED" = 1 ]; then
+if [ "$CLEAN" = 1 ]; then
     bash tools/ops/apple_release_build.sh --only host:identical HEAD "$D/apple" > "$D/apple.log" 2>&1
     BUILD_RC=$?
     # (the build's own log, where every check below reads; the tool's words when it stopped before one)
     cat "$D/apple/build-host-identical.log" > "$D/build.log" 2>/dev/null || cp "$D/apple.log" "$D/build.log"
     grep -h '^apple_release_build: \(mojolearn_core: units: \|another \)' "$D/apple.log" | cut -d' ' -f2- | cut -c1-300 >> "$S"
+elif [ "$STORED" = 1 ]; then
+    mkdir -p "$STORE" "${APPLE_STAGE_HOME:-$HOME/mojolearn-evidence/apple-stage}"
+    store_tool build --out-dir "$D/out" --no-generate --split-args "$BUILD_ARGS" > "$D/build.log" 2>&1
+    BUILD_RC=$?
+    grep '^unit_store: host identical: ' "$D/build.log" | tail -n 1 | cut -c1-300 >> "$S"
 else
     # shellcheck disable=SC2086  (the build's own words)
     TMPDIR=$D/tmp python3 tools/ops/capi_split.py build --target host --mode identical $BUILD_ARGS \

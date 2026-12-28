@@ -71,6 +71,19 @@ def test_the_verify_rows_follow_the_front_the_unit_and_what_its_lanes_reach():
     assert RS.rows_reached(set(), reach) == []
 
 
+def test_a_check_runs_again_for_its_program_or_for_a_library_it_opened():
+    why = {"own": "imports src/core/cells.mojo", "front_hit": "it runs part of its answer in the built units, and ...",
+           "front_miss": "it runs part of its answer in the built units, and ...", "opens_none": "it runs part of its answer",
+           "linked": "a linked check, and the library changed (src/core/cells.mojo)", "far": "imports src/core/cells.mojo",
+           "never_ran": "a linked check, and the library changed", "data": "reads bench/x.json"}
+    opened = {"own": "linear", "front_hit": "front,linear,nbr", "front_miss": "front,nbr", "opens_none": "none",
+              "linked": "front,nbr", "far": "nbr", "data": "none"}
+    assert RS.stale_checks(why, {"own"}, {"linear"}, lambda n: opened.get(n, "")) == (
+        ["data", "front_hit", "never_ran", "own"], ["never_ran"])
+    # the front library rebuilt: a linked check opened it; a unit-front check's own program stands in its place
+    assert RS.stale_checks(why, {"own"}, {"front"}, lambda n: opened.get(n, ""))[0] == ["data", "linked", "never_ran", "own"]
+
+
 def test_the_columns_are_the_releases():
     every = RS.columns_of()
     assert every[0] == ("host", "identical") and ("host", "fast") not in every

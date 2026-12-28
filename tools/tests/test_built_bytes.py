@@ -374,6 +374,79 @@ def _run(directory: Path, adapters: dict):
     return directory
 
 
+# ---------------------------------------------------------------------------- CARRIED BY WHAT IT OPENED (lane w976a)
+LIBS = {"front": "f" * 64, "alpha": "a" * 64, "beta": "b" * 64}
+
+
+def test_the_key_by_what_a_check_opened_holds_those_libraries_and_no_other():
+    front, linked = VT.bytes_spec("*units", B1), VT.bytes_spec("*", B1)
+    one = VT.opened_key(front, "front,alpha", LIBS)
+    assert one and one == VT.opened_key(front, "alpha", dict(LIBS, beta="0" * 64, front="0" * 64))
+    assert one != VT.opened_key(front, "alpha", dict(LIBS, alpha="0" * 64))          # the library it opened moved
+    assert one != VT.opened_key(VT.bytes_spec("*units", B2), "alpha", LIBS)            # its program, data or flags moved
+    assert one != VT.opened_key(linked, "front,alpha", LIBS)
+    assert VT.opened_key(linked, "front,alpha", dict(LIBS, front="0" * 64)) != VT.opened_key(linked, "front,alpha", LIBS)
+    # nothing opened is a known answer for a unit-front check only; what is not known has no key
+    assert VT.opened_key(front, "none", LIBS) and not VT.opened_key(linked, "none", LIBS)
+    for cell, opened, libs in ((front, "", LIBS), (front, "alpha,gone", LIBS), (front, "alpha", {}), ("", "alpha", LIBS),
+                               (VT.bytes_spec(["front", "alpha"], B1), "alpha", LIBS)):
+        assert VT.opened_key(cell, opened, libs) == ""
+
+
+def _opened_run(directory, results):
+    for name, (rc, opened) in results.items():
+        (directory / "native/results").mkdir(parents=True, exist_ok=True)
+        (directory / "native/results" / (name + ".txt")).write_text(
+            "check: %s\nrc: %d\nseconds: 3\n%s--- first error ---\nopened: beta\n" % (
+                name, rc, "opened: %s\n" % opened if opened else ""))
+    return directory
+
+
+def test_an_isolated_edit_runs_only_the_checks_that_opened_the_library_it_rebuilt(tmp_path):
+    table = tmp_path / "t"
+    names = ("in_alpha", "in_beta", "unknown", "red")
+    specs = {("native", n): VT.bytes_spec("*units", B1) for n in names}
+    keys = {("native", n): K1 for n in names}
+    run = _opened_run(tmp_path / "run", {"in_alpha": (0, "alpha"), "in_beta": (0, "front,alpha,beta"), "unknown": (0, ""),
+                                         "red": (1, "alpha")})
+    VT.update(table, keys, run, OLD, "cpuchk-old", specs=specs, libraries=LIBS)
+    # the next commit: unit beta's code moved, so every check's key did (it holds every unit's key)
+    now, after = {k: K2 for k in keys}, dict(LIBS, beta="0" * 64)
+    opened = VT.opened_same(table, specs, after)
+    # (a failed row's result says what it opened, and it is no pass: it always runs)
+    assert ("native", "in_alpha") in opened and not opened & {("native", "in_beta"), ("native", "unknown")}
+    _, rows = VT.read_table(table)
+    plan, carried, counts = VT.plan(now, rows, table, opened=opened)
+    assert plan["native"] == ["in_beta", "red", "unknown"] and counts["by_opened"] == 1
+    assert [(r["name"], r["by"], r["ran_sha"]) for r in carried] == [("in_alpha", "opened", OLD)]
+    assert VT.plan(now, rows, table)[0]["native"] == sorted(names)                       # without the record: all of them
+    assert VT.plan(now, rows, table, everything=True, opened=opened)[0]["native"] == sorted(names)
+    # the update brings the carried row to the commit's key, its last real run unchanged; the one that ran is new
+    counts = {}
+    ran = _opened_run(tmp_path / "run2", {"in_beta": (0, "alpha,beta")})
+    VT.update(table, now, ran, SHA, "cpuchk-new", specs=specs, libraries=after, counts=counts)
+    _, rows = VT.read_table(table)
+    assert counts["kept_by_opened"] == 1
+    assert (rows[("native", "in_alpha")]["key"], rows[("native", "in_alpha")]["ran_sha"]) == (K2, OLD)
+    assert (rows[("native", "in_beta")]["key"], rows[("native", "in_beta")]["ran_sha"]) == (K2, SHA)
+    assert rows[("native", "unknown")]["key"] == K1
+    # alpha moves: both run; the check's own program moves (another rest): it runs whatever it opened
+    assert VT.opened_same(table, specs, dict(after, alpha="0" * 64)) == set()
+    moved = dict(specs, **{("native", "in_alpha"): VT.bytes_spec("*units", B2)})
+    assert ("native", "in_alpha") not in VT.opened_same(table, moved, after)
+
+
+def test_the_libraries_keys_lie_beside_the_keys_file(tmp_path):
+    keys = tmp_path / "keys.tsv"
+    assert VT.read_libraries(keys) == {}
+    VT.libraries_file(keys).write_text(json.dumps(LIBS))
+    assert VT.read_libraries(keys) == LIBS
+    VT.libraries_file(keys).write_text("{ torn")
+    assert VT.read_libraries(keys) == {}
+    source = (ROOT / "tools/ops/verdict_table.py").read_text()
+    assert "libraries_file(a.out).write_text(json.dumps(build" in source and "libraries=read_libraries(a.keys))" in source
+
+
 def test_the_update_keeps_a_row_by_its_bytes_and_stores_the_bytes_of_what_ran(tmp_path):
     table = _table(tmp_path / "t", [_row("adapter", "c", K1, B1), _row("verify", "cpu/alpha", K1, B1),
                                     _row("verify", "cpu/beta", K1, B2), _row("verify", "cpu/gamma", K1)])

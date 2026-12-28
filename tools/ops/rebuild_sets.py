@@ -9,14 +9,17 @@ why"). Given changed files, or the commit the last build was made at, it prints 
                             importer of the shortest chain from the library's root, with the libraries behind it (the
                             import to cut when the set is larger than it should be); --chains prints each whole chain
     CHECK PROGRAMS          the native checks whose own program compiles a changed file, and is compiled again
-    CHECKS THAT RUN AGAIN   those and the ones that answer through the library (tools/ops/check_tiers.py select)
+    CHECKS THAT RUN AGAIN   those and the ones whose process opened a library that rebuilds (the evidence table's record:
+                            tools/ops/verdict_table.py CARRIED BY WHAT IT OPENED); a check that answers through the
+                            library and has no record yet runs, and is counted apart
     VERIFY ROWS             the units whose verify row goes stale (capi_split.verify_keys: the front's closure, the
                             unit's own, and those of the units its lanes reach by a class or a function)
 
     rebuild_sets.py FILE [FILE ...]      repository paths, as if each were edited (one line of code)
     rebuild_sets.py --since SHA          the files changed between SHA and HEAD
       [--target T] [--mode M]            one column (default: the host and every target of tools/ops/release_targets.py)
-      [--libraries-only] [--chains] [--history FILE ...] [--json OUT]
+      [--libraries-only] [--chains] [--history FILE ...] [--table DIR] [--json OUT]
+      (--table: the evidence table to read, a fetched job's verdict-table/table; default docs/tests/latest)
 
 Run in a checkout whose build-written sources exist (bash tools/ops/write_build_sources.sh). Nothing is compiled,
 fetched or written but OUT; a few minutes at most.
@@ -29,10 +32,9 @@ an `identical` key leaves out the marked fast-only files and what only they impo
   A FILE THAT EVERY KEY HOLDS (the toolchain pin, a build step of capi_split.KEY_BUILD, the unit map) reaches everything,
 and is said. A generator's INPUT (a schema JSON) is not a staged file: run the generators first and give their outputs, or
 measure the edit in a scratch copy (tools/ops/untangle_demo.sh).
-  A COMMENT. The stores (the boxes', the release's, the laptop's one store: tools/ops/unit_store.py) and the check and
-verify keys read a file's raw bytes, so a comment edit rebuilds what a code edit does. Only an uncommitted round of
-the laptop (tools/ops/unit_reuse.py THE CODE KEY) reads a file's code. With --since each changed file whose code did not
-move is named (COMMENT).
+  A COMMENT. Every library key reads a file's code (tools/ops/core_reach.py BY THEIR CODE), so a comment edit rebuilds no
+library; the check programs' and verify keys read its raw bytes. A FILE named on the command line counts as a code edit;
+with --since each changed file whose code did not move is named (COMMENT) and is in no library's set.
 
 IN NO KEY, and it decides nothing: every build decides each library by its own key. Orchestrator only.
 
@@ -159,6 +161,34 @@ def check_programs(m: dict, changed: list[str], staged: set[str]) -> list[str]:
         shutil.rmtree(work, ignore_errors=True)
 
 
+#: why check_tiers.select_native named a check that the library may have moved and its own program did not
+THROUGH_LIBRARY = ("a linked check", "it runs part of its answer", "imports ")
+
+
+def stale_checks(why: dict[str, str], programs, libraries: set[str], opened_of) -> tuple[list[str], list[str]]:
+    """(the checks of WHY ({check: check_tiers.select_native's reason}) that run again, those of them that run only
+    because nothing says what they open). One whose own PROGRAMS file changed, or selected for its data, an import that
+    does not resolve or the toolchain, runs. Any other answers through the built libraries: it runs when `opened_of(name)`
+    (the table's record: a comma list, "none", or "" for no record) holds one of LIBRARIES. A unit-front check's own
+    program stands in the front's place, so the front is not among its libraries."""
+    stale, unknown = [], []
+    for name, reason in sorted(why.items()):
+        if name in programs or not reason.startswith(THROUGH_LIBRARY):
+            stale.append(name)
+            continue
+        opened = opened_of(name)
+        if not opened:
+            unknown.append(name)
+            stale.append(name)
+            continue
+        names = set() if opened == "none" else set(opened.split(","))
+        if reason.startswith("it runs part"):
+            names.discard("front")
+        if names & libraries:
+            stale.append(name)
+    return stale, unknown
+
+
 def comment_only(since: str, changed: list[str]) -> list[str]:
     """The changed .mojo files whose code (tools/ops/mojo_code.py) is the same at SINCE and at HEAD."""
     import mojo_code
@@ -208,6 +238,8 @@ def main(argv=None) -> int:
     ap.add_argument("--libraries-only", action="store_true", help="no check and no verify row is read")
     ap.add_argument("--chains", action="store_true", help="each library's whole import chain to the changed file")
     ap.add_argument("--history", action="append", default=[], help="a compile_history.tsv to read as well (repeatable)")
+    ap.add_argument("--table", default="", help="the evidence table that says what each check opened (default: "
+                    "docs/tests/latest)")
     ap.add_argument("--workers", type=int, default=0, help="0: the allocation's cores")
     ap.add_argument("--json", default="", help="also write the sets here")
     a = ap.parse_args(argv)
@@ -234,30 +266,42 @@ def main(argv=None) -> int:
     compiled = compiled_changes(changed, m)
     staged = CT.staged_names(compiled, generated)
     print("CHANGED %d files: %s%s" % (len(changed), " ".join(changed[:12]), " ..." if len(changed) > 12 else ""))
-    if a.since:
-        for p in comment_only(a.since, changed):
-            print("COMMENT %s: its code did not move (an uncommitted laptop round takes its libraries; every store and "
-                  "every check and verify key reads its bytes)" % p)
+    comments = set(comment_only(a.since, changed)) if a.since else set()
+    for p in sorted(comments):
+        print("COMMENT %s: its code did not move: it rebuilds no library (the check programs' and verify keys read its "
+              "bytes)" % p)
     for p in sorted(set(changed) - set(compiled)):
         print("REPLACED %s: the split stage writes the front's form over it: in no library" % p)
-    lines, libraries = library_lines(columns, sets, compiled, generated, every,
+    code = [p for p in compiled if p not in comments]
+    lines, libraries = library_lines(columns, sets, code, generated, every,
                                      lambda t, mode: recorded_seconds(t, mode, a.history))
     first = columns[0][1]
-    lines += via_lines(via(adj, roots, set(libraries[first]), staged), a.chains)
+    lines += via_lines(via(adj, roots, set(libraries[first]), CT.staged_names(code, generated)), a.chains)
     doc = {"changed": changed, "libraries": libraries}
     if not a.libraries_only:
         programs = check_programs(m, changed, staged)
         lines.append("CHECK PROGRAMS: %d compile a changed file: %s" % (len(programs), ",".join(programs) or "none"))
-        identical = set(CT.changed_units(compiled, sets["identical"], generated, every)[0])
-        why, names, _fallback = CT.select_native(REPO, "cpu", changed,
-                                                 CT.library_changed(compiled) if identical else [])
-        lines.append("CHECKS THAT RUN AGAIN: %d of %d (their own program, or an answer from the changed library)"
-                     % (len(why), len(names)))
-        rows = rows_reached(identical, reach)
+        import verdict_table as VT
+        rebuilt = set(CT.changed_units(code, sets["identical"], generated, every)[0])
+        why, names, _fallback = CT.select_native(REPO, "cpu", changed, CT.library_changed(code) if rebuilt else [])
+        table = Path(a.table) if a.table else REPO / VT.LATEST
+
+        def opened_of(name):
+            try:
+                text = (table / "logs" / "native" / (name + ".txt")).read_text(errors="replace")
+            except OSError:
+                return ""
+            return VT.head_line(text, VT.OPENED_LINE)
+        stale, unknown = stale_checks(why, set(programs), rebuilt, opened_of)
+        lines.append("CHECKS THAT RUN AGAIN: %d of %d (their own program, or a library their process opened)%s" % (
+            len(stale), len(names), "; %d of them only because the table does not say yet what they open" % len(unknown)
+            if unknown else ""))
+        # (a verify key reads raw bytes: a comment's file counts)
+        rows = rows_reached(set(CT.changed_units(compiled, sets["identical"], generated, every)[0]), reach)
         lines.append("VERIFY ROWS: %d of %d%s: %s" % (
             len(rows), len(reach), " (the front holds a changed file, and it runs every lane)"
             if len(rows) == len(reach) and rows else "", ",".join(rows) or "none"))
-        doc.update(check_programs=programs, checks=sorted(why), verify_rows=rows)
+        doc.update(check_programs=programs, checks=stale, checks_unrecorded=unknown, verify_rows=rows)
     print("\n".join(lines))
     if a.json:
         Path(a.json).write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")

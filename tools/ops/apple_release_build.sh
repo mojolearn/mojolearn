@@ -12,15 +12,15 @@
 # so what one compiles the other takes. Measured before: at 93047bca7d `capi_split.py build --target host --units <all>`
 # in the join tree compiled the 79 host libraries (5,464 CPU seconds) and this tool compiled the same 79 again 35
 # minutes later. Two reasons, each enough by itself: (1) capi_split.py build puts what it compiles in no store (only
-# tools/ops/unit_store.py build does; capi_split.py is in every library's key and gets no hook); (2) a library compiled
-# in another checkout is another file under another key: the compiler writes the checkout's runtime directory into it
-# (LC_RPATH, <tree>/.pixi/envs/default/lib) and MODULAR_HOME, which the key holds, names the same tree. The flags of the
-# two commands were the same (capi_build.sh --print-flags, -j 1, --slot --workers 1). Reuse stays by the whole key:
-# nothing is relaxed, the difference is gone because the tree is one. An uncommitted edit is built by
-# tools/ops/local_round.sh in its own tree and put nowhere.
+# tools/ops/unit_store.py build does; capi_split.py is in every library's key and gets no hook); (2) the key then held
+# the checkout's path. It does not now (audit w976a; tools/ops/unit_store.py ONE KEY, ANY CHECKOUT, ANY COMMENT): a library
+# compiled in any worktree of this Mac is taken here, its run path (LC_RPATH) pointed at this tree. The build of a commit
+# still runs in this one tree, so what it compiles needs no such rewrite and ships as the linker wrote it. The flags of
+# the two commands were the same (capi_build.sh --print-flags, -j 1, --slot --workers 1).
 #
 # THE CALLER'S SHELL DECIDES NO BYTE: the variables Apple's linker and compiler driver read (SHELL_ENV below) are in no
-# store key, so they are unset for the build, and the staging directory, which the compiler writes into the front, is one
+# store key, so they are unset for the build (the Metal kernels' minimum macOS is not the shell's: tools/compile_slot.sh
+# sets it for each Metal compile, inside this environment, and the Metal keys hold it), and the staging directory, which the compiler writes into the front, is one
 # path for every run ($APPLE_STAGE_HOME, default ~/mojolearn-evidence/apple-stage), not the shell's TMPDIR.
 #
 # THE LOCAL MAC ONLY. No Apple machine is rented, created or extended by this tool or anything it calls (AGENTS.md hard
@@ -62,8 +62,9 @@
 # signature), so every shipped macOS front of 0.9.1 differed (and a carry key over it could never match). Here the front
 # is a library of the unit store like every unit (tools/ops/unit_store.py Keys.names: "front" first): its key unchanged,
 # its stored bytes are copied, never linked again, so an unchanged set gives the same front (as on the Linux box, whose
-# "29 reused" are the 28 units AND the front: the 0.9.1 Linux fronts were byte-equal across freezes). Not repointed on
-# macOS (check_tiers.repoint_runtime is ELF only). The pack's strip and ad hoc signature are functions of their input:
+# "29 reused" are the 28 units AND the front: the 0.9.1 Linux fronts were byte-equal across freezes). A library this
+# tree built is not touched when it is taken again; one another worktree built gets this tree's run path and a new ad
+# hoc signature, the same bytes at every fetch (check_tiers.repoint_macos). The pack's strip and ad hoc signature are functions of their input:
 # libMojolearnMath and the selector, compiled afresh at each freeze, shipped byte-equal in all four 0.9.1 macOS wheels.
 #
 # Environment (tests set them): APPLE_RELEASE_TREE, APPLE_UNIT_STORE, APPLE_RELEASE_LOCK (default

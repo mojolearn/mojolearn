@@ -222,9 +222,19 @@ def test_a_round_of_a_committed_tree_builds_by_the_same_command():
     text = (REPO / "tools" / "ops" / "local_round.sh").read_text()
     call = 'bash tools/ops/apple_release_build.sh --only host:identical HEAD "$D/apple"'
     assert call in text and 'ln -s apple/libs "$D/out"' in text
-    # an uncommitted tree, or a directory named by hand, is built in its own tree and put in no store
-    assert '[ -z "$GIVEN" ] && [ -z "$(git status --porcelain --untracked-files=no 2>&1)" ]' in text
     assert text.index("write_build_sources.sh local_round") < text.index("STORED=0") < text.index(call)
+    # an uncommitted tree is built where it stands with the same store, staging directory and unset shell variables
+    assert 'if [ "$CLEAN" = 1 ]; then\n    ' + call in text
+    assert 'elif [ "$STORED" = 1 ]; then' in text and 'store_tool build --out-dir "$D/out" --no-generate' in text
+    tool = text[text.index("store_tool() {"):text.index("\n}\n", text.index("store_tool() {"))]
+    release = (REPO / "tools" / "ops" / "apple_release_build.sh").read_text()
+    for name in ("SDKROOT", "TOOLCHAINS", "LIBRARY_PATH", "COMPILER_PATH"):
+        assert "-u " + name in tool and "-u " + name in release
+    assert "unset MACOSX_DEPLOYMENT_TARGET" in text and "-u MACOSX_DEPLOYMENT_TARGET" in release
+    for words in ("mojolearn-evidence/apple-stage", "mojolearn-evidence/unit-store-apple"):
+        assert words in text and words in release
+    # a directory named by hand (--from), and every machine that is no Mac, takes from a round's directory as before
+    assert '[ "$(uname -s)" = Darwin ] && [ -z "$GIVEN" ]' in text and '--reuse-from "$FROM"' in text
 
 
 def test_the_release_leaves_the_mac_check_to_smoke_macos(world):

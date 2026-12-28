@@ -23,6 +23,8 @@ import fast_only_lint as fl  # noqa: E402
 
 IDENTICAL = ["--target-cpu", "x", "-D", "MOJOLEARN_NUMERIC_IDENTICAL=1"]
 SPDX = "# SPDX-License-Identifier: Apache-2.0\n"
+#: one line of code appended to a file (a comment moves no library key: tools/ops/core_reach.py BY THEIR CODE)
+EDIT = "\n\ncomptime moved = 1\n"
 FAST = SPDX + fl.MARKER + "\nfrom pkg.only_fast_reaches import k\n\n\ndef go(x: Int) -> Int:\n    return x\n"
 ROOTS = [("front", "capi/root.mojo"), ("u", "capi/unit.mojo")]
 FILES = {
@@ -67,7 +69,7 @@ def test_a_fast_only_edit_moves_no_identical_key_and_moves_every_fast_key(tmp_pa
     tree = write(tmp_path)
     assert cs.identical_key_skip(tree, "identical", IDENTICAL) == {"pkg/mod_fast.mojo"}
     identical, fast = keys(tree), keys(tree, "fast", [])
-    (tree / "pkg/mod_fast.mojo").write_text(FAST + "# another body\n")
+    (tree / "pkg/mod_fast.mojo").write_text(FAST + EDIT)
     assert keys(tree) == identical
     now = keys(tree, "fast", [])
     assert now[0]["front"] != fast[0]["front"] and now[0]["u"] != fast[0]["u"]
@@ -78,7 +80,7 @@ def test_the_shared_file_with_the_branch_still_moves_the_identical_keys(tmp_path
     # an identical build compiles the shared file that holds the branch: its edit moves every identical key
     tree = write(tmp_path)
     first = keys(tree)
-    (tree / "pkg/mod.mojo").write_text(FILES["pkg/mod.mojo"] + "# moved\n")
+    (tree / "pkg/mod.mojo").write_text(FILES["pkg/mod.mojo"] + EDIT)
     now = keys(tree)
     assert now[0]["front"] != first[0]["front"] and now[0]["u"] != first[0]["u"] and now[1] != first[1]
     assert now[2] != first[2]
@@ -91,13 +93,13 @@ def test_a_file_reached_only_through_a_marked_file_moves_no_identical_key(tmp_pa
     tree = write(tmp_path)
     rel = "pkg/only_fast_reaches.mojo"
     identical, fast = keys(tree), keys(tree, "fast", [])
-    (tree / rel).write_text(FILES[rel] + "# moved\n")
+    (tree / rel).write_text(FILES[rel] + EDIT)
     assert keys(tree) == identical
     now = keys(tree, "fast", [])
     assert now[0]["front"] != fast[0]["front"] and now[0]["u"] != fast[0]["u"] and now[2] != fast[2]
     (tree / "pkg/mod.mojo").write_text("from pkg.only_fast_reaches import k\n" + FILES["pkg/mod.mojo"])
     reached = keys(tree)
-    (tree / rel).write_text(FILES[rel] + "# moved again\n")
+    (tree / rel).write_text(FILES[rel] + EDIT.replace("1", "2"))
     after = keys(tree)
     assert after[0]["front"] != reached[0]["front"] and after[0]["u"] != reached[0]["u"] and after[2] != reached[2]
 
@@ -114,7 +116,7 @@ def test_a_condition_that_opens_in_an_identical_build_puts_the_marked_file_back(
         (tree / rel).write_text(FILES[rel].replace(old, new))
         assert cs.identical_key_skip(tree, "identical", IDENTICAL) == frozenset(), rel
         before = keys(tree)
-        (tree / "pkg/mod_fast.mojo").write_text(FAST + "# another body\n")
+        (tree / "pkg/mod_fast.mojo").write_text(FAST + EDIT)
         now = keys(tree)
         assert now[0]["front"] != before[0]["front"] and now[1] != before[1] and now[2] != before[2], rel
         write(tree)
@@ -128,7 +130,7 @@ def test_a_marked_file_that_loses_its_marker_moves_the_identical_keys(tmp_path):
     unmarked = keys(tree)
     assert unmarked[0]["front"] != marked[0]["front"] and unmarked[1] != marked[1] and unmarked[2] != marked[2]
     # and from there every edit of it moves them
-    (tree / "pkg/mod_fast.mojo").write_text(plain + "# moved\n")
+    (tree / "pkg/mod_fast.mojo").write_text(plain + EDIT)
     now = keys(tree)
     assert now[0]["front"] != unmarked[0]["front"] and now[1] != unmarked[1] and now[2] != unmarked[2]
 
@@ -138,7 +140,7 @@ def test_nothing_is_left_out_when_the_lint_refuses_one_import(tmp_path, capsys):
     assert cs.identical_key_skip(tree, "identical", IDENTICAL) == frozenset()
     assert "pkg/live.mojo:2 " in capsys.readouterr().err
     first = keys(tree)
-    (tree / "pkg/mod_fast.mojo").write_text(FAST + "# another body\n")
+    (tree / "pkg/mod_fast.mojo").write_text(FAST + EDIT)
     assert keys(tree)[0] != first[0]
 
 

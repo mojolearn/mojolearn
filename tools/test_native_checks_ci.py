@@ -1311,6 +1311,32 @@ def test_a_front_program_that_opens_the_units_runs_from_its_run_directory(tmp_pa
     assert "grep -oE 'ts[gu]/[A-Za-z0-9_./-]*'" in text
 
 
+def test_the_run_says_which_built_libraries_the_loader_opened(tmp_path):
+    # lane w976a (verdict_table.py CARRIED BY WHAT IT OPENED): glibc's LD_DEBUG=files output, one file per process
+    body = _shell_functions("tools/ops/native_testsuite.sh", "opened_libraries")
+    prefix = tmp_path / "c1.log.opened"
+
+    def opened(program="group_trees_0"):
+        res = subprocess.run(["bash", "-uc", body + '\nopened_libraries "$1" "$2"', "_", str(prefix), program],
+                             capture_output=True, text=True)
+        assert res.returncode == 0, res.stderr
+        return res.stdout.strip()
+    assert opened() == ""                                               # no trace: nothing is known
+    (tmp_path / "c1.log.opened.41").write_text("  41:\ttransferring control: /bin/sh\n")
+    assert opened() == ""                                               # the wrapper's shell alone
+    main = "  42:\ttransferring control: /w/bin/tsg/group_trees_0\n"
+    (tmp_path / "c1.log.opened.42").write_text("  42:\tfile=libm.so.6 [0];  needed by /w/x [0]\n" + main)
+    assert opened() == "none"
+    unit = "  42:\tfile=/w/lib/libmojolearn_unit_%s.so [0];  dynamically loaded by /w/bin/tsg/group_trees_0 [0]\n"
+    (tmp_path / "c1.log.opened.42").write_text(
+        "  42:\tfile=libmojolearn_core.so [0];  needed by /w/bin/ts/c1 [0]\n" + main + unit % "trees" + unit % "nbr"
+        + "  42:\tcalling init: /w/lib/libmojolearn_unit_nbr.so\n")
+    assert opened() == "front,nbr,trees" and opened("group_trees") == "front,nbr,trees" and opened("other") == ""
+    text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
+    assert 'if [ "$column" = cpu ] && [ "$(uname -s)" = Linux ]; then' in text
+    assert text.count('pixi run ${trace[@]+"${trace[@]}"} "$bin"') == 2 and '${opened:+--opened "$opened"}' in text
+
+
 def test_a_front_program_without_its_built_units_is_not_run_never_red(tmp_path):
     # audit w46-build: native_testsuite.sh run leaves a program whose unit links dangle NOT RUN (no result row: MISSING)
     bindir, out, lib = tmp_path / "bin", tmp_path / "out", tmp_path / "lib"
