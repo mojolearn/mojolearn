@@ -122,8 +122,11 @@ from core.host_parallel import host_parallelize, host_widen_index_i64
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.hostptr import read_i32
 from core.sparse_typed import group_stable  # the rows of each class, for a covariance_estimator
-from core.nested_covariance import nested_covariances
-from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
+from core.nested_covariance import NestedCovarianceFit, nested_covariances
+from core.seq_member_rows import _take_host  # the one host gather by row number
+from core.arena_cache_run import arena_scope_new, arena_scope_close, arena_scope_finalize
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES, MEMBER_SCOPE_NONE
 from core.member_notices import MEMBER_NOTICE_WORDS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -140,6 +143,10 @@ comptime DA_PARAM_HEAD = 13
 comptime DA_W_ESTIMATOR = 7
 comptime DA_W_ESTIMATOR_FAMILY = 8
 comptime DA_W_ESTIMATOR_KIND = 9
+#: `_fit_estimated`'s own resident scope: its floor and its lent pin word, a search's (ensemble/ensemble_member.mojo
+#: _SEARCH_SCOPE_MIN_WORDS, _SEARCH_LENT_PIN)
+comptime _SCOPE_MIN_WORDS = 1 << 16
+comptime _SCOPE_LENT_PIN = 1
 comptime DA_SCALARS = 4
 
 comptime DA_BLOCK_MEANS = MEMBER_BLOCK_FAMILY
@@ -346,6 +353,48 @@ def _estimated(slot: _Slot) -> Bool:
     return slot[].words[DA_W_ESTIMATOR] != 0.0
 
 
+def _fit_kind(slot: _Slot, call: _Call) raises:
+    """The state's own fit."""
+    if slot[].kind() == DA_KIND_LDA:
+        _fit_lda(slot, call)
+    else:
+        _fit_qda(slot, call)
+
+
+def _fit_estimated(slot: _Slot, call: _Call) raises:
+    """The fit of a state with a covariance_estimator. On a GPU column it holds X in a resident scope of its own when the
+    caller lent none, as a search does (ensemble/ensemble_member.mojo `_fit_search`): X crosses to the device once, and the
+    estimator's fits (one a class, and 'eigen' of LDA one more) and the discriminant's own program gather their rows from
+    that copy. Under the scope's floor a program puts X itself, as outside a scope. The scope closes with the fit, returned
+    or raised. One registry insert and one close, only for such a fit."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _fit_kind(slot, call)
+        return
+    if not _route_gathers(call[].route.flags) or (call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0):
+        _fit_kind(slot, call)
+        return
+    var caller_scope = call[].scope
+    var scope = arena_scope_new(_SCOPE_MIN_WORDS)
+    call[].scope = scope
+    call[].pin = _SCOPE_LENT_PIN
+    call[].pin_kept = 0
+    var failure = String("")
+    try:
+        _fit_kind(slot, call)
+    finally:
+        call[].scope = caller_scope
+        call[].pin = 0
+        call[].pin_kept = 0
+        try:
+            var closed = arena_scope_close(scope)
+            failure = closed.failure
+        except error:
+            failure = String(error)
+        _ = arena_scope_finalize(scope)  # what a failed free left, then the scope's state
+    if failure.byte_length() > 0:
+        raise Error(failure)
+
+
 def _estimator_covariances(slot: _Slot, call: _Call, rows: _Rows, codes: Int, K: Int, every: Bool,
                            mut notices: List[Float64]) raises -> List[Float32]:
     """The covariance_ of the covariance_estimator fitted on the rows of each class (K matrices of d x d words) and, with
@@ -368,19 +417,35 @@ def _estimator_covariances(slot: _Slot, call: _Call, rows: _Rows, codes: Int, K:
         total = 2 * n
         starts.append(Int32(total))
     var picked = List[Int32](length=total, fill=Int32(0))
-    var index = _I64P(unsafe_from_address=rows.index)
-    var mapped = rows.index != 0
     var tasks = host_predict_task_count_work(total, 2 * total)
     var chunk = host_predict_chunk(total, tasks)
 
-    def name_rows(t: Int) {imm order, imm index, imm mapped, imm n, imm total, imm chunk, mut picked}:
+    def name_rows(t: Int) {imm order, imm n, imm total, imm chunk, mut picked}:
         for i in range(t * chunk, min(total, t * chunk + chunk)):  # native data loop (one host task's rows)
-            var row = Int(order[i]) if i < n else i - n
-            picked[i] = Int32(index[unsafe_offset=row]) if mapped else Int32(row)
+            picked[i] = order[i] if i < n else Int32(i - n)
 
     host_parallelize(name_rows, tasks)
-    return nested_covariances(Int(slot[].words[DA_W_ESTIMATOR_FAMILY]), Int(slot[].words[DA_W_ESTIMATOR_KIND]), words,
-                              call[].x.data, rows.base_rows, rows.d, picked, starts, notices)
+    if rows.index != 0:
+        # a fold of a search: the fit's rows are themselves numbers in the whole X (int64, two words each)
+        var taken = List[Int64](length=total, fill=Int64(0))
+        _take_host(Int(picked.unsafe_ptr()), False, total, n, rows.index, 2, Int(taken.unsafe_ptr()))
+
+        def number_rows(t: Int) {imm taken, imm total, imm chunk, mut picked}:
+            for i in range(t * chunk, min(total, t * chunk + chunk)):  # native data loop (one host task's rows)
+                picked[i] = Int32(taken[i])
+
+        host_parallelize(number_rows, tasks)
+    var ask = NestedCovarianceFit(Int(slot[].words[DA_W_ESTIMATOR_FAMILY]), Int(slot[].words[DA_W_ESTIMATOR_KIND]), words^,
+                                  call[].x)
+    ask.scope = call[].scope
+    ask.pin = call[].pin
+    swap(ask.rows, picked)
+    swap(ask.starts, starts)
+    nested_covariances(ask)
+    swap(notices, ask.notices)
+    var covariances = List[Float32]()
+    swap(covariances, ask.covariances)
+    return covariances^
 
 
 def _fit_rows(call: _Call, estimator: String) raises -> _Rows:
@@ -998,10 +1063,10 @@ def _discriminant_member(operation: Int, address: Int) raises -> Int:
             if then_transform:
                 call[].fit_output = 0
             try:
-                if slot[].kind() == DA_KIND_LDA:
-                    _fit_lda(slot, call)
+                if _estimated(slot):
+                    _fit_estimated(slot, call)
                 else:
-                    _fit_qda(slot, call)
+                    _fit_kind(slot, call)
             finally:
                 call[].fit_output = fit_output
             if then_transform:

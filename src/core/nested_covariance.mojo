@@ -12,35 +12,55 @@ member, the holder's among them, so the holder calls core/nested_covariance_entr
 late-bound slot (core/member_late_entry.mojo), where core/member_host_params.mojo `_named_state` publishes it when a member
 of the holder's family is made by name.
 
+ONE OWNED REQUEST. What goes in and what comes back is one struct the holder owns, `NestedCovarianceFit`: the entry of the
+slot takes the address of that struct alone, and reads and writes its lists as lists. (An entry of the slot has the C
+calling convention, which carries addresses and no Mojo reference.)
+
 A leaf: no member, no route. One late-entry read (a lock and a scan of a few entries) per fit, never per row or class."""
 from core.entry_table import EntryRef, entry_ref_call
+from core.member_abi import MemberMatrix, MEMBER_SCOPE_NONE
 from core.member_late_entry import member_late_entry
 
 #: the late-bound slot's key (core/nested_clusterer.mojo NESTED_CLUSTERER_LATE_KEY names the others)
 comptime NESTED_COVARIANCE_LATE_KEY = -1008
-#: the entry's one operation. Addresses: X (float32, the whole base), the groups' row numbers in it (int32, group after
-#: group), the groups' offsets among them (int32, groups + 1), the covariances (float32, groups x d x d), the holder's
-#: notice words (List[Float64], appended to). Ints: family, kind, the base's rows, d, groups. Floats: the estimator's NEW
-#: words
+#: the entry's one operation; its one address is the request's
 comptime NESTED_COVARIANCE_FIT = 1
-comptime NESTED_COVARIANCE_ADDRESSES = 5
-comptime NESTED_COVARIANCE_INTS = 5
 
 
-def nested_covariances(family: Int, kind: Int, words: List[Float64], x: Int, base_rows: Int, d: Int,
-                       rows: List[Int32], starts: List[Int32], mut notices: List[Float64]) raises -> List[Float32]:
-    """The covariance_ of the estimator fitted on each group of rows of the `base_rows` x `d` float32 X at address `x`:
-    group g's rows are `rows[starts[g] .. starts[g + 1])`. The d x d matrices one after the other; the fits' notices after
-    `notices`. The estimator's refusal is raised in its own words."""
-    var groups = len(starts) - 1
-    var covariances = List[Float32](length=groups * d * d, fill=Float32(0))
+struct NestedCovarianceFit(Movable):
+    """One request: the estimator (`family`, `kind`, its NEW `words`), the holder's whole float32 `x` with the resident
+    scope and pin it was offered under, and the groups of rows: group g's row numbers in `x` are `rows[starts[g] ..
+    starts[g + 1])`. The answer: the groups' d x d matrices one after the other in `covariances`, the fits' notice words
+    in `notices`."""
+    var family: Int
+    var kind: Int
+    var words: List[Float64]
+    var x: MemberMatrix
+    var scope: Int
+    var pin: Int
+    var rows: List[Int32]
+    var starts: List[Int32]
+    var covariances: List[Float32]
+    var notices: List[Float64]
+
+    def __init__(out self, family: Int, kind: Int, var words: List[Float64], x: MemberMatrix):
+        self.family = family
+        self.kind = kind
+        self.words = words^
+        self.x = x
+        self.scope = MEMBER_SCOPE_NONE
+        self.pin = 0
+        self.rows = List[Int32]()
+        self.starts = List[Int32]()
+        self.covariances = List[Float32]()
+        self.notices = List[Float64]()
+
+
+def nested_covariances(mut ask: NestedCovarianceFit) raises:
+    """`ask`'s estimator fitted on each of its groups, the answer into `ask`. The estimator's refusal is raised in its own
+    words."""
+    var groups = max(len(ask.starts) - 1, 0)
+    ask.covariances = List[Float32](length=groups * ask.x.cols * ask.x.cols, fill=Float32(0))
     var entry = EntryRef(member_late_entry(NESTED_COVARIANCE_LATE_KEY, String("nested covariance estimator")), 0)
-    var addresses: List[Int] = [x, Int(rows.unsafe_ptr()), Int(starts.unsafe_ptr()), Int(covariances.unsafe_ptr()),
-        Int(MutPointer(to=notices))]
-    var ints: List[Int] = [family, kind, base_rows, d, groups]
-    _ = entry_ref_call(entry, NESTED_COVARIANCE_FIT, addresses, ints, words)
-    # read and written through the addresses above: named past the call
-    _ = len(rows)
-    _ = len(starts)
-    _ = len(notices)
-    return covariances^
+    var request: List[Int] = [Int(MutPointer(to=ask))]
+    _ = entry_ref_call(entry, NESTED_COVARIANCE_FIT, request, List[Int](), List[Float64]())
