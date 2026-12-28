@@ -41,7 +41,7 @@ from sequence.ops import (
     OP_OPT_NEG,
     OPT_ADAGRAD,
     OPT_ADAM,
-    OPT_ADAM_AMSGRAD,
+    OPT_ADAM_AMSGRAD,  # lane w1065
     OPT_ADAMW,
     OPT_ADAMW_AMSGRAD,
     OPT_ADAMAX,
