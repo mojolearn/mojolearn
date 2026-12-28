@@ -37,6 +37,7 @@ from std.sys.compile import is_defined
 
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt
 from core.spectral_init_notice import umap_init_fallback_words
+from x_decomp.cells import rand_cell  # the one seeded normal draw of the starts
 
 
 comptime SC_SABOTAGE_SOLVE = is_defined["MOJOLEARN_UMAP_SPECTRAL_SABOTAGE_SOLVE"]()
@@ -178,10 +179,84 @@ def sc_nonfinite(v: Float32) -> Bool:
     return ((bitcast[DType.uint32](v) >> UInt32(23)) & UInt32(0xFF)) == UInt32(0xFF)
 
 
+# ---- THE START'S LAST STEPS (umap-learn's `noisy_scale_coords`, then the box of `simplicial_set_embedding`): a solved
+# column, signed and scaled to magnitude 10, takes N(0, 1e-4) noise, so that rows the solve made equal are laid out
+# apart, and is then laid into [0, 10] by its least and greatest value. umap-learn scales by the largest coordinate of
+# the whole start and not of each column: after the box the two differ by the noise's size alone. Our draws are the
+# seeded normal stream every start draws from (x_decomp/cells.mojo `rand_cell`; umap/mani_umap_init_run.mojo holds the
+# stream numbers of the other starts), cell i of the row-major start its counter.
+comptime SC_STREAM_NOISE = UInt32(92)
+"""The spectral start's stream of `rand_cell` (90 'random', 91 'pca', 93 an array with equal rows)."""
+
+comptime SC_NOISE = Float32(1.0e-4)
+"""The noise's standard deviation beside a column of magnitude 10 (umap-learn's)."""
+
+comptime SC_SPAN_BIAS = Int32(0x42000000)
+"""The bits of 32.0, above every magnitude a noised cell has (10 and at most 5.8 standard deviations): with it both
+ends of a column's span are positive words that only grow, so one zeroed block and integer maxima hold them."""
+
+
+@always_inline
+def sc_noise(i: Int, seed_lo: UInt32) -> Float32:
+    """The standard normal draw of the start's cell i."""
+    return rand_cell(i, seed_lo, SC_STREAM_NOISE, 1)
+
+
+@always_inline
+def sc_noised(v: Float32, scale: Float32, i: Int, seed_lo: UInt32) -> Float32:
+    """The start's cell i: the solve's v times its column's signed scale, plus the noise."""
+    return ftz(identical_mul_add(SC_NOISE, sc_noise(i, seed_lo), ftz(identical_mul(v, scale))))
+
+
+@always_inline
+def sc_order(v: Float32) -> Int32:
+    """An Int32 in the order of the float: the word itself from 0 up, its magnitude bits inverted below."""
+    var bits = bitcast[DType.int32](v)
+    return bits ^ ((bits >> Int32(31)) & Int32(0x7FFFFFFF))
+
+
+@always_inline
+def sc_low_word(v: Float32) -> Int32:
+    """A word whose maximum over a column names its least value (`sc_low`)."""
+    return SC_SPAN_BIAS - sc_order(v)
+
+
+@always_inline
+def sc_high_word(v: Float32) -> Int32:
+    """A word whose maximum over a column names its greatest value (`sc_high`)."""
+    return SC_SPAN_BIAS + sc_order(v)
+
+
+@always_inline
+def _sc_ordered(word: Int32) -> Float32:
+    """The float of an `sc_order` word (the inversion is its own inverse)."""
+    return bitcast[DType.float32](word ^ ((word >> Int32(31)) & Int32(0x7FFFFFFF)))
+
+
+@always_inline
+def sc_low(word: Int32) -> Float32:
+    return _sc_ordered(SC_SPAN_BIAS - word)
+
+
+@always_inline
+def sc_high(word: Int32) -> Float32:
+    return _sc_ordered(word - SC_SPAN_BIAS)
+
+
+@always_inline
+def sc_boxed(v: Float32, low: Float32, high: Float32) -> Float32:
+    """10 (v - low) / (high - low), 0 in a column of one value (umap/mani_umap_init_run.mojo `umap_boxed_run`, the
+    other starts' box, over the matrix kit)."""
+    var span = ftz(high - low)
+    if not (span > Float32(0.0)):
+        return Float32(0.0)
+    return ftz(identical_div(ftz(identical_mul(Float32(10.0), ftz(v - low))), span))
+
+
 @fieldwise_init
 struct SpectralInitReport(Movable):
     """What a UMAP spectral initialization did: the row-major embedding
-    (canonically signed, max magnitude 10 per column) and how it was formed.
+    (canonically signed, each column in [0, 10]) and how it was formed.
     `n_fallback > 0` means at least one eigen solve failed and its rows are
     the uniform draw; `message` then names them, for the caller to raise as
     a warning."""

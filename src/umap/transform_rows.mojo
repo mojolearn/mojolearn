@@ -263,6 +263,16 @@ def tr_row_refine_prep(
 
 
 @always_inline
+def tr_draw(seed: UInt64, draw_epoch: Int, edge_key: UInt64, slot: Int, n_train: Int) -> Int:
+    """Negative sample `slot` (from 1) of one edge and epoch: the training row its SplitMix64 counter names
+    (`tr_row_refine_epoch`'s own statements, inlined there and in umap/output_metric_cells.mojo `om_refine_row`)."""
+    var counter = seed ^ (UInt64(draw_epoch) * UInt64(0xD1B54A32D192ED03)) ^ (
+        edge_key * UInt64(0x94D049BB133111EB)
+    ) ^ UInt64(slot - 1)
+    return Int(splitmix64(counter) % UInt64(n_train))
+
+
+@always_inline
 def tr_row_refine_epoch(
     rp: TR_F32P, ep: TR_F32P, ip: TR_U32P, sp: TR_U64P, key: UInt64,
     row: Int, k: Int, comps: Int, n_train: Int,
@@ -288,10 +298,7 @@ def tr_row_refine_epoch(
         for slot in range(negative_rate + 1):
             var other = tail
             if slot > 0:
-                var counter = seed ^ (UInt64(draw_epoch) * UInt64(0xD1B54A32D192ED03)) ^ (
-                    edge_key * UInt64(0x94D049BB133111EB)
-                ) ^ UInt64(slot - 1)
-                other = Int(splitmix64(counter) % UInt64(n_train))
+                other = tr_draw(seed, draw_epoch, edge_key, slot, n_train)
             var distance = Float32(0.0)
             for c in range(comps):
                 distance = l2_unexp_core(distance, rp[unsafe_offset=row * comps + c], ep[unsafe_offset=other * comps + c])  # the one distance body
