@@ -530,28 +530,9 @@ def _plan_non_symmetric(
             plan.r_right.append(right)
 
 
-@always_inline
-def _apply_non_symmetric_any(
-    plan: _GbdtHostPlan,
-    cindex_p: MutPointer[UInt32, MutUntrackedOrigin],
-    nb: Int,
-    row0: Int,
-    dim: Int,
-    t_first: Int,
-    n_trees: Int,
-    leaves_p: MutPointer[Float32, MutUntrackedOrigin],
-    cursor_p: MutPointer[Float32, MutUntrackedOrigin],
-    fail_p: MutPointer[Int, MutUntrackedOrigin],
-) -> Bool:
-    """(lane w1070) `_apply_non_symmetric_block` for a model with category-set nodes or without: one length test a
-    block of rows (outside every loop), and a model without one runs the instantiation it ran before."""
-    if len(plan.r_set) > 0:
-        return _apply_non_symmetric_block[True](
-            plan, cindex_p, nb, row0, dim, t_first, n_trees, leaves_p, cursor_p, fail_p,
-        )
-    return _apply_non_symmetric_block[False](
-        plan, cindex_p, nb, row0, dim, t_first, n_trees, leaves_p, cursor_p, fail_p,
-    )
+# (audit w1070a: `_apply_non_symmetric_any`, lane w1070's length test before every block of rows, and before every
+# tree of a block in the captures, is gone: `_walk_rows` takes `sets` at compile time and `gbdt_host_predict` chooses
+# its task once per call.)
 
 
 def _apply_non_symmetric_block[sets: Bool = False](
@@ -638,7 +619,7 @@ def _apply_non_symmetric_block[sets: Bool = False](
     return True
 
 
-def _walk_rows[per_column: Bool](
+def _walk_rows[per_column: Bool, sets: Bool = False](
     plan: _GbdtHostPlan,
     x_p: MutPointer[Float32, MutUntrackedOrigin],
     borders_p: MutPointer[Float32, MutUntrackedOrigin],
@@ -697,7 +678,7 @@ def _walk_rows[per_column: Bool](
             return
         if capture == 0:
             if non_symmetric:
-                if not _apply_non_symmetric_any(plan, cp, nb, row0, dim, 0, n_trees, leaves_p, up, fail_p):
+                if not _apply_non_symmetric_block[sets](plan, cp, nb, row0, dim, 0, n_trees, leaves_p, up, fail_p):
                     return
             else:
                 _apply_oblivious_block(plan, cp, nb, dim, 0, n_trees, leaves_p, up)
@@ -709,7 +690,7 @@ def _walk_rows[per_column: Bool](
             # pass, then the block cursor into that stage
             var per_stage = n_trees // n_stages
             for s in range(n_stages):  # driver-loop: over the stages of the model
-                if not _apply_non_symmetric_any(
+                if not _apply_non_symmetric_block[sets](
                     plan, cp, nb, row0, dim, s * per_stage, (s + 1) * per_stage, leaves_p, up, fail_p,
                 ):
                     return
@@ -724,7 +705,7 @@ def _walk_rows[per_column: Bool](
                     for i in range(nb * dim):
                         up.unsafe_store(i, Float32(0.0))
                 if non_symmetric:
-                    if not _apply_non_symmetric_any(plan, cp, nb, row0, dim, t, t + 1, leaves_p, up, fail_p):
+                    if not _apply_non_symmetric_block[sets](plan, cp, nb, row0, dim, t, t + 1, leaves_p, up, fail_p):
                         return
                 else:
                     _apply_oblivious_block(plan, cp, nb, dim, t, t + 1, leaves_p, up)
@@ -926,7 +907,28 @@ def gbdt_host_predict(
             row_major, capture, n_stages,
         )
 
-    if len(bias_rest) != 0:
+    if len(plan.r_set) > 0:
+        # (lane w1070; audit w1070a: chosen here, once per predict call) a model with category-set nodes: the same
+        # task over the walk compiled to read a node's kind (`_walk_rows[.., True]`); both starting-point forms
+
+        def _sets_task(c: Int) {imm pp, imm xp, imm borders_p, imm leaves_p, imm op, imm fp,
+                                imm chunk, imm n_rows, imm n_features, imm dim, imm n_trees,
+                                imm non_symmetric, imm seed, imm rest, imm row_major, imm capture, imm n_stages}:
+            if len(rest[]) != 0:
+                _walk_rows[True, True](
+                    pp[], xp, borders_p, leaves_p, op, fp.unsafe_offset(c * GBDT_HOST_FAIL_WORDS),
+                    n_rows, n_features, dim, n_trees, non_symmetric, seed, rest[], c * chunk,
+                    min((c + 1) * chunk, n_rows), row_major, capture, n_stages,
+                )
+            else:
+                _walk_rows[False, True](
+                    pp[], xp, borders_p, leaves_p, op, fp.unsafe_offset(c * GBDT_HOST_FAIL_WORDS),
+                    n_rows, n_features, dim, n_trees, non_symmetric, seed, rest[], c * chunk,
+                    min((c + 1) * chunk, n_rows), row_major, capture, n_stages,
+                )
+
+        host_parallelize(_sets_task, tasks, 32 * n_rows * (n_trees + n_features))
+    elif len(bias_rest) != 0:
         host_parallelize(_columns_task, tasks, 32 * n_rows * (n_trees + n_features))
     elif tasks == 1:
         _rows_task(0)
