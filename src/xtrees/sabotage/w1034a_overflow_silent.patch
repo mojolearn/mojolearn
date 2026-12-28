@@ -1,0 +1,12 @@
+diff --git a/xtrees/trees_ada_fit_run.mojo b/xtrees/trees_ada_fit_run.mojo
+--- a/xtrees/trees_ada_fit_run.mojo
++++ b/xtrees/trees_ada_fit_run.mojo
+@@ -526,7 +526,7 @@
+             if status == ADA_STEP_PERFECT or not total > 0:
+                 break
+             if total - total != 0.0:  # (infinite: the rounds stop, with scikit-learn's warning)
+-                member_notice_add(result.notices, MEMBER_NOTICE_BOOST_OVERFLOW, Float64(it))
++                # SABOTAGE w1034a-overflow-silent: the rounds stop and nothing is said
+                 break
+             # A device round rescaled its resident weights by the total.
+             if not plan.device_rounds and it < plan.rounds - 1:

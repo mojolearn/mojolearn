@@ -1,0 +1,12 @@
+diff --git a/xtrees/trees_ada_fit_run.mojo b/xtrees/trees_ada_fit_run.mojo
+--- a/xtrees/trees_ada_fit_run.mojo
++++ b/xtrees/trees_ada_fit_run.mojo
+@@ -523,7 +523,7 @@
+                 break
+             _keep(result, handle, sp[unsafe_offset=1], sp[unsafe_offset=2])
+             handle = 0
+-            if status == ADA_STEP_PERFECT or not total > 0:
++            if True:  # SABOTAGE w1034a-boosting-one-round: the boosting ends after its first round
+                 break
+             if total - total != 0.0:  # (infinite: the rounds stop, with scikit-learn's warning)
+                 member_notice_add(result.notices, MEMBER_NOTICE_BOOST_OVERFLOW, Float64(it))

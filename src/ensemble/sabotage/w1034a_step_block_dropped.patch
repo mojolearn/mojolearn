@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
+--- a/ensemble/meta_pipeline_run.mojo
++++ b/ensemble/meta_pipeline_run.mojo
+@@ -563,7 +563,7 @@
+             _step_views(call, fit)
+         if len(out.step_arrays[i]) > 0:
+             arrays.append(StepArrays(out.step_arrays[i]))
+-            arrays[0].lend(fit)
++            # SABOTAGE w1034a-step-block-dropped: a step's fit is not lent the arrays it declares
+     member_fit_own(plan, fit)
+     var own = at.plan < len(out.own) and out.own[at.plan]
+     var sunk = call.fit_output == MEMBER_OP_TRANSFORM and not call.dst.given() and call.result_sink != 0
