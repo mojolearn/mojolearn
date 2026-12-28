@@ -22,11 +22,11 @@ from causal.request import (
     Words, DOP_PREDICT, DOP_TRIM, DOP_OVERLAP, DOP_IPW, DOP_CURVE, DOP_SCORE, DOP_MATCH, DOP_DR, DOP_X_IMPUTE,
     DOP_EFFECT,
 )
-from causal.folds import crossfit_folds
-from causal.dr import DrResult, dr_post, effect_rows
+from causal.folds import crossfit_folds, iteration_seed
+from causal.dr import DrResult, dr_fold_words, dr_post, effect_rows
 from causal.meta import meta_impute, meta_effect, META_S, META_T, META_X
 from causal.common import to_i64
-from causal.bodies import DRS_COUNT, DRS_ATE, DRS_ATT, DRS_ATE_SE, DRS_ATT_SE
+from causal.bodies import DRS_COUNT
 from causal.device import run_device
 
 
@@ -318,18 +318,23 @@ def _coefs(rows: Int, w: Int) -> List[Float32]:
     return c^
 
 
-def check_dr(n: Int) raises:
+def check_dr(n: Int, arms: Int, iterations: Int, median: Bool) raises:
+    """Both columns' estimate of `arms` treatments over `iterations` cross-fitting iterations, from the same fitted words."""
     var d = 3
     var k = 3
     var x = _x(n, d)
     var t = _treatment(n)
+    if arms > 2:
+        for i in range(n):  # small-loop(fixture)
+            t[i] = Float64(i % arms)
     var y = _outcome(n, False)
-    var folds = crossfit_folds(ptr64(t), n, k, UInt64(5))
-    var coefs = _coefs(3 * k, d + 1)
-    var host = DrResult(n)
-    dr_post(ptr32(x), d, ptr64(y), ptr64(t), n, folds, k, coefs, True, 1.0e-3, host)
-    var dev = DrResult(n)
-    var st = List[Float64](length=DRS_COUNT, fill=0.0)
+    var folds = List[Int]()
+    for m in range(iterations):  # small-loop(the iterations)
+        folds.extend(crossfit_folds(ptr64(t), n, k, iteration_seed(UInt64(5), m), arms))
+    var coefs = _coefs(k * iterations, dr_fold_words(arms, d))
+    var host = DrResult(n, arms)
+    dr_post(ptr32(x), d, ptr64(y), ptr64(t), n, folds, k, coefs, True, 1.0e-3, host, 0, iterations, median)
+    var dev = DrResult(n, arms)
     var fw = to_i64(folds)
     var w = Words(DOP_DR)
     w.put(Int(x.unsafe_ptr()))
@@ -347,10 +352,12 @@ def check_dr(n: Int) raises:
     w.put(Int(dev.mu0.unsafe_ptr()))
     w.put(Int(dev.mu1.unsafe_ptr()))
     w.put(Int(dev.phi.unsafe_ptr()))
-    w.put(Int(st.unsafe_ptr()))
+    w.put(Int(dev.stats.unsafe_ptr()))
     w.put(0)  # no sample weights
-    w.put(1)  # one iteration
-    w.put(0)  # their mean
+    w.put(iterations)
+    w.put(1 if median else 0)
+    w.put(arms)
+    w.put(Int(dev.cross.unsafe_ptr()))
     run_device(w.address(), w.count())
     _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
     _ = x^  # read by the call above: freed only after it
@@ -358,11 +365,12 @@ def check_dr(n: Int) raises:
     _ = t^  # read by the call above: freed only after it
     _ = fw^  # read by the call above: freed only after it
     _ = coefs^  # read by the call above: freed only after it
-    _same(dev.e, host.e, n, "dr propensity")
+    _same(dev.e, host.e, (arms - 1) * n, "dr propensity")
     _same(dev.mu0, host.mu0, n, "dr mu0")
-    _same(dev.mu1, host.mu1, n, "dr mu1")
-    _same(dev.phi, host.phi, n, "dr pseudo-outcome")
-    _same(st, host.stats, DRS_COUNT, "dr statistics")
+    _same(dev.mu1, host.mu1, (arms - 1) * n, "dr mu1")
+    _same(dev.phi, host.phi, (arms - 1) * n, "dr pseudo-outcome")
+    _same(dev.stats, host.stats, (arms - 1) * DRS_COUNT, "dr statistics")
+    _same(dev.cross, host.cross, len(host.cross), "dr covariances")
 
 
 def check_effects(n: Int) raises:
@@ -433,5 +441,7 @@ def run_checks() raises:
         check_match(n, True, 2, False, False)
         check_match(n, False, 1, True, True)
         check_match(n, False, 2, False, False)
-        check_dr(n)
+        check_dr(n, 2, 1, False)
+        check_dr(n, 3, 1, False)
+        check_dr(n, 3, 3, True)
         check_effects(n)

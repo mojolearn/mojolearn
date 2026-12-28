@@ -137,7 +137,7 @@ comptime CAUSAL_REFUSALS = 19
 
 def causal_reg_of(arm: Int, cate: Bool) -> Int:
     """The `regs` slot of a T- or an X-learner's outcome model (or, `cate`, effect model) of one value of the treatment: the
-    first two keep CAUSAL_REG_*'s, each later one takes two more after them."""
+    first two keep CAUSAL_REG_*'s, each later one takes two more after them (made for a list of models alone)."""
     if arm < 2:
         return (CAUSAL_REG_CATE0 if cate else CAUSAL_REG_MODEL0) + arm
     return CAUSAL_REGS + 2 * (arm - 2) + (1 if cate else 0)
@@ -153,8 +153,11 @@ struct CausalNested(Copyable, Movable, Defaultable):
     # The state's FREE closes them, or the admission's release when no state took these settings; a copy names the same ones
     var final: Int
     var featurizer: Int
+    # how many estimators a T- or an X-learner's models (or cate_models) lists, one an arm; 0: one estimator for every arm
+    var listed: Int
 
     def __init__(out self):
+        self.listed = 0
         self.final = 0
         self.featurizer = 0
         self.logit = LogitSpec(1.0, 1.0e-4, 1000, True)
@@ -162,6 +165,12 @@ struct CausalNested(Copyable, Movable, Defaultable):
         for _ in range(CAUSAL_REGS):  # small-loop(the five outcome-model slots, once per construction)
             self.regs.append(LinearSpec(REG_OLS, 0.0, True))
         self.refusals = List[String](length=CAUSAL_REFUSALS, fill=String(""))
+
+    def reg(self, arm: Int, cate: Bool) -> Int:
+        """The slot of an arm's outcome (or, `cate`, effect) model: its own, or past those listed the one estimator of every
+        arm."""
+        var at = causal_reg_of(arm, cate)
+        return at if at < len(self.regs) else causal_reg_of(1, cate)
 
     def refused(self, field: Int) raises:
         """Raise the door's refusal of `field` when it has one (the door reads that field here)."""
@@ -173,7 +182,7 @@ struct CausalNested(Copyable, Movable, Defaultable):
 # mint / take / release of the deleted `causal_plans_mint` / `causal_plans_take` / `causal_plans_release` with the same
 # handles and the same words. Name V3 with version 3: the slot's value type is now the shared HandoffTable (the same
 # fields), so the name and version move together (core/shared_slot.mojo THE RULE, tools/ops/check_hand_numbers.py). V4 (lane
-# w1061): `final` and `featurizer`.
+# w1061): `final`, `featurizer` and `listed`.
 comptime _FULL = "RuntimeError: mojolearn core: too many causal estimators being made at once"
 comptime _GONE = (
     "RuntimeError: mojolearn core: a causal estimator's admitted settings were released or never made"
